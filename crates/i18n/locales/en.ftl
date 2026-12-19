@@ -2987,8 +2987,9 @@ theme-colour = Theme colour
 theme-colour-about = Primary buttons, switches and checkboxes, and the focus, the selection, the current page and the active tool, in this colour.
 # The command palette's command that sets one ($colour: a theme colour's name, below).
 theme-colour-named = Theme colour: { $colour }
-# The theme colours, as their swatches' tooltips and a screen reader name them: Black and white is the text colour, as without one; Verdigris is the brand's own, the green patina on copper; the others are msg-bot's palette, named after things of their colour.
+# The theme colours, as their swatches' tooltips and a screen reader name them: Black and white is the text colour, as without one; Indigo is the default, an ink blue; Verdigris is the brand's own, the green patina on copper; the others are msg-bot's palette, named after things of their colour.
 theme-colour-black-and-white = Black and white
+theme-colour-indigo = Indigo
 theme-colour-verdigris = Verdigris
 theme-colour-harbor = Harbor
 theme-colour-lagoon = Lagoon

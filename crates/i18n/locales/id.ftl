@@ -1550,6 +1550,7 @@ theme-colour = Warna tema
 theme-colour-about = Tombol utama, sakelar, dan kotak centang, serta fokus, pilihan, halaman saat ini, dan alat aktif, dengan warna ini.
 theme-colour-named = Warna tema: { $colour }
 theme-colour-black-and-white = Hitam putih
+theme-colour-indigo = Nila
 theme-colour-verdigris = Karat tembaga
 theme-colour-harbor = Pelabuhan
 theme-colour-lagoon = Laguna

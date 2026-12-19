@@ -1550,6 +1550,7 @@ theme-colour = テーマカラー
 theme-colour-about = 主要ボタン、スイッチ、チェックボックスに加え、フォーカス、選択範囲、現在のページ、使用中のツールをこの色で表示します。
 theme-colour-named = テーマカラー: { $colour }
 theme-colour-black-and-white = 白黒
+theme-colour-indigo = 藍
 theme-colour-verdigris = 緑青
 theme-colour-harbor = ハーバー
 theme-colour-lagoon = ラグーン

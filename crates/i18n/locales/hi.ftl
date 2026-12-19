@@ -1622,6 +1622,7 @@ theme-colour = थीम का रंग
 theme-colour-about = मुख्य बटन, स्विच और चेकबॉक्स, साथ ही फ़ोकस, चयन, मौजूदा पेज और सक्रिय टूल, इस रंग में।
 theme-colour-named = थीम का रंग: { $colour }
 theme-colour-black-and-white = श्वेत-श्याम
+theme-colour-indigo = नील
 theme-colour-verdigris = ज़ंगार
 theme-colour-harbor = बंदरगाह
 theme-colour-lagoon = लैगून

@@ -1136,7 +1136,7 @@ fn chooser(s: &App, k: &Kit) -> El {
         .max_w(360.0)
         .child(text(t::open_in_split_view()).font(k.ty.small_medium).color(c.text_faint).px(8.0).pb(4.0))
         .children(rows);
-    el().key("chooser").w_full().grow(1.0).min_h(0.0).fill(c.bg_base).clip_soft(0.0).child(crate::start::view(s, k, Some(list)))
+    el().key("chooser").w_full().grow(1.0).min_h(0.0).fill(c.bg_deep).clip_soft(0.0).child(crate::start::view(s, k, Some(list)))
 }
 
 /// The panes as the session keeps them.

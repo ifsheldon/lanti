@@ -1550,6 +1550,7 @@ theme-colour = 主题色
 theme-colour-about = 主要按钮、开关和复选框，以及焦点、所选内容、当前页面和当前工具，都使用此颜色。
 theme-colour-named = 主题色：{ $colour }
 theme-colour-black-and-white = 黑白
+theme-colour-indigo = 靛蓝
 theme-colour-verdigris = 铜绿
 theme-colour-harbor = 港湾
 theme-colour-lagoon = 潟湖

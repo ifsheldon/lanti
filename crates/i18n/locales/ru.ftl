@@ -1715,6 +1715,7 @@ theme-colour = Цвет темы
 theme-colour-about = Основные кнопки, переключатели и флажки, а также фокус, выделение, текущая страница и активный инструмент — этим цветом.
 theme-colour-named = Цвет темы: { $colour }
 theme-colour-black-and-white = Чёрно-белый
+theme-colour-indigo = Индиго
 theme-colour-verdigris = Ярь-медянка
 theme-colour-harbor = Гавань
 theme-colour-lagoon = Лагуна

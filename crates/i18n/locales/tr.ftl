@@ -1625,6 +1625,7 @@ theme-colour = Tema rengi
 theme-colour-about = Birincil düğmeler, anahtarlar ve onay kutularının yanı sıra odak, seçim, geçerli sayfa ve etkin araç bu renkte.
 theme-colour-named = Tema rengi: { $colour }
 theme-colour-black-and-white = Siyah beyaz
+theme-colour-indigo = Çivit
 theme-colour-verdigris = Jengâr
 theme-colour-harbor = Liman
 theme-colour-lagoon = Lagün

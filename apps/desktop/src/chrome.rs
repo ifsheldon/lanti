@@ -28,6 +28,8 @@ pub fn kit(dark: bool) -> &'static Kit {
     let colour = crate::theme_color::chosen();
     KITS[colour][dark as usize][srgb as usize].get_or_init(|| {
         let mut k = rune_theme_opencode::kit(dark).clone();
+        // design.md's tokens over OpenCode's greys, before the theme colour's overrides below.
+        crate::tokens::apply(&mut k);
         // A theme colour in place of the primary button's (OpenCode's Submit: near-black in light,
         // near-white in dark), white on it; Black and white keeps it. Its sheen is light's 20% white in dark
         // too: dark's 60%, made for a near-white fill, washed the colour out under the white words.
@@ -48,10 +50,10 @@ pub fn kit(dark: bool) -> &'static Kit {
             (c.bg_accent, c.text_accent, c.icon_accent, c.border_focus) = (accent, accent, accent, accent);
         }
         // A checked box in the primary button's colours, not the kit's neutral grey, which read
-        // as disabled; its unchecked edge is a 3:1+ grey in both appearances (0x70 in dark on
-        // #242424, 0x8A in light on #FAFAFA) instead of the faint border-weak.
+        // as disabled; its unchecked edge is `border-strong` (3.3:1 in light, 3.8:1 in dark on
+        // the window) instead of the faint border-weak.
         let c = &k.c;
-        let unchecked_border = if dark { Color::srgb_u8(0x70, 0x70, 0x70) } else { Color::srgb_u8(0x8A, 0x8A, 0x8A) };
+        let unchecked_border = c.border_strong;
         k.metrics.checkbox = Some(rune_kit::CheckboxColors {
             fill: c.bg_icon_button_contrast,
             border: c.bg_icon_button_contrast,
@@ -112,7 +114,7 @@ pub fn on_kit(dark: bool) -> &'static Kit {
     KITS[colour][dark as usize][rune::theme::blends_srgb() as usize].get_or_init(|| {
         let mut k = kit(dark).clone();
         let c = &mut k.c;
-        (c.text_base, c.text_muted, c.icon_base, c.icon_muted, c.pressed) = (c.text_accent, c.text_accent, c.icon_accent, c.icon_accent, c.bg_accent.alpha(0.14));
+        (c.text_base, c.text_muted, c.icon_base, c.icon_muted, c.pressed) = (c.text_accent, c.text_accent, c.icon_accent, c.icon_accent, crate::tokens::selected(dark));
         k
     })
 }
@@ -931,7 +933,8 @@ pub fn find_bar(s: &App, k: &Kit) -> Option<El> {
         // Half the find row's 32: the replace row under it makes it taller, never rounder.
         .radius(16.0)
         .fill(c.bg_base)
-        .border(1.0, c.border_base)
+        // Its 1 pt edge is the floating elevation's ring (`tokens::apply`); a border of its own
+        // would double it.
         .hit()
         .child(find)
         .children(crate::edit::replace::rows(s, ck, hits));
@@ -1584,7 +1587,8 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
         .ml(if sidebar { 0.0 } else { INSET })
         .mr(if notes { 0.0 } else { INSET })
         .radius(FRAME_RADIUS)
-        .fill(c.bg_base)
+        // The window's colour (design.md: the toolbar is the window's), not the raised one.
+        .fill(c.bg_deep)
         .child(inside)
         // Over the contents, which would paint over a border of the frame's own.
         .children((s.drop_hover || s.document_focused).then(|| el().key("drop-ring").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(FRAME_RADIUS).border(2.0, c.border_focus)));

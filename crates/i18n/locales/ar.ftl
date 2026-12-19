@@ -1808,6 +1808,7 @@ theme-colour = لون السمة
 theme-colour-about = الأزرار الرئيسية والمفاتيح ومربعات الاختيار، وكذلك التركيز والتحديد والصفحة الحالية والأداة النشطة، بهذا اللون.
 theme-colour-named = لون السمة: { $colour }
 theme-colour-black-and-white = أبيض وأسود
+theme-colour-indigo = نيلي
 theme-colour-verdigris = زنجار
 theme-colour-harbor = ميناء
 theme-colour-lagoon = بحيرة

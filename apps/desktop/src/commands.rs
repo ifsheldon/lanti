@@ -1057,6 +1057,7 @@ const SET_COLOUR: [fn(&mut App, &mut Tx); 1 + crate::theme_color::ALL.len()] = [
     |_, tx| crate::theme_color::set(7, tx),
     |_, tx| crate::theme_color::set(8, tx),
     |_, tx| crate::theme_color::set(9, tx),
+    |_, tx| crate::theme_color::set(10, tx),
 ];
 
 /// Show tab n's actions (a command's action is a plain function).

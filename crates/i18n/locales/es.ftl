@@ -1690,6 +1690,7 @@ theme-colour = Color del tema
 theme-colour-about = Los botones principales, interruptores y casillas, y también el foco, la selección, la página actual y la herramienta activa, en este color.
 theme-colour-named = Color del tema: { $colour }
 theme-colour-black-and-white = Blanco y negro
+theme-colour-indigo = Índigo
 theme-colour-verdigris = Verdete
 theme-colour-harbor = Puerto
 theme-colour-lagoon = Laguna

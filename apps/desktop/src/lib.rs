@@ -114,6 +114,7 @@ pub mod updater;
 pub mod tab;
 pub mod theme_color;
 pub mod tiles;
+pub mod tokens;
 pub mod tools;
 pub mod viewer;
 pub mod whats_new;

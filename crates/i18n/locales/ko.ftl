@@ -1550,6 +1550,7 @@ theme-colour = 테마 색상
 theme-colour-about = 기본 버튼, 스위치, 체크박스와 함께 포커스, 선택 항목, 현재 페이지, 활성 도구를 이 색으로 표시합니다.
 theme-colour-named = 테마 색상: { $colour }
 theme-colour-black-and-white = 흑백
+theme-colour-indigo = 인디고
 theme-colour-verdigris = 녹청
 theme-colour-harbor = 하버
 theme-colour-lagoon = 라군

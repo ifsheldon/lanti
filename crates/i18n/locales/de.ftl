@@ -1645,6 +1645,7 @@ theme-colour = Designfarbe
 theme-colour-about = Primäre Schaltflächen, Schalter und Kontrollkästchen sowie Fokus, Auswahl, aktuelle Seite und aktives Werkzeug in dieser Farbe.
 theme-colour-named = Designfarbe: { $colour }
 theme-colour-black-and-white = Schwarz-Weiß
+theme-colour-indigo = Indigo
 theme-colour-verdigris = Grünspan
 theme-colour-harbor = Hafen
 theme-colour-lagoon = Lagune

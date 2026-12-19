@@ -11,9 +11,11 @@ use rune::{Color, Cursor, Drag, El, GesturePhase, MagnifyEvent, Phase, PointerBu
 use rune_kit::Kit;
 use std::sync::OnceLock;
 
-/// The ground around the pages follows the window appearance.
+/// The ground around the pages: `bg-canvas`, between the chrome and the page in lightness in
+/// both appearances (dark: #22201D → #403E3B → white, design.md 3.1); dark pages keep the kit's
+/// second layer, as upstream had them.
 fn canvas(k: &Kit, dark: bool, theme: PageTheme) -> Color {
-    if dark && theme == PageTheme::Original { k.c.bg_base } else { k.c.layer_02 }
+    if theme == PageTheme::Original { crate::tokens::tokens(dark).bg_canvas } else { k.c.layer_02 }
 }
 
 /// Search highlights on paper: hits in amber, the current hit in ember.
@@ -38,11 +40,20 @@ fn view_theme(k: &Kit, dark: bool, page_theme: PageTheme) -> PdfViewTheme {
     let i = ink();
     PdfViewTheme {
         canvas_bg: canvas(k, dark, page_theme),
-        empty_bg: k.c.bg_base,
+        // Without a document the frame's own colour, the window's (`chrome::frame`).
+        empty_bg: k.c.bg_deep,
         paper_bg: Color::WHITE,
         page_border: None,
         page_shadow: None,
-        selection: crate::chrome::kit(page_theme == PageTheme::Night).c.bg_accent.alpha(0.28),
+        // On paper, so the same in both appearances (design.md 8): the theme colour's fill in
+        // light at 28% (Indigo's #3D57A9); on dark pages the dark kit's accent, as upstream had it.
+        selection: if page_theme == PageTheme::Night {
+            crate::chrome::kit(true).c.bg_accent
+        } else {
+            let colour = crate::theme_color::chosen();
+            crate::theme_color::primary(colour, false).map_or(crate::chrome::kit(false).c.bg_accent, |p| p.0)
+        }
+        .alpha(0.28),
         search_hit: i.hit,
         search_current: i.current,
         scrollbar: k.c.text_faint.alpha(0.8),
@@ -810,7 +821,7 @@ fn pages(app: &App, k: &Kit, dark: bool, side: Option<usize>, shown: Option<(&Ta
         .w_full()
         .min_h(0.0)
         .clip_soft(0.0)
-        .fill(shown.filter(|(t, _)| t.doc.is_some()).map_or(k.c.bg_base, |(_, v)| canvas(k, dark, v.page_theme)));
+        .fill(shown.filter(|(t, _)| t.doc.is_some()).map_or(k.c.bg_deep, |(_, v)| canvas(k, dark, v.page_theme)));
     // The only pane sizes the views; a split's panes have theirs from the canvas (split.rs).
     if side.is_none() {
         body = body.on_layout_tx(|s: &mut App, r: [f32; 4], tx: &mut rune::Tx| {

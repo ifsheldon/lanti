@@ -1,6 +1,7 @@
-//! The theme colour (Settings ▸ Appearance, and the palette's "Theme colour: …" commands): Verdigris
-//! (the brand's own, the default), one of msg-bot's palette (`colors.rs`, made with the mobile apps'
-//! by scripts/mobile-theme.sh), or Black and white, the text colour as without one. It fills the primary
+//! The theme colour (Settings ▸ Appearance, and the palette's "Theme colour: …" commands): Indigo
+//! (docs/lantai/design.md 2.3, the default, desktop only for now), Verdigris or one of msg-bot's
+//! palette (`colors.rs`, made with the mobile apps' by scripts/mobile-theme.sh), or Black and white,
+//! the text colour as without one. It fills the primary
 //! buttons (Submit) and the checked switches and checkboxes (`chrome::kit`, `chrome::switch_kit`),
 //! white on it: 4.60:1 or more in light, 6.18:1 or more in dark. Its accent (msg-bot's `--accent`,
 //! lightness .50 in light and .80 in dark, or the brand's own for Verdigris: 4.8:1 or more on every
@@ -9,9 +10,9 @@
 //! (`chrome::progress`). Black and white's is neutral: Rune's ink in light, a graphite in dark
 //! (`colors::MONO_ACCENT_*`, 3.36:1 or more on white paper and every surface).
 //! Decided by the owner 2026-12-01: the colour defines meaning, as msg-bot's does; 2026-12-03:
-//! Verdigris by default.
+//! Verdigris by default; 2026-12-20: Indigo by default (design.md).
 //!
-//! `theme-color` in settings.toml (shared with the file): absent for Verdigris, "black-and-white"
+//! `theme-color` in settings.toml (shared with the file): absent for Indigo, "black-and-white"
 //! for none. Kept here as an index
 //! that `chrome::kit` reads each frame: a change shows whole on the next.
 
@@ -23,14 +24,38 @@ use rune::{Color, El, Tx, el};
 use rune_kit::Kit;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub use colors::ALL;
 use colors::{MONO_ACCENT_DARK, MONO_ACCENT_LIGHT};
+
+/// Indigo, design.md 2.3's ink blue: its fill #3D57A9 (6.7:1 under white) in light, #425DAF
+/// (6.2:1) in dark; its accent #344DA2 (7.0:1 on the light window) and #A5BCF9 (8.6:1 on the dark
+/// one). Written here, not in the generated `colors.rs`: the mobile apps don't have it yet.
+const INDIGO: ThemeColor = ThemeColor {
+    id: "indigo",
+    name: t::theme_colour_indigo,
+    light: "#3D57A9",
+    dark: "#425DAF",
+    ink: "#FFFFFF",
+    accent_light: "#344DA2",
+    accent_dark: "#A5BCF9",
+};
+
+/// The palette: Indigo, then `colors.rs`'s.
+pub const ALL: [ThemeColor; 1 + colors::ALL.len()] = {
+    let mut all = [INDIGO; 1 + colors::ALL.len()];
+    let mut i = 0;
+    while i < colors::ALL.len() {
+        all[i + 1] = colors::ALL[i];
+        i += 1;
+    }
+    all
+};
 
 /// The setting's key in settings.toml.
 pub const KEY: &str = "theme-color";
 
 /// A colour of the palette: its id (the setting's value), its name, its primary in light and dark
 /// (sRGB), what's on it, and its accent in light and dark (what marks meaning).
+#[derive(Clone, Copy)]
 pub struct ThemeColor {
     pub id: &'static str,
     pub name: fn() -> &'static str,
@@ -41,7 +66,7 @@ pub struct ThemeColor {
     pub accent_dark: &'static str,
 }
 
-/// The colour a fresh install has: Verdigris, `ALL`'s first.
+/// The colour a fresh install has: Indigo, `ALL`'s first.
 pub const DEFAULT: usize = 1;
 
 /// The setting's value for Black and white, no theme colour.
@@ -111,7 +136,7 @@ pub fn setting(k: &Kit) -> El {
     let now = chosen();
     let swatches = (0..=ALL.len()).map(|n| {
         let on = n == now;
-        let fill = primary(n, k.dark).map_or(rune_theme_opencode::kit(k.dark).c.bg_icon_button_contrast, |p| p.0);
+        let fill = primary(n, k.dark).map_or(crate::tokens::tokens(k.dark).text_strong, |p| p.0);
         el().key(format!("theme-colour-{}", id(n)))
             .role("radio")
             .checked(on)
