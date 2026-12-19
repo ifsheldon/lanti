@@ -70,6 +70,8 @@ reader-mcp = { path = "../../crates/mcp", features = ["ws", "pdf"], optional = t
 # The interface's words in every language (crates/i18n).
 reader-i18n = { path = "../../crates/i18n" }
 reader-library = { path = "../../crates/library" }
+# An annotation's place and quote from the page (the library's annotations in the reader).
+reader-library-pdf = { path = "../../crates/library-pdf" }
 tracing = "0.1.44"
 # Embeddable Rune PDF viewport widget, layout, tile engine, and optional GPU page compositor.
 reader-rune-view = { path = "../../crates/rune-view", default-features = false }

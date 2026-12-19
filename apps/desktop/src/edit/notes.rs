@@ -250,6 +250,10 @@ pub fn under(doc: &Document, page: usize, pt: [f64; 2], z: f32) -> Option<PageAn
 /// open, its words taking the keys.
 fn open_comment(s: &mut App, page: usize, index: usize) {
     select(s, page, index);
+    // A library attachment's own note is read-only: its words show on hover and in the list.
+    if s.edit.mk.picked.is_some_and(|(_, r)| crate::library::annotations::read_only(s, s.active, r)) {
+        return;
+    }
     markup::open_picked_bubble(s);
 }
 
@@ -589,6 +593,9 @@ pub fn shown(s: &App) -> bool {
 
 /// How many notes the document has, for the toolbar's button.
 pub fn count(s: &App) -> usize {
+    if let Some(n) = crate::library::annotation_list::count(s) {
+        return n;
+    }
     all(s).len()
 }
 
@@ -645,6 +652,11 @@ fn start_edit(s: &mut App, page: usize, index: usize) {
     let words = note(s, page, index).and_then(|n| n.annot.contents).unwrap_or_default();
     s.edit.nt.text = TextEdit::new(words);
     s.edit.nt.editing = Some((page, index));
+    s.edit.nt.focus = Some(Focus::Field);
+}
+
+/// The list's field takes the keys (a library attachment's list keys its field as this one's).
+pub fn focus_field(s: &mut App) {
     s.edit.nt.focus = Some(Focus::Field);
 }
 
@@ -821,6 +833,9 @@ pub fn take_focus(s: &mut App) -> Option<String> {
 pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
     if !shown(s) {
         return None;
+    }
+    if crate::library::annotations::active(s) {
+        return crate::library::annotation_list::sidebar(s, k);
     }
     let c = &k.c;
     let notes = all(s);

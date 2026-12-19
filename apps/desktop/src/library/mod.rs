@@ -12,6 +12,8 @@
 //! the page commands, the toolbar and the keymap's document layer stand down as they do with no
 //! tab open.
 
+pub mod annotation_list;
+pub mod annotations;
 mod detail;
 mod prefs;
 mod sidebar;

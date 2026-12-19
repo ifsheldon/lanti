@@ -1,0 +1,348 @@
+//! The notes sidebar on a library attachment (spec 5.1, 15): the item's annotations from its
+//! file, every kind, in page order, with who made each when it says; the PDF's own after them on
+//! their page, marked and read-only; one that couldn't be found again in a new version of the
+//! file listed as unlocated and not drawn (spec 5: a person confirms, nothing is guessed). Picked
+//! to go to it; its comment edited and it deleted in place; filtered by name once more than one
+//! name made them. The same sidebar as the notes list (`edit::notes`), its look and its search
+//! field, with rows of the file's.
+
+use super::annotations::{self, Own};
+use crate::app::App;
+use crate::edit::notes;
+use reader_i18n::t;
+use reader_library::{Annotation, Json};
+use rune::{El, Key, KeyEvent, ScrollSpec, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
+use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
+use rune_theme_opencode::icons as ic;
+
+/// A row: one of the file's annotations, or one of the PDF's own.
+enum Row<'a> {
+    File(&'a Annotation),
+    Pdf(&'a Own),
+}
+
+fn field<'a>(a: &'a Annotation, k: &str) -> Option<&'a str> {
+    a.get(k).and_then(Json::as_str)
+}
+
+impl Row<'_> {
+    fn page(&self) -> usize {
+        match self {
+            Row::File(a) => a.page().unwrap_or(1).saturating_sub(1) as usize,
+            Row::Pdf(o) => o.page,
+        }
+    }
+    fn by(&self) -> Option<&str> {
+        match self {
+            Row::File(a) => field(a, "by"),
+            Row::Pdf(o) => o.annot.author.as_deref(),
+        }
+    }
+    fn quote(&self) -> Option<&str> {
+        match self {
+            Row::File(a) => field(a, "quote"),
+            Row::Pdf(o) => o.quote.as_deref(),
+        }
+    }
+    fn comment(&self) -> Option<&str> {
+        match self {
+            Row::File(a) => field(a, "comment"),
+            Row::Pdf(o) => o.annot.contents.as_deref(),
+        }
+    }
+    fn key(&self) -> String {
+        match self {
+            Row::File(a) => format!("la-{}", a.id().unwrap_or("")),
+            Row::Pdf(o) => format!("la-pdf-{}-{}", o.page, o.annot.index),
+        }
+    }
+}
+
+/// The kind in words.
+fn kind(k: &str) -> &'static str {
+    match k {
+        "highlight" | "Highlight" => t::markup_highlight(),
+        "underline" | "Underline" => t::markup_underline(),
+        "strikeout" | "StrikeOut" => t::markup_strike_through(),
+        "ink" | "Ink" => t::sign_ink(),
+        _ => t::markup_note(),
+    }
+}
+
+/// The colour's dot: the file's name as the six are drawn on paper (design.md 8).
+fn dot(a: &Annotation, k: &Kit) -> Option<El> {
+    let i = annotations_color(a)?;
+    let c = crate::edit::markup::color(i, matches!(field(a, "kind"), Some("highlight" | "note")));
+    notes::dot(Some([c.r, c.g, c.b]), k)
+}
+
+fn annotations_color(a: &Annotation) -> Option<usize> {
+    let name = field(a, "color")?;
+    reader_library::annotate::COLORS.iter().position(|n| *n == name)
+}
+
+/// The rows the list shows: by page, the file's first (in its order), then the PDF's own; the
+/// search and the name filter applied.
+fn rows<'a>(s: &App, list: &'a [Annotation], own: &'a [Own], filter: Option<&str>) -> Vec<Row<'a>> {
+    let query = s.edit.nt.query.text.trim().to_lowercase();
+    let mut out: Vec<Row> = list.iter().map(Row::File).chain(own.iter().map(Row::Pdf)).collect();
+    out.sort_by_key(|r| (r.page(), matches!(r, Row::Pdf(_))));
+    out.retain(|r| filter.is_none_or(|f| r.by() == Some(f)) && (query.is_empty() || [r.quote(), r.comment(), r.by()].into_iter().flatten().any(|w| w.to_lowercase().contains(&query))));
+    out
+}
+
+/// The names annotations were made by, each once, in order of appearance.
+fn names<'a>(list: &'a [Annotation], own: &'a [Own]) -> Vec<&'a str> {
+    let mut out: Vec<&str> = Vec::new();
+    for n in list.iter().filter_map(|a| field(a, "by")).chain(own.iter().filter_map(|o| o.annot.author.as_deref())) {
+        if !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    out
+}
+
+fn tab_mode(s: &mut App) -> Option<&mut annotations::Mode> {
+    let i = s.active;
+    s.tabs.get_mut(i)?.edit.library.as_mut()
+}
+
+/// Go to a row's annotation: a drawn one picked, as a click on it would; one not drawn
+/// (unlocated) or the PDF's own shown at its page without being picked.
+fn go(s: &mut App, id: Option<String>, page: usize, top: Option<f32>) {
+    commit(s);
+    let i = s.active;
+    if let Some((page, r)) = id.as_deref().and_then(|id| annotations::drawn_as(s, i, id))
+        && let Some(index) = s.tabs[i].edit.editor.as_ref().and_then(|e| reader_ops::edit::annots::place(&e.doc, page, r))
+    {
+        notes::select(s, page, index);
+        return;
+    }
+    s.edit.mk.picked = None;
+    let (viewport, scale) = (s.viewport, s.scale);
+    if let Some(tab) = s.tab_mut() {
+        tab.view.go_to(page, top, viewport, scale);
+    }
+    crate::tiles::sync(s);
+    s.mark_dirty();
+}
+
+fn start_edit(s: &mut App, id: String, words: String) {
+    s.edit.nt.text = TextEdit::new(words);
+    if let Some(m) = tab_mode(s) {
+        m.editing = Some(id);
+    }
+    notes::focus_field(s);
+}
+
+/// The comment being edited, kept.
+fn commit(s: &mut App) {
+    let Some(id) = tab_mode(s).and_then(|m| m.editing.take()) else { return };
+    let words = s.edit.nt.text.text.clone();
+    let i = s.active;
+    annotations::set_comment(s, i, &id, &words);
+}
+
+fn row_el(s: &App, r: &Row, editing: Option<&str>, k: &Kit) -> El {
+    let c = &k.c;
+    let (page, key) = (r.page(), r.key());
+    let id = match r {
+        Row::File(a) => a.id().map(str::to_string),
+        Row::Pdf(_) => None,
+    };
+    let is_editing = id.is_some() && editing == id.as_deref();
+    let (dot_el, kind_word) = match r {
+        Row::File(a) => (dot(a, k), kind(field(a, "kind").unwrap_or(""))),
+        Row::Pdf(o) => (notes::dot(o.annot.color, k), kind(&o.annot.subtype)),
+    };
+    let mut meta = row().w_full().gap(6.0).center_y().children(dot_el).child(text(kind_word).font(k.ty.small).color(c.text_faint));
+    // What sets it apart: the PDF's own, or not found in this version of the file.
+    let mark = match r {
+        Row::Pdf(_) => Some(t::library_annotation_from_pdf()),
+        Row::File(a) if a.unlocated() => Some(t::library_annotation_unlocated()),
+        Row::File(_) => None,
+    };
+    if let Some(m) = mark {
+        meta = meta.child(text(m).font(k.ty.small).color(if matches!(r, Row::File(_)) { c.danger.fg } else { c.text_muted }));
+    }
+    meta = meta.child(el().grow(1.0));
+    let date = match r {
+        Row::File(a) => field(a, "modified").or(field(a, "created")).map(notes::day),
+        Row::Pdf(o) => o.annot.modified.as_deref().map(notes::day),
+    };
+    let by = [r.by().map(str::to_string), date].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    if !by.is_empty() {
+        meta = meta.child(text(by).font(k.ty.small).color(c.text_faint).truncate().shrink());
+    }
+    // Delete in the picked row's head, as the notes list has it; in one not drawn (nothing to
+    // pick) always.
+    let drawn = id.as_deref().and_then(|id| annotations::drawn_as(s, s.active, id));
+    let picked = drawn.is_some() && drawn == s.edit.mk.picked;
+    if let Some(id) = id.clone().filter(|_| !is_editing && (picked || drawn.is_none())) {
+        let delete = move |s: &mut App| {
+            let i = s.active;
+            annotations::remove(s, i, &id);
+        };
+        meta = meta.child(IconButton::new(&ic::TRASH).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::pages_delete()).on_press(delete).build(k).key(format!("{key}-delete")));
+    }
+    let words = r.comment().unwrap_or("").to_string();
+    let mut e = col().key(key.clone()).role("option").label(if words.is_empty() { kind_word.to_string() } else { words.clone() }).w_full().px(8.0).py(7.0).gap(3.0).radius(k.radius.md).focusable(true).child(meta);
+    if let Some(q) = r.quote() {
+        e = e.child(text(q.to_string()).font(k.ty.small).color(c.text_muted).wrap().max_lines(2));
+    }
+    if is_editing {
+        e = e.child(
+            text_input(&s.edit.nt.text, k.ty.ui)
+                .key("note-row-text")
+                .autofocus()
+                .placeholder(t::markup_note().to_string(), c.text_faint)
+                .w_full()
+                .min_h(48.0)
+                .max_lines(12)
+                .px(6.0)
+                .py(4.0)
+                .radius(k.radius.sm)
+                .fill(c.bg_base)
+                .border(1.0, c.border_focus)
+                .color(c.text_base)
+                .caret(c.text_base, k.selection())
+                .on_edit(|s: &mut App| &mut s.edit.nt.text)
+                .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
+                    if !on {
+                        commit(s);
+                    }
+                }),
+        );
+        return e.fill(c.pressed);
+    }
+    if !words.is_empty() {
+        e = e.child(text(words.clone()).font(k.ty.ui).color(c.text_base).wrap().max_lines(4));
+    }
+    let top = match r {
+        Row::Pdf(o) => Some(o.annot.rect[1]),
+        Row::File(_) => None,
+    };
+    let Some(id) = id else {
+        return k.interactive(e.hover_group()).on_press(move |s: &mut App| go(s, None, page, top));
+    };
+    let e = if picked { e.fill(c.pressed) } else { e };
+    let (id_p, id_d, id_k, id_x, w_d, w_k) = (id.clone(), id.clone(), id.clone(), id.clone(), words.clone(), words);
+    k.interactive(e.hover_group())
+        .on_press(move |s: &mut App| {
+            // A double click's second press comes after its double press opened the field.
+            if tab_mode(s).and_then(|m| m.editing.as_deref()) != Some(id_p.as_str()) {
+                go(s, Some(id_p.clone()), page, None);
+            }
+        })
+        .on_double_press(move |s: &mut App| start_edit(s, id_d.clone(), w_d.clone()))
+        .on_key(move |s: &mut App, ev: &KeyEvent, _tx: &mut Tx| match ev.key {
+            Key::Enter => {
+                start_edit(s, id_k.clone(), w_k.clone());
+                true
+            }
+            Key::Backspace | Key::Delete => {
+                let i = s.active;
+                annotations::remove(s, i, &id_x);
+                true
+            }
+            _ => false,
+        })
+}
+
+/// The sidebar on the right for a library attachment, in the notes list's place.
+pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
+    let c = &k.c;
+    let i = s.active;
+    let m = annotations::mode(s, i)?;
+    let own = annotations::own(s, i).unwrap_or_default();
+    let all = names(&m.list, &own);
+    let filter = m.filter.as_deref().filter(|f| all.contains(f));
+    let shown = rows(s, &m.list, &own, filter);
+    let count = m.list.len() + own.len();
+    let close = IconButton::new(&ic::SIDEBAR).variant(IconButtonVariant::GhostMuted).help(t::close()).shortcut(crate::keymap::label("notes")).on_press(notes::toggle).build(k).key("notes-close");
+    let head = row()
+        .key("notes-head")
+        .w_full()
+        .h(40.0)
+        .pl(10.0)
+        .pr(4.0)
+        .gap(6.0)
+        .center_y()
+        .child(text(t::library_annotation_list()).font(TextStyle { weight: 600.0, ..k.ty.ui }).color(c.text_base))
+        .children((count > 0).then(|| text(count.to_string()).font(k.ty.ui.features(crate::chrome::TNUM)).color(c.text_faint)))
+        .child(el().grow(1.0))
+        .child(close);
+    let mut side = col().key("notes").role("complementary").label(t::library_annotation_list()).w(crate::chrome::SIDEBAR_W).h_full().min_h(0.0).child(head);
+    // The file couldn't be read: said where its annotations would be, and nothing is written.
+    if let Some(e) = &m.error {
+        side = side.child(text(t::library_couldnt_read_annotations(e)).font(k.ty.small).color(c.danger.fg).wrap().px(12.0).pb(8.0));
+    }
+    if count > 0 {
+        side = side.child(
+            row().key("notes-search-row").w_full().px(8.0).pb(6.0).child(
+                text_input(&s.edit.nt.query, k.ty.ui)
+                    .key("notes-search")
+                    .single_line()
+                    .label(t::search_notes())
+                    .placeholder(t::search_notes().to_string(), c.text_faint)
+                    .w_full()
+                    .h(28.0)
+                    .px(8.0)
+                    .py(4.0)
+                    .radius(k.radius.md)
+                    .fill(c.bg_base)
+                    .border(1.0, c.border_base)
+                    .color(c.text_base)
+                    .caret(c.text_base, k.selection())
+                    .on_edit(|s: &mut App| &mut s.edit.nt.query),
+            ),
+        );
+    }
+    // By name, once more than one made them: everyone, then each name.
+    if all.len() > 1 {
+        let chip = |label: String, pick: Option<String>, on: bool, key: String| {
+            let b = Button::new(label).variant(if on { ButtonVariant::Outline } else { ButtonVariant::Ghost }).control_size(ControlSize::Small).on_press(move |s: &mut App| {
+                if let Some(m) = tab_mode(s) {
+                    m.filter = pick.clone();
+                }
+            });
+            b.build(k).key(key)
+        };
+        let mut chips = row().key("lib-names").w_full().px(8.0).pb(6.0).gaps(4.0, 4.0).flex_wrap().child(chip(t::library_annotation_everyone().to_string(), None, filter.is_none(), "lib-name-all".into()));
+        for (n, name) in all.iter().enumerate() {
+            chips = chips.child(chip(name.to_string(), Some(name.to_string()), filter == Some(*name), format!("lib-name-{n}")));
+        }
+        side = side.child(chips);
+    }
+    let empty = |words: String, button: El| col().key("notes-empty").w_full().grow(1.0).center().gap(10.0).px(16.0).child(text(words).font(k.ty.ui).color(c.text_muted).wrap().align(rune::Align::Center)).child(button);
+    if count == 0 {
+        let add = Button::new(t::markup_highlight()).on_press(|s: &mut App| crate::edit::markup::command(s, crate::edit::markup::Tool::Highlight)).build(k).key("notes-add");
+        return Some(side.child(empty(t::library_annotation_list_empty().to_string(), add)));
+    }
+    if shown.is_empty() {
+        let clear = Button::new(t::clear_search()).variant(ButtonVariant::Ghost).control_size(ControlSize::Regular).on_press(|s: &mut App| {
+            s.edit.nt.query = TextEdit::default();
+            if let Some(m) = tab_mode(s) {
+                m.filter = None;
+            }
+        });
+        return Some(side.child(empty(t::notes_no_match(s.edit.nt.query.text.trim()), clear.build(k).key("notes-clear"))));
+    }
+    let mut list = col().key("notes-list").role("listbox").label(t::library_annotation_list()).focus_group().w_full().grow(1.0).min_h(0.0).px(8.0).pb(8.0).scroll(ScrollSpec::default());
+    let mut page = usize::MAX;
+    for r in &shown {
+        if r.page() != page {
+            page = r.page();
+            list = list.child(text(t::page_n(page as u64 + 1)).key(format!("notes-p{page}")).font(TextStyle { weight: 600.0, ..k.ty.small }).color(c.text_faint).pl(8.0).pt(10.0).pb(4.0));
+        }
+        list = list.child(row_el(s, r, m.editing.as_deref(), k));
+    }
+    Some(side.child(list.scroll_bar(k)))
+}
+
+/// How many annotations the toolbar's Notes button counts on a library attachment.
+pub fn count(s: &App) -> Option<usize> {
+    let i = s.active;
+    let m = annotations::mode(s, i)?;
+    Some(m.list.len() + annotations::own(s, i).map_or(0, |o| o.len()))
+}

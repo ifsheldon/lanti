@@ -751,6 +751,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     }
     changed |= crate::edit::poll(s);
     changed |= crate::library::poll(s);
+    changed |= crate::library::annotations::poll(s);
     changed |= crate::export::poll(s);
     changed |= crate::image_export::poll(s);
     changed |= crate::snapshot::poll(s);
@@ -1071,6 +1072,7 @@ impl App {
                 }
             }
         }
+        crate::library::annotations::opened(self, id);
         crate::edit::sync_panel(self);
         tiles::sync(self);
     }

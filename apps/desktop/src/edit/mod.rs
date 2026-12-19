@@ -85,6 +85,8 @@ pub struct TabEdit {
     /// Revisions of editors before this one (a save starts the history again), so the document's
     /// rev never comes round to one an agent read before.
     revs: u64,
+    /// A library attachment's annotations, kept in their own file (library/annotations.rs).
+    pub library: Option<crate::library::annotations::Mode>,
 }
 
 impl TabEdit {
@@ -561,6 +563,10 @@ pub(crate) fn apply_ops(s: &mut App, i: usize, rev: u64, first_source: usize, af
 pub fn apply(s: &mut App, op: Op) -> Option<reader_ops::edit::OpResult> {
     // A new edit ends the generated outline's Undo note (`bookmarks::accept` sets it after).
     s.edit.ol.applied = None;
+    let op = match crate::library::annotations::intercept(s, s.active, op) {
+        crate::library::annotations::Routed::Done(r) => return r,
+        crate::library::annotations::Routed::Pass(op) => *op,
+    };
     let ed = editor(s)?;
     let before = ed.doc.history().len();
     match ed.doc.apply(op) {
@@ -624,15 +630,18 @@ pub(crate) fn settle_clean(s: &mut App, i: usize) {
 
 /// Something to undo or redo in the document in view (Undo and Redo show, and run, only then).
 pub fn can_undo(s: &App) -> bool {
-    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.can_undo())
+    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.can_undo()) || crate::library::annotations::can_undo(s)
 }
 
 pub fn can_redo(s: &App) -> bool {
-    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.can_redo())
+    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.can_redo()) || crate::library::annotations::can_redo(s)
 }
 
 pub fn undo(s: &mut App) {
     s.edit.ol.applied = None;
+    if crate::library::annotations::undo(s) {
+        return;
+    }
     let Some(ed) = s.tab_mut().and_then(|t| t.edit.editor.as_mut()) else { return };
     if !ed.doc.can_undo() {
         return;
@@ -649,6 +658,9 @@ pub fn undo(s: &mut App) {
 
 pub fn redo(s: &mut App) {
     s.edit.ol.applied = None;
+    if crate::library::annotations::redo(s) {
+        return;
+    }
     let Some(ed) = s.tab_mut().and_then(|t| t.edit.editor.as_mut()) else { return };
     if !ed.doc.can_redo() {
         return;
@@ -1166,7 +1178,8 @@ fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
     if std::mem::take(&mut s.tabs[i].edit.untitled) {
         image_pages::forget(&s.tabs[i].path);
     }
-    if redacted {
+    // A library attachment's edits saved as a copy: the tab goes on as the copy (library/annotations.rs).
+    if redacted || crate::library::annotations::leaving(s, i, &path) {
         // What redactions removed is gone once saved, as their confirmation says: the history
         // starts again, so undo can't bring the content back. (A compressed, encrypted or
         // repaired copy starts it again too, `reopen`.)
@@ -1361,6 +1374,7 @@ pub fn save_as_then(s: &mut App, tx: &mut Tx, then: fn(&mut App, &mut Tx)) {
     // An untitled document's file is under the cache: the dialog starts where it likes.
     let (name, directory) = if tab.edit.untitled { (Some(crate::files::pdf_file_name(&tab.title)), None) } else { (name, tab.path.parent().map(Path::to_path_buf)) };
     let options = FileDialogOptions { title: t::save_as_title().into(), file_name: name, directory, ..Default::default() }.filter("PDF", &["pdf"]);
+    let options = crate::library::annotations::copy_dialog(s, s.active, options);
     crate::files::ask_save(tx, options, move |s: &mut App, target, tx| {
         if let Some(i) = s.tabs.iter().position(|t| t.id == id)
             && save(s, i, Some(crate::files::path_of(&target)))
@@ -1506,6 +1520,7 @@ pub fn settle(s: &mut App, save_first: Option<bool>, tx: &mut Tx) {
         // Where to, first; the closing goes on once it's saved (cancelling keeps the tab).
         let id = s.tabs[i].id;
         let options = FileDialogOptions { title: t::save_as_title().into(), file_name: Some(crate::files::pdf_file_name(&s.tabs[i].title)), ..Default::default() }.filter("PDF", &["pdf"]);
+        let options = crate::library::annotations::copy_dialog(s, i, options);
         crate::files::ask_save(tx, options, move |s: &mut App, target, tx| {
             if let Some(i) = s.tabs.iter().position(|t| t.id == id) {
                 if save(s, i, Some(crate::files::path_of(&target))) {
