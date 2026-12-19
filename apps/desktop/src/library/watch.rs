@@ -1,0 +1,208 @@
+//! Staying in step with the disk (spec 12): the current project's reference directories are
+//! watched, and what changes there (an agent's `lib add`, a hand edit of `ref.bib`, a `git
+//! checkout`) shows in the table without a reload by hand.
+//!
+//! Changes are gathered on the watcher's thread and handled once they have been quiet for
+//! [`QUIET`]: a burst is one pass, not one per file. Each changed path is taken to its item's
+//! folder; a few items are read again in place on the UI thread (each is five small files), and
+//! anything bigger (more than [`IN_PLACE`] items, a collection made or removed, or the system
+//! losing count) is one rescan on a thread, swapped in with the selection, the scroll and any
+//! field being edited kept.
+//!
+//! The app's own writes come back through the watcher too. They aren't filtered: reading an item
+//! again gives the same row, so nothing on screen moves.
+
+use super::{Data, platform};
+use crate::app::App;
+use reader_library::item::BIB_FILE;
+use std::collections::HashSet;
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// How long changes must stop before they're handled: a `git checkout` writes its files within a
+/// few milliseconds of each other, an editor's save is two or three events.
+const QUIET: Duration = Duration::from_millis(100);
+/// Up to this many items are read again in place; more is a rescan (a 5000-item rescan is about
+/// 50 ms on a thread; reading 300 items on the UI thread is about the same, and blocks).
+const IN_PLACE: usize = 300;
+
+#[derive(Default)]
+pub struct Watch {
+    watcher: Option<platform::Watcher>,
+    /// What the watcher's thread gathered.
+    changes: Arc<Mutex<Changes>>,
+    /// A watcher being made on a thread (registering thousands of folders takes a while).
+    starting: Option<std::sync::mpsc::Receiver<Option<platform::Watcher>>>,
+    /// The reference directories watched, for the project being shown.
+    dirs: Vec<PathBuf>,
+}
+
+#[derive(Default)]
+struct Changes {
+    paths: Vec<PathBuf>,
+    /// The system lost count: read everything again.
+    all: bool,
+    last: Option<Instant>,
+    /// The burst's first change, for `READER_TRACE`'s disk-to-row time.
+    first: Option<Instant>,
+    /// Bumped per watcher, so a stopped one's late events are dropped.
+    generation: u64,
+}
+
+/// Watch the project just read (its reference directories), replacing any watcher before.
+pub fn start(s: &mut App) {
+    let st = &mut s.library;
+    let Some(d) = &st.data else { return };
+    let dirs: Vec<PathBuf> = d.lib.project.refs_dirs().into_iter().map(|(_, p)| p).collect();
+    if st.watch.watcher.is_some() && st.watch.dirs == dirs {
+        return;
+    }
+    stop(s);
+    let w = &mut s.library.watch;
+    w.dirs = dirs.clone();
+    let generation = {
+        let mut c = w.changes.lock().unwrap_or_else(|e| e.into_inner());
+        c.generation += 1;
+        c.paths.clear();
+        c.all = false;
+        c.last = None;
+        c.generation
+    };
+    let changes = w.changes.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    w.starting = Some(rx);
+    let _ = crate::background::spawn("library-watch", move || {
+        let made = platform::watch(&dirs, move |paths| {
+            let mut c = changes.lock().unwrap_or_else(|e| e.into_inner());
+            if c.generation != generation {
+                return;
+            }
+            match paths {
+                Some(p) => c.paths.extend(p),
+                None => c.all = true,
+            }
+            c.last = Some(Instant::now());
+            c.first.get_or_insert(Instant::now());
+            drop(c);
+            super::wake();
+        });
+        if let Err(e) = &made {
+            tracing::warn!("the library's folders can't be watched: {e}");
+        }
+        let _ = tx.send(made.ok());
+        super::wake();
+    });
+}
+
+pub fn stop(s: &mut App) {
+    let w = &mut s.library.watch;
+    w.watcher = None;
+    w.starting = None;
+    w.dirs.clear();
+    w.changes.lock().unwrap_or_else(|e| e.into_inner()).generation += 1;
+}
+
+/// Once a frame: a watcher made, and changes that have been quiet long enough handled.
+pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
+    let w = &mut s.library.watch;
+    if let Some(rx) = &w.starting
+        && let Ok(made) = rx.try_recv()
+    {
+        w.watcher = made;
+        w.starting = None;
+    }
+    let (paths, all, first) = {
+        let mut c = w.changes.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(last) = c.last else { return false };
+        let since = last.elapsed();
+        if since < QUIET {
+            tx.wake_after(QUIET - since);
+            return false;
+        }
+        c.last = None;
+        (std::mem::take(&mut c.paths), std::mem::take(&mut c.all), c.first.take())
+    };
+    // A rescan already on its way reads everything: these go after it.
+    if s.library.rescanning() {
+        let mut c = s.library.watch.changes.lock().unwrap_or_else(|e| e.into_inner());
+        c.paths.extend(paths);
+        c.all |= all;
+        c.last = Some(Instant::now());
+        c.first = first;
+        tx.wake_after(QUIET);
+        return false;
+    }
+    let t0 = rune::time::now();
+    let Some(d) = &s.library.data else { return false };
+    match affected(d, &s.library.watch.dirs, &paths) {
+        Some(dirs) if !all && dirs.len() <= IN_PLACE => {
+            if dirs.is_empty() {
+                return false;
+            }
+            let n = dirs.len();
+            super::reload_items(s, &dirs);
+            if s.library.trace {
+                let since = first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
+                eprintln!("trace: library: {} changes on disk, {n} items read again in {:.2} ms, {since:.1} ms after the first change", paths.len(), t0.elapsed().as_secs_f64() * 1000.0);
+            }
+        }
+        _ => {
+            if s.library.trace {
+                let since = first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
+                eprintln!("trace: library: {} changes on disk{}, {since:.1} ms after the first: rescanning", paths.len(), if all { " (lost count)" } else { "" });
+            }
+            s.library.rescan();
+        }
+    }
+    true
+}
+
+/// The item folders `paths` touched, or `None` when the change is the collections' own (a
+/// folder that isn't an item made or removed): then the tree must be read again.
+fn affected(d: &Data, refs: &[PathBuf], paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
+    let known: HashSet<&Path> = d.lib.items.iter().map(|i| i.dir.as_path()).collect();
+    let mut out: Vec<PathBuf> = Vec::new();
+    let mut seen: HashSet<PathBuf> = HashSet::new();
+    for p in paths {
+        let Some(root) = refs.iter().find(|r| p.starts_with(r)) else { continue };
+        let rel = p.strip_prefix(root).unwrap_or(p);
+        let mut dir = root.clone();
+        let mut item = None;
+        let mut hidden = false;
+        for c in rel.components() {
+            let Component::Normal(name) = c else { continue };
+            // Hidden folders and files (`.git`, ingest's `.adding-…` staging folders) aren't the
+            // library's (spec 2): a scan skips them too.
+            if name.to_string_lossy().starts_with('.') {
+                hidden = true;
+                break;
+            }
+            dir.push(name);
+            if known.contains(dir.as_path()) || dir.join(BIB_FILE).is_file() {
+                item = Some(dir.clone());
+                break;
+            }
+        }
+        if hidden {
+            continue;
+        }
+        match item {
+            Some(i) => {
+                if seen.insert(i.clone()) {
+                    out.push(i);
+                }
+            }
+            // The reference directory itself, or a folder above any item: a collection made,
+            // removed or renamed (with what's in it).
+            None => {
+                let is_collection = p.is_dir() || !p.exists();
+                if is_collection && p != root {
+                    return None;
+                }
+            }
+        }
+    }
+    Some(out)
+}
+

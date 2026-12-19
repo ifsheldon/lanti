@@ -1,5 +1,5 @@
 //! The library's sidebar (design.md 7.1): the project switcher, All items, the collections as a
-//! tree, then the tags with their counts. On the window's colour, 240 wide, rows 28 high.
+//! tree, then the tags with their counts. On the window's colour, as wide as dragged (240 to start), rows 28 high.
 
 use super::{Pick, State};
 use crate::app::App;
@@ -8,8 +8,6 @@ use rune::{El, Tx, col, el, icon, row, text};
 use rune_kit::shell::{Sidebar, SidebarHeader, SidebarRow};
 use rune_kit::Kit;
 use rune_theme_opencode::icons as ic;
-
-pub const W: f32 = 240.0;
 
 /// The switcher: the current project's name and a chevron, its menu under it.
 fn switcher(st: &State, k: &Kit) -> El {
@@ -69,7 +67,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
         side = side.child(
             SidebarRow::new(t::library_all_items())
                 .icon(&ic::FILE_TREE)
-                .detail(count(d.rows.len()))
+                .detail(count(d.rows.len() - d.lib.items.iter().filter(|i| st.trash.hides(&i.dir)).count()))
                 .selected(st.pick == Pick::All)
                 .on_select(|s: &mut App, _tx: &mut Tx| super::pick(s, Pick::All))
                 .build(k)
@@ -91,16 +89,33 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     hide_below = Some(n.depth);
                 }
                 let path = n.path.clone();
+                let key = format!("lib-c-{}", n.path);
                 let picked = st.pick == Pick::Collection(n.path.clone());
+                // Files dragged over a collection go into it: it shows picked while they're over.
+                let target = st.drop_at.as_deref() == Some(key.as_str());
+                let (into, over) = (n.path.clone(), key.clone());
                 side = side.child(
                     SidebarRow::new(n.name.clone())
                         .avatar(disclosure(&n.path, open, n.has_children, k))
                         .depth(n.depth.min(u8::MAX as usize) as u8)
                         .detail(count(n.count))
-                        .selected(picked)
+                        .selected(picked || target)
                         .on_select(move |s: &mut App, _tx: &mut Tx| super::pick(s, Pick::Collection(path.clone())))
                         .build(k)
-                        .key(format!("lib-c-{}", n.path)),
+                        .key(key)
+                        .on_drop_files(move |s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
+                            s.drop_hover = false;
+                            s.library.drop_at = None;
+                            super::ingest::drop_files(s, files, Some(into.clone()));
+                        })
+                        .on_drop_hover(move |s: &mut App, on: bool, tx: &mut Tx| {
+                            tx.instant();
+                            if on {
+                                s.library.drop_at = Some(over.clone());
+                            } else if s.library.drop_at.as_deref() == Some(over.as_str()) {
+                                s.library.drop_at = None;
+                            }
+                        }),
                 );
             }
         }
@@ -119,5 +134,5 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
             }
         }
     }
-    col().key("library-sidebar").role("navigation").label(t::library_tab()).w(W).h_full().min_h(0.0).child(side.build(k))
+    col().key("library-sidebar").role("navigation").label(t::library_tab()).w(st.panes.side).h_full().min_h(0.0).child(side.build(k))
 }

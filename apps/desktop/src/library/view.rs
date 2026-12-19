@@ -1,14 +1,18 @@
 //! The library tab's body (design.md 7.1): the sidebar on the window's colour, then a frame as
 //! the reader's, with the search bar on the window's colour over the table and the details pane
-//! on the surface colour.
+//! on the surface colour. The sidebar and the details pane are as wide as the person dragged them
+//! (within design.md's ranges), and either can be put away from the bar.
+//!
+//! Files dropped anywhere on the table go into the collection picked (else the top); on a
+//! collection's row in the sidebar, into that one; on an item, to it (`ingest::drop_on_item`).
 
-use super::{Load, Pick, SEARCH, TABLE};
+use super::{Load, Pick, SEARCH, TABLE, ingest, prefs};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
 use reader_library::listing::{Attached, Column};
-use rune::{Align, El, Tx, col, el, icon, row, text, text_input};
-use rune_kit::{Button, ButtonVariant, Cell, Kit, SortDir, Table, TableColumn, TableStyle};
+use rune::{Align, Drag, El, Phase, Tx, col, el, icon, row, text, text_input};
+use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, SortDir, Table, TableColumn, TableStyle};
 use rune_theme_opencode::icons as ic;
 use std::borrow::Cow;
 
@@ -18,17 +22,53 @@ const ROW_H: f32 = 32.0;
 /// An empty state's paragraph: at most 64 Latin or 36 CJK characters wide (design.md 3), so
 /// about 13 pt × 36 for either.
 const PARAGRAPH_W: f32 = 440.0;
+/// A pane's edge the pointer takes to resize it.
+const HANDLE_W: f32 = 6.0;
+/// Dragged this far under its narrowest, a pane is put away.
+const COLLAPSE: f32 = 64.0;
 
 pub fn body(s: &App, k: &Kit, dark: bool) -> El {
     let st = &s.library;
     let inner = match &st.load {
-        Load::NoProject => return frame(no_project(k), k, false),
+        Load::NoProject => return frame(super::first_run::screen(s, k, dark), k, false),
+        Load::Missing(path) => super::first_run::missing(path, k, dark),
         Load::Failed { path, why } => failed(path, why, k),
-        Load::Loading(_) => table_area(s, k, dark),
-        Load::Ready => table_area(s, k, dark),
+        Load::Loading(_) | Load::Ready => table_area(s, k, dark),
     };
-    let side = super::sidebar::sidebar(s, k);
-    row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).instant_changes().child(side).child(frame(inner, k, true))
+    let mut body = row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).instant_changes();
+    if st.panes.side_open {
+        body = body.child(super::sidebar::sidebar(s, k).child(handle("library-side-handle", false)));
+    }
+    body.child(frame(inner, k, st.panes.side_open))
+}
+
+/// A pane's resizing edge: the pointer drags it 1:1 (DESIGN.md), within design.md 7's range,
+/// and past its narrowest puts the pane away. `detail`: the details pane's (its leading edge).
+fn handle(key: &'static str, detail: bool) -> El {
+    let pin = if detail { el().pin(Some(0.0), Some(0.0), None, Some(0.0)) } else { el().pin(None, Some(0.0), Some(0.0), Some(0.0)) };
+    pin.key(key).w(HANDLE_W).cursor(rune::Cursor::ResizeEw).on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
+        let p = &mut s.library.panes;
+        let (now, (_, lo, hi)) = if detail { (p.detail, prefs::DETAIL) } else { (p.side, prefs::SIDE) };
+        if d.phase == Phase::Down {
+            d.data = now;
+            return;
+        }
+        // The details pane grows to the start, the sidebar to the end; mirrored right to left.
+        let rtl = crate::i18n::direction() == rune::Direction::Rtl;
+        let dx = if detail != rtl { -d.dx } else { d.dx };
+        let want = d.data + dx;
+        tx.instant();
+        if want < lo - COLLAPSE {
+            if detail { p.detail_open = false } else { p.side_open = false }
+        } else if detail {
+            p.detail = want.clamp(lo, hi);
+        } else {
+            p.side = want.clamp(lo, hi);
+        }
+        if d.phase == Phase::Up {
+            super::save_prefs(s);
+        }
+    })
 }
 
 /// The raised frame the reader's pages sit in (`chrome::frame`), holding the library's view.
@@ -40,21 +80,34 @@ fn frame(content: El, k: &Kit, sidebar: bool) -> El {
     if sidebar { f } else { row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).child(f) }
 }
 
-/// The search bar, the table and the details pane; the error pill over them.
+/// The search bar, the table and the details pane; the pills over them.
 fn table_area(s: &App, k: &Kit, dark: bool) -> El {
     let st = &s.library;
     let tk = tokens::tokens(dark);
-    let mut middle = row().key("library-main").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface);
+    let mut middle = row()
+        .key("library-main")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .fill(tk.bg_surface)
+        // Files dropped on the table: into the collection picked, else the top.
+        .on_drop_files(|s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
+            s.drop_hover = false;
+            s.library.drop_at = None;
+            ingest::drop_files(s, files, None);
+        })
+        .accepts_drag(|s: &App, paths: &[std::path::PathBuf]| s.library.data.is_some() && ingest::accepts(paths));
+    let pending = !st.ingest.rows.is_empty();
     let main = match &st.data {
         None => el().grow(1.0),
-        Some(d) if d.rows.is_empty() => empty(t::library_empty_title(), t::library_empty(), None, k),
-        Some(_) if st.visible.is_empty() => no_match(s, k),
+        Some(d) if d.rows.is_empty() && !pending => empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k),
+        Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => table(s, k, dark),
     };
     middle = middle.child(col().key("library-list").grow(1.0).h_full().min_w(0.0).child(main));
     // The details pane once there are items to pick.
-    if st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
-        middle = middle.child(super::detail::panel(s, k, dark));
+    if st.panes.detail_open && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
+        middle = middle.child(super::detail::panel(s, k, dark).child(handle("library-detail-handle", true)));
     }
     let pill = st.failed.as_ref().map(|f| {
         let details = f.details.clone().map(|why| crate::chrome::Details {
@@ -66,14 +119,21 @@ fn table_area(s: &App, k: &Kit, dark: bool) -> El {
                 }
             },
         });
-        crate::chrome::error_pill(crate::chrome::Failed { key: "library-error", title: f.title.clone(), about: None, fix: None, details, close: |s: &mut App| s.library.failed = None }, k)
+        let fix = ingest::can_retry(s).then(|| crate::chrome::fix("library-retry-add", t::library_try_again(), ingest::retry, k));
+        crate::chrome::error_pill(crate::chrome::Failed { key: "library-error", title: f.title.clone(), about: None, fix, details, close: |s: &mut App| s.library.failed = None }, k)
     });
-    let pills = crate::chrome::pills(&[], pill.into_iter().collect(), 16.0, k);
-    col().key("library").w_full().grow(1.0).min_h(0.0).child(toolbar(s, k)).child(middle).children(pills)
+    let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(pill).collect();
+    let pills = crate::chrome::pills(&[], below, 16.0, k);
+    col().key("library").w_full().grow(1.0).min_h(0.0).child(toolbar(s, k)).child(middle).children(add_popover(s, k)).children(pills)
 }
 
-/// The bar over the table, on the window's colour (design.md 7.1): the search field and the
-/// number of items shown.
+/// An icon button in the bar: a pane's toggle.
+fn pane_toggle(key: &'static str, icon: &'static rune::Icon, help: &str, f: fn(&mut App, &mut Tx), k: &Kit) -> El {
+    IconButton::new(icon).variant(IconButtonVariant::GhostMuted).help(help.to_string()).on_press(f).build(k).key(key)
+}
+
+/// The bar over the table, on the window's colour (design.md 7.1): the sidebar's toggle, the
+/// search field, how far adding is, the number of items shown, Add…, the details pane's toggle.
 fn toolbar(s: &App, k: &Kit) -> El {
     let c = &k.c;
     let st = &s.library;
@@ -124,19 +184,109 @@ fn toolbar(s: &App, k: &Kit) -> El {
         .border(1.0, c.border_base)
         .child(icon(&ic::MAGNIFYING_GLASS, 14.0).color(c.icon_muted))
         .child(field);
-    let shown = st.data.as_ref().map(|d| if st.visible.len() == d.rows.len() { t::library_items(d.rows.len() as u64) } else { t::library_items_of(st.visible.len() as u64, d.rows.len() as u64) });
+    let shown = st.data.as_ref().map(|d| {
+        let n = d.rows.len() - d.lib.items.iter().filter(|i| st.trash.hides(&i.dir)).count();
+        if st.visible.len() == n { t::library_items(n as u64) } else { t::library_items_of(st.visible.len() as u64, n as u64) }
+    });
+    // Adding several: how far, quietly, and Stop (what hasn't started is dropped).
+    let progress = st.ingest.progress().map(|(at, of)| {
+        let stop = IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_stop_adding()).on_press(|s: &mut App| super::ingest::cancel(s)).build(k).key("library-stop-adding");
+        row().key("library-progress").gap(2.0).center_y().child(rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k)).child(text(t::library_adding(at as u64, of as u64)).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted).pl(4.0)).child(stop)
+    });
+    let ready = st.data.is_some();
+    let side = (!st.panes.side_open).then(|| pane_toggle("library-show-sidebar", &ic::LAYOUT_LEFT, t::library_show_sidebar(), |s, _| set_pane(s, false, true), k));
+    let detail_shown = st.panes.detail_open;
+    let detail = st.data.as_ref().is_some_and(|d| !d.rows.is_empty()).then(|| {
+        let (help, icon): (&str, &'static rune::Icon) = if detail_shown { (t::library_hide_details(), &ic::LAYOUT_RIGHT_FULL) } else { (t::library_show_details(), &ic::LAYOUT_RIGHT) };
+        pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, true, !s.library.panes.detail_open), k)
+    });
+    let hide_side = (st.panes.side_open && ready).then(|| pane_toggle("library-hide-sidebar", &ic::LAYOUT_LEFT_FULL, t::library_hide_sidebar(), |s, _| set_pane(s, false, false), k));
+    let add = ready.then(|| Button::new(t::library_add()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(ingest::open_field).build(k).key("library-add"));
     row()
         .key("library-toolbar")
         .role("toolbar")
         .w_full()
         .h(crate::chrome::TOOLBAR_H)
         .px(8.0)
-        .gap(12.0)
+        .gap(8.0)
         .center_y()
         .border_sides([0.0, 0.0, 1.0, 0.0], c.border_weak)
+        .children(hide_side)
+        .children(side)
         .child(search)
         .child(el().grow(1.0))
+        .children(progress)
         .children(shown.map(|w| text(w).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted).pr(4.0)))
+        .children(add)
+        .children(detail)
+}
+
+/// A pane shown or put away from the bar: the change lands at once (DESIGN.md: a change that
+/// resizes the content isn't animated).
+fn set_pane(s: &mut App, detail: bool, open: bool) {
+    let p = &mut s.library.panes;
+    if detail { p.detail_open = open } else { p.side_open = open }
+    super::save_prefs(s);
+}
+
+/// Add…'s field: under the bar at its end, a raised card with a box for a DOI, an arXiv id, a
+/// URL or BibTeX (several lines), Add and Cancel; why what was typed can't be added under it.
+fn add_popover(s: &App, k: &Kit) -> Option<El> {
+    let (edit, err) = s.library.ingest.field.as_ref()?;
+    let c = &k.c;
+    let input = text_input(edit, k.ty.ui)
+        .key(ingest::FIELD)
+        .label(t::library_add())
+        .placeholder(t::library_add_placeholder().to_string(), c.text_faint)
+        .w_full()
+        .min_h(56.0)
+        .max_h(160.0)
+        .px(8.0)
+        .py(6.0)
+        .radius(k.radius.md)
+        .fill(c.bg_base)
+        .border(1.0, if err.is_some() { c.danger.fg } else { c.border_base })
+        .color(c.text_base)
+        .caret(c.text_base, k.selection())
+        .on_edit(|s: &mut App| match &mut s.library.ingest.field {
+            Some((e, _)) => e,
+            None => &mut s.library.search,
+        })
+        .on_input_change(|s: &mut App, _tx: &mut Tx| {
+            if let Some((_, err)) = &mut s.library.ingest.field {
+                *err = None;
+            }
+        })
+        // Return adds (Shift+Return starts a line, for BibTeX typed by hand); Esc closes.
+        .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| match ev.key {
+            rune::Key::Escape => {
+                s.library.ingest.field = None;
+                tx.focus(TABLE, false);
+                true
+            }
+            rune::Key::Enter if !ev.mods.shift => {
+                ingest::submit_field(s, tx);
+                true
+            }
+            _ => false,
+        });
+    let add = Button::new(t::library_add_button()).variant(ButtonVariant::Submit).control_size(ControlSize::Small).on_press(ingest::submit_field).build(k).key("library-add-submit");
+    let cancel = Button::new(t::cancel())
+        .variant(ButtonVariant::Ghost)
+        .control_size(ControlSize::Small)
+        .on_press(|s: &mut App, tx: &mut Tx| {
+            s.library.ingest.field = None;
+            tx.focus(TABLE, false);
+        })
+        .build(k)
+        .key("library-add-cancel");
+    let mut card = col().key("library-add-card").role("dialog").label(t::library_add()).w(380.0).padding(12.0).gap(8.0).radius(8.0).fill(c.bg_base).child(input);
+    if let Some(e) = err {
+        card = card.child(crate::chrome::inline_error("library-add-error", e.clone(), k));
+    }
+    card = card.child(row().w_full().gap(8.0).child(el().grow(1.0)).child(cancel).child(add));
+    let card = k.elevate(card, &k.elevation.floating);
+    Some(row().key("library-add-pop").pin(None, Some(crate::chrome::TOOLBAR_H + 4.0), Some(8.0), None).child(card))
 }
 
 /// Move the selection `by` rows from the search field, as the table's own arrows do.
@@ -153,9 +303,16 @@ fn step(s: &mut App, by: isize, tx: &mut Tx) {
         Some(p) => (p as isize + by).clamp(0, st.visible.len() as isize - 1) as usize,
     };
     let id = d.ids[st.visible[next]].clone();
+    st.table.reset_selection();
     st.table.select(id.clone());
     st.table.reveal(id, tx);
     super::selected(s);
+}
+
+/// The item a table row shows: the rows "recognising…" come first.
+fn item_at(s: &App, i: usize) -> Option<usize> {
+    let st = &s.library;
+    st.visible.get(i.checked_sub(st.ingest.rows.len())?).copied()
 }
 
 fn table(s: &App, k: &Kit, dark: bool) -> El {
@@ -187,21 +344,35 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
     let chip_font = rune::TextStyle::new(12.0, 400.0).lh(16.0);
     let chip_fill = tk.hover();
     let chip_ink = tk.text;
+    let spin_ink = k.c.icon_muted;
+    let skit = k.clone();
+    // The title takes the room the others leave (design.md 7.1); they keep to what their words
+    // need: at 1280 pt a typical title shows most of itself beside the details pane.
     let cols = [
-        TableColumn::new(Column::Title.id(), t::library_col_title()).flex(3.0).min(160.0).sortable(),
-        TableColumn::new(Column::Authors.id(), t::library_col_authors()).flex(2.0).min(100.0).sortable(),
-        TableColumn::new(Column::Year.id(), t::library_col_year()).width(56.0).min(48.0).align(Align::End).sortable(),
-        TableColumn::new(Column::Venue.id(), t::library_col_venue()).flex(1.6).min(80.0).sortable(),
-        TableColumn::new(Column::Tags.id(), t::library_tags()).flex(1.2).min(64.0).sortable(),
-        TableColumn::new(Column::Added.id(), t::library_col_added()).width(104.0).min(96.0).align(Align::End).sortable(),
+        TableColumn::new(Column::Title.id(), t::library_col_title()).flex(4.0).min(200.0).sortable(),
+        TableColumn::new(Column::Authors.id(), t::library_col_authors()).flex(1.2).min(80.0).max(320.0).sortable(),
+        TableColumn::new(Column::Year.id(), t::library_col_year()).width(52.0).min(44.0).align(Align::End).sortable(),
+        TableColumn::new(Column::Venue.id(), t::library_col_venue()).flex(0.9).min(64.0).max(280.0).sortable(),
+        TableColumn::new(Column::Tags.id(), t::library_tags()).flex(0.7).min(48.0).max(240.0).sortable(),
+        TableColumn::new(Column::Added.id(), t::library_col_added()).width(100.0).min(92.0).align(Align::End).sortable(),
     ];
-    let mut tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| s.library.visible.len(), |s: &App, i| row_id(s, i)).key(TABLE).name(t::library_tab()).style(style).scroll_bar(true).cursor_outline(false);
+    let mut tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| s.library.ingest.rows.len() + s.library.visible.len(), |s: &App, i| row_id(s, i)).key(TABLE).name(t::library_tab()).style(style).scroll_bar(true).cursor_outline(false);
     for col in cols {
         tb = tb.column(col);
     }
     tb.cell(move |s: &App, i, col| {
         let Some(d) = &s.library.data else { return Cell::text("") };
-        let Some(r) = s.library.visible.get(i).map(|&r| &d.rows[r]) else { return Cell::text("") };
+        let Some(r) = item_at(s, i).map(|r| &d.rows[r]) else {
+            // A row "recognising…": what came in, and that it's being worked on.
+            let Some(p) = s.library.ingest.rows.get(i) else { return Cell::text("") };
+            if col != "title" {
+                return Cell::text("");
+            }
+            let spin = rune_kit::Spinner::new().size(14.0).color(spin_ink).build(&skit);
+            let words = text(p.label.clone()).font(title_font).color(muted).truncate().shrink().min_w(0.0);
+            let doing = text(t::library_recognising().to_string()).font(k_small(&skit)).color(faint);
+            return Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(spin).child(words).child(doing)).label(format!("{}, {}", p.label, t::library_recognising()));
+        };
         match col {
             "title" => {
                 // The leading mark: a PDF on disk in the muted ink, one that isn't here faint
@@ -222,7 +393,8 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
             "year" => Cell::text(r.year.clone()).color(muted),
             "venue" => Cell::text(r.venue.clone()).color(muted),
             "tags" => {
-                let tags = &d.lib.items[s.library.visible[i]].tags;
+                let Some(ix) = item_at(s, i) else { return Cell::text("") };
+                let tags = &d.lib.items[ix].tags;
                 // Whole chips, as many as fit; the rest are cut at the column's edge.
                 let chips = tags.iter().map(|t| row().h(20.0).px(6.0).center().radius(4.0).fill(chip_fill).child(text(t.clone()).font(chip_font).color(chip_ink)));
                 Cell::el(row().gap(4.0).center_y().w_full().min_w(0.0).clip_soft(0.0).children(chips)).label(r.tags.clone())
@@ -231,8 +403,27 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
         }
     })
     .row(move |s: &App, i, e| {
-        let picked = s.library.visible.get(i).and_then(|&r| s.library.data.as_ref().map(|d| d.ids[r].as_str())).is_some_and(|id| s.library.table.is_selected(id));
-        if picked { e.fill(sel) } else { e.hover(hover) }
+        let Some(ix) = item_at(s, i) else { return e };
+        let Some(d) = &s.library.data else { return e };
+        let id = d.ids[ix].clone();
+        let target = s.library.drop_at.as_deref() == Some(id.as_str());
+        let picked = s.library.table.is_selected(&id);
+        let e = if picked || target { e.fill(sel) } else { e.hover(hover) };
+        let (menu_id, drop_id) = (id.clone(), id);
+        e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open(s, &menu_id, p.into()))
+            .on_drop_files(move |s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
+                s.drop_hover = false;
+                s.library.drop_at = None;
+                ingest::drop_on_item(s, files, ix);
+            })
+            .on_drop_hover(move |s: &mut App, over: bool, tx: &mut Tx| {
+                tx.instant();
+                if over {
+                    s.library.drop_at = Some(drop_id.clone());
+                } else if s.library.drop_at.as_deref() == Some(drop_id.as_str()) {
+                    s.library.drop_at = None;
+                }
+            })
     })
     .on_sort(|s: &mut App, col, dir: SortDir, _| super::sort_by(s, col, dir))
     .on_select(|s: &mut App, _id, _| super::selected(s))
@@ -249,10 +440,17 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
     .min_h(0.0)
 }
 
+fn k_small(k: &Kit) -> rune::TextStyle {
+    k.ty.small
+}
+
 fn row_id(s: &App, i: usize) -> Cow<'_, str> {
     let st = &s.library;
-    match (&st.data, st.visible.get(i)) {
-        (Some(d), Some(&r)) => Cow::Borrowed(d.ids[r].as_str()),
+    if let Some(p) = st.ingest.rows.get(i) {
+        return Cow::Owned(format!("pending-{}", p.id));
+    }
+    match (&st.data, item_at(s, i)) {
+        (Some(d), Some(r)) => Cow::Borrowed(d.ids[r].as_str()),
         _ => Cow::Owned(format!("missing-{i}")),
     }
 }
@@ -270,6 +468,11 @@ fn empty(title: &str, words: &str, action: Option<El>, k: &Kit) -> El {
         .child(text(title.to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(c.text_strong).wrap().align(Align::Center).max_w(PARAGRAPH_W))
         .child(text(words.to_string()).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(PARAGRAPH_W))
         .children(action.map(|a| a.mt(8.0)))
+}
+
+/// The empty library's one action besides dropping and pasting (spec 10.1): another project.
+fn open_existing(k: &Kit) -> El {
+    Button::new(t::library_open_existing()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| super::choose_folder(s, tx, false)).build(k).key("library-open-existing")
 }
 
 /// Nothing matches the search, or the collection has nothing yet.
@@ -293,13 +496,6 @@ fn no_match(s: &App, k: &Kit) -> El {
     empty(t::library_no_match_title(), &words, Some(clear), k)
 }
 
-/// No project registered: the place for the first-run screen. One sentence and the folder
-/// picker, which opens a folder that is a project or makes one in any other.
-pub fn no_project(k: &Kit) -> El {
-    let choose = Button::new(t::library_choose_folder()).variant(ButtonVariant::Submit).on_press(|s: &mut App, tx: &mut Tx| super::choose_folder(s, tx, true)).build(k).key("library-choose");
-    empty(t::library_no_project_title(), t::library_no_project(), Some(choose), k)
-}
-
 /// The project that couldn't be opened: why, its path, and another to choose.
 fn failed(path: &std::path::Path, why: &str, k: &Kit) -> El {
     let c = &k.c;
@@ -317,4 +513,28 @@ fn failed(path: &std::path::Path, why: &str, k: &Kit) -> El {
         // The path, unless the error already says it.
         .children((!why.contains(&*path.to_string_lossy())).then(|| text(path.display().to_string()).font(k.ty.mono).color(c.text_muted).wrap_anywhere().align(Align::Center).max_w(PARAGRAPH_W).selectable(true)))
         .child(choose.mt(8.0))
+}
+
+/// The other-version question (spec 7.2), over the window: only the person can choose, so a
+/// dialog (DESIGN.md: errors), the question as its title, verbs on its buttons.
+pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
+    let Some(q) = s.library.ingest.questions.front() else { return };
+    use reader_library::ingest::NewVersion;
+    let buttons = row()
+        .w_full()
+        .padding(16.0)
+        .gap(8.0)
+        .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, _: &mut Tx| ingest::answer(s, None)).build(k).key("library-version-cancel"))
+        .child(el().grow(1.0))
+        .child(Button::new(t::library_keep_both()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _: &mut Tx| ingest::answer(s, Some(NewVersion::Attach))).build(k).key("library-version-attach"))
+        .child(Button::new(t::library_replace_pdf()).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App, _: &mut Tx| ingest::answer(s, Some(NewVersion::Replace))).build(k).key("library-version-replace").default_button().autofocus());
+    rune_kit::Dialog::new("library-version", t::library_other_version_title(&q.key))
+        .close_button(false)
+        .description(t::library_other_version_about(q.have as u64, q.new as u64))
+        .width(480.0)
+        .fit()
+        .open(true)
+        .on_close(|s: &mut App| ingest::answer(s, None))
+        .child(buttons)
+        .build(k, layer);
 }

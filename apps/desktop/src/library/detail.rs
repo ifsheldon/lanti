@@ -12,15 +12,16 @@ use rune::{El, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 
-pub const W: f32 = 320.0;
 pub const FIELD: &str = "library-field";
+/// The citation key's editor.
+pub const KEY_FIELD: &str = "library-key-field";
 pub const TAG_FIELD: &str = "library-tag-field";
 /// The labels' column: wide enough for the longest label in most languages, which wrap past it.
 const LABEL_W: f32 = 88.0;
 
 pub fn panel(s: &App, k: &Kit, dark: bool) -> El {
     let tk = tokens::tokens(dark);
-    let pane = col().key("library-detail").role("complementary").label(t::library_details()).w(W).h_full().min_h(0.0).fill(tk.bg_surface).border_sides([0.0, 0.0, 0.0, 1.0], tk.border_weak);
+    let pane = col().key("library-detail").role("complementary").label(t::library_details()).w(s.library.panes.detail).h_full().min_h(0.0).fill(tk.bg_surface).border_sides([0.0, 0.0, 0.0, 1.0], tk.border_weak);
     let Some(item) = s.library.selected_item() else {
         let c = &k.c;
         return pane.child(col().w_full().grow(1.0).center().px(24.0).child(text(t::library_select_item().to_string()).font(k.ty.ui).color(c.text_faint).wrap().align(rune::Align::Center)));
@@ -83,8 +84,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
             .on_press(super::copy_key)
             .build(k)
             .key("library-copy-key");
-        let key = row().w_full().gap(4.0).center_y().child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().shrink().min_w(0.0).selectable(true)).child(copy);
-        grid = grid.child(pair(t::library_citation_key(), key, k));
+        grid = grid.child(pair(t::library_citation_key(), key_field(s, item, id, copy, k, dark), k));
         out = out.child(grid);
         if let Some(a) = e.clean("abstract").filter(|a| !a.trim().is_empty()) {
             out = out.child(section(t::library_abstract(), text(a).font(k.ty.ui).color(tk.text_muted).wrap().w_full().selectable(true), k));
@@ -126,12 +126,91 @@ fn actions(item: &Item, k: &Kit) -> El {
 }
 
 /// What showing a file is called on this system, as the tab's menu says it.
-fn reveal_words() -> &'static str {
+pub(super) fn reveal_words() -> &'static str {
     match () {
         _ if cfg!(target_os = "macos") => t::reveal_finder(),
         _ if cfg!(target_os = "windows") => t::reveal_explorer(),
         _ => t::reveal_folder(),
     }
+}
+
+/// The citation key, monospace with its copy button; a click renames it (spec 4.1: the folder,
+/// the files named after it, `ref.bib`, `lock.toml` and the annotations at once), Return does it,
+/// Esc goes back. A key that can't be had says why under the field.
+fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> El {
+    let c = &k.c;
+    let tk = tokens::tokens(dark);
+    if let Some(f) = s.library.key_edit.as_ref().filter(|f| f.item == id) {
+        let input = text_input(&f.edit, k.ty.mono)
+            .key(KEY_FIELD)
+            .single_line()
+            .label(t::library_rename_key())
+            .w_full()
+            .px(6.0)
+            .py(3.0)
+            .radius(k.radius.md)
+            .fill(c.bg_base)
+            .border(1.0, if f.error.is_some() { c.danger.fg } else { c.border_focus })
+            .color(c.text_base)
+            .caret(c.text_base, k.selection())
+            .on_edit(|s: &mut App| match &mut s.library.key_edit {
+                Some(f) => &mut f.edit,
+                None => &mut s.library.search,
+            })
+            .on_input_change(|s: &mut App, _tx: &mut Tx| {
+                if let Some(f) = &mut s.library.key_edit {
+                    f.error = None;
+                }
+            })
+            .on_submit(super::commit_key)
+            .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
+                if ev.key == rune::Key::Escape {
+                    s.library.key_edit = None;
+                    tx.focus(super::TABLE, false);
+                    return true;
+                }
+                false
+            })
+            .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
+                // Leaving it unchanged closes it; a changed key waits for Return or Esc, since a
+                // rename moves the folder.
+                if !on && s.library.key_edit.as_ref().is_some_and(|f| f.error.is_none() && s.library.selected_item().is_some_and(|i| i.key == f.edit.text.trim())) {
+                    s.library.key_edit = None;
+                }
+            });
+        let mut e = col().w_full().gap(4.0).ml(-6.0).child(input);
+        if let Some(err) = &f.error {
+            e = e.child(crate::chrome::inline_error("library-key-error", err.clone(), k));
+        }
+        return e;
+    }
+    let item_id = id.to_string();
+    let key = row()
+        .key("library-v-key")
+        .role("button")
+        .label(t::library_rename_key())
+        .description(item.key.clone())
+        .focusable(true)
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .min_h(28.0)
+        .px(6.0)
+        .ml(-6.0)
+        .py(4.0)
+        .center_y()
+        .radius(k.radius.md)
+        .hover(tk.hover())
+        .help(t::library_rename_key())
+        .child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().shrink().min_w(0.0))
+        .on_press(move |s: &mut App, tx: &mut Tx| {
+            let Some(key) = s.library.data.as_ref().and_then(|d| d.by_id.get(&item_id).map(|&i| d.lib.items[i].key.clone())) else { return };
+            let mut edit = TextEdit::new(&key);
+            edit.set_selection(0, key.len());
+            s.library.key_edit = Some(FieldEdit { item: item_id.clone(), field: "key", edit, error: None });
+            tx.focus_when_shown(KEY_FIELD, false);
+        });
+    row().w_full().gap(4.0).center_y().child(key).child(copy)
 }
 
 /// A field's value, which a click turns into its editor: the field's BibTeX text (accents as

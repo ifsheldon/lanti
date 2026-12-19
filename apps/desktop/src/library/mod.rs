@@ -15,9 +15,18 @@
 pub mod annotation_list;
 pub mod annotations;
 mod detail;
+pub mod first_run;
+pub mod ingest;
+mod menu;
+mod notice;
+mod platform;
 mod prefs;
 mod sidebar;
+mod trash;
 pub mod view;
+mod watch;
+
+pub use first_run::user_name;
 
 use crate::app::App;
 use reader_library::listing::{self, CollectionNode, Column, Listing};
@@ -61,6 +70,8 @@ pub enum Load {
     Loading(PathBuf),
     /// The project couldn't be opened: its path and why.
     Failed { path: PathBuf, why: String },
+    /// The project's folder isn't there (a drive not mounted, moved away): its path (spec 10.1).
+    Missing(PathBuf),
     Ready,
 }
 
@@ -117,18 +128,54 @@ pub struct State {
     pub failed: Option<Failed>,
     /// The citation key or BibTeX just copied: its button shows a check until the selection moves.
     pub copied: Option<&'static str>,
+    /// Papers coming in: the queue, its rows "recognising…", what came of them.
+    pub ingest: ingest::Queue,
+    /// The first-run screen's fields, and Settings' name field.
+    pub first: first_run::Form,
+    /// The project's reference directories watched for changes made elsewhere.
+    watch: watch::Watch,
+    /// Items moved out of view by Delete, still on disk until their Undo's time is up.
+    pub trash: trash::Pending,
+    /// The neutral hint pill: what Delete did (Undo), a duplicate (Add anyway).
+    notice: Option<notice::Notice>,
+    /// The citation key being renamed in the details pane, and why the last try failed.
+    pub key_edit: Option<FieldEdit>,
+    /// The sidebar's and the details pane's widths, and whether each shows.
+    pub panes: prefs::Panes,
+    /// Where files being dragged over the library would go: a collection's row or an item's.
+    pub drop_at: Option<String>,
     rx: Option<Receiver<Loaded>>,
     /// Bumped per load, so a slow scan of a project switched away from is dropped.
     generation: u64,
     /// Load and keystroke timings for `READER_TRACE`.
     trace: bool,
+    /// The scan under way reads the shown project again (a watcher's rescan): what's selected,
+    /// picked and being edited stays.
+    keep: bool,
 }
 
 struct Loaded {
     generation: u64,
     path: PathBuf,
-    result: Result<Data, String>,
+    result: Result<Data, Unread>,
     ms: f64,
+}
+
+/// Why a project wasn't read.
+enum Unread {
+    /// Its folder isn't there.
+    Missing,
+    Failed(String),
+}
+
+/// Settings ▸ General ▸ Library: the name and the recognition switch.
+pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {
+    first_run::settings(s, k)
+}
+
+/// The window closing: Deletes still waiting on their Undo go to the trash now.
+pub fn on_quit(s: &mut App) {
+    trash::on_quit(s);
 }
 
 /// Wakes the window when a scan lands (set once Rune hands the app its waker).
@@ -136,6 +183,13 @@ static WAKER: Mutex<Option<Waker>> = Mutex::new(None);
 
 pub fn set_waker(w: Waker) {
     *WAKER.lock().unwrap_or_else(|e| e.into_inner()) = Some(w);
+}
+
+/// Wake the window from another thread (a scan landing, the watcher, ingest's worker).
+pub(crate) fn wake() {
+    if let Some(w) = WAKER.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        w();
+    }
 }
 
 fn registry_path() -> Option<PathBuf> {
@@ -154,7 +208,7 @@ impl State {
     pub fn new() -> State {
         let trace = std::env::var_os(crate::brand::env_var("TRACE")).is_some();
         let p = prefs::load();
-        let mut table = TableState::new().key(TABLE);
+        let mut table = TableState::new().key(TABLE).multi_select(true);
         for (id, w) in &p.widths {
             table.set_column_width(id.clone(), *w);
         }
@@ -177,9 +231,18 @@ impl State {
             tag: None,
             failed: None,
             copied: None,
+            ingest: ingest::Queue::default(),
+            first: first_run::Form::default(),
+            watch: watch::Watch::default(),
+            trash: trash::Pending::default(),
+            notice: None,
+            key_edit: None,
+            panes: p.panes,
+            drop_at: None,
             rx: None,
             generation: 0,
             trace,
+            keep: false,
         };
         s.read_registry();
         let start = p.project.filter(|p| s.projects.iter().any(|k| &k.path == p)).or_else(|| s.global.clone()).or_else(|| s.projects.first().map(|k| k.path.clone()));
@@ -213,8 +276,6 @@ impl State {
 
     /// Start reading the project at `path` on a thread; the table empties until it lands.
     pub fn open(&mut self, path: PathBuf) {
-        self.generation += 1;
-        let generation = self.generation;
         self.current = Some(path.clone());
         self.load = Load::Loading(path.clone());
         self.data = None;
@@ -222,18 +283,36 @@ impl State {
         self.pick = Pick::All;
         self.field = None;
         self.tag = None;
+        self.key_edit = None;
         self.table.reset_selection();
+        self.scan(path, false);
+    }
+
+    /// Read the shown project again on a thread (the watcher saw more than a few items change):
+    /// the table stays as it is until the new one lands.
+    pub fn rescan(&mut self) {
+        if let (Some(path), Load::Ready) = (self.current.clone(), &self.load) {
+            self.scan(path, true);
+        }
+    }
+
+    pub fn rescanning(&self) -> bool {
+        self.keep && self.rx.is_some()
+    }
+
+    fn scan(&mut self, path: PathBuf, keep: bool) {
+        self.generation += 1;
+        self.keep = keep;
+        let generation = self.generation;
         let (tx, rx) = channel();
         self.rx = Some(rx);
         let sort = self.sort;
         let _ = crate::background::spawn("library-scan", move || {
             let t0 = rune::time::now();
-            let result = Project::open(&path, crate::brand::PROJECT_FILE).map(|p| build(reader_library::scan::scan(&p), sort)).map_err(|e| e.message.clone());
+            let result = if path.is_dir() { Project::open(&path, crate::brand::PROJECT_FILE).map(|p| build(reader_library::scan::scan(&p), sort)).map_err(|e| Unread::Failed(e.message.clone())) } else { Err(Unread::Missing) };
             let ms = t0.elapsed().as_secs_f64() * 1000.0;
             let _ = tx.send(Loaded { generation, path, result, ms });
-            if let Some(w) = WAKER.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-                w();
-            }
+            wake();
         });
     }
 
@@ -264,7 +343,9 @@ impl State {
             Pick::Collection(c) => Some(Filter { collection: Some(c.clone()), ..Filter::default() }),
             Pick::Tag(t) => Some(Filter { tags: vec![t.clone()], ..Filter::default() }),
         };
-        self.visible = d.sorted.iter().copied().filter(|&i| filter.as_ref().is_none_or(|f| f.matches(&d.lib.items[i])) && reader_library::search::hay_matches(&d.rows[i].hay, &words)).collect();
+        // Items Delete moved out of view stay out until their Undo's time is up.
+        let gone = &self.trash;
+        self.visible = d.sorted.iter().copied().filter(|&i| filter.as_ref().is_none_or(|f| f.matches(&d.lib.items[i])) && reader_library::search::hay_matches(&d.rows[i].hay, &words) && !gone.hides(&d.lib.items[i].dir)).collect();
         if self.trace {
             eprintln!("trace: library filtered {} of {} in {:.2} ms", self.visible.len(), d.rows.len(), t0.elapsed().as_secs_f64() * 1000.0);
         }
@@ -344,8 +425,17 @@ pub fn loading(s: &App) -> bool {
     s.library.rx.is_some()
 }
 
-/// The scan landing: once a frame.
-pub fn poll(s: &mut App) -> bool {
+/// The scan landing, the watcher's changes, ingest's results and Undo's time: once a frame.
+pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
+    let mut changed = landed(s);
+    changed |= watch::poll(s, tx);
+    changed |= ingest::poll(s, tx);
+    changed |= trash::poll(s, tx);
+    changed |= notice::poll(s, tx);
+    changed
+}
+
+fn landed(s: &mut App) -> bool {
     let Some(rx) = &s.library.rx else { return false };
     let Ok(l) = rx.try_recv() else { return false };
     let st = &mut s.library;
@@ -353,37 +443,68 @@ pub fn poll(s: &mut App) -> bool {
     if l.generation != st.generation {
         return false;
     }
+    let keep = std::mem::take(&mut st.keep);
     match l.result {
         Ok(d) => {
             if st.trace {
-                eprintln!("trace: {:>7.1} ms library scanned: {} items in {:.1} ms", crate::app::process_ms(), d.rows.len(), l.ms);
+                eprintln!("trace: {:>7.1} ms library {}: {} items in {:.1} ms", crate::app::process_ms(), if keep { "read again" } else { "scanned" }, d.rows.len(), l.ms);
             }
             st.data = Some(d);
             st.load = Load::Ready;
             st.refilter();
+            watch::start(s);
         }
-        Err(why) => st.load = Load::Failed { path: l.path, why },
+        Err(Unread::Missing) => {
+            st.data = None;
+            st.load = Load::Missing(l.path);
+            watch::stop(s);
+        }
+        Err(Unread::Failed(why)) => {
+            st.data = None;
+            st.load = Load::Failed { path: l.path, why };
+            watch::stop(s);
+        }
     }
     true
 }
 
-/// Read again the items whose folders changed (a watcher, an edit here): each reloaded in place
-/// (`Library::reload_item`), the ones gone dropped, and the rows, sort, tree and tags made again.
+/// Read again the items whose folders changed (the watcher, an edit here, ingest): each one read
+/// again in place (`Library::reload_item`), one that's gone dropped, a new one (a folder with
+/// `ref.bib` the project didn't have) added; the rows, sort, tree and tags made again. What's
+/// selected and the scroll stay: rows are keyed by their folder.
 pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
     let st = &mut s.library;
     let Some(d) = &mut st.data else { return };
-    let mut gone = false;
+    let mut moved = false;
     for dir in dirs {
-        let Some(i) = d.lib.items.iter().position(|it| &it.dir == dir) else { continue };
-        if d.lib.reload_item(dir) {
-            d.rows[i] = listing::listing(&d.lib.items[i]);
-        } else {
-            gone = true;
+        match d.lib.items.iter().position(|it| &it.dir == dir) {
+            Some(i) => {
+                if d.lib.reload_item(dir) {
+                    d.rows[i] = listing::listing(&d.lib.items[i]);
+                } else {
+                    d.rows.remove(i);
+                    d.ids.remove(i);
+                    moved = true;
+                }
+            }
+            None => {
+                if !dir.join(reader_library::item::BIB_FILE).is_file() {
+                    continue;
+                }
+                let Some((refs, collection)) = place(&d.lib.project, dir) else { continue };
+                let item = Item::load(dir, &refs, collection.clone());
+                if !collection.is_empty() && !d.lib.collections.contains(&collection) {
+                    d.lib.collections.push(collection);
+                    d.lib.collections.sort();
+                }
+                d.rows.push(listing::listing(&item));
+                d.ids.push(item.rel_dir());
+                d.lib.items.push(item);
+                moved = true;
+            }
         }
     }
-    if gone {
-        d.rows = d.lib.items.iter().map(listing::listing).collect();
-        d.ids = d.lib.items.iter().map(Item::rel_dir).collect();
+    if moved {
         d.by_id = d.ids.iter().enumerate().map(|(i, id)| (id.clone(), i)).collect();
     }
     d.tree = listing::collection_tree(&d.lib.items, &d.lib.collections);
@@ -396,11 +517,24 @@ pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
     st.resort();
 }
 
+/// An item folder's reference directory (by its name in the project file) and collection.
+fn place(p: &Project, dir: &Path) -> Option<(String, Vec<String>)> {
+    let (refs, root) = p.refs_dirs().into_iter().find(|(_, r)| dir.starts_with(r))?;
+    let rel = dir.strip_prefix(&root).ok()?;
+    let mut parts: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    parts.pop()?;
+    Some((refs, parts))
+}
+
 /// The project at `path` becomes the current one.
 pub fn switch(s: &mut App, path: PathBuf) {
-    if s.library.current.as_ref() == Some(&path) && !matches!(s.library.load, Load::Failed { .. }) {
+    if s.library.current.as_ref() == Some(&path) && !matches!(s.library.load, Load::Failed { .. } | Load::Missing(_)) {
         return;
     }
+    // What was put in the trash goes now; what was waiting to be added stays out of the new one.
+    trash::flush(s);
+    ingest::cancel(s);
+    watch::stop(s);
     s.library.open(path);
     save_prefs(s);
 }
@@ -437,7 +571,7 @@ pub fn selected(s: &mut App) {
 pub fn save_prefs(s: &App) {
     let st = &s.library;
     let widths = Column::ALL.iter().filter_map(|c| st.table.column_width(c.id()).map(|w| (c.id().to_string(), w))).collect();
-    prefs::save(&prefs::Prefs { sort: st.sort.0, descending: st.sort.1, widths, project: st.current.clone() });
+    prefs::save(&prefs::Prefs { sort: st.sort.0, descending: st.sort.1, widths, project: st.current.clone(), panes: st.panes });
 }
 
 /// The find shortcut in the library: the search field.
@@ -473,6 +607,25 @@ pub fn open_selected(s: &mut App, _tx: &mut Tx) {
 
 pub fn has_selection(s: &App) -> bool {
     s.library.shown && s.library.selected().is_some()
+}
+
+/// Move to Trash can run: the library shows with rows selected and nothing being edited.
+pub fn can_delete(s: &App) -> bool {
+    let st = &s.library;
+    shown(s) && st.data.is_some() && !s.settings.open && st.field.is_none() && st.key_edit.is_none() && st.tag.is_none() && st.ingest.field.is_none() && (st.table.selected_len() > 0 || st.selected().is_some())
+}
+
+/// Add to library…: the library shows a project.
+pub fn can_add(s: &App) -> bool {
+    shown(s) && s.library.data.is_some()
+}
+
+pub fn delete_selected(s: &mut App, tx: &mut Tx) {
+    trash::delete_selected(s, tx);
+}
+
+pub fn add_command(s: &mut App, tx: &mut Tx) {
+    ingest::open_field(s, tx);
 }
 
 pub fn copy_key(s: &mut App, tx: &mut Tx) {
@@ -544,7 +697,7 @@ pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
     let options = rune::FileDialogOptions { title: reader_i18n::t::library_choose_folder_title().into(), ..Default::default() };
     tx.open_folder(options, move |s: &mut App, result, _tx| {
         let Ok(Some(dir)) = result else { return };
-        if let Err(e) = add_project(&dir, global) {
+        if let Err(e) = use_folder(&dir, global) {
             s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(e.to_string()), shown: false });
             return;
         }
@@ -554,7 +707,9 @@ pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
     });
 }
 
-fn add_project(dir: &Path, global: bool) -> reader_library::Result<()> {
+/// Take `dir` as a project, making one there unless it is one, and add it to the registry: as
+/// the global project when asked, or when it's the first.
+pub(crate) fn use_folder(dir: &Path, global: bool) -> reader_library::Result<()> {
     let marker = crate::brand::PROJECT_FILE;
     if !dir.join(marker).is_file() {
         reader_library::project::plan_init(dir, marker, &reader_library::project::InitOptions::default())?.apply()?;
@@ -588,6 +743,51 @@ pub fn commit_field(s: &mut App) {
             let words = if e.code == "invalid_argument" { reader_i18n::t::library_braces() } else { reader_i18n::t::library_couldnt_save() };
             if let Some(f) = &mut s.library.field {
                 f.error = Some(words.to_string());
+            }
+        }
+    }
+}
+
+/// Rename the selected item's citation key to what's typed (`reader_library::rename`), and keep
+/// it selected under its new name; a key that can't be had says why under the field.
+pub fn commit_key(s: &mut App, tx: &mut Tx) {
+    use reader_i18n::t;
+    let Some(f) = &s.library.key_edit else { return };
+    let Some(d) = &s.library.data else { return };
+    let Some(&i) = d.by_id.get(&f.item) else {
+        s.library.key_edit = None;
+        return;
+    };
+    let old = d.lib.items[i].key.clone();
+    let new = f.edit.text.trim().to_string();
+    if new == old {
+        s.library.key_edit = None;
+        tx.focus(TABLE, false);
+        return;
+    }
+    let r = reader_library::rename::plan(&d.lib, &old, &new).and_then(|p| p.apply().map(|()| p));
+    match r {
+        Ok(p) => {
+            s.library.key_edit = None;
+            reload_items(s, &[p.from.clone(), p.to.clone()]);
+            let st = &mut s.library;
+            if let Some(id) = st.data.as_ref().and_then(|d| d.lib.items.iter().position(|it| it.dir == p.to).map(|i| d.ids[i].clone())) {
+                st.table.reset_selection();
+                st.table.select(id.clone());
+                st.table.reveal(id, tx);
+            }
+            selected(s);
+            tx.focus(TABLE, false);
+        }
+        Err(e) => {
+            tracing::warn!("couldn't rename {old} to {new}: {e}");
+            let words = match e.code {
+                "invalid_key" => t::library_key_invalid().to_string(),
+                "key_exists" => t::library_key_taken(&new),
+                _ => e.message.clone(),
+            };
+            if let Some(f) = &mut s.library.key_edit {
+                f.error = Some(words);
             }
         }
     }

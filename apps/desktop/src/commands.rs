@@ -634,6 +634,7 @@ fn table() -> Vec<Command> {
         // the ≡ menu opens on it.
         plain("File", msg::OPEN_RECENT, crate::chrome::open_recent).when(|s| !s.recent.is_empty()),
         plain("File", msg::LIBRARY_SWITCH_PROJECT, crate::library::switch_project).when(|s| !s.library.projects.is_empty()),
+        plain("File", msg::LIBRARY_ADD_COMMAND, crate::library::add_command).id_("library-add").when(crate::library::can_add),
         plain("File", msg::SCAN_NEW, crate::scan::new_document).needs(Needs::Scanner),
         plain("File", msg::MERGE_PDFS, crate::edit::split_merge::open_merge).id_("merge-pdfs"),
         plain("File", msg::CREATE_PDF_FROM_IMAGES, crate::edit::split_merge::create_from_images).id_("create-pdf-from-images"),
@@ -759,6 +760,8 @@ fn table() -> Vec<Command> {
         item("Edit", msg::LIBRARY_SEARCH, same("mod+f"), crate::library::focus_search).after_standard().when(crate::library::shown),
         plain("Edit", msg::LIBRARY_COPY_KEY, crate::library::copy_key).after_standard().when(crate::library::has_selection),
         plain("Edit", msg::LIBRARY_COPY_BIBTEX, crate::library::copy_bibtex).after_standard().when(crate::library::has_selection),
+        // Delete and Backspace, with the table (not a field) taking the keys.
+        item("Edit", msg::LIBRARY_MOVE_TO_TRASH, same("backspace, delete"), crate::library::delete_selected).id_("library-delete").after_standard().when(crate::library::can_delete),
         // Off macOS Ctrl+H is Reading mode's (below); Ctrl+Shift+F, free, instead.
         item("Edit", msg::REPLACE_MENU, per("cmd+alt+f", "ctrl+shift+f", "ctrl+shift+f"), crate::edit::replace::toggle).after_standard().doc(),
         item("Edit", msg::FIND_NEXT, per("mod+g", "f3", "ctrl+g"), |s, _| s.next_hit(true)).after_standard().doc(),

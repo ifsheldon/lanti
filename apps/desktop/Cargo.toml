@@ -111,6 +111,12 @@ libc = "0.2"
 # SVG artwork placed as PDF vectors (reader-ops): off in the browser, where usvg is ~400 KB of
 # app_bg.wasm. The base dependency above keeps every other feature as the wasm build has them.
 reader-ops = { path = "../../crates/ops", default-features = false, features = ["svg"] }
+# The library tab (src/library/platform.rs): the network ingest goes through, the system's trash
+# for Delete, and a watcher on the project's folders (Rune's own, inotify and
+# ReadDirectoryChangesW).
+reader-library = { path = "../../crates/library", features = ["net"] }
+trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop"] }
+rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "d525746df3cf35fdf6750bd2aba2d673360559ea" }
 # The desktop also decodes compressed audio in Rust: a clip a document carries plays from its
 # bytes through `AudioClipPlayer` on macOS, Windows and Linux (PulseAudio/PipeWire/ALSA) with no
 # temporary file. Native media, spelling, SVG rasterisation and shell integration stay out

@@ -256,6 +256,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     chrome::gotor_dialog(s, k, &mut layer);
     about::dialog(s, k, &mut layer);
     whats_new::dialog(s, k, &mut layer);
+    library::view::layers(s, k, &mut layer);
     // Connect OpenCode, as it goes (agents/connect.rs).
     agents::connect::dialog(s, k, cx.is_reduced_motion(), &mut layer);
     recovery::dialog(s, k, &mut layer);
@@ -286,7 +287,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let layer: Vec<El> = layer.into_iter().map(|e| chrome::overlay(e, s.keyed)).collect();
     launch::mark("app.view.built");
     // The window lays out in the interface's language's direction (the pages keep the PDF's).
-    rune_kit::root(root, layer).dir(i18n::direction())
+    rune_kit::root(root, layer).dir(i18n::direction()).on_paste_content(library::ingest::paste)
 }
 
 
@@ -335,6 +336,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         })
         .on_quit(|s: &mut App, _tx: &mut Tx| {
             s.save_session(true);
+            library::on_quit(s);
             recovery::flush(s);
             updater::on_quit(s.updates.restarting);
             gpu::settle();
@@ -468,6 +470,7 @@ pub fn run() {
         })
         .on_quit(|s: &mut App, _tx: &mut rune::Tx| {
             s.save_session(true);
+            library::on_quit(s);
             recovery::flush(s);
             for t in s.tabs.iter().filter(|t| t.edit.untitled) {
                 edit::image_pages::forget(&t.path);
