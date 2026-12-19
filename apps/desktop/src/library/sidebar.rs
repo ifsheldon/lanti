@@ -64,10 +64,19 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
     let mut side = Sidebar::new().label(t::library_tab()).header(switcher(st, k)).header_padding(8.0, 8.0);
     if let Some(d) = &st.data {
         let count = |n: usize| n.to_string();
+        // Items Delete took out of view, still on disk until their Undo's time is up: not counted.
+        let hidden: Vec<&reader_library::Item> = if st.trash.is_empty() { Vec::new() } else { d.lib.items.iter().filter(|i| st.trash.hides(&i.dir)).collect() };
+        let under = |path: &str| {
+            let below = format!("{path}/");
+            hidden.iter().filter(|i| {
+                let c = i.collection_path();
+                c == path || c.starts_with(&below)
+            }).count()
+        };
         side = side.child(
             SidebarRow::new(t::library_all_items())
                 .icon(&ic::FILE_TREE)
-                .detail(count(d.rows.len() - d.lib.items.iter().filter(|i| st.trash.hides(&i.dir)).count()))
+                .detail(count(d.rows.len() - hidden.len()))
                 .selected(st.pick == Pick::All)
                 .on_select(|s: &mut App, _tx: &mut Tx| super::pick(s, Pick::All))
                 .build(k)
@@ -98,7 +107,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     SidebarRow::new(n.name.clone())
                         .avatar(disclosure(&n.path, open, n.has_children, k))
                         .depth(n.depth.min(u8::MAX as usize) as u8)
-                        .detail(count(n.count))
+                        .detail(count(n.count.saturating_sub(under(&n.path))))
                         .selected(picked || target)
                         .on_select(move |s: &mut App, _tx: &mut Tx| super::pick(s, Pick::Collection(path.clone())))
                         .build(k)
@@ -125,7 +134,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                 let tg = tag.clone();
                 side = side.child(
                     SidebarRow::new(tag.clone())
-                        .detail(count(*n))
+                        .detail(count(n.saturating_sub(hidden.iter().filter(|i| i.tags.contains(tag)).count())))
                         .selected(st.pick == Pick::Tag(tag.clone()))
                         .on_select(move |s: &mut App, _tx: &mut Tx| super::pick(s, Pick::Tag(tg.clone())))
                         .build(k)

@@ -1,5 +1,5 @@
 //! A row's menu (a right-click, control-click, or the Menu key on the table): Open, Copy citation
-//! key, Copy BibTeX, Show in folder, and last, after a separator in the danger colour, Move to
+//! key, Copy BibTeX, Show in folder, Mark as read (or unread), and last, after a separator in the danger colour, Move to
 //! Trash (DESIGN.md: destructive items go last). With several rows selected, the right-clicked
 //! one among them, what applies to one item acts on the one under the pointer and Move to Trash on
 //! them all.
@@ -23,12 +23,15 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let Some(item) = st.data.as_ref().map(|d| &d.lib.items[i]) else { return };
     let many = st.table.selected_len() > 1;
     let has = super::main_attachment(item).is_some();
+    // Mark as read or unread, for an attachment whose status the library can keep.
+    let status = (has && st.remember.available()).then(|| super::remember::item_hash(s, item)).flatten().map(|h| st.remember.status(&h) == super::remember::Status::Read);
     let rows = Rows::new()
         .item_if(has && !many, MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .group()
         .item_if(!many, MenuItem::new("key", t::library_copy_key()).icon(&ic::COPY))
         .item_if(!many, MenuItem::new("bib", t::library_copy_bibtex()))
         .item_if(!many, MenuItem::new("reveal", super::detail::reveal_words()).icon(&ic::FOLDER))
+        .item_if(!many && status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(&ic::CIRCLE_CHECK))
         .group()
         .item(MenuItem::new("trash", t::library_move_to_trash()).icon(&ic::TRASH).danger().shortcut_of("library-delete"))
         .done();
@@ -43,6 +46,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
             "key" => super::copy_key(s, tx),
             "bib" => super::copy_bibtex(s, tx),
             "reveal" => super::reveal(s, tx),
+            "status" => super::toggle_read(s, tx),
             "trash" => super::trash::delete_selected(s, tx),
             _ => {}
         }

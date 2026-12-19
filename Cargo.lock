@@ -3713,6 +3713,7 @@ dependencies = [
  "reader-render-3d",
  "reader-rune-view",
  "reader-scan",
+ "reader-state",
  "reader-view-core",
  "rune",
  "rune-fs-watch",

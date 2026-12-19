@@ -958,6 +958,8 @@ impl App {
         if let (Some(v), Some(t)) = (view, self.tabs.last_mut()) {
             (t.view.fit, t.view.restore) = (v.fit(), Some(v.restore()));
         }
+        // A library attachment: where it was left, as the library remembers it.
+        crate::library::opening(self);
         // Opened from the split's chooser: into its pane.
         if !crate::split::into_chooser(self, self.tabs.len() - 1) {
             self.active = self.tabs.len() - 1;
@@ -1239,6 +1241,7 @@ impl App {
         // In the split: it ends, and the tab of the other pane stays active.
         let in_split = self.split.is_some();
         let keep = crate::split::closing(self, self.tabs[i].id);
+        crate::library::closing(self, i);
         let mut tab = self.tabs.remove(i);
         tab.search.stop();
         if tab.edit.untitled {

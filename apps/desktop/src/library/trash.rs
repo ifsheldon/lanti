@@ -24,6 +24,11 @@ pub struct Pending {
 }
 
 impl Pending {
+    /// Nothing is out of view.
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty() && self.going.is_empty()
+    }
+
     /// Whether the item in `dir` is out of view: deleted, Undo still possible, or on its way.
     pub fn hides(&self, dir: &Path) -> bool {
         self.items.iter().any(|(d, _)| d == dir) || self.going.iter().any(|d| d == dir)
@@ -135,6 +140,12 @@ pub fn poll(s: &mut App, _tx: &mut rune::Tx) -> bool {
     p.rx = None;
     let dirs: Vec<PathBuf> = done.iter().map(|(d, _, _)| d.clone()).collect();
     p.going.retain(|d| !dirs.contains(d));
+    // What was kept of an item that went goes with it.
+    if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) {
+        for (_, key, _) in done.iter().filter(|(_, _, r)| r.is_ok()) {
+            super::remember::forget(s, &root, key);
+        }
+    }
     let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, e))).collect();
     if let Some((key, _)) = refused.first() {
         let why = refused.iter().map(|(k, e)| format!("{k}: {e}")).collect::<Vec<_>>().join("\n");

@@ -96,7 +96,7 @@ impl Queue {
 
 /// The recogniser while Settings' switch is off: it finds nothing, without being asked, so a PDF
 /// becomes an item left to be completed (spec 10.1); DOIs and arXiv ids still resolve.
-struct Off;
+pub(super) struct Off;
 
 impl Recognizer for Off {
     fn recognize(&self, _: &RecognizerInput) -> Result<Option<Recognized>, NetError> {
@@ -367,6 +367,10 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         q.done += 1;
         match r {
             Ok(a) => {
+                // The BibTeX as fetched, for the update check to come (spec 7.3, 8).
+                if let (Some(bib), Some(root)) = (&a.fetched, s.library.data.as_ref().map(|d| d.lib.project.root.clone())) {
+                    super::remember::fetched(s, &root, &a.key, bib);
+                }
                 super::reload_items(s, std::slice::from_ref(&a.dir));
                 s.library.ingest.added.push(a.dir.clone());
                 if let Some(other) = a.possible_duplicates.first() {

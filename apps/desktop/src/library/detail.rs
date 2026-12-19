@@ -45,8 +45,21 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
     });
     if item.incomplete {
         out = out.child(row().gap(6.0).items_start().child(icon(&ic::PENCIL_LINE, 14.0).color(tk.text_muted).mt(3.0)).child(text(t::library_incomplete_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().shrink().min_w(0.0)));
+        // Look it up again (it may have been added offline): a running lookup keeps the button,
+        // with a spinner (DESIGN.md: no greyed-out buttons).
+        let running = s.library.completing.running(&item.dir);
+        let mut again = Button::new(t::library_try_again()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::complete::start);
+        if running {
+            again = again.leading(rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k));
+        }
+        out = out.child(row().w_full().child(again.build(k).key("library-complete")));
     }
-    out = out.child(actions(item, k));
+    // Completed: the key the new data would give, offered (spec 4.1: never applied by itself).
+    if let Some((_, key)) = s.library.completing.suggested.as_ref().filter(|(d, _)| *d == item.dir) {
+        let rename = Button::new(t::library_rename_to(key)).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::complete::rename).build(k).key("library-rename-suggested");
+        out = out.child(row().w_full().child(rename));
+    }
+    out = out.child(actions(s, item, k));
     // Files that don't read: what and why, so the item's state is never a mystery.
     for e in &item.errors {
         out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, e.message), k));
@@ -98,8 +111,12 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
     out
 }
 
-/// An entry's own field name as a label: `pages` → `Pages`.
+/// An entry's own field name as a label: `pages` → `Pages`; an initialism in capitals (`ISSN`).
+/// BibTeX's names, as `ref.bib` has them, in every language: they're what a person edits there.
 fn field_label(name: &str) -> String {
+    if matches!(name, "issn" | "isbn" | "pmid" | "pmcid" | "lccn" | "mrnumber") {
+        return name.to_uppercase();
+    }
     let mut c = name.chars();
     c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
 }
@@ -116,13 +133,27 @@ fn section(title: &str, body: El, k: &Kit) -> El {
     col().w_full().gap(8.0).child(text(title.to_string()).font(k.ty.small_medium).color(c.text_muted).role("heading")).child(body)
 }
 
-/// Open, copy BibTeX and Show in folder.
-fn actions(item: &Item, k: &Kit) -> El {
+/// Open, copy BibTeX, the reading status and Show in folder.
+fn actions(s: &App, item: &Item, k: &Kit) -> El {
     let has = super::main_attachment(item).is_some();
     let open = has.then(|| Button::new(t::library_open()).variant(ButtonVariant::Submit).control_size(ControlSize::Small).icon(&ic::FILE_DOCUMENT).on_press(super::open_selected).build(k).key("library-open"));
     let bib = Button::new(t::library_copy_bibtex()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::copy_bibtex).build(k).key("library-copy-bib");
+    let status = read_toggle(s, item, k);
     let reveal = IconButton::new(&ic::FOLDER).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(reveal_words()).on_press(super::reveal).build(k).key("library-reveal");
-    row().w_full().gap(8.0).center_y().children(open).child(bib).child(el().grow(1.0)).child(reveal)
+    row().w_full().gap(8.0).center_y().children(open).child(bib).child(el().grow(1.0)).children(status).child(reveal)
+}
+
+/// Mark as read, or as unread once read: a check that fills when it's read, its action in its
+/// tooltip. Only for an attachment the library can remember (one it knows the hash of).
+fn read_toggle(s: &App, item: &Item, k: &Kit) -> Option<El> {
+    use super::remember::Status;
+    if !s.library.remember.available() || item.attachments().iter().all(|a| !a.on_disk) {
+        return None;
+    }
+    let hash = super::remember::item_hash(s, item)?;
+    let read = s.library.remember.status(&hash) == Status::Read;
+    let (icon, help) = if read { (&ic::CIRCLE_CHECK_BOLD, t::library_mark_unread()) } else { (&ic::CIRCLE_CHECK, t::library_mark_read()) };
+    Some(IconButton::new(icon).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(help).pressed(read).on_press(super::toggle_read).build(k).key("library-read"))
 }
 
 /// What showing a file is called on this system, as the tab's menu says it.

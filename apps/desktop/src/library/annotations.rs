@@ -108,11 +108,6 @@ pub fn active(s: &App) -> bool {
     s.tab().is_some() && mode(s, s.active).is_some()
 }
 
-/// The user's name for new annotations (spec 5.1: settings' `annotation-name`; none, no `by`).
-fn by() -> Option<String> {
-    crate::config::string("annotation-name").map(|n| n.trim().to_string()).filter(|n| !n.is_empty())
-}
-
 // ---- Opening, drawing, reloading ----
 
 /// Tab `id`'s document opened: a library attachment's annotations are read and drawn before its
@@ -414,7 +409,8 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     if let Some(c) = markup.contents.clone().filter(|c| !c.trim().is_empty()) {
         a.set("comment", Json::Str(c));
     }
-    let name = by();
+    // Spec 5.1: the name in Settings, if the person gave one; none, no `by`.
+    let name = super::user_name();
     if let Some(n) = &name {
         a.set("by", Json::Str(n.clone()));
     }

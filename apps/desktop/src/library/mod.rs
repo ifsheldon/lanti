@@ -14,6 +14,7 @@
 
 pub mod annotation_list;
 pub mod annotations;
+mod complete;
 mod detail;
 pub mod first_run;
 pub mod ingest;
@@ -21,6 +22,7 @@ mod menu;
 mod notice;
 mod platform;
 mod prefs;
+pub mod remember;
 mod sidebar;
 mod trash;
 pub mod view;
@@ -142,6 +144,10 @@ pub struct State {
     pub key_edit: Option<FieldEdit>,
     /// The sidebar's and the details pane's widths, and whether each shows.
     pub panes: prefs::Panes,
+    /// What's remembered outside the project: reading places and status, recent searches.
+    pub remember: remember::Remember,
+    /// An incomplete item being looked up again (Try again), and the rename it suggests.
+    pub completing: complete::Completing,
     /// Where files being dragged over the library would go: a collection's row or an item's.
     pub drop_at: Option<String>,
     rx: Option<Receiver<Loaded>>,
@@ -173,9 +179,21 @@ pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {
     first_run::settings(s, k)
 }
 
-/// The window closing: Deletes still waiting on their Undo go to the trash now.
+/// The window closing: the places of library attachments kept; Deletes still waiting on their
+/// Undo go to the trash now.
 pub fn on_quit(s: &mut App) {
+    remember::quit(s);
     trash::on_quit(s);
+}
+
+/// A tab is opening a file (`App::open_path`): a library attachment's place, as remembered.
+pub fn opening(s: &mut App) {
+    remember::opening(s);
+}
+
+/// Tab `i` is closing: a library attachment's place kept.
+pub fn closing(s: &mut App, i: usize) {
+    remember::closing(s, i);
 }
 
 /// Wakes the window when a scan lands (set once Rune hands the app its waker).
@@ -238,6 +256,8 @@ impl State {
             notice: None,
             key_edit: None,
             panes: p.panes,
+            remember: remember::Remember::default(),
+            completing: complete::Completing::default(),
             drop_at: None,
             rx: None,
             generation: 0,
@@ -428,6 +448,8 @@ pub fn loading(s: &App) -> bool {
 /// The scan landing, the watcher's changes, ingest's results and Undo's time: once a frame.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = landed(s);
+    changed |= remember::poll(s, tx);
+    changed |= complete::poll(s);
     changed |= watch::poll(s, tx);
     changed |= ingest::poll(s, tx);
     changed |= trash::poll(s, tx);
@@ -556,6 +578,7 @@ pub fn pick(s: &mut App, p: Pick) {
 
 pub fn search_changed(s: &mut App) {
     s.library.refilter();
+    remember::search_changed(s);
 }
 
 /// The cursor moved to another item: what was being edited there goes, the copied mark too.
@@ -566,6 +589,10 @@ pub fn selected(s: &mut App) {
     }
     s.library.tag = None;
     s.library.copied = None;
+    // An item picked from what the search found: the search was used.
+    if id.is_some() && !s.library.search.text.trim().is_empty() {
+        remember::record_search(s);
+    }
 }
 
 pub fn save_prefs(s: &App) {
@@ -590,7 +617,10 @@ pub fn main_attachment(item: &Item) -> Option<PathBuf> {
 pub fn open_item(s: &mut App, index: usize) {
     let Some(item) = s.library.data.as_ref().and_then(|d| d.lib.items.get(index)) else { return };
     match main_attachment(item) {
-        Some(path) => s.open_path(path),
+        Some(path) => {
+            remember::record_search(s);
+            s.open_path(path)
+        }
         None => {
             let title = if item.attachments().is_empty() { reader_i18n::t::library_no_attachment() } else { reader_i18n::t::library_attachment_missing() };
             s.library.failed = Some(Failed { title: title.to_string(), details: None, shown: false });
@@ -626,6 +656,14 @@ pub fn delete_selected(s: &mut App, tx: &mut Tx) {
 
 pub fn add_command(s: &mut App, tx: &mut Tx) {
     ingest::open_field(s, tx);
+}
+
+/// Mark the selected item read, or unread once it's read (the details pane, the row's menu).
+pub fn toggle_read(s: &mut App, _tx: &mut Tx) {
+    use remember::Status;
+    let Some(hash) = s.library.selected_item().and_then(|i| remember::item_hash(s, i)) else { return };
+    let to = if s.library.remember.status(&hash) == Status::Read { Status::Unread } else { Status::Read };
+    remember::set_status(s, &hash, to);
 }
 
 pub fn copy_key(s: &mut App, tx: &mut Tx) {
@@ -769,6 +807,9 @@ pub fn commit_key(s: &mut App, tx: &mut Tx) {
     match r {
         Ok(p) => {
             s.library.key_edit = None;
+            if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) {
+                remember::renamed(s, &root, &old, &new);
+            }
             reload_items(s, &[p.from.clone(), p.to.clone()]);
             let st = &mut s.library;
             if let Some(id) = st.data.as_ref().and_then(|d| d.lib.items.iter().position(|it| it.dir == p.to).map(|i| d.ids[i].clone())) {

@@ -26,20 +26,40 @@ const PARAGRAPH_W: f32 = 440.0;
 const HANDLE_W: f32 = 6.0;
 /// Dragged this far under its narrowest, a pane is put away.
 const COLLAPSE: f32 = 64.0;
+/// The table's columns at their narrowest (title 200, authors 80, year 44, venue 64, tags 48,
+/// added 92) and its scroll bar: below this its last columns would be cut off.
+const TABLE_MIN: f32 = 560.0;
 
-pub fn body(s: &App, k: &Kit, dark: bool) -> El {
+/// Which panes show in a window `width` wide: as the person left them while the table keeps its
+/// narrowest width; below that the details pane goes first, then the sidebar (design.md 7: the
+/// table is the content). Their settings stay: widen the window and they come back.
+pub fn panes_shown(s: &App, width: f32) -> (bool, bool) {
+    let p = &s.library.panes;
+    let room = |side: bool, detail: bool| width - 2.0 * crate::chrome::INSET - if side { p.side } else { 0.0 } - if detail { p.detail } else { 0.0 };
+    // Before the window's size is known (0), as set.
+    if width <= 0.0 || room(p.side_open, p.detail_open) >= TABLE_MIN {
+        return (p.side_open, p.detail_open);
+    }
+    if p.side_open && room(true, false) >= TABLE_MIN {
+        return (true, false);
+    }
+    (false, p.detail_open && room(false, true) >= TABLE_MIN)
+}
+
+pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let st = &s.library;
+    let (side, detail) = panes_shown(s, width);
     let inner = match &st.load {
         Load::NoProject => return frame(super::first_run::screen(s, k, dark), k, false),
         Load::Missing(path) => super::first_run::missing(path, k, dark),
         Load::Failed { path, why } => failed(path, why, k),
-        Load::Loading(_) | Load::Ready => table_area(s, k, dark),
+        Load::Loading(_) | Load::Ready => table_area(s, k, dark, side, detail),
     };
     let mut body = row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).instant_changes();
-    if st.panes.side_open {
+    if side {
         body = body.child(super::sidebar::sidebar(s, k).child(handle("library-side-handle", false)));
     }
-    body.child(frame(inner, k, st.panes.side_open))
+    body.child(frame(inner, k, side))
 }
 
 /// A pane's resizing edge: the pointer drags it 1:1 (DESIGN.md), within design.md 7's range,
@@ -80,8 +100,9 @@ fn frame(content: El, k: &Kit, sidebar: bool) -> El {
     if sidebar { f } else { row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).child(f) }
 }
 
-/// The search bar, the table and the details pane; the pills over them.
-fn table_area(s: &App, k: &Kit, dark: bool) -> El {
+/// The search bar, the table and the details pane (when it shows: `panes_shown`); the pills over
+/// them.
+fn table_area(s: &App, k: &Kit, dark: bool, side: bool, detail: bool) -> El {
     let st = &s.library;
     let tk = tokens::tokens(dark);
     let mut middle = row()
@@ -106,7 +127,7 @@ fn table_area(s: &App, k: &Kit, dark: bool) -> El {
     };
     middle = middle.child(col().key("library-list").grow(1.0).h_full().min_w(0.0).child(main));
     // The details pane once there are items to pick.
-    if st.panes.detail_open && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
+    if detail && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
         middle = middle.child(super::detail::panel(s, k, dark).child(handle("library-detail-handle", true)));
     }
     let pill = st.failed.as_ref().map(|f| {
@@ -124,7 +145,7 @@ fn table_area(s: &App, k: &Kit, dark: bool) -> El {
     });
     let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(pill).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
-    col().key("library").w_full().grow(1.0).min_h(0.0).child(toolbar(s, k)).child(middle).children(add_popover(s, k)).children(pills)
+    col().key("library").w_full().grow(1.0).min_h(0.0).child(toolbar(s, k, side, detail)).child(middle).children(add_popover(s, k)).children(pills)
 }
 
 /// An icon button in the bar: a pane's toggle.
@@ -134,7 +155,7 @@ fn pane_toggle(key: &'static str, icon: &'static rune::Icon, help: &str, f: fn(&
 
 /// The bar over the table, on the window's colour (design.md 7.1): the sidebar's toggle, the
 /// search field, how far adding is, the number of items shown, Add…, the details pane's toggle.
-fn toolbar(s: &App, k: &Kit) -> El {
+fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
     let c = &k.c;
     let st = &s.library;
     let field = text_input(&st.search, k.ty.ui)
@@ -183,7 +204,8 @@ fn toolbar(s: &App, k: &Kit) -> El {
         .fill(c.bg_base)
         .border(1.0, c.border_base)
         .child(icon(&ic::MAGNIFYING_GLASS, 14.0).color(c.icon_muted))
-        .child(field);
+        .child(field)
+        .children(recent_button(s, k));
     let shown = st.data.as_ref().map(|d| {
         let n = d.rows.len() - d.lib.items.iter().filter(|i| st.trash.hides(&i.dir)).count();
         if st.visible.len() == n { t::library_items(n as u64) } else { t::library_items_of(st.visible.len() as u64, n as u64) }
@@ -194,13 +216,13 @@ fn toolbar(s: &App, k: &Kit) -> El {
         row().key("library-progress").gap(2.0).center_y().child(rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k)).child(text(t::library_adding(at as u64, of as u64)).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted).pl(4.0)).child(stop)
     });
     let ready = st.data.is_some();
-    let side = (!st.panes.side_open).then(|| pane_toggle("library-show-sidebar", &ic::LAYOUT_LEFT, t::library_show_sidebar(), |s, _| set_pane(s, false, true), k));
-    let detail_shown = st.panes.detail_open;
+    let side = (!side_shown).then(|| pane_toggle("library-show-sidebar", &ic::LAYOUT_LEFT, t::library_show_sidebar(), |s, _| set_pane(s, false, true), k));
     let detail = st.data.as_ref().is_some_and(|d| !d.rows.is_empty()).then(|| {
         let (help, icon): (&str, &'static rune::Icon) = if detail_shown { (t::library_hide_details(), &ic::LAYOUT_RIGHT_FULL) } else { (t::library_show_details(), &ic::LAYOUT_RIGHT) };
-        pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, true, !s.library.panes.detail_open), k)
+        // Shown while the window is too narrow for both panes: the sidebar makes way for it.
+        if detail_shown { pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, true, false), k) } else if st.panes.detail_open { pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, false, false), k) } else { pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, true, true), k) }
     });
-    let hide_side = (st.panes.side_open && ready).then(|| pane_toggle("library-hide-sidebar", &ic::LAYOUT_LEFT_FULL, t::library_hide_sidebar(), |s, _| set_pane(s, false, false), k));
+    let hide_side = (side_shown && ready).then(|| pane_toggle("library-hide-sidebar", &ic::LAYOUT_LEFT_FULL, t::library_hide_sidebar(), |s, _| set_pane(s, false, false), k));
     let add = ready.then(|| Button::new(t::library_add()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(ingest::open_field).build(k).key("library-add"));
     row()
         .key("library-toolbar")
@@ -219,6 +241,37 @@ fn toolbar(s: &App, k: &Kit) -> El {
         .children(shown.map(|w| text(w).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted).pr(4.0)))
         .children(add)
         .children(detail)
+}
+
+/// The project's recent searches, from the empty field's end: a quiet chevron, its menu under
+/// the field. Picking one searches for it again.
+fn recent_button(s: &App, k: &Kit) -> Option<El> {
+    let st = &s.library;
+    let root = &st.data.as_ref()?.lib.project.root;
+    if !st.search.text.is_empty() || st.remember.searches(root).is_empty() {
+        return None;
+    }
+    let b = IconButton::new(&ic::CHEVRON_DOWN).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_recent_searches()).on_press(|s: &mut App, _tx: &mut Tx| recent_menu(s)).build(k).key("library-recent");
+    Some(b)
+}
+
+fn recent_menu(s: &mut App) {
+    use crate::own_menu::{At, Item as MenuItem, Rows};
+    let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
+    let list: Vec<String> = s.library.remember.searches(&root).to_vec();
+    let mut rows = Rows::new();
+    for (i, q) in list.iter().enumerate() {
+        rows = rows.item(MenuItem::new(format!("q{i}"), q.clone()).icon(&ic::MAGNIFYING_GLASS));
+    }
+    crate::own_menu::open(s, t::library_recent_searches(), rows.done(), At::Under("library-search-box".into()), move |s, picked, tx| {
+        let Some(q) = picked.strip_prefix('q').and_then(|n| n.parse::<usize>().ok()).and_then(|i| list.get(i)) else { return };
+        let mut edit = rune::TextEdit::new(q);
+        edit.set_selection(q.len(), q.len());
+        s.library.search = edit;
+        super::search_changed(s);
+        super::remember::record_search(s);
+        tx.focus(SEARCH, false);
+    });
 }
 
 /// A pane shown or put away from the bar: the change lands at once (DESIGN.md: a change that
@@ -351,7 +404,7 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
     let cols = [
         TableColumn::new(Column::Title.id(), t::library_col_title()).flex(4.0).min(200.0).sortable(),
         TableColumn::new(Column::Authors.id(), t::library_col_authors()).flex(1.2).min(80.0).max(320.0).sortable(),
-        TableColumn::new(Column::Year.id(), t::library_col_year()).width(52.0).min(44.0).align(Align::End).sortable(),
+        TableColumn::new(Column::Year.id(), t::library_col_year()).width(64.0).min(44.0).align(Align::End).sortable(),
         TableColumn::new(Column::Venue.id(), t::library_col_venue()).flex(0.9).min(64.0).max(280.0).sortable(),
         TableColumn::new(Column::Tags.id(), t::library_tags()).flex(0.7).min(48.0).max(240.0).sortable(),
         TableColumn::new(Column::Added.id(), t::library_col_added()).width(100.0).min(92.0).align(Align::End).sortable(),
@@ -386,8 +439,18 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
                 // Left by ingest to be completed: a faint pencil after the title, named in its
                 // tooltip and to assistive technology.
                 let todo = r.incomplete.then(|| icon(&ic::PENCIL_LINE, 12.0).color(faint).help(t::library_incomplete()));
-                let label = if r.incomplete { format!("{}, {}", r.title, t::library_incomplete()) } else { r.title.clone() };
-                Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(mark).child(words).children(todo)).label(label)
+                // Not opened yet: a small dot before the mark, as a mail list marks what's unread
+                // (design.md: a quiet mark, no column). Reading and read show nothing here; the
+                // details pane says which.
+                let unread = r.attached == Attached::OnDisk
+                    && s.library.remember.known()
+                    && item_at(s, i).and_then(|ix| super::remember::item_hash(s, &d.lib.items[ix])).is_some_and(|h| s.library.remember.status(&h) == super::remember::Status::Unread);
+                let dot = row().size(6.0, 14.0).center().child(if unread { el().size(6.0, 6.0).radius(3.0).fill(muted).help(t::library_unread()) } else { el().size(6.0, 6.0) });
+                let mut label = if r.incomplete { format!("{}, {}", r.title, t::library_incomplete()) } else { r.title.clone() };
+                if unread {
+                    label = format!("{label}, {}", t::library_unread());
+                }
+                Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(row().gap(4.0).center_y().child(dot).child(mark)).child(words).children(todo)).label(label)
             }
             "authors" => Cell::text(r.authors.clone()).color(muted),
             "year" => Cell::text(r.year.clone()).color(muted),

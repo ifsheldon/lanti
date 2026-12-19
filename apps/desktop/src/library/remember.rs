@@ -1,0 +1,576 @@
+//! What the library remembers outside every project (spec 8), through `reader-state`: per
+//! attachment, by its content hash, where it was read to, its zoom, when it was last opened and
+//! its reading status; per item the BibTeX last fetched; the recent searches per project.
+//!
+//! The store is opened once, on a thread of its own after the first frame (making it takes about
+//! 20 ms), and stays on that thread: the UI sends it what to write and never waits for it. What
+//! the UI reads (a table row's status, an opening tab's place) comes from a copy of every
+//! attachment's row taken when it opened, kept up to date as the UI writes. A store another
+//! process has (`locked`) or a newer build wrote (`newer_schema`) leaves the app without it:
+//! everything works, nothing is remembered, and the library says so once. A corrupt file is moved
+//! aside and a new one made (`Store::open_or_reset`).
+//!
+//! The hash comes from the item's `lock.toml`, so a renamed key, an item moved to another
+//! collection or copied into another project keeps its place. An attachment `lock.toml` doesn't
+//! hash is hashed once, on the store's thread.
+//!
+//! PDFs outside the library are left to the reader's own session, as upstream has it.
+
+use crate::app::App;
+use crate::tab::{Fit, Restore, Tab};
+use rune::Tx;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::{Duration, Instant};
+
+/// Where reading is saved at most this often (and when the tab closes or the app quits).
+const EVERY: Duration = Duration::from_secs(1);
+/// A search left this long with results counts as used, and goes in the recent ones.
+const STILL: Duration = Duration::from_secs(3);
+/// Writes between emptying the store's log: a write grows it by about 14 KB (5000 made 71 MB).
+const CHECKPOINT: u32 = 500;
+/// How long quitting waits for the store's thread to write what's left.
+const QUIT_WAIT: Duration = Duration::from_millis(500);
+
+/// Spec 8's reading status.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Status {
+    #[default]
+    Unread,
+    Reading,
+    Read,
+}
+
+/// What is kept of one attachment.
+#[derive(Clone, Copy, Debug, Default)]
+struct Kept {
+    /// The page (0-based) at the top of the view and how far down it the view starts (0..1).
+    place: Option<(u32, f32)>,
+    zoom: Option<(Fit, f32)>,
+    status: Status,
+}
+
+/// A view's camera as kept: page, offset, fit, zoom.
+type Camera = (u32, f32, Fit, f32);
+
+/// A library attachment open in a tab.
+struct Open {
+    path: PathBuf,
+    hash: Option<String>,
+    /// Its place from the store goes into the view when it lands (an open, not a session's tab).
+    restore: bool,
+    /// Recorded as opened (once its hash and the store's rows are known).
+    seen: bool,
+    sent: Option<Camera>,
+    sent_at: Option<Instant>,
+}
+
+enum Cmd {
+    Place(String, u32, f32),
+    Zoom(String, Fit, f32),
+    Status(String, Status),
+    Opened(String),
+    Fetched(PathBuf, String, String),
+    Renamed(PathBuf, String, String),
+    Forget(PathBuf, String),
+    Search(PathBuf, String),
+    Searches(PathBuf),
+    Hash(PathBuf),
+    /// Everything before it is written: say so.
+    Flush(Sender<()>),
+}
+
+enum Reply {
+    Opened(Vec<(String, Kept)>),
+    /// The store can't be had (its error code).
+    Unavailable(&'static str),
+    Searches(PathBuf, Vec<String>),
+    Hashed(PathBuf, Option<String>),
+}
+
+#[derive(Default)]
+pub struct Remember {
+    tx: Option<Sender<Cmd>>,
+    rx: Option<Receiver<Reply>>,
+    started: bool,
+    loaded: bool,
+    /// Why the store can't be had, once known; said once.
+    unavailable: Option<&'static str>,
+    said: bool,
+    kept: HashMap<String, Kept>,
+    searches: HashMap<PathBuf, Vec<String>>,
+    asked: HashSet<PathBuf>,
+    /// Attachments hashed here (`lock.toml` had no hash), by path.
+    hashes: HashMap<PathBuf, String>,
+    open: HashMap<u64, Open>,
+    /// When the search last changed, until it's recorded.
+    search_at: Option<Instant>,
+}
+
+impl Remember {
+    fn send(&self, c: Cmd) {
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(c);
+        }
+    }
+
+    /// The reading status of the attachment with this hash.
+    pub fn status(&self, hash: &str) -> Status {
+        self.kept.get(hash).map(|k| k.status).unwrap_or_default()
+    }
+
+    /// The project's recent searches, the latest first.
+    pub fn searches(&self, project: &Path) -> &[String] {
+        self.searches.get(project).map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether the store's rows are in: reading statuses are known.
+    pub fn known(&self) -> bool {
+        self.loaded
+    }
+
+    /// Whether the store is (or may yet be) there: what's written goes somewhere.
+    pub fn available(&self) -> bool {
+        self.unavailable.is_none()
+    }
+}
+
+/// The store's thread: open it, hand the UI every attachment's row, then write what it's sent.
+#[cfg(not(target_arch = "wasm32"))]
+fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
+    use reader_state::{Position, ReadingStatus, Store, Zoom};
+    let fit = |f: Fit| reader_state::Fit::parse(f.as_str()).unwrap_or(reader_state::Fit::Width);
+    let status = |s: Status| match s {
+        Status::Unread => ReadingStatus::Unread,
+        Status::Reading => ReadingStatus::Reading,
+        Status::Read => ReadingStatus::Read,
+    };
+    let hash = |p: &Path| reader_library::lock::hash_file(p).map_err(|e| tracing::warn!("couldn't hash {}: {e}", p.display())).ok();
+    let reply = |r: Reply| {
+        let _ = tx.send(r);
+        super::wake();
+    };
+    let store = match path.ok_or_else(|| reader_state::Error::new("io", "no state folder")).and_then(|p| Store::open_or_reset(&p)) {
+        Ok((s, moved)) => {
+            if let Some(m) = moved {
+                tracing::warn!("the app's state store didn't read: moved aside to {}, starting a new one", m.display());
+            }
+            s
+        }
+        Err(e) => {
+            tracing::warn!("running without the app's state store ({}): {e}", e.code);
+            reply(Reply::Unavailable(if e.code == "locked" || e.code == "newer_schema" { e.code } else { "io" }));
+            // Without it, hashing still serves the reading status's place in the table.
+            while let Ok(c) = rx.recv() {
+                match c {
+                    Cmd::Hash(p) => reply(Reply::Hashed(p.clone(), hash(&p))),
+                    Cmd::Flush(done) => drop(done.send(())),
+                    _ => {}
+                }
+            }
+            return;
+        }
+    };
+    let t0 = std::time::Instant::now();
+    let all = store.attachments().unwrap_or_else(|e| {
+        tracing::warn!("couldn't read the app's state store: {e}");
+        Vec::new()
+    });
+    let kept = all
+        .into_iter()
+        .map(|a| {
+            let st = match a.status {
+                ReadingStatus::Unread => Status::Unread,
+                ReadingStatus::Reading => Status::Reading,
+                ReadingStatus::Read => Status::Read,
+            };
+            (a.hash, Kept { place: a.position.map(|p| (p.page, p.offset)), zoom: a.zoom.map(|z| (Fit::parse(z.fit.as_str()), z.factor)), status: st })
+        })
+        .collect::<Vec<_>>();
+    tracing::debug!("state store: {} attachments read in {:.1} ms", kept.len(), t0.elapsed().as_secs_f64() * 1000.0);
+    reply(Reply::Opened(kept));
+    let warn = |what: &str, r: reader_state::Result<()>| {
+        if let Err(e) = r {
+            tracing::warn!("couldn't keep {what} in the app's state store: {e}");
+        }
+    };
+    // The log is emptied every so many writes (`Store::checkpoint`): a reading place is written
+    // at most once a second, so a long session would otherwise grow it by megabytes an hour.
+    let mut writes = 0u32;
+    while let Ok(c) = rx.recv() {
+        if !matches!(c, Cmd::Searches(_) | Cmd::Hash(_) | Cmd::Flush(_)) {
+            writes += 1;
+            if writes.is_multiple_of(CHECKPOINT) {
+                warn("its log", store.checkpoint());
+            }
+        }
+        match c {
+            Cmd::Place(h, page, offset) => warn("a reading position", store.set_position(&h, Position { page, offset })),
+            Cmd::Zoom(h, f, factor) => warn("a zoom", store.set_zoom(&h, Zoom { fit: fit(f), factor })),
+            Cmd::Status(h, s) => warn("a reading status", store.set_status(&h, status(s))),
+            Cmd::Opened(h) => warn("when an attachment was opened", store.mark_opened(&h)),
+            Cmd::Fetched(p, k, bib) => warn("the fetched BibTeX", store.set_fetched(&p, &k, &bib)),
+            Cmd::Renamed(p, old, new) => warn("a renamed key", store.rename_item(&p, &old, &new).map(drop)),
+            Cmd::Forget(p, k) => warn("a deleted item", store.forget_item(&p, &k).map(drop)),
+            Cmd::Search(p, q) => warn("a search", store.record_search(&p, &q)),
+            Cmd::Searches(p) => {
+                let list = store.recent_searches(&p).unwrap_or_default();
+                reply(Reply::Searches(p, list));
+            }
+            Cmd::Hash(p) => reply(Reply::Hashed(p.clone(), hash(&p))),
+            Cmd::Flush(done) => drop(done.send(())),
+        }
+    }
+}
+
+/// Start the store's thread, once, after the first frame. Headless runs leave it alone unless
+/// asked (`READER_SESSION`, as for the session).
+fn start(s: &mut App) {
+    if s.library.remember.started {
+        return;
+    }
+    let on = s.use_session();
+    let r = &mut s.library.remember;
+    r.started = true;
+    if !on {
+        r.unavailable = Some("off");
+        r.said = true;
+        return;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let (tx, rx) = channel();
+        let (rtx, rrx) = channel();
+        let path = reader_state::default_path(crate::brand::BUNDLE_ID);
+        if std::thread::Builder::new().name("state-store".into()).spawn(move || worker(path, rx, rtx)).is_ok() {
+            r.tx = Some(tx);
+            r.rx = Some(rrx);
+        } else {
+            r.unavailable = Some("io");
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        r.unavailable = Some("off");
+        r.said = true;
+    }
+}
+
+/// The hash of a library attachment: its `lock.toml` entry's, else one worked out here before.
+fn hash_of(s: &App, path: &Path) -> Option<String> {
+    if let Some(h) = s.library.remember.hashes.get(path) {
+        return Some(h.clone());
+    }
+    let (dir, file) = super::annotations::attachment_of(path)?;
+    let text = std::fs::read_to_string(dir.join(reader_library::item::LOCK_FILE)).ok()?;
+    reader_library::Lock::parse(&text).ok()?.get(&file)?.hash
+}
+
+/// The hash a table row's reading status is kept under: its main attachment's, as `lock.toml`
+/// has it (an attachment not hashed there has none until it is opened).
+pub fn item_hash(s: &App, item: &reader_library::Item) -> Option<String> {
+    let main = format!("{}.pdf", item.key);
+    let e = item.lock.iter().find(|e| e.name == main).or_else(|| item.lock.iter().find(|e| !e.is_asset() && e.hash.is_some()));
+    e.and_then(|e| e.hash.clone()).or_else(|| s.library.remember.hashes.get(&item.dir.join(e.map_or(main.as_str(), |e| e.name.as_str()))).cloned())
+}
+
+/// A tab for a library attachment opening (`App::open_path`, before the document is read): what
+/// the store has of it goes into its view, and it's recorded as opened.
+pub fn opening(s: &mut App) {
+    let Some(t) = s.tabs.last() else { return };
+    let (id, path) = (t.id, t.path.clone());
+    if super::annotations::attachment_of(&path).is_none() {
+        return;
+    }
+    start(s);
+    let hash = hash_of(s, &path);
+    s.library.remember.open.insert(id, Open { path: path.clone(), hash: hash.clone(), restore: true, seen: false, sent: None, sent_at: None });
+    match hash {
+        Some(h) => opened(s, id, &h),
+        None => s.library.remember.send(Cmd::Hash(path)),
+    }
+}
+
+/// The attachment in tab `id` is known by `hash`: recorded as opened (unread becomes reading), and
+/// its place put into the view if it hasn't been laid out yet.
+fn opened(s: &mut App, id: u64, hash: &str) {
+    let r = &mut s.library.remember;
+    // Until the store's rows are in, what it has isn't known: this runs again when they land.
+    if !r.loaded && r.available() {
+        return;
+    }
+    match r.open.get_mut(&id) {
+        Some(o) if !o.seen => o.seen = true,
+        _ => return,
+    }
+    r.send(Cmd::Opened(hash.to_string()));
+    let k = r.kept.entry(hash.to_string()).or_default();
+    let first = k.status == Status::Unread;
+    if first {
+        k.status = Status::Reading;
+    }
+    let k = *k;
+    if first {
+        r.send(Cmd::Status(hash.to_string(), Status::Reading));
+    }
+    let Some(o) = r.open.get_mut(&id) else { return };
+    if !o.restore {
+        return;
+    }
+    o.restore = false;
+    let Some(t) = s.tabs.iter_mut().find(|t| t.id == id) else { return };
+    if t.view.placed {
+        return;
+    }
+    if let Some((page, offset)) = k.place {
+        let mut r = t.view.restore.unwrap_or(Restore { page: 0, page_offset: 0.0, zoom: 1.0, per_row: 1, per_row_locked: false, cover: None, r2l: None });
+        (r.page, r.page_offset) = (page as usize, offset.clamp(0.0, 1.0));
+        if let Some((fit, zoom)) = k.zoom {
+            r.zoom = zoom;
+            t.view.fit = fit;
+        }
+        t.view.restore = Some(r);
+    }
+}
+
+/// Where tab `t` is, as kept: none until its document is laid out.
+fn camera(s: &App, t: &Tab) -> Option<Camera> {
+    use crate::layout::GAP;
+    let v = &t.view;
+    if v.layout.is_empty() || !v.placed {
+        return None;
+    }
+    let viewport = if v.viewport[0] > 0.0 { v.viewport } else { s.viewport };
+    let grid = v.layout.arrange.grid();
+    let (page, offset) = if let Some(k) = crate::reading::kept_place(t) {
+        k
+    } else if grid {
+        (v.current_page(viewport), 0.0)
+    } else {
+        let p = v.layout.page_at(v.scroll[1] + GAP);
+        let h = v.layout.sizes[p].h * v.layout.zoom + GAP;
+        (p, ((v.scroll[1] - (v.layout.tops[p] - GAP)) / h).clamp(0.0, 1.0))
+    };
+    let (zoom, fit) = v.back.filter(|_| grid).map_or((v.layout.zoom, v.fit), |b| (b.1, b.2));
+    let zoom = if zoom.is_finite() && zoom > 0.0 { zoom } else { 1.0 };
+    Some((page as u32, offset, fit, zoom))
+}
+
+/// Send tab `id`'s place if it moved since it was last sent.
+fn save(s: &mut App, id: u64) {
+    let Some(t) = s.tabs.iter().find(|t| t.id == id) else { return };
+    let Some(cam) = camera(s, t) else { return };
+    let r = &mut s.library.remember;
+    let avail = r.available();
+    let Some(o) = r.open.get_mut(&id) else { return };
+    let Some(h) = o.hash.clone() else { return };
+    // Not before the stored place was put in (or found missing): the view's first place isn't
+    // the reader's, and would overwrite theirs.
+    if !o.seen || (o.restore && avail) || o.sent == Some(cam) {
+        return;
+    }
+    o.sent = Some(cam);
+    o.sent_at = Some(Instant::now());
+    let k = r.kept.entry(h.clone()).or_default();
+    k.place = Some((cam.0, cam.1));
+    k.zoom = Some((cam.2, cam.3));
+    r.send(Cmd::Place(h.clone(), cam.0, cam.1));
+    r.send(Cmd::Zoom(h, cam.2, cam.3));
+}
+
+/// Tab `i` closing: its place now.
+pub fn closing(s: &mut App, i: usize) {
+    let Some(id) = s.tabs.get(i).map(|t| t.id) else { return };
+    save(s, id);
+    s.library.remember.open.remove(&id);
+}
+
+/// Quitting: every tab's place, and the store's thread given a moment to write it.
+pub fn quit(s: &mut App) {
+    let ids: Vec<u64> = s.library.remember.open.keys().copied().collect();
+    for id in ids {
+        save(s, id);
+    }
+    let r = &s.library.remember;
+    if let Some(tx) = &r.tx {
+        let (done, wait) = channel();
+        if tx.send(Cmd::Flush(done)).is_ok() {
+            let _ = wait.recv_timeout(QUIT_WAIT);
+        }
+    }
+}
+
+/// Once a frame: the store's answers; tabs' places saved, at most once a second each; a search
+/// left still recorded.
+pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
+    start(s);
+    let mut changed = false;
+    let replies: Vec<Reply> = s.library.remember.rx.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+    for reply in replies {
+        match reply {
+            Reply::Opened(kept) => {
+                let r = &mut s.library.remember;
+                // A place the UI saved meanwhile is newer than the one read.
+                for (h, k) in kept {
+                    match r.kept.get_mut(&h) {
+                        Some(ui) => {
+                            ui.place = ui.place.or(k.place);
+                            ui.zoom = ui.zoom.or(k.zoom);
+                            ui.status = k.status;
+                        }
+                        None => {
+                            r.kept.insert(h, k);
+                        }
+                    }
+                }
+                r.loaded = true;
+                let waiting: Vec<(u64, String)> = r.open.iter().filter(|(_, o)| !o.seen).filter_map(|(id, o)| o.hash.clone().map(|h| (*id, h))).collect();
+                for (id, h) in waiting {
+                    opened(s, id, &h);
+                }
+                changed = true;
+            }
+            Reply::Unavailable(code) => {
+                let r = &mut s.library.remember;
+                r.unavailable = Some(code);
+                changed = true;
+            }
+            Reply::Searches(p, list) => {
+                s.library.remember.searches.insert(p, list);
+                changed = true;
+            }
+            Reply::Hashed(path, h) => {
+                let Some(h) = h else { continue };
+                let r = &mut s.library.remember;
+                r.hashes.insert(path.clone(), h.clone());
+                let ids: Vec<u64> = r.open.iter_mut().filter(|(_, o)| o.path == path && o.hash.is_none()).map(|(id, o)| {
+                    o.hash = Some(h.clone());
+                    *id
+                }).collect();
+                for id in ids {
+                    opened(s, id, &h);
+                }
+                changed = true;
+            }
+        }
+    }
+    // Said once, quietly: a neutral notice, no error (nothing is lost but convenience).
+    if let Some(code) = s.library.remember.unavailable
+        && !s.library.remember.said
+    {
+        s.library.remember.said = true;
+        if code != "off" {
+            super::notice::show(s, reader_i18n::t::library_not_remembering().to_string(), None);
+            changed = true;
+        }
+    }
+    // Library attachments open from the last session are kept too, at the store's place when it
+    // has one: it's written within a second of every move and on close, the session's only at
+    // quit or now and then, so the store's is never older.
+    for i in 0..s.tabs.len() {
+        let id = s.tabs[i].id;
+        if s.tabs[i].edit.library.is_some() && !s.library.remember.open.contains_key(&id) {
+            let path = s.tabs[i].path.clone();
+            let hash = hash_of(s, &path);
+            s.library.remember.open.insert(id, Open { path: path.clone(), hash: hash.clone(), restore: true, seen: false, sent: None, sent_at: None });
+            match hash {
+                Some(h) => opened(s, id, &h),
+                None => s.library.remember.send(Cmd::Hash(path)),
+            }
+        }
+    }
+    // Each open attachment's place, at most once a second.
+    let gone: Vec<u64> = s.library.remember.open.keys().copied().filter(|id| !s.tabs.iter().any(|t| t.id == *id)).collect();
+    for id in gone {
+        s.library.remember.open.remove(&id);
+    }
+    let now = Instant::now();
+    let ids: Vec<u64> = s.library.remember.open.keys().copied().collect();
+    for id in ids {
+        let due = s.library.remember.open.get(&id).and_then(|o| o.sent_at).map_or(Duration::ZERO, |at| EVERY.saturating_sub(now - at));
+        if due.is_zero() {
+            save(s, id);
+        } else if s.tabs.iter().find(|t| t.id == id).and_then(|t| camera(s, t)) != s.library.remember.open.get(&id).and_then(|o| o.sent) {
+            tx.wake_after(due);
+        }
+    }
+    // The project's recent searches, asked for once.
+    if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone())
+        && s.library.remember.available()
+        && s.library.remember.asked.insert(root.clone())
+    {
+        s.library.remember.send(Cmd::Searches(root));
+    }
+    // A search left still with results counts as used.
+    if let Some(at) = s.library.remember.search_at {
+        let left = STILL.saturating_sub(now - at);
+        if left.is_zero() {
+            if !s.library.visible.is_empty() {
+                record_search(s);
+            }
+            s.library.remember.search_at = None;
+        } else {
+            tx.wake_after(left);
+        }
+    }
+    changed
+}
+
+/// The search changed: it counts as used once left still (`poll`), or when an item is picked.
+pub fn search_changed(s: &mut App) {
+    s.library.remember.search_at = (!s.library.search.text.trim().is_empty()).then(Instant::now);
+}
+
+/// The search in the field was used (an item picked or opened from what it found, or it was left
+/// still): it goes to the front of the project's recent searches.
+pub fn record_search(s: &mut App) {
+    let q = s.library.search.text.trim().to_string();
+    let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
+    if q.is_empty() {
+        return;
+    }
+    s.library.remember.search_at = None;
+    let r = &mut s.library.remember;
+    if !r.available() {
+        return;
+    }
+    let list = r.searches.entry(root.clone()).or_default();
+    list.retain(|x| *x != q);
+    list.insert(0, q.clone());
+    list.truncate(reader_state_recent());
+    r.send(Cmd::Search(root, q));
+}
+
+/// How many recent searches a project keeps (the store's number).
+fn reader_state_recent() -> usize {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        reader_state::RECENT_SEARCHES
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        20
+    }
+}
+
+/// Set an attachment's reading status (the details pane's and the row menu's Mark as read/unread).
+pub fn set_status(s: &mut App, hash: &str, st: Status) {
+    let r = &mut s.library.remember;
+    r.kept.entry(hash.to_string()).or_default().status = st;
+    r.send(Cmd::Status(hash.to_string(), st));
+}
+
+/// Ingest fetched an item's BibTeX: kept, for the update check to come (spec 7.3).
+pub fn fetched(s: &App, project: &Path, key: &str, bibtex: &str) {
+    s.library.remember.send(Cmd::Fetched(project.to_path_buf(), key.to_string(), bibtex.to_string()));
+}
+
+pub fn renamed(s: &App, project: &Path, old: &str, new: &str) {
+    s.library.remember.send(Cmd::Renamed(project.to_path_buf(), old.to_string(), new.to_string()));
+}
+
+/// An item went to the trash: what was kept of it goes too.
+pub fn forget(s: &App, project: &Path, key: &str) {
+    s.library.remember.send(Cmd::Forget(project.to_path_buf(), key.to_string()));
+}

@@ -216,7 +216,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         .instant_entrances()
         .on_button(nav::on_button)
         .child(chrome::tab_bar(s, k, insets, strip_w))
-        .child(if library::shown(s) { library::view::body(s, k, dark) } else { chrome::body(s, k, dark, cx.window_size(), cx.layout_with("body", |r| r[1]).unwrap_or(chrome::TITLEBAR_H), viewer::viewer(s, k, dark)) });
+        .child(if library::shown(s) { library::view::body(s, k, dark, cx.window_size().0) } else { chrome::body(s, k, dark, cx.window_size(), cx.layout_with("body", |r| r[1]).unwrap_or(chrome::TITLEBAR_H), viewer::viewer(s, k, dark)) });
     let root = files::drop_target(root);
     // Linux has no native pop-up menus: Rune hands them over and rune-kit draws them.
     let mut layer = Vec::new();
