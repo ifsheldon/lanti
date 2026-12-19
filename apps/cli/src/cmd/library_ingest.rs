@@ -36,6 +36,9 @@ pub struct AddArgs {
     /// Recognise and look everything up, and report what would be added, but write and download nothing.
     #[arg(long)]
     pub dry_run: bool,
+    /// Give the PDF (a file or a PDF's URL) to this existing item as its attachment, `KEY.pdf`, instead of adding a new item; refused when it has one.
+    #[arg(long, value_name = "KEY", conflicts_with_all = ["collection", "tags", "new_version"])]
+    pub to: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -196,6 +199,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             NewVersionArg::Attach => NewVersion::Attach,
         }),
         dry_run: a.dry_run,
+        to: a.to.clone(),
     };
     // Each argument read first: one that isn't anything is its own failure, the rest go ahead.
     let mut requests: Vec<Result<Request, (String, Fail)>> = Vec::new();

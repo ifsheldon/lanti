@@ -214,6 +214,28 @@ fn add_by_doi_and_by_arxiv_id() {
 }
 
 #[test]
+fn a_pdf_given_to_an_item_without_one() {
+    let e = env("to");
+    e.can("resolve/doi/10.1038/nature14539.bib", LECUN_BIB.as_bytes());
+    e.added(&["10.1038/nature14539"]);
+    e.calls();
+    let a = paper(e.p.parent().unwrap(), "deep.pdf", &["Deep learning"]);
+    let r = e.added(&[a.to_str().unwrap(), "--to", "lecun2015deep"]);
+    assert_eq!((r["status"].as_str(), r["key"].as_str()), (Some("attached"), Some("lecun2015deep")));
+    // Copied under the key, its hash locked; the entry untouched, nothing asked of the network.
+    let bytes = std::fs::read(&a).unwrap();
+    assert_eq!(std::fs::read(e.p.join("refs/lecun2015deep/lecun2015deep.pdf")).unwrap(), bytes);
+    assert_eq!(e.read("refs/lecun2015deep/lock.toml"), format!("[[file]]\nname = \"lecun2015deep.pdf\"\nhash = \"{}\"\n", hash(&bytes)));
+    assert!(e.calls().is_empty());
+    // It has one now: another is refused and nothing changes.
+    let before = snapshot(&e.p);
+    let b = paper(e.p.parent().unwrap(), "other.pdf", &["Something else"]);
+    let (r, code) = e.refused(&[b.to_str().unwrap(), "--to", "lecun2015deep"]);
+    assert_eq!((r["error"]["code"].as_str(), code), (Some("key_exists"), 2));
+    assert_eq!(snapshot(&e.p), before);
+}
+
+#[test]
 fn add_bibtex_from_stdin() {
     let e = env("bib");
     let text = "@string{acl = {Proceedings of ACL}}\n@inproceedings{smith2020graphs,\n  author = {Smith, Jane},\n  title = {Graphs},\n  booktitle = acl,\n  year = 2020,\n}\n\n@book{Doe:2019,\n  author = {Doe, John},\n  title = {The Art of Things},\n  year = {2019},\n  isbn = {978-0-262-03561-3},\n}\n";
