@@ -61,6 +61,7 @@ pub enum LibCommand {
     Relocate(crate::cmd::library_annotate::RelocateArgs),
     #[command(hide = true)]
     Diag(DiagArgs),
+    #[command(hide = true, about = "Diagnostics for tests: the app-state store (reading positions, fetched BibTeX, tasks, searches).")] State(crate::cmd::state_diag::StateArgs),
 }
 
 #[derive(Args, Debug)]
@@ -322,6 +323,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Fetch(x) => crate::cmd::library_ingest::fetch(x, at, g),
         LibCommand::Relocate(x) => crate::cmd::library_annotate::relocate_cmd(x, g),
         LibCommand::Diag(x) => diag(x, at, g),
+        LibCommand::State(x) => crate::cmd::state_diag::run(x, at, g),
     }
 }
 

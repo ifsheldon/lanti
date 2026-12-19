@@ -3640,6 +3640,7 @@ dependencies = [
  "reader-mcp",
  "reader-ops",
  "reader-scan",
+ "reader-state",
  "regex",
  "schemars",
  "serde",
