@@ -4851,3 +4851,21 @@ library-couldnt-reveal = Couldn’t show the folder
 library-incomplete = To be completed
 # Library view: under the title in the details pane for such an item.
 library-incomplete-about = Adding this item couldn’t find all its details. Fill in what’s missing.
+# Reader: the notes sidebar's title on a library attachment, which lists the item's annotations.
+library-annotation-list = Annotations
+# Reader: that sidebar when the attachment has none.
+library-annotation-list-empty = Highlights and notes you add show here.
+# Reader: in that sidebar, the filter that shows every name's annotations (beside a chip for each name).
+library-annotation-everyone = Everyone
+# Reader: in that sidebar, beside an annotation that is part of the PDF itself (read-only).
+library-annotation-from-pdf = From the PDF
+# Reader: in that sidebar, beside an annotation whose text couldn't be found again in a new version of the PDF.
+library-annotation-unlocated = Unlocated
+# Reader: error when something would change a library attachment (its own annotations, or saving over it).
+library-attachment-read-only = A library attachment never changes: save an edited copy to change it.
+# Reader: error when an annotation couldn't be written to the item's annotation file.
+library-couldnt-save-annotation = Couldn’t save the annotation: { $why }
+# Reader: in the sidebar when the item's annotation file can't be read (nothing is written to it then).
+library-couldnt-read-annotations = Couldn’t read the annotation file: { $why }
+# Reader: the save dialog's title when a library attachment's page edits are saved as a new file.
+library-save-edited-copy = Save edited copy
