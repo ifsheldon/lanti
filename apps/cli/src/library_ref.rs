@@ -11,7 +11,7 @@
 use crate::brand;
 use crate::cmd::library::{ProjectArgs, project};
 use crate::out::{BIN, Fail};
-use reader_library::item::{BIB_FILE, is_item_file};
+use reader_library::item::{self, is_item_file};
 use reader_library::{Item, Project, scan};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -90,20 +90,9 @@ pub fn resolve(name: &str) -> Result<String, Fail> {
     Ok(lookup(name)?.path.to_string_lossy().into_owned())
 }
 
-/// The item folder `path` is an attachment in, and its file name: a file directly in a folder
-/// holding `ref.bib` (spec 2: that makes it an item), not one of the item's own files (spec 4.6:
-/// every other file there is an attachment), inside a project (the marker file above it).
+/// The item folder `path` is an attachment in, and its file name (`item::attachment_of`).
 pub fn attachment_of(path: &Path) -> Option<(PathBuf, String)> {
-    let real = path.canonicalize().ok()?;
-    if !real.is_file() {
-        return None;
-    }
-    let dir = real.parent()?;
-    let name = real.file_name()?.to_string_lossy().into_owned();
-    if name.starts_with('.') || is_item_file(&name) || !dir.join(BIB_FILE).is_file() {
-        return None;
-    }
-    dir.ancestors().skip(1).any(|a| a.join(brand::PROJECT_FILE).is_file()).then(|| (dir.to_path_buf(), name))
+    item::attachment_of(path, brand::PROJECT_FILE)
 }
 
 /// Refuse to write `path` when it is a library attachment (spec 4.6: never changed once
