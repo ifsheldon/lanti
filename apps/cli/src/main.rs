@@ -195,6 +195,9 @@ pub enum Command {
     Scan(cmd::scan::ScanArgs),
     /// EXPERIMENTAL: remove text, image pixels and annotations under areas or search matches, verified by re-extracting.
     Redact(cmd::redact::RedactArgs),
+    // Library
+    /// The reference library: make a project, list, show, search and check its items, write its BibTeX, rename a citation key.
+    Lib(cmd::library::LibArgs),
     // Agent
     /// Every command with its flags and output schemas, for tool discovery.
     Commands(meta::CommandsArgs),
@@ -280,6 +283,7 @@ pub fn dispatch(c: &Command, g: &Global) -> Result<(), Fail> {
         Command::AccessibilityRepair(a) => cmd::standards::repair(a, g),
         Command::Scan(a) => cmd::scan::run(a, g),
         Command::Redact(a) => cmd::redact::run(a, g),
+        Command::Lib(a) => cmd::library::run(a, g),
         Command::Commands(a) => meta::commands(a, g),
         Command::Schema(a) => meta::schema(a, g),
         Command::Batch(a) => batch::run(a, g),

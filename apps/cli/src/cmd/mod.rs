@@ -9,6 +9,7 @@ pub mod find;
 pub mod form;
 pub mod images;
 pub mod info;
+pub mod library;
 pub mod media;
 pub mod models;
 pub mod inspect;

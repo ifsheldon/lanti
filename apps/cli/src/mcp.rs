@@ -38,8 +38,9 @@ pub struct McpArgs {
     pub allow_any_scanner: bool,
 }
 
-/// `optimize` is `compress` without --images until it linearizes.
-const SKIP: &[&str] = &["batch", "mcp", "help", "optimize"];
+/// `optimize` is `compress` without --images until it linearizes. The library has no MCP
+/// surface by design: agents read and write its files, and run `lib` from a shell.
+const SKIP: &[&str] = &["batch", "mcp", "help", "optimize", "lib"];
 /// Commands the document tools (`reader_mcp::pdf`) do as operations, with the app's: served
 /// as those tools here, not as commands of their own (one name for each, in the tools the app has).
 const AS_DOCUMENT_TOOLS: &[&str] = &[

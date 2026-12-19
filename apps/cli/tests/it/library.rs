@@ -1,0 +1,435 @@
+//! `lib`: the reference library's commands end to end (spec 16): a temporary project per test,
+//! the real binary, then the files on disk and the JSON. The registry goes under the test's
+//! folder (`RUNE_DIRS_ROOT`), never the user's.
+
+use crate::common::*;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// The project marker's name, read from brand.rs (the product's name is spelled only there).
+fn marker() -> String {
+    let brand = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../desktop/src/brand.rs")).unwrap();
+    let line = brand.lines().find(|l| l.starts_with("pub const PROJECT_FILE")).expect("PROJECT_FILE in brand.rs");
+    line.split('"').nth(1).unwrap().to_string()
+}
+
+/// `HELLO_HASH` is the BLAKE3 of the five bytes `hello`.
+const HELLO_HASH: &str = "blake3:ea8f163db38682925e4491c5e58d4bb3506ef8c14eb78a86e908c5624a67200f";
+
+/// `lib ARGS` run in `cwd`, the registry under `root`.
+fn lib_in(cwd: &Path, root: &Path, args: &[&str]) -> Output {
+    Command::new(bin()).arg("lib").args(args).current_dir(cwd).env("RUNE_DIRS_ROOT", root).output().unwrap()
+}
+
+fn ok_in(cwd: &Path, root: &Path, args: &[&str]) -> String {
+    let o = lib_in(cwd, root, args);
+    assert!(o.status.success(), "lib {args:?} failed ({:?}): {}", o.status.code(), String::from_utf8_lossy(&o.stderr));
+    String::from_utf8(o.stdout).unwrap()
+}
+
+fn json_in(cwd: &Path, root: &Path, args: &[&str]) -> serde_json::Value {
+    let mut a = args.to_vec();
+    a.push("--json");
+    serde_json::from_str(ok_in(cwd, root, &a).trim()).unwrap()
+}
+
+/// The error's code from `--json` output on stderr, and the exit status.
+fn err_in(cwd: &Path, root: &Path, args: &[&str]) -> (String, i32) {
+    let mut a = args.to_vec();
+    a.push("--json");
+    let o = lib_in(cwd, root, &a);
+    assert!(!o.status.success(), "lib {args:?} should fail");
+    let e: serde_json::Value = serde_json::from_str(String::from_utf8_lossy(&o.stderr).trim()).unwrap();
+    (e["error"]["code"].as_str().unwrap().to_string(), o.status.code().unwrap())
+}
+
+/// A fresh folder for a test: (project dir, registry root). The project isn't made.
+fn dirs(name: &str) -> (PathBuf, PathBuf) {
+    let d = tmp(&format!("lib-{name}"));
+    (d.join("proj"), d.join("root"))
+}
+
+/// A project made by `lib init`.
+fn project(name: &str) -> (PathBuf, PathBuf) {
+    let (p, root) = dirs(name);
+    let parent = p.parent().unwrap().to_path_buf();
+    ok_in(&parent, &root, &["init", p.to_str().unwrap()]);
+    (p, root)
+}
+
+/// Write `files` (name, text) into `rel` under `dir`, making folders.
+fn put(dir: &Path, rel: &str, files: &[(&str, &str)]) -> PathBuf {
+    let d = dir.join(rel);
+    std::fs::create_dir_all(&d).unwrap();
+    for (name, text) in files {
+        let f = d.join(name);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, text).unwrap();
+    }
+    d
+}
+
+fn bib(key: &str, fields: &str) -> String {
+    format!("@article{{{key},\n{fields}}}\n")
+}
+
+/// Every file under `dir` with its bytes.
+fn snapshot(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    fn walk(base: &Path, d: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
+        for e in std::fs::read_dir(d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(base, &p, out);
+            } else {
+                out.insert(p.strip_prefix(base).unwrap().to_string_lossy().into_owned(), std::fs::read(&p).unwrap());
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+fn keys(v: &serde_json::Value) -> Vec<String> {
+    v["items"].as_array().unwrap().iter().map(|i| i["key"].as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn init_makes_a_project_and_registers_it() {
+    let (p, root) = dirs("init");
+    let parent = p.parent().unwrap().to_path_buf();
+    std::fs::create_dir_all(&p).unwrap();
+    // Dry run: nothing written.
+    let dry = json_in(&parent, &root, &["init", p.to_str().unwrap(), "--dry-run", "--gitignore"]);
+    assert_eq!(dry["dry_run"], true);
+    assert!(snapshot(&p).is_empty() && !p.join("refs").exists() && !root.exists());
+
+    // Without --gitignore, .gitignore is untouched.
+    std::fs::write(p.join(".gitignore"), "target/").unwrap();
+    let doc = json_in(&p, &root, &["init", "--name", "Thesis"]);
+    assert_eq!(doc["schema"], "reader.lib-init/1");
+    assert_eq!(std::fs::read_to_string(p.join(marker())).unwrap(), "name = \"Thesis\"\nrefs = [\"refs\"]\n");
+    assert!(p.join("refs").is_dir());
+    assert_eq!(std::fs::read_to_string(p.join(".gitignore")).unwrap(), "target/");
+    let reg = std::fs::read_to_string(doc["registry"].as_str().unwrap()).unwrap();
+    assert!(reg.contains(&format!("path = \"{}\"", p.display())) && reg.contains("name = \"Thesis\""), "{reg}");
+
+    // Again: an error that changes nothing.
+    let before = (snapshot(&p), reg.clone());
+    assert_eq!(err_in(&p, &root, &["init", "--gitignore"]), ("project_exists".into(), 2));
+    assert_eq!((snapshot(&p), std::fs::read_to_string(doc["registry"].as_str().unwrap()).unwrap()), before);
+
+    // --gitignore: one rule, appended once; --set-global makes `--global` find it from anywhere.
+    let (q, _) = dirs("init-gitignore");
+    std::fs::create_dir_all(&q).unwrap();
+    std::fs::write(q.join(".gitignore"), "target/").unwrap();
+    let d2 = json_in(&q, &root, &["init", "--gitignore", "--set-global"]);
+    assert_eq!(d2["gitignore"]["added"], true);
+    assert_eq!(std::fs::read_to_string(q.join(".gitignore")).unwrap(), "target/\n/refs/**/*.pdf\n");
+    put(&q, "refs/a2020x", &[("ref.bib", &bib("a2020x", "  title = {X},\n"))]);
+    let listed = json_in(&parent, &root, &["list", "--global"]);
+    assert_eq!(keys(&listed), ["a2020x"]);
+    assert_eq!(listed["project"]["root"], q.to_str().unwrap());
+    // Both projects are known, in the order they came.
+    let reg = std::fs::read_to_string(d2["registry"].as_str().unwrap()).unwrap();
+    let at = |d: &Path| reg.find(&format!("path = \"{}\"", d.display())).unwrap();
+    assert!(at(&p) < at(&q), "{reg}");
+    assert!(reg.starts_with(&format!("global = \"{}\"", q.display())), "{reg}");
+
+    // Inside a project's reference directory: refused.
+    let inner = q.join("refs/sub");
+    assert_eq!(err_in(&q, &root, &["init", inner.to_str().unwrap()]).0, "inside_project");
+    // Outside any project, and without a global one: clear errors.
+    let (_, empty_root) = dirs("init-none");
+    assert_eq!(err_in(&parent, &empty_root, &["list"]), ("not_a_project".into(), 2));
+    assert_eq!(err_in(&parent, &empty_root, &["list", "--global"]), ("no_global_project".into(), 2));
+}
+
+/// Three items: in collections, with tags, LaTeX, a von particle and diacritics.
+fn three(p: &Path) {
+    put(p, "refs/nlp/transformers/vaswani2017attention", &[
+        ("ref.bib", &bib("vaswani2017attention", "  author = {Vaswani, Ashish and Shazeer, Noam},\n  title = {Attention Is All You Need},\n  journal = {NeurIPS},\n  year = {2017},\n")),
+        ("metadata.toml", "tags = [\"attention\", \"nlp\"]\ntrack = []\nadded = 2026-12-20T10:00:00Z\n"),
+    ]);
+    put(p, "refs/nlp/muller2019uber", &[
+        ("ref.bib", &bib("muller2019uber", "  author = {M{\\\"u}ller, J{\\\"o}rg and van der Berg, Jan},\n  title = {{\\\"U}ber {BERT} -- a study},\n  booktitle = {ACL},\n  year = 2019,\n")),
+        ("metadata.toml", "tags = [\"nlp\"]\n"),
+    ]);
+    put(p, "refs/vision/zhang2020shendu", &[("ref.bib", &bib("zhang2020shendu", "  author = {张三},\n  title = {深度学习综述},\n  journal = {计算机学报},\n  year = {2020},\n"))]);
+}
+
+#[test]
+fn list_filters_and_fields() {
+    let (p, root) = project("list");
+    three(&p);
+    let all = json_in(&p, &root, &["list"]);
+    assert_eq!(all["schema"], "reader.lib-list/1");
+    assert_eq!(keys(&all), ["muller2019uber", "vaswani2017attention", "zhang2020shendu"]);
+    let m = &all["items"][0];
+    assert_eq!(m["title"], "Über BERT – a study");
+    assert_eq!(m["authors"][0], serde_json::json!({"family": "Müller", "given": "Jörg"}));
+    assert_eq!(m["authors"][1], serde_json::json!({"family": "Berg", "given": "Jan", "von": "van der"}));
+    assert_eq!((m["year"].as_str(), m["venue"].as_str(), m["type"].as_str()), (Some("2019"), Some("ACL"), Some("article")));
+    assert_eq!((m["collection"].as_str(), m["path"].as_str()), (Some("nlp"), Some("refs/nlp/muller2019uber")));
+    let v = &all["items"][1];
+    assert_eq!((v["collection"].as_str(), v["added"].as_str()), (Some("nlp/transformers"), Some("2026-12-20T10:00:00Z")));
+    assert_eq!(v["tags"], serde_json::json!(["attention", "nlp"]));
+    assert_eq!(all["items"][2]["authors"][0], serde_json::json!({"family": "张", "given": "三"}));
+
+    let list = |args: &[&str]| keys(&json_in(&p, &root, &[&["list"], args].concat()));
+    assert_eq!(list(&["--collection", "nlp"]), ["muller2019uber", "vaswani2017attention"]);
+    assert_eq!(list(&["--collection", "nlp/transformers"]), ["vaswani2017attention"]);
+    assert!(list(&["--collection", "nl"]).is_empty());
+    assert_eq!(list(&["--tag", "nlp"]), ["muller2019uber", "vaswani2017attention"]);
+    assert_eq!(list(&["--tag", "nlp", "--tag", "attention"]), ["vaswani2017attention"]);
+    assert_eq!(list(&["--author", "muller"]), ["muller2019uber"]);
+    assert_eq!(list(&["--author", "BERG"]), ["muller2019uber"]);
+    assert_eq!(list(&["--author", "张"]), ["zhang2020shendu"]);
+    assert_eq!(list(&["--year", "2019-2020"]), ["muller2019uber", "zhang2020shendu"]);
+    assert_eq!(list(&["--year", "-2018"]), ["vaswani2017attention"]);
+    assert_eq!(list(&["--year", "2020"]), ["zhang2020shendu"]);
+    // Found from a folder inside the project, as git finds a repository.
+    assert_eq!(keys(&json_in(&p.join("refs/nlp"), &root, &["list"])).len(), 3);
+    assert_eq!(keys(&json_in(p.parent().unwrap(), &root, &["list", "--project", p.to_str().unwrap()])).len(), 3);
+    // Human output: one line an item, by key.
+    let text = ok_in(&p, &root, &["list"]);
+    assert_eq!(text.lines().count(), 3);
+    assert!(text.lines().next().unwrap().starts_with("muller2019uber"));
+}
+
+#[test]
+fn show_reports_one_item() {
+    let (p, root) = project("show");
+    let d = put(&p, "refs/smith2020deep", &[
+        ("ref.bib", &bib("smith2020deep", "  author = {Smith, Jane},\n  title = {Deep {RL} \\& Planning},\n  year = {2020},\n  doi = {10.1/x},\n")),
+        ("metadata.toml", "tags = [\"rl\"]\ntrack = [\"notes.md\"]\n"),
+        ("smith2020deep.pdf", "hello"),
+        ("lock.toml", &format!("[[file]]\nname = \"smith2020deep.pdf\"\nhash = \"{HELLO_HASH}\"\nurl = \"https://example.org/a.pdf\"\n\n[[file]]\nname = \"supplement.pdf\"\nhash = \"{HELLO_HASH}\"\n")),
+        ("annotation.jsonc", "{\n  \"version\": 1,\n  \"annotations\": [\n    {\"id\": \"a\", \"file\": \"smith2020deep.pdf\", \"page\": 1},\n    {\"id\": \"b\", \"file\": \"smith2020deep.pdf\", \"page\": 2, \"unlocated\": true}\n  ]\n}\n"),
+        ("assets/notes.md", "n"),
+        ("assets/talk.mp4", "v"),
+    ]);
+    let s = json_in(&p, &root, &["show", "smith2020deep"]);
+    assert_eq!(s["schema"], "reader.lib-show/1");
+    assert_eq!(s["title"], "Deep RL & Planning");
+    assert_eq!(s["fields"]["doi"], "10.1/x");
+    assert_eq!(s["fields"]["title"], "Deep RL & Planning");
+    assert_eq!(s["tags"], serde_json::json!(["rl"]));
+    assert_eq!(s["annotations"], serde_json::json!({"count": 2, "unlocated": 1}));
+    let att = s["attachments"].as_array().unwrap();
+    assert_eq!(att.len(), 2);
+    assert_eq!((att[0]["name"].as_str(), att[0]["on_disk"].as_bool(), att[0]["primary"].as_bool()), (Some("smith2020deep.pdf"), Some(true), Some(true)));
+    assert_eq!(att[0]["url"], "https://example.org/a.pdf");
+    assert_eq!((att[1]["name"].as_str(), att[1]["on_disk"].as_bool()), (Some("supplement.pdf"), Some(false)));
+    assert_eq!(s["assets"], serde_json::json!([{"name": "notes.md", "tracked": true, "locked": false}, {"name": "talk.mp4", "tracked": false, "locked": false}]));
+    assert_eq!(s["files"]["bib"], d.join("ref.bib").to_str().unwrap());
+    assert_eq!(s["files"]["annotations"], d.join("annotation.jsonc").to_str().unwrap());
+    assert_eq!(s["files"]["lock"], d.join("lock.toml").to_str().unwrap());
+    assert_eq!(err_in(&p, &root, &["show", "nobody2000"]), ("no_such_item".into(), 2));
+}
+
+#[test]
+fn search_matches_every_word_without_case_or_accents() {
+    let (p, root) = project("search");
+    three(&p);
+    let s = |args: &[&str]| keys(&json_in(&p, &root, &[&["search"], args].concat()));
+    assert_eq!(s(&["muller"]), ["muller2019uber"]);
+    assert_eq!(s(&["UBER", "acl"]), ["muller2019uber"]);
+    assert_eq!(s(&["über", "2019"]), ["muller2019uber"]);
+    assert!(s(&["uber", "2017"]).is_empty());
+    assert_eq!(s(&["深度"]), ["zhang2020shendu"]);
+    assert_eq!(s(&["attention"]), ["vaswani2017attention"]);
+    assert_eq!(s(&["nlp"]), ["muller2019uber", "vaswani2017attention"]);
+    assert_eq!(s(&["neurips"]), ["vaswani2017attention"]);
+    // Every project the registry knows: both `project()`s share one root.
+    let q = tmp("lib-search-2").join("proj");
+    std::fs::create_dir_all(&q).unwrap();
+    ok_in(&q, &root, &["init"]);
+    put(&q, "refs/mullerb2021", &[("ref.bib", &bib("mullerb2021", "  author = {Müller, Anna},\n  title = {Other},\n  year = {2021},\n"))]);
+    let all = json_in(&p, &root, &["search", "muller", "--all-projects"]);
+    assert_eq!(keys(&all), ["muller2019uber", "mullerb2021"]);
+    assert_eq!(all["items"][1]["project"], q.to_str().unwrap());
+    assert_eq!(all["projects"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn check_reports_each_problem() {
+    let (p, root) = project("check");
+    // A sound item: no problem.
+    put(&p, "refs/good2020a", &[("ref.bib", &bib("good2020a", "  title = {A},\n")), ("good2020a.pdf", "hello"), ("lock.toml", &format!("[[file]]\nname = \"good2020a.pdf\"\nhash = \"{HELLO_HASH}\"\n"))]);
+    let clean = json_in(&p, &root, &["check"]);
+    assert_eq!((clean["errors"].as_u64(), clean["warnings"].as_u64()), (Some(0), Some(0)), "{clean}");
+
+    // A second reference directory: keys are unique across the whole project.
+    std::fs::write(p.join(marker()), "refs = [\"refs\", \"more\", \"gone\"]\n").unwrap();
+    put(&p, "refs/broken", &[("ref.bib", "@article{broken, title = {never closed}\n")]);
+    put(&p, "refs/mismatch2020", &[("ref.bib", &bib("other2020", "  title = {M},\n"))]);
+    put(&p, "refs/bad!key", &[("ref.bib", &bib("bad!key", "  title = {B},\n"))]);
+    put(&p, "refs/dup2020", &[("ref.bib", &bib("dup2020", "  title = {D},\n"))]);
+    put(&p, "more/coll/dup2020", &[("ref.bib", &bib("dup2020", "  title = {D2},\n"))]);
+    put(&p, "refs/hash2020", &[("ref.bib", &bib("hash2020", "")), ("hash2020.pdf", "changed"), ("lock.toml", &format!("[[file]]\nname = \"hash2020.pdf\"\nhash = \"{HELLO_HASH}\"\n"))]);
+    put(&p, "refs/missing2020", &[("ref.bib", &bib("missing2020", "")), ("lock.toml", &format!("[[file]]\nname = \"missing2020.pdf\"\nhash = \"{HELLO_HASH}\"\nurl = \"https://example.org/m.pdf\"\n"))]);
+    put(&p, "refs/ann2020", &[
+        ("ref.bib", &bib("ann2020", "")),
+        ("ann2020.pdf", "hello"),
+        ("lock.toml", &format!("[[file]]\nname = \"ann2020.pdf\"\nhash = \"{HELLO_HASH}\"\n")),
+        ("annotation.jsonc", "{\n  \"version\": 1,\n  \"annotations\": [\n    {\"id\": \"u\", \"file\": \"ann2020.pdf\", \"page\": 1, \"unlocated\": true},\n    {\"id\": \"f\", \"file\": \"nothere.pdf\", \"page\": 1},\n    {\"id\": \"i\", \"file\": \"ann2020.pdf\"}\n  ]\n}\n"),
+    ]);
+    put(&p, "refs/asset2020", &[("ref.bib", &bib("asset2020", "")), ("metadata.toml", "track = [\"talk-.*\\\\.mp4\"]\n"), ("assets/talk-1.mp4", "v"), ("assets/other.txt", "o")]);
+    put(&p, "refs/loose2020", &[("ref.bib", &bib("loose2020", "")), ("loose2020.pdf", "x")]);
+    put(&p, "refs/badmeta2020", &[("ref.bib", &bib("badmeta2020", "")), ("metadata.toml", "tags = \"not a list\"\n")]);
+
+    let o = lib_in(&p, &root, &["check", "--json"]);
+    assert_eq!(o.status.code(), Some(1), "errors exit 1");
+    let doc: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(doc["schema"], "reader.lib-check/1");
+    let got: Vec<(String, String, String)> = doc["problems"].as_array().unwrap().iter().map(|p| (p["code"].as_str().unwrap().into(), p["severity"].as_str().unwrap().into(), p["path"].as_str().unwrap().into())).collect();
+    let want = [
+        ("refs_missing", "warning", "gone"),
+        ("annotation_invalid", "error", "refs/ann2020/annotation.jsonc"),
+        ("annotation_unknown_file", "error", "refs/ann2020/annotation.jsonc"),
+        ("annotation_unlocated", "warning", "refs/ann2020/annotation.jsonc"),
+        ("asset_not_locked", "warning", "refs/asset2020/assets/talk-1.mp4"),
+        ("invalid_key", "error", "refs/bad!key"),
+        ("unparseable", "error", "refs/badmeta2020/metadata.toml"),
+        ("unparseable", "error", "refs/broken/ref.bib"),
+        ("duplicate_key", "error", "refs/dup2020"),
+        ("hash_mismatch", "error", "refs/hash2020/hash2020.pdf"),
+        ("attachment_not_locked", "warning", "refs/loose2020/loose2020.pdf"),
+        ("key_mismatch", "error", "refs/mismatch2020/ref.bib"),
+        ("file_missing", "warning", "refs/missing2020/missing2020.pdf"),
+    ];
+    let want: Vec<(String, String, String)> = want.iter().map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())).collect();
+    assert_eq!(got, want, "{doc:#}");
+    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(8), Some(5)));
+    // --no-hash leaves the bytes unread.
+    let quick = lib_in(&p, &root, &["check", "--no-hash", "--json"]);
+    let quick: serde_json::Value = serde_json::from_slice(&quick.stdout).unwrap();
+    assert!(!quick["problems"].as_array().unwrap().iter().any(|p| p["code"] == "hash_mismatch"));
+}
+
+#[test]
+fn bib_is_sorted_canonical_and_stable() {
+    let (p, root) = project("bib");
+    // Not canonical: quotes, a bare number, odd spacing, escapes, BibLaTeX's journaltitle, out of order.
+    put(&p, "refs/b/zeta2019", &[("ref.bib", "@Article{zeta2019,\n    Year = 2019, title = \"A   {Title}\n  here\",\n  journaltitle = {J. of {\\\"U}ber},\n  Author = {Zeta, Z{\\'e}lie},\n  note = jan # \" 1\"\n}\n")]);
+    let canonical = "@book{alpha2020,\n  author = {Alpha, Ann},\n  title = {Book},\n  year = {2020},\n  publisher = {Pub},\n  abstract = {Text \\& more},\n}\n";
+    put(&p, "refs/alpha2020", &[("ref.bib", canonical)]);
+    let out = ok_in(&p, &root, &["bib"]);
+    let want = format!("{canonical}\n@article{{zeta2019,\n  author = {{Zeta, Zélie}},\n  title = {{A {{Title}} here}},\n  journal = {{J. of Über}},\n  year = {{2019}},\n  note = jan # {{ 1}},\n}}\n");
+    assert_eq!(out, want);
+    // The same bytes every time, and through -o.
+    assert_eq!(ok_in(&p, &root, &["bib"]), out);
+    let f = p.join("all.bib");
+    ok_in(&p, &root, &["bib", "-o", f.to_str().unwrap()]);
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), out);
+    let j = json_in(&p, &root, &["bib"]);
+    assert_eq!((j["entries"].as_u64(), j["bib"].as_str()), (Some(2), Some(out.as_str())));
+    // A key held twice can't go into one .bib.
+    put(&p, "refs/c/alpha2020", &[("ref.bib", canonical)]);
+    assert_eq!(err_in(&p, &root, &["bib"]), ("duplicate_key".into(), 4));
+}
+
+/// An item with every kind of file, its key in each place a rename changes.
+fn full_item(p: &Path) -> PathBuf {
+    put(p, "refs/coll/vaswani2017attention", &[
+        ("ref.bib", "% kept as it is\n@article{vaswani2017attention,\n  title = {Attention},     year = 2017,\n}\n"),
+        ("metadata.toml", "# about it\ntags = [\"nlp\"]\ntrack = [\"notes.md\"]\nadded = 2026-12-20T10:00:00Z\nunknown = 1\n"),
+        ("lock.toml", &format!("# machine-written\n[[file]]\nname = \"vaswani2017attention.pdf\"\nhash = \"{HELLO_HASH}\"\nurl = \"https://arxiv.org/pdf/1706.03762\"\nmirror = \"kept\"\n\n[[file]]\nname = \"assets/notes.md\"\nhash = \"{HELLO_HASH}\"\n")),
+        ("annotation.jsonc", "{\n  \"version\": 1,\n  \"annotations\": [\n    // the claim\n    {\"id\": \"k3f9\", \"file\": \"vaswani2017attention.pdf\", \"page\": 3, \"kind\": \"highlight\", \"quads\": [[72.0, 540.2, 310.5, 540.2, 72.0, 552.0, 310.5, 552.0]], \"quote\": \"attention\", \"comment\": \"核心主张\", \"x-tool\": {\"v\": 2}},\n    {\"id\": \"z\", \"file\": \"other.pdf\", \"page\": 4}\n  ]\n}\n"),
+        ("vaswani2017attention.pdf", "hello"),
+        ("vaswani2017attention.pdf.ocr.json", "{}"),
+        ("other.pdf", "o"),
+        ("assets/notes.md", "hello"),
+    ])
+}
+
+#[test]
+fn rename_changes_everything_together() {
+    let (p, root) = project("rename");
+    let d = full_item(&p);
+    put(&p, "refs/taken2020", &[("ref.bib", &bib("taken2020", ""))]);
+    let original = snapshot(&d);
+    let whole = snapshot(&p);
+
+    // Refused, and nothing changes: the key is taken (any case), invalid, or the item unknown.
+    assert_eq!(err_in(&p, &root, &["rename", "vaswani2017attention", "taken2020"]), ("key_exists".into(), 2));
+    assert_eq!(err_in(&p, &root, &["rename", "vaswani2017attention", "TAKEN2020"]), ("key_exists".into(), 2));
+    assert_eq!(err_in(&p, &root, &["rename", "vaswani2017attention", "has space"]), ("invalid_key".into(), 2));
+    assert_eq!(err_in(&p, &root, &["rename", "nobody", "x2020"]), ("no_such_item".into(), 2));
+    let dry = json_in(&p, &root, &["rename", "vaswani2017attention", "vaswani2017", "--dry-run"]);
+    assert_eq!(dry["writes"], serde_json::json!(["ref.bib", "lock.toml", "annotation.jsonc"]));
+    assert_eq!(snapshot(&p), whole);
+
+    let r = json_in(&p, &root, &["rename", "vaswani2017attention", "vaswani2017"]);
+    assert_eq!(r["schema"], "reader.lib-rename/1");
+    let n = p.join("refs/coll/vaswani2017");
+    assert!(!d.exists() && n.is_dir());
+    let now = snapshot(&n);
+    let names: Vec<&str> = now.keys().map(String::as_str).collect();
+    assert_eq!(names, ["annotation.jsonc", "assets/notes.md", "lock.toml", "metadata.toml", "other.pdf", "ref.bib", "vaswani2017.pdf", "vaswani2017.pdf.ocr.json"]);
+    let text = |f: &str| String::from_utf8(now[f].clone()).unwrap();
+    assert_eq!(text("ref.bib"), "% kept as it is\n@article{vaswani2017,\n  title = {Attention},     year = 2017,\n}\n");
+    assert_eq!(text("lock.toml"), String::from_utf8(original["lock.toml"].clone()).unwrap().replace("vaswani2017attention.pdf", "vaswani2017.pdf"));
+    assert!(text("annotation.jsonc").contains("\"file\": \"vaswani2017.pdf\"") && text("annotation.jsonc").contains("\"file\": \"other.pdf\""));
+    assert_eq!(now["metadata.toml"], original["metadata.toml"]);
+    let c = json_in(&p, &root, &["check"]);
+    assert_eq!(c["errors"], 0, "{c}");
+
+    // And back: every byte as it was.
+    ok_in(&p, &root, &["rename", "vaswani2017", "vaswani2017attention"]);
+    assert_eq!(snapshot(&d), original);
+}
+
+#[test]
+fn files_round_trip_byte_for_byte() {
+    let (p, root) = project("roundtrip");
+    let d = full_item(&p);
+    std::fs::write(d.join("ref.bib"), "@article{vaswani2017attention,\n  author = {Vaswani, Ashish},\n  title = {Attention Is All You Need},\n  year = {2017},\n  x-unknown = {kept},\n}\n").unwrap();
+    let before = snapshot(&d);
+    let rt = json_in(&p, &root, &["diag", "roundtrip", d.to_str().unwrap(), "--write"]);
+    for f in ["ref.bib", "metadata.toml", "lock.toml", "annotation.jsonc"] {
+        assert_eq!(rt["files"][f]["identical"], true, "{f}: {rt}");
+    }
+    assert_eq!(snapshot(&d), before);
+
+    // A hand-written annotation file comes out in the one canonical form, then stays.
+    std::fs::write(d.join("annotation.jsonc"), "// header\n{\"version\":1, \"x\": [1,2], \"annotations\":[\n {\"page\": 5, \"id\": \"b\", \"file\": \"o.pdf\", \"rect\": [1,2,3,4]}, // inline\n // above a\n {\"file\": \"o.pdf\", \"id\": \"a\", \"page\": 2, \"quads\": [[1, 700, 5, 700, 1, 710, 5, 710]], \"s\": \"\\u00e9\\n\"},\n {\"file\": \"o.pdf\", \"id\": \"c\", \"page\": 2, \"quads\": [[1, 800, 5, 800, 1, 810, 5, 810]]},\n]}\n").unwrap();
+    ok_in(&p, &root, &["diag", "roundtrip", d.to_str().unwrap(), "--write"]);
+    assert_eq!(
+        std::fs::read_to_string(d.join("annotation.jsonc")).unwrap(),
+        "{\n  // header\n  \"version\": 1,\n  \"x\": [1, 2],\n  \"annotations\": [\n    {\"id\": \"c\", \"file\": \"o.pdf\", \"page\": 2, \"quads\": [[1, 800, 5, 800, 1, 810, 5, 810]]},\n    // above a\n    {\"id\": \"a\", \"file\": \"o.pdf\", \"page\": 2, \"quads\": [[1, 700, 5, 700, 1, 710, 5, 710]], \"s\": \"é\\n\"},\n    // inline\n    {\"id\": \"b\", \"file\": \"o.pdf\", \"page\": 5, \"rect\": [1, 2, 3, 4]}\n  ]\n}\n"
+    );
+    let again = json_in(&p, &root, &["diag", "roundtrip", d.to_str().unwrap()]);
+    assert_eq!(again["files"]["annotation.jsonc"]["identical"], true);
+}
+
+#[test]
+fn citation_keys() {
+    let (p, root) = project("keys");
+    let key = |entry: &str, extra: &[&str]| -> String {
+        let f = p.join("entry.bib");
+        std::fs::write(&f, entry).unwrap();
+        json_in(&p, &root, &[&["diag", "key", f.to_str().unwrap()], extra].concat())["key"].as_str().unwrap().to_string()
+    };
+    assert_eq!(key("@article{x, author = {Vaswani, Ashish and Shazeer, Noam}, title = {Attention Is All You Need}, year = 2017}", &[]), "vaswani2017attention");
+    assert_eq!(key("@article{x, author = {Ashish Vaswani}, title = {The Attention of a Transformer}, year = {2017}}", &[]), "vaswani2017attention");
+    assert_eq!(key("@article{x, author = {张三}, title = {深度学习综述}, year = {2020}}", &[]), "zhang2020shendu");
+    // Surnames by their surname reading.
+    assert_eq!(key("@article{x, author = {曾小明 and 李四}, title = {单细胞测序}, year = {2021}}", &[]), "zeng2021danxi");
+    assert_eq!(key("@article{x, author = {单雄}, title = {解析}, year = {2021}}", &[]), "shan2021jiexi");
+    assert_eq!(key("@article{x, author = {M{\\\"u}ller, J{\\\"o}rg}, title = {{\\\"U}ber Grenzen}, year = {2019}}", &[]), "muller2019uber");
+    assert_eq!(key("@article{x, author = {Ødegård, Åse}, title = {Straße}, year = {2019}}", &[]), "odegard2019strasse");
+    // No year: left out. No author: the title's first two content words.
+    assert_eq!(key("@article{x, author = {Knuth, Donald}, title = {The Art of Computer Programming}}", &[]), "knuthart");
+    assert_eq!(key("@article{x, title = {The Art of Computer Programming}, year = {1968}}", &[]), "artcomputer1968");
+    // Nothing usable: the file name.
+    assert_eq!(key("@article{x, year = {1968}}", &["--file-name", "Some Paper (v2).pdf"]), "somepaperv2");
+    // Taken in the project (any reference directory, any case): a, then b.
+    put(&p, "refs/vaswani2017attention", &[("ref.bib", &bib("vaswani2017attention", ""))]);
+    let v = "@article{x, author = {Vaswani, Ashish}, title = {Attention}, year = 2017}";
+    assert_eq!(key(v, &[]), "vaswani2017attentiona");
+    put(&p, "refs/c/Vaswani2017attentionA", &[("ref.bib", &bib("Vaswani2017attentionA", ""))]);
+    assert_eq!(key(v, &[]), "vaswani2017attentionb");
+}

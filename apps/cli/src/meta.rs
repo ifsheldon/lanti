@@ -96,6 +96,7 @@ pub const META: &[CmdMeta] = &[
     m("print", "render", true, false, &["write"]),
     m("scan", "transform", true, true, &["scan-event", "scan-devices", "scan-status"]),
     CmdMeta { name: "redact", category: "transform", writes: true, streams: false, experimental: true, outputs: &["write"] },
+    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename"]),
     m("commands", "agent", false, false, &["commands"]),
     m("schema", "agent", false, false, &[]),
     m("batch", "agent", false, true, &["batch"]),
@@ -177,6 +178,13 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "scan-event" => schema_for!(cmd::scan::ScanEvent),
         "scan-devices" => schema_for!(cmd::scan::DevicesDoc),
         "scan-status" => schema_for!(cmd::scan::StatusDoc),
+        "lib-init" => schema_for!(cmd::library::LibInitDoc),
+        "lib-list" => schema_for!(cmd::library::LibListDoc),
+        "lib-show" => schema_for!(cmd::library::LibShowDoc),
+        "lib-search" => schema_for!(cmd::library::LibSearchDoc),
+        "lib-check" => schema_for!(cmd::library::LibCheckDoc),
+        "lib-bib" => schema_for!(cmd::library::LibBibDoc),
+        "lib-rename" => schema_for!(cmd::library::LibRenameDoc),
         _ => return None,
     })
 }
@@ -184,7 +192,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
     "info", "standards", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
-    "textdiff", "write", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "batch", "commands", "error",
+    "textdiff", "write", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "batch", "commands", "error",
 ];
 
 /// `reader.error/1`, on stderr.
@@ -317,10 +325,10 @@ pub fn commands_doc() -> CommandsDoc {
         commands,
         exit_codes: vec![
             ExitDoc { exit: 0, codes: vec![], meaning: "success (also when stdout's reader goes away, as with | head)" },
-            ExitDoc { exit: 1, codes: vec!["no_match", "different", "validation_failed"], meaning: "grep found nothing; diff and textdiff found differences; a form's validation rejected a value" },
-            ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root"], meaning: "bad arguments" },
+            ExitDoc { exit: 1, codes: vec!["no_match", "different", "validation_failed", "problems_found"], meaning: "grep found nothing; diff and textdiff found differences; a form's validation rejected a value; lib check found errors" },
+            ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root", "not_a_project", "project_exists", "inside_project", "no_such_item", "invalid_key", "key_exists", "no_global_project"], meaning: "bad arguments" },
             ExitDoc { exit: 3, codes: vec!["io"], meaning: "reading or writing a file failed" },
-            ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated"], meaning: "not a PDF the engine can read, or one cut short before any of its pages" },
+            ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated", "unparseable", "invalid_project", "invalid_registry", "duplicate_key"], meaning: "not a PDF the engine can read, or one cut short before any of its pages; a library file that doesn't read, or a key two items hold" },
             ExitDoc { exit: 5, codes: vec!["encrypted"], meaning: "password missing or wrong" },
             ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "internal"], meaning: "the operation failed" },
             ExitDoc { exit: 7, codes: vec!["scanner_not_found", "scanner_busy", "scanner_offline", "no_paper", "paper_jam", "double_feed", "cover_open", "scanner_error", "no_pages"], meaning: "the scanner isn't there, is in use, or needs the person at it" },

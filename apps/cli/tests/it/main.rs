@@ -17,6 +17,7 @@ mod edit;
 mod encrypted;
 mod flow;
 mod js;
+mod library;
 mod media;
 mod policy;
 mod scan;

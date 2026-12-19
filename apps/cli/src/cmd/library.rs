@@ -1,0 +1,880 @@
+//! `lib`: the reference library's commands (`reader-library` does the work; this turns its
+//! results into output). The project is found as git finds a repository: from the current folder
+//! up to one holding the marker file (`brand::PROJECT_FILE`); `--project DIR` names one,
+//! `--global` takes the registry's global project. The registry is `projects.toml` in the app's
+//! config folder, shared with the app (`RUNE_DIRS_ROOT` moves it, as it does the app's).
+
+use crate::Global;
+use crate::brand;
+use crate::out::{BIN, Fail, emit, line, note, print_json, schema};
+use clap::{Args, Subcommand};
+use reader_library::check::{CheckOptions, Severity};
+use reader_library::item::{ANNOTATION_FILE, ASSETS_DIR, BIB_FILE, LOCK_FILE, METADATA_FILE};
+use reader_library::project::{InitOptions, plan_init};
+use reader_library::search::{Filter, parse_years};
+use reader_library::{Entry, Item, Library, Person, Project, Registry, check, dirs, fsio, item, key, rename, scan, search};
+use schemars::JsonSchema;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+#[derive(Args, Debug)]
+pub struct LibArgs {
+    #[command(flatten)]
+    pub at: ProjectArgs,
+    #[command(subcommand)]
+    pub command: LibCommand,
+}
+
+/// Which project a command works on.
+#[derive(Args, Debug, Clone, Default)]
+pub struct ProjectArgs {
+    /// The project whose root is DIR, instead of the one the current folder is in.
+    #[arg(long, global = true, value_name = "DIR", conflicts_with = "global_project")]
+    pub project: Option<PathBuf>,
+    /// The global project (the registry's), instead of the one the current folder is in.
+    #[arg(long = "global", global = true)]
+    pub global_project: bool,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum LibCommand {
+    /// Make a project: the marker file and `refs/`, and add it to the projects the app knows. An existing project is an error that changes nothing.
+    Init(InitArgs),
+    /// List items by key, filtered by collection, tag, author or year.
+    List(ListArgs),
+    /// Everything about one item: clean bibliographic fields, tags, attachments and whether each is on disk, annotations, the paths of its files.
+    Show(ShowArgs),
+    /// Search titles, authors, year, venue, tags and keys (every word must match; case and accents ignored).
+    Search(SearchArgs),
+    /// Report every problem in the project, each with a stable code; exits 1 when there are errors.
+    Check(CheckArgs),
+    /// The whole project's BibTeX: every item's entry, by key, in the canonical form.
+    Bib(BibArgs),
+    /// Rename an item's citation key: its folder, the files named after it, the BibTeX key, lock.toml and the annotations' file names, together.
+    Rename(RenameArgs),
+    /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
+    #[command(hide = true)]
+    Diag(DiagArgs),
+}
+
+#[derive(Args, Debug)]
+pub struct InitArgs {
+    /// The project's folder (made if it isn't there); the current folder by default.
+    #[arg(value_name = "DIR")]
+    pub path: Option<PathBuf>,
+    /// The project's display name.
+    #[arg(long)]
+    pub name: Option<String>,
+    /// Add one rule to .gitignore that ignores PDFs under the reference directory.
+    #[arg(long)]
+    pub gitignore: bool,
+    /// Make it the global project as well.
+    #[arg(long)]
+    pub set_global: bool,
+    /// Report what would be made, but write nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct ListArgs {
+    /// Only this collection and those under it (`transformers/vision`).
+    #[arg(long, value_name = "PATH")]
+    pub collection: Option<String>,
+    /// Only items with this tag (repeat: all of them).
+    #[arg(long = "tag", value_name = "TAG")]
+    pub tags: Vec<String>,
+    /// Only items with an author or editor whose name contains this (case and accents ignored).
+    #[arg(long, value_name = "TEXT")]
+    pub author: Option<String>,
+    /// Only items from this year or range: 2017, 2015-2018, 2015-, -2018.
+    #[arg(long, value_name = "YEARS", allow_hyphen_values = true)]
+    pub year: Option<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct ShowArgs {
+    /// The item's citation key.
+    pub key: String,
+}
+
+#[derive(Args, Debug)]
+pub struct SearchArgs {
+    /// Words that must all appear.
+    #[arg(required = true, num_args = 1..)]
+    pub words: Vec<String>,
+    /// Search every project in the registry, not just this one.
+    #[arg(long)]
+    pub all_projects: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct CheckArgs {
+    /// Don't read attachments to compare their hashes with lock.toml (fast).
+    #[arg(long)]
+    pub no_hash: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct BibArgs {
+    /// Write it to this file (atomically) instead of stdout; `-` is stdout.
+    #[arg(short, long, value_name = "PATH")]
+    pub output: Option<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct RenameArgs {
+    /// The current key.
+    pub old: String,
+    /// The new key.
+    pub new: String,
+    /// Check and report every change, but make none.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct DiagArgs {
+    #[command(subcommand)]
+    pub command: DiagCommand,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum DiagCommand {
+    /// The citation key a BibTeX entry would get in this project (the first entry of FILE, or of stdin).
+    Key {
+        file: Option<PathBuf>,
+        /// The attachment's original file name, the last resort for a key.
+        #[arg(long)]
+        file_name: Option<String>,
+    },
+    /// Read an item's files and write them back through the library: which come out different.
+    Roundtrip {
+        dir: PathBuf,
+        /// Write the results to the files.
+        #[arg(long)]
+        write: bool,
+    },
+}
+
+/// The library's errors as the CLI's: exit 2 for what the arguments got wrong, 3 for I/O, 4
+/// for project files that don't read.
+fn fail(e: reader_library::Error) -> Fail {
+    let exit = match e.code {
+        "io" => 3,
+        "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" => 4,
+        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" => 2,
+        _ => 6,
+    };
+    let hint = match e.code {
+        "not_a_project" => Some(format!("`{BIN} lib init` makes one here; --project DIR or --global picks another")),
+        "no_such_item" => Some(format!("`{BIN} lib list` lists the keys")),
+        "duplicate_key" | "unparseable" => Some(format!("`{BIN} lib check` lists the problems")),
+        _ => None,
+    };
+    let mut f = Fail::new(e.code, exit, e.message);
+    if let Some(p) = &e.path {
+        f = f.file(&p.to_string_lossy());
+    }
+    if let Some(h) = hint {
+        f = f.hint(h);
+    }
+    f
+}
+
+fn registry_path() -> Option<PathBuf> {
+    dirs::app_config_dir(brand::BUNDLE_ID).map(|d| d.join("projects.toml"))
+}
+
+fn registry() -> Result<Registry, Fail> {
+    let p = registry_path().ok_or_else(|| Fail::io("can't tell where the app's config folder is (HOME isn't set)"))?;
+    Registry::load(&p).map_err(fail)
+}
+
+fn project(at: &ProjectArgs) -> Result<Project, Fail> {
+    if let Some(p) = &at.project {
+        return Project::open(p, brand::PROJECT_FILE).map_err(fail);
+    }
+    if at.global_project {
+        let g = registry()?.global().ok_or_else(|| Fail::new("no_global_project", 2, "no global project is set").hint(format!("`{BIN} lib init DIR --set-global` makes one")))?;
+        return Project::open(&g, brand::PROJECT_FILE).map_err(fail);
+    }
+    let cwd = std::env::current_dir().map_err(|e| Fail::io(e.to_string()))?;
+    Project::find(&cwd, brand::PROJECT_FILE).map_err(fail)
+}
+
+fn path_str(p: &Path) -> String {
+    p.to_string_lossy().into_owned()
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct ProjectDoc {
+    /// Absolute.
+    root: String,
+    /// The display name: the marker's `name`, else the folder's.
+    name: String,
+}
+
+fn project_doc(p: &Project) -> ProjectDoc {
+    ProjectDoc { root: path_str(&p.root), name: p.display_name() }
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct PersonDoc {
+    family: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    given: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    von: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    suffix: String,
+}
+
+fn people(ps: &[Person]) -> Vec<PersonDoc> {
+    ps.iter().map(|p| PersonDoc { family: p.family.clone(), given: p.given.clone(), von: p.von.clone(), suffix: p.suffix.clone() }).collect()
+}
+
+/// One item in a list.
+#[derive(Serialize, JsonSchema)]
+pub struct ItemSummary {
+    key: String,
+    /// The folder, relative to the project root.
+    path: String,
+    /// The reference directory it is in.
+    refs: String,
+    /// Collection folders, `/`-separated; empty at the top.
+    collection: String,
+    /// The BibTeX entry type.
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    title: Option<String>,
+    authors: Vec<PersonDoc>,
+    year: Option<String>,
+    venue: Option<String>,
+    tags: Vec<String>,
+    added: Option<String>,
+    /// Attachments on disk.
+    attachments: usize,
+    annotations: usize,
+    /// The item's files that don't read (`lib check` says why).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    unreadable: Vec<String>,
+}
+
+fn summary(i: &Item) -> ItemSummary {
+    let e = i.bib.as_ref();
+    ItemSummary {
+        key: i.key.clone(),
+        path: i.rel_dir(),
+        refs: i.refs.clone(),
+        collection: i.collection_path(),
+        kind: e.map(|e| e.kind.clone()),
+        title: e.and_then(Entry::title),
+        authors: e.map(|e| people(&e.authors())).unwrap_or_default(),
+        year: e.and_then(Entry::year),
+        venue: e.and_then(Entry::venue),
+        tags: i.tags.clone(),
+        added: i.added.clone(),
+        attachments: i.attachments().iter().filter(|a| a.on_disk).count(),
+        annotations: i.annotation_count,
+        unreadable: i.errors.iter().map(|e| e.file.clone()).collect(),
+    }
+}
+
+fn short_authors(i: &Item) -> String {
+    let a = i.bib.as_ref().map(Entry::authors).unwrap_or_default();
+    // A Chinese name reads whole (张三); a Western one by its family name.
+    let n = |p: &Person| if p.family.chars().next().is_some_and(reader_library::names::is_han) { p.display() } else { p.family.clone() };
+    match a.len() {
+        0 => String::new(),
+        1 => n(&a[0]),
+        2 => format!("{} and {}", n(&a[0]), n(&a[1])),
+        _ => format!("{} et al.", n(&a[0])),
+    }
+}
+
+fn item_line(i: &Item, width: usize) -> String {
+    let e = i.bib.as_ref();
+    format!("{:<width$}  {:<4}  {}  {}", i.key, e.and_then(Entry::year).unwrap_or_default(), short_authors(i), e.and_then(Entry::title).unwrap_or_default())
+}
+
+pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
+    match &a.command {
+        LibCommand::Init(x) => init(x, &a.at, g),
+        LibCommand::List(x) => list(x, &a.at, g),
+        LibCommand::Show(x) => show(x, &a.at, g),
+        LibCommand::Search(x) => search_cmd(x, &a.at, g),
+        LibCommand::Check(x) => check_cmd(x, &a.at, g),
+        LibCommand::Bib(x) => bib(x, &a.at, g),
+        LibCommand::Rename(x) => rename_cmd(x, &a.at, g),
+        LibCommand::Diag(x) => diag(x, &a.at, g),
+    }
+}
+
+// init
+
+#[derive(Serialize, JsonSchema)]
+pub struct GitignoreDoc {
+    path: String,
+    rule: String,
+    /// Whether the rule was (or would be) added; false when it was there already.
+    added: bool,
+}
+
+/// `reader.lib-init/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibInitDoc {
+    schema: String,
+    root: String,
+    /// The marker file.
+    marker: String,
+    /// Its reference directories.
+    refs: Vec<String>,
+    /// Folders made.
+    created: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gitignore: Option<GitignoreDoc>,
+    /// The registry file the project was added to (none when the config folder is unknown).
+    registry: Option<String>,
+    /// Made the global project.
+    global: bool,
+    dry_run: bool,
+}
+
+fn init(a: &InitArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    if at.project.is_some() || at.global_project {
+        return Err(Fail::usage("lib init takes the new project's folder as its argument, not --project or --global"));
+    }
+    let root = match &a.path {
+        Some(p) => p.clone(),
+        None => std::env::current_dir().map_err(|e| Fail::io(e.to_string()))?,
+    };
+    let plan = plan_init(&root, brand::PROJECT_FILE, &InitOptions { name: a.name.clone(), gitignore: a.gitignore }).map_err(fail)?;
+    // The registry is read before anything is written, so a broken one changes nothing.
+    let reg = match registry_path() {
+        Some(p) => Some(Registry::load(&p).map_err(fail)?),
+        None => {
+            note("the app's config folder is unknown (HOME isn't set): the project isn't added to the known projects");
+            None
+        }
+    };
+    if a.set_global && reg.is_none() {
+        return Err(Fail::io("can't set the global project: the app's config folder is unknown (HOME isn't set)"));
+    }
+    if !a.dry_run {
+        plan.apply().map_err(fail)?;
+        if let Some(mut r) = reg.clone() {
+            r.add(&plan.root, a.name.as_deref()).map_err(fail)?;
+            if a.set_global {
+                r.set_global(&plan.root).map_err(fail)?;
+            }
+            r.save().map_err(fail)?;
+        }
+    }
+    let doc = LibInitDoc {
+        schema: schema("lib-init"),
+        root: path_str(&plan.root),
+        marker: path_str(&plan.marker_path),
+        refs: vec![reader_library::project::DEFAULT_REFS.to_string()],
+        created: plan.create_dirs.iter().map(|d| path_str(d)).collect(),
+        gitignore: plan.gitignore.as_ref().map(|c| GitignoreDoc { path: path_str(&c.path), rule: c.rule.clone(), added: !c.present }),
+        registry: reg.as_ref().map(|r| path_str(r.path())),
+        global: a.set_global,
+        dry_run: a.dry_run,
+    };
+    if g.json {
+        return print_json(&doc);
+    }
+    let verb = if a.dry_run { "would make" } else { "made" };
+    line(format!("{verb} a project at {}", doc.root))?;
+    line(format!("  {}", doc.marker))?;
+    for d in &doc.created {
+        line(format!("  {d}/"))?;
+    }
+    if let Some(gi) = &doc.gitignore {
+        line(format!("  {}: {} {}", gi.path, gi.rule, if gi.added { "added" } else { "(there already)" }))?;
+    }
+    Ok(())
+}
+
+// list and search
+
+/// `reader.lib-list/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibListDoc {
+    schema: String,
+    project: ProjectDoc,
+    count: usize,
+    /// By key.
+    items: Vec<ItemSummary>,
+}
+
+fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let years = match &a.year {
+        Some(y) => Some(parse_years(y).ok_or_else(|| Fail::usage(format!("--year {y}: give a year or a range (2017, 2015-2018, 2015-, -2018)")))?),
+        None => None,
+    };
+    let filter = Filter { collection: a.collection.clone(), tags: a.tags.clone(), author: a.author.clone(), years };
+    let p = project(at)?;
+    let lib = scan::scan(&p);
+    let items: Vec<&Item> = lib.items.iter().filter(|i| filter.matches(i)).collect();
+    if g.json {
+        return print_json(&LibListDoc { schema: schema("lib-list"), project: project_doc(&p), count: items.len(), items: items.iter().map(|i| summary(i)).collect() });
+    }
+    let width = items.iter().map(|i| i.key.len()).max().unwrap_or(0);
+    let mut out = String::new();
+    for i in &items {
+        out.push_str(&item_line(i, width));
+        out.push('\n');
+    }
+    emit(out.as_bytes())
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct SearchProject {
+    root: String,
+    name: Option<String>,
+    /// Why it couldn't be searched (moved, deleted).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct SearchHit {
+    /// The project's root.
+    project: String,
+    #[serde(flatten)]
+    item: ItemSummary,
+}
+
+/// `reader.lib-search/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibSearchDoc {
+    schema: String,
+    words: Vec<String>,
+    /// The projects searched, in the registry's order.
+    projects: Vec<SearchProject>,
+    count: usize,
+    /// By project, then by key.
+    items: Vec<SearchHit>,
+}
+
+fn search_cmd(a: &SearchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let mut projects = Vec::new();
+    let mut libs: Vec<Library> = Vec::new();
+    if a.all_projects {
+        for kp in registry()?.projects() {
+            match Project::open(&kp.path, brand::PROJECT_FILE) {
+                Ok(p) => {
+                    projects.push(SearchProject { root: path_str(&p.root), name: Some(p.display_name()), error: None });
+                    libs.push(scan::scan(&p));
+                }
+                Err(e) => {
+                    note(format!("{}: {e}", kp.path.display()));
+                    projects.push(SearchProject { root: path_str(&kp.path), name: kp.name.clone(), error: Some(e.message) });
+                }
+            }
+        }
+    } else {
+        let p = project(at)?;
+        projects.push(SearchProject { root: path_str(&p.root), name: Some(p.display_name()), error: None });
+        libs.push(scan::scan(&p));
+    }
+    let hits: Vec<(&Library, &Item)> = libs.iter().flat_map(|l| l.items.iter().filter(|i| search::matches(i, &a.words)).map(move |i| (l, i))).collect();
+    if g.json {
+        let items = hits.iter().map(|(l, i)| SearchHit { project: path_str(&l.project.root), item: summary(i) }).collect();
+        return print_json(&LibSearchDoc { schema: schema("lib-search"), words: a.words.clone(), projects, count: hits.len(), items });
+    }
+    let width = hits.iter().map(|(_, i)| i.key.len()).max().unwrap_or(0);
+    let mut out = String::new();
+    for (l, i) in &hits {
+        if a.all_projects {
+            out.push_str(&l.project.display_name());
+            out.push_str(": ");
+        }
+        out.push_str(&item_line(i, width));
+        out.push('\n');
+    }
+    emit(out.as_bytes())
+}
+
+// show
+
+#[derive(Serialize, JsonSchema)]
+pub struct AttachmentDoc {
+    name: String,
+    /// `<key>.pdf`.
+    primary: bool,
+    on_disk: bool,
+    /// Listed in lock.toml.
+    locked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    url: Option<String>,
+    path: String,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct AssetDoc {
+    /// Inside assets/, `/`-separated.
+    name: String,
+    /// metadata.toml's `track` matches it.
+    tracked: bool,
+    /// Listed in lock.toml.
+    locked: bool,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct AnnotationCount {
+    count: usize,
+    unlocated: usize,
+}
+
+/// The item's files (absolute paths; none when the file isn't there).
+#[derive(Serialize, JsonSchema)]
+pub struct FilesDoc {
+    dir: String,
+    bib: String,
+    metadata: Option<String>,
+    lock: Option<String>,
+    annotations: Option<String>,
+    assets: Option<String>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct FileErrorDoc {
+    file: String,
+    message: String,
+}
+
+/// `reader.lib-show/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibShowDoc {
+    schema: String,
+    project: ProjectDoc,
+    key: String,
+    /// The folder, relative to the project root.
+    path: String,
+    refs: String,
+    collection: String,
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    title: Option<String>,
+    authors: Vec<PersonDoc>,
+    editors: Vec<PersonDoc>,
+    year: Option<String>,
+    venue: Option<String>,
+    /// Every BibTeX field as plain text (LaTeX resolved), by name.
+    fields: BTreeMap<String, String>,
+    tags: Vec<String>,
+    /// metadata.toml's tracked asset patterns.
+    track: Vec<String>,
+    added: Option<String>,
+    attachments: Vec<AttachmentDoc>,
+    assets: Vec<AssetDoc>,
+    annotations: AnnotationCount,
+    files: FilesDoc,
+    /// Files that don't read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    unreadable: Vec<FileErrorDoc>,
+}
+
+fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let p = project(at)?;
+    let lib = scan::scan(&p);
+    let i = lib.get(&a.key).ok_or_else(|| fail(reader_library::Error::new("no_such_item", format!("no item {} in the project", a.key))))?;
+    let e = i.bib.as_ref();
+    let exists = |name: &str| {
+        let path = i.dir.join(name);
+        path.exists().then(|| path_str(&path))
+    };
+    let locked: Vec<&str> = i.lock.iter().map(|e| e.name.as_str()).collect();
+    let tracks = reader_library::metadata::tracker(&i.track);
+    let doc = LibShowDoc {
+        schema: schema("lib-show"),
+        project: project_doc(&p),
+        key: i.key.clone(),
+        path: i.rel_dir(),
+        refs: i.refs.clone(),
+        collection: i.collection_path(),
+        kind: e.map(|e| e.kind.clone()),
+        title: e.and_then(Entry::title),
+        authors: e.map(|e| people(&e.authors())).unwrap_or_default(),
+        editors: e.map(|e| people(&e.editors())).unwrap_or_default(),
+        year: e.and_then(Entry::year),
+        venue: e.and_then(Entry::venue),
+        fields: e.map(|e| e.fields.iter().map(|f| (f.name.clone(), f.value.clean())).collect()).unwrap_or_default(),
+        tags: i.tags.clone(),
+        track: i.track.clone(),
+        added: i.added.clone(),
+        attachments: i.attachments().into_iter().map(|a| AttachmentDoc { path: path_str(&i.dir.join(&a.name)), name: a.name, primary: a.primary, on_disk: a.on_disk, locked: a.locked, hash: a.hash, url: a.url }).collect(),
+        assets: i.assets().into_iter().map(|n| AssetDoc { tracked: tracks(&n), locked: locked.contains(&format!("{ASSETS_DIR}/{n}").as_str()), name: n }).collect(),
+        annotations: AnnotationCount { count: i.annotation_count, unlocated: i.unlocated_count },
+        files: FilesDoc { dir: path_str(&i.dir), bib: path_str(&i.dir.join(BIB_FILE)), metadata: exists(METADATA_FILE), lock: exists(LOCK_FILE), annotations: exists(ANNOTATION_FILE), assets: exists(ASSETS_DIR) },
+        unreadable: i.errors.iter().map(|e| FileErrorDoc { file: e.file.clone(), message: e.message.clone() }).collect(),
+    };
+    if g.json {
+        return print_json(&doc);
+    }
+    let names = |ps: &[PersonDoc]| ps.iter().map(|p| if p.given.is_empty() { p.family.clone() } else { format!("{}, {}", p.family, p.given) }).collect::<Vec<_>>().join("; ");
+    let mut out = vec![format!("{}  ({})", doc.key, doc.path)];
+    let mut field = |k: &str, v: Option<String>| {
+        if let Some(v) = v.filter(|v| !v.is_empty()) {
+            out.push(format!("{k:<12}{v}"));
+        }
+    };
+    field("type", doc.kind.clone());
+    field("title", doc.title.clone());
+    field("authors", Some(names(&doc.authors)));
+    field("editors", Some(names(&doc.editors)));
+    field("year", doc.year.clone());
+    field("venue", doc.venue.clone());
+    field("collection", Some(doc.collection.clone()));
+    field("tags", Some(doc.tags.join(", ")));
+    field("added", doc.added.clone());
+    for a in &doc.attachments {
+        field("attachment", Some(format!("{}{}{}", a.name, if a.on_disk { "" } else { " (not on disk)" }, if a.locked { "" } else { " (not in lock.toml)" })));
+    }
+    for s in &doc.assets {
+        field("asset", Some(format!("{}{}", s.name, if s.tracked { " (tracked)" } else { "" })));
+    }
+    field("annotations", Some(format!("{}{}", doc.annotations.count, if doc.annotations.unlocated > 0 { format!(" ({} unlocated)", doc.annotations.unlocated) } else { String::new() })));
+    for u in &doc.unreadable {
+        field("unreadable", Some(format!("{}: {}", u.file, u.message)));
+    }
+    for l in out {
+        line(l)?;
+    }
+    Ok(())
+}
+
+// check
+
+#[derive(Serialize, JsonSchema)]
+pub struct ProblemDoc {
+    /// Errors: `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`, `annotation_invalid`, `annotation_unknown_file`, `unreadable`. Warnings: `file_missing`, `annotation_unlocated`, `asset_not_locked`, `attachment_not_locked`, `refs_missing`.
+    code: String,
+    /// `error` or `warning`.
+    severity: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key: Option<String>,
+    /// The file or folder, relative to the project root.
+    path: String,
+    message: String,
+}
+
+/// `reader.lib-check/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibCheckDoc {
+    schema: String,
+    project: ProjectDoc,
+    items: usize,
+    errors: usize,
+    warnings: usize,
+    /// Whether attachments were hashed (not with --no-hash).
+    hashes: bool,
+    /// By path, then code.
+    problems: Vec<ProblemDoc>,
+}
+
+fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let p = project(at)?;
+    let lib = scan::scan(&p);
+    let problems = check::check(&lib, CheckOptions { hashes: !a.no_hash });
+    let errors = problems.iter().filter(|p| p.severity == Severity::Error).count();
+    let doc = LibCheckDoc {
+        schema: schema("lib-check"),
+        project: project_doc(&p),
+        items: lib.items.len(),
+        errors,
+        warnings: problems.len() - errors,
+        hashes: !a.no_hash,
+        problems: problems.iter().map(|p| ProblemDoc { code: p.code.to_string(), severity: p.severity.as_str().to_string(), key: p.key.clone(), path: p.path.clone(), message: p.message.clone() }).collect(),
+    };
+    if g.json {
+        print_json(&doc)?;
+    } else {
+        for pr in &doc.problems {
+            line(format!("{}[{}] {}: {}", pr.severity, pr.code, pr.path, pr.message))?;
+        }
+        line(format!("{} items, {} errors, {} warnings", doc.items, doc.errors, doc.warnings))?;
+    }
+    if errors > 0 {
+        // Reported above; only the exit status is left.
+        return Err(Fail { reported: true, ..Fail::new("problems_found", 1, "") });
+    }
+    Ok(())
+}
+
+// bib
+
+/// `reader.lib-bib/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibBibDoc {
+    schema: String,
+    project: ProjectDoc,
+    entries: usize,
+    /// Items left out: their ref.bib doesn't read.
+    skipped: Vec<String>,
+    /// The file written, with -o.
+    output: Option<String>,
+    /// The BibTeX, without -o.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bib: Option<String>,
+}
+
+fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let p = project(at)?;
+    let lib = scan::scan(&p);
+    if let Some(d) = lib.duplicates().first() {
+        return Err(fail(reader_library::Error::new("duplicate_key", format!("the key {} is held by {} folders; the .bib can't have it twice", d[0].key, d.len()))));
+    }
+    let (text, skipped) = lib.to_bib();
+    for s in &skipped {
+        note(format!("left out {}: its {BIB_FILE} doesn't read", s.key));
+    }
+    let to_file = a.output.as_deref().filter(|o| *o != "-");
+    if let Some(o) = to_file {
+        fsio::write_atomic(Path::new(o), text.as_bytes()).map_err(fail)?;
+    }
+    let entries = lib.items.len() - skipped.len();
+    if g.json {
+        return print_json(&LibBibDoc { schema: schema("lib-bib"), project: project_doc(&p), entries, skipped: skipped.iter().map(|i| i.key.clone()).collect(), output: to_file.map(str::to_string), bib: to_file.is_none().then_some(text) });
+    }
+    match to_file {
+        Some(o) => {
+            note(format!("wrote {entries} entries to {o}"));
+            Ok(())
+        }
+        None => emit(text.as_bytes()),
+    }
+}
+
+// rename
+
+#[derive(Serialize, JsonSchema)]
+pub struct MoveDoc {
+    from: String,
+    to: String,
+}
+
+/// `reader.lib-rename/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibRenameDoc {
+    schema: String,
+    old: String,
+    new: String,
+    /// The folder before and after.
+    from: String,
+    to: String,
+    /// Files in the folder renamed.
+    moves: Vec<MoveDoc>,
+    /// Files in the folder rewritten (ref.bib always).
+    writes: Vec<String>,
+    dry_run: bool,
+}
+
+fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let p = project(at)?;
+    let lib = scan::scan(&p);
+    let plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
+    if !a.dry_run {
+        plan.apply().map_err(fail)?;
+    }
+    let doc = LibRenameDoc {
+        schema: schema("lib-rename"),
+        old: plan.old.clone(),
+        new: plan.new.clone(),
+        from: path_str(&plan.from),
+        to: path_str(&plan.to),
+        moves: plan.moves.iter().map(|(f, t)| MoveDoc { from: f.clone(), to: t.clone() }).collect(),
+        writes: plan.writes.iter().map(|(f, _)| f.clone()).collect(),
+        dry_run: a.dry_run,
+    };
+    if g.json {
+        return print_json(&doc);
+    }
+    line(format!("{} {} -> {}", if a.dry_run { "would rename" } else { "renamed" }, doc.old, doc.new))?;
+    for m in &doc.moves {
+        line(format!("  {} -> {}", m.from, m.to))?;
+    }
+    for w in &doc.writes {
+        line(format!("  {w} rewritten"))?;
+    }
+    Ok(())
+}
+
+// diag (hidden: drives the key rule and the files' write paths in tests)
+
+fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    match &a.command {
+        DiagCommand::Key { file, file_name } => {
+            let src = match file {
+                Some(f) => std::fs::read_to_string(f).map_err(|e| Fail::io(e.to_string()).file(&f.to_string_lossy()))?,
+                None => std::io::read_to_string(std::io::stdin()).map_err(|e| Fail::io(e.to_string()))?,
+            };
+            let parsed = reader_library::bibtex::parse_file(&src).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
+            let entry = parsed.entries.first();
+            // Collisions against the project when there is one (a key is unique project-wide).
+            let lib = if at.project.is_some() || at.global_project { Some(scan::scan(&project(at)?)) } else { std::env::current_dir().ok().and_then(|d| Project::find(&d, brand::PROJECT_FILE).ok()).map(|p| scan::scan(&p)) };
+            let base = key::base(entry, file_name.as_deref());
+            let k = key::generate(entry, file_name.as_deref(), |k| lib.as_ref().is_some_and(|l| l.is_taken(k)));
+            if g.json {
+                return print_json(&serde_json::json!({"schema": schema("lib-diag-key"), "key": k, "base": base}));
+            }
+            line(k)
+        }
+        DiagCommand::Roundtrip { dir, write } => {
+            let mut results = Vec::new();
+            let read = |name: &str| fsio::read_opt(&dir.join(name)).map_err(fail);
+            if let Some(s) = read(BIB_FILE)? {
+                let e = Entry::parse_one(&s).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
+                let out = e.to_canonical();
+                if *write {
+                    item::write_bib(dir, &e).map_err(fail)?;
+                }
+                results.push((BIB_FILE, out == s));
+            }
+            if let Some(s) = read(METADATA_FILE)? {
+                let mut m = reader_library::Metadata::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
+                if m.has("tags") {
+                    m.set_tags(&m.tags());
+                }
+                if m.has("track") {
+                    m.set_track(&m.track());
+                }
+                if *write {
+                    item::write_metadata(dir, &m).map_err(fail)?;
+                }
+                results.push((METADATA_FILE, m.to_string() == s));
+            }
+            if let Some(s) = read(LOCK_FILE)? {
+                let mut l = reader_library::Lock::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
+                for e in l.entries() {
+                    l.upsert(&e);
+                }
+                if *write {
+                    item::write_lock(dir, &l).map_err(fail)?;
+                }
+                results.push((LOCK_FILE, l.to_string() == s));
+            }
+            if let Some(s) = read(ANNOTATION_FILE)? {
+                let af = reader_library::AnnotationFile::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
+                if *write {
+                    item::write_annotations(dir, &af).map_err(fail)?;
+                }
+                results.push((ANNOTATION_FILE, af.to_string() == s));
+            }
+            if g.json {
+                let files: serde_json::Map<String, serde_json::Value> = results.iter().map(|(f, same)| (f.to_string(), serde_json::json!({"identical": same}))).collect();
+                return print_json(&serde_json::json!({"schema": schema("lib-diag-roundtrip"), "files": files}));
+            }
+            for (f, same) in results {
+                line(format!("{f}: {}", if same { "identical" } else { "changed" }))?;
+            }
+            Ok(())
+        }
+    }
+}

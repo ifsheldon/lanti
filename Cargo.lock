@@ -2810,6 +2810,7 @@ dependencies = [
  "reader-core",
  "reader-export",
  "reader-js",
+ "reader-library",
  "reader-log",
  "reader-mcp",
  "reader-ops",
