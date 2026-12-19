@@ -77,7 +77,15 @@ pub struct EditDoc {
     unrecorded: bool,
     /// The document's fonts by face, for text edits (shared by its copies: `crate::edit::faces`).
     pub(crate) faces: Arc<std::sync::Mutex<crate::edit::faces::Index>>,
+    /// Operations drawn over the history's state but not part of it (`set_layer`), and the
+    /// number the next object they make takes.
+    layer: Vec<Op>,
+    layer_next: u32,
 }
+
+/// Objects a layer operation makes are numbered from here, apart from the history's: an
+/// operation's references are the same whether a layer was there when it was applied or not.
+pub const LAYER_FIRST: u32 = 1 << 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum SaveMode {
@@ -250,14 +258,14 @@ enum Prepared<'a> {
 
 impl EditDoc {
     pub fn open(source: Arc<Source>) -> EditDoc {
-        let mut d = EditDoc { sources: vec![source], history: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), initial: None, rev: 0, unrecorded: false, faces: Default::default() };
+        let mut d = EditDoc { sources: vec![source], history: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), initial: None, rev: 0, unrecorded: false, faces: Default::default(), layer: Vec::new(), layer_next: LAYER_FIRST };
         d.st = d.fresh_state();
         d
     }
 
     /// A document with no source (built from new objects only).
     pub fn blank() -> EditDoc {
-        EditDoc { sources: vec![], history: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), initial: None, rev: 0, unrecorded: false, faces: Default::default() }
+        EditDoc { sources: vec![], history: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), initial: None, rev: 0, unrecorded: false, faces: Default::default(), layer: Vec::new(), layer_next: LAYER_FIRST }
     }
 
     /// Record the current state as the replay baseline for undo on a generated document.
@@ -411,7 +419,7 @@ impl EditDoc {
     /// Whether showing the document needs its overlay: recorded operations, an unrecorded write
     /// (a timer tick's), or pages from another document.
     pub fn has_overlay(&self) -> bool {
-        !self.history.is_empty() || self.unrecorded || self.sources.len() > 1
+        !self.history.is_empty() || self.unrecorded || self.sources.len() > 1 || !self.layer.is_empty()
     }
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
@@ -434,6 +442,8 @@ impl EditDoc {
             rev: 0,
             unrecorded: false,
             faces: self.faces.clone(),
+            layer: Vec::new(),
+            layer_next: LAYER_FIRST,
         };
         for op in ops {
             op.apply(&mut tmp)?;
@@ -453,6 +463,7 @@ impl EditDoc {
         }
         self.st = st;
         self.sources = sources;
+        self.apply_layer();
         self.rev += 1;
         // The state was replayed from the history: the unrecorded writes are gone.
         self.unrecorded = false;
@@ -472,6 +483,7 @@ impl EditDoc {
         self.redo.extend(taken);
         self.st = st;
         self.sources = sources;
+        self.apply_layer();
         self.rev += 1;
         // The state was replayed from the history: the unrecorded writes are gone.
         self.unrecorded = false;
@@ -498,6 +510,48 @@ impl EditDoc {
 
     pub fn history(&self) -> &[Op] {
         &self.history
+    }
+
+    /// Draw `ops` over the history's state without making them part of it: undo and redo leave
+    /// them, they're no change to save or journal, and the next `set_layer` replaces them (the
+    /// reference library's annotations, which live in a file of their own). Each is applied on
+    /// its own and one that fails is left out; what each gave, in order.
+    pub fn set_layer(&mut self, ops: Vec<Op>) -> Result<Vec<Result<crate::edit::OpResult>>> {
+        let (st, sources) = self.replay(&self.history)?;
+        (self.st, self.sources, self.unrecorded) = (st, sources, false);
+        self.layer = ops;
+        self.rev += 1;
+        Ok(self.apply_layer())
+    }
+
+    /// One more operation on the layer, applied over what's there (`set_layer`).
+    pub fn push_layer(&mut self, op: Op) -> Result<crate::edit::OpResult> {
+        let next = std::mem::replace(&mut self.st.next, self.layer_next);
+        let r = op.apply(self);
+        self.layer_next = std::mem::replace(&mut self.st.next, next);
+        self.rev += 1;
+        if r.is_ok() {
+            self.layer.push(op);
+        }
+        r
+    }
+
+    pub fn layer(&self) -> &[Op] {
+        &self.layer
+    }
+
+    /// Whether `r` is an object a layer operation made.
+    pub fn in_layer(r: Ref) -> bool {
+        r.is_new() && r.num >= LAYER_FIRST
+    }
+
+    fn apply_layer(&mut self) -> Vec<Result<crate::edit::OpResult>> {
+        let next = std::mem::replace(&mut self.st.next, LAYER_FIRST);
+        let layer = std::mem::take(&mut self.layer);
+        let out = layer.iter().map(|op| op.apply(self)).collect();
+        self.layer = layer;
+        self.layer_next = std::mem::replace(&mut self.st.next, next);
+        out
     }
 
     /// Names the history's state: 0 as the document was opened, else the mark of the operation
