@@ -1,0 +1,546 @@
+//! The app's frequently changing state that lives outside every project (spec 8): per attachment
+//! (by content hash) where it was read to, its zoom, when it was last opened and its reading
+//! status; per item the BibTeX last fetched from the network (spec 7.3) and when updates were
+//! last checked; network tasks still to do; recent searches.
+//!
+//! Losing this file loses convenience, never data: nothing here can't be rebuilt or done without.
+//! So a file that doesn't read is reported as `corrupt`, for the caller to [`move_aside`] and
+//! start again ([`Store::open_or_reset`] does both).
+//!
+//! The API is synchronous and the engine (a SQLite-format file through `turso`) stays behind it:
+//! nothing of it is public. One process has the file at a time (see [`Store::open`]).
+
+mod dirs;
+mod engine;
+mod schema;
+
+pub use dirs::{FILE_NAME, app_state_dir, default_path};
+pub use schema::VERSION as SCHEMA_VERSION;
+
+use engine::{Db, Val};
+use std::fmt;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// A failed store operation: a stable plain-word `code`, a message for people, and the file.
+#[derive(Debug, Clone)]
+pub struct Error {
+    /// `io`; `corrupt` (not a database, or not this store's, or a page that doesn't read: move it
+    /// aside and start again); `locked` (another process has the store open); `newer_schema` (a
+    /// newer build wrote it: leave it alone); `invalid_argument`; `no_such_task`; `engine` (any
+    /// other failure inside the database engine).
+    pub code: &'static str,
+    pub message: String,
+    pub path: Option<PathBuf>,
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+impl Error {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self { code, message: message.into(), path: None }
+    }
+
+    pub fn at(mut self, path: impl AsRef<Path>) -> Self {
+        if self.path.is_none() {
+            self.path = Some(path.as_ref().to_path_buf());
+        }
+        self
+    }
+
+    fn io(path: &Path, e: std::io::Error) -> Self {
+        Self::new("io", e.to_string()).at(path)
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.path {
+            Some(p) => write!(f, "{}: {}", p.display(), self.message),
+            None => f.write_str(&self.message),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// Now, in Unix seconds.
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+/// The hash must be the library's form (`blake3:` and 64 lowercase hex digits): one attachment,
+/// one row, however its hash was spelled.
+fn check_hash(hash: &str) -> Result<()> {
+    let ok = hash.strip_prefix("blake3:").is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+    if ok { Ok(()) } else { Err(Error::new("invalid_argument", format!("{hash:?} is not a content hash (blake3:<64 hex digits>)"))) }
+}
+
+/// A project's root as the key of its rows. Paths that aren't UTF-8 are keyed by their lossy
+/// form (two such projects differing only in the bad bytes would share rows: accepted).
+fn project_key(project: &Path) -> String {
+    project.to_string_lossy().into_owned()
+}
+
+/// Where an attachment was read to: the page (0-based) at the top of the view and how far down
+/// that page the view starts, as a fraction of the page's height (0 at its top).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Position {
+    pub page: u32,
+    pub offset: f32,
+}
+
+/// How the view fits the page, as the reader's view names it (`width`, `page`, `none`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fit {
+    Width,
+    Page,
+    None,
+}
+
+impl Fit {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Fit::Width => "width",
+            Fit::Page => "page",
+            Fit::None => "none",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Fit> {
+        Some(match s {
+            "width" => Fit::Width,
+            "page" => Fit::Page,
+            "none" => Fit::None,
+            _ => return None,
+        })
+    }
+}
+
+/// The zoom: the fit, and the scale it came to (or was set to, with `Fit::None`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Zoom {
+    pub fit: Fit,
+    pub factor: f32,
+}
+
+/// Spec 8's reading status.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ReadingStatus {
+    #[default]
+    Unread,
+    Reading,
+    Read,
+}
+
+impl ReadingStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ReadingStatus::Unread => "unread",
+            ReadingStatus::Reading => "reading",
+            ReadingStatus::Read => "read",
+        }
+    }
+    pub fn parse(s: &str) -> Option<ReadingStatus> {
+        Some(match s {
+            "unread" => ReadingStatus::Unread,
+            "reading" => ReadingStatus::Reading,
+            "read" => ReadingStatus::Read,
+            _ => return None,
+        })
+    }
+}
+
+/// What the store knows of one attachment. Fields never set are `None` (status: `Unread`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AttachmentState {
+    pub hash: String,
+    pub position: Option<Position>,
+    pub zoom: Option<Zoom>,
+    pub status: ReadingStatus,
+    /// Unix seconds.
+    pub opened_at: Option<i64>,
+}
+
+/// What the store knows of one item.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ItemState {
+    pub project: PathBuf,
+    pub key: String,
+    /// The BibTeX last fetched from the network, as it came, and when (Unix seconds).
+    pub fetched: Option<String>,
+    pub fetched_at: Option<i64>,
+    /// When it was last checked for updates (Unix seconds).
+    pub checked_at: Option<i64>,
+}
+
+/// A task's state. A task that is done is removed, not kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TaskStatus {
+    /// Waiting its turn.
+    Pending,
+    /// Taken by [`Store::take_next`] and not yet finished. Back to pending when the store is
+    /// next opened: the process that took it ended without saying.
+    Running,
+    /// Given up on ([`Store::fail_task`] with `retry: false`); listed until removed.
+    Failed,
+}
+
+impl TaskStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TaskStatus::Pending => "pending",
+            TaskStatus::Running => "running",
+            TaskStatus::Failed => "failed",
+        }
+    }
+    fn parse(s: &str) -> TaskStatus {
+        match s {
+            "running" => TaskStatus::Running,
+            "failed" => TaskStatus::Failed,
+            _ => TaskStatus::Pending,
+        }
+    }
+}
+
+/// A pending network task: what kind (the caller's word: `recognize`, `metadata`, `download`)
+/// and what it is about (the caller's text: a path, a hash, a key, JSON).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Task {
+    pub id: i64,
+    pub kind: String,
+    pub payload: String,
+    pub status: TaskStatus,
+    /// How many times it has been taken.
+    pub attempts: u32,
+    pub last_error: Option<String>,
+    /// Unix seconds.
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// How many recent searches a project keeps.
+pub const RECENT_SEARCHES: usize = 20;
+
+/// The open store.
+pub struct Store {
+    db: Db,
+    path: PathBuf,
+}
+
+impl Store {
+    /// Open the store at `path`, making it (and its folder) if it isn't there.
+    ///
+    /// Errors: `corrupt` (move it aside: [`move_aside`]); `newer_schema`; `locked`: the engine
+    /// locks the file for the process that has it open, so while the app runs a CLI command
+    /// can't open it (and vice versa). Opening is a few milliseconds and can be done off the UI
+    /// thread; the `Store` can be moved to another thread.
+    pub fn open(path: &Path) -> Result<Store> {
+        if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+            std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+        }
+        if path.is_dir() {
+            return Err(Error::new("io", "is a folder, not the store").at(path));
+        }
+        let at = |e: Error| e.at(path);
+        schema::check_header(path).map_err(at)?;
+        let db = Db::open(path)?;
+        // WAL (the engine's default) with NORMAL sync: a commit is durable once the OS has it, so
+        // a crash of the app loses nothing; a power cut can lose the last commits but leaves the
+        // file whole. FULL fsyncs every commit: a position write measured 4.3 ms (median, 5000
+        // attachments, Linux ext4 on NVMe) against 8 µs with NORMAL.
+        db.batch("PRAGMA synchronous = NORMAL").map_err(at)?;
+        schema::prepare(&db).map_err(at)?;
+        // Tasks a previous process took and never finished go back in the queue.
+        db.exec("UPDATE task SET status = 'pending' WHERE status = 'running'", vec![]).map_err(at)?;
+        Ok(Store { db, path: path.to_path_buf() })
+    }
+
+    /// [`open`](Store::open), and when the file is `corrupt`, move it aside and start a new one.
+    /// The second value is where the old file went. A `newer_schema` file is never replaced.
+    pub fn open_or_reset(path: &Path) -> Result<(Store, Option<PathBuf>)> {
+        match Store::open(path) {
+            Err(e) if e.code == "corrupt" => {
+                let moved = move_aside(path)?;
+                Ok((Store::open(path)?, Some(moved)))
+            }
+            r => r.map(|s| (s, None)),
+        }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The schema version the file records.
+    pub fn schema_version(&self) -> Result<i64> {
+        Ok(self.db.row("PRAGMA user_version", vec![])?.and_then(|r| r.first().and_then(Val::int)).unwrap_or(0))
+    }
+
+    // Attachments
+
+    pub fn attachment(&self, hash: &str) -> Result<Option<AttachmentState>> {
+        check_hash(hash)?;
+        let row = self.db.row("SELECT hash, page, offset, fit, zoom, status, opened_at FROM attachment WHERE hash = ?1", vec![hash.into()])?;
+        Ok(row.map(|r| attachment_from(&r)))
+    }
+
+    /// Attachments by when they were last opened, the latest first; never-opened ones aren't listed.
+    pub fn recent_attachments(&self, limit: usize) -> Result<Vec<AttachmentState>> {
+        let rows = self.db.rows(
+            "SELECT hash, page, offset, fit, zoom, status, opened_at FROM attachment WHERE opened_seq IS NOT NULL ORDER BY opened_seq DESC LIMIT ?1",
+            vec![(limit.min(i64::MAX as usize) as i64).into()],
+        )?;
+        Ok(rows.iter().map(|r| attachment_from(r)).collect())
+    }
+
+    pub fn set_position(&self, hash: &str, p: Position) -> Result<()> {
+        check_hash(hash)?;
+        if !p.offset.is_finite() {
+            return Err(Error::new("invalid_argument", "the offset must be a number"));
+        }
+        self.db.exec(
+            "INSERT INTO attachment (hash, page, offset) VALUES (?1, ?2, ?3) ON CONFLICT (hash) DO UPDATE SET page = excluded.page, offset = excluded.offset",
+            vec![hash.into(), i64::from(p.page).into(), f64::from(p.offset).into()],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_zoom(&self, hash: &str, z: Zoom) -> Result<()> {
+        check_hash(hash)?;
+        if !(z.factor.is_finite() && z.factor > 0.0) {
+            return Err(Error::new("invalid_argument", "the zoom factor must be a positive number"));
+        }
+        self.db.exec(
+            "INSERT INTO attachment (hash, fit, zoom) VALUES (?1, ?2, ?3) ON CONFLICT (hash) DO UPDATE SET fit = excluded.fit, zoom = excluded.zoom",
+            vec![hash.into(), z.fit.as_str().into(), f64::from(z.factor).into()],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_status(&self, hash: &str, s: ReadingStatus) -> Result<()> {
+        check_hash(hash)?;
+        self.db.exec(
+            "INSERT INTO attachment (hash, status) VALUES (?1, ?2) ON CONFLICT (hash) DO UPDATE SET status = excluded.status",
+            vec![hash.into(), s.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    /// Record that the attachment was opened now: it moves to the front of the recent ones.
+    pub fn mark_opened(&self, hash: &str) -> Result<()> {
+        check_hash(hash)?;
+        self.db.exec(
+            "INSERT INTO attachment (hash, opened_at, opened_seq) VALUES (?1, ?2, (SELECT coalesce(max(opened_seq), 0) + 1 FROM attachment))
+             ON CONFLICT (hash) DO UPDATE SET opened_at = excluded.opened_at, opened_seq = excluded.opened_seq",
+            vec![hash.into(), now().into()],
+        )?;
+        Ok(())
+    }
+
+    // Items
+
+    pub fn item(&self, project: &Path, key: &str) -> Result<Option<ItemState>> {
+        let row = self.db.row("SELECT fetched, fetched_at, checked_at FROM item WHERE project = ?1 AND key = ?2", vec![project_key(project).into(), key.into()])?;
+        Ok(row.map(|r| ItemState {
+            project: project.to_path_buf(),
+            key: key.to_string(),
+            fetched: r[0].text().map(str::to_string),
+            fetched_at: r[1].int(),
+            checked_at: r[2].int(),
+        }))
+    }
+
+    /// Keep `bibtex` as the item's last-fetched copy, fetched now. Fetching is also a check.
+    pub fn set_fetched(&self, project: &Path, key: &str, bibtex: &str) -> Result<()> {
+        let t = now();
+        self.db.exec(
+            "INSERT INTO item (project, key, fetched, fetched_at, checked_at) VALUES (?1, ?2, ?3, ?4, ?4)
+             ON CONFLICT (project, key) DO UPDATE SET fetched = excluded.fetched, fetched_at = excluded.fetched_at, checked_at = excluded.checked_at",
+            vec![project_key(project).into(), key.into(), bibtex.into(), t.into()],
+        )?;
+        Ok(())
+    }
+
+    /// Record that the item was checked for updates now.
+    pub fn mark_checked(&self, project: &Path, key: &str) -> Result<()> {
+        self.db.exec(
+            "INSERT INTO item (project, key, checked_at) VALUES (?1, ?2, ?3) ON CONFLICT (project, key) DO UPDATE SET checked_at = excluded.checked_at",
+            vec![project_key(project).into(), key.into(), now().into()],
+        )?;
+        Ok(())
+    }
+
+    /// The item's key changed from `old` to `new` (after `lib rename`): its row moves. A row
+    /// already under `new` (left by an item that no longer exists) is replaced. Whether a row moved.
+    pub fn rename_item(&self, project: &Path, old: &str, new: &str) -> Result<bool> {
+        if old == new {
+            return Ok(self.item(project, old)?.is_some());
+        }
+        let p = project_key(project);
+        self.db.tx(|db| {
+            if db.row("SELECT 1 FROM item WHERE project = ?1 AND key = ?2", vec![p.as_str().into(), old.into()])?.is_none() {
+                return Ok(false);
+            }
+            db.exec("DELETE FROM item WHERE project = ?1 AND key = ?2", vec![p.as_str().into(), new.into()])?;
+            db.exec("UPDATE item SET key = ?3 WHERE project = ?1 AND key = ?2", vec![p.as_str().into(), old.into(), new.into()])?;
+            Ok(true)
+        })
+    }
+
+    /// Drop the item's row (the item was deleted). Whether there was one.
+    pub fn forget_item(&self, project: &Path, key: &str) -> Result<bool> {
+        Ok(self.db.exec("DELETE FROM item WHERE project = ?1 AND key = ?2", vec![project_key(project).into(), key.into()])? > 0)
+    }
+
+    // Tasks
+
+    /// Queue a task; its id. The same kind and payload already waiting (pending or running) is
+    /// not queued twice: its id is given back.
+    pub fn enqueue(&self, kind: &str, payload: &str) -> Result<i64> {
+        if kind.is_empty() {
+            return Err(Error::new("invalid_argument", "a task needs a kind"));
+        }
+        self.db.tx(|db| {
+            if let Some(r) = db.row("SELECT id FROM task WHERE kind = ?1 AND payload = ?2 AND status IN ('pending', 'running')", vec![kind.into(), payload.into()])? {
+                return Ok(r[0].int().unwrap_or(0));
+            }
+            let t = now();
+            let r = db.row("INSERT INTO task (kind, payload, created_at, updated_at) VALUES (?1, ?2, ?3, ?3) RETURNING id", vec![kind.into(), payload.into(), t.into()])?;
+            r.and_then(|r| r[0].int()).ok_or_else(|| Error::new("engine", "the new task has no id"))
+        })
+    }
+
+    /// Every task, in queue order.
+    pub fn tasks(&self) -> Result<Vec<Task>> {
+        let rows = self.db.rows("SELECT id, kind, payload, status, attempts, last_error, created_at, updated_at FROM task ORDER BY id", vec![])?;
+        Ok(rows.iter().map(|r| task_from(r)).collect())
+    }
+
+    /// Take the oldest pending task (of `kind`, when given): it becomes running and its attempt
+    /// count goes up by one. `None` when nothing is waiting.
+    pub fn take_next(&self, kind: Option<&str>) -> Result<Option<Task>> {
+        self.db.tx(|db| {
+            let row = match kind {
+                Some(k) => db.row("SELECT id FROM task WHERE status = 'pending' AND kind = ?1 ORDER BY id LIMIT 1", vec![k.into()])?,
+                None => db.row("SELECT id FROM task WHERE status = 'pending' ORDER BY id LIMIT 1", vec![])?,
+            };
+            let Some(id) = row.and_then(|r| r[0].int()) else { return Ok(None) };
+            let r = db.row(
+                "UPDATE task SET status = 'running', attempts = attempts + 1, updated_at = ?2 WHERE id = ?1
+                 RETURNING id, kind, payload, status, attempts, last_error, created_at, updated_at",
+                vec![id.into(), now().into()],
+            )?;
+            Ok(r.map(|r| task_from(&r)))
+        })
+    }
+
+    /// The task is done: it leaves the queue.
+    pub fn finish_task(&self, id: i64) -> Result<()> {
+        if self.db.exec("DELETE FROM task WHERE id = ?1", vec![id.into()])? == 0 {
+            return Err(Error::new("no_such_task", format!("no task {id}")));
+        }
+        Ok(())
+    }
+
+    /// The task failed with `error`: back in the queue at its old place (the queue is in id order)
+    /// when `retry`, else marked failed. Its attempt count stays as [`take_next`](Store::take_next) left it.
+    pub fn fail_task(&self, id: i64, error: &str, retry: bool) -> Result<()> {
+        let status = if retry { "pending" } else { "failed" };
+        if self.db.exec("UPDATE task SET status = ?2, last_error = ?3, updated_at = ?4 WHERE id = ?1", vec![id.into(), status.into(), error.into(), now().into()])? == 0 {
+            return Err(Error::new("no_such_task", format!("no task {id}")));
+        }
+        Ok(())
+    }
+
+    // Searches
+
+    /// Record a search in the project: it goes to the front (once), and the oldest beyond
+    /// [`RECENT_SEARCHES`] are dropped. Blank queries aren't kept.
+    pub fn record_search(&self, project: &Path, query: &str) -> Result<()> {
+        let q = query.trim();
+        if q.is_empty() {
+            return Ok(());
+        }
+        let p = project_key(project);
+        self.db.tx(|db| {
+            db.exec(
+                "INSERT INTO search (project, query, seq) VALUES (?1, ?2, (SELECT coalesce(max(seq), 0) + 1 FROM search WHERE project = ?1))
+                 ON CONFLICT (project, query) DO UPDATE SET seq = excluded.seq",
+                vec![p.as_str().into(), q.into()],
+            )?;
+            db.exec(
+                "DELETE FROM search WHERE project = ?1 AND seq <= (SELECT seq FROM search WHERE project = ?1 ORDER BY seq DESC LIMIT 1 OFFSET ?2)",
+                vec![p.as_str().into(), (RECENT_SEARCHES as i64).into()],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// The project's recent searches, the latest first.
+    pub fn recent_searches(&self, project: &Path) -> Result<Vec<String>> {
+        let rows = self.db.rows("SELECT query FROM search WHERE project = ?1 ORDER BY seq DESC", vec![project_key(project).into()])?;
+        Ok(rows.into_iter().filter_map(|r| r.into_iter().next().and_then(|v| if let Val::Text(s) = v { Some(s) } else { None })).collect())
+    }
+}
+
+fn attachment_from(r: &[Val]) -> AttachmentState {
+    let position = r[1].int().map(|page| Position { page: page.clamp(0, i64::from(u32::MAX)) as u32, offset: r[2].real().unwrap_or(0.0) as f32 });
+    let zoom = match (r[3].text().and_then(Fit::parse), r[4].real()) {
+        (Some(fit), Some(f)) => Some(Zoom { fit, factor: f as f32 }),
+        _ => None,
+    };
+    AttachmentState {
+        hash: r[0].text().unwrap_or_default().to_string(),
+        position,
+        zoom,
+        status: r[5].text().and_then(ReadingStatus::parse).unwrap_or_default(),
+        opened_at: r[6].int(),
+    }
+}
+
+fn task_from(r: &[Val]) -> Task {
+    Task {
+        id: r[0].int().unwrap_or(0),
+        kind: r[1].text().unwrap_or_default().to_string(),
+        payload: r[2].text().unwrap_or_default().to_string(),
+        status: TaskStatus::parse(r[3].text().unwrap_or_default()),
+        attempts: r[4].int().unwrap_or(0).clamp(0, i64::from(u32::MAX)) as u32,
+        last_error: r[5].text().map(str::to_string),
+        created_at: r[6].int().unwrap_or(0),
+        updated_at: r[7].int().unwrap_or(0),
+    }
+}
+
+/// Move the store's file (and the engine's files beside it: `-wal`, `-shm`, `-tshm`) out of the
+/// way, to `<name>.broken-<unix seconds>` in the same folder, so [`Store::open`] starts a new
+/// one. Where the main file went. The store must not be open.
+pub fn move_aside(path: &Path) -> Result<PathBuf> {
+    let name = path.file_name().ok_or_else(|| Error::new("invalid_argument", "the store's path has no file name").at(path))?;
+    let mut stamp = now();
+    let target = |stamp: i64, suffix: &str| {
+        let mut n = name.to_os_string();
+        n.push(format!(".broken-{stamp}{suffix}"));
+        path.with_file_name(n)
+    };
+    // A second move in the same second gets the next number, not the first one's name.
+    while target(stamp, "").exists() {
+        stamp += 1;
+    }
+    for suffix in ["-wal", "-shm", "-tshm"] {
+        let mut side = name.to_os_string();
+        side.push(suffix);
+        let side = path.with_file_name(side);
+        if side.exists() {
+            std::fs::rename(&side, target(stamp, suffix)).map_err(|e| Error::io(&side, e))?;
+        }
+    }
+    let to = target(stamp, "");
+    std::fs::rename(path, &to).map_err(|e| Error::io(path, e))?;
+    Ok(to)
+}
+
+// The app opens the store off the UI thread and may keep it on a worker: it must be movable.
+const _: () = {
+    const fn send<T: Send>() {}
+    send::<Store>();
+};
