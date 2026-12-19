@@ -3154,3 +3154,60 @@ props-standards-none-claimed = Aucune déclaration
 props-standards-tagged = balisé
 props-standards-not-tagged = non balisé
 a11y-title-placeholder = Ajoutez un titre au document
+
+library-tab = Bibliothèque
+library-go-to = Aller à la bibliothèque
+library-all-items = Tous les éléments
+library-collections = Collections
+library-tags = Étiquettes
+library-search = Rechercher dans la bibliothèque
+library-items = { $count ->
+    [one] { $count } élément
+   *[other] { $count } éléments
+}
+library-items-of = { $shown } sur { $count }
+library-col-title = Titre
+library-col-authors = Auteurs
+library-col-year = Année
+library-col-venue = Publié dans
+library-col-added = Ajouté
+library-empty-title = Aucun élément pour l’instant
+library-empty = Glissez des PDF ici, ou collez un DOI ou un identifiant arXiv.
+library-nothing-here-title = Rien ici pour l’instant
+library-nothing-here = Les éléments que vous placez dans cette collection apparaissent ici.
+library-no-match-title = Aucun résultat
+library-no-match = Aucun élément ne correspond à « { $query } ».
+library-no-match-here = Aucun élément ici ne correspond à « { $query } ».
+library-no-project-title = Aucun projet pour l’instant
+library-no-project = Un projet est un dossier de références. Choisissez-en un, ou un dossier vide pour en commencer un.
+library-choose-folder = Choisir un dossier…
+library-choose-folder-title = Choisissez le dossier du projet
+library-couldnt-open-project = Impossible d’ouvrir le projet
+library-switch-project = Changer de projet…
+library-global-project = Projet global
+library-add-project = Ajouter un projet…
+library-couldnt-add-project = Impossible d’ajouter le projet
+library-details = Détails
+library-select-item = Sélectionnez un élément pour voir ses détails.
+library-doi = DOI
+library-url = URL
+library-citation-key = Clé de citation
+library-copy-key = Copier la clé de citation
+library-copy-bibtex = Copier le BibTeX
+library-couldnt-copy-bibtex = Impossible de copier le BibTeX
+library-open = Ouvrir
+library-no-attachment = Cet élément n’a aucune pièce jointe à ouvrir.
+library-attachment-missing = La pièce jointe de cet élément n’est pas sur cet ordinateur.
+library-abstract = Résumé
+library-files = Fichiers
+library-no-files = Aucun fichier
+library-not-on-disk = Absent du disque
+library-annotations = { $count ->
+    [one] { $count } annotation
+   *[other] { $count } annotations
+}
+library-add-tag = Ajouter une étiquette
+library-remove-tag = Retirer l’étiquette « { $tag } »
+library-couldnt-save = Impossible d’enregistrer la modification.
+library-braces = Chaque accolade ouvrante doit avoir une accolade fermante.
+library-couldnt-reveal = Impossible d’afficher le dossier

@@ -3239,3 +3239,62 @@ props-standards-none-claimed = Не заявлено
 props-standards-tagged = тегированный
 props-standards-not-tagged = не тегированный
 a11y-title-placeholder = Добавьте заголовок документа
+
+library-tab = Библиотека
+library-go-to = Перейти в библиотеку
+library-all-items = Все записи
+library-collections = Коллекции
+library-tags = Метки
+library-search = Поиск в библиотеке
+library-items = { $count ->
+    [one] { $count } запись
+    [few] { $count } записи
+   *[other] { $count } записей
+}
+library-items-of = { $shown } из { $count }
+library-col-title = Название
+library-col-authors = Авторы
+library-col-year = Год
+library-col-venue = Издание
+library-col-added = Добавлено
+library-empty-title = Записей пока нет
+library-empty = Перетащите сюда PDF или вставьте DOI или идентификатор arXiv.
+library-nothing-here-title = Здесь пока пусто
+library-nothing-here = Здесь появятся записи, которые вы добавите в эту коллекцию.
+library-no-match-title = Ничего не найдено
+library-no-match = Нет записей, совпадающих с «{ $query }».
+library-no-match-here = Здесь нет записей, совпадающих с «{ $query }».
+library-no-project-title = Проекта пока нет
+library-no-project = Проект — это папка со ссылками. Выберите её или пустую папку, чтобы начать новый.
+library-choose-folder = Выбрать папку…
+library-choose-folder-title = Выберите папку проекта
+library-couldnt-open-project = Не удалось открыть проект
+library-switch-project = Сменить проект…
+library-global-project = Общий проект
+library-add-project = Добавить проект…
+library-couldnt-add-project = Не удалось добавить проект
+library-details = Сведения
+library-select-item = Выберите запись, чтобы увидеть сведения о ней.
+library-doi = DOI
+library-url = URL
+library-citation-key = Ключ цитирования
+library-copy-key = Скопировать ключ цитирования
+library-copy-bibtex = Скопировать BibTeX
+library-couldnt-copy-bibtex = Не удалось скопировать BibTeX
+library-open = Открыть
+library-no-attachment = У этой записи нет вложения, которое можно открыть.
+library-attachment-missing = Вложения этой записи нет на этом компьютере.
+library-abstract = Аннотация
+library-files = Файлы
+library-no-files = Нет файлов
+library-not-on-disk = Нет на диске
+library-annotations = { $count ->
+    [one] { $count } аннотация
+    [few] { $count } аннотации
+   *[other] { $count } аннотаций
+}
+library-add-tag = Добавить метку
+library-remove-tag = Убрать метку «{ $tag }»
+library-couldnt-save = Не удалось сохранить изменение.
+library-braces = Каждой открывающей фигурной скобке нужна закрывающая.
+library-couldnt-reveal = Не удалось показать папку

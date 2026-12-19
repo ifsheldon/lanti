@@ -4736,3 +4736,114 @@ props-standards-tagged = tagged
 props-standards-not-tagged = not tagged
 # Repair pane: placeholder hint inside the Document title input.
 a11y-title-placeholder = Add a document title
+
+# ---- Library view (the library tab: the project's references) ----
+# Library view: the name of the window's first tab, which lists the project's references (always there, never closed).
+library-tab = Library
+# Library view: command that shows the library tab.
+library-go-to = Go to library
+# Library view: the sidebar row that lists every item (reference) of the project.
+library-all-items = All items
+# Library view: sidebar heading over the collections (the folders items are sorted into).
+library-collections = Collections
+# Library view: sidebar heading over the tags, the table's Tags column, and the details pane's section.
+library-tags = Tags
+# Library view: placeholder and name of the search field over the table, and the command that focuses it.
+library-search = Search library
+# Library view: how many items the table lists, at the search bar's end.
+library-items = { $count ->
+    [one] { $count } item
+   *[other] { $count } items
+}
+# Library view: the same while a search or the sidebar filters the list: how many show of how many.
+library-items-of = { $shown } of { $count ->
+    [one] { $count } item
+   *[other] { $count } items
+}
+# Library view: table column and details field: the work's title.
+library-col-title = Title
+# Library view: table column and details field: the authors (or editors).
+library-col-authors = Authors
+# Library view: table column and details field: the year it was published.
+library-col-year = Year
+# Library view: table column and details field: where it was published (a journal, or a conference's proceedings).
+library-col-venue = Venue
+# Library view: table column: the day the item was added to the library.
+library-col-added = Added
+# Library view: headline of an empty project.
+library-empty-title = No items yet
+# Library view: under it: how items get into the project.
+library-empty = Drag PDFs here, or paste a DOI or arXiv id.
+# Library view: headline when the collection picked in the sidebar has no items.
+library-nothing-here-title = Nothing here yet
+# Library view: under it.
+library-nothing-here = Items you put in this collection show here.
+# Library view: headline when the search matches nothing.
+library-no-match-title = No matches
+# Library view: under it, with what was typed.
+library-no-match = No items match “{ $query }”.
+# Library view: the same, while a collection or a tag is picked in the sidebar.
+library-no-match-here = No items here match “{ $query }”.
+# Library view: headline when no project is set up yet.
+library-no-project-title = No project yet
+# Library view: under it: what a project is and what the button does.
+library-no-project = A project is a folder of references. Choose one, or an empty folder to start one.
+# Library view: button that opens a folder as a project, or starts one in an empty folder.
+library-choose-folder = Choose a folder…
+# Library view: title of the folder picker it opens.
+library-choose-folder-title = Choose a project folder
+# Library view: headline when the project's folder can't be opened (its path and why under it).
+library-couldnt-open-project = Couldn’t open the project
+# Library view: the project switcher at the sidebar's top, and its command: lists the projects to show.
+library-switch-project = Switch project…
+# Library view: beside the global project (the default one, for references not tied to a project) in the switcher's menu.
+library-global-project = Global project
+# Library view: the switcher menu's last item: opens or starts another project from a folder.
+library-add-project = Add a project…
+# Library view: error when the folder chosen can't be made or registered as a project.
+library-couldnt-add-project = Couldn’t add the project
+# Library view: accessible name of the pane beside the table that shows the selected item.
+library-details = Details
+# Library view: in that pane while no item is selected.
+library-select-item = Select an item to see its details.
+# Library view: details field: the work's DOI (an identifier; keep the abbreviation).
+library-doi = DOI
+# Library view: details field: the work's web address.
+library-url = URL
+# Library view: details field: the key a LaTeX document cites the item by.
+library-citation-key = Citation key
+# Library view: button beside it, and command: copies the citation key.
+library-copy-key = Copy citation key
+# Library view: button in the details pane, and command: copies the item's BibTeX entry.
+library-copy-bibtex = Copy BibTeX
+# Library view: error when the item's BibTeX file can't be read to copy.
+library-couldnt-copy-bibtex = Couldn’t copy the BibTeX
+# Library view: button in the details pane: opens the item's PDF in a tab.
+library-open = Open
+# Library view: error when asked to open an item that has no attachment.
+library-no-attachment = This item has no attachment to open.
+# Library view: error when the item's attachment is listed but its file isn't on this computer.
+library-attachment-missing = This item’s attachment isn’t on this computer.
+# Library view: details section: the work's abstract.
+library-abstract = Abstract
+# Library view: details section: the item's attachments and the files kept with it.
+library-files = Files
+# Library view: in that section when there are none.
+library-no-files = No files
+# Library view: beside an attachment the item lists whose file isn't on this computer.
+library-not-on-disk = Not on disk
+# Library view: in the details pane: how many annotations the item's PDFs have.
+library-annotations = { $count ->
+    [one] { $count } annotation
+   *[other] { $count } annotations
+}
+# Library view: the chip after an item's tags that adds one, and the field it opens.
+library-add-tag = Add tag
+# Library view: accessible name of the × on a tag chip.
+library-remove-tag = Remove tag “{ $tag }”
+# Library view: under a field or the tag field when the change couldn't be written to the item's files (the text stays).
+library-couldnt-save = Couldn’t save the change.
+# Library view: under a field whose text has an opening brace without its closing one (BibTeX needs them paired).
+library-braces = Every opening brace needs a closing one.
+# Library view: error when the item's folder can't be shown in the file manager.
+library-couldnt-reveal = Couldn’t show the folder

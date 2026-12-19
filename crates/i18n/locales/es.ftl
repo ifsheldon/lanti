@@ -3063,3 +3063,60 @@ props-standards-none-claimed = Ninguna declarada
 props-standards-tagged = etiquetado
 props-standards-not-tagged = no etiquetado
 a11y-title-placeholder = Añade un título al documento
+
+library-tab = Biblioteca
+library-go-to = Ir a la biblioteca
+library-all-items = Todos los elementos
+library-collections = Colecciones
+library-tags = Etiquetas
+library-search = Buscar en la biblioteca
+library-items = { $count ->
+    [one] { $count } elemento
+   *[other] { $count } elementos
+}
+library-items-of = { $shown } de { $count }
+library-col-title = Título
+library-col-authors = Autores
+library-col-year = Año
+library-col-venue = Publicado en
+library-col-added = Añadido
+library-empty-title = Aún no hay elementos
+library-empty = Arrastra PDF aquí o pega un DOI o un identificador de arXiv.
+library-nothing-here-title = Aún no hay nada aquí
+library-nothing-here = Aquí aparecen los elementos que pongas en esta colección.
+library-no-match-title = No hay coincidencias
+library-no-match = Ningún elemento coincide con «{ $query }».
+library-no-match-here = Ningún elemento de aquí coincide con «{ $query }».
+library-no-project-title = Aún no hay ningún proyecto
+library-no-project = Un proyecto es una carpeta de referencias. Elige una, o una carpeta vacía para empezar uno.
+library-choose-folder = Elegir una carpeta…
+library-choose-folder-title = Elige la carpeta del proyecto
+library-couldnt-open-project = No se pudo abrir el proyecto
+library-switch-project = Cambiar de proyecto…
+library-global-project = Proyecto global
+library-add-project = Añadir un proyecto…
+library-couldnt-add-project = No se pudo añadir el proyecto
+library-details = Detalles
+library-select-item = Selecciona un elemento para ver sus detalles.
+library-doi = DOI
+library-url = URL
+library-citation-key = Clave de cita
+library-copy-key = Copiar clave de cita
+library-copy-bibtex = Copiar BibTeX
+library-couldnt-copy-bibtex = No se pudo copiar el BibTeX
+library-open = Abrir
+library-no-attachment = Este elemento no tiene ningún adjunto que abrir.
+library-attachment-missing = El adjunto de este elemento no está en este ordenador.
+library-abstract = Resumen
+library-files = Archivos
+library-no-files = Sin archivos
+library-not-on-disk = No está en el disco
+library-annotations = { $count ->
+    [one] { $count } anotación
+   *[other] { $count } anotaciones
+}
+library-add-tag = Añadir etiqueta
+library-remove-tag = Quitar la etiqueta «{ $tag }»
+library-couldnt-save = No se pudo guardar el cambio.
+library-braces = Cada llave de apertura necesita una de cierre.
+library-couldnt-reveal = No se pudo mostrar la carpeta

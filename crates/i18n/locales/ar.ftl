@@ -3393,3 +3393,60 @@ props-standards-none-claimed = لا توجد ادعاءات
 props-standards-tagged = موسوم
 props-standards-not-tagged = غير موسوم
 a11y-title-placeholder = أضف عنوانًا للمستند
+
+library-tab = المكتبة
+library-go-to = الانتقال إلى المكتبة
+library-all-items = كل العناصر
+library-collections = المجموعات
+library-tags = الوسوم
+library-search = البحث في المكتبة
+library-items = { $count ->
+    [one] عنصر واحد
+   *[other] { $count } عناصر
+}
+library-items-of = { $shown } من { $count }
+library-col-title = العنوان
+library-col-authors = المؤلفون
+library-col-year = السنة
+library-col-venue = مكان النشر
+library-col-added = تاريخ الإضافة
+library-empty-title = لا توجد عناصر بعد
+library-empty = اسحب ملفات PDF إلى هنا، أو الصق معرّف DOI أو arXiv.
+library-nothing-here-title = لا شيء هنا بعد
+library-nothing-here = تظهر هنا العناصر التي تضعها في هذه المجموعة.
+library-no-match-title = لا توجد نتائج
+library-no-match = لا توجد عناصر تطابق "{ $query }".
+library-no-match-here = لا توجد عناصر هنا تطابق "{ $query }".
+library-no-project-title = لا يوجد مشروع بعد
+library-no-project = المشروع مجلد من المراجع. اختر مجلدًا، أو مجلدًا فارغًا لبدء مشروع.
+library-choose-folder = اختيار مجلد…
+library-choose-folder-title = اختر مجلد المشروع
+library-couldnt-open-project = تعذّر فتح المشروع
+library-switch-project = تبديل المشروع…
+library-global-project = المشروع العام
+library-add-project = إضافة مشروع…
+library-couldnt-add-project = تعذّرت إضافة المشروع
+library-details = التفاصيل
+library-select-item = حدد عنصرًا لعرض تفاصيله.
+library-doi = DOI
+library-url = الرابط
+library-citation-key = مفتاح الاستشهاد
+library-copy-key = نسخ مفتاح الاستشهاد
+library-copy-bibtex = نسخ BibTeX
+library-couldnt-copy-bibtex = تعذّر نسخ BibTeX
+library-open = فتح
+library-no-attachment = لا يحتوي هذا العنصر على مرفق لفتحه.
+library-attachment-missing = مرفق هذا العنصر غير موجود على هذا الكمبيوتر.
+library-abstract = الملخص
+library-files = الملفات
+library-no-files = لا توجد ملفات
+library-not-on-disk = غير موجود على القرص
+library-annotations = { $count ->
+    [one] تعليق توضيحي واحد
+   *[other] { $count } تعليقات توضيحية
+}
+library-add-tag = إضافة وسم
+library-remove-tag = إزالة الوسم "{ $tag }"
+library-couldnt-save = تعذّر حفظ التغيير.
+library-braces = كل قوس معقوف مفتوح يحتاج إلى قوس إغلاق.
+library-couldnt-reveal = تعذّر عرض المجلد

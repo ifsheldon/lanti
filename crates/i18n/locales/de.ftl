@@ -3059,3 +3059,60 @@ props-standards-none-claimed = Keine angegeben
 props-standards-tagged = markiert
 props-standards-not-tagged = nicht markiert
 a11y-title-placeholder = Dokumenttitel hinzufügen
+
+library-tab = Bibliothek
+library-go-to = Zur Bibliothek
+library-all-items = Alle Einträge
+library-collections = Sammlungen
+library-tags = Schlagwörter
+library-search = Bibliothek durchsuchen
+library-items = { $count ->
+    [one] { $count } Eintrag
+   *[other] { $count } Einträge
+}
+library-items-of = { $shown } von { $count }
+library-col-title = Titel
+library-col-authors = Autoren
+library-col-year = Jahr
+library-col-venue = Erschienen in
+library-col-added = Hinzugefügt
+library-empty-title = Noch keine Einträge
+library-empty = Zieh PDFs hierher oder füge eine DOI oder arXiv-ID ein.
+library-nothing-here-title = Hier ist noch nichts
+library-nothing-here = Einträge in dieser Sammlung erscheinen hier.
+library-no-match-title = Keine Treffer
+library-no-match = Kein Eintrag passt zu „{ $query }“.
+library-no-match-here = Hier passt kein Eintrag zu „{ $query }“.
+library-no-project-title = Noch kein Projekt
+library-no-project = Ein Projekt ist ein Ordner mit Literatur. Wähle einen aus – oder einen leeren Ordner, um eines anzulegen.
+library-choose-folder = Ordner wählen …
+library-choose-folder-title = Projektordner wählen
+library-couldnt-open-project = Projekt konnte nicht geöffnet werden
+library-switch-project = Projekt wechseln …
+library-global-project = Globales Projekt
+library-add-project = Projekt hinzufügen …
+library-couldnt-add-project = Projekt konnte nicht hinzugefügt werden
+library-details = Details
+library-select-item = Wähle einen Eintrag, um seine Details zu sehen.
+library-doi = DOI
+library-url = URL
+library-citation-key = Zitierschlüssel
+library-copy-key = Zitierschlüssel kopieren
+library-copy-bibtex = BibTeX kopieren
+library-couldnt-copy-bibtex = BibTeX konnte nicht kopiert werden
+library-open = Öffnen
+library-no-attachment = Dieser Eintrag hat keinen Anhang zum Öffnen.
+library-attachment-missing = Der Anhang dieses Eintrags ist nicht auf diesem Computer.
+library-abstract = Zusammenfassung
+library-files = Dateien
+library-no-files = Keine Dateien
+library-not-on-disk = Nicht auf dem Datenträger
+library-annotations = { $count ->
+    [one] { $count } Anmerkung
+   *[other] { $count } Anmerkungen
+}
+library-add-tag = Schlagwort hinzufügen
+library-remove-tag = Schlagwort „{ $tag }“ entfernen
+library-couldnt-save = Die Änderung konnte nicht gespeichert werden.
+library-braces = Zu jeder öffnenden geschweiften Klammer gehört eine schließende.
+library-couldnt-reveal = Ordner konnte nicht angezeigt werden

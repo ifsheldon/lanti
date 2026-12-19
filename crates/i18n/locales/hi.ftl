@@ -3045,3 +3045,60 @@ props-standards-none-claimed = कोई दावा नहीं
 props-standards-tagged = टैग किया हुआ
 props-standards-not-tagged = टैग नहीं किया हुआ
 a11y-title-placeholder = दस्तावेज़ शीर्षक जोड़ें
+
+library-tab = लाइब्रेरी
+library-go-to = लाइब्रेरी पर जाएँ
+library-all-items = सभी आइटम
+library-collections = संग्रह
+library-tags = टैग
+library-search = लाइब्रेरी में खोजें
+library-items = { $count ->
+    [one] { $count } आइटम
+   *[other] { $count } आइटम
+}
+library-items-of = { $count } में से { $shown }
+library-col-title = शीर्षक
+library-col-authors = लेखक
+library-col-year = वर्ष
+library-col-venue = प्रकाशन
+library-col-added = जोड़ा गया
+library-empty-title = अभी कोई आइटम नहीं
+library-empty = PDF यहाँ खींचें, या कोई DOI या arXiv id चिपकाएँ।
+library-nothing-here-title = अभी यहाँ कुछ नहीं
+library-nothing-here = इस संग्रह में रखे आइटम यहाँ दिखते हैं।
+library-no-match-title = कोई मेल नहीं
+library-no-match = “{ $query }” से कोई आइटम मेल नहीं खाता।
+library-no-match-here = यहाँ “{ $query }” से कोई आइटम मेल नहीं खाता।
+library-no-project-title = अभी कोई प्रोजेक्ट नहीं
+library-no-project = प्रोजेक्ट संदर्भों का एक फ़ोल्डर होता है। कोई फ़ोल्डर चुनें, या नया शुरू करने के लिए खाली फ़ोल्डर।
+library-choose-folder = फ़ोल्डर चुनें…
+library-choose-folder-title = प्रोजेक्ट फ़ोल्डर चुनें
+library-couldnt-open-project = प्रोजेक्ट नहीं खुल सका
+library-switch-project = प्रोजेक्ट बदलें…
+library-global-project = वैश्विक प्रोजेक्ट
+library-add-project = प्रोजेक्ट जोड़ें…
+library-couldnt-add-project = प्रोजेक्ट नहीं जोड़ा जा सका
+library-details = विवरण
+library-select-item = विवरण देखने के लिए कोई आइटम चुनें।
+library-doi = DOI
+library-url = URL
+library-citation-key = उद्धरण कुंजी
+library-copy-key = उद्धरण कुंजी कॉपी करें
+library-copy-bibtex = BibTeX कॉपी करें
+library-couldnt-copy-bibtex = BibTeX कॉपी नहीं हो सका
+library-open = खोलें
+library-no-attachment = इस आइटम में खोलने के लिए कोई अटैचमेंट नहीं है।
+library-attachment-missing = इस आइटम का अटैचमेंट इस कंप्यूटर पर नहीं है।
+library-abstract = सार
+library-files = फ़ाइलें
+library-no-files = कोई फ़ाइल नहीं
+library-not-on-disk = डिस्क पर नहीं
+library-annotations = { $count ->
+    [one] { $count } एनोटेशन
+   *[other] { $count } एनोटेशन
+}
+library-add-tag = टैग जोड़ें
+library-remove-tag = टैग “{ $tag }” हटाएँ
+library-couldnt-save = बदलाव सहेजा नहीं जा सका।
+library-braces = हर खुलने वाले कोष्ठक का एक बंद होने वाला कोष्ठक होना चाहिए।
+library-couldnt-reveal = फ़ोल्डर नहीं दिखाया जा सका
