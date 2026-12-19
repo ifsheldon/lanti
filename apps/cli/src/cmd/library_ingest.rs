@@ -1,0 +1,410 @@
+//! `lib add` and `lib fetch`: ingest (`reader_library::ingest`) on the command line. The
+//! network is whatever `Net::from_env` picks (canned replies under `READER_NET_FAKE`, for tests).
+//! A command line never asks: what the app would ask about (the same arXiv paper in another
+//! version) is an error naming the choices, each an option.
+
+use super::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
+use crate::Global;
+use crate::out::{BIN, Fail, line, note, print_json, schema};
+use clap::{Args, ValueEnum};
+use reader_library::ingest::fetch::{self, Missing};
+use reader_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersion, Request, Services};
+use reader_library::net::Net;
+use reader_library::{Project, scan};
+use reader_library_pdf::PdfEngine;
+use schemars::JsonSchema;
+use serde::Serialize;
+use std::path::Path;
+
+#[derive(Args, Debug)]
+pub struct AddArgs {
+    /// What to add, each in turn: PDF files, DOIs, arXiv ids or URLs, ISBNs, URLs of PDFs, .bib files; `-` reads BibTeX from stdin.
+    #[arg(required = true, num_args = 1.., value_name = "WHAT")]
+    pub what: Vec<String>,
+    /// Put new items in this collection (`transformers/vision`), made if it isn't there.
+    #[arg(long, value_name = "PATH")]
+    pub collection: Option<String>,
+    /// Tag new items (repeat for more).
+    #[arg(long = "tag", value_name = "TAG")]
+    pub tags: Vec<String>,
+    /// Add it even when the project has the paper already (the same file, DOI, arXiv id or ISBN).
+    #[arg(long)]
+    pub force: bool,
+    /// The project has the same arXiv paper in another version: `replace` its PDF with this one, or `attach` this one beside it.
+    #[arg(long, value_enum, value_name = "HOW")]
+    pub new_version: Option<NewVersionArg>,
+    /// Recognise and look everything up, and report what would be added, but write and download nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub enum NewVersionArg {
+    Replace,
+    Attach,
+}
+
+#[derive(Args, Debug)]
+pub struct FetchArgs {
+    /// Only these items (all of them by default).
+    #[arg(value_name = "KEY")]
+    pub keys: Vec<String>,
+    /// Report what would be downloaded, but download nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+/// Exit statuses: 1 for "it is there already" and "no source knows it" (answers, like `search`'s
+/// no match), 7 when the network or a service failed (try again later), else the library's.
+fn exit_for(code: &str) -> u8 {
+    match code {
+        "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" => 1,
+        "network" | "unavailable" | "rejected" | "too_large" => 7,
+        "not_a_pdf" => 4,
+        _ => 0,
+    }
+}
+
+fn failure(e: reader_library::Error) -> Fail {
+    match exit_for(e.code) {
+        0 => fail(e),
+        n => {
+            let mut f = Fail::new(e.code, n, e.message);
+            if let Some(p) = &e.path {
+                f = f.file(&p.to_string_lossy());
+            }
+            f
+        }
+    }
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct ErrorDoc {
+    code: String,
+    message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hint: Option<String>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct LockEntryDoc {
+    /// Inside the item folder.
+    name: String,
+    /// `blake3:…`; none for a PDF still to be downloaded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    url: Option<String>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct IncompleteDoc {
+    /// `unreadable`, `no_text`, `unrecognized`, `offline` or `unresolved`.
+    reason: String,
+    message: String,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct IdDoc {
+    /// `doi`, `arxiv` or `isbn`.
+    kind: String,
+    value: String,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct ExistingDoc {
+    key: String,
+    /// The folder, relative to the project root.
+    path: String,
+    /// What matched: `hash`, `doi`, `arxiv` or `isbn`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rule: Option<String>,
+    /// For `other_version`: the arXiv version the project has, and this one's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    have: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    new: Option<u32>,
+}
+
+/// One input's outcome.
+#[derive(Serialize, JsonSchema)]
+pub struct AddResultDoc {
+    /// The argument (a `.bib` source's entries as `SOURCE#key`).
+    input: String,
+    /// `added`, `replaced` or `attached` (another arXiv version's PDF); `duplicate`, `other_version` or `failed`.
+    status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key: Option<String>,
+    /// The item's folder, relative to the project root.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
+    /// Left to be completed (metadata.toml's `incomplete`), and why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    incomplete: Option<IncompleteDoc>,
+    /// The identifier the bibliographic data came from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resolved: Option<IdDoc>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    attachment: Option<LockEntryDoc>,
+    /// The PDF couldn't be downloaded (why); lock.toml has its URL, for `lib fetch`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    download_failed: Option<String>,
+    /// Items that may be the same paper (the same title, first author and year): added anyway.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    possible_duplicates: Vec<String>,
+    /// For `duplicate` and `other_version`: the item the project has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    existing: Option<ExistingDoc>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<ErrorDoc>,
+}
+
+/// `reader.lib-add/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibAddDoc {
+    schema: String,
+    project: ProjectDoc,
+    dry_run: bool,
+    /// Inputs added (or attached), and those that weren't.
+    added: usize,
+    failed: usize,
+    /// In the order given.
+    results: Vec<AddResultDoc>,
+}
+
+fn rel(p: &Project, dir: &Path) -> String {
+    dir.strip_prefix(&p.root).unwrap_or(dir).to_string_lossy().replace('\\', "/")
+}
+
+fn result_doc(label: &str, status: &str) -> AddResultDoc {
+    AddResultDoc { input: label.to_string(), status: status.into(), key: None, path: None, incomplete: None, resolved: None, attachment: None, download_failed: None, possible_duplicates: Vec::new(), existing: None, error: None }
+}
+
+pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let p = project(at)?;
+    let mut lib = scan::scan(&p);
+    let net = Net::from_env();
+    let opts = AddOptions {
+        collection: a.collection.clone().unwrap_or_default(),
+        tags: a.tags.clone(),
+        force: a.force,
+        new_version: a.new_version.map(|v| match v {
+            NewVersionArg::Replace => NewVersion::Replace,
+            NewVersionArg::Attach => NewVersion::Attach,
+        }),
+        dry_run: a.dry_run,
+    };
+    // Each argument read first: one that isn't anything is its own failure, the rest go ahead.
+    let mut requests: Vec<Result<Request, (String, Fail)>> = Vec::new();
+    let mut stdin_read = false;
+    for w in &a.what {
+        if w == "-" {
+            if stdin_read {
+                return Err(Fail::usage("`-` (BibTeX on stdin) can be given once"));
+            }
+            stdin_read = true;
+            let text = std::io::read_to_string(std::io::stdin()).map_err(|e| Fail::io(e.to_string()))?;
+            match ingest::from_bib_text(&text, "stdin") {
+                Ok(rs) => requests.extend(rs.into_iter().map(Ok)),
+                Err(e) => requests.push(Err((w.clone(), failure(e)))),
+            }
+            continue;
+        }
+        match ingest::classify(w) {
+            Ok(rs) => requests.extend(rs.into_iter().map(Ok)),
+            Err(e) => requests.push(Err((w.clone(), failure(e)))),
+        }
+    }
+    let pdf = PdfEngine;
+    let mut ing = Ingest { lib: &mut lib, services: Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &pdf } };
+    let mut results = Vec::new();
+    let mut first_exit = None;
+    for r in requests {
+        let (label, outcome) = match r {
+            Err((label, f)) => (label, Err(AddError::Failed(reader_library::Error::new(f.code, f.message.clone())))),
+            Ok(req) => (req.label.clone(), ing.add(&req, &opts)),
+        };
+        let doc = match outcome {
+            Ok(added) => {
+                let status = match added.action {
+                    Action::Created => "added",
+                    Action::Replaced => "replaced",
+                    Action::Attached => "attached",
+                };
+                let mut d = result_doc(&label, status);
+                d.key = Some(added.key.clone());
+                d.path = Some(rel(&p, &added.dir));
+                d.incomplete = added.incomplete.map(|i| IncompleteDoc { reason: i.reason.into(), message: i.message });
+                d.resolved = added.resolved.map(|i| IdDoc { kind: i.kind().into(), value: i.value().into() });
+                d.attachment = added.attachment.map(|e| LockEntryDoc { name: e.name, hash: e.hash, url: e.url });
+                d.download_failed = added.download_failed;
+                d.possible_duplicates = added.possible_duplicates;
+                d
+            }
+            Err(AddError::Duplicate { rule, key, dir }) => {
+                first_exit.get_or_insert(1);
+                let mut d = result_doc(&label, "duplicate");
+                d.error = Some(ErrorDoc { code: "duplicate".into(), message: format!("the project has it already: {key} ({})", rule.describe()), hint: Some("--force adds it anyway".into()) });
+                d.existing = Some(ExistingDoc { key, path: rel(&p, &dir), rule: Some(rule.code().into()), have: None, new: None });
+                d
+            }
+            Err(AddError::OtherVersion { key, dir, have, new }) => {
+                first_exit.get_or_insert(1);
+                let mut d = result_doc(&label, "other_version");
+                d.error = Some(ErrorDoc {
+                    code: "other_version".into(),
+                    message: format!("the project has this arXiv paper as {key} in version {have}; this is version {new}"),
+                    hint: Some("--new-version replace puts this PDF in place of the item's; --new-version attach adds it beside it".into()),
+                });
+                d.existing = Some(ExistingDoc { key, path: rel(&p, &dir), rule: Some("arxiv".into()), have: Some(have), new: Some(new) });
+                d
+            }
+            Err(AddError::Failed(e)) => {
+                let f = failure(e);
+                first_exit.get_or_insert(f.exit);
+                let mut d = result_doc(&label, "failed");
+                d.error = Some(ErrorDoc { code: f.code.into(), message: f.message.clone(), hint: f.hint.clone() });
+                d
+            }
+        };
+        results.push(doc);
+    }
+    let added = results.iter().filter(|r| matches!(r.status.as_str(), "added" | "replaced" | "attached")).count();
+    let doc = LibAddDoc { schema: schema("lib-add"), project: project_doc(&p), dry_run: a.dry_run, added, failed: results.len() - added, results };
+    if g.json {
+        print_json(&doc)?;
+    } else {
+        print_add(&doc)?;
+    }
+    match first_exit {
+        Some(exit) => Err(Fail { reported: true, ..Fail::new("add_failed", exit, "") }),
+        None => Ok(()),
+    }
+}
+
+fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
+    for r in &doc.results {
+        match r.status.as_str() {
+            "added" | "replaced" | "attached" => {
+                let verb = match (r.status.as_str(), doc.dry_run) {
+                    ("added", false) => "added",
+                    ("added", true) => "would add",
+                    ("replaced", false) => "replaced the PDF of",
+                    ("replaced", true) => "would replace the PDF of",
+                    (_, false) => "attached to",
+                    (_, true) => "would attach to",
+                };
+                line(format!("{verb} {}  {}  ({})", r.key.as_deref().unwrap_or(""), r.path.as_deref().unwrap_or(""), r.input))?;
+                if let Some(i) = &r.incomplete {
+                    line(format!("  incomplete: {}", i.message))?;
+                }
+                if let Some(a) = &r.attachment {
+                    line(format!("  attachment {}{}", a.name, a.url.as_deref().map(|u| format!(" from {u}")).unwrap_or_default()))?;
+                }
+                if let Some(m) = &r.download_failed {
+                    line(format!("  not downloaded: {m} (`{BIN} lib fetch` tries again)"))?;
+                }
+                if !r.possible_duplicates.is_empty() {
+                    line(format!("  possibly the same paper as {} (same title, first author and year)", r.possible_duplicates.join(", ")))?;
+                }
+            }
+            _ => {
+                if let Some(e) = &r.error {
+                    note(format!("error[{}]: {}: {}", e.code, r.input, e.message));
+                    if let Some(h) = &e.hint {
+                        note(format!("  hint: {h}"));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct FetchFileDoc {
+    key: String,
+    /// Inside the item folder.
+    name: String,
+    /// Relative to the project root.
+    path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    url: Option<String>,
+    /// `fetched`, `would_fetch` or `failed`.
+    status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bytes: Option<u64>,
+    /// lock.toml had no hash for it, and now has this file's.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    hash_recorded: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<ErrorDoc>,
+}
+
+/// `reader.lib-fetch/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibFetchDoc {
+    schema: String,
+    project: ProjectDoc,
+    dry_run: bool,
+    fetched: usize,
+    failed: usize,
+    /// Every file lock.toml lists that wasn't on disk, by key then name.
+    files: Vec<FetchFileDoc>,
+}
+
+pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let p = project(at)?;
+    let lib = scan::scan(&p);
+    let missing: Vec<Missing> = fetch::missing(&lib, &a.keys).map_err(fail)?;
+    let net = Net::from_env();
+    let mut files = Vec::new();
+    let mut first_exit = None;
+    for m in &missing {
+        let mut d = FetchFileDoc { key: m.key.clone(), name: m.entry.name.clone(), path: rel(&p, &m.path()), url: m.entry.url.clone(), status: "would_fetch".into(), bytes: None, hash_recorded: false, error: None };
+        if a.dry_run && m.entry.url.is_some() {
+            files.push(d);
+            continue;
+        }
+        let r = if m.entry.url.is_none() { Err(reader_library::Error::new("no_url", format!("lock.toml gives no URL for {}", m.entry.name))) } else { fetch::fetch(m, net.downloader.as_ref()) };
+        match r {
+            Ok(f) => {
+                d.status = "fetched".into();
+                d.bytes = Some(f.bytes);
+                d.hash_recorded = f.hash_recorded;
+            }
+            Err(e) => {
+                let f = failure(e);
+                first_exit.get_or_insert(f.exit);
+                d.status = "failed".into();
+                d.error = Some(ErrorDoc { code: f.code.into(), message: f.message.clone(), hint: f.hint.clone() });
+            }
+        }
+        files.push(d);
+    }
+    let fetched = files.iter().filter(|f| f.status == "fetched").count();
+    let failed = files.iter().filter(|f| f.status == "failed").count();
+    let doc = LibFetchDoc { schema: schema("lib-fetch"), project: project_doc(&p), dry_run: a.dry_run, fetched, failed, files };
+    if g.json {
+        print_json(&doc)?;
+    } else {
+        for f in &doc.files {
+            match f.status.as_str() {
+                "fetched" => line(format!("fetched {}  ({} bytes)", f.path, f.bytes.unwrap_or(0)))?,
+                "would_fetch" => line(format!("would fetch {}  from {}", f.path, f.url.as_deref().unwrap_or("")))?,
+                _ => {
+                    if let Some(e) = &f.error {
+                        note(format!("error[{}]: {}: {}", e.code, f.path, e.message));
+                    }
+                }
+            }
+        }
+        if doc.files.is_empty() {
+            line("nothing missing")?;
+        }
+    }
+    match first_exit {
+        Some(exit) => Err(Fail { reported: true, ..Fail::new("fetch_failed", exit, "") }),
+        None => Ok(()),
+    }
+}

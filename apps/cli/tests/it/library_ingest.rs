@@ -1,0 +1,440 @@
+//! `lib add` and `lib fetch` end to end (spec 16): a temporary project, the real binary, and the
+//! network replaced by the fake (`READER_NET_FAKE`): canned replies written inline into a folder,
+//! and the fake's log of what was asked. No network, no backend process, no waiting.
+
+use super::library::{project, put, snapshot};
+use lopdf::{Document, Object, Stream, dictionary};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+struct Env {
+    /// The project.
+    p: PathBuf,
+    root: PathBuf,
+    fake: PathBuf,
+}
+
+fn env(name: &str) -> Env {
+    let (p, root) = project(&format!("ingest-{name}"));
+    let fake = p.parent().unwrap().join("fake");
+    std::fs::create_dir_all(&fake).unwrap();
+    Env { p, root, fake }
+}
+
+impl Env {
+    fn run(&self, args: &[&str], stdin: Option<&[u8]>) -> Output {
+        use std::io::Write;
+        let mut c = Command::new(crate::common::bin())
+            .arg("lib")
+            .args(args)
+            .current_dir(&self.p)
+            .env("RUNE_DIRS_ROOT", &self.root)
+            .env("READER_NET_FAKE", &self.fake)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut input = c.stdin.take().unwrap();
+        input.write_all(stdin.unwrap_or_default()).unwrap();
+        drop(input);
+        c.wait_with_output().unwrap()
+    }
+
+    /// `lib ARGS --json`: the report and the exit status.
+    fn json(&self, args: &[&str], stdin: Option<&[u8]>) -> (Value, i32) {
+        let o = self.run(&[args, &["--json"]].concat(), stdin);
+        let v = serde_json::from_slice(&o.stdout).unwrap_or_else(|e| panic!("{args:?}: {e}: {} / {}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)));
+        (v, o.status.code().unwrap())
+    }
+
+    /// `lib add ARGS --json`, which must succeed: its one result.
+    fn added(&self, args: &[&str]) -> Value {
+        let (v, code) = self.json(&[&["add"], args].concat(), None);
+        assert_eq!(code, 0, "{v}");
+        assert_eq!(v["results"].as_array().unwrap().len(), 1, "{v}");
+        v["results"][0].clone()
+    }
+
+    /// `lib add ARGS --json`, which must fail: its one result and the exit status.
+    fn refused(&self, args: &[&str]) -> (Value, i32) {
+        let (v, code) = self.json(&[&["add"], args].concat(), None);
+        assert_ne!(code, 0, "{v}");
+        (v["results"][0].clone(), code)
+    }
+
+    /// A canned reply.
+    fn can(&self, rel: &str, bytes: &[u8]) {
+        let f = self.fake.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, bytes).unwrap();
+    }
+
+    /// The calls the fake answered, and forget them.
+    fn calls(&self) -> Vec<Value> {
+        let f = self.fake.join("log.jsonl");
+        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        let _ = std::fs::remove_file(&f);
+        text.lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+    }
+
+    fn read(&self, rel: &str) -> String {
+        std::fs::read_to_string(self.p.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
+    }
+
+    /// The files of an item folder, by name.
+    fn files(&self, rel: &str) -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_dir(self.p.join(rel)).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        v.sort();
+        v
+    }
+}
+
+/// A one-page PDF with these lines of text (each test's own, so their hashes differ).
+fn paper(dir: &Path, name: &str, lines: &[&str]) -> PathBuf {
+    let mut doc = Document::with_version("1.7");
+    let pages = doc.new_object_id();
+    let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica-Bold", "Encoding" => "WinAnsiEncoding" });
+    let mut s = String::new();
+    for (i, l) in lines.iter().enumerate() {
+        s.push_str(&format!("BT /F1 {} Tf 72 {} Td ({l}) Tj ET\n", if i == 0 { 18 } else { 11 }, 700 - 30 * i));
+    }
+    let content = doc.add_object(Stream::new(dictionary! {}, s.into_bytes()));
+    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()], "Contents" => content, "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } } });
+    doc.objects.insert(pages, Object::Dictionary(dictionary! { "Type" => "Pages", "Count" => 1, "Kids" => vec![page.into()] }));
+    let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+    doc.trailer.set("Root", catalog);
+    let path = dir.join(name);
+    doc.save(&path).unwrap();
+    path
+}
+
+fn hash(bytes: &[u8]) -> String {
+    format!("blake3:{}", blake3::hash(bytes).to_hex())
+}
+
+const ATTENTION_BIB: &str = "@misc{vaswani_attention_2017,\n\ttitle = {Attention {Is} {All} {You} {Need}},\n\turl = {http://arxiv.org/abs/1706.03762},\n\tdoi = {10.48550/arXiv.1706.03762},\n\tauthor = {Vaswani, Ashish and Shazeer, Noam},\n\tyear = {2017},\n\tnote = {arXiv:1706.03762 [cs.CL]},\n}\n";
+const LECUN_BIB: &str = "@article{lecun_deep_2015,\n\ttitle = {Deep learning},\n\tvolume = {521},\n\tdoi = {10.1038/nature14539},\n\tjournal = {Nature},\n\tauthor = {LeCun, Yann and Bengio, Yoshua and Hinton, Geoffrey},\n\tyear = {2015},\n}\n";
+const VIT_BIB: &str = "@misc{dosovitskiy_image_2020,\n\ttitle = {An {Image} is {Worth} 16x16 {Words}},\n\tdoi = {10.48550/arXiv.2010.11929},\n\tauthor = {Dosovitskiy, Alexey and Beyer, Lucas},\n\tyear = {2020},\n}\n";
+
+#[test]
+fn add_a_pdf_recognised_and_resolved() {
+    let e = env("pdf");
+    let src = paper(e.p.parent().unwrap(), "paper.pdf", &["Attention Is All You Need", "Ashish Vaswani, Noam Shazeer"]);
+    let original = std::fs::read(&src).unwrap();
+    e.can("recognize/paper.pdf.json", br#"{"arxiv":"1706.03762","language":"en"}"#);
+    e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());
+    let r = e.added(&[src.to_str().unwrap(), "--collection", "nlp/transformers", "--tag", "nlp", "--tag", "attention"]);
+    assert_eq!(r["status"], "added");
+    assert_eq!(r["key"], "vaswani2017attention");
+    assert_eq!(r["path"], "refs/nlp/transformers/vaswani2017attention");
+    assert_eq!(r["resolved"], json!({"kind": "arxiv", "value": "1706.03762"}));
+    assert!(r.get("incomplete").is_none(), "{r}");
+    let dir = "refs/nlp/transformers/vaswani2017attention";
+    assert_eq!(e.files(dir), ["lock.toml", "metadata.toml", "ref.bib", "vaswani2017attention.pdf"]);
+    // The PDF copied byte for byte; the original where it was, unchanged.
+    assert_eq!(std::fs::read(e.p.join(dir).join("vaswani2017attention.pdf")).unwrap(), original);
+    assert_eq!(std::fs::read(&src).unwrap(), original);
+    // ref.bib in the canonical form under the folder's name (the backend's key dropped), the
+    // recogniser's language filling what the source lacked.
+    assert_eq!(
+        e.read(&format!("{dir}/ref.bib")),
+        "@misc{vaswani2017attention,\n  author = {Vaswani, Ashish and Shazeer, Noam},\n  title = {Attention {Is} {All} {You} {Need}},\n  year = {2017},\n  doi = {10.48550/arXiv.1706.03762},\n  url = {http://arxiv.org/abs/1706.03762},\n  language = {en},\n  note = {arXiv:1706.03762 [cs.CL]},\n}\n"
+    );
+    let meta = e.read(&format!("{dir}/metadata.toml"));
+    assert!(meta.starts_with("tags = [\"attention\", \"nlp\"]\ntrack = []\nadded = 20"), "{meta}");
+    assert!(!meta.contains("incomplete"), "{meta}");
+    assert_eq!(e.read(&format!("{dir}/lock.toml")), format!("[[file]]\nname = \"vaswani2017attention.pdf\"\nhash = \"{}\"\n", hash(&original)));
+    // What the recogniser was sent: the file name, the page count, the words by line.
+    let calls = e.calls();
+    assert_eq!(calls.iter().map(|c| c["call"].as_str().unwrap()).collect::<Vec<_>>(), ["recognize", "resolve"]);
+    let req = &calls[0]["request"];
+    assert_eq!((req["fileName"].as_str(), req["totalPages"].as_u64()), (Some("paper.pdf"), Some(1)));
+    let page = &req["pages"][0];
+    assert_eq!((page[0].as_u64(), page[1].as_u64()), (Some(612), Some(792)));
+    let lines = page[2][0][0][0][4].as_array().unwrap();
+    let words: Vec<&str> = lines[1][0].as_array().unwrap().iter().map(|w| w[13].as_str().unwrap()).collect();
+    assert_eq!(words, ["Ashish", "Vaswani", ",", "Noam", "Shazeer"]);
+    let w = &lines[0][0][0];
+    assert_eq!((w[4].as_u64(), w[9].as_u64(), w[13].as_str()), (Some(18), Some(1), Some("Attention")), "{w}");
+    assert_eq!(calls[1]["request"], json!({"v": 1, "lookup": {"arxiv": "1706.03762"}}));
+    // The new item reads as any other.
+    let (shown, _) = e.json(&["show", "vaswani2017attention"], None);
+    assert_eq!(shown["incomplete"], false);
+    assert_eq!(shown["tags"], json!(["attention", "nlp"]));
+}
+
+#[test]
+fn add_by_doi_and_by_arxiv_id() {
+    let e = env("ids");
+    e.can("resolve/doi/10.1038/nature14539.bib", LECUN_BIB.as_bytes());
+    let r = e.added(&["https://doi.org/10.1038/NATURE14539"]);
+    assert_eq!((r["key"].as_str(), r["path"].as_str()), (Some("lecun2015deep"), Some("refs/lecun2015deep")));
+    // A DOI: no PDF hunted for, no attachment, no lock file.
+    assert_eq!(e.files("refs/lecun2015deep"), ["metadata.toml", "ref.bib"]);
+    assert!(e.read("refs/lecun2015deep/ref.bib").starts_with("@article{lecun2015deep,\n  author = {LeCun, Yann and Bengio, Yoshua and Hinton, Geoffrey},\n"));
+    assert_eq!(e.calls().iter().map(|c| c["call"].as_str().unwrap()).collect::<Vec<_>>(), ["resolve"]);
+
+    // arXiv: the PDF downloaded, its version (as the server names the file) pinned in the URL.
+    let pdf = std::fs::read(paper(e.p.parent().unwrap(), "vit.pdf", &["An Image is Worth 16x16 Words"])).unwrap();
+    e.can("resolve/arxiv/2010.11929.bib", VIT_BIB.as_bytes());
+    e.can("download/arxiv.org/pdf/2010.11929", &pdf);
+    e.can("download/arxiv.org/pdf/2010.11929.filename", b"2010.11929v2.pdf");
+    let r = e.added(&["arXiv:2010.11929"]);
+    assert_eq!(r["key"], "dosovitskiy2020image");
+    assert_eq!(r["attachment"], json!({"name": "dosovitskiy2020image.pdf", "hash": hash(&pdf), "url": "https://arxiv.org/pdf/2010.11929v2"}));
+    assert_eq!(std::fs::read(e.p.join("refs/dosovitskiy2020image/dosovitskiy2020image.pdf")).unwrap(), pdf);
+    assert_eq!(e.read("refs/dosovitskiy2020image/lock.toml"), format!("[[file]]\nname = \"dosovitskiy2020image.pdf\"\nhash = \"{}\"\nurl = \"https://arxiv.org/pdf/2010.11929v2\"\n", hash(&pdf)));
+    let calls = e.calls();
+    assert_eq!(calls[1], json!({"call": "download", "url": "https://arxiv.org/pdf/2010.11929"}));
+
+    // An arXiv paper whose PDF can't be downloaded: the item, and its URL in the lock for `fetch`.
+    e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());
+    let r = e.added(&["https://arxiv.org/abs/1706.03762"]);
+    assert!(r["download_failed"].as_str().unwrap().contains("404"), "{r}");
+    assert_eq!(e.files("refs/vaswani2017attention"), ["lock.toml", "metadata.toml", "ref.bib"]);
+    assert_eq!(e.read("refs/vaswani2017attention/lock.toml"), "[[file]]\nname = \"vaswani2017attention.pdf\"\nurl = \"https://arxiv.org/pdf/1706.03762\"\n");
+
+    // A PDF's URL: downloaded, recognised under the server's file name, its URL in the lock.
+    let preprint = std::fs::read(paper(e.p.parent().unwrap(), "x.pdf", &["A preprint from somewhere"])).unwrap();
+    e.can("download/example.org/papers/x.pdf", &preprint);
+    e.calls();
+    let r = e.added(&["https://example.org/papers/x.pdf?download=1"]);
+    assert_eq!((r["key"].as_str(), r["incomplete"]["reason"].as_str()), (Some("x"), Some("unrecognized")));
+    assert_eq!(r["attachment"], json!({"name": "x.pdf", "hash": hash(&preprint), "url": "https://example.org/papers/x.pdf?download=1"}));
+    assert_eq!(std::fs::read(e.p.join("refs/x/x.pdf")).unwrap(), preprint);
+    assert_eq!(e.calls()[1]["request"]["fileName"], "x.pdf");
+
+    // Not found, and nothing written.
+    let before = snapshot(&e.p);
+    let (r, code) = e.refused(&["10.9999/nothing"]);
+    assert_eq!((r["status"].as_str(), r["error"]["code"].as_str(), code), (Some("failed"), Some("not_found"), 1));
+    assert_eq!(snapshot(&e.p), before);
+}
+
+#[test]
+fn add_bibtex_from_stdin() {
+    let e = env("bib");
+    let text = "@string{acl = {Proceedings of ACL}}\n@inproceedings{smith2020graphs,\n  author = {Smith, Jane},\n  title = {Graphs},\n  booktitle = acl,\n  year = 2020,\n}\n\n@book{Doe:2019,\n  author = {Doe, John},\n  title = {The Art of Things},\n  year = {2019},\n  isbn = {978-0-262-03561-3},\n}\n";
+    let (v, code) = e.json(&["add", "-", "--tag", "imported"], Some(text.as_bytes()));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!((v["added"].as_u64(), v["failed"].as_u64()), (Some(2), Some(0)));
+    // A valid, free key the person gave stays (it may be cited already); one that isn't valid is made.
+    let keys: Vec<&str> = v["results"].as_array().unwrap().iter().map(|r| r["key"].as_str().unwrap()).collect();
+    assert_eq!(keys, ["smith2020graphs", "doe2019art"]);
+    assert_eq!(e.read("refs/smith2020graphs/ref.bib"), "@inproceedings{smith2020graphs,\n  author = {Smith, Jane},\n  title = {Graphs},\n  booktitle = {Proceedings of ACL},\n  year = {2020},\n}\n");
+    assert_eq!(e.files("refs/doe2019art"), ["metadata.toml", "ref.bib"]);
+    assert!(e.read("refs/doe2019art/metadata.toml").starts_with("tags = [\"imported\"]\n"));
+    // BibTeX needs no network.
+    assert!(e.calls().is_empty());
+}
+
+#[test]
+fn unrecognised_or_offline_still_makes_an_item() {
+    let e = env("incomplete");
+    let a = paper(e.p.parent().unwrap(), "My Draft (v2).pdf", &["Some notes nobody published"]);
+    let r = e.added(&[a.to_str().unwrap()]);
+    assert_eq!((r["key"].as_str(), r["incomplete"]["reason"].as_str()), (Some("mydraftv2"), Some("unrecognized")));
+    assert_eq!(e.files("refs/mydraftv2"), ["lock.toml", "metadata.toml", "mydraftv2.pdf", "ref.bib"]);
+    assert_eq!(e.read("refs/mydraftv2/ref.bib"), "@misc{mydraftv2,\n}\n");
+    assert!(e.read("refs/mydraftv2/metadata.toml").ends_with("incomplete = true\n"));
+    assert_eq!(e.json(&["show", "mydraftv2"], None).0["incomplete"], true);
+
+    // Recognised, but its identifier can't be resolved: what was found is kept for later.
+    let b = paper(e.p.parent().unwrap(), "found.pdf", &["Found but unknown"]);
+    e.can("recognize/found.pdf.json", br#"{"doi":"10.1234/unknown"}"#);
+    let r = e.added(&[b.to_str().unwrap()]);
+    assert_eq!((r["key"].as_str(), r["incomplete"]["reason"].as_str()), (Some("found"), Some("unresolved")));
+    assert_eq!(e.read("refs/found/ref.bib"), "@article{found,\n  doi = {10.1234/unknown},\n}\n");
+
+    // The network down: the same, and the item says why.
+    e.can("offline", b"");
+    let c = paper(e.p.parent().unwrap(), "later.pdf", &["Read me later"]);
+    let r = e.added(&[c.to_str().unwrap()]);
+    assert_eq!((r["key"].as_str(), r["incomplete"]["reason"].as_str()), (Some("later"), Some("offline")));
+    assert!(e.read("refs/later/metadata.toml").ends_with("incomplete = true\n"));
+    assert_eq!(std::fs::read(e.p.join("refs/later/later.pdf")).unwrap(), std::fs::read(&c).unwrap());
+    // An identifier alone while offline has nothing to make an item of: an error, nothing written.
+    let before = snapshot(&e.p);
+    let (r, code) = e.refused(&["10.1038/nature14539"]);
+    assert_eq!((r["error"]["code"].as_str(), code), (Some("network"), 7));
+    assert_eq!(snapshot(&e.p), before);
+    // No half-built folder anywhere.
+    assert!(snapshot(&e.p).keys().all(|k| !k.contains("/.")), "{:?}", snapshot(&e.p).keys());
+}
+
+#[test]
+fn duplicates_are_refused_and_force_adds() {
+    let e = env("dup");
+    let parent = e.p.parent().unwrap().to_path_buf();
+    // Content hash: the same file twice, under another name.
+    let a = paper(&parent, "a.pdf", &["Duplicate by hash"]);
+    std::fs::copy(&a, parent.join("a-copy.pdf")).unwrap();
+    assert_eq!(e.added(&[a.to_str().unwrap()])["key"], "a");
+    let (r, code) = e.refused(&[parent.join("a-copy.pdf").to_str().unwrap()]);
+    assert_eq!((r["status"].as_str(), code), (Some("duplicate"), 1));
+    assert_eq!(r["existing"], json!({"key": "a", "path": "refs/a", "rule": "hash"}));
+    // The duplicate was caught before anything was sent.
+    assert!(e.calls().iter().all(|c| c["call"] != "recognize" || c["request"]["fileName"] != "a-copy.pdf"));
+    assert_eq!(e.added(&[parent.join("a-copy.pdf").to_str().unwrap(), "--force"])["key"], "acopy");
+
+    // DOI, compared without case and prefix.
+    e.can("resolve/doi/10.1038/nature14539.bib", LECUN_BIB.as_bytes());
+    e.added(&["10.1038/nature14539"]);
+    let (r, _) = e.refused(&["doi:10.1038/Nature14539"]);
+    assert_eq!(r["existing"], json!({"key": "lecun2015deep", "path": "refs/lecun2015deep", "rule": "doi"}));
+    let (v, code) = e.json(&["add", "-"], Some(b"@article{x, title = {Deep learning}, doi = {https://doi.org/10.1038/NATURE14539}}"));
+    assert_eq!((v["results"][0]["existing"]["rule"].as_str(), code), (Some("doi"), 1));
+    // A PDF recognised as it: refused before resolving.
+    let b = paper(&parent, "deep.pdf", &["Deep learning"]);
+    e.can("recognize/deep.pdf.json", br#"{"doi":"10.1038/nature14539"}"#);
+    e.calls();
+    let (r, _) = e.refused(&[b.to_str().unwrap()]);
+    assert_eq!(r["existing"]["key"], "lecun2015deep");
+    assert!(e.calls().iter().all(|c| c["call"] != "resolve"));
+
+    // arXiv id, whatever the version.
+    e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());
+    e.added(&["1706.03762"]);
+    let (r, _) = e.refused(&["arXiv:1706.03762v3"]);
+    assert_eq!(r["existing"], json!({"key": "vaswani2017attention", "path": "refs/vaswani2017attention", "rule": "arxiv"}));
+    let (v, _) = e.json(&["add", "-"], Some(b"@misc{y, title = {Attention}, eprint = {1706.03762}, archiveprefix = {arXiv}}"));
+    assert_eq!(v["results"][0]["existing"]["key"], "vaswani2017attention");
+
+    // ISBN: an ISBN-10 is the same book as its ISBN-13.
+    let (v, code) = e.json(&["add", "-"], Some(b"@book{doe2019art, author = {Doe, John}, title = {The Art of Things}, year = 2019, isbn = {978-0-262-03561-3}}"));
+    assert_eq!(code, 0, "{v}");
+    let (r, _) = e.refused(&["0262035618"]);
+    assert_eq!(r["existing"], json!({"key": "doe2019art", "path": "refs/doe2019art", "rule": "isbn"}));
+
+    // Several inputs: each reported, one failure doesn't stop the rest, the exit says so.
+    e.can("resolve/doi/10.5555/fresh.bib", b"@article{k, author = {Fresh, Fiona}, title = {Fresh results}, year = {2024}}");
+    let (v, code) = e.json(&["add", "10.1038/nature14539", "10.5555/fresh", "not-an-identifier"], None);
+    assert_eq!(code, 1);
+    let st: Vec<&str> = v["results"].as_array().unwrap().iter().map(|r| r["status"].as_str().unwrap()).collect();
+    assert_eq!(st, ["duplicate", "added", "failed"]);
+    assert_eq!((v["added"].as_u64(), v["failed"].as_u64()), (Some(1), Some(2)));
+    assert_eq!(v["results"][2]["error"]["code"], "invalid_argument");
+}
+
+#[test]
+fn same_title_author_and_year_is_only_a_hint() {
+    let e = env("hint");
+    let (v, _) = e.json(&["add", "-"], Some(b"@article{a, author = {M\\\"uller, J.}, title = {On Graphs: A Study}, year = 2020}"));
+    let first = v["results"][0]["key"].as_str().unwrap().to_string();
+    let (v, code) = e.json(&["add", "-"], Some("@inproceedings{b, author = {Müller, Jörg}, title = {On graphs -- a study}, booktitle = {X}, year = {2020}}".as_bytes()));
+    assert_eq!(code, 0);
+    let r = &v["results"][0];
+    assert_eq!(r["status"], "added");
+    assert_eq!(r["possible_duplicates"], json!([first]));
+    assert_ne!(r["key"].as_str().unwrap(), first);
+    // Another year: no hint.
+    let (v, _) = e.json(&["add", "-"], Some(b"@article{c, author = {Muller, J.}, title = {On Graphs: A Study}, year = 2021}"));
+    assert!(v["results"][0].get("possible_duplicates").is_none());
+}
+
+#[test]
+fn another_arxiv_version_asks_through_options() {
+    let e = env("version");
+    let parent = e.p.parent().unwrap().to_path_buf();
+    let v1 = std::fs::read(paper(&parent, "v1.pdf", &["Version one"])).unwrap();
+    let v2 = std::fs::read(paper(&parent, "v2.pdf", &["Version two"])).unwrap();
+    let v3 = std::fs::read(paper(&parent, "v3.pdf", &["Version three"])).unwrap();
+    e.can("resolve/arxiv/2010.11929.bib", VIT_BIB.as_bytes());
+    e.can("download/arxiv.org/pdf/2010.11929v1", &v1);
+    e.can("download/arxiv.org/pdf/2010.11929v2", &v2);
+    e.can("download/arxiv.org/pdf/2010.11929v3", &v3);
+    let r = e.added(&["2010.11929v1"]);
+    assert_eq!(r["attachment"]["url"], "https://arxiv.org/pdf/2010.11929v1");
+    let key = "dosovitskiy2020image";
+    let dir = format!("refs/{key}");
+
+    // v2: neither a duplicate nor a new item, but a question with two answers.
+    let before = snapshot(&e.p);
+    let (r, code) = e.refused(&["2010.11929v2"]);
+    assert_eq!((r["status"].as_str(), r["error"]["code"].as_str(), code), (Some("other_version"), Some("other_version"), 1));
+    assert_eq!(r["existing"], json!({"key": key, "path": dir, "rule": "arxiv", "have": 1, "new": 2}));
+    let hint = r["error"]["hint"].as_str().unwrap();
+    assert!(hint.contains("--new-version replace") && hint.contains("--new-version attach"), "{hint}");
+    assert_eq!(snapshot(&e.p), before);
+
+    // attach: beside the first, both in the lock.
+    let r = e.added(&["2010.11929v2", "--new-version", "attach"]);
+    assert_eq!((r["status"].as_str(), r["key"].as_str()), (Some("attached"), Some(key)));
+    assert_eq!(std::fs::read(e.p.join(&dir).join(format!("{key}-v2.pdf"))).unwrap(), v2);
+    assert_eq!(std::fs::read(e.p.join(&dir).join(format!("{key}.pdf"))).unwrap(), v1);
+    let lock = e.read(&format!("{dir}/lock.toml"));
+    assert!(lock.contains(&format!("name = \"{key}-v2.pdf\"\nhash = \"{}\"\nurl = \"https://arxiv.org/pdf/2010.11929v2\"", hash(&v2))), "{lock}");
+
+    // replace: the main PDF and its lock entry become v3's.
+    let r = e.added(&["2010.11929v3", "--new-version", "replace"]);
+    assert_eq!(r["status"], "replaced");
+    assert_eq!(std::fs::read(e.p.join(&dir).join(format!("{key}.pdf"))).unwrap(), v3);
+    let lock = e.read(&format!("{dir}/lock.toml"));
+    assert!(lock.contains(&format!("[[file]]\nname = \"{key}.pdf\"\nhash = \"{}\"\nurl = \"https://arxiv.org/pdf/2010.11929v3\"\n", hash(&v3))), "{lock}");
+    assert_eq!(e.files(&dir), [format!("{key}-v2.pdf"), format!("{key}.pdf"), "lock.toml".into(), "metadata.toml".into(), "ref.bib".into()]);
+    let (check, code) = e.json(&["check"], None);
+    assert_eq!(code, 0, "{check}");
+}
+
+#[test]
+fn fetch_restores_missing_files_and_refuses_wrong_bytes() {
+    let e = env("fetch");
+    let pdf = std::fs::read(paper(e.p.parent().unwrap(), "vit.pdf", &["Fetched back"])).unwrap();
+    e.can("resolve/arxiv/2010.11929.bib", VIT_BIB.as_bytes());
+    e.can("download/arxiv.org/pdf/2010.11929v2", &pdf);
+    e.added(&["2010.11929v2"]);
+    let file = e.p.join("refs/dosovitskiy2020image/dosovitskiy2020image.pdf");
+    let (v, code) = e.json(&["fetch"], None);
+    assert_eq!((code, v["files"].as_array().unwrap().len()), (0, 0));
+
+    std::fs::remove_file(&file).unwrap();
+    let before = snapshot(&e.p);
+    let (v, code) = e.json(&["fetch", "--dry-run"], None);
+    assert_eq!((code, v["files"][0]["status"].as_str()), (0, Some("would_fetch")));
+    assert_eq!(snapshot(&e.p), before);
+    let (v, code) = e.json(&["fetch", "dosovitskiy2020image"], None);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["files"][0]["status"], "fetched");
+    assert_eq!(std::fs::read(&file).unwrap(), pdf);
+
+    // The server now gives other bytes: an error, and nothing kept.
+    std::fs::remove_file(&file).unwrap();
+    e.can("download/arxiv.org/pdf/2010.11929v2", b"%PDF-1.7 something else");
+    let before = snapshot(&e.p);
+    let (v, code) = e.json(&["fetch"], None);
+    assert_eq!((code, v["files"][0]["error"]["code"].as_str()), (1, Some("hash_mismatch")));
+    assert_eq!(snapshot(&e.p), before);
+
+    // A file that failed to download at ingest: fetched later, its hash then written.
+    e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());
+    e.added(&["1706.03762"]);
+    e.can("download/arxiv.org/pdf/1706.03762", &pdf);
+    let (v, _) = e.json(&["fetch", "vaswani2017attention"], None);
+    assert_eq!(v["files"][0]["hash_recorded"], true);
+    assert!(e.read("refs/vaswani2017attention/lock.toml").contains(&hash(&pdf)));
+    assert_eq!(e.run(&["fetch", "nosuchkey"], None).status.code(), Some(2));
+}
+
+#[test]
+fn dry_run_writes_nothing() {
+    let e = env("dry");
+    let src = paper(e.p.parent().unwrap(), "paper.pdf", &["Attention Is All You Need"]);
+    e.can("recognize/paper.pdf.json", br#"{"arxiv":"1706.03762"}"#);
+    e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());
+    e.can("download/arxiv.org/pdf/1706.03762", &std::fs::read(&src).unwrap());
+    put(&e.p, "refs/existing2020x", &[("ref.bib", "@article{existing2020x, title = {X}}\n")]);
+    let before = snapshot(&e.p);
+    let (v, code) = e.json(&["add", src.to_str().unwrap(), "1706.03762", "--dry-run", "--collection", "new/sub"], None);
+    assert_eq!(code, 1, "{v}");
+    assert_eq!(v["dry_run"], true);
+    let r = &v["results"][0];
+    assert_eq!((r["status"].as_str(), r["key"].as_str(), r["path"].as_str()), (Some("added"), Some("vaswani2017attention"), Some("refs/new/sub/vaswani2017attention")));
+    // The second sees the first, as it would have been.
+    assert_eq!(v["results"][1]["status"], "duplicate");
+    assert_eq!(snapshot(&e.p), before);
+    assert!(!e.p.join("refs/new").exists());
+    // Looked up, but nothing downloaded.
+    assert!(e.calls().iter().all(|c| c["call"] != "download"));
+}

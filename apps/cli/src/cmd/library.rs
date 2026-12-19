@@ -53,6 +53,10 @@ pub enum LibCommand {
     Bib(BibArgs),
     /// Rename an item's citation key: its folder, the files named after it, the BibTeX key, lock.toml and the annotations' file names, together.
     Rename(RenameArgs),
+    /// Add papers: PDFs (recognised and resolved online), DOIs, arXiv ids, ISBNs, URLs of PDFs, BibTeX. A paper the project has already is reported, not added again.
+    Add(crate::cmd::library_ingest::AddArgs),
+    /// Download the files lock.toml lists that aren't on disk, and check their hashes.
+    Fetch(crate::cmd::library_ingest::FetchArgs),
     /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
     #[command(hide = true)]
     Diag(DiagArgs),
@@ -160,7 +164,7 @@ pub enum DiagCommand {
 
 /// The library's errors as the CLI's: exit 2 for what the arguments got wrong, 3 for I/O, 4
 /// for project files that don't read.
-fn fail(e: reader_library::Error) -> Fail {
+pub(crate) fn fail(e: reader_library::Error) -> Fail {
     let exit = match e.code {
         "io" => 3,
         "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" => 4,
@@ -192,7 +196,7 @@ fn registry() -> Result<Registry, Fail> {
     Registry::load(&p).map_err(fail)
 }
 
-fn project(at: &ProjectArgs) -> Result<Project, Fail> {
+pub(crate) fn project(at: &ProjectArgs) -> Result<Project, Fail> {
     if let Some(p) = &at.project {
         return Project::open(p, brand::PROJECT_FILE).map_err(fail);
     }
@@ -216,7 +220,7 @@ pub struct ProjectDoc {
     name: String,
 }
 
-fn project_doc(p: &Project) -> ProjectDoc {
+pub(crate) fn project_doc(p: &Project) -> ProjectDoc {
     ProjectDoc { root: path_str(&p.root), name: p.display_name() }
 }
 
@@ -254,6 +258,9 @@ pub struct ItemSummary {
     venue: Option<String>,
     tags: Vec<String>,
     added: Option<String>,
+    /// Ingest left it to be completed (metadata.toml's `incomplete`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    incomplete: bool,
     /// Attachments on disk.
     attachments: usize,
     annotations: usize,
@@ -276,6 +283,7 @@ fn summary(i: &Item) -> ItemSummary {
         venue: e.and_then(Entry::venue),
         tags: i.tags.clone(),
         added: i.added.clone(),
+        incomplete: i.incomplete,
         attachments: i.attachments().iter().filter(|a| a.on_disk).count(),
         annotations: i.annotation_count,
         unreadable: i.errors.iter().map(|e| e.file.clone()).collect(),
@@ -308,6 +316,8 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Check(x) => check_cmd(x, &a.at, g),
         LibCommand::Bib(x) => bib(x, &a.at, g),
         LibCommand::Rename(x) => rename_cmd(x, &a.at, g),
+        LibCommand::Add(x) => crate::cmd::library_ingest::add(x, &a.at, g),
+        LibCommand::Fetch(x) => crate::cmd::library_ingest::fetch(x, &a.at, g),
         LibCommand::Diag(x) => diag(x, &a.at, g),
     }
 }
@@ -572,6 +582,8 @@ pub struct LibShowDoc {
     /// metadata.toml's tracked asset patterns.
     track: Vec<String>,
     added: Option<String>,
+    /// Ingest left it to be completed (metadata.toml's `incomplete`).
+    incomplete: bool,
     attachments: Vec<AttachmentDoc>,
     assets: Vec<AssetDoc>,
     annotations: AnnotationCount,
@@ -609,6 +621,7 @@ fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         tags: i.tags.clone(),
         track: i.track.clone(),
         added: i.added.clone(),
+        incomplete: i.incomplete,
         attachments: i.attachments().into_iter().map(|a| AttachmentDoc { path: path_str(&i.dir.join(&a.name)), name: a.name, primary: a.primary, on_disk: a.on_disk, locked: a.locked, hash: a.hash, url: a.url }).collect(),
         assets: i.assets().into_iter().map(|n| AssetDoc { tracked: tracks(&n), locked: locked.contains(&format!("{ASSETS_DIR}/{n}").as_str()), name: n }).collect(),
         annotations: AnnotationCount { count: i.annotation_count, unlocated: i.unlocated_count },
@@ -634,6 +647,7 @@ fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     field("collection", Some(doc.collection.clone()));
     field("tags", Some(doc.tags.join(", ")));
     field("added", doc.added.clone());
+    field("incomplete", doc.incomplete.then(|| "yes: ingest couldn't fetch its bibliographic data".to_string()));
     for a in &doc.attachments {
         field("attachment", Some(format!("{}{}{}", a.name, if a.on_disk { "" } else { " (not on disk)" }, if a.locked { "" } else { " (not in lock.toml)" })));
     }

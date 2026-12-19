@@ -196,7 +196,7 @@ pub enum Command {
     /// EXPERIMENTAL: remove text, image pixels and annotations under areas or search matches, verified by re-extracting.
     Redact(cmd::redact::RedactArgs),
     // Library
-    /// The reference library: make a project, list, show, search and check its items, write its BibTeX, rename a citation key.
+    /// The reference library: make a project, add papers, list, show, search and check its items, fetch their files, write its BibTeX, rename a citation key.
     Lib(cmd::library::LibArgs),
     // Agent
     /// Every command with its flags and output schemas, for tool discovery.

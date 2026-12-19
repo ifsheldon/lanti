@@ -2800,6 +2800,7 @@ dependencies = [
 name = "reader-cli"
 version = "1.1.2"
 dependencies = [
+ "blake3",
  "clap",
  "flate2",
  "glob",
@@ -2811,6 +2812,7 @@ dependencies = [
  "reader-export",
  "reader-js",
  "reader-library",
+ "reader-library-pdf",
  "reader-log",
  "reader-mcp",
  "reader-ops",

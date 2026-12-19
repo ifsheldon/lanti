@@ -45,13 +45,13 @@ fn err_in(cwd: &Path, root: &Path, args: &[&str]) -> (String, i32) {
 }
 
 /// A fresh folder for a test: (project dir, registry root). The project isn't made.
-fn dirs(name: &str) -> (PathBuf, PathBuf) {
+pub(crate) fn dirs(name: &str) -> (PathBuf, PathBuf) {
     let d = tmp(&format!("lib-{name}"));
     (d.join("proj"), d.join("root"))
 }
 
 /// A project made by `lib init`.
-fn project(name: &str) -> (PathBuf, PathBuf) {
+pub(crate) fn project(name: &str) -> (PathBuf, PathBuf) {
     let (p, root) = dirs(name);
     let parent = p.parent().unwrap().to_path_buf();
     ok_in(&parent, &root, &["init", p.to_str().unwrap()]);
@@ -59,7 +59,7 @@ fn project(name: &str) -> (PathBuf, PathBuf) {
 }
 
 /// Write `files` (name, text) into `rel` under `dir`, making folders.
-fn put(dir: &Path, rel: &str, files: &[(&str, &str)]) -> PathBuf {
+pub(crate) fn put(dir: &Path, rel: &str, files: &[(&str, &str)]) -> PathBuf {
     let d = dir.join(rel);
     std::fs::create_dir_all(&d).unwrap();
     for (name, text) in files {
@@ -75,7 +75,7 @@ fn bib(key: &str, fields: &str) -> String {
 }
 
 /// Every file under `dir` with its bytes.
-fn snapshot(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+pub(crate) fn snapshot(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     fn walk(base: &Path, d: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
         for e in std::fs::read_dir(d).unwrap().flatten() {
             let p = e.path();

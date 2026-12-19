@@ -96,7 +96,7 @@ pub const META: &[CmdMeta] = &[
     m("print", "render", true, false, &["write"]),
     m("scan", "transform", true, true, &["scan-event", "scan-devices", "scan-status"]),
     CmdMeta { name: "redact", category: "transform", writes: true, streams: false, experimental: true, outputs: &["write"] },
-    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename"]),
+    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch"]),
     m("commands", "agent", false, false, &["commands"]),
     m("schema", "agent", false, false, &[]),
     m("batch", "agent", false, true, &["batch"]),
@@ -185,6 +185,8 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-check" => schema_for!(cmd::library::LibCheckDoc),
         "lib-bib" => schema_for!(cmd::library::LibBibDoc),
         "lib-rename" => schema_for!(cmd::library::LibRenameDoc),
+        "lib-add" => schema_for!(cmd::library_ingest::LibAddDoc),
+        "lib-fetch" => schema_for!(cmd::library_ingest::LibFetchDoc),
         _ => return None,
     })
 }
@@ -192,7 +194,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
     "info", "standards", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
-    "textdiff", "write", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "batch", "commands", "error",
+    "textdiff", "write", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "batch", "commands", "error",
 ];
 
 /// `reader.error/1`, on stderr.
