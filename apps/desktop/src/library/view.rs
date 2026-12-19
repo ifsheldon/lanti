@@ -308,11 +308,13 @@ fn failed(path: &std::path::Path, why: &str, k: &Kit) -> El {
         .key("library-failed")
         .w_full()
         .grow(1.0)
+        .fill(c.layer_01)
         .center()
         .gap(8.0)
         .px(24.0)
         .child(text(t::library_couldnt_open_project().to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(c.text_strong).wrap().align(Align::Center).max_w(PARAGRAPH_W))
         .child(text(why.to_string()).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(PARAGRAPH_W))
-        .child(text(path.display().to_string()).font(k.ty.mono).color(c.text_muted).wrap().align(Align::Center).max_w(PARAGRAPH_W).selectable(true))
+        // The path, unless the error already says it.
+        .children((!why.contains(&*path.to_string_lossy())).then(|| text(path.display().to_string()).font(k.ty.mono).color(c.text_muted).wrap_anywhere().align(Align::Center).max_w(PARAGRAPH_W).selectable(true)))
         .child(choose.mt(8.0))
 }
