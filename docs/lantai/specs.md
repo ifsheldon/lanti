@@ -218,6 +218,17 @@ vaswani2017attention/
 - 调用方式：一次一问的进程。命令行或应用启动 `bun`，从标准输入给标识符，从标准输出拿回 BibTeX。不常驻，不开端口。
 - 库里对“凭标识符取书目信息”只定义一个接口，bun 进程是这个接口背后的一种实现。库的其他部分和界面不知道后面是进程、是 TypeScript、还是别的。
   - 理由：这个实现是原型阶段的权宜之计，之后要能换掉而不动别处。
+- 后端在 `backend/`，从 Zotero 拿来的文件原样放在 `backend/vendor/zotero/`，来源和提交号写在那里的 `SOURCE` 里。
+- 请求和回复各是一个 JSON 对象：
+  - 请求：`{"v":1,"lookup":{"doi":"…"}}`，`lookup` 里是 `doi`、`arxiv`、`isbn` 三者之一。前缀（`doi:`、`https://doi.org/`、`arXiv:`、`ISBN:`）和 ISBN 里的连字符都接受。
+  - 成功：`{"v":1,"ok":true,"bibtex":"…","item":{…}}`。`bibtex` 里正好一条，`item` 是 Zotero 的条目 JSON。
+  - 失败：`{"v":1,"ok":false,"error":"…","message":"…"}`，`error` 是 `not-found`、`network`、`bad-request`、`internal` 之一。
+  - 退出码：写出了回复就是 0（包括没找到和网络错误）；请求格式不对是 2；崩溃是 1。
+  - 每个 HTTP 请求最多等 10 秒，整个请求最多 20 秒，超时算 `network`。
+- 同一个标识符两次取回的结果字节相同：不带取回的时间（BibTeX 的 `urldate`）。
+  - 理由：否则之后比对“有没有更新”时每次都不一样。
+- 后端给的引用键不用，入库时按第 4.1 节自己生成。
+- 各标识符走的来源：DOI 走 doi.org 的内容协商（Crossref、DataCite）；arXiv 走 arXiv 的接口，有正式发表的 DOI 时再补期刊信息；ISBN 先查美国国会图书馆，再查 K10plus。
 
 ### 7.1 入库的途径
 
