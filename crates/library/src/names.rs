@@ -1,0 +1,159 @@
+//! Author and editor lists: `and`-separated names, each "Family, Given", "von Family, Jr,
+//! Given" or "Given von Family"; a name wholly in braces is an organisation, kept whole; a
+//! Chinese name written without a space ("张三") is split after its surname (two characters
+//! for the compound surnames).
+
+use crate::latex;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Person {
+    pub given: String,
+    /// Particles before the family name: "van", "de la".
+    pub von: String,
+    pub family: String,
+    /// "Jr", "III".
+    pub suffix: String,
+}
+
+/// Surnames of two characters; any other Chinese name's surname is its first character.
+const COMPOUND_SURNAMES: &[&str] = &[
+    "欧阳", "司马", "上官", "诸葛", "东方", "皇甫", "尉迟", "公孙", "慕容", "长孙", "宇文", "司徒", "夏侯", "令狐", "端木", "万俟", "单于", "澹台", "公冶", "轩辕", "呼延", "南宫", "闻人", "东郭", "西门", "百里", "钟离", "宗政", "濮阳", "太史", "申屠", "歐陽", "司馬", "諸葛", "東方", "長孫", "夏侯",
+];
+
+pub fn is_han(c: char) -> bool {
+    matches!(c as u32, 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x2EBEF | 0x30000..=0x323AF | 0x3007)
+}
+
+impl Person {
+    /// How it reads: "Ashish Vaswani", "Ludwig van Beethoven", "张三".
+    pub fn display(&self) -> String {
+        if self.family.chars().next().is_some_and(is_han) && self.given.chars().all(|c| is_han(c) || c.is_whitespace()) {
+            return format!("{}{}", self.family, self.given);
+        }
+        let mut s = String::new();
+        for part in [&self.given, &self.von, &self.family] {
+            if !part.is_empty() {
+                if !s.is_empty() {
+                    s.push(' ');
+                }
+                s.push_str(part);
+            }
+        }
+        if !self.suffix.is_empty() {
+            s.push_str(", ");
+            s.push_str(&self.suffix);
+        }
+        s
+    }
+
+    /// Everything search should match: the display name and "Family, Given".
+    pub fn search_text(&self) -> String {
+        format!("{} {}, {}", self.display(), self.family, self.given)
+    }
+}
+
+/// Split `s` at depth-0 occurrences of what `is_sep` accepts (as whole words for `and`).
+fn split_depth0(s: &str, mut at: impl FnMut(&str, usize) -> Option<usize>) -> Vec<String> {
+    let b = s.as_bytes();
+    let (mut out, mut depth, mut start, mut i) = (Vec::new(), 0i32, 0, 0);
+    while i < b.len() {
+        match b[i] {
+            b'{' => depth += 1,
+            b'}' => depth -= 1,
+            _ if depth == 0 => {
+                if let Some(len) = at(s, i) {
+                    out.push(s[start..i].to_string());
+                    i += len;
+                    start = i;
+                    continue;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.push(s[start..].to_string());
+    out
+}
+
+/// The names of an `author` or `editor` value (LaTeX, as in the file). "and others" is dropped.
+pub fn parse(latex_text: &str) -> Vec<Person> {
+    let names = split_depth0(latex_text, |s, i| {
+        let b = s.as_bytes();
+        // " and " with any white space around, any case.
+        if !b[i].is_ascii_whitespace() {
+            return None;
+        }
+        let rest = &s[i..];
+        let trimmed = rest.trim_start();
+        let lead = rest.len() - trimmed.len();
+        if trimmed.len() > 3 && trimmed[..3].eq_ignore_ascii_case("and") && trimmed.as_bytes()[3].is_ascii_whitespace() {
+            Some(lead + 3)
+        } else {
+            None
+        }
+    });
+    names.iter().map(|n| n.trim()).filter(|n| !n.is_empty() && !n.eq_ignore_ascii_case("others")).map(person).collect()
+}
+
+/// Whether a name word starts lowercase (a "von" particle), looking past braces' contents.
+fn is_lower_word(w: &str) -> bool {
+    if w.starts_with('{') {
+        return false;
+    }
+    w.chars().find(|c| c.is_alphabetic()).is_some_and(|c| c.is_lowercase())
+}
+
+fn words(s: &str) -> Vec<String> {
+    split_depth0(s, |s, i| matches!(s.as_bytes()[i], b' ' | b'\t' | b'\n' | b'\r' | b'~').then_some(1)).into_iter().filter(|w| !w.is_empty()).collect()
+}
+
+fn join_clean(ws: &[String]) -> String {
+    latex::clean(&ws.join(" "))
+}
+
+/// Split "von Last" words: leading lowercase words are the particles (never all of them).
+fn von_last(ws: &[String]) -> (String, String) {
+    let n = ws.iter().take(ws.len().saturating_sub(1)).take_while(|w| is_lower_word(w)).count();
+    (join_clean(&ws[..n]), join_clean(&ws[n..]))
+}
+
+fn person(name: &str) -> Person {
+    let sections: Vec<String> = split_depth0(name, |s, i| (s.as_bytes()[i] == b',').then_some(1)).into_iter().map(|s| s.trim().to_string()).collect();
+    match sections.len() {
+        1 => {
+            let ws = words(name);
+            if ws.len() == 1 {
+                let w = &ws[0];
+                if w.starts_with('{') && w.ends_with('}') {
+                    // An organisation: "{World Health Organization}".
+                    return Person { family: latex::clean(w), ..Person::default() };
+                }
+                let clean = latex::clean(w);
+                if clean.chars().count() >= 2 && clean.chars().all(is_han) {
+                    let sur = COMPOUND_SURNAMES.iter().find(|s| clean.starts_with(**s) && clean.chars().count() > 2).map_or_else(|| clean.chars().next().map(String::from).unwrap_or_default(), |s| s.to_string());
+                    return Person { given: clean[sur.len()..].to_string(), family: sur, ..Person::default() };
+                }
+                return Person { family: clean, ..Person::default() };
+            }
+            // "Given von Last": von runs from the first lowercase word to the last one before the
+            // final word.
+            let last = ws.len() - 1;
+            match ws[..last].iter().position(|w| is_lower_word(w)) {
+                Some(first_von) => {
+                    let last_von = (first_von..last).rev().find(|&k| is_lower_word(&ws[k])).unwrap_or(first_von);
+                    Person { given: join_clean(&ws[..first_von]), von: join_clean(&ws[first_von..=last_von]), family: join_clean(&ws[last_von + 1..]), suffix: String::new() }
+                }
+                None => Person { given: join_clean(&ws[..last]), family: join_clean(&ws[last..]), ..Person::default() },
+            }
+        }
+        2 => {
+            let (von, family) = von_last(&words(&sections[0]));
+            Person { given: latex::clean(&sections[1]), von, family, suffix: String::new() }
+        }
+        _ => {
+            let (von, family) = von_last(&words(&sections[0]));
+            Person { given: latex::clean(&sections[2..].join(", ")), von, family, suffix: latex::clean(&sections[1]) }
+        }
+    }
+}

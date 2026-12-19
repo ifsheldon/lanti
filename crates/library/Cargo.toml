@@ -1,0 +1,22 @@
+[package]
+name = "reader-library"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The reference library: projects, collections and items on disk, their files, citation keys, checks and renames. No UI, no network."
+
+[dependencies]
+# metadata.toml, lock.toml, the project marker and the project registry: edits keep the
+# person's comments, order and keys this version doesn't know.
+toml_edit = "0.25"
+# Tracked asset patterns in metadata.toml.
+regex = "1"
+# Folding diacritics (Müller -> muller) for citation keys and search.
+unicode-normalization = "0.1"
+# Content hashes in lock.toml, the hash the OCR cache already uses (reader-core's store);
+# `pure` as there: no C or assembly to build for the phones.
+blake3 = { version = "1", default-features = false, features = ["std", "pure"] }
+# Chinese authors and titles in citation keys. MIT, pure Rust, no dependencies; `plain` alone
+# keeps only the toneless readings (the whole Unicode Han table, as compact indices).
+pinyin = { version = "0.11", default-features = false, features = ["plain"] }

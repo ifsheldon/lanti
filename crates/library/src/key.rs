@@ -1,0 +1,276 @@
+//! Citation keys (spec 4.1): the first author's family name, the year, and the title's first
+//! content word, lowercase ASCII letters and digits: `vaswani2017attention`. Chinese names and
+//! titles go through pinyin (a title's first two characters, without word segmentation;
+//! surnames by their surname reading: 曾 zeng, 单 shan, 解 xie); diacritics fold (Müller →
+//! muller). No year: left out. No author (nor editor): the title's first two content words, then
+//! the year. Nothing usable: the file name. A key taken in the project gets `a`, `b`, … .
+
+use crate::bibtex::Entry;
+use crate::names::is_han;
+use pinyin::ToPinyin;
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
+
+/// Words skipped when looking for a title's first content word (a fixed list: changing it
+/// changes the keys new items get).
+pub const STOP_WORDS: &[&str] = &["a", "an", "the", "and", "or", "nor", "but", "of", "on", "in", "into", "onto", "to", "for", "with", "without", "within", "at", "by", "from", "via", "towards", "toward", "upon", "over", "under", "about", "as", "is", "are"];
+
+/// Surname readings where the common reading of the character differs.
+const SURNAME_READINGS: &[(&str, &str)] = &[
+    ("万俟", "moqi"),
+    ("尉迟", "yuchi"),
+    ("单于", "chanyu"),
+    ("长孙", "zhangsun"),
+    ("曾", "zeng"),
+    ("单", "shan"),
+    ("解", "xie"),
+    ("仇", "qiu"),
+    ("朴", "piao"),
+    ("区", "ou"),
+    ("查", "zha"),
+    ("盖", "ge"),
+    ("缪", "miao"),
+    ("翟", "zhai"),
+    ("乐", "yue"),
+    ("召", "shao"),
+    ("覃", "qin"),
+    ("秘", "bi"),
+    ("种", "chong"),
+    ("员", "yun"),
+    ("华", "hua"),
+    ("任", "ren"),
+    ("沈", "shen"),
+    ("柏", "bai"),
+    ("薄", "bo"),
+    ("卜", "bu"),
+    ("长", "chang"),
+    ("重", "chong"),
+    ("都", "du"),
+    ("句", "gou"),
+    ("过", "guo"),
+    ("黑", "he"),
+    ("角", "jue"),
+    ("隗", "wei"),
+    ("繁", "po"),
+    ("宓", "fu"),
+    ("牟", "mou"),
+    ("粘", "nian"),
+    ("乜", "nie"),
+    ("祭", "zhai"),
+    ("折", "she"),
+    ("叶", "ye"),
+    ("藏", "zang"),
+    ("阚", "kan"),
+];
+
+/// A key people and BibTeX can both use as a folder name: ASCII letters, digits, `_`, `-` and
+/// `.`, starting with a letter or digit, not ending with `.` (Windows drops it), at most 128.
+pub fn is_valid(key: &str) -> bool {
+    let b = key.as_bytes();
+    !b.is_empty() && b.len() <= 128 && b[0].is_ascii_alphanumeric() && !key.ends_with('.') && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
+}
+
+/// Keys are compared without case: macOS and Windows folders are, so `Smith2020` and
+/// `smith2020` can't both exist there.
+pub fn same(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+}
+
+fn fold_char(c: char, out: &mut String) {
+    match c {
+        'ß' => out.push_str("ss"),
+        'æ' | 'Æ' => out.push_str("ae"),
+        'œ' | 'Œ' => out.push_str("oe"),
+        'ø' | 'Ø' => out.push('o'),
+        'ł' | 'Ł' => out.push('l'),
+        'đ' | 'Đ' | 'ð' | 'Ð' => out.push('d'),
+        'þ' | 'Þ' => out.push_str("th"),
+        'ı' => out.push('i'),
+        'ŋ' | 'Ŋ' => out.push_str("ng"),
+        c => {
+            for d in c.to_lowercase() {
+                if d.is_ascii_alphanumeric() {
+                    out.push(d);
+                }
+            }
+        }
+    }
+}
+
+/// Lowercase ASCII letters and digits: diacritics folded, Chinese characters as pinyin, other
+/// scripts dropped.
+pub fn fold_ascii(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.nfd() {
+        if is_combining_mark(c) {
+            continue;
+        }
+        if is_han(c) {
+            out.push_str(&han_pinyin(c));
+        } else {
+            fold_char(c, &mut out);
+        }
+    }
+    out
+}
+
+/// Lowercase, without diacritics, other scripts kept: what search compares.
+pub fn fold_search(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.nfd() {
+        if is_combining_mark(c) {
+            continue;
+        }
+        match c {
+            'ß' => out.push_str("ss"),
+            'æ' | 'Æ' => out.push_str("ae"),
+            'œ' | 'Œ' => out.push_str("oe"),
+            'ø' | 'Ø' => out.push('o'),
+            'ł' | 'Ł' => out.push('l'),
+            'đ' | 'Đ' => out.push('d'),
+            'ı' => out.push('i'),
+            c => out.extend(c.to_lowercase()),
+        }
+    }
+    out
+}
+
+fn han_pinyin(c: char) -> String {
+    c.to_pinyin().map(|p| fold_plain(p.plain())).unwrap_or_default()
+}
+
+/// The crate's plain readings write ü as ü (lü): fold it as everything else.
+fn fold_plain(p: &str) -> String {
+    p.chars().map(|c| if c == 'ü' { 'u' } else { c }).collect()
+}
+
+/// A Chinese surname in pinyin, by its surname reading.
+fn surname_pinyin(family: &str) -> String {
+    if let Some((_, r)) = SURNAME_READINGS.iter().find(|(s, _)| *s == family) {
+        return r.to_string();
+    }
+    let mut out = String::new();
+    for c in family.chars() {
+        let mut b = [0; 4];
+        match SURNAME_READINGS.iter().find(|(s, _)| *s == c.encode_utf8(&mut b)) {
+            Some((_, r)) => out.push_str(r),
+            None if is_han(c) => out.push_str(&han_pinyin(c)),
+            None => fold_char(c, &mut out),
+        }
+    }
+    out
+}
+
+/// A title's words for keys: Latin words folded (apostrophes inside a word dropped), a run of
+/// Chinese characters as two-character words in pinyin. `true` marks the Chinese ones, which
+/// the stop-word list doesn't apply to.
+fn title_words(title: &str) -> Vec<(String, bool)> {
+    let mut out = Vec::new();
+    let mut word = String::new();
+    let mut han: Vec<char> = Vec::new();
+    let flush_han = |han: &mut Vec<char>, out: &mut Vec<(String, bool)>| {
+        for pair in han.chunks(2) {
+            let w: String = pair.iter().map(|&c| han_pinyin(c)).collect();
+            if !w.is_empty() {
+                out.push((w, true));
+            }
+        }
+        han.clear();
+    };
+    let flush_word = |word: &mut String, out: &mut Vec<(String, bool)>| {
+        let w = fold_ascii(word);
+        if !w.is_empty() {
+            out.push((w, false));
+        }
+        word.clear();
+    };
+    for c in title.chars() {
+        if is_han(c) {
+            flush_word(&mut word, &mut out);
+            han.push(c);
+        } else if c.is_alphanumeric() {
+            flush_han(&mut han, &mut out);
+            word.push(c);
+        } else if matches!(c, '\'' | '’') && !word.is_empty() {
+        } else {
+            flush_han(&mut han, &mut out);
+            flush_word(&mut word, &mut out);
+        }
+    }
+    flush_han(&mut han, &mut out);
+    flush_word(&mut word, &mut out);
+    out
+}
+
+fn content_words(title: &str) -> Vec<String> {
+    title_words(title).into_iter().filter(|(w, han)| *han || !STOP_WORDS.contains(&w.as_str())).map(|(w, _)| w).collect()
+}
+
+/// A key from a file name: its stem folded (`Attention Is All You Need.pdf` →
+/// `attentionisallyouneed`), at most 64 characters, `item` when nothing is left.
+pub fn from_file_name(name: &str) -> String {
+    let stem = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let stem = match stem.rfind('.') {
+        Some(i) if i > 0 => &stem[..i],
+        _ => stem,
+    };
+    let mut k = fold_ascii(stem);
+    k.truncate(64);
+    if k.is_empty() { "item".to_string() } else { k }
+}
+
+/// The key an entry would get, before collisions; `file_name` (the attachment's original name)
+/// is the last resort.
+pub fn base(entry: Option<&Entry>, file_name: Option<&str>) -> String {
+    if let Some(e) = entry {
+        let people = {
+            let a = e.authors();
+            if a.is_empty() { e.editors() } else { a }
+        };
+        let family = people.first().map(|p| if p.family.chars().any(is_han) { surname_pinyin(&p.family) } else { fold_ascii(&p.family) }).unwrap_or_default();
+        let year = e.year().unwrap_or_default();
+        let words = e.title().map(|t| content_words(&t)).unwrap_or_default();
+        let key = if !family.is_empty() {
+            format!("{family}{year}{}", words.first().map(String::as_str).unwrap_or(""))
+        } else if !words.is_empty() {
+            format!("{}{year}", words.iter().take(2).cloned().collect::<String>())
+        } else {
+            String::new()
+        };
+        // A year alone names nothing.
+        if !key.is_empty() && key != year {
+            return key;
+        }
+    }
+    from_file_name(file_name.unwrap_or(""))
+}
+
+/// `base` itself when free, else `base` + `a`, `b`, … `z`, `aa`, `ab`, … : the first one
+/// `taken` says is free.
+pub fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
+    if !taken(base) {
+        return base.to_string();
+    }
+    for n in 0usize.. {
+        // Bijective base 26: 0 → a, 25 → z, 26 → aa.
+        let mut suffix = Vec::new();
+        let mut k = n + 1;
+        while k > 0 {
+            k -= 1;
+            suffix.push(b'a' + (k % 26) as u8);
+            k /= 26;
+        }
+        suffix.reverse();
+        let candidate = format!("{base}{}", String::from_utf8(suffix).unwrap_or_default());
+        if !taken(&candidate) {
+            return candidate;
+        }
+    }
+    unreachable!()
+}
+
+/// The key a new item gets: [`base`], made unique with [`with_suffix`]. `taken` answers for the
+/// whole project (every reference directory), without case.
+pub fn generate(entry: Option<&Entry>, file_name: Option<&str>, taken: impl Fn(&str) -> bool) -> String {
+    with_suffix(&base(entry, file_name), taken)
+}

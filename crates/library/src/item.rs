@@ -1,0 +1,316 @@
+//! One item: a folder holding `ref.bib`, named by its citation key (spec 4.1, 4.2).
+
+use crate::annotation::AnnotationFile;
+use crate::bibtex::Entry;
+use crate::fsio::{read_opt, write_atomic};
+use crate::lock::{Lock, LockEntry};
+use crate::metadata::Metadata;
+use crate::{Error, Result};
+use std::path::{Path, PathBuf};
+
+pub const BIB_FILE: &str = "ref.bib";
+pub const METADATA_FILE: &str = "metadata.toml";
+pub const LOCK_FILE: &str = "lock.toml";
+pub const ANNOTATION_FILE: &str = "annotation.jsonc";
+pub const ASSETS_DIR: &str = "assets";
+/// An attachment's OCR result sits beside it: `<attachment>.ocr.json`.
+pub const OCR_SUFFIX: &str = ".ocr.json";
+
+/// An item's own files: never attachments.
+pub fn is_item_file(name: &str) -> bool {
+    matches!(name, BIB_FILE | METADATA_FILE | LOCK_FILE | ANNOTATION_FILE) || name.ends_with(OCR_SUFFIX)
+}
+
+/// A file that wouldn't read: which, and why.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileError {
+    pub file: String,
+    pub message: String,
+}
+
+/// What a scanned library keeps of an item: what lists, search and the table need. Every
+/// edit reads the file it changes again from disk (`Metadata::parse`, `Lock::parse`,
+/// `AnnotationFile::parse`), so it starts from what is there now, and the annotations, which
+/// can run to thousands per item, stay out of memory until a document is opened. (Keeping the
+/// parsed files took 21.7 KB an item, 108 MB for 5000 items with five annotations each; this
+/// takes 5.9 KB, `lib list` measured.)
+#[derive(Clone, Debug)]
+pub struct Item {
+    /// The folder's name.
+    pub key: String,
+    pub dir: PathBuf,
+    /// The reference directory it is in, as the project names it (`refs`).
+    pub refs: String,
+    /// The collection folders between the reference directory and the item.
+    pub collection: Vec<String>,
+    /// `None` when `ref.bib` doesn't read (see `errors`).
+    pub bib: Option<Entry>,
+    /// From `metadata.toml`.
+    pub tags: Vec<String>,
+    pub track: Vec<String>,
+    pub added: Option<String>,
+    /// `lock.toml`'s entries.
+    pub lock: Vec<LockEntry>,
+    pub annotation_count: usize,
+    pub unlocated_count: usize,
+    /// Files at the top of the folder other than the item's own (`ref.bib`, `*.ocr.json`...),
+    /// sorted: the attachments on disk.
+    pub files: Vec<String>,
+    pub has_assets: bool,
+    /// Which of `metadata.toml`, `lock.toml` and `annotation.jsonc` are there.
+    pub has_metadata: bool,
+    pub has_lock: bool,
+    pub has_annotations: bool,
+    /// Files that are there but don't read; what they'd give is empty above.
+    pub errors: Vec<FileError>,
+}
+
+/// An attachment as `show` reports it: listed in `lock.toml`, on disk, or both.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Attachment {
+    pub name: String,
+    pub on_disk: bool,
+    pub locked: bool,
+    pub hash: Option<String>,
+    pub url: Option<String>,
+    /// `<key>.pdf`.
+    pub primary: bool,
+}
+
+impl Item {
+    /// Read one item's folder. Never fails: what doesn't read is in `errors`, so a scan shows
+    /// every item and `check` says what is wrong.
+    pub fn load(dir: &Path, refs: &str, collection: Vec<String>) -> Item {
+        let key = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let mut item = Item {
+            key,
+            dir: dir.to_path_buf(),
+            refs: refs.to_string(),
+            collection,
+            bib: None,
+            tags: Vec::new(),
+            track: Vec::new(),
+            added: None,
+            lock: Vec::new(),
+            annotation_count: 0,
+            unlocated_count: 0,
+            files: Vec::new(),
+            has_assets: false,
+            has_metadata: false,
+            has_lock: false,
+            has_annotations: false,
+            errors: Vec::new(),
+        };
+        let mut err = |file: &str, message: String| item.errors.push(FileError { file: file.to_string(), message });
+        let mut files = Vec::new();
+        let mut has_assets = false;
+        match std::fs::read_dir(dir) {
+            Ok(rd) => {
+                for e in rd.flatten() {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    if name.starts_with('.') {
+                        continue;
+                    }
+                    let is_dir = match e.file_type() {
+                        Ok(t) if t.is_symlink() => std::fs::metadata(e.path()).is_ok_and(|m| m.is_dir()),
+                        Ok(t) => t.is_dir(),
+                        Err(_) => false,
+                    };
+                    if is_dir {
+                        has_assets |= name == ASSETS_DIR;
+                    } else if !is_item_file(&name) {
+                        files.push(name);
+                    }
+                }
+            }
+            Err(e) => err(".", e.to_string()),
+        }
+        files.sort();
+        let read = |name: &str| read_opt(&dir.join(name)).map_err(|e| e.message);
+        let (mut bib, mut meta, mut lock, mut ann) = (None, None, None, None);
+        let (mut has_metadata, mut has_lock, mut has_annotations) = (false, false, false);
+        match read(BIB_FILE) {
+            Ok(Some(s)) => match Entry::parse_one(&s) {
+                Ok(e) => bib = Some(e),
+                Err(e) => err(BIB_FILE, e.to_string()),
+            },
+            Ok(None) => err(BIB_FILE, "missing".into()),
+            Err(e) => err(BIB_FILE, e),
+        }
+        match read(METADATA_FILE) {
+            Ok(Some(s)) => {
+                has_metadata = true;
+                match Metadata::parse(&s) {
+                    Ok(m) => meta = Some((m.tags(), m.track(), m.added())),
+                    Err(e) => err(METADATA_FILE, e),
+                }
+            }
+            Ok(None) => {}
+            Err(e) => err(METADATA_FILE, e),
+        }
+        match read(LOCK_FILE) {
+            Ok(Some(s)) => {
+                has_lock = true;
+                match Lock::parse(&s) {
+                    Ok(l) => lock = Some(l.entries()),
+                    Err(e) => err(LOCK_FILE, e),
+                }
+            }
+            Ok(None) => {}
+            Err(e) => err(LOCK_FILE, e),
+        }
+        match read(ANNOTATION_FILE) {
+            Ok(Some(s)) => {
+                has_annotations = true;
+                match AnnotationFile::parse(&s) {
+                    Ok(a) => ann = Some((a.annotations.len(), a.annotations.iter().filter(|a| a.unlocated()).count())),
+                    Err(e) => err(ANNOTATION_FILE, e),
+                }
+            }
+            Ok(None) => {}
+            Err(e) => err(ANNOTATION_FILE, e),
+        }
+        item.bib = bib;
+        if let Some((tags, track, added)) = meta {
+            (item.tags, item.track, item.added) = (tags, track, added);
+        }
+        item.lock = lock.unwrap_or_default();
+        (item.annotation_count, item.unlocated_count) = ann.unwrap_or((0, 0));
+        (item.has_metadata, item.has_lock, item.has_annotations) = (has_metadata, has_lock, has_annotations);
+        item.files = files;
+        item.has_assets = has_assets;
+        item
+    }
+
+    /// The collection as a path: `transformers/vision`, empty at the top.
+    pub fn collection_path(&self) -> String {
+        self.collection.join("/")
+    }
+
+    /// The folder relative to the project root, `/`-separated.
+    pub fn rel_dir(&self) -> String {
+        let mut parts = vec![self.refs.clone()];
+        parts.extend(self.collection.iter().cloned());
+        parts.push(self.key.clone());
+        parts.join("/")
+    }
+
+    pub fn has_error(&self, file: &str) -> bool {
+        self.errors.iter().any(|e| e.file == file)
+    }
+
+    /// Attachments: those `lock.toml` lists (in its order), then files on disk it doesn't.
+    pub fn attachments(&self) -> Vec<Attachment> {
+        let primary = format!("{}.pdf", self.key);
+        let mut out: Vec<Attachment> = self
+            .lock
+            .iter()
+            .filter(|e| !e.is_asset())
+            .map(|e| Attachment { on_disk: self.files.contains(&e.name), locked: true, primary: e.name == primary, name: e.name.clone(), hash: e.hash.clone(), url: e.url.clone() })
+            .collect();
+        for f in &self.files {
+            if !out.iter().any(|a| &a.name == f) {
+                out.push(Attachment { name: f.clone(), on_disk: true, locked: false, hash: None, url: None, primary: *f == primary });
+            }
+        }
+        out
+    }
+
+    /// Whether the item has this attachment (listed or on disk).
+    pub fn has_attachment(&self, name: &str) -> bool {
+        self.files.iter().any(|f| f == name) || self.lock.iter().any(|e| e.name == name && !e.is_asset())
+    }
+
+    /// The annotation file, read now (`None` when there is none).
+    pub fn read_annotations(&self) -> Result<Option<AnnotationFile>> {
+        let path = self.dir.join(ANNOTATION_FILE);
+        match read_opt(&path)? {
+            Some(s) => AnnotationFile::parse(&s).map(Some).map_err(|e| Error::new("unparseable", e).at(&path)),
+            None => Ok(None),
+        }
+    }
+
+    /// `metadata.toml` read now, for an edit (an empty one when there is none).
+    pub fn read_metadata(&self) -> Result<Metadata> {
+        let path = self.dir.join(METADATA_FILE);
+        match read_opt(&path)? {
+            Some(s) => Metadata::parse(&s).map_err(|e| Error::new("unparseable", e).at(&path)),
+            None => Ok(Metadata::new()),
+        }
+    }
+
+    /// `lock.toml` read now, for an edit (an empty one when there is none).
+    pub fn read_lock(&self) -> Result<Lock> {
+        let path = self.dir.join(LOCK_FILE);
+        match read_opt(&path)? {
+            Some(s) => Lock::parse(&s).map_err(|e| Error::new("unparseable", e).at(&path)),
+            None => Ok(Lock::new()),
+        }
+    }
+
+    /// `ref.bib`'s text and entry, read now.
+    pub fn read_bib(&self) -> Result<(String, Entry)> {
+        let path = self.dir.join(BIB_FILE);
+        let s = read_opt(&path)?.ok_or_else(|| Error::new("unparseable", "missing").at(&path))?;
+        let e = Entry::parse_one(&s).map_err(|e| Error::new("unparseable", e.to_string()).at(&path))?;
+        Ok((s, e))
+    }
+
+    /// Every file under `assets/`, relative to it, `/`-separated, sorted.
+    pub fn assets(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.has_assets {
+            walk(&self.dir.join(ASSETS_DIR), "", &mut out);
+        }
+        out.sort();
+        out
+    }
+}
+
+fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') {
+            continue;
+        }
+        let rel = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+        match e.file_type() {
+            Ok(t) if t.is_dir() => walk(&e.path(), &rel, out),
+            Ok(_) => out.push(rel),
+            Err(_) => {}
+        }
+    }
+}
+
+/// Write an item's `ref.bib` in the canonical form.
+pub fn write_bib(dir: &Path, entry: &Entry) -> Result<()> {
+    write_atomic(&dir.join(BIB_FILE), entry.to_canonical().as_bytes())
+}
+
+pub fn write_metadata(dir: &Path, m: &Metadata) -> Result<()> {
+    write_atomic(&dir.join(METADATA_FILE), m.to_string().as_bytes())
+}
+
+pub fn write_lock(dir: &Path, l: &Lock) -> Result<()> {
+    write_atomic(&dir.join(LOCK_FILE), l.to_string().as_bytes())
+}
+
+pub fn write_annotations(dir: &Path, a: &AnnotationFile) -> Result<()> {
+    write_atomic(&dir.join(ANNOTATION_FILE), a.to_string().as_bytes())
+}
+
+/// A new item's folder: `ref.bib` (its key set to the folder's name) and `metadata.toml`.
+/// Fails if the folder exists. The seam `lib add` builds on.
+pub fn create(parent: &Path, key: &str, entry: &Entry, added_utc: &str) -> Result<PathBuf> {
+    if !crate::key::is_valid(key) {
+        return Err(Error::new("invalid_key", format!("{key:?} isn't a valid citation key")));
+    }
+    let dir = parent.join(key);
+    std::fs::create_dir(&dir).map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { Error::new("key_exists", format!("{key} exists")).at(&dir) } else { Error::io(&dir, e) })?;
+    let mut entry = entry.clone();
+    entry.key = key.to_string();
+    write_bib(&dir, &entry)?;
+    write_metadata(&dir, &Metadata::for_new_item(added_utc))?;
+    Ok(dir)
+}

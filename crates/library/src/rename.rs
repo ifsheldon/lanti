@@ -1,0 +1,142 @@
+//! Renaming an item's citation key (spec 4.1): the folder, the files named after the key
+//! (`<key>.pdf`, `<key>.pdf.ocr.json`, any `<key>.*`), the key in `ref.bib`, those names in
+//! `lock.toml` and the `file` of each annotation, all at once.
+//!
+//! Everything is worked out and checked before the first change. A file system can't change
+//! several files in one step, so the changes are made in an order that keeps the item readable
+//! (the folder first, then the files in it) and undone in reverse if one fails.
+//! `ref.bib` keeps every byte but the key's; `lock.toml` keeps its formatting (`toml_edit`).
+
+use crate::item::{ANNOTATION_FILE, BIB_FILE, LOCK_FILE};
+use crate::scan::Library;
+use crate::{Error, Result, fsio, key};
+use std::path::PathBuf;
+
+#[derive(Clone, Debug)]
+pub struct RenamePlan {
+    pub old: String,
+    pub new: String,
+    pub from: PathBuf,
+    pub to: PathBuf,
+    /// Files in the folder renamed: (old name, new name).
+    pub moves: Vec<(String, String)>,
+    /// Files in the folder rewritten: (name, new text).
+    pub writes: Vec<(String, String)>,
+}
+
+/// The new name of a file named after `old` (`old.pdf` → `new.pdf`).
+fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
+    name.strip_prefix(old).filter(|rest| rest.starts_with('.')).map(|rest| format!("{new}{rest}"))
+}
+
+pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
+    let item = lib.get(old).ok_or_else(|| Error::new("no_such_item", format!("no item {old} in the project")))?;
+    if lib.duplicates().iter().any(|g| g.iter().any(|i| i.key == old)) {
+        return Err(Error::new("duplicate_key", format!("more than one folder holds the key {old}; `lib check` lists them")));
+    }
+    if !key::is_valid(new) {
+        return Err(Error::new("invalid_key", format!("{new:?} isn't a valid citation key (ASCII letters, digits, _ - and ., starting with a letter or digit)")));
+    }
+    if new == old {
+        return Err(Error::new("invalid_argument", format!("the item is called {old} already")));
+    }
+    let case_only = key::same(old, new);
+    if !case_only && lib.is_taken(new) {
+        return Err(Error::new("key_exists", format!("the project has an item {new} already")));
+    }
+    let parent = item.dir.parent().unwrap_or(&item.dir).to_path_buf();
+    let to = parent.join(new);
+    if !case_only && to.exists() {
+        return Err(Error::new("key_exists", format!("{} exists", to.display())).at(&to));
+    }
+    // Read again: the files as they are now, not as the scan saw them.
+    let fix_first = |e: Error| Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e };
+    let (src, entry) = item.read_bib().map_err(fix_first)?;
+    let mut writes = vec![(BIB_FILE.to_string(), entry.replace_key_in(&src, new))];
+    let mut moves = Vec::new();
+    let rd = std::fs::read_dir(&item.dir).map_err(|e| Error::io(&item.dir, e))?;
+    let mut names: Vec<String> = rd.flatten().filter(|e| e.file_type().is_ok_and(|t| !t.is_dir())).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    for n in &names {
+        if let Some(r) = renamed(n, old, new) {
+            if !case_only && names.contains(&r) {
+                return Err(Error::new("key_exists", format!("{r} exists beside {n}")).at(item.dir.join(&r)));
+            }
+            moves.push((n.clone(), r));
+        }
+    }
+    if item.dir.join(LOCK_FILE).is_file() {
+        let mut l = item.read_lock().map_err(fix_first)?;
+        if l.rename(|n| renamed(n, old, new)) > 0 {
+            writes.push((LOCK_FILE.to_string(), l.to_string()));
+        }
+    }
+    if let Some(mut a) = item.read_annotations().map_err(fix_first)?
+        && a.rename_file(|n| renamed(n, old, new)) > 0
+    {
+        writes.push((ANNOTATION_FILE.to_string(), a.to_string()));
+    }
+    Ok(RenamePlan { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, writes })
+}
+
+enum Done {
+    Moved(PathBuf, PathBuf),
+    Wrote(PathBuf, Vec<u8>),
+}
+
+fn undo(done: Vec<Done>) {
+    for d in done.into_iter().rev() {
+        match d {
+            Done::Moved(a, b) => {
+                let _ = std::fs::rename(b, a);
+            }
+            Done::Wrote(p, old) => {
+                let _ = fsio::write_atomic(&p, &old);
+            }
+        }
+    }
+}
+
+impl RenamePlan {
+    pub fn apply(&self) -> Result<()> {
+        let mut done = Vec::new();
+        let r = self.apply_logged(&mut done);
+        if r.is_err() {
+            undo(done);
+        }
+        r
+    }
+
+    fn apply_logged(&self, done: &mut Vec<Done>) -> Result<()> {
+        let mv = |a: &PathBuf, b: &PathBuf, done: &mut Vec<Done>| -> Result<()> {
+            std::fs::rename(a, b).map_err(|e| Error::io(a, e))?;
+            done.push(Done::Moved(a.clone(), b.clone()));
+            Ok(())
+        };
+        // A change of case alone goes through another name: on macOS and Windows the two names
+        // are the same folder.
+        let step = |a: &PathBuf, b: &PathBuf, done: &mut Vec<Done>| -> Result<()> {
+            if key::same(&a.to_string_lossy(), &b.to_string_lossy()) {
+                let via = a.with_file_name(format!(".{}.renaming", b.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+                mv(a, &via, done)?;
+                mv(&via, b, done)
+            } else {
+                if b.exists() {
+                    return Err(Error::new("key_exists", format!("{} exists", b.display())).at(b));
+                }
+                mv(a, b, done)
+            }
+        };
+        step(&self.from, &self.to, done)?;
+        for (a, b) in &self.moves {
+            step(&self.to.join(a), &self.to.join(b), done)?;
+        }
+        for (name, text) in &self.writes {
+            let p = self.to.join(name);
+            let old = std::fs::read(&p).map_err(|e| Error::io(&p, e))?;
+            fsio::write_atomic(&p, text.as_bytes())?;
+            done.push(Done::Wrote(p, old));
+        }
+        Ok(())
+    }
+}

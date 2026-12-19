@@ -1,0 +1,196 @@
+//! Reading a whole project: every reference directory walked for items (a folder with
+//! `ref.bib`; never searched below), each item read. Folders and items are read on several
+//! threads: a 5000-item project is about 25 000 small files, and one thread spends most of its
+//! time waiting on each `open`.
+//!
+//! Hidden folders (`.git`) are skipped, and symbolic links to folders aren't followed (a link
+//! back up would loop).
+
+use crate::item::{BIB_FILE, Item};
+use crate::key;
+use crate::project::Project;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+#[derive(Clone, Debug)]
+pub struct Library {
+    pub project: Project,
+    /// By key, then by folder.
+    pub items: Vec<Item>,
+    /// Folders that couldn't be read, and reference directories that aren't there.
+    pub problems: Vec<ScanProblem>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScanProblem {
+    /// `refs_missing` or `unreadable`.
+    pub code: &'static str,
+    pub path: PathBuf,
+    pub message: String,
+}
+
+/// `f` over `items` on up to `threads` threads, results in order.
+pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(16).min(items.len().div_ceil(32)).max(1);
+    if threads == 1 {
+        return items.iter().map(f).collect();
+    }
+    let next = AtomicUsize::new(0);
+    let mut out: Vec<Option<R>> = (0..items.len()).map(|_| None).collect();
+    let chunks: Vec<Vec<(usize, R)>> = std::thread::scope(|s| {
+        let handles: Vec<_> = (0..threads)
+            .map(|_| {
+                s.spawn(|| {
+                    let mut got = Vec::new();
+                    loop {
+                        // Small batches: cheap to hand out, and the last thread isn't left with a long tail.
+                        let start = next.fetch_add(16, Ordering::Relaxed);
+                        if start >= items.len() {
+                            break;
+                        }
+                        for (i, it) in items.iter().enumerate().skip(start).take(16) {
+                            got.push((i, f(it)));
+                        }
+                    }
+                    got
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
+    });
+    for (i, r) in chunks.into_iter().flatten() {
+        out[i] = Some(r);
+    }
+    out.into_iter().map(|r| r.expect("every index is mapped")).collect()
+}
+
+struct Found {
+    refs: String,
+    collection: Vec<String>,
+    dir: PathBuf,
+}
+
+enum Child {
+    Item(PathBuf),
+    Collection(PathBuf, String),
+}
+
+fn list_dir(dir: &Path) -> std::io::Result<Vec<Child>> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir)?.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') || !e.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let path = e.path();
+        if path.join(BIB_FILE).is_file() {
+            out.push(Child::Item(path));
+        } else {
+            out.push(Child::Collection(path, name));
+        }
+    }
+    Ok(out)
+}
+
+/// Every item folder under the project's reference directories, without reading the items.
+pub fn find_items(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(String, Vec<String>, PathBuf)> {
+    let mut found = Vec::new();
+    // One level of folders at a time, each level's folders listed in parallel.
+    let mut level: Vec<(String, Vec<String>, PathBuf)> = Vec::new();
+    for (name, path) in project.refs_dirs() {
+        if path.is_dir() {
+            level.push((name, Vec::new(), path));
+        } else {
+            problems.push(ScanProblem { code: "refs_missing", message: format!("the reference directory {name} isn't there"), path });
+        }
+    }
+    while !level.is_empty() {
+        let listed = par_map(&level, |(_, _, dir)| list_dir(dir));
+        let mut next = Vec::new();
+        for ((refs, coll, dir), children) in level.into_iter().zip(listed) {
+            match children {
+                Ok(children) => {
+                    for c in children {
+                        match c {
+                            Child::Item(p) => found.push(Found { refs: refs.clone(), collection: coll.clone(), dir: p }),
+                            Child::Collection(p, name) => {
+                                let mut c2 = coll.clone();
+                                c2.push(name);
+                                next.push((refs.clone(), c2, p));
+                            }
+                        }
+                    }
+                }
+                Err(e) => problems.push(ScanProblem { code: "unreadable", message: e.to_string(), path: dir }),
+            }
+        }
+        level = next;
+    }
+    found.into_iter().map(|f| (f.refs, f.collection, f.dir)).collect()
+}
+
+/// Read the whole project.
+pub fn scan(project: &Project) -> Library {
+    let mut problems = Vec::new();
+    let found = find_items(project, &mut problems);
+    let mut items = par_map(&found, |(refs, coll, dir)| Item::load(dir, refs, coll.clone()));
+    items.sort_by(|a, b| a.key.cmp(&b.key).then_with(|| a.dir.cmp(&b.dir)));
+    Library { project: project.clone(), items, problems }
+}
+
+impl Library {
+    pub fn get(&self, key: &str) -> Option<&Item> {
+        self.items.iter().find(|i| i.key == key)
+    }
+
+    /// Whether a key is taken anywhere in the project, without case ([`key::same`]).
+    pub fn is_taken(&self, k: &str) -> bool {
+        self.items.iter().any(|i| key::same(&i.key, k))
+    }
+
+    /// Keys held by more than one folder (without case): each such group, by key.
+    pub fn duplicates(&self) -> Vec<Vec<&Item>> {
+        let mut by: HashMap<String, Vec<&Item>> = HashMap::new();
+        for i in &self.items {
+            by.entry(i.key.to_ascii_lowercase()).or_default().push(i);
+        }
+        let mut d: Vec<Vec<&Item>> = by.into_values().filter(|v| v.len() > 1).collect();
+        d.sort_by(|a, b| a[0].key.cmp(&b[0].key));
+        d
+    }
+
+    /// The project's `.bib` (spec 4.4: an export): each item's entry in the canonical form, by
+    /// key, a blank line between, under the folder's name (the key's one source); and the items
+    /// left out because their `ref.bib` doesn't read.
+    pub fn to_bib(&self) -> (String, Vec<&Item>) {
+        let mut s = String::new();
+        let mut skipped = Vec::new();
+        for i in &self.items {
+            match &i.bib {
+                Some(e) => {
+                    if !s.is_empty() {
+                        s.push('\n');
+                    }
+                    let mut e = e.clone();
+                    e.key = i.key.clone();
+                    s.push_str(&e.to_canonical());
+                }
+                None => skipped.push(i),
+            }
+        }
+        (s, skipped)
+    }
+
+    /// Reload one item after its files changed (the app's watcher); `false` when it's gone.
+    pub fn reload_item(&mut self, dir: &Path) -> bool {
+        let Some(pos) = self.items.iter().position(|i| i.dir == dir) else { return false };
+        if !dir.join(BIB_FILE).is_file() {
+            self.items.remove(pos);
+            return false;
+        }
+        let (refs, coll) = (self.items[pos].refs.clone(), self.items[pos].collection.clone());
+        self.items[pos] = Item::load(dir, &refs, coll);
+        true
+    }
+}

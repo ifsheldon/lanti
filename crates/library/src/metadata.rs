@@ -1,0 +1,169 @@
+//! `metadata.toml`: what BibTeX has no place for and rarely changes (spec 4.5).
+//!
+//! ```toml
+//! tags = ["attention", "nlp"]
+//! track = ["notes.md", "talk-.*\\.mp4"]
+//! added = 2026-12-20T10:00:00Z
+//! ```
+//! - `tags`: the item's tags (sorted and without repeats when this crate writes them);
+//! - `track`: assets whose bytes go into `lock.toml`. Each entry is a path inside `assets/`
+//!   (`/`-separated); it also counts as a regular expression matched against the whole path, so
+//!   `talk-.*\.mp4` tracks every talk. A name that isn't a valid expression matches only itself.
+//! - `added`: when the item came in, written once (a TOML date-time, UTC).
+//!
+//! Edits go through `toml_edit`: comments, order and keys this version doesn't know stay.
+
+use regex::Regex;
+use toml_edit::{Array, DocumentMut, Item, Value};
+
+#[derive(Clone, Debug)]
+pub struct Metadata {
+    doc: DocumentMut,
+}
+
+fn strings(doc: &DocumentMut, key: &str) -> Result<Vec<String>, String> {
+    match doc.get(key) {
+        None => Ok(Vec::new()),
+        Some(Item::Value(Value::Array(a))) => a.iter().map(|v| v.as_str().map(str::to_string).ok_or_else(|| format!("{key} must be a list of text"))).collect(),
+        Some(_) => Err(format!("{key} must be a list of text")),
+    }
+}
+
+impl Default for Metadata {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Metadata {
+    /// Empty: no file yet.
+    pub fn new() -> Self {
+        Self { doc: DocumentMut::new() }
+    }
+
+    /// A new item's file: empty `tags` and `track` (so people and agents see where they go)
+    /// and `added`.
+    pub fn for_new_item(added_utc: &str) -> Self {
+        let mut m = Self::new();
+        m.set_tags(&[]);
+        m.set_track(&[]);
+        m.set_added_once(added_utc);
+        m
+    }
+
+    /// Reads and checks the file: `tags` and `track` lists of text, `added` a date-time or text.
+    pub fn parse(src: &str) -> Result<Self, String> {
+        let doc: DocumentMut = src.parse().map_err(|e: toml_edit::TomlError| e.message().to_string())?;
+        strings(&doc, "tags")?;
+        let track = strings(&doc, "track")?;
+        for t in &track {
+            if !crate::fsio::is_safe_relative(t) && Regex::new(t).is_err() {
+                return Err(format!("track: {t:?} is neither a path inside assets/ nor a regular expression"));
+            }
+        }
+        match doc.get("added") {
+            None | Some(Item::Value(Value::Datetime(_) | Value::String(_))) => {}
+            Some(_) => return Err("added must be a date-time".into()),
+        }
+        Ok(Self { doc })
+    }
+
+    /// Whether the file has this key.
+    pub fn has(&self, key: &str) -> bool {
+        self.doc.contains_key(key)
+    }
+
+    pub fn tags(&self) -> Vec<String> {
+        strings(&self.doc, "tags").unwrap_or_default()
+    }
+
+    pub fn track(&self) -> Vec<String> {
+        strings(&self.doc, "track").unwrap_or_default()
+    }
+
+    /// When the item came in, as written (`2026-12-20T10:00:00Z`).
+    pub fn added(&self) -> Option<String> {
+        match self.doc.get("added")? {
+            Item::Value(Value::Datetime(d)) => Some(d.value().to_string()),
+            Item::Value(Value::String(s)) => Some(s.value().clone()),
+            _ => None,
+        }
+    }
+
+    /// Replace a list. The key keeps its comments, the value its spacing and trailing comment,
+    /// and an item that stays keeps the way it was written (`"a\\b"` or `'a\b'`); the same list
+    /// leaves the file as it is.
+    fn set_list(&mut self, key: &str, items: &[String]) {
+        let old: Vec<Value> = match self.doc.get(key) {
+            Some(Item::Value(Value::Array(a))) => a.iter().cloned().collect(),
+            _ => Vec::new(),
+        };
+        if self.doc.contains_key(key) && old.len() == items.len() && old.iter().zip(items).all(|(v, i)| v.as_str() == Some(i.as_str())) {
+            return;
+        }
+        let mut arr = Array::new();
+        for it in items {
+            match old.iter().find(|v| v.as_str() == Some(it.as_str())) {
+                Some(v) => arr.push_formatted(v.clone()),
+                None => arr.push(it.as_str()),
+            }
+        }
+        arr.fmt();
+        match self.doc.get_mut(key) {
+            Some(Item::Value(v)) => {
+                let decor = v.decor().clone();
+                *v = Value::Array(arr);
+                *v.decor_mut() = decor;
+            }
+            _ => {
+                self.doc.insert(key, Item::Value(Value::Array(arr)));
+            }
+        }
+    }
+
+    pub fn set_tags(&mut self, tags: &[String]) {
+        let mut t: Vec<String> = tags.iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
+        t.sort();
+        t.dedup();
+        self.set_list("tags", &t);
+    }
+
+    pub fn set_track(&mut self, patterns: &[String]) {
+        self.set_list("track", patterns);
+    }
+
+    /// Set `added` unless it is there already; whether it was set.
+    pub fn set_added_once(&mut self, utc: &str) -> bool {
+        if self.doc.contains_key("added") {
+            return false;
+        }
+        let v = match utc.parse::<toml_edit::Datetime>() {
+            Ok(d) => Value::from(d),
+            Err(_) => Value::from(utc),
+        };
+        self.doc.insert("added", Item::Value(v));
+        true
+    }
+
+    /// Whether `path` (inside `assets/`, `/`-separated) is tracked.
+    pub fn tracks(&self, path: &str) -> bool {
+        (self.tracker())(path)
+    }
+
+    /// Compiled once for many paths: see [`Metadata::tracks`].
+    pub fn tracker(&self) -> impl Fn(&str) -> bool + use<> {
+        tracker(&self.track())
+    }
+}
+
+/// Whether a path inside `assets/` is tracked by these `track` patterns, compiled once.
+pub fn tracker(track: &[String]) -> impl Fn(&str) -> bool + use<> {
+    let pats: Vec<(String, Option<Regex>)> = track.iter().map(|p| (p.clone(), Regex::new(&format!("^(?:{p})$")).ok())).collect();
+    move |path: &str| pats.iter().any(|(p, r)| p == path || r.as_ref().is_some_and(|r| r.is_match(path)))
+}
+
+impl std::fmt::Display for Metadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.doc)
+    }
+}

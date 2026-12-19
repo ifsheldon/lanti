@@ -1,0 +1,641 @@
+//! `annotation.jsonc`: an item's annotations, one per line (spec 5.1).
+//!
+//! ```jsonc
+//! {
+//!   "version": 1,
+//!   "annotations": [
+//!     // A comment on its own line belongs to the annotation after it.
+//!     {"id": "k3f9", "file": "vaswani2017attention.pdf", "page": 3, "kind": "highlight", "quads": [[72.0, 540.2, 310.5, 540.2, 72.0, 552.0, 310.5, 552.0]], "quote": "attention mechanisms"}
+//!   ]
+//! }
+//! ```
+//! Written the one way below, so the same annotations give the same bytes and a file written
+//! this way reads and writes back unchanged:
+//! - `version`, then keys this version doesn't know (sorted), then `annotations`; two spaces a
+//!   level, an annotation's comments above it at its indent;
+//! - annotations by page, then top to bottom, then left to right (PDF points from the page's
+//!   bottom-left: the first quad's top, else `rect`'s, else the first `ink` stroke's first
+//!   point), then by id;
+//! - each annotation on one line, `"key": value` joined by `, `: [`KNOWN`] keys in that order,
+//!   then the others sorted; numbers as written, strings in UTF-8 with JSON's escapes only.
+//!
+//! A comment at the end of an annotation's line moves above it. Whole-line comments elsewhere
+//! (above `version`, after the last annotation, before the closing brace) stay where they are.
+//! An annotation is marked unlocated (spec 5: its text wasn't found again in a new version of
+//! its file) with `"unlocated": true`.
+
+pub const FORMAT_VERSION: u64 = 1;
+
+/// The keys an annotation line starts with, in this order.
+pub const KNOWN: &[&str] = &["id", "file", "page", "kind", "color", "rect", "quads", "ink", "quote", "before", "after", "comment", "by", "created", "modified", "unlocated"];
+
+/// JSON, objects keeping their order and numbers their text.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Json {
+    Null,
+    Bool(bool),
+    /// As written: `72.0` stays `72.0`.
+    Num(String),
+    Str(String),
+    Arr(Vec<Json>),
+    Obj(Vec<(String, Json)>),
+}
+
+impl Json {
+    pub fn num(n: impl std::fmt::Display) -> Json {
+        Json::Num(n.to_string())
+    }
+
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Json::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Json::Num(n) => n.parse().ok(),
+            _ => None,
+        }
+    }
+
+    pub fn as_u64(&self) -> Option<u64> {
+        match self {
+            Json::Num(n) => n.parse().ok(),
+            _ => None,
+        }
+    }
+
+    pub fn as_array(&self) -> Option<&[Json]> {
+        match self {
+            Json::Arr(a) => Some(a),
+            _ => None,
+        }
+    }
+
+    pub fn get(&self, key: &str) -> Option<&Json> {
+        match self {
+            Json::Obj(o) => o.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    /// One line, `, ` and `: ` between things.
+    pub fn write(&self, out: &mut String) {
+        match self {
+            Json::Null => out.push_str("null"),
+            Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            Json::Num(n) => out.push_str(n),
+            Json::Str(s) => write_str(s, out),
+            Json::Arr(a) => {
+                out.push('[');
+                for (i, v) in a.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    v.write(out);
+                }
+                out.push(']');
+            }
+            Json::Obj(o) => {
+                out.push('{');
+                for (i, (k, v)) in o.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    write_str(k, out);
+                    out.push_str(": ");
+                    v.write(out);
+                }
+                out.push('}');
+            }
+        }
+    }
+}
+
+fn write_str(s: &str, out: &mut String) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+/// Page, minus the top, the left, the id.
+type SortKey = (u64, f64, f64, String);
+
+/// One annotation: its fields in order, and the comment lines above it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Annotation {
+    pub fields: Vec<(String, Json)>,
+    pub comments: Vec<String>,
+}
+
+impl Annotation {
+    pub fn get(&self, key: &str) -> Option<&Json> {
+        self.fields.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+
+    pub fn set(&mut self, key: &str, v: Json) {
+        match self.fields.iter_mut().find(|(k, _)| k == key) {
+            Some(f) => f.1 = v,
+            None => self.fields.push((key.to_string(), v)),
+        }
+    }
+
+    pub fn id(&self) -> Option<&str> {
+        self.get("id").and_then(Json::as_str)
+    }
+
+    pub fn file(&self) -> Option<&str> {
+        self.get("file").and_then(Json::as_str)
+    }
+
+    pub fn page(&self) -> Option<u64> {
+        self.get("page").and_then(Json::as_u64)
+    }
+
+    pub fn unlocated(&self) -> bool {
+        self.get("unlocated") == Some(&Json::Bool(true))
+    }
+
+    /// What makes it unusable: no `file` text, no 1-based whole `page`.
+    pub fn invalid(&self) -> Option<String> {
+        if self.file().is_none() {
+            return Some("no file".into());
+        }
+        if self.page().is_none_or(|p| p == 0) {
+            return Some("page must be a whole number from 1".into());
+        }
+        None
+    }
+
+    /// The top and left of where it sits on its page (PDF points, y up).
+    pub fn position(&self) -> Option<(f64, f64)> {
+        let nums = |v: &Json| -> Vec<f64> { v.as_array().map(|a| a.iter().filter_map(Json::as_f64).collect()).unwrap_or_default() };
+        let first = |key: &str| self.get(key).and_then(Json::as_array).and_then(|a| a.first()).map(nums);
+        let xy = |n: &[f64]| -> Option<(f64, f64)> {
+            let ys = n.iter().skip(1).step_by(2);
+            let xs = n.iter().step_by(2);
+            Some((ys.cloned().reduce(f64::max)?, xs.cloned().reduce(f64::min)?))
+        };
+        if let Some(q) = first("quads").filter(|q| q.len() >= 2) {
+            return xy(&q);
+        }
+        let r = self.get("rect").map(nums).unwrap_or_default();
+        if r.len() == 4 {
+            return Some((r[1].max(r[3]), r[0].min(r[2])));
+        }
+        first("ink").filter(|s| s.len() >= 2).map(|s| (s[1], s[0]))
+    }
+
+    /// The line it is written as.
+    pub fn line(&self) -> String {
+        let mut fields: Vec<&(String, Json)> = self.fields.iter().collect();
+        fields.sort_by(|(a, _), (b, _)| {
+            let rank = |k: &str| KNOWN.iter().position(|n| *n == k).unwrap_or(KNOWN.len());
+            rank(a).cmp(&rank(b)).then_with(|| a.cmp(b))
+        });
+        let mut out = String::new();
+        Json::Obj(fields.into_iter().cloned().collect()).write(&mut out);
+        out
+    }
+
+    fn sort_key(&self) -> SortKey {
+        let (top, left) = self.position().unwrap_or((f64::NEG_INFINITY, f64::INFINITY));
+        (self.page().unwrap_or(u64::MAX), -top, left, self.id().unwrap_or("").to_string())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Member {
+    key: String,
+    value: Json,
+    comments: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct AnnotationFile {
+    pub version: u64,
+    pub annotations: Vec<Annotation>,
+    version_comments: Vec<String>,
+    others: Vec<Member>,
+    list_comments: Vec<String>,
+    end_comments: Vec<String>,
+    tail_comments: Vec<String>,
+}
+
+impl Default for AnnotationFile {
+    fn default() -> Self {
+        Self { version: FORMAT_VERSION, annotations: Vec::new(), version_comments: Vec::new(), others: Vec::new(), list_comments: Vec::new(), end_comments: Vec::new(), tail_comments: Vec::new() }
+    }
+}
+
+struct P<'a> {
+    s: &'a str,
+    b: &'a [u8],
+    i: usize,
+}
+
+impl P<'_> {
+    fn err<T>(&self, msg: &str) -> Result<T, String> {
+        let line = self.b[..self.i.min(self.b.len())].iter().filter(|&&c| c == b'\n').count() + 1;
+        Err(format!("line {line}: {msg}"))
+    }
+
+    fn peek(&self) -> Option<u8> {
+        self.b.get(self.i).copied()
+    }
+
+    /// A comment at `i` (`//` to the line's end, or `/* */`), as its lines, trimmed.
+    fn comment(&mut self) -> Result<Option<Vec<String>>, String> {
+        if self.b[self.i..].starts_with(b"//") {
+            let end = self.s[self.i..].find('\n').map_or(self.b.len(), |n| self.i + n);
+            let c = self.s[self.i..end].trim_end().to_string();
+            self.i = end;
+            return Ok(Some(vec![c]));
+        }
+        if self.b[self.i..].starts_with(b"/*") {
+            let Some(n) = self.s[self.i + 2..].find("*/") else { return self.err("a /* comment never closes") };
+            let end = self.i + 2 + n + 2;
+            let c = self.s[self.i..end].lines().map(|l| l.trim().to_string()).collect();
+            self.i = end;
+            return Ok(Some(c));
+        }
+        Ok(None)
+    }
+
+    /// White space and comments, the comments into `into`.
+    fn skip(&mut self, into: &mut Vec<String>) -> Result<(), String> {
+        loop {
+            while self.peek().is_some_and(|c| c.is_ascii_whitespace()) {
+                self.i += 1;
+            }
+            match self.comment()? {
+                Some(c) => into.extend(c),
+                None => return Ok(()),
+            }
+        }
+    }
+
+    /// Spaces and comments before the line ends; whether a comma came.
+    fn skip_line(&mut self, into: &mut Vec<String>) -> Result<bool, String> {
+        let mut comma = false;
+        loop {
+            while matches!(self.peek(), Some(b' ' | b'\t')) {
+                self.i += 1;
+            }
+            if self.peek() == Some(b',') && !comma {
+                comma = true;
+                self.i += 1;
+                continue;
+            }
+            match self.comment()? {
+                Some(c) => into.extend(c),
+                None => return Ok(comma),
+            }
+        }
+    }
+
+    fn expect(&mut self, c: u8, what: &str) -> Result<(), String> {
+        if self.peek() == Some(c) {
+            self.i += 1;
+            Ok(())
+        } else {
+            self.err(&format!("expected {what}"))
+        }
+    }
+
+    fn string(&mut self) -> Result<String, String> {
+        self.expect(b'"', "a string")?;
+        let mut out = String::new();
+        loop {
+            let Some(c) = self.s[self.i..].chars().next() else { return self.err("a string never closes") };
+            self.i += c.len_utf8();
+            match c {
+                '"' => return Ok(out),
+                '\\' => {
+                    let Some(e) = self.peek() else { return self.err("a string never closes") };
+                    self.i += 1;
+                    match e {
+                        b'"' => out.push('"'),
+                        b'\\' => out.push('\\'),
+                        b'/' => out.push('/'),
+                        b'b' => out.push('\u{8}'),
+                        b'f' => out.push('\u{c}'),
+                        b'n' => out.push('\n'),
+                        b'r' => out.push('\r'),
+                        b't' => out.push('\t'),
+                        b'u' => {
+                            let mut code = self.hex4()?;
+                            if (0xD800..0xDC00).contains(&code) && self.b[self.i..].starts_with(b"\\u") {
+                                self.i += 2;
+                                let low = self.hex4()?;
+                                code = 0x10000 + ((code - 0xD800) << 10) + (low.wrapping_sub(0xDC00) & 0x3FF);
+                            }
+                            out.push(char::from_u32(code).unwrap_or('\u{FFFD}'));
+                        }
+                        _ => return self.err("unknown escape in a string"),
+                    }
+                }
+                c if (c as u32) < 0x20 => return self.err("a control character in a string"),
+                c => out.push(c),
+            }
+        }
+    }
+
+    fn hex4(&mut self) -> Result<u32, String> {
+        let h = self.s.get(self.i..self.i + 4).and_then(|h| u32::from_str_radix(h, 16).ok());
+        match h {
+            Some(v) => {
+                self.i += 4;
+                Ok(v)
+            }
+            None => self.err("expected four hex digits after \\u"),
+        }
+    }
+
+    /// Any value; comments inside it are dropped.
+    fn value(&mut self) -> Result<Json, String> {
+        let mut drop = Vec::new();
+        self.skip(&mut drop)?;
+        match self.peek() {
+            Some(b'{') => {
+                self.i += 1;
+                let mut o: Vec<(String, Json)> = Vec::new();
+                loop {
+                    self.skip(&mut drop)?;
+                    if self.peek() == Some(b'}') {
+                        self.i += 1;
+                        return Ok(Json::Obj(o));
+                    }
+                    let k = self.string()?;
+                    if o.iter().any(|(e, _)| *e == k) {
+                        return self.err(&format!("key {k:?} appears twice"));
+                    }
+                    self.skip(&mut drop)?;
+                    self.expect(b':', ":")?;
+                    let v = self.value()?;
+                    o.push((k, v));
+                    self.skip(&mut drop)?;
+                    match self.peek() {
+                        Some(b',') => self.i += 1,
+                        Some(b'}') => {}
+                        _ => return self.err("expected , or }"),
+                    }
+                }
+            }
+            Some(b'[') => {
+                self.i += 1;
+                let mut a = Vec::new();
+                loop {
+                    self.skip(&mut drop)?;
+                    if self.peek() == Some(b']') {
+                        self.i += 1;
+                        return Ok(Json::Arr(a));
+                    }
+                    a.push(self.value()?);
+                    self.skip(&mut drop)?;
+                    match self.peek() {
+                        Some(b',') => self.i += 1,
+                        Some(b']') => {}
+                        _ => return self.err("expected , or ]"),
+                    }
+                }
+            }
+            Some(b'"') => self.string().map(Json::Str),
+            Some(b't') if self.b[self.i..].starts_with(b"true") => {
+                self.i += 4;
+                Ok(Json::Bool(true))
+            }
+            Some(b'f') if self.b[self.i..].starts_with(b"false") => {
+                self.i += 5;
+                Ok(Json::Bool(false))
+            }
+            Some(b'n') if self.b[self.i..].starts_with(b"null") => {
+                self.i += 4;
+                Ok(Json::Null)
+            }
+            Some(c) if c == b'-' || c.is_ascii_digit() => {
+                let start = self.i;
+                if c == b'-' {
+                    self.i += 1;
+                }
+                let digits = |p: &mut Self| {
+                    let s = p.i;
+                    while p.peek().is_some_and(|c| c.is_ascii_digit()) {
+                        p.i += 1;
+                    }
+                    p.i > s
+                };
+                if !digits(self) {
+                    return self.err("expected a number");
+                }
+                if self.peek() == Some(b'.') {
+                    self.i += 1;
+                    if !digits(self) {
+                        return self.err("expected digits after .");
+                    }
+                }
+                if matches!(self.peek(), Some(b'e' | b'E')) {
+                    self.i += 1;
+                    if matches!(self.peek(), Some(b'+' | b'-')) {
+                        self.i += 1;
+                    }
+                    if !digits(self) {
+                        return self.err("expected an exponent");
+                    }
+                }
+                Ok(Json::Num(self.s[start..self.i].to_string()))
+            }
+            _ => self.err("expected a value"),
+        }
+    }
+
+    fn list(&mut self, f: &mut AnnotationFile) -> Result<(), String> {
+        self.expect(b'[', "the list of annotations")?;
+        let mut pending = Vec::new();
+        loop {
+            self.skip(&mut pending)?;
+            if self.peek() == Some(b']') {
+                self.i += 1;
+                f.end_comments = pending;
+                return Ok(());
+            }
+            let fields = match self.value()? {
+                Json::Obj(o) => o,
+                _ => return self.err("each annotation must be an object"),
+            };
+            let mut a = Annotation { fields, comments: std::mem::take(&mut pending) };
+            let mut inline = Vec::new();
+            let mut comma = self.skip_line(&mut inline)?;
+            a.comments.extend(inline);
+            f.annotations.push(a);
+            self.skip(&mut pending)?;
+            if !comma && self.peek() == Some(b',') {
+                self.i += 1;
+                comma = true;
+            }
+            if !comma && self.peek() != Some(b']') && self.peek().is_some() {
+                self.skip(&mut pending)?;
+                if self.peek() != Some(b']') {
+                    return self.err("expected , between annotations");
+                }
+            }
+        }
+    }
+
+    fn file(&mut self) -> Result<AnnotationFile, String> {
+        let mut f = AnnotationFile::default();
+        let mut pending = Vec::new();
+        let mut version = None;
+        let mut seen_list = false;
+        self.skip(&mut pending)?;
+        self.expect(b'{', "{ at the start")?;
+        loop {
+            self.skip(&mut pending)?;
+            if self.peek() == Some(b'}') {
+                self.i += 1;
+                break;
+            }
+            let key = self.string()?;
+            let mut drop = Vec::new();
+            self.skip(&mut drop)?;
+            self.expect(b':', ":")?;
+            self.skip(&mut drop)?;
+            let comments = std::mem::take(&mut pending);
+            match key.as_str() {
+                "version" if version.is_none() => {
+                    version = Some(self.value()?.as_u64().ok_or("version must be a whole number")?);
+                    f.version_comments = comments;
+                }
+                "annotations" if !seen_list => {
+                    seen_list = true;
+                    f.list_comments = comments;
+                    self.list(&mut f)?;
+                }
+                _ if key == "version" || key == "annotations" || f.others.iter().any(|m| m.key == key) => return self.err(&format!("key {key:?} appears twice")),
+                _ => {
+                    let value = self.value()?;
+                    f.others.push(Member { key, value, comments });
+                }
+            }
+            self.skip(&mut pending)?;
+            match self.peek() {
+                Some(b',') => self.i += 1,
+                Some(b'}') => {}
+                _ => return self.err("expected , or }"),
+            }
+        }
+        self.skip(&mut pending)?;
+        if self.i < self.b.len() {
+            return self.err("text after the closing }");
+        }
+        f.tail_comments = pending;
+        f.version = version.ok_or("no version")?;
+        if f.version > FORMAT_VERSION {
+            return Err(format!("version {} is newer than this version reads ({FORMAT_VERSION})", f.version));
+        }
+        Ok(f)
+    }
+}
+
+fn comments(lines: &[String], indent: &str, out: &mut String) {
+    for l in lines {
+        out.push_str(indent);
+        out.push_str(l);
+        out.push('\n');
+    }
+}
+
+impl AnnotationFile {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn parse(src: &str) -> Result<Self, String> {
+        P { s: src, b: src.as_bytes(), i: 0 }.file()
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Annotation> {
+        self.annotations.iter().find(|a| a.id() == Some(id))
+    }
+
+    pub fn get_mut(&mut self, id: &str) -> Option<&mut Annotation> {
+        self.annotations.iter_mut().find(|a| a.id() == Some(id))
+    }
+
+    /// Add one; it takes its place by page and position when written.
+    pub fn insert(&mut self, a: Annotation) {
+        self.annotations.push(a);
+    }
+
+    pub fn remove(&mut self, id: &str) -> Option<Annotation> {
+        let i = self.annotations.iter().position(|a| a.id() == Some(id))?;
+        Some(self.annotations.remove(i))
+    }
+
+    /// Rename the attachment annotations point at (`lib rename`). How many changed.
+    pub fn rename_file(&mut self, f: impl Fn(&str) -> Option<String>) -> usize {
+        let mut n = 0;
+        for a in &mut self.annotations {
+            if let Some(new) = a.file().and_then(&f) {
+                a.set("file", Json::Str(new));
+                n += 1;
+            }
+        }
+        n
+    }
+}
+
+impl std::fmt::Display for AnnotationFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut out = String::from("{\n");
+        comments(&self.version_comments, "  ", &mut out);
+        out.push_str(&format!("  \"version\": {},\n", self.version));
+        let mut others: Vec<&Member> = self.others.iter().collect();
+        others.sort_by(|a, b| a.key.cmp(&b.key));
+        for m in others {
+            comments(&m.comments, "  ", &mut out);
+            out.push_str("  ");
+            write_str(&m.key, &mut out);
+            out.push_str(": ");
+            m.value.write(&mut out);
+            out.push_str(",\n");
+        }
+        comments(&self.list_comments, "  ", &mut out);
+        if self.annotations.is_empty() && self.end_comments.is_empty() {
+            out.push_str("  \"annotations\": []\n");
+        } else {
+            out.push_str("  \"annotations\": [\n");
+            let mut sorted: Vec<(&Annotation, SortKey, String)> = self.annotations.iter().map(|a| (a, a.sort_key(), a.line())).collect();
+            sorted.sort_by(|(_, a, la), (_, b, lb)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)).then_with(|| a.3.cmp(&b.3)).then_with(|| la.cmp(lb)));
+            let last = sorted.len().saturating_sub(1);
+            for (i, (a, _, line)) in sorted.iter().enumerate() {
+                comments(&a.comments, "    ", &mut out);
+                out.push_str("    ");
+                out.push_str(line);
+                if i < last {
+                    out.push(',');
+                }
+                out.push('\n');
+            }
+            comments(&self.end_comments, "    ", &mut out);
+            out.push_str("  ]\n");
+        }
+        comments(&self.tail_comments, "  ", &mut out);
+        out.push_str("}\n");
+        f.write_str(&out)
+    }
+}

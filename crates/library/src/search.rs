@@ -1,0 +1,93 @@
+//! Listing filters and metadata search, in memory (spec 15: no index engine for metadata).
+
+use crate::item::Item;
+use crate::key::fold_search;
+
+/// `lib list`'s filters; every one given must hold.
+#[derive(Clone, Debug, Default)]
+pub struct Filter {
+    /// A collection and everything under it: `a/b` matches `a/b` and `a/b/c`, not `a/bc`.
+    pub collection: Option<String>,
+    /// Each of these tags, exactly.
+    pub tags: Vec<String>,
+    /// Part of an author's or editor's name, without case or diacritics.
+    pub author: Option<String>,
+    /// Years from..=to (either open).
+    pub years: Option<(Option<u32>, Option<u32>)>,
+}
+
+/// `2017`, `2015-2018`, `2015-` or `-2018`.
+pub fn parse_years(s: &str) -> Option<(Option<u32>, Option<u32>)> {
+    let num = |t: &str| -> Option<Option<u32>> {
+        let t = t.trim();
+        if t.is_empty() { Some(None) } else { t.parse().ok().map(Some) }
+    };
+    match s.split_once('-') {
+        Some((a, b)) => {
+            let r = (num(a)?, num(b)?);
+            (r != (None, None)).then_some(r)
+        }
+        None => {
+            let y = num(s)??;
+            Some((Some(y), Some(y)))
+        }
+    }
+}
+
+impl Filter {
+    pub fn matches(&self, item: &Item) -> bool {
+        if let Some(c) = &self.collection {
+            let want: Vec<&str> = c.split('/').filter(|p| !p.is_empty()).collect();
+            if item.collection.len() < want.len() || item.collection.iter().zip(&want).any(|(a, b)| a != b) {
+                return false;
+            }
+        }
+        if !self.tags.iter().all(|t| item.tags.contains(t)) {
+            return false;
+        }
+        if let Some(a) = &self.author {
+            let want = fold_search(a);
+            let Some(e) = &item.bib else { return false };
+            if !e.authors().iter().chain(e.editors().iter()).any(|p| fold_search(&p.search_text()).contains(&want)) {
+                return false;
+            }
+        }
+        if let Some((from, to)) = self.years {
+            let Some(y) = item.bib.as_ref().and_then(|e| e.year()).and_then(|y| y.parse::<u32>().ok()) else { return false };
+            if from.is_some_and(|f| y < f) || to.is_some_and(|t| y > t) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+/// What metadata search looks in: title, authors and editors, year, venue, tags and key, folded.
+pub fn haystack(item: &Item) -> String {
+    let mut s = String::new();
+    let mut add = |t: &str| {
+        s.push_str(t);
+        s.push('\n');
+    };
+    add(&item.key);
+    for t in &item.tags {
+        add(t);
+    }
+    if let Some(e) = &item.bib {
+        for f in ["title", "year", "journal", "journaltitle", "booktitle", "series", "publisher", "howpublished", "school", "institution"] {
+            if let Some(v) = e.clean(f) {
+                add(&v);
+            }
+        }
+        for p in e.authors().iter().chain(e.editors().iter()) {
+            add(&p.search_text());
+        }
+    }
+    fold_search(&s)
+}
+
+/// Whether every word is in the item's metadata (without case or diacritics).
+pub fn matches(item: &Item, words: &[String]) -> bool {
+    let hay = haystack(item);
+    words.iter().all(|w| hay.contains(&fold_search(w)))
+}

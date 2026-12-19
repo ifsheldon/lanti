@@ -1,0 +1,417 @@
+//! LaTeX in BibTeX values. Two jobs:
+//! - [`clean`]: plain Unicode text for display and search: escapes become characters,
+//!   protective braces and formatting commands go, `--` becomes an en dash.
+//! - [`unescape`]: the canonical form `ref.bib` is written in (spec 4.4: UTF-8 written directly):
+//!   only accent and letter escapes (`{\"u}`, `\ss`) become characters; everything else
+//!   (`\&`, math, case-protecting braces) stays as written, since LaTeX needs it.
+
+use unicode_normalization::UnicodeNormalization;
+
+fn accent_mark(name: &str) -> Option<char> {
+    Some(match name {
+        "'" => '\u{301}',
+        "`" => '\u{300}',
+        "^" => '\u{302}',
+        "\"" => '\u{308}',
+        "~" => '\u{303}',
+        "=" => '\u{304}',
+        "." => '\u{307}',
+        "u" => '\u{306}',
+        "v" => '\u{30C}',
+        "H" => '\u{30B}',
+        "c" => '\u{327}',
+        "k" => '\u{328}',
+        "r" => '\u{30A}',
+        "d" => '\u{323}',
+        "b" => '\u{331}',
+        _ => return None,
+    })
+}
+
+fn letter(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "ss" => "ß",
+        "o" => "ø",
+        "O" => "Ø",
+        "ae" => "æ",
+        "AE" => "Æ",
+        "oe" => "œ",
+        "OE" => "Œ",
+        "aa" => "å",
+        "AA" => "Å",
+        "l" => "ł",
+        "L" => "Ł",
+        "i" => "ı",
+        "j" => "ȷ",
+        "dh" => "ð",
+        "DH" => "Ð",
+        "dj" => "đ",
+        "DJ" => "Đ",
+        "th" => "þ",
+        "TH" => "Þ",
+        "ng" => "ŋ",
+        "NG" => "Ŋ",
+        _ => return None,
+    })
+}
+
+/// Commands that stand for text in clean output (and are kept as written in canonical form).
+fn symbol(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "textendash" => "–",
+        "textemdash" => "—",
+        "ldots" | "dots" | "textellipsis" => "…",
+        "S" => "§",
+        "P" => "¶",
+        "copyright" | "textcopyright" => "©",
+        "textregistered" => "®",
+        "texttrademark" => "™",
+        "textquoteleft" => "‘",
+        "textquoteright" => "’",
+        "textquotedblleft" => "“",
+        "textquotedblright" => "”",
+        "guillemotleft" => "«",
+        "guillemotright" => "»",
+        "textasciitilde" => "~",
+        "textbackslash" => "\\",
+        "textdegree" => "°",
+        "pounds" => "£",
+        "euro" => "€",
+        "LaTeX" => "LaTeX",
+        "TeX" => "TeX",
+        "BibTeX" => "BibTeX",
+        "alpha" => "α",
+        "beta" => "β",
+        "gamma" => "γ",
+        "delta" => "δ",
+        "epsilon" | "varepsilon" => "ε",
+        "zeta" => "ζ",
+        "eta" => "η",
+        "theta" | "vartheta" => "θ",
+        "iota" => "ι",
+        "kappa" => "κ",
+        "lambda" => "λ",
+        "mu" => "μ",
+        "nu" => "ν",
+        "xi" => "ξ",
+        "pi" => "π",
+        "rho" => "ρ",
+        "sigma" => "σ",
+        "tau" => "τ",
+        "upsilon" => "υ",
+        "phi" | "varphi" => "φ",
+        "chi" => "χ",
+        "psi" => "ψ",
+        "omega" => "ω",
+        "Gamma" => "Γ",
+        "Delta" => "Δ",
+        "Theta" => "Θ",
+        "Lambda" => "Λ",
+        "Xi" => "Ξ",
+        "Pi" => "Π",
+        "Sigma" => "Σ",
+        "Upsilon" => "Υ",
+        "Phi" => "Φ",
+        "Psi" => "Ψ",
+        "Omega" => "Ω",
+        "ell" => "ℓ",
+        "infty" => "∞",
+        "times" => "×",
+        "pm" => "±",
+        "cdot" => "·",
+        "leq" | "le" => "≤",
+        "geq" | "ge" => "≥",
+        "neq" | "ne" => "≠",
+        "approx" => "≈",
+        "to" | "rightarrow" => "→",
+        _ => return None,
+    })
+}
+
+/// Plain text: what a person reads in the table and what search matches.
+pub fn clean(s: &str) -> String {
+    if !s.contains(['{', '}', '\\', '$', '~', '-', '`', '\'', '\n', '\t', '\r']) && !s.contains("  ") {
+        return s.trim().to_string();
+    }
+    let c: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    clean_group(&c, &mut i, &mut out, false);
+    let mut collapsed = String::with_capacity(out.len());
+    for w in out.split_whitespace() {
+        if !collapsed.is_empty() {
+            collapsed.push(' ');
+        }
+        collapsed.push_str(w);
+    }
+    collapsed.nfc().collect()
+}
+
+fn clean_group(c: &[char], i: &mut usize, out: &mut String, nested: bool) {
+    while *i < c.len() {
+        let ch = c[*i];
+        match ch {
+            '{' => {
+                *i += 1;
+                clean_group(c, i, out, true);
+            }
+            '}' => {
+                *i += 1;
+                if nested {
+                    return;
+                }
+            }
+            '\\' => {
+                *i += 1;
+                command(c, i, out);
+            }
+            '$' => *i += 1,
+            '~' => {
+                out.push(' ');
+                *i += 1;
+            }
+            '-' => {
+                let mut n = 0;
+                while *i < c.len() && c[*i] == '-' && n < 3 {
+                    n += 1;
+                    *i += 1;
+                }
+                out.push_str(match n {
+                    1 => "-",
+                    2 => "–",
+                    _ => "—",
+                });
+            }
+            '`' if c.get(*i + 1) == Some(&'`') => {
+                out.push('“');
+                *i += 2;
+            }
+            '\'' if c.get(*i + 1) == Some(&'\'') => {
+                out.push('”');
+                *i += 2;
+            }
+            _ if ch.is_whitespace() => {
+                out.push(' ');
+                *i += 1;
+            }
+            _ => {
+                out.push(ch);
+                *i += 1;
+            }
+        }
+    }
+}
+
+fn skip_spaces(c: &[char], i: &mut usize) {
+    while *i < c.len() && c[*i].is_whitespace() {
+        *i += 1;
+    }
+}
+
+fn command_name(c: &[char], i: &mut usize) -> (String, bool) {
+    if *i >= c.len() {
+        return (String::new(), false);
+    }
+    if c[*i].is_ascii_alphabetic() {
+        let start = *i;
+        while *i < c.len() && c[*i].is_ascii_alphabetic() {
+            *i += 1;
+        }
+        (c[start..*i].iter().collect(), true)
+    } else {
+        *i += 1;
+        (c[*i - 1].to_string(), false)
+    }
+}
+
+fn eat_empty_group(c: &[char], i: &mut usize) {
+    if c.get(*i) == Some(&'{') && c.get(*i + 1) == Some(&'}') {
+        *i += 2;
+    }
+}
+
+/// A command's argument, cleaned: a group, a command, or one character.
+fn clean_arg(c: &[char], i: &mut usize) -> String {
+    let mut s = String::new();
+    match c.get(*i) {
+        Some('{') => {
+            *i += 1;
+            clean_group(c, i, &mut s, true);
+        }
+        Some('\\') => {
+            *i += 1;
+            command(c, i, &mut s);
+        }
+        Some(&ch) => {
+            s.push(ch);
+            *i += 1;
+        }
+        None => {}
+    }
+    s
+}
+
+fn raw_arg(c: &[char], i: &mut usize) -> String {
+    if c.get(*i) != Some(&'{') {
+        return String::new();
+    }
+    *i += 1;
+    let (start, mut depth) = (*i, 1);
+    while *i < c.len() {
+        match c[*i] {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            _ => {}
+        }
+        *i += 1;
+    }
+    let s: String = c[start..(*i).min(c.len())].iter().collect();
+    *i = (*i + 1).min(c.len());
+    s
+}
+
+fn accented(arg: &str, mark: char) -> String {
+    let mut chars = arg.chars();
+    let mut s = String::new();
+    if let Some(b) = chars.next() {
+        // A dotless i or j under an accent is the plain letter accented.
+        s.push(match b {
+            'ı' => 'i',
+            'ȷ' => 'j',
+            b => b,
+        });
+        s.push(mark);
+    }
+    s.extend(chars);
+    s
+}
+
+fn command(c: &[char], i: &mut usize, out: &mut String) {
+    let (name, word) = command_name(c, i);
+    if let Some(mark) = accent_mark(&name) {
+        if word {
+            skip_spaces(c, i);
+        }
+        let arg = clean_arg(c, i);
+        out.push_str(&accented(&arg, mark));
+        return;
+    }
+    if let Some(l) = letter(&name) {
+        if c.get(*i) == Some(&'{') {
+            eat_empty_group(c, i);
+        } else {
+            skip_spaces(c, i);
+        }
+        out.push_str(l);
+        return;
+    }
+    match name.as_str() {
+        "&" | "%" | "$" | "#" | "_" | "{" | "}" => out.push_str(&name),
+        "\\" | " " | "," | ";" | ":" => out.push(' '),
+        "-" | "/" | "@" | "!" | "" => {}
+        "href" => {
+            raw_arg(c, i);
+            out.push_str(&clean_arg(c, i));
+        }
+        "url" | "path" => out.push_str(&raw_arg(c, i)),
+        _ => {
+            if let Some(s) = symbol(&name) {
+                eat_empty_group(c, i);
+                out.push_str(s);
+            } else if c.get(*i) == Some(&'{') {
+                // \emph{x}, \textbf{x}, \mbox{x} and any other command: its text.
+                *i += 1;
+                clean_group(c, i, out, true);
+            }
+        }
+    }
+}
+
+/// The canonical form of a value's text: accent and letter escapes as UTF-8 characters, the
+/// rest as written. `{\"u}` and `\"{u}` both become `ü`.
+pub fn unescape(s: &str) -> String {
+    if !s.contains('\\') {
+        return s.to_string();
+    }
+    let c: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < c.len() {
+        if c[i] == '{'
+            && c.get(i + 1) == Some(&'\\')
+            && let Some((txt, end)) = escape_at(&c, i + 1)
+            && c.get(end) == Some(&'}')
+        {
+            out.push_str(&txt);
+            i = end + 1;
+            continue;
+        }
+        if c[i] == '\\' {
+            if let Some((txt, end)) = escape_at(&c, i) {
+                out.push_str(&txt);
+                i = end;
+                continue;
+            }
+            // Copy a control symbol whole (`\\`, `\&`), so its second character never starts one.
+            out.push('\\');
+            if let Some(&n) = c.get(i + 1) {
+                out.push(n);
+            }
+            i += 2;
+            continue;
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    out.nfc().collect()
+}
+
+/// An accent or letter escape starting at `c[i] == '\\'`: its text and where it ends.
+fn escape_at(c: &[char], i: usize) -> Option<(String, usize)> {
+    let mut j = i + 1;
+    let (name, word) = command_name(c, &mut j);
+    if let Some(mark) = accent_mark(&name) {
+        if word {
+            skip_spaces(c, &mut j);
+        }
+        let base = match c.get(j)? {
+            '{' => {
+                let close = (j + 1..c.len()).find(|&k| c[k] == '}')?;
+                let inner = &c[j + 1..close];
+                j = close + 1;
+                match inner {
+                    [b] if b.is_alphabetic() => *b,
+                    ['\\', 'i'] => 'i',
+                    ['\\', 'j'] => 'j',
+                    _ => return None,
+                }
+            }
+            '\\' if matches!(c.get(j + 1), Some('i' | 'j')) && !c.get(j + 2).is_some_and(|n| n.is_ascii_alphabetic()) => {
+                let b = c[j + 1];
+                j += 2;
+                b
+            }
+            b if b.is_alphabetic() => {
+                j += 1;
+                *b
+            }
+            _ => return None,
+        };
+        let s: String = [base, mark].iter().collect();
+        return Some((s.nfc().collect(), j));
+    }
+    if word && let Some(l) = letter(&name) {
+        if c.get(j) == Some(&'{') && c.get(j + 1) == Some(&'}') {
+            j += 2;
+        } else {
+            skip_spaces(c, &mut j);
+        }
+        return Some((l.to_string(), j));
+    }
+    None
+}
