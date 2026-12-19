@@ -1,0 +1,90 @@
+//! HTTPS through `ureq` with rustls, the client and TLS provider reader-ops already links for
+//! form submits (one HTTP stack in the binary). No cookies, the generic User-Agent, timeouts
+//! on every phase, and limits on every body read.
+
+use super::{DownloadOptions, Downloaded, NetError, NetErrorKind, USER_AGENT};
+use std::io::{Read, Write};
+use std::path::Path;
+use std::time::Duration;
+
+/// Connecting (DNS, TCP, TLS) takes at most this.
+const CONNECT: Duration = Duration::from_secs(15);
+
+fn agent(global: Duration, https_only: bool) -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .user_agent(USER_AGENT)
+        .http_status_as_error(false)
+        .https_only(https_only)
+        .max_redirects(5)
+        .timeout_resolve(Some(CONNECT))
+        .timeout_connect(Some(CONNECT))
+        .timeout_recv_response(Some(Duration::from_secs(45)))
+        // A stall mid-body ends the download rather than hanging it.
+        .timeout_per_read(Some(Duration::from_secs(30)))
+        .timeout_global(Some(global))
+        .build()
+        .into()
+}
+
+fn net_error(e: ureq::Error) -> NetError {
+    let kind = match e {
+        ureq::Error::BodyExceedsLimit(_) => NetErrorKind::TooLarge,
+        ureq::Error::RequireHttpsOnly(_) | ureq::Error::BadUri(_) | ureq::Error::TooManyRedirects | ureq::Error::RedirectFailed => NetErrorKind::Rejected,
+        _ => NetErrorKind::Network,
+    };
+    NetError::new(kind, e.to_string())
+}
+
+/// POST a JSON body; the status and the reply's text (at most `max_reply` bytes). The recogniser
+/// takes a few seconds for a long paper, so the whole call may take a minute.
+pub fn post_json(url: &str, body: &[u8], max_reply: u64) -> Result<(u16, String), NetError> {
+    let mut r = agent(Duration::from_secs(60), true).post(url).header("Content-Type", "application/json").header("Accept", "application/json").send(body).map_err(net_error)?;
+    let status = r.status().as_u16();
+    let text = r.body_mut().with_config().limit(max_reply).lossy_utf8(true).read_to_string().map_err(net_error)?;
+    Ok((status, text))
+}
+
+/// The real downloader.
+pub struct HttpDownloader;
+
+/// A whole download takes at most this: 300 MiB at 1 MB/s with room to spare.
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
+
+impl super::Downloader for HttpDownloader {
+    fn download(&self, url: &str, opts: &DownloadOptions, to: &Path) -> Result<Downloaded, NetError> {
+        let mut r = agent(DOWNLOAD_TIMEOUT, opts.https_only).get(url).call().map_err(net_error)?;
+        let status = r.status().as_u16();
+        match status {
+            200..=299 => {}
+            404 | 410 => return Err(NetError::new(NetErrorKind::NotFound, format!("HTTP {status}: nothing at {url}"))),
+            500.. => return Err(NetError::new(NetErrorKind::Network, format!("HTTP {status} from {url}"))),
+            _ => return Err(NetError::new(NetErrorKind::Rejected, format!("HTTP {status} from {url}"))),
+        }
+        let too_large = || NetError::new(NetErrorKind::TooLarge, format!("{url} is over {} MiB", opts.max_bytes >> 20));
+        if r.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse::<u64>().ok()).is_some_and(|n| n > opts.max_bytes) {
+            return Err(too_large());
+        }
+        let file_name = r.headers().get("content-disposition").and_then(|v| v.to_str().ok()).and_then(super::disposition_file_name);
+        let io = |e: std::io::Error| NetError::new(NetErrorKind::Network, format!("{}: {e}", to.display()));
+        let mut out = std::fs::File::create(to).map_err(io)?;
+        // One byte past the limit tells "exactly the limit" from "over it".
+        let mut reader = r.body_mut().with_config().limit(opts.max_bytes + 1).reader();
+        let mut buf = vec![0u8; 1 << 16];
+        let mut n = 0u64;
+        loop {
+            let k = match reader.read(&mut buf) {
+                Ok(0) => break,
+                Ok(k) => k,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(NetError::new(NetErrorKind::Network, format!("{url}: {e}"))),
+            };
+            n += k as u64;
+            if n > opts.max_bytes {
+                return Err(too_large());
+            }
+            out.write_all(&buf[..k]).map_err(io)?;
+        }
+        out.sync_all().map_err(io)?;
+        Ok(Downloaded { bytes: n, file_name })
+    }
+}

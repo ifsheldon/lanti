@@ -49,6 +49,8 @@ pub struct Item {
     pub tags: Vec<String>,
     pub track: Vec<String>,
     pub added: Option<String>,
+    /// `metadata.toml` says ingest left it to be completed.
+    pub incomplete: bool,
     /// `lock.toml`'s entries.
     pub lock: Vec<LockEntry>,
     pub annotation_count: usize,
@@ -91,6 +93,7 @@ impl Item {
             tags: Vec::new(),
             track: Vec::new(),
             added: None,
+            incomplete: false,
             lock: Vec::new(),
             annotation_count: 0,
             unlocated_count: 0,
@@ -141,7 +144,7 @@ impl Item {
             Ok(Some(s)) => {
                 has_metadata = true;
                 match Metadata::parse(&s) {
-                    Ok(m) => meta = Some((m.tags(), m.track(), m.added())),
+                    Ok(m) => meta = Some((m.tags(), m.track(), m.added(), m.incomplete())),
                     Err(e) => err(METADATA_FILE, e),
                 }
             }
@@ -171,8 +174,8 @@ impl Item {
             Err(e) => err(ANNOTATION_FILE, e),
         }
         item.bib = bib;
-        if let Some((tags, track, added)) = meta {
-            (item.tags, item.track, item.added) = (tags, track, added);
+        if let Some((tags, track, added, incomplete)) = meta {
+            (item.tags, item.track, item.added, item.incomplete) = (tags, track, added, incomplete);
         }
         item.lock = lock.unwrap_or_default();
         (item.annotation_count, item.unlocated_count) = ann.unwrap_or((0, 0));
@@ -180,6 +183,31 @@ impl Item {
         item.files = files;
         item.has_assets = has_assets;
         item
+    }
+
+    /// An item that isn't on disk (yet): what a dry run of ingest would make, so the inputs after
+    /// it in one call see it.
+    pub fn in_memory(dir: PathBuf, refs: &str, collection: Vec<String>, bib: Entry, lock: Vec<LockEntry>, tags: Vec<String>) -> Item {
+        Item {
+            key: dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            dir,
+            refs: refs.to_string(),
+            collection,
+            bib: Some(bib),
+            tags,
+            track: Vec::new(),
+            added: None,
+            incomplete: false,
+            files: lock.iter().filter(|e| !e.is_asset() && e.hash.is_some()).map(|e| e.name.clone()).collect(),
+            has_lock: !lock.is_empty(),
+            lock,
+            annotation_count: 0,
+            unlocated_count: 0,
+            has_assets: false,
+            has_metadata: true,
+            has_annotations: false,
+            errors: Vec::new(),
+        }
     }
 
     /// The collection as a path: `transformers/vision`, empty at the top.

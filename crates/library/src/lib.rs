@@ -1,4 +1,4 @@
-//! The reference library, without a UI and without the network: a project is a folder with a
+//! The reference library, without a UI: a project is a folder with a
 //! marker file and reference directories; a collection is a sub-folder; an item is a folder
 //! holding `ref.bib` (and so a leaf: nothing below it is searched for items). The files on disk
 //! are the truth; this crate reads them, checks them and changes them atomically, keeping what
@@ -10,6 +10,9 @@
 //! What the app needs next is public: [`Item::load`] reloads one item when its files change,
 //! [`item::write_bib`] and its siblings write one item's files, [`key::generate`] names a new
 //! item, and [`AnnotationFile`] edits the annotation file line by line.
+//!
+//! The network is reached only through [`net`]'s three traits; [`ingest`] (adding papers,
+//! fetching locked files) is written against them alone.
 
 pub mod annotation;
 pub mod bibtex;
@@ -17,12 +20,15 @@ pub mod check;
 pub mod dirs;
 mod error;
 pub mod fsio;
+pub mod ids;
+pub mod ingest;
 pub mod item;
 pub mod key;
 pub mod latex;
 pub mod lock;
 pub mod metadata;
 pub mod names;
+pub mod net;
 pub mod project;
 pub mod registry;
 pub mod rename;

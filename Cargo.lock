@@ -2983,8 +2983,18 @@ dependencies = [
  "blake3",
  "pinyin",
  "regex",
+ "serde_json",
  "toml_edit",
  "unicode-normalization",
+ "ureq",
+]
+
+[[package]]
+name = "reader-library-pdf"
+version = "0.1.0"
+dependencies = [
+ "reader-core",
+ "reader-library",
 ]
 
 [[package]]

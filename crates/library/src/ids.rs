@@ -1,0 +1,252 @@
+//! Identifiers: DOIs, arXiv ids and ISBNs, read from what people type or paste (an id, a
+//! prefixed id, a URL) and from a BibTeX entry's fields, in one normal form each so that two
+//! spellings of one paper compare equal (spec 7.2).
+
+use crate::bibtex::Entry;
+use regex::Regex;
+use std::sync::OnceLock;
+
+/// An identifier the resolver takes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Identifier {
+    /// `10.1038/nature14539`, as written (DOIs compare without case: [`doi_key`]).
+    Doi(String),
+    /// `1706.03762`, `1706.03762v5`, `hep-th/9901001`.
+    Arxiv(String),
+    /// Digits only (and a final `X` for ISBN-10), as given.
+    Isbn(String),
+}
+
+impl Identifier {
+    /// `doi`, `arxiv` or `isbn`: the backend's and the fake's name for the kind.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Identifier::Doi(_) => "doi",
+            Identifier::Arxiv(_) => "arxiv",
+            Identifier::Isbn(_) => "isbn",
+        }
+    }
+
+    pub fn value(&self) -> &str {
+        match self {
+            Identifier::Doi(s) | Identifier::Arxiv(s) | Identifier::Isbn(s) => s,
+        }
+    }
+
+    /// One identifier typed or pasted: a DOI (`10.…/…`, `doi:…`, a doi.org URL), an arXiv id
+    /// (`1706.03762v5`, `arXiv:…`, an arxiv.org abs or pdf URL) or an ISBN (`ISBN …`, or ten or
+    /// thirteen digits with a valid check digit).
+    pub fn parse(s: &str) -> Option<Identifier> {
+        if let Some(d) = parse_doi(s) {
+            // arXiv's own DOIs name an arXiv paper: the arXiv route also fetches its PDF.
+            return Some(match arxiv_of_doi(&d) {
+                Some(a) => Identifier::Arxiv(a),
+                None => Identifier::Doi(d),
+            });
+        }
+        if let Some(a) = parse_arxiv(s) {
+            return Some(Identifier::Arxiv(a));
+        }
+        parse_isbn(s).map(Identifier::Isbn)
+    }
+}
+
+fn re(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
+    cell.get_or_init(|| Regex::new(pat).expect("a valid pattern"))
+}
+
+fn doi_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    re(&R, r"^10\.\d{4,9}/\S+$")
+}
+
+/// New-style (`0704.0001` to `2412.12345`) and old-style (`hep-th/9901001`, `math.GT/0309136`)
+/// ids, each with an optional `vN`.
+fn arxiv_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    re(&R, r"^(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?$")
+}
+
+/// An arXiv id somewhere in a text: `arXiv:1706.03762`, `arxiv.org/abs/1706.03762v5`.
+fn arxiv_in_text_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    re(&R, r"(?i)(?:arxiv(?:\.org/(?:abs|pdf))?[:/]\s*)(\d{4}\.\d{4,5}(?:v\d+)?|[a-z-]+(?:\.[a-z]{2})?/\d{7}(?:v\d+)?)")
+}
+
+/// A DOI typed or pasted, without its `doi:` or doi.org prefix; `None` when it isn't one.
+pub fn parse_doi(s: &str) -> Option<String> {
+    let mut t = s.trim();
+    for p in ["doi:", "https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/"] {
+        if t.len() >= p.len() && t[..p.len()].eq_ignore_ascii_case(p) {
+            t = t[p.len()..].trim_start();
+            break;
+        }
+    }
+    let t = t.replace("%2F", "/").replace("%2f", "/");
+    doi_re().is_match(&t).then_some(t)
+}
+
+/// The form DOIs are compared in: lowercase (DOIs are case-insensitive).
+pub fn doi_key(doi: &str) -> String {
+    doi.to_ascii_lowercase()
+}
+
+/// An arXiv id typed or pasted, without its `arXiv:` prefix or URL; `None` when it isn't one.
+pub fn parse_arxiv(s: &str) -> Option<String> {
+    let mut t = s.trim();
+    if t.len() >= 6 && t[..6].eq_ignore_ascii_case("arxiv:") {
+        t = t[6..].trim_start();
+    }
+    for host in ["https://arxiv.org/", "http://arxiv.org/", "https://www.arxiv.org/", "http://www.arxiv.org/", "https://export.arxiv.org/", "http://export.arxiv.org/"] {
+        if let Some(rest) = t.strip_prefix(host) {
+            t = rest.strip_prefix("abs/").or_else(|| rest.strip_prefix("pdf/"))?;
+            t = t.trim_end_matches('/');
+            t = t.strip_suffix(".pdf").unwrap_or(t);
+            break;
+        }
+    }
+    arxiv_re().is_match(t).then(|| t.to_string())
+}
+
+/// arXiv's DOIs (`10.48550/arXiv.1706.03762`) name an arXiv paper.
+pub fn arxiv_of_doi(doi: &str) -> Option<String> {
+    let prefix = "10.48550/arxiv.";
+    doi.get(..prefix.len()).filter(|p| p.eq_ignore_ascii_case(prefix))?;
+    let id = &doi[prefix.len()..];
+    arxiv_re().is_match(id).then(|| id.to_string())
+}
+
+/// An arXiv id split into the id and its version: `1706.03762v5` → (`1706.03762`, `Some(5)`).
+pub fn arxiv_split(id: &str) -> (&str, Option<u32>) {
+    if let Some(i) = id.rfind('v')
+        && i > 0
+        && id[i + 1..].bytes().all(|c| c.is_ascii_digit())
+        && !id[i + 1..].is_empty()
+        && id.as_bytes()[i - 1].is_ascii_digit()
+    {
+        return (&id[..i], id[i + 1..].parse().ok());
+    }
+    (id, None)
+}
+
+/// An ISBN typed or pasted (`ISBN 978-0-262-03561-3`, `0262035618`): its digits when the check
+/// digit is right.
+pub fn parse_isbn(s: &str) -> Option<String> {
+    let mut t = s.trim();
+    for p in ["isbn-13:", "isbn-10:", "isbn13:", "isbn10:", "isbn:", "isbn"] {
+        if t.len() >= p.len() && t[..p.len()].eq_ignore_ascii_case(p) {
+            t = &t[p.len()..];
+            break;
+        }
+    }
+    let d: String = t.chars().filter(|c| !matches!(c, ' ' | '-')).collect::<String>().to_ascii_uppercase();
+    valid_isbn(&d).then_some(d)
+}
+
+fn valid_isbn(d: &str) -> bool {
+    let b = d.as_bytes();
+    match b.len() {
+        10 if b[..9].iter().all(u8::is_ascii_digit) && (b[9].is_ascii_digit() || b[9] == b'X') => {
+            let sum: u32 = b.iter().enumerate().map(|(i, &c)| (if c == b'X' { 10 } else { u32::from(c - b'0') }) * (10 - i as u32)).sum();
+            sum.is_multiple_of(11)
+        }
+        13 if b.iter().all(u8::is_ascii_digit) => {
+            let sum: u32 = b.iter().enumerate().map(|(i, &c)| u32::from(c - b'0') * if i % 2 == 1 { 3 } else { 1 }).sum();
+            sum.is_multiple_of(10)
+        }
+        _ => false,
+    }
+}
+
+/// The form ISBNs are compared in: ISBN-13 (an ISBN-10 is the same book as its 978 form).
+pub fn isbn_key(isbn: &str) -> String {
+    if isbn.len() != 10 {
+        return isbn.to_string();
+    }
+    let body = format!("978{}", &isbn[..9]);
+    let sum: u32 = body.bytes().enumerate().map(|(i, c)| u32::from(c - b'0') * if i % 2 == 1 { 3 } else { 1 }).sum();
+    format!("{body}{}", (10 - sum % 10) % 10)
+}
+
+/// The identifiers an entry carries, each in its compared form.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EntryIds {
+    /// Lowercase.
+    pub doi: Option<String>,
+    /// The id without its version, and the version when one is written.
+    pub arxiv: Option<(String, Option<u32>)>,
+    /// ISBN-13 each.
+    pub isbns: Vec<String>,
+}
+
+impl EntryIds {
+    pub fn is_empty(&self) -> bool {
+        self.doi.is_none() && self.arxiv.is_none() && self.isbns.is_empty()
+    }
+}
+
+/// Read an entry's identifiers: `doi`; the arXiv id from `eprint` (with `archiveprefix` or
+/// `eprinttype` arXiv, or shaped like a new-style id), an arXiv DOI, an arxiv.org `url`, or
+/// `arXiv:…` in `note`, `journal` or `howpublished` (how Google Scholar and the backend write
+/// preprints); `isbn`, which may list several.
+pub fn of_entry(e: &Entry) -> EntryIds {
+    let mut ids = EntryIds::default();
+    let raw = |n: &str| e.get(n).map(|v| v.latex()).filter(|s| !s.trim().is_empty());
+    if let Some(d) = raw("doi").and_then(|d| parse_doi(&d)) {
+        if let Some(a) = arxiv_of_doi(&d) {
+            ids.arxiv = Some(split_owned(&a));
+        }
+        ids.doi = Some(doi_key(&d));
+    }
+    if ids.arxiv.is_none()
+        && let Some(ep) = raw("eprint")
+    {
+        let prefix = raw("archiveprefix").or_else(|| raw("eprinttype")).unwrap_or_default();
+        if let Some(a) = parse_arxiv(&ep).filter(|a| prefix.eq_ignore_ascii_case("arxiv") || a.contains('.')) {
+            ids.arxiv = Some(split_owned(&a));
+        }
+    }
+    if ids.arxiv.is_none() {
+        for f in ["url", "note", "journal", "howpublished", "arxiv"] {
+            if let Some(t) = raw(f)
+                && let Some(c) = arxiv_in_text_re().captures(&t)
+            {
+                ids.arxiv = Some(split_owned(&c[1]));
+                break;
+            }
+        }
+    }
+    if let Some(i) = raw("isbn") {
+        for part in i.split([',', ';', ' ']).filter(|p| !p.is_empty()) {
+            if let Some(n) = parse_isbn(part) {
+                let k = isbn_key(&n);
+                if !ids.isbns.contains(&k) {
+                    ids.isbns.push(k);
+                }
+            }
+        }
+        // `978-0-262 03561-3` written with spaces: the whole field as one.
+        if ids.isbns.is_empty()
+            && let Some(n) = parse_isbn(&i)
+        {
+            ids.isbns.push(isbn_key(&n));
+        }
+    }
+    ids
+}
+
+fn split_owned(id: &str) -> (String, Option<u32>) {
+    let (a, v) = arxiv_split(id);
+    (a.to_string(), v)
+}
+
+/// The arXiv id in a PDF URL (`https://arxiv.org/pdf/1706.03762v7`), with its version.
+pub fn arxiv_of_url(url: &str) -> Option<(String, Option<u32>)> {
+    let c = arxiv_in_text_re().captures(url)?;
+    Some(split_owned(&c[1]))
+}
+
+/// Where arXiv serves an id's PDF; a version pins the bytes.
+pub fn arxiv_pdf_url(id: &str) -> String {
+    format!("https://arxiv.org/pdf/{id}")
+}

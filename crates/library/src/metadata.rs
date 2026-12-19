@@ -10,6 +10,9 @@
 //!   (`/`-separated); it also counts as a regular expression matched against the whole path, so
 //!   `talk-.*\.mp4` tracks every talk. A name that isn't a valid expression matches only itself.
 //! - `added`: when the item came in, written once (a TOML date-time, UTC).
+//! - `incomplete = true`: ingest couldn't tell what the item is, or couldn't fetch its
+//!   bibliographic data (no network); `ref.bib` holds only what was known. Taken away when the
+//!   data is filled in.
 //!
 //! Edits go through `toml_edit`: comments, order and keys this version doesn't know stay.
 
@@ -143,6 +146,19 @@ impl Metadata {
         };
         self.doc.insert("added", Item::Value(v));
         true
+    }
+
+    /// Ingest left the item to be completed.
+    pub fn incomplete(&self) -> bool {
+        self.doc.get("incomplete").and_then(Item::as_bool).unwrap_or(false)
+    }
+
+    pub fn set_incomplete(&mut self, on: bool) {
+        if on {
+            self.doc.insert("incomplete", toml_edit::value(true));
+        } else {
+            self.doc.remove("incomplete");
+        }
     }
 
     /// Whether `path` (inside `assets/`, `/`-separated) is tracked.

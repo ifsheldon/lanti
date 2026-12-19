@@ -1,0 +1,701 @@
+//! Ingest (spec 7): getting papers into a project. Each input — a PDF, a PDF's URL, an
+//! identifier, a BibTeX entry — becomes an item folder, built in a hidden folder beside where it
+//! goes and renamed into place, so a failure never leaves half an item, and the person's PDF is
+//! copied, never moved. Citation keys are made here and nowhere else.
+//!
+//! The network is reached only through [`crate::net`]'s traits, and the PDF's text only through
+//! [`PdfReader`] (this crate doesn't read PDFs; `reader-library-pdf` does).
+
+pub mod dup;
+pub mod fetch;
+
+use crate::bibtex::{self, Entry, Part};
+use crate::fsio::is_safe_relative;
+use crate::ids::{self, EntryIds, Identifier};
+use crate::item::{self, BIB_FILE, Item};
+use crate::lock::{self, Lock, LockEntry};
+use crate::metadata::Metadata;
+use crate::net::{DownloadOptions, Downloader, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolver};
+use crate::scan::Library;
+use crate::{Error, Result, key};
+use dup::Rule;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Reads what the recogniser is sent from a PDF.
+pub trait PdfReader {
+    fn recognizer_input(&self, path: &Path, file_name: &str) -> std::result::Result<RecognizerInput, String>;
+}
+
+/// The services ingest works through.
+pub struct Services<'a> {
+    pub recognizer: &'a dyn Recognizer,
+    pub resolver: &'a dyn Resolver,
+    pub downloader: &'a dyn Downloader,
+    pub pdf: &'a dyn PdfReader,
+}
+
+/// The largest PDF downloaded (arXiv's largest papers are well under 100 MiB).
+pub const MAX_PDF_BYTES: u64 = 512 << 20;
+
+/// One thing to add.
+#[derive(Clone, Debug)]
+pub enum Input {
+    Pdf(PathBuf),
+    PdfUrl(String),
+    Id(Identifier),
+    Bib(Entry),
+}
+
+/// An input and how it was given (for reports).
+#[derive(Clone, Debug)]
+pub struct Request {
+    pub label: String,
+    pub input: Input,
+}
+
+/// What one argument is: an existing file (`.bib`, or a PDF), an identifier, or an http(s) URL
+/// (arXiv's and doi.org's are identifiers; any other is a PDF's).
+pub fn classify(arg: &str) -> Result<Vec<Request>> {
+    let path = Path::new(arg);
+    if path.is_file() {
+        let bib = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bib"));
+        if bib {
+            let text = crate::fsio::read_opt(path)?.unwrap_or_default();
+            return from_bib_text(&text, arg).map_err(|e| e.at(path));
+        }
+        return Ok(vec![Request { label: arg.to_string(), input: Input::Pdf(path.to_path_buf()) }]);
+    }
+    if let Some(id) = Identifier::parse(arg) {
+        return Ok(vec![Request { label: arg.to_string(), input: Input::Id(id) }]);
+    }
+    let lower = arg.to_ascii_lowercase();
+    if lower.starts_with("https://") || lower.starts_with("http://") {
+        return Ok(vec![Request { label: arg.to_string(), input: Input::PdfUrl(arg.to_string()) }]);
+    }
+    if path.exists() {
+        return Err(Error::new("invalid_argument", format!("{arg} isn't a file")).at(path));
+    }
+    Err(Error::new("invalid_argument", format!("{arg}: not a file, DOI, arXiv id, ISBN or URL")))
+}
+
+/// Every entry of a `.bib` text (`@string` macros written into the fields that use them; a
+/// `ref.bib` can't hold them). `label` names the source in reports.
+pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
+    let f = bibtex::parse_file(text).map_err(|e| Error::new("unparseable", format!("{label}: {e}")))?;
+    if f.entries.is_empty() {
+        return Err(Error::new("unparseable", format!("{label}: no BibTeX entry")));
+    }
+    let mut out = Vec::new();
+    for mut e in f.entries {
+        for field in &mut e.fields {
+            for p in &mut field.value.parts {
+                if let Part::Macro(m) = p
+                    && let Some((_, v)) = f.strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m))
+                {
+                    *p = Part::Braced(v.latex());
+                }
+            }
+        }
+        out.push(Request { label: format!("{label}#{}", e.key), input: Input::Bib(e) });
+    }
+    Ok(out)
+}
+
+/// When the same arXiv paper is in the project in another version (spec 7.2's question).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewVersion {
+    /// The new PDF replaces the item's main attachment.
+    Replace,
+    /// The new PDF is added beside it, as `<key>-v<N>.pdf`.
+    Attach,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AddOptions {
+    /// Collection folders under the reference directory (`transformers/vision`); empty: the top.
+    pub collection: String,
+    pub tags: Vec<String>,
+    /// Add even when it is a duplicate.
+    pub force: bool,
+    pub new_version: Option<NewVersion>,
+    /// Work everything out (the network included) but write nothing and download nothing.
+    pub dry_run: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    /// A new item.
+    Created,
+    /// Another version's PDF replaced an item's attachment.
+    Replaced,
+    /// Another version's PDF was added to an item.
+    Attached,
+}
+
+/// Why an item was left to be completed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Incomplete {
+    /// `unreadable` (the PDF's text can't be read), `no_text` (no text layer: a scan),
+    /// `unrecognized` (the recogniser found nothing), `offline` (the network or a service was
+    /// unreachable), `unresolved` (an identifier was found but no source knows it).
+    pub reason: &'static str,
+    pub message: String,
+}
+
+/// What adding one input did (or, in a dry run, would do).
+#[derive(Clone, Debug)]
+pub struct Added {
+    pub key: String,
+    /// The item's folder.
+    pub dir: PathBuf,
+    pub action: Action,
+    /// The entry as `ref.bib` has it.
+    pub entry: Entry,
+    /// The resolver's BibTeX as it came, before its key and form were changed: what a later
+    /// update check compares against (the app keeps it in its state; nothing in the project).
+    pub fetched: Option<String>,
+    /// The identifier the entry was resolved from.
+    pub resolved: Option<Identifier>,
+    pub recognized: Option<Recognized>,
+    pub incomplete: Option<Incomplete>,
+    /// The attachment written (in a dry run: would be; its hash unknown for a download).
+    pub attachment: Option<LockEntry>,
+    /// A PDF that couldn't be downloaded: listed in `lock.toml` with its URL for `lib fetch`.
+    pub download_failed: Option<String>,
+    /// Items that may be the same paper (title, first author, year).
+    pub possible_duplicates: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+pub enum AddError {
+    /// The same paper is in the project already.
+    Duplicate { rule: Rule, key: String, dir: PathBuf },
+    /// The same arXiv paper is in the project in another version: [`NewVersion`] decides.
+    OtherVersion { key: String, dir: PathBuf, have: u32, new: u32 },
+    Failed(Error),
+}
+
+impl From<Error> for AddError {
+    fn from(e: Error) -> Self {
+        AddError::Failed(e)
+    }
+}
+
+fn net_failed(e: NetError) -> AddError {
+    AddError::Failed(Error::new(e.kind.code(), e.message))
+}
+
+static TEMP: AtomicU64 = AtomicU64::new(0);
+
+/// A hidden name in `dir` no one else uses: a scan never takes it for an item or a file.
+fn temp_in(dir: &Path, what: &str) -> PathBuf {
+    dir.join(format!(".{what}-{}-{}.tmp", std::process::id(), TEMP.fetch_add(1, Ordering::Relaxed)))
+}
+
+/// Removes a file or folder when dropped, unless kept.
+struct Cleanup(Option<PathBuf>);
+
+impl Cleanup {
+    fn keep(&mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for Cleanup {
+    fn drop(&mut self) {
+        if let Some(p) = self.0.take() {
+            if p.is_dir() {
+                let _ = std::fs::remove_dir_all(&p);
+            } else {
+                let _ = std::fs::remove_file(&p);
+            }
+        }
+    }
+}
+
+/// A PDF's header in its first kilobyte (where readers accept it).
+pub fn looks_like_pdf(path: &Path) -> bool {
+    let mut b = [0u8; 1024];
+    let Ok(mut f) = std::fs::File::open(path) else { return false };
+    let mut n = 0;
+    while n < b.len() {
+        match f.read(&mut b[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(_) => return false,
+        }
+    }
+    b[..n].windows(5).any(|w| w == b"%PDF-")
+}
+
+/// Copy `src` to a new file `dst`, hashing what was copied: one pass over the bytes.
+fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
+    let mut r = std::fs::File::open(src)?;
+    let mut w = std::fs::OpenOptions::new().write(true).create_new(true).open(dst)?;
+    let mut h = blake3::Hasher::new();
+    let mut buf = vec![0u8; 1 << 16];
+    loop {
+        let n = match r.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        };
+        h.update(&buf[..n]);
+        w.write_all(&buf[..n])?;
+    }
+    w.sync_all()?;
+    Ok(format!("{}{}", lock::HASH_PREFIX, h.finalize().to_hex()))
+}
+
+/// The PDF a new item gets.
+struct PdfFile {
+    /// Where it is now: the person's file (copied), or a download in a temporary file (moved).
+    path: PathBuf,
+    temporary: bool,
+    hash: String,
+    url: Option<String>,
+}
+
+/// An attachment still to download (an arXiv paper's PDF).
+struct ToDownload {
+    url: String,
+    /// The id without a version: a version the server names pins the URL.
+    arxiv: Option<String>,
+}
+
+/// What a new item is made of.
+struct NewItem {
+    entry: Entry,
+    pdf: Option<PdfFile>,
+    download: Option<ToDownload>,
+    /// The original file name, the key's last resort.
+    file_name: Option<String>,
+    /// Keep the entry's own key when it is valid and free (BibTeX the person gave).
+    keep_key: bool,
+    incomplete: Option<Incomplete>,
+    fetched: Option<String>,
+    resolved: Option<Identifier>,
+    recognized: Option<Recognized>,
+    possible: Vec<String>,
+}
+
+/// Adds inputs to one project, one at a time; each sees the items the ones before it added.
+pub struct Ingest<'a> {
+    pub lib: &'a mut Library,
+    pub services: Services<'a>,
+}
+
+fn ids_of(list: &[Identifier]) -> EntryIds {
+    let mut ids = EntryIds::default();
+    for id in list {
+        match id {
+            Identifier::Doi(d) => {
+                if ids.doi.is_none() {
+                    ids.doi = Some(ids::doi_key(d));
+                }
+            }
+            Identifier::Arxiv(a) => {
+                if ids.arxiv.is_none() {
+                    let (b, v) = ids::arxiv_split(a);
+                    ids.arxiv = Some((b.to_string(), v));
+                }
+            }
+            Identifier::Isbn(i) => ids.isbns.push(ids::isbn_key(i)),
+        }
+    }
+    ids
+}
+
+/// Merge what is known about a paper's identifiers: `b` fills what `a` lacks.
+fn merge_ids(mut a: EntryIds, b: &EntryIds) -> EntryIds {
+    if a.doi.is_none() {
+        a.doi = b.doi.clone();
+    }
+    match (&mut a.arxiv, &b.arxiv) {
+        (None, Some(x)) => a.arxiv = Some(x.clone()),
+        (Some((x, v)), Some((y, w))) if x == y && v.is_none() => *v = *w,
+        _ => {}
+    }
+    for i in &b.isbns {
+        if !a.isbns.contains(i) {
+            a.isbns.push(i.clone());
+        }
+    }
+    a
+}
+
+/// The first entry of a resolver's BibTeX.
+fn parse_resolved(bibtex: &str) -> std::result::Result<Entry, NetError> {
+    let f = bibtex::parse_file(bibtex).map_err(|e| NetError::new(NetErrorKind::Rejected, format!("the metadata backend's BibTeX doesn't read: {e}")))?;
+    f.entries.into_iter().next().ok_or_else(|| NetError::new(NetErrorKind::Rejected, "the metadata backend gave no BibTeX entry"))
+}
+
+/// Write the identifiers into an entry that lacks them (an item left to be completed keeps
+/// what was found, so it can be completed later).
+fn add_id_fields(e: &mut Entry, list: &[Identifier]) {
+    for id in list {
+        match id {
+            Identifier::Doi(d) if e.get("doi").is_none() => e.set("doi", d.clone()),
+            Identifier::Arxiv(a) if e.get("eprint").is_none() => {
+                e.set("eprint", a.clone());
+                e.set("archiveprefix", "arXiv");
+            }
+            Identifier::Isbn(i) if e.get("isbn").is_none() => e.set("isbn", i.clone()),
+            _ => {}
+        }
+    }
+}
+
+impl Ingest<'_> {
+    /// Add one input.
+    pub fn add(&mut self, req: &Request, opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        let parent = self.parent(&opts.collection)?;
+        match &req.input {
+            Input::Pdf(path) => self.add_pdf_file(path, &parent, opts),
+            Input::PdfUrl(url) => self.add_pdf_url(url, &parent, opts),
+            Input::Id(id) => self.add_id(id, &parent, opts),
+            Input::Bib(e) => self.add_bib(e, &parent, opts),
+        }
+    }
+
+    /// The folder new items go in: the project's first reference directory, then the collection.
+    fn parent(&self, collection: &str) -> Result<(PathBuf, String, Vec<String>)> {
+        let (refs, refs_dir) = self.lib.project.refs_dirs().into_iter().next().ok_or_else(|| Error::new("invalid_project", "the project has no reference directory"))?;
+        let collection = collection.trim_matches('/');
+        if collection.is_empty() {
+            return Ok((refs_dir, refs, Vec::new()));
+        }
+        if !is_safe_relative(collection) || collection.split('/').any(|p| p.starts_with('.')) {
+            return Err(Error::new("invalid_argument", format!("{collection:?} isn't a collection path (folders under the reference directory, `/`-separated)")));
+        }
+        let parts: Vec<String> = collection.split('/').map(str::to_string).collect();
+        let mut dir = refs_dir.clone();
+        for p in &parts {
+            dir.push(p);
+            if dir.join(BIB_FILE).is_file() {
+                return Err(Error::new("invalid_argument", format!("{} is an item, not a collection", dir.display())).at(&dir));
+            }
+        }
+        Ok((dir, refs, parts))
+    }
+
+    fn duplicate_by_ids(&self, ids: &EntryIds, opts: &AddOptions) -> std::result::Result<(), AddError> {
+        if opts.force {
+            return Ok(());
+        }
+        if let Some((rule, item)) = dup::by_ids(self.lib, ids) {
+            if matches!(rule, Rule::Doi | Rule::Arxiv)
+                && let Some((have, new)) = dup::other_version(item, ids)
+            {
+                // With --new-version the caller takes it to that item.
+                if opts.new_version.is_some() {
+                    return Ok(());
+                }
+                return Err(AddError::OtherVersion { key: item.key.clone(), dir: item.dir.clone(), have, new });
+            }
+            return Err(AddError::Duplicate { rule, key: item.key.clone(), dir: item.dir.clone() });
+        }
+        Ok(())
+    }
+
+    fn duplicate_by_hash(&self, hash: &str, opts: &AddOptions) -> std::result::Result<(), AddError> {
+        if !opts.force
+            && let Some(i) = dup::by_hash(self.lib, hash)
+        {
+            return Err(AddError::Duplicate { rule: Rule::Hash, key: i.key.clone(), dir: i.dir.clone() });
+        }
+        Ok(())
+    }
+
+    fn add_pdf_file(&mut self, path: &Path, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        if !path.is_file() {
+            return Err(Error::new("invalid_argument", format!("{} isn't a file", path.display())).at(path).into());
+        }
+        if !looks_like_pdf(path) {
+            return Err(Error::new("not_a_pdf", format!("{} isn't a PDF", path.display())).at(path).into());
+        }
+        let hash = lock::hash_file(path).map_err(|e| Error::io(path, e))?;
+        self.duplicate_by_hash(&hash, opts)?;
+        let file_name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        self.add_pdf(PdfFile { path: path.to_path_buf(), temporary: false, hash, url: None }, file_name, parent, opts)
+    }
+
+    fn add_pdf_url(&mut self, url: &str, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        // A dry run writes nothing into the project: its download goes to the system's temporary
+        // folder. Otherwise beside the items, so the item's folder takes it by a rename.
+        let dir = if opts.dry_run { std::env::temp_dir() } else { parent.0.clone() };
+        if !opts.dry_run {
+            std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+        }
+        let tmp = temp_in(&dir, "download");
+        let mut guard = Cleanup(Some(tmp.clone()));
+        let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, https_only: false }, &tmp).map_err(net_failed)?;
+        if !looks_like_pdf(&tmp) {
+            return Err(Error::new("not_a_pdf", format!("{url} didn't give a PDF")).into());
+        }
+        let hash = lock::hash_file(&tmp).map_err(|e| Error::io(&tmp, e))?;
+        self.duplicate_by_hash(&hash, opts)?;
+        let file_name = got.file_name.unwrap_or_else(|| url.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string());
+        let r = self.add_pdf(PdfFile { path: tmp.clone(), temporary: true, hash, url: Some(url.to_string()) }, file_name, parent, opts);
+        // Moved into the item when it was made; removed otherwise.
+        if r.is_ok() && !opts.dry_run {
+            guard.keep();
+        }
+        r
+    }
+
+    /// A PDF: recognise it, resolve what was recognised, make the item from what is known.
+    fn add_pdf(&mut self, pdf: PdfFile, file_name: String, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        let mut new = NewItem { entry: Entry::new("misc", "new"), pdf: None, download: None, file_name: Some(file_name.clone()), keep_key: false, incomplete: None, fetched: None, resolved: None, recognized: None, possible: Vec::new() };
+        let incomplete = |reason: &'static str, message: String| Some(Incomplete { reason, message });
+        let offline_or = |e: &NetError, other: &'static str| if matches!(e.kind, NetErrorKind::Network | NetErrorKind::Unavailable) { "offline" } else { other };
+        match self.services.pdf.recognizer_input(&pdf.path, &file_name) {
+            Err(e) => new.incomplete = incomplete("unreadable", format!("the PDF's text can't be read: {e}")),
+            // Zotero sends nothing for a PDF without text: there is nothing to recognise.
+            Ok(input) if input.pages.iter().all(|p| p.lines.iter().all(|l| l.is_empty())) => new.incomplete = incomplete("no_text", "the first pages have no text (a scan without OCR?)".into()),
+            Ok(input) => match self.services.recognizer.recognize(&input) {
+                Err(e) => new.incomplete = incomplete(offline_or(&e, "unrecognized"), format!("recognition failed: {e}")),
+                Ok(None) => new.incomplete = incomplete("unrecognized", "the recogniser didn't recognise it".into()),
+                Ok(Some(r)) => {
+                    let list = r.identifiers();
+                    self.duplicate_by_ids(&ids_of(&list), opts)?;
+                    let mut last_err = None;
+                    for id in &list {
+                        match self.services.resolver.resolve(id).and_then(|res| parse_resolved(&res.bibtex).map(|e| (e, res.bibtex))) {
+                            Ok((e, raw)) => {
+                                new.entry = e;
+                                new.fetched = Some(raw);
+                                new.resolved = Some(id.clone());
+                                break;
+                            }
+                            Err(e) => last_err = Some(e),
+                        }
+                    }
+                    if new.resolved.is_some() {
+                        // As Zotero does: the recogniser's abstract and language fill what the
+                        // source lacked.
+                        for (field, v) in [("abstract", &r.abstract_), ("language", &r.language)] {
+                            if new.entry.get(field).is_none()
+                                && let Some(v) = v
+                            {
+                                new.entry.set(field, crate::net::latex_text(v));
+                            }
+                        }
+                    } else {
+                        new.entry = r.to_entry();
+                        add_id_fields(&mut new.entry, &list);
+                        if let Some(e) = last_err {
+                            new.incomplete = incomplete(offline_or(&e, "unresolved"), format!("{} couldn't be resolved: {e}", list.iter().map(|i| format!("{} {}", i.kind(), i.value())).collect::<Vec<_>>().join(", ")));
+                        }
+                    }
+                    new.recognized = Some(r);
+                }
+            },
+        }
+        // The entry's own identifiers (and those recognised): checked again now they're known.
+        let ids = merge_ids(ids::of_entry(&new.entry), &new.recognized.as_ref().map(|r| ids_of(&r.identifiers())).unwrap_or_default());
+        if let Some((key, dir, _, _)) = self.version_target(&ids, opts) {
+            return self.add_version(&key, &dir, Some(pdf), None, &ids, opts);
+        }
+        self.duplicate_by_ids(&ids, opts)?;
+        new.pdf = Some(pdf);
+        self.create(new, parent, opts)
+    }
+
+    /// With `--new-version`, the item an arXiv paper in another version goes to.
+    fn version_target(&self, ids: &EntryIds, opts: &AddOptions) -> Option<(String, PathBuf, u32, u32)> {
+        opts.new_version?;
+        let (_, item) = dup::by_ids(self.lib, ids)?;
+        let (have, new) = dup::other_version(item, ids)?;
+        Some((item.key.clone(), item.dir.clone(), have, new))
+    }
+
+    fn add_id(&mut self, id: &Identifier, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        let given = ids_of(std::slice::from_ref(id));
+        if let Some((key, dir, _, _)) = self.version_target(&given, opts) {
+            let url = ids::arxiv_pdf_url(id.value());
+            return self.add_version(&key, &dir, None, Some(url), &given, opts);
+        }
+        self.duplicate_by_ids(&given, opts)?;
+        let res = self.services.resolver.resolve(id).map_err(net_failed)?;
+        let entry = parse_resolved(&res.bibtex).map_err(net_failed)?;
+        let ids = merge_ids(given, &ids::of_entry(&entry));
+        self.duplicate_by_ids(&ids, opts)?;
+        // Only arXiv's PDFs are known to be free to fetch; for a DOI the item has no attachment.
+        let download = match id {
+            Identifier::Arxiv(a) => Some(ToDownload { url: ids::arxiv_pdf_url(a), arxiv: (ids::arxiv_split(a).1.is_none()).then(|| a.clone()) }),
+            _ => None,
+        };
+        let new = NewItem { entry, pdf: None, download, file_name: None, keep_key: false, incomplete: None, fetched: Some(res.bibtex), resolved: Some(id.clone()), recognized: None, possible: Vec::new() };
+        self.create(new, parent, opts)
+    }
+
+    fn add_bib(&mut self, e: &Entry, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        self.duplicate_by_ids(&ids::of_entry(e), opts)?;
+        let new = NewItem { entry: e.clone(), pdf: None, download: None, file_name: None, keep_key: true, incomplete: None, fetched: None, resolved: None, recognized: None, possible: Vec::new() };
+        self.create(new, parent, opts)
+    }
+
+    /// Make the item: its key, then its folder built hidden beside where it goes and renamed in.
+    fn create(&mut self, mut new: NewItem, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        let (parent_dir, refs, collection) = parent;
+        new.possible = dup::possible(self.lib, &new.entry).into_iter().map(|i| i.key.clone()).collect();
+        let lib = &*self.lib;
+        // A folder that isn't an item (a collection) holds its name too.
+        let key = if new.keep_key && key::is_valid(&new.entry.key) && !lib.is_taken(&new.entry.key) && !parent_dir.join(&new.entry.key).exists() { new.entry.key.clone() } else { key::generate(Some(&new.entry), new.file_name.as_deref(), |k| lib.is_taken(k) || parent_dir.join(k).exists()) };
+        new.entry.key = key.clone();
+        let dir = parent_dir.join(&key);
+        let pdf_name = format!("{key}.pdf");
+        let mut attachment = new.pdf.as_ref().map(|p| LockEntry { name: pdf_name.clone(), hash: Some(p.hash.clone()), url: p.url.clone() });
+        let mut download_failed = None;
+        let mut meta = Metadata::for_new_item(&crate::time::now_utc());
+        meta.set_tags(&opts.tags);
+        if new.incomplete.is_some() {
+            meta.set_incomplete(true);
+        }
+        if opts.dry_run {
+            if let Some(d) = &new.download {
+                attachment = Some(LockEntry { name: pdf_name, hash: None, url: Some(d.url.clone()) });
+            }
+        } else {
+            std::fs::create_dir_all(parent_dir).map_err(|e| Error::io(parent_dir, e))?;
+            if dir.exists() {
+                return Err(Error::new("key_exists", format!("{} exists", dir.display())).at(&dir).into());
+            }
+            let stage = temp_in(parent_dir, &format!("adding-{key}"));
+            std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
+            let mut guard = Cleanup(Some(stage.clone()));
+            let target = stage.join(&pdf_name);
+            if let Some(p) = &new.pdf {
+                if p.temporary {
+                    std::fs::rename(&p.path, &target).map_err(|e| Error::io(&p.path, e))?;
+                } else {
+                    let got = copy_hashing(&p.path, &target).map_err(|e| Error::io(&p.path, e))?;
+                    if got != p.hash {
+                        return Err(Error::new("io", format!("{} changed while it was being copied", p.path.display())).at(&p.path).into());
+                    }
+                }
+            }
+            if let Some(d) = &new.download {
+                attachment = Some(match self.download_pdf(d, &target) {
+                    Ok(entry) => entry,
+                    Err(e) => {
+                        let _ = std::fs::remove_file(&target);
+                        download_failed = Some(e);
+                        LockEntry { name: pdf_name, hash: None, url: Some(d.url.clone()) }
+                    }
+                });
+            }
+            item::write_bib(&stage, &new.entry)?;
+            item::write_metadata(&stage, &meta)?;
+            if let Some(a) = &attachment {
+                let mut l = Lock::new();
+                l.upsert(a);
+                item::write_lock(&stage, &l)?;
+            }
+            // Whole or not at all: the folder appears with every file in it.
+            if dir.exists() {
+                return Err(Error::new("key_exists", format!("{} exists", dir.display())).at(&dir).into());
+            }
+            std::fs::rename(&stage, &dir).map_err(|e| Error::io(&dir, e))?;
+            guard.keep();
+        }
+        let item = if opts.dry_run {
+            Item::in_memory(dir.clone(), refs, collection.clone(), new.entry.clone(), attachment.iter().cloned().collect(), meta.tags())
+        } else {
+            Item::load(&dir, refs, collection.clone())
+        };
+        self.lib.items.push(item);
+        Ok(Added {
+            key,
+            dir,
+            action: Action::Created,
+            entry: new.entry,
+            fetched: new.fetched,
+            resolved: new.resolved,
+            recognized: new.recognized,
+            incomplete: new.incomplete,
+            attachment,
+            download_failed,
+            possible_duplicates: new.possible,
+        })
+    }
+
+    /// Download an attachment to `target`; its lock entry. A version the server names (arXiv's
+    /// `1706.03762v7.pdf`) pins the URL, so `lib fetch` later gets these bytes, not a newer
+    /// version's.
+    fn download_pdf(&self, d: &ToDownload, target: &Path) -> std::result::Result<LockEntry, String> {
+        let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, https_only: true }, target).map_err(|e| e.message)?;
+        if !looks_like_pdf(target) {
+            return Err(format!("{} didn't give a PDF", d.url));
+        }
+        let hash = lock::hash_file(target).map_err(|e| e.to_string())?;
+        let mut url = d.url.clone();
+        if let (Some(id), Some(name)) = (&d.arxiv, &got.file_name)
+            && let Some(v) = name.strip_prefix(id.as_str()).and_then(|r| r.strip_suffix(".pdf")).and_then(|r| r.strip_prefix('v')).filter(|v| !v.is_empty() && v.bytes().all(|c| c.is_ascii_digit()))
+        {
+            url = ids::arxiv_pdf_url(&format!("{id}v{v}"));
+        }
+        let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        Ok(LockEntry { name, hash: Some(hash), url: Some(url) })
+    }
+
+    /// Another version of an arXiv paper the project has: replace the item's PDF with it, or
+    /// add it beside (`<key>-v<N>.pdf`). The PDF is the one given (`pdf`) or downloaded (`url`).
+    fn add_version(&mut self, key: &str, dir: &Path, pdf: Option<PdfFile>, url: Option<String>, ids: &EntryIds, opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        let mode = opts.new_version.unwrap_or(NewVersion::Attach);
+        let version = ids.arxiv.as_ref().and_then(|(_, v)| *v).unwrap_or(0);
+        let name = match mode {
+            NewVersion::Replace => format!("{key}.pdf"),
+            NewVersion::Attach => format!("{key}-v{version}.pdf"),
+        };
+        let pos = self.lib.items.iter().position(|i| i.dir == dir).ok_or_else(|| Error::new("no_such_item", format!("no item {key}")))?;
+        if mode == NewVersion::Attach && self.lib.items[pos].has_attachment(&name) {
+            return Err(Error::new("key_exists", format!("{key} has {name} already")).at(dir.join(&name)).into());
+        }
+        let mut attachment = LockEntry { name: name.clone(), hash: pdf.as_ref().map(|p| p.hash.clone()), url: pdf.as_ref().and_then(|p| p.url.clone()).or(url.clone()) };
+        if !opts.dry_run {
+            let tmp = temp_in(dir, "version");
+            let mut guard = Cleanup(Some(tmp.clone()));
+            match &pdf {
+                Some(p) if p.temporary => std::fs::rename(&p.path, &tmp).map_err(|e| Error::io(&p.path, e))?,
+                Some(p) => {
+                    let got = copy_hashing(&p.path, &tmp).map_err(|e| Error::io(&p.path, e))?;
+                    if got != p.hash {
+                        return Err(Error::new("io", format!("{} changed while it was being copied", p.path.display())).at(&p.path).into());
+                    }
+                }
+                None => {
+                    let u = url.clone().unwrap_or_default();
+                    attachment = self.download_pdf(&ToDownload { url: u, arxiv: None }, &tmp).map_err(|m| Error::new("network", m))?;
+                    attachment.name = name.clone();
+                }
+            }
+            let item = &self.lib.items[pos];
+            let mut l = item.read_lock()?;
+            l.upsert(&attachment);
+            std::fs::rename(&tmp, dir.join(&name)).map_err(|e| Error::io(dir.join(&name), e))?;
+            guard.keep();
+            item::write_lock(dir, &l)?;
+            let (refs, coll) = (item.refs.clone(), item.collection.clone());
+            self.lib.items[pos] = Item::load(dir, &refs, coll);
+        }
+        let item = &self.lib.items[pos];
+        Ok(Added {
+            key: key.to_string(),
+            dir: dir.to_path_buf(),
+            action: if mode == NewVersion::Replace { Action::Replaced } else { Action::Attached },
+            entry: item.bib.clone().unwrap_or_else(|| Entry::new("misc", key)),
+            fetched: None,
+            resolved: None,
+            recognized: None,
+            incomplete: None,
+            attachment: Some(attachment),
+            download_failed: None,
+            possible_duplicates: Vec::new(),
+        })
+    }
+}
