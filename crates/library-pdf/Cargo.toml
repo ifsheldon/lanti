@@ -7,5 +7,6 @@ license.workspace = true
 description = "The reference library's work that needs the PDF engine: what the recogniser is sent from a PDF's first pages. No UI."
 
 [dependencies]
-reader-core = { path = "../core" }
+# No default features: the app takes it too and picks its own (no threads in the browser).
+reader-core = { path = "../core", default-features = false }
 reader-library = { path = "../library" }
