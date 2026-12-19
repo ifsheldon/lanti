@@ -51,8 +51,31 @@ export async function lookup(id: Identifier): Promise<LookupResult> {
   // would always say yes.
   delete apiItem.accessDate;
 
+  if (id.kind === "arxiv" && apiItem.itemType === "preprint") {
+    const first = arxivFirstVersionDate(id.value);
+    if (first) apiItem.date = first;
+  }
+
   const bibtex = await exportBibtex(Z, structuredClone(apiItem));
   return { item: apiItem, bibtex };
+}
+
+/**
+ * The year and month an arXiv id was first submitted, as "YYYY-MM": the id
+ * starts with YYMM (new style, since 0704) or ends with YYMMNNN (old style,
+ * 9107 to 0703). The arXiv translator dates a preprint by its latest
+ * version, so 1706.03762 would be a 2023 paper; a preprint is cited by when
+ * it appeared. An item that arXiv links to a published DOI is not a preprint
+ * here and keeps the publication date.
+ */
+function arxivFirstVersionDate(id: string): string | null {
+  const m = /^(\d{2})(\d{2})\.\d{4,5}/.exec(id) ?? /\/(\d{2})(\d{2})\d{3}/.exec(id);
+  if (!m) return null;
+  const yy = Number(m[1]);
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return null;
+  // arXiv began in 1991: 91-99 are the 1990s, everything else this century.
+  return `${yy >= 91 ? 1900 + yy : 2000 + yy}-${m[2]}`;
 }
 
 async function exportBibtex(Z: any, item: any): Promise<string> {

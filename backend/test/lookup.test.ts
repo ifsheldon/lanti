@@ -116,7 +116,8 @@ describe("lookup", () => {
       type: "misc",
       title: "Attention Is All You Need",
       firstAuthor: "Vaswani, Ashish",
-      year: "2023",
+      // The year of the first version (the id's 1706), not of the latest (2023).
+      year: "2017",
     });
     expect(parseBibtex(reply.bibtex)[0]!.fields.abstract).toStartWith("The dominant sequence transduction models");
   });
