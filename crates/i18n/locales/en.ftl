@@ -4973,3 +4973,17 @@ library-show-sidebar = Show sidebar
 library-hide-details = Hide details
 # Library view: toolbar button tooltip: shows it again.
 library-show-details = Show details
+# Library view: a neutral notice, said once, when the app can't use its store of reading places (another copy of the app has it open, or a newer version made it): nothing is lost, it just isn't remembered.
+library-not-remembering = Reading places and recent searches won’t be remembered this session.
+# Library view: the details pane's and a row menu's action that marks the item's paper as read.
+library-mark-read = Mark as read
+# Library view: the same action once the paper is marked read: it becomes unread again.
+library-mark-unread = Mark as unread
+# Library view: what the small dot before a table row's title means (the paper hasn't been opened yet), its tooltip and spoken label.
+library-unread = Unread
+# Library view: tooltip and menu name of the button at the end of the empty search field that lists the searches used last.
+library-recent-searches = Recent searches
+# Library view: button in the details pane after an item was completed: renames its citation key to the one its new details give ({ $key }).
+library-rename-to = Rename to { $key }
+# Library view: error title when looking an incomplete item up again failed; { $key } is its citation key.
+library-couldnt-complete = Couldn’t complete { $key }
