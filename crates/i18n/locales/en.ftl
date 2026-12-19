@@ -4869,3 +4869,107 @@ library-couldnt-save-annotation = Couldn’t save the annotation: { $why }
 library-couldnt-read-annotations = Couldn’t read the annotation file: { $why }
 # Reader: the save dialog's title when a library attachment's page edits are saved as a new file.
 library-save-edited-copy = Save edited copy
+# First-run screen (in the library tab while no library is set up): its headline, with the app's name.
+library-welcome = Welcome to { $app }
+# First-run screen: under the headline: how the library keeps references.
+library-welcome-about = Your references stay in a folder of your own: one subfolder per paper, all plain files.
+# First-run screen: label of the folder field: where the library is kept.
+library-location = Where the library goes
+# First-run screen: button beside the folder field: opens a folder picker.
+library-change = Change…
+# First-run screen: under the folder field: what is made there. $refs is the references folder's name.
+library-location-about = A { $refs } folder and a project file are made here.
+# First-run screen: error under the folder field when it's empty.
+library-choose-a-folder = Choose a folder for the library.
+# First-run screen: error under the folder field when the library can't be made there, with why.
+library-couldnt-make = Couldn’t use this folder: { $why }
+# First-run screen: label of the name field, which may be left empty.
+library-your-name = Your name (optional)
+# Settings ▸ General ▸ Library: label of the same field.
+library-your-name-short = Your name
+# First-run screen and Settings: under the name field: what the name is for.
+library-your-name-about = Written on the annotations you add, to tell them from those an agent adds.
+# First-run screen and Settings: switch: send PDFs dropped on the library to be recognised (title, authors found from the text).
+library-recognize = Recognise dropped PDFs automatically
+# First-run screen and Settings: under the switch: what leaves the computer when it's on. Zotero, doi.org and arXiv are names; keep them.
+library-recognize-about = To recognise a PDF, the text of its first 5 pages is sent to Zotero’s server; looking up bibliographic data visits doi.org, arXiv and library catalogues.
+# First-run screen: the button that sets up the library.
+library-start = Get started
+# First-run screen: the same button when the folder chosen holds a library already.
+library-use-this = Use this library
+# Library view: button under an empty library: opens another project from a folder.
+library-open-existing = Open an existing project…
+# Library view: headline when the library's folder isn't there (a drive not connected); its path is shown under it.
+library-not-found = Can’t find the library
+# Library view: under it.
+library-not-found-about = Its folder isn’t there. If it’s on a drive, connect the drive and try again.
+# Library view: button: tries again (the library's folder; adding what failed).
+library-try-again = Try again
+# Library view: button beside it: picks another folder for the library.
+library-choose-location = Choose another location…
+# Library view: in a table row while a PDF or identifier being added is looked up.
+library-recognising = Recognising…
+# Library view: toolbar button that opens a field to add references by DOI, arXiv id, URL or BibTeX.
+library-add = Add…
+# Library view: command (File menu, command palette) that opens the same field.
+library-add-command = Add to library…
+# Library view: the field's button that adds what was typed.
+library-add-button = Add
+# Library view: placeholder in that field.
+library-add-placeholder = DOI, arXiv id, URL or BibTeX
+# Library view: in the toolbar while several things are being added: which one of how many.
+library-adding = { $at } of { $total }
+# Library view: tooltip of the × beside it: drops what hasn't started (the one under way finishes).
+library-stop-adding = Stop adding
+# Library view: why text pasted or typed can't be added.
+library-nothing-to-add = There’s no DOI, arXiv id, URL or BibTeX in this.
+# Library view: why BibTeX pasted or typed can't be added.
+library-bibtex-unreadable = This BibTeX can’t be read.
+# Library view: error when what was pasted on the library isn't something it can add.
+library-couldnt-add-pasted = Couldn’t add what was pasted
+# Library view: error when adding one thing failed, with its name (a file's, a DOI); why is under it.
+library-couldnt-add = Couldn’t add { $name }
+# Library view: the same when several failed.
+library-couldnt-add-n = { $count ->
+    [one] Couldn’t add { $count } item
+   *[other] Couldn’t add { $count } items
+}
+# Library view: notice when what was added is in the library already; the item is selected. $key is its citation key.
+library-duplicate = Already in the library as { $key }.
+# Library view: button in that notice: adds it again as a separate item.
+library-add-anyway = Add anyway
+# Library view: notice when an item was added that may be the same work as another. Both are citation keys.
+library-possible-duplicate = Added { $key }. It may be the same work as { $other }.
+# Library view: title of the question when a paper added is another arXiv version of an item. $key is its citation key.
+library-other-version-title = Another version of { $key }
+# Library view: under it: the versions, and the choice.
+library-other-version-about = The library has version { $have } of this paper; this is version { $new }. Replace its PDF with the new one, or keep both?
+# Library view: the question's button: the new version's PDF replaces the item's.
+library-replace-pdf = Replace PDF
+# Library view: the question's button: the new version's PDF is kept beside the item's.
+library-keep-both = Keep both
+# Library view: command and row menu item: moves the selected items' folders to the system's trash.
+library-move-to-trash = Move to Trash
+# Library view: notice after Move to Trash (with Undo). $key is the item's citation key.
+library-moved-to-trash = Moved { $key } to the Trash.
+# Library view: the same for several items.
+library-moved-many-to-trash = { $count ->
+    [one] Moved { $count } item to the Trash.
+   *[other] Moved { $count } items to the Trash.
+}
+# Library view: error when an item's folder can't be moved to the trash (it comes back in the list); why is under it.
+library-couldnt-trash = Couldn’t move { $key } to the Trash
+# Library view: tooltip and name of the citation key in the details pane, which a click renames.
+library-rename-key = Rename citation key
+# Library view: error under the citation key's field when what was typed can't be a key.
+library-key-invalid = A citation key uses letters, digits, _ - and ., and starts with a letter or digit.
+# Library view: error under the citation key's field when another item has that key.
+library-key-taken = The library has an item { $key } already.
+# Library view: toolbar button tooltip: puts the sidebar away.
+library-hide-sidebar = Hide sidebar
+# Library view: toolbar button tooltip: shows it again.
+library-show-sidebar = Show sidebar
+# Library view: toolbar button tooltip: puts the details pane away.
+library-hide-details = Hide details
+# Library view: toolbar button tooltip: shows it again.
+library-show-details = Show details

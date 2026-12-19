@@ -3127,3 +3127,58 @@ library-attachment-read-only = Ein Anhang der Bibliothek ändert sich nie: Speic
 library-couldnt-save-annotation = Die Anmerkung konnte nicht gespeichert werden: { $why }
 library-couldnt-read-annotations = Die Anmerkungsdatei konnte nicht gelesen werden: { $why }
 library-save-edited-copy = Bearbeitete Kopie speichern
+library-welcome = Willkommen bei { $app }
+library-welcome-about = Deine Literatur bleibt in einem eigenen Ordner: ein Unterordner pro Arbeit, alles normale Dateien.
+library-location = Speicherort der Bibliothek
+library-change = Ändern …
+library-location-about = Hier werden ein Ordner { $refs } und eine Projektdatei angelegt.
+library-choose-a-folder = Wähle einen Ordner für die Bibliothek.
+library-couldnt-make = Dieser Ordner kann nicht verwendet werden: { $why }
+library-your-name = Dein Name (optional)
+library-your-name-short = Dein Name
+library-your-name-about = Steht auf den Anmerkungen, die du hinzufügst, damit sie sich von denen eines Agenten unterscheiden.
+library-recognize = Abgelegte PDFs automatisch erkennen
+library-recognize-about = Zum Erkennen wird der Text der ersten 5 Seiten an den Server von Zotero gesendet; für bibliografische Daten werden doi.org, arXiv und Bibliothekskataloge abgefragt.
+library-start = Loslegen
+library-use-this = Diese Bibliothek verwenden
+library-open-existing = Vorhandenes Projekt öffnen …
+library-not-found = Bibliothek nicht gefunden
+library-not-found-about = Der Ordner ist nicht vorhanden. Liegt er auf einem Laufwerk, schließe es an und versuche es erneut.
+library-try-again = Erneut versuchen
+library-choose-location = Anderen Ort wählen …
+library-recognising = Wird erkannt …
+library-add = Hinzufügen …
+library-add-command = Zur Bibliothek hinzufügen …
+library-add-button = Hinzufügen
+library-add-placeholder = DOI, arXiv-ID, URL oder BibTeX
+library-adding = { $at } von { $total }
+library-stop-adding = Hinzufügen beenden
+library-nothing-to-add = Darin ist keine DOI, arXiv-ID, URL und kein BibTeX.
+library-bibtex-unreadable = Dieses BibTeX kann nicht gelesen werden.
+library-couldnt-add-pasted = Eingefügtes konnte nicht hinzugefügt werden
+library-couldnt-add = { $name } konnte nicht hinzugefügt werden
+library-couldnt-add-n = { $count ->
+    [one] { $count } Eintrag konnte nicht hinzugefügt werden
+   *[other] { $count } Einträge konnten nicht hinzugefügt werden
+}
+library-duplicate = Bereits als { $key } in der Bibliothek.
+library-add-anyway = Trotzdem hinzufügen
+library-possible-duplicate = { $key } hinzugefügt. Möglicherweise dieselbe Arbeit wie { $other }.
+library-other-version-title = Andere Version von { $key }
+library-other-version-about = Die Bibliothek hat Version { $have } dieser Arbeit, dies ist Version { $new }. PDF durch die neue ersetzen oder beide behalten?
+library-replace-pdf = PDF ersetzen
+library-keep-both = Beide behalten
+library-move-to-trash = In den Papierkorb legen
+library-moved-to-trash = { $key } wurde in den Papierkorb gelegt.
+library-moved-many-to-trash = { $count ->
+    [one] { $count } Eintrag wurde in den Papierkorb gelegt.
+   *[other] { $count } Einträge wurden in den Papierkorb gelegt.
+}
+library-couldnt-trash = { $key } konnte nicht in den Papierkorb gelegt werden
+library-rename-key = Zitierschlüssel umbenennen
+library-key-invalid = Ein Zitierschlüssel besteht aus Buchstaben, Ziffern, _ - und . und beginnt mit einem Buchstaben oder einer Ziffer.
+library-key-taken = Die Bibliothek hat bereits einen Eintrag { $key }.
+library-hide-sidebar = Seitenleiste ausblenden
+library-show-sidebar = Seitenleiste einblenden
+library-hide-details = Details ausblenden
+library-show-details = Details einblenden

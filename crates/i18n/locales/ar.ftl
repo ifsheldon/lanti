@@ -3461,3 +3461,58 @@ library-attachment-read-only = لا يتغير مرفق المكتبة أبدً�
 library-couldnt-save-annotation = تعذّر حفظ التعليق التوضيحي: { $why }
 library-couldnt-read-annotations = تعذّرت قراءة ملف التعليقات التوضيحية: { $why }
 library-save-edited-copy = حفظ نسخة معدّلة
+library-welcome = مرحبًا بك في { $app }
+library-welcome-about = تبقى مراجعك في مجلد خاص بك: مجلد فرعي لكل ورقة، وكلها ملفات عادية.
+library-location = مكان المكتبة
+library-change = تغيير…
+library-location-about = يُنشأ هنا مجلد { $refs } وملف مشروع.
+library-choose-a-folder = اختر مجلدًا للمكتبة.
+library-couldnt-make = تعذّر استخدام هذا المجلد: { $why }
+library-your-name = اسمك (اختياري)
+library-your-name-short = اسمك
+library-your-name-about = يُكتب على التعليقات التي تضيفها، لتمييزها عن التي يضيفها وكيل.
+library-recognize = التعرّف تلقائيًا على ملفات PDF المسحوبة
+library-recognize-about = للتعرّف على ملف PDF يُرسل نص أول 5 صفحات منه إلى خادم Zotero؛ والبحث عن البيانات الببليوغرافية يتصل بـ doi.org وarXiv وفهارس المكتبات.
+library-start = ابدأ
+library-use-this = استخدام هذه المكتبة
+library-open-existing = فتح مشروع موجود…
+library-not-found = تعذّر العثور على المكتبة
+library-not-found-about = مجلدها غير موجود. إن كان على قرص، فوصّله وحاول مرة أخرى.
+library-try-again = إعادة المحاولة
+library-choose-location = اختيار موقع آخر…
+library-recognising = جارٍ التعرّف…
+library-add = إضافة…
+library-add-command = إضافة إلى المكتبة…
+library-add-button = إضافة
+library-add-placeholder = DOI أو معرّف arXiv أو رابط أو BibTeX
+library-adding = { $at } من { $total }
+library-stop-adding = إيقاف الإضافة
+library-nothing-to-add = لا يوجد هنا DOI أو معرّف arXiv أو رابط أو BibTeX.
+library-bibtex-unreadable = تعذّرت قراءة BibTeX هذا.
+library-couldnt-add-pasted = تعذّرت إضافة ما لُصق
+library-couldnt-add = تعذّرت إضافة { $name }
+library-couldnt-add-n = { $count ->
+    [one] تعذّرت إضافة عنصر واحد
+   *[other] تعذّرت إضافة { $count } عناصر
+}
+library-duplicate = موجود في المكتبة باسم { $key }.
+library-add-anyway = الإضافة على أي حال
+library-possible-duplicate = أُضيف { $key }. قد يكون العمل نفسه مثل { $other }.
+library-other-version-title = إصدار آخر من { $key }
+library-other-version-about = في المكتبة الإصدار { $have } من هذه الورقة، وهذا هو الإصدار { $new }. هل تريد استبدال ملف PDF بالجديد أم الاحتفاظ بالاثنين؟
+library-replace-pdf = استبدال PDF
+library-keep-both = الاحتفاظ بالاثنين
+library-move-to-trash = نقل إلى سلة المهملات
+library-moved-to-trash = نُقل { $key } إلى سلة المهملات.
+library-moved-many-to-trash = { $count ->
+    [one] نُقل عنصر واحد إلى سلة المهملات.
+   *[other] نُقلت { $count } عناصر إلى سلة المهملات.
+}
+library-couldnt-trash = تعذّر نقل { $key } إلى سلة المهملات
+library-rename-key = إعادة تسمية مفتاح الاستشهاد
+library-key-invalid = يتكوّن مفتاح الاستشهاد من حروف لاتينية وأرقام و_ - و. ويبدأ بحرف أو رقم.
+library-key-taken = في المكتبة عنصر { $key } بالفعل.
+library-hide-sidebar = إخفاء الشريط الجانبي
+library-show-sidebar = إظهار الشريط الجانبي
+library-hide-details = إخفاء التفاصيل
+library-show-details = إظهار التفاصيل

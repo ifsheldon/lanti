@@ -3175,3 +3175,58 @@ library-attachment-read-only = Un allegato della libreria non cambia mai: salva 
 library-couldnt-save-annotation = Impossibile salvare l’annotazione: { $why }
 library-couldnt-read-annotations = Impossibile leggere il file delle annotazioni: { $why }
 library-save-edited-copy = Salva copia modificata
+library-welcome = Benvenuto in { $app }
+library-welcome-about = I tuoi riferimenti restano in una cartella tua: una sottocartella per articolo, solo file normali.
+library-location = Posizione della libreria
+library-change = Cambia…
+library-location-about = Qui vengono create una cartella { $refs } e un file di progetto.
+library-choose-a-folder = Scegli una cartella per la libreria.
+library-couldnt-make = Impossibile usare questa cartella: { $why }
+library-your-name = Il tuo nome (facoltativo)
+library-your-name-short = Il tuo nome
+library-your-name-about = Scritto sulle annotazioni che aggiungi, per distinguerle da quelle di un agente.
+library-recognize = Riconosci automaticamente i PDF trascinati
+library-recognize-about = Per riconoscere un PDF, il testo delle prime 5 pagine viene inviato al server di Zotero; per i dati bibliografici vengono consultati doi.org, arXiv e cataloghi di biblioteche.
+library-start = Inizia
+library-use-this = Usa questa libreria
+library-open-existing = Apri un progetto esistente…
+library-not-found = Libreria non trovata
+library-not-found-about = La sua cartella non c’è. Se si trova su un’unità, collegala e riprova.
+library-try-again = Riprova
+library-choose-location = Scegli un’altra posizione…
+library-recognising = Riconoscimento…
+library-add = Aggiungi…
+library-add-command = Aggiungi alla libreria…
+library-add-button = Aggiungi
+library-add-placeholder = DOI, ID arXiv, URL o BibTeX
+library-adding = { $at } di { $total }
+library-stop-adding = Interrompi l’aggiunta
+library-nothing-to-add = Non contiene DOI, ID arXiv, URL o BibTeX.
+library-bibtex-unreadable = Questo BibTeX non è leggibile.
+library-couldnt-add-pasted = Impossibile aggiungere il contenuto incollato
+library-couldnt-add = Impossibile aggiungere { $name }
+library-couldnt-add-n = { $count ->
+    [one] Impossibile aggiungere { $count } elemento
+   *[other] Impossibile aggiungere { $count } elementi
+}
+library-duplicate = Già nella libreria come { $key }.
+library-add-anyway = Aggiungi comunque
+library-possible-duplicate = Aggiunto { $key }. Potrebbe essere lo stesso lavoro di { $other }.
+library-other-version-title = Altra versione di { $key }
+library-other-version-about = La libreria ha la versione { $have } di questo articolo; questa è la versione { $new }. Sostituire il PDF con quello nuovo o tenerli entrambi?
+library-replace-pdf = Sostituisci PDF
+library-keep-both = Tienili entrambi
+library-move-to-trash = Sposta nel cestino
+library-moved-to-trash = { $key } spostato nel cestino.
+library-moved-many-to-trash = { $count ->
+    [one] { $count } elemento spostato nel cestino.
+   *[other] { $count } elementi spostati nel cestino.
+}
+library-couldnt-trash = Impossibile spostare { $key } nel cestino
+library-rename-key = Rinomina chiave di citazione
+library-key-invalid = Una chiave di citazione usa lettere, cifre, _ - e ., e inizia con una lettera o una cifra.
+library-key-taken = La libreria ha già un elemento { $key }.
+library-hide-sidebar = Nascondi barra laterale
+library-show-sidebar = Mostra barra laterale
+library-hide-details = Nascondi dettagli
+library-show-details = Mostra dettagli

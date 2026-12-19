@@ -3222,3 +3222,58 @@ library-attachment-read-only = Une pièce jointe de la bibliothèque ne change j
 library-couldnt-save-annotation = Impossible d’enregistrer l’annotation : { $why }
 library-couldnt-read-annotations = Impossible de lire le fichier d’annotations : { $why }
 library-save-edited-copy = Enregistrer une copie modifiée
+library-welcome = Bienvenue dans { $app }
+library-welcome-about = Vos références restent dans un dossier à vous : un sous-dossier par article, uniquement des fichiers ordinaires.
+library-location = Emplacement de la bibliothèque
+library-change = Modifier…
+library-location-about = Un dossier { $refs } et un fichier de projet y sont créés.
+library-choose-a-folder = Choisissez un dossier pour la bibliothèque.
+library-couldnt-make = Impossible d’utiliser ce dossier : { $why }
+library-your-name = Votre nom (facultatif)
+library-your-name-short = Votre nom
+library-your-name-about = Inscrit sur les annotations que vous ajoutez, pour les distinguer de celles d’un agent.
+library-recognize = Reconnaître automatiquement les PDF déposés
+library-recognize-about = Pour reconnaître un PDF, le texte de ses 5 premières pages est envoyé au serveur de Zotero ; la recherche des données bibliographiques consulte doi.org, arXiv et des catalogues de bibliothèques.
+library-start = Commencer
+library-use-this = Utiliser cette bibliothèque
+library-open-existing = Ouvrir un projet existant…
+library-not-found = Bibliothèque introuvable
+library-not-found-about = Son dossier est introuvable. S’il se trouve sur un disque, connectez-le et réessayez.
+library-try-again = Réessayer
+library-choose-location = Choisir un autre emplacement…
+library-recognising = Reconnaissance…
+library-add = Ajouter…
+library-add-command = Ajouter à la bibliothèque…
+library-add-button = Ajouter
+library-add-placeholder = DOI, identifiant arXiv, URL ou BibTeX
+library-adding = { $at } sur { $total }
+library-stop-adding = Arrêter l’ajout
+library-nothing-to-add = Il n’y a ni DOI, ni identifiant arXiv, ni URL, ni BibTeX.
+library-bibtex-unreadable = Ce BibTeX est illisible.
+library-couldnt-add-pasted = Impossible d’ajouter le contenu collé
+library-couldnt-add = Impossible d’ajouter { $name }
+library-couldnt-add-n = { $count ->
+    [one] Impossible d’ajouter { $count } élément
+   *[other] Impossible d’ajouter { $count } éléments
+}
+library-duplicate = Déjà dans la bibliothèque sous { $key }.
+library-add-anyway = Ajouter quand même
+library-possible-duplicate = { $key } ajouté. Il s’agit peut-être du même travail que { $other }.
+library-other-version-title = Autre version de { $key }
+library-other-version-about = La bibliothèque contient la version { $have } de cet article ; celle-ci est la version { $new }. Remplacer son PDF par la nouvelle, ou garder les deux ?
+library-replace-pdf = Remplacer le PDF
+library-keep-both = Garder les deux
+library-move-to-trash = Placer dans la corbeille
+library-moved-to-trash = { $key } a été placé dans la corbeille.
+library-moved-many-to-trash = { $count ->
+    [one] { $count } élément a été placé dans la corbeille.
+   *[other] { $count } éléments ont été placés dans la corbeille.
+}
+library-couldnt-trash = Impossible de placer { $key } dans la corbeille
+library-rename-key = Renommer la clé de citation
+library-key-invalid = Une clé de citation utilise des lettres, des chiffres, _ - et ., et commence par une lettre ou un chiffre.
+library-key-taken = La bibliothèque contient déjà un élément { $key }.
+library-hide-sidebar = Masquer la barre latérale
+library-show-sidebar = Afficher la barre latérale
+library-hide-details = Masquer les détails
+library-show-details = Afficher les détails

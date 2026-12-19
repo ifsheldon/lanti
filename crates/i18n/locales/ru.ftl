@@ -3309,3 +3309,60 @@ library-attachment-read-only = Вложение библиотеки никог�
 library-couldnt-save-annotation = Не удалось сохранить аннотацию: { $why }
 library-couldnt-read-annotations = Не удалось прочитать файл аннотаций: { $why }
 library-save-edited-copy = Сохранить отредактированную копию
+library-welcome = Добро пожаловать в { $app }
+library-welcome-about = Источники хранятся в вашей собственной папке: по подпапке на работу, только обычные файлы.
+library-location = Где хранить библиотеку
+library-change = Изменить…
+library-location-about = Здесь будут созданы папка { $refs } и файл проекта.
+library-choose-a-folder = Выберите папку для библиотеки.
+library-couldnt-make = Не удалось использовать эту папку: { $why }
+library-your-name = Ваше имя (необязательно)
+library-your-name-short = Ваше имя
+library-your-name-about = Записывается в ваши аннотации, чтобы отличать их от аннотаций агента.
+library-recognize = Автоматически распознавать перетащенные PDF
+library-recognize-about = Для распознавания текст первых 5 страниц PDF отправляется на сервер Zotero; при поиске библиографических данных используются doi.org, arXiv и каталоги библиотек.
+library-start = Начать
+library-use-this = Использовать эту библиотеку
+library-open-existing = Открыть существующий проект…
+library-not-found = Библиотека не найдена
+library-not-found-about = Её папки нет на месте. Если она на внешнем диске, подключите его и повторите попытку.
+library-try-again = Повторить
+library-choose-location = Выбрать другое место…
+library-recognising = Распознавание…
+library-add = Добавить…
+library-add-command = Добавить в библиотеку…
+library-add-button = Добавить
+library-add-placeholder = DOI, идентификатор arXiv, URL или BibTeX
+library-adding = { $at } из { $total }
+library-stop-adding = Прекратить добавление
+library-nothing-to-add = Здесь нет DOI, идентификатора arXiv, URL или BibTeX.
+library-bibtex-unreadable = Не удаётся прочитать этот BibTeX.
+library-couldnt-add-pasted = Не удалось добавить вставленное
+library-couldnt-add = Не удалось добавить { $name }
+library-couldnt-add-n = { $count ->
+    [one] Не удалось добавить { $count } запись
+    [few] Не удалось добавить { $count } записи
+   *[other] Не удалось добавить { $count } записей
+}
+library-duplicate = Уже есть в библиотеке как { $key }.
+library-add-anyway = Всё равно добавить
+library-possible-duplicate = Добавлено: { $key }. Возможно, это та же работа, что и { $other }.
+library-other-version-title = Другая версия { $key }
+library-other-version-about = В библиотеке есть версия { $have } этой работы, а это версия { $new }. Заменить PDF новым или оставить оба?
+library-replace-pdf = Заменить PDF
+library-keep-both = Оставить оба
+library-move-to-trash = Переместить в корзину
+library-moved-to-trash = { $key } перемещено в корзину.
+library-moved-many-to-trash = { $count ->
+    [one] { $count } запись перемещена в корзину.
+    [few] { $count } записи перемещены в корзину.
+   *[other] { $count } записей перемещено в корзину.
+}
+library-couldnt-trash = Не удалось переместить { $key } в корзину
+library-rename-key = Переименовать ключ цитирования
+library-key-invalid = Ключ цитирования состоит из латинских букв, цифр, _ - и . и начинается с буквы или цифры.
+library-key-taken = В библиотеке уже есть запись { $key }.
+library-hide-sidebar = Скрыть боковую панель
+library-show-sidebar = Показать боковую панель
+library-hide-details = Скрыть сведения
+library-show-details = Показать сведения
