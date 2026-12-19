@@ -8,8 +8,10 @@
 //! (`brand::PROJECT_FILE`) and the registry's path.
 //!
 //! What the app needs next is public: [`Item::load`] reloads one item when its files change,
-//! [`item::write_bib`] and its siblings write one item's files, [`key::generate`] names a new
-//! item, and [`AnnotationFile`] edits the annotation file line by line.
+//! [`item::write_bib`] and its siblings write one item's files, [`edit`] makes the details
+//! pane's edits (a tag, a field), [`listing`] is what a table shows of each item and sorts by,
+//! [`key::generate`] names a new item, and [`AnnotationFile`] edits the annotation file line by
+//! line.
 //!
 //! The network is reached only through [`net`]'s three traits; [`ingest`] (adding papers,
 //! fetching locked files) is written against them alone.
@@ -19,6 +21,7 @@ pub mod annotation;
 pub mod bibtex;
 pub mod check;
 pub mod dirs;
+pub mod edit;
 mod error;
 pub mod fsio;
 pub mod ids;
@@ -26,6 +29,7 @@ pub mod ingest;
 pub mod item;
 pub mod key;
 pub mod latex;
+pub mod listing;
 pub mod lock;
 pub mod metadata;
 pub mod names;

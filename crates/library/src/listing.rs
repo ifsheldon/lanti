@@ -1,0 +1,220 @@
+//! What a list of items shows of each one (the app's table): its columns as clean text, the keys
+//! it sorts by and the folded text metadata search looks in, worked out once per item. Sorting
+//! and filtering a 5000-item project on each keystroke is then comparisons only: building the
+//! haystack is most of `search::matches`'s cost, and doing it per keystroke for 5000 items
+//! would not fit in a frame.
+
+use crate::item::Item;
+use crate::key::fold_search;
+use crate::names::{Person, is_han};
+use crate::search;
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
+
+/// Whether the item has its attachment, as a list marks it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Attached {
+    /// No attachment at all (an item that records a book, say).
+    None,
+    /// An attachment is on disk.
+    OnDisk,
+    /// `lock.toml` lists one, but none is on disk (a project shared without its PDFs).
+    Missing,
+}
+
+/// One item's row.
+#[derive(Clone, Debug)]
+pub struct Listing {
+    /// The clean title; the citation key when there is none.
+    pub title: String,
+    /// Family names, comma-separated (a Chinese name whole), the first six.
+    pub authors: String,
+    pub year: String,
+    pub venue: String,
+    pub tags: String,
+    /// The day it came in (`2026-12-20`), from `metadata.toml`'s `added`.
+    pub added: String,
+    pub attached: Attached,
+    /// [`search::haystack`]: what metadata search looks in, folded.
+    pub hay: String,
+    title_key: String,
+    author_key: String,
+    venue_key: String,
+    tags_key: String,
+    year_num: Option<u32>,
+    /// `added` whole (an RFC 3339 time sorts as text), so items added the same day keep their order.
+    added_key: String,
+}
+
+/// The table's columns, by what they sort on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Column {
+    Title,
+    Authors,
+    Year,
+    Venue,
+    Tags,
+    Added,
+}
+
+impl Column {
+    pub const ALL: [Column; 6] = [Column::Title, Column::Authors, Column::Year, Column::Venue, Column::Tags, Column::Added];
+
+    /// A stable id, for settings files and the table's column ids.
+    pub fn id(self) -> &'static str {
+        match self {
+            Column::Title => "title",
+            Column::Authors => "authors",
+            Column::Year => "year",
+            Column::Venue => "venue",
+            Column::Tags => "tags",
+            Column::Added => "added",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Column> {
+        Column::ALL.into_iter().find(|c| c.id() == id)
+    }
+}
+
+/// How a list names a person: a Chinese name whole (张三), any other by its family name.
+pub fn short_name(p: &Person) -> String {
+    if p.family.is_empty() || p.family.chars().next().is_some_and(is_han) {
+        p.display()
+    } else if p.von.is_empty() {
+        p.family.clone()
+    } else {
+        format!("{} {}", p.von, p.family)
+    }
+}
+
+pub fn listing(item: &Item) -> Listing {
+    let e = item.bib.as_ref();
+    let people = e.map(|e| if e.authors().is_empty() { e.editors() } else { e.authors() }).unwrap_or_default();
+    let mut authors: Vec<String> = people.iter().take(6).map(short_name).collect();
+    if people.len() > 6 {
+        authors.push("…".into());
+    }
+    let authors = authors.join(", ");
+    let title = e.and_then(|e| e.title()).unwrap_or_else(|| item.key.clone());
+    let year = e.and_then(|e| e.year()).unwrap_or_default();
+    let venue = e.and_then(|e| e.venue()).unwrap_or_default();
+    let tags = item.tags.join(", ");
+    let added = item.added.as_deref().map(|a| a.split(['T', ' ']).next().unwrap_or(a).to_string()).unwrap_or_default();
+    let on_disk = item.attachments();
+    let attached = if on_disk.iter().any(|a| a.on_disk) {
+        Attached::OnDisk
+    } else if on_disk.is_empty() {
+        Attached::None
+    } else {
+        Attached::Missing
+    };
+    Listing {
+        title_key: fold_search(&title),
+        author_key: people.first().map(|p| fold_search(&format!("{} {}", p.family, p.given))).unwrap_or_default(),
+        venue_key: fold_search(&venue),
+        tags_key: fold_search(&tags),
+        year_num: year.parse().ok(),
+        added_key: item.added.clone().unwrap_or_default(),
+        hay: search::haystack(item),
+        title,
+        authors,
+        year,
+        venue,
+        tags,
+        added,
+        attached,
+    }
+}
+
+/// `a` against `b` by `column`, ascending; empty values last either way round is the caller's
+/// (`sort`), ties by title.
+fn compare(a: &Listing, b: &Listing, column: Column) -> Ordering {
+    match column {
+        Column::Title => a.title_key.cmp(&b.title_key),
+        Column::Authors => a.author_key.cmp(&b.author_key),
+        Column::Year => a.year_num.cmp(&b.year_num),
+        Column::Venue => a.venue_key.cmp(&b.venue_key),
+        Column::Tags => a.tags_key.cmp(&b.tags_key),
+        Column::Added => a.added_key.cmp(&b.added_key),
+    }
+}
+
+fn is_empty(l: &Listing, column: Column) -> bool {
+    match column {
+        Column::Title => l.title_key.is_empty(),
+        Column::Authors => l.author_key.is_empty(),
+        Column::Year => l.year_num.is_none(),
+        Column::Venue => l.venue_key.is_empty(),
+        Column::Tags => l.tags_key.is_empty(),
+        Column::Added => l.added.is_empty(),
+    }
+}
+
+/// The rows' indices in `column`'s order (reversed when `descending`), rows without a value in
+/// that column last in both directions, as Finder and Zotero put them.
+pub fn sorted(rows: &[Listing], column: Column, descending: bool) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..rows.len()).collect();
+    order.sort_by(|&i, &j| {
+        let (a, b) = (&rows[i], &rows[j]);
+        match (is_empty(a, column), is_empty(b, column)) {
+            (true, false) => Ordering::Greater,
+            (false, true) => Ordering::Less,
+            // Ties by title, A to Z either way.
+            _ => {
+                let o = compare(a, b, column);
+                if descending { o.reverse() } else { o }.then_with(|| a.title_key.cmp(&b.title_key))
+            }
+        }
+    });
+    order
+}
+
+/// Every tag in the items and how many items carry it, by tag.
+pub fn tag_counts(items: &[Item]) -> Vec<(String, usize)> {
+    let mut by: BTreeMap<&str, usize> = BTreeMap::new();
+    for i in items {
+        for t in &i.tags {
+            *by.entry(t.as_str()).or_default() += 1;
+        }
+    }
+    by.into_iter().map(|(t, n)| (t.to_string(), n)).collect()
+}
+
+/// One collection in a project's tree: its path (`/`-separated, as `search::Filter::collection`
+/// takes it), its depth and name, and how many items are in it or below it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CollectionNode {
+    pub path: String,
+    pub name: String,
+    pub depth: usize,
+    pub count: usize,
+    pub has_children: bool,
+}
+
+/// The collection tree, depth first, siblings by name (without case): every collection folder
+/// the scan found (`Library::collections`, empty ones too) and every item's.
+pub fn collection_tree(items: &[Item], folders: &[Vec<String>]) -> Vec<CollectionNode> {
+    // Path parts to (count); a BTreeMap over the parts walks the tree depth first.
+    let mut by: BTreeMap<Vec<String>, usize> = BTreeMap::new();
+    let mut add = |parts: &[String], n: usize| {
+        for d in 1..=parts.len() {
+            *by.entry(parts[..d].iter().map(|p| p.to_lowercase() + "\u{0}" + p).collect()).or_default() += n;
+        }
+    };
+    for f in folders {
+        add(f, 0);
+    }
+    for i in items {
+        add(&i.collection, 1);
+    }
+    let keys: Vec<(Vec<String>, usize)> = by.into_iter().collect();
+    keys.iter()
+        .enumerate()
+        .map(|(n, (parts, count))| {
+            let real: Vec<&str> = parts.iter().map(|p| p.split_once('\u{0}').map_or(p.as_str(), |(_, r)| r)).collect();
+            let has_children = keys.get(n + 1).is_some_and(|(next, _)| next.len() > parts.len() && next[..parts.len()] == parts[..]);
+            CollectionNode { path: real.join("/"), name: real.last().map(|s| s.to_string()).unwrap_or_default(), depth: real.len() - 1, count: *count, has_children }
+        })
+        .collect()
+}

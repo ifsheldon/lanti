@@ -20,6 +20,9 @@ pub struct Library {
     pub items: Vec<Item>,
     /// Folders that couldn't be read, and reference directories that aren't there.
     pub problems: Vec<ScanProblem>,
+    /// Every collection folder, empty ones too, as the parts between its reference directory
+    /// and it, by path: a collection tree shows those with no items yet.
+    pub collections: Vec<Vec<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -95,7 +98,16 @@ fn list_dir(dir: &Path) -> std::io::Result<Vec<Child>> {
 
 /// Every item folder under the project's reference directories, without reading the items.
 pub fn find_items(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(String, Vec<String>, PathBuf)> {
+    find_all(project, problems).0
+}
+
+/// `find_items`, and every collection folder (`Library::collections`).
+/// An item folder found: its reference directory, collection and path.
+type ItemDir = (String, Vec<String>, PathBuf);
+
+fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>, Vec<Vec<String>>) {
     let mut found = Vec::new();
+    let mut collections = Vec::new();
     // One level of folders at a time, each level's folders listed in parallel.
     let mut level: Vec<(String, Vec<String>, PathBuf)> = Vec::new();
     for (name, path) in project.refs_dirs() {
@@ -117,6 +129,7 @@ pub fn find_items(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(St
                             Child::Collection(p, name) => {
                                 let mut c2 = coll.clone();
                                 c2.push(name);
+                                collections.push(c2.clone());
                                 next.push((refs.clone(), c2, p));
                             }
                         }
@@ -127,16 +140,18 @@ pub fn find_items(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(St
         }
         level = next;
     }
-    found.into_iter().map(|f| (f.refs, f.collection, f.dir)).collect()
+    collections.sort();
+    collections.dedup();
+    (found.into_iter().map(|f| (f.refs, f.collection, f.dir)).collect(), collections)
 }
 
 /// Read the whole project.
 pub fn scan(project: &Project) -> Library {
     let mut problems = Vec::new();
-    let found = find_items(project, &mut problems);
+    let (found, collections) = find_all(project, &mut problems);
     let mut items = par_map(&found, |(refs, coll, dir)| Item::load(dir, refs, coll.clone()));
     items.sort_by(|a, b| a.key.cmp(&b.key).then_with(|| a.dir.cmp(&b.dir)));
-    Library { project: project.clone(), items, problems }
+    Library { project: project.clone(), items, problems, collections }
 }
 
 impl Library {

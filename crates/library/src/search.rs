@@ -88,6 +88,17 @@ pub fn haystack(item: &Item) -> String {
 
 /// Whether every word is in the item's metadata (without case or diacritics).
 pub fn matches(item: &Item, words: &[String]) -> bool {
-    let hay = haystack(item);
-    words.iter().all(|w| hay.contains(&fold_search(w)))
+    let words: Vec<String> = words.iter().map(|w| fold_search(w)).collect();
+    hay_matches(&haystack(item), &words)
+}
+
+/// A query's words, folded as the haystack is: what `hay_matches` takes.
+pub fn query_words(query: &str) -> Vec<String> {
+    query.split_whitespace().map(fold_search).collect()
+}
+
+/// Whether every one of `words` (folded: `query_words`) is in `hay` (a `haystack`, kept from
+/// before): `matches` for a list that searches the same items on every keystroke.
+pub fn hay_matches(hay: &str, words: &[String]) -> bool {
+    words.iter().all(|w| hay.contains(w.as_str()))
 }
