@@ -3298,3 +3298,5 @@ library-remove-tag = Убрать метку «{ $tag }»
 library-couldnt-save = Не удалось сохранить изменение.
 library-braces = Каждой открывающей фигурной скобке нужна закрывающая.
 library-couldnt-reveal = Не удалось показать папку
+library-incomplete = Нужно дополнить
+library-incomplete-about = При добавлении записи не удалось найти все сведения. Дополните недостающее.

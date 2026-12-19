@@ -3450,3 +3450,5 @@ library-remove-tag = إزالة الوسم "{ $tag }"
 library-couldnt-save = تعذّر حفظ التغيير.
 library-braces = كل قوس معقوف مفتوح يحتاج إلى قوس إغلاق.
 library-couldnt-reveal = تعذّر عرض المجلد
+library-incomplete = بحاجة إلى إكمال
+library-incomplete-about = لم تُعثر على كل تفاصيل هذا العنصر عند إضافته. أكمل ما ينقص.

@@ -3165,3 +3165,5 @@ library-remove-tag = Remover a etiqueta “{ $tag }”
 library-couldnt-save = Não foi possível salvar a alteração.
 library-braces = Toda chave de abertura precisa de uma de fechamento.
 library-couldnt-reveal = Não foi possível mostrar a pasta
+library-incomplete = A completar
+library-incomplete-about = Ao adicionar este item, nem todos os dados foram encontrados. Preencha o que falta.

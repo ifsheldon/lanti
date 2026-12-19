@@ -2894,3 +2894,5 @@ library-remove-tag = ‘{ $tag }’ 태그 제거
 library-couldnt-save = 변경 사항을 저장할 수 없습니다.
 library-braces = 여는 중괄호마다 닫는 중괄호가 있어야 합니다.
 library-couldnt-reveal = 폴더를 표시할 수 없습니다
+library-incomplete = 보완 필요
+library-incomplete-about = 이 항목을 추가할 때 세부 정보를 모두 찾지 못했습니다. 빠진 부분을 채우세요.

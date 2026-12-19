@@ -3164,3 +3164,5 @@ library-remove-tag = Rimuovi il tag «{ $tag }»
 library-couldnt-save = Impossibile salvare la modifica.
 library-braces = Ogni parentesi graffa aperta richiede quella di chiusura.
 library-couldnt-reveal = Impossibile mostrare la cartella
+library-incomplete = Da completare
+library-incomplete-about = Aggiungendo questo elemento non sono stati trovati tutti i dati. Completa ciò che manca.

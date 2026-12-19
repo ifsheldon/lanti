@@ -2876,3 +2876,5 @@ library-remove-tag = 移除标签“{ $tag }”
 library-couldnt-save = 无法保存更改。
 library-braces = 每个左花括号都需要对应的右花括号。
 library-couldnt-reveal = 无法显示文件夹
+library-incomplete = 待补全
+library-incomplete-about = 添加这个条目时没能找到全部信息，请补全缺少的部分。

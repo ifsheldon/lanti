@@ -35,6 +35,8 @@ pub struct Listing {
     /// The day it came in (`2026-12-20`), from `metadata.toml`'s `added`.
     pub added: String,
     pub attached: Attached,
+    /// Ingest left it to be completed (`Item::incomplete`).
+    pub incomplete: bool,
     /// [`search::haystack`]: what metadata search looks in, folded.
     pub hay: String,
     title_key: String,
@@ -124,6 +126,7 @@ pub fn listing(item: &Item) -> Listing {
         tags,
         added,
         attached,
+        incomplete: item.incomplete,
     }
 }
 

@@ -4847,3 +4847,7 @@ library-couldnt-save = Couldn’t save the change.
 library-braces = Every opening brace needs a closing one.
 # Library view: error when the item's folder can't be shown in the file manager.
 library-couldnt-reveal = Couldn’t show the folder
+# Library view: tooltip on the mark after an item's title in the table when adding it couldn't find all its bibliographic data.
+library-incomplete = To be completed
+# Library view: under the title in the details pane for such an item.
+library-incomplete-about = Adding this item couldn’t find all its details. Fill in what’s missing.

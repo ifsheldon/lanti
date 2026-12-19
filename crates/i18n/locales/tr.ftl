@@ -3085,3 +3085,5 @@ library-remove-tag = “{ $tag }” etiketini kaldır
 library-couldnt-save = Değişiklik kaydedilemedi.
 library-braces = Her açılan süslü parantezin bir kapanışı olmalı.
 library-couldnt-reveal = Klasör gösterilemedi
+library-incomplete = Tamamlanacak
+library-incomplete-about = Bu öğe eklenirken tüm ayrıntıları bulunamadı. Eksikleri doldurun.

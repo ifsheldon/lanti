@@ -3102,3 +3102,5 @@ library-remove-tag = टैग “{ $tag }” हटाएँ
 library-couldnt-save = बदलाव सहेजा नहीं जा सका।
 library-braces = हर खुलने वाले कोष्ठक का एक बंद होने वाला कोष्ठक होना चाहिए।
 library-couldnt-reveal = फ़ोल्डर नहीं दिखाया जा सका
+library-incomplete = पूरा करना बाकी
+library-incomplete-about = इस आइटम को जोड़ते समय उसका पूरा विवरण नहीं मिला। जो कमी है उसे भरें।

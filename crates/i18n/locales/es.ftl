@@ -3120,3 +3120,5 @@ library-remove-tag = Quitar la etiqueta «{ $tag }»
 library-couldnt-save = No se pudo guardar el cambio.
 library-braces = Cada llave de apertura necesita una de cierre.
 library-couldnt-reveal = No se pudo mostrar la carpeta
+library-incomplete = Por completar
+library-incomplete-about = Al añadir este elemento no se encontraron todos sus datos. Completa lo que falta.

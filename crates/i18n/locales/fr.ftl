@@ -3211,3 +3211,5 @@ library-remove-tag = Retirer l’étiquette « { $tag } »
 library-couldnt-save = Impossible d’enregistrer la modification.
 library-braces = Chaque accolade ouvrante doit avoir une accolade fermante.
 library-couldnt-reveal = Impossible d’afficher le dossier
+library-incomplete = À compléter
+library-incomplete-about = L’ajout de cet élément n’a pas trouvé toutes ses informations. Complétez ce qui manque.

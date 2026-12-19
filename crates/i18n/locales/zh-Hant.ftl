@@ -2892,3 +2892,5 @@ library-remove-tag = 移除標籤「{ $tag }」
 library-couldnt-save = 無法儲存變更。
 library-braces = 每個左大括號都需要對應的右大括號。
 library-couldnt-reveal = 無法顯示資料夾
+library-incomplete = 待補全
+library-incomplete-about = 加入這個條目時沒能找到全部資訊，請補全缺少的部分。

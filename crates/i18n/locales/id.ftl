@@ -2893,3 +2893,5 @@ library-remove-tag = Hapus tag “{ $tag }”
 library-couldnt-save = Tidak dapat menyimpan perubahan.
 library-braces = Setiap kurung kurawal buka perlu kurung tutup.
 library-couldnt-reveal = Tidak dapat menampilkan folder
+library-incomplete = Perlu dilengkapi
+library-incomplete-about = Saat ditambahkan, tidak semua detail item ini ditemukan. Lengkapi yang kurang.

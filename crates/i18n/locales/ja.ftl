@@ -2903,3 +2903,5 @@ library-remove-tag = タグ「{ $tag }」を削除
 library-couldnt-save = 変更を保存できませんでした。
 library-braces = 開き波括弧には閉じ波括弧が必要です。
 library-couldnt-reveal = フォルダを表示できませんでした
+library-incomplete = 未完成
+library-incomplete-about = この項目を追加したときに情報をすべて取得できませんでした。足りない部分を入力してください。

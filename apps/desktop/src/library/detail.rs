@@ -42,6 +42,9 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
         Some(_) => editable(s, id, "title", t::library_col_title(), title, title_style, tk.text_strong, k, dark),
         None => text(title).font(title_style).color(tk.text_strong).wrap().w_full(),
     });
+    if item.incomplete {
+        out = out.child(row().gap(6.0).items_start().child(icon(&ic::PENCIL_LINE, 14.0).color(tk.text_muted).mt(3.0)).child(text(t::library_incomplete_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().shrink().min_w(0.0)));
+    }
     out = out.child(actions(item, k));
     // Files that don't read: what and why, so the item's state is never a mystery.
     for e in &item.errors {

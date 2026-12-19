@@ -212,7 +212,11 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
                     Attached::None => el().size(14.0, 14.0),
                 };
                 let words = text(r.title.clone()).font(title_font).color(strong).truncate().help_when_truncated(r.title.clone()).shrink().min_w(0.0);
-                Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(mark).child(words)).label(r.title.clone())
+                // Left by ingest to be completed: a faint pencil after the title, named in its
+                // tooltip and to assistive technology.
+                let todo = r.incomplete.then(|| icon(&ic::PENCIL_LINE, 12.0).color(faint).help(t::library_incomplete()));
+                let label = if r.incomplete { format!("{}, {}", r.title, t::library_incomplete()) } else { r.title.clone() };
+                Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(mark).child(words).children(todo)).label(label)
             }
             "authors" => Cell::text(r.authors.clone()).color(muted),
             "year" => Cell::text(r.year.clone()).color(muted),

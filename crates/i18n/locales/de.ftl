@@ -3116,3 +3116,5 @@ library-remove-tag = Schlagwort „{ $tag }“ entfernen
 library-couldnt-save = Die Änderung konnte nicht gespeichert werden.
 library-braces = Zu jeder öffnenden geschweiften Klammer gehört eine schließende.
 library-couldnt-reveal = Ordner konnte nicht angezeigt werden
+library-incomplete = Noch zu vervollständigen
+library-incomplete-about = Beim Hinzufügen wurden nicht alle Angaben gefunden. Ergänze, was fehlt.
