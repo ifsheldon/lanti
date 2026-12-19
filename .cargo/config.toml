@@ -3,6 +3,12 @@
 [build]
 incremental = false
 
+# With sccache: each worktree names its own root as the base directory (`relative` resolves
+# against the folder holding .cargo/), so the workspace's own crates hit the cache from any
+# worktree instead of only the registry's. Without sccache the variable is read by nothing.
+[env]
+SCCACHE_BASEDIRS = { value = "", relative = true }
+
 # Windows: the Visual C++ runtime linked in (VCRUNTIME140.dll isn't part of Windows), so the setup,
 # the app and the CLI start on a machine without it. C code (zstd) builds /MT to match.
 [target.'cfg(all(windows, target_env = "msvc"))']
