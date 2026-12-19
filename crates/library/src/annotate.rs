@@ -222,3 +222,39 @@ pub fn edit(item_dir: &Path, id: &str, change: &Change, now: &str, dry_run: bool
     }
     Ok(Done { line: annotation.line(), annotation })
 }
+
+/// Add `a` (any kind, its place set by the caller) under a new id, which the result's
+/// annotation carries: the app's annotations, made on the page rather than from a quote.
+pub fn insert(item_dir: &Path, mut a: Annotation) -> Result<Done> {
+    let mut file = read(item_dir)?;
+    a.set("id", Json::Str(new_id(&file, id_seed())));
+    let line = a.line();
+    file.insert(a.clone());
+    write_annotations(item_dir, &file)?;
+    Ok(Done { annotation: a, line })
+}
+
+/// Change the annotation `id` with `f`, setting `modified` to `now` (UTC).
+pub fn modify(item_dir: &Path, id: &str, now: &str, f: impl FnOnce(&mut Annotation)) -> Result<Done> {
+    let mut file = read(item_dir)?;
+    let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
+    f(a);
+    a.set("modified", Json::Str(now.to_string()));
+    let annotation = a.clone();
+    write_annotations(item_dir, &file)?;
+    Ok(Done { line: annotation.line(), annotation })
+}
+
+/// Make the annotation `id` exactly `a` (its comments too), or remove it with `None`: an undo
+/// putting back what an edit replaced. Nothing is written when it already is.
+pub fn put(item_dir: &Path, id: &str, a: Option<&Annotation>) -> Result<()> {
+    let mut file = read(item_dir)?;
+    if file.get(id) == a {
+        return Ok(());
+    }
+    file.remove(id);
+    if let Some(a) = a {
+        file.insert(a.clone());
+    }
+    write_annotations(item_dir, &file)
+}
