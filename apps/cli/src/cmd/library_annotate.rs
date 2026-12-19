@@ -1,0 +1,454 @@
+//! The library's annotations on the command line (spec 5, 11.2): `annotate @KEY --quote TEXT`
+//! adds one to the item's `annotation.jsonc` (never to the PDF), `annotations @KEY` lists the
+//! file's together with the PDF's own (read-only), and `lib relocate KEY` finds them again after
+//! the attachment changed. `reader-library-pdf` finds the text and its geometry,
+//! `reader-library` writes the file; this wires them to arguments and output.
+
+use super::library::fail;
+use crate::Global;
+use crate::input::Input;
+use crate::library_ref::{self, ItemRef};
+use crate::out::{BIN, Fail, line, note, print_json, schema};
+use clap::Args;
+use reader_library::annotate::{self, COLORS, KINDS, TextAnnotation};
+use reader_library::item::{ANNOTATION_FILE, write_annotations};
+use reader_library::{Annotation, Item, Json, time};
+use reader_library_pdf::quote::{self, QuoteMatch};
+use reader_library_pdf::relocate::{self, Relocation};
+use schemars::JsonSchema;
+use serde::Serialize;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+/// `annotate @KEY --quote TEXT`: the arguments `annotate` takes when no action (`add`, `edit`...)
+/// is named.
+#[derive(Args, Debug, Default)]
+pub struct QuoteArgs {
+    /// A library item's PDF, `@KEY` (or `@KEY/FILE` for another of its attachments): the
+    /// annotation goes in the item's annotation.jsonc and the PDF is never changed.
+    #[arg(value_name = "@KEY")]
+    pub item: Option<String>,
+    /// The text to mark, as it reads on the page: whitespace and a word hyphenated across lines
+    /// needn't match, letters, case and accents must. It must match exactly one place.
+    #[arg(long, value_name = "TEXT")]
+    pub quote: Option<String>,
+    /// Look on this page only (1-based); the whole document by default.
+    #[arg(short, long)]
+    pub page: Option<usize>,
+    /// highlight, underline, strikeout or note (a note is placed over the text and needs --comment).
+    #[arg(long, default_value = "highlight")]
+    pub kind: String,
+    /// yellow, green, blue, purple, red or black.
+    #[arg(long, default_value = "yellow")]
+    pub color: String,
+    /// A comment on it.
+    #[arg(long)]
+    pub comment: Option<String>,
+    /// Who adds it, written as `by` (an agent gives its own name). Left out, it isn't written.
+    #[arg(long, value_name = "NAME")]
+    pub by: Option<String>,
+    /// Find the place and report the annotation, but write nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+/// A place a quote matched.
+#[derive(Serialize, JsonSchema)]
+pub struct MatchDoc {
+    /// 1-based.
+    page: usize,
+    /// As the page's text has it.
+    text: String,
+    before: String,
+    after: String,
+    /// PDF user space (points, origin bottom-left), one per line: `[x0, y0, x1, y0, x0, y1, x1, y1]`.
+    quads: Vec<[f64; 8]>,
+}
+
+fn match_doc(m: &QuoteMatch) -> MatchDoc {
+    MatchDoc { page: m.page + 1, text: m.text.clone(), before: m.before.clone(), after: m.after.clone(), quads: m.quads.clone() }
+}
+
+/// `reader.lib-annotate/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibAnnotateDoc {
+    schema: String,
+    key: String,
+    /// The attachment annotated (its file name in the item folder).
+    file: String,
+    /// The annotation file.
+    annotation_file: String,
+    dry_run: bool,
+    /// The annotation file was written.
+    written: bool,
+    /// The new annotation, as written (none when the quote didn't match exactly one place).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    annotation: Option<serde_json::Value>,
+    /// Its line in the file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    line: Option<String>,
+    /// Every place the quote matched (one when it was added).
+    matches: Vec<MatchDoc>,
+}
+
+/// An annotation file value as JSON.
+pub fn json_value(v: &Json) -> serde_json::Value {
+    match v {
+        Json::Null => serde_json::Value::Null,
+        Json::Bool(b) => (*b).into(),
+        Json::Num(n) => serde_json::from_str(n).unwrap_or(serde_json::Value::Null),
+        Json::Str(s) => s.clone().into(),
+        Json::Arr(a) => a.iter().map(json_value).collect(),
+        Json::Obj(o) => o.iter().map(|(k, v)| (k.clone(), json_value(v))).collect::<serde_json::Map<_, _>>().into(),
+    }
+}
+
+fn annotation_value(a: &Annotation) -> serde_json::Value {
+    a.fields.iter().map(|(k, v)| (k.clone(), json_value(v))).collect::<serde_json::Map<_, _>>().into()
+}
+
+/// The item and attachment `arg` names: `@KEY[/FILE]`, or a path to a library attachment.
+fn item_ref(arg: &str) -> Result<ItemRef, Fail> {
+    if library_ref::parse(arg).is_some() {
+        return library_ref::lookup(arg);
+    }
+    let (dir, name) = library_ref::attachment_of(Path::new(arg)).ok_or_else(|| {
+        Fail::usage(format!("{arg} isn't a library item's attachment: annotate --quote writes to an item's annotation.jsonc")).hint(format!("name the item as @KEY; to mark a PDF outside the library, `{BIN} annotate add FILE --type highlight --quads ...`"))
+    })?;
+    let key = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let r = library_ref::lookup(&format!("@{key}/{name}"))?;
+    // The project found from the flags must be the one the path is in.
+    if r.item.dir.canonicalize().ok() != dir.canonicalize().ok() {
+        return Err(Fail::usage(format!("{arg} is in another project than the current one")).hint("run it from inside that project, or pass --project DIR"));
+    }
+    Ok(r)
+}
+
+fn context_line(m: &QuoteMatch) -> String {
+    format!("page {}: …{}[{}]{}…", m.page + 1, m.before, m.text, m.after)
+}
+
+pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
+    let Some(arg) = &a.item else {
+        return Err(Fail::usage("annotate needs an action (add, edit, move, sign, delete) or a library item: annotate @KEY --quote TEXT").hint(format!("`{BIN} annotate --help`")));
+    };
+    let quote_text = a.quote.as_deref().filter(|q| !q.trim().is_empty()).ok_or_else(|| Fail::usage("say what to mark: --quote TEXT"))?;
+    if !KINDS.contains(&a.kind.as_str()) {
+        return Err(Fail::usage(format!("--kind {}: one of {}", a.kind, KINDS.join(", "))));
+    }
+    if !COLORS.contains(&a.color.as_str()) {
+        return Err(Fail::usage(format!("--color {}: one of {}", a.color, COLORS.join(", "))));
+    }
+    if a.kind == "note" && a.comment.as_deref().is_none_or(|c| c.trim().is_empty()) {
+        return Err(Fail::usage("a note is its comment: give --comment TEXT"));
+    }
+    if a.by.as_deref().is_some_and(|b| b.trim().is_empty()) {
+        return Err(Fail::usage("--by takes a name; leave it out for none"));
+    }
+    let r = item_ref(arg)?;
+    let input = Input::open(&r.path.to_string_lossy(), None)?;
+    let doc = input.doc()?;
+    let pages = match a.page {
+        Some(p) if p == 0 || p > doc.page_count() => return Err(Fail::new("page_out_of_range", 2, format!("page {p} is not in the document ({} pages)", doc.page_count()))),
+        Some(p) => Some(vec![p - 1]),
+        None => None,
+    };
+    let found = quote::find(doc, quote_text, pages).map_err(Fail::usage)?;
+    let mut d = LibAnnotateDoc {
+        schema: schema("lib-annotate"),
+        key: r.item.key.clone(),
+        file: r.file.clone(),
+        annotation_file: r.item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(),
+        dry_run: a.dry_run,
+        written: false,
+        annotation: None,
+        line: None,
+        matches: found.iter().map(match_doc).collect(),
+    };
+    let where_ = a.page.map_or("in the document".to_string(), |p| format!("on page {p}"));
+    if found.len() != 1 {
+        if g.json {
+            print_json(&d)?;
+        }
+        if found.is_empty() {
+            return Err(Fail::new("quote_not_found", 2, format!("the quote isn't {where_}")).hint(format!(
+                "letters, case and accents must match the page's text (whitespace and line-break hyphens needn't): `{BIN} search @{} TEXT` shows what it has",
+                r.item.key
+            )));
+        }
+        let list: Vec<String> = found.iter().map(context_line).collect();
+        return Err(Fail::new("quote_ambiguous", 2, format!("the quote matches {} places {where_}:\n  {}", found.len(), list.join("\n  "))).hint("give --page P, or a longer quote that only one place has"));
+    }
+    let m = &found[0];
+    let t = TextAnnotation {
+        file: r.file.clone(),
+        page: m.page as u64 + 1,
+        kind: a.kind.clone(),
+        color: a.color.clone(),
+        quads: m.quads.clone(),
+        quote: m.text.clone(),
+        before: m.before.clone(),
+        after: m.after.clone(),
+        comment: a.comment.clone(),
+        by: a.by.clone(),
+        created: time::now_utc(),
+    };
+    let done = annotate::add(&r.item.dir, &t, a.dry_run).map_err(fail)?;
+    d.written = !a.dry_run;
+    d.annotation = Some(annotation_value(&done.annotation));
+    d.line = Some(done.line.clone());
+    if g.json {
+        return print_json(&d);
+    }
+    let rel = r.item.dir.strip_prefix(&r.project.root).unwrap_or(&r.item.dir).join(ANNOTATION_FILE);
+    line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, done.annotation.id().unwrap_or(""), rel.display(), t.page, t.kind, t.quote))
+}
+
+// ---- annotations @KEY ----
+
+/// One annotation in `annotations @KEY`.
+#[derive(Serialize, JsonSchema)]
+pub struct ListedAnnotation {
+    /// `library` (the item's annotation.jsonc) or `pdf` (the PDF's own, read-only: spec 5).
+    source: &'static str,
+    /// 1-based.
+    page: usize,
+    /// The library's `kind` (highlight, underline, strikeout, note, ink...) or the PDF's subtype.
+    kind: String,
+    /// The library's `id`, or the PDF object's (`"12 0"`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
+    /// The marked text: the library's `quote`, or the text under a PDF text mark.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
+    /// The library's `comment`, or the PDF annotation's contents.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    comment: Option<String>,
+    /// The library's `by`, or the PDF annotation's author.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    by: Option<String>,
+    read_only: bool,
+    /// The library's annotation couldn't be found again in a new version of the file.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    unlocated: bool,
+    /// The whole record: the line from annotation.jsonc (PDF user space), or `annotations`'
+    /// record of the PDF's annotation (page space, as `reader.annotations/1`).
+    record: serde_json::Value,
+}
+
+/// `reader.lib-annotations/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibAnnotationsDoc {
+    schema: String,
+    key: String,
+    /// The attachment (its file name in the item folder) and its path.
+    file: String,
+    path: String,
+    annotation_file: String,
+    count: usize,
+    /// By page; on a page the library's first, each source in its own order.
+    annotations: Vec<ListedAnnotation>,
+}
+
+/// `annotations` on a library attachment (`@KEY`, or its path): `None` for any other input, which
+/// `annotations` lists as before.
+pub fn annotations(a: &crate::cmd::inspect::AnnotationsArgs, g: &Global) -> Option<Result<(), Fail>> {
+    let [arg] = a.common.files.as_slice() else { return None };
+    if library_ref::parse(arg).is_none() && library_ref::attachment_of(Path::new(arg)).is_none() {
+        return None;
+    }
+    Some(list(arg, a, g))
+}
+
+fn list(arg: &str, a: &crate::cmd::inspect::AnnotationsArgs, g: &Global) -> Result<(), Fail> {
+    let r = item_ref(arg)?;
+    let input = Input::open(&r.path.to_string_lossy(), a.common.password.get()?)?;
+    let pages = a.common.pages(&input)?;
+    let wanted: BTreeSet<usize> = pages.iter().copied().collect();
+    let file = annotate::read(&r.item.dir).map_err(fail)?;
+    let mut out: Vec<ListedAnnotation> = Vec::new();
+    let s = |a: &Annotation, k: &str| a.get(k).and_then(Json::as_str).map(str::to_string);
+    for x in file.annotations.iter().filter(|x| x.file() == Some(r.file.as_str())) {
+        let page = x.page().unwrap_or(0) as usize;
+        if !wanted.contains(&page.wrapping_sub(1)) {
+            continue;
+        }
+        let kind = s(x, "kind").unwrap_or_default();
+        if !a.types.is_empty() && !a.types.iter().any(|t| t.eq_ignore_ascii_case(&kind)) {
+            continue;
+        }
+        out.push(ListedAnnotation { source: "library", page, kind, id: s(x, "id"), text: s(x, "quote"), comment: s(x, "comment"), by: s(x, "by"), read_only: false, unlocated: x.unlocated(), record: annotation_value(x) });
+    }
+    let insp = input.inspector()?;
+    for &p in &pages {
+        for mut x in insp.annotations(p)? {
+            if !a.types.is_empty() && !a.types.iter().any(|t| t.eq_ignore_ascii_case(&x.subtype)) {
+                continue;
+            }
+            if a.markup_only && matches!(x.subtype.as_str(), "Widget" | "Popup" | "Link") {
+                continue;
+            }
+            if matches!(x.subtype.as_str(), "Highlight" | "Underline" | "StrikeOut" | "Squiggly") {
+                let areas: Vec<[f32; 4]> = if x.quads.is_empty() {
+                    vec![x.rect]
+                } else {
+                    x.quads
+                        .iter()
+                        .map(|q| {
+                            let (xs, ys) = (q.map(|p| p[0]), q.map(|p| p[1]));
+                            [xs.iter().cloned().fold(f32::INFINITY, f32::min), ys.iter().cloned().fold(f32::INFINITY, f32::min), xs.iter().cloned().fold(f32::NEG_INFINITY, f32::max), ys.iter().cloned().fold(f32::NEG_INFINITY, f32::max)]
+                        })
+                        .collect()
+                };
+                x.text = crate::cmd::inspect::text_under(&input, p, &areas);
+            }
+            if a.no_raw {
+                x.raw = serde_json::Value::Null;
+            }
+            out.push(ListedAnnotation {
+                source: "pdf",
+                page: p + 1,
+                kind: x.subtype.clone(),
+                id: x.id.clone(),
+                text: x.text.clone(),
+                comment: x.contents.clone(),
+                by: x.author.clone(),
+                read_only: true,
+                unlocated: false,
+                record: serde_json::to_value(&x).unwrap_or_default(),
+            });
+        }
+    }
+    // Stable: each source keeps its own order (the file's by position, the PDF's by /Annots).
+    out.sort_by_key(|x| (x.page, x.source != "library"));
+    let doc = LibAnnotationsDoc {
+        schema: schema("lib-annotations"),
+        key: r.item.key.clone(),
+        file: r.file.clone(),
+        path: r.path.to_string_lossy().into_owned(),
+        annotation_file: r.item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(),
+        count: out.len(),
+        annotations: out,
+    };
+    if g.json {
+        return print_json(&doc);
+    }
+    for x in &doc.annotations {
+        let who = x.by.as_deref().map(|b| format!(" ({b})")).unwrap_or_default();
+        let text = x.text.as_deref().map(|t| format!(" \"{t}\"")).unwrap_or_default();
+        let comment = x.comment.as_deref().map(|c| format!(" — {c}")).unwrap_or_default();
+        let flag = if x.unlocated { " [unlocated]" } else { "" };
+        line(format!("page {:<3} {:<7} {:<10} {}{who}{text}{comment}{flag}", x.page, x.source, x.kind, x.id.as_deref().unwrap_or("")))?;
+    }
+    if doc.annotations.is_empty() {
+        note("no annotations");
+    }
+    Ok(())
+}
+
+// ---- relocate ----
+
+#[derive(Args, Debug)]
+pub struct RelocateArgs {
+    /// The item whose annotations to find again.
+    pub key: String,
+    /// Report what would change, but write nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+/// One annotation checked.
+#[derive(Serialize, JsonSchema)]
+pub struct RelocationDoc {
+    id: String,
+    /// The attachment it is on.
+    file: String,
+    /// `kept` (still on its quote), `found` (was unlocated, is where it was), `moved` (page and
+    /// place changed), `unlocated` (not found, or found in several places: place kept).
+    outcome: &'static str,
+    page: u64,
+    new_page: u64,
+    /// Places its quote alone matched, and of those its context too.
+    matches: usize,
+    context_matches: usize,
+    /// The file changed for it.
+    changed: bool,
+}
+
+/// `reader.lib-relocate/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibRelocateDoc {
+    schema: String,
+    key: String,
+    annotation_file: String,
+    dry_run: bool,
+    /// The annotation file was written (something changed, and not a dry run).
+    written: bool,
+    /// Annotations on text, by attachment then their order in the file.
+    results: Vec<RelocationDoc>,
+    /// Attachments annotations point at that aren't on disk: their annotations weren't checked.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    missing: Vec<String>,
+}
+
+/// Find an item's annotations on text again in its attachments as they are on disk now, and
+/// write the file when something changed (unless `dry_run`). What `lib relocate` and
+/// `lib add --new-version replace` run.
+pub fn relocate_item(item: &Item, dry_run: bool) -> Result<LibRelocateDoc, Fail> {
+    let mut file = annotate::read(&item.dir).map_err(fail)?;
+    let mut names: Vec<String> = file.annotations.iter().filter_map(|a| a.file().map(str::to_string)).collect();
+    names.sort();
+    names.dedup();
+    let (mut results, mut missing) = (Vec::new(), Vec::new());
+    for name in names {
+        let path: PathBuf = item.dir.join(&name);
+        if name.contains(['/', '\\']) || !path.is_file() {
+            missing.push(name);
+            continue;
+        }
+        let input = Input::open(&path.to_string_lossy(), None)?;
+        let rs: Vec<Relocation> = relocate::relocate(input.doc()?, &mut file, &name).map_err(|e| Fail::new("invalid_pdf", 4, e).file(&path.to_string_lossy()))?;
+        results.extend(rs.into_iter().map(|r| RelocationDoc { id: r.id, file: name.clone(), outcome: r.outcome.as_str(), page: r.page, new_page: r.new_page, matches: r.matches, context_matches: r.context_matches, changed: r.changed }));
+    }
+    let changed = results.iter().any(|r| r.changed);
+    if changed && !dry_run {
+        write_annotations(&item.dir, &file).map_err(fail)?;
+    }
+    Ok(LibRelocateDoc { schema: schema("lib-relocate"), key: item.key.clone(), annotation_file: item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(), dry_run, written: changed && !dry_run, results, missing })
+}
+
+pub fn relocate_cmd(a: &RelocateArgs, g: &Global) -> Result<(), Fail> {
+    let (_, item) = library_ref::item(&a.key)?;
+    let doc = relocate_item(&item, a.dry_run)?;
+    if g.json {
+        return print_json(&doc);
+    }
+    for r in &doc.results {
+        let at = if r.page == r.new_page { format!("page {}", r.page) } else { format!("page {} -> {}", r.page, r.new_page) };
+        line(format!("{:<9} {} {} {at}", r.outcome, r.id, r.file))?;
+    }
+    for m in &doc.missing {
+        note(format!("{m} isn't on disk: its annotations weren't checked (`{BIN} lib fetch {}`)", doc.key));
+    }
+    let unlocated = doc.results.iter().filter(|r| r.outcome == "unlocated").count();
+    line(format!("{} annotations checked, {} unlocated{}", doc.results.len(), unlocated, if doc.dry_run { " (dry run: nothing written)" } else { "" }))
+}
+
+/// What re-anchoring did, in counts (`lib add --new-version replace` reports it).
+#[derive(Serialize, JsonSchema)]
+pub struct RelocateSummary {
+    /// Annotations on text checked.
+    pub checked: usize,
+    pub moved: usize,
+    pub unlocated: usize,
+    /// Attachments annotations point at that aren't on disk.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    missing: Vec<String>,
+}
+
+impl LibRelocateDoc {
+    pub fn summary(&self) -> RelocateSummary {
+        let n = |o: &str| self.results.iter().filter(|r| r.outcome == o).count();
+        RelocateSummary { checked: self.results.len(), moved: n("moved"), unlocated: n("unlocated"), missing: self.missing.clone() }
+    }
+}

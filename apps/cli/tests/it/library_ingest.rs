@@ -367,13 +367,18 @@ fn another_arxiv_version_asks_through_options() {
     let lock = e.read(&format!("{dir}/lock.toml"));
     assert!(lock.contains(&format!("name = \"{key}-v2.pdf\"\nhash = \"{}\"\nurl = \"https://arxiv.org/pdf/2010.11929v2\"", hash(&v2))), "{lock}");
 
-    // replace: the main PDF and its lock entry become v3's.
+    // replace: the main PDF and its lock entry become v3's; its annotations are looked for in
+    // v3 (spec 5), and one whose text v3 lacks is marked unlocated.
+    let o = Command::new(crate::common::bin()).args(["annotate", &format!("@{key}"), "--quote", "one"]).current_dir(&e.p).env("RUNE_DIRS_ROOT", &e.root).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let r = e.added(&["2010.11929v3", "--new-version", "replace"]);
     assert_eq!(r["status"], "replaced");
+    assert_eq!(r["relocated"], json!({"checked": 1, "moved": 0, "unlocated": 1}));
+    assert!(e.read(&format!("{dir}/annotation.jsonc")).contains("\"unlocated\": true"));
     assert_eq!(std::fs::read(e.p.join(&dir).join(format!("{key}.pdf"))).unwrap(), v3);
     let lock = e.read(&format!("{dir}/lock.toml"));
     assert!(lock.contains(&format!("[[file]]\nname = \"{key}.pdf\"\nhash = \"{}\"\nurl = \"https://arxiv.org/pdf/2010.11929v3\"\n", hash(&v3))), "{lock}");
-    assert_eq!(e.files(&dir), [format!("{key}-v2.pdf"), format!("{key}.pdf"), "lock.toml".into(), "metadata.toml".into(), "ref.bib".into()]);
+    assert_eq!(e.files(&dir), ["annotation.jsonc".into(), format!("{key}-v2.pdf"), format!("{key}.pdf"), "lock.toml".into(), "metadata.toml".into(), "ref.bib".into()]);
     let (check, code) = e.json(&["check"], None);
     assert_eq!(code, 0, "{check}");
 }

@@ -20,13 +20,12 @@ use std::path::{Path, PathBuf};
 
 #[derive(Args, Debug)]
 pub struct LibArgs {
-    #[command(flatten)]
-    pub at: ProjectArgs,
     #[command(subcommand)]
     pub command: LibCommand,
 }
 
-/// Which project a command works on.
+/// Which project a command works on: flags every command takes (`Global`), for `lib` and for
+/// `@KEY` arguments to the PDF commands alike.
 #[derive(Args, Debug, Clone, Default)]
 pub struct ProjectArgs {
     /// The project whose root is DIR, instead of the one the current folder is in.
@@ -58,6 +57,8 @@ pub enum LibCommand {
     /// Download the files lock.toml lists that aren't on disk, and check their hashes.
     Fetch(crate::cmd::library_ingest::FetchArgs),
     /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
+    /// Find an item's annotations again after its attachment changed: each that left its quote moves to where its quote and context match once, else is marked unlocated.
+    Relocate(crate::cmd::library_annotate::RelocateArgs),
     #[command(hide = true)]
     Diag(DiagArgs),
 }
@@ -168,7 +169,7 @@ pub(crate) fn fail(e: reader_library::Error) -> Fail {
     let exit = match e.code {
         "io" => 3,
         "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" => 4,
-        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" => 2,
+        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" => 2,
         _ => 6,
     };
     let hint = match e.code {
@@ -308,17 +309,19 @@ fn item_line(i: &Item, width: usize) -> String {
 }
 
 pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
+    let at = &g.project;
     match &a.command {
-        LibCommand::Init(x) => init(x, &a.at, g),
-        LibCommand::List(x) => list(x, &a.at, g),
-        LibCommand::Show(x) => show(x, &a.at, g),
-        LibCommand::Search(x) => search_cmd(x, &a.at, g),
-        LibCommand::Check(x) => check_cmd(x, &a.at, g),
-        LibCommand::Bib(x) => bib(x, &a.at, g),
-        LibCommand::Rename(x) => rename_cmd(x, &a.at, g),
-        LibCommand::Add(x) => crate::cmd::library_ingest::add(x, &a.at, g),
-        LibCommand::Fetch(x) => crate::cmd::library_ingest::fetch(x, &a.at, g),
-        LibCommand::Diag(x) => diag(x, &a.at, g),
+        LibCommand::Init(x) => init(x, at, g),
+        LibCommand::List(x) => list(x, at, g),
+        LibCommand::Show(x) => show(x, at, g),
+        LibCommand::Search(x) => search_cmd(x, at, g),
+        LibCommand::Check(x) => check_cmd(x, at, g),
+        LibCommand::Bib(x) => bib(x, at, g),
+        LibCommand::Rename(x) => rename_cmd(x, at, g),
+        LibCommand::Add(x) => crate::cmd::library_ingest::add(x, at, g),
+        LibCommand::Fetch(x) => crate::cmd::library_ingest::fetch(x, at, g),
+        LibCommand::Relocate(x) => crate::cmd::library_annotate::relocate_cmd(x, g),
+        LibCommand::Diag(x) => diag(x, at, g),
     }
 }
 

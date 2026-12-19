@@ -1,0 +1,236 @@
+//! The library's file formats for `schema` (spec 11.1: agents learn from it to read and write the
+//! project's files directly): the four item files, the project marker and the registry, each as
+//! a JSON Schema of what the file holds (TOML and BibTeX described as the values they parse to).
+//! The lists that the code keeps (field orders, kinds, colours, the marker's name) are filled in
+//! from it when the schema is printed, so the two can't disagree.
+
+use crate::brand;
+use reader_library::{annotate, annotation, bibtex, item};
+use schemars::{JsonSchema, Schema, schema_for};
+use std::collections::BTreeMap;
+
+/// `annotation.jsonc`: an item's annotations, the only place they are kept (the PDF is never
+/// changed). JSON with comments (`//`, `/* */`). Written one way: `{`, `"version": 1,`, then keys
+/// this version doesn't know (sorted, kept), then `"annotations": [`, one annotation per line
+/// (two levels of two-space indent, `, ` between fields), sorted by page, then top to bottom,
+/// then left to right, then id. A comment on its own line belongs to the annotation below it and
+/// moves with it; a comment at the end of an annotation's line moves above it; a comment inside
+/// an annotation's braces is lost. Unknown fields are kept, numbers as written. A file whose
+/// version is newer than this program's is neither read nor written. Hand-written files needn't
+/// be in this form; the program rewrites them in it when it changes them.
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct AnnotationFileFormat {
+    /// The format's version.
+    version: u64,
+    annotations: Vec<AnnotationFormat>,
+}
+
+/// One annotation, its fields in this order: FIELD_ORDER, then unknown fields by name. Its place
+/// is one of `quads` (marks on text), `rect` (a note) or `ink` (handwriting).
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct AnnotationFormat {
+    /// Short, unique in the file (the program makes four lowercase letters and digits).
+    id: String,
+    /// The attachment it is on: a file name in the item folder (`vaswani2017attention.pdf`).
+    file: String,
+    /// 1-based.
+    page: u64,
+    /// KINDS made by the program; others (`ink`) are kept.
+    kind: String,
+    /// COLORS.
+    #[serde(default)]
+    color: Option<String>,
+    /// A note's box, `[x0, y0, x1, y1]`, PDF user space (points, origin at the page's
+    /// bottom-left, as the PDF's own coordinates: not the displayed page's).
+    #[serde(default)]
+    rect: Option<[f64; 4]>,
+    /// One quadrilateral per line of marked text, PDF user space, eight numbers each:
+    /// `[x0, y0, x1, y0, x0, y1, x1, y1]` (bottom-left, bottom-right, top-left, top-right).
+    #[serde(default)]
+    quads: Option<Vec<[f64; 8]>>,
+    /// Handwriting: strokes, each `[x, y, x, y, ...]` in PDF user space.
+    #[serde(default)]
+    ink: Option<Vec<Vec<f64>>>,
+    /// The marked text as the PDF has it (lines joined by a space, hyphenated words whole).
+    #[serde(default)]
+    quote: Option<String>,
+    /// Up to CONTEXT characters of the page's text before and after the quote: how it is found
+    /// again in another version of the file.
+    #[serde(default)]
+    before: Option<String>,
+    #[serde(default)]
+    after: Option<String>,
+    #[serde(default)]
+    comment: Option<String>,
+    /// Who added it: a person's or an agent's name. Left out when not given.
+    #[serde(default)]
+    by: Option<String>,
+    /// UTC, `2026-12-20T10:00:00Z`.
+    #[serde(default)]
+    created: Option<String>,
+    #[serde(default)]
+    modified: Option<String>,
+    /// Its text wasn't found again (or was found in several places) in a new version of its
+    /// file: its place is the old one, for a person to confirm. `lib relocate KEY` retries.
+    #[serde(default)]
+    unlocated: Option<bool>,
+}
+
+/// `ref.bib`: the item's one BibTeX entry, the truth of its bibliographic data; its key is the
+/// item folder's name (the citation key). BibTeX text, described here as what it parses to. One
+/// entry only; `@string`, `@preamble` or a field given twice make it unreadable. Written one way:
+/// `@type{key,`, then a field a line as `  name = {value},` (a comma after the last too), then `}`;
+/// type and field names lowercase; UTF-8, not LaTeX escapes (except in url, doi, eprint, file);
+/// traditional field names (`year`, `journal`, not `date`, `journaltitle`); quotes and bare
+/// numbers become braces, white space runs one space; case-protecting braces, math, `\&`, month
+/// macros (`month = may`) and `#` concatenation kept. Hand-written entries needn't be in this
+/// form.
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct RefBibFormat {
+    /// The entry type, lowercase: `article`, `inproceedings`, `book`, `misc`...
+    #[serde(rename = "type")]
+    kind: String,
+    /// The citation key: the folder's name. ASCII letters, digits, `_`, `-`, `.`; starts with a
+    /// letter or digit, doesn't end with `.`, at most 128 characters; unique in the project
+    /// regardless of case.
+    key: String,
+    /// The fields by name, in this order: FIELD_ORDER, then the rest alphabetically. The
+    /// abstract goes in `abstract`, the publisher's keywords in `keywords` (tags are
+    /// metadata.toml's).
+    fields: BTreeMap<String, String>,
+}
+
+/// `metadata.toml`: what BibTeX has no place for. Every key is optional; unknown keys and
+/// comments are kept when the program changes the file.
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct MetadataFormat {
+    /// The item's tags; written sorted and without repeats.
+    #[serde(default)]
+    tags: Option<Vec<String>>,
+    /// Assets whose bytes go into lock.toml: each a path inside `assets/` (`/`-separated), or a
+    /// regular expression matched against the whole path (`figures/.*\\.png`).
+    #[serde(default)]
+    track: Option<Vec<String>>,
+    /// When the item was added: a TOML date-time in UTC (`2026-12-20T10:00:00Z`), written once.
+    #[serde(default)]
+    added: Option<String>,
+    /// `true`: adding it couldn't tell what it is or fetch its bibliographic data; ref.bib holds
+    /// only what was known.
+    #[serde(default)]
+    incomplete: Option<bool>,
+}
+
+/// `lock.toml`: written by the program, not by hand. Which bytes each attachment and each tracked
+/// asset is, and where a missing one can be fetched (`lib fetch`). Attachments first, then
+/// assets, each by name. Unknown keys are kept.
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct LockFormat {
+    /// `[[file]]` tables.
+    file: Vec<LockEntryFormat>,
+}
+
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct LockEntryFormat {
+    /// The path inside the item folder: a file at its top is an attachment, one under `assets/`
+    /// a tracked asset.
+    name: String,
+    /// `blake3:` and 64 lowercase hex digits. Missing while a download is pending.
+    #[serde(default)]
+    hash: Option<String>,
+    /// Where it can be fetched (`https://` only, for `lib fetch`).
+    #[serde(default)]
+    url: Option<String>,
+}
+
+/// The project marker, MARKER at the project's root: the folder is a project. Commands find it
+/// as git finds a repository, from the current folder up. Unknown keys are kept.
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct ProjectFormat {
+    /// How the app shows the project; the folder's name without it.
+    #[serde(default)]
+    name: Option<String>,
+    /// The reference directories, relative to the root; `["refs"]` without it. A folder in one
+    /// holding `ref.bib` is an item (and nothing under it is searched); other folders are
+    /// collections. Folders starting with `.` and symbolic links to folders are skipped.
+    #[serde(default)]
+    refs: Option<Vec<String>>,
+}
+
+/// `projects.toml` in the app's config folder: the projects the app knows, in the order it shows
+/// them. Unknown keys and comments are kept.
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct RegistryFormat {
+    /// The global project's root (absolute).
+    #[serde(default)]
+    global: Option<String>,
+    /// `[[project]]` tables.
+    #[serde(default)]
+    project: Option<Vec<KnownProjectFormat>>,
+}
+
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct KnownProjectFormat {
+    /// Absolute.
+    path: String,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+/// A file's schema by its schema name or by the file's own name (`annotation.jsonc`).
+pub fn schema(name: &str) -> Option<Schema> {
+    let name = match name {
+        item::ANNOTATION_FILE => "lib-file-annotation",
+        item::BIB_FILE => "lib-file-ref",
+        item::METADATA_FILE => "lib-file-metadata",
+        item::LOCK_FILE => "lib-file-lock",
+        "projects.toml" => "lib-file-registry",
+        n if n == brand::PROJECT_FILE => "lib-file-project",
+        n => n,
+    };
+    let mut s = match name {
+        "lib-file-annotation" => schema_for!(AnnotationFileFormat),
+        "lib-file-ref" => schema_for!(RefBibFormat),
+        "lib-file-metadata" => schema_for!(MetadataFormat),
+        "lib-file-lock" => schema_for!(LockFormat),
+        "lib-file-project" => schema_for!(ProjectFormat),
+        "lib-file-registry" => schema_for!(RegistryFormat),
+        _ => return None,
+    };
+    let fill = [
+        ("FIELD_ORDER", if name == "lib-file-ref" { bibtex::ORDER.join(", ") } else { annotation::KNOWN.join(", ") }),
+        ("KINDS", annotate::KINDS.join(", ")),
+        ("COLORS", annotate::COLORS.join(", ")),
+        ("CONTEXT", annotate::CONTEXT_CHARS.to_string()),
+        ("MARKER", format!("`{}`", brand::PROJECT_FILE)),
+    ];
+    let mut v = serde_json::to_value(&s).unwrap_or_default();
+    fill_text(&mut v, &fill);
+    if let Ok(filled) = serde_json::from_value(v) {
+        s = filled;
+    }
+    Some(s)
+}
+
+fn fill_text(v: &mut serde_json::Value, fill: &[(&str, String)]) {
+    match v {
+        serde_json::Value::String(s) => {
+            for (k, with) in fill {
+                if s.contains(k) {
+                    *s = s.replace(k, with);
+                }
+            }
+        }
+        serde_json::Value::Array(a) => a.iter_mut().for_each(|x| fill_text(x, fill)),
+        serde_json::Value::Object(o) => o.values_mut().for_each(|x| fill_text(x, fill)),
+        _ => {}
+    }
+}

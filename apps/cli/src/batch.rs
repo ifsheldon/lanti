@@ -111,7 +111,7 @@ pub fn run(a: &BatchArgs, g: &Global) -> Result<(), Fail> {
     let jobs: Vec<(usize, String)> = lines.into_iter().enumerate().filter(|(_, l)| !l.trim().is_empty() && !l.trim_start().starts_with('#')).map(|(i, l)| (i + 1, l)).collect();
     let workers = if a.jobs > 0 { a.jobs } else if g.threads > 0 { g.threads } else { std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4) };
     // Each job gets one thread unless the batch runs one job at a time.
-    let defaults = Global { json: false, quiet: g.quiet, threads: if workers > 1 { 1 } else { g.threads } };
+    let defaults = Global { json: false, quiet: g.quiet, threads: if workers > 1 { 1 } else { g.threads }, ..Global::default() };
     let failed = std::sync::atomic::AtomicBool::new(false);
     let run_one = |(n, l): &(usize, String)| -> BatchResult {
         if a.fail_fast && failed.load(std::sync::atomic::Ordering::Relaxed) {

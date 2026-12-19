@@ -157,6 +157,9 @@ pub struct AddResultDoc {
     existing: Option<ExistingDoc>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<ErrorDoc>,
+    /// For `replaced`: the item's annotations found again in the new PDF (spec 5), unless a dry run.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    relocated: Option<crate::cmd::library_annotate::RelocateSummary>,
 }
 
 /// `reader.lib-add/1`
@@ -177,7 +180,7 @@ fn rel(p: &Project, dir: &Path) -> String {
 }
 
 fn result_doc(label: &str, status: &str) -> AddResultDoc {
-    AddResultDoc { input: label.to_string(), status: status.into(), key: None, path: None, incomplete: None, resolved: None, attachment: None, download_failed: None, possible_duplicates: Vec::new(), existing: None, error: None }
+    AddResultDoc { input: label.to_string(), status: status.into(), key: None, path: None, incomplete: None, resolved: None, attachment: None, download_failed: None, possible_duplicates: Vec::new(), existing: None, error: None, relocated: None }
 }
 
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
@@ -239,6 +242,14 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 d.attachment = added.attachment.map(|e| LockEntryDoc { name: e.name, hash: e.hash, url: e.url });
                 d.download_failed = added.download_failed;
                 d.possible_duplicates = added.possible_duplicates;
+                // A replaced PDF may set the text elsewhere: the annotations follow it (spec 5).
+                if matches!(added.action, Action::Replaced) && !a.dry_run {
+                    let item = reader_library::Item::load(&added.dir, "", Vec::new());
+                    match crate::cmd::library_annotate::relocate_item(&item, false) {
+                        Ok(r) => d.relocated = Some(r.summary()),
+                        Err(e) => note(format!("{}: its annotations couldn't be found again: {} (`{BIN} lib relocate {}` tries again)", added.key, e.message, added.key)),
+                    }
+                }
                 d
             }
             Err(AddError::Duplicate { rule, key, dir }) => {
@@ -303,6 +314,11 @@ fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
                 }
                 if let Some(m) = &r.download_failed {
                     line(format!("  not downloaded: {m} (`{BIN} lib fetch` tries again)"))?;
+                }
+                if let Some(x) = &r.relocated
+                    && x.checked > 0
+                {
+                    line(format!("  annotations: {} checked, {} moved, {} unlocated", x.checked, x.moved, x.unlocated))?;
                 }
                 if !r.possible_duplicates.is_empty() {
                     line(format!("  possibly the same paper as {} (same title, first author and year)", r.possible_duplicates.join(", ")))?;

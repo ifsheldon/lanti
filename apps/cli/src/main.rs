@@ -9,6 +9,8 @@ mod brand;
 mod cmd;
 mod confine;
 mod input;
+mod library_ref;
+mod library_schema;
 mod mcp;
 mod meta;
 mod out;
@@ -43,6 +45,9 @@ pub struct Global {
     /// Worker threads for per-page and per-file work (0: one per core).
     #[arg(long, global = true, default_value_t = 0, value_name = "N")]
     pub threads: usize,
+    /// Which library project `lib` commands and `@KEY` arguments use.
+    #[command(flatten)]
+    pub project: cmd::library::ProjectArgs,
 }
 
 #[derive(Subcommand)]
@@ -169,8 +174,8 @@ pub enum Command {
     Stamp(cmd::stamp::StampArgs),
     /// Add, edit and delete links: a URI, a page here, a named destination, another file, or a named action.
     Link(cmd::annotate::LinkArgs),
-    /// Add, edit and delete annotation marks: highlight, underline, strike, squiggly, note, ink, shapes, lines, polygons, carets and text boxes.
-    Annotate(cmd::annotate::AnnotateArgs),
+    /// Add, edit and delete annotation marks: highlight, underline, strike, squiggly, note, ink, shapes, lines, polygons, carets and text boxes. `annotate @KEY --quote TEXT` marks a library item's text in its annotation file instead.
+    Annotate(Box<cmd::annotate::AnnotateArgs>),
     /// Number pages: page numbers or Bates numbers, with prefix, start and position.
     Number(cmd::stamp::NumberArgs),
     /// Make a PDF from images (JPEG embedded as is, PNG lossless), one per page.
@@ -211,6 +216,7 @@ pub enum Command {
 
 /// Run one parsed command.
 pub fn dispatch(c: &Command, g: &Global) -> Result<(), Fail> {
+    library_ref::set_project(&g.project);
     match c {
         Command::Info(a) => cmd::info::run(a, g),
         Command::Outline(a) => cmd::inspect::outline(a, g),

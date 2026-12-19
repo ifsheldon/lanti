@@ -542,10 +542,14 @@ pub enum AnnotateAction {
     Delete(AnnotateDeleteArgs),
 }
 
+/// An action, or (no action named) a library item's quoted passage: `annotate @KEY --quote TEXT`.
 #[derive(Args, Debug)]
+#[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
 pub struct AnnotateArgs {
     #[command(subcommand)]
-    pub action: AnnotateAction,
+    pub action: Option<AnnotateAction>,
+    #[command(flatten)]
+    pub quote: crate::cmd::library_annotate::QuoteArgs,
 }
 
 #[derive(Args, Debug)]
@@ -753,11 +757,12 @@ pub struct AnnotateDeleteArgs {
 
 pub fn annotate(a: &AnnotateArgs, g: &Global) -> Result<(), Fail> {
     match &a.action {
-        AnnotateAction::Add(a) => annotate_add(a, g),
-        AnnotateAction::Edit(a) => annotate_edit(a, g),
-        AnnotateAction::Move(a) => annotate_move(a, g),
-        AnnotateAction::Sign(a) => annotate_sign(a, g),
-        AnnotateAction::Delete(a) => annotate_delete(a, g),
+        None => crate::cmd::library_annotate::annotate(&a.quote, g),
+        Some(AnnotateAction::Add(a)) => annotate_add(a, g),
+        Some(AnnotateAction::Edit(a)) => annotate_edit(a, g),
+        Some(AnnotateAction::Move(a)) => annotate_move(a, g),
+        Some(AnnotateAction::Sign(a)) => annotate_sign(a, g),
+        Some(AnnotateAction::Delete(a)) => annotate_delete(a, g),
     }
 }
 

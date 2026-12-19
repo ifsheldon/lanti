@@ -66,6 +66,8 @@ pub fn readable(path: &Path) -> bool {
 /// an agent's call captures) always. The part of the path that exists is resolved, symbolic links
 /// and all; the rest may not climb out with `..`.
 pub fn write(path: &str) -> Result<(), Fail> {
+    // Every writer passes here, so the one rule on library attachments is kept here too.
+    crate::library_ref::guard_write(path)?;
     if !agent() || path == "-" {
         return Ok(());
     }

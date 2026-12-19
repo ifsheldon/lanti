@@ -52,8 +52,9 @@ const AS_DOCUMENT_TOOLS: &[&str] = &[
     "runs", "edit-text", "replace", "images", "info", "outline", "attachments", "ocr", "layer", "attach", "dest", "page-labels", "viewer", "scripts",
 ];
 /// Standard input is the protocol here: a password comes from a file (`password_file`).
-/// Worker threads are the server's to set (`mcp --threads`), not each call's.
-const SKIP_ARGS: &[&str] = &["help", "version", "json", "quiet", "password_stdin", "threads"];
+/// Worker threads are the server's to set (`mcp --threads`), not each call's. The library's
+/// project flags aren't offered: the library has no MCP surface (spec 11).
+const SKIP_ARGS: &[&str] = &["help", "version", "json", "quiet", "password_stdin", "threads", "project", "global_project"];
 /// The most a call may print (16 MiB); over it the call fails and says so.
 const MAX_RESULT: usize = 16 << 20;
 /// Tools that describe the CLI rather than read documents.

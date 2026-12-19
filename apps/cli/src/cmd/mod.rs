@@ -10,6 +10,7 @@ pub mod form;
 pub mod images;
 pub mod info;
 pub mod library;
+pub mod library_annotate;
 pub mod library_ingest;
 pub mod media;
 pub mod models;

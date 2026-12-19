@@ -18,6 +18,7 @@ mod encrypted;
 mod flow;
 mod js;
 mod library;
+mod library_annotate;
 mod library_ingest;
 mod media;
 mod policy;

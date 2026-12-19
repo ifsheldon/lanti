@@ -29,7 +29,7 @@ pub const META: &[CmdMeta] = &[
     m("standards", "inspect", false, false, &["standards"]),
     m("outline", "inspect", true, false, &["outline", "bookmarks", "write"]),
     m("links", "inspect", false, false, &["links"]),
-    m("annotations", "inspect", false, false, &["annotations"]),
+    m("annotations", "inspect", false, false, &["annotations", "lib-annotations"]),
     m("forms", "inspect", false, false, &["forms"]),
     m("form", "transform", true, false, &["write"]),
     m("scripts", "inspect", false, false, &["scripts"]),
@@ -83,7 +83,7 @@ pub const META: &[CmdMeta] = &[
     m("stamp", "transform", true, false, &["write"]),
     m("number", "transform", true, false, &["write"]),
     m("link", "transform", true, false, &["write"]),
-    m("annotate", "transform", true, false, &["write"]),
+    m("annotate", "transform", true, false, &["write", "lib-annotate"]),
     m("images-to-pdf", "transform", true, false, &["write"]),
     m("create", "transform", true, false, &["write"]),
     m("draw", "transform", true, false, &["write"]),
@@ -96,7 +96,7 @@ pub const META: &[CmdMeta] = &[
     m("print", "render", true, false, &["write"]),
     m("scan", "transform", true, true, &["scan-event", "scan-devices", "scan-status"]),
     CmdMeta { name: "redact", category: "transform", writes: true, streams: false, experimental: true, outputs: &["write"] },
-    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch"]),
+    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-relocate"]),
     m("commands", "agent", false, false, &["commands"]),
     m("schema", "agent", false, false, &[]),
     m("batch", "agent", false, true, &["batch"]),
@@ -187,14 +187,18 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-rename" => schema_for!(cmd::library::LibRenameDoc),
         "lib-add" => schema_for!(cmd::library_ingest::LibAddDoc),
         "lib-fetch" => schema_for!(cmd::library_ingest::LibFetchDoc),
-        _ => return None,
+        "lib-annotate" => schema_for!(cmd::library_annotate::LibAnnotateDoc),
+        "lib-annotations" => schema_for!(cmd::library_annotate::LibAnnotationsDoc),
+        "lib-relocate" => schema_for!(cmd::library_annotate::LibRelocateDoc),
+        // The library's file formats, by schema name or file name (`annotation.jsonc`).
+        _ => return crate::library_schema::schema(short),
     })
 }
 
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
     "info", "standards", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
-    "textdiff", "write", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "batch", "commands", "error",
+    "textdiff", "write", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-annotate", "lib-annotations", "lib-relocate", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-project", "lib-file-registry", "batch", "commands", "error",
 ];
 
 /// `reader.error/1`, on stderr.
@@ -208,7 +212,7 @@ struct ErrorSchema {
 #[derive(Serialize, JsonSchema)]
 #[allow(dead_code)]
 struct ErrorBody {
-    /// Stable code: `invalid_argument`, `page_out_of_range`, `io`, `invalid_pdf`, `truncated`, `encrypted`, `render_failed`, `unsupported`, `cancelled`, `would_overwrite_input`, `write_failed`; from `mcp`, `outside_root`, `output_too_large`, `busy`, `internal`.
+    /// Stable code: `invalid_argument`, `page_out_of_range`, `io`, `invalid_pdf`, `truncated`, `encrypted`, `render_failed`, `unsupported`, `cancelled`, `would_overwrite_input`, `write_failed`; from the library, `library_attachment`, `attachment_missing`, `quote_not_found`, `quote_ambiguous`, `no_such_item`, `not_a_project`; from `mcp`, `outside_root`, `output_too_large`, `busy`, `internal`.
     code: String,
     message: String,
     /// What to do instead, when there is something to say.
@@ -328,7 +332,7 @@ pub fn commands_doc() -> CommandsDoc {
         exit_codes: vec![
             ExitDoc { exit: 0, codes: vec![], meaning: "success (also when stdout's reader goes away, as with | head)" },
             ExitDoc { exit: 1, codes: vec!["no_match", "different", "validation_failed", "problems_found"], meaning: "grep found nothing; diff and textdiff found differences; a form's validation rejected a value; lib check found errors" },
-            ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root", "not_a_project", "project_exists", "inside_project", "no_such_item", "invalid_key", "key_exists", "no_global_project"], meaning: "bad arguments" },
+            ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root", "not_a_project", "project_exists", "inside_project", "no_such_item", "invalid_key", "key_exists", "no_global_project", "no_such_annotation", "library_attachment", "attachment_missing", "quote_not_found", "quote_ambiguous"], meaning: "bad arguments (and a library attachment, which is never written; a quote that matches no place or several)" },
             ExitDoc { exit: 3, codes: vec!["io"], meaning: "reading or writing a file failed" },
             ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated", "unparseable", "invalid_project", "invalid_registry", "duplicate_key"], meaning: "not a PDF the engine can read, or one cut short before any of its pages; a library file that doesn't read, or a key two items hold" },
             ExitDoc { exit: 5, codes: vec!["encrypted"], meaning: "password missing or wrong" },

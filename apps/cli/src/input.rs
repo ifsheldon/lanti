@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 /// Flags every reading command shares.
 #[derive(Args, Clone, Debug)]
 pub struct Common {
-    /// PDF files: paths, quoted globs (`'docs/*.pdf'`), directories (their PDFs), or `-` for stdin.
+    /// PDF files: paths, quoted globs (`'docs/*.pdf'`), directories (their PDFs), `-` for stdin, or `@KEY` for a library item's PDF.
     #[arg(required = true, num_args = 1.., value_name = "FILE")]
     pub files: Vec<String>,
     /// Pages, 1-based: `1-5,9`, `3-`, `-2`, `last`, `odd`, `even`, `all` (default).
@@ -40,6 +40,8 @@ impl Input {
         if name == "-" && crate::secret::stdin_is_password() {
             return Err(Fail::usage("standard input carried the password, so the PDF can't come from it too: give the PDF as a file, or the password with --password-file"));
         }
+        // `@KEY` is a library item's attachment (`library_ref`).
+        let name = &crate::library_ref::resolve(name)?;
         crate::confine::read(name)?;
         Self::open_unconfined(name, password)
     }
@@ -185,6 +187,10 @@ pub fn expand(patterns: &[String]) -> Result<Vec<String>, Fail> {
             out.push(p.clone());
             continue;
         }
+        if crate::library_ref::parse(p).is_some() {
+            out.push(crate::library_ref::resolve(p)?);
+            continue;
+        }
         let path = std::path::Path::new(p);
         if path.is_dir() {
             crate::confine::read(p)?;
@@ -244,7 +250,7 @@ pub fn parse_pages(spec: &str, count: usize, dups: bool) -> Result<Vec<usize>, F
 /// Flags of commands that read whole documents (no page selection).
 #[derive(Args, Clone, Debug)]
 pub struct Docs {
-    /// PDF files: paths, quoted globs (`'docs/*.pdf'`), directories (their PDFs), or `-` for stdin.
+    /// PDF files: paths, quoted globs (`'docs/*.pdf'`), directories (their PDFs), `-` for stdin, or `@KEY` for a library item's PDF.
     #[arg(required = true, num_args = 1.., value_name = "FILE")]
     pub files: Vec<String>,
     #[command(flatten)]
