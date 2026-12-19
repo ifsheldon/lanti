@@ -1,4 +1,4 @@
-//! `darkline media`: the listing, extraction, refusals, and the MCP document op.
+//! `lantai media`: the listing, extraction, refusals, and the MCP document op.
 
 use crate::common::{json, ok, run, run_stdin, tmp};
 use lopdf::{Document, Object, Stream, dictionary};

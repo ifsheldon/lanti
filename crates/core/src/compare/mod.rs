@@ -1,5 +1,5 @@
 //! Comparing two documents: what changed from an old one (A, the left pane) to a new one (B).
-//! UI-free; the desktop app and `darkline diff` read the same [`Diff`].
+//! UI-free; the desktop app and `lantai diff` read the same [`Diff`].
 //!
 //! - **Text first.** Every line of both documents, hashed, goes through one patience diff, so an
 //!   inserted page or a reflowed paragraph shifts nothing after it. Inside each changed stretch

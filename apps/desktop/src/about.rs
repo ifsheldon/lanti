@@ -52,7 +52,7 @@ pub fn close(s: &mut App) {
     s.about.open = false;
 }
 
-/// The menu item's title, "About Darkline", in the current language.
+/// The menu item's title, "About Lantai", in the current language.
 pub fn title() -> &'static str {
     static TITLES: Mutex<Vec<(reader_i18n::Language, &'static str)>> = Mutex::new(Vec::new());
     let lang = reader_i18n::Language::current();

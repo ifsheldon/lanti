@@ -3,7 +3,7 @@
 //! AGENTS.md before renaming.
 
 /// Display name: window title, app menu, bundle name.
-pub const NAME: &str = "Darkline";
+pub const NAME: &str = "Lantai";
 
 /// Reverse-DNS identifier: the macOS bundle identifier, the Linux app id (Wayland `app_id`,
 /// X11 `WM_CLASS`, the .desktop file and icon names), and the folder id for config, state and

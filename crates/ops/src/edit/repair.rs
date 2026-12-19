@@ -2,7 +2,7 @@
 //! (`Document::repairs`); `check` reads every object the document reaches, so repairs that
 //! only show when an object is read (a stream's wrong length, an unreadable object stream) are
 //! found too. Saving a repaired document always rewrites it whole (`EditDoc::save`):
-//! `darkline repair` writes that rewrite.
+//! `lantai repair` writes that rewrite.
 
 use super::EditDoc;
 use crate::pdf::{Obj, Ref};

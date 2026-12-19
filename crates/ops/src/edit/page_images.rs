@@ -1,4 +1,4 @@
-//! Images the page's own content draws, as `darkline images` lists them: found by walking the
+//! Images the page's own content draws, as `lantai images` lists them: found by walking the
 //! content with the graphics state, into form XObjects (not into patterns, shadings, Type 3
 //! glyphs or annotations), and moved, resized or removed by changing that one paint. The image
 //! itself is never re-encoded or touched.

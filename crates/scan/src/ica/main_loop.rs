@@ -112,7 +112,7 @@ pub(crate) fn call<R: Send + 'static>(timeout: Duration, f: impl FnOnce() -> R +
 /// thread waits. The main thread starts running its run loop only when ICA work is posted to it,
 /// so a run that never scans never enters the run loop: the first `CFRunLoopRunInMode` on the
 /// main thread took about 400 ms whatever its timeout or a `CFRunLoopWakeUp` (M5, macOS 26.7),
-/// which every `darkline mcp` and `batch` would otherwise have paid on exit. Elsewhere it just
+/// which every `lantai mcp` and `batch` would otherwise have paid on exit. Elsewhere it just
 /// calls `f`.
 pub fn run<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     if !on_main_thread() {

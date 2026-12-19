@@ -1,4 +1,4 @@
-//! `darkline models`: the 3D annotations of a document, their views and, with `--decode`, what
+//! `lantai models`: the 3D annotations of a document, their views and, with `--decode`, what
 //! each model holds.
 
 use crate::Global;
