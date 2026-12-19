@@ -14,6 +14,7 @@
 //! The network is reached only through [`net`]'s three traits; [`ingest`] (adding papers,
 //! fetching locked files) is written against them alone.
 
+pub mod annotate;
 pub mod annotation;
 pub mod bibtex;
 pub mod check;

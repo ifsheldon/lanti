@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub struct Error {
     /// `io`, `not_a_project`, `invalid_project`, `project_exists`, `inside_project`,
     /// `no_such_item`, `invalid_key`, `key_exists`, `unparseable`, `duplicate_key`,
-    /// `no_global_project`, `invalid_registry`, `invalid_argument`.
+    /// `no_global_project`, `invalid_registry`, `invalid_argument`, `no_such_annotation`.
     pub code: &'static str,
     pub message: String,
     pub path: Option<PathBuf>,
