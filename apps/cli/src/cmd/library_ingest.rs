@@ -48,6 +48,15 @@ pub enum NewVersionArg {
 }
 
 #[derive(Args, Debug)]
+pub struct CompleteArgs {
+    /// The item's citation key.
+    pub key: String,
+    /// Look it up and report what would be written, but write nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+#[derive(Args, Debug)]
 pub struct FetchArgs {
     /// Only these items (all of them by default).
     #[arg(value_name = "KEY")]
@@ -61,7 +70,8 @@ pub struct FetchArgs {
 /// no match), 7 when the network or a service failed (try again later), else the library's.
 fn exit_for(code: &str) -> u8 {
     match code {
-        "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" => 1,
+        "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" | "unrecognized" | "no_text" => 1,
+        "not_incomplete" => 2,
         "network" | "unavailable" | "rejected" | "too_large" => 7,
         "not_a_pdf" => 4,
         _ => 0,
@@ -337,6 +347,66 @@ fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
                 }
             }
         }
+    }
+    Ok(())
+}
+
+/// `reader.lib-complete/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibCompleteDoc {
+    schema: String,
+    project: ProjectDoc,
+    dry_run: bool,
+    key: String,
+    /// The item's folder, relative to the project root.
+    path: String,
+    /// The identifier the bibliographic data came from; none when the recogniser gave a title and authors only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resolved: Option<IdDoc>,
+    /// The key the new data would give, when it isn't the item's: `lib rename KEY SUGGESTED` takes it (the key is never changed here: it may be cited already).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    suggested_key: Option<String>,
+    /// Items that may be the same paper (the same title, first author and year).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    possible_duplicates: Vec<String>,
+}
+
+pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let p = project(at)?;
+    let mut lib = scan::scan(&p);
+    let net = Net::from_env();
+    let pdf = PdfEngine;
+    let mut ing = Ingest { lib: &mut lib, services: Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &pdf } };
+    let done = match ing.complete(&a.key, a.dry_run) {
+        Ok(d) => d,
+        Err(AddError::Duplicate { rule, key, dir }) => {
+            return Err(Fail::new("duplicate", 1, format!("{} turns out to be {key}, which the project has already ({})", a.key, rule.describe())).file(&rel(&p, &dir)).hint(format!("keep one of them: move the other to the trash, or `{BIN} lib show {key}`")));
+        }
+        Err(AddError::OtherVersion { key, .. }) => return Err(Fail::new("duplicate", 1, format!("{} turns out to be {key}, which the project has already", a.key))),
+        Err(AddError::Failed(e)) => return Err(failure(e)),
+    };
+    let doc = LibCompleteDoc {
+        schema: schema("lib-complete"),
+        project: project_doc(&p),
+        dry_run: a.dry_run,
+        key: done.key.clone(),
+        path: rel(&p, &done.dir),
+        resolved: done.resolved.map(|i| IdDoc { kind: i.kind().into(), value: i.value().into() }),
+        suggested_key: done.suggested_key,
+        possible_duplicates: done.possible_duplicates,
+    };
+    if g.json {
+        return print_json(&doc);
+    }
+    line(format!("{} {}  {}", if a.dry_run { "would complete" } else { "completed" }, doc.key, doc.path))?;
+    if let Some(id) = &doc.resolved {
+        line(format!("  from {} {}", id.kind, id.value))?;
+    }
+    if let Some(k) = &doc.suggested_key {
+        line(format!("  its data would name it {k}: `{BIN} lib rename {} {k}` renames it", doc.key))?;
+    }
+    if !doc.possible_duplicates.is_empty() {
+        line(format!("  possibly the same paper as {} (same title, first author and year)", doc.possible_duplicates.join(", ")))?;
     }
     Ok(())
 }

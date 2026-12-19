@@ -96,7 +96,7 @@ pub const META: &[CmdMeta] = &[
     m("print", "render", true, false, &["write"]),
     m("scan", "transform", true, true, &["scan-event", "scan-devices", "scan-status"]),
     CmdMeta { name: "redact", category: "transform", writes: true, streams: false, experimental: true, outputs: &["write"] },
-    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-relocate"]),
+    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-relocate"]),
     m("commands", "agent", false, false, &["commands"]),
     m("schema", "agent", false, false, &[]),
     m("batch", "agent", false, true, &["batch"]),
@@ -187,6 +187,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-rename" => schema_for!(cmd::library::LibRenameDoc),
         "lib-add" => schema_for!(cmd::library_ingest::LibAddDoc),
         "lib-fetch" => schema_for!(cmd::library_ingest::LibFetchDoc),
+        "lib-complete" => schema_for!(cmd::library_ingest::LibCompleteDoc),
         "lib-annotate" => schema_for!(cmd::library_annotate::LibAnnotateDoc),
         "lib-annotations" => schema_for!(cmd::library_annotate::LibAnnotationsDoc),
         "lib-relocate" => schema_for!(cmd::library_annotate::LibRelocateDoc),
@@ -198,7 +199,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
     "info", "standards", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
-    "textdiff", "write", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-annotate", "lib-annotations", "lib-relocate", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-project", "lib-file-registry", "batch", "commands", "error",
+    "textdiff", "write", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "lib-init", "lib-list", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-annotate", "lib-annotations", "lib-relocate", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-project", "lib-file-registry", "batch", "commands", "error",
 ];
 
 /// `reader.error/1`, on stderr.

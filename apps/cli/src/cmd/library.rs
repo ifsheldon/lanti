@@ -56,9 +56,11 @@ pub enum LibCommand {
     Add(crate::cmd::library_ingest::AddArgs),
     /// Download the files lock.toml lists that aren't on disk, and check their hashes.
     Fetch(crate::cmd::library_ingest::FetchArgs),
-    /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
+    /// Complete an item added while offline or not recognised: look it up again (recognising its PDF when its ref.bib names no identifier) and fill its ref.bib. Its citation key stays; the key the new data would give is reported.
+    Complete(crate::cmd::library_ingest::CompleteArgs),
     /// Find an item's annotations again after its attachment changed: each that left its quote moves to where its quote and context match once, else is marked unlocated.
     Relocate(crate::cmd::library_annotate::RelocateArgs),
+    /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
     #[command(hide = true)]
     Diag(DiagArgs),
     #[command(hide = true, about = "Diagnostics for tests: the app-state store (reading positions, fetched BibTeX, tasks, searches).")] State(crate::cmd::state_diag::StateArgs),
@@ -321,6 +323,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Rename(x) => rename_cmd(x, at, g),
         LibCommand::Add(x) => crate::cmd::library_ingest::add(x, at, g),
         LibCommand::Fetch(x) => crate::cmd::library_ingest::fetch(x, at, g),
+        LibCommand::Complete(x) => crate::cmd::library_ingest::complete(x, at, g),
         LibCommand::Relocate(x) => crate::cmd::library_annotate::relocate_cmd(x, g),
         LibCommand::Diag(x) => diag(x, at, g),
         LibCommand::State(x) => crate::cmd::state_diag::run(x, at, g),

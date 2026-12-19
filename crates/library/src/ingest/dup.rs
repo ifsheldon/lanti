@@ -61,10 +61,16 @@ pub fn item_ids(i: &Item) -> EntryIds {
 
 /// The first item that is the same paper by DOI, arXiv id or ISBN, in that order.
 pub fn by_ids<'a>(lib: &'a Library, new: &EntryIds) -> Option<(Rule, &'a Item)> {
+    by_ids_except(lib, new, std::path::Path::new(""))
+}
+
+/// [`by_ids`] among the items other than the one in `dir` (completing an item compares it with
+/// the rest, not with itself).
+pub fn by_ids_except<'a>(lib: &'a Library, new: &EntryIds, dir: &std::path::Path) -> Option<(Rule, &'a Item)> {
     if new.is_empty() {
         return None;
     }
-    let all: Vec<(EntryIds, &Item)> = lib.items.iter().map(|i| (item_ids(i), i)).collect();
+    let all: Vec<(EntryIds, &Item)> = lib.items.iter().filter(|i| i.dir != dir).map(|i| (item_ids(i), i)).collect();
     if let Some(d) = &new.doi
         && let Some((_, i)) = all.iter().find(|(x, _)| x.doi.as_ref() == Some(d))
     {

@@ -6,8 +6,11 @@
 //! The network is reached only through [`crate::net`]'s traits, and the PDF's text only through
 //! [`PdfReader`] (this crate doesn't read PDFs; `reader-library-pdf` does).
 
+mod complete;
 pub mod dup;
 pub mod fetch;
+
+pub use complete::Completed;
 
 use crate::bibtex::{self, Entry, Part};
 use crate::fsio::is_safe_relative;

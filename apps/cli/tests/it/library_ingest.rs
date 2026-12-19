@@ -465,3 +465,38 @@ fn dry_run_writes_nothing() {
     // Looked up, but nothing downloaded.
     assert!(e.calls().iter().all(|c| c["call"] != "download"));
 }
+
+#[test]
+fn an_incomplete_item_is_completed_later_and_keeps_its_key() {
+    let e = env("complete");
+    // `lib complete KEY --json` that fails: its error (on stderr) and the exit status.
+    let refused = |key: &str| {
+        let o = e.run(&["complete", key, "--json"], None);
+        let v: Value = serde_json::from_slice(&o.stderr).unwrap_or_else(|err| panic!("{err}: {}", String::from_utf8_lossy(&o.stderr)));
+        (v["error"]["code"].as_str().unwrap_or_default().to_string(), o.status.code().unwrap())
+    };
+    // Added while offline: left to be completed, named after its file.
+    e.can("offline", b"");
+    let a = paper(e.p.parent().unwrap(), "draft.pdf", &["Attention Is All You Need", "Ashish Vaswani"]);
+    assert_eq!(e.added(&[a.to_str().unwrap()])["incomplete"]["reason"], "offline");
+    // Still offline: nothing changes.
+    let before = snapshot(&e.p);
+    assert_eq!(refused("draft"), ("network".to_string(), 7));
+    assert_eq!(snapshot(&e.p), before);
+    // Back online: the PDF (its ref.bib names nothing to look up) recognised again and resolved.
+    std::fs::remove_file(e.fake.join("offline")).unwrap();
+    e.calls();
+    e.can("recognize/draft.pdf.json", br#"{"arxiv":"1706.03762"}"#);
+    e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());
+    let (v, code) = e.json(&["complete", "draft"], None);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["schema"], "reader.lib-complete/1");
+    assert_eq!(v["resolved"], json!({"kind": "arxiv", "value": "1706.03762"}));
+    // The key stays (it may be cited); the one the data would give is offered.
+    assert_eq!((v["key"].as_str(), v["suggested_key"].as_str()), (Some("draft"), Some("vaswani2017attention")));
+    assert!(e.read("refs/draft/ref.bib").starts_with("@misc{draft,\n  author = {Vaswani, Ashish and Shazeer, Noam},\n  title = {Attention {Is} {All} {You} {Need}},\n"));
+    assert!(!e.read("refs/draft/metadata.toml").contains("incomplete"));
+    assert_eq!(e.calls().iter().map(|c| c["call"].as_str().unwrap()).collect::<Vec<_>>(), ["recognize", "resolve"]);
+    // Complete now: asking again is refused.
+    assert_eq!(refused("draft"), ("not_incomplete".to_string(), 2));
+}
