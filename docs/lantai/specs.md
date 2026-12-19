@@ -174,7 +174,7 @@ vaswani2017attention/
   "version": 1,
   "annotations": [
     // 一条标注一行。任何一行上面都可以写注释。
-    {"id": "k3f9", "file": "vaswani2017attention.pdf", "page": 3, "kind": "highlight", "color": "yellow", "quads": [[72.0, 540.2, 310.5, 540.2, 72.0, 552.0, 310.5, 552.0]], "quote": "attention mechanisms", "before": "based solely on ", "after": ", dispensing with", "comment": "核心主张", "by": "me", "created": "2026-12-20T10:00:00Z"}
+    {"id": "k3f9", "file": "vaswani2017attention.pdf", "page": 3, "kind": "highlight", "color": "yellow", "quads": [[72.0, 540.2, 310.5, 540.2, 72.0, 552.0, 310.5, 552.0]], "quote": "attention mechanisms", "before": "based solely on ", "after": ", dispensing with", "comment": "核心主张", "by": "梁", "created": "2026-12-20T10:00:00Z"}
   ]
 }
 ```
@@ -184,6 +184,12 @@ vaswani2017attention/
 - 位置用 PDF 自己的坐标：单位是点，原点在页面左下角，和怎么渲染无关。
 - 标注按页码、再按页面上的位置排序。同样的内容因此总是写出同样的字节。
 - 谁加的、为什么加，用字段写：`by` 和 `comment`。注释也允许。
+- `by` 是加这条标注的人或 agent 的名字，可以没有。
+  - 用户的名字在首次使用的引导里填，可以不填，之后在设置里能改。名字属于应用的设置，不放在项目里。
+  - 在应用里加的标注：用户填了名字，就写进 `by`；没填，就不写这个字段。
+  - agent 加标注时自己写上自己的名字。
+  - 界面上，有名字的标注显示名字，没有名字的不显示。
+  - 理由：一个标注文件里会有用户和不同 agent 加的标注，要能分清是谁加的。
 - 应用重写文件时保留独占一行的注释，把它当成属于下一条标注。
 
 上面的字段名是示意，实现时以代码为准。
@@ -421,7 +427,7 @@ git 切分支、agent 直接改文件、同步盘，都会在应用开着的时�
 
 | 部分 | 做什么 |
 |---|---|
-| 引导 | 选全局项目的位置；说明联网和 Zotero 的识别服务 |
+| 引导 | 选全局项目的位置；填名字（可以不填）；说明联网和 Zotero 的识别服务 |
 | 侧栏 | 切换项目、集合树、标签 |
 | 表格 | 标题、作者、年份、刊物、标签、加入时间；排序；按集合和标签筛；搜元数据 |
 | 入库 | 拖 PDF 进来；粘贴 DOI 或 arXiv 号；查重 |
