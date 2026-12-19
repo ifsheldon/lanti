@@ -1,0 +1,315 @@
+//! The details pane (design.md 7.1): the selected item's title, its fields in two columns, the
+//! citation key, tags, files and annotations, with its actions. Title, authors, year, venue, DOI
+//! and URL edit in place: a click puts the field's text in an editor, Return or leaving it
+//! writes `ref.bib` at once (no Save), Esc puts it back. Tags are added and taken off here too.
+
+use super::FieldEdit;
+use crate::app::App;
+use crate::tokens;
+use reader_i18n::t;
+use reader_library::Item;
+use rune::{El, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
+use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
+use rune_theme_opencode::icons as ic;
+
+pub const W: f32 = 320.0;
+pub const FIELD: &str = "library-field";
+pub const TAG_FIELD: &str = "library-tag-field";
+/// The labels' column: wide enough for the longest label in most languages, which wrap past it.
+const LABEL_W: f32 = 88.0;
+
+pub fn panel(s: &App, k: &Kit, dark: bool) -> El {
+    let tk = tokens::tokens(dark);
+    let pane = col().key("library-detail").role("complementary").label(t::library_details()).w(W).h_full().min_h(0.0).fill(tk.bg_surface).border_sides([0.0, 0.0, 0.0, 1.0], tk.border_weak);
+    let Some(item) = s.library.selected_item() else {
+        let c = &k.c;
+        return pane.child(col().w_full().grow(1.0).center().px(24.0).child(text(t::library_select_item().to_string()).font(k.ty.ui).color(c.text_faint).wrap().align(rune::Align::Center)));
+    };
+    let id = s.library.table.cursor().unwrap_or_default().to_string();
+    let body = content(s, item, &id, k, dark);
+    pane.child(col().key("library-detail-scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(body).scroll_bar(k))
+}
+
+fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
+    let c = &k.c;
+    let tk = tokens::tokens(dark);
+    let mut out = col().key("library-detail-body").w_full().px(16.0).py(16.0).gap(16.0);
+    let entry = item.bib.as_ref();
+    // The title, 17/24 semibold, edited in place as the fields are.
+    let title = entry.and_then(|e| e.title()).unwrap_or_else(|| item.key.clone());
+    let title_style = rune::TextStyle::new(17.0, 600.0).lh(24.0);
+    out = out.child(match entry {
+        Some(_) => editable(s, id, "title", t::library_col_title(), title, title_style, tk.text_strong, k, dark),
+        None => text(title).font(title_style).color(tk.text_strong).wrap().w_full(),
+    });
+    out = out.child(actions(item, k));
+    // Files that don't read: what and why, so the item's state is never a mystery.
+    for e in &item.errors {
+        out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, e.message), k));
+    }
+    if let Some(e) = entry {
+        let mut grid = col().key("library-fields").w_full().gap(4.0);
+        let authors = {
+            let a = e.authors();
+            let a = if a.is_empty() { e.editors() } else { a };
+            a.iter().map(|p| p.display()).collect::<Vec<_>>().join("; ")
+        };
+        let venue_field = reader_library::edit::venue_field(e);
+        let rows: [(&'static str, &str, String, bool); 5] = [
+            ("author", t::library_col_authors(), authors, false),
+            ("year", t::library_col_year(), e.year().unwrap_or_default(), false),
+            (venue_field, t::library_col_venue(), e.venue().unwrap_or_default(), false),
+            ("doi", t::library_doi(), e.clean("doi").unwrap_or_default(), true),
+            ("url", t::library_url(), e.clean("url").unwrap_or_default(), true),
+        ];
+        for (field, label, value, mono) in rows {
+            let font = if mono { k.ty.mono } else { k.ty.ui };
+            grid = grid.child(pair(label, editable(s, id, field, label, value, font, tk.text, k, dark), k));
+        }
+        // The rest of the entry, as clean text: data, so the names are BibTeX's own.
+        const SHOWN: [&str; 10] = ["title", "author", "editor", "year", "journal", "booktitle", "doi", "url", "abstract", "date"];
+        for f in e.fields.iter().filter(|f| !SHOWN.contains(&f.name.as_str())) {
+            grid = grid.child(pair(&field_label(&f.name), text(f.value.clean()).font(k.ty.ui).color(tk.text).wrap().w_full().selectable(true), k));
+        }
+        // The citation key: monospace, with its copy button.
+        let copied = s.library.copied == Some("key");
+        let copy = IconButton::new(if copied { &ic::CHECK } else { &ic::COPY })
+            .variant(IconButtonVariant::GhostMuted)
+            .control_size(ControlSize::Small)
+            .help(t::library_copy_key())
+            .on_press(super::copy_key)
+            .build(k)
+            .key("library-copy-key");
+        let key = row().w_full().gap(4.0).center_y().child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().shrink().min_w(0.0).selectable(true)).child(copy);
+        grid = grid.child(pair(t::library_citation_key(), key, k));
+        out = out.child(grid);
+        if let Some(a) = e.clean("abstract").filter(|a| !a.trim().is_empty()) {
+            out = out.child(section(t::library_abstract(), text(a).font(k.ty.ui).color(tk.text_muted).wrap().w_full().selectable(true), k));
+        }
+    }
+    out = out.child(section(t::library_tags(), tags(s, item, k, dark), k));
+    out = out.child(section(t::library_files(), files(item, k, dark), k));
+    if item.annotation_count > 0 {
+        out = out.child(text(t::library_annotations(item.annotation_count as u64)).font(k.ty.ui).color(c.text_muted));
+    }
+    out
+}
+
+/// An entry's own field name as a label: `pages` → `Pages`.
+fn field_label(name: &str) -> String {
+    let mut c = name.chars();
+    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+
+/// A field's label and its value side by side (design.md 7.1: labels muted, values in the text
+/// ink).
+fn pair(label: &str, value: El, k: &Kit) -> El {
+    let c = &k.c;
+    row().w_full().gap(12.0).items_start().child(text(label.to_string()).font(k.ty.ui).color(c.text_muted).wrap().w(LABEL_W).py(4.0)).child(col().grow(1.0).shrink().min_w(0.0).child(value))
+}
+
+fn section(title: &str, body: El, k: &Kit) -> El {
+    let c = &k.c;
+    col().w_full().gap(8.0).child(text(title.to_string()).font(k.ty.small_medium).color(c.text_muted).role("heading")).child(body)
+}
+
+/// Open, copy BibTeX and Show in folder.
+fn actions(item: &Item, k: &Kit) -> El {
+    let has = super::main_attachment(item).is_some();
+    let open = has.then(|| Button::new(t::library_open()).variant(ButtonVariant::Submit).control_size(ControlSize::Small).icon(&ic::FILE_DOCUMENT).on_press(super::open_selected).build(k).key("library-open"));
+    let bib = Button::new(t::library_copy_bibtex()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::copy_bibtex).build(k).key("library-copy-bib");
+    let reveal = IconButton::new(&ic::FOLDER).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(reveal_words()).on_press(super::reveal).build(k).key("library-reveal");
+    row().w_full().gap(8.0).center_y().children(open).child(bib).child(el().grow(1.0)).child(reveal)
+}
+
+/// What showing a file is called on this system, as the tab's menu says it.
+fn reveal_words() -> &'static str {
+    match () {
+        _ if cfg!(target_os = "macos") => t::reveal_finder(),
+        _ if cfg!(target_os = "windows") => t::reveal_explorer(),
+        _ => t::reveal_folder(),
+    }
+}
+
+/// A field's value, which a click turns into its editor: the field's BibTeX text (accents as
+/// characters), Return or leaving it writes it, Esc goes back. A write that fails keeps the
+/// editor open with what was typed and says why under it (DESIGN.md: errors).
+#[allow(clippy::too_many_arguments)]
+fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit, dark: bool) -> El {
+    let c = &k.c;
+    let tk = tokens::tokens(dark);
+    if let Some(f) = s.library.field.as_ref().filter(|f| f.item == id && f.field == field) {
+        // Long fields wrap as they read (Return still writes them); short ones are one line.
+        let input = text_input(&f.edit, font).key(FIELD);
+        let input = if matches!(field, "title" | "author" | "journal" | "booktitle") { input } else { input.single_line() };
+        let input = input
+            .label(label.to_string())
+            .w_full()
+            .px(6.0)
+            .py(3.0)
+            .radius(k.radius.md)
+            .fill(c.bg_base)
+            .border(1.0, if f.error.is_some() { c.danger.fg } else { c.border_focus })
+            .color(c.text_base)
+            .caret(c.text_base, k.selection())
+            .on_edit(|s: &mut App| match &mut s.library.field {
+                Some(f) => &mut f.edit,
+                None => &mut s.library.search,
+            })
+            .on_submit(|s: &mut App, _tx: &mut Tx| super::commit_field(s))
+            .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
+                if ev.key == rune::Key::Escape {
+                    s.library.field = None;
+                    tx.focus(super::TABLE, false);
+                    return true;
+                }
+                false
+            })
+            .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
+                if !on {
+                    super::commit_field(s);
+                }
+            });
+        let mut e = col().w_full().gap(4.0).ml(-6.0).child(input);
+        if let Some(err) = &f.error {
+            e = e.child(crate::chrome::inline_error("library-field-error", err.clone(), k));
+        }
+        return e;
+    }
+    let empty = shown.is_empty();
+    let words = if empty { "—".to_string() } else { shown };
+    let item_id = id.to_string();
+    row()
+        .key(format!("library-v-{field}"))
+        .role("button")
+        .label(label.to_string())
+        .description(words.clone())
+        .focusable(true)
+        .w_full()
+        .min_h(28.0)
+        .px(6.0)
+        .ml(-6.0)
+        .py(4.0)
+        .radius(k.radius.md)
+        .hover(tk.hover())
+        // A DOI or URL has no spaces to wrap at.
+        .child(if font.family == rune::Family::Mono { text(words).font(font).color(if empty { tk.text_faint } else { ink }).wrap_anywhere().w_full() } else { text(words).font(font).color(if empty { tk.text_faint } else { ink }).wrap().w_full() })
+        .on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &item_id, field, tx))
+}
+
+fn start_edit(s: &mut App, id: &str, field: &'static str, tx: &mut Tx) {
+    let Some(e) = s.library.data.as_ref().and_then(|d| d.by_id.get(id).map(|&i| &d.lib.items[i])).and_then(|i| i.bib.as_ref()) else { return };
+    let source = reader_library::edit::field_source(e, field);
+    let mut edit = TextEdit::new(&source);
+    edit.set_selection(0, source.len());
+    s.library.field = Some(FieldEdit { item: id.to_string(), field, edit, error: None });
+    tx.focus_when_shown(FIELD, false);
+}
+
+/// The tags as chips, each with its ×, and Add tag.
+fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
+    let c = &k.c;
+    let tk = tokens::tokens(dark);
+    let chip_font = rune::TextStyle::new(12.0, 400.0).lh(16.0);
+    let mut wrap = row().key("library-tags").w_full().flex_wrap().gap(4.0).center_y();
+    for tag in &item.tags {
+        let tg = tag.clone();
+        let remove = row()
+            .key("x")
+            .size(16.0, 16.0)
+            .center()
+            .radius(4.0)
+            .role("button")
+            .label(t::library_remove_tag(tag))
+            .focusable(true)
+            .hover(tk.pressed())
+            .child(icon(&ic::XMARK_SMALL, 12.0).color(c.icon_muted))
+            .on_press(move |s: &mut App, _tx: &mut Tx| super::remove_tag(s, &tg));
+        wrap = wrap.child(row().key(format!("tag-{tag}")).h(24.0).pl(8.0).pr(4.0).gap(2.0).center_y().radius(4.0).fill(tk.hover()).child(text(tag.clone()).font(chip_font).color(tk.text)).child(remove));
+    }
+    match &s.library.tag {
+        Some((edit, err)) => {
+            let input = text_input(edit, chip_font)
+                .key(TAG_FIELD)
+                .single_line()
+                .label(t::library_add_tag())
+                .placeholder(t::library_add_tag().to_string(), c.text_faint)
+                .w(120.0)
+                .h(24.0)
+                .px(6.0)
+                .py(4.0)
+                .radius(4.0)
+                .fill(c.bg_base)
+                .border(1.0, if err.is_some() { c.danger.fg } else { c.border_focus })
+                .color(c.text_base)
+                .caret(c.text_base, k.selection())
+                .on_edit(|s: &mut App| match &mut s.library.tag {
+                    Some((e, _)) => e,
+                    None => &mut s.library.search,
+                })
+                .on_submit(super::commit_tag)
+                .on_input_key(|s: &mut App, ev: &rune::KeyEvent, _tx: &mut Tx| {
+                    if ev.key == rune::Key::Escape {
+                        s.library.tag = None;
+                        return true;
+                    }
+                    false
+                })
+                .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
+                    // Leaving an empty field closes it; one with text keeps it for a second try.
+                    if !on && s.library.tag.as_ref().is_some_and(|(e, err)| e.text.trim().is_empty() && err.is_none()) {
+                        s.library.tag = None;
+                    }
+                });
+            wrap = wrap.child(input);
+            let mut out = col().w_full().gap(4.0).child(wrap);
+            if let Some(err) = err {
+                out = out.child(crate::chrome::inline_error("library-tag-error", err.clone(), k));
+            }
+            out
+        }
+        None => {
+            let add = row()
+                .key("library-add-tag")
+                .role("button")
+                .label(t::library_add_tag())
+                .focusable(true)
+                .h(24.0)
+                .px(6.0)
+                .gap(4.0)
+                .center_y()
+                .radius(4.0)
+                .hover(tk.hover())
+                .child(icon(&ic::PLUS_SMALL, 12.0).color(c.icon_muted))
+                .child(text(t::library_add_tag().to_string()).font(chip_font).color(tk.text_muted))
+                .on_press(|s: &mut App, tx: &mut Tx| {
+                    s.library.tag = Some((TextEdit::new(""), None));
+                    tx.focus_when_shown(TAG_FIELD, false);
+                });
+            wrap.child(add)
+        }
+    }
+}
+
+/// The attachments (on disk or not) and the tracked assets.
+fn files(item: &Item, k: &Kit, dark: bool) -> El {
+    let tk = tokens::tokens(dark);
+    let mut list = col().key("library-files").w_full().gap(2.0);
+    let attachments = item.attachments();
+    let assets = item.assets();
+    if attachments.is_empty() && assets.is_empty() {
+        return text(t::library_no_files().to_string()).font(k.ty.ui).color(tk.text_faint);
+    }
+    for a in attachments {
+        let ink = if a.on_disk { tk.text } else { tk.text_faint };
+        let mut r = row().w_full().h(24.0).gap(8.0).center_y().child(icon(&ic::FILE_DOCUMENT, 14.0).color(if a.on_disk { tk.text_muted } else { tk.text_faint })).child(text(a.name.clone()).font(k.ty.ui).color(ink).truncate().help_when_truncated(a.name.clone()).shrink().min_w(0.0).grow(1.0));
+        if !a.on_disk {
+            r = r.child(text(t::library_not_on_disk().to_string()).font(k.ty.small).color(tk.text_faint));
+        }
+        list = list.child(r);
+    }
+    for name in assets {
+        list = list.child(row().w_full().h(24.0).gap(8.0).center_y().child(icon(&ic::FOLDER, 14.0).color(tk.text_muted)).child(text(name.clone()).font(k.ty.ui).color(tk.text).truncate().help_when_truncated(name).shrink().min_w(0.0)));
+    }
+    list
+}

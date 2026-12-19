@@ -2879,6 +2879,7 @@ dependencies = [
  "reader-export",
  "reader-i18n",
  "reader-js",
+ "reader-library",
  "reader-log",
  "reader-mcp",
  "reader-mobile-view",

@@ -557,7 +557,7 @@ fn goto_typed(s: &mut App) {
 
 fn step_tab(s: &mut App, forward: bool) {
     // One document split against itself: its other pane first.
-    if crate::split::step(s, forward) {
+    if crate::split::step(s, forward) || crate::library::step_tab(s, forward) {
         return;
     }
     let n = s.tabs.len();
@@ -569,7 +569,7 @@ fn step_tab(s: &mut App, forward: bool) {
 
 /// Another tab, or another pane of a split, to go to.
 fn more_than_one(s: &App) -> bool {
-    s.tabs.len() > 1 || crate::split::shown(s)
+    !s.tabs.is_empty() || crate::split::shown(s)
 }
 
 /// Tab `i` by its place, `usize::MAX` for the last.
@@ -633,6 +633,7 @@ fn table() -> Vec<Command> {
         // The files closed last, a submenu the menus fill (`menu.rs`); from the palette or a key,
         // the ≡ menu opens on it.
         plain("File", msg::OPEN_RECENT, crate::chrome::open_recent).when(|s| !s.recent.is_empty()),
+        plain("File", msg::LIBRARY_SWITCH_PROJECT, crate::library::switch_project).when(|s| !s.library.projects.is_empty()),
         plain("File", msg::SCAN_NEW, crate::scan::new_document).needs(Needs::Scanner),
         plain("File", msg::MERGE_PDFS, crate::edit::split_merge::open_merge).id_("merge-pdfs"),
         plain("File", msg::CREATE_PDF_FROM_IMAGES, crate::edit::split_merge::create_from_images).id_("create-pdf-from-images"),
@@ -644,7 +645,7 @@ fn table() -> Vec<Command> {
             let i = s.active;
             s.close_tab(i);
         })
-        .when(|s| !s.tabs.is_empty()),
+        .when(|s| !s.tabs.is_empty() && !crate::library::shown(s)),
         separator("File"),
         item("File", msg::SAVE, same("mod+s"), crate::edit::save_command).doc(),
         // The browser's Google Drive: a new file in Drive, from a Drive file's tab (where Save is
@@ -754,6 +755,10 @@ fn table() -> Vec<Command> {
         plain("", msg::SHOW_ANNOTATION_COUNTS, |s, tx| crate::edit::document::open_properties_section(s, crate::edit::document::PropsTab::Pages, crate::edit::document::PropsSection::Annotations, tx)).id_("show-annotation-counts").listed().when(has_document).doc(),
         separator("Edit").after_standard(),
         item("Edit", msg::FIND_MENU, same("mod+f"), open_search).after_standard().doc(),
+        // The library's: its search field takes the find key while the library shows.
+        item("Edit", msg::LIBRARY_SEARCH, same("mod+f"), crate::library::focus_search).after_standard().when(crate::library::shown),
+        plain("Edit", msg::LIBRARY_COPY_KEY, crate::library::copy_key).after_standard().when(crate::library::has_selection),
+        plain("Edit", msg::LIBRARY_COPY_BIBTEX, crate::library::copy_bibtex).after_standard().when(crate::library::has_selection),
         // Off macOS Ctrl+H is Reading mode's (below); Ctrl+Shift+F, free, instead.
         item("Edit", msg::REPLACE_MENU, per("cmd+alt+f", "ctrl+shift+f", "ctrl+shift+f"), crate::edit::replace::toggle).after_standard().doc(),
         item("Edit", msg::FIND_NEXT, per("mod+g", "f3", "ctrl+g"), |s, _| s.next_hit(true)).after_standard().doc(),
@@ -855,6 +860,7 @@ fn table() -> Vec<Command> {
         separator("Bookmarks"),
         item("Bookmarks", msg::DELETE_BOOKMARK, same("backspace, delete"), |s, _| bookmarks::delete(s)).when(bookmarks::has_bookmark).layer_(Outline),
         separator("Window"),
+        plain("Window", msg::LIBRARY_GO_TO, |s, _| crate::library::show(s)).when(|s| !crate::library::shown(s)),
         item("Window", msg::SHOW_NEXT_TAB, same("ctrl+tab"), |s, _| step_tab(s, true)).when(more_than_one),
         item("Window", msg::SHOW_PREVIOUS_TAB, same("ctrl+shift+tab"), |s, _| step_tab(s, false)).when(more_than_one),
         // ---- In no menu: the keys that move around and work in a part of the window ----

@@ -164,6 +164,8 @@ pub struct App {
     pub viewport: [f32; 2],
     pub scale: f32,
     pub waker: Option<Waker>,
+    /// The library tab (`library`): the first tab, over the documents' while it shows.
+    pub library: crate::library::State,
     pub opened_tx: Sender<Opened>,
     pub opened_rx: Receiver<Opened>,
     pub prefetch: Prefetch,
@@ -414,6 +416,7 @@ pub fn init_with(headless: bool) -> App {
         viewport: [0.0, 0.0],
         scale: 2.0,
         waker: None,
+        library: crate::library::State::new(),
         opened_tx,
         opened_rx,
         prefetch,
@@ -669,6 +672,7 @@ pub fn setup(s: &mut App, waker: Waker) {
     crate::boot::set_waker(waker.clone());
     crate::updater::set_waker(waker.clone());
     crate::media::setup(&mut s.media, waker.clone());
+    crate::library::set_waker(waker.clone());
     crate::store::start();
     s.waker = Some(waker);
 }
@@ -746,6 +750,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         changed = true;
     }
     changed |= crate::edit::poll(s);
+    changed |= crate::library::poll(s);
     changed |= crate::export::poll(s);
     changed |= crate::image_export::poll(s);
     changed |= crate::snapshot::poll(s);
@@ -887,14 +892,16 @@ impl App {
             && !self.ocr.busy()
             && self.gpu.as_ref().is_none_or(|g| g.idle())
             && self.tabs.iter().all(|t| t.scene3d.is_idle())
+            && !crate::library::loading(self)
             && !self.landed.load(Ordering::Acquire)
     }
 
+    /// The document tab showing: none while the library does.
     pub fn tab(&self) -> Option<&Tab> {
-        self.tabs.get(self.active)
+        if self.library.shown { None } else { self.tabs.get(self.active) }
     }
     pub fn tab_mut(&mut self) -> Option<&mut Tab> {
-        self.tabs.get_mut(self.active)
+        if self.library.shown { None } else { self.tabs.get_mut(self.active) }
     }
 
     pub fn dark_pages(&self) -> bool {
@@ -936,6 +943,7 @@ impl App {
 
     /// Open a file in a new tab (or switch to it if it is open).
     pub fn open_path(&mut self, path: PathBuf) {
+        crate::library::leave(self);
         let path = std::fs::canonicalize(&path).unwrap_or(path);
         if let Some(i) = self.tabs.iter().position(|t| t.path == path) {
             if !crate::split::into_chooser(self, i) {
@@ -1173,6 +1181,7 @@ impl App {
     }
 
     pub fn activate(&mut self, i: usize) {
+        crate::library::leave(self);
         if i < self.tabs.len() && i != self.active {
             // One of the split's tabs: the split, with its pane focused.
             self.prev_tab = self.tabs.get(self.active).map(|t| t.id);

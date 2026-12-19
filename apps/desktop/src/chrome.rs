@@ -275,7 +275,7 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
         _ => (0.0, 8.0),
     };
     let ids: Vec<String> = s.tabs.iter().map(|t| t.id.to_string()).collect();
-    let active = s.tabs.get(s.active).map(|t| t.id.to_string());
+    let active = if crate::library::shown(s) { Some(crate::library::TAB.to_string()) } else { s.tabs.get(s.active).map(|t| t.id.to_string()) };
     // A split's other pane: its tab drawn as hovered, next to the focused one (one group).
     let paired = crate::split::other(s).map(|(i, _)| s.tabs[i].id).filter(|id| Some(*id) != s.tab().map(|t| t.id));
     let hover = c.hover;
@@ -320,7 +320,7 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
         .key("new-tab").preserve_focus_on_press(true);
     let words = TabWords { close: t::close_tab(), busy: t::tab_opening(), attention: t::tab_attention(), unread: t::tab_edited(), saved: t::image_saved(), failed: t::tab_failed() };
     let strip = TabStrip::new(STRIP, TabOrientation::Horizontal)
-        .tabs(items)
+        .tabs(std::iter::once(crate::library::tab_item()).chain(items))
         .active(active.as_deref())
         .viewport_width(strip_w)
         .fill(c.bg_deep)
@@ -333,7 +333,10 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
         .on_tear_move(|s: &mut App, m: rune_kit::shell::TabTearMove, _tx: &mut Tx| crate::split::tear_move(s, m.window_point, m.torn))
         .on_tear_out(|s: &mut App, t: rune_kit::shell::TabTearOut, _tx: &mut Tx| crate::split::tear_out(s, &t.id, t.window_point))
         .on_select(|s: &mut App, id, _| {
-            if let Some(i) = s.tabs.iter().position(|t| t.id.to_string() == id) {
+            if id == crate::library::TAB {
+                crate::settings::close(s);
+                crate::library::show(s);
+            } else if let Some(i) = s.tabs.iter().position(|t| t.id.to_string() == id) {
                 // A tab picked from Settings: back to the documents, that one.
                 crate::settings::close(s);
                 s.activate(i);
@@ -344,7 +347,12 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
                 s.close_tab_id(id);
             }
         })
-        .on_reorder(|s: &mut App, r, _| s.move_tab(r.from, r.to))
+        // The library is the first tab, pinned, and moves never.
+        .on_reorder(|s: &mut App, r, _| {
+            if r.from > 0 && r.to > 0 {
+                s.move_tab(r.from - 1, r.to - 1)
+            }
+        })
         .build(k);
     let bar = WindowTitlebar::from_insets(insets)
         .key("tabs")
