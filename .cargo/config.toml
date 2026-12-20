@@ -8,6 +8,11 @@ incremental = false
 # worktree instead of only the registry's. Without sccache the variable is read by nothing.
 [env]
 SCCACHE_BASEDIRS = { value = "", relative = true }
+# The app-state store's bundled SQLite (crates/state) without the extras libsqlite3-sys compiles in
+# by default, none of which the store uses: full-text search, R-trees, the dbstat table, STAT4,
+# soundex(), column metadata. Read only by libsqlite3-sys's build script (its documented hook);
+# 1.81 MB of SQLite code becomes 1.32 MB, and its compile (one C file) 26 s becomes about 20 s.
+LIBSQLITE3_FLAGS = "-USQLITE_ENABLE_FTS3 -USQLITE_ENABLE_FTS3_PARENTHESIS -USQLITE_ENABLE_FTS5 -USQLITE_ENABLE_RTREE -USQLITE_ENABLE_DBSTAT_VTAB -USQLITE_ENABLE_STAT4 -USQLITE_SOUNDEX -USQLITE_ENABLE_COLUMN_METADATA"
 
 # Windows: the Visual C++ runtime linked in (VCRUNTIME140.dll isn't part of Windows), so the setup,
 # the app and the CLI start on a machine without it. C code (zstd) builds /MT to match.

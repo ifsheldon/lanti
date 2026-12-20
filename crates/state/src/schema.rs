@@ -63,44 +63,15 @@ CREATE TABLE project (
 ) STRICT;
 ";
 
-/// Check the file's header before the engine opens it, which would rewrite the header (to WAL)
-/// before anything could be refused: a file that isn't a SQLite-format database is `corrupt`, one
-/// whose header says a newer version is `newer_schema`, and either is left byte for byte as it
-/// was. (A newer version recorded only in the WAL is caught by [`prepare`] after opening.)
-pub(crate) fn check_header(path: &std::path::Path) -> Result<()> {
-    use std::io::Read;
-    let mut head = Vec::with_capacity(100);
-    match std::fs::File::open(path) {
-        Ok(f) => f.take(100).read_to_end(&mut head).map_err(|e| Error::new("io", e.to_string()))?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => return Err(Error::new("io", e.to_string())),
-    };
-    // An empty file is a store not yet written (the engine makes it).
-    if head.is_empty() {
-        return Ok(());
-    }
-    if head.len() < 100 || &head[..16] != b"SQLite format 3\0" {
-        return Err(Error::new("corrupt", "the file is not a database"));
-    }
-    let version = i64::from(u32::from_be_bytes([head[60], head[61], head[62], head[63]]));
-    if version > VERSION {
-        return Err(Error::new("newer_schema", format!("the store is version {version}; this build knows version {VERSION} and older")));
-    }
-    Ok(())
-}
-
-/// Make the tables in a new file, check an existing one's version, bring an older one up.
-pub(crate) fn prepare(db: &Db) -> Result<()> {
+/// The file's version, read before anything is written to it: a newer one is `newer_schema`, a
+/// database that isn't this store's is `corrupt` (and a file that isn't a database at all is
+/// `corrupt` from the engine, on this first read), and none of them is changed. Reading takes
+/// only a shared lock; a file in WAL mode is read through its log, so a newer version recorded
+/// only there is caught too.
+pub(crate) fn check(db: &Db) -> Result<i64> {
     let version = db.row("PRAGMA user_version", vec![])?.and_then(|r| r.first().and_then(Val::int)).unwrap_or(0);
     if version > VERSION {
         return Err(Error::new("newer_schema", format!("the store is version {version}; this build knows version {VERSION} and older")));
-    }
-    if version == VERSION {
-        // Looked for first: a read, where making it unconditionally would be a write every open.
-        if db.row("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'project'", vec![])?.is_none() {
-            db.batch(PROJECT)?;
-        }
-        return Ok(());
     }
     if version == 0 {
         let tables = db.row("SELECT count(*) FROM sqlite_schema", vec![])?.and_then(|r| r.first().and_then(Val::int)).unwrap_or(0);
@@ -108,7 +79,27 @@ pub(crate) fn prepare(db: &Db) -> Result<()> {
             // A database, but not one of ours (or ours half-made by something else).
             return Err(Error::new("corrupt", "the file is a database without this store's version"));
         }
+    }
+    Ok(version)
+}
+
+/// Make the tables in a new file (`version` 0, as [`check`] found it), bring an older one up.
+pub(crate) fn prepare(db: &Db, version: i64) -> Result<()> {
+    if version == VERSION {
+        // Looked for first: a read, where making it unconditionally would be a write every open.
+        // Asked again inside the write lock: another process may be making it at the same time.
+        let missing = |db: &Db| Ok(db.row("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'project'", vec![])?.is_none());
+        if missing(db)? {
+            db.tx(|db| if missing(db)? { db.batch(PROJECT) } else { Ok(()) })?;
+        }
+        return Ok(());
+    }
+    if version == 0 {
         return db.tx(|db| {
+            // Again inside the write lock: another process may have made the store meanwhile.
+            if db.row("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'attachment'", vec![])?.is_some() {
+                return Ok(());
+            }
             db.batch(CREATE)?;
             db.batch(PROJECT)?;
             db.batch(&format!("PRAGMA user_version = {VERSION}"))

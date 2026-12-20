@@ -118,8 +118,9 @@ reader-library = { path = "../../crates/library", features = ["net"] }
 trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop"] }
 rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "d525746df3cf35fdf6750bd2aba2d673360559ea" }
 # What the library remembers outside every project (src/library/remember.rs): reading positions
-# and status by content hash, the last-fetched BibTeX, recent searches. Its engine builds C
-# sources (turso's SIMD), so not in the browser, where nothing is remembered.
+# and status by content hash, the last-fetched BibTeX, recent searches. Its engine is SQLite,
+# compiled from C by a build script for a file on disk: not in the browser, where nothing is
+# remembered.
 reader-state = { path = "../../crates/state" }
 # The desktop also decodes compressed audio in Rust: a clip a document carries plays from its
 # bytes through `AudioClipPlayer` on macOS, Windows and Linux (PulseAudio/PipeWire/ALSA) with no

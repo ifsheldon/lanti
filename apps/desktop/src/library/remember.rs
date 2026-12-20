@@ -3,13 +3,15 @@
 //! its reading status; per item the BibTeX last fetched; the recent searches per project; when
 //! each project was first seen.
 //!
-//! The store is opened once, on a thread of its own after the first frame (making it takes about
-//! 20 ms), and stays on that thread: the UI sends it what to write and never waits for it. What
-//! the UI reads (a table row's status, an opening tab's place) comes from a copy of every
-//! attachment's row taken when it opened, kept up to date as the UI writes. A store another
-//! process has (`locked`) or a newer build wrote (`newer_schema`) leaves the app without it:
-//! everything works, nothing is remembered, and the library says so once. A corrupt file is moved
-//! aside and a new one made (`Store::open_or_reset`).
+//! The store is opened once, on a thread of its own after the first frame (opening it takes
+//! under a millisecond, making it about 13 ms), and stays on that thread: the UI sends it what to
+//! write and never waits for it. What the UI reads (a table row's status, an opening tab's place)
+//! comes from a copy of every attachment's row taken when it opened, kept up to date as the UI
+//! writes (what a CLI command or another window writes meanwhile shows at the next start). A store
+//! kept busy by another process past the wait (`locked`) or written by a newer build
+//! (`newer_schema`) leaves the app without it: everything works, nothing is remembered, and the
+//! library says so once. A corrupt file is moved aside and a new one made
+//! (`Store::open_or_reset`).
 //!
 //! The hash comes from the item's `lock.toml`, so a renamed key, an item moved to another
 //! collection or copied into another project keeps its place. An attachment `lock.toml` doesn't
@@ -33,8 +35,6 @@ use std::time::{Duration, Instant};
 const EVERY: Duration = Duration::from_secs(1);
 /// A search left this long with results counts as used, and goes in the recent ones.
 const STILL: Duration = Duration::from_secs(3);
-/// Writes between emptying the store's log: a write grows it by about 14 KB (5000 made 71 MB).
-const CHECKPOINT: u32 = 500;
 /// How long quitting waits for the store's thread to write what's left.
 const QUIT_WAIT: Duration = Duration::from_millis(500);
 
@@ -233,16 +233,7 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
             tracing::warn!("couldn't keep {what} in the app's state store: {e}");
         }
     };
-    // The log is emptied every so many writes (`Store::checkpoint`): a reading place is written
-    // at most once a second, so a long session would otherwise grow it by megabytes an hour.
-    let mut writes = 0u32;
     while let Ok(c) = rx.recv() {
-        if !matches!(c, Cmd::Searches(_) | Cmd::Project(..) | Cmd::Hash(_) | Cmd::Flush(_)) {
-            writes += 1;
-            if writes.is_multiple_of(CHECKPOINT) {
-                warn("its log", store.checkpoint());
-            }
-        }
         match c {
             Cmd::Place(h, page, offset) => warn("a reading position", store.set_position(&h, Position { page, offset })),
             Cmd::Zoom(h, f, factor) => warn("a zoom", store.set_zoom(&h, Zoom { fit: fit(f), factor })),

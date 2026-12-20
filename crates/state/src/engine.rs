@@ -1,32 +1,26 @@
-//! The one file that knows the engine: `turso`, an async API, driven here synchronously.
-//! Everything above it sees `Db` (statements in, rows of [`Val`] out) and this crate's `Error`.
+//! The one file that knows the engine: SQLite, compiled in, through `rusqlite` (a native library,
+//! so it stays behind this boundary, AGENTS.md). Everything above it sees `Db` (statements in,
+//! rows of [`Val`] out) and this crate's `Error`; nothing of rusqlite is public.
 //!
-//! No async runtime is needed: turso's futures run their I/O themselves when polled (each poll
-//! steps the statement, and a step that needs I/O runs it before returning `Pending`), and with
-//! the platform's default I/O backend (blocking syscalls) that I/O has completed by the time the
-//! poll returns. So `wait` polls again at once; the waker is never needed. Measured on Linux:
-//! opening, lookups and single writes never returned `Pending`; 25,000 commits in a row did 8
-//! times (WAL checkpoints), each finished by the next poll.
+//! Why SQLite: the app keeps the store open for its whole run while a CLI command reads and writes
+//! the same file, which SQLite's WAL mode allows (readers never wait; writers take turns, and a
+//! write here is microseconds); it checkpoints its own log and starts it again from the top, so
+//! the log stays a few megabytes however long the app runs; it refuses a file that isn't a
+//! database without writing to it; and it is the file format's own implementation. Bundled (see
+//! Cargo.toml): one known SQLite version on every platform.
 
 use crate::{Error, Result};
-use std::future::Future;
-use std::path::Path;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
+use rusqlite::types::{Assign, ValueRef};
+use rusqlite::{Connection, OpenFlags, ToSql, params_from_iter};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-/// Run `f` to completion on this thread.
-fn wait<F: Future>(f: F) -> F::Output {
-    let mut cx = Context::from_waker(Waker::noop());
-    let mut f = pin!(f);
-    loop {
-        if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
-            return v;
-        }
-        // The I/O was run by the poll itself; should a backend complete it on another thread,
-        // let that thread have the core rather than spin.
-        std::thread::yield_now();
-    }
-}
+/// How long a statement waits for another process's write to finish before giving up as `locked`.
+/// A write here takes microseconds (a reading place: 7 µs median) and the CLI's are as short, so
+/// any wait is short; one that runs this long means something holds a transaction open, which is
+/// better reported than waited on without end. Long enough to ride out a checkpoint or a slow
+/// disk; short enough that a CLI command doesn't seem to hang.
+const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// A column's value.
 #[derive(Clone, Debug, PartialEq)]
@@ -85,100 +79,116 @@ impl<T: Into<Val>> From<Option<T>> for Val {
     }
 }
 
-fn to_turso(v: Val) -> turso::Value {
-    match v {
-        Val::Null => turso::Value::Null,
-        Val::Int(i) => turso::Value::Integer(i),
-        Val::Real(f) => turso::Value::Real(f),
-        Val::Text(s) => turso::Value::Text(s),
+impl ToSql for Val {
+    fn to_sql(&self, a: Assign) -> rusqlite::Result<()> {
+        match self {
+            Val::Null => ValueRef::Null,
+            Val::Int(i) => ValueRef::Integer(*i),
+            Val::Real(f) => ValueRef::Real(*f),
+            Val::Text(s) => ValueRef::Text(s.as_bytes()),
+        }
+        .to_sql(a)
     }
 }
 
-fn from_turso(v: turso::Value) -> Val {
+fn from_sql(v: ValueRef<'_>) -> Val {
     match v {
-        turso::Value::Integer(i) => Val::Int(i),
-        turso::Value::Real(f) => Val::Real(f),
-        turso::Value::Text(s) => Val::Text(s),
+        ValueRef::Integer(i) => Val::Int(i),
+        ValueRef::Real(f) => Val::Real(f),
+        ValueRef::Text(s) => Val::Text(String::from_utf8_lossy(s).into_owned()),
         // This store writes no blobs; one in the file isn't ours.
-        turso::Value::Null | turso::Value::Blob(_) => Val::Null,
+        ValueRef::Null | ValueRef::Blob(_) => Val::Null,
     }
 }
 
 /// The engine's errors as this crate's codes. A file that isn't a database or whose pages don't
-/// read is `corrupt` wherever it shows (at open, or later on a page first read then);
-/// another process holding the file is `locked`.
-fn map(e: turso::Error, path: &Path) -> Error {
-    use turso::Error as E;
-    let (code, msg) = match e {
-        E::NotAdb(m) | E::Corrupt(m) => ("corrupt", m),
-        E::Busy(m) | E::BusySnapshot(m) => ("locked", m),
-        E::IoError(kind, op) => ("io", format!("{op}: {}", std::io::Error::from(kind))),
-        E::DatabaseFull(m) => ("io", m),
-        E::Readonly(m) => ("io", m),
-        // turso_core's LockingError (the file's advisory lock, the same words on every platform)
-        // reaches the API as a plain error.
-        E::Error(m) if m.starts_with("Locking error") => ("locked", m),
-        other => ("engine", other.to_string()),
+/// read is `corrupt` wherever it shows (at open, or later on a page first read then); another
+/// process's write lasting longer than [`BUSY_TIMEOUT`] is `locked`.
+fn map(e: rusqlite::Error, path: &Path) -> Error {
+    use rusqlite::ffi::ErrorCode as C;
+    let (code, msg) = match &e {
+        rusqlite::Error::SqliteFailure(f, m) => {
+            let msg = m.clone().unwrap_or_else(|| e.to_string());
+            let code = match f.code {
+                C::NotADatabase | C::DatabaseCorrupt => "corrupt",
+                C::DatabaseBusy | C::DatabaseLocked => "locked",
+                C::CannotOpen | C::PermissionDenied | C::SystemIoFailure | C::DiskFull | C::ReadOnly | C::NoLargeFileSupport => "io",
+                _ => "engine",
+            };
+            (code, msg)
+        }
+        _ => ("engine", e.to_string()),
     };
+    let msg = if code == "locked" { format!("another process kept the store busy for over {} s ({msg})", BUSY_TIMEOUT.as_secs()) } else { msg };
     Error::new(code, msg).at(path)
 }
 
-/// An open database file: one connection, used from one thread at a time.
+/// An open database file: one connection, used from one thread at a time (rusqlite's
+/// `Connection` is `Send` and not `Sync`, so `Store` can move to the app's store thread).
 pub(crate) struct Db {
-    // Field order: the connection is dropped before the database it belongs to.
-    conn: turso::Connection,
-    _db: turso::Database,
-    path: std::path::PathBuf,
+    conn: Connection,
+    path: PathBuf,
 }
 
 impl Db {
+    /// Open the file (made if missing) without touching it: SQLite reads nothing until the first
+    /// statement and writes nothing until the first write, so the caller can check the file's
+    /// version before [`Db::settle`] switches it to WAL.
     pub fn open(path: &Path) -> Result<Db> {
-        let s = path.to_str().ok_or_else(|| Error::new("invalid_argument", "the store's path isn't valid UTF-8").at(path))?;
-        // The engine's default: the file is locked by this process for as long as it is open
-        // (a second process gets `locked`); its experimental multi-process WAL is not used.
-        let db = wait(turso::Builder::new_local(s).build()).map_err(|e| map(e, path))?;
-        let conn = db.connect().map_err(|e| map(e, path))?;
-        Ok(Db { conn, _db: db, path: path.to_path_buf() })
+        // NO_MUTEX: one thread uses the connection at a time, as `Send` without `Sync` makes sure.
+        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let conn = Connection::open_with_flags(path, flags).map_err(|e| map(e, path))?;
+        conn.busy_timeout(BUSY_TIMEOUT).map_err(|e| map(e, path))?;
+        Ok(Db { conn, path: path.to_path_buf() })
+    }
+
+    /// The settings every connection runs with, once the file is known to be one this code may
+    /// write. WAL: readers and the writer don't block each other, so the app and a CLI command
+    /// share the file; it is recorded in the file (the first open switches it, a write), and it
+    /// needs the folder on a local disk, as the state folder is (one where it can't be used is
+    /// `io`). NORMAL sync with WAL (per connection): a commit is durable once the OS has it, so a
+    /// crash of the app loses nothing committed; a power cut can lose the last commits but leaves
+    /// the file whole. FULL would fsync every commit (milliseconds each).
+    pub fn settle(&self) -> Result<()> {
+        let mode = self.row("PRAGMA journal_mode = WAL", vec![])?.and_then(|r| r.into_iter().next());
+        if mode.as_ref().and_then(Val::text).is_none_or(|m| !m.eq_ignore_ascii_case("wal")) {
+            return Err(Error::new("io", format!("the store couldn't use a write-ahead log (journal mode {mode:?})")).at(&self.path));
+        }
+        self.batch("PRAGMA synchronous = NORMAL")
     }
 
     pub fn batch(&self, sql: &str) -> Result<()> {
-        wait(self.conn.execute_batch(sql)).map_err(|e| map(e, &self.path))
+        self.conn.execute_batch(sql).map_err(|e| map(e, &self.path))
     }
 
     /// Run one statement; the number of rows it changed.
     pub fn exec(&self, sql: &str, params: Vec<Val>) -> Result<u64> {
-        let p: Vec<turso::Value> = params.into_iter().map(to_turso).collect();
-        wait(async {
-            let mut st = self.conn.prepare_cached(sql).await?;
-            st.execute(p).await
-        })
-        .map_err(|e| map(e, &self.path))
+        let run = || self.conn.prepare_cached(sql)?.execute(params_from_iter(&params));
+        run().map(|n| n as u64).map_err(|e| map(e, &self.path))
     }
 
     /// Every row a query returns.
     pub fn rows(&self, sql: &str, params: Vec<Val>) -> Result<Vec<Vec<Val>>> {
-        let p: Vec<turso::Value> = params.into_iter().map(to_turso).collect();
-        wait(async {
-            let mut st = self.conn.prepare_cached(sql).await?;
-            let mut rows = st.query(p).await?;
+        let run = || {
+            let mut st = self.conn.prepare_cached(sql)?;
+            let n = st.column_count();
+            let mut rows = st.query(params_from_iter(&params))?;
             let mut out = Vec::new();
-            while let Some(r) = rows.next().await? {
-                let mut row = Vec::with_capacity(r.column_count());
-                for i in 0..r.column_count() {
-                    row.push(from_turso(r.get_value(i)?));
-                }
-                out.push(row);
+            while let Some(r) = rows.next()? {
+                out.push((0..n).map(|i| r.get_ref(i).map(from_sql)).collect::<rusqlite::Result<Vec<_>>>()?);
             }
             Ok(out)
-        })
-        .map_err(|e| map(e, &self.path))
+        };
+        run().map_err(|e| map(e, &self.path))
     }
 
     pub fn row(&self, sql: &str, params: Vec<Val>) -> Result<Option<Vec<Val>>> {
         Ok(self.rows(sql, params)?.into_iter().next())
     }
 
-    /// `f` in one write transaction: all of it, or (on an error) none of it.
+    /// `f` in one write transaction: all of it, or (on an error) none of it. IMMEDIATE takes the
+    /// write lock at the start (waiting for it up to [`BUSY_TIMEOUT`]), so a transaction that
+    /// reads then writes never finds another process's commit in between.
     pub fn tx<T>(&self, f: impl FnOnce(&Db) -> Result<T>) -> Result<T> {
         self.batch("BEGIN IMMEDIATE")?;
         match f(self) {

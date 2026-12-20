@@ -7,8 +7,9 @@
 //! So a file that doesn't read is reported as `corrupt`, for the caller to [`move_aside`] and
 //! start again ([`Store::open_or_reset`] does both).
 //!
-//! The API is synchronous and the engine (a SQLite-format file through `turso`) stays behind it:
-//! nothing of it is public. One process has the file at a time (see [`Store::open`]).
+//! The API is synchronous and the engine (SQLite, compiled in) stays behind it: nothing of it is
+//! public. More than one process may have the store open at once (the app, and a CLI command
+//! meanwhile): see [`Store::open`].
 
 mod dirs;
 mod engine;
@@ -26,9 +27,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 #[derive(Debug, Clone)]
 pub struct Error {
     /// `io`; `corrupt` (not a database, or not this store's, or a page that doesn't read: move it
-    /// aside and start again); `locked` (another process has the store open); `newer_schema` (a
-    /// newer build wrote it: leave it alone); `invalid_argument`; `no_such_task`; `engine` (any
-    /// other failure inside the database engine).
+    /// aside and start again); `locked` (another process kept it busy writing for longer than a
+    /// statement waits, about two seconds); `newer_schema` (a newer build wrote it: leave it
+    /// alone); `invalid_argument`; `no_such_task`; `engine` (any other failure inside the
+    /// database engine).
     pub code: &'static str,
     pub message: String,
     pub path: Option<PathBuf>,
@@ -179,7 +181,9 @@ pub enum TaskStatus {
     /// Waiting its turn.
     Pending,
     /// Taken by [`Store::take_next`] and not yet finished. Back to pending when the store is
-    /// next opened: the process that took it ended without saying.
+    /// next opened: the process that took it ended without saying. (Any open does it, so a
+    /// process opening the store while another still works on a task puts that task back too;
+    /// nothing takes tasks yet but the CLI's `lib state take`.)
     Running,
     /// Given up on ([`Store::fail_task`] with `retry: false`); listed until removed.
     Failed,
@@ -230,10 +234,13 @@ pub struct Store {
 impl Store {
     /// Open the store at `path`, making it (and its folder) if it isn't there.
     ///
-    /// Errors: `corrupt` (move it aside: [`move_aside`]); `newer_schema`; `locked`: the engine
-    /// locks the file for the process that has it open, so while the app runs a CLI command
-    /// can't open it (and vice versa). Opening is a few milliseconds and can be done off the UI
-    /// thread; the `Store` can be moved to another thread.
+    /// Other processes may have it open at the same time and read and write meanwhile: a write
+    /// waits for another's to finish (they take microseconds), up to about two seconds.
+    ///
+    /// Errors: `corrupt` (move it aside: [`move_aside`]); `newer_schema`; `locked` (another
+    /// process held a write for longer than that). A file refused as `corrupt` or `newer_schema`
+    /// is left byte for byte as it was. Opening an existing store takes well under a millisecond
+    /// (0.3 ms) and making one about 13 ms; the `Store` can be moved to another thread.
     pub fn open(path: &Path) -> Result<Store> {
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
@@ -242,28 +249,18 @@ impl Store {
             return Err(Error::new("io", "is a folder, not the store").at(path));
         }
         let at = |e: Error| e.at(path);
-        schema::check_header(path).map_err(at)?;
         let db = Db::open(path)?;
-        // WAL (the engine's default) with NORMAL sync: a commit is durable once the OS has it, so
-        // a crash of the app loses nothing; a power cut can lose the last commits but leaves the
-        // file whole. FULL fsyncs every commit: a position write measured 4.3 ms (median, 5000
-        // attachments, Linux ext4 on NVMe) against 8 µs with NORMAL.
-        db.batch("PRAGMA synchronous = NORMAL").map_err(at)?;
-        schema::prepare(&db).map_err(at)?;
-        // Tasks a previous process took and never finished go back in the queue.
-        db.exec("UPDATE task SET status = 'pending' WHERE status = 'running'", vec![]).map_err(at)?;
-        let store = Store { db, path: path.to_path_buf() };
-        store.checkpoint()?;
-        Ok(store)
-    }
-
-    /// Move what the write-ahead log holds into the file and empty the log. The engine's own
-    /// checkpoints copy pages but never restart the log, which grows by every commit (5000 position
-    /// writes left a 71 MB log beside a 1 MB file, and opening it took 41 MB of memory against
-    /// 22 MB); done at every open and now and then by a long-running process (the app, every few
-    /// hundred writes), the log stays small.
-    pub fn checkpoint(&self) -> Result<()> {
-        self.db.row("PRAGMA wal_checkpoint(TRUNCATE)", vec![]).map(|_| ())
+        // The version is read before anything is written (the WAL switch writes the header), so
+        // a file refused here is left as it was.
+        let version = schema::check(&db).map_err(at)?;
+        db.settle()?;
+        schema::prepare(&db, version).map_err(at)?;
+        // Tasks a previous process took and never finished go back in the queue. Looked for first:
+        // opening only to read then never waits for another process's write.
+        if db.row("SELECT 1 FROM task WHERE status = 'running' LIMIT 1", vec![]).map_err(at)?.is_some() {
+            db.exec("UPDATE task SET status = 'pending' WHERE status = 'running'", vec![]).map_err(at)?;
+        }
+        Ok(Store { db, path: path.to_path_buf() })
     }
 
     /// [`open`](Store::open), and when the file is `corrupt`, move it aside and start a new one.
@@ -296,8 +293,8 @@ impl Store {
     }
 
     /// Every attachment the store knows, in no set order. The app holds them in memory so a table
-    /// row or an opening tab reads its state without asking the store: 5000 rows read in 3.7 ms
-    /// (median of five, release build, off the UI thread), about 150 bytes each in memory.
+    /// row or an opening tab reads its state without asking the store: 5000 rows read in 1.8 ms
+    /// (median of seven, release build, Linux on NVMe), about 150 bytes each in memory.
     pub fn attachments(&self) -> Result<Vec<AttachmentState>> {
         let rows = self.db.rows("SELECT hash, page, offset, fit, zoom, status, opened_at FROM attachment", vec![])?;
         Ok(rows.iter().map(|r| attachment_from(r)).collect())
@@ -551,7 +548,7 @@ fn task_from(r: &[Val]) -> Task {
     }
 }
 
-/// Move the store's file (and the engine's files beside it: `-wal`, `-shm`, `-tshm`) out of the
+/// Move the store's file (and the engine's files beside it: `-wal`, `-shm`) out of the
 /// way, to `<name>.broken-<unix seconds>` in the same folder, so [`Store::open`] starts a new
 /// one. Where the main file went. The store must not be open.
 pub fn move_aside(path: &Path) -> Result<PathBuf> {
@@ -566,7 +563,7 @@ pub fn move_aside(path: &Path) -> Result<PathBuf> {
     while target(stamp, "").exists() {
         stamp += 1;
     }
-    for suffix in ["-wal", "-shm", "-tshm"] {
+    for suffix in ["-wal", "-shm"] {
         let mut side = name.to_os_string();
         side.push(suffix);
         let side = path.with_file_name(side);

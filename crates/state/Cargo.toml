@@ -7,11 +7,19 @@ license.workspace = true
 description = "The app's frequently changing state outside any project: reading positions and status by content hash, the last-fetched BibTeX per item, pending network tasks, recent searches. No UI; the engine stays behind this crate's synchronous API."
 
 [dependencies]
-# The database engine (spec 8: a SQLite-format file through `turso`, not SQLite itself). MIT.
-# Default features off: `mimalloc` would install itself as the whole program's global
-# allocator, and `fts` pulls in tantivy for full-text search this store has no use for.
-# Pinned exactly: it is pre-1.0 and its API has changed between minor versions.
-# Not pure Rust underneath: turso_core always enables its `simd` feature, which builds SimSIMD's
-# C sources with `cc` (vector distance functions, unused here); turso's own feature list can't
-# turn it off in 0.8.
-turso = { version = "=0.8.4", default-features = false }
+# The database engine: SQLite itself (spec 8), a native library, used only in src/engine.rs.
+# SQLite because the app and a CLI command must share the file at once (its WAL mode lets them),
+# it checkpoints and restarts its own log, it refuses a file it can't read without writing to it,
+# and it is the reference implementation of the file format, stable for decades. rusqlite: MIT;
+# SQLite: public domain.
+# `bundled` compiles SQLite's amalgamation into the binary (C, through `cc`): one known version on
+# every platform, with the features we rely on (STRICT tables need 3.37), instead of whatever the
+# system ships (macOS's is old and patched, Windows ships none an app may link). It also turns on
+# `modern_sqlite`, which only selects the bindings matching that version.
+# The extras libsqlite3-sys compiles in and the store doesn't use (full-text search, R-trees…) are
+# left out by `LIBSQLITE3_FLAGS` in .cargo/config.toml.
+# `cache` is rusqlite's prepared-statement cache (`prepare_cached`), used for every statement:
+# the hot ones (a reading place every second, a lookup by hash) are parsed once per run.
+# Default features off: the other default builds SQLite for the browser (`bundled-wasm`), which
+# this crate doesn't target (the app has no store there).
+rusqlite = { version = "0.44", default-features = false, features = ["bundled", "cache"] }

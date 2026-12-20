@@ -1,7 +1,7 @@
 //! `lib state` (hidden): every part of the app-state store (`reader-state`) reachable without the
 //! app, for tests and for looking at a store. The store is the app's (its state folder, under
-//! `RUNE_DIRS_ROOT` when that is set) unless `--db` names another. While the app has the store
-//! open these fail with `locked`: the engine lets one process have the file at a time.
+//! `RUNE_DIRS_ROOT` when that is set) unless `--db` names another. They work while the app has
+//! the store open; `locked` means another process held a write for longer than a statement waits.
 
 use crate::Global;
 use crate::brand;
@@ -79,7 +79,7 @@ pub enum StateCommand {
 }
 
 /// The store's errors as the CLI's: 2 for the arguments, 3 for I/O and a store another process
-/// has open, 4 for a file that doesn't read or is a newer build's.
+/// kept busy, 4 for a file that doesn't read or is a newer build's.
 fn fail(e: reader_state::Error) -> Fail {
     let exit = match e.code {
         "invalid_argument" | "no_such_task" => 2,
@@ -89,7 +89,7 @@ fn fail(e: reader_state::Error) -> Fail {
     };
     let hint = match e.code {
         "corrupt" => Some("`lib state reset` moves it aside and starts a new one; it holds nothing that can't be rebuilt"),
-        "locked" => Some("another process (the app) has the store open; try again once it has closed"),
+        "locked" => Some("another process (the app, or another command) kept the store busy writing; try again"),
         "newer_schema" => Some("a newer version wrote this store; use that version"),
         _ => None,
     };
