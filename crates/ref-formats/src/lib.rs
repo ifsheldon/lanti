@@ -27,6 +27,7 @@ pub mod item;
 pub mod latex;
 mod medline;
 pub mod names;
+mod ovid;
 mod pattern;
 mod refer;
 mod refworks;
@@ -90,7 +91,7 @@ pub struct Format {
 /// - 1 to 49: a weak hint, for formats that can't say more.
 ///
 /// A new format is one file (`mod` it above) with a `pub const FORMAT: Format`, and one line here.
-pub const FORMATS: &[Format] = &[BIBTEX, ris::FORMAT, refer::FORMAT, csl::FORMAT, medline::FORMAT, refworks::FORMAT, wos::FORMAT];
+pub const FORMATS: &[Format] = &[BIBTEX, ris::FORMAT, refer::FORMAT, csl::FORMAT, medline::FORMAT, refworks::FORMAT, wos::FORMAT, ovid::FORMAT];
 
 /// BibTeX, for detection: its own parser reads it ([`bibtex`]).
 const BIBTEX: Format = Format { id: "bibtex", name: "BibTeX", extensions: &["bib", "bibtex"], detect: detect_bibtex, reader: Reader::Bibtex };
