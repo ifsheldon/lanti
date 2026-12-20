@@ -446,7 +446,7 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
             let spin = rune_kit::Spinner::new().size(14.0).color(spin_ink).build(&skit);
             let words = text(p.label.clone()).font(title_font).color(muted).truncate().shrink().min_w(0.0);
             let doing = text(t::library_recognising().to_string()).font(k_small(&skit)).color(faint);
-            return Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(spin).child(words).child(doing)).label(format!("{}, {}", p.label, t::library_recognising()));
+            return Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(spin).child(words).child(doing)).label(t::library_label_with_state(&p.label, t::library_recognising()));
         };
         match col {
             "title" => {
@@ -468,9 +468,9 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
                 let unread = r.attached == Attached::OnDisk
                     && item_at(s, i).and_then(|ix| super::remember::item_status(s, &d.lib.items[ix])) == Some(super::remember::Status::Unread);
                 let dot = row().size(6.0, 14.0).center().child(if unread { el().size(6.0, 6.0).radius(3.0).fill(muted).help(t::library_unread()) } else { el().size(6.0, 6.0) });
-                let mut label = if r.incomplete { format!("{}, {}", r.title, t::library_incomplete()) } else { r.title.clone() };
+                let mut label = if r.incomplete { t::library_label_with_state(&r.title, t::library_incomplete()) } else { r.title.clone() };
                 if unread {
-                    label = format!("{label}, {}", t::library_unread());
+                    label = t::library_label_with_state(&label, t::library_unread());
                 }
                 Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(row().gap(4.0).center_y().child(dot).child(mark)).child(words).children(todo)).label(label)
             }

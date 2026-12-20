@@ -81,7 +81,8 @@ pub fn commit_key(s: &mut App, tx: &mut Tx) {
             let words = match e.code {
                 "invalid_key" => t::library_key_invalid().to_string(),
                 "key_exists" => t::library_key_taken(&new),
-                _ => e.message.clone(),
+                // The library's own words (English, a path) go to the log above, not under the field.
+                _ => t::library_couldnt_rename().to_string(),
             };
             if let Some(f) = &mut s.library.key_edit {
                 f.error = Some(words);

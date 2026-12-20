@@ -5030,6 +5030,8 @@ library-rename-key = Rename citation key
 library-key-invalid = A citation key uses letters, digits, _ - and ., and starts with a letter or digit.
 # Library view: error under the citation key's field when another item has that key.
 library-key-taken = The library has an item { $key } already.
+# Library view: error under the citation key's field when the rename failed for another reason (a file couldn't be moved or written); nothing was changed.
+library-couldnt-rename = Couldn’t rename the item: a file in its folder couldn’t be moved or written. Nothing was changed.
 # Library view: toolbar button tooltip: puts the sidebar away.
 library-hide-sidebar = Hide sidebar
 # Library view: toolbar button tooltip: shows it again.
@@ -5046,6 +5048,8 @@ library-mark-read = Mark as read
 library-mark-unread = Mark as unread
 # Library view: what the small dot before a table row's title means (the paper hasn't been opened yet), its tooltip and spoken label.
 library-unread = Unread
+# Library view: what assistive technology reads for a table row's title with its state after it ($state is Unread, To be completed or Recognising…).
+library-label-with-state = { $name }, { $state }
 # Library view: tooltip and menu name of the button at the end of the empty search field that lists the searches used last.
 library-recent-searches = Recent searches
 # Library view: button in the details pane after an item was completed: renames its citation key to the one its new details give ({ $key }).
