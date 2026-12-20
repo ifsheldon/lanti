@@ -110,8 +110,8 @@ impl Ingest<'_> {
             }
         }
         let parent = dir.parent().map_or_default(std::path::Path::to_path_buf);
-        let lib = &*self.lib;
-        let suggested = key::generate(Some(&entry), None, |k| !key::same(k, &key) && (lib.is_taken(k) || parent.join(k).exists()));
+        let (lib, index) = (&*self.lib, &self.index);
+        let suggested = key::generate(Some(&entry), None, |k| !key::same(k, &key) && (index.is_taken(k) || parent.join(k).exists()));
         let possible = self.index.possible(&entry).iter().filter(|&&p| p != pos).map(|&p| lib.items[p].key.clone()).collect();
         if !dry_run {
             let mut meta = self.lib.items[pos].read_metadata()?;

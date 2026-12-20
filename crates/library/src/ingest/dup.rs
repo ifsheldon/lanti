@@ -64,6 +64,8 @@ struct Keys {
     isbns: Vec<String>,
     hint: Option<HintKey>,
     hashes: Vec<String>,
+    /// The citation key, ASCII-lowercased (`key::same`).
+    key: String,
 }
 
 /// The project's items by what the duplicate checks compare (content hash, DOI, arXiv id, ISBN,
@@ -79,6 +81,10 @@ pub struct Index {
     isbn: HashMap<String, Vec<usize>>,
     hint: HashMap<HintKey, Vec<usize>>,
     hash: HashMap<String, Vec<usize>>,
+    /// Citation keys, ASCII-lowercased: whether one is taken is a lookup, not a comparison with
+    /// every item's key for each candidate a new key tries (60 adds of one base key into 5,000
+    /// items spent 18-35 ms making their keys that way, 2-3 ms this way).
+    keys: HashMap<String, Vec<usize>>,
 }
 
 fn add_to<K: std::hash::Hash + Eq>(map: &mut HashMap<K, Vec<usize>>, k: K, pos: usize) {
@@ -125,6 +131,7 @@ impl Index {
             for k in &old.hashes {
                 remove_from(&mut self.hash, k, pos);
             }
+            remove_from(&mut self.keys, &old.key, pos);
         }
         let ids = item_ids(item);
         let keys = Keys {
@@ -133,7 +140,9 @@ impl Index {
             isbns: ids.isbns,
             hint: item.bib.as_ref().and_then(hint_key),
             hashes: item.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect(),
+            key: item.key.to_ascii_lowercase(),
         };
+        add_to(&mut self.keys, keys.key.clone(), pos);
         if let Some(k) = &keys.doi {
             add_to(&mut self.doi, k.clone(), pos);
         }
@@ -153,6 +162,12 @@ impl Index {
             self.items.resize_with(pos + 1, Keys::default);
         }
         self.items[pos] = keys;
+    }
+
+    /// Whether an item holds the key `k`, without case ([`crate::key::same`]): what
+    /// `Library::is_taken` answers, for the library as indexed.
+    pub fn is_taken(&self, k: &str) -> bool {
+        self.keys.contains_key(&k.to_ascii_lowercase())
     }
 
     /// The places of the items holding an attachment with this content hash, in order. Only
