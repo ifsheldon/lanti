@@ -143,6 +143,9 @@ pub struct State {
     pub table: TableState,
     /// Indices into `data.rows`, in the order shown.
     pub visible: Vec<usize>,
+    /// Each row's place in `visible` (`u32::MAX`: not shown), by index into `data.rows`: what's
+    /// selected and shown found without a pass over every shown row ([`targets`]).
+    shown_at: Vec<u32>,
     pub sort: (Column, bool),
     /// Collections folded in the sidebar, by path.
     pub folded: HashSet<String>,
@@ -274,6 +277,7 @@ impl State {
             search: TextEdit::new(""),
             table,
             visible: Vec::new(),
+            shown_at: Vec::new(),
             sort,
             folded: HashSet::new(),
             field: None,
@@ -368,6 +372,7 @@ impl State {
     fn refilter(&mut self) {
         let Some(d) = &self.data else {
             self.visible.clear();
+            self.shown_at.clear();
             return;
         };
         let t0 = rune::time::now();
@@ -381,6 +386,11 @@ impl State {
         // row, none when nothing is (a linear search per row was 548 ms after Delete on 5,000).
         let gone = (!self.trash.is_empty()).then_some(&self.trash);
         self.visible = d.sorted.iter().copied().filter(|&i| filter.as_ref().is_none_or(|f| f.matches(&d.lib.items[i])) && reader_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir))).collect();
+        self.shown_at.clear();
+        self.shown_at.resize(d.rows.len(), u32::MAX);
+        for (at, &i) in self.visible.iter().enumerate() {
+            self.shown_at[i] = at as u32;
+        }
         self.trash.recount(d, self.data_rev);
         if self.trace {
             eprintln!("trace: library filtered {} of {} in {:.2} ms", self.visible.len(), d.rows.len(), t0.elapsed().as_secs_f64() * 1000.0);
@@ -495,6 +505,7 @@ fn stale(s: &mut App, tx: &mut Tx) -> bool {
     }
     st.data = None;
     st.visible.clear();
+    st.shown_at.clear();
     true
 }
 
@@ -711,11 +722,20 @@ pub fn add_command(s: &mut App, tx: &mut Tx) {
 pub fn targets(s: &App) -> Vec<&Item> {
     let st = &s.library;
     let Some(d) = &st.data else { return Vec::new() };
-    let picked: Vec<&Item> = st.visible.iter().filter(|&&i| st.table.is_selected(&d.ids[i])).map(|&i| &d.lib.items[i]).collect();
+    let shown = |i: &usize| st.shown_at.get(*i).is_some_and(|&at| at != u32::MAX);
+    // Few selected (the usual one or two): looked up by id and put in the table's order, instead
+    // of asking about every shown row (0.45 ms a cursor move on 5,000 rows).
+    let picked: Vec<&Item> = if st.table.selected_len() * 4 < st.visible.len() {
+        let mut at: Vec<usize> = st.table.selected().filter_map(|id| d.by_id.get(id).copied()).filter(shown).collect();
+        at.sort_unstable_by_key(|&i| st.shown_at[i]);
+        at.into_iter().map(|i| &d.lib.items[i]).collect()
+    } else {
+        st.visible.iter().filter(|&&i| st.table.is_selected(&d.ids[i])).map(|&i| &d.lib.items[i]).collect()
+    };
     if !picked.is_empty() {
         return picked;
     }
-    st.selected().filter(|i| st.visible.contains(i)).map(|i| &d.lib.items[i]).into_iter().collect()
+    st.selected().filter(shown).map(|i| &d.lib.items[i]).into_iter().collect()
 }
 
 /// Mark the selected items read, or unread once they all are (the details pane, the row's menu).
