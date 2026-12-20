@@ -260,17 +260,9 @@ impl Drop for Cleanup {
 
 /// A PDF's header in its first kilobyte (where readers accept it).
 pub fn looks_like_pdf(path: &Path) -> bool {
-    let mut b = [0u8; 1024];
-    let Ok(mut f) = std::fs::File::open(path) else { return false };
-    let mut n = 0;
-    while n < b.len() {
-        match f.read(&mut b[n..]) {
-            Ok(0) => break,
-            Ok(k) => n += k,
-            Err(_) => return false,
-        }
-    }
-    b[..n].windows(5).any(|w| w == b"%PDF-")
+    let mut head = Vec::with_capacity(1024);
+    // `read_to_end` reads on after a short read and an interrupted one.
+    std::fs::File::open(path).and_then(|f| f.take(1024).read_to_end(&mut head)).is_ok() && head.windows(5).any(|w| w == b"%PDF-")
 }
 
 /// Copy `src` to a new file `dst`, hashing what was copied: one pass over the bytes.
