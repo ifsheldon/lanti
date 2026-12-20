@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.1093" timestamp="2017-08-24 01:08:41">
+    <crossref>
+      <journal>
+        <journal_metadata language="en">
+          <full_title>Progress of Theoretical Physics</full_title>
+          <abbrev_title>Progress of Theoretical Physics</abbrev_title>
+          <issn media_type="print">0033-068X</issn>
+          <issn media_type="electronic">1347-4081</issn>
+        </journal_metadata>
+        <journal_issue>
+          <publication_date media_type="print">
+            <month>05</month>
+            <day>01</day>
+            <year>1999</year>
+          </publication_date>
+          <journal_volume>
+            <volume>101</volume>
+          </journal_volume>
+          <issue>5</issue>
+        </journal_issue>
+        <journal_article publication_type="full_text">
+          <titles>
+            <title>String Junctions and Their Duals in Heterotic String Theory</title>
+          </titles>
+          <contributors>
+            <person_name sequence="first" contributor_role="author">
+              <given_name>Y.</given_name>
+              <surname>Imamura</surname>
+            </person_name>
+          </contributors>
+          <publication_date media_type="print">
+            <month>05</month>
+            <day>01</day>
+            <year>1999</year>
+          </publication_date>
+          <pages>
+            <first_page>1155</first_page>
+            <last_page>1164</last_page>
+          </pages>
+          <publisher_item>
+            <item_number item_number_type="sequence-number">PTP.101.1155</item_number>
+          </publisher_item>
+          <doi_data>
+            <doi>10.1143/PTP.101.1155</doi>
+            <timestamp>20130823200144</timestamp>
+            <resource>https://academic.oup.com/ptp/article-lookup/doi/10.1143/PTP.101.1155</resource>
+            <collection property="crawler-based">
+              <item crawler="iParadigms">
+                <resource>http://academic.oup.com/ptp/article-pdf/101/5/1155/5156394/101-5-1155.pdf</resource>
+              </item>
+            </collection>
+          </doi_data>
+          <citation_list>
+            <citation key="1_45668252">
+              <journal_title>NUCL PHYS</journal_title>
+              <volume>B518</volume>
+              <first_page>151</first_page>
+              <cYear>1998</cYear>
+            </citation>
+            <citation key="7_44841674">
+              <journal_title>NUCL PHYS</journal_title>
+              <volume>B475</volume>
+              <first_page>562</first_page>
+              <cYear>1996</cYear>
+            </citation>
+            <citation key="8_45668253">
+              <journal_title>NUCL PHYS</journal_title>
+              <volume>B534</volume>
+              <first_page>261</first_page>
+              <cYear>1998</cYear>
+            </citation>
+            <citation key="9_45668254">
+              <journal_title>NUCL PHYS</journal_title>
+              <volume>B531</volume>
+              <first_page>345</first_page>
+              <cYear>1998</cYear>
+            </citation>
+          </citation_list>
+        </journal_article>
+      </journal>
+    </crossref>
+  </doi_record>
+</doi_records>

@@ -44,6 +44,22 @@ pub fn post_json(url: &str, body: &[u8], max_reply: u64) -> Result<(u16, String)
     Ok((status, text))
 }
 
+/// The resolver's requests: GET with an `Accept` header, redirects followed (doi.org sends each
+/// DOI on to its agency), `https` only, the reply's text up to 5 MiB (a record is a few
+/// kilobytes; Crossref's with a long reference list some tens).
+pub struct HttpFetch;
+
+const MAX_RECORD: u64 = 5 << 20;
+
+impl super::lookup::Fetch for HttpFetch {
+    fn get(&self, url: &str, accept: &str, timeout: Duration) -> Result<super::lookup::Reply, NetError> {
+        let mut r = agent(timeout, true).get(url).header("Accept", accept).call().map_err(net_error)?;
+        let status = r.status().as_u16();
+        let body = r.body_mut().with_config().limit(MAX_RECORD).lossy_utf8(true).read_to_string().map_err(net_error)?;
+        Ok(super::lookup::Reply { status, body })
+    }
+}
+
 /// The real downloader.
 pub struct HttpDownloader;
 

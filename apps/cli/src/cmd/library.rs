@@ -157,6 +157,9 @@ pub enum DiagCommand {
         #[arg(long)]
         file_name: Option<String>,
     },
+    /// Ask the resolver for an identifier: the BibTeX as it came and in the canonical form
+    /// (`doi`, `arxiv` or `isbn`, then the identifier; arXiv's own DOIs stay DOIs here).
+    Resolve { kind: String, id: String },
     /// Read an item's files and write them back through the library: which come out different.
     Roundtrip {
         dir: PathBuf,
@@ -844,6 +847,25 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 return print_json(&serde_json::json!({"schema": schema("lib-diag-key"), "key": k, "base": base}));
             }
             line(k)
+        }
+        DiagCommand::Resolve { kind, id } => {
+            use reader_library::ids::{self, Identifier};
+            let parsed = match kind.as_str() {
+                "doi" => ids::parse_doi(id).map(Identifier::Doi),
+                "arxiv" => ids::parse_arxiv(id).map(Identifier::Arxiv),
+                "isbn" => ids::parse_isbn(id).map(Identifier::Isbn),
+                _ => return Err(Fail::usage(format!("{kind}: not doi, arxiv or isbn"))),
+            };
+            let parsed = parsed.ok_or_else(|| Fail::usage(format!("not a {kind}: {id}")))?;
+            let net = reader_library::net::Net::from_env();
+            let r = net.resolver.resolve(&parsed).map_err(|e| Fail::new(e.kind.code(), if e.kind == reader_library::net::NetErrorKind::NotFound { 1 } else { 7 }, e.message))?;
+            let mut e = Entry::parse_one(&r.bibtex).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
+            e.key = "key".into();
+            let canonical = e.to_canonical();
+            if g.json {
+                return print_json(&serde_json::json!({"schema": schema("lib-diag-resolve"), "bibtex": r.bibtex, "canonical": canonical}));
+            }
+            line(canonical.trim_end())
         }
         DiagCommand::Roundtrip { dir, write } => {
             let mut results = Vec::new();

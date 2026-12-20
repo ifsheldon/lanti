@@ -9,6 +9,7 @@
 //! - otherwise every call fails as `unavailable`.
 
 pub mod fake;
+pub mod lookup;
 pub mod zotero;
 
 #[cfg(feature = "net")]
@@ -204,10 +205,8 @@ pub fn latex_text(s: &str) -> String {
 /// What the resolver gave for an identifier.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Resolved {
-    /// One BibTeX entry, as the backend wrote it (its key is not used).
+    /// One BibTeX entry, as the resolver wrote it (its key is not used).
     pub bibtex: String,
-    /// Zotero's item JSON, when the implementation gives it.
-    pub item: Option<serde_json::Value>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

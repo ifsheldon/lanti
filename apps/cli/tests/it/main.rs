@@ -20,6 +20,7 @@ mod js;
 mod library;
 mod library_annotate;
 mod library_ingest;
+mod library_lookup;
 mod media;
 mod policy;
 mod scan;

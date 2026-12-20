@@ -1,0 +1,320 @@
+//! An item to one BibTeX entry, as Zotero's BibTeX export writes it with UTF-8 output, no
+//! notes, no files and full journal names (the options our lookups always used).
+//!
+//! A port of the export half of Zotero's "BibTeX" translator (`BibTeX.js`), "Copyright (C)
+//! 2019 CHNM, Simon Kornblith, Richard Karnesky and Emiliano heyns". Licensed under the GNU Affero
+//! General Public License, version 3 or later. The citation key it makes is kept only as a
+//! placeholder: ingest gives every item its own (spec 4.1).
+
+use super::item::{Item, primary_creator, str_to_date};
+use regex::Regex;
+use std::sync::OnceLock;
+use unicode_normalization::UnicodeNormalization;
+
+const TYPES: &[(&str, &str)] = &[
+    ("book", "book"),
+    ("bookSection", "incollection"),
+    ("journalArticle", "article"),
+    ("magazineArticle", "article"),
+    ("newspaperArticle", "article"),
+    ("thesis", "phdthesis"),
+    ("letter", "misc"),
+    ("manuscript", "unpublished"),
+    ("patent", "patent"),
+    ("interview", "misc"),
+    ("film", "misc"),
+    ("artwork", "misc"),
+    ("webpage", "misc"),
+    ("conferencePaper", "inproceedings"),
+    ("report", "techreport"),
+];
+
+/// BibTeX field → Zotero field, written in this order first.
+const FIELDS: &[(&str, &str)] = &[
+    ("address", "place"),
+    ("chapter", "section"),
+    ("edition", "edition"),
+    ("type", "type"),
+    ("series", "series"),
+    ("title", "title"),
+    ("volume", "volume"),
+    ("copyright", "rights"),
+    ("isbn", "ISBN"),
+    ("issn", "ISSN"),
+    ("shorttitle", "shortTitle"),
+    ("url", "url"),
+    ("doi", "DOI"),
+    ("abstract", "abstractNote"),
+    ("nationality", "country"),
+    ("language", "language"),
+    ("assignee", "assignee"),
+];
+
+/// Fields whose capitals are protected with braces.
+const CASE_PROTECTED: &[&str] = &["title", "type", "shorttitle", "booktitle", "series"];
+
+/// `Extra` lines that are identifiers BibTeX has fields for.
+const EXTRA_IDS: &[(&str, &str)] = &[("DOI", "doi"), ("LCCN", "lccn"), ("MR", "mrnumber"), ("Zbl", "zmnumber"), ("PMID", "pmid"), ("PMCID", "pmcid")];
+
+const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+fn re(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
+    cell.get_or_init(|| Regex::new(pat).expect("a valid pattern"))
+}
+
+/// `escapeSpecialCharacters`: LaTeX's special characters escaped; a brace gets an invisible
+/// partner (`\vphantom`) so it balances, and the partners are dropped again where the text's
+/// own braces already pair up.
+fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '|' => out.push_str("{\\textbar}"),
+            '<' => out.push_str("{\\textless}"),
+            '>' => out.push_str("{\\textgreater}"),
+            '~' => out.push_str("{\\textasciitilde}"),
+            '^' => out.push_str("{\\textasciicircum}"),
+            '\\' => out.push_str("{\\textbackslash}"),
+            '{' => out.push_str("\\{\\vphantom{\\}}"),
+            '}' => out.push_str("\\vphantom{\\{}\\}"),
+            '#' | '$' | '%' | '&' | '_' => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    if out.contains("\\vphantom") {
+        while let Some(s) = drop_vphantom_pair(&out) {
+            out = s;
+        }
+    }
+    out
+}
+
+/// One step of the translator's `vphantomRe` loop,
+/// `\\vphantom{\\}}((?:.(?!\\vphantom{\\}}))*)\\vphantom{\\{}`: the first opening partner from
+/// which a closing one can be reached without passing another opening one (greedy, so the last
+/// such closing one), both removed.
+fn drop_vphantom_pair(s: &str) -> Option<String> {
+    const OPEN: &str = "\\vphantom{\\}}";
+    const CLOSE: &str = "\\vphantom{\\{}";
+    let mut from = 0;
+    while let Some(p) = s[from..].find(OPEN).map(|i| i + from) {
+        let q = p + OPEN.len();
+        let mut best = None;
+        let mut i = q;
+        loop {
+            if s[i..].starts_with(CLOSE) {
+                best = Some(i);
+            }
+            let Some(c) = s[i..].chars().next() else { break };
+            if matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}') {
+                break;
+            }
+            let next = i + c.len_utf8();
+            if s[next..].starts_with(OPEN) {
+                break;
+            }
+            i = next;
+        }
+        if let Some(c) = best {
+            return Some(format!("{}{}{}", &s[..p], &s[q..c], &s[c + CLOSE.len()..]));
+        }
+        from = p + 1;
+    }
+    None
+}
+
+/// Braces around words with capitals, except a first word whose only capital is its first
+/// letter: `(.)\b([\p{L}\d]*\p{Lu}[\p{L}\d]*)|^([\p{L}\d]+\p{Lu}[\p{L}\d]*)` → `$1{$2$3}`, with
+/// JavaScript's ASCII-only `\b`.
+fn protect_caps(s: &str) -> String {
+    static R: OnceLock<Regex> = OnceLock::new();
+    re(&R, r"(.)(?-u:\b)([\p{L}\d]*\p{Lu}[\p{L}\d]*)|^([\p{L}\d]+\p{Lu}[\p{L}\d]*)").replace_all(s, "$1{$2$3}").into_owned()
+}
+
+/// `mapHTMLmarkup`: Zotero's rich-text tags (already escaped to `{\textless}i{\textgreater}`)
+/// as LaTeX.
+fn map_html(s: &str) -> String {
+    static I: OnceLock<Regex> = OnceLock::new();
+    static B: OnceLock<Regex> = OnceLock::new();
+    static SUP: OnceLock<Regex> = OnceLock::new();
+    static SUB: OnceLock<Regex> = OnceLock::new();
+    static SC1: OnceLock<Regex> = OnceLock::new();
+    static SC2: OnceLock<Regex> = OnceLock::new();
+    let s = re(&I, r"\{\\textless\}i\{\\textgreater\}(.+?)\{\\textless\}/i\{\\textgreater\}").replace_all(s, "\\textit{$1}");
+    let s = re(&B, r"\{\\textless\}b\{\\textgreater\}(.+?)\{\\textless\}/b\{\\textgreater\}").replace_all(&s, "\\textbf{$1}");
+    let s = re(&SUP, r"\{\\textless\}sup\{\\textgreater\}(.+?)\{\\textless\}/sup\{\\textgreater\}").replace_all(&s, "$$^{\\textrm{$1}}$$");
+    let s = re(&SUB, r"\{\\textless\}sub\{\\textgreater\}(.+?)\{\\textless\}/sub\{\\textgreater\}").replace_all(&s, "$$_{\\textrm{$1}}$$");
+    let s = re(&SC1, r#"\{\\textless\}span\sstyle="small-caps"\{\\textgreater\}(.+?)\{\\textless\}/span\{\\textgreater\}"#).replace_all(&s, "\\textsc{$1}");
+    re(&SC2, r"\{\\textless\}sc\{\\textgreater\}(.+?)\{\\textless\}/sc\{\\textgreater\}").replace_all(&s, "\\textsc{$1}").into_owned()
+}
+
+struct Out(String);
+
+impl Out {
+    /// `writeField`: `,\n\tname = {value}`, the value escaped (not a URL or DOI), capitals
+    /// protected where that applies, rich text mapped. A macro value (`jun`, names already
+    /// braced) is written as it is.
+    fn field(&mut self, name: &str, value: &str, macro_value: bool) {
+        if value.is_empty() {
+            return;
+        }
+        let mut v = value.to_string();
+        let verbatim = matches!(name, "url" | "doi" | "file" | "lccn");
+        if !macro_value && !verbatim {
+            v = escape(&v);
+            if CASE_PROTECTED.contains(&name) {
+                v = protect_caps(&v);
+            }
+        }
+        if !matches!(name, "url" | "doi" | "file") {
+            v = map_html(&v);
+        }
+        self.0.push_str(",\n\t");
+        self.0.push_str(name);
+        self.0.push_str(" = ");
+        if macro_value {
+            self.0.push_str(&v);
+        } else {
+            self.0.push('{');
+            self.0.push_str(&v);
+            self.0.push('}');
+        }
+    }
+}
+
+/// `parseExtraFields`: each line, and its `Field: value` split when it has one.
+fn extra_lines(extra: &str) -> Vec<(String, Option<(String, String)>)> {
+    extra
+        .split(['\r', '\n'])
+        .filter(|l| !l.is_empty())
+        .map(|raw| {
+            let line = raw.trim();
+            let kv = line.find(':').filter(|&i| line[..i].chars().count() > 1).map(|i| (line[..i].trim().to_string(), line[i + 1..].trim().to_string()));
+            (raw.to_string(), kv)
+        })
+        .collect()
+}
+
+/// The translator's citation key, `%a_%t_%y`: first creator's last name, first title word that
+/// isn't an article or a small preposition, year; folded to ASCII.
+fn cite_key(item: &Item) -> String {
+    static BANNED: OnceLock<Regex> = OnceLock::new();
+    let banned = re(&BANNED, r#"(?-u:\b)(a|an|the|some|from|on|in|to|of|do|with|der|die|das|ein|eine|einer|eines|einem|einen|un|une|la|le|l'|les|el|las|los|al|uno|una|unos|unas|de|des|del|d')(\s+|(?-u:\b))|(</?(i|b|sup|sub|sc|span style="small-caps"|span)>)"#);
+    let a = item.creators.first().and_then(|c| c.last.clone()).filter(|l| !l.is_empty()).map_or("noauthor".to_string(), |l| l.to_lowercase().replace(' ', "_").replace(',', ""));
+    let t = item.get("title").map_or("notitle".to_string(), |t| banned.replace_all(&t.to_lowercase(), "").split_whitespace().next().unwrap_or_default().to_string());
+    let y = item.get("date").and_then(|d| str_to_date(d).year).filter(|y| y.starts_with(|c: char| c.is_ascii_digit())).unwrap_or_else(|| "nodate".into());
+    let key = format!("{a}_{t}_{y}").to_lowercase();
+    let folded: String = key.nfd().filter(|c| !unicode_normalization::char::is_combining_mark(*c)).collect();
+    folded.chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "!$&*+-./:;<>?[]^_`|".contains(*c)).collect()
+}
+
+/// The entry, in Zotero's layout (`@type{key,` then a tab-indented field a line).
+pub fn bibtex(item: &Item) -> String {
+    let mut ty = TYPES.iter().find(|(z, _)| *z == item.item_type).map_or("misc", |(_, b)| b).to_string();
+    let mut thesis_type_cleared = false;
+    if ty == "phdthesis" {
+        static T: OnceLock<Regex> = OnceLock::new();
+        let t = item.legacy("type").map(|t| re(&T, r"[\s.]+|thesis|unpublished").replace_all(&t.to_lowercase(), "").into_owned());
+        if t.is_some_and(|t| ["master", "masters", "master's", "ms", "msc", "ma"].contains(&t.as_str())) {
+            ty = "mastersthesis".into();
+            thesis_type_cleared = true;
+        }
+    }
+    let mut out = Out(format!("@{ty}{{{}", cite_key(item)));
+    for (bib, zotero) in FIELDS {
+        if *zotero == "type" && thesis_type_cleared {
+            continue;
+        }
+        if let Some(v) = item.legacy(zotero) {
+            out.field(bib, v, false);
+        }
+    }
+    if let Some(v) = item.legacy("PMID") {
+        out.field("pmid", &format!("{{{v}}}"), true);
+    }
+    if let Some(v) = item.legacy("PMCID") {
+        out.field("pmcid", &format!("{{{v}}}"), true);
+    }
+    if let Some(n) = ["reportNumber", "issue", "seriesNumber", "patentNumber"].iter().find_map(|f| item.get(f)) {
+        out.field("number", n, false);
+    }
+    if let Some(p) = item.legacy("publicationTitle") {
+        let name = if matches!(item.item_type.as_str(), "bookSection" | "conferencePaper") { "booktitle" } else { "journal" };
+        out.field(name, p, false);
+    }
+    if let Some(p) = item.legacy("publisher") {
+        let name = match item.item_type.as_str() {
+            "thesis" => "school",
+            "report" => "institution",
+            _ => "publisher",
+        };
+        out.field(name, p, false);
+    }
+    if !item.creators.is_empty() {
+        let primary = primary_creator(&item.item_type);
+        let (mut author, mut editor, mut translator, mut collaborator) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for c in &item.creators {
+            let last = c.last.clone().unwrap_or_default();
+            let mut s = match c.first.as_deref().filter(|f| !f.is_empty()) {
+                Some(first) => {
+                    // A suffix after a comma (`Jr.`) goes before the first name.
+                    static SPLIT: OnceLock<Regex> = OnceLock::new();
+                    let mut parts: Vec<&str> = re(&SPLIT, r"\s*,!?\s*").split(first).collect();
+                    let head = parts.remove(0);
+                    parts.push(head);
+                    format!("{last}, {}", parts.join(", "))
+                }
+                None => last,
+            };
+            s = escape(&s);
+            if c.single {
+                s = format!("{{{s}}}");
+            } else {
+                static AND: OnceLock<Regex> = OnceLock::new();
+                s = re(&AND, r"(?i) (and) ").replace_all(&s, " {$1} ").into_owned();
+            }
+            match c.kind.as_str() {
+                "editor" | "seriesEditor" => editor.push(s),
+                "translator" => translator.push(s),
+                k if k == primary => author.push(s),
+                _ => collaborator.push(s),
+            }
+        }
+        for (name, list) in [("author", author), ("editor", editor), ("translator", translator), ("collaborator", collaborator)] {
+            if !list.is_empty() {
+                out.field(name, &format!("{{{}}}", list.join(" and ")), true);
+            }
+        }
+    }
+    if let Some(d) = item.get("date") {
+        let date = str_to_date(d);
+        if let Some(m) = date.month {
+            out.field("month", MONTHS[m as usize % 12], true);
+        }
+        if let Some(y) = date.year {
+            out.field("year", &y, false);
+        }
+    }
+    if let Some(extra) = item.get("extra") {
+        let mut rest = Vec::new();
+        for (raw, kv) in extra_lines(extra) {
+            match kv.as_ref().and_then(|(k, v)| EXTRA_IDS.iter().find(|(z, _)| z == k).map(|(_, b)| (*b, v))) {
+                Some((bib, v)) if !v.is_empty() => out.field(bib, &format!("{{{v}}}"), true),
+                _ => rest.push(raw),
+            }
+        }
+        out.field("note", &rest.join("\n"), false);
+    }
+    if !item.tags.is_empty() {
+        out.field("keywords", &item.tags.join(", "), false);
+    }
+    if let Some(p) = item.legacy("pages") {
+        static DASH: OnceLock<Regex> = OnceLock::new();
+        out.field("pages", &re(&DASH, r"[-\u{2012}-\u{2015}\u{2053}]+").replace_all(p, "--"), false);
+    }
+    out.0.push_str(",\n}\n");
+    out.0
+}

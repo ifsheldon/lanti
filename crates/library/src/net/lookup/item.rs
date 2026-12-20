@@ -1,0 +1,691 @@
+//! A Zotero item as the translators build it, the clean-up Zotero's translate framework applies
+//! when one is completed, and the utilities the translators call (`ZU.cleanAuthor`,
+//! `ZU.capitalizeName`, `ZU.cleanISBN`, `Zotero.Date.strToDate`...).
+//!
+//! Derived from Zotero's translate framework (`translate.js`: `Sandbox.Base._itemDone`,
+//! `Sandbox.Web._itemDone`, `Sandbox.Search._itemDone`, `_cleanTitle`), its utilities
+//! (`utilities.js`, `date.js`, `utilities_item.js`: `itemToAPIJSON`, `itemToLegacyExportFormat`)
+//! and `cachedTypes.js`. Copyright © 2009 Center for History and New Media, George Mason
+//! University, Fairfax, Virginia, USA; Copyright © 2021 Corporation for Digital Scholarship.
+//! Licensed under the GNU Affero General Public License, version 3 or later.
+
+use super::schema::ITEM_TYPES;
+use regex::Regex;
+use std::sync::OnceLock;
+
+/// One creator. `last` alone (or `single`) is a one-field name: an institution.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Creator {
+    pub first: Option<String>,
+    pub last: Option<String>,
+    pub kind: String,
+    /// Zotero's `fieldMode: 1`.
+    pub single: bool,
+}
+
+impl Creator {
+    pub fn person(first: Option<String>, last: Option<String>, kind: &str) -> Self {
+        Creator { first, last, kind: kind.into(), single: false }
+    }
+
+    pub fn institution(name: Option<String>, kind: &str) -> Self {
+        Creator { first: None, last: name, kind: kind.into(), single: true }
+    }
+}
+
+/// An item while a translator fills it: fields keep the order they were first set in, as a
+/// JavaScript object's keys do, because when two fields land on one (`institution` and
+/// `publisher` on a report) the first one set wins.
+#[derive(Clone, Debug, Default)]
+pub struct Item {
+    pub item_type: String,
+    fields: Vec<(String, String)>,
+    pub creators: Vec<Creator>,
+    pub tags: Vec<String>,
+}
+
+fn some(v: &str) -> Option<&str> {
+    (!v.is_empty()).then_some(v)
+}
+
+impl Item {
+    pub fn new(item_type: &str) -> Self {
+        Item { item_type: item_type.into(), ..Default::default() }
+    }
+
+    /// Set a field; `None` or empty clears it (the key keeps its place, as in JavaScript).
+    pub fn set(&mut self, field: &str, value: Option<impl Into<String>>) {
+        let v = value.map(Into::into).unwrap_or_default();
+        match self.fields.iter_mut().find(|(k, _)| k == field) {
+            Some(slot) => slot.1 = v,
+            None => self.fields.push((field.into(), v)),
+        }
+    }
+
+    pub fn get(&self, field: &str) -> Option<&str> {
+        self.fields.iter().find(|(k, _)| k == field).and_then(|(_, v)| some(v))
+    }
+
+    pub fn has(&self, field: &str) -> bool {
+        self.get(field).is_some()
+    }
+
+    pub fn fields(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.fields.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| (k.as_str(), v.as_str()))
+    }
+
+    fn map_fields(&mut self, f: impl Fn(&str, &str) -> String) {
+        for (k, v) in &mut self.fields {
+            *v = f(k, v);
+        }
+    }
+
+    /// `Sandbox.Base._itemDone`, run by every translator that completes an item, a child's
+    /// included: strings trimmed and empty fields dropped, the title cleaned, creators with no
+    /// name dropped.
+    pub fn base_done(&mut self) {
+        self.map_fields(|_, v| js_trim(v).to_string());
+        self.fields.retain(|(_, v)| !v.is_empty());
+        if let Some(t) = self.get("title").map(str::to_string) {
+            let clean = clean_title(&t, &self.item_type);
+            self.set("title", Some(clean.clone()));
+            if self.get("shortTitle") == Some(clean.as_str()) {
+                self.set("shortTitle", None::<String>);
+            }
+        }
+        self.creators.retain(|c| c.first.as_deref().is_some_and(|s| !s.is_empty()) || c.last.as_deref().is_some_and(|s| !s.is_empty()));
+    }
+
+    /// `Sandbox.Web._itemDone` for the translator at the top (the search one): a short title
+    /// cut at the first colon or question mark, ISBNs validated, made ISBN-13 and deduplicated,
+    /// overlong tags dropped. Then the base clean-up. Zotero also adds an access date for a URL;
+    /// we never keep one (spec 7: the same identifier gives the same bytes).
+    pub fn search_done(&mut self) {
+        if !self.has("shortTitle")
+            && field_valid("shortTitle", &self.item_type)
+            && let Some(title) = self.get("title")
+            && let Some(short) = short_title(title)
+        {
+            self.set("shortTitle", Some(short));
+        }
+        if let Some(isbn) = self.get("ISBN") {
+            let joined = isbn_list(isbn).join(" ");
+            self.set("ISBN", Some(joined));
+        }
+        self.tags.retain(|t| t.encode_utf16().count() <= 255);
+        self.base_done();
+    }
+
+    /// `itemToAPIJSON`: only the fields the item type has, a base field (`publisher`) stored
+    /// under the type's own name for it (`university`) unless that is set already, one-field
+    /// creators for those without a first name, unknown creator types as authors.
+    pub fn to_api(&self) -> Item {
+        let ty = item_type(&self.item_type).map_or("webpage", |t| t.0);
+        let mut out = Item::new(ty);
+        for (field, val) in self.fields() {
+            if !is_field(field) {
+                continue;
+            }
+            if let Some(specific) = specific_for_base(ty, field) {
+                if specific != field && !out.has(specific) {
+                    out.set(specific, Some(val));
+                }
+                continue;
+            }
+            if field_valid(field, ty) {
+                out.set(field, Some(val));
+            }
+        }
+        for c in &self.creators {
+            let first = c.first.clone().filter(|s| !s.is_empty());
+            let last = c.last.clone().filter(|s| !s.is_empty());
+            if first.is_none() && last.is_none() {
+                continue;
+            }
+            let kind = if is_creator_type(&c.kind) { c.kind.clone() } else { "author".into() };
+            out.creators.push(if first.is_none() || c.single { Creator { first: None, last: c.last.clone(), kind, single: true } } else { Creator { first, last: c.last.clone(), kind, single: false } });
+        }
+        out.tags = self.tags.iter().filter(|t| !t.is_empty()).cloned().collect();
+        out
+    }
+
+    /// A field as an export translator reads an item in Zotero's legacy export form: by its own
+    /// name, or by the base name it stands for (`publisher` for a thesis's `university`).
+    pub fn legacy(&self, name: &str) -> Option<&str> {
+        self.get(name).or_else(|| specific_for_base(&self.item_type, name).and_then(|s| self.get(s)))
+    }
+}
+
+/// JavaScript's `String.prototype.trim`: Unicode white space and line terminators, and U+FEFF.
+pub fn js_trim(s: &str) -> &str {
+    s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+}
+
+/// `Zotero.Translate._cleanTitle`.
+fn clean_title(title: &str, item_type: &str) -> String {
+    if item_type == "book" || item_type == "bookSection" {
+        static R: OnceLock<Regex> = OnceLock::new();
+        let r = R.get_or_init(|| Regex::new(r"(?i)\s*:\s*a novel\s*$").expect("pattern"));
+        return r.replace(title, "").into_owned();
+    }
+    title.to_string()
+}
+
+/// The short title `Sandbox.Web._itemDone` makes: up to the first colon, then up to and with the
+/// first question mark that isn't last; unclosed rich-text tags closed. `None` when neither cut.
+fn short_title(title: &str) -> Option<String> {
+    let mut t = title.to_string();
+    let mut cut = false;
+    if let Some(i) = t.find(':') {
+        t.truncate(i);
+        cut = true;
+    }
+    if let Some(i) = t.find('?')
+        && i + 1 != t.len()
+    {
+        t.truncate(i + 1);
+        cut = true;
+    }
+    if !cut {
+        return None;
+    }
+    const PAIRS: &[(&str, &str)] = &[("<i>", "</i>"), ("<b>", "</b>"), ("<sub>", "</sub>"), ("<sup>", "</sup>"), ("<span style=\"font-variant:small-caps;\">", "</span>"), ("<span class=\"nocase\">", "</span>")];
+    let mut stack: Vec<&str> = Vec::new();
+    let mut rest = t.as_str();
+    while let Some(a) = rest.find('<') {
+        let Some(b) = rest[a..].find('>') else { break };
+        let token = &rest[a..a + b + 1];
+        if let Some((_, close)) = PAIRS.iter().find(|(open, _)| *open == token) {
+            stack.push(close);
+        } else if stack.last() == Some(&token) {
+            stack.pop();
+        }
+        rest = &rest[a + b + 1..];
+    }
+    while let Some(close) = stack.pop() {
+        t.push_str(close);
+    }
+    Some(t)
+}
+
+fn is_dash(c: char) -> bool {
+    matches!(c, '-' | '\u{AD}' | '\u{2010}'..='\u{2015}' | '\u{2043}' | '\u{2212}')
+}
+
+fn is_ascii_word(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// The ISBNs in a string, each valid one as ISBN-13, without repeats: the clean-up in
+/// `Sandbox.Web._itemDone`. Its pattern, `\b(?:97[89][\s-]*)?(?:\d[\s-]*){9}[\dx](?![-])\b`
+/// with any dash for `-`, is matched by hand: an invalid match moves the search on by one
+/// character, a valid one past itself.
+fn isbn_list(s: &str) -> Vec<String> {
+    let chars: Vec<char> = s.chars().collect();
+    let sep = |c: char| c.is_whitespace() || is_dash(c);
+    // The end of a match starting at `i`, the 978/979 prefix taken first as the pattern does.
+    let match_at = |i: usize| -> Option<usize> {
+        let body = |mut j: usize| -> Option<usize> {
+            for _ in 0..9 {
+                if !chars.get(j)?.is_ascii_digit() {
+                    return None;
+                }
+                j += 1;
+                while chars.get(j).is_some_and(|&c| sep(c)) {
+                    j += 1;
+                }
+            }
+            let c = *chars.get(j)?;
+            if !(c.is_ascii_digit() || c == 'x' || c == 'X') {
+                return None;
+            }
+            j += 1;
+            if chars.get(j).is_some_and(|&c| is_dash(c)) || chars.get(j).is_some_and(|&c| is_ascii_word(c)) {
+                return None;
+            }
+            Some(j)
+        };
+        if chars.get(i) == Some(&'9') && chars.get(i + 1) == Some(&'7') && matches!(chars.get(i + 2), Some('8' | '9')) {
+            let mut j = i + 3;
+            while chars.get(j).is_some_and(|&c| sep(c)) {
+                j += 1;
+            }
+            if let Some(e) = body(j) {
+                return Some(e);
+            }
+        }
+        body(i)
+    };
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let boundary = i == 0 || !is_ascii_word(chars[i - 1]);
+        if boundary && let Some(e) = match_at(i) {
+            let m: String = chars[i..e].iter().collect();
+            if let Some(valid) = clean_isbn(&m, false) {
+                let isbn13 = to_isbn13(&valid);
+                if !out.contains(&isbn13) {
+                    out.push(isbn13);
+                }
+                i = e;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// `ZU.cleanISBN`: the first ISBN-10 or ISBN-13 in the string (dashes ignored) whose check digit
+/// is right, or with `dont_validate` the first that looks like one.
+pub fn clean_isbn(s: &str, dont_validate: bool) -> Option<String> {
+    let s: Vec<char> = s.to_uppercase().chars().filter(|&c| !is_dash(c)).collect();
+    let at = |i: usize| -> Option<(String, usize)> {
+        // `97[89]\s*(?:\d\s*){9}\d` or `(?:\d\s*){9}[\dX]`, each between word boundaries.
+        let digits = |mut j: usize, n: usize, last_x: bool| -> Option<(String, usize)> {
+            let mut d = String::new();
+            for k in 0..n {
+                let c = *s.get(j)?;
+                let ok = c.is_ascii_digit() || (last_x && k == n - 1 && c == 'X');
+                if !ok {
+                    return None;
+                }
+                d.push(c);
+                j += 1;
+                if k + 1 < n {
+                    while s.get(j).is_some_and(|c| c.is_whitespace()) {
+                        j += 1;
+                    }
+                }
+            }
+            (s.get(j).is_none_or(|&c| !is_ascii_word(c))).then_some((d, j))
+        };
+        if s.get(i) == Some(&'9') && s.get(i + 1) == Some(&'7') && matches!(s.get(i + 2), Some('8' | '9')) {
+            let mut j = i + 3;
+            while s.get(j).is_some_and(|c| c.is_whitespace()) {
+                j += 1;
+            }
+            if let Some((d, e)) = digits(j, 10, false) {
+                return Some((format!("{}{d}", s[i..i + 3].iter().collect::<String>()), e));
+            }
+        }
+        digits(i, 10, true)
+    };
+    let mut i = 0;
+    while i < s.len() {
+        if (i == 0 || !is_ascii_word(s[i - 1]))
+            && let Some((isbn, _)) = at(i)
+            && (dont_validate || isbn_valid(&isbn))
+        {
+            return Some(isbn);
+        }
+        i += 1;
+    }
+    None
+}
+
+fn isbn_valid(isbn: &str) -> bool {
+    let d: Vec<u32> = isbn.chars().map(|c| if c == 'X' { 10 } else { c.to_digit(10).unwrap_or(0) }).collect();
+    match d.len() {
+        10 => d.iter().enumerate().map(|(i, &x)| x * (10 - i as u32)).sum::<u32>() % 11 == 0,
+        13 => d.iter().enumerate().map(|(i, &x)| x * if i % 2 == 1 { 3 } else { 1 }).sum::<u32>() % 10 == 0,
+        _ => false,
+    }
+}
+
+/// `ZU.toISBN13`.
+pub fn to_isbn13(isbn: &str) -> String {
+    let isbn = clean_isbn(isbn, true).unwrap_or_else(|| isbn.to_string());
+    let body = if isbn.len() == 13 { isbn[..12].to_string() } else { format!("978{}", &isbn[..9.min(isbn.len())]) };
+    let sum: u32 = body.chars().enumerate().map(|(i, c)| c.to_digit(10).unwrap_or(0) * if i % 2 == 1 { 3 } else { 1 }).sum();
+    format!("{body}{}", (10 - sum % 10) % 10)
+}
+
+/// `ZU.trimInternal`: white space runs as one space, the ends trimmed.
+pub fn trim_internal(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for w in s.split(|c: char| c.is_whitespace() || c == '\u{feff}').filter(|w| !w.is_empty()) {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(w);
+    }
+    out
+}
+
+/// `ZU.capitalizeName`: a part of a name written all in capitals or all in lowercase gets a
+/// capital at its start and after any non-letter (`O'NEAL` → `O'Neal`, `van` → `Van`); mixed
+/// case is left alone.
+pub fn capitalize_name(s: &str) -> String {
+    s.split(' ')
+        .map(|part| {
+            if part.to_uppercase() != part && part.to_lowercase() != part {
+                return part.to_string();
+            }
+            let mut out = String::new();
+            let mut prev_letter = false;
+            for c in part.to_lowercase().chars() {
+                if c.is_alphabetic() && !prev_letter {
+                    out.extend(c.to_uppercase());
+                } else {
+                    out.push(c);
+                }
+                prev_letter = c.is_alphabetic();
+            }
+            out
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn trim_end_matching(s: &str, f: impl Fn(char) -> bool) -> &str {
+    s.trim_end_matches(f)
+}
+
+/// `ZU.cleanAuthor`: punctuation trimmed, split into first and last name (at the comma with
+/// `use_comma`, else before the last word that starts with a letter), initials given periods.
+pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
+    let junk = |c: char| c.is_whitespace() || matches!(c, '\u{a0}' | '.' | ',' | '/' | '[' | ']' | ':');
+    let a = trim_end_matching(author.trim_start_matches(junk), junk);
+    // Only the first run of white space becomes one space, as in Zotero.
+    let a = replace_first_ws_run(a);
+    let caps = |c: char| c.is_ascii_uppercase() || ('\u{400}'..='\u{42f}').contains(&c);
+    let (mut first, last): (Option<String>, String) = if use_comma {
+        let a = add_space_after_first_period(&a);
+        let mut parts = split_comma(&a);
+        if parts.len() > 1 {
+            let last = parts.remove(0);
+            (Some(parts.remove(0)), last)
+        } else {
+            (None, a)
+        }
+    } else {
+        let chars: Vec<char> = a.chars().collect();
+        let mut space = chars.len() as isize;
+        // `lastIndexOf(" ", space - 1)` until the last name starts with a letter (an empty one
+        // counts: JavaScript tests the string "undefined").
+        loop {
+            space = chars[..space.max(0) as usize].iter().rposition(|&c| c == ' ').map_or(-1, |p| p as isize);
+            let last: String = chars[(space + 1) as usize..].iter().collect();
+            let first: String = chars[..space.max(0) as usize].iter().collect();
+            if last.chars().next().is_none_or(char::is_alphabetic) || space <= 0 {
+                break (Some(first), last);
+            }
+        }
+    };
+    if let Some(f) = &first
+        && !f.is_empty()
+        && f.chars().all(caps)
+        && f.chars().count() < 4
+        && (f.chars().count() == 1 || last.to_uppercase() != last)
+    {
+        first = Some(f.chars().map(|c| format!("{c}.")).collect::<Vec<_>>().join(" "));
+    }
+    if let Some(f) = first.as_deref().filter(|f| !f.is_empty()) {
+        let names = trim_end_matching(f.trim_start_matches(|c: char| c.is_whitespace() || c == '.'), |c: char| c.is_whitespace() || c == ',');
+        let names = match names.char_indices().find(|&(_, c)| is_dash(c) || c == '\u{2e3a}' || c == '\u{2e3b}') {
+            Some((i, c)) => format!("{}-{}", names[..i].trim_end(), names[i + c.len_utf8()..].trim_start()),
+            None => names.to_string(),
+        };
+        let initial = |p: &str| {
+            let p = p.strip_prefix('-').unwrap_or(p);
+            let mut it = p.chars();
+            it.next().is_some_and(caps) && it.next().is_none()
+        };
+        let mut out = String::new();
+        for p in split_names(&names) {
+            out.push_str(&p);
+            if initial(&p) {
+                out.push('.');
+            }
+            out.push(' ');
+        }
+        first = Some(out.replace(" -", "-").trim().to_string());
+    }
+    Creator { first, last: Some(last), kind: kind.into(), single: false }
+}
+
+fn replace_first_ws_run(s: &str) -> String {
+    let ws = |c: char| c.is_whitespace() || c == '\u{a0}';
+    match s.find(ws) {
+        Some(i) => {
+            let rest = &s[i..];
+            let end = rest.find(|c: char| !ws(c)).unwrap_or(rest.len());
+            format!("{} {}", &s[..i], &rest[end..])
+        }
+        None => s.to_string(),
+    }
+}
+
+/// `author.replace(/\.([^ ])/, ". $1")`: the first period followed by something else than a space.
+fn add_space_after_first_period(s: &str) -> String {
+    let b: Vec<char> = s.chars().collect();
+    for i in 0..b.len().saturating_sub(1) {
+        if b[i] == '.' && b[i + 1] != ' ' {
+            let mut out: String = b[..=i].iter().collect();
+            out.push(' ');
+            out.extend(&b[i + 1..]);
+            return out;
+        }
+    }
+    s.to_string()
+}
+
+/// `split(/[,،] ?/)`.
+fn split_comma(s: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        if c == ',' || c == '،' {
+            if it.peek() == Some(&' ') {
+                it.next();
+            }
+            out.push(String::new());
+        } else if let Some(last) = out.last_mut() {
+            last.push(c);
+        }
+    }
+    out
+}
+
+/// `split(/(?:[\s\.]+|(?=-))/)` with JavaScript's rules for an empty match.
+fn split_names(s: &str) -> Vec<String> {
+    let chars: Vec<char> = s.chars().collect();
+    let sep = |c: char| c.is_whitespace() || c == '.';
+    let mut out = Vec::new();
+    let (mut p, mut q) = (0, 0);
+    while q < chars.len() {
+        let e = if sep(chars[q]) {
+            let mut e = q;
+            while e < chars.len() && sep(chars[e]) {
+                e += 1;
+            }
+            Some(e)
+        } else if chars[q] == '-' {
+            Some(q)
+        } else {
+            None
+        };
+        match e {
+            Some(e) if e != p => {
+                out.push(chars[p..q].iter().collect());
+                p = e;
+                q = p;
+            }
+            _ => q += 1,
+        }
+    }
+    out.push(chars[p..].iter().collect());
+    out
+}
+
+/// What `Zotero.Date.strToDate` reads from a date: the year and the month (0-based), in the
+/// en-US locale the framework runs in. Only these two are used (BibTeX's `year` and `month`, an
+/// ISO date for a preprint).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Date {
+    pub year: Option<String>,
+    pub month: Option<u32>,
+    pub day: Option<u32>,
+}
+
+const MONTHS: [&str; 24] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+/// `Zotero.Date.strToDate`: first a numeric `y-m-d`, `m/y` or `m/d/y` reading of the whole string;
+/// failing that a year, an English month name and a day found anywhere in it.
+pub fn str_to_date(s: &str) -> Date {
+    static SLASH: OnceLock<Regex> = OnceLock::new();
+    static YEAR: OnceLock<Regex> = OnceLock::new();
+    static MONTH: OnceLock<Regex> = OnceLock::new();
+    static DAY: OnceLock<Regex> = OnceLock::new();
+    let slash = SLASH.get_or_init(|| Regex::new(r"^(.*?)(?-u:\b)([0-9]{1,4})(?:([\-/.年])([0-9]{1,2}))?(?:([\-/.月])([0-9]{1,4}))?((?:(?-u:\b)|[^0-9]).*?)$").expect("pattern"));
+    let year_re = YEAR.get_or_init(|| Regex::new(r"(?i)^(.*?)(?-u:\b)((?:circa |around |about |c\.? ?)?[0-9]{1,4}(?: ?B\.? ?C\.?(?: ?E\.?)?| ?C\.? ?E\.?| ?A\.? ?D\.?)|[0-9]{3,4})(?-u:\b)(.*?)$").expect("pattern"));
+    let month_re = MONTH.get_or_init(|| Regex::new(&format!(r"(?i)(.*)(?:^|[^\p{{L}}])({})[^ ]*(?: (.*)$|$)", MONTHS.join("|"))).expect("pattern"));
+    let day_re = DAY.get_or_init(|| Regex::new(r"(?i)(?-u:\b)([0-9]{1,2})(?-u:\b)(.*)").expect("pattern"));
+    let s = trim_internal(s);
+    let mut date = Date::default();
+    if s.is_empty() {
+        return date;
+    }
+    let mut parts: Vec<String> = Vec::new();
+    let m = slash.captures(&s);
+    let g = |m: &regex::Captures, i: usize| m.get(i).map(|x| x.as_str().to_string());
+    let sane = m.as_ref().is_some_and(|m| {
+        let (s3, s5) = (g(m, 3), g(m, 5));
+        let seps = s5.is_none() || s3.is_none() || s3 == s5 || (s3.as_deref() == Some("年") && s5.as_deref() == Some("月"));
+        let all = m.get(2).is_some() && m.get(4).is_some() && m.get(6).is_some();
+        let whole = g(m, 1).unwrap_or_default().is_empty() && g(m, 7).unwrap_or_default().is_empty();
+        seps && (all || whole)
+    });
+    if let (Some(m), true) = (m.as_ref(), sane) {
+        let (m2, m3, m4, m6) = (g(m, 2).unwrap_or_default(), g(m, 3), g(m, 4), g(m, 6));
+        let (year, month, day);
+        if m2.len() == 3 || m2.len() == 4 || m3.as_deref() == Some("年") {
+            (year, month, day) = (Some(m2.clone()), m4.clone(), m6.clone());
+        } else if m4.is_none() && m6.is_some() {
+            (year, month, day) = (m6.clone(), Some(m2.clone()), None);
+        } else {
+            // en-US: month first.
+            (year, month, day) = (m6.clone(), Some(m2.clone()), m4.clone());
+        }
+        let long_year = year.as_ref().is_some_and(|y| y.len() > 2);
+        let mut y: Option<i64> = year.as_ref().and_then(|y| y.parse().ok()).filter(|&y| y != 0);
+        let mut d: Option<u32> = day.as_ref().and_then(|d| d.parse().ok()).filter(|&d| d != 0);
+        let mut mo: Option<u32> = month.as_ref().and_then(|x| x.parse().ok()).filter(|&x| x != 0);
+        if let Some(x) = mo
+            && x > 12
+        {
+            (mo, d) = (d, Some(x));
+        }
+        if mo.is_none_or(|x| x <= 12) && d.is_none_or(|x| x <= 31) {
+            if let Some(yy) = y
+                && yy < 100
+                && !long_year
+            {
+                // Two-digit years: this century up to this year, the last one after.
+                let now = crate::time::now_utc();
+                let this: i64 = now.get(..4).and_then(|s| s.parse().ok()).unwrap_or(2026);
+                let two = this % 100;
+                let century = this - two;
+                y = Some(if yy <= two { century + yy } else { century - 100 + yy });
+            }
+            date.year = y.map(|y| y.to_string());
+            date.month = mo.map(|x| x - 1);
+            date.day = d;
+            parts.push(g(m, 1).unwrap_or_default());
+            parts.push(g(m, 7).unwrap_or_default());
+        } else {
+            parts.push(s.clone());
+        }
+    } else {
+        parts.push(s.clone());
+    }
+    if date.year.is_none() {
+        for i in 0..parts.len() {
+            if let Some(m) = year_re.captures(&parts[i]) {
+                date.year = g(&m, 2);
+                let (a, b) = (g(&m, 1).unwrap_or_default(), g(&m, 3).unwrap_or_default());
+                parts.splice(i..=i, [a, b]);
+                break;
+            }
+        }
+    }
+    if date.month.is_none() {
+        for i in 0..parts.len() {
+            if let Some(m) = month_re.captures(&parts[i]) {
+                let name = g(&m, 2).unwrap_or_default().to_lowercase();
+                date.month = MONTHS.iter().position(|x| *x == name).map(|p| p as u32 % 12);
+                let (a, b) = (g(&m, 1).unwrap_or_default(), g(&m, 3).unwrap_or_default());
+                parts.splice(i..=i, [a, b]);
+                break;
+            }
+        }
+    }
+    if date.day.is_none() {
+        for p in &parts {
+            if let Some(m) = day_re.captures(p)
+                && let Some(d) = g(&m, 1).and_then(|d| d.parse::<u32>().ok())
+                && d <= 31
+            {
+                date.day = Some(d);
+                break;
+            }
+        }
+    }
+    date
+}
+
+/// `Zotero.Date.strToISO`: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; `None` without a year.
+pub fn str_to_iso(s: &str) -> Option<String> {
+    let d = str_to_date(s);
+    let y = d.year?;
+    let mut out = format!("{y:0>4}");
+    if let Some(m) = d.month {
+        out.push_str(&format!("-{:02}", m + 1));
+        if let Some(day) = d.day {
+            out.push_str(&format!("-{day:02}"));
+        }
+    }
+    Some(out)
+}
+
+// The schema's tables, looked up.
+
+pub fn item_type(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
+    ITEM_TYPES.iter().find(|t| t.0 == name)
+}
+
+fn type_fields(ty: &str) -> impl Iterator<Item = (&'static str, Option<&'static str>)> {
+    item_type(ty).into_iter().flat_map(|t| t.1.split(' ')).filter(|f| !f.is_empty()).map(|f| match f.split_once('>') {
+        Some((f, b)) => (f, Some(b)),
+        None => (f, None),
+    })
+}
+
+/// `Zotero.ItemFields.isValidForType`: the type has this field under this name.
+pub fn field_valid(field: &str, ty: &str) -> bool {
+    type_fields(ty).any(|(f, _)| f == field)
+}
+
+/// `getFieldIDFromTypeAndBase`: the type's own field standing for base field `base`.
+fn specific_for_base(ty: &str, base: &str) -> Option<&'static str> {
+    type_fields(ty).find(|(_, b)| *b == Some(base)).map(|(f, _)| f)
+}
+
+/// A field Zotero knows (any type's, or a base field).
+fn is_field(name: &str) -> bool {
+    ITEM_TYPES.iter().any(|t| t.1.split(' ').any(|f| f == name || f.split_once('>').is_some_and(|(a, b)| a == name || b == name)))
+}
+
+fn is_creator_type(name: &str) -> bool {
+    ITEM_TYPES.iter().any(|t| t.2.split(' ').any(|c| c == name))
+}
+
+/// The type's primary creator type (`author`, `programmer`...).
+pub fn primary_creator(ty: &str) -> &'static str {
+    item_type(ty).and_then(|t| t.2.split(' ').next()).unwrap_or("author")
+}
+
+pub fn creator_valid_for(kind: &str, ty: &str) -> bool {
+    item_type(ty).is_some_and(|t| t.2.split(' ').any(|c| c == kind))
+}

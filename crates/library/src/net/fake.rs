@@ -11,14 +11,27 @@
 //!   resolve/arxiv/<id>.bib        for an arXiv id: the exact id (with its version) first, then
 //!                                 without the version (resolve/arxiv/1706.03762.bib)
 //!   resolve/isbn/<digits>.bib     for an ISBN as given (hyphens and spaces dropped)
-//!                                 missing: not found
+//!                                 missing: the resolver itself runs on the `http/` replies
+//!   http/<host>/<path>[%3F<query>]  the body of a GET https://<host>/<path>?<query>, as the
+//!                                 resolver sends it: the path's `/` are folders, its `%`-escapes
+//!                                 kept (http/doi.org/10.1038%2Fnature14539), the `?` written
+//!                                 `%3F` (http/export.arxiv.org/api/query%3Fid_list=1706.03762
+//!                                 &max_results=1 on one line); missing: HTTP 404
 //!   download/<host>/<path>        the bytes served at https://<host>/<path> (the query
 //!                                 dropped); missing: HTTP 404
 //!   download/<host>/<path>.filename   optional: the file name the server suggests
 //!   log.jsonl                     written by the fake: one line per call, what was asked
 //! ```
 //! A log line is `{"call":"recognize","request":<the request body as the real one sends it>}`,
-//! `{"call":"resolve","request":{"v":1,"lookup":{"doi":"…"}}}` or `{"call":"download","url":"…"}`.
+//! `{"call":"resolve","request":{"v":1,"lookup":{"doi":"…"}}}`, `{"call":"http","url":"…"}` (a
+//! request of the resolver's) or `{"call":"download","url":"…"}`.
+//!
+//! The `http/` level answers the resolver's own requests, so the code that reads Crossref's,
+//! DataCite's, arXiv's and the catalogues' replies runs as with the network. A reply's file is
+//! named by its URL alone: each service is always asked with the same `Accept` header (doi.org
+//! with Zotero's list of three forms, whichever one the agency then sends), so the header adds
+//! nothing to the key, and the canned body's own form decides how it is read, as with the real
+//! answer.
 
 use super::{DownloadOptions, Downloaded, NetError, NetErrorKind, Recognized, RecognizerInput, Resolved};
 use crate::ids::{Identifier, arxiv_split};
@@ -90,10 +103,26 @@ impl super::Resolver for Fake {
             if let Some(rel) = safe(&format!("{t}.bib"))
                 && let Some(b) = self.read(&Path::new("resolve").join(id.kind()).join(rel))
             {
-                return Ok(Resolved { bibtex: String::from_utf8_lossy(&b).into_owned(), item: None });
+                return Ok(Resolved { bibtex: String::from_utf8_lossy(&b).into_owned() });
             }
         }
-        Err(NetError::new(NetErrorKind::NotFound, format!("no metadata source knows {} {}", id.kind(), id.value())))
+        super::lookup::resolve(self, id)
+    }
+}
+
+/// The resolver's requests answered from `http/`.
+impl super::lookup::Fetch for Fake {
+    fn get(&self, url: &str, _accept: &str, _timeout: std::time::Duration) -> Result<super::lookup::Reply, NetError> {
+        self.log(serde_json::json!({ "call": "http", "url": url }));
+        let not_found = || Ok(super::lookup::Reply { status: 404, body: String::new() });
+        let Some(rest) = url.strip_prefix("https://") else { return not_found() };
+        let rest = rest.split('#').next().unwrap_or_default().replacen('?', "%3F", 1);
+        let Some(rel) = safe(&rest) else { return not_found() };
+        let path = self.root.join("http").join(rel);
+        match std::fs::read(&path).ok().filter(|_| path.is_file()) {
+            Some(b) => Ok(super::lookup::Reply { status: 200, body: String::from_utf8_lossy(&b).into_owned() }),
+            None => not_found(),
+        }
     }
 }
 

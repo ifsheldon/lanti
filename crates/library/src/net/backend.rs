@@ -91,7 +91,7 @@ impl super::Resolver for BackendResolver {
         };
         if reply.get("ok").and_then(serde_json::Value::as_bool) == Some(true) {
             let bibtex = reply.get("bibtex").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
-            return Ok(Resolved { bibtex, item: reply.get("item").cloned() });
+            return Ok(Resolved { bibtex });
         }
         let message = reply.get("message").and_then(serde_json::Value::as_str).unwrap_or("no message").to_string();
         let kind = match reply.get("error").and_then(serde_json::Value::as_str) {
