@@ -65,9 +65,45 @@ fn re(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
 /// `escapeSpecialCharacters`: LaTeX's special characters escaped; a brace gets an invisible
 /// partner (`\vphantom`) so it balances, and the partners are dropped again where the text's
 /// own braces already pair up.
+///
+/// The translator drops the partners with a regex in a loop, `\\vphantom{\\}}((?:.(?!\\vphantom
+/// {\\}}))*)\\vphantom{\\{}` → `$1` until it stops matching: the first `{` whose partner can
+/// reach a `}`'s without passing another `{` or a line break pairs with the last such `}`. That
+/// is a stack per line: a run of `}` (no `{` between) pairs its last ones with the `{` still
+/// open, innermost first. One pass, the same output as the loop (which was quadratic: 4 s for
+/// a 20 KB title of `{`s then `}`s).
 fn escape(s: &str) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    let mut paired = vec![false; chars.len()];
+    let mut open: Vec<usize> = Vec::new();
+    let mut run: Vec<usize> = Vec::new();
+    let flush = |open: &mut Vec<usize>, run: &mut Vec<usize>, paired: &mut [bool]| {
+        let k = run.len().min(open.len());
+        for &i in &run[run.len() - k..] {
+            paired[i] = true;
+        }
+        for _ in 0..k {
+            paired[open.pop().expect("k <= open.len()")] = true;
+        }
+        run.clear();
+    };
+    for (i, c) in chars.iter().enumerate() {
+        match c {
+            '{' => {
+                flush(&mut open, &mut run, &mut paired);
+                open.push(i);
+            }
+            '}' => run.push(i),
+            '\n' | '\r' | '\u{2028}' | '\u{2029}' => {
+                flush(&mut open, &mut run, &mut paired);
+                open.clear();
+            }
+            _ => {}
+        }
+    }
+    flush(&mut open, &mut run, &mut paired);
     let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
+    for (i, &c) in chars.iter().enumerate() {
         match c {
             '|' => out.push_str("{\\textbar}"),
             '<' => out.push_str("{\\textless}"),
@@ -75,7 +111,9 @@ fn escape(s: &str) -> String {
             '~' => out.push_str("{\\textasciitilde}"),
             '^' => out.push_str("{\\textasciicircum}"),
             '\\' => out.push_str("{\\textbackslash}"),
+            '{' if paired[i] => out.push_str("\\{"),
             '{' => out.push_str("\\{\\vphantom{\\}}"),
+            '}' if paired[i] => out.push_str("\\}"),
             '}' => out.push_str("\\vphantom{\\{}\\}"),
             '#' | '$' | '%' | '&' | '_' => {
                 out.push('\\');
@@ -84,46 +122,7 @@ fn escape(s: &str) -> String {
             c => out.push(c),
         }
     }
-    if out.contains("\\vphantom") {
-        while let Some(s) = drop_vphantom_pair(&out) {
-            out = s;
-        }
-    }
     out
-}
-
-/// One step of the translator's `vphantomRe` loop,
-/// `\\vphantom{\\}}((?:.(?!\\vphantom{\\}}))*)\\vphantom{\\{}`: the first opening partner from
-/// which a closing one can be reached without passing another opening one (greedy, so the last
-/// such closing one), both removed.
-fn drop_vphantom_pair(s: &str) -> Option<String> {
-    const OPEN: &str = "\\vphantom{\\}}";
-    const CLOSE: &str = "\\vphantom{\\{}";
-    let mut from = 0;
-    while let Some(p) = s[from..].find(OPEN).map(|i| i + from) {
-        let q = p + OPEN.len();
-        let mut best = None;
-        let mut i = q;
-        loop {
-            if s[i..].starts_with(CLOSE) {
-                best = Some(i);
-            }
-            let Some(c) = s[i..].chars().next() else { break };
-            if matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}') {
-                break;
-            }
-            let next = i + c.len_utf8();
-            if s[next..].starts_with(OPEN) {
-                break;
-            }
-            i = next;
-        }
-        if let Some(c) = best {
-            return Some(format!("{}{}{}", &s[..p], &s[q..c], &s[c + CLOSE.len()..]));
-        }
-        from = p + 1;
-    }
-    None
 }
 
 /// Braces around words with capitals, except a first word whose only capital is its first
