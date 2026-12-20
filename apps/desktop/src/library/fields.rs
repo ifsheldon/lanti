@@ -79,27 +79,35 @@ pub fn commit_key(s: &mut App, tx: &mut Tx) {
     }
 }
 
-/// Add the typed tag to the selected item.
+/// Add the typed tag to the selected item; the box stays, empty, ready for another.
 pub fn commit_tag(s: &mut App, tx: &mut Tx) {
-    let Some((edit, _)) = &s.library.tag else { return };
+    if add_typed_tag(s) {
+        tx.focus_when_shown(detail::TAG_FIELD, false);
+    }
+}
+
+/// The tag typed in the box added to the selected item: true when one was, the box emptied for
+/// another. An empty box closes; a write that fails says why under it, the words kept.
+pub(super) fn add_typed_tag(s: &mut App) -> bool {
+    let Some((edit, _)) = &s.library.tag else { return false };
     let tag = edit.text.trim().to_string();
     if tag.is_empty() {
         s.library.tag = None;
-        return;
+        return false;
     }
-    let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
+    let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return false };
     match reader_library::edit::add_tag(&dir, &tag) {
         Ok(()) => {
             reload_items(s, &[dir]);
-            // Ready for another.
             s.library.tag = Some((TextEdit::new(""), None));
-            tx.focus_when_shown(detail::TAG_FIELD, false);
+            true
         }
         Err(e) => {
             tracing::warn!("couldn't write {}: {e}", dir.display());
             if let Some((_, err)) = &mut s.library.tag {
                 *err = Some(reader_i18n::t::library_couldnt_save().to_string());
             }
+            false
         }
     }
 }

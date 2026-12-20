@@ -411,8 +411,13 @@ pub fn leave(s: &mut App) -> bool {
         return false;
     }
     s.library.shown = false;
-    s.library.field = None;
-    s.library.tag = None;
+    // What was typed in a field or the tag box is written, as leaving it for another row does;
+    // a write that fails keeps the editor and its words for when the library shows again.
+    commit_field(s);
+    fields::add_typed_tag(s);
+    if s.library.tag.as_ref().is_some_and(|(_, err)| err.is_none()) {
+        s.library.tag = None;
+    }
     s.reveal_tab = true;
     crate::tiles::sync(s);
     true
