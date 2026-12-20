@@ -12,6 +12,10 @@ assets="$release_root/apps/desktop/assets"
 for file in "$assets/dmg/background.tiff" "$assets/dmg/DS_Store" "$assets/icon/icon.icns"; do
   { [ -f "$file" ] && [ ! -L "$file" ]; } || die "make-dmg.sh needs $file."
 done
+# The layout names the volume and the app (UTF-16 in DS_Store): one made for another name puts
+# no background in the window and leaves the icons where Finder likes. render.sh remakes it.
+perl -0777 -ne 'BEGIN { $n = shift; $p = join "", map { "\0$_" } split //, $n } exit(index($_, $p) < 0)' "$NAME.app" "$assets/dmg/DS_Store" ||
+  die "$assets/dmg/DS_Store wasn't made for $NAME.app: run apps/desktop/assets/dmg/render.sh on a Mac and commit what it rewrites."
 work=$(mktemp -d)
 trap 'hdiutil detach -quiet "$work/mnt" 2> /dev/null || true; rm -rf "$work"' EXIT
 stage="$work/stage"
