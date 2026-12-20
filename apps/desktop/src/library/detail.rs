@@ -301,7 +301,7 @@ fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, 
                 Some(f) => &mut f.edit,
                 None => &mut s.library.search,
             })
-            .on_submit(|s: &mut App, _tx: &mut Tx| super::commit_field(s))
+            .on_submit(super::submit_field)
             .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
                 if ev.key == rune::Key::Escape {
                     s.library.field = None;
@@ -312,7 +312,7 @@ fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, 
             })
             .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
                 if !on {
-                    super::commit_field(s);
+                    let _ = super::commit_field(s);
                 }
             });
         let mut e = col().w_full().gap(4.0).ml(-6.0).child(input);

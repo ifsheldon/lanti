@@ -6,18 +6,20 @@ use crate::app::App;
 use rune::{TextEdit, Tx};
 
 /// Write one item's field and reload its row; the editor stays open with the text on failure.
-pub fn commit_field(s: &mut App) {
-    let Some(f) = &s.library.field else { return };
-    let Some(d) = &s.library.data else { return };
+/// True when the editor closed (written, or its item gone).
+pub fn commit_field(s: &mut App) -> bool {
+    let Some(f) = &s.library.field else { return true };
+    let Some(d) = &s.library.data else { return true };
     let Some(&i) = d.by_id.get(&f.item) else {
         s.library.field = None;
-        return;
+        return true;
     };
     let dir = d.lib.items[i].dir.clone();
     match reader_library::edit::set_field(&dir, f.field, &f.edit.text) {
         Ok(()) => {
             s.library.field = None;
             reload_items(s, &[dir]);
+            true
         }
         Err(e) => {
             tracing::warn!("couldn't write {}: {e}", dir.display());
@@ -25,7 +27,16 @@ pub fn commit_field(s: &mut App) {
             if let Some(f) = &mut s.library.field {
                 f.error = Some(words.to_string());
             }
+            false
         }
+    }
+}
+
+/// Return in a field: written, the keys go back to the table (as Esc and a key's rename do),
+/// rather than to whatever control comes next; a failure keeps the field and its focus.
+pub fn submit_field(s: &mut App, tx: &mut Tx) {
+    if commit_field(s) {
+        tx.focus(TABLE, false);
     }
 }
 

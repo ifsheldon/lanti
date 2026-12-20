@@ -31,7 +31,7 @@ mod trash;
 pub mod view;
 mod watch;
 
-pub use fields::{commit_field, commit_key, commit_tag, remove_tag};
+pub use fields::{commit_field, commit_key, commit_tag, remove_tag, submit_field};
 pub use first_run::user_name;
 pub(crate) use projects::use_folder;
 pub use projects::{choose_folder, project_menu, project_name, switch, switch_project};
@@ -413,7 +413,7 @@ pub fn leave(s: &mut App) -> bool {
     s.library.shown = false;
     // What was typed in a field or the tag box is written, as leaving it for another row does;
     // a write that fails keeps the editor and its words for when the library shows again.
-    commit_field(s);
+    let _ = commit_field(s);
     fields::add_typed_tag(s);
     if s.library.tag.as_ref().is_some_and(|(_, err)| err.is_none()) {
         s.library.tag = None;
