@@ -10,6 +10,7 @@
 use super::Lookup;
 use lanti_ref_formats::item::{Item, clean_isbn, to_isbn13};
 use lanti_ref_formats::marc;
+use lanti_ref_formats::marcxml;
 use regex::Regex;
 use std::sync::OnceLock;
 
@@ -62,7 +63,7 @@ fn k10plus(l: &mut Lookup, isbn: &str) -> Option<Item> {
 
 /// A catalogue's records; one whose answer doesn't parse has none, and that is noted.
 fn records(l: &mut Lookup, who: &str, body: &str) -> Vec<marc::Record> {
-    marc::parse(body).unwrap_or_else(|e| {
+    marcxml::parse(body).unwrap_or_else(|e| {
         l.note_rejected(format!("{who}: {e}"));
         Vec::new()
     })

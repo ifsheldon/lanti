@@ -12,7 +12,6 @@
 use crate::item::{Creator, Item, clean_author, first_ws_to_space, trim_internal};
 use crate::{Format, Reader, Source};
 use regex::Regex;
-use roxmltree::Node;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -281,70 +280,6 @@ fn glue(a: Option<String>, b: Option<String>, delim: &str) -> Option<String> {
             Some(if ends_punct { format!("{a} {b}") } else { format!("{a}{delim}{b}") })
         }
     }
-}
-
-/// Element children of `n` named `name`.
-fn children<'a, 'i>(n: Node<'a, 'i>, name: &'a str) -> impl Iterator<Item = Node<'a, 'i>> + 'a {
-    n.children().filter(move |c| c.is_element() && c.tag_name().name() == name)
-}
-
-/// `node.textContent`: all the text below it.
-fn text_content(n: Node) -> String {
-    n.descendants().filter(Node::is_text).filter_map(|d| d.text()).collect()
-}
-
-/// Parse a catalogue's XML: a DOCTYPE is allowed and ignored, as the translators' `DOMParser`
-/// allows it, but a document that declares an entity is refused. roxmltree expands internal
-/// entities in full, so one big entity referenced a few thousand times grows to gigabytes; no
-/// catalogue declares any.
-fn parse_xml(s: &str) -> Result<roxmltree::Document<'_>, String> {
-    if s.contains("<!ENTITY") {
-        return Err("the answer declares XML entities, which are refused".into());
-    }
-    roxmltree::Document::parse_with_options(s, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).map_err(|e| format!("the answer isn't XML: {e}"))
-}
-
-/// MARCXML's namespace.
-pub const MARCXML_NS: &str = "http://www.loc.gov/MARC21/slim";
-
-/// The records of a MARCXML document that have data fields; `Err` when it doesn't parse
-/// (`parseDocument`).
-pub fn parse(text: &str) -> Result<Vec<Record>, String> {
-    parse_ns(text, MARCXML_NS)
-}
-
-/// [`parse`] for records in namespace `ns`: MarcXchange (ISO 25577), which the BnF answers, is
-/// MARCXML in a namespace of its own, and its translator reads it as MARCXML.
-pub fn parse_ns(text: &str, ns: &str) -> Result<Vec<Record>, String> {
-    let doc = parse_xml(text)?;
-    let mut out = Vec::new();
-    for r in doc.descendants().filter(|n| n.is_element() && n.tag_name().name() == "record" && n.tag_name().namespace() == Some(ns)) {
-        let datafields: Vec<_> = children(r, "datafield").collect();
-        if datafields.is_empty() {
-            continue;
-        }
-        let leader = children(r, "leader").map(text_content).collect::<Vec<_>>().join(", ");
-        let mut record = Record::new(&leader);
-        for f in datafields {
-            let mut content = String::new();
-            for s in children(f, "subfield") {
-                // Direct text only, its nodes joined as `xpathText` joins them.
-                let text: String = s.children().filter(Node::is_text).filter_map(|c| c.text()).collect::<Vec<_>>().join(", ");
-                let Some(code) = s.attribute("code") else { continue };
-                if text.is_empty() {
-                    continue;
-                }
-                // The catalogues' non-sorting marks (C1 controls) removed:
-                // `&#152;Das&#156; Adam-Smith-Projekt`.
-                content.push(SUBFIELD_DELIMITER);
-                content.push_str(code);
-                content.extend(text.chars().filter(|c| !('\u{80}'..='\u{9f}').contains(c)));
-            }
-            record.add_field(f.attribute("tag").unwrap_or_default(), &content);
-        }
-        out.push(record);
-    }
-    Ok(out)
 }
 
 /// What a relator code in `$4` makes a creator (`pbl` and `pub` are skipped: not people).
