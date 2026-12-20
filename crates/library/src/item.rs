@@ -151,8 +151,13 @@ impl Item {
         let mut err = |file: &str, message: String| item.errors.push(FileError { file: file.to_string(), message });
         let mut files = Vec::new();
         let mut has_assets = false;
+        // Which of the item's own files the listing saw: one not there isn't opened (an `open`
+        // that fails costs as much as one that works). All of them when the folder didn't list.
+        let mut seen = [true; 4];
+        const OWN: [&str; 4] = [BIB_FILE, METADATA_FILE, LOCK_FILE, ANNOTATION_FILE];
         match std::fs::read_dir(dir) {
             Ok(rd) => {
+                seen = [false; 4];
                 for e in rd.flatten() {
                     let name = e.file_name().to_string_lossy().into_owned();
                     if name.starts_with('.') {
@@ -165,6 +170,8 @@ impl Item {
                     };
                     if is_dir {
                         has_assets |= name == ASSETS_DIR;
+                    } else if let Some(k) = OWN.iter().position(|o| *o == name) {
+                        seen[k] = true;
                     } else if !is_item_file(&name) {
                         files.push(name);
                     }
@@ -173,7 +180,7 @@ impl Item {
             Err(e) => err(".", e.to_string()),
         }
         files.sort();
-        let read = |name: &str| read_opt(&dir.join(name)).map_err(|e| e.message);
+        let read = |name: &str| if seen[OWN.iter().position(|o| *o == name).unwrap_or(0)] { read_opt(&dir.join(name)).map_err(|e| e.message) } else { Ok(None) };
         let (mut bib, mut meta, mut lock, mut ann) = (None, None, None, None);
         let (mut has_metadata, mut has_lock, mut has_annotations) = (false, false, false);
         match read(BIB_FILE) {
