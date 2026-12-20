@@ -43,7 +43,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
     let mut out = col().key("library-detail-body").w_full().px(16.0).py(16.0).gap(16.0);
     let entry = item.bib.as_ref();
     // The title, 17/24 semibold, edited in place as the fields are.
-    let title = entry.and_then(|e| e.title()).unwrap_or_else(|| item.key.clone());
+    let title = entry.and_then(reader_library::Entry::title).unwrap_or_else(|| item.key.clone());
     let title_style = rune::TextStyle::new(17.0, 600.0).lh(24.0);
     out = out.child(match entry {
         Some(_) => editable(s, id, "title", t::library_col_title(), title, title_style, tk.text_strong, k, dark),
@@ -77,7 +77,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
         let authors = {
             let a = e.authors();
             let a = if a.is_empty() { e.editors() } else { a };
-            a.iter().map(|p| p.display()).collect::<Vec<_>>().join("; ")
+            a.iter().map(reader_library::Person::display).collect::<Vec<_>>().join("; ")
         };
         let venue_field = reader_library::edit::venue_field(e);
         let rows: [(&'static str, &str, String, bool); 5] = [

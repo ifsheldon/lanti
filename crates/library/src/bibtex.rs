@@ -133,7 +133,7 @@ impl<'a> Parser<'a> {
     }
 
     fn err<T>(&self, msg: impl Into<String>) -> Result<T, ParseError> {
-        let line = self.b[..self.i.min(self.b.len())].iter().filter(|&&c| c == b'\n').count() + 1;
+        let line = self.b[..self.i.min(self.b.len())].split(|&c| c == b'\n').count();
         Err(ParseError { message: msg.into(), line })
     }
 

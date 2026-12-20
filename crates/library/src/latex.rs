@@ -425,7 +425,7 @@ fn escape_at(c: &[char], i: usize) -> Option<(String, usize)> {
                     _ => return None,
                 }
             }
-            '\\' if matches!(c.get(j + 1), Some('i' | 'j')) && !c.get(j + 2).is_some_and(|n| n.is_ascii_alphabetic()) => {
+            '\\' if matches!(c.get(j + 1), Some('i' | 'j')) && !c.get(j + 2).is_some_and(char::is_ascii_alphabetic) => {
                 let b = c[j + 1];
                 j += 2;
                 b

@@ -222,8 +222,8 @@ fn extra_lines(extra: &str) -> Vec<(String, Option<(String, String)>)> {
 fn cite_key(item: &Item) -> String {
     static BANNED: OnceLock<Regex> = OnceLock::new();
     let banned = re(&BANNED, r#"(?-u:\b)(a|an|the|some|from|on|in|to|of|do|with|der|die|das|ein|eine|einer|eines|einem|einen|un|une|la|le|l'|les|el|las|los|al|uno|una|unos|unas|de|des|del|d')(\s+|(?-u:\b))|(</?(i|b|sup|sub|sc|span style="small-caps"|span)>)"#);
-    let a = item.creators.first().and_then(|c| c.last.clone()).filter(|l| !l.is_empty()).map_or("noauthor".to_string(), |l| l.to_lowercase().replace(' ', "_").replace(',', ""));
-    let t = item.get("title").map_or("notitle".to_string(), |t| banned.replace_all(&t.to_lowercase(), "").split_whitespace().next().unwrap_or_default().to_string());
+    let a = item.creators.first().and_then(|c| c.last.clone()).filter(|l| !l.is_empty()).map_or_else(|| "noauthor".to_string(), |l| l.to_lowercase().replace(' ', "_").replace(',', ""));
+    let t = item.get("title").map_or_else(|| "notitle".to_string(), |t| banned.replace_all(&t.to_lowercase(), "").split_whitespace().next().unwrap_or_default().to_string());
     let y = item.get("date").and_then(|d| str_to_date(d).year).filter(|y| y.starts_with(|c: char| c.is_ascii_digit())).unwrap_or_else(|| "nodate".into());
     let key = format!("{a}_{t}_{y}").to_lowercase();
     let folded: String = key.nfd().filter(|c| !unicode_normalization::char::is_combining_mark(*c)).collect();

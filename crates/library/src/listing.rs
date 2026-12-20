@@ -95,7 +95,7 @@ pub fn listing(item: &Item) -> Listing {
     // Each name list parsed and the title cleaned once, for the columns and the haystack alike.
     let (authors_all, editors) = e.map(|e| (e.authors(), e.editors())).unwrap_or_default();
     let people = if authors_all.is_empty() { &editors } else { &authors_all };
-    let clean_title = e.and_then(|e| e.title());
+    let clean_title = e.and_then(super::bibtex::Entry::title);
     let fields = e.map(search::hay_fields).unwrap_or_default();
     let hay = search::haystack_of(item, clean_title.as_deref(), &fields, &authors_all, &editors);
     // `Entry::venue`'s order, from the fields cleaned for the haystack.
@@ -107,7 +107,7 @@ pub fn listing(item: &Item) -> Listing {
     }
     let authors = authors.join(", ");
     let title = clean_title.unwrap_or_else(|| item.key.clone());
-    let year = e.and_then(|e| e.year()).unwrap_or_default();
+    let year = e.and_then(super::bibtex::Entry::year).unwrap_or_default();
     let tags = item.tags.join(", ");
     let added = item.added.as_deref().map(|a| a.split(['T', ' ']).next().unwrap_or(a).to_string()).unwrap_or_default();
     let on_disk = item.attachments();
@@ -209,7 +209,12 @@ pub fn collection_tree(items: &[Item], folders: &[Vec<String>]) -> Vec<Collectio
     let mut by: BTreeMap<Vec<String>, usize> = BTreeMap::new();
     let mut add = |parts: &[String], n: usize| {
         for d in 1..=parts.len() {
-            *by.entry(parts[..d].iter().map(|p| p.to_lowercase() + "\u{0}" + p).collect()).or_default() += n;
+            *by.entry(parts[..d].iter().map(|p| {
+                let mut k = p.to_lowercase();
+                k.push('\u{0}');
+                k.push_str(p);
+                k
+            }).collect()).or_default() += n;
         }
     };
     for f in folders {
@@ -224,7 +229,7 @@ pub fn collection_tree(items: &[Item], folders: &[Vec<String>]) -> Vec<Collectio
         .map(|(n, (parts, count))| {
             let real: Vec<&str> = parts.iter().map(|p| p.split_once('\u{0}').map_or(p.as_str(), |(_, r)| r)).collect();
             let has_children = keys.get(n + 1).is_some_and(|(next, _)| next.len() > parts.len() && next[..parts.len()] == parts[..]);
-            CollectionNode { path: real.join("/"), name: real.last().map(|s| s.to_string()).unwrap_or_default(), depth: real.len() - 1, count: *count, has_children }
+            CollectionNode { path: real.join("/"), name: real.last().map(std::string::ToString::to_string).unwrap_or_default(), depth: real.len() - 1, count: *count, has_children }
         })
         .collect()
 }

@@ -277,7 +277,7 @@ pub fn search(l: &mut Lookup, id: &str) -> Option<Item> {
         // The published version: its type and where it appeared (DOI Content Negotiation as a
         // child translator). If that fails the preprint is kept as it is.
         if let Some(p) = super::doi::search(l, &doi, true) {
-            item.item_type = p.item_type.clone();
+            item.item_type.clone_from(&p.item_type);
             for f in ["volume", "issue", "pages", "date", "ISSN"] {
                 item.set(f, p.get(f));
             }

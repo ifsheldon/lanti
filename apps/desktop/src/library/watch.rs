@@ -93,22 +93,22 @@ pub fn start(s: &mut App) {
     }
     stop(s);
     let w = &mut s.library.watch;
-    w.dirs = dirs.clone();
+    w.dirs.clone_from(&dirs);
     let generation = {
-        let mut c = w.changes.lock().unwrap_or_else(|e| e.into_inner());
+        let mut c = w.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         c.generation += 1;
         c.paths.clear();
         c.all = false;
         c.last = None;
         c.generation
     };
-    let changes = w.changes.clone();
+    let changes = std::sync::Arc::clone(&w.changes);
     let (tx, rx) = std::sync::mpsc::channel();
     w.starting = Some(rx);
     let failed = tx.clone();
     let spawned = crate::background::spawn("library-watch", move || {
         let made = platform::watch(&dirs, move |paths| {
-            let mut c = changes.lock().unwrap_or_else(|e| e.into_inner());
+            let mut c = changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             if c.generation != generation {
                 return;
             }
@@ -117,7 +117,7 @@ pub fn start(s: &mut App) {
                 None => c.all = true,
             }
             c.last = Some(Instant::now());
-            c.first.get_or_insert(Instant::now());
+            c.first.get_or_insert_with(Instant::now);
             drop(c);
             super::wake();
         });
@@ -141,7 +141,7 @@ pub fn stop(s: &mut App) {
     w.dirs.clear();
     w.own.clear();
     w.reading = None;
-    w.changes.lock().unwrap_or_else(|e| e.into_inner()).generation += 1;
+    w.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner).generation += 1;
 }
 
 /// Once a frame: a watcher made, and changes that have been quiet long enough handled.
@@ -172,17 +172,17 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
                 eprintln!("trace: library: {} changes on disk, {} items read again in {:.2} ms on a thread, {since:.1} ms after the first change", r.changes, r.dirs.len(), r.began.elapsed().as_secs_f64() * 1000.0);
             }
         } else {
-            let mut c = s.library.watch.changes.lock().unwrap_or_else(|e| e.into_inner());
+            let mut c = s.library.watch.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             c.paths.extend(r.dirs);
             // Handled below, now: they were quiet already.
-            c.last.get_or_insert(Instant::now().checked_sub(QUIET).unwrap_or_else(Instant::now));
+            c.last.get_or_insert_with(|| Instant::now().checked_sub(QUIET).unwrap_or_else(Instant::now));
             c.first = c.first.or(r.first);
         }
         read = true;
     }
     let w = &mut s.library.watch;
     let (paths, all, first) = {
-        let mut c = w.changes.lock().unwrap_or_else(|e| e.into_inner());
+        let mut c = w.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(last) = c.last else { return read };
         let since = last.elapsed();
         if since < QUIET {
@@ -195,7 +195,7 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
     // A rescan already on its way reads everything, and a read on its way may be older than
     // these: they go after it.
     if s.library.rescanning() || s.library.watch.reading.is_some() {
-        let mut c = s.library.watch.changes.lock().unwrap_or_else(|e| e.into_inner());
+        let mut c = s.library.watch.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         c.paths.extend(paths);
         c.all |= all;
         c.last = Some(Instant::now());

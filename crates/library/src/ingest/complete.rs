@@ -34,7 +34,7 @@ fn identifiers_of(e: &Entry) -> Vec<Identifier> {
     let ids = ids::of_entry(e);
     let mut out = Vec::new();
     if let Some((a, v)) = ids.arxiv {
-        out.push(Identifier::Arxiv(v.map_or(a.clone(), |v| format!("{a}v{v}"))));
+        out.push(Identifier::Arxiv(v.map_or_else(|| a.clone(), |v| format!("{a}v{v}"))));
     }
     if let Some(d) = ids.doi {
         out.push(Identifier::Doi(d));
@@ -103,13 +103,13 @@ impl Ingest<'_> {
             return Err(AddError::Duplicate { rule, key: other.key.clone(), dir: other.dir.clone() });
         }
         // What's found wins; a field only the old entry has stays (one the person typed).
-        entry.key = key.clone();
+        entry.key.clone_from(&key);
         for f in &old.fields {
             if entry.get(&f.name).is_none() {
                 entry.fields.push(f.clone());
             }
         }
-        let parent = dir.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+        let parent = dir.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
         let lib = &*self.lib;
         let suggested = key::generate(Some(&entry), None, |k| !key::same(k, &key) && (lib.is_taken(k) || parent.join(k).exists()));
         let possible = self.index.possible(&entry).iter().filter(|&&p| p != pos).map(|&p| lib.items[p].key.clone()).collect();

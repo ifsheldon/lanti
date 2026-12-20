@@ -62,7 +62,7 @@ pub struct Mode {
     undo: Vec<Step>,
     redo: Vec<Step>,
     /// The PDF's own annotations, read once (the attachment never changes).
-    own: Option<Arc<Vec<Own>>>,
+    own: Option<Arc<[Own]>>,
     /// The list's comment being edited, and the name it's filtered by.
     pub editing: Option<String>,
     pub filter: Option<String>,
@@ -191,10 +191,10 @@ fn retarget(s: &mut App, i: usize, path: PathBuf) {
     let id = tab.id;
     let place = was.then(|| attachment_of(&path)).flatten();
     if let (Some((dir, file)), Some(m)) = (&place, tab.edit.library.as_mut()) {
-        m.path = path.clone();
-        m.dir = dir.clone();
+        m.path.clone_from(&path);
+        m.dir.clone_from(dir);
         m.key = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        m.file = file.clone();
+        m.file.clone_from(file);
         m.error = None;
         m.gone = false;
         m.text = None;
@@ -685,7 +685,7 @@ pub fn drawn_as(s: &App, i: usize, id: &str) -> Option<(usize, Ref)> {
 }
 
 /// The PDF's own annotations, by page, once read (`poll` reads them when the list first shows).
-pub fn own(s: &App, i: usize) -> Option<Arc<Vec<Own>>> {
+pub fn own(s: &App, i: usize) -> Option<Arc<[Own]>> {
     mode(s, i)?.own.clone()
 }
 
@@ -699,11 +699,11 @@ fn read_own(s: &mut App, i: usize) {
         if shown.is_empty() {
             continue;
         }
-        let tp = shown.iter().any(|a| a.text_mark()).then(|| base.text_page(p).ok()).flatten();
+        let tp = shown.iter().any(reader_core::outline::PageAnnot::text_mark).then(|| base.text_page(p).ok()).flatten();
         out.extend(shown.into_iter().map(|a| Own { page: p, quote: tp.as_ref().and_then(|tp| reader_core::notes::quote(tp, &a)), annot: a }));
     }
     if let Some(m) = mode_mut(s, i) {
-        m.own = Some(Arc::new(out));
+        m.own = Some(Arc::from(out));
     }
 }
 
@@ -847,7 +847,7 @@ fn stamp(path: &Path) -> Option<(u64, SystemTime)> {
 /// outside, is a change too: `check_moved`).
 fn watch(s: &App, dir: &Path, attachment: &Path) {
     let file = dir.join(ANNOTATION_FILE);
-    let mut g = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut g = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let w = g.get_or_insert_with(Watched::default);
     w.waker = w.waker.take().or_else(|| s.waker.clone());
     w.files.entry(file.clone()).or_insert_with(|| stamp(&file));
@@ -862,7 +862,7 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
             // The files are stat'ed with the lock let go: the UI takes it every frame, and a
             // stat on a slow or network file system can take long.
             let files: Vec<(PathBuf, Option<(u64, SystemTime)>)> = {
-                let g = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+                let g = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 let Some(w) = g.as_ref() else { continue };
                 let files = w.files.iter().map(|(f, seen)| (f.clone(), *seen)).collect();
                 drop(g);
@@ -875,7 +875,7 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
             if now.is_empty() {
                 continue;
             }
-            let mut g = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+            let mut g = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let Some(w) = g.as_mut() else { continue };
             for (file, stamp) in now {
                 // Still watched (the tab may have closed meanwhile).
@@ -897,7 +897,7 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
     // open tries again. Nothing the person did failed, so it isn't put in front of them.
     if let Err(e) = spawned {
         tracing::warn!("couldn't start watching annotation files for outside changes: {e}");
-        if let Some(w) = WATCHED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        if let Some(w) = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut() {
             w.running = false;
         }
     }
@@ -929,7 +929,7 @@ pub fn poll(s: &mut App) -> bool {
         changed = true;
     }
     let news = {
-        let mut g = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+        let mut g = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(w) = g.as_mut() else { return changed };
         w.files.retain(|f, _| dirs.contains(f));
         let news = std::mem::take(&mut w.changed);

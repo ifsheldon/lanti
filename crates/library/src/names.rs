@@ -105,7 +105,7 @@ fn is_lower_word(w: &str) -> bool {
     if w.starts_with('{') {
         return false;
     }
-    w.chars().find(|c| c.is_alphabetic()).is_some_and(|c| c.is_lowercase())
+    w.chars().find(|c| c.is_alphabetic()).is_some_and(char::is_lowercase)
 }
 
 fn words(s: &str) -> Vec<String> {
@@ -135,7 +135,7 @@ fn person(name: &str) -> Person {
                 }
                 let clean = latex::clean(w);
                 if clean.chars().count() >= 2 && clean.chars().all(is_han) {
-                    let sur = COMPOUND_SURNAMES.iter().find(|s| clean.starts_with(**s) && clean.chars().count() > 2).map_or_else(|| clean.chars().next().map(String::from).unwrap_or_default(), |s| s.to_string());
+                    let sur = COMPOUND_SURNAMES.iter().find(|s| clean.starts_with(**s) && clean.chars().count() > 2).map_or_else(|| clean.chars().next().map(String::from).unwrap_or_default(), std::string::ToString::to_string);
                     return Person { given: clean.strip_prefix(sur.as_str()).unwrap_or_default().to_string(), family: sur, ..Person::default() };
                 }
                 return Person { family: clean, ..Person::default() };

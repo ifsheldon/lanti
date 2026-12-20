@@ -264,7 +264,7 @@ impl Net {
     pub fn from_env() -> Net {
         if let Some(dir) = std::env::var_os(ENV_FAKE).filter(|v| !v.is_empty()) {
             let f = std::sync::Arc::new(fake::Fake::new(dir.into()));
-            return Net { recognizer: Box::new(f.clone()), resolver: Box::new(f.clone()), downloader: Box::new(f), fake: true };
+            return Net { recognizer: Box::new(std::sync::Arc::clone(&f)), resolver: Box::new(std::sync::Arc::clone(&f)), downloader: Box::new(f), fake: true };
         }
         Self::real()
     }

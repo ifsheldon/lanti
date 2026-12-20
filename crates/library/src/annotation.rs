@@ -125,7 +125,10 @@ fn write_str(s: &str, out: &mut String) {
             '\t' => out.push_str("\\t"),
             '\u{8}' => out.push_str("\\b"),
             '\u{c}' => out.push_str("\\f"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if (c as u32) < 0x20 => {
+                out.push_str("\\u00");
+                out.extend([c as u32 >> 4, c as u32 & 15].map(|d| char::from_digit(d, 16).unwrap_or('0')));
+            }
             c => out.push(c),
         }
     }
@@ -188,7 +191,7 @@ impl Annotation {
         let xy = |n: &[f64]| -> Option<(f64, f64)> {
             let ys = n.iter().skip(1).step_by(2);
             let xs = n.iter().step_by(2);
-            Some((ys.cloned().reduce(f64::max)?, xs.cloned().reduce(f64::min)?))
+            Some((ys.copied().reduce(f64::max)?, xs.copied().reduce(f64::min)?))
         };
         if let Some(q) = first("quads").filter(|q| q.len() >= 2) {
             return xy(&q);
@@ -264,7 +267,7 @@ impl<'a> P<'a> {
     }
 
     fn err<T>(&self, msg: &str) -> Result<T, String> {
-        let line = self.b[..self.i.min(self.b.len())].iter().filter(|&&c| c == b'\n').count() + 1;
+        let line = self.b[..self.i.min(self.b.len())].split(|&c| c == b'\n').count();
         Err(format!("line {line}: {msg}"))
     }
 
@@ -627,7 +630,7 @@ impl std::fmt::Display for AnnotationFile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut out = String::from("{\n");
         comments(&self.version_comments, "  ", &mut out);
-        out.push_str(&format!("  \"version\": {},\n", self.version));
+        std::fmt::Write::write_fmt(&mut out, format_args!("  \"version\": {},\n", self.version))?;
         let mut others: Vec<&Member> = self.others.iter().collect();
         others.sort_by(|a, b| a.key.cmp(&b.key));
         for m in others {

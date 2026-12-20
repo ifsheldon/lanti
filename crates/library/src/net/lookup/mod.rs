@@ -86,7 +86,7 @@ impl Lookup<'_> {
         match r.status {
             200..=299 => Some(r.body),
             429 | 500.. => {
-                self.trouble.get_or_insert(format!("HTTP {} from {}", r.status, host(url)));
+                self.trouble.get_or_insert_with(|| format!("HTTP {} from {}", r.status, host(url)));
                 None
             }
             _ => None,
@@ -97,14 +97,14 @@ impl Lookup<'_> {
     fn get_any_status(&mut self, url: &str, accept: &str) -> Option<String> {
         let r = self.request(url, accept)?;
         if r.status == 429 || r.status >= 500 {
-            self.trouble.get_or_insert(format!("HTTP {} from {}", r.status, host(url)));
+            self.trouble.get_or_insert_with(|| format!("HTTP {} from {}", r.status, host(url)));
         }
         Some(r.body)
     }
 
     fn request(&mut self, url: &str, accept: &str) -> Option<Reply> {
         let Some(left) = self.remaining() else {
-            self.trouble.get_or_insert(format!("the lookup didn't finish within {} s", LOOKUP_TIMEOUT.as_secs()));
+            self.trouble.get_or_insert_with(|| format!("the lookup didn't finish within {} s", LOOKUP_TIMEOUT.as_secs()));
             return None;
         };
         match self.fetch.get(url, accept, left.min(REQUEST_TIMEOUT)) {
@@ -197,7 +197,8 @@ fn encode_uri_component(s: &str) -> String {
         if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
             out.push(b as char);
         } else {
-            out.push_str(&format!("%{b:02X}"));
+            const HEX: &[u8; 16] = b"0123456789ABCDEF";
+            out.extend(['%', char::from(HEX[usize::from(b >> 4)]), char::from(HEX[usize::from(b & 15)])]);
         }
     }
     out

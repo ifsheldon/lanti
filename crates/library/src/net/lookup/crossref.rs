@@ -113,7 +113,7 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
             ref_xml = select(&item_xml, "report-paper_series_metadata");
             series_xml = select(&ref_xml, "series_metadata");
         }
-        metadata_xml = ref_xml.clone();
+        metadata_xml.clone_from(&ref_xml);
         item.set("reportNumber", xpath_text(&ref_xml, "publisher_item/item_number"));
         if !item.has("reportNumber") {
             item.set("reportNumber", xpath_text(&ref_xml, "volume"));
@@ -143,7 +143,7 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
                     ref_xml = select(&item_xml, p);
                 }
             }
-            metadata_xml = ref_xml.clone();
+            metadata_xml.clone_from(&ref_xml);
             series_xml = select(&ref_xml, "series_metadata");
         }
         item.set("place", xpath_text(&metadata_xml, "publisher/publisher_place"));
@@ -151,7 +151,7 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
         item_xml = one("crossref/standard");
         item = Item::new("standard");
         ref_xml = select(&item_xml, "standard_metadata");
-        metadata_xml = ref_xml.clone();
+        metadata_xml.clone_from(&ref_xml);
     } else if !one("crossref/conference").is_empty() {
         item_xml = one("crossref/conference");
         item = Item::new("conferencePaper");
@@ -211,10 +211,10 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
     }
 
     if ref_xml.is_empty() {
-        ref_xml = item_xml.clone();
+        ref_xml.clone_from(&item_xml);
     }
     if metadata_xml.is_empty() {
-        metadata_xml = ref_xml.clone();
+        metadata_xml.clone_from(&ref_xml);
     }
 
     item.set("abstractNote", xpath_text(&ref_xml, "description|abstract"));

@@ -140,17 +140,17 @@ fn enqueue(s: &mut App, reqs: Vec<Request>, opts: AddOptions) {
 
 /// Hand `jobs` to the worker, starting it if it's stopped.
 fn push(q: &mut Queue, jobs: Vec<Job>) {
-    let mut sh = q.shared.lock().unwrap_or_else(|e| e.into_inner());
+    let mut sh = q.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     sh.jobs.extend(jobs);
     if sh.running {
         return;
     }
     sh.running = true;
     drop(sh);
-    let shared = q.shared.clone();
+    let shared = Arc::clone(&q.shared);
     // No thread: every job waiting fails as it would adding, each row saying why.
     if let Err(e) = crate::background::spawn("library-ingest", move || work(shared)) {
-        let mut sh = q.shared.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sh = q.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         sh.running = false;
         let failed: Vec<Done> = sh.jobs.drain(..).map(|job| (job, Err(AddError::Failed(reader_library::Error::new("io", e.to_string()))), None)).collect();
         sh.results.extend(failed);
@@ -166,7 +166,7 @@ fn work(shared: Arc<Mutex<Shared>>) {
     let mut lib: Option<(PathBuf, reader_library::Library)> = None;
     loop {
         let job = {
-            let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
+            let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let Some(j) = sh.jobs.pop_front() else {
                 sh.running = false;
                 return;
@@ -179,7 +179,7 @@ fn work(shared: Arc<Mutex<Shared>>) {
             lib = match Project::open(&project, crate::brand::PROJECT_FILE) {
                 Ok(p) => Some((project.clone(), scan::scan(&p))),
                 Err(e) => {
-                    let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                     sh.results.push((job, Err(AddError::Failed(e)), None));
                     drop(sh);
                     super::wake();
@@ -199,7 +199,7 @@ fn work(shared: Arc<Mutex<Shared>>) {
         {
             moved = platform::relocate(&a.dir).err();
         }
-        shared.lock().unwrap_or_else(|e| e.into_inner()).results.push((job, r, moved));
+        shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).results.push((job, r, moved));
         super::wake();
     }
 }
@@ -344,7 +344,7 @@ fn report_unread(s: &mut App, unread: Vec<(String, String)>) {
 pub fn cancel(s: &mut App) {
     let q = &mut s.library.ingest;
     let dropped: Vec<u64> = {
-        let mut sh = q.shared.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sh = q.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         sh.jobs.drain(..).map(|j| j.id).collect()
     };
     q.rows.retain(|r| !dropped.contains(&r.id));
@@ -384,7 +384,7 @@ pub fn answer(s: &mut App, how: Option<NewVersion>) {
     if let Some(how) = how {
         let mut opts = q.job.opts.clone();
         opts.new_version = Some(how);
-        enqueue(s, vec![q.job.req.clone()], opts);
+        enqueue(s, vec![q.job.req], opts);
     }
 }
 
@@ -400,7 +400,7 @@ pub fn retry(s: &mut App, _tx: &mut Tx) {
 
 /// What the worker finished: rows replaced by items, and what came of each said.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    let results = std::mem::take(&mut s.library.ingest.shared.lock().unwrap_or_else(|e| e.into_inner()).results);
+    let results = std::mem::take(&mut s.library.ingest.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).results);
     if results.is_empty() {
         return false;
     }

@@ -11,6 +11,7 @@
 
 use super::schema::ITEM_TYPES;
 use regex::Regex;
+use std::fmt::Write as _;
 use std::sync::OnceLock;
 
 /// One creator. `last` alone (or `single`) is a one-field name: an institution.
@@ -566,12 +567,12 @@ pub fn str_to_date(s: &str) -> Date {
         let (m2, m3, m4, m6) = (g(m, 2).unwrap_or_default(), g(m, 3), g(m, 4), g(m, 6));
         let (year, month, day);
         if m2.len() == 3 || m2.len() == 4 || m3.as_deref() == Some("年") {
-            (year, month, day) = (Some(m2.clone()), m4.clone(), m6.clone());
+            (year, month, day) = (Some(m2), m4, m6);
         } else if m4.is_none() && m6.is_some() {
-            (year, month, day) = (m6.clone(), Some(m2.clone()), None);
+            (year, month, day) = (m6, Some(m2), None);
         } else {
             // en-US: month first.
-            (year, month, day) = (m6.clone(), Some(m2.clone()), m4.clone());
+            (year, month, day) = (m6, Some(m2), m4);
         }
         let long_year = year.as_ref().is_some_and(|y| y.len() > 2);
         let mut y: Option<i64> = year.as_ref().and_then(|y| y.parse().ok()).filter(|&y| y != 0);
@@ -646,9 +647,9 @@ pub fn str_to_iso(s: &str) -> Option<String> {
     let y = d.year?;
     let mut out = format!("{y:0>4}");
     if let Some(m) = d.month {
-        out.push_str(&format!("-{:02}", m + 1));
+        write!(out, "-{:02}", m + 1).ok()?;
         if let Some(day) = d.day {
-            out.push_str(&format!("-{day:02}"));
+            write!(out, "-{day:02}").ok()?;
         }
     }
     Some(out)

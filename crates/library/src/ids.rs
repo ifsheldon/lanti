@@ -199,7 +199,7 @@ impl EntryIds {
 /// write preprints); `isbn`, which may list several.
 pub fn of_entry(e: &Entry) -> EntryIds {
     let mut ids = EntryIds::default();
-    let raw = |n: &str| e.get(n).map(|v| v.latex()).filter(|s| !s.trim().is_empty());
+    let raw = |n: &str| e.get(n).map(super::bibtex::Value::latex).filter(|s| !s.trim().is_empty());
     if let Some(d) = raw("doi").and_then(|d| parse_doi(&d)) {
         if let Some(a) = arxiv_of_doi(&d) {
             ids.arxiv = Some(split_owned(&a));

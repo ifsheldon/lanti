@@ -174,7 +174,7 @@ pub fn plan_init(root: &Path, marker: &str, opts: &InitOptions) -> Result<InitPl
         let rule = gitignore_rule(DEFAULT_REFS);
         let old = read_opt(&path)?.unwrap_or_default();
         let present = old.lines().any(|l| l.trim() == rule);
-        let mut new_text = old.clone();
+        let mut new_text = old;
         if !present {
             if !new_text.is_empty() && !new_text.ends_with('\n') {
                 new_text.push('\n');

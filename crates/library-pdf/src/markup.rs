@@ -192,7 +192,7 @@ pub fn layer_ops(doc: &EditDoc, list: &[Annotation], file: &str, mark: &dyn Fn(S
         for at in map.shown(usize::try_from(page - 1).unwrap_or(usize::MAX)) {
             let Some(space) = *spaces.entry(at).or_insert_with(|| space_of(doc, at)) else { continue };
             let Some(markup) = markup_of(a, &space, mark) else { continue };
-            let date = a.get("modified").or(a.get("created")).and_then(Json::as_str).unwrap_or("").to_string();
+            let date = a.get("modified").or_else(|| a.get("created")).and_then(Json::as_str).unwrap_or("").to_string();
             out.push((id.to_string(), Op::AddMarkup { page: at, markup, id: id.to_string(), date }));
         }
     }

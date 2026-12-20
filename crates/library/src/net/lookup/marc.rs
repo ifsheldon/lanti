@@ -130,7 +130,7 @@ pub fn parse(text: &str) -> Result<Vec<Record>, String> {
             for s in xml::children(f, "subfield") {
                 let code = s.attribute("code").unwrap_or_default().chars().next();
                 // Direct text only; the catalogues' non-sorting marks (C1 controls) removed.
-                let text: String = s.children().filter(|c| c.is_text()).filter_map(|c| c.text()).collect::<Vec<_>>().join(", ");
+                let text: String = s.children().filter(roxmltree::Node::is_text).filter_map(|c| c.text()).collect::<Vec<_>>().join(", ");
                 let text: String = text.chars().filter(|c| !('\u{80}'..='\u{9f}').contains(c)).collect();
                 if text.is_empty() {
                     continue;
@@ -465,6 +465,6 @@ fn first_ws_to_space(s: &str) -> String {
 /// translation above names a dozen, which were compiled again for every record.
 fn cached(pattern: &'static str) -> Regex {
     static CACHE: OnceLock<std::sync::Mutex<std::collections::HashMap<&'static str, Regex>>> = OnceLock::new();
-    let mut c = CACHE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    let mut c = CACHE.get_or_init(Default::default).lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     c.entry(pattern).or_insert_with(|| crate::pattern::compile(pattern)).clone()
 }

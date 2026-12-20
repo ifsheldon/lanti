@@ -54,7 +54,7 @@ impl Filter {
             }
         }
         if let Some((from, to)) = self.years {
-            let Some(y) = item.bib.as_ref().and_then(|e| e.year()).and_then(|y| y.parse::<u32>().ok()) else { return false };
+            let Some(y) = item.bib.as_ref().and_then(super::bibtex::Entry::year).and_then(|y| y.parse::<u32>().ok()) else { return false };
             if from.is_some_and(|f| y < f) || to.is_some_and(|t| y > t) {
                 return false;
             }
@@ -66,7 +66,7 @@ impl Filter {
 /// What metadata search looks in: title, authors and editors, year, venue, tags and key, folded.
 pub fn haystack(item: &Item) -> String {
     let e = item.bib.as_ref();
-    let title = e.and_then(|e| e.title());
+    let title = e.and_then(super::bibtex::Entry::title);
     let (authors, editors) = e.map(|e| (e.authors(), e.editors())).unwrap_or_default();
     let fields = e.map(hay_fields).unwrap_or_default();
     haystack_of(item, title.as_deref(), &fields, &authors, &editors)

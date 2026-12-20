@@ -115,6 +115,7 @@ impl Pending {
                     *tagged.entry(t.as_str()).or_default() += 1;
                 }
             }
+            #[expect(clippy::iter_over_hash_type, reason = "sums: the order they're added in doesn't change them")]
             for (path, n) in exact {
                 for depth in 1..=path.len() {
                     *c.under.entry(path[..depth].join("/")).or_default() += n;
@@ -330,7 +331,7 @@ fn answered(s: &mut App, root: &Path, done: Vec<Trashed>) {
     if let Some((key, _)) = refused.first() {
         let why = refused.iter().map(|(k, e)| format!("{k}: {e}")).collect::<Vec<_>>().join("\n");
         tracing::warn!("couldn't move to the trash: {why}");
-        s.library.failed = Some(Failed { title: t::library_couldnt_trash(key).to_string(), details: Some(why), shown: false });
+        s.library.failed = Some(Failed { title: t::library_couldnt_trash(key), details: Some(why), shown: false });
     }
     if s.library.data.as_ref().is_some_and(|d| d.lib.project.root == root) {
         super::reload_items(s, &dirs);

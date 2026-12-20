@@ -167,7 +167,7 @@ fn row_el(s: &App, r: &Row, editing: Option<&str>, k: &Kit) -> El {
     }
     meta = meta.child(el().grow(1.0));
     let date = match r {
-        Row::File(a) => field(a, "modified").or(field(a, "created")).map(notes::day),
+        Row::File(a) => field(a, "modified").or_else(|| field(a, "created")).map(notes::day),
         Row::Pdf(o) => o.annot.modified.as_deref().map(notes::day),
     };
     let by = [r.by().map(str::to_string), date].into_iter().flatten().collect::<Vec<_>>().join(" · ");
@@ -186,7 +186,7 @@ fn row_el(s: &App, r: &Row, editing: Option<&str>, k: &Kit) -> El {
         meta = meta.child(IconButton::new(&ic::TRASH).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::pages_delete()).on_press(delete).build(k).key(format!("{key}-delete")));
     }
     let words = r.comment().unwrap_or("").to_string();
-    let mut e = col().key(key.clone()).role("option").label(if words.is_empty() { kind_word.to_string() } else { words.clone() }).w_full().px(8.0).py(7.0).gap(3.0).radius(k.radius.md).focusable(true).child(meta);
+    let mut e = col().key(key).role("option").label(if words.is_empty() { kind_word.to_string() } else { words.clone() }).w_full().px(8.0).py(7.0).gap(3.0).radius(k.radius.md).focusable(true).child(meta);
     if let Some(q) = r.quote() {
         e = e.child(text(q.to_string()).font(k.ty.small).color(c.text_muted).wrap().max_lines(2));
     }
@@ -226,7 +226,7 @@ fn row_el(s: &App, r: &Row, editing: Option<&str>, k: &Kit) -> El {
         return k.interactive(e.hover_group()).on_press(move |s: &mut App| go(s, None, page, top));
     };
     let e = if picked { e.fill(c.pressed) } else { e };
-    let (id_p, id_d, id_k, id_x, w_d, w_k) = (id.clone(), id.clone(), id.clone(), id.clone(), words.clone(), words);
+    let (id_p, id_d, id_k, id_x, w_d, w_k) = (id.clone(), id.clone(), id.clone(), id, words.clone(), words);
     k.interactive(e.hover_group())
         .on_press(move |s: &mut App| {
             // A double click's second press comes after its double press opened the field.
@@ -304,7 +304,7 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
         let chip = |label: String, pick: Option<String>, on: bool, key: String| {
             let b = Button::new(label).variant(if on { ButtonVariant::Outline } else { ButtonVariant::Ghost }).control_size(ControlSize::Small).on_press(move |s: &mut App| {
                 if let Some(m) = tab_mode(s) {
-                    m.filter = pick.clone();
+                    m.filter.clone_from(&pick);
                 }
             });
             b.build(k).key(key)

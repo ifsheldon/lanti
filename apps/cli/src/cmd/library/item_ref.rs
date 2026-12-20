@@ -128,7 +128,7 @@ pub fn item_ref(arg: &str) -> Option<Result<ItemRef, Fail>> {
 /// added; 6: a page edit on one is saved as another file).
 pub fn guard_write(path: &str) -> Result<(), Fail> {
     let found = if let Some((key, file)) = parse(path) {
-        Some((key.to_string(), file.map_or(format!("{key}.pdf"), str::to_string)))
+        Some((key.to_string(), file.map_or_else(|| format!("{key}.pdf"), str::to_string)))
     } else {
         attachment_of(Path::new(path)).map(|(dir, name)| (dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), name))
     };

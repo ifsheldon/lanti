@@ -172,7 +172,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         deleted: Vec::new(),
         matches: found.iter().map(match_doc).collect(),
     };
-    let where_ = a.page.map_or("in the document".to_string(), |p| format!("on page {p}"));
+    let where_ = a.page.map_or_else(|| "in the document".to_string(), |p| format!("on page {p}"));
     if found.len() != 1 {
         if g.json {
             print_json(&d)?;
@@ -317,7 +317,7 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
                         .iter()
                         .map(|q| {
                             let (xs, ys) = (q.map(|p| p[0]), q.map(|p| p[1]));
-                            [xs.iter().cloned().fold(f32::INFINITY, f32::min), ys.iter().cloned().fold(f32::INFINITY, f32::min), xs.iter().cloned().fold(f32::NEG_INFINITY, f32::max), ys.iter().cloned().fold(f32::NEG_INFINITY, f32::max)]
+                            [xs.iter().copied().fold(f32::INFINITY, f32::min), ys.iter().copied().fold(f32::INFINITY, f32::min), xs.iter().copied().fold(f32::NEG_INFINITY, f32::max), ys.iter().copied().fold(f32::NEG_INFINITY, f32::max)]
                         })
                         .collect()
                 };

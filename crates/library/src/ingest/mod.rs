@@ -358,7 +358,7 @@ fn ids_of(list: &[Identifier]) -> EntryIds {
 /// Merge what is known about a paper's identifiers: `b` fills what `a` lacks.
 fn merge_ids(mut a: EntryIds, b: &EntryIds) -> EntryIds {
     if a.doi.is_none() {
-        a.doi = b.doi.clone();
+        a.doi.clone_from(&b.doi);
     }
     match (&mut a.arxiv, &b.arxiv) {
         (None, Some(x)) => a.arxiv = Some(x.clone()),
@@ -423,7 +423,7 @@ impl<'a> Ingest<'a> {
     fn look(&self, path: &Path, file_name: &str) -> std::result::Result<FirstLook, Incomplete> {
         match self.services.pdf.first_look(path, file_name) {
             Err(e) => Err(Incomplete { reason: "unreadable", message: format!("the PDF's text can't be read: {e}") }),
-            Ok(FirstLook::Input(input)) if input.pages.iter().all(|p| p.lines.iter().all(|l| l.is_empty())) => Err(Incomplete { reason: "no_text", message: "the first pages have no text (a scan without OCR?)".into() }),
+            Ok(FirstLook::Input(input)) if input.pages.iter().all(|p| p.lines.iter().all(std::vec::Vec::is_empty)) => Err(Incomplete { reason: "no_text", message: "the first pages have no text (a scan without OCR?)".into() }),
             Ok(l) => Ok(l),
         }
     }
@@ -469,7 +469,7 @@ impl<'a> Ingest<'a> {
         // A collection that is a symlink would take the new item out of the project (and the
         // scan, which doesn't follow one, would never list it).
         refuse_symlinks(&refs_dir, collection)?;
-        let mut dir = refs_dir.clone();
+        let mut dir = refs_dir;
         for p in &parts {
             dir.push(p);
             if dir.join(BIB_FILE).is_file() {
@@ -539,7 +539,7 @@ impl<'a> Ingest<'a> {
         let hash = got.hash.clone();
         self.duplicate_by_hash(&hash, opts)?;
         let file_name = got.file_name.unwrap_or_else(|| url.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string());
-        let r = self.add_pdf(PdfFile { path: tmp.clone(), temporary: true, hash, url: Some(url.to_string()) }, file_name, parent, opts);
+        let r = self.add_pdf(PdfFile { path: tmp, temporary: true, hash, url: Some(url.to_string()) }, file_name, parent, opts);
         // Moved into the item when it was made; removed otherwise.
         if r.is_ok() && !opts.dry_run {
             guard.keep();
@@ -675,7 +675,7 @@ impl<'a> Ingest<'a> {
         // A folder that isn't an item (a collection) holds its name too, and a name Windows
         // reserves (`aux`) can't be a folder there: the person's key is then made anew, as a taken one.
         let key = if new.keep_key && key::is_valid(&new.entry.key) && !key::is_reserved(&new.entry.key) && !lib.is_taken(&new.entry.key) && !parent_dir.join(&new.entry.key).exists() { new.entry.key.clone() } else { key::generate(Some(&new.entry), new.file_name.as_deref(), |k| lib.is_taken(k) || parent_dir.join(k).exists()) };
-        new.entry.key = key.clone();
+        new.entry.key.clone_from(&key);
         let dir = parent_dir.join(&key);
         let pdf_name = format!("{key}.pdf");
         let mut attachment = new.pdf.as_ref().map(|p| LockEntry { name: pdf_name.clone(), hash: Some(p.hash.clone()), url: p.url.clone() });
@@ -828,7 +828,8 @@ impl<'a> Ingest<'a> {
         }
         let listed = if replace { None } else { self.lib.items[pos].lock.iter().find(|e| e.name == name).cloned() };
         // The PDF in a temporary file beside where it goes (a dry run's in the system's).
-        let tmp = temp_in(&if opts.dry_run { std::env::temp_dir() } else { dir.clone() }, "attach");
+        let system;
+        let tmp = temp_in(if opts.dry_run { system = std::env::temp_dir(); &system } else { &dir }, "attach");
         let mut guard = Cleanup(Some(tmp.clone()));
         let mut attachment = LockEntry { name: name.clone(), hash: None, url: None };
         let pdf = match (pdf, download) {
@@ -857,7 +858,7 @@ impl<'a> Ingest<'a> {
                 return Err(AddError::Duplicate { rule: Rule::Hash, key: other.key.clone(), dir: other.dir.clone() });
             }
             attachment.hash = Some(p.hash.clone());
-            attachment.url = p.url.clone();
+            attachment.url.clone_from(&p.url);
         }
         attachment.url = attachment.url.or_else(|| listed.and_then(|e| e.url));
         if let Some(p) = pdf.filter(|_| !opts.dry_run) {

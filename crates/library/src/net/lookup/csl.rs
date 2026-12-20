@@ -9,6 +9,7 @@
 use super::item::{Creator, Item, creator_valid_for, field_valid, item_type, primary_creator};
 use super::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES};
 use serde_json::Value;
+use std::fmt::Write as _;
 
 fn text(v: &Value) -> Option<String> {
     match v {
@@ -50,21 +51,21 @@ fn date(d: &Value) -> Option<String> {
     let int = |v: &Value| v.as_i64().or_else(|| v.as_str().and_then(|s| s.parse().ok()));
     let start: Vec<i64> = parts.first()?.as_array()?.iter().map_while(int).collect();
     let end: Vec<i64> = parts.get(1).and_then(Value::as_array).map(|a| a.iter().map_while(int).collect()).unwrap_or_default();
-    let edtf = |p: &[i64]| -> String {
+    let edtf = |p: &[i64]| -> Option<String> {
         let mut s = format!("{:04}", p[0]);
         for x in &p[1..p.len().min(3)] {
-            s.push_str(&format!("-{x:02}"));
+            write!(s, "-{x:02}").ok()?;
         }
-        s
+        Some(s)
     };
     let circa = d.get("circa").is_some_and(|v| v.as_bool() == Some(true) || v.as_i64().is_some_and(|x| x != 0) || v.as_str().is_some_and(|s| !s.is_empty()));
     if d.get("season").is_none() && !start.is_empty() && (!end.is_empty() || circa) {
-        let mut s = edtf(&start);
+        let mut s = edtf(&start)?;
         if circa {
             s.push('~');
         }
         if !end.is_empty() {
-            s = format!("{s}/{}", edtf(&end));
+            s = format!("{s}/{}", edtf(&end)?);
         }
         return Some(s);
     }
@@ -74,7 +75,7 @@ fn date(d: &Value) -> Option<String> {
     if let Some(name) = start.get(1).and_then(|&m| usize::try_from(m).ok()?.checked_sub(1)).and_then(|m| MONTHS.get(m)) {
         s.push_str(name);
         match start.get(2).filter(|&&x| x != 0) {
-            Some(day) => s.push_str(&format!(" {day}, ")),
+            Some(day) => write!(s, " {day}, ").ok()?,
             None => s.push(' '),
         }
     }

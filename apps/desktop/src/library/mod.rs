@@ -238,12 +238,12 @@ pub fn closing(s: &mut App, i: usize) {
 static WAKER: Mutex<Option<Waker>> = Mutex::new(None);
 
 pub fn set_waker(w: Waker) {
-    *WAKER.lock().unwrap_or_else(|e| e.into_inner()) = Some(w);
+    *WAKER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(w);
 }
 
 /// Wake the window from another thread (a scan landing, the watcher, ingest's worker).
 pub(crate) fn wake() {
-    if let Some(w) = WAKER.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+    if let Some(w) = WAKER.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref() {
         w();
     }
 }
@@ -346,7 +346,7 @@ impl State {
         let (failed, at) = (tx.clone(), path.clone());
         let spawned = crate::background::spawn("library-scan", move || {
             let t0 = rune::time::now();
-            let result = if path.is_dir() { Project::open(&path, crate::brand::PROJECT_FILE).map(|p| build(reader_library::scan::scan(&p), sort)).map_err(|e| Unread::Failed(e.message.clone())) } else { Err(Unread::Missing) };
+            let result = if path.is_dir() { Project::open(&path, crate::brand::PROJECT_FILE).map(|p| build(reader_library::scan::scan(&p), sort)).map_err(|e| Unread::Failed(e.message)) } else { Err(Unread::Missing) };
             let ms = t0.elapsed().as_secs_f64() * 1000.0;
             // Not sent: a newer read (or another project) took this one's place.
             if tx.send(Loaded { generation, path, result, ms }).is_ok() {
@@ -788,7 +788,9 @@ pub fn copy_bibtex(s: &mut App, tx: &mut Tx) {
     let read: Result<Vec<String>, String> = targets(s).iter().map(|i| i.read_bib().map(|(text, _)| text.trim_end().to_string()).map_err(|e| format!("{}: {e}", i.key))).collect();
     match read {
         Ok(texts) if !texts.is_empty() => {
-            tx.copy(texts.join("\n\n") + "\n");
+            let mut text = texts.join("\n\n");
+            text.push('\n');
+            tx.copy(text);
             s.library.copied = Some("bib");
             notice::show(s, reader_i18n::t::library_copied_bibtex(texts.len() as u64), None);
         }

@@ -397,7 +397,7 @@ fn opened(s: &mut App, id: u64, hash: &str) {
     let Some(o) = r.open.get_mut(&id) else { return };
     o.seen = true;
     r.send(Cmd::Opened(hash.to_string()));
-    let k = r.kept.entry(hash.to_string()).or_insert(Kept { status: fresh.unwrap_or_default(), ..Kept::default() });
+    let k = r.kept.entry(hash.to_string()).or_insert_with(|| Kept { status: fresh.unwrap_or_default(), ..Kept::default() });
     let first = k.status == Status::Unread;
     if first {
         k.status = Status::Reading;

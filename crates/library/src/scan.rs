@@ -36,7 +36,7 @@ pub struct ScanProblem {
 
 /// `f` over `items` on up to `threads` threads, results in order.
 pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(16).min(items.len().div_ceil(32)).max(1);
+    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get).min(16).min(items.len().div_ceil(32)).max(1);
     if threads == 1 {
         return items.iter().map(f).collect();
     }
@@ -223,7 +223,7 @@ impl Library {
                         s.push('\n');
                     }
                     let mut e = e.clone();
-                    e.key = i.key.clone();
+                    e.key.clone_from(&i.key);
                     s.push_str(&e.to_canonical());
                 }
                 None => skipped.push(i),

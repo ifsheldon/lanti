@@ -141,7 +141,7 @@ impl super::Recognizer for ZoteroRecognizer {
         let body = serde_json::to_vec(&request_json(input)).map_err(|e| NetError::new(NetErrorKind::Rejected, e.to_string()))?;
         {
             // Held across the request: calls from several threads still go one at a time.
-            let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+            let mut last = self.last.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some(t) = *last {
                 let since = t.elapsed();
                 if since < GAP {

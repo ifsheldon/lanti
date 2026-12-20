@@ -68,7 +68,7 @@ pub fn fetch(m: &Missing, d: &dyn Downloader) -> Result<Fetched> {
     // The lock and the folders come from other people: `assets -> /elsewhere` would take the
     // folders made, the temporary file and the rename out of the project.
     super::refuse_symlinks(&m.dir, &m.entry.name)?;
-    let parent = target.parent().unwrap_or(Path::new(".")).to_path_buf();
+    let parent = target.parent().unwrap_or_else(|| Path::new(".")).to_path_buf();
     std::fs::create_dir_all(&parent).map_err(|e| Error::io(&parent, e))?;
     super::refuse_symlinks(&m.dir, &m.entry.name)?;
     let inside = match (parent.canonicalize(), m.dir.canonicalize()) {

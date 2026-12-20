@@ -42,7 +42,7 @@ pub fn text(n: N) -> String {
     if n.is_text() {
         return n.text().unwrap_or_default().to_string();
     }
-    n.descendants().filter(|d| d.is_text()).filter_map(|d| d.text()).collect()
+    n.descendants().filter(roxmltree::Node::is_text).filter_map(|d| d.text()).collect()
 }
 
 /// `ZU.xpathText`: the text of every node the path selects, joined with `, `; a final step
