@@ -160,6 +160,8 @@ pub enum DiagCommand {
     /// Ask the resolver for an identifier: the BibTeX as it came and in the canonical form
     /// (`doi`, `arxiv` or `isbn`, then the identifier; arXiv's own DOIs stay DOIs here).
     Resolve { kind: String, id: String },
+    /// arXiv's stamp up page 1's margin of a PDF: the paper and version it says it is, if any.
+    Stamp { file: PathBuf },
     /// Read an item's files and write them back through the library: which come out different.
     Roundtrip {
         dir: PathBuf,
@@ -866,6 +868,14 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 return print_json(&serde_json::json!({"schema": schema("lib-diag-resolve"), "bibtex": r.bibtex, "canonical": canonical}));
             }
             line(canonical.trim_end())
+        }
+        DiagCommand::Stamp { file } => {
+            let s = reader_library_pdf::stamp::read(file);
+            if g.json {
+                let stamp = s.as_ref().map(|s| serde_json::json!({"id": s.id, "version": s.version, "date": s.date}));
+                return print_json(&serde_json::json!({"schema": schema("lib-diag-stamp"), "stamp": stamp}));
+            }
+            line(s.map(|s| format!("arXiv:{} {}", s.versioned(), s.date)).unwrap_or_else(|| "no stamp".into()))
         }
         DiagCommand::Roundtrip { dir, write } => {
             let mut results = Vec::new();

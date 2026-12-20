@@ -246,6 +246,44 @@ pub fn arxiv_of_url(url: &str) -> Option<(String, Option<u32>)> {
     Some(split_owned(&c[1]))
 }
 
+/// What arXiv stamps up the left margin of page 1 of every PDF it serves: which paper and which
+/// version the file is, and the date that version was submitted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArxivStamp {
+    /// Without the version (`1706.03762`, `hep-th/9711200`).
+    pub id: String,
+    pub version: u32,
+    /// `2023-08-02`.
+    pub date: String,
+}
+
+impl ArxivStamp {
+    /// `1706.03762v7`.
+    pub fn versioned(&self) -> String {
+        format!("{}v{}", self.id, self.version)
+    }
+}
+
+/// The whole stamp and nothing else: `arXiv:1706.03762v7 [cs.CL] 2 Aug 2023`, or an old-style id
+/// with or without its category (`arXiv:hep-th/9711200v3 22 Jan 1998`,
+/// `arXiv:math/0211159v1 [math.DG] 11 Nov 2002`). The version and the date are always there; a
+/// reference in a bibliography (`arXiv:1607.06450, 2016`) never has both in this shape.
+fn arxiv_stamp_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    re(&R, r"^arXiv:(\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})v(\d{1,3})(?: \[[A-Za-z.-]+\])? (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ((?:19|20)\d\d)$")
+}
+
+/// Read one line of text as arXiv's stamp (runs of spaces as one). Only the shape is checked
+/// here: that the line stands where the stamp does is the PDF reader's to check.
+pub fn parse_arxiv_stamp(line: &str) -> Option<ArxivStamp> {
+    let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    let c = arxiv_stamp_re().captures(&line)?;
+    let version: u32 = c[2].parse().ok().filter(|v| *v > 0)?;
+    let day: u32 = c[3].parse().ok().filter(|d| (1..=31).contains(d))?;
+    let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|m| *m == &c[4])? + 1;
+    Some(ArxivStamp { id: c[1].to_string(), version, date: format!("{}-{month:02}-{day:02}", &c[5]) })
+}
+
 /// Where arXiv serves an id's PDF; a version pins the bytes.
 pub fn arxiv_pdf_url(id: &str) -> String {
     format!("https://arxiv.org/pdf/{id}")

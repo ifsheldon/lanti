@@ -93,12 +93,20 @@ impl Env {
 
 /// A one-page PDF with these lines of text (each test's own, so their hashes differ).
 fn paper(dir: &Path, name: &str, lines: &[&str]) -> PathBuf {
+    stamped(dir, name, lines, None)
+}
+
+/// [`paper`], with arXiv's stamp set as arXiv sets it: 20 pt, turned to read up the left margin.
+fn stamped(dir: &Path, name: &str, lines: &[&str], stamp: Option<&str>) -> PathBuf {
     let mut doc = Document::with_version("1.7");
     let pages = doc.new_object_id();
     let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica-Bold", "Encoding" => "WinAnsiEncoding" });
     let mut s = String::new();
     for (i, l) in lines.iter().enumerate() {
         s.push_str(&format!("BT /F1 {} Tf 72 {} Td ({l}) Tj ET\n", if i == 0 { 18 } else { 11 }, 700 - 30 * i));
+    }
+    if let Some(t) = stamp {
+        s.push_str(&format!("BT /F1 20 Tf 0 1 -1 0 32 210 Tm ({t}) Tj ET\n"));
     }
     let content = doc.add_object(Stream::new(dictionary! {}, s.into_bytes()));
     let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()], "Contents" => content, "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } } });
@@ -504,4 +512,63 @@ fn an_incomplete_item_is_completed_later_and_keeps_its_key() {
     assert!(e.read("refs/draft/metadata.toml").ends_with("provisional-key = true\n"));
     assert_eq!(e.json(&["rename", "draft", "vaswani2017attention"], None).1, 0);
     assert!(!e.read("refs/vaswani2017attention/metadata.toml").contains("provisional-key"));
+}
+
+#[test]
+fn an_arxiv_pdf_says_its_version_in_its_stamp() {
+    let e = env("stamp");
+    let parent = e.p.parent().unwrap().to_path_buf();
+    e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());
+    e.can("download/arxiv.org/pdf/1706.03762v5", &std::fs::read(paper(&parent, "v5.pdf", &["Attention, version five"])).unwrap());
+    e.added(&["1706.03762v5"]);
+    let key = "vaswani2017attention";
+    let dir = format!("refs/{key}");
+    e.calls();
+
+    // v7's PDF from arXiv: the stamp says which version it is, so the question is asked, before
+    // anything is sent to the recogniser or the resolver.
+    let v7 = stamped(&parent, "attention.pdf", &["Attention Is All You Need", "found again here"], Some("arXiv:1706.03762v7  [cs.CL]  2 Aug 2023"));
+    let before = snapshot(&e.p);
+    let (r, code) = e.refused(&[v7.to_str().unwrap()]);
+    assert_eq!((r["status"].as_str(), code), (Some("other_version"), 1));
+    assert_eq!(r["existing"], json!({"key": key, "path": dir, "rule": "arxiv", "have": 5, "new": 7}));
+    assert_eq!(snapshot(&e.p), before);
+    assert!(e.calls().is_empty());
+
+    // replace: v7's bytes in place of v5's, its arXiv URL (the version in it) in the lock, the
+    // annotations looked for again.
+    let o = Command::new(crate::common::bin()).args(["annotate", &format!("@{key}"), "--quote", "five"]).current_dir(&e.p).env("RUNE_DIRS_ROOT", &e.root).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let r = e.added(&[v7.to_str().unwrap(), "--new-version", "replace"]);
+    assert_eq!((r["status"].as_str(), r["key"].as_str()), (Some("replaced"), Some(key)));
+    assert_eq!(r["relocated"], json!({"checked": 1, "moved": 0, "unlocated": 1}));
+    let bytes = std::fs::read(&v7).unwrap();
+    assert_eq!(std::fs::read(e.p.join(&dir).join(format!("{key}.pdf"))).unwrap(), bytes);
+    assert_eq!(e.read(&format!("{dir}/lock.toml")), format!("[[file]]\nname = \"{key}.pdf\"\nhash = \"{}\"\nurl = \"https://arxiv.org/pdf/1706.03762v7\"\n", hash(&bytes)));
+    assert!(e.calls().is_empty());
+
+    // Another copy of v7 (other bytes, the same stamp): the same paper and version, a duplicate.
+    let again = stamped(&parent, "attention-copy.pdf", &["Attention Is All You Need", "printed again"], Some("arXiv:1706.03762v7 [cs.CL] 2 Aug 2023"));
+    let (r, _) = e.refused(&[again.to_str().unwrap()]);
+    assert_eq!((r["status"].as_str(), r["existing"]["rule"].as_str()), (Some("duplicate"), Some("arxiv")));
+
+    // An arXiv id in the text, even in the stamp's very shape, isn't the stamp: no version is
+    // read, the recogniser is asked, and the paper is an ordinary duplicate.
+    let cites = stamped(&parent, "cites.pdf", &["A survey of attention", "arXiv:1706.03762v5 [cs.CL] 6 Dec 2017", "[1] Vaswani et al. Attention is all you need. arXiv:1706.03762, 2017."], None);
+    e.can("recognize/cites.pdf.json", br#"{"arxiv":"1706.03762"}"#);
+    e.calls();
+    let (r, _) = e.refused(&[cites.to_str().unwrap()]);
+    assert_eq!((r["status"].as_str(), r["existing"]["rule"].as_str()), (Some("duplicate"), Some("arxiv")));
+    assert_eq!(e.calls().iter().map(|c| c["call"].as_str().unwrap()).collect::<Vec<_>>(), ["recognize"]);
+
+    // A stamped PDF of a paper the project lacks: resolved by the stamp's id, no recogniser; the
+    // version kept in the lock, so a later version given by id is asked about.
+    e.can("resolve/arxiv/2010.11929.bib", VIT_BIB.as_bytes());
+    let vit = stamped(&parent, "vit.pdf", &["An Image is Worth 16x16 Words"], Some("arXiv:2010.11929v2 [cs.CV] 3 Jun 2021"));
+    let r = e.added(&[vit.to_str().unwrap()]);
+    assert_eq!((r["key"].as_str(), r["resolved"].clone()), (Some("dosovitskiy2020image"), json!({"kind": "arxiv", "value": "2010.11929v2"})));
+    assert_eq!(r["attachment"]["url"], "https://arxiv.org/pdf/2010.11929v2");
+    assert_eq!(e.calls().iter().map(|c| c["call"].as_str().unwrap()).collect::<Vec<_>>(), ["resolve"]);
+    let (r, _) = e.refused(&["2010.11929v1"]);
+    assert_eq!((r["status"].as_str(), r["existing"]["have"].as_u64(), r["existing"]["new"].as_u64()), (Some("other_version"), Some(2), Some(1)));
 }

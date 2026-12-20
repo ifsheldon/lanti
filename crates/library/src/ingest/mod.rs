@@ -26,9 +26,14 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Reads what the recogniser is sent from a PDF.
+/// Reads from a PDF what ingest needs: what the recogniser is sent, and arXiv's stamp.
 pub trait PdfReader {
     fn recognizer_input(&self, path: &Path, file_name: &str) -> std::result::Result<RecognizerInput, String>;
+
+    /// Which arXiv paper, in which version, the file says it is (the stamp up page 1's margin).
+    fn arxiv_stamp(&self, _path: &Path) -> Option<ids::ArxivStamp> {
+        None
+    }
 }
 
 /// The services ingest works through.
@@ -459,10 +464,46 @@ impl Ingest<'_> {
     }
 
     /// A PDF: recognise it, resolve what was recognised, make the item from what is known.
-    fn add_pdf(&mut self, pdf: PdfFile, file_name: String, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
+    ///
+    /// An arXiv PDF says itself which paper and version it is, in the stamp up page 1's margin:
+    /// then that id is resolved and the recogniser isn't asked (no page text leaves the machine,
+    /// and it works with recognition switched off), and the version is compared as one given in
+    /// the input is (spec 7.2's question). The stamp is the file's own statement, so its id wins
+    /// over any the resolved entry names. Its arXiv URL, version and all, goes in `lock.toml` for
+    /// a local file: where those bytes are published, and what the next comparison reads.
+    fn add_pdf(&mut self, mut pdf: PdfFile, file_name: String, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
         let mut new = NewItem { entry: Entry::new("misc", "new"), pdf: None, download: None, file_name: Some(file_name.clone()), keep_key: false, incomplete: None, fetched: None, resolved: None, recognized: None, possible: Vec::new() };
         let incomplete = |reason: &'static str, message: String| Some(Incomplete { reason, message });
         let offline_or = |e: &NetError, other: &'static str| if matches!(e.kind, NetErrorKind::Network | NetErrorKind::Unavailable) { "offline" } else { other };
+        if let Some(stamp) = self.services.pdf.arxiv_stamp(&pdf.path) {
+            let id = Identifier::Arxiv(stamp.versioned());
+            if pdf.url.is_none() {
+                pdf.url = Some(ids::arxiv_pdf_url(id.value()));
+            }
+            let stamped = ids_of(std::slice::from_ref(&id));
+            if let Some((key, dir, _, _)) = self.version_target(&stamped, opts) {
+                return self.add_version(&key, &dir, Some(pdf), None, &stamped, opts);
+            }
+            self.duplicate_by_ids(&stamped, opts)?;
+            match self.services.resolver.resolve(&id).and_then(|res| parse_resolved(&res.bibtex).map(|e| (e, res.bibtex))) {
+                Ok((e, raw)) => {
+                    new.entry = e;
+                    new.fetched = Some(raw);
+                    new.resolved = Some(id);
+                }
+                Err(e) => {
+                    add_id_fields(&mut new.entry, std::slice::from_ref(&id));
+                    new.incomplete = incomplete(offline_or(&e, "unresolved"), format!("arxiv {} couldn't be resolved: {e}", id.value()));
+                }
+            }
+            let ids = merge_ids(stamped, &ids::of_entry(&new.entry));
+            if let Some((key, dir, _, _)) = self.version_target(&ids, opts) {
+                return self.add_version(&key, &dir, Some(pdf), None, &ids, opts);
+            }
+            self.duplicate_by_ids(&ids, opts)?;
+            new.pdf = Some(pdf);
+            return self.create(new, parent, opts);
+        }
         match self.services.pdf.recognizer_input(&pdf.path, &file_name) {
             Err(e) => new.incomplete = incomplete("unreadable", format!("the PDF's text can't be read: {e}")),
             // Zotero sends nothing for a PDF without text: there is nothing to recognise.

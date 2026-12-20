@@ -67,13 +67,18 @@ impl Ingest<'_> {
             let Some(name) = pdf else {
                 return Err(Error::new("unrecognized", format!("{key} has no identifier in its ref.bib and no PDF to recognise")).at(&dir).into());
             };
-            let input = self.services.pdf.recognizer_input(&dir.join(&name), &name).map_err(|e| Error::new("unreadable", format!("the PDF's text can't be read: {e}")).at(dir.join(&name)))?;
-            if input.pages.iter().all(|p| p.lines.iter().all(|l| l.is_empty())) {
-                return Err(Error::new("no_text", "the first pages have no text (a scan without OCR?)").at(dir.join(&name)).into());
+            // An arXiv PDF names itself in its stamp, as at ingest: then the recogniser isn't asked.
+            if let Some(stamp) = self.services.pdf.arxiv_stamp(&dir.join(&name)) {
+                list = vec![Identifier::Arxiv(stamp.versioned())];
+            } else {
+                let input = self.services.pdf.recognizer_input(&dir.join(&name), &name).map_err(|e| Error::new("unreadable", format!("the PDF's text can't be read: {e}")).at(dir.join(&name)))?;
+                if input.pages.iter().all(|p| p.lines.iter().all(|l| l.is_empty())) {
+                    return Err(Error::new("no_text", "the first pages have no text (a scan without OCR?)").at(dir.join(&name)).into());
+                }
+                let r = self.services.recognizer.recognize(&input).map_err(net_failed)?.ok_or_else(|| Error::new("unrecognized", "the recogniser didn't recognise it"))?;
+                list = r.identifiers();
+                recognized = Some(r);
             }
-            let r = self.services.recognizer.recognize(&input).map_err(net_failed)?.ok_or_else(|| Error::new("unrecognized", "the recogniser didn't recognise it"))?;
-            list = r.identifiers();
-            recognized = Some(r);
         }
         let mut found: Option<(Entry, String, Identifier)> = None;
         let mut last_err: Option<NetError> = None;
