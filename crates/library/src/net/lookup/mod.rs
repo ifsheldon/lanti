@@ -68,6 +68,10 @@ pub struct Lookup<'a> {
     started: Instant,
     /// The first transport failure, 429 or 5xx.
     trouble: Option<String>,
+    /// The first request [`Fetch`] refused for what it is, not for the network (a redirect to
+    /// plain http, a bad URI, too many redirects, a body over the limit): kept with its kind, so
+    /// that it isn't retried as network trouble.
+    refused: Option<NetError>,
     /// An answer that couldn't be read.
     rejected: Option<String>,
 }
@@ -107,8 +111,12 @@ impl Lookup<'_> {
         };
         match self.fetch.get(url, accept, left.min(REQUEST_TIMEOUT)) {
             Ok(r) => Some(r),
-            Err(e) => {
+            Err(e) if matches!(e.kind, NetErrorKind::Network) => {
                 self.trouble.get_or_insert(e.message);
+                None
+            }
+            Err(e) => {
+                self.refused.get_or_insert(e);
                 None
             }
         }
@@ -125,7 +133,7 @@ fn host(url: &str) -> &str {
 
 /// Resolve one identifier through `fetch`.
 pub fn resolve(fetch: &dyn Fetch, id: &Identifier) -> Result<Resolved, NetError> {
-    let mut l = Lookup { fetch, started: Instant::now(), trouble: None, rejected: None };
+    let mut l = Lookup { fetch, started: Instant::now(), trouble: None, refused: None, rejected: None };
     let found = match id {
         Identifier::Doi(d) => doi::search(&mut l, d, false),
         Identifier::Arxiv(a) => arxiv::search(&mut l, a),
@@ -134,6 +142,9 @@ pub fn resolve(fetch: &dyn Fetch, id: &Identifier) -> Result<Resolved, NetError>
     let Some(found) = found else {
         if let Some(t) = l.trouble {
             return Err(NetError::new(NetErrorKind::Network, t));
+        }
+        if let Some(e) = l.refused {
+            return Err(e);
         }
         if let Some(r) = l.rejected {
             return Err(NetError::new(NetErrorKind::Rejected, r));

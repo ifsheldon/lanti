@@ -32,9 +32,18 @@ pub fn search(l: &mut Lookup, doi: &str, child: bool) -> Option<Item> {
             }
         }
     } else if body.contains("http://datacite.org/schema") || body.contains("\"agency\": \"DataCite\"") || body.contains("\"providerId\": ") {
-        super::datacite::import(&body)?
+        let Some(i) = super::datacite::import(&body) else {
+            l.note_rejected("DataCite: the answer isn't JSON".into());
+            return None;
+        };
+        i
     } else {
-        super::csl::import(&body)?
+        // Whatever else doi.org's agency sent (CSL-JSON is the last form asked for).
+        let Some(i) = super::csl::import(&body) else {
+            l.note_rejected("doi.org: the answer isn't DataCite, Crossref or CSL JSON".into());
+            return None;
+        };
+        i
     };
     // The import translator's completion, then (at the top) the search translator's.
     item.base_done();
