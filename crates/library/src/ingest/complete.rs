@@ -133,6 +133,9 @@ impl Ingest<'_> {
             let mut meta = self.lib.items[pos].read_metadata()?;
             item::write_bib(&dir, &entry)?;
             meta.set_incomplete(false);
+            // The key was made before the data was known: the app offers the data's until the
+            // item is renamed or the offer dismissed (spec 4.1: never applied by itself).
+            meta.set_provisional_key(!key::same(&suggested, &key));
             item::write_metadata(&dir, &meta)?;
             let (refs, coll) = (self.lib.items[pos].refs.clone(), self.lib.items[pos].collection.clone());
             self.lib.items[pos] = Item::load(&dir, &refs, coll);

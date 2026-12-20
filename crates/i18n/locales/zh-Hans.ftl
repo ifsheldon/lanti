@@ -2957,3 +2957,4 @@ library-selected-count = 已选中 { $count } 个条目
 library-export-bib = 导出 BibTeX…
 library-exported-bib = 已将 { $count } 个条目导出到 { $file }。
 library-couldnt-export-bib = 无法导出 BibTeX
+library-keep-key = 保留现在的引用键

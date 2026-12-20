@@ -2984,3 +2984,4 @@ library-selected-count = { $count } 件を選択中
 library-export-bib = BibTeX を書き出す…
 library-exported-bib = { $count } 件を { $file } に書き出しました。
 library-couldnt-export-bib = BibTeX を書き出せませんでした
+library-keep-key = 今の引用キーのままにする

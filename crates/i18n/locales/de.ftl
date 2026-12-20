@@ -3209,3 +3209,4 @@ library-exported-bib = { $count ->
    *[other] { $count } Einträge nach { $file } exportiert.
 }
 library-couldnt-export-bib = BibTeX konnte nicht exportiert werden
+library-keep-key = Aktuellen Schlüssel behalten

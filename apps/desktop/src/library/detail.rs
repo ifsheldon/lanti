@@ -60,10 +60,12 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
         }
         out = out.child(row().w_full().child(again.build(k).key("library-complete")));
     }
-    // Completed: the key the new data would give, offered (spec 4.1: never applied by itself).
-    if let Some((_, key)) = s.library.completing.suggested.as_ref().filter(|(d, _)| *d == item.dir) {
-        let rename = Button::new(t::library_rename_to(key)).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::complete::rename).build(k).key("library-rename-suggested");
-        out = out.child(row().w_full().child(rename));
+    // Completed: the key the new data would give, offered (spec 4.1: never applied by itself)
+    // until it's taken or dismissed.
+    if let Some(key) = super::complete::suggested(s) {
+        let rename = Button::new(t::library_rename_to(&key)).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::complete::rename).build(k).key("library-rename-suggested");
+        let keep = IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_keep_key()).on_press(super::complete::dismiss).build(k).key("library-keep-key");
+        out = out.child(row().w_full().gap(4.0).center_y().child(rename).child(keep));
     }
     out = out.child(actions(s, item, k));
     // Files that don't read: what and why, so the item's state is never a mystery.

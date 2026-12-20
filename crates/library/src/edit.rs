@@ -54,6 +54,18 @@ pub fn remove_tag(dir: &Path, tag: &str) -> Result<()> {
     write_metadata(dir, &m)
 }
 
+/// Mark the item in `dir` as having a key made before its data was known (completion, when the
+/// data names it otherwise), or take the mark away (the offer dismissed): `metadata.toml`'s
+/// `provisional-key`.
+pub fn set_provisional_key(dir: &Path, on: bool) -> Result<()> {
+    let mut m = read_metadata(dir)?;
+    if m.provisional_key() == on {
+        return Ok(());
+    }
+    m.set_provisional_key(on);
+    write_metadata(dir, &m)
+}
+
 /// The field the venue is kept in for this entry: the one it has (`journal`, then `booktitle`),
 /// else by its type (`booktitle` for papers in proceedings and chapters, `journal` otherwise).
 pub fn venue_field(e: &Entry) -> &'static str {

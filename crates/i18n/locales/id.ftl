@@ -2968,3 +2968,4 @@ library-selected-count = { $count } item dipilih
 library-export-bib = Ekspor BibTeX…
 library-exported-bib = { $count } entri diekspor ke { $file }.
 library-couldnt-export-bib = Tidak dapat mengekspor BibTeX
+library-keep-key = Pertahankan kunci saat ini

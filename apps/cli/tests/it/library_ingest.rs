@@ -499,4 +499,9 @@ fn an_incomplete_item_is_completed_later_and_keeps_its_key() {
     assert_eq!(e.calls().iter().map(|c| c["call"].as_str().unwrap()).collect::<Vec<_>>(), ["recognize", "resolve"]);
     // Complete now: asking again is refused.
     assert_eq!(refused("draft"), ("not_incomplete".to_string(), 2));
+    // The key was the file's, so the offer is kept on disk (the app shows it after a restart)
+    // until the item is renamed: a rename is the person's choice of key.
+    assert!(e.read("refs/draft/metadata.toml").ends_with("provisional-key = true\n"));
+    assert_eq!(e.json(&["rename", "draft", "vaswani2017attention"], None).1, 0);
+    assert!(!e.read("refs/vaswani2017attention/metadata.toml").contains("provisional-key"));
 }

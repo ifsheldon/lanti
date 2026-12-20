@@ -363,7 +363,7 @@ pub struct LibCompleteDoc {
     /// The identifier the bibliographic data came from; none when the recogniser gave a title and authors only.
     #[serde(skip_serializing_if = "Option::is_none")]
     resolved: Option<IdDoc>,
-    /// The key the new data would give, when it isn't the item's: `lib rename KEY SUGGESTED` takes it (the key is never changed here: it may be cited already).
+    /// The key the new data would give, when it isn't the item's: `lib rename KEY SUGGESTED` takes it (the key is never changed here: it may be cited already). metadata.toml gets `provisional-key = true`, so the app offers it.
     #[serde(skip_serializing_if = "Option::is_none")]
     suggested_key: Option<String>,
     /// Items that may be the same paper (the same title, first author and year).

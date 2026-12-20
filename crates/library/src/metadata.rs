@@ -13,6 +13,11 @@
 //! - `incomplete = true`: ingest couldn't tell what the item is, or couldn't fetch its
 //!   bibliographic data (no network); `ref.bib` holds only what was known. Taken away when the
 //!   data is filled in.
+//! - `provisional-key = true`: the citation key was made before the item's data was known (from
+//!   the file name), and the data came later (`lib complete`, Try again). The app offers the key
+//!   the data gives (spec 4.1: never applied by itself) until the item is renamed or the offer is
+//!   dismissed, which takes the marker away. Without it a key is the person's choice and nothing
+//!   is offered: a key may be cited already.
 //!
 //! Edits go through `toml_edit`: comments, order and keys this version doesn't know stay.
 
@@ -158,6 +163,19 @@ impl Metadata {
             self.doc.insert("incomplete", toml_edit::value(true));
         } else {
             self.doc.remove("incomplete");
+        }
+    }
+
+    /// The key was made before the item's data was known: see the module's notes.
+    pub fn provisional_key(&self) -> bool {
+        self.doc.get("provisional-key").and_then(Item::as_bool).unwrap_or(false)
+    }
+
+    pub fn set_provisional_key(&mut self, on: bool) {
+        if on {
+            self.doc.insert("provisional-key", toml_edit::value(true));
+        } else {
+            self.doc.remove("provisional-key");
         }
     }
 

@@ -2973,3 +2973,4 @@ library-selected-count = 已選取 { $count } 個條目
 library-export-bib = 匯出 BibTeX…
 library-exported-bib = 已將 { $count } 個條目匯出到 { $file }。
 library-couldnt-export-bib = 無法匯出 BibTeX
+library-keep-key = 保留目前的引用鍵

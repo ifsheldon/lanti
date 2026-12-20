@@ -6,8 +6,9 @@
 //! several files in one step, so the changes are made in an order that keeps the item readable
 //! (the folder first, then the files in it) and undone in reverse if one fails.
 //! `ref.bib` keeps every byte but the key's; `lock.toml` keeps its formatting (`toml_edit`).
+//! A rename is the person choosing the key, so `metadata.toml`'s `provisional-key` goes with it.
 
-use crate::item::{ANNOTATION_FILE, BIB_FILE, LOCK_FILE};
+use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
 use crate::scan::Library;
 use crate::{Error, Result, fsio, key};
 use std::path::PathBuf;
@@ -76,7 +77,28 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     {
         writes.push((ANNOTATION_FILE.to_string(), a.to_string()));
     }
+    if item.has_metadata {
+        let mut m = item.read_metadata().map_err(fix_first)?;
+        if m.provisional_key() {
+            m.set_provisional_key(false);
+            writes.push((METADATA_FILE.to_string(), m.to_string()));
+        }
+    }
     Ok(RenamePlan { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, writes })
+}
+
+/// The key to offer an item whose key was made before its data was known (`provisional-key`):
+/// what its data gives now, as ingest would name it, when that isn't its key. Worked out from
+/// the item as read, so an edit of `ref.bib` since is taken into account. The marker is read
+/// from `metadata.toml` as it is now (a file of a few lines: microseconds).
+pub fn suggested(lib: &Library, item: &Item) -> Option<String> {
+    if !item.has_metadata || !item.read_metadata().ok()?.provisional_key() {
+        return None;
+    }
+    let entry = item.bib.as_ref()?;
+    let parent = item.dir.parent()?;
+    let k = key::generate(Some(entry), None, |k| !key::same(k, &item.key) && (lib.is_taken(k) || parent.join(k).exists()));
+    (!key::same(&k, &item.key)).then_some(k)
 }
 
 enum Done {

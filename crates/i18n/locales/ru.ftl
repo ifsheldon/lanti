@@ -3397,3 +3397,4 @@ library-exported-bib = { $count ->
    *[other] { $count } записей экспортировано в { $file }.
 }
 library-couldnt-export-bib = Не удалось экспортировать BibTeX
+library-keep-key = Оставить текущий ключ

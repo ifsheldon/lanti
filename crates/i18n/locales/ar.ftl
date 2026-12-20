@@ -3543,3 +3543,4 @@ library-exported-bib = { $count ->
    *[other] صُدّرت { $count } مدخلات إلى { $file }.
 }
 library-couldnt-export-bib = تعذّر تصدير BibTeX
+library-keep-key = الإبقاء على المفتاح الحالي

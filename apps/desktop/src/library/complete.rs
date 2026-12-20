@@ -1,7 +1,9 @@
 //! Try again, for an item ingest left to be completed (spec 7.1): the library looks it up again
 //! (`Ingest::complete`, as `lib complete` does), on a thread, and the item's row and details are
 //! read again when it lands. The citation key stays (spec 4.1); when the new data would name it
-//! otherwise, the details pane offers that rename. What fails says why in the error pill.
+//! otherwise, completion marks the item (`metadata.toml`'s `provisional-key`) and
+//! the details pane offers that rename, worked out from the item on disk each time it shows, so
+//! the offer outlives a restart. What fails says why in the error pill.
 
 use super::{Failed, platform};
 use crate::app::App;
@@ -18,8 +20,6 @@ type Outcome = Result<Completed, AddError>;
 pub struct Completing {
     /// The item being looked up again (its folder), and the answer to come.
     running: Option<(PathBuf, String, Receiver<Outcome>)>,
-    /// The key the new data would give the item in this folder.
-    pub suggested: Option<(PathBuf, String)>,
 }
 
 impl Completing {
@@ -67,7 +67,6 @@ pub fn poll(s: &mut App) -> bool {
             if let (Some(bib), Some(root)) = (&done.fetched, s.library.data.as_ref().map(|d| d.lib.project.root.clone())) {
                 super::remember::fetched(s, &root, &done.key, bib);
             }
-            s.library.completing.suggested = done.suggested_key.map(|k| (done.dir.clone(), k));
             super::reload_items(s, &[done.dir]);
         }
         Err(e) => {
@@ -82,12 +81,26 @@ pub fn poll(s: &mut App) -> bool {
     true
 }
 
+/// The key the selected item's data gives, offered while its key is provisional.
+pub fn suggested(s: &App) -> Option<String> {
+    let d = s.library.data.as_ref()?;
+    reader_library::rename::suggested(&d.lib, s.library.selected_item()?)
+}
+
 /// Take the key the new data gives (the details pane's Rename to …).
 pub fn rename(s: &mut App, tx: &mut Tx) {
-    let Some((dir, new)) = s.library.completing.suggested.take() else { return };
-    let Some(id) = s.library.data.as_ref().and_then(|d| d.lib.items.iter().position(|i| i.dir == dir).map(|i| d.ids[i].clone())) else { return };
+    let (Some(new), Some(id)) = (suggested(s), s.library.table.cursor().map(str::to_string)) else { return };
     let mut edit = rune::TextEdit::new(&new);
     edit.set_selection(new.len(), new.len());
     s.library.key_edit = Some(super::FieldEdit { item: id, field: "key", edit, error: None });
     super::commit_key(s, tx);
+}
+
+/// Keep the key: the offer goes, for good (the marker comes off `metadata.toml`).
+pub fn dismiss(s: &mut App, _tx: &mut Tx) {
+    let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
+    match reader_library::edit::set_provisional_key(&dir, false) {
+        Ok(()) => super::reload_items(s, &[dir]),
+        Err(e) => s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(e.to_string()), shown: false }),
+    }
 }

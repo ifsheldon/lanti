@@ -147,7 +147,7 @@ pub struct State {
     pub panes: prefs::Panes,
     /// What's remembered outside the project: reading places and status, recent searches.
     pub remember: remember::Remember,
-    /// An incomplete item being looked up again (Try again), and the rename it suggests.
+    /// An incomplete item being looked up again (Try again).
     pub completing: complete::Completing,
     /// Export BibTeX… writing the project's `.bib`.
     exporting: export::Exporting,

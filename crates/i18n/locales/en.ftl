@@ -5015,3 +5015,5 @@ library-exported-bib = { $count ->
 }
 # Library view: error title when the .bib couldn't be written; why is under Details.
 library-couldnt-export-bib = Couldn’t export the BibTeX
+# Library view: tooltip of the × beside “Rename to …”: dismisses the offer and keeps the citation key.
+library-keep-key = Keep the current key

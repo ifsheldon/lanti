@@ -122,6 +122,12 @@ struct MetadataFormat {
     /// only what was known.
     #[serde(default)]
     incomplete: Option<bool>,
+    /// `true`: the citation key was made before the item's data was known (from the file name)
+    /// and `lib complete` found data that names it otherwise. The app offers that key until the
+    /// item is renamed (which takes this away) or the offer is dismissed; delete the line to stop
+    /// it.
+    #[serde(default, rename = "provisional-key")]
+    provisional_key: Option<bool>,
 }
 
 /// `lock.toml`: written by the program, not by hand. Which bytes each attachment and each tracked

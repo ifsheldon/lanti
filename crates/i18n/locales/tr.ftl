@@ -3160,3 +3160,4 @@ library-selected-count = { $count } öğe seçildi
 library-export-bib = BibTeX’i dışa aktar…
 library-exported-bib = { $count } kayıt { $file } dosyasına aktarıldı.
 library-couldnt-export-bib = BibTeX dışa aktarılamadı
+library-keep-key = Mevcut anahtarı koru

@@ -3183,3 +3183,4 @@ library-selected-count = { $count } आइटम चुने गए
 library-export-bib = BibTeX एक्सपोर्ट करें…
 library-exported-bib = { $count } प्रविष्टियाँ { $file } में एक्सपोर्ट हुईं।
 library-couldnt-export-bib = BibTeX एक्सपोर्ट नहीं हो सका
+library-keep-key = मौजूदा कुंजी रखें
