@@ -834,21 +834,31 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
     let _ = crate::background::spawn("annotation-watch", || {
         loop {
             std::thread::sleep(EVERY);
+            // The files are stat'ed with the lock let go: the UI takes it every frame, and a
+            // stat on a slow or network file system can take long.
+            let files: Vec<(PathBuf, Option<(u64, SystemTime)>)> = {
+                let g = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(w) = g.as_ref() else { continue };
+                w.files.iter().map(|(f, seen)| (f.clone(), *seen)).collect()
+            };
+            let now: Vec<(PathBuf, Option<(u64, SystemTime)>)> = files.into_iter().filter_map(|(f, seen)| {
+                let now = stamp(&f);
+                (now != seen).then_some((f, now))
+            }).collect();
+            if now.is_empty() {
+                continue;
+            }
             let mut g = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
             let Some(w) = g.as_mut() else { continue };
-            let mut wake = false;
-            let Watched { files, changed, .. } = w;
-            for (file, seen) in files.iter_mut() {
-                let now = stamp(file);
-                if now != *seen {
-                    *seen = now;
-                    if let Some(dir) = file.parent() {
-                        changed.push(dir.to_path_buf());
-                    }
-                    wake = true;
+            for (file, stamp) in now {
+                // Still watched (the tab may have closed meanwhile).
+                let Some(seen) = w.files.get_mut(&file) else { continue };
+                *seen = stamp;
+                if let Some(dir) = file.parent() {
+                    w.changed.push(dir.to_path_buf());
                 }
             }
-            if wake && let Some(waker) = &w.waker {
+            if let Some(waker) = &w.waker {
                 waker();
             }
         }
