@@ -787,16 +787,25 @@ pub fn ask_save(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions
     };
     let made = !dir.exists() && std::fs::create_dir_all(&dir).is_ok();
     let o = rune::FileDialogOptions { title: t::library_save_edited_copy().into(), file_name: Some(name), directory: Some(dir.clone()), ..o };
-    let tidy = move || {
-        if made && std::fs::read_dir(&dir).is_ok_and(|mut d| d.next().is_none()) {
-            let _ = std::fs::remove_dir(&dir);
+    let tidy = {
+        let dir = dir.clone();
+        move || {
+            if made && std::fs::read_dir(&dir).is_ok_and(|mut d| d.next().is_none()) {
+                let _ = std::fs::remove_dir(&dir);
+            }
         }
     };
     tx.save_file(o, move |s: &mut App, result, tx| {
-        if let Ok(Some(path)) = result {
-            then(s, path, tx);
+        match result {
+            // A copy going into the folder keeps it: the save may be put off (text still being
+            // recognised) and write after this returns.
+            Ok(Some(path)) if path.starts_with(&dir) => then(s, path, tx),
+            Ok(Some(path)) => {
+                then(s, path, tx);
+                tidy();
+            }
+            _ => tidy(),
         }
-        tidy();
     });
 }
 
