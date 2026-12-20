@@ -19,6 +19,10 @@ use std::borrow::Cow;
 /// The frame's corners, as the reader's (`chrome::FRAME_RADIUS`).
 const FRAME_RADIUS: f32 = 10.0;
 const ROW_H: f32 = 32.0;
+/// The cells' inset either side.
+const CELL_PAD: f32 = 8.0;
+/// The tags column's width until the person drags it: two short tags, or one and "+N".
+const TAGS_W: f32 = 120.0;
 /// An empty state's paragraph: at most 64 Latin or 36 CJK characters wide (design.md 3), so
 /// about 13 pt × 36 for either.
 const PARAGRAPH_W: f32 = 440.0;
@@ -377,7 +381,7 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
     let style = TableStyle {
         row_height: ROW_H,
         header_height: 28.0,
-        cell_pad: 8.0,
+        cell_pad: CELL_PAD,
         font: k.ty.ui.features(crate::chrome::TNUM),
         mono: k.ty.mono.features(crate::chrome::TNUM),
         header_font: k.ty.small_medium,
@@ -410,7 +414,9 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
         TableColumn::new(Column::Authors.id(), t::library_col_authors()).flex(1.2).min(80.0).max(320.0).sortable(),
         TableColumn::new(Column::Year.id(), t::library_col_year()).width(64.0).min(44.0).align(Align::End).sortable(),
         TableColumn::new(Column::Venue.id(), t::library_col_venue()).flex(0.9).min(64.0).max(280.0).sortable(),
-        TableColumn::new(Column::Tags.id(), t::library_tags()).flex(0.7).min(48.0).max(240.0).sortable(),
+        // As wide as a tag or two, so the cell can show whole chips (`tag_chips`); the person
+        // can widen it.
+        TableColumn::new(Column::Tags.id(), t::library_tags()).width(TAGS_W).min(48.0).max(320.0).sortable(),
         TableColumn::new(Column::Added.id(), t::library_col_added()).width(100.0).min(92.0).align(Align::End).sortable(),
     ];
     let mut tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| s.library.ingest.rows.len() + s.library.visible.len(), |s: &App, i| row_id(s, i)).key(TABLE).name(t::library_tab()).style(style).scroll_bar(true).cursor_outline(false);
@@ -462,9 +468,14 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
             "tags" => {
                 let Some(ix) = item_at(s, i) else { return Cell::text("") };
                 let tags = &d.lib.items[ix].tags;
-                // Whole chips, as many as fit; the rest are cut at the column's edge.
-                let chips = tags.iter().map(|t| row().h(20.0).px(6.0).center().radius(4.0).fill(chip_fill).child(text(t.clone()).font(chip_font).color(chip_ink)));
-                Cell::el(row().gap(4.0).center_y().w_full().min_w(0.0).clip_soft(0.0).children(chips)).label(r.tags.clone())
+                let room = s.library.table.column_width(Column::Tags.id()).unwrap_or(TAGS_W) - 2.0 * CELL_PAD;
+                let chip = |t: &str| row().h(20.0).px(6.0).center().radius(4.0).fill(chip_fill).min_w(0.0).shrink().child(text(t.to_string()).font(chip_font).color(chip_ink).truncate().min_w(0.0));
+                let (shown, more) = tag_chips(tags, room, chip_font);
+                let rest = (more > 0).then(|| text(t::library_more_tags(more as u64)).font(chip_font.features(crate::chrome::TNUM)).color(muted));
+                let cell = row().gap(4.0).center_y().w_full().min_w(0.0).clip_soft(0.0).children(tags[..shown].iter().map(|t| chip(t))).children(rest);
+                // What "+N" stands for, on hover.
+                let cell = if more > 0 { cell.help(r.tags.clone()) } else { cell };
+                Cell::el(cell).label(r.tags.clone())
             }
             _ => Cell::text(r.added.clone()).color(muted),
         }
@@ -505,6 +516,26 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
     .w_full()
     .grow(1.0)
     .min_h(0.0)
+}
+
+/// How many of `tags` show as whole chips in `room` points, and how many are left for "+N":
+/// a chip is never cut ("typesett" reads as another tag), except a first one too wide for the
+/// column alone, which ends in "…" rather than show nothing.
+fn tag_chips(tags: &[String], room: f32, font: rune::TextStyle) -> (usize, usize) {
+    const PAD: f32 = 12.0;
+    const GAP: f32 = 4.0;
+    let w = |t: &str| rune::text::measure(t, &[], font, None).0.ceil();
+    let mut used = 0.0;
+    for (i, t) in tags.iter().enumerate() {
+        let more = tags.len() - i - 1;
+        let plus = if more > 0 { GAP + w(&t::library_more_tags(more as u64)) } else { 0.0 };
+        let next = used + if i > 0 { GAP } else { 0.0 } + w(t) + PAD;
+        if next + plus > room {
+            return if i == 0 { (1, more) } else { (i, tags.len() - i) };
+        }
+        used = next;
+    }
+    (tags.len(), 0)
 }
 
 fn k_small(k: &Kit) -> rune::TextStyle {

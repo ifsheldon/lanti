@@ -2943,3 +2943,4 @@ library-unread = 未读
 library-recent-searches = 最近的搜索
 library-rename-to = 改名为 { $key }
 library-couldnt-complete = 没能补全 { $key }
+library-more-tags = +{ $count }

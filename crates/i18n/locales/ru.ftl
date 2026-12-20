@@ -3373,3 +3373,4 @@ library-unread = Не прочитано
 library-recent-searches = Недавние поиски
 library-rename-to = Переименовать в { $key }
 library-couldnt-complete = Не удалось дополнить { $key }
+library-more-tags = +{ $count }

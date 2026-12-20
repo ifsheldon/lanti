@@ -2959,3 +2959,4 @@ library-unread = 未讀
 library-recent-searches = 最近的搜尋
 library-rename-to = 改名為 { $key }
 library-couldnt-complete = 沒能補全 { $key }
+library-more-tags = +{ $count }

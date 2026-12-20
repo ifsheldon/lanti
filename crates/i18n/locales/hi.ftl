@@ -3169,3 +3169,4 @@ library-unread = बिना पढ़ा
 library-recent-searches = हाल की खोजें
 library-rename-to = नाम बदलकर { $key } करें
 library-couldnt-complete = { $key } पूरा नहीं हो सका
+library-more-tags = +{ $count }

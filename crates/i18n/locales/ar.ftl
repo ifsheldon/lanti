@@ -3523,3 +3523,4 @@ library-unread = غير مقروء
 library-recent-searches = عمليات البحث الأخيرة
 library-rename-to = إعادة التسمية إلى { $key }
 library-couldnt-complete = تعذّر إكمال { $key }
+library-more-tags = +{ $count }

@@ -3152,3 +3152,4 @@ library-unread = Okunmadı
 library-recent-searches = Son aramalar
 library-rename-to = { $key } olarak yeniden adlandır
 library-couldnt-complete = { $key } tamamlanamadı
+library-more-tags = +{ $count }

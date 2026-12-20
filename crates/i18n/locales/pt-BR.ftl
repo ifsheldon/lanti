@@ -3238,3 +3238,4 @@ library-unread = Não lido
 library-recent-searches = Pesquisas recentes
 library-rename-to = Renomear para { $key }
 library-couldnt-complete = Não foi possível completar { $key }
+library-more-tags = +{ $count }

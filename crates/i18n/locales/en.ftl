@@ -4987,3 +4987,5 @@ library-recent-searches = Recent searches
 library-rename-to = Rename to { $key }
 # Library view: error title when looking an incomplete item up again failed; { $key } is its citation key.
 library-couldnt-complete = Couldn’t complete { $key }
+# Library view: the tags column, after the tags that fit: how many more there are (all of them in its tooltip).
+library-more-tags = +{ $count }

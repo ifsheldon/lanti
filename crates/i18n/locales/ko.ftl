@@ -2961,3 +2961,4 @@ library-unread = 읽지 않음
 library-recent-searches = 최근 검색
 library-rename-to = { $key }(으)로 이름 변경
 library-couldnt-complete = { $key }을(를) 보완할 수 없음
+library-more-tags = +{ $count }

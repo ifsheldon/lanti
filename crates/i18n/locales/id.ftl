@@ -2960,3 +2960,4 @@ library-unread = Belum dibaca
 library-recent-searches = Pencarian terbaru
 library-rename-to = Ganti nama menjadi { $key }
 library-couldnt-complete = Tidak dapat melengkapi { $key }
+library-more-tags = +{ $count }

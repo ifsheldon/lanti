@@ -2970,3 +2970,4 @@ library-unread = 未読
 library-recent-searches = 最近の検索
 library-rename-to = { $key } に名前を変更
 library-couldnt-complete = { $key } を補完できませんでした
+library-more-tags = +{ $count }
