@@ -11,7 +11,9 @@
 //! - `annotation_unlocated`: waits for a person to place it again (spec 5);
 //! - `asset_not_locked`: `metadata.toml` tracks an asset `lock.toml` doesn't list yet;
 //! - `attachment_not_locked`: a file beside `ref.bib` that `lock.toml` doesn't list;
-//! - `refs_missing`, `unreadable`: a reference directory isn't there, a folder doesn't read.
+//! - `refs_missing`, `unreadable`: a reference directory isn't there, a folder doesn't read;
+//! - `reserved_key`: the key is a name Windows reserves (`aux`, `con`, `com1`...): the folder
+//!   reads here but can't exist on Windows.
 
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE};
 use crate::key;
@@ -67,6 +69,8 @@ fn check_item(item: &Item, opts: CheckOptions) -> Vec<Problem> {
     }
     if !key::is_valid(&item.key) {
         out.push(problem("invalid_key", Error, item, None, format!("{:?} isn't a valid citation key (ASCII letters, digits, _ - and .)", item.key)));
+    } else if key::is_reserved(&item.key) {
+        out.push(problem("reserved_key", Warning, item, None, format!("{} is a name Windows reserves: the folder can't exist there; `lib rename` gives it another", item.key)));
     }
     if let Some(e) = &item.bib
         && e.key != item.key

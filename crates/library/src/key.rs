@@ -63,11 +63,34 @@ const SURNAME_READINGS: &[(&str, &str)] = &[
     ("阚", "kan"),
 ];
 
+/// The longest key (spec 4.1).
+pub const MAX_LEN: usize = 128;
+
 /// A key people and BibTeX can both use as a folder name: ASCII letters, digits, `_`, `-` and
 /// `.`, starting with a letter or digit, not ending with `.` (Windows drops it), at most 128.
 pub fn is_valid(key: &str) -> bool {
     let b = key.as_bytes();
-    !b.is_empty() && b.len() <= 128 && b[0].is_ascii_alphanumeric() && !key.ends_with('.') && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
+    !b.is_empty() && b.len() <= MAX_LEN && b[0].is_ascii_alphanumeric() && !key.ends_with('.') && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
+}
+
+/// Names Windows reserves for devices (`con`, `aux`, `nul`, `prn`, `com1`–`com9`,
+/// `lpt1`–`lpt9`), without case and whatever follows a dot (`aux.2020` too): no folder can have
+/// one there. Valid keys still (a folder made on Linux or macOS stays readable), but never made.
+pub fn is_reserved(key: &str) -> bool {
+    let stem = key.split('.').next().unwrap_or(key).to_ascii_lowercase();
+    match stem.as_str() {
+        "con" | "aux" | "nul" | "prn" => true,
+        s => (s.starts_with("com") || s.starts_with("lpt")) && s.len() == 4 && matches!(s.as_bytes()[3], b'1'..=b'9'),
+    }
+}
+
+/// `s` cut to at most `max` bytes, at a character boundary.
+fn cut(s: &str, max: usize) -> &str {
+    let mut n = max.min(s.len());
+    while !s.is_char_boundary(n) {
+        n -= 1;
+    }
+    &s[..n]
 }
 
 /// Keys are compared without case: macOS and Windows folders are, so `Smith2020` and
@@ -239,15 +262,19 @@ pub fn base(entry: Option<&Entry>, file_name: Option<&str>) -> String {
         };
         // A year alone names nothing.
         if !key.is_empty() && key != year {
-            return key;
+            // A long organisation's name or title word would make a key past the limit.
+            return cut(&key, MAX_LEN).to_string();
         }
     }
     from_file_name(file_name.unwrap_or(""))
 }
 
 /// `base` itself when free, else `base` + `a`, `b`, … `z`, `aa`, `ab`, … : the first one
-/// `taken` says is free.
+/// `taken` says is free. A name Windows reserves ([`is_reserved`]) counts as taken. Each
+/// candidate is cut to fit [`MAX_LEN`] with its suffix, the base giving way.
 pub fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
+    let taken = |k: &str| is_reserved(k) || taken(k);
+    let base = cut(base, MAX_LEN);
     if !taken(base) {
         return base.to_string();
     }
@@ -261,7 +288,7 @@ pub fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
             k /= 26;
         }
         suffix.reverse();
-        let candidate = format!("{base}{}", String::from_utf8(suffix).unwrap_or_default());
+        let candidate = format!("{}{}", cut(base, MAX_LEN - suffix.len()), String::from_utf8(suffix).unwrap_or_default());
         if !taken(&candidate) {
             return candidate;
         }
