@@ -46,9 +46,25 @@ use std::sync::mpsc::{Receiver, channel};
 /// The library tab's id in the tab strip (a document's is its number).
 pub const TAB: &str = "library";
 
-/// The library's tab: pinned first, an icon with its name in the tooltip, never closed.
-pub fn tab_item<'a>() -> rune_kit::shell::TabItem<'a, App> {
-    rune_kit::shell::TabItem::new(TAB, reader_i18n::t::library_tab()).icon(&rune_theme_opencode::icons::ARCHIVE).pinned(true).closable(false).allow_drop_onto(false)
+/// The library's tab: pinned first, an icon with its name in the tooltip, never closed. Pinned,
+/// the strip keeps it in a partition of its own, so no tab or group is dragged before it; it has
+/// no tab menu, so it never joins a group. In the vertical rail, unless folded to icons, its name
+/// beside the icon, painted as the documents' are (`chrome::strip`).
+pub fn tab_item<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> rune_kit::shell::TabItem<'a, App> {
+    let name = reader_i18n::t::library_tab();
+    let item = rune_kit::shell::TabItem::new(TAB, if vertical { "" } else { name }).icon(&rune_theme_opencode::icons::ARCHIVE).pinned(true).closable(false).allow_drop_onto(false);
+    if !vertical {
+        return item;
+    }
+    let color = if shown(s) { k.c.text_strong } else { k.c.text_base };
+    item.help(name).decorate(move |e, _| {
+        let e = e.label(name);
+        if compact {
+            return e;
+        }
+        let label = rune::text(name).font(k.ty.ui_compact).color(color).truncate_middle().w_full().a11y_hidden();
+        e.child(rune::row().pin(Some(32.0), Some(0.0), Some(26.0), Some(0.0)).center_y().child(label))
+    })
 }
 
 /// The table's key: its rows are keyed inside it.

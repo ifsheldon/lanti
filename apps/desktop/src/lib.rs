@@ -39,6 +39,8 @@ pub mod export;
 pub mod files;
 pub mod frames;
 pub mod gpu;
+pub mod groups;
+pub mod rail;
 pub mod i18n;
 pub mod image_export;
 pub mod js;
@@ -216,7 +218,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         .instant_entrances()
         .on_button(nav::on_button)
         .child(chrome::tab_bar(s, k, insets, strip_w))
-        .child(if library::shown(s) { library::view::body(s, k, dark, cx.window_size().0) } else { chrome::body(s, k, dark, cx.window_size(), cx.layout_with("body", |r| r[1]).unwrap_or(chrome::TITLEBAR_H), viewer::viewer(s, k, dark)) });
+        .child(rail::body(s, k, cx.window_size(), cx.layout_with("body", |r| r[1]).unwrap_or(chrome::TITLEBAR_H), if library::shown(s) { rune::el() } else { viewer::viewer(s, k, dark) }));
     let root = files::drop_target(root);
     // Linux has no native pop-up menus: Rune hands them over and rune-kit draws them.
     let mut layer = Vec::new();
@@ -242,6 +244,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     present_view::layer(s, cx, &mut layer);
     edit::redact::dialog(s, k, &mut layer);
     edit::dialogs(s, k, &mut layer);
+    groups::dialog(s, k, &mut layer);
     export::dialog(s, k, &mut layer);
     image_export::layers(s, k, &mut layer);
     edit::closing_dialog(s, k, &mut layer);

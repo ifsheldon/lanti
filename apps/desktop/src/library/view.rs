@@ -59,11 +59,19 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
         Load::Failed { path, why } => failed(path, why, k),
         Load::Loading(_) | Load::Ready => table_area(s, k, dark, side, detail),
     };
-    let mut body = row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).instant_changes();
-    if side {
-        body = body.child(super::sidebar::sidebar(s, k).child(handle("library-side-handle", false)));
+    // Without the sidebar the frame brings its own row and insets (`frame`).
+    if !side {
+        return frame(inner, k, false);
     }
-    body.child(frame(inner, k, side))
+    row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).instant_changes()
+        .child(super::sidebar::sidebar(s, k).child(handle("library-side-handle", false)))
+        .child(frame(inner, k, true))
+}
+
+/// Whether the library's sidebar shows in a body `width` wide: the vertical tab rail draws its
+/// quiet divider beside it, as beside a document's sidebar (`rail::body`).
+pub fn sidebar_shown(s: &App, width: f32) -> bool {
+    super::shown(s) && panes_shown(s, width).0
 }
 
 /// A pane's resizing edge: the pointer drags it 1:1 (DESIGN.md), within design.md 7's range,
