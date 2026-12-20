@@ -19,7 +19,7 @@ use std::path::Path;
 
 #[derive(Args, Debug)]
 pub struct AddArgs {
-    /// What to add, each in turn: PDF files, DOIs, arXiv ids or URLs, ISBNs, URLs of PDFs, reference files (BibTeX, RIS: read by their content); `-` reads one from stdin.
+    /// What to add, each in turn: PDF files, DOIs, arXiv ids or URLs, ISBNs, URLs of PDFs, reference files (BibTeX, RIS, EndNote tagged: read by their content); `-` reads one from stdin.
     #[arg(required = true, num_args = 1.., value_name = "WHAT")]
     pub what: Vec<String>,
     /// Put new items in this collection (`transformers/vision`), made if it isn't there.

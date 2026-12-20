@@ -299,6 +299,26 @@ fn add_ris_records() {
     assert!(e.calls().is_empty());
 }
 
+#[test]
+fn add_endnote_tagged_chinese() {
+    let e = env("refer");
+    // As CNKI exports it: a byte-order mark, CRLF, one-field Chinese names.
+    let enw = "\u{feff}%0 Journal Article\r\n%A 张三\r\n%A 李四\r\n%+ 北京大学信息管理系,北京,100871\r\n%T 基于深度学习的中文文献识别研究\r\n%J 情报学报\r\n%D 2020\r\n%V 39\r\n%N 05\r\n%K 深度学习;文献识别\r\n%P 512-520\r\n%W CNKI\r\n";
+    let (v, code) = add_file(&e, "cnki.enw", enw.as_bytes(), &[]);
+    assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
+    assert_eq!(
+        e.read("refs/zhang2020jiyu/ref.bib"),
+        "@article{zhang2020jiyu,\n  author = {张三 and 李四},\n  title = {基于深度学习的中文文献识别研究},\n  journal = {情报学报},\n  volume = {39},\n  number = {05},\n  pages = {512--520},\n  year = {2020},\n  keywords = {深度学习;文献识别},\n}\n"
+    );
+    // Not UTF-8: refused with why, never read as mojibake.
+    let gb: Vec<u8> = [&b"%0 Journal Article\n%A "[..], &[0xcd, 0xf5, 0xce, 0xe5], b"\n%D 2019\n"].concat();
+    let (v, code) = add_file(&e, "gb.enw", &gb, &[]);
+    assert_eq!((v["results"][0]["error"]["code"].as_str(), code), (Some("unparseable"), 4), "{v}");
+    // Without an identifier the same title, authors and year only hint, as from a .bib.
+    let (v, code) = e.json(&["add", "-", "--dry-run"], Some(enw.as_bytes()));
+    assert_eq!((v["results"][0]["possible_duplicates"].clone(), code), (json!(["zhang2020jiyu"]), 0), "{v}");
+}
+
 /// Text where a byte count lands inside a character (`Šť`, `中文`) once crashed every command
 /// that read the item, and every later `lib add`.
 #[test]
