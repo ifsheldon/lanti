@@ -7,9 +7,11 @@
 use crate::quote::{self, QuoteMatch};
 use reader_core::Document;
 use reader_core::search::fold_text;
-use reader_library::annotate::{bounds, set_place};
-use reader_library::{Annotation, AnnotationFile, Json};
+use reader_library::annotate::{self, bounds, set_place};
+use reader_library::item::write_annotations;
+use reader_library::{Annotation, AnnotationFile, Error, Json};
 use std::collections::HashMap;
+use std::path::Path;
 
 /// What happened to one annotation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,6 +128,54 @@ pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> 
             r.changed = true;
         }
         out.push(r);
+    }
+    Ok(out)
+}
+
+/// What [`relocate_item`] did to one item.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ItemRelocation {
+    /// Each annotation on text checked: the attachment it is on, and what happened, by attachment
+    /// name then the file's order.
+    pub results: Vec<(String, Relocation)>,
+    /// Attachments annotations point at that aren't on disk (or aren't a file name in the
+    /// folder): their annotations weren't checked.
+    pub missing: Vec<String>,
+    /// The annotation file was written (something changed, and not a dry run).
+    pub written: bool,
+}
+
+/// Open an attachment for [`relocate_item`]: the engine's errors as the library's (`io`,
+/// `invalid_pdf`, `truncated`, `encrypted`), at the file.
+pub fn open_attachment(path: &Path, password: Option<&str>) -> Result<Document, Error> {
+    Document::open_with_password(path, password).map_err(|e| Error::new(e.code(), e.message).at(path))
+}
+
+/// Find the annotations on text of the item at `dir` again in every attachment they point at, as
+/// it is on disk now, and write the annotation file when something changed (unless `dry_run`):
+/// what `lib relocate`, `lib add --new-version replace` and the app run after an attachment
+/// changed. `open` opens an attachment ([`open_attachment`], or the caller's own, which may join
+/// an OCR file's words to scanned pages so annotations on them are found too). An annotation file
+/// that doesn't read is the library's error, and nothing is written.
+pub fn relocate_item(dir: &Path, dry_run: bool, mut open: impl FnMut(&Path) -> Result<Document, Error>) -> Result<ItemRelocation, Error> {
+    let mut file = annotate::read(dir)?;
+    let mut names: Vec<String> = file.annotations.iter().filter_map(|a| a.file().map(str::to_string)).collect();
+    names.sort();
+    names.dedup();
+    let mut out = ItemRelocation::default();
+    for name in names {
+        let path = dir.join(&name);
+        if name.contains(['/', '\\']) || !path.is_file() {
+            out.missing.push(name);
+            continue;
+        }
+        let doc = open(&path)?;
+        let rs = relocate(&doc, &mut file, &name).map_err(|e| Error::new("invalid_pdf", e).at(&path))?;
+        out.results.extend(rs.into_iter().map(|r| (name.clone(), r)));
+    }
+    if out.results.iter().any(|(_, r)| r.changed) && !dry_run {
+        write_annotations(dir, &file)?;
+        out.written = true;
     }
     Ok(out)
 }

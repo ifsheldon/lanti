@@ -11,10 +11,10 @@ use crate::library_ref::{self, ItemRef};
 use crate::out::{BIN, Fail, line, note, print_json, schema};
 use clap::Args;
 use reader_library::annotate::{self, COLORS, KINDS, TextAnnotation};
-use reader_library::item::{ANNOTATION_FILE, write_annotations};
+use reader_library::item::ANNOTATION_FILE;
 use reader_library::{Annotation, Item, Json, time};
 use reader_library_pdf::quote::{self, QuoteMatch};
-use reader_library_pdf::relocate::{self, Relocation};
+use reader_library_pdf::relocate;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -50,6 +50,8 @@ pub struct QuoteArgs {
     /// Find the place and report the annotation, but write nothing.
     #[arg(long)]
     pub dry_run: bool,
+    #[command(flatten)]
+    pub password: crate::secret::PasswordArgs,
 }
 
 /// A place a quote matched.
@@ -149,7 +151,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         return Err(Fail::usage("--by takes a name; leave it out for none"));
     }
     let r = item_ref(arg)?;
-    let input = Input::open(&r.path.to_string_lossy(), None)?;
+    let input = Input::open(&r.path.to_string_lossy(), a.password.get()?)?;
     let doc = input.doc()?;
     let pages = match a.page {
         Some(p) if p == 0 || p > doc.page_count() => return Err(Fail::new("page_out_of_range", 2, format!("page {p} is not in the document ({} pages)", doc.page_count()))),
@@ -362,6 +364,8 @@ pub struct RelocateArgs {
     /// Report what would change, but write nothing.
     #[arg(long)]
     pub dry_run: bool,
+    #[command(flatten)]
+    pub password: crate::secret::PasswordArgs,
 }
 
 /// One annotation checked.
@@ -399,34 +403,24 @@ pub struct LibRelocateDoc {
 }
 
 /// Find an item's annotations on text again in its attachments as they are on disk now, and
-/// write the file when something changed (unless `dry_run`). What `lib relocate` and
-/// `lib add --new-version replace` run.
-pub fn relocate_item(item: &Item, dry_run: bool) -> Result<LibRelocateDoc, Fail> {
-    let mut file = annotate::read(&item.dir).map_err(fail)?;
-    let mut names: Vec<String> = file.annotations.iter().filter_map(|a| a.file().map(str::to_string)).collect();
-    names.sort();
-    names.dedup();
-    let (mut results, mut missing) = (Vec::new(), Vec::new());
-    for name in names {
-        let path: PathBuf = item.dir.join(&name);
-        if name.contains(['/', '\\']) || !path.is_file() {
-            missing.push(name);
-            continue;
-        }
-        let input = Input::open(&path.to_string_lossy(), None)?;
-        let rs: Vec<Relocation> = relocate::relocate(input.doc()?, &mut file, &name).map_err(|e| Fail::new("invalid_pdf", 4, e).file(&path.to_string_lossy()))?;
-        results.extend(rs.into_iter().map(|r| RelocationDoc { id: r.id, file: name.clone(), outcome: r.outcome.as_str(), page: r.page, new_page: r.new_page, matches: r.matches, context_matches: r.context_matches, changed: r.changed }));
-    }
-    let changed = results.iter().any(|r| r.changed);
-    if changed && !dry_run {
-        write_annotations(&item.dir, &file).map_err(fail)?;
-    }
-    Ok(LibRelocateDoc { schema: schema("lib-relocate"), key: item.key.clone(), annotation_file: item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(), dry_run, written: changed && !dry_run, results, missing })
+/// write the file when something changed (unless `dry_run`): `reader_library_pdf::relocate`'s
+/// `relocate_item`, with an attachment's OCR file joined to its scanned pages (`library_ocr`), as
+/// every command that reads its text has. What `lib relocate` and `lib add --new-version replace`
+/// run.
+pub fn relocate_item(item: &Item, password: Option<&str>, dry_run: bool) -> Result<LibRelocateDoc, Fail> {
+    let open = |p: &Path| {
+        let doc = relocate::open_attachment(p, password)?;
+        crate::cmd::library_ocr::apply(&doc, &p.to_string_lossy());
+        Ok(doc)
+    };
+    let done = relocate::relocate_item(&item.dir, dry_run, open).map_err(fail)?;
+    let results = done.results.into_iter().map(|(file, r)| RelocationDoc { id: r.id, file, outcome: r.outcome.as_str(), page: r.page, new_page: r.new_page, matches: r.matches, context_matches: r.context_matches, changed: r.changed }).collect();
+    Ok(LibRelocateDoc { schema: schema("lib-relocate"), key: item.key.clone(), annotation_file: item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(), dry_run, written: done.written, results, missing: done.missing })
 }
 
 pub fn relocate_cmd(a: &RelocateArgs, g: &Global) -> Result<(), Fail> {
     let (_, item) = library_ref::item(&a.key)?;
-    let doc = relocate_item(&item, a.dry_run)?;
+    let doc = relocate_item(&item, a.password.get()?, a.dry_run)?;
     if g.json {
         return print_json(&doc);
     }

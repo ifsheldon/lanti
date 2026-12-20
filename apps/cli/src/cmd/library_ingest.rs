@@ -259,7 +259,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 // A replaced PDF may set the text elsewhere: the annotations follow it (spec 5).
                 if matches!(added.action, Action::Replaced) && !a.dry_run {
                     let item = reader_library::Item::load(&added.dir, "", Vec::new());
-                    match crate::cmd::library_annotate::relocate_item(&item, false) {
+                    match crate::cmd::library_annotate::relocate_item(&item, None, false) {
                         Ok(r) => d.relocated = Some(r.summary()),
                         Err(e) => note(format!("{}: its annotations couldn't be found again: {} (`{BIN} lib relocate {}` tries again)", added.key, e.message, added.key)),
                     }
