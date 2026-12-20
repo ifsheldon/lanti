@@ -8,6 +8,7 @@
 //! 2014-15 Sebastian Karcher). Licensed under the GNU Affero General Public License, version 3
 //! or later.
 
+use crate::item::trim_internal;
 use crate::pattern::re;
 use regex::Regex;
 use std::sync::OnceLock;
@@ -57,6 +58,81 @@ pub fn clean_issn(s: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// `ZU.capitalizeTitle` as a translator sees it: Zotero's `capitalizeTitles` preference is off by
+/// default, so without `force` only white space is tidied and ` : ` made `: `; with it, words are
+/// put in title case (a word already in mixed case is kept, unless the whole string is in
+/// capitals; short function words are lowercase except first, last or after `:`, `?` or `!`).
+pub fn capitalize_title(s: &str, force: bool) -> String {
+    let s = trim_internal(s).replace(" : ", ": ");
+    if !force || s.is_empty() {
+        return s;
+    }
+    const SKIP: &[&str] = &["but", "or", "yet", "so", "for", "and", "nor", "a", "an", "the", "at", "by", "from", "in", "into", "of", "on", "to", "with", "up", "down", "as"];
+    let delim = |c: char| matches!(c, ' ' | '/' | '-' | '\u{AD}' | '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{2E3A}' | '\u{2E3B}');
+    // HTML tags come out first and go back at the same places (in characters) afterwards.
+    let mut tags: Vec<(usize, String)> = Vec::new();
+    let mut cleaned = String::with_capacity(s.len());
+    let mut rest = s.as_str();
+    while let Some((before, after)) = rest.split_once('<') {
+        let Some((inside, next)) = after.split_once('>').filter(|(inside, _)| !inside.is_empty()) else {
+            cleaned.push_str(before);
+            cleaned.push('<');
+            rest = after;
+            continue;
+        };
+        cleaned.push_str(before);
+        tags.push((cleaned.chars().count() + tags.iter().map(|(_, t)| t.chars().count()).sum::<usize>(), format!("<{inside}>")));
+        rest = next;
+    }
+    cleaned.push_str(rest);
+    // `split(/([ \/-…])/)`: words and the single delimiters between them, in turn.
+    let mut words: Vec<String> = vec![String::new()];
+    for c in cleaned.chars() {
+        if delim(c) {
+            words.push(c.to_string());
+            words.push(String::new());
+        } else if let Some(w) = words.last_mut() {
+            w.push(c);
+        }
+    }
+    let all_caps = cleaned.to_uppercase() == cleaned;
+    let last = words.len() - 1;
+    let mut previous: Option<usize> = None;
+    for i in 0..words.len() {
+        let w = words[i].clone();
+        let mut chars = w.chars();
+        let is_delim = chars.next().is_some_and(delim) && chars.next().is_none();
+        if w.is_empty() || is_delim {
+            continue;
+        }
+        let lower = w.to_lowercase();
+        if all_caps || w == lower {
+            // `replace(/[^a-zA-Z]+/, "")`: the first run of other characters only.
+            let key = match lower.split_once(|c: char| !c.is_ascii_alphabetic()) {
+                Some((head, after)) => format!("{head}{}", after.trim_start_matches(|c: char| !c.is_ascii_alphabetic())),
+                None => lower.clone(),
+            };
+            let after_colon = previous.and_then(|p| words[p].chars().last()).is_some_and(|c| matches!(c, ':' | '?' | '!'));
+            words[i] = if SKIP.contains(&key.as_str()) && i != 0 && i != last && !after_colon {
+                lower
+            } else {
+                let punct = w.chars().take_while(|&c| matches!(c, '\'' | '"' | '¡' | '¿' | '“' | '‘' | '„' | '«') || c.is_whitespace()).count();
+                let n = if punct > 0 { punct + 1 } else { 1 };
+                let head: String = w.chars().take(n).collect();
+                let tail: String = w.chars().skip(n).collect();
+                format!("{}{}", head.to_uppercase(), tail.to_lowercase())
+            };
+        }
+        previous = Some(i);
+    }
+    let mut out: String = words.concat();
+    for (at, tag) in tags {
+        let byte = out.char_indices().nth(at).map_or(out.len(), |(b, _)| b);
+        out.insert_str(byte, &tag);
+    }
+    out
 }
 
 const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
