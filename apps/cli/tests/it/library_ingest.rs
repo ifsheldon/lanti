@@ -850,4 +850,9 @@ fn add_rdf_json_and_bookmark_files() {
     let (v, code) = add_file(&e, "bibo.rdf", bibo.as_bytes(), &[]);
     assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
     assert_eq!(e.read("refs/kim2016ontologies/ref.bib"), "@article{kim2016ontologies,\n  author = {Kim, Min},\n  title = {Ontologies at work},\n  journal = {Library Ideas},\n  number = {29},\n  year = {2016},\n}\n");
+    // DataCite JSON, as a list: the other description is a note.
+    let datacite = r#"[{"doi":"10.5281/zenodo.1","url":"https://zenodo.org/record/1","types":{"resourceTypeGeneral":"Dataset","citeproc":"dataset"},"creators":[{"nameType":"Personal","name":"Ng, Ada","givenName":"Ada","familyName":"Ng"}],"titles":[{"title":"Rainfall counts"}],"publisher":"Zenodo","publicationYear":2021,"dates":[{"date":"2021-03-04","dateType":"Issued"}],"descriptions":[{"description":"Daily counts.","descriptionType":"Abstract"},{"description":"Version 2","descriptionType":"Other"}],"schemaVersion":"http://datacite.org/schema/kernel-4"}]"#;
+    let (v, code) = add_file(&e, "datacite.json", datacite.as_bytes(), &[]);
+    assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
+    assert_eq!(e.read("refs/ng2021rainfall/ref.bib"), "@misc{ng2021rainfall,\n  author = {Ng, Ada},\n  title = {Rainfall counts},\n  year = {2021},\n  month = mar,\n  publisher = {Zenodo},\n  doi = {10.5281/zenodo.1},\n  url = {https://zenodo.org/record/1},\n  abstract = {Daily counts.},\n  annote = {Other Version 2},\n}\n");
 }

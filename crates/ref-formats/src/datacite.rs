@@ -1,9 +1,11 @@
 //! DataCite's JSON (what doi.org answers for a DataCite DOI: arXiv's, Zenodo's, most datasets')
-//! to an item.
+//! to an item, for the lookup and for DataCite JSON files: one record, a list of them, or the
+//! DataCite REST API's answer (`{"data": …}`, each record its `attributes`).
 //!
 //! A port of Zotero's "Datacite JSON" translator (`Datacite JSON.js`), Copyright © 2019 Philipp
-//! Zumstein. Licensed under the GNU Affero General Public License, version 3 or later. Left out:
-//! the descriptions other than the abstract, which become a note (notes are not exported).
+//! Zumstein. Licensed under the GNU Affero General Public License, version 3 or later. The
+//! descriptions other than the abstract become a note in a file's items; the lookup leaves them
+//! out, as it keeps no notes.
 
 use crate::item::{Creator, Item, clean_author};
 use serde_json::Value;
@@ -74,8 +76,16 @@ fn person(c: &Value, kind: &str, comma: bool) -> (Creator, String) {
     (Creator::institution(name, kind), key)
 }
 
+/// The lookup's item for doi.org's answer: [`record`] without its note.
 pub fn import(text: &str) -> Option<Item> {
     let data: Value = serde_json::from_str(text).ok()?;
+    let mut item = record(&data);
+    item.notes.clear();
+    Some(item)
+}
+
+/// `doImport` on one record.
+pub fn record(data: &Value) -> Item {
     let types = data.get("types").cloned().unwrap_or(Value::Null);
     let mut ty = "journalArticle";
     if let Some(t) = types.get("citeproc").and_then(Value::as_str).and_then(|c| TYPES.iter().find(|(k, _)| *k == c)) {
@@ -131,9 +141,9 @@ pub fn import(text: &str) -> Option<Item> {
         let date = ["Issued", "Updated", "Available", "Accepted", "Submitted", "Created"].iter().find_map(|k| get(k)).or_else(|| data.get("publicationYear").and_then(s));
         item.set("date", date);
     }
-    item.set("DOI", str_of(&data, "doi"));
-    item.set("url", str_of(&data, "url"));
-    item.set("language", str_of(&data, "language"));
+    item.set("DOI", str_of(data, "doi"));
+    item.set("url", str_of(data, "url"));
+    item.set("language", str_of(data, "language"));
     for subject in data.get("subjects").and_then(Value::as_array).into_iter().flatten() {
         // A missing or empty subject is dropped when Zotero cleans the tags.
         if let Some(t) = str_of(subject, "subject").filter(|t| !t.is_empty()) {
@@ -151,10 +161,18 @@ pub fn import(text: &str) -> Option<Item> {
     if let Some(r) = data.get("rightsList").and_then(Value::as_array) {
         item.set("rights", Some(r.iter().map(|x| str_of(x, "rights").unwrap_or_default()).collect::<Vec<_>>().join(", ")));
     }
+    let mut note = String::new();
     for d in data.get("descriptions").and_then(Value::as_array).into_iter().flatten() {
         if d.get("descriptionType").and_then(Value::as_str) == Some("Abstract") {
             item.set("abstractNote", str_of(d, "description"));
+        } else {
+            // JavaScript writes a missing value as "undefined".
+            let (kind, text) = (str_of(d, "descriptionType").unwrap_or_else(|| "undefined".into()), str_of(d, "description").unwrap_or_else(|| "undefined".into()));
+            note.extend(["<h2>", &kind, "</h2>\n", &text]);
         }
+    }
+    if !note.is_empty() {
+        item.notes.push(note);
     }
     if let Some(c) = data.get("container").filter(|c| c.is_object()) {
         if c.get("type").and_then(Value::as_str) == Some("Series") {
@@ -223,5 +241,61 @@ pub fn import(text: &str) -> Option<Item> {
             item.creators.push(c);
         }
     }
-    Some(item)
+    item
+}
+
+pub const FORMAT: crate::Format = crate::Format { id: "datacite-json", name: "DataCite JSON", extensions: &["json"], detect, reader: crate::Reader::Text(read) };
+
+/// `detectImport`'s test on one record: a DataCite schema version, or an agency named DataCite.
+fn is_record(v: &Value) -> bool {
+    let schema = v.get("schemaVersion").and_then(Value::as_str).is_some_and(|s| s.starts_with("http://datacite.org/schema/"));
+    let agency = match v.get("agency") {
+        Some(Value::String(a)) => a.to_lowercase().contains("datacite"),
+        _ => false,
+    };
+    schema || agency
+}
+
+/// The records of a JSON text: one, an array, or the REST API's `data` (one or an array, each
+/// record its `attributes`). `None` when it isn't JSON of one of those shapes.
+fn records(text: &str) -> Option<Vec<Value>> {
+    let v: Value = serde_json::from_str(text).ok()?;
+    let attributes = |x: Value| match x {
+        Value::Object(mut o) if !is_record(&Value::Object(o.clone())) && o.get("attributes").is_some_and(Value::is_object) => o.remove("attributes").unwrap_or_default(),
+        x => x,
+    };
+    match v {
+        Value::Array(a) => Some(a),
+        Value::Object(mut o) if !o.contains_key("schemaVersion") && o.get("data").is_some_and(|d| d.is_object() || d.is_array()) => match o.remove("data") {
+            Some(Value::Array(a)) => Some(a.into_iter().map(attributes).collect()),
+            Some(d) => Some(vec![attributes(d)]),
+            None => None,
+        },
+        o @ Value::Object(_) => Some(vec![o]),
+        _ => None,
+    }
+}
+
+/// `detectImport`, on every record: all of them DataCite's is a signature (above CSL JSON's
+/// claim, since a DataCite record can carry a CSL-looking `type`); some of them, a weaker claim
+/// whose other records then can't be read.
+fn detect(src: &crate::Source) -> u8 {
+    let Some(text) = src.text else { return 0 };
+    if !text.trim_start().starts_with(['[', '{']) || !(text.contains("datacite") || text.contains("DataCite") || text.contains("Datacite")) {
+        return 0;
+    }
+    let Some(all) = records(text) else { return 0 };
+    let n = all.iter().filter(|v| is_record(v)).count();
+    if n == 0 {
+        0
+    } else if n == all.len() {
+        98
+    } else {
+        60
+    }
+}
+
+/// Every record of a DataCite JSON file; one that isn't DataCite's can't be read.
+pub fn read(text: &str) -> Vec<Result<Item, String>> {
+    records(text).unwrap_or_default().iter().map(|v| if is_record(v) { Ok(record(v)) } else { Err("it isn't a DataCite record".to_string()) }).collect()
 }
