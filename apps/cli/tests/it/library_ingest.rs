@@ -338,6 +338,42 @@ fn add_csl_json_items() {
     assert_eq!(snapshot(&e.p), before);
 }
 
+#[test]
+fn add_tagged_and_catalogue_records() {
+    let e = env("tagged");
+    // One record of each, read by its content alone (`.txt` says nothing).
+    let files: [(&str, &[u8], &str, &[&str]); 5] = [
+        (
+            "pubmed.txt",
+            b"PMID- 100\nTI  - A MEDLINE paper.\nFAU - Webb, Sarah\nAU  - Webb S\nJT  - Nature\nDP  - 2018 Feb\nPG  - 555-7\nAID - 10.1038/medline.1 [doi]\nPT  - Journal Article\n",
+            "webb2018medline",
+            &["author = {Webb, Sarah}", "journal = {Nature}", "pages = {555--557}", "doi = {10.1038/medline.1}", "pmid = {100}"],
+        ),
+        ("refworks.txt", b"RT Journal Article\nA1 Allan, Steven\nT1 A RefWorks paper\nJF Personality\nYR 2002\nFD Feb\nDO 10.1000/rw.1\n", "allan2002refworks", &["author = {Allan, Steven}", "journal = {Personality}", "month = feb", "doi = {10.1000/rw.1}"]),
+        (
+            "savedrecs.txt",
+            b"FN Clarivate Analytics Web of Science\nVR 1.0\nPT J\nAU Zelle, RM\n   Pronk, JT\nTI A Web of Science\n   paper\nSO APPLIED MICROBIOLOGY\nPY 2011\nDI 10.1128/wos.1\nER\n\nEF\n",
+            "zelle2011web",
+            &["author = {Zelle, R. M. and Pronk, J. T.}", "title = {A {Web} of {Science} paper}", "journal = {APPLIED MICROBIOLOGY}", "doi = {10.1128/wos.1}"],
+        ),
+        ("ovid.txt", b"VN  - Ovid Technologies\nAU  - Ahmed, Mughees\nTI  - An Ovid paper. [Article]\nSO  - Journal of Political Studies. 12(2):7-14, 2007.\nPT  - Journal Article\n", "ahmed2007ovid", &["title = {An {Ovid} paper}", "volume = {12}", "number = {2}", "pages = {7--14}"]),
+        (
+            "catalogue.txt",
+            b"00107nM2.01200061      h100001800000331001900018425000800037\x1e \x1fpGoethe, Johann\x1e \x1faMAB2 book title\x1ea\x1fa1774\x1e\x1d",
+            "goethe1774mab2",
+            &["@book{goethe1774mab2,", "author = {Goethe, Johann}", "year = {1774}"],
+        ),
+    ];
+    for (name, bytes, key, fields) in files {
+        let (v, code) = add_file(&e, name, bytes, &[]);
+        assert_eq!((statuses(&v), code), (vec!["added"], 0), "{name}: {v}");
+        let bib = e.read(&format!("refs/{key}/ref.bib"));
+        for f in fields {
+            assert!(bib.contains(f), "{name}: no {f} in\n{bib}");
+        }
+    }
+}
+
 /// Text where a byte count lands inside a character (`Šť`, `中文`) once crashed every command
 /// that read the item, and every later `lib add`.
 #[test]
