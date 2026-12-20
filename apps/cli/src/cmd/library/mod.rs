@@ -4,6 +4,58 @@
 //! `--global` takes the registry's global project. The registry is `projects.toml` in the app's
 //! config folder, shared with the app (`RUNE_DIRS_ROOT` moves it, as it does the app's).
 
+// The library crates' non-default lints (their Cargo.toml; docs/lanti/rust.md), for our code in
+// this shared app: upstream's modules beside it don't take them.
+#![forbid(unsafe_code)]
+#![warn(
+    clippy::string_slice,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unreachable,
+    clippy::panic,
+    clippy::todo,
+    clippy::unimplemented,
+    clippy::get_unwrap,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::cast_lossless,
+    clippy::cast_precision_loss,
+    clippy::lossy_float_literal,
+    clippy::float_cmp,
+    clippy::unchecked_time_subtraction,
+    clippy::let_underscore_must_use,
+    clippy::map_err_ignore,
+    clippy::significant_drop_tightening,
+    clippy::significant_drop_in_scrutinee,
+    clippy::rc_mutex,
+    clippy::mutex_atomic,
+    clippy::redundant_clone,
+    clippy::assigning_clones,
+    clippy::or_fun_call,
+    clippy::format_push_string,
+    clippy::cloned_instead_of_copied,
+    clippy::clone_on_ref_ptr,
+    clippy::implicit_clone,
+    clippy::redundant_closure_for_method_calls,
+    clippy::iter_over_hash_type,
+    clippy::naive_bytecount,
+    clippy::string_add,
+    clippy::rc_buffer,
+    clippy::large_types_passed_by_value,
+    clippy::needless_collect,
+    clippy::inefficient_to_string,
+    clippy::verbose_file_reads,
+    clippy::create_dir,
+    clippy::filetype_is_file,
+    clippy::path_buf_push_overwrite,
+    clippy::infinite_loop,
+    clippy::mem_forget,
+    clippy::dbg_macro,
+    clippy::allow_attributes,
+    clippy::allow_attributes_without_reason
+)]
+
 pub mod annotate;
 pub mod edit;
 pub mod file_schema;

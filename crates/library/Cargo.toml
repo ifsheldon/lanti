@@ -34,3 +34,67 @@ ureq = { version = "3", default-features = false, features = ["rustls"], optiona
 # The real network: Zotero's recogniser, the identifier lookups and downloads, over HTTPS.
 # Without it every call fails as unavailable (phones, the browser), and the fake still works.
 net = ["dep:ureq"]
+
+# Non-default lints for our own code (docs/lanti/rust.md says what each guards against and why
+# the popular ones left out are). `warn`, not `deny`: CI's clippy runs with `-D warnings`, and a
+# warning doesn't stop a build being tried. Silence one with `#[expect(clippy::…, reason = "…")]`
+# on the statement, never `#[allow]`.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+# Panics on text and data from a file or a reply.
+string_slice = "warn"
+expect_used = "warn"
+unwrap_used = "warn"
+unreachable = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+get_unwrap = "warn"
+# Numbers that change on the way through a cast.
+cast_possible_truncation = "warn"
+cast_possible_wrap = "warn"
+cast_sign_loss = "warn"
+cast_lossless = "warn"
+cast_precision_loss = "warn"
+lossy_float_literal = "warn"
+float_cmp = "warn"
+unchecked_time_subtraction = "warn"
+# Results dropped without a word.
+let_underscore_must_use = "warn"
+map_err_ignore = "warn"
+# Locks held longer than they need to be.
+significant_drop_tightening = "warn"
+significant_drop_in_scrutinee = "warn"
+rc_mutex = "warn"
+mutex_atomic = "warn"
+# Copies and allocations that do nothing.
+redundant_clone = "warn"
+assigning_clones = "warn"
+or_fun_call = "warn"
+format_push_string = "warn"
+cloned_instead_of_copied = "warn"
+clone_on_ref_ptr = "warn"
+implicit_clone = "warn"
+redundant_closure_for_method_calls = "warn"
+iter_over_hash_type = "warn"
+naive_bytecount = "warn"
+string_add = "warn"
+rc_buffer = "warn"
+large_types_passed_by_value = "warn"
+needless_collect = "warn"
+inefficient_to_string = "warn"
+verbose_file_reads = "warn"
+# Files and paths.
+create_dir = "warn"
+filetype_is_file = "warn"
+path_buf_push_overwrite = "warn"
+# Loops and leftovers.
+infinite_loop = "warn"
+mem_forget = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+# Attributes: every exception says why, and goes when it is no longer needed.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
