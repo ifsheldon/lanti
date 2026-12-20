@@ -149,8 +149,27 @@ impl Db {
     /// `io`). NORMAL sync with WAL (per connection): a commit is durable once the OS has it, so a
     /// crash of the app loses nothing committed; a power cut can lose the last commits but leaves
     /// the file whole. FULL would fsync every commit (milliseconds each).
+    ///
+    /// The switch to WAL is retried here until [`BUSY_TIMEOUT`]: SQLite makes it by taking a read
+    /// lock and upgrading it to a write lock, and a lock upgrade that finds another connection
+    /// holding the file returns busy at once rather than wait in the busy handler (waiting there
+    /// could deadlock two upgraders). So when several processes make a new store at the same time,
+    /// some found it busy within milliseconds (8 of 480 opens, 16 processes on a fresh file
+    /// 30 times) and said "busy for over 2 s". Once the file is in WAL the statement only reads the
+    /// mode and never retries.
     pub fn settle(&self) -> Result<()> {
-        let mode = self.row("PRAGMA journal_mode = WAL", vec![])?.and_then(|r| r.into_iter().next());
+        let deadline = std::time::Instant::now() + BUSY_TIMEOUT;
+        let mut pause = Duration::from_millis(1);
+        let mode = loop {
+            match self.row("PRAGMA journal_mode = WAL", vec![]) {
+                Err(e) if e.code == "locked" && std::time::Instant::now() + pause < deadline => {
+                    std::thread::sleep(pause);
+                    pause = (pause * 2).min(Duration::from_millis(20));
+                }
+                r => break r?,
+            }
+        };
+        let mode = mode.and_then(|r| r.into_iter().next());
         if mode.as_ref().and_then(Val::text).is_none_or(|m| !m.eq_ignore_ascii_case("wal")) {
             return Err(Error::new("io", format!("the store couldn't use a write-ahead log (journal mode {mode:?})")).at(&self.path));
         }

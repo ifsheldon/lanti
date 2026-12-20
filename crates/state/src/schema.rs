@@ -68,17 +68,22 @@ CREATE TABLE project (
 /// `corrupt` from the engine, on this first read), and none of them is changed. Reading takes
 /// only a shared lock; a file in WAL mode is read through its log, so a newer version recorded
 /// only there is caught too.
+///
+/// The version and whether there are tables are read in one statement, so from one snapshot:
+/// read in two, another process making the store could commit between them, and a store it had
+/// just made (tables, then the version, in one transaction) looked like a database of no version
+/// with tables in it: `corrupt`, which the app would have moved aside while that process had it
+/// open (11 of 480 opens, 16 processes on a fresh file 30 times).
 pub(crate) fn check(db: &Db) -> Result<i64> {
-    let version = db.row("PRAGMA user_version", vec![])?.and_then(|r| r.first().and_then(Val::int)).unwrap_or(0);
+    let row = db.row("SELECT (SELECT user_version FROM pragma_user_version), (SELECT count(*) FROM sqlite_schema)", vec![])?.unwrap_or_default();
+    let int = |i: usize| row.get(i).and_then(Val::int).unwrap_or(0);
+    let (version, tables) = (int(0), int(1));
     if version > VERSION {
         return Err(Error::new("newer_schema", format!("the store is version {version}; this build knows version {VERSION} and older")));
     }
-    if version == 0 {
-        let tables = db.row("SELECT count(*) FROM sqlite_schema", vec![])?.and_then(|r| r.first().and_then(Val::int)).unwrap_or(0);
-        if tables > 0 {
-            // A database, but not one of ours (or ours half-made by something else).
-            return Err(Error::new("corrupt", "the file is a database without this store's version"));
-        }
+    if version == 0 && tables > 0 {
+        // A database, but not one of ours (or ours half-made by something else).
+        return Err(Error::new("corrupt", "the file is a database without this store's version"));
     }
     Ok(version)
 }
