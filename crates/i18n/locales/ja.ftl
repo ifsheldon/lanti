@@ -2942,6 +2942,7 @@ library-annotation-unlocated = 位置不明
 library-attachment-read-only = ライブラリの添付ファイルは変更されません。変更するには編集したコピーを保存してください。
 library-couldnt-save-annotation = 注釈を保存できませんでした: { $why }
 library-couldnt-read-annotations = 注釈ファイルを読み込めませんでした: { $why }
+library-item-gone = この項目のフォルダが元の場所にありません。アプリの外で名前を変更、移動、または削除されました。ライブラリから開き直してください。
 library-save-edited-copy = 編集したコピーを保存
 library-welcome = { $app } へようこそ
 library-welcome-about = 文献はあなた自身のフォルダに保存されます。1 本ごとにサブフォルダが 1 つ、すべて普通のファイルです。

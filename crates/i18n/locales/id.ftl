@@ -2932,6 +2932,7 @@ library-annotation-unlocated = Tidak ditemukan letaknya
 library-attachment-read-only = Lampiran pustaka tidak pernah berubah: simpan salinan yang diedit untuk mengubahnya.
 library-couldnt-save-annotation = Tidak dapat menyimpan anotasi: { $why }
 library-couldnt-read-annotations = Tidak dapat membaca file anotasi: { $why }
+library-item-gone = Folder item ini tidak lagi di tempatnya: diganti nama, dipindahkan, atau dihapus di luar aplikasi. Buka lagi dari pustaka.
 library-save-edited-copy = Simpan salinan yang diedit
 library-welcome = Selamat datang di { $app }
 library-welcome-about = Referensi Anda disimpan di folder milik Anda sendiri: satu subfolder per makalah, semuanya file biasa.

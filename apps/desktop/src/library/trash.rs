@@ -251,6 +251,9 @@ fn answered(s: &mut App, root: &Path, done: Vec<Trashed>) {
     for (_, key, _) in done.iter().filter(|(_, _, r)| r.is_ok()) {
         super::remember::forget(s, root, key);
     }
+    // The tabs showing an item that went close with it; one still within its Undo stays open.
+    let gone: Vec<PathBuf> = done.iter().filter(|(_, _, r)| r.is_ok()).map(|(d, _, _)| d.clone()).collect();
+    super::annotations::trashed(s, &gone);
     let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, e))).collect();
     if let Some((key, _)) = refused.first() {
         let why = refused.iter().map(|(k, e)| format!("{k}: {e}")).collect::<Vec<_>>().join("\n");

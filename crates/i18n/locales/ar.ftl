@@ -3489,6 +3489,7 @@ library-annotation-unlocated = غير محدد الموضع
 library-attachment-read-only = لا يتغير مرفق المكتبة أبدًا: احفظ نسخة معدّلة لتغييره.
 library-couldnt-save-annotation = تعذّر حفظ التعليق التوضيحي: { $why }
 library-couldnt-read-annotations = تعذّرت قراءة ملف التعليقات التوضيحية: { $why }
+library-item-gone = مجلد هذا العنصر لم يعد في مكانه: أُعيدت تسميته أو نُقل أو حُذف خارج التطبيق. افتحه مرة أخرى من المكتبة.
 library-save-edited-copy = حفظ نسخة معدّلة
 library-welcome = مرحبًا بك في { $app }
 library-welcome-about = تبقى مراجعك في مجلد خاص بك: مجلد فرعي لكل ورقة، وكلها ملفات عادية.

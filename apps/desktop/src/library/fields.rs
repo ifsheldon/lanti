@@ -53,6 +53,8 @@ pub fn commit_key(s: &mut App, tx: &mut Tx) {
             if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) {
                 remember::renamed(s, &root, &old, &new);
             }
+            // Tabs on its files go on there (spec 10), rather than stay on a path that's gone.
+            super::annotations::moved(s, &p.from, &p.to, &p.moves);
             reload_items(s, &[p.from.clone(), p.to.clone()]);
             let st = &mut s.library;
             if let Some(id) = st.data.as_ref().and_then(|d| d.lib.items.iter().position(|it| it.dir == p.to).map(|i| d.ids[i].clone())) {

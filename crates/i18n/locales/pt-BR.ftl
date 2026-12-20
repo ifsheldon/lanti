@@ -3204,6 +3204,7 @@ library-annotation-unlocated = Não localizada
 library-attachment-read-only = Um anexo da biblioteca nunca muda: salve uma cópia editada para alterá-lo.
 library-couldnt-save-annotation = Não foi possível salvar a anotação: { $why }
 library-couldnt-read-annotations = Não foi possível ler o arquivo de anotações: { $why }
+library-item-gone = A pasta deste item não está mais onde estava: foi renomeada, movida ou apagada fora do app. Abra-o de novo pela biblioteca.
 library-save-edited-copy = Salvar cópia editada
 library-welcome = Boas-vindas ao { $app }
 library-welcome-about = Suas referências ficam em uma pasta sua: uma subpasta por artigo, todos arquivos comuns.

@@ -2933,6 +2933,7 @@ library-annotation-unlocated = 위치 미확인
 library-attachment-read-only = 라이브러리 첨부 파일은 바뀌지 않습니다. 바꾸려면 편집한 사본을 저장하세요.
 library-couldnt-save-annotation = 주석을 저장할 수 없습니다: { $why }
 library-couldnt-read-annotations = 주석 파일을 읽을 수 없습니다: { $why }
+library-item-gone = 이 항목의 폴더가 원래 위치에 없습니다. 앱 밖에서 이름이 바뀌었거나 옮겨졌거나 삭제되었습니다. 라이브러리에서 다시 여세요.
 library-save-edited-copy = 편집한 사본 저장
 library-welcome = { $app }에 오신 것을 환영합니다
 library-welcome-about = 문헌은 직접 고른 폴더에 저장됩니다. 문헌마다 하위 폴더 하나, 모두 일반 파일입니다.

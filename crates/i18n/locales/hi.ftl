@@ -3141,6 +3141,7 @@ library-annotation-unlocated = स्थान नहीं मिला
 library-attachment-read-only = लाइब्रेरी का अटैचमेंट कभी नहीं बदलता: इसे बदलने के लिए संपादित प्रति सहेजें।
 library-couldnt-save-annotation = एनोटेशन सहेजा नहीं जा सका: { $why }
 library-couldnt-read-annotations = एनोटेशन फ़ाइल पढ़ी नहीं जा सकी: { $why }
+library-item-gone = इस आइटम का फ़ोल्डर अपनी जगह पर नहीं है: इसे ऐप के बाहर नाम बदला, हटाया या मिटाया गया। इसे लाइब्रेरी से फिर खोलें।
 library-save-edited-copy = संपादित प्रति सहेजें
 library-welcome = { $app } में आपका स्वागत है
 library-welcome-about = आपके संदर्भ आपके अपने फ़ोल्डर में रहते हैं: हर पेपर का एक सब-फ़ोल्डर, सब साधारण फ़ाइलें।

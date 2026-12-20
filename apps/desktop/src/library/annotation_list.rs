@@ -275,7 +275,8 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
     let mut side = col().key("notes").role("complementary").label(t::library_annotation_list()).w(crate::chrome::SIDEBAR_W).h_full().min_h(0.0).child(head);
     // The file couldn't be read: said where its annotations would be, and nothing is written.
     if let Some(e) = &m.error {
-        side = side.child(text(t::library_couldnt_read_annotations(e)).font(k.ty.small).color(c.danger.fg).wrap().px(12.0).pb(8.0));
+        let words = if m.gone { e.clone() } else { t::library_couldnt_read_annotations(e) };
+        side = side.child(text(words).font(k.ty.small).color(c.danger.fg).wrap().px(12.0).pb(8.0));
     }
     if count > 0 {
         side = side.child(

@@ -2931,6 +2931,7 @@ library-annotation-unlocated = 未定位
 library-attachment-read-only = 文獻庫裡的附件永不改動：要修改，請另存一份編輯後的副本。
 library-couldnt-save-annotation = 無法儲存標注：{ $why }
 library-couldnt-read-annotations = 無法讀取標注檔案：{ $why }
+library-item-gone = 這個條目的資料夾已不在原處：它在應用程式之外被改名、移走或刪除了。請從文獻庫重新打開。
 library-save-edited-copy = 另存編輯後的副本
 library-welcome = 歡迎使用 { $app }
 library-welcome-about = 文獻放在你自己的資料夾裡：每篇一個子資料夾，都是一般檔案。

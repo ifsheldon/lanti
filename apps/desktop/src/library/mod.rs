@@ -476,6 +476,7 @@ fn landed(s: &mut App) -> bool {
             st.load = Load::Ready;
             st.refilter();
             watch::start(s);
+            annotations::check_moved(s);
         }
         Err(Unread::Missing) => {
             st.data = None;
@@ -538,6 +539,8 @@ pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
         st.pick = Pick::All;
     }
     st.resort();
+    // A tab on an item whose folder went (renamed outside the app) follows it, or says so.
+    annotations::check_moved(s);
 }
 
 /// An item folder's reference directory (by its name in the project file) and collection.

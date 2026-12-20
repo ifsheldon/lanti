@@ -4924,6 +4924,8 @@ library-attachment-read-only = A library attachment never changes: save an edite
 library-couldnt-save-annotation = Couldn’t save the annotation: { $why }
 # Reader: in the sidebar when the item's annotation file can't be read (nothing is written to it then).
 library-couldnt-read-annotations = Couldn’t read the annotation file: { $why }
+# Reader: in the annotation list (and after Couldn't save the annotation) when the attachment's item folder was renamed, moved or deleted outside the app and couldn't be found again.
+library-item-gone = This item’s folder isn’t where it was: it was renamed, moved or deleted outside the app. Open it again from the library.
 # Reader: the save dialog's title when a library attachment's page edits are saved as a new file.
 library-save-edited-copy = Save edited copy
 # First-run screen (in the library tab while no library is set up): its headline, with the app's name.
@@ -5007,6 +5009,7 @@ library-replace-pdf = Replace PDF
 library-keep-both = Keep both
 # Library view: command and row menu item: moves the selected items' folders to the system's trash.
 library-move-to-trash = Move to Trash
+# Library view: command (Ctrl/Cmd+Z in the library): puts back the items the latest Delete moved out of view, while its Undo lasts.
 library-undo-delete = Undo move to Trash
 # Library view: notice after Move to Trash (with Undo). $key is the item's citation key.
 library-moved-to-trash = Moved { $key } to the Trash.

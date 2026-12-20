@@ -667,3 +667,20 @@ pub fn renamed(s: &App, project: &Path, old: &str, new: &str) {
 pub fn forget(s: &App, project: &Path, key: &str) {
     s.library.remember.send(Cmd::Forget(project.to_path_buf(), key.to_string()));
 }
+
+/// The attachment in tab `id` is at `to` now (its item's key renamed, or its folder moved): kept
+/// under the new path, its hash and place as they were.
+pub fn moved(s: &mut App, id: u64, from: &Path, to: &Path) {
+    let r = &mut s.library.remember;
+    if let Some(o) = r.open.get_mut(&id) {
+        o.path = to.to_path_buf();
+    }
+    if let Some(h) = r.hashes.remove(from) {
+        r.hashes.insert(to.to_path_buf(), h);
+    }
+}
+
+/// The content hash of the attachment in tab `id`, once known.
+pub fn tab_hash(s: &App, id: u64) -> Option<&str> {
+    s.library.remember.open.get(&id)?.hash.as_deref()
+}

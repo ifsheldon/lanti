@@ -3203,6 +3203,7 @@ library-annotation-unlocated = Non localizzata
 library-attachment-read-only = Un allegato della libreria non cambia mai: salva una copia modificata per cambiarlo.
 library-couldnt-save-annotation = Impossibile salvare l’annotazione: { $why }
 library-couldnt-read-annotations = Impossibile leggere il file delle annotazioni: { $why }
+library-item-gone = La cartella di questo elemento non è più dov’era: è stata rinominata, spostata o eliminata fuori dall’app. Riaprilo dalla libreria.
 library-save-edited-copy = Salva copia modificata
 library-welcome = Benvenuto in { $app }
 library-welcome-about = I tuoi riferimenti restano in una cartella tua: una sottocartella per articolo, solo file normali.

@@ -3124,6 +3124,7 @@ library-annotation-unlocated = Konumu Bulunamadı
 library-attachment-read-only = Kitaplık eki hiçbir zaman değişmez: değiştirmek için düzenlenmiş bir kopya kaydedin.
 library-couldnt-save-annotation = Ek açıklama kaydedilemedi: { $why }
 library-couldnt-read-annotations = Ek açıklama dosyası okunamadı: { $why }
+library-item-gone = Bu öğenin klasörü yerinde değil: uygulamanın dışında yeniden adlandırıldı, taşındı ya da silindi. Kitaplıktan yeniden açın.
 library-save-edited-copy = Düzenlenmiş Kopyayı Kaydet
 library-welcome = { $app } uygulamasına hoş geldiniz
 library-welcome-about = Kaynaklarınız kendi klasörünüzde durur: her makale için bir alt klasör, hepsi sıradan dosyalar.

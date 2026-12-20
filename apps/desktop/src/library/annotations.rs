@@ -45,9 +45,12 @@ pub struct Mode {
     /// top to bottom), and the file's text they were read from.
     pub list: Vec<Annotation>,
     text: Option<String>,
-    /// Why the file can't be read (it doesn't parse, or is a newer version): nothing is written
-    /// to it then, and the list says so.
+    /// Why the file can't be read (it doesn't parse, or is a newer version), or that the item's
+    /// folder is gone: nothing is written to it then, and the list says so.
     pub error: Option<String>,
+    /// The attachment isn't where the tab opened it (its folder renamed, moved or deleted from
+    /// outside): looked for again, by its content hash, each time the library reads items.
+    pub gone: bool,
     /// The layer's annotations: the object each was drawn as, its id and the page of the edited
     /// document it is on.
     refs: Vec<(Ref, String, usize)>,
@@ -135,6 +138,7 @@ pub fn opened(s: &mut App, id: u64) {
         list: Vec::new(),
         text: None,
         error: None,
+        gone: false,
         refs: Vec::new(),
         pages: None,
         drawn: 0,
@@ -144,14 +148,114 @@ pub fn opened(s: &mut App, id: u64) {
         editing: None,
         filter: None,
     });
-    watch(s, &dir);
+    watch(s, &dir, &tab_path(s, i));
     reload(s, i, true);
+}
+
+fn tab_path(s: &App, i: usize) -> PathBuf {
+    s.tabs[i].path.clone()
+}
+
+/// Writes to tab `i`'s annotation file are refused while it can't be read or its item is gone
+/// (spec 6): said in the reader's error, true when refused.
+fn refused(s: &mut App, i: usize) -> bool {
+    let Some(e) = mode(s, i).and_then(|m| m.error.clone()) else { return false };
+    s.edit.error = Some(t::library_couldnt_save_annotation(&e));
+    true
+}
+
+// ---- Following the item when its folder moves ----
+
+/// The item folder `from` is `to` now (its key renamed here: `rename::RenamePlan`), its files
+/// renamed by `moves` (old name, new name): every tab showing one of its files goes on there,
+/// with its view, its undo and its place as they were.
+pub fn moved(s: &mut App, from: &Path, to: &Path, moves: &[(String, String)]) {
+    for i in 0..s.tabs.len() {
+        let Ok(rel) = s.tabs[i].path.strip_prefix(from) else { continue };
+        let name = rel.to_string_lossy().into_owned();
+        let name = moves.iter().find(|(a, _)| *a == name).map_or(name, |(_, b)| b.clone());
+        retarget(s, i, to.join(name));
+    }
+}
+
+/// Tab `i` shows the file at `path` now, the same bytes under another name: its path, its title
+/// when that's the file's name, its library mode and its remembered place follow; the document,
+/// already read, stays open as it is.
+fn retarget(s: &mut App, i: usize, path: PathBuf) {
+    let tab = &mut s.tabs[i];
+    let was = tab.edit.library.as_ref().is_some_and(|m| m.path == tab.path);
+    let old = std::mem::replace(&mut tab.path, path.clone());
+    if old.file_name().is_some_and(|n| n.to_string_lossy() == tab.title) {
+        tab.title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    }
+    let id = tab.id;
+    let place = was.then(|| attachment_of(&path)).flatten();
+    if let (Some((dir, file)), Some(m)) = (&place, tab.edit.library.as_mut()) {
+        m.path = path.clone();
+        m.dir = dir.clone();
+        m.key = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        m.file = file.clone();
+        m.error = None;
+        m.gone = false;
+        m.text = None;
+    } else if was {
+        tab.edit.library = None;
+    }
+    super::remember::moved(s, id, &old, &path);
+    if let Some((dir, _)) = place {
+        watch(s, &dir, &path);
+        reload(s, i, true);
+    }
+    s.mark_dirty();
+}
+
+/// Tabs whose attachment isn't where they opened it (its folder renamed or moved from outside,
+/// by `lib rename` or a file manager): found again among the library's items by its content
+/// hash and followed there; otherwise the tab says its item is gone and writes nothing. Runs
+/// when the library has read items again, and when the watcher sees a tab's files change.
+pub fn check_moved(s: &mut App) {
+    for i in 0..s.tabs.len() {
+        let Some(m) = mode(s, i) else { continue };
+        if m.path.exists() {
+            continue;
+        }
+        let id = s.tabs[i].id;
+        let found = super::remember::tab_hash(s, id).and_then(|h| {
+            let d = s.library.data.as_ref()?;
+            d.lib.items.iter().find_map(|it| it.lock.iter().find(|e| !e.is_asset() && e.hash.as_deref() == Some(h)).map(|e| it.dir.join(&e.name)).filter(|p| p.is_file()))
+        });
+        match found {
+            Some(path) => retarget(s, i, path),
+            None => {
+                let Some(m) = mode_mut(s, i) else { continue };
+                if !m.gone {
+                    m.gone = true;
+                    m.error = Some(t::library_item_gone().to_string());
+                    m.list.clear();
+                    m.text = None;
+                    draw(s, i);
+                    s.mark_dirty();
+                }
+            }
+        }
+    }
+}
+
+/// The items in `dirs` went to the trash: the tabs showing their files close.
+pub fn trashed(s: &mut App, dirs: &[PathBuf]) {
+    let ids: Vec<u64> = s.tabs.iter().filter(|t| dirs.iter().any(|d| t.path.starts_with(d))).map(|t| t.id).collect();
+    for id in ids {
+        s.close_tab_id(id);
+    }
 }
 
 /// Read the file again; when it changed (or `force`), draw it again. A write of this tab's own
 /// reads back the text it left, so it draws nothing.
 fn reload(s: &mut App, i: usize, force: bool) {
     let Some(m) = mode_mut(s, i) else { return };
+    if m.gone {
+        return;
+    }
     let path = m.dir.join(ANNOTATION_FILE);
     let text = match std::fs::read_to_string(&path) {
         Ok(t) => Some(t),
@@ -358,6 +462,9 @@ fn original_page(s: &App, i: usize, page: usize) -> Option<usize> {
 /// page that is, placed by that page as it is shown now (its crop and rotation).
 fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResult> {
     let t0 = rune::time::now();
+    if refused(s, i) {
+        return None;
+    }
     let m = mode(s, i)?;
     let (dir, file) = (m.dir.clone(), m.file.clone());
     let ed = crate::edit::editor_at(s, i)?;
@@ -418,6 +525,9 @@ fn id_of(s: &App, i: usize, r: Ref) -> Option<String> {
 }
 
 fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: String) -> Option<OpResult> {
+    if refused(s, i) {
+        return None;
+    }
     let id = id_of(s, i, annot)?;
     let m = mode(s, i)?;
     let dir = m.dir.clone();
@@ -482,6 +592,9 @@ fn nums(v: &Json) -> Vec<f64> {
 }
 
 fn delete(s: &mut App, i: usize, page: usize, r: Ref) {
+    if refused(s, i) {
+        return;
+    }
     let Some(id) = id_of(s, i, r) else { return };
     let Some(dir) = mode(s, i).map(|m| m.dir.clone()) else { return };
     match annotate::remove(&dir, &id, false) {
@@ -514,6 +627,9 @@ fn refresh(s: &mut App, i: usize) {
 
 /// Set or clear an annotation's comment (the list's edit).
 pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) {
+    if refused(s, i) {
+        return;
+    }
     let Some(m) = mode(s, i) else { return };
     let Some(before) = m.list.iter().find(|a| a.id() == Some(id)).cloned() else { return };
     let comment = comment.trim();
@@ -536,6 +652,9 @@ pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) {
 
 /// Delete an annotation (the list's Delete): one not drawn (unlocated) too.
 pub fn remove(s: &mut App, i: usize, id: &str) {
+    if refused(s, i) {
+        return;
+    }
     let Some(dir) = mode(s, i).map(|m| m.dir.clone()) else { return };
     if s.edit.mk.picked.is_some_and(|(_, r)| id_of(s, i, r).as_deref() == Some(id)) {
         s.edit.mk.picked = None;
@@ -607,6 +726,9 @@ fn step(s: &mut App, back: bool) -> bool {
     if !(if back { can_undo(s) } else { can_redo(s) }) {
         return false;
     }
+    if refused(s, i) {
+        return true;
+    }
     let Some(m) = mode_mut(s, i) else { return false };
     let Some(st) = (if back { m.undo.pop() } else { m.redo.pop() }) else { return false };
     let to = if back { st.before.as_ref() } else { st.after.as_ref() };
@@ -630,6 +752,10 @@ fn step(s: &mut App, back: bool) -> bool {
 /// (spec 6).
 pub fn copy_place(s: &App, i: usize) -> Option<(String, PathBuf)> {
     let m = mode(s, i)?;
+    // A folder that's gone isn't made again by saving into it.
+    if m.gone {
+        return None;
+    }
     Some((format!("{}-edited.pdf", m.key), m.dir.join(ASSETS_DIR)))
 }
 
@@ -692,12 +818,15 @@ fn stamp(path: &Path) -> Option<(u64, SystemTime)> {
     std::fs::metadata(path).ok().map(|m| (m.len(), m.modified().unwrap_or(SystemTime::UNIX_EPOCH)))
 }
 
-fn watch(s: &App, dir: &Path) {
+/// Watch the item's annotation file and the attachment itself (its going, renamed or moved from
+/// outside, is a change too: `check_moved`).
+fn watch(s: &App, dir: &Path, attachment: &Path) {
     let file = dir.join(ANNOTATION_FILE);
     let mut g = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
     let w = g.get_or_insert_with(Watched::default);
     w.waker = w.waker.take().or_else(|| s.waker.clone());
     w.files.entry(file.clone()).or_insert_with(|| stamp(&file));
+    w.files.entry(attachment.to_path_buf()).or_insert_with(|| stamp(attachment));
     if std::mem::replace(&mut w.running, true) {
         return;
     }
@@ -739,6 +868,7 @@ pub fn poll(s: &mut App) -> bool {
         }
         let Some(m) = &tab.edit.library else { continue };
         dirs.push(m.dir.join(ANNOTATION_FILE));
+        dirs.push(m.path.clone());
         // Drawn again when the layer was dropped (the editor reopened) or the pages moved.
         let dropped = m.drawn > 0 && tab.doc.is_some() && tab.edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty());
         if dropped || pages_moved(s, i) {
@@ -756,6 +886,9 @@ pub fn poll(s: &mut App) -> bool {
         w.files.retain(|f, _| dirs.contains(f));
         std::mem::take(&mut w.changed)
     };
+    if !news.is_empty() {
+        check_moved(s);
+    }
     for dir in news {
         for i in 0..s.tabs.len() {
             if mode(s, i).is_some_and(|m| m.dir == dir) {

@@ -3155,6 +3155,7 @@ library-annotation-unlocated = Nicht gefunden
 library-attachment-read-only = Ein Anhang der Bibliothek ändert sich nie: Speichere eine bearbeitete Kopie, um ihn zu ändern.
 library-couldnt-save-annotation = Die Anmerkung konnte nicht gespeichert werden: { $why }
 library-couldnt-read-annotations = Die Anmerkungsdatei konnte nicht gelesen werden: { $why }
+library-item-gone = Der Ordner dieses Eintrags ist nicht mehr da: Er wurde außerhalb der App umbenannt, verschoben oder gelöscht. Öffne ihn erneut aus der Bibliothek.
 library-save-edited-copy = Bearbeitete Kopie speichern
 library-welcome = Willkommen bei { $app }
 library-welcome-about = Deine Literatur bleibt in einem eigenen Ordner: ein Unterordner pro Arbeit, alles normale Dateien.
