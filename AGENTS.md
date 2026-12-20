@@ -18,7 +18,7 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
 
 ## Rules
 
-- **Core stays portable.** `crates/core`, `crates/ocr`, `crates/export` and the library crate must
+- **Core stays portable.** `crates/core`, `crates/ocr`, `crates/export`, the library crate and `crates/ref-formats` must
   not depend on Rune, winit, wgpu or any UI crate. Platform code goes behind `cfg` and a backend
   trait.
 - **UI work follows `DESIGN.md`** for motion, words, errors and how controls behave, and
@@ -95,7 +95,7 @@ types say what they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas a
 
 The library is ours and carries the name:
 
-- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-state`); their folders
+- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-state`, `lanti-ref-formats`); their folders
   stay unprefixed (`crates/library`), as upstream's are;
 - the JSON schemas of its own documents are `lanti.<name>/<n>` (`lanti.lib-list/1`);
 - its own environment variables start with `LANTI_` (`LANTI_NET_FAKE`).

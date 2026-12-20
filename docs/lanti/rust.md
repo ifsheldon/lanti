@@ -155,10 +155,10 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 ### 在哪里配置
 
-- `crates/library`、`crates/library-pdf`、`crates/state` 三个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`）、`[lints.clippy]` 和 `[lints.cargo]`（`unused_dependencies = "deny"`）。
+- `crates/library`、`crates/library-pdf`、`crates/state`、`crates/ref-formats` 四个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`）、`[lints.clippy]` 和 `[lints.cargo]`（`unused_dependencies = "deny"`）。
 - 桌面应用和 CLI 是和上游共用的 crate，不能整个 crate 开，否则上游的模块也会被管到，每次合并上游都要改它们的代码。所以只在我们自己模块的根上用内部属性开同一张表：`apps/desktop/src/library/mod.rs` 和 `apps/cli/src/cmd/library/mod.rs` 开头的 `#![forbid(unsafe_code)]` 和 `#![warn(clippy::…)]`。子模块继承这个级别。
-- 四处的列表要一致。差别只有两处：CLI 那张不开 `print_stdout`（CLI 的输出就是写 stdout）；应用那张多开 `print_stderr`（应用里写 stderr 的只有 `READER_TRACE` 的那一个函数）。`[lints.cargo]` 管的是整个 crate 的依赖表，只能写在我们自己的三个 crate 里。
-- 加一条或去一条，四处一起改，再在这里写一句为什么。
+- 六处的列表要一致。差别只有两处：CLI 那张不开 `print_stdout`（CLI 的输出就是写 stdout）；应用那张多开 `print_stderr`（应用里写 stderr 的只有 `READER_TRACE` 的那一个函数）。`[lints.cargo]` 管的是整个 crate 的依赖表，只能写在我们自己的三个 crate 里。
+- 加一条或去一条，六处一起改，再在这里写一句为什么。
 
 ### 开了哪些，各防什么
 
