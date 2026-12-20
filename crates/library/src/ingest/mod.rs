@@ -301,6 +301,7 @@ struct ToDownload {
     url: String,
     /// The id without a version: a version the server names pins the URL.
     arxiv: Option<String>,
+    https_only: bool,
 }
 
 /// What a new item is made of.
@@ -606,7 +607,7 @@ impl Ingest<'_> {
         self.duplicate_by_ids(&ids, opts)?;
         // Only arXiv's PDFs are known to be free to fetch; for a DOI the item has no attachment.
         let download = match id {
-            Identifier::Arxiv(a) => Some(ToDownload { url: ids::arxiv_pdf_url(a), arxiv: (ids::arxiv_split(a).1.is_none()).then(|| a.clone()) }),
+            Identifier::Arxiv(a) => Some(ToDownload { url: ids::arxiv_pdf_url(a), arxiv: (ids::arxiv_split(a).1.is_none()).then(|| a.clone()), https_only: true }),
             _ => None,
         };
         let new = NewItem { entry, pdf: None, download, file_name: None, keep_key: false, incomplete: None, fetched: Some(res.bibtex), resolved: Some(id.clone()), recognized: None, possible: Vec::new() };
@@ -661,10 +662,10 @@ impl Ingest<'_> {
             }
             if let Some(d) = &new.download {
                 attachment = Some(match self.download_pdf(d, &target) {
-                    Ok(entry) => entry,
+                    Ok((hash, url)) => LockEntry { name: pdf_name, hash: Some(hash), url: Some(url) },
                     Err(e) => {
                         let _ = std::fs::remove_file(&target);
-                        download_failed = Some(e);
+                        download_failed = Some(e.message);
                         LockEntry { name: pdf_name, hash: None, url: Some(d.url.clone()) }
                     }
                 });
@@ -704,41 +705,30 @@ impl Ingest<'_> {
         })
     }
 
-    /// Download an attachment to `target`; its lock entry. A version the server names (arXiv's
-    /// `1706.03762v7.pdf`) pins the URL, so `lib fetch` later gets these bytes, not a newer
-    /// version's.
-    fn download_pdf(&self, d: &ToDownload, target: &Path) -> std::result::Result<LockEntry, String> {
-        let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, https_only: true }, target).map_err(|e| e.message)?;
+    /// Download an attachment to `target`: its hash and the URL its lock entry gets. A version
+    /// the server names (arXiv's `1706.03762v7.pdf`) pins the URL, so `lib fetch` later gets
+    /// these bytes, not a newer version's.
+    fn download_pdf(&self, d: &ToDownload, target: &Path) -> Result<(String, String)> {
+        let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, https_only: d.https_only }, target).map_err(|e| Error::new(e.kind.code(), e.message))?;
         if !looks_like_pdf(target) {
-            return Err(format!("{} didn't give a PDF", d.url));
+            return Err(Error::new("not_a_pdf", format!("{} didn't give a PDF", d.url)));
         }
-        let hash = lock::hash_file(target).map_err(|e| e.to_string())?;
+        let hash = lock::hash_file(target).map_err(|e| Error::io(target, e))?;
         let mut url = d.url.clone();
         if let (Some(id), Some(name)) = (&d.arxiv, &got.file_name)
             && let Some(v) = name.strip_prefix(id.as_str()).and_then(|r| r.strip_suffix(".pdf")).and_then(|r| r.strip_prefix('v')).filter(|v| !v.is_empty() && v.bytes().all(|c| c.is_ascii_digit()))
         {
             url = ids::arxiv_pdf_url(&format!("{id}v{v}"));
         }
-        let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        Ok(LockEntry { name, hash: Some(hash), url: Some(url) })
+        Ok((hash, url))
     }
 
     /// A PDF (a file, or what a PDF's URL gives) as an existing item's main attachment,
-    /// `<key>.pdf`. Refused when the item has that file on disk, or when `lock.toml` lists it
-    /// with another file's hash (then it's that file that is missing, for `lib fetch`); one it
-    /// lists with this hash, or with none, is filled in and keeps its URL.
+    /// `<key>.pdf` (spec 7.1: a PDF dropped on an item that has none).
     fn attach(&mut self, key: &str, req: &Request, opts: &AddOptions) -> std::result::Result<Added, AddError> {
         let pos = self.lib.items.iter().position(|i| key::same(&i.key, key)).ok_or_else(|| Error::new("no_such_item", format!("no item {key} in the project")))?;
-        let (dir, key) = (self.lib.items[pos].dir.clone(), self.lib.items[pos].key.clone());
-        let name = format!("{key}.pdf");
-        if self.lib.items[pos].files.contains(&name) {
-            return Err(Error::new("key_exists", format!("{key} has its attachment already")).at(dir.join(&name)).into());
-        }
-        let listed = self.lib.items[pos].lock.iter().find(|e| e.name == name).cloned();
-        // The PDF in a temporary file beside where it goes (a download), or the person's file.
-        let tmp = temp_in(&if opts.dry_run { std::env::temp_dir() } else { dir.clone() }, "attach");
-        let mut guard = Cleanup(Some(tmp.clone()));
-        let (src, url) = match &req.input {
+        let name = format!("{}.pdf", self.lib.items[pos].key);
+        let (pdf, download) = match &req.input {
             Input::Pdf(path) => {
                 if !path.is_file() {
                     return Err(Error::new("invalid_argument", format!("{} isn't a file", path.display())).at(path).into());
@@ -746,63 +736,14 @@ impl Ingest<'_> {
                 if !looks_like_pdf(path) {
                     return Err(Error::new("not_a_pdf", format!("{} isn't a PDF", path.display())).at(path).into());
                 }
-                (path.clone(), None)
+                let hash = lock::hash_file(path).map_err(|e| Error::io(path, e))?;
+                (Some(PdfFile { path: path.clone(), temporary: false, hash, url: None }), None)
             }
-            Input::PdfUrl(u) => {
-                reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
-                self.services.downloader.download(u, &DownloadOptions { max_bytes: MAX_PDF_BYTES, https_only: false }, &tmp).map_err(net_failed)?;
-                if !looks_like_pdf(&tmp) {
-                    return Err(Error::new("not_a_pdf", format!("{u} didn't give a PDF")).into());
-                }
-                (tmp.clone(), Some(u.clone()))
-            }
+            Input::PdfUrl(u) => (None, Some(ToDownload { url: u.clone(), arxiv: None, https_only: false })),
             _ => return Err(Error::new("invalid_argument", format!("{}: only a PDF can be given to an item", req.label)).into()),
         };
-        let hash = lock::hash_file(&src).map_err(|e| Error::io(&src, e))?;
-        if let Some(want) = listed.as_ref().and_then(|e| e.hash.as_ref())
-            && *want != hash
-        {
-            return Err(Error::new("hash_mismatch", format!("{key}'s lock.toml lists {name} as another file ({want}, not {hash})")).at(dir.join(&name)).into());
-        }
-        if !opts.force
-            && let Some(other) = dup::by_hash(self.lib, &hash).filter(|i| i.dir != dir)
-        {
-            return Err(AddError::Duplicate { rule: Rule::Hash, key: other.key.clone(), dir: other.dir.clone() });
-        }
-        let attachment = LockEntry { name: name.clone(), hash: Some(hash.clone()), url: url.or_else(|| listed.and_then(|e| e.url)) };
-        if !opts.dry_run {
-            if src != tmp {
-                let got = copy_hashing(&src, &tmp).map_err(|e| Error::io(&src, e))?;
-                if got != hash {
-                    return Err(Error::new("io", format!("{} changed while it was being copied", src.display())).at(&src).into());
-                }
-            }
-            let target = dir.join(&name);
-            if target.exists() {
-                return Err(Error::new("key_exists", format!("{} appeared meanwhile", target.display())).at(&target).into());
-            }
-            let mut l = self.lib.items[pos].read_lock()?;
-            l.upsert(&attachment);
-            std::fs::rename(&tmp, &target).map_err(|e| Error::io(&target, e))?;
-            guard.keep();
-            item::write_lock(&dir, &l)?;
-            let (refs, coll) = (self.lib.items[pos].refs.clone(), self.lib.items[pos].collection.clone());
-            self.lib.items[pos] = Item::load(&dir, &refs, coll);
-        }
-        let item = &self.lib.items[pos];
-        Ok(Added {
-            key: key.clone(),
-            dir: dir.clone(),
-            action: Action::Attached,
-            entry: item.bib.clone().unwrap_or_else(|| Entry::new("misc", &key)),
-            fetched: None,
-            resolved: None,
-            recognized: None,
-            incomplete: None,
-            attachment: Some(attachment),
-            download_failed: None,
-            possible_duplicates: Vec::new(),
-        })
+        let attachment = self.place(pos, name, pdf, download, false, opts)?;
+        Ok(self.added_to(pos, Action::Attached, attachment))
     }
 
     /// Another version of an arXiv paper the project has: replace the item's PDF with it, or
@@ -815,43 +756,92 @@ impl Ingest<'_> {
             NewVersion::Attach => format!("{key}-v{version}.pdf"),
         };
         let pos = self.lib.items.iter().position(|i| i.dir == dir).ok_or_else(|| Error::new("no_such_item", format!("no item {key}")))?;
-        if mode == NewVersion::Attach && self.lib.items[pos].has_attachment(&name) {
+        let download = url.map(|url| ToDownload { url, arxiv: None, https_only: true });
+        let replace = mode == NewVersion::Replace;
+        let attachment = self.place(pos, name, pdf, download, replace, opts)?;
+        Ok(self.added_to(pos, if replace { Action::Replaced } else { Action::Attached }, attachment))
+    }
+
+    /// Put a PDF into the existing item at `pos` as `name`: the one given (`pdf`) or downloaded
+    /// (in a dry run, not downloaded: its hash is then unknown). With `replace` it takes the
+    /// place of the file there (another arXiv version's). Otherwise it goes only where there is
+    /// none: a name the item has on disk is refused, and so is one `lock.toml` lists with another
+    /// file's hash (then it's that file that is missing, for `lib fetch`); one it lists with
+    /// this hash, or with none, is filled in and keeps its URL. The same bytes as any other
+    /// attachment in the project are a duplicate, unless forced. Its lock entry.
+    fn place(&mut self, pos: usize, name: String, pdf: Option<PdfFile>, download: Option<ToDownload>, replace: bool, opts: &AddOptions) -> std::result::Result<LockEntry, AddError> {
+        let (dir, key) = (self.lib.items[pos].dir.clone(), self.lib.items[pos].key.clone());
+        if !replace && self.lib.items[pos].files.contains(&name) {
             return Err(Error::new("key_exists", format!("{key} has {name} already")).at(dir.join(&name)).into());
         }
-        let mut attachment = LockEntry { name: name.clone(), hash: pdf.as_ref().map(|p| p.hash.clone()), url: pdf.as_ref().and_then(|p| p.url.clone()).or(url.clone()) };
-        if !opts.dry_run {
-            let tmp = temp_in(dir, "version");
-            let mut guard = Cleanup(Some(tmp.clone()));
-            match &pdf {
-                Some(p) if p.temporary => std::fs::rename(&p.path, &tmp).map_err(|e| Error::io(&p.path, e))?,
-                Some(p) => {
+        let listed = if replace { None } else { self.lib.items[pos].lock.iter().find(|e| e.name == name).cloned() };
+        // The PDF in a temporary file beside where it goes (a dry run's in the system's).
+        let tmp = temp_in(&if opts.dry_run { std::env::temp_dir() } else { dir.clone() }, "attach");
+        let mut guard = Cleanup(Some(tmp.clone()));
+        let mut attachment = LockEntry { name: name.clone(), hash: None, url: None };
+        let pdf = match (pdf, download) {
+            (Some(p), _) => Some(p),
+            (None, Some(d)) if opts.dry_run => {
+                attachment.url = Some(d.url);
+                None
+            }
+            (None, Some(d)) => {
+                reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
+                let (hash, url) = self.download_pdf(&d, &tmp)?;
+                Some(PdfFile { path: tmp.clone(), temporary: true, hash, url: Some(url) })
+            }
+            (None, None) => return Err(Error::new("invalid_argument", "no PDF to add").into()),
+        };
+        if let Some(p) = &pdf {
+            if let Some(want) = listed.as_ref().and_then(|e| e.hash.as_ref())
+                && *want != p.hash
+            {
+                return Err(Error::new("hash_mismatch", format!("{key}'s lock.toml lists {name} as another file ({want}, not {})", p.hash)).at(dir.join(&name)).into());
+            }
+            // The entry being filled in holds this hash already: not a duplicate of itself.
+            if !opts.force
+                && let Some(other) = self.lib.items.iter().find(|i| i.lock.iter().any(|e| !e.is_asset() && e.hash.as_deref() == Some(p.hash.as_str()) && !(i.dir == dir && e.name == name)))
+            {
+                return Err(AddError::Duplicate { rule: Rule::Hash, key: other.key.clone(), dir: other.dir.clone() });
+            }
+            attachment.hash = Some(p.hash.clone());
+            attachment.url = p.url.clone();
+        }
+        attachment.url = attachment.url.or_else(|| listed.and_then(|e| e.url));
+        if let Some(p) = pdf.filter(|_| !opts.dry_run) {
+            if p.path != tmp {
+                if p.temporary {
+                    std::fs::rename(&p.path, &tmp).map_err(|e| Error::io(&p.path, e))?;
+                } else {
                     let got = copy_hashing(&p.path, &tmp).map_err(|e| Error::io(&p.path, e))?;
                     if got != p.hash {
                         return Err(Error::new("io", format!("{} changed while it was being copied", p.path.display())).at(&p.path).into());
                     }
                 }
-                None => {
-                    reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
-                    let u = url.clone().unwrap_or_default();
-                    attachment = self.download_pdf(&ToDownload { url: u, arxiv: None }, &tmp).map_err(|m| Error::new("network", m))?;
-                    attachment.name = name.clone();
-                }
             }
-            let item = &self.lib.items[pos];
-            let mut l = item.read_lock()?;
+            let target = dir.join(&name);
+            if !replace && target.exists() {
+                return Err(Error::new("key_exists", format!("{} appeared meanwhile", target.display())).at(&target).into());
+            }
+            let mut l = self.lib.items[pos].read_lock()?;
             l.upsert(&attachment);
-            std::fs::rename(&tmp, dir.join(&name)).map_err(|e| Error::io(dir.join(&name), e))?;
+            std::fs::rename(&tmp, &target).map_err(|e| Error::io(&target, e))?;
             guard.keep();
-            item::write_lock(dir, &l)?;
-            let (refs, coll) = (item.refs.clone(), item.collection.clone());
-            self.lib.items[pos] = Item::load(dir, &refs, coll);
+            item::write_lock(&dir, &l)?;
+            let (refs, coll) = (self.lib.items[pos].refs.clone(), self.lib.items[pos].collection.clone());
+            self.lib.items[pos] = Item::load(&dir, &refs, coll);
         }
+        Ok(attachment)
+    }
+
+    /// The report of a PDF put into the existing item at `pos`.
+    fn added_to(&self, pos: usize, action: Action, attachment: LockEntry) -> Added {
         let item = &self.lib.items[pos];
-        Ok(Added {
-            key: key.to_string(),
-            dir: dir.to_path_buf(),
-            action: if mode == NewVersion::Replace { Action::Replaced } else { Action::Attached },
-            entry: item.bib.clone().unwrap_or_else(|| Entry::new("misc", key)),
+        Added {
+            key: item.key.clone(),
+            dir: item.dir.clone(),
+            action,
+            entry: item.bib.clone().unwrap_or_else(|| Entry::new("misc", &item.key)),
             fetched: None,
             resolved: None,
             recognized: None,
@@ -859,6 +849,7 @@ impl Ingest<'_> {
             attachment: Some(attachment),
             download_failed: None,
             possible_duplicates: Vec::new(),
-        })
+        }
     }
 }
+
