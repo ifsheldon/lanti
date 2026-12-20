@@ -18,7 +18,6 @@
 
 pub mod annotate;
 pub mod annotation;
-pub mod bibtex;
 pub mod check;
 pub mod dirs;
 pub mod edit;
@@ -28,11 +27,9 @@ pub mod ids;
 pub mod ingest;
 pub mod item;
 pub mod key;
-pub mod latex;
 pub mod listing;
 pub mod lock;
 pub mod metadata;
-pub mod names;
 pub mod net;
 mod pattern;
 pub mod project;
@@ -41,6 +38,10 @@ pub mod rename;
 pub mod scan;
 pub mod search;
 pub mod time;
+
+// The reference formats' crate: BibTeX's parser and writer, its LaTeX and its names, as this
+// crate's own modules have always been reached.
+pub use lanti_ref_formats::{bibtex, latex, names};
 
 pub use annotation::{Annotation, AnnotationFile, Json};
 pub use bibtex::Entry;

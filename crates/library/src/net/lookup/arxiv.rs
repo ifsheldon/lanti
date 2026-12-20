@@ -6,7 +6,7 @@
 //! version 3 or later. Left out: the comment notes (not exported) and the attachments (the
 //! library downloads the PDF itself).
 
-use super::item::{Item, clean_author, str_to_iso, trim_internal};
+use lanti_ref_formats::item::{Item, clean_author, str_to_iso, trim_internal};
 use super::xml::{self, first, first_text};
 use super::{Lookup, encode_uri_component};
 

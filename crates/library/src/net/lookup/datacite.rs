@@ -5,7 +5,7 @@
 //! Zumstein. Licensed under the GNU Affero General Public License, version 3 or later. Left out:
 //! the descriptions other than the abstract, which become a note (notes are not exported).
 
-use super::item::{Creator, Item, clean_author};
+use lanti_ref_formats::item::{Creator, Item, clean_author};
 use serde_json::Value;
 
 /// The citeproc type DataCite gives → the item type (pre-kernel-4 records carry one).

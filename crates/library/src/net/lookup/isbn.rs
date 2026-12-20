@@ -8,7 +8,7 @@
 //! Left out: K10plus's table-of-contents PDF attachment.
 
 use super::Lookup;
-use super::item::{Item, clean_isbn, to_isbn13};
+use lanti_ref_formats::item::{Item, clean_isbn, to_isbn13};
 use super::marc;
 use regex::Regex;
 use std::sync::OnceLock;

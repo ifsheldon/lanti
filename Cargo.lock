@@ -1707,6 +1707,7 @@ name = "lanti-library"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "lanti-ref-formats",
  "pinyin",
  "regex",
  "roxmltree",
@@ -1723,6 +1724,15 @@ dependencies = [
  "lanti-library",
  "reader-core",
  "reader-ops",
+]
+
+[[package]]
+name = "lanti-ref-formats"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

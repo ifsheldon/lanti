@@ -16,14 +16,10 @@
 
 mod arxiv;
 mod crossref;
-mod csl;
 mod datacite;
 mod doi;
-mod export;
 mod isbn;
-mod item;
 mod marc;
-mod schema;
 mod xml;
 
 use super::{NetError, NetErrorKind, Resolved};
@@ -160,7 +156,7 @@ pub fn resolve(fetch: &dyn Fetch, id: &Identifier) -> Result<Resolved, NetError>
     {
         item.set("date", Some(first));
     }
-    Ok(Resolved { bibtex: export::bibtex(&item) })
+    Ok(Resolved { bibtex: lanti_ref_formats::export::bibtex(&item) })
 }
 
 /// The year and month an arXiv id was first submitted, `YYYY-MM`: new-style ids start with
@@ -202,23 +198,4 @@ fn encode_uri_component(s: &str) -> String {
         }
     }
     out
-}
-
-/// `%XX` escapes decoded; `None` when they aren't valid UTF-8 or are malformed.
-fn percent_decode(s: &str) -> Option<String> {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' {
-            // Digits only: `from_str_radix` alone would take a sign (`%+1`).
-            let hex = s.get(i + 1..i + 3).filter(|h| h.bytes().all(|b| b.is_ascii_hexdigit()))?;
-            out.push(u8::from_str_radix(hex, 16).ok()?);
-            i += 3;
-        } else {
-            out.push(b[i]);
-            i += 1;
-        }
-    }
-    String::from_utf8(out).ok()
 }

@@ -448,7 +448,7 @@ pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
 
 /// Only the first run of white space made one space (`replace(/[\s\u00A0]+/, ' ')`; U+00A0 is
 /// white space to `char::is_whitespace` too).
-pub(super) fn first_ws_to_space(s: &str) -> String {
+pub fn first_ws_to_space(s: &str) -> String {
     match s.split_once(char::is_whitespace) {
         Some((head, rest)) => format!("{head} {}", rest.trim_start()),
         None => s.to_string(),
@@ -582,8 +582,7 @@ pub fn str_to_date(s: &str) -> Date {
                 && !long_year
             {
                 // Two-digit years: this century up to this year, the last one after.
-                let now = crate::time::now_utc();
-                let this: i64 = now.get(..4).and_then(|s| s.parse().ok()).unwrap_or(2026);
+                let this = this_year();
                 let two = this % 100;
                 let century = this - two;
                 y = Some(if yy <= two { century + yy } else { century - 100 + yy });
@@ -634,6 +633,19 @@ pub fn str_to_date(s: &str) -> Date {
     date
 }
 
+/// The current year (UTC), from the system clock: civil-from-days (Howard Hinnant's) on the
+/// days since 1970.
+fn this_year() -> i64 {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
+    let z = secs.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    yoe + era * 400 + i64::from(mp >= 10)
+}
+
 /// `Zotero.Date.strToISO`: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; `None` without a year.
 pub fn str_to_iso(s: &str) -> Option<String> {
     let d = str_to_date(s);
@@ -646,6 +658,69 @@ pub fn str_to_iso(s: &str) -> Option<String> {
         }
     }
     Some(out)
+}
+
+/// `ZU.cleanDOI`: the DOI in the string, without a trailing bracket that closes one before it.
+pub fn clean_doi(s: &str) -> Option<String> {
+    let s = if s.starts_with("http:") || s.starts_with("https:") { percent_decode(s).unwrap_or_else(|| s.to_string()) } else { s.to_string() };
+    let s = match (s.find("%3C"), s.find("%3E")) {
+        (Some(a), Some(b)) if a < b => s.replace("%3C", "<").replace("%3E", ">"),
+        _ => s,
+    };
+    // `10(?:\.[0-9]{4,})?\/[^\s]*[^\s\.,]`
+    let b = s.as_bytes();
+    let mut start = 0;
+    while let Some(i) = s.get(start..).and_then(|t| t.find("10")).map(|i| i + start) {
+        let mut j = i + 2;
+        if b.get(j) == Some(&b'.') {
+            let k = b[j + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
+            if k >= 4 {
+                j += 1 + k;
+            }
+        }
+        if b.get(j) == Some(&b'/') {
+            let rest = s.get(j + 1..).unwrap_or_default();
+            let run: &str = rest.split(char::is_whitespace).next().unwrap_or_default();
+            let run = run.trim_end_matches(['.', ',']);
+            if !run.is_empty() {
+                let mut doi = format!("{}/{run}", s.get(i..j).unwrap_or_default());
+                if let Some(close) = doi.chars().last().filter(|c| matches!(c, ']' | ')' | '}')) {
+                    let open = match close {
+                        ']' => '[',
+                        ')' => '(',
+                        _ => '{',
+                    };
+                    let before = s.get(..i).unwrap_or_default();
+                    // `None` (not there) orders before any place, as -1 does in the translator.
+                    if before.rfind(open) > before.rfind(close) {
+                        doi.pop();
+                    }
+                }
+                return Some(doi);
+            }
+        }
+        start = i + 1;
+    }
+    None
+}
+
+/// `%XX` escapes decoded; `None` when they aren't valid UTF-8 or are malformed.
+fn percent_decode(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            // Digits only: `from_str_radix` alone would take a sign (`%+1`).
+            let hex = s.get(i + 1..i + 3).filter(|h| h.bytes().all(|b| b.is_ascii_hexdigit()))?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
 }
 
 // The schema's tables, looked up.

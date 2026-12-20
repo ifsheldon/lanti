@@ -11,7 +11,7 @@
 //! read (Crossref's abstracts, licences, ISBN lists and the posted-content type; DataCite's
 //! subjects, which become keywords).
 
-use super::item::Item;
+use lanti_ref_formats::item::{Item, clean_doi};
 use super::{Lookup, encode_uri_component};
 
 /// What Zotero asks doi.org for, in its order of preference.
@@ -39,10 +39,11 @@ pub fn search(l: &mut Lookup, doi: &str, child: bool) -> Option<Item> {
         i
     } else {
         // Whatever else doi.org's agency sent (CSL-JSON is the last form asked for).
-        let Some(i) = super::csl::import(&body) else {
+        let Some(mut i) = lanti_ref_formats::csl::import(&body) else {
             l.note_rejected("doi.org: the answer isn't DataCite, Crossref or CSL JSON".into());
             return None;
         };
+        fix_control_characters(&mut i);
         i
     };
     // The import translator's completion, then (at the top) the search translator's.
@@ -53,46 +54,14 @@ pub fn search(l: &mut Lookup, doi: &str, child: bool) -> Option<Item> {
     Some(item)
 }
 
-/// `ZU.cleanDOI`: the DOI in the string, without a trailing bracket that closes one before it.
-pub fn clean_doi(s: &str) -> Option<String> {
-    let s = if s.starts_with("http:") || s.starts_with("https:") { super::percent_decode(s).unwrap_or_else(|| s.to_string()) } else { s.to_string() };
-    let s = match (s.find("%3C"), s.find("%3E")) {
-        (Some(a), Some(b)) if a < b => s.replace("%3C", "<").replace("%3E", ">"),
-        _ => s,
-    };
-    // `10(?:\.[0-9]{4,})?\/[^\s]*[^\s\.,]`
-    let b = s.as_bytes();
-    let mut start = 0;
-    while let Some(i) = s.get(start..).and_then(|t| t.find("10")).map(|i| i + start) {
-        let mut j = i + 2;
-        if b.get(j) == Some(&b'.') {
-            let k = b[j + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
-            if k >= 4 {
-                j += 1 + k;
-            }
+/// The DOI Content Negotiation translator's repair for CSL-JSON (10.1057/9780230391116.0016:
+/// an en dash sent as escaped bytes): a field with C1 control characters is read again as
+/// UTF-8 bytes. Where Zotero's `decodeURIComponent` would throw, the field is left as it is.
+fn fix_control_characters(item: &mut Item) {
+    let bad: Vec<(String, String)> = item.fields().filter(|(_, v)| v.chars().any(|c| ('\u{7f}'..='\u{9f}').contains(&c))).map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    for (k, v) in bad {
+        if let Some(fixed) = super::crossref::redecode(&v) {
+            item.set(&k, Some(fixed));
         }
-        if b.get(j) == Some(&b'/') {
-            let rest = s.get(j + 1..).unwrap_or_default();
-            let run: &str = rest.split(char::is_whitespace).next().unwrap_or_default();
-            let run = run.trim_end_matches(['.', ',']);
-            if !run.is_empty() {
-                let mut doi = format!("{}/{run}", s.get(i..j).unwrap_or_default());
-                if let Some(close) = doi.chars().last().filter(|c| matches!(c, ']' | ')' | '}')) {
-                    let open = match close {
-                        ']' => '[',
-                        ')' => '(',
-                        _ => '{',
-                    };
-                    let before = s.get(..i).unwrap_or_default();
-                    // `None` (not there) orders before any place, as -1 does in the translator.
-                    if before.rfind(open) > before.rfind(close) {
-                        doi.pop();
-                    }
-                }
-                return Some(doi);
-            }
-        }
-        start = i + 1;
     }
-    None
 }

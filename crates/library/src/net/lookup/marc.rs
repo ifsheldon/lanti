@@ -8,7 +8,7 @@
 //! them), and the 5xx notes, call numbers, OCLC number's URL and medium, which BibTeX doesn't
 //! carry.
 
-use super::item::{Creator, Item, clean_author, first_ws_to_space, trim_internal};
+use lanti_ref_formats::item::{Creator, Item, clean_author, first_ws_to_space, trim_internal};
 use super::xml;
 use regex::Regex;
 use std::collections::BTreeMap;

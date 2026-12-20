@@ -151,19 +151,6 @@ pub fn import(text: &str) -> Option<Item> {
     {
         obj.insert("type".into(), Value::String("article".into()));
     }
-    let mut item = from_csl(&first);
-    fix_control_characters(&mut item);
-    Some(item)
+    Some(from_csl(&first))
 }
 
-/// The DOI Content Negotiation translator's repair for CSL-JSON (10.1057/9780230391116.0016:
-/// an en dash sent as escaped bytes): a field with C1 control characters is read again as
-/// UTF-8 bytes. Where Zotero's `decodeURIComponent` would throw, the field is left as it is.
-fn fix_control_characters(item: &mut Item) {
-    let bad: Vec<(String, String)> = item.fields().filter(|(_, v)| v.chars().any(|c| ('\u{7f}'..='\u{9f}').contains(&c))).map(|(k, v)| (k.to_string(), v.to_string())).collect();
-    for (k, v) in bad {
-        if let Some(fixed) = super::crossref::redecode(&v) {
-            item.set(&k, Some(fixed));
-        }
-    }
-}

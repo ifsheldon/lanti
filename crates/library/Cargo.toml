@@ -7,6 +7,9 @@ license = "AGPL-3.0-only"
 description = "The reference library: projects, collections and items on disk, their files, citation keys, checks, renames and ingest. No UI; the network only behind its traits."
 
 [dependencies]
+# BibTeX, the Zotero item and its schema, the reference files' readers and the BibTeX export:
+# the reference formats, a crate of their own so others can use them without the library.
+lanti-ref-formats = { path = "../ref-formats" }
 # metadata.toml, lock.toml, the project marker and the project registry: edits keep the
 # person's comments, order and keys this version doesn't know.
 toml_edit = "0.25"
