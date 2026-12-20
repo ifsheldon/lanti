@@ -122,6 +122,9 @@ fn a_library_attachment_is_never_written() {
     let other = p.parent().unwrap().join("other.pdf");
     pdf(&other, &[&["Other"]], false);
     assert_eq!(err_in(&p, &root, &["metadata", "set", other.to_str().unwrap(), "--title", "X", "-o", "refs/k/k.pdf"]).0["code"], "library_attachment");
+    // A library command's output file too.
+    let (e, code) = err_in(&p, &root, &["lib", "bib", "-o", "refs/k/k.pdf"]);
+    assert_eq!((e["code"].as_str(), code), (Some("library_attachment"), 2));
     assert_eq!(std::fs::read(dir.join("k.pdf")).unwrap(), before);
     // To another file it works.
     std::fs::create_dir(dir.join("assets")).unwrap();
