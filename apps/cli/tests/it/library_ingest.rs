@@ -855,4 +855,10 @@ fn add_rdf_json_and_bookmark_files() {
     let (v, code) = add_file(&e, "datacite.json", datacite.as_bytes(), &[]);
     assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
     assert_eq!(e.read("refs/ng2021rainfall/ref.bib"), "@misc{ng2021rainfall,\n  author = {Ng, Ada},\n  title = {Rainfall counts},\n  year = {2021},\n  month = mar,\n  publisher = {Zenodo},\n  doi = {10.5281/zenodo.1},\n  url = {https://zenodo.org/record/1},\n  abstract = {Daily counts.},\n  annote = {Other Version 2},\n}\n");
+    // OpenAlex JSON (a work has a CSL-looking type, and is still OpenAlex's): an all-capitals
+    // title in title case, the journal from the source.
+    let openalex = r#"{"id":"https://openalex.org/W1","doi":"https://doi.org/10.1000/oa.1","title":"THE STUDY OF WORKS","publication_date":"2020-02-01","ids":{"openalex":"https://openalex.org/W1"},"type":"article","primary_location":{"source":{"display_name":"Open Journal","issn":["1234-5679"],"type":"journal"}},"biblio":{"volume":"3","issue":"1","first_page":"10","last_page":"20"},"authorships":[{"author":{"display_name":"Lee Smith"}}],"keywords":[{"display_name":"bibliometrics"}]}"#;
+    let (v, code) = add_file(&e, "work.json", openalex.as_bytes(), &[]);
+    assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
+    assert_eq!(e.read("refs/smith2020study/ref.bib"), "@article{smith2020study,\n  author = {Smith, Lee},\n  title = {The {Study} of {Works}},\n  journal = {Open Journal},\n  volume = {3},\n  number = {1},\n  pages = {10--20},\n  year = {2020},\n  month = feb,\n  issn = {1234-5679},\n  doi = {10.1000/oa.1},\n  keywords = {bibliometrics},\n  note = {OpenAlex: https://openalex.org/W1},\n}\n");
 }
