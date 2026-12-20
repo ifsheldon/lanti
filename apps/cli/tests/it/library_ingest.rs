@@ -824,3 +824,23 @@ fn add_xml_reference_files() {
     let (v, code) = add_file(&e, "bomb.xml", bomb.as_bytes(), &[]);
     assert_eq!((v["results"][0]["error"]["code"].as_str(), code), (Some("unparseable"), 4), "{v}");
 }
+
+#[test]
+fn add_rdf_json_and_bookmark_files() {
+    let e = env("formats");
+    // Zotero RDF as Zotero's export writes it: the journal a node of its own, a child note, a tag;
+    // a standalone note is no reference, and a DOCTYPE is refused unread.
+    let rdf = r##"<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:z="http://www.zotero.org/namespaces/export#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:bib="http://purl.org/net/biblio#" xmlns:foaf="http://xmlns.com/foaf/0.1/" xmlns:prism="http://prismstandard.org/namespaces/1.2/basic/">
+<bib:Article rdf:about="#item_1"><z:itemType>journalArticle</z:itemType>
+<dcterms:isPartOf><bib:Journal><dc:title>Journal of RDF</dc:title><prism:volume>7</prism:volume></bib:Journal></dcterms:isPartOf>
+<bib:authors><rdf:Seq><rdf:li><foaf:Person><foaf:surname>Doe</foaf:surname><foaf:givenName>Jane</foaf:givenName></foaf:Person></rdf:li></rdf:Seq></bib:authors>
+<dcterms:isReferencedBy rdf:resource="#item_2"/><dc:subject>triples</dc:subject>
+<dc:title>Reading RDF</dc:title><dc:date>2019</dc:date></bib:Article>
+<bib:Memo rdf:about="#item_2"><rdf:value>&lt;p&gt;Child note&lt;/p&gt;</rdf:value></bib:Memo>
+<bib:Memo rdf:about="#item_3"><rdf:value>Standalone</rdf:value></bib:Memo></rdf:RDF>"##;
+    let (v, code) = add_file(&e, "export.rdf", rdf.as_bytes(), &[]);
+    assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
+    assert_eq!(e.read("refs/doe2019reading/ref.bib"), "@article{doe2019reading,\n  author = {Doe, Jane},\n  title = {Reading {RDF}},\n  journal = {Journal of RDF},\n  volume = {7},\n  year = {2019},\n  keywords = {triples},\n  annote = {Child note},\n}\n");
+    let (v, code) = add_file(&e, "dtd.rdf", format!("<!DOCTYPE r [<!ENTITY a \"aaaa\">]>{rdf}").as_bytes(), &[]);
+    assert_eq!((v["results"][0]["error"]["code"].as_str(), code), (Some("unparseable"), 4), "{v}");
+}
