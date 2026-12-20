@@ -4,9 +4,10 @@
 //! (within design.md's ranges), and either can be put away from the bar.
 //!
 //! Files dropped anywhere on the table go into the collection picked (else the top); on a
-//! collection's row in the sidebar, into that one; on an item, to it (`ingest::drop_on_item`).
+//! collection's row in the sidebar, into that one; on an item, to it (`ingest::drop_on_item`);
+//! on the details column, opened only. While they're dragged, a layer says which (`drop_layer`).
 
-use super::{Load, Pick, SEARCH, TABLE, ingest, prefs};
+use super::{Load, Pick, SEARCH, TABLE, drop_layer, ingest, prefs};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -53,19 +54,21 @@ pub fn panes_shown(s: &App, width: f32) -> (bool, bool) {
 pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let st = &s.library;
     let (side, detail) = panes_shown(s, width);
+    // The sidebar put away shows over the frame's start for a drag (`drop_layer`).
+    let floating = if side { None } else { drop_layer::floating_sidebar(s, k) };
+    let left = if floating.is_some() { (st.panes.side - crate::chrome::INSET).max(0.0) } else { 0.0 };
     let inner = match &st.load {
         Load::NoProject => return frame(super::first_run::screen(s, k, dark), k, false),
         Load::Missing(path) => super::first_run::missing(path, k, dark),
         Load::Failed { path, why } => failed(path, why, k),
-        Load::Loading(_) | Load::Ready => table_area(s, k, dark, side, detail),
+        Load::Loading(_) | Load::Ready => table_area(s, k, dark, side, detail, left),
     };
     // Without the sidebar the frame brings its own row and insets (`frame`).
     if !side {
-        return frame(inner, k, false);
+        return drop_layer::body(frame(inner, k, false).children(floating));
     }
-    row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).instant_changes()
-        .child(super::sidebar::sidebar(s, k).child(handle("library-side-handle", false)))
-        .child(frame(inner, k, true))
+    let sidebar = drop_layer::sidebar(super::sidebar::sidebar(s, k).child(handle("library-side-handle", false)), s, k);
+    drop_layer::body(row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).instant_changes().child(sidebar).child(frame(inner, k, true)))
 }
 
 /// Whether the library's sidebar shows in a body `width` wide: the vertical tab rail draws its
@@ -113,24 +116,12 @@ fn frame(content: El, k: &Kit, sidebar: bool) -> El {
 }
 
 /// The search bar, the table and the details pane (when it shows: `panes_shown`); the pills over
-/// them.
-fn table_area(s: &App, k: &Kit, dark: bool, side: bool, detail: bool) -> El {
+/// them; during a drag, the layer over them (`left`: what a floating sidebar covers).
+fn table_area(s: &App, k: &Kit, dark: bool, side: bool, detail: bool, left: f32) -> El {
     let st = &s.library;
     let tk = tokens::tokens(dark);
-    let mut middle = row()
-        .key("library-main")
-        .w_full()
-        .grow(1.0)
-        .min_h(0.0)
-        .fill(tk.bg_surface)
-        // Files dropped on the table: into the collection picked, else the top.
-        .on_drop_files(|s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
-            s.drop_hover = false;
-            s.library.drop_at = None;
-            ingest::drop_files(s, files, None);
-        })
-        .accepts_drag(|s: &App, paths: &[std::path::PathBuf]| super::can_add(s) && ingest::accepts(paths));
-    let pending = !st.ingest.rows.is_empty();
+    let mut middle = row().key("library-main").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface);
+    let pending = !pending_rows(s).is_empty();
     let main = match &st.data {
         // Progress once the project shown before has gone (`super::KEEP_SHOWN`), not at once.
         None if st.asked.is_some_and(|a| a.elapsed() >= super::KEEP_SHOWN) && matches!(st.load, Load::Loading(_)) => {
@@ -161,7 +152,26 @@ fn table_area(s: &App, k: &Kit, dark: bool, side: bool, detail: bool) -> El {
     });
     let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(super::trash::pill(s, k)).chain(pill).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
-    col().key("library").w_full().grow(1.0).min_h(0.0).child(toolbar(s, k, side, detail)).child(middle).children(add_popover(s, k)).children(pills)
+    let area = col()
+        .key("library")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        // Files dropped on the table, its bar or the details pane: into the collection picked,
+        // else the top (the open-only zone, over the details pane during a drag, takes its own).
+        .on_drop_files(|s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
+            s.drop_hover = false;
+            s.library.drop_at = None;
+            ingest::drop_files(s, files, None);
+        })
+        .accepts_drag(|s: &App, paths: &[std::path::PathBuf]| super::can_add(s) && ingest::accepts(paths));
+    drop_layer::zone(area, drop_layer::Zone::Table).child(toolbar(s, k, side, detail)).child(middle).children(add_popover(s, k)).children(pills).children(drop_layer::frame_layer(s, k, dark, left))
+}
+
+/// The rows "recognising…" the table shows: none while the project shown is the one before a
+/// switch, kept in view for a moment (`State::stale`), as they're the next one's.
+fn pending_rows(s: &App) -> &[ingest::Row] {
+    if s.library.stale() { &[] } else { &s.library.ingest.rows }
 }
 
 /// An icon button in the bar: a pane's toggle.
@@ -384,8 +394,7 @@ fn step(s: &mut App, by: isize, tx: &mut Tx) {
 
 /// The item a table row shows: the rows "recognising…" come first.
 fn item_at(s: &App, i: usize) -> Option<usize> {
-    let st = &s.library;
-    st.visible.get(i.checked_sub(st.ingest.rows.len())?).copied()
+    s.library.visible.get(i.checked_sub(pending_rows(s).len())?).copied()
 }
 
 fn table(s: &App, k: &Kit, dark: bool) -> El {
@@ -431,7 +440,7 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
         TableColumn::new(Column::Tags.id(), t::library_tags()).width(TAGS_W).min(48.0).max(320.0).sortable(),
         TableColumn::new(Column::Added.id(), t::library_col_added()).width(100.0).min(92.0).align(Align::End).sortable(),
     ];
-    let mut tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| s.library.ingest.rows.len() + s.library.visible.len(), |s: &App, i| row_id(s, i)).key(TABLE).name(t::library_tab()).style(style).scroll_bar(true).cursor_outline(false);
+    let mut tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| pending_rows(s).len() + s.library.visible.len(), |s: &App, i| row_id(s, i)).key(TABLE).name(t::library_tab()).style(style).scroll_bar(true).cursor_outline(false);
     for col in cols {
         tb = tb.column(col);
     }
@@ -439,7 +448,7 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
         let Some(d) = &s.library.data else { return Cell::text("") };
         let Some(r) = item_at(s, i).map(|r| &d.rows[r]) else {
             // A row "recognising…": what came in, and that it's being worked on.
-            let Some(p) = s.library.ingest.rows.get(i) else { return Cell::text("") };
+            let Some(p) = pending_rows(s).get(i) else { return Cell::text("") };
             if col != "title" {
                 return Cell::text("");
             }
@@ -496,9 +505,11 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
         let Some(ix) = item_at(s, i) else { return e };
         let Some(d) = &s.library.data else { return e };
         let id = d.ids[ix].clone();
-        let target = s.library.drop_at.as_deref() == Some(id.as_str());
+        // One PDF over an item without an attachment: it would become its attachment, so the row
+        // shows picked, raised over the drag's veil (`drop_layer`).
+        let target = s.library.drop_at.as_deref() == Some(id.as_str()) && drop_layer::attaches(s, &d.lib.items[ix]);
         let picked = s.library.table.is_selected(&id);
-        let e = if picked || target { e.fill(sel) } else { e.hover(hover) };
+        let e = if target { e.fill(sel).raise() } else if picked { e.fill(sel) } else { e.hover(hover) };
         let (menu_id, drop_id) = (id.clone(), id);
         e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open(s, &menu_id, p.into()))
             .on_drop_files(move |s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
@@ -557,7 +568,7 @@ fn k_small(k: &Kit) -> rune::TextStyle {
 
 fn row_id(s: &App, i: usize) -> Cow<'_, str> {
     let st = &s.library;
-    if let Some(p) = st.ingest.rows.get(i) {
+    if let Some(p) = pending_rows(s).get(i) {
         return Cow::Owned(format!("pending-{}", p.id));
     }
     match (&st.data, item_at(s, i)) {

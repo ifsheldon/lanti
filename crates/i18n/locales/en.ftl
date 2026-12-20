@@ -5095,3 +5095,13 @@ library-keys-and-more = { $keys } and { $count } more
 library-couldnt-export-bib = Couldn’t export the BibTeX
 # Library view: tooltip of the × beside “Rename to …”: dismisses the offer and keeps the citation key.
 library-keep-key = Keep the current key
+# Library view: while files are dragged over the table, its words: dropping adds them to the open project. $project is the project's name.
+library-drop-add = Add to { $project }
+# Library view: the same when a collection is picked (or the pointer is over an item in one): $collection is its path, its folders joined by “ › ”.
+library-drop-add-in = Add to { $project } › { $collection }
+# Library view: the same over an item that has no PDF while one PDF is dragged: the PDF becomes its attachment. $key is its citation key.
+library-drop-attach = Attach to { $key }
+# Library view: while PDFs are dragged, the zone over the details pane: dropping there opens them in tabs without adding them.
+library-drop-open = Open only
+# Library view: the line under “Open only”.
+library-drop-open-about = Not added to the library

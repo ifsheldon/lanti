@@ -1,5 +1,9 @@
 //! The library's sidebar (design.md 7.1): the project switcher, All items, the collections as a
 //! tree, then the tags with their counts. On the window's colour, as wide as dragged (240 to start), rows 28 high.
+//!
+//! While files are dragged over the library (`drop_layer`), every collection shows unfolded so
+//! each can take the drop. The folds are drawn over, not changed: the tree is as it was when the
+//! drag ends.
 
 use super::{Pick, State};
 use crate::app::App;
@@ -59,6 +63,24 @@ fn disclosure(path: &str, open: bool, has_children: bool, k: &Kit) -> El {
         })
 }
 
+/// A row files can be dropped on: `drop` takes them; while they're over it, it shows picked
+/// (`State::drop_at` is `key`).
+fn drop_target(r: El, key: String, drop: impl Fn(&mut App, &[std::path::PathBuf]) + 'static) -> El {
+    r.on_drop_files(move |s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
+        s.drop_hover = false;
+        s.library.drop_at = None;
+        drop(s, files);
+    })
+    .on_drop_hover(move |s: &mut App, on: bool, tx: &mut Tx| {
+        tx.instant();
+        if on {
+            s.library.drop_at = Some(key.clone());
+        } else if s.library.drop_at.as_deref() == Some(key.as_str()) {
+            s.library.drop_at = None;
+        }
+    })
+}
+
 pub fn sidebar(s: &App, k: &Kit) -> El {
     let st = &s.library;
     let mut side = Sidebar::new().label(t::library_tab()).header(switcher(st, k)).header_padding(8.0, 8.0);
@@ -67,15 +89,16 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
         // Items Delete took out of view, still on disk until their Undo's time is up: not counted
         // (counted once per change, `trash::Counts`).
         let hidden = st.trash.counts();
-        side = side.child(
-            SidebarRow::new(t::library_all_items())
-                .icon(&ic::FILE_TREE)
-                .detail(count(d.rows.len().saturating_sub(hidden.total)))
-                .selected(st.pick == Pick::All)
-                .on_select(|s: &mut App, _tx: &mut Tx| super::pick(s, Pick::All))
-                .build(k)
-                .key("lib-all"),
-        );
+        let dragging = super::drop_layer::drag(s).is_some();
+        // Files dropped on All items go to the project's top level.
+        let all = SidebarRow::new(t::library_all_items())
+            .icon(&ic::FILE_TREE)
+            .detail(count(d.rows.len().saturating_sub(hidden.total)))
+            .selected(st.pick == Pick::All || st.drop_at.as_deref() == Some("lib-all"))
+            .on_select(|s: &mut App, _tx: &mut Tx| super::pick(s, Pick::All))
+            .build(k)
+            .key("lib-all");
+        side = side.child(drop_target(all, "lib-all".to_string(), |s, files| super::ingest::drop_files(s, files, Some(String::new()))));
         if !d.tree.is_empty() {
             side = side.child(el().h(8.0)).child(SidebarHeader::new(t::library_collections()).build(k).key("lib-coll-head"));
             // Rows under a folded collection stay out.
@@ -87,7 +110,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     }
                     hide_below = None;
                 }
-                let open = !st.folded.contains(&n.path);
+                let open = dragging || !st.folded.contains(&n.path);
                 if !open {
                     hide_below = Some(n.depth);
                 }
@@ -96,30 +119,16 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                 let picked = matches!(&st.pick, Pick::Collection(c) if *c == n.path);
                 // Files dragged over a collection go into it: it shows picked while they're over.
                 let target = st.drop_at.as_deref() == Some(key.as_str());
-                let (into, over) = (n.path.clone(), key.clone());
-                side = side.child(
-                    SidebarRow::new(n.name.clone())
-                        .avatar(disclosure(&n.path, open, n.has_children, k))
-                        .depth(u8::try_from(n.depth).unwrap_or(u8::MAX))
-                        .detail(count(n.count.saturating_sub(hidden.under(&n.path))))
-                        .selected(picked || target)
-                        .on_select(move |s: &mut App, _tx: &mut Tx| super::pick(s, Pick::Collection(path.clone())))
-                        .build(k)
-                        .key(key)
-                        .on_drop_files(move |s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
-                            s.drop_hover = false;
-                            s.library.drop_at = None;
-                            super::ingest::drop_files(s, files, Some(into.clone()));
-                        })
-                        .on_drop_hover(move |s: &mut App, on: bool, tx: &mut Tx| {
-                            tx.instant();
-                            if on {
-                                s.library.drop_at = Some(over.clone());
-                            } else if s.library.drop_at.as_deref() == Some(over.as_str()) {
-                                s.library.drop_at = None;
-                            }
-                        }),
-                );
+                let into = n.path.clone();
+                let r = SidebarRow::new(n.name.clone())
+                    .avatar(disclosure(&n.path, open, n.has_children, k))
+                    .depth(u8::try_from(n.depth).unwrap_or(u8::MAX))
+                    .detail(count(n.count.saturating_sub(hidden.under(&n.path))))
+                    .selected(picked || target)
+                    .on_select(move |s: &mut App, _tx: &mut Tx| super::pick(s, Pick::Collection(path.clone())))
+                    .build(k)
+                    .key(key.clone());
+                side = side.child(drop_target(r, key, move |s, files| super::ingest::drop_files(s, files, Some(into.clone()))));
             }
         }
         if !d.tags.is_empty() {

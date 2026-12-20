@@ -73,6 +73,7 @@ pub mod annotation_list;
 pub mod annotations;
 mod complete;
 mod detail;
+mod drop_layer;
 mod export;
 mod fields;
 pub mod first_run;
@@ -244,6 +245,9 @@ pub struct State {
     exporting: export::Exporting,
     /// Where files being dragged over the library would go: a collection's row or an item's.
     pub drop_at: Option<String>,
+    /// Files being dragged over the library, and which of its columns the pointer is over: the
+    /// layer that says where they'd go (`drop_layer`). `None` with no drag, which costs nothing.
+    pub drag: Option<drop_layer::Drag>,
     rx: Option<Receiver<Loaded>>,
     /// Bumped per load, so a slow scan of a project switched away from is dropped.
     generation: u64,
@@ -362,6 +366,7 @@ impl State {
             completing: complete::Completing::default(),
             exporting: export::Exporting::default(),
             drop_at: None,
+            drag: None,
             rx: None,
             generation: 0,
             trace,
