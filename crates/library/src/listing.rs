@@ -37,8 +37,8 @@ pub struct Listing {
     pub attached: Attached,
     /// Ingest left it to be completed (`Item::incomplete`).
     pub incomplete: bool,
-    /// [`search::haystack`]: what metadata search looks in, folded.
-    pub hay: String,
+    /// [`search::haystack`]: what metadata search looks in, folded, and its Chinese as pinyin.
+    pub hay: search::Hay,
     title_key: String,
     author_key: String,
     venue_key: String,

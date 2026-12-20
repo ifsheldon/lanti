@@ -15,12 +15,13 @@ use unicode_normalization::char::is_combining_mark;
 /// changes the keys new items get).
 pub const STOP_WORDS: &[&str] = &["a", "an", "the", "and", "or", "nor", "but", "of", "on", "in", "into", "onto", "to", "for", "with", "without", "within", "at", "by", "from", "via", "towards", "toward", "upon", "over", "under", "about", "as", "is", "are"];
 
-/// Surname readings where the common reading of the character differs.
+/// Surname readings where the common reading of the character differs, a space between the
+/// syllables of a compound surname (search matches by syllable; a key leaves the space out).
 const SURNAME_READINGS: &[(&str, &str)] = &[
-    ("万俟", "moqi"),
-    ("尉迟", "yuchi"),
-    ("单于", "chanyu"),
-    ("长孙", "zhangsun"),
+    ("万俟", "mo qi"),
+    ("尉迟", "yu chi"),
+    ("单于", "chan yu"),
+    ("长孙", "zhang sun"),
     ("曾", "zeng"),
     ("单", "shan"),
     ("解", "xie"),
@@ -162,18 +163,46 @@ pub fn fold_search(s: &str) -> String {
 }
 
 fn han_pinyin(c: char) -> String {
-    c.to_pinyin().map_or_default(|p| fold_plain(p.plain()))
+    let mut out = String::new();
+    push_han(c, &mut out);
+    out
 }
 
-/// The crate's plain readings write ü as ü (lü): fold it as everything else.
-fn fold_plain(p: &str) -> String {
-    p.chars().map(|c| if c == 'ü' { 'u' } else { c }).collect()
+/// `c`'s pinyin, without tones and ü as u (the crate's plain readings write lü), onto `out`;
+/// `false` when the table has no reading for it. One reading per character: the table's first
+/// (行 is xing, never hang).
+pub(crate) fn push_han(c: char, out: &mut String) -> bool {
+    let Some(p) = c.to_pinyin() else { return false };
+    out.extend(p.plain().chars().map(|c| if c == 'ü' { 'u' } else { c }));
+    true
+}
+
+/// A Chinese surname's syllables, by its surname reading, each given to `each`; characters with
+/// no reading are passed over.
+pub(crate) fn surname_syllables(family: &str, mut each: impl FnMut(&str)) {
+    if let Some((_, r)) = SURNAME_READINGS.iter().find(|(s, _)| *s == family) {
+        r.split(' ').for_each(each);
+        return;
+    }
+    let mut syl = String::new();
+    for c in family.chars() {
+        let mut b = [0; 4];
+        match SURNAME_READINGS.iter().find(|(s, _)| *s == c.encode_utf8(&mut b)) {
+            Some((_, r)) => each(r),
+            None => {
+                syl.clear();
+                if is_han(c) && push_han(c, &mut syl) {
+                    each(&syl);
+                }
+            }
+        }
+    }
 }
 
 /// A Chinese surname in pinyin, by its surname reading.
 fn surname_pinyin(family: &str) -> String {
     if let Some((_, r)) = SURNAME_READINGS.iter().find(|(s, _)| *s == family) {
-        return r.to_string();
+        return r.replace(' ', "");
     }
     let mut out = String::new();
     for c in family.chars() {

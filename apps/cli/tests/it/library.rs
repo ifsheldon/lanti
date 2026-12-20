@@ -186,6 +186,7 @@ fn list_filters_and_fields() {
     assert_eq!(list(&["--author", "muller"]), ["muller2019uber"]);
     assert_eq!(list(&["--author", "BERG"]), ["muller2019uber"]);
     assert_eq!(list(&["--author", "张"]), ["zhang2020shendu"]);
+    assert_eq!(list(&["--author", "zs"]), ["zhang2020shendu"]);
     assert_eq!(list(&["--year", "2019-2020"]), ["muller2019uber", "zhang2020shendu"]);
     assert_eq!(list(&["--year", "-2018"]), ["vaswani2017attention"]);
     assert_eq!(list(&["--year", "2020"]), ["zhang2020shendu"]);
@@ -239,6 +240,13 @@ fn search_matches_every_word_without_case_or_accents() {
     assert_eq!(s(&["über", "2019"]), ["muller2019uber"]);
     assert!(s(&["uber", "2017"]).is_empty());
     assert_eq!(s(&["深度"]), ["zhang2020shendu"]);
+    // Chinese by its pinyin (the key spells `shendu` and `zhang` already): whole syllables,
+    // the last cut short, initials; never from inside a syllable, nor two initials inside a title.
+    assert_eq!(s(&["xuexi", "zongs"]), ["zhang2020shendu"]);
+    assert_eq!(s(&["shenduxuexi"]), ["zhang2020shendu"]);
+    assert_eq!(s(&["sdxx"]), ["zhang2020shendu"]);
+    assert!(s(&["uexi"]).is_empty());
+    assert!(s(&["sd"]).is_empty());
     assert_eq!(s(&["attention"]), ["vaswani2017attention"]);
     assert_eq!(s(&["nlp"]), ["muller2019uber", "vaswani2017attention"]);
     assert_eq!(s(&["neurips"]), ["vaswani2017attention"]);
