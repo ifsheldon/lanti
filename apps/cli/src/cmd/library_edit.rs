@@ -216,7 +216,7 @@ pub fn edit(a: &AnnotateEditArgs, g: &Global) -> Option<Result<(), Fail>> {
 }
 
 fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
-    let before = record(r, &a.id, a.page)?;
+    record(r, &a.id, a.page)?;
     no_place(
         r,
         &[
@@ -232,26 +232,32 @@ fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
             ("--font-file", a.font_file.is_some()),
         ],
     )?;
-    let mut x = before.clone();
-    if let Some(c) = &a.color {
-        x.set("color", Json::Str(color_name(r, c)?));
-    }
-    match a.text.as_deref().map(str::trim) {
-        Some("") => x.fields.retain(|(k, _)| k != "comment"),
-        Some(t) => x.set("comment", Json::Str(t.to_string())),
-        None => {}
-    }
-    match a.author.as_deref().map(str::trim) {
-        Some("") => x.fields.retain(|(k, _)| k != "by"),
-        Some(b) => x.set("by", Json::Str(b.to_string())),
-        None => {}
-    }
-    if let Some(b) = &a.rect {
-        let to = box_of(b, "--box")?;
-        let (space, shape, from) = placed(r, &before, a.files.password.get()?)?;
-        moved(&mut x, &space, &shape, from, to)?;
-    }
-    let done = annotate::replace(&r.item.dir, a.id.trim(), &x, &time::now_utc(), a.files.write.dry_run).map_err(fail)?;
+    let color = a.color.as_deref().map(|c| color_name(r, c)).transpose()?;
+    let to = a.rect.as_deref().map(|b| box_of(b, "--box")).transpose()?;
+    let password = if to.is_some() { a.files.password.get()? } else { None };
+    // Worked out from the record as the file has it under the lock, changing only what was asked:
+    // a change another process made to it since `record` read it stays.
+    let done = annotate::change(&r.item.dir, a.id.trim(), &time::now_utc(), a.files.write.dry_run, |x| {
+        if let Some(c) = color {
+            x.set("color", Json::Str(c));
+        }
+        match a.text.as_deref().map(str::trim) {
+            Some("") => x.fields.retain(|(k, _)| k != "comment"),
+            Some(t) => x.set("comment", Json::Str(t.to_string())),
+            None => {}
+        }
+        match a.author.as_deref().map(str::trim) {
+            Some("") => x.fields.retain(|(k, _)| k != "by"),
+            Some(b) => x.set("by", Json::Str(b.to_string())),
+            None => {}
+        }
+        if let Some(to) = to {
+            let (space, shape, from) = placed(r, x, password)?;
+            moved(x, &space, &shape, from, to)?;
+        }
+        Ok::<(), Fail>(())
+    });
+    let done = done.map_err(fail)??;
     report(r, "edit", &done, a.files.write.dry_run, g)
 }
 
@@ -265,16 +271,20 @@ fn move_in(r: &ItemRef, a: &AnnotateMoveArgs, g: &Global) -> Result<(), Fail> {
     if by.is_none() == to.is_none() {
         return Err(Fail::usage("annotate move takes --by dx,dy or --to x,y,w,h"));
     }
-    let before = record(r, &a.id, a.page)?;
-    let (space, shape, from) = placed(r, &before, a.files.password.get()?)?;
-    let target = match (to, by) {
-        (Some(t), _) => t,
-        (None, Some([dx, dy])) => [from[0] + dx, from[1] + dy, from[2] + dx, from[3] + dy],
-        _ => unreachable!(),
-    };
-    let mut x = before.clone();
-    moved(&mut x, &space, &shape, from, target)?;
-    let done = annotate::replace(&r.item.dir, a.id.trim(), &x, &time::now_utc(), a.files.write.dry_run).map_err(fail)?;
+    record(r, &a.id, a.page)?;
+    let password = a.files.password.get()?;
+    // From where the record is under the lock, so a move another process made since stays the
+    // start of this one.
+    let done = annotate::change(&r.item.dir, a.id.trim(), &time::now_utc(), a.files.write.dry_run, |x| {
+        let (space, shape, from) = placed(r, x, password)?;
+        let target = match (to, by) {
+            (Some(t), _) => t,
+            (None, Some([dx, dy])) => [from[0] + dx, from[1] + dy, from[2] + dx, from[3] + dy],
+            (None, None) => return Err(Fail::usage("annotate move takes --by dx,dy or --to x,y,w,h")),
+        };
+        moved(x, &space, &shape, from, target)
+    });
+    let done = done.map_err(fail)??;
     report(r, "move", &done, a.files.write.dry_run, g)
 }
 

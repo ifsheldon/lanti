@@ -330,15 +330,29 @@ pub fn get(item_dir: &Path, id: &str) -> Result<Annotation> {
     read(item_dir)?.get(id).cloned().ok_or_else(|| no_such(id))
 }
 
-/// Make the annotation `id` `a` (its place, colour, comment...), setting `modified` to `now`;
-/// with `dry_run` nothing is written. What `annotate edit` and `annotate move` on an item do.
-pub fn replace(item_dir: &Path, id: &str, a: &Annotation, now: &str, dry_run: bool) -> Result<Done> {
-    with_file(item_dir, !dry_run, |file| {
-        let x = file.get_mut(id).ok_or_else(|| no_such(id))?;
-        x.fields = a.fields.clone();
-        x.set("modified", Json::Str(now.to_string()));
-        Ok(Done { line: x.line(), annotation: x.clone() })
-    })
+/// Change the annotation `id` with `f` under the item's lock, from the file as it is now, setting
+/// `modified` to `now`; with `dry_run` nothing is written. `f` works out the change from the
+/// record as it is (its place, colour, comment...) and touches only what it changes, so another
+/// process's change to the record since the caller last read it stays. When `f` fails nothing
+/// is written and its error is the inner one; the outer error is the file's (no such
+/// annotation, the file unreadable or not written). What `annotate edit` and `annotate move` on
+/// an item do.
+pub fn change<E>(item_dir: &Path, id: &str, now: &str, dry_run: bool, f: impl FnOnce(&mut Annotation) -> std::result::Result<(), E>) -> Result<std::result::Result<Done, E>> {
+    let mut refused = None;
+    let r = with_file(item_dir, !dry_run, |file| {
+        let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
+        if let Err(e) = f(a) {
+            refused = Some(e);
+            // Any error: it only stops the write, and the caller gets `f`'s.
+            return Err(Error::new("cancelled", "the change was refused"));
+        }
+        a.set("modified", Json::Str(now.to_string()));
+        Ok(Done { line: a.line(), annotation: a.clone() })
+    });
+    match refused {
+        Some(e) => Ok(Err(e)),
+        None => r.map(Ok),
+    }
 }
 
 /// Change the annotation `id` with `f`, setting `modified` to `now` (UTC).
@@ -351,14 +365,36 @@ pub fn modify(item_dir: &Path, id: &str, now: &str, f: impl FnOnce(&mut Annotati
     })
 }
 
-/// Make the annotation `id` exactly `a` (its comments too), or remove it with `None`: an undo
-/// putting back what an edit replaced. Nothing is written when it already is.
-pub fn put(item_dir: &Path, id: &str, a: Option<&Annotation>) -> Result<()> {
+/// Take the annotation `id` from `from` back to `to` (an undo, or a redo: `None` for not there),
+/// under the item's lock and from the file as it is now, changing only what differs between the
+/// two: a field another process changed meanwhile, which the step didn't touch, stays as it is
+/// now. When the record is gone (or the step made or removed it) it is put whole, or removed.
+/// Nothing is written when it already is as `to` says.
+pub fn put(item_dir: &Path, id: &str, from: Option<&Annotation>, to: Option<&Annotation>) -> Result<()> {
     locked(item_dir, |file| {
-        if file.get(id) != a {
+        let Some(to) = to else {
             file.remove(id);
-            if let Some(a) = a {
-                file.insert(a.clone());
+            return Ok(());
+        };
+        match (file.get_mut(id), from) {
+            (Some(now), Some(from)) => {
+                let keys: Vec<&str> = from.fields.iter().chain(&to.fields).map(|(k, _)| k.as_str()).collect();
+                for k in keys {
+                    if from.get(k) == to.get(k) {
+                        continue;
+                    }
+                    match to.get(k) {
+                        Some(v) => now.set(k, v.clone()),
+                        None => now.fields.retain(|(x, _)| x != k),
+                    }
+                }
+                if from.comments != to.comments {
+                    now.comments.clone_from(&to.comments);
+                }
+            }
+            _ => {
+                file.remove(id);
+                file.insert(to.clone());
             }
         }
         Ok(())

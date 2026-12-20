@@ -742,8 +742,8 @@ fn step(s: &mut App, back: bool) -> bool {
     }
     let Some(m) = mode_mut(s, i) else { return false };
     let Some(st) = (if back { m.undo.pop() } else { m.redo.pop() }) else { return false };
-    let to = if back { st.before.as_ref() } else { st.after.as_ref() };
-    match annotate::put(&m.dir, &st.id, to) {
+    let (from, to) = if back { (st.after.as_ref(), st.before.as_ref()) } else { (st.before.as_ref(), st.after.as_ref()) };
+    match annotate::put(&m.dir, &st.id, from, to) {
         Ok(()) => {
             if back { m.redo.push(st) } else { m.undo.push(st) }
             s.edit.mk.picked = None;
