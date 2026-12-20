@@ -78,15 +78,10 @@ pub enum StateCommand {
     Reset,
 }
 
-/// The store's errors as the CLI's: 2 for the arguments, 3 for I/O and a store another process
-/// kept busy, 4 for a file that doesn't read or is a newer build's.
-fn fail(e: reader_state::Error) -> Fail {
-    let exit = match e.code {
-        "invalid_argument" | "no_such_task" => 2,
-        "io" | "locked" => 3,
-        "corrupt" | "newer_schema" => 4,
-        _ => 6,
-    };
+/// The store's errors as the CLI's (`library::exit_for`): 2 for the arguments, 3 for I/O and a
+/// store another process kept busy, 4 for a file that doesn't read or is a newer build's.
+pub(crate) fn fail(e: reader_state::Error) -> Fail {
+    let exit = crate::cmd::library::exit_for(e.code);
     let hint = match e.code {
         "corrupt" => Some("`lib state reset` moves it aside and starts a new one; it holds nothing that can't be rebuilt"),
         "locked" => Some("another process (the app, or another command) kept the store busy writing; try again"),

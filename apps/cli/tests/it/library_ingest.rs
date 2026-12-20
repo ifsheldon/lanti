@@ -314,7 +314,7 @@ fn unrecognised_or_offline_still_makes_an_item() {
     // An identifier alone while offline has nothing to make an item of: an error, nothing written.
     let before = snapshot(&e.p);
     let (r, code) = e.refused(&["10.1038/nature14539"]);
-    assert_eq!((r["error"]["code"].as_str(), code), (Some("network"), 7));
+    assert_eq!((r["error"]["code"].as_str(), code), (Some("network"), 8));
     assert_eq!(snapshot(&e.p), before);
     // No half-built folder anywhere.
     assert!(snapshot(&e.p).keys().all(|k| !k.contains("/.")), "{:?}", snapshot(&e.p).keys());
@@ -515,7 +515,7 @@ fn an_incomplete_item_is_completed_later_and_keeps_its_key() {
     assert_eq!(e.added(&[a.to_str().unwrap()])["incomplete"]["reason"], "offline");
     // Still offline: nothing changes.
     let before = snapshot(&e.p);
-    assert_eq!(refused("draft"), ("network".to_string(), 7));
+    assert_eq!(refused("draft"), ("network".to_string(), 8));
     assert_eq!(snapshot(&e.p), before);
     // Back online: the PDF (its ref.bib names nothing to look up) recognised again and resolved.
     std::fs::remove_file(e.fake.join("offline")).unwrap();

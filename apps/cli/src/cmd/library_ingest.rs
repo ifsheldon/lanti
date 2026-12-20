@@ -66,31 +66,6 @@ pub struct FetchArgs {
     pub dry_run: bool,
 }
 
-/// Exit statuses: 1 for "it is there already" and "no source knows it" (answers, like `search`'s
-/// no match), 7 when the network or a service failed (try again later), else the library's.
-fn exit_for(code: &str) -> u8 {
-    match code {
-        "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" | "unrecognized" | "no_text" => 1,
-        "not_incomplete" => 2,
-        "network" | "unavailable" | "rejected" | "too_large" => 7,
-        "not_a_pdf" => 4,
-        _ => 0,
-    }
-}
-
-fn failure(e: reader_library::Error) -> Fail {
-    match exit_for(e.code) {
-        0 => fail(e),
-        n => {
-            let mut f = Fail::new(e.code, n, e.message);
-            if let Some(p) = &e.path {
-                f = f.file(&p.to_string_lossy());
-            }
-            f
-        }
-    }
-}
-
 #[derive(Serialize, JsonSchema)]
 pub struct ErrorDoc {
     code: String,
@@ -223,13 +198,13 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             let text = std::io::read_to_string(std::io::stdin()).map_err(|e| Fail::io(e.to_string()))?;
             match ingest::from_bib_text(&text, "stdin") {
                 Ok(rs) => requests.extend(rs.into_iter().map(Ok)),
-                Err(e) => requests.push(Err((w.clone(), failure(e)))),
+                Err(e) => requests.push(Err((w.clone(), fail(e)))),
             }
             continue;
         }
         match ingest::classify(w) {
             Ok(rs) => requests.extend(rs.into_iter().map(Ok)),
-            Err(e) => requests.push(Err((w.clone(), failure(e)))),
+            Err(e) => requests.push(Err((w.clone(), fail(e)))),
         }
     }
     let pdf = PdfEngine;
@@ -285,7 +260,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 d
             }
             Err(AddError::Failed(e)) => {
-                let f = failure(e);
+                let f = fail(e);
                 first_exit.get_or_insert(f.exit);
                 let mut d = result_doc(&label, "failed");
                 d.error = Some(ErrorDoc { code: f.code.into(), message: f.message.clone(), hint: f.hint.clone() });
@@ -383,7 +358,7 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
             return Err(Fail::new("duplicate", 1, format!("{} turns out to be {key}, which the project has already ({})", a.key, rule.describe())).file(&rel(&p, &dir)).hint(format!("keep one of them: move the other to the trash, or `{BIN} lib show {key}`")));
         }
         Err(AddError::OtherVersion { key, .. }) => return Err(Fail::new("duplicate", 1, format!("{} turns out to be {key}, which the project has already", a.key))),
-        Err(AddError::Failed(e)) => return Err(failure(e)),
+        Err(AddError::Failed(e)) => return Err(fail(e)),
     };
     let doc = LibCompleteDoc {
         schema: schema("lib-complete"),
@@ -464,7 +439,7 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 d.hash_recorded = f.hash_recorded;
             }
             Err(e) => {
-                let f = failure(e);
+                let f = fail(e);
                 first_exit.get_or_insert(f.exit);
                 d.status = "failed".into();
                 d.error = Some(ErrorDoc { code: f.code.into(), message: f.message.clone(), hint: f.hint.clone() });

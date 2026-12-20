@@ -171,19 +171,33 @@ pub enum DiagCommand {
     },
 }
 
-/// The library's errors as the CLI's: exit 2 for what the arguments got wrong, 3 for I/O, 4
-/// for project files that don't read.
-pub(crate) fn fail(e: reader_library::Error) -> Fail {
-    let exit = match e.code {
-        "io" => 3,
-        "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" => 4,
-        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" => 2,
+/// The exit status of every error code the library's commands give (the reference library's,
+/// the state store's and the CLI's own about items), one table for all of them, as `commands`
+/// documents it (`meta.rs`): 1 for answers (it is there already; no source knows it; the bytes
+/// aren't the ones recorded), 2 for what the arguments got wrong, 3 for I/O and a store kept busy,
+/// 4 for files that don't read, 5 for a password, 8 when the network or an online service failed
+/// (try again later), 6 for the rest.
+pub(crate) fn exit_for(code: &str) -> u8 {
+    match code {
+        "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" | "unrecognized" | "no_text" => 1,
+        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" | "not_incomplete" | "read_only" | "not_in_annotation_file" | "library_attachment" | "attachment_missing" | "quote_not_found" | "quote_ambiguous" | "page_out_of_range" | "no_such_task" => 2,
+        "io" | "locked" => 3,
+        "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" | "not_a_pdf" | "unreadable" | "invalid_pdf" | "truncated" | "corrupt" | "newer_schema" => 4,
+        "encrypted" => 5,
+        "network" | "unavailable" | "rejected" | "too_large" => 8,
         _ => 6,
-    };
+    }
+}
+
+/// The library's errors as the CLI's, with [`exit_for`]'s status and a hint where one helps.
+pub(crate) fn fail(e: reader_library::Error) -> Fail {
+    let exit = exit_for(e.code);
     let hint = match e.code {
         "not_a_project" => Some(format!("`{BIN} lib init` makes one here; --project DIR or --global picks another")),
         "no_such_item" => Some(format!("`{BIN} lib list` lists the keys")),
         "duplicate_key" | "unparseable" => Some(format!("`{BIN} lib check` lists the problems")),
+        "encrypted" => Some("give its password with --password-file PATH or --password-stdin".to_string()),
+        "network" | "unavailable" => Some("the network or the service failed: try again later".to_string()),
         _ => None,
     };
     let mut f = Fail::new(e.code, exit, e.message);
@@ -862,7 +876,7 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             };
             let parsed = parsed.ok_or_else(|| Fail::usage(format!("not a {kind}: {id}")))?;
             let net = reader_library::net::Net::from_env();
-            let r = net.resolver.resolve(&parsed).map_err(|e| Fail::new(e.kind.code(), if e.kind == reader_library::net::NetErrorKind::NotFound { 1 } else { 7 }, e.message))?;
+            let r = net.resolver.resolve(&parsed).map_err(|e| Fail::new(e.kind.code(), exit_for(e.kind.code()), e.message))?;
             let mut e = Entry::parse_one(&r.bibtex).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
             e.key = "key".into();
             let canonical = e.to_canonical();
