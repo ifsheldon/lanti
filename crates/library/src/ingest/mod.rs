@@ -23,6 +23,7 @@ use crate::scan::Library;
 use crate::{Error, Result, key};
 use dup::Rule;
 use std::io::{Read, Write};
+use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -237,25 +238,14 @@ fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
     Ok(())
 }
 
-/// Removes a file or folder when dropped, unless kept.
-struct Cleanup(Option<PathBuf>);
-
-impl Cleanup {
-    fn keep(&mut self) {
-        self.0 = None;
-    }
-}
-
-impl Drop for Cleanup {
-    fn drop(&mut self) {
-        // Undoing an add that failed, whose error is what's reported. What a failure here leaves
-        // is a staging folder or a partial file the next add of the same paper replaces; this
-        // crate has no log to put it in.
-        if let Some(p) = self.0.take() {
-            let removed = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
-            removed.unwrap_or_default();
-        }
-    }
+/// Remove a file or folder: what a [`DropGuard`] over a staging folder or a temporary file runs
+/// on every way out of an add, unless the add kept it (`DropGuard::dismiss`).
+fn remove_path(p: PathBuf) {
+    // Undoing an add that failed, whose error is what's reported. What a failure here leaves is
+    // a staging folder or a partial file the next add of the same paper replaces; this crate
+    // has no log to put it in.
+    let removed = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+    removed.unwrap_or_default();
 }
 
 /// A PDF's header in its first kilobyte (where readers accept it).
@@ -522,7 +512,7 @@ impl<'a> Ingest<'a> {
             std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
         }
         let tmp = temp_in(&dir, "download");
-        let mut guard = Cleanup(Some(tmp.clone()));
+        let guard = DropGuard::new(tmp.clone(), remove_path);
         reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
         let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, https_only: false }, &tmp).map_err(net_failed)?;
         if !looks_like_pdf(&tmp) {
@@ -534,7 +524,7 @@ impl<'a> Ingest<'a> {
         let r = self.add_pdf(PdfFile { path: tmp, temporary: true, hash, url: Some(url.to_string()) }, file_name, parent, opts);
         // Moved into the item when it was made; removed otherwise.
         if r.is_ok() && !opts.dry_run {
-            guard.keep();
+            DropGuard::dismiss(guard);
         }
         r
     }
@@ -691,7 +681,7 @@ impl<'a> Ingest<'a> {
             // else's to keep.
             #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
             std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
-            let mut guard = Cleanup(Some(stage.clone()));
+            let guard = DropGuard::new(stage.clone(), remove_path);
             let target = stage.join(&pdf_name);
             if let Some(p) = &new.pdf {
                 if p.temporary {
@@ -728,7 +718,7 @@ impl<'a> Ingest<'a> {
                 return Err(Error::new("key_exists", format!("{} exists", dir.display())).at(&dir).into());
             }
             std::fs::rename(&stage, &dir).map_err(|e| Error::io(&dir, e))?;
-            guard.keep();
+            DropGuard::dismiss(guard);
         }
         let item = if opts.dry_run {
             Item::in_memory(dir.clone(), refs, collection.clone(), new.entry.clone(), attachment.iter().cloned().collect(), meta.tags())
@@ -825,7 +815,7 @@ impl<'a> Ingest<'a> {
         // The PDF in a temporary file beside where it goes (a dry run's in the system's).
         let system;
         let tmp = temp_in(if opts.dry_run { system = std::env::temp_dir(); &system } else { &dir }, "attach");
-        let mut guard = Cleanup(Some(tmp.clone()));
+        let guard = DropGuard::new(tmp.clone(), remove_path);
         let mut attachment = LockEntry { name: name.clone(), hash: None, url: None };
         let pdf = match (pdf, download) {
             (Some(p), _) => Some(p),
@@ -874,7 +864,7 @@ impl<'a> Ingest<'a> {
             let mut l = self.lib.items[pos].read_lock()?;
             l.upsert(&attachment);
             std::fs::rename(&tmp, &target).map_err(|e| Error::io(&target, e))?;
-            guard.keep();
+            DropGuard::dismiss(guard);
             item::write_lock(&dir, &l)?;
             let (refs, coll) = (self.lib.items[pos].refs.clone(), self.lib.items[pos].collection.clone());
             self.lib.items[pos] = Item::load(&dir, &refs, coll);

@@ -12,6 +12,7 @@
 use crate::{Error, Result};
 use rusqlite::types::{Assign, ValueRef};
 use rusqlite::{Connection, OpenFlags, ToSql, params_from_iter};
+use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -212,21 +213,13 @@ impl Db {
     /// reads then writes never finds another process's commit in between.
     pub fn tx<T>(&self, f: impl FnOnce(&Db) -> Result<T>) -> Result<T> {
         self.batch("BEGIN IMMEDIATE")?;
-        match f(self) {
-            Ok(v) => {
-                // After a failed COMMIT (or `f`'s error) SQLite may have rolled back already, and
-                // otherwise rolls back when the connection closes: the first error is the one to
-                // report.
-                if let Err(e) = self.batch("COMMIT") {
-                    self.batch("ROLLBACK").unwrap_or_default();
-                    return Err(e);
-                }
-                Ok(v)
-            }
-            Err(e) => {
-                self.batch("ROLLBACK").unwrap_or_default();
-                Err(e)
-            }
-        }
+        // Rolled back on every way out but a commit that held. After `f`'s error or a failed
+        // COMMIT SQLite may have rolled back already, and otherwise rolls back when the
+        // connection closes: the first error is the one to report, not this statement's.
+        let undo = DropGuard::new((), |()| self.batch("ROLLBACK").unwrap_or_default());
+        let v = f(self)?;
+        self.batch("COMMIT")?;
+        DropGuard::dismiss(undo);
+        Ok(v)
     }
 }
