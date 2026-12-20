@@ -176,9 +176,10 @@ pub fn check_numbers(a: &Annotation) -> Result<()> {
     }
 }
 
-/// An exclusive lock on the item folder for as long as it is held: two writers (two commands,
-/// the app and a command) each read, change and write the whole annotation file, and without it
-/// the second write drops the first one's change (eight `annotate` at once kept one record).
+/// An exclusive lock on the item folder for as long as the file this gives is held (closing the
+/// file is what lets the lock go): two writers (two commands, the app and a command) each read,
+/// change and write the whole annotation file, and without it the second write drops the first
+/// one's change (eight `annotate` at once kept one record).
 ///
 /// The lock is on the folder itself, opened as a directory: the file is replaced by a rename on
 /// every write, so a lock on it would be on a file no longer there, and a lock file would be a
@@ -187,26 +188,11 @@ pub fn check_numbers(a: &Annotation) -> Result<()> {
 /// locks (some network ones) refuses the lock: then the write goes ahead unlocked, as before,
 /// rather than making annotating impossible. Advisory: it orders this crate's writers, not an
 /// editor saving the file by hand.
-struct DirLock(Option<std::fs::File>);
-
-impl DirLock {
-    fn take(dir: &Path) -> DirLock {
-        let f = std::fs::File::open(dir).ok().filter(|f| f.lock().is_ok());
-        DirLock(f)
-    }
+fn lock_dir(dir: &Path) -> Option<std::fs::File> {
+    std::fs::File::open(dir).ok().filter(|f| f.lock().is_ok())
 }
 
-impl Drop for DirLock {
-    fn drop(&mut self) {
-        // Closing the file (just after) lets the lock go anyway: an unlock that fails has
-        // nothing left to undo.
-        if let Some(f) = &self.0 {
-            f.unlock().unwrap_or_default();
-        }
-    }
-}
-
-/// Read the item's annotation file under the folder's lock ([`DirLock`]), let `f` change it,
+/// Read the item's annotation file under the folder's lock ([`lock_dir`]), let `f` change it,
 /// and write it back when it changed (and `write` is set; a dry run reads under the lock and
 /// writes nothing), all before the lock is let go: the one way this crate changes the file, so
 /// that concurrent writers each see the others' changes. Blocks while another writer holds the
@@ -217,7 +203,7 @@ pub fn locked<T>(item_dir: &Path, f: impl FnOnce(&mut AnnotationFile) -> Result<
 }
 
 fn with_file<T>(item_dir: &Path, write: bool, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
-    let _lock = DirLock::take(item_dir);
+    let _lock = lock_dir(item_dir);
     let existing = crate::item::read_annotations(item_dir)?;
     let before = existing.as_ref().map(AnnotationFile::to_string);
     let mut file = existing.unwrap_or_default();
