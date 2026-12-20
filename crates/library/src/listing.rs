@@ -92,15 +92,22 @@ pub fn short_name(p: &Person) -> String {
 
 pub fn listing(item: &Item) -> Listing {
     let e = item.bib.as_ref();
-    let people = e.map(|e| if e.authors().is_empty() { e.editors() } else { e.authors() }).unwrap_or_default();
+    // Each name list parsed and the title cleaned once, for the columns and the haystack alike.
+    let (authors_all, editors) = e.map(|e| (e.authors(), e.editors())).unwrap_or_default();
+    let people = if authors_all.is_empty() { &editors } else { &authors_all };
+    let clean_title = e.and_then(|e| e.title());
+    let fields = e.map(search::hay_fields).unwrap_or_default();
+    let hay = search::haystack_of(item, clean_title.as_deref(), &fields, &authors_all, &editors);
+    // `Entry::venue`'s order, from the fields cleaned for the haystack.
+    let field = |name: &str| search::HAY_FIELDS.iter().position(|f| *f == name).and_then(|i| fields.get(i)?.clone());
+    let venue = ["journal", "journaltitle", "booktitle", "howpublished", "publisher", "school", "institution"].into_iter().find_map(field).unwrap_or_default();
     let mut authors: Vec<String> = people.iter().take(6).map(short_name).collect();
     if people.len() > 6 {
         authors.push("…".into());
     }
     let authors = authors.join(", ");
-    let title = e.and_then(|e| e.title()).unwrap_or_else(|| item.key.clone());
+    let title = clean_title.unwrap_or_else(|| item.key.clone());
     let year = e.and_then(|e| e.year()).unwrap_or_default();
-    let venue = e.and_then(|e| e.venue()).unwrap_or_default();
     let tags = item.tags.join(", ");
     let added = item.added.as_deref().map(|a| a.split(['T', ' ']).next().unwrap_or(a).to_string()).unwrap_or_default();
     let on_disk = item.attachments();
@@ -118,7 +125,7 @@ pub fn listing(item: &Item) -> Listing {
         tags_key: fold_search(&tags),
         year_num: year.parse().ok(),
         added_key: item.added.clone().unwrap_or_default(),
-        hay: search::haystack(item),
+        hay,
         title,
         authors,
         year,

@@ -2,6 +2,7 @@
 
 use crate::item::Item;
 use crate::key::fold_search;
+use crate::names::Person;
 
 /// `lib list`'s filters; every one given must hold.
 #[derive(Clone, Debug, Default)]
@@ -64,6 +65,25 @@ impl Filter {
 
 /// What metadata search looks in: title, authors and editors, year, venue, tags and key, folded.
 pub fn haystack(item: &Item) -> String {
+    let e = item.bib.as_ref();
+    let title = e.and_then(|e| e.title());
+    let (authors, editors) = e.map(|e| (e.authors(), e.editors())).unwrap_or_default();
+    let fields = e.map(hay_fields).unwrap_or_default();
+    haystack_of(item, title.as_deref(), &fields, &authors, &editors)
+}
+
+/// The fields besides the title that search looks in, in this order (`hay_fields`).
+pub(crate) const HAY_FIELDS: [&str; 9] = ["year", "journal", "journaltitle", "booktitle", "series", "publisher", "howpublished", "school", "institution"];
+
+/// [`HAY_FIELDS`], each cleaned.
+pub(crate) fn hay_fields(e: &crate::Entry) -> Vec<Option<String>> {
+    HAY_FIELDS.iter().map(|f| e.clean(f)).collect()
+}
+
+/// [`haystack`] from what the caller has worked out already (the entry's clean title, its
+/// [`hay_fields`], its authors and editors): parsing names is most of a row's cost, and
+/// `listing` needs them too.
+pub(crate) fn haystack_of(item: &Item, title: Option<&str>, fields: &[Option<String>], authors: &[Person], editors: &[Person]) -> String {
     let mut s = String::new();
     let mut add = |t: &str| {
         s.push_str(t);
@@ -73,13 +93,14 @@ pub fn haystack(item: &Item) -> String {
     for t in &item.tags {
         add(t);
     }
-    if let Some(e) = &item.bib {
-        for f in ["title", "year", "journal", "journaltitle", "booktitle", "series", "publisher", "howpublished", "school", "institution"] {
-            if let Some(v) = e.clean(f) {
-                add(&v);
-            }
+    if item.bib.is_some() {
+        if let Some(t) = title {
+            add(t);
         }
-        for p in e.authors().iter().chain(e.editors().iter()) {
+        for v in fields.iter().flatten() {
+            add(v);
+        }
+        for p in authors.iter().chain(editors) {
             add(&p.search_text());
         }
     }
