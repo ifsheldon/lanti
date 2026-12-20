@@ -1,5 +1,5 @@
 //! `lib add` and `lib fetch` end to end (spec 16): a temporary project, the real binary, and the
-//! network replaced by the fake (`READER_NET_FAKE`): canned replies written inline into a folder,
+//! network replaced by the fake (`LANTI_NET_FAKE`): canned replies written inline into a folder,
 //! and the fake's log of what was asked. No network, no waiting.
 
 use super::library::{project, put, snapshot};
@@ -30,7 +30,7 @@ impl Env {
             .args(args)
             .current_dir(&self.p)
             .env("RUNE_DIRS_ROOT", &self.root)
-            .env("READER_NET_FAKE", &self.fake)
+            .env("LANTI_NET_FAKE", &self.fake)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -542,7 +542,7 @@ fn an_incomplete_item_is_completed_later_and_keeps_its_key() {
     e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());
     let (v, code) = e.json(&["complete", "draft"], None);
     assert_eq!(code, 0, "{v}");
-    assert_eq!(v["schema"], "reader.lib-complete/1");
+    assert_eq!(v["schema"], "lanti.lib-complete/1");
     assert_eq!(v["resolved"], json!({"kind": "arxiv", "value": "1706.03762"}));
     // The key stays (it may be cited); the one the data would give is offered.
     assert_eq!((v["key"].as_str(), v["suggested_key"].as_str()), (Some("draft"), Some("vaswani2017attention")));

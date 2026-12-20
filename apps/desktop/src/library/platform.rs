@@ -3,18 +3,18 @@
 //! trash or watcher (no paths, no threads to watch with): nothing is watched there, and Delete
 //! says it couldn't.
 
-use reader_library::ingest::PdfReader;
-use reader_library::net::Net;
+use lanti_library::ingest::PdfReader;
+use lanti_library::net::Net;
 use std::path::{Path, PathBuf};
 
-/// The network ingest goes through: canned replies under `READER_NET_FAKE`, else the real one.
+/// The network ingest goes through: canned replies under `LANTI_NET_FAKE`, else the real one.
 pub fn net() -> Net {
     Net::from_env()
 }
 
-/// What the recogniser is sent, read with the PDF engine (`reader-library-pdf`).
+/// What the recogniser is sent, read with the PDF engine (`lanti-library-pdf`).
 pub fn pdf() -> &'static dyn PdfReader {
-    &reader_library_pdf::PdfEngine
+    &lanti_library_pdf::PdfEngine
 }
 
 /// Move a file or folder to the system's trash (the Trash, the Recycle Bin, the freedesktop
@@ -94,14 +94,14 @@ pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + '
 
 /// After a PDF was replaced by another version: the item's annotations found again in every
 /// attachment they point at and written back under the item's annotation lock
-/// (`reader_library_pdf::relocate::relocate_item`, as `lib relocate` and `lib add --new-version
+/// (`lanti_library_pdf::relocate::relocate_item`, as `lib relocate` and `lib add --new-version
 /// replace` do). What can't be found keeps its place and is marked unlocated. `Err` says why the
 /// annotations couldn't be placed at all (the annotation file or a PDF unreadable, the file not
 /// written).
 pub fn relocate(dir: &Path) -> Result<(), String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        use reader_library_pdf::relocate::{open_attachment, relocate_item};
+        use lanti_library_pdf::relocate::{open_attachment, relocate_item};
         relocate_item(dir, false, |p| open_attachment(p, None)).map(drop).map_err(|e| e.to_string())
     }
     #[cfg(target_arch = "wasm32")]

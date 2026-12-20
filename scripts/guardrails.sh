@@ -17,7 +17,7 @@ fail() { printf 'FAIL  %s\n' "$1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed '
 # prints a tree for each (blank-line separated); --no-dedupe, or a dependency an earlier tree
 # showed would hide what it pulls in from the later ones. reader-js is in the list so the engine
 # can never pull Rune, winit or wgpu in behind the core.
-ui=$(cargo tree -q --no-dedupe -p reader-core -p reader-library -p reader-library-pdf -p reader-state -p reader-ops -p reader-js -p reader-scan -p reader-ocr -p reader-ocr-wasm -p reader-3d -p "$FFI" -e normal,build --prefix none --target all 2>&1 |
+ui=$(cargo tree -q --no-dedupe -p reader-core -p "$LOWER-library" -p "$LOWER-library-pdf" -p "$LOWER-state" -p reader-ops -p reader-js -p reader-scan -p reader-ocr -p reader-ocr-wasm -p reader-3d -p "$FFI" -e normal,build --prefix none --target all 2>&1 |
   awk 'BEGIN { RS = "" } { n = split($0, l, "\n"); root = l[1]; sub(/ .*/, "", root); s = ""
     for (i = 2; i <= n; i++) { split(l[i], w, " "); if (w[1] ~ /^(rune|rune-[a-z-]+|winit|wgpu|wgpu-[a-z-]+)$/ && !seen[root SUBSEP w[1]]++) s = s " " w[1] }
     if (s != "") print root ":" s }') || fail "cargo tree" "$ui"
@@ -26,13 +26,16 @@ ui=$(cargo tree -q --no-dedupe -p reader-core -p reader-library -p reader-librar
 # 2. The product's name and bundle id are spelled in apps/desktop/src/brand.rs only (and the CLI's
 # and the FFI crate's names in their Cargo.toml): no string literal in Rust, no message in a
 # locale, and nothing (comments too) in the scripts or the mobile apps, which read scripts/brand.sh.
+# The library is ours, not upstream's: its crates, its schema names and its environment variable
+# carry the name, so its code and its tests are left out of the Rust check.
+ours=(':!crates/library' ':!crates/library-pdf' ':!crates/state' ':!apps/desktop/src/library' ':!apps/cli/src/cmd/library' ':!apps/cli/tests/it/library*.rs' ':!apps/cli/tests/it/state.rs')
 name=$(sed -n 's/^pub const NAME: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)
 id=$(sed -n 's/^pub const BUNDLE_ID: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)
 if [ -z "$name" ] || [ -z "$id" ]; then
   fail "brand.rs: NAME or BUNDLE_ID not found"
 else
   id_re=$(printf '%s' "$id" | sed 's/\./\\./g')
-  hits=$(git grep -n -i -E "\"[^\"]*($name|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' | grep -v -E '^[^:]+:[0-9]+:\s*//')
+  hits=$(git grep -n -i -E "\"[^\"]*($name|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
   hits+=$(git grep -n -i -E "$name|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
   mobile=()
   for d in apps/ios apps/android; do

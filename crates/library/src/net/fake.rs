@@ -1,4 +1,4 @@
-//! Canned replies from a folder, for tests (spec 16): selected by `READER_NET_FAKE=DIR`; then
+//! Canned replies from a folder, for tests (spec 16): selected by `LANTI_NET_FAKE=DIR`; then
 //! nothing touches the network or starts a process. The folder:
 //!
 //! ```text

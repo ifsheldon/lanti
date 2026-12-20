@@ -10,7 +10,7 @@ use super::annotations::{self, Own};
 use crate::app::App;
 use crate::edit::notes;
 use reader_i18n::t;
-use reader_library::{Annotation, Json};
+use lanti_library::{Annotation, Json};
 use rune::{El, Key, KeyEvent, ScrollSpec, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
@@ -78,7 +78,7 @@ fn dot(a: &Annotation, k: &Kit) -> Option<El> {
 
 fn annotations_color(a: &Annotation) -> Option<usize> {
     let name = field(a, "color")?;
-    reader_library::annotate::COLORS.iter().position(|n| *n == name)
+    lanti_library::annotate::COLORS.iter().position(|n| *n == name)
 }
 
 /// The rows the list shows: by page, the file's first (in its order), then the PDF's own; the

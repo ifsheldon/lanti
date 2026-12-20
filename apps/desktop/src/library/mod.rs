@@ -1,10 +1,10 @@
 //! The library tab: the window's first tab, always there and never closed, showing the current
 //! project's items (docs/lanti/design.md 7). Everything it knows about projects and items comes
-//! from `reader-library`; this module only keeps what the view needs between frames (which
+//! from `lanti-library`; this module only keeps what the view needs between frames (which
 //! project, the filter, the search, the table's state) and turns presses into the crate's calls.
 //!
 //! The scan runs on a thread of its own and hands back the library with each item's row already
-//! worked out (`reader_library::listing`), so the window shows at once and the table fills in
+//! worked out (`lanti_library::listing`), so the window shows at once and the table fills in
 //! when the scan lands. Rows are sorted once per sort; a keystroke in the search field only
 //! filters the sorted order against each row's folded haystack (spec 13.1: one frame).
 //!
@@ -94,10 +94,10 @@ pub(crate) use projects::use_folder;
 pub use projects::{choose_folder, project_menu, project_name, switch, switch_project};
 
 use crate::app::App;
-use reader_library::listing::{self, CollectionNode, Column, Listing};
-use reader_library::registry::KnownProject;
-use reader_library::search::Filter;
-use reader_library::{Item, Library, Project};
+use lanti_library::listing::{self, CollectionNode, Column, Listing};
+use lanti_library::registry::KnownProject;
+use lanti_library::search::Filter;
+use lanti_library::{Item, Library, Project};
 use rune::{TextEdit, Tx, Waker};
 use rune_kit::{SortDir, TableState};
 use std::collections::{HashMap, HashSet};
@@ -403,7 +403,7 @@ impl State {
         let (failed, at) = (tx.clone(), path.clone());
         let spawned = crate::background::spawn("library-scan", move || {
             let t0 = rune::time::now();
-            let result = if path.is_dir() { Project::open(&path, crate::brand::PROJECT_FILE).map(|p| build(reader_library::scan::scan(&p), sort)).map_err(|e| Unread::Failed(e.message)) } else { Err(Unread::Missing) };
+            let result = if path.is_dir() { Project::open(&path, crate::brand::PROJECT_FILE).map(|p| build(lanti_library::scan::scan(&p), sort)).map_err(|e| Unread::Failed(e.message)) } else { Err(Unread::Missing) };
             let ms = t0.elapsed().as_secs_f64() * 1000.0;
             // Not sent: a newer read (or another project) took this one's place.
             if tx.send(Loaded { generation, path, result, ms }).is_ok() {
@@ -442,7 +442,7 @@ impl State {
             return;
         };
         let t0 = rune::time::now();
-        let words = reader_library::search::query_words(&self.search.text);
+        let words = lanti_library::search::query_words(&self.search.text);
         let filter = match &self.pick {
             Pick::All => None,
             Pick::Collection(c) => Some(Filter { collection: Some(c.clone()), ..Filter::default() }),
@@ -451,7 +451,7 @@ impl State {
         // Items Delete moved out of view stay out until their Undo's time is up: a set lookup per
         // row, none when nothing is (a linear search per row was 548 ms after Delete on 5,000).
         let gone = (!self.trash.is_empty()).then_some(&self.trash);
-        self.visible = d.sorted.iter().copied().filter(|&i| filter.as_ref().is_none_or(|f| f.matches(&d.lib.items[i])) && reader_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir))).collect();
+        self.visible = d.sorted.iter().copied().filter(|&i| filter.as_ref().is_none_or(|f| f.matches(&d.lib.items[i])) && lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir))).collect();
         self.shown_at.clear();
         self.shown_at.resize(d.rows.len(), u32::MAX);
         for (at, &i) in self.visible.iter().enumerate() {
@@ -474,7 +474,7 @@ impl State {
 
 /// The rows, ids, sort, tree and tags of a scanned project: on the scan's thread.
 fn build(lib: Library, sort: (Column, bool)) -> Data {
-    let rows: Vec<Listing> = reader_library::scan::par_map(&lib.items, listing::listing);
+    let rows: Vec<Listing> = lanti_library::scan::par_map(&lib.items, listing::listing);
     let ids: Vec<String> = lib.items.iter().map(Item::rel_dir).collect();
     let by_id = ids.iter().enumerate().map(|(i, id)| (id.clone(), i)).collect();
     let sorted = listing::sorted(&rows, sort.0, sort.1);
@@ -625,10 +625,10 @@ pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
 pub(super) type ReadItem = (PathBuf, Option<(Item, Listing)>);
 
 /// Read item folders of the project `p` from disk with the scan's rules
-/// (`reader_library::scan::load_items`): on any thread (the watcher's reads run on one), the
+/// (`lanti_library::scan::load_items`): on any thread (the watcher's reads run on one), the
 /// table taking them with [`apply_read`].
 pub(super) fn read_items(p: &Project, dirs: &[PathBuf]) -> Vec<ReadItem> {
-    reader_library::scan::load_items(p, dirs)
+    lanti_library::scan::load_items(p, dirs)
         .into_iter()
         .map(|(dir, item)| {
             let read = item.map(|item| {

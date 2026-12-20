@@ -7,8 +7,8 @@
 use crate::quote::{self, QuoteMatch};
 use reader_core::Document;
 use reader_core::search::fold_text;
-use reader_library::annotate::{self, bounds, set_place};
-use reader_library::{Annotation, AnnotationFile, Error, Json};
+use lanti_library::annotate::{self, bounds, set_place};
+use lanti_library::{Annotation, AnnotationFile, Error, Json};
 use std::collections::HashMap;
 use std::path::Path;
 

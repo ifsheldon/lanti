@@ -4,7 +4,7 @@
 //! of a PDF, BibTeX), from the keyboard or the toolbar's Add… field.
 //!
 //! Each thing shows at once as a row "recognising…" at the top of the table, nothing on disk yet.
-//! The work is the library's (`reader_library::ingest`, as `lib add` does it), on one thread of
+//! The work is the library's (`lanti_library::ingest`, as `lib add` does it), on one thread of
 //! its own, one input at a time in the order given: the recogniser's spacing is inside the
 //! library. When an input is done its row goes and the item's comes (read from its folder, as
 //! the watcher would), selected if it was the only one. Cancel drops what hasn't started; the
@@ -18,9 +18,9 @@
 use super::{Failed, Pick, notice, platform};
 use crate::app::App;
 use reader_i18n::t;
-use reader_library::ingest::{self, AddError, AddOptions, Added, Ingest, Input, NewVersion, Request, Services};
-use reader_library::net::{NetError, Recognized, Recognizer, RecognizerInput};
-use reader_library::{Project, scan};
+use lanti_library::ingest::{self, AddError, AddOptions, Added, Ingest, Input, NewVersion, Request, Services};
+use lanti_library::net::{NetError, Recognized, Recognizer, RecognizerInput};
+use lanti_library::{Project, scan};
 use rune::{TextEdit, Tx};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -152,7 +152,7 @@ fn push(q: &mut Queue, jobs: Vec<Job>) {
     if let Err(e) = crate::background::spawn("library-ingest", move || work(shared)) {
         let mut sh = q.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         sh.running = false;
-        let failed: Vec<Done> = sh.jobs.drain(..).map(|job| (job, Err(AddError::Failed(reader_library::Error::new("io", e.to_string()))), None)).collect();
+        let failed: Vec<Done> = sh.jobs.drain(..).map(|job| (job, Err(AddError::Failed(lanti_library::Error::new("io", e.to_string()))), None)).collect();
         sh.results.extend(failed);
     }
 }
@@ -163,7 +163,7 @@ fn push(q: &mut Queue, jobs: Vec<Job>) {
 fn work(shared: Arc<Mutex<Shared>>) {
     let net = platform::net();
     let off = Off;
-    let mut lib: Option<(PathBuf, reader_library::Library)> = None;
+    let mut lib: Option<(PathBuf, lanti_library::Library)> = None;
     loop {
         let job = {
             let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -246,7 +246,7 @@ pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
     let (key, collection, bare) = (item.key.clone(), item.collection_path(), item.attachments().is_empty());
     if let [one] = files
         && bare
-        && reader_library::ingest::looks_like_pdf(one)
+        && lanti_library::ingest::looks_like_pdf(one)
     {
         let req = Request { label: one.to_string_lossy().into_owned(), input: Input::Pdf(one.clone()) };
         enqueue(s, vec![req], AddOptions { to: Some(key), ..AddOptions::default() });

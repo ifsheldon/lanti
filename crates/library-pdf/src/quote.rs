@@ -9,7 +9,7 @@
 //! "attention" in a heading.
 
 use reader_core::{CancelToken, Document, FindEvent, FindRequest, Query, SearchOptions, TextPage};
-use reader_library::annotate::CONTEXT_CHARS;
+use lanti_library::annotate::CONTEXT_CHARS;
 
 /// One place a quote matched.
 #[derive(Clone, Debug, PartialEq)]

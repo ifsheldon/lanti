@@ -7,7 +7,7 @@
 //! The file keeps five kinds (highlight, underline, strikeout, note, ink) in six named colours;
 //! the rest of upstream's kinds and options have no place in it and are refused with the `-o`
 //! hint rather than dropped. Places are converted from upstream's page space (the displayed page,
-//! from its top-left) to the file's PDF user space by `reader_library_pdf::markup`, as the app's
+//! from its top-left) to the file's PDF user space by `lanti_library_pdf::markup`, as the app's
 //! tools are.
 //!
 //! Ids: the file's are four lower-case letters or digits, never all digits
@@ -22,13 +22,14 @@ use crate::cmd::library_annotate::{LibAnnotateDoc, annotation_value, rel_file};
 use crate::Global;
 use crate::input::Input;
 use crate::library_ref::{self, ItemRef};
-use crate::out::{BIN, Fail, line, print_json, schema};
+use super::schema;
+use crate::out::{BIN, Fail, line, print_json};
 use reader_core::Document;
-use reader_library::annotate::{self, COLORS, Done};
-use reader_library::item::ANNOTATION_FILE;
-use reader_library::{Annotation, Json, time};
-use reader_library_pdf::markup::{self as records, kind_of};
-use reader_library_pdf::quote::PageSpace;
+use lanti_library::annotate::{self, COLORS, Done};
+use lanti_library::item::ANNOTATION_FILE;
+use lanti_library::{Annotation, Json, time};
+use lanti_library_pdf::markup::{self as records, kind_of};
+use lanti_library_pdf::quote::PageSpace;
 use reader_ops::edit::annots::Shape;
 
 /// The item attachment an editing command names, when it writes to its annotation file: one
@@ -350,13 +351,13 @@ impl Drawn {
 
 /// Why an item's annotation file can't be used, as a note: what reads it says so and draws or
 /// lists nothing from it, and never writes it (spec 6).
-pub(crate) fn unreadable_note(e: reader_library::Error) -> String {
+pub(crate) fn unreadable_note(e: lanti_library::Error) -> String {
     let file = e.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| ANNOTATION_FILE.to_string());
     format!("{file} can't be used, so its annotations are left out: {} (`{BIN} lib check` lists the problems)", e.message)
 }
 
 /// A library attachment's document with its annotation file's annotations drawn on it, as the
-/// app shows them (the same layer of markup operations, `reader_library_pdf::markup::layer_ops`;
+/// app shows them (the same layer of markup operations, `lanti_library_pdf::markup::layer_ops`;
 /// unlocated ones left out), and how many each page got. `None` for any other input, and when
 /// the file has none to draw: the PDF renders as it is. A file that doesn't read is a note on
 /// stderr and `error`, and the PDF renders as it is.

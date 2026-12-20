@@ -1,5 +1,5 @@
 //! The reference library's work that needs the PDF engine (`reader-core`), kept out of
-//! `reader-library` so the library stays light: what the recogniser is sent from a PDF
+//! `lanti-library` so the library stays light: what the recogniser is sent from a PDF
 //! ([`recognize`]), where a quoted passage sits for an annotation ([`quote`]), and finding
 //! annotations again after their attachment changed ([`relocate`]), an annotation record as
 //! the editor's markup operation and back ([`markup`]), and which version of an arXiv paper a
@@ -11,7 +11,7 @@ pub mod recognize;
 pub mod relocate;
 pub mod stamp;
 
-use reader_library::ingest::{FirstLook, PdfReader};
+use lanti_library::ingest::{FirstLook, PdfReader};
 use std::path::Path;
 
 /// [`PdfReader`] on the engine.

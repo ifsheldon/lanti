@@ -20,11 +20,11 @@
 use crate::app::App;
 use crate::edit::markup;
 use reader_i18n::t;
-use reader_library::annotate;
-use reader_library::item::{ANNOTATION_FILE, ASSETS_DIR};
-use reader_library::{Annotation, AnnotationFile, Json};
-use reader_library_pdf::markup::{self as records, PageMap, kind_of, markup_of, place_of, space_of};
-use reader_library_pdf::quote::context;
+use lanti_library::annotate;
+use lanti_library::item::{ANNOTATION_FILE, ASSETS_DIR};
+use lanti_library::{Annotation, AnnotationFile, Json};
+use lanti_library_pdf::markup::{self as records, PageMap, kind_of, markup_of, place_of, space_of};
+use lanti_library_pdf::quote::context;
 use reader_ops::edit::annots::{Markup, Shape};
 use reader_ops::edit::{EditDoc, Op, OpResult};
 use reader_ops::pdf::Ref;
@@ -87,7 +87,7 @@ pub struct Own {
 
 /// The item and attachment name of `path`, when it is a library attachment.
 pub fn attachment_of(path: &Path) -> Option<(PathBuf, String)> {
-    reader_library::item::attachment_of(path, crate::brand::PROJECT_FILE)
+    lanti_library::item::attachment_of(path, crate::brand::PROJECT_FILE)
 }
 
 /// Refuse to write `path` when it is a library attachment (spec 4.6: never changed once added):
@@ -419,7 +419,7 @@ fn pass(s: &mut App, i: usize, op: Op) -> Routed {
     Routed::Pass(Box::new(op))
 }
 
-fn fail(s: &mut App, e: reader_library::Error) {
+fn fail(s: &mut App, e: lanti_library::Error) {
     s.edit.error = Some(t::library_couldnt_save_annotation(&e.message));
 }
 
@@ -474,7 +474,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     let quote = if records::on_text(&markup.shape) { selected_text(s, i, page) } else { None };
     // Spec 5.1: the name in Settings, if the person gave one; none, no `by`.
     let name = super::user_name();
-    let created = reader_library::time::now_utc();
+    let created = lanti_library::time::now_utc();
     let a = records::record(&file, original, &markup.shape, &space, color_name(&markup), quote, markup.contents.as_deref(), name.as_deref(), &created)?;
     let done = match annotate::insert(&dir, a) {
         Ok(d) => d,
@@ -568,7 +568,7 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     // up to a watcher's poll (250 ms) behind a change the command line just made to another key.
     let set: Vec<(String, Json)> = a.fields.iter().filter(|(k, v)| before.get(k) != Some(v)).cloned().collect();
     let gone: Vec<String> = before.fields.iter().filter(|(k, _)| a.get(k).is_none()).map(|(k, _)| k.clone()).collect();
-    let done = match annotate::modify(&dir, &id, &reader_library::time::now_utc(), |x| {
+    let done = match annotate::modify(&dir, &id, &lanti_library::time::now_utc(), |x| {
         x.fields.retain(|(k, _)| !gone.contains(k));
         for (k, v) in set {
             x.set(&k, v);
@@ -645,7 +645,7 @@ pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) {
         return;
     }
     let dir = m.dir.clone();
-    let res = annotate::modify(&dir, id, &reader_library::time::now_utc(), |a| match comment {
+    let res = annotate::modify(&dir, id, &lanti_library::time::now_utc(), |a| match comment {
         "" => a.fields.retain(|(k, _)| k != "comment"),
         c => a.set("comment", Json::Str(c.to_string())),
     });

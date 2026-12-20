@@ -17,7 +17,7 @@
 
 use super::{Data, platform};
 use crate::app::App;
-use reader_library::scan::{Changed, Places};
+use lanti_library::scan::{Changed, Places};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -240,7 +240,7 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
 
 /// The item folders `paths` touched, or `None` when the change is the collections' own (a
 /// folder that isn't an item made or removed): then the tree must be read again. Which folder is
-/// an item is the scan's rule (`reader_library::scan::Places`).
+/// an item is the scan's rule (`lanti_library::scan::Places`).
 fn affected(d: &Data, own: &[(PathBuf, Instant)], paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
     let known: HashSet<&Path> = d.lib.items.iter().map(|i| i.dir.as_path()).collect();
     let places = Places::new(&d.lib.project);

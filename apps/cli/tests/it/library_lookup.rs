@@ -1,5 +1,5 @@
 //! `lib add <identifier>` end to end through the resolver itself (spec 16): the services'
-//! replies, recorded once, served by the fake at the HTTP level (`READER_NET_FAKE`, `http/`), and
+//! replies, recorded once, served by the fake at the HTTP level (`LANTI_NET_FAKE`, `http/`), and
 //! each checked against the `ref.bib` the project ends up with. These replies are what Zotero's
 //! translators were measured against: the entries are what Zotero's BibTeX export wrote for them.
 
@@ -44,7 +44,7 @@ impl Env {
             .args(["lib", "add", id, "--json"])
             .current_dir(&self.p)
             .env("RUNE_DIRS_ROOT", &self.root)
-            .env("READER_NET_FAKE", &self.fake)
+            .env("LANTI_NET_FAKE", &self.fake)
             .output()
             .unwrap();
         let v: Value = serde_json::from_slice(&o.stdout).unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&o.stderr)));

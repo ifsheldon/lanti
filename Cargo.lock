@@ -1667,6 +1667,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "lanti-library"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "pinyin",
+ "regex",
+ "roxmltree",
+ "serde_json",
+ "toml_edit",
+ "unicode-normalization",
+ "ureq",
+]
+
+[[package]]
+name = "lanti-library-pdf"
+version = "0.1.0"
+dependencies = [
+ "lanti-library",
+ "reader-core",
+ "reader-ops",
+]
+
+[[package]]
+name = "lanti-state"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2916,19 +2946,19 @@ dependencies = [
  "flate2",
  "glob",
  "jpeg-encoder",
+ "lanti-library",
+ "lanti-library-pdf",
+ "lanti-state",
  "libc",
  "lopdf",
  "png",
  "reader-core",
  "reader-export",
  "reader-js",
- "reader-library",
- "reader-library-pdf",
  "reader-log",
  "reader-mcp",
  "reader-ops",
  "reader-scan",
- "reader-state",
  "regex",
  "schemars",
  "serde",
@@ -2980,6 +3010,9 @@ dependencies = [
  "embed-resource",
  "js-sys",
  "kurbo",
+ "lanti-library",
+ "lanti-library-pdf",
+ "lanti-state",
  "libc",
  "notify",
  "objc2",
@@ -2992,8 +3025,6 @@ dependencies = [
  "reader-export",
  "reader-i18n",
  "reader-js",
- "reader-library",
- "reader-library-pdf",
  "reader-log",
  "reader-mcp",
  "reader-mobile-view",
@@ -3002,7 +3033,6 @@ dependencies = [
  "reader-render-3d",
  "reader-rune-view",
  "reader-scan",
- "reader-state",
  "reader-view-core",
  "rune",
  "rune-fs-watch",
@@ -3094,29 +3124,6 @@ dependencies = [
  "serde_json",
  "wasm-bindgen",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "reader-library"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "pinyin",
- "regex",
- "roxmltree",
- "serde_json",
- "toml_edit",
- "unicode-normalization",
- "ureq",
-]
-
-[[package]]
-name = "reader-library-pdf"
-version = "0.1.0"
-dependencies = [
- "reader-core",
- "reader-library",
- "reader-ops",
 ]
 
 [[package]]
@@ -3286,13 +3293,6 @@ dependencies = [
  "windows-numerics",
  "windows-registry",
  "zstd",
-]
-
-[[package]]
-name = "reader-state"
-version = "0.1.0"
-dependencies = [
- "rusqlite",
 ]
 
 [[package]]

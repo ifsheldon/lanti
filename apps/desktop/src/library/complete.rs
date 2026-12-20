@@ -9,8 +9,8 @@
 use super::{Failed, platform};
 use crate::app::App;
 use reader_i18n::t;
-use reader_library::ingest::{AddError, Completed, Ingest, Services};
-use reader_library::{Project, scan};
+use lanti_library::ingest::{AddError, Completed, Ingest, Services};
+use lanti_library::{Project, scan};
 use rune::Tx;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
@@ -56,7 +56,7 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
         let r = match Project::open(&root, crate::brand::PROJECT_FILE) {
             Ok(p) => {
                 let mut lib = scan::scan(&p);
-                let recognizer: &dyn reader_library::net::Recognizer = if recognize { net.recognizer.as_ref() } else { &off };
+                let recognizer: &dyn lanti_library::net::Recognizer = if recognize { net.recognizer.as_ref() } else { &off };
                 Ingest::new(&mut lib, Services { recognizer, resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: platform::pdf() }).complete(&key, false)
             }
             Err(e) => Err(AddError::Failed(e)),
@@ -69,7 +69,7 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
     });
     // No thread: said in the error pill, as any failure to complete.
     if let Err(e) = spawned {
-        drop(failed.send(Err(AddError::Failed(reader_library::Error::new("io", e.to_string())))));
+        drop(failed.send(Err(AddError::Failed(lanti_library::Error::new("io", e.to_string())))));
     }
 }
 
@@ -103,7 +103,7 @@ pub fn poll(s: &mut App) -> bool {
 /// The key the selected item's data gives, offered while its key is provisional.
 pub fn suggested(s: &App) -> Option<String> {
     let d = s.library.data.as_ref()?;
-    reader_library::rename::suggested(&d.lib, s.library.selected_item()?)
+    lanti_library::rename::suggested(&d.lib, s.library.selected_item()?)
 }
 
 /// Take the key the new data gives (the details pane's Rename to …).
@@ -118,7 +118,7 @@ pub fn rename(s: &mut App, tx: &mut Tx) {
 /// Keep the key: the offer goes, for good (the marker comes off `metadata.toml`).
 pub fn dismiss(s: &mut App, _tx: &mut Tx) {
     let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
-    match reader_library::edit::set_provisional_key(&dir, false) {
+    match lanti_library::edit::set_provisional_key(&dir, false) {
         Ok(()) => super::reload_items(s, &[dir]),
         Err(e) => s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(e.to_string()), shown: false }),
     }

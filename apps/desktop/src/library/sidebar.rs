@@ -15,7 +15,7 @@ fn switcher(st: &State, k: &Kit) -> El {
     // The marker's name once the project is read; till then the registry's, else the folder's.
     let name = match &st.data {
         Some(d) => d.lib.project.display_name(),
-        None => st.current.as_ref().map_or_default(|p| super::project_name(&reader_library::registry::KnownProject { name: st.projects.iter().find(|k| &k.path == p).and_then(|k| k.name.clone()), path: p.clone() })),
+        None => st.current.as_ref().map_or_default(|p| super::project_name(&lanti_library::registry::KnownProject { name: st.projects.iter().find(|k| &k.path == p).and_then(|k| k.name.clone()), path: p.clone() })),
     };
     let r = row()
         .key("library-projects")

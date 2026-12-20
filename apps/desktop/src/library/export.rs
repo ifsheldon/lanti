@@ -8,7 +8,7 @@
 use super::{Failed, notice};
 use crate::app::App;
 use reader_i18n::t;
-use reader_library::{Project, fsio, scan};
+use lanti_library::{Project, fsio, scan};
 use rune::Tx;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};

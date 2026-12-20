@@ -12,7 +12,7 @@
 use crate::library_ref;
 use crate::out::Fail;
 use reader_core::{Document, OcrLine, OcrPage, OcrRegion, OcrWord, Point, Quad, Rect};
-use reader_library::item::OCR_SUFFIX;
+use lanti_library::item::OCR_SUFFIX;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -54,7 +54,7 @@ pub fn save(name: &str, records: Vec<Value>, dry_run: bool) -> Result<Option<Pat
             out.push_str(&v.to_string());
             out.push('\n');
         }
-        reader_library::fsio::write_atomic(&path, out.as_bytes()).map_err(|e| Fail::io(e.message))?;
+        lanti_library::fsio::write_atomic(&path, out.as_bytes()).map_err(|e| Fail::io(e.message))?;
     }
     Ok(Some(path))
 }

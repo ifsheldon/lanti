@@ -15,7 +15,7 @@ pub fn commit_field(s: &mut App) -> bool {
         return true;
     };
     let dir = d.lib.items[i].dir.clone();
-    match reader_library::edit::set_field(&dir, f.field, &f.edit.text) {
+    match lanti_library::edit::set_field(&dir, f.field, &f.edit.text) {
         Ok(()) => {
             s.library.field = None;
             reload_items(s, &[dir]);
@@ -40,7 +40,7 @@ pub fn submit_field(s: &mut App, tx: &mut Tx) {
     }
 }
 
-/// Rename the selected item's citation key to what's typed (`reader_library::rename`), and keep
+/// Rename the selected item's citation key to what's typed (`lanti_library::rename`), and keep
 /// it selected under its new name; a key that can't be had says why under the field.
 pub fn commit_key(s: &mut App, tx: &mut Tx) {
     use reader_i18n::t;
@@ -57,7 +57,7 @@ pub fn commit_key(s: &mut App, tx: &mut Tx) {
         tx.focus(TABLE, false);
         return;
     }
-    let r = reader_library::rename::plan(&d.lib, &old, &new).and_then(|p| p.apply().map(|()| p));
+    let r = lanti_library::rename::plan(&d.lib, &old, &new).and_then(|p| p.apply().map(|()| p));
     match r {
         Ok(p) => {
             s.library.key_edit = None;
@@ -110,7 +110,7 @@ pub(super) fn add_typed_tag(s: &mut App) -> bool {
         return false;
     }
     let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return false };
-    match reader_library::edit::add_tag(&dir, &tag) {
+    match lanti_library::edit::add_tag(&dir, &tag) {
         Ok(()) => {
             reload_items(s, &[dir]);
             s.library.tag = Some((TextEdit::new(""), None));
@@ -128,7 +128,7 @@ pub(super) fn add_typed_tag(s: &mut App) -> bool {
 
 pub fn remove_tag(s: &mut App, tag: &str) {
     let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
-    match reader_library::edit::remove_tag(&dir, tag) {
+    match lanti_library::edit::remove_tag(&dir, tag) {
         Ok(()) => reload_items(s, &[dir]),
         Err(e) => s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_save().to_string(), details: Some(e.to_string()), shown: false }),
     }

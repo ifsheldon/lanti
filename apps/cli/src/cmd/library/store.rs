@@ -12,8 +12,8 @@
 
 use crate::brand;
 use crate::out::{Fail, note};
-use reader_library::Item;
-use reader_state::{ReadingStatus, Store};
+use lanti_library::Item;
+use lanti_state::{ReadingStatus, Store};
 use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::path::Path;
@@ -28,13 +28,13 @@ impl Remember {
     fn store(&self) -> Option<&Store> {
         self.store
             .get_or_init(|| {
-                let r = reader_state::default_path(brand::BUNDLE_ID).ok_or_else(|| reader_state::Error::new("io", "no home folder to find the app's state folder in")).and_then(|p| Store::open(&p));
+                let r = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no home folder to find the app's state folder in")).and_then(|p| Store::open(&p));
                 r.inspect_err(|e| note(format!("warning: the app's state store can't be used ({}): {e}; the project's files are written all the same", e.code))).ok()
             })
             .as_ref()
     }
 
-    fn keep(&self, what: &str, f: impl FnOnce(&Store) -> reader_state::Result<()>) {
+    fn keep(&self, what: &str, f: impl FnOnce(&Store) -> lanti_state::Result<()>) {
         if let Some(s) = self.store()
             && let Err(e) = f(s)
         {
@@ -54,7 +54,7 @@ impl Remember {
 }
 
 /// Each item's reading status as the app shows it (spec 8), for `lib list`: the store's rows read
-/// once, and its rule (`reader_state::reading_status`) applied per item.
+/// once, and its rule (`lanti_state::reading_status`) applied per item.
 pub struct Statuses {
     kept: HashMap<String, ReadingStatus>,
     /// When the store first saw the project; `i64::MAX` when it never has, so every item already
@@ -67,8 +67,8 @@ impl Statuses {
     /// none: no state folder, no store yet (the app hasn't run here), or the store's own error
     /// (`locked`, `corrupt`, `newer_schema`). A missing store isn't made.
     pub fn read(root: &Path) -> Result<Statuses, Fail> {
-        let fail = |e: reader_state::Error| Fail::new(e.code, crate::cmd::library::exit_for(e.code), format!("the app's state store can't be used ({}): {e}", e.code));
-        let path = reader_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::new("io", 3, "no home folder to find the app's state store in"))?;
+        let fail = |e: lanti_state::Error| Fail::new(e.code, crate::cmd::library::exit_for(e.code), format!("the app's state store can't be used ({}): {e}", e.code));
+        let path = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::new("io", 3, "no home folder to find the app's state store in"))?;
         if !path.is_file() {
             return Err(Fail::new("io", 3, format!("the app's state store isn't there ({}): reading status is kept there once the app has run", path.display())));
         }
@@ -83,7 +83,7 @@ impl Statuses {
     pub fn of(&self, item: &Item) -> Option<ReadingStatus> {
         let main = item.main_attachment()?;
         let hash = item.lock.iter().find(|e| e.name == main)?.hash.as_deref()?;
-        let added = item.added.as_deref().and_then(reader_library::time::parse_utc);
-        Some(reader_state::reading_status(self.kept.get(hash).copied(), added, self.seen))
+        let added = item.added.as_deref().and_then(lanti_library::time::parse_utc);
+        Some(lanti_state::reading_status(self.kept.get(hash).copied(), added, self.seen))
     }
 }

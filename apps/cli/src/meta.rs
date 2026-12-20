@@ -121,13 +121,14 @@ pub fn writes(c: &clap::Command) -> bool {
 pub fn schema_id(short: &str) -> String {
     match short {
         "diff" => "reader.diff/2".into(),
+        s if cmd::library::own_schema(s) => cmd::library::schema(s),
         _ => schema_name(short),
     }
 }
 
 /// The JSON Schema of an output, by short name (`info`) or full name (`reader.info/1`).
 pub fn schema_of(name: &str) -> Option<Schema> {
-    let short = name.strip_prefix("reader.").unwrap_or(name);
+    let short = name.strip_prefix("reader.").or_else(|| name.strip_prefix(cmd::library::SCHEMA_PREFIX)).unwrap_or(name);
     let short = short.split('/').next().unwrap_or(short);
     Some(match short {
         "info" => schema_for!(cmd::info::Info),

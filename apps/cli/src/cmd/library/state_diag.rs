@@ -1,4 +1,4 @@
-//! `lib state` (hidden): every part of the app-state store (`reader-state`) reachable without the
+//! `lib state` (hidden): every part of the app-state store (`lanti-state`) reachable without the
 //! app, for tests and for looking at a store. The store is the app's (its state folder, under
 //! `RUNE_DIRS_ROOT` when that is set) unless `--db` names another. They work while the app has
 //! the store open; `locked` means another process held a write for longer than a statement waits.
@@ -6,9 +6,10 @@
 use crate::Global;
 use crate::brand;
 use crate::cmd::library::ProjectArgs;
-use crate::out::{Fail, line, print_json, schema};
+use super::schema;
+use crate::out::{Fail, line, print_json};
 use clap::{Args, Subcommand};
-use reader_state::{AttachmentState, Fit, ItemState, Position, ReadingStatus, Store, Task, Zoom};
+use lanti_state::{AttachmentState, Fit, ItemState, Position, ReadingStatus, Store, Task, Zoom};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -80,7 +81,7 @@ pub enum StateCommand {
 
 /// The store's errors as the CLI's (`library::exit_for`): 2 for the arguments, 3 for I/O and a
 /// store another process kept busy, 4 for a file that doesn't read or is a newer build's.
-pub(crate) fn fail(e: reader_state::Error) -> Fail {
+pub(crate) fn fail(e: lanti_state::Error) -> Fail {
     let exit = crate::cmd::library::exit_for(e.code);
     let hint = match e.code {
         "corrupt" => Some("`lib state reset` moves it aside and starts a new one; it holds nothing that can't be rebuilt"),
@@ -102,7 +103,7 @@ pub(crate) fn fail(e: reader_state::Error) -> Fail {
 fn store_path(a: &StateArgs) -> Result<PathBuf, Fail> {
     match &a.db {
         Some(p) => Ok(p.clone()),
-        None => reader_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::io("no home folder to find the app's state folder in").hint("--db PATH names the store")),
+        None => lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::io("no home folder to find the app's state folder in").hint("--db PATH names the store")),
     }
 }
 
@@ -118,7 +119,7 @@ fn project(at: &ProjectArgs) -> Result<PathBuf, Fail> {
         return Ok(crate::cmd::library::project(at)?.root);
     }
     let cwd = std::env::current_dir().map_err(|e| Fail::io(e.to_string()))?;
-    Ok(reader_library::Project::find(&cwd, brand::PROJECT_FILE).map_or(cwd, |p| p.root))
+    Ok(lanti_library::Project::find(&cwd, brand::PROJECT_FILE).map_or(cwd, |p| p.root))
 }
 
 fn attachment_json(s: &AttachmentState) -> Value {
@@ -139,7 +140,7 @@ fn task_json(t: &Task) -> Value {
     json!({"id": t.id, "kind": t.kind, "payload": t.payload, "status": t.status.as_str(), "attempts": t.attempts, "last_error": t.last_error, "created_at": t.created_at, "updated_at": t.updated_at})
 }
 
-/// One result: with `--json` a document tagged `reader.lib-state-<name>/1`, else the same object
+/// One result: with `--json` a document tagged `lanti.lib-state-<name>/1`, else the same object
 /// on one line.
 fn out(g: &Global, name: &str, mut v: Value) -> Result<(), Fail> {
     if g.json {
@@ -165,7 +166,7 @@ pub fn run(a: &StateArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     match &a.command {
         // Opening it for the others refuses a corrupt store, which this one is for: done above.
         StateCommand::Reset => Ok(()),
-        StateCommand::Version => out(g, "version", json!({"path": path_str(s.path()), "version": s.schema_version().map_err(fail)?, "known": reader_state::SCHEMA_VERSION})),
+        StateCommand::Version => out(g, "version", json!({"path": path_str(s.path()), "version": s.schema_version().map_err(fail)?, "known": lanti_state::SCHEMA_VERSION})),
         StateCommand::Get { hash } => attachment(&s, hash),
         StateCommand::Position { hash, page, offset } => {
             s.set_position(hash, Position { page: *page, offset: *offset }).map_err(fail)?;

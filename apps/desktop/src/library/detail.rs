@@ -7,7 +7,7 @@ use super::FieldEdit;
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
-use reader_library::Item;
+use lanti_library::Item;
 use rune::{El, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
@@ -43,7 +43,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
     let mut out = col().key("library-detail-body").w_full().px(16.0).py(16.0).gap(16.0);
     let entry = item.bib.as_ref();
     // The title, 17/24 semibold, edited in place as the fields are.
-    let title = entry.and_then(reader_library::Entry::title).unwrap_or_else(|| item.key.clone());
+    let title = entry.and_then(lanti_library::Entry::title).unwrap_or_else(|| item.key.clone());
     let title_style = rune::TextStyle::new(17.0, 600.0).lh(24.0);
     out = out.child(match entry {
         Some(_) => editable(s, id, "title", t::library_col_title(), title, title_style, tk.text_strong, k, dark),
@@ -77,9 +77,9 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
         let authors = {
             let a = e.authors();
             let a = if a.is_empty() { e.editors() } else { a };
-            a.iter().map(reader_library::Person::display).collect::<Vec<_>>().join("; ")
+            a.iter().map(lanti_library::Person::display).collect::<Vec<_>>().join("; ")
         };
-        let venue_field = reader_library::edit::venue_field(e);
+        let venue_field = lanti_library::edit::venue_field(e);
         let rows: [(&'static str, &str, String, bool); 5] = [
             ("author", t::library_col_authors(), authors, false),
             ("year", t::library_col_year(), e.year().unwrap_or_default(), false),
@@ -345,7 +345,7 @@ fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, 
 
 fn start_edit(s: &mut App, id: &str, field: &'static str, tx: &mut Tx) {
     let Some(e) = s.library.data.as_ref().and_then(|d| d.by_id.get(id).map(|&i| &d.lib.items[i])).and_then(|i| i.bib.as_ref()) else { return };
-    let source = reader_library::edit::field_source(e, field);
+    let source = lanti_library::edit::field_source(e, field);
     let mut edit = TextEdit::new(&source);
     edit.set_selection(0, source.len());
     s.library.field = Some(FieldEdit { item: id.to_string(), field, edit, error: None });

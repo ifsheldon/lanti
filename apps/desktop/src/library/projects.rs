@@ -3,12 +3,12 @@
 
 use super::{Failed, Load, State, export, ingest, save_prefs, show, trash, watch};
 use crate::app::App;
-use reader_library::registry::{KnownProject, Registry};
+use lanti_library::registry::{KnownProject, Registry};
 use rune::Tx;
 use std::path::{Path, PathBuf};
 
 pub(super) fn registry_path() -> Option<PathBuf> {
-    reader_library::dirs::app_config_dir(crate::brand::BUNDLE_ID).map(|d| d.join("projects.toml"))
+    lanti_library::dirs::app_config_dir(crate::brand::BUNDLE_ID).map(|d| d.join("projects.toml"))
 }
 
 impl State {
@@ -106,12 +106,12 @@ pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
 
 /// Take `dir` as a project, making one there unless it is one, and add it to the registry: as
 /// the global project when asked, or when it's the first.
-pub(crate) fn use_folder(dir: &Path, global: bool) -> reader_library::Result<()> {
+pub(crate) fn use_folder(dir: &Path, global: bool) -> lanti_library::Result<()> {
     let marker = crate::brand::PROJECT_FILE;
     if !dir.join(marker).is_file() {
-        reader_library::project::plan_init(dir, marker, &reader_library::project::InitOptions::default())?.apply()?;
+        lanti_library::project::plan_init(dir, marker, &lanti_library::project::InitOptions::default())?.apply()?;
     }
-    let path = registry_path().ok_or_else(|| reader_library::Error::new("io", "no config folder"))?;
+    let path = registry_path().ok_or_else(|| lanti_library::Error::new("io", "no config folder"))?;
     let mut reg = Registry::load(&path)?;
     if global || reg.global().is_none() {
         reg.set_global(dir)?;

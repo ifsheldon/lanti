@@ -11,7 +11,7 @@ pub const NAME: &str = "Lanti";
 pub const BUNDLE_ID: &str = "reifying.lanti";
 
 /// The file that marks a folder as a project of the reference library (and holds its
-/// settings): `reader-library` takes its name from here.
+/// settings): `lanti-library` takes its name from here.
 pub const PROJECT_FILE: &str = "lanti.toml";
 
 /// Prefix for environment variables the app reads (`READER_TRACE`): generic, so a rename never

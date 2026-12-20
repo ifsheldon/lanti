@@ -75,7 +75,8 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
 
 ## Naming
 
-The product's name appears only in these places:
+The reader is upstream's and keeps upstream's generic names. In its code the product's name
+appears only in these places:
 
 1. `apps/desktop/src/brand.rs`: `NAME` (window title, app menu, bundle and package names),
    `BUNDLE_ID` (macOS bundle identifier, Linux app id, and the folder id for config, state and
@@ -84,12 +85,23 @@ The product's name appears only in these places:
 3. `README.md`: the title, and the command in its examples.
 4. `docs/lanti/`.
 
-Everything else stays generic and technical: crates are `reader-*`, modules and types say what
-they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas are `reader.<name>/<n>`,
-error codes are plain words, and environment variables use the fixed prefix `READER_`
-(`brand::ENV_PREFIX`: `READER_TRACE`, `READER_GPU`). Scripts read the name from `brand.rs`
-instead of spelling it. The library crate takes names that carry the product's name (the marker
-file's) from its caller.
+Everything else of upstream's stays generic and technical: crates are `reader-*`, modules and
+types say what they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas are
+`reader.<name>/<n>`, error codes are plain words, and environment variables use the fixed prefix
+`READER_` (`brand::ENV_PREFIX`: `READER_TRACE`, `READER_GPU`). Scripts read the name from
+`brand.rs` instead of spelling it.
+
+The library is ours and carries the name:
+
+- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-state`); their folders
+  stay unprefixed (`crates/library`), as upstream's are;
+- the JSON schemas of its own documents are `lanti.<name>/<n>` (`lanti.lib-list/1`);
+- its own environment variables start with `LANTI_` (`LANTI_NET_FAKE`).
+
+What the library shares with upstream keeps upstream's name: the error document
+(`reader.error/1`), a PDF's own annotations (`reader.annotations/1`), OCR lines (`reader.ocr/1`),
+and the variables upstream reads. File names that carry the name (the marker file) still come
+from `brand.rs`, through the library's caller.
 
 **Don't name Adobe's PDF editor** in code, comments, tests, docs, scripts, commit messages or branch
 names: say what the behaviour is, or name another app (Preview, Evince, Word) where a precedent matters.

@@ -13,7 +13,7 @@
 | 位置 | 负责什么 |
 |---|---|
 | 独立仓库里的浏览器扩展 | 从 [Zotero Connector 5.0.218](https://github.com/zotero/zotero-connectors/tree/5.0.218) 派生，保留网站识别、抓取脚本、浏览器权限、附件获取和现有构建方式。保存浮窗沿用 React 和 CSS，批量选择沿用原生 DOM。抓取脚本只在浏览器里执行。 |
-| 新增的 `crates/connector/`（包名 `reader-connector`） | 用 Rust 接收本机 HTTP 请求，校验来源和输入，管理保存会话，把结果传回扩展。命令行和桌面端共用，不依赖界面。仓库里没有异步运行时，HTTP 服务用同步的小实现。 |
+| 新增的 `crates/connector/`（包名 `lanti-connector`） | 用 Rust 接收本机 HTTP 请求，校验来源和输入，管理保存会话，把结果传回扩展。命令行和桌面端共用，不依赖界面。仓库里没有异步运行时，HTTP 服务用同步的小实现。 |
 | [文献库](../../crates/library/src/ingest/mod.rs) | 把抓到的书目字段转成条目，查重、起引用键、写文件、补附件。 |
 | [命令行](../../apps/cli/src/cmd/library.rs)和[桌面端](../../apps/desktop/src/library/mod.rs) | 启停同一个服务，提供允许写入的项目和集合。桌面端在入库后刷新列表。 |
 

@@ -10,7 +10,7 @@ use super::{Load, Pick, SEARCH, TABLE, ingest, prefs};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
-use reader_library::listing::{Attached, Column};
+use lanti_library::listing::{Attached, Column};
 use rune::{Align, Drag, El, Phase, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, SortDir, Table, TableColumn, TableStyle};
 use rune_theme_opencode::icons as ic;
@@ -634,7 +634,7 @@ fn failed(path: &std::path::Path, why: &str, k: &Kit) -> El {
 /// dialog (DESIGN.md: errors), the question as its title, verbs on its buttons.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let Some(q) = s.library.ingest.questions.front() else { return };
-    use reader_library::ingest::NewVersion;
+    use lanti_library::ingest::NewVersion;
     let buttons = row()
         .w_full()
         .padding(16.0)

@@ -67,7 +67,7 @@ impl Default for Form {
 
 /// The documents folder's `<app name>` (spec 10.1).
 fn default_folder() -> Option<PathBuf> {
-    reader_library::dirs::documents_dir().map(|d| d.join(crate::brand::NAME))
+    lanti_library::dirs::documents_dir().map(|d| d.join(crate::brand::NAME))
 }
 
 fn home() -> Option<PathBuf> {
@@ -173,7 +173,7 @@ pub fn screen(s: &App, k: &Kit, dark: bool) -> El {
     let mut place = col().key("first-run-place").w_full().gap(8.0).child(label(t::library_location(), k)).child(row().w_full().gap(8.0).center_y().child(folder).child(change));
     place = match &f.error {
         Some(e) => place.child(crate::chrome::inline_error("first-run-error", e.clone(), k)),
-        None => place.child(about(&t::library_location_about(reader_library::project::DEFAULT_REFS), k)),
+        None => place.child(about(&t::library_location_about(lanti_library::project::DEFAULT_REFS), k)),
     };
     let name = field(&f.name, NAME, t::library_your_name(), false, k).w_full().on_edit(|s: &mut App| &mut s.library.first.name).on_submit(complete);
     let name = col().key("first-run-name-group").w_full().gap(8.0).child(label(t::library_your_name(), k)).child(name).child(about(t::library_your_name_about(), k));

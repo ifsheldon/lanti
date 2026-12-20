@@ -1,17 +1,18 @@
-//! `lib add` and `lib fetch`: ingest (`reader_library::ingest`) on the command line. The
-//! network is whatever `Net::from_env` picks (canned replies under `READER_NET_FAKE`, for tests).
+//! `lib add` and `lib fetch`: ingest (`lanti_library::ingest`) on the command line. The
+//! network is whatever `Net::from_env` picks (canned replies under `LANTI_NET_FAKE`, for tests).
 //! A command line never asks: what the app would ask about (the same arXiv paper in another
 //! version) is an error naming the choices, each an option.
 
 use crate::cmd::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
 use crate::Global;
-use crate::out::{BIN, Fail, line, note, print_json, schema};
+use super::schema;
+use crate::out::{BIN, Fail, line, note, print_json};
 use clap::{Args, ValueEnum};
-use reader_library::ingest::fetch::{self, Missing};
-use reader_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersion, Request, Services};
-use reader_library::net::Net;
-use reader_library::{Project, scan};
-use reader_library_pdf::PdfEngine;
+use lanti_library::ingest::fetch::{self, Missing};
+use lanti_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersion, Request, Services};
+use lanti_library::net::Net;
+use lanti_library::{Project, scan};
+use lanti_library_pdf::PdfEngine;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::Path;
@@ -150,7 +151,7 @@ pub struct AddResultDoc {
     relocated: Option<crate::cmd::library_annotate::RelocateSummary>,
 }
 
-/// `reader.lib-add/1`
+/// `lanti.lib-add/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibAddDoc {
     schema: String,
@@ -212,7 +213,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let remember = crate::library_state::Remember::default();
     for r in requests {
         let (label, outcome) = match r {
-            Err((label, f)) => (label, Err(AddError::Failed(reader_library::Error::new(f.code, f.message.clone())))),
+            Err((label, f)) => (label, Err(AddError::Failed(lanti_library::Error::new(f.code, f.message.clone())))),
             Ok(req) => (req.label.clone(), ing.add(&req, &opts)),
         };
         let doc = match outcome {
@@ -236,7 +237,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 d.possible_duplicates = added.possible_duplicates;
                 // A replaced PDF may set the text elsewhere: the annotations follow it (spec 5).
                 if matches!(added.action, Action::Replaced) && !a.dry_run {
-                    let item = reader_library::Item::load(&added.dir, "", Vec::new());
+                    let item = lanti_library::Item::load(&added.dir, "", Vec::new());
                     match crate::cmd::library_annotate::relocate_item(&item, None, false) {
                         Ok(r) => d.relocated = Some(r.summary()),
                         Err(e) => note(format!("{}: its annotations couldn't be found again: {} (`{BIN} lib relocate {}` tries again)", added.key, e.message, added.key)),
@@ -329,7 +330,7 @@ fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
     Ok(())
 }
 
-/// `reader.lib-complete/1`
+/// `lanti.lib-complete/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibCompleteDoc {
     schema: String,
@@ -412,7 +413,7 @@ pub struct FetchFileDoc {
     error: Option<ErrorDoc>,
 }
 
-/// `reader.lib-fetch/1`
+/// `lanti.lib-fetch/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibFetchDoc {
     schema: String,
@@ -437,7 +438,7 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             files.push(d);
             continue;
         }
-        let r = if m.entry.url.is_none() { Err(reader_library::Error::new("no_url", format!("lock.toml gives no URL for {}", m.entry.name))) } else { fetch::fetch(m, net.downloader.as_ref()) };
+        let r = if m.entry.url.is_none() { Err(lanti_library::Error::new("no_url", format!("lock.toml gives no URL for {}", m.entry.name))) } else { fetch::fetch(m, net.downloader.as_ref()) };
         match r {
             Ok(f) => {
                 d.status = "fetched".into();

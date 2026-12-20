@@ -184,7 +184,7 @@ fn annotations_lists_the_files_and_the_pdfs_own() {
     let (p, root, _) = item("list");
     json_in(&p, &root, &["annotate", "@k", "--quote", "brown fox", "--by", "me"]);
     let v = json_in(&p, &root, &["annotations", "@k", "--markup-only"]);
-    assert_eq!(v["schema"], "reader.lib-annotations/1");
+    assert_eq!(v["schema"], "lanti.lib-annotations/1");
     let a = v["annotations"].as_array().unwrap();
     let pick = |s: &str| a.iter().find(|x| x["source"] == s).unwrap_or_else(|| panic!("no {s} in {v}"));
     let (lib, own) = (pick("library"), pick("pdf"));
@@ -268,7 +268,7 @@ fn annotate_add_on_an_item_goes_to_its_annotation_file() {
     assert_eq!((v["action"].as_str(), v["written"].as_bool()), (Some("add"), Some(false)));
     assert_eq!(snapshot(&p), files);
     let v = json_in(&p, &root, &["annotate", "add", "@k", "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--by", "agent-7", "--text", "a fox"]);
-    assert_eq!((v["schema"].as_str(), v["written"].as_bool()), (Some("reader.lib-annotate/1"), Some(true)));
+    assert_eq!((v["schema"].as_str(), v["written"].as_bool()), (Some("lanti.lib-annotate/1"), Some(true)));
     let a = &v["annotation"];
     assert_eq!((a["quote"].as_str(), a["by"].as_str(), a["comment"].as_str(), a["color"].as_str()), (Some("quick brown fox"), Some("agent-7"), Some("a fox"), Some("yellow")));
     assert_eq!(a["quads"], serde_json::json!([[92.0, 677.0, 176.0, 677.0, 92.0, 691.0, 176.0, 691.0]]));

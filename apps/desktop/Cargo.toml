@@ -69,9 +69,9 @@ reader-log = { path = "../../crates/log" }
 reader-mcp = { path = "../../crates/mcp", features = ["ws", "pdf"], optional = true }
 # The interface's words in every language (crates/i18n).
 reader-i18n = { path = "../../crates/i18n" }
-reader-library = { path = "../../crates/library" }
+lanti-library = { path = "../../crates/library" }
 # An annotation's place and quote from the page (the library's annotations in the reader).
-reader-library-pdf = { path = "../../crates/library-pdf" }
+lanti-library-pdf = { path = "../../crates/library-pdf" }
 tracing = "0.1.44"
 # Embeddable Rune PDF viewport widget, layout, tile engine, and optional GPU page compositor.
 reader-rune-view = { path = "../../crates/rune-view", default-features = false }
@@ -114,14 +114,14 @@ reader-ops = { path = "../../crates/ops", default-features = false, features = [
 # The library tab (src/library/platform.rs): the network ingest goes through, the system's trash
 # for Delete, and a watcher on the project's folders (Rune's own, inotify and
 # ReadDirectoryChangesW).
-reader-library = { path = "../../crates/library", features = ["net"] }
+lanti-library = { path = "../../crates/library", features = ["net"] }
 trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop"] }
 rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "d525746df3cf35fdf6750bd2aba2d673360559ea" }
 # What the library remembers outside every project (src/library/remember.rs): reading positions
 # and status by content hash, the last-fetched BibTeX, recent searches. Its engine is SQLite,
 # compiled from C by a build script for a file on disk: not in the browser, where nothing is
 # remembered.
-reader-state = { path = "../../crates/state" }
+lanti-state = { path = "../../crates/state" }
 # The desktop also decodes compressed audio in Rust: a clip a document carries plays from its
 # bytes through `AudioClipPlayer` on macOS, Windows and Linux (PulseAudio/PipeWire/ALSA) with no
 # temporary file. Native media, spelling, SVG rasterisation and shell integration stay out

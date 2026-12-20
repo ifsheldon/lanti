@@ -1,4 +1,4 @@
-//! The app-state store (`reader-state`) end to end through `lib state`: every command is its own
+//! The app-state store (`lanti-state`) end to end through `lib state`: every command is its own
 //! process, so each check of a value is a reopened store.
 
 use crate::common::*;
@@ -197,7 +197,7 @@ fn lib_add_keeps_the_fetched_bibtex_and_rename_moves_it() {
     let fetched = "@article{whatever,\n  author = {Doe, Jane},\n  title = {A Kept Record},\n  year = {2020},\n  doi = {10.1234/kept},\n}\n";
     std::fs::write(fake.join("resolve/doi/10.1234/kept.bib"), fetched).unwrap();
     let lib = |args: &[&str]| {
-        let o = Command::new(bin()).arg("lib").args(args).arg("--json").current_dir(&proj).env("RUNE_DIRS_ROOT", &root).env("READER_NET_FAKE", &fake).output().unwrap();
+        let o = Command::new(bin()).arg("lib").args(args).arg("--json").current_dir(&proj).env("RUNE_DIRS_ROOT", &root).env("LANTI_NET_FAKE", &fake).output().unwrap();
         assert!(o.status.success(), "lib {args:?} failed: {}", String::from_utf8_lossy(&o.stderr));
         serde_json::from_slice::<serde_json::Value>(&o.stdout).unwrap()
     };

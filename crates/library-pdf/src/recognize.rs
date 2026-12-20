@@ -8,7 +8,7 @@
 
 use reader_core::Document;
 use reader_core::text::{TextChar, TextPage};
-use reader_library::net::{PageWords, RECOGNIZER_PAGES, RecognizerInput, Word};
+use lanti_library::net::{PageWords, RECOGNIZER_PAGES, RecognizerInput, Word};
 use std::collections::BTreeMap;
 
 const PUNCTUATION: &str = "?.,;!¡¿。、·(){}[]/$:";

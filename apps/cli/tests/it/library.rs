@@ -108,7 +108,7 @@ fn init_makes_a_project_and_registers_it() {
     // Without --gitignore, .gitignore is untouched.
     std::fs::write(p.join(".gitignore"), "target/").unwrap();
     let doc = json_in(&p, &root, &["init", "--name", "Thesis"]);
-    assert_eq!(doc["schema"], "reader.lib-init/1");
+    assert_eq!(doc["schema"], "lanti.lib-init/1");
     assert_eq!(std::fs::read_to_string(p.join(marker())).unwrap(), "name = \"Thesis\"\nrefs = [\"refs\"]\n");
     assert!(p.join("refs").is_dir());
     assert_eq!(std::fs::read_to_string(p.join(".gitignore")).unwrap(), "target/");
@@ -164,7 +164,7 @@ fn list_filters_and_fields() {
     let (p, root) = project("list");
     three(&p);
     let all = json_in(&p, &root, &["list"]);
-    assert_eq!(all["schema"], "reader.lib-list/1");
+    assert_eq!(all["schema"], "lanti.lib-list/1");
     assert_eq!(keys(&all), ["muller2019uber", "vaswani2017attention", "zhang2020shendu"]);
     let m = &all["items"][0];
     assert_eq!(m["title"], "Über BERT – a study");
@@ -211,7 +211,7 @@ fn show_reports_one_item() {
         ("assets/talk.mp4", "v"),
     ]);
     let s = json_in(&p, &root, &["show", "smith2020deep"]);
-    assert_eq!(s["schema"], "reader.lib-show/1");
+    assert_eq!(s["schema"], "lanti.lib-show/1");
     assert_eq!(s["title"], "Deep RL & Planning");
     assert_eq!(s["fields"]["doi"], "10.1/x");
     assert_eq!(s["fields"]["title"], "Deep RL & Planning");
@@ -286,7 +286,7 @@ fn check_reports_each_problem() {
     let o = lib_in(&p, &root, &["check", "--json"]);
     assert_eq!(o.status.code(), Some(1), "errors exit 1");
     let doc: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
-    assert_eq!(doc["schema"], "reader.lib-check/1");
+    assert_eq!(doc["schema"], "lanti.lib-check/1");
     let got: Vec<(String, String, String)> = doc["problems"].as_array().unwrap().iter().map(|p| (p["code"].as_str().unwrap().into(), p["severity"].as_str().unwrap().into(), p["path"].as_str().unwrap().into())).collect();
     let want = [
         ("refs_missing", "warning", "gone"),
@@ -367,7 +367,7 @@ fn rename_changes_everything_together() {
     assert_eq!(snapshot(&p), whole);
 
     let r = json_in(&p, &root, &["rename", "vaswani2017attention", "vaswani2017"]);
-    assert_eq!(r["schema"], "reader.lib-rename/1");
+    assert_eq!(r["schema"], "lanti.lib-rename/1");
     let n = p.join("refs/coll/vaswani2017");
     assert!(!d.exists() && n.is_dir());
     let now = snapshot(&n);

@@ -1,20 +1,21 @@
 //! The library's annotations on the command line (spec 5, 11.2): `annotate @KEY --quote TEXT`
 //! adds one to the item's `annotation.jsonc` (never to the PDF), `annotations @KEY` lists the
 //! file's together with the PDF's own (read-only), and `lib relocate KEY` finds them again after
-//! the attachment changed. `reader-library-pdf` finds the text and its geometry,
-//! `reader-library` writes the file; this wires them to arguments and output.
+//! the attachment changed. `lanti-library-pdf` finds the text and its geometry,
+//! `lanti-library` writes the file; this wires them to arguments and output.
 
 use crate::cmd::library::fail;
 use crate::Global;
 use crate::input::Input;
 use crate::library_ref::{self, ItemRef};
-use crate::out::{BIN, Fail, line, note, print_json, schema};
+use super::schema;
+use crate::out::{BIN, Fail, line, note, print_json};
 use clap::Args;
-use reader_library::annotate::{self, COLORS, KINDS, TextAnnotation};
-use reader_library::item::ANNOTATION_FILE;
-use reader_library::{Annotation, Item, Json, time};
-use reader_library_pdf::quote::{self, QuoteMatch};
-use reader_library_pdf::relocate;
+use lanti_library::annotate::{self, COLORS, KINDS, TextAnnotation};
+use lanti_library::item::ANNOTATION_FILE;
+use lanti_library::{Annotation, Item, Json, time};
+use lanti_library_pdf::quote::{self, QuoteMatch};
+use lanti_library_pdf::relocate;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -71,7 +72,7 @@ fn match_doc(m: &QuoteMatch) -> MatchDoc {
     MatchDoc { page: m.page + 1, text: m.text.clone(), before: m.before.clone(), after: m.after.clone(), quads: m.quads.clone() }
 }
 
-/// `reader.lib-annotate/1`
+/// `lanti.lib-annotate/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibAnnotateDoc {
     pub(crate) schema: String,
@@ -243,7 +244,7 @@ pub struct ListedAnnotation {
     record: serde_json::Value,
 }
 
-/// `reader.lib-annotations/1`
+/// `lanti.lib-annotations/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibAnnotationsDoc {
     schema: String,
@@ -282,7 +283,7 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
         Err(e) => {
             let msg = crate::cmd::library_edit::unreadable_note(e);
             note(&msg);
-            (reader_library::AnnotationFile::new(), Some(msg))
+            (lanti_library::AnnotationFile::new(), Some(msg))
         }
     };
     let mut out: Vec<ListedAnnotation> = Vec::new();
@@ -399,7 +400,7 @@ pub struct RelocationDoc {
     changed: bool,
 }
 
-/// `reader.lib-relocate/1`
+/// `lanti.lib-relocate/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibRelocateDoc {
     schema: String,
@@ -416,7 +417,7 @@ pub struct LibRelocateDoc {
 }
 
 /// Find an item's annotations on text again in its attachments as they are on disk now, and
-/// write the file when something changed (unless `dry_run`): `reader_library_pdf::relocate`'s
+/// write the file when something changed (unless `dry_run`): `lanti_library_pdf::relocate`'s
 /// `relocate_item`, with an attachment's OCR file joined to its scanned pages (`library_ocr`), as
 /// every command that reads its text has. What `lib relocate` and `lib add --new-version replace`
 /// run.

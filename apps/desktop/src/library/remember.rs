@@ -1,4 +1,4 @@
-//! What the library remembers outside every project (spec 8), through `reader-state`: per
+//! What the library remembers outside every project (spec 8), through `lanti-state`: per
 //! attachment, by its content hash, where it was read to, its zoom, when it was last opened and
 //! its reading status; per item the BibTeX last fetched; the recent searches per project; when
 //! each project was first seen.
@@ -143,7 +143,7 @@ impl Remember {
         if let Some(k) = self.kept.get(hash) {
             return Some(k.status);
         }
-        Some(unkept(*self.first_seen.get(root)?, added.and_then(reader_library::time::parse_utc)))
+        Some(unkept(*self.first_seen.get(root)?, added.and_then(lanti_library::time::parse_utc)))
     }
 
     /// When the store first saw the project at `root`, asking it the first time (with `latest`,
@@ -170,12 +170,12 @@ impl Remember {
 }
 
 /// The status of an attachment the store has no row for, its item added at `added` (Unix seconds)
-/// to a project the store first saw at `seen`: the store's rule (`reader_state::reading_status`).
+/// to a project the store first saw at `seen`: the store's rule (`lanti_state::reading_status`).
 /// Only asked once the store is there, so never on the web, which has none.
 fn unkept(seen: i64, added: Option<i64>) -> Status {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        Status::from_store(reader_state::reading_status(None, added, seen))
+        Status::from_store(lanti_state::reading_status(None, added, seen))
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -186,11 +186,11 @@ fn unkept(seen: i64, added: Option<i64>) -> Status {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Status {
-    fn from_store(s: reader_state::ReadingStatus) -> Status {
+    fn from_store(s: lanti_state::ReadingStatus) -> Status {
         match s {
-            reader_state::ReadingStatus::Unread => Status::Unread,
-            reader_state::ReadingStatus::Reading => Status::Reading,
-            reader_state::ReadingStatus::Read => Status::Read,
+            lanti_state::ReadingStatus::Unread => Status::Unread,
+            lanti_state::ReadingStatus::Reading => Status::Reading,
+            lanti_state::ReadingStatus::Read => Status::Read,
         }
     }
 }
@@ -198,21 +198,21 @@ impl Status {
 /// The store's thread: open it, hand the UI every attachment's row, then write what it's sent.
 #[cfg(not(target_arch = "wasm32"))]
 fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
-    use reader_state::{Position, ReadingStatus, Store, Zoom};
-    let fit = |f: Fit| reader_state::Fit::parse(f.as_str()).unwrap_or(reader_state::Fit::Width);
+    use lanti_state::{Position, ReadingStatus, Store, Zoom};
+    let fit = |f: Fit| lanti_state::Fit::parse(f.as_str()).unwrap_or(lanti_state::Fit::Width);
     let status = |s: Status| match s {
         Status::Unread => ReadingStatus::Unread,
         Status::Reading => ReadingStatus::Reading,
         Status::Read => ReadingStatus::Read,
     };
-    let hash = |p: &Path| reader_library::lock::hash_file(p).inspect_err(|e| tracing::warn!("couldn't hash {}: {e}", p.display())).ok();
+    let hash = |p: &Path| lanti_library::lock::hash_file(p).inspect_err(|e| tracing::warn!("couldn't hash {}: {e}", p.display())).ok();
     // Not sent: the window has closed its end (it is quitting).
     let reply = |r: Reply| {
         if tx.send(r).is_ok() {
             super::wake();
         }
     };
-    let store = match path.ok_or_else(|| reader_state::Error::new("io", "no state folder")).and_then(|p| Store::open_or_reset(&p)) {
+    let store = match path.ok_or_else(|| lanti_state::Error::new("io", "no state folder")).and_then(|p| Store::open_or_reset(&p)) {
         Ok((s, moved)) => {
             if let Some(m) = moved {
                 tracing::warn!("the app's state store didn't read: moved aside to {}, starting a new one", m.display());
@@ -247,7 +247,7 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
         .collect::<Vec<_>>();
     tracing::debug!("state store: {} attachments read in {:.1} ms", kept.len(), t0.elapsed().as_secs_f64() * 1000.0);
     reply(Reply::Opened(kept));
-    let warn = |what: &str, r: reader_state::Result<()>| {
+    let warn = |what: &str, r: lanti_state::Result<()>| {
         if let Err(e) = r {
             tracing::warn!("couldn't keep {what} in the app's state store: {e}");
         }
@@ -294,7 +294,7 @@ fn start(s: &mut App) {
     {
         let (tx, rx) = channel();
         let (rtx, rrx) = channel();
-        let path = reader_state::default_path(crate::brand::BUNDLE_ID);
+        let path = lanti_state::default_path(crate::brand::BUNDLE_ID);
         if std::thread::Builder::new().name("state-store".into()).spawn(move || worker(path, rx, rtx)).is_ok() {
             r.tx = Some(tx);
             r.rx = Some(rrx);
@@ -315,19 +315,19 @@ fn hash_of(s: &App, path: &Path) -> Option<String> {
         return Some(h.clone());
     }
     let (dir, file) = super::annotations::attachment_of(path)?;
-    let text = std::fs::read_to_string(dir.join(reader_library::item::LOCK_FILE)).ok()?;
-    reader_library::Lock::parse(&text).ok()?.get(&file)?.hash
+    let text = std::fs::read_to_string(dir.join(lanti_library::item::LOCK_FILE)).ok()?;
+    lanti_library::Lock::parse(&text).ok()?.get(&file)?.hash
 }
 
 /// The hash a table row's reading status is kept under: its main attachment's
 /// (`Item::main_attachment`), as `lock.toml` has it (an attachment not hashed there has none
 /// until it is opened).
-pub fn item_hash(s: &App, item: &reader_library::Item) -> Option<String> {
+pub fn item_hash(s: &App, item: &lanti_library::Item) -> Option<String> {
     main_hash(s, item).map(str::to_string)
 }
 
 /// [`item_hash`], borrowed: a row's status is asked for every frame it is drawn.
-fn main_hash<'a>(s: &'a App, item: &'a reader_library::Item) -> Option<&'a str> {
+fn main_hash<'a>(s: &'a App, item: &'a lanti_library::Item) -> Option<&'a str> {
     let main = item.main_attachment()?;
     item.lock.iter().find(|e| e.name == main).and_then(|e| e.hash.as_deref()).or_else(|| s.library.remember.hashes.get(&item.dir.join(main)).map(String::as_str))
 }
@@ -335,7 +335,7 @@ fn main_hash<'a>(s: &'a App, item: &'a reader_library::Item) -> Option<&'a str> 
 /// The reading status of a table row's item (its main attachment's, [`item_hash`]), the item in
 /// the open project. `None` while it isn't known (the store's rows, or when it first saw the
 /// project, not in yet), when the attachment has no hash yet, and without the store.
-pub fn item_status(s: &App, item: &reader_library::Item) -> Option<Status> {
+pub fn item_status(s: &App, item: &lanti_library::Item) -> Option<Status> {
     let root = &s.library.data.as_ref()?.lib.project.root;
     s.library.remember.status(root, main_hash(s, item)?, item.added.as_deref())
 }
@@ -345,16 +345,16 @@ pub fn item_status(s: &App, item: &reader_library::Item) -> Option<Status> {
 /// item's `added` (Unix seconds), read from its `metadata.toml` now.
 fn origin(s: &App, path: &Path) -> Option<(PathBuf, Option<i64>)> {
     let (dir, _) = super::annotations::attachment_of(path)?;
-    let added = std::fs::read_to_string(dir.join(reader_library::item::METADATA_FILE))
+    let added = std::fs::read_to_string(dir.join(lanti_library::item::METADATA_FILE))
         .ok()
-        .and_then(|t| reader_library::Metadata::parse(&t).ok())
+        .and_then(|t| lanti_library::Metadata::parse(&t).ok())
         .and_then(|m| m.added())
-        .and_then(|a| reader_library::time::parse_utc(&a));
+        .and_then(|a| lanti_library::time::parse_utc(&a));
     // `attachment_of` gives the real path; the open project's root may be spelled otherwise.
     let open = s.library.data.as_ref().map(|d| &d.lib.project.root).filter(|r| r.canonicalize().is_ok_and(|c| dir.starts_with(c)));
     let root = match open {
         Some(r) => r.clone(),
-        None => reader_library::Project::find(&dir, crate::brand::PROJECT_FILE).ok()?.root,
+        None => lanti_library::Project::find(&dir, crate::brand::PROJECT_FILE).ok()?.root,
     };
     Some((root, added))
 }
@@ -611,7 +611,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     // An item stamped later than that by a clock ahead of this one was there too: the latest
     // `added` moves it on (5000 items: 0.56 ms, median of five, once a project).
     if let Some(d) = s.library.data.as_ref() {
-        let latest = || d.lib.items.iter().filter_map(|i| i.added.as_deref().and_then(reader_library::time::parse_utc)).max().unwrap_or(0);
+        let latest = || d.lib.items.iter().filter_map(|i| i.added.as_deref().and_then(lanti_library::time::parse_utc)).max().unwrap_or(0);
         s.library.remember.first_seen(&d.lib.project.root, latest);
         // The project's recent searches, asked for once.
         let r = &mut s.library.remember;
@@ -656,15 +656,15 @@ pub fn record_search(s: &mut App) {
     let list = r.searches.entry(root.clone()).or_default();
     list.retain(|x| *x != q);
     list.insert(0, q.clone());
-    list.truncate(reader_state_recent());
+    list.truncate(lanti_state_recent());
     r.send(Cmd::Search(root, q));
 }
 
 /// How many recent searches a project keeps (the store's number).
-fn reader_state_recent() -> usize {
+fn lanti_state_recent() -> usize {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        reader_state::RECENT_SEARCHES
+        lanti_state::RECENT_SEARCHES
     }
     #[cfg(target_arch = "wasm32")]
     {

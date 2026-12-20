@@ -10,7 +10,7 @@
 
 use reader_core::Document;
 use reader_core::text::TextPage;
-use reader_library::ids::{ArxivStamp, parse_arxiv_stamp};
+use lanti_library::ids::{ArxivStamp, parse_arxiv_stamp};
 use std::path::Path;
 
 /// The stamp on page 1 of the PDF at `path`, if it has one (a file that doesn't open has none).

@@ -10,8 +10,8 @@
 
 use crate::quote::{PageSpace, context};
 use reader_core::TextPage;
-use reader_library::annotate::{self, COLORS};
-use reader_library::{Annotation, Json};
+use lanti_library::annotate::{self, COLORS};
+use lanti_library::{Annotation, Json};
 use reader_ops::edit::annots::{self, Markup, Shape};
 use reader_ops::edit::{EditDoc, Op, PageGeom};
 use reader_ops::pdf::Ref;

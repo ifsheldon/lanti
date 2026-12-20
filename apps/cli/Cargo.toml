@@ -38,9 +38,9 @@ jpeg-encoder = "0.6"
 similar = "2"
 # `lib`: the reference library, with the network (`lib add`, `lib fetch`), and the part of it
 # that reads PDFs.
-reader-library = { path = "../../crates/library", features = ["net"] }
-reader-library-pdf = { path = "../../crates/library-pdf" }
-reader-state = { path = "../../crates/state" }
+lanti-library = { path = "../../crates/library", features = ["net"] }
+lanti-library-pdf = { path = "../../crates/library-pdf" }
+lanti-state = { path = "../../crates/state" }
 
 [dev-dependencies]
 flate2 = "1"

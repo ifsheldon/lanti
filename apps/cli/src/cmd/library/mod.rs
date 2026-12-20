@@ -1,4 +1,4 @@
-//! `lib`: the reference library's commands (`reader-library` does the work; this turns its
+//! `lib`: the reference library's commands (`lanti-library` does the work; this turns its
 //! results into output). The project is found as git finds a repository: from the current folder
 //! up to one holding the marker file (`brand::PROJECT_FILE`); `--project DIR` names one,
 //! `--global` takes the registry's global project. The registry is `projects.toml` in the app's
@@ -70,13 +70,28 @@ pub mod store;
 
 use crate::Global;
 use crate::brand;
-use crate::out::{BIN, Fail, emit, line, note, print_json, schema};
+use crate::out::{BIN, Fail, emit, line, note, print_json};
+
+/// What the library's own documents' schema names start with: `lanti.<name>/<n>`. Upstream's
+/// are `reader.<name>/<n>`, and the ones this code shares with it (the error document, a PDF's
+/// own annotations, OCR lines) keep that.
+pub const SCHEMA_PREFIX: &str = "lanti.";
+
+/// The schema name of one of the library's documents (`lib-list` -> `lanti.lib-list/1`).
+pub fn schema(name: &str) -> String {
+    format!("{SCHEMA_PREFIX}{name}/1")
+}
+
+/// Whether a short schema name is one of the library's: they all start with `lib-`.
+pub fn own_schema(short: &str) -> bool {
+    short.starts_with("lib-")
+}
 use clap::{Args, Subcommand};
-use reader_library::check::{CheckOptions, Severity};
-use reader_library::item::{ANNOTATION_FILE, ASSETS_DIR, BIB_FILE, LOCK_FILE, METADATA_FILE};
-use reader_library::project::{InitOptions, plan_init};
-use reader_library::search::{Filter, parse_years};
-use reader_library::{Entry, Item, Library, Person, Project, Registry, check, dirs, fsio, item, key, rename, scan, search};
+use lanti_library::check::{CheckOptions, Severity};
+use lanti_library::item::{ANNOTATION_FILE, ASSETS_DIR, BIB_FILE, LOCK_FILE, METADATA_FILE};
+use lanti_library::project::{InitOptions, plan_init};
+use lanti_library::search::{Filter, parse_years};
+use lanti_library::{Entry, Item, Library, Person, Project, Registry, check, dirs, fsio, item, key, rename, scan, search};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -257,7 +272,7 @@ pub(crate) fn exit_for(code: &str) -> u8 {
 }
 
 /// The library's errors as the CLI's, with [`exit_for`]'s status and a hint where one helps.
-pub(crate) fn fail(e: reader_library::Error) -> Fail {
+pub(crate) fn fail(e: lanti_library::Error) -> Fail {
     let exit = exit_for(e.code);
     let hint = match e.code {
         "not_a_project" => Some(format!("`{BIN} lib init` makes one here; --project DIR or --global picks another")),
@@ -389,7 +404,7 @@ fn summary(i: &Item) -> ItemSummary {
 fn short_authors(i: &Item) -> String {
     let a = i.bib.as_ref().map_or_default(Entry::authors);
     // A Chinese name reads whole (张三); a Western one by its family name.
-    let n = |p: &Person| if p.family.chars().next().is_some_and(reader_library::names::is_han) { p.display() } else { p.family.clone() };
+    let n = |p: &Person| if p.family.chars().next().is_some_and(lanti_library::names::is_han) { p.display() } else { p.family.clone() };
     match a.len() {
         0 => String::new(),
         1 => n(&a[0]),
@@ -432,7 +447,7 @@ pub struct GitignoreDoc {
     added: bool,
 }
 
-/// `reader.lib-init/1`
+/// `lanti.lib-init/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibInitDoc {
     schema: String,
@@ -486,7 +501,7 @@ fn init(a: &InitArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         schema: schema("lib-init"),
         root: path_str(&plan.root),
         marker: path_str(&plan.marker_path),
-        refs: vec![reader_library::project::DEFAULT_REFS.to_string()],
+        refs: vec![lanti_library::project::DEFAULT_REFS.to_string()],
         created: plan.create_dirs.iter().map(|d| path_str(d)).collect(),
         gitignore: plan.gitignore.as_ref().map(|c| GitignoreDoc { path: path_str(&c.path), rule: c.rule.clone(), added: !c.present }),
         registry: reg.as_ref().map(|r| path_str(r.path())),
@@ -510,7 +525,7 @@ fn init(a: &InitArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 
 // list and search
 
-/// `reader.lib-list/1`
+/// `lanti.lib-list/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibListDoc {
     schema: String,
@@ -533,9 +548,9 @@ fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         Err(_) => None,
     };
     let status = |i: &Item| statuses.as_ref().and_then(|s| s.of(i));
-    let items: Vec<&Item> = lib.items.iter().filter(|i| filter.matches(i) && (!a.unread || status(i) == Some(reader_state::ReadingStatus::Unread))).collect();
+    let items: Vec<&Item> = lib.items.iter().filter(|i| filter.matches(i) && (!a.unread || status(i) == Some(lanti_state::ReadingStatus::Unread))).collect();
     if g.json {
-        let summaries = items.iter().map(|i| ItemSummary { status: status(i).map(reader_state::ReadingStatus::as_str), ..summary(i) }).collect();
+        let summaries = items.iter().map(|i| ItemSummary { status: status(i).map(lanti_state::ReadingStatus::as_str), ..summary(i) }).collect();
         return print_json(&LibListDoc { schema: schema("lib-list"), project: project_doc(&p), count: items.len(), items: summaries });
     }
     let width = items.iter().map(|i| i.key.len()).max().unwrap_or(0);
@@ -564,7 +579,7 @@ pub struct SearchHit {
     item: ItemSummary,
 }
 
-/// `reader.lib-search/1`
+/// `lanti.lib-search/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibSearchDoc {
     schema: String,
@@ -665,7 +680,7 @@ pub struct FileErrorDoc {
     message: String,
 }
 
-/// `reader.lib-show/1`
+/// `lanti.lib-show/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibShowDoc {
     schema: String,
@@ -708,7 +723,7 @@ fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         path.exists().then(|| path_str(&path))
     };
     let locked: Vec<&str> = i.lock.iter().map(|e| e.name.as_str()).collect();
-    let tracks = reader_library::metadata::tracker(&i.track);
+    let tracks = lanti_library::metadata::tracker(&i.track);
     let doc = LibShowDoc {
         schema: schema("lib-show"),
         project: project_doc(&p),
@@ -784,7 +799,7 @@ pub struct ProblemDoc {
     message: String,
 }
 
-/// `reader.lib-check/1`
+/// `lanti.lib-check/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibCheckDoc {
     schema: String,
@@ -829,7 +844,7 @@ fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 
 // bib
 
-/// `reader.lib-bib/1`
+/// `lanti.lib-bib/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibBibDoc {
     schema: String,
@@ -878,7 +893,7 @@ pub struct MoveDoc {
     to: String,
 }
 
-/// `reader.lib-rename/1`
+/// `lanti.lib-rename/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibRenameDoc {
     schema: String,
@@ -935,7 +950,7 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 Some(f) => std::fs::read_to_string(f).map_err(|e| Fail::io(e.to_string()).file(&f.to_string_lossy()))?,
                 None => std::io::read_to_string(std::io::stdin()).map_err(|e| Fail::io(e.to_string()))?,
             };
-            let parsed = reader_library::bibtex::parse_file(&src).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
+            let parsed = lanti_library::bibtex::parse_file(&src).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
             let entry = parsed.entries.first();
             // Collisions against the project when there is one (a key is unique project-wide).
             let lib = if at.project.is_some() || at.global_project { Some(scan::scan(&project(at)?)) } else { std::env::current_dir().ok().and_then(|d| Project::find(&d, brand::PROJECT_FILE).ok()).map(|p| scan::scan(&p)) };
@@ -947,7 +962,7 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             line(k)
         }
         DiagCommand::Resolve { kind, id } => {
-            use reader_library::ids::{self, Identifier};
+            use lanti_library::ids::{self, Identifier};
             let parsed = match kind.as_str() {
                 "doi" => ids::parse_doi(id).map(Identifier::Doi),
                 "arxiv" => ids::parse_arxiv(id).map(Identifier::Arxiv),
@@ -955,7 +970,7 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 _ => return Err(Fail::usage(format!("{kind}: not doi, arxiv or isbn"))),
             };
             let parsed = parsed.ok_or_else(|| Fail::usage(format!("not a {kind}: {id}")))?;
-            let net = reader_library::net::Net::from_env();
+            let net = lanti_library::net::Net::from_env();
             let r = net.resolver.resolve(&parsed).map_err(|e| Fail::new(e.kind.code(), exit_for(e.kind.code()), e.message))?;
             let mut e = Entry::parse_one(&r.bibtex).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
             e.key = "key".into();
@@ -966,7 +981,7 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             line(canonical.trim_end())
         }
         DiagCommand::Stamp { file } => {
-            let s = reader_library_pdf::stamp::read(file);
+            let s = lanti_library_pdf::stamp::read(file);
             if g.json {
                 let stamp = s.as_ref().map(|s| serde_json::json!({"id": s.id, "version": s.version, "date": s.date}));
                 return print_json(&serde_json::json!({"schema": schema("lib-diag-stamp"), "stamp": stamp}));
@@ -985,7 +1000,7 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 results.push((BIB_FILE, out == s));
             }
             if let Some(s) = read(METADATA_FILE)? {
-                let mut m = reader_library::Metadata::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
+                let mut m = lanti_library::Metadata::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
                 if m.has("tags") {
                     m.set_tags(&m.tags());
                 }
@@ -998,7 +1013,7 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 results.push((METADATA_FILE, m.to_string() == s));
             }
             if let Some(s) = read(LOCK_FILE)? {
-                let mut l = reader_library::Lock::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
+                let mut l = lanti_library::Lock::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
                 for e in l.entries() {
                     l.upsert(&e);
                 }
@@ -1008,7 +1023,7 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 results.push((LOCK_FILE, l.to_string() == s));
             }
             if let Some(s) = read(ANNOTATION_FILE)? {
-                let af = reader_library::AnnotationFile::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
+                let af = lanti_library::AnnotationFile::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
                 if *write {
                     item::write_annotations(dir, &af).map_err(fail)?;
                 }

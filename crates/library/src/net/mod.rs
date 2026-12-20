@@ -2,7 +2,7 @@
 //! resolve an identifier to BibTeX ([`lookup`], Zotero's translators in Rust), download a file. Ingest is written only
 //! against these; which implementation stands behind them is chosen once, by [`Net::from_env`]:
 //!
-//! - `READER_NET_FAKE=DIR`: [`fake::Fake`], canned replies from a folder, for tests. Nothing
+//! - `LANTI_NET_FAKE=DIR`: [`fake::Fake`], canned replies from a folder, for tests. Nothing
 //!   touches the network.
 //! - otherwise, with the `net` feature: the real ones ([`zotero::ZoteroRecognizer`],
 //!   [`lookup::NativeResolver`] over [`http::HttpFetch`], [`http::HttpDownloader`]);
@@ -21,11 +21,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Selects the fake and names its folder.
-pub const ENV_FAKE: &str = "READER_NET_FAKE";
+pub const ENV_FAKE: &str = "LANTI_NET_FAKE";
 
 /// The generic User-Agent every request carries: what the client is, nothing about the person,
 /// the machine or the project.
-pub const USER_AGENT: &str = concat!("reader-library/", env!("CARGO_PKG_VERSION"));
+pub const USER_AGENT: &str = concat!("lanti-library/", env!("CARGO_PKG_VERSION"));
 
 /// Why a call failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -259,7 +259,7 @@ pub struct Net {
 }
 
 impl Net {
-    /// The fake when `READER_NET_FAKE` names a folder, else the real network (feature `net`),
+    /// The fake when `LANTI_NET_FAKE` names a folder, else the real network (feature `net`),
     /// else none.
     pub fn from_env() -> Net {
         if let Some(dir) = std::env::var_os(ENV_FAKE).filter(|v| !v.is_empty()) {

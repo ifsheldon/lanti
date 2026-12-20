@@ -5,7 +5,7 @@
 //! from it when the schema is printed, so the two can't disagree.
 
 use crate::brand;
-use reader_library::{annotate, annotation, bibtex, item};
+use lanti_library::{annotate, annotation, bibtex, item};
 use schemars::{JsonSchema, Schema, schema_for};
 use std::collections::BTreeMap;
 

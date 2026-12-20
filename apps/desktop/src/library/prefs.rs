@@ -2,7 +2,7 @@
 //! widths and whether they show, and the project last shown. In the machine's state file (`state.json`, beside the session), under one key:
 //! it's this machine's view of the library, not a setting to carry to another.
 
-use reader_library::listing::Column;
+use lanti_library::listing::Column;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
