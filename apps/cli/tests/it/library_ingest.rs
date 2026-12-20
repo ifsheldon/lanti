@@ -843,4 +843,11 @@ fn add_rdf_json_and_bookmark_files() {
     assert_eq!(e.read("refs/doe2019reading/ref.bib"), "@article{doe2019reading,\n  author = {Doe, Jane},\n  title = {Reading {RDF}},\n  journal = {Journal of RDF},\n  volume = {7},\n  year = {2019},\n  keywords = {triples},\n  annote = {Child note},\n}\n");
     let (v, code) = add_file(&e, "dtd.rdf", format!("<!DOCTYPE r [<!ENTITY a \"aaaa\">]>{rdf}").as_bytes(), &[]);
     assert_eq!((v["results"][0]["error"]["code"].as_str(), code), (Some("unparseable"), 4), "{v}");
+    // Bibliontology RDF: the issue and the journal hold the date and the journal's title.
+    let bibo = r#"<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:bibo="http://purl.org/ontology/bibo/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:foaf="http://xmlns.com/foaf/0.1/">
+<bibo:AcademicArticle rdf:about="http://example.org/a"><dcterms:title>Ontologies at work</dcterms:title><dcterms:creator><foaf:Person><foaf:surname>Kim</foaf:surname><foaf:givenName>Min</foaf:givenName></foaf:Person></dcterms:creator>
+<dcterms:isPartOf><bibo:Issue><bibo:issue>29</bibo:issue><dcterms:date>2016</dcterms:date><dcterms:isPartOf><bibo:Journal><dcterms:title>Library Ideas</dcterms:title></bibo:Journal></dcterms:isPartOf></bibo:Issue></dcterms:isPartOf></bibo:AcademicArticle></rdf:RDF>"#;
+    let (v, code) = add_file(&e, "bibo.rdf", bibo.as_bytes(), &[]);
+    assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
+    assert_eq!(e.read("refs/kim2016ontologies/ref.bib"), "@article{kim2016ontologies,\n  author = {Kim, Min},\n  title = {Ontologies at work},\n  journal = {Library Ideas},\n  number = {29},\n  year = {2016},\n}\n");
 }

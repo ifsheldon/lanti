@@ -40,6 +40,7 @@ pub enum Object {
 
 #[derive(Debug)]
 pub struct Triple {
+    pub subject: Node,
     pub predicate: String,
     pub object: Object,
 }
@@ -67,7 +68,7 @@ impl Graph {
         if let Object::Node(n) = &object {
             self.by_object.entry(n.clone()).or_default().push(i);
         }
-        self.triples.push(Triple { predicate, object });
+        self.triples.push(Triple { subject, predicate, object });
     }
 
     pub fn subjects(&self) -> &[Node] {
