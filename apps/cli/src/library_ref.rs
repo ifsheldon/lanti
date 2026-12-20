@@ -29,7 +29,8 @@ pub fn set_project(p: &ProjectArgs) {
 
 /// An attachment named by `@KEY[/NAME]`.
 pub struct ItemRef {
-    pub project: Project,
+    /// `None` for an item folder outside any project (`item::attachment_of`).
+    pub project: Option<Project>,
     pub item: Item,
     /// The attachment's file name in the item folder.
     pub file: String,
@@ -79,7 +80,7 @@ pub fn lookup(arg: &str) -> Result<ItemRef, Fail> {
         return Err(Fail::new("attachment_missing", 2, msg).hint(hint));
     }
     let path = item.dir.join(&name);
-    Ok(ItemRef { project, item, file: name, path })
+    Ok(ItemRef { project: Some(project), item, file: name, path })
 }
 
 /// A command's file argument as a path: `@KEY[/NAME]` resolved, anything else as given.
@@ -93,6 +94,22 @@ pub fn resolve(name: &str) -> Result<String, Fail> {
 /// The item folder `path` is an attachment in, and its file name (`item::attachment_of`).
 pub fn attachment_of(path: &Path) -> Option<(PathBuf, String)> {
     item::attachment_of(path, brand::PROJECT_FILE)
+}
+
+/// The item and attachment `arg` names: `@KEY[/FILE]`, or a path to a library attachment, in a
+/// project (the current one, as the flags pick it) or an item folder on its own. `None` when it
+/// is neither.
+pub fn item_ref(arg: &str) -> Option<Result<ItemRef, Fail>> {
+    if parse(arg).is_some() {
+        return Some(lookup(arg));
+    }
+    let (dir, name) = attachment_of(Path::new(arg))?;
+    let path = dir.join(&name);
+    // Read where it is: the folder is the item whichever project (if any) it is in, and finding
+    // it in a project's listing would read every item folder's name.
+    let project = reader_library::Project::find(&dir, brand::PROJECT_FILE).ok();
+    let item = Item::load(&dir, "", Vec::new());
+    Some(Ok(ItemRef { project, item, file: name, path }))
 }
 
 /// Refuse to write `path` when it is a library attachment (spec 4.6: never changed once

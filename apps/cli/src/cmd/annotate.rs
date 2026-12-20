@@ -6,6 +6,7 @@
 
 use crate::Global;
 use crate::cmd::edit::{EditFiles, edit_each, edit_each_saved};
+use crate::cmd::library_edit as lib;
 use crate::out::Fail;
 use clap::{Args, Subcommand, ValueEnum};
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
@@ -19,7 +20,7 @@ fn nums(s: &str, what: &str) -> Result<Vec<f64>, Fail> {
 }
 
 /// `x,y,w,h` as a page-space rectangle.
-fn box_of(s: &str, what: &str) -> Result<[f64; 4], Fail> {
+pub(crate) fn box_of(s: &str, what: &str) -> Result<[f64; 4], Fail> {
     match nums(s, what)?[..] {
         [x, y, w, h] if w > 0.0 && h > 0.0 => Ok([x, y, x + w, y + h]),
         _ => Err(Fail::usage(format!("{what} `{s}` needs x,y,w,h with a positive size"))),
@@ -530,15 +531,20 @@ fn link_delete(a: &LinkDeleteArgs, g: &Global) -> Result<(), Fail> {
 pub enum AnnotateAction {
     /// Add an annotation: a text mark (--box or --quads), a note (--at), ink (--points), a
     /// shape (--box), a line or arrow (--from and --to), a polygon (--points), a caret (--box or
-    /// --at) or a text box (--box, --text, --size).
+    /// --at) or a text box (--box, --text, --size). On a library item (@KEY) it goes in the
+    /// item's annotation.jsonc (highlight, underline, strike, note and ink; the PDF is never
+    /// changed); -o PATH writes an edited copy instead.
     Add(AnnotateAddArgs),
-    /// Change an annotation's text, colour, fill, opacity, width, author or area.
+    /// Change an annotation's text, colour, fill, opacity, width, author or area. On a library
+    /// item, one of its annotation.jsonc's, by its id from `annotations @KEY`.
     Edit(AnnotateEditArgs),
-    /// Move or resize an annotation: --by DX,DY, or --to X,Y,W,H.
+    /// Move or resize an annotation: --by DX,DY, or --to X,Y,W,H. On a library item, one of its
+    /// annotation.jsonc's.
     Move(AnnotateMoveArgs),
-    /// Place a drawn, typed or imported signature.
+    /// Place a drawn, typed or imported signature. A library item takes one only in an edited
+    /// copy (-o PATH).
     Sign(AnnotateSignArgs),
-    /// Remove annotations, with their replies.
+    /// Remove annotations, with their replies. On a library item, from its annotation.jsonc.
     Delete(AnnotateDeleteArgs),
 }
 
@@ -611,8 +617,8 @@ pub struct AnnotateAddArgs {
     /// A line's other ending.
     #[arg(long)]
     pub end_end: Option<String>,
-    /// The author (`/T`).
-    #[arg(long)]
+    /// The author (`/T`); on a library item, its `by`.
+    #[arg(long, visible_alias = "by")]
     pub author: Option<String>,
     /// The subject (`/Subj`).
     #[arg(long)]
@@ -671,7 +677,7 @@ pub struct AnnotateEditArgs {
     /// Its new area, page points from the displayed top-left: x,y,w,h.
     #[arg(long = "box", value_name = "X,Y,W,H")]
     pub rect: Option<String>,
-    #[arg(long)]
+    #[arg(long, visible_alias = "by")]
     pub author: Option<String>,
     #[arg(long)]
     pub subject: Option<String>,
@@ -758,11 +764,12 @@ pub struct AnnotateDeleteArgs {
 pub fn annotate(a: &AnnotateArgs, g: &Global) -> Result<(), Fail> {
     match &a.action {
         None => crate::cmd::library_annotate::annotate(&a.quote, g),
-        Some(AnnotateAction::Add(a)) => annotate_add(a, g),
-        Some(AnnotateAction::Edit(a)) => annotate_edit(a, g),
-        Some(AnnotateAction::Move(a)) => annotate_move(a, g),
-        Some(AnnotateAction::Sign(a)) => annotate_sign(a, g),
-        Some(AnnotateAction::Delete(a)) => annotate_delete(a, g),
+        // A library item's attachment (without -o): its annotation.jsonc, never the PDF.
+        Some(AnnotateAction::Add(a)) => lib::add(a, g).unwrap_or_else(|| annotate_add(a, g)),
+        Some(AnnotateAction::Edit(a)) => lib::edit(a, g).unwrap_or_else(|| annotate_edit(a, g)),
+        Some(AnnotateAction::Move(a)) => lib::move_(a, g).unwrap_or_else(|| annotate_move(a, g)),
+        Some(AnnotateAction::Sign(a)) => lib::sign(&a.files).unwrap_or_else(|| annotate_sign(a, g)),
+        Some(AnnotateAction::Delete(a)) => lib::delete(a, g).unwrap_or_else(|| annotate_delete(a, g)),
     }
 }
 
@@ -872,14 +879,14 @@ fn annotate_sign(a: &AnnotateSignArgs, g: &Global) -> Result<(), Fail> {
     )
 }
 
-fn parse_xy(s: &str, what: &str) -> Result<[f64; 2], Fail> {
+pub(crate) fn parse_xy(s: &str, what: &str) -> Result<[f64; 2], Fail> {
     match nums(s, what)?[..] {
         [x, y] => Ok([x, y]),
         _ => Err(Fail::usage(format!("{what} `{s}` takes x,y"))),
     }
 }
 
-fn shape_of(a: &AnnotateAddArgs) -> Result<Shape, Fail> {
+pub(crate) fn shape_of(a: &AnnotateAddArgs) -> Result<Shape, Fail> {
     let kind = a.kind.to_ascii_lowercase();
     let rects = || -> Result<Vec<[f64; 4]>, Fail> {
         let mut v = Vec::new();

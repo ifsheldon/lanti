@@ -63,6 +63,10 @@ pub struct RenderArgs {
     /// Leave out annotation appearances (form fields, stamps).
     #[arg(long)]
     pub no_annotations: bool,
+    /// A library item's PDF (@KEY) as it is, without the annotations of its annotation.jsonc
+    /// (drawn by default).
+    #[arg(long)]
+    pub no_library_annotations: bool,
     /// Turn this layer on for this render: its name, id ("12 0"), or unique object number.
     #[arg(long = "layer-on", value_name = "LAYER")]
     pub layer_on: Vec<String>,
@@ -90,6 +94,9 @@ struct Output {
     /// Drawing stopped at the safety budget (a hostile or absurdly heavy page).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     truncated: bool,
+    /// A library item's page: how many of its annotation file's annotations were drawn on it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    library_annotations: Option<usize>,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -261,7 +268,12 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
     let mut thumbs: Vec<(String, usize, Bitmap)> = Vec::new();
     let thumb_px = a.thumbnail.unwrap_or(256);
     common.each(g.json, |input: &Input| {
-        let doc = input.doc()?;
+        // A library item's: its annotation file's annotations drawn, as the app shows them.
+        let library = if a.no_library_annotations || a.no_annotations { None } else { crate::cmd::library_edit::drawn(input, common.password.get()?)? };
+        let doc = match &library {
+            Some((d, _)) => d,
+            None => input.doc()?,
+        };
         let pages = common.pages(input)?;
         let (on_ids, off_ids) = resolve_layers(doc, &a.layer_on, &a.layer_off, &input.name)?;
         if let Some(o) = &output {
@@ -306,7 +318,7 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
                 encode(bm.width, bm.height, &bm.data, fmt_for(&path), a.quality, &mut buf)?;
                 crate::write::write_file(&path, &buf)?;
             }
-            let out = Output { file: input.name.clone(), page: p + 1, path, width: bm.width, height: bm.height, scale: r2(scale), ms: r2(ms), truncated: bm.truncated };
+            let out = Output { file: input.name.clone(), page: p + 1, path, width: bm.width, height: bm.height, scale: r2(scale), ms: r2(ms), truncated: bm.truncated, library_annotations: library.as_ref().map(|(_, n)| n.get(p).copied().unwrap_or(0)) };
             Ok((out, a.sheet.is_some().then_some(bm)))
         });
         for r in results {

@@ -215,3 +215,168 @@ fn relocate_moves_a_unique_quote_and_marks_an_ambiguous_one() {
     let check = run_in(&p, &root, &["lib", "check", "--json"]);
     assert!(String::from_utf8_lossy(&check.stdout).contains("annotation_unlocated"));
 }
+
+fn sha(path: &Path) -> Vec<u8> {
+    std::fs::read(path).unwrap()
+}
+
+/// The annotation file's records, parsed.
+fn records(dir: &Path) -> Vec<Value> {
+    let s = std::fs::read_to_string(dir.join("annotation.jsonc")).unwrap();
+    s.lines().filter(|l| l.trim_start().starts_with("{\"id\"")).map(|l| serde_json::from_str(l.trim().trim_end_matches(',')).unwrap()).collect()
+}
+
+#[test]
+fn annotate_add_on_an_item_goes_to_its_annotation_file() {
+    let (p, root, dir) = item("add");
+    let before = sha(&dir.join("k.pdf"));
+    // By a box over "quick brown fox" (page space, from the top-left), as upstream's command takes it.
+    let files = snapshot(&p);
+    let v = json_in(&p, &root, &["annotate", "add", "@k", "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--dry-run"]);
+    assert_eq!((v["action"].as_str(), v["written"].as_bool()), (Some("add"), Some(false)));
+    assert_eq!(snapshot(&p), files);
+    let v = json_in(&p, &root, &["annotate", "add", "@k", "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--by", "agent-7", "--text", "a fox"]);
+    assert_eq!((v["schema"].as_str(), v["written"].as_bool()), (Some("reader.lib-annotate/1"), Some(true)));
+    let a = &v["annotation"];
+    assert_eq!((a["quote"].as_str(), a["by"].as_str(), a["comment"].as_str(), a["color"].as_str()), (Some("quick brown fox"), Some("agent-7"), Some("a fox"), Some("yellow")));
+    assert_eq!(a["quads"], serde_json::json!([[92.0, 677.0, 176.0, 677.0, 92.0, 691.0, 176.0, 691.0]]));
+    // By quads, two lines, by its path; strike is the file's strikeout.
+    let v = json_in(&p, &root, &["annotate", "add", "refs/k/k.pdf", "-p", "1", "--type", "strike", "--quads", "72,101,22,14;72,121,26,14", "--color", "Red", "--in-place"]);
+    let a = &v["annotation"];
+    assert_eq!((a["kind"].as_str(), a["color"].as_str(), a["quads"].as_array().map(Vec::len)), (Some("strikeout"), Some("red"), Some(2)));
+    assert_eq!(a["quote"], "the over", "{a}");
+    assert!(a.get("by").is_none());
+    // A note and ink.
+    json_in(&p, &root, &["annotate", "add", "@k", "-p", "2", "--type", "note", "--at", "300,100", "--text", "see"]);
+    json_in(&p, &root, &["annotate", "add", "@k", "-p", "2", "--type", "ink", "--points", "100,300;150,320;200,300"]);
+    let recs = records(&dir);
+    assert_eq!(recs.len(), 4);
+    let note = recs.iter().find(|r| r["kind"] == "note").unwrap();
+    assert_eq!(note["rect"], serde_json::json!([300.0, 672.0, 320.0, 692.0]));
+    assert_eq!(recs.iter().find(|r| r["kind"] == "ink").unwrap()["color"], "black");
+    assert_eq!(sha(&dir.join("k.pdf")), before);
+}
+
+#[test]
+fn annotate_edit_move_delete_change_the_files_record_by_its_id() {
+    let (p, root, dir) = item("edit");
+    let before = sha(&dir.join("k.pdf"));
+    let id = json_in(&p, &root, &["annotate", "add", "@k", "-p", "2", "--type", "note", "--at", "300,100", "--text", "see"])["annotation"]["id"].as_str().unwrap().to_string();
+    let v = json_in(&p, &root, &["annotate", "edit", "@k", "-p", "2", "--id", &id, "--color", "green", "--text", "seen", "--by", "me"]);
+    assert_eq!(v["action"], "edit");
+    let r = &records(&dir)[0];
+    assert_eq!((r["color"].as_str(), r["comment"].as_str(), r["by"].as_str()), (Some("green"), Some("seen"), Some("me")));
+    assert!(r["modified"].is_string());
+    json_in(&p, &root, &["annotate", "move", "@k", "-p", "2", "--id", &id, "--by", "10,-20"]);
+    assert_eq!(records(&dir)[0]["rect"], serde_json::json!([310.0, 692.0, 330.0, 712.0]));
+    // On the wrong page: said, nothing changed.
+    assert_eq!(err_in(&p, &root, &["annotate", "move", "@k", "-p", "1", "--id", &id, "--by", "1,1"]).0["code"], "invalid_argument");
+    let v = json_in(&p, &root, &["annotate", "delete", "@k", "-p", "2", "--id", &id]);
+    assert_eq!(v["deleted"], serde_json::json!([id]));
+    assert!(records(&dir).is_empty());
+    assert_eq!(sha(&dir.join("k.pdf")), before);
+}
+
+#[test]
+fn what_the_annotation_file_has_no_place_for_is_refused_with_the_copy_hint() {
+    let (p, root, dir) = item("refuse");
+    let before = sha(&dir.join("k.pdf"));
+    let files = snapshot(&p);
+    for args in [
+        &["annotate", "add", "@k", "-p", "1", "--type", "square", "--box", "72,72,50,50"][..],
+        &["annotate", "add", "@k", "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--opacity", "0.5"],
+        &["annotate", "add", "@k", "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--color", "#ff8800"],
+        &["annotate", "sign", "@k", "-p", "1", "--box", "72,72,100,40", "--typed", "K"],
+    ] {
+        let (e, code) = err_in(&p, &root, args);
+        assert_eq!(code, 2, "{args:?}");
+        assert!(e["hint"].as_str().unwrap().contains("-o PATH"), "{args:?}: {e}");
+    }
+    // The PDF's own annotation: read-only on an item, whichever way its id is written.
+    let own = json_in(&p, &root, &["annotations", "@k", "--type", "Highlight"])["annotations"].as_array().unwrap().iter().find(|a| a["source"] == "pdf").unwrap()["id"].as_str().unwrap().to_string();
+    for id in [own.as_str(), own.split(' ').next().unwrap()] {
+        assert_eq!(err_in(&p, &root, &["annotate", "edit", "@k", "-p", "1", "--id", id, "--text", "x"]).0["code"], "read_only");
+        assert_eq!(err_in(&p, &root, &["annotate", "delete", "@k", "-p", "1", "--id", id]).0["code"], "read_only");
+    }
+    assert_eq!(snapshot(&p), files);
+    assert_eq!(sha(&dir.join("k.pdf")), before);
+    // With -o, upstream's command: an edited copy that has the square.
+    std::fs::create_dir(dir.join("assets")).unwrap();
+    json_in(&p, &root, &["annotate", "add", "@k", "-p", "1", "--type", "square", "--box", "72,72,50,50", "-o", "refs/k/assets/k-edited.pdf"]);
+    let copy = json_in(&p, &root, &["annotations", "refs/k/assets/k-edited.pdf"]);
+    assert!(copy.to_string().contains("\"Square\""), "{copy}");
+    assert_eq!(sha(&dir.join("k.pdf")), before);
+}
+
+#[test]
+fn a_plain_pdf_is_annotated_as_upstream_does() {
+    let (p, root, _) = item("plain");
+    let plain = p.parent().unwrap().join("plain-annot.pdf");
+    pdf(&plain, &[PAGE1], false);
+    let before = sha(&plain);
+    let v = json_in(&p, &root, &["annotate", "add", plain.to_str().unwrap(), "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--in-place"]);
+    assert_eq!(v["schema"], "reader.write/1");
+    assert_ne!(sha(&plain), before);
+    let listed = json_in(&p, &root, &["annotations", plain.to_str().unwrap()]);
+    assert!(listed.to_string().contains("\"Highlight\""), "{listed}");
+    // Without an output option it says where to write, as before.
+    assert_eq!(err_in(&p, &root, &["annotate", "add", plain.to_str().unwrap(), "-p", "1", "--type", "note", "--at", "1,1"]).0["code"], "invalid_argument");
+}
+
+#[test]
+fn annotations_on_an_item_leave_out_links_unless_asked() {
+    let (p, root, dir) = item("links");
+    let linked = p.parent().unwrap().join("linked.pdf");
+    json_in(&p, &root, &["link", "add", dir.join("k.pdf").to_str().unwrap(), "-p", "1", "--box", "72,80,100,20", "--uri", "https://example.org", "-o", linked.to_str().unwrap()]);
+    std::fs::copy(&linked, dir.join("k.pdf")).unwrap();
+    let kinds = |v: Value| -> Vec<String> { v["annotations"].as_array().unwrap().iter().map(|a| a["kind"].as_str().unwrap().to_string()).collect() };
+    assert_eq!(kinds(json_in(&p, &root, &["annotations", "@k"])), ["Highlight"]);
+    assert_eq!(kinds(json_in(&p, &root, &["annotations", "@k", "--type", "Link"])), ["Link"]);
+    // A plain PDF lists them as before.
+    let plain = json_in(&p, &root, &["annotations", linked.to_str().unwrap()]);
+    assert!(plain.to_string().contains("\"Link\""), "{plain}");
+}
+
+#[test]
+fn an_item_folder_on_its_own_is_still_an_item_and_a_latex_folder_is_not() {
+    let (p, root) = project("annot-standalone");
+    let away = p.parent().unwrap().join("sent-to-a-colleague");
+    let item = away.join("k");
+    std::fs::create_dir_all(&item).unwrap();
+    std::fs::write(item.join("ref.bib"), "@misc{k,\n  title = {K},\n}\n").unwrap();
+    std::fs::write(item.join("metadata.toml"), "added = 2026-12-20T10:00:00Z\n").unwrap();
+    pdf(&item.join("k.pdf"), &[PAGE1], false);
+    let before = sha(&item.join("k.pdf"));
+    let path = item.join("k.pdf");
+    let path = path.to_str().unwrap();
+    assert_eq!(err_in(&away, &root, &["metadata", "set", path, "--title", "X", "--in-place"]).0["code"], "library_attachment");
+    let v = json_in(&away, &root, &["annotate", "add", path, "-p", "1", "--type", "underline", "--box", "92,101,84,14"]);
+    assert_eq!((v["key"].as_str(), v["annotation"]["quote"].as_str()), (Some("k"), Some("quick brown fox")));
+    assert_eq!(records(&item).len(), 1);
+    assert_eq!(sha(&item.join("k.pdf")), before);
+
+    // A LaTeX paper's folder: ref.bib beside the PDF, no metadata.toml, no project. A plain PDF.
+    let tex = p.parent().unwrap().join("annot-latex-paper");
+    std::fs::create_dir_all(&tex).unwrap();
+    std::fs::write(tex.join("ref.bib"), "@misc{k,\n  title = {K},\n}\n").unwrap();
+    pdf(&tex.join("paper.pdf"), &[PAGE1], false);
+    let paper = tex.join("paper.pdf");
+    let before = sha(&paper);
+    json_in(&tex, &root, &["metadata", "set", paper.to_str().unwrap(), "--title", "X", "--in-place"]);
+    json_in(&tex, &root, &["annotate", "add", paper.to_str().unwrap(), "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--in-place"]);
+    assert_ne!(sha(&paper), before);
+    assert!(!tex.join("annotation.jsonc").exists());
+}
+
+#[test]
+fn render_draws_an_items_annotations_unless_asked_not_to() {
+    let (p, root, _) = item("render");
+    json_in(&p, &root, &["annotate", "@k", "--quote", "brown fox"]);
+    json_in(&p, &root, &["annotate", "add", "@k", "-p", "2", "--type", "note", "--at", "300,100", "--text", "see"]);
+    let out = p.join("r-{page}.png");
+    let v = json_in(&p, &root, &["render", "@k", "--scale", "0.25", "-o", out.to_str().unwrap()]);
+    let n: Vec<u64> = v["outputs"].as_array().unwrap().iter().map(|o| o["library_annotations"].as_u64().unwrap()).collect();
+    assert_eq!(n, [1, 1]);
+    let v = json_in(&p, &root, &["render", "@k", "--scale", "0.25", "--no-library-annotations", "-o", out.to_str().unwrap()]);
+    assert!(v["outputs"][0].get("library_annotations").is_none(), "{v}");
+}

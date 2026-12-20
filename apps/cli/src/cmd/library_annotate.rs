@@ -72,23 +72,30 @@ fn match_doc(m: &QuoteMatch) -> MatchDoc {
 /// `reader.lib-annotate/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibAnnotateDoc {
-    schema: String,
-    key: String,
+    pub(crate) schema: String,
+    /// `add`, `edit`, `move` or `delete`: what was done to the item's annotation file.
+    pub(crate) action: &'static str,
+    pub(crate) key: String,
     /// The attachment annotated (its file name in the item folder).
-    file: String,
+    pub(crate) file: String,
     /// The annotation file.
-    annotation_file: String,
-    dry_run: bool,
+    pub(crate) annotation_file: String,
+    pub(crate) dry_run: bool,
     /// The annotation file was written.
-    written: bool,
-    /// The new annotation, as written (none when the quote didn't match exactly one place).
+    pub(crate) written: bool,
+    /// The annotation as written (as it was, for `delete`); none when a quote didn't match
+    /// exactly one place.
     #[serde(skip_serializing_if = "Option::is_none")]
-    annotation: Option<serde_json::Value>,
+    pub(crate) annotation: Option<serde_json::Value>,
     /// Its line in the file.
     #[serde(skip_serializing_if = "Option::is_none")]
-    line: Option<String>,
-    /// Every place the quote matched (one when it was added).
-    matches: Vec<MatchDoc>,
+    pub(crate) line: Option<String>,
+    /// The ids removed (`delete`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) deleted: Vec<String>,
+    /// Every place a quote matched (`--quote`: one when it was added).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) matches: Vec<MatchDoc>,
 }
 
 /// An annotation file value as JSON.
@@ -103,25 +110,21 @@ pub fn json_value(v: &Json) -> serde_json::Value {
     }
 }
 
-fn annotation_value(a: &Annotation) -> serde_json::Value {
+pub(crate) fn annotation_value(a: &Annotation) -> serde_json::Value {
     a.fields.iter().map(|(k, v)| (k.clone(), json_value(v))).collect::<serde_json::Map<_, _>>().into()
 }
 
 /// The item and attachment `arg` names: `@KEY[/FILE]`, or a path to a library attachment.
-fn item_ref(arg: &str) -> Result<ItemRef, Fail> {
-    if library_ref::parse(arg).is_some() {
-        return library_ref::lookup(arg);
-    }
-    let (dir, name) = library_ref::attachment_of(Path::new(arg)).ok_or_else(|| {
-        Fail::usage(format!("{arg} isn't a library item's attachment: annotate --quote writes to an item's annotation.jsonc")).hint(format!("name the item as @KEY; to mark a PDF outside the library, `{BIN} annotate add FILE --type highlight --quads ...`"))
-    })?;
-    let key = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let r = library_ref::lookup(&format!("@{key}/{name}"))?;
-    // The project found from the flags must be the one the path is in.
-    if r.item.dir.canonicalize().ok() != dir.canonicalize().ok() {
-        return Err(Fail::usage(format!("{arg} is in another project than the current one")).hint("run it from inside that project, or pass --project DIR"));
-    }
-    Ok(r)
+pub(crate) fn item_ref(arg: &str) -> Result<ItemRef, Fail> {
+    library_ref::item_ref(arg).unwrap_or_else(|| {
+        Err(Fail::usage(format!("{arg} isn't a library item's attachment: annotate --quote writes to an item's annotation.jsonc")).hint(format!("name the item as @KEY; to mark a PDF outside the library, `{BIN} annotate add FILE --type highlight --quads ...`")))
+    })
+}
+
+/// The annotation file as a person reads it: relative to the project, or where the item is.
+pub(crate) fn rel_file(r: &ItemRef) -> PathBuf {
+    let dir = &r.item.dir;
+    r.project.as_ref().and_then(|p| dir.strip_prefix(&p.root).ok()).unwrap_or(dir).join(ANNOTATION_FILE)
 }
 
 fn context_line(m: &QuoteMatch) -> String {
@@ -156,6 +159,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
     let found = quote::find(doc, quote_text, pages).map_err(Fail::usage)?;
     let mut d = LibAnnotateDoc {
         schema: schema("lib-annotate"),
+        action: "add",
         key: r.item.key.clone(),
         file: r.file.clone(),
         annotation_file: r.item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(),
@@ -163,6 +167,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         written: false,
         annotation: None,
         line: None,
+        deleted: Vec::new(),
         matches: found.iter().map(match_doc).collect(),
     };
     let where_ = a.page.map_or("in the document".to_string(), |p| format!("on page {p}"));
@@ -200,7 +205,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
     if g.json {
         return print_json(&d);
     }
-    let rel = r.item.dir.strip_prefix(&r.project.root).unwrap_or(&r.item.dir).join(ANNOTATION_FILE);
+    let rel = rel_file(&r);
     line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, done.annotation.id().unwrap_or(""), rel.display(), t.page, t.kind, t.quote))
 }
 
@@ -285,7 +290,9 @@ fn list(arg: &str, a: &crate::cmd::inspect::AnnotationsArgs, g: &Global) -> Resu
             if !a.types.is_empty() && !a.types.iter().any(|t| t.eq_ignore_ascii_case(&x.subtype)) {
                 continue;
             }
-            if a.markup_only && matches!(x.subtype.as_str(), "Widget" | "Popup" | "Link") {
+            // An item's listing is its marks: a paper's hundred links, its form fields and the
+            // popups that hold notes' text are left out unless --type names them.
+            if (a.markup_only || a.types.is_empty()) && matches!(x.subtype.as_str(), "Widget" | "Popup" | "Link") {
                 continue;
             }
             if matches!(x.subtype.as_str(), "Highlight" | "Underline" | "StrikeOut" | "Squiggly") {
