@@ -523,3 +523,21 @@ fn an_author_without_a_word_is_no_author() {
     let families = |i: usize| -> Vec<&str> { v["items"][i]["authors"].as_array().unwrap().iter().map(|a| a["family"].as_str().unwrap()).collect() };
     assert_eq!((families(0), families(1)), (vec![], vec!["Smith", "Doe"]), "{v}");
 }
+
+/// `\u` escapes in the annotation file. Four hex digits and nothing else: a sign was taken, so
+/// `"\u+041"` read as `A`. And a high surrogate pairs only with a low one: before another
+/// escape the two were merged into one wrong character, and the second was lost on rewriting.
+#[test]
+fn annotation_escapes_take_hex_digits_and_real_pairs_only() {
+    let (p, root) = project("escapes");
+    let file = |s: &str| format!("{{\n  \"version\": 1,\n  \"annotations\": [\n    {{\"id\": \"a\", \"file\": \"o.pdf\", \"page\": 1, \"comment\": \"{s}\"}}\n  ]\n}}\n");
+    let d = put(&p, "refs/pair", &[("ref.bib", &bib("pair", "")), ("annotation.jsonc", &file("\\ud83d\\u0041 \\ud83d\\ude00"))]);
+    ok_in(&p, &root, &["diag", "roundtrip", d.to_str().unwrap(), "--write"]);
+    let text = std::fs::read_to_string(d.join("annotation.jsonc")).unwrap();
+    assert!(text.contains("\"comment\": \"\u{fffd}A \u{1f600}\""), "{text}");
+
+    put(&p, "refs/sign", &[("ref.bib", &bib("sign", "")), ("annotation.jsonc", &file("\\u+041"))]);
+    let doc: serde_json::Value = serde_json::from_slice(&lib_in(&p, &root, &["check", "--json"]).stdout).unwrap();
+    let got: Vec<(&str, &str)> = doc["problems"].as_array().unwrap().iter().map(|p| (p["code"].as_str().unwrap(), p["path"].as_str().unwrap())).collect();
+    assert!(got.contains(&("unparseable", "refs/sign/annotation.jsonc")), "{doc}");
+}

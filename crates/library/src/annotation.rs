@@ -357,9 +357,16 @@ impl<'a> P<'a> {
                         b'u' => {
                             let mut code = self.hex4()?;
                             if (0xD800..0xDC00).contains(&code) && self.b[self.i..].starts_with(b"\\u") {
+                                let back = self.i;
                                 self.i += 2;
                                 let low = self.hex4()?;
-                                code = 0x10000 + ((code - 0xD800) << 10) + (low.wrapping_sub(0xDC00) & 0x3FF);
+                                if (0xDC00..0xE000).contains(&low) {
+                                    code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                                } else {
+                                    // Not its pair: the half alone reads as U+FFFD below, and the
+                                    // escape after it is read for itself.
+                                    self.i = back;
+                                }
                             }
                             out.push(char::from_u32(code).unwrap_or('\u{FFFD}'));
                         }
@@ -373,7 +380,8 @@ impl<'a> P<'a> {
     }
 
     fn hex4(&mut self) -> Result<u32, String> {
-        let h = self.s.get(self.i..self.i + 4).and_then(|h| u32::from_str_radix(h, 16).ok());
+        // Digits only: `from_str_radix` alone would take a sign (`+041`).
+        let h = self.s.get(self.i..self.i + 4).filter(|h| h.bytes().all(|b| b.is_ascii_hexdigit())).and_then(|h| u32::from_str_radix(h, 16).ok());
         match h {
             Some(v) => {
                 self.i += 4;
