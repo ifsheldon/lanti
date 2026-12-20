@@ -226,6 +226,20 @@ fn records(dir: &Path) -> Vec<Value> {
     s.lines().filter(|l| l.trim_start().starts_with("{\"id\"")).map(|l| serde_json::from_str(l.trim().trim_end_matches(',')).unwrap()).collect()
 }
 
+/// Writers at once each read, change and write the whole file: without the item folder's lock
+/// eight of them kept one record.
+#[test]
+fn concurrent_annotates_keep_every_record() {
+    let (p, root, dir) = item("concurrent");
+    let children: Vec<_> = (0..8)
+        .map(|_| Command::new(crate::common::bin()).args(["annotate", "@k", "--quote", "quick brown fox", "--json"]).current_dir(&p).env("RUNE_DIRS_ROOT", &root).stdout(std::process::Stdio::null()).spawn().unwrap())
+        .collect();
+    for mut c in children {
+        assert!(c.wait().unwrap().success());
+    }
+    assert_eq!(records(&dir).len(), 8);
+}
+
 #[test]
 fn annotate_add_on_an_item_goes_to_its_annotation_file() {
     let (p, root, dir) = item("add");

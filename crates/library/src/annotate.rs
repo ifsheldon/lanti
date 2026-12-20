@@ -8,7 +8,7 @@
 //! module only knows the file.
 
 use crate::annotation::{Annotation, AnnotationFile, Json};
-use crate::item::{ANNOTATION_FILE, write_annotations};
+use crate::item::ANNOTATION_FILE;
 use crate::{Error, Result};
 use std::path::Path;
 
@@ -154,6 +154,83 @@ pub fn read(item_dir: &Path) -> Result<AnnotationFile> {
     Ok(crate::item::read_annotations(item_dir)?.unwrap_or_default())
 }
 
+/// Whether every number in `v` is one JSON can write: [`num`] and [`Json::num`] make `NaN` or
+/// `inf` from a non-finite `f64`, and a file holding one wouldn't parse again.
+fn numbers_ok(v: &Json) -> bool {
+    match v {
+        // JSON's number characters, not `is_finite`: a file may hold `1e999` as written, and
+        // it must stay writable.
+        Json::Num(n) => n.starts_with(|c: char| c == '-' || c.is_ascii_digit()) && n.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'-' | b'+' | b'.' | b'e' | b'E')),
+        Json::Arr(a) => a.iter().all(numbers_ok),
+        Json::Obj(o) => o.iter().all(|(_, v)| numbers_ok(v)),
+        _ => true,
+    }
+}
+
+/// Refuse an annotation with a number that isn't finite, before anything is written.
+pub fn check_numbers(a: &Annotation) -> Result<()> {
+    match a.fields.iter().find(|(_, v)| !numbers_ok(v)) {
+        Some((k, _)) => Err(Error::new("invalid_argument", format!("{k}: a number isn't finite (NaN or infinity)"))),
+        None => Ok(()),
+    }
+}
+
+/// An exclusive lock on the item folder for as long as it is held: two writers (two commands,
+/// the app and a command) each read, change and write the whole annotation file, and without it
+/// the second write drops the first one's change (eight `annotate` at once kept one record).
+///
+/// The lock is on the folder itself, opened as a directory: the file is replaced by a rename on
+/// every write, so a lock on it would be on a file no longer there, and a lock file would be a
+/// new file in the person's item folder. `flock` on a directory works on Linux and macOS. Windows
+/// can't open a folder this way (it needs a flag std doesn't set), and a file system without
+/// locks (some network ones) refuses the lock: then the write goes ahead unlocked, as before,
+/// rather than making annotating impossible. Advisory: it orders this crate's writers, not an
+/// editor saving the file by hand.
+struct DirLock(Option<std::fs::File>);
+
+impl DirLock {
+    fn take(dir: &Path) -> DirLock {
+        let f = std::fs::File::open(dir).ok().filter(|f| f.lock().is_ok());
+        DirLock(f)
+    }
+}
+
+impl Drop for DirLock {
+    fn drop(&mut self) {
+        if let Some(f) = &self.0 {
+            let _ = f.unlock();
+        }
+    }
+}
+
+/// Read the item's annotation file under the folder's lock ([`DirLock`]), let `f` change it,
+/// and write it back when it changed (and `write` is set; a dry run reads under the lock and
+/// writes nothing), all before the lock is let go: the one way this crate changes the file, so
+/// that concurrent writers each see the others' changes. Blocks while another writer holds the
+/// lock (a write takes milliseconds). Nothing is written when `f` fails or leaves a number
+/// that isn't finite.
+pub fn locked<T>(item_dir: &Path, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
+    with_file(item_dir, true, f)
+}
+
+fn with_file<T>(item_dir: &Path, write: bool, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
+    let _lock = DirLock::take(item_dir);
+    let existing = crate::item::read_annotations(item_dir)?;
+    let before = existing.as_ref().map(AnnotationFile::to_string);
+    let mut file = existing.unwrap_or_default();
+    let out = f(&mut file)?;
+    for a in &file.annotations {
+        check_numbers(a)?;
+    }
+    if write {
+        let after = file.to_string();
+        if before.as_deref() != Some(after.as_str()) {
+            crate::fsio::write_atomic(&item_dir.join(ANNOTATION_FILE), after.as_bytes())?;
+        }
+    }
+    Ok(out)
+}
+
 /// What an edit did: the annotation as it now is (or was, when removed) and the line it is
 /// written as.
 #[derive(Clone, Debug)]
@@ -165,14 +242,12 @@ pub struct Done {
 /// Add `a` to the item's annotation file under a new id; with `dry_run` nothing is written.
 pub fn add(item_dir: &Path, a: &TextAnnotation, dry_run: bool) -> Result<Done> {
     a.check()?;
-    let mut file = read(item_dir)?;
-    let annotation = a.to_annotation(&new_id(&file, id_seed()));
-    let line = annotation.line();
-    file.insert(annotation.clone());
-    if !dry_run {
-        write_annotations(item_dir, &file)?;
-    }
-    Ok(Done { annotation, line })
+    with_file(item_dir, !dry_run, |file| {
+        let annotation = a.to_annotation(&new_id(file, id_seed()));
+        let line = annotation.line();
+        file.insert(annotation.clone());
+        Ok(Done { annotation, line })
+    })
 }
 
 fn no_such(id: &str) -> Error {
@@ -181,12 +256,27 @@ fn no_such(id: &str) -> Error {
 
 /// Remove the annotation `id`, with the comment lines above it.
 pub fn remove(item_dir: &Path, id: &str, dry_run: bool) -> Result<Done> {
-    let mut file = read(item_dir)?;
-    let annotation = file.remove(id).ok_or_else(|| no_such(id))?;
-    if !dry_run {
-        write_annotations(item_dir, &file)?;
-    }
-    Ok(Done { line: annotation.line(), annotation })
+    with_file(item_dir, !dry_run, |file| {
+        let annotation = file.remove(id).ok_or_else(|| no_such(id))?;
+        Ok(Done { line: annotation.line(), annotation })
+    })
+}
+
+/// Remove every annotation in `ids` (one given twice counts once) in one read and one write:
+/// when one isn't in the file, an error and nothing written. In the order given.
+pub fn remove_many(item_dir: &Path, ids: &[&str], dry_run: bool) -> Result<Vec<Done>> {
+    with_file(item_dir, !dry_run, |file| {
+        let mut seen: Vec<&str> = Vec::new();
+        for id in ids {
+            if file.get(id).is_none() {
+                return Err(no_such(id));
+            }
+            if !seen.contains(id) {
+                seen.push(id);
+            }
+        }
+        Ok(seen.into_iter().filter_map(|id| file.remove(id)).map(|annotation| Done { line: annotation.line(), annotation }).collect())
+    })
 }
 
 /// A change to an annotation: each `Some` replaces that field; `comment: Some(None)` removes it.
@@ -203,22 +293,19 @@ pub fn edit(item_dir: &Path, id: &str, change: &Change, now: &str, dry_run: bool
     {
         return Err(Error::new("invalid_argument", format!("colour {c:?} isn't one of {}", COLORS.join(", "))));
     }
-    let mut file = read(item_dir)?;
-    let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
-    if let Some(c) = &change.color {
-        a.set("color", Json::Str(c.clone()));
-    }
-    match &change.comment {
-        Some(Some(c)) => a.set("comment", Json::Str(c.clone())),
-        Some(None) => a.fields.retain(|(k, _)| k != "comment"),
-        None => {}
-    }
-    a.set("modified", Json::Str(now.to_string()));
-    let annotation = a.clone();
-    if !dry_run {
-        write_annotations(item_dir, &file)?;
-    }
-    Ok(Done { line: annotation.line(), annotation })
+    with_file(item_dir, !dry_run, |file| {
+        let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
+        if let Some(c) = &change.color {
+            a.set("color", Json::Str(c.clone()));
+        }
+        match &change.comment {
+            Some(Some(c)) => a.set("comment", Json::Str(c.clone())),
+            Some(None) => a.fields.retain(|(k, _)| k != "comment"),
+            None => {}
+        }
+        a.set("modified", Json::Str(now.to_string()));
+        Ok(Done { line: a.line(), annotation: a.clone() })
+    })
 }
 
 /// Add `a` (any kind, its place set by the caller) under a new id, which the result's
@@ -229,14 +316,13 @@ pub fn insert(item_dir: &Path, a: Annotation) -> Result<Done> {
 
 /// [`insert`], writing nothing with `dry_run` (the command line's `annotate add` on an item).
 pub fn insert_record(item_dir: &Path, mut a: Annotation, dry_run: bool) -> Result<Done> {
-    let mut file = read(item_dir)?;
-    a.set("id", Json::Str(new_id(&file, id_seed())));
-    let line = a.line();
-    file.insert(a.clone());
-    if !dry_run {
-        write_annotations(item_dir, &file)?;
-    }
-    Ok(Done { annotation: a, line })
+    check_numbers(&a)?;
+    with_file(item_dir, !dry_run, |file| {
+        a.set("id", Json::Str(new_id(file, id_seed())));
+        let line = a.line();
+        file.insert(a.clone());
+        Ok(Done { annotation: a, line })
+    })
 }
 
 /// The annotation `id` as the file has it now.
@@ -247,38 +333,34 @@ pub fn get(item_dir: &Path, id: &str) -> Result<Annotation> {
 /// Make the annotation `id` `a` (its place, colour, comment...), setting `modified` to `now`;
 /// with `dry_run` nothing is written. What `annotate edit` and `annotate move` on an item do.
 pub fn replace(item_dir: &Path, id: &str, a: &Annotation, now: &str, dry_run: bool) -> Result<Done> {
-    let mut file = read(item_dir)?;
-    let x = file.get_mut(id).ok_or_else(|| no_such(id))?;
-    x.fields = a.fields.clone();
-    x.set("modified", Json::Str(now.to_string()));
-    let annotation = x.clone();
-    if !dry_run {
-        write_annotations(item_dir, &file)?;
-    }
-    Ok(Done { line: annotation.line(), annotation })
+    with_file(item_dir, !dry_run, |file| {
+        let x = file.get_mut(id).ok_or_else(|| no_such(id))?;
+        x.fields = a.fields.clone();
+        x.set("modified", Json::Str(now.to_string()));
+        Ok(Done { line: x.line(), annotation: x.clone() })
+    })
 }
 
 /// Change the annotation `id` with `f`, setting `modified` to `now` (UTC).
 pub fn modify(item_dir: &Path, id: &str, now: &str, f: impl FnOnce(&mut Annotation)) -> Result<Done> {
-    let mut file = read(item_dir)?;
-    let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
-    f(a);
-    a.set("modified", Json::Str(now.to_string()));
-    let annotation = a.clone();
-    write_annotations(item_dir, &file)?;
-    Ok(Done { line: annotation.line(), annotation })
+    locked(item_dir, |file| {
+        let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
+        f(a);
+        a.set("modified", Json::Str(now.to_string()));
+        Ok(Done { line: a.line(), annotation: a.clone() })
+    })
 }
 
 /// Make the annotation `id` exactly `a` (its comments too), or remove it with `None`: an undo
 /// putting back what an edit replaced. Nothing is written when it already is.
 pub fn put(item_dir: &Path, id: &str, a: Option<&Annotation>) -> Result<()> {
-    let mut file = read(item_dir)?;
-    if file.get(id) == a {
-        return Ok(());
-    }
-    file.remove(id);
-    if let Some(a) = a {
-        file.insert(a.clone());
-    }
-    write_annotations(item_dir, &file)
+    locked(item_dir, |file| {
+        if file.get(id) != a {
+            file.remove(id);
+            if let Some(a) = a {
+                file.insert(a.clone());
+            }
+        }
+        Ok(())
+    })
 }
