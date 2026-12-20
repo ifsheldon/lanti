@@ -25,7 +25,7 @@ pub fn search(l: &mut Lookup, isbn: &str) -> Option<Item> {
 /// `doGet`), so a server error is an answer without records here too.
 fn loc(l: &mut Lookup, isbn: &str) -> Option<Item> {
     let body = l.get_any_status(&format!("https://lx2.loc.gov/sru/lcdb?operation=searchRetrieve&version=1.1&query=bath.ISBN=^{isbn}&maximumRecords=1"), "application/xml")?;
-    let mut item = records(l, "the Library of Congress", &body).first()?.translate();
+    let mut item = records(l, "the Library of Congress", &body).first()?.translate().ok()?;
     item.base_done();
     item.search_done();
     Some(item)
@@ -40,7 +40,7 @@ fn k10plus(l: &mut Lookup, isbn: &str) -> Option<Item> {
     static PLACE_TAIL: OnceLock<Regex> = OnceLock::new();
     let place_tail = crate::pattern::re(&PLACE_TAIL, r"\[?u\.[\s\u{a0}]?a\.\]?\s*$");
     for record in records(l, "K10plus", &body) {
-        let mut item = record.translate();
+        let Ok(mut item) = record.translate() else { continue };
         item.base_done();
         let has = item.get("ISBN").unwrap_or_default().split(' ').filter_map(|i| clean_isbn(i, false)).any(|i| to_isbn13(&i) == want);
         if !has {
