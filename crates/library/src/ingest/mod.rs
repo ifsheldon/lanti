@@ -290,7 +290,7 @@ fn net_failed(e: NetError) -> AddError {
 static TEMP: AtomicU64 = AtomicU64::new(0);
 
 /// A hidden name in `dir` no one else uses: a scan never takes it for an item or a file.
-fn temp_in(dir: &Path, what: &str) -> PathBuf {
+pub(crate) fn temp_in(dir: &Path, what: &str) -> PathBuf {
     dir.join(format!(".{what}-{}-{}.tmp", std::process::id(), TEMP.fetch_add(1, Ordering::Relaxed)))
 }
 
@@ -304,7 +304,7 @@ fn reserve(path: &Path) -> std::io::Result<()> {
 /// Refuse a path under `dir` (`/`-separated, already relative and without `..`) that passes
 /// through a symlink: a shared project can carry one (`assets -> /elsewhere`), and the folders
 /// made, the temporary file and the rename would all follow it out of the project.
-fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
+pub(crate) fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
     let mut p = dir.to_path_buf();
     for part in rel.split('/') {
         p.push(part);
@@ -320,7 +320,7 @@ fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
 
 /// Remove a file or folder: what a [`DropGuard`] over a staging folder or a temporary file runs
 /// on every way out of an add, unless the add kept it (`DropGuard::dismiss`).
-fn remove_path(p: PathBuf) {
+pub(crate) fn remove_path(p: PathBuf) {
     // Undoing an add that failed, whose error is what's reported. What a failure here leaves is
     // a staging folder or a partial file the next add of the same paper replaces; this crate
     // has no log to put it in.

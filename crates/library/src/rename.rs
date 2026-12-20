@@ -11,7 +11,7 @@
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
 use crate::scan::Library;
 use crate::{Error, Result, fsio, key};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
 pub struct RenamePlan {
@@ -42,6 +42,46 @@ fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
     (rest.starts_with('.') || version().is_some()).then(|| format!("{new}{rest}"))
 }
 
+/// Files to rename (old name, new name) and to rewrite (name, new text).
+pub(crate) type Rewrites = (Vec<(String, String)>, Vec<(String, String)>);
+
+/// For the item folder `dir` to go from the key `old` to `new`: the files in it to rename (old
+/// name, new name) and to rewrite (name, new text): `ref.bib`'s key, `lock.toml`'s names and the
+/// annotations' `file`, read now. A rename, and a copy or move that takes a suffix in another
+/// project (`transfer`), both work from it.
+pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
+    let case_only = key::same(old, new);
+    // Read again: the files as they are now, not as the scan saw them.
+    let fix_first = |e: Error| Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e };
+    let (src, entry) = crate::item::read_bib(dir).map_err(fix_first)?;
+    let bib = entry.replace_key_in(&src, new).ok_or_else(|| Error::new("unparseable", "its key couldn't be found in it to replace").at(dir.join(BIB_FILE)))?;
+    let mut writes = vec![(BIB_FILE.to_string(), bib)];
+    let mut moves = Vec::new();
+    let rd = std::fs::read_dir(dir).map_err(|e| Error::io(dir, e))?;
+    let mut names: Vec<String> = rd.flatten().filter(|e| e.file_type().is_ok_and(|t| !t.is_dir())).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    for n in &names {
+        if let Some(r) = renamed(n, old, new) {
+            if !case_only && names.contains(&r) {
+                return Err(Error::new("key_exists", format!("{r} exists beside {n}")).at(dir.join(&r)));
+            }
+            moves.push((n.clone(), r));
+        }
+    }
+    if dir.join(LOCK_FILE).is_file() {
+        let mut l = crate::item::read_lock(dir).map_err(fix_first)?;
+        if l.rename(|n| renamed(n, old, new)) > 0 {
+            writes.push((LOCK_FILE.to_string(), l.to_string()));
+        }
+    }
+    if let Some(mut a) = crate::item::read_annotations(dir).map_err(fix_first)?
+        && a.rename_file(|n| renamed(n, old, new)) > 0
+    {
+        writes.push((ANNOTATION_FILE.to_string(), a.to_string()));
+    }
+    Ok((moves, writes))
+}
+
 pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     let item = lib.get(old).ok_or_else(|| Error::new("no_such_item", format!("no item {old} in the project")))?;
     // The key as the item spells it, whatever case it was asked for in: the files are named by it.
@@ -64,35 +104,9 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     if !case_only && to.exists() {
         return Err(Error::new("key_exists", format!("{} exists", to.display())).at(&to));
     }
-    // Read again: the files as they are now, not as the scan saw them.
-    let fix_first = |e: Error| Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e };
-    let (src, entry) = item.read_bib().map_err(fix_first)?;
-    let bib = entry.replace_key_in(&src, new).ok_or_else(|| Error::new("unparseable", "its key couldn't be found in it to replace").at(item.dir.join(BIB_FILE)))?;
-    let mut writes = vec![(BIB_FILE.to_string(), bib)];
-    let mut moves = Vec::new();
-    let rd = std::fs::read_dir(&item.dir).map_err(|e| Error::io(&item.dir, e))?;
-    let mut names: Vec<String> = rd.flatten().filter(|e| e.file_type().is_ok_and(|t| !t.is_dir())).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-    names.sort();
-    for n in &names {
-        if let Some(r) = renamed(n, old, new) {
-            if !case_only && names.contains(&r) {
-                return Err(Error::new("key_exists", format!("{r} exists beside {n}")).at(item.dir.join(&r)));
-            }
-            moves.push((n.clone(), r));
-        }
-    }
-    if item.dir.join(LOCK_FILE).is_file() {
-        let mut l = item.read_lock().map_err(fix_first)?;
-        if l.rename(|n| renamed(n, old, new)) > 0 {
-            writes.push((LOCK_FILE.to_string(), l.to_string()));
-        }
-    }
-    if let Some(mut a) = item.read_annotations().map_err(fix_first)?
-        && a.rename_file(|n| renamed(n, old, new)) > 0
-    {
-        writes.push((ANNOTATION_FILE.to_string(), a.to_string()));
-    }
+    let (moves, mut writes) = rewrites(&item.dir, old, new)?;
     if item.has_metadata {
+        let fix_first = |e: Error| Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e };
         let mut m = item.read_metadata().map_err(fix_first)?;
         if m.provisional_key() {
             m.set_provisional_key(false);

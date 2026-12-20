@@ -39,6 +39,7 @@ pub mod rename;
 pub mod scan;
 pub mod search;
 pub mod time;
+pub mod transfer;
 
 // The reference formats' crate: BibTeX's parser and writer, its LaTeX and its names, as this
 // crate's own modules have always been reached.
