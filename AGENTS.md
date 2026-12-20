@@ -10,6 +10,8 @@ The design lives in `docs/lanti/`, written in Chinese:
   library behaves; code that disagrees with it is a bug in one of the two.
 - `plan.md`: directions, the reasons behind the principles, open questions, deferred work.
 - `design.md`: colour, type, spacing, layout.
+- `rust.md`: how the library's Rust is written, and its non-default lints. Read it before writing
+  Rust for the library.
 
 When something is decided, write it into `specs.md`. When something is deliberately left for
 later, add a line to `plan.md`'s deferred section and remove it when it's done.
