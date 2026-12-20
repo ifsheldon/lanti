@@ -155,6 +155,30 @@ impl ReadingStatus {
     }
 }
 
+/// The reading status an item shows (spec 8), by its main attachment: `kept`, the store's row
+/// for that attachment's hash, decides when there is one (opened here, or marked by hand).
+/// Without one the attachment was never opened here, or was in the project before the store first
+/// saw it (`first_seen`, Unix seconds: a library brought from another machine, or built with the
+/// command line), and only the first is unread: unread only when the item's `added` (Unix
+/// seconds) is later than `first_seen`.
+///
+/// The same second counts as before: `added` and `first_seen` are both whole seconds, and an item
+/// there when the project was first seen can share that second with it (a script adding items,
+/// then opening the app), while one added afterwards comes after the project is on screen and the
+/// person has pasted, dropped or waited for a lookup, so a second later at least. No `added` (or
+/// one with no offset, so no known instant): read, as a library brought in.
+///
+/// A project the store has never seen would get a first-seen time of now or later
+/// ([`Store::first_seen`]), after every item already in it: pass `i64::MAX` to ask about one
+/// without recording it.
+pub fn reading_status(kept: Option<ReadingStatus>, added: Option<i64>, first_seen: i64) -> ReadingStatus {
+    match kept {
+        Some(s) => s,
+        None if added.is_some_and(|a| a > first_seen) => ReadingStatus::Unread,
+        None => ReadingStatus::Read,
+    }
+}
+
 /// What the store knows of one attachment. Fields never set are `None` (status: `Unread`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AttachmentState {
@@ -420,6 +444,12 @@ impl Store {
     /// added after it are unread. Kept here and not beside the project list (a text file) for
     /// what losing it costs: a lost store sees every project for the first time again, so nothing
     /// is unread, which loses only convenience, as everything here may (spec 8).
+    /// When this store first saw the project, without recording it if it never has (`None`).
+    pub fn seen_at(&self, project: &Path) -> Result<Option<i64>> {
+        let p = project_key(project);
+        Ok(self.db.row("SELECT first_seen FROM project WHERE path = ?1", vec![p.as_str().into()])?.and_then(|r| r.first().and_then(Val::int)))
+    }
+
     pub fn first_seen(&self, project: &Path, latest: i64) -> Result<i64> {
         let p = project_key(project);
         self.db.tx(|db| {

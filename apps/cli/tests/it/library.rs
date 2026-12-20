@@ -481,3 +481,32 @@ fn a_key_two_folders_hold_is_refused_not_picked() {
     assert_eq!((e["error"]["code"].as_str(), o.status.code()), (Some("duplicate_key"), Some(4)), "{e}");
     assert!(e["error"]["message"].as_str().unwrap().contains("refs/a/k") && e["error"]["message"].as_str().unwrap().contains("refs/b/K"), "{e}");
 }
+
+/// `lib list`'s reading status is the app's (spec 8): absent without the state store, and
+/// `--unread` then refused; with it, a stored row decides, else unread only for an item added
+/// after the store first saw the project.
+#[test]
+fn list_reports_the_reading_status_and_filters_unread() {
+    let (p, root) = dirs("status");
+    std::fs::create_dir_all(&p).unwrap();
+    ok_in(&p, &root, &["init"]);
+    let hash = |n: char| format!("{}{n}", &HELLO_HASH[..HELLO_HASH.len() - 1]);
+    for (key, added, h) in [("old", "2000-01-01T00:00:00Z", '1'), ("new", "2999-01-01T00:00:00Z", '2'), ("opened", "2000-01-01T00:00:00Z", '3')] {
+        let d = p.join("refs").join(key);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("ref.bib"), format!("@misc{{{key},\n  title = {{T}},\n}}\n")).unwrap();
+        std::fs::write(d.join("metadata.toml"), format!("added = {added}\n")).unwrap();
+        std::fs::write(d.join("lock.toml"), format!("[[file]]\nname = \"{key}.pdf\"\nhash = \"{}\"\n", hash(h))).unwrap();
+        std::fs::write(d.join(format!("{key}.pdf")), "hello").unwrap();
+    }
+    let status = |v: &serde_json::Value| -> Vec<(String, Option<String>)> { v["items"].as_array().unwrap().iter().map(|i| (i["key"].as_str().unwrap().to_string(), i["status"].as_str().map(str::to_string))).collect() };
+    // No store yet: listed without a status; --unread says why it can't.
+    assert!(status(&json_in(&p, &root, &["list"])).iter().all(|(_, s)| s.is_none()));
+    assert_eq!(err_in(&p, &root, &["list", "--unread"]), ("io".to_string(), 3));
+    // The store sees the project now (as the app's first look does); one attachment was opened.
+    ok_in(&p, &root, &["state", "seen"]);
+    ok_in(&p, &root, &["state", "status", &hash('3'), "reading"]);
+    let s = |k: &str, v: &str| (k.to_string(), Some(v.to_string()));
+    assert_eq!(status(&json_in(&p, &root, &["list"])), vec![s("new", "unread"), s("old", "read"), s("opened", "reading")]);
+    assert_eq!(status(&json_in(&p, &root, &["list", "--unread"])), vec![s("new", "unread")]);
+}

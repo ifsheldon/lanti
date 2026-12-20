@@ -99,6 +99,9 @@ pub struct ListArgs {
     /// Only items from this year or range: 2017, 2015-2018, 2015-, -2018.
     #[arg(long, value_name = "YEARS", allow_hyphen_values = true)]
     pub year: Option<String>,
+    /// Only items the app shows as unread (by the app's state store; an error without one).
+    #[arg(long)]
+    pub unread: bool,
 }
 
 #[derive(Args, Debug)]
@@ -284,6 +287,11 @@ pub struct ItemSummary {
     /// Ingest left it to be completed (metadata.toml's `incomplete`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     incomplete: bool,
+    /// `lib list` only: the reading status the app shows, by the main attachment (`read`,
+    /// `unread`, `reading`). Absent without the app's state store, and for an item whose main
+    /// attachment lock.toml doesn't hash (the app shows none either).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    status: Option<&'static str>,
     /// Attachments on disk.
     attachments: usize,
     annotations: usize,
@@ -307,6 +315,7 @@ fn summary(i: &Item) -> ItemSummary {
         tags: i.tags.clone(),
         added: i.added.clone(),
         incomplete: i.incomplete,
+        status: None,
         attachments: i.attachments().iter().filter(|a| a.on_disk).count(),
         annotations: i.annotation_count,
         unreadable: i.errors.iter().map(|e| e.file.clone()).collect(),
@@ -455,9 +464,18 @@ fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let filter = Filter { collection: a.collection.clone(), tags: a.tags.clone(), author: a.author.clone(), years };
     let p = project(at)?;
     let lib = scan::scan(&p);
-    let items: Vec<&Item> = lib.items.iter().filter(|i| filter.matches(i)).collect();
+    // The reading status, when the app's state store is there: wanted by --unread, else only
+    // reported (without it the items list all the same).
+    let statuses = match crate::library_state::Statuses::read(&p.root) {
+        Ok(s) => Some(s),
+        Err(e) if a.unread => return Err(e.hint("--unread needs the reading status the app keeps; without --unread the items list without it")),
+        Err(_) => None,
+    };
+    let status = |i: &Item| statuses.as_ref().and_then(|s| s.of(i));
+    let items: Vec<&Item> = lib.items.iter().filter(|i| filter.matches(i) && (!a.unread || status(i) == Some(reader_state::ReadingStatus::Unread))).collect();
     if g.json {
-        return print_json(&LibListDoc { schema: schema("lib-list"), project: project_doc(&p), count: items.len(), items: items.iter().map(|i| summary(i)).collect() });
+        let summaries = items.iter().map(|i| ItemSummary { status: status(i).map(reader_state::ReadingStatus::as_str), ..summary(i) }).collect();
+        return print_json(&LibListDoc { schema: schema("lib-list"), project: project_doc(&p), count: items.len(), items: summaries });
     }
     let width = items.iter().map(|i| i.key.len()).max().unwrap_or(0);
     let mut out = String::new();

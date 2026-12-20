@@ -164,14 +164,29 @@ impl Remember {
 }
 
 /// The status of an attachment the store has no row for, its item added at `added` (Unix seconds)
-/// to a project the store first saw at `seen`: unread only when added after it. The same second
-/// counts as before: `added` and `seen` are both whole seconds, and an item there when the project
-/// was first seen can share that second with it (a script adding items, then opening the app),
-/// while one added here comes after the project is on screen and the person has pasted, dropped or
-/// waited for a lookup, so a second later at least. No `added` (or one with no offset, so no known
-/// instant): read, as a library brought in.
+/// to a project the store first saw at `seen`: the store's rule (`reader_state::reading_status`).
+/// Only asked once the store is there, so never on the web, which has none.
 fn unkept(seen: i64, added: Option<i64>) -> Status {
-    if added.is_some_and(|a| a > seen) { Status::Unread } else { Status::Read }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Status::from_store(reader_state::reading_status(None, added, seen))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (seen, added);
+        Status::Read
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Status {
+    fn from_store(s: reader_state::ReadingStatus) -> Status {
+        match s {
+            reader_state::ReadingStatus::Unread => Status::Unread,
+            reader_state::ReadingStatus::Reading => Status::Reading,
+            reader_state::ReadingStatus::Read => Status::Read,
+        }
+    }
 }
 
 /// The store's thread: open it, hand the UI every attachment's row, then write what it's sent.
@@ -218,11 +233,7 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
     let kept = all
         .into_iter()
         .map(|a| {
-            let st = match a.status {
-                ReadingStatus::Unread => Status::Unread,
-                ReadingStatus::Reading => Status::Reading,
-                ReadingStatus::Read => Status::Read,
-            };
+            let st = Status::from_store(a.status);
             (a.hash, Kept { place: a.position.map(|p| (p.page, p.offset)), zoom: a.zoom.map(|z| (Fit::parse(z.fit.as_str()), z.factor)), status: st })
         })
         .collect::<Vec<_>>();

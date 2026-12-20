@@ -11,9 +11,11 @@
 //! doesn't replace a file the app may have open. A dry run writes nothing, here as in the project.
 
 use crate::brand;
-use crate::out::note;
-use reader_state::Store;
+use crate::out::{Fail, note};
+use reader_library::Item;
+use reader_state::{ReadingStatus, Store};
 use std::cell::OnceCell;
+use std::collections::HashMap;
 use std::path::Path;
 
 /// The store, opened when first needed.
@@ -48,5 +50,40 @@ impl Remember {
     /// The item's key changed: its row follows.
     pub fn renamed(&self, project: &Path, old: &str, new: &str) {
         self.keep("a renamed key", |s| s.rename_item(project, old, new).map(drop));
+    }
+}
+
+/// Each item's reading status as the app shows it (spec 8), for `lib list`: the store's rows read
+/// once, and its rule (`reader_state::reading_status`) applied per item.
+pub struct Statuses {
+    kept: HashMap<String, ReadingStatus>,
+    /// When the store first saw the project; `i64::MAX` when it never has, so every item already
+    /// there counts as read, as it will when the app first opens it (nothing is recorded here).
+    seen: i64,
+}
+
+impl Statuses {
+    /// Read from the store at the app's path, for the project at `root`. Errors say why there is
+    /// none: no state folder, no store yet (the app hasn't run here), or the store's own error
+    /// (`locked`, `corrupt`, `newer_schema`). A missing store isn't made.
+    pub fn read(root: &Path) -> Result<Statuses, Fail> {
+        let fail = |e: reader_state::Error| Fail::new(e.code, crate::cmd::library::exit_for(e.code), format!("the app's state store can't be used ({}): {e}", e.code));
+        let path = reader_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::new("io", 3, "no home folder to find the app's state store in"))?;
+        if !path.is_file() {
+            return Err(Fail::new("io", 3, format!("the app's state store isn't there ({}): reading status is kept there once the app has run", path.display())));
+        }
+        let store = Store::open(&path).map_err(fail)?;
+        let kept = store.attachments().map_err(fail)?.into_iter().map(|a| (a.hash, a.status)).collect();
+        let seen = store.seen_at(root).map_err(fail)?.unwrap_or(i64::MAX);
+        Ok(Statuses { kept, seen })
+    }
+
+    /// The item's status, by its main attachment's hash in `lock.toml`; `None` when it has none
+    /// (no PDF, or one `lock.toml` doesn't hash), as the app then shows none.
+    pub fn of(&self, item: &Item) -> Option<ReadingStatus> {
+        let main = item.main_attachment()?;
+        let hash = item.lock.iter().find(|e| e.name == main)?.hash.as_deref()?;
+        let added = item.added.as_deref().and_then(reader_library::time::parse_utc);
+        Some(reader_state::reading_status(self.kept.get(hash).copied(), added, self.seen))
     }
 }
