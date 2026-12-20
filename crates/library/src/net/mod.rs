@@ -13,8 +13,6 @@ pub mod lookup;
 pub mod zotero;
 
 #[cfg(feature = "net")]
-pub mod backend;
-#[cfg(feature = "net")]
 pub mod http;
 
 use crate::bibtex::Entry;

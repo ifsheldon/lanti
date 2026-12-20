@@ -1,6 +1,6 @@
 //! `lib add` and `lib fetch` end to end (spec 16): a temporary project, the real binary, and the
 //! network replaced by the fake (`READER_NET_FAKE`): canned replies written inline into a folder,
-//! and the fake's log of what was asked. No network, no backend process, no waiting.
+//! and the fake's log of what was asked. No network, no waiting.
 
 use super::library::{project, put, snapshot};
 use lopdf::{Document, Object, Stream, dictionary};
@@ -136,7 +136,7 @@ fn add_a_pdf_recognised_and_resolved() {
     // The PDF copied byte for byte; the original where it was, unchanged.
     assert_eq!(std::fs::read(e.p.join(dir).join("vaswani2017attention.pdf")).unwrap(), original);
     assert_eq!(std::fs::read(&src).unwrap(), original);
-    // ref.bib in the canonical form under the folder's name (the backend's key dropped), the
+    // ref.bib in the canonical form under the folder's name (the resolver's key dropped), the
     // recogniser's language filling what the source lacked.
     assert_eq!(
         e.read(&format!("{dir}/ref.bib")),
