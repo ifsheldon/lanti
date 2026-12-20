@@ -10,12 +10,144 @@
 - 升版本时要重新过一遍的东西：
   - `cargo clippy --workspace --release --all-targets -- -D warnings`。新版 clippy 会多报，上游的代码也会被报到。上游的代码里只在被报的那一个函数上加一条 `#[allow]` 和一句原因，不改写它；我们自己的代码照改。
   - 全部测试。Cargo 可能改构建目录的布局（1.100 改过一次），测试里找命令行可执行文件的办法不能依赖它在第几层目录。
-  - 第 13.1 节的几个速度数字。
+  - `specs.md` 13.1 的几个速度数字。
+  - 新旧两版 clippy 各跑一次 `clippy-driver -W help`，比较每条 lint 的默认级别。clippy 会把默认开的 lint 挪进 pedantic 或 nursery，挪走以后它就不再报了，升级时没有任何提示（见“非默认 lint”里的 `overly_complex_bool_expr` 和 `search_is_some`）。
+  - 发布说明里的“Compatibility Notes”，对照下一节“这几版改了的行为”逐条看。
+- 钉版本时取那个小版本的最后一个补丁版。1.96.1、1.97.1、1.98.1、1.99.1 修的都是编译器生成错误代码的问题。
 - 用 rustup 的 `cargo`（`~/.cargo/bin/cargo`）。系统自带的 `cargo` 不看这个文件。
 
 ## 语言特性和 API
 
-（待补。）
+按用途分。每条写的是：它是什么，哪一版进来的，用在我们代码的哪里，为什么比原来的写法好。写新代码时先在这里找有没有现成的。
+
+### `Option`、`Result`、`bool` 的收尾
+
+- **`Option::map_or_default`、`Result::map_or_default`（1.98）。** 有值就算一下，没有就用类型的默认值。原来写成 `.map(f).unwrap_or_default()`，是两步，中间多一个 `Option`。文献库里到处是“这个字段可能没有，没有就当空”：
+
+  ```rust
+  // 原来
+  self.get("author").map(|v| names::parse(&v.latex())).unwrap_or_default()
+  // 现在
+  self.get("author").map_or_default(|v| names::parse(&v.latex()))
+  ```
+
+  代码里这样的地方有 60 处，都是这个写法。要的默认值不是 `Default::default()` 时，用 `map_or`、`map_or_else`。
+
+- **`bool::ok_or_else`、`bool::ok_or`（1.98）。** 条件成立就是 `Ok(())`，不成立就是这个错误。用在函数最后一步是一个检查的地方：状态库的 `check_hash`、`finish_task`、`fail_task`，假网络的 `offline` 检查，应用里“附件是只读的”那个守卫。原来是 `if ok { Ok(()) } else { Err(…) }`，或者 `if !ok { return Err(…); } Ok(())`。检查在函数中间、后面还有别的语句时，不用它，照旧提前返回。
+
+- **`Option::take_if`（1.80）、`Result::inspect_err`（1.76）、`Option::transpose`。** 分别代替“先看一眼再 `take`”、“`map_err` 的闭包只为了记一行日志”、“`match` 里把 `Option` 拆开又原样包回去”。各有一两处：表格光标移走时收起正在编辑的字段，状态库打不开时记一行，`lib list --year` 的参数。
+
+### 字符串去头去尾
+
+- **`str::trim_prefix`、`str::trim_suffix`、`Path::trim_prefix`（1.100）。** 有这个前缀（后缀）就去掉一次，没有就原样返回。原来写成 `s.strip_prefix(p).unwrap_or(s)`，`s` 要写两遍，所以前面常常还要多一个 `let`：
+
+  ```rust
+  // 原来
+  dir.strip_prefix(&p.root).unwrap_or(dir).to_string_lossy()
+  // 现在
+  dir.trim_prefix(&p.root).to_string_lossy()
+  ```
+
+  用在把路径变成相对于项目根的路径（`lib check`、扫描报的问题、CLI 的输出），和 arXiv 编号、DOI、标题的清理。注意它和 `trim_start_matches` 不一样：`trim_start_matches` 会把重复的前缀全去掉，`trim_prefix` 只去一次。去一次才是本意的地方（`v2` 的 `v`、路径前缀）用 `trim_prefix`。
+
+- **`str::strip_circumfix`（1.98）。** 前缀和后缀都有才去掉，返回 `Option`。用在 `<key>v2.pdf` 这样的文件名、MARC 里用 `[]` 或 `()` 括起来的值、查回来的标题里 `<i>` 这样的标签。原来是两次 `strip_` 连着 `?`，或者数字符个数再掐头去尾。
+
+- **`str::floor_char_boundary`（1.91）、带谓词的 `split_once`。** 键太长要截断时，`s.get(..s.floor_char_boundary(max))` 截在字符边界上，不用自己往回找。`split_once(char::is_whitespace)` 代替“找到第一个空白的位置，再按位置切两半”。两者都不会切在多字节字符中间，和 `string_slice` 那条 lint 的要求一致。
+
+### 出错时把做了一半的事收拾掉
+
+- **`std::mem::DropGuard`（1.100）。** 把一个值和一个闭包包在一起，离开作用域时不管走哪条路（正常返回、`?`、panic）都会运行闭包；事情做成了就 `DropGuard::dismiss(guard)`，闭包不再运行。原来每个这样的地方都要自己写一个结构体和一个 `Drop`。两处：
+
+  - 添加条目（`ingest`）：下载到临时文件、在暂存文件夹里把条目拼好，中间任何一步失败都要把它们删掉。原来的 `Cleanup` 结构体（带一个 `keep()`）没有了，现在是 `DropGuard::new(stage.clone(), remove_path)`，三处。
+  - 状态库的事务（`engine.rs` 的 `tx`）：
+
+    ```rust
+    // 原来：成功和失败两条路上各写一遍 ROLLBACK
+    match f(self) {
+        Ok(v) => {
+            if let Err(e) = self.batch("COMMIT") {
+                self.batch("ROLLBACK").unwrap_or_default();
+                return Err(e);
+            }
+            Ok(v)
+        }
+        Err(e) => {
+            self.batch("ROLLBACK").unwrap_or_default();
+            Err(e)
+        }
+    }
+    // 现在：只写一遍，`f` 里 panic 也会回滚
+    let undo = DropGuard::new((), |()| self.batch("ROLLBACK").unwrap_or_default());
+    let v = f(self)?;
+    self.batch("COMMIT")?;
+    DropGuard::dismiss(undo);
+    Ok(v)
+    ```
+
+  以后凡是“失败了要撤销”的地方都用它，不再手写 `Drop`。
+
+- **`File::lock`（1.89）：文件关了锁就放了。** 标注文件的写入要先锁住条目文件夹。原来有一个 `DirLock` 结构体，`Drop` 里调 `unlock`。其实不需要：锁跟着打开的文件走，文件一关锁就没了。现在 `lock_dir` 直接返回 `Option<File>`，调用处 `let _lock = lock_dir(dir);` 拿着它就是拿着锁。
+
+### 集合
+
+- **`Vec::from_fn`（1.100）。** 按下标造一个 `Vec`，代替 `(0..n).map(f).collect()`。用在识别器读前几页的文字，和扫描时并行结果的占位。
+- **`Vec::extract_if`（1.87）。** 把满足条件的元素取出来，其余留下。废纸篓的倒计时原来是 `while i < len` 加 `remove(i)`，自己管下标，20 行；现在取出到期的那几批，剩下的里面求最近的一个时间，9 行。
+- **`slice::chunk_by`（1.77）。** 按相邻元素的关系分段。识别器把一行字在标点处切成词，原来每段攒一个 `Vec`。
+- **`retain`（`HashMap`、`String`）、`rotate_left`。** 代替“筛一遍收集成新的再赋回去”和“取出第一个再推到最后”。
+
+### 字节变成字符串
+
+- **`String::from_utf8_lossy_owned`（1.99）。** 手里已经有 `Vec<u8>`，要一个 `String`，不合法的字节换成 U+FFFD。原来写 `String::from_utf8_lossy(&b).into_owned()`，内容合法时也要整个复制一遍；新的在合法时直接用原来的缓冲区。用在假网络读回复的两处。真网络那边读回复时本来就按 `String` 读，不经过这一步。
+
+### 路径、开关、静态量
+
+- **`Path::is_empty`（1.98）。** 代替 `p.as_os_str().is_empty()`。`Path::parent()` 对 `a.pdf` 返回的是空路径而不是 `None`，所以“父目录为空就用当前目录”这种判断有好几处。
+- **`bool::toggle`（1.100）。** `x.toggle()` 代替 `x = !x`，路径长的时候不用写两遍（`s.library.first.recognize`）。
+- **`LazyLock`（1.80）。** 第一次用到时才初始化的静态量。标注文件监视器的共享状态原来是 `Mutex<Option<Watched>>`，每个用到的地方都要处理“还没初始化”，一共四个永远走不到的 `None` 分支；现在是 `LazyLock<Mutex<Watched>>`，一开始就是空的监视表，行为一样。正则仍然用 `pattern::re(&CELL, "…")`（`OnceLock`）：模式写在用它的那一行，比挪到文件顶上的 `LazyLock` 好读，不值得为了统一去改。
+- **`LocalKey::set`、`with_borrow`（1.73）。** 线程局部的 `RefCell` 直接 `KEY.set(v)`、`KEY.with_borrow(f)`，不用 `with(|c| *c.borrow_mut() = v)`。
+
+### let 链（1.88，2024 版）
+
+`if let Some(x) = a && cond && let Some(y) = b { … }`。代替 `if let` 里再套 `if`，和为了把两个条件写在一起而造的元组模式 `if let (Some(m), true) = (m.as_ref(), sane)`。代码里到处在用；条件之间是“并且”的关系时都这样写。
+
+### 少做事的几种写法
+
+这几条不是新 API，是热路径（扫描、列表、过滤、导出、写标注文件）上反复出现的情况。括号里的数字是 5,000 条的项目上这样写省下的时间，用来说明量级。
+
+- **多数时候不用复制，就返回 `Cow`。** BibTeX 字段的值绝大多数只有一段（`{…}` 或 `"…"`），`Value::latex()` 原来每次都拼一个新 `String`，现在一段的时候借用。
+- **先看是不是已经好了。** `latex::clean` 最后要转成 NFC，但几乎所有文字本来就是 NFC；先 `is_nfc` 查一下（查表），是就原样返回。`key::fold_search` 对纯 ASCII 直接转小写，不走 Unicode 分解（5,000 个标题 2.66 ms → 0.075 ms）。
+- **切开以后借用，不要每段一个 `String`。** 作者名按 `and`、逗号、空格切三层，原来每层的每一段都分配；现在都是 `&str`，只有最后的 `Person` 是新分配的（3.95 ms → 2.60 ms）。
+- **只为了改一个字段，不要克隆整个结构。** `lib bib` 导出时每个条目的键要换成文件夹名，原来克隆整个 `Entry` 再改键；现在是 `Entry::to_canonical_as(key)`（19.8 ms → 15.4 ms）。写标注文件时原来把每条标注的字段克隆进一个新对象再写，现在按排好的顺序直接写（2,000 条标注 3.67 ms → 1.74 ms）。
+- **只在出错时才造错误信息。** 解析器的 `expect(b'=', &format!("= after {name}"))` 每个字段都格式化一次，成功时白做；参数改成 `impl Display`，传 `format_args!(…)`，出错时才真的格式化。
+- **能从已有的数据答出来，就不要先造一个列表。** 表格的一行要知道“有没有附件、在不在盘上”，原来先造出整个附件列表再看；现在直接看 `files` 和 `lock`。
+
+这几条合起来，5,000 行的表格数据从 27 ms 降到 16 ms。扫描里读盘的那部分（47 ms）不受这些写法影响，它花在读文件上。
+
+### 看过但不用的
+
+这几版里比较显眼、但不适合这份代码的东西。以后情况变了再回来看。
+
+- **`fmt::NumBuffer`、整数的 `format_into`（1.98）**：不分配地把整数写成文本。标注文件里的数字读进来就按原文保存、原样写回（`Json::Num(String)`），热路径上没有成批格式化整数的地方。
+- **新的 `core::range::Range` 等（1.96，是 `Copy`）、`str::substr_range`（1.98）**：解析器里的位置是自己数的字节下标，存成 `(usize, usize)`，用的时候 `s.get(a..b)`。换成新类型不少写一个字，也不会少出错。
+- **`assert_matches!`（1.96）**：测试几乎全是跑一遍命令行再比较输出的 JSON 和文字，没有对着枚举做模式匹配的断言。
+- **`!` 类型和 `Infallible = !`（1.100）**：我们没有“不会失败的 `Result`”，也没有不返回的函数。
+- **`Allocator` API、`conjure_zst`、C 可变参数、浮点的 `algebraic_*`（1.98 到 1.100）**：前三个要 `unsafe` 或者是 FFI，这几个 crate 禁了 `unsafe`。`algebraic_*` 允许编译器改变浮点运算的结果，而标注的坐标是要写进文件的，同样的输入必须写出同样的数。
+- **`String::from_utf16be/le`（1.98）、`fs::set_times`（1.99）、`VecDeque::retain_back`、`Arc::map`、`Box::map`（1.100）、`bit_width`（1.97）**：没有对应的用处。我们的代码不读 UTF-16（PDF 里的字符串由 `reader-core` 解码），也不改文件时间。
+- **Cargo 的 `build.warnings`（1.97）**：可以代替 `-D warnings`。CI 的命令和上游共用，不单独改。
+- **Cargo 的 `min-publish-age`（1.100）**：新发布的依赖版本先放几天再用。这是整个工作区的设置，要和上游一起定，不在文献库这里定。
+
+### 这几版改了的行为
+
+1.96 到 1.100 的发布说明里和我们的代码有关的行为变化，以及由此定下的规矩。
+
+- **`{:?}` 打印字符串时转义的字符变多了（1.98、1.100）。** 我们有 18 处用 `{:?}` 打印字符串，全部在给人看的错误信息里（`"{name:?} isn't a path inside the item folder"`），没有一处写进文件或 JSON 的字段。规矩：`{:?}` 的输出会随版本变，不能用它生成任何要存盘或者要被程序读的内容。
+- **标准库换成了 Unicode 18（1.100）。** `char::is_alphanumeric`、`to_lowercase` 的结果对新收的字符会变。搜索用的折叠文本和查重索引都用到它们，但都是每次运行现算的，不存盘；引用键只在生成时算一次，之后就是文件夹的名字，不会重算。规矩：依赖 Unicode 表算出来的东西，不存下来留着以后和新算的比。
+- **`ENOTSUP` 现在是 `ErrorKind::Unsupported`（1.100）。** 条目文件夹的锁（`lock_dir`）不看错误的种类：锁不上（不支持锁的网络盘、Windows 上打不开文件夹）就不加锁照常写。不受影响。
+- **Cargo 的构建目录布局（1.100）。** 见上一节：测试从自己的位置一层层往上找可执行文件，不假定层数。
+- **Cargo 默认报没用到的依赖（1.100，`cargo::unused_dependencies`）。** 见“非默认 lint”。
+- **链接器的输出默认显示了（1.97，`linker_messages`）。** 有的链接器每次链接都会多一条 `linker stdout` 的警告。它不在 `warnings` 组里，`-D warnings` 不会因此失败。不要为了它去改上游的 `Cargo.toml`。
+- **符号名改用 v0 方案（1.97）。** 回溯和性能分析工具里的函数名写法变了，代码不依赖它。
+- **和 `Ord` 有关的几处（`BTreeMap::append` 1.96、`derive(PartialOrd)` 1.98、`Iterator::min`/`max` 1.100）** 只影响 `Ord` 和 `PartialOrd` 写得不一致的类型。我们的代码里没有手写的 `Ord`，全是派生的。
 
 ## 非默认 lint
 
@@ -23,9 +155,9 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 ### 在哪里配置
 
-- `crates/library`、`crates/library-pdf`、`crates/state` 三个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`）和 `[lints.clippy]`。
+- `crates/library`、`crates/library-pdf`、`crates/state` 三个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`）、`[lints.clippy]` 和 `[lints.cargo]`（`unused_dependencies = "deny"`）。
 - 桌面应用和 CLI 是和上游共用的 crate，不能整个 crate 开，否则上游的模块也会被管到，每次合并上游都要改它们的代码。所以只在我们自己模块的根上用内部属性开同一张表：`apps/desktop/src/library/mod.rs` 和 `apps/cli/src/cmd/library/mod.rs` 开头的 `#![forbid(unsafe_code)]` 和 `#![warn(clippy::…)]`。子模块继承这个级别。
-- 四处的列表要一致。差别只有两处：CLI 那张不开 `print_stdout`（CLI 的输出就是写 stdout）；应用那张多开 `print_stderr`（应用里写 stderr 的只有 `READER_TRACE` 的那一个函数）。
+- 四处的列表要一致。差别只有两处：CLI 那张不开 `print_stdout`（CLI 的输出就是写 stdout）；应用那张多开 `print_stderr`（应用里写 stderr 的只有 `READER_TRACE` 的那一个函数）。`[lints.cargo]` 管的是整个 crate 的依赖表，只能写在我们自己的三个 crate 里。
 - 加一条或去一条，四处一起改，再在这里写一句为什么。
 
 ### 开了哪些，各防什么
@@ -34,9 +166,9 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 文献库读的东西几乎都来自别人：`ref.bib`、`lock.toml`、标注文件、Crossref 和 arXiv 的回复、PDF 里的文字。按字节下标切字符串，碰到多字节字符就 panic。比如作者名 `Šťastný`，`Š` 占两个字节，`&name[..1]` 会直接让程序崩掉；真实的例子是 BibTeX 解析器里 `&self.s[start..self.i]` 这样的写法，下标是数出来的，只要数错一个字节，一个带重音的标题就能让整个扫描崩溃。开这条之前代码里有 57 处这样的切法，现在都换成了 `get`、`split_once`、`split_at_checked`、`strip_prefix`、`rsplit_once` 或者迭代器，切不到就当没有，不会崩。`expect` 和 `unwrap` 同理：一个文件读不出来、一个回复缺字段，应该是一条错误，不是进程退出。
 
-**经过转换就变了的数字。** `cast_possible_truncation`、`cast_possible_wrap`、`cast_sign_loss`、`cast_lossless`、`cast_precision_loss`、`lossy_float_literal`、`float_cmp`、`unchecked_time_subtraction`。
+**经过转换就变了的数字。** `cast_possible_truncation`、`cast_possible_wrap`、`cast_sign_loss`、`cast_lossless`、`cast_precision_loss`、`lossy_float_literal`、`float_cmp`、`needless_type_cast`、`unchecked_time_subtraction`。
 
-`as` 不报错，截断、变号、丢精度都不出声。页码从标注文件读出来是 `u64`，`as usize` 在 32 位上会截断；状态库里存的页码是 `i64`，一个手写的负数 `as u32` 会变成四十多亿。现在一律用 `try_from`，失败的情况自己处理（多数是饱和到“超出范围”，让后面的检查拒掉它，而不是绕回到一个看起来合法的值）；不可能丢的转换用 `From`。`Duration` 相减改成 `saturating_sub`：时钟往回走的时候不会 panic。顺手修掉了一个真问题：表格为空时按方向键，`clamp(0, len - 1)` 的上界比下界小，会 panic。
+`as` 不报错，截断、变号、丢精度都不出声。页码从标注文件读出来是 `u64`，`as usize` 在 32 位上会截断；状态库里存的页码是 `i64`，一个手写的负数 `as u32` 会变成四十多亿。现在一律用 `try_from`，失败的情况自己处理（多数是饱和到“超出范围”，让后面的检查拒掉它，而不是绕回到一个看起来合法的值）；不可能丢的转换用 `From`。`Duration` 相减改成 `saturating_sub`：时钟往回走的时候不会 panic。顺手修掉了一个真问题：表格为空时按方向键，`clamp(0, len - 1)` 的上界比下界小，会 panic。`needless_type_cast`（clippy 新加的）管的是另一头：变量声明成一种整数类型，却每次用都 `as` 成另一种。那就该一开始声明成要用的类型，少掉的每一个 `as` 都是少一处要想“会不会截断”的地方。
 
 **不出声地丢掉的结果。** `let_underscore_must_use`、`map_err_ignore`。
 
@@ -49,6 +181,14 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 **没用的复制和分配。** `redundant_clone`、`assigning_clones`、`or_fun_call`、`format_push_string`、`cloned_instead_of_copied`、`clone_on_ref_ptr`、`implicit_clone`、`redundant_closure_for_method_calls`、`iter_over_hash_type`、`naive_bytecount`、`string_add`、`rc_buffer`、`large_types_passed_by_value`、`needless_collect`、`inefficient_to_string`、`verbose_file_reads`。
 
 速度是产品的一部分（`specs.md` 13.1）。这一组都是改了行为不变、只少做事的写法：最后一次用的值直接移走，赋值时复用原来的缓冲区（`clone_from`），默认值要用时才构造（`map_or_else`），往字符串里写而不是先 `format!` 一个新的再拼上去。`Arc::clone(&x)` 让人一眼看出这是加引用计数，不是深拷贝。`iter_over_hash_type` 防的是输出顺序随哈希种子变：列表、导出、JSON 的顺序都应该是确定的。
+
+**写了等于没写的条件。** `overly_complex_bool_expr`、`search_is_some`。
+
+条件里有一项不管真假都不影响结果（`a && b || a`、`x && !x`），几乎总是写错了：本来想写的是另一个变量。`find(…).is_some()` 应该是 `any(…)`，`s.find(x).is_none()` 应该是 `!s.contains(x)`。这两条 clippy 原来默认就查（一条是 `deny`，一条是 `warn`），后来被挪进了 pedantic 和 nursery，默认不再报。我们的代码在它们还开着的时候就是干净的，所以在自己的列表里把它们开回来，没有命中。
+
+**没用到的依赖。** `[lints.cargo]` 的 `unused_dependencies = "deny"`（Cargo 1.100）。
+
+依赖表里列了、代码里没用的 crate 照样要下载和编译；对文献库来说它还关系到 `AGENTS.md` 的“核心保持可移植”：列在那里的依赖就是对外的承诺。Cargo 1.100 默认只是警告，而 clippy 的 `-D warnings` 管不到 Cargo 自己的 lint，所以这里设成 `deny`。它只在所有目标都编译时才报（CI 的 `--all-targets` 满足），`net` 特性开和关都过。`dev-dependencies` 它不查。
 
 **文件和路径。** `create_dir`、`filetype_is_file`、`path_buf_push_overwrite`。
 
@@ -79,4 +219,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 - `indexing_slicing`（253）：用 `[]` 取下标。这份代码里的下标大多来自刚做过的边界检查（`position`、`len()` 之后），全换成 `get` 只是多了一层 `Option`，读起来更难，错误也不会更少。真正危险的是按字节切字符串，那一条 `string_slice` 已经管了。
 - `arithmetic_side_effects`（282）：每个 `+`、`-` 都要换成 `checked_` 或 `saturating_`。release 下溢出是回绕，不 panic；会溢出的地方（时间、来自文件的计数）已经单独用了 `saturating_`。全开代价太大，收益很少。
 - `needless_pass_by_value`（18）：命中的多数是给 `map_err` 用的错误转换函数（`Error::io(path, e)` 这种按值拿错误是惯用写法），以及参数本来就是调用方临时构造的值。改成借用只会让调用处多一个 `&`，省不下一次复制。
+- `dead_code_pub_in_binary`（rustc 1.97，默认不开）：报可执行程序里没人用的 `pub` 项。它只能在 crate 根上开，写在模块上会被忽略；CLI 的 crate 根是上游的 `main.rs`。而且 CLI 里我们的模块挂在私有的 `mod cmd` 下面，没人用的 `pub fn` 本来就会被 `dead_code` 报出来（试过）。在三个库 crate 上开则全是误报：`--all-targets` 会把库编译成测试程序，库里每个 `pub` 项在那里都“没人用”（`reader-library` 一个 crate 251 条）。
+- 这几版 clippy 新加的或新挪出默认的、在我们的代码上试过的：`nonminimal_bool`（0）、`collapsible_else_if`（0）、`manual_assert_eq`（0）、`with_capacity_zero`（0）、`duration_suboptimal_units`（0）、`assert_is_empty`（7）、`rest_pattern_accessible_field`（13）。前五条没有命中，防的也只是写法；`assert_is_empty` 的 7 处都在测试里，它建议的 `assert_eq!(x, [] as [String; 0])` 比 `assert!(x.is_empty())` 难读；`rest_pattern_accessible_field` 要求把解构里的 `..` 换成逐个写 `字段: _`，而那些 `..` 正是“其余的不关心”的意思。
+- 新版 clippy 默认就开的那些（`manual_take`、`manual_pop_if`、`some_filter`、`map_or_identity`、`manual_option_zip`、`useless_borrows_in_formatting` 等）不用列进来：它们随 `-D warnings` 已经生效，我们的代码没有命中。
 - 只关乎风格的：`absolute_paths`（493）、`str_to_string`（252）、`shadow_unrelated`（172）、`must_use_candidate`（161）、`use_self`（155）、`missing_errors_doc`（97）、`as_conversions`（42，真正有害的转换已由上面的 `cast_*` 管住）、`missing_const_for_fn`（40）、`wildcard_enum_match_arm`（33）、`option_if_let_else`（22）、`many_single_char_names`（21）、`doc_markdown`（21）、`module_name_repetitions`（15）、`too_many_lines`（8）。它们不防 bug，也不影响速度，只会让 diff 变大、和上游的写法分岔。
