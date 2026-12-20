@@ -288,10 +288,9 @@ fn delete_in(r: &ItemRef, a: &AnnotateDeleteArgs, g: &Global) -> Result<(), Fail
         record(r, id, a.page)?;
     }
     let dry = a.files.write.dry_run;
-    let mut done = Vec::new();
-    for id in &a.ids {
-        done.push(annotate::remove(&r.item.dir, id.trim(), dry).map_err(fail)?);
-    }
+    // One read and one write under the item's lock: all of them or (an id gone meanwhile) none.
+    let ids: Vec<&str> = a.ids.iter().map(|i| i.trim()).collect();
+    let done = annotate::remove_many(&r.item.dir, &ids, dry).map_err(fail)?;
     if g.json {
         return print_json(&LibAnnotateDoc {
             schema: schema("lib-annotate"),

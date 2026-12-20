@@ -288,8 +288,10 @@ fn annotate_edit_move_delete_change_the_files_record_by_its_id() {
     assert_eq!(records(&dir)[0]["rect"], serde_json::json!([310.0, 692.0, 330.0, 712.0]));
     // On the wrong page: said, nothing changed.
     assert_eq!(err_in(&p, &root, &["annotate", "move", "@k", "-p", "1", "--id", &id, "--by", "1,1"]).0["code"], "invalid_argument");
-    let v = json_in(&p, &root, &["annotate", "delete", "@k", "-p", "2", "--id", &id]);
-    assert_eq!(v["deleted"], serde_json::json!([id]));
+    // Several in one write, one of them named twice: each removed once.
+    let id2 = json_in(&p, &root, &["annotate", "add", "@k", "-p", "2", "--type", "note", "--at", "100,100", "--text", "two"])["annotation"]["id"].as_str().unwrap().to_string();
+    let v = json_in(&p, &root, &["annotate", "delete", "@k", "-p", "2", "--id", &id, "--id", &id2, "--id", &id]);
+    assert_eq!(v["deleted"], serde_json::json!([id, id2]));
     assert!(records(&dir).is_empty());
     assert_eq!(sha(&dir.join("k.pdf")), before);
 }
