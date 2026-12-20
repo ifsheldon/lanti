@@ -156,6 +156,21 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>
     (found.into_iter().map(|f| (f.refs, f.collection, f.dir)).collect(), collections)
 }
 
+/// The folder of the item `key` in `project`, found by walking the reference directories'
+/// folders without reading any item. `no_such_item` when no folder is named `key`;
+/// `duplicate_key`, naming every folder, when more than one holds it without case (`lib check`'s
+/// duplicates), so a command never picks one of them silently.
+pub fn find_item_dir(project: &Project, k: &str) -> crate::Result<PathBuf> {
+    let mut problems = Vec::new();
+    let found: Vec<PathBuf> = find_items(project, &mut problems).into_iter().map(|(_, _, d)| d).filter(|d| d.file_name().is_some_and(|n| key::same(&n.to_string_lossy(), k))).collect();
+    if found.len() > 1 {
+        let mut rel: Vec<String> = found.iter().map(|d| d.strip_prefix(&project.root).unwrap_or(d).to_string_lossy().replace('\\', "/")).collect();
+        rel.sort();
+        return Err(crate::Error::new("duplicate_key", format!("the key {k} is held by {} folders: {}; `lib check` lists them", found.len(), rel.join(", "))));
+    }
+    found.into_iter().find(|d| d.file_name().is_some_and(|n| n == k)).ok_or_else(|| crate::Error::new("no_such_item", format!("no item {k} in the project at {}", project.root.display())))
+}
+
 /// Read the whole project.
 pub fn scan(project: &Project) -> Library {
     let mut problems = Vec::new();
