@@ -211,6 +211,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let mut ing = Ingest { lib: &mut lib, services: Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &pdf } };
     let mut results = Vec::new();
     let mut first_exit = None;
+    let remember = crate::library_state::Remember::default();
     for r in requests {
         let (label, outcome) = match r {
             Err((label, f)) => (label, Err(AddError::Failed(reader_library::Error::new(f.code, f.message.clone())))),
@@ -218,6 +219,10 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         };
         let doc = match outcome {
             Ok(added) => {
+                // The BibTeX as fetched, for the update check to come (spec 7.3, 8).
+                if let Some(bib) = added.fetched.as_deref().filter(|_| !a.dry_run) {
+                    remember.fetched(&p.root, &added.key, bib);
+                }
                 let status = match added.action {
                     Action::Created => "added",
                     Action::Replaced => "replaced",
@@ -360,6 +365,9 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
         Err(AddError::OtherVersion { key, .. }) => return Err(Fail::new("duplicate", 1, format!("{} turns out to be {key}, which the project has already", a.key))),
         Err(AddError::Failed(e)) => return Err(fail(e)),
     };
+    if let Some(bib) = done.fetched.as_deref().filter(|_| !a.dry_run) {
+        crate::library_state::Remember::default().fetched(&p.root, &done.key, bib);
+    }
     let doc = LibCompleteDoc {
         schema: schema("lib-complete"),
         project: project_doc(&p),

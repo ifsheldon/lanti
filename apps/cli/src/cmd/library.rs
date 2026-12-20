@@ -822,6 +822,8 @@ fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
     let plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
     if !a.dry_run {
         plan.apply().map_err(fail)?;
+        // What the app's state store keeps of the item follows its key (spec 8).
+        crate::library_state::Remember::default().renamed(&p.root, &plan.old, &plan.new);
     }
     let doc = LibRenameDoc {
         schema: schema("lib-rename"),

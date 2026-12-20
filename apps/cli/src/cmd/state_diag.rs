@@ -106,14 +106,19 @@ fn store_path(a: &StateArgs) -> Result<PathBuf, Fail> {
     }
 }
 
-/// The project the item and search rows belong to: `--project`, else the current folder,
-/// absolute and canonical where it exists (the app keys rows by the project's root as it knows it).
+/// The project the item and search rows belong to, as `lib` finds it: `--project DIR`,
+/// `--global`, else the one the current folder is in (walking up); outside any project, the
+/// current folder itself (a diagnostic needn't have a project). The store keys rows by the
+/// canonical path.
 fn project(at: &ProjectArgs) -> Result<PathBuf, Fail> {
-    let p = match &at.project {
-        Some(p) => p.clone(),
-        None => std::env::current_dir().map_err(|e| Fail::io(e.to_string()))?,
-    };
-    Ok(std::fs::canonicalize(&p).unwrap_or(p))
+    if let Some(p) = &at.project {
+        return Ok(p.clone());
+    }
+    if at.global_project {
+        return Ok(crate::cmd::library::project(at)?.root);
+    }
+    let cwd = std::env::current_dir().map_err(|e| Fail::io(e.to_string()))?;
+    Ok(reader_library::Project::find(&cwd, brand::PROJECT_FILE).map_or(cwd, |p| p.root))
 }
 
 fn attachment_json(s: &AttachmentState) -> Value {

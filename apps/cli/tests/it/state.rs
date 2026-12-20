@@ -185,3 +185,32 @@ fn a_corrupt_file_is_moved_aside() {
     // A healthy store is left alone.
     assert!(ok(&db, &p, &["reset"])["moved_to"].is_null());
 }
+
+/// What the library's commands keep in the store (spec 8): the BibTeX `lib add` fetched, under
+/// the item's key, moved by `lib rename`; a dry run keeps nothing. The app's store, under
+/// `RUNE_DIRS_ROOT` as the app finds it; the network is the fake's canned reply.
+#[test]
+fn lib_add_keeps_the_fetched_bibtex_and_rename_moves_it() {
+    let d = tmp("state-lib-commands");
+    let (proj, root, fake) = (d.join("proj"), d.join("root"), d.join("fake"));
+    std::fs::create_dir_all(fake.join("resolve/doi/10.1234")).unwrap();
+    let fetched = "@article{whatever,\n  author = {Doe, Jane},\n  title = {A Kept Record},\n  year = {2020},\n  doi = {10.1234/kept},\n}\n";
+    std::fs::write(fake.join("resolve/doi/10.1234/kept.bib"), fetched).unwrap();
+    let lib = |args: &[&str]| {
+        let o = Command::new(bin()).arg("lib").args(args).arg("--json").current_dir(&proj).env("RUNE_DIRS_ROOT", &root).env("READER_NET_FAKE", &fake).output().unwrap();
+        assert!(o.status.success(), "lib {args:?} failed: {}", String::from_utf8_lossy(&o.stderr));
+        serde_json::from_slice::<serde_json::Value>(&o.stdout).unwrap()
+    };
+    std::fs::create_dir_all(&proj).unwrap();
+    lib(&["init", proj.to_str().unwrap()]);
+    let item = |key: &str| lib(&["state", "item", key])["item"].clone();
+
+    let key = lib(&["add", "10.1234/kept", "--dry-run"])["results"][0]["key"].as_str().unwrap().to_string();
+    assert!(item(&key).is_null(), "a dry run keeps nothing");
+    assert_eq!(lib(&["add", "10.1234/kept"])["results"][0]["key"], key.as_str());
+    assert_eq!(item(&key)["fetched"], fetched);
+
+    lib(&["rename", &key, "kept2020"]);
+    assert!(item(&key).is_null());
+    assert_eq!(item("kept2020")["fetched"], fetched);
+}

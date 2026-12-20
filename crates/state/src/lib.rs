@@ -78,10 +78,13 @@ fn check_hash(hash: &str) -> Result<()> {
     if ok { Ok(()) } else { Err(Error::new("invalid_argument", format!("{hash:?} is not a content hash (blake3:<64 hex digits>)"))) }
 }
 
-/// A project's root as the key of its rows. Paths that aren't UTF-8 are keyed by their lossy
-/// form (two such projects differing only in the bad bytes would share rows: accepted).
+/// A project's root as the key of its rows: canonical where it exists, so the app (which knows
+/// a project by the path in its list) and a CLI command (which finds it from the current folder)
+/// key one project's rows alike however a symbolic link spells it. Paths that aren't UTF-8 are
+/// keyed by their lossy form (two such projects differing only in the bad bytes would share rows:
+/// accepted).
 fn project_key(project: &Path) -> String {
-    project.to_string_lossy().into_owned()
+    std::fs::canonicalize(project).as_deref().unwrap_or(project).to_string_lossy().into_owned()
 }
 
 /// Where an attachment was read to: the page (0-based) at the top of the view and how far down

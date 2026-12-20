@@ -10,6 +10,7 @@ mod cmd;
 mod confine;
 mod input;
 mod library_ref;
+mod library_state;
 mod library_schema;
 mod mcp;
 mod meta;
