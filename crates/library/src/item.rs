@@ -23,15 +23,26 @@ pub fn is_item_file(name: &str) -> bool {
 
 /// The item folder `path` is an attachment in, and its file name: a file directly in a folder
 /// holding `ref.bib` (spec 2: that makes it an item), not one of the item's own files (spec 4.6:
-/// every other file there is an attachment), and either inside a project (a folder above it
-/// holds the marker file `marker`, which the caller names) or, outside any project, in a folder
-/// that holds `metadata.toml` too: an item folder copied out on its own (sent to a colleague)
-/// still opens with its annotations and keeps its PDF unchanged. What the commands refuse to
-/// write and the app opens with its annotations in the item's file (spec 6).
+/// every other file there is an attachment), and either inside one of a project's reference
+/// directories (the nearest folder above holding the marker file `marker`, which the caller
+/// names, says which they are) or, anywhere else, in a folder that holds `metadata.toml` too: an
+/// item folder copied out on its own (sent to a colleague) still opens with its annotations and
+/// keeps its PDF unchanged. What the commands refuse to write and the app opens with its
+/// annotations in the item's file (spec 6).
 ///
-/// `ref.bib` alone outside a project is not enough: a LaTeX paper's folder has `ref.bib` next
-/// to `paper.pdf`, and treating that PDF as a library attachment would refuse every save of it.
-/// `metadata.toml` is written by ingest into every item and has no other common use.
+/// `ref.bib` alone outside the reference directories is not enough: a LaTeX paper's folder has
+/// `ref.bib` next to `paper.pdf`, often inside a project that is also the paper's repository
+/// (`paper/main.pdf`), and treating that PDF as a library attachment would refuse every save of
+/// it. `metadata.toml` is written by ingest into every item and has no other common use.
+///
+/// The project is looked for above the path as given (made absolute, links not followed) and
+/// above the real one: a reference directory may be a link out of the project (`refs ->
+/// ../ext`), and then only the path as given passes the marker. The folder is in a reference
+/// directory when either spelling of it is below either spelling of one.
+///
+/// Cost: for a file beside a `ref.bib` inside a project, one read and parse of the marker file
+/// (tens of bytes) and one `canonicalize` per reference directory, on top of the `stat`s up the
+/// path that finding the marker already took; any other file costs what it did.
 pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
     let real = path.canonicalize().ok()?;
     if !real.is_file() {
@@ -42,8 +53,16 @@ pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
     if name.starts_with('.') || is_item_file(&name) || !dir.join(BIB_FILE).is_file() {
         return None;
     }
-    let in_project = dir.ancestors().skip(1).any(|a| a.join(marker).is_file());
-    (in_project || dir.join(METADATA_FILE).is_file()).then(|| (dir.to_path_buf(), name))
+    let given = std::path::absolute(path).ok();
+    let given_dir = given.as_deref().and_then(Path::parent).filter(|g| *g != dir);
+    let dirs: Vec<&Path> = std::iter::once(dir).chain(given_dir).collect();
+    let below = |d: &Path| dirs.iter().any(|x| *x != d && x.starts_with(d));
+    let in_refs = |from: &Path| {
+        let Some(root) = from.ancestors().skip(1).find(|a| a.join(marker).is_file()) else { return false };
+        let Ok(p) = crate::project::Project::open(root, marker) else { return false };
+        p.refs_dirs().iter().any(|(_, d)| below(d) || d.canonicalize().is_ok_and(|c| below(&c)))
+    };
+    (dirs.iter().any(|d| in_refs(d)) || dir.join(METADATA_FILE).is_file()).then(|| (dir.to_path_buf(), name))
 }
 
 /// A file that wouldn't read: which, and why.

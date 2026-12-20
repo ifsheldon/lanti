@@ -366,6 +366,35 @@ fn an_item_folder_on_its_own_is_still_an_item_and_a_latex_folder_is_not() {
     json_in(&tex, &root, &["annotate", "add", paper.to_str().unwrap(), "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--in-place"]);
     assert_ne!(sha(&paper), before);
     assert!(!tex.join("annotation.jsonc").exists());
+
+    // The same inside a project (one that is also the paper's repository), outside its
+    // reference directories: still a plain PDF.
+    let inside = p.join("paper");
+    std::fs::create_dir_all(&inside).unwrap();
+    std::fs::write(inside.join("ref.bib"), "@misc{k,\n  title = {K},\n}\n").unwrap();
+    pdf(&inside.join("main.pdf"), &[PAGE1], false);
+    let main = inside.join("main.pdf");
+    let before = sha(&main);
+    json_in(&p, &root, &["metadata", "set", main.to_str().unwrap(), "--title", "X", "--in-place"]);
+    assert_ne!(sha(&main), before);
+
+    // A reference directory that is a link out of the project: its items (only ref.bib, no
+    // metadata.toml) are still library items, by the path through the project and by @KEY.
+    #[cfg(unix)]
+    {
+        let ext = p.parent().unwrap().join("ext");
+        std::fs::create_dir_all(ext.join("hand")).unwrap();
+        std::fs::write(ext.join("hand/ref.bib"), "@misc{hand,\n  title = {H},\n}\n").unwrap();
+        pdf(&ext.join("hand/hand.pdf"), &[PAGE1], false);
+        std::fs::remove_dir_all(p.join("refs")).unwrap();
+        std::os::unix::fs::symlink(&ext, p.join("refs")).unwrap();
+        let before = sha(&ext.join("hand/hand.pdf"));
+        let through = p.join("refs/hand/hand.pdf");
+        for path in [through.to_str().unwrap(), "@hand"] {
+            assert_eq!(err_in(&p, &root, &["metadata", "set", path, "--title", "X", "--in-place"]).0["code"], "library_attachment", "{path}");
+        }
+        assert_eq!(sha(&ext.join("hand/hand.pdf")), before);
+    }
 }
 
 #[test]
