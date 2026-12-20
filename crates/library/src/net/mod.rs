@@ -139,14 +139,23 @@ pub struct Recognized {
 }
 
 impl Recognized {
-    /// The identifiers to resolve, in the order Zotero tries them: arXiv, DOI, ISBN.
+    /// The identifiers to resolve, in the order Zotero tries them: arXiv, DOI, ISBN. arXiv's own
+    /// DOI (`10.48550/arXiv.…`) is the arXiv id (spec 7.1), as when it is typed.
     pub fn identifiers(&self) -> Vec<Identifier> {
         let mut out = Vec::new();
         if let Some(a) = self.arxiv.as_deref().and_then(crate::ids::parse_arxiv) {
             out.push(Identifier::Arxiv(a));
         }
         if let Some(d) = self.doi.as_deref().and_then(crate::ids::parse_doi) {
-            out.push(Identifier::Doi(d));
+            match crate::ids::arxiv_of_doi(&d) {
+                Some(a) => {
+                    let base = crate::ids::arxiv_split(&a).0;
+                    if !out.iter().any(|i| matches!(i, Identifier::Arxiv(b) if crate::ids::arxiv_split(b).0.eq_ignore_ascii_case(base))) {
+                        out.insert(0, Identifier::Arxiv(a.clone()));
+                    }
+                }
+                None => out.push(Identifier::Doi(d)),
+            }
         }
         if let Some(i) = self.isbn.as_deref().and_then(crate::ids::parse_isbn) {
             out.push(Identifier::Isbn(i));
