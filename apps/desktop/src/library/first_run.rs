@@ -205,7 +205,7 @@ pub fn screen(s: &App, k: &Kit, dark: bool) -> El {
         .w_full()
         .max_w(W)
         .gap(24.0)
-        .child(col().w_full().gap(8.0).child(text(t::library_welcome(crate::brand::NAME)).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(tk.text_strong).wrap()).child(text(t::library_welcome_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().w_full()))
+        .child(col().w_full().gap(8.0).child(text(t::library_welcome(crate::i18n::display_name())).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(tk.text_strong).wrap()).child(text(t::library_welcome_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().w_full()))
         .child(place)
         .child(name)
         .child(recog)
