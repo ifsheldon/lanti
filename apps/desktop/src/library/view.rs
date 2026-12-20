@@ -530,9 +530,10 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
     .min_h(0.0)
 }
 
-/// How many of `tags` show as whole chips in `room` points, and how many are left for "+N":
-/// a chip is never cut ("typesett" reads as another tag), except a first one too wide for the
-/// column alone, which ends in "…" rather than show nothing.
+/// How many of `tags` show as whole chips in `room` points, and how many are left for "+N"
+/// (spec 10): a chip is never cut ("typesett" reads as another tag). A first tag that fits only
+/// without its "+N" gives way to "+N" for all of them; one too wide for the column even alone
+/// is the only chip that ends in "…", rather than a long tag never showing.
 fn tag_chips(tags: &[String], room: f32, font: rune::TextStyle) -> (usize, usize) {
     const PAD: f32 = 12.0;
     const GAP: f32 = 4.0;
@@ -543,7 +544,7 @@ fn tag_chips(tags: &[String], room: f32, font: rune::TextStyle) -> (usize, usize
         let plus = if more > 0 { GAP + w(&t::library_more_tags(more as u64)) } else { 0.0 };
         let next = used + if i > 0 { GAP } else { 0.0 } + w(t) + PAD;
         if next + plus > room {
-            return if i == 0 { (1, more) } else { (i, tags.len() - i) };
+            return if i == 0 && next > room { (1, more) } else { (i, tags.len() - i) };
         }
         used = next;
     }
