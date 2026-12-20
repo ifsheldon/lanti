@@ -4,7 +4,6 @@
 //! is cleared. The citation key never changes here (spec 4.1: it may be cited already): the key
 //! the new data would give is reported, for the caller to offer as a rename.
 
-use super::dup;
 use super::{AddError, FirstLook, Ingest, add_id_fields, fill_from_recognized, ids_of, merge_ids, net_failed};
 use crate::bibtex::Entry;
 use crate::ids::{self, Identifier};
@@ -99,7 +98,7 @@ impl Ingest<'_> {
         }
         // Another item that is this paper: say so, change nothing (the person keeps one).
         let ids = merge_ids(ids::of_entry(&entry), &recognized.as_ref().map(|r| ids_of(&r.identifiers())).unwrap_or_default());
-        if let Some((rule, other)) = dup::by_ids_except(self.lib, &ids, &dir) {
+        if let Some((rule, other)) = self.index.by_ids(&ids, Some(pos)).map(|(r, p)| (r, &self.lib.items[p])) {
             return Err(AddError::Duplicate { rule, key: other.key.clone(), dir: other.dir.clone() });
         }
         // What's found wins; a field only the old entry has stays (one the person typed).
@@ -112,7 +111,7 @@ impl Ingest<'_> {
         let parent = dir.parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let lib = &*self.lib;
         let suggested = key::generate(Some(&entry), None, |k| !key::same(k, &key) && (lib.is_taken(k) || parent.join(k).exists()));
-        let possible = dup::possible(lib, &entry).into_iter().filter(|i| i.dir != dir).map(|i| i.key.clone()).collect();
+        let possible = self.index.possible(&entry).iter().filter(|&&p| p != pos).map(|&p| lib.items[p].key.clone()).collect();
         if !dry_run {
             let mut meta = self.lib.items[pos].read_metadata()?;
             item::write_bib(&dir, &entry)?;
@@ -123,6 +122,7 @@ impl Ingest<'_> {
             item::write_metadata(&dir, &meta)?;
             let (refs, coll) = (self.lib.items[pos].refs.clone(), self.lib.items[pos].collection.clone());
             self.lib.items[pos] = Item::load(&dir, &refs, coll);
+            self.reindex(pos);
         }
         Ok(Completed { suggested_key: (!key::same(&suggested, &key)).then_some(suggested), key, dir, entry, fetched, resolved, recognized, possible_duplicates: possible })
     }

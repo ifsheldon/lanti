@@ -208,7 +208,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         }
     }
     let pdf = PdfEngine;
-    let mut ing = Ingest { lib: &mut lib, services: Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &pdf } };
+    let mut ing = Ingest::new(&mut lib, Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &pdf });
     let mut results = Vec::new();
     let mut first_exit = None;
     let remember = crate::library_state::Remember::default();
@@ -356,7 +356,7 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
     let mut lib = scan::scan(&p);
     let net = Net::from_env();
     let pdf = PdfEngine;
-    let mut ing = Ingest { lib: &mut lib, services: Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &pdf } };
+    let mut ing = Ingest::new(&mut lib, Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &pdf });
     let done = match ing.complete(&a.key, a.dry_run) {
         Ok(d) => d,
         Err(AddError::Duplicate { rule, key, dir }) => {

@@ -173,7 +173,7 @@ fn work(shared: Arc<Mutex<Shared>>) {
         }
         let Some((_, l)) = lib.as_mut() else { continue };
         let recognizer: &dyn Recognizer = if job.recognize { net.recognizer.as_ref() } else { &off };
-        let mut ing = Ingest { lib: l, services: Services { recognizer, resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: platform::pdf() } };
+        let mut ing = Ingest::new(l, Services { recognizer, resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: platform::pdf() });
         let r = ing.add(&job.req, &job.opts);
         // A replaced PDF may set the text elsewhere: the annotations follow it (spec 5), as
         // `lib add --new-version replace` does.

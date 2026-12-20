@@ -48,7 +48,7 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
             Ok(p) => {
                 let mut lib = scan::scan(&p);
                 let recognizer: &dyn reader_library::net::Recognizer = if recognize { net.recognizer.as_ref() } else { &off };
-                Ingest { lib: &mut lib, services: Services { recognizer, resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: platform::pdf() } }.complete(&key, false)
+                Ingest::new(&mut lib, Services { recognizer, resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: platform::pdf() }).complete(&key, false)
             }
             Err(e) => Err(AddError::Failed(e)),
         };

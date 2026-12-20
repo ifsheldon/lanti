@@ -330,6 +330,8 @@ struct NewItem {
 pub struct Ingest<'a> {
     pub lib: &'a mut Library,
     pub services: Services<'a>,
+    /// The duplicate checks' index of `lib`, kept up to date with it.
+    index: dup::Index,
 }
 
 fn ids_of(list: &[Identifier]) -> EntryIds {
@@ -404,7 +406,17 @@ fn add_id_fields(e: &mut Entry, list: &[Identifier]) {
     }
 }
 
-impl Ingest<'_> {
+impl<'a> Ingest<'a> {
+    pub fn new(lib: &'a mut Library, services: Services<'a>) -> Self {
+        let index = dup::Index::new(lib);
+        Ingest { lib, services, index }
+    }
+
+    /// The item at `pos` was made or changed: the duplicate checks see it as it is now.
+    fn reindex(&mut self, pos: usize) {
+        self.index.set(pos, &self.lib.items[pos]);
+    }
+
     /// Read a PDF before the network: its stamp, or what the recogniser is sent. `Err` is why
     /// it can't be recognised: `unreadable`, or `no_text` (no text layer: Zotero sends nothing
     /// for such a PDF, there is nothing to recognise).
@@ -471,7 +483,8 @@ impl Ingest<'_> {
         if opts.force {
             return Ok(());
         }
-        if let Some((rule, item)) = dup::by_ids(self.lib, ids) {
+        if let Some((rule, pos)) = self.index.by_ids(ids, None) {
+            let item = &self.lib.items[pos];
             if matches!(rule, Rule::Doi | Rule::Arxiv)
                 && let Some((have, new)) = dup::other_version(item, ids)
             {
@@ -488,8 +501,9 @@ impl Ingest<'_> {
 
     fn duplicate_by_hash(&self, hash: &str, opts: &AddOptions) -> std::result::Result<(), AddError> {
         if !opts.force
-            && let Some(i) = dup::by_hash(self.lib, hash)
+            && let Some(&pos) = self.index.by_hash(hash).first()
         {
+            let i = &self.lib.items[pos];
             return Err(AddError::Duplicate { rule: Rule::Hash, key: i.key.clone(), dir: i.dir.clone() });
         }
         Ok(())
@@ -621,7 +635,8 @@ impl Ingest<'_> {
     /// With `--new-version`, the item an arXiv paper in another version goes to.
     fn version_target(&self, ids: &EntryIds, opts: &AddOptions) -> Option<(String, PathBuf, u32, u32)> {
         opts.new_version?;
-        let (_, item) = dup::by_ids(self.lib, ids)?;
+        let (_, pos) = self.index.by_ids(ids, None)?;
+        let item = &self.lib.items[pos];
         let (have, new) = dup::other_version(item, ids)?;
         Some((item.key.clone(), item.dir.clone(), have, new))
     }
@@ -655,7 +670,7 @@ impl Ingest<'_> {
     /// Make the item: its key, then its folder built hidden beside where it goes and renamed in.
     fn create(&mut self, mut new: NewItem, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
         let (parent_dir, refs, collection) = parent;
-        new.possible = dup::possible(self.lib, &new.entry).into_iter().map(|i| i.key.clone()).collect();
+        new.possible = self.index.possible(&new.entry).iter().map(|&p| self.lib.items[p].key.clone()).collect();
         let lib = &*self.lib;
         // A folder that isn't an item (a collection) holds its name too, and a name Windows
         // reserves (`aux`) can't be a folder there: the person's key is then made anew, as a taken one.
@@ -723,6 +738,7 @@ impl Ingest<'_> {
             Item::load(&dir, refs, collection.clone())
         };
         self.lib.items.push(item);
+        self.reindex(self.lib.items.len() - 1);
         Ok(Added {
             key,
             dir,
@@ -833,7 +849,7 @@ impl Ingest<'_> {
             }
             // The entry being filled in holds this hash already: not a duplicate of itself.
             if !opts.force
-                && let Some(other) = self.lib.items.iter().find(|i| i.lock.iter().any(|e| !e.is_asset() && e.hash.as_deref() == Some(p.hash.as_str()) && !(i.dir == dir && e.name == name)))
+                && let Some(other) = self.index.by_hash(&p.hash).iter().map(|&q| &self.lib.items[q]).find(|i| i.lock.iter().any(|e| !e.is_asset() && e.hash.as_deref() == Some(p.hash.as_str()) && !(i.dir == dir && e.name == name)))
             {
                 return Err(AddError::Duplicate { rule: Rule::Hash, key: other.key.clone(), dir: other.dir.clone() });
             }
@@ -863,6 +879,7 @@ impl Ingest<'_> {
             item::write_lock(&dir, &l)?;
             let (refs, coll) = (self.lib.items[pos].refs.clone(), self.lib.items[pos].collection.clone());
             self.lib.items[pos] = Item::load(&dir, &refs, coll);
+            self.reindex(pos);
         }
         Ok(attachment)
     }

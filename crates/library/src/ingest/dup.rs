@@ -7,6 +7,7 @@ use crate::ids::{self, EntryIds};
 use crate::item::Item;
 use crate::key::fold_search;
 use crate::scan::Library;
+use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rule {
@@ -37,12 +38,6 @@ impl Rule {
     }
 }
 
-/// The item holding an attachment with this content hash. Only `lock.toml`'s hashes are
-/// compared: hashing every attachment of a large project on each add would take seconds.
-pub fn by_hash<'a>(lib: &'a Library, hash: &str) -> Option<&'a Item> {
-    lib.items.iter().find(|i| i.lock.iter().any(|e| !e.is_asset() && e.hash.as_deref() == Some(hash)))
-}
-
 /// An item's identifiers: its `ref.bib`'s, and an arXiv id (with version) from an attachment's
 /// URL in `lock.toml` when the entry has none or names no version.
 pub fn item_ids(i: &Item) -> EntryIds {
@@ -59,34 +54,132 @@ pub fn item_ids(i: &Item) -> EntryIds {
     ids
 }
 
-/// The first item that is the same paper by DOI, arXiv id or ISBN, in that order.
-pub fn by_ids<'a>(lib: &'a Library, new: &EntryIds) -> Option<(Rule, &'a Item)> {
-    by_ids_except(lib, new, std::path::Path::new(""))
+type HintKey = (String, String, String);
+
+/// What one item is found by.
+#[derive(Default)]
+struct Keys {
+    doi: Option<String>,
+    arxiv: Option<String>,
+    isbns: Vec<String>,
+    hint: Option<HintKey>,
+    hashes: Vec<String>,
 }
 
-/// [`by_ids`] among the items other than the one in `dir` (completing an item compares it with
-/// the rest, not with itself).
-pub fn by_ids_except<'a>(lib: &'a Library, new: &EntryIds, dir: &std::path::Path) -> Option<(Rule, &'a Item)> {
-    if new.is_empty() {
-        return None;
+/// The project's items by what the duplicate checks compare (content hash, DOI, arXiv id, ISBN,
+/// title key), each to the items' places in the library in order, so the first match is the
+/// one a walk over the items would find. Built once per ingest and kept up to date as items are
+/// made or change: working the keys out again for every item on every add (regexes over each
+/// entry) made importing a `.bib` quadratic, 9.8 s of CPU for 3,000 entries.
+#[derive(Default)]
+pub struct Index {
+    items: Vec<Keys>,
+    doi: HashMap<String, Vec<usize>>,
+    arxiv: HashMap<String, Vec<usize>>,
+    isbn: HashMap<String, Vec<usize>>,
+    hint: HashMap<HintKey, Vec<usize>>,
+    hash: HashMap<String, Vec<usize>>,
+}
+
+fn add_to<K: std::hash::Hash + Eq>(map: &mut HashMap<K, Vec<usize>>, k: K, pos: usize) {
+    let v = map.entry(k).or_default();
+    if let Err(at) = v.binary_search(&pos) {
+        v.insert(at, pos);
     }
-    let all: Vec<(EntryIds, &Item)> = lib.items.iter().filter(|i| i.dir != dir).map(|i| (item_ids(i), i)).collect();
-    if let Some(d) = &new.doi
-        && let Some((_, i)) = all.iter().find(|(x, _)| x.doi.as_ref() == Some(d))
-    {
-        return Some((Rule::Doi, i));
-    }
-    if let Some((a, _)) = &new.arxiv
-        && let Some((_, i)) = all.iter().find(|(x, _)| x.arxiv.as_ref().is_some_and(|(b, _)| b == a))
-    {
-        return Some((Rule::Arxiv, i));
-    }
-    for n in &new.isbns {
-        if let Some((_, i)) = all.iter().find(|(x, _)| x.isbns.contains(n)) {
-            return Some((Rule::Isbn, i));
+}
+
+fn remove_from<K: std::hash::Hash + Eq>(map: &mut HashMap<K, Vec<usize>>, k: &K, pos: usize) {
+    if let Some(v) = map.get_mut(k) {
+        v.retain(|&p| p != pos);
+        if v.is_empty() {
+            map.remove(k);
         }
     }
-    None
+}
+
+impl Index {
+    pub fn new(lib: &Library) -> Self {
+        let mut ix = Index::default();
+        for (pos, item) in lib.items.iter().enumerate() {
+            ix.set(pos, item);
+        }
+        ix
+    }
+
+    /// The item at `pos` is new (the next place) or has changed: index it as it is now.
+    pub fn set(&mut self, pos: usize, item: &Item) {
+        if pos < self.items.len() {
+            let old = std::mem::take(&mut self.items[pos]);
+            if let Some(k) = &old.doi {
+                remove_from(&mut self.doi, k, pos);
+            }
+            if let Some(k) = &old.arxiv {
+                remove_from(&mut self.arxiv, k, pos);
+            }
+            for k in &old.isbns {
+                remove_from(&mut self.isbn, k, pos);
+            }
+            if let Some(k) = &old.hint {
+                remove_from(&mut self.hint, k, pos);
+            }
+            for k in &old.hashes {
+                remove_from(&mut self.hash, k, pos);
+            }
+        }
+        let ids = item_ids(item);
+        let keys = Keys {
+            doi: ids.doi,
+            arxiv: ids.arxiv.map(|(a, _)| a),
+            isbns: ids.isbns,
+            hint: item.bib.as_ref().and_then(hint_key),
+            hashes: item.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect(),
+        };
+        if let Some(k) = &keys.doi {
+            add_to(&mut self.doi, k.clone(), pos);
+        }
+        if let Some(k) = &keys.arxiv {
+            add_to(&mut self.arxiv, k.clone(), pos);
+        }
+        for k in &keys.isbns {
+            add_to(&mut self.isbn, k.clone(), pos);
+        }
+        if let Some(k) = &keys.hint {
+            add_to(&mut self.hint, k.clone(), pos);
+        }
+        for k in &keys.hashes {
+            add_to(&mut self.hash, k.clone(), pos);
+        }
+        if pos >= self.items.len() {
+            self.items.resize_with(pos + 1, Keys::default);
+        }
+        self.items[pos] = keys;
+    }
+
+    /// The places of the items holding an attachment with this content hash, in order. Only
+    /// `lock.toml`'s hashes are compared: hashing every attachment of a large project on each
+    /// add would take seconds.
+    pub fn by_hash(&self, hash: &str) -> &[usize] {
+        self.hash.get(hash).map_or(&[], Vec::as_slice)
+    }
+
+    /// The first item that is the same paper by DOI, arXiv id or ISBN, in that order, other than
+    /// the one at `except` (completing an item compares it with the rest, not with itself).
+    pub fn by_ids(&self, new: &EntryIds, except: Option<usize>) -> Option<(Rule, usize)> {
+        let first = |v: Option<&Vec<usize>>| v.and_then(|v| v.iter().copied().find(|&p| Some(p) != except));
+        if let Some(p) = new.doi.as_ref().and_then(|d| first(self.doi.get(d))) {
+            return Some((Rule::Doi, p));
+        }
+        if let Some(p) = new.arxiv.as_ref().and_then(|(a, _)| first(self.arxiv.get(a))) {
+            return Some((Rule::Arxiv, p));
+        }
+        new.isbns.iter().find_map(|n| first(self.isbn.get(n))).map(|p| (Rule::Isbn, p))
+    }
+
+    /// The places of items that may be the same paper: the same normalised title, first author
+    /// and year.
+    pub fn possible(&self, e: &Entry) -> &[usize] {
+        hint_key(e).and_then(|k| self.hint.get(&k)).map_or(&[], Vec::as_slice)
+    }
 }
 
 /// When the new one names a version of the same arXiv paper and the item has others but not
@@ -128,10 +221,4 @@ fn hint_key(e: &Entry) -> Option<(String, String, String)> {
     };
     let family = people.first().map(|p| letters(&p.family)).unwrap_or_default();
     Some((title, family, e.year().unwrap_or_default()))
-}
-
-/// Items that may be the same paper: the same normalised title, first author and year.
-pub fn possible<'a>(lib: &'a Library, e: &Entry) -> Vec<&'a Item> {
-    let Some(k) = hint_key(e) else { return Vec::new() };
-    lib.items.iter().filter(|i| i.bib.as_ref().and_then(hint_key).as_ref() == Some(&k)).collect()
 }
