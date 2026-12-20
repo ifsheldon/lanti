@@ -494,9 +494,9 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
     })
     .on_sort(|s: &mut App, col, dir: SortDir, _| super::sort_by(s, col, dir))
     .on_select(|s: &mut App, _id, _| super::selected(s))
-    .on_open(|s: &mut App, id, _| {
+    .on_open(|s: &mut App, id, tx| {
         if let Some(&i) = s.library.data.as_ref().and_then(|d| d.by_id.get(id)) {
-            super::open_item(s, i);
+            super::open_item(s, i, tx);
         }
     })
     .on_column_resize_end(|s: &mut App, _, _| super::save_prefs(s))

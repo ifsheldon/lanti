@@ -42,7 +42,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
             return;
         }
         match picked {
-            "open" => super::open_item(s, i),
+            "open" => super::open_item(s, i, tx),
             "key" => super::copy_key(s, tx),
             "bib" => super::copy_bibtex(s, tx),
             "reveal" => super::reveal(s, tx),

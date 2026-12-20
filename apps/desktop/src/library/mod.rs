@@ -615,12 +615,16 @@ pub fn main_attachment(item: &Item) -> Option<PathBuf> {
 }
 
 /// Open the item's main attachment in a tab, or say why it can't be.
-pub fn open_item(s: &mut App, index: usize) {
+pub fn open_item(s: &mut App, index: usize, tx: &mut Tx) {
     let Some(item) = s.library.data.as_ref().and_then(|d| d.lib.items.get(index)) else { return };
     match main_attachment(item) {
         Some(path) => {
             remember::record_search(s);
-            s.open_path(path)
+            s.open_path(path);
+            // The keys go to the document, as for one opened any other way: the table (or the
+            // field) that had them is gone, and the runtime would hand focus to the next stop,
+            // the tab strip's +, ring and tooltip showing.
+            tx.blur();
         }
         None => {
             let title = if item.attachments().is_empty() { reader_i18n::t::library_no_attachment() } else { reader_i18n::t::library_attachment_missing() };
@@ -630,9 +634,9 @@ pub fn open_item(s: &mut App, index: usize) {
 }
 
 /// Open the selected item's attachment (the table's Return, the details pane's button).
-pub fn open_selected(s: &mut App, _tx: &mut Tx) {
+pub fn open_selected(s: &mut App, tx: &mut Tx) {
     if let Some(i) = s.library.selected() {
-        open_item(s, i);
+        open_item(s, i, tx);
     }
 }
 
