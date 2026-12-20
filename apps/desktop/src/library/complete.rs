@@ -16,16 +16,23 @@ use std::sync::mpsc::{Receiver, channel};
 
 type Outcome = Result<Completed, AddError>;
 
+struct Running {
+    dir: PathBuf,
+    key: String,
+    root: PathBuf,
+    rx: Receiver<Outcome>,
+}
+
 #[derive(Default)]
 pub struct Completing {
-    /// The item being looked up again (its folder), and the answer to come.
-    running: Option<(PathBuf, String, Receiver<Outcome>)>,
+    /// The item being looked up again (its folder, its key, its project), and the answer to come.
+    running: Option<Running>,
 }
 
 impl Completing {
     /// Whether the item in `dir` is being looked up again.
     pub fn running(&self, dir: &std::path::Path) -> bool {
-        self.running.as_ref().is_some_and(|(d, _, _)| d == dir)
+        self.running.as_ref().is_some_and(|r| r.dir == dir)
     }
 }
 
@@ -39,7 +46,7 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let recognize = super::first_run::recognize();
     let (tx, rx) = channel();
-    s.library.completing.running = Some((dir, key.clone(), rx));
+    s.library.completing.running = Some(Running { dir, key: key.clone(), root: root.clone(), rx });
     s.library.failed = None;
     let _ = crate::background::spawn("library-complete", move || {
         let net = platform::net();
@@ -59,15 +66,18 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
 
 /// The answer: the item read again, its fetched BibTeX kept, a rename offered; or why not.
 pub fn poll(s: &mut App) -> bool {
-    let Some((_, _, rx)) = &s.library.completing.running else { return false };
-    let Ok(r) = rx.try_recv() else { return false };
-    let Some((dir, key, _)) = s.library.completing.running.take() else { return false };
+    let Some(running) = &s.library.completing.running else { return false };
+    let Ok(r) = running.rx.try_recv() else { return false };
+    let Some(Running { dir, key, root, .. }) = s.library.completing.running.take() else { return false };
     match r {
         Ok(done) => {
-            if let (Some(bib), Some(root)) = (&done.fetched, s.library.data.as_ref().map(|d| d.lib.project.root.clone())) {
+            // Kept for its project, even if the person has switched since.
+            if let Some(bib) = &done.fetched {
                 super::remember::fetched(s, &root, &done.key, bib);
             }
-            super::reload_items(s, &[done.dir]);
+            if s.library.data.as_ref().is_some_and(|d| d.lib.project.root == root) {
+                super::reload_items(s, &[done.dir]);
+            }
         }
         Err(e) => {
             let why = match e {

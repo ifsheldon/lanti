@@ -43,6 +43,9 @@ pub fn switch(s: &mut App, path: PathBuf) {
     // What was put in the trash goes now; what was waiting to be added stays out of the new one.
     trash::flush(s);
     ingest::cancel(s);
+    ingest::switched(s);
+    // A notice about the project left (a duplicate's Add anyway) goes with it.
+    s.library.notice = None;
     watch::stop(s);
     s.library.open(path);
     save_prefs(s);

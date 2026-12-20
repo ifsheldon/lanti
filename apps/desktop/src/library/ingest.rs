@@ -39,6 +39,9 @@ pub struct Job {
     opts: AddOptions,
     /// Send its PDF to the recogniser (Settings' switch, spec 10.1).
     recognize: bool,
+    /// The project it goes into: the one shown when it was asked for, even if the person has
+    /// switched since.
+    root: PathBuf,
 }
 
 /// A row "recognising…": an input waiting or under way.
@@ -79,7 +82,6 @@ struct Shared {
     jobs: VecDeque<Job>,
     /// The worker is running (it stops when the queue is empty).
     running: bool,
-    project: Option<PathBuf>,
     results: Vec<(Job, Result<Added, AddError>)>,
 }
 
@@ -104,9 +106,14 @@ impl Recognizer for Off {
     }
 }
 
+/// The project shown, when it's read.
+fn shown_root(s: &App) -> Option<PathBuf> {
+    s.library.data.as_ref().map(|d| d.lib.project.root.clone())
+}
+
 /// Queue `reqs` for the shown project.
 fn enqueue(s: &mut App, reqs: Vec<Request>, opts: AddOptions) {
-    let Some(project) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
+    let Some(project) = shown_root(s) else { return };
     let recognize = super::first_run::recognize();
     let q = &mut s.library.ingest;
     if q.rows.is_empty() {
@@ -122,16 +129,15 @@ fn enqueue(s: &mut App, reqs: Vec<Request>, opts: AddOptions) {
         q.next += 1;
         let label = label(&req);
         q.rows.push(Row { id: q.next, label: label.clone() });
-        jobs.push(Job { id: q.next, label, req, opts: opts.clone(), recognize });
+        jobs.push(Job { id: q.next, label, req, opts: opts.clone(), recognize, root: project.clone() });
     }
     q.total += jobs.len();
-    push(q, project, jobs);
+    push(q, jobs);
 }
 
 /// Hand `jobs` to the worker, starting it if it's stopped.
-fn push(q: &mut Queue, project: PathBuf, jobs: Vec<Job>) {
+fn push(q: &mut Queue, jobs: Vec<Job>) {
     let mut sh = q.shared.lock().unwrap_or_else(|e| e.into_inner());
-    sh.project = Some(project);
     sh.jobs.extend(jobs);
     if sh.running {
         return;
@@ -142,23 +148,25 @@ fn push(q: &mut Queue, project: PathBuf, jobs: Vec<Job>) {
     let _ = crate::background::spawn("library-ingest", move || work(shared));
 }
 
-/// The worker: one input at a time until the queue is empty. The project is read once per run,
-/// and each add sees the items the ones before it made (`Ingest` keeps them).
+/// The worker: one input at a time until the queue is empty. Each job's project is read once
+/// while the jobs keep to it, and each add sees the items the ones before it made (`Ingest`
+/// keeps them).
 fn work(shared: Arc<Mutex<Shared>>) {
     let net = platform::net();
     let off = Off;
     let mut lib: Option<(PathBuf, reader_library::Library)> = None;
     loop {
-        let (job, project) = {
+        let job = {
             let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
-            match (sh.jobs.pop_front(), sh.project.clone()) {
-                (Some(j), Some(p)) => (j, p),
-                _ => {
+            match sh.jobs.pop_front() {
+                Some(j) => j,
+                None => {
                     sh.running = false;
                     return;
                 }
             }
         };
+        let project = job.root.clone();
         if lib.as_ref().is_none_or(|(p, _)| *p != project) {
             lib = match Project::open(&project, crate::brand::PROJECT_FILE) {
                 Ok(p) => Some((project.clone(), scan::scan(&p))),
@@ -329,8 +337,25 @@ pub fn cancel(s: &mut App) {
     q.total -= dropped.len().min(q.total);
 }
 
-/// Add anyway (a duplicate's notice): the same input again, forced.
+/// The project changed (after `cancel`): its rows, questions and failures go with it. An input
+/// under way still finishes into its own project (`poll`).
+pub fn switched(s: &mut App) {
+    let q = &mut s.library.ingest;
+    q.rows.clear();
+    q.questions.clear();
+    q.total = 0;
+    q.done = 0;
+    q.added.clear();
+    if !std::mem::take(&mut q.failures).is_empty() {
+        s.library.failed = None;
+    }
+}
+
+/// Add anyway (a duplicate's notice): the same input again, forced, in the project it was for.
 pub fn again(s: &mut App, mut job: Job, _tx: &mut Tx) {
+    if shown_root(s).as_ref() != Some(&job.root) {
+        return;
+    }
     job.opts.force = true;
     let req = job.req.clone();
     enqueue(s, vec![req], job.opts);
@@ -339,6 +364,9 @@ pub fn again(s: &mut App, mut job: Job, _tx: &mut Tx) {
 /// The other-version question's answer: replace, keep both (`None`: cancel).
 pub fn answer(s: &mut App, how: Option<NewVersion>) {
     let Some(q) = s.library.ingest.questions.pop_front() else { return };
+    if shown_root(s).as_ref() != Some(&q.job.root) {
+        return;
+    }
     if let Some(how) = how {
         let mut opts = q.job.opts.clone();
         opts.new_version = Some(how);
@@ -350,7 +378,8 @@ pub fn answer(s: &mut App, how: Option<NewVersion>) {
 pub fn retry(s: &mut App, _tx: &mut Tx) {
     let failed = std::mem::take(&mut s.library.ingest.failures);
     s.library.failed = None;
-    for (job, _) in failed {
+    let root = shown_root(s);
+    for (job, _) in failed.into_iter().filter(|(j, _)| Some(&j.root) == root.as_ref()) {
         enqueue(s, vec![job.req], job.opts);
     }
 }
@@ -361,16 +390,27 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     if results.is_empty() {
         return false;
     }
+    let shown = shown_root(s);
     for (job, r) in results {
+        // The BibTeX as fetched, for the update check to come (spec 7.3, 8), in its project.
+        if let Ok(a) = &r
+            && let Some(bib) = &a.fetched
+        {
+            super::remember::fetched(s, &job.root, &a.key, bib);
+        }
+        // A project switched away from: what came of it isn't this one's to show.
+        if shown.as_ref() != Some(&job.root) {
+            if let Err(AddError::Failed(e)) = &r {
+                tracing::warn!("couldn't add {} to {}: {e}", job.label, job.root.display());
+                s.library.failed = Some(Failed { title: t::library_couldnt_add(&job.label), details: Some(e.message.clone()), shown: false });
+            }
+            continue;
+        }
         let q = &mut s.library.ingest;
         q.rows.retain(|row| row.id != job.id);
         q.done += 1;
         match r {
             Ok(a) => {
-                // The BibTeX as fetched, for the update check to come (spec 7.3, 8).
-                if let (Some(bib), Some(root)) = (&a.fetched, s.library.data.as_ref().map(|d| d.lib.project.root.clone())) {
-                    super::remember::fetched(s, &root, &a.key, bib);
-                }
                 super::reload_items(s, std::slice::from_ref(&a.dir));
                 s.library.ingest.added.push(a.dir.clone());
                 if let Some(other) = a.possible_duplicates.first() {
