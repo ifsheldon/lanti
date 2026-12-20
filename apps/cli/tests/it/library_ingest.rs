@@ -429,6 +429,17 @@ fn another_arxiv_version_asks_through_options() {
     assert_eq!(std::fs::read(e.p.join(&dir).join(format!("{key}.pdf"))).unwrap(), v1);
     let lock = e.read(&format!("{dir}/lock.toml"));
     assert!(lock.contains(&format!("name = \"{key}-v2.pdf\"\nhash = \"{}\"\nurl = \"https://arxiv.org/pdf/2010.11929v2\"", hash(&v2))), "{lock}");
+    // v1 again, though v2 is the highest it has: the same paper and version, a duplicate. A
+    // version whose bytes are another attachment's is one too.
+    let before = snapshot(&e.p);
+    for args in [&["2010.11929v1"][..], &["2010.11929v1", "--new-version", "attach"]] {
+        let (r, _) = e.refused(args);
+        assert_eq!((r["status"].as_str(), r["existing"]["rule"].as_str()), (Some("duplicate"), Some("arxiv")), "{r}");
+    }
+    e.can("download/arxiv.org/pdf/2010.11929v4", &v1);
+    let (r, _) = e.refused(&["2010.11929v4", "--new-version", "attach"]);
+    assert_eq!((r["status"].as_str(), r["existing"]["rule"].as_str()), (Some("duplicate"), Some("hash")), "{r}");
+    assert_eq!(snapshot(&e.p), before);
 
     // replace: the main PDF and its lock entry become v3's; its annotations are looked for in
     // v3 (spec 5), and one whose text v3 lacks is marked unlocated.

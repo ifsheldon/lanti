@@ -89,12 +89,26 @@ pub fn by_ids_except<'a>(lib: &'a Library, new: &EntryIds, dir: &std::path::Path
     None
 }
 
-/// The version of the same arXiv paper an item has, when both it and the new one name a version
-/// and they differ: (the item's, the new one's).
+/// When the new one names a version of the same arXiv paper and the item has others but not
+/// that one (its entry's, and every attachment's in `lock.toml`): (the item's highest, the new
+/// one's). The same version among them is an ordinary duplicate, as is an item that names none.
 pub fn other_version(item: &Item, new: &EntryIds) -> Option<(u32, u32)> {
     let (a, Some(nv)) = new.arxiv.as_ref()? else { return None };
-    let (b, Some(hv)) = item_ids(item).arxiv? else { return None };
-    (*a == b && hv != *nv).then_some((hv, *nv))
+    let mut have: Vec<u32> = Vec::new();
+    if let Some((b, v)) = item.bib.as_ref().map(ids::of_entry).and_then(|i| i.arxiv)
+        && b == *a
+    {
+        have.extend(v);
+    }
+    for e in item.lock.iter().filter(|e| !e.is_asset()) {
+        if let Some((b, Some(v))) = e.url.as_deref().and_then(ids::arxiv_of_url)
+            && b == *a
+        {
+            have.push(v);
+        }
+    }
+    let highest = *have.iter().max()?;
+    (!have.contains(nv)).then_some((highest, *nv))
 }
 
 fn letters(s: &str) -> String {
