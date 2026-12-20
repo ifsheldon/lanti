@@ -155,7 +155,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, side: bool, detail: bool) -> El {
         let fix = ingest::can_retry(s).then(|| crate::chrome::fix("library-retry-add", t::library_try_again(), ingest::retry, k));
         crate::chrome::error_pill(crate::chrome::Failed { key: "library-error", title: f.title.clone(), about: None, fix, details, close: |s: &mut App| s.library.failed = None }, k)
     });
-    let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(pill).collect();
+    let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(super::trash::pill(s, k)).chain(pill).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
     col().key("library").w_full().grow(1.0).min_h(0.0).child(toolbar(s, k, side, detail)).child(middle).children(add_popover(s, k)).children(pills)
 }

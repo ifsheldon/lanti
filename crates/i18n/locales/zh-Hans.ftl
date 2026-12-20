@@ -2955,6 +2955,7 @@ library-other-version-about = 文献库里是这篇的第 { $have } 版，这个
 library-replace-pdf = 替换 PDF
 library-keep-both = 两个都留
 library-move-to-trash = 移到废纸篓
+library-undo-delete = 撤销移到废纸篓
 library-moved-to-trash = 已将 { $key } 移到废纸篓。
 library-moved-many-to-trash = 已将 { $count } 个条目移到废纸篓。
 library-couldnt-trash = 无法将 { $key } 移到废纸篓

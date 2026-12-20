@@ -3164,6 +3164,7 @@ library-other-version-about = Kitaplıkta bu makalenin { $have }. sürümü var;
 library-replace-pdf = PDF’yi değiştir
 library-keep-both = İkisini de tut
 library-move-to-trash = Çöp Sepetine taşı
+library-undo-delete = Çöp Sepetine taşımayı geri al
 library-moved-to-trash = { $key } Çöp Sepetine taşındı.
 library-moved-many-to-trash = { $count } öğe Çöp Sepetine taşındı.
 library-couldnt-trash = { $key } Çöp Sepetine taşınamadı

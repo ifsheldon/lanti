@@ -2972,6 +2972,7 @@ library-other-version-about = Pustaka memiliki versi { $have } dari makalah ini;
 library-replace-pdf = Ganti PDF
 library-keep-both = Simpan keduanya
 library-move-to-trash = Pindahkan ke Tempat Sampah
+library-undo-delete = Urungkan pindah ke Tempat Sampah
 library-moved-to-trash = { $key } dipindahkan ke Tempat Sampah.
 library-moved-many-to-trash = { $count } item dipindahkan ke Tempat Sampah.
 library-couldnt-trash = Tidak dapat memindahkan { $key } ke Tempat Sampah

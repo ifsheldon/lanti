@@ -3532,6 +3532,7 @@ library-other-version-about = في المكتبة الإصدار { $have } من 
 library-replace-pdf = استبدال PDF
 library-keep-both = الاحتفاظ بالاثنين
 library-move-to-trash = نقل إلى سلة المهملات
+library-undo-delete = التراجع عن النقل إلى سلة المهملات
 library-moved-to-trash = نُقل { $key } إلى سلة المهملات.
 library-moved-many-to-trash = { $count ->
     [one] نُقل عنصر واحد إلى سلة المهملات.

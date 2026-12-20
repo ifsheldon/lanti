@@ -3246,6 +3246,7 @@ library-other-version-about = La libreria ha la versione { $have } di questo art
 library-replace-pdf = Sostituisci PDF
 library-keep-both = Tienili entrambi
 library-move-to-trash = Sposta nel cestino
+library-undo-delete = Annulla spostamento nel cestino
 library-moved-to-trash = { $key } spostato nel cestino.
 library-moved-many-to-trash = { $count ->
     [one] { $count } elemento spostato nel cestino.

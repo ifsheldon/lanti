@@ -3181,6 +3181,7 @@ library-other-version-about = लाइब्रेरी में इस प�
 library-replace-pdf = PDF बदलें
 library-keep-both = दोनों रखें
 library-move-to-trash = ट्रैश में डालें
+library-undo-delete = ट्रैश में डालना पूर्ववत करें
 library-moved-to-trash = { $key } ट्रैश में डाला गया।
 library-moved-many-to-trash = { $count } आइटम ट्रैश में डाले गए।
 library-couldnt-trash = { $key } ट्रैश में नहीं डाला जा सका

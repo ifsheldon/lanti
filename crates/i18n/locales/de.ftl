@@ -3198,6 +3198,7 @@ library-other-version-about = Die Bibliothek hat Version { $have } dieser Arbeit
 library-replace-pdf = PDF ersetzen
 library-keep-both = Beide behalten
 library-move-to-trash = In den Papierkorb legen
+library-undo-delete = In den Papierkorb legen widerrufen
 library-moved-to-trash = { $key } wurde in den Papierkorb gelegt.
 library-moved-many-to-trash = { $count ->
     [one] { $count } Eintrag wurde in den Papierkorb gelegt.

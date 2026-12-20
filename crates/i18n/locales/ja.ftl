@@ -2982,6 +2982,7 @@ library-other-version-about = ライブラリにはこの論文のバージョ�
 library-replace-pdf = PDF を置き換える
 library-keep-both = 両方残す
 library-move-to-trash = ゴミ箱に入れる
+library-undo-delete = ゴミ箱に入れたのを取り消す
 library-moved-to-trash = { $key } をゴミ箱に入れました。
 library-moved-many-to-trash = { $count } 件をゴミ箱に入れました。
 library-couldnt-trash = { $key } をゴミ箱に入れられませんでした

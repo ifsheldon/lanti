@@ -3247,6 +3247,7 @@ library-other-version-about = A biblioteca tem a versão { $have } deste artigo;
 library-replace-pdf = Substituir PDF
 library-keep-both = Manter os dois
 library-move-to-trash = Mover para o Lixo
+library-undo-delete = Desfazer mover para o Lixo
 library-moved-to-trash = { $key } foi movido para o Lixo.
 library-moved-many-to-trash = { $count ->
     [one] { $count } item foi movido para o Lixo.

@@ -160,7 +160,7 @@ pub struct State {
     watch: watch::Watch,
     /// Items moved out of view by Delete, still on disk until their Undo's time is up.
     pub trash: trash::Pending,
-    /// The neutral hint pill: what Delete did (Undo), a duplicate (Add anyway).
+    /// The neutral hint pill: what was copied or exported, a duplicate (Add anyway).
     notice: Option<notice::Notice>,
     /// The citation key being renamed in the details pane, and why the last try failed.
     pub key_edit: Option<FieldEdit>,
@@ -644,6 +644,15 @@ pub fn can_add(s: &App) -> bool {
 
 pub fn delete_selected(s: &mut App, tx: &mut Tx) {
     trash::delete_selected(s, tx);
+}
+
+/// Ctrl/Cmd+Z in the library: the latest Delete still within its Undo time put back.
+pub fn undo_delete(s: &mut App, tx: &mut Tx) {
+    trash::undo(s, tx);
+}
+
+pub fn can_undo_delete(s: &App) -> bool {
+    trash::can_undo(s)
 }
 
 pub fn add_command(s: &mut App, tx: &mut Tx) {

@@ -2973,6 +2973,7 @@ library-other-version-about = 라이브러리에는 이 논문의 버전 { $have
 library-replace-pdf = PDF 바꾸기
 library-keep-both = 둘 다 유지
 library-move-to-trash = 휴지통으로 이동
+library-undo-delete = 휴지통으로 이동 실행 취소
 library-moved-to-trash = { $key }을(를) 휴지통으로 이동했습니다.
 library-moved-many-to-trash = { $count }개 항목을 휴지통으로 이동했습니다.
 library-couldnt-trash = { $key }을(를) 휴지통으로 이동할 수 없음

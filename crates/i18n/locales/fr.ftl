@@ -3293,6 +3293,7 @@ library-other-version-about = La bibliothèque contient la version { $have } de 
 library-replace-pdf = Remplacer le PDF
 library-keep-both = Garder les deux
 library-move-to-trash = Placer dans la corbeille
+library-undo-delete = Annuler le placement dans la corbeille
 library-moved-to-trash = { $key } a été placé dans la corbeille.
 library-moved-many-to-trash = { $count ->
     [one] { $count } élément a été placé dans la corbeille.

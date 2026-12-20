@@ -3381,6 +3381,7 @@ library-other-version-about = В библиотеке есть версия { $h
 library-replace-pdf = Заменить PDF
 library-keep-both = Оставить оба
 library-move-to-trash = Переместить в корзину
+library-undo-delete = Отменить перемещение в корзину
 library-moved-to-trash = { $key } перемещено в корзину.
 library-moved-many-to-trash = { $count ->
     [one] { $count } запись перемещена в корзину.

@@ -5007,6 +5007,7 @@ library-replace-pdf = Replace PDF
 library-keep-both = Keep both
 # Library view: command and row menu item: moves the selected items' folders to the system's trash.
 library-move-to-trash = Move to Trash
+library-undo-delete = Undo move to Trash
 # Library view: notice after Move to Trash (with Undo). $key is the item's citation key.
 library-moved-to-trash = Moved { $key } to the Trash.
 # Library view: the same for several items.

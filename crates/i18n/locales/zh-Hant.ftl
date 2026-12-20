@@ -2971,6 +2971,7 @@ library-other-version-about = 文獻庫裡是這篇的第 { $have } 版，這個
 library-replace-pdf = 取代 PDF
 library-keep-both = 兩個都保留
 library-move-to-trash = 移到垃圾桶
+library-undo-delete = 還原移到垃圾桶
 library-moved-to-trash = 已將 { $key } 移到垃圾桶。
 library-moved-many-to-trash = 已將 { $count } 個條目移到垃圾桶。
 library-couldnt-trash = 無法將 { $key } 移到垃圾桶

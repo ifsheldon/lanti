@@ -3202,6 +3202,7 @@ library-other-version-about = La biblioteca tiene la versión { $have } de este 
 library-replace-pdf = Reemplazar PDF
 library-keep-both = Conservar ambos
 library-move-to-trash = Trasladar a la papelera
+library-undo-delete = Deshacer traslado a la papelera
 library-moved-to-trash = { $key } se trasladó a la papelera.
 library-moved-many-to-trash = { $count ->
     [one] { $count } elemento se trasladó a la papelera.

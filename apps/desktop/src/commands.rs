@@ -744,6 +744,8 @@ fn table() -> Vec<Command> {
         separator("File").app_menu_(),
         // macOS: the app menu's own ⌘Q; Windows: Alt+F4, the window's.
         item("File", if cfg!(target_os = "windows") { msg::EXIT } else { msg::QUIT }, per("", "", "ctrl+q"), |_, tx| tx.quit()).popup_only_().always_().system_(per("cmd+q", "alt+f4", "")).needs(Needs::Quit),
+        // The library's: its Delete taken back while its Undo lasts (before the reader's, which has no document then).
+        item("Edit", msg::LIBRARY_UNDO_DELETE, same("mod+z"), crate::library::undo_delete).after_standard().when(crate::library::can_undo_delete),
         item("Edit", msg::UNDO, same("mod+z"), |s, _| crate::edit::undo(s)).popup_only_().when(crate::edit::can_undo),
         // Off macOS both redo chords word-processors give it work (Ctrl+Y as Word's and
         // Notepad's, Ctrl+Shift+Z as most editors'); macOS keeps ⇧⌘Z alone.
