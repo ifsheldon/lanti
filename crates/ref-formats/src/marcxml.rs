@@ -7,6 +7,7 @@
 
 use crate::item::Item;
 use crate::marc::{Record, SUBFIELD_DELIMITER};
+use crate::xml::{self, children};
 use crate::{Format, Reader, Source};
 use roxmltree::Node;
 
@@ -23,31 +24,15 @@ fn detect(src: &Source) -> u8 {
 
 /// Every record with data fields; a file that isn't XML is one error.
 pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    match parse(text) {
-        Ok(records) => records.iter().map(Record::translate).collect(),
+    match xml::parse_file(text) {
+        Ok(doc) => items_in(doc.root()),
         Err(e) => vec![Err(e)],
     }
 }
 
-/// Element children of `n` named `name`.
-fn children<'a, 'i>(n: Node<'a, 'i>, name: &'a str) -> impl Iterator<Item = Node<'a, 'i>> + 'a {
-    n.children().filter(move |c| c.is_element() && c.tag_name().name() == name)
-}
-
-/// `node.textContent`: all the text below it.
-fn text_content(n: Node) -> String {
-    n.descendants().filter(Node::is_text).filter_map(|d| d.text()).collect()
-}
-
-/// Parse a file or a catalogue's answer: a DOCTYPE is allowed and ignored, as the translators'
-/// `DOMParser` allows it, but a document that declares an entity is refused. roxmltree expands
-/// internal entities in full, so one big entity referenced a few thousand times grows to
-/// gigabytes; no catalogue declares any.
-fn parse_xml(s: &str) -> Result<roxmltree::Document<'_>, String> {
-    if s.contains("<!ENTITY") {
-        return Err("the document declares XML entities, which are refused".into());
-    }
-    roxmltree::Document::parse_with_options(s, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).map_err(|e| format!("it isn't XML: {e}"))
+/// The MARCXML records at or below `n`, each as an item: a file's, or a METS section's.
+pub fn items_in(n: Node) -> Vec<Result<Item, String>> {
+    records_in(n, MARCXML_NS).iter().map(Record::translate).collect()
 }
 
 /// MARCXML's namespace.
@@ -62,14 +47,17 @@ pub fn parse(text: &str) -> Result<Vec<Record>, String> {
 /// [`parse`] for records in namespace `ns`: MarcXchange (ISO 25577), which the BnF answers, is
 /// MARCXML in a namespace of its own, and its translator reads it as MARCXML.
 pub fn parse_ns(text: &str, ns: &str) -> Result<Vec<Record>, String> {
-    let doc = parse_xml(text)?;
+    Ok(records_in(xml::parse(text)?.root(), ns))
+}
+
+fn records_in(n: Node, ns: &str) -> Vec<Record> {
     let mut out = Vec::new();
-    for r in doc.descendants().filter(|n| n.is_element() && n.tag_name().name() == "record" && n.tag_name().namespace() == Some(ns)) {
+    for r in n.descendants().filter(|n| n.is_element() && n.tag_name().name() == "record" && n.tag_name().namespace() == Some(ns)) {
         let datafields: Vec<_> = children(r, "datafield").collect();
         if datafields.is_empty() {
             continue;
         }
-        let leader = children(r, "leader").map(text_content).collect::<Vec<_>>().join(", ");
+        let leader = children(r, "leader").map(xml::text).collect::<Vec<_>>().join(", ");
         let mut record = Record::new(&leader);
         for f in datafields {
             let mut content = String::new();
@@ -90,5 +78,5 @@ pub fn parse_ns(text: &str, ns: &str) -> Result<Vec<Record>, String> {
         }
         out.push(record);
     }
-    Ok(out)
+    out
 }

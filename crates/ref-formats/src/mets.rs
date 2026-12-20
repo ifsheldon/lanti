@@ -83,8 +83,7 @@ fn base64(s: &str) -> Option<Vec<u8>> {
 }
 
 /// `callImport`'s handler: an item with fewer than two fields is dropped, `zxx` (no linguistic
-/// content) isn't a language, the object's files are added, and (for MODS) the call number
-/// goes.
+/// content) isn't a language, and the object's files are added.
 fn finish(mut item: Item, files: &[Attachment]) -> Option<Item> {
     if item.fields().count() <= 1 {
         return None;
@@ -93,7 +92,6 @@ fn finish(mut item: Item, files: &[Attachment]) -> Option<Item> {
     if item.get("language") == Some("zxx") {
         item.set("language", None::<String>);
     }
-    item.set("callNumber", None::<String>);
     Some(item)
 }
 
@@ -102,7 +100,11 @@ fn finish(mut item: Item, files: &[Attachment]) -> Option<Item> {
 fn mods_items(content: N, scope: N, files: &[Attachment], out: &mut Vec<Result<Item, String>>) {
     for root in xml::elements(content) {
         for m in crate::mods::records(root) {
-            out.extend(finish(crate::mods::item(m, scope), files).map(Ok));
+            // The translator empties a MODS record's call number.
+            out.extend(finish(crate::mods::item(m, scope), files).map(|mut i| {
+                i.set("callNumber", None::<String>);
+                Ok(i)
+            }));
         }
     }
 }
@@ -131,7 +133,33 @@ fn section(dmd: N, files: &[Attachment], out: &mut Vec<Result<Item, String>>) {
                 None => mods_items(wrap, wrap, files, out),
             }
         }
-        "MARC" => out.push(Err("a MARC section in a METS file isn't read yet".into())),
+        // The section doesn't say which MARC it holds, so the translator tries MARCXML, then
+        // binary MARC (and MAB2 after them, which isn't tried here: no METS file with it is known).
+        "MARC" => {
+            let finished = |items: Vec<Result<Item, String>>, out: &mut Vec<Result<Item, String>>| {
+                out.extend(items.into_iter().filter_map(|r| match r {
+                    Ok(i) => finish(i, files).map(Ok),
+                    Err(e) => Some(Err(format!("a MARC section: {e}"))),
+                }));
+            };
+            match xml::elements(wrap).find(|c| matches!(c.tag_name().name(), "xmlData" | "binData")) {
+                Some(d) if d.tag_name().name() == "binData" => {
+                    let Some(bytes) = base64(&xml::text(d)) else {
+                        out.push(Err("a MARC section's base64 data can't be read".into()));
+                        return;
+                    };
+                    match std::str::from_utf8(&bytes).ok().filter(|t| t.trim_start().starts_with('<')) {
+                        Some(text) => match xml::parse_file(text) {
+                            Ok(doc) => finished(crate::marcxml::items_in(doc.root()), out),
+                            Err(e) => out.push(Err(format!("a MARC section: {e}"))),
+                        },
+                        None => finished(crate::marc::read(&bytes), out),
+                    }
+                }
+                Some(d) => finished(crate::marcxml::items_in(d), out),
+                None => finished(crate::marcxml::items_in(wrap), out),
+            }
+        }
         "OTHER" => {}
         _ => out.push(Err(format!("the metadata type {kind} isn't read"))),
     }
