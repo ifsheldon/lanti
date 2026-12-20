@@ -295,37 +295,22 @@ impl Item {
 
     /// The annotation file, read now (`None` when there is none).
     pub fn read_annotations(&self) -> Result<Option<AnnotationFile>> {
-        let path = self.dir.join(ANNOTATION_FILE);
-        match read_opt(&path)? {
-            Some(s) => AnnotationFile::parse(&s).map(Some).map_err(|e| Error::new("unparseable", e).at(&path)),
-            None => Ok(None),
-        }
+        read_annotations(&self.dir)
     }
 
     /// `metadata.toml` read now, for an edit (an empty one when there is none).
     pub fn read_metadata(&self) -> Result<Metadata> {
-        let path = self.dir.join(METADATA_FILE);
-        match read_opt(&path)? {
-            Some(s) => Metadata::parse(&s).map_err(|e| Error::new("unparseable", e).at(&path)),
-            None => Ok(Metadata::new()),
-        }
+        read_metadata(&self.dir)
     }
 
     /// `lock.toml` read now, for an edit (an empty one when there is none).
     pub fn read_lock(&self) -> Result<Lock> {
-        let path = self.dir.join(LOCK_FILE);
-        match read_opt(&path)? {
-            Some(s) => Lock::parse(&s).map_err(|e| Error::new("unparseable", e).at(&path)),
-            None => Ok(Lock::new()),
-        }
+        read_lock(&self.dir)
     }
 
     /// `ref.bib`'s text and entry, read now.
     pub fn read_bib(&self) -> Result<(String, Entry)> {
-        let path = self.dir.join(BIB_FILE);
-        let s = read_opt(&path)?.ok_or_else(|| Error::new("unparseable", "missing").at(&path))?;
-        let e = Entry::parse_one(&s).map_err(|e| Error::new("unparseable", e.to_string()).at(&path))?;
-        Ok((s, e))
+        read_bib(&self.dir)
     }
 
     /// Every file under `assets/`, relative to it, `/`-separated, sorted.
@@ -353,6 +338,36 @@ fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
             Err(_) => {}
         }
     }
+}
+
+/// One of the item's files in `dir`, read and parsed now: `None` when it isn't there, an
+/// `unparseable` error at the file when it doesn't parse. What every edit starts from.
+fn read_parsed<T>(dir: &Path, name: &str, parse: impl FnOnce(&str) -> std::result::Result<T, String>) -> Result<Option<T>> {
+    let path = dir.join(name);
+    match read_opt(&path)? {
+        Some(s) => parse(&s).map(Some).map_err(|e| Error::new("unparseable", e).at(&path)),
+        None => Ok(None),
+    }
+}
+
+/// The annotation file in the item folder `dir`, read now (`None` when there is none).
+pub fn read_annotations(dir: &Path) -> Result<Option<AnnotationFile>> {
+    read_parsed(dir, ANNOTATION_FILE, AnnotationFile::parse)
+}
+
+/// `metadata.toml` in `dir` read now, for an edit (an empty one when there is none).
+pub fn read_metadata(dir: &Path) -> Result<Metadata> {
+    Ok(read_parsed(dir, METADATA_FILE, Metadata::parse)?.unwrap_or_default())
+}
+
+/// `lock.toml` in `dir` read now, for an edit (an empty one when there is none).
+pub fn read_lock(dir: &Path) -> Result<Lock> {
+    Ok(read_parsed(dir, LOCK_FILE, Lock::parse)?.unwrap_or_else(Lock::new))
+}
+
+/// `ref.bib` in `dir`: its text and entry, read now.
+pub fn read_bib(dir: &Path) -> Result<(String, Entry)> {
+    read_parsed(dir, BIB_FILE, |s| Entry::parse_one(s).map(|e| (s.to_string(), e)).map_err(|e| e.to_string()))?.ok_or_else(|| Error::new("unparseable", "missing").at(dir.join(BIB_FILE)))
 }
 
 /// Write an item's `ref.bib` in the canonical form.

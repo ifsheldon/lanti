@@ -4,25 +4,13 @@
 //! in the canonical form (spec 4.4, 4.5); an edit that changes nothing writes nothing.
 
 use crate::bibtex::Entry;
-use crate::item::{BIB_FILE, METADATA_FILE, write_bib, write_metadata};
+use crate::item::{read_bib, read_metadata, write_bib, write_metadata};
 use crate::latex;
-use crate::metadata::Metadata;
 use crate::{Error, Result};
-use crate::fsio::read_opt;
 use std::path::Path;
 
-fn read_metadata(dir: &Path) -> Result<Metadata> {
-    let path = dir.join(METADATA_FILE);
-    match read_opt(&path)? {
-        Some(s) => Metadata::parse(&s).map_err(|e| Error::new("unparseable", e).at(&path)),
-        None => Ok(Metadata::new()),
-    }
-}
-
 fn read_entry(dir: &Path) -> Result<Entry> {
-    let path = dir.join(BIB_FILE);
-    let s = read_opt(&path)?.ok_or_else(|| Error::new("unparseable", "missing").at(&path))?;
-    Entry::parse_one(&s).map_err(|e| Error::new("unparseable", e.to_string()).at(&path))
+    Ok(read_bib(dir)?.1)
 }
 
 /// Add `tag` to the item in `dir` (trimmed; the file keeps its tags sorted and without

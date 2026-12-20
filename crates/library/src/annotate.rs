@@ -151,11 +151,7 @@ pub fn id_seed() -> u64 {
 
 /// The item's annotation file as it is on disk now, or an empty one.
 pub fn read(item_dir: &Path) -> Result<AnnotationFile> {
-    let path = item_dir.join(ANNOTATION_FILE);
-    match crate::fsio::read_opt(&path)? {
-        Some(s) => AnnotationFile::parse(&s).map_err(|e| Error::new("unparseable", e).at(&path)),
-        None => Ok(AnnotationFile::new()),
-    }
+    Ok(crate::item::read_annotations(item_dir)?.unwrap_or_default())
 }
 
 /// What an edit did: the annotation as it now is (or was, when removed) and the line it is
