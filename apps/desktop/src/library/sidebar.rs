@@ -93,7 +93,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                 }
                 let path = n.path.clone();
                 let key = format!("lib-c-{}", n.path);
-                let picked = st.pick == Pick::Collection(n.path.clone());
+                let picked = matches!(&st.pick, Pick::Collection(c) if *c == n.path);
                 // Files dragged over a collection go into it: it shows picked while they're over.
                 let target = st.drop_at.as_deref() == Some(key.as_str());
                 let (into, over) = (n.path.clone(), key.clone());
@@ -129,7 +129,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                 side = side.child(
                     SidebarRow::new(tag.clone())
                         .detail(count(n.saturating_sub(hidden.tagged(tag))))
-                        .selected(st.pick == Pick::Tag(tag.clone()))
+                        .selected(matches!(&st.pick, Pick::Tag(t) if t == tag))
                         .on_select(move |s: &mut App, _tx: &mut Tx| super::pick(s, Pick::Tag(tg.clone())))
                         .build(k)
                         .key(format!("lib-t-{tag}")),

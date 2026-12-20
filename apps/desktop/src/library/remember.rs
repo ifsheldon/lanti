@@ -323,8 +323,13 @@ fn hash_of(s: &App, path: &Path) -> Option<String> {
 /// (`Item::main_attachment`), as `lock.toml` has it (an attachment not hashed there has none
 /// until it is opened).
 pub fn item_hash(s: &App, item: &reader_library::Item) -> Option<String> {
+    main_hash(s, item).map(str::to_string)
+}
+
+/// [`item_hash`], borrowed: a row's status is asked for every frame it is drawn.
+fn main_hash<'a>(s: &'a App, item: &'a reader_library::Item) -> Option<&'a str> {
     let main = item.main_attachment()?;
-    item.lock.iter().find(|e| e.name == main).and_then(|e| e.hash.clone()).or_else(|| s.library.remember.hashes.get(&item.dir.join(main)).cloned())
+    item.lock.iter().find(|e| e.name == main).and_then(|e| e.hash.as_deref()).or_else(|| s.library.remember.hashes.get(&item.dir.join(main)).map(String::as_str))
 }
 
 /// The reading status of a table row's item (its main attachment's, [`item_hash`]), the item in
@@ -332,7 +337,7 @@ pub fn item_hash(s: &App, item: &reader_library::Item) -> Option<String> {
 /// project, not in yet), when the attachment has no hash yet, and without the store.
 pub fn item_status(s: &App, item: &reader_library::Item) -> Option<Status> {
     let root = &s.library.data.as_ref()?.lib.project.root;
-    s.library.remember.status(root, &item_hash(s, item)?, item.added.as_deref())
+    s.library.remember.status(root, main_hash(s, item)?, item.added.as_deref())
 }
 
 /// What decides the status of an attachment the store has no row for ([`unkept`]): the root of
@@ -607,14 +612,13 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     // `added` moves it on (5000 items: 0.56 ms, median of five, once a project).
     if let Some(d) = s.library.data.as_ref() {
         let latest = || d.lib.items.iter().filter_map(|i| i.added.as_deref().and_then(reader_library::time::parse_utc)).max().unwrap_or(0);
-        s.library.remember.first_seen(&d.lib.project.root.clone(), latest);
-    }
-    // The project's recent searches, asked for once.
-    if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone())
-        && s.library.remember.available()
-        && s.library.remember.asked.insert(root.clone())
-    {
-        s.library.remember.send(Cmd::Searches(root));
+        s.library.remember.first_seen(&d.lib.project.root, latest);
+        // The project's recent searches, asked for once.
+        let r = &mut s.library.remember;
+        if r.available() && !r.asked.contains(&d.lib.project.root) {
+            r.asked.insert(d.lib.project.root.clone());
+            r.send(Cmd::Searches(d.lib.project.root.clone()));
+        }
     }
     // A search left still with results counts as used.
     if let Some(at) = s.library.remember.search_at {
