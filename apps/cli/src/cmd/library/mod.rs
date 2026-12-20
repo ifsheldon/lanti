@@ -68,6 +68,7 @@ pub mod ocr;
 pub mod offered;
 pub mod state_diag;
 pub mod store;
+pub mod transfer;
 
 use crate::Global;
 use crate::brand;
@@ -140,6 +141,10 @@ pub enum LibCommand {
     Complete(crate::cmd::library_ingest::CompleteArgs),
     /// Find an item's annotations again after its attachment changed: each that left its quote moves to where its quote and context match once, else is marked unlocated.
     Relocate(crate::cmd::library_annotate::RelocateArgs),
+    /// Copy items and collections into another project, whole: bibliography, attachments, annotations, assets, OCR. A paper the target has already is refused; a key taken there gets a suffix. Not within one project (an item lives in one collection: move it).
+    Copy(transfer::TransferArgs),
+    /// Move items and collections into another collection of this project, or into another project (with copy's rules). The key stays unless it is taken in the other project.
+    Move(transfer::TransferArgs),
     /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
     #[command(hide = true)]
     Diag(DiagArgs),
@@ -263,7 +268,7 @@ pub enum DiagCommand {
 pub(crate) fn exit_for(code: &str) -> u8 {
     match code {
         "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" | "unrecognized" | "no_text" => 1,
-        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" | "not_incomplete" | "read_only" | "not_in_annotation_file" | "library_attachment" | "attachment_missing" | "quote_not_found" | "quote_ambiguous" | "page_out_of_range" | "no_such_task" => 2,
+        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" | "not_incomplete" | "read_only" | "not_in_annotation_file" | "library_attachment" | "attachment_missing" | "quote_not_found" | "quote_ambiguous" | "page_out_of_range" | "no_such_task" | "no_such_collection" | "copy_within_project" | "into_itself" => 2,
         "io" | "locked" => 3,
         "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" | "not_a_pdf" | "unreadable" | "invalid_pdf" | "truncated" | "corrupt" | "newer_schema" => 4,
         "encrypted" => 5,
@@ -297,7 +302,7 @@ fn registry_path() -> Option<PathBuf> {
     dirs::app_config_dir(brand::BUNDLE_ID).map(|d| d.join("projects.toml"))
 }
 
-fn registry() -> Result<Registry, Fail> {
+pub(crate) fn registry() -> Result<Registry, Fail> {
     let p = registry_path().ok_or_else(|| Fail::io("can't tell where the app's config folder is (HOME isn't set)"))?;
     Registry::load(&p).map_err(fail)
 }
@@ -433,6 +438,8 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Fetch(x) => crate::cmd::library_ingest::fetch(x, at, g),
         LibCommand::Complete(x) => crate::cmd::library_ingest::complete(x, at, g),
         LibCommand::Relocate(x) => crate::cmd::library_annotate::relocate_cmd(x, g),
+        LibCommand::Copy(x) => transfer::copy(x, at, g),
+        LibCommand::Move(x) => transfer::mv(x, at, g),
         LibCommand::Diag(x) => diag(x, at, g),
         LibCommand::State(x) => crate::cmd::state_diag::run(x, at, g),
     }

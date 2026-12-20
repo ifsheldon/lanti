@@ -69,10 +69,16 @@ pub struct FetchArgs {
 
 #[derive(Serialize, JsonSchema)]
 pub struct ErrorDoc {
-    code: String,
-    message: String,
+    pub(crate) code: String,
+    pub(crate) message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     hint: Option<String>,
+}
+
+impl ErrorDoc {
+    pub fn new(code: impl Into<String>, message: impl Into<String>, hint: Option<String>) -> Self {
+        ErrorDoc { code: code.into(), message: message.into(), hint }
+    }
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -113,6 +119,12 @@ pub struct ExistingDoc {
     have: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     new: Option<u32>,
+}
+
+impl ExistingDoc {
+    pub fn new(key: String, path: String, rule: Option<String>) -> Self {
+        ExistingDoc { key, path, rule, have: None, new: None }
+    }
 }
 
 /// One input's outcome.

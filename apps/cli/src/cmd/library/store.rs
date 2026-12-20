@@ -47,6 +47,20 @@ impl Remember {
         self.keep("the fetched BibTeX", |s| s.set_fetched(project, key, bibtex));
     }
 
+    /// An item was copied or moved into another project (`lib copy`, `lib move`): its fetched
+    /// BibTeX goes with it, under its key there; a move leaves no row behind.
+    pub fn carried(&self, from: &Path, old: &str, to: &Path, new: &str, moved: bool) {
+        self.keep("a copied item's fetched BibTeX", |s| {
+            if let Some(f) = s.item(from, old)?.and_then(|st| st.fetched) {
+                s.set_fetched(to, new, &f)?;
+            }
+            if moved {
+                s.forget_item(from, old)?;
+            }
+            Ok(())
+        });
+    }
+
     /// The item's key changed: its row follows.
     pub fn renamed(&self, project: &Path, old: &str, new: &str) {
         self.keep("a renamed key", |s| s.rename_item(project, old, new).map(drop));
