@@ -2731,7 +2731,7 @@ fn prompt(s: &App, k: &Kit, layer: &mut Vec<El>, a: Asking) {
     let (submit, cancel) = (a.submit, a.cancel);
     let title = t::password_locked(&a.name);
     let about = match &a.agent {
-        Some(agent) => t::password_agent_waiting(agent, crate::brand::NAME),
+        Some(agent) => t::password_agent_waiting(agent, crate::i18n::display_name()),
         None => t::password_protected_about().to_string(),
     };
     // The agents' mark (Settings' Agents icon) when one asks.

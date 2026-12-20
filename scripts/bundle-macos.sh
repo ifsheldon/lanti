@@ -80,6 +80,12 @@ if [ "${BUNDLE_OCR_MODELS:-0}" = 1 ]; then
 fi
 # The licence texts, where About finds THIRD-PARTY-NOTICES.txt; the bundle holds the app alone.
 licences "$APP/Contents/Resources" ${NOTICES_FOR:+"$NOTICES_FOR" reader-desktop}
+# The name Finder, the Dock and the menu bar show in Chinese (brand.rs's NAME_ZH_*); every other
+# language keeps NAME (LSHasLocalizedDisplayName below).
+for pair in "zh-Hans=$NAME_HANS" "zh-Hant=$NAME_HANT"; do
+  mkdir -p "$APP/Contents/Resources/${pair%%=*}.lproj"
+  printf 'CFBundleDisplayName = "%s";\nCFBundleName = "%s";\n' "${pair#*=}" "${pair#*=}" > "$APP/Contents/Resources/${pair%%=*}.lproj/InfoPlist.strings"
+done
 # The languages the app speaks (crates/i18n/locales), so macOS treats it as localised: the
 # per-app language in System Settings lists them, and NSLocale.preferredLanguages follows it.
 # Scanner discovery browses eSCL's services through Bonjour (crates/scan/src/escl/dnssd_macos.rs):
@@ -92,6 +98,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <dict>
   <key>CFBundleName</key><string>$NAME</string>
   <key>CFBundleDisplayName</key><string>$NAME</string>
+  <key>LSHasLocalizedDisplayName</key><true/>
   <key>CFBundleIdentifier</key><string>$ID</string>
   <key>CFBundleExecutable</key><string>$NAME</string>
   <key>CFBundleIconFile</key><string>icon</string>${ICON_NAME_PLIST}

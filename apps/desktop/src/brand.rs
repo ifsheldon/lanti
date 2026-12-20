@@ -5,6 +5,13 @@
 /// Display name: window title, app menu, bundle name.
 pub const NAME: &str = "Lanti";
 
+/// The display name where the interface is in Simplified or Traditional Chinese: what a person
+/// reads there (window title, menus, About, notices, the launcher's and Finder's name). Everything
+/// that identifies the app (bundle, package, file and folder names, logs, the CLI) stays `NAME`.
+/// `i18n::display_name` picks one for the interface's language.
+pub const NAME_ZH_HANS: &str = "兰亭";
+pub const NAME_ZH_HANT: &str = "蘭亭";
+
 /// Reverse-DNS identifier: the macOS bundle identifier, the Linux app id (Wayland `app_id`,
 /// X11 `WM_CLASS`, the .desktop file and icon names), and the folder id for config, state and
 /// caches (`rune::dirs::AppDirs`).

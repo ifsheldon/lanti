@@ -334,9 +334,9 @@ pub(super) fn page(s: &App, k: &Kit) -> El {
     let opencode = crate::settings::setting_marked("agents-opencode", Some(mark), title, Some(about), control);
     page = page.child(section(k, "agents-opencode", None, vec![opencode]));
     let on = super::local::enabled();
-    let switch = Switch::new(on).label(t::agents_local_switch(crate::brand::NAME)).hide_label().on_toggle(|_: &mut App| super::set_local(!super::local::enabled())).build(crate::chrome::switch_kit(k.dark)).key("agents-local-switch");
+    let switch = Switch::new(on).label(t::agents_local_switch(crate::i18n::display_name())).hide_label().on_toggle(|_: &mut App| super::set_local(!super::local::enabled())).build(crate::chrome::switch_kit(k.dark)).key("agents-local-switch");
     let n = super::local::connected();
-    let local_about = if on && n > 0 { t::agents_local_connected(n.to_string()) } else { t::agents_local_about(crate::brand::NAME) };
+    let local_about = if on && n > 0 { t::agents_local_connected(n.to_string()) } else { t::agents_local_about(crate::i18n::display_name()) };
     // Copy setup once it's on: what an agent app needs is this install's command.
     let copy = on.then(|| Button::new(t::agents_copy_setup().to_string()).variant(ButtonVariant::Neutral).control_size(ControlSize::Regular).on_press(setup_menu).build(k).key("agents-copy-setup"));
     let controls = row().gap(12.0).center_y().children(copy).child(switch);
@@ -407,7 +407,7 @@ pub fn offer(s: &App, k: &Kit, window_w: Option<f32>) -> Option<El> {
     if !s.offers.opencode {
         return None;
     }
-    let toast = Toast::new("opencode-offer", t::agents_offer_title(crate::brand::NAME))
+    let toast = Toast::new("opencode-offer", t::agents_offer_title(crate::i18n::display_name()))
         .icon(k, &rune_theme_opencode::icons::FILE_DOCUMENT)
         .description(t::agents_offer_about().to_string())
         .action(k, t::agents_connect(), true, |s: &mut App, _: &mut Tx| {

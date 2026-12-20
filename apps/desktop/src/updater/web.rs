@@ -88,7 +88,7 @@ fn version() -> String {
 pub mod view {
     use super::{Status, status};
     use crate::app::App;
-    use crate::brand::NAME;
+    use crate::i18n::display_name;
     use crate::pwa;
     use reader_i18n::t;
     use rune::{El, Transition, Tx, row, text};
@@ -236,14 +236,14 @@ pub mod view {
 
     /// What a new build's version says, or that there is one when its worker didn't say.
     fn available(version: &Option<String>) -> String {
-        version.as_deref().map_or_else(|| t::updates_ready_title(NAME), t::updates_available)
+        version.as_deref().map_or_else(|| t::updates_ready_title(display_name()), t::updates_available)
     }
 
     /// The new build's row at the top of the ≡ menu (it's built as it opens).
     pub fn popup_item() -> Option<crate::own_menu::Item> {
         let item = match status() {
             Status::Available(v) => crate::own_menu::Item::new("update", t::update_now()).description(available(&v)),
-            Status::Downloading(Some(v)) => crate::own_menu::Item::new("update", t::updates_downloading_short()).description(t::updates_app_version(NAME, &v)),
+            Status::Downloading(Some(v)) => crate::own_menu::Item::new("update", t::updates_downloading_short()).description(t::updates_app_version(display_name(), &v)),
             Status::Downloading(None) => crate::own_menu::Item::new("update", t::updates_downloading_short()),
             _ => return None,
         };
@@ -275,7 +275,7 @@ pub mod view {
         let new = |v: &Option<String>| s.updates.asked || s.updates.dismissed() != Some(v.as_deref().unwrap_or(""));
         let toast = match &status {
             Status::Available(v) if new(v) => {
-                let toast = base(t::updates_ready_title(NAME)).lead(mark(k, &icons::DOWNLOAD));
+                let toast = base(t::updates_ready_title(display_name())).lead(mark(k, &icons::DOWNLOAD));
                 let toast = match v {
                     Some(v) => toast.description(t::updates_available(v)),
                     None => toast,
@@ -285,7 +285,7 @@ pub mod view {
             _ if !s.updates.asked => return None,
             Status::Checking => base(t::updates_checking().to_string()).lead(spinner(k)).build(k),
             Status::Downloading(v) => base(v.as_deref().map_or_else(|| t::updates_downloading_short().to_string(), t::updates_downloading)).lead(spinner(k)).build(k),
-            Status::Current => base(t::updates_current(NAME)).lead(mark(k, &icons::CIRCLE_CHECK)).description(t::about_version(super::version())).build(k),
+            Status::Current => base(t::updates_current(display_name())).lead(mark(k, &icons::CIRCLE_CHECK)).description(t::about_version(super::version())).build(k),
             Status::Failed(e) => base(t::updates_failed_title().to_string())
                 .lead(rune::icon(&icons::WARNING, 16.0).color(k.c.danger.fg))
                 .description(e.clone())
@@ -322,14 +322,14 @@ pub mod view {
             Status::Idle => (t::updates_web_about().into(), false, None),
             Status::Checking => (t::updates_checking().into(), false, None),
             Status::Downloading(v) => (v.as_deref().map_or_else(|| t::updates_downloading_short().to_string(), t::updates_downloading), false, Some(busy(t::updates_downloading_short(), "updates-now"))),
-            Status::Current => (t::updates_current(NAME), false, None),
+            Status::Current => (t::updates_current(display_name()), false, None),
             Status::Available(v) => (available(v), false, Some(button(t::update_now(), "updates-now", true, update_now))),
-            Status::Applying => (t::updates_ready_title(NAME), false, Some(busy(t::update_now(), "updates-now"))),
+            Status::Applying => (t::updates_ready_title(display_name()), false, Some(busy(t::update_now(), "updates-now"))),
             Status::Failed(e) => (t::updates_failed(e), true, None),
         };
         let controls = row().gap(8.0).child(check).children(action);
         let color = if danger { k.c.danger.fg } else { k.c.text_muted };
-        let rows = vec![setting_with(k, "updates", &t::updates_app_version(NAME, super::version()), Some(text(about).font(k.ty.small).color(color).wrap().w_full()), Some(controls))];
+        let rows = vec![setting_with(k, "updates", &t::updates_app_version(display_name(), super::version()), Some(text(about).font(k.ty.small).color(color).wrap().w_full()), Some(controls))];
         Some(section(k, "updates", Some(t::updates()), rows))
     }
 }

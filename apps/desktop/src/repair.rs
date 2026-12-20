@@ -38,7 +38,7 @@ pub fn is_repaired(s: &App) -> bool {
 pub fn notice(s: &App, k: &Kit) -> Option<El> {
     s.tab()?.damaged.as_ref().filter(|d| !d.dismissed)?;
     let c = &k.c;
-    let words = t::repaired_notice(crate::brand::NAME);
+    let words = t::repaired_notice(crate::i18n::display_name());
     // The words wrap and the pill shrinks to the window (a long language in a narrow one ran off
     // both sides, its close button with it); its buttons keep their size.
     let p = row()

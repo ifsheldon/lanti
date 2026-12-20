@@ -59,7 +59,7 @@ pub fn title() -> &'static str {
         return title;
     }
     // One per language the app is shown in, at most fifteen.
-    let title: &'static str = Box::leak(t::about_app(brand::NAME).into_boxed_str());
+    let title: &'static str = Box::leak(t::about_app(crate::i18n::display_name()).into_boxed_str());
     titles.push((lang, title));
     title
 }
@@ -133,7 +133,7 @@ pub(crate) fn mark(size: f32) -> El {
     // The tile spans 100..924 of the icon's 1024: the drawing's own margin is the card's.
     let full = size * 1024.0 / 824.0;
     let inset = (full - size) / 2.0;
-    el().key("icon").size(size, size).role("img").label(t::about_icon(brand::NAME)).child(el().absolute(-inset, -inset).size(full, full).pixels(icon_pixels()).a11y_hidden())
+    el().key("icon").size(size, size).role("img").label(t::about_icon(crate::i18n::display_name())).child(el().absolute(-inset, -inset).size(full, full).pixels(icon_pixels()).a11y_hidden())
 }
 
 /// The wordmark as an icon: its paths in the current colour, on a square view as wide as the art,
@@ -258,7 +258,7 @@ fn head(s: &App, k: &Kit, icon: f32) -> El {
     col()
         .items_center()
         .child(mark(icon))
-        .child(text(brand::NAME).font(display(k, 28.0)).color(c.text_strong).mt(22.0))
+        .child(text(crate::i18n::display_name()).font(display(k, 28.0)).color(c.text_strong).mt(22.0))
         .child(text(t::about_tagline()).font(k.ty.ui).color(c.text_muted).wrap().align(rune::Align::Center).max_w(SIZE.0 - 48.0).mt(4.0))
         .child(version(k).mt(18.0))
         .child(copy_button(s, k).mt(14.0))
@@ -350,7 +350,7 @@ fn credits(k: &Kit) -> El {
         .gap(10.0)
         .child(back)
         .child(text(t::about_acknowledgements()).font(display(k, 20.0)).color(c.text_strong).mt(6.0))
-        .child(text(t::about_licence_text(brand::NAME)).font(k.ty.ui).color(c.text_muted).wrap().w_full())
+        .child(text(t::about_licence_text(crate::i18n::display_name())).font(k.ty.ui).color(c.text_muted).wrap().w_full())
         .child(text(t::about_crates(*n as u64)).font(k.ty.ui).color(c.text_base).wrap().w_full())
         // The texts themselves, opened in the system's text viewer.
         .children(notices().map(|path| {

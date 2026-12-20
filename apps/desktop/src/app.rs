@@ -450,7 +450,7 @@ pub fn init_with(headless: bool) -> App {
         trace: std::env::var_os(brand::env_var("TRACE")).is_some(),
         headless,
         ocr: Default::default(),
-        title: brand::NAME.to_string(),
+        title: crate::i18n::display_name().to_string(),
         bench: std::env::var_os(brand::env_var("BENCH")).is_some(),
         settle: headless && std::env::args().any(|a| a == "--settle"),
         polled: false,
@@ -823,9 +823,9 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         s.ocr.warm_up(s.headless);
     }
     let title = match s.tab() {
-        Some(t) if t.edit.dirty() => reader_i18n::t::window_title_edited(&t.title, brand::NAME),
-        Some(t) => format!("{} — {}", t.title, brand::NAME),
-        None => brand::NAME.to_string(),
+        Some(t) if t.edit.dirty() => reader_i18n::t::window_title_edited(&t.title, crate::i18n::display_name()),
+        Some(t) => format!("{} — {}", t.title, crate::i18n::display_name()),
+        None => crate::i18n::display_name().to_string(),
     };
     if title != s.title {
         tx.set_title(title.clone());

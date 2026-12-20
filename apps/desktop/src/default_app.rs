@@ -18,7 +18,7 @@ use rune_kit::{Kit, Toast};
 use serde::{Deserialize, Serialize};
 
 use crate::app::App;
-use crate::brand::NAME;
+use crate::i18n::display_name;
 
 /// `queue.rs` `STARTUP_DELAY`.
 const STARTUP_DELAY: Duration = Duration::from_secs(2 * 60);
@@ -290,11 +290,11 @@ pub fn toast(s: &App, k: &Kit, window_w: Option<f32>) -> Option<El> {
         return None;
     }
     let about = match note {
-        Some(Note::Failed(why)) => t::default_app_failed(NAME, why),
+        Some(Note::Failed(why)) => t::default_app_failed(display_name(), why),
         _ => t::default_app_toast_about().to_string(),
     };
     // The kit's toast sets its actions in from the icon's column.
-    let toast = Toast::new("default-app-toast", t::default_app_toast(NAME))
+    let toast = Toast::new("default-app-toast", t::default_app_toast(display_name()))
         .icon(k, &rune_theme_opencode::icons::FILE_DOCUMENT)
         .description(about)
         .action(k, t::default_app_set(), true, |s: &mut App, _: &mut Tx| set(s))

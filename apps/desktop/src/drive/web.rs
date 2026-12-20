@@ -5,7 +5,7 @@
 
 use super::{File, Launch, file_name};
 use crate::app::App;
-use crate::brand::NAME;
+use crate::i18n::display_name;
 use crate::chrome::Countdown;
 use js_sys::{Array, Function, Promise, Reflect, Uint8Array};
 use reader_i18n::{Msg, msg, t};
@@ -877,7 +877,7 @@ fn tick(tx: &mut Tx) -> bool {
 /// Before Google's sign-in window: what it's for, Sign in with Google and Cancel.
 pub fn dialog(_: &App, k: &Kit, layer: &mut Vec<El>) {
     let asked = with(|d| match (d.asks.front(), d.signing) {
-        (Some(Ask::Open { .. }), false) => Some((t::drive_open_title().to_string(), t::drive_open_about(NAME))),
+        (Some(Ask::Open { .. }), false) => Some((t::drive_open_title().to_string(), t::drive_open_about(display_name()))),
         (Some(Ask::Save { path, .. }), false) => Some((t::drive_save_title(shown_name(path)), t::drive_save_about().to_string())),
         _ => None,
     });

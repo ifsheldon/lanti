@@ -192,7 +192,7 @@ impl Backend for Off {
         tools()
     }
     fn call(&self, _call: &Call) -> Reply {
-        Reply::text(reader_i18n::t::agents_local_off_error(crate::brand::NAME)).failed()
+        Reply::text(reader_i18n::t::agents_local_off_error(crate::i18n::display_name())).failed()
     }
 }
 
@@ -311,7 +311,7 @@ fn connect() -> Result<Ends, String> {
         return Ok(ends);
     }
     if !super::pref(super::PREF_LOCAL) {
-        return Err(reader_i18n::t::agents_local_off_error(crate::brand::NAME).to_string());
+        return Err(reader_i18n::t::agents_local_off_error(crate::i18n::display_name()).to_string());
     }
     launch()?;
     let start = Instant::now();
@@ -321,7 +321,7 @@ fn connect() -> Result<Ends, String> {
             return Ok(ends);
         }
     }
-    Err(reader_i18n::t::agents_local_not_listening(crate::brand::NAME).to_string())
+    Err(reader_i18n::t::agents_local_not_listening(crate::i18n::display_name()).to_string())
 }
 
 #[cfg(unix)]

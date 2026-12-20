@@ -124,6 +124,16 @@ pub fn range(first: impl std::fmt::Display, last: impl std::fmt::Display) -> Str
     format!("\u{2066}{first}–{last}\u{2069}")
 }
 
+/// The app's name as a person reads it in the interface's language now: `brand::NAME`, or its
+/// Chinese name (brand.rs). What identifies the app (bundle, files, logs) keeps `brand::NAME`.
+pub fn display_name() -> &'static str {
+    match reader_i18n::Language::current().tag() {
+        "zh-Hans" => crate::brand::NAME_ZH_HANS,
+        "zh-Hant" => crate::brand::NAME_ZH_HANT,
+        _ => crate::brand::NAME,
+    }
+}
+
 /// The way the interface's language reads: the window lays out in it (the pages keep theirs).
 pub fn direction() -> Direction {
     if Language::current().rtl() { Direction::Rtl } else { Direction::Ltr }

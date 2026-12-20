@@ -672,7 +672,7 @@ impl Options {
         stack.widthAnchor().constraintGreaterThanOrEqualToConstant(ACCESSORY_W).setActive(true);
         stack.setFrameSize(NSSize::new(fit.width.max(ACCESSORY_W), fit.height));
         this.setView(&stack);
-        this.setTitle(Some(&NSString::from_str(crate::brand::NAME)));
+        this.setTitle(Some(&NSString::from_str(crate::i18n::display_name())));
         drop(st);
         this.ivars().markups.set(Some(markups));
         this.ivars().image.set(Some(image));

@@ -12,7 +12,7 @@
 
 use super::{Install, Status, UpdateNow, Why};
 use crate::app::App;
-use crate::brand::NAME;
+use crate::i18n::display_name;
 use reader_i18n::t;
 use rune::{El, Transition, Tx, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Switch, Toast};
@@ -157,7 +157,7 @@ pub fn badge(s: &App, k: &Kit, button: El) -> El {
 
 /// What the update's row says at the top of the ≡ menu: its action and, under it, the stage.
 fn stage(status: &Status) -> Option<(String, String)> {
-    let app = |v: &str| t::updates_app_version(NAME, v);
+    let app = |v: &str| t::updates_app_version(display_name(), v);
     Some(match status {
         Status::Available { version } => (t::update_now().into(), t::updates_available(version)),
         Status::Download { version, .. } => (t::download_update().into(), t::updates_available(version)),
@@ -188,8 +188,8 @@ fn install_name(i: Install) -> &'static str {
 /// Why this copy links to the download, and what to do.
 fn why(why: Why, version: &str) -> String {
     match why {
-        Why::ReadOnly => t::updates_read_only(version, NAME),
-        Why::NotInstalled => t::updates_not_installed(version, NAME),
+        Why::ReadOnly => t::updates_read_only(version, display_name()),
+        Why::NotInstalled => t::updates_not_installed(version, display_name()),
     }
 }
 
@@ -231,12 +231,12 @@ pub fn toast(s: &App, k: &Kit, window_w: Option<f32>) -> Option<El> {
     let now = |s: &mut App, tx: &mut Tx| update_now(s, tx);
     let toast = match &status {
         Status::Ready { version } if new(version) => {
-            let toast = base(t::updates_ready_title(NAME)).description(ready(version, s));
+            let toast = base(t::updates_ready_title(display_name())).description(ready(version, s));
             // Restart to update's final check, then the quit: a spinner in the mark's place.
             if restarting(s) { toast.lead(spinner(k)) } else { toast.lead(mark(k, &icons::DOWNLOAD)).action(k, t::restart_to_update(), true, now) }.build(k)
         }
-        Status::Available { version } if new(version) => base(t::updates_out_title(NAME)).lead(mark(k, &icons::DOWNLOAD)).description(t::updates_available(version)).action(k, t::update_now(), true, now).build(k),
-        Status::Download { version, why: w } if new(version) => base(t::updates_out_title(NAME)).lead(mark(k, &icons::DOWNLOAD)).description(why(*w, version)).action(k, t::download_update(), true, now).build(k),
+        Status::Available { version } if new(version) => base(t::updates_out_title(display_name())).lead(mark(k, &icons::DOWNLOAD)).description(t::updates_available(version)).action(k, t::update_now(), true, now).build(k),
+        Status::Download { version, why: w } if new(version) => base(t::updates_out_title(display_name())).lead(mark(k, &icons::DOWNLOAD)).description(why(*w, version)).action(k, t::download_update(), true, now).build(k),
         _ if !s.updates.asked => return None,
         Status::Checking => base(t::updates_checking().to_string()).lead(spinner(k)).build(k),
         Status::Downloading { version, percent } => {
@@ -247,7 +247,7 @@ pub fn toast(s: &App, k: &Kit, window_w: Option<f32>) -> Option<El> {
             }
             .build(k)
         }
-        Status::Current { .. } => base(t::updates_current(NAME)).lead(mark(k, &icons::CIRCLE_CHECK)).description(t::about_version(super::VERSION)).build(k),
+        Status::Current { .. } => base(t::updates_current(display_name())).lead(mark(k, &icons::CIRCLE_CHECK)).description(t::about_version(super::VERSION)).build(k),
         Status::Failed(e) => base(t::updates_failed_title().to_string()).lead(rune::icon(&icons::WARNING, 16.0).color(k.c.danger.fg)).description(e.clone()).action(k, t::updates_try_again(), true, |_: &mut App, _: &mut Tx| super::check_now()).build(k),
         _ => return None,
     };
@@ -276,7 +276,7 @@ pub fn settings(s: &App, k: &Kit) -> Option<El> {
         Status::Off(super::Off::Disabled) => (t::updates_disabled().into(), false, None),
         Status::Off(super::Off::Managed) => (t::updates_managed().into(), false, None),
         Status::Current { checked: false } => (t::updates_about().into(), false, None),
-        Status::Current { checked: true } => (t::updates_current(NAME), false, None),
+        Status::Current { checked: true } => (t::updates_current(display_name()), false, None),
         Status::Checking => (t::updates_checking().into(), false, None),
         Status::Available { version } => (t::updates_available(version), false, Some(now(t::update_now()))),
         Status::Downloading { version, percent } => (t::updates_downloading(version), false, Some(busy(&percent.map_or_else(|| t::updates_downloading_short().into(), |p| t::updates_downloading_percent(u64::from(p))), "updates-now"))),
@@ -291,7 +291,7 @@ pub fn settings(s: &App, k: &Kit) -> Option<El> {
     };
     let controls = (!matches!(status, Status::Off(_))).then(|| row().gap(8.0).child(check).children(action));
     let color = if danger { k.c.danger.fg } else { k.c.text_muted };
-    let mut rows = vec![setting_with(k, "updates", &t::updates_app_version(NAME, super::VERSION), Some(text(about).font(k.ty.small).color(color).wrap().w_full()), controls)];
+    let mut rows = vec![setting_with(k, "updates", &t::updates_app_version(display_name(), super::VERSION), Some(text(about).font(k.ty.small).color(color).wrap().w_full()), controls)];
     if super::updates_itself() {
         let auto = Switch::new(super::auto_download())
             .label(t::updates_download_auto())

@@ -52,6 +52,8 @@ word() {
 desktop_entry() { # Exec command
   sed -e "s|@NAME@|$NAME|g" -e "s|@ID@|$ID|g" -e "s|@EXEC@|$1|g" \
     -e "s|@GENERIC@|$(word desktop-generic-name en)|" -e "s|@COMMENT@|$(word setup-tagline en)|" packaging/linux/app.desktop
+  # The name a person reads in Chinese (brand.rs's NAME_ZH_*); every other language keeps NAME.
+  printf 'Name[zh_CN]=%s\nName[zh_TW]=%s\n' "$NAME_HANS" "$NAME_HANT"
   # What kind of app it is and its line, in every language the app speaks (launchers pick the
   # desktop's): the locale's tag as freedesktop writes it.
   for f in crates/i18n/locales/*.ftl; do

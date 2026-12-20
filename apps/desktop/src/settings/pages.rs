@@ -45,9 +45,9 @@ fn default_app(k: &Kit) -> Option<El> {
     let about = |words: String, color| text(words).font(k.ty.small).color(color).wrap().w_full();
     let (about, button) = match (status?, note) {
         (Status::Unavailable, _) => return None,
-        (Status::Default, _) => (about(t::default_app_is(crate::brand::NAME), k.c.text_muted), false),
-        (Status::Other, Some(Note::Failed(why))) => (about(t::default_app_failed(crate::brand::NAME, why), k.c.danger.fg), true),
-        (Status::Other, Some(Note::Choose)) => (about(t::default_app_choose(crate::brand::NAME), k.c.text_muted), true),
+        (Status::Default, _) => (about(t::default_app_is(crate::i18n::display_name()), k.c.text_muted), false),
+        (Status::Other, Some(Note::Failed(why))) => (about(t::default_app_failed(crate::i18n::display_name(), why), k.c.danger.fg), true),
+        (Status::Other, Some(Note::Choose)) => (about(t::default_app_choose(crate::i18n::display_name()), k.c.text_muted), true),
         // Windows: why the button opens its settings rather than setting it.
         (Status::Other, None) => (about(if cfg!(windows) { t::default_app_other_windows() } else { t::default_app_other() }.to_string(), k.c.text_muted), true),
     };

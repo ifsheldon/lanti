@@ -289,7 +289,7 @@ pub fn dialog(s: &App, k: &Kit, still: bool, layer: &mut Vec<El>) {
     };
     let about = match &d.phase {
         Phase::Connecting => t::agents_connecting_about().to_string(),
-        Phase::Connected(_) => t::agents_connected_about(crate::brand::NAME),
+        Phase::Connected(_) => t::agents_connected_about(crate::i18n::display_name()),
         Phase::Failed(why) => reason(why),
     };
     // Two lines kept for it, so the card doesn't change height as it connects.

@@ -1110,7 +1110,7 @@ fn prompt(s: &App, tab: &crate::tab::Tab, p: &Pending, k: &Kit, layer: &mut Vec<
         .children(buttons);
     let mut d = Dialog::new("script-dialog", header)
         .close_button(false)
-        .description(t::script_from_document(crate::brand::NAME).to_string())
+        .description(t::script_from_document(crate::i18n::display_name()).to_string())
         .width(440.0)
         .fit()
         .open(true)
@@ -1122,7 +1122,7 @@ fn prompt(s: &App, tab: &crate::tab::Tab, p: &Pending, k: &Kit, layer: &mut Vec<
     if let Some(field) = field {
         d = d.child(row().w_full().px(16.0).pb(4.0).child(field.grow(1.0)));
         if matches!(&p.prompt, HostPrompt::Response { password: true, .. }) {
-            d = d.child(text(t::script_password_hint(crate::brand::NAME)).font(k.ty.small).color(k.c.text_muted).w_full().px(16.0).key("script-password-hint"));
+            d = d.child(text(t::script_password_hint(crate::i18n::display_name())).font(k.ty.small).color(k.c.text_muted).w_full().px(16.0).key("script-password-hint"));
         }
     }
     d.child(actions).build(k, layer);

@@ -836,7 +836,7 @@ pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
         rows = rows.child(line);
     }
     Dialog::new("recovery", t::recovery_title()).close_label(t::close())
-        .description(t::recovery_about(crate::brand::NAME))
+        .description(t::recovery_about(crate::i18n::display_name()))
         .width(500.0)
         .fit()
         .open(true)

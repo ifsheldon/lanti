@@ -23,7 +23,7 @@ ui=$(cargo tree -q --no-dedupe -p reader-core -p "$LOWER-library" -p "$LOWER-ref
     if (s != "") print root ":" s }') || fail "cargo tree" "$ui"
 [ -z "$ui" ] || fail "core crates depend on UI crates" "$ui"
 
-# 2. The product's name and bundle id are spelled in apps/desktop/src/brand.rs only (and the CLI's
+# 2. The product's name (NAME_ZH_* too) and bundle id are spelled in apps/desktop/src/brand.rs only (and the CLI's
 # and the FFI crate's names in their Cargo.toml): no string literal in Rust, no message in a
 # locale, and nothing (comments too) in the scripts or the mobile apps, which read scripts/brand.sh.
 # The library is ours, not upstream's: its crates, its schema names and its environment variable
@@ -31,17 +31,20 @@ ui=$(cargo tree -q --no-dedupe -p reader-core -p "$LOWER-library" -p "$LOWER-ref
 ours=(':!crates/library' ':!crates/ref-formats' ':!crates/library-pdf' ':!crates/state' ':!apps/desktop/src/library' ':!apps/cli/src/cmd/library' ':!apps/cli/tests/it/library*.rs' ':!apps/cli/tests/it/state.rs')
 name=$(sed -n 's/^pub const NAME: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)
 id=$(sed -n 's/^pub const BUNDLE_ID: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)
-if [ -z "$name" ] || [ -z "$id" ]; then
-  fail "brand.rs: NAME or BUNDLE_ID not found"
+hans=$(sed -n 's/^pub const NAME_ZH_HANS: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)
+hant=$(sed -n 's/^pub const NAME_ZH_HANT: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)
+if [ -z "$name" ] || [ -z "$id" ] || [ -z "$hans" ] || [ -z "$hant" ]; then
+  fail "brand.rs: NAME, NAME_ZH_HANS, NAME_ZH_HANT or BUNDLE_ID not found"
 else
   id_re=$(printf '%s' "$id" | sed 's/\./\\./g')
-  hits=$(git grep -n -i -E "\"[^\"]*($name|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
-  hits+=$(git grep -n -i -E "$name|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
+  names="$name|$hans|$hant"
+  hits=$(git grep -n -i -E "\"[^\"]*($names|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
+  hits+=$(git grep -n -i -E "$names|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
   mobile=()
   for d in apps/ios apps/android; do
     for e in swift kt kts gradle plist xml yml yaml sh; do mobile+=("$d/*.$e"); done
   done
-  hits+=$(git grep -n -i -E "$name|$id_re" -- scripts "${mobile[@]}")
+  hits+=$(git grep -n -i -E "$names|$id_re" -- scripts "${mobile[@]}")
   [ -z "$hits" ] || fail "the name or bundle id outside brand.rs" "$hits"
 fi
 

@@ -317,7 +317,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         // The page's keys without modifiers, once the focused control passed them on (keymap.rs).
         on_key: Some(keymap::after),
         min_size: Some((480.0, 360.0)),
-        ..AppSpec::new(brand::NAME, size, app::init_headless, view)
+        ..AppSpec::new(crate::i18n::display_name(), size, app::init_headless, view)
     };
     rune::App::new(spec)
         // Tab and Shift+Tab visit every control, as the window has them.
@@ -427,7 +427,7 @@ pub fn run() {
         // The page's keys without modifiers, once the focused control passed them on (keymap.rs).
         on_key: Some(keymap::after),
         min_size: Some((480.0, 360.0)),
-        ..AppSpec::new(brand::NAME, boot::window_size(), app::init, view)
+        ..AppSpec::new(crate::i18n::display_name(), boot::window_size(), app::init, view)
     };
     // The tabs sit in the titlebar band, the traffic lights centred on them.
     let app = rune::App::new(spec)
