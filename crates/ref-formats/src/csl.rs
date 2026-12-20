@@ -1,5 +1,6 @@
-//! CSL-JSON (what doi.org answers for a DOI of an agency that has neither UNIXREF nor DataCite
-//! JSON: JaLC, KISTI and others) to an item.
+//! CSL JSON to items: what doi.org answers for a DOI of an agency that has neither UNIXREF nor
+//! DataCite JSON (JaLC, KISTI and others), and CSL JSON files (citeproc's, Zotero's and
+//! Mendeley's export, pandoc's bibliographies).
 //!
 //! A port of Zotero's "CSL JSON" import translator (`CSL JSON.js`), Copyright © 2022
 //! Simon Kornblith and Sebastian Karcher, and of `Zotero.Utilities.Item.itemFromCSLJSON` (`utilities_item.js`),
@@ -86,8 +87,8 @@ fn date(d: &Value) -> Option<String> {
     Some(s)
 }
 
-/// `itemFromCSLJSON`.
-fn from_csl(c: &Value) -> Item {
+/// `itemFromCSLJSON`: one CSL item as a Zotero item.
+pub fn from_csl(c: &Value) -> Item {
     let ty = zotero_type(c);
     let mut item = Item::new(ty);
     let mut c = c.clone();
@@ -154,3 +155,54 @@ pub fn import(text: &str) -> Option<Item> {
     Some(from_csl(&first))
 }
 
+/// The CSL types the translator's `detectImport` accepts (CSL 1.0.2's, wider than
+/// [`CSL_TYPES`]: an item of a type that has no Zotero type of its own is a document).
+const DETECT_TYPES: &[&str] = &[
+    "article", "article-journal", "article-magazine", "article-newspaper", "bill", "book", "broadcast", "chapter", "classic", "collection", "dataset", "document", "entry", "entry-dictionary", "entry-encyclopedia", "event", "figure", "graphic", "hearing", "interview", "legal_case", "legislation", "manuscript", "map", "motion_picture", "musical_score", "pamphlet", "paper-conference", "patent", "performance", "personal_communication", "periodical", "post", "post-weblog", "regulation", "report", "review", "review-book", "song", "speech", "standard", "thesis", "treaty", "webpage",
+];
+
+/// CSL JSON files: an array of items or one item.
+pub const FORMAT: crate::Format = crate::Format { id: "csl-json", name: "CSL JSON", extensions: &["json"], detect, reader: crate::Reader::Text(read) };
+
+fn has_csl_type(v: &Value) -> bool {
+    v.get("type").and_then(Value::as_str).is_some_and(|t| DETECT_TYPES.contains(&t))
+}
+
+/// The items of a JSON text that is an array of objects or one object; `None` otherwise.
+fn items(text: &str) -> Option<Vec<Value>> {
+    match serde_json::from_str(text).ok()? {
+        Value::Array(a) => Some(a),
+        o @ Value::Object(_) => Some(vec![o]),
+        _ => None,
+    }
+}
+
+/// `detectImport`: JSON whose every item is an object with a CSL type. Ours also claims, less
+/// surely, JSON where only some are: those others are then records that can't be read, instead
+/// of the whole file being refused.
+fn detect(src: &crate::Source) -> u8 {
+    let Some(text) = src.text else { return 0 };
+    // Not JSON's start: not worth parsing.
+    if !text.trim_start().starts_with(['[', '{']) {
+        return 0;
+    }
+    let Some(all) = items(text) else { return 0 };
+    let typed = all.iter().filter(|v| has_csl_type(v)).count();
+    if typed == 0 {
+        0
+    } else if typed == all.len() {
+        95
+    } else {
+        60
+    }
+}
+
+/// Every item of a CSL JSON file (`doImport`: `itemFromCSLJSON` on each). An item that isn't an
+/// object with a CSL type is a record that can't be read; the translator would refuse the file.
+pub fn read(text: &str) -> Vec<Result<Item, String>> {
+    items(text)
+        .unwrap_or_default()
+        .iter()
+        .map(|v| if has_csl_type(v) { Ok(from_csl(v)) } else { Err("it isn't an object with a CSL type".to_string()) })
+        .collect()
+}

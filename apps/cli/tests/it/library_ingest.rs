@@ -319,6 +319,25 @@ fn add_endnote_tagged_chinese() {
     assert_eq!((v["results"][0]["possible_duplicates"].clone(), code), (json!(["zhang2020jiyu"]), 0), "{v}");
 }
 
+#[test]
+fn add_csl_json_items() {
+    let e = env("csl");
+    let csl = r#"[{"type":"article-journal","title":"A CSL paper","author":[{"family":"Doe","given":"Jane"}],"issued":{"date-parts":[[2021,5]]},"container-title":"Journal of Tests","DOI":"10.1000/csl.1","citation-key":"doe2021csl"},
+        {"type":"book","title":"Another book","author":[{"literal":"World Health Organization"}],"issued":{"date-parts":[[2019]]}}]"#;
+    let (v, code) = add_file(&e, "items.json", csl.as_bytes(), &[]);
+    assert_eq!((statuses(&v), code), (vec!["added", "added"], 0), "{v}");
+    // The item's own citation key is kept, as a .bib entry's is.
+    assert_eq!(e.read("refs/doe2021csl/ref.bib"), "@article{doe2021csl,\n  author = {Doe, Jane},\n  title = {A {CSL} paper},\n  journal = {Journal of Tests},\n  year = {2021},\n  month = may,\n  doi = {10.1000/csl.1},\n}\n");
+    assert_eq!(e.read("refs/worldhealthorganization2019another/ref.bib"), "@book{worldhealthorganization2019another,\n  author = {{World Health Organization}},\n  title = {Another book},\n  year = {2019},\n}\n");
+    let (v, code) = add_file(&e, "again.json", csl.as_bytes(), &[]);
+    assert_eq!((statuses(&v)[0], v["results"][1]["possible_duplicates"].clone(), code), ("duplicate", json!(["worldhealthorganization2019another"]), 1), "{v}");
+    // Other JSON is refused, not taken for a PDF.
+    let before = snapshot(&e.p);
+    let (v, code) = add_file(&e, "package.json", br#"{"name":"x","version":"1.0.0"}"#, &[]);
+    assert_eq!((v["results"][0]["error"]["code"].as_str(), code), (Some("unparseable"), 4), "{v}");
+    assert_eq!(snapshot(&e.p), before);
+}
+
 /// Text where a byte count lands inside a character (`Šť`, `中文`) once crashed every command
 /// that read the item, and every later `lib add`.
 #[test]

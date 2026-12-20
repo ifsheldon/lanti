@@ -1,8 +1,8 @@
 //! Reference files read into Zotero-shaped items, and items written as BibTeX.
 //!
-//! The formats: BibTeX, RIS (what publishers, databases and most reference managers export)
-//! and EndNote tagged / Refer / BibIX (`%0 Journal Article`, Google Scholar's and CNKI's
-//! "EndNote" export). Each is recognised by its content, the file's extension only breaking
+//! The formats: BibTeX, RIS (what publishers, databases and most reference managers export),
+//! EndNote tagged / Refer / BibIX (`%0 Journal Article`, Google Scholar's and CNKI's "EndNote"
+//! export) and CSL JSON. Each is recognised by its content, the file's extension only breaking
 //! ties, and read into [`Item`]s: Zotero's item (type, creators, fields by Zotero's names, tags,
 //! notes, links to files), which [`to_bibtex`] writes as one BibTeX entry the way Zotero's
 //! BibTeX export does. A record that can't be read is an error of its own; the others are kept.
@@ -86,7 +86,7 @@ pub struct Format {
 /// - 1 to 49: a weak hint, for formats that can't say more.
 ///
 /// A new format is one file (`mod` it above) with a `pub const FORMAT: Format`, and one line here.
-pub const FORMATS: &[Format] = &[BIBTEX, ris::FORMAT, refer::FORMAT];
+pub const FORMATS: &[Format] = &[BIBTEX, ris::FORMAT, refer::FORMAT, csl::FORMAT];
 
 /// BibTeX, for detection: its own parser reads it ([`bibtex`]).
 const BIBTEX: Format = Format { id: "bibtex", name: "BibTeX", extensions: &["bib", "bibtex"], detect: detect_bibtex, reader: Reader::Bibtex };
