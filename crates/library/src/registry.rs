@@ -100,17 +100,16 @@ impl Registry {
     pub fn set_global(&mut self, path: &Path) -> Result<()> {
         let path = std::path::absolute(path).map_err(|e| Error::io(path, e))?;
         self.add(&path, None)?;
-        // `global` first in the file, above the tables.
-        let mut fresh = DocumentMut::new();
-        fresh.insert("global", toml_edit::value(path.to_string_lossy().as_ref()));
-        for (k, v) in self.doc.iter() {
-            if k != "global" {
+        let global = toml_edit::value(path.to_string_lossy().as_ref());
+        if self.doc.contains_key("global") {
+            self.doc.insert("global", global);
+        } else {
+            // `global` first in the file, above the tables.
+            let mut fresh = DocumentMut::new();
+            fresh.insert("global", global);
+            for (k, v) in self.doc.iter() {
                 fresh.insert(k, v.clone());
             }
-        }
-        if self.doc.contains_key("global") {
-            self.doc.insert("global", toml_edit::value(path.to_string_lossy().as_ref()));
-        } else {
             self.doc = fresh;
         }
         Ok(())

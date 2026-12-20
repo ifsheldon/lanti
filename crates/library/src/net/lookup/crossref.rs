@@ -86,14 +86,15 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
     if let Some(e) = xpath_text(&records, "crossref/error") {
         return Err(e);
     }
-    let one = |p: &str| select(&records, p);
+    // What a path selects from the records, when it selects anything.
+    let one = |p: &str| Some(select(&records, p)).filter(|found| !found.is_empty());
     let mut item;
     let item_xml;
     let mut ref_xml: Vec<N> = Vec::new();
     let mut metadata_xml: Vec<N> = Vec::new();
     let mut series_xml: Vec<N> = Vec::new();
-    if !one("crossref/journal").is_empty() {
-        item_xml = one("crossref/journal");
+    if let Some(found) = one("crossref/journal") {
+        item_xml = found;
         item = Item::new("journalArticle");
         ref_xml = select(&item_xml, "journal_article");
         metadata_xml = select(&item_xml, "journal_metadata");
@@ -105,8 +106,8 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
         if !item.has("issue") {
             item.set("issue", xpath_text(&item_xml, "journal_issue/issue"));
         }
-    } else if !one("crossref/report-paper").is_empty() {
-        item_xml = one("crossref/report-paper");
+    } else if let Some(found) = one("crossref/report-paper") {
+        item_xml = found;
         item = Item::new("report");
         ref_xml = select(&item_xml, "report-paper_metadata");
         if ref_xml.is_empty() {
@@ -120,8 +121,8 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
         }
         item.set("institution", xpath_text(&ref_xml, "publisher/publisher_name"));
         item.set("place", xpath_text(&ref_xml, "publisher/publisher_place"));
-    } else if !one("crossref/book").is_empty() {
-        item_xml = one("crossref/book");
+    } else if let Some(found) = one("crossref/book") {
+        item_xml = found;
         // A content_item is there only when the DOI names a part of the book.
         let component = xpath_text(&item_xml[..1], "content_item/@component_type").filter(|s| !s.is_empty());
         if component.is_some() {
@@ -147,13 +148,13 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
             series_xml = select(&ref_xml, "series_metadata");
         }
         item.set("place", xpath_text(&metadata_xml, "publisher/publisher_place"));
-    } else if !one("crossref/standard").is_empty() {
-        item_xml = one("crossref/standard");
+    } else if let Some(found) = one("crossref/standard") {
+        item_xml = found;
         item = Item::new("standard");
         ref_xml = select(&item_xml, "standard_metadata");
         metadata_xml.clone_from(&ref_xml);
-    } else if !one("crossref/conference").is_empty() {
-        item_xml = one("crossref/conference");
+    } else if let Some(found) = one("crossref/conference") {
+        item_xml = found;
         item = Item::new("conferencePaper");
         ref_xml = select(&item_xml, "conference_paper");
         metadata_xml = select(&item_xml, "proceedings_metadata");
@@ -161,8 +162,8 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
         item.set("publicationTitle", xpath_text(&metadata_xml, "proceedings_title"));
         item.set("place", xpath_text(&item_xml, "event_metadata/conference_location"));
         item.set("conferenceName", xpath_text(&item_xml, "event_metadata/conference_name"));
-    } else if !one("crossref/database").is_empty() {
-        item_xml = one("crossref/database");
+    } else if let Some(found) = one("crossref/database") {
+        item_xml = found;
         item = Item::new("dataset");
         ref_xml = select(&item_xml, "dataset");
         metadata_xml = select(&item_xml, "database_metadata");
@@ -177,8 +178,8 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
         if xpath_text(&metadata_xml, "publisher").is_none_or(|s| s.is_empty()) {
             item.set("institution", xpath_text(&metadata_xml, "institution/institution_name"));
         }
-    } else if !one("crossref/dissertation").is_empty() {
-        item_xml = one("crossref/dissertation");
+    } else if let Some(found) = one("crossref/dissertation") {
+        item_xml = found;
         item = Item::new("thesis");
         item.set("date", parse_date(&select(&item_xml, "approval_date[1]")));
         item.set("university", xpath_text(&item_xml, "institution/institution_name"));
@@ -187,8 +188,8 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
             static PAREN: OnceLock<Regex> = OnceLock::new();
             item.set("thesisType", Some(crate::pattern::re(&PAREN, r"\(.+\)").replace(&t, "").into_owned()));
         }
-    } else if !one("crossref/posted_content").is_empty() {
-        item_xml = one("crossref/posted_content");
+    } else if let Some(found) = one("crossref/posted_content") {
+        item_xml = found;
         if xpath_text(&item_xml, "@type").as_deref() == Some("preprint") {
             item = Item::new("preprint");
             item.set("repository", xpath_text(&item_xml, "group_title"));
@@ -197,8 +198,8 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
             item.set("blogTitle", xpath_text(&item_xml, "institution/institution_name"));
         }
         item.set("date", parse_date(&select(&item_xml, "posted_date")));
-    } else if !one("crossref/peer_review").is_empty() {
-        item_xml = one("crossref/peer_review");
+    } else if let Some(found) = one("crossref/peer_review") {
+        item_xml = found;
         item = Item::new("manuscript");
         item.set("date", parse_date(&select(&item_xml, "reviewed_date")));
         // The translator tests `ZU.xpath(itemXML, "/contributors/anonymous")`, an array, which

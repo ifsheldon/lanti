@@ -190,19 +190,17 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let mut requests: Vec<Result<Request, (String, Fail)>> = Vec::new();
     let mut stdin_read = false;
     for w in &a.what {
-        if w == "-" {
+        let read = if w == "-" {
             if stdin_read {
                 return Err(Fail::usage("`-` (BibTeX on stdin) can be given once"));
             }
             stdin_read = true;
             let text = std::io::read_to_string(std::io::stdin()).map_err(|e| Fail::io(e.to_string()))?;
-            match ingest::from_bib_text(&text, "stdin") {
-                Ok(rs) => requests.extend(rs.into_iter().map(Ok)),
-                Err(e) => requests.push(Err((w.clone(), fail(e)))),
-            }
-            continue;
-        }
-        match ingest::classify(w) {
+            ingest::from_bib_text(&text, "stdin")
+        } else {
+            ingest::classify(w)
+        };
+        match read {
             Ok(rs) => requests.extend(rs.into_iter().map(Ok)),
             Err(e) => requests.push(Err((w.clone(), fail(e)))),
         }

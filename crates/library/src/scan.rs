@@ -71,12 +71,6 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
     out.into_iter().flatten().collect()
 }
 
-struct Found {
-    refs: String,
-    collection: Vec<String>,
-    dir: PathBuf,
-}
-
 enum Child {
     Item(PathBuf),
     Collection(PathBuf, String),
@@ -100,11 +94,10 @@ fn list_dir(dir: &Path) -> std::io::Result<Vec<Child>> {
 }
 
 /// Every item folder under the project's reference directories, without reading the items.
-pub fn find_items(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(String, Vec<String>, PathBuf)> {
+pub fn find_items(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<ItemDir> {
     find_all(project, problems).0
 }
 
-/// `find_items`, and every collection folder (`Library::collections`).
 /// An item folder found: its reference directory, collection and path.
 type ItemDir = (String, Vec<String>, PathBuf);
 
@@ -132,6 +125,7 @@ fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(Strin
     out
 }
 
+/// `find_items`, and every collection folder (`Library::collections`).
 fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>, Vec<Vec<String>>) {
     let mut found = Vec::new();
     let mut collections = Vec::new();
@@ -145,7 +139,7 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>
                 Ok(children) => {
                     for c in children {
                         match c {
-                            Child::Item(p) => found.push(Found { refs: refs.clone(), collection: coll.clone(), dir: p }),
+                            Child::Item(p) => found.push((refs.clone(), coll.clone(), p)),
                             Child::Collection(p, name) => {
                                 let mut c2 = coll.clone();
                                 c2.push(name);
@@ -162,7 +156,7 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>
     }
     collections.sort();
     collections.dedup();
-    (found.into_iter().map(|f| (f.refs, f.collection, f.dir)).collect(), collections)
+    (found, collections)
 }
 
 /// The folder of the item `key` in `project`, found by walking the reference directories'
@@ -279,8 +273,7 @@ impl Places {
     /// the folder names between them, `path`'s own last; `None` when it is below none of them or
     /// a name on the way is hidden (spec 2: a scan skips those).
     fn split<'a>(&'a self, path: &'a Path) -> Option<(&'a str, &'a Path, Vec<&'a OsStr>)> {
-        let (name, root) = self.refs.iter().find(|(_, r)| path.starts_with(r))?;
-        let rel = path.strip_prefix(root).ok()?;
+        let (name, root, rel) = self.refs.iter().find_map(|(n, r)| Some((n, r, path.strip_prefix(r).ok()?)))?;
         let mut parts = Vec::new();
         for c in rel.components() {
             let Component::Normal(n) = c else { return None };

@@ -518,10 +518,7 @@ pub struct LibListDoc {
 }
 
 fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
-    let years = match &a.year {
-        Some(y) => Some(parse_years(y).ok_or_else(|| Fail::usage(format!("--year {y}: give a year or a range (2017, 2015-2018, 2015-, -2018)")))?),
-        None => None,
-    };
+    let years = a.year.as_deref().map(|y| parse_years(y).ok_or_else(|| Fail::usage(format!("--year {y}: give a year or a range (2017, 2015-2018, 2015-, -2018)")))).transpose()?;
     let filter = Filter { collection: a.collection.clone(), tags: a.tags.clone(), author: a.author.clone(), years };
     let p = project(at)?;
     let lib = scan::scan(&p);
