@@ -69,7 +69,12 @@ pub fn search(l: &mut Lookup, isbn: &str) -> Option<Item> {
         l.note_rejected(format!("{isbn} isn't a valid ISBN"));
         return None;
     };
-    SOURCES.iter().filter(|s| (s.accepts)(&clean)).find_map(|s| (s.search)(l, &clean))
+    let mut item = SOURCES.iter().filter(|s| (s.accepts)(&clean)).find_map(|s| (s.search)(l, &clean))?;
+    // The MARC port now reads a record's 5xx notes (a file's MARC records keep them). Zotero
+    // saves them as child notes, and the entries the lookups were matched against (Zotero's
+    // BibTeX export of the looked-up items, spec 7) have none: a lookup's entry stays as it was.
+    item.notes.clear();
+    Some(item)
 }
 
 /// The Library of Congress: one record. Zotero reads the answer whatever its status (it uses
