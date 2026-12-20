@@ -59,6 +59,33 @@ pub fn clean_issn(s: &str) -> Option<String> {
     None
 }
 
+const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/// `Zotero.Date.formatDate` (long form, en-US): `part Month day, year`, each part only when it
+/// is there.
+pub fn format_date(year: Option<&str>, month: Option<usize>, day: Option<&str>, part: Option<&str>) -> String {
+    let mut out = String::new();
+    if let Some(p) = part.filter(|p| !p.is_empty()) {
+        out.push_str(p);
+        out.push(' ');
+    }
+    if let Some(m) = month.and_then(|m| MONTHS.get(m)) {
+        out.push_str(m);
+        match day.filter(|d| !d.is_empty()) {
+            Some(d) => {
+                out.push(' ');
+                out.push_str(d);
+                out.push_str(", ");
+            }
+            None => out.push(' '),
+        }
+    }
+    if let Some(y) = year.filter(|y| !y.is_empty()) {
+        out.push_str(y);
+    }
+    out
+}
+
 /// Page ranges written short (`1234-56`) made whole (`1234-1256`), as NCBI's PubMed translator
 /// does: every range with `all` (MEDLINE), only the first without (OVID). The MEDLINE loop keeps
 /// only the last expansion, each built on the original text, and moves its search on as if the
