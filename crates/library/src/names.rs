@@ -97,7 +97,13 @@ pub fn parse(latex_text: &str) -> Vec<Person> {
             None
         }
     });
-    names.iter().map(|n| n.trim()).filter(|n| !n.is_empty() && !n.eq_ignore_ascii_case("others")).map(person).collect()
+    // A name with no word in it (empty, or only ties: `~`) is no name.
+    names.iter().map(|n| n.trim()).filter(|n| !n.bytes().all(is_word_break) && !n.eq_ignore_ascii_case("others")).map(person).collect()
+}
+
+/// What separates a name's words: white space and the tie.
+fn is_word_break(b: u8) -> bool {
+    matches!(b, b' ' | b'\t' | b'\n' | b'\r' | b'~')
 }
 
 /// Whether a name word starts lowercase (a "von" particle), looking past braces' contents.
@@ -109,7 +115,7 @@ fn is_lower_word(w: &str) -> bool {
 }
 
 fn words(s: &str) -> Vec<String> {
-    split_depth0(s, |s, i| matches!(s.as_bytes()[i], b' ' | b'\t' | b'\n' | b'\r' | b'~').then_some(1)).into_iter().filter(|w| !w.is_empty()).collect()
+    split_depth0(s, |s, i| is_word_break(s.as_bytes()[i]).then_some(1)).into_iter().filter(|w| !w.is_empty()).collect()
 }
 
 fn join_clean(ws: &[String]) -> String {

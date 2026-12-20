@@ -510,3 +510,16 @@ fn list_reports_the_reading_status_and_filters_unread() {
     assert_eq!(status(&json_in(&p, &root, &["list"])), vec![s("new", "unread"), s("old", "read"), s("opened", "reading")]);
     assert_eq!(status(&json_in(&p, &root, &["list", "--unread"])), vec![s("new", "unread")]);
 }
+
+/// An author that is only a tie (`~`): the name has no word in it, and `lib list` panicked
+/// taking its last one. It is no author, as an empty name is.
+#[test]
+fn an_author_without_a_word_is_no_author() {
+    let (p, root) = project("empty-author");
+    put(&p, "refs/a", &[("ref.bib", &bib("a", "  author = {~},\n  title = {One},\n"))]);
+    put(&p, "refs/b", &[("ref.bib", &bib("b", "  author = {Smith, John and ~~ and Doe, Jane},\n  title = {Two},\n"))]);
+    let v = json_in(&p, &root, &["list"]);
+    assert_eq!(keys(&v), ["a", "b"], "{v}");
+    let families = |i: usize| -> Vec<&str> { v["items"][i]["authors"].as_array().unwrap().iter().map(|a| a["family"].as_str().unwrap()).collect() };
+    assert_eq!((families(0), families(1)), (vec![], vec!["Smith", "Doe"]), "{v}");
+}
