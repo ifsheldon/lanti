@@ -692,6 +692,16 @@ pub fn drawn_as(s: &App, i: usize, id: &str) -> Option<(usize, Ref)> {
     mode(s, i)?.refs.iter().find(|(_, x, _)| x == id).map(|(r, _, p)| (*p, *r))
 }
 
+/// [`drawn_as`] for every annotation drawn in tab `i` at once, by id (the first object drawn
+/// for each, as `drawn_as` finds): what a list of them all asks of each row.
+pub fn drawn_all(s: &App, i: usize) -> HashMap<&str, (usize, Ref)> {
+    let mut out = HashMap::new();
+    for (r, id, p) in mode(s, i).map_or(&[][..], |m| &m.refs) {
+        out.entry(id.as_str()).or_insert((*p, *r));
+    }
+    out
+}
+
 /// The PDF's own annotations, by page, once read (`poll` reads them when the list first shows).
 pub fn own(s: &App, i: usize) -> Option<Arc<[Own]>> {
     mode(s, i)?.own.clone()

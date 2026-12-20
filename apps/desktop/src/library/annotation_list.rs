@@ -13,7 +13,9 @@ use reader_i18n::t;
 use lanti_library::{Annotation, Json};
 use rune::{El, Key, KeyEvent, ScrollSpec, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
+use reader_ops::pdf::Ref;
 use rune_theme_opencode::icons as ic;
+use std::collections::HashMap;
 
 /// A row: one of the file's annotations, or one of the PDF's own.
 enum Row<'a> {
@@ -143,7 +145,8 @@ fn commit(s: &mut App) {
     annotations::set_comment(s, i, &id, &words);
 }
 
-fn row_el(s: &App, r: &Row, editing: Option<&str>, k: &Kit) -> El {
+/// `drawn`: what [`annotations::drawn_all`] gives for the tab, worked out once for the list.
+fn row_el(s: &App, r: &Row, editing: Option<&str>, drawn: &HashMap<&str, (usize, Ref)>, k: &Kit) -> El {
     let c = &k.c;
     let (page, key) = (r.page(), r.key());
     let id = match r {
@@ -176,7 +179,7 @@ fn row_el(s: &App, r: &Row, editing: Option<&str>, k: &Kit) -> El {
     }
     // Delete in the picked row's head, as the notes list has it; in one not drawn (nothing to
     // pick) always.
-    let drawn = id.as_deref().and_then(|id| annotations::drawn_as(s, s.active, id));
+    let drawn = id.as_deref().and_then(|id| drawn.get(id).copied());
     let picked = drawn.is_some() && drawn == s.edit.mk.picked;
     if let Some(id) = id.clone().filter(|_| !is_editing && (picked || drawn.is_none())) {
         let delete = move |s: &mut App| {
@@ -334,13 +337,16 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
         return Some(side.child(empty(t::notes_no_match(s.edit.nt.query.text.trim()), clear.build(k).key("notes-clear"))));
     }
     let mut list = col().key("notes-list").role("listbox").label(t::library_annotation_list()).focus_group().w_full().grow(1.0).min_h(0.0).px(8.0).pb(8.0).scroll(ScrollSpec::default());
+    // Which of them are drawn, looked up once for the list: asked of each row, a search through
+    // every drawn mark was quadratic (8.4 ms a build with 2,000 marks).
+    let drawn = annotations::drawn_all(s, i);
     let mut page = usize::MAX;
     for r in &shown {
         if r.page() != page {
             page = r.page();
             list = list.child(text(t::page_n(page as u64 + 1)).key(format!("notes-p{page}")).font(TextStyle { weight: 600.0, ..k.ty.small }).color(c.text_faint).pl(8.0).pt(10.0).pb(4.0));
         }
-        list = list.child(row_el(s, r, m.editing.as_deref(), k));
+        list = list.child(row_el(s, r, m.editing.as_deref(), &drawn, k));
     }
     Some(side.child(list.scroll_bar(k)))
 }
