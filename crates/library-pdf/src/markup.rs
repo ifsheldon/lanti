@@ -202,7 +202,7 @@ pub fn layer_ops(doc: &EditDoc, list: &[Annotation], file: &str, mark: &dyn Fn(S
 /// A new record for a shape on page `page` of the attachment (1-based in the file) in colour
 /// `color`, its place from `space`; `quote` is the text under a mark on text, when there is any.
 /// `id` and `created` are the caller's (the file gives the id when it is added).
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "one per field of the record it makes, all from the caller: a struct for them would only rename the call")]
 pub fn record(file: &str, page: usize, shape: &Shape, space: &PageSpace, color: &str, quote: Option<(String, String, String)>, comment: Option<&str>, by: Option<&str>, created: &str) -> Option<Annotation> {
     let mut a = Annotation::default();
     a.set("file", Json::Str(file.to_string()));

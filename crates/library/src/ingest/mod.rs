@@ -695,6 +695,9 @@ impl<'a> Ingest<'a> {
                 return Err(Error::new("key_exists", format!("{} exists", dir.display())).at(&dir).into());
             }
             let stage = temp_in(parent_dir, &format!("adding-{key}"));
+            // Not create_dir_all: the parent is there, and a folder already there is someone
+            // else's to keep.
+            #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
             std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
             let mut guard = Cleanup(Some(stage.clone()));
             let target = stage.join(&pdf_name);

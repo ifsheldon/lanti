@@ -341,7 +341,7 @@ fn draw(s: &mut App, i: usize) {
     }
     crate::edit::show(s, i);
     if s.trace {
-        eprintln!("trace: {:>7.1} ms library annotations drawn: {n} in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0);
+        super::trace(format_args!("{:>7.1} ms library annotations drawn: {n} in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0));
     }
 }
 
@@ -488,7 +488,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     };
     let id = done.annotation.id().unwrap_or_default().to_string();
     if s.trace {
-        eprintln!("trace: {:>7.1} ms library annotation {id} written in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0);
+        super::trace(format_args!("{:>7.1} ms library annotation {id} written in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0));
     }
     refresh(s, i);
     record(s, i, id.clone(), None, Some(done.annotation));
@@ -856,6 +856,8 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
         return;
     }
     drop(g);
+    // It runs as long as the app: stopping it would cost a check every 250 ms for nothing.
+    #[expect(clippy::infinite_loop, reason = "the watcher lives as long as the app does; the process ending stops it")]
     let spawned = crate::background::spawn("annotation-watch", || {
         loop {
             std::thread::sleep(EVERY);

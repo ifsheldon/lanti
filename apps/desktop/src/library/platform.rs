@@ -35,10 +35,10 @@ pub fn to_trash(path: &Path) -> Result<(), String> {
 /// A watcher on `dirs` (recursively), calling `changed` with the paths each change touched, or
 /// none when the system lost track and everything must be read again. Dropping it stops it.
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
-pub struct Watcher(#[allow(dead_code)] rune_fs_watch::Watcher);
+pub struct Watcher(#[expect(dead_code, reason = "held so that dropping the Watcher stops it")] rune_fs_watch::Watcher);
 
 #[cfg(target_os = "macos")]
-pub struct Watcher(#[allow(dead_code)] notify::RecommendedWatcher);
+pub struct Watcher(#[expect(dead_code, reason = "held so that dropping the Watcher stops it")] notify::RecommendedWatcher);
 
 #[cfg(target_arch = "wasm32")]
 pub struct Watcher;

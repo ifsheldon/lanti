@@ -436,6 +436,9 @@ pub fn create(parent: &Path, key: &str, entry: &Entry, added_utc: &str) -> Resul
         return Err(Error::new("invalid_key", format!("{key:?} isn't a valid citation key")));
     }
     let dir = parent.join(key);
+    // Making the folder claims the key: a folder of that name already there is an error, which
+    // create_dir_all would pass over.
+    #[expect(clippy::create_dir, reason = "making the folder claims the key: it must fail when one is there")]
     std::fs::create_dir(&dir).map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { Error::new("key_exists", format!("{key} exists")).at(&dir) } else { Error::io(&dir, e) })?;
     let mut entry = entry.clone();
     entry.key = key.to_string();

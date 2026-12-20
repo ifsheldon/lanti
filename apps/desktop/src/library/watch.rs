@@ -169,7 +169,7 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
             super::apply_read(s, items);
             if s.library.trace {
                 let since = r.first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
-                eprintln!("trace: library: {} changes on disk, {} items read again in {:.2} ms on a thread, {since:.1} ms after the first change", r.changes, r.dirs.len(), r.began.elapsed().as_secs_f64() * 1000.0);
+                super::trace(format_args!("library: {} changes on disk, {} items read again in {:.2} ms on a thread, {since:.1} ms after the first change", r.changes, r.dirs.len(), r.began.elapsed().as_secs_f64() * 1000.0));
             }
         } else {
             let mut c = s.library.watch.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -230,7 +230,7 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
         _ => {
             if s.library.trace {
                 let since = first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
-                eprintln!("trace: library: {} changes on disk{}, {since:.1} ms after the first: rescanning", paths.len(), if all { " (lost count)" } else { "" });
+                super::trace(format_args!("library: {} changes on disk{}, {since:.1} ms after the first: rescanning", paths.len(), if all { " (lost count)" } else { "" }));
             }
             s.library.rescan();
         }

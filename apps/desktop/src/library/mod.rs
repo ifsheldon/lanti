@@ -403,7 +403,7 @@ impl State {
         }
         self.trash.recount(d, self.data_rev);
         if self.trace {
-            eprintln!("trace: library filtered {} of {} in {:.2} ms", self.visible.len(), d.rows.len(), t0.elapsed().as_secs_f64() * 1000.0);
+            trace(format_args!("library filtered {} of {} in {:.2} ms", self.visible.len(), d.rows.len(), t0.elapsed().as_secs_f64() * 1000.0));
         }
     }
 
@@ -531,7 +531,7 @@ fn landed(s: &mut App) -> bool {
     match l.result {
         Ok(d) => {
             if st.trace {
-                eprintln!("trace: {:>7.1} ms library {}: {} items in {:.1} ms", crate::app::process_ms(), if keep { "read again" } else { "scanned" }, d.rows.len(), l.ms);
+                trace(format_args!("{:>7.1} ms library {}: {} items in {:.1} ms", crate::app::process_ms(), if keep { "read again" } else { "scanned" }, d.rows.len(), l.ms));
             }
             st.data = Some(d);
             st.data_rev += 1;
@@ -812,4 +812,10 @@ pub fn reveal(s: &mut App, tx: &mut Tx) {
             s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_reveal().to_string(), details: Some(e.to_string()), shown: false });
         }
     }
+}
+
+/// A `READER_TRACE` line: on stderr with upstream's, where the timings are read.
+#[expect(clippy::print_stderr, reason = "READER_TRACE's lines go to stderr, as upstream's do: that is where they are read")]
+fn trace(line: std::fmt::Arguments<'_>) {
+    eprintln!("trace: {line}");
 }

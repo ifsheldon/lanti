@@ -279,7 +279,7 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
 /// A field's value, which a click turns into its editor: the field's BibTeX text (accents as
 /// characters), Return or leaving it writes it, Esc goes back. A write that fails keeps the
 /// editor open with what was typed and says why under it (DESIGN.md: errors).
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "a view builder: each argument is a part of the field as drawn, and a struct for them would be built at one call")]
 fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit, dark: bool) -> El {
     let c = &k.c;
     let tk = tokens::tokens(dark);

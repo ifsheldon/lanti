@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 /// version is newer than this program's is neither read nor written. Hand-written files needn't
 /// be in this form; the program rewrites them in it when it changes them.
 #[derive(JsonSchema)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct AnnotationFileFormat {
     /// The format's version.
     version: u64,
@@ -29,7 +29,7 @@ struct AnnotationFileFormat {
 /// One annotation, its fields in this order: FIELD_ORDER, then unknown fields by name. Its place
 /// is one of `quads` (marks on text), `rect` (a note) or `ink` (handwriting).
 #[derive(JsonSchema)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct AnnotationFormat {
     /// Short, unique in the file (the program makes four lowercase letters and digits).
     id: String,
@@ -88,7 +88,7 @@ struct AnnotationFormat {
 /// macros (`month = may`) and `#` concatenation kept. Hand-written entries needn't be in this
 /// form.
 #[derive(JsonSchema)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct RefBibFormat {
     /// The entry type, lowercase: `article`, `inproceedings`, `book`, `misc`...
     #[serde(rename = "type")]
@@ -106,7 +106,7 @@ struct RefBibFormat {
 /// `metadata.toml`: what BibTeX has no place for. Every key is optional; unknown keys and
 /// comments are kept when the program changes the file.
 #[derive(JsonSchema)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct MetadataFormat {
     /// The item's tags; written sorted and without repeats.
     #[serde(default)]
@@ -134,14 +134,14 @@ struct MetadataFormat {
 /// asset is, and where a missing one can be fetched (`lib fetch`). Attachments first, then
 /// assets, each by name. Unknown keys are kept.
 #[derive(JsonSchema)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct LockFormat {
     /// `[[file]]` tables.
     file: Vec<LockEntryFormat>,
 }
 
 #[derive(JsonSchema)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct LockEntryFormat {
     /// The path inside the item folder: a file at its top is an attachment, one under `assets/`
     /// a tracked asset.
@@ -157,7 +157,7 @@ struct LockEntryFormat {
 /// The project marker, MARKER at the project's root: the folder is a project. Commands find it
 /// as git finds a repository, from the current folder up. Unknown keys are kept.
 #[derive(JsonSchema)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct ProjectFormat {
     /// How the app shows the project; the folder's name without it.
     #[serde(default)]
@@ -172,7 +172,7 @@ struct ProjectFormat {
 /// `projects.toml` in the app's config folder: the projects the app knows, in the order it shows
 /// them. Unknown keys and comments are kept.
 #[derive(JsonSchema)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct RegistryFormat {
     /// The global project's root (absolute).
     #[serde(default)]
@@ -183,7 +183,7 @@ struct RegistryFormat {
 }
 
 #[derive(JsonSchema)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct KnownProjectFormat {
     /// Absolute.
     path: String,
