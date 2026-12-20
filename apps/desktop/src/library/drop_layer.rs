@@ -22,7 +22,7 @@ use super::{Pick, ingest};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
-use rune::{Align, El, Tx, col, el, text};
+use rune::{Align, El, Tx, col, el, row, text};
 use rune_kit::Kit;
 use std::path::PathBuf;
 
@@ -130,7 +130,8 @@ pub fn sidebar(e: El, s: &App, k: &Kit) -> El {
 
 /// The zone's outline: the focus ring's colour (design.md 2.2: `accent-text`), a card's corners.
 fn outline(key: &'static str, k: &Kit) -> El {
-    el().key(key).pin(Some(2.0), Some(2.0), Some(2.0), Some(2.0)).radius(8.0).border(2.0, k.c.border_focus).a11y_hidden()
+    // Raised: an attach row is raised over the veil, and the ring paints over it, unbroken.
+    el().key(key).pin(Some(2.0), Some(2.0), Some(2.0), Some(2.0)).radius(8.0).border(2.0, k.c.border_focus).a11y_hidden().raise()
 }
 
 /// The sidebar put away: shown for the drag anyway, at its remembered width, over the table's
@@ -154,7 +155,12 @@ pub fn frame_layer(s: &App, k: &Kit, dark: bool, left: f32) -> Vec<El> {
     let detail = s.library.panes.detail;
     let right = if d.pdfs { detail } else { 0.0 };
     let words = table_words(s);
-    let table = veil(col().key("library-drop-table").pin(Some(left), Some(0.0), Some(right), Some(0.0)), active(s, Zone::Table), dark, k).child(label("library-drop-table-label", &words, None, active(s, Zone::Table), tk, k));
+    let on = active(s, Zone::Table);
+    let table = col().key("library-drop-table").pin(Some(left), Some(0.0), Some(right), Some(0.0));
+    // Where the table meets the open zone, its columns are cut mid-glyph (the table clips what
+    // overflows its width), and a raised attach row runs to that edge: fade both into the zone.
+    let table = if d.pdfs { table.child(edge_fade(dark)) } else { table };
+    let table = veil(table, on, dark, k).child(table_label(&words, on, dark, tk));
     let mut out = vec![table];
     if d.pdfs {
         let open = col()
@@ -173,6 +179,18 @@ pub fn frame_layer(s: &App, k: &Kit, dark: bool, left: f32) -> Vec<El> {
     out
 }
 
+/// The table zone's last points before the open zone: from clear to the surface the veil makes
+/// over the table, so what the table cuts at its edge, the attach row included, fades out instead
+/// of ending in a stub. Raised, over the raised row; the tint and the outline, raised after it,
+/// lie over the fade as over the rest of the zone.
+fn edge_fade(dark: bool) -> El {
+    let surface = tokens::tokens(dark).bg_surface;
+    // 24: the zone's side padding, so the fade never reaches the words. Solid for its last 8
+    // points: a gradient ending exactly at the edge left the row a few percent visible under the
+    // outline and in the 2 points beyond it.
+    el().key("fade").pin(None, Some(0.0), Some(0.0), Some(0.0)).w(24.0).linear_gradient(std::f32::consts::FRAC_PI_2, [(0.0, surface.alpha(0.0)), (0.67, surface), (1.0, surface)]).raise()
+}
+
 /// A zone's surface: a veil the table's rows show faintly through; under the pointer, the
 /// selection's tint over it and the outline.
 fn veil(e: El, on: bool, dark: bool, k: &Kit) -> El {
@@ -182,7 +200,8 @@ fn veil(e: El, on: bool, dark: bool, k: &Kit) -> El {
     if !on {
         return e;
     }
-    e.child(el().key("tint").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(tokens::selected(dark))).child(outline("ring", k))
+    // The tint raised too: over the edge's fade, so the zone is one colour to its edge.
+    e.child(el().key("tint").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(tokens::selected(dark)).raise()).child(outline("ring", k))
 }
 
 /// A zone's words: what a drop does, and a second line under it; in the accent's ink while it's
@@ -192,6 +211,19 @@ fn label(key: &'static str, words: &str, about: Option<&str>, on: bool, tk: &tok
     let head = text(words.to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(if on { tk.accent_text } else { tk.text_muted }).truncate().align(Align::Center).w_full().min_w(0.0);
     let about = about.map(|a| text(a.to_string()).font(k.ty.ui).color(tk.text_muted).truncate().align(Align::Center).w_full().min_w(0.0));
     col().key(key).w_full().min_w(0.0).items_center().gap(4.0).child(head).children(about)
+}
+
+/// The table zone's words, on a plate of the zone's own colour and raised: rows run under the
+/// middle of the zone, and an attach row raised there would otherwise hide them or tangle its
+/// text with theirs. Not selectable and with no handlers, so the plate takes no hit: the row
+/// under it can still be the drop's target.
+fn table_label(words: &str, on: bool, dark: bool, tk: &tokens::Tokens) -> El {
+    let head = text(words.to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(if on { tk.accent_text } else { tk.text_muted }).selectable(false).truncate().min_w(0.0);
+    let tint = tokens::selected(dark);
+    let plate = row().key("plate").shrink().min_w(0.0).px(12.0).py(4.0).radius(8.0).fill(tk.bg_surface).child(head);
+    // The tint over the surface, as the veil has it while the zone is under the pointer.
+    let plate = if on { plate.gradient(tint, tint) } else { plate };
+    row().key("library-drop-table-label").w_full().min_w(0.0).justify_center().child(plate).raise()
 }
 
 /// What a drop on the table does, in words: attached to the row under the pointer (which is
