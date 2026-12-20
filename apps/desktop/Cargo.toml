@@ -112,8 +112,8 @@ libc = "0.2"
 # app_bg.wasm. The base dependency above keeps every other feature as the wasm build has them.
 reader-ops = { path = "../../crates/ops", default-features = false, features = ["svg"] }
 # The library tab (src/library/platform.rs): the network ingest goes through, the system's trash
-# for Delete, and a watcher on the project's folders (Rune's own, inotify and
-# ReadDirectoryChangesW).
+# for Delete (`jiff`: the deletion date a Linux trash record needs to be sorted and restored),
+# and a watcher on the project's folders (Rune's own, inotify and ReadDirectoryChangesW).
 lanti-library = { path = "../../crates/library", features = ["net"] }
 trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop", "jiff"] }
 rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "d525746df3cf35fdf6750bd2aba2d673360559ea" }
