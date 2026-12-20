@@ -17,6 +17,7 @@ mod bnf;
 mod libris;
 mod poland;
 mod sbn;
+mod who;
 
 use super::Lookup;
 use lanti_ref_formats::item::{Item, clean_isbn, to_isbn13};
@@ -38,13 +39,23 @@ fn any(_: &str) -> bool {
 
 /// Zotero's ISBN search translators in the order it tries them (priority, then label):
 ///
+/// - 96 WHO: the WHO's own ISBNs (978-92-4).
 /// - 97 Library of Congress ISBN: every ISBN.
 /// - 98 BnF ISBN: every ISBN.
+/// - 98 Câmara Brasileira do Livro ISBN (Brazilian ISBNs): left out. Its search service needs
+///   an API key, sent with the Origin and Referer of the CBL's own web site.
 /// - 98 LIBRIS ISBN: Swedish ISBNs (group 91).
 /// - 98 National Library of Poland ISBN: Polish ISBNs (group 83).
 /// - 98 OPAC SBN: Italian ISBNs (group 88, 979-12).
+/// - 99 Gemeinsamer Bibliotheksverbund ISBN: a placeholder that takes nothing.
 /// - 99 K10plus ISBN: every ISBN.
+/// - 100 Open WorldCat: left out. It scrapes a session token from WorldCat's web page (falling
+///   back to the Internet Archive's copy of it), sends it as a cookie with a forged Referer,
+///   and decrypts the obfuscated answers.
+///
+/// No other search translator takes an ISBN (Lulu's is disabled).
 const SOURCES: &[Source] = &[
+    Source { accepts: who::accepts, search: who::search },
     Source { accepts: any, search: loc },
     Source { accepts: any, search: bnf::search },
     Source { accepts: libris::accepts, search: libris::search },
