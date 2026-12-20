@@ -51,7 +51,9 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
 - Tests exist only for (1) a proven security finding: the failing test first, then the fix, and
   the test stays as its guard; (2) the critical paths, end to end through the CLI or ops; for the
   library these are listed in `specs.md` (16); (3) a real bug that shipped or was found, when a
-  cheap end-to-end test catches it.
+  cheap end-to-end test catches it; (4) the one guard that every command of upstream's CLI is
+  either offered or left out on purpose (`apps/cli/src/cmd/library/offered.rs`), so a merge can't
+  bring one in unnoticed.
 - Nothing else: no unit tests of internals, mocks, golden or snapshot files, timing, motion or
   stress tests, or a test for every case. Verify everything else by building and running the app.
 - Agents verify a change by running the app (headless where they can), not by adding tests.
