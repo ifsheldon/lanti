@@ -24,7 +24,7 @@ pub fn search(l: &mut Lookup, doi: &str, child: bool) -> Option<Item> {
     let doi = clean_doi(doi)?;
     let body = l.get(&format!("https://doi.org/{}", encode_uri_component(&doi)), ACCEPT)?;
     let mut item = if body.contains("<crossref") {
-        match super::crossref::import(&body) {
+        match lanti_ref_formats::crossref::import(&body) {
             Ok(i) => i?,
             Err(e) => {
                 l.note_rejected(format!("Crossref: {e}"));
@@ -60,7 +60,7 @@ pub fn search(l: &mut Lookup, doi: &str, child: bool) -> Option<Item> {
 fn fix_control_characters(item: &mut Item) {
     let bad: Vec<(String, String)> = item.fields().filter(|(_, v)| v.chars().any(|c| ('\u{7f}'..='\u{9f}').contains(&c))).map(|(k, v)| (k.to_string(), v.to_string())).collect();
     for (k, v) in bad {
-        if let Some(fixed) = super::crossref::redecode(&v) {
+        if let Some(fixed) = lanti_ref_formats::crossref::redecode(&v) {
             item.set(&k, Some(fixed));
         }
     }

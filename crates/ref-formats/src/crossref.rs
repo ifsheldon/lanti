@@ -5,8 +5,8 @@
 //! version 3 or later. Left out: the note a peer review gets ("Review of …"), since notes are
 //! not exported.
 
-use lanti_ref_formats::item::{Creator, Item, capitalize_name, field_valid, trim_internal};
-use super::xml::{self, N, select, xpath_text};
+use crate::item::{Creator, Item, capitalize_name, field_valid, trim_internal};
+use crate::xml::{self, N, select, xpath_text};
 use regex::Regex;
 use std::sync::OnceLock;
 

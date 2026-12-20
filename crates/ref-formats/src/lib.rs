@@ -39,6 +39,8 @@ mod utilities;
 mod wos;
 pub mod marc;
 pub mod marcxml;
+pub mod crossref;
+pub mod xml;
 
 pub use item::{Attachment, Creator, Item};
 use std::borrow::Cow;
