@@ -935,7 +935,7 @@ about-source = الشيفرة المصدرية
 about-licence = الترخيص
 about-acknowledgements = شكر وتقدير
 about-icon = أيقونة { $app }
-about-licence-text = { $app } برنامج حر، مرخّص بموجب ترخيص MIT أو Apache 2.0، حسب اختيارك.
+about-licence-text = { $app } برنامج حر، مرخّص بموجب رخصة جنو العمومية أفيرو، الإصدار 3. أما قارئ PDF الذي بُني عليه فمتاح أيضًا بموجب ترخيص MIT أو Apache 2.0.
 about-crates = { $count ->
     [zero] مبني باستخدام { $count } حزمة مفتوحة المصدر:
     [one] مبني باستخدام حزمة واحدة مفتوحة المصدر، بموجب ترخيصها الخاص:

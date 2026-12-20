@@ -782,7 +782,7 @@ about-source = 源代码
 about-licence = 许可证
 about-acknowledgements = 致谢
 about-icon = { $app } 图标
-about-licence-text = { $app } 是自由软件，可任选 MIT 或 Apache 2.0 许可证。
+about-licence-text = { $app } 是自由软件，采用 GNU Affero 通用公共许可证第 3 版。它所基于的 PDF 阅读器也可按 MIT 或 Apache 2.0 许可证使用。
 about-crates = { $count ->
    *[other] 使用 { $count } 个开源 crate 构建，各自遵循其许可证：
 }

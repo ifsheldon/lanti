@@ -782,7 +782,7 @@ about-source = 原始碼
 about-licence = 授權
 about-acknowledgements = 致謝
 about-icon = { $app } 圖示
-about-licence-text = { $app } 為自由軟體，可依你的選擇採用 MIT 或 Apache 2.0 授權。
+about-licence-text = { $app } 為自由軟體，採用 GNU Affero 通用公共授權條款第 3 版。其所依據的 PDF 閱讀器也可依 MIT 或 Apache 2.0 授權使用。
 about-crates = { $count ->
    *[other] 使用 { $count } 個開放原始碼 crate 建構，各自採用其授權：
 }

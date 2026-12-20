@@ -782,7 +782,7 @@ about-source = 소스
 about-licence = 라이선스
 about-acknowledgements = 감사의 말
 about-icon = { $app } 아이콘
-about-licence-text = { $app }은(는) MIT 또는 Apache 2.0 라이선스 중 원하는 것을 선택해 사용할 수 있는 자유 소프트웨어입니다.
+about-licence-text = { $app }은(는) GNU Affero 일반 공중 사용 허가서 버전 3에 따라 사용할 수 있는 자유 소프트웨어입니다. 기반이 된 PDF 리더는 MIT 또는 Apache 2.0 라이선스로도 사용할 수 있습니다.
 about-crates = { $count ->
     *[other] 각각 고유한 라이선스를 따르는 오픈 소스 크레이트 { $count }개를 사용하여 제작되었습니다:
 }
