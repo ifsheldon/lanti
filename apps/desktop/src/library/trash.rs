@@ -272,27 +272,15 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let now = Instant::now();
     let lib = &mut s.library;
     let p = &mut lib.trash;
-    let mut soonest: Option<Duration> = None;
-    let mut i = 0;
-    while i < p.batches.len() {
-        match p.batches[i].countdown.until {
-            Some(until) if until <= now => {
-                let b = p.batches.remove(i);
-                // Their folders going is the app's own doing: read again in place, not a rescan.
-                lib.watch.own(b.items.iter().map(|(dir, _)| dir.clone()));
-                send(p, b);
-                changed = true;
-            }
-            Some(until) => {
-                let left = until - now;
-                soonest = Some(soonest.map_or(left, |s| s.min(left)));
-                i += 1;
-            }
-            // Held under the pointer.
-            None => i += 1,
-        }
+    let due: Vec<Batch> = p.batches.extract_if(.., |b| b.countdown.until.is_some_and(|until| until <= now)).collect();
+    for b in due {
+        // Their folders going is the app's own doing: read again in place, not a rescan.
+        lib.watch.own(b.items.iter().map(|(dir, _)| dir.clone()));
+        send(p, b);
+        changed = true;
     }
-    if let Some(left) = soonest {
+    // The next one's time; a batch without one is held under the pointer.
+    if let Some(left) = p.batches.iter().filter_map(|b| b.countdown.until).map(|until| until - now).min() {
         tx.wake_after(left);
     }
     let mut answers: Vec<(PathBuf, Vec<Trashed>)> = Vec::new();

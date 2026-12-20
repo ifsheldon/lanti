@@ -705,14 +705,13 @@ pub fn search_changed(s: &mut App) {
 
 /// The cursor moved to another item: what was being edited there goes, the copied mark too.
 pub fn selected(s: &mut App) {
-    let id = s.library.table.cursor().map(str::to_string);
-    if s.library.field.as_ref().is_some_and(|f| Some(&f.item) != id.as_ref()) {
-        s.library.field = None;
-    }
-    s.library.tag = None;
-    s.library.copied = None;
+    let st = &mut s.library;
+    let cursor = st.table.cursor();
+    st.field.take_if(|f| cursor != Some(f.item.as_str()));
+    st.tag = None;
+    st.copied = None;
     // An item picked from what the search found: the search was used.
-    if id.is_some() && !s.library.search.text.trim().is_empty() {
+    if cursor.is_some() && !st.search.text.trim().is_empty() {
         remember::record_search(s);
     }
 }

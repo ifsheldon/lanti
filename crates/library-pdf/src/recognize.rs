@@ -51,19 +51,11 @@ fn page_words(tp: &TextPage) -> PageWords {
         for w in ws {
             let chars: Vec<&TextChar> = tp.chars[w.chars.clone()].iter().filter(|c| !c.synthetic && !c.c.is_whitespace()).collect();
             // The engine's word, cut before and after each punctuation mark.
-            let mut runs: Vec<Vec<&TextChar>> = Vec::new();
-            for c in chars {
-                let punct = PUNCTUATION.contains(c.c);
-                match runs.last_mut() {
-                    Some(r) if !punct && !r.last().is_some_and(|l| PUNCTUATION.contains(l.c)) => r.push(c),
-                    _ => runs.push(vec![c]),
-                }
-            }
-            let n = runs.len();
-            for (i, run) in runs.into_iter().enumerate() {
-                let mut word = word(tp, &run, &mut fonts);
+            let mut runs = chars.chunk_by(|a, b| !PUNCTUATION.contains(a.c) && !PUNCTUATION.contains(b.c)).peekable();
+            while let Some(run) = runs.next() {
+                let mut word = word(tp, run, &mut fonts);
                 // A space follows the engine's word, not the pieces cut from inside it.
-                word.space_after = i + 1 == n;
+                word.space_after = runs.peek().is_none();
                 words.push(word);
             }
         }

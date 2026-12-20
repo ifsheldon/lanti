@@ -205,7 +205,9 @@ pub fn other_version(item: &Item, new: &EntryIds) -> Option<(u32, u32)> {
 }
 
 fn letters(s: &str) -> String {
-    fold_search(s).chars().filter(|c| c.is_alphanumeric()).collect()
+    let mut t = fold_search(s);
+    t.retain(char::is_alphanumeric);
+    t
 }
 
 /// What the hint compares: the title's letters and digits (case, accents, spaces and punctuation

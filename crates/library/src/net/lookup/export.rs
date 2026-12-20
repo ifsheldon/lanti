@@ -282,8 +282,7 @@ pub fn bibtex(item: &Item) -> String {
                     // A suffix after a comma (`Jr.`) goes before the first name.
                     static SPLIT: OnceLock<Regex> = OnceLock::new();
                     let mut parts: Vec<&str> = re(&SPLIT, r"\s*,!?\s*").split(first).collect();
-                    let head = parts.remove(0);
-                    parts.push(head);
+                    parts.rotate_left(1);
                     format!("{last}, {}", parts.join(", "))
                 }
                 None => last,

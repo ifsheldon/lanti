@@ -8,7 +8,7 @@
 //! them), and the 5xx notes, call numbers, OCLC number's URL and medium, which BibTeX doesn't
 //! carry.
 
-use super::item::{Creator, Item, clean_author, trim_internal};
+use super::item::{Creator, Item, clean_author, first_ws_to_space, trim_internal};
 use super::xml;
 use regex::Regex;
 use std::collections::BTreeMap;
@@ -446,14 +446,6 @@ impl Record {
                 item.set("ISSN", g('x'));
             }
         }
-    }
-}
-
-/// Only the first run of white space made one space (`replace(/[\s\u00A0]+/, ' ')`).
-fn first_ws_to_space(s: &str) -> String {
-    match s.find(char::is_whitespace).and_then(|i| s.split_at_checked(i)) {
-        Some((head, rest)) => format!("{head} {}", rest.trim_start_matches(char::is_whitespace)),
-        None => s.to_string(),
     }
 }
 

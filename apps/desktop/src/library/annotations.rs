@@ -30,7 +30,7 @@ use reader_ops::edit::{EditDoc, Op, OpResult};
 use reader_ops::pdf::Ref;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, SystemTime};
 
 /// A tab showing a library attachment.
@@ -830,7 +830,7 @@ struct Watched {
     running: bool,
 }
 
-static WATCHED: Mutex<Option<Watched>> = Mutex::new(None);
+static WATCHED: LazyLock<Mutex<Watched>> = LazyLock::new(Mutex::default);
 
 /// How often the watcher looks: a change an agent makes shows within this. A `stat` a file, a
 /// few microseconds, so polling costs nothing measurable and needs no platform watcher.
@@ -844,15 +844,14 @@ fn stamp(path: &Path) -> Option<(u64, SystemTime)> {
 /// outside, is a change too: `check_moved`).
 fn watch(s: &App, dir: &Path, attachment: &Path) {
     let file = dir.join(ANNOTATION_FILE);
-    let mut g = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let w = g.get_or_insert_with(Watched::default);
+    let mut w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     w.waker = w.waker.take().or_else(|| s.waker.clone());
     w.files.entry(file.clone()).or_insert_with(|| stamp(&file));
     w.files.entry(attachment.to_path_buf()).or_insert_with(|| stamp(attachment));
     if std::mem::replace(&mut w.running, true) {
         return;
     }
-    drop(g);
+    drop(w);
     // It runs as long as the app: stopping it would cost a check every 250 ms for nothing.
     #[expect(clippy::infinite_loop, reason = "the watcher lives as long as the app does; the process ending stops it")]
     let spawned = crate::background::spawn("annotation-watch", || {
@@ -861,10 +860,9 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
             // The files are stat'ed with the lock let go: the UI takes it every frame, and a
             // stat on a slow or network file system can take long.
             let files: Vec<(PathBuf, Option<(u64, SystemTime)>)> = {
-                let g = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                let Some(w) = g.as_ref() else { continue };
+                let w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 let files = w.files.iter().map(|(f, seen)| (f.clone(), *seen)).collect();
-                drop(g);
+                drop(w);
                 files
             };
             let now: Vec<(PathBuf, Option<(u64, SystemTime)>)> = files.into_iter().filter_map(|(f, seen)| {
@@ -874,8 +872,7 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
             if now.is_empty() {
                 continue;
             }
-            let mut g = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            let Some(w) = g.as_mut() else { continue };
+            let mut w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             for (file, stamp) in now {
                 // Still watched (the tab may have closed meanwhile).
                 let Some(seen) = w.files.get_mut(&file) else { continue };
@@ -886,7 +883,7 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
             }
             // Woken with the lock let go: the UI takes it as soon as it wakes.
             let waker = w.waker.clone();
-            drop(g);
+            drop(w);
             if let Some(waker) = waker {
                 waker();
             }
@@ -896,9 +893,7 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
     // open tries again. Nothing the person did failed, so it isn't put in front of them.
     if let Err(e) = spawned {
         tracing::warn!("couldn't start watching annotation files for outside changes: {e}");
-        if let Some(w) = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut() {
-            w.running = false;
-        }
+        WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).running = false;
     }
 }
 
@@ -928,11 +923,10 @@ pub fn poll(s: &mut App) -> bool {
         changed = true;
     }
     let news = {
-        let mut g = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(w) = g.as_mut() else { return changed };
+        let mut w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         w.files.retain(|f, _| dirs.contains(f));
         let news = std::mem::take(&mut w.changed);
-        drop(g);
+        drop(w);
         news
     };
     if !news.is_empty() {

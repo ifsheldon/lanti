@@ -205,7 +205,7 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
         Status::Reading => ReadingStatus::Reading,
         Status::Read => ReadingStatus::Read,
     };
-    let hash = |p: &Path| reader_library::lock::hash_file(p).map_err(|e| tracing::warn!("couldn't hash {}: {e}", p.display())).ok();
+    let hash = |p: &Path| reader_library::lock::hash_file(p).inspect_err(|e| tracing::warn!("couldn't hash {}: {e}", p.display())).ok();
     // Not sent: the window has closed its end (it is quitting).
     let reply = |r: Reply| {
         if tx.send(r).is_ok() {
@@ -590,10 +590,8 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         }
     }
     // Each open attachment's place, at most once a second.
-    let gone: Vec<u64> = s.library.remember.open.keys().copied().filter(|id| !s.tabs.iter().any(|t| t.id == *id)).collect();
-    for id in gone {
-        s.library.remember.open.remove(&id);
-    }
+    let tabs = &s.tabs;
+    s.library.remember.open.retain(|id, _| tabs.iter().any(|t| t.id == *id));
     let now = Instant::now();
     let ids: Vec<u64> = s.library.remember.open.keys().copied().collect();
     for id in ids {

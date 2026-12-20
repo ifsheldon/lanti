@@ -86,8 +86,7 @@ pub fn is_reserved(key: &str) -> bool {
 
 /// `s` cut to at most `max` bytes, at a character boundary.
 fn cut(s: &str, max: usize) -> &str {
-    let n = (0..=max.min(s.len())).rev().find(|&n| s.is_char_boundary(n)).unwrap_or(0);
-    s.get(..n).unwrap_or_default()
+    s.get(..s.floor_char_boundary(max)).unwrap_or_default()
 }
 
 /// Keys are compared without case: macOS and Windows folders are, so `Smith2020` and

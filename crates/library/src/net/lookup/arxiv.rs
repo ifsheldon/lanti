@@ -234,7 +234,7 @@ pub fn search(l: &mut Lookup, id: &str) -> Option<Item> {
         }
     };
     let feed = doc.root_element();
-    let entry = feed.children().find(|n| n.is_element() && n.tag_name().name() == "entry")?;
+    let entry = xml::children(feed, "entry").next()?;
     let versioned = first_text(entry, "id");
     // An id arXiv refuses comes back as an entry too, `…/api/errors#…` titled `Error`: not a
     // paper (Zotero's translator throws there).
@@ -245,8 +245,8 @@ pub fn search(l: &mut Lookup, id: &str) -> Option<Item> {
     let mut item = Item::new("preprint");
     item.set("title", Some(trim_internal(&first_text(entry, "title"))));
     item.set("date", str_to_iso(&first_text(entry, "updated")));
-    for author in entry.children().filter(|n| n.is_element() && n.tag_name().name() == "author") {
-        for name in author.children().filter(|n| n.is_element() && n.tag_name().name() == "name") {
+    for author in xml::children(entry, "author") {
+        for name in xml::children(author, "name") {
             item.creators.push(clean_author(&xml::text(name), "author", false));
         }
     }

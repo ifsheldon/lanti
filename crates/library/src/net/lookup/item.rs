@@ -382,17 +382,13 @@ pub fn capitalize_name(s: &str) -> String {
         .join(" ")
 }
 
-fn trim_end_matching(s: &str, f: impl Fn(char) -> bool) -> &str {
-    s.trim_end_matches(f)
-}
-
 /// `ZU.cleanAuthor`: punctuation trimmed, split into first and last name (at the comma with
 /// `use_comma`, else before the last word that starts with a letter), initials given periods.
 pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
     let junk = |c: char| c.is_whitespace() || matches!(c, '\u{a0}' | '.' | ',' | '/' | '[' | ']' | ':');
-    let a = trim_end_matching(author.trim_start_matches(junk), junk);
+    let a = author.trim_start_matches(junk).trim_end_matches(junk);
     // Only the first run of white space becomes one space, as in Zotero.
-    let a = replace_first_ws_run(a);
+    let a = first_ws_to_space(a);
     let caps = |c: char| c.is_ascii_uppercase() || ('\u{400}'..='\u{42f}').contains(&c);
     let (mut first, last): (Option<String>, String) = if use_comma {
         let a = add_space_after_first_period(&a);
@@ -427,14 +423,9 @@ pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
         first = Some(f.chars().map(|c| format!("{c}.")).collect::<Vec<_>>().join(" "));
     }
     if let Some(f) = first.as_deref().filter(|f| !f.is_empty()) {
-        let names = trim_end_matching(f.trim_start_matches(|c: char| c.is_whitespace() || c == '.'), |c: char| c.is_whitespace() || c == ',');
-        let names = match names.char_indices().find(|&(_, c)| is_dash(c) || c == '\u{2e3a}' || c == '\u{2e3b}') {
-            Some((i, _)) => {
-                let (head, tail) = names.split_at_checked(i).unwrap_or((names, ""));
-                let mut after = tail.chars();
-                after.next();
-                format!("{}-{}", head.trim_end(), after.as_str().trim_start())
-            }
+        let names = f.trim_start_matches(|c: char| c.is_whitespace() || c == '.').trim_end_matches(|c: char| c.is_whitespace() || c == ',');
+        let names = match names.split_once(|c: char| is_dash(c) || c == '\u{2e3a}' || c == '\u{2e3b}') {
+            Some((head, after)) => format!("{}-{}", head.trim_end(), after.trim_start()),
             None => names.to_string(),
         };
         let initial = |p: &str| {
@@ -455,10 +446,11 @@ pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
     Creator { first, last: Some(last), kind: kind.into(), single: false }
 }
 
-fn replace_first_ws_run(s: &str) -> String {
-    let ws = |c: char| c.is_whitespace() || c == '\u{a0}';
-    match s.find(ws).and_then(|i| s.split_at_checked(i)) {
-        Some((head, rest)) => format!("{head} {}", rest.trim_start_matches(ws)),
+/// Only the first run of white space made one space (`replace(/[\s\u00A0]+/, ' ')`; U+00A0 is
+/// white space to `char::is_whitespace` too).
+pub(super) fn first_ws_to_space(s: &str) -> String {
+    match s.split_once(char::is_whitespace) {
+        Some((head, rest)) => format!("{head} {}", rest.trim_start()),
         None => s.to_string(),
     }
 }
@@ -563,7 +555,7 @@ pub fn str_to_date(s: &str) -> Date {
         let whole = g(m, 1).unwrap_or_default().is_empty() && g(m, 7).unwrap_or_default().is_empty();
         seps && (all || whole)
     });
-    if let (Some(m), true) = (m.as_ref(), sane) {
+    if sane && let Some(m) = m.as_ref() {
         let (m2, m3, m4, m6) = (g(m, 2).unwrap_or_default(), g(m, 3), g(m, 4), g(m, 6));
         let (year, month, day);
         if m2.len() == 3 || m2.len() == 4 || m3.as_deref() == Some("年") {

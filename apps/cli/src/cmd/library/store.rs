@@ -29,7 +29,7 @@ impl Remember {
         self.store
             .get_or_init(|| {
                 let r = reader_state::default_path(brand::BUNDLE_ID).ok_or_else(|| reader_state::Error::new("io", "no home folder to find the app's state folder in")).and_then(|p| Store::open(&p));
-                r.map_err(|e| note(format!("warning: the app's state store can't be used ({}): {e}; the project's files are written all the same", e.code))).ok()
+                r.inspect_err(|e| note(format!("warning: the app's state store can't be used ({}): {e}; the project's files are written all the same", e.code))).ok()
             })
             .as_ref()
     }

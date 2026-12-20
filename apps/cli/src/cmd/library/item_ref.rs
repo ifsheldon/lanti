@@ -25,7 +25,7 @@ thread_local! {
 
 /// The project flags of the command being dispatched on this thread.
 pub fn set_project(p: &ProjectArgs) {
-    PROJECT.with(|c| *c.borrow_mut() = p.clone());
+    PROJECT.set(p.clone());
 }
 
 /// An attachment named by `@KEY[/NAME]`.
@@ -49,7 +49,7 @@ pub fn parse(arg: &str) -> Option<(&str, Option<&str>)> {
 
 /// The item `key` in the current project, read now.
 pub fn item(key: &str) -> Result<(Project, Item), Fail> {
-    let p = PROJECT.with(|c| project(&c.borrow()))?;
+    let p = PROJECT.with_borrow(project)?;
     let item = load(&p, key).map_err(|f| {
         if f.code == "no_such_item" { f.hint(format!("`{BIN} lib list` lists the keys; --project DIR or --global picks another project; a file whose name starts with @ is ./@{key}")) } else { f }
     })?;
