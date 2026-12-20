@@ -34,15 +34,34 @@ impl Creator {
     }
 }
 
-/// An item while a translator fills it: fields keep the order they were first set in, as a
-/// JavaScript object's keys do, because when two fields land on one (`institution` and
-/// `publisher` on a report) the first one set wins.
+/// A file an item links to, as an import translator records it (RIS `L1`, a `file` field): a
+/// path on the computer the record was exported from, or a URL. Nothing is fetched or opened.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Attachment {
+    pub title: String,
+    /// A path or a URL, as the record gives it.
+    pub path: String,
+    /// `text/html` for a web page's link; `None` when the record doesn't say.
+    pub mime_type: Option<String>,
+}
+
+/// A bibliographic record the way Zotero holds one: an item type from Zotero's schema
+/// (`journalArticle`, `book`; [`crate::schema::ITEM_TYPES`]), fields by Zotero's names
+/// (`title`, `publicationTitle`, `DOI`), creators with their roles, tags (the publisher's
+/// keywords), notes, and links to files. Every reader in this crate produces one;
+/// [`crate::to_bibtex`] writes one as BibTeX.
+///
+/// Fields keep the order they were first set in, as a JavaScript object's keys do, because when
+/// two fields land on one (`institution` and `publisher` on a report) the first one set wins.
 #[derive(Clone, Debug, Default)]
 pub struct Item {
     pub item_type: String,
     fields: Vec<(String, String)>,
     pub creators: Vec<Creator>,
     pub tags: Vec<String>,
+    /// Notes, as the translator made them: HTML (`<p>…</p>`) or plain text.
+    pub notes: Vec<String>,
+    pub attachments: Vec<Attachment>,
 }
 
 fn some(v: &str) -> Option<&str> {
@@ -121,6 +140,18 @@ impl Item {
     /// under the type's own name for it (`university`) unless that is set already, one-field
     /// creators for those without a first name, unknown creator types as authors.
     pub fn to_api(&self) -> Item {
+        self.api(false)
+    }
+
+    /// The item as an import saves it (`Item.fromJSON`, field by field in the order they were
+    /// set): as [`Item::to_api`], except that a base field set after the type's own field for
+    /// it replaces it (a book section's `publicationTitle` after its `bookTitle`), and a creator
+    /// given an empty first name keeps its two fields.
+    pub fn to_saved(&self) -> Item {
+        self.api(true)
+    }
+
+    fn api(&self, base_replaces: bool) -> Item {
         let ty = item_type(&self.item_type).map_or("webpage", |t| t.0);
         let mut out = Item::new(ty);
         for (field, val) in self.fields() {
@@ -128,7 +159,7 @@ impl Item {
                 continue;
             }
             if let Some(specific) = specific_for_base(ty, field) {
-                if specific != field && !out.has(specific) {
+                if specific != field && (base_replaces || !out.has(specific)) {
                     out.set(specific, Some(val));
                 }
                 continue;
@@ -144,9 +175,14 @@ impl Item {
                 continue;
             }
             let kind = if is_creator_type(&c.kind) { c.kind.clone() } else { "author".into() };
-            out.creators.push(if first.is_none() || c.single { Creator { first: None, last: c.last.clone(), kind, single: true } } else { Creator { first, last: c.last.clone(), kind, single: false } });
+            // `itemToAPIJSON` makes a creator without a first name a one-field name; saving
+            // keeps the two fields as the translator set them (an empty first name).
+            let one_field = c.single || (first.is_none() && (!base_replaces || c.first.is_none()));
+            out.creators.push(if one_field { Creator { first: None, last: c.last.clone(), kind, single: true } } else { Creator { first: if base_replaces { c.first.clone() } else { first }, last: c.last.clone(), kind, single: false } });
         }
         out.tags = self.tags.iter().filter(|t| !t.is_empty()).cloned().collect();
+        out.notes = self.notes.iter().filter(|n| !n.is_empty()).cloned().collect();
+        out.attachments.clone_from(&self.attachments);
         out
     }
 
@@ -343,6 +379,84 @@ pub fn to_isbn13(isbn: &str) -> String {
     let body = if isbn.chars().count() == 13 { isbn.chars().take(12).collect() } else { format!("978{}", isbn.chars().take(9).collect::<String>()) };
     let sum: u32 = body.chars().enumerate().map(|(i, c)| c.to_digit(10).unwrap_or(0) * if i % 2 == 1 { 3 } else { 1 }).sum();
     format!("{body}{}", (10 - sum % 10) % 10)
+}
+
+/// `Zotero.Utilities.unescapeHTML`: HTML as plain text. Tags go (a `<br>` or the end of a `<p>`
+/// as a line break), entities are decoded, and runs of spaces become one. Text without `<` or
+/// `&` is returned as it is.
+pub fn unescape_html(s: &str) -> String {
+    if !s.contains(['<', '&']) {
+        return s.to_string();
+    }
+    let mut text = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some((before, after)) = rest.split_once('<') {
+        text.push_str(before);
+        let Some((tag, next)) = after.split_once('>') else {
+            text.push('<');
+            rest = after;
+            continue;
+        };
+        let name = tag.trim_start_matches('/').split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or_default().to_ascii_lowercase();
+        if name == "br" || (name == "p" && tag.starts_with('/')) {
+            text.push('\n');
+        }
+        rest = next;
+    }
+    text.push_str(rest);
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.as_str();
+    while let Some((before, after)) = rest.split_once('&') {
+        out.push_str(before);
+        let decoded = after.split_once(';').filter(|(e, _)| e.len() <= 10).and_then(|(e, next)| entity(e).map(|c| (c, next)));
+        match decoded {
+            Some((c, next)) => {
+                out.push(c);
+                rest = next;
+            }
+            None => {
+                out.push('&');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    let mut collapsed = String::with_capacity(out.len());
+    for c in out.chars() {
+        if c == ' ' && collapsed.ends_with(' ') {
+            continue;
+        }
+        collapsed.push(c);
+    }
+    collapsed.trim_end_matches('\n').to_string()
+}
+
+/// An HTML entity's character: the common names and any number.
+fn entity(e: &str) -> Option<char> {
+    if let Some(n) = e.strip_prefix('#') {
+        let code = match n.strip_prefix(['x', 'X']) {
+            Some(hex) => u32::from_str_radix(hex, 16).ok()?,
+            None => n.parse().ok()?,
+        };
+        return char::from_u32(code);
+    }
+    Some(match e {
+        "amp" => '&',
+        "lt" => '<',
+        "gt" => '>',
+        "quot" => '"',
+        "apos" => '\'',
+        "nbsp" => '\u{a0}',
+        "ndash" => '\u{2013}',
+        "mdash" => '\u{2014}',
+        "hellip" => '\u{2026}',
+        "lsquo" => '\u{2018}',
+        "rsquo" => '\u{2019}',
+        "ldquo" => '\u{201c}',
+        "rdquo" => '\u{201d}',
+        "copy" => '\u{a9}',
+        _ => return None,
+    })
 }
 
 /// `ZU.trimInternal`: white space runs as one space, the ends trimmed.

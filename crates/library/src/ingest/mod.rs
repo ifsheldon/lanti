@@ -1,5 +1,5 @@
 //! Ingest (spec 7): getting papers into a project. Each input — a PDF, a PDF's URL, an
-//! identifier, a BibTeX entry — becomes an item folder, built in a hidden folder beside where it
+//! identifier, a BibTeX entry or a record of another reference file — becomes an item folder, built in a hidden folder beside where it
 //! goes and renamed into place, so a failure never leaves half an item, and the person's PDF is
 //! copied, never moved. Citation keys are made here and nowhere else.
 //!
@@ -22,6 +22,7 @@ use crate::net::{DownloadOptions, Downloader, NetError, NetErrorKind, Recognized
 use crate::scan::Library;
 use crate::{Error, Result, key};
 use dup::Rule;
+use lanti_ref_formats::{ReadError, Records};
 use std::io::{Read, Write};
 use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
@@ -60,7 +61,13 @@ pub enum Input {
     Pdf(PathBuf),
     PdfUrl(String),
     Id(Identifier),
+    /// A BibTeX entry: one the person gave, or a record of another reference file (RIS, CSL
+    /// JSON…) written as BibTeX by `lanti_ref_formats`. Its key is kept when it is valid and
+    /// free; an empty key is always made anew.
     Bib(Entry),
+    /// A record of a reference file that can't be read: adding it fails with this error, and
+    /// the file's other records go in as they would.
+    Unreadable(Error),
 }
 
 /// An input and how it was given (for reports).
@@ -70,17 +77,35 @@ pub struct Request {
     pub input: Input,
 }
 
-/// What one argument is: an existing file (`.bib`, or a PDF), an identifier, or an http(s) URL
-/// (arXiv's and doi.org's are identifiers; any other is a PDF's).
+/// The largest file read to see whether it is a reference file (a reference manager's whole
+/// library exported as RIS is a few MB); a larger one is taken for a PDF, as any file that
+/// isn't a reference file is.
+const MAX_REFERENCE_BYTES: u64 = 64 << 20;
+
+/// What one argument is: an existing file (a reference file: `.bib`, RIS, EndNote tagged, CSL
+/// JSON…, by its content; else a PDF), an identifier, or an http(s) URL (arXiv's and doi.org's
+/// are identifiers; any other is a PDF's).
 pub fn classify(arg: &str) -> Result<Vec<Request>> {
     let path = Path::new(arg);
     if path.is_file() {
-        let bib = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bib"));
-        if bib {
+        let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
+        if ext.as_deref() == Some("bib") {
             let text = crate::fsio::read_opt(path)?.unwrap_or_default();
             return from_bib_text(&text, arg).map_err(|e| e.at(path));
         }
-        return Ok(vec![Request { label: arg.to_string(), input: Input::Pdf(path.to_path_buf()) }]);
+        let pdf = || Ok(vec![Request { label: arg.to_string(), input: Input::Pdf(path.to_path_buf()) }]);
+        let size = std::fs::metadata(path).map_err(|e| Error::io(path, e))?.len();
+        if ext.as_deref() == Some("pdf") || size > MAX_REFERENCE_BYTES || looks_like_pdf(path) {
+            return pdf();
+        }
+        let bytes = std::fs::read(path).map_err(|e| Error::io(path, e))?;
+        return match lanti_ref_formats::read(&bytes, ext.as_deref()) {
+            Ok(parsed) => requests_of(parsed, arg).map_err(|e| e.at(path)),
+            // Nothing says it was meant as a reference file: a PDF, as before (adding it then
+            // says it isn't one).
+            Err(ReadError::NotRecognised { expected } | ReadError::NotUtf8 { looks_like: None, expected }) if expected.is_empty() => pdf(),
+            Err(e) => Err(Error::new("unparseable", format!("{arg}: {e}")).at(path)),
+        };
     }
     if let Some(id) = Identifier::parse(arg) {
         return Ok(vec![Request { label: arg.to_string(), input: Input::Id(id) }]);
@@ -93,6 +118,61 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
         return Err(Error::new("invalid_argument", format!("{arg} isn't a file")).at(path));
     }
     Err(Error::new("invalid_argument", format!("{arg}: not a file, DOI, arXiv id, ISBN or URL")))
+}
+
+/// Text that is a reference file's (pasted, or on stdin): every record, `label` naming the
+/// source in reports. `None` when it is no format `lanti_ref_formats` reads.
+pub fn from_text(text: &str, label: &str) -> Option<Result<Vec<Request>>> {
+    let parsed = lanti_ref_formats::read(text.as_bytes(), None).ok()?;
+    Some(requests_of(parsed, label))
+}
+
+/// Why text `label` names isn't anything [`from_text`] reads.
+pub fn not_references(label: &str) -> Error {
+    Error::new("unparseable", format!("{label}: {}", ReadError::NotRecognised { expected: Vec::new() }))
+}
+
+/// A reference file's records as requests: BibTeX's entries as they are, any other format's
+/// records written as BibTeX, `SOURCE#N` (counted from 1) in reports. One that can't be read
+/// is a request that fails; when none can, the file does.
+fn requests_of(parsed: lanti_ref_formats::Parsed, label: &str) -> Result<Vec<Request>> {
+    let records = match parsed.records {
+        Records::Bibtex(text) => return from_bib_text(&text, label),
+        Records::Items(r) => r,
+    };
+    let name = parsed.format.name;
+    if records.is_empty() {
+        return Err(Error::new("unparseable", format!("{label}: no {name} record")));
+    }
+    let mut out = Vec::with_capacity(records.len());
+    for (n, r) in records.into_iter().enumerate() {
+        let label = format!("{label}#{}", n + 1);
+        let input = match r.and_then(|item| entry_of(&item)) {
+            Ok(e) => Input::Bib(e),
+            // The report names the record (`SOURCE#N: why`).
+            Err(why) => Input::Unreadable(Error::new("unparseable", why)),
+        };
+        out.push(Request { label, input });
+    }
+    if let Some(Request { input: Input::Unreadable(first), .. }) = out.first()
+        && out.iter().all(|r| matches!(r.input, Input::Unreadable(_)))
+    {
+        let first = &first.message;
+        return Err(Error::new("unparseable", if out.len() == 1 { format!("{label}: {first}") } else { format!("{label}: none of its {} {name} records can be read (the first: {first})", out.len()) }));
+    }
+    Ok(out)
+}
+
+/// A record as the entry `ref.bib` gets. Its key is the record's own (CSL JSON's
+/// `citation-key`), kept as a BibTeX entry's is; without one the key is left empty, to be made
+/// (spec 4.1): the export's `author_title_year` is no key the person chose.
+fn entry_of(item: &lanti_ref_formats::Item) -> std::result::Result<Entry, String> {
+    let bib = lanti_ref_formats::to_bibtex(item);
+    let mut e = bibtex::parse_file(&bib).ok().and_then(|f| f.entries.into_iter().next()).ok_or_else(|| "it doesn't make a BibTeX entry".to_string())?;
+    if item.get("citationKey").is_none_or(|k| k != e.key) {
+        e.key = String::new();
+    }
+    Ok(e)
 }
 
 /// Every entry of a `.bib` text (`@string` macros written into the fields that use them; a
@@ -434,6 +514,7 @@ impl<'a> Ingest<'a> {
             Input::PdfUrl(url) => self.add_pdf_url(url, &parent, opts),
             Input::Id(id) => self.add_id(id, &parent, opts),
             Input::Bib(e) => self.add_bib(e, &parent, opts),
+            Input::Unreadable(e) => Err(AddError::Failed(e.clone())),
         }
     }
 

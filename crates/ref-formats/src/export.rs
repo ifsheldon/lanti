@@ -1,5 +1,5 @@
-//! An item to one BibTeX entry, as Zotero's BibTeX export writes it with UTF-8 output, no
-//! notes, no files and full journal names (the options our lookups always used).
+//! An item to one BibTeX entry, as Zotero's BibTeX export writes it with UTF-8 output, notes
+//! (one `annote` field), no files and full journal names.
 //!
 //! A port of the export half of Zotero's "BibTeX" translator (`BibTeX.js`), "Copyright (C)
 //! 2019 CHNM, Simon Kornblith, Richard Karnesky and Emiliano heyns". Licensed under the GNU Affero
@@ -217,9 +217,15 @@ fn extra_lines(extra: &str) -> Vec<(String, Option<(String, String)>)> {
         .collect()
 }
 
-/// The translator's citation key, `%a_%t_%y`: first creator's last name, first title word that
-/// isn't an article or a small preposition, year; folded to ASCII.
+/// The translator's citation key: the item's own (`citationKey`), else `%a_%t_%y`: first
+/// creator's last name, first title word that isn't an article or a small preposition, year;
+/// folded to ASCII.
 fn cite_key(item: &Item) -> String {
+    // `buildCiteKey`: the item's own key first. One BibTeX couldn't parse back as a key (a
+    // space, a comma, a brace) is made as if there were none.
+    if let Some(k) = item.get("citationKey").filter(|k| !k.contains(|c: char| c.is_whitespace() || ",{}()\"=#%".contains(c))) {
+        return k.to_string();
+    }
     static BANNED: OnceLock<Regex> = OnceLock::new();
     let banned = re(&BANNED, r#"(?-u:\b)(a|an|the|some|from|on|in|to|of|do|with|der|die|das|ein|eine|einer|eines|einem|einen|un|une|la|le|l'|les|el|las|los|al|uno|una|unos|unas|de|des|del|d')(\s+|(?-u:\b))|(</?(i|b|sup|sub|sc|span style="small-caps"|span)>)"#);
     let a = item.creators.first().and_then(|c| c.last.clone()).filter(|l| !l.is_empty()).map_or_else(|| "noauthor".to_string(), |l| l.to_lowercase().replace(' ', "_").replace(',', ""));
@@ -328,6 +334,13 @@ pub fn bibtex(item: &Item) -> String {
     }
     if !item.tags.is_empty() {
         out.field("keywords", &item.tags.join(", "), false);
+    }
+    // The translator writes an `annote` field for each note (its "Export Notes" option); a
+    // BibTeX entry can't hold a field twice (`ref.bib` refuses it), so they are one field, a
+    // blank line between notes. The lookups never make notes: their entries are unchanged.
+    if !item.notes.is_empty() {
+        let notes: Vec<String> = item.notes.iter().map(|n| super::item::unescape_html(n)).filter(|n| !n.is_empty()).collect();
+        out.field("annote", &notes.join("\n\n"), false);
     }
     if let Some(p) = item.legacy("pages") {
         static DASH: OnceLock<Regex> = OnceLock::new();

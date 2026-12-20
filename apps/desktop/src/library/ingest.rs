@@ -249,6 +249,7 @@ fn label(r: &Request) -> String {
         Input::Bib(e) => e.title().filter(|t| !t.is_empty()).unwrap_or_else(|| e.key.clone()),
         Input::Id(id) => id.value().to_string(),
         Input::PdfUrl(u) => u.clone(),
+        Input::Unreadable(_) => r.label.clone(),
     }
 }
 
@@ -324,19 +325,20 @@ pub fn accepts(paths: &[PathBuf]) -> bool {
     paths.iter().any(|p| p.is_file())
 }
 
-/// Text pasted or typed into Add…: BibTeX (every entry), else each word that's a DOI, an arXiv
-/// id or a URL. `Err` with why when there's nothing to add in it.
+/// Text pasted or typed into Add…: references (BibTeX, RIS, EndNote tagged, CSL JSON: every
+/// record), else each word that's a DOI, an arXiv id or a URL. `Err` with why when there's
+/// nothing to add in it.
 pub fn requests_in(text: &str) -> Result<Vec<Request>, String> {
     let text = text.trim();
     if text.is_empty() {
         return Err(t::library_nothing_to_add().to_string());
     }
-    if text.starts_with('@') && text.contains('{') {
-        // The parser's reason is English and technical: the person gets the plain sentence, the
+    if let Some(read) = ingest::from_text(text, "pasted") {
+        // The reader's reason is English and technical: the person gets the plain sentence, the
         // log the detail.
-        return ingest::from_bib_text(text, "BibTeX").map_err(|e| {
-            tracing::debug!("pasted BibTeX didn't read: {}", e.message);
-            t::library_bibtex_unreadable().to_string()
+        return read.map_err(|e| {
+            tracing::debug!("pasted references didn't read: {}", e.message);
+            if text.starts_with('@') { t::library_bibtex_unreadable() } else { t::library_references_unreadable() }.to_string()
         });
     }
     let mut out = Vec::new();

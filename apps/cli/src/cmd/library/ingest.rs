@@ -19,7 +19,7 @@ use std::path::Path;
 
 #[derive(Args, Debug)]
 pub struct AddArgs {
-    /// What to add, each in turn: PDF files, DOIs, arXiv ids or URLs, ISBNs, URLs of PDFs, .bib files; `-` reads BibTeX from stdin.
+    /// What to add, each in turn: PDF files, DOIs, arXiv ids or URLs, ISBNs, URLs of PDFs, reference files (BibTeX, RIS: read by their content); `-` reads one from stdin.
     #[arg(required = true, num_args = 1.., value_name = "WHAT")]
     pub what: Vec<String>,
     /// Put new items in this collection (`transformers/vision`), made if it isn't there.
@@ -118,7 +118,7 @@ pub struct ExistingDoc {
 /// One input's outcome.
 #[derive(Serialize, JsonSchema)]
 pub struct AddResultDoc {
-    /// The argument (a `.bib` source's entries as `SOURCE#key`).
+    /// The argument (a reference file's records as `SOURCE#key` for BibTeX, `SOURCE#N` counted from 1 for the other formats).
     input: String,
     /// `added`, `replaced` or `attached` (another arXiv version's PDF); `duplicate`, `other_version` or `failed`.
     status: String,
@@ -193,11 +193,11 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     for w in &a.what {
         let read = if w == "-" {
             if stdin_read {
-                return Err(Fail::usage("`-` (BibTeX on stdin) can be given once"));
+                return Err(Fail::usage("`-` (references on stdin) can be given once"));
             }
             stdin_read = true;
             let text = std::io::read_to_string(std::io::stdin()).map_err(|e| Fail::io(e.to_string()))?;
-            ingest::from_bib_text(&text, "stdin")
+            ingest::from_text(&text, "stdin").unwrap_or_else(|| Err(ingest::not_references("stdin")))
         } else {
             ingest::classify(w)
         };

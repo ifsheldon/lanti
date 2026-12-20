@@ -1,0 +1,119 @@
+//! Tagged-line formats (RIS's `TY  - JOUR`, Refer's `%A Name`, and MEDLINE's, RefWorks' and
+//! Web of Science's kin): lines that each start with a tag, values that run on over the lines
+//! after, and records that a start tag, an end tag or a blank line delimit. What differs between
+//! them is a [`Grammar`]; this reads any of them into records of [`Field`]s, in order.
+//!
+//! The reading is RIS's (Zotero's `RISReader`, `RIS.js`, Copyright © 2006-2023 Simon Kornblith,
+//! Aurimas Vinckevicus, Abe Jellinek; licensed under the GNU Affero General Public License,
+//! version 3 or later): a line that doesn't start with a tag continues the value before it, or
+//! is dropped when there is none; a start tag after other fields begins the next record even
+//! without an end tag; an end tag with nothing before it is ignored.
+
+/// One tag and its value, as read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Field {
+    pub tag: String,
+    /// The value, its continuation lines joined on by the grammar's [`Grammar::join`].
+    pub value: String,
+    /// The lines it was read from, `\n` between them.
+    pub raw: String,
+}
+
+/// What the join of a continuation line may look at.
+#[derive(Clone, Copy, Debug)]
+pub struct Context {
+    /// The longest line read so far in the file, in characters (RIS guesses from it whether a
+    /// line break was the author's or a wrap).
+    pub max_line: usize,
+    /// The length of the line before this one in the same value, in characters.
+    pub last_line: usize,
+}
+
+/// A tagged-line format's rules.
+#[derive(Clone, Copy, Debug)]
+pub struct Grammar {
+    /// The tag and the value of a line that starts a field; `None` for any other line.
+    pub split: fn(&str) -> Option<(&str, &str)>,
+    /// Tags that begin a record (RIS's `TY`): seen after other fields, they close the one before.
+    pub start: &'static [&'static str],
+    /// Tags that end a record and are not part of it (RIS's `ER`).
+    pub end: &'static [&'static str],
+    /// A blank line ends the record (Refer, MEDLINE); otherwise it is a continuation line.
+    pub blank_ends: bool,
+    /// White space at the start of every line is dropped before anything else (Refer).
+    pub trim_start: bool,
+    /// Add a continuation line to a field's value.
+    pub join: fn(&mut Field, &str, Context),
+    /// What a line is made into before it is read (RIS replaces U+2028 and U+2029 there).
+    pub clean: fn(&str) -> std::borrow::Cow<'_, str>,
+}
+
+/// The line as it is.
+pub fn unchanged(line: &str) -> std::borrow::Cow<'_, str> {
+    std::borrow::Cow::Borrowed(line)
+}
+
+/// Join a continuation line with a line break.
+pub fn join_newline(f: &mut Field, line: &str, _: Context) {
+    f.value.push('\n');
+    f.value.push_str(line);
+}
+
+/// Every record of `text` (lines split on `\n`), each its fields in order. End tags aren't kept;
+/// start tags are.
+pub fn read(text: &str, g: &Grammar) -> Vec<Vec<Field>> {
+    let mut records: Vec<Vec<Field>> = Vec::new();
+    let mut record: Vec<Field> = Vec::new();
+    let mut field: Option<Field> = None;
+    let mut ctx = Context { max_line: 0, last_line: 0 };
+    // A field is done when the next one starts (or the record or the text ends): only then is
+    // its tag acted on, as RIS's reader does.
+    let finish = |field: Field, record: &mut Vec<Field>, records: &mut Vec<Vec<Field>>| {
+        if g.end.contains(&field.tag.as_str()) {
+            if !record.is_empty() {
+                records.push(std::mem::take(record));
+            }
+            return;
+        }
+        if g.start.contains(&field.tag.as_str()) && !record.is_empty() {
+            records.push(std::mem::take(record));
+        }
+        record.push(field);
+    };
+    for raw_line in text.split('\n') {
+        let cleaned = (g.clean)(raw_line);
+        let line = if g.trim_start { cleaned.trim_start() } else { &cleaned };
+        if g.blank_ends && line.trim().is_empty() {
+            if let Some(f) = field.take() {
+                finish(f, &mut record, &mut records);
+            }
+            if !record.is_empty() {
+                records.push(std::mem::take(&mut record));
+            }
+            continue;
+        }
+        let chars = line.chars().count();
+        if let Some((tag, value)) = (g.split)(line) {
+            if let Some(f) = field.take() {
+                finish(f, &mut record, &mut records);
+            }
+            ctx.max_line = ctx.max_line.max(chars);
+            field = Some(Field { tag: tag.to_string(), value: value.to_string(), raw: line.to_string() });
+            ctx.last_line = chars;
+        } else if let Some(f) = field.as_mut() {
+            ctx.max_line = ctx.max_line.max(chars);
+            (g.join)(f, line, ctx);
+            f.raw.push('\n');
+            f.raw.push_str(line);
+            ctx.last_line = chars;
+        }
+        // Otherwise a line outside any field: dropped.
+    }
+    if let Some(f) = field.take() {
+        finish(f, &mut record, &mut records);
+    }
+    if !record.is_empty() {
+        records.push(record);
+    }
+    records
+}

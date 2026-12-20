@@ -4983,9 +4983,11 @@ library-adding = { $at } of { $total }
 # Library view: tooltip of the × beside it: drops what hasn't started (the one under way finishes).
 library-stop-adding = Stop adding
 # Library view: why text pasted or typed can't be added.
-library-nothing-to-add = There’s no DOI, arXiv id, URL or BibTeX in this.
+library-nothing-to-add = There’s no DOI, arXiv id, URL or reference (BibTeX, RIS and others) in this.
 # Library view: why BibTeX pasted or typed can't be added.
 library-bibtex-unreadable = This BibTeX can’t be read.
+# Library view: why references pasted or typed in another format than BibTeX (RIS, EndNote, CSL JSON) can't be added.
+library-references-unreadable = These references can’t be read.
 # Library view: error when what was pasted on the library isn't something it can add.
 library-couldnt-add-pasted = Couldn’t add what was pasted
 # Library view: error when adding one thing failed, with its name (a file's, a DOI); why is under it.

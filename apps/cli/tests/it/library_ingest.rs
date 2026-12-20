@@ -267,6 +267,38 @@ fn add_bibtex_from_stdin() {
     assert!(e.calls().is_empty());
 }
 
+/// `lib add FILE --json` for a reference file written beside the project: the report and the
+/// exit status.
+fn add_file(e: &Env, name: &str, bytes: &[u8], args: &[&str]) -> (Value, i32) {
+    let f = e.p.parent().unwrap().join(name);
+    std::fs::write(&f, bytes).unwrap();
+    e.json(&[&["add", f.to_str().unwrap()], args].concat(), None)
+}
+
+/// The status of each result, in order.
+fn statuses(v: &Value) -> Vec<&str> {
+    v["results"].as_array().unwrap().iter().map(|r| r["status"].as_str().unwrap()).collect()
+}
+
+#[test]
+fn add_ris_records() {
+    let e = env("ris");
+    // Read by its content (no `.ris`); a record with nothing in it fails alone.
+    let ris = "TY  - JOUR\nAU  - Vaswani, Ashish\nAU  - Shazeer, Noam\nTI  - Attention is all you need\nT2  - Advances in Neural Information Processing Systems\nPY  - 2017\nSP  - 5998\nEP  - 6008\nDO  - 10.5555/3295222.3295349\nKW  - transformers\nN1  - Read section 3 first.\nAB  - The dominant models are\nrecurrent.\nER  - \n\nTY  - JOUR\nER  - \n";
+    let (v, code) = add_file(&e, "export.txt", ris.as_bytes(), &["--collection", "imports", "--tag", "imported"]);
+    assert_eq!((statuses(&v), code), (vec!["added", "failed"], 4), "{v}");
+    assert_eq!(v["results"][1]["input"].as_str().map(|s| s.ends_with("export.txt#2")), Some(true));
+    assert_eq!(
+        e.read("refs/imports/vaswani2017attention/ref.bib"),
+        "@article{vaswani2017attention,\n  author = {Vaswani, Ashish and Shazeer, Noam},\n  title = {Attention is all you need},\n  journal = {Advances in Neural Information Processing Systems},\n  pages = {5998--6008},\n  year = {2017},\n  doi = {10.5555/3295222.3295349},\n  keywords = {transformers},\n  abstract = {The dominant models are recurrent.},\n  annote = {Read section 3 first.},\n}\n"
+    );
+    assert!(e.read("refs/imports/vaswani2017attention/metadata.toml").starts_with("tags = [\"imported\"]\n"));
+    // The same record again is a duplicate, as it is from a .bib.
+    let (v, code) = add_file(&e, "again.ris", ris.as_bytes(), &[]);
+    assert_eq!((statuses(&v)[0], v["results"][0]["existing"]["rule"].as_str(), code), ("duplicate", Some("doi"), 1), "{v}");
+    assert!(e.calls().is_empty());
+}
+
 /// Text where a byte count lands inside a character (`Šť`, `中文`) once crashed every command
 /// that read the item, and every later `lib add`.
 #[test]
