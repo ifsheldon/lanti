@@ -380,6 +380,13 @@ fn rename_changes_everything_together() {
     // And back: every byte as it was.
     ok_in(&p, &root, &["rename", "vaswani2017", "vaswani2017attention"]);
     assert_eq!(snapshot(&d), original);
+
+    // A key that is also the stem of the item's own files (a PDF called metadata.pdf gives it)
+    // renames the attachment only.
+    put(&p, "refs/metadata", &[("ref.bib", &bib("metadata", "")), ("metadata.toml", "tags = []\n"), ("metadata.pdf", "m")]);
+    ok_in(&p, &root, &["rename", "metadata", "renamed2020"]);
+    let names: Vec<String> = snapshot(&p.join("refs/renamed2020")).into_keys().collect();
+    assert_eq!(names, ["metadata.toml", "ref.bib", "renamed2020.pdf"]);
 }
 
 #[test]

@@ -25,8 +25,13 @@ pub struct RenamePlan {
     pub writes: Vec<(String, String)>,
 }
 
-/// The new name of a file named after `old` (`old.pdf` → `new.pdf`).
+/// The new name of a file named after `old` (`old.pdf` → `new.pdf`). The item's own files never
+/// are, whatever the key: an item keyed `ref` or `metadata` (a PDF called `ref.pdf` gives that
+/// key) keeps its `ref.bib` and `metadata.toml`.
 fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
+    if crate::item::is_item_file(name) && !name.ends_with(crate::item::OCR_SUFFIX) {
+        return None;
+    }
     name.strip_prefix(old).filter(|rest| rest.starts_with('.')).map(|rest| format!("{new}{rest}"))
 }
 
