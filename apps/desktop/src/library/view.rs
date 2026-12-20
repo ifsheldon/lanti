@@ -511,16 +511,21 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
         let target = s.library.drop_at.as_deref() == Some(id.as_str()) && drop_layer::attaches(s, &d.lib.items[ix]);
         let picked = s.library.table.is_selected(&id);
         let e = if target { e.fill(sel).raise() } else if picked { e.fill(sel) } else { e.hover(hover) };
-        let (menu_id, drop_id) = (id.clone(), id);
+        let (menu_id, named_id, drop_id) = (id.clone(), id.clone(), id);
         e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open(s, &menu_id, p.into()))
             .on_drop_files(move |s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
                 s.drop_hover = false;
                 s.library.drop_at = None;
-                ingest::drop_on_item(s, files, ix);
+                if drop_layer::named(s, &named_id) {
+                    ingest::drop_on_item(s, files, ix);
+                } else {
+                    ingest::drop_files(s, files, None);
+                }
             })
             .on_drop_hover(move |s: &mut App, over: bool, tx: &mut Tx| {
                 tx.instant();
                 if over {
+                    s.library.drop_named = Some(drop_id.clone());
                     s.library.drop_at = Some(drop_id.clone());
                 } else if s.library.drop_at.as_deref() == Some(drop_id.as_str()) {
                     s.library.drop_at = None;

@@ -245,6 +245,9 @@ pub struct State {
     exporting: export::Exporting,
     /// Where files being dragged over the library would go: a collection's row or an item's.
     pub drop_at: Option<String>,
+    /// The item row the layer last named during this drag (`drop_at` as it was), kept through
+    /// the hover's end: a drop clears the hover before it lands (`drop_layer::named`).
+    pub drop_named: Option<String>,
     /// Files being dragged over the library, and which of its columns the pointer is over: the
     /// layer that says where they'd go (`drop_layer`). `None` with no drag, which costs nothing.
     pub drag: Option<drop_layer::Drag>,
@@ -370,6 +373,7 @@ impl State {
             completing: complete::Completing::default(),
             exporting: export::Exporting::default(),
             drop_at: None,
+            drop_named: None,
             drag: None,
             reveal_after: None,
             rx: None,

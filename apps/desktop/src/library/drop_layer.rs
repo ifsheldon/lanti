@@ -72,6 +72,17 @@ fn begin(s: &mut App, tx: &Tx) {
     }
     let pdfs = paths.iter().all(|p| crate::files::has_pdf_extension(&p.to_string_lossy()));
     s.library.drag = Some(Drag { pdfs, count: paths.len(), over: [false; 3] });
+    s.library.drop_named = None;
+}
+
+/// Whether a drop on the item row `id` goes to that item: only when the layer last named it;
+/// otherwise the drop does what the table does, which is what the layer then says. Rune clears the hover
+/// (`on_drop_hover(false)`, the body's too) before it delivers the drop, so the row named is kept
+/// apart from `drop_at`. The hover and the drop are separate hit tests: a row the drop lands on
+/// that the hover never reached (seen in headless runs on the virtual clock, a 3,006-item project
+/// read in after the drag came in) is not attached to while the layer says "Add to <project>".
+pub fn named(s: &mut App, id: &str) -> bool {
+    s.library.drop_named.take().is_some_and(|n| n == id)
 }
 
 /// The drag the layer shows for: only while the library can take files (a project read, not the
