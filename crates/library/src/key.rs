@@ -99,18 +99,27 @@ pub fn same(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b)
 }
 
+/// Letters that don't decompose into a base letter and a mark, as ASCII: one table for keys and
+/// search, so that what a key spells is what search finds (`Þórsson` → `thorsson…`).
+fn fold_special(c: char) -> Option<&'static str> {
+    Some(match c {
+        'ß' => "ss",
+        'æ' | 'Æ' => "ae",
+        'œ' | 'Œ' => "oe",
+        'ø' | 'Ø' => "o",
+        'ł' | 'Ł' => "l",
+        'đ' | 'Đ' | 'ð' | 'Ð' => "d",
+        'þ' | 'Þ' => "th",
+        'ı' => "i",
+        'ŋ' | 'Ŋ' => "ng",
+        _ => return None,
+    })
+}
+
 fn fold_char(c: char, out: &mut String) {
-    match c {
-        'ß' => out.push_str("ss"),
-        'æ' | 'Æ' => out.push_str("ae"),
-        'œ' | 'Œ' => out.push_str("oe"),
-        'ø' | 'Ø' => out.push('o'),
-        'ł' | 'Ł' => out.push('l'),
-        'đ' | 'Đ' | 'ð' | 'Ð' => out.push('d'),
-        'þ' | 'Þ' => out.push_str("th"),
-        'ı' => out.push('i'),
-        'ŋ' | 'Ŋ' => out.push_str("ng"),
-        c => {
+    match fold_special(c) {
+        Some(s) => out.push_str(s),
+        None => {
             for d in c.to_lowercase() {
                 if d.is_ascii_alphanumeric() {
                     out.push(d);
@@ -144,15 +153,9 @@ pub fn fold_search(s: &str) -> String {
         if is_combining_mark(c) {
             continue;
         }
-        match c {
-            'ß' => out.push_str("ss"),
-            'æ' | 'Æ' => out.push_str("ae"),
-            'œ' | 'Œ' => out.push_str("oe"),
-            'ø' | 'Ø' => out.push('o'),
-            'ł' | 'Ł' => out.push('l'),
-            'đ' | 'Đ' => out.push('d'),
-            'ı' => out.push('i'),
-            c => out.extend(c.to_lowercase()),
+        match fold_special(c) {
+            Some(s) => out.push_str(s),
+            None => out.extend(c.to_lowercase()),
         }
     }
     out
