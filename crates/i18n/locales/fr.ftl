@@ -3369,3 +3369,15 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = Aller au projet sur lequel vous déposez des fichiers
 library-follow-drop-about = Les fichiers déposés sur un autre projet dans la barre latérale y sont ajoutés. Désactivé, la bibliothèque reste où elle est et un avis indique quand ils y sont.
+library-new-collection = Nouvelle collection
+library-rename-collection = Renommer la collection
+library-collection-needs-name = Une collection doit avoir un nom.
+library-collection-bad-character = Le nom d’une collection ne peut pas contenir / \ : * ? " < > |.
+library-collection-bad-edges = Le nom d’une collection ne peut pas commencer par un point, ni finir par un point ou une espace.
+library-collection-reserved = Windows se réserve ce nom. Choisissez-en un autre.
+library-collection-too-long = Ce nom est trop long pour un dossier.
+library-collection-taken = Il y a déjà quelque chose de ce nom ici.
+library-moved-collection-to-trash = { $count ->
+    [one] { $name } et l’élément qu’elle contient ont été placés dans la corbeille.
+   *[other] { $name } et les { $count } éléments qu’elle contient ont été placés dans la corbeille.
+}

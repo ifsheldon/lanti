@@ -5135,3 +5135,24 @@ library-couldnt-add-n-to = { $count ->
 library-follow-drop = Go to the project you drop files on
 # Settings, Library: under the switch.
 library-follow-drop-about = Files dropped on another project in the sidebar are added there. When this is off, the library stays where it is and a notice says when they’re in.
+# Library view: File menu command and sidebar menu item: makes a collection (a folder) inside the one picked, its name typed in the sidebar.
+library-new-collection = New collection
+# Library view: sidebar menu item on a collection: its name becomes editable in place.
+library-rename-collection = Rename collection
+# Library view: under the collection name field when it's empty.
+library-collection-needs-name = A collection needs a name.
+# Library view: under the collection name field when the name has a character no folder name can have.
+library-collection-bad-character = A collection’s name can’t have / \ : * ? " < > | in it.
+# Library view: under the collection name field when the name starts with a dot or ends with a dot or a space.
+library-collection-bad-edges = A collection’s name can’t start with a dot or end with a dot or a space.
+# Library view: under the collection name field when the name is one Windows keeps for devices (CON, AUX, NUL, COM1…).
+library-collection-reserved = Windows keeps this name for itself. Choose another.
+# Library view: under the collection name field when the name is too long for a folder.
+library-collection-too-long = This name is too long for a folder.
+# Library view: under the collection name field when a collection, item or file of that name is there already.
+library-collection-taken = Something of this name is here already.
+# Library view: notice after deleting a collection (with Undo). $name is the collection's name; $count how many items were in it and below it.
+library-moved-collection-to-trash = { $count ->
+    [one] Moved { $name } and the { $count } item in it to the Trash.
+   *[other] Moved { $name } and the { $count } items in it to the Trash.
+}

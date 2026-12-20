@@ -3274,3 +3274,15 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = Zum Projekt wechseln, auf das Dateien abgelegt werden
 library-follow-drop-about = Auf ein anderes Projekt in der Seitenleiste abgelegte Dateien werden dort hinzugefügt. Ist dies aus, bleibt die Bibliothek, wo sie ist, und ein Hinweis meldet, wenn sie da sind.
+library-new-collection = Neue Sammlung
+library-rename-collection = Sammlung umbenennen
+library-collection-needs-name = Eine Sammlung braucht einen Namen.
+library-collection-bad-character = Der Name einer Sammlung darf kein / \ : * ? " < > | enthalten.
+library-collection-bad-edges = Der Name einer Sammlung darf nicht mit einem Punkt beginnen und nicht mit einem Punkt oder Leerzeichen enden.
+library-collection-reserved = Diesen Namen behält Windows sich vor. Wähle einen anderen.
+library-collection-too-long = Dieser Name ist für einen Ordner zu lang.
+library-collection-taken = Hier gibt es schon etwas mit diesem Namen.
+library-moved-collection-to-trash = { $count ->
+    [one] { $name } und { $count } Eintrag darin wurden in den Papierkorb gelegt.
+   *[other] { $name } und { $count } Einträge darin wurden in den Papierkorb gelegt.
+}

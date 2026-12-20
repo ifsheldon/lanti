@@ -3465,3 +3465,16 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = Переходить в проект, на который перетащены файлы
 library-follow-drop-about = Файлы, перетащенные на другой проект в боковой панели, добавляются туда. Если выключено, библиотека остаётся на месте, а уведомление сообщит, когда они добавлены.
+library-new-collection = Новая коллекция
+library-rename-collection = Переименовать коллекцию
+library-collection-needs-name = У коллекции должно быть имя.
+library-collection-bad-character = В имени коллекции не может быть / \ : * ? " < > |.
+library-collection-bad-edges = Имя коллекции не может начинаться с точки или заканчиваться точкой или пробелом.
+library-collection-reserved = Это имя зарезервировано Windows. Выберите другое.
+library-collection-too-long = Это имя слишком длинное для папки.
+library-collection-taken = Здесь уже есть что-то с таким именем.
+library-moved-collection-to-trash = { $count ->
+    [one] { $name } и { $count } запись в ней перемещены в корзину.
+    [few] { $name } и { $count } записи в ней перемещены в корзину.
+   *[other] { $name } и { $count } записей в ней перемещены в корзину.
+}

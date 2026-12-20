@@ -3323,3 +3323,15 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = Ir para o projeto em que você solta arquivos
 library-follow-drop-about = Arquivos soltos em outro projeto na barra lateral são adicionados lá. Desativado, a biblioteca fica onde está e um aviso diz quando eles foram adicionados.
+library-new-collection = Nova coleção
+library-rename-collection = Renomear coleção
+library-collection-needs-name = Uma coleção precisa de um nome.
+library-collection-bad-character = O nome de uma coleção não pode ter / \ : * ? " < > |.
+library-collection-bad-edges = O nome de uma coleção não pode começar com ponto nem terminar com ponto ou espaço.
+library-collection-reserved = O Windows reserva este nome. Escolha outro.
+library-collection-too-long = Este nome é longo demais para uma pasta.
+library-collection-taken = Já existe algo com este nome aqui.
+library-moved-collection-to-trash = { $count ->
+    [one] { $name } e o { $count } item dentro dela foram movidos para o Lixo.
+   *[other] { $name } e os { $count } itens dentro dela foram movidos para o Lixo.
+}

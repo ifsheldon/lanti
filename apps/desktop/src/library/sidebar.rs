@@ -119,13 +119,26 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
             .selected(st.pick == Pick::All || st.drop_at.as_deref() == Some("lib-all"))
             .on_select(|s: &mut App, _tx: &mut Tx| super::pick(s, Pick::All))
             .build(k)
-            .key("lib-all");
+            .key("lib-all")
+            .on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::collections::top_menu(s, p.into()));
         side = side.child(drop_target(all, "lib-all".to_string(), |s, files| super::ingest::drop_files(s, files, Some(String::new()))));
-        if !d.tree.is_empty() {
-            side = side.child(el().h(8.0)).child(SidebarHeader::new(t::library_collections()).build(k).key("lib-coll-head"));
+        let naming = st.collections.naming.as_ref();
+        if !d.tree.is_empty() || naming.is_some() {
+            let head = SidebarHeader::new(t::library_collections()).build(k).key("lib-coll-head");
+            side = side.child(el().h(8.0)).child(head.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::collections::top_menu(s, p.into())));
+            // A new collection at the top level: its field first.
+            if naming.is_some_and(|n| n.old.is_none() && n.parent.is_empty())
+                && let Some(r) = super::collections::naming_row(st, 0, k)
+            {
+                side = side.child(r);
+            }
             // Rows under a folded collection stay out.
             let mut hide_below: Option<usize> = None;
             for n in &d.tree {
+                // Deleted, its Undo still possible: out of view with what's under it.
+                if st.trash.hides_collection(&n.path) {
+                    continue;
+                }
                 if let Some(depth) = hide_below {
                     if n.depth > depth {
                         continue;
@@ -142,6 +155,13 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                 // Files dragged over a collection go into it: it shows picked while they're over.
                 let target = st.drop_at.as_deref() == Some(key.as_str());
                 let into = n.path.clone();
+                // Being renamed: the field in its place.
+                if naming.is_some_and(|m| m.old.as_deref() == Some(n.path.as_str())) {
+                    if let Some(r) = super::collections::naming_row(st, n.depth, k) {
+                        side = side.child(r);
+                    }
+                    continue;
+                }
                 let r = SidebarRow::new(n.name.clone())
                     .avatar(disclosure(&n.path, open, n.has_children, k))
                     .depth(u8::try_from(n.depth).unwrap_or(u8::MAX))
@@ -150,7 +170,14 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     .on_select(move |s: &mut App, _tx: &mut Tx| super::pick(s, Pick::Collection(path.clone())))
                     .build(k)
                     .key(key.clone());
+                let r = super::collections::row_events(r, &n.path);
                 side = side.child(drop_target(r, key, move |s, files| super::ingest::drop_files(s, files, Some(into.clone()))));
+                // A new collection inside this one: its field right under it.
+                if naming.is_some_and(|m| m.old.is_none() && m.parent == n.path)
+                    && let Some(r) = super::collections::naming_row(st, n.depth + 1, k)
+                {
+                    side = side.child(r);
+                }
             }
         }
         if dragging {

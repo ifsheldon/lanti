@@ -71,6 +71,7 @@
 
 pub mod annotation_list;
 pub mod annotations;
+pub mod collections;
 mod complete;
 mod detail;
 mod drop_layer;
@@ -251,6 +252,8 @@ pub struct State {
     /// Files being dragged over the library, and which of its columns the pointer is over: the
     /// layer that says where they'd go (`drop_layer`). `None` with no drag, which costs nothing.
     pub drag: Option<drop_layer::Drag>,
+    /// A collection's name being typed, and the sidebar collection that has the keyboard.
+    pub collections: collections::Collections,
     /// An item to select once its project has been read: one a drop added while the project
     /// was being switched to, or the one a notice's Show is about. Its project, and its folder.
     reveal_after: Option<(PathBuf, PathBuf)>,
@@ -375,6 +378,7 @@ impl State {
             drop_at: None,
             drop_named: None,
             drag: None,
+            collections: collections::Collections::default(),
             reveal_after: None,
             rx: None,
             generation: 0,
@@ -846,10 +850,11 @@ pub fn has_selection(s: &App) -> bool {
     s.library.shown && s.library.selected().is_some()
 }
 
-/// Move to Trash can run: the library shows with rows selected and nothing being edited.
+/// Move to Trash can run: the library shows with rows selected, or the keyboard on a sidebar
+/// collection, and nothing being edited.
 pub fn can_delete(s: &App) -> bool {
     let st = &s.library;
-    shown(s) && st.data.is_some() && !st.stale() && !s.settings.open && st.field.is_none() && st.key_edit.is_none() && st.tag.is_none() && st.ingest.field.is_none() && (st.table.selected_len() > 0 || st.selected().is_some())
+    shown(s) && st.data.is_some() && !st.stale() && !s.settings.open && st.field.is_none() && st.key_edit.is_none() && st.tag.is_none() && st.ingest.field.is_none() && st.collections.naming.is_none() && (st.table.selected_len() > 0 || st.selected().is_some() || st.collections.focused.is_some())
 }
 
 /// Add to library…: the library shows a project.

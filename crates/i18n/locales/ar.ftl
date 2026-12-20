@@ -3608,3 +3608,15 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = الانتقال إلى المشروع الذي تُسحب إليه الملفات
 library-follow-drop-about = تُضاف الملفات المسحوبة إلى مشروع آخر في الشريط الجانبي إلى ذلك المشروع. عند إيقاف هذا الخيار تبقى المكتبة حيث هي ويخبرك إشعار عند إضافتها.
+library-new-collection = مجموعة جديدة
+library-rename-collection = إعادة تسمية المجموعة
+library-collection-needs-name = تحتاج المجموعة إلى اسم.
+library-collection-bad-character = لا يمكن أن يحتوي اسم المجموعة على / \ : * ? " < > |.
+library-collection-bad-edges = لا يمكن أن يبدأ اسم المجموعة بنقطة أو ينتهي بنقطة أو مسافة.
+library-collection-reserved = يحجز Windows هذا الاسم لنفسه. اختر اسمًا آخر.
+library-collection-too-long = هذا الاسم أطول من أن يكون اسم مجلد.
+library-collection-taken = يوجد هنا بالفعل شيء بهذا الاسم.
+library-moved-collection-to-trash = { $count ->
+    [one] نُقلت { $name } والعنصر الذي فيها إلى سلة المهملات.
+   *[other] نُقلت { $name } و{ $count } عناصر فيها إلى سلة المهملات.
+}

@@ -3245,3 +3245,15 @@ library-couldnt-add-to = { $name } को { $project } में जोड़ा
 library-couldnt-add-n-to = { $count } आइटम { $project } में जोड़े नहीं जा सके
 library-follow-drop = जिस प्रोजेक्ट पर फ़ाइलें छोड़ें, उस पर जाएँ
 library-follow-drop-about = साइडबार में किसी दूसरे प्रोजेक्ट पर छोड़ी गई फ़ाइलें वहीं जोड़ी जाती हैं। यह बंद हो तो लाइब्रेरी जहाँ है वहीं रहती है और जुड़ जाने पर एक सूचना बताती है।
+library-new-collection = नया संग्रह
+library-rename-collection = संग्रह का नाम बदलें
+library-collection-needs-name = संग्रह का एक नाम होना चाहिए।
+library-collection-bad-character = संग्रह के नाम में / \ : * ? " < > | नहीं हो सकते।
+library-collection-bad-edges = संग्रह का नाम बिंदु से शुरू नहीं हो सकता, और बिंदु या स्पेस पर खत्म नहीं हो सकता।
+library-collection-reserved = यह नाम Windows ने अपने लिए रखा है। कोई और नाम चुनें।
+library-collection-too-long = यह नाम फ़ोल्डर के लिए बहुत लंबा है।
+library-collection-taken = यहाँ इस नाम का कुछ पहले से है।
+library-moved-collection-to-trash = { $count ->
+    [one] { $name } और उसमें का { $count } आइटम ट्रैश में डाले गए।
+   *[other] { $name } और उसमें के { $count } आइटम ट्रैश में डाले गए।
+}

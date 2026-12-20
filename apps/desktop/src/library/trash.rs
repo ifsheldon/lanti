@@ -11,6 +11,10 @@
 //! the latest back, then the one before. Every batch remembers its project, so what it forgets
 //! once trashed is forgotten there even if the person has switched since, and every batch's
 //! answer from the trash is read.
+//!
+//! A collection goes the same way (the sidebar's Delete): its folder, in every reference
+//! directory that has one, out of view with the items under it, then to the trash whole, so the
+//! trash puts it back as it was.
 
 use super::{Failed, notice};
 use crate::app::App;
@@ -33,12 +37,19 @@ struct Batch {
     items: Vec<(PathBuf, String)>,
     words: String,
     countdown: Countdown,
+    /// A collection's Delete: its path and its folders, which go to the trash in place of the
+    /// item folders (those go with them).
+    collection: Option<(String, Vec<PathBuf>)>,
 }
+
+/// A collection's folders handed to the trash, and how each went.
+type Folders = Vec<(PathBuf, Result<(), String>)>;
 
 /// One batch handed to the trash on a thread, until it says how it went.
 struct Going {
     root: PathBuf,
-    rx: Receiver<Vec<Trashed>>,
+    collection: Option<String>,
+    rx: Receiver<(Vec<Trashed>, Folders)>,
 }
 
 #[derive(Default)]
@@ -48,6 +59,8 @@ pub struct Pending {
     going: Vec<Going>,
     /// Every folder out of view, waiting or on its way: the table's filter asks per row.
     hidden: HashSet<PathBuf>,
+    /// Collections deleted, waiting or on their way: the sidebar leaves them out.
+    hidden_collections: HashSet<String>,
     /// Bumped whenever `hidden` changes, so `counts` is worked out once per change.
     rev: u64,
     counts: Counts,
@@ -86,6 +99,11 @@ impl Pending {
     /// Whether the item in `dir` is out of view: deleted, Undo still possible, or on its way.
     pub fn hides(&self, dir: &Path) -> bool {
         self.hidden.contains(dir)
+    }
+
+    /// Whether the collection `path` is out of view, or is under one that is.
+    pub fn hides_collection(&self, path: &str) -> bool {
+        self.hidden_collections.iter().any(|c| path == c || path.strip_prefix(c.as_str()).is_some_and(|r| r.starts_with('/')))
     }
 
     /// A Delete can still be undone.
@@ -161,7 +179,7 @@ pub fn delete(s: &mut App, items: Vec<(PathBuf, String)>, tx: &mut Tx) {
     }
     st.trash.hidden.extend(items.iter().map(|(d, _)| d.clone()));
     st.trash.rev += 1;
-    st.trash.batches.push(Batch { root, items, words, countdown: Countdown::new(notice::SHOWN, Instant::now()) });
+    st.trash.batches.push(Batch { root, items, words, countdown: Countdown::new(notice::SHOWN, Instant::now()), collection: None });
     st.refilter();
     st.table.reset_selection();
     if let Some(id) = next {
@@ -170,9 +188,46 @@ pub fn delete(s: &mut App, items: Vec<(PathBuf, String)>, tx: &mut Tx) {
     tx.wake_after(notice::SHOWN);
 }
 
+/// The sidebar's Delete: the collection `path` out of view with every item under it, its
+/// folders to the trash when Undo's time is up. The pill says how many items it held.
+pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
+    let Some(d) = s.library.data.as_ref().filter(|_| !s.library.stale()) else { return };
+    let root = d.lib.project.root.clone();
+    let folders: Vec<PathBuf> = d.lib.project.refs_dirs().into_iter().map(|(_, r)| r.join(path)).filter(|f| f.is_dir()).collect();
+    if folders.is_empty() {
+        return;
+    }
+    let items: Vec<(PathBuf, String)> = super::collections::items_under(s, path).into_iter().map(|i| (i.dir.clone(), i.key.clone())).collect();
+    let name = path.rsplit('/').next().unwrap_or(path);
+    // An empty one is said as an item is: by its name alone.
+    let words = if items.is_empty() { t::library_moved_to_trash(name) } else { t::library_moved_collection_to_trash(items.len() as u64, name) };
+    let st = &mut s.library;
+    st.field = None;
+    st.tag = None;
+    st.key_edit = None;
+    if let Some(b) = st.trash.batches.last_mut() {
+        b.countdown.hover(false, tx);
+    }
+    st.trash.hidden.extend(items.iter().map(|(d, _)| d.clone()));
+    st.trash.hidden_collections.insert(path.to_string());
+    st.trash.rev += 1;
+    st.trash.batches.push(Batch { root, items, words, countdown: Countdown::new(notice::SHOWN, Instant::now()), collection: Some((path.to_string(), folders)) });
+    // The sidebar's pick goes up to where the collection was: its parent, else All items.
+    if matches!(&st.pick, super::Pick::Collection(c) if st.trash.hides_collection(c)) {
+        st.pick = path.rsplit_once('/').map_or(super::Pick::All, |(parent, _)| super::Pick::Collection(parent.to_string()));
+    }
+    st.refilter();
+    tx.wake_after(notice::SHOWN);
+}
+
 pub fn delete_selected(s: &mut App, tx: &mut Tx) {
     // Backspace in a text field is the field's, even one that passes it on (empty).
     if tx.text_focused() {
+        return;
+    }
+    // On a collection in the sidebar: that collection.
+    if let Some(path) = s.library.collections.focused.clone() {
+        delete_collection(s, &path, tx);
         return;
     }
     let items = targets(s);
@@ -185,6 +240,9 @@ pub fn undo(s: &mut App, tx: &mut Tx) {
     let Some(b) = st.trash.batches.pop() else { return };
     for (dir, _) in &b.items {
         st.trash.hidden.remove(dir);
+    }
+    if let Some((path, _)) = &b.collection {
+        st.trash.hidden_collections.remove(path);
     }
     st.trash.rev += 1;
     // The pill moves to the batch before, if any: it runs on from what it had left.
@@ -213,22 +271,36 @@ pub fn can_undo(s: &App) -> bool {
 /// Hand `b` to the trash, on a thread.
 fn send(p: &mut Pending, b: Batch) {
     let (tx, rx) = channel();
-    p.going.push(Going { root: b.root, rx });
+    let (collection, folders) = b.collection.map_or((None, Vec::new()), |(c, f)| (Some(c), f));
+    p.going.push(Going { root: b.root, collection, rx });
     let items = b.items;
-    let (failed, again) = (tx.clone(), items.clone());
+    let (failed, again, folders_again) = (tx.clone(), items.clone(), folders.clone());
     let spawned = crate::background::spawn("library-trash", move || {
-        let done = items.into_iter().map(|(dir, key)| {
-            let r = super::platform::to_trash(&dir);
-            (dir, key, r)
-        });
-        if tx.send(done.collect()).is_ok() {
+        if tx.send(trash(items, folders)).is_ok() {
             super::wake();
         }
     });
     // No thread: each item fails to go as it would to the trash, back in the table, said why.
     if let Err(e) = spawned {
-        drop(failed.send(again.into_iter().map(|(dir, key)| (dir, key, Err(e.to_string()))).collect()));
+        let why = e.to_string();
+        drop(failed.send((again.into_iter().map(|(dir, key)| (dir, key, Err(why.clone()))).collect(), folders_again.into_iter().map(|f| (f, Err(why.clone()))).collect())));
     }
+}
+
+/// Item folders to the trash, or a collection's folders, each item then as its folder went.
+fn trash(items: Vec<(PathBuf, String)>, folders: Vec<PathBuf>) -> (Vec<Trashed>, Folders) {
+    if folders.is_empty() {
+        return (items.into_iter().map(|(dir, key)| (dir.clone(), key, super::platform::to_trash(&dir))).collect(), Vec::new());
+    }
+    let went: Folders = folders.into_iter().map(|f| (f.clone(), super::platform::to_trash(&f))).collect();
+    let done = items
+        .into_iter()
+        .map(|(dir, key)| {
+            let r = went.iter().find(|(f, _)| dir.starts_with(f)).map_or(Ok(()), |(_, r)| r.clone());
+            (dir, key, r)
+        })
+        .collect();
+    (done, went)
 }
 
 /// Every Delete still waiting goes to the trash now (the project is changing): Undo can't be
@@ -247,16 +319,23 @@ pub fn flush(s: &mut App) {
 pub fn on_quit(s: &mut App) {
     let mut gone: Vec<(PathBuf, String)> = Vec::new();
     for b in std::mem::take(&mut s.library.trash.batches) {
-        for (dir, key) in b.items {
-            match super::platform::to_trash(&dir) {
+        let folders = b.collection.map(|(_, f)| f).unwrap_or_default();
+        let (done, went) = trash(b.items, folders);
+        for (dir, key, r) in done {
+            match r {
                 Ok(()) => gone.push((b.root.clone(), key)),
                 Err(e) => tracing::warn!("couldn't move {} to the trash: {e}", dir.display()),
+            }
+        }
+        for (f, r) in went {
+            if let Err(e) = r {
+                tracing::warn!("couldn't move {} to the trash: {e}", f.display());
             }
         }
     }
     let until = Instant::now() + Duration::from_secs(2);
     for g in std::mem::take(&mut s.library.trash.going) {
-        if let Ok(done) = g.rx.recv_timeout(until.saturating_duration_since(Instant::now())) {
+        if let Ok((done, _)) = g.rx.recv_timeout(until.saturating_duration_since(Instant::now())) {
             gone.extend(done.into_iter().filter(|(_, _, r)| r.is_ok()).map(|(_, key, _)| (g.root.clone(), key)));
         }
     }
@@ -275,7 +354,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let due: Vec<Batch> = p.batches.extract_if(.., |b| b.countdown.until.is_some_and(|until| until <= now)).collect();
     for b in due {
         // Their folders going is the app's own doing: read again in place, not a rescan.
-        lib.watch.own(b.items.iter().map(|(dir, _)| dir.clone()));
+        lib.watch.own(b.items.iter().map(|(dir, _)| dir.clone()).chain(b.collection.iter().flat_map(|(_, f)| f.iter().cloned())));
         send(p, b);
         changed = true;
     }
@@ -283,19 +362,22 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     if let Some(left) = p.batches.iter().filter_map(|b| b.countdown.until).map(|until| until - now).min() {
         tx.wake_after(left);
     }
-    let mut answers: Vec<(PathBuf, Vec<Trashed>)> = Vec::new();
+    let mut answers: Vec<(PathBuf, Option<String>, Vec<Trashed>, Folders)> = Vec::new();
     let p = &mut s.library.trash;
     p.going.retain(|g| match g.rx.try_recv() {
-        Ok(done) => {
-            answers.push((g.root.clone(), done));
+        Ok((done, went)) => {
+            answers.push((g.root.clone(), g.collection.clone(), done, went));
             false
         }
         Err(std::sync::mpsc::TryRecvError::Empty) => true,
         // The thread went without answering: what it had stays where it was.
         Err(std::sync::mpsc::TryRecvError::Disconnected) => false,
     });
-    for (root, done) in answers {
+    for (root, collection, done, went) in answers {
         answered(s, &root, done);
+        if let Some(c) = collection {
+            collection_answered(s, &root, &c, went);
+        }
         changed = true;
     }
     changed
@@ -325,6 +407,23 @@ fn answered(s: &mut App, root: &Path, done: Vec<Trashed>) {
         super::reload_items(s, &dirs);
     } else {
         s.library.refilter();
+    }
+}
+
+/// A collection's folders' answer: the sidebar shows it again (gone, or back when the trash
+/// refused it), read again when its project shows.
+fn collection_answered(s: &mut App, root: &Path, path: &str, went: Folders) {
+    s.library.trash.hidden_collections.remove(path);
+    s.library.trash.rev += 1;
+    let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {e}", f.display()))).collect();
+    if !refused.is_empty() {
+        let why = refused.join("\n");
+        tracing::warn!("couldn't move a collection to the trash: {why}");
+        let name = path.rsplit('/').next().unwrap_or(path);
+        s.library.failed = Some(Failed { title: t::library_couldnt_trash(name), details: Some(why), shown: false });
+    }
+    if s.library.data.as_ref().is_some_and(|d| d.lib.project.root == root) {
+        s.library.rescan();
     }
 }
 

@@ -3322,3 +3322,15 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = Vai al progetto su cui trascini i file
 library-follow-drop-about = I file trascinati su un altro progetto nella barra laterale vengono aggiunti lì. Se è disattivato, la libreria resta dov’è e un avviso dice quando sono stati aggiunti.
+library-new-collection = Nuova raccolta
+library-rename-collection = Rinomina raccolta
+library-collection-needs-name = Una raccolta ha bisogno di un nome.
+library-collection-bad-character = Il nome di una raccolta non può contenere / \ : * ? " < > |.
+library-collection-bad-edges = Il nome di una raccolta non può iniziare con un punto né finire con un punto o uno spazio.
+library-collection-reserved = Windows riserva questo nome. Scegline un altro.
+library-collection-too-long = Questo nome è troppo lungo per una cartella.
+library-collection-taken = Qui c’è già qualcosa con questo nome.
+library-moved-collection-to-trash = { $count ->
+    [one] { $name } e il { $count } elemento che contiene spostati nel cestino.
+   *[other] { $name } e i { $count } elementi che contiene spostati nel cestino.
+}
