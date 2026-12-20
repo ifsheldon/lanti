@@ -167,13 +167,12 @@ fn work(shared: Arc<Mutex<Shared>>) {
     loop {
         let job = {
             let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
-            match sh.jobs.pop_front() {
-                Some(j) => j,
-                None => {
-                    sh.running = false;
-                    return;
-                }
-            }
+            let Some(j) = sh.jobs.pop_front() else {
+                sh.running = false;
+                return;
+            };
+            drop(sh);
+            j
         };
         let project = job.root.clone();
         if lib.as_ref().is_none_or(|(p, _)| *p != project) {

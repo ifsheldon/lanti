@@ -864,7 +864,9 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
             let files: Vec<(PathBuf, Option<(u64, SystemTime)>)> = {
                 let g = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
                 let Some(w) = g.as_ref() else { continue };
-                w.files.iter().map(|(f, seen)| (f.clone(), *seen)).collect()
+                let files = w.files.iter().map(|(f, seen)| (f.clone(), *seen)).collect();
+                drop(g);
+                files
             };
             let now: Vec<(PathBuf, Option<(u64, SystemTime)>)> = files.into_iter().filter_map(|(f, seen)| {
                 let now = stamp(&f);
@@ -883,7 +885,10 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
                     w.changed.push(dir.to_path_buf());
                 }
             }
-            if let Some(waker) = &w.waker {
+            // Woken with the lock let go: the UI takes it as soon as it wakes.
+            let waker = w.waker.clone();
+            drop(g);
+            if let Some(waker) = waker {
                 waker();
             }
         }
@@ -927,7 +932,9 @@ pub fn poll(s: &mut App) -> bool {
         let mut g = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
         let Some(w) = g.as_mut() else { return changed };
         w.files.retain(|f, _| dirs.contains(f));
-        std::mem::take(&mut w.changed)
+        let news = std::mem::take(&mut w.changed);
+        drop(g);
+        news
     };
     if !news.is_empty() {
         check_moved(s);

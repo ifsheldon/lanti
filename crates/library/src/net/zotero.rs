@@ -136,6 +136,7 @@ impl ZoteroRecognizer {
 
 #[cfg(feature = "net")]
 impl super::Recognizer for ZoteroRecognizer {
+    #[expect(clippy::significant_drop_tightening, reason = "the lock on the last request's time is what spaces requests: it is held across the request on purpose")]
     fn recognize(&self, input: &RecognizerInput) -> Result<Option<Recognized>, NetError> {
         let body = serde_json::to_vec(&request_json(input)).map_err(|e| NetError::new(NetErrorKind::Rejected, e.to_string()))?;
         {

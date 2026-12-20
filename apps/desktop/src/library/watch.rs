@@ -200,6 +200,7 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
         c.all |= all;
         c.last = Some(Instant::now());
         c.first = first;
+        drop(c);
         tx.wake_after(QUIET);
         return read;
     }
