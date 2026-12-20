@@ -673,10 +673,9 @@ pub fn focus_search(_s: &mut App, tx: &mut Tx) {
     tx.select_all_text(SEARCH);
 }
 
-/// The item's main attachment on disk: `<key>.pdf`, else the first PDF it has.
+/// The item's main attachment (`Item::main_attachment`) as a path, when it is on disk.
 pub fn main_attachment(item: &Item) -> Option<PathBuf> {
-    let a = item.attachments();
-    a.iter().find(|a| a.primary && a.on_disk).or_else(|| a.iter().find(|a| a.on_disk && a.name.to_ascii_lowercase().ends_with(".pdf"))).map(|a| item.dir.join(&a.name))
+    item.main_attachment().filter(|n| item.files.iter().any(|f| f == n)).map(|n| item.dir.join(n))
 }
 
 /// Open the item's main attachment in a tab, or say why it can't be.
@@ -692,7 +691,7 @@ pub fn open_item(s: &mut App, index: usize, tx: &mut Tx) {
             tx.blur();
         }
         None => {
-            let title = if item.attachments().is_empty() { reader_i18n::t::library_no_attachment() } else { reader_i18n::t::library_attachment_missing() };
+            let title = if item.main_attachment().is_none() { reader_i18n::t::library_no_attachment() } else { reader_i18n::t::library_attachment_missing() };
             s.library.failed = Some(Failed { title: title.to_string(), details: None, shown: false });
         }
     }

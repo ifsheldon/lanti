@@ -300,12 +300,12 @@ fn hash_of(s: &App, path: &Path) -> Option<String> {
     reader_library::Lock::parse(&text).ok()?.get(&file)?.hash
 }
 
-/// The hash a table row's reading status is kept under: its main attachment's, as `lock.toml`
-/// has it (an attachment not hashed there has none until it is opened).
+/// The hash a table row's reading status is kept under: its main attachment's
+/// (`Item::main_attachment`), as `lock.toml` has it (an attachment not hashed there has none
+/// until it is opened).
 pub fn item_hash(s: &App, item: &reader_library::Item) -> Option<String> {
-    let main = format!("{}.pdf", item.key);
-    let e = item.lock.iter().find(|e| e.name == main).or_else(|| item.lock.iter().find(|e| !e.is_asset() && e.hash.is_some()));
-    e.and_then(|e| e.hash.clone()).or_else(|| s.library.remember.hashes.get(&item.dir.join(e.map_or(main.as_str(), |e| e.name.as_str()))).cloned())
+    let main = item.main_attachment()?;
+    item.lock.iter().find(|e| e.name == main).and_then(|e| e.hash.clone()).or_else(|| s.library.remember.hashes.get(&item.dir.join(main)).cloned())
 }
 
 /// The reading status of a table row's item (its main attachment's, [`item_hash`]), the item in

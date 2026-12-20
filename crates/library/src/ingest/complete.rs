@@ -59,13 +59,14 @@ impl Ingest<'_> {
         let mut list = identifiers_of(&old);
         let mut recognized = None;
         if list.is_empty() {
-            // Nothing kept to look up: the PDF goes to the recogniser again (the item's main
-            // attachment, else its first PDF on disk), as when it was added.
-            let a = item.attachments();
-            let pdf = a.iter().find(|a| a.primary && a.on_disk).or_else(|| a.iter().find(|a| a.on_disk && a.name.to_ascii_lowercase().ends_with(".pdf"))).map(|a| a.name.clone());
-            let Some(name) = pdf else {
+            // Nothing kept to look up: the main attachment goes to the recogniser again, as when
+            // it was added.
+            let Some(name) = item.main_attachment().map(str::to_string) else {
                 return Err(Error::new("unrecognized", format!("{key} has no identifier in its ref.bib and no PDF to recognise")).at(&dir).into());
             };
+            if !item.files.contains(&name) {
+                return Err(Error::new("attachment_missing", format!("{key} has no identifier in its ref.bib, and its PDF {name} isn't on disk to recognise; `lib fetch {key}` downloads it")).at(dir.join(&name)).into());
+            }
             // An arXiv PDF names itself in its stamp, as at ingest: then the recogniser isn't asked.
             match self.look(&dir.join(&name), &name).map_err(|why| Error::new(why.reason, why.message).at(dir.join(&name)))? {
                 FirstLook::Stamp(stamp) => list = vec![Identifier::Arxiv(stamp.versioned())],

@@ -119,7 +119,7 @@ pub struct Attachment {
     pub locked: bool,
     pub hash: Option<String>,
     pub url: Option<String>,
-    /// `<key>.pdf`.
+    /// The main attachment ([`Item::main_attachment`]).
     pub primary: bool,
 }
 
@@ -280,20 +280,50 @@ impl Item {
 
     /// Attachments: those `lock.toml` lists (in its order), then files on disk it doesn't.
     pub fn attachments(&self) -> Vec<Attachment> {
-        let primary = format!("{}.pdf", self.key);
+        let main = self.main_attachment();
         let mut out: Vec<Attachment> = self
             .lock
             .iter()
             .filter(|e| !e.is_asset())
-            .map(|e| Attachment { on_disk: self.files.contains(&e.name), locked: true, primary: e.name == primary, name: e.name.clone(), hash: e.hash.clone(), url: e.url.clone() })
+            .map(|e| Attachment { on_disk: self.files.contains(&e.name), locked: true, primary: Some(e.name.as_str()) == main, name: e.name.clone(), hash: e.hash.clone(), url: e.url.clone() })
             .collect();
         for f in &self.files {
             if !out.iter().any(|a| &a.name == f) {
-                out.push(Attachment { name: f.clone(), on_disk: true, locked: false, hash: None, url: None, primary: *f == primary });
+                out.push(Attachment { name: f.clone(), on_disk: true, locked: false, hash: None, url: None, primary: Some(f.as_str()) == main });
             }
         }
         out
     }
+
+    /// The item's main attachment, by name: what `@KEY` names, what the app opens from a row,
+    /// whose reading status a row shows and what completing an item recognises, so all four
+    /// always agree. `<key>.pdf` when the item has it (spec 4.2, 11.1); without it, the item's
+    /// first PDF by name; `None` when it has no PDF.
+    ///
+    /// The fallback keeps an item usable whose files don't carry its key: a folder renamed by
+    /// hand, or brought in from elsewhere with `paper.pdf`. By name, not `lock.toml`'s order or
+    /// what happens to be on disk, so every caller picks the same file whatever is fetched.
+    ///
+    /// Listed in `lock.toml` or on disk alike: a main attachment that isn't on disk (left out of
+    /// version control) is still the main one, so opening it says it is missing and points at
+    /// `lib fetch` instead of quietly opening another PDF, and the row's reading status (kept by
+    /// its hash, which `lock.toml` has) doesn't change when it is fetched.
+    pub fn main_attachment(&self) -> Option<&str> {
+        let attachments = || self.files.iter().map(String::as_str).chain(self.lock.iter().filter(|e| !e.is_asset()).map(|e| e.name.as_str()));
+        let key = self.key.as_str();
+        if let Some(main) = attachments().find(|n| n.strip_suffix(".pdf") == Some(key)) {
+            return Some(main);
+        }
+        attachments().filter(|n| is_pdf_name(n)).min()
+    }
+}
+
+/// Whether a file name ends in `.pdf`, in any case.
+fn is_pdf_name(name: &str) -> bool {
+    Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+}
+
+impl Item {
 
     /// Whether the item has this attachment (listed or on disk).
     pub fn has_attachment(&self, name: &str) -> bool {

@@ -541,7 +541,7 @@ fn search_cmd(a: &SearchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
 #[derive(Serialize, JsonSchema)]
 pub struct AttachmentDoc {
     name: String,
-    /// `<key>.pdf`.
+    /// The main attachment, what `@KEY` names: `<key>.pdf`, else the item's first PDF by name.
     primary: bool,
     on_disk: bool,
     /// Listed in lock.toml.
