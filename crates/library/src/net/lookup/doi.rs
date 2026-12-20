@@ -32,7 +32,7 @@ pub fn search(l: &mut Lookup, doi: &str, child: bool) -> Option<Item> {
             }
         }
     } else if body.contains("http://datacite.org/schema") || body.contains("\"agency\": \"DataCite\"") || body.contains("\"providerId\": ") {
-        let Some(i) = super::datacite::import(&body) else {
+        let Some(i) = lanti_ref_formats::datacite::import(&body) else {
             l.note_rejected("DataCite: the answer isn't JSON".into());
             return None;
         };

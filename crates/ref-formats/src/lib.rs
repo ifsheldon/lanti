@@ -49,6 +49,7 @@ mod citavi;
 mod primo;
 mod dspace;
 mod context_object;
+pub mod datacite;
 
 pub use item::{Attachment, Creator, Item};
 use std::borrow::Cow;

@@ -15,7 +15,6 @@
 //! for; arXiv then answers 503 for a while, which reads as a network error.
 
 mod arxiv;
-mod datacite;
 mod doi;
 mod isbn;
 mod xml;
