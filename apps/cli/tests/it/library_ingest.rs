@@ -861,4 +861,9 @@ fn add_rdf_json_and_bookmark_files() {
     let (v, code) = add_file(&e, "work.json", openalex.as_bytes(), &[]);
     assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
     assert_eq!(e.read("refs/smith2020study/ref.bib"), "@article{smith2020study,\n  author = {Smith, Lee},\n  title = {The {Study} of {Works}},\n  journal = {Open Journal},\n  volume = {3},\n  number = {1},\n  pages = {10--20},\n  year = {2020},\n  month = feb,\n  issn = {1234-5679},\n  doi = {10.1000/oa.1},\n  keywords = {bibliometrics},\n  note = {OpenAlex: https://openalex.org/W1},\n}\n");
+    // A browser's bookmarks: a web page per bookmark, a `place:` query left out.
+    let bookmarks = "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p>\n<DT><A HREF=\"place:sort=8\">Most Visited</A>\n<DT><A HREF=\"https://example.org/notes\" ADD_DATE=\"1700000000\" TAGS=\"reading\">Field notes &amp; more</A>\n<DD>Notes from the field.\n</DL>\n";
+    let (v, code) = add_file(&e, "bookmarks.html", bookmarks.as_bytes(), &[]);
+    assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
+    assert_eq!(e.read("refs/fieldnotes/ref.bib"), "@misc{fieldnotes,\n  title = {Field notes \\& more},\n  url = {https://example.org/notes},\n  keywords = {reading},\n  abstract = {Notes from the field.},\n}\n");
 }
