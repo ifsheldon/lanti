@@ -192,7 +192,10 @@ impl Metadata {
 
 /// Whether a path inside `assets/` is tracked by these `track` patterns, compiled once.
 pub fn tracker(track: &[String]) -> impl Fn(&str) -> bool + use<> {
-    let pats: Vec<(String, Option<Regex>)> = track.iter().map(|p| (p.clone(), Regex::new(&format!("^(?:{p})$")).ok())).collect();
+    // Wrapped to match the whole path only when the entry is an expression by itself: `x)|(.*`
+    // isn't, yet wrapped it becomes `^(?:x)|(.*)$`, which matches everything. Such an entry
+    // is a path, matched as written.
+    let pats: Vec<(String, Option<Regex>)> = track.iter().map(|p| (p.clone(), Regex::new(p).ok().and_then(|_| Regex::new(&format!("^(?:{p})$")).ok()))).collect();
     move |path: &str| pats.iter().any(|(p, r)| p == path || r.as_ref().is_some_and(|r| r.is_match(path)))
 }
 
