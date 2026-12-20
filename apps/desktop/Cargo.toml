@@ -180,6 +180,9 @@ objc2-foundation = { version = "0.3", features = ["std", "NSArray", "NSDictionar
 objc2-app-kit = { version = "0.3", features = ["std", "objc2-core-foundation", "objc2-core-graphics", "NSButton", "NSCell", "NSControl", "NSGraphicsContext", "NSLayoutAnchor", "NSLayoutConstraint", "NSPrintInfo", "NSPrintOperation", "NSPrintPanel", "NSPrinter", "NSResponder", "NSStackView", "NSUserInterfaceLayout", "NSView", "NSViewController", "NSWindow", "NSWorkspace"] }
 objc2-core-foundation = { version = "0.3", features = ["std", "CFData", "CFString", "CFURL", "CFCGTypes"] }
 objc2-core-graphics = { version = "0.3", features = ["std", "CGColorSpace", "CGContext", "CGDataProvider", "CGImage", "CGPDFDocument", "CGPDFPage"] }
+# The library's watcher on the project's folders (src/library/platform.rs) through FSEvents:
+# rune-fs-watch has no macOS backend and would rescan the whole tree every 2 s instead.
+notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
 
 # Printing (src/print): the desktop portal's Print over D-Bus, parented on Wayland through
 # xdg-foreign on the window's own connection.

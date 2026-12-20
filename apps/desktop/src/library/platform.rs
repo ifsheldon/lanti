@@ -34,19 +34,44 @@ pub fn to_trash(path: &Path) -> Result<(), String> {
 
 /// A watcher on `dirs` (recursively), calling `changed` with the paths each change touched, or
 /// none when the system lost track and everything must be read again. Dropping it stops it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
 pub struct Watcher(#[allow(dead_code)] rune_fs_watch::Watcher);
+
+#[cfg(target_os = "macos")]
+pub struct Watcher(#[allow(dead_code)] notify::RecommendedWatcher);
 
 #[cfg(target_arch = "wasm32")]
 pub struct Watcher;
 
-/// macOS has no event backend in `rune-fs-watch` and falls back to scanning the tree: every 2 s
-/// rather than its default 200 ms, since a 5000-item project is about 30 000 entries to stat.
-#[cfg(not(target_arch = "wasm32"))]
+/// Where `rune-fs-watch` has no event backend (not Linux, Windows or macOS) it falls back to
+/// scanning the tree: every 2 s rather than its default 200 ms, since a 5000-item project is
+/// about 30 000 entries to stat.
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
 const POLL: std::time::Duration = std::time::Duration::from_secs(2);
 
 pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + 'static) -> Result<Watcher, String> {
-    #[cfg(not(target_arch = "wasm32"))]
+    // TODO: temporary. `rune-fs-watch` has no macOS backend, and its polling fallback rescans
+    // the whole tree (80-100 ms a pass on a 5000-item project) and shows changes up to 2 s late,
+    // so macOS watches through `notify`'s FSEvents backend. When `rune-fs-watch` gains a native
+    // macOS backend, use it here as on Linux and Windows and drop the `notify` dependency.
+    // FSEvents is asked for file-level events (each changed file's path, not only its folder)
+    // with no latency of its own, so `watch.rs`'s 100 ms of quiet is the only wait; paths come
+    // back under the path watched as given, not the canonical one (`/var`, not `/private/var`).
+    #[cfg(target_os = "macos")]
+    {
+        use notify::{RecursiveMode, Watcher as W};
+        let handler = move |e: notify::Result<notify::Event>| match e {
+            Ok(ev) if ev.need_rescan() || ev.paths.is_empty() => changed(None),
+            Ok(ev) => changed(Some(ev.paths)),
+            Err(_) => changed(None),
+        };
+        let mut w = notify::RecommendedWatcher::new(handler, notify::Config::default()).map_err(|e| e.to_string())?;
+        for d in dirs.iter().filter(|d| d.is_dir()) {
+            w.watch(d, RecursiveMode::Recursive).map_err(|e| e.to_string())?;
+        }
+        Ok(Watcher(w))
+    }
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
     {
         use rune_fs_watch::{RecursiveMode, Watcher as W};
         let handler = move |e: rune_fs_watch::Result<rune_fs_watch::WatchEvent>| match e {
