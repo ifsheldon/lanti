@@ -770,6 +770,18 @@ pub fn poll(s: &mut App) -> bool {
     changed
 }
 
+/// Whether annotation `index` on page `page` of the tab in view is one of a library
+/// attachment's own (read-only), rather than one its annotation file draws.
+pub fn own_at(s: &App, page: usize, index: usize) -> bool {
+    if mode(s, s.active).is_none() {
+        return false;
+    }
+    match s.tab().and_then(|t| t.edit.editor.as_ref()) {
+        Some(ed) => reader_ops::edit::annots::at(&ed.doc, page, index).is_none_or(|r| !EditDoc::in_layer(r)),
+        None => true,
+    }
+}
+
 /// Whether the annotation `r` on tab `i` is the PDF's own (read-only in library mode, so it isn't
 /// picked to be moved or changed).
 pub fn read_only(s: &App, i: usize, r: Ref) -> bool {

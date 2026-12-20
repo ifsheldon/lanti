@@ -505,13 +505,19 @@ pub fn layer(s: &App, v: &crate::tab::View, doc: &Document, i: usize, k: &Kit, f
             .focusable(true)
             .focus_ring(2.0, 1.0, k.c.border_focus)
             .cursor(if dragged { Cursor::Move } else { Cursor::Default })
-            .on_hover_change(hover)
+            .on_hover_change(hover);
+        // A library attachment's own note is read-only: its words show on hover, and there is
+        // nothing to open, move or delete (library/annotations.rs).
+        let own = crate::library::annotations::own_at(s, i, m.annot.index);
+        if !own {
             // Its own menu, not the page's: what's done to the note or the words it's on.
-            .on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| {
+            mk = mk.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| {
                 select(s, at.0, at.1);
                 markup::open_menu(s, crate::own_menu::At::from(p));
             });
-        if m.comment {
+        }
+        if own {
+        } else if m.comment {
             // Beside the text, over nothing to select: it takes its own click.
             mk = mk.on_press(move |s: &mut App| open_comment(s, at.0, at.1)).press_on_return();
         } else {
