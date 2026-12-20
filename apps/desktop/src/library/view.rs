@@ -129,9 +129,13 @@ fn table_area(s: &App, k: &Kit, dark: bool, side: bool, detail: bool) -> El {
             s.library.drop_at = None;
             ingest::drop_files(s, files, None);
         })
-        .accepts_drag(|s: &App, paths: &[std::path::PathBuf]| s.library.data.is_some() && ingest::accepts(paths));
+        .accepts_drag(|s: &App, paths: &[std::path::PathBuf]| super::can_add(s) && ingest::accepts(paths));
     let pending = !st.ingest.rows.is_empty();
     let main = match &st.data {
+        // Progress once the project shown before has gone (`super::KEEP_SHOWN`), not at once.
+        None if st.asked.is_some_and(|a| a.elapsed() >= super::KEEP_SHOWN) && matches!(st.load, Load::Loading(_)) => {
+            col().key("library-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k))
+        }
         None => el().grow(1.0),
         Some(d) if d.rows.is_empty() && !pending => empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
@@ -586,6 +590,11 @@ fn no_match(s: &App, k: &Kit) -> El {
     let st = &s.library;
     let q = st.search.text.trim();
     if q.is_empty() {
+        // Every item out of view under a pending Delete: the library looks empty, so it says
+        // what an empty library says, not a collection's words.
+        if st.pick == Pick::All {
+            return empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k);
+        }
         return empty(t::library_nothing_here_title(), t::library_nothing_here(), None, k);
     }
     let clear = Button::new(t::clear_search())

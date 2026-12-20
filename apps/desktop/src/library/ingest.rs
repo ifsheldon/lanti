@@ -111,7 +111,7 @@ impl Recognizer for Off {
 
 /// The project shown, when it's read.
 fn shown_root(s: &App) -> Option<PathBuf> {
-    s.library.data.as_ref().map(|d| d.lib.project.root.clone())
+    s.library.data.as_ref().filter(|_| !s.library.stale()).map(|d| d.lib.project.root.clone())
 }
 
 /// Queue `reqs` for the shown project.
@@ -282,7 +282,7 @@ pub fn requests_in(text: &str) -> Result<Vec<Request>, String> {
 /// Paste with no text field focused, while the library shows: files copied (PDFs, `.bib`), else
 /// the text. What can't be added says so in an error pill.
 pub fn paste(s: &mut App, content: &rune::ClipboardContent, _tx: &mut Tx) {
-    if !super::shown(s) || s.library.data.is_none() || s.settings.open {
+    if !super::can_add(s) || s.settings.open {
         return;
     }
     let files: Vec<PathBuf> = content.files().to_vec();

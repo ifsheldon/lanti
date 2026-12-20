@@ -182,7 +182,14 @@ pub struct State {
     /// The scan under way reads the shown project again (a watcher's rescan): what's selected,
     /// picked and being edited stays.
     keep: bool,
+    /// When the project being read was asked for: the project shown before stays in view until
+    /// it lands or [`KEEP_SHOWN`] passes, then progress shows (DESIGN.md: keep the current view
+    /// up to 150 ms while the next gets ready, never a flash of placeholders).
+    pub(crate) asked: Option<std::time::Instant>,
 }
+
+/// How long the project shown before stays in view while the next one is read.
+pub(crate) const KEEP_SHOWN: std::time::Duration = std::time::Duration::from_millis(150);
 
 struct Loaded {
     generation: u64,
@@ -285,6 +292,7 @@ impl State {
             generation: 0,
             trace,
             keep: false,
+            asked: None,
         };
         s.read_registry();
         let start = p.project.filter(|p| s.projects.iter().any(|k| &k.path == p)).or_else(|| s.global.clone()).or_else(|| s.projects.first().map(|k| k.path.clone()));
@@ -294,12 +302,12 @@ impl State {
         s
     }
 
-    /// Start reading the project at `path` on a thread; the table empties until it lands.
+    /// Start reading the project at `path` on a thread. The project shown before stays in view
+    /// (nothing acts on it) until the new one lands or [`KEEP_SHOWN`] passes (`stale`).
     pub fn open(&mut self, path: PathBuf) {
         self.current = Some(path.clone());
         self.load = Load::Loading(path.clone());
-        self.data = None;
-        self.visible.clear();
+        self.asked = Some(std::time::Instant::now());
         self.pick = Pick::All;
         self.field = None;
         self.tag = None;
@@ -336,8 +344,10 @@ impl State {
         });
     }
 
-    pub fn ready(&self) -> Option<&Data> {
-        self.data.as_ref()
+    /// The project shown is the one being read's predecessor, kept in view for a moment: nothing
+    /// is added to it or deleted from it.
+    pub fn stale(&self) -> bool {
+        matches!(self.load, Load::Loading(_)) && self.data.is_some()
     }
 
     /// The selected item's index in `data.rows`.
@@ -453,6 +463,7 @@ pub fn loading(s: &App) -> bool {
 /// The scan landing, the watcher's changes, ingest's results and Undo's time: once a frame.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = landed(s);
+    changed |= stale(s, tx);
     changed |= remember::poll(s, tx);
     changed |= complete::poll(s);
     changed |= export::poll(s);
@@ -461,6 +472,24 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= trash::poll(s, tx);
     changed |= notice::poll(s, tx);
     changed
+}
+
+/// The project shown before a switch, past [`KEEP_SHOWN`] with the next not in yet, goes: the
+/// table shows progress instead.
+fn stale(s: &mut App, tx: &mut Tx) -> bool {
+    let st = &mut s.library;
+    let Some(at) = st.asked.filter(|_| matches!(st.load, Load::Loading(_))) else { return false };
+    let since = at.elapsed();
+    if since < KEEP_SHOWN {
+        tx.wake_after(KEEP_SHOWN - since);
+        return false;
+    }
+    if st.data.is_none() {
+        return false;
+    }
+    st.data = None;
+    st.visible.clear();
+    true
 }
 
 fn landed(s: &mut App) -> bool {
@@ -642,12 +671,12 @@ pub fn has_selection(s: &App) -> bool {
 /// Move to Trash can run: the library shows with rows selected and nothing being edited.
 pub fn can_delete(s: &App) -> bool {
     let st = &s.library;
-    shown(s) && st.data.is_some() && !s.settings.open && st.field.is_none() && st.key_edit.is_none() && st.tag.is_none() && st.ingest.field.is_none() && (st.table.selected_len() > 0 || st.selected().is_some())
+    shown(s) && st.data.is_some() && !st.stale() && !s.settings.open && st.field.is_none() && st.key_edit.is_none() && st.tag.is_none() && st.ingest.field.is_none() && (st.table.selected_len() > 0 || st.selected().is_some())
 }
 
 /// Add to library…: the library shows a project.
 pub fn can_add(s: &App) -> bool {
-    shown(s) && s.library.data.is_some()
+    shown(s) && s.library.data.is_some() && !s.library.stale()
 }
 
 pub fn delete_selected(s: &mut App, tx: &mut Tx) {

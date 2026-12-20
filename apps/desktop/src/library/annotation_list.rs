@@ -316,6 +316,10 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
         side = side.child(chips);
     }
     let empty = |words: String, button: El| col().key("notes-empty").w_full().grow(1.0).center().gap(10.0).px(16.0).child(text(words).font(k.ty.ui).color(c.text_muted).wrap().align(rune::Align::Center)).child(button);
+    // The file can't be read: its error is all there is to say (adding would be refused).
+    if count == 0 && m.error.is_some() {
+        return Some(side);
+    }
     if count == 0 {
         let add = Button::new(t::markup_highlight()).on_press(|s: &mut App| crate::edit::markup::command(s, crate::edit::markup::Tool::Highlight)).build(k).key("notes-add");
         return Some(side.child(empty(t::library_annotation_list_empty().to_string(), add)));

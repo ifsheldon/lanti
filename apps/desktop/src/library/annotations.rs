@@ -278,8 +278,11 @@ fn reload(s: &mut App, i: usize, force: bool) {
             m.error = None;
             m.list = f.annotations.into_iter().filter(|a| a.file() == Some(m.file.as_str())).collect();
         }
-        // The last annotations read stay drawn; nothing is written until it reads again.
-        Err(e) => m.error = Some(e),
+        // Spec 6: nothing is drawn and nothing written until it reads again; the list says so.
+        Err(e) => {
+            m.error = Some(e);
+            m.list.clear();
+        }
     }
     draw(s, i);
 }

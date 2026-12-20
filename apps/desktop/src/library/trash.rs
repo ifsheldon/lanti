@@ -75,7 +75,7 @@ pub fn targets(s: &App) -> Vec<(PathBuf, String)> {
 /// Delete (⌫, the row's menu): the targets out of view now, to the trash when Undo's time is up.
 pub fn delete(s: &mut App, items: Vec<(PathBuf, String)>, tx: &mut Tx) {
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
-    if items.is_empty() {
+    if items.is_empty() || s.library.stale() {
         return;
     }
     let words = match items.as_slice() {
