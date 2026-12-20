@@ -275,6 +275,8 @@ pub struct State {
     /// Bumped whenever the items change (a scan lands, items read again), for what's worked out
     /// from them once per change.
     data_rev: u64,
+    /// The selected item's assets, as the details pane lists them.
+    assets: detail::Assets,
 }
 
 /// How long the project shown before stays in view while the next one is read.
@@ -390,6 +392,7 @@ impl State {
             keep: false,
             asked: None,
             data_rev: 0,
+            assets: detail::Assets::default(),
         };
         s.read_registry();
         let start = p.project.filter(|p| s.projects.iter().any(|k| &k.path == p)).or_else(|| s.global.clone()).or_else(|| s.projects.first().map(|k| k.path.clone()));
@@ -604,6 +607,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= trash::poll(s, tx);
     changed |= clip::poll(s);
     changed |= notice::poll(s, tx);
+    detail::poll(s);
     changed
 }
 
