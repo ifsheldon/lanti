@@ -25,11 +25,11 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 **文本和数据上的 panic。** `string_slice`、`expect_used`、`unwrap_used`、`unreachable`、`panic`、`todo`、`unimplemented`、`get_unwrap`。
 
-文献库读的东西几乎都来自别人：`ref.bib`、`lock.toml`、注释文件、Crossref 和 arXiv 的回复、PDF 里的文字。按字节下标切字符串，碰到多字节字符就 panic。比如作者名 `Šťastný`，`Š` 占两个字节，`&name[..1]` 会直接让程序崩掉；真实的例子是 BibTeX 解析器里 `&self.s[start..self.i]` 这样的写法，下标是数出来的，只要数错一个字节，一个带重音的标题就能让整个扫描崩溃。开这条之前代码里有 57 处这样的切法，现在都换成了 `get`、`split_once`、`split_at_checked`、`strip_prefix`、`rsplit_once` 或者迭代器，切不到就当没有，不会崩。`expect` 和 `unwrap` 同理：一个文件读不出来、一个回复缺字段，应该是一条错误，不是进程退出。
+文献库读的东西几乎都来自别人：`ref.bib`、`lock.toml`、标注文件、Crossref 和 arXiv 的回复、PDF 里的文字。按字节下标切字符串，碰到多字节字符就 panic。比如作者名 `Šťastný`，`Š` 占两个字节，`&name[..1]` 会直接让程序崩掉；真实的例子是 BibTeX 解析器里 `&self.s[start..self.i]` 这样的写法，下标是数出来的，只要数错一个字节，一个带重音的标题就能让整个扫描崩溃。开这条之前代码里有 57 处这样的切法，现在都换成了 `get`、`split_once`、`split_at_checked`、`strip_prefix`、`rsplit_once` 或者迭代器，切不到就当没有，不会崩。`expect` 和 `unwrap` 同理：一个文件读不出来、一个回复缺字段，应该是一条错误，不是进程退出。
 
 **经过转换就变了的数字。** `cast_possible_truncation`、`cast_possible_wrap`、`cast_sign_loss`、`cast_lossless`、`cast_precision_loss`、`lossy_float_literal`、`float_cmp`、`unchecked_time_subtraction`。
 
-`as` 不报错，截断、变号、丢精度都不出声。页码从注释文件读出来是 `u64`，`as usize` 在 32 位上会截断；状态库里存的页码是 `i64`，一个手写的负数 `as u32` 会变成四十多亿。现在一律用 `try_from`，失败的情况自己处理（多数是饱和到“超出范围”，让后面的检查拒掉它，而不是绕回到一个看起来合法的值）；不可能丢的转换用 `From`。`Duration` 相减改成 `saturating_sub`：时钟往回走的时候不会 panic。顺手修掉了一个真问题：表格为空时按方向键，`clamp(0, len - 1)` 的上界比下界小，会 panic。
+`as` 不报错，截断、变号、丢精度都不出声。页码从标注文件读出来是 `u64`，`as usize` 在 32 位上会截断；状态库里存的页码是 `i64`，一个手写的负数 `as u32` 会变成四十多亿。现在一律用 `try_from`，失败的情况自己处理（多数是饱和到“超出范围”，让后面的检查拒掉它，而不是绕回到一个看起来合法的值）；不可能丢的转换用 `From`。`Duration` 相减改成 `saturating_sub`：时钟往回走的时候不会 panic。顺手修掉了一个真问题：表格为空时按方向键，`clamp(0, len - 1)` 的上界比下界小，会 panic。
 
 **不出声地丢掉的结果。** `let_underscore_must_use`、`map_err_ignore`。
 
@@ -37,7 +37,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 **锁拿得太久。** `significant_drop_tightening`、`significant_drop_in_scrutinee`、`rc_mutex`、`mutex_atomic`。
 
-界面每帧都会拿注释监视器的锁。监视线程如果拿着锁去 `stat` 一个网络盘上的文件，界面就卡住了。读完数据就放锁，唤醒界面放在放锁之后。
+界面每帧都会拿标注监视器的锁。监视线程如果拿着锁去 `stat` 一个网络盘上的文件，界面就卡住了。读完数据就放锁，唤醒界面放在放锁之后。
 
 **没用的复制和分配。** `redundant_clone`、`assigning_clones`、`or_fun_call`、`format_push_string`、`cloned_instead_of_copied`、`clone_on_ref_ptr`、`implicit_clone`、`redundant_closure_for_method_calls`、`iter_over_hash_type`、`naive_bytecount`、`string_add`、`rc_buffer`、`large_types_passed_by_value`、`needless_collect`、`inefficient_to_string`、`verbose_file_reads`。
 
