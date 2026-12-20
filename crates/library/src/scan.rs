@@ -223,11 +223,17 @@ impl Library {
         (s, skipped)
     }
 
-    /// The project's `.bib` as `lib bib` gives it ([`Library::to_bib`]), refused (`duplicate_key`)
-    /// when two folders hold one key: the file can't have it twice.
+    /// The project's `.bib` as `lib bib` gives it ([`Library::to_bib`]), refused when two
+    /// folders hold one key (`duplicate_key`: the file can't have it twice) or a folder's name
+    /// isn't a valid key (`invalid_key`: a space or a character BibTeX can't take in a key would
+    /// break the file), naming the folders.
     pub fn export_bib(&self) -> crate::Result<(String, Vec<&Item>)> {
         if let Some(d) = self.duplicates().first() {
             return Err(crate::Error::new("duplicate_key", format!("the key {} is held by {} folders; the .bib can't have it twice", d[0].key, d.len())));
+        }
+        let invalid: Vec<String> = self.items.iter().filter(|i| i.bib.is_some() && !key::is_valid(&i.key)).map(Item::rel_dir).collect();
+        if !invalid.is_empty() {
+            return Err(crate::Error::new("invalid_key", format!("{} isn't a valid citation key, which the .bib needs; `lib rename` gives it one", invalid.join(", "))));
         }
         Ok(self.to_bib())
     }
