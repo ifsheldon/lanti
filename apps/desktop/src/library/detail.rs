@@ -32,7 +32,7 @@ pub fn panel(s: &App, k: &Kit, dark: bool) -> El {
         let c = &k.c;
         return pane.child(col().w_full().grow(1.0).center().px(24.0).child(text(t::library_select_item().to_string()).font(k.ty.ui).color(c.text_faint).wrap().align(rune::Align::Center)));
     };
-    let id = s.library.table.cursor().unwrap_or_default().to_string();
+    let id = s.library.selected_id().unwrap_or_default().to_string();
     let body = content(s, item, &id, k, dark);
     pane.child(col().key("library-detail-scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(body).scroll_bar(k))
 }

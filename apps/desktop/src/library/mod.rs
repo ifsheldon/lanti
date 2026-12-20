@@ -434,10 +434,24 @@ impl State {
         matches!(self.load, Load::Loading(_)) && self.data.is_some()
     }
 
-    /// The selected item's index in `data.rows`.
+    /// The item the details pane shows and its one-item actions act on, its index in
+    /// `data.rows`: the cursor's row while it shows, else the one selected row that shows. A row
+    /// the search or the sidebar hides is never it (spec 10, as `targets`): the pane shows its
+    /// empty state, and the selection stays for when the row shows again.
     pub fn selected(&self) -> Option<usize> {
         let d = self.data.as_ref()?;
-        self.table.cursor().and_then(|id| d.by_id.get(id).copied())
+        let shown = |i: &usize| self.shown_at.get(*i).is_some_and(|&at| at != u32::MAX);
+        if let Some(i) = self.table.cursor().and_then(|id| d.by_id.get(id).copied()).filter(shown) {
+            return Some(i);
+        }
+        let mut picked = self.table.selected().filter_map(|id| d.by_id.get(id).copied()).filter(shown);
+        let one = picked.next()?;
+        picked.next().is_none().then_some(one)
+    }
+
+    /// The table's row id of [`Self::selected`].
+    pub fn selected_id(&self) -> Option<&str> {
+        Some(self.data.as_ref()?.ids[self.selected()?].as_str())
     }
 
     pub fn selected_item(&self) -> Option<&Item> {
@@ -722,14 +736,33 @@ pub fn sort_by(s: &mut App, column: &str, dir: SortDir) {
 
 pub fn pick(s: &mut App, p: Pick) {
     if s.library.pick != p {
+        let was = s.library.selected();
         s.library.pick = p;
         s.library.refilter();
+        filtered(s, was);
     }
 }
 
 pub fn search_changed(s: &mut App) {
+    let was = s.library.selected();
     s.library.refilter();
+    filtered(s, was);
     remember::search_changed(s);
+}
+
+/// The search or the sidebar's pick changed which rows show. When the item the details pane
+/// showed (`was`) is hidden now, what was typed in its field or tag box is written first, as
+/// moving to another row does, and the pane goes to its empty state.
+fn filtered(s: &mut App, was: Option<usize>) {
+    if was.is_none() || s.library.selected() == was {
+        return;
+    }
+    // A write that fails keeps the editor and its words for when the row shows again.
+    let _ = commit_field(s);
+    fields::add_typed_tag(s);
+    if s.library.tag.as_ref().is_some_and(|(_, err)| err.is_none()) {
+        s.library.tag = None;
+    }
 }
 
 /// The cursor moved to another item: what was being edited there goes, the copied mark too.
