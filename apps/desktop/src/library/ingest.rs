@@ -479,9 +479,9 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     // The current project is still being read (switched to by a drop on it): what comes in for it
     // is read into the table when it lands (`super::landed`), and selected then.
     let ready = shown_root(s).is_some() && shown_root(s) == current;
-    // Items added, read into the table together after the loop: one sort and one collection
-    // tree for what came in this frame, not one each.
-    let mut fresh: Vec<PathBuf> = Vec::new();
+    // Items added, put into the table together after the loop: one sort and one collection
+    // tree for what came in this frame, not one each. A new item comes as ingest wrote it.
+    let mut fresh: Vec<(PathBuf, Option<lanti_library::Item>)> = Vec::new();
     for (job, r, moved) in results {
         // The annotations couldn't follow the replaced PDF: said, whichever project shows.
         if let (Some(why), Ok(a)) = (&moved, &r) {
@@ -536,8 +536,8 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             q.done += 1;
         }
         match r {
-            Ok(a) => {
-                fresh.push(a.dir.clone());
+            Ok(mut a) => {
+                fresh.push((a.dir.clone(), a.item.take()));
                 s.library.ingest.added.push(a.dir.clone());
                 if let Some(other) = a.possible_duplicates.first() {
                     notice::show(s, t::library_possible_duplicate(&a.key, other), None);
@@ -546,7 +546,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             Err(AddError::Duplicate { key, dir, .. }) => {
                 // It may be one added a moment ago: in the table first.
                 if ready {
-                    super::reload_items(s, &std::mem::take(&mut fresh));
+                    put_fresh(s, std::mem::take(&mut fresh));
                 }
                 reveal_when_read(s, &job.root, &dir, ready, tx);
                 notice::show(s, t::library_duplicate(&key), Some(notice::Action::AddAnyway(Box::new(job))));
@@ -554,7 +554,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             Err(AddError::OtherVersion { key, dir, have, new }) => {
                 // It may be one added a moment ago: in the table first.
                 if ready {
-                    super::reload_items(s, &std::mem::take(&mut fresh));
+                    put_fresh(s, std::mem::take(&mut fresh));
                 }
                 reveal_when_read(s, &job.root, &dir, ready, tx);
                 s.library.ingest.questions.push_back(Question { job, key, have, new });
@@ -573,7 +573,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         }
     }
     if ready {
-        super::reload_items(s, &fresh);
+        put_fresh(s, fresh);
     }
     // The batch is done: the one item it added, selected.
     let q = &mut s.library.ingest;
@@ -585,6 +585,26 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         reveal_when_read(s, &root, &dir, ready, tx);
     }
     true
+}
+
+/// Items added, into the table: a new one's row made from the item as ingest wrote it
+/// (`Added::item`), without reading its folder again on this thread; the rest (a PDF put into an
+/// item) read from their folders. In the order they came.
+fn put_fresh(s: &mut App, fresh: Vec<(PathBuf, Option<lanti_library::Item>)>) {
+    let Some(d) = s.library.data.as_ref().filter(|_| !fresh.is_empty()) else { return };
+    let unread: Vec<PathBuf> = fresh.iter().filter(|(_, it)| it.is_none()).map(|(dir, _)| dir.clone()).collect();
+    let mut read = if unread.is_empty() { Vec::new() } else { super::read_items(&d.lib.project, &unread) }.into_iter();
+    let items: Vec<super::ReadItem> = fresh
+        .into_iter()
+        .filter_map(|(dir, it)| match it {
+            Some(it) => {
+                let row = lanti_library::listing::listing(&it);
+                Some((dir, Some((it, row))))
+            }
+            None => read.next(),
+        })
+        .collect();
+    super::apply_read(s, items);
 }
 
 impl Queue {

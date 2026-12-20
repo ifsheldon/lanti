@@ -228,6 +228,37 @@ impl Item {
         item
     }
 
+    /// The item ingest just wrote into `dir`, from what it wrote rather than read back: the text
+    /// of its `ref.bib` (parsed as [`Item::load`] parses it, so the entry is the file's), its
+    /// metadata and lock as written, and the attachments put in the folder. What `load` would
+    /// give for a new folder holding only those (no assets, no annotations).
+    pub fn written(dir: PathBuf, refs: &str, collection: Vec<String>, bib_text: &str, meta: &Metadata, lock: Option<&Lock>, mut files: Vec<String>) -> Item {
+        files.sort();
+        let mut errors = Vec::new();
+        let bib = Entry::parse_one(bib_text).inspect_err(|e| errors.push(FileError { file: BIB_FILE.to_string(), message: e.to_string() })).ok();
+        Item {
+            key: dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()),
+            dir,
+            refs: refs.to_string(),
+            collection,
+            bib,
+            tags: meta.tags(),
+            track: meta.track(),
+            added: meta.added(),
+            incomplete: meta.incomplete(),
+            provisional_key: meta.provisional_key(),
+            lock: lock.map_or_default(Lock::entries),
+            annotation_count: 0,
+            unlocated_count: 0,
+            files,
+            has_assets: false,
+            has_metadata: true,
+            has_lock: lock.is_some(),
+            has_annotations: false,
+            errors,
+        }
+    }
+
     /// An item that isn't on disk (yet): what a dry run of ingest would make, so the inputs after
     /// it in one call see it.
     pub fn in_memory(dir: PathBuf, refs: &str, collection: Vec<String>, bib: Entry, lock: Vec<LockEntry>, tags: Vec<String>) -> Item {

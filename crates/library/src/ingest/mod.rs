@@ -266,6 +266,9 @@ pub struct Added {
     pub download_failed: Option<String>,
     /// Items that may be the same paper (title, first author, year).
     pub possible_duplicates: Vec<String>,
+    /// A new item, as written (`Item::written`): what a list puts in its row without reading
+    /// the folder again. `None` for a dry run and for a PDF put into an existing item.
+    pub item: Option<Item>,
 }
 
 #[derive(Clone, Debug)]
@@ -733,6 +736,8 @@ impl<'a> Ingest<'a> {
         let pdf_name = format!("{key}.pdf");
         let mut attachment = new.pdf.as_ref().map(|p| LockEntry { name: pdf_name.clone(), hash: Some(p.hash.clone()), url: p.url.clone() });
         let mut download_failed = None;
+        // The files the new folder gets, for its item (`Item::written`).
+        let (mut bib_text, mut lock_written, mut files) = (String::new(), None, Vec::new());
         let mut meta = Metadata::for_new_item(&crate::time::now_utc());
         meta.set_tags(&opts.tags);
         if new.incomplete.is_some() {
@@ -763,26 +768,35 @@ impl<'a> Ingest<'a> {
                         return Err(Error::new("io", format!("{} changed while it was being copied", p.path.display())).at(&p.path).into());
                     }
                 }
+                files.push(pdf_name.clone());
             }
             if let Some(d) = &new.download {
                 attachment = Some(match self.download_pdf(d, &target) {
-                    Ok((hash, url)) => LockEntry { name: pdf_name, hash: Some(hash), url: Some(url) },
+                    Ok((hash, url)) => {
+                        files.push(pdf_name.clone());
+                        LockEntry { name: pdf_name, hash: Some(hash), url: Some(url) }
+                    }
                     Err(e) => {
                         // A partial file, if any: `lib fetch` writes it again either way.
                         download_failed = Some(match std::fs::remove_file(&target) {
-                            Err(rm) if rm.kind() != std::io::ErrorKind::NotFound => format!("{}; and the partial {} is left ({rm})", e.message, target.display()),
+                            Err(rm) if rm.kind() != std::io::ErrorKind::NotFound => {
+                                files.push(pdf_name.clone());
+                                format!("{}; and the partial {} is left ({rm})", e.message, target.display())
+                            }
                             _ => e.message,
                         });
                         LockEntry { name: pdf_name, hash: None, url: Some(d.url.clone()) }
                     }
                 });
             }
-            item::write_bib(&stage, &new.entry)?;
+            bib_text = new.entry.to_canonical();
+            crate::fsio::write_atomic(&stage.join(BIB_FILE), bib_text.as_bytes())?;
             item::write_metadata(&stage, &meta)?;
             if let Some(a) = &attachment {
                 let mut l = Lock::new();
                 l.upsert(a);
                 item::write_lock(&stage, &l)?;
+                lock_written = Some(l);
             }
             // Whole or not at all: the folder appears with every file in it.
             if dir.exists() {
@@ -791,14 +805,18 @@ impl<'a> Ingest<'a> {
             std::fs::rename(&stage, &dir).map_err(|e| Error::io(&dir, e))?;
             DropGuard::dismiss(guard);
         }
+        // Made from what was just written, not read back from the folder (`Item::load` there
+        // was 13-73 us an add, and the app read the folder a second time for its row).
         let item = if opts.dry_run {
             Item::in_memory(dir.clone(), refs, collection.clone(), new.entry.clone(), attachment.iter().cloned().collect(), meta.tags())
         } else {
-            Item::load(&dir, refs, collection.clone())
+            Item::written(dir.clone(), refs, collection.clone(), &bib_text, &meta, lock_written.as_ref(), files)
         };
+        let made = (!opts.dry_run).then(|| item.clone());
         self.lib.items.push(item);
         self.reindex(self.lib.items.len() - 1);
         Ok(Added {
+            item: made,
             key,
             dir,
             action: Action::Created,
@@ -948,6 +966,7 @@ impl<'a> Ingest<'a> {
     fn added_to(&self, pos: usize, action: Action, attachment: LockEntry) -> Added {
         let item = &self.lib.items[pos];
         Added {
+            item: None,
             key: item.key.clone(),
             dir: item.dir.clone(),
             action,
