@@ -42,6 +42,28 @@ fn on_item(e: &EditFiles) -> Option<Result<ItemRef, Fail>> {
     library_ref::item_ref(f)
 }
 
+/// `on_item` for `annotate add|edit|move|delete`, refusing the whole command first when its
+/// inputs mix a library attachment with other files (or name two items): one written and the
+/// next refused would leave half of it done. An item's annotations go to its annotation file,
+/// the others' into each PDF, so an item is annotated in a command of its own. `-o` writes
+/// edited copies only, which an attachment may take (upstream's).
+fn on_item_alone(e: &EditFiles, action: &str) -> Option<Result<ItemRef, Fail>> {
+    if e.files.len() > 1 && e.write.output.is_none() {
+        let item = e.files.iter().find_map(|f| library_ref::item_ref(f).map(|r| (f, r)));
+        if let Some((arg, r)) = item {
+            let at = if arg.starts_with('@') { arg.clone() } else { r.map_or_else(|_| "@KEY".to_string(), |r| format!("@{}/{}", r.item.key, r.file)) };
+            let rest = match action {
+                "add" => "--page P --type highlight --box X,Y,W,H",
+                "edit" => "--id ID --text TEXT",
+                "move" => "--id ID --by DX,DY",
+                _ => "--id ID",
+            };
+            return Some(Err(Fail::usage(format!("{arg} is a library item's attachment, given with other files: an item is annotated in a command of its own (its annotations go in its annotation.jsonc); nothing was written")).hint(format!("`{BIN} annotate {action} {at} {rest}`, and the other files in another command"))));
+        }
+    }
+    on_item(e)
+}
+
 fn copy_hint(r: &ItemRef) -> String {
     format!("write an edited copy that has it with -o PATH (the item's assets/ keeps it with the item: -o {}/assets/{}-edited.pdf)", r.item.dir.display(), r.item.key)
 }
@@ -103,7 +125,7 @@ fn report(r: &ItemRef, action: &'static str, done: &Done, dry_run: bool, g: &Glo
 // ---- add ----
 
 pub fn add(a: &AnnotateAddArgs, g: &Global) -> Option<Result<(), Fail>> {
-    on_item(&a.files).map(|r| r.and_then(|r| add_to(&r, a, g)))
+    on_item_alone(&a.files, "add").map(|r| r.and_then(|r| add_to(&r, a, g)))
 }
 
 fn add_to(r: &ItemRef, a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
@@ -217,7 +239,7 @@ fn moved(a: &mut Annotation, space: &PageSpace, shape: &Shape, from: [f64; 4], t
 }
 
 pub fn edit(a: &AnnotateEditArgs, g: &Global) -> Option<Result<(), Fail>> {
-    on_item(&a.files).map(|r| r.and_then(|r| edit_in(&r, a, g)))
+    on_item_alone(&a.files, "edit").map(|r| r.and_then(|r| edit_in(&r, a, g)))
 }
 
 fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
@@ -267,7 +289,7 @@ fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
 }
 
 pub fn move_(a: &AnnotateMoveArgs, g: &Global) -> Option<Result<(), Fail>> {
-    on_item(&a.files).map(|r| r.and_then(|r| move_in(&r, a, g)))
+    on_item_alone(&a.files, "move").map(|r| r.and_then(|r| move_in(&r, a, g)))
 }
 
 fn move_in(r: &ItemRef, a: &AnnotateMoveArgs, g: &Global) -> Result<(), Fail> {
@@ -294,7 +316,7 @@ fn move_in(r: &ItemRef, a: &AnnotateMoveArgs, g: &Global) -> Result<(), Fail> {
 }
 
 pub fn delete(a: &AnnotateDeleteArgs, g: &Global) -> Option<Result<(), Fail>> {
-    on_item(&a.files).map(|r| r.and_then(|r| delete_in(&r, a, g)))
+    on_item_alone(&a.files, "delete").map(|r| r.and_then(|r| delete_in(&r, a, g)))
 }
 
 fn delete_in(r: &ItemRef, a: &AnnotateDeleteArgs, g: &Global) -> Result<(), Fail> {
