@@ -182,8 +182,9 @@ pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {
 /// The window closing: the places of library attachments kept; Deletes still waiting on their
 /// Undo go to the trash now.
 pub fn on_quit(s: &mut App) {
-    remember::quit(s);
+    // The trash first: what it forgets goes out with the remembered state's last flush.
     trash::on_quit(s);
+    remember::quit(s);
 }
 
 /// A tab is opening a file (`App::open_path`): a library attachment's place, as remembered.

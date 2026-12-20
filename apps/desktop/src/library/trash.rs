@@ -122,11 +122,26 @@ pub fn flush(s: &mut App) {
     });
 }
 
-/// Quitting: what's waiting goes to the trash now, before the process ends.
+/// Quitting: what's waiting goes to the trash now, before the process ends, and what was kept
+/// of each item that went is forgotten (as `poll` does). Folders already handed to the thread
+/// (Undo's time just up) are waited for a moment, so theirs are forgotten too. Runs before the
+/// remembered state's last flush (`super::on_quit`), so the forgetting is written.
 pub fn on_quit(s: &mut App) {
-    for (dir, _) in std::mem::take(&mut s.library.trash.items) {
-        if let Err(e) = super::platform::to_trash(&dir) {
-            tracing::warn!("couldn't move {} to the trash: {e}", dir.display());
+    let mut gone = Vec::new();
+    for (dir, key) in std::mem::take(&mut s.library.trash.items) {
+        match super::platform::to_trash(&dir) {
+            Ok(()) => gone.push(key),
+            Err(e) => tracing::warn!("couldn't move {} to the trash: {e}", dir.display()),
+        }
+    }
+    if let Some(rx) = s.library.trash.rx.take()
+        && let Ok(done) = rx.recv_timeout(std::time::Duration::from_secs(2))
+    {
+        gone.extend(done.into_iter().filter(|(_, _, r)| r.is_ok()).map(|(_, key, _)| key));
+    }
+    if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) {
+        for key in gone {
+            super::remember::forget(s, &root, &key);
         }
     }
 }
