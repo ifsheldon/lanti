@@ -19,3 +19,6 @@ copyright notice.
 
 Third-party code and assets keep their own licences, in the files beside them (vendor/, fonts,
 models/), and the desktop app lists every crate it is built with, and its licence, in About.
+Every package carries THIRD-PARTY-NOTICES.txt beside this file: each crate it is built with, its
+version and licence, and every licence text those crates and the bundled fonts and models ship
+(scripts/third-party-notices.py makes it).

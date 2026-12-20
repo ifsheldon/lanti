@@ -781,6 +781,7 @@ about-website = Situs web
 about-source = Kode sumber
 about-licence = Lisensi
 about-acknowledgements = Ucapan terima kasih
+about-licence-texts = Semua teks lisensi
 about-icon = Ikon { $app }
 about-licence-text = { $app } adalah perangkat lunak bebas, di bawah GNU Affero General Public License versi 3. Pembaca PDF yang menjadi dasarnya juga tersedia di bawah lisensi MIT atau Apache 2.0.
 about-crates = { $count ->

@@ -781,6 +781,7 @@ about-website = Webサイト
 about-source = ソース
 about-licence = ライセンス
 about-acknowledgements = 謝辞
+about-licence-texts = すべてのライセンス文
 about-icon = { $app }のアイコン
 about-licence-text = { $app }はフリーソフトウェアです。GNU Affero General Public License バージョン3のもとで利用できます。基になっているPDFリーダーは、MITまたはApache 2.0ライセンスでも利用できます。
 about-crates = { $count ->

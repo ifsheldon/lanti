@@ -72,6 +72,10 @@ cp "$stage/$APP.exe" "$portable"
 # into it (apps/setup/build.rs).
 cp "$stage/$APP.exe" "$payload/"
 cp "$stage/$CLI.exe" "$payload/bin/"
+# The licence texts in the install folder, beside the app, where About finds
+# THIRD-PARTY-NOTICES.txt (the setup's own crates included). Git Bash's Python is often "python".
+command -v "${PYTHON:-python3}" >/dev/null 2>&1 || PYTHON=python
+licences "$payload" "$triple" reader-desktop reader-cli reader-setup
 READER_SETUP_PAYLOAD=$(cygpath -w "$payload") cargo build --locked --profile "$PROFILE" -p reader-setup --target "$triple"
 cp "$bin/reader-setup.exe" "$setup"
 # Installed and uninstalled as a user would, where it can run: a runner's profile, or when asked.

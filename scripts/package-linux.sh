@@ -77,11 +77,13 @@ icons() {
   install -Dm644 apps/desktop/assets/icon/icon.svg "$1/hicolor/scalable/apps/$ID.svg"
 }
 
-# stage ROOT PREFIX EXEC: binaries, desktop entry, icon and (optionally) OCR models under ROOT/PREFIX.
+# stage ROOT PREFIX EXEC: binaries, desktop entry, icon, licence texts (share/<BUNDLE_ID>, where
+# About finds THIRD-PARTY-NOTICES.txt) and (optionally) OCR models under ROOT/PREFIX.
 stage() {
   r="$1$2"
   install -Dm755 "$BIN/reader-desktop" "$r/bin/$APP"
   install -Dm755 "$BIN/$CLI" "$r/bin/$CLI"
+  licences "$r/share/$ID"
   icons "$r/share/icons"
   install -d -m755 "$r/share/applications"
   desktop_entry "$3" > "$r/share/applications/$ID.desktop"
@@ -203,6 +205,7 @@ uninstall)
   rm -f "$PREFIX/bin/$APP" "$PREFIX/bin/$CLI" "$PREFIX/share/applications/$ID.desktop"
   rm -f "$PREFIX/share/icons/hicolor/"*"/apps/$ID.png" "$PREFIX/share/icons/hicolor/scalable/apps/$ID.svg"
   rm -rf "$PREFIX/share/$ID/ocr-models"
+  for f in LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt; do rm -f "$PREFIX/share/$ID/$f"; done
   rmdir "$PREFIX/share/$ID" 2>/dev/null || true
   update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
   gtk-update-icon-cache -q -t "$PREFIX/share/icons/hicolor" 2>/dev/null || true

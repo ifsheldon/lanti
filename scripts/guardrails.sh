@@ -289,4 +289,11 @@ test_sprawl=$(perl -e '
 ')
 [ -z "$test_sprawl" ] || fail "more than one integration test binary in a crate (fold into tests/it/main.rs or tear/tests/pbt/main.rs)" "$test_sprawl"
 
+# 15. Every crate the apps link (the setup's too, on any platform) names its licence:
+# About lists it, and the packages' THIRD-PARTY-NOTICES.txt (scripts/third-party-notices.py)
+# prints its texts.
+unlicensed=$(cargo tree -q -p reader-desktop -p reader-cli -p reader-setup -e normal --target all --prefix none -f '{p}	{l}' 2>&1 |
+  awk -F '\t' 'NF && $2 == "" { sub(/ \(\*\)$/, "", $1); print $1 }' | sort -u)
+[ -z "$unlicensed" ] || fail "crates without a licence expression (THIRD-PARTY-NOTICES.txt needs one)" "$unlicensed"
+
 [ "$fails" -eq 0 ] && echo "guardrails: ok" || { echo "guardrails: $fails failed"; exit 1; }

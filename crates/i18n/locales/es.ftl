@@ -869,6 +869,7 @@ about-website = Sitio web
 about-source = Código fuente
 about-licence = Licencia
 about-acknowledgements = Agradecimientos
+about-licence-texts = Todos los textos de licencia
 about-icon = Icono de { $app }
 about-licence-text = { $app } es software libre, bajo la Licencia Pública General Affero de GNU, versión 3. El lector de PDF en el que se basa también está disponible bajo la licencia MIT o Apache 2.0.
 about-crates = { $count ->

@@ -110,6 +110,9 @@ if readelf -lW "$static/$CLI" | grep -q 'Requesting program interpreter' || read
 fi
 "$static/$CLI" --version | grep -qxF "$CLI $v" || { echo "The musl $CLI is not version $v." >&2; exit 1; }
 
+# The packages' notices read the crates' sources where the builds above fetched them.
+CARGO_HOME=$ROOT/target/linux/cargo-home
+export CARGO_HOME
 scripts/package-cli.sh "$v" "linux-$label" "$gnu" "$out" >/dev/null
 scripts/package-cli.sh "$v" "linux-$label-musl" "$static" "$out" >/dev/null
 for what in deb rpm appimage; do

@@ -879,6 +879,7 @@ about-website = Сайт
 about-source = Исходный код
 about-licence = Лицензия
 about-acknowledgements = Благодарности
+about-licence-texts = Все тексты лицензий
 about-icon = Значок { $app }
 about-licence-text = { $app } — свободное ПО, распространяемое по лицензии GNU Affero General Public License версии 3. PDF-ридер, на котором оно основано, доступен также по лицензии MIT или Apache 2.0.
 about-crates = { $count ->

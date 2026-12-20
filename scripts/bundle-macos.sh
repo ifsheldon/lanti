@@ -15,6 +15,7 @@ case "${1:-}" in
     cargo build --locked --profile "$PROFILE" -p reader-desktop
     OUT="target/$PROFILE"
     BIN="$TARGET/$PROFILE/reader-desktop"
+    NOTICES_FOR=
     ;;
   --universal)
     # Build each target sequentially so two fat-LTO links never peak RAM together and thrash swap on CI runners.
@@ -24,6 +25,8 @@ case "${1:-}" in
     BIN="$OUT/reader-desktop"
     mkdir -p "$OUT"
     lipo -create -output "$BIN" "$TARGET/aarch64-apple-darwin/$PROFILE/reader-desktop" "$TARGET/x86_64-apple-darwin/$PROFILE/reader-desktop"
+    # The two targets link the same crates.
+    NOTICES_FOR=aarch64-apple-darwin
     ;;
   *)
     echo "usage: $0 [--universal]" >&2
@@ -75,6 +78,8 @@ if [ "${BUNDLE_OCR_MODELS:-0}" = 1 ]; then
   mkdir -p "$APP/Contents/Resources/ocr-models"
   for m in PP-OCRv6_small_det PP-OCRv6_small_rec; do cp -R "$M/$m" "$APP/Contents/Resources/ocr-models/"; done
 fi
+# The licence texts, where About finds THIRD-PARTY-NOTICES.txt; the bundle holds the app alone.
+licences "$APP/Contents/Resources" ${NOTICES_FOR:+"$NOTICES_FOR" reader-desktop}
 # The languages the app speaks (crates/i18n/locales), so macOS treats it as localised: the
 # per-app language in System Settings lists them, and NSLocale.preferredLanguages follows it.
 # Scanner discovery browses eSCL's services through Bonjour (crates/scan/src/escl/dnssd_macos.rs):

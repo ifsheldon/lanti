@@ -934,6 +934,7 @@ about-website = الموقع الإلكتروني
 about-source = الشيفرة المصدرية
 about-licence = الترخيص
 about-acknowledgements = شكر وتقدير
+about-licence-texts = جميع نصوص التراخيص
 about-icon = أيقونة { $app }
 about-licence-text = { $app } برنامج حر، مرخّص بموجب رخصة جنو العمومية أفيرو، الإصدار 3. أما قارئ PDF الذي بُني عليه فمتاح أيضًا بموجب ترخيص MIT أو Apache 2.0.
 about-crates = { $count ->

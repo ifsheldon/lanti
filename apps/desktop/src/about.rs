@@ -302,6 +302,22 @@ pub(crate) fn page(s: &App, k: &Kit) -> El {
         .children(foot(k).map(|f| col().items_center().child(el().w(SIZE.0 - 32.0).h(1.0).fill(k.c.border_muted)).child(f)))
 }
 
+/// THIRD-PARTY-NOTICES.txt, every licence text in full (scripts/third-party-notices.py), where
+/// the packages put it: beside the app (Windows, the Linux tarball), in the bundle's Resources
+/// (macOS) or in `<prefix>/share/<BUNDLE_ID>` (Linux packages). None in a build run from
+/// target/, nor in the browser. Looked for once, when Acknowledgements first shows.
+fn notices() -> Option<&'static std::path::Path> {
+    static PATH: OnceLock<Option<std::path::PathBuf>> = OnceLock::new();
+    PATH.get_or_init(|| {
+        const FILE: &str = "THIRD-PARTY-NOTICES.txt";
+        let exe = std::env::current_exe().ok()?;
+        let dir = exe.parent()?;
+        let root = dir.parent()?;
+        [dir.join(FILE), root.join("Resources").join(FILE), root.join("share").join(brand::BUNDLE_ID).join(FILE)].into_iter().find(|p| p.is_file())
+    })
+    .as_deref()
+}
+
 /// The licence and the crates it's built with, all of them listed.
 fn credits(k: &Kit) -> El {
     let c = &k.c;
@@ -336,6 +352,14 @@ fn credits(k: &Kit) -> El {
         .child(text(t::about_acknowledgements()).font(display(k, 20.0)).color(c.text_strong).mt(6.0))
         .child(text(t::about_licence_text(brand::NAME)).font(k.ty.ui).color(c.text_muted).wrap().w_full())
         .child(text(t::about_crates(*n as u64)).font(k.ty.ui).color(c.text_base).wrap().w_full())
+        // The texts themselves, opened in the system's text viewer.
+        .children(notices().map(|path| {
+            link(k, "licence-texts", t::about_licence_texts(), true, move |_, tx| {
+                let _ = tx.open_path(path);
+            })
+            .self_start()
+            .ml(-4.0)
+        }))
         .child(col().w_full().grow(1.0).min_h(0.0).radius(8.0).fill(c.layer_02).padding(12.0).scroll(ScrollSpec::default()).child(text(list.clone()).font(TextStyle { size: 11.0, ..k.ty.mono }.lh(16.0)).color(c.text_muted).selectable(true).wrap().w_full()).scroll_bar(k))
 }
 

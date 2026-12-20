@@ -781,6 +781,7 @@ about-website = 網站
 about-source = 原始碼
 about-licence = 授權
 about-acknowledgements = 致謝
+about-licence-texts = 全部授權條款
 about-icon = { $app } 圖示
 about-licence-text = { $app } 為自由軟體，採用 GNU Affero 通用公共授權條款第 3 版。其所依據的 PDF 閱讀器也可依 MIT 或 Apache 2.0 授權使用。
 about-crates = { $count ->
