@@ -100,6 +100,13 @@ impl PageSpace {
         PageSpace { to_user: flip, to_page: flip }
     }
 
+    /// From the user-to-page transform (`[a, b, c, d, e, f]`), as the editor's page geometry
+    /// gives it for an edited page (`markup::space_of`).
+    pub fn from_to_page(to_page: [f64; 6]) -> PageSpace {
+        let to_user = invert(to_page).unwrap_or(to_page);
+        PageSpace { to_user, to_page }
+    }
+
     /// A page-space rectangle `[x0, y0, x1, y1]` as a user-space quad `[x0, y0, x1, y0, x0, y1,
     /// x1, y1]` from its bottom-left (spec 5.1's order), rounded to hundredths (what the file
     /// keeps).

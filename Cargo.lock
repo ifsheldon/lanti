@@ -3115,6 +3115,7 @@ version = "0.1.0"
 dependencies = [
  "reader-core",
  "reader-library",
+ "reader-ops",
 ]
 
 [[package]]

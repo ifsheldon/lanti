@@ -19,13 +19,13 @@
 
 use crate::app::App;
 use crate::edit::markup;
-use reader_core::Document;
 use reader_i18n::t;
 use reader_library::annotate;
 use reader_library::item::{ANNOTATION_FILE, ASSETS_DIR};
 use reader_library::{Annotation, AnnotationFile, Json};
-use reader_library_pdf::quote::{PageSpace, context};
-use reader_ops::edit::annots::{self, Markup, Shape};
+use reader_library_pdf::markup::{self as records, PageMap, kind_of, markup_of, place_of, space_of};
+use reader_library_pdf::quote::context;
+use reader_ops::edit::annots::{Markup, Shape};
 use reader_ops::edit::{EditDoc, Op, OpResult};
 use reader_ops::pdf::Ref;
 use std::collections::HashMap;
@@ -48,8 +48,12 @@ pub struct Mode {
     /// Why the file can't be read (it doesn't parse, or is a newer version): nothing is written
     /// to it then, and the list says so.
     pub error: Option<String>,
-    /// The layer's annotations: the object each was drawn as, by id.
-    refs: Vec<(Ref, String)>,
+    /// The layer's annotations: the object each was drawn as, its id and the page of the edited
+    /// document it is on.
+    refs: Vec<(Ref, String, usize)>,
+    /// Where the attachment's pages are in the edited document when the layer was last drawn,
+    /// and the editor's revision then: deleting, inserting or moving pages draws it again.
+    pages: Option<(u64, PageMap)>,
     /// How many of `list` are drawn (an editor whose layer is empty is drawn again).
     drawn: usize,
     undo: Vec<Step>,
@@ -132,6 +136,7 @@ pub fn opened(s: &mut App, id: u64) {
         text: None,
         error: None,
         refs: Vec::new(),
+        pages: None,
         drawn: 0,
         undo: Vec::new(),
         redo: Vec::new(),
@@ -176,22 +181,35 @@ fn reload(s: &mut App, i: usize, force: bool) {
 }
 
 /// What tab `i` shows of its annotations, drawn again from `list`: the layer replaced, the
-/// picked annotation kept if it's still there.
+/// picked annotation kept if it's still there. Each is drawn on the page its page of the
+/// attachment is now (`records::layer_ops`), so deleting, inserting or moving pages in the tab
+/// moves the annotations with them.
 fn draw(s: &mut App, i: usize) {
     let t0 = rune::time::now();
     let Some(m) = mode(s, i) else { return };
-    let Some(base) = s.tabs[i].edit.editor.as_ref().map(|e| e.base.clone()).or_else(|| s.tabs[i].doc.clone()) else { return };
-    let ops = layer_ops(&base, &m.list);
-    if ops.is_empty() && s.tabs[i].edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty()) {
+    if m.list.is_empty() && s.tabs[i].edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty()) {
         if let Some(m) = mode_mut(s, i) {
             (m.refs, m.drawn) = (Vec::new(), 0);
         }
         return;
     }
-    let old: HashMap<Ref, String> = m.refs.iter().cloned().collect();
+    let file = m.file.clone();
+    // The list is lent out rather than cloned while the editor is borrowed: a clone of 500
+    // records was 0.6 ms of the draw.
+    let Some(m) = mode_mut(s, i) else { return };
+    let (list, refs) = (std::mem::take(&mut m.list), std::mem::take(&mut m.refs));
+    let ops = crate::edit::editor_at(s, i).map(|ed| records::layer_ops(&ed.doc, &list, &file, &markup::mark));
+    let Some(m) = mode_mut(s, i) else { return };
+    m.list = list;
+    let Some(ops) = ops else {
+        m.refs = refs;
+        return;
+    };
+    let old: HashMap<Ref, String> = refs.into_iter().map(|(r, id, _)| (r, id)).collect();
+    let Some(ed) = crate::edit::editor_at(s, i) else { return };
+    let pages: Vec<usize> = ops.iter().map(|(_, op)| if let Op::AddMarkup { page, .. } = op { *page } else { 0 }).collect();
     let (ids, ops): (Vec<String>, Vec<Op>) = ops.into_iter().unzip();
     let n = ops.len();
-    let Some(ed) = crate::edit::editor_at(s, i) else { return };
     let results = match ed.doc.set_layer(ops) {
         Ok(r) => r,
         Err(e) => {
@@ -199,8 +217,9 @@ fn draw(s: &mut App, i: usize) {
             return;
         }
     };
-    let refs: Vec<(Ref, String)> = results.into_iter().zip(ids).filter_map(|(r, id)| match r {
-        Ok(OpResult::Annot(r)) => Some((r, id)),
+    let map = (ed.doc.revision(), PageMap::of(&ed.doc));
+    let refs: Vec<(Ref, String, usize)> = results.into_iter().zip(ids).zip(pages).filter_map(|((r, id), page)| match r {
+        Ok(OpResult::Annot(r)) => Some((r, id, page)),
         _ => None,
     }).collect();
     // The picked annotation by its id: objects are numbered by their place in the file.
@@ -208,10 +227,10 @@ fn draw(s: &mut App, i: usize) {
         && let Some((page, r)) = s.edit.mk.picked
         && EditDoc::in_layer(r)
     {
-        s.edit.mk.picked = old.get(&r).and_then(|id| refs.iter().find(|(_, x)| x == id)).map(|(r, _)| (page, *r));
+        s.edit.mk.picked = old.get(&r).and_then(|id| refs.iter().find(|(_, x, p)| x == id && *p == page).or_else(|| refs.iter().find(|(_, x, _)| x == id))).map(|(r, _, p)| (*p, *r));
     }
     if let Some(m) = mode_mut(s, i) {
-        (m.refs, m.drawn) = (refs, n);
+        (m.refs, m.drawn, m.pages) = (refs, n, Some(map));
     }
     crate::edit::show(s, i);
     if s.trace {
@@ -219,55 +238,22 @@ fn draw(s: &mut App, i: usize) {
     }
 }
 
-/// The markup operation each drawable annotation is drawn as, with its id: those on this
-/// attachment's pages, located, of a kind the editor draws (spec 5.1's four, and `ink`).
-fn layer_ops(base: &Document, list: &[Annotation]) -> Vec<(String, Op)> {
-    let pages = base.page_count();
-    let mut spaces: HashMap<usize, PageSpace> = HashMap::new();
-    let mut out = Vec::new();
-    for a in list {
-        let (Some(id), Some(page)) = (a.id(), a.page()) else { continue };
-        if a.unlocated() || page == 0 || page as usize > pages {
-            continue;
-        }
-        let page = page as usize - 1;
-        let space = *spaces.entry(page).or_insert_with(|| PageSpace::of(base, page));
-        let Some(markup) = markup_of(a, &space) else { continue };
-        let date = a.get("modified").or(a.get("created")).and_then(Json::as_str).unwrap_or("").to_string();
-        out.push((id.to_string(), Op::AddMarkup { page, markup, id: id.to_string(), date }));
+/// The pages moved since the layer was drawn (an edit or an undo deleted, inserted or moved
+/// some): the layer is drawn again on the pages they are now. The map is worked out only when
+/// the editor's revision changed.
+fn pages_moved(s: &mut App, i: usize) -> bool {
+    let Some(rev) = s.tabs[i].edit.editor.as_ref().map(|e| e.doc.revision()) else { return false };
+    let Some(m) = mode(s, i) else { return false };
+    let Some((seen, map)) = &m.pages else { return false };
+    if *seen == rev {
+        return false;
     }
-    out
-}
-
-fn nums(v: &Json) -> Vec<f64> {
-    v.as_array().map(|a| a.iter().filter_map(Json::as_f64).collect()).unwrap_or_default()
-}
-
-/// An annotation as the markup the tools would have made for it.
-fn markup_of(a: &Annotation, space: &PageSpace) -> Option<Markup> {
-    let kind = a.get("kind").and_then(Json::as_str)?;
-    let lists = |key: &str| -> Vec<Vec<f64>> { a.get(key).and_then(Json::as_array).map(|l| l.iter().map(nums).collect()).unwrap_or_default() };
-    let rects = || -> Vec<[f64; 4]> { lists("quads").iter().filter(|q| q.len() >= 4 && q.len() % 2 == 0).map(|q| space.rect(q)).collect() };
-    let shape = match kind {
-        "highlight" => Shape::Highlight(rects()),
-        "underline" => Shape::Underline(rects()),
-        "strikeout" => Shape::StrikeOut(rects()),
-        "note" => {
-            let r = a.get("rect").map(nums).filter(|r| r.len() == 4)?;
-            let r = space.rect(&r);
-            Shape::Note([r[0], r[1]])
-        }
-        "ink" => Shape::Ink(lists("ink").iter().filter(|s| s.len() >= 2).map(|s| s.as_chunks::<2>().0.iter().map(|p| space.point_to_page(p[0], p[1])).collect()).collect()),
-        _ => return None,
-    };
-    if matches!(&shape, Shape::Highlight(v) | Shape::Underline(v) | Shape::StrikeOut(v) if v.is_empty()) || matches!(&shape, Shape::Ink(v) if v.is_empty()) {
-        return None;
+    let now = s.tabs[i].edit.editor.as_ref().map(|e| PageMap::of(&e.doc));
+    let moved = now.as_ref().is_some_and(|now| !now.same(map));
+    if let (Some(m), Some(now)) = (mode_mut(s, i), now) {
+        m.pages = Some((rev, now));
     }
-    let i = a.get("color").and_then(Json::as_str).and_then(|c| annotate::COLORS.iter().position(|n| *n == c)).unwrap_or(if kind == "ink" { 5 } else { 0 });
-    let mut m = markup::mark(shape, i);
-    m.contents = a.get("comment").and_then(Json::as_str).map(str::to_string);
-    m.author = a.get("by").and_then(Json::as_str).map(str::to_string);
-    Some(m)
+    moved
 }
 
 /// The file's colour name nearest a markup's colour (the six as `markup::color` draws them).
@@ -279,32 +265,6 @@ fn color_name(m: &Markup) -> &'static str {
     };
     let i = (0..annotate::COLORS.len()).min_by(|a, b| near(*a).total_cmp(&near(*b))).unwrap_or(0);
     annotate::COLORS[i]
-}
-
-fn kind_of(shape: &Shape) -> Option<&'static str> {
-    Some(match shape {
-        Shape::Highlight(_) => "highlight",
-        Shape::Underline(_) => "underline",
-        Shape::StrikeOut(_) => "strikeout",
-        Shape::Note(_) => "note",
-        Shape::Ink(_) | Shape::PressureInk(_) => "ink",
-        _ => return None,
-    })
-}
-
-/// A shape's place in the file's terms: `quads`, a note's `rect` (its icon), or `ink` strokes.
-fn place_of(shape: &Shape, space: &PageSpace) -> Option<(&'static str, Json)> {
-    let pt = |p: [f64; 2]| space.point_to_user(p[0], p[1]);
-    Some(match shape {
-        Shape::Highlight(v) | Shape::Underline(v) | Shape::StrikeOut(v) => ("quads", annotate::quads_json(&v.iter().map(|r| space.quad(*r)).collect::<Vec<_>>())),
-        Shape::Note(at) => {
-            let q = space.quad([at[0], at[1], at[0] + annots::NOTE, at[1] + annots::NOTE]);
-            ("rect", annotate::rect_json([q[0], q[1], q[2], q[5]]))
-        }
-        Shape::Ink(st) => ("ink", Json::Arr(st.iter().map(|s| Json::Arr(s.iter().flat_map(|p| pt(*p)).map(annotate::num).collect())).collect())),
-        Shape::PressureInk(st) => ("ink", Json::Arr(st.iter().map(|s| Json::Arr(s.iter().flat_map(|p| pt([p[0], p[1]])).map(annotate::num).collect())).collect())),
-        _ => return None,
-    })
 }
 
 // ---- The tools' operations ----
@@ -324,7 +284,9 @@ pub fn intercept(s: &mut App, i: usize, op: Op) -> Routed {
         return Routed::Pass(Box::new(op));
     }
     match op {
-        Op::AddMarkup { page, markup, .. } if kind_of(&markup.shape).is_some() => Routed::Done(add(s, i, page, markup)),
+        // A mark on a page the attachment doesn't have (inserted from another file, or blank)
+        // has no place in its file: it is the edited copy's, like any page edit.
+        Op::AddMarkup { page, markup, .. } if kind_of(&markup.shape).is_some() && original_page(s, i, page).is_some() => Routed::Done(add(s, i, page, markup)),
         Op::EditMarkup { page, annot, markup, date } if EditDoc::in_layer(annot) => Routed::Done(edit(s, i, page, annot, markup, date)),
         Op::DeleteAnnots { items } => {
             let (ours, rest): (Vec<_>, Vec<_>) = items.into_iter().partition(|(_, r)| EditDoc::in_layer(*r));
@@ -384,37 +346,29 @@ fn push(s: &mut App, i: usize, op: Op) -> Option<OpResult> {
     }
 }
 
+/// The attachment's page shown as page `page` of tab `i`'s edited document.
+fn original_page(s: &App, i: usize, page: usize) -> Option<usize> {
+    match s.tabs.get(i)?.edit.editor.as_ref() {
+        Some(ed) => PageMap::of(&ed.doc).original(page),
+        None => Some(page),
+    }
+}
+
+/// Add a mark made on page `page` of the edited document: the file gets it on the attachment's
+/// page that is, placed by that page as it is shown now (its crop and rotation).
 fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResult> {
     let t0 = rune::time::now();
     let m = mode(s, i)?;
     let (dir, file) = (m.dir.clone(), m.file.clone());
-    let base = crate::edit::editor_at(s, i)?.base.clone();
-    let space = PageSpace::of(&base, page);
-    let mut a = Annotation::default();
-    a.set("file", Json::Str(file));
-    a.set("page", Json::num(page + 1));
-    a.set("kind", Json::Str(kind_of(&markup.shape)?.to_string()));
-    a.set("color", Json::Str(color_name(&markup).to_string()));
-    let (key, place) = place_of(&markup.shape, &space)?;
-    a.set(key, place);
+    let ed = crate::edit::editor_at(s, i)?;
+    let map = PageMap::of(&ed.doc);
+    let (original, space) = (map.original(page)?, space_of(&ed.doc, page)?);
     // A mark on text records the text (spec 5): the selection's, which it was made from.
-    if matches!(markup.shape, Shape::Highlight(_) | Shape::Underline(_) | Shape::StrikeOut(_))
-        && let Some((quote, before, after)) = selected_text(s, i, page)
-        && !quote.trim().is_empty()
-    {
-        a.set("quote", Json::Str(quote));
-        a.set("before", Json::Str(before));
-        a.set("after", Json::Str(after));
-    }
-    if let Some(c) = markup.contents.clone().filter(|c| !c.trim().is_empty()) {
-        a.set("comment", Json::Str(c));
-    }
+    let quote = if records::on_text(&markup.shape) { selected_text(s, i, page) } else { None };
     // Spec 5.1: the name in Settings, if the person gave one; none, no `by`.
     let name = super::user_name();
-    if let Some(n) = &name {
-        a.set("by", Json::Str(n.clone()));
-    }
-    a.set("created", Json::Str(reader_library::time::now_utc()));
+    let created = reader_library::time::now_utc();
+    let a = records::record(&file, original, &markup.shape, &space, color_name(&markup), quote, markup.contents.as_deref(), name.as_deref(), &created)?;
     let done = match annotate::insert(&dir, a) {
         Ok(d) => d,
         Err(e) => {
@@ -428,11 +382,15 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     }
     refresh(s, i);
     record(s, i, id.clone(), None, Some(done.annotation));
+    if !map.identity() {
+        // The page may be shown more than once (duplicated): drawn on each.
+        draw(s, i);
+        return drawn_as(s, i, &id).map(|(_, r)| OpResult::Annot(r));
+    }
     markup.author = name;
-    let date = reader_library::time::now_utc();
-    let r = push(s, i, Op::AddMarkup { page, markup, id: id.clone(), date });
+    let r = push(s, i, Op::AddMarkup { page, markup, id: id.clone(), date: created });
     if let (Some(OpResult::Annot(r)), Some(m)) = (&r, mode_mut(s, i)) {
-        m.refs.push((*r, id));
+        m.refs.push((*r, id, page));
         m.drawn += 1;
     }
     r
@@ -456,7 +414,7 @@ fn selected_text(s: &App, i: usize, page: usize) -> Option<(String, String, Stri
 }
 
 fn id_of(s: &App, i: usize, r: Ref) -> Option<String> {
-    mode(s, i)?.refs.iter().find(|(x, _)| *x == r).map(|(_, id)| id.clone())
+    mode(s, i)?.refs.iter().find(|(x, _, _)| *x == r).map(|(_, id, _)| id.clone())
 }
 
 fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: String) -> Option<OpResult> {
@@ -464,8 +422,7 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     let m = mode(s, i)?;
     let dir = m.dir.clone();
     let before = m.list.iter().find(|a| a.id() == Some(id.as_str()))?.clone();
-    let base = crate::edit::editor_at(s, i)?.base.clone();
-    let space = PageSpace::of(&base, page);
+    let space = space_of(&crate::edit::editor_at(s, i)?.doc, page)?;
     let mut a = before.clone();
     let color = color_name(&markup);
     if a.get("color").and_then(Json::as_str) != Some(color) {
@@ -477,7 +434,7 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     }
     // Moved: a note keeps its rectangle's size (one the command line made spans its quote), the
     // rest take their new place.
-    if let Some(old) = markup_of(&before, &space)
+    if let Some(old) = markup_of(&before, &space, &markup::mark)
         && old.shape != markup.shape
     {
         match (&old.shape, &markup.shape, before.get("rect").map(nums)) {
@@ -507,7 +464,21 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     };
     refresh(s, i);
     record(s, i, id, Some(before), Some(done.annotation));
+    if rearranged(s, i) {
+        draw(s, i);
+        return Some(OpResult::None);
+    }
     push(s, i, Op::EditMarkup { page, annot, markup, date })
+}
+
+/// Tab `i`'s pages aren't the attachment's in its order: a change to one annotation is drawn
+/// by drawing them all again, as it may show on more than one page.
+fn rearranged(s: &App, i: usize) -> bool {
+    s.tabs.get(i).and_then(|t| t.edit.editor.as_ref()).is_some_and(|e| !PageMap::of(&e.doc).identity())
+}
+
+fn nums(v: &Json) -> Vec<f64> {
+    v.as_array().map(|a| a.iter().filter_map(Json::as_f64).collect()).unwrap_or_default()
 }
 
 fn delete(s: &mut App, i: usize, page: usize, r: Ref) {
@@ -517,7 +488,11 @@ fn delete(s: &mut App, i: usize, page: usize, r: Ref) {
         Ok(done) => {
             refresh(s, i);
             record(s, i, id, Some(done.annotation), None);
-            push(s, i, Op::DeleteAnnots { items: vec![(page, r)] });
+            if rearranged(s, i) {
+                draw(s, i);
+            } else {
+                push(s, i, Op::DeleteAnnots { items: vec![(page, r)] });
+            }
         }
         Err(e) => fail(s, e),
     }
@@ -576,9 +551,7 @@ pub fn remove(s: &mut App, i: usize, id: &str) {
 
 /// The page and object an annotation is drawn as, when it is.
 pub fn drawn_as(s: &App, i: usize, id: &str) -> Option<(usize, Ref)> {
-    let m = mode(s, i)?;
-    let page = m.list.iter().find(|a| a.id() == Some(id))?.page()? as usize - 1;
-    m.refs.iter().find(|(_, x)| x == id).map(|(r, _)| (page, *r))
+    mode(s, i)?.refs.iter().find(|(_, x, _)| x == id).map(|(r, _, p)| (*p, *r))
 }
 
 /// The PDF's own annotations, by page, once read (`poll` reads them when the list first shows).
@@ -746,7 +719,9 @@ pub fn poll(s: &mut App) -> bool {
         }
         let Some(m) = &tab.edit.library else { continue };
         dirs.push(m.dir.join(ANNOTATION_FILE));
-        if m.drawn > 0 && tab.doc.is_some() && tab.edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty()) {
+        // Drawn again when the layer was dropped (the editor reopened) or the pages moved.
+        let dropped = m.drawn > 0 && tab.doc.is_some() && tab.edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty());
+        if dropped || pages_moved(s, i) {
             draw(s, i);
             changed = true;
         }
