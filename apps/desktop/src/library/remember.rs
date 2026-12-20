@@ -1,6 +1,7 @@
 //! What the library remembers outside every project (spec 8), through `reader-state`: per
 //! attachment, by its content hash, where it was read to, its zoom, when it was last opened and
-//! its reading status; per item the BibTeX last fetched; the recent searches per project.
+//! its reading status; per item the BibTeX last fetched; the recent searches per project; when
+//! each project was first seen.
 //!
 //! The store is opened once, on a thread of its own after the first frame (making it takes about
 //! 20 ms), and stays on that thread: the UI sends it what to write and never waits for it. What
@@ -13,6 +14,10 @@
 //! The hash comes from the item's `lock.toml`, so a renamed key, an item moved to another
 //! collection or copied into another project keeps its place. An attachment `lock.toml` doesn't
 //! hash is hashed once, on the store's thread.
+//!
+//! An attachment the store has no row for was never opened here, or was in a project before the
+//! app first saw it (a library brought from another machine, or built with the CLI): only the first
+//! is unread. So its item's `added` decides, against when the store first saw the project.
 //!
 //! PDFs outside the library are left to the reader's own session, as upstream has it.
 
@@ -76,6 +81,9 @@ enum Cmd {
     Forget(PathBuf, String),
     Search(PathBuf, String),
     Searches(PathBuf),
+    /// When the store first saw this project; if it never had, now, or the latest `added` in it
+    /// (the second value) if later.
+    Project(PathBuf, i64),
     Hash(PathBuf),
     /// Everything before it is written: say so.
     Flush(Sender<()>),
@@ -86,6 +94,7 @@ enum Reply {
     /// The store can't be had (its error code).
     Unavailable(&'static str),
     Searches(PathBuf, Vec<String>),
+    FirstSeen(PathBuf, i64),
     Hashed(PathBuf, Option<String>),
 }
 
@@ -101,6 +110,9 @@ pub struct Remember {
     kept: HashMap<String, Kept>,
     searches: HashMap<PathBuf, Vec<String>>,
     asked: HashSet<PathBuf>,
+    /// When the store first saw each project (Unix seconds), by root, once it has said.
+    first_seen: HashMap<PathBuf, i64>,
+    seen_asked: HashSet<PathBuf>,
     /// Attachments hashed here (`lock.toml` had no hash), by path.
     hashes: HashMap<PathBuf, String>,
     open: HashMap<u64, Open>,
@@ -115,9 +127,29 @@ impl Remember {
         }
     }
 
-    /// The reading status of the attachment with this hash.
-    pub fn status(&self, hash: &str) -> Status {
-        self.kept.get(hash).map(|k| k.status).unwrap_or_default()
+    /// The reading status of the attachment with this hash, its item in the project at `root`
+    /// and added at `added` (as `metadata.toml` has it): the store's when it has a row, else
+    /// [`unkept`]'s. `None` until both are known, and always without the store.
+    fn status(&self, root: &Path, hash: &str, added: Option<&str>) -> Option<Status> {
+        if !self.loaded {
+            return None;
+        }
+        if let Some(k) = self.kept.get(hash) {
+            return Some(k.status);
+        }
+        Some(unkept(*self.first_seen.get(root)?, added.and_then(reader_library::time::parse_utc)))
+    }
+
+    /// When the store first saw the project at `root`, asking it the first time (with `latest`,
+    /// the latest `added` in it as far as known).
+    fn first_seen(&mut self, root: &Path, latest: impl FnOnce() -> i64) -> Option<i64> {
+        if let Some(t) = self.first_seen.get(root) {
+            return Some(*t);
+        }
+        if self.available() && self.seen_asked.insert(root.to_path_buf()) {
+            self.send(Cmd::Project(root.to_path_buf(), latest()));
+        }
+        None
     }
 
     /// The project's recent searches, the latest first.
@@ -125,15 +157,21 @@ impl Remember {
         self.searches.get(project).map_or(&[], Vec::as_slice)
     }
 
-    /// Whether the store's rows are in: reading statuses are known.
-    pub fn known(&self) -> bool {
-        self.loaded
-    }
-
     /// Whether the store is (or may yet be) there: what's written goes somewhere.
     pub fn available(&self) -> bool {
         self.unavailable.is_none()
     }
+}
+
+/// The status of an attachment the store has no row for, its item added at `added` (Unix seconds)
+/// to a project the store first saw at `seen`: unread only when added after it. The same second
+/// counts as before: `added` and `seen` are both whole seconds, and an item there when the project
+/// was first seen can share that second with it (a script adding items, then opening the app),
+/// while one added here comes after the project is on screen and the person has pasted, dropped or
+/// waited for a lookup, so a second later at least. No `added` (or one with no offset, so no known
+/// instant): read, as a library brought in.
+fn unkept(seen: i64, added: Option<i64>) -> Status {
+    if added.is_some_and(|a| a > seen) { Status::Unread } else { Status::Read }
 }
 
 /// The store's thread: open it, hand the UI every attachment's row, then write what it's sent.
@@ -199,7 +237,7 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
     // at most once a second, so a long session would otherwise grow it by megabytes an hour.
     let mut writes = 0u32;
     while let Ok(c) = rx.recv() {
-        if !matches!(c, Cmd::Searches(_) | Cmd::Hash(_) | Cmd::Flush(_)) {
+        if !matches!(c, Cmd::Searches(_) | Cmd::Project(..) | Cmd::Hash(_) | Cmd::Flush(_)) {
             writes += 1;
             if writes.is_multiple_of(CHECKPOINT) {
                 warn("its log", store.checkpoint());
@@ -218,6 +256,10 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
                 let list = store.recent_searches(&p).unwrap_or_default();
                 reply(Reply::Searches(p, list));
             }
+            Cmd::Project(p, latest) => match store.first_seen(&p, latest) {
+                Ok(t) => reply(Reply::FirstSeen(p, t)),
+                Err(e) => tracing::warn!("couldn't read when the app first saw {}: {e}", p.display()),
+            },
             Cmd::Hash(p) => reply(Reply::Hashed(p.clone(), hash(&p))),
             Cmd::Flush(done) => drop(done.send(())),
         }
@@ -275,6 +317,33 @@ pub fn item_hash(s: &App, item: &reader_library::Item) -> Option<String> {
     e.and_then(|e| e.hash.clone()).or_else(|| s.library.remember.hashes.get(&item.dir.join(e.map_or(main.as_str(), |e| e.name.as_str()))).cloned())
 }
 
+/// The reading status of a table row's item (its main attachment's, [`item_hash`]), the item in
+/// the open project. `None` while it isn't known (the store's rows, or when it first saw the
+/// project, not in yet), when the attachment has no hash yet, and without the store.
+pub fn item_status(s: &App, item: &reader_library::Item) -> Option<Status> {
+    let root = &s.library.data.as_ref()?.lib.project.root;
+    s.library.remember.status(root, &item_hash(s, item)?, item.added.as_deref())
+}
+
+/// What decides the status of an attachment the store has no row for ([`unkept`]): the root of
+/// its item's project, as rows are keyed (the open project's root when it's in it), and the
+/// item's `added` (Unix seconds), read from its `metadata.toml` now.
+fn origin(s: &App, path: &Path) -> Option<(PathBuf, Option<i64>)> {
+    let (dir, _) = super::annotations::attachment_of(path)?;
+    let added = std::fs::read_to_string(dir.join(reader_library::item::METADATA_FILE))
+        .ok()
+        .and_then(|t| reader_library::Metadata::parse(&t).ok())
+        .and_then(|m| m.added())
+        .and_then(|a| reader_library::time::parse_utc(&a));
+    // `attachment_of` gives the real path; the open project's root may be spelled otherwise.
+    let open = s.library.data.as_ref().map(|d| &d.lib.project.root).filter(|r| r.canonicalize().is_ok_and(|c| dir.starts_with(c)));
+    let root = match open {
+        Some(r) => r.clone(),
+        None => reader_library::Project::find(&dir, crate::brand::PROJECT_FILE).ok()?.root,
+    };
+    Some((root, added))
+}
+
 /// A tab for a library attachment opening (`App::open_path`, before the document is read): what
 /// the store has of it goes into its view, and it's recorded as opened.
 pub fn opening(s: &mut App) {
@@ -300,19 +369,34 @@ fn opened(s: &mut App, id: u64, hash: &str) {
     if !r.loaded && r.available() {
         return;
     }
-    match r.open.get_mut(&id) {
-        Some(o) if !o.seen => o.seen = true,
-        _ => return,
+    let Some(path) = r.open.get(&id).filter(|o| !o.seen).map(|o| o.path.clone()) else { return };
+    // No row: its status is [`unkept`]'s, which may wait for when the store first saw the project
+    // (this runs again when that lands). Unknowable (no project found): read, as with no `added`.
+    let mut fresh = None;
+    if r.available() && !r.kept.contains_key(hash) {
+        fresh = Some(match origin(s, &path) {
+            // A project that isn't open: its items aren't at hand, so no latest `added`.
+            Some((root, added)) => match s.library.remember.first_seen(&root, || 0) {
+                Some(seen) => unkept(seen, added),
+                None => return,
+            },
+            None => Status::Read,
+        });
     }
+    let r = &mut s.library.remember;
+    let Some(o) = r.open.get_mut(&id) else { return };
+    o.seen = true;
     r.send(Cmd::Opened(hash.to_string()));
-    let k = r.kept.entry(hash.to_string()).or_default();
+    let k = r.kept.entry(hash.to_string()).or_insert(Kept { status: fresh.unwrap_or_default(), ..Kept::default() });
     let first = k.status == Status::Unread;
     if first {
         k.status = Status::Reading;
     }
     let k = *k;
-    if first {
-        r.send(Cmd::Status(hash.to_string(), Status::Reading));
+    // An unread one becomes reading. One that was there before the project was first seen stays
+    // read, written as such: the row `Opened` makes would otherwise say unread.
+    if first || fresh == Some(Status::Read) {
+        r.send(Cmd::Status(hash.to_string(), k.status));
     }
     let Some(o) = r.open.get_mut(&id) else { return };
     if !o.restore {
@@ -331,6 +415,15 @@ fn opened(s: &mut App, id: u64, hash: &str) {
             t.view.fit = fit;
         }
         t.view.restore = Some(r);
+    }
+}
+
+/// Tabs whose attachment's opening waited for the store (its rows, or when it first saw a
+/// project): recorded now.
+fn retry(s: &mut App) {
+    let waiting: Vec<(u64, String)> = s.library.remember.open.iter().filter(|(_, o)| !o.seen).filter_map(|(id, o)| o.hash.clone().map(|h| (*id, h))).collect();
+    for (id, h) in waiting {
+        opened(s, id, &h);
     }
 }
 
@@ -425,10 +518,12 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
                     }
                 }
                 r.loaded = true;
-                let waiting: Vec<(u64, String)> = r.open.iter().filter(|(_, o)| !o.seen).filter_map(|(id, o)| o.hash.clone().map(|h| (*id, h))).collect();
-                for (id, h) in waiting {
-                    opened(s, id, &h);
-                }
+                retry(s);
+                changed = true;
+            }
+            Reply::FirstSeen(root, t) => {
+                s.library.remember.first_seen.insert(root, t);
+                retry(s);
                 changed = true;
             }
             Reply::Unavailable(code) => {
@@ -494,6 +589,13 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         } else if s.tabs.iter().find(|t| t.id == id).and_then(|t| camera(s, t)) != s.library.remember.open.get(&id).and_then(|o| o.sent) {
             tx.wake_after(due);
         }
+    }
+    // When the store first saw the open project: asked as soon as it's open, so that is when.
+    // An item stamped later than that by a clock ahead of this one was there too: the latest
+    // `added` moves it on (5000 items: 0.56 ms, median of five, once a project).
+    if let Some(d) = s.library.data.as_ref() {
+        let latest = || d.lib.items.iter().filter_map(|i| i.added.as_deref().and_then(reader_library::time::parse_utc)).max().unwrap_or(0);
+        s.library.remember.first_seen(&d.lib.project.root.clone(), latest);
     }
     // The project's recent searches, asked for once.
     if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone())

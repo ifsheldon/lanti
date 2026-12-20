@@ -150,8 +150,7 @@ fn read_toggle(s: &App, item: &Item, k: &Kit) -> Option<El> {
     if !s.library.remember.available() || item.attachments().iter().all(|a| !a.on_disk) {
         return None;
     }
-    let hash = super::remember::item_hash(s, item)?;
-    let read = s.library.remember.status(&hash) == Status::Read;
+    let read = super::remember::item_status(s, item)? == Status::Read;
     let (icon, help) = if read { (&ic::CIRCLE_CHECK_BOLD, t::library_mark_unread()) } else { (&ic::CIRCLE_CHECK, t::library_mark_read()) };
     Some(IconButton::new(icon).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(help).pressed(read).on_press(super::toggle_read).build(k).key("library-read"))
 }

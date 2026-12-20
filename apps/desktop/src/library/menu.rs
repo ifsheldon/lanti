@@ -24,7 +24,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let many = st.table.selected_len() > 1;
     let has = super::main_attachment(item).is_some();
     // Mark as read or unread, for an attachment whose status the library can keep.
-    let status = (has && st.remember.available()).then(|| super::remember::item_hash(s, item)).flatten().map(|h| st.remember.status(&h) == super::remember::Status::Read);
+    let status = has.then(|| super::remember::item_status(s, item)).flatten().map(|st| st == super::remember::Status::Read);
     let rows = Rows::new()
         .item_if(has && !many, MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .group()

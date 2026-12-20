@@ -661,8 +661,9 @@ pub fn add_command(s: &mut App, tx: &mut Tx) {
 /// Mark the selected item read, or unread once it's read (the details pane, the row's menu).
 pub fn toggle_read(s: &mut App, _tx: &mut Tx) {
     use remember::Status;
-    let Some(hash) = s.library.selected_item().and_then(|i| remember::item_hash(s, i)) else { return };
-    let to = if s.library.remember.status(&hash) == Status::Read { Status::Unread } else { Status::Read };
+    let Some(item) = s.library.selected_item() else { return };
+    let (Some(hash), Some(now)) = (remember::item_hash(s, item), remember::item_status(s, item)) else { return };
+    let to = if now == Status::Read { Status::Unread } else { Status::Read };
     remember::set_status(s, &hash, to);
 }
 

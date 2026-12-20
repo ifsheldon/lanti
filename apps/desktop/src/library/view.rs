@@ -439,12 +439,12 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
                 // Left by ingest to be completed: a faint pencil after the title, named in its
                 // tooltip and to assistive technology.
                 let todo = r.incomplete.then(|| icon(&ic::PENCIL_LINE, 12.0).color(faint).help(t::library_incomplete()));
-                // Not opened yet: a small dot before the mark, as a mail list marks what's unread
-                // (design.md: a quiet mark, no column). Reading and read show nothing here; the
-                // details pane says which.
+                // Unread (added since the project was first seen and not opened yet, or marked
+                // so): a small dot before the mark, as a mail list marks what's unread (design.md:
+                // a quiet mark, no column). Reading and read show nothing here; the details pane
+                // says which.
                 let unread = r.attached == Attached::OnDisk
-                    && s.library.remember.known()
-                    && item_at(s, i).and_then(|ix| super::remember::item_hash(s, &d.lib.items[ix])).is_some_and(|h| s.library.remember.status(&h) == super::remember::Status::Unread);
+                    && item_at(s, i).and_then(|ix| super::remember::item_status(s, &d.lib.items[ix])) == Some(super::remember::Status::Unread);
                 let dot = row().size(6.0, 14.0).center().child(if unread { el().size(6.0, 6.0).radius(3.0).fill(muted).help(t::library_unread()) } else { el().size(6.0, 6.0) });
                 let mut label = if r.incomplete { format!("{}, {}", r.title, t::library_incomplete()) } else { r.title.clone() };
                 if unread {
