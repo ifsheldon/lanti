@@ -23,9 +23,15 @@ pub fn is_item_file(name: &str) -> bool {
 
 /// The item folder `path` is an attachment in, and its file name: a file directly in a folder
 /// holding `ref.bib` (spec 2: that makes it an item), not one of the item's own files (spec 4.6:
-/// every other file there is an attachment), inside a project (a folder above it holds the
-/// marker file `marker`, which the caller names). What the commands refuse to write and the app
-/// opens with its annotations in the item's file (spec 6).
+/// every other file there is an attachment), and either inside a project (a folder above it
+/// holds the marker file `marker`, which the caller names) or, outside any project, in a folder
+/// that holds `metadata.toml` too: an item folder copied out on its own (sent to a colleague)
+/// still opens with its annotations and keeps its PDF unchanged. What the commands refuse to
+/// write and the app opens with its annotations in the item's file (spec 6).
+///
+/// `ref.bib` alone outside a project is not enough: a LaTeX paper's folder has `ref.bib` next
+/// to `paper.pdf`, and treating that PDF as a library attachment would refuse every save of it.
+/// `metadata.toml` is written by ingest into every item and has no other common use.
 pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
     let real = path.canonicalize().ok()?;
     if !real.is_file() {
@@ -36,7 +42,8 @@ pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
     if name.starts_with('.') || is_item_file(&name) || !dir.join(BIB_FILE).is_file() {
         return None;
     }
-    dir.ancestors().skip(1).any(|a| a.join(marker).is_file()).then(|| (dir.to_path_buf(), name))
+    let in_project = dir.ancestors().skip(1).any(|a| a.join(marker).is_file());
+    (in_project || dir.join(METADATA_FILE).is_file()).then(|| (dir.to_path_buf(), name))
 }
 
 /// A file that wouldn't read: which, and why.
