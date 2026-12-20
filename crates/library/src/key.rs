@@ -144,6 +144,10 @@ pub fn fold_ascii(s: &str) -> String {
 
 /// Lowercase, without diacritics, other scripts kept: what search compares.
 pub fn fold_search(s: &str) -> String {
+    // ASCII has no mark to drop and no letter of the table below: lowercasing is all of it.
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
     let mut out = String::with_capacity(s.len());
     for c in s.nfd() {
         if is_combining_mark(c) {

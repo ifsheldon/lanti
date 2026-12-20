@@ -53,7 +53,7 @@ impl Person {
 }
 
 /// Split `s` at depth-0 occurrences of what `is_sep` accepts (as whole words for `and`).
-fn split_depth0(s: &str, mut at: impl FnMut(&str, usize) -> Option<usize>) -> Vec<String> {
+fn split_depth0(s: &str, mut at: impl FnMut(&str, usize) -> Option<usize>) -> Vec<&str> {
     let b = s.as_bytes();
     let (mut out, mut depth, mut start, mut i) = (Vec::new(), 0i32, 0, 0);
     while i < b.len() {
@@ -63,7 +63,7 @@ fn split_depth0(s: &str, mut at: impl FnMut(&str, usize) -> Option<usize>) -> Ve
             _ if depth == 0 => {
                 if let Some(len) = at(s, i) {
                     // `at` matches at ASCII bytes (white space, a comma), boundaries both.
-                    out.push(s.get(start..i).unwrap_or_default().to_string());
+                    out.push(s.get(start..i).unwrap_or_default());
                     i += len;
                     start = i;
                     continue;
@@ -73,7 +73,7 @@ fn split_depth0(s: &str, mut at: impl FnMut(&str, usize) -> Option<usize>) -> Ve
         }
         i += 1;
     }
-    out.push(s.get(start..).unwrap_or_default().to_string());
+    out.push(s.get(start..).unwrap_or_default());
     out
 }
 
@@ -114,27 +114,30 @@ fn is_lower_word(w: &str) -> bool {
     w.chars().find(|c| c.is_alphabetic()).is_some_and(char::is_lowercase)
 }
 
-fn words(s: &str) -> Vec<String> {
+fn words(s: &str) -> Vec<&str> {
     split_depth0(s, |s, i| is_word_break(s.as_bytes()[i]).then_some(1)).into_iter().filter(|w| !w.is_empty()).collect()
 }
 
-fn join_clean(ws: &[String]) -> String {
-    latex::clean(&ws.join(" "))
+fn join_clean(ws: &[&str]) -> String {
+    match ws {
+        [w] => latex::clean(w),
+        _ => latex::clean(&ws.join(" ")),
+    }
 }
 
 /// Split "von Last" words: leading lowercase words are the particles (never all of them).
-fn von_last(ws: &[String]) -> (String, String) {
+fn von_last(ws: &[&str]) -> (String, String) {
     let n = ws.iter().take(ws.len().saturating_sub(1)).take_while(|w| is_lower_word(w)).count();
     (join_clean(&ws[..n]), join_clean(&ws[n..]))
 }
 
 fn person(name: &str) -> Person {
-    let sections: Vec<String> = split_depth0(name, |s, i| (s.as_bytes()[i] == b',').then_some(1)).into_iter().map(|s| s.trim().to_string()).collect();
+    let sections: Vec<&str> = split_depth0(name, |s, i| (s.as_bytes()[i] == b',').then_some(1)).into_iter().map(str::trim).collect();
     match sections.len() {
         1 => {
             let ws = words(name);
             if ws.len() == 1 {
-                let w = &ws[0];
+                let w = ws[0];
                 if w.starts_with('{') && w.ends_with('}') {
                     // An organisation: "{World Health Organization}".
                     return Person { family: latex::clean(w), ..Person::default() };
@@ -151,19 +154,19 @@ fn person(name: &str) -> Person {
             let last = ws.len() - 1;
             match ws[..last].iter().position(|w| is_lower_word(w)) {
                 Some(first_von) => {
-                    let last_von = (first_von..last).rev().find(|&k| is_lower_word(&ws[k])).unwrap_or(first_von);
+                    let last_von = (first_von..last).rev().find(|&k| is_lower_word(ws[k])).unwrap_or(first_von);
                     Person { given: join_clean(&ws[..first_von]), von: join_clean(&ws[first_von..=last_von]), family: join_clean(&ws[last_von + 1..]), suffix: String::new() }
                 }
                 None => Person { given: join_clean(&ws[..last]), family: join_clean(&ws[last..]), ..Person::default() },
             }
         }
         2 => {
-            let (von, family) = von_last(&words(&sections[0]));
-            Person { given: latex::clean(&sections[1]), von, family, suffix: String::new() }
+            let (von, family) = von_last(&words(sections[0]));
+            Person { given: latex::clean(sections[1]), von, family, suffix: String::new() }
         }
         _ => {
-            let (von, family) = von_last(&words(&sections[0]));
-            Person { given: latex::clean(&sections[2..].join(", ")), von, family, suffix: latex::clean(&sections[1]) }
+            let (von, family) = von_last(&words(sections[0]));
+            Person { given: latex::clean(&sections[2..].join(", ")), von, family, suffix: latex::clean(sections[1]) }
         }
     }
 }

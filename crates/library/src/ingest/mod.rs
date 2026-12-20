@@ -109,7 +109,7 @@ pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
                 if let Part::Macro(m) = p
                     && let Some((_, v)) = f.strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m))
                 {
-                    *p = Part::Braced(v.latex());
+                    *p = Part::Braced(v.latex().into_owned());
                 }
             }
         }

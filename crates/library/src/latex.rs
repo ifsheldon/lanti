@@ -144,7 +144,13 @@ pub fn clean(s: &str) -> String {
         }
         collapsed.push_str(w);
     }
-    collapsed.nfc().collect()
+    nfc(collapsed)
+}
+
+/// `s` in NFC: itself when it already is, as nearly all text is (the check is a table lookup a
+/// character, composing builds a new string).
+fn nfc(s: String) -> String {
+    if unicode_normalization::is_nfc(&s) { s } else { s.nfc().collect() }
 }
 
 /// How deep groups and commands' arguments are cleaned. Each level is a recursion, and a field
@@ -402,7 +408,7 @@ pub fn unescape(s: &str) -> String {
         out.push(c[i]);
         i += 1;
     }
-    out.nfc().collect()
+    nfc(out)
 }
 
 /// An accent or letter escape starting at `c[i] == '\\'`: its text and where it ends.

@@ -21,6 +21,7 @@
 
 use crate::latex;
 use crate::names::{self, Person};
+use std::borrow::Cow;
 
 /// The canonical order of the fields people know; others follow alphabetically.
 pub const ORDER: &[&str] = &[
@@ -52,15 +53,18 @@ impl Value {
         Self { parts: vec![Part::Braced(s.into())] }
     }
 
-    /// The value as LaTeX text: literals' contents and macro names, concatenated.
-    pub fn latex(&self) -> String {
-        let mut s = String::new();
-        for p in &self.parts {
+    /// The value as LaTeX text: literals' contents and macro names, concatenated. Borrowed when
+    /// it is one part, as nearly every field is.
+    pub fn latex(&self) -> Cow<'_, str> {
+        fn text(p: &Part) -> &str {
             match p {
-                Part::Braced(t) | Part::Quoted(t) | Part::Number(t) | Part::Macro(t) => s.push_str(t),
+                Part::Braced(t) | Part::Quoted(t) | Part::Number(t) | Part::Macro(t) => t,
             }
         }
-        s
+        match self.parts.as_slice() {
+            [one] => Cow::Borrowed(text(one)),
+            parts => Cow::Owned(parts.iter().map(text).collect()),
+        }
     }
 
     /// Plain text for display and search.
@@ -155,7 +159,7 @@ impl<'a> Parser<'a> {
         self.span(start, self.i)
     }
 
-    fn expect(&mut self, c: u8, what: &str) -> Result<(), ParseError> {
+    fn expect(&mut self, c: u8, what: impl std::fmt::Display) -> Result<(), ParseError> {
         self.ws();
         if self.peek() == Some(c) {
             self.i += 1;
@@ -331,7 +335,7 @@ impl<'a> Parser<'a> {
             if fields.iter().any(|f| f.name == name) {
                 return self.err(format!("field {name} appears twice"));
             }
-            self.expect(b'=', &format!("= after {name}"))?;
+            self.expect(b'=', format_args!("= after {name}"))?;
             let value = self.value()?;
             fields.push(Field { name, value });
             self.ws();
@@ -435,28 +439,34 @@ impl Entry {
 
     /// The canonical text (see the module's comment).
     pub fn to_canonical(&self) -> String {
-        let mut fields: Vec<(String, String)> = self.fields.iter().map(|f| (f.name.clone(), canonical_value(&f.name, &f.value))).collect();
-        let has = |fields: &[(String, String)], n: &str| fields.iter().any(|(k, _)| k == n);
+        self.to_canonical_as(&self.key)
+    }
+
+    /// The canonical text under another key: an export gives each entry its folder's name
+    /// without copying the entry to change it.
+    pub fn to_canonical_as(&self, key: &str) -> String {
+        let mut fields: Vec<(&str, String)> = self.fields.iter().map(|f| (f.name.as_str(), canonical_value(&f.name, &f.value))).collect();
+        let has = |fields: &[(&str, String)], n: &str| fields.iter().any(|(k, _)| *k == n);
         for (from, to) in [("journaltitle", "journal"), ("location", "address")] {
             if !has(&fields, to)
-                && let Some(f) = fields.iter_mut().find(|(k, _)| k == from)
+                && let Some(f) = fields.iter_mut().find(|(k, _)| *k == from)
             {
-                f.0 = to.to_string();
+                f.0 = to;
             }
         }
         if !has(&fields, "year")
-            && let Some(f) = fields.iter_mut().find(|(k, v)| k == "date" && v.len() == 6 && v.get(1..5).is_some_and(|y| y.bytes().all(|c| c.is_ascii_digit())))
+            && let Some(f) = fields.iter_mut().find(|(k, v)| *k == "date" && v.len() == 6 && v.get(1..5).is_some_and(|y| y.bytes().all(|c| c.is_ascii_digit())))
         {
-            f.0 = "year".to_string();
+            f.0 = "year";
         }
         fields.sort_by(|(a, _), (b, _)| {
             let rank = |n: &str| ORDER.iter().position(|o| *o == n).unwrap_or(ORDER.len());
             rank(a).cmp(&rank(b)).then_with(|| a.cmp(b))
         });
-        let mut s = format!("@{}{{{},\n", self.kind.to_ascii_lowercase(), self.key);
+        let mut s = format!("@{}{{{key},\n", self.kind.to_ascii_lowercase());
         for (k, v) in fields {
             s.push_str("  ");
-            s.push_str(&k);
+            s.push_str(k);
             s.push_str(" = ");
             s.push_str(&v);
             s.push_str(",\n");

@@ -96,11 +96,12 @@ pub fn listing(item: &Item) -> Listing {
     let (authors_all, editors) = e.map_or_default(|e| (e.authors(), e.editors()));
     let people = if authors_all.is_empty() { &editors } else { &authors_all };
     let clean_title = e.and_then(super::bibtex::Entry::title);
-    let fields = e.map_or_default(search::hay_fields);
+    let mut fields = e.map_or_default(search::hay_fields);
     let hay = search::haystack_of(item, clean_title.as_deref(), &fields, &authors_all, &editors);
-    // `Entry::venue`'s order, from the fields cleaned for the haystack.
-    let field = |name: &str| search::HAY_FIELDS.iter().position(|f| *f == name).and_then(|i| fields.get(i)?.clone());
-    let venue = ["journal", "journaltitle", "booktitle", "howpublished", "publisher", "school", "institution"].into_iter().find_map(field).unwrap_or_default();
+    // `Entry::venue`'s order, from the fields cleaned for the haystack (taken: they aren't
+    // used again).
+    let mut field = |name: &str| search::HAY_FIELDS.iter().position(|f| *f == name).and_then(|i| fields.get_mut(i)?.take());
+    let venue = ["journal", "journaltitle", "booktitle", "howpublished", "publisher", "school", "institution"].into_iter().find_map(&mut field).unwrap_or_default();
     let mut authors: Vec<String> = people.iter().take(6).map(short_name).collect();
     if people.len() > 6 {
         authors.push("…".into());
@@ -110,10 +111,11 @@ pub fn listing(item: &Item) -> Listing {
     let year = e.and_then(super::bibtex::Entry::year).unwrap_or_default();
     let tags = item.tags.join(", ");
     let added = item.added.as_deref().map_or_default(|a| a.split(['T', ' ']).next().unwrap_or(a).to_string());
-    let on_disk = item.attachments();
-    let attached = if on_disk.iter().any(|a| a.on_disk) {
+    // What `item.attachments()` would say, without building it: every file on disk is an
+    // attachment, and without one the lock's entries outside `assets/` are the missing ones.
+    let attached = if !item.files.is_empty() {
         Attached::OnDisk
-    } else if on_disk.is_empty() {
+    } else if item.lock.iter().all(crate::LockEntry::is_asset) {
         Attached::None
     } else {
         Attached::Missing

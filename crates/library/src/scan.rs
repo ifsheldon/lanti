@@ -79,15 +79,15 @@ enum Child {
 fn list_dir(dir: &Path) -> std::io::Result<Vec<Child>> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(dir)?.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') || !e.file_type().is_ok_and(|t| t.is_dir()) {
+        let name = e.file_name();
+        if name.as_encoded_bytes().starts_with(b".") || !e.file_type().is_ok_and(|t| t.is_dir()) {
             continue;
         }
         let path = e.path();
         if path.join(BIB_FILE).is_file() {
             out.push(Child::Item(path));
         } else {
-            out.push(Child::Collection(path, name));
+            out.push(Child::Collection(path, name.to_string_lossy().into_owned()));
         }
     }
     Ok(out)
@@ -216,9 +216,7 @@ impl Library {
                     if !s.is_empty() {
                         s.push('\n');
                     }
-                    let mut e = e.clone();
-                    e.key.clone_from(&i.key);
-                    s.push_str(&e.to_canonical());
+                    s.push_str(&e.to_canonical_as(&i.key));
                 }
                 None => skipped.push(i),
             }

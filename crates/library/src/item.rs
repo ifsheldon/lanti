@@ -153,8 +153,6 @@ impl Item {
             errors: Vec::new(),
         };
         let mut err = |file: &str, message: String| item.errors.push(FileError { file: file.to_string(), message });
-        let mut files = Vec::new();
-        let mut has_assets = false;
         // Which of the item's own files the listing saw: one not there isn't opened (an `open`
         // that fails costs as much as one that works). All of them when the folder didn't list.
         let mut seen = [true; 4];
@@ -163,7 +161,8 @@ impl Item {
             Ok(rd) => {
                 seen = [false; 4];
                 for e in rd.flatten() {
-                    let name = e.file_name().to_string_lossy().into_owned();
+                    let name = e.file_name();
+                    let name = name.to_string_lossy();
                     if name.starts_with('.') {
                         continue;
                     }
@@ -173,23 +172,21 @@ impl Item {
                         Err(_) => false,
                     };
                     if is_dir {
-                        has_assets |= name == ASSETS_DIR;
+                        item.has_assets |= name == ASSETS_DIR;
                     } else if let Some(k) = OWN.iter().position(|o| *o == name) {
                         seen[k] = true;
                     } else if !is_item_file(&name) {
-                        files.push(name);
+                        item.files.push(name.into_owned());
                     }
                 }
             }
             Err(e) => err(".", e.to_string()),
         }
-        files.sort();
+        item.files.sort();
         let read = |name: &str| if seen[OWN.iter().position(|o| *o == name).unwrap_or(0)] { read_opt(&dir.join(name)).map_err(|e| e.message) } else { Ok(None) };
-        let (mut bib, mut meta, mut lock, mut ann) = (None, None, None, None);
-        let (mut has_metadata, mut has_lock, mut has_annotations) = (false, false, false);
         match read(BIB_FILE) {
             Ok(Some(s)) => match Entry::parse_one(&s) {
-                Ok(e) => bib = Some(e),
+                Ok(e) => item.bib = Some(e),
                 Err(e) => err(BIB_FILE, e.to_string()),
             },
             Ok(None) => err(BIB_FILE, "missing".into()),
@@ -197,9 +194,9 @@ impl Item {
         }
         match read(METADATA_FILE) {
             Ok(Some(s)) => {
-                has_metadata = true;
+                item.has_metadata = true;
                 match Metadata::parse(&s) {
-                    Ok(m) => meta = Some((m.tags(), m.track(), m.added(), m.incomplete(), m.provisional_key())),
+                    Ok(m) => (item.tags, item.track, item.added, item.incomplete, item.provisional_key) = (m.tags(), m.track(), m.added(), m.incomplete(), m.provisional_key()),
                     Err(e) => err(METADATA_FILE, e),
                 }
             }
@@ -208,9 +205,9 @@ impl Item {
         }
         match read(LOCK_FILE) {
             Ok(Some(s)) => {
-                has_lock = true;
+                item.has_lock = true;
                 match Lock::parse(&s) {
-                    Ok(l) => lock = Some(l.entries()),
+                    Ok(l) => item.lock = l.entries(),
                     Err(e) => err(LOCK_FILE, e),
                 }
             }
@@ -219,24 +216,15 @@ impl Item {
         }
         match read(ANNOTATION_FILE) {
             Ok(Some(s)) => {
-                has_annotations = true;
+                item.has_annotations = true;
                 match AnnotationFile::parse(&s) {
-                    Ok(a) => ann = Some((a.annotations.len(), a.annotations.iter().filter(|a| a.unlocated()).count())),
+                    Ok(a) => (item.annotation_count, item.unlocated_count) = (a.annotations.len(), a.annotations.iter().filter(|a| a.unlocated()).count()),
                     Err(e) => err(ANNOTATION_FILE, e),
                 }
             }
             Ok(None) => {}
             Err(e) => err(ANNOTATION_FILE, e),
         }
-        item.bib = bib;
-        if let Some((tags, track, added, incomplete, provisional_key)) = meta {
-            (item.tags, item.track, item.added, item.incomplete, item.provisional_key) = (tags, track, added, incomplete, provisional_key);
-        }
-        item.lock = lock.unwrap_or_default();
-        (item.annotation_count, item.unlocated_count) = ann.unwrap_or((0, 0));
-        (item.has_metadata, item.has_lock, item.has_annotations) = (has_metadata, has_lock, has_annotations);
-        item.files = files;
-        item.has_assets = has_assets;
         item
     }
 
@@ -273,10 +261,12 @@ impl Item {
 
     /// The folder relative to the project root, `/`-separated.
     pub fn rel_dir(&self) -> String {
-        let mut parts = vec![self.refs.clone()];
-        parts.extend(self.collection.iter().cloned());
-        parts.push(self.key.clone());
-        parts.join("/")
+        let mut s = self.refs.clone();
+        for part in self.collection.iter().chain([&self.key]) {
+            s.push('/');
+            s.push_str(part);
+        }
+        s
     }
 
     pub fn has_error(&self, file: &str) -> bool {

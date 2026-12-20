@@ -37,7 +37,7 @@ impl LockEntry {
 }
 
 pub fn is_asset(name: &str) -> bool {
-    name.starts_with(&format!("{}/", crate::item::ASSETS_DIR))
+    name.strip_prefix(crate::item::ASSETS_DIR).is_some_and(|rest| rest.starts_with('/'))
 }
 
 #[derive(Clone, Debug, Default)]
@@ -68,11 +68,11 @@ impl Lock {
             None => {}
             Some(Item::ArrayOfTables(a)) => {
                 for t in a.iter() {
-                    let name = text(t, "name").ok_or("each [[file]] needs a name")?;
-                    if !is_safe_relative(&name) {
+                    let name = t.get("name").and_then(Item::as_str).ok_or("each [[file]] needs a name")?;
+                    if !is_safe_relative(name) {
                         return Err(format!("{name:?} isn't a path inside the item folder"));
                     }
-                    if !seen.insert(name.clone()) {
+                    if !seen.insert(name) {
                         return Err(format!("{name} is listed twice"));
                     }
                     match t.get("hash") {

@@ -38,8 +38,9 @@ pub fn parse_years(s: &str) -> Option<(Option<u32>, Option<u32>)> {
 impl Filter {
     pub fn matches(&self, item: &Item) -> bool {
         if let Some(c) = &self.collection {
-            let want: Vec<&str> = c.split('/').filter(|p| !p.is_empty()).collect();
-            if item.collection.len() < want.len() || item.collection.iter().zip(&want).any(|(a, b)| a != b) {
+            // Each part wanted is the item's at that depth.
+            let mut have = item.collection.iter();
+            if !c.split('/').filter(|p| !p.is_empty()).all(|want| have.next().is_some_and(|h| h == want)) {
                 return false;
             }
         }
@@ -76,8 +77,8 @@ pub fn haystack(item: &Item) -> String {
 pub(crate) const HAY_FIELDS: [&str; 9] = ["year", "journal", "journaltitle", "booktitle", "series", "publisher", "howpublished", "school", "institution"];
 
 /// [`HAY_FIELDS`], each cleaned.
-pub(crate) fn hay_fields(e: &crate::Entry) -> Vec<Option<String>> {
-    HAY_FIELDS.iter().map(|f| e.clean(f)).collect()
+pub(crate) fn hay_fields(e: &crate::Entry) -> [Option<String>; 9] {
+    HAY_FIELDS.map(|f| e.clean(f))
 }
 
 /// [`haystack`] from what the caller has worked out already (the entry's clean title, its
