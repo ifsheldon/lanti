@@ -59,8 +59,8 @@ fn parse_date(nodes: &[N]) -> Option<String> {
 fn remove_unsupported_markup(s: &str) -> String {
     static CDATA: OnceLock<Regex> = OnceLock::new();
     static TAG: OnceLock<Regex> = OnceLock::new();
-    let s = CDATA.get_or_init(|| Regex::new(r"<!\[CDATA\[([\s\S]*?)\]\]>").expect("pattern")).replace_all(s, "$1");
-    TAG.get_or_init(|| Regex::new(r"(?i)<(/?)(\w+)[^<>]*>").expect("pattern"))
+    let s = crate::pattern::re(&CDATA, r"<!\[CDATA\[([\s\S]*?)\]\]>").replace_all(s, "$1");
+    crate::pattern::re(&TAG, r"(?i)<(/?)(\w+)[^<>]*>")
         .replace_all(&s, |c: &regex::Captures| {
             let name = c[2].to_lowercase();
             if ["i", "b", "sub", "sup", "span", "sc"].contains(&name.as_str()) {
@@ -185,7 +185,7 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
         item.set("place", xpath_text(&item_xml, "institution/institution_place"));
         if let Some(t) = xpath_text(&item_xml, "degree") {
             static PAREN: OnceLock<Regex> = OnceLock::new();
-            item.set("thesisType", Some(PAREN.get_or_init(|| Regex::new(r"\(.+\)").expect("pattern")).replace(&t, "").into_owned()));
+            item.set("thesisType", Some(crate::pattern::re(&PAREN, r"\(.+\)").replace(&t, "").into_owned()));
         }
     } else if !one("crossref/posted_content").is_empty() {
         item_xml = one("crossref/posted_content");
@@ -276,7 +276,7 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
             title = format!("{}: {sub}", title.strip_suffix(':').unwrap_or(&title));
         }
         static SUBSUP: OnceLock<Regex> = OnceLock::new();
-        title = SUBSUP.get_or_init(|| Regex::new(r"\s+<(sub|sup)>").expect("pattern")).replace_all(&title, "<$1>").into_owned();
+        title = crate::pattern::re(&SUBSUP, r"\s+<(sub|sup)>").replace_all(&title, "<$1>").into_owned();
         item.set("title", Some(title));
     }
     if !item.has("title") {

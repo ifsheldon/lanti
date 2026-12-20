@@ -156,10 +156,9 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
         }
     }
     let mut read = false;
-    if let Some(r) = &w.reading
-        && let Ok(items) = r.rx.try_recv()
+    if let Some(items) = w.reading.as_ref().and_then(|r| r.rx.try_recv().ok())
+        && let Some(r) = w.reading.take()
     {
-        let r = w.reading.take().expect("just matched");
         if s.library.data_rev == r.rev {
             super::apply_read(s, items);
             if s.library.trace {

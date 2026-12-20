@@ -38,7 +38,7 @@ fn k10plus(l: &mut Lookup, isbn: &str) -> Option<Item> {
     let body = l.get(&format!("https://sru.k10plus.de/opac-de-627?version=1.1&operation=searchRetrieve&query=pica.isb={isbn}&maximumRecords=10"), "application/xml")?;
     let want = to_isbn13(isbn);
     static PLACE_TAIL: OnceLock<Regex> = OnceLock::new();
-    let place_tail = PLACE_TAIL.get_or_init(|| Regex::new(r"\[?u\.[\s\u{a0}]?a\.\]?\s*$").expect("pattern"));
+    let place_tail = crate::pattern::re(&PLACE_TAIL, r"\[?u\.[\s\u{a0}]?a\.\]?\s*$");
     for record in records(l, "K10plus", &body) {
         let mut item = record.translate();
         item.base_done();

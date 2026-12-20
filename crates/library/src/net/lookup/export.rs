@@ -58,9 +58,7 @@ const EXTRA_IDS: &[(&str, &str)] = &[("DOI", "doi"), ("LCCN", "lccn"), ("MR", "m
 
 const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-fn re(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
-    cell.get_or_init(|| Regex::new(pat).expect("a valid pattern"))
-}
+use crate::pattern::re;
 
 /// `escapeSpecialCharacters`: LaTeX's special characters escaped; a brace gets an invisible
 /// partner (`\vphantom`) so it balances, and the partners are dropped again where the text's
@@ -82,8 +80,8 @@ fn escape(s: &str) -> String {
         for &i in &run[run.len() - k..] {
             paired[i] = true;
         }
-        for _ in 0..k {
-            paired[open.pop().expect("k <= open.len()")] = true;
+        for i in open.drain(open.len() - k..) {
+            paired[i] = true;
         }
         run.clear();
     };

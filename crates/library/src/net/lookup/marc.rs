@@ -214,7 +214,7 @@ fn relator_term(term: &str) -> Option<&'static str> {
         return Some(v);
     }
     static SPLIT: OnceLock<Regex> = OnceLock::new();
-    let split = SPLIT.get_or_init(|| Regex::new(r"\s*[,;]\s*|\s+(?:and|ve|et|und)\s+").expect("pattern"));
+    let split = crate::pattern::re(&SPLIT, r"\s*[,;]\s*|\s+(?:and|ve|et|und)\s+");
     split.split(&t).find_map(|p| lookup(&norm(p)))
 }
 
@@ -466,5 +466,5 @@ fn first_ws_to_space(s: &str) -> String {
 fn cached(pattern: &'static str) -> Regex {
     static CACHE: OnceLock<std::sync::Mutex<std::collections::HashMap<&'static str, Regex>>> = OnceLock::new();
     let mut c = CACHE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
-    c.entry(pattern).or_insert_with(|| Regex::new(pattern).expect("pattern")).clone()
+    c.entry(pattern).or_insert_with(|| crate::pattern::compile(pattern)).clone()
 }

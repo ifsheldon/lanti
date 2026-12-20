@@ -34,6 +34,7 @@ pub mod lock;
 pub mod metadata;
 pub mod names;
 pub mod net;
+mod pattern;
 pub mod project;
 pub mod registry;
 pub mod rename;

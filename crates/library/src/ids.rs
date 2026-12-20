@@ -51,9 +51,7 @@ impl Identifier {
     }
 }
 
-fn re(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
-    cell.get_or_init(|| Regex::new(pat).expect("a valid pattern"))
-}
+use crate::pattern::re;
 
 fn doi_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();

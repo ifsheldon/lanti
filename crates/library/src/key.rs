@@ -278,7 +278,8 @@ pub fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
     if !taken(base) {
         return base.to_string();
     }
-    for n in 0usize.. {
+    let mut n: usize = 0;
+    loop {
         // Bijective base 26: 0 → a, 25 → z, 26 → aa.
         let mut suffix = Vec::new();
         let mut k = n + 1;
@@ -292,8 +293,8 @@ pub fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
         if !taken(&candidate) {
             return candidate;
         }
+        n += 1;
     }
-    unreachable!()
 }
 
 /// The key a new item gets: [`base`], made unique with [`with_suffix`]. `taken` answers for the

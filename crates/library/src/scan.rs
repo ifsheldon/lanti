@@ -61,12 +61,14 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
                 })
             })
             .collect();
-        handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
+        // A worker's panic goes on here: its results missing, the list would be out of step.
+        handles.into_iter().map(|h| h.join().unwrap_or_else(|p| std::panic::resume_unwind(p))).collect()
     });
     for (i, r) in chunks.into_iter().flatten() {
         out[i] = Some(r);
     }
-    out.into_iter().map(|r| r.expect("every index is mapped")).collect()
+    // Every index was handed to a worker, and every worker finished: none is left `None`.
+    out.into_iter().flatten().collect()
 }
 
 struct Found {

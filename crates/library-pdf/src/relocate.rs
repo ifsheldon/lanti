@@ -62,7 +62,7 @@ fn stored_quads(a: &Annotation) -> Vec<[f64; 8]> {
     if let Some(r) = a.get("rect").map(nums).filter(|r| r.len() == 4) {
         return vec![[r[0], r[1], r[2], r[1], r[0], r[3], r[2], r[3]]];
     }
-    a.get("quads").and_then(Json::as_array).unwrap_or_default().iter().map(nums).filter(|q| q.len() == 8).map(|q| q.try_into().unwrap()).collect()
+    a.get("quads").and_then(Json::as_array).unwrap_or_default().iter().map(nums).filter_map(|q| <[f64; 8]>::try_from(q).ok()).collect()
 }
 
 /// Whether a match covers the place the annotation records, to within a point (a hundredth is

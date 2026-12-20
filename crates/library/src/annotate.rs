@@ -125,7 +125,8 @@ impl TextAnnotation {
 pub fn new_id(file: &AnnotationFile, seed: u64) -> String {
     const ALPHABET: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
     let mut x = seed ^ 0x9E37_79B9_7F4A_7C15;
-    for attempt in 0u32.. {
+    let mut attempt: u32 = 0;
+    loop {
         // splitmix64: spreads a clock reading's few changing bits over the whole id.
         x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = x;
@@ -139,8 +140,8 @@ pub fn new_id(file: &AnnotationFile, seed: u64) -> String {
         if file.get(&id).is_none() && !id.bytes().all(|b| b.is_ascii_digit()) {
             return id;
         }
+        attempt = attempt.saturating_add(1);
     }
-    unreachable!()
 }
 
 /// A seed for [`new_id`] from the clock and the process.

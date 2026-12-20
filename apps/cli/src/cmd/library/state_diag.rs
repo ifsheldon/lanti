@@ -163,7 +163,8 @@ pub fn run(a: &StateArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         out(g, "attachment", json!({"attachment": st.as_ref().map(attachment_json)}))
     };
     match &a.command {
-        StateCommand::Reset => unreachable!("handled above"),
+        // Opening it for the others refuses a corrupt store, which this one is for: done above.
+        StateCommand::Reset => Ok(()),
         StateCommand::Version => out(g, "version", json!({"path": path_str(s.path()), "version": s.schema_version().map_err(fail)?, "known": reader_state::SCHEMA_VERSION})),
         StateCommand::Get { hash } => attachment(&s, hash),
         StateCommand::Position { hash, page, offset } => {

@@ -165,7 +165,7 @@ pub fn js_trim(s: &str) -> &str {
 fn clean_title(title: &str, item_type: &str) -> String {
     if item_type == "book" || item_type == "bookSection" {
         static R: OnceLock<Regex> = OnceLock::new();
-        let r = R.get_or_init(|| Regex::new(r"(?i)\s*:\s*a novel\s*$").expect("pattern"));
+        let r = crate::pattern::re(&R, r"(?i)\s*:\s*a novel\s*$");
         return r.replace(title, "").into_owned();
     }
     title.to_string()
@@ -542,10 +542,10 @@ pub fn str_to_date(s: &str) -> Date {
     static YEAR: OnceLock<Regex> = OnceLock::new();
     static MONTH: OnceLock<Regex> = OnceLock::new();
     static DAY: OnceLock<Regex> = OnceLock::new();
-    let slash = SLASH.get_or_init(|| Regex::new(r"^(.*?)(?-u:\b)([0-9]{1,4})(?:([\-/.年])([0-9]{1,2}))?(?:([\-/.月])([0-9]{1,4}))?((?:(?-u:\b)|[^0-9]).*?)$").expect("pattern"));
-    let year_re = YEAR.get_or_init(|| Regex::new(r"(?i)^(.*?)(?-u:\b)((?:circa |around |about |c\.? ?)?[0-9]{1,4}(?: ?B\.? ?C\.?(?: ?E\.?)?| ?C\.? ?E\.?| ?A\.? ?D\.?)|[0-9]{3,4})(?-u:\b)(.*?)$").expect("pattern"));
-    let month_re = MONTH.get_or_init(|| Regex::new(&format!(r"(?i)(.*)(?:^|[^\p{{L}}])({})[^ ]*(?: (.*)$|$)", MONTHS.join("|"))).expect("pattern"));
-    let day_re = DAY.get_or_init(|| Regex::new(r"(?i)(?-u:\b)([0-9]{1,2})(?-u:\b)(.*)").expect("pattern"));
+    let slash = crate::pattern::re(&SLASH, r"^(.*?)(?-u:\b)([0-9]{1,4})(?:([\-/.年])([0-9]{1,2}))?(?:([\-/.月])([0-9]{1,4}))?((?:(?-u:\b)|[^0-9]).*?)$");
+    let year_re = crate::pattern::re(&YEAR, r"(?i)^(.*?)(?-u:\b)((?:circa |around |about |c\.? ?)?[0-9]{1,4}(?: ?B\.? ?C\.?(?: ?E\.?)?| ?C\.? ?E\.?| ?A\.? ?D\.?)|[0-9]{3,4})(?-u:\b)(.*?)$");
+    let month_re = crate::pattern::re(&MONTH, &format!(r"(?i)(.*)(?:^|[^\p{{L}}])({})[^ ]*(?: (.*)$|$)", MONTHS.join("|")));
+    let day_re = crate::pattern::re(&DAY, r"(?i)(?-u:\b)([0-9]{1,2})(?-u:\b)(.*)");
     let s = trim_internal(s);
     let mut date = Date::default();
     if s.is_empty() {
