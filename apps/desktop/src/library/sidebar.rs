@@ -100,7 +100,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                 side = side.child(
                     SidebarRow::new(n.name.clone())
                         .avatar(disclosure(&n.path, open, n.has_children, k))
-                        .depth(n.depth.min(u8::MAX as usize) as u8)
+                        .depth(u8::try_from(n.depth).unwrap_or(u8::MAX))
                         .detail(count(n.count.saturating_sub(hidden.under(&n.path))))
                         .selected(picked || target)
                         .on_select(move |s: &mut App, _tx: &mut Tx| super::pick(s, Pick::Collection(path.clone())))

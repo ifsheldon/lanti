@@ -28,7 +28,7 @@ fn field<'a>(a: &'a Annotation, k: &str) -> Option<&'a str> {
 impl Row<'_> {
     fn page(&self) -> usize {
         match self {
-            Row::File(a) => a.page().unwrap_or(1).saturating_sub(1) as usize,
+            Row::File(a) => usize::try_from(a.page().unwrap_or(1).saturating_sub(1)).unwrap_or(usize::MAX),
             Row::Pdf(o) => o.page,
         }
     }

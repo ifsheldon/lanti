@@ -95,7 +95,7 @@ impl PageSpace {
         {
             return PageSpace { to_user, to_page };
         }
-        let h = doc.page_size(page).map_or(0.0, |s| s.h as f64);
+        let h = doc.page_size(page).map_or(0.0, |s| f64::from(s.h));
         let flip = [1.0, 0.0, 0.0, -1.0, 0.0, h];
         PageSpace { to_user: flip, to_page: flip }
     }

@@ -285,7 +285,7 @@ pub fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
         let mut k = n + 1;
         while k > 0 {
             k -= 1;
-            suffix.push(b'a' + (k % 26) as u8);
+            suffix.push(b"abcdefghijklmnopqrstuvwxyz"[k % 26]);
             k /= 26;
         }
         suffix.reverse();

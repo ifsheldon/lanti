@@ -41,6 +41,8 @@ impl Val {
     pub fn real(&self) -> Option<f64> {
         match self {
             Val::Real(f) => Some(*f),
+            // A number SQLite stored as an integer, read as a real: the nearest one.
+            #[expect(clippy::cast_precision_loss, reason = "past 2^53 the nearest f64 is the value wanted")]
             Val::Int(i) => Some(*i as f64),
             _ => None,
         }

@@ -68,7 +68,7 @@ impl std::error::Error for Error {}
 
 /// Now, in Unix seconds.
 fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
 /// The hash must be the library's form (`blake3:` and 64 lowercase hex digits): one attachment,
@@ -331,7 +331,7 @@ impl Store {
     pub fn recent_attachments(&self, limit: usize) -> Result<Vec<AttachmentState>> {
         let rows = self.db.rows(
             "SELECT hash, page, offset, fit, zoom, status, opened_at FROM attachment WHERE opened_seq IS NOT NULL ORDER BY opened_seq DESC LIMIT ?1",
-            vec![(limit.min(i64::MAX as usize) as i64).into()],
+            vec![i64::try_from(limit).unwrap_or(i64::MAX).into()],
         )?;
         Ok(rows.iter().map(|r| attachment_from(r)).collect())
     }
@@ -540,7 +540,7 @@ impl Store {
             )?;
             db.exec(
                 "DELETE FROM search WHERE project = ?1 AND seq <= (SELECT seq FROM search WHERE project = ?1 ORDER BY seq DESC LIMIT 1 OFFSET ?2)",
-                vec![p.as_str().into(), (RECENT_SEARCHES as i64).into()],
+                vec![p.as_str().into(), i64::try_from(RECENT_SEARCHES).unwrap_or(i64::MAX).into()],
             )?;
             Ok(())
         })
@@ -553,10 +553,22 @@ impl Store {
     }
 }
 
+/// A count or a page from the file, held to what a `u32` holds (a file written by hand may say
+/// anything).
+fn u32_of(n: i64) -> u32 {
+    u32::try_from(n.max(0)).unwrap_or(u32::MAX)
+}
+
+/// A fraction or a zoom factor, stored as a real (an `f64`) and used as an `f32`.
+#[expect(clippy::cast_possible_truncation, reason = "the nearest f32 is the value wanted: the store writes f32s")]
+fn f32_of(x: f64) -> f32 {
+    x as f32
+}
+
 fn attachment_from(r: &[Val]) -> AttachmentState {
-    let position = r[1].int().map(|page| Position { page: page.clamp(0, i64::from(u32::MAX)) as u32, offset: r[2].real().unwrap_or(0.0) as f32 });
+    let position = r[1].int().map(|page| Position { page: u32_of(page), offset: f32_of(r[2].real().unwrap_or(0.0)) });
     let zoom = match (r[3].text().and_then(Fit::parse), r[4].real()) {
-        (Some(fit), Some(f)) => Some(Zoom { fit, factor: f as f32 }),
+        (Some(fit), Some(f)) => Some(Zoom { fit, factor: f32_of(f) }),
         _ => None,
     };
     AttachmentState {
@@ -574,7 +586,7 @@ fn task_from(r: &[Val]) -> Task {
         kind: r[1].text().unwrap_or_default().to_string(),
         payload: r[2].text().unwrap_or_default().to_string(),
         status: TaskStatus::parse(r[3].text().unwrap_or_default()),
-        attempts: r[4].int().unwrap_or(0).clamp(0, i64::from(u32::MAX)) as u32,
+        attempts: u32_of(r[4].int().unwrap_or(0)),
         last_error: r[5].text().map(str::to_string),
         created_at: r[6].int().unwrap_or(0),
         updated_at: r[7].int().unwrap_or(0),

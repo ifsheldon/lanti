@@ -368,7 +368,7 @@ fn color_name(m: &Markup) -> &'static str {
     let light = matches!(m.shape, Shape::Highlight(_) | Shape::Note(_));
     let near = |i: usize| {
         let c = markup::color(i, light);
-        (c.r as f64 - m.color[0]).abs() + (c.g as f64 - m.color[1]).abs() + (c.b as f64 - m.color[2]).abs()
+        (f64::from(c.r) - m.color[0]).abs() + (f64::from(c.g) - m.color[1]).abs() + (f64::from(c.b) - m.color[2]).abs()
     };
     let i = (0..annotate::COLORS.len()).min_by(|a, b| near(*a).total_cmp(&near(*b))).unwrap_or(0);
     annotate::COLORS[i]

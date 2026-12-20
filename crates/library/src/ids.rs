@@ -157,7 +157,7 @@ fn valid_isbn(d: &str) -> bool {
     let b = d.as_bytes();
     match b.len() {
         10 if b[..9].iter().all(u8::is_ascii_digit) && (b[9].is_ascii_digit() || b[9] == b'X') => {
-            let sum: u32 = b.iter().enumerate().map(|(i, &c)| (if c == b'X' { 10 } else { u32::from(c - b'0') }) * (10 - i as u32)).sum();
+            let sum: u32 = b.iter().zip((1..=10u32).rev()).map(|(&c, w)| (if c == b'X' { 10 } else { u32::from(c - b'0') }) * w).sum();
             sum.is_multiple_of(11)
         }
         13 if b.iter().all(u8::is_ascii_digit) => {

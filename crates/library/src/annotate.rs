@@ -146,7 +146,7 @@ pub fn new_id(file: &AnnotationFile, seed: u64) -> String {
 
 /// A seed for [`new_id`] from the clock and the process.
 pub fn id_seed() -> u64 {
-    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs().wrapping_mul(1_000_000_000).wrapping_add(u64::from(d.subsec_nanos())));
     t ^ (u64::from(std::process::id()) << 32)
 }
 

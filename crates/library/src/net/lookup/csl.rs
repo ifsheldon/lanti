@@ -71,8 +71,8 @@ fn date(d: &Value) -> Option<String> {
     let year = start.first().copied().filter(|&y| y != 0)?;
     const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     let mut s = String::new();
-    if let Some(m) = start.get(1).filter(|&&m| (1..=12).contains(&m)) {
-        s.push_str(MONTHS[*m as usize - 1]);
+    if let Some(name) = start.get(1).and_then(|&m| usize::try_from(m).ok()?.checked_sub(1)).and_then(|m| MONTHS.get(m)) {
+        s.push_str(name);
         match start.get(2).filter(|&&x| x != 0) {
             Some(day) => s.push_str(&format!(" {day}, ")),
             None => s.push(' '),

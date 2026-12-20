@@ -111,7 +111,7 @@ pub fn text_under(tp: &TextPage, rects: &[[f64; 4]]) -> Option<(String, String, 
     let mut open = false;
     for (i, c) in tp.chars.iter().enumerate() {
         let b = c.quad.bbox();
-        let under = inside(((b.x0 + b.x1) / 2.0) as f64, ((b.y0 + b.y1) / 2.0) as f64);
+        let under = inside(f64::from((b.x0 + b.x1) / 2.0), f64::from((b.y0 + b.y1) / 2.0));
         if c.c.is_whitespace() {
             continue;
         }
@@ -188,7 +188,8 @@ pub fn layer_ops(doc: &EditDoc, list: &[Annotation], file: &str, mark: &dyn Fn(S
         if a.unlocated() || page == 0 {
             continue;
         }
-        for at in map.shown(page as usize - 1) {
+        // Page 0 was passed over above.
+        for at in map.shown(usize::try_from(page - 1).unwrap_or(usize::MAX)) {
             let Some(space) = *spaces.entry(at).or_insert_with(|| space_of(doc, at)) else { continue };
             let Some(markup) = markup_of(a, &space, mark) else { continue };
             let date = a.get("modified").or(a.get("created")).and_then(Json::as_str).unwrap_or("").to_string();

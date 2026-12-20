@@ -373,7 +373,7 @@ fn step(s: &mut App, by: isize, tx: &mut Tx) {
     let next = match at {
         None if by > 0 => 0,
         None => st.visible.len() - 1,
-        Some(p) => (p as isize + by).clamp(0, st.visible.len() as isize - 1) as usize,
+        Some(p) => p.saturating_add_signed(by).min(st.visible.len().saturating_sub(1)),
     };
     let id = d.ids[st.visible[next]].clone();
     st.table.reset_selection();
@@ -645,7 +645,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .child(Button::new(t::library_replace_pdf()).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App, _: &mut Tx| ingest::answer(s, Some(NewVersion::Replace))).build(k).key("library-version-replace").default_button().autofocus());
     rune_kit::Dialog::new("library-version", t::library_other_version_title(&q.key))
         .close_button(false)
-        .description(t::library_other_version_about(q.have as u64, q.new as u64))
+        .description(t::library_other_version_about(u64::from(q.have), u64::from(q.new)))
         .width(480.0)
         .fit()
         .open(true)

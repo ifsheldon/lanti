@@ -26,6 +26,7 @@ use serde_json::{Map, Value, json};
 pub const URL: &str = "https://services.zotero.org/recognizer/recognize";
 
 /// A number as Zotero's client writes it: rounded to 1/10000, whole numbers without a fraction.
+#[expect(clippy::cast_possible_truncation, reason = "only a whole number under 1e15 is cast, which an i64 holds exactly")]
 fn num(x: f32) -> Value {
     let r = (f64::from(x) * 10_000.0).round() / 10_000.0;
     if r.fract() == 0.0 && r.abs() < 1e15 { json!(r as i64) } else { json!(r) }
@@ -143,7 +144,7 @@ impl super::Recognizer for ZoteroRecognizer {
             if let Some(t) = *last {
                 let since = t.elapsed();
                 if since < GAP {
-                    std::thread::sleep(GAP - since);
+                    std::thread::sleep(GAP.saturating_sub(since));
                 }
             }
             let result = super::http::post_json(URL, &body, MAX_REPLY);

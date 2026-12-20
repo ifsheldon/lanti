@@ -288,7 +288,7 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
     let mut out: Vec<ListedAnnotation> = Vec::new();
     let s = |a: &Annotation, k: &str| a.get(k).and_then(Json::as_str).map(str::to_string);
     for x in file.annotations.iter().filter(|x| x.file() == Some(r.file.as_str())) {
-        let page = x.page().unwrap_or(0) as usize;
+        let page = usize::try_from(x.page().unwrap_or(0)).unwrap_or(usize::MAX);
         if !wanted.contains(&page.wrapping_sub(1)) {
             continue;
         }

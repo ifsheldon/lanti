@@ -328,7 +328,7 @@ pub fn clean_isbn(s: &str, dont_validate: bool) -> Option<String> {
 fn isbn_valid(isbn: &str) -> bool {
     let d: Vec<u32> = isbn.chars().map(|c| if c == 'X' { 10 } else { c.to_digit(10).unwrap_or(0) }).collect();
     match d.len() {
-        10 => d.iter().enumerate().map(|(i, &x)| x * (10 - i as u32)).sum::<u32>() % 11 == 0,
+        10 => d.iter().zip((1..=10u32).rev()).map(|(&x, w)| x * w).sum::<u32>() % 11 == 0,
         13 => d.iter().enumerate().map(|(i, &x)| x * if i % 2 == 1 { 3 } else { 1 }).sum::<u32>() % 10 == 0,
         _ => false,
     }
@@ -404,15 +404,16 @@ pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
         }
     } else {
         let chars: Vec<char> = a.chars().collect();
-        let mut space = chars.len() as isize;
+        let mut end = chars.len();
         // `lastIndexOf(" ", space - 1)` until the last name starts with a letter (an empty one
-        // counts: JavaScript tests the string "undefined").
+        // counts: JavaScript tests the string "undefined"); `None` is its -1.
         loop {
-            space = chars[..space.max(0) as usize].iter().rposition(|&c| c == ' ').map_or(-1, |p| p as isize);
-            let last: String = chars[(space + 1) as usize..].iter().collect();
-            let first: String = chars[..space.max(0) as usize].iter().collect();
-            if last.chars().next().is_none_or(char::is_alphabetic) || space <= 0 {
-                break (Some(first), last);
+            let space = chars[..end].iter().rposition(|&c| c == ' ');
+            let last: String = chars[space.map_or(0, |s| s + 1)..].iter().collect();
+            let first: String = chars[..space.unwrap_or(0)].iter().collect();
+            match space {
+                Some(s) if s > 0 && !last.chars().next().is_none_or(char::is_alphabetic) => end = s,
+                _ => break (Some(first), last),
             }
         }
     };
@@ -618,7 +619,7 @@ pub fn str_to_date(s: &str) -> Date {
         for i in 0..parts.len() {
             if let Some(m) = month_re.captures(&parts[i]) {
                 let name = g(&m, 2).unwrap_or_default().to_lowercase();
-                date.month = MONTHS.iter().position(|x| *x == name).map(|p| p as u32 % 12);
+                date.month = MONTHS.iter().position(|x| *x == name).and_then(|p| u32::try_from(p % 12).ok());
                 let (a, b) = (g(&m, 1).unwrap_or_default(), g(&m, 3).unwrap_or_default());
                 parts.splice(i..=i, [a, b]);
                 break;

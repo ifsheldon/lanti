@@ -449,7 +449,7 @@ fn camera(s: &App, t: &Tab) -> Option<Camera> {
     };
     let (zoom, fit) = v.back.filter(|_| grid).map_or((v.layout.zoom, v.fit), |b| (b.1, b.2));
     let zoom = if zoom.is_finite() && zoom > 0.0 { zoom } else { 1.0 };
-    Some((page as u32, offset, fit, zoom))
+    Some((u32::try_from(page).unwrap_or(u32::MAX), offset, fit, zoom))
 }
 
 /// Send tab `id`'s place if it moved since it was last sent.

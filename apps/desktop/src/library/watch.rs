@@ -180,7 +180,7 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
         let Some(last) = c.last else { return read };
         let since = last.elapsed();
         if since < QUIET {
-            tx.wake_after(QUIET - since);
+            tx.wake_after(QUIET.saturating_sub(since));
             return read;
         }
         c.last = None;

@@ -159,7 +159,7 @@ fn record(r: &ItemRef, id: &str, page: usize) -> Result<Annotation, Fail> {
         if a.file() != Some(r.file.as_str()) {
             return Err(Fail::usage(format!("annotation {id} is on {}, not {}", a.file().unwrap_or("?"), r.file)).hint(format!("name that attachment: @{}/{}", r.item.key, a.file().unwrap_or("?"))));
         }
-        let on = a.page().unwrap_or(0) as usize;
+        let on = usize::try_from(a.page().unwrap_or(0)).unwrap_or(usize::MAX);
         if on != page {
             return Err(Fail::usage(format!("annotation {id} is on page {on}, not page {page}")));
         }
@@ -178,7 +178,7 @@ fn record(r: &ItemRef, id: &str, page: usize) -> Result<Annotation, Fail> {
 fn placed(r: &ItemRef, a: &Annotation, password: Option<&str>) -> Result<(PageSpace, Shape, [f64; 4]), Fail> {
     let input = Input::open(&r.path.to_string_lossy(), password)?;
     let doc = input.doc()?;
-    let page = page_index(doc, a.page().unwrap_or(0) as usize)?;
+    let page = page_index(doc, usize::try_from(a.page().unwrap_or(0)).unwrap_or(usize::MAX))?;
     let space = PageSpace::of(doc, page);
     let (shape, _) = records::shape_of(a, &space).ok_or_else(|| Fail::usage(format!("annotation {} has no place this command can change (unlocated, or a kind it doesn't know)", a.id().unwrap_or(""))))?;
     let m = reader_ops::edit::annots::Markup { shape: shape.clone(), ..Default::default() };

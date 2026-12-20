@@ -389,7 +389,8 @@ impl State {
         self.shown_at.clear();
         self.shown_at.resize(d.rows.len(), u32::MAX);
         for (at, &i) in self.visible.iter().enumerate() {
-            self.shown_at[i] = at as u32;
+            // Past u32::MAX rows (never), a row reads as not shown.
+            self.shown_at[i] = u32::try_from(at).unwrap_or(u32::MAX);
         }
         self.trash.recount(d, self.data_rev);
         if self.trace {
@@ -497,7 +498,7 @@ fn stale(s: &mut App, tx: &mut Tx) -> bool {
     let Some(at) = st.asked.filter(|_| matches!(st.load, Load::Loading(_))) else { return false };
     let since = at.elapsed();
     if since < KEEP_SHOWN {
-        tx.wake_after(KEEP_SHOWN - since);
+        tx.wake_after(KEEP_SHOWN.saturating_sub(since));
         return false;
     }
     if st.data.is_none() {

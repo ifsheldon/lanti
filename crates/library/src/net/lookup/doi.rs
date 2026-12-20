@@ -84,7 +84,8 @@ pub fn clean_doi(s: &str) -> Option<String> {
                         _ => '{',
                     };
                     let before = s.get(..i).unwrap_or_default();
-                    if before.rfind(open).map(|x| x as isize).unwrap_or(-1) > before.rfind(close).map(|x| x as isize).unwrap_or(-1) {
+                    // `None` (not there) orders before any place, as -1 does in the translator.
+                    if before.rfind(open) > before.rfind(close) {
                         doi.pop();
                     }
                 }
