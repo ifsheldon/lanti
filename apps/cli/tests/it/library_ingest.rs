@@ -166,7 +166,7 @@ fn add_a_pdf_recognised_and_resolved() {
     assert_eq!(words, ["Ashish", "Vaswani", ",", "Noam", "Shazeer"]);
     let w = &lines[0][0][0];
     assert_eq!((w[4].as_u64(), w[9].as_u64(), w[13].as_str()), (Some(18), Some(1), Some("Attention")), "{w}");
-    assert_eq!(calls[1]["request"], json!({"v": 1, "lookup": {"arxiv": "1706.03762"}}));
+    assert_eq!(calls[1], json!({"call": "resolve", "kind": "arxiv", "id": "1706.03762"}));
     // The new item reads as any other.
     let (shown, _) = e.json(&["show", "vaswani2017attention"], None);
     assert_eq!(shown["incomplete"], false);

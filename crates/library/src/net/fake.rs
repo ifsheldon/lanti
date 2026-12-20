@@ -23,7 +23,7 @@
 //!   log.jsonl                     written by the fake: one line per call, what was asked
 //! ```
 //! A log line is `{"call":"recognize","request":<the request body as the real one sends it>}`,
-//! `{"call":"resolve","request":{"v":1,"lookup":{"doi":"…"}}}`, `{"call":"http","url":"…"}` (a
+//! `{"call":"resolve","kind":"doi","id":"…"}`, `{"call":"http","url":"…"}` (a
 //! request of the resolver's) or `{"call":"download","url":"…"}`.
 //!
 //! The `http/` level answers the resolver's own requests, so the code that reads Crossref's,
@@ -88,7 +88,7 @@ impl super::Recognizer for Fake {
 
 impl super::Resolver for Fake {
     fn resolve(&self, id: &Identifier) -> Result<Resolved, NetError> {
-        self.log(serde_json::json!({ "call": "resolve", "request": { "v": 1, "lookup": { id.kind(): id.value() } } }));
+        self.log(serde_json::json!({ "call": "resolve", "kind": id.kind(), "id": id.value() }));
         self.offline()?;
         let mut tries = vec![match id {
             Identifier::Doi(d) => crate::ids::doi_key(d),

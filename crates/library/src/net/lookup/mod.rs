@@ -26,16 +26,14 @@ mod marc;
 mod schema;
 mod xml;
 
-pub use doi::ACCEPT as DOI_ACCEPT;
-
 use super::{NetError, NetErrorKind, Resolved};
 use crate::ids::Identifier;
 use std::time::{Duration, Instant};
 
 /// One request at most this long.
-pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// One lookup, all its requests, at most this long.
-pub const LOOKUP_TIMEOUT: Duration = Duration::from_secs(20);
+const LOOKUP_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// The status and text of a GET.
 pub struct Reply {
@@ -169,7 +167,7 @@ pub fn resolve(fetch: &dyn Fetch, id: &Identifier) -> Result<Resolved, NetError>
 /// YYMM (since 0704), old-style ones end with YYMMNNN (9107 to 0703). Zotero's translator dates
 /// a preprint by its latest version, which would make 1706.03762 a 2023 paper; a preprint is
 /// cited by when it appeared. One linked to a published DOI keeps the journal's date.
-pub fn arxiv_first_version(id: &str) -> Option<String> {
+fn arxiv_first_version(id: &str) -> Option<String> {
     let b = id.as_bytes();
     let digits = |s: &[u8]| s.iter().all(u8::is_ascii_digit);
     let (yy, mm) = if b.len() >= 9 && digits(&b[..4]) && b[4] == b'.' {
@@ -193,7 +191,7 @@ pub fn arxiv_first_version(id: &str) -> Option<String> {
 }
 
 /// JavaScript's `encodeURIComponent`.
-pub fn encode_uri_component(s: &str) -> String {
+fn encode_uri_component(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
@@ -206,7 +204,7 @@ pub fn encode_uri_component(s: &str) -> String {
 }
 
 /// `%XX` escapes decoded; `None` when they aren't valid UTF-8 or are malformed.
-pub fn percent_decode(s: &str) -> Option<String> {
+fn percent_decode(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
