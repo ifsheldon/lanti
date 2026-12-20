@@ -16,6 +16,7 @@
 mod bnf;
 mod libris;
 mod poland;
+mod sbn;
 
 use super::Lookup;
 use lanti_ref_formats::item::{Item, clean_isbn, to_isbn13};
@@ -41,12 +42,14 @@ fn any(_: &str) -> bool {
 /// - 98 BnF ISBN: every ISBN.
 /// - 98 LIBRIS ISBN: Swedish ISBNs (group 91).
 /// - 98 National Library of Poland ISBN: Polish ISBNs (group 83).
+/// - 98 OPAC SBN: Italian ISBNs (group 88, 979-12).
 /// - 99 K10plus ISBN: every ISBN.
 const SOURCES: &[Source] = &[
     Source { accepts: any, search: loc },
     Source { accepts: any, search: bnf::search },
     Source { accepts: libris::accepts, search: libris::search },
     Source { accepts: poland::accepts, search: poland::search },
+    Source { accepts: sbn::accepts, search: sbn::search },
     Source { accepts: any, search: k10plus },
 ];
 
