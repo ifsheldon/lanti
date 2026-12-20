@@ -694,7 +694,7 @@ fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 
 #[derive(Serialize, JsonSchema)]
 pub struct ProblemDoc {
-    /// Errors: `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`, `annotation_invalid`, `annotation_unknown_file`, `unreadable`. Warnings: `file_missing`, `annotation_unlocated`, `asset_not_locked`, `attachment_not_locked`, `refs_missing`.
+    /// Errors: `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`, `annotation_invalid`, `annotation_unknown_file`, `unreadable`. Warnings: `file_missing`, `annotation_unlocated`, `asset_not_locked`, `attachment_not_locked`, `refs_missing`, `refs_nested`, `reserved_key`.
     code: String,
     /// `error` or `warning`.
     severity: String,
