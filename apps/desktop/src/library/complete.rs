@@ -49,7 +49,8 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
     let (tx, rx) = channel();
     s.library.completing.running = Some(Running { dir, key: key.clone(), root: root.clone(), rx });
     s.library.failed = None;
-    let _ = crate::background::spawn("library-complete", move || {
+    let failed = tx.clone();
+    let spawned = crate::background::spawn("library-complete", move || {
         let net = platform::net();
         let off = super::ingest::Off;
         let r = match Project::open(&root, crate::brand::PROJECT_FILE) {
@@ -60,9 +61,16 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
             }
             Err(e) => Err(AddError::Failed(e)),
         };
-        let _ = tx.send(r);
-        super::wake();
+        // Not sent: the app stopped waiting (it never does before the answer, but the window may
+        // be closing).
+        if tx.send(r).is_ok() {
+            super::wake();
+        }
     });
+    // No thread: said in the error pill, as any failure to complete.
+    if let Err(e) = spawned {
+        drop(failed.send(Err(AddError::Failed(reader_library::Error::new("io", e.to_string())))));
+    }
 }
 
 /// The answer: the item read again, its fetched BibTeX kept, a rename offered; or why not.

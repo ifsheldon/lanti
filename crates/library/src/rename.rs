@@ -115,27 +115,33 @@ enum Done {
     Wrote(PathBuf, Vec<u8>),
 }
 
-fn undo(done: Vec<Done>) {
+/// Put back what a rename did before it failed; what couldn't be put back, said.
+fn undo(done: Vec<Done>) -> Vec<String> {
+    let mut failed = Vec::new();
     for d in done.into_iter().rev() {
         match d {
             Done::Moved(a, b) => {
-                let _ = std::fs::rename(b, a);
+                if let Err(e) = std::fs::rename(&b, &a) {
+                    failed.push(format!("{} couldn't be moved back to {} ({e})", b.display(), a.display()));
+                }
             }
             Done::Wrote(p, old) => {
-                let _ = fsio::write_atomic(&p, &old);
+                if let Err(e) = fsio::write_atomic(&p, &old) {
+                    failed.push(format!("{} couldn't be put back ({})", p.display(), e.message));
+                }
             }
         }
     }
+    failed
 }
 
 impl RenamePlan {
     pub fn apply(&self) -> Result<()> {
         let mut done = Vec::new();
-        let r = self.apply_logged(&mut done);
-        if r.is_err() {
-            undo(done);
-        }
-        r
+        self.apply_logged(&mut done).map_err(|e| {
+            let failed = undo(done);
+            if failed.is_empty() { e } else { e.also(format!("putting it back failed too: {}; `lib check` shows what is where", failed.join("; "))) }
+        })
     }
 
     fn apply_logged(&self, done: &mut Vec<Done>) -> Result<()> {

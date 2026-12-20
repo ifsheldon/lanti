@@ -214,14 +214,17 @@ impl Db {
         self.batch("BEGIN IMMEDIATE")?;
         match f(self) {
             Ok(v) => {
+                // After a failed COMMIT (or `f`'s error) SQLite may have rolled back already, and
+                // otherwise rolls back when the connection closes: the first error is the one to
+                // report.
                 if let Err(e) = self.batch("COMMIT") {
-                    let _ = self.batch("ROLLBACK");
+                    self.batch("ROLLBACK").unwrap_or_default();
                     return Err(e);
                 }
                 Ok(v)
             }
             Err(e) => {
-                let _ = self.batch("ROLLBACK");
+                self.batch("ROLLBACK").unwrap_or_default();
                 Err(e)
             }
         }

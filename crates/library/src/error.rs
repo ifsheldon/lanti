@@ -25,6 +25,12 @@ impl Error {
         self
     }
 
+    /// The message with what else went wrong after it (a clean-up that failed too).
+    pub fn also(mut self, more: impl fmt::Display) -> Self {
+        self.message = format!("{}; {more}", self.message);
+        self
+    }
+
     pub fn io(path: impl AsRef<Path>, e: std::io::Error) -> Self {
         Self::new("io", e.to_string()).at(path)
     }

@@ -61,7 +61,9 @@ impl Fake {
 
     fn log(&self, line: serde_json::Value) {
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(self.root.join("log.jsonl")) {
-            let _ = writeln!(f, "{line}");
+            // The fake's record of what it was asked, for a test to read: a line that can't be
+            // written fails that test's check, which says more than an error here would.
+            writeln!(f, "{line}").unwrap_or_default();
         }
     }
 

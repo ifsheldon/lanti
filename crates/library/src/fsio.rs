@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// The file's text, `None` when it doesn't exist.
 pub fn read_opt(path: &Path) -> Result<Option<String>> {
     match std::fs::read(path) {
-        Ok(b) => String::from_utf8(b).map(Some).map_err(|_| Error::new("unparseable", "not UTF-8 text").at(path)),
+        Ok(b) => String::from_utf8(b).map(Some).map_err(|e| Error::new("unparseable", format!("not UTF-8 text (from byte {})", e.utf8_error().valid_up_to())).at(path)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(Error::io(path, e)),
     }
@@ -31,7 +31,11 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
         std::fs::rename(&tmp, path)
     })();
     result.map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
+        // The write's own error is the one to report; a temporary file left behind is hidden
+        // (a dot name) and skipped by every listing.
+        if let Err(rm) = std::fs::remove_file(&tmp) {
+            return Error::io(path, e).also(format!("and {} was left behind ({rm})", tmp.display()));
+        }
         Error::io(path, e)
     })
 }

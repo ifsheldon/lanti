@@ -35,7 +35,8 @@ pub fn start(s: &mut App, tx: &mut Tx) {
 fn write(s: &mut App, root: PathBuf, target: PathBuf) {
     let (tx, rx) = channel();
     s.library.exporting.rx = Some(rx);
-    let _ = crate::background::spawn("library-export-bib", move || {
+    let failed = tx.clone();
+    let spawned = crate::background::spawn("library-export-bib", move || {
         let r = (|| {
             // Never over a library attachment (spec 4.6), as every save the app makes.
             super::annotations::guard(&target).map_err(|e| e.to_string())?;
@@ -46,9 +47,14 @@ fn write(s: &mut App, root: PathBuf, target: PathBuf) {
             fsio::write_atomic(&target, text.as_bytes()).map_err(|e| e.message)?;
             Ok((target, n))
         })();
-        let _ = tx.send(r);
-        super::wake();
+        if tx.send(r).is_ok() {
+            super::wake();
+        }
     });
+    // No thread: the export fails as it would writing, in the error pill.
+    if let Err(e) = spawned {
+        drop(failed.send(Err(e.to_string())));
+    }
 }
 
 /// The answer: the confirmation, or the error pill.

@@ -106,6 +106,8 @@ pub struct Remember {
     loaded: bool,
     /// Why the store can't be had, once known; said once.
     unavailable: Option<&'static str>,
+    /// The store's thread went away after it opened (`send` found it gone).
+    gone: std::sync::atomic::AtomicBool,
     said: bool,
     kept: HashMap<String, Kept>,
     searches: HashMap<PathBuf, Vec<String>>,
@@ -122,8 +124,12 @@ pub struct Remember {
 
 impl Remember {
     fn send(&self, c: Cmd) {
-        if let Some(tx) = &self.tx {
-            let _ = tx.send(c);
+        // Refused: the store's thread has ended (it ends only when its loop does), so nothing is
+        // kept from here on; `poll` says so, as for a store that couldn't be opened.
+        if let Some(tx) = &self.tx
+            && tx.send(c).is_err()
+        {
+            self.gone.store(true, std::sync::atomic::Ordering::Relaxed);
         }
     }
 
@@ -200,9 +206,11 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
         Status::Read => ReadingStatus::Read,
     };
     let hash = |p: &Path| reader_library::lock::hash_file(p).map_err(|e| tracing::warn!("couldn't hash {}: {e}", p.display())).ok();
+    // Not sent: the window has closed its end (it is quitting).
     let reply = |r: Reply| {
-        let _ = tx.send(r);
-        super::wake();
+        if tx.send(r).is_ok() {
+            super::wake();
+        }
     };
     let store = match path.ok_or_else(|| reader_state::Error::new("io", "no state folder")).and_then(|p| Store::open_or_reset(&p)) {
         Ok((s, moved)) => {
@@ -490,8 +498,9 @@ pub fn quit(s: &mut App) {
     let r = &s.library.remember;
     if let Some(tx) = &r.tx {
         let (done, wait) = channel();
-        if tx.send(Cmd::Flush(done)).is_ok() {
-            let _ = wait.recv_timeout(QUIT_WAIT);
+        if tx.send(Cmd::Flush(done)).is_ok() && wait.recv_timeout(QUIT_WAIT).is_err() {
+            // The window is going: there is no one left to tell but the log.
+            tracing::warn!("quitting before the app's state store had written everything: the last reading places may not be kept");
         }
     }
 }
@@ -551,6 +560,9 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 changed = true;
             }
         }
+    }
+    if s.library.remember.gone.load(std::sync::atomic::Ordering::Relaxed) && s.library.remember.unavailable.is_none() {
+        s.library.remember.unavailable = Some("io");
     }
     // Said once, quietly: a neutral notice, no error (nothing is lost but convenience).
     if let Some(code) = s.library.remember.unavailable

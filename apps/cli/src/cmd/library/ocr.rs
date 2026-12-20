@@ -83,7 +83,11 @@ pub fn apply(doc: &Document, name: &str) {
     for (page, v) in read_lines(&path) {
         let Some(p) = usize::try_from(page).ok().and_then(|p| p.checked_sub(1)).filter(|p| *p < doc.page_count()) else { continue };
         if let Some(o) = page_of(&v) {
-            let _ = doc.set_ocr(p, o);
+            // The page was checked against the document above: the only failure is a page it
+            // doesn't have.
+            if let Err(e) = doc.set_ocr(p, o) {
+                crate::out::note(format!("warning: {name}: the OCR text of page {page} wasn't used: {}", e.message));
+            }
         }
     }
 }

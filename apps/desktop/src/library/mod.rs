@@ -343,13 +343,22 @@ impl State {
         let (tx, rx) = channel();
         self.rx = Some(rx);
         let sort = self.sort;
-        let _ = crate::background::spawn("library-scan", move || {
+        let (failed, at) = (tx.clone(), path.clone());
+        let spawned = crate::background::spawn("library-scan", move || {
             let t0 = rune::time::now();
             let result = if path.is_dir() { Project::open(&path, crate::brand::PROJECT_FILE).map(|p| build(reader_library::scan::scan(&p), sort)).map_err(|e| Unread::Failed(e.message.clone())) } else { Err(Unread::Missing) };
             let ms = t0.elapsed().as_secs_f64() * 1000.0;
-            let _ = tx.send(Loaded { generation, path, result, ms });
-            wake();
+            // Not sent: a newer read (or another project) took this one's place.
+            if tx.send(Loaded { generation, path, result, ms }).is_ok() {
+                wake();
+            }
         });
+        // No thread to read it on: said as the project not opening, never a table that waits.
+        if let Err(e) = spawned
+            && failed.send(Loaded { generation, path: at, result: Err(Unread::Failed(e.to_string())), ms: 0.0 }).is_ok()
+        {
+            wake();
+        }
     }
 
     /// The project shown is the one being read's predecessor, kept in view for a moment: nothing

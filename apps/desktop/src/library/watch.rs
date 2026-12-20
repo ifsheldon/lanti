@@ -105,7 +105,8 @@ pub fn start(s: &mut App) {
     let changes = w.changes.clone();
     let (tx, rx) = std::sync::mpsc::channel();
     w.starting = Some(rx);
-    let _ = crate::background::spawn("library-watch", move || {
+    let failed = tx.clone();
+    let spawned = crate::background::spawn("library-watch", move || {
         let made = platform::watch(&dirs, move |paths| {
             let mut c = changes.lock().unwrap_or_else(|e| e.into_inner());
             if c.generation != generation {
@@ -123,9 +124,14 @@ pub fn start(s: &mut App) {
         if let Err(e) = &made {
             tracing::warn!("the library's folders can't be watched: {e}");
         }
-        let _ = tx.send(made);
-        super::wake();
+        if tx.send(made).is_ok() {
+            super::wake();
+        }
     });
+    // No thread: the folders aren't watched, said as a watcher that couldn't start.
+    if let Err(e) = spawned {
+        drop(failed.send(Err(e.to_string())));
+    }
 }
 
 pub fn stop(s: &mut App) {
@@ -207,12 +213,18 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
             }
             let (tx, rx) = std::sync::mpsc::channel();
             let (project, todo) = (d.lib.project.clone(), dirs.clone());
-            let _ = crate::background::spawn("library-reread", move || {
-                let _ = tx.send(super::read_items(&project, &todo));
-                super::wake();
+            let spawned = crate::background::spawn("library-reread", move || {
+                // Not sent: a rescan or a stop took its place.
+                if tx.send(super::read_items(&project, &todo)).is_ok() {
+                    super::wake();
+                }
             });
-            s.library.watch.reading = Some(Reading { rx, rev: s.library.data_rev, dirs, changes: paths.len(), first, began: Instant::now() });
-            return read;
+            if spawned.is_ok() {
+                s.library.watch.reading = Some(Reading { rx, rev: s.library.data_rev, dirs, changes: paths.len(), first, began: Instant::now() });
+                return read;
+            }
+            // No thread for a few items: the whole project read again, which says if it fails.
+            s.library.rescan();
         }
         _ => {
             if s.library.trace {

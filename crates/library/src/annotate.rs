@@ -198,8 +198,10 @@ impl DirLock {
 
 impl Drop for DirLock {
     fn drop(&mut self) {
+        // Closing the file (just after) lets the lock go anyway: an unlock that fails has
+        // nothing left to undo.
         if let Some(f) = &self.0 {
-            let _ = f.unlock();
+            f.unlock().unwrap_or_default();
         }
     }
 }

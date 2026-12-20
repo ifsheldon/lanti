@@ -214,14 +214,20 @@ fn send(p: &mut Pending, b: Batch) {
     let (tx, rx) = channel();
     p.going.push(Going { root: b.root, rx });
     let items = b.items;
-    let _ = crate::background::spawn("library-trash", move || {
+    let (failed, again) = (tx.clone(), items.clone());
+    let spawned = crate::background::spawn("library-trash", move || {
         let done = items.into_iter().map(|(dir, key)| {
             let r = super::platform::to_trash(&dir);
             (dir, key, r)
         });
-        let _ = tx.send(done.collect());
-        super::wake();
+        if tx.send(done.collect()).is_ok() {
+            super::wake();
+        }
     });
+    // No thread: each item fails to go as it would to the trash, back in the table, said why.
+    if let Err(e) = spawned {
+        drop(failed.send(again.into_iter().map(|(dir, key)| (dir, key, Err(e.to_string()))).collect()));
+    }
 }
 
 /// Every Delete still waiting goes to the trash now (the project is changing): Undo can't be

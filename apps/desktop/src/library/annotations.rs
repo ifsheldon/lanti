@@ -790,8 +790,13 @@ pub fn ask_save(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions
     let tidy = {
         let dir = dir.clone();
         move || {
-            if made && std::fs::read_dir(&dir).is_ok_and(|mut d| d.next().is_none()) {
-                let _ = std::fs::remove_dir(&dir);
+            // Tidying only: an empty `assets/` left behind is harmless, and the save already said
+            // what happened to the copy.
+            if made
+                && std::fs::read_dir(&dir).is_ok_and(|mut d| d.next().is_none())
+                && let Err(e) = std::fs::remove_dir(&dir)
+            {
+                tracing::debug!("couldn't remove the empty {}: {e}", dir.display());
             }
         }
     };
@@ -851,7 +856,7 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
         return;
     }
     drop(g);
-    let _ = crate::background::spawn("annotation-watch", || {
+    let spawned = crate::background::spawn("annotation-watch", || {
         loop {
             std::thread::sleep(EVERY);
             // The files are stat'ed with the lock let go: the UI takes it every frame, and a
@@ -883,6 +888,14 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
             }
         }
     });
+    // No thread: changes made from outside show at the next open instead of live, and the next
+    // open tries again. Nothing the person did failed, so it isn't put in front of them.
+    if let Err(e) = spawned {
+        tracing::warn!("couldn't start watching annotation files for outside changes: {e}");
+        if let Some(w) = WATCHED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            w.running = false;
+        }
+    }
 }
 
 /// Once a frame: tabs that left library mode (saved as a copy) or lost their layer (the editor

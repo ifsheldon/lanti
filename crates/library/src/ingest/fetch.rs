@@ -94,8 +94,11 @@ pub fn fetch(m: &Missing, d: &dyn Downloader) -> Result<Fetched> {
         std::fs::rename(&tmp, &target).map_err(|e| Error::io(&target, e))?;
         Ok((got.bytes, hash))
     })();
-    let (bytes, hash) = result.inspect_err(|_| {
-        let _ = std::fs::remove_file(&tmp);
+    let (bytes, hash) = result.map_err(|e| match std::fs::remove_file(&tmp) {
+        // Gone, or never made: the download's own error is the one to report.
+        Ok(()) => e,
+        Err(rm) if rm.kind() == std::io::ErrorKind::NotFound => e,
+        Err(rm) => e.also(format!("and {} was left behind ({rm})", tmp.display())),
     })?;
     let mut hash_recorded = false;
     if m.entry.hash.is_none() {

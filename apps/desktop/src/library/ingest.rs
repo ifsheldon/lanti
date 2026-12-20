@@ -148,7 +148,13 @@ fn push(q: &mut Queue, jobs: Vec<Job>) {
     sh.running = true;
     drop(sh);
     let shared = q.shared.clone();
-    let _ = crate::background::spawn("library-ingest", move || work(shared));
+    // No thread: every job waiting fails as it would adding, each row saying why.
+    if let Err(e) = crate::background::spawn("library-ingest", move || work(shared)) {
+        let mut sh = q.shared.lock().unwrap_or_else(|e| e.into_inner());
+        sh.running = false;
+        let failed: Vec<Done> = sh.jobs.drain(..).map(|job| (job, Err(AddError::Failed(reader_library::Error::new("io", e.to_string()))), None)).collect();
+        sh.results.extend(failed);
+    }
 }
 
 /// The worker: one input at a time until the queue is empty. Each job's project is read once
@@ -264,7 +270,12 @@ pub fn requests_in(text: &str) -> Result<Vec<Request>, String> {
         return Err(t::library_nothing_to_add().to_string());
     }
     if text.starts_with('@') && text.contains('{') {
-        return ingest::from_bib_text(text, "BibTeX").map_err(|_| t::library_bibtex_unreadable().to_string());
+        // The parser's reason is English and technical: the person gets the plain sentence, the
+        // log the detail.
+        return ingest::from_bib_text(text, "BibTeX").map_err(|e| {
+            tracing::debug!("pasted BibTeX didn't read: {}", e.message);
+            t::library_bibtex_unreadable().to_string()
+        });
     }
     let mut out = Vec::new();
     for w in text.split_whitespace() {

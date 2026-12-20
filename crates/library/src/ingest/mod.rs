@@ -248,12 +248,12 @@ impl Cleanup {
 
 impl Drop for Cleanup {
     fn drop(&mut self) {
+        // Undoing an add that failed, whose error is what's reported. What a failure here leaves
+        // is a staging folder or a partial file the next add of the same paper replaces; this
+        // crate has no log to put it in.
         if let Some(p) = self.0.take() {
-            if p.is_dir() {
-                let _ = std::fs::remove_dir_all(&p);
-            } else {
-                let _ = std::fs::remove_file(&p);
-            }
+            let removed = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+            removed.unwrap_or_default();
         }
     }
 }
@@ -712,8 +712,11 @@ impl<'a> Ingest<'a> {
                 attachment = Some(match self.download_pdf(d, &target) {
                     Ok((hash, url)) => LockEntry { name: pdf_name, hash: Some(hash), url: Some(url) },
                     Err(e) => {
-                        let _ = std::fs::remove_file(&target);
-                        download_failed = Some(e.message);
+                        // A partial file, if any: `lib fetch` writes it again either way.
+                        download_failed = Some(match std::fs::remove_file(&target) {
+                            Err(rm) if rm.kind() != std::io::ErrorKind::NotFound => format!("{}; and the partial {} is left ({rm})", e.message, target.display()),
+                            _ => e.message,
+                        });
                         LockEntry { name: pdf_name, hash: None, url: Some(d.url.clone()) }
                     }
                 });
