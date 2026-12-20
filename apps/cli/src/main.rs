@@ -311,6 +311,9 @@ pub fn run_captured(argv: &[String], defaults: &Global) -> (u8, out::Captured) {
                 }
                 reader_ops::set_default_threads(g.threads);
                 g.json |= defaults.json;
+                if g.project.project.is_none() && !g.project.global_project {
+                    g.project = defaults.project.clone();
+                }
                 out::set_quiet(g.quiet);
                 if matches!(cli.command, Command::Batch(_) | Command::Mcp(_)) {
                     return Fail::usage("batch and mcp can't run inside batch or mcp").report_code(true);

@@ -444,3 +444,25 @@ fn citation_keys() {
     put(&p, "refs/c/Vaswani2017attentionA", &[("ref.bib", &bib("Vaswani2017attentionA", ""))]);
     assert_eq!(key(v, &[]), "vaswani2017attentionb");
 }
+
+/// `batch --project DIR`: every job's `lib` command and `@KEY` is in that project, not the one
+/// the current folder is in (none here).
+#[test]
+fn batch_jobs_work_in_the_batchs_project() {
+    use std::io::Write;
+    let (p, root) = project("batch-project");
+    put(&p, "refs/k", &[("ref.bib", &bib("k", "  title = {In The Project},\n"))]);
+    let outside = p.parent().unwrap();
+    let mut c = Command::new(bin())
+        .args(["batch", "--project", p.to_str().unwrap()])
+        .current_dir(outside)
+        .env("RUNE_DIRS_ROOT", &root)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    c.stdin.take().unwrap().write_all(b"[\"lib\", \"show\", \"k\"]\n").unwrap();
+    let o = c.wait_with_output().unwrap();
+    let r: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!((r["exit"].as_u64(), r["records"][0]["title"].as_str()), (Some(0), Some("In The Project")), "{r}");
+}
