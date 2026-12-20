@@ -549,36 +549,58 @@ fn landed(s: &mut App) -> bool {
 /// `ref.bib` the project didn't have) added; the rows, sort, tree and tags made again. What's
 /// selected and the scroll stay: rows are keyed by their folder.
 pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
+    let Some(d) = &s.library.data else { return };
+    let read = read_items(&d.lib.project, dirs);
+    apply_read(s, read);
+}
+
+/// An item folder read again: its item and row, or `None` when it isn't one (any more).
+pub(super) type ReadItem = (PathBuf, Option<(Item, Listing)>);
+
+/// Read item folders of the project `p` from disk: on any thread (the watcher's reads run on
+/// one), the table taking them with [`apply_read`].
+pub(super) fn read_items(p: &Project, dirs: &[PathBuf]) -> Vec<ReadItem> {
+    dirs.iter()
+        .map(|dir| {
+            let item = dir.join(reader_library::item::BIB_FILE).is_file().then(|| place(p, dir)).flatten().map(|(refs, collection)| {
+                let item = Item::load(dir, &refs, collection);
+                let row = listing::listing(&item);
+                (item, row)
+            });
+            (dir.clone(), item)
+        })
+        .collect()
+}
+
+/// Items read again ([`read_items`]) into the table: changed in place, gone, or new.
+pub(super) fn apply_read(s: &mut App, read: Vec<ReadItem>) {
     let st = &mut s.library;
     let Some(d) = &mut st.data else { return };
     st.data_rev += 1;
     let mut moved = false;
-    for dir in dirs {
-        match d.lib.items.iter().position(|it| &it.dir == dir) {
-            Some(i) => {
-                if d.lib.reload_item(dir) {
-                    d.rows[i] = listing::listing(&d.lib.items[i]);
-                } else {
-                    d.rows.remove(i);
-                    d.ids.remove(i);
-                    moved = true;
-                }
+    for (dir, item) in read {
+        match (d.lib.items.iter().position(|it| it.dir == dir), item) {
+            (Some(i), Some((item, row))) => {
+                d.lib.items[i] = item;
+                d.rows[i] = row;
             }
-            None => {
-                if !dir.join(reader_library::item::BIB_FILE).is_file() {
-                    continue;
-                }
-                let Some((refs, collection)) = place(&d.lib.project, dir) else { continue };
-                let item = Item::load(dir, &refs, collection.clone());
-                if !collection.is_empty() && !d.lib.collections.contains(&collection) {
-                    d.lib.collections.push(collection);
+            (Some(i), None) => {
+                d.lib.items.remove(i);
+                d.rows.remove(i);
+                d.ids.remove(i);
+                moved = true;
+            }
+            (None, Some((item, row))) => {
+                if !item.collection.is_empty() && !d.lib.collections.contains(&item.collection) {
+                    d.lib.collections.push(item.collection.clone());
                     d.lib.collections.sort();
                 }
-                d.rows.push(listing::listing(&item));
+                d.rows.push(row);
                 d.ids.push(item.rel_dir());
                 d.lib.items.push(item);
                 moved = true;
             }
+            (None, None) => {}
         }
     }
     if moved {

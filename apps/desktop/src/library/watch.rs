@@ -4,8 +4,8 @@
 //!
 //! Changes are gathered on the watcher's thread and handled once they have been quiet for
 //! [`QUIET`]: a burst is one pass, not one per file. Each changed path is taken to its item's
-//! folder; a few items are read again in place on the UI thread (each is five small files), and
-//! anything bigger (more than [`IN_PLACE`] items, a collection made or removed, or the system
+//! folder; a few items are read again on a thread (each is five small files; 300 of them took
+//! about 50 ms, a stall when it was the UI thread's) and changed in place, and anything bigger (more than [`IN_PLACE`] items, a collection made or removed, or the system
 //! losing count) is one rescan on a thread, swapped in with the selection, the scroll and any
 //! field being edited kept.
 //!
@@ -41,6 +41,20 @@ pub struct Watch {
     dirs: Vec<PathBuf>,
     /// Item folders the app itself just renamed or trashed, and when.
     own: Vec<(PathBuf, Instant)>,
+    /// Items being read again on a thread.
+    reading: Option<Reading>,
+}
+
+struct Reading {
+    rx: std::sync::mpsc::Receiver<Vec<super::ReadItem>>,
+    /// The items' revision when the read began: changed since (the app wrote, a rescan landed),
+    /// what was read may be older than the table, so those folders are read again instead.
+    rev: u64,
+    dirs: Vec<PathBuf>,
+    /// For `READER_TRACE`: changes, when the first came, when reading began.
+    changes: usize,
+    first: Option<Instant>,
+    began: Instant,
 }
 
 /// How long a folder the app moved is still taken as its own when the watcher reports it: the
@@ -120,6 +134,7 @@ pub fn stop(s: &mut App) {
     w.starting = None;
     w.dirs.clear();
     w.own.clear();
+    w.reading = None;
     w.changes.lock().unwrap_or_else(|e| e.into_inner()).generation += 1;
 }
 
@@ -140,42 +155,65 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
             Err(_) => {}
         }
     }
+    let mut read = false;
+    if let Some(r) = &w.reading
+        && let Ok(items) = r.rx.try_recv()
+    {
+        let r = w.reading.take().expect("just matched");
+        if s.library.data_rev == r.rev {
+            super::apply_read(s, items);
+            if s.library.trace {
+                let since = r.first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
+                eprintln!("trace: library: {} changes on disk, {} items read again in {:.2} ms on a thread, {since:.1} ms after the first change", r.changes, r.dirs.len(), r.began.elapsed().as_secs_f64() * 1000.0);
+            }
+        } else {
+            let mut c = s.library.watch.changes.lock().unwrap_or_else(|e| e.into_inner());
+            c.paths.extend(r.dirs);
+            // Handled below, now: they were quiet already.
+            c.last.get_or_insert(Instant::now().checked_sub(QUIET).unwrap_or_else(Instant::now));
+            c.first = c.first.or(r.first);
+        }
+        read = true;
+    }
+    let w = &mut s.library.watch;
     let (paths, all, first) = {
         let mut c = w.changes.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(last) = c.last else { return false };
+        let Some(last) = c.last else { return read };
         let since = last.elapsed();
         if since < QUIET {
             tx.wake_after(QUIET - since);
-            return false;
+            return read;
         }
         c.last = None;
         (std::mem::take(&mut c.paths), std::mem::take(&mut c.all), c.first.take())
     };
-    // A rescan already on its way reads everything: these go after it.
-    if s.library.rescanning() {
+    // A rescan already on its way reads everything, and a read on its way may be older than
+    // these: they go after it.
+    if s.library.rescanning() || s.library.watch.reading.is_some() {
         let mut c = s.library.watch.changes.lock().unwrap_or_else(|e| e.into_inner());
         c.paths.extend(paths);
         c.all |= all;
         c.last = Some(Instant::now());
         c.first = first;
         tx.wake_after(QUIET);
-        return false;
+        return read;
     }
-    let t0 = rune::time::now();
-    let Some(d) = &s.library.data else { return false };
+    let Some(d) = &s.library.data else { return read };
     let w = &mut s.library.watch;
     w.own.retain(|(_, at)| at.elapsed() < OWN);
     match affected(d, &w.dirs, &w.own, &paths) {
         Some(dirs) if !all && dirs.len() <= IN_PLACE => {
             if dirs.is_empty() {
-                return false;
+                return read;
             }
-            let n = dirs.len();
-            super::reload_items(s, &dirs);
-            if s.library.trace {
-                let since = first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
-                eprintln!("trace: library: {} changes on disk, {n} items read again in {:.2} ms, {since:.1} ms after the first change", paths.len(), t0.elapsed().as_secs_f64() * 1000.0);
-            }
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (project, todo) = (d.lib.project.clone(), dirs.clone());
+            let _ = crate::background::spawn("library-reread", move || {
+                let _ = tx.send(super::read_items(&project, &todo));
+                super::wake();
+            });
+            s.library.watch.reading = Some(Reading { rx, rev: s.library.data_rev, dirs, changes: paths.len(), first, began: Instant::now() });
+            return read;
         }
         _ => {
             if s.library.trace {
