@@ -1,0 +1,119 @@
+//! The projects the app knows (the registry, spec 2 and 8): reading it, switching between them,
+//! the switcher's menu, and choosing a folder to add as a project.
+
+use super::{Failed, Load, State, export, ingest, save_prefs, show, trash, watch};
+use crate::app::App;
+use reader_library::registry::{KnownProject, Registry};
+use rune::Tx;
+use std::path::{Path, PathBuf};
+
+pub(super) fn registry_path() -> Option<PathBuf> {
+    reader_library::dirs::app_config_dir(crate::brand::BUNDLE_ID).map(|d| d.join("projects.toml"))
+}
+
+impl State {
+    /// The registry again: the projects, global first.
+    pub(super) fn read_registry(&mut self) {
+        let reg = registry_path().map(|p| Registry::load(&p));
+        let (mut projects, global) = match reg {
+            Some(Ok(r)) => (r.projects(), r.global()),
+            Some(Err(e)) => {
+                tracing::warn!("the project registry doesn't read: {e}");
+                (Vec::new(), None)
+            }
+            None => (Vec::new(), None),
+        };
+        if let Some(g) = &global {
+            if let Some(i) = projects.iter().position(|p| &p.path == g) {
+                let p = projects.remove(i);
+                projects.insert(0, p);
+            } else {
+                projects.insert(0, KnownProject { path: g.clone(), name: None });
+            }
+        }
+        (self.projects, self.global) = (projects, global);
+    }
+}
+
+/// The project at `path` becomes the current one.
+pub fn switch(s: &mut App, path: PathBuf) {
+    if s.library.current.as_ref() == Some(&path) && !matches!(s.library.load, Load::Failed { .. } | Load::Missing(_)) {
+        return;
+    }
+    // What was put in the trash goes now; what was waiting to be added stays out of the new one.
+    trash::flush(s);
+    ingest::cancel(s);
+    watch::stop(s);
+    s.library.open(path);
+    save_prefs(s);
+}
+
+/// The project switcher's menu: the projects, then adding one.
+pub fn project_menu(s: &mut App, _tx: &mut Tx) {
+    use crate::own_menu::{At, Item as MenuItem, Rows};
+    let st = &s.library;
+    let mut rows = Rows::new();
+    for (i, p) in st.projects.iter().enumerate() {
+        let name = project_name(p);
+        let mut it = MenuItem::new(format!("p{i}"), name).checked(st.current.as_ref() == Some(&p.path));
+        if st.global.as_ref() == Some(&p.path) {
+            it = it.description(reader_i18n::t::library_global_project());
+        }
+        rows = rows.item(it);
+    }
+    let rows = rows.group().item(MenuItem::new("add", reader_i18n::t::library_add_project()).icon(&rune_theme_opencode::icons::FOLDER_ADD_LEFT)).item_if(st.data.is_some(), MenuItem::new("export", reader_i18n::t::library_export_bib())).done();
+    let paths: Vec<PathBuf> = st.projects.iter().map(|p| p.path.clone()).collect();
+    crate::own_menu::open(s, reader_i18n::t::library_switch_project(), rows, At::Under("library-projects".into()), move |s, picked, tx| {
+        if picked == "add" {
+            choose_folder(s, tx, false);
+        } else if picked == "export" {
+            export::start(s, tx);
+        } else if let Some(p) = picked.strip_prefix('p').and_then(|n| n.parse::<usize>().ok()).and_then(|i| paths.get(i)) {
+            switch(s, p.clone());
+        }
+    });
+}
+
+/// How the switcher names a project: the registry's name, the marker's, else the folder's.
+pub fn project_name(p: &KnownProject) -> String {
+    p.name.clone().unwrap_or_else(|| p.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.path.display().to_string()))
+}
+
+/// The switcher's command: its menu, under the switcher.
+pub fn switch_project(s: &mut App, tx: &mut Tx) {
+    show(s);
+    project_menu(s, tx);
+}
+
+/// Choose a folder: a project already (its marker there) is added; any other folder becomes one
+/// (`lib init`'s plan). The first project, or `global`, becomes the global one.
+pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
+    let options = rune::FileDialogOptions { title: reader_i18n::t::library_choose_folder_title().into(), ..Default::default() };
+    tx.open_folder(options, move |s: &mut App, result, _tx| {
+        let Ok(Some(dir)) = result else { return };
+        if let Err(e) = use_folder(&dir, global) {
+            s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(e.to_string()), shown: false });
+            return;
+        }
+        s.library.read_registry();
+        let dir = std::path::absolute(&dir).unwrap_or(dir);
+        switch(s, dir);
+    });
+}
+
+/// Take `dir` as a project, making one there unless it is one, and add it to the registry: as
+/// the global project when asked, or when it's the first.
+pub(crate) fn use_folder(dir: &Path, global: bool) -> reader_library::Result<()> {
+    let marker = crate::brand::PROJECT_FILE;
+    if !dir.join(marker).is_file() {
+        reader_library::project::plan_init(dir, marker, &reader_library::project::InitOptions::default())?.apply()?;
+    }
+    let path = registry_path().ok_or_else(|| reader_library::Error::new("io", "no config folder"))?;
+    let mut reg = Registry::load(&path)?;
+    if global || reg.global().is_none() {
+        reg.set_global(dir)?;
+    } else {
+        reg.add(dir, None)?;
+    }
+    reg.save()
+}

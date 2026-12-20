@@ -17,23 +17,28 @@ pub mod annotations;
 mod complete;
 mod detail;
 mod export;
+mod fields;
 pub mod first_run;
 pub mod ingest;
 mod menu;
 mod notice;
 mod platform;
 mod prefs;
+mod projects;
 pub mod remember;
 mod sidebar;
 mod trash;
 pub mod view;
 mod watch;
 
+pub use fields::{commit_field, commit_key, commit_tag, remove_tag};
 pub use first_run::user_name;
+pub(crate) use projects::use_folder;
+pub use projects::{choose_folder, project_menu, project_name, switch, switch_project};
 
 use crate::app::App;
 use reader_library::listing::{self, CollectionNode, Column, Listing};
-use reader_library::registry::{KnownProject, Registry};
+use reader_library::registry::KnownProject;
 use reader_library::search::Filter;
 use reader_library::{Item, Library, Project};
 use rune::{TextEdit, Tx, Waker};
@@ -230,10 +235,6 @@ pub(crate) fn wake() {
     }
 }
 
-fn registry_path() -> Option<PathBuf> {
-    reader_library::dirs::app_config_dir(crate::brand::BUNDLE_ID).map(|d| d.join("projects.toml"))
-}
-
 impl Default for State {
     fn default() -> State {
         State::new()
@@ -291,28 +292,6 @@ impl State {
             s.open(path);
         }
         s
-    }
-
-    /// The registry again: the projects, global first.
-    fn read_registry(&mut self) {
-        let reg = registry_path().map(|p| Registry::load(&p));
-        let (mut projects, global) = match reg {
-            Some(Ok(r)) => (r.projects(), r.global()),
-            Some(Err(e)) => {
-                tracing::warn!("the project registry doesn't read: {e}");
-                (Vec::new(), None)
-            }
-            None => (Vec::new(), None),
-        };
-        if let Some(g) = &global {
-            if let Some(i) = projects.iter().position(|p| &p.path == g) {
-                let p = projects.remove(i);
-                projects.insert(0, p);
-            } else {
-                projects.insert(0, KnownProject { path: g.clone(), name: None });
-            }
-        }
-        (self.projects, self.global) = (projects, global);
     }
 
     /// Start reading the project at `path` on a thread; the table empties until it lands.
@@ -570,19 +549,6 @@ fn place(p: &Project, dir: &Path) -> Option<(String, Vec<String>)> {
     Some((refs, parts))
 }
 
-/// The project at `path` becomes the current one.
-pub fn switch(s: &mut App, path: PathBuf) {
-    if s.library.current.as_ref() == Some(&path) && !matches!(s.library.load, Load::Failed { .. } | Load::Missing(_)) {
-        return;
-    }
-    // What was put in the trash goes now; what was waiting to be added stays out of the new one.
-    trash::flush(s);
-    ingest::cancel(s);
-    watch::stop(s);
-    s.library.open(path);
-    save_prefs(s);
-}
-
 /// The table's sort changed (a header click).
 pub fn sort_by(s: &mut App, column: &str, dir: SortDir) {
     let Some(c) = Column::from_id(column) else { return };
@@ -741,180 +707,5 @@ pub fn reveal(s: &mut App, tx: &mut Tx) {
         if let Err(e) = tx.reveal_path(&dir) {
             s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_reveal().to_string(), details: Some(e.to_string()), shown: false });
         }
-    }
-}
-
-/// The project switcher's menu: the projects, then adding one.
-pub fn project_menu(s: &mut App, _tx: &mut Tx) {
-    use crate::own_menu::{At, Item as MenuItem, Rows};
-    let st = &s.library;
-    let mut rows = Rows::new();
-    for (i, p) in st.projects.iter().enumerate() {
-        let name = project_name(p);
-        let mut it = MenuItem::new(format!("p{i}"), name).checked(st.current.as_ref() == Some(&p.path));
-        if st.global.as_ref() == Some(&p.path) {
-            it = it.description(reader_i18n::t::library_global_project());
-        }
-        rows = rows.item(it);
-    }
-    let rows = rows.group().item(MenuItem::new("add", reader_i18n::t::library_add_project()).icon(&rune_theme_opencode::icons::FOLDER_ADD_LEFT)).item_if(st.data.is_some(), MenuItem::new("export", reader_i18n::t::library_export_bib())).done();
-    let paths: Vec<PathBuf> = st.projects.iter().map(|p| p.path.clone()).collect();
-    crate::own_menu::open(s, reader_i18n::t::library_switch_project(), rows, At::Under("library-projects".into()), move |s, picked, tx| {
-        if picked == "add" {
-            choose_folder(s, tx, false);
-        } else if picked == "export" {
-            export::start(s, tx);
-        } else if let Some(p) = picked.strip_prefix('p').and_then(|n| n.parse::<usize>().ok()).and_then(|i| paths.get(i)) {
-            switch(s, p.clone());
-        }
-    });
-}
-
-/// How the switcher names a project: the registry's name, the marker's, else the folder's.
-pub fn project_name(p: &KnownProject) -> String {
-    p.name.clone().unwrap_or_else(|| p.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.path.display().to_string()))
-}
-
-/// The switcher's command: its menu, under the switcher.
-pub fn switch_project(s: &mut App, tx: &mut Tx) {
-    show(s);
-    project_menu(s, tx);
-}
-
-/// Choose a folder: a project already (its marker there) is added; any other folder becomes one
-/// (`lib init`'s plan). The first project, or `global`, becomes the global one.
-pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
-    let options = rune::FileDialogOptions { title: reader_i18n::t::library_choose_folder_title().into(), ..Default::default() };
-    tx.open_folder(options, move |s: &mut App, result, _tx| {
-        let Ok(Some(dir)) = result else { return };
-        if let Err(e) = use_folder(&dir, global) {
-            s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(e.to_string()), shown: false });
-            return;
-        }
-        s.library.read_registry();
-        let dir = std::path::absolute(&dir).unwrap_or(dir);
-        switch(s, dir);
-    });
-}
-
-/// Take `dir` as a project, making one there unless it is one, and add it to the registry: as
-/// the global project when asked, or when it's the first.
-pub(crate) fn use_folder(dir: &Path, global: bool) -> reader_library::Result<()> {
-    let marker = crate::brand::PROJECT_FILE;
-    if !dir.join(marker).is_file() {
-        reader_library::project::plan_init(dir, marker, &reader_library::project::InitOptions::default())?.apply()?;
-    }
-    let path = registry_path().ok_or_else(|| reader_library::Error::new("io", "no config folder"))?;
-    let mut reg = Registry::load(&path)?;
-    if global || reg.global().is_none() {
-        reg.set_global(dir)?;
-    } else {
-        reg.add(dir, None)?;
-    }
-    reg.save()
-}
-
-/// Write one item's field and reload its row; the editor stays open with the text on failure.
-pub fn commit_field(s: &mut App) {
-    let Some(f) = &s.library.field else { return };
-    let Some(d) = &s.library.data else { return };
-    let Some(&i) = d.by_id.get(&f.item) else {
-        s.library.field = None;
-        return;
-    };
-    let dir = d.lib.items[i].dir.clone();
-    match reader_library::edit::set_field(&dir, f.field, &f.edit.text) {
-        Ok(()) => {
-            s.library.field = None;
-            reload_items(s, &[dir]);
-        }
-        Err(e) => {
-            tracing::warn!("couldn't write {}: {e}", dir.display());
-            let words = if e.code == "invalid_argument" { reader_i18n::t::library_braces() } else { reader_i18n::t::library_couldnt_save() };
-            if let Some(f) = &mut s.library.field {
-                f.error = Some(words.to_string());
-            }
-        }
-    }
-}
-
-/// Rename the selected item's citation key to what's typed (`reader_library::rename`), and keep
-/// it selected under its new name; a key that can't be had says why under the field.
-pub fn commit_key(s: &mut App, tx: &mut Tx) {
-    use reader_i18n::t;
-    let Some(f) = &s.library.key_edit else { return };
-    let Some(d) = &s.library.data else { return };
-    let Some(&i) = d.by_id.get(&f.item) else {
-        s.library.key_edit = None;
-        return;
-    };
-    let old = d.lib.items[i].key.clone();
-    let new = f.edit.text.trim().to_string();
-    if new == old {
-        s.library.key_edit = None;
-        tx.focus(TABLE, false);
-        return;
-    }
-    let r = reader_library::rename::plan(&d.lib, &old, &new).and_then(|p| p.apply().map(|()| p));
-    match r {
-        Ok(p) => {
-            s.library.key_edit = None;
-            if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) {
-                remember::renamed(s, &root, &old, &new);
-            }
-            reload_items(s, &[p.from.clone(), p.to.clone()]);
-            let st = &mut s.library;
-            if let Some(id) = st.data.as_ref().and_then(|d| d.lib.items.iter().position(|it| it.dir == p.to).map(|i| d.ids[i].clone())) {
-                st.table.reset_selection();
-                st.table.select(id.clone());
-                st.table.reveal(id, tx);
-            }
-            selected(s);
-            tx.focus(TABLE, false);
-        }
-        Err(e) => {
-            tracing::warn!("couldn't rename {old} to {new}: {e}");
-            let words = match e.code {
-                "invalid_key" => t::library_key_invalid().to_string(),
-                "key_exists" => t::library_key_taken(&new),
-                _ => e.message.clone(),
-            };
-            if let Some(f) = &mut s.library.key_edit {
-                f.error = Some(words);
-            }
-        }
-    }
-}
-
-/// Add the typed tag to the selected item.
-pub fn commit_tag(s: &mut App, tx: &mut Tx) {
-    let Some((edit, _)) = &s.library.tag else { return };
-    let tag = edit.text.trim().to_string();
-    if tag.is_empty() {
-        s.library.tag = None;
-        return;
-    }
-    let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
-    match reader_library::edit::add_tag(&dir, &tag) {
-        Ok(()) => {
-            reload_items(s, &[dir]);
-            // Ready for another.
-            s.library.tag = Some((TextEdit::new(""), None));
-            tx.focus_when_shown(detail::TAG_FIELD, false);
-        }
-        Err(e) => {
-            tracing::warn!("couldn't write {}: {e}", dir.display());
-            if let Some((_, err)) = &mut s.library.tag {
-                *err = Some(reader_i18n::t::library_couldnt_save().to_string());
-            }
-        }
-    }
-}
-
-pub fn remove_tag(s: &mut App, tag: &str) {
-    let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
-    match reader_library::edit::remove_tag(&dir, tag) {
-        Ok(()) => reload_items(s, &[dir]),
-        Err(e) => s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_save().to_string(), details: Some(e.to_string()), shown: false }),
     }
 }

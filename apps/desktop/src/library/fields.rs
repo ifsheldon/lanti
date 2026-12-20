@@ -1,0 +1,111 @@
+//! Editing the selected item in the details pane: a field of its `ref.bib`, its citation key,
+//! its tags. Each writes at once (spec 10: no Save) and reloads the item's row.
+
+use super::{Failed, TABLE, detail, reload_items, remember, selected};
+use crate::app::App;
+use rune::{TextEdit, Tx};
+
+/// Write one item's field and reload its row; the editor stays open with the text on failure.
+pub fn commit_field(s: &mut App) {
+    let Some(f) = &s.library.field else { return };
+    let Some(d) = &s.library.data else { return };
+    let Some(&i) = d.by_id.get(&f.item) else {
+        s.library.field = None;
+        return;
+    };
+    let dir = d.lib.items[i].dir.clone();
+    match reader_library::edit::set_field(&dir, f.field, &f.edit.text) {
+        Ok(()) => {
+            s.library.field = None;
+            reload_items(s, &[dir]);
+        }
+        Err(e) => {
+            tracing::warn!("couldn't write {}: {e}", dir.display());
+            let words = if e.code == "invalid_argument" { reader_i18n::t::library_braces() } else { reader_i18n::t::library_couldnt_save() };
+            if let Some(f) = &mut s.library.field {
+                f.error = Some(words.to_string());
+            }
+        }
+    }
+}
+
+/// Rename the selected item's citation key to what's typed (`reader_library::rename`), and keep
+/// it selected under its new name; a key that can't be had says why under the field.
+pub fn commit_key(s: &mut App, tx: &mut Tx) {
+    use reader_i18n::t;
+    let Some(f) = &s.library.key_edit else { return };
+    let Some(d) = &s.library.data else { return };
+    let Some(&i) = d.by_id.get(&f.item) else {
+        s.library.key_edit = None;
+        return;
+    };
+    let old = d.lib.items[i].key.clone();
+    let new = f.edit.text.trim().to_string();
+    if new == old {
+        s.library.key_edit = None;
+        tx.focus(TABLE, false);
+        return;
+    }
+    let r = reader_library::rename::plan(&d.lib, &old, &new).and_then(|p| p.apply().map(|()| p));
+    match r {
+        Ok(p) => {
+            s.library.key_edit = None;
+            if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) {
+                remember::renamed(s, &root, &old, &new);
+            }
+            reload_items(s, &[p.from.clone(), p.to.clone()]);
+            let st = &mut s.library;
+            if let Some(id) = st.data.as_ref().and_then(|d| d.lib.items.iter().position(|it| it.dir == p.to).map(|i| d.ids[i].clone())) {
+                st.table.reset_selection();
+                st.table.select(id.clone());
+                st.table.reveal(id, tx);
+            }
+            selected(s);
+            tx.focus(TABLE, false);
+        }
+        Err(e) => {
+            tracing::warn!("couldn't rename {old} to {new}: {e}");
+            let words = match e.code {
+                "invalid_key" => t::library_key_invalid().to_string(),
+                "key_exists" => t::library_key_taken(&new),
+                _ => e.message.clone(),
+            };
+            if let Some(f) = &mut s.library.key_edit {
+                f.error = Some(words);
+            }
+        }
+    }
+}
+
+/// Add the typed tag to the selected item.
+pub fn commit_tag(s: &mut App, tx: &mut Tx) {
+    let Some((edit, _)) = &s.library.tag else { return };
+    let tag = edit.text.trim().to_string();
+    if tag.is_empty() {
+        s.library.tag = None;
+        return;
+    }
+    let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
+    match reader_library::edit::add_tag(&dir, &tag) {
+        Ok(()) => {
+            reload_items(s, &[dir]);
+            // Ready for another.
+            s.library.tag = Some((TextEdit::new(""), None));
+            tx.focus_when_shown(detail::TAG_FIELD, false);
+        }
+        Err(e) => {
+            tracing::warn!("couldn't write {}: {e}", dir.display());
+            if let Some((_, err)) = &mut s.library.tag {
+                *err = Some(reader_i18n::t::library_couldnt_save().to_string());
+            }
+        }
+    }
+}
+
+pub fn remove_tag(s: &mut App, tag: &str) {
+    let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
+    match reader_library::edit::remove_tag(&dir, tag) {
+        Ok(()) => reload_items(s, &[dir]),
+        Err(e) => s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_save().to_string(), details: Some(e.to_string()), shown: false }),
+    }
+}
