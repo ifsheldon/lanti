@@ -246,7 +246,14 @@ struct P<'a> {
     s: &'a str,
     b: &'a [u8],
     i: usize,
+    /// How many values `value` is inside, against [`MAX_DEPTH`].
+    depth: usize,
 }
+
+/// How deep values may nest. A record nests three deep (`quads`: a list of lists in an object
+/// in the list); the parser recurses per level, and 5000 levels overflow a scan worker's 2 MB
+/// stack, aborting the process. Deeper is an error.
+const MAX_DEPTH: usize = 64;
 
 impl P<'_> {
     fn err<T>(&self, msg: &str) -> Result<T, String> {
@@ -368,6 +375,16 @@ impl P<'_> {
 
     /// Any value; comments inside it are dropped.
     fn value(&mut self) -> Result<Json, String> {
+        if self.depth >= MAX_DEPTH {
+            return self.err(&format!("values nest more than {MAX_DEPTH} deep"));
+        }
+        self.depth += 1;
+        let v = self.value_inner();
+        self.depth -= 1;
+        v
+    }
+
+    fn value_inner(&mut self) -> Result<Json, String> {
         let mut drop = Vec::new();
         self.skip(&mut drop)?;
         match self.peek() {
@@ -565,7 +582,7 @@ impl AnnotationFile {
     }
 
     pub fn parse(src: &str) -> Result<Self, String> {
-        P { s: src, b: src.as_bytes(), i: 0 }.file()
+        P { s: src, b: src.as_bytes(), i: 0, depth: 0 }.file()
     }
 
     pub fn get(&self, id: &str) -> Option<&Annotation> {

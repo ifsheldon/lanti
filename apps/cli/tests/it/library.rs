@@ -279,6 +279,9 @@ fn check_reports_each_problem() {
     put(&p, "refs/asset2020", &[("ref.bib", &bib("asset2020", "")), ("metadata.toml", "track = [\"talk-.*\\\\.mp4\"]\n"), ("assets/talk-1.mp4", "v"), ("assets/other.txt", "o")]);
     put(&p, "refs/loose2020", &[("ref.bib", &bib("loose2020", "")), ("loose2020.pdf", "x")]);
     put(&p, "refs/badmeta2020", &[("ref.bib", &bib("badmeta2020", "")), ("metadata.toml", "tags = \"not a list\"\n")]);
+    // Nested past any stack: an error, where it once aborted every command that read it.
+    let deep = format!("{{\"version\": 1, \"annotations\": [{{\"x\": {}{}}}]}}\n", "[".repeat(100_000), "]".repeat(100_000));
+    put(&p, "refs/deep2020", &[("ref.bib", &bib("deep2020", "")), ("annotation.jsonc", &deep)]);
 
     let o = lib_in(&p, &root, &["check", "--json"]);
     assert_eq!(o.status.code(), Some(1), "errors exit 1");
@@ -294,6 +297,7 @@ fn check_reports_each_problem() {
         ("invalid_key", "error", "refs/bad!key"),
         ("unparseable", "error", "refs/badmeta2020/metadata.toml"),
         ("unparseable", "error", "refs/broken/ref.bib"),
+        ("unparseable", "error", "refs/deep2020/annotation.jsonc"),
         ("duplicate_key", "error", "refs/dup2020"),
         ("hash_mismatch", "error", "refs/hash2020/hash2020.pdf"),
         ("attachment_not_locked", "warning", "refs/loose2020/loose2020.pdf"),
@@ -302,7 +306,7 @@ fn check_reports_each_problem() {
     ];
     let want: Vec<(String, String, String)> = want.iter().map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())).collect();
     assert_eq!(got, want, "{doc:#}");
-    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(8), Some(5)));
+    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(9), Some(5)));
     // --no-hash leaves the bytes unread.
     let quick = lib_in(&p, &root, &["check", "--no-hash", "--json"]);
     let quick: serde_json::Value = serde_json::from_slice(&quick.stdout).unwrap();

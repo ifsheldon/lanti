@@ -136,7 +136,7 @@ pub fn clean(s: &str) -> String {
     let c: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
-    clean_group(&c, &mut i, &mut out, false);
+    clean_group(&c, &mut i, &mut out, false, 0);
     let mut collapsed = String::with_capacity(out.len());
     for w in out.split_whitespace() {
         if !collapsed.is_empty() {
@@ -147,13 +147,42 @@ pub fn clean(s: &str) -> String {
     collapsed.nfc().collect()
 }
 
-fn clean_group(c: &[char], i: &mut usize, out: &mut String, nested: bool) {
+/// How deep groups and commands' arguments are cleaned. Each level is a recursion, and a field
+/// of 100 000 braces overflowed the stack (the process aborts); real titles nest a few deep.
+/// Below this the text is kept as written.
+const MAX_DEPTH: usize = 64;
+
+/// Copy the rest of a group (just after its `{`) as written, up to and past its `}`.
+fn raw_rest(c: &[char], i: &mut usize, out: &mut String) {
+    let mut depth = 1usize;
+    while *i < c.len() {
+        let ch = c[*i];
+        *i += 1;
+        match ch {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return;
+                }
+            }
+            _ => {}
+        }
+        out.push(ch);
+    }
+}
+
+fn clean_group(c: &[char], i: &mut usize, out: &mut String, nested: bool, depth: usize) {
+    if nested && depth >= MAX_DEPTH {
+        raw_rest(c, i, out);
+        return;
+    }
     while *i < c.len() {
         let ch = c[*i];
         match ch {
             '{' => {
                 *i += 1;
-                clean_group(c, i, out, true);
+                clean_group(c, i, out, true, depth + 1);
             }
             '}' => {
                 *i += 1;
@@ -163,7 +192,7 @@ fn clean_group(c: &[char], i: &mut usize, out: &mut String, nested: bool) {
             }
             '\\' => {
                 *i += 1;
-                command(c, i, out);
+                command(c, i, out, depth + 1);
             }
             '$' => *i += 1,
             '~' => {
@@ -231,16 +260,16 @@ fn eat_empty_group(c: &[char], i: &mut usize) {
 }
 
 /// A command's argument, cleaned: a group, a command, or one character.
-fn clean_arg(c: &[char], i: &mut usize) -> String {
+fn clean_arg(c: &[char], i: &mut usize, depth: usize) -> String {
     let mut s = String::new();
     match c.get(*i) {
         Some('{') => {
             *i += 1;
-            clean_group(c, i, &mut s, true);
+            clean_group(c, i, &mut s, true, depth + 1);
         }
         Some('\\') => {
             *i += 1;
-            command(c, i, &mut s);
+            command(c, i, &mut s, depth + 1);
         }
         Some(&ch) => {
             s.push(ch);
@@ -291,13 +320,18 @@ fn accented(arg: &str, mark: char) -> String {
     s
 }
 
-fn command(c: &[char], i: &mut usize, out: &mut String) {
+fn command(c: &[char], i: &mut usize, out: &mut String, depth: usize) {
+    if depth >= MAX_DEPTH {
+        // `\'\'\'…` chains a command per level: past the limit the backslash stays as written.
+        out.push('\\');
+        return;
+    }
     let (name, word) = command_name(c, i);
     if let Some(mark) = accent_mark(&name) {
         if word {
             skip_spaces(c, i);
         }
-        let arg = clean_arg(c, i);
+        let arg = clean_arg(c, i, depth);
         out.push_str(&accented(&arg, mark));
         return;
     }
@@ -316,7 +350,7 @@ fn command(c: &[char], i: &mut usize, out: &mut String) {
         "-" | "/" | "@" | "!" | "" => {}
         "href" => {
             raw_arg(c, i);
-            out.push_str(&clean_arg(c, i));
+            out.push_str(&clean_arg(c, i, depth));
         }
         "url" | "path" => out.push_str(&raw_arg(c, i)),
         _ => {
@@ -326,7 +360,7 @@ fn command(c: &[char], i: &mut usize, out: &mut String) {
             } else if c.get(*i) == Some(&'{') {
                 // \emph{x}, \textbf{x}, \mbox{x} and any other command: its text.
                 *i += 1;
-                clean_group(c, i, out, true);
+                clean_group(c, i, out, true, depth + 1);
             }
         }
     }
