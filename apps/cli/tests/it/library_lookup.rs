@@ -143,7 +143,7 @@ fn a_reply_declaring_xml_entities_is_rejected() {
         &format!("<?xml version=\"1.0\"?>\n<!DOCTYPE feed [<!ENTITY a \"{}\">]>\n<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><id>http://arxiv.org/abs/1706.03762v1</id><title>{refs}</title><updated>2017-06-12T17:57:34Z</updated><author><name>Ann Smith</name></author></entry></feed>\n", "Attention is all you need. ".repeat(4)),
     );
     let (r, code) = e.add("arXiv:1706.03762");
-    assert_eq!((r["error"]["code"].as_str(), code), (Some("rejected"), 7), "{r}");
+    assert_eq!((r["error"]["code"].as_str(), code), (Some("rejected"), 8), "{r}");
     assert!(!e.p.join("refs").exists() || std::fs::read_dir(e.p.join("refs")).unwrap().next().is_none());
 }
 
@@ -171,6 +171,6 @@ fn an_arxiv_error_entry_is_not_a_paper() {
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><id>http://arxiv.org/api/errors#incorrect_id_format_for_1706.12345</id><title>Error</title><summary>incorrect id format for 1706.12345</summary><updated>2026-12-20T00:00:00-05:00</updated><author><name>arXiv api core</name></author></entry></feed>\n",
     );
     let (r, code) = e.add("arXiv:1706.12345");
-    assert_eq!((r["error"]["code"].as_str(), code), (Some("rejected"), 7), "{r}");
+    assert_eq!((r["error"]["code"].as_str(), code), (Some("rejected"), 8), "{r}");
     assert!(r["error"]["message"].as_str().unwrap().contains("incorrect id format"), "{r}");
 }
