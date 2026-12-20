@@ -14,8 +14,8 @@
 //!   the last field too, `}` and a newline to close;
 //! - known fields in [`ORDER`], then the rest alphabetically;
 //! - a value is `{...}`: quotes and bare numbers become braces, white space runs become one
-//!   space, accent and letter escapes become UTF-8 (`{\"u}` → `ü`; not in `url`, `doi`, `file`,
-//!   `eprint`); macros (`jan`) and `#` concatenations stay, each literal braced;
+//!   space, accent and letter escapes become UTF-8 (`{\"u}` → `ü`); `url`, `doi`, `file` and
+//!   `eprint` are kept exactly as written; macros (`jan`) and `#` concatenations stay, each literal braced;
 //! - BibLaTeX's `journaltitle`, `location` and a year-only `date` are written as `journal`,
 //!   `address` and `year` when those aren't there already.
 
@@ -460,6 +460,10 @@ fn canonical_value(name: &str, v: &Value) -> String {
     // space there, dropped from a value of one part.
     let single = v.parts.len() == 1;
     let norm = |s: &str| {
+        // An identifier or a path is kept as written, its white space too (`:My  Paper.pdf:PDF`).
+        if verbatim {
+            return s.to_string();
+        }
         let mut c = collapse_ws(s);
         if !single {
             if s.starts_with(|ch: char| ch.is_whitespace()) {
@@ -469,7 +473,7 @@ fn canonical_value(name: &str, v: &Value) -> String {
                 c.push(' ');
             }
         }
-        if verbatim { c } else { latex::unescape(&c) }
+        latex::unescape(&c)
     };
     let parts: Vec<String> = v
         .parts
