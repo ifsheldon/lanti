@@ -336,7 +336,9 @@ fn isbn_valid(isbn: &str) -> bool {
 /// `ZU.toISBN13`.
 pub fn to_isbn13(isbn: &str) -> String {
     let isbn = clean_isbn(isbn, true).unwrap_or_else(|| isbn.to_string());
-    let body = if isbn.len() == 13 { isbn[..12].to_string() } else { format!("978{}", &isbn[..9.min(isbn.len())]) };
+    // Counted in characters: when it doesn't clean, the text is the reply's as it came, and a
+    // byte slice could fall inside a character.
+    let body = if isbn.chars().count() == 13 { isbn.chars().take(12).collect() } else { format!("978{}", isbn.chars().take(9).collect::<String>()) };
     let sum: u32 = body.chars().enumerate().map(|(i, c)| c.to_digit(10).unwrap_or(0) * if i % 2 == 1 { 3 } else { 1 }).sum();
     format!("{body}{}", (10 - sum % 10) % 10)
 }
