@@ -183,7 +183,11 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
                     true
                 }
                 rune::Key::Escape if !s.library.search.text.is_empty() => {
-                    s.library.search = rune::TextEdit::new("");
+                    // Emptied in place: a new `TextEdit` is another model to the runtime, which
+                    // drops the field's focus, and the next Down went nowhere.
+                    let e = &mut s.library.search;
+                    e.set_selection(0, e.text.len());
+                    e.insert("");
                     super::search_changed(s);
                     true
                 }
