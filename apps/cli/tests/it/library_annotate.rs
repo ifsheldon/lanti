@@ -9,8 +9,9 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-/// A PDF of letter-size pages, each with these lines of 12 pt Helvetica from (72, 700) down by 20.
-/// `highlight`: a highlight annotation of the PDF's own on the first page.
+/// A PDF of letter-size pages, each with these lines of 12 pt Helvetica from (72, 700) down by 20,
+/// in WinAnsi (Latin-1 here: `\u{AD}` is a soft hyphen). `highlight`: a highlight annotation of
+/// the PDF's own on the first page.
 fn pdf(path: &Path, pages: &[&[&str]], highlight: bool) {
     let mut doc = Document::with_version("1.7");
     let pages_id = doc.new_object_id();
@@ -18,7 +19,7 @@ fn pdf(path: &Path, pages: &[&[&str]], highlight: bool) {
     let mut kids = Vec::new();
     for (n, lines) in pages.iter().enumerate() {
         let s: String = lines.iter().enumerate().map(|(i, l)| format!("BT /F1 12 Tf 72 {} Td ({l}) Tj ET\n", 700 - 20 * i)).collect();
-        let content = doc.add_object(Stream::new(dictionary! {}, s.into_bytes()));
+        let content = doc.add_object(Stream::new(dictionary! {}, s.chars().map(|c| u8::try_from(c).unwrap()).collect()));
         let mut page = dictionary! { "Type" => "Page", "Parent" => pages_id, "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()], "Contents" => content, "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } } };
         if highlight && n == 0 {
             let hl = doc.add_object(dictionary! {
@@ -220,12 +221,21 @@ fn relocate_moves_a_unique_quote_and_marks_an_ambiguous_one() {
 }
 
 /// A quote the search has nothing to look for in (a soft hyphen alone, which a box over a
-/// line-end hyphen records): `lib relocate` failed for the whole item with "the query is empty".
-/// It is passed over like an annotation without a quote, and the others are still checked.
+/// line-end hyphen recorded): `lib relocate` failed for the whole item with "the query is empty".
+/// It is passed over like an annotation without a quote, and the others are still checked. Such
+/// a quote is no longer written: the mark keeps its place and has no quote. A quote across a
+/// line that ends in a soft hyphen was written `inter\u{AD} national`, which the search reads
+/// as two words, so relocation never found it: it is written as the search reads the page.
 #[test]
 fn relocate_passes_over_a_quote_with_nothing_to_search_for() {
     let (p, root, dir) = item("relocate-unsearchable");
-    json_in(&p, &root, &["annotate", "@k", "--quote", "quick brown"]);
+    pdf(&dir.join("k.pdf"), &[&["Intro line here", "the quick inter\u{AD}", "national brown fox"]], false);
+    // A box over the soft hyphen alone (page space, from the top-left; it spans 146.7-150.7).
+    let v = json_in(&p, &root, &["annotate", "add", "@k", "-p", "1", "--type", "highlight", "--box", "147,103,3,10"]);
+    let a = &v["annotation"];
+    assert!(a.get("quote").is_none() && a.get("before").is_none() && a.get("after").is_none() && a.get("quads").is_some(), "{a}");
+    let v = json_in(&p, &root, &["annotate", "@k", "--quote", "quick international"]);
+    assert_eq!((v["annotation"]["quote"].as_str(), v["annotation"]["after"].as_str()), (Some("quick international"), Some(" brown fox")), "{v}");
     let f = dir.join("annotation.jsonc");
     let soft = "    {\"id\": \"soft\", \"file\": \"k.pdf\", \"page\": 1, \"kind\": \"highlight\", \"quads\": [[72.0, 700.0, 80.0, 700.0, 72.0, 712.0, 80.0, 712.0]], \"quote\": \"\\u00ad\"},\n";
     std::fs::write(&f, std::fs::read_to_string(&f).unwrap().replacen("\"annotations\": [\n", &format!("\"annotations\": [\n{soft}"), 1)).unwrap();

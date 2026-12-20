@@ -8,6 +8,7 @@
 //! must match: a quote names one passage, and "Attention" at a sentence start isn't
 //! "attention" in a heading.
 
+use reader_core::text::is_cjk;
 use reader_core::{CancelToken, Document, FindEvent, FindRequest, Query, SearchOptions, TextPage};
 use lanti_library::annotate::CONTEXT_CHARS;
 
@@ -71,9 +72,40 @@ pub fn find(doc: &Document, quote: &str, pages: Option<Vec<usize>>) -> Result<Ve
 /// side of them, line breaks as spaces (spec 5.1): an annotation's `quote`, `before` and `after`,
 /// whether a command found the passage or a person selected it.
 pub fn context(tp: &TextPage, range: std::ops::Range<usize>) -> (String, String, String) {
-    let flat = |s: String| s.replace('\n', " ");
     let (start, end) = (range.start, range.end.min(tp.chars.len()));
-    (flat(tp.text_range(start..end)), flat(tp.text_range(start.saturating_sub(CONTEXT_CHARS)..start)), flat(tp.text_range(end..(end + CONTEXT_CHARS).min(tp.chars.len()))))
+    (as_searched(&tp.text_range(start..end)), as_searched(&tp.text_range(start.saturating_sub(CONTEXT_CHARS)..start)), as_searched(&tp.text_range(end..(end + CONTEXT_CHARS).min(tp.chars.len()))))
+}
+
+/// Characters the document search passes over (`reader_core::search`'s `expand`): the soft
+/// hyphen, zero-width spaces and joiners, direction marks, the word joiner, the BOM.
+fn invisible(c: char) -> bool {
+    matches!(c, '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{2060}' | '\u{FEFF}')
+}
+
+/// Page text (lines joined by `\n`) as a mark stores it, written the way the document search
+/// reads the page, so that relocation's search for a stored quote finds the passage it came
+/// from: a line ending in a soft hyphen runs on into the next (`inter\u{AD}` / `national` is
+/// `international`; kept as `inter national` it was searched as two words and never found),
+/// two lines of CJK join without a space, any other line break is a space, and the invisible
+/// characters are left out (the search drops them; in the file they only make the quote read
+/// the same and compare different).
+fn as_searched(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut lines = s.split('\n').peekable();
+    while let Some(line) = lines.next() {
+        out.extend(line.chars().filter(|&c| !invisible(c)));
+        let Some(next) = lines.peek() else { break };
+        let soft = line.trim_end().ends_with('\u{00AD}');
+        if soft {
+            out.truncate(out.trim_end().len());
+        }
+        let first = next.chars().find(|c| !c.is_whitespace() && !invisible(*c));
+        let cjk = out.chars().next_back().is_some_and(is_cjk) && first.is_some_and(is_cjk);
+        if !soft && !cjk && !out.is_empty() {
+            out.push(' ');
+        }
+    }
+    out
 }
 
 /// One page's two spaces: page space (the displayed page, origin top-left, y down, as the

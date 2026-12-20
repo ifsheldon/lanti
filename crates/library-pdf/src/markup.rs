@@ -8,7 +8,7 @@
 //! number it has in the attachment, and a document whose pages were deleted, inserted,
 //! duplicated or moved shows it on wherever that page is now ([`PageMap`]).
 
-use crate::quote::{PageSpace, context};
+use crate::quote::{PageSpace, context, searchable};
 use reader_core::TextPage;
 use lanti_library::annotate::{self, COLORS};
 use lanti_library::{Annotation, Json};
@@ -201,7 +201,10 @@ pub fn layer_ops(doc: &EditDoc, list: &[Annotation], file: &str, mark: &dyn Fn(S
 
 /// A new record for a shape on page `page` of the attachment (1-based in the file) in colour
 /// `color`, its place from `space`; `quote` is the text under a mark on text, when there is any.
-/// `id` and `created` are the caller's (the file gives the id when it is added).
+/// `id` and `created` are the caller's (the file gives the id when it is added). A quote the
+/// search has nothing to look for in (a box over a line-end soft hyphen alone) isn't stored,
+/// nor its context: the record is a mark by its place only, which relocation passes over, as it
+/// does ink. The app's marks and `annotate add` both come through here.
 #[expect(clippy::too_many_arguments, reason = "one per field of the record it makes, all from the caller: a struct for them would only rename the call")]
 pub fn record(file: &str, page: usize, shape: &Shape, space: &PageSpace, color: &str, quote: Option<(String, String, String)>, comment: Option<&str>, by: Option<&str>, created: &str) -> Option<Annotation> {
     let mut a = Annotation::default();
@@ -211,7 +214,7 @@ pub fn record(file: &str, page: usize, shape: &Shape, space: &PageSpace, color: 
     a.set("color", Json::Str(color.to_string()));
     let (key, place) = place_of(shape, space)?;
     a.set(key, place);
-    if let Some((q, b, af)) = quote.filter(|(q, _, _)| !q.trim().is_empty()) {
+    if let Some((q, b, af)) = quote.filter(|(q, _, _)| searchable(q)) {
         a.set("quote", Json::Str(q));
         a.set("before", Json::Str(b));
         a.set("after", Json::Str(af));
