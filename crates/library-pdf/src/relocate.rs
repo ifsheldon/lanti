@@ -8,7 +8,6 @@ use crate::quote::{self, QuoteMatch};
 use reader_core::Document;
 use reader_core::search::fold_text;
 use reader_library::annotate::{self, bounds, set_place};
-use reader_library::item::write_annotations;
 use reader_library::{Annotation, AnnotationFile, Error, Json};
 use std::collections::HashMap;
 use std::path::Path;
@@ -155,27 +154,32 @@ pub fn open_attachment(path: &Path, password: Option<&str>) -> Result<Document, 
 /// it is on disk now, and write the annotation file when something changed (unless `dry_run`):
 /// what `lib relocate`, `lib add --new-version replace` and the app run after an attachment
 /// changed. `open` opens an attachment ([`open_attachment`], or the caller's own, which may join
-/// an OCR file's words to scanned pages so annotations on them are found too). An annotation file
-/// that doesn't read is the library's error, and nothing is written.
+/// an OCR file's words to scanned pages so annotations on them are found too). The file is read
+/// and written under the item's annotation lock (`annotate::locked`), so an annotation another
+/// process adds meanwhile is neither lost nor overwritten. An annotation file that doesn't read is
+/// the library's error, and nothing is written.
 pub fn relocate_item(dir: &Path, dry_run: bool, mut open: impl FnMut(&Path) -> Result<Document, Error>) -> Result<ItemRelocation, Error> {
-    let mut file = annotate::read(dir)?;
-    let mut names: Vec<String> = file.annotations.iter().filter_map(|a| a.file().map(str::to_string)).collect();
-    names.sort();
-    names.dedup();
-    let mut out = ItemRelocation::default();
-    for name in names {
-        let path = dir.join(&name);
-        if name.contains(['/', '\\']) || !path.is_file() {
-            out.missing.push(name);
-            continue;
+    let mut run = |file: &mut AnnotationFile| -> Result<ItemRelocation, Error> {
+        let mut names: Vec<String> = file.annotations.iter().filter_map(|a| a.file().map(str::to_string)).collect();
+        names.sort();
+        names.dedup();
+        let mut out = ItemRelocation::default();
+        for name in names {
+            let path = dir.join(&name);
+            if name.contains(['/', '\\']) || !path.is_file() {
+                out.missing.push(name);
+                continue;
+            }
+            let doc = open(&path)?;
+            let rs = relocate(&doc, file, &name).map_err(|e| Error::new("invalid_pdf", e).at(&path))?;
+            out.results.extend(rs.into_iter().map(|r| (name.clone(), r)));
         }
-        let doc = open(&path)?;
-        let rs = relocate(&doc, &mut file, &name).map_err(|e| Error::new("invalid_pdf", e).at(&path))?;
-        out.results.extend(rs.into_iter().map(|r| (name.clone(), r)));
+        out.written = !dry_run && out.results.iter().any(|(_, r)| r.changed);
+        Ok(out)
+    };
+    if dry_run {
+        // Read only: changed in memory and dropped.
+        return run(&mut annotate::read(dir)?);
     }
-    if out.results.iter().any(|(_, r)| r.changed) && !dry_run {
-        write_annotations(dir, &file)?;
-        out.written = true;
-    }
-    Ok(out)
+    annotate::locked(dir, run)
 }
