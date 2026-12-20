@@ -351,7 +351,10 @@ hash = "blake3:…"
 - 做法照搬 Zotero 这几个翻译器的行为，输出和它逐字节一致（拿 27 个标识符对过）：
   - DOI：向 doi.org 要数据，按回来的格式分别读。Crossref 和 mEDRA 给的是 UNIXREF，DataCite 给的是 DataCite JSON，JaLC 只给 CSL JSON，三种都要读。
   - arXiv：查 arXiv 的接口；论文有正式发表的 DOI 时，再查那个 DOI，结果是发表的那一篇。
-  - ISBN：先查美国国会图书馆，查不到再查 K10plus（德国的联合目录）。
+  - ISBN：按 Zotero 的顺序一个个目录查，查到就停。每个目录只查它收的那些 ISBN。
+    - 顺序：世界卫生组织的文献库（只查它自己出版的）、美国国会图书馆、法国国家图书馆、瑞典的 LIBRIS（只查瑞典的）、波兰国家图书馆（只查波兰的）、意大利的 OPAC SBN（只查意大利的）、K10plus（德国的联合目录）。
+    - Zotero 还有两个来源不查：巴西书商协会的（要密钥，还要冒充它自己的网站）、WorldCat（要从给人看的网页里抠出会话令牌）。
+    - 目录记录里的附注不写进条目。从文件导入的 MARC 记录保留附注。
   - 写成 BibTeX 的规则照 Zotero 的 BibTeX 导出。
 - 回复是别人的服务器给的，不当它可信（这几处和 Zotero 不同）：
   - 声明了 XML 实体的回复不读，算回复不能用。
@@ -368,7 +371,7 @@ hash = "blake3:…"
 - 取回的数据里的引用键不用，入库时按第 4.1 节自己生成。
 - arXiv 论文的年月：还没有正式发表的，用第一版的年月（arXiv 号的前四位），不用最新一版的。有正式发表的 DOI 时用发表的年份。
   - 理由：Zotero 的翻译器给的是最新一版的日期，《Attention Is All You Need》（1706.03762）会变成 2023 年。引用键起了以后不自动改，年份错了会一直带着。
-- 各标识符走的来源：DOI 走 doi.org 的内容协商（Crossref、DataCite）；arXiv 走 arXiv 的接口，有正式发表的 DOI 时再补期刊信息；ISBN 先查美国国会图书馆，再查 K10plus。
+- 各标识符走的来源：DOI 走 doi.org 的内容协商（Crossref、DataCite）；arXiv 走 arXiv 的接口，有正式发表的 DOI 时再补期刊信息；ISBN 按上面的顺序查几个图书馆目录。
 
 ### 7.1 入库的途径
 
@@ -376,7 +379,14 @@ hash = "blake3:…"
 
 - 把 PDF 拖进窗口。落在哪个集合，就进哪个集合。
 - 粘贴 DOI、arXiv 号，或它们的网址。
-- 粘贴一段文献记录，或拖进一个文献文件。Zotero 能导入的格式都收，现在有：BibTeX、RIS、EndNote 标签格式（Refer、BibIX）、CSL JSON、MEDLINE（PubMed 的 nbib）、RefWorks 标签格式、Web of Science 标签格式、OVID 标签格式、MAB2。
+- 粘贴一段文献记录，或拖进一个文献文件。Zotero 能导入的 25 种格式都收：
+  - BibTeX、RIS、CSL JSON。
+  - 带标签的文本：EndNote（Refer、BibIX）、MEDLINE（PubMed 的 nbib）、RefWorks、Web of Science、OVID。
+  - XML：EndNote、PubMed、MODS、METS、Crossref、Citavi、Primo、DSpace、OpenURL ContextObject。
+  - 图书馆的目录记录：MARC（二进制）、MARCXML、MAB2。读 MARC21 和 UNIMARC 两种字段编排。
+  - RDF（Zotero 自己导出的 RDF、Dublin Core 等词表）、Bibliontology RDF。
+  - DataCite JSON、OpenAlex JSON。
+  - 浏览器导出的书签文件：每个书签一个网页条目。
 - 命令行的 `lib add`。
 - 把 PDF 拖到一个没有附件的条目上，给它补附件。命令行上是 `lib add <PDF> --to <键>`。条目已经有主附件时拒绝。
 
@@ -413,6 +423,10 @@ hash = "blake3:…"
   - 记录里指向文件的链接不跟着去取，也不下载。
   - 写成 BibTeX 时没有对应字段的信息丢掉：馆藏目录、索书号、访问日期、卷数这几类。
   - 每种格式读哪些字段照 Zotero 的导入方式，它不读的（作者单位、参考文献列表、被引次数这类）我们也不读。
+  - 从 Zotero 导出的 RDF：条目、子笔记、标签都进来；集合不进来，附件只记下链接、不复制文件，独立的笔记略过。
+  - XML 文件里声明了实体的拒绝，不展开；什么都不去取。嵌套再深也不会让程序崩溃。
+    - 理由：一个很小的文件靠实体可以展开成几个 GB。
+  - 二进制 MARC 只读 UTF-8 的记录。用老的 MARC-8 编码的那条记录拒绝，并说明原因。
   - 解析和统一的条目格式在单独的 crate `lanti-ref-formats` 里，不依赖文献库，别的程序可以直接用。
 - arXiv：
   - 给了 arXiv 号就下载 PDF。锁文件里的网址带上版本号（`…/pdf/2010.11929v2`），之后取回的是同一份字节。
@@ -899,7 +913,7 @@ Linux（glibc）下应用和命令行启动时把 malloc 的 mmap 阈值固定�
 |---|---|
 | 库的命令 | `cargo test`。每个测试建一个临时项目，跑真的命令行，再查盘上的文件和 JSON 输出。 |
 | 联网 | 测试里不联网。识别服务、取书目信息、下载文件这三样都走接口；测试用一个假实现，它读本地目录里预存的回复，由环境变量选中。 |
-| 取书目信息 | 命令行的 `lib add`，HTTP 回复是录下来的，不联网：Crossref 的 DOI、DataCite 的 DOI、arXiv 预印本、有发表 DOI 的 arXiv 论文、ISBN、不存在的 DOI。 |
+| 取书目信息 | 命令行的 `lib add`，HTTP 回复是录下来的，不联网：Crossref 的 DOI、DataCite 的 DOI、arXiv 预印本、有发表 DOI 的 arXiv 论文、ISBN、前面的目录查不到而后面的目录查到的 ISBN、不存在的 DOI。 |
 | 界面 | 无窗口截图和无屏幕的 Wayland 会话（13.2）。每个界面功能做完跑一遍，看截图。不进 `cargo test`。 |
 | 速度 | 5000 个条目的测试项目由仓库之外的脚本生成；量出来的数字写进提交说明。 |
 | 上游已有的测试 | 保持通过。 |
@@ -907,7 +921,7 @@ Linux（glibc）下应用和命令行启动时把 malloc 的 mmap 阈值固定�
 库的命令要覆盖的情况：
 
 - `lib init`：建出 `lanti.toml` 和 `refs/`；`.gitignore` 的选项。
-- `lib add`：PDF、DOI、arXiv 号、`.bib`、RIS、EndNote 标签格式、CSL JSON 各一种；认不出时用文件名起键；四种重复各一个；“可能重复”只提示。
+- `lib add`：PDF、DOI、arXiv 号、`.bib` 各一种；别的文献格式每种一条小记录，按组放在几个测试里；一个嵌套极深的 XML 不会让程序崩溃（安全问题的守卫）；认不出时用文件名起键；四种重复各一个；“可能重复”只提示。
 - `lib list`、`lib show`、`lib search`：筛选和输出的字段。
 - `lib rename`：文件夹、以引用键命名的文件、BibTeX 的键一起变；撞名时报错且什么都不改。
 - `lib fetch`：缺的附件取回并校验；哈希不符时报错。
