@@ -71,6 +71,7 @@
 
 pub mod annotation_list;
 pub mod annotations;
+pub mod clip;
 pub mod collections;
 mod complete;
 mod detail;
@@ -252,6 +253,8 @@ pub struct State {
     /// Files being dragged over the library, and which of its columns the pointer is over: the
     /// layer that says where they'd go (`drop_layer`). `None` with no drag, which costs nothing.
     pub drag: Option<drop_layer::Drag>,
+    /// What Copy or Cut took, and a paste under way.
+    pub clip: clip::Clip,
     /// A collection's name being typed, and the sidebar collection that has the keyboard.
     pub collections: collections::Collections,
     /// An item to select once its project has been read: one a drop added while the project
@@ -378,6 +381,7 @@ impl State {
             drop_at: None,
             drop_named: None,
             drag: None,
+            clip: clip::Clip::default(),
             collections: collections::Collections::default(),
             reveal_after: None,
             rx: None,
@@ -582,7 +586,7 @@ pub fn step_tab(s: &mut App, forward: bool) -> bool {
 
 /// A scan is under way (for `--settle`, which waits for the table to fill).
 pub fn loading(s: &App) -> bool {
-    s.library.rx.is_some()
+    s.library.rx.is_some() || s.library.clip.busy()
 }
 
 /// The scan landing, the watcher's changes, ingest's results and Undo's time: once a frame.
@@ -598,6 +602,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= watch::poll(s, tx);
     changed |= ingest::poll(s, tx);
     changed |= trash::poll(s, tx);
+    changed |= clip::poll(s);
     changed |= notice::poll(s, tx);
     changed
 }

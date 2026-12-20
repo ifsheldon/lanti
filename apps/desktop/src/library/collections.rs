@@ -7,6 +7,7 @@ use super::{Pick, State};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::collection::{self, NameProblem};
+use lanti_library::transfer::Mode;
 use reader_i18n::t;
 use rune::{TextEdit, Tx};
 use rune_theme_opencode::icons as ic;
@@ -27,7 +28,7 @@ pub struct Naming {
 #[derive(Default)]
 pub struct Collections {
     pub naming: Option<Naming>,
-    /// The collection whose sidebar row has the keyboard: Delete acts on it.
+    /// The collection whose sidebar row has the keyboard: Cut, Copy and Delete act on it.
     pub focused: Option<String>,
     /// What the field edits once it's closed, for a keystroke already on its way.
     scratch: TextEdit,
@@ -170,12 +171,16 @@ pub fn commit(s: &mut App, tx: &mut Tx) {
     tx.focus_when_shown(format!("lib-c-{new_path}"), false);
 }
 
-/// The menu of the sidebar's collection `path`: New collection inside it, Rename, then Move to
-/// Trash last in the danger colour.
+/// The menu of the sidebar's collection `path`: New collection inside it, Rename, Cut, Copy,
+/// Paste into it, then Move to Trash last in the danger colour.
 pub fn menu(s: &mut App, path: &str, at: At) {
     let rows = Rows::new()
         .item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER))
         .item(MenuItem::new("rename", t::library_rename_collection()))
+        .group()
+        .item(MenuItem::new("cut", t::cut()))
+        .item(MenuItem::new("copy", t::copy()).icon(&ic::COPY))
+        .item_if(super::clip::can_paste(s), MenuItem::new("paste", t::paste()))
         .group()
         .item(MenuItem::new("trash", t::library_move_to_trash()).icon(&ic::TRASH).danger())
         .done();
@@ -183,18 +188,27 @@ pub fn menu(s: &mut App, path: &str, at: At) {
     crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {
         "new" => start_new(s, tx, path.clone()),
         "rename" => start_rename(s, tx, path.clone()),
+        "cut" => super::clip::take_collection(s, tx, Mode::Move, path.clone()),
+        "copy" => super::clip::take_collection(s, tx, Mode::Copy, path.clone()),
+        "paste" => {
+            super::pick(s, Pick::Collection(path.clone()));
+            tx.request_paste();
+        }
         "trash" => super::trash::delete_collection(s, &path, tx),
         _ => {}
     });
 }
 
-/// The menu of All items and the Collections heading: New collection at the top level.
+/// The menu of All items and the Collections heading: New collection at the top level, Paste there.
 pub fn top_menu(s: &mut App, at: At) {
-    let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).done();
-    crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| {
-        if picked == "new" {
-            start_new(s, tx, String::new());
+    let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(super::clip::can_paste(s), MenuItem::new("paste", t::paste())).done();
+    crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {
+        "new" => start_new(s, tx, String::new()),
+        "paste" => {
+            super::pick(s, Pick::All);
+            tx.request_paste();
         }
+        _ => {}
     });
 }
 

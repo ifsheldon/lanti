@@ -355,9 +355,10 @@ pub fn requests_in(text: &str) -> Result<Vec<Request>, String> {
 }
 
 /// Paste with no text field focused, while the library shows: files copied (PDFs, `.bib`), else
-/// the text. What can't be added says so in an error pill.
+/// the text. What can't be added says so in an error pill. What the library's own Copy or Cut
+/// put there is pasted as items instead (`clip::paste`).
 pub fn paste(s: &mut App, content: &rune::ClipboardContent, _tx: &mut Tx) {
-    if !super::can_add(s) || s.settings.open {
+    if !super::can_add(s) || s.settings.open || super::clip::paste(s, content) {
         return;
     }
     let files: Vec<PathBuf> = content.files().to_vec();

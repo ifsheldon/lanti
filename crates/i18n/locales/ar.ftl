@@ -3620,3 +3620,28 @@ library-moved-collection-to-trash = { $count ->
     [one] نُقلت { $name } والعنصر الذي فيها إلى سلة المهملات.
    *[other] نُقلت { $name } و{ $count } عناصر فيها إلى سلة المهملات.
 }
+library-cut-items = { $count ->
+    [one] قُصّ عنصر واحد. الصقه في مجموعة أو مشروع آخر.
+   *[other] قُصّت { $count } عناصر. الصقها في مجموعة أو مشروع آخر.
+}
+library-copied-items = { $count ->
+    [one] نُسخ عنصر واحد مع BibTeX الخاص به.
+   *[other] نُسخت { $count } عناصر مع BibTeX الخاص بها.
+}
+library-cut-collection = قُصّت { $name }. الصقها في مجموعة أو مشروع آخر.
+library-copied-collection = نُسخت { $name }.
+library-pasted-moved = { $count ->
+    [one] نُقل عنصر واحد إلى { $place }.
+   *[other] نُقلت { $count } عناصر إلى { $place }.
+}
+library-pasted-copied = { $count ->
+    [one] نُسخ عنصر واحد إلى { $place }.
+   *[other] نُسخت { $count } عناصر إلى { $place }.
+}
+library-paste-within = يكون العنصر في مجموعة واحدة فقط. استخدم القص لنقله.
+library-paste-into-itself = لا يمكن وضع مجموعة داخل نفسها
+library-couldnt-paste-here = تعذّر اللصق هنا
+library-couldnt-paste = { $count ->
+    [one] تعذّر لصق عنصر واحد
+   *[other] تعذّر لصق { $count } عناصر
+}

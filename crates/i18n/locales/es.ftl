@@ -3290,3 +3290,28 @@ library-moved-collection-to-trash = { $count ->
     [one] { $name } y el { $count } elemento que contiene se trasladaron a la papelera.
    *[other] { $name } y los { $count } elementos que contiene se trasladaron a la papelera.
 }
+library-cut-items = { $count ->
+    [one] Se cortó { $count } elemento. Pégalo en una colección o en otro proyecto.
+   *[other] Se cortaron { $count } elementos. Pégalos en una colección o en otro proyecto.
+}
+library-copied-items = { $count ->
+    [one] Se copió { $count } elemento y su BibTeX.
+   *[other] Se copiaron { $count } elementos y su BibTeX.
+}
+library-cut-collection = Se cortó { $name }. Pégala en una colección o en otro proyecto.
+library-copied-collection = Se copió { $name }.
+library-pasted-moved = { $count ->
+    [one] Se movió { $count } elemento a { $place }.
+   *[other] Se movieron { $count } elementos a { $place }.
+}
+library-pasted-copied = { $count ->
+    [one] Se copió { $count } elemento a { $place }.
+   *[other] Se copiaron { $count } elementos a { $place }.
+}
+library-paste-within = Un elemento está en una sola colección. Usa Cortar para moverlo.
+library-paste-into-itself = Una colección no puede ir dentro de sí misma
+library-couldnt-paste-here = No se pudo pegar aquí
+library-couldnt-paste = { $count ->
+    [one] No se pudo pegar { $count } elemento
+   *[other] No se pudieron pegar { $count } elementos
+}

@@ -521,6 +521,8 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
         let target = s.library.drop_at.as_deref() == Some(id.as_str()) && drop_layer::attaches(s, &d.lib.items[ix]);
         let picked = s.library.table.is_selected(&id);
         let e = if target { e.fill(sel).raise() } else if picked { e.fill(sel) } else { e.hover(hover) };
+        // Cut and waiting to be pasted: dimmed (`clip`).
+        let e = if super::clip::dims(s, &d.lib.items[ix].dir) { e.opacity(0.45) } else { e };
         let (menu_id, named_id, drop_id) = (id.clone(), id.clone(), id);
         e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open(s, &menu_id, p.into()))
             .on_drop_files(move |s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {

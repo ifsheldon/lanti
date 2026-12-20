@@ -3381,3 +3381,28 @@ library-moved-collection-to-trash = { $count ->
     [one] { $name } et l’élément qu’elle contient ont été placés dans la corbeille.
    *[other] { $name } et les { $count } éléments qu’elle contient ont été placés dans la corbeille.
 }
+library-cut-items = { $count ->
+    [one] { $count } élément coupé. Collez-le dans une collection ou un autre projet.
+   *[other] { $count } éléments coupés. Collez-les dans une collection ou un autre projet.
+}
+library-copied-items = { $count ->
+    [one] { $count } élément copié, avec son BibTeX.
+   *[other] { $count } éléments copiés, avec leur BibTeX.
+}
+library-cut-collection = { $name } coupée. Collez-la dans une collection ou un autre projet.
+library-copied-collection = { $name } copiée.
+library-pasted-moved = { $count ->
+    [one] { $count } élément déplacé vers { $place }.
+   *[other] { $count } éléments déplacés vers { $place }.
+}
+library-pasted-copied = { $count ->
+    [one] { $count } élément copié dans { $place }.
+   *[other] { $count } éléments copiés dans { $place }.
+}
+library-paste-within = Un élément n’est que dans une collection. Utilisez Couper pour le déplacer.
+library-paste-into-itself = Une collection ne peut pas aller dans elle-même
+library-couldnt-paste-here = Impossible de coller ici
+library-couldnt-paste = { $count ->
+    [one] Impossible de coller { $count } élément
+   *[other] Impossible de coller { $count } éléments
+}

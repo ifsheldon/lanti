@@ -5156,3 +5156,38 @@ library-moved-collection-to-trash = { $count ->
     [one] Moved { $name } and the { $count } item in it to the Trash.
    *[other] Moved { $name } and the { $count } items in it to the Trash.
 }
+# Library view: confirmation pill after Cut on items in the table; they show dimmed until pasted.
+library-cut-items = { $count ->
+    [one] Cut { $count } item. Paste it into a collection or another project.
+   *[other] Cut { $count } items. Paste them into a collection or another project.
+}
+# Library view: confirmation pill after Copy on items in the table; their BibTeX is on the clipboard too.
+library-copied-items = { $count ->
+    [one] Copied { $count } item and its BibTeX.
+   *[other] Copied { $count } items and their BibTeX.
+}
+# Library view: confirmation pill after Cut on a collection in the sidebar. $name is its name.
+library-cut-collection = Cut { $name }. Paste it into a collection or another project.
+# Library view: confirmation pill after Copy on a collection in the sidebar.
+library-copied-collection = Copied { $name }.
+# Library view: confirmation pill after pasting items that were cut. $place is the collection's or the project's name.
+library-pasted-moved = { $count ->
+    [one] Moved { $count } item to { $place }.
+   *[other] Moved { $count } items to { $place }.
+}
+# Library view: confirmation pill after pasting items that were copied.
+library-pasted-copied = { $count ->
+    [one] Copied { $count } item to { $place }.
+   *[other] Copied { $count } items to { $place }.
+}
+# Library view: error pill when items copied are pasted in the project they're in: an item is in one collection only.
+library-paste-within = An item lives in one collection. Use Cut to move it.
+# Library view: error pill when a collection is pasted into itself or a collection inside it.
+library-paste-into-itself = A collection can’t go inside itself
+# Library view: error pill when a paste failed before anything was moved or copied; why is under Details.
+library-couldnt-paste-here = Couldn’t paste here
+# Library view: error pill when some items couldn't be pasted; which and why are under Details.
+library-couldnt-paste = { $count ->
+    [one] Couldn’t paste { $count } item
+   *[other] Couldn’t paste { $count } items
+}

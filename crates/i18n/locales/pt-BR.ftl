@@ -3335,3 +3335,28 @@ library-moved-collection-to-trash = { $count ->
     [one] { $name } e o { $count } item dentro dela foram movidos para o Lixo.
    *[other] { $name } e os { $count } itens dentro dela foram movidos para o Lixo.
 }
+library-cut-items = { $count ->
+    [one] { $count } item recortado. Cole-o em uma coleção ou em outro projeto.
+   *[other] { $count } itens recortados. Cole-os em uma coleção ou em outro projeto.
+}
+library-copied-items = { $count ->
+    [one] { $count } item copiado com seu BibTeX.
+   *[other] { $count } itens copiados com seu BibTeX.
+}
+library-cut-collection = { $name } recortada. Cole-a em uma coleção ou em outro projeto.
+library-copied-collection = { $name } copiada.
+library-pasted-moved = { $count ->
+    [one] { $count } item movido para { $place }.
+   *[other] { $count } itens movidos para { $place }.
+}
+library-pasted-copied = { $count ->
+    [one] { $count } item copiado para { $place }.
+   *[other] { $count } itens copiados para { $place }.
+}
+library-paste-within = Um item fica em uma só coleção. Use Recortar para movê-lo.
+library-paste-into-itself = Uma coleção não pode ficar dentro de si mesma
+library-couldnt-paste-here = Não foi possível colar aqui
+library-couldnt-paste = { $count ->
+    [one] Não foi possível colar { $count } item
+   *[other] Não foi possível colar { $count } itens
+}

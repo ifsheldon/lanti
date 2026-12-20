@@ -3334,3 +3334,28 @@ library-moved-collection-to-trash = { $count ->
     [one] { $name } e il { $count } elemento che contiene spostati nel cestino.
    *[other] { $name } e i { $count } elementi che contiene spostati nel cestino.
 }
+library-cut-items = { $count ->
+    [one] { $count } elemento tagliato. Incollalo in una raccolta o in un altro progetto.
+   *[other] { $count } elementi tagliati. Incollali in una raccolta o in un altro progetto.
+}
+library-copied-items = { $count ->
+    [one] { $count } elemento copiato con il suo BibTeX.
+   *[other] { $count } elementi copiati con il loro BibTeX.
+}
+library-cut-collection = { $name } tagliata. Incollala in una raccolta o in un altro progetto.
+library-copied-collection = { $name } copiata.
+library-pasted-moved = { $count ->
+    [one] { $count } elemento spostato in { $place }.
+   *[other] { $count } elementi spostati in { $place }.
+}
+library-pasted-copied = { $count ->
+    [one] { $count } elemento copiato in { $place }.
+   *[other] { $count } elementi copiati in { $place }.
+}
+library-paste-within = Un elemento sta in una sola raccolta. Usa Taglia per spostarlo.
+library-paste-into-itself = Una raccolta non può stare dentro sé stessa
+library-couldnt-paste-here = Impossibile incollare qui
+library-couldnt-paste = { $count ->
+    [one] Impossibile incollare { $count } elemento
+   *[other] Impossibile incollare { $count } elementi
+}

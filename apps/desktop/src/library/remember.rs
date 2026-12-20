@@ -79,6 +79,8 @@ enum Cmd {
     Fetched(PathBuf, String, String),
     Renamed(PathBuf, String, String),
     Forget(PathBuf, String),
+    /// An item copied or moved into another project: (from, old key, to, new key, moved).
+    Carried(PathBuf, String, PathBuf, String, bool),
     Search(PathBuf, String),
     Searches(PathBuf),
     /// When the store first saw this project; if it never had, now, or the latest `added` in it
@@ -261,6 +263,10 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
             Cmd::Fetched(p, k, bib) => warn("the fetched BibTeX", store.set_fetched(&p, &k, &bib)),
             Cmd::Renamed(p, old, new) => warn("a renamed key", store.rename_item(&p, &old, &new).map(drop)),
             Cmd::Forget(p, k) => warn("a deleted item", store.forget_item(&p, &k).map(drop)),
+            Cmd::Carried(from, old, to, new, moved) => warn(
+                "a copied item's fetched BibTeX",
+                store.item(&from, &old).and_then(|st| st.and_then(|st| st.fetched).map_or(Ok(()), |f| store.set_fetched(&to, &new, &f))).and_then(|()| if moved { store.forget_item(&from, &old).map(drop) } else { Ok(()) }),
+            ),
             Cmd::Search(p, q) => warn("a search", store.record_search(&p, &q)),
             Cmd::Searches(p) => {
                 let list = store.recent_searches(&p).unwrap_or_default();
@@ -686,6 +692,12 @@ pub fn fetched(s: &App, project: &Path, key: &str, bibtex: &str) {
 
 pub fn renamed(s: &App, project: &Path, old: &str, new: &str) {
     s.library.remember.send(Cmd::Renamed(project.to_path_buf(), old.to_string(), new.to_string()));
+}
+
+/// An item was copied or moved into another project (paste): its fetched BibTeX goes with it,
+/// under its key there; a move leaves no row behind.
+pub fn carried(s: &App, from: &Path, old: &str, to: &Path, new: &str, moved: bool) {
+    s.library.remember.send(Cmd::Carried(from.to_path_buf(), old.to_string(), to.to_path_buf(), new.to_string(), moved));
 }
 
 /// An item went to the trash: what was kept of it goes too.

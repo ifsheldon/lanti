@@ -235,6 +235,20 @@ pub fn check_moved(s: &mut App) {
     }
 }
 
+/// Items moved by a paste (`clip`), (from, to) folders: the tabs on their files follow them, in
+/// another project too (`check_moved` looks only among the items of the project shown).
+pub fn follow(s: &mut App, moves: &[(PathBuf, PathBuf)]) {
+    for i in 0..s.tabs.len() {
+        let path = s.tabs[i].path.clone();
+        if path.exists() {
+            continue;
+        }
+        if let Some(to) = moves.iter().find_map(|(from, to)| path.strip_prefix(from).ok().map(|rest| to.join(rest))) {
+            retarget(s, i, to);
+        }
+    }
+}
+
 /// The items in `dirs` went to the trash: the tabs showing their files close.
 pub fn trashed(s: &mut App, dirs: &[PathBuf]) {
     let ids: Vec<u64> = s.tabs.iter().filter(|t| dirs.iter().any(|d| t.path.starts_with(d))).map(|t| t.id).collect();

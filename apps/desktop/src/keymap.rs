@@ -372,6 +372,8 @@ impl Layer {
             // Full screen goes back, then the panel goes back on the page, then the clip stops
             // and its poster and focus come back; nothing of the media's open, Esc goes on.
             Media if crate::media::escape(s, tx) => {}
+            // The library's cut, dropped: its rows no longer dimmed (library/clip.rs).
+            Global if crate::library::clip::has_cut(s) => crate::library::clip::drop_cut(s, tx),
             // With nothing else to close, Esc stops the agent at work (as ⌘. does).
             Global if crate::agents::working(s) => crate::agents::stop(s),
             Recording | ShortcutList | Thumbnails | Outline | Media | Grid | Document | Global => return Esc::Next,

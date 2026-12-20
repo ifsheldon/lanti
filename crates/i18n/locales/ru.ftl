@@ -3478,3 +3478,33 @@ library-moved-collection-to-trash = { $count ->
     [few] { $name } и { $count } записи в ней перемещены в корзину.
    *[other] { $name } и { $count } записей в ней перемещены в корзину.
 }
+library-cut-items = { $count ->
+    [one] Вырезана { $count } запись. Вставьте её в коллекцию или другой проект.
+    [few] Вырезаны { $count } записи. Вставьте их в коллекцию или другой проект.
+   *[other] Вырезано { $count } записей. Вставьте их в коллекцию или другой проект.
+}
+library-copied-items = { $count ->
+    [one] Скопирована { $count } запись вместе с BibTeX.
+    [few] Скопированы { $count } записи вместе с BibTeX.
+   *[other] Скопировано { $count } записей вместе с BibTeX.
+}
+library-cut-collection = Коллекция { $name } вырезана. Вставьте её в коллекцию или другой проект.
+library-copied-collection = Коллекция { $name } скопирована.
+library-pasted-moved = { $count ->
+    [one] { $count } запись перемещена в { $place }.
+    [few] { $count } записи перемещены в { $place }.
+   *[other] { $count } записей перемещено в { $place }.
+}
+library-pasted-copied = { $count ->
+    [one] { $count } запись скопирована в { $place }.
+    [few] { $count } записи скопированы в { $place }.
+   *[other] { $count } записей скопировано в { $place }.
+}
+library-paste-within = Запись лежит только в одной коллекции. Чтобы переместить её, используйте «Вырезать».
+library-paste-into-itself = Коллекцию нельзя поместить в саму себя
+library-couldnt-paste-here = Не удалось вставить сюда
+library-couldnt-paste = { $count ->
+    [one] Не удалось вставить { $count } запись
+    [few] Не удалось вставить { $count } записи
+   *[other] Не удалось вставить { $count } записей
+}

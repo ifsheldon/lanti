@@ -3286,3 +3286,28 @@ library-moved-collection-to-trash = { $count ->
     [one] { $name } und { $count } Eintrag darin wurden in den Papierkorb gelegt.
    *[other] { $name } und { $count } Einträge darin wurden in den Papierkorb gelegt.
 }
+library-cut-items = { $count ->
+    [one] { $count } Eintrag ausgeschnitten. Setze ihn in eine Sammlung oder ein anderes Projekt ein.
+   *[other] { $count } Einträge ausgeschnitten. Setze sie in eine Sammlung oder ein anderes Projekt ein.
+}
+library-copied-items = { $count ->
+    [one] { $count } Eintrag und sein BibTeX kopiert.
+   *[other] { $count } Einträge und ihr BibTeX kopiert.
+}
+library-cut-collection = { $name } ausgeschnitten. Setze sie in eine Sammlung oder ein anderes Projekt ein.
+library-copied-collection = { $name } kopiert.
+library-pasted-moved = { $count ->
+    [one] { $count } Eintrag nach { $place } bewegt.
+   *[other] { $count } Einträge nach { $place } bewegt.
+}
+library-pasted-copied = { $count ->
+    [one] { $count } Eintrag nach { $place } kopiert.
+   *[other] { $count } Einträge nach { $place } kopiert.
+}
+library-paste-within = Ein Eintrag liegt in genau einer Sammlung. Zum Bewegen „Ausschneiden“ verwenden.
+library-paste-into-itself = Eine Sammlung kann nicht in sich selbst liegen
+library-couldnt-paste-here = Einsetzen hier nicht möglich
+library-couldnt-paste = { $count ->
+    [one] { $count } Eintrag konnte nicht eingesetzt werden
+   *[other] { $count } Einträge konnten nicht eingesetzt werden
+}

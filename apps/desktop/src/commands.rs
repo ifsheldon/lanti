@@ -752,6 +752,11 @@ fn table() -> Vec<Command> {
         // Notepad's, Ctrl+Shift+Z as most editors'); macOS keeps ⇧⌘Z alone.
         item("Edit", msg::REDO, per("mod+shift+z", "ctrl+y, ctrl+shift+z", "ctrl+y, ctrl+shift+z"), |s, _| crate::edit::redo(s)).popup_only_().when(crate::edit::can_redo),
         separator("Edit").popup_only_(),
+        // The library's, on its items or the sidebar's collection (library/clip.rs); macOS's Edit
+        // menu has AppKit's own.
+        item("Edit", msg::CUT, same("mod+x"), crate::library::clip::cut).popup_only_().id_("library-cut").when(crate::library::clip::can_take),
+        item("Edit", msg::COPY, same("mod+c"), crate::library::clip::copy).popup_only_().id_("library-copy").when(crate::library::clip::can_take),
+        item("Edit", msg::PASTE, same("mod+v"), crate::library::clip::paste_command).popup_only_().id_("library-paste").when(crate::library::clip::can_paste),
         item("Edit", msg::COPY, same("mod+c"), |s, _| s.copy()).popup_only_().when(copies_pages),
         item("Edit", msg::COPY_AS_MARKDOWN, per("mod+alt+c", "ctrl+shift+c", "ctrl+shift+c"), copy_markdown).after_("copy:").when(|s| copies_pages(s) || crate::reading::copy::selected(s).is_some()).doc(),
         item("Edit", msg::TAKE_SNAPSHOT, per("ctrl+cmd+4", "ctrl+shift+a", "ctrl+shift+a"), |s, _| crate::snapshot::open(s)).after_("copy:").id_("take-snapshot").tool("snapshot", &crate::tools::SNAPSHOT).when(has_document).doc(),

@@ -3257,3 +3257,28 @@ library-moved-collection-to-trash = { $count ->
     [one] { $name } और उसमें का { $count } आइटम ट्रैश में डाले गए।
    *[other] { $name } और उसमें के { $count } आइटम ट्रैश में डाले गए।
 }
+library-cut-items = { $count ->
+    [one] { $count } आइटम काटा गया। इसे किसी संग्रह या दूसरे प्रोजेक्ट में पेस्ट करें।
+   *[other] { $count } आइटम काटे गए। इन्हें किसी संग्रह या दूसरे प्रोजेक्ट में पेस्ट करें।
+}
+library-copied-items = { $count ->
+    [one] { $count } आइटम और उसका BibTeX कॉपी किया गया।
+   *[other] { $count } आइटम और उनका BibTeX कॉपी किया गया।
+}
+library-cut-collection = { $name } काटा गया। इसे किसी संग्रह या दूसरे प्रोजेक्ट में पेस्ट करें।
+library-copied-collection = { $name } कॉपी किया गया।
+library-pasted-moved = { $count ->
+    [one] { $count } आइटम { $place } में ले जाया गया।
+   *[other] { $count } आइटम { $place } में ले जाए गए।
+}
+library-pasted-copied = { $count ->
+    [one] { $count } आइटम { $place } में कॉपी किया गया।
+   *[other] { $count } आइटम { $place } में कॉपी किए गए।
+}
+library-paste-within = एक आइटम एक ही संग्रह में रहता है। उसे ले जाने के लिए काटें का उपयोग करें।
+library-paste-into-itself = संग्रह अपने ही अंदर नहीं जा सकता
+library-couldnt-paste-here = यहाँ पेस्ट नहीं किया जा सका
+library-couldnt-paste = { $count ->
+    [one] { $count } आइटम पेस्ट नहीं किया जा सका
+   *[other] { $count } आइटम पेस्ट नहीं किए जा सके
+}

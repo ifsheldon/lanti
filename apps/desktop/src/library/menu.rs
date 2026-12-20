@@ -1,5 +1,5 @@
-//! A row's menu (a right-click, control-click, or the Menu key on the table): Open, Copy citation
-//! key, Copy BibTeX, Show in folder, Mark as read (or unread), and last, after a separator in the danger colour, Move to
+//! A row's menu (a right-click, control-click, or the Menu key on the table): Open, Cut, Copy
+//! (`clip`), Copy citation key, Copy BibTeX, Show in folder, Mark as read (or unread), and last, after a separator in the danger colour, Move to
 //! Trash (DESIGN.md: destructive items go last). With several rows selected, the right-clicked
 //! one among them, the copies, the reading status and Move to Trash act on them all; Open and
 //! Show in folder, which make sense for one, aren't offered.
@@ -30,6 +30,9 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let rows = Rows::new()
         .item_if(has && !many, MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .group()
+        .item(MenuItem::new("cut", reader_i18n::t::cut()).shortcut_of("library-cut"))
+        .item(MenuItem::new("copy", reader_i18n::t::copy()).shortcut_of("library-copy"))
+        .group()
         .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
         .item(MenuItem::new("bib", t::library_copy_bibtex()))
         .item_if(!many, MenuItem::new("reveal", super::detail::reveal_words()).icon(&ic::FOLDER))
@@ -51,11 +54,16 @@ pub fn open(s: &mut App, id: &str, at: At) {
                     super::open_item(s, i, tx);
                 }
             }
+            "cut" => super::clip::cut_selection(s, tx),
+            "copy" => super::clip::copy_selection(s, tx),
             "key" => super::copy_key(s, tx),
             "bib" => super::copy_bibtex(s, tx),
             "reveal" => super::reveal(s, tx),
             "status" => super::toggle_read(s, tx),
-            "trash" => super::trash::delete_selected(s, tx),
+            "trash" => {
+                let items = super::trash::targets(s);
+                super::trash::delete(s, items, tx);
+            }
             _ => {}
         }
     });
