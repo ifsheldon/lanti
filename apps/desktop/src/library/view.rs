@@ -14,7 +14,7 @@ use crate::tokens;
 use reader_i18n::t;
 use lanti_library::listing::{Attached, Column};
 use rune::{Align, Drag, El, Phase, Tx, col, el, icon, row, text, text_input};
-use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, SortDir, Table, TableColumn, TableStyle};
+use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, SortDir, Table, TableColumn, TableStyle};
 use rune_theme_opencode::icons as ic;
 use std::borrow::Cow;
 
@@ -323,13 +323,10 @@ fn add_popover(s: &App, k: &Kit) -> Option<El> {
         .label(t::library_add())
         .placeholder(t::library_add_placeholder().to_string(), c.text_faint)
         .w_full()
-        .min_h(56.0)
-        .max_h(160.0)
-        .px(8.0)
-        .py(6.0)
-        .radius(k.radius.md)
-        .fill(c.bg_base)
-        .border(1.0, if err.is_some() { c.danger.fg } else { c.border_base })
+        // As tall as the empty field's inside, so a press anywhere in it lands in the text.
+        .min_h(56.0 - 12.0)
+        // A URL or DOI pasted whole has no spaces to wrap at.
+        .wrap_anywhere()
         .color(c.text_base)
         .caret(c.text_base, k.selection())
         .on_edit(|s: &mut App| match &mut s.library.ingest.field {
@@ -364,7 +361,20 @@ fn add_popover(s: &App, k: &Kit) -> Option<El> {
         })
         .build(k)
         .key("library-add-cancel");
-    let mut card = col().key("library-add-card").role("dialog").label(t::library_add()).w(380.0).padding(12.0).gap(8.0).radius(8.0).fill(c.bg_base).child(input);
+    // The text scrolls inside a viewport capped at the field's height (the shell's 160 points less
+    // its padding), as Rune's own text area does: a text input grows with its text, and a
+    // max height on the input itself let a long paste draw past it, over the buttons.
+    let viewport = col().key("library-add-scroll").w_full().shrink().min_h(56.0 - 12.0).max_h(160.0 - 12.0).scroll(rune::ScrollSpec::default()).child(input);
+    let field = col()
+        .key("library-add-field")
+        .w_full()
+        .px(8.0)
+        .py(6.0)
+        .radius(k.radius.md)
+        .fill(c.bg_base)
+        .border(1.0, if err.is_some() { c.danger.fg } else { c.border_base })
+        .child(viewport.scroll_bar(k));
+    let mut card = col().key("library-add-card").role("dialog").label(t::library_add()).w(380.0).padding(12.0).gap(8.0).radius(8.0).fill(c.bg_base).child(field);
     if let Some(e) = err {
         card = card.child(crate::chrome::inline_error("library-add-error", e.clone(), k));
     }
