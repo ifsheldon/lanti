@@ -867,3 +867,19 @@ fn add_rdf_json_and_bookmark_files() {
     assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
     assert_eq!(e.read("refs/fieldnotes/ref.bib"), "@misc{fieldnotes,\n  title = {Field notes \\& more},\n  url = {https://example.org/notes},\n  keywords = {reading},\n  abstract = {Notes from the field.},\n}\n");
 }
+
+/// A security finding: a title nested about 100,000 elements deep overflowed the stack and
+/// aborted the process (the reader walked it by recursion), from a file and from a DOI's answer
+/// alike. It is read now.
+#[test]
+fn deeply_nested_xml_is_read_without_overflowing_the_stack() {
+    let e = env("deep-xml");
+    let depth = 100_000;
+    let xml = format!(
+        "<doi_records><doi_record><crossref><journal><journal_metadata><full_title>J</full_title></journal_metadata><journal_article><titles><title>{}Deep{}</title></titles><publication_date><year>2011</year></publication_date><doi_data><doi>10.1000/deep</doi></doi_data></journal_article></journal></crossref></doi_record></doi_records>",
+        "<i>".repeat(depth),
+        "</i>".repeat(depth)
+    );
+    let (v, code) = add_file(&e, "deep.xml", xml.as_bytes(), &[]);
+    assert_eq!((statuses(&v), code), (vec!["added"], 0), "{}", v["results"][0]["status"]);
+}
