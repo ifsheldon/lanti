@@ -26,10 +26,20 @@ pub struct QuoteMatch {
     pub after: String,
 }
 
+fn query(quote: &str) -> Result<Query, String> {
+    Query::new(quote, SearchOptions { case_sensitive: true, ..Default::default() }).map_err(|e| e.message)
+}
+
+/// Whether `quote` has anything the search can look for. Text of invisible characters alone (a
+/// soft hyphen at a line's end, a zero-width space) has not, though it isn't blank to
+/// `str::trim`: [`find`] refuses it as an empty query.
+pub fn searchable(quote: &str) -> bool {
+    query(quote).is_ok()
+}
+
 /// Every place `quote` matches, in page order: on `pages` (0-based) only, or the whole document.
 pub fn find(doc: &Document, quote: &str, pages: Option<Vec<usize>>) -> Result<Vec<QuoteMatch>, String> {
-    let q = Query::new(quote, SearchOptions { case_sensitive: true, ..Default::default() }).map_err(|e| e.message)?;
-    let mut req = FindRequest::new(q);
+    let mut req = FindRequest::new(query(quote)?);
     req.pages = pages;
     req.max_matches = usize::MAX;
     // A one-shot command: building the index in the background would only cost.

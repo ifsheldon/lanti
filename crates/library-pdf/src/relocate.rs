@@ -75,10 +75,11 @@ fn same_place(a: &Annotation, m: &QuoteMatch) -> bool {
 
 /// Check and re-anchor every annotation in `file` on `attachment` (its file name in the item)
 /// against `doc`, the attachment as it is now. Changes `file` in memory; the caller writes it
-/// (or doesn't, for a dry run). Annotations without a quote (ink, a note placed by hand) aren't
-/// looked at.
+/// (or doesn't, for a dry run). Annotations without a quote (ink, a note placed by hand), or with
+/// one the search has nothing to look for in, aren't looked at.
 pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> Result<Vec<Relocation>, String> {
-    let mut cache: HashMap<String, Vec<QuoteMatch>> = HashMap::new();
+    // Per quote, its matches; `None` for one that can't be searched for.
+    let mut cache: HashMap<String, Option<Vec<QuoteMatch>>> = HashMap::new();
     let mut out = Vec::new();
     for a in &mut file.annotations {
         if a.file() != Some(attachment) {
@@ -86,9 +87,10 @@ pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> 
         }
         let Some(q) = a.get("quote").and_then(Json::as_str).filter(|q| !q.trim().is_empty()).map(str::to_string) else { continue };
         if !cache.contains_key(&q) {
-            cache.insert(q.clone(), quote::find(doc, &q, None)?);
+            let found = if quote::searchable(&q) { Some(quote::find(doc, &q, None)?) } else { None };
+            cache.insert(q.clone(), found);
         }
-        let found = &cache[&q];
+        let Some(found) = &cache[&q] else { continue };
         let page = a.page().unwrap_or(0);
         let id = a.id().unwrap_or("").to_string();
         let was_unlocated = a.unlocated();

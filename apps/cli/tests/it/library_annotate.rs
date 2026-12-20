@@ -219,6 +219,21 @@ fn relocate_moves_a_unique_quote_and_marks_an_ambiguous_one() {
     assert!(String::from_utf8_lossy(&check.stdout).contains("annotation_unlocated"));
 }
 
+/// A quote the search has nothing to look for in (a soft hyphen alone, which a box over a
+/// line-end hyphen records): `lib relocate` failed for the whole item with "the query is empty".
+/// It is passed over like an annotation without a quote, and the others are still checked.
+#[test]
+fn relocate_passes_over_a_quote_with_nothing_to_search_for() {
+    let (p, root, dir) = item("relocate-unsearchable");
+    json_in(&p, &root, &["annotate", "@k", "--quote", "quick brown"]);
+    let f = dir.join("annotation.jsonc");
+    let soft = "    {\"id\": \"soft\", \"file\": \"k.pdf\", \"page\": 1, \"kind\": \"highlight\", \"quads\": [[72.0, 700.0, 80.0, 700.0, 72.0, 712.0, 80.0, 712.0]], \"quote\": \"\\u00ad\"},\n";
+    std::fs::write(&f, std::fs::read_to_string(&f).unwrap().replacen("\"annotations\": [\n", &format!("\"annotations\": [\n{soft}"), 1)).unwrap();
+    let v = json_in(&p, &root, &["lib", "relocate", "k"]);
+    let outcomes: Vec<&str> = v["results"].as_array().unwrap().iter().map(|r| r["outcome"].as_str().unwrap()).collect();
+    assert_eq!(outcomes, ["kept"], "{v}");
+}
+
 fn sha(path: &Path) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }
