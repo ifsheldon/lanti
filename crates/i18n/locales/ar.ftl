@@ -3590,3 +3590,19 @@ library-drop-add-in = إضافة إلى { $project } › { $collection }
 library-drop-attach = إرفاق بـ { $key }
 library-drop-open = فتح فقط
 library-drop-open-about = لا يُضاف إلى المكتبة
+library-drop-other-projects = إضافة إلى مشروع آخر
+library-added-to = { $count ->
+    [one] أُضيف إلى { $project }.
+   *[other] أُضيف { $count } عناصر إلى { $project }.
+}
+library-may-be-same = قد يكون { $key } العمل نفسه مثل { $other }.
+library-already-in = موجود في { $project } باسم { $key }.
+library-other-version-in = يوجد إصدار آخر من { $key } في { $project }.
+library-show-project = عرض
+library-couldnt-add-to = تعذّرت إضافة { $name } إلى { $project }
+library-couldnt-add-n-to = { $count ->
+    [one] تعذّرت إضافة عنصر واحد إلى { $project }
+   *[other] تعذّرت إضافة { $count } عناصر إلى { $project }
+}
+library-follow-drop = الانتقال إلى المشروع الذي تُسحب إليه الملفات
+library-follow-drop-about = تُضاف الملفات المسحوبة إلى مشروع آخر في الشريط الجانبي إلى ذلك المشروع. عند إيقاف هذا الخيار تبقى المكتبة حيث هي ويخبرك إشعار عند إضافتها.

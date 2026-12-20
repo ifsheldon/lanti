@@ -5105,3 +5105,29 @@ library-drop-attach = Attach to { $key }
 library-drop-open = Open only
 # Library view: the line under “Open only”.
 library-drop-open-about = Not added to the library
+# Library view: while files are dragged, the sidebar's heading in the tags' place, over the other projects: dropping on one adds the files to it.
+library-drop-other-projects = Add to another project
+# Library view: notice after files dropped on another project were added there while the library stayed on this one. $project is its name.
+library-added-to = { $count ->
+    [one] Added to { $project }.
+   *[other] Added { $count } items to { $project }.
+}
+# Library view: in that notice, when an item added may be the same work as another there. Both are citation keys.
+library-may-be-same = { $key } may be the same work as { $other }.
+# Library view: in that notice, when what was dropped is in that project already. $key is its citation key there.
+library-already-in = Already in { $project } as { $key }.
+# Library view: in that notice, when it's another arXiv version of an item there; Show goes there and asks which to keep.
+library-other-version-in = Another version of { $key } is in { $project }.
+# Library view: that notice's button: goes to that project, the item selected.
+library-show-project = Show
+# Library view: error when adding one thing to another project failed (dropped on it in the sidebar); why is under it.
+library-couldnt-add-to = Couldn’t add { $name } to { $project }
+# Library view: the same when several failed.
+library-couldnt-add-n-to = { $count ->
+    [one] Couldn’t add { $count } item to { $project }
+   *[other] Couldn’t add { $count } items to { $project }
+}
+# Settings, Library: switch: after files are dropped on another project in the sidebar, go to that project.
+library-follow-drop = Go to the project you drop files on
+# Settings, Library: under the switch.
+library-follow-drop-about = Files dropped on another project in the sidebar are added there. When this is off, the library stays where it is and a notice says when they’re in.

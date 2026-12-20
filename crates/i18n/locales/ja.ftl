@@ -3028,3 +3028,15 @@ library-drop-add-in = { $project } › { $collection } に追加
 library-drop-attach = { $key } に添付
 library-drop-open = 開くだけ
 library-drop-open-about = ライブラリには追加しません
+library-drop-other-projects = 別のプロジェクトに追加
+library-added-to = { $count ->
+   *[other] { $project } に { $count } 件追加しました。
+}
+library-may-be-same = { $key } は { $other } と同じ文献かもしれません。
+library-already-in = { $key } として { $project } に登録済みです。
+library-other-version-in = { $key } の別のバージョンが { $project } にあります。
+library-show-project = 表示
+library-couldnt-add-to = { $name } を { $project } に追加できませんでした
+library-couldnt-add-n-to = { $count } 件を { $project } に追加できませんでした
+library-follow-drop = ファイルをドロップしたプロジェクトに移動
+library-follow-drop-about = サイドバーの別のプロジェクトにドロップしたファイルはそこに追加されます。オフにすると、ライブラリは今の場所のままで、追加が済むと通知が出ます。

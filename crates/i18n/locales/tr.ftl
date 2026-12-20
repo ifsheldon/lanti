@@ -3207,3 +3207,16 @@ library-drop-add-in = { $project } › { $collection } içine ekle
 library-drop-attach = { $key } öğesine ekle
 library-drop-open = Yalnızca aç
 library-drop-open-about = Kitaplığa eklenmez
+library-drop-other-projects = Başka bir projeye ekle
+library-added-to = { $count ->
+    [one] { $project } projesine eklendi.
+   *[other] { $count } öğe { $project } projesine eklendi.
+}
+library-may-be-same = { $key }, { $other } ile aynı çalışma olabilir.
+library-already-in = { $project } projesinde { $key } olarak zaten var.
+library-other-version-in = { $key } için başka bir sürüm { $project } projesinde var.
+library-show-project = Göster
+library-couldnt-add-to = { $name }, { $project } projesine eklenemedi
+library-couldnt-add-n-to = { $count } öğe { $project } projesine eklenemedi
+library-follow-drop = Dosyaları bıraktığın projeye geç
+library-follow-drop-about = Kenar çubuğunda başka bir projeye bırakılan dosyalar oraya eklenir. Kapalıyken kitaplık olduğu yerde kalır ve eklendiklerinde bir bildirim çıkar.

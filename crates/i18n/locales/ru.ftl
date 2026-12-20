@@ -3445,3 +3445,21 @@ library-drop-add-in = Добавить в { $project } › { $collection }
 library-drop-attach = Прикрепить к { $key }
 library-drop-open = Только открыть
 library-drop-open-about = Не добавляется в библиотеку
+library-drop-other-projects = Добавить в другой проект
+library-added-to = { $count ->
+    [one] Добавлено в { $project }: { $count } запись.
+    [few] Добавлено в { $project }: { $count } записи.
+   *[other] Добавлено в { $project }: { $count } записей.
+}
+library-may-be-same = Возможно, { $key } — та же работа, что и { $other }.
+library-already-in = Уже есть в { $project } как { $key }.
+library-other-version-in = В { $project } есть другая версия { $key }.
+library-show-project = Показать
+library-couldnt-add-to = Не удалось добавить { $name } в { $project }
+library-couldnt-add-n-to = { $count ->
+    [one] Не удалось добавить { $count } запись в { $project }
+    [few] Не удалось добавить { $count } записи в { $project }
+   *[other] Не удалось добавить { $count } записей в { $project }
+}
+library-follow-drop = Переходить в проект, на который перетащены файлы
+library-follow-drop-about = Файлы, перетащенные на другой проект в боковой панели, добавляются туда. Если выключено, библиотека остаётся на месте, а уведомление сообщит, когда они добавлены.

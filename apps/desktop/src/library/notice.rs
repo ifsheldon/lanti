@@ -16,6 +16,8 @@ pub const SHOWN: Duration = Duration::from_secs(6);
 pub enum Action {
     /// A duplicate's: add it anyway (the request again, forced).
     AddAnyway(Box<super::ingest::Job>),
+    /// Adds into another project: go to it (`ingest::show_in`).
+    Show(Box<super::ingest::ShowIn>),
 }
 
 pub struct Notice {
@@ -43,13 +45,17 @@ fn act(s: &mut App, tx: &mut Tx) {
     let Some(n) = s.library.notice.take() else { return };
     match n.action {
         Some(Action::AddAnyway(job)) => super::ingest::again(s, *job, tx),
+        Some(Action::Show(show)) => super::ingest::show_in(s, *show),
         None => {}
     }
 }
 
 pub fn pill(s: &App, k: &Kit) -> Option<El> {
     let n = s.library.notice.as_ref()?;
-    let label = n.action.as_ref().map(|_| reader_i18n::t::library_add_anyway());
+    let label = n.action.as_ref().map(|a| match a {
+        Action::AddAnyway(_) => reader_i18n::t::library_add_anyway(),
+        Action::Show(_) => reader_i18n::t::library_show_project(),
+    });
     let hover = |s: &mut App, over: bool, tx: &mut Tx| {
         if let Some(n) = &mut s.library.notice {
             n.countdown.hover(over, tx);

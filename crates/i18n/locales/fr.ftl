@@ -3351,3 +3351,19 @@ library-drop-add-in = Ajouter à { $project } › { $collection }
 library-drop-attach = Joindre à { $key }
 library-drop-open = Ouvrir seulement
 library-drop-open-about = Pas ajouté à la bibliothèque
+library-drop-other-projects = Ajouter à un autre projet
+library-added-to = { $count ->
+    [one] Ajouté à { $project }.
+   *[other] { $count } éléments ajoutés à { $project }.
+}
+library-may-be-same = { $key } est peut-être le même travail que { $other }.
+library-already-in = Déjà dans { $project } sous { $key }.
+library-other-version-in = Une autre version de { $key } est dans { $project }.
+library-show-project = Afficher
+library-couldnt-add-to = Impossible d’ajouter { $name } à { $project }
+library-couldnt-add-n-to = { $count ->
+    [one] Impossible d’ajouter { $count } élément à { $project }
+   *[other] Impossible d’ajouter { $count } éléments à { $project }
+}
+library-follow-drop = Aller au projet sur lequel vous déposez des fichiers
+library-follow-drop-about = Les fichiers déposés sur un autre projet dans la barre latérale y sont ajoutés. Désactivé, la bibliothèque reste où elle est et un avis indique quand ils y sont.

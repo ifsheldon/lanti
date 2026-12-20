@@ -3001,3 +3001,15 @@ library-drop-add-in = 添加到 { $project } › { $collection }
 library-drop-attach = 作为 { $key } 的附件
 library-drop-open = 仅打开
 library-drop-open-about = 不加入文献库
+library-drop-other-projects = 添加到别的项目
+library-added-to = { $count ->
+   *[other] 已向 { $project } 添加 { $count } 项。
+}
+library-may-be-same = { $key } 可能和 { $other } 是同一篇。
+library-already-in = { $project } 里已经有了：{ $key }。
+library-other-version-in = { $project } 里有 { $key } 的另一个版本。
+library-show-project = 查看
+library-couldnt-add-to = 无法把 { $name } 添加到 { $project }
+library-couldnt-add-n-to = 有 { $count } 项无法添加到 { $project }
+library-follow-drop = 切换到拖放的目标项目
+library-follow-drop-about = 拖到侧栏里别的项目上的文件会加进那个项目。关掉后，文献库停在当前项目，加好后会有一条提示。

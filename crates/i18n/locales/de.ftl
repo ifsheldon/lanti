@@ -3256,3 +3256,19 @@ library-drop-add-in = Zu { $project } › { $collection } hinzufügen
 library-drop-attach = An { $key } anhängen
 library-drop-open = Nur öffnen
 library-drop-open-about = Wird nicht zur Bibliothek hinzugefügt
+library-drop-other-projects = Zu einem anderen Projekt hinzufügen
+library-added-to = { $count ->
+    [one] Zu { $project } hinzugefügt.
+   *[other] { $count } Einträge zu { $project } hinzugefügt.
+}
+library-may-be-same = { $key } ist möglicherweise dieselbe Arbeit wie { $other }.
+library-already-in = Bereits als { $key } in { $project }.
+library-other-version-in = Eine andere Version von { $key } ist in { $project }.
+library-show-project = Anzeigen
+library-couldnt-add-to = { $name } konnte nicht zu { $project } hinzugefügt werden
+library-couldnt-add-n-to = { $count ->
+    [one] { $count } Eintrag konnte nicht zu { $project } hinzugefügt werden
+   *[other] { $count } Einträge konnten nicht zu { $project } hinzugefügt werden
+}
+library-follow-drop = Zum Projekt wechseln, auf das Dateien abgelegt werden
+library-follow-drop-about = Auf ein anderes Projekt in der Seitenleiste abgelegte Dateien werden dort hinzugefügt. Ist dies aus, bleibt die Bibliothek, wo sie ist, und ein Hinweis meldet, wenn sie da sind.

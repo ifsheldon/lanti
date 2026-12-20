@@ -1,5 +1,6 @@
 //! While files are dragged over the library, a layer says where a drop goes (spec 10): one zone
-//! per column. The sidebar: its collections, all unfolded. The table: the open project, or the collection picked, or the item under the
+//! per column. The sidebar: its collections (all unfolded) and, in the tags' place, the other
+//! projects. The table: the open project, or the collection picked, or the item under the
 //! pointer when one PDF would become its attachment. The details column: open only, in a reader
 //! tab, nothing added; offered only when everything dragged is named as a PDF.
 //!
@@ -14,8 +15,8 @@
 //! drag, `State::drag` is `None` and none of this is built.
 //!
 //! The zones are decoration for a pointer gesture: nothing in them takes focus or is reachable by
-//! Tab. Their outcomes are reachable without dragging: Add… (the open project) and File ▸ Open
-//! (a PDF in a tab, not added).
+//! Tab. Their outcomes are reachable without dragging: Add… (the open project), switching project
+//! then Add…, and File ▸ Open (a PDF in a tab, not added).
 
 use super::{Pick, ingest};
 use crate::app::App;

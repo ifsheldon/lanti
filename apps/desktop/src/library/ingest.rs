@@ -75,6 +75,26 @@ pub struct Queue {
     pub questions: VecDeque<Question>,
     /// The toolbar's Add… field while it's open, and why what was typed couldn't be added.
     pub field: Option<(TextEdit, Option<String>)>,
+    /// What came of adds into projects other than the one shown, per project, until its last
+    /// one is in: said together in one notice (`report_away`).
+    away: Vec<Away>,
+}
+
+/// Adds into a project that isn't the one shown: files dropped on it in the sidebar while the
+/// library stays here (Settings), or an add under way when the person switched away from it.
+pub struct Away {
+    root: PathBuf,
+    /// Its jobs still waiting or under way (those dropped on it from here; one under way at a
+    /// switch isn't counted, and is the last).
+    pending: usize,
+    added: Vec<PathBuf>,
+    /// An item added, and the one it may be the same work as.
+    maybe: Vec<(String, String)>,
+    /// In that project already: the item's key and folder.
+    there: Vec<(String, PathBuf)>,
+    /// Another arXiv version of an item there: asked when the person goes to that project.
+    versions: Vec<(String, Job)>,
+    failed: Vec<(Job, String)>,
 }
 
 /// A job finished: what came of it, and why its annotations couldn't follow a replaced PDF.
@@ -117,7 +137,25 @@ fn shown_root(s: &App) -> Option<PathBuf> {
 /// Queue `reqs` for the shown project.
 fn enqueue(s: &mut App, reqs: Vec<Request>, opts: AddOptions) {
     let Some(project) = shown_root(s) else { return };
+    enqueue_to(s, project, reqs, opts);
+}
+
+/// Queue `reqs` for the project at `project`. Into the current one (the one shown, or being
+/// switched to) each shows as a row "recognising…" and counts in "3 of 12"; into another the
+/// add runs unseen and says what came of it when that project's last one is in (`report_away`).
+fn enqueue_to(s: &mut App, project: PathBuf, reqs: Vec<Request>, opts: AddOptions) {
     let recognize = super::first_run::recognize();
+    if s.library.current.as_ref() != Some(&project) {
+        let q = &mut s.library.ingest;
+        let mut jobs = Vec::new();
+        for req in reqs {
+            q.next += 1;
+            jobs.push(Job { id: q.next, label: label(&req), req, opts: opts.clone(), recognize, root: project.clone() });
+        }
+        away(q, &project).pending += jobs.len();
+        push(q, jobs);
+        return;
+    }
     let q = &mut s.library.ingest;
     if q.rows.is_empty() {
         q.total = 0;
@@ -255,6 +293,31 @@ pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
     drop_files(s, files, Some(collection));
 }
 
+/// Files dropped on another project's row in the sidebar (spec 10): into its top level. By
+/// default the library goes to that project first and they come in there as any drop does
+/// (their rows "recognising…", the questions and prompts); with Settings' choice to stay, they
+/// are added there unseen and a notice says what came of them (`report_away`). The CLI's
+/// `lib add <file> --project <dir>` is the same add; staying or going is the app's preference.
+pub fn drop_on_project(s: &mut App, files: &[PathBuf], project: PathBuf) {
+    let mut reqs = Vec::new();
+    let mut unread = Vec::new();
+    for f in files {
+        match ingest::classify(&f.to_string_lossy()) {
+            Ok(rs) => reqs.extend(rs),
+            Err(e) => unread.push((f.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), e.message)),
+        }
+    }
+    if super::first_run::drop_switches() {
+        // Switched first: the requests are bound to the project they're for, so they land there
+        // however long it takes to read (`Job::root`), and switching clears the old one's errors.
+        super::switch(s, project.clone());
+    }
+    report_unread(s, unread);
+    if !reqs.is_empty() {
+        enqueue_to(s, project, reqs, AddOptions::default());
+    }
+}
+
 /// Whether a drag carries something the library takes: a PDF or a `.bib` (by name; a PDF without
 /// the extension is sniffed when it's dropped).
 pub fn accepts(paths: &[PathBuf]) -> bool {
@@ -340,12 +403,17 @@ fn report_unread(s: &mut App, unread: Vec<(String, String)>) {
     }
 }
 
-/// Cancel: what hasn't started is dropped; the one under way finishes.
+/// Cancel: what hasn't started is dropped; the one under way finishes. Only the current
+/// project's: adds into another one (dropped on it in the sidebar) carry on.
 pub fn cancel(s: &mut App) {
+    let current = s.library.current.clone();
     let q = &mut s.library.ingest;
     let dropped: Vec<u64> = {
         let mut sh = q.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        sh.jobs.drain(..).map(|j| j.id).collect()
+        let (gone, kept): (VecDeque<Job>, VecDeque<Job>) = std::mem::take(&mut sh.jobs).into_iter().partition(|j| Some(&j.root) == current.as_ref());
+        sh.jobs = kept;
+        drop(sh);
+        gone.into_iter().map(|j| j.id).collect()
     };
     q.rows.retain(|r| !dropped.contains(&r.id));
     q.total -= dropped.len().min(q.total);
@@ -404,7 +472,10 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     if results.is_empty() {
         return false;
     }
-    let shown = shown_root(s);
+    let current = s.library.current.clone();
+    // The current project is still being read (switched to by a drop on it): what comes in for it
+    // is read into the table when it lands (`super::landed`), and selected then.
+    let ready = shown_root(s).is_some() && shown_root(s) == current;
     // Items added, read into the table together after the loop: one sort and one collection
     // tree for what came in this frame, not one each.
     let mut fresh: Vec<PathBuf> = Vec::new();
@@ -420,17 +491,47 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         {
             super::remember::fetched(s, &job.root, &a.key, bib);
         }
-        // A project switched away from: what came of it isn't this one's to show.
-        if shown.as_ref() != Some(&job.root) {
-            if let Err(AddError::Failed(e)) = &r {
-                tracing::warn!("couldn't add {} to {}: {e}", job.label, job.root.display());
-                s.library.failed = Some(Failed { title: t::library_couldnt_add(&job.label), details: Some(e.message.clone()), shown: false });
+        let q = &mut s.library.ingest;
+        let waiting = q.away.iter_mut().find(|a| a.root == job.root).map(|a| {
+            a.pending = a.pending.saturating_sub(1);
+            a.pending
+        });
+        // Another project's (dropped on it from here, or switched away from): said together
+        // once its last one is in, in a notice with Show, failures in the error pill.
+        if current.as_ref() != Some(&job.root) {
+            let root = job.root.clone();
+            let a = away(q, &root);
+            match r {
+                Ok(added) => {
+                    if let Some(other) = added.possible_duplicates.first() {
+                        a.maybe.push((added.key.clone(), other.clone()));
+                    }
+                    a.added.push(added.dir);
+                }
+                Err(AddError::Duplicate { key, dir, .. }) => a.there.push((key, dir)),
+                Err(AddError::OtherVersion { key, .. }) => a.versions.push((key, job)),
+                Err(AddError::Failed(e)) => {
+                    tracing::warn!("couldn't add {} to {}: {e}", job.label, root.display());
+                    a.failed.push((job, e.message));
+                }
+            }
+            if a.pending == 0 {
+                report_away(s, &root);
             }
             continue;
         }
+        // Dropped on it from another project and then gone to: its rest came in here as usual,
+        // and what came of the ones before is said now.
+        if waiting == Some(0) {
+            report_away(s, &job.root);
+        }
         let q = &mut s.library.ingest;
+        let before = q.rows.len();
         q.rows.retain(|row| row.id != job.id);
-        q.done += 1;
+        // One whose row a switch cleared isn't counted in a batch it wasn't part of.
+        if q.rows.len() < before {
+            q.done += 1;
+        }
         match r {
             Ok(a) => {
                 fresh.push(a.dir.clone());
@@ -441,14 +542,18 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             }
             Err(AddError::Duplicate { key, dir, .. }) => {
                 // It may be one added a moment ago: in the table first.
-                super::reload_items(s, &std::mem::take(&mut fresh));
-                reveal(s, &dir, tx);
+                if ready {
+                    super::reload_items(s, &std::mem::take(&mut fresh));
+                }
+                reveal_when_read(s, &job.root, &dir, ready, tx);
                 notice::show(s, t::library_duplicate(&key), Some(notice::Action::AddAnyway(Box::new(job))));
             }
             Err(AddError::OtherVersion { key, dir, have, new }) => {
                 // It may be one added a moment ago: in the table first.
-                super::reload_items(s, &std::mem::take(&mut fresh));
-                reveal(s, &dir, tx);
+                if ready {
+                    super::reload_items(s, &std::mem::take(&mut fresh));
+                }
+                reveal_when_read(s, &job.root, &dir, ready, tx);
                 s.library.ingest.questions.push_back(Question { job, key, have, new });
             }
             Err(AddError::Failed(e)) => {
@@ -464,16 +569,110 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             }
         }
     }
-    super::reload_items(s, &fresh);
+    if ready {
+        super::reload_items(s, &fresh);
+    }
     // The batch is done: the one item it added, selected.
     let q = &mut s.library.ingest;
     if q.rows.is_empty()
         && let [one] = q.added.as_slice()
+        && let Some(root) = current
     {
         let dir = one.clone();
-        reveal(s, &dir, tx);
+        reveal_when_read(s, &root, &dir, ready, tx);
     }
     true
+}
+
+impl Queue {
+    /// What this batch added into the current project, to read again once it has been read.
+    pub fn added_here(&self) -> Vec<PathBuf> {
+        self.added.clone()
+    }
+}
+
+/// The tally of adds into another project at `root`, started when there's none.
+fn away<'a>(q: &'a mut Queue, root: &Path) -> &'a mut Away {
+    let at = match q.away.iter().position(|a| a.root == root) {
+        Some(i) => i,
+        None => {
+            q.away.push(Away { root: root.to_path_buf(), pending: 0, added: Vec::new(), maybe: Vec::new(), there: Vec::new(), versions: Vec::new(), failed: Vec::new() });
+            q.away.len() - 1
+        }
+    };
+    &mut q.away[at]
+}
+
+/// The last add into another project is in: one notice says what came of them all, with Show
+/// (to that project, the item selected, a version question asked there); failures go in the
+/// error pill with their reasons under Details, which stays until closed. Nothing is dropped.
+fn report_away(s: &mut App, root: &Path) {
+    let q = &mut s.library.ingest;
+    let Some(at) = q.away.iter().position(|a| a.root == root) else { return };
+    let a = q.away.remove(at);
+    let name = s.library.projects.iter().find(|p| p.path == root).map_or_else(|| super::project_name(&lanti_library::registry::KnownProject { path: root.to_path_buf(), name: None }), super::project_name);
+    if let Some((first, _)) = a.failed.first() {
+        let title = if a.failed.len() == 1 { t::library_couldnt_add_to(&first.label, &name) } else { t::library_couldnt_add_n_to(a.failed.len() as u64, &name) };
+        let why = a.failed.iter().map(|(j, m)| format!("{}: {m}", j.label)).collect::<Vec<_>>().join("\n");
+        s.library.failed = Some(Failed { title, details: Some(why), shown: false });
+    }
+    let mut words: Vec<String> = Vec::new();
+    if !a.added.is_empty() {
+        words.push(t::library_added_to(a.added.len() as u64, &name));
+    }
+    words.extend(a.maybe.iter().map(|(key, other)| t::library_may_be_same(key, other)));
+    words.extend(a.there.iter().map(|(key, _)| t::library_already_in(&name, key)));
+    words.extend(a.versions.iter().map(|(key, _)| t::library_other_version_in(key, &name)));
+    if words.is_empty() {
+        return;
+    }
+    // What Show selects there: the one item added, else the first one that was there already.
+    let reveal = match a.added.as_slice() {
+        [one] => Some(one.clone()),
+        _ => a.there.first().map(|(_, dir)| dir.clone()),
+    };
+    let show = ShowIn { root: a.root, reveal, again: a.versions.into_iter().map(|(_, j)| j).collect() };
+    notice::show(s, words.join(" "), Some(notice::Action::Show(Box::new(show))));
+}
+
+/// A notice's Show: the project some adds went into, what to select there, and the adds that
+/// found another version of an item there, to be asked about there.
+pub struct ShowIn {
+    root: PathBuf,
+    reveal: Option<PathBuf>,
+    again: Vec<Job>,
+}
+
+/// Show (a notice about adds into another project): to it, the item selected once it's read, and
+/// each other-version question asked there by adding it again.
+pub fn show_in(s: &mut App, show: ShowIn) {
+    super::switch(s, show.root.clone());
+    if let Some(dir) = show.reveal {
+        s.library.reveal_after = Some((show.root.clone(), dir));
+    }
+    for job in show.again {
+        enqueue_to(s, show.root.clone(), vec![job.req], job.opts);
+    }
+}
+
+/// Select the item in `dir` of the project at `root` now, or once that project is read.
+fn reveal_when_read(s: &mut App, root: &Path, dir: &Path, ready: bool, tx: &mut Tx) {
+    if ready {
+        reveal(s, dir, tx);
+    } else {
+        s.library.reveal_after = Some((root.to_path_buf(), dir.to_path_buf()));
+    }
+}
+
+/// The project just read: the item waiting to be selected in it, if any.
+pub fn reveal_waiting(s: &mut App, tx: &mut Tx) {
+    let Some((root, dir)) = s.library.reveal_after.take() else { return };
+    if shown_root(s).as_ref() == Some(&root) {
+        reveal(s, &dir, tx);
+    } else if s.library.current.as_ref() == Some(&root) {
+        // Not this one yet (a rescan of the one before landed): kept for when it lands.
+        s.library.reveal_after = Some((root, dir));
+    }
 }
 
 /// Select the item in `dir` and scroll it into view.

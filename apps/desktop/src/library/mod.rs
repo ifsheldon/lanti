@@ -248,6 +248,9 @@ pub struct State {
     /// Files being dragged over the library, and which of its columns the pointer is over: the
     /// layer that says where they'd go (`drop_layer`). `None` with no drag, which costs nothing.
     pub drag: Option<drop_layer::Drag>,
+    /// An item to select once its project has been read: one a drop added while the project
+    /// was being switched to, or the one a notice's Show is about. Its project, and its folder.
+    reveal_after: Option<(PathBuf, PathBuf)>,
     rx: Option<Receiver<Loaded>>,
     /// Bumped per load, so a slow scan of a project switched away from is dropped.
     generation: u64,
@@ -282,7 +285,8 @@ enum Unread {
     Failed(String),
 }
 
-/// Settings ▸ General ▸ Library: the name and the recognition switch.
+/// Settings ▸ General ▸ Library: the name, the recognition switch, where a drop on another
+/// project leaves the library.
 pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {
     first_run::settings(s, k)
 }
@@ -367,6 +371,7 @@ impl State {
             exporting: export::Exporting::default(),
             drop_at: None,
             drag: None,
+            reveal_after: None,
             rx: None,
             generation: 0,
             trace,
@@ -575,6 +580,9 @@ pub fn loading(s: &App) -> bool {
 /// The scan landing, the watcher's changes, ingest's results and Undo's time: once a frame.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = landed(s);
+    if changed {
+        ingest::reveal_waiting(s, tx);
+    }
     changed |= stale(s, tx);
     changed |= remember::poll(s, tx);
     changed |= complete::poll(s);
@@ -623,6 +631,10 @@ fn landed(s: &mut App) -> bool {
             st.data_rev += 1;
             st.load = Load::Ready;
             st.refilter();
+            // Items an add finished while this project was being read (a drop on it from another
+            // project): the scan may have run before they were written.
+            let added = st.ingest.added_here();
+            reload_items(s, &added);
             watch::start(s);
             annotations::check_moved(s);
         }

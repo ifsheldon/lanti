@@ -2,8 +2,8 @@
 //! tree, then the tags with their counts. On the window's colour, as wide as dragged (240 to start), rows 28 high.
 //!
 //! While files are dragged over the library (`drop_layer`), every collection shows unfolded so
-//! each can take the drop. The folds are drawn over, not changed: the tree is as it was when the
-//! drag ends.
+//! each can take the drop, and the other projects take the tags' place. The folds are drawn
+//! over, not changed: the tree is as it was when the drag ends.
 
 use super::{Pick, State};
 use crate::app::App;
@@ -81,6 +81,28 @@ fn drop_target(r: El, key: String, drop: impl Fn(&mut App, &[std::path::PathBuf]
     })
 }
 
+/// During a drag, in the tags' place: the other projects the switcher lists, in its order and
+/// with its names, the open one left out; files dropped on one go into its top level
+/// (`ingest::drop_on_project`). None when there's no other. Only for the drag: they take no
+/// focus, and the switcher is how to go to one otherwise. A long list scrolls with the sidebar.
+fn other_projects(st: &State, mut side: Sidebar, k: &Kit) -> Sidebar {
+    let others: Vec<_> = st.projects.iter().filter(|p| st.current.as_ref() != Some(&p.path)).collect();
+    if others.is_empty() {
+        return side;
+    }
+    side = side.child(el().h(8.0)).child(SidebarHeader::new(t::library_drop_other_projects()).build(k).key("lib-proj-head"));
+    for p in others {
+        let key = format!("lib-p-{}", p.path.display());
+        let mut r = SidebarRow::new(super::project_name(p)).icon(&ic::ARCHIVE).selected(st.drop_at.as_deref() == Some(key.as_str()));
+        if st.global.as_ref() == Some(&p.path) {
+            r = r.detail(t::library_global_project().to_string());
+        }
+        let path = p.path.clone();
+        side = side.child(drop_target(r.build(k).key(key.clone()).focusable(false), key, move |s, files| super::ingest::drop_on_project(s, files, path.clone())));
+    }
+    side
+}
+
 pub fn sidebar(s: &App, k: &Kit) -> El {
     let st = &s.library;
     let mut side = Sidebar::new().label(t::library_tab()).header(switcher(st, k)).header_padding(8.0, 8.0);
@@ -131,7 +153,9 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                 side = side.child(drop_target(r, key, move |s, files| super::ingest::drop_files(s, files, Some(into.clone()))));
             }
         }
-        if !d.tags.is_empty() {
+        if dragging {
+            side = other_projects(st, side, k);
+        } else if !d.tags.is_empty() {
             side = side.child(el().h(8.0)).child(SidebarHeader::new(t::library_tags()).build(k).key("lib-tag-head"));
             for (tag, n) in &d.tags {
                 let tg = tag.clone();

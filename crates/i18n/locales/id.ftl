@@ -3012,3 +3012,16 @@ library-drop-add-in = Tambahkan ke { $project } › { $collection }
 library-drop-attach = Lampirkan ke { $key }
 library-drop-open = Buka saja
 library-drop-open-about = Tidak ditambahkan ke pustaka
+library-drop-other-projects = Tambahkan ke proyek lain
+library-added-to = { $count ->
+    [one] Ditambahkan ke { $project }.
+   *[other] { $count } item ditambahkan ke { $project }.
+}
+library-may-be-same = { $key } mungkin karya yang sama dengan { $other }.
+library-already-in = Sudah ada di { $project } sebagai { $key }.
+library-other-version-in = Versi lain dari { $key } ada di { $project }.
+library-show-project = Tampilkan
+library-couldnt-add-to = Tidak dapat menambahkan { $name } ke { $project }
+library-couldnt-add-n-to = Tidak dapat menambahkan { $count } item ke { $project }
+library-follow-drop = Pindah ke proyek tempat file dijatuhkan
+library-follow-drop-about = File yang dijatuhkan ke proyek lain di bilah samping ditambahkan ke sana. Jika ini nonaktif, pustaka tetap di tempatnya dan pemberitahuan muncul saat file sudah masuk.

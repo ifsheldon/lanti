@@ -6,7 +6,8 @@
 //! already is used as it is (another computer's, synced), and the button says so.
 //!
 //! Also here: the not-found screen (the global project's folder gone: a drive not mounted), and
-//! the two settings, which Settings ▸ General shows again under Library.
+//! the library's settings: the two above, which Settings ▸ General shows again under Library,
+//! and where a drop on another project leaves the library, which only Settings has.
 
 use crate::app::App;
 use crate::tokens;
@@ -19,6 +20,9 @@ use std::path::{Path, PathBuf};
 /// annotations made here are signed with.
 pub const NAME_KEY: &str = "annotation-name";
 pub const RECOGNIZE_KEY: &str = "library.recognize-pdfs";
+/// After files are dropped on another project in the sidebar: `switch` to it (the default) or
+/// `stay` on the open one (`ingest::drop_on_project`). Not part of the first-run screen.
+pub const DROP_KEY: &str = "library.drop-other-project";
 
 const FOLDER: &str = "first-run-folder";
 const NAME: &str = "first-run-name";
@@ -36,6 +40,17 @@ pub fn user_name() -> Option<String> {
 /// Whether dropped PDFs go to the recogniser (on unless switched off).
 pub fn recognize() -> bool {
     crate::config::switch(RECOGNIZE_KEY).unwrap_or(true)
+}
+
+/// Whether dropping files on another project goes to it (anything but `stay`, so a value this
+/// version doesn't know keeps the default).
+pub fn drop_switches() -> bool {
+    crate::config::string(DROP_KEY).as_deref() != Some("stay")
+}
+
+fn set_drop_switches(on: bool) {
+    // Only what differs from the default is written.
+    crate::config::set(DROP_KEY, (!on).then(|| "stay".to_string()));
 }
 
 fn set_recognize(on: bool) {
@@ -227,7 +242,8 @@ pub fn missing(path: &Path, k: &Kit, dark: bool) -> El {
         .child(row().gap(8.0).mt(8.0).child(other).child(retry))
 }
 
-/// Settings ▸ General ▸ Library: the name and the recognition switch.
+/// Settings ▸ General ▸ Library: the name, the recognition switch, and where a drop on another
+/// project leaves the library.
 pub fn settings(s: &App, k: &Kit) -> El {
     let name = field(&s.library.first.settings_name, SETTINGS_NAME, t::library_your_name(), false, k)
         .w(220.0)
@@ -243,10 +259,16 @@ pub fn settings(s: &App, k: &Kit) -> El {
         });
     let on = recognize();
     let switch = Switch::new(on).label(t::library_recognize()).hide_label().on_toggle(move |_: &mut App| set_recognize(!on)).build(crate::chrome::switch_kit(k.dark)).key("library-recognize-switch");
+    let follow = drop_switches();
+    let follow = Switch::new(follow).label(t::library_follow_drop()).hide_label().on_toggle(move |_: &mut App| set_drop_switches(!follow)).build(crate::chrome::switch_kit(k.dark)).key("library-follow-drop-switch");
     crate::settings::section(
         k,
         "library",
         Some(t::library_tab()),
-        vec![crate::settings::setting(k, "annotation-name", t::library_your_name_short(), Some(t::library_your_name_about()), Some(name)), crate::settings::setting(k, "recognize-pdfs", t::library_recognize(), Some(t::library_recognize_about()), Some(switch))],
+        vec![
+            crate::settings::setting(k, "annotation-name", t::library_your_name_short(), Some(t::library_your_name_about()), Some(name)),
+            crate::settings::setting(k, "recognize-pdfs", t::library_recognize(), Some(t::library_recognize_about()), Some(switch)),
+            crate::settings::setting(k, "drop-other-project", t::library_follow_drop(), Some(t::library_follow_drop_about()), Some(follow)),
+        ],
     )
 }

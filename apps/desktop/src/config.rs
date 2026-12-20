@@ -65,6 +65,8 @@ const KNOWN: &[(&str, Kind)] = &[
     // recogniser (on unless false): the first-run screen's (src/library/first_run.rs).
     ("annotation-name", Kind::Text),
     ("library.recognize-pdfs", Kind::Switch),
+    // `switch` or `stay`: after a drop on another project (src/library/first_run.rs).
+    ("library.drop-other-project", Kind::Text),
 ];
 
 #[derive(Clone, Copy, PartialEq)]

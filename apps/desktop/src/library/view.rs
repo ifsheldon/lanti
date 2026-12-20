@@ -5,7 +5,8 @@
 //!
 //! Files dropped anywhere on the table go into the collection picked (else the top); on a
 //! collection's row in the sidebar, into that one; on an item, to it (`ingest::drop_on_item`);
-//! on the details column, opened only. While they're dragged, a layer says which (`drop_layer`).
+//! on another project's row, into that project; on the details column, opened only. While they're
+//! dragged, a layer says which (`drop_layer`).
 
 use super::{Load, Pick, SEARCH, TABLE, drop_layer, ingest, prefs};
 use crate::app::App;

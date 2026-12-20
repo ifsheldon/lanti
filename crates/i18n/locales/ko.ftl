@@ -3019,3 +3019,15 @@ library-drop-add-in = { $project } › { $collection }에 추가
 library-drop-attach = { $key }에 첨부
 library-drop-open = 열기만
 library-drop-open-about = 라이브러리에 추가하지 않음
+library-drop-other-projects = 다른 프로젝트에 추가
+library-added-to = { $count ->
+   *[other] { $project }에 { $count }개를 추가했습니다.
+}
+library-may-be-same = { $key }은(는) { $other }와(과) 같은 문헌일 수 있습니다.
+library-already-in = 이미 { $key }(으)로 { $project }에 있습니다.
+library-other-version-in = { $key }의 다른 버전이 { $project }에 있습니다.
+library-show-project = 보기
+library-couldnt-add-to = { $name }을(를) { $project }에 추가할 수 없음
+library-couldnt-add-n-to = { $count }개를 { $project }에 추가할 수 없음
+library-follow-drop = 파일을 놓은 프로젝트로 이동
+library-follow-drop-about = 사이드바의 다른 프로젝트에 놓은 파일은 그 프로젝트에 추가됩니다. 끄면 라이브러리는 그대로 있고, 추가가 끝나면 알림이 표시됩니다.

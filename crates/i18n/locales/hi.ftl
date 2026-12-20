@@ -3230,3 +3230,16 @@ library-drop-add-in = { $project } › { $collection } में जोड़े
 library-drop-attach = { $key } से जोड़ें
 library-drop-open = सिर्फ़ खोलें
 library-drop-open-about = लाइब्रेरी में नहीं जोड़ा जाएगा
+library-drop-other-projects = किसी दूसरे प्रोजेक्ट में जोड़ें
+library-added-to = { $count ->
+    [one] { $project } में जोड़ा गया।
+   *[other] { $project } में { $count } आइटम जोड़े गए।
+}
+library-may-be-same = { $key } शायद { $other } जैसा ही काम है।
+library-already-in = { $project } में पहले से { $key } के रूप में है।
+library-other-version-in = { $key } का दूसरा संस्करण { $project } में है।
+library-show-project = दिखाएँ
+library-couldnt-add-to = { $name } को { $project } में जोड़ा नहीं जा सका
+library-couldnt-add-n-to = { $count } आइटम { $project } में जोड़े नहीं जा सके
+library-follow-drop = जिस प्रोजेक्ट पर फ़ाइलें छोड़ें, उस पर जाएँ
+library-follow-drop-about = साइडबार में किसी दूसरे प्रोजेक्ट पर छोड़ी गई फ़ाइलें वहीं जोड़ी जाती हैं। यह बंद हो तो लाइब्रेरी जहाँ है वहीं रहती है और जुड़ जाने पर एक सूचना बताती है।

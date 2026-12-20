@@ -3017,3 +3017,15 @@ library-drop-add-in = 新增到 { $project } › { $collection }
 library-drop-attach = 作為 { $key } 的附件
 library-drop-open = 僅開啟
 library-drop-open-about = 不加入文獻庫
+library-drop-other-projects = 新增到別的專案
+library-added-to = { $count ->
+   *[other] 已向 { $project } 新增 { $count } 項。
+}
+library-may-be-same = { $key } 可能和 { $other } 是同一篇。
+library-already-in = { $project } 裡已經有了：{ $key }。
+library-other-version-in = { $project } 裡有 { $key } 的另一個版本。
+library-show-project = 檢視
+library-couldnt-add-to = 無法把 { $name } 新增到 { $project }
+library-couldnt-add-n-to = 有 { $count } 項無法新增到 { $project }
+library-follow-drop = 切換到拖放的目標專案
+library-follow-drop-about = 拖到側欄裡別的專案上的檔案會加進那個專案。關閉後，文獻庫停在目前的專案，加好後會有一則提示。
