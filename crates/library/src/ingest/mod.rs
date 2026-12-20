@@ -337,8 +337,8 @@ fn merge_ids(mut a: EntryIds, b: &EntryIds) -> EntryIds {
 
 /// The first entry of a resolver's BibTeX.
 fn parse_resolved(bibtex: &str) -> std::result::Result<Entry, NetError> {
-    let f = bibtex::parse_file(bibtex).map_err(|e| NetError::new(NetErrorKind::Rejected, format!("the metadata backend's BibTeX doesn't read: {e}")))?;
-    f.entries.into_iter().next().ok_or_else(|| NetError::new(NetErrorKind::Rejected, "the metadata backend gave no BibTeX entry"))
+    let f = bibtex::parse_file(bibtex).map_err(|e| NetError::new(NetErrorKind::Rejected, format!("the resolver's BibTeX doesn't read: {e}")))?;
+    f.entries.into_iter().next().ok_or_else(|| NetError::new(NetErrorKind::Rejected, "the resolver gave no BibTeX entry"))
 }
 
 /// Write the identifiers into an entry that lacks them (an item left to be completed keeps

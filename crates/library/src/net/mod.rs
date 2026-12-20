@@ -1,11 +1,11 @@
 //! The network, behind three narrow traits (spec 7, 16): recognise a PDF (Zotero's recogniser),
-//! resolve an identifier to BibTeX (the backend), download a file. Ingest is written only
+//! resolve an identifier to BibTeX ([`lookup`], Zotero's translators in Rust), download a file. Ingest is written only
 //! against these; which implementation stands behind them is chosen once, by [`Net::from_env`]:
 //!
 //! - `READER_NET_FAKE=DIR`: [`fake::Fake`], canned replies from a folder, for tests. Nothing
-//!   touches the network or starts a process.
+//!   touches the network.
 //! - otherwise, with the `net` feature: the real ones ([`zotero::ZoteroRecognizer`],
-//!   [`backend::BackendResolver`], [`http::HttpDownloader`]);
+//!   [`lookup::NativeResolver`] over [`http::HttpFetch`], [`http::HttpDownloader`]);
 //! - otherwise every call fails as `unavailable`.
 
 pub mod fake;
@@ -34,13 +34,13 @@ pub const USER_AGENT: &str = concat!("reader-library/", env!("CARGO_PKG_VERSION"
 pub enum NetErrorKind {
     /// Unreachable, timed out, or the server failed (5xx): worth trying again later.
     Network,
-    /// The service answered that it doesn't know this (404, the backend's `not-found`).
+    /// The service answered that it doesn't know this (404, or a search with no record).
     NotFound,
     /// The service refused the request or answered something unreadable.
     Rejected,
     /// The file is over the size limit.
     TooLarge,
-    /// No implementation can run here (no `net` feature, no bun, no backend).
+    /// No implementation can run here (a build without the `net` feature).
     Unavailable,
 }
 
@@ -262,7 +262,7 @@ impl Net {
 
     #[cfg(feature = "net")]
     fn real() -> Net {
-        Net { recognizer: Box::new(zotero::ZoteroRecognizer::new()), resolver: Box::new(backend::BackendResolver::from_env()), downloader: Box::new(http::HttpDownloader), fake: false }
+        Net { recognizer: Box::new(zotero::ZoteroRecognizer::new()), resolver: Box::new(lookup::NativeResolver { fetch: http::HttpFetch }), downloader: Box::new(http::HttpDownloader), fake: false }
     }
 
     #[cfg(not(feature = "net"))]

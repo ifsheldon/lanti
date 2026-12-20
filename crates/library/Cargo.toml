@@ -31,6 +31,6 @@ roxmltree = "0.21"
 ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }
 
 [features]
-# The real network: Zotero's recogniser and downloads over HTTPS, the backend as a child process.
+# The real network: Zotero's recogniser, the identifier lookups and downloads, over HTTPS.
 # Without it every call fails as unavailable (phones, the browser), and the fake still works.
 net = ["dep:ureq"]

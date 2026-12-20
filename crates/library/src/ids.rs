@@ -18,7 +18,7 @@ pub enum Identifier {
 }
 
 impl Identifier {
-    /// `doi`, `arxiv` or `isbn`: the backend's and the fake's name for the kind.
+    /// `doi`, `arxiv` or `isbn`: the resolver's and the fake's name for the kind.
     pub fn kind(&self) -> &'static str {
         match self {
             Identifier::Doi(_) => "doi",
@@ -187,8 +187,8 @@ impl EntryIds {
 
 /// Read an entry's identifiers: `doi`; the arXiv id from `eprint` (with `archiveprefix` or
 /// `eprinttype` arXiv, or shaped like a new-style id), an arXiv DOI, an arxiv.org `url`, or
-/// `arXiv:…` in `note`, `journal` or `howpublished` (how Google Scholar and the backend write
-/// preprints); `isbn`, which may list several.
+/// `arXiv:…` in `note`, `journal` or `howpublished` (how Google Scholar and Zotero's BibTeX export
+/// write preprints); `isbn`, which may list several.
 pub fn of_entry(e: &Entry) -> EntryIds {
     let mut ids = EntryIds::default();
     let raw = |n: &str| e.get(n).map(|v| v.latex()).filter(|s| !s.trim().is_empty());
