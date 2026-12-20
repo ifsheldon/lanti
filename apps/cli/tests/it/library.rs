@@ -425,6 +425,21 @@ fn rename_takes_another_version_along() {
     assert_eq!(json_in(&p, &root, &["check"])["errors"], 0);
 }
 
+/// A bug found: `show`, `fetch`, `rename` and `@KEY` wanted the key's exact case while `complete`
+/// and `add --to` didn't. Every lookup ignores case now (no two keys differ only in case, spec
+/// 4.1), and what is written keeps the item's own spelling.
+#[test]
+fn a_key_is_found_in_any_case() {
+    let (p, root) = project("key-case");
+    put(&p, "refs/smith2020deep", &[("ref.bib", &bib("smith2020deep", "")), ("smith2020deep.pdf", "hello")]);
+    assert_eq!(json_in(&p, &root, &["show", "Smith2020Deep"])["key"], "smith2020deep");
+    ok_in(&p, &root, &["fetch", "SMITH2020DEEP"]);
+    ok_in(&p, &root, &["rename", "Smith2020Deep", "smith2020"]);
+    let names: Vec<String> = snapshot(&p.join("refs/smith2020")).into_keys().collect();
+    assert_eq!(names, ["ref.bib", "smith2020.pdf"]);
+    assert_eq!(json_in(&p, &root, &["check"])["errors"], 0);
+}
+
 #[test]
 fn files_round_trip_byte_for_byte() {
     let (p, root) = project("roundtrip");

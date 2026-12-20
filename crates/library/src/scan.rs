@@ -160,7 +160,8 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>
 }
 
 /// The folder of the item `key` in `project`, found by walking the reference directories'
-/// folders without reading any item. `no_such_item` when no folder is named `key`;
+/// folders without reading any item, comparing without case as every lookup by key does
+/// ([`key::same`]). `no_such_item` when no folder is named `key`;
 /// `duplicate_key`, naming every folder, when more than one holds it without case (`lib check`'s
 /// duplicates), so a command never picks one of them silently.
 pub fn find_item_dir(project: &Project, k: &str) -> crate::Result<PathBuf> {
@@ -171,7 +172,7 @@ pub fn find_item_dir(project: &Project, k: &str) -> crate::Result<PathBuf> {
         rel.sort();
         return Err(crate::Error::new("duplicate_key", format!("the key {k} is held by {} folders: {}; `lib check` lists them", found.len(), rel.join(", "))));
     }
-    found.into_iter().find(|d| d.file_name().is_some_and(|n| n == k)).ok_or_else(|| crate::Error::new("no_such_item", format!("no item {k} in the project at {}", project.root.display())))
+    found.into_iter().next().ok_or_else(|| crate::Error::new("no_such_item", format!("no item {k} in the project at {}", project.root.display())))
 }
 
 /// Read the whole project.
@@ -184,8 +185,11 @@ pub fn scan(project: &Project) -> Library {
 }
 
 impl Library {
+    /// The item with this key, without case ([`key::same`]): no two items may differ only in
+    /// case, so this can't find the wrong one. Where two folders do hold it (`duplicates`), the
+    /// one spelled exactly as asked comes first.
     pub fn get(&self, key: &str) -> Option<&Item> {
-        self.items.iter().find(|i| i.key == key)
+        self.items.iter().find(|i| i.key == key).or_else(|| self.items.iter().find(|i| key::same(&i.key, key)))
     }
 
     /// Whether a key is taken anywhere in the project, without case ([`key::same`]).

@@ -44,6 +44,8 @@ fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
 
 pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     let item = lib.get(old).ok_or_else(|| Error::new("no_such_item", format!("no item {old} in the project")))?;
+    // The key as the item spells it, whatever case it was asked for in: the files are named by it.
+    let old = item.key.as_str();
     if lib.duplicates().iter().any(|g| g.iter().any(|i| i.key == old)) {
         return Err(Error::new("duplicate_key", format!("more than one folder holds the key {old}; `lib check` lists them")));
     }

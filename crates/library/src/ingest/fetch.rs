@@ -36,7 +36,7 @@ pub fn missing(lib: &Library, keys: &[String]) -> Result<Vec<Missing>> {
         }
     }
     let mut out = Vec::new();
-    for i in lib.items.iter().filter(|i| keys.is_empty() || keys.contains(&i.key)) {
+    for i in lib.items.iter().filter(|i| keys.is_empty() || keys.iter().any(|k| crate::key::same(k, &i.key))) {
         for e in &i.lock {
             if !i.dir.join(&e.name).exists() {
                 out.push(Missing { key: i.key.clone(), dir: i.dir.clone(), entry: e.clone() });
