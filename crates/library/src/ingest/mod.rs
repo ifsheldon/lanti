@@ -909,7 +909,7 @@ fn served_version(id: &str, name: &str) -> Option<u32> {
     let joined = id.replace('/', "");
     let last = id.rsplit('/').next().unwrap_or(id);
     [id, joined.as_str(), last].into_iter().find_map(|p| {
-        let v = name.strip_prefix(p)?.strip_suffix(".pdf")?.strip_prefix('v')?;
+        let v = name.strip_circumfix(p, ".pdf")?.strip_prefix('v')?;
         (!v.is_empty() && v.bytes().all(|c| c.is_ascii_digit())).then(|| v.parse().ok()).flatten()
     })
 }

@@ -139,7 +139,7 @@ fn check_item(item: &Item, opts: CheckOptions) -> Vec<Problem> {
 /// Every problem, by path then code.
 pub fn check(lib: &Library, opts: CheckOptions) -> Vec<Problem> {
     let mut out: Vec<Problem> = par_map(&lib.items, |i| check_item(i, opts)).into_iter().flatten().collect();
-    let rel = |p: &std::path::Path| p.strip_prefix(&lib.project.root).unwrap_or(p).to_string_lossy().replace('\\', "/");
+    let rel = |p: &std::path::Path| p.trim_prefix(&lib.project.root).to_string_lossy().replace('\\', "/");
     for p in &lib.problems {
         out.push(Problem { code: p.code, severity: if p.code == "unreadable" { Severity::Error } else { Severity::Warning }, key: None, path: rel(&p.path), message: p.message.clone() });
     }

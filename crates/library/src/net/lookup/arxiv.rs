@@ -300,7 +300,7 @@ pub fn search(l: &mut Lookup, id: &str) -> Option<Item> {
 fn remove_first_version(s: &str) -> String {
     for (i, _) in s.match_indices('v') {
         let Some((head, tail)) = s.split_at_checked(i) else { continue };
-        let after = tail.strip_prefix('v').unwrap_or(tail);
+        let after = tail.trim_prefix('v');
         let rest = after.trim_start_matches(|c: char| c.is_ascii_digit());
         if rest.len() < after.len() {
             return format!("{head}{rest}");

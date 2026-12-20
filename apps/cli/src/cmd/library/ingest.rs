@@ -164,7 +164,7 @@ pub struct LibAddDoc {
 }
 
 fn rel(p: &Project, dir: &Path) -> String {
-    dir.strip_prefix(&p.root).unwrap_or(dir).to_string_lossy().replace('\\', "/")
+    dir.trim_prefix(&p.root).to_string_lossy().replace('\\', "/")
 }
 
 fn result_doc(label: &str, status: &str) -> AddResultDoc {

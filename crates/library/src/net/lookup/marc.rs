@@ -80,14 +80,10 @@ fn clean(v: &str) -> String {
             out.push(c);
         }
     }
-    let (a, b) = (out.chars().next(), out.chars().last());
-    if out.chars().count() >= 1 && ((a == Some('[') && b == Some(']')) || (a == Some('(') && b == Some(')'))) {
-        let mut it = out.chars();
-        it.next();
-        it.next_back();
-        return it.collect();
+    match out.strip_circumfix('[', ']').or_else(|| out.strip_circumfix('(', ')')) {
+        Some(inner) => inner.to_string(),
+        None => out,
     }
-    out
 }
 
 fn pull_number(t: &str) -> String {

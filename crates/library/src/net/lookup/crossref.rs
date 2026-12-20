@@ -273,7 +273,7 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
     if let Some(t) = title {
         let mut title = title_text(t);
         if let Some(sub) = select(&ref_xml, "titles[1]/subtitle[1]").into_iter().next().map(title_text).filter(|s| !s.is_empty()) {
-            title = format!("{}: {sub}", title.strip_suffix(':').unwrap_or(&title));
+            title = format!("{}: {sub}", title.trim_suffix(':'));
         }
         static SUBSUP: OnceLock<Regex> = OnceLock::new();
         title = crate::pattern::re(&SUBSUP, r"\s+<(sub|sup)>").replace_all(&title, "<$1>").into_owned();

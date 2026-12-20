@@ -196,7 +196,7 @@ fn short_title(title: &str) -> Option<String> {
     while let Some((_, after)) = rest.split_once('<') {
         let Some((inside, next)) = after.split_once('>') else { break };
         // A tag as written, `<` and `>` around what's inside them.
-        let is = |tag: &str| tag.strip_prefix('<').and_then(|t| t.strip_suffix('>')) == Some(inside);
+        let is = |tag: &str| tag.strip_circumfix('<', '>') == Some(inside);
         if let Some((_, close)) = PAIRS.iter().find(|(open, _)| is(open)) {
             stack.push(close);
         } else if stack.last().is_some_and(|c| is(c)) {
@@ -438,7 +438,7 @@ pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
             None => names.to_string(),
         };
         let initial = |p: &str| {
-            let p = p.strip_prefix('-').unwrap_or(p);
+            let p = p.trim_prefix('-');
             let mut it = p.chars();
             it.next().is_some_and(caps) && it.next().is_none()
         };

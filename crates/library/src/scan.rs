@@ -173,7 +173,7 @@ pub fn find_item_dir(project: &Project, k: &str) -> crate::Result<PathBuf> {
     let mut problems = Vec::new();
     let found: Vec<PathBuf> = find_items(project, &mut problems).into_iter().map(|(_, _, d)| d).filter(|d| d.file_name().is_some_and(|n| key::same(&n.to_string_lossy(), k))).collect();
     if found.len() > 1 {
-        let mut rel: Vec<String> = found.iter().map(|d| d.strip_prefix(&project.root).unwrap_or(d).to_string_lossy().replace('\\', "/")).collect();
+        let mut rel: Vec<String> = found.iter().map(|d| d.trim_prefix(&project.root).to_string_lossy().replace('\\', "/")).collect();
         rel.sort();
         return Err(crate::Error::new("duplicate_key", format!("the key {k} is held by {} folders: {}; `lib check` lists them", found.len(), rel.join(", "))));
     }

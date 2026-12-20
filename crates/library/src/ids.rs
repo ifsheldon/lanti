@@ -115,8 +115,7 @@ pub fn parse_arxiv(s: &str) -> Option<String> {
         t = rest.trim_start();
     } else if let Some(path) = url_path(t, &["arxiv.org", "www.arxiv.org", "export.arxiv.org"]) {
         t = path.strip_prefix("abs/").or_else(|| path.strip_prefix("pdf/"))?;
-        t = t.trim_end_matches('/');
-        t = t.strip_suffix(".pdf").unwrap_or(t);
+        t = t.trim_end_matches('/').trim_suffix(".pdf");
     }
     arxiv_re().is_match(t).then(|| t.to_string())
 }
