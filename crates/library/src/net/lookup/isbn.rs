@@ -1,11 +1,17 @@
-//! An ISBN through the Library of Congress's catalogue, then K10plus (the union catalogue of
-//! German libraries), both over SRU with MARCXML answers: the order Zotero's search tries them
-//! in (by priority, 97 and 99), the second only when the first finds nothing.
+//! An ISBN through the catalogues Zotero's search asks, in Zotero's order, each only for the
+//! ISBNs it takes, until one has a record.
 //!
-//! A port of Zotero's "Library of Congress ISBN" translator (`Library of Congress ISBN.js`, by
-//! Sebastian Karcher; the file states no copyright line) and "K10plus ISBN" translator (`K10plus ISBN.js`), Copyright © 2015
-//! Philipp Zumstein. Licensed under the GNU Affero General Public License, version 3 or later.
-//! Left out: K10plus's table-of-contents PDF attachment.
+//! Zotero runs every search translator whose `detectSearch` accepts the ISBN, sorted by
+//! `priority` (lower first) and, on equal priority, by label (`Zotero.Translators` sorts its
+//! cache so, and the search's own sort is stable), and moves to the next while one returns no
+//! item. [`SOURCES`] is that list for ISBNs; the ones left out are named there, with why.
+//!
+//! Here: the Library of Congress and K10plus (the union catalogue of German libraries), both
+//! over SRU with MARCXML answers. A port of Zotero's "Library of Congress ISBN" translator
+//! (`Library of Congress ISBN.js`, by Sebastian Karcher; the file states no copyright line)
+//! and "K10plus ISBN" translator (`K10plus ISBN.js`), Copyright © 2015 Philipp Zumstein.
+//! Licensed under the GNU Affero General Public License, version 3 or later. Left out:
+//! K10plus's table-of-contents PDF attachment.
 
 use super::Lookup;
 use lanti_ref_formats::item::{Item, clean_isbn, to_isbn13};
@@ -14,12 +20,29 @@ use lanti_ref_formats::marcxml;
 use regex::Regex;
 use std::sync::OnceLock;
 
+/// One catalogue: the ISBNs it takes (`detectSearch`, given the ISBN as `ZU.cleanISBN` leaves
+/// it: ten or thirteen characters, as written) and its search.
+struct Source {
+    accepts: fn(&str) -> bool,
+    search: fn(&mut Lookup, &str) -> Option<Item>,
+}
+
+fn any(_: &str) -> bool {
+    true
+}
+
+/// Zotero's ISBN search translators in the order it tries them (priority, then label):
+///
+/// - 97 Library of Congress ISBN: every ISBN.
+/// - 99 K10plus ISBN: every ISBN.
+const SOURCES: &[Source] = &[Source { accepts: any, search: loc }, Source { accepts: any, search: k10plus }];
+
 pub fn search(l: &mut Lookup, isbn: &str) -> Option<Item> {
     let Some(clean) = clean_isbn(isbn, false) else {
         l.note_rejected(format!("{isbn} isn't a valid ISBN"));
         return None;
     };
-    loc(l, &clean).or_else(|| k10plus(l, &clean))
+    SOURCES.iter().filter(|s| (s.accepts)(&clean)).find_map(|s| (s.search)(l, &clean))
 }
 
 /// The Library of Congress: one record. Zotero reads the answer whatever its status (it uses
