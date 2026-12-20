@@ -263,13 +263,16 @@ pub fn on_quit(s: &mut App) {
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = false;
     let now = Instant::now();
-    let p = &mut s.library.trash;
+    let lib = &mut s.library;
+    let p = &mut lib.trash;
     let mut soonest: Option<Duration> = None;
     let mut i = 0;
     while i < p.batches.len() {
         match p.batches[i].countdown.until {
             Some(until) if until <= now => {
                 let b = p.batches.remove(i);
+                // Their folders going is the app's own doing: read again in place, not a rescan.
+                lib.watch.own(b.items.iter().map(|(dir, _)| dir.clone()));
                 send(p, b);
                 changed = true;
             }
@@ -286,6 +289,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         tx.wake_after(left);
     }
     let mut answers: Vec<(PathBuf, Vec<Trashed>)> = Vec::new();
+    let p = &mut s.library.trash;
     p.going.retain(|g| match g.rx.try_recv() {
         Ok(done) => {
             answers.push((g.root.clone(), done));

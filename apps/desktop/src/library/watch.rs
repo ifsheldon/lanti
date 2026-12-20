@@ -10,7 +10,10 @@
 //! field being edited kept.
 //!
 //! The app's own writes come back through the watcher too. They aren't filtered: reading an item
-//! again gives the same row, so nothing on screen moves.
+//! again gives the same row, so nothing on screen moves. A folder the app itself renamed or sent
+//! to the trash ([`Watch::own`]) is read again as the item it was, instead of being taken for a
+//! collection removed: that was a rescan of the whole project (about 50 ms on a thread for 5,000
+//! items) after every key rename and Delete.
 
 use super::{Data, platform};
 use crate::app::App;
@@ -36,6 +39,22 @@ pub struct Watch {
     starting: Option<std::sync::mpsc::Receiver<Result<platform::Watcher, String>>>,
     /// The reference directories watched, for the project being shown.
     dirs: Vec<PathBuf>,
+    /// Item folders the app itself just renamed or trashed, and when.
+    own: Vec<(PathBuf, Instant)>,
+}
+
+/// How long a folder the app moved is still taken as its own when the watcher reports it: the
+/// events come within milliseconds, the trash on some systems a while later.
+const OWN: Duration = Duration::from_secs(5);
+
+impl Watch {
+    /// Item folders the app is about to rename or send to the trash: their changes are read as
+    /// those items, never as a collection removed.
+    pub fn own(&mut self, dirs: impl IntoIterator<Item = PathBuf>) {
+        let now = Instant::now();
+        self.own.retain(|(_, at)| now.duration_since(*at) < OWN);
+        self.own.extend(dirs.into_iter().map(|d| (d, now)));
+    }
 }
 
 #[derive(Default)]
@@ -100,6 +119,7 @@ pub fn stop(s: &mut App) {
     w.watcher = None;
     w.starting = None;
     w.dirs.clear();
+    w.own.clear();
     w.changes.lock().unwrap_or_else(|e| e.into_inner()).generation += 1;
 }
 
@@ -143,7 +163,9 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
     }
     let t0 = rune::time::now();
     let Some(d) = &s.library.data else { return false };
-    match affected(d, &s.library.watch.dirs, &paths) {
+    let w = &mut s.library.watch;
+    w.own.retain(|(_, at)| at.elapsed() < OWN);
+    match affected(d, &w.dirs, &w.own, &paths) {
         Some(dirs) if !all && dirs.len() <= IN_PLACE => {
             if dirs.is_empty() {
                 return false;
@@ -168,12 +190,19 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
 
 /// The item folders `paths` touched, or `None` when the change is the collections' own (a
 /// folder that isn't an item made or removed): then the tree must be read again.
-fn affected(d: &Data, refs: &[PathBuf], paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
+fn affected(d: &Data, refs: &[PathBuf], own: &[(PathBuf, Instant)], paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
     let known: HashSet<&Path> = d.lib.items.iter().map(|i| i.dir.as_path()).collect();
     let mut out: Vec<PathBuf> = Vec::new();
     let mut seen: HashSet<PathBuf> = HashSet::new();
     for p in paths {
         let Some(root) = refs.iter().find(|r| p.starts_with(r)) else { continue };
+        // In a folder the app moved: that item, read again (gone, it leaves the table).
+        if let Some((dir, _)) = own.iter().find(|(o, _)| p.starts_with(o)) {
+            if seen.insert(dir.clone()) {
+                out.push(dir.clone());
+            }
+            continue;
+        }
         let rel = p.strip_prefix(root).unwrap_or(p);
         let mut dir = root.clone();
         let mut item = None;
