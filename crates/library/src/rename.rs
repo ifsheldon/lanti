@@ -1,5 +1,5 @@
 //! Renaming an item's citation key (spec 4.1): the folder, the files named after the key
-//! (`<key>.pdf`, `<key>.pdf.ocr.json`, any `<key>.*`), the key in `ref.bib`, those names in
+//! (`<key>.pdf`, `<key>.pdf.ocr.json`, any `<key>.*`, another version's `<key>-v<n>.pdf`), the key in `ref.bib`, those names in
 //! `lock.toml` and the `file` of each annotation, all at once.
 //!
 //! Everything is worked out and checked before the first change. A file system can't change
@@ -25,14 +25,21 @@ pub struct RenamePlan {
     pub writes: Vec<(String, String)>,
 }
 
-/// The new name of a file named after `old` (`old.pdf` → `new.pdf`). The item's own files never
-/// are, whatever the key: an item keyed `ref` or `metadata` (a PDF called `ref.pdf` gives that
-/// key) keeps its `ref.bib` and `metadata.toml`.
+/// The new name of a file named after `old` (`old.pdf` → `new.pdf`), and of another arXiv
+/// version kept beside it (`old-v2.pdf` → `new-v2.pdf`, spec 7.2), with its OCR file. Other
+/// names that only start with the key (`old-notes.pdf`) are the person's and stay. The item's
+/// own files never are, whatever the key: an item keyed `ref` or `metadata` (a PDF called
+/// `ref.pdf` gives that key) keeps its `ref.bib` and `metadata.toml`.
 fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
     if crate::item::is_item_file(name) && !name.ends_with(crate::item::OCR_SUFFIX) {
         return None;
     }
-    name.strip_prefix(old).filter(|rest| rest.starts_with('.')).map(|rest| format!("{new}{rest}"))
+    let rest = name.strip_prefix(old)?;
+    let version = || {
+        let pdf = rest.strip_prefix("-v")?.split_once(".pdf")?;
+        (!pdf.0.is_empty() && pdf.0.bytes().all(|b| b.is_ascii_digit()) && (pdf.1.is_empty() || pdf.1 == crate::item::OCR_SUFFIX)).then_some(())
+    };
+    (rest.starts_with('.') || version().is_some()).then(|| format!("{new}{rest}"))
 }
 
 pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {

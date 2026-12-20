@@ -393,6 +393,30 @@ fn rename_changes_everything_together() {
     assert_eq!(names, ["metadata.toml", "ref.bib", "renamed2020.pdf"]);
 }
 
+/// A bug found: the other arXiv version kept beside the PDF (`<key>-v2.pdf`, spec 7.2) kept the
+/// old key when the item was renamed. It follows now, in `lock.toml` and the annotations too;
+/// another file that only starts with the key stays.
+#[test]
+fn rename_takes_another_version_along() {
+    let (p, root) = project("rename-version");
+    put(&p, "refs/smith2020deep", &[
+        ("ref.bib", &bib("smith2020deep", "  eprint = {2001.00001},\n")),
+        ("lock.toml", &format!("[[file]]\nname = \"smith2020deep-notes.pdf\"\nhash = \"{HELLO_HASH}\"\n\n[[file]]\nname = \"smith2020deep-v2.pdf\"\nhash = \"{HELLO_HASH}\"\n\n[[file]]\nname = \"smith2020deep.pdf\"\nhash = \"{HELLO_HASH}\"\n")),
+        ("annotation.jsonc", "{\"version\": 1, \"annotations\": [{\"id\": \"a\", \"file\": \"smith2020deep-v2.pdf\", \"page\": 1}, {\"id\": \"b\", \"file\": \"smith2020deep-notes.pdf\", \"page\": 1}]}\n"),
+        ("smith2020deep.pdf", "hello"),
+        ("smith2020deep-v2.pdf", "hello"),
+        ("smith2020deep-notes.pdf", "hello"),
+    ]);
+    ok_in(&p, &root, &["rename", "smith2020deep", "smith2020"]);
+    let now = snapshot(&p.join("refs/smith2020"));
+    let names: Vec<&str> = now.keys().map(String::as_str).collect();
+    assert_eq!(names, ["annotation.jsonc", "lock.toml", "ref.bib", "smith2020-v2.pdf", "smith2020.pdf", "smith2020deep-notes.pdf"]);
+    let text = |f: &str| String::from_utf8(now[f].clone()).unwrap();
+    assert!(text("lock.toml").contains("\"smith2020-v2.pdf\"") && text("lock.toml").contains("\"smith2020deep-notes.pdf\""));
+    assert!(text("annotation.jsonc").contains("\"file\": \"smith2020-v2.pdf\"") && text("annotation.jsonc").contains("\"file\": \"smith2020deep-notes.pdf\""));
+    assert_eq!(json_in(&p, &root, &["check"])["errors"], 0);
+}
+
 #[test]
 fn files_round_trip_byte_for_byte() {
     let (p, root) = project("roundtrip");
