@@ -27,7 +27,7 @@ pub struct Library {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScanProblem {
-    /// `refs_missing` or `unreadable`.
+    /// `refs_missing`, `refs_nested` or `unreadable`.
     pub code: &'static str,
     pub path: PathBuf,
     pub message: String,
@@ -110,7 +110,18 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>
     let mut collections = Vec::new();
     // One level of folders at a time, each level's folders listed in parallel.
     let mut level: Vec<(String, Vec<String>, PathBuf)> = Vec::new();
-    for (name, path) in project.refs_dirs() {
+    let dirs = project.refs_dirs();
+    // A reference directory inside another (`refs/sub` beside `refs`, or a second name for one
+    // through a link) adds nothing: its items are found from the outer one, and walking it too
+    // would list them twice (and call every key a duplicate).
+    let real: Vec<PathBuf> = dirs.iter().map(|(_, p)| p.canonicalize().unwrap_or_else(|_| p.clone())).collect();
+    for (n, (name, path)) in dirs.into_iter().enumerate() {
+        let outer = (0..real.len()).find(|&o| o != n && real[n].starts_with(&real[o]) && (real[n] != real[o] || o < n));
+        if let Some(o) = outer {
+            let within = &project.config.refs[o];
+            problems.push(ScanProblem { code: "refs_nested", message: format!("the reference directory {name} is inside {within}, which lists its items already; take it out of the project file"), path });
+            continue;
+        }
         if path.is_dir() {
             level.push((name, Vec::new(), path));
         } else {

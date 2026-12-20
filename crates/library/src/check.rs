@@ -12,6 +12,7 @@
 //! - `asset_not_locked`: `metadata.toml` tracks an asset `lock.toml` doesn't list yet;
 //! - `attachment_not_locked`: a file beside `ref.bib` that `lock.toml` doesn't list;
 //! - `refs_missing`, `unreadable`: a reference directory isn't there, a folder doesn't read;
+//! - `refs_nested`: a reference directory is inside another, so it adds nothing;
 //! - `reserved_key`: the key is a name Windows reserves (`aux`, `con`, `com1`...): the folder
 //!   reads here but can't exist on Windows.
 
