@@ -3173,6 +3173,7 @@ library-details = Dettagli
 library-select-item = Seleziona un elemento per vederne i dettagli.
 library-doi = DOI
 library-url = URL
+library-field-empty = Vuoto
 library-citation-key = Chiave di citazione
 library-copy-key = Copia chiave di citazione
 library-copy-bibtex = Copia BibTeX

@@ -3459,6 +3459,7 @@ library-details = التفاصيل
 library-select-item = حدد عنصرًا لعرض تفاصيله.
 library-doi = DOI
 library-url = الرابط
+library-field-empty = فارغ
 library-citation-key = مفتاح الاستشهاد
 library-copy-key = نسخ مفتاح الاستشهاد
 library-copy-bibtex = نسخ BibTeX

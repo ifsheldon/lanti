@@ -262,11 +262,9 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
         .px(6.0)
         .ml(-6.0)
         .py(4.0)
-        .center_y()
         .radius(k.radius.md)
-        .hover(tk.hover())
         .help(t::library_rename_key())
-        .child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().shrink().min_w(0.0))
+        .child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0))
         .on_press(move |s: &mut App, tx: &mut Tx| {
             let Some(key) = s.library.data.as_ref().and_then(|d| d.by_id.get(&item_id).map(|&i| d.lib.items[i].key.clone())) else { return };
             let mut edit = TextEdit::new(&key);
@@ -274,7 +272,7 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
             s.library.key_edit = Some(FieldEdit { item: item_id.clone(), field: "key", edit, error: None });
             tx.focus_when_shown(KEY_FIELD, false);
         });
-    row().w_full().gap(4.0).center_y().child(key).child(copy)
+    row().w_full().gap(4.0).center_y().child(editable_look(key, k.ty.mono, dark)).child(copy)
 }
 
 /// A field's value, which a click turns into its editor: the field's BibTeX text (accents as
@@ -283,7 +281,6 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
 #[expect(clippy::too_many_arguments, reason = "a view builder: each argument is a part of the field as drawn, and a struct for them would be built at one call")]
 fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit, dark: bool) -> El {
     let c = &k.c;
-    let tk = tokens::tokens(dark);
     if let Some(f) = s.library.field.as_ref().filter(|f| f.item == id && f.field == field) {
         // Long fields wrap as they read (Return still writes them); short ones are one line.
         let input = text_input(&f.edit, font).key(FIELD);
@@ -322,14 +319,21 @@ fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, 
         }
         return e;
     }
-    let empty = shown.is_empty();
-    let words = if empty { "—".to_string() } else { shown };
+    // An empty field is blank space, not a dash: the outline and pencil on hover and focus say
+    // it can be filled (`editable_look`), and a screen reader hears "Empty".
+    let spoken = if shown.is_empty() { t::library_field_empty().to_string() } else { shown.clone() };
+    let value = match () {
+        _ if shown.is_empty() => el().grow(1.0),
+        // A DOI or URL has no spaces to wrap at.
+        _ if font.family == rune::Family::Mono => text(shown).font(font).color(ink).wrap_anywhere().grow(1.0).shrink().min_w(0.0),
+        _ => text(shown).font(font).color(ink).wrap().grow(1.0).shrink().min_w(0.0),
+    };
     let item_id = id.to_string();
-    row()
+    let cell = row()
         .key(format!("library-v-{field}"))
         .role("button")
         .label(label.to_string())
-        .description(words.clone())
+        .description(spoken)
         .focusable(true)
         .w_full()
         .min_h(28.0)
@@ -337,10 +341,24 @@ fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, 
         .ml(-6.0)
         .py(4.0)
         .radius(k.radius.md)
-        .hover(tk.hover())
-        // A DOI or URL has no spaces to wrap at.
-        .child(if font.family == rune::Family::Mono { text(words).font(font).color(if empty { tk.text_faint } else { ink }).wrap_anywhere().w_full() } else { text(words).font(font).color(if empty { tk.text_faint } else { ink }).wrap().w_full() })
-        .on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &item_id, field, tx))
+        .child(value)
+        .on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &item_id, field, tx));
+    editable_look(cell, font, dark)
+}
+
+/// What says a value edits in place, the same on every editable field, empty or not: under the
+/// pointer, a hairline outline in a field's own outline colour (`border-strong`), so the cell
+/// reads as the field it turns into; under keyboard focus, the kit's focus ring in its place, as
+/// every control here has. Either way a pencil shows at the cell's right end. No hover fill
+/// with the outline: the two together read as a greyed-out field. The pencil's room is kept at
+/// rest too, so a long DOI or title never reflows when it shows (an overlay would cover the
+/// value's last characters instead). All of it lands at once (DESIGN.md: hover).
+fn editable_look(cell: El, font: rune::TextStyle, dark: bool) -> El {
+    let tk = tokens::tokens(dark);
+    let lh = if font.line_height > 0.0 { font.line_height } else { font.size * 1.25 };
+    // On the first line, centred on it, however many lines the value wraps to.
+    let pencil = icon(&ic::PENCIL_LINE, 14.0).color(tk.text_faint).mt((lh - 14.0) / 2.0).group_opacity(0.0, 1.0);
+    cell.items_start().gap(4.0).border(1.0, rune::Color::TRANSPARENT).hover_border(tk.border_strong).hover_group().child(pencil)
 }
 
 fn start_edit(s: &mut App, id: &str, field: &'static str, tx: &mut Tx) {

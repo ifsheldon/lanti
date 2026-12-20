@@ -4867,6 +4867,8 @@ library-select-item = Select an item to see its details.
 library-doi = DOI
 # Library view: details field: the work's web address.
 library-url = URL
+# Library view: what a screen reader says for a details field that has no value (DOI, URL and the like), shown as blank space.
+library-field-empty = Empty
 # Library view: details field: the key a LaTeX document cites the item by.
 library-citation-key = Citation key
 # Library view: button beside it, and command: copies the citation key.

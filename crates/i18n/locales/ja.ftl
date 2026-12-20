@@ -2915,6 +2915,7 @@ library-details = 詳細
 library-select-item = 項目を選択すると詳細が表示されます。
 library-doi = DOI
 library-url = URL
+library-field-empty = 未入力
 library-citation-key = 引用キー
 library-copy-key = 引用キーをコピー
 library-copy-bibtex = BibTeX をコピー

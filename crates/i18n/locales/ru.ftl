@@ -3306,6 +3306,7 @@ library-details = Сведения
 library-select-item = Выберите запись, чтобы увидеть сведения о ней.
 library-doi = DOI
 library-url = URL
+library-field-empty = Пусто
 library-citation-key = Ключ цитирования
 library-copy-key = Скопировать ключ цитирования
 library-copy-bibtex = Скопировать BibTeX
