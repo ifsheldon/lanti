@@ -235,6 +235,13 @@ pub fn search(l: &mut Lookup, id: &str) -> Option<Item> {
     };
     let feed = doc.root_element();
     let entry = feed.children().find(|n| n.is_element() && n.tag_name().name() == "entry")?;
+    let versioned = first_text(entry, "id");
+    // An id arXiv refuses comes back as an entry too, `…/api/errors#…` titled `Error`: not a
+    // paper (Zotero's translator throws there).
+    if !versioned.contains("/abs/") {
+        l.note_rejected(format!("arXiv refused {id}: {}", trim_internal(&first_text(entry, "summary"))));
+        return None;
+    }
     let mut item = Item::new("preprint");
     item.set("title", Some(trim_internal(&first_text(entry, "title"))));
     item.set("date", str_to_iso(&first_text(entry, "updated")));
@@ -249,7 +256,6 @@ pub fn search(l: &mut Lookup, id: &str) -> Option<Item> {
             item.tags.push(t);
         }
     }
-    let versioned = first_text(entry, "id");
     // The first `vN` in the URL goes (`…/abs/1706.03762v7` → `…/abs/1706.03762`).
     let url = remove_first_version(&versioned);
     let doi = first_text(entry, "doi");

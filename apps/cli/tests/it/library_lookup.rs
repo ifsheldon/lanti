@@ -161,3 +161,16 @@ fn a_reply_cannot_inject_bibtex_fields() {
     assert!(!bib.contains("\n  eprint") && !bib.contains("\n  archiveprefix"), "{bib}");
     assert!(bib.contains("url = {https://example.org/x%7D, eprint = %7B1706.03762%7D, archiveprefix = %7BarXiv}"), "{bib}");
 }
+
+/// An id arXiv refuses comes back as an entry titled `Error`: a rejected lookup, not an item.
+#[test]
+fn an_arxiv_error_entry_is_not_a_paper() {
+    let e = env("arxiv-error");
+    e.reply(
+        "export.arxiv.org/api/query?id_list=1706.12345&max_results=1",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><id>http://arxiv.org/api/errors#incorrect_id_format_for_1706.12345</id><title>Error</title><summary>incorrect id format for 1706.12345</summary><updated>2026-12-20T00:00:00-05:00</updated><author><name>arXiv api core</name></author></entry></feed>\n",
+    );
+    let (r, code) = e.add("arXiv:1706.12345");
+    assert_eq!((r["error"]["code"].as_str(), code), (Some("rejected"), 7), "{r}");
+    assert!(r["error"]["message"].as_str().unwrap().contains("incorrect id format"), "{r}");
+}
