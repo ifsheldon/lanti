@@ -2,8 +2,9 @@
 //! (`Ingest::complete`, as `lib complete` does), on a thread, and the item's row and details are
 //! read again when it lands. The citation key stays (spec 4.1); when the new data would name it
 //! otherwise, completion marks the item (`metadata.toml`'s `provisional-key`) and
-//! the details pane offers that rename, worked out from the item on disk each time it shows, so
-//! the offer outlives a restart. What fails says why in the error pill.
+//! the details pane offers that rename, worked out from the item as read (the marker is on
+//! `Item`, the watcher reads the item again when the file changes), so the offer outlives a
+//! restart. What fails says why in the error pill.
 
 use super::{Failed, platform};
 use crate::app::App;

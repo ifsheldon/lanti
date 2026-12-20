@@ -95,6 +95,9 @@ pub struct Item {
     pub added: Option<String>,
     /// `metadata.toml` says ingest left it to be completed.
     pub incomplete: bool,
+    /// `metadata.toml`'s `provisional-key`: the key was made before the data was known, and the
+    /// key the data gives is offered (`rename::suggested`).
+    pub provisional_key: bool,
     /// `lock.toml`'s entries.
     pub lock: Vec<LockEntry>,
     pub annotation_count: usize,
@@ -138,6 +141,7 @@ impl Item {
             track: Vec::new(),
             added: None,
             incomplete: false,
+            provisional_key: false,
             lock: Vec::new(),
             annotation_count: 0,
             unlocated_count: 0,
@@ -195,7 +199,7 @@ impl Item {
             Ok(Some(s)) => {
                 has_metadata = true;
                 match Metadata::parse(&s) {
-                    Ok(m) => meta = Some((m.tags(), m.track(), m.added(), m.incomplete())),
+                    Ok(m) => meta = Some((m.tags(), m.track(), m.added(), m.incomplete(), m.provisional_key())),
                     Err(e) => err(METADATA_FILE, e),
                 }
             }
@@ -225,8 +229,8 @@ impl Item {
             Err(e) => err(ANNOTATION_FILE, e),
         }
         item.bib = bib;
-        if let Some((tags, track, added, incomplete)) = meta {
-            (item.tags, item.track, item.added, item.incomplete) = (tags, track, added, incomplete);
+        if let Some((tags, track, added, incomplete, provisional_key)) = meta {
+            (item.tags, item.track, item.added, item.incomplete, item.provisional_key) = (tags, track, added, incomplete, provisional_key);
         }
         item.lock = lock.unwrap_or_default();
         (item.annotation_count, item.unlocated_count) = ann.unwrap_or((0, 0));
@@ -249,6 +253,7 @@ impl Item {
             track: Vec::new(),
             added: None,
             incomplete: false,
+            provisional_key: false,
             files: lock.iter().filter(|e| !e.is_asset() && e.hash.is_some()).map(|e| e.name.clone()).collect(),
             has_lock: !lock.is_empty(),
             lock,

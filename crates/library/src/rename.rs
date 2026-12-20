@@ -94,15 +94,18 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
 
 /// The key to offer an item whose key was made before its data was known (`provisional-key`):
 /// what its data gives now, as ingest would name it, when that isn't its key. Worked out from
-/// the item as read, so an edit of `ref.bib` since is taken into account. The marker is read
-/// from `metadata.toml` as it is now (a file of a few lines: microseconds).
+/// the item as read (its `ref.bib` and marker as the scan or the last reload of it found them),
+/// without reading a file: the app asks on every frame the details pane shows.
 pub fn suggested(lib: &Library, item: &Item) -> Option<String> {
-    if !item.has_metadata || !item.read_metadata().ok()?.provisional_key() {
+    if !item.provisional_key {
         return None;
     }
     let entry = item.bib.as_ref()?;
-    let parent = item.dir.parent()?;
-    let k = key::generate(Some(entry), None, |k| !key::same(k, &item.key) && (lib.is_taken(k) || parent.join(k).exists()));
+    // Taken: another item's key, or a collection beside the item (the folder it would be renamed
+    // to), as the scan listed them. A loose file of that name beside it isn't known without
+    // looking: the rename then refuses it (`key_exists`) and says so.
+    let beside = |k: &str| lib.collections.iter().any(|c| c.len() == item.collection.len() + 1 && c.starts_with(&item.collection) && c.last().is_some_and(|n| key::same(n, k)));
+    let k = key::generate(Some(entry), None, |k| !key::same(k, &item.key) && (lib.is_taken(k) || beside(k)));
     (!key::same(&k, &item.key)).then_some(k)
 }
 
