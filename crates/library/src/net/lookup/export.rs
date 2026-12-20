@@ -163,6 +163,14 @@ impl Out {
         }
         let mut v = value.to_string();
         let verbatim = matches!(name, "url" | "doi" | "file" | "lccn");
+        // A value written verbatim comes from the reply as it is, and a `}` in it would close
+        // the field and start others (`x}, eprint = {…`): a URL's braces are percent-encoded
+        // (they aren't valid in one raw), and an identifier whose braces don't pair is dropped.
+        if name == "url" {
+            v = v.replace('{', "%7B").replace('}', "%7D");
+        } else if (verbatim || macro_value) && !balanced(&v) {
+            return;
+        }
         if !macro_value && !verbatim {
             v = escape(&v);
             if CASE_PROTECTED.contains(&name) {
@@ -183,6 +191,20 @@ impl Out {
             self.0.push('}');
         }
     }
+}
+
+/// Every `}` closes a `{` before it, and every `{` is closed: the value stays one BibTeX field.
+fn balanced(s: &str) -> bool {
+    let mut depth = 0usize;
+    for c in s.chars() {
+        match c {
+            '{' => depth += 1,
+            '}' if depth == 0 => return false,
+            '}' => depth -= 1,
+            _ => {}
+        }
+    }
+    depth == 0
 }
 
 /// `parseExtraFields`: each line, and its `Field: value` split when it has one.

@@ -146,3 +146,18 @@ fn a_reply_declaring_xml_entities_is_rejected() {
     assert_eq!((r["error"]["code"].as_str(), code), (Some("rejected"), 7), "{r}");
     assert!(!e.p.join("refs").exists() || std::fs::read_dir(e.p.join("refs")).unwrap().next().is_none());
 }
+
+/// A brace in a URL or an identifier from a reply can't close its BibTeX field and add others
+/// (a security finding: a DataCite URL forged an `eprint`, and that arXiv paper was then refused
+/// as a duplicate).
+#[test]
+fn a_reply_cannot_inject_bibtex_fields() {
+    let e = env("inject");
+    e.reply(
+        "doi.org/10.9999%2Finj",
+        r#"{"id":"https://doi.org/10.9999/inj","doi":"10.9999/inj","url":"https://example.org/x}, eprint = {1706.03762}, archiveprefix = {arXiv","types":{"resourceTypeGeneral":"Text","citeproc":"article-journal"},"creators":[{"nameType":"Personal","givenName":"Ann","familyName":"Smith"}],"titles":[{"title":"Some dataset"}],"publisher":"Zenodo","publicationYear":2020,"dates":[{"date":"2020","dateType":"Issued"}],"providerId": "x"}"#,
+    );
+    let bib = e.bib("10.9999/inj");
+    assert!(!bib.contains("\n  eprint") && !bib.contains("\n  archiveprefix"), "{bib}");
+    assert!(bib.contains("url = {https://example.org/x%7D, eprint = %7B1706.03762%7D, archiveprefix = %7BarXiv}"), "{bib}");
+}
