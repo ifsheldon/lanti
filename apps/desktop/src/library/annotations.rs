@@ -14,7 +14,7 @@
 //! What isn't an annotation (edit text, redact, sign, crop, fill a form…) is the reader's own
 //! edit on the open document: it makes the tab edited, and since the attachment has no place to
 //! be saved back to (`has_place`), Save asks where, starting in the item's `assets/`
-//! (`copy_dialog`), and the tab goes on as that copy (`leaving`). Every write the app makes goes
+//! (`ask_save`), and the tab goes on as that copy (`leaving`). Every write the app makes goes
 //! through `files`, which refuses an attachment (`guard`).
 
 use crate::app::App;
@@ -627,20 +627,40 @@ fn step(s: &mut App, back: bool) -> bool {
 // ---- Saving a page edit as a copy ----
 
 /// Where Save As starts for tab `i`'s document: the item's `assets/` and `<key>-edited.pdf`
-/// (spec 6), the folder made if it isn't there yet.
+/// (spec 6).
 pub fn copy_place(s: &App, i: usize) -> Option<(String, PathBuf)> {
     let m = mode(s, i)?;
-    let dir = m.dir.join(ASSETS_DIR);
-    let _ = std::fs::create_dir_all(&dir);
-    Some((format!("{}-edited.pdf", m.key), dir))
+    Some((format!("{}-edited.pdf", m.key), m.dir.join(ASSETS_DIR)))
 }
 
-/// Save As's dialog for tab `i`, starting in the item's `assets/` when it's an attachment.
-pub fn copy_dialog(s: &App, i: usize, o: rune::FileDialogOptions) -> rune::FileDialogOptions {
-    match copy_place(s, i) {
-        Some((name, dir)) => rune::FileDialogOptions { title: t::library_save_edited_copy().into(), file_name: Some(name), directory: Some(dir), ..o },
-        None => o,
-    }
+/// Save As's dialog for tab `i`, then `then` with the place picked: for an attachment it starts
+/// in the item's `assets/`. A dialog can't start in a folder that isn't there, so a missing
+/// `assets/` is made for it, and taken away again when the dialog is cancelled or the copy went
+/// elsewhere and left it empty: the item gets the folder only with a copy in it.
+#[cfg(target_arch = "wasm32")]
+pub fn ask_save(_: &App, _: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static) {
+    // No library on the web: there is no item folder to start in.
+    crate::files::ask_save(tx, o, then)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn ask_save(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static) {
+    let Some((name, dir)) = copy_place(s, i) else {
+        return crate::files::ask_save(tx, o, then);
+    };
+    let made = !dir.exists() && std::fs::create_dir_all(&dir).is_ok();
+    let o = rune::FileDialogOptions { title: t::library_save_edited_copy().into(), file_name: Some(name), directory: Some(dir.clone()), ..o };
+    let tidy = move || {
+        if made && std::fs::read_dir(&dir).is_ok_and(|mut d| d.next().is_none()) {
+            let _ = std::fs::remove_dir(&dir);
+        }
+    };
+    tx.save_file(o, move |s: &mut App, result, tx| {
+        if let Ok(Some(path)) = result {
+            then(s, path, tx);
+        }
+        tidy();
+    });
 }
 
 /// Tab `i`, an attachment, was saved to `to`: it goes on as that copy, opened again, its edits
