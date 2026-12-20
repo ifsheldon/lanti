@@ -20,7 +20,7 @@ pub fn read_opt(path: &Path) -> Result<Option<String>> {
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     static N: AtomicU64 = AtomicU64::new(0);
     let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
     // Hidden, so a scan running meanwhile never takes it for an item's file.
     let tmp = dir.join(format!(".{name}.{}-{}.tmp", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     let result = (|| {

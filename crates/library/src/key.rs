@@ -159,7 +159,7 @@ pub fn fold_search(s: &str) -> String {
 }
 
 fn han_pinyin(c: char) -> String {
-    c.to_pinyin().map(|p| fold_plain(p.plain())).unwrap_or_default()
+    c.to_pinyin().map_or_default(|p| fold_plain(p.plain()))
 }
 
 /// The crate's plain readings write ü as ü (lü): fold it as everything else.
@@ -250,11 +250,11 @@ pub fn base(entry: Option<&Entry>, file_name: Option<&str>) -> String {
             let a = e.authors();
             if a.is_empty() { e.editors() } else { a }
         };
-        let family = people.first().map(|p| if p.family.chars().any(is_han) { surname_pinyin(&p.family) } else { fold_ascii(&p.family) }).unwrap_or_default();
+        let family = people.first().map_or_default(|p| if p.family.chars().any(is_han) { surname_pinyin(&p.family) } else { fold_ascii(&p.family) });
         let year = e.year().unwrap_or_default();
-        let words = e.title().map(|t| content_words(&t)).unwrap_or_default();
+        let words = e.title().map_or_default(|t| content_words(&t));
         let key = if !family.is_empty() {
-            format!("{family}{year}{}", words.first().map(String::as_str).unwrap_or(""))
+            format!("{family}{year}{}", words.first().map_or_default(String::as_str))
         } else if !words.is_empty() {
             format!("{}{year}", words.iter().take(2).cloned().collect::<String>())
         } else {

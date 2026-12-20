@@ -80,8 +80,7 @@ pub fn parse_reply(body: &str) -> Result<Option<Recognized>, NetError> {
     let authors = v
         .get("authors")
         .and_then(Value::as_array)
-        .map(|a| a.iter().map(|p| (text(p, "firstName").unwrap_or_default(), text(p, "lastName").unwrap_or_default())).filter(|(g, f)| !g.is_empty() || !f.is_empty()).collect())
-        .unwrap_or_default();
+        .map_or_default(|a| a.iter().map(|p| (text(p, "firstName").unwrap_or_default(), text(p, "lastName").unwrap_or_default())).filter(|(g, f)| !g.is_empty() || !f.is_empty()).collect());
     let r = Recognized {
         arxiv: text(&v, "arxiv"),
         doi: text(&v, "doi"),

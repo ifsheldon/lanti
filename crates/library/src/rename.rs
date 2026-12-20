@@ -154,7 +154,7 @@ impl RenamePlan {
         // are the same folder.
         let step = |a: &PathBuf, b: &PathBuf, done: &mut Vec<Done>| -> Result<()> {
             if key::same(&a.to_string_lossy(), &b.to_string_lossy()) {
-                let via = a.with_file_name(format!(".{}.renaming", b.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+                let via = a.with_file_name(format!(".{}.renaming", b.file_name().map_or_default(|n| n.to_string_lossy().into_owned())));
                 mv(a, &via, done)?;
                 mv(&via, b, done)
             } else {

@@ -98,7 +98,7 @@ impl Ingest<'_> {
             add_id_fields(&mut entry, &r.identifiers());
         }
         // Another item that is this paper: say so, change nothing (the person keeps one).
-        let ids = merge_ids(ids::of_entry(&entry), &recognized.as_ref().map(|r| ids_of(&r.identifiers())).unwrap_or_default());
+        let ids = merge_ids(ids::of_entry(&entry), &recognized.as_ref().map_or_default(|r| ids_of(&r.identifiers())));
         if let Some((rule, other)) = self.index.by_ids(&ids, Some(pos)).map(|(r, p)| (r, &self.lib.items[p])) {
             return Err(AddError::Duplicate { rule, key: other.key.clone(), dir: other.dir.clone() });
         }
@@ -109,7 +109,7 @@ impl Ingest<'_> {
                 entry.fields.push(f.clone());
             }
         }
-        let parent = dir.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+        let parent = dir.parent().map_or_default(std::path::Path::to_path_buf);
         let lib = &*self.lib;
         let suggested = key::generate(Some(&entry), None, |k| !key::same(k, &key) && (lib.is_taken(k) || parent.join(k).exists()));
         let possible = self.index.possible(&entry).iter().filter(|&&p| p != pos).map(|&p| lib.items[p].key.clone()).collect();

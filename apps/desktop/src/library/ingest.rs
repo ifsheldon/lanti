@@ -230,7 +230,7 @@ pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<String>) {
     for f in files {
         match ingest::classify(&f.to_string_lossy()) {
             Ok(rs) => reqs.extend(rs),
-            Err(e) => unread.push((f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), e.message)),
+            Err(e) => unread.push((f.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), e.message)),
         }
     }
     report_unread(s, unread);

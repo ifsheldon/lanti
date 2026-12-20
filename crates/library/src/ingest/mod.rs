@@ -510,7 +510,7 @@ impl<'a> Ingest<'a> {
         }
         let hash = lock::hash_file(path).map_err(|e| Error::io(path, e))?;
         self.duplicate_by_hash(&hash, opts)?;
-        let file_name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let file_name = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
         self.add_pdf(PdfFile { path: path.to_path_buf(), temporary: false, hash, url: None }, file_name, parent, opts)
     }
 
@@ -615,7 +615,7 @@ impl<'a> Ingest<'a> {
             }
         }
         // The entry's own identifiers (and those recognised): checked again now they're known.
-        let ids = merge_ids(ids::of_entry(&new.entry), &new.recognized.as_ref().map(|r| ids_of(&r.identifiers())).unwrap_or_default());
+        let ids = merge_ids(ids::of_entry(&new.entry), &new.recognized.as_ref().map_or_default(|r| ids_of(&r.identifiers())));
         if let Some((key, dir, _, _)) = self.version_target(&ids, opts) {
             return self.add_version(&key, &dir, Some(pdf), None, &ids, opts);
         }

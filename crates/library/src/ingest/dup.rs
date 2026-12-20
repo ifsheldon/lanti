@@ -41,7 +41,7 @@ impl Rule {
 /// An item's identifiers: its `ref.bib`'s, and an arXiv id (with version) from an attachment's
 /// URL in `lock.toml` when the entry has none or names no version.
 pub fn item_ids(i: &Item) -> EntryIds {
-    let mut ids = i.bib.as_ref().map(ids::of_entry).unwrap_or_default();
+    let mut ids = i.bib.as_ref().map_or_default(ids::of_entry);
     for e in i.lock.iter().filter(|e| !e.is_asset()) {
         if let Some((a, v)) = e.url.as_deref().and_then(ids::arxiv_of_url) {
             match &mut ids.arxiv {
@@ -219,6 +219,6 @@ fn hint_key(e: &Entry) -> Option<(String, String, String)> {
         let a = e.authors();
         if a.is_empty() { e.editors() } else { a }
     };
-    let family = people.first().map(|p| letters(&p.family)).unwrap_or_default();
+    let family = people.first().map_or_default(|p| letters(&p.family));
     Some((title, family, e.year().unwrap_or_default()))
 }

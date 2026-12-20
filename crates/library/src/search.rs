@@ -67,8 +67,8 @@ impl Filter {
 pub fn haystack(item: &Item) -> String {
     let e = item.bib.as_ref();
     let title = e.and_then(super::bibtex::Entry::title);
-    let (authors, editors) = e.map(|e| (e.authors(), e.editors())).unwrap_or_default();
-    let fields = e.map(hay_fields).unwrap_or_default();
+    let (authors, editors) = e.map_or_default(|e| (e.authors(), e.editors()));
+    let fields = e.map_or_default(hay_fields);
     haystack_of(item, title.as_deref(), &fields, &authors, &editors)
 }
 

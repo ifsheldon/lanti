@@ -356,9 +356,9 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
         return print_json(&doc);
     }
     for x in &doc.annotations {
-        let who = x.by.as_deref().map(|b| format!(" ({b})")).unwrap_or_default();
-        let text = x.text.as_deref().map(|t| format!(" \"{t}\"")).unwrap_or_default();
-        let comment = x.comment.as_deref().map(|c| format!(" — {c}")).unwrap_or_default();
+        let who = x.by.as_deref().map_or_default(|b| format!(" ({b})"));
+        let text = x.text.as_deref().map_or_default(|t| format!(" \"{t}\""));
+        let comment = x.comment.as_deref().map_or_default(|c| format!(" — {c}"));
         let flag = if x.unlocated { " [unlocated]" } else { "" };
         line(format!("page {:<3} {:<7} {:<10} {}{who}{text}{comment}{flag}", x.page, x.source, x.kind, x.id.as_deref().unwrap_or("")))?;
     }

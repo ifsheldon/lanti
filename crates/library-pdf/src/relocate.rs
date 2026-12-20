@@ -58,7 +58,7 @@ fn folded(s: &str) -> String {
 }
 
 fn stored_quads(a: &Annotation) -> Vec<[f64; 8]> {
-    let nums = |v: &Json| -> Vec<f64> { v.as_array().map(|a| a.iter().filter_map(Json::as_f64).collect()).unwrap_or_default() };
+    let nums = |v: &Json| -> Vec<f64> { v.as_array().map_or_default(|a| a.iter().filter_map(Json::as_f64).collect()) };
     if let Some(r) = a.get("rect").map(nums).filter(|r| r.len() == 4) {
         return vec![[r[0], r[1], r[2], r[1], r[0], r[3], r[2], r[3]]];
     }
@@ -69,7 +69,7 @@ fn stored_quads(a: &Annotation) -> Vec<[f64; 8]> {
 /// what the file keeps; another version's typesetting moves text by far more than a point).
 fn same_place(a: &Annotation, m: &QuoteMatch) -> bool {
     let had = stored_quads(a);
-    let got = if a.get("rect").is_some() { bounds(&m.quads).map(|r| vec![[r[0], r[1], r[2], r[1], r[0], r[3], r[2], r[3]]]).unwrap_or_default() } else { m.quads.clone() };
+    let got = if a.get("rect").is_some() { bounds(&m.quads).map_or_default(|r| vec![[r[0], r[1], r[2], r[1], r[0], r[3], r[2], r[3]]]) } else { m.quads.clone() };
     a.page() == Some(m.page as u64 + 1) && had.len() == got.len() && had.iter().zip(&got).all(|(h, g)| h.iter().zip(g).all(|(x, y)| (x - y).abs() <= 1.0))
 }
 

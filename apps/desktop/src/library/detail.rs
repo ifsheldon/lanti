@@ -126,7 +126,7 @@ fn field_label(name: &str) -> String {
         return name.to_uppercase();
     }
     let mut c = name.chars();
-    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+    c.next().map_or_default(|f| f.to_uppercase().chain(c).collect())
 }
 
 /// A field's label and its value side by side (design.md 7.1: labels muted, values in the text

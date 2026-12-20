@@ -141,7 +141,7 @@ fn person(name: &str) -> Person {
                 }
                 let clean = latex::clean(w);
                 if clean.chars().count() >= 2 && clean.chars().all(is_han) {
-                    let sur = COMPOUND_SURNAMES.iter().find(|s| clean.starts_with(**s) && clean.chars().count() > 2).map_or_else(|| clean.chars().next().map(String::from).unwrap_or_default(), std::string::ToString::to_string);
+                    let sur = COMPOUND_SURNAMES.iter().find(|s| clean.starts_with(**s) && clean.chars().count() > 2).map_or_else(|| clean.chars().next().map_or_default(String::from), std::string::ToString::to_string);
                     return Person { given: clean.strip_prefix(sur.as_str()).unwrap_or_default().to_string(), family: sur, ..Person::default() };
                 }
                 return Person { family: clean, ..Person::default() };

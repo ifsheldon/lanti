@@ -510,7 +510,7 @@ pub fn quit(s: &mut App) {
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     start(s);
     let mut changed = false;
-    let replies: Vec<Reply> = s.library.remember.rx.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+    let replies: Vec<Reply> = s.library.remember.rx.as_ref().map_or_default(|rx| rx.try_iter().collect());
     for reply in replies {
         match reply {
             Reply::Opened(kept) => {

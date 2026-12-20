@@ -56,7 +56,7 @@ impl Item {
 
     /// Set a field; `None` or empty clears it (the key keeps its place, as in JavaScript).
     pub fn set(&mut self, field: &str, value: Option<impl Into<String>>) {
-        let v = value.map(Into::into).unwrap_or_default();
+        let v = value.map_or_default(Into::into);
         match self.fields.iter_mut().find(|(k, _)| k == field) {
             Some(slot) => slot.1 = v,
             None => self.fields.push((field.into(), v)),

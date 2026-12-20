@@ -49,14 +49,14 @@ pub fn place_of(shape: &Shape, space: &PageSpace) -> Option<(&'static str, Json)
 }
 
 fn nums(v: &Json) -> Vec<f64> {
-    v.as_array().map(|a| a.iter().filter_map(Json::as_f64).collect()).unwrap_or_default()
+    v.as_array().map_or_default(|a| a.iter().filter_map(Json::as_f64).collect())
 }
 
 /// A record's shape in page space and its colour's index in [`COLORS`], when the editor draws
 /// its kind and it has a place.
 pub fn shape_of(a: &Annotation, space: &PageSpace) -> Option<(Shape, usize)> {
     let kind = a.get("kind").and_then(Json::as_str)?;
-    let lists = |key: &str| -> Vec<Vec<f64>> { a.get(key).and_then(Json::as_array).map(|l| l.iter().map(nums).collect()).unwrap_or_default() };
+    let lists = |key: &str| -> Vec<Vec<f64>> { a.get(key).and_then(Json::as_array).map_or_default(|l| l.iter().map(nums).collect()) };
     let rects = || -> Vec<[f64; 4]> { lists("quads").iter().filter(|q| q.len() >= 4 && q.len() % 2 == 0).map(|q| space.rect(q)).collect() };
     let shape = match kind {
         "highlight" => Shape::Highlight(rects()),

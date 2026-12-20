@@ -370,7 +370,7 @@ fn summary(i: &Item) -> ItemSummary {
         collection: i.collection_path(),
         kind: e.map(|e| e.kind.clone()),
         title: e.and_then(Entry::title),
-        authors: e.map(|e| people(&e.authors())).unwrap_or_default(),
+        authors: e.map_or_default(|e| people(&e.authors())),
         year: e.and_then(Entry::year),
         venue: e.and_then(Entry::venue),
         tags: i.tags.clone(),
@@ -384,7 +384,7 @@ fn summary(i: &Item) -> ItemSummary {
 }
 
 fn short_authors(i: &Item) -> String {
-    let a = i.bib.as_ref().map(Entry::authors).unwrap_or_default();
+    let a = i.bib.as_ref().map_or_default(Entry::authors);
     // A Chinese name reads whole (张三); a Western one by its family name.
     let n = |p: &Person| if p.family.chars().next().is_some_and(reader_library::names::is_han) { p.display() } else { p.family.clone() };
     match a.len() {
@@ -718,11 +718,11 @@ fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         collection: i.collection_path(),
         kind: e.map(|e| e.kind.clone()),
         title: e.and_then(Entry::title),
-        authors: e.map(|e| people(&e.authors())).unwrap_or_default(),
-        editors: e.map(|e| people(&e.editors())).unwrap_or_default(),
+        authors: e.map_or_default(|e| people(&e.authors())),
+        editors: e.map_or_default(|e| people(&e.editors())),
         year: e.and_then(Entry::year),
         venue: e.and_then(Entry::venue),
-        fields: e.map(|e| e.fields.iter().map(|f| (f.name.clone(), f.value.clean())).collect()).unwrap_or_default(),
+        fields: e.map_or_default(|e| e.fields.iter().map(|f| (f.name.clone(), f.value.clean())).collect()),
         tags: i.tags.clone(),
         track: i.track.clone(),
         added: i.added.clone(),

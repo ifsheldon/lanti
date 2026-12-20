@@ -93,10 +93,10 @@ pub fn short_name(p: &Person) -> String {
 pub fn listing(item: &Item) -> Listing {
     let e = item.bib.as_ref();
     // Each name list parsed and the title cleaned once, for the columns and the haystack alike.
-    let (authors_all, editors) = e.map(|e| (e.authors(), e.editors())).unwrap_or_default();
+    let (authors_all, editors) = e.map_or_default(|e| (e.authors(), e.editors()));
     let people = if authors_all.is_empty() { &editors } else { &authors_all };
     let clean_title = e.and_then(super::bibtex::Entry::title);
-    let fields = e.map(search::hay_fields).unwrap_or_default();
+    let fields = e.map_or_default(search::hay_fields);
     let hay = search::haystack_of(item, clean_title.as_deref(), &fields, &authors_all, &editors);
     // `Entry::venue`'s order, from the fields cleaned for the haystack.
     let field = |name: &str| search::HAY_FIELDS.iter().position(|f| *f == name).and_then(|i| fields.get(i)?.clone());
@@ -109,7 +109,7 @@ pub fn listing(item: &Item) -> Listing {
     let title = clean_title.unwrap_or_else(|| item.key.clone());
     let year = e.and_then(super::bibtex::Entry::year).unwrap_or_default();
     let tags = item.tags.join(", ");
-    let added = item.added.as_deref().map(|a| a.split(['T', ' ']).next().unwrap_or(a).to_string()).unwrap_or_default();
+    let added = item.added.as_deref().map_or_default(|a| a.split(['T', ' ']).next().unwrap_or(a).to_string());
     let on_disk = item.attachments();
     let attached = if on_disk.iter().any(|a| a.on_disk) {
         Attached::OnDisk
@@ -120,7 +120,7 @@ pub fn listing(item: &Item) -> Listing {
     };
     Listing {
         title_key: fold_search(&title),
-        author_key: people.first().map(|p| fold_search(&format!("{} {}", p.family, p.given))).unwrap_or_default(),
+        author_key: people.first().map_or_default(|p| fold_search(&format!("{} {}", p.family, p.given))),
         venue_key: fold_search(&venue),
         tags_key: fold_search(&tags),
         year_num: year.parse().ok(),
@@ -229,7 +229,7 @@ pub fn collection_tree(items: &[Item], folders: &[Vec<String>]) -> Vec<Collectio
         .map(|(n, (parts, count))| {
             let real: Vec<&str> = parts.iter().map(|p| p.split_once('\u{0}').map_or(p.as_str(), |(_, r)| r)).collect();
             let has_children = keys.get(n + 1).is_some_and(|(next, _)| next.len() > parts.len() && next[..parts.len()] == parts[..]);
-            CollectionNode { path: real.join("/"), name: real.last().map(std::string::ToString::to_string).unwrap_or_default(), depth: real.len() - 1, count: *count, has_children }
+            CollectionNode { path: real.join("/"), name: real.last().map_or_default(std::string::ToString::to_string), depth: real.len() - 1, count: *count, has_children }
         })
         .collect()
 }

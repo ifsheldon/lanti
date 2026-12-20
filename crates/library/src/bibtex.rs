@@ -413,11 +413,11 @@ impl Entry {
     }
 
     pub fn authors(&self) -> Vec<Person> {
-        self.get("author").map(|v| names::parse(&v.latex())).unwrap_or_default()
+        self.get("author").map_or_default(|v| names::parse(&v.latex()))
     }
 
     pub fn editors(&self) -> Vec<Person> {
-        self.get("editor").map(|v| names::parse(&v.latex())).unwrap_or_default()
+        self.get("editor").map_or_default(|v| names::parse(&v.latex()))
     }
 
     /// Where it appeared: the journal, else the proceedings, else who published it.

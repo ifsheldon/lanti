@@ -61,7 +61,7 @@ pub struct Form {
 
 impl Default for Form {
     fn default() -> Form {
-        Form { folder: TextEdit::new(default_folder().map(|p| shown_path(&p)).unwrap_or_default()), name: TextEdit::new(""), recognize: true, error: None, settings_name: TextEdit::new(user_name().unwrap_or_default()) }
+        Form { folder: TextEdit::new(default_folder().map_or_default(|p| shown_path(&p))), name: TextEdit::new(""), recognize: true, error: None, settings_name: TextEdit::new(user_name().unwrap_or_default()) }
     }
 }
 

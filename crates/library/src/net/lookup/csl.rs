@@ -50,7 +50,7 @@ fn date(d: &Value) -> Option<String> {
     let parts = d.get("date-parts")?.as_array()?;
     let int = |v: &Value| v.as_i64().or_else(|| v.as_str().and_then(|s| s.parse().ok()));
     let start: Vec<i64> = parts.first()?.as_array()?.iter().map_while(int).collect();
-    let end: Vec<i64> = parts.get(1).and_then(Value::as_array).map(|a| a.iter().map_while(int).collect()).unwrap_or_default();
+    let end: Vec<i64> = parts.get(1).and_then(Value::as_array).map_or_default(|a| a.iter().map_while(int).collect());
     let edtf = |p: &[i64]| -> Option<String> {
         let mut s = format!("{:04}", p[0]);
         for x in &p[1..p.len().min(3)] {

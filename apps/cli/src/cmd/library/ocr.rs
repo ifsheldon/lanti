@@ -71,8 +71,8 @@ fn page_of(v: &Value) -> Option<OcrPage> {
         let points: [Point; 4] = pts.try_into().ok()?;
         Some(OcrWord { text: w["text"].as_str()?.to_string(), quad: Quad { points }, confidence: f(&w["confidence"]) })
     };
-    let lines = v["lines"].as_array()?.iter().map(|l| OcrLine { words: l["words"].as_array().map(|ws| ws.iter().filter_map(word).collect()).unwrap_or_default(), rtl: l["rtl"].as_bool().unwrap_or(false), hyphenated: l["hyphenated"].as_bool().unwrap_or(false), block: l["block"].as_u64().and_then(|b| u32::try_from(b).ok()).unwrap_or(0) }).collect();
-    let regions = v["regions"].as_array().map(|rs| rs.iter().map(|r| OcrRegion { rect: Rect { x0: f(&r["rect"][0]), y0: f(&r["rect"][1]), x1: f(&r["rect"][2]), y1: f(&r["rect"][3]) }, whole_page: r["whole_page"].as_bool().unwrap_or(false) }).collect()).unwrap_or_default();
+    let lines = v["lines"].as_array()?.iter().map(|l| OcrLine { words: l["words"].as_array().map_or_default(|ws| ws.iter().filter_map(word).collect()), rtl: l["rtl"].as_bool().unwrap_or(false), hyphenated: l["hyphenated"].as_bool().unwrap_or(false), block: l["block"].as_u64().and_then(|b| u32::try_from(b).ok()).unwrap_or(0) }).collect();
+    let regions = v["regions"].as_array().map_or_default(|rs| rs.iter().map(|r| OcrRegion { rect: Rect { x0: f(&r["rect"][0]), y0: f(&r["rect"][1]), x1: f(&r["rect"][2]), y1: f(&r["rect"][3]) }, whole_page: r["whole_page"].as_bool().unwrap_or(false) }).collect());
     Some(OcrPage { lines, engine: v["engine"].as_str().unwrap_or("").to_string(), regions, ms: 0.0 })
 }
 

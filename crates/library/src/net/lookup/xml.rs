@@ -67,7 +67,7 @@ pub fn first<'a, 'i>(n: N<'a, 'i>, name: &str) -> Option<N<'a, 'i>> {
 
 /// The text of the first descendant so named, or `""` (the translators' `text(node, sel)`).
 pub fn first_text(n: N, name: &str) -> String {
-    first(n, name).map(text).unwrap_or_default()
+    first(n, name).map_or_default(text)
 }
 
 /// `element.innerHTML` of an XML element as the browser serialises it, with the text already

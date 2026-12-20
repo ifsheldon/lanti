@@ -64,7 +64,7 @@ pub fn poll(s: &mut App) -> bool {
     s.library.exporting.rx = None;
     match r {
         Ok((path, n)) => {
-            let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let file = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
             notice::show(s, t::library_exported_bib(n as u64, &file), None);
         }
         Err(why) => {

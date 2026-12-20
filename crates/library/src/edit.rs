@@ -69,7 +69,7 @@ pub fn venue_field(e: &Entry) -> &'static str {
 /// A field's text to edit: as the canonical `ref.bib` writes it (accents as characters; braces,
 /// math and `\&` as written, since LaTeX needs them), empty when absent.
 pub fn field_source(e: &Entry, field: &str) -> String {
-    e.get(field).map(|v| latex::unescape(&v.latex())).unwrap_or_default()
+    e.get(field).map_or_default(|v| latex::unescape(&v.latex()))
 }
 
 /// Set `field` of the item in `dir` to `text` (its LaTeX, as `field_source` gives it), or take

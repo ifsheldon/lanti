@@ -129,7 +129,7 @@ pub fn opened(s: &mut App, id: u64) {
     if tab.edit.library.as_ref().is_some_and(|m| m.path == tab.path) {
         return;
     }
-    let key = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let key = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
     tab.edit.library = Some(Mode {
         path: tab.path.clone(),
         dir: dir.clone(),
@@ -186,14 +186,14 @@ fn retarget(s: &mut App, i: usize, path: PathBuf) {
     let was = tab.edit.library.as_ref().is_some_and(|m| m.path == tab.path);
     let old = std::mem::replace(&mut tab.path, path.clone());
     if old.file_name().is_some_and(|n| n.to_string_lossy() == tab.title) {
-        tab.title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        tab.title = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
     }
     let id = tab.id;
     let place = was.then(|| attachment_of(&path)).flatten();
     if let (Some((dir, file)), Some(m)) = (&place, tab.edit.library.as_mut()) {
         m.path.clone_from(&path);
         m.dir.clone_from(dir);
-        m.key = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        m.key = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
         m.file.clone_from(file);
         m.error = None;
         m.gone = false;
@@ -599,7 +599,7 @@ fn rearranged(s: &App, i: usize) -> bool {
 }
 
 fn nums(v: &Json) -> Vec<f64> {
-    v.as_array().map(|a| a.iter().filter_map(Json::as_f64).collect()).unwrap_or_default()
+    v.as_array().map_or_default(|a| a.iter().filter_map(Json::as_f64).collect())
 }
 
 fn delete(s: &mut App, i: usize, page: usize, r: Ref) {

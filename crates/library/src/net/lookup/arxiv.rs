@@ -263,7 +263,7 @@ pub fn search(l: &mut Lookup, id: &str) -> Option<Item> {
         item.set("DOI", Some(doi.clone()));
     }
     item.set("url", Some(url.clone()));
-    let article = url.split_once("/abs/").map(|(_, a)| a.to_string()).unwrap_or_default();
+    let article = url.split_once("/abs/").map_or_default(|(_, a)| a.to_string());
     let field = first(entry, "primary_category").and_then(|n| n.attribute("term")).filter(|t| !t.is_empty());
     let extra = if article.contains('/') {
         format!("arXiv:{article}")

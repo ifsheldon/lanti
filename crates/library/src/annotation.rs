@@ -186,7 +186,7 @@ impl Annotation {
 
     /// The top and left of where it sits on its page (PDF points, y up).
     pub fn position(&self) -> Option<(f64, f64)> {
-        let nums = |v: &Json| -> Vec<f64> { v.as_array().map(|a| a.iter().filter_map(Json::as_f64).collect()).unwrap_or_default() };
+        let nums = |v: &Json| -> Vec<f64> { v.as_array().map_or_default(|a| a.iter().filter_map(Json::as_f64).collect()) };
         let first = |key: &str| self.get(key).and_then(Json::as_array).and_then(|a| a.first()).map(nums);
         let xy = |n: &[f64]| -> Option<(f64, f64)> {
             let ys = n.iter().skip(1).step_by(2);
@@ -196,7 +196,7 @@ impl Annotation {
         if let Some(q) = first("quads").filter(|q| q.len() >= 2) {
             return xy(&q);
         }
-        let r = self.get("rect").map(nums).unwrap_or_default();
+        let r = self.get("rect").map_or_default(nums);
         if r.len() == 4 {
             return Some((r[1].max(r[3]), r[0].min(r[2])));
         }

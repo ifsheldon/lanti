@@ -130,7 +130,7 @@ pub fn guard_write(path: &str) -> Result<(), Fail> {
     let found = if let Some((key, file)) = parse(path) {
         Some((key.to_string(), file.map_or_else(|| format!("{key}.pdf"), str::to_string)))
     } else {
-        attachment_of(Path::new(path)).map(|(dir, name)| (dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), name))
+        attachment_of(Path::new(path)).map(|(dir, name)| (dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), name))
     };
     match found {
         None => Ok(()),

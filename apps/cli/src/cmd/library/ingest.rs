@@ -304,7 +304,7 @@ fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
                     line(format!("  incomplete: {}", i.message))?;
                 }
                 if let Some(a) = &r.attachment {
-                    line(format!("  attachment {}{}", a.name, a.url.as_deref().map(|u| format!(" from {u}")).unwrap_or_default()))?;
+                    line(format!("  attachment {}{}", a.name, a.url.as_deref().map_or_default(|u| format!(" from {u}"))))?;
                 }
                 if let Some(m) = &r.download_failed {
                     line(format!("  not downloaded: {m} (`{BIN} lib fetch` tries again)"))?;

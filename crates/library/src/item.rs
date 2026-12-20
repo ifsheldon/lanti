@@ -130,7 +130,7 @@ impl Item {
     /// Read one item's folder. Never fails: what doesn't read is in `errors`, so a scan shows
     /// every item and `check` says what is wrong.
     pub fn load(dir: &Path, refs: &str, collection: Vec<String>) -> Item {
-        let key = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let key = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
         let mut item = Item {
             key,
             dir: dir.to_path_buf(),
@@ -244,7 +244,7 @@ impl Item {
     /// it in one call see it.
     pub fn in_memory(dir: PathBuf, refs: &str, collection: Vec<String>, bib: Entry, lock: Vec<LockEntry>, tags: Vec<String>) -> Item {
         Item {
-            key: dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            key: dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()),
             dir,
             refs: refs.to_string(),
             collection,

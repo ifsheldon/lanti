@@ -37,7 +37,7 @@ pub fn from_document(doc: &Document, file_name: &str) -> RecognizerInput {
         .map(|p| match doc.styled_page(p) {
             Ok((tp, _)) => page_words(&tp),
             // A page that doesn't read is sent empty, as a page without text.
-            Err(_) => doc.page_size(p).map(|s| PageWords { width: s.w, height: s.h, lines: Vec::new() }).unwrap_or_default(),
+            Err(_) => doc.page_size(p).map_or_default(|s| PageWords { width: s.w, height: s.h, lines: Vec::new() }),
         })
         .collect();
     RecognizerInput { file_name: file_name.to_string(), metadata, total_pages, pages }
