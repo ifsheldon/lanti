@@ -48,10 +48,7 @@ fn copy_hint(r: &ItemRef) -> String {
 /// An option the annotation file has no place for, refused rather than dropped.
 fn no_place(r: &ItemRef, flags: &[(&str, bool)]) -> Result<(), Fail> {
     let given: Vec<&str> = flags.iter().filter(|(_, g)| *g).map(|(f, _)| *f).collect();
-    if given.is_empty() {
-        return Ok(());
-    }
-    Err(Fail::new("not_in_annotation_file", 2, format!("{} {} no place in {}'s annotation file (it keeps kind, colour name, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
+    given.is_empty().ok_or_else(|| Fail::new("not_in_annotation_file", 2, format!("{} {} no place in {}'s annotation file (it keeps kind, colour name, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
 }
 
 /// A colour for the file: one of its six names. Anything else (`#ff8800`, `white`) is refused:

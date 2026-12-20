@@ -75,7 +75,7 @@ fn now() -> i64 {
 /// one row, however its hash was spelled.
 fn check_hash(hash: &str) -> Result<()> {
     let ok = hash.strip_prefix("blake3:").is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
-    if ok { Ok(()) } else { Err(Error::new("invalid_argument", format!("{hash:?} is not a content hash (blake3:<64 hex digits>)"))) }
+    ok.ok_or_else(|| Error::new("invalid_argument", format!("{hash:?} is not a content hash (blake3:<64 hex digits>)")))
 }
 
 /// A project's root as the key of its rows: canonical where it exists, so the app (which knows
@@ -269,7 +269,7 @@ impl Store {
     /// is left byte for byte as it was. Opening an existing store takes well under a millisecond
     /// (0.3 ms) and making one about 13 ms; the `Store` can be moved to another thread.
     pub fn open(path: &Path) -> Result<Store> {
-        if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        if let Some(dir) = path.parent().filter(|d| !d.is_empty()) {
             std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
         }
         if path.is_dir() {
@@ -506,20 +506,16 @@ impl Store {
 
     /// The task is done: it leaves the queue.
     pub fn finish_task(&self, id: i64) -> Result<()> {
-        if self.db.exec("DELETE FROM task WHERE id = ?1", vec![id.into()])? == 0 {
-            return Err(Error::new("no_such_task", format!("no task {id}")));
-        }
-        Ok(())
+        let found = self.db.exec("DELETE FROM task WHERE id = ?1", vec![id.into()])? != 0;
+        found.ok_or_else(|| Error::new("no_such_task", format!("no task {id}")))
     }
 
     /// The task failed with `error`: back in the queue at its old place (the queue is in id order)
     /// when `retry`, else marked failed. Its attempt count stays as [`take_next`](Store::take_next) left it.
     pub fn fail_task(&self, id: i64, error: &str, retry: bool) -> Result<()> {
         let status = if retry { "pending" } else { "failed" };
-        if self.db.exec("UPDATE task SET status = ?2, last_error = ?3, updated_at = ?4 WHERE id = ?1", vec![id.into(), status.into(), error.into(), now().into()])? == 0 {
-            return Err(Error::new("no_such_task", format!("no task {id}")));
-        }
-        Ok(())
+        let found = self.db.exec("UPDATE task SET status = ?2, last_error = ?3, updated_at = ?4 WHERE id = ?1", vec![id.into(), status.into(), error.into(), now().into()])? != 0;
+        found.ok_or_else(|| Error::new("no_such_task", format!("no task {id}")))
     }
 
     // Searches

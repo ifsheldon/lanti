@@ -180,7 +180,7 @@ pub fn screen(s: &App, k: &Kit, dark: bool) -> El {
     let switch = Switch::new(f.recognize)
         .label(t::library_recognize())
         .hide_label()
-        .on_toggle(|s: &mut App| s.library.first.recognize = !s.library.first.recognize)
+        .on_toggle(|s: &mut App| s.library.first.recognize.toggle())
         .build(crate::chrome::switch_kit(k.dark))
         .key("first-run-recognize");
     let recog = row().key("first-run-recognize-row").w_full().gap(12.0).items_start().child(switch).child(col().grow(1.0).shrink().min_w(0.0).gap(4.0).child(label(t::library_recognize(), k)).child(about(t::library_recognize_about(), k)));

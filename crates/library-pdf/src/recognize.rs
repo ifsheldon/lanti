@@ -33,13 +33,11 @@ pub fn from_document(doc: &Document, file_name: &str) -> RecognizerInput {
         }
     }
     let total_pages = doc.page_count();
-    let pages = (0..total_pages.min(RECOGNIZER_PAGES))
-        .map(|p| match doc.styled_page(p) {
-            Ok((tp, _)) => page_words(&tp),
-            // A page that doesn't read is sent empty, as a page without text.
-            Err(_) => doc.page_size(p).map_or_default(|s| PageWords { width: s.w, height: s.h, lines: Vec::new() }),
-        })
-        .collect();
+    let pages = Vec::from_fn(total_pages.min(RECOGNIZER_PAGES), |p| match doc.styled_page(p) {
+        Ok((tp, _)) => page_words(&tp),
+        // A page that doesn't read is sent empty, as a page without text.
+        Err(_) => doc.page_size(p).map_or_default(|s| PageWords { width: s.w, height: s.h, lines: Vec::new() }),
+    });
     RecognizerInput { file_name: file_name.to_string(), metadata, total_pages, pages }
 }
 

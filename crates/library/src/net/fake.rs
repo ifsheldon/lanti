@@ -51,7 +51,7 @@ fn safe(rel: &str) -> Option<PathBuf> {
         }
         p.push(part);
     }
-    (!p.as_os_str().is_empty()).then_some(p)
+    (!p.is_empty()).then_some(p)
 }
 
 impl Fake {
@@ -68,7 +68,7 @@ impl Fake {
     }
 
     fn offline(&self) -> Result<(), NetError> {
-        if self.root.join("offline").exists() { Err(NetError::new(NetErrorKind::Network, "offline (the fake's `offline` file)")) } else { Ok(()) }
+        (!self.root.join("offline").exists()).ok_or_else(|| NetError::new(NetErrorKind::Network, "offline (the fake's `offline` file)"))
     }
 
     fn read(&self, rel: &Path) -> Option<Vec<u8>> {
@@ -105,7 +105,7 @@ impl super::Resolver for Fake {
             if let Some(rel) = safe(&format!("{t}.bib"))
                 && let Some(b) = self.read(&Path::new("resolve").join(id.kind()).join(rel))
             {
-                return Ok(Resolved { bibtex: String::from_utf8_lossy(&b).into_owned() });
+                return Ok(Resolved { bibtex: String::from_utf8_lossy_owned(b) });
             }
         }
         super::lookup::resolve(self, id)
@@ -122,7 +122,7 @@ impl super::lookup::Fetch for Fake {
         let Some(rel) = safe(&rest) else { return not_found() };
         let path = self.root.join("http").join(rel);
         match std::fs::read(&path).ok().filter(|_| path.is_file()) {
-            Some(b) => Ok(super::lookup::Reply { status: 200, body: String::from_utf8_lossy(&b).into_owned() }),
+            Some(b) => Ok(super::lookup::Reply { status: 200, body: String::from_utf8_lossy_owned(b) }),
             None => not_found(),
         }
     }
