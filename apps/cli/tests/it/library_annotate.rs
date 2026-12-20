@@ -356,10 +356,11 @@ fn a_plain_pdf_is_annotated_as_upstream_does() {
     // Without an output option it says where to write, as before.
     assert_eq!(err_in(&p, &root, &["annotate", "add", plain.to_str().unwrap(), "-p", "1", "--type", "note", "--at", "1,1"]).0["code"], "invalid_argument");
     // A bug found: given with an item, the plain PDF was written and then the item refused.
-    // Now the whole command is refused first, and nothing is written.
+    // `annotate` takes one file now: the second is refused while parsing, and nothing is written.
     let (before, files) = (sha(&plain), snapshot(&p));
-    let (e, code) = err_in(&p, &root, &["annotate", "add", plain.to_str().unwrap(), "@k", "-p", "1", "--type", "note", "--at", "1,1", "--in-place"]);
-    assert_eq!((e["code"].as_str(), code), (Some("invalid_argument"), 2));
+    let o = run_in(&p, &root, &["annotate", "add", plain.to_str().unwrap(), "@k", "-p", "1", "--type", "note", "--at", "1,1", "--in-place"]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("takes one file"), "{}", String::from_utf8_lossy(&o.stderr));
     assert_eq!((sha(&plain), snapshot(&p)), (before, files));
 }
 

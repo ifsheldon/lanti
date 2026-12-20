@@ -1,10 +1,13 @@
-//! Which of upstream's commands Lanti offers. Applied where
+//! Which of upstream's commands Lanti offers, and which of them take one file only. Applied where
 //! the clap command tree is built (`Cli`'s `mut_subcommands`), so parsing (the command line and
 //! `batch`), help, "did you mean", `commands` and `schema` all go by the same list, and upstream's
 //! command definitions stay as they are: a weekly merge doesn't conflict here, and offering a
 //! command again is one line below.
 
-use clap::Command;
+use clap::builder::{StringValueParser, TypedValueParser};
+use clap::error::ErrorKind;
+use clap::{Arg, ArgAction, Command};
+use std::ffi::OsStr;
 
 /// Upstream's commands Lanti offers, by upstream's names. It is a list of what is offered, not of
 /// what is left out, so a command a merge brings in stays out until someone decides; the test at
@@ -32,14 +35,26 @@ const NOT_OFFERED: &[&str] = &[
     "mcp",
 ];
 
+/// Commands whose arguments point at a place or at content in one particular document (a page
+/// and a box, a run's number, an image's place, a match to replace): the same arguments on another
+/// document point at something else, so they take one file. The rest keep upstream's many files.
+/// `annotate`'s actions each take one; its bare `annotate @KEY --quote` form takes one already.
+const ONE_FILE: &[&str] = &["annotate", "draw", "add-text", "add-image", "edit-image", "edit-text", "replace", "crop"];
+
+/// The positional the one-file commands share (upstream's `EditFiles`).
+const FILES: &str = "files";
+/// A hidden positional after it that catches a second file, to refuse it in our words rather than
+/// clap's "unexpected argument".
+const MORE: &str = "more_files";
+
 /// What a left-out command is parked under. Clap can't take a subcommand out of the tree, so it
 /// is swapped for an empty hidden one under a name of DEL characters: nobody types it, and "did you
 /// mean" (which goes by similarity of letters) never proposes it. Each parked command takes one
 /// more DEL than the last; 32 are more than upstream's whole list could need.
 const PARKED: &str = "\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}\u{7f}";
 
-/// The change to each of `Cli`'s subcommands: a command not offered is parked, the rest kept as
-/// upstream wrote them (in upstream's order).
+/// The change to each of `Cli`'s subcommands: a command not offered is parked, a one-file command
+/// narrowed, the rest kept as upstream wrote them (in upstream's order).
 pub fn shape() -> impl FnMut(Command) -> Command {
     let mut parked = 0;
     move |c| {
@@ -48,7 +63,67 @@ pub fn shape() -> impl FnMut(Command) -> Command {
             parked += 1;
             return Command::new(PARKED.get(..parked).unwrap_or(PARKED)).hide(true);
         }
-        c
+        if !ONE_FILE.contains(&name) {
+            return c;
+        }
+        if c.has_subcommands() { c.mut_subcommands(|a| one_file(a, "The PDF file, or a library item (@KEY)")) } else { one_file(c, "The PDF file") }
+    }
+}
+
+/// `<FILE>` instead of `<FILE>...`, one value checked for a glob or folder of several, and a
+/// second one refused.
+fn one_file(c: Command, help: &'static str) -> Command {
+    if !c.get_arguments().any(|a| a.get_id() == FILES) {
+        return c;
+    }
+    c.mut_arg(FILES, |a| a.num_args(1).action(ArgAction::Set).help(help).value_parser(OneFile))
+        .arg(Arg::new(MORE).num_args(1..).action(ArgAction::Append).hide(true).value_parser(Second))
+}
+
+/// The why, said the same way for a second file and for a glob or folder of several.
+const WHY: &str = "its arguments point at places in one document";
+
+fn refuse(cmd: &Command, message: String) -> clap::Error {
+    clap::Error::raw(ErrorKind::TooManyValues, format!("{message}\n")).with_cmd(cmd)
+}
+
+fn bin_name(cmd: &Command) -> &str {
+    cmd.get_bin_name().unwrap_or_else(|| cmd.get_name())
+}
+
+/// The one file: as upstream's, and a glob or folder that comes to several PDFs is refused here,
+/// while parsing, before anything is read or written. `-`, an `@KEY` and a single path pass as
+/// they are; a pattern that matches nothing is left for the command to report as it does.
+#[derive(Clone)]
+struct OneFile;
+
+impl TypedValueParser for OneFile {
+    type Value = String;
+
+    fn parse_ref(&self, cmd: &Command, arg: Option<&Arg>, value: &OsStr) -> Result<String, clap::Error> {
+        let v = StringValueParser::new().parse_ref(cmd, arg, value)?;
+        if v == "-" || crate::library_ref::parse(&v).is_some() {
+            return Ok(v);
+        }
+        match crate::input::expand(std::slice::from_ref(&v)) {
+            Ok(found) if found.len() > 1 => {
+                let has = if std::path::Path::new(&v).is_dir() { "holds" } else { "matches" };
+                Err(refuse(cmd, format!("`{v}` {has} {} PDFs, and {} takes one file: {WHY}. Name one of them; nothing was read or written", found.len(), bin_name(cmd))))
+            }
+            _ => Ok(v),
+        }
+    }
+}
+
+/// A file after the first: always refused.
+#[derive(Clone)]
+struct Second;
+
+impl TypedValueParser for Second {
+    type Value = String;
+
+    fn parse_ref(&self, cmd: &Command, _arg: Option<&Arg>, value: &OsStr) -> Result<String, clap::Error> {
+        Err(refuse(cmd, format!("{} takes one file, and `{}` is a second: {WHY}. Run it once for each file; nothing was read or written", bin_name(cmd), value.to_string_lossy())))
     }
 }
 
@@ -57,7 +132,8 @@ mod tests {
     use super::*;
 
     /// After a merge from upstream: every command of upstream's is either offered or left out on
-    /// purpose, and the lists name only commands that exist. Upstream's tree, before [`shape`].
+    /// purpose, the lists name only commands that exist, and each one-file command still has the
+    /// positional this narrows. Upstream's tree, before [`shape`].
     #[test]
     fn every_upstream_command_is_decided() {
         let tree = <crate::Command as clap::Subcommand>::augment_subcommands(Command::new("upstream"));
@@ -69,5 +145,9 @@ mod tests {
             assert!(names.contains(n), "`{n}` is in offered.rs but upstream has no such command now");
         }
         assert!(NOT_OFFERED.len() < PARKED.len());
+        for n in ONE_FILE {
+            let c = tree.find_subcommand(n).map(|c| if c.has_subcommands() { c.get_subcommands().collect() } else { vec![c] });
+            assert!(c.is_some_and(|cs| cs.iter().all(|c| c.get_arguments().any(|a| a.get_id() == FILES))), "one-file `{n}` has no `{FILES}` positional now");
+        }
     }
 }
