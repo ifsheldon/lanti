@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license = "AGPL-3.0-only"
-description = "Reference files (BibTeX, RIS, EndNote tagged, CSL JSON) read into Zotero-shaped items, and items written as BibTeX: ports of Zotero's translators. No network, no files of its own, no UI."
+description = "Reference files in the formats Zotero imports (BibTeX, RIS, EndNote, MODS, MARC, RDF, CSL JSON and others) read into Zotero-shaped items, and items written as BibTeX: ports of Zotero's translators. No network, no files of its own, no UI."
 
 [dependencies]
 # Zotero's patterns, ported as they are (dates, names, the BibTeX export's clean-ups).

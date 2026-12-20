@@ -1,8 +1,10 @@
 //! Reference files read into Zotero-shaped items, and items written as BibTeX.
 //!
-//! The formats: BibTeX, RIS (what publishers, databases and most reference managers export),
-//! EndNote tagged / Refer / BibIX (`%0 Journal Article`, Google Scholar's and CNKI's "EndNote"
-//! export) and CSL JSON. Each is recognised by its content, the file's extension only breaking
+//! The formats are the ones Zotero imports ([`FORMATS`] lists them): BibTeX, RIS, the tagged
+//! exports of EndNote, PubMed, RefWorks, Web of Science and OVID, CSL JSON, the XML ones (EndNote,
+//! PubMed, MODS, METS, Crossref, Citavi, Primo, DSpace, OpenURL), library catalogue records
+//! (MARC, MARCXML, MAB2), RDF, DataCite and OpenAlex JSON, and a browser's bookmarks file.
+//! Each is recognised by its content, the file's extension only breaking
 //! ties, and read into [`Item`]s: Zotero's item (type, creators, fields by Zotero's names, tags,
 //! notes, links to files), which [`to_bibtex`] writes as one BibTeX entry the way Zotero's
 //! BibTeX export does. A record that can't be read is an error of its own; the others are kept.
@@ -10,7 +12,7 @@
 //! The readers are ports of Zotero's import translators, and the item, its schema and the
 //! BibTeX writer of Zotero's translate framework and BibTeX export (each file names what it was
 //! ported from and carries its copyright line); the BibTeX parser and canonical writer
-//! ([`bibtex`]) are Lanti's own. No network, no files of its own, no UI.
+//! ([`bibtex`]) and the RDF/XML reader are Lanti's own. No network, no files of its own, no UI.
 //!
 //! ```
 //! let ris = b"TY  - JOUR\nAU  - Vaswani, Ashish\nTI  - Attention is all you need\nPY  - 2017\nER  - \n";
@@ -110,7 +112,33 @@ pub struct Format {
 /// - 1 to 49: a weak hint, for formats that can't say more.
 ///
 /// A new format is one file (`mod` it above) with a `pub const FORMAT: Format`, and one line here.
-pub const FORMATS: &[Format] = &[BIBTEX, ris::FORMAT, refer::FORMAT, csl::FORMAT, medline::FORMAT, refworks::FORMAT, wos::FORMAT, ovid::FORMAT, mab2::FORMAT, marc::FORMAT, marcxml::FORMAT, crossref::FORMAT, endnote_xml::FORMAT, pubmed::FORMAT, mods::FORMAT, mets::FORMAT, citavi::FORMAT, primo::FORMAT, dspace::FORMAT, context_object::FORMAT, rdf::FORMAT, bibliontology::FORMAT, datacite::FORMAT, openalex::FORMAT, bookmarks::FORMAT];
+pub const FORMATS: &[Format] = &[
+    BIBTEX,
+    ris::FORMAT,
+    refer::FORMAT,
+    csl::FORMAT,
+    medline::FORMAT,
+    refworks::FORMAT,
+    wos::FORMAT,
+    ovid::FORMAT,
+    mab2::FORMAT,
+    marc::FORMAT,
+    marcxml::FORMAT,
+    crossref::FORMAT,
+    endnote_xml::FORMAT,
+    pubmed::FORMAT,
+    mods::FORMAT,
+    mets::FORMAT,
+    citavi::FORMAT,
+    primo::FORMAT,
+    dspace::FORMAT,
+    context_object::FORMAT,
+    rdf::FORMAT,
+    bibliontology::FORMAT,
+    datacite::FORMAT,
+    openalex::FORMAT,
+    bookmarks::FORMAT,
+];
 
 /// BibTeX, for detection: its own parser reads it ([`bibtex`]).
 const BIBTEX: Format = Format { id: "bibtex", name: "BibTeX", extensions: &["bib", "bibtex"], detect: detect_bibtex, reader: Reader::Bibtex };
