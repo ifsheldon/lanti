@@ -659,13 +659,18 @@ pub fn add_command(s: &mut App, tx: &mut Tx) {
     ingest::open_field(s, tx);
 }
 
-/// The items the selection's actions act on: the rows selected, else the one the cursor is on,
-/// in the table's order.
+/// The items the selection's actions act on (the details pane, the copies, the reading status,
+/// Delete): the rows selected that show, else the one the cursor is on if it shows, in the
+/// table's order. Never a row the search or the sidebar hides: after Ctrl+A and a search, what
+/// the person can see is what they act on.
 pub fn targets(s: &App) -> Vec<&Item> {
     let st = &s.library;
     let Some(d) = &st.data else { return Vec::new() };
     let picked: Vec<&Item> = st.visible.iter().filter(|&&i| st.table.is_selected(&d.ids[i])).map(|&i| &d.lib.items[i]).collect();
-    if picked.is_empty() { st.selected_item().into_iter().collect() } else { picked }
+    if !picked.is_empty() {
+        return picked;
+    }
+    st.selected().filter(|i| st.visible.contains(i)).map(|i| &d.lib.items[i]).into_iter().collect()
 }
 
 /// Mark the selected items read, or unread once they all are (the details pane, the row's menu).
