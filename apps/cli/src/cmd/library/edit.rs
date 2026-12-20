@@ -149,8 +149,15 @@ fn add_to(r: &ItemRef, a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
 
 // ---- edit, move, delete ----
 
+/// `annotate edit|move|delete` on a PDF outside the library needs `--page` (upstream's rule;
+/// 0 is its unset value): there an id like `12 0` is looked for on that page. An item's ids are
+/// unique in its annotation file, so there it may be left out.
+pub fn page_given(page: usize, action: &str) -> Result<(), Fail> {
+    (page != 0).ok_or_else(|| Fail::usage(format!("annotate {action} on a PDF outside the library takes --page P (1-based)")))
+}
+
 /// The file's annotation `id` on this attachment, or why not: a PDF's own annotation is
-/// read-only on an item.
+/// read-only on an item. `page` (1-based), when given (not 0), is checked against the record's.
 fn record(r: &ItemRef, id: &str, page: usize) -> Result<Annotation, Fail> {
     let file = annotate::read(&r.item.dir).map_err(fail)?;
     if let Some(a) = file.get(id.trim()) {
@@ -158,7 +165,7 @@ fn record(r: &ItemRef, id: &str, page: usize) -> Result<Annotation, Fail> {
             return Err(Fail::usage(format!("annotation {id} is on {}, not {}", a.file().unwrap_or("?"), r.file)).hint(format!("name that attachment: @{}/{}", r.item.key, a.file().unwrap_or("?"))));
         }
         let on = usize::try_from(a.page().unwrap_or(0)).unwrap_or(usize::MAX);
-        if on != page {
+        if page != 0 && on != page {
             return Err(Fail::usage(format!("annotation {id} is on page {on}, not page {page}")));
         }
         return Ok(a.clone());

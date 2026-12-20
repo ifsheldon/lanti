@@ -658,8 +658,8 @@ pub struct AnnotateAddArgs {
 pub struct AnnotateEditArgs {
     #[command(flatten)]
     pub files: EditFiles,
-    /// The page (1-based).
-    #[arg(short, long)]
+    /// The page (1-based). On a library item it may be left out: the id names one annotation.
+    #[arg(short, long, default_value_t = 0, hide_default_value = true)]
     pub page: usize,
     /// The annotation's id (`"12 0"`, from `annotations --json`).
     #[arg(long = "id")]
@@ -708,8 +708,8 @@ pub struct AnnotateEditArgs {
 pub struct AnnotateMoveArgs {
     #[command(flatten)]
     pub files: EditFiles,
-    /// The page (1-based).
-    #[arg(short, long)]
+    /// The page (1-based). On a library item it may be left out: the id names one annotation.
+    #[arg(short, long, default_value_t = 0, hide_default_value = true)]
     pub page: usize,
     /// The annotation's id (`"12 0"`, from `annotations --json`).
     #[arg(long = "id")]
@@ -753,8 +753,8 @@ pub struct AnnotateSignArgs {
 pub struct AnnotateDeleteArgs {
     #[command(flatten)]
     pub files: EditFiles,
-    /// The page (1-based).
-    #[arg(short, long)]
+    /// The page (1-based). On a library item it may be left out: the id names one annotation.
+    #[arg(short, long, default_value_t = 0, hide_default_value = true)]
     pub page: usize,
     /// The annotation's id; repeat for several.
     #[arg(long = "id", required = true, num_args = 1..)]
@@ -766,10 +766,10 @@ pub fn annotate(a: &AnnotateArgs, g: &Global) -> Result<(), Fail> {
         None => crate::cmd::library_annotate::annotate(&a.quote, g),
         // A library item's attachment (without -o): its annotation.jsonc, never the PDF.
         Some(AnnotateAction::Add(a)) => lib::add(a, g).unwrap_or_else(|| annotate_add(a, g)),
-        Some(AnnotateAction::Edit(a)) => lib::edit(a, g).unwrap_or_else(|| annotate_edit(a, g)),
-        Some(AnnotateAction::Move(a)) => lib::move_(a, g).unwrap_or_else(|| annotate_move(a, g)),
+        Some(AnnotateAction::Edit(a)) => lib::edit(a, g).unwrap_or_else(|| lib::page_given(a.page, "edit").and_then(|()| annotate_edit(a, g))),
+        Some(AnnotateAction::Move(a)) => lib::move_(a, g).unwrap_or_else(|| lib::page_given(a.page, "move").and_then(|()| annotate_move(a, g))),
         Some(AnnotateAction::Sign(a)) => lib::sign(&a.files).unwrap_or_else(|| annotate_sign(a, g)),
-        Some(AnnotateAction::Delete(a)) => lib::delete(a, g).unwrap_or_else(|| annotate_delete(a, g)),
+        Some(AnnotateAction::Delete(a)) => lib::delete(a, g).unwrap_or_else(|| lib::page_given(a.page, "delete").and_then(|()| annotate_delete(a, g))),
     }
 }
 
