@@ -796,3 +796,31 @@ fn nothing_is_written_through_a_symlink_in_the_project() {
     let err = &v["results"][0]["error"];
     assert!(code == 2 && err["code"] == "invalid_argument" && err["message"].as_str().unwrap().contains("symlink"), "{v}");
 }
+
+#[test]
+fn add_xml_reference_files() {
+    let e = env("xml");
+    // One tiny record of each XML format, every file called `.xml`: told apart by content.
+    let files: &[(&str, &str, &str)] = &[
+        ("crossref", r#"<doi_records><doi_record><crossref><journal><journal_metadata><full_title>Crossref Journal</full_title></journal_metadata><journal_article><titles><title>A Crossref paper</title></titles><contributors><person_name contributor_role="author"><given_name>Ann</given_name><surname>Cross</surname></person_name></contributors><publication_date><year>2011</year></publication_date><doi_data><doi>10.1000/xml.crossref</doi></doi_data></journal_article></journal></crossref></doi_record></doi_records>"#, "cross2011crossref"),
+        ("endnote", r#"<xml><records><record><ref-type name="Journal Article">17</ref-type><contributors><authors><author>Endnote, Ben</author></authors></contributors><titles><title>An EndNote paper</title><secondary-title>EndNote Journal</secondary-title></titles><dates><year>2012</year></dates><electronic-resource-num>10.1000/xml.endnote</electronic-resource-num></record></records></xml>"#, "endnote2012endnote"),
+        ("pubmed", r#"<PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>123456</PMID><Article><Journal><Title>PubMed Journal</Title><JournalIssue><PubDate><Year>2013</Year></PubDate></JournalIssue></Journal><ArticleTitle>A PubMed paper.</ArticleTitle><AuthorList><Author><LastName>Med</LastName><ForeName>Cy</ForeName></Author></AuthorList></Article></MedlineCitation><PubmedData><ArticleIdList><ArticleId IdType="doi">10.1000/xml.pubmed</ArticleId></ArticleIdList></PubmedData></PubmedArticle></PubmedArticleSet>"#, "med2013pubmed"),
+        ("mods", r#"<mods xmlns="http://www.loc.gov/mods/v3"><titleInfo><title>A MODS book</title></titleInfo><name type="personal"><namePart type="given">Di</namePart><namePart type="family">Mods</namePart></name><genre authority="marcgt">book</genre><originInfo><dateIssued>2014</dateIssued></originInfo><identifier type="doi">10.1000/xml.mods</identifier></mods>"#, "mods2014mods"),
+        ("mets", r#"<mets xmlns="http://www.loc.gov/METS/"><dmdSec ID="d1"><mdWrap MDTYPE="MODS"><xmlData><mods xmlns="http://www.loc.gov/mods/v3"><titleInfo><title>A METS book</title></titleInfo><name type="personal"><namePart type="given">Ed</namePart><namePart type="family">Mets</namePart></name><genre authority="marcgt">book</genre><originInfo><dateIssued>2015</dateIssued></originInfo><identifier type="doi">10.1000/xml.mets</identifier></mods></xmlData></mdWrap></dmdSec></mets>"#, "mets2015mets"),
+        ("citavi", r#"<CitaviExchangeData Version="5.7.0.0"><Persons><Person id="p1"><FirstName>Fay</FirstName><LastName>Citavi</LastName></Person></Persons><References><Reference id="r1"><ReferenceType>Book</ReferenceType><Title>A Citavi book</Title><Year>2016</Year><DOI>10.1000/xml.citavi</DOI></Reference></References><ReferenceAuthors><OnetoN>r1;p1</OnetoN></ReferenceAuthors></CitaviExchangeData>"#, "citavi2016citavi"),
+        ("primo", r#"<record xmlns="http://www.exlibrisgroup.com/xsd/primo/primo_nm_bib"><display><type>book</type><title>A Primo book</title><creator>Primo, Gus</creator><creationdate>2017</creationdate></display><addata><doi>10.1000/xml.primo</doi></addata></record>"#, "primo2017primo"),
+        ("dspace", r#"<dim:dim xmlns:dim="http://www.dspace.org/xmlns/dspace/dim"><dim:field element="title">A DSpace paper</dim:field><dim:field element="contributor" qualifier="author">Space, Hal</dim:field><dim:field element="date" qualifier="issued">2018</dim:field><dim:field element="identifier" qualifier="uri">https://hdl.handle.net/1/2</dim:field></dim:dim>"#, "space2018dspace"),
+        ("openurl", r#"<ctx:context-objects xmlns:ctx="info:ofi/fmt:xml:xsd:ctx"><ctx:context-object><ctx:referent><ctx:metadata-by-val><ctx:format>info:ofi/fmt:xml:xsd:journal</ctx:format><ctx:metadata><rft:journal xmlns:rft="info:ofi/fmt:xml:xsd:journal"><rft:atitle>An OpenURL paper</rft:atitle><rft:jtitle>OpenURL Journal</rft:jtitle><rft:aulast>Url</rft:aulast><rft:aufirst>Ivy</rft:aufirst><rft:date>2019</rft:date></rft:journal></ctx:metadata></ctx:metadata-by-val></ctx:referent></ctx:context-object></ctx:context-objects>"#, "url2019openurl"),
+    ];
+    for (name, xml, key) in files {
+        let (v, code) = add_file(&e, &format!("{name}.xml"), xml.as_bytes(), &[]);
+        assert_eq!((statuses(&v), v["results"][0]["key"].as_str(), code), (vec!["added"], Some(*key), 0), "{name}: {v}");
+        let bib = e.read(&format!("refs/{key}/ref.bib"));
+        let id = if *name == "dspace" { "url = {https://hdl.handle.net/1/2}".to_string() } else if *name == "openurl" { "journal = {OpenURL Journal}".to_string() } else { format!("doi = {{10.1000/xml.{name}}}") };
+        assert!(bib.contains(&id) && bib.contains("title = {A"), "{name}: {bib}");
+    }
+    // An entity declaration is refused, never expanded.
+    let bomb = r#"<?xml version="1.0"?><!DOCTYPE d [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;">]><mods xmlns="http://www.loc.gov/mods/v3"><titleInfo><title>&b;</title></titleInfo></mods>"#;
+    let (v, code) = add_file(&e, "bomb.xml", bomb.as_bytes(), &[]);
+    assert_eq!((v["results"][0]["error"]["code"].as_str(), code), (Some("unparseable"), 4), "{v}");
+}
