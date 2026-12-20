@@ -226,9 +226,12 @@ fn tag(term: &str) -> Option<String> {
 /// clean-up; `None` when arXiv has no such paper.
 pub fn search(l: &mut Lookup, id: &str) -> Option<Item> {
     let body = l.get(&format!("https://export.arxiv.org/api/query?id_list={}&max_results=1", encode_uri_component(id)), "application/atom+xml")?;
-    let Some(doc) = xml::parse(&body) else {
-        l.note_rejected("arXiv's answer isn't XML".into());
-        return None;
+    let doc = match xml::parse(&body) {
+        Ok(d) => d,
+        Err(e) => {
+            l.note_rejected(format!("arXiv: {e}"));
+            return None;
+        }
     };
     let feed = doc.root_element();
     let entry = feed.children().find(|n| n.is_element() && n.tag_name().name() == "entry")?;

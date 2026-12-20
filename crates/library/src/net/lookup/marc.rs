@@ -114,9 +114,9 @@ fn glue(a: Option<String>, b: Option<String>, delim: &str) -> Option<String> {
     }
 }
 
-/// The records of a MARCXML document that have data fields.
-pub fn parse(text: &str) -> Vec<Record> {
-    let Some(doc) = xml::parse(text) else { return Vec::new() };
+/// The records of a MARCXML document that have data fields; `Err` when it doesn't parse.
+pub fn parse(text: &str) -> Result<Vec<Record>, String> {
+    let doc = xml::parse(text)?;
     let mut out = Vec::new();
     for r in doc.descendants().filter(|n| n.is_element() && n.tag_name().name() == "record" && n.tag_name().namespace() == Some("http://www.loc.gov/MARC21/slim")) {
         let datafields: Vec<_> = xml::children(r, "datafield").collect();
@@ -152,7 +152,7 @@ pub fn parse(text: &str) -> Vec<Record> {
         }
         out.push(Record { leader, fields });
     }
-    out
+    Ok(out)
 }
 
 /// What a relator code in `$4` makes a creator (`pbl` and `pub` are skipped: not people).

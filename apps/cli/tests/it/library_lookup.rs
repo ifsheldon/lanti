@@ -31,6 +31,13 @@ impl Env {
         std::fs::copy(format!("{FIXTURES}/{fixture}"), f).unwrap();
     }
 
+    /// A reply written here, served for `url`.
+    fn reply(&self, url: &str, body: &str) {
+        let f = self.fake.join("http").join(url.replacen('?', "%3F", 1));
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, body).unwrap();
+    }
+
     /// `lib add ID --json`: its one result and the exit status.
     fn add(&self, id: &str) -> (Value, i32) {
         let o = Command::new(crate::common::bin())
@@ -122,5 +129,20 @@ fn a_doi_nobody_knows_is_not_found() {
     let (r, code) = e.add("10.1038/nonexistent-doi-zz9");
     assert_eq!((r["status"].as_str(), r["error"]["code"].as_str(), code), (Some("failed"), Some("not_found"), 1), "{r}");
     assert_eq!(e.urls(), ["https://doi.org/10.1038%2Fnonexistent-doi-zz9"]);
+    assert!(!e.p.join("refs").exists() || std::fs::read_dir(e.p.join("refs")).unwrap().next().is_none());
+}
+
+/// A reply that declares an XML entity is refused, not expanded: one big entity referenced a few
+/// thousand times took half a minute and gigabytes (a security finding). This one is small.
+#[test]
+fn a_reply_declaring_xml_entities_is_rejected() {
+    let e = env("entities");
+    let refs = "&a;".repeat(50);
+    e.reply(
+        "export.arxiv.org/api/query?id_list=1706.03762&max_results=1",
+        &format!("<?xml version=\"1.0\"?>\n<!DOCTYPE feed [<!ENTITY a \"{}\">]>\n<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><id>http://arxiv.org/abs/1706.03762v1</id><title>{refs}</title><updated>2017-06-12T17:57:34Z</updated><author><name>Ann Smith</name></author></entry></feed>\n", "Attention is all you need. ".repeat(4)),
+    );
+    let (r, code) = e.add("arXiv:1706.03762");
+    assert_eq!((r["error"]["code"].as_str(), code), (Some("rejected"), 7), "{r}");
     assert!(!e.p.join("refs").exists() || std::fs::read_dir(e.p.join("refs")).unwrap().next().is_none());
 }

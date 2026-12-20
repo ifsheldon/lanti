@@ -80,7 +80,7 @@ fn title_text(n: N) -> String {
 
 /// The item, or `Err` with Crossref's own error text.
 pub fn import(text: &str) -> Result<Option<Item>, String> {
-    let Some(doc) = xml::parse(text) else { return Ok(None) };
+    let doc = xml::parse(text)?;
     let root = doc.root();
     let records: Vec<N> = root.descendants().filter(|n| n.is_element() && n.tag_name().name() == "doi_record" && n.parent().is_some_and(|p| p.tag_name().name() == "doi_records")).collect();
     if let Some(e) = xpath_text(&records, "crossref/error") {

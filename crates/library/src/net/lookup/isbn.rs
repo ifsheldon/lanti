@@ -24,7 +24,7 @@ pub fn search(l: &mut Lookup, isbn: &str) -> Option<Item> {
 /// `doGet`), so a server error is an answer without records here too.
 fn loc(l: &mut Lookup, isbn: &str) -> Option<Item> {
     let body = l.get_any_status(&format!("https://lx2.loc.gov/sru/lcdb?operation=searchRetrieve&version=1.1&query=bath.ISBN=^{isbn}&maximumRecords=1"), "application/xml")?;
-    let mut item = marc::parse(&body).first()?.translate();
+    let mut item = records(l, "the Library of Congress", &body).first()?.translate();
     item.base_done();
     item.search_done();
     Some(item)
@@ -37,7 +37,7 @@ fn k10plus(l: &mut Lookup, isbn: &str) -> Option<Item> {
     let body = l.get(&format!("https://sru.k10plus.de/opac-de-627?version=1.1&operation=searchRetrieve&query=pica.isb={isbn}&maximumRecords=10"), "application/xml")?;
     let want = to_isbn13(isbn);
     let place_tail = Regex::new(r"\[?u\.[\s\u{a0}]?a\.\]?\s*$").expect("pattern");
-    for record in marc::parse(&body) {
+    for record in records(l, "K10plus", &body) {
         let mut item = record.translate();
         item.base_done();
         let has = item.get("ISBN").unwrap_or_default().split(' ').filter_map(|i| clean_isbn(i, false)).any(|i| to_isbn13(&i) == want);
@@ -56,4 +56,12 @@ fn k10plus(l: &mut Lookup, isbn: &str) -> Option<Item> {
         return Some(item);
     }
     None
+}
+
+/// A catalogue's records; one whose answer doesn't parse has none, and that is noted.
+fn records(l: &mut Lookup, who: &str, body: &str) -> Vec<marc::Record> {
+    marc::parse(body).unwrap_or_else(|e| {
+        l.note_rejected(format!("{who}: {e}"));
+        Vec::new()
+    })
 }

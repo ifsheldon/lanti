@@ -115,7 +115,13 @@ fn write_node(n: N, out: &mut String) {
     out.push('>');
 }
 
-/// Parse XML the way the translators' `DOMParser` would accept it (a DTD is allowed and ignored).
-pub fn parse(s: &str) -> Option<roxmltree::Document<'_>> {
-    roxmltree::Document::parse_with_options(s, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).ok()
+/// Parse a service's XML: a DOCTYPE is allowed and ignored, as the translators' `DOMParser`
+/// allows it, but a document that declares an entity is refused. roxmltree expands internal
+/// entities in full, so one big entity referenced 2,000 times (a 104 KB reply) grew to 2.4 GB
+/// and took 27 s; none of the services asked declares any (Crossref, DataCite, arXiv, MARCXML).
+pub fn parse(s: &str) -> Result<roxmltree::Document<'_>, String> {
+    if s.contains("<!ENTITY") {
+        return Err("the answer declares XML entities, which are refused".into());
+    }
+    roxmltree::Document::parse_with_options(s, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).map_err(|e| format!("the answer isn't XML: {e}"))
 }
