@@ -1,7 +1,7 @@
 //! The app's frequently changing state that lives outside every project (spec 8): per attachment
 //! (by content hash) where it was read to, its zoom, when it was last opened and its reading
 //! status; per item the BibTeX last fetched from the network (spec 7.3) and when updates were
-//! last checked; network tasks still to do; recent searches.
+//! last checked; per project when it was first seen; network tasks still to do; recent searches.
 //!
 //! Losing this file loses convenience, never data: nothing here can't be rebuilt or done without.
 //! So a file that doesn't read is reported as `corrupt`, for the caller to [`move_aside`] and
@@ -409,6 +409,27 @@ impl Store {
     /// Drop the item's row (the item was deleted). Whether there was one.
     pub fn forget_item(&self, project: &Path, key: &str) -> Result<bool> {
         Ok(self.db.exec("DELETE FROM item WHERE project = ?1 AND key = ?2", vec![project_key(project).into(), key.into()])? > 0)
+    }
+
+    // Projects
+
+    /// When this store first saw the project (Unix seconds). When it never had, that is now, or
+    /// `latest` if later: the caller's latest time stamped on something already in the project,
+    /// which a clock ahead of this one (another machine's) can put in the future, and which was
+    /// there all the same. The app counts what was in a project before then as read: only items
+    /// added after it are unread. Kept here and not beside the project list (a text file) for
+    /// what losing it costs: a lost store sees every project for the first time again, so nothing
+    /// is unread, which loses only convenience, as everything here may (spec 8).
+    pub fn first_seen(&self, project: &Path, latest: i64) -> Result<i64> {
+        let p = project_key(project);
+        self.db.tx(|db| {
+            if let Some(t) = db.row("SELECT first_seen FROM project WHERE path = ?1", vec![p.as_str().into()])?.and_then(|r| r[0].int()) {
+                return Ok(t);
+            }
+            let t = now().max(latest);
+            db.exec("INSERT INTO project (path, first_seen) VALUES (?1, ?2)", vec![p.as_str().into(), t.into()])?;
+            Ok(t)
+        })
     }
 
     // Tasks

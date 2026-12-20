@@ -52,6 +52,17 @@ CREATE TABLE search (
 ) STRICT;
 ";
 
+/// When the store first saw each project (`path` as the `item` table keys it). Made by [`CREATE`]
+/// and, for a version-1 file written before it existed, by [`prepare`]: it adds a table and
+/// changes nothing that was there, so the version stays 1 (formats change freely before the first
+/// public release).
+const PROJECT: &str = "
+CREATE TABLE project (
+    path TEXT PRIMARY KEY,
+    first_seen INTEGER NOT NULL
+) STRICT;
+";
+
 /// Check the file's header before the engine opens it, which would rewrite the header (to WAL)
 /// before anything could be refused: a file that isn't a SQLite-format database is `corrupt`, one
 /// whose header says a newer version is `newer_schema`, and either is left byte for byte as it
@@ -85,6 +96,10 @@ pub(crate) fn prepare(db: &Db) -> Result<()> {
         return Err(Error::new("newer_schema", format!("the store is version {version}; this build knows version {VERSION} and older")));
     }
     if version == VERSION {
+        // Looked for first: a read, where making it unconditionally would be a write every open.
+        if db.row("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'project'", vec![])?.is_none() {
+            db.batch(PROJECT)?;
+        }
         return Ok(());
     }
     if version == 0 {
@@ -95,6 +110,7 @@ pub(crate) fn prepare(db: &Db) -> Result<()> {
         }
         return db.tx(|db| {
             db.batch(CREATE)?;
+            db.batch(PROJECT)?;
             db.batch(&format!("PRAGMA user_version = {VERSION}"))
         });
     }

@@ -72,6 +72,8 @@ pub enum StateCommand {
     Search { query: String },
     /// The project's recent searches, the latest first.
     Searches,
+    /// When the store first saw the project (Unix seconds), recorded as now if it never had.
+    Seen,
     /// Open the store, and if it is corrupt, move it aside and start a new one.
     Reset,
 }
@@ -240,6 +242,7 @@ pub fn run(a: &StateArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             out(g, "searches", json!({"searches": s.recent_searches(&p).map_err(fail)?}))
         }
         StateCommand::Searches => out(g, "searches", json!({"searches": s.recent_searches(&project(at)?).map_err(fail)?})),
+        StateCommand::Seen => out(g, "seen", json!({"first_seen": s.first_seen(&project(at)?, 0).map_err(fail)?})),
     }
 }
 
