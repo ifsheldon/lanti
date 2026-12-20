@@ -395,6 +395,9 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         return false;
     }
     let shown = shown_root(s);
+    // Items added, read into the table together after the loop: one sort and one collection
+    // tree for what came in this frame, not one each.
+    let mut fresh: Vec<PathBuf> = Vec::new();
     for (job, r, moved) in results {
         // The annotations couldn't follow the replaced PDF: said, whichever project shows.
         if let (Some(why), Ok(a)) = (&moved, &r) {
@@ -420,17 +423,21 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         q.done += 1;
         match r {
             Ok(a) => {
-                super::reload_items(s, std::slice::from_ref(&a.dir));
+                fresh.push(a.dir.clone());
                 s.library.ingest.added.push(a.dir.clone());
                 if let Some(other) = a.possible_duplicates.first() {
                     notice::show(s, t::library_possible_duplicate(&a.key, other), None);
                 }
             }
             Err(AddError::Duplicate { key, dir, .. }) => {
+                // It may be one added a moment ago: in the table first.
+                super::reload_items(s, &std::mem::take(&mut fresh));
                 reveal(s, &dir, tx);
                 notice::show(s, t::library_duplicate(&key), Some(notice::Action::AddAnyway(Box::new(job))));
             }
             Err(AddError::OtherVersion { key, dir, have, new }) => {
+                // It may be one added a moment ago: in the table first.
+                super::reload_items(s, &std::mem::take(&mut fresh));
                 reveal(s, &dir, tx);
                 s.library.ingest.questions.push_back(Question { job, key, have, new });
             }
@@ -447,6 +454,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             }
         }
     }
+    super::reload_items(s, &fresh);
     // The batch is done: the one item it added, selected.
     let q = &mut s.library.ingest;
     if q.rows.is_empty()

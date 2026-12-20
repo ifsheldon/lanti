@@ -549,7 +549,7 @@ fn landed(s: &mut App) -> bool {
 /// `ref.bib` the project didn't have) added; the rows, sort, tree and tags made again. What's
 /// selected and the scroll stay: rows are keyed by their folder.
 pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
-    let Some(d) = &s.library.data else { return };
+    let Some(d) = s.library.data.as_ref().filter(|_| !dirs.is_empty()) else { return };
     let read = read_items(&d.lib.project, dirs);
     apply_read(s, read);
 }
