@@ -577,7 +577,9 @@ fn empty(title: &str, words: &str, action: Option<El>, k: &Kit) -> El {
         .gap(8.0)
         .px(24.0)
         .child(text(title.to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(c.text_strong).wrap().align(Align::Center).max_w(PARAGRAPH_W))
-        .child(text(words.to_string()).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(PARAGRAPH_W))
+        // The search as typed is in these words: a pasted run with no spaces (citation keys joined
+        // by commas) breaks anywhere, and a very long one stops at three lines with "…".
+        .child(text(words.to_string()).font(k.ty.ui).color(c.text_muted).wrap_anywhere().max_lines(3).align(Align::Center).max_w(PARAGRAPH_W))
         .children(action.map(|a| a.mt(8.0)))
 }
 
