@@ -192,7 +192,7 @@ fn work(shared: Arc<Mutex<Shared>>) {
         if let Ok(a) = &r
             && a.action == ingest::Action::Replaced
         {
-            moved = platform::relocate(&a.dir, &format!("{}.pdf", a.key)).err();
+            moved = platform::relocate(&a.dir).err();
         }
         shared.lock().unwrap_or_else(|e| e.into_inner()).results.push((job, r, moved));
         super::wake();
