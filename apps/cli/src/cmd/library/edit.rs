@@ -15,10 +15,10 @@
 //! the file's; any other that reads as an object number is one of the PDF's own annotations,
 //! which are read-only on an item.
 
-use super::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, parse_xy, shape_of};
-use super::edit::EditFiles;
-use super::library::fail;
-use super::library_annotate::{LibAnnotateDoc, annotation_value, rel_file};
+use crate::cmd::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, parse_xy, shape_of};
+use crate::cmd::edit::EditFiles;
+use crate::cmd::library::fail;
+use crate::cmd::library_annotate::{LibAnnotateDoc, annotation_value, rel_file};
 use crate::Global;
 use crate::input::Input;
 use crate::library_ref::{self, ItemRef};
@@ -379,7 +379,7 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
     if !list.iter().any(|a| a.file() == Some(file.as_str())) {
         return Ok(None);
     }
-    let mut ed = super::edit::open(input, password)?;
+    let mut ed = crate::cmd::edit::open(input, password)?;
     let ops = records::layer_ops(&ed, &list, &file, &records::plain_mark);
     let pages: Vec<usize> = ops.iter().map(|(_, op)| if let reader_ops::edit::Op::AddMarkup { page, .. } = op { *page } else { 0 }).collect();
     let results = ed.set_layer(ops.into_iter().map(|(_, op)| op).collect()).map_err(Fail::from)?;

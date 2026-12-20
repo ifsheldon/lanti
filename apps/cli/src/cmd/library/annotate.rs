@@ -4,7 +4,7 @@
 //! the attachment changed. `reader-library-pdf` finds the text and its geometry,
 //! `reader-library` writes the file; this wires them to arguments and output.
 
-use super::library::fail;
+use crate::cmd::library::fail;
 use crate::Global;
 use crate::input::Input;
 use crate::library_ref::{self, ItemRef};

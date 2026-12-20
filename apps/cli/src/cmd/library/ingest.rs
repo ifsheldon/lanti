@@ -3,7 +3,7 @@
 //! A command line never asks: what the app would ask about (the same arXiv paper in another
 //! version) is an error naming the choices, each an option.
 
-use super::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
+use crate::cmd::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
 use crate::Global;
 use crate::out::{BIN, Fail, line, note, print_json, schema};
 use clap::{Args, ValueEnum};

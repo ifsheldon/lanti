@@ -4,6 +4,15 @@
 //! `--global` takes the registry's global project. The registry is `projects.toml` in the app's
 //! config folder, shared with the app (`RUNE_DIRS_ROOT` moves it, as it does the app's).
 
+pub mod annotate;
+pub mod edit;
+pub mod file_schema;
+pub mod ingest;
+pub mod item_ref;
+pub mod ocr;
+pub mod state_diag;
+pub mod store;
+
 use crate::Global;
 use crate::brand;
 use crate::out::{BIN, Fail, emit, line, note, print_json, schema};
