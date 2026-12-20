@@ -5,25 +5,35 @@
 use super::{DownloadOptions, Downloaded, NetError, NetErrorKind, USER_AGENT};
 use std::io::{Read, Write};
 use std::path::Path;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 /// Connecting (DNS, TCP, TLS) takes at most this.
 const CONNECT: Duration = Duration::from_secs(15);
 
-fn agent(global: Duration, https_only: bool) -> ureq::Agent {
+/// One agent for the process, so its pool of kept-alive connections is shared: a command's or
+/// the app's requests to one host (a batch of DOIs to doi.org and Crossref, arXiv's records and
+/// PDFs) reuse the connection instead of a DNS lookup, TCP and TLS handshake each. An agent per
+/// request had a pool of its own, thrown away with it: three downloads from one host were three
+/// connections, now one. ureq keeps at most 3 idle connections a host, for 15 s.
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
     ureq::Agent::config_builder()
         .user_agent(USER_AGENT)
         .http_status_as_error(false)
-        .https_only(https_only)
         .max_redirects(5)
         .timeout_resolve(Some(CONNECT))
         .timeout_connect(Some(CONNECT))
         .timeout_recv_response(Some(Duration::from_secs(45)))
         // A stall mid-body ends the download rather than hanging it.
         .timeout_per_read(Some(Duration::from_secs(30)))
-        .timeout_global(Some(global))
         .build()
         .into()
+});
+
+/// A request on the shared agent with what differs per call: the whole call's time limit, and
+/// whether a plain `http` URL (or a redirect to one) is refused.
+fn configured<B>(r: ureq::RequestBuilder<B>, global: Duration, https_only: bool) -> ureq::RequestBuilder<B> {
+    r.config().https_only(https_only).timeout_global(Some(global)).build()
 }
 
 fn net_error(e: ureq::Error) -> NetError {
@@ -38,7 +48,7 @@ fn net_error(e: ureq::Error) -> NetError {
 /// POST a JSON body; the status and the reply's text (at most `max_reply` bytes). The recogniser
 /// takes a few seconds for a long paper, so the whole call may take a minute.
 pub fn post_json(url: &str, body: &[u8], max_reply: u64) -> Result<(u16, String), NetError> {
-    let mut r = agent(Duration::from_secs(60), true).post(url).header("Content-Type", "application/json").header("Accept", "application/json").send(body).map_err(net_error)?;
+    let mut r = configured(AGENT.post(url), Duration::from_secs(60), true).header("Content-Type", "application/json").header("Accept", "application/json").send(body).map_err(net_error)?;
     let status = r.status().as_u16();
     let text = r.body_mut().with_config().limit(max_reply).lossy_utf8(true).read_to_string().map_err(net_error)?;
     Ok((status, text))
@@ -53,7 +63,7 @@ const MAX_RECORD: u64 = 5 << 20;
 
 impl super::lookup::Fetch for HttpFetch {
     fn get(&self, url: &str, accept: &str, timeout: Duration) -> Result<super::lookup::Reply, NetError> {
-        let mut r = agent(timeout, true).get(url).header("Accept", accept).call().map_err(net_error)?;
+        let mut r = configured(AGENT.get(url), timeout, true).header("Accept", accept).call().map_err(net_error)?;
         let status = r.status().as_u16();
         let body = r.body_mut().with_config().limit(MAX_RECORD).lossy_utf8(true).read_to_string().map_err(net_error)?;
         Ok(super::lookup::Reply { status, body })
@@ -68,7 +78,7 @@ const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 
 impl super::Downloader for HttpDownloader {
     fn download(&self, url: &str, opts: &DownloadOptions, to: &Path) -> Result<Downloaded, NetError> {
-        let mut r = agent(DOWNLOAD_TIMEOUT, opts.https_only).get(url).call().map_err(net_error)?;
+        let mut r = configured(AGENT.get(url), DOWNLOAD_TIMEOUT, opts.https_only).call().map_err(net_error)?;
         let status = r.status().as_u16();
         match status {
             200..=299 => {}
