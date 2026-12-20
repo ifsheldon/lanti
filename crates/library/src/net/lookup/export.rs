@@ -213,7 +213,7 @@ fn extra_lines(extra: &str) -> Vec<(String, Option<(String, String)>)> {
         .filter(|l| !l.is_empty())
         .map(|raw| {
             let line = raw.trim();
-            let kv = line.find(':').filter(|&i| line[..i].chars().count() > 1).map(|i| (line[..i].trim().to_string(), line[i + 1..].trim().to_string()));
+            let kv = line.split_once(':').filter(|(k, _)| k.chars().count() > 1).map(|(k, v)| (k.trim().to_string(), v.trim().to_string()));
             (raw.to_string(), kv)
         })
         .collect()

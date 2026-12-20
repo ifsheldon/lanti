@@ -76,7 +76,8 @@ fn arxiv_in_text_re() -> &'static Regex {
 /// `t` without the prefix `p` (ASCII, compared without case). `get` rather than slicing: the text
 /// is what someone typed, and `p.len()` bytes into it may fall inside a character (`ab中文`).
 fn strip_prefix_ci<'a>(t: &'a str, p: &str) -> Option<&'a str> {
-    t.get(..p.len()).filter(|h| h.eq_ignore_ascii_case(p)).map(|_| &t[p.len()..])
+    let (head, rest) = t.split_at_checked(p.len())?;
+    head.eq_ignore_ascii_case(p).then_some(rest)
 }
 
 /// The path of a URL on one of `hosts` (scheme and host without case, as URLs compare them),
@@ -130,13 +131,12 @@ pub fn arxiv_of_doi(doi: &str) -> Option<String> {
 
 /// An arXiv id split into the id and its version: `1706.03762v5` → (`1706.03762`, `Some(5)`).
 pub fn arxiv_split(id: &str) -> (&str, Option<u32>) {
-    if let Some(i) = id.rfind('v')
-        && i > 0
-        && id[i + 1..].bytes().all(|c| c.is_ascii_digit())
-        && !id[i + 1..].is_empty()
-        && id.as_bytes()[i - 1].is_ascii_digit()
+    if let Some((head, v)) = id.rsplit_once('v')
+        && head.ends_with(|c: char| c.is_ascii_digit())
+        && !v.is_empty()
+        && v.bytes().all(|c| c.is_ascii_digit())
     {
-        return (&id[..i], id[i + 1..].parse().ok());
+        return (head, v.parse().ok());
     }
     (id, None)
 }
@@ -172,10 +172,8 @@ fn valid_isbn(d: &str) -> bool {
 
 /// The form ISBNs are compared in: ISBN-13 (an ISBN-10 is the same book as its 978 form).
 pub fn isbn_key(isbn: &str) -> String {
-    if isbn.len() != 10 {
-        return isbn.to_string();
-    }
-    let body = format!("978{}", &isbn[..9]);
+    let Some(first9) = isbn.get(..9).filter(|_| isbn.len() == 10) else { return isbn.to_string() };
+    let body = format!("978{first9}");
     let sum: u32 = body.bytes().enumerate().map(|(i, c)| u32::from(c - b'0') * if i % 2 == 1 { 3 } else { 1 }).sum();
     format!("{body}{}", (10 - sum % 10) % 10)
 }

@@ -62,7 +62,8 @@ fn split_depth0(s: &str, mut at: impl FnMut(&str, usize) -> Option<usize>) -> Ve
             b'}' => depth -= 1,
             _ if depth == 0 => {
                 if let Some(len) = at(s, i) {
-                    out.push(s[start..i].to_string());
+                    // `at` matches at ASCII bytes (white space, a comma), boundaries both.
+                    out.push(s.get(start..i).unwrap_or_default().to_string());
                     i += len;
                     start = i;
                     continue;
@@ -72,7 +73,7 @@ fn split_depth0(s: &str, mut at: impl FnMut(&str, usize) -> Option<usize>) -> Ve
         }
         i += 1;
     }
-    out.push(s[start..].to_string());
+    out.push(s.get(start..).unwrap_or_default().to_string());
     out
 }
 
@@ -84,7 +85,7 @@ pub fn parse(latex_text: &str) -> Vec<Person> {
         if !b[i].is_ascii_whitespace() {
             return None;
         }
-        let rest = &s[i..];
+        let rest = s.get(i..)?;
         let trimmed = rest.trim_start();
         let lead = rest.len() - trimmed.len();
         // Compared as bytes: `trimmed` is the author's text, and byte 3 may fall inside a
@@ -135,7 +136,7 @@ fn person(name: &str) -> Person {
                 let clean = latex::clean(w);
                 if clean.chars().count() >= 2 && clean.chars().all(is_han) {
                     let sur = COMPOUND_SURNAMES.iter().find(|s| clean.starts_with(**s) && clean.chars().count() > 2).map_or_else(|| clean.chars().next().map(String::from).unwrap_or_default(), |s| s.to_string());
-                    return Person { given: clean[sur.len()..].to_string(), family: sur, ..Person::default() };
+                    return Person { given: clean.strip_prefix(sur.as_str()).unwrap_or_default().to_string(), family: sur, ..Person::default() };
                 }
                 return Person { family: clean, ..Person::default() };
             }

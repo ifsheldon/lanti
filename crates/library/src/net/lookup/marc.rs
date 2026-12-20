@@ -295,8 +295,8 @@ impl Record {
         self.associate(&mut item, 490, "v", "seriesNumber", None);
         self.associate(&mut item, 440, "a", "series", None);
         self.associate(&mut item, 440, "v", "seriesNumber", None);
-        if let Some(n) = self.first(35).and_then(|s| s.get(&'a')).filter(|a| a.starts_with("(OCoLC)")) {
-            item.set("extra", Some(format!("OCLC: {}", &n[7..])));
+        if let Some(n) = self.first(35).and_then(|s| s.get(&'a')).and_then(|a| a.strip_prefix("(OCoLC)")) {
+            item.set("extra", Some(format!("OCLC: {n}")));
         }
         self.associate(&mut item, 245, "h", "medium", None);
         if matches!(item.get("medium"), Some("electronic resource" | "Elektronische Ressource")) {
@@ -455,12 +455,8 @@ impl Record {
 
 /// Only the first run of white space made one space (`replace(/[\s\u00A0]+/, ' ')`).
 fn first_ws_to_space(s: &str) -> String {
-    match s.find(char::is_whitespace) {
-        Some(i) => {
-            let rest = &s[i..];
-            let end = rest.find(|c: char| !c.is_whitespace()).unwrap_or(rest.len());
-            format!("{} {}", &s[..i], &rest[end..])
-        }
+    match s.find(char::is_whitespace).and_then(|i| s.split_at_checked(i)) {
+        Some((head, rest)) => format!("{head} {}", rest.trim_start_matches(char::is_whitespace)),
         None => s.to_string(),
     }
 }

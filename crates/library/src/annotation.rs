@@ -255,7 +255,14 @@ struct P<'a> {
 /// stack, aborting the process. Deeper is an error.
 const MAX_DEPTH: usize = 64;
 
-impl P<'_> {
+impl<'a> P<'a> {
+    /// The text from `i` on. `i` only ever moves by whole characters (a byte the parser matched
+    /// is ASCII, a string's characters are stepped over by their length), so it is a boundary;
+    /// `get` keeps a slip from being a panic on someone's file.
+    fn rest(&self) -> &'a str {
+        self.s.get(self.i..).unwrap_or_default()
+    }
+
     fn err<T>(&self, msg: &str) -> Result<T, String> {
         let line = self.b[..self.i.min(self.b.len())].iter().filter(|&&c| c == b'\n').count() + 1;
         Err(format!("line {line}: {msg}"))
@@ -267,18 +274,18 @@ impl P<'_> {
 
     /// A comment at `i` (`//` to the line's end, or `/* */`), as its lines, trimmed.
     fn comment(&mut self) -> Result<Option<Vec<String>>, String> {
-        if self.b[self.i..].starts_with(b"//") {
-            let end = self.s[self.i..].find('\n').map_or(self.b.len(), |n| self.i + n);
-            let c = self.s[self.i..end].trim_end().to_string();
-            self.i = end;
-            return Ok(Some(vec![c]));
+        let rest = self.rest();
+        if rest.starts_with("//") {
+            let line = rest.split_once('\n').map_or(rest, |(l, _)| l);
+            self.i += line.len();
+            return Ok(Some(vec![line.trim_end().to_string()]));
         }
-        if self.b[self.i..].starts_with(b"/*") {
-            let Some(n) = self.s[self.i + 2..].find("*/") else { return self.err("a /* comment never closes") };
-            let end = self.i + 2 + n + 2;
-            let c = self.s[self.i..end].lines().map(|l| l.trim().to_string()).collect();
-            self.i = end;
-            return Ok(Some(c));
+        if let Some(body) = rest.strip_prefix("/*") {
+            let Some((inside, _)) = body.split_once("*/") else { return self.err("a /* comment never closes") };
+            // `/*`, what's inside, `*/`: four ASCII bytes around it.
+            let whole = rest.get(..inside.len() + 4).unwrap_or(rest);
+            self.i += whole.len();
+            return Ok(Some(whole.lines().map(|l| l.trim().to_string()).collect()));
         }
         Ok(None)
     }
@@ -328,7 +335,7 @@ impl P<'_> {
         self.expect(b'"', "a string")?;
         let mut out = String::new();
         loop {
-            let Some(c) = self.s[self.i..].chars().next() else { return self.err("a string never closes") };
+            let Some(c) = self.rest().chars().next() else { return self.err("a string never closes") };
             self.i += c.len_utf8();
             match c {
                 '"' => return Ok(out),
@@ -474,7 +481,7 @@ impl P<'_> {
                         return self.err("expected an exponent");
                     }
                 }
-                Ok(Json::Num(self.s[start..self.i].to_string()))
+                Ok(Json::Num(self.s.get(start..self.i).unwrap_or_default().to_string()))
             }
             _ => self.err("expected a value"),
         }

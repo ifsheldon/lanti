@@ -324,7 +324,8 @@ impl<T: Downloader + ?Sized> Downloader for std::sync::Arc<T> {
 /// `filename="…"` (or `filename=…`) in a `Content-Disposition` header, its last path part.
 pub fn disposition_file_name(header: &str) -> Option<String> {
     let at = header.to_ascii_lowercase().find("filename=")?;
-    let v = header[at + 9..].trim_start();
+    // Lowercasing ASCII keeps every byte where it was: `at` is a place in `header` too.
+    let v = header.get(at + 9..)?.trim_start();
     let name = match v.strip_prefix('"') {
         Some(q) => q.split('"').next()?,
         None => v.split(';').next()?.trim(),

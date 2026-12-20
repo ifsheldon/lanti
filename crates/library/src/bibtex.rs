@@ -122,6 +122,16 @@ fn is_name_byte(c: u8) -> bool {
 }
 
 impl<'a> Parser<'a> {
+    /// The text from `a` to `b`. The parser stops only at ASCII bytes, so both are boundaries;
+    /// `get` keeps a slip from being a panic on someone's file.
+    fn span(&self, a: usize, b: usize) -> &'a str {
+        self.s.get(a..b).unwrap_or_default()
+    }
+
+    fn rest(&self) -> &'a str {
+        self.s.get(self.i..).unwrap_or_default()
+    }
+
     fn err<T>(&self, msg: impl Into<String>) -> Result<T, ParseError> {
         let line = self.b[..self.i.min(self.b.len())].iter().filter(|&&c| c == b'\n').count() + 1;
         Err(ParseError { message: msg.into(), line })
@@ -142,7 +152,7 @@ impl<'a> Parser<'a> {
         while self.i < self.b.len() && is_name_byte(self.b[self.i]) {
             self.i += 1;
         }
-        &self.s[start..self.i]
+        self.span(start, self.i)
     }
 
     fn expect(&mut self, c: u8, what: &str) -> Result<(), ParseError> {
@@ -166,7 +176,7 @@ impl<'a> Parser<'a> {
                     depth -= 1;
                     if depth == 0 {
                         self.i += 1;
-                        return Ok(&self.s[start..self.i - 1]);
+                        return Ok(self.span(start, self.i - 1));
                     }
                 }
                 _ => {}
@@ -187,7 +197,7 @@ impl<'a> Parser<'a> {
                 b'}' => return self.err("unbalanced braces in a quoted value"),
                 b'"' if depth == 0 => {
                     self.i += 1;
-                    return Ok(&self.s[start..self.i - 1]);
+                    return Ok(self.span(start, self.i - 1));
                 }
                 _ => {}
             }
@@ -215,7 +225,7 @@ impl<'a> Parser<'a> {
                     while self.peek().is_some_and(|c| c.is_ascii_digit()) {
                         self.i += 1;
                     }
-                    Part::Number(self.s[start..self.i].to_string())
+                    Part::Number(self.span(start, self.i).to_string())
                 }
                 Some(c) if is_name_byte(c) => Part::Macro(self.name().to_string()),
                 _ => return self.err("expected a value"),
@@ -233,11 +243,12 @@ impl<'a> Parser<'a> {
     fn file(&mut self) -> Result<BibFile, ParseError> {
         let mut f = BibFile::default();
         loop {
-            let Some(at) = self.s[self.i..].find('@') else {
-                f.outside_text |= !self.s[self.i..].trim().is_empty();
+            let Some((before, _)) = self.rest().split_once('@') else {
+                f.outside_text |= !self.rest().trim().is_empty();
                 return Ok(f);
             };
-            f.outside_text |= !self.s[self.i..self.i + at].trim().is_empty();
+            let at = before.len();
+            f.outside_text |= !before.trim().is_empty();
             self.i += at + 1;
             self.ws();
             let kind = self.name().to_ascii_lowercase();
@@ -256,7 +267,7 @@ impl<'a> Parser<'a> {
                     if close == b'}' {
                         self.braced()?;
                     } else {
-                        match self.s[self.i..].find(')') {
+                        match self.rest().find(')') {
                             Some(n) => self.i += n + 1,
                             None => return self.err("@comment never closes"),
                         }
@@ -294,7 +305,7 @@ impl<'a> Parser<'a> {
             self.i += 1;
         }
         let key_span = (start, self.i);
-        let key = self.s[start..self.i].to_string();
+        let key = self.span(start, self.i).to_string();
         if key.is_empty() {
             return self.err("expected the entry's key");
         }
@@ -396,7 +407,7 @@ impl Entry {
     pub fn year(&self) -> Option<String> {
         let four = |s: String| -> Option<String> {
             let b = s.as_bytes();
-            (0..b.len().saturating_sub(3)).find(|&i| b[i..i + 4].iter().all(u8::is_ascii_digit) && (i == 0 || !b[i - 1].is_ascii_digit()) && b.get(i + 4).is_none_or(|c| !c.is_ascii_digit())).map(|i| s[i..i + 4].to_string())
+            (0..b.len().saturating_sub(3)).find_map(|i| s.get(i..i + 4).filter(|w| w.bytes().all(|c| c.is_ascii_digit()) && (i == 0 || !b[i - 1].is_ascii_digit()) && b.get(i + 4).is_none_or(|c| !c.is_ascii_digit())).map(str::to_string))
         };
         self.clean("year").and_then(four).or_else(|| self.clean("date").and_then(four))
     }
@@ -415,10 +426,11 @@ impl Entry {
     }
 
     /// The source with this entry's key replaced, everything else byte for byte as it was: a
-    /// rename changes only the key. `src` must be what the entry was parsed from.
-    pub fn replace_key_in(&self, src: &str, new_key: &str) -> String {
+    /// rename changes only the key. `src` must be what the entry was parsed from: `None` when
+    /// the key's place isn't one in it.
+    pub fn replace_key_in(&self, src: &str, new_key: &str) -> Option<String> {
         let (a, b) = self.key_span;
-        format!("{}{new_key}{}", &src[..a], &src[b..])
+        Some(format!("{}{new_key}{}", src.get(..a)?, src.get(b..)?))
     }
 
     /// The canonical text (see the module's comment).
@@ -433,7 +445,7 @@ impl Entry {
             }
         }
         if !has(&fields, "year")
-            && let Some(f) = fields.iter_mut().find(|(k, v)| k == "date" && v.len() == 6 && v[1..5].bytes().all(|c| c.is_ascii_digit()))
+            && let Some(f) = fields.iter_mut().find(|(k, v)| k == "date" && v.len() == 6 && v.get(1..5).is_some_and(|y| y.bytes().all(|c| c.is_ascii_digit())))
         {
             f.0 = "year".to_string();
         }

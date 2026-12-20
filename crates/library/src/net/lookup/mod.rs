@@ -171,14 +171,14 @@ fn arxiv_first_version(id: &str) -> Option<String> {
     let b = id.as_bytes();
     let digits = |s: &[u8]| s.iter().all(u8::is_ascii_digit);
     let (yy, mm) = if b.len() >= 9 && digits(&b[..4]) && b[4] == b'.' {
-        (&id[..2], &id[2..4])
+        (id.get(..2)?, id.get(2..4)?)
     } else {
         let tail = id.rsplit('/').next()?;
         let t = tail.as_bytes();
         if t.len() < 7 || !digits(&t[..7]) || !id.contains('/') {
             return None;
         }
-        (&tail[..2], &tail[2..4])
+        (tail.get(..2)?, tail.get(2..4)?)
     };
     let month: u32 = mm.parse().ok()?;
     if !(1..=12).contains(&month) {

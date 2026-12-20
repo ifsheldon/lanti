@@ -58,7 +58,8 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     // Read again: the files as they are now, not as the scan saw them.
     let fix_first = |e: Error| Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e };
     let (src, entry) = item.read_bib().map_err(fix_first)?;
-    let mut writes = vec![(BIB_FILE.to_string(), entry.replace_key_in(&src, new))];
+    let bib = entry.replace_key_in(&src, new).ok_or_else(|| Error::new("unparseable", "its key couldn't be found in it to replace").at(item.dir.join(BIB_FILE)))?;
+    let mut writes = vec![(BIB_FILE.to_string(), bib)];
     let mut moves = Vec::new();
     let rd = std::fs::read_dir(&item.dir).map_err(|e| Error::io(&item.dir, e))?;
     let mut names: Vec<String> = rd.flatten().filter(|e| e.file_type().is_ok_and(|t| !t.is_dir())).map(|e| e.file_name().to_string_lossy().into_owned()).collect();

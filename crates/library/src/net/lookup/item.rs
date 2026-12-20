@@ -192,15 +192,16 @@ fn short_title(title: &str) -> Option<String> {
     const PAIRS: &[(&str, &str)] = &[("<i>", "</i>"), ("<b>", "</b>"), ("<sub>", "</sub>"), ("<sup>", "</sup>"), ("<span style=\"font-variant:small-caps;\">", "</span>"), ("<span class=\"nocase\">", "</span>")];
     let mut stack: Vec<&str> = Vec::new();
     let mut rest = t.as_str();
-    while let Some(a) = rest.find('<') {
-        let Some(b) = rest[a..].find('>') else { break };
-        let token = &rest[a..a + b + 1];
-        if let Some((_, close)) = PAIRS.iter().find(|(open, _)| *open == token) {
+    while let Some((_, after)) = rest.split_once('<') {
+        let Some((inside, next)) = after.split_once('>') else { break };
+        // A tag as written, `<` and `>` around what's inside them.
+        let is = |tag: &str| tag.strip_prefix('<').and_then(|t| t.strip_suffix('>')) == Some(inside);
+        if let Some((_, close)) = PAIRS.iter().find(|(open, _)| is(open)) {
             stack.push(close);
-        } else if stack.last() == Some(&token) {
+        } else if stack.last().is_some_and(|c| is(c)) {
             stack.pop();
         }
-        rest = &rest[a + b + 1..];
+        rest = next;
     }
     while let Some(close) = stack.pop() {
         t.push_str(close);
@@ -426,7 +427,12 @@ pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
     if let Some(f) = first.as_deref().filter(|f| !f.is_empty()) {
         let names = trim_end_matching(f.trim_start_matches(|c: char| c.is_whitespace() || c == '.'), |c: char| c.is_whitespace() || c == ',');
         let names = match names.char_indices().find(|&(_, c)| is_dash(c) || c == '\u{2e3a}' || c == '\u{2e3b}') {
-            Some((i, c)) => format!("{}-{}", names[..i].trim_end(), names[i + c.len_utf8()..].trim_start()),
+            Some((i, _)) => {
+                let (head, tail) = names.split_at_checked(i).unwrap_or((names, ""));
+                let mut after = tail.chars();
+                after.next();
+                format!("{}-{}", head.trim_end(), after.as_str().trim_start())
+            }
             None => names.to_string(),
         };
         let initial = |p: &str| {
@@ -449,12 +455,8 @@ pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
 
 fn replace_first_ws_run(s: &str) -> String {
     let ws = |c: char| c.is_whitespace() || c == '\u{a0}';
-    match s.find(ws) {
-        Some(i) => {
-            let rest = &s[i..];
-            let end = rest.find(|c: char| !ws(c)).unwrap_or(rest.len());
-            format!("{} {}", &s[..i], &rest[end..])
-        }
+    match s.find(ws).and_then(|i| s.split_at_checked(i)) {
+        Some((head, rest)) => format!("{head} {}", rest.trim_start_matches(ws)),
         None => s.to_string(),
     }
 }

@@ -298,11 +298,12 @@ pub fn search(l: &mut Lookup, id: &str) -> Option<Item> {
 }
 
 fn remove_first_version(s: &str) -> String {
-    let b = s.as_bytes();
-    for i in 0..b.len() {
-        if b[i] == b'v' && b.get(i + 1).is_some_and(u8::is_ascii_digit) {
-            let end = i + 1 + b[i + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
-            return format!("{}{}", &s[..i], &s[end..]);
+    for (i, _) in s.match_indices('v') {
+        let Some((head, tail)) = s.split_at_checked(i) else { continue };
+        let after = tail.strip_prefix('v').unwrap_or(tail);
+        let rest = after.trim_start_matches(|c: char| c.is_ascii_digit());
+        if rest.len() < after.len() {
+            return format!("{head}{rest}");
         }
     }
     s.to_string()

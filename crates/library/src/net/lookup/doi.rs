@@ -63,7 +63,7 @@ pub fn clean_doi(s: &str) -> Option<String> {
     // `10(?:\.[0-9]{4,})?\/[^\s]*[^\s\.,]`
     let b = s.as_bytes();
     let mut start = 0;
-    while let Some(i) = s[start..].find("10").map(|i| i + start) {
+    while let Some(i) = s.get(start..).and_then(|t| t.find("10")).map(|i| i + start) {
         let mut j = i + 2;
         if b.get(j) == Some(&b'.') {
             let k = b[j + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
@@ -72,18 +72,18 @@ pub fn clean_doi(s: &str) -> Option<String> {
             }
         }
         if b.get(j) == Some(&b'/') {
-            let rest = &s[j + 1..];
+            let rest = s.get(j + 1..).unwrap_or_default();
             let run: &str = rest.split(char::is_whitespace).next().unwrap_or_default();
             let run = run.trim_end_matches(['.', ',']);
             if !run.is_empty() {
-                let mut doi = format!("{}/{run}", &s[i..j]);
+                let mut doi = format!("{}/{run}", s.get(i..j).unwrap_or_default());
                 if let Some(close) = doi.chars().last().filter(|c| matches!(c, ']' | ')' | '}')) {
                     let open = match close {
                         ']' => '[',
                         ')' => '(',
                         _ => '{',
                     };
-                    let before = &s[..i];
+                    let before = s.get(..i).unwrap_or_default();
                     if before.rfind(open).map(|x| x as isize).unwrap_or(-1) > before.rfind(close).map(|x| x as isize).unwrap_or(-1) {
                         doi.pop();
                     }

@@ -86,11 +86,8 @@ pub fn is_reserved(key: &str) -> bool {
 
 /// `s` cut to at most `max` bytes, at a character boundary.
 fn cut(s: &str, max: usize) -> &str {
-    let mut n = max.min(s.len());
-    while !s.is_char_boundary(n) {
-        n -= 1;
-    }
-    &s[..n]
+    let n = (0..=max.min(s.len())).rev().find(|&n| s.is_char_boundary(n)).unwrap_or(0);
+    s.get(..n).unwrap_or_default()
 }
 
 /// Keys are compared without case: macOS and Windows folders are, so `Smith2020` and
@@ -236,8 +233,8 @@ fn content_words(title: &str) -> Vec<String> {
 /// `attentionisallyouneed`), at most 64 characters, `item` when nothing is left.
 pub fn from_file_name(name: &str) -> String {
     let stem = name.rsplit(['/', '\\']).next().unwrap_or(name);
-    let stem = match stem.rfind('.') {
-        Some(i) if i > 0 => &stem[..i],
+    let stem = match stem.rsplit_once('.') {
+        Some((s, _)) if !s.is_empty() => s,
         _ => stem,
     };
     let mut k = fold_ascii(stem);
