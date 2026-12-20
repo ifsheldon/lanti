@@ -25,12 +25,14 @@ pub mod csl;
 pub mod export;
 pub mod item;
 pub mod latex;
+mod medline;
 pub mod names;
 mod pattern;
 mod refer;
 mod ris;
 pub mod schema;
 pub mod tagged;
+mod utilities;
 
 pub use item::{Attachment, Creator, Item};
 use std::borrow::Cow;
@@ -86,7 +88,7 @@ pub struct Format {
 /// - 1 to 49: a weak hint, for formats that can't say more.
 ///
 /// A new format is one file (`mod` it above) with a `pub const FORMAT: Format`, and one line here.
-pub const FORMATS: &[Format] = &[BIBTEX, ris::FORMAT, refer::FORMAT, csl::FORMAT];
+pub const FORMATS: &[Format] = &[BIBTEX, ris::FORMAT, refer::FORMAT, csl::FORMAT, medline::FORMAT];
 
 /// BibTeX, for detection: its own parser reads it ([`bibtex`]).
 const BIBTEX: Format = Format { id: "bibtex", name: "BibTeX", extensions: &["bib", "bibtex"], detect: detect_bibtex, reader: Reader::Bibtex };
