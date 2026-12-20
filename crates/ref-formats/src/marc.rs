@@ -10,6 +10,7 @@
 //! repeats, a field without subfields and a code with no text read as they do in Zotero.
 
 use crate::item::{Creator, Item, clean_author, first_ws_to_space, trim_internal};
+use crate::{Format, Reader, Source};
 use regex::Regex;
 use roxmltree::Node;
 use std::collections::BTreeMap;
@@ -18,6 +19,36 @@ use std::sync::OnceLock;
 /// The subfield delimiter, in binary records and in the fields the translators build.
 pub const SUBFIELD_DELIMITER: char = '\u{1f}';
 const FIELD_TERMINATOR: u8 = 0x1e;
+const RECORD_TERMINATOR: u8 = 0x1d;
+
+/// Binary MARC (ISO 2709), as catalogues export it (`.mrc`).
+pub const FORMAT: Format = Format { id: "marc", name: "MARC", extensions: &["mrc", "marc"], detect, reader: Reader::Bytes(read) };
+
+/// `detectImport`: the first eight bytes are a leader's start, the record's length in five
+/// digits then its status, type and level (lowercase letters or blanks). With a field and a
+/// record terminator in the file as well, nothing else looks like it.
+fn detect(src: &Source) -> u8 {
+    let b = src.bytes;
+    let Some(head) = b.get(..8) else { return 0 };
+    let leader = head.iter().take(5).all(u8::is_ascii_digit) && head.iter().skip(5).all(|c| c.is_ascii_lowercase() || *c == b' ');
+    match leader {
+        false => 0,
+        true if b.contains(&FIELD_TERMINATOR) && b.contains(&RECORD_TERMINATOR) => 95,
+        true => 50,
+    }
+}
+
+/// `doImport`: every record, split at the record terminators. Ours on top: blank lines between
+/// records are skipped (the translator would read the line break as the leader's first byte),
+/// and a last record without its terminator is read (the translator drops it without a word).
+pub fn read(bytes: &[u8]) -> Vec<Result<Item, String>> {
+    bytes
+        .split(|b| *b == RECORD_TERMINATOR)
+        .map(<[u8]>::trim_ascii_start)
+        .filter(|r| !r.is_empty())
+        .map(|r| Record::from_binary(r).and_then(|rec| rec.translate()))
+        .collect()
+}
 
 /// A field's subfields by code (`?` for a field without subfields: its whole text), a repeated
 /// code's values joined with a space (`extractSubfields`).
