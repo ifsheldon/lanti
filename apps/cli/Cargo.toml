@@ -3,7 +3,7 @@ name = "reader-cli"
 version = "1.1.2"
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license = "AGPL-3.0-only"
 description = "Headless command-line tools for PDFs, built for scripts and agents."
 
 # The product name lives here and in apps/desktop/src/brand.rs; see AGENTS.md.

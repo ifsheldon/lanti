@@ -3,7 +3,7 @@ name = "reader-library-pdf"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license = "AGPL-3.0-only"
 description = "The reference library's work that needs the PDF engine: what the recogniser is sent from a PDF's first pages. No UI."
 
 [dependencies]

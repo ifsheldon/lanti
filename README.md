@@ -20,4 +20,4 @@ target/release/lantai info file.pdf --json        # the CLI; lantai --help lists
 
 ## License
 
-Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.
+This project as a whole is distributed under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). The code that comes from upstream remains available under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE) from upstream, with both texts kept here; [NOTICE](NOTICE) says which parts are which.

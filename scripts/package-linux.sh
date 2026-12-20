@@ -131,7 +131,7 @@ release: "1"
 section: text
 priority: optional
 maintainer: "${MAINTAINER:-$NAME maintainers <noreply@localhost>}"
-license: MIT OR Apache-2.0
+license: AGPL-3.0-only
 description: |-
   Fast PDF reader
   A native PDF reader with tabs, text selection, search and OCR, and $CLI,

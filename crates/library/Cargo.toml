@@ -3,7 +3,7 @@ name = "reader-library"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license = "AGPL-3.0-only"
 description = "The reference library: projects, collections and items on disk, their files, citation keys, checks, renames and ingest. No UI; the network only behind its traits."
 
 [dependencies]

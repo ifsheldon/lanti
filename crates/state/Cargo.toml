@@ -3,7 +3,7 @@ name = "reader-state"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license = "AGPL-3.0-only"
 description = "The app's frequently changing state outside any project: reading positions and status by content hash, the last-fetched BibTeX per item, pending network tasks, recent searches. No UI; the engine stays behind this crate's synchronous API."
 
 [dependencies]
