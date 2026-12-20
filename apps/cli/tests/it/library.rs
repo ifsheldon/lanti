@@ -466,3 +466,18 @@ fn batch_jobs_work_in_the_batchs_project() {
     let r: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
     assert_eq!((r["exit"].as_u64(), r["records"][0]["title"].as_str()), (Some(0), Some("In The Project")), "{r}");
 }
+
+/// Two folders holding one key (here in two collections, differing in case): `lib show`, `@KEY`
+/// and `lib relocate` refuse to pick one, naming both.
+#[test]
+fn a_key_two_folders_hold_is_refused_not_picked() {
+    let (p, root) = project("dup-key");
+    put(&p, "refs/a/k", &[("ref.bib", &bib("k", "  title = {One},\n")), ("k.pdf", "%PDF-1.4\n")]);
+    put(&p, "refs/b/K", &[("ref.bib", &bib("K", "  title = {Two},\n"))]);
+    assert_eq!(err_in(&p, &root, &["show", "k"]), ("duplicate_key".to_string(), 4));
+    assert_eq!(err_in(&p, &root, &["relocate", "k"]), ("duplicate_key".to_string(), 4));
+    let o = Command::new(bin()).args(["info", "@k", "--json"]).current_dir(&p).env("RUNE_DIRS_ROOT", &root).output().unwrap();
+    let e: serde_json::Value = serde_json::from_slice(&o.stderr).unwrap();
+    assert_eq!((e["error"]["code"].as_str(), o.status.code()), (Some("duplicate_key"), Some(4)), "{e}");
+    assert!(e["error"]["message"].as_str().unwrap().contains("refs/a/k") && e["error"]["message"].as_str().unwrap().contains("refs/b/K"), "{e}");
+}

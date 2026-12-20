@@ -46,17 +46,27 @@ pub fn parse(arg: &str) -> Option<(&str, Option<&str>)> {
     })
 }
 
-/// The item `key` in the current project, read now. Finds the folder without reading the
-/// other items (a 5000-item project is listed, not loaded).
+/// The item `key` in the current project, read now.
 pub fn item(key: &str) -> Result<(Project, Item), Fail> {
     let p = PROJECT.with(|c| project(&c.borrow()))?;
-    let mut problems = Vec::new();
-    let found = scan::find_items(&p, &mut problems);
-    let (refs, coll, dir) = found.iter().find(|(_, _, d)| d.file_name().is_some_and(|n| n == key)).ok_or_else(|| {
-        Fail::new("no_such_item", 2, format!("no item {key} in the project at {}", p.root.display())).hint(format!("`{BIN} lib list` lists the keys; --project DIR or --global picks another project; a file whose name starts with @ is ./@{key}"))
+    let item = load(&p, key).map_err(|f| {
+        if f.code == "no_such_item" { f.hint(format!("`{BIN} lib list` lists the keys; --project DIR or --global picks another project; a file whose name starts with @ is ./@{key}")) } else { f }
     })?;
-    let item = Item::load(dir, refs, coll.clone());
     Ok((p, item))
+}
+
+/// The item `key` in `p`, read now: its folder found without reading the other items (a
+/// 5000-item project is listed, not loaded: `scan::find_item_dir`), and `duplicate_key` when two
+/// folders hold the key, so a command never picks one of them.
+pub fn load(p: &Project, key: &str) -> Result<Item, Fail> {
+    let dir = scan::find_item_dir(p, key).map_err(crate::cmd::library::fail)?;
+    // Its reference directory and collection, from where it is: the longest of the project's
+    // reference directories it is under, then the folders between.
+    let rel: Vec<String> = dir.strip_prefix(&p.root).unwrap_or(&dir).components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    let refs = p.config.refs.iter().filter(|r| rel.join("/").starts_with(&format!("{}/", r.trim_end_matches('/')))).max_by_key(|r| r.len()).cloned().unwrap_or_default();
+    let skip = refs.split('/').filter(|s| !s.is_empty()).count();
+    let collection = rel.get(skip..rel.len().saturating_sub(1)).map(<[String]>::to_vec).unwrap_or_default();
+    Ok(Item::load(&dir, &refs, collection))
 }
 
 /// What `@KEY[/NAME]` names: the attachment, which must be on disk.

@@ -622,8 +622,7 @@ pub struct LibShowDoc {
 
 fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let lib = scan::scan(&p);
-    let i = lib.get(&a.key).ok_or_else(|| fail(reader_library::Error::new("no_such_item", format!("no item {} in the project", a.key))))?;
+    let i = &crate::library_ref::load(&p, &a.key)?;
     let e = i.bib.as_ref();
     let exists = |name: &str| {
         let path = i.dir.join(name);
