@@ -98,20 +98,23 @@ impl Json {
                 }
                 out.push(']');
             }
-            Json::Obj(o) => {
-                out.push('{');
-                for (i, (k, v)) in o.iter().enumerate() {
-                    if i > 0 {
-                        out.push_str(", ");
-                    }
-                    write_str(k, out);
-                    out.push_str(": ");
-                    v.write(out);
-                }
-                out.push('}');
-            }
+            Json::Obj(o) => write_members(o.iter(), out),
         }
     }
+}
+
+/// An object of these members, in the order given.
+fn write_members<'a>(members: impl Iterator<Item = &'a (String, Json)>, out: &mut String) {
+    out.push('{');
+    for (i, (k, v)) in members.enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        write_str(k, out);
+        out.push_str(": ");
+        v.write(out);
+    }
+    out.push('}');
 }
 
 fn write_str(s: &str, out: &mut String) {
@@ -136,7 +139,7 @@ fn write_str(s: &str, out: &mut String) {
 }
 
 /// Page, minus the top, the left, the id.
-type SortKey = (u64, f64, f64, String);
+type SortKey<'a> = (u64, f64, f64, &'a str);
 
 /// One annotation: its fields in order, and the comment lines above it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -211,13 +214,13 @@ impl Annotation {
             rank(a).cmp(&rank(b)).then_with(|| a.cmp(b))
         });
         let mut out = String::new();
-        Json::Obj(fields.into_iter().cloned().collect()).write(&mut out);
+        write_members(fields.into_iter(), &mut out);
         out
     }
 
-    fn sort_key(&self) -> SortKey {
+    fn sort_key(&self) -> SortKey<'_> {
         let (top, left) = self.position().unwrap_or((f64::NEG_INFINITY, f64::INFINITY));
-        (self.page().unwrap_or(u64::MAX), -top, left, self.id().unwrap_or("").to_string())
+        (self.page().unwrap_or(u64::MAX), -top, left, self.id().unwrap_or(""))
     }
 }
 
@@ -655,7 +658,7 @@ impl std::fmt::Display for AnnotationFile {
         } else {
             out.push_str("  \"annotations\": [\n");
             let mut sorted: Vec<(&Annotation, SortKey, String)> = self.annotations.iter().map(|a| (a, a.sort_key(), a.line())).collect();
-            sorted.sort_by(|(_, a, la), (_, b, lb)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)).then_with(|| a.3.cmp(&b.3)).then_with(|| la.cmp(lb)));
+            sorted.sort_by(|(_, a, la), (_, b, lb)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)).then_with(|| a.3.cmp(b.3)).then_with(|| la.cmp(lb)));
             let last = sorted.len().saturating_sub(1);
             for (i, (a, _, line)) in sorted.iter().enumerate() {
                 comments(&a.comments, "    ", &mut out);
