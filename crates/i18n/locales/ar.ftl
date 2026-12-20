@@ -3537,3 +3537,9 @@ library-selected-count = { $count ->
     [one] حُدّد عنصر واحد
    *[other] حُدّدت { $count } عناصر
 }
+library-export-bib = تصدير BibTeX…
+library-exported-bib = { $count ->
+    [one] صُدّر مدخل واحد إلى { $file }.
+   *[other] صُدّرت { $count } مدخلات إلى { $file }.
+}
+library-couldnt-export-bib = تعذّر تصدير BibTeX

@@ -2972,3 +2972,6 @@ library-copied-bibtex = { $count ->
    *[other] 항목 { $count }개의 BibTeX를 복사했습니다.
 }
 library-selected-count = 항목 { $count }개 선택됨
+library-export-bib = BibTeX 내보내기…
+library-exported-bib = 항목 { $count }개를 { $file }(으)로 내보냈습니다.
+library-couldnt-export-bib = BibTeX를 내보낼 수 없음

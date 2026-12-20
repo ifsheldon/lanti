@@ -3157,3 +3157,6 @@ library-copy-keys = Atıf anahtarlarını kopyala
 library-copied-keys = { $count } atıf anahtarı kopyalandı.
 library-copied-bibtex = { $count } öğenin BibTeX’i kopyalandı.
 library-selected-count = { $count } öğe seçildi
+library-export-bib = BibTeX’i dışa aktar…
+library-exported-bib = { $count } kayıt { $file } dosyasına aktarıldı.
+library-couldnt-export-bib = BibTeX dışa aktarılamadı

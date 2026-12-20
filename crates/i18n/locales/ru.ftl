@@ -3390,3 +3390,10 @@ library-selected-count = { $count ->
     [few] Выбрано { $count } записи
    *[other] Выбрано { $count } записей
 }
+library-export-bib = Экспортировать BibTeX…
+library-exported-bib = { $count ->
+    [one] { $count } запись экспортирована в { $file }.
+    [few] { $count } записи экспортированы в { $file }.
+   *[other] { $count } записей экспортировано в { $file }.
+}
+library-couldnt-export-bib = Не удалось экспортировать BibTeX

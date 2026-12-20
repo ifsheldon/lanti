@@ -635,6 +635,7 @@ fn table() -> Vec<Command> {
         plain("File", msg::OPEN_RECENT, crate::chrome::open_recent).when(|s| !s.recent.is_empty()),
         plain("File", msg::LIBRARY_SWITCH_PROJECT, crate::library::switch_project).when(|s| !s.library.projects.is_empty()),
         plain("File", msg::LIBRARY_ADD_COMMAND, crate::library::add_command).id_("library-add").when(crate::library::can_add),
+        plain("File", msg::LIBRARY_EXPORT_BIB, crate::library::export_bib).id_("library-export-bib").when(crate::library::can_add),
         plain("File", msg::SCAN_NEW, crate::scan::new_document).needs(Needs::Scanner),
         plain("File", msg::MERGE_PDFS, crate::edit::split_merge::open_merge).id_("merge-pdfs"),
         plain("File", msg::CREATE_PDF_FROM_IMAGES, crate::edit::split_merge::create_from_images).id_("create-pdf-from-images"),

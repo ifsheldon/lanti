@@ -3298,3 +3298,9 @@ library-selected-count = { $count ->
     [one] { $count } élément sélectionné
    *[other] { $count } éléments sélectionnés
 }
+library-export-bib = Exporter le BibTeX…
+library-exported-bib = { $count ->
+    [one] { $count } entrée exportée vers { $file }.
+   *[other] { $count } entrées exportées vers { $file }.
+}
+library-couldnt-export-bib = Impossible d’exporter le BibTeX

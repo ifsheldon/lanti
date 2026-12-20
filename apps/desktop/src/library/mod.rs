@@ -16,6 +16,7 @@ pub mod annotation_list;
 pub mod annotations;
 mod complete;
 mod detail;
+mod export;
 pub mod first_run;
 pub mod ingest;
 mod menu;
@@ -148,6 +149,8 @@ pub struct State {
     pub remember: remember::Remember,
     /// An incomplete item being looked up again (Try again), and the rename it suggests.
     pub completing: complete::Completing,
+    /// Export BibTeX… writing the project's `.bib`.
+    exporting: export::Exporting,
     /// Where files being dragged over the library would go: a collection's row or an item's.
     pub drop_at: Option<String>,
     rx: Option<Receiver<Loaded>>,
@@ -259,6 +262,7 @@ impl State {
             panes: p.panes,
             remember: remember::Remember::default(),
             completing: complete::Completing::default(),
+            exporting: export::Exporting::default(),
             drop_at: None,
             rx: None,
             generation: 0,
@@ -451,6 +455,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = landed(s);
     changed |= remember::poll(s, tx);
     changed |= complete::poll(s);
+    changed |= export::poll(s);
     changed |= watch::poll(s, tx);
     changed |= ingest::poll(s, tx);
     changed |= trash::poll(s, tx);
@@ -708,6 +713,12 @@ pub fn copy_bibtex(s: &mut App, tx: &mut Tx) {
     }
 }
 
+/// Export BibTeX…: the project's `.bib`, where the person chooses (`lib bib -o`).
+pub fn export_bib(s: &mut App, tx: &mut Tx) {
+    show(s);
+    export::start(s, tx);
+}
+
 pub fn reveal(s: &mut App, tx: &mut Tx) {
     if let Some(item) = s.library.selected_item() {
         let dir = item.dir.clone();
@@ -730,11 +741,13 @@ pub fn project_menu(s: &mut App, _tx: &mut Tx) {
         }
         rows = rows.item(it);
     }
-    let rows = rows.group().item(MenuItem::new("add", reader_i18n::t::library_add_project()).icon(&rune_theme_opencode::icons::FOLDER_ADD_LEFT)).done();
+    let rows = rows.group().item(MenuItem::new("add", reader_i18n::t::library_add_project()).icon(&rune_theme_opencode::icons::FOLDER_ADD_LEFT)).item_if(st.data.is_some(), MenuItem::new("export", reader_i18n::t::library_export_bib())).done();
     let paths: Vec<PathBuf> = st.projects.iter().map(|p| p.path.clone()).collect();
     crate::own_menu::open(s, reader_i18n::t::library_switch_project(), rows, At::Under("library-projects".into()), move |s, picked, tx| {
         if picked == "add" {
             choose_folder(s, tx, false);
+        } else if picked == "export" {
+            export::start(s, tx);
         } else if let Some(p) = picked.strip_prefix('p').and_then(|n| n.parse::<usize>().ok()).and_then(|i| paths.get(i)) {
             switch(s, p.clone());
         }

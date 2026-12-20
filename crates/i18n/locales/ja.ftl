@@ -2981,3 +2981,6 @@ library-copied-bibtex = { $count ->
    *[other] { $count } 件の BibTeX をコピーしました。
 }
 library-selected-count = { $count } 件を選択中
+library-export-bib = BibTeX を書き出す…
+library-exported-bib = { $count } 件を { $file } に書き出しました。
+library-couldnt-export-bib = BibTeX を書き出せませんでした

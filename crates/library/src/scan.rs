@@ -197,6 +197,15 @@ impl Library {
         (s, skipped)
     }
 
+    /// The project's `.bib` as `lib bib` gives it ([`Library::to_bib`]), refused (`duplicate_key`)
+    /// when two folders hold one key: the file can't have it twice.
+    pub fn export_bib(&self) -> crate::Result<(String, Vec<&Item>)> {
+        if let Some(d) = self.duplicates().first() {
+            return Err(crate::Error::new("duplicate_key", format!("the key {} is held by {} folders; the .bib can't have it twice", d[0].key, d.len())));
+        }
+        Ok(self.to_bib())
+    }
+
     /// Reload one item after its files changed (the app's watcher); `false` when it's gone.
     pub fn reload_item(&mut self, dir: &Path) -> bool {
         let Some(pos) = self.items.iter().position(|i| i.dir == dir) else { return false };

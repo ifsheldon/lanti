@@ -5006,3 +5006,12 @@ library-selected-count = { $count ->
     [one] { $count } item selected
    *[other] { $count } items selected
 }
+# Library view: command and project menu item: writes the whole project's .bib to a file chosen in a save dialog.
+library-export-bib = Export BibTeX…
+# Library view: confirmation pill after exporting; { $file } is the file's name.
+library-exported-bib = { $count ->
+    [one] Exported { $count } entry to { $file }.
+   *[other] Exported { $count } entries to { $file }.
+}
+# Library view: error title when the .bib couldn't be written; why is under Details.
+library-couldnt-export-bib = Couldn’t export the BibTeX

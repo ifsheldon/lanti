@@ -750,10 +750,7 @@ pub struct LibBibDoc {
 fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let lib = scan::scan(&p);
-    if let Some(d) = lib.duplicates().first() {
-        return Err(fail(reader_library::Error::new("duplicate_key", format!("the key {} is held by {} folders; the .bib can't have it twice", d[0].key, d.len()))));
-    }
-    let (text, skipped) = lib.to_bib();
+    let (text, skipped) = lib.export_bib().map_err(fail)?;
     for s in &skipped {
         note(format!("left out {}: its {BIB_FILE} doesn't read", s.key));
     }

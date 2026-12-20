@@ -1,0 +1,70 @@
+//! Export BibTeX…: the project's `.bib` written where the person chooses, the same text as
+//! `lib bib -o` (`Library::export_bib`). It is always the whole project, whatever the sidebar or
+//! the search shows, as `lib bib` has no filter: a `.bib` that misses an entry breaks the paper
+//! citing it. The project is read again from disk on a thread (the table's rows may be in the
+//! order the watcher added them, and an agent may have changed a file since), then written
+//! atomically. A confirmation pill says how many entries went where; a failure, an error pill.
+
+use super::{Failed, notice};
+use crate::app::App;
+use reader_i18n::t;
+use reader_library::{Project, fsio, scan};
+use rune::Tx;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, channel};
+
+/// The file written and its entry count, or why not.
+type Outcome = Result<(PathBuf, usize), String>;
+
+#[derive(Default)]
+pub struct Exporting {
+    rx: Option<Receiver<Outcome>>,
+}
+
+/// The command: a save dialog in the project's folder, named after it.
+pub fn start(s: &mut App, tx: &mut Tx) {
+    let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
+    let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.is_empty()).unwrap_or_else(|| "references".into());
+    let options = rune::FileDialogOptions { title: t::library_export_bib().trim_end_matches('…').trim_end().to_string(), directory: Some(root.clone()), file_name: Some(format!("{name}.bib")), ..Default::default() }.filter("BibTeX", &["bib"]);
+    tx.save_file(options, move |s: &mut App, result, _tx| {
+        let Ok(Some(target)) = result else { return };
+        write(s, root, target);
+    });
+}
+
+fn write(s: &mut App, root: PathBuf, target: PathBuf) {
+    let (tx, rx) = channel();
+    s.library.exporting.rx = Some(rx);
+    let _ = crate::background::spawn("library-export-bib", move || {
+        let r = (|| {
+            // Never over a library attachment (spec 4.6), as every save the app makes.
+            super::annotations::guard(&target).map_err(|e| e.to_string())?;
+            let p = Project::open(&root, crate::brand::PROJECT_FILE).map_err(|e| e.message)?;
+            let lib = scan::scan(&p);
+            let (text, skipped) = lib.export_bib().map_err(|e| e.message)?;
+            let n = lib.items.len() - skipped.len();
+            fsio::write_atomic(&target, text.as_bytes()).map_err(|e| e.message)?;
+            Ok((target, n))
+        })();
+        let _ = tx.send(r);
+        super::wake();
+    });
+}
+
+/// The answer: the confirmation, or the error pill.
+pub fn poll(s: &mut App) -> bool {
+    let Some(rx) = &s.library.exporting.rx else { return false };
+    let Ok(r) = rx.try_recv() else { return false };
+    s.library.exporting.rx = None;
+    match r {
+        Ok((path, n)) => {
+            let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            notice::show(s, t::library_exported_bib(n as u64, &file), None);
+        }
+        Err(why) => {
+            tracing::warn!("couldn't export the BibTeX: {why}");
+            s.library.failed = Some(Failed { title: t::library_couldnt_export_bib().to_string(), details: Some(why), shown: false });
+        }
+    }
+    true
+}
