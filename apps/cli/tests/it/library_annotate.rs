@@ -380,3 +380,19 @@ fn render_draws_an_items_annotations_unless_asked_not_to() {
     let v = json_in(&p, &root, &["render", "@k", "--scale", "0.25", "--no-library-annotations", "-o", out.to_str().unwrap()]);
     assert!(v["outputs"][0].get("library_annotations").is_none(), "{v}");
 }
+
+#[test]
+fn an_items_ocr_file_gives_its_scanned_pages_their_words() {
+    let (p, root, dir) = item("ocr");
+    // Page 2 has no text of its own (a scan, as far as text goes).
+    pdf(&dir.join("k.pdf"), &[PAGE1, &[]], false);
+    let rec = serde_json::json!({"schema": "reader.ocr/1", "file": "k.pdf", "page": 2, "width": 612.0, "height": 792.0, "engine": "test", "ms": 1.0,
+        "regions": [{"rect": [0.0, 0.0, 612.0, 792.0], "whole_page": true}], "word_count": 2, "text": "scanned words",
+        "lines": [{"text": "scanned words", "bbox": [72.0, 100.0, 200.0, 112.0], "block": 0, "words": [
+            {"text": "scanned", "quad": [[72.0, 100.0], [130.0, 100.0], [130.0, 112.0], [72.0, 112.0]], "confidence": 0.9},
+            {"text": "words", "quad": [[135.0, 100.0], [200.0, 100.0], [200.0, 112.0], [135.0, 112.0]], "confidence": 0.9}]}]});
+    std::fs::write(dir.join("k.pdf.ocr.json"), format!("{rec}\n")).unwrap();
+    let o = run_in(&p, &root, &["text", "@k", "--pages", "2"]);
+    assert!(String::from_utf8_lossy(&o.stdout).contains("scanned words"), "{o:?}");
+    assert_eq!(json_in(&p, &root, &["search", "@k", "scanned"])["hit_count"], 1);
+}

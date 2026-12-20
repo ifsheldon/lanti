@@ -148,12 +148,15 @@ pub fn run(a: &OcrArgs, g: &Global) -> Result<(), Fail> {
         let doc = input.doc_for_ocr(mode)?;
         let pages = a.common.pages(input)?;
         let results = prepare(&doc, &pages, mode, &a.opts)?;
+        // A library attachment's result is kept beside it (`library_ocr`), the PDF never changed.
+        let keep = crate::cmd::library_ocr::sidecar(&input.name).is_some();
+        let mut kept = Vec::new();
         for (i, (&p, o)) in pages.iter().zip(results).enumerate() {
             let o = o.expect("auto or force");
             let size = doc.page_size(p)?;
-            if g.json {
+            if g.json || keep {
                 let q = |q: &reader_core::Quad| q.points.map(|p| [r2(p.x), r2(p.y)]);
-                print_json(&PageOcr {
+                let rec = PageOcr {
                     schema: schema("ocr"),
                     file: input.name.clone(),
                     page: p + 1,
@@ -176,13 +179,22 @@ pub fn run(a: &OcrArgs, g: &Global) -> Result<(), Fail> {
                             words: l.words.iter().map(|w| Word { text: w.text.clone(), quad: q(&w.quad), confidence: (w.confidence * 1000.0).round() / 1000.0 }).collect(),
                         })
                         .collect(),
-                })?;
-            } else {
-                let mut s = if i > 0 { "\x0c".to_string() } else { String::new() };
-                s.push_str(&plain(&o));
-                s.push('\n');
-                emit(s.as_bytes())?;
+                };
+                if keep {
+                    kept.push(serde_json::to_value(&rec).unwrap_or_default());
+                }
+                if g.json {
+                    print_json(&rec)?;
+                    continue;
+                }
             }
+            let mut s = if i > 0 { "\x0c".to_string() } else { String::new() };
+            s.push_str(&plain(&o));
+            s.push('\n');
+            emit(s.as_bytes())?;
+        }
+        if keep {
+            crate::cmd::library_ocr::save(&input.name, kept, false)?;
         }
         Ok(())
     })

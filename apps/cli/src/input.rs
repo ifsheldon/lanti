@@ -85,7 +85,10 @@ impl Input {
                     return Document::from_engine(insp.engine_pdf()).map_err(|e| Fail::from(e).file(&self.name));
                 }
                 let pw = self.password.as_deref().map(String::as_str);
-                if self.name == "-" { Document::from_bytes(self.bytes.as_ref().as_ref().to_vec(), pw) } else { Document::open_with_password(&self.name, pw) }.map_err(|e| Fail::from(e).file(&self.name))
+                let doc = if self.name == "-" { Document::from_bytes(self.bytes.as_ref().as_ref().to_vec(), pw) } else { Document::open_with_password(&self.name, pw) }.map_err(|e| Fail::from(e).file(&self.name))?;
+                // A library attachment's OCR file, beside it (`library_ocr`).
+                crate::cmd::library_ocr::apply(&doc, &self.name);
+                Ok(doc)
             })
             .as_ref()
             .map_err(Clone::clone)
@@ -100,10 +103,13 @@ impl Input {
             return Ok(DocRef::Borrowed(base));
         }
         if let Some(pdf) = base.engine_pdf() {
-            return Ok(DocRef::Owned(Document::from_engine(pdf).map_err(|e| Fail::from(e).file(&self.name))?));
+            let fresh = Document::from_engine(pdf).map_err(|e| Fail::from(e).file(&self.name))?;
+            crate::cmd::library_ocr::apply(&fresh, &self.name);
+            return Ok(DocRef::Owned(fresh));
         }
         let pw = self.password.as_deref().map(String::as_str);
         let fresh = if self.name == "-" { Document::from_bytes(self.bytes.as_ref().as_ref().to_vec(), pw) } else { Document::open_with_password(&self.name, pw) }.map_err(|e| Fail::from(e).file(&self.name))?;
+        crate::cmd::library_ocr::apply(&fresh, &self.name);
         Ok(DocRef::Owned(fresh))
     }
 
