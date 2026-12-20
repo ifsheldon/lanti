@@ -82,7 +82,7 @@ pub fn fetch(m: &Missing, d: &dyn Downloader) -> Result<Fetched> {
     super::reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
     let result = (|| {
         let got = d.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, https_only: true }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
-        let hash = lock::hash_file(&tmp).map_err(|e| Error::io(&tmp, e))?;
+        let hash = got.hash;
         if let Some(want) = &m.entry.hash
             && *want != hash
         {

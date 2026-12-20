@@ -390,7 +390,7 @@ impl Record {
             _ if g('t').is_some() => item.item_type = "journalArticle".into(),
             _ => {}
         }
-        let re = |p: &str| Regex::new(p).expect("pattern");
+        let re = cached;
         let publication = g('t');
         if item.item_type == "bookSection" || item.item_type == "conferencePaper" {
             if let Some(info) = g('d') {
@@ -463,4 +463,12 @@ fn first_ws_to_space(s: &str) -> String {
         }
         None => s.to_string(),
     }
+}
+
+/// A pattern compiled once per process and shared (a `Regex` clone is a reference count): the
+/// translation above names a dozen, which were compiled again for every record.
+fn cached(pattern: &'static str) -> Regex {
+    static CACHE: OnceLock<std::sync::Mutex<std::collections::HashMap<&'static str, Regex>>> = OnceLock::new();
+    let mut c = CACHE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    c.entry(pattern).or_insert_with(|| Regex::new(pattern).expect("pattern")).clone()
 }

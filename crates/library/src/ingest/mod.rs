@@ -536,7 +536,7 @@ impl<'a> Ingest<'a> {
         if !looks_like_pdf(&tmp) {
             return Err(Error::new("not_a_pdf", format!("{url} didn't give a PDF")).into());
         }
-        let hash = lock::hash_file(&tmp).map_err(|e| Error::io(&tmp, e))?;
+        let hash = got.hash.clone();
         self.duplicate_by_hash(&hash, opts)?;
         let file_name = got.file_name.unwrap_or_else(|| url.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string());
         let r = self.add_pdf(PdfFile { path: tmp.clone(), temporary: true, hash, url: Some(url.to_string()) }, file_name, parent, opts);
@@ -762,7 +762,7 @@ impl<'a> Ingest<'a> {
         if !looks_like_pdf(target) {
             return Err(Error::new("not_a_pdf", format!("{} didn't give a PDF", d.url)));
         }
-        let hash = lock::hash_file(target).map_err(|e| Error::io(target, e))?;
+        let hash = got.hash.clone();
         let mut url = d.url.clone();
         if let (Some(id), Some(name)) = (&d.arxiv, &got.file_name)
             && let Some(v) = served_version(id, name)

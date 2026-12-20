@@ -149,6 +149,6 @@ impl super::Downloader for Fake {
         let mut name_file = path.into_os_string();
         name_file.push(".filename");
         let file_name = std::fs::read_to_string(PathBuf::from(name_file)).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-        Ok(Downloaded { bytes: bytes.len() as u64, file_name })
+        Ok(Downloaded { bytes: bytes.len() as u64, hash: crate::lock::hash_bytes(&bytes), file_name })
     }
 }

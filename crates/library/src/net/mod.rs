@@ -227,6 +227,8 @@ pub struct DownloadOptions {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Downloaded {
     pub bytes: u64,
+    /// `blake3:…` of what was written, hashed as it was written (no second read of the file).
+    pub hash: String,
     /// The file name the server suggested (`Content-Disposition`), when it did.
     pub file_name: Option<String>,
 }

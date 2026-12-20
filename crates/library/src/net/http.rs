@@ -87,6 +87,7 @@ impl super::Downloader for HttpDownloader {
         let mut reader = r.body_mut().with_config().limit(opts.max_bytes + 1).reader();
         let mut buf = vec![0u8; 1 << 16];
         let mut n = 0u64;
+        let mut hash = blake3::Hasher::new();
         loop {
             let k = match reader.read(&mut buf) {
                 Ok(0) => break,
@@ -99,8 +100,9 @@ impl super::Downloader for HttpDownloader {
                 return Err(too_large());
             }
             out.write_all(&buf[..k]).map_err(io)?;
+            hash.update(&buf[..k]);
         }
         out.sync_all().map_err(io)?;
-        Ok(Downloaded { bytes: n, file_name })
+        Ok(Downloaded { bytes: n, hash: format!("{}{}", crate::lock::HASH_PREFIX, hash.finalize().to_hex()), file_name })
     }
 }
