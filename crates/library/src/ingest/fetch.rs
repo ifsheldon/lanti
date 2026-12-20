@@ -10,7 +10,8 @@ use crate::scan::Library;
 use crate::{Error, Result, item};
 use std::path::{Path, PathBuf};
 
-/// The largest file fetched: attachments and tracked assets (a talk's video) alike.
+/// The largest tracked asset fetched (a talk's video); an attachment, a PDF, is capped at
+/// [`super::MAX_PDF_BYTES`] as when it was downloaded at ingest.
 pub const MAX_FETCH_BYTES: u64 = 2 << 30;
 
 /// A file `lock.toml` lists that isn't on disk.
@@ -80,7 +81,7 @@ pub fn fetch(m: &Missing, d: &dyn Downloader) -> Result<Fetched> {
     let tmp = parent.join(format!(".fetch-{}-{}.tmp", std::process::id(), m.entry.name.replace('/', "_")));
     super::reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
     let result = (|| {
-        let got = d.download(url, &DownloadOptions { max_bytes: MAX_FETCH_BYTES, https_only: true }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
+        let got = d.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, https_only: true }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
         let hash = lock::hash_file(&tmp).map_err(|e| Error::io(&tmp, e))?;
         if let Some(want) = &m.entry.hash
             && *want != hash
