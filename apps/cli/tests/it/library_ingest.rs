@@ -196,6 +196,13 @@ fn add_by_doi_and_by_arxiv_id() {
     assert_eq!(e.read("refs/dosovitskiy2020image/lock.toml"), format!("[[file]]\nname = \"dosovitskiy2020image.pdf\"\nhash = \"{}\"\nurl = \"https://arxiv.org/pdf/2010.11929v2\"\n", hash(&pdf)));
     let calls = e.calls();
     assert_eq!(calls[1], json!({"call": "download", "url": "https://arxiv.org/pdf/2010.11929"}));
+    // An old-style id: the served name has no slash, and still pins the version.
+    let old = std::fs::read(paper(e.p.parent().unwrap(), "junctions.pdf", &["String Junctions"])).unwrap();
+    e.can("resolve/arxiv/hep-th/9901001.bib", b"@article{x, author = {Imamura, Yosuke}, title = {String Junctions}, year = 1999}");
+    e.can("download/arxiv.org/pdf/hep-th/9901001", &old);
+    e.can("download/arxiv.org/pdf/hep-th/9901001.filename", b"hep-th9901001v1.pdf");
+    assert_eq!(e.added(&["hep-th/9901001"])["attachment"]["url"], "https://arxiv.org/pdf/hep-th/9901001v1");
+    e.calls();
 
     // An arXiv paper whose PDF can't be downloaded: the item, and its URL in the lock for `fetch`.
     e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());

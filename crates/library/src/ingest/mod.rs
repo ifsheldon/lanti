@@ -716,7 +716,7 @@ impl Ingest<'_> {
         let hash = lock::hash_file(target).map_err(|e| Error::io(target, e))?;
         let mut url = d.url.clone();
         if let (Some(id), Some(name)) = (&d.arxiv, &got.file_name)
-            && let Some(v) = name.strip_prefix(id.as_str()).and_then(|r| r.strip_suffix(".pdf")).and_then(|r| r.strip_prefix('v')).filter(|v| !v.is_empty() && v.bytes().all(|c| c.is_ascii_digit()))
+            && let Some(v) = served_version(id, name)
         {
             url = ids::arxiv_pdf_url(&format!("{id}v{v}"));
         }
@@ -853,3 +853,14 @@ impl Ingest<'_> {
     }
 }
 
+/// The version in the file name arXiv serves a paper's PDF under, `id` given without one:
+/// `1706.03762v7.pdf`, and for an old-style id (`hep-th/9901001`) the name without the slash
+/// (`hep-th9901001v1.pdf`) or its number alone (`9901001v1.pdf`).
+fn served_version(id: &str, name: &str) -> Option<u32> {
+    let joined = id.replace('/', "");
+    let last = id.rsplit('/').next().unwrap_or(id);
+    [id, joined.as_str(), last].into_iter().find_map(|p| {
+        let v = name.strip_prefix(p)?.strip_suffix(".pdf")?.strip_prefix('v')?;
+        (!v.is_empty() && v.bytes().all(|c| c.is_ascii_digit())).then(|| v.parse().ok()).flatten()
+    })
+}
