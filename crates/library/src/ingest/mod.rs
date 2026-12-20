@@ -23,7 +23,7 @@ use crate::scan::Library;
 use crate::{Error, Result, key};
 use dup::Rule;
 use lanti_ref_formats::{ReadError, Records};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -335,24 +335,14 @@ pub fn looks_like_pdf(path: &Path) -> bool {
     std::fs::File::open(path).and_then(|f| f.take(1024).read_to_end(&mut head)).is_ok() && head.windows(5).any(|w| w == b"%PDF-")
 }
 
-/// Copy `src` to a new file `dst`, hashing what was copied: one pass over the bytes.
+/// Copy `src` to a new file `dst` (a clone where the file system makes one: `crate::clone`) and
+/// hash the copy, read back: the hash is of the bytes the item has, whatever happened to `src`
+/// meanwhile. Synced before the item's folder is renamed into place, as before: a crash then
+/// never leaves a listed attachment without its bytes.
 fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
-    let mut r = std::fs::File::open(src)?;
-    let mut w = std::fs::OpenOptions::new().write(true).create_new(true).open(dst)?;
-    let mut h = blake3::Hasher::new();
-    let mut buf = vec![0u8; 1 << 16];
-    loop {
-        let n = match r.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => n,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(e),
-        };
-        h.update(&buf[..n]);
-        w.write_all(&buf[..n])?;
-    }
-    w.sync_all()?;
-    Ok(format!("{}{}", lock::HASH_PREFIX, h.finalize().to_hex()))
+    crate::clone::copy_file(src, dst)?;
+    std::fs::File::open(dst)?.sync_all()?;
+    lock::hash_file(dst)
 }
 
 /// The PDF a new item gets.
