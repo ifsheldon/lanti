@@ -120,7 +120,7 @@ pub(crate) fn annotation_value(a: &Annotation) -> serde_json::Value {
 /// The item and attachment `arg` names: `@KEY[/FILE]`, or a path to a library attachment.
 pub(crate) fn item_ref(arg: &str) -> Result<ItemRef, Fail> {
     library_ref::item_ref(arg).unwrap_or_else(|| {
-        Err(Fail::usage(format!("{arg} isn't a library item's attachment: annotate --quote writes to an item's annotation.jsonc")).hint(format!("name the item as @KEY; to mark a PDF outside the library, `{BIN} annotate add FILE --type highlight --quads ...`")))
+        Err(Fail::usage(format!("{arg} isn't a library item's attachment: annotate --quote writes to an item's annotation.jsonc")).hint(format!("name the item as @KEY; to mark a PDF outside the library, `{BIN} annotate add FILE --page P --type highlight --quads X,Y,W,H -o OUT.pdf`")))
     })
 }
 

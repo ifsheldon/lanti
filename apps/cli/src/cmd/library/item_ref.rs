@@ -134,8 +134,12 @@ pub fn guard_write(path: &str) -> Result<(), Fail> {
     };
     match found {
         None => Ok(()),
-        Some((key, name)) => Err(Fail::new("library_attachment", 2, format!("{key}'s attachment {name} is in the library, and a library attachment is never changed")).file(path).hint(format!(
-            "write the result to another file with -o (the item's assets/ folder keeps it with the item); annotations go in its annotation.jsonc: `{BIN} annotate @{key} --quote TEXT`"
-        ))),
+        Some((key, name)) => {
+            // As the item is named on its own: `annotate add` given it beside other files refuses it.
+            let at = if name == format!("{key}.pdf") { format!("@{key}") } else { format!("@{key}/{name}") };
+            Err(Fail::new("library_attachment", 2, format!("{key}'s attachment {name} is in the library, and a library attachment is never changed")).file(path).hint(format!(
+                "write the result to another file with -o (the item's assets/ folder keeps it with the item); annotations go in its annotation.jsonc when it is given on its own: `{BIN} annotate add {at} --page P --type highlight --box X,Y,W,H`, or `{BIN} annotate {at} --quote TEXT`"
+            )))
+        }
     }
 }
