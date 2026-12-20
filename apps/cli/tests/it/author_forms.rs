@@ -242,6 +242,7 @@ fn form_commands_keep_an_encrypted_input_encrypted() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_forms_round_trip() {
     let d = tmp("author-forms-mcp");
     let f = two_page(&d);
@@ -345,6 +346,7 @@ fn hidden_and_no_export_flags_round_trip() {
 /// The MCP `forms` tool: a `look` with only `font_size` keeps every widget's `/MK`, sets the size
 /// on all of them, and `hidden`/`no_export` read back as the CLI's.
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_forms_edit_keeps_the_frame_and_sets_flags() {
     let d = tmp("author-forms-mcp-look");
     let f = two_page(&d);
@@ -481,6 +483,7 @@ fn a_picture_button_takes_artwork_edits_and_shows() {
 
 /// MCP `forms` add puts a hidden picture on a button and edit shows it; `image: null` clears it.
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_pictures_a_push_button() {
     let d = tmp("author-forms-picture-mcp");
     let f = two_page(&d);

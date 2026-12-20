@@ -292,6 +292,7 @@ fn redact_leaves_nothing_behind() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn agent_surface() {
     let d = tmp("agent");
     let f = fixture(&d);
@@ -447,6 +448,7 @@ fn find_patterns_and_redact_by_id() {
 /// and edits in place each read the file, changed it and wrote it back over the others' (eight
 /// pages added, five kept), or failed their check on the pages another had just written.
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_in_place_calls_at_once_each_land() {
     let d = tmp("mcp-at-once");
     let f = fixture(&d);

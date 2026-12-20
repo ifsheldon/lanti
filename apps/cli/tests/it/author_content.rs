@@ -226,6 +226,7 @@ fn mcp_call(dir: &Path, name: &str, args: Value) -> Value {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_creates_and_fills_a_document() {
     let d = tmp("author-mcp");
     let font = d.join("DancingScript.ttf");

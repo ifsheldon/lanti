@@ -310,7 +310,7 @@ pub fn commands_doc() -> CommandsDoc {
     root.build();
     let commands = root
         .get_subcommands()
-        .filter(|c| c.get_name() != "help")
+        .filter(|c| c.get_name() != "help" && !c.is_hide_set())
         .map(|c| {
             let me = meta(c.get_name());
             CommandDoc {
@@ -413,7 +413,7 @@ mod tests {
     fn every_command_says_whether_it_writes() {
         let mut root = Cli::command();
         root.build();
-        for c in root.get_subcommands().filter(|c| c.get_name() != "help") {
+        for c in root.get_subcommands().filter(|c| c.get_name() != "help" && !c.is_hide_set()) {
             let me = meta(c.get_name()).unwrap_or_else(|| panic!("{} is missing from META", c.get_name()));
             let flags = c.get_arguments().any(|a| WRITING_ARGS.contains(&a.get_id().as_str()));
             assert!(!flags || me.writes, "{} takes a writing flag but META says it doesn't write", c.get_name());

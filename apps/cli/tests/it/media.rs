@@ -126,6 +126,7 @@ fn media_refuses_active_content_and_external_files() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_document_media_is_structured_and_untrusted() {
     let d = tmp("media-mcp");
     let f = fixture(&d);
@@ -352,6 +353,7 @@ fn mcp_call(dir: &Path, name: &str, args: serde_json::Value) -> serde_json::Valu
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_adds_sound_and_screen_media() {
     let d = tmp("media-add-mcp");
     let base = blank(&d, "base.pdf");

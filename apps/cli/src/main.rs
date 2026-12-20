@@ -27,6 +27,7 @@ use std::process::ExitCode;
 /// machine-readable code and a hint. `commands --json` describes every command for tool discovery.
 #[derive(Parser)]
 #[command(name = env!("CARGO_BIN_NAME"), version, about, long_about = None, propagate_version = true, max_term_width = 110)]
+#[command(mut_subcommands = cmd::library::offered::shape())]
 pub struct Cli {
     #[command(flatten)]
     pub global: Global,
@@ -317,7 +318,7 @@ pub fn run_captured(argv: &[String], defaults: &Global) -> (u8, out::Captured) {
                 }
                 out::set_quiet(g.quiet);
                 if matches!(cli.command, Command::Batch(_) | Command::Mcp(_)) {
-                    return Fail::usage("batch and mcp can't run inside batch or mcp").report_code(true);
+                    return Fail::usage("batch can't run inside batch").report_code(true);
                 }
                 match dispatch(&cli.command, &g) {
                     Ok(()) => 0,

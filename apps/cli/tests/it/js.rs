@@ -218,6 +218,7 @@ fn mcp(dir: &Path, name: &str, arguments: Value) -> Value {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_lists_scripts_statically_and_fills_through_them_by_default() {
     let d = tmp("js-mcp");
     let f = invoice(&d);
@@ -241,6 +242,7 @@ fn mcp_lists_scripts_statically_and_fills_through_them_by_default() {
 /// error reported alongside), the IRS forms' opening script runs clean, and a value the scripts
 /// never commit fails the fill instead of being reported filled.
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn a_document_script_that_throws_still_fills_and_says_so() {
     let d = tmp("js-441");
     let syn = d.join("syn.pdf");

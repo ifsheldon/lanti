@@ -154,6 +154,7 @@ fn edit_text(dir: &Path, mut args: Value) -> Value {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_edit_text_names_a_run_by_its_text() {
     let d = tmp("mcp-edit-text-match");
     let pdf = page_pdf(&d, "three.pdf", FOOS);

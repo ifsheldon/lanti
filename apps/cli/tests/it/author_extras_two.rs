@@ -86,6 +86,7 @@ fn mcp_op(dir: &Path, tool: &str, op: &str, args: Value) -> Value {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn note_fields_survive_the_cli_and_mcp() {
     let d = tmp("author-ex2-note");
     let f0 = fixture(&d);
@@ -159,6 +160,7 @@ fn note_fields_survive_the_cli_and_mcp() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn a_text_box_sets_in_its_font() {
     let d = tmp("author-ex2-freetext");
     let f0 = fixture(&d);
@@ -243,6 +245,7 @@ fn annotations_move_and_sign_from_the_cli() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn a_field_gets_a_second_widget_and_pages_get_a_tab_order() {
     let d = tmp("author-ex2-widget");
     let f0 = fixture(&d);
@@ -281,6 +284,7 @@ fn a_field_gets_a_second_widget_and_pages_get_a_tab_order() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn a_form_field_sets_in_an_embedded_font() {
     let d = tmp("author-ex2-form-font");
     let f0 = fixture(&d);
@@ -331,6 +335,7 @@ fn a_nested_fields_second_widget_stays_in_its_group() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn an_outline_entry_keeps_its_destination_and_style() {
     let d = tmp("author-ex2-outline");
     let f0 = fixture(&d);

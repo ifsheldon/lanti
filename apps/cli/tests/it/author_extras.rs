@@ -133,6 +133,7 @@ fn a_locked_image_is_page_content_and_is_replaced_in_place() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn svg_and_pdf_artwork_place_as_vectors() {
     let d = tmp("author-extras-artwork");
     let base = d.join("base.pdf");
@@ -300,6 +301,7 @@ fn page_inserts_a_new_face_replace_and_encryption() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_replaces_an_image_and_sets_invisible_text_in_a_layer() {
     let d = tmp("author-extras-mcp");
     let base = d.join("base.pdf");
@@ -589,6 +591,7 @@ fn an_appearance_image_survives_the_page_image_going() {
 /// The agent tools' `content replace_image` and `content delete_image` leave the old image's
 /// XObject out of the page too.
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_replacing_or_deleting_an_image_drops_the_old_one() {
     let d = tmp("author-extras-mcp-image-gc");
     let base = d.join("base.pdf");

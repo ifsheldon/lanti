@@ -251,6 +251,7 @@ fn structure_edits_keep_encryption() {
 
 /// The MCP document tool changes and reads the same structure back.
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_document_structure_round_trip() {
     let d = tmp("author-doc-mcp");
     let f = fixture(&d);

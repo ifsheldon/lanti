@@ -36,6 +36,7 @@ fn allowed(file: &Path, pw: Option<&str>) -> Vec<String> {
 /// tools, stdout) keeps an encrypted input encrypted with its password and permissions: they wrote
 /// it in the clear, with a warning. One encrypted only to restrict stays restricted.
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn edits_keep_an_encrypted_inputs_password_and_permissions() {
     let d = tmp("keep-encryption");
     let enc = encrypted(&d, "enc.pdf", "print");

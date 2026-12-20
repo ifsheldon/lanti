@@ -65,6 +65,7 @@ pub mod file_schema;
 pub mod ingest;
 pub mod item_ref;
 pub mod ocr;
+pub mod offered;
 pub mod state_diag;
 pub mod store;
 

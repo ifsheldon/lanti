@@ -211,6 +211,7 @@ fn mcp_scan_sessions_are_capped() {
 /// H-1, M-4, L-4 (deep security pass): hostile scanners and callers end in errors, not crashes,
 /// smuggled requests or unbounded work.
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn hostile_scanners_and_callers_are_refused() {
     let cases: &[(&str, fn())] = &[
         ("endless_continue_is_an_error", endless_continue_is_an_error),

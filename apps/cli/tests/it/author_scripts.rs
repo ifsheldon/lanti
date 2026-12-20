@@ -123,6 +123,7 @@ fn mcp(dir: &Path, name: &str, arguments: Value) -> Value {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn mcp_authors_document_page_and_field_scripts() {
     let d = tmp("author-scripts-mcp");
     let f = fixture(&d);

@@ -18,6 +18,7 @@ fn mcp_raw(dir: &Path, name: &str, args: Value) -> Value {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn h06_mcp_dry_run_writes_nothing() {
     let d = tmp("audit-h06");
     let f = fixture(&d);
@@ -101,6 +102,7 @@ fn h08_search_max_hits_zero_is_truly_unlimited() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn m10_m17_m18_m20_cli_and_mcp_fixes() {
     let d = tmp("audit-m");
     let f = fixture(&d);
@@ -131,6 +133,7 @@ fn m10_m17_m18_m20_cli_and_mcp_fixes() {
 }
 
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn t11_001_mcp_document_tool_enforces_result_size_cap() {
     let d = tmp("audit-t11-001");
     let pdf_path = d.join("huge-run.pdf");

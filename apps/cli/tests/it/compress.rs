@@ -163,6 +163,7 @@ fn grainy(d: &Path) -> std::path::PathBuf {
 /// and, with the PDF on stdout, on stderr only. An encrypted input stays encrypted; a size that
 /// isn't one, or one given with --images, is a usage error. The MCP server's compress takes it too.
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn a_target_size_is_met_or_said_not_to_be() {
     let d = tmp("compress-target");
     let f = grainy(&d);
