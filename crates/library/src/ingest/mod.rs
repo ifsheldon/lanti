@@ -625,8 +625,9 @@ impl Ingest<'_> {
         let (parent_dir, refs, collection) = parent;
         new.possible = dup::possible(self.lib, &new.entry).into_iter().map(|i| i.key.clone()).collect();
         let lib = &*self.lib;
-        // A folder that isn't an item (a collection) holds its name too.
-        let key = if new.keep_key && key::is_valid(&new.entry.key) && !lib.is_taken(&new.entry.key) && !parent_dir.join(&new.entry.key).exists() { new.entry.key.clone() } else { key::generate(Some(&new.entry), new.file_name.as_deref(), |k| lib.is_taken(k) || parent_dir.join(k).exists()) };
+        // A folder that isn't an item (a collection) holds its name too, and a name Windows
+        // reserves (`aux`) can't be a folder there: the person's key is then made anew, as a taken one.
+        let key = if new.keep_key && key::is_valid(&new.entry.key) && !key::is_reserved(&new.entry.key) && !lib.is_taken(&new.entry.key) && !parent_dir.join(&new.entry.key).exists() { new.entry.key.clone() } else { key::generate(Some(&new.entry), new.file_name.as_deref(), |k| lib.is_taken(k) || parent_dir.join(k).exists()) };
         new.entry.key = key.clone();
         let dir = parent_dir.join(&key);
         let pdf_name = format!("{key}.pdf");
