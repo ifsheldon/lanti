@@ -35,9 +35,7 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
   changes after the first public release.**
 - **Speed is the product.** The targets are in `specs.md` (13.1). Measure what a change affects
   and put the numbers in the commit message. No regression without saying so.
-- **Rust only**, with one exception: `backend/`, the TypeScript service run with bun that turns an
-  identifier into bibliographic data. Nothing else may know it is TypeScript or a process: it sits
-  behind one interface in the library crate. Native libraries are allowed only behind a backend
+- **Rust only.** Native libraries are allowed only behind a backend
   trait, with the reason in a comment where it's used.
 - **Keep upstream's files small to change.** New code goes in new crates, modules and files where
   it can; an edit to an upstream file is as small as the feature allows. Upstream is merged in
