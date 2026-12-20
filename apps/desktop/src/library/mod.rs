@@ -186,6 +186,9 @@ pub struct State {
     /// it lands or [`KEEP_SHOWN`] passes, then progress shows (DESIGN.md: keep the current view
     /// up to 150 ms while the next gets ready, never a flash of placeholders).
     pub(crate) asked: Option<std::time::Instant>,
+    /// Bumped whenever the items change (a scan lands, items read again), for what's worked out
+    /// from them once per change.
+    data_rev: u64,
 }
 
 /// How long the project shown before stays in view while the next one is read.
@@ -293,6 +296,7 @@ impl State {
             trace,
             keep: false,
             asked: None,
+            data_rev: 0,
         };
         s.read_registry();
         let start = p.project.filter(|p| s.projects.iter().any(|k| &k.path == p)).or_else(|| s.global.clone()).or_else(|| s.projects.first().map(|k| k.path.clone()));
@@ -373,9 +377,11 @@ impl State {
             Pick::Collection(c) => Some(Filter { collection: Some(c.clone()), ..Filter::default() }),
             Pick::Tag(t) => Some(Filter { tags: vec![t.clone()], ..Filter::default() }),
         };
-        // Items Delete moved out of view stay out until their Undo's time is up.
-        let gone = &self.trash;
-        self.visible = d.sorted.iter().copied().filter(|&i| filter.as_ref().is_none_or(|f| f.matches(&d.lib.items[i])) && reader_library::search::hay_matches(&d.rows[i].hay, &words) && !gone.hides(&d.lib.items[i].dir)).collect();
+        // Items Delete moved out of view stay out until their Undo's time is up: a set lookup per
+        // row, none when nothing is (a linear search per row was 548 ms after Delete on 5,000).
+        let gone = (!self.trash.is_empty()).then_some(&self.trash);
+        self.visible = d.sorted.iter().copied().filter(|&i| filter.as_ref().is_none_or(|f| f.matches(&d.lib.items[i])) && reader_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir))).collect();
+        self.trash.recount(d, self.data_rev);
         if self.trace {
             eprintln!("trace: library filtered {} of {} in {:.2} ms", self.visible.len(), d.rows.len(), t0.elapsed().as_secs_f64() * 1000.0);
         }
@@ -507,6 +513,7 @@ fn landed(s: &mut App) -> bool {
                 eprintln!("trace: {:>7.1} ms library {}: {} items in {:.1} ms", crate::app::process_ms(), if keep { "read again" } else { "scanned" }, d.rows.len(), l.ms);
             }
             st.data = Some(d);
+            st.data_rev += 1;
             st.load = Load::Ready;
             st.refilter();
             watch::start(s);
@@ -533,6 +540,7 @@ fn landed(s: &mut App) -> bool {
 pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
     let st = &mut s.library;
     let Some(d) = &mut st.data else { return };
+    st.data_rev += 1;
     let mut moved = false;
     for dir in dirs {
         match d.lib.items.iter().position(|it| &it.dir == dir) {

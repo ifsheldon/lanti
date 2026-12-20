@@ -227,7 +227,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
         .child(field)
         .children(recent_button(s, k));
     let shown = st.data.as_ref().map(|d| {
-        let n = d.rows.len() - d.lib.items.iter().filter(|i| st.trash.hides(&i.dir)).count();
+        let n = d.rows.len().saturating_sub(st.trash.counts().total);
         if st.visible.len() == n { t::library_items(n as u64) } else { t::library_items_of(st.visible.len() as u64, n as u64) }
     });
     // Adding several: how far, quietly, and Stop (what hasn't started is dropped).

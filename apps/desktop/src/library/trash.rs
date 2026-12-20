@@ -17,7 +17,7 @@ use crate::app::App;
 use crate::chrome::Countdown;
 use reader_i18n::t;
 use rune::Tx;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
@@ -48,6 +48,33 @@ pub struct Pending {
     going: Vec<Going>,
     /// Every folder out of view, waiting or on its way: the table's filter asks per row.
     hidden: HashSet<PathBuf>,
+    /// Bumped whenever `hidden` changes, so `counts` is worked out once per change.
+    rev: u64,
+    counts: Counts,
+}
+
+/// How many items out of view each count leaves out: all of them, under each collection (its
+/// own and below), and per tag. Worked out once per change (`Pending::recount`), not per frame:
+/// after Ctrl+A and Delete on 5,000 items the sidebar asked about every hidden item for every
+/// collection and tag on every frame.
+#[derive(Default)]
+pub struct Counts {
+    pub total: usize,
+    under: HashMap<String, usize>,
+    tagged: HashMap<String, usize>,
+    /// The library's and the trash's revisions they were counted at.
+    at: (u64, u64),
+}
+
+impl Counts {
+    /// Items out of view in the collection `path` and those below it.
+    pub fn under(&self, path: &str) -> usize {
+        self.under.get(path).copied().unwrap_or(0)
+    }
+
+    pub fn tagged(&self, tag: &str) -> usize {
+        self.tagged.get(tag).copied().unwrap_or(0)
+    }
 }
 
 impl Pending {
@@ -64,6 +91,38 @@ impl Pending {
     /// A Delete can still be undone.
     pub fn can_undo(&self) -> bool {
         !self.batches.is_empty()
+    }
+
+    pub fn counts(&self) -> &Counts {
+        &self.counts
+    }
+
+    /// The counts again, if the items (`data_rev`) or what's out of view changed since.
+    pub(super) fn recount(&mut self, d: &super::Data, data_rev: u64) {
+        if self.counts.at == (data_rev, self.rev) {
+            return;
+        }
+        let mut c = Counts { at: (data_rev, self.rev), ..Counts::default() };
+        if !self.hidden.is_empty() {
+            // Counted by borrowed collection and tag first (few distinct ones), then rolled up
+            // into each collection above: no string made per item.
+            let mut exact: HashMap<&[String], usize> = HashMap::new();
+            let mut tagged: HashMap<&str, usize> = HashMap::new();
+            for it in d.lib.items.iter().filter(|it| self.hidden.contains(&it.dir)) {
+                c.total += 1;
+                *exact.entry(it.collection.as_slice()).or_default() += 1;
+                for t in &it.tags {
+                    *tagged.entry(t.as_str()).or_default() += 1;
+                }
+            }
+            for (path, n) in exact {
+                for depth in 1..=path.len() {
+                    *c.under.entry(path[..depth].join("/")).or_default() += n;
+                }
+            }
+            c.tagged = tagged.into_iter().map(|(t, n)| (t.to_string(), n)).collect();
+        }
+        self.counts = c;
     }
 }
 
@@ -100,6 +159,7 @@ pub fn delete(s: &mut App, items: Vec<(PathBuf, String)>, tx: &mut Tx) {
         b.countdown.hover(false, tx);
     }
     st.trash.hidden.extend(items.iter().map(|(d, _)| d.clone()));
+    st.trash.rev += 1;
     st.trash.batches.push(Batch { root, items, words, countdown: Countdown::new(notice::SHOWN, Instant::now()) });
     st.refilter();
     st.table.reset_selection();
@@ -125,6 +185,7 @@ pub fn undo(s: &mut App, tx: &mut Tx) {
     for (dir, _) in &b.items {
         st.trash.hidden.remove(dir);
     }
+    st.trash.rev += 1;
     // The pill moves to the batch before, if any: it runs on from what it had left.
     if let Some(prev) = st.trash.batches.last_mut() {
         prev.countdown.hover(false, tx);
@@ -247,6 +308,7 @@ fn answered(s: &mut App, root: &Path, done: Vec<Trashed>) {
     for d in &dirs {
         s.library.trash.hidden.remove(d);
     }
+    s.library.trash.rev += 1;
     // What was kept of an item that went goes with it, in the project it was in.
     for (_, key, _) in done.iter().filter(|(_, _, r)| r.is_ok()) {
         super::remember::forget(s, root, key);
