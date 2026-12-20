@@ -260,6 +260,32 @@ fn add_bibtex_from_stdin() {
     assert!(e.calls().is_empty());
 }
 
+/// Text where a byte count lands inside a character (`Šť`, `中文`) once crashed every command
+/// that read the item, and every later `lib add`.
+#[test]
+fn non_ascii_names_and_identifiers_never_crash() {
+    let e = env("nonascii");
+    put(&e.p, "refs/a", &[("ref.bib", "@article{a,\n  author = {Jan Šťastný and Ab Cd},\n  title = {X},\n  doi = {中文},\n}\n")]);
+    for args in [&["list"][..], &["search", "stastny"], &["show", "a"]] {
+        let (v, code) = e.json(args, None);
+        assert_eq!(code, 0, "{args:?}: {v}");
+    }
+    assert_eq!(e.json(&["search", "stastny"], None).0["items"][0]["key"], "a");
+    let (_, code) = e.json(&["add", "ab中文"], None);
+    assert_ne!(code, 0);
+    let (v, code) = e.json(&["add", "-"], Some("@misc{b,\n  title = {Y},\n  doi = {10.1/中文},\n}\n".as_bytes()));
+    assert_eq!(code, 0, "{v}");
+
+    // Identifier URLs as people paste them: a host in another case, a query or fragment, www.doi.org.
+    e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());
+    e.can("resolve/doi/10.1038/nature14539.bib", LECUN_BIB.as_bytes());
+    for (url, key) in [("https://arXiv.org/abs/1706.03762", "vaswani2017attention"), ("https://arxiv.org/abs/1706.03762?context=cs#top", "vaswani2017attention"), ("https://www.doi.org/10.1038/nature14539", "lecun2015deep")] {
+        let (v, code) = e.json(&["add", url, "--dry-run"], None);
+        assert_eq!((code, v["results"][0]["key"].as_str()), (0, Some(key)), "{url}: {v}");
+    }
+    assert!(e.calls().iter().all(|c| c["call"] == "resolve"));
+}
+
 #[test]
 fn unrecognised_or_offline_still_makes_an_item() {
     let e = env("incomplete");

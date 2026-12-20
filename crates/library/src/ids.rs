@@ -73,14 +73,31 @@ fn arxiv_in_text_re() -> &'static Regex {
     re(&R, r"(?i)(?:arxiv(?:\.org/(?:abs|pdf))?[:/]\s*)(\d{4}\.\d{4,5}(?:v\d+)?|[a-z-]+(?:\.[a-z]{2})?/\d{7}(?:v\d+)?)")
 }
 
-/// A DOI typed or pasted, without its `doi:` or doi.org prefix; `None` when it isn't one.
+/// `t` without the prefix `p` (ASCII, compared without case). `get` rather than slicing: the text
+/// is what someone typed, and `p.len()` bytes into it may fall inside a character (`ab中文`).
+fn strip_prefix_ci<'a>(t: &'a str, p: &str) -> Option<&'a str> {
+    t.get(..p.len()).filter(|h| h.eq_ignore_ascii_case(p)).map(|_| &t[p.len()..])
+}
+
+/// The path of a URL on one of `hosts` (scheme and host without case, as URLs compare them),
+/// with its query and fragment cut: `https://arXiv.org/abs/1706.03762?context=cs#x` on
+/// `arxiv.org` gives `abs/1706.03762`. Cutting is safe for the URL forms only: in a URL a raw `?`
+/// or `#` always starts the query or fragment, so a DOI's own `?`/`#` arrive percent-encoded.
+fn url_path<'a>(t: &'a str, hosts: &[&str]) -> Option<&'a str> {
+    let rest = strip_prefix_ci(t, "https://").or_else(|| strip_prefix_ci(t, "http://"))?;
+    let path = hosts.iter().find_map(|h| strip_prefix_ci(rest, h).and_then(|r| r.strip_prefix('/')))?;
+    Some(path.split(['?', '#']).next().unwrap_or(path))
+}
+
+/// A DOI typed or pasted, without its `doi:` prefix or doi.org URL (`doi.org`, `dx.doi.org`,
+/// `www.doi.org`, any case; the URL's query and fragment dropped); `None` when it isn't one. A
+/// DOI typed bare or after `doi:` is kept whole.
 pub fn parse_doi(s: &str) -> Option<String> {
     let mut t = s.trim();
-    for p in ["doi:", "https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/"] {
-        if t.len() >= p.len() && t[..p.len()].eq_ignore_ascii_case(p) {
-            t = t[p.len()..].trim_start();
-            break;
-        }
+    if let Some(rest) = strip_prefix_ci(t, "doi:") {
+        t = rest.trim_start();
+    } else if let Some(rest) = url_path(t, &["doi.org", "dx.doi.org", "www.doi.org"]) {
+        t = rest;
     }
     let t = t.replace("%2F", "/").replace("%2f", "/");
     doi_re().is_match(&t).then_some(t)
@@ -91,28 +108,23 @@ pub fn doi_key(doi: &str) -> String {
     doi.to_ascii_lowercase()
 }
 
-/// An arXiv id typed or pasted, without its `arXiv:` prefix or URL; `None` when it isn't one.
+/// An arXiv id typed or pasted, without its `arXiv:` prefix or URL (an abs or pdf page on
+/// arxiv.org, www. or export., any case; its query and fragment dropped); `None` when it isn't one.
 pub fn parse_arxiv(s: &str) -> Option<String> {
     let mut t = s.trim();
-    if t.len() >= 6 && t[..6].eq_ignore_ascii_case("arxiv:") {
-        t = t[6..].trim_start();
-    }
-    for host in ["https://arxiv.org/", "http://arxiv.org/", "https://www.arxiv.org/", "http://www.arxiv.org/", "https://export.arxiv.org/", "http://export.arxiv.org/"] {
-        if let Some(rest) = t.strip_prefix(host) {
-            t = rest.strip_prefix("abs/").or_else(|| rest.strip_prefix("pdf/"))?;
-            t = t.trim_end_matches('/');
-            t = t.strip_suffix(".pdf").unwrap_or(t);
-            break;
-        }
+    if let Some(rest) = strip_prefix_ci(t, "arxiv:") {
+        t = rest.trim_start();
+    } else if let Some(path) = url_path(t, &["arxiv.org", "www.arxiv.org", "export.arxiv.org"]) {
+        t = path.strip_prefix("abs/").or_else(|| path.strip_prefix("pdf/"))?;
+        t = t.trim_end_matches('/');
+        t = t.strip_suffix(".pdf").unwrap_or(t);
     }
     arxiv_re().is_match(t).then(|| t.to_string())
 }
 
 /// arXiv's DOIs (`10.48550/arXiv.1706.03762`) name an arXiv paper.
 pub fn arxiv_of_doi(doi: &str) -> Option<String> {
-    let prefix = "10.48550/arxiv.";
-    doi.get(..prefix.len()).filter(|p| p.eq_ignore_ascii_case(prefix))?;
-    let id = &doi[prefix.len()..];
+    let id = strip_prefix_ci(doi, "10.48550/arxiv.")?;
     arxiv_re().is_match(id).then(|| id.to_string())
 }
 
@@ -134,8 +146,8 @@ pub fn arxiv_split(id: &str) -> (&str, Option<u32>) {
 pub fn parse_isbn(s: &str) -> Option<String> {
     let mut t = s.trim();
     for p in ["isbn-13:", "isbn-10:", "isbn13:", "isbn10:", "isbn:", "isbn"] {
-        if t.len() >= p.len() && t[..p.len()].eq_ignore_ascii_case(p) {
-            t = &t[p.len()..];
+        if let Some(rest) = strip_prefix_ci(t, p) {
+            t = rest;
             break;
         }
     }
