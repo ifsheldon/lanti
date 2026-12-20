@@ -564,8 +564,16 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     if a == before {
         return Some(OpResult::None);
     }
-    let fields = a.fields.clone();
-    let done = match annotate::modify(&dir, &id, &reader_library::time::now_utc(), |x| x.fields = fields) {
+    // Only what this edit changed goes onto the record as the file has it now: the list may be
+    // up to a watcher's poll (250 ms) behind a change the command line just made to another key.
+    let set: Vec<(String, Json)> = a.fields.iter().filter(|(k, v)| before.get(k) != Some(v)).cloned().collect();
+    let gone: Vec<String> = before.fields.iter().filter(|(k, _)| a.get(k).is_none()).map(|(k, _)| k.clone()).collect();
+    let done = match annotate::modify(&dir, &id, &reader_library::time::now_utc(), |x| {
+        x.fields.retain(|(k, _)| !gone.contains(k));
+        for (k, v) in set {
+            x.set(&k, v);
+        }
+    }) {
         Ok(d) => d,
         Err(e) => {
             fail(s, e);
