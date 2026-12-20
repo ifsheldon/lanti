@@ -374,6 +374,51 @@ fn add_tagged_and_catalogue_records() {
     }
 }
 
+/// One binary MARC record (ISO 2709): its fields, indicators first, with the directory and
+/// leader around them; `coding` is leader position 9 (`a` UTF-8, blank MARC-8).
+fn marc_record(coding: char, fields: &[(&str, &[u8])]) -> Vec<u8> {
+    let (mut dir, mut data) = (Vec::new(), Vec::new());
+    for (tag, f) in fields {
+        dir.extend(format!("{tag}{:04}{:05}", f.len() + 1, data.len()).bytes());
+        data.extend_from_slice(f);
+        data.push(0x1e);
+    }
+    let base = 24 + dir.len() + 1;
+    let mut r = format!("{:05}nam {coding}22{base:05}   4500", base + data.len() + 1).into_bytes();
+    r.extend(dir);
+    r.push(0x1e);
+    r.extend(data);
+    r.push(0x1d);
+    r
+}
+
+#[test]
+fn add_marc_and_marcxml_records() {
+    let e = env("marc");
+    // Binary MARC 21 in UTF-8 (the directory counts bytes, so `Č` and `á` must not shift the
+    // fields), then a MARC-8 record, which fails alone instead of becoming garbage.
+    let utf8 = marc_record('a', &[("100", "1 \u{1f}aNovák, Jan.".as_bytes()), ("245", "10\u{1f}aČeské dějiny :\u{1f}bstručný přehled /\u{1f}cJan Novák.".as_bytes()), ("260", "  \u{1f}aPraha :\u{1f}bAcademia,\u{1f}c2019.".as_bytes())]);
+    let marc8 = marc_record(' ', &[("245", b"10\x1faCesk\xe2e d\xe9ejiny")]);
+    let (v, code) = add_file(&e, "export.mrc", &[utf8, marc8].concat(), &[]);
+    assert_eq!((statuses(&v), code), (vec!["added", "failed"], 4), "{v}");
+    assert!(v["results"][1]["error"]["message"].as_str().unwrap().contains("MARC-8"), "{v}");
+    assert_eq!(e.read("refs/novak2019ceske/ref.bib"), "@book{novak2019ceske,\n  author = {Novák, Jan},\n  title = {České dějiny: stručný přehled},\n  year = {2019},\n  publisher = {Academia},\n  address = {Praha},\n}\n");
+    // MARCXML, a UNIMARC record as the BnF's: title in 200, authors in 700, publisher in 210.
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<collection xmlns="http://www.loc.gov/MARC21/slim"><record><leader>00000cam  2200000   4500</leader>
+<datafield tag="010" ind1=" " ind2=" "><subfield code="a">978-2-07-036024-5</subfield></datafield>
+<datafield tag="101" ind1="0" ind2=" "><subfield code="a">fre</subfield></datafield>
+<datafield tag="200" ind1="1" ind2=" "><subfield code="a">L'étranger</subfield><subfield code="e">roman</subfield><subfield code="f">Albert Camus</subfield></datafield>
+<datafield tag="210" ind1=" " ind2=" "><subfield code="a">Paris</subfield><subfield code="c">Gallimard</subfield><subfield code="d">1972</subfield></datafield>
+<datafield tag="700" ind1=" " ind2="1"><subfield code="a">Camus</subfield><subfield code="b">Albert</subfield></datafield>
+</record></collection>
+"#;
+    let (v, code) = add_file(&e, "records.xml", xml.as_bytes(), &[]);
+    assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
+    assert_eq!(e.read("refs/camus1972letranger/ref.bib"), "@book{camus1972letranger,\n  author = {Camus, Albert},\n  title = {L'étranger: roman},\n  year = {1972},\n  publisher = {Gallimard},\n  address = {Paris},\n  isbn = {978-2-07-036024-5},\n  language = {fre},\n}\n");
+    assert!(e.calls().is_empty());
+}
+
 /// Text where a byte count lands inside a character (`Šť`, `中文`) once crashed every command
 /// that read the item, and every later `lib add`.
 #[test]

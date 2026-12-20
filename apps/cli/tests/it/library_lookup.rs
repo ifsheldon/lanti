@@ -123,6 +123,29 @@ fn an_isbn_through_the_library_of_congress() {
     );
 }
 
+/// The catalogues are asked in Zotero's order, each only for the ISBNs it takes: a Polish book
+/// the Library of Congress and the BnF don't have comes from the National Library of Poland
+/// (LIBRIS, between them, takes only Swedish ISBNs).
+#[test]
+fn an_isbn_found_by_a_later_catalogue() {
+    let e = env("isbn-later");
+    e.can("lx2.loc.gov/sru/lcdb?operation=searchRetrieve&version=1.1&query=bath.ISBN=^8301136545&maximumRecords=1", "loc-8301136545.xml");
+    e.can("catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=bib.isbn%20all%20%228301136545%22", "bnf-8301136545.xml");
+    e.can("data.bn.org.pl/api/institutions/bibs.marcxml?isbnIssn=8301136545", "poland-8301136545.xml");
+    assert_eq!(
+        e.bib("83-01-13654-5"),
+        "@book{bielanski2002podstawy,\n  author = {Bielański, Adam},\n  title = {Podstawy chemii nieorganicznej},\n  edition = {Wyd. 5 zm. i popr},\n  year = {2002},\n  publisher = {Wydaw. Naukowe PWN},\n  address = {Warszawa},\n  isbn = {9788301136543},\n  language = {pol},\n  keywords = {Chemia nieorganiczna, Chemistry, Inorganic, Chemia nieorganiczna, Podręcznik},\n}"
+    );
+    assert_eq!(
+        e.urls(),
+        [
+            "https://lx2.loc.gov/sru/lcdb?operation=searchRetrieve&version=1.1&query=bath.ISBN=^8301136545&maximumRecords=1",
+            "https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=bib.isbn%20all%20%228301136545%22",
+            "https://data.bn.org.pl/api/institutions/bibs.marcxml?isbnIssn=8301136545",
+        ]
+    );
+}
+
 #[test]
 fn a_doi_nobody_knows_is_not_found() {
     let e = env("nonexistent");
