@@ -140,7 +140,7 @@ pub struct SceneStats {
     pub units: f64,
 }
 
-/// One 3D annotation, for `lantai models` (`reader.models/1`).
+/// One 3D annotation, for `lanti models` (`reader.models/1`).
 #[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct ModelReport {
     /// 1-based page, as every page in the CLI's output.

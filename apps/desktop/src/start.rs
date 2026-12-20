@@ -1,5 +1,5 @@
 //! The start screen: the window with no document, and a split's new pane under its chooser.
-//! Lantai's stroke, dimmed, over what to do: with no recent files (the browser, which keeps
+//! Lanti's stroke, dimmed, over what to do: with no recent files (the browser, which keeps
 //! none, always starts so) a card to drop PDFs on over Open…, Scan…, New blank, Merge PDFs… and Try the
 //! sample; with some, their first pages (recents.rs) beside a tile to drop more on. The maker's
 //! wordmark at the foot, as About's. The owner's choice of 2026-12-11 (directions A and C).

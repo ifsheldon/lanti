@@ -2,7 +2,7 @@
 //! at `localhost:60000`. On Windows and macOS the system browses (`dnssd_windows`,
 //! `dnssd_macos`): its DNS Client service or mDNSResponder sends and hears the multicast for
 //! every app, so this process listens on nothing and no firewall asks. Our own responder, bound
-//! to UDP 5353 on every interface, made Windows Firewall ask whether Lantai may accept
+//! to UDP 5353 on every interface, made Windows Firewall ask whether Lanti may accept
 //! connections. Elsewhere that responder still runs, only while `discover` does.
 
 use super::http::Url;

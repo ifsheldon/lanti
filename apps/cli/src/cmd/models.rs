@@ -1,4 +1,4 @@
-//! `lantai models`: the 3D annotations of a document, their views and, with `--decode`, what
+//! `lanti models`: the 3D annotations of a document, their views and, with `--decode`, what
 //! each model holds.
 
 use crate::Global;

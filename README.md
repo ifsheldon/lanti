@@ -1,6 +1,6 @@
-# Lantai
+# Lanti
 
-A free, native PDF reader built in Rust on [Rune](https://github.com/anomalyco/rune): fast rendering, tabs, text selection and search, OCR for scans and images, page editing, markup, forms and signatures. Everything it does is also a command (`lantai`), for scripts and agents. No AI features.
+A free, native PDF reader built in Rust on [Rune](https://github.com/anomalyco/rune): fast rendering, tabs, text selection and search, OCR for scans and images, page editing, markup, forms and signatures. Everything it does is also a command (`lanti`), for scripts and agents. No AI features.
 
 ## Build
 
@@ -15,7 +15,7 @@ scripts/fetch-corpus.sh   # optional: test PDFs into corpus/
 
 ```sh
 target/release/reader-desktop file.pdf other.pdf   # the app; READER_GPU=0 draws with CPU tiles
-target/release/lantai info file.pdf --json        # the CLI; lantai --help lists every command
+target/release/lanti info file.pdf --json        # the CLI; lanti --help lists every command
 ```
 
 ## License

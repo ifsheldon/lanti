@@ -1,6 +1,6 @@
 //! Passwords, never on the command line or in the environment (`ps` shows the one, children and
 //! crash reports carry the other): read from standard input (`--password-stdin`, for
-//! `deadbolt get … | lantai … --password-stdin`) or from a file (`--password-file`), once,
+//! `deadbolt get … | lanti … --password-stdin`) or from a file (`--password-file`), once,
 //! kept in memory that's wiped when dropped (the security audit's M-4), never printed or logged.
 
 use crate::out::Fail;
@@ -16,7 +16,7 @@ pub type Secret = Zeroizing<String>;
 #[derive(Args, Clone, Debug, Default)]
 pub struct PasswordArgs {
     /// Read the password of encrypted inputs from standard input: its first line (for a password
-    /// manager: `deadbolt get … | lantai … --password-stdin`).
+    /// manager: `deadbolt get … | lanti … --password-stdin`).
     #[arg(long, conflicts_with = "password_file")]
     pub password_stdin: bool,
     /// Read the password of encrypted inputs from this file: its first line. Keep it this user's

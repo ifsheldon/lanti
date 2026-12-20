@@ -8,7 +8,7 @@ description = "Headless command-line tools for PDFs, built for scripts and agent
 
 # The product name lives here and in apps/desktop/src/brand.rs; see AGENTS.md.
 [[bin]]
-name = "lantai"
+name = "lanti"
 path = "src/main.rs"
 
 [dependencies]

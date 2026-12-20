@@ -1,5 +1,5 @@
 //! The library tab: the window's first tab, always there and never closed, showing the current
-//! project's items (docs/lantai/design.md 7). Everything it knows about projects and items comes
+//! project's items (docs/lanti/design.md 7). Everything it knows about projects and items comes
 //! from `reader-library`; this module only keeps what the view needs between frames (which
 //! project, the filter, the search, the table's state) and turns presses into the crate's calls.
 //!

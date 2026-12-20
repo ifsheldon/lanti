@@ -65,7 +65,7 @@ pub struct DiffArgs {
 struct Span {
     /// From 1.
     page: usize,
-    /// Characters of the page's text layer (`lantai chars`), `[start, end)`, for text.
+    /// Characters of the page's text layer (`lanti chars`), `[start, end)`, for text.
     #[serde(skip_serializing_if = "Option::is_none")]
     chars: Option<[usize; 2]>,
     /// `[x0, y0, x1, y1]` in points, page space.

@@ -1,4 +1,4 @@
-//! The colour tokens of docs/lantai/design.md (2.2, its state overlays in 2.2, the elevations of 6)
+//! The colour tokens of docs/lanti/design.md (2.2, its state overlays in 2.2, the elevations of 6)
 //! for light and dark, and how they land on the kit (`apply`, called first by `chrome::kit`, so
 //! the theme colour's overrides there still win). Everything the app paints reads the kit, so
 //! mapping the kit's fields here re-skins it whole; the fields left at OpenCode's values are

@@ -1,4 +1,4 @@
-//! A flow as JSON (`reader.flow/1`): what `reader_flow` returns and `lantai export --to json`
+//! A flow as JSON (`reader.flow/1`): what `reader_flow` returns and `lanti export --to json`
 //! writes. Pages are 1-based, as in every `reader.*` schema; points from the page's top-left. At
 //! the root, `body_size`: the document's body text size in points (left out when it has no text),
 //! so a reader draws a page's figure or table at the scale its own text has to the page's; `runs`,

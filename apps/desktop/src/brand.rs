@@ -3,16 +3,16 @@
 //! AGENTS.md before renaming.
 
 /// Display name: window title, app menu, bundle name.
-pub const NAME: &str = "Lantai";
+pub const NAME: &str = "Lanti";
 
 /// Reverse-DNS identifier: the macOS bundle identifier, the Linux app id (Wayland `app_id`,
 /// X11 `WM_CLASS`, the .desktop file and icon names), and the folder id for config, state and
 /// caches (`rune::dirs::AppDirs`).
-pub const BUNDLE_ID: &str = "reifying.lantai";
+pub const BUNDLE_ID: &str = "reifying.lanti";
 
 /// The file that marks a folder as a project of the reference library (and holds its
 /// settings): `reader-library` takes its name from here.
-pub const PROJECT_FILE: &str = "lantai.toml";
+pub const PROJECT_FILE: &str = "lanti.toml";
 
 /// Prefix for environment variables the app reads (`READER_TRACE`): generic, so a rename never
 /// touches them.

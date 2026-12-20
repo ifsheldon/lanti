@@ -2,7 +2,7 @@
 
 Exceptions are allowed only with the owner's explicit approval; each one is noted at the code where it applies.
 
-How Lantai moves, looks and reads. One rule a line; the note after it says where it comes from.
+How Lanti moves, looks and reads. One rule a line; the note after it says where it comes from.
 
 ## General
 
@@ -65,7 +65,7 @@ How Lantai moves, looks and reads. One rule a line; the note after it says where
 ## Desktop
 
 - Hover lands the frame the pointer arrives; it may ease out over about 100 ms. *(abattoir Motion; Kit)*
-- A change that resizes the pages (the sidebar, a row over the pages) lands at once: animating it would lay the pages out on every frame. *(Lantai)*
+- A change that resizes the pages (the sidebar, a row over the pages) lands at once: animating it would lay the pages out on every frame. *(Lanti)*
 - Overlay scroll bars follow the system, fading in and out as its own do. Approved exception. *(owner)*
 - Icon-only buttons have a tooltip naming the action, and the same accessible label. *(abattoir UI)*
 - Focus rings only for the keyboard; a selection turns grey when its window isn't active. *(abattoir UI)*

@@ -1,5 +1,5 @@
 //! The theme colour (Settings ▸ Appearance, and the palette's "Theme colour: …" commands): Indigo
-//! (docs/lantai/design.md 2.3, the default, desktop only for now), Verdigris or one of msg-bot's
+//! (docs/lanti/design.md 2.3, the default, desktop only for now), Verdigris or one of msg-bot's
 //! palette (`colors.rs`, made with the mobile apps' by scripts/mobile-theme.sh), or Black and white,
 //! the text colour as without one. It fills the primary
 //! buttons (Submit) and the checked switches and checkboxes (`chrome::kit`, `chrome::switch_kit`),

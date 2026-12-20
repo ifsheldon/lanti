@@ -1830,7 +1830,7 @@ pub unsafe extern "C" fn reader_selection_text(selection: *const ReaderSelection
 }
 
 /// Pages `first_page..first_page + page_count` (0-based) flowed for reading: their blocks in reading
-/// order as JSON (`reader.flow/1`, what `lantai export --to json` writes), in `json` (free it
+/// order as JSON (`reader.flow/1`, what `lanti export --to json` writes), in `json` (free it
 /// with reader_string_free). Running heads, feet and page numbers are left out, words broken at a
 /// line's end joined. The document's own measures (body size, running heads, heading sizes) come
 /// from a sample of its pages, taken on the first call and kept with the document, so any window of

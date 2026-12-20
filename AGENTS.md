@@ -4,7 +4,7 @@ This repository is a reference manager built on a fork of a native PDF reader. T
 workspace (`reader-*` crates, the desktop app, the CLI) is upstream's; the reference library is
 ours and is being added on top.
 
-The design lives in `docs/lantai/`, written in Chinese:
+The design lives in `docs/lanti/`, written in Chinese:
 
 - `specs.md`: everything that has been decided, by module. Read it before changing how the
   library behaves; code that disagrees with it is a bug in one of the two.
@@ -20,14 +20,14 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
   not depend on Rune, winit, wgpu or any UI crate. Platform code goes behind `cfg` and a backend
   trait.
 - **UI work follows `DESIGN.md`** for motion, words, errors and how controls behave, and
-  `docs/lantai/design.md` for colour, type, spacing and layout (it replaces `DESIGN.md`'s
+  `docs/lanti/design.md` for colour, type, spacing and layout (it replaces `DESIGN.md`'s
   theme-colour rule).
 - **The app is thin.** `apps/desktop` turns core and library output into Rune views and input
   into their calls. PDF logic and library logic do not live in the app.
 - **Headless first.** Everything the app can do must be callable without a UI and reachable from
   the CLI (`apps/cli`, no Rune dependency). CLI conventions (JSON schemas `reader.<name>/<n>`,
   page ranges, exit codes) live in `apps/cli`.
-- **No separate technical documentation outside `docs/lantai/`.** Explain non-obvious code with
+- **No separate technical documentation outside `docs/lanti/`.** Explain non-obvious code with
   comments at the code: the why, a non-obvious constraint, a measured trade-off, with the key
   number where it matters.
 - **No AI features** in the product: no summarising, no chat, no model calls.
@@ -79,7 +79,7 @@ The product's name appears only in these places:
    caches), and any file name that carries the name (the project marker file).
 2. `apps/cli/Cargo.toml`: `[[bin]] name`.
 3. `README.md`: the title, and the command in its examples.
-4. `docs/lantai/`.
+4. `docs/lanti/`.
 
 Everything else stays generic and technical: crates are `reader-*`, modules and types say what
 they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas are `reader.<name>/<n>`,

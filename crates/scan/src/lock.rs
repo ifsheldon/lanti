@@ -64,7 +64,7 @@ pub const SESSION_IDLE: Duration = Duration::from_secs(30 * 60);
 /// Who claims a scanner.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Holder {
-    /// Shown to whoever finds the scanner busy ("Lantai", "lantai scan").
+    /// Shown to whoever finds the scanner busy ("Lanti", "lanti scan").
     pub owner: String,
     /// A session that goes on after this process ends (the CLI's `--session`); `None` holds
     /// the scanner only while this process does.
