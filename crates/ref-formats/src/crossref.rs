@@ -1,12 +1,15 @@
-//! Crossref's UNIXREF XML (what doi.org answers for a Crossref or mEDRA DOI) to an item.
+//! Crossref's UNIXREF XML (what doi.org answers for a Crossref or mEDRA DOI, and what
+//! Crossref's own search exports) to items.
 //!
 //! A port of Zotero's "Crossref Unixref XML" translator (`Crossref Unixref XML.js`),
 //! Copyright © 2019 Sebastian Karcher. Licensed under the GNU Affero General Public License,
 //! version 3 or later. Left out: the note a peer review gets ("Review of …"), since notes are
-//! not exported.
+//! not exported. One change for files: each `doi_record` is an item of its own (the translator
+//! reads every record of a file into one item, each field the records' values joined by `, `).
 
 use crate::item::{Creator, Item, capitalize_name, field_valid, trim_internal};
 use crate::xml::{self, N, select, xpath_text};
+use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
 
@@ -78,16 +81,49 @@ fn title_text(n: N) -> String {
     trim_internal(&remove_unsupported_markup(&xml::inner_xml(n).replace('\n', "")))
 }
 
+pub const FORMAT: Format = Format { id: "crossref-unixref", name: "Crossref UNIXREF XML", extensions: &["xml"], detect, reader: Reader::Text(read) };
+
+/// `detectImport`: `<crossref>` on one of the first lines with something on them (it gives up
+/// after the ninth). The root `doi_records` is the signature.
+fn detect(src: &Source) -> u8 {
+    let Some(text) = src.text else { return 0 };
+    if xml::root(text).is_some_and(|r| r.name == "doi_records") {
+        return 95;
+    }
+    if text.split('\n').filter(|l| !l.is_empty()).take(9).any(|l| l.contains("<crossref>")) { 80 } else { 0 }
+}
+
+/// Every `doi_record` of a file, each an item, or Crossref's error text for that record.
+fn read(text: &str) -> Vec<Result<Item, String>> {
+    let doc = match xml::parse_file(text) {
+        Ok(d) => d,
+        Err(e) => return vec![Err(e)],
+    };
+    let records = records(&doc);
+    if records.is_empty() {
+        return vec![Err("the file has no Crossref record (doi_record) in it".into())];
+    }
+    records.iter().map(|r| from_records(&[*r])).collect()
+}
+
+/// `//doi_records/doi_record`.
+fn records<'a, 'i>(doc: &'a roxmltree::Document<'i>) -> Vec<N<'a, 'i>> {
+    doc.root().descendants().filter(|n| n.is_element() && n.tag_name().name() == "doi_record" && n.parent().is_some_and(|p| p.tag_name().name() == "doi_records")).collect()
+}
+
 /// The item, or `Err` with Crossref's own error text.
 pub fn import(text: &str) -> Result<Option<Item>, String> {
     let doc = xml::parse(text)?;
-    let root = doc.root();
-    let records: Vec<N> = root.descendants().filter(|n| n.is_element() && n.tag_name().name() == "doi_record" && n.parent().is_some_and(|p| p.tag_name().name() == "doi_records")).collect();
-    if let Some(e) = xpath_text(&records, "crossref/error") {
+    from_records(&records(&doc)).map(Some)
+}
+
+/// The translator's `doImport` on these records.
+fn from_records(records: &[N]) -> Result<Item, String> {
+    if let Some(e) = xpath_text(records, "crossref/error") {
         return Err(e);
     }
     // What a path selects from the records, when it selects anything.
-    let one = |p: &str| Some(select(&records, p)).filter(|found| !found.is_empty());
+    let one = |p: &str| Some(select(records, p)).filter(|found| !found.is_empty());
     let mut item;
     let item_xml;
     let mut ref_xml: Vec<N> = Vec::new();
@@ -284,7 +320,7 @@ pub fn import(text: &str) -> Result<Option<Item>, String> {
         item.set("title", Some("[No title found]"));
     }
     fix_mojibake(&mut item);
-    Ok(Some(item))
+    Ok(item)
 }
 
 /// UTF-8 read as Latin-1 and served again as UTF-8 (`â\u{80}\u{93}` for an en dash, as in
