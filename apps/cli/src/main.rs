@@ -6,6 +6,8 @@ mod batch;
 #[path = "../../desktop/src/brand.rs"]
 #[allow(dead_code)]
 mod brand;
+#[path = "../../desktop/src/heap.rs"]
+mod heap;
 mod cmd;
 mod confine;
 mod input;
@@ -341,6 +343,7 @@ pub fn run_captured(argv: &[String], defaults: &Global) -> (u8, out::Captured) {
 }
 
 fn main() -> ExitCode {
+    heap::tune();
     // The app's log folder, `cli.log`, opened only once there's something to say: a run that
     // goes well writes nothing. Stderr is the CLI's own messages; `READER_LOG` adds logs.
     reader_log::init(reader_log::Config {

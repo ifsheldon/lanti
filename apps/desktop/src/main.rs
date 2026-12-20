@@ -9,6 +9,9 @@
 #[global_allocator]
 static COUNTING: reader_core::memtag::Counting = reader_core::memtag::Counting;
 
+mod heap;
+
 fn main() {
+    heap::tune();
     reader_desktop::run();
 }
