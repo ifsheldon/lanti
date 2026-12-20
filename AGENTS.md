@@ -42,7 +42,8 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
 - **Keep upstream's files small to change.** New code goes in new crates, modules and files where
   it can; an edit to an upstream file is as small as the feature allows. Upstream is merged in
   regularly, and every changed line there is a possible conflict.
-- **Toolchain:** `rust-toolchain.toml` pins Rust to Rune's version; build with rustup's `cargo`
+- **Toolchain:** `rust-toolchain.toml` pins Rust, never older than Rune's version and newer when
+  the library gains from it (`docs/lanti/rust.md`); build with rustup's `cargo`
   (`~/.cargo/bin/cargo`), not a system one that ignores the pin.
 
 ## Tests

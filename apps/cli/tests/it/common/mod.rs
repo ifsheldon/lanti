@@ -9,8 +9,10 @@ pub fn bin() -> PathBuf {
     let after = manifest.split("[[bin]]").nth(1).expect("[[bin]] section");
     let name = after.lines().find_map(|l| l.trim().strip_prefix("name = ")).expect("bin name").trim_matches('"').to_string();
     let exe = std::env::current_exe().unwrap();
-    // target/<profile>/deps/<test>-<hash> -> target/<profile>/<bin>
-    exe.parent().unwrap().parent().unwrap().join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
+    // The binary is in target/<profile>/, some folders above this test: how many depends on
+    // Cargo's build folder layout, which changed in 1.100.
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    exe.ancestors().skip(1).map(|d| d.join(&file)).find(|p| p.is_file()).expect("the binary above the test")
 }
 
 pub fn run(args: &[&str]) -> Output {

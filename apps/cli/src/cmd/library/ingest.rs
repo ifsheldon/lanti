@@ -268,7 +268,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 let f = fail(e);
                 first_exit.get_or_insert(f.exit);
                 let mut d = result_doc(&label, "failed");
-                d.error = Some(ErrorDoc { code: f.code.into(), message: f.message.clone(), hint: f.hint.clone() });
+                d.error = Some(ErrorDoc { code: f.code.into(), message: f.message.clone(), hint: f.hint });
                 d
             }
         };
@@ -450,7 +450,7 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 let f = fail(e);
                 first_exit.get_or_insert(f.exit);
                 d.status = "failed".into();
-                d.error = Some(ErrorDoc { code: f.code.into(), message: f.message.clone(), hint: f.hint.clone() });
+                d.error = Some(ErrorDoc { code: f.code.into(), message: f.message.clone(), hint: f.hint });
             }
         }
         files.push(d);

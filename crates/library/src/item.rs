@@ -373,7 +373,7 @@ fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
         if name.starts_with('.') {
             continue;
         }
-        let rel = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+        let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
         match e.file_type() {
             Ok(t) if t.is_dir() => walk(&e.path(), &rel, out),
             Ok(_) => out.push(rel),

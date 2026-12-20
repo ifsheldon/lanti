@@ -454,7 +454,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             Err(AddError::Failed(e)) => {
                 tracing::warn!("couldn't add {}: {e}", job.label);
                 let q = &mut s.library.ingest;
-                q.failures.push((job, e.message.clone()));
+                q.failures.push((job, e.message));
                 let title = match q.failures.as_slice() {
                     [(j, _)] => t::library_couldnt_add(&j.label),
                     f => t::library_couldnt_add_n(f.len() as u64),

@@ -326,6 +326,9 @@ impl TextLayer {
 
     /// Text for copying a selection from word `a` to word `b` (inclusive, in
     /// either order), with the same joining rules as [`TextLayer::text`].
+    // Clippy 1.100 asks for iterators here; the block and line numbers are what the loops compare
+    // with the two ends.
+    #[allow(clippy::needless_range_loop)]
     pub fn text_range(&self, a: WordRef, b: WordRef) -> String {
         let (a, b) = if a <= b { (a, b) } else { (b, a) };
         let mut out = String::new();
