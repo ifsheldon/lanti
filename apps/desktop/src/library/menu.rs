@@ -44,7 +44,13 @@ pub fn open(s: &mut App, id: &str, at: At) {
             return;
         }
         match picked {
-            "open" => super::open_item(s, i, tx),
+            // By the row's id, not its index then: the watcher may have taken an item before it
+            // out of the list while the menu was open.
+            "open" => {
+                if let Some(i) = s.library.data.as_ref().and_then(|d| d.by_id.get(&id).copied()) {
+                    super::open_item(s, i, tx);
+                }
+            }
             "key" => super::copy_key(s, tx),
             "bib" => super::copy_bibtex(s, tx),
             "reveal" => super::reveal(s, tx),
