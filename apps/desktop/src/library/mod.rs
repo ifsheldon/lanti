@@ -44,7 +44,7 @@ use reader_library::{Item, Library, Project};
 use rune::{TextEdit, Tx, Waker};
 use rune_kit::{SortDir, TableState};
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, channel};
 
@@ -545,9 +545,9 @@ fn landed(s: &mut App) -> bool {
 }
 
 /// Read again the items whose folders changed (the watcher, an edit here, ingest): each one read
-/// again in place (`Library::reload_item`), one that's gone dropped, a new one (a folder with
-/// `ref.bib` the project didn't have) added; the rows, sort, tree and tags made again. What's
-/// selected and the scroll stay: rows are keyed by their folder.
+/// again in place, one that's gone dropped, a new one (a folder with `ref.bib` the project didn't
+/// have) added; the rows, sort, tree and tags made again. What's selected and the scroll stay:
+/// rows are keyed by their folder.
 pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
     let Some(d) = s.library.data.as_ref().filter(|_| !dirs.is_empty()) else { return };
     let read = read_items(&d.lib.project, dirs);
@@ -557,17 +557,18 @@ pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
 /// An item folder read again: its item and row, or `None` when it isn't one (any more).
 pub(super) type ReadItem = (PathBuf, Option<(Item, Listing)>);
 
-/// Read item folders of the project `p` from disk: on any thread (the watcher's reads run on
-/// one), the table taking them with [`apply_read`].
+/// Read item folders of the project `p` from disk with the scan's rules
+/// (`reader_library::scan::load_items`): on any thread (the watcher's reads run on one), the
+/// table taking them with [`apply_read`].
 pub(super) fn read_items(p: &Project, dirs: &[PathBuf]) -> Vec<ReadItem> {
-    dirs.iter()
-        .map(|dir| {
-            let item = dir.join(reader_library::item::BIB_FILE).is_file().then(|| place(p, dir)).flatten().map(|(refs, collection)| {
-                let item = Item::load(dir, &refs, collection);
+    reader_library::scan::load_items(p, dirs)
+        .into_iter()
+        .map(|(dir, item)| {
+            let read = item.map(|item| {
                 let row = listing::listing(&item);
                 (item, row)
             });
-            (dir.clone(), item)
+            (dir, read)
         })
         .collect()
 }
@@ -616,15 +617,6 @@ pub(super) fn apply_read(s: &mut App, read: Vec<ReadItem>) {
     st.resort();
     // A tab on an item whose folder went (renamed outside the app) follows it, or says so.
     annotations::check_moved(s);
-}
-
-/// An item folder's reference directory (by its name in the project file) and collection.
-fn place(p: &Project, dir: &Path) -> Option<(String, Vec<String>)> {
-    let (refs, root) = p.refs_dirs().into_iter().find(|(_, r)| dir.starts_with(r))?;
-    let rel = dir.strip_prefix(&root).ok()?;
-    let mut parts: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
-    parts.pop()?;
-    Some((refs, parts))
 }
 
 /// The table's sort changed (a header click).

@@ -17,9 +17,9 @@
 
 use super::{Data, platform};
 use crate::app::App;
-use reader_library::item::BIB_FILE;
+use reader_library::scan::{Changed, Places};
 use std::collections::HashSet;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -201,7 +201,7 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
     let Some(d) = &s.library.data else { return read };
     let w = &mut s.library.watch;
     w.own.retain(|(_, at)| at.elapsed() < OWN);
-    match affected(d, &w.dirs, &w.own, &paths) {
+    match affected(d, &w.own, &paths) {
         Some(dirs) if !all && dirs.len() <= IN_PLACE => {
             if dirs.is_empty() {
                 return read;
@@ -227,57 +227,26 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
 }
 
 /// The item folders `paths` touched, or `None` when the change is the collections' own (a
-/// folder that isn't an item made or removed): then the tree must be read again.
-fn affected(d: &Data, refs: &[PathBuf], own: &[(PathBuf, Instant)], paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
+/// folder that isn't an item made or removed): then the tree must be read again. Which folder is
+/// an item is the scan's rule (`reader_library::scan::Places`).
+fn affected(d: &Data, own: &[(PathBuf, Instant)], paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
     let known: HashSet<&Path> = d.lib.items.iter().map(|i| i.dir.as_path()).collect();
+    let places = Places::new(&d.lib.project);
     let mut out: Vec<PathBuf> = Vec::new();
     let mut seen: HashSet<PathBuf> = HashSet::new();
     for p in paths {
-        let Some(root) = refs.iter().find(|r| p.starts_with(r)) else { continue };
         // In a folder the app moved: that item, read again (gone, it leaves the table).
-        if let Some((dir, _)) = own.iter().find(|(o, _)| p.starts_with(o)) {
-            if seen.insert(dir.clone()) {
-                out.push(dir.clone());
-            }
-            continue;
-        }
-        let rel = p.strip_prefix(root).unwrap_or(p);
-        let mut dir = root.clone();
-        let mut item = None;
-        let mut hidden = false;
-        for c in rel.components() {
-            let Component::Normal(name) = c else { continue };
-            // Hidden folders and files (`.git`, ingest's `.adding-…` staging folders) aren't the
-            // library's (spec 2): a scan skips them too.
-            if name.to_string_lossy().starts_with('.') {
-                hidden = true;
-                break;
-            }
-            dir.push(name);
-            if known.contains(dir.as_path()) || dir.join(BIB_FILE).is_file() {
-                item = Some(dir.clone());
-                break;
-            }
-        }
-        if hidden {
-            continue;
-        }
-        match item {
-            Some(i) => {
-                if seen.insert(i.clone()) {
-                    out.push(i);
-                }
-            }
-            // The reference directory itself, or a folder above any item: a collection made,
-            // removed or renamed (with what's in it).
-            None => {
-                let is_collection = p.is_dir() || !p.exists();
-                if is_collection && p != root {
-                    return None;
-                }
-            }
+        let dir = match own.iter().find(|(o, _)| p.starts_with(o)) {
+            Some((dir, _)) => dir.clone(),
+            None => match places.changed(p, |dir| known.contains(dir)) {
+                Changed::Item(dir) => dir,
+                Changed::Collection => return None,
+                Changed::Ignored => continue,
+            },
+        };
+        if seen.insert(dir.clone()) {
+            out.push(dir);
         }
     }
     Some(out)
 }
-

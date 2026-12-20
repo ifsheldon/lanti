@@ -10,7 +10,8 @@ use crate::item::{BIB_FILE, Item};
 use crate::key;
 use crate::project::Project;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::ffi::OsStr;
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Clone, Debug)]
@@ -105,29 +106,35 @@ pub fn find_items(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(St
 /// An item folder found: its reference directory, collection and path.
 type ItemDir = (String, Vec<String>, PathBuf);
 
-fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>, Vec<Vec<String>>) {
-    let mut found = Vec::new();
-    let mut collections = Vec::new();
-    // One level of folders at a time, each level's folders listed in parallel.
-    let mut level: Vec<(String, Vec<String>, PathBuf)> = Vec::new();
+/// The reference directories a scan walks, as the project names them and where they are. One
+/// inside another (`refs/sub` beside `refs`, or a second name for one through a link) adds
+/// nothing: its items are found from the outer one, and walking it too would list them twice
+/// (and call every key a duplicate); it is left out with a `refs_nested` problem. One that
+/// isn't there is left out with `refs_missing`.
+fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(String, PathBuf)> {
     let dirs = project.refs_dirs();
-    // A reference directory inside another (`refs/sub` beside `refs`, or a second name for one
-    // through a link) adds nothing: its items are found from the outer one, and walking it too
-    // would list them twice (and call every key a duplicate).
     let real: Vec<PathBuf> = dirs.iter().map(|(_, p)| p.canonicalize().unwrap_or_else(|_| p.clone())).collect();
-    for (n, (name, path)) in dirs.into_iter().enumerate() {
-        let outer = (0..real.len()).find(|&o| o != n && real[n].starts_with(&real[o]) && (real[n] != real[o] || o < n));
-        if let Some(o) = outer {
-            let within = &project.config.refs[o];
+    let mut out = Vec::new();
+    for ((n, (name, path)), mine) in dirs.into_iter().enumerate().zip(&real) {
+        let outer = real.iter().enumerate().find(|&(o, r)| o != n && mine.starts_with(r) && (mine != r || o < n)).map(|(o, _)| o);
+        if let Some(within) = outer.and_then(|o| project.config.refs.get(o)) {
             problems.push(ScanProblem { code: "refs_nested", message: format!("the reference directory {name} is inside {within}, which lists its items already; take it out of the project file"), path });
             continue;
         }
         if path.is_dir() {
-            level.push((name, Vec::new(), path));
+            out.push((name, path));
         } else {
             problems.push(ScanProblem { code: "refs_missing", message: format!("the reference directory {name} isn't there"), path });
         }
     }
+    out
+}
+
+fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>, Vec<Vec<String>>) {
+    let mut found = Vec::new();
+    let mut collections = Vec::new();
+    // One level of folders at a time, each level's folders listed in parallel.
+    let mut level: Vec<(String, Vec<String>, PathBuf)> = walked_refs(project, problems).into_iter().map(|(name, path)| (name, Vec::new(), path)).collect();
     while !level.is_empty() {
         let listed = par_map(&level, |(_, _, dir)| list_dir(dir));
         let mut next = Vec::new();
@@ -237,16 +244,97 @@ impl Library {
         }
         Ok(self.to_bib())
     }
+}
 
-    /// Reload one item after its files changed (the app's watcher); `false` when it's gone.
-    pub fn reload_item(&mut self, dir: &Path) -> bool {
-        let Some(pos) = self.items.iter().position(|i| i.dir == dir) else { return false };
-        if !dir.join(BIB_FILE).is_file() {
-            self.items.remove(pos);
-            return false;
-        }
-        let (refs, coll) = (self.items[pos].refs.clone(), self.items[pos].collection.clone());
-        self.items[pos] = Item::load(dir, &refs, coll);
-        true
+/// The scan's rules for what is an item and where, without walking the project: for reading
+/// some folders again after they changed (the app's watcher, an edit made here), so that what
+/// they give is exactly what a scan would. An item is a folder holding `ref.bib` below one of
+/// the reference directories a scan walks (a nested one is not walked), reached through real
+/// folders (no link, nothing hidden) none of which is an item itself (items are leaves).
+pub struct Places {
+    refs: Vec<(String, PathBuf)>,
+}
+
+/// What a change at a path is, by the scan's rules ([`Places::changed`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Changed {
+    /// In this item folder, or the folder itself: read it again ([`Places::load`]).
+    Item(PathBuf),
+    /// A folder that isn't an item made, removed or renamed: the collections changed, and only
+    /// a scan finds what is under it now.
+    Collection,
+    /// Nothing the library shows: outside the reference directories, hidden, a reference
+    /// directory itself, or a loose file in a collection.
+    Ignored,
+}
+
+impl Places {
+    pub fn new(project: &Project) -> Places {
+        Places { refs: walked_refs(project, &mut Vec::new()) }
     }
+
+    /// The reference directory `path` is below (its name in the project file, and its path) and
+    /// the folder names between them, `path`'s own last; `None` when it is below none of them or
+    /// a name on the way is hidden (spec 2: a scan skips those).
+    fn split<'a>(&'a self, path: &'a Path) -> Option<(&'a str, &'a Path, Vec<&'a OsStr>)> {
+        let (name, root) = self.refs.iter().find(|(_, r)| path.starts_with(r))?;
+        let rel = path.strip_prefix(root).ok()?;
+        let mut parts = Vec::new();
+        for c in rel.components() {
+            let Component::Normal(n) = c else { return None };
+            if n.as_encoded_bytes().starts_with(b".") {
+                return None;
+            }
+            parts.push(n);
+        }
+        Some((name, root, parts))
+    }
+
+    /// The item in the folder `dir` as a scan reads it, or `None` where a scan finds none: no
+    /// `ref.bib`, outside the reference directories walked, below a hidden folder or another
+    /// item, or reached through a link.
+    pub fn load(&self, dir: &Path) -> Option<Item> {
+        let (refs, root, parts) = self.split(dir)?;
+        let (_, between) = parts.split_last()?;
+        let mut at = root.to_path_buf();
+        for p in between {
+            at.push(p);
+            if !is_real_dir(&at) || at.join(BIB_FILE).is_file() {
+                return None;
+            }
+        }
+        if !is_real_dir(dir) || !dir.join(BIB_FILE).is_file() {
+            return None;
+        }
+        Some(Item::load(dir, refs, between.iter().map(|p| p.to_string_lossy().into_owned()).collect()))
+    }
+
+    /// What a change at `path` (a file or folder the system reported) is: the item folder it is
+    /// in, found walking down from its reference directory to the first folder that holds
+    /// `ref.bib` or that `was_item` says was an item (its `ref.bib` may be what went); else a
+    /// collection made or removed, or nothing the library shows.
+    pub fn changed(&self, path: &Path, was_item: impl Fn(&Path) -> bool) -> Changed {
+        let Some((_, root, parts)) = self.split(path) else { return Changed::Ignored };
+        let mut at = root.to_path_buf();
+        for p in &parts {
+            at.push(p);
+            if was_item(&at) || at.join(BIB_FILE).is_file() {
+                return Changed::Item(at);
+            }
+        }
+        if !parts.is_empty() && (path.is_dir() || !path.exists()) { Changed::Collection } else { Changed::Ignored }
+    }
+}
+
+/// A folder, not a link to one: a scan doesn't follow links (one back up would loop).
+fn is_real_dir(p: &Path) -> bool {
+    std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir())
+}
+
+/// The item folders `dirs` of `project` read again, on several threads, each as a scan would
+/// read it ([`Places::load`]): `None` for one that is no longer an item (gone, its `ref.bib`
+/// removed, or no longer where a scan looks).
+pub fn load_items(project: &Project, dirs: &[PathBuf]) -> Vec<(PathBuf, Option<Item>)> {
+    let places = Places::new(project);
+    par_map(dirs, |d| (d.clone(), places.load(d)))
 }

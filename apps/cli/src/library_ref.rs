@@ -61,13 +61,9 @@ pub fn item(key: &str) -> Result<(Project, Item), Fail> {
 /// folders hold the key, so a command never picks one of them.
 pub fn load(p: &Project, key: &str) -> Result<Item, Fail> {
     let dir = scan::find_item_dir(p, key).map_err(crate::cmd::library::fail)?;
-    // Its reference directory and collection, from where it is: the longest of the project's
-    // reference directories it is under, then the folders between.
-    let rel: Vec<String> = dir.strip_prefix(&p.root).unwrap_or(&dir).components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
-    let refs = p.config.refs.iter().filter(|r| rel.join("/").starts_with(&format!("{}/", r.trim_end_matches('/')))).max_by_key(|r| r.len()).cloned().unwrap_or_default();
-    let skip = refs.split('/').filter(|s| !s.is_empty()).count();
-    let collection = rel.get(skip..rel.len().saturating_sub(1)).map(<[String]>::to_vec).unwrap_or_default();
-    Ok(Item::load(&dir, &refs, collection))
+    // Read as the scan reads it (its reference directory and collection by the scan's rules); the
+    // walk just found it there, so only a folder changed in between gives nothing.
+    scan::Places::new(p).load(&dir).ok_or_else(|| Fail::new("no_such_item", 2, format!("{key} changed while it was being read")).file(&dir.to_string_lossy()))
 }
 
 /// What `@KEY[/NAME]` names: the attachment, which must be on disk.
