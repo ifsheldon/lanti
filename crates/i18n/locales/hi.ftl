@@ -3170,3 +3170,13 @@ library-recent-searches = हाल की खोजें
 library-rename-to = नाम बदलकर { $key } करें
 library-couldnt-complete = { $key } पूरा नहीं हो सका
 library-more-tags = +{ $count }
+library-copy-keys = उद्धरण कुंजियाँ कॉपी करें
+library-copied-keys = { $count ->
+    [one] उद्धरण कुंजी कॉपी हो गई।
+   *[other] { $count } उद्धरण कुंजियाँ कॉपी हो गईं।
+}
+library-copied-bibtex = { $count ->
+    [one] BibTeX कॉपी हो गया।
+   *[other] { $count } आइटम का BibTeX कॉपी हो गया।
+}
+library-selected-count = { $count } आइटम चुने गए

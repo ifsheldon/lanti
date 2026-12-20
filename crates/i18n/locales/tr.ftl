@@ -3153,3 +3153,7 @@ library-recent-searches = Son aramalar
 library-rename-to = { $key } olarak yeniden adlandır
 library-couldnt-complete = { $key } tamamlanamadı
 library-more-tags = +{ $count }
+library-copy-keys = Atıf anahtarlarını kopyala
+library-copied-keys = { $count } atıf anahtarı kopyalandı.
+library-copied-bibtex = { $count } öğenin BibTeX’i kopyalandı.
+library-selected-count = { $count } öğe seçildi

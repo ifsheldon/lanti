@@ -2960,3 +2960,13 @@ library-recent-searches = 最近的搜尋
 library-rename-to = 改名為 { $key }
 library-couldnt-complete = 沒能補全 { $key }
 library-more-tags = +{ $count }
+library-copy-keys = 拷貝全部引用鍵
+library-copied-keys = { $count ->
+    [one] 已拷貝引用鍵。
+   *[other] 已拷貝 { $count } 個引用鍵。
+}
+library-copied-bibtex = { $count ->
+    [one] 已拷貝 BibTeX。
+   *[other] 已拷貝 { $count } 個條目的 BibTeX。
+}
+library-selected-count = 已選取 { $count } 個條目

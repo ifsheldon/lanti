@@ -2971,3 +2971,13 @@ library-recent-searches = 最近の検索
 library-rename-to = { $key } に名前を変更
 library-couldnt-complete = { $key } を補完できませんでした
 library-more-tags = +{ $count }
+library-copy-keys = 引用キーをすべてコピー
+library-copied-keys = { $count ->
+    [one] 引用キーをコピーしました。
+   *[other] { $count } 件の引用キーをコピーしました。
+}
+library-copied-bibtex = { $count ->
+    [one] BibTeX をコピーしました。
+   *[other] { $count } 件の BibTeX をコピーしました。
+}
+library-selected-count = { $count } 件を選択中

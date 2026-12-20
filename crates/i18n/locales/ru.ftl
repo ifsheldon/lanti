@@ -3374,3 +3374,19 @@ library-recent-searches = Недавние поиски
 library-rename-to = Переименовать в { $key }
 library-couldnt-complete = Не удалось дополнить { $key }
 library-more-tags = +{ $count }
+library-copy-keys = Скопировать ключи цитирования
+library-copied-keys = { $count ->
+    [one] Ключ цитирования скопирован.
+    [few] Скопировано { $count } ключа цитирования.
+   *[other] Скопировано { $count } ключей цитирования.
+}
+library-copied-bibtex = { $count ->
+    [one] BibTeX скопирован.
+    [few] Скопирован BibTeX { $count } записей.
+   *[other] Скопирован BibTeX { $count } записей.
+}
+library-selected-count = { $count ->
+    [one] Выбрана { $count } запись
+    [few] Выбрано { $count } записи
+   *[other] Выбрано { $count } записей
+}

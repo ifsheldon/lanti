@@ -1,8 +1,8 @@
 //! A row's menu (a right-click, control-click, or the Menu key on the table): Open, Copy citation
 //! key, Copy BibTeX, Show in folder, Mark as read (or unread), and last, after a separator in the danger colour, Move to
 //! Trash (DESIGN.md: destructive items go last). With several rows selected, the right-clicked
-//! one among them, what applies to one item acts on the one under the pointer and Move to Trash on
-//! them all.
+//! one among them, the copies, the reading status and Move to Trash act on them all; Open and
+//! Show in folder, which make sense for one, aren't offered.
 
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -21,17 +21,19 @@ pub fn open(s: &mut App, id: &str, at: At) {
     }
     let st = &s.library;
     let Some(item) = st.data.as_ref().map(|d| &d.lib.items[i]) else { return };
-    let many = st.table.selected_len() > 1;
+    let many = super::targets(s).len() > 1;
     let has = super::main_attachment(item).is_some();
-    // Mark as read or unread, for an attachment whose status the library can keep.
-    let status = has.then(|| super::remember::item_status(s, item)).flatten().map(|st| st == super::remember::Status::Read);
+    // Mark as read or unread, for attachments whose status the library can keep: with several,
+    // unread unless every one is read.
+    let statuses: Vec<_> = if many { super::targets(s).into_iter().filter_map(|it| super::remember::item_status(s, it)).collect() } else { has.then(|| super::remember::item_status(s, item)).flatten().into_iter().collect() };
+    let status = (!statuses.is_empty()).then(|| statuses.iter().all(|st| *st == super::remember::Status::Read));
     let rows = Rows::new()
         .item_if(has && !many, MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .group()
-        .item_if(!many, MenuItem::new("key", t::library_copy_key()).icon(&ic::COPY))
-        .item_if(!many, MenuItem::new("bib", t::library_copy_bibtex()))
+        .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
+        .item(MenuItem::new("bib", t::library_copy_bibtex()))
         .item_if(!many, MenuItem::new("reveal", super::detail::reveal_words()).icon(&ic::FOLDER))
-        .item_if(!many && status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(&ic::CIRCLE_CHECK))
+        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(&ic::CIRCLE_CHECK))
         .group()
         .item(MenuItem::new("trash", t::library_move_to_trash()).icon(&ic::TRASH).danger().shortcut_of("library-delete"))
         .done();

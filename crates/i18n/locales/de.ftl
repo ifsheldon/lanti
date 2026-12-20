@@ -3190,3 +3190,16 @@ library-recent-searches = Letzte Suchen
 library-rename-to = In { $key } umbenennen
 library-couldnt-complete = { $key } konnte nicht vervollständigt werden
 library-more-tags = +{ $count }
+library-copy-keys = Zitierschlüssel kopieren
+library-copied-keys = { $count ->
+    [one] Zitierschlüssel kopiert.
+   *[other] { $count } Zitierschlüssel kopiert.
+}
+library-copied-bibtex = { $count ->
+    [one] BibTeX kopiert.
+   *[other] BibTeX von { $count } Einträgen kopiert.
+}
+library-selected-count = { $count ->
+    [one] { $count } Eintrag ausgewählt
+   *[other] { $count } Einträge ausgewählt
+}

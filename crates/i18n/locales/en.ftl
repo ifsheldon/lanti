@@ -4989,3 +4989,20 @@ library-rename-to = Rename to { $key }
 library-couldnt-complete = Couldn’t complete { $key }
 # Library view: the tags column, after the tags that fit: how many more there are (all of them in its tooltip).
 library-more-tags = +{ $count }
+# Library view: button and row menu item with several items selected: copies all their citation keys.
+library-copy-keys = Copy citation keys
+# Library view: confirmation pill after copying citation keys.
+library-copied-keys = { $count ->
+    [one] Copied the citation key.
+   *[other] Copied { $count } citation keys.
+}
+# Library view: confirmation pill after copying BibTeX.
+library-copied-bibtex = { $count ->
+    [one] Copied the BibTeX.
+   *[other] Copied the BibTeX of { $count } items.
+}
+# Library view: heading of the details pane while several items are selected.
+library-selected-count = { $count ->
+    [one] { $count } item selected
+   *[other] { $count } items selected
+}

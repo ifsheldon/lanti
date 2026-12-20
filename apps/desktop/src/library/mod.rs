@@ -663,31 +663,48 @@ pub fn add_command(s: &mut App, tx: &mut Tx) {
     ingest::open_field(s, tx);
 }
 
-/// Mark the selected item read, or unread once it's read (the details pane, the row's menu).
-pub fn toggle_read(s: &mut App, _tx: &mut Tx) {
-    use remember::Status;
-    let Some(item) = s.library.selected_item() else { return };
-    let (Some(hash), Some(now)) = (remember::item_hash(s, item), remember::item_status(s, item)) else { return };
-    let to = if now == Status::Read { Status::Unread } else { Status::Read };
-    remember::set_status(s, &hash, to);
+/// The items the selection's actions act on: the rows selected, else the one the cursor is on,
+/// in the table's order.
+pub fn targets(s: &App) -> Vec<&Item> {
+    let st = &s.library;
+    let Some(d) = &st.data else { return Vec::new() };
+    let picked: Vec<&Item> = st.visible.iter().filter(|&&i| st.table.is_selected(&d.ids[i])).map(|&i| &d.lib.items[i]).collect();
+    if picked.is_empty() { st.selected_item().into_iter().collect() } else { picked }
 }
 
-pub fn copy_key(s: &mut App, tx: &mut Tx) {
-    if let Some(item) = s.library.selected_item() {
-        tx.copy(item.key.clone());
-        s.library.copied = Some("key");
+/// Mark the selected items read, or unread once they all are (the details pane, the row's menu).
+pub fn toggle_read(s: &mut App, _tx: &mut Tx) {
+    use remember::Status;
+    let known: Vec<(String, Status)> = targets(s).into_iter().filter_map(|it| Some((remember::item_hash(s, it)?, remember::item_status(s, it)?))).collect();
+    let to = if !known.is_empty() && known.iter().all(|(_, st)| *st == Status::Read) { Status::Unread } else { Status::Read };
+    for (hash, _) in known {
+        remember::set_status(s, &hash, to);
     }
 }
 
-/// The item's `ref.bib` as it is on disk.
+/// The selected items' citation keys, joined by commas as `\cite{}` takes them; a confirmation
+/// pill says so (DESIGN.md: a confirmation is a neutral hint pill).
+pub fn copy_key(s: &mut App, tx: &mut Tx) {
+    let keys: Vec<String> = targets(s).iter().map(|i| i.key.clone()).collect();
+    if keys.is_empty() {
+        return;
+    }
+    tx.copy(keys.join(","));
+    s.library.copied = Some("key");
+    notice::show(s, reader_i18n::t::library_copied_keys(keys.len() as u64), None);
+}
+
+/// The selected items' `ref.bib` as they are on disk, a blank line between.
 pub fn copy_bibtex(s: &mut App, tx: &mut Tx) {
-    let Some(item) = s.library.selected_item() else { return };
-    match item.read_bib() {
-        Ok((text, _)) => {
-            tx.copy(text);
+    let read: Result<Vec<String>, String> = targets(s).iter().map(|i| i.read_bib().map(|(text, _)| text.trim_end().to_string()).map_err(|e| format!("{}: {e}", i.key))).collect();
+    match read {
+        Ok(texts) if !texts.is_empty() => {
+            tx.copy(texts.join("\n\n") + "\n");
             s.library.copied = Some("bib");
+            notice::show(s, reader_i18n::t::library_copied_bibtex(texts.len() as u64), None);
         }
-        Err(e) => s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_copy_bibtex().to_string(), details: Some(e.to_string()), shown: false }),
+        Ok(_) => {}
+        Err(e) => s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_copy_bibtex().to_string(), details: Some(e), shown: false }),
     }
 }
 

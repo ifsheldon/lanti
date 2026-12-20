@@ -3524,3 +3524,16 @@ library-recent-searches = عمليات البحث الأخيرة
 library-rename-to = إعادة التسمية إلى { $key }
 library-couldnt-complete = تعذّر إكمال { $key }
 library-more-tags = +{ $count }
+library-copy-keys = نسخ مفاتيح الاستشهاد
+library-copied-keys = { $count ->
+    [one] نُسخ مفتاح الاستشهاد.
+   *[other] نُسخت { $count } مفاتيح استشهاد.
+}
+library-copied-bibtex = { $count ->
+    [one] نُسخ BibTeX.
+   *[other] نُسخ BibTeX لـ { $count } عناصر.
+}
+library-selected-count = { $count ->
+    [one] حُدّد عنصر واحد
+   *[other] حُدّدت { $count } عناصر
+}

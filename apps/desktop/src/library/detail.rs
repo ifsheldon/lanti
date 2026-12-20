@@ -22,6 +22,12 @@ const LABEL_W: f32 = 88.0;
 pub fn panel(s: &App, k: &Kit, dark: bool) -> El {
     let tk = tokens::tokens(dark);
     let pane = col().key("library-detail").role("complementary").label(t::library_details()).w(s.library.panes.detail).h_full().min_h(0.0).fill(tk.bg_surface).border_sides([0.0, 0.0, 0.0, 1.0], tk.border_weak);
+    // Several rows selected: how many, and what acts on them all, never one item's details as
+    // if they were all of them.
+    let many = super::targets(s).len();
+    if many > 1 {
+        return pane.child(several(s, many, k));
+    }
     let Some(item) = s.library.selected_item() else {
         let c = &k.c;
         return pane.child(col().w_full().grow(1.0).center().px(24.0).child(text(t::library_select_item().to_string()).font(k.ty.ui).color(c.text_faint).wrap().align(rune::Align::Center)));
@@ -131,6 +137,31 @@ fn pair(label: &str, value: El, k: &Kit) -> El {
 fn section(title: &str, body: El, k: &Kit) -> El {
     let c = &k.c;
     col().w_full().gap(8.0).child(text(title.to_string()).font(k.ty.small_medium).color(c.text_muted).role("heading")).child(body)
+}
+
+/// Several items selected: their count, then Copy BibTeX, Copy citation keys, the reading
+/// status and Move to Trash, each acting on them all.
+fn several(s: &App, n: usize, k: &Kit) -> El {
+    let c = &k.c;
+    let small = |b: Button| b.variant(ButtonVariant::Neutral).control_size(ControlSize::Small);
+    let bib = small(Button::new(t::library_copy_bibtex())).on_press(super::copy_bibtex).build(k).key("library-copy-bib");
+    let keys = small(Button::new(t::library_copy_keys())).on_press(super::copy_key).build(k).key("library-copy-keys");
+    // Read once every one of them is; else marking reads them all.
+    let statuses: Vec<_> = super::targets(s).into_iter().filter_map(|i| super::remember::item_status(s, i)).collect();
+    let status = (!statuses.is_empty()).then(|| {
+        let read = statuses.iter().all(|st| *st == super::remember::Status::Read);
+        small(Button::new(if read { t::library_mark_unread() } else { t::library_mark_read() })).icon(&ic::CIRCLE_CHECK).on_press(super::toggle_read).build(k).key("library-read")
+    });
+    let trash = Button::new(t::library_move_to_trash()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(super::delete_selected).build(k).key("library-trash");
+    col()
+        .key("library-detail-many")
+        .w_full()
+        .px(16.0)
+        .py(16.0)
+        .gap(12.0)
+        .child(text(t::library_selected_count(n as u64)).font(rune::TextStyle::new(17.0, 600.0).lh(24.0)).color(c.text_strong))
+        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).children(status))
+        .child(row().w_full().child(trash))
 }
 
 /// Open, copy BibTeX, the reading status and Show in folder.

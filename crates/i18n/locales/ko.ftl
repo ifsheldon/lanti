@@ -2962,3 +2962,13 @@ library-recent-searches = 최근 검색
 library-rename-to = { $key }(으)로 이름 변경
 library-couldnt-complete = { $key }을(를) 보완할 수 없음
 library-more-tags = +{ $count }
+library-copy-keys = 인용 키 모두 복사
+library-copied-keys = { $count ->
+    [one] 인용 키를 복사했습니다.
+   *[other] 인용 키 { $count }개를 복사했습니다.
+}
+library-copied-bibtex = { $count ->
+    [one] BibTeX를 복사했습니다.
+   *[other] 항목 { $count }개의 BibTeX를 복사했습니다.
+}
+library-selected-count = 항목 { $count }개 선택됨
