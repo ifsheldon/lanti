@@ -1,0 +1,160 @@
+# 兰亭浏览器采集计划
+
+在浏览器里打开一篇论文，点一次工具栏图标，论文就进了兰亭当前的集合。
+浮窗显示保存位置和引用键，PDF 单独显示进度。
+用户可以直接关掉浮窗继续读，也可以改集合、贴标签或复制引用键。
+
+这是实施提案，优先级见[总计划](plan.md)第 4 节。
+入库沿用[规格](specs.md)第 2 至 4、7、11、12 节，界面沿用[设计规范](design.md)和[交互规则](../../DESIGN.md)。
+每一步定下来的行为随实现写进规格。
+
+## 分工
+
+| 位置 | 负责什么 |
+|---|---|
+| 独立仓库里的浏览器扩展 | 从 [Zotero Connector 5.0.218](https://github.com/zotero/zotero-connectors/tree/5.0.218) 派生，保留网站识别、抓取脚本、浏览器权限、附件获取和现有构建方式。保存浮窗沿用 React 和 CSS，批量选择沿用原生 DOM。抓取脚本只在浏览器里执行。 |
+| 新增的 `crates/connector/`（包名 `reader-connector`） | 用 Rust 接收本机 HTTP 请求，校验来源和输入，管理保存会话，把结果传回扩展。命令行和桌面端共用，不依赖界面。仓库里没有异步运行时，HTTP 服务用同步的小实现。 |
+| [文献库](../../crates/library/src/ingest/mod.rs) | 把抓到的书目字段转成条目，查重、起引用键、写文件、补附件。 |
+| [命令行](../../apps/cli/src/cmd/library.rs)和[桌面端](../../apps/desktop/src/library/mod.rs) | 启停同一个服务，提供允许写入的项目和集合。桌面端在入库后刷新列表。 |
+
+保持上游的构建方式，网站改版时就能单独跟进抓取修复。
+兰亭只实现实际用到的 [Connector API v3](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/connector.js) 请求，不依赖 Zotero 桌面端或账号。
+先做论文详情页、独立的 PDF 页面和检索列表，暂不接入普通网页快照、EPUB 和写作插件。
+
+## 顺序
+
+先做服务端，后派生扩展，最后做 Safari。
+
+- **服务端先对着未修改的官方扩展做通。** 官方扩展连哪个地址是一项可改的设置（`connector.url`），在 Firefox 或 Chrome 里把它指到兰亭的端口，第 1 至 3 步的请求就都能实测，不用先改扩展的代码。这只用于开发：官方扩展仍会从 Zotero 的服务器取脚本，连不上时仍会转存云端，这两件事在派生的扩展里去掉。
+- **派生的扩展先出 Firefox 和 Chrome 版。** 上游的构建本来就出这两个，Linux 和 macOS 都能用，开发时不需要签名。
+- **Safari 放在最后。** Safari 的扩展要放在 macOS 应用里，用 Xcode 构建。未签名的扩展每次退出 Safari 后都要重新允许，日常使用需要 Apple 开发者账号签名。上游把 Safari 的外壳放在[另一个仓库](https://github.com/zotero/safari-app-extension)，兰亭自己建外壳。
+
+## 数据从哪里来
+
+- **抓取脚本。** 按 [Zotero Translate 的集成说明](https://github.com/zotero/translate/blob/bea5b9afc1cc424f066c38e77a42ddbef152070f/README.md#L19-L24)，把 translators、脚本目录和 Zotero schema 随扩展打包。替换上游的[远程加载逻辑](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/repo.js)，脚本随扩展更新。这里的 `repo.zotero.org/repo/metadata` 提供脚本信息。
+  - 代价：网站改版后的修复只能随扩展发布到达，Zotero 是持续推送的。第一版接受这一点。
+  - 以后可以由兰亭实现 `getTranslators` 和 `getTranslatorCode`：上游扩展本来就先问本机应用，再问远程服务器，脚本就能随兰亭更新。
+- **书目信息。** 上述要求只管脚本和 schema 的分发。脚本仍可按各数据源的规则查询文献。网页已有完整题录时直接入库，只有标识符时复用[现有查询](../../crates/library/src/net/lookup/mod.rs)，例如从 doi.org、arXiv 取数。若要搜用户或群组已有的 Zotero 库，另按 [Web API](https://www.zotero.org/support/dev/web_api/v3/basics) 的访问权限接入，这条保存流程用不到它。
+- **PDF 识别。** 网页已提供题录时，附上的 PDF 不再送去识别。直接导入没有题录的 PDF 仍按规格第 7 节处理，尊重联网开关和隐私提示。Zotero 团队曾[说明识别服务未公开](https://groups.google.com/g/zotero-dev/c/9AmwvQqBCBY/m/H57ukdE9AgAJ)，公开发布前仍要单独确认第三方使用条件。
+
+## 挡住谁
+
+本机的 HTTP 服务，任何打开着的网页都能向它发请求，所以要挡住网页。
+
+- 只监听 `127.0.0.1`，用独立端口，避开 Zotero 默认的 `23119`。
+- 检查 Host，只接受 `127.0.0.1` 和 `localhost`，防 DNS 重绑定。
+- 请求必须带 `X-Zotero-Connector-API-Version` 头，正文必须是 JSON。网页跨域发这样的请求要先过浏览器的预检，服务不回任何 CORS 放行头，网页就发不出来。Origin 是 `http` 或 `https` 的请求一律拒绝。这是 Zotero 自己的做法。
+- 上面几条挡不住别的浏览器扩展和本机程序。本机程序本来就能直接写项目文件夹，不在防的范围里。别的扩展要不要防未定：倾向先不做配对，等 Safari 实测了扩展请求带的来源信息再定。Firefox 的扩展来源每次安装都不同，写不成白名单。
+- 版本头和会话号只用来挡网页、关联同一次保存的请求，不当作身份。
+- 只允许服务端列出的目标，写入时重新检查目录和符号链接。网页传来的路径、文件名和网址都不能触发本机文件读取或任意下载。
+
+## 1. 先用命令行接收一篇论文
+
+先在一个空项目里，从 [arXiv 1706.03762](https://arxiv.org/abs/1706.03762) 的摘要页保存书目，用未修改的官方扩展。
+
+- [ ] 在 `crates/library/src/ingest/` 增加网页题录入口，复用[字段清洗](../../crates/library/src/net/lookup/item.rs)和 [BibTeX 转换](../../crates/library/src/net/lookup/export.rs)。网页题录由兰亭起键，避免沿用导入 `.bib` 时保留原键的策略。出版方的关键词进 `ref.bib`，用户标签进 `metadata.toml`。
+- [ ] 在 `crates/connector/src/` 分开实现 HTTP 收发和会话管理。在 `apps/cli/src/cmd/library.rs` 注册拟新增的 `lib connector`，支持现有的项目选择、`--dry-run` 和 `--json` 约定。试运行只报告拟写入的内容。
+- [ ] 按“挡住谁”一节检查每个请求。
+- [ ] 官方扩展会发而兰亭不做的请求（`delaySync`、`saveSnapshot`、`saveSingleFile` 等）明确回“不支持”，浮窗上能看出原因，不留一个转个不停的进度。
+
+第一步用到的请求都在 `/connector/` 下。后续能力做完一项再启用一项。
+
+| 请求 | 约定 |
+|---|---|
+| `POST ping` | 核对协议版本和服务身份，返回实际支持的偏好。关闭 `automaticSnapshots` 和 `reportActiveURL`，第二步才开 `downloadAssociatedFiles`。 |
+| `POST getSelectedCollection` | 返回当前项目、集合及写入权限。只给目标编号和显示名，目录由本机解析。 |
+| `POST saveItems` | 接收 `sessionID` 和 `items[]`。新条目落盘后才报成功。兰亭在响应中增加逐条结果，派生的扩展按 `item.id` 取得引用键和状态，供查重提示、复制引用键和后续上传使用。官方扩展会忽略多出来的字段。 |
+
+**验收。** 在临时项目里运行 `lanti lib connector --project .`，用官方扩展保存一次，再用 `lanti lib list --json`、`lanti lib show <引用键> --json` 和 `lanti lib check` 检查作者、年份、标识符和项目文件。
+同一篇再点一次只返回已有的引用键，不改已有文件。
+从普通网页请求集合或写入条目都应被拒绝。
+自动测试用录下来的请求过一遍服务端，不开浏览器，不联网。
+
+## 2. 接上 PDF 和桌面端
+
+- [ ] 在 `apps/desktop/src/library/` 接入同一服务。桌面端选中的可写项目和集合用于下一次保存，命令行使用指定项目。保存开始时固定目标，切换项目不能让后到的附件写进另一个项目。
+- [ ] 接收[扩展上传](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/itemSaver_background.js#L82-L108)的 `POST saveAttachment`。用 `sessionID` 和 `X-Metadata.parentItemID` 找到本次新建的条目。会话只在内存里保留，过期、父条目不明或条目身份变了就拒绝写入。
+- [ ] 浏览器取得 PDF 后传字节，兰亭流式接收，按规格限制到 512 MiB。检查实际内容，复用 `lib add --to` 的补附件逻辑，写入主 PDF 和 `lock.toml`。只记录可公开复用的来源网址，临时签名链接、Cookie 和凭据不进项目或日志。
+- [ ] 接收 `POST saveStandaloneAttachment`：用户停在一个 PDF 页面上（arXiv 的 PDF 页很常见）点保存。字节走现有的 `lib add` 流程：读 arXiv 的版本戳、识别、查题录、查重。
+- [ ] 首次只接收一个主 PDF，`hasAttachmentResolvers` 返回 `false`。
+- [ ] 在创建条目和写附件时分别处理重复请求。相同请求重试返回原结果，同一编号换了内容要报冲突。附件失败保留书目，重试只补附件，已有主 PDF 不覆盖。
+
+**验收。** 停掉命令行服务，桌面端打开另一个空项目。在浏览器里保存同一篇论文，确认桌面列表里出现一行，能打开 `<引用键>.pdf`，`lib check` 校验通过。
+在 arXiv 的 PDF 页上再保存一篇，确认题录和版本都对。
+再分别试一次下载中途断开、下载期间切换项目、服务器返回登录页，检查条目归属、重试结果和临时文件清理。
+
+## 3. 集合和标签
+
+上游的浮窗已经有集合树和标签输入，数据来自 `getSelectedCollection` 的 `targets` 和 `tags`，改动经 `updateSession` 发回。服务端实现这两处，官方扩展的浮窗不改就能用。
+
+- [ ] `getSelectedCollection` 给出当前项目里可写的集合树（编号、名字、层级、最近用过）和已有标签。
+- [ ] 实现 `POST updateSession`，接收 `sessionID`、`target`、`tags`。换集合时移动整个条目，引用键不变。串行处理同一会话的移动和附件写入，用户改的标签与网站关键词分开保存。
+- [ ] 已有条目不自动移动、不改标签、不追加附件。
+
+**验收。** 在官方扩展的浮窗里换集合、加标签，用 `lib show` 核对位置和标签。
+在 PDF 还没传完时移动条目，确认文件和锁文件都在新集合。
+
+## 4. 派生扩展
+
+到这一步才改扩展的代码。上游的文件每改一行，以后跟进都可能冲突，所以新东西尽量放在新文件里，改动越小越好。
+
+- [ ] 换成兰亭的名称、图标和端口，随包带上脚本、脚本目录和 schema，在空缓存、连不上脚本服务器的情况下验证。
+- [ ] 移除[连接失败时转存云端的分支](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/itemSaver.js#L93-L104)，停用 `delaySync` 和云端同步。目标服务身份不符、端口被占、权限被拒或兰亭未运行时，说明原因并允许重试，绝不改投其他库。
+- [ ] 隐藏没接通的操作（快照、笔记等）。
+- [ ] 浮窗的改动，倾向只做三件：
+  - 显示和复制引用键。
+  - 对已有条目显示“已在库中”，提供打开和复制引用键。遇到另一版 arXiv 论文时，按规格第 7.2 节让用户选择，未选择前保持原文件。
+  - 按设计规范使用亮暗两套颜色、靛蓝焦点环和状态文字。PDF 失败时明确显示“条目已保存，PDF 下载失败”，提供单独重试。
+- [ ] 展开、输入或键盘焦点在浮窗内时暂停自动关闭：先看上游已经做到哪一步，缺的再补。
+
+**验收。** 在没装 Zotero、没登录账号、连不上脚本服务器的 Firefox 和 Chrome 里完成单篇入库。
+只用键盘换集合、加标签、复制引用键、关闭浮窗，确认桌面端和剪贴板里的键一致。
+停掉服务再点一次，确认没有向 Zotero 云端发出保存请求。
+让 Zotero 与兰亭同时运行，确认两边各自只收到发给自己的保存请求。
+
+## 5. 批量选择
+
+- [ ] 改[多选窗口](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/itemSelector/itemSelector.js)，保留上游的选择回调。支持全选、取消和显示所选篇数。列表页有 DOI 或 arXiv 号时，可在当前项目批量查重，确认命中再标记“已在库中”。只有标题和链接时等抓取后再判断。
+- [ ] 只抓取用户勾选的文献。按规格第 7.2 节在目标项目内逐条查重，标题近似只作提示。逐条显示新增、已有、另一版和失败，重试只处理失败项。
+- [ ] 按父条目编号关联每个 PDF。批量调整集合和标签只作用于本次新建的条目。
+
+**验收。** 从检索结果中选三篇，一篇已在库中，一篇能取到 PDF，一篇只能取到题录。
+核对新增两条、旧条目未变、附件没有串到别的论文。取消选择时不写入任何文件。
+再让其中一条入库失败，确认重试只处理这一条。
+
+## 6. Safari，随 macOS 应用发布
+
+- [ ] 按 [Apple 的打包方式](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari)建立自己的 Safari Web Extension 目标。用兰亭的名称、图标和独立标识，在 [`bundle-macos.sh`](../../scripts/bundle-macos.sh) 签名主应用前放入已签名的 `.appex`。
+- [ ] 实测 Safari 的差别：访问 `127.0.0.1` 要用户单独授权；后台页的请求不带用户的 Cookie，上游为此另有取附件的办法；扩展请求带的来源信息。
+- [ ] 随包列出 Connector、Translate、schema 和各脚本的版本及许可。按 [Connector 许可证](https://github.com/zotero/zotero-connectors/blob/5.0.218/COPYING)保留声明、标明修改及日期、提供对应源码和构建脚本，遵守[商标政策](https://www.zotero.org/support/terms/trademark)。
+- [ ] 扩充随包脚本时连同依赖一起核对。每次跟进上游后，重新走一遍单篇、批量、权限拒绝和断线重试。自动检查沿用规格第 16 节的离线 CLI 关键路径，浏览器交互在实际应用里验收。
+
+**验收。** 用全新的 Safari 用户配置启用扩展，在未安装 Zotero、未登录账号、无法连接脚本服务器的情况下完成单篇和批量入库。
+再让 Zotero 与兰亭同时运行，确认两边各自只收到发给自己的保存请求。
+
+## 以后：机构代理
+
+优先级低，上面几步做完再说。
+
+扩展里记住的“代理”是学校图书馆那种改写网址的代理（EZproxy、OpenAthens），存的是两样东西：
+
+- 一条改写规则：原网址的主机名怎样变成代理的主机名。
+- 经这个代理访问过的站点列表。之后再访问这些站点，扩展自动转到代理的网址。
+
+规则是扩展自己认出来的：Firefox 和 Chrome 里看响应头（`Server: EZproxy`），Safari 里看网址的样子。两样东西都存在扩展自己的设置里。
+登录状态不在其中：那是浏览器里代理域名下的 Cookie。
+
+所以命令行能拿到的只有规则，拿不到登录。
+兰亭不读浏览器的 Cookie：那是凭据，按规格凭据不进项目和日志，读别的应用的 Cookie 库也超出了一个文献管理器该要的权限。
+付费墙后面的 PDF，路只有一条：由浏览器下载后传给兰亭，也就是第 2 步。
+
+规则本身对命令行仍有两处用处，都不需要登录：
+
+- `lib add` 收到一个经代理的网址时，还原成原网址再识别，记进 `lock.toml` 的也是原网址。
+- `lib fetch` 被付费墙挡住时，给出经代理的网址，用户在浏览器里打开，由扩展把 PDF 补到这个条目上。
+
+未定的事：
+
+- 规则怎样到兰亭：派生的扩展保存时顺带发过来，还是在设置里手写。
+- 要不要让命令行请正在运行的扩展代为下载。这需要扩展一直连着本机服务，是一条反方向的通道，比上面两处复杂得多。
+- 上游的抓取结果里网址是否已经还原成原网址，要先核对。
