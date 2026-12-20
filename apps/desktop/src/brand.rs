@@ -18,13 +18,19 @@ pub const PROJECT_FILE: &str = "lanti.toml";
 /// touches them.
 pub const ENV_PREFIX: &str = "READER";
 
-/// Where About's links go.
+/// Where About's links go (the updater sends a copy that can't update itself to `WEBSITE`). An
+/// empty one has no link.
 pub const WEBSITE: &str = "https://anoma.ly/darkline";
 pub const SOURCE: &str = "https://github.com/anomalyco/darkline";
 
-/// Who makes it, as About's foot names it, and where its wordmark goes.
+/// Who makes it, as About's foot and the start screen name it, and where its wordmark goes:
+/// empty `MAKER` shows no maker at all, empty `MAKER_URL` doesn't link it.
 pub const MAKER: &str = "Anomaly";
 pub const MAKER_URL: &str = "https://anoma.ly";
+/// The maker's wordmark: SVG, white paths on a 1639 × 719 view, which About and the start screen
+/// draw in the text colour (a drawing of other proportions needs their `MAKER_ASPECT`s). Empty:
+/// About names `MAKER` in words, and the start screen shows nothing.
+pub const MAKER_WORDMARK: &str = include_str!("../assets/about/anomaly-wordmark.svg");
 
 pub fn env_var(suffix: &str) -> String {
     format!("{ENV_PREFIX}_{suffix}")

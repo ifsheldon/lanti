@@ -59,7 +59,8 @@ pub fn view(s: &App, k: &Kit, top: Option<El>) -> El {
     };
     let stroke_w = STROKE_W.min(w - 2.0 * SIDE);
     let stroke_h = stroke_w * STROKE_ASPECT;
-    let maker = !split && h >= MAKER_MIN_H && w >= 2.0 * MAKER_W + 2.0 * SIDE;
+    // Only a maker with a wordmark (brand.rs) has one here.
+    let maker = !brand::MAKER.is_empty() && !brand::MAKER_WORDMARK.is_empty() && !split && h >= MAKER_MIN_H && w >= 2.0 * MAKER_W + 2.0 * SIDE;
     let foot = if maker { MAKER_FOOT + MAKER_W * MAKER_ASPECT + MAKER_FOOT } else { 0.0 };
     // The stroke only where it has its room over the rest, which never moves for it.
     let shown = !split && stroke_w >= 160.0 && h - foot >= content_h(s, k, w) + stroke_h + STROKE_GAP + 2.0 * SIDE;
@@ -118,9 +119,11 @@ fn stroke(k: &Kit, dark: bool, w: f32) -> El {
 /// The maker's wordmark, as About's foot has it: dimmed until the pointer's on it; it links to the maker.
 fn wordmark(s: &App, k: &Kit, dark: bool) -> El {
     let alpha = if s.start.maker_hover { 0.5 } else if dark { 0.2 } else { 0.26 };
-    el().key("maker")
-        .size(MAKER_W, (MAKER_W * MAKER_ASPECT).ceil())
-        .role("link")
+    let mark = el().key("maker").size(MAKER_W, (MAKER_W * MAKER_ASPECT).ceil()).child(icon(crate::about::wordmark(), MAKER_W).color(k.c.text_base.alpha(alpha)).absolute(0.0, 0.0).a11y_hidden());
+    if brand::MAKER_URL.is_empty() {
+        return mark.role("img").label(brand::MAKER);
+    }
+    mark.role("link")
         .label(brand::MAKER)
         .cursor(Cursor::Pointer)
         .focusable(true)
@@ -130,7 +133,6 @@ fn wordmark(s: &App, k: &Kit, dark: bool) -> El {
         .on_press(|_: &mut App, tx: &mut Tx| {
             let _ = tx.open_url(brand::MAKER_URL);
         })
-        .child(icon(crate::about::wordmark(), MAKER_W).color(k.c.text_base.alpha(alpha)).absolute(0.0, 0.0).a11y_hidden())
 }
 
 // ---- No recent files ----

@@ -103,6 +103,12 @@ fn app() -> String {
     crate::brand::NAME.to_lowercase()
 }
 
+/// Where a copy that can't update itself downloads the new version: the website, else (brand.rs
+/// has none) the source's page.
+fn website() -> String {
+    if crate::brand::WEBSITE.is_empty() { crate::brand::SOURCE } else { crate::brand::WEBSITE }.into()
+}
+
 /// How this install receives updates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Method {
@@ -500,10 +506,10 @@ fn check(shared: &Shared, cache: &mut transport::ManifestCache, staged: Option<&
             }
             Ok(phase)
         }
-        Plan::Website { version, why } => Ok(Phase::Available(Available::Download { version, url: crate::brand::WEBSITE.into(), why })),
+        Plan::Website { version, why } => Ok(Phase::Available(Available::Download { version, url: website(), why })),
         Plan::Link { version, why } => {
             let link = platform::download_target().and_then(|name| protocol::parse_manifest(&manifest)?.release.target(name).and_then(|t| protocol::resolve_url(&url, &t.url)));
-            let link = link.unwrap_or_else(|| crate::brand::WEBSITE.into());
+            let link = link.unwrap_or_else(website);
             tracing::info!(?why, %link, "this install can't update itself: Update now opens the download");
             Ok(Phase::Available(Available::Download { version, url: link, why }))
         }

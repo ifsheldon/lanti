@@ -23,8 +23,6 @@ pub struct About {
 }
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-/// Anomaly's wordmark (its press kit's), drawn as vector paths in the text colour.
-const WORDMARK: &str = include_str!("../assets/about/anomaly-wordmark.svg");
 /// build.rs: name, version and licence of every third-party crate in this build, a crate a line.
 const CRATES: &str = include_str!(concat!(env!("OUT_DIR"), "/acknowledgements.tsv"));
 /// The app icon at 512 px (`assets/icon`), glossy: sharp at 112 points on a 2× screen. The
@@ -143,23 +141,25 @@ pub(crate) fn mark(size: f32) -> El {
 pub(crate) fn wordmark() -> &'static Icon {
     static ICON: OnceLock<Icon> = OnceLock::new();
     ICON.get_or_init(|| {
-        let inner = WORDMARK.split_once('>').map_or("", |(_, rest)| rest).rsplit_once("</svg>").map_or("", |(body, _)| body);
+        let inner = brand::MAKER_WORDMARK.split_once('>').map_or("", |(_, rest)| rest).rsplit_once("</svg>").map_or("", |(body, _)| body);
         Icon { name: "anomaly-wordmark", view: 1639.0, body: Box::leak(inner.replace("fill=\"white\"", "fill=\"currentColor\"").into_boxed_str()) }
     })
 }
 
-/// The maker's wordmark, `w` wide, in `color`; it links to the maker.
-fn maker(w: f32, color: Color) -> El {
-    el().key("maker")
-        .size(w, (w * 719.0 / 1639.0).ceil())
-        .role("link")
-        .label(brand::MAKER)
-        .cursor(Cursor::Pointer)
-        .focusable(true)
-        .on_press(|_: &mut App, tx: &mut Tx| {
-            let _ = tx.open_url(brand::MAKER_URL);
-        })
-        .child(rune::icon(wordmark(), w).color(color).absolute(0.0, 0.0).a11y_hidden())
+/// The maker's wordmark, `w` wide, in `color` (its name in words when it has none); it links to
+/// the maker when there's a link.
+fn maker(k: &Kit, w: f32, color: Color) -> El {
+    let e = if brand::MAKER_WORDMARK.is_empty() {
+        el().key("maker").child(text(brand::MAKER).font(k.ty.small_medium).color(color))
+    } else {
+        el().key("maker").size(w, (w * 719.0 / 1639.0).ceil()).role("img").label(brand::MAKER).child(rune::icon(wordmark(), w).color(color).absolute(0.0, 0.0).a11y_hidden())
+    };
+    if brand::MAKER_URL.is_empty() {
+        return e;
+    }
+    e.role("link").label(brand::MAKER).cursor(Cursor::Pointer).focusable(true).on_press(|_: &mut App, tx: &mut Tx| {
+        let _ = tx.open_url(brand::MAKER_URL);
+    })
 }
 
 pub(crate) fn display(k: &Kit, size: f32) -> TextStyle {
@@ -188,20 +188,21 @@ fn show_credits(s: &mut App) {
     s.about.credits = true;
 }
 
-/// Website · Source · Licence · Acknowledgements, wrapping in a long language, each after the
-/// first keeping its dot.
+/// Website · Source · Licence · Acknowledgements (Website and Source when brand.rs has them),
+/// wrapping in a long language, each after the first keeping its dot.
 fn links(k: &Kit) -> El {
     let credits = |s: &mut App, _: &mut Tx| show_credits(s);
-    let all = [
+    let website = (!brand::WEBSITE.is_empty()).then(|| {
         link(k, "website", t::about_website(), true, |_, tx| {
             let _ = tx.open_url(brand::WEBSITE);
-        }),
+        })
+    });
+    let source = (!brand::SOURCE.is_empty()).then(|| {
         link(k, "source", t::about_source(), true, |_, tx| {
             let _ = tx.open_url(brand::SOURCE);
-        }),
-        link(k, "licence", t::about_licence(), false, credits),
-        link(k, "acknowledgements", t::about_acknowledgements(), false, credits),
-    ];
+        })
+    });
+    let all = website.into_iter().chain(source).chain([link(k, "licence", t::about_licence(), false, credits), link(k, "acknowledgements", t::about_acknowledgements(), false, credits)]);
     let dot = || text("·").font(k.ty.small).color(k.c.text_faint);
     // With the links' padding, 8 points from each word to a dot.
     row().max_w(SIZE.0 - 32.0).flex_wrap().justify_center().gap(4.0).children(all.into_iter().enumerate().map(|(i, l)| if i == 0 { l } else { row().gap(4.0).center_y().child(dot()).child(l) }))
@@ -268,21 +269,23 @@ fn sources(k: &Kit) -> El {
     col().items_center().children((!CRATES.is_empty()).then(|| built_on(k).mb(14.0))).child(links(k))
 }
 
-/// The maker's wordmark, on its own.
-fn foot(k: &Kit) -> El {
-    row().h(64.0).center_y().child(maker(104.0, k.c.text_strong))
+/// The maker's wordmark, on its own; none without a maker (brand.rs).
+fn foot(k: &Kit) -> Option<El> {
+    (!brand::MAKER.is_empty()).then(|| row().h(64.0).center_y().child(maker(k, 104.0, k.c.text_strong)))
 }
 
 fn front(s: &App, k: &Kit) -> El {
+    let foot = foot(k);
     col()
         .size(SIZE.0, SIZE.1)
         .items_center()
         .pt(40.0)
+        // Without a foot, the links keep the card's top margin under them.
+        .pb(if foot.is_some() { 0.0 } else { 40.0 })
         .child(head(s, k, 112.0))
         .child(el().grow(1.0))
         .child(sources(k))
-        .child(el().w_full().h(1.0).fill(k.c.border_muted).mt(20.0))
-        .child(foot(k))
+        .children(foot.into_iter().flat_map(|f| [el().w_full().h(1.0).fill(k.c.border_muted).mt(20.0), f]))
 }
 
 /// Settings' About page: the card's front, unboxed and centred in the page's column, as Rune's
@@ -296,7 +299,7 @@ pub(crate) fn page(s: &App, k: &Kit) -> El {
         .gap(36.0)
         .child(head(s, k, 112.0))
         .child(sources(k))
-        .child(col().items_center().child(el().w(SIZE.0 - 32.0).h(1.0).fill(k.c.border_muted)).child(foot(k)))
+        .children(foot(k).map(|f| col().items_center().child(el().w(SIZE.0 - 32.0).h(1.0).fill(k.c.border_muted)).child(f)))
 }
 
 /// The licence and the crates it's built with, all of them listed.
