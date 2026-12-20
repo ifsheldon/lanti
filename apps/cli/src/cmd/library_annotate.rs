@@ -252,27 +252,39 @@ pub struct LibAnnotationsDoc {
     file: String,
     path: String,
     annotation_file: String,
+    /// Why the annotation file's are left out: it doesn't read, or is a newer version's. The
+    /// PDF's own are still listed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    annotation_error: Option<String>,
     count: usize,
     /// By page; on a page the library's first, each source in its own order.
     annotations: Vec<ListedAnnotation>,
 }
 
-/// `annotations` on a library attachment (`@KEY`, or its path): `None` for any other input, which
-/// `annotations` lists as before.
-pub fn annotations(a: &crate::cmd::inspect::AnnotationsArgs, g: &Global) -> Option<Result<(), Fail>> {
-    let [arg] = a.common.files.as_slice() else { return None };
-    if library_ref::parse(arg).is_none() && library_ref::attachment_of(Path::new(arg)).is_none() {
+/// `annotations` on one input that is a library attachment (`@KEY`, or its path, as each input
+/// is resolved): `None` for any other, which `annotations` lists as before. Each of several inputs
+/// is looked at on its own, so `annotations @a @b plain.pdf` lists both items' files.
+pub fn annotations(input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g: &Global) -> Option<Result<(), Fail>> {
+    if input.name == "-" {
         return None;
     }
-    Some(list(arg, a, g))
+    let r = library_ref::item_ref(&input.name)?;
+    Some(r.and_then(|r| list(&r, input, a, g)))
 }
 
-fn list(arg: &str, a: &crate::cmd::inspect::AnnotationsArgs, g: &Global) -> Result<(), Fail> {
-    let r = item_ref(arg)?;
-    let input = Input::open(&r.path.to_string_lossy(), a.common.password.get()?)?;
-    let pages = a.common.pages(&input)?;
+fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g: &Global) -> Result<(), Fail> {
+    let pages = a.common.pages(input)?;
     let wanted: BTreeSet<usize> = pages.iter().copied().collect();
-    let file = annotate::read(&r.item.dir).map_err(fail)?;
+    // A file that doesn't read (or is a newer version's) is said, and the PDF's own are still
+    // listed (spec 6).
+    let (file, annotation_error) = match annotate::read(&r.item.dir) {
+        Ok(f) => (f, None),
+        Err(e) => {
+            let msg = crate::cmd::library_edit::unreadable_note(e);
+            note(&msg);
+            (reader_library::AnnotationFile::new(), Some(msg))
+        }
+    };
     let mut out: Vec<ListedAnnotation> = Vec::new();
     let s = |a: &Annotation, k: &str| a.get(k).and_then(Json::as_str).map(str::to_string);
     for x in file.annotations.iter().filter(|x| x.file() == Some(r.file.as_str())) {
@@ -309,7 +321,7 @@ fn list(arg: &str, a: &crate::cmd::inspect::AnnotationsArgs, g: &Global) -> Resu
                         })
                         .collect()
                 };
-                x.text = crate::cmd::inspect::text_under(&input, p, &areas);
+                x.text = crate::cmd::inspect::text_under(input, p, &areas);
             }
             if a.no_raw {
                 x.raw = serde_json::Value::Null;
@@ -336,6 +348,7 @@ fn list(arg: &str, a: &crate::cmd::inspect::AnnotationsArgs, g: &Global) -> Resu
         file: r.file.clone(),
         path: r.path.to_string_lossy().into_owned(),
         annotation_file: r.item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(),
+        annotation_error,
         count: out.len(),
         annotations: out,
     };
@@ -349,7 +362,7 @@ fn list(arg: &str, a: &crate::cmd::inspect::AnnotationsArgs, g: &Global) -> Resu
         let flag = if x.unlocated { " [unlocated]" } else { "" };
         line(format!("page {:<3} {:<7} {:<10} {}{who}{text}{comment}{flag}", x.page, x.source, x.kind, x.id.as_deref().unwrap_or("")))?;
     }
-    if doc.annotations.is_empty() {
+    if doc.annotations.is_empty() && doc.annotation_error.is_none() {
         note("no annotations");
     }
     Ok(())

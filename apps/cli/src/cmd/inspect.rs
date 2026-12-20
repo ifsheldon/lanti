@@ -189,11 +189,11 @@ pub struct AnnotationsDoc {
 }
 
 pub fn annotations(a: &AnnotationsArgs, g: &Global) -> Result<(), Fail> {
-    // A library attachment's: its annotation file's as well as its own (`reader.lib-annotations/1`).
-    if let Some(r) = crate::cmd::library_annotate::annotations(a, g) {
-        return r;
-    }
     a.common.each(g.json, |input| {
+        // A library attachment's: its annotation file's as well as its own (`reader.lib-annotations/1`).
+        if let Some(r) = crate::cmd::library_annotate::annotations(input, a, g) {
+            return r;
+        }
         let insp = input.inspector()?;
         let pages = a.common.pages(input)?;
         let per = crate::out::par_map(&pages, g.threads, |&p| -> Result<Vec<Annotation>, Fail> {

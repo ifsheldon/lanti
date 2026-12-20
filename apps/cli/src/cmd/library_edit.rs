@@ -325,16 +325,48 @@ pub fn sign(files: &EditFiles) -> Option<Result<(), Fail>> {
 
 // ---- render ----
 
+/// What `render` draws of a library attachment's annotation file.
+pub struct Drawn {
+    /// The document with them drawn; `None` when the file doesn't read (the PDF renders as it is).
+    pub doc: Option<Document>,
+    /// How many were drawn on each page.
+    per_page: Vec<usize>,
+    /// Why none were: the file doesn't read, or is a newer version's (spec 6: said, nothing drawn).
+    pub error: Option<String>,
+}
+
+impl Drawn {
+    /// How many were drawn on page `p` (0-based).
+    pub fn on(&self, p: usize) -> usize {
+        self.per_page.get(p).copied().unwrap_or(0)
+    }
+}
+
+/// Why an item's annotation file can't be used, as a note: what reads it says so and draws or
+/// lists nothing from it, and never writes it (spec 6).
+pub(crate) fn unreadable_note(e: reader_library::Error) -> String {
+    let file = e.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| ANNOTATION_FILE.to_string());
+    format!("{file} can't be used, so its annotations are left out: {} (`{BIN} lib check` lists the problems)", e.message)
+}
+
 /// A library attachment's document with its annotation file's annotations drawn on it, as the
 /// app shows them (the same layer of markup operations, `reader_library_pdf::markup::layer_ops`;
 /// unlocated ones left out), and how many each page got. `None` for any other input, and when
-/// the file has none to draw: the PDF renders as it is.
-pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<(Document, Vec<usize>)>, Fail> {
+/// the file has none to draw: the PDF renders as it is. A file that doesn't read is a note on
+/// stderr and `error`, and the PDF renders as it is.
+pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fail> {
     if input.name == "-" {
         return Ok(None);
     }
     let Some((dir, file)) = library_ref::attachment_of(std::path::Path::new(&input.name)) else { return Ok(None) };
-    let list = annotate::read(&dir).map_err(fail)?.annotations;
+    let list = match annotate::read(&dir) {
+        Ok(f) => f.annotations,
+        Err(e) => {
+            let msg = unreadable_note(e);
+            crate::out::note(&msg);
+            return Ok(Some(Drawn { doc: None, per_page: Vec::new(), error: Some(msg) }));
+        }
+    };
     if !list.iter().any(|a| a.file() == Some(file.as_str())) {
         return Ok(None);
     }
@@ -352,5 +384,5 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<(Document, 
     }
     let o = ed.overlay().map_err(Fail::from)?;
     let doc = input.doc()?.with_overlay(o).map_err(Fail::from)?;
-    Ok(Some((doc, per_page)))
+    Ok(Some(Drawn { doc: Some(doc), per_page, error: None }))
 }

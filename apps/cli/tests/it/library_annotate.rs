@@ -442,3 +442,37 @@ fn an_items_ocr_file_gives_its_scanned_pages_their_words() {
     assert!(String::from_utf8_lossy(&o.stdout).contains("scanned words"), "{o:?}");
     assert_eq!(json_in(&p, &root, &["search", "@k", "scanned"])["hit_count"], 1);
 }
+
+/// `annotations` with several items lists each one's annotation file; an annotation file that
+/// can't be used (here a newer version's) is said, its annotations neither listed nor drawn, and
+/// the PDF's own still listed and the page still rendered (spec 6). Nothing is written.
+#[test]
+fn several_items_are_each_listed_and_an_unusable_annotation_file_is_said() {
+    let (p, root, dir) = item("unusable");
+    json_in(&p, &root, &["annotate", "@k", "--quote", "brown fox"]);
+    let docs = |args: &[&str]| -> Vec<Value> {
+        let o = run_in(&p, &root, &[args, &["--json"]].concat());
+        assert!(o.status.success(), "{args:?} failed: {}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8(o.stdout).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+    };
+    let sources = |v: &Value| v["annotations"].as_array().unwrap().iter().map(|a| a["source"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let both = docs(&["annotations", "@k", "refs/k/k.pdf"]);
+    assert_eq!(both.len(), 2);
+    for v in &both {
+        assert_eq!(sources(v), ["library", "pdf"], "{v}");
+    }
+
+    let text = std::fs::read_to_string(dir.join("annotation.jsonc")).unwrap().replace("\"version\": 1", "\"version\": 99");
+    std::fs::write(dir.join("annotation.jsonc"), &text).unwrap();
+    let files = snapshot(&p);
+    let v = &docs(&["annotations", "@k"])[0];
+    assert_eq!(sources(v), ["pdf"], "{v}");
+    assert!(v["annotation_error"].as_str().unwrap().contains("newer"), "{v}");
+    let out = p.parent().unwrap().join("unusable.png");
+    let r = &docs(&["render", "@k", "--pages", "1", "-o", out.to_str().unwrap()])[0];
+    assert_eq!(r["outputs"][0]["library_annotations"], 0, "{r}");
+    assert!(r["outputs"][0]["library_annotations_error"].is_string(), "{r}");
+    assert!(out.is_file());
+    std::fs::remove_file(&out).unwrap();
+    assert_eq!(snapshot(&p), files);
+}
