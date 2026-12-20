@@ -26,14 +26,20 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Reads from a PDF what ingest needs: what the recogniser is sent, and arXiv's stamp.
-pub trait PdfReader {
-    fn recognizer_input(&self, path: &Path, file_name: &str) -> std::result::Result<RecognizerInput, String>;
-
+/// What ingest reads from a PDF before it asks the network.
+#[derive(Clone, Debug)]
+pub enum FirstLook {
     /// Which arXiv paper, in which version, the file says it is (the stamp up page 1's margin).
-    fn arxiv_stamp(&self, _path: &Path) -> Option<ids::ArxivStamp> {
-        None
-    }
+    Stamp(ids::ArxivStamp),
+    /// No stamp: what the recogniser is sent.
+    Input(RecognizerInput),
+}
+
+/// Reads from a PDF what ingest needs.
+pub trait PdfReader {
+    /// Open the file once and look for arXiv's stamp on page 1; without one, go on to the
+    /// recogniser's input (page 1 read once for both). `Err` when the file doesn't read.
+    fn first_look(&self, path: &Path, file_name: &str) -> std::result::Result<FirstLook, String>;
 }
 
 /// The services ingest works through.
@@ -371,6 +377,17 @@ fn parse_resolved(bibtex: &str) -> std::result::Result<Entry, NetError> {
     f.entries.into_iter().next().ok_or_else(|| NetError::new(NetErrorKind::Rejected, "the resolver gave no BibTeX entry"))
 }
 
+/// As Zotero does: the recogniser's abstract and language fill what the source lacked.
+fn fill_from_recognized(e: &mut Entry, r: &Recognized) {
+    for (field, v) in [("abstract", &r.abstract_), ("language", &r.language)] {
+        if e.get(field).is_none()
+            && let Some(v) = v
+        {
+            e.set(field, crate::net::latex_text(v));
+        }
+    }
+}
+
 /// Write the identifiers into an entry that lacks them (an item left to be completed keeps
 /// what was found, so it can be completed later).
 fn add_id_fields(e: &mut Entry, list: &[Identifier]) {
@@ -388,6 +405,30 @@ fn add_id_fields(e: &mut Entry, list: &[Identifier]) {
 }
 
 impl Ingest<'_> {
+    /// Read a PDF before the network: its stamp, or what the recogniser is sent. `Err` is why
+    /// it can't be recognised: `unreadable`, or `no_text` (no text layer: Zotero sends nothing
+    /// for such a PDF, there is nothing to recognise).
+    fn look(&self, path: &Path, file_name: &str) -> std::result::Result<FirstLook, Incomplete> {
+        match self.services.pdf.first_look(path, file_name) {
+            Err(e) => Err(Incomplete { reason: "unreadable", message: format!("the PDF's text can't be read: {e}") }),
+            Ok(FirstLook::Input(input)) if input.pages.iter().all(|p| p.lines.iter().all(|l| l.is_empty())) => Err(Incomplete { reason: "no_text", message: "the first pages have no text (a scan without OCR?)".into() }),
+            Ok(l) => Ok(l),
+        }
+    }
+
+    /// The first of `list` a source knows: its entry, the BibTeX as it came, and which it was;
+    /// else the last error (`None` for an empty list).
+    fn resolve_first(&self, list: &[Identifier]) -> std::result::Result<(Entry, String, Identifier), Option<NetError>> {
+        let mut last = None;
+        for id in list {
+            match self.services.resolver.resolve(id).and_then(|res| parse_resolved(&res.bibtex).map(|e| (e, res.bibtex))) {
+                Ok((e, raw)) => return Ok((e, raw, id.clone())),
+                Err(e) => last = Some(e),
+            }
+        }
+        Err(last)
+    }
+
     /// Add one input.
     pub fn add(&mut self, req: &Request, opts: &AddOptions) -> std::result::Result<Added, AddError> {
         if let Some(key) = &opts.to {
@@ -504,7 +545,14 @@ impl Ingest<'_> {
         let mut new = NewItem { entry: Entry::new("misc", "new"), pdf: None, download: None, file_name: Some(file_name.clone()), keep_key: false, incomplete: None, fetched: None, resolved: None, recognized: None, possible: Vec::new() };
         let incomplete = |reason: &'static str, message: String| Some(Incomplete { reason, message });
         let offline_or = |e: &NetError, other: &'static str| if matches!(e.kind, NetErrorKind::Network | NetErrorKind::Unavailable) { "offline" } else { other };
-        if let Some(stamp) = self.services.pdf.arxiv_stamp(&pdf.path) {
+        let look = match self.look(&pdf.path, &file_name) {
+            Ok(l) => Some(l),
+            Err(why) => {
+                new.incomplete = Some(why);
+                None
+            }
+        };
+        if let Some(FirstLook::Stamp(stamp)) = look {
             let id = Identifier::Arxiv(stamp.versioned());
             if pdf.url.is_none() {
                 pdf.url = Some(ids::arxiv_pdf_url(id.value()));
@@ -514,14 +562,15 @@ impl Ingest<'_> {
                 return self.add_version(&key, &dir, Some(pdf), None, &stamped, opts);
             }
             self.duplicate_by_ids(&stamped, opts)?;
-            match self.services.resolver.resolve(&id).and_then(|res| parse_resolved(&res.bibtex).map(|e| (e, res.bibtex))) {
-                Ok((e, raw)) => {
+            match self.resolve_first(std::slice::from_ref(&id)) {
+                Ok((e, raw, id)) => {
                     new.entry = e;
                     new.fetched = Some(raw);
                     new.resolved = Some(id);
                 }
                 Err(e) => {
                     add_id_fields(&mut new.entry, std::slice::from_ref(&id));
+                    let e = e.unwrap_or_else(|| NetError::new(NetErrorKind::NotFound, "no source knows it"));
                     new.incomplete = incomplete(offline_or(&e, "unresolved"), format!("arxiv {} couldn't be resolved: {e}", id.value()));
                 }
             }
@@ -533,48 +582,31 @@ impl Ingest<'_> {
             new.pdf = Some(pdf);
             return self.create(new, parent, opts);
         }
-        match self.services.pdf.recognizer_input(&pdf.path, &file_name) {
-            Err(e) => new.incomplete = incomplete("unreadable", format!("the PDF's text can't be read: {e}")),
-            // Zotero sends nothing for a PDF without text: there is nothing to recognise.
-            Ok(input) if input.pages.iter().all(|p| p.lines.iter().all(|l| l.is_empty())) => new.incomplete = incomplete("no_text", "the first pages have no text (a scan without OCR?)".into()),
-            Ok(input) => match self.services.recognizer.recognize(&input) {
+        if let Some(FirstLook::Input(input)) = look {
+            match self.services.recognizer.recognize(&input) {
                 Err(e) => new.incomplete = incomplete(offline_or(&e, "unrecognized"), format!("recognition failed: {e}")),
                 Ok(None) => new.incomplete = incomplete("unrecognized", "the recogniser didn't recognise it".into()),
                 Ok(Some(r)) => {
                     let list = r.identifiers();
                     self.duplicate_by_ids(&ids_of(&list), opts)?;
-                    let mut last_err = None;
-                    for id in &list {
-                        match self.services.resolver.resolve(id).and_then(|res| parse_resolved(&res.bibtex).map(|e| (e, res.bibtex))) {
-                            Ok((e, raw)) => {
-                                new.entry = e;
-                                new.fetched = Some(raw);
-                                new.resolved = Some(id.clone());
-                                break;
-                            }
-                            Err(e) => last_err = Some(e),
+                    match self.resolve_first(&list) {
+                        Ok((mut e, raw, id)) => {
+                            fill_from_recognized(&mut e, &r);
+                            new.entry = e;
+                            new.fetched = Some(raw);
+                            new.resolved = Some(id);
                         }
-                    }
-                    if new.resolved.is_some() {
-                        // As Zotero does: the recogniser's abstract and language fill what the
-                        // source lacked.
-                        for (field, v) in [("abstract", &r.abstract_), ("language", &r.language)] {
-                            if new.entry.get(field).is_none()
-                                && let Some(v) = v
-                            {
-                                new.entry.set(field, crate::net::latex_text(v));
+                        Err(last_err) => {
+                            new.entry = r.to_entry();
+                            add_id_fields(&mut new.entry, &list);
+                            if let Some(e) = last_err {
+                                new.incomplete = incomplete(offline_or(&e, "unresolved"), format!("{} couldn't be resolved: {e}", list.iter().map(|i| format!("{} {}", i.kind(), i.value())).collect::<Vec<_>>().join(", ")));
                             }
-                        }
-                    } else {
-                        new.entry = r.to_entry();
-                        add_id_fields(&mut new.entry, &list);
-                        if let Some(e) = last_err {
-                            new.incomplete = incomplete(offline_or(&e, "unresolved"), format!("{} couldn't be resolved: {e}", list.iter().map(|i| format!("{} {}", i.kind(), i.value())).collect::<Vec<_>>().join(", ")));
                         }
                     }
                     new.recognized = Some(r);
                 }
-            },
+            }
         }
         // The entry's own identifiers (and those recognised): checked again now they're known.
         let ids = merge_ids(ids::of_entry(&new.entry), &new.recognized.as_ref().map(|r| ids_of(&r.identifiers())).unwrap_or_default());

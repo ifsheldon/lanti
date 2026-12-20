@@ -5,7 +5,7 @@
 //! the new data would give is reported, for the caller to offer as a rename.
 
 use super::dup;
-use super::{AddError, Ingest, add_id_fields, ids_of, merge_ids, net_failed, parse_resolved};
+use super::{AddError, FirstLook, Ingest, add_id_fields, fill_from_recognized, ids_of, merge_ids, net_failed};
 use crate::bibtex::Entry;
 use crate::ids::{self, Identifier};
 use crate::item::{self, Item};
@@ -68,50 +68,29 @@ impl Ingest<'_> {
                 return Err(Error::new("unrecognized", format!("{key} has no identifier in its ref.bib and no PDF to recognise")).at(&dir).into());
             };
             // An arXiv PDF names itself in its stamp, as at ingest: then the recogniser isn't asked.
-            if let Some(stamp) = self.services.pdf.arxiv_stamp(&dir.join(&name)) {
-                list = vec![Identifier::Arxiv(stamp.versioned())];
-            } else {
-                let input = self.services.pdf.recognizer_input(&dir.join(&name), &name).map_err(|e| Error::new("unreadable", format!("the PDF's text can't be read: {e}")).at(dir.join(&name)))?;
-                if input.pages.iter().all(|p| p.lines.iter().all(|l| l.is_empty())) {
-                    return Err(Error::new("no_text", "the first pages have no text (a scan without OCR?)").at(dir.join(&name)).into());
+            match self.look(&dir.join(&name), &name).map_err(|why| Error::new(why.reason, why.message).at(dir.join(&name)))? {
+                FirstLook::Stamp(stamp) => list = vec![Identifier::Arxiv(stamp.versioned())],
+                FirstLook::Input(input) => {
+                    let r = self.services.recognizer.recognize(&input).map_err(net_failed)?.ok_or_else(|| Error::new("unrecognized", "the recogniser didn't recognise it"))?;
+                    list = r.identifiers();
+                    recognized = Some(r);
                 }
-                let r = self.services.recognizer.recognize(&input).map_err(net_failed)?.ok_or_else(|| Error::new("unrecognized", "the recogniser didn't recognise it"))?;
-                list = r.identifiers();
-                recognized = Some(r);
             }
         }
-        let mut found: Option<(Entry, String, Identifier)> = None;
-        let mut last_err: Option<NetError> = None;
-        for id in &list {
-            match self.services.resolver.resolve(id).and_then(|res| parse_resolved(&res.bibtex).map(|e| (e, res.bibtex))) {
-                Ok((e, raw)) => {
-                    found = Some((e, raw, id.clone()));
-                    break;
-                }
-                Err(e) => last_err = Some(e),
-            }
-        }
-        let (mut entry, fetched, resolved) = match found {
-            Some((mut e, raw, id)) => {
-                // As ingest does: the recogniser's abstract and language fill what the source lacked.
+        let (mut entry, fetched, resolved) = match self.resolve_first(&list) {
+            Ok((mut e, raw, id)) => {
                 if let Some(r) = &recognized {
-                    for (field, v) in [("abstract", &r.abstract_), ("language", &r.language)] {
-                        if e.get(field).is_none()
-                            && let Some(v) = v
-                        {
-                            e.set(field, crate::net::latex_text(v));
-                        }
-                    }
+                    fill_from_recognized(&mut e, r);
                 }
                 (e, Some(raw), Some(id))
             }
             // The recogniser gave a title and authors but no identifier: an entry of those, which
             // ingest doesn't count as incomplete either (spec 7.1).
-            None if list.is_empty() => match &recognized {
+            Err(_) if list.is_empty() => match &recognized {
                 Some(r) => (r.to_entry(), None, None),
                 None => return Err(Error::new("unrecognized", "nothing to look up").into()),
             },
-            None => return Err(net_failed(last_err.unwrap_or_else(|| NetError::new(NetErrorKind::NotFound, "no source knows it")))),
+            Err(last) => return Err(net_failed(last.unwrap_or_else(|| NetError::new(NetErrorKind::NotFound, "no source knows it")))),
         };
         if let Some(r) = &recognized
             && resolved.is_none()

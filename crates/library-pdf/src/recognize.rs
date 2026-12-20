@@ -10,13 +10,12 @@ use reader_core::Document;
 use reader_core::text::{TextChar, TextPage};
 use reader_library::net::{PageWords, RECOGNIZER_PAGES, RecognizerInput, Word};
 use std::collections::BTreeMap;
-use std::path::Path;
 
 const PUNCTUATION: &str = "?.,;!¡¿。、·(){}[]/$:";
 
-/// Read `path`. `file_name` is the name the recogniser is told (the original's, for a download).
-pub fn input(path: &Path, file_name: &str) -> Result<RecognizerInput, String> {
-    let doc = Document::open(path).map_err(|e| e.message)?;
+/// What the recogniser is sent from an open document. `file_name` is the name it is told (the
+/// original's, for a download).
+pub fn from_document(doc: &Document, file_name: &str) -> RecognizerInput {
     let info = doc.info();
     let mut metadata = BTreeMap::new();
     for (k, v) in [
@@ -41,7 +40,7 @@ pub fn input(path: &Path, file_name: &str) -> Result<RecognizerInput, String> {
             Err(_) => doc.page_size(p).map(|s| PageWords { width: s.w, height: s.h, lines: Vec::new() }).unwrap_or_default(),
         })
         .collect();
-    Ok(RecognizerInput { file_name: file_name.to_string(), metadata, total_pages, pages })
+    RecognizerInput { file_name: file_name.to_string(), metadata, total_pages, pages }
 }
 
 fn page_words(tp: &TextPage) -> PageWords {
