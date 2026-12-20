@@ -9,7 +9,7 @@
 
 use super::Lookup;
 use lanti_ref_formats::item::{Item, clean_isbn, to_isbn13};
-use super::marc;
+use lanti_ref_formats::marc;
 use regex::Regex;
 use std::sync::OnceLock;
 

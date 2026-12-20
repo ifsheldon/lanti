@@ -8,9 +8,9 @@
 //! them), and the 5xx notes, call numbers, OCLC number's URL and medium, which BibTeX doesn't
 //! carry.
 
-use lanti_ref_formats::item::{Creator, Item, clean_author, first_ws_to_space, trim_internal};
-use super::xml;
+use crate::item::{Creator, Item, clean_author, first_ws_to_space, trim_internal};
 use regex::Regex;
+use roxmltree::Node;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -110,23 +110,44 @@ fn glue(a: Option<String>, b: Option<String>, delim: &str) -> Option<String> {
     }
 }
 
+/// Element children of `n` named `name`.
+fn children<'a, 'i>(n: Node<'a, 'i>, name: &'a str) -> impl Iterator<Item = Node<'a, 'i>> + 'a {
+    n.children().filter(move |c| c.is_element() && c.tag_name().name() == name)
+}
+
+/// `node.textContent`: all the text below it.
+fn text_content(n: Node) -> String {
+    n.descendants().filter(Node::is_text).filter_map(|d| d.text()).collect()
+}
+
+/// Parse a catalogue's XML: a DOCTYPE is allowed and ignored, as the translators' `DOMParser`
+/// allows it, but a document that declares an entity is refused. roxmltree expands internal
+/// entities in full, so one big entity referenced a few thousand times grows to gigabytes; no
+/// catalogue declares any.
+fn parse_xml(s: &str) -> Result<roxmltree::Document<'_>, String> {
+    if s.contains("<!ENTITY") {
+        return Err("the answer declares XML entities, which are refused".into());
+    }
+    roxmltree::Document::parse_with_options(s, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).map_err(|e| format!("the answer isn't XML: {e}"))
+}
+
 /// The records of a MARCXML document that have data fields; `Err` when it doesn't parse.
 pub fn parse(text: &str) -> Result<Vec<Record>, String> {
-    let doc = xml::parse(text)?;
+    let doc = parse_xml(text)?;
     let mut out = Vec::new();
     for r in doc.descendants().filter(|n| n.is_element() && n.tag_name().name() == "record" && n.tag_name().namespace() == Some("http://www.loc.gov/MARC21/slim")) {
-        let datafields: Vec<_> = xml::children(r, "datafield").collect();
+        let datafields: Vec<_> = children(r, "datafield").collect();
         if datafields.is_empty() {
             continue;
         }
-        let leader = xml::children(r, "leader").map(xml::text).collect::<Vec<_>>().join(", ");
+        let leader = children(r, "leader").map(text_content).collect::<Vec<_>>().join(", ");
         let mut fields = Vec::new();
         for f in datafields {
             let mut subs = Subfields::new();
-            for s in xml::children(f, "subfield") {
+            for s in children(f, "subfield") {
                 let code = s.attribute("code").unwrap_or_default().chars().next();
                 // Direct text only; the catalogues' non-sorting marks (C1 controls) removed.
-                let text: String = s.children().filter(roxmltree::Node::is_text).filter_map(|c| c.text()).collect::<Vec<_>>().join(", ");
+                let text: String = s.children().filter(Node::is_text).filter_map(|c| c.text()).collect::<Vec<_>>().join(", ");
                 let text: String = text.chars().filter(|c| !('\u{80}'..='\u{9f}').contains(c)).collect();
                 if text.is_empty() {
                     continue;

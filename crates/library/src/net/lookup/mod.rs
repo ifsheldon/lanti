@@ -19,7 +19,6 @@ mod crossref;
 mod datacite;
 mod doi;
 mod isbn;
-mod marc;
 mod xml;
 
 use super::{NetError, NetErrorKind, Resolved};

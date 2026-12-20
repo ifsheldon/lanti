@@ -1731,6 +1731,7 @@ name = "lanti-ref-formats"
 version = "0.1.0"
 dependencies = [
  "regex",
+ "roxmltree",
  "serde_json",
  "unicode-normalization",
 ]

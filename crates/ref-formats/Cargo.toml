@@ -13,6 +13,9 @@ regex = "1"
 unicode-normalization = "0.1"
 # CSL JSON.
 serde_json = "1"
+# MARCXML, read as a tree the way the translators walk it. MIT/Apache-2.0, pure Rust, no
+# dependencies, read-only; the version the library and usvg already bring into the workspace.
+roxmltree = "0.21"
 
 # Non-default lints for our own code (docs/lanti/rust.md says what each guards against and why
 # the popular ones left out are). `warn`, not `deny`: CI's clippy runs with `-D warnings`, and a

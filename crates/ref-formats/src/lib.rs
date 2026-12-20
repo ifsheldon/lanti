@@ -37,6 +37,7 @@ pub mod schema;
 pub mod tagged;
 mod utilities;
 mod wos;
+pub mod marc;
 
 pub use item::{Attachment, Creator, Item};
 use std::borrow::Cow;
