@@ -13,6 +13,8 @@
 //! Licensed under the GNU Affero General Public License, version 3 or later. Left out:
 //! K10plus's table-of-contents PDF attachment.
 
+mod poland;
+
 use super::Lookup;
 use lanti_ref_formats::item::{Item, clean_isbn, to_isbn13};
 use lanti_ref_formats::marc;
@@ -34,8 +36,13 @@ fn any(_: &str) -> bool {
 /// Zotero's ISBN search translators in the order it tries them (priority, then label):
 ///
 /// - 97 Library of Congress ISBN: every ISBN.
+/// - 98 National Library of Poland ISBN: Polish ISBNs (group 83).
 /// - 99 K10plus ISBN: every ISBN.
-const SOURCES: &[Source] = &[Source { accepts: any, search: loc }, Source { accepts: any, search: k10plus }];
+const SOURCES: &[Source] = &[
+    Source { accepts: any, search: loc },
+    Source { accepts: poland::accepts, search: poland::search },
+    Source { accepts: any, search: k10plus },
+];
 
 pub fn search(l: &mut Lookup, isbn: &str) -> Option<Item> {
     let Some(clean) = clean_isbn(isbn, false) else {
