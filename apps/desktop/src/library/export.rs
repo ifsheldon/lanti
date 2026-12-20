@@ -4,17 +4,21 @@
 //! citing it. The project is read again from disk on a thread (the table's rows may be in the
 //! order the watcher added them, and an agent may have changed a file since), then written
 //! atomically. A confirmation pill says how many entries went where; a failure, an error pill.
+//! Items whose `ref.bib` doesn't read are left out, as `lib bib` leaves them: then it's the error
+//! pill too (it stays until closed), with the count written, the first keys left out and, under
+//! Details, every one with why; the details pane shows an item's parse error when it's selected.
 
 use super::{Failed, notice};
 use crate::app::App;
 use reader_i18n::t;
-use lanti_library::{Project, fsio, scan};
+use lanti_library::{Project, fsio, item, scan};
 use rune::Tx;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
-/// The file written and its entry count, or why not.
-type Outcome = Result<(PathBuf, usize), String>;
+/// The file written, its entry count and the items left out (key, what's wrong where), or why
+/// not.
+type Outcome = Result<(PathBuf, usize, Vec<(String, String)>), String>;
 
 #[derive(Default)]
 pub struct Exporting {
@@ -44,8 +48,15 @@ fn write(s: &mut App, root: PathBuf, target: PathBuf) {
             let lib = scan::scan(&p);
             let (text, skipped) = lib.export_bib().map_err(|e| e.message)?;
             let n = lib.items.len() - skipped.len();
+            let left: Vec<(String, String)> = skipped
+                .iter()
+                .map(|i| {
+                    let why = i.errors.iter().find(|e| e.file == item::BIB_FILE).map_or("it doesn't read", |e| e.message.as_str());
+                    (i.key.clone(), format!("{}/{}: {why}", i.rel_dir(), item::BIB_FILE))
+                })
+                .collect();
             fsio::write_atomic(&target, text.as_bytes()).map_err(|e| e.message)?;
-            Ok((target, n))
+            Ok((target, n, left))
         })();
         if tx.send(r).is_ok() {
             super::wake();
@@ -63,9 +74,21 @@ pub fn poll(s: &mut App) -> bool {
     let Ok(r) = rx.try_recv() else { return false };
     s.library.exporting.rx = None;
     match r {
-        Ok((path, n)) => {
+        Ok((path, n, left)) => {
             let file = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-            notice::show(s, t::library_exported_bib(n as u64, &file), None);
+            let done = t::library_exported_bib(n as u64, &file);
+            if left.is_empty() {
+                notice::show(s, done, None);
+            } else {
+                // Not a plain success: it stays until closed, and names what's missing.
+                let shown: Vec<&str> = left.iter().take(2).map(|(k, _)| k.as_str()).collect();
+                let more = left.len() - shown.len();
+                let keys = if more == 0 { shown.join(", ") } else { t::library_keys_and_more(shown.join(", "), more) };
+                let title = format!("{done} {}", t::library_bib_left_out(left.len() as u64, keys));
+                let details = left.iter().map(|(_, why)| why.as_str()).collect::<Vec<_>>().join("\n");
+                tracing::warn!("exported the BibTeX without {}", left.len());
+                s.library.failed = Some(Failed { title, details: Some(details), shown: false });
+            }
         }
         Err(why) => {
             tracing::warn!("couldn't export the BibTeX: {why}");

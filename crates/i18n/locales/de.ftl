@@ -3243,5 +3243,10 @@ library-exported-bib = { $count ->
     [one] { $count } Eintrag nach { $file } exportiert.
    *[other] { $count } Einträge nach { $file } exportiert.
 }
+library-bib-left-out = { $count ->
+    [one] { $keys } ausgelassen: Die ref.bib lässt sich nicht lesen. Wähle den Eintrag aus, um den Grund zu sehen.
+   *[other] { $count } Einträge ausgelassen ({ $keys }): Ihre ref.bib-Dateien lassen sich nicht lesen. Wähle einen aus, um den Grund zu sehen.
+}
+library-keys-and-more = { $keys } und { $count } weitere
 library-couldnt-export-bib = BibTeX konnte nicht exportiert werden
 library-keep-key = Aktuellen Schlüssel behalten

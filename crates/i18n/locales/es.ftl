@@ -3247,5 +3247,10 @@ library-exported-bib = { $count ->
     [one] { $count } entrada exportada a { $file }.
    *[other] { $count } entradas exportadas a { $file }.
 }
+library-bib-left-out = { $count ->
+    [one] Se omitió { $keys }: no se puede leer su ref.bib. Selecciónalo para ver el motivo.
+   *[other] Se omitieron { $count } elementos ({ $keys }): no se pueden leer sus archivos ref.bib. Selecciona uno para ver el motivo.
+}
+library-keys-and-more = { $keys } y { $count } más
 library-couldnt-export-bib = No se pudo exportar el BibTeX
 library-keep-key = Mantener la clave actual

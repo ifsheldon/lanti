@@ -5082,6 +5082,13 @@ library-exported-bib = { $count ->
     [one] Exported { $count } entry to { $file }.
    *[other] Exported { $count } entries to { $file }.
 }
+# Library view: after “Exported N entries to FILE.” in a pill that stays until closed, when items were left out of the export: which (keys: the first one or two citation keys, or library-keys-and-more) and why. Details lists every one.
+library-bib-left-out = { $count ->
+    [one] Left out { $keys }: its ref.bib can’t be read. Select it to see why.
+   *[other] Left out { $count } items ({ $keys }): their ref.bib files can’t be read. Select one to see why.
+}
+# Library view: in library-bib-left-out, the first citation keys and how many more were left out.
+library-keys-and-more = { $keys } and { $count } more
 # Library view: error title when the .bib couldn't be written; why is under Details.
 library-couldnt-export-bib = Couldn’t export the BibTeX
 # Library view: tooltip of the × beside “Rename to …”: dismisses the offer and keeps the citation key.

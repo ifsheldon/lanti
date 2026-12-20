@@ -3009,5 +3009,7 @@ library-copied-bibtex = { $count ->
 library-selected-count = 항목 { $count }개 선택됨
 library-export-bib = BibTeX 내보내기…
 library-exported-bib = 항목 { $count }개를 { $file }(으)로 내보냈습니다.
+library-bib-left-out = 항목 { $count }개({ $keys })는 ref.bib를 읽을 수 없어 제외했습니다. 항목을 선택하면 이유를 볼 수 있습니다.
+library-keys-and-more = { $keys } 외 { $count }개
 library-couldnt-export-bib = BibTeX를 내보낼 수 없음
 library-keep-key = 현재 키 유지

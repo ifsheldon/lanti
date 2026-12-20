@@ -3577,5 +3577,10 @@ library-exported-bib = { $count ->
     [one] صُدّر مدخل واحد إلى { $file }.
    *[other] صُدّرت { $count } مدخلات إلى { $file }.
 }
+library-bib-left-out = { $count ->
+    [one] استُبعد { $keys }: تعذّرت قراءة ملف ref.bib الخاص به. حدّده لمعرفة السبب.
+   *[other] استُبعدت { $count } عناصر ({ $keys }): تعذّرت قراءة ملفات ref.bib الخاصة بها. حدّد أحدها لمعرفة السبب.
+}
+library-keys-and-more = { $keys } و{ $count } غيرها
 library-couldnt-export-bib = تعذّر تصدير BibTeX
 library-keep-key = الإبقاء على المفتاح الحالي

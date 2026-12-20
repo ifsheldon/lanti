@@ -2991,5 +2991,7 @@ library-copied-bibtex = { $count ->
 library-selected-count = 已选中 { $count } 个条目
 library-export-bib = 导出 BibTeX…
 library-exported-bib = 已将 { $count } 个条目导出到 { $file }。
+library-bib-left-out = 有 { $count } 个条目没有导出（{ $keys }）：它们的 ref.bib 读不了。选中条目可以看到原因。
+library-keys-and-more = { $keys } 及另外 { $count } 个
 library-couldnt-export-bib = 无法导出 BibTeX
 library-keep-key = 保留现在的引用键

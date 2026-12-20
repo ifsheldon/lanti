@@ -3217,5 +3217,10 @@ library-copied-bibtex = { $count ->
 library-selected-count = { $count } आइटम चुने गए
 library-export-bib = BibTeX एक्सपोर्ट करें…
 library-exported-bib = { $count } प्रविष्टियाँ { $file } में एक्सपोर्ट हुईं।
+library-bib-left-out = { $count ->
+    [one] { $keys } छोड़ दिया गया: इसकी ref.bib पढ़ी नहीं जा सकती। कारण देखने के लिए इसे चुनें।
+   *[other] { $count } आइटम छोड़ दिए गए ({ $keys }): इनकी ref.bib फ़ाइलें पढ़ी नहीं जा सकतीं। कारण देखने के लिए किसी एक को चुनें।
+}
+library-keys-and-more = { $keys } और { $count } अन्य
 library-couldnt-export-bib = BibTeX एक्सपोर्ट नहीं हो सका
 library-keep-key = मौजूदा कुंजी रखें

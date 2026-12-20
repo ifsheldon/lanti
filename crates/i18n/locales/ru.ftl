@@ -3431,5 +3431,11 @@ library-exported-bib = { $count ->
     [few] { $count } записи экспортированы в { $file }.
    *[other] { $count } записей экспортировано в { $file }.
 }
+library-bib-left-out = { $count ->
+    [one] Пропущена { $count } запись ({ $keys }): файл ref.bib не удаётся прочитать. Выберите запись, чтобы увидеть причину.
+    [few] Пропущены { $count } записи ({ $keys }): их файлы ref.bib не удаётся прочитать. Выберите любую, чтобы увидеть причину.
+   *[other] Пропущено { $count } записей ({ $keys }): их файлы ref.bib не удаётся прочитать. Выберите любую, чтобы увидеть причину.
+}
+library-keys-and-more = { $keys } и ещё { $count }
 library-couldnt-export-bib = Не удалось экспортировать BibTeX
 library-keep-key = Оставить текущий ключ

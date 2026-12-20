@@ -3018,5 +3018,7 @@ library-copied-bibtex = { $count ->
 library-selected-count = { $count } 件を選択中
 library-export-bib = BibTeX を書き出す…
 library-exported-bib = { $count } 件を { $file } に書き出しました。
+library-bib-left-out = { $count } 件（{ $keys }）は ref.bib を読み込めないため書き出していません。選択すると理由を確認できます。
+library-keys-and-more = { $keys } ほか { $count } 件
 library-couldnt-export-bib = BibTeX を書き出せませんでした
 library-keep-key = 今の引用キーのままにする

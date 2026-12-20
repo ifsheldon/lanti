@@ -3002,5 +3002,7 @@ library-copied-bibtex = BibTeX { $count } item disalin.
 library-selected-count = { $count } item dipilih
 library-export-bib = Ekspor BibTeX…
 library-exported-bib = { $count } entri diekspor ke { $file }.
+library-bib-left-out = { $count } item dilewati ({ $keys }): file ref.bib-nya tidak dapat dibaca. Pilih salah satu untuk melihat alasannya.
+library-keys-and-more = { $keys } dan { $count } lainnya
 library-couldnt-export-bib = Tidak dapat mengekspor BibTeX
 library-keep-key = Pertahankan kunci saat ini

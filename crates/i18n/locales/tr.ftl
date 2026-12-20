@@ -3194,5 +3194,10 @@ library-copied-bibtex = { $count } öğenin BibTeX’i kopyalandı.
 library-selected-count = { $count } öğe seçildi
 library-export-bib = BibTeX’i dışa aktar…
 library-exported-bib = { $count } kayıt { $file } dosyasına aktarıldı.
+library-bib-left-out = { $count ->
+    [one] { $keys } dışarıda bırakıldı: ref.bib dosyası okunamıyor. Nedenini görmek için öğeyi seçin.
+   *[other] { $count } öğe dışarıda bırakıldı ({ $keys }): ref.bib dosyaları okunamıyor. Nedenini görmek için birini seçin.
+}
+library-keys-and-more = { $keys } ve { $count } tane daha
 library-couldnt-export-bib = BibTeX dışa aktarılamadı
 library-keep-key = Mevcut anahtarı koru
