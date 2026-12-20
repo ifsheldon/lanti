@@ -33,7 +33,7 @@ pub struct Watch {
     /// What the watcher's thread gathered.
     changes: Arc<Mutex<Changes>>,
     /// A watcher being made on a thread (registering thousands of folders takes a while).
-    starting: Option<std::sync::mpsc::Receiver<Option<platform::Watcher>>>,
+    starting: Option<std::sync::mpsc::Receiver<Result<platform::Watcher, String>>>,
     /// The reference directories watched, for the project being shown.
     dirs: Vec<PathBuf>,
 }
@@ -90,7 +90,7 @@ pub fn start(s: &mut App) {
         if let Err(e) = &made {
             tracing::warn!("the library's folders can't be watched: {e}");
         }
-        let _ = tx.send(made.ok());
+        let _ = tx.send(made);
         super::wake();
     });
 }
@@ -109,8 +109,16 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
     if let Some(rx) = &w.starting
         && let Ok(made) = rx.try_recv()
     {
-        w.watcher = made;
         w.starting = None;
+        match made {
+            Ok(m) => w.watcher = Some(m),
+            // The table no longer follows the disk: said (DESIGN.md: an error never only in the
+            // log), with what to do.
+            #[cfg(not(target_arch = "wasm32"))]
+            Err(why) => s.library.failed = Some(super::Failed { title: reader_i18n::t::library_couldnt_watch().to_string(), details: Some(why), shown: false }),
+            #[cfg(target_arch = "wasm32")]
+            Err(_) => {}
+        }
     }
     let (paths, all, first) = {
         let mut c = w.changes.lock().unwrap_or_else(|e| e.into_inner());

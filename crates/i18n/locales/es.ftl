@@ -3210,6 +3210,8 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } elementos se trasladaron a la papelera.
 }
 library-couldnt-trash = No se pudo trasladar { $key } a la papelera
+library-couldnt-watch = No se pueden vigilar las carpetas de la biblioteca: los cambios hechos fuera de la app aparecerán al volver a abrir el proyecto
+library-couldnt-relocate = No se pudieron colocar las anotaciones de { $key } en el PDF nuevo
 library-rename-key = Renombrar clave de cita
 library-key-invalid = Una clave de cita usa letras, dígitos, _ - y ., y empieza por una letra o un dígito.
 library-key-taken = La biblioteca ya tiene un elemento { $key }.

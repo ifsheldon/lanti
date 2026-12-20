@@ -3206,6 +3206,8 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } Einträge wurden in den Papierkorb gelegt.
 }
 library-couldnt-trash = { $key } konnte nicht in den Papierkorb gelegt werden
+library-couldnt-watch = Die Ordner der Bibliothek können nicht überwacht werden: Änderungen außerhalb der App erscheinen, wenn du das Projekt erneut öffnest
+library-couldnt-relocate = Die Anmerkungen von { $key } konnten nicht ins neue PDF übernommen werden
 library-rename-key = Zitierschlüssel umbenennen
 library-key-invalid = Ein Zitierschlüssel besteht aus Buchstaben, Ziffern, _ - und . und beginnt mit einem Buchstaben oder einer Ziffer.
 library-key-taken = Die Bibliothek hat bereits einen Eintrag { $key }.

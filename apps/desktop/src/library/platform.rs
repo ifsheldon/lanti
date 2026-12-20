@@ -94,28 +94,25 @@ pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + '
 
 /// After a PDF was replaced by another version: the item's annotations on it found again in the
 /// new one and written back (`reader-library-pdf`'s relocate, as `lib relocate` does). What
-/// can't be found keeps its place and is marked unlocated by the library.
-pub fn relocate(dir: &Path, name: &str) {
+/// can't be found keeps its place and is marked unlocated by the library. `Err` says why the
+/// annotations couldn't be placed at all (the new PDF unreadable, the file not written).
+pub fn relocate(dir: &Path, name: &str) -> Result<(), String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let Ok(mut file) = reader_library::annotate::read(dir) else { return };
+        let Ok(mut file) = reader_library::annotate::read(dir) else { return Ok(()) };
         if !file.annotations.iter().any(|a| a.file() == Some(name)) {
-            return;
+            return Ok(());
         }
-        let doc = match reader_core::Document::open(dir.join(name)) {
-            Ok(d) => d,
-            Err(e) => return tracing::warn!("couldn't read {name} to find its annotations again: {}", e.message),
-        };
-        match reader_library_pdf::relocate::relocate(&doc, &mut file, name) {
-            Ok(rs) if rs.iter().any(|r| r.changed) => {
-                if let Err(e) = reader_library::item::write_annotations(dir, &file) {
-                    tracing::warn!("couldn't write {}'s annotations: {e}", dir.display());
-                }
-            }
-            Ok(_) => {}
-            Err(e) => tracing::warn!("couldn't find {name}'s annotations again: {e}"),
+        let doc = reader_core::Document::open(dir.join(name)).map_err(|e| format!("{name}: {}", e.message))?;
+        let rs = reader_library_pdf::relocate::relocate(&doc, &mut file, name).map_err(|e| format!("{name}: {e}"))?;
+        if rs.iter().any(|r| r.changed) {
+            reader_library::item::write_annotations(dir, &file).map_err(|e| e.to_string())?;
         }
+        Ok(())
     }
     #[cfg(target_arch = "wasm32")]
-    let _ = (dir, name);
+    {
+        let _ = (dir, name);
+        Ok(())
+    }
 }

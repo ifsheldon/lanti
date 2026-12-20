@@ -77,12 +77,15 @@ pub struct Queue {
     pub field: Option<(TextEdit, Option<String>)>,
 }
 
+/// A job finished: what came of it, and why its annotations couldn't follow a replaced PDF.
+type Done = (Job, Result<Added, AddError>, Option<String>);
+
 #[derive(Default)]
 struct Shared {
     jobs: VecDeque<Job>,
     /// The worker is running (it stops when the queue is empty).
     running: bool,
-    results: Vec<(Job, Result<Added, AddError>)>,
+    results: Vec<Done>,
 }
 
 impl Queue {
@@ -172,7 +175,7 @@ fn work(shared: Arc<Mutex<Shared>>) {
                 Ok(p) => Some((project.clone(), scan::scan(&p))),
                 Err(e) => {
                     let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
-                    sh.results.push((job, Err(AddError::Failed(e))));
+                    sh.results.push((job, Err(AddError::Failed(e)), None));
                     drop(sh);
                     super::wake();
                     continue;
@@ -185,12 +188,13 @@ fn work(shared: Arc<Mutex<Shared>>) {
         let r = ing.add(&job.req, &job.opts);
         // A replaced PDF may set the text elsewhere: the annotations follow it (spec 5), as
         // `lib add --new-version replace` does.
+        let mut moved = None;
         if let Ok(a) = &r
             && a.action == ingest::Action::Replaced
         {
-            platform::relocate(&a.dir, &format!("{}.pdf", a.key));
+            moved = platform::relocate(&a.dir, &format!("{}.pdf", a.key)).err();
         }
-        shared.lock().unwrap_or_else(|e| e.into_inner()).results.push((job, r));
+        shared.lock().unwrap_or_else(|e| e.into_inner()).results.push((job, r, moved));
         super::wake();
     }
 }
@@ -391,7 +395,12 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         return false;
     }
     let shown = shown_root(s);
-    for (job, r) in results {
+    for (job, r, moved) in results {
+        // The annotations couldn't follow the replaced PDF: said, whichever project shows.
+        if let (Some(why), Ok(a)) = (&moved, &r) {
+            tracing::warn!("couldn't place {}'s annotations on the new PDF: {why}", a.key);
+            s.library.failed = Some(Failed { title: t::library_couldnt_relocate(&a.key), details: Some(why.clone()), shown: false });
+        }
         // The BibTeX as fetched, for the update check to come (spec 7.3, 8), in its project.
         if let Ok(a) = &r
             && let Some(bib) = &a.fetched

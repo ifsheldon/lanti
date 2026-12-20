@@ -5020,6 +5020,10 @@ library-moved-many-to-trash = { $count ->
 }
 # Library view: error when an item's folder can't be moved to the trash (it comes back in the list); why is under it.
 library-couldnt-trash = Couldn’t move { $key } to the Trash
+# Library view: error pill when the project's folders can't be watched, so changes made outside the app (an agent, a sync) won't show until it is opened again.
+library-couldnt-watch = Couldn’t watch the library’s folders: changes made outside the app show when you open the project again
+# Library view: error pill when, after Replace PDF (another arXiv version), the item's annotations couldn't be placed on the new PDF; they keep their old places.
+library-couldnt-relocate = Couldn’t place { $key }’s annotations on the new PDF
 # Library view: tooltip and name of the citation key in the details pane, which a click renames.
 library-rename-key = Rename citation key
 # Library view: error under the citation key's field when what was typed can't be a key.

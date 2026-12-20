@@ -3254,6 +3254,8 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } elementi spostati nel cestino.
 }
 library-couldnt-trash = Impossibile spostare { $key } nel cestino
+library-couldnt-watch = Impossibile seguire le cartelle della libreria: le modifiche fatte fuori dall’app compariranno riaprendo il progetto
+library-couldnt-relocate = Impossibile collocare le annotazioni di { $key } sul nuovo PDF
 library-rename-key = Rinomina chiave di citazione
 library-key-invalid = Una chiave di citazione usa lettere, cifre, _ - e ., e inizia con una lettera o una cifra.
 library-key-taken = La libreria ha già un elemento { $key }.

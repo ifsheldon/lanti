@@ -3301,6 +3301,8 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } éléments ont été placés dans la corbeille.
 }
 library-couldnt-trash = Impossible de placer { $key } dans la corbeille
+library-couldnt-watch = Impossible de surveiller les dossiers de la bibliothèque : les modifications faites hors de l’app apparaîtront en rouvrant le projet
+library-couldnt-relocate = Impossible de placer les annotations de { $key } sur le nouveau PDF
 library-rename-key = Renommer la clé de citation
 library-key-invalid = Une clé de citation utilise des lettres, des chiffres, _ - et ., et commence par une lettre ou un chiffre.
 library-key-taken = La bibliothèque contient déjà un élément { $key }.

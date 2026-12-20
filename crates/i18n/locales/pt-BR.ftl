@@ -3255,6 +3255,8 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } itens foram movidos para o Lixo.
 }
 library-couldnt-trash = Não foi possível mover { $key } para o Lixo
+library-couldnt-watch = Não foi possível acompanhar as pastas da biblioteca: mudanças feitas fora do app aparecem ao abrir o projeto de novo
+library-couldnt-relocate = Não foi possível colocar as anotações de { $key } no novo PDF
 library-rename-key = Renomear chave de citação
 library-key-invalid = Uma chave de citação usa letras, dígitos, _ - e ., e começa com uma letra ou um dígito.
 library-key-taken = A biblioteca já tem um item { $key }.

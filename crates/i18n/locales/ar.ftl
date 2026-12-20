@@ -3540,6 +3540,8 @@ library-moved-many-to-trash = { $count ->
    *[other] نُقلت { $count } عناصر إلى سلة المهملات.
 }
 library-couldnt-trash = تعذّر نقل { $key } إلى سلة المهملات
+library-couldnt-watch = تعذّرت مراقبة مجلدات المكتبة: تظهر التغييرات التي تُجرى خارج التطبيق عند فتح المشروع مرة أخرى
+library-couldnt-relocate = تعذّر وضع تعليقات { $key } على ملف PDF الجديد
 library-rename-key = إعادة تسمية مفتاح الاستشهاد
 library-key-invalid = يتكوّن مفتاح الاستشهاد من حروف لاتينية وأرقام و_ - و. ويبدأ بحرف أو رقم.
 library-key-taken = في المكتبة عنصر { $key } بالفعل.
