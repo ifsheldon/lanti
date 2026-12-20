@@ -3,14 +3,14 @@
 //! export.
 //!
 //! A port of Zotero's "Primo Normalized XML" import translator (`Primo Normalized XML.js`),
-//! Copyright © 2018 Philipp Zumstein, and of `ZU.cleanISSN` (`utilities.js`, Copyright © 2009
-//! Center for History and New Media, George Mason University). Licensed under the GNU Affero
+//! Copyright © 2018 Philipp Zumstein. Licensed under the GNU Affero
 //! General Public License, version 3 or later. One change: each PNX `record` of a file is an
 //! item of its own (the translator reads a whole file as one record, so the fields of several
 //! would be joined).
 
 use crate::item::{Attachment, Item, clean_author, clean_isbn, trim_internal, unescape_html};
 use crate::pattern::re;
+use crate::utilities::clean_issn;
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 use regex::Regex;
@@ -125,25 +125,6 @@ fn num_pages(s: &str) -> String {
     static PAGES: OnceLock<Regex> = OnceLock::new();
     static SEP: OnceLock<Regex> = OnceLock::new();
     re(&PAGES, r"(?i)\[?(?-u:\b)([ivxlcdm\d]+(?:[ \-,]+[ivxlcdm\d]+)*(?:[ \-,]*[-,])?)(?: *\])?\s+[fps](?-u:\b)").captures(s).map_or_default(|m| re(&SEP, r"[ \-,]+").replace_all(m[1].trim(), "+").to_lowercase())
-}
-
-/// `ZU.cleanISSN`: the first ISSN with a valid check digit, as `1234-5679`.
-pub(crate) fn clean_issn(s: &str) -> Option<String> {
-    static DASHES: OnceLock<Regex> = OnceLock::new();
-    static ISSN: OnceLock<Regex> = OnceLock::new();
-    let s = re(&DASHES, r"[\x2D\xAD\u{2010}-\u{2015}\u{2043}\u{2212}]+").replace_all(&s.to_uppercase(), "").into_owned();
-    let pat = re(&ISSN, r"(?-u:\b)(?:\d\s*){7}[\dX](?-u:\b)");
-    let mut at = 0;
-    while let Some(m) = pat.find_at(&s, at) {
-        let issn: Vec<u32> = m.as_str().chars().filter(|c| !c.is_whitespace()).map(|c| c.to_digit(10).unwrap_or(10)).collect();
-        let sum: u32 = issn.iter().take(7).zip((2..=8).rev()).map(|(d, w)| d * w).sum::<u32>() + issn.get(7).copied().unwrap_or(0);
-        if sum.is_multiple_of(11) {
-            let digits: String = m.as_str().chars().filter(|c| !c.is_whitespace()).collect();
-            return Some(format!("{}-{}", digits.get(..4)?, digits.get(4..)?));
-        }
-        at = m.start() + s.get(m.start()..)?.chars().next()?.len_utf8();
-    }
-    None
 }
 
 /// `"text"` quotes and a trailing comma before them removed (`/^\s*"|,?"\s*$/g`).

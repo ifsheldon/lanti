@@ -3,14 +3,14 @@
 //!
 //! A port of the import half of Zotero's "PubMed XML" translator (`PubMed XML.js`), Copyright
 //! © 2017-2020 Simon Kornblith, Michael Berkowitz, Avram Lyon, Sebastian Karcher, and Rintze
-//! Zelle, and of `ZU.capitalizeTitle` (`utilities.js`, Copyright © 2009 Center for History and
-//! New Media, George Mason University). Licensed under the GNU Affero General Public License,
+//! Zelle. Licensed under the GNU Affero General Public License,
 //! version 3 or later. Two changes: a journal abbreviation taken from `MedlineTA` is the
 //! article's own (the translator searches the whole file, joining every article's), and an
 //! author with no first name gets none (the translator's gives "null").
 
 use crate::item::{Attachment, Creator, Item, clean_author, str_to_iso, trim_internal};
 use crate::pattern::re;
+use crate::utilities::capitalize_title;
 use crate::xml::{self, N, select, xpath_text};
 use crate::{Format, Reader, Source};
 use regex::Regex;
@@ -34,68 +34,6 @@ fn detect(src: &Source) -> u8 {
 fn text_where(from: &[N], path: &str, attr: &str, value: &str) -> Option<String> {
     let texts: Vec<String> = select(from, path).into_iter().filter(|n| n.attribute(attr) == Some(value)).map(xml::text).collect();
     (!texts.is_empty()).then(|| texts.join(", "))
-}
-
-const SKIP_WORDS: &[&str] = &["but", "or", "yet", "so", "for", "and", "nor", "a", "an", "the", "at", "by", "from", "in", "into", "of", "on", "to", "with", "up", "down", "as"];
-
-/// `ZU.capitalizeTitle(s, force)`. Without `force` it only tidies white space and ` : ` (the
-/// "capitalize titles" preference is off by default); with it, title case: every word that
-/// isn't already mixed case capitalised, except short function words inside the title that
-/// don't follow a colon, `?` or `!`. HTML tags are kept where they were.
-pub(crate) fn capitalize_title(s: &str, force: bool) -> String {
-    let s = trim_internal(s).replace(" : ", ": ");
-    if !force || s.is_empty() {
-        return s;
-    }
-    static TAGS: OnceLock<Regex> = OnceLock::new();
-    let tags: Vec<(usize, String)> = re(&TAGS, r"<[^>]+>").find_iter(&s).map(|m| (m.start(), m.as_str().to_string())).collect();
-    let cleaned = re(&TAGS, r"<[^>]+>").replace_all(&s, "").into_owned();
-    // The translator's `split` on a one-character delimiter, the delimiters kept.
-    let delimiter = |c: char| matches!(c, ' ' | '/' | '\u{2d}' | '\u{ad}' | '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{2e3a}' | '\u{2e3b}');
-    let mut words: Vec<String> = Vec::new();
-    let mut cur = String::new();
-    for c in cleaned.chars() {
-        if delimiter(c) {
-            words.push(std::mem::take(&mut cur));
-            words.push(c.to_string());
-        } else {
-            cur.push(c);
-        }
-    }
-    words.push(cur);
-    let upper_case = cleaned.to_uppercase() == cleaned;
-    let last = words.len().saturating_sub(1);
-    let mut previous: Option<usize> = None;
-    let mut out = String::new();
-    for i in 0..words.len() {
-        let w = words.get(i).cloned().unwrap_or_default();
-        let is_delimiter = w.chars().count() == 1 && w.chars().all(delimiter);
-        let mut new = w.clone();
-        if !w.is_empty() && !is_delimiter {
-            let lower = w.to_lowercase();
-            if upper_case || w == lower {
-                static NON_LETTERS: OnceLock<Regex> = OnceLock::new();
-                let bare = re(&NON_LETTERS, r"[^a-zA-Z]+").replace(&lower, "");
-                let after_colon = previous.and_then(|p| words.get(p)).and_then(|p| p.chars().last()).is_some_and(|c| matches!(c, ':' | '?' | '!'));
-                if SKIP_WORDS.contains(&bare.as_ref()) && i != 0 && i != last && !after_colon {
-                    new = lower;
-                } else {
-                    // Punctuation at the start (`¿Qué`) is capitalised with the first letter.
-                    let punct = w.chars().take_while(|c| matches!(c, '\'' | '"' | '¡' | '¿' | '“' | '‘' | '„' | '«') || c.is_whitespace()).count();
-                    let n = punct + 1;
-                    new = w.chars().take(n).collect::<String>().to_uppercase();
-                    new.push_str(&w.chars().skip(n).collect::<String>().to_lowercase());
-                }
-            }
-            previous = Some(i);
-        }
-        out.push_str(&new);
-    }
-    for (offset, tag) in tags {
-        let at = out.floor_char_boundary(offset);
-        out.insert_str(at, &tag);
-    }
-    out
 }
 
 /// `processAuthors`.

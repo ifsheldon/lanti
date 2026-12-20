@@ -9,7 +9,7 @@
 
 use crate::item::{Attachment, Creator, Item, clean_author, creator_valid_for, field_valid, item_type, primary_creator, trim_internal};
 use crate::pattern::re;
-use crate::pubmed::capitalize_title;
+use crate::utilities::capitalize_title;
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 use regex::Regex;
