@@ -120,8 +120,8 @@ impl TextAnnotation {
     }
 }
 
-/// A short id no annotation in `file` has: four letters and digits, more only after many
-/// collisions. `seed` varies it between calls (the time); ids need only be unique in one file.
+/// A short id no annotation in `file` has: four letters and digits (not digits alone), more
+/// only after many collisions. `seed` varies it between calls (the time); ids need only be unique in one file.
 pub fn new_id(file: &AnnotationFile, seed: u64) -> String {
     const ALPHABET: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
     let mut x = seed ^ 0x9E37_79B9_7F4A_7C15;
@@ -134,7 +134,9 @@ pub fn new_id(file: &AnnotationFile, seed: u64) -> String {
         z ^= z >> 31;
         let len = 4 + (attempt / 64) as usize;
         let id: String = (0..len).map(|i| ALPHABET[((z >> (i * 5)) % 36) as usize] as char).collect();
-        if file.get(&id).is_none() {
+        // Never all digits: the command line takes an id as the file's or, when it reads as an
+        // object number (`12`, `"12 0"`), as one of the PDF's own annotations.
+        if file.get(&id).is_none() && !id.bytes().all(|b| b.is_ascii_digit()) {
             return id;
         }
     }
@@ -225,13 +227,39 @@ pub fn edit(item_dir: &Path, id: &str, change: &Change, now: &str, dry_run: bool
 
 /// Add `a` (any kind, its place set by the caller) under a new id, which the result's
 /// annotation carries: the app's annotations, made on the page rather than from a quote.
-pub fn insert(item_dir: &Path, mut a: Annotation) -> Result<Done> {
+pub fn insert(item_dir: &Path, a: Annotation) -> Result<Done> {
+    insert_record(item_dir, a, false)
+}
+
+/// [`insert`], writing nothing with `dry_run` (the command line's `annotate add` on an item).
+pub fn insert_record(item_dir: &Path, mut a: Annotation, dry_run: bool) -> Result<Done> {
     let mut file = read(item_dir)?;
     a.set("id", Json::Str(new_id(&file, id_seed())));
     let line = a.line();
     file.insert(a.clone());
-    write_annotations(item_dir, &file)?;
+    if !dry_run {
+        write_annotations(item_dir, &file)?;
+    }
     Ok(Done { annotation: a, line })
+}
+
+/// The annotation `id` as the file has it now.
+pub fn get(item_dir: &Path, id: &str) -> Result<Annotation> {
+    read(item_dir)?.get(id).cloned().ok_or_else(|| no_such(id))
+}
+
+/// Make the annotation `id` `a` (its place, colour, comment...), setting `modified` to `now`;
+/// with `dry_run` nothing is written. What `annotate edit` and `annotate move` on an item do.
+pub fn replace(item_dir: &Path, id: &str, a: &Annotation, now: &str, dry_run: bool) -> Result<Done> {
+    let mut file = read(item_dir)?;
+    let x = file.get_mut(id).ok_or_else(|| no_such(id))?;
+    x.fields = a.fields.clone();
+    x.set("modified", Json::Str(now.to_string()));
+    let annotation = x.clone();
+    if !dry_run {
+        write_annotations(item_dir, &file)?;
+    }
+    Ok(Done { line: annotation.line(), annotation })
 }
 
 /// Change the annotation `id` with `f`, setting `modified` to `now` (UTC).
