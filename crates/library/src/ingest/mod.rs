@@ -207,6 +207,30 @@ fn temp_in(dir: &Path, what: &str) -> PathBuf {
     dir.join(format!(".{what}-{}-{}.tmp", std::process::id(), TEMP.fetch_add(1, Ordering::Relaxed)))
 }
 
+/// Make `path` an empty file of ours before a download is written to it: the name is
+/// guessable (this process's id and a counter), and a symlink planted there would take the
+/// download wherever it points; `create_new` refuses to follow one.
+fn reserve(path: &Path) -> std::io::Result<()> {
+    std::fs::OpenOptions::new().write(true).create_new(true).open(path).map(drop)
+}
+
+/// Refuse a path under `dir` (`/`-separated, already relative and without `..`) that passes
+/// through a symlink: a shared project can carry one (`assets -> /elsewhere`), and the folders
+/// made, the temporary file and the rename would all follow it out of the project.
+fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
+    let mut p = dir.to_path_buf();
+    for part in rel.split('/') {
+        p.push(part);
+        match std::fs::symlink_metadata(&p) {
+            Ok(m) if m.file_type().is_symlink() => return Err(Error::new("invalid_argument", format!("{} is a symlink: nothing is written through one", p.display())).at(&p)),
+            Ok(_) => {}
+            // Missing: nothing below it exists either.
+            Err(_) => break,
+        }
+    }
+    Ok(())
+}
+
 /// Removes a file or folder when dropped, unless kept.
 struct Cleanup(Option<PathBuf>);
 
@@ -388,6 +412,9 @@ impl Ingest<'_> {
             return Err(Error::new("invalid_argument", format!("{collection:?} isn't a collection path (folders under the reference directory, `/`-separated)")));
         }
         let parts: Vec<String> = collection.split('/').map(str::to_string).collect();
+        // A collection that is a symlink would take the new item out of the project (and the
+        // scan, which doesn't follow one, would never list it).
+        refuse_symlinks(&refs_dir, collection)?;
         let mut dir = refs_dir.clone();
         for p in &parts {
             dir.push(p);
@@ -448,6 +475,7 @@ impl Ingest<'_> {
         }
         let tmp = temp_in(&dir, "download");
         let mut guard = Cleanup(Some(tmp.clone()));
+        reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
         let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, https_only: false }, &tmp).map_err(net_failed)?;
         if !looks_like_pdf(&tmp) {
             return Err(Error::new("not_a_pdf", format!("{url} didn't give a PDF")).into());
@@ -721,6 +749,7 @@ impl Ingest<'_> {
                 (path.clone(), None)
             }
             Input::PdfUrl(u) => {
+                reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
                 self.services.downloader.download(u, &DownloadOptions { max_bytes: MAX_PDF_BYTES, https_only: false }, &tmp).map_err(net_failed)?;
                 if !looks_like_pdf(&tmp) {
                     return Err(Error::new("not_a_pdf", format!("{u} didn't give a PDF")).into());
@@ -802,6 +831,7 @@ impl Ingest<'_> {
                     }
                 }
                 None => {
+                    reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
                     let u = url.clone().unwrap_or_default();
                     attachment = self.download_pdf(&ToDownload { url: u, arxiv: None }, &tmp).map_err(|m| Error::new("network", m))?;
                     attachment.name = name.clone();

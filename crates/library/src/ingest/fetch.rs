@@ -64,9 +64,21 @@ pub fn fetch(m: &Missing, d: &dyn Downloader) -> Result<Fetched> {
     if !url.to_ascii_lowercase().starts_with("https://") {
         return Err(Error::new("invalid_argument", format!("{url}: only https URLs are fetched")).at(&target));
     }
+    // The lock and the folders come from other people: `assets -> /elsewhere` would take the
+    // folders made, the temporary file and the rename out of the project.
+    super::refuse_symlinks(&m.dir, &m.entry.name)?;
     let parent = target.parent().unwrap_or(Path::new(".")).to_path_buf();
     std::fs::create_dir_all(&parent).map_err(|e| Error::io(&parent, e))?;
+    super::refuse_symlinks(&m.dir, &m.entry.name)?;
+    let inside = match (parent.canonicalize(), m.dir.canonicalize()) {
+        (Ok(p), Ok(d)) => p.starts_with(d),
+        _ => false,
+    };
+    if !inside {
+        return Err(Error::new("invalid_argument", format!("{} isn't inside its item's folder (a symlink?)", m.entry.name)).at(&target));
+    }
     let tmp = parent.join(format!(".fetch-{}-{}.tmp", std::process::id(), m.entry.name.replace('/', "_")));
+    super::reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
     let result = (|| {
         let got = d.download(url, &DownloadOptions { max_bytes: MAX_FETCH_BYTES, https_only: true }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
         let hash = lock::hash_file(&tmp).map_err(|e| Error::io(&tmp, e))?;

@@ -598,3 +598,31 @@ fn an_arxiv_pdf_says_its_version_in_its_stamp() {
     let (r, _) = e.refused(&["2010.11929v1"]);
     assert_eq!((r["status"].as_str(), r["existing"]["have"].as_u64(), r["existing"]["new"].as_u64()), (Some("other_version"), Some(2), Some(1)));
 }
+
+/// A shared project can carry a symlink inside an item folder (`assets -> /elsewhere`) and a
+/// lock entry under it, or a collection folder that is a symlink: neither `fetch` nor `add` may
+/// write through it (a security finding: fetch planted a file outside the project).
+#[cfg(unix)]
+#[test]
+fn nothing_is_written_through_a_symlink_in_the_project() {
+    let e = env("symlink");
+    let outside = e.p.parent().unwrap().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    let (v, code) = e.json(&["add", "-"], Some(b"@article{evil2020x, author = {Evil, Eve}, title = {X}, year = 2020}"));
+    assert_eq!(code, 0, "{v}");
+    let dir = e.p.join("refs/evil2020x");
+    std::os::unix::fs::symlink(&outside, dir.join("assets")).unwrap();
+    std::fs::write(dir.join("lock.toml"), "[[file]]\nname = \"assets/planted.sh\"\nurl = \"https://example.org/planted.sh\"\n").unwrap();
+    e.can("download/example.org/planted.sh", b"echo planted\n");
+    let (v, code) = e.json(&["fetch"], None);
+    assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0, "fetch wrote through the symlink: {v}");
+    assert_ne!(code, 0, "{v}");
+    let err = &v["files"][0]["error"];
+    assert!(err["code"] == "invalid_argument" && err["message"].as_str().unwrap().contains("symlink"), "{v}");
+
+    std::os::unix::fs::symlink(&outside, e.p.join("refs/papers")).unwrap();
+    let (v, code) = e.json(&["add", "-", "--collection", "papers"], Some(b"@article{smith2021y, author = {Smith, Ann}, title = {Y}, year = 2021}"));
+    assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0, "add wrote through the symlink: {v}");
+    let err = &v["results"][0]["error"];
+    assert!(code == 2 && err["code"] == "invalid_argument" && err["message"].as_str().unwrap().contains("symlink"), "{v}");
+}
