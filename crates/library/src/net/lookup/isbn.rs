@@ -13,6 +13,7 @@
 //! Licensed under the GNU Affero General Public License, version 3 or later. Left out:
 //! K10plus's table-of-contents PDF attachment.
 
+mod bnf;
 mod poland;
 
 use super::Lookup;
@@ -36,10 +37,12 @@ fn any(_: &str) -> bool {
 /// Zotero's ISBN search translators in the order it tries them (priority, then label):
 ///
 /// - 97 Library of Congress ISBN: every ISBN.
+/// - 98 BnF ISBN: every ISBN.
 /// - 98 National Library of Poland ISBN: Polish ISBNs (group 83).
 /// - 99 K10plus ISBN: every ISBN.
 const SOURCES: &[Source] = &[
     Source { accepts: any, search: loc },
+    Source { accepts: any, search: bnf::search },
     Source { accepts: poland::accepts, search: poland::search },
     Source { accepts: any, search: k10plus },
 ];
