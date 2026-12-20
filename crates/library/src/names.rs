@@ -87,7 +87,10 @@ pub fn parse(latex_text: &str) -> Vec<Person> {
         let rest = &s[i..];
         let trimmed = rest.trim_start();
         let lead = rest.len() - trimmed.len();
-        if trimmed.len() > 3 && trimmed[..3].eq_ignore_ascii_case("and") && trimmed.as_bytes()[3].is_ascii_whitespace() {
+        // Compared as bytes: `trimmed` is the author's text, and byte 3 may fall inside a
+        // character (`Šť`), where a `str` slice would panic.
+        let t = trimmed.as_bytes();
+        if t.len() > 3 && t[..3].eq_ignore_ascii_case(b"and") && t[3].is_ascii_whitespace() {
             Some(lead + 3)
         } else {
             None
