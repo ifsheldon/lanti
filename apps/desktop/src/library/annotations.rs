@@ -217,10 +217,7 @@ pub fn check_moved(s: &mut App) {
             continue;
         }
         let id = s.tabs[i].id;
-        let found = super::remember::tab_hash(s, id).and_then(|h| {
-            let d = s.library.data.as_ref()?;
-            d.lib.items.iter().find_map(|it| it.lock.iter().find(|e| !e.is_asset() && e.hash.as_deref() == Some(h)).map(|e| it.dir.join(&e.name)).filter(|p| p.is_file()))
-        });
+        let found = super::remember::tab_hash(s, id).and_then(|h| s.library.data.as_ref()?.attachment_by_hash(h)).map(|(_, p)| p);
         match found {
             Some(path) => retarget(s, i, path),
             None => {

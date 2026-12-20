@@ -171,6 +171,16 @@ pub struct Data {
     pub tags: Vec<(String, usize)>,
 }
 
+impl Data {
+    /// The item holding an attachment of these bytes (`hash`, as `lock.toml` records it), and
+    /// the file's path, when it is on disk. How an item is known again after its folder was
+    /// renamed outside the app (spec 10): a tab on its file follows it there, and so does the
+    /// table's selection.
+    pub fn attachment_by_hash(&self, hash: &str) -> Option<(usize, PathBuf)> {
+        self.lib.items.iter().enumerate().find_map(|(i, it)| it.lock.iter().find(|e| !e.is_asset() && e.hash.as_deref() == Some(hash)).map(|e| (i, it.dir.join(&e.name))).filter(|(_, p)| p.is_file()))
+    }
+}
+
 /// A field of the selected item being edited in place, and why the last write failed.
 pub struct FieldEdit {
     pub item: String,
@@ -645,6 +655,12 @@ pub(super) fn apply_read(s: &mut App, read: Vec<ReadItem>) {
     let st = &mut s.library;
     let Some(d) = &mut st.data else { return };
     st.data_rev += 1;
+    // The row the details pane shows, picked alone, and its attachments' hashes: if its folder
+    // goes (renamed outside, `lib rename`), the item that has one of them now is the same one.
+    let shown = st.table.cursor().filter(|_| st.table.selected_len() <= 1).and_then(|id| {
+        let it = &d.lib.items[*d.by_id.get(id)?];
+        Some((id.to_string(), it.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect::<Vec<_>>()))
+    });
     let mut moved = false;
     for (dir, item) in read {
         match (d.lib.items.iter().position(|it| it.dir == dir), item) {
@@ -673,6 +689,16 @@ pub(super) fn apply_read(s: &mut App, read: Vec<ReadItem>) {
     }
     if moved {
         d.by_id = d.ids.iter().enumerate().map(|(i, id)| (id.clone(), i)).collect();
+        if let Some((old, hashes)) = shown
+            && !d.by_id.contains_key(&old)
+            && let Some(i) = hashes.iter().find_map(|h| d.attachment_by_hash(h)).map(|(i, _)| i)
+        {
+            let id = d.ids[i].clone();
+            if let Some(f) = st.field.as_mut().filter(|f| f.item == old) {
+                f.item.clone_from(&id);
+            }
+            st.table.select(id);
+        }
     }
     d.tree = listing::collection_tree(&d.lib.items, &d.lib.collections);
     d.tags = listing::tag_counts(&d.lib.items);
