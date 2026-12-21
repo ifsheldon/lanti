@@ -138,9 +138,11 @@ pkg_version() {
   awk '/^\[package\]/ { p = 1; next } /^\[/ { p = 0 } p && /^version = "/ { gsub(/^version = "|"$/, ""); print; exit }' "$1"
 }
 version=$(pkg_version apps/desktop/Cargo.toml)
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $version = "$(pkg_version apps/cli/Cargo.toml)" ]] ||
-  fail "apps/desktop and apps/cli must have the same X.Y.Z version"
-[ -s "docs/releases/$version.md" ] || fail "missing or empty release notes: docs/releases/$version.md"
+# A prerelease (0.1.0-alpha.1) has the notes of the version it leads to.
+numbers=${version%%-*}
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta)\.[1-9][0-9]*)?$ && $version = "$(pkg_version apps/cli/Cargo.toml)" ]] ||
+  fail "apps/desktop and apps/cli must have the same X.Y.Z or X.Y.Z-alpha.N version"
+[ -s "docs/releases/$numbers.md" ] || fail "missing or empty release notes: docs/releases/$numbers.md"
 notes=$(perl -CSD -e '
   my $brand = shift;
   for my $file (glob "docs/releases/*.md") {
@@ -285,7 +287,7 @@ unlicensed=$(cargo tree -q -p "$LOWER-desktop" -p "$LOWER-cli" -p "$LOWER-setup"
 back=$(grep -vE '^(#|$)' scripts/left-out.txt | tr '\n' '\0' | xargs -0 git ls-files --)
 back+=$(git ls-files 'docs/releases/*.md' | while IFS= read -r f; do
   v=$(basename "$f" .md)
-  [ "$v" = "$version" ] || [ "$(printf '%s\n' "$v" "$version" | sort -V | tail -1)" = "$version" ] || printf '\n%s' "$f"
+  [ "$(printf '%s\n' "$v" "$numbers" | sort -V | tail -1)" = "$numbers" ] || printf '\n%s' "$f"
 done)
 back=$(printf '%s\n' "$back" | sed '/^$/d')
 if [ -n "$back" ]; then

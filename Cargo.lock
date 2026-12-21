@@ -1970,7 +1970,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-cli"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "blake3",
  "clap",
@@ -2005,7 +2005,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-desktop"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",

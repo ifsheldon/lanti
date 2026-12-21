@@ -11,7 +11,7 @@
   <img alt="文献库：左边是集合和标签，中间是论文列表，右边是选中论文的详细信息" src="docs/images/library-zh-light.webp">
 </picture>
 
-> **现状：** 0.1.0，第一个版本。还没有安装包，需要[自己编译](#编译)。macOS 和 Linux 上都在用，Windows 版还没有试过。
+> **现状：** 0.1.0-alpha.1，早期的试用版。还没有安装包，需要[自己编译](#编译)。macOS 和 Linux 上都在用，Windows 版还没有试过。
 
 ## 能做什么
 
