@@ -8,12 +8,13 @@ those licences from upstream; both texts are kept here, in LICENSE-MIT and LICEN
 
 Each crate's Cargo.toml names its licence:
 
-- AGPL-3.0-only: the reference library (crates/library, crates/library-pdf, crates/state) and
-  the two apps that include it (apps/desktop, apps/cli).
+- AGPL-3.0-only: the reference library (crates/library, crates/library-pdf, crates/ref-formats,
+  crates/state) and the two apps that include it (apps/desktop, apps/cli).
 - MIT OR Apache-2.0: the crates that come from upstream (the workspace's default).
 
-The bibliographic lookup (crates/library/src/net/lookup) is a Rust port of translators and
-utilities from Zotero (https://github.com/zotero), which are licensed under the GNU Affero General
+The bibliographic lookup (crates/library/src/net/lookup) and the reference formats
+(crates/ref-formats) are Rust ports of translators and utilities from Zotero
+(https://github.com/zotero), which are licensed under the GNU Affero General
 Public License, version 3 or later; each file there names the translator it follows and its
 copyright notice.
 
