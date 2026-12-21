@@ -3525,3 +3525,7 @@ library-clipboard-picture = Image du presse-papiers
 library-unsure-not-pdf = Cette adresse web ne mène pas à un PDF.
 library-read = Lu
 library-reading = En cours de lecture
+library-choose-fields = Choisir les champs
+library-hide-field = Masquer « { $name } »
+library-more-fields = Plus de champs
+library-reset-fields = Réinitialiser les champs

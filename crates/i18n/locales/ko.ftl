@@ -3171,3 +3171,7 @@ library-clipboard-picture = 클립보드 이미지
 library-unsure-not-pdf = 이 웹 주소는 PDF가 아닙니다.
 library-read = 읽음
 library-reading = 읽는 중
+library-choose-fields = 표시할 필드 선택
+library-hide-field = “{ $name }” 숨기기
+library-more-fields = 필드 더 보기
+library-reset-fields = 필드 재설정

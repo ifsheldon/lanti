@@ -3430,3 +3430,7 @@ library-clipboard-picture = Bild aus der Zwischenablage
 library-unsure-not-pdf = Diese Webadresse führt nicht zu einem PDF.
 library-read = Gelesen
 library-reading = Wird gelesen
+library-choose-fields = Felder auswählen
+library-hide-field = „{ $name }“ ausblenden
+library-more-fields = Weitere Felder
+library-reset-fields = Felder zurücksetzen

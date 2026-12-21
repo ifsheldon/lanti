@@ -3169,3 +3169,7 @@ library-clipboard-picture = 剪貼簿上的圖片
 library-unsure-not-pdf = 這個網址開啟的不是 PDF。
 library-read = 已讀
 library-reading = 閱讀中
+library-choose-fields = 選擇顯示的欄位
+library-hide-field = 隱藏「{ $name }」
+library-more-fields = 更多欄位
+library-reset-fields = 重置欄位

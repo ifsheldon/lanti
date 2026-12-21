@@ -3764,3 +3764,7 @@ library-clipboard-picture = صورة من الحافظة
 library-unsure-not-pdf = لا يؤدي عنوان الويب هذا إلى ملف PDF.
 library-read = مقروء
 library-reading = قيد القراءة
+library-choose-fields = اختيار الحقول
+library-hide-field = إخفاء “{ $name }”
+library-more-fields = حقول أخرى
+library-reset-fields = إعادة تعيين الحقول

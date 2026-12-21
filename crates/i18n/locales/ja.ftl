@@ -3180,3 +3180,7 @@ library-clipboard-picture = クリップボードの画像
 library-unsure-not-pdf = この URL は PDF ではありません。
 library-read = 既読
 library-reading = 読んでいる途中
+library-choose-fields = 表示する項目を選ぶ
+library-hide-field = 「{ $name }」を隠す
+library-more-fields = その他の項目
+library-reset-fields = 項目をリセット

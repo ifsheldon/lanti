@@ -1,0 +1,142 @@
+//! Which fields the details pane shows: every one can be put away or brought in, from the
+//! button beside its actions or a right-click on a field's name. What the person never touched
+//! goes by itself: the usual fields show, empty or not, any other of the entry's when it has a
+//! value, and what the app knows of the item (its type, when it was added…) not until picked.
+
+use super::detail::field_label;
+use crate::app::App;
+use crate::own_menu::{At, Item as MenuItem, Rows};
+use lanti_library::Item;
+use lanti_library::columns::Column;
+use reader_i18n::t;
+use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
+
+// Ours start with a dot, which no BibTeX field's name can.
+pub const VENUE: &str = ".venue";
+pub const KEY: &str = ".key";
+pub const TAGS: &str = ".tags";
+pub const FILES: &str = ".files";
+pub const ANNOTATIONS: &str = ".annotations";
+pub const ABSTRACT: &str = "abstract";
+
+/// The usual ones, in the pane's order.
+const USUAL: [&str; 6] = ["author", "year", VENUE, "doi", "url", KEY];
+/// What the app knows of the item, read only: each says what the table's column does.
+pub const KNOWN: [(&str, Column); 4] = [(".type", Column::ItemType), (".added", Column::Added), (".modified", Column::Modified), (".last-read", Column::LastRead)];
+/// The pane's parts under the fields.
+const PARTS: [&str; 4] = [ABSTRACT, TAGS, FILES, ANNOTATIONS];
+/// BibTeX fields to pick for an item without them yet: shown empty, to be filled in place.
+const OTHERS: [&str; 21] = [
+    "editor", "month", "volume", "number", "pages", "publisher", "address", "edition", "series", "chapter", "school", "institution", "organization", "type", "howpublished", "isbn", "issn",
+    "language", "keywords", "note", "eprint",
+];
+
+/// What the person changed, kept in the state file with the rest of the library's view.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Fields {
+    hidden: Vec<String>,
+    /// Shown even when empty.
+    shown: Vec<String>,
+}
+
+impl Fields {
+    /// Whether field `id` shows, for an entry that has it or not.
+    pub fn shows(&self, id: &str, has: bool) -> bool {
+        let picked = |l: &[String]| l.iter().any(|x| x == id);
+        !picked(&self.hidden) && (has || picked(&self.shown) || USUAL.contains(&id) || PARTS.contains(&id))
+    }
+
+    fn set(&mut self, id: &str, on: bool) {
+        self.hidden.retain(|x| x != id);
+        self.shown.retain(|x| x != id);
+        if on { &mut self.shown } else { &mut self.hidden }.push(id.to_string());
+    }
+
+    /// The BibTeX fields beside the usual ones to show for `item`: the entry's own in its order,
+    /// then those picked that it hasn't got.
+    pub fn others<'a>(&'a self, item: &'a Item) -> Vec<&'a str> {
+        let has = extras(item);
+        let mut out: Vec<&str> = has.iter().copied().filter(|n| self.shows(n, true)).collect();
+        out.extend(self.shown.iter().map(String::as_str).filter(|id| !id.starts_with('.') && !USUAL.contains(id) && *id != ABSTRACT && !has.contains(id)));
+        out
+    }
+}
+
+/// The entry's fields that have no place of their own in the pane. `date` shows as the year.
+fn extras(item: &Item) -> Vec<&str> {
+    const PLACED: [&str; 10] = ["title", "author", "editor", "year", "journal", "booktitle", "doi", "url", ABSTRACT, "date"];
+    let Some(e) = &item.bib else { return Vec::new() };
+    // Editors stand in for the authors of an edited book: a field of their own only beside them.
+    let editors = !e.authors().is_empty();
+    e.fields.iter().map(|f| f.name.as_str()).filter(|n| !PLACED.contains(n) || (*n == "editor" && editors)).collect()
+}
+
+/// A field's name in the pane and the menu. BibTeX's own stay as `ref.bib` has them.
+pub fn name(id: &str) -> Cow<'static, str> {
+    let ours = match id {
+        "author" => t::library_col_authors(),
+        "year" => t::library_col_year(),
+        VENUE => t::library_col_venue(),
+        "doi" => t::library_doi(),
+        "url" => t::library_url(),
+        KEY => t::library_citation_key(),
+        ABSTRACT => t::library_abstract(),
+        TAGS => t::library_tags(),
+        FILES => t::library_files(),
+        ANNOTATIONS => t::library_col_annotations(),
+        _ => match KNOWN.iter().find(|(k, _)| *k == id) {
+            Some((_, c)) => super::columns::name(*c),
+            None => return Cow::Owned(field_label(id)),
+        },
+    };
+    Cow::Borrowed(ours)
+}
+
+/// The menu to pick them: `on` is the field it was opened on, offered to be hidden first.
+pub fn menu(s: &mut App, on: Option<&str>, at: At) {
+    let st = &s.library;
+    let Some(item) = st.selected_item() else { return };
+    let f = &st.fields;
+    let own = extras(item);
+    let pick = |id: &str, has: bool| MenuItem::new(id, name(id)).checked(f.shows(id, has));
+    let mut rows = Rows::new();
+    if let Some(id) = on {
+        rows = rows.item(MenuItem::new("hide", t::library_hide_field(name(id)))).group();
+    }
+    for id in USUAL {
+        rows = rows.item(pick(id, true));
+    }
+    rows = rows.group();
+    for id in &own {
+        rows = rows.item(pick(id, true));
+    }
+    let mut more = Rows::new();
+    for id in OTHERS.iter().filter(|id| !own.contains(id)) {
+        more = more.item(pick(id, false));
+    }
+    rows = rows.item(MenuItem::new("more", t::library_more_fields()).submenu(more.done())).group();
+    for (id, _) in KNOWN {
+        rows = rows.item(pick(id, false));
+    }
+    rows = rows.group();
+    for id in PARTS {
+        rows = rows.item(pick(id, true));
+    }
+    let rows = rows.group().item_if(*f != Fields::default(), MenuItem::new("reset", t::library_reset_fields())).done();
+    let has: Vec<String> = own.iter().map(ToString::to_string).collect();
+    let on = on.map(str::to_string);
+    crate::own_menu::open(s, t::library_choose_fields(), rows, at, move |s, picked, _| {
+        let f = &mut s.library.fields;
+        match (picked, &on) {
+            ("reset", _) => *f = Fields::default(),
+            ("hide", Some(id)) => f.set(id, false),
+            (id, _) => {
+                let on = f.shows(id, has.iter().any(|h| h == id));
+                f.set(id, !on);
+            }
+        }
+        super::save_prefs(s);
+    });
+}

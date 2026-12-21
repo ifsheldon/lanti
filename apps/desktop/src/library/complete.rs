@@ -111,7 +111,7 @@ pub fn rename(s: &mut App, tx: &mut Tx) {
     let (Some(new), Some(id)) = (suggested(s), s.library.selected_id().map(str::to_string)) else { return };
     let mut edit = rune::TextEdit::new(&new);
     edit.set_selection(new.len(), new.len());
-    s.library.key_edit = Some(super::FieldEdit { item: id, field: "key", edit, error: None });
+    s.library.key_edit = Some(super::FieldEdit { item: id, field: "key".to_string(), edit, error: None });
     super::commit_key(s, tx);
 }
 

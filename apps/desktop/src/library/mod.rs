@@ -76,6 +76,7 @@ pub mod collections;
 mod columns;
 mod complete;
 mod detail;
+mod detail_fields;
 mod drop_layer;
 mod export;
 mod fields;
@@ -189,7 +190,7 @@ impl Data {
 /// A field of the selected item being edited in place, and why the last write failed.
 pub struct FieldEdit {
     pub item: String,
-    pub field: &'static str,
+    pub field: String,
     pub edit: TextEdit,
     pub error: Option<String>,
 }
@@ -219,6 +220,8 @@ pub struct State {
     /// selected and shown found without a pass over every shown row ([`targets`]).
     shown_at: Vec<u32>,
     pub sort: (Column, bool),
+    /// Which fields the details pane shows.
+    pub fields: detail_fields::Fields,
     /// The ranges the date columns are filtered by, in the strip over the table.
     pub ranges: Vec<columns::Range>,
     /// Collections folded in the sidebar, by path.
@@ -371,6 +374,7 @@ impl State {
             visible: Vec::new(),
             shown_at: Vec::new(),
             sort,
+            fields: p.fields,
             ranges: Vec::new(),
             folded: HashSet::new(),
             field: None,
@@ -877,7 +881,7 @@ pub fn save_prefs(s: &App) {
     let st = &s.library;
     let widths = Column::ALL.iter().filter_map(|c| st.table.column_width(c.id()).map(|w| (c.id().to_string(), w))).collect();
     let shown = Column::ALL.into_iter().filter(|c| !st.table.is_column_hidden(c.id())).collect();
-    prefs::save(&prefs::Prefs { sort: st.sort.0, descending: st.sort.1, widths, shown, order: st.table.column_order().to_vec(), project: st.current.clone(), panes: st.panes });
+    prefs::save(&prefs::Prefs { sort: st.sort.0, descending: st.sort.1, widths, shown, order: st.table.column_order().to_vec(), fields: st.fields.clone(), project: st.current.clone(), panes: st.panes });
 }
 
 /// The find shortcut in the library: the search field.

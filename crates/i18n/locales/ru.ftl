@@ -3627,3 +3627,7 @@ library-clipboard-picture = Изображение из буфера обмен�
 library-unsure-not-pdf = Этот адрес ведёт не на PDF.
 library-read = Прочитано
 library-reading = Читаю
+library-choose-fields = Выбрать поля
+library-hide-field = Скрыть «{ $name }»
+library-more-fields = Другие поля
+library-reset-fields = Сбросить поля

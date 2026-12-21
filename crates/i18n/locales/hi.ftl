@@ -3401,3 +3401,7 @@ library-clipboard-picture = क्लिपबोर्ड का चित्�
 library-unsure-not-pdf = यह वेब पता किसी PDF पर नहीं जाता।
 library-read = पढ़ा हुआ
 library-reading = पढ़ा जा रहा है
+library-choose-fields = फ़ील्ड चुनें
+library-hide-field = “{ $name }” छिपाएँ
+library-more-fields = और फ़ील्ड
+library-reset-fields = फ़ील्ड रीसेट करें

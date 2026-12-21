@@ -1,8 +1,9 @@
 //! The details pane (design.md 7.1): the selected item's title, its fields in two columns, the
-//! citation key, tags, files and annotations, with its actions. Title, authors, year, venue, DOI
-//! and URL edit in place: a click puts the field's text in an editor, Return or leaving it
+//! citation key, tags, files and annotations, with its actions. The title and the
+//! entry's fields edit in place: a click puts the field's text in an editor, Return or leaving it
 //! writes `ref.bib` at once (no Save), Esc puts it back. Tags are added and taken off here too.
 
+use super::detail_fields::{self, ABSTRACT};
 use super::FieldEdit;
 use crate::app::App;
 use crate::tokens;
@@ -108,47 +109,66 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
         out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, e.message), k));
     }
     if let Some(e) = entry {
+        let f = &s.library.fields;
         let mut grid = col().key("library-fields").w_full().gap(4.0);
         let authors = {
             let a = e.authors();
             let a = if a.is_empty() { e.editors() } else { a };
             a.iter().map(lanti_library::Person::display).collect::<Vec<_>>().join("; ")
         };
-        let venue_field = lanti_library::edit::venue_field(e);
-        let rows: [(&'static str, &str, String, bool); 5] = [
-            ("author", t::library_col_authors(), authors, false),
-            ("year", t::library_col_year(), e.year().unwrap_or_default(), false),
-            (venue_field, t::library_col_venue(), e.venue().unwrap_or_default(), false),
-            ("doi", t::library_doi(), e.clean("doi").unwrap_or_default(), true),
-            ("url", t::library_url(), e.clean("url").unwrap_or_default(), true),
+        let usual: [(&str, &str, String, bool); 5] = [
+            ("author", "author", authors, false),
+            ("year", "year", e.year().unwrap_or_default(), false),
+            (detail_fields::VENUE, lanti_library::edit::venue_field(e), e.venue().unwrap_or_default(), false),
+            ("doi", "doi", e.clean("doi").unwrap_or_default(), true),
+            ("url", "url", e.clean("url").unwrap_or_default(), true),
         ];
-        for (field, label, value, mono) in rows {
+        for (at, field, value, mono) in usual.into_iter().filter(|(at, ..)| f.shows(at, true)) {
             let font = if mono { k.ty.mono } else { k.ty.ui };
-            grid = grid.child(pair(label, editable(s, id, field, label, value, font, tk.text, k, dark), k));
+            let label = detail_fields::name(at);
+            grid = grid.child(pair(at, &label, editable(s, id, field, &label, value, font, tk.text, k, dark), k));
         }
-        // The rest of the entry, as clean text: data, so the names are BibTeX's own.
-        const SHOWN: [&str; 10] = ["title", "author", "editor", "year", "journal", "booktitle", "doi", "url", "abstract", "date"];
-        for f in e.fields.iter().filter(|f| !SHOWN.contains(&f.name.as_str())) {
-            grid = grid.child(pair(&field_label(&f.name), text(f.value.clean()).font(k.ty.ui).color(tk.text).wrap().w_full().selectable(true), k));
+        // The rest of the entry, edited in place too: data, so the names are BibTeX's own.
+        for field in f.others(item) {
+            let label = detail_fields::name(field);
+            grid = grid.child(pair(field, &label, editable(s, id, field, &label, e.clean(field).unwrap_or_default(), k.ty.ui, tk.text, k, dark), k));
         }
         // The citation key: monospace, with its copy button.
-        let copied = s.library.copied == Some("key");
-        let copy = IconButton::new(if copied { &ic::CHECK } else { &ic::COPY })
-            .variant(IconButtonVariant::GhostMuted)
-            .control_size(ControlSize::Small)
-            .help(t::library_copy_key())
-            .on_press(super::copy_key)
-            .build(k)
-            .key("library-copy-key");
-        grid = grid.child(pair(t::library_citation_key(), key_field(s, item, id, copy, k, dark), k));
+        if f.shows(detail_fields::KEY, true) {
+            let copied = s.library.copied == Some("key");
+            let copy = IconButton::new(if copied { &ic::CHECK } else { &ic::COPY })
+                .variant(IconButtonVariant::GhostMuted)
+                .control_size(ControlSize::Small)
+                .help(t::library_copy_key())
+                .on_press(super::copy_key)
+                .build(k)
+                .key("library-copy-key");
+            grid = grid.child(pair(detail_fields::KEY, t::library_citation_key(), key_field(s, item, id, copy, k, dark), k));
+        }
+        // What the app knows of the item, to read.
+        for (at, column) in detail_fields::KNOWN {
+            if f.shows(at, false) {
+                let value = column.text(item, s.library.remember.last_read(item));
+                // Inset as an editable value is, border and all (`editable`), so its first line meets the label's.
+                let value = text(value).font(k.ty.ui.features(crate::chrome::TNUM)).color(tk.text).wrap().w_full().selectable(true);
+                grid = grid.child(pair(at, &detail_fields::name(at), col().w_full().min_h(28.0).py(4.0).child(value), k));
+            }
+        }
         out = out.child(grid);
-        if let Some(a) = e.clean("abstract").filter(|a| !a.trim().is_empty()) {
-            out = out.child(section(t::library_abstract(), text(a).font(k.ty.ui).color(tk.text_muted).wrap().w_full().selectable(true), k));
+        if f.shows(ABSTRACT, true)
+            && let Some(a) = e.clean(ABSTRACT).filter(|a| !a.trim().is_empty())
+        {
+            out = out.child(section(ABSTRACT, text(a).font(k.ty.ui).color(tk.text_muted).wrap().w_full().selectable(true), k));
         }
     }
-    out = out.child(section(t::library_tags(), tags(s, item, k, dark), k));
-    out = out.child(section(t::library_files(), files(s, item, k, dark), k));
-    if item.annotation_count > 0 {
+    let f = &s.library.fields;
+    if f.shows(detail_fields::TAGS, true) {
+        out = out.child(section(detail_fields::TAGS, tags(s, item, k, dark), k));
+    }
+    if f.shows(detail_fields::FILES, true) {
+        out = out.child(section(detail_fields::FILES, files(s, item, k, dark), k));
+    }
+    if item.annotation_count > 0 && f.shows(detail_fields::ANNOTATIONS, true) {
         out = out.child(text(t::library_annotations(item.annotation_count as u64)).font(k.ty.ui).color(c.text_muted));
     }
     out
@@ -156,7 +176,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
 
 /// An entry's own field name as a label: `pages` → `Pages`; an initialism in capitals (`ISSN`).
 /// BibTeX's names, as `ref.bib` has them, in every language: they're what a person edits there.
-fn field_label(name: &str) -> String {
+pub(super) fn field_label(name: &str) -> String {
     if matches!(name, "issn" | "isbn" | "pmid" | "pmcid" | "lccn" | "mrnumber") {
         return name.to_uppercase();
     }
@@ -165,15 +185,23 @@ fn field_label(name: &str) -> String {
 }
 
 /// A field's label and its value side by side (design.md 7.1: labels muted, values in the text
-/// ink).
-fn pair(label: &str, value: El, k: &Kit) -> El {
+/// ink). A right-click on the label can hide the field, `id`, or pick others.
+fn pair(id: &str, label: &str, value: El, k: &Kit) -> El {
     let c = &k.c;
-    row().w_full().gap(12.0).items_start().child(text(label.to_string()).font(k.ty.ui).color(c.text_muted).wrap().w(LABEL_W).py(4.0)).child(col().grow(1.0).shrink().min_w(0.0).child(value))
+    let words = field_menu(text(label.to_string()).font(k.ty.ui).color(c.text_muted).wrap().w(LABEL_W).py(4.0), id);
+    row().w_full().gap(12.0).items_start().child(words).child(col().grow(1.0).shrink().min_w(0.0).child(value))
 }
 
-fn section(title: &str, body: El, k: &Kit) -> El {
+fn section(id: &str, body: El, k: &Kit) -> El {
     let c = &k.c;
-    col().w_full().gap(8.0).child(text(title.to_string()).font(k.ty.small_medium).color(c.text_muted).role("heading")).child(body)
+    let title = text(detail_fields::name(id).into_owned()).font(k.ty.small_medium).color(c.text_muted).role("heading");
+    col().w_full().gap(8.0).child(field_menu(title, id)).child(body)
+}
+
+/// `label` with the menu of the pane's fields on a right-click.
+fn field_menu(label: El, id: &str) -> El {
+    let id = id.to_string();
+    label.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| detail_fields::menu(s, Some(&id), p.into()))
 }
 
 /// Several items selected: their count, then Copy BibTeX, Copy citation keys, the reading
@@ -202,14 +230,22 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
         .child(row().w_full().child(trash))
 }
 
-/// Open, copy BibTeX, the reading status and Show in folder.
+/// Open, copy BibTeX, the reading status, Show in folder and which fields show.
 fn actions(s: &App, item: &Item, k: &Kit) -> El {
     let has = super::main_attachment(item).is_some();
     let open = has.then(|| Button::new(t::library_open()).variant(ButtonVariant::Submit).control_size(ControlSize::Small).icon(&ic::FILE_DOCUMENT).on_press(super::open_selected).build(k).key("library-open"));
     let bib = Button::new(t::library_copy_bibtex()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::copy_bibtex).build(k).key("library-copy-bib");
     let status = read_toggle(s, item, k);
     let reveal = IconButton::new(&ic::FOLDER).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(reveal_words()).on_press(super::reveal).build(k).key("library-reveal");
-    row().w_full().gap(8.0).center_y().children(open).child(bib).child(el().grow(1.0)).children(status).child(reveal)
+    let choose = IconButton::new(&ic::OUTLINE_SLIDERS)
+        .variant(IconButtonVariant::GhostMuted)
+        .control_size(ControlSize::Small)
+        .help(t::library_choose_fields())
+        .expanded(crate::own_menu::open_under(s, "library-choose-fields"))
+        .on_press(|s: &mut App| detail_fields::menu(s, None, crate::own_menu::At::Under("library-choose-fields".into())))
+        .build(k)
+        .key("library-choose-fields");
+    row().w_full().gap(8.0).center_y().children(open).child(bib).child(el().grow(1.0)).child(row().gap(4.0).children(status).child(reveal).child(choose))
 }
 
 /// The reading status as a mark, a different shape for each so a press visibly changes it: an
@@ -315,7 +351,7 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
             let Some(key) = s.library.data.as_ref().and_then(|d| d.by_id.get(&item_id).map(|&i| d.lib.items[i].key.clone())) else { return };
             let mut edit = TextEdit::new(&key);
             edit.set_selection(0, key.len());
-            s.library.key_edit = Some(FieldEdit { item: item_id.clone(), field: "key", edit, error: None });
+            s.library.key_edit = Some(FieldEdit { item: item_id.clone(), field: "key".to_string(), edit, error: None });
             tx.focus_when_shown(KEY_FIELD, false);
         });
     row().w_full().gap(4.0).center_y().child(editable_look(key, k.ty.mono, dark)).child(copy)
@@ -325,12 +361,12 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
 /// characters), Return or leaving it writes it, Esc goes back. A write that fails keeps the
 /// editor open with what was typed and says why under it (DESIGN.md: errors).
 #[expect(clippy::too_many_arguments, reason = "a view builder: each argument is a part of the field as drawn, and a struct for them would be built at one call")]
-fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit, dark: bool) -> El {
+fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit, dark: bool) -> El {
     let c = &k.c;
     if let Some(f) = s.library.field.as_ref().filter(|f| f.item == id && f.field == field) {
         // Long fields wrap as they read (Return still writes them); short ones are one line.
         let input = text_input(&f.edit, font).key(FIELD);
-        let input = if matches!(field, "title" | "author" | "journal" | "booktitle") { input } else { input.single_line() };
+        let input = if matches!(field, "title" | "author" | "editor" | "journal" | "booktitle" | "keywords" | "note") { input } else { input.single_line() };
         let input = input
             .label(label.to_string())
             .w_full()
@@ -374,7 +410,7 @@ fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, 
         _ if font.family == rune::Family::Mono => text(shown).font(font).color(ink).wrap_anywhere().grow(1.0).shrink().min_w(0.0),
         _ => text(shown).font(font).color(ink).wrap().grow(1.0).shrink().min_w(0.0),
     };
-    let item_id = id.to_string();
+    let (item_id, name) = (id.to_string(), field.to_string());
     let cell = row()
         .key(format!("library-v-{field}"))
         .role("button")
@@ -388,7 +424,7 @@ fn editable(s: &App, id: &str, field: &'static str, label: &str, shown: String, 
         .py(4.0)
         .radius(k.radius.md)
         .child(value)
-        .on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &item_id, field, tx));
+        .on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &item_id, &name, tx));
     editable_look(cell, font, dark)
 }
 
@@ -407,12 +443,12 @@ fn editable_look(cell: El, font: rune::TextStyle, dark: bool) -> El {
     cell.items_start().gap(4.0).border(1.0, rune::Color::TRANSPARENT).hover_border(tk.border_strong).hover_group().child(pencil)
 }
 
-fn start_edit(s: &mut App, id: &str, field: &'static str, tx: &mut Tx) {
+fn start_edit(s: &mut App, id: &str, field: &str, tx: &mut Tx) {
     let Some(e) = s.library.data.as_ref().and_then(|d| d.by_id.get(id).map(|&i| &d.lib.items[i])).and_then(|i| i.bib.as_ref()) else { return };
     let source = lanti_library::edit::field_source(e, field);
     let mut edit = TextEdit::new(&source);
     edit.set_selection(0, source.len());
-    s.library.field = Some(FieldEdit { item: id.to_string(), field, edit, error: None });
+    s.library.field = Some(FieldEdit { item: id.to_string(), field: field.to_string(), edit, error: None });
     tx.focus_when_shown(FIELD, false);
 }
 

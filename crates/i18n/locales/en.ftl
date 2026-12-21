@@ -5364,3 +5364,11 @@ library-unsure-not-pdf = This web address doesn’t lead to a PDF.
 library-read = Read
 # Library view: the same for a paper opened but not finished.
 library-reading = Reading
+# Library view: a button in the details pane, and the name of the menu it opens: which of an item's fields the pane shows.
+library-choose-fields = Choose fields
+# Library view: the details pane's menu of the fields it shows: takes the field that was right-clicked out of the pane ($name: Month).
+library-hide-field = Hide “{ $name }”
+# Library view: the details pane's menu of the fields it shows: opens the list of fields this item doesn't have yet.
+library-more-fields = More fields
+# Library view: the details pane's menu of the fields it shows: back to the ones it showed at first.
+library-reset-fields = Reset fields

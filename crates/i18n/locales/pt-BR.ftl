@@ -3479,3 +3479,7 @@ library-clipboard-picture = Imagem da área de transferência
 library-unsure-not-pdf = Este endereço da web não leva a um PDF.
 library-read = Lido
 library-reading = Lendo
+library-choose-fields = Escolher campos
+library-hide-field = Ocultar “{ $name }”
+library-more-fields = Mais campos
+library-reset-fields = Redefinir campos

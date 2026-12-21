@@ -3478,3 +3478,7 @@ library-clipboard-picture = Immagine dagli appunti
 library-unsure-not-pdf = Questo indirizzo web non porta a un PDF.
 library-read = Letto
 library-reading = In lettura
+library-choose-fields = Scegli i campi
+library-hide-field = Nascondi “{ $name }”
+library-more-fields = Altri campi
+library-reset-fields = Ripristina campi

@@ -3360,3 +3360,7 @@ library-clipboard-picture = Panodan resim
 library-unsure-not-pdf = Bu web adresi bir PDF’ye gitmiyor.
 library-read = Okundu
 library-reading = Okunuyor
+library-choose-fields = Alanları seç
+library-hide-field = “{ $name }” alanını gizle
+library-more-fields = Diğer alanlar
+library-reset-fields = Alanları sıfırla

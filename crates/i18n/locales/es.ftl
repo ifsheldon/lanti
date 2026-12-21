@@ -3434,3 +3434,7 @@ library-clipboard-picture = Imagen del portapapeles
 library-unsure-not-pdf = Esta dirección web no lleva a un PDF.
 library-read = Leído
 library-reading = Leyendo
+library-choose-fields = Elegir campos
+library-hide-field = Ocultar «{ $name }»
+library-more-fields = Más campos
+library-reset-fields = Restablecer campos

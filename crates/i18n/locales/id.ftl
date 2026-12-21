@@ -3165,3 +3165,7 @@ library-clipboard-picture = Gambar dari papan klip
 library-unsure-not-pdf = Alamat web ini tidak mengarah ke PDF.
 library-read = Sudah dibaca
 library-reading = Sedang dibaca
+library-choose-fields = Pilih kolom data
+library-hide-field = Sembunyikan “{ $name }”
+library-more-fields = Kolom data lainnya
+library-reset-fields = Atur ulang kolom data

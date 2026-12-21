@@ -3153,3 +3153,7 @@ library-clipboard-picture = 剪贴板上的图片
 library-unsure-not-pdf = 这个网址打开的不是 PDF。
 library-read = 已读
 library-reading = 在读
+library-choose-fields = 选择显示的字段
+library-hide-field = 隐藏“{ $name }”
+library-more-fields = 更多字段
+library-reset-fields = 恢复默认字段

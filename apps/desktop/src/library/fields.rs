@@ -15,7 +15,7 @@ pub fn commit_field(s: &mut App) -> bool {
         return true;
     };
     let dir = d.lib.items[i].dir.clone();
-    match lanti_library::edit::set_field(&dir, f.field, &f.edit.text) {
+    match lanti_library::edit::set_field(&dir, &f.field, &f.edit.text) {
         Ok(()) => {
             s.library.field = None;
             reload_items(s, &[dir]);
