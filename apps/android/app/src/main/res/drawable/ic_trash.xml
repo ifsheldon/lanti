@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The desktop theme's "trash" icon (rune-theme-opencode icons.rs), as a vector. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="20dp" android:height="20dp" android:viewportWidth="16.0" android:viewportHeight="16.0">
-    <path android:pathData="M5.5 4.5H2.5L4 14.5H12L13.5 4.5H10.5M5.5 4.5V1.5H10.5V4.5M5.5 4.5H10.5M6.5 11.5L6 7M9.5 11.5L10 7" android:strokeColor="#FF000000" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round" />
-</vector>

@@ -2,8 +2,7 @@
 # Cheap checks to run before pushing (a second or two; nothing is built): the core crates stay
 # UI-free, the product's name lives in brand.rs, every UI string goes through en.ftl and the
 # locales know only its messages and placeables, one Rune pin and one Psychoscript pin, no build output or benchmarks
-# tracked, the former product name nowhere in the tree, the mobile apps' strings made from the locales, tear/'s engine patches the root's, the release notes well-formed. Exits non-zero on any failure. Clippy, cargo test (which also checks the mobile apps'
-# C header against its Rust, crates/ffi/tests/it/header.rs) and the iOS/Android check run
+# tracked, the former product name nowhere in the tree, tear/'s engine patches the root's, the release notes well-formed. Exits non-zero on any failure. Clippy and cargo test run
 # separately.
 #   scripts/guardrails.sh
 set -uo pipefail
@@ -17,15 +16,15 @@ fail() { printf 'FAIL  %s\n' "$1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed '
 # prints a tree for each (blank-line separated); --no-dedupe, or a dependency an earlier tree
 # showed would hide what it pulls in from the later ones. reader-js is in the list so the engine
 # can never pull Rune, winit or wgpu in behind the core.
-ui=$(cargo tree -q --no-dedupe -p reader-core -p "$LOWER-library" -p "$LOWER-ref-formats" -p "$LOWER-library-pdf" -p "$LOWER-state" -p reader-ops -p reader-js -p reader-scan -p reader-ocr -p reader-ocr-wasm -p reader-3d -p "$FFI" -e normal,build --prefix none --target all 2>&1 |
+ui=$(cargo tree -q --no-dedupe -p reader-core -p "$LOWER-library" -p "$LOWER-ref-formats" -p "$LOWER-library-pdf" -p "$LOWER-state" -p reader-ops -p reader-js -p reader-scan -p reader-ocr -p reader-ocr-wasm -p reader-3d -e normal,build --prefix none --target all 2>&1 |
   awk 'BEGIN { RS = "" } { n = split($0, l, "\n"); root = l[1]; sub(/ .*/, "", root); s = ""
     for (i = 2; i <= n; i++) { split(l[i], w, " "); if (w[1] ~ /^(rune|rune-[a-z-]+|winit|wgpu|wgpu-[a-z-]+)$/ && !seen[root SUBSEP w[1]]++) s = s " " w[1] }
     if (s != "") print root ":" s }') || fail "cargo tree" "$ui"
 [ -z "$ui" ] || fail "core crates depend on UI crates" "$ui"
 
 # 2. The product's name (NAME_ZH_* too) and bundle id are spelled in apps/desktop/src/brand.rs only (and the CLI's
-# and the FFI crate's names in their Cargo.toml): no string literal in Rust, no message in a
-# locale, and nothing (comments too) in the scripts or the mobile apps, which read scripts/brand.sh.
+# name in its Cargo.toml): no string literal in Rust, no message in a
+# locale, and nothing (comments too) in the scripts, which read scripts/brand.sh.
 # The library is ours, not upstream's: its crates, its schema names and its environment variable
 # carry the name, so its code and its tests are left out of the Rust check.
 ours=(':!crates/library' ':!crates/ref-formats' ':!crates/library-pdf' ':!crates/state' ':!apps/desktop/src/library' ':!apps/cli/src/cmd/library' ':!apps/cli/tests/it/library*.rs' ':!apps/cli/tests/it/state.rs')
@@ -40,11 +39,7 @@ else
   names="$name|$hans|$hant"
   hits=$(git grep -n -i -E "\"[^\"]*($names|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
   hits+=$(git grep -n -i -E "$names|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
-  mobile=()
-  for d in apps/ios apps/android; do
-    for e in swift kt kts gradle plist xml yml yaml sh; do mobile+=("$d/*.$e"); done
-  done
-  hits+=$(git grep -n -i -E "$names|$id_re" -- scripts "${mobile[@]}")
+  hits+=$(git grep -n -i -E "$names|$id_re" -- scripts)
   [ -z "$hits" ] || fail "the name or bundle id outside brand.rs" "$hits"
 fi
 
@@ -110,13 +105,6 @@ built=$(git ls-files | grep -E '(^|/)(target|dist)/|\.(o|a|rlib|dylib|so|dll|exe
 [ -z "$built" ] || fail "build output tracked" "$built"
 bench=$(git ls-files | grep -i -E '(^|/)bench(es)?/|(^|/)scripts/[^/]*bench')
 [ -z "$bench" ] || fail "benchmarks tracked" "$bench"
-
-# 6. The mobile apps' words are what scripts/mobile-strings.sh makes of the locales (its stamp).
-. scripts/mobile-sum.sh
-[ "$(mobile_sum)" = "$(cat apps/mobile-strings.sum 2>/dev/null)" ] || fail "the mobile apps' strings are out of date with crates/i18n/locales" "scripts/mobile-strings.sh"
-
-# 7. The mobile apps' colours are what scripts/mobile-theme.sh makes of Rune's theme, at Cargo.lock's rev (its stamp).
-[ "$(mobile_theme_sum)" = "$(cat apps/mobile-theme.sum 2>/dev/null)" ] || fail "the mobile apps' colours are out of date with Rune's theme" "scripts/mobile-theme.sh"
 
 # 8. Adobe's PDF editor isn't named anywhere in the tree (code, comments, tests, docs, scripts),
 # any case; vendor/ (others' code) and binary files (a PDF's own producer string) aside. The

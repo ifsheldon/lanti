@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The desktop theme's "close" icon (rune-theme-opencode icons.rs), as a vector. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="20dp" android:height="20dp" android:viewportWidth="16.0" android:viewportHeight="16.0">
-    <path android:pathData="M4.5 11.5L8 8M8 8L11.5 4.5M8 8L4.5 4.5M8 8L11.5 11.5" android:strokeColor="#FF000000" android:strokeWidth="1" android:strokeLineCap="round" />
-</vector>

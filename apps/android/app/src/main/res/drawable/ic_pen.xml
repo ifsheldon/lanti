@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The desktop theme's "pencil-line" icon (rune-theme-opencode icons.rs), as a vector. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="20dp" android:height="20dp" android:viewportWidth="20.0" android:viewportHeight="20.0">
-    <path android:pathData="M9.58301 17.9166H17.9163M17.9163 5.83325L14.1663 2.08325L2.08301 14.1666V17.9166H5.83301L17.9163 5.83325Z" android:strokeColor="#FF000000" android:strokeWidth="1" android:strokeLineCap="square" />
-</vector>

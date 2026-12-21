@@ -1,6 +1,6 @@
 //! The theme colour (Settings ▸ Appearance, and the palette's "Theme colour: …" commands): Indigo
-//! (docs/design/visual.md 2.3, the default, desktop only for now), Verdigris or one of msg-bot's
-//! palette (`colors.rs`, made with the mobile apps' by scripts/mobile-theme.sh), or Black and white,
+//! (docs/design/visual.md 2.3, the default), Verdigris or one of msg-bot's
+//! palette (`colors.rs`, made by scripts/theme-colours.sh), or Black and white,
 //! the text colour as without one. It fills the primary
 //! buttons (Submit) and the checked switches and checkboxes (`chrome::kit`, `chrome::switch_kit`),
 //! white on it: 4.60:1 or more in light, 6.18:1 or more in dark. Its accent (msg-bot's `--accent`,
@@ -28,7 +28,7 @@ use colors::{MONO_ACCENT_DARK, MONO_ACCENT_LIGHT};
 
 /// Indigo, visual.md 2.3's ink blue: its fill #3D57A9 (6.7:1 under white) in light, #425DAF
 /// (6.2:1) in dark; its accent #344DA2 (7.0:1 on the light window) and #A5BCF9 (8.6:1 on the dark
-/// one). Written here, not in the generated `colors.rs`: the mobile apps don't have it yet.
+/// one). Written here, not in the generated `colors.rs`: its colours were picked, not computed.
 const INDIGO: ThemeColor = ThemeColor {
     id: "indigo",
     name: t::theme_colour_indigo,

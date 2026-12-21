@@ -21,10 +21,6 @@ pseudo = []
 # Reads the Fluent files at build time only; nothing parses at run time.
 fluent-syntax = "0.12"
 
-[dev-dependencies]
-# examples/mobile_strings.rs: the mobile apps' string resources from the same files.
-fluent-syntax = "0.12"
-
 [target.'cfg(target_vendor = "apple")'.dependencies]
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSLocale", "NSString"] }
 

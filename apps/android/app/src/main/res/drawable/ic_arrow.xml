@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The desktop theme's "arrow-up-right" icon (rune-theme-opencode icons.rs), as a vector. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="20dp" android:height="20dp" android:viewportWidth="16.0" android:viewportHeight="16.0">
-    <path android:pathData="M11 9.56V5H6.44M11 5L5 11" android:strokeColor="#FF000000" android:strokeWidth="1" />
-</vector>

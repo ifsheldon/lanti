@@ -1,4 +1,4 @@
-// Made by scripts/mobile-theme.sh from Verdigris and msg-bot's palette: edit the script, not this.
+// Made by scripts/theme-colours.sh from Verdigris and msg-bot's palette: edit the script, not this.
 
 use super::ThemeColor;
 use reader_i18n::t;

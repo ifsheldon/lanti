@@ -1,14 +1,11 @@
 # The app's sounds
 
-Three sounds, one instrument: a felt-mallet marimba note, made by `scripts/sounds.sh` (ffmpeg
-and uv; the polish is `scripts/sounds.py`). Desktop WAVs are here; the phones' page-added note is
-`apps/ios/Sources/Sounds/page-added.caf` and `apps/android/app/src/main/res/raw/sound_page_added.ogg`.
-When each plays, and when it doesn't: `apps/desktop/src/sounds.rs`, `apps/ios/Sources/Support/Feedback.swift`,
-`apps/android/app/src/main/kotlin/reader/app/Feedback.kt`.
+Two sounds, one instrument: a felt-mallet marimba note, made by `scripts/sounds.sh` (ffmpeg
+and uv; the polish is `scripts/sounds.py`). When each plays, and when it doesn't:
+`apps/desktop/src/sounds.rs`.
 
 | Sound | Plays when | Made from |
 | --- | --- | --- |
-| page added (phones) | the scanner's Auto-capture adds a page | the note, 320 ms |
 | `agent-take.wav` | an agent takes control of a window (desktop) | the note, then a major third above it, 100 ms apart, 400 ms |
 | `agent-release.wav` | the agent finishes, is stopped or goes quiet (desktop) | the same two notes, falling |
 
@@ -26,3 +23,5 @@ with this prompt:
 The owner chose it from three polished sets (felt marimba, soft vibraphone, sine and wood), made
 from 32 takes of eight prompts in that flow. The generator doesn't make clean intervals, so the
 agent's pair is this note at two pitches.
+
+ElevenLabs' terms allow shipping it in the app (confirmed by Lanti's owner, 2026-12-22).

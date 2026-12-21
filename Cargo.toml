@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/view-core", "crates/mobile-view", "crates/rune-view", "crates/export", "crates/i18n", "crates/js", "crates/plugins", "crates/plugin-gpu", "crates/ink", "crates/ink-gpu", "crates/ink-webgl", "crates/plugins-wasm", "crates/log", "crates/mcp", "crates/ocr", "crates/ocr-wasm", "crates/ops", "crates/pdf3d", "crates/render-3d", "crates/render-gpu", "crates/scan", "crates/sign", "crates/sign-wasm", "crates/ffi", "crates/library", "crates/ref-formats", "crates/library-pdf", "crates/state", "apps/cli", "apps/desktop", "apps/setup"]
+members = ["crates/core", "crates/view-core", "crates/mobile-view", "crates/rune-view", "crates/export", "crates/i18n", "crates/js", "crates/plugins", "crates/plugin-gpu", "crates/ink", "crates/ink-gpu", "crates/ink-webgl", "crates/plugins-wasm", "crates/log", "crates/mcp", "crates/ocr", "crates/ocr-wasm", "crates/ops", "crates/pdf3d", "crates/render-3d", "crates/render-gpu", "crates/scan", "crates/sign", "crates/sign-wasm", "crates/library", "crates/ref-formats", "crates/library-pdf", "crates/state", "apps/cli", "apps/desktop", "apps/setup"]
 exclude = ["vendor", "tear"]
 
 [workspace.package]
@@ -34,22 +34,6 @@ inherits = "release"
 codegen-units = 16
 lto = "thin"
 incremental = false
-
-# The mobile apps' library (crates/ffi; scripts/build-ios-xcframework.sh,
-# scripts/build-android-libs.sh): fat LTO and stripped for smallest mobile bundles. No panic
-# crosses the C interface (catch_unwind at every call), so panics unwind here too.
-[profile.mobile]
-inherits = "dist"
-codegen-units = 1
-lto = "fat"
-strip = true
-
-# The mobile library for development (the scripts' --dev; Gradle's debug builds): thin LTO and
-# release's sixteen codegen units, so a change to the core relinks in a fraction of the time.
-[profile.mobile-dev]
-inherits = "release"
-lto = "thin"
-strip = true
 
 # Standalone browser OCR worker (crates/ocr-wasm, built by scripts/web.sh): opt-level 3
 # because rten's SIMD128 GEMM needs full optimisation (26-34x faster than opt-level = "s"),

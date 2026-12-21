@@ -1,7 +1,0 @@
-{
-  "colors" : [
-    { "color" : { "color-space" : "srgb", "components" : { "alpha" : "1.000", "blue" : "0.208", "green" : "0.176", "red" : "0.722" } }, "idiom" : "universal" },
-    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "color" : { "color-space" : "srgb", "components" : { "alpha" : "1.000", "blue" : "0.443", "green" : "0.455", "red" : "0.945" } }, "idiom" : "universal" }
-  ],
-  "info" : { "author" : "scripts/mobile-theme.sh", "version" : 1 }
-}

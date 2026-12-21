@@ -6,8 +6,6 @@
 #            system localises (the desktop entry's Name[zh_*], the bundle's InfoPlist.strings)
 #   ID       BUNDLE_ID: macOS bundle identifier, Linux app id, desktop entry and icon names
 #   CLI      the CLI's [[bin]] name (apps/cli/Cargo.toml), also the release files' prefix
-#   FFI, LIB the mobile C interface's package and its library (crates/ffi/Cargo.toml): lib<LIB>.a,
-#            lib<LIB>.so, <LIB>.xcframework
 #   LOWER    NAME in lower case; APP, the desktop app's package and binary, is
 #            <lower>-desktop; the CLI's package is <lower>-cli (its command is CLI), the Windows
 #            setup's <lower>-setup
@@ -20,14 +18,12 @@ NAME_HANS=$(sed -n 's/^pub const NAME_ZH_HANS: &str = "\(.*\)";/\1/p' "$BRAND")
 NAME_HANT=$(sed -n 's/^pub const NAME_ZH_HANT: &str = "\(.*\)";/\1/p' "$BRAND")
 ID=$(sed -n 's/^pub const BUNDLE_ID: &str = "\(.*\)";/\1/p' "$BRAND")
 CLI=$(awk '/^\[\[bin\]\]/{b=1} b && /^name/{gsub(/"/,"",$3); print $3; exit}' "$ROOT/apps/cli/Cargo.toml")
-FFI=$(awk '/^\[package\]/{p=1} p && /^name/{gsub(/"/,"",$3); print $3; exit}' "$ROOT/crates/ffi/Cargo.toml")
-LIB=$(awk '/^\[lib\]/{l=1} l && /^name/{gsub(/"/,"",$3); print $3; exit}' "$ROOT/crates/ffi/Cargo.toml")
 LOWER=$(echo "$NAME" | tr '[:upper:]' '[:lower:]')
 # shellcheck disable=SC2034 # Used by the scripts that source this.
 APP="$LOWER-desktop"
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/apps/desktop/Cargo.toml" | head -1)
-[ -n "$NAME" ] && [ -n "$NAME_HANS" ] && [ -n "$NAME_HANT" ] && [ -n "$ID" ] && [ -n "$CLI" ] && [ -n "$FFI" ] && [ -n "$LIB" ] && [ -n "$VERSION" ] || {
-  echo "Could not read the names from $BRAND, apps/cli/Cargo.toml and crates/ffi/Cargo.toml." >&2
+[ -n "$NAME" ] && [ -n "$NAME_HANS" ] && [ -n "$NAME_HANT" ] && [ -n "$ID" ] && [ -n "$CLI" ] && [ -n "$VERSION" ] || {
+  echo "Could not read the names from $BRAND and apps/cli/Cargo.toml." >&2
   exit 1
 }
 

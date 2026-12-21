@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- The window before Compose draws: the theme's bg-base, so the first frame is already right. -->
-    <color name="window">#FFFFFF</color>
-</resources>

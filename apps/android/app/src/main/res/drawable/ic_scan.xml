@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The camera scanner mockups' icon (approved 2026-11-29), as a vector. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FF000000" android:pathData="M3,8V3h5v2H5v3H3zM16,3h5v5h-2V5h-3V3zM3,16h2v3h3v2H3V16zM19,16h2v5h-5v-2h3V16zM8,8h8v2H8V8zM8,11h8v2H8V11zM8,14h5v2H8V14z" />
-</vector>

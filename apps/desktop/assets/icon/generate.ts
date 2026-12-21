@@ -1,19 +1,16 @@
 // Regenerates the app icon's files from the SVGs beside this script: png/icon-<N>.png (Linux's
 // hicolor icons and window icon, About, the browser build's favicon), icon.icns (with macOS's
 // iconutil), icon.ico (Windows: the executable and the installer), png/apple-touch-icon.png and
-// png/icon-maskable-<N>.png (the browser build's home-screen icons) and iOS's app icon in its three
-// appearances. The mark is an open book in ink on warm paper, an orchid (the name's first
+// png/icon-maskable-<N>.png (the browser build's home-screen icons). The mark is an open book in ink on warm paper, an orchid (the name's first
 // character) left blank in its pages, the middle leaf being the gutter: one path, the leaves really
 // cut out. icon.svg, the mark on the top-lit tile with macOS's shadow under it, is drawn at 64 px
 // and up; icon-small.svg, three thicker leaves instead of four, the pages' sides on whole pixels at
 // 16 and 32, on the tile flat, below that; icon-win.svg is that filling the square (Windows);
-// icon-bleed.svg is icon.svg's paper edge to edge (iOS masks the square itself),
-// icon-dark-bleed.svg that at night (the mark in paper on a dark tile) and icon-mono.svg the mark
-// alone (iOS's tinted icons, the start screen).
+// icon-bleed.svg is icon.svg's paper edge to edge (iOS masks the square itself)
+// and icon-mono.svg the mark alone (the start screen).
 // AppIcon.icon/ is the layered Icon Composer source compiled by scripts/bundle-macos.sh via
 // actool into Assets.car for macOS 26+ Light, Dark, Clear and Tinted icons; favicon.svg is the
-// browser tab favicon switching between paper and dark ink via prefers-color-scheme; Android's
-// adaptive icon is the same mark as vectors (apps/android/.../ic_launcher_*.xml).
+// browser tab favicon switching between paper and dark ink via prefers-color-scheme.
 // Every build takes its icon from these files. On a Mac: bun install && bun run generate.ts, then
 // commit what changed.
 import { Resvg } from "@resvg/resvg-js"
@@ -94,13 +91,6 @@ const opaque = async (drawing: string, size: number, background: string) => {
   return new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", new Uint8Array(ihdr.buffer)), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", new Uint8Array())])
 }
 
-// iOS (apps/ios/Sources/Assets.xcassets/AppIcon.appiconset): one 1024 px square per appearance.
-// Dark is the mark in paper on the night tile; tinted is the one-colour drawing on black, which
-// iOS reads as grey levels to tint.
-const ios = join(dir, "../../../ios/Sources/Assets.xcassets/AppIcon.appiconset")
-await Bun.write(join(ios, "icon-1024.png"), await opaque(await svg("icon-bleed.svg"), 1024, "#f6f1e7"))
-await Bun.write(join(ios, "icon-1024-dark.png"), await opaque(await svg("icon-dark-bleed.svg"), 1024, "#22201d"))
-await Bun.write(join(ios, "icon-1024-tinted.png"), await opaque(await svg("icon-mono.svg"), 1024, "#000000"))
 // The browser build's home-screen icon (scripts/web.sh): iOS rounds the square itself.
 await Bun.write(join(dir, "png", "apple-touch-icon.png"), await opaque(await svg("icon-bleed.svg"), 180, "#f6f1e7"))
 // And Android's, from the installed web app's manifest: the launcher cuts the square to its own
@@ -109,4 +99,4 @@ await Bun.write(join(dir, "png", "apple-touch-icon.png"), await opaque(await svg
 const maskable = (await svg("icon-bleed.svg")).replace("translate(-123.904 -123.904) scale(1.242)", "translate(3.2768 3.2768) scale(0.9936)")
 if (!maskable.includes("scale(0.9936)")) throw new Error("icon-bleed.svg's mark moved: work out the maskable icon's transform again")
 for (const size of [192, 512]) await Bun.write(join(dir, "png", `icon-maskable-${size}.png`), await opaque(maskable, size, "#f6f1e7"))
-console.log("Regenerated png/, icon.icns, icon.ico and iOS's app icon.")
+console.log("Regenerated png/, icon.icns and icon.ico.")

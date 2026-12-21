@@ -70,8 +70,6 @@ rustPlatform.buildRustPackage {
       lib.fileset.unions (
         map (path: lib.fileset.maybeMissing (root + path)) [
           "/.github/workflows"
-          "/apps/android"
-          "/apps/ios"
           "/flake.lock"
           "/flake.nix"
           "/fuzz"
