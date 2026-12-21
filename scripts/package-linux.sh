@@ -137,9 +137,10 @@ priority: optional
 maintainer: "${MAINTAINER:-$NAME maintainers <noreply@localhost>}"
 license: AGPL-3.0-only
 description: |-
-  Fast PDF reader
-  A native PDF reader with tabs, text selection, search and OCR, and $CLI,
-  a command-line tool with JSON output for scripts.
+  Reference manager and PDF reader
+  A native reference manager that keeps papers as plain files in your folders,
+  with a PDF reader and editor, and $CLI, a command-line tool with JSON output
+  for scripts.
 scripts:
   postinstall: refresh-desktop.sh
   postremove: refresh-desktop.sh
@@ -183,7 +184,7 @@ overrides:
       - xdg-desktop-portal
 rpm:
   group: Applications/Publishing
-  summary: Fast PDF reader
+  summary: Reference manager and PDF reader
 EOF
   } > "$D/nfpm.yaml"
   OUTFILE="$OUT/$CLI-$VERSION-linux-$LABEL.$1"

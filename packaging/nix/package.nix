@@ -149,7 +149,7 @@ rustPlatform.buildRustPackage {
   };
 
   meta = {
-    description = "Native PDF reader with tabs, search, OCR, page editing and forms";
+    description = "Native reference manager and PDF reader, with papers kept as plain files";
     homepage = constant "WEBSITE";
     # The apps as a whole are AGPL-3.0-only (LICENSE, NOTICE).
     license = lib.licenses.agpl3Only;

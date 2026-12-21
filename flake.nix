@@ -1,5 +1,5 @@
 {
-  description = "A free, native PDF reader built in Rust";
+  description = "A fast, free reference manager and PDF reader built in Rust";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 

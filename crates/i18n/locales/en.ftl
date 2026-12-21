@@ -1495,7 +1495,7 @@ sys-workspaces = Workspaces
 ## About (the app menu's first item on macOS, the ≡ menu's File elsewhere).
 
 # Under the app's name: what it is.
-about-tagline = A fast, free, native PDF reader.
+about-tagline = A fast, free reference manager and PDF reader.
 # The first part of the version line; the commit and its date follow it.
 about-version = Version { $version }
 about-copy-version = Copy version
@@ -2808,9 +2808,9 @@ mobile-details = Details
 # The setup window's title.
 setup-title = { $name } setup
 # Under the app's name: what it is, in a few words.
-setup-tagline = A fast PDF reader
+setup-tagline = A reference manager and PDF reader
 # Linux: the desktop entry's GenericName, what kind of app it is in launchers (its Comment is setup-tagline).
-desktop-generic-name = PDF Reader
+desktop-generic-name = Reference Manager
 setup-install = Install
 setup-uninstall = Uninstall
 setup-try-again = Try again
