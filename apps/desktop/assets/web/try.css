@@ -6,8 +6,9 @@
 }
 #name { position: absolute; left: 0; right: 0; top: 50%; margin-top: -32px }
 #name span { display: none }
-#name svg { display: block; height: 56px; margin: auto; fill: currentColor; stroke: currentColor; stroke-linejoin: round }
-:root:lang(zh) #name [lang="zh"], :root:lang(en) #name [lang="en"] { display: block }
+#name svg { display: block; height: 56px; fill: currentColor; stroke: currentColor; stroke-linejoin: round }
+#name .mark { height: 50px; stroke: none }
+:root:lang(zh) #name [lang="zh"], :root:lang(en) #name [lang="en"] { display: flex; justify-content: center; align-items: center; gap: 18px }
 #under { margin-top: 48px }
 #note { display: none }
 #opening { color: var(--dim); font-size: 14px; white-space: nowrap }

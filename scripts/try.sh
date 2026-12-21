@@ -41,7 +41,7 @@ swap(r'<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\n', "", 5)
 swap(r'<script type="module" src="./pwa.js"></script>\n', "")
 swap(r'<script src="./notice.js"></script>\n', "")
 swap(r'<div id="notice".*</div>\n(?=</html>)', (web / "try.html").read_text(encoding="utf-8"))
-swap(r'(?<=<meta charset="utf-8">\n)', '<script src="./try.js"></script>\n<link rel="icon" href="data:,">\n')
+swap(r'(?<=<meta charset="utf-8">\n)', '<script src="./try.js"></script>\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n')
 swap(r'</style>\n(?=<div id="boot">)', (web / "try.css").read_text(encoding="utf-8") + "</style>\n")
 # What starts the app's download waits in a template until try.js knows the browser can draw it.
 starts = r'<script type="module" src="./boot.js"></script>\n|<link rel="(?:preload|modulepreload)"[^>]*>\n'
@@ -50,7 +50,7 @@ if 'app_bg.wasm' not in app or 'src="./boot.js"' not in app or './app.js' not in
     sys.exit("index.html: what starts the app isn't where it was")
 page = re.sub(starts, "", page)
 swap(r'(?=</html>)', f'<template id="app-start">\n{app}</template>\n')
-# The name as the site draws it, in place of the icon.
+# The mark and the name as the site draws them, in place of the icon.
 name = lambda f: re.search(r'<a class="name"[^>]*>(<svg.*?</svg>)</a>', pathlib.Path(f).read_text(encoding="utf-8")).group(1)
 swap(r'<img src="data:[^>]*>', f'<div id="name"><span lang="zh">{name("site/zh/index.html")}</span><span lang="en">{name("site/index.html")}</span></div>')
 swap(r'(?<=<div id="note" aria-hidden="true">Loading</div>\n)', '      <div id="opening"></div>\n')

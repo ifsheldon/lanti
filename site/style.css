@@ -64,9 +64,13 @@ nav a { color: inherit; text-decoration: none; white-space: nowrap; }
 nav a:hover { text-decoration: underline; }
 /* The name is drawn, not set: two characters of a licensed typeface, whose file isn't ours to hand
    out (Chinese), and Crimson Text SemiBold (English). */
-nav .name { margin-right: auto; }
+nav .name { margin-right: auto; display: flex; align-items: center; gap: 12px; }
 nav .name svg { display: block; height: 40px; width: auto; fill: currentColor; stroke: currentColor; stroke-linejoin: round; }
 nav .name:lang(en) svg { height: 32px; }
+/* The mark (docs/lanti/design.md, 9), one colour with the name: its own shape for small sizes. */
+nav .name .mark, nav .name:lang(en) .mark { height: 30px; stroke: none; }
+/* The app's icon, as it is on the computer. */
+.icon img { filter: drop-shadow(0 14px 28px light-dark(rgb(27 42 92 / .22), rgb(0 0 0 / .4))); }
 .band nav a:not(.name) { color: var(--band-muted); }
 .theme { display: grid; place-items: center; width: 36px; height: 36px; margin: 0 -8px 0 -12px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
 .theme[hidden] { display: none; }
@@ -181,7 +185,9 @@ section.part { padding: 140px 0; }
 
 /* 7. */
 .end { padding: 170px 0 150px; }
-.end .wrap { display: grid; justify-items: start; gap: 24px; }
+.end .wrap { display: grid; grid-template-columns: 1fr auto; gap: 64px; align-items: center; }
+.end .wrap > div { display: grid; justify-items: start; gap: 24px; }
+.end .icon img { width: clamp(180px, 21vw, 264px); }
 .end .button { margin-top: 16px; }
 .end h2 { font-size: clamp(38px, 6vw, 80px); }
 
@@ -194,6 +200,7 @@ section.part { padding: 140px 0; }
 
 /* The small pages: download, docs. */
 .page { max-width: 720px; padding: 72px 0 140px; }
+.page .icon img { width: 104px; margin-bottom: 32px; filter: drop-shadow(0 6px 14px light-dark(rgb(33 28 23 / .16), rgb(0 0 0 / .4))); }
 .page h1 { font-size: clamp(36px, 5vw, 56px); margin-bottom: 24px; }
 .page h2 { font-size: 26px; margin: 56px 0 12px; scroll-margin-top: 24px; letter-spacing: 0; }
 .page p + p, .page p + pre, .page pre + p { margin-top: 14px; }
@@ -207,6 +214,9 @@ section.part { padding: 140px 0; }
   .collect-head { gap: 16px; margin-bottom: 36px; }
   .hero-side { max-width: none; padding: 0; gap: 22px; }
   .own .sync { order: 2; }
+  .end .wrap { grid-template-columns: 1fr; gap: 40px; }
+  .end .icon { order: -1; }
+  .end .icon img { width: 112px; }
 }
 @media (max-width: 760px) {
   header nav { gap: 16px; height: 64px; font-size: 15px; }
@@ -239,7 +249,9 @@ section.part { padding: 140px 0; }
   .foot { padding: 48px 0 56px; }
 }
 /* GitHub is in the footer too, and the row has room for the rest. */
-@media (max-width: 560px) { header nav { gap: 16px; font-size: 15px; } nav .name svg { height: 32px; } nav .name:lang(en) svg { height: 25px; } nav .gh { display: none; } }
+@media (max-width: 560px) { header nav { gap: 16px; font-size: 15px; } nav .name { gap: 8px; } nav .name svg { height: 32px; } nav .name:lang(en) svg { height: 25px; } nav .name .mark, nav .name:lang(en) .mark { height: 24px; } nav .gh { display: none; } }
+/* Download is on the home page's first screen and in the footer. */
+@media (max-width: 430px) { header nav a[href$="/download/"] { display: none; } }
 @media (max-width: 380px) { header nav { gap: 11px; font-size: 14px; } nav .name:lang(en) svg { height: 22px; } h1 { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
