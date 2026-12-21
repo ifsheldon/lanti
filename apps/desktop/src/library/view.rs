@@ -8,13 +8,14 @@
 //! on another project's row, into that project; on the details column, opened only. While they're
 //! dragged, a layer says which (`drop_layer`).
 
-use super::{Load, Pick, SEARCH, TABLE, drop_layer, ingest, prefs};
+use super::{Load, Pick, SEARCH, TABLE, columns, drop_layer, ingest, prefs};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
-use lanti_library::listing::{Attached, Column};
+use lanti_library::columns::Column;
+use lanti_library::listing::Attached;
 use rune::{Align, Drag, El, Phase, Tx, col, el, icon, row, text, text_input};
-use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, SortDir, Table, TableColumn, TableStyle};
+use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, SortDir, Table, TableStyle};
 use rune_theme_opencode::icons as ic;
 use std::borrow::Cow;
 
@@ -22,9 +23,9 @@ use std::borrow::Cow;
 const FRAME_RADIUS: f32 = 10.0;
 const ROW_H: f32 = 32.0;
 /// The cells' inset either side.
-const CELL_PAD: f32 = 8.0;
-/// The tags column's width until the person drags it: two short tags, or one and "+N".
-const TAGS_W: f32 = 120.0;
+pub(super) const CELL_PAD: f32 = 8.0;
+/// What comes before a title in its cell: the unread dot, the attachment's mark and their gaps.
+pub(super) const UNREAD_MARK_W: f32 = 6.0 + 4.0 + 14.0 + 8.0;
 /// An empty state's paragraph: at most 64 Latin or 36 CJK characters wide (design.md 3), so
 /// about 13 pt × 36 for either.
 const PARAGRAPH_W: f32 = 440.0;
@@ -32,16 +33,23 @@ const PARAGRAPH_W: f32 = 440.0;
 const HANDLE_W: f32 = 6.0;
 /// Dragged this far under its narrowest, a pane is put away.
 const COLLAPSE: f32 = 64.0;
-/// The table's columns at their narrowest (title 200, authors 80, year 44, venue 64, tags 48,
-/// added 92) and its scroll bar: below this its last columns would be cut off.
+/// Below this the last of the columns shown at first would be cut off: title 200, authors 80 and
+/// venue 64 at their narrowest, year 64 and added 100, tags 48, and a few points over. With more
+/// columns the table scrolls sideways.
 const TABLE_MIN: f32 = 560.0;
+
+/// The width a body `width` wide leaves the table beside the panes shown.
+fn table_width(s: &App, width: f32, side: bool, detail: bool) -> f32 {
+    let p = &s.library.panes;
+    width - 2.0 * crate::chrome::INSET - if side { p.side } else { 0.0 } - if detail { p.detail } else { 0.0 }
+}
 
 /// Which panes show in a window `width` wide: as the person left them while the table keeps its
 /// narrowest width; below that the details pane goes first, then the sidebar (design.md 7: the
 /// table is the content). Their settings stay: widen the window and they come back.
 pub fn panes_shown(s: &App, width: f32) -> (bool, bool) {
     let p = &s.library.panes;
-    let room = |side: bool, detail: bool| width - 2.0 * crate::chrome::INSET - if side { p.side } else { 0.0 } - if detail { p.detail } else { 0.0 };
+    let room = |side: bool, detail: bool| table_width(s, width, side, detail);
     // Before the window's size is known (0), as set.
     if width <= 0.0 || room(p.side_open, p.detail_open) >= TABLE_MIN {
         return (p.side_open, p.detail_open);
@@ -62,7 +70,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
         Load::NoProject => return frame(super::first_run::screen(s, k, dark), k, false),
         Load::Missing(path) => super::first_run::missing(path, k, dark),
         Load::Failed { path, why } => failed(path, why, k),
-        Load::Loading(_) | Load::Ready => table_area(s, k, dark, side, detail, left),
+        Load::Loading(_) | Load::Ready => table_area(s, k, dark, (side, detail), table_width(s, width, side, detail), left),
     };
     // Without the sidebar the frame brings its own row and insets (`frame`).
     if !side {
@@ -117,8 +125,9 @@ fn frame(content: El, k: &Kit, sidebar: bool) -> El {
 }
 
 /// The search bar, the table and the details pane (when it shows: `panes_shown`); the pills over
-/// them; during a drag, the layer over them (`left`: what a floating sidebar covers).
-fn table_area(s: &App, k: &Kit, dark: bool, side: bool, detail: bool, left: f32) -> El {
+/// them; during a drag, the layer over them (`left`: what a floating sidebar covers). `table_w`:
+/// the table's width.
+fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_w: f32, left: f32) -> El {
     let st = &s.library;
     let tk = tokens::tokens(dark);
     let mut middle = row().key("library-main").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface);
@@ -131,7 +140,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, side: bool, detail: bool, left: f32)
         None => el().grow(1.0),
         Some(d) if d.rows.is_empty() && !pending => empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
-        Some(_) => table(s, k, dark),
+        Some(_) => table(s, k, dark, table_w),
     };
     middle = middle.child(col().key("library-list").grow(1.0).h_full().min_w(0.0).child(main));
     // The details pane once there are items to pick.
@@ -408,7 +417,7 @@ fn item_at(s: &App, i: usize) -> Option<usize> {
     s.library.visible.get(i.checked_sub(pending_rows(s).len())?).copied()
 }
 
-fn table(s: &App, k: &Kit, dark: bool) -> El {
+fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     let tk = tokens::tokens(dark);
     let style = TableStyle {
         row_height: ROW_H,
@@ -433,26 +442,14 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
     let faint = tk.text_faint;
     let muted = tk.text_muted;
     let strong = tk.text_strong;
-    let title_font = rune::TextStyle { weight: 600.0, ..k.ty.ui };
-    let chip_font = rune::TextStyle::new(12.0, 400.0).lh(16.0);
+    let title_font = title_font(k);
+    let chip_font = CHIP_FONT;
     let chip_fill = tk.hover();
     let chip_ink = tk.text;
     let spin_ink = k.c.icon_muted;
     let skit = k.clone();
-    // The title takes the room the others leave (design.md 7.1); they keep to what their words
-    // need: at 1280 pt a typical title shows most of itself beside the details pane.
-    let cols = [
-        TableColumn::new(Column::Title.id(), t::library_col_title()).flex(4.0).min(200.0).sortable(),
-        TableColumn::new(Column::Authors.id(), t::library_col_authors()).flex(1.2).min(80.0).max(320.0).sortable(),
-        TableColumn::new(Column::Year.id(), t::library_col_year()).width(64.0).min(44.0).align(Align::End).sortable(),
-        TableColumn::new(Column::Venue.id(), t::library_col_venue()).flex(0.9).min(64.0).max(280.0).sortable(),
-        // As wide as a tag or two, so the cell can show whole chips (`tag_chips`); the person
-        // can widen it.
-        TableColumn::new(Column::Tags.id(), t::library_tags()).width(TAGS_W).min(48.0).max(320.0).sortable(),
-        TableColumn::new(Column::Added.id(), t::library_col_added()).width(100.0).min(92.0).align(Align::End).sortable(),
-    ];
-    let mut tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| pending_rows(s).len() + s.library.visible.len(), |s: &App, i| row_id(s, i)).key(TABLE).name(t::library_tab()).style(style).scroll_bar(true).cursor_outline(false);
-    for col in cols {
+    let mut tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| pending_rows(s).len() + s.library.visible.len(), |s: &App, i| row_id(s, i)).key(TABLE).name(t::library_tab()).style(style).scroll_bar(true).cursor_outline(false).scroll_wide(true).virtual_columns(true);
+    for col in columns::defs(&s.library.table, table_w) {
         tb = tb.column(col);
     }
     tb.cell(move |s: &App, i, col| {
@@ -494,22 +491,28 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
                 }
                 Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(row().gap(4.0).center_y().child(dot).child(mark)).child(words).children(todo)).label(label)
             }
-            "authors" => Cell::text(r.authors.clone()).color(muted),
-            "year" => Cell::text(r.year.clone()).color(muted),
-            "venue" => Cell::text(r.venue.clone()).color(muted),
             "tags" => {
                 let Some(ix) = item_at(s, i) else { return Cell::text("") };
                 let tags = &d.lib.items[ix].tags;
-                let room = s.library.table.column_width(Column::Tags.id()).unwrap_or(TAGS_W) - 2.0 * CELL_PAD;
+                let room = columns::tags_width(&s.library.table, table_w) - 2.0 * CELL_PAD;
                 let chip = |t: &str| row().h(20.0).px(6.0).center().radius(4.0).fill(chip_fill).min_w(0.0).shrink().child(text(t.to_string()).font(chip_font).color(chip_ink).truncate().min_w(0.0));
-                let (shown, more) = tag_chips(tags, room, chip_font);
+                let (shown, more) = tag_chips(tags, room);
                 let rest = (more > 0).then(|| text(t::library_more_tags(more as u64)).font(chip_font.features(crate::chrome::TNUM)).color(muted));
                 let cell = row().gap(4.0).center_y().w_full().min_w(0.0).clip_soft(0.0).children(tags[..shown].iter().map(|t| chip(t))).children(rest);
                 // What "+N" stands for, on hover.
                 let cell = if more > 0 { cell.help(r.tags.clone()) } else { cell };
                 Cell::el(cell).label(r.tags.clone())
             }
-            _ => Cell::text(r.added.clone()).color(muted),
+            // The attachment's mark again, for a list that shows or sorts by it.
+            "attachment" => match r.attached {
+                Attached::OnDisk => Cell::el(icon(&ic::FILE_DOCUMENT, 14.0).color(muted)).label(t::library_col_attachment()),
+                Attached::Missing => Cell::el(icon(&ic::FILE_DOCUMENT, 14.0).color(faint).opacity(0.6)).label(t::library_attachment_missing()),
+                Attached::None => Cell::text(""),
+            },
+            col => match (Column::from_id(col), item_at(s, i)) {
+                (Some(c), Some(ix)) => Cell::text(columns::cell_text(&s.library, d, ix, c).into_owned()).color(muted),
+                _ => Cell::text(""),
+            },
         }
     })
     .row(move |s: &App, i, e| {
@@ -552,6 +555,9 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
         }
     })
     .on_column_resize_end(|s: &mut App, _, _| super::save_prefs(s))
+    .on_column_fit(|s: &mut App, col, _| columns::fit_one(s, col))
+    .on_reorder(|s: &mut App, from, to, _| columns::reorder(s, from, to))
+    .on_header_secondary_press(|s: &mut App, col, p, _| columns::open_menu(s, col, p.into()))
     .build(s, &tkit)
     // Keeps the table's own key (its scrolling into view is by it).
     .w_full()
@@ -559,19 +565,35 @@ fn table(s: &App, k: &Kit, dark: bool) -> El {
     .min_h(0.0)
 }
 
+/// The table's title: the text it's measured in to fit its column, too.
+pub(super) fn title_font(k: &Kit) -> rune::TextStyle {
+    rune::TextStyle { weight: 600.0, ..k.ty.ui }
+}
+
+/// A tag's chip: its text, the padding either side together, and the gap between two.
+const CHIP_FONT: rune::TextStyle = rune::TextStyle::new(12.0, 400.0).lh(16.0);
+const CHIP_PAD: f32 = 12.0;
+const CHIP_GAP: f32 = 4.0;
+
+fn chip_text_width(t: &str) -> f32 {
+    rune::text::measure(t, &[], CHIP_FONT, None).0.ceil()
+}
+
+/// How wide a cell showing every one of `tags` is.
+pub(super) fn tag_chips_width(tags: &[String]) -> f32 {
+    tags.iter().map(|t| chip_text_width(t) + CHIP_PAD + CHIP_GAP).sum::<f32>() - if tags.is_empty() { 0.0 } else { CHIP_GAP }
+}
+
 /// How many of `tags` show as whole chips in `room` points, and how many are left for "+N"
 /// (spec 10): a chip is never cut ("typesett" reads as another tag). A first tag that fits only
 /// without its "+N" gives way to "+N" for all of them; one too wide for the column even alone
 /// is the only chip that ends in "…", rather than a long tag never showing.
-fn tag_chips(tags: &[String], room: f32, font: rune::TextStyle) -> (usize, usize) {
-    const PAD: f32 = 12.0;
-    const GAP: f32 = 4.0;
-    let w = |t: &str| rune::text::measure(t, &[], font, None).0.ceil();
+fn tag_chips(tags: &[String], room: f32) -> (usize, usize) {
     let mut used = 0.0;
     for (i, t) in tags.iter().enumerate() {
         let more = tags.len() - i - 1;
-        let plus = if more > 0 { GAP + w(&t::library_more_tags(more as u64)) } else { 0.0 };
-        let next = used + if i > 0 { GAP } else { 0.0 } + w(t) + PAD;
+        let plus = if more > 0 { CHIP_GAP + chip_text_width(&t::library_more_tags(more as u64)) } else { 0.0 };
+        let next = used + if i > 0 { CHIP_GAP } else { 0.0 } + chip_text_width(t) + CHIP_PAD;
         if next + plus > room {
             return if i == 0 && next > room { (1, more) } else { (i, tags.len() - i) };
         }

@@ -21,6 +21,7 @@ pub mod annotation;
 pub mod check;
 pub mod clone;
 pub mod collection;
+pub mod columns;
 pub mod dirs;
 pub mod edit;
 mod error;

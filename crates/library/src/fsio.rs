@@ -3,14 +3,30 @@
 //! the app watching the folder sees the old file or the new one, never half of one.
 
 use crate::{Error, Result};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The file's text, `None` when it doesn't exist.
 pub fn read_opt(path: &Path) -> Result<Option<String>> {
-    match std::fs::read(path) {
-        Ok(b) => String::from_utf8(b).map(Some).map_err(|e| Error::new("unparseable", format!("not UTF-8 text (from byte {})", e.utf8_error().valid_up_to())).at(path)),
+    Ok(read_with_time(path)?.map(|(text, _)| text))
+}
+
+/// The file's text and when it last changed (Unix seconds), `None` when it doesn't exist. The
+/// time is the open file's, from the one `fstat` `std::fs::read` makes for the size anyway: a
+/// scan gets it for nothing.
+#[expect(clippy::verbose_file_reads, reason = "the time must be the open file's own, and `fs::read` doesn't give it")]
+pub fn read_with_time(path: &Path) -> Result<Option<(String, Option<i64>)>> {
+    let read = || -> std::io::Result<(Vec<u8>, Option<i64>)> {
+        let mut f = std::fs::File::open(path)?;
+        let meta = f.metadata()?;
+        let at = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).and_then(|d| i64::try_from(d.as_secs()).ok());
+        let mut b = Vec::with_capacity(usize::try_from(meta.len()).unwrap_or(0));
+        f.read_to_end(&mut b)?;
+        Ok((b, at))
+    };
+    match read() {
+        Ok((b, at)) => String::from_utf8(b).map(|s| Some((s, at))).map_err(|e| Error::new("unparseable", format!("not UTF-8 text (from byte {})", e.utf8_error().valid_up_to())).at(path)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(Error::io(path, e)),
     }

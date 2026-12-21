@@ -2,7 +2,7 @@
 
 use crate::annotation::AnnotationFile;
 use crate::bibtex::Entry;
-use crate::fsio::{read_opt, write_atomic};
+use crate::fsio::{read_opt, read_with_time, write_atomic};
 use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
 use crate::{Error, Result};
@@ -93,6 +93,9 @@ pub struct Item {
     pub tags: Vec<String>,
     pub track: Vec<String>,
     pub added: Option<String>,
+    /// When `ref.bib` or `metadata.toml` last changed on disk (Unix seconds): the files' own time,
+    /// so a fresh git checkout says when it was made.
+    pub modified: Option<i64>,
     /// `metadata.toml` says ingest left it to be completed.
     pub incomplete: bool,
     /// `metadata.toml`'s `provisional-key`: the key was made before the data was known, and the
@@ -140,6 +143,7 @@ impl Item {
             tags: Vec::new(),
             track: Vec::new(),
             added: None,
+            modified: None,
             incomplete: false,
             provisional_key: false,
             lock: Vec::new(),
@@ -183,7 +187,17 @@ impl Item {
             Err(e) => err(".", e.to_string()),
         }
         item.files.sort();
-        let read = |name: &str| if seen[OWN.iter().position(|o| *o == name).unwrap_or(0)] { read_opt(&dir.join(name)).map_err(|e| e.message) } else { Ok(None) };
+        let mut modified = None;
+        let mut read = |name: &str| {
+            if !seen[OWN.iter().position(|o| *o == name).unwrap_or(0)] {
+                return Ok(None);
+            }
+            let (text, at) = read_with_time(&dir.join(name)).map_err(|e| e.message)?.unzip();
+            if matches!(name, BIB_FILE | METADATA_FILE) {
+                modified = modified.max(at.flatten());
+            }
+            Ok(text)
+        };
         match read(BIB_FILE) {
             Ok(Some(s)) => match Entry::parse_one(&s) {
                 Ok(e) => item.bib = Some(e),
@@ -225,6 +239,7 @@ impl Item {
             Ok(None) => {}
             Err(e) => err(ANNOTATION_FILE, e),
         }
+        item.modified = modified;
         item
     }
 
@@ -245,6 +260,7 @@ impl Item {
             tags: meta.tags(),
             track: meta.track(),
             added: meta.added(),
+            modified: Some(crate::time::now()),
             incomplete: meta.incomplete(),
             provisional_key: meta.provisional_key(),
             lock: lock.map_or_default(Lock::entries),
@@ -271,6 +287,7 @@ impl Item {
             tags,
             track: Vec::new(),
             added: None,
+            modified: None,
             incomplete: false,
             provisional_key: false,
             files: lock.iter().filter(|e| !e.is_asset() && e.hash.is_some()).map(|e| e.name.clone()).collect(),

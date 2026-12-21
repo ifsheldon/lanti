@@ -54,6 +54,8 @@ struct Kept {
     place: Option<(u32, f32)>,
     zoom: Option<(Fit, f32)>,
     status: Status,
+    /// When it was last opened (Unix seconds).
+    opened: Option<i64>,
 }
 
 /// A view's camera as kept: page, offset, fit, zoom.
@@ -146,6 +148,17 @@ impl Remember {
             return Some(k.status);
         }
         Some(unkept(*self.first_seen.get(root)?, added.and_then(lanti_library::time::parse_utc)))
+    }
+
+    /// The hash of the item's main attachment: `lock.toml`'s, else the one worked out here.
+    fn hash_of<'a>(&'a self, item: &'a lanti_library::Item) -> Option<&'a str> {
+        let main = item.main_attachment()?;
+        item.lock.iter().find(|e| e.name == main).and_then(|e| e.hash.as_deref()).or_else(|| self.hashes.get(&item.dir.join(main)).map(String::as_str))
+    }
+
+    /// When the item's paper was last opened (Unix seconds): the Last read column.
+    pub fn last_read(&self, item: &lanti_library::Item) -> Option<i64> {
+        self.kept.get(self.hash_of(item)?)?.opened
     }
 
     /// When the store first saw the project at `root`, asking it the first time (with `latest`,
@@ -244,7 +257,7 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
         .into_iter()
         .map(|a| {
             let st = Status::from_store(a.status);
-            (a.hash, Kept { place: a.position.map(|p| (p.page, p.offset)), zoom: a.zoom.map(|z| (Fit::parse(z.fit.as_str()), z.factor)), status: st })
+            (a.hash, Kept { place: a.position.map(|p| (p.page, p.offset)), zoom: a.zoom.map(|z| (Fit::parse(z.fit.as_str()), z.factor)), status: st, opened: a.opened_at })
         })
         .collect::<Vec<_>>();
     tracing::debug!("state store: {} attachments read in {:.1} ms", kept.len(), t0.elapsed().as_secs_f64() * 1000.0);
@@ -334,8 +347,7 @@ pub fn item_hash(s: &App, item: &lanti_library::Item) -> Option<String> {
 
 /// [`item_hash`], borrowed: a row's status is asked for every frame it is drawn.
 fn main_hash<'a>(s: &'a App, item: &'a lanti_library::Item) -> Option<&'a str> {
-    let main = item.main_attachment()?;
-    item.lock.iter().find(|e| e.name == main).and_then(|e| e.hash.as_deref()).or_else(|| s.library.remember.hashes.get(&item.dir.join(main)).map(String::as_str))
+    s.library.remember.hash_of(item)
 }
 
 /// The reading status of a table row's item (its main attachment's, [`item_hash`]), the item in
@@ -409,6 +421,7 @@ fn opened(s: &mut App, id: u64, hash: &str) {
     o.seen = true;
     r.send(Cmd::Opened(hash.to_string()));
     let k = r.kept.entry(hash.to_string()).or_insert_with(|| Kept { status: fresh.unwrap_or_default(), ..Kept::default() });
+    k.opened = Some(lanti_library::time::now());
     let first = k.status == Status::Unread;
     if first {
         k.status = Status::Reading;
@@ -419,7 +432,8 @@ fn opened(s: &mut App, id: u64, hash: &str) {
     if first || fresh == Some(Status::Read) {
         r.send(Cmd::Status(hash.to_string(), k.status));
     }
-    let Some(o) = r.open.get_mut(&id) else { return };
+    s.library.reads_changed();
+    let Some(o) = s.library.remember.open.get_mut(&id) else { return };
     if !o.restore {
         return;
     }
@@ -533,6 +547,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
                             ui.place = ui.place.or(k.place);
                             ui.zoom = ui.zoom.or(k.zoom);
                             ui.status = k.status;
+                            ui.opened = ui.opened.max(k.opened);
                         }
                         None => {
                             r.kept.insert(h, k);
@@ -541,6 +556,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 }
                 r.loaded = true;
                 retry(s);
+                s.library.reads_changed();
                 changed = true;
             }
             Reply::FirstSeen(root, t) => {

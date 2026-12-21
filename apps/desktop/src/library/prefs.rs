@@ -1,8 +1,9 @@
-//! What the library keeps between launches: the table's sort and column widths, the panes'
-//! widths and whether they show, and the project last shown. In the machine's state file (`state.json`, beside the session), under one key:
+//! What the library keeps between launches: the table's sort and its columns (which, their order
+//! and widths), the panes' widths and whether they show, and the project last shown. In the
+//! machine's state file (`state.json`, beside the session), under one key:
 //! it's this machine's view of the library, not a setting to carry to another.
 
-use lanti_library::listing::Column;
+use lanti_library::columns::Column;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -12,6 +13,10 @@ pub struct Prefs {
     pub sort: Column,
     pub descending: bool,
     pub widths: Vec<(String, f32)>,
+    /// The columns that show.
+    pub shown: Vec<Column>,
+    /// The columns' ids in the order the person dragged them to; empty: as declared.
+    pub order: Vec<String>,
     pub project: Option<PathBuf>,
     pub panes: Panes,
 }
@@ -50,6 +55,9 @@ struct Stored {
     sort: String,
     descending: bool,
     widths: Vec<(String, f32)>,
+    /// `None` until the columns could be picked: the default ones.
+    shown: Option<Vec<String>>,
+    order: Vec<String>,
     project: Option<PathBuf>,
     panes: Option<Panes>,
 }
@@ -57,13 +65,13 @@ struct Stored {
 /// As last saved; newest added first (`added`, descending) the first time.
 pub fn load() -> Prefs {
     match crate::config::state().get::<Stored>(KEY) {
-        Some(s) => Prefs { sort: Column::from_id(&s.sort).unwrap_or(Column::Added), descending: s.descending, widths: s.widths.into_iter().filter(|(_, w)| w.is_finite() && *w > 0.0).collect(), project: s.project, panes: s.panes.unwrap_or_default().clamped() },
-        None => Prefs { sort: Column::Added, descending: true, widths: Vec::new(), project: None, panes: Panes::default() },
+        Some(s) => Prefs { sort: Column::from_id(&s.sort).unwrap_or(Column::Added), descending: s.descending, widths: s.widths.into_iter().filter(|(_, w)| w.is_finite() && *w > 0.0).collect(), shown: s.shown.map_or_else(|| Column::DEFAULT.to_vec(), |l| l.iter().filter_map(|id| Column::from_id(id)).collect()), order: s.order, project: s.project, panes: s.panes.unwrap_or_default().clamped() },
+        None => Prefs { sort: Column::Added, descending: true, widths: Vec::new(), shown: Column::DEFAULT.to_vec(), order: Vec::new(), project: None, panes: Panes::default() },
     }
 }
 
 pub fn save(p: &Prefs) {
-    let stored = Stored { sort: p.sort.id().to_string(), descending: p.descending, widths: p.widths.clone(), project: p.project.clone(), panes: Some(p.panes) };
+    let stored = Stored { sort: p.sort.id().to_string(), descending: p.descending, widths: p.widths.clone(), shown: Some(p.shown.iter().map(|c| c.id().to_string()).collect()), order: p.order.clone(), project: p.project.clone(), panes: Some(p.panes) };
     if let Err(e) = crate::config::state().set(KEY, &stored) {
         tracing::warn!("couldn't keep the library's view: {e}");
     }

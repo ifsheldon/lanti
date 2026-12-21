@@ -73,6 +73,7 @@ pub mod annotation_list;
 pub mod annotations;
 pub mod clip;
 pub mod collections;
+mod columns;
 mod complete;
 mod detail;
 mod drop_layer;
@@ -97,7 +98,8 @@ pub(crate) use projects::use_folder;
 pub use projects::{choose_folder, project_menu, project_name, switch, switch_project};
 
 use crate::app::App;
-use lanti_library::listing::{self, CollectionNode, Column, Listing};
+use lanti_library::columns::Column;
+use lanti_library::listing::{self, CollectionNode, Listing};
 use lanti_library::registry::KnownProject;
 use lanti_library::search::Filter;
 use lanti_library::{Item, Library, Project};
@@ -350,6 +352,8 @@ impl State {
         for (id, w) in &p.widths {
             table.set_column_width(id.clone(), *w);
         }
+        columns::show_only(&mut table, &p.shown);
+        table.set_column_order(p.order);
         let sort = (p.sort, p.descending);
         table.set_sort(sort.0.id(), if sort.1 { SortDir::Descending } else { SortDir::Ascending });
         let mut s = State {
@@ -515,9 +519,17 @@ impl State {
 
     fn resort(&mut self) {
         if let Some(d) = &mut self.data {
-            d.sorted = listing::sorted(&d.rows, self.sort.0, self.sort.1);
+            d.sorted = listing::sorted(&d.lib.items, &d.rows, self.sort.0, self.sort.1, |it| self.remember.last_read(it));
         }
         self.refilter();
+    }
+
+    /// When a paper was last opened changed (or came in from the store): the list again if it's
+    /// sorted by it.
+    pub(super) fn reads_changed(&mut self) {
+        if self.sort.0 == Column::LastRead {
+            self.resort();
+        }
     }
 }
 
@@ -526,7 +538,8 @@ fn build(lib: Library, sort: (Column, bool)) -> Data {
     let rows: Vec<Listing> = lanti_library::scan::par_map(&lib.items, listing::listing);
     let ids: Vec<String> = lib.items.iter().map(Item::rel_dir).collect();
     let by_id = ids.iter().enumerate().map(|(i, id)| (id.clone(), i)).collect();
-    let sorted = listing::sorted(&rows, sort.0, sort.1);
+    // By when it was last read, it's sorted again as it lands (`landed`): only the app knows it.
+    let sorted = listing::sorted(&lib.items, &rows, sort.0, sort.1, |_| None);
     let tree = listing::collection_tree(&lib.items, &lib.collections);
     let tags = listing::tag_counts(&lib.items);
     Data { lib, rows, ids, by_id, sorted, tree, tags }
@@ -648,6 +661,7 @@ fn landed(s: &mut App) -> bool {
             st.data_rev += 1;
             st.load = Load::Ready;
             st.refilter();
+            st.reads_changed();
             // Items an add finished while this project was being read (a drop on it from another
             // project): the scan may have run before they were written.
             let added = st.ingest.added_here();
@@ -803,6 +817,7 @@ fn row_of(d: &Data, refs: &[(String, PathBuf)], dir: &std::path::Path) -> Option
 /// The table's sort changed (a header click).
 pub fn sort_by(s: &mut App, column: &str, dir: SortDir) {
     let Some(c) = Column::from_id(column) else { return };
+    let dir = columns::sort_dir(&mut s.library, c, dir);
     s.library.sort = (c, dir == SortDir::Descending);
     s.library.resort();
     save_prefs(s);
@@ -855,7 +870,8 @@ pub fn selected(s: &mut App) {
 pub fn save_prefs(s: &App) {
     let st = &s.library;
     let widths = Column::ALL.iter().filter_map(|c| st.table.column_width(c.id()).map(|w| (c.id().to_string(), w))).collect();
-    prefs::save(&prefs::Prefs { sort: st.sort.0, descending: st.sort.1, widths, project: st.current.clone(), panes: st.panes });
+    let shown = Column::ALL.into_iter().filter(|c| !st.table.is_column_hidden(c.id())).collect();
+    prefs::save(&prefs::Prefs { sort: st.sort.0, descending: st.sort.1, widths, shown, order: st.table.column_order().to_vec(), project: st.current.clone(), panes: st.panes });
 }
 
 /// The find shortcut in the library: the search field.

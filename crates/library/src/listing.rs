@@ -2,8 +2,10 @@
 //! it sorts by and the folded text metadata search looks in, worked out once per item. Sorting
 //! and filtering a 5000-item project on each keystroke is then comparisons only: building the
 //! haystack is most of `search::matches`'s cost, and doing it per keystroke for 5000 items
-//! would not fit in a frame.
+//! would not fit in a frame. The columns shown only when picked aren't kept here
+//! ([`Column::text`]).
 
+pub use crate::columns::Column;
 use crate::item::Item;
 use crate::key::fold_search;
 use crate::names::{Person, is_han};
@@ -46,37 +48,6 @@ pub struct Listing {
     year_num: Option<u32>,
     /// `added` whole (an RFC 3339 time sorts as text), so items added the same day keep their order.
     added_key: String,
-}
-
-/// The table's columns, by what they sort on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Column {
-    Title,
-    Authors,
-    Year,
-    Venue,
-    Tags,
-    Added,
-}
-
-impl Column {
-    pub const ALL: [Column; 6] = [Column::Title, Column::Authors, Column::Year, Column::Venue, Column::Tags, Column::Added];
-
-    /// A stable id, for settings files and the table's column ids.
-    pub fn id(self) -> &'static str {
-        match self {
-            Column::Title => "title",
-            Column::Authors => "authors",
-            Column::Year => "year",
-            Column::Venue => "venue",
-            Column::Tags => "tags",
-            Column::Added => "added",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Option<Column> {
-        Column::ALL.into_iter().find(|c| c.id() == id)
-    }
 }
 
 /// How a list names a person: a Chinese name whole (张三), any other by its family name.
@@ -139,44 +110,72 @@ pub fn listing(item: &Item) -> Listing {
     }
 }
 
-/// `a` against `b` by `column`, ascending; empty values last either way round is the caller's
-/// (`sort`), ties by title.
+/// `a` against `b` by one of the columns a [`Listing`] keeps ready, ascending.
 fn compare(a: &Listing, b: &Listing, column: Column) -> Ordering {
     match column {
-        Column::Title => a.title_key.cmp(&b.title_key),
         Column::Authors => a.author_key.cmp(&b.author_key),
         Column::Year => a.year_num.cmp(&b.year_num),
         Column::Venue => a.venue_key.cmp(&b.venue_key),
         Column::Tags => a.tags_key.cmp(&b.tags_key),
         Column::Added => a.added_key.cmp(&b.added_key),
+        _ => a.title_key.cmp(&b.title_key),
     }
 }
 
 fn is_empty(l: &Listing, column: Column) -> bool {
     match column {
-        Column::Title => l.title_key.is_empty(),
         Column::Authors => l.author_key.is_empty(),
         Column::Year => l.year_num.is_none(),
         Column::Venue => l.venue_key.is_empty(),
         Column::Tags => l.tags_key.is_empty(),
         Column::Added => l.added.is_empty(),
+        _ => l.title_key.is_empty(),
     }
 }
 
-/// The rows' indices in `column`'s order (reversed when `descending`), rows without a value in
-/// that column last in both directions, as Finder and Zotero put them.
-pub fn sorted(rows: &[Listing], column: Column, descending: bool) -> Vec<usize> {
+/// What an item sorts by in a column its [`Listing`] doesn't keep: a number (its own, a date's,
+/// or the one its text starts with), then the folded text. `None` when it has nothing there.
+fn key_of(item: &Item, row: &Listing, column: Column, last_read: Option<i64>) -> Option<(i64, String)> {
+    match column {
+        // To the second, so what was changed or opened the same day keeps its order.
+        Column::Modified => item.modified.map(|t| (t, String::new())),
+        Column::LastRead => last_read.map(|t| (t, String::new())),
+        Column::Attachment => match row.attached {
+            Attached::OnDisk => Some((0, String::new())),
+            Attached::Missing => Some((1, String::new())),
+            Attached::None => None,
+        },
+        c => {
+            if let Some(d) = c.date(item, last_read) {
+                return Some((i64::from(d.first()), String::new()));
+            }
+            let text = c.text(item, last_read);
+            if text.is_empty() {
+                return None;
+            }
+            let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
+            let n = if c.is_number() { digits.parse().unwrap_or(i64::MAX) } else { 0 };
+            Some((n, fold_search(&text)))
+        }
+    }
+}
+
+/// The rows' indices (`rows` made of `items`, in their order) in `column`'s order, reversed when
+/// `descending`, rows without a value in that column last in both directions, as Finder and
+/// Zotero put them. `last_read`: when an item's paper was last opened (Unix seconds).
+pub fn sorted(items: &[Item], rows: &[Listing], column: Column, descending: bool, last_read: impl Fn(&Item) -> Option<i64>) -> Vec<usize> {
+    let ready = matches!(column, Column::Title | Column::Authors | Column::Year | Column::Venue | Column::Tags | Column::Added);
+    // The other columns' keys are worked out here, once per item.
+    let keys: Vec<Option<(i64, String)>> = if ready { Vec::new() } else { items.iter().zip(rows).map(|(it, r)| key_of(it, r, column, last_read(it))).collect() };
     let mut order: Vec<usize> = (0..rows.len()).collect();
     order.sort_by(|&i, &j| {
         let (a, b) = (&rows[i], &rows[j]);
-        match (is_empty(a, column), is_empty(b, column)) {
+        let (none_a, none_b, o) = if ready { (is_empty(a, column), is_empty(b, column), compare(a, b, column)) } else { (keys[i].is_none(), keys[j].is_none(), keys[i].cmp(&keys[j])) };
+        match (none_a, none_b) {
             (true, false) => Ordering::Greater,
             (false, true) => Ordering::Less,
             // Ties by title, A to Z either way.
-            _ => {
-                let o = compare(a, b, column);
-                if descending { o.reverse() } else { o }.then_with(|| a.title_key.cmp(&b.title_key))
-            }
+            _ => if descending { o.reverse() } else { o }.then_with(|| a.title_key.cmp(&b.title_key)),
         }
     });
     order

@@ -5264,6 +5264,72 @@ library-couldnt-paste = { $count ->
     [one] Couldn’t paste { $count } item
    *[other] Couldn’t paste { $count } items
 }
+# Library view: table column: the kind of work (an article, a book, a thesis…).
+library-col-item-type = Item type
+# Library view: table column: the date it was published, as closely as it's known.
+library-col-date = Date
+# Library view: table column: who published it.
+library-col-publisher = Publisher
+# Library view: table column: the day the item's data last changed.
+library-col-modified = Modified
+# Library view: table column: the day its paper was last opened.
+library-col-last-read = Last read
+# Library view: table column: whether the item has a file (a PDF) attached.
+library-col-attachment = Attachment
+# Library view: table column: how many annotations (highlights, notes) its papers have.
+library-col-annotations = Annotations
+# Library view: table column: notes on the work that fit in no other field (BibTeX's note).
+library-col-extra = Extra
+# Library view: table column: the journal's name in its short form.
+library-col-journal-abbreviation = Journal abbreviation
+# Library view: table column: the journal's or series' volume number.
+library-col-volume = Volume
+# Library view: table column: the number of the journal's issue.
+library-col-issue = Issue
+# Library view: table column: the work's own number (a report's, a patent's, one in a series).
+library-col-number = Number
+# Library view: table column: the pages it takes up (117–134).
+library-col-pages = Pages
+# Library view: table column: which edition of a book (2nd).
+library-col-edition = Edition
+# Library view: table column: the series a book belongs to.
+library-col-series = Series
+# Library view: table column: the title of the series.
+library-col-series-title = Series title
+# Library view: table column: the city it was published in.
+library-col-place = Place
+# Library view: table column: the language the work is in.
+library-col-language = Language
+# Library view: table column: a short form of the title.
+library-col-short-title = Short title
+# Library view: table column: the day its web address was looked at.
+library-col-accessed = Accessed
+# Library view: table column: what kind of thesis or report it is (BibTeX's type), beside the item type.
+library-col-type = Type
+# Library view: table column: what the work is on or made with (DVD, oil on canvas).
+library-col-medium = Medium
+# Library view: table column: the operating system a program runs on.
+library-col-system = System
+# Library view: table column: the court that decided a case.
+library-col-court = Court
+# Library view: table column: who holds the rights, or the licence.
+library-col-rights = Rights
+# Library view: table column: the library catalogue or database its data came from.
+library-col-catalog = Library catalog
+# Library view: table column: the library's shelf mark for it.
+library-col-call-number = Call number
+# Library view: table column: the archive that holds it.
+library-col-archive = Archive
+# Library view: table column: where in the archive it is (a box, a shelf mark).
+library-col-archive-location = Location in archive
+# Library view: a column header's menu: makes the column as wide as its longest row needs.
+library-fit-column = Fit column to contents
+# Library view: a column header's menu: the same for every column that shows.
+library-fit-columns = Fit all columns
+# Library view: a column header's menu: opens the list of the less usual columns to show.
+library-more-columns = More columns
+# Library view: a column header's menu: puts the columns, their order and widths back as they first were.
+library-reset-columns = Reset columns
 # Library view: the reading status of a paper that has been read (not the command to read it), in its mark's tooltip before the action.
 library-read = Read
 # Library view: the same for a paper opened but not finished.
