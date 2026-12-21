@@ -58,7 +58,7 @@ impl Renderer<'_> {
         let direct =
             !isolated && (self.shape != 0 || (opacity == 1.0 && mask.is_none() && blend_mode == BlendMode::Normal));
         // A knockout group's elements composite with its initial backdrop, which for a
-        // non-isolated one is what's under it: left out (docs/plans.md), its elements blend.
+        // non-isolated one is what's under it: left out, its elements blend.
         self.groups.push(super::Group { layer: !direct, knockout: knockout && isolated });
         if !direct {
             self.push_group_layer(opacity, mask, blend_mode);
