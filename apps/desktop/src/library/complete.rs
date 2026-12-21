@@ -91,7 +91,7 @@ pub fn poll(s: &mut App) -> bool {
         Err(e) => {
             let why = match e {
                 AddError::Duplicate { key: other, .. } | AddError::OtherVersion { key: other, .. } => t::library_duplicate(&other),
-                AddError::Failed(e) => e.message,
+                AddError::Failed(e) => super::why::why(&e),
             };
             tracing::warn!("couldn't complete {}: {why}", dir.display());
             s.library.failed = Some(Failed { title: t::library_couldnt_complete(&key), details: Some(why), shown: false });
@@ -120,6 +120,6 @@ pub fn dismiss(s: &mut App, _tx: &mut Tx) {
     let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
     match lanti_library::edit::set_provisional_key(&dir, false) {
         Ok(()) => super::reload_items(s, &[dir]),
-        Err(e) => s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(e.to_string()), shown: false }),
+        Err(e) => s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(super::why::why_at(&e)), shown: false }),
     }
 }

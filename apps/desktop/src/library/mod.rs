@@ -94,6 +94,7 @@ mod sidebar;
 mod trash;
 pub mod view;
 mod watch;
+mod why;
 
 pub use fields::{commit_field, commit_key, commit_tag, remove_tag, submit_field};
 pub use first_run::user_name;
@@ -595,7 +596,7 @@ fn read_project(path: &Path, sort: (Column, bool)) -> Result<Data, Unread> {
     }
     let project = Project::open(path, crate::brand::PROJECT_FILE).map_err(|e| match projects::Refused::new(&e, path) {
         Some(r) => Unread::Failed { why: r.words, settings: r.settings },
-        None => Unread::Failed { why: e.message, settings: false },
+        None => Unread::Failed { why: why::why(&e), settings: false },
     })?;
     Ok(build(lanti_library::scan::scan(&project), sort))
 }

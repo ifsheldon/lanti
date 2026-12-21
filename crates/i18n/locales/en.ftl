@@ -5047,6 +5047,16 @@ library-not-found = Can’t find the library
 library-not-found-about = Its folder isn’t there. If it’s on a drive, connect the drive and try again.
 # Library view: button: tries again (the library's folder; adding what failed).
 library-try-again = Try again
+# Library: why something failed, in an error's details or after a colon: the system doesn't let the app at the file or folder $name.
+library-why-denied = { $app } isn’t allowed to use “{ $name }”.
+# The same on macOS, when its privacy protection refuses. "System Settings" is the macOS app: Apple's name for it.
+library-why-privacy = { $app } isn’t allowed to use “{ $name }”. Allow it in System Settings.
+# Library: why something failed: no room on the disk.
+library-why-full = The disk is full.
+# Library: why something failed: the disk can't be written to.
+library-why-read-only = The disk is read-only.
+# Library: why something failed: the file or folder $name isn't there any more.
+library-why-gone = “{ $name }” isn’t there any more.
 # Library view: button beside it: picks another folder for the library.
 library-choose-location = Choose another location…
 # Library view: in a table row while a PDF or identifier being added is looked up.

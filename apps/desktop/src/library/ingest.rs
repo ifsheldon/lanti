@@ -293,11 +293,11 @@ pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<String>) {
             Ok(rs) if rs.iter().any(ingest::unsure) => unsure.push(f.clone()),
             Ok(rs) => reqs.extend(rs),
             // A reference file that doesn't read, say.
-            Err(e) if f.is_file() => {
+            Err(e) if f.is_file() && e.os_error.is_none() => {
                 tracing::debug!("{}: {}", f.display(), e.message);
                 unsure.push(f.clone());
             }
-            Err(e) => unread.push((f.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), e.message)),
+            Err(e) => unread.push((f.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), super::why::why(&e))),
         }
     }
     report_unread(s, unread);
@@ -328,7 +328,7 @@ pub fn answer_unsure(s: &mut App, add: bool) {
         What::Picture(png) => match picture_file(&png) {
             Ok(f) => vec![Request { label: t::library_clipboard_picture().to_string(), input: Input::File(f) }],
             Err(e) => {
-                s.library.failed = Some(Failed { title: t::library_couldnt_add_pasted().to_string(), details: Some(e.to_string()), shown: false });
+                s.library.failed = Some(Failed { title: t::library_couldnt_add_pasted().to_string(), details: Some(super::why::why_io(&std::env::temp_dir(), e)), shown: false });
                 return;
             }
         },
@@ -375,7 +375,7 @@ pub fn drop_on_project(s: &mut App, files: &[PathBuf], project: PathBuf) {
     for f in files {
         match ingest::classify(&f.to_string_lossy()) {
             Ok(rs) => reqs.extend(rs),
-            Err(e) => unread.push((f.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), e.message)),
+            Err(e) => unread.push((f.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), super::why::why(&e))),
         }
     }
     if super::first_run::drop_switches() {
@@ -602,7 +602,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 Err(AddError::OtherVersion { key, .. }) => a.versions.push((key, job)),
                 Err(AddError::Failed(e)) => {
                     tracing::warn!("couldn't add {} to {}: {e}", job.label, root.display());
-                    a.failed.push((job, e.message));
+                    a.failed.push((job, super::why::why(&e)));
                 }
             }
             if a.pending == 0 {
@@ -654,7 +654,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             Err(AddError::Failed(e)) => {
                 tracing::warn!("couldn't add {}: {e}", job.label);
                 let q = &mut s.library.ingest;
-                q.failures.push((job, e.message));
+                q.failures.push((job, super::why::why(&e)));
                 let title = match q.failures.as_slice() {
                     [(j, _)] => t::library_couldnt_add(&j.label),
                     f => t::library_couldnt_add_n(f.len() as u64),

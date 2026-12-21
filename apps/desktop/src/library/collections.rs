@@ -146,7 +146,7 @@ pub fn commit(s: &mut App, tx: &mut Tx) {
     };
     if let Err(e) = r {
         if let Some(n) = &mut s.library.collections.naming {
-            n.error = Some(e.message);
+            n.error = Some(super::why::why(&e));
         }
         return;
     }

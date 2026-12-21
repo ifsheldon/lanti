@@ -70,6 +70,14 @@ pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
 pub struct FileError {
     pub file: String,
     pub message: String,
+    /// The system's own number for it, when the system said no.
+    pub os_error: Option<i32>,
+}
+
+impl FileError {
+    fn new(file: &str, message: impl Into<String>) -> FileError {
+        FileError { file: file.to_string(), message: message.into(), os_error: None }
+    }
 }
 
 /// What a scanned library keeps of an item: what lists, search and the table need. Every
@@ -156,7 +164,8 @@ impl Item {
             has_annotations: false,
             errors: Vec::new(),
         };
-        let mut err = |file: &str, message: String| item.errors.push(FileError { file: file.to_string(), message });
+        let mut err = |file: &str, message: String| item.errors.push(FileError::new(file, message));
+        let mut refused: Vec<FileError> = Vec::new();
         // Which of the item's own files the listing saw: one not there isn't opened (an `open`
         // that fails costs as much as one that works). All of them when the folder didn't list.
         let mut seen = [true; 4];
@@ -184,7 +193,7 @@ impl Item {
                     }
                 }
             }
-            Err(e) => err(".", e.to_string()),
+            Err(e) => refused.push(FileError { os_error: e.raw_os_error(), ..FileError::new(".", e.to_string()) }),
         }
         item.files.sort();
         let mut modified = None;
@@ -192,7 +201,7 @@ impl Item {
             if !seen[OWN.iter().position(|o| *o == name).unwrap_or(0)] {
                 return Ok(None);
             }
-            let (text, at) = read_with_time(&dir.join(name)).map_err(|e| e.message)?.unzip();
+            let (text, at) = read_with_time(&dir.join(name)).map_err(|e| FileError { os_error: e.os_error, ..FileError::new(name, e.message) })?.unzip();
             if matches!(name, BIB_FILE | METADATA_FILE) {
                 modified = modified.max(at.flatten());
             }
@@ -204,7 +213,7 @@ impl Item {
                 Err(e) => err(BIB_FILE, e.to_string()),
             },
             Ok(None) => err(BIB_FILE, "missing".into()),
-            Err(e) => err(BIB_FILE, e),
+            Err(e) => refused.push(e),
         }
         match read(METADATA_FILE) {
             Ok(Some(s)) => {
@@ -215,7 +224,7 @@ impl Item {
                 }
             }
             Ok(None) => {}
-            Err(e) => err(METADATA_FILE, e),
+            Err(e) => refused.push(e),
         }
         match read(LOCK_FILE) {
             Ok(Some(s)) => {
@@ -226,7 +235,7 @@ impl Item {
                 }
             }
             Ok(None) => {}
-            Err(e) => err(LOCK_FILE, e),
+            Err(e) => refused.push(e),
         }
         match read(ANNOTATION_FILE) {
             Ok(Some(s)) => {
@@ -237,8 +246,9 @@ impl Item {
                 }
             }
             Ok(None) => {}
-            Err(e) => err(ANNOTATION_FILE, e),
+            Err(e) => refused.push(e),
         }
+        item.errors.extend(refused);
         item.modified = modified;
         item
     }
@@ -250,7 +260,7 @@ impl Item {
     pub fn written(dir: PathBuf, refs: &str, collection: Vec<String>, bib_text: &str, meta: &Metadata, lock: Option<&Lock>, mut files: Vec<String>) -> Item {
         files.sort();
         let mut errors = Vec::new();
-        let bib = Entry::parse_one(bib_text).inspect_err(|e| errors.push(FileError { file: BIB_FILE.to_string(), message: e.to_string() })).ok();
+        let bib = Entry::parse_one(bib_text).inspect_err(|e| errors.push(FileError::new(BIB_FILE, e.to_string()))).ok();
         Item {
             key: dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()),
             dir,

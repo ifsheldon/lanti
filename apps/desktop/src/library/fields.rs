@@ -130,6 +130,6 @@ pub fn remove_tag(s: &mut App, tag: &str) {
     let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
     match lanti_library::edit::remove_tag(&dir, tag) {
         Ok(()) => reload_items(s, &[dir]),
-        Err(e) => s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_save().to_string(), details: Some(e.to_string()), shown: false }),
+        Err(e) => s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_save().to_string(), details: Some(super::why::why_at(&e)), shown: false }),
     }
 }

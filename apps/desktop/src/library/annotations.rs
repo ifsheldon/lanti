@@ -272,7 +272,7 @@ fn reload(s: &mut App, i: usize, force: bool) {
         Ok(t) => Some(t),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => {
-            m.error = Some(e.to_string());
+            m.error = Some(super::why::why_io(&path, e));
             return;
         }
     };
@@ -434,7 +434,7 @@ fn pass(s: &mut App, i: usize, op: Op) -> Routed {
 }
 
 fn fail(s: &mut App, e: lanti_library::Error) {
-    s.edit.error = Some(t::library_couldnt_save_annotation(&e.message));
+    s.edit.error = Some(t::library_couldnt_save_annotation(super::why::why(&e)));
 }
 
 /// A change made: undoable from here, ending what could be redone (here and in the history).

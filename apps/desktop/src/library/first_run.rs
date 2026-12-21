@@ -126,7 +126,7 @@ pub fn complete(s: &mut App, _tx: &mut Tx) {
     };
     if let Err(e) = super::use_folder(&dir, true) {
         tracing::warn!("couldn't set up the library at {}: {e}", dir.display());
-        s.library.first.error = Some(Refused::new(&e, &dir).unwrap_or_else(|| Refused { words: t::library_couldnt_make(&e.message), settings: false }));
+        s.library.first.error = Some(Refused::new(&e, &dir).unwrap_or_else(|| Refused { words: t::library_couldnt_make(super::why::why(&e)), settings: false }));
         return;
     }
     let f = &mut s.library.first;

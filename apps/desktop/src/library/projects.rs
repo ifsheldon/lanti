@@ -95,7 +95,7 @@ pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
     tx.open_folder(options, move |s: &mut App, result, _tx| {
         let Ok(Some(dir)) = result else { return };
         if let Err(e) = use_folder(&dir, global) {
-            s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(Refused::new(&e, &dir).map_or_else(|| e.to_string(), |r| r.words)), shown: false });
+            s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(Refused::new(&e, &dir).map_or_else(|| super::why::why_at(&e), |r| r.words)), shown: false });
             return;
         }
         s.library.read_registry();
