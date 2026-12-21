@@ -111,7 +111,7 @@ There is no account and no telemetry, and a build from source doesn't check for 
 
 Lanti is built on top of [Darkline](https://github.com/anomalyco/darkline), a native PDF reader written in Rust; most of the reader is its work. The interface is drawn by [Rune](https://github.com/anomalyco/rune). Bibliographic lookup and the reference formats are ported from [Zotero](https://www.zotero.org)'s translators.
 
-The website is in [`site`](site), as plain files that need no build; `scripts/try.sh` makes its page to try Lanti in a browser. The design documents are in [`docs`](docs), mostly in Chinese, and [`AGENTS.md`](AGENTS.md) has the rules for working on the code.
+The website is in [`site`](site), as plain files that need no build; `scripts/try.sh` makes its page to try Lanti in a browser. The design documents are in [`docs`](docs), mostly in Chinese, and [`AGENTS.md`](AGENTS.md) has the rules for working on the code. To report a problem or send a change, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License
 

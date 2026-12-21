@@ -1,0 +1,35 @@
+name: Bug report · 报告问题
+description: Something doesn't work as it should. 有东西不对劲。
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened · 发生了什么
+      description: What you did, what you expected, and what you got. 你做了什么，本来应该怎样，实际怎样。
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version · 版本
+      description: From About, or `lanti --version`. 在“关于”里，或者运行 `lanti --version`。
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System · 系统
+      options: [macOS, Linux, Windows, Browser · 浏览器]
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: System version · 系统版本
+      placeholder: macOS 27.3, Ubuntu 26.04 (Wayland), Windows 11
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else · 其他
+      description: Screenshots, or which paper or file sets it off. Attach a file only if you may share it. 截图，或者哪篇论文、哪个文件会引起它。能公开的文件才附上。

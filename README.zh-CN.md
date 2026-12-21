@@ -111,7 +111,7 @@ lanti lib bib -o references.bib
 
 兰亭建立在 [Darkline](https://github.com/anomalyco/darkline) 之上。Darkline 是用 Rust 写的原生 PDF 阅读器，兰亭的阅读器大部分是它的代码。界面用 [Rune](https://github.com/anomalyco/rune) 绘制。查书目信息和读取文献格式的代码移植自 [Zotero](https://www.zotero.org) 的 translator。
 
-官网在 [`site`](site)，都是普通文件，不用构建；`scripts/try.sh` 生成其中的在线试用页。设计文档在 [`docs`](docs)，大多是中文，改代码要守的规则在 [`AGENTS.md`](AGENTS.md)。
+官网在 [`site`](site)，都是普通文件，不用构建；`scripts/try.sh` 生成其中的在线试用页。设计文档在 [`docs`](docs)，大多是中文，改代码要守的规则在 [`AGENTS.md`](AGENTS.md)。报告问题或提交修改，见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
 ## 许可证
 
