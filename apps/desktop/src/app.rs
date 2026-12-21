@@ -144,12 +144,18 @@ impl Drop for Prefetch {
 
 /// What the open worker reports: the document as soon as it parses, its outline after.
 pub enum Opened {
-    Doc { tab: u64, result: Result<Document, String>, ms: f32 },
+    Doc {
+        tab: u64,
+        result: Result<Document, String>,
+        ms: f32,
+        #[cfg(feature = "fs")]
+        stamp: Option<crate::files::watch::Stamp>,
+    },
     Outline { tab: u64, rows: Vec<OutlineRow> },
     /// Every page's size, for a document opened with provisional ones.
-    Sizes { tab: u64, sizes: Vec<reader_core::Size> },
+    Sizes { tab: u64, doc: u64, sizes: Vec<reader_core::Size> },
     /// The document's form fields, and whether it has scripts (its form's, pages' or catalog's).
-    Form { tab: u64, fields: Vec<reader_ops::edit::forms::FormField>, scripts: bool, signed: bool },
+    Form { tab: u64, source: u64, fields: Vec<reader_ops::edit::forms::FormField>, scripts: bool, signed: bool },
 }
 
 pub struct App {
@@ -170,6 +176,8 @@ pub struct App {
     pub waker: Option<Waker>,
     /// The library tab (`library`): the first tab, over the documents' while it shows.
     pub library: crate::library::State,
+    #[cfg(feature = "fs")]
+    pub(crate) watcher: crate::files::watch::Watcher,
     pub opened_tx: Sender<Opened>,
     pub opened_rx: Receiver<Opened>,
     pub prefetch: Prefetch,
@@ -295,6 +303,7 @@ pub struct App {
     #[cfg(feature = "fs")]
     pub offers: crate::offers::Offers,
     pub about: crate::about::About,
+    pub(crate) signatures: Box<crate::signatures::Viewer>,
     pub whats_new: crate::releases::WhatsNew,
     /// The updater's toast and Restart to update (src/updater).
     pub updates: crate::updater::view::Updates,
@@ -310,10 +319,13 @@ pub struct App {
     pub style: Option<crate::reading::Style>,
     /// Reading mode's Aa popover is open.
     pub aa_open: bool,
-    /// The modifiers down at the last change, and whether Alt went down alone and nothing has
-    /// come since (`keymap::alt_tap`).
+    /// The modifiers down at the last change, whether Alt went down alone and nothing has come
+    /// since, whether it came up so (the ≡ menu on the next frame), and whether the window has
+    /// the keys, as `App::on_focus` last said (`keymap::alt_tap`).
     pub last_mods: rune::Mods,
     pub alt_tap: bool,
+    pub alt_menu: bool,
+    pub window_focused: bool,
     /// The renderer's byte budget now: `RENDER_BUDGET`, or in the grid what it shows (`tiles::sync`).
     pub render_budget: usize,
     /// The document and zoom (quantized scale) the view was last sharp at, once the renderer let
@@ -429,6 +441,8 @@ pub fn init_with(headless: bool) -> App {
         scale: 2.0,
         waker: None,
         library: crate::library::State::new(),
+        #[cfg(feature = "fs")]
+        watcher: Default::default(),
         opened_tx,
         opened_rx,
         prefetch,
@@ -473,6 +487,7 @@ pub fn init_with(headless: bool) -> App {
         #[cfg(feature = "fs")]
         default_app: Default::default(),
         about: Default::default(),
+        signatures: Default::default(),
         whats_new: Default::default(),
         #[cfg(feature = "scanner")]
         scan: Default::default(),
@@ -484,6 +499,8 @@ pub fn init_with(headless: bool) -> App {
         aa_open: false,
         last_mods: rune::Mods::default(),
         alt_tap: false,
+        alt_menu: false,
+        window_focused: true,
         render_budget: RENDER_BUDGET,
         sharp_scale: None,
         zoom_since: None,
@@ -719,6 +736,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     if std::mem::take(&mut s.edit.tb.focus) {
         tx.focus_when_shown("text-box-edit", false);
     }
+    changed |= crate::keymap::alt_menu(s, tx);
     if !s.polled {
         s.polled = true;
         crate::launch::mark("app.poll.first");
@@ -771,9 +789,10 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         s.relayout();
         changed = true;
     }
-    changed |= crate::edit::poll(s);
+    changed |= crate::edit::poll(s, tx);
     changed |= crate::library::poll(s, tx);
     changed |= crate::library::annotations::poll(s);
+    changed |= crate::signatures::poll(s, tx);
     changed |= crate::export::poll(s);
     changed |= crate::image_export::poll(s);
     changed |= crate::snapshot::poll(s);
@@ -941,7 +960,7 @@ impl App {
         let theme = PageTheme::from_dark(dark);
         tab.page_theme_override = (theme != default).then_some(theme);
         if tab.apply_page_theme(default) {
-            tiles::jumped(self);
+            tiles::handoff(self);
         }
     }
 
@@ -965,6 +984,16 @@ impl App {
         self.next_id += 1;
         self.tabs.push(Tab::new(id, path));
         id
+    }
+
+    #[cfg(feature = "fs")]
+    pub(crate) fn open_in_background(&mut self, path: PathBuf) {
+        let path = std::fs::canonicalize(&path).unwrap_or(path);
+        if !self.tabs.iter().any(|t| t.path == path) {
+            let id = self.add_tab(path.clone());
+            self.start_open(id, path);
+            self.mark_dirty();
+        }
     }
 
     /// Open a file in a new tab (or switch to it if it is open).
@@ -996,11 +1025,53 @@ impl App {
         self.mark_dirty();
     }
 
+    /// Tab `id`'s file in another tab, at the end, where the first is (page, zoom, fit and
+    /// layout): its own document read from disk, so the two are read and edited apart.
+    pub fn duplicate_tab(&mut self, id: u64) {
+        let Some(t) = self.tabs.iter().find(|t| t.id == id) else { return };
+        let mut saved = self.camera(&t.view, &t.path);
+        if let Some((page, offset)) = crate::reading::kept_place(t) {
+            (saved.page, saved.page_offset) = (page, offset);
+        }
+        let (orig_path, title, reading_on, theme) = (t.path.clone(), t.title.clone(), t.reading.on, (t.page_theme_override, t.view.page_theme));
+        #[cfg(feature = "fs")]
+        let path = {
+            let _ = (title, reading_on);
+            orig_path
+        };
+        #[cfg(not(feature = "fs"))]
+        let path = {
+            // In the browser, give the duplicate its own virtual path in memory so Drive places
+            // and FileHandle writes/retries never alias across tabs.
+            let Ok(bytes) = crate::files::bytes(&orig_path) else { return };
+            let name = orig_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(title);
+            let copy = crate::files::hold(&name, bytes.as_ref().to_vec());
+            if let Some(pw) = crate::edit::document::password(&orig_path) {
+                crate::edit::document::remember_password(&copy, pw);
+            }
+            if reading_on && !self.reading_docs.contains(&copy) {
+                self.reading_docs.insert(0, copy.clone());
+            }
+            copy
+        };
+        let new = self.add_tab(path.clone());
+        let tab = self.tabs.last_mut().unwrap();
+        (tab.view.fit, tab.view.restore) = (Fit::parse(&saved.fit), Some(saved.restore()));
+        (tab.page_theme_override, tab.view.page_theme) = theme;
+        self.activate(self.tabs.len() - 1);
+        self.start_open(new, path);
+        self.mark_dirty();
+    }
+
     pub(crate) fn start_open(&mut self, id: u64, path: PathBuf) {
         let active = self.tabs.get(self.active).is_some_and(|t| t.id == id);
         let (viewport, scale, renderer) = (self.guess_viewport(), self.scale, self.renderer.clone());
         let mut view = None;
         if let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) {
+            #[cfg(feature = "fs")]
+            {
+                t.inbox = None;
+            }
             t.opened_at = Instant::now();
             view = Some((t.view.fit, t.view.restore, t.view.page_theme));
         }
@@ -1033,9 +1104,9 @@ impl App {
                 }
                 return;
             }
-            Opened::Sizes { tab, sizes } => {
+            Opened::Sizes { tab, doc, sizes } => {
                 let (viewport, scale) = (crate::split::viewport_of(self, tab).unwrap_or(self.viewport), self.scale);
-                if let Some(t) = self.tabs.iter_mut().find(|t| t.id == tab) {
+                if let Some(t) = self.tabs.iter_mut().find(|t| t.id == tab && t.doc.as_ref().is_some_and(|d| d.id() == doc)) {
                     let sizes = Arc::new(sizes);
                     t.view.set_sizes(sizes.clone(), viewport, scale);
                     if let Some(v) = &mut t.second {
@@ -1046,20 +1117,30 @@ impl App {
                 tiles::sync(self);
                 return;
             }
-            Opened::Form { tab, fields, scripts, signed } => {
-                if let Some(t) = self.tabs.iter_mut().find(|t| t.id == tab) {
+            Opened::Form { tab, source, fields, scripts, signed } => {
+                if let Some(t) = self.tabs.iter_mut().find(|t| t.id == tab)
+                    && t.edit.editor.as_ref().map(|ed| ed.base.id()).or_else(|| t.doc.as_ref().map(|d| d.id())) == Some(source)
+                {
                     if scripts {
                         crate::js::found(t);
                     }
-                    if t.edit.editor.is_none() {
+                    if t.edit.editor.as_ref().is_none_or(|ed| ed.doc.revision() == 0) {
                         t.edit.fields = fields;
                         t.edit.signed = signed;
                     }
                 }
                 return;
             }
-            Opened::Doc { tab, result, ms } => {
+            Opened::Doc {
+                tab, result, ms,
+                #[cfg(feature = "fs")]
+                stamp,
+            } => {
                 if result.is_ok() {
+                    #[cfg(feature = "fs")]
+                    if let Some(t) = self.tabs.iter_mut().find(|t| t.id == tab) {
+                        self.watcher.follow(t, stamp);
+                    }
                     crate::default_app::opened(self);
                 }
                 (tab, result, ms)
@@ -1102,7 +1183,11 @@ impl App {
         }
         crate::library::annotations::opened(self, id);
         crate::edit::sync_panel(self);
-        tiles::sync(self);
+        if self.tab().is_some_and(|t| t.id == id) && crate::launch::page_shown() {
+            tiles::handoff(self);
+        } else {
+            tiles::sync(self);
+        }
     }
 
     /// First placement once both the document and the viewport size are known.
@@ -1247,7 +1332,7 @@ impl App {
             if let Some(q) = self.tab().filter(|t| t.search.stale && !t.search.query.trim().is_empty()).map(|t| t.search.query.clone()) {
                 self.start_search(q);
             }
-            tiles::sync(self);
+            tiles::handoff(self);
             self.mark_dirty();
         }
     }
@@ -1403,33 +1488,34 @@ impl App {
         }
     }
 
-    pub fn session(&self) -> Session {
-        // A view's camera: where it is, its zoom, fit and layout.
-        let camera = |v: &crate::tab::View, path: &std::path::Path| {
-            let viewport = if v.viewport[0] > 0.0 { v.viewport } else { self.viewport };
-            let (page, page_offset) = if v.layout.arrange.grid() {
-                (v.current_page(viewport), 0.0)
-            } else if !v.layout.is_empty() {
-                let p = v.layout.page_at(v.scroll[1] + GAP);
-                let h = v.layout.sizes[p].h * v.layout.zoom + GAP;
-                (p, ((v.scroll[1] - (v.layout.tops[p] - GAP)) / h).clamp(0.0, 1.0))
-            } else if let Some(r) = v.restore {
-                (r.page, r.page_offset)
-            } else {
-                (0, 0.0)
-            };
-            // The grid keeps the zoom and fit it goes back to.
-            let (zoom, fit) = v.back.filter(|_| v.layout.arrange.grid()).map_or((v.layout.zoom, v.fit), |b| (b.1, b.2));
-            let (per_row, cover, r2l) = match (v.layout.len(), v.restore) {
-                (0, Some(r)) => (r.per_row, r.cover, r.r2l),
-                _ => (v.layout.arrange.per_row, v.cover, v.r2l),
-            };
-            let per_row_locked = match (v.layout.len(), v.restore) {
-                (0, Some(r)) => r.per_row_locked,
-                _ => v.per_row_locked,
-            };
-            SavedTab { path: path.to_path_buf(), page, page_offset, zoom: if zoom > 0.0 { zoom } else { 1.0 }, fit: fit.as_str().into(), per_row, per_row_locked, cover, r2l, group: None, second: None }
+    /// A view's camera: where it is, its zoom, fit and layout.
+    fn camera(&self, v: &crate::tab::View, path: &std::path::Path) -> SavedTab {
+        let viewport = if v.viewport[0] > 0.0 { v.viewport } else { self.viewport };
+        let (page, page_offset) = if v.layout.arrange.grid() {
+            (v.current_page(viewport), 0.0)
+        } else if !v.layout.is_empty() {
+            let p = v.layout.page_at(v.scroll[1] + GAP);
+            let h = v.layout.sizes[p].h * v.layout.zoom + GAP;
+            (p, ((v.scroll[1] - (v.layout.tops[p] - GAP)) / h).clamp(0.0, 1.0))
+        } else if let Some(r) = v.restore {
+            (r.page, r.page_offset)
+        } else {
+            (0, 0.0)
         };
+        // The grid keeps the zoom and fit it goes back to.
+        let (zoom, fit) = v.back.filter(|_| v.layout.arrange.grid()).map_or((v.layout.zoom, v.fit), |b| (b.1, b.2));
+        let (per_row, cover, r2l) = match (v.layout.len(), v.restore) {
+            (0, Some(r)) => (r.per_row, r.cover, r.r2l),
+            _ => (v.layout.arrange.per_row, v.cover, v.r2l),
+        };
+        let per_row_locked = match (v.layout.len(), v.restore) {
+            (0, Some(r)) => r.per_row_locked,
+            _ => v.per_row_locked,
+        };
+        SavedTab { path: path.to_path_buf(), page, page_offset, zoom: if zoom > 0.0 { zoom } else { 1.0 }, fit: fit.as_str().into(), per_row, per_row_locked, cover, r2l, group: None, second: None }
+    }
+
+    pub fn session(&self) -> Session {
         // Untitled documents live in the cache until saved: not brought back.
         let kept = || self.tabs.iter().filter(|t| !t.edit.untitled);
         let active = self.tabs.iter().take(self.active).filter(|t| !t.edit.untitled).count();
@@ -1446,7 +1532,7 @@ impl App {
             reading: self.reading_docs.clone(),
             tabs: kept()
                 .map(|t| {
-                    let mut saved = SavedTab { group: t.group, second: t.second.as_ref().map(|v| Box::new(camera(v, &t.path))), ..camera(&t.view, &t.path) };
+                    let mut saved = SavedTab { group: t.group, second: t.second.as_ref().map(|v| Box::new(self.camera(v, &t.path))), ..self.camera(&t.view, &t.path) };
                     if let Some((page, offset)) = crate::reading::kept_place(t) {
                         (saved.page, saved.page_offset) = (page, offset);
                     }
@@ -1757,6 +1843,8 @@ impl App {
         if sel.is_empty() {
             return;
         }
+        // The text is what's copied now: a paste no longer falls back to an image copied before.
+        self.edit.pi.clip = None;
         let (tx, rx) = channel();
         self.copy_rx = Some(rx);
         let waker = self.waker.clone();
@@ -1777,6 +1865,8 @@ impl App {
         if sel.is_empty() {
             return;
         }
+        // The text is what's copied now: a paste no longer falls back to an image copied before.
+        self.edit.pi.clip = None;
         let (tx, rx) = channel();
         self.copy_rx = Some(rx);
         let waker = self.waker.clone();

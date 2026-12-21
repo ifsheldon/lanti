@@ -14,13 +14,13 @@ use std::ffi::OsStr;
 /// the bottom fails until it is named here or in [`NOT_OFFERED`].
 const OFFERED: &[&str] = &[
     // Inspect
-    "info", "outline", "links", "annotations", "forms", "form", "scripts", "script", "attachments", "media", "fonts", "runs", "blocks", "images", "models", "layers", "destinations", "labels", "standards",
+    "info", "outline", "links", "annotations", "forms", "form", "scripts", "script", "attachments", "media", "fonts", "runs", "blocks", "images", "models", "layers", "destinations", "labels", "standards", "verify", "signatures",
     // Text
     "text", "words", "export", "chars", "search", "find", "grep", "ocr",
     // Render
     "render", "print", "diff", "textdiff",
     // Transform
-    "split", "merge", "pages", "rotate", "crop", "resize", "nup", "booklet", "margins", "watermarks", "header-footer", "greyscale", "pdfa", "compress", "optimize", "decrypt", "repair", "encrypt", "metadata", "layer", "attach", "dest", "page-labels", "viewer", "transition", "stamp", "link", "annotate", "number", "images-to-pdf", "create", "draw", "add-text", "add-image", "edit-image", "edit-text", "replace", "accessibility-repair", "scan", "redact",
+    "split", "merge", "pages", "rotate", "crop", "resize", "nup", "booklet", "margins", "watermarks", "header-footer", "greyscale", "pdfa", "compress", "optimize", "decrypt", "repair", "encrypt", "metadata", "layer", "attach", "dest", "page-labels", "viewer", "transition", "stamp", "link", "annotate", "number", "images-to-pdf", "create", "draw", "add-text", "add-image", "edit-image", "edit-text", "replace", "accessibility-repair", "scan", "redact", "sign", "certs",
     // Upstream's plugins, which the app has too (local packages of confined JavaScript and
     // shaders; they reach no network and call no model)
     "plugin",

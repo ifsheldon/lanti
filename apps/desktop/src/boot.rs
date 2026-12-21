@@ -111,12 +111,21 @@ pub fn file_args(extra: &[String]) -> Vec<&str> {
         }
     }
     files.extend(extra.iter().skip(end + 1).map(String::as_str));
+    files.retain(|a| !file_uri(a.as_ref()));
     files
+}
+
+// On Linux Rune also delivers local file URIs, decoded, to on_open_files. Don't add
+// a second tab for the literal URI from the command line or a forwarded launch.
+fn file_uri(arg: &std::ffi::OsStr) -> bool {
+    cfg!(target_os = "linux") && arg.to_str().and_then(|s| rune::clipboard::uri_list::file_path(s.as_bytes())).is_some()
 }
 
 /// Only ordinary window launches share a session. Rune tools and scripts run independently;
 /// Explorer passes `--` before the path, so a file named like an option is still a file.
-#[cfg(windows)]
+/// Claim before restoring tabs: Rune serializes socket/pipe ownership and queues launches
+/// that arrive before the window registers its argument handler.
+#[cfg(any(windows, target_os = "linux"))]
 pub fn primary() -> bool {
     if rune::is_headless() || std::env::args_os().skip(1).take_while(|a| a != "--").any(|a| a.as_encoded_bytes().starts_with(b"--")) {
         return true;
@@ -132,18 +141,17 @@ pub fn primary() -> bool {
     rune::single_instance(id)
 }
 
-#[cfg(windows)]
-pub fn open_args(app: &mut crate::app::App, launch: rune::LaunchArgs, tx: &mut rune::Tx) {
+#[cfg(any(windows, target_os = "linux"))]
+pub fn open_args(app: &mut crate::app::App, launch: rune::LaunchArgs) {
     let cwd = launch.cwd.unwrap_or_default();
     let mut files = false;
     for arg in launch.args {
         if !files && arg == "--" {
             files = true;
-        } else if files || !arg.as_encoded_bytes().starts_with(b"--") {
+        } else if !file_uri(&arg) && (files || !arg.as_encoded_bytes().starts_with(b"--")) {
             app.open_path(cwd.join(arg));
         }
     }
-    tx.focus_window("main");
 }
 
 /// Called first thing in `main` (not for headless runs, which open synchronously).
@@ -222,7 +230,9 @@ pub fn open(id: u64, path: PathBuf, prerender: Option<Prerender>, renderer: Arc<
 pub fn open_now(id: u64, path: PathBuf, prerender: Option<Prerender>, renderer: Arc<PageRenderer>, tx: Sender<Opened>) {
     let t0 = Instant::now();
     crate::launch::mark("doc.open.begin");
-    let result = crate::files::open_document(&path, crate::edit::document::password(&path).as_deref());
+    #[cfg(feature = "fs")]
+    let stamp = crate::files::watch::Stamp::read(&path);
+    let result = crate::files::open_tab(&path, crate::edit::document::password(&path).as_deref());
     crate::launch::mark("doc.open.done");
     let ms = t0.elapsed().as_secs_f32() * 1000.0;
     match &result {
@@ -249,7 +259,13 @@ pub fn open_now(id: u64, path: PathBuf, prerender: Option<Prerender>, renderer: 
         renderer.want(crate::tiles::plan_themed(doc, &layout, scroll, viewport, scale, theme, &|_| false).jobs);
         crate::launch::mark("doc.prerender.queued");
     }
-    let _ = tx.send(Opened::Doc { tab: id, result: result.map_err(|e| e.to_string()), ms });
+    let _ = tx.send(Opened::Doc {
+        tab: id,
+        result: result.map_err(|e| e.to_string()),
+        ms,
+        #[cfg(feature = "fs")]
+        stamp,
+    });
     wake();
     // Every page's size, for a long document whose sizes weren't known (one walk of the page
     // tree, beside the first renders).
@@ -258,7 +274,7 @@ pub fn open_now(id: u64, path: PathBuf, prerender: Option<Prerender>, renderer: 
     {
         let sizes = doc.page_sizes();
         crate::launch::mark("doc.sizes.done");
-        let _ = tx.send(Opened::Sizes { tab: id, sizes });
+        let _ = tx.send(Opened::Sizes { tab: id, doc: doc.id(), sizes });
         wake();
     }
     // The outline can take tens of milliseconds on a big book; it waits for the first page.
@@ -268,10 +284,10 @@ pub fn open_now(id: u64, path: PathBuf, prerender: Option<Prerender>, renderer: 
         let _ = tx.send(Opened::Outline { tab: id, rows });
         wake();
         let t0 = Instant::now();
-        // Reading the fields opens the file a second time for editing (its cross-reference
-        // table and page tree), which a long document without a form shouldn't pay for.
+        // A certification can live only in the catalog. Avoid opening an editor
+        // for documents without form fields and verify signatures only on request.
         let (fields, scripts, signed) = if doc.info().has_form {
-            crate::edit::forms::load(&path)
+            crate::edit::forms::load(&doc, &path)
         } else {
             (Vec::new(), false, reader_ops::edit::EditDoc::has_doc_mdp(&doc))
         };
@@ -279,7 +295,7 @@ pub fn open_now(id: u64, path: PathBuf, prerender: Option<Prerender>, renderer: 
             if std::env::var_os(crate::brand::env_var("TRACE")).is_some() {
                 eprintln!("trace: form: {} fields read in {:.1} ms", fields.len(), t0.elapsed().as_secs_f32() * 1000.0);
             }
-            let _ = tx.send(Opened::Form { tab: id, fields, scripts, signed });
+            let _ = tx.send(Opened::Form { tab: id, source: doc.id(), fields, scripts, signed });
             wake();
         }
     }

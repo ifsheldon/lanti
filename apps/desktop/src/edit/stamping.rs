@@ -247,7 +247,7 @@ fn say(s: &mut App, what: String) {
 
 fn start_placing(s: &mut App, which: Which) {
     s.edit.sp.menu_open = false;
-    s.edit.sg.placing = None;
+    super::sign::reset(s);
     s.edit.sp.placing = Some(which);
     s.edit.mk.picked = None;
 }
@@ -496,6 +496,18 @@ pub fn menu_open(s: &App) -> bool {
 /// A stamp waits to be placed (Esc lets go of it: `reset`; Return puts it in the middle).
 pub fn placing(s: &App) -> bool {
     s.edit.sp.placing.is_some()
+}
+
+/// A stamp's rotation handle is being dragged.
+#[cfg(feature = "fs")]
+pub(crate) fn turning(s: &App) -> bool {
+    s.edit.sp.turn.is_some()
+}
+
+/// Drop any active stamp-rotation drag on reload.
+#[cfg(feature = "fs")]
+pub(super) fn clear_turn(s: &mut App) {
+    s.edit.sp.turn = None;
 }
 
 /// Another tool armed: nothing waits to be placed.

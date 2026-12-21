@@ -27,4 +27,5 @@ mod policy;
 mod scan;
 mod security;
 mod state;
+mod signatures;
 mod text_edit;

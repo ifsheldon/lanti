@@ -741,6 +741,25 @@ pub fn moved(s: &mut App, id: u64, from: &Path, to: &Path) {
     }
 }
 
+/// Tab `id`'s attachment has other bytes now (another version of the paper): known by the hash
+/// opening it again would find (`hash_of`), whose place and status are its own from here.
+pub fn reloaded(s: &mut App, id: u64) {
+    let Some(path) = s.library.remember.open.get(&id).map(|o| o.path.clone()) else { return };
+    s.library.remember.hashes.remove(&path);
+    let hash = hash_of(s, &path);
+    let r = &mut s.library.remember;
+    let Some(o) = r.open.get_mut(&id) else { return };
+    if hash.is_some() && hash == o.hash {
+        return;
+    }
+    (o.seen, o.restore, o.sent) = (false, false, None);
+    o.hash.clone_from(&hash);
+    match hash {
+        Some(h) => opened(s, id, &h),
+        None => r.send(Cmd::Hash(path)),
+    }
+}
+
 /// The content hash of the attachment in tab `id`, once known.
 pub fn tab_hash(s: &App, id: u64) -> Option<&str> {
     s.library.remember.open.get(&id)?.hash.as_deref()

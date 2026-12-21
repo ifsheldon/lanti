@@ -634,6 +634,16 @@ pub fn home(s: &App) -> bool {
     s.library.shown || s.tabs.is_empty()
 }
 
+/// Paste with no text field focused: into the library where it (or the shelf) shows, else onto
+/// the document's page (`edit::picture`), which isn't edited while a paper is being read.
+pub fn paste(s: &mut App, content: &rune::ClipboardContent, tx: &mut Tx) {
+    if home(s) {
+        ingest::paste(s, content, tx);
+    } else {
+        crate::edit::picture::on_paste(s, content, tx);
+    }
+}
+
 /// Whether the library is the tab showing.
 pub fn shown(s: &App) -> bool {
     home(s) && !s.library.shelf.on

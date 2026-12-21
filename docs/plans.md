@@ -24,6 +24,7 @@ What we chose not to do yet, why, and what would bring it back: one line each. A
 whenever something is deferred on purpose, and remove it when it's done. Plans only: how
 something works is the code's to say.
 
+- **Duplicated tabs: edits kept apart, not in step**: Duplicate tab opens the file again, so two tabs of one file are read and edited apart; their unsaved edits share one recovery journal (named after the file's path), so after a crash only the last written comes back, and the last saved wins on disk. Deferred 2026-12-21: #506 asked for a plain duplicate first. Back when: people edit both tabs of one file, or ask for the edits shown in both.
 - **Knockout in a non-isolated transparency group**: its elements composite with what's under the group, so a later one should clear back to that backdrop; they're drawn straight onto it and blend where they overlap (`render/mask.rs`, `push_group`), while an isolated knockout group knocks out (#463). Deferred 2026-12-19: it takes a copy of the backdrop under the group, which vello's layers don't give. Back when: a document people use overlaps elements in a non-isolated knockout group (pdf.js's knockout_groups_test.pdf draws one, top left).
 - **A left-to-right title in a right-to-left tab strip**: in Arabic a tab whose title reads left to right ("multi-page.pdf") sits at the tab's left, about 55 pt from its document icon on the right: rune-kit's `TabStrip` gives the title `Direction::Auto`, so it aligns to its own text's start, not the strip's. Deferred 2026-12-10: a rune-kit change. Back when: the pinned Rune aligns a tab's title to the strip's direction.
 - **A text field's caret on its placeholder**: an empty focused field draws its caret over the placeholder's first letter (Keyboard shortcuts' search, the find bar, every `TextInput`): Rune's editor starts both at the text's origin. Deferred 2026-12-10: a Rune change. Back when: the pinned Rune sets a placeholder clear of its caret.
@@ -191,16 +192,10 @@ their entries.
 - **Order:** after reflow's block sources; Android, iOS, macOS, Linux.
 - **Ready when:** a two-column paper is read column by column with no running head or page number spoken; the highlight stays on the spoken word over 50 pages; playback continues locked and in the background with no gap over 300 ms between paragraphs.
 
-#### Certificate signatures (PAdES)
-- **Deferred 2026-11-30 by the owner.** **Owner decision:** when to do it. Back when: the owner asks for signed documents.
-- **Goal:** check the signatures on PDFs people receive, then sign with a certificate, offline.
-- **Approach:** validation first: more people receive signed PDFs than sign them, and Preview shows nothing. Pure Rust: RustCrypto's `cms` (SignedData, and its builder for signing), `x509-cert`, `rsa`, `p256` and `p384`, `sha2` (in the tree); the chain checked against the system's trust store behind a backend trait (Security.framework, Android's, Windows' later, Linux's CA bundle); no network unless asked.
-- **Validation:** per signature: who, the chain and whether it's trusted, intact (the /ByteRange digest), the revision it covers and whether later changes are ones its DocMDP or FieldMDP allows (form filling, comments), the claimed or timestamped time; a banner and a Signatures panel; `lanti signatures` (`reader.signatures/1`) and its MCP tool.
-- **Signing:** PAdES B-B into a /Sig field, its appearance from today's visual signatures (`edit/sign.rs`), always as an incremental update with /Contents reserved and filled in after hashing; keys from a PKCS#12 file everywhere, then the Keychain and smart cards (CryptoTokenKit) on Apple, KeyChain on Android, PKCS#11 on Linux; B-T with an RFC 3161 timestamp from a server the user names; B-LT (/DSS) later.
-- **Post-quantum:** when it's built, check whether the PDF standards (ISO 32000, ETSI's PAdES, the PDF Association) by then define post-quantum signatures (ML-DSA, FIPS 204); if they do and the major validators accept them, sign and validate them alongside RSA and ECDSA. Until then none are used: no other PDF app could verify them.
-- **Risks:** crypto correctness (audited crates, no primitives of ours); `cms` is before 1.0; the major PAdES validators must call ours valid; a rewrite (compress, Save As, repair) breaks signatures, so it warns first.
-- **Order:** validation in ops and the CLI; the desktop's banner and panel; mobile; signing from PKCS#12; the systems' identities; timestamps.
-- **Ready when:** pyHanko's and other signers' test files (valid, changed after signing, untrusted, expired, a change the document forbids) get the major validators' verdict; ours validate in the major PAdES validators, pyHanko and Okular; sign, validate, edit, validate ("changed after signing") becomes a critical-path CLI test.
+#### Certificate signatures
+- **Additional revocation sources, deferred 2026-12-21.** Long-term signing accepts local issuer CRLs. Add OCSP and network retrieval when explicit per-service consent, response validation and offline interoperability fixtures are available.
+- **Mobile signing, deferred 2026-12-21.** Resume when system identity pickers and hardware-backed signing are requested on the phones. Signed macOS releases use system token integration; revisit a separate helper if a device needs third-party PKCS#11 middleware.
+- **Post-quantum signatures, deferred 2026-12-21.** Revisit when PDF standards and the major validators support them.
 
 #### Headers and footers
 - **Deferred 2026-11-30 by the owner** (only the three in Next are next). Back when: the owner schedules it.

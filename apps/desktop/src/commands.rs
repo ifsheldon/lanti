@@ -746,7 +746,7 @@ fn table() -> Vec<Command> {
         item("File", msg::SHORTCUTS_TITLE, per("", "ctrl+shift+slash", "ctrl+shift+slash"), crate::settings::open_shortcuts).app_menu_().always_(),
         separator("File").app_menu_(),
         // macOS: the app menu's own ⌘Q; Windows: Alt+F4, the window's.
-        item("File", if cfg!(target_os = "windows") { msg::EXIT } else { msg::QUIT }, per("", "", "ctrl+q"), |_, tx| tx.quit()).popup_only_().always_().system_(per("cmd+q", "alt+f4", "")).needs(Needs::Quit),
+        item("File", if cfg!(target_os = "windows") { msg::EXIT } else { msg::QUIT }, per("", "", "ctrl+q"), |_, tx| tx.request_quit()).popup_only_().always_().system_(per("cmd+q", "alt+f4", "")).needs(Needs::Quit),
         // The library's: its Delete taken back while its Undo lasts (before the reader's, which has no document then).
         item("Edit", msg::LIBRARY_UNDO_DELETE, same("mod+z"), crate::library::undo_delete).after_standard().when(crate::library::can_undo_delete),
         item("Edit", msg::UNDO, same("mod+z"), |s, _| crate::edit::undo(s)).popup_only_().when(crate::edit::can_undo),
@@ -760,6 +760,14 @@ fn table() -> Vec<Command> {
         item("Edit", msg::COPY, same("mod+c"), crate::library::clip::copy).popup_only_().id_("library-copy").when(crate::library::clip::can_take),
         item("Edit", msg::PASTE, same("mod+v"), crate::library::clip::paste_command).popup_only_().id_("library-paste").when(crate::library::clip::can_paste),
         item("Edit", msg::COPY, same("mod+c"), |s, _| s.copy()).popup_only_().when(copies_pages),
+        // An image on the page in view (edit/picture.rs). ⌘V reads the clipboard on purpose, so an
+        // image kept here pastes even when the system's clipboard reads back nothing; the browser
+        // serves ⌘V with its own paste event instead (Rune's root paste: no permission prompt). A
+        // focused field takes ⌘V first either way.
+        #[cfg(not(target_arch = "wasm32"))]
+        item("Edit", msg::PASTE, same("mod+v"), crate::edit::picture::paste_command).popup_only_().when(crate::edit::picture::pastes),
+        #[cfg(target_arch = "wasm32")]
+        plain("Edit", msg::PASTE, crate::edit::picture::paste_command).popup_only_().system_(same("mod+v")).when(crate::edit::picture::pastes),
         item("Edit", msg::COPY_AS_MARKDOWN, per("mod+alt+c", "ctrl+shift+c", "ctrl+shift+c"), copy_markdown).after_("copy:").when(|s| copies_pages(s) || crate::reading::copy::selected(s).is_some()).doc(),
         item("Edit", msg::TAKE_SNAPSHOT, per("ctrl+cmd+4", "ctrl+shift+a", "ctrl+shift+a"), |s, _| crate::snapshot::open(s)).after_("copy:").id_("take-snapshot").tool("snapshot", &crate::tools::SNAPSHOT).when(has_document).doc(),
         item("Edit", msg::SELECT_ALL, same("mod+a"), select_all).popup_only_().when(has_document),
@@ -796,6 +804,10 @@ fn table() -> Vec<Command> {
         item("Edit", msg::MARKUP_REDACT, per("shift+cmd+r", "ctrl+shift+r", "ctrl+shift+r"), |s, _| crate::edit::markup::command(s, crate::edit::markup::Tool::Redact)).after_standard().tool("redact", &crate::edit::markup::REDACT).sub_(msg::MARK_UP, msg::MARKUP_REDACT),
         item("Edit", msg::MARKUP_EDIT_TEXT, per("ctrl+cmd+e", "ctrl+shift+e", "ctrl+shift+e"), |s, _| crate::edit::markup::command(s, crate::edit::markup::Tool::Text)).after_standard().tool("edit-text", &crate::edit::text_edit::ICON).sub_(msg::MARK_UP, msg::MARKUP_EDIT_TEXT),
         item("Edit", msg::SIGN, per("ctrl+cmd+k", "ctrl+shift+k", "ctrl+shift+k"), |s, _| crate::edit::sign::start(s)).after_standard().tool("sign", &crate::edit::sign::SIGN),
+        #[cfg(feature = "fs")]
+        plain("Edit", msg::CERT_COMMAND, |s, _| crate::edit::sign::certificate::open(s)).after_standard().doc(),
+        #[cfg(not(feature = "fs"))]
+        plain("Edit", msg::CERT_COMMAND, |s, _| crate::signatures::sign(s)).after_standard().doc(),
         item("Edit", msg::STAMPS, per("ctrl+cmd+j", "ctrl+shift+j", "ctrl+shift+j"), |s, _| crate::edit::stamping::start(s)).after_standard().tool("stamps", &crate::edit::stamping::ICON),
         plain("Edit", msg::LIBRARY_EDIT_PDF, |s, _| crate::library::edit_mode::toggle(s)).after_standard().when(crate::library::annotations::active).doc(),
         plain("Edit", msg::STAMP, |s, tx| crate::edit::document::pick(s, "stamp", tx)).after_standard().tool("stamp", &crate::tools::STAMP),
@@ -875,6 +887,10 @@ fn table() -> Vec<Command> {
         item("View", msg::OUTLINE, per("mod+alt+3", "f12", "ctrl+alt+3"), |s, _| crate::edit::show_panel(s, crate::edit::Panel::Outline)).doc(),
         // Only for a document with layers, as Next change only while comparing.
         item("View", msg::LAYERS, per("mod+alt+5", "ctrl+shift+6", "ctrl+alt+5"), |s, _| crate::layers::show(s)).when(crate::layers::available).doc(),
+        #[cfg(feature = "fs")]
+        plain("View", msg::SIGNATURES_TITLE, |s, _| crate::signatures::open(s)).doc().id_("signatures"),
+        #[cfg(not(feature = "fs"))]
+        plain("View", msg::WEB_SIGN_VERIFY, |s, _| crate::signatures::open(s)).doc().id_("signatures"),
         // Preview's key for its notes; the list is on the right (edit::notes). Ctrl+Alt types
         // characters on Windows (AltGr), so Ctrl+Shift there.
         item("View", msg::NOTES, per("mod+alt+4", "ctrl+shift+4", "ctrl+alt+4"), |s, _| crate::edit::notes::toggle(s)).doc().id_("notes"),
@@ -888,7 +904,7 @@ fn table() -> Vec<Command> {
         separator("View"),
         // Tab strip position and tab groups. The titles of the toggles follow the window's state
         // (`title_for`), so the menu and the palette always say what picking one does now.
-        dynamic_item("View", Title::Vertical, same("mod+shift+v"), |s, _| crate::groups::toggle_vertical(s)).id_("toggle-vertical-tabs").sub_only(msg::TABS),
+        dynamic_item("View", Title::Vertical, same("mod+shift+v"), crate::groups::toggle_vertical).id_("toggle-vertical-tabs").sub_only(msg::TABS),
         dynamic("View", Title::TabRail, |s, _| crate::groups::toggle_pin(s)).id_("toggle-tab-rail").sub_only(msg::TABS).when(|s| s.tab_layout.vertical),
         plain("View", msg::NEW_TAB_GROUP, |s, _| {
             if let Some(id) = s.tab().map(|t| t.id) {
@@ -1070,6 +1086,7 @@ fn table() -> Vec<Command> {
         // What's picked on the page, and the tools.
         key(TextEdit, msg::SELECTION_MENU, per("", "shift+f10, contextmenu", "shift+f10, contextmenu"), |s, _| crate::edit::markup::typing_menu_from_keys(s)).when(crate::edit::text_box::typing).listed().menu_key().instead(&["selection-menu", "picked-menu"]).id_("text-box-menu"),
         key(Picked, msg::SELECTION_MENU, per("", "shift+f10, contextmenu", "shift+f10, contextmenu"), |s, _| crate::edit::markup::menu_from_keys(s)).listed().menu_key().instead(&["selection-menu"]).id_("picked-menu"),
+        key(Picked, msg::IMAGE_COPY, same("mod+c"), crate::edit::picture::copy).when(crate::edit::picture::picked_image).instead(&["copy"]).id_("copy-picked-image"),
         key(Picked, msg::DELETE_SELECTED, same("backspace, delete"), |s, _| crate::edit::markup::delete_selected(s)).instead(&["delete-pages", "remove-last-mark"]).id_("delete-selected"),
         key(Picked, msg::MARKUP_EDIT_TEXT, same("enter"), |s, _| crate::edit::markup::edit_picked(s)).when(crate::edit::markup::picked_text_box).instead(&["grid-open", "apply-crop", "place-text-box", "choose", "scan-next-page", "stamp-place-middle"]).id_("edit-text-box"),
         // A point at a time, ten with Shift.
@@ -1088,7 +1105,7 @@ fn table() -> Vec<Command> {
         key(Picked, msg::PICKED_SHRINK, same("alt+left, alt+down"), |s, _| crate::edit::stamping::grow(s, 1.0 / 1.05)).when(crate::edit::stamping::picked_movable).instead(&["back", "next-page", "outline-fold-all"]).id_("picked-shrink"),
         key(Picked, msg::STAMPS_TURN_RIGHT, same("r"), |s, _| crate::edit::stamping::turn_by(s, 15.0)).when(crate::edit::stamping::picked_stamp).id_("stamp-turn"),
         key(Picked, msg::STAMPS_TURN_LEFT, same("shift+r"), |s, _| crate::edit::stamping::turn_by(s, -15.0)).when(crate::edit::stamping::picked_stamp).id_("stamp-turn-back"),
-        key(Sign, msg::STAMPS_PLACE_MIDDLE, same("enter"), |s, _| crate::edit::stamping::place_middle(s)).when(crate::edit::stamping::placing).instead(&["grid-open"]).id_("stamp-place-middle"),
+        key(Sign, msg::STAMPS_PLACE_MIDDLE, same("enter"), |s, _| crate::edit::sign::place_middle(s)).instead(&["grid-open"]).id_("stamp-place-middle"),
         key(Markup, msg::REMOVE_LAST_MARK, same("backspace, delete"), |s, _| {
             crate::edit::redact::remove_last(s);
         })
@@ -1137,6 +1154,7 @@ fn table() -> Vec<Command> {
         key(Customize, msg::MOVE_TOOL_RIGHT, same("alt+right"), |s, tx| crate::tools::move_focused(s, tx, true)).instead(&["forward", "picked-grow"]),
         key(Dialog, msg::CLOSE_ABOUT, same("mod+w"), |s, _| crate::about::close(s)).when(|s| s.about.open).id_("close-about"),
         key(Dialog, msg::CLOSE, same("mod+w"), |s, _| crate::whats_new::close(s)).when(|s| s.whats_new.open).id_("close-whats-new"),
+        key(Dialog, msg::CLOSE, same("mod+w"), |s, _| crate::signatures::close(s)).when(crate::signatures::active).id_("close-signatures"),
     ];
     // Tabs 1–8 by place, after the last (Show last tab is ⌘9).
     for n in 1..=8u8 {

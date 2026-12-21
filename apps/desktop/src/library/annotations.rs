@@ -152,6 +152,21 @@ pub fn opened(s: &mut App, id: u64) {
     reload(s, i, true);
 }
 
+/// Tab `i`'s PDF was replaced from outside (another version added, a `git checkout`) and read
+/// again (`edit::reload`): the layer went with the old document, so the annotations are drawn on
+/// the new one.
+pub fn reloaded(s: &mut App, i: usize) {
+    let Some(m) = mode_mut(s, i) else { return };
+    (m.refs, m.drawn, m.pages) = (Vec::new(), 0, None);
+    // The document's own history starts again: what's left to undo here comes before all of it.
+    for step in m.undo.iter_mut().chain(&mut m.redo) {
+        step.at = 0;
+    }
+    let id = s.tabs[i].id;
+    super::remember::reloaded(s, id);
+    reload(s, i, true);
+}
+
 fn tab_path(s: &App, i: usize) -> PathBuf {
     s.tabs[i].path.clone()
 }
@@ -202,6 +217,9 @@ fn retarget(s: &mut App, i: usize, path: PathBuf) {
         tab.edit.library = None;
     }
     super::remember::moved(s, id, &old, &path);
+    // What another app writes there now is what the tab follows.
+    #[cfg(feature = "fs")]
+    s.watcher.follow(&mut s.tabs[i], crate::files::watch::Stamp::read(&path));
     if let Some((dir, _)) = place {
         watch(s, &dir, &path);
         reload(s, i, true);
@@ -795,6 +813,8 @@ pub fn copy_place(s: &App, i: usize) -> Option<(String, PathBuf)> {
 /// in the item's `assets/`. A dialog can't start in a folder that isn't there, so a missing
 /// `assets/` is made for it, and taken away again when the dialog is cancelled or the copy went
 /// elsewhere and left it empty: the item gets the folder only with a copy in it.
+///
+/// [`ask_copy`] is the same for a copy that has a name and a title of its own (a signed one).
 #[cfg(target_arch = "wasm32")]
 pub fn ask_save(_: &App, _: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static) {
     // No library on the web: there is no item folder to start in.
@@ -803,11 +823,20 @@ pub fn ask_save(_: &App, _: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn ask_save(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static) {
-    let Some((name, dir)) = copy_place(s, i) else {
+    let o = match copy_place(s, i) {
+        Some((name, _)) => rune::FileDialogOptions { title: t::library_save_edited_copy().into(), file_name: Some(name), ..o },
+        None => o,
+    };
+    ask_copy(s, i, tx, o, then);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn ask_copy(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static) {
+    let Some((_, dir)) = copy_place(s, i) else {
         return crate::files::ask_save(tx, o, then);
     };
     let made = !dir.exists() && std::fs::create_dir_all(&dir).is_ok();
-    let o = rune::FileDialogOptions { title: t::library_save_edited_copy().into(), file_name: Some(name), directory: Some(dir.clone()), ..o };
+    let o = rune::FileDialogOptions { directory: Some(dir.clone()), ..o };
     let tidy = {
         let dir = dir.clone();
         move || {

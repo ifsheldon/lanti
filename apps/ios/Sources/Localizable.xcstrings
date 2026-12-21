@@ -24200,7 +24200,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "صوت"
+            "value" : "Audio"
           }
         },
         "de" : {
@@ -24230,7 +24230,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ऑडियो"
+            "value" : "Audio"
           }
         },
         "id" : {
@@ -24248,43 +24248,43 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オーディオ"
+            "value" : "Audio"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "오디오"
+            "value" : "Audio"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Áudio"
+            "value" : "Audio"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Аудио"
+            "value" : "Audio"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ses"
+            "value" : "Audio"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音频"
+            "value" : "Audio"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音訊"
+            "value" : "Audio"
           }
         }
       }
@@ -24296,7 +24296,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "إغلاق"
+            "value" : "Close"
           }
         },
         "de" : {
@@ -24326,7 +24326,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "बंद करें"
+            "value" : "Close"
           }
         },
         "id" : {
@@ -24344,13 +24344,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "閉じる"
+            "value" : "Close"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "닫기"
+            "value" : "Close"
           }
         },
         "pt-BR" : {
@@ -24362,7 +24362,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Закрыть"
+            "value" : "Close"
           }
         },
         "tr" : {
@@ -24374,13 +24374,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭"
+            "value" : "Close"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "關閉"
+            "value" : "Close"
           }
         }
       }
@@ -24392,7 +24392,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الخروج من ملء الشاشة"
+            "value" : "Exit full screen"
           }
         },
         "de" : {
@@ -24422,7 +24422,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "पूर्ण स्क्रीन से बाहर निकलें"
+            "value" : "Exit full screen"
           }
         },
         "id" : {
@@ -24440,13 +24440,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "フルスクリーンを解除"
+            "value" : "Exit full screen"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "전체 화면 종료"
+            "value" : "Exit full screen"
           }
         },
         "pt-BR" : {
@@ -24458,7 +24458,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выйти из полноэкранного режима"
+            "value" : "Exit full screen"
           }
         },
         "tr" : {
@@ -24470,13 +24470,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退出全屏幕"
+            "value" : "Exit full screen"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "結束全螢幕"
+            "value" : "Exit full screen"
           }
         }
       }
@@ -24488,13 +24488,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يرتبط هذا المستند بوسائط على %1$@."
+            "value" : "This document links to media at %1$@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Dokument verweist auf ein Medium bei %1$@."
+            "value" : "This document links to media at %1$@."
           }
         },
         "en" : {
@@ -24506,73 +24506,73 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este documento enlaza a contenido multimedia en %1$@."
+            "value" : "This document links to media at %1$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce document renvoie vers un média sur %1$@."
+            "value" : "This document links to media at %1$@."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "यह दस्तावेज़ %1$@ पर मौजूद मीडिया से लिंक करता है।"
+            "value" : "This document links to media at %1$@."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dokumen ini menautkan ke media di %1$@."
+            "value" : "This document links to media at %1$@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo documento rimanda a contenuti multimediali su %1$@."
+            "value" : "This document links to media at %1$@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この書類は%1$@上のメディアにリンクしています。"
+            "value" : "This document links to media at %1$@."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 문서는 %1$@의 미디어에 연결되어 있습니다."
+            "value" : "This document links to media at %1$@."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este documento tem um link para mídia em %1$@."
+            "value" : "This document links to media at %1$@."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Этот документ ссылается на медиафайл на %1$@."
+            "value" : "This document links to media at %1$@."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu belge %1$@ üzerindeki medyaya bağlantı veriyor."
+            "value" : "This document links to media at %1$@."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此文稿链接到 %1$@ 上的媒体。"
+            "value" : "This document links to media at %1$@."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此文件連結到 %1$@ 上的媒體。"
+            "value" : "This document links to media at %1$@."
           }
         }
       }
@@ -24584,13 +24584,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هذه الوسائط مخزّنة خارج المستند"
+            "value" : "This media is stored outside the document"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Medium ist außerhalb des Dokuments gespeichert"
+            "value" : "This media is stored outside the document"
           }
         },
         "en" : {
@@ -24602,73 +24602,73 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este contenido multimedia está guardado fuera del documento"
+            "value" : "This media is stored outside the document"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce média est stocké en dehors du document"
+            "value" : "This media is stored outside the document"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "यह मीडिया दस्तावेज़ के बाहर संग्रहीत है"
+            "value" : "This media is stored outside the document"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Media ini disimpan di luar dokumen"
+            "value" : "This media is stored outside the document"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo contenuto multimediale è archiviato fuori dal documento"
+            "value" : "This media is stored outside the document"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このメディアは書類の外部に保存されています"
+            "value" : "This media is stored outside the document"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 미디어는 문서 외부에 저장되어 있습니다"
+            "value" : "This media is stored outside the document"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta mídia está armazenada fora do documento"
+            "value" : "This media is stored outside the document"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Этот медиафайл хранится вне документа"
+            "value" : "This media is stored outside the document"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu medya belgenin dışında saklanıyor"
+            "value" : "This media is stored outside the document"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此媒体存储在文稿之外"
+            "value" : "This media is stored outside the document"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此媒體儲存在文件之外"
+            "value" : "This media is stored outside the document"
           }
         }
       }
@@ -24680,13 +24680,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "فتح في المتصفح"
+            "value" : "Open in browser"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Browser öffnen"
+            "value" : "Open in browser"
           }
         },
         "en" : {
@@ -24698,73 +24698,73 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir en el navegador"
+            "value" : "Open in browser"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir dans le navigateur"
+            "value" : "Open in browser"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ब्राउज़र में खोलें"
+            "value" : "Open in browser"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buka di browser"
+            "value" : "Open in browser"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri nel browser"
+            "value" : "Open in browser"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ブラウザで開く"
+            "value" : "Open in browser"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "브라우저에서 열기"
+            "value" : "Open in browser"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir no navegador"
+            "value" : "Open in browser"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открыть в браузере"
+            "value" : "Open in browser"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tarayıcıda Aç"
+            "value" : "Open in browser"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在浏览器中打开"
+            "value" : "Open in browser"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在瀏覽器中打開"
+            "value" : "Open in browser"
           }
         }
       }
@@ -24776,13 +24776,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "فتح وسائط بعيدة؟"
+            "value" : "Open remote media?"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Externes Medium öffnen?"
+            "value" : "Open remote media?"
           }
         },
         "en" : {
@@ -24794,73 +24794,73 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Abrir contenido multimedia remoto?"
+            "value" : "Open remote media?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir le média distant ?"
+            "value" : "Open remote media?"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "दूरस्थ मीडिया खोलें?"
+            "value" : "Open remote media?"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buka media jarak jauh?"
+            "value" : "Open remote media?"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aprire il contenuto multimediale remoto?"
+            "value" : "Open remote media?"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リモートのメディアを開きますか？"
+            "value" : "Open remote media?"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "원격 미디어를 여시겠습니까?"
+            "value" : "Open remote media?"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir mídia remota?"
+            "value" : "Open remote media?"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открыть внешний медиафайл?"
+            "value" : "Open remote media?"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uzak medya açılsın mı?"
+            "value" : "Open remote media?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开远程媒体？"
+            "value" : "Open remote media?"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要打開遠端媒體嗎？"
+            "value" : "Open remote media?"
           }
         }
       }
@@ -24872,13 +24872,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تستخدم هذه الوسائط Flash، وهو غير مدعوم"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Medium verwendet Flash, das nicht unterstützt wird"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "en" : {
@@ -24890,73 +24890,73 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este contenido multimedia usa Flash, que no es compatible"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce média utilise Flash, qui n’est pas pris en charge"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "यह मीडिया Flash का उपयोग करता है, जो समर्थित नहीं है"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Media ini menggunakan Flash, yang tidak didukung"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo contenuto multimediale usa Flash, che non è supportato"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このメディアはFlashを使用していますが、Flashには対応していません"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 미디어는 Flash를 사용하며, Flash는 지원되지 않습니다"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta mídia usa Flash, que não é compatível"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "В этом медиафайле используется Flash, который не поддерживается"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu medya, desteklenmeyen Flash’ı kullanıyor"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此媒体使用 Flash，不受支持"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此媒體使用 Flash，不受支援"
+            "value" : "This media uses Flash, which isn’t supported"
           }
         }
       }
@@ -24968,7 +24968,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ملء الشاشة"
+            "value" : "Full screen"
           }
         },
         "de" : {
@@ -24998,7 +24998,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "पूर्ण स्क्रीन"
+            "value" : "Full screen"
           }
         },
         "id" : {
@@ -25016,13 +25016,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "フルスクリーン"
+            "value" : "Full screen"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "전체 화면"
+            "value" : "Full screen"
           }
         },
         "pt-BR" : {
@@ -25034,7 +25034,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Во весь экран"
+            "value" : "Full screen"
           }
         },
         "tr" : {
@@ -25046,13 +25046,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全屏幕"
+            "value" : "Full screen"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全螢幕"
+            "value" : "Full screen"
           }
         }
       }
@@ -25064,7 +25064,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "كتم الصوت"
+            "value" : "Mute"
           }
         },
         "de" : {
@@ -25094,7 +25094,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "म्यूट करें"
+            "value" : "Mute"
           }
         },
         "id" : {
@@ -25112,13 +25112,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "消音"
+            "value" : "Mute"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음소거"
+            "value" : "Mute"
           }
         },
         "pt-BR" : {
@@ -25130,7 +25130,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выключить звук"
+            "value" : "Mute"
           }
         },
         "tr" : {
@@ -25142,13 +25142,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "静音"
+            "value" : "Mute"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "靜音"
+            "value" : "Mute"
           }
         }
       }
@@ -25160,7 +25160,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "إيقاف مؤقت"
+            "value" : "Pause"
           }
         },
         "de" : {
@@ -25190,7 +25190,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "रोकें"
+            "value" : "Pause"
           }
         },
         "id" : {
@@ -25208,13 +25208,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一時停止"
+            "value" : "Pause"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "일시 정지"
+            "value" : "Pause"
           }
         },
         "pt-BR" : {
@@ -25226,7 +25226,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пауза"
+            "value" : "Pause"
           }
         },
         "tr" : {
@@ -25238,13 +25238,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂停"
+            "value" : "Pause"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暫停"
+            "value" : "Pause"
           }
         }
       }
@@ -25256,7 +25256,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تشغيل"
+            "value" : "Play"
           }
         },
         "de" : {
@@ -25286,7 +25286,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "चलाएँ"
+            "value" : "Play"
           }
         },
         "id" : {
@@ -25304,13 +25304,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "再生"
+            "value" : "Play"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "재생"
+            "value" : "Play"
           }
         },
         "pt-BR" : {
@@ -25322,7 +25322,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Воспроизвести"
+            "value" : "Play"
           }
         },
         "tr" : {
@@ -25334,13 +25334,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "播放"
+            "value" : "Play"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "播放"
+            "value" : "Play"
           }
         }
       }
@@ -25448,13 +25448,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "حفظ الوسائط…"
+            "value" : "Save media…"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Medium speichern …"
+            "value" : "Save media…"
           }
         },
         "en" : {
@@ -25466,73 +25466,73 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardar contenido multimedia…"
+            "value" : "Save media…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrer le média…"
+            "value" : "Save media…"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "मीडिया सहेजें…"
+            "value" : "Save media…"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simpan media…"
+            "value" : "Save media…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salva contenuto multimediale…"
+            "value" : "Save media…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "メディアを保存…"
+            "value" : "Save media…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "미디어 저장…"
+            "value" : "Save media…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvar mídia…"
+            "value" : "Save media…"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сохранить медиафайл…"
+            "value" : "Save media…"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Medyayı Kaydet…"
+            "value" : "Save media…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存媒体…"
+            "value" : "Save media…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "儲存媒體…"
+            "value" : "Save media…"
           }
         }
       }
@@ -25544,7 +25544,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "إلغاء كتم الصوت"
+            "value" : "Unmute"
           }
         },
         "de" : {
@@ -25574,7 +25574,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "अनम्यूट करें"
+            "value" : "Unmute"
           }
         },
         "id" : {
@@ -25592,13 +25592,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "消音解除"
+            "value" : "Unmute"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음소거 해제"
+            "value" : "Unmute"
           }
         },
         "pt-BR" : {
@@ -25610,7 +25610,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Включить звук"
+            "value" : "Unmute"
           }
         },
         "tr" : {
@@ -25622,13 +25622,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消静音"
+            "value" : "Unmute"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消靜音"
+            "value" : "Unmute"
           }
         }
       }
@@ -25640,13 +25640,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تعذّر تشغيل هذه الوسائط"
+            "value" : "Couldn’t play this media"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Medium konnte nicht abgespielt werden"
+            "value" : "Couldn’t play this media"
           }
         },
         "en" : {
@@ -25658,73 +25658,73 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo reproducir este contenido multimedia"
+            "value" : "Couldn’t play this media"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de lire ce média"
+            "value" : "Couldn’t play this media"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "यह मीडिया चलाया नहीं जा सका"
+            "value" : "Couldn’t play this media"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Media ini tidak dapat diputar"
+            "value" : "Couldn’t play this media"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile riprodurre questo contenuto multimediale"
+            "value" : "Couldn’t play this media"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このメディアを再生できませんでした"
+            "value" : "Couldn’t play this media"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 미디어를 재생할 수 없습니다"
+            "value" : "Couldn’t play this media"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível reproduzir esta mídia"
+            "value" : "Couldn’t play this media"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Не удалось воспроизвести этот медиафайл"
+            "value" : "Couldn’t play this media"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu medya oynatılamadı"
+            "value" : "Couldn’t play this media"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法播放此媒体"
+            "value" : "Couldn’t play this media"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法播放此媒體"
+            "value" : "Couldn’t play this media"
           }
         }
       }
@@ -25736,13 +25736,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هذا التنسيق غير مدعوم على هذا الجهاز."
+            "value" : "This format isn’t supported on this device."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Format wird auf diesem Gerät nicht unterstützt."
+            "value" : "This format isn’t supported on this device."
           }
         },
         "en" : {
@@ -25754,73 +25754,73 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este formato no es compatible con este dispositivo."
+            "value" : "This format isn’t supported on this device."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce format n’est pas pris en charge sur cet appareil."
+            "value" : "This format isn’t supported on this device."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "यह फ़ॉर्मैट इस डिवाइस पर समर्थित नहीं है।"
+            "value" : "This format isn’t supported on this device."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Format ini tidak didukung di perangkat ini."
+            "value" : "This format isn’t supported on this device."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo formato non è supportato su questo dispositivo."
+            "value" : "This format isn’t supported on this device."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このフォーマットはこのデバイスでは対応していません。"
+            "value" : "This format isn’t supported on this device."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 포맷은 이 기기에서 지원되지 않습니다."
+            "value" : "This format isn’t supported on this device."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este formato não é compatível com este dispositivo."
+            "value" : "This format isn’t supported on this device."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Этот формат не поддерживается на этом устройстве."
+            "value" : "This format isn’t supported on this device."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu biçim bu cihazda desteklenmiyor."
+            "value" : "This format isn’t supported on this device."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此设备不支持此格式。"
+            "value" : "This format isn’t supported on this device."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此裝置不支援此格式。"
+            "value" : "This format isn’t supported on this device."
           }
         }
       }
@@ -25832,7 +25832,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "فيديو"
+            "value" : "Video"
           }
         },
         "de" : {
@@ -25862,7 +25862,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "वीडियो"
+            "value" : "Video"
           }
         },
         "id" : {
@@ -25880,13 +25880,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ビデオ"
+            "value" : "Video"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "비디오"
+            "value" : "Video"
           }
         },
         "pt-BR" : {
@@ -25898,7 +25898,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Видео"
+            "value" : "Video"
           }
         },
         "tr" : {
@@ -25910,13 +25910,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "视频"
+            "value" : "Video"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "影片"
+            "value" : "Video"
           }
         }
       }

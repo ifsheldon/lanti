@@ -176,9 +176,14 @@ pub fn under(s: &App, page: usize, annot: Ref, rect: [f64; 4], z: f32) -> Option
 }
 
 /// The shown text over page `e`, over `under` (the page where the box was, without it).
+/// The page drawn without an annotation over where it was (`under`), keyed `key`.
+pub fn draw_under(e: El, key: &str, u: &Under) -> El {
+    e.child(el().key(key.to_string()).absolute(u.origin[0], u.origin[1]).size(u.size[0], u.size[1]).pixels(&u.pixels))
+}
+
 pub fn draw(e: El, key: &str, d: &Shown, under: Option<&Under>) -> El {
     let e = match under {
-        Some(u) => e.child(el().key(format!("{key}-under")).absolute(u.origin[0], u.origin[1]).size(u.size[0], u.size[1]).pixels(&u.pixels)),
+        Some(u) => draw_under(e, &format!("{key}-under"), u),
         None => e,
     };
     e.child(el().key(key.to_string()).absolute(d.origin[0], d.origin[1]).size(d.size[0], d.size[1]).pixels(&d.pixels))
@@ -278,14 +283,23 @@ pub(super) fn discard_tab(s: &mut App, tab_id: u64) {
     }
 }
 
-/// Whether an open text box has typed text that has not yet been committed.
+/// Whether the text or appearance of the open box has changed since it was opened.
 #[cfg(any(test, feature = "updates"))]
 pub(super) fn has_uncommitted(s: &App) -> bool {
+    s.edit.tb.open.as_ref().is_some_and(|o| has_uncommitted_in(s, o.tab))
+}
+
+/// Whether tab `tab_id` has an open text box with uncommitted changes.
+#[cfg(any(test, feature = "fs"))]
+pub(super) fn has_uncommitted_in(s: &App, tab_id: u64) -> bool {
     let Some(o) = &s.edit.tb.open else { return false };
+    if o.tab != tab_id {
+        return false;
+    }
     let text = s.edit.tb.text.text.trim_end();
     match &o.was {
         None => !text.trim().is_empty(),
-        Some((was, ..)) => was != text,
+        Some((was, rect, size, color)) => was != text || *rect != o.rect || *size != o.size || *color != o.color,
     }
 }
 

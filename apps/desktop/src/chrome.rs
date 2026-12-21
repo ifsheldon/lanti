@@ -162,15 +162,13 @@ pub fn viewport_in(window: (f32, f32), sidebar: bool, row: bool) -> [f32; 2] {
 /// The viewport's layout report arrives a frame after a window resize. The ordinary
 /// reader has fixed chrome, so commit its new pane sizes before that frame paints
 /// (the same mount phase as the presentation stage). Wrapping rows need measurement.
-fn resize(s: &App, window: (f32, f32), sidebar: bool, notes: bool) -> Option<El> {
+fn resize(s: &App, window: (f32, f32), sidebar: bool, right_width: f32) -> Option<El> {
     let tab = s.tab()?;
     if s.canvas[0] <= 0.0 || tab.doc.is_none() || tab.reading.on {
         return None;
     }
     let mut canvas = viewport_in(window, sidebar, false);
-    if notes {
-        canvas[0] -= SIDEBAR_W - INSET;
-    }
+    canvas[0] -= (right_width - INSET).max(0.0);
     if (canvas[0] - s.canvas[0]).abs() <= 0.5 && (canvas[1] - s.canvas[1]).abs() <= 0.5 {
         return None;
     }
@@ -486,11 +484,14 @@ fn tab_menu(s: &mut App, id: u64, p: PointerPress, _tx: &mut Tx) {
     let other = i != s.active && s.tab().is_some_and(|t| t.doc.is_some());
     let can_mute = tab_can_mute(s, id);
     let muted = crate::media::tab_muted(s, id);
+    // An untitled document lives only in the cache: nothing on disk to open again.
+    let can_duplicate = s.tabs[i].doc.is_some() && !s.tabs[i].edit.untitled;
     let rows = Rows::new()
         .item(Item::new("close", t::close_tab()).icon(&ic::CLOSE).shortcut_of("close-tab"))
         .item_if(n > 1, Item::new("others", t::close_other_tabs()))
         .item_if(i + 1 < n, Item::new("right", t::close_tabs_right()))
         .group()
+        .item_if(can_duplicate, Item::new("duplicate", t::duplicate_tab()))
         .item_if(
             can_mute,
             Item::new("mute-tab", if muted { t::unmute_tab() } else { t::mute_tab() })
@@ -505,7 +506,7 @@ fn tab_menu(s: &mut App, id: u64, p: PointerPress, _tx: &mut Tx) {
         .done();
     crate::own_menu::open(s, t::close_tab(), rows, p, move |s, picked, tx| {
         if picked == "orientation" {
-            crate::groups::toggle_vertical(s);
+            crate::groups::toggle_vertical(s, tx);
             return;
         }
         if crate::groups::pick(s, id, picked, tx) { return; }
@@ -514,6 +515,11 @@ fn tab_menu(s: &mut App, id: u64, p: PointerPress, _tx: &mut Tx) {
             ("close", Some(_)) => vec![id],
             ("others", Some(_)) => s.tabs.iter().map(|t| t.id).filter(|t| *t != id).collect(),
             ("right", Some(i)) => s.tabs[i + 1..].iter().map(|t| t.id).collect(),
+            ("duplicate", Some(_)) => {
+                crate::settings::close(s);
+                s.duplicate_tab(id);
+                Vec::new()
+            }
             ("mute-tab", Some(_)) => {
                 crate::media::toggle_tab_mute(s, id);
                 Vec::new()
@@ -547,6 +553,14 @@ fn tab_menu(s: &mut App, id: u64, p: PointerPress, _tx: &mut Tx) {
 fn tool(glyph: &'static Icon, help: &str, keys: String) -> IconButton {
     IconButton::new(glyph).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large).help(help.to_string()).shortcut(keys)
 }
+
+// A certificate ribbon indicates presence. A checkmark would imply successful verification.
+#[cfg(feature = "fs")]
+static SIGNATURES: Icon = Icon {
+    name: "certificate",
+    view: 16.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M7.5 11.5H1.5V2.5H14.5V7M3.5 5.5H9M3.5 8.5H6.5M9.5 11V14.5L11 13.5L12.5 14.5V11"/><circle cx="11" cy="9" r="2.5"/></g>"#,
+};
 
 /// A one-line field in the kit's look: the go-to-page box.
 fn field(key: &'static str, edit: &rune::TextEdit, placeholder: &str, w: f32, k: &Kit) -> El {
@@ -641,6 +655,17 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
                     .key("page").preserve_focus_on_press(true),
             );
         }
+        #[cfg(feature = "fs")]
+        if tab.edit.signed {
+            lead = lead.child(
+                tool(&SIGNATURES, t::sig_panel_view(), crate::keymap::label("signatures"))
+                    .label(t::sig_panel_view())
+                    .pressed(crate::signatures::shown(s))
+                    .on_press(crate::signatures::open)
+                    .build(k)
+                    .key("signatures").preserve_focus_on_press(true),
+            );
+        }
         // Reading mode, beside where the pages are.
         if !narrow {
             lead = lead.child(crate::reading::view::toggle(s, k, crate::tools::labels(s, k)));
@@ -654,7 +679,7 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
         if reading {
             trail = trail.child(crate::reading::view::aa_button(s, k));
         } else {
-        trail = trail.min_w(crate::tools::trail_w(s, k)).child(crate::arrange::button(s, k));
+        trail = trail.min_w(crate::tools::trail_w(s, k)).children(crate::edit::markup::width_button(s, k)).child(crate::arrange::button(s, k));
         if !narrow {
             trail = trail.child(tool(&ic::MINUS, t::zoom_out_help(), crate::keymap::label("zoom-out")).on_press(|s: &mut App| s.zoom_step(false)).build(k).key("zoom-out").preserve_focus_on_press(true));
         }
@@ -856,8 +881,11 @@ fn open_page_menu(s: &mut App, at: crate::own_menu::At, edit_at: Option<(usize, 
         }
         // Changing the page's own text, from where people look for it: on the text itself.
         let editable = edit_at.is_some() && !crate::library::edit_mode::reading(s) && crate::commands::by_id("edit-text").is_some_and(|c| c.is_enabled(s));
+        // An image copied here goes where the page was pressed (edit/picture.rs).
+        let paste = edit_at.is_some() && s.edit.pi.clip.is_some() && crate::edit::picture::pastes(s);
         rows = rows
             .group()
+            .item_if(paste, Item::new("paste-image", t::paste()).icon(&ic::PHOTO))
             .item_if(editable, Item::new("edit-text-here", t::markup_edit_text()).icon(&crate::edit::text_edit::ICON).shortcut_of("edit-text"))
             .item(Item::new("take-snapshot", t::take_snapshot()).icon(&crate::tools::SNAPSHOT).shortcut_of("take-snapshot"))
             .group()
@@ -887,6 +915,7 @@ fn open_page_menu(s: &mut App, at: crate::own_menu::At, edit_at: Option<(usize, 
                     crate::reading::images::save_page_image(s, hit, tx);
                 }
             }
+            "paste-image" => crate::edit::picture::paste_at(s, edit_at, tx),
             "take-snapshot" => crate::snapshot::open(s),
             "width" => s.fit(Fit::Width),
             "page" => s.fit(Fit::Page),
@@ -1165,6 +1194,24 @@ pub fn below_find(s: &App) -> f32 {
 /// A notice about the document, not an error (repaired): under the top bar, over the pages'
 /// top, centred and 16 from the sides, below the find bar while that's open; neutral.
 pub fn top_notice(s: &App, p: El, k: &Kit) -> El {
+    #[cfg(feature = "fs")]
+    let p = if p.key_ref() == Some("signed-notice") {
+        if crate::signatures::shown(s) {
+            return el();
+        }
+        // Keep the notice's own dismissal action last.
+        let mut p = p;
+        let view = Button::new(t::sig_panel_view())
+            .variant(ButtonVariant::Ghost)
+            .control_size(ControlSize::Small)
+            .on_press(crate::signatures::open)
+            .build(capsule_kit(k.dark))
+            .key("signed-view");
+        p.children.insert(p.children.len().saturating_sub(1), view);
+        p
+    } else {
+        p
+    };
     let top = if s.search_open { below_find(s) } else { INSET };
     row().key("top-notice").pin(Some(0.0), Some(top), Some(0.0), None).px(16.0).justify_center().child(k.elevate(p, &k.elevation.floating))
 }
@@ -1704,8 +1751,23 @@ pub fn body(s: &App, k: &Kit, dark: bool, window: (f32, f32), body_y: f32, conte
     let shown = side.is_some();
     // Notes on the right (`edit::notes`), as the pages and outline are on the left.
     let notes = crate::edit::notes::sidebar(s, k);
-    let right = notes.is_some();
-    let resize = resize(s, window, shown, right);
+    let width = if notes.is_some() { SIDEBAR_W } else { 0.0 };
+    #[cfg(feature = "fs")]
+    let (notes, width) = if let Some(panel) = crate::signatures::panel(s, k) {
+        // A narrow frame cannot give up another column and still fit its toolbar.
+        let available = viewport_in(window, shown, false)[0];
+        let w = 356.0_f32.min((window.0 - INSET * 2.0).max(0.0));
+        if available - w < 460.0 {
+            let sheet = col().pin(None, Some(INSET), Some(INSET), Some(INSET)).w(w).fill(k.c.layer_01).radius(FRAME_RADIUS).child(panel);
+            (Some(k.elevate(sheet, &k.elevation.overlay)), 0.0)
+        } else {
+            (Some(panel.w(w)), w)
+        }
+    } else {
+        (notes, width)
+    };
+    let right = width > 0.0;
+    let resize = resize(s, window, shown, width);
     let edges = crate::viewer::edge_bars(s, window, body_y, right);
     let body = row().key("body").w_full().grow(1.0).min_h(0.0).pt(INSET).pb(INSET).instant_changes().children(side).child(frame(s, k, shown, right, content)).children(notes).children(edges).children(resize);
     // Under Settings: Tab doesn't walk into the toolbar and pages it covers.
