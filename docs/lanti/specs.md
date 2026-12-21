@@ -990,7 +990,7 @@ Linux（glibc）下应用和命令行启动时把 malloc 的 mmap 阈值固定�
   - 只有软件模拟的 WebGPU 也算没有。
   - 浏览器只在 HTTPS 和本机地址上提供 WebGPU，所以官网必须用 HTTPS。
 - 试用的论文每次从 arXiv 取，不放在官网上：它的许可只允许 arXiv 分发。取不到时文献库照样打开，请访客拖一篇自己的 PDF。
-- 首页不加载试用的程序，点进去才下载。程序不再拆成几块。`scripts/try.sh` 生成这一页，和 `site/` 一起部署，`.wasm` 和 `app.data` 要开压缩。
+- 首页不加载试用的程序，点进去才下载。`scripts/try.sh` 生成这一页，和 `site/` 一起部署，`.wasm` 和 `app.data` 要开压缩。
 
 ## 14. 不做的事
 
