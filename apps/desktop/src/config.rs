@@ -39,6 +39,7 @@ const VERSION: i64 = 1;
 const KNOWN: &[(&str, Kind)] = &[
     ("version", Kind::Integer),
     ("language", Kind::Text),
+    ("theme", Kind::Text),
     ("theme-color", Kind::Text),
     ("dark-pages", Kind::Switch),
     ("show-notes", Kind::Switch),

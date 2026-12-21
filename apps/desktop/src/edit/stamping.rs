@@ -967,7 +967,7 @@ pub fn dialog_open(s: &App) -> bool {
     s.edit.sp.create.is_some()
 }
 
-// ---- Settings ▸ General ▸ Stamps ----
+// ---- Settings ▸ Reader ▸ Stamps ----
 
 /// Settings opened: the library read, for its name.
 pub fn settings_opened(s: &mut App) {

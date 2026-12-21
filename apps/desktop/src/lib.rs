@@ -4,6 +4,7 @@
 //! swapped for one of the same name in src/off that does nothing, so the rest of the app is the
 //! same in every build.
 pub mod about;
+pub mod appearance;
 #[cfg(feature = "agents")]
 pub mod agents;
 #[cfg(not(feature = "agents"))]
@@ -146,7 +147,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     #[cfg(target_arch = "wasm32")]
     edit::sign::graph::position(s,cx);
     launch::mark("app.view.first");
-    let dark = cx.system_dark();
+    let dark = appearance::dark(cx.system_dark());
     let insets = cx.chrome_insets();
     // The strip's width matters only while the tabs can't all have their full width.
     let fits = chrome::full_strip_w(s.tabs.len());
@@ -528,6 +529,7 @@ pub fn run() {
     let app = app.on_visibility(rest::on_visibility).on_open_args(boot::open_args);
     // To put the user's changed shortcuts in the menu bar (`menu::refresh`).
     menu::set_handle(app.handle());
+    appearance::start(app.handle());
     app.run();
     // A run that returns (headless, and Linux windows) exits next: no GPU build may outlive it.
     gpu::settle();

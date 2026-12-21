@@ -1,5 +1,5 @@
-//! Settings' pages besides Keyboard shortcuts: General, Appearance (theme colour, tab position,
-//! dark pages), Text recognition (Windows: its models), Troubleshooting (debug logs, the log
+//! Settings' pages besides Keyboard shortcuts: General, Appearance (theme, theme colour, tab
+//! position), Reader (dark pages, active content, stamps), Text recognition (Windows: its models), Troubleshooting (debug logs, the log
 //! file) and About.
 
 use super::{Page, section, setting};
@@ -11,6 +11,7 @@ use rune_theme_opencode::icons as ic;
 
 pub(super) const GENERAL: Page = Page { id: "general", title: t::general, icon: &ic::SLIDERS, shown: |_| true, view: general };
 pub(super) const APPEARANCE: Page = Page { id: "appearance", title: t::mobile_appearance, icon: &ic::APPEARANCE, shown: |_| true, view: appearance };
+pub(super) const READER: Page = Page { id: "reader", title: t::settings_reader, icon: &crate::reading::view::READER, shown: |_| true, view: reader };
 pub(super) const TEXT_RECOGNITION: Page = Page { id: "text-recognition", title: t::ocr_models, icon: &ic::OUTLINE_TEXT, shown: |_| cfg!(all(windows, feature = "ocr-native")), view: text_recognition };
 pub(super) const TROUBLESHOOTING: Page = Page { id: "troubleshooting", title: t::troubleshooting, icon: &ic::HELP, shown: |_| true, view: troubleshooting };
 pub(super) const ABOUT: Page = Page { id: "about", title: t::about_back, icon: &ic::INFO, shown: |_| true, view: about };
@@ -92,25 +93,12 @@ fn general(s: &App, k: &Kit) -> El {
     #[cfg(feature = "fs")]
     rows.extend(default_app(k));
     rows.push(settings_file(s, k));
-    // Active content: document scripts, embedded audio/video, and interactive 3D (all on by default).
-    let mut active = vec![crate::js::setting(s, k), crate::media::setting(s, k), crate::scene3d::setting(s, k)];
-    if crate::scene3d::enabled() {
-        let auto_3d = Switch::new(crate::scene3d::opens_automatically())
-            .label(t::settings_3d_open())
-            .hide_label()
-            .on_toggle(|_: &mut App| crate::scene3d::set_opens_automatically(!crate::scene3d::opens_automatically()))
-            .build(crate::chrome::switch_kit(k.dark))
-            .key("open-3d-switch");
-        active.push(setting(k, "open-3d", t::settings_3d_open(), Some(t::settings_3d_open_about()), Some(auto_3d)));
-    }
     col()
         .w_full()
         .gap(24.0)
         .child(section(k, "general", None, rows))
         .child(crate::library::settings(s, k))
-        .child(section(k, "active-content", Some(t::settings_active_content()), active))
         .children(crate::updater::view::settings(s, k))
-        .child(crate::edit::stamping::settings(s, k))
 }
 
 /// Tabs across the top or down the side, a choice that applies at once.
@@ -131,6 +119,11 @@ fn tab_position(s: &App, k: &Kit) -> El {
 }
 
 fn appearance(s: &App, k: &Kit) -> El {
+    section(k, "appearance", None, vec![crate::appearance::setting(k), crate::theme_color::setting(k), tab_position(s, k)])
+}
+
+/// What acts on the PDFs themselves rather than on the app around them.
+fn reader(s: &App, k: &Kit) -> El {
     let dark = crate::tab::default_page_theme() == reader_core::PageTheme::Night;
     let switch = Switch::new(dark)
         .flat()
@@ -143,7 +136,23 @@ fn appearance(s: &App, k: &Kit) -> El {
         .build(crate::chrome::switch_kit(k.dark))
         .key("dark-pages-switch");
     let pages = setting(k, "dark-pages", t::dark_pages_default(), Some(t::mobile_dark_pages_about()), Some(switch));
-    section(k, "appearance", None, vec![crate::theme_color::setting(k), tab_position(s, k), pages])
+    // Active content: document scripts, embedded audio/video, and interactive 3D (all on by default).
+    let mut active = vec![crate::js::setting(s, k), crate::media::setting(s, k), crate::scene3d::setting(s, k)];
+    if crate::scene3d::enabled() {
+        let auto_3d = Switch::new(crate::scene3d::opens_automatically())
+            .label(t::settings_3d_open())
+            .hide_label()
+            .on_toggle(|_: &mut App| crate::scene3d::set_opens_automatically(!crate::scene3d::opens_automatically()))
+            .build(crate::chrome::switch_kit(k.dark))
+            .key("open-3d-switch");
+        active.push(setting(k, "open-3d", t::settings_3d_open(), Some(t::settings_3d_open_about()), Some(auto_3d)));
+    }
+    col()
+        .w_full()
+        .gap(24.0)
+        .child(section(k, "reader", None, vec![pages]))
+        .child(section(k, "active-content", Some(t::settings_active_content()), active))
+        .child(crate::edit::stamping::settings(s, k))
 }
 
 /// The settings file: where it is, Show, Import… and Export…, and under it what in the file is
@@ -249,7 +258,7 @@ mod tests {
     use super::*;
 
     /// Active-content switches (document scripts, audio/video, 3D models) are grouped in Settings
-    /// ▸ General, default to on, persist through `config.rs`, and gate active features cleanly.
+    /// ▸ Reader, default to on, persist through `config.rs`, and gate active features cleanly.
     #[test]
     fn active_content_settings_default_on_and_gate_features() {
         let mut app = crate::app::init();
@@ -273,9 +282,9 @@ mod tests {
             assert!(!crate::media::click(&mut app, 0, [0.0, 0.0]));
             assert!(!crate::scene3d::click(&mut app, 0, [0.0, 0.0]));
 
-            // Settings ▸ General mounts all three active-content switches.
+            // Settings ▸ Reader mounts all three active-content switches.
             fn view(s: &App, _: &mut rune::Cx<App>) -> El {
-                general(s, crate::chrome::kit(false))
+                reader(s, crate::chrome::kit(false))
             }
             let mut rt = rune::Runtime::new(app, view, (900.0, 800.0), rune::Env::new(false, 1.0));
             rt.frame(0.0);

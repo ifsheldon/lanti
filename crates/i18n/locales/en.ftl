@@ -1107,7 +1107,7 @@ stamps-turn = Turn 90°
 stamps-opacity-menu = Opacity…
 stamps-save-mine = Save to my stamps
 stamps-saved = Saved to your stamps.
-# Settings ▸ General ▸ Stamps.
+# Settings ▸ Reader ▸ Stamps.
 stamps-settings = Stamps
 stamps-your-name = Your name
 stamps-your-name-about = Standard stamps carry it with the date.
@@ -1328,7 +1328,7 @@ sounds-agent-about = Rising notes when an agent starts working in a window; fall
 sounds-beep = Script beeps
 # Under that switch.
 sounds-beep-about = The system’s alert sound when a document’s script asks for a beep.
-# Settings ▸ General, a switch: whether documents’ scripts (PDF JavaScript in forms) run.
+# Settings ▸ Reader, a switch: whether documents’ scripts (PDF JavaScript in forms) run.
 scripts-setting = Run document scripts
 # Under that switch.
 scripts-setting-about = Forms can check what’s typed, work out totals and ask questions. Scripts run confined: they can’t reach your files, and a print or a link asks you first.
@@ -5408,6 +5408,10 @@ library-edit = Edit
 library-edit-pdf = Edit the PDF
 # In the row of tools that change a paper's PDF: where the changes go. The library never changes the PDF it keeps.
 library-edit-note = Changes are saved as a copy. The original PDF stays as it is.
+# Settings: a page's name: what acts on the PDFs being read (dark pages, scripts, stamps), beside General and Appearance.
+settings-reader = Reader
+# Settings ▸ Appearance, a row: light, dark or as the system is.
+appearance-theme = Theme
 # Customising the toolbar with a paper open: beside its second row, the tools the Edit button (library-edit) brings out. Short.
 tools-edit-row-note = Shown by the Edit button.
 # The name of the tab beside the library's: the papers being read, those to read next, and PDFs opened lately. A shelf for what one is reading.
