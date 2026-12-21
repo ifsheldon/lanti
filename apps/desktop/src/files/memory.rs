@@ -610,16 +610,18 @@ fn open_launched(s: &mut App) -> bool {
     let files = super::filter_pdf_intake(crate::pwa::launched());
     let any = !files.is_empty();
     for (name, bytes) in files {
-        // The paper the page brings goes where the library's one item has it.
-        let path = if name == crate::library::sample::PDF {
+        // The paper the page brings goes where the library's one item has it, and opens when the
+        // person opens it there.
+        if name == crate::library::sample::PDF {
             let path = crate::library::sample::pdf_path();
             with(|h| h.files.insert(path.clone(), Arc::new(bytes)));
             s.library.show_sample(true);
-            path
+            if crate::library::sample::wanted() {
+                s.open_path(path);
+            }
         } else {
-            hold(&name, bytes)
-        };
-        s.open_path(path);
+            s.open_path(hold(&name, bytes));
+        }
     }
     any
 }

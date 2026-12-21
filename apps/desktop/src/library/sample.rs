@@ -4,7 +4,13 @@
 
 use super::{Data, Load, State, build};
 use lanti_library::{Entry, Item, Library, LockEntry, Project};
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
+
+thread_local! {
+    /// The paper was opened before its PDF was in: it opens when it comes.
+    static WANTED: Cell<bool> = const { Cell::new(false) };
+}
 
 /// The name the page gives the paper's file, and the attachment's.
 pub const PDF: &str = "Attention Is All You Need.pdf";
@@ -28,6 +34,19 @@ const BIB: &str = r"@inproceedings{vaswani2017attention,
 /// The path that stands for the paper's PDF, where the item has its attachment.
 pub fn pdf_path() -> PathBuf {
     dir().join(PDF)
+}
+
+/// The paper is opened and its PDF isn't here: true while the page is still fetching it (and says
+/// so), and then it opens once it's in.
+pub fn wait() -> bool {
+    let coming = crate::pwa::call("paperWanted", &[]).is_some_and(|v| v.is_truthy());
+    WANTED.set(coming);
+    coming
+}
+
+/// Whether the paper was opened while its PDF was on the way: asked once, as it comes in.
+pub fn wanted() -> bool {
+    WANTED.take()
 }
 
 fn dir() -> PathBuf {
