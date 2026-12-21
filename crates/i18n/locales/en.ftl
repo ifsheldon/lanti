@@ -5342,6 +5342,24 @@ library-range-to = To
 library-range-help = A year, a month or a day: 2026, 2026-12 or 2026-12-21
 # Library view: under “No matches” while a range filters the list.
 library-no-match-filter = No items here are in this range.
+# Library view: the menu of the list's empty area: adds what the clipboard holds (files, references, an identifier, a web address).
+library-import-clipboard = Import from clipboard
+# Library view: title of the question asked when what was pasted or dropped isn't recognised as a paper or a reference. Its buttons are Cancel and Add anyway.
+library-unsure-title = Add this anyway?
+# Library view: in that question, after why the text (or web address) isn't recognised: what Add anyway does.
+library-unsure-text-adds = Adding it makes an item with this text as its title, for you to complete.
+# Library view: the same question about one file.
+library-unsure-file = “{ $name }” isn’t a PDF or a file of references.
+# Library view: the same about several files, listed under it.
+library-unsure-files = These files aren’t PDFs or files of references.
+# Library view: after either of those, or the picture's: what Add anyway does.
+library-unsure-file-adds = Each file added becomes an item with the file attached, for you to complete.
+# Library view: the same question when the clipboard holds an image.
+library-unsure-picture = The clipboard holds a picture, not a reference.
+# Library view: the title of the item made from such a picture, and its file's name.
+library-clipboard-picture = Picture from the clipboard
+# Library view: the same question about a web address that turned out to be a web page.
+library-unsure-not-pdf = This web address doesn’t lead to a PDF.
 # Library view: the reading status of a paper that has been read (not the command to read it), in its mark's tooltip before the action.
 library-read = Read
 # Library view: the same for a paper opened but not finished.

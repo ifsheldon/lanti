@@ -52,6 +52,9 @@ pub struct Services<'a> {
     pub pdf: &'a dyn PdfReader,
 }
 
+/// The extension of a PDF attachment.
+const PDF: &str = "pdf";
+
 /// The largest PDF downloaded (arXiv's largest papers are well under 100 MiB).
 pub const MAX_PDF_BYTES: u64 = 512 << 20;
 
@@ -68,6 +71,11 @@ pub enum Input {
     /// A record of a reference file that can't be read: adding it fails with this error, and
     /// the file's other records go in as they would.
     Unreadable(Error),
+    /// Text nothing here recognises, added because the person said so ([`as_is`]): the title of
+    /// an item left to be completed.
+    Text(String),
+    /// Any file, likewise: the attachment of an item left to be completed.
+    File(PathBuf),
 }
 
 /// An input and how it was given (for reports).
@@ -118,6 +126,20 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
         return Err(Error::new("invalid_argument", format!("{arg} isn't a file")).at(path));
     }
     Err(Error::new("invalid_argument", format!("{arg}: not a file, DOI, arXiv id, ISBN or URL")))
+}
+
+/// `arg` as an item whatever it is, for what [`classify`] and [`from_text`] make nothing of and
+/// the person wants all the same: a file as an attachment, anything else as a title.
+pub fn as_is(arg: &str) -> Request {
+    let path = Path::new(arg);
+    let input = if path.is_file() { Input::File(path.to_path_buf()) } else { Input::Text(arg.to_string()) };
+    Request { label: arg.to_string(), input }
+}
+
+/// Whether [`classify`] took a file for a PDF only because nothing says what it is: adding it
+/// would fail.
+pub fn unsure(r: &Request) -> bool {
+    matches!(&r.input, Input::Pdf(p) if !looks_like_pdf(p))
 }
 
 /// Text that is a reference file's (pasted, or on stdin): every record, `label` naming the
@@ -348,13 +370,15 @@ fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
     lock::hash_file(dst)
 }
 
-/// The PDF a new item gets.
+/// The PDF a new item gets (or, for [`Input::File`], the file of another kind).
 struct PdfFile {
     /// Where it is now: the person's file (copied), or a download in a temporary file (moved).
     path: PathBuf,
     temporary: bool,
     hash: String,
     url: Option<String>,
+    /// The attachment's extension: `pdf`, but for a file of another kind (empty: none).
+    ext: String,
 }
 
 /// An attachment still to download (an arXiv paper's PDF).
@@ -379,6 +403,11 @@ struct NewItem {
     resolved: Option<Identifier>,
     recognized: Option<Recognized>,
     possible: Vec<String>,
+}
+
+/// An item made of what nothing recognised, to be completed by the person.
+fn as_is_item(entry: Entry, file: Option<PdfFile>, why: &str) -> NewItem {
+    NewItem { entry, pdf: file, download: None, file_name: None, keep_key: false, incomplete: Some(Incomplete { reason: "unrecognized", message: why.to_string() }), fetched: None, resolved: None, recognized: None, possible: Vec::new() }
 }
 
 /// Adds inputs to one project, one at a time; each sees the items the ones before it added.
@@ -508,6 +537,8 @@ impl<'a> Ingest<'a> {
             Input::Id(id) => self.add_id(id, &parent, opts),
             Input::Bib(e) => self.add_bib(e, &parent, opts),
             Input::Unreadable(e) => Err(AddError::Failed(e.clone())),
+            Input::Text(text) => self.add_text(text, &parent, opts),
+            Input::File(path) => self.add_any_file(path, &parent, opts),
         }
     }
 
@@ -575,7 +606,7 @@ impl<'a> Ingest<'a> {
         let hash = lock::hash_file(path).map_err(|e| Error::io(path, e))?;
         self.duplicate_by_hash(&hash, opts)?;
         let file_name = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-        self.add_pdf(PdfFile { path: path.to_path_buf(), temporary: false, hash, url: None }, file_name, parent, opts)
+        self.add_pdf(PdfFile { path: path.to_path_buf(), temporary: false, hash, url: None, ext: PDF.to_string() }, file_name, parent, opts)
     }
 
     fn add_pdf_url(&mut self, url: &str, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
@@ -595,7 +626,7 @@ impl<'a> Ingest<'a> {
         let hash = got.hash.clone();
         self.duplicate_by_hash(&hash, opts)?;
         let file_name = got.file_name.unwrap_or_else(|| url.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string());
-        let r = self.add_pdf(PdfFile { path: tmp, temporary: true, hash, url: Some(url.to_string()) }, file_name, parent, opts);
+        let r = self.add_pdf(PdfFile { path: tmp, temporary: true, hash, url: Some(url.to_string()), ext: PDF.to_string() }, file_name, parent, opts);
         // Moved into the item when it was made; removed otherwise.
         if r.is_ok() && !opts.dry_run {
             DropGuard::dismiss(guard);
@@ -723,6 +754,41 @@ impl<'a> Ingest<'a> {
         self.create(new, parent, opts)
     }
 
+    /// Text nothing recognised: its first line is the title, a web address the `url` too, and
+    /// what doesn't fit in the title is kept whole in `note`.
+    fn add_text(&mut self, text: &str, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        /// Longer than nearly any title, and short enough for a table's cell.
+        const TITLE_BYTES: usize = 300;
+        let text = text.trim();
+        let line = text.lines().next().unwrap_or_default().trim();
+        if line.is_empty() {
+            return Err(Error::new("invalid_argument", "there's no text to add").into());
+        }
+        let title = line.get(..line.floor_char_boundary(TITLE_BYTES)).unwrap_or(line);
+        let mut entry = Entry::new("misc", "new");
+        entry.set("title", crate::net::latex_text(title));
+        if ["http://", "https://"].iter().any(|p| text.starts_with(p)) && !text.contains(char::is_whitespace) {
+            entry.set("url", text);
+        }
+        if title != text {
+            entry.set("note", crate::net::latex_text(text));
+        }
+        self.create(as_is_item(entry, None, "it was added as text"), parent, opts)
+    }
+
+    /// A file that is neither a PDF nor references: a copy of it, named by its title.
+    fn add_any_file(&mut self, path: &Path, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        if !path.is_file() {
+            return Err(Error::new("invalid_argument", format!("{} isn't a file", path.display())).at(path).into());
+        }
+        let hash = lock::hash_file(path).map_err(|e| Error::io(path, e))?;
+        self.duplicate_by_hash(&hash, opts)?;
+        let mut entry = Entry::new("misc", "new");
+        entry.set("title", crate::net::latex_text(&path.file_stem().map_or_default(|n| n.to_string_lossy())));
+        let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).filter(|e| e.bytes().all(|b| b.is_ascii_alphanumeric())).unwrap_or_default();
+        self.create(as_is_item(entry, Some(PdfFile { path: path.to_path_buf(), temporary: false, hash, url: None, ext }), "the file isn't a PDF or a reference file"), parent, opts)
+    }
+
     /// Make the item: its key, then its folder built hidden beside where it goes and renamed in.
     fn create(&mut self, mut new: NewItem, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
         let (parent_dir, refs, collection) = parent;
@@ -733,7 +799,10 @@ impl<'a> Ingest<'a> {
         let key = if new.keep_key && key::is_valid(&new.entry.key) && !key::is_reserved(&new.entry.key) && !index.is_taken(&new.entry.key) && !parent_dir.join(&new.entry.key).exists() { new.entry.key.clone() } else { key::generate(Some(&new.entry), new.file_name.as_deref(), |k| index.is_taken(k) || parent_dir.join(k).exists()) };
         new.entry.key.clone_from(&key);
         let dir = parent_dir.join(&key);
-        let pdf_name = format!("{key}.pdf");
+        let pdf_name = match new.pdf.as_ref().map(|p| p.ext.as_str()) {
+            Some("") => key.clone(),
+            ext => format!("{key}.{}", ext.unwrap_or(PDF)),
+        };
         let mut attachment = new.pdf.as_ref().map(|p| LockEntry { name: pdf_name.clone(), hash: Some(p.hash.clone()), url: p.url.clone() });
         let mut download_failed = None;
         // The files the new folder gets, for its item (`Item::written`).
@@ -863,7 +932,7 @@ impl<'a> Ingest<'a> {
                     return Err(Error::new("not_a_pdf", format!("{} isn't a PDF", path.display())).at(path).into());
                 }
                 let hash = lock::hash_file(path).map_err(|e| Error::io(path, e))?;
-                (Some(PdfFile { path: path.clone(), temporary: false, hash, url: None }), None)
+                (Some(PdfFile { path: path.clone(), temporary: false, hash, url: None, ext: PDF.to_string() }), None)
             }
             Input::PdfUrl(u) => (None, Some(ToDownload { url: u.clone(), arxiv: None, https_only: false })),
             _ => return Err(Error::new("invalid_argument", format!("{}: only a PDF can be given to an item", req.label)).into()),
@@ -915,7 +984,7 @@ impl<'a> Ingest<'a> {
             (None, Some(d)) => {
                 reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
                 let (hash, url) = self.download_pdf(&d, &tmp)?;
-                Some(PdfFile { path: tmp.clone(), temporary: true, hash, url: Some(url) })
+                Some(PdfFile { path: tmp.clone(), temporary: true, hash, url: Some(url), ext: PDF.to_string() })
             }
             (None, None) => return Err(Error::new("invalid_argument", "no PDF to add").into()),
         };

@@ -903,6 +903,9 @@ pub fn open_item(s: &mut App, index: usize, tx: &mut Tx) {
             // the tab strip's +, ring and tooltip showing.
             tx.blur();
         }
+        // Only a file of another kind (added though nothing recognised it): shown where it is.
+        // Never opened with what the system would: a shared project could carry a program.
+        None if item.main_attachment().is_none() && !item.files.is_empty() => reveal(s, tx),
         None => {
             let title = if item.main_attachment().is_none() { reader_i18n::t::library_no_attachment() } else { reader_i18n::t::library_attachment_missing() };
             s.library.failed = Some(Failed { title: title.to_string(), details: None, shown: false });

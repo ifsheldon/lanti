@@ -475,6 +475,14 @@ fn unrecognised_or_offline_still_makes_an_item() {
     let (r, code) = e.refused(&["10.1038/nature14539"]);
     assert_eq!((r["error"]["code"].as_str(), code), (Some("network"), 8));
     assert_eq!(snapshot(&e.p), before);
+    // What isn't recognised at all is refused, unless it is wanted as it is: its text the title,
+    // or a file of another kind the attachment.
+    assert_eq!(e.refused(&["a talk I heard about"]).1, 2);
+    let r = e.added(&["--as-is", "a talk I heard about"]);
+    assert_eq!(e.json(&["show", r["key"].as_str().unwrap()], None).0["title"], "a talk I heard about");
+    let (r, code) = add_file(&e, "notes.txt", b"plain words", &["--as-is"]);
+    assert_eq!((code, r["results"][0]["key"].as_str()), (0, Some("notes")), "{r}");
+    assert_eq!(e.read("refs/notes/notes.txt"), "plain words");
     // No half-built folder anywhere.
     assert!(snapshot(&e.p).keys().all(|k| !k.contains("/.")), "{:?}", snapshot(&e.p).keys());
 }

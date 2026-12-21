@@ -143,7 +143,8 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
         Some(_) => table(s, k, dark, table_w),
     };
     let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
-    middle = middle.child(list);
+    // A right-click where there's no row or header: the list's own menu.
+    middle = middle.child(list.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open_blank(s, p.into())));
     // The details pane once there are items to pick.
     if detail && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
         middle = middle.child(super::detail::panel(s, k, dark).child(handle("library-detail-handle", true)));
@@ -696,10 +697,55 @@ fn failed(path: &std::path::Path, why: &str, k: &Kit) -> El {
         .child(choose.mt(8.0))
 }
 
-/// The other-version question (spec 7.2), over the window: only the person can choose, so a
-/// dialog (DESIGN.md: errors), the question as its title, verbs on its buttons.
+/// Whether to add what nothing recognised (spec 11.2): what it is and why it wasn't, what adding
+/// it would make.
+fn unsure(u: &ingest::Unsure, k: &Kit, layer: &mut Vec<El>) {
+    use ingest::What;
+    let c = &k.c;
+    let quoted = |s: &str| {
+        let start = s.get(..s.floor_char_boundary(600)).unwrap_or(s);
+        text(start.to_string()).font(k.ty.ui).color(c.text_base).wrap_anywhere().max_lines(5)
+    };
+    let (why, what, adds) = match &u.what {
+        What::Text(words, why) => ((*why).to_string(), Some(quoted(words)), t::library_unsure_text_adds()),
+        What::Files(files) => {
+            let names: Vec<String> = files.iter().map(|f| f.file_name().map_or_default(|n| n.to_string_lossy().into_owned())).collect();
+            match names.as_slice() {
+                [one] => (t::library_unsure_file(one), None, t::library_unsure_file_adds()),
+                _ => (t::library_unsure_files().to_string(), Some(quoted(&names.join("\n"))), t::library_unsure_file_adds()),
+            }
+        }
+        What::Picture(_) => (t::library_unsure_picture().to_string(), None, t::library_unsure_file_adds()),
+    };
+    let what = what.map(|w| col().w_full().px(16.0).child(col().w_full().px(10.0).py(8.0).radius(k.radius.md).fill(c.bg_deep).child(w)));
+    let buttons = row()
+        .w_full()
+        .padding(16.0)
+        .gap(8.0)
+        .child(el().grow(1.0))
+        .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, _: &mut Tx| ingest::answer_unsure(s, false)).build(k).key("library-unsure-cancel"))
+        .child(Button::new(t::library_add_anyway()).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App, _: &mut Tx| ingest::answer_unsure(s, true)).build(k).key("library-unsure-add").default_button().autofocus());
+    rune_kit::Dialog::new("library-unsure", t::library_unsure_title())
+        .close_button(false)
+        .description(why)
+        .width(480.0)
+        .fit()
+        .open(true)
+        .on_close(|s: &mut App| ingest::answer_unsure(s, false))
+        .child(col().w_full().children(what).child(text(adds).font(k.ty.ui).color(c.text_muted).wrap().w_full().px(16.0).pt(8.0)).child(buttons))
+        .build(k, layer);
+}
+
+/// The questions ingest has, over the window, one at a time: only the person can choose, so a
+/// dialog (DESIGN.md: errors), the question as its title, verbs on its buttons. The other
+/// version's (spec 7.2) first, then what wasn't recognised.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
-    let Some(q) = s.library.ingest.questions.front() else { return };
+    let Some(q) = s.library.ingest.questions.front() else {
+        if let Some(u) = s.library.ingest.unsure.front() {
+            unsure(u, k, layer);
+        }
+        return;
+    };
     use lanti_library::ingest::NewVersion;
     let buttons = row()
         .w_full()

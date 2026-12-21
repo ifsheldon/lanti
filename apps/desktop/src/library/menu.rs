@@ -9,6 +9,38 @@ use crate::own_menu::{At, Item as MenuItem, Rows};
 use reader_i18n::t;
 use rune_theme_opencode::icons as ic;
 
+/// The menu of the list where there's no row: what adds to it, and selecting all of it.
+pub fn open_blank(s: &mut App, at: At) {
+    if !super::can_add(s) {
+        return;
+    }
+    let paste = super::clip::can_paste(s);
+    let any = !s.library.visible.is_empty();
+    let rows = Rows::new()
+        // Items cut or copied here, which the clipboard's own content isn't (`clip`).
+        .item_if(paste, MenuItem::new("paste", t::paste()).shortcut_of("library-paste"))
+        .item(MenuItem::new("import", t::library_import_clipboard()).icon(&ic::ARROW_DOWN_TO_LINE))
+        .item(MenuItem::new("add", t::library_add()).icon(&ic::PLUS))
+        .group()
+        .item_if(any, MenuItem::new("all", t::select_all()))
+        .done();
+    crate::own_menu::open(s, t::library_tab(), rows, at, |s, picked, tx| match picked {
+        "paste" => super::clip::paste_command(s, tx),
+        "import" => tx.read_clipboard(|s: &mut App, content, _tx| super::ingest::import(s, content)),
+        "add" => super::ingest::open_field(s, tx),
+        "all" => {
+            let st = &mut s.library;
+            let Some(d) = &st.data else { return };
+            st.table.reset_selection();
+            for &i in &st.visible {
+                st.table.select(d.ids[i].clone());
+            }
+            super::selected(s);
+        }
+        _ => {}
+    });
+}
+
 /// The menu for the row `id`, at the pointer. A row outside the selection becomes the selection
 /// first; one inside keeps it.
 pub fn open(s: &mut App, id: &str, at: At) {

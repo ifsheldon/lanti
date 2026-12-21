@@ -58,6 +58,22 @@ pub struct Question {
     pub new: u32,
 }
 
+/// What nothing recognises: only the person knows whether it belongs in the library.
+pub enum What {
+    /// Text, and why it isn't anything that can be looked up.
+    Text(String, &'static str),
+    Files(Vec<PathBuf>),
+    /// A picture on the clipboard, as PNG.
+    Picture(Arc<[u8]>),
+}
+
+/// Something unrecognised, and where it would go.
+pub struct Unsure {
+    pub what: What,
+    collection: String,
+    root: PathBuf,
+}
+
 #[derive(Default)]
 pub struct Queue {
     /// Inputs waiting or under way, in order.
@@ -73,6 +89,8 @@ pub struct Queue {
     failures: Vec<(Job, String)>,
     /// Questions waiting for an answer, the first one asked.
     pub questions: VecDeque<Question>,
+    /// What came in that nothing recognises, waiting to hear whether to add it all the same.
+    pub unsure: VecDeque<Unsure>,
     /// The toolbar's Add… field while it's open, and why what was typed couldn't be added.
     pub field: Option<(TextEdit, Option<String>)>,
     /// What came of adds into projects other than the one shown, per project, until its last
@@ -250,6 +268,8 @@ fn label(r: &Request) -> String {
         Input::Id(id) => id.value().to_string(),
         Input::PdfUrl(u) => u.clone(),
         Input::Unreadable(_) => r.label.clone(),
+        Input::Text(text) => text.trim().lines().next().unwrap_or_default().to_string(),
+        Input::File(p) => p.file_name().map_or_else(|| r.label.clone(), |n| n.to_string_lossy().into_owned()),
     }
 }
 
@@ -262,20 +282,70 @@ fn picked_collection(s: &App) -> String {
 }
 
 /// Files dropped on the library: PDFs and `.bib` files, into `collection` (none: the one picked).
+/// Files of another kind are asked about (`Unsure`).
 pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<String>) {
     let collection = collection.unwrap_or_else(|| picked_collection(s));
     let mut reqs = Vec::new();
     let mut unread = Vec::new();
+    let mut unsure = Vec::new();
     for f in files {
         match ingest::classify(&f.to_string_lossy()) {
+            Ok(rs) if rs.iter().any(ingest::unsure) => unsure.push(f.clone()),
             Ok(rs) => reqs.extend(rs),
+            // A reference file that doesn't read, say.
+            Err(e) if f.is_file() => {
+                tracing::debug!("{}: {}", f.display(), e.message);
+                unsure.push(f.clone());
+            }
             Err(e) => unread.push((f.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), e.message)),
         }
     }
     report_unread(s, unread);
     if !reqs.is_empty() {
-        enqueue(s, reqs, AddOptions { collection, ..AddOptions::default() });
+        enqueue(s, reqs, AddOptions { collection: collection.clone(), ..AddOptions::default() });
     }
+    if !unsure.is_empty() {
+        ask(s, What::Files(unsure), collection);
+    }
+}
+
+/// Ask whether to add `what` all the same.
+fn ask(s: &mut App, what: What, collection: String) {
+    if let Some(root) = shown_root(s) {
+        s.library.ingest.unsure.push_back(Unsure { what, collection, root });
+    }
+}
+
+/// The answer: added as items to complete by hand (`ingest::as_is`), or not.
+pub fn answer_unsure(s: &mut App, add: bool) {
+    let Some(u) = s.library.ingest.unsure.pop_front() else { return };
+    if !add || shown_root(s).as_ref() != Some(&u.root) {
+        return;
+    }
+    let reqs = match u.what {
+        What::Text(text, _) => vec![Request { label: text.clone(), input: Input::Text(text) }],
+        What::Files(files) => files.iter().map(|f| ingest::as_is(&f.to_string_lossy())).collect(),
+        What::Picture(png) => match picture_file(&png) {
+            Ok(f) => vec![Request { label: t::library_clipboard_picture().to_string(), input: Input::File(f) }],
+            Err(e) => {
+                s.library.failed = Some(Failed { title: t::library_couldnt_add_pasted().to_string(), details: Some(e.to_string()), shown: false });
+                return;
+            }
+        },
+    };
+    enqueue(s, reqs, AddOptions { collection: u.collection, ..AddOptions::default() });
+}
+
+/// The clipboard's picture as a file for ingest to copy, named what its item's title will be, in
+/// a folder of its own in the system's temporary one (which the system empties): a duplicate's
+/// Add anyway and a failure's Try again read it again.
+fn picture_file(png: &[u8]) -> std::io::Result<PathBuf> {
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let dir = std::env::temp_dir().join(format!("{}-{}-{at}", crate::brand::BUNDLE_ID, std::process::id()));
+    std::fs::create_dir_all(&dir)?;
+    let file = dir.join(format!("{}.png", t::library_clipboard_picture()));
+    std::fs::write(&file, png)?;
+    Ok(file)
 }
 
 /// A PDF dropped on an item: its attachment when it has none (spec 7.1); otherwise, and for
@@ -328,17 +398,17 @@ pub fn accepts(paths: &[PathBuf]) -> bool {
 /// Text pasted or typed into Add…: references (BibTeX, RIS, EndNote tagged, CSL JSON: every
 /// record), else each word that's a DOI, an arXiv id or a URL. `Err` with why when there's
 /// nothing to add in it.
-pub fn requests_in(text: &str) -> Result<Vec<Request>, String> {
+pub fn requests_in(text: &str) -> Result<Vec<Request>, &'static str> {
     let text = text.trim();
     if text.is_empty() {
-        return Err(t::library_nothing_to_add().to_string());
+        return Err(t::library_nothing_to_add());
     }
     if let Some(read) = ingest::from_text(text, "pasted") {
         // The reader's reason is English and technical: the person gets the plain sentence, the
         // log the detail.
         return read.map_err(|e| {
             tracing::debug!("pasted references didn't read: {}", e.message);
-            if text.starts_with('@') { t::library_bibtex_unreadable() } else { t::library_references_unreadable() }.to_string()
+            if text.starts_with('@') { t::library_bibtex_unreadable() } else { t::library_references_unreadable() }
         });
     }
     let mut out = Vec::new();
@@ -351,14 +421,23 @@ pub fn requests_in(text: &str) -> Result<Vec<Request>, String> {
             out.extend(rs);
         }
     }
-    if out.is_empty() { Err(t::library_nothing_to_add().to_string()) } else { Ok(out) }
+    if out.is_empty() { Err(t::library_nothing_to_add()) } else { Ok(out) }
 }
 
 /// Paste with no text field focused, while the library shows: files copied (PDFs, `.bib`), else
-/// the text. What can't be added says so in an error pill. What the library's own Copy or Cut
-/// put there is pasted as items instead (`clip::paste`).
+/// the text. What the library's own Copy or Cut put there is pasted as items instead
+/// (`clip::paste`).
 pub fn paste(s: &mut App, content: &rune::ClipboardContent, _tx: &mut Tx) {
-    if !super::can_add(s) || s.settings.open || super::clip::paste(s, content) {
+    if s.settings.open || (super::can_add(s) && super::clip::paste(s, content)) {
+        return;
+    }
+    import(s, content);
+}
+
+/// Import from clipboard: whatever the clipboard holds, by what it is: files, references, an
+/// identifier, a web address. Anything else is asked about (`Unsure`), never dropped in silence.
+pub fn import(s: &mut App, content: &rune::ClipboardContent) {
+    if !super::can_add(s) {
         return;
     }
     let files: Vec<PathBuf> = content.files().to_vec();
@@ -369,7 +448,14 @@ pub fn paste(s: &mut App, content: &rune::ClipboardContent, _tx: &mut Tx) {
     let text = content.text();
     match requests_in(text) {
         Ok(reqs) => enqueue(s, reqs, AddOptions { collection: picked_collection(s), ..AddOptions::default() }),
-        Err(why) => s.library.failed = Some(Failed { title: t::library_couldnt_add_pasted().to_string(), details: Some(why), shown: true }),
+        Err(why) => {
+            let collection = picked_collection(s);
+            match content.image() {
+                _ if !text.trim().is_empty() => ask(s, What::Text(text.trim().to_string(), why), collection),
+                Some(picture) => ask(s, What::Picture(Arc::from(picture.png())), collection),
+                None => s.library.failed = Some(Failed { title: t::library_couldnt_add_pasted().to_string(), details: Some(why.to_string()), shown: true }),
+            }
+        }
     }
 }
 
@@ -384,7 +470,7 @@ pub fn submit_field(s: &mut App, tx: &mut Tx) {
         }
         Err(why) => {
             if let Some((_, err)) = &mut s.library.ingest.field {
-                *err = Some(why);
+                *err = Some(why.to_string());
             }
         }
     }
@@ -428,6 +514,7 @@ pub fn switched(s: &mut App) {
     let q = &mut s.library.ingest;
     q.rows.clear();
     q.questions.clear();
+    q.unsure.clear();
     q.total = 0;
     q.done = 0;
     q.added.clear();
@@ -558,6 +645,11 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 }
                 reveal_when_read(s, &job.root, &dir, ready, tx);
                 s.library.ingest.questions.push_back(Question { job, key, have, new });
+            }
+            // A web page, not a PDF: it may still be worth an item with its address.
+            Err(AddError::Failed(e)) if e.code == "not_a_pdf" && matches!(job.req.input, Input::PdfUrl(_)) => {
+                let Input::PdfUrl(url) = job.req.input else { continue };
+                ask(s, What::Text(url, t::library_unsure_not_pdf()), job.opts.collection);
             }
             Err(AddError::Failed(e)) => {
                 tracing::warn!("couldn't add {}: {e}", job.label);

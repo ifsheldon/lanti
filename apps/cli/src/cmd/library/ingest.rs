@@ -34,11 +34,14 @@ pub struct AddArgs {
     /// The project has the same arXiv paper in another version: `replace` its PDF with this one, or `attach` this one beside it.
     #[arg(long, value_enum, value_name = "HOW")]
     pub new_version: Option<NewVersionArg>,
+    /// Add what isn't recognised all the same, as an item left to be completed: a file as its attachment, any other text as its title.
+    #[arg(long)]
+    pub as_is: bool,
     /// Recognise and look everything up, and report what would be added, but write and download nothing.
     #[arg(long)]
     pub dry_run: bool,
     /// Give the PDF (a file or a PDF's URL) to this existing item as its attachment, `KEY.pdf`, instead of adding a new item; refused when it has one.
-    #[arg(long, value_name = "KEY", conflicts_with_all = ["collection", "tags", "new_version"])]
+    #[arg(long, value_name = "KEY", conflicts_with_all = ["collection", "tags", "new_version", "as_is"])]
     pub to: Option<String>,
 }
 
@@ -209,9 +212,18 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             }
             stdin_read = true;
             let text = std::io::read_to_string(std::io::stdin()).map_err(|e| Fail::io(e.to_string()))?;
-            ingest::from_text(&text, "stdin").unwrap_or_else(|| Err(ingest::not_references("stdin")))
+            match ingest::from_text(&text, "stdin") {
+                Some(Ok(rs)) => Ok(rs),
+                _ if a.as_is => Ok(vec![Request { label: "stdin".into(), ..ingest::as_is(&text) }]),
+                Some(e) => e,
+                None => Err(ingest::not_references("stdin")),
+            }
         } else {
-            ingest::classify(w)
+            match ingest::classify(w) {
+                Err(_) if a.as_is => Ok(vec![ingest::as_is(w)]),
+                Ok(rs) if a.as_is && rs.iter().any(ingest::unsure) => Ok(vec![ingest::as_is(w)]),
+                read => read,
+            }
         };
         match read {
             Ok(rs) => requests.extend(rs.into_iter().map(Ok)),
