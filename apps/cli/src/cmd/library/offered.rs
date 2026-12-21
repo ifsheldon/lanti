@@ -21,6 +21,9 @@ const OFFERED: &[&str] = &[
     "render", "print", "diff", "textdiff",
     // Transform
     "split", "merge", "pages", "rotate", "crop", "resize", "nup", "booklet", "margins", "watermarks", "header-footer", "greyscale", "pdfa", "compress", "optimize", "decrypt", "repair", "encrypt", "metadata", "layer", "attach", "dest", "page-labels", "viewer", "transition", "stamp", "link", "annotate", "number", "images-to-pdf", "create", "draw", "add-text", "add-image", "edit-image", "edit-text", "replace", "accessibility-repair", "scan", "redact",
+    // Upstream's plugins, which the app has too (local packages of confined JavaScript and
+    // shaders; they reach no network and call no model)
+    "plugin",
     // The library
     "lib",
     // Self-description and many commands in one process
@@ -33,10 +36,6 @@ const OFFERED: &[&str] = &[
 const NOT_OFFERED: &[&str] = &[
     // Lanti ships no MCP: agents use the command line.
     "mcp",
-    // Undecided, left out until the owner chooses: upstream's local plugin platform (sandboxed
-    // JS and WGSL packages, no network, no model calls). The app has it, off until a plugin is
-    // switched on; if Lanti keeps it, headless-first says this is offered too.
-    "plugin",
 ];
 
 /// Commands whose arguments point at a place or at content in one particular document (a page
