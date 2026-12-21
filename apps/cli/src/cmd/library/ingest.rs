@@ -11,7 +11,7 @@ use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch::{self, Missing};
 use lanti_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersion, Request, Services};
 use lanti_library::net::Net;
-use lanti_library::{Project, scan};
+use lanti_library::Project;
 use lanti_library_pdf::PdfEngine;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -189,7 +189,7 @@ fn result_doc(label: &str, status: &str) -> AddResultDoc {
 
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let mut lib = scan::scan(&p);
+    let mut lib = super::read_all(&p);
     let net = Net::from_env();
     let opts = AddOptions {
         collection: a.collection.clone().unwrap_or_default(),
@@ -376,7 +376,7 @@ pub struct LibCompleteDoc {
 
 pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let mut lib = scan::scan(&p);
+    let mut lib = super::read_all(&p);
     let net = Net::from_env();
     let pdf = PdfEngine;
     let mut ing = Ingest::new(&mut lib, Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &pdf });
@@ -451,7 +451,7 @@ pub struct LibFetchDoc {
 
 pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let lib = scan::scan(&p);
+    let lib = super::read_all(&p);
     let missing: Vec<Missing> = fetch::missing(&lib, &a.keys).map_err(fail)?;
     let net = Net::from_env();
     let mut files = Vec::new();

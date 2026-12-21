@@ -5059,6 +5059,12 @@ library-why-full = The disk is full.
 library-why-read-only = The disk is read-only.
 # Library: why something failed: the file or folder $name isn't there any more.
 library-why-gone = “{ $name }” isn’t there any more.
+# Library view: a line over the table, or the headline in its place: folders of the library that can't be read. $names is one or more folder names.
+library-unread-folders = Can’t read { $names }
+# Library view: under that line. $why is the reason, a sentence of its own (library-unread-missing or library-why-…).
+library-unread-folders-about = Papers in there aren’t shown. { $why }
+# Library view: the reason when the folder isn't there.
+library-unread-missing = The folder isn’t there. If it’s on a drive, connect the drive and try again.
 # Library view: button beside it: picks another folder for the library.
 library-choose-location = Choose another location…
 # Library view: in a table row while a PDF or identifier being added is looked up.

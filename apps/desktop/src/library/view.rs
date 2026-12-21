@@ -141,11 +141,11 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
             col().key("library-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k))
         }
         None => el().grow(1.0),
-        Some(d) if d.rows.is_empty() && !pending => empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k),
+        Some(d) if d.rows.is_empty() && !pending => super::unread::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k)),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => table(s, k, dark, table_w),
     };
-    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
+    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(super::unread::strip(s, k)).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
     // A right-click where there's no row or header: the list's own menu.
     middle = middle.child(list.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open_blank(s, p.into())));
     // The details pane once there are items to pick.

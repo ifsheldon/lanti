@@ -92,6 +92,7 @@ pub mod remember;
 pub mod shelf;
 mod sidebar;
 mod trash;
+mod unread;
 pub mod view;
 mod watch;
 mod why;
