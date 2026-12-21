@@ -60,6 +60,7 @@ jobs:
         if: steps.web.outputs.cache-hit != 'true'
         run: |
           rustup toolchain install
+          rustup target add wasm32-unknown-unknown
           version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')
           (cd "$RUNNER_TEMP" && cargo install --locked wasm-bindgen-cli --version "$version")
           bash scripts/web.sh --opt --out target/web
