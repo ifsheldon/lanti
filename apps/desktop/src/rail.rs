@@ -6,6 +6,7 @@ use reader_core::tabs::{TabGroup, TabLayout};
 use reader_i18n::t;
 use rune::{Cursor, Direction, Drag, El, FileDialogOptions, Icon, Phase, PointerPress, Tx, col, el, icon, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit, shell};
+use rune_kit::glyphs;
 use rune_theme_opencode::icons as ic;
 use std::collections::HashMap;
 
@@ -15,7 +16,6 @@ const COMPACT: f32 = 48.0;
 const LINE_INSET: f32 = 12.0;
 static TOP: Icon = Icon { name: "tabs-top", view: 16.0, body: r#"<rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor"/><path d="M2 6h12M6 2v4" stroke="currentColor"/>"# };
 static SIDE: Icon = Icon { name: "tabs-side", view: 16.0, body: r#"<rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor"/><path d="M6 2v12M2 6h4M2 10h4" stroke="currentColor"/>"# };
-static PIN: Icon = Icon { name: "pin-tabs", view: 16.0, body: r#"<path d="M5 2h6l-1 5 3 3H3l3-3zM8 10v4" stroke="currentColor" stroke-linejoin="round" fill="none"/>"# };
 
 #[derive(Default)]
 pub struct State {
@@ -58,11 +58,13 @@ pub fn leading(s: &App, k: &Kit, menu: El) -> El {
         .build(k).key("tabs-orientation").preserve_focus_on_press(true);
     let mut buttons = row().center_y().gap(2.0).child(menu).child(toggle);
     if s.tab_layout.vertical {
-        let pin = IconButton::new(&PIN).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
+        // Chevrons the way the strip goes: the button collapses and expands it (a pin said otherwise).
+        let fold = if s.tab_layout.pinned != rtl() { &glyphs::CHEVRONS_LEFT } else { &glyphs::CHEVRONS_RIGHT };
+        let pin = IconButton::new(fold).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
             .help(if s.tab_layout.pinned { t::collapse_tab_rail() } else { t::expand_tab_rail() })
             .on_press(|s: &mut App, _: &mut Tx| groups::toggle_pin(s))
             .build(k).key("tabs-pin").preserve_focus_on_press(true);
-        buttons = buttons.child(if s.tab_layout.pinned { pin.fill(k.c.pressed) } else { pin });
+        buttons = buttons.child(pin);
     }
     buttons
 }
