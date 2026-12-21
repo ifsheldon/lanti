@@ -40,6 +40,7 @@ pub mod registry;
 pub mod rename;
 pub mod scan;
 pub mod search;
+pub mod shelf;
 pub mod time;
 pub mod transfer;
 

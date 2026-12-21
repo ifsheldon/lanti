@@ -89,6 +89,7 @@ mod platform;
 mod prefs;
 mod projects;
 pub mod remember;
+pub mod shelf;
 mod sidebar;
 mod trash;
 pub mod view;
@@ -119,13 +120,45 @@ pub const TAB: &str = "library";
 /// the strip keeps it in a partition of its own, so no tab or group is dragged before it; it has
 /// no tab menu, so it never joins a group. In the vertical rail, unless folded to icons, its name
 /// beside the icon, painted as the documents' are (`chrome::strip`).
-pub fn tab_item<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> rune_kit::shell::TabItem<'a, App> {
-    let name = reader_i18n::t::library_tab();
-    let item = rune_kit::shell::TabItem::new(TAB, if vertical { "" } else { name }).icon(&rune_theme_opencode::icons::ARCHIVE).pinned(true).closable(false).allow_drop_onto(false);
+///
+/// The shelf's is the second, the same way.
+pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> [rune_kit::shell::TabItem<'a, App>; PINNED] {
+    [
+        tab_item(TAB, reader_i18n::t::library_tab(), &rune_theme_opencode::icons::ARCHIVE, shown(s), k, vertical, compact),
+        tab_item(shelf::TAB, reader_i18n::t::library_shelf_tab(), &shelf::ICON, shelf::shown(s), k, vertical, compact),
+    ]
+}
+
+/// How many tabs those are: the documents' come after them in the strip.
+pub const PINNED: usize = 2;
+
+/// The id of the one showing, when no document is.
+pub fn tab_shown(s: &App) -> Option<&'static str> {
+    home(s).then_some(if s.library.shelf.on { shelf::TAB } else { TAB })
+}
+
+/// The name of the one showing, or that would with no document open.
+pub fn tab_name(s: &App) -> &'static str {
+    if s.library.shelf.on { reader_i18n::t::library_shelf_tab() } else { reader_i18n::t::library_tab() }
+}
+
+/// A press on the tab `id`: true when it is one of these.
+pub fn select_tab(s: &mut App, id: &str) -> bool {
+    match id {
+        TAB => show(s),
+        shelf::TAB => shelf::show(s),
+        _ => return false,
+    }
+    crate::settings::close(s);
+    true
+}
+
+fn tab_item<'a>(id: &'static str, name: &'static str, icon: &'static rune::Icon, on: bool, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> rune_kit::shell::TabItem<'a, App> {
+    let item = rune_kit::shell::TabItem::new(id, if vertical { "" } else { name }).icon(icon).pinned(true).closable(false).allow_drop_onto(false);
     if !vertical {
         return item;
     }
-    let color = if shown(s) { k.c.text_strong } else { k.c.text_base };
+    let color = if on { k.c.text_strong } else { k.c.text_base };
     item.help(name).decorate(move |e, _| {
         let e = e.label(name);
         if compact {
@@ -221,6 +254,8 @@ pub struct State {
     /// selected and shown found without a pass over every shown row ([`targets`]).
     shown_at: Vec<u32>,
     pub sort: (Column, bool),
+    /// The reading shelf, the tab beside this one.
+    pub shelf: shelf::State,
     /// Which fields the details pane shows.
     pub fields: detail_fields::Fields,
     /// The ranges the date columns are filtered by, in the strip over the table.
@@ -376,6 +411,7 @@ impl State {
             shown_at: Vec::new(),
             sort,
             fields: p.fields,
+            shelf: shelf::State::default(),
             ranges: Vec::new(),
             folded: HashSet::new(),
             field: None,
@@ -538,6 +574,7 @@ impl State {
     /// When a paper was last opened changed (or came in from the store): the list again if it's
     /// sorted or filtered by it.
     pub(super) fn reads_changed(&mut self) {
+        self.shelf.stale = true;
         if self.sort.0 == Column::LastRead || self.ranges.iter().any(|r| r.column == Column::LastRead) {
             self.resort();
         }
@@ -556,13 +593,19 @@ fn build(lib: Library, sort: (Column, bool)) -> Data {
     Data { lib, rows, ids, by_id, sorted, tree, tags }
 }
 
-/// Whether the library is the tab showing: picked, or no document is open.
-pub fn shown(s: &App) -> bool {
+/// Whether the library or the shelf is the tab showing: picked, or no document is open.
+pub fn home(s: &App) -> bool {
     s.library.shown || s.tabs.is_empty()
+}
+
+/// Whether the library is the tab showing.
+pub fn shown(s: &App) -> bool {
+    home(s) && !s.library.shelf.on
 }
 
 /// To the library tab.
 pub fn show(s: &mut App) {
+    s.library.shelf.on = false;
     if !s.library.shown {
         s.library.shown = true;
         s.search_open = false;
@@ -589,13 +632,19 @@ pub fn leave(s: &mut App) -> bool {
     true
 }
 
-/// Ctrl+Tab and Ctrl+Shift+Tab through the library too: it's the first tab. True when it moved.
+/// Ctrl+Tab and Ctrl+Shift+Tab through the library and the shelf too, the first two tabs. True
+/// when it moved.
 pub fn step_tab(s: &mut App, forward: bool) -> bool {
     let n = s.tabs.len();
     if n == 0 {
         return false;
     }
     if s.library.shown {
+        if forward != s.library.shelf.on {
+            s.library.shelf.on = forward;
+            s.library.shelf.stale = true;
+            return true;
+        }
         let to = if forward { 0 } else { n - 1 };
         if to == s.active {
             leave(s);
@@ -605,7 +654,7 @@ pub fn step_tab(s: &mut App, forward: bool) -> bool {
         return true;
     }
     if (forward && s.active + 1 == n) || (!forward && s.active == 0) {
-        show(s);
+        if forward { show(s) } else { shelf::show(s) }
         return true;
     }
     false
@@ -624,6 +673,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     }
     changed |= stale(s, tx);
     changed |= remember::poll(s, tx);
+    changed |= shelf::poll(s);
     changed |= complete::poll(s);
     changed |= export::poll(s);
     changed |= watch::poll(s, tx);
@@ -926,7 +976,7 @@ pub fn open_selected(s: &mut App, tx: &mut Tx) {
 }
 
 pub fn has_selection(s: &App) -> bool {
-    s.library.shown && s.library.selected().is_some()
+    s.library.shown && !s.library.shelf.on && s.library.selected().is_some()
 }
 
 /// Move to Trash can run: the library shows with rows selected, or the keyboard on a sidebar

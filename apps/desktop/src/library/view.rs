@@ -61,6 +61,9 @@ pub fn panes_shown(s: &App, width: f32) -> (bool, bool) {
 }
 
 pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
+    if super::shelf::shown(s) {
+        return super::shelf::body(s, k, dark, width);
+    }
     let st = &s.library;
     let (side, detail) = panes_shown(s, width);
     // The sidebar put away shows over the frame's start for a drag (`drop_layer`).
@@ -116,7 +119,7 @@ fn handle(key: &'static str, detail: bool) -> El {
 }
 
 /// The raised frame the reader's pages sit in (`chrome::frame`), holding the library's view.
-fn frame(content: El, k: &Kit, sidebar: bool) -> El {
+pub(super) fn frame(content: El, k: &Kit, sidebar: bool) -> El {
     let c = &k.c;
     let inside = col().key("frame-clip").w_full().grow(1.0).min_h(0.0).clip_rounded(FRAME_RADIUS).child(content);
     let f = col().key("frame").grow(1.0).h_full().min_w(0.0).ml(if sidebar { 0.0 } else { crate::chrome::INSET }).mr(crate::chrome::INSET).radius(FRAME_RADIUS).fill(c.bg_deep).child(inside);

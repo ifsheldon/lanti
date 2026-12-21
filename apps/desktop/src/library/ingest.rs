@@ -791,7 +791,7 @@ pub fn reveal_waiting(s: &mut App, tx: &mut Tx) {
 }
 
 /// Select the item in `dir` and scroll it into view.
-fn reveal(s: &mut App, dir: &Path, tx: &mut Tx) {
+pub(super) fn reveal(s: &mut App, dir: &Path, tx: &mut Tx) {
     let st = &mut s.library;
     let Some(d) = &st.data else { return };
     let Some(i) = d.lib.items.iter().position(|it| it.dir == dir) else { return };

@@ -124,6 +124,8 @@ pub enum LibCommand {
     Init(InitArgs),
     /// List items by key, filtered by collection, tag, author or year.
     List(ListArgs),
+    /// What the app's reading shelf shows: the papers being read, the last opened first, with the page each was left at; and the newest not opened yet.
+    Shelf,
     /// Everything about one item: clean bibliographic fields, tags, attachments and whether each is on disk, annotations, the paths of its files.
     Show(ShowArgs),
     /// Search titles, authors, year, venue, tags and keys (every word must match; case and accents ignored).
@@ -458,6 +460,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
     match &a.command {
         LibCommand::Init(x) => init(x, at, g),
         LibCommand::List(x) => list(x, at, g),
+        LibCommand::Shelf => shelf(at, g),
         LibCommand::Show(x) => show(x, at, g),
         LibCommand::Search(x) => search_cmd(x, at, g),
         LibCommand::Check(x) => check_cmd(x, at, g),
@@ -604,6 +607,68 @@ fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     for i in &items {
         out.push_str(&item_line(i, width));
         out.push('\n');
+    }
+    emit(out.as_bytes())
+}
+
+/// `lanti.lib-shelf/1`
+#[derive(Serialize, JsonSchema)]
+pub struct LibShelfDoc {
+    schema: String,
+    project: ProjectDoc,
+    /// Being read, the last opened first.
+    reading: Vec<ShelfItem>,
+    /// Not opened yet, the last added first.
+    next: Vec<ShelfItem>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct ShelfItem {
+    #[serde(flatten)]
+    item: ItemSummary,
+    /// The page (from 1) the paper was left at.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page: Option<u32>,
+}
+
+/// The app's reading shelf, by the library's own rule (`lanti_library::shelf`).
+fn shelf(at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    use lanti_library::shelf::Stage;
+    use lanti_state::ReadingStatus;
+    let p = project(at)?;
+    let lib = scan::scan(&p);
+    let kept = crate::library_state::Statuses::read(&p.root)?;
+    let stage = |i: &Item| {
+        kept.of(i).map(|s| match s {
+            ReadingStatus::Unread => Stage::Unread,
+            ReadingStatus::Reading => Stage::Reading,
+            ReadingStatus::Read => Stage::Read,
+        })
+    };
+    let made = lanti_library::shelf::shelf(&lib.items, stage, |i| kept.last_read(i));
+    if g.json {
+        let item = |&n: &usize| {
+            let i = &lib.items[n];
+            ShelfItem { item: ItemSummary { status: kept.of(i).map(ReadingStatus::as_str), last_read: kept.last_read(i).map(lanti_library::time::format_utc), ..summary(i) }, page: kept.page(i) }
+        };
+        return print_json(&LibShelfDoc { schema: schema("lib-shelf"), project: project_doc(&p), reading: made.reading.iter().map(item).collect(), next: made.next.iter().map(item).collect() });
+    }
+    let width = made.reading.iter().chain(&made.next).map(|&n| lib.items[n].key.len()).max().unwrap_or(0);
+    let mut out = String::new();
+    for (title, list) in [("Reading", &made.reading), ("Up next", &made.next)] {
+        if list.is_empty() {
+            continue;
+        }
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.push_str(title);
+        out.push('\n');
+        for &n in list {
+            let i = &lib.items[n];
+            let page = kept.page(i).map_or_default(|p| format!("  (page {p})"));
+            out.extend(["  ", &item_line(i, width), &page, "\n"]);
+        }
     }
     emit(out.as_bytes())
 }

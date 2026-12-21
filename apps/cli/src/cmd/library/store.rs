@@ -67,7 +67,7 @@ impl Remember {
     }
 }
 
-/// Each item's reading status as the app shows it (spec 8), for `lib list`: the store's rows read
+/// Each item's reading status as the app shows it (spec 8), for `lib list` and `lib shelf`: the store's rows read
 /// once, and its rule (`lanti_state::reading_status`) applied per item.
 pub struct Statuses {
     /// By hash.
@@ -104,6 +104,11 @@ impl Statuses {
     /// When the item's main attachment was last opened (Unix seconds).
     pub fn last_read(&self, item: &Item) -> Option<i64> {
         self.kept.get(main_hash(item)?)?.opened_at
+    }
+
+    /// The page (from 1) the item's main attachment was left at.
+    pub fn page(&self, item: &Item) -> Option<u32> {
+        self.kept.get(main_hash(item)?)?.position.map(|p| p.page + 1)
     }
 }
 

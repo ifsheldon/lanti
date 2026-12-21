@@ -561,6 +561,10 @@ fn list_reports_the_reading_status_and_filters_unread() {
     let s = |k: &str, v: &str| (k.to_string(), Some(v.to_string()));
     assert_eq!(status(&json_in(&p, &root, &["list"])), vec![s("new", "unread"), s("old", "read"), s("opened", "reading")]);
     assert_eq!(status(&json_in(&p, &root, &["list", "--unread"])), vec![s("new", "unread")]);
+    // The app's reading shelf goes by the same: what's being read, then what waits.
+    let shelf = json_in(&p, &root, &["shelf"]);
+    let on = |part: &str| shelf[part].as_array().unwrap().iter().map(|i| i["key"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!((shelf["schema"].as_str(), on("reading"), on("next")), (Some("lanti.lib-shelf/1"), vec!["opened".to_string()], vec!["new".to_string()]), "{shelf}");
 }
 
 /// An author that is only a tie (`~`): the name has no word in it, and `lib list` panicked

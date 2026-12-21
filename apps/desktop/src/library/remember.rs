@@ -161,6 +161,11 @@ impl Remember {
         self.kept.get(self.hash_of(item)?)?.opened
     }
 
+    /// The page (0-based) the item's paper was left at.
+    pub fn page(&self, item: &lanti_library::Item) -> Option<u32> {
+        self.kept.get(self.hash_of(item)?)?.place.map(|(page, _)| page)
+    }
+
     /// When the store first saw the project at `root`, asking it the first time (with `latest`,
     /// the latest `added` in it as far as known).
     fn first_seen(&mut self, root: &Path, latest: impl FnOnce() -> i64) -> Option<i64> {
@@ -561,6 +566,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             }
             Reply::FirstSeen(root, t) => {
                 s.library.remember.first_seen.insert(root, t);
+                s.library.shelf.stale = true;
                 retry(s);
                 changed = true;
             }
@@ -698,6 +704,7 @@ fn lanti_state_recent() -> usize {
 pub fn set_status(s: &mut App, hash: &str, st: Status) {
     let r = &mut s.library.remember;
     r.kept.entry(hash.to_string()).or_default().status = st;
+    s.library.shelf.stale = true;
     r.send(Cmd::Status(hash.to_string(), st));
 }
 

@@ -286,7 +286,7 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
     // The app's menu at the row's start on every OS, after the traffic lights on macOS (`menu::popup`).
     let bar = bar.leading(crate::rail::leading(s, k, menu_button(s, k)));
     let bar = if s.tab_layout.vertical {
-        bar.center(text(s.tab().map_or_else(|| t::library_tab().to_string(), |tab| tab.title.clone())).font(k.ty.ui_medium).color(c.text_base).truncate_middle())
+        bar.center(text(s.tab().map_or_else(|| crate::library::tab_name(s).to_string(), |tab| tab.title.clone())).font(k.ty.ui_medium).color(c.text_base).truncate_middle())
     } else {
         bar.tabs(strip(s, k, strip_w, false, false))
     };
@@ -313,7 +313,7 @@ fn distinct_title<'a>(title: &'a str, tabs: &[Tab], vertical: bool, width: f32) 
 pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, compact: bool) -> El {
     let c = &k.c;
     let ids: Vec<String> = s.tabs.iter().map(|t| t.id.to_string()).collect();
-    let active = if crate::library::shown(s) { Some(crate::library::TAB.to_string()) } else { s.tabs.get(s.active).map(|t| t.id.to_string()) };
+    let active = crate::library::tab_shown(s).map(str::to_string).or_else(|| s.tabs.get(s.active).map(|t| t.id.to_string()));
     // A split's other pane: its tab drawn as hovered, next to the focused one (one group).
     let paired = crate::split::other(s).map(|(i, _)| s.tabs[i].id).filter(|id| Some(*id) != s.tab().map(|t| t.id));
     let hover = c.hover;
@@ -378,10 +378,10 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
             if let Ok(id) = id.parse() { crate::groups::toggle_group(s, id); }
         })
         .on_group_reorder(|s: &mut App, r, _| {
-            // Past the library's tab, the strip's first.
-            if let Ok(id) = r.id.parse() { crate::groups::move_group(s, id, r.to.saturating_sub(1)); }
+            // Past the library's tabs, the strip's first.
+            if let Ok(id) = r.id.parse() { crate::groups::move_group(s, id, r.to.saturating_sub(crate::library::PINNED)); }
         })
-        .tabs(std::iter::once(crate::library::tab_item(s, k, vertical, compact)).chain(items))
+        .tabs(crate::library::tab_items(s, k, vertical, compact).into_iter().chain(items))
         .active(active.as_deref())
         .viewport_width(strip_w)
         .fill(c.bg_deep)
@@ -394,9 +394,7 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
         .on_tear_move(|s: &mut App, m: rune_kit::shell::TabTearMove, _tx: &mut Tx| crate::split::tear_move(s, m.window_point, m.torn))
         .on_tear_out(|s: &mut App, t: rune_kit::shell::TabTearOut, _tx: &mut Tx| crate::split::tear_out(s, &t.id, t.window_point))
         .on_select(|s: &mut App, id, _| {
-            if id == crate::library::TAB {
-                crate::settings::close(s);
-                crate::library::show(s);
+            if crate::library::select_tab(s, id) {
             } else if let Some(i) = s.tabs.iter().position(|t| t.id.to_string() == id) {
                 // A tab picked from Settings: back to the documents, that one.
                 crate::settings::close(s);
@@ -408,10 +406,10 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
                 s.close_tab_id(id);
             }
         })
-        // The library is the first tab, pinned, and moves never.
+        // The library's tabs are the first, pinned, and move never.
         .on_reorder(|s: &mut App, r, _| {
-            if r.from > 0 && r.to > 0 {
-                s.move_tab(r.from - 1, r.to - 1)
+            if let (Some(from), Some(to)) = (r.from.checked_sub(crate::library::PINNED), r.to.checked_sub(crate::library::PINNED)) {
+                s.move_tab(from, to)
             }
         });
     let strip = if vertical { strip.row_height(crate::rail::row_height()) } else { strip };
@@ -1691,7 +1689,7 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
 /// lay them out again, on every frame of the slide.
 pub fn body(s: &App, k: &Kit, dark: bool, window: (f32, f32), body_y: f32, content: El) -> El {
     // The library tab's own sidebar, table and details, beside the tab rail when there is one.
-    if crate::library::shown(s) {
+    if crate::library::home(s) {
         return crate::library::view::body(s, k, dark, window.0);
     }
     let side = sidebar(s, k, dark);

@@ -164,7 +164,7 @@ fn work(dir: Option<&Path>, job: Job, tx: &Sender<Done>) {
 }
 
 /// The first page, covering `THUMB` with its top kept, on white.
-fn render(doc: &Document) -> Option<(u32, u32, Vec<u8>)> {
+pub(crate) fn render(doc: &Document) -> Option<(u32, u32, Vec<u8>)> {
     let size = doc.page_size(0).ok().filter(|s| s.w > 0.0 && s.h > 0.0)?;
     let [tw, th] = THUMB;
     let scale = (tw as f32 / size.w).max(th as f32 / size.h);
@@ -175,7 +175,7 @@ fn render(doc: &Document) -> Option<(u32, u32, Vec<u8>)> {
     (bmp.width > 0 && bmp.height > 0).then_some((bmp.width, bmp.height, bmp.data))
 }
 
-fn encode(w: u32, h: u32, rgba: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn encode(w: u32, h: u32, rgba: &[u8]) -> Option<Vec<u8>> {
     let mut png = Vec::new();
     let mut e = png::Encoder::new(&mut png, w, h);
     e.set_color(png::ColorType::Rgba);
@@ -184,7 +184,7 @@ fn encode(w: u32, h: u32, rgba: &[u8]) -> Option<Vec<u8>> {
     Some(png)
 }
 
-fn decode(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+pub(crate) fn decode(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     let mut r = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().ok()?;
     let mut buf = vec![0; r.output_buffer_size()?];
     let info = r.next_frame(&mut buf).ok()?;

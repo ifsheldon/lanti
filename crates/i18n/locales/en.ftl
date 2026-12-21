@@ -5378,3 +5378,25 @@ library-edit = Edit
 library-edit-pdf = Edit the PDF
 # In the row of tools that change a paper's PDF: where the changes go. The library never changes the PDF it keeps.
 library-edit-note = Changes are saved as a copy. The original PDF stays as it is.
+# The name of the tab beside the library's: the papers being read, those to read next, and PDFs opened lately. A shelf for what one is reading.
+library-shelf-tab = Reading shelf
+# A command: shows that tab.
+library-go-to-shelf = Go to reading shelf
+# The reading shelf (the tab beside the library's): the heading over the papers being read.
+library-shelf-continue = Continue reading
+# The reading shelf (the tab beside the library's): the heading over the newest papers not opened yet.
+library-shelf-next = Up next
+# The reading shelf (the tab beside the library's): the heading over PDFs opened lately that aren't in the library.
+library-shelf-pdfs = Recent PDFs
+# The reading shelf (the tab beside the library's): where the person is in a paper ($page and $pages are numbers).
+library-shelf-page-of = Page { $page } of { $pages }
+# The reading shelf (the tab beside the library's): the same, before the paper's page count is known.
+library-shelf-page = Page { $page }
+# The reading shelf (the tab beside the library's): when a paper was last opened ($date: 2026-12-20).
+library-shelf-last-read = Last read { $date }
+# The reading shelf (the tab beside the library's): in a paper's menu: goes to the library's list with the paper selected.
+library-shelf-show = Show in library
+# The reading shelf (the tab beside the library's): shown when no paper is being read or waiting to be.
+library-shelf-empty-title = Nothing to read here yet
+# The reading shelf (the tab beside the library's): the line under that title: what will show here.
+library-shelf-empty = Papers you’re reading show here with the page you left off at, and new ones wait below them.

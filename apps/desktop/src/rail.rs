@@ -191,8 +191,8 @@ pub fn headers(s: &App, k: &Kit, vertical: bool, compact: bool) -> Vec<shell::Ta
         let Some(g) = s.tab_groups.iter().find(|g| g.id == id) else { continue };
         let active = s.tab().is_some() && (start..i).contains(&s.active);
         let (header, length) = header(s, k, g, i-start, active, vertical, compact);
-        // Ranges in the strip's tabs, after the library's (`library::tab_item`).
-        headers.push(shell::TabGroup::new(id.to_string(), start + 1..i + 1, header, length)
+        // Ranges in the strip's tabs, after the library's (`library::tab_items`).
+        headers.push(shell::TabGroup::new(id.to_string(), start + crate::library::PINNED..i + crate::library::PINNED, header, length)
             .collapsed(g.collapsed).color(groups::color(g.color, k.dark))
             .decorate(move |e| target(e, Target::Group(id)).role("button").focusable(true)
                 .on_secondary_press(move |s: &mut App, p: PointerPress, _: &mut Tx| groups::menu(s, id, p))));
