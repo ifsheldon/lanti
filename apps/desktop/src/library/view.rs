@@ -8,7 +8,7 @@
 //! on another project's row, into that project; on the details column, opened only. While they're
 //! dragged, a layer says which (`drop_layer`).
 
-use super::{Load, Pick, SEARCH, TABLE, columns, drop_layer, ingest, prefs};
+use super::{Load, Pick, SEARCH, TABLE, column_drag, columns, drop_layer, ingest, prefs};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -22,6 +22,8 @@ use std::borrow::Cow;
 /// The frame's corners, as the reader's (`chrome::FRAME_RADIUS`).
 const FRAME_RADIUS: f32 = 10.0;
 const ROW_H: f32 = 32.0;
+/// The table's header row.
+pub(super) const HEADER_H: f32 = 28.0;
 /// The cells' inset either side.
 pub(super) const CELL_PAD: f32 = 8.0;
 /// What comes before a title in its cell: the unread dot, the attachment's mark and their gaps.
@@ -426,7 +428,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     let tk = tokens::tokens(dark);
     let style = TableStyle {
         row_height: ROW_H,
-        header_height: 28.0,
+        header_height: HEADER_H,
         cell_pad: CELL_PAD,
         font: k.ty.ui.features(crate::chrome::TNUM),
         mono: k.ty.mono.features(crate::chrome::TNUM),
@@ -453,11 +455,12 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     let chip_ink = tk.text;
     let spin_ink = k.c.icon_muted;
     let skit = k.clone();
+    let (head_font, head_ink, head_fill) = (style.header_font, (style.text, style.header_text), (tk.bg_surface, hover));
     let mut tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| pending_rows(s).len() + s.library.visible.len(), |s: &App, i| row_id(s, i)).key(TABLE).name(t::library_tab()).style(style).scroll_bar(true).cursor_outline(false).scroll_wide(true).virtual_columns(true);
     for col in columns::defs(&s.library.table, table_w) {
         tb = tb.column(col);
     }
-    tb.cell(move |s: &App, i, col| {
+    tb.header_cell(move |s: &App, id, k| column_drag::header(s, id, k, head_font, head_ink, head_fill)).cell(move |s: &App, i, col| {
         let Some(d) = &s.library.data else { return Cell::text("") };
         let Some(r) = item_at(s, i).map(|r| &d.rows[r]) else {
             // A row "recognising…": what came in, and that it's being worked on.
@@ -561,7 +564,6 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     })
     .on_column_resize_end(|s: &mut App, _, _| super::save_prefs(s))
     .on_column_fit(|s: &mut App, col, _| columns::fit_one(s, col))
-    .on_reorder(|s: &mut App, from, to, _| columns::reorder(s, from, to))
     .on_header_secondary_press(|s: &mut App, col, p, _| columns::open_menu(s, col, p.into()))
     .build(s, &tkit)
     // Keeps the table's own key (its scrolling into view is by it).

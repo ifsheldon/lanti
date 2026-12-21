@@ -73,6 +73,7 @@ pub mod annotation_list;
 pub mod annotations;
 pub mod clip;
 pub mod collections;
+mod column_drag;
 mod columns;
 mod complete;
 mod detail;
@@ -251,6 +252,8 @@ pub struct State {
     pub pick: Pick,
     pub search: TextEdit,
     pub table: TableState,
+    /// A header of the table being dragged to another place.
+    column_drag: Option<column_drag::ColumnDrag>,
     /// Indices into `data.rows`, in the order shown.
     pub visible: Vec<usize>,
     /// Each row's place in `visible` (`u32::MAX`: not shown), by index into `data.rows`: what's
@@ -412,6 +415,7 @@ impl State {
             table,
             visible: Vec::new(),
             shown_at: Vec::new(),
+            column_drag: None,
             sort,
             fields: p.fields,
             shelf: shelf::State::default(),

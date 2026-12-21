@@ -101,11 +101,22 @@ pub fn defs(table: &TableState, table_w: f32) -> Vec<TableColumn> {
                 Width::Fixed { min, .. } if c == Column::Tags => col.width(tags_w).min(min),
                 Width::Fixed { width, min } => col.width(width).min(min),
             };
-            // Numbers and dates line up at their end.
-            let numbers = c.is_date() || matches!(c, Column::Volume | Column::Issue | Column::Number | Column::Annotations);
-            if numbers { col.align(Align::End) } else { col }.sortable()
+            if at_end(c) { col.align(Align::End) } else { col }.sortable()
         })
         .collect()
+}
+
+/// Whether column `c` lines up at its end: numbers and dates.
+pub fn at_end(c: Column) -> bool {
+    c.is_date() || matches!(c, Column::Volume | Column::Issue | Column::Number | Column::Annotations)
+}
+
+/// Column `c`'s width before it was ever laid out (it's out of view in a table scrolled sideways).
+pub fn start_width(table: &TableState, c: Column) -> f32 {
+    table.column_width(c.id()).unwrap_or_else(|| match width(c) {
+        Width::Share { min, .. } => min,
+        Width::Fixed { width, .. } => width,
+    })
 }
 
 /// The tags column's width in a table `table_w` wide: the person's, else what the other columns
@@ -119,12 +130,7 @@ pub fn tags_width(table: &TableState, table_w: f32) -> f32 {
     let others: f32 = Column::ALL
         .into_iter()
         .filter(|c| *c != Column::Tags && !table.is_column_hidden(c.id()))
-        .map(|c| {
-            table.column_width(c.id()).unwrap_or_else(|| match width(c) {
-                Width::Share { min, .. } => min,
-                Width::Fixed { width, .. } => width,
-            })
-        })
+        .map(|c| start_width(table, c))
         .sum();
     (table_w - others).clamp(TAGS_MIN, TAGS_W)
 }
@@ -201,13 +207,6 @@ pub fn fit_one(s: &mut App, column: &str) {
     if let Some(c) = Column::from_id(column) {
         fit(s, &[c]);
     }
-}
-
-/// A header dragged from one place among the columns shown to another.
-pub fn reorder(s: &mut App, from: usize, to: usize) {
-    let all = defs(&s.library.table, 0.0);
-    s.library.table.move_column(&all, from, to);
-    super::save_prefs(s);
 }
 
 // ---- A header's menu ----
