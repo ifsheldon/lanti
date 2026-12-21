@@ -534,6 +534,9 @@ fn reclaim(s: &App) {
     for path in &s.recent {
         live.insert(path.clone());
     }
+    // The library's paper, open or not: it opens again from there.
+    #[cfg(target_arch = "wasm32")]
+    live.insert(crate::library::sample::pdf_path());
     #[cfg(target_arch = "wasm32")]
     for path in crate::drive::active_paths() {
         live.insert(path);
