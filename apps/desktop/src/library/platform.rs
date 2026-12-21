@@ -43,6 +43,24 @@ pub fn to_trash(path: &Path) -> Result<(), String> {
     }
 }
 
+/// Open System Settings where the person can let the app at a folder it was refused: macOS asks
+/// once, and never again after a no. (Not `open_url::open`: that is for a document's links, and
+/// its list of schemes stays as narrow as it is.)
+#[cfg(target_os = "macos")]
+pub fn open_privacy_settings() {
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::{NSString, NSURL};
+    const PANE: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders";
+    let opened = NSURL::URLWithString(&NSString::from_str(PANE)).is_some_and(|url| NSWorkspace::sharedWorkspace().openURL(&url));
+    if !opened {
+        tracing::warn!("couldn't open {PANE}");
+    }
+}
+
+/// Nowhere to go: only macOS refuses a folder this way (`lanti_library::Error::is_privacy`).
+#[cfg(not(target_os = "macos"))]
+pub fn open_privacy_settings() {}
+
 /// A watcher on `dirs` (recursively), calling `changed` with the paths each change touched, or
 /// none when the system lost track and everything must be read again. Dropping it stops it.
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]

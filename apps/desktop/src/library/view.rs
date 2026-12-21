@@ -72,7 +72,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let inner = match &st.load {
         Load::NoProject => return frame(super::first_run::screen(s, k, dark), k, false),
         Load::Missing(path) => super::first_run::missing(path, k, dark),
-        Load::Failed { path, why } => failed(path, why, k),
+        Load::Failed { path, why, settings } => failed(path, why, *settings, k),
         Load::Loading(_) | Load::Ready => table_area(s, k, dark, (side, detail), table_width(s, width, side, detail), left),
     };
     // Without the sidebar the frame brings its own row and insets (`frame`).
@@ -682,7 +682,7 @@ fn no_match(s: &App, k: &Kit) -> El {
 }
 
 /// The project that couldn't be opened: why, its path, and another to choose.
-fn failed(path: &std::path::Path, why: &str, k: &Kit) -> El {
+fn failed(path: &std::path::Path, why: &str, settings: bool, k: &Kit) -> El {
     let c = &k.c;
     let choose = Button::new(t::library_choose_folder()).on_press(|s: &mut App, tx: &mut Tx| super::choose_folder(s, tx, false)).build(k).key("library-choose");
     col()
@@ -697,7 +697,7 @@ fn failed(path: &std::path::Path, why: &str, k: &Kit) -> El {
         .child(text(why.to_string()).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(PARAGRAPH_W))
         // The path, unless the error already says it.
         .children((!why.contains(&*path.to_string_lossy())).then(|| text(path.display().to_string()).font(k.ty.mono).color(c.text_muted).wrap_anywhere().align(Align::Center).max_w(PARAGRAPH_W).selectable(true)))
-        .child(choose.mt(8.0))
+        .child(row().gap(8.0).mt(8.0).child(choose).children(settings.then(|| super::first_run::settings_button(k))).child(super::first_run::retry(k)))
 }
 
 /// Whether to add what nothing recognised (spec 11.2): what it is and why it wasn't, what adding

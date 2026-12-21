@@ -5019,6 +5019,12 @@ library-location-about = A { $refs } folder and a project file are made here.
 library-choose-a-folder = Choose a folder for the library.
 # First-run screen: error under the folder field when the library can't be made there, with why.
 library-couldnt-make = Couldn’t use this folder: { $why }
+# First-run screen, under the folder field, and the library view when a project can't be opened: the system doesn't let the app use the folder. $app is the app's name.
+library-refused = { $app } isn’t allowed to use this folder. Choose another one, or change its permissions.
+# The same on macOS, when its privacy protection refuses (a no to the system's question, or access taken away later). "System Settings" is the macOS app: use Apple's name for it in your language. The button below opens it.
+library-refused-privacy = { $app } isn’t allowed to use this folder. Choose another one, or allow it in System Settings.
+# Button beside that: opens the macOS app System Settings (Apple's name for it) where the folder can be allowed.
+library-open-system-settings = Open System Settings
 # First-run screen: label of the name field, which may be left empty.
 library-your-name = Your name (optional)
 # Settings ▸ General ▸ Library: label of the same field.
