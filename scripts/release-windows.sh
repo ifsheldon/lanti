@@ -48,13 +48,13 @@ case "$signer" in
   *) echo "$dxc isn't validly signed by Microsoft." >&2; exit 1 ;;
 esac
 # The setup built without an app is the uninstaller the setup's app carries (apps/setup/build.rs).
-READER_DXC=$(cygpath -w "$dxc") READER_SETUP_PAYLOAD= cargo build --locked --profile "$PROFILE" -p "$APP" -p "$LOWER-cli" -p reader-setup --target "$triple"
+READER_DXC=$(cygpath -w "$dxc") READER_SETUP_PAYLOAD= cargo build --locked --profile "$PROFILE" -p "$APP" -p "$LOWER-cli" -p "$LOWER-setup" --target "$triple"
 bin="$TARGET/$triple/$PROFILE"
 stage=$(mktemp -d)
 payload=$(mktemp -d)
 trap 'rm -rf "$stage" "$payload"' EXIT
 mkdir -p "$payload/bin"
-cp "$bin/reader-setup.exe" "$payload/uninstall.exe"
+cp "$bin/$LOWER-setup.exe" "$payload/uninstall.exe"
 cp "$bin/$APP.exe" "$stage/$APP.exe"
 cp "$bin/$CLI.exe" "$stage/$CLI.exe"
 for exe in "$stage/$APP.exe" "$stage/$CLI.exe"; do
@@ -75,9 +75,9 @@ cp "$stage/$CLI.exe" "$payload/bin/"
 # The licence texts in the install folder, beside the app, where About finds
 # THIRD-PARTY-NOTICES.txt (the setup's own crates included). Git Bash's Python is often "python".
 command -v "${PYTHON:-python3}" >/dev/null 2>&1 || PYTHON=python
-licences "$payload" "$triple" "$APP" "$LOWER-cli" reader-setup
-READER_SETUP_PAYLOAD=$(cygpath -w "$payload") cargo build --locked --profile "$PROFILE" -p reader-setup --target "$triple"
-cp "$bin/reader-setup.exe" "$setup"
+licences "$payload" "$triple" "$APP" "$LOWER-cli" "$LOWER-setup"
+READER_SETUP_PAYLOAD=$(cygpath -w "$payload") cargo build --locked --profile "$PROFILE" -p "$LOWER-setup" --target "$triple"
+cp "$bin/$LOWER-setup.exe" "$setup"
 # Installed and uninstalled as a user would, where it can run: a runner's profile, or when asked.
 if { [ "${CI:-}" = true ] || [ "${READER_VERIFY_INSTALL:-}" = 1 ]; } && { [ "$(uname -m)" = "$arch" ] || { [ "$arch" = aarch64 ] && [ "$(uname -m)" = arm64 ]; }; }; then
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/scripts/verify-windows-release.ps1")" \

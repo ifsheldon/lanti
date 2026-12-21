@@ -1,4 +1,4 @@
-//! `reader-setup.exe`, published as `<cli>-setup-<version>-windows-<arch>.exe`: the Windows setup.
+//! `lanti-setup.exe`, published as `<cli>-setup-<version>-windows-<arch>.exe`: the Windows setup.
 //! One click installs the desktop app and its CLI for the user, with no administrator, into
 //! `%LOCALAPPDATA%\Programs\<Name>` (`install`), from one small window in the app's own look
 //! (`window`): its icon, its name, one button. The button becomes the progress bar, and when it's

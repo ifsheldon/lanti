@@ -1836,6 +1836,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lanti-setup"
+version = "0.1.0"
+dependencies = [
+ "embed-resource",
+ "reader-i18n",
+ "windows",
+ "windows-numerics",
+ "windows-registry",
+ "zstd",
+]
+
+[[package]]
 name = "lanti-state"
 version = "0.1.0"
 dependencies = [
@@ -3405,18 +3417,6 @@ dependencies = [
  "serde",
  "windows-sys 0.61.2",
  "zune-jpeg",
-]
-
-[[package]]
-name = "reader-setup"
-version = "0.1.0"
-dependencies = [
- "embed-resource",
- "reader-i18n",
- "windows",
- "windows-numerics",
- "windows-registry",
- "zstd",
 ]
 
 [[package]]

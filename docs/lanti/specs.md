@@ -911,8 +911,8 @@ git 切分支、agent 直接改文件、同步盘，都会在应用开着的时�
   - 理由：第 0 步做出来的命令会被写进脚本和 agent 的说明里，之后再改名，这些都要跟着改。
 - 文献库是兰亭自己的，名字带产品名；阅读器是上游的，保持上游的名字。
   - 我们自己的 crate 叫 `lanti-*`（`lanti-library`、`lanti-library-pdf`、`lanti-state`），上游的仍是 `reader-*`。文件夹不带前缀（`crates/library`）。
-  - 两个应用虽然来自上游，也带产品名：桌面应用的包和程序都叫 `lanti-desktop`，命令行工具的包叫 `lanti-cli`，命令仍是 `lanti`。
-    - 理由：它们是用户直接编译和运行的东西，版本号也是我们自己的。
+  - 三个程序虽然来自上游，也带产品名：桌面应用的包和程序都叫 `lanti-desktop`；命令行工具的包叫 `lanti-cli`，命令仍是 `lanti`；Windows 安装程序叫 `lanti-setup`。
+    - 理由：它们是用户直接编译和运行的东西，不是给别的代码用的库。
   - `lib` 命令自己的输出，JSON schema 叫 `lanti.<名字>/<版本>`（`lanti.lib-list/1`）。和上游共用的格式保持上游的名字：错误 `reader.error/1`、PDF 自带的批注 `reader.annotations/1`、OCR 的每一行 `reader.ocr/1`。
   - 我们自己的环境变量以 `LANTI_` 开头（`LANTI_NET_FAKE`）；上游读的那些仍是 `READER_`。
   - 理由：一眼分得清哪些是兰亭的、哪些是上游的；上游的名字不动，合并时不冲突。

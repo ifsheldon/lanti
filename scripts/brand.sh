@@ -9,7 +9,8 @@
 #   FFI, LIB the mobile C interface's package and its library (crates/ffi/Cargo.toml): lib<LIB>.a,
 #            lib<LIB>.so, <LIB>.xcframework
 #   LOWER    NAME in lower case; APP, the desktop app's package and binary, is
-#            <lower>-desktop; the CLI's package is <lower>-cli (its command is CLI)
+#            <lower>-desktop; the CLI's package is <lower>-cli (its command is CLI), the Windows
+#            setup's <lower>-setup
 #   VERSION  apps/desktop/Cargo.toml's version, which scripts/set-crate-version.sh stamps
 #   TARGET   where cargo builds: cargo metadata's target_directory (CARGO_TARGET_DIR, a config's
 #            build.target-dir, else target/), as a path this shell takes

@@ -5,7 +5,7 @@
 
 #[test]
 fn the_setup_loads_its_dlls_from_system32_only() {
-    let d = std::fs::read(env!("CARGO_BIN_EXE_reader-setup")).unwrap();
+    let d = std::fs::read(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME")))).unwrap();
     let u16_at = |o: usize| u16::from_le_bytes([d[o], d[o + 1]]) as usize;
     let u32_at = |o: usize| u32::from_le_bytes(d[o..o + 4].try_into().unwrap()) as usize;
     let pe = u32_at(0x3C);
