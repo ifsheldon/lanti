@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The page on the site where the reader can be tried, served at /try/ beside site/: the browser
-# build (scripts/web.sh) with one paper open and none of what only an app of its own needs (the
+# build (scripts/web.sh) with a library of one paper, that paper open, and none of what only an app of its own needs (the
 # first visit's notice, installing, offline use, Google Drive, text recognition).
 #   scripts/try.sh                 # into target/try
 #   scripts/try.sh --out D
@@ -43,6 +43,13 @@ swap(r'<script src="./notice.js"></script>\n', "")
 swap(r'<div id="notice".*</div>\n(?=</html>)', (web / "try.html").read_text(encoding="utf-8"))
 swap(r'(?<=<meta charset="utf-8">\n)', '<script src="./try.js"></script>\n<link rel="icon" href="data:,">\n')
 swap(r'</style>\n(?=<div id="boot">)', (web / "try.css").read_text(encoding="utf-8") + "</style>\n")
+# What starts the app's download waits in a template until try.js knows the browser can draw it.
+starts = r'<script type="module" src="./boot.js"></script>\n|<link rel="(?:preload|modulepreload)"[^>]*>\n'
+app = "".join(re.findall(starts, page))
+if 'app_bg.wasm' not in app or 'src="./boot.js"' not in app or './app.js' not in app:
+    sys.exit("index.html: what starts the app isn't where it was")
+page = re.sub(starts, "", page)
+swap(r'(?=</html>)', f'<template id="app-start">\n{app}</template>\n')
 # The name as the site draws it, in place of the icon.
 name = lambda f: re.search(r'<a class="name"[^>]*>(<svg.*?</svg>)</a>', pathlib.Path(f).read_text(encoding="utf-8")).group(1)
 swap(r'<img src="data:[^>]*>', f'<div id="name"><span lang="zh">{name("site/zh/index.html")}</span><span lang="en">{name("site/index.html")}</span></div>')
