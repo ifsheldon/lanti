@@ -151,10 +151,8 @@ rustPlatform.buildRustPackage {
   meta = {
     description = "Native PDF reader with tabs, search, OCR, page editing and forms";
     homepage = constant "WEBSITE";
-    license = with lib.licenses; [
-      mit
-      asl20
-    ];
+    # The apps as a whole are AGPL-3.0-only (LICENSE, NOTICE).
+    license = lib.licenses.agpl3Only;
     mainProgram = if withDesktop then app else cli;
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
