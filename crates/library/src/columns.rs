@@ -2,10 +2,13 @@
 //! in a group added or changed an item and about feeds, which a project doesn't have), and tags.
 //! What each says of an item is read from its entry when it's asked for: only the rows on
 //! screen ask, so a column nobody shows costs nothing.
+//!
+//! The date columns can be filtered by a range ([`DateRange`]), in the app and by `lib list`.
 
 use crate::bibtex::Entry;
 use crate::item::Item;
 use crate::time;
+use std::borrow::Cow;
 
 /// A column, by what it shows and sorts on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -146,7 +149,7 @@ impl Column {
         )
     }
 
-    /// Holds dates: it sorts the latest first to start with.
+    /// Holds dates: it can be filtered by a range, and sorts the latest first to start with.
     pub fn is_date(self) -> bool {
         matches!(self, Column::Date | Column::Year | Column::Accessed | Column::Added | Column::Modified | Column::LastRead)
     }
@@ -296,5 +299,43 @@ impl Date {
     /// The first day it may be, as `yyyymmdd`: what it sorts by.
     pub(crate) fn first(self) -> u32 {
         self.year * 10_000 + self.month.unwrap_or(1) * 100 + self.day.unwrap_or(1)
+    }
+
+    /// The last day it may be.
+    fn last(self) -> u32 {
+        self.year * 10_000 + self.month.unwrap_or(12) * 100 + self.day.unwrap_or(31)
+    }
+}
+
+/// From one date to another, either end open. An item's date is compared as closely as it is
+/// known: one that says only 2017 is in every range that has a day of 2017.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DateRange {
+    pub from: Option<Date>,
+    pub to: Option<Date>,
+}
+
+impl DateRange {
+    pub fn contains(&self, d: Date) -> bool {
+        self.from.is_none_or(|f| d.last() >= f.first()) && self.to.is_none_or(|t| d.first() <= t.last())
+    }
+
+    /// `2026-06..2026-12`, `2026-06..`, `..2026-12`, or one date for the whole of it.
+    pub fn parse(s: &str) -> Option<DateRange> {
+        let end = |t: &str| -> Option<Option<Date>> { if t.trim().is_empty() { Some(None) } else { Date::parse(t).map(Some) } };
+        let (from, to) = match s.split_once("..") {
+            Some((a, b)) => (end(a)?, end(b)?),
+            None => {
+                let d = Date::parse(s)?;
+                (Some(d), Some(d))
+            }
+        };
+        (from.is_some() || to.is_some()).then_some(DateRange { from, to })
+    }
+
+    /// Years as `lib list --year` takes them: `2017`, `2015-2018`, `2015-`, `-2018`, or with `..`.
+    pub fn parse_years(s: &str) -> Option<DateRange> {
+        let years: Cow<'_, str> = if s.contains("..") { s.into() } else { s.replacen('-', "..", 1).into() };
+        DateRange::parse(&years).filter(|r| [r.from, r.to].iter().flatten().all(|d| d.month.is_none()))
     }
 }

@@ -70,7 +70,8 @@ impl Remember {
 /// Each item's reading status as the app shows it (spec 8), for `lib list`: the store's rows read
 /// once, and its rule (`lanti_state::reading_status`) applied per item.
 pub struct Statuses {
-    kept: HashMap<String, ReadingStatus>,
+    /// By hash.
+    kept: HashMap<String, lanti_state::AttachmentState>,
     /// When the store first saw the project; `i64::MAX` when it never has, so every item already
     /// there counts as read, as it will when the app first opens it (nothing is recorded here).
     seen: i64,
@@ -87,7 +88,7 @@ impl Statuses {
             return Err(Fail::new("io", 3, format!("the app's state store isn't there ({}): reading status is kept there once the app has run", path.display())));
         }
         let store = Store::open(&path).map_err(fail)?;
-        let kept = store.attachments().map_err(fail)?.into_iter().map(|a| (a.hash, a.status)).collect();
+        let kept = store.attachments().map_err(fail)?.into_iter().map(|a| (a.hash.clone(), a)).collect();
         let seen = store.seen_at(root).map_err(fail)?.unwrap_or(i64::MAX);
         Ok(Statuses { kept, seen })
     }
@@ -95,9 +96,19 @@ impl Statuses {
     /// The item's status, by its main attachment's hash in `lock.toml`; `None` when it has none
     /// (no PDF, or one `lock.toml` doesn't hash), as the app then shows none.
     pub fn of(&self, item: &Item) -> Option<ReadingStatus> {
-        let main = item.main_attachment()?;
-        let hash = item.lock.iter().find(|e| e.name == main)?.hash.as_deref()?;
+        let hash = main_hash(item)?;
         let added = item.added.as_deref().and_then(lanti_library::time::parse_utc);
-        Some(lanti_state::reading_status(self.kept.get(hash).copied(), added, self.seen))
+        Some(lanti_state::reading_status(self.kept.get(hash).map(|k| k.status), added, self.seen))
     }
+
+    /// When the item's main attachment was last opened (Unix seconds).
+    pub fn last_read(&self, item: &Item) -> Option<i64> {
+        self.kept.get(main_hash(item)?)?.opened_at
+    }
+}
+
+/// The main attachment's hash in `lock.toml`: what the app's state is kept under.
+fn main_hash(item: &Item) -> Option<&str> {
+    let main = item.main_attachment()?;
+    item.lock.iter().find(|e| e.name == main)?.hash.as_deref()
 }

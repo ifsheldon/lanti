@@ -142,7 +142,8 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => table(s, k, dark, table_w),
     };
-    middle = middle.child(col().key("library-list").grow(1.0).h_full().min_w(0.0).child(main));
+    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
+    middle = middle.child(list);
     // The details pane once there are items to pick.
     if detail && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
         middle = middle.child(super::detail::panel(s, k, dark).child(handle("library-detail-handle", true)));
@@ -643,6 +644,17 @@ fn open_existing(k: &Kit) -> El {
 fn no_match(s: &App, k: &Kit) -> El {
     let st = &s.library;
     let q = st.search.text.trim();
+    if st.ranges.iter().any(|r| r.filter().is_some()) && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
+        let clear = Button::new(t::library_clear_filter())
+            .variant(ButtonVariant::Ghost)
+            .on_press(|s: &mut App, tx: &mut Tx| {
+                columns::clear_range(s, None);
+                tx.focus(TABLE, false);
+            })
+            .build(k)
+            .key("library-clear-ranges");
+        return empty(t::library_no_match_title(), t::library_no_match_filter(), Some(clear), k);
+    }
     if q.is_empty() {
         // Every item out of view under a pending Delete: the library looks empty, so it says
         // what an empty library says, not a collection's words.

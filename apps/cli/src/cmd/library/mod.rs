@@ -92,7 +92,8 @@ use clap::{Args, Subcommand};
 use lanti_library::check::{CheckOptions, Severity};
 use lanti_library::item::{ANNOTATION_FILE, ASSETS_DIR, BIB_FILE, LOCK_FILE, METADATA_FILE};
 use lanti_library::project::{InitOptions, plan_init};
-use lanti_library::search::{Filter, parse_years};
+use lanti_library::columns::{Column, Date, DateRange};
+use lanti_library::search::Filter;
 use lanti_library::{Entry, Item, Library, Person, Project, Registry, check, dirs, fsio, item, key, rename, scan, search};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -184,6 +185,21 @@ pub struct ListArgs {
     /// Only items from this year or range: 2017, 2015-2018, 2015-, -2018.
     #[arg(long, value_name = "YEARS", allow_hyphen_values = true)]
     pub year: Option<String>,
+    /// Only items published in this time: 2017, 2017-06..2018-03, 2017-06-12.., ..2018 (compared as closely as the item's date is known).
+    #[arg(long, value_name = "DATES")]
+    pub date: Option<String>,
+    /// Only items added to the project in this time (UTC, written as --date).
+    #[arg(long, value_name = "DATES")]
+    pub added: Option<String>,
+    /// Only items whose ref.bib or metadata.toml last changed in this time (the files' own times, UTC).
+    #[arg(long, value_name = "DATES")]
+    pub modified: Option<String>,
+    /// Only items whose `urldate` (when the web address was looked at) is in this time.
+    #[arg(long, value_name = "DATES")]
+    pub accessed: Option<String>,
+    /// Only items whose paper was last opened in the app in this time (UTC, by the app's state store; an error without one).
+    #[arg(long, value_name = "DATES")]
+    pub last_read: Option<String>,
     /// Only items the app shows as unread (by the app's state store; an error without one).
     #[arg(long)]
     pub unread: bool,
@@ -369,6 +385,16 @@ pub struct ItemSummary {
     venue: Option<String>,
     tags: Vec<String>,
     added: Option<String>,
+    /// When it was published, as closely as `ref.bib` says (`2017`, `2017-06`, `2017-06-12`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    date: Option<String>,
+    /// When `ref.bib` or `metadata.toml` last changed on disk.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    modified: Option<String>,
+    /// `lib list` only: when its main attachment was last opened in the app, by the app's state
+    /// store.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    last_read: Option<String>,
     /// Ingest left it to be completed (metadata.toml's `incomplete`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     incomplete: bool,
@@ -399,6 +425,9 @@ fn summary(i: &Item) -> ItemSummary {
         venue: e.and_then(Entry::venue),
         tags: i.tags.clone(),
         added: i.added.clone(),
+        date: Column::Date.date(i, None).map(Date::text),
+        modified: i.modified.map(lanti_library::time::format_utc),
+        last_read: None,
         incomplete: i.incomplete,
         status: None,
         attachments: i.attachments().iter().filter(|a| a.on_disk).count(),
@@ -544,21 +573,30 @@ pub struct LibListDoc {
 }
 
 fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
-    let years = a.year.as_deref().map(|y| parse_years(y).ok_or_else(|| Fail::usage(format!("--year {y}: give a year or a range (2017, 2015-2018, 2015-, -2018)")))).transpose()?;
-    let filter = Filter { collection: a.collection.clone(), tags: a.tags.clone(), author: a.author.clone(), years };
+    let mut dates = Vec::new();
+    if let Some(y) = &a.year {
+        dates.push((Column::Year, DateRange::parse_years(y).ok_or_else(|| Fail::usage(format!("--year {y}: give a year or a range (2017, 2015-2018, 2015-, -2018)")))?));
+    }
+    for (name, column, given) in [("date", Column::Date, &a.date), ("added", Column::Added, &a.added), ("modified", Column::Modified, &a.modified), ("accessed", Column::Accessed, &a.accessed), ("last-read", Column::LastRead, &a.last_read)] {
+        if let Some(d) = given {
+            dates.push((column, DateRange::parse(d).ok_or_else(|| Fail::usage(format!("--{name} {d}: give a date or a range (2017, 2017-06, 2017-06-12, 2017-06..2018, 2017-06.., ..2018)")))?));
+        }
+    }
+    let filter = Filter { collection: a.collection.clone(), tags: a.tags.clone(), author: a.author.clone(), dates };
     let p = project(at)?;
     let lib = scan::scan(&p);
     // The reading status, when the app's state store is there: wanted by --unread, else only
     // reported (without it the items list all the same).
     let statuses = match crate::library_state::Statuses::read(&p.root) {
         Ok(s) => Some(s),
-        Err(e) if a.unread => return Err(e.hint("--unread needs the reading status the app keeps; without --unread the items list without it")),
+        Err(e) if a.unread || a.last_read.is_some() => return Err(e.hint("--unread and --last-read need what the app keeps of reading; without them the items list without it")),
         Err(_) => None,
     };
     let status = |i: &Item| statuses.as_ref().and_then(|s| s.of(i));
-    let items: Vec<&Item> = lib.items.iter().filter(|i| filter.matches(i) && (!a.unread || status(i) == Some(lanti_state::ReadingStatus::Unread))).collect();
+    let last_read = |i: &Item| statuses.as_ref().and_then(|s| s.last_read(i));
+    let items: Vec<&Item> = lib.items.iter().filter(|i| filter.matches(i, last_read) && (!a.unread || status(i) == Some(lanti_state::ReadingStatus::Unread))).collect();
     if g.json {
-        let summaries = items.iter().map(|i| ItemSummary { status: status(i).map(lanti_state::ReadingStatus::as_str), ..summary(i) }).collect();
+        let summaries = items.iter().map(|i| ItemSummary { status: status(i).map(lanti_state::ReadingStatus::as_str), last_read: last_read(i).map(lanti_library::time::format_utc), ..summary(i) }).collect();
         return print_json(&LibListDoc { schema: schema("lib-list"), project: project_doc(&p), count: items.len(), items: summaries });
     }
     let width = items.iter().map(|i| i.key.len()).max().unwrap_or(0);

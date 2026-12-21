@@ -219,6 +219,8 @@ pub struct State {
     /// selected and shown found without a pass over every shown row ([`targets`]).
     shown_at: Vec<u32>,
     pub sort: (Column, bool),
+    /// The ranges the date columns are filtered by, in the strip over the table.
+    pub ranges: Vec<columns::Range>,
     /// Collections folded in the sidebar, by path.
     pub folded: HashSet<String>,
     pub field: Option<FieldEdit>,
@@ -369,6 +371,7 @@ impl State {
             visible: Vec::new(),
             shown_at: Vec::new(),
             sort,
+            ranges: Vec::new(),
             folded: HashSet::new(),
             field: None,
             tag: None,
@@ -413,6 +416,7 @@ impl State {
         self.load = Load::Loading(path.clone());
         self.asked = Some(std::time::Instant::now());
         self.pick = Pick::All;
+        self.ranges.clear();
         self.field = None;
         self.tag = None;
         self.key_edit = None;
@@ -496,15 +500,17 @@ impl State {
         };
         let t0 = rune::time::now();
         let words = lanti_library::search::query_words(&self.search.text);
-        let filter = match &self.pick {
-            Pick::All => None,
-            Pick::Collection(c) => Some(Filter { collection: Some(c.clone()), ..Filter::default() }),
-            Pick::Tag(t) => Some(Filter { tags: vec![t.clone()], ..Filter::default() }),
-        };
+        let mut filter = Filter { dates: self.ranges.iter().filter_map(columns::Range::filter).collect(), ..Filter::default() };
+        match &self.pick {
+            Pick::All => {}
+            Pick::Collection(c) => filter.collection = Some(c.clone()),
+            Pick::Tag(t) => filter.tags.push(t.clone()),
+        }
+        let last_read = |it: &Item| self.remember.last_read(it);
         // Items Delete moved out of view stay out until their Undo's time is up: a set lookup per
         // row, none when nothing is (a linear search per row was 548 ms after Delete on 5,000).
         let gone = (!self.trash.is_empty()).then_some(&self.trash);
-        self.visible = d.sorted.iter().copied().filter(|&i| filter.as_ref().is_none_or(|f| f.matches(&d.lib.items[i])) && lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir))).collect();
+        self.visible = d.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], last_read) && lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir))).collect();
         self.shown_at.clear();
         self.shown_at.resize(d.rows.len(), u32::MAX);
         for (at, &i) in self.visible.iter().enumerate() {
@@ -525,9 +531,9 @@ impl State {
     }
 
     /// When a paper was last opened changed (or came in from the store): the list again if it's
-    /// sorted by it.
+    /// sorted or filtered by it.
     pub(super) fn reads_changed(&mut self) {
-        if self.sort.0 == Column::LastRead {
+        if self.sort.0 == Column::LastRead || self.ranges.iter().any(|r| r.column == Column::LastRead) {
             self.resort();
         }
     }

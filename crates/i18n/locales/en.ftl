@@ -5326,10 +5326,22 @@ library-col-archive-location = Location in archive
 library-fit-column = Fit column to contents
 # Library view: a column header's menu: the same for every column that shows.
 library-fit-columns = Fit all columns
+# Library view: a date column header's menu: shows only items from one date to another.
+library-filter-range = Filter by range…
+# Library view: takes such a filter away (a menu item, a small button's tooltip, a button where nothing matches).
+library-clear-filter = Clear filter
 # Library view: a column header's menu: opens the list of the less usual columns to show.
 library-more-columns = More columns
 # Library view: a column header's menu: puts the columns, their order and widths back as they first were.
 library-reset-columns = Reset columns
+# Library view: placeholder and name of the field for the first date of a range.
+library-range-from = From
+# Library view: the same for the last date.
+library-range-to = To
+# Library view: tooltip of both fields: how a date can be written.
+library-range-help = A year, a month or a day: 2026, 2026-12 or 2026-12-21
+# Library view: under “No matches” while a range filters the list.
+library-no-match-filter = No items here are in this range.
 # Library view: the reading status of a paper that has been read (not the command to read it), in its mark's tooltip before the action.
 library-read = Read
 # Library view: the same for a paper opened but not finished.

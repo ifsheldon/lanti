@@ -20,6 +20,7 @@
 //! `z`, not `zh`), and a word does not run from Chinese into the Latin beside it (`jiyubert`
 //! for 基于BERT).
 
+use crate::columns::{Column, DateRange};
 use crate::item::Item;
 use crate::key::{fold_search, push_han, surname_syllables};
 use crate::names::{Person, is_han};
@@ -33,30 +34,15 @@ pub struct Filter {
     pub tags: Vec<String>,
     /// Part of an author's or editor's name, without case or diacritics.
     pub author: Option<String>,
-    /// Years from..=to (either open).
-    pub years: Option<(Option<u32>, Option<u32>)>,
-}
-
-/// `2017`, `2015-2018`, `2015-` or `-2018`.
-pub fn parse_years(s: &str) -> Option<(Option<u32>, Option<u32>)> {
-    let num = |t: &str| -> Option<Option<u32>> {
-        let t = t.trim();
-        if t.is_empty() { Some(None) } else { t.parse().ok().map(Some) }
-    };
-    match s.split_once('-') {
-        Some((a, b)) => {
-            let r = (num(a)?, num(b)?);
-            (r != (None, None)).then_some(r)
-        }
-        None => {
-            let y = num(s)??;
-            Some((Some(y), Some(y)))
-        }
-    }
+    /// Date columns ([`Column::is_date`]) and the range each must be in: an item without that
+    /// date isn't in any.
+    pub dates: Vec<(Column, DateRange)>,
 }
 
 impl Filter {
-    pub fn matches(&self, item: &Item) -> bool {
+    /// `last_read`: when the item's paper was last opened (Unix seconds), asked for only by a
+    /// range over it.
+    pub fn matches(&self, item: &Item, last_read: impl Fn(&Item) -> Option<i64>) -> bool {
         if let Some(c) = &self.collection {
             // Each part wanted is the item's at that depth.
             let mut have = item.collection.iter();
@@ -78,13 +64,10 @@ impl Filter {
                 return false;
             }
         }
-        if let Some((from, to)) = self.years {
-            let Some(y) = item.bib.as_ref().and_then(super::bibtex::Entry::year).and_then(|y| y.parse::<u32>().ok()) else { return false };
-            if from.is_some_and(|f| y < f) || to.is_some_and(|t| y > t) {
-                return false;
-            }
-        }
-        true
+        self.dates.iter().all(|(column, range)| {
+            let read = if *column == Column::LastRead { last_read(item) } else { None };
+            column.date(item, read).is_some_and(|d| range.contains(d))
+        })
     }
 }
 

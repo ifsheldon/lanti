@@ -708,6 +708,7 @@ fn reveal(s: &mut App, dir: &Path, tx: &mut Tx) {
     if !st.visible.contains(&i) {
         st.pick = Pick::All;
         st.search = TextEdit::new("");
+        st.ranges.clear();
         st.refilter();
     }
     st.table.reset_selection();

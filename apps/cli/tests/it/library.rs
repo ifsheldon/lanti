@@ -190,6 +190,11 @@ fn list_filters_and_fields() {
     assert_eq!(list(&["--year", "2019-2020"]), ["muller2019uber", "zhang2020shendu"]);
     assert_eq!(list(&["--year", "-2018"]), ["vaswani2017attention"]);
     assert_eq!(list(&["--year", "2020"]), ["zhang2020shendu"]);
+    // By date: an item known only by its year is in any range that touches it.
+    assert_eq!(list(&["--date", "2017-06..2019-02"]), ["muller2019uber", "vaswani2017attention"]);
+    assert_eq!(list(&["--date", "..2018"]), ["vaswani2017attention"]);
+    assert_eq!(list(&["--added", "2026-12-20"]), ["vaswani2017attention"]);
+    assert_eq!(err_in(&p, &root, &["list", "--date", "soon"]).1, 2);
     // Found from a folder inside the project, as git finds a repository.
     assert_eq!(keys(&json_in(&p.join("refs/nlp"), &root, &["list"])).len(), 3);
     assert_eq!(keys(&json_in(p.parent().unwrap(), &root, &["list", "--project", p.to_str().unwrap()])).len(), 3);
