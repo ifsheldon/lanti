@@ -3,7 +3,13 @@
 @font-face { font-family: Inter; src: url(/fonts/Inter-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: Inter; src: url(/fonts/Inter-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
 
+/* The same files without the marks Chinese shares with English (dash, quotes, ellipsis): in Chinese
+   text those come from the Chinese font, full width and centred. */
+@font-face { font-family: "Inter zh"; src: url(/fonts/Inter-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF, U+2013, U+2192; }
+@font-face { font-family: "Inter zh"; src: url(/fonts/Inter-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF, U+2013, U+2192; }
+
 :root {
+  --latin: Inter;
   color-scheme: light dark;
   --paper: light-dark(#f6f4f1, #22201d); --surface: light-dark(#fbfaf7, #292724); --raised: light-dark(#fefefc, #32302c);
   --line: light-dark(#e1dfdb, #363431); --line-strong: light-dark(#ceccc7, #494642);
@@ -15,6 +21,7 @@
   --shadow: 0 0 0 1px light-dark(rgb(33 28 23 / .08), #363431), 0 18px 48px -12px light-dark(rgb(33 28 23 / .22), rgb(0 0 0 / .6));
   --wrap: min(1200px, 100vw - 2 * var(--gutter)); --gutter: 40px;
 }
+:root:lang(zh) { --latin: "Inter zh"; }
 /* The visitor's own pick (theme.js), over the system's. */
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -24,7 +31,7 @@
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body {
   background: var(--paper); color: var(--text);
-  font: 400 18px/1.6 Inter, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+  font: 400 18px/1.6 var(--latin), "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
   -webkit-font-smoothing: antialiased; overflow-x: clip;
 }
 img { display: block; max-width: 100%; height: auto; }
@@ -34,6 +41,8 @@ a { color: var(--accent-text); text-underline-offset: .2em; text-decoration-thic
 .wrap { width: var(--wrap); margin-inline: auto; }
 /* A phrase that a line never breaks inside. */
 .p { display: inline-block; }
+/* A sentence that starts its own line. */
+.s { display: block; }
 
 h1, h2 { color: var(--strong); font-weight: 600; letter-spacing: -.025em; text-wrap: balance; }
 :lang(zh) h1, :lang(zh) h2 { letter-spacing: -.01em; }
