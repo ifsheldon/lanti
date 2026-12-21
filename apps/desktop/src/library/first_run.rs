@@ -11,6 +11,7 @@
 
 use super::projects::Refused;
 use crate::app::App;
+use crate::privacy::{self, Pane};
 use crate::tokens;
 use reader_i18n::t;
 use rune::{Align, El, TextEdit, Tx, col, el, row, text, text_input};
@@ -189,7 +190,7 @@ pub fn screen(s: &App, k: &Kit, dark: bool) -> El {
     let change = Button::new(t::library_change()).variant(ButtonVariant::Neutral).on_press(change).build(k).key("first-run-change");
     let mut place = col().key("first-run-place").w_full().gap(8.0).child(label(t::library_location(), k)).child(row().w_full().gap(8.0).center_y().child(folder).child(change));
     place = match &f.error {
-        Some(e) => place.child(crate::chrome::inline_error("first-run-error", e.words.clone(), k)).children(e.settings.then(|| row().child(settings_button(k)))),
+        Some(e) => place.child(crate::chrome::inline_error("first-run-error", e.words.clone(), k)).children(e.settings.then(|| row().child(privacy::button(Pane::Files, "library-system-settings", k)))),
         None => place.child(about(&t::library_location_about(lanti_library::project::DEFAULT_REFS), k)),
     };
     let name = field(&f.name, NAME, t::library_your_name(), false, k).w_full().on_edit(|s: &mut App| &mut s.library.first.name).on_submit(complete);
@@ -213,11 +214,6 @@ pub fn screen(s: &App, k: &Kit, dark: bool) -> El {
         .child(recog)
         .child(row().w_full().child(el().grow(1.0)).child(go));
     col().key("library-first-run").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).scroll(rune::ScrollSpec::default()).child(col().w_full().px(24.0).py(48.0).items_center().child(body))
-}
-
-/// To System Settings, where a folder macOS keeps the app out of can be allowed.
-pub fn settings_button(k: &Kit) -> El {
-    Button::new(t::library_open_system_settings()).variant(ButtonVariant::Neutral).on_press(|_: &mut App, _tx: &mut Tx| super::platform::open_privacy_settings()).build(k).key("library-system-settings")
 }
 
 /// Try again: the project that couldn't be read, read again.

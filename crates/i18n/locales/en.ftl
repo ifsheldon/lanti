@@ -181,6 +181,8 @@ cant-open = Can’t open { $name }
 # Why a document couldn’t be opened, under “Can’t open”: the file is gone, unreadable for this user, a folder, empty, not a PDF, or damaged past repair; the error itself is behind Details.
 open-missing = The file isn’t there any more. It may have been moved, renamed or deleted.
 open-denied = You don’t have permission to read this file.
+# A PDF that couldn't be opened, on macOS: its privacy protection keeps the app away from the folder it is in. The button below opens System Settings (Apple's name for the app).
+open-denied-privacy = It’s in a folder this app isn’t allowed to use. Allow it in System Settings, then open the file again.
 open-folder = This is a folder, not a PDF.
 open-empty = The file is empty.
 open-not-pdf = This file isn’t a PDF.
@@ -5023,8 +5025,8 @@ library-couldnt-make = Couldn’t use this folder: { $why }
 library-refused = { $app } isn’t allowed to use this folder. Choose another one, or change its permissions.
 # The same on macOS, when its privacy protection refuses (a no to the system's question, or access taken away later). "System Settings" is the macOS app: use Apple's name for it in your language. The button below opens it.
 library-refused-privacy = { $app } isn’t allowed to use this folder. Choose another one, or allow it in System Settings.
-# Button beside that: opens the macOS app System Settings (Apple's name for it) where the folder can be allowed.
-library-open-system-settings = Open System Settings
+# Button beside what macOS refused (a folder, a file, the local network): opens the macOS app System Settings (Apple's name for it) where it can be allowed.
+privacy-open-settings = Open System Settings
 # First-run screen: label of the name field, which may be left empty.
 library-your-name = Your name (optional)
 # Settings ▸ General ▸ Library: label of the same field.

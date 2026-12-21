@@ -87,6 +87,7 @@ pub mod pwa;
 pub mod portable;
 #[cfg(feature = "printing")]
 pub mod print;
+pub mod privacy;
 #[cfg(not(feature = "printing"))]
 #[path = "off/print.rs"]
 pub mod print;
