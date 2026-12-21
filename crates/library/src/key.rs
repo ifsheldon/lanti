@@ -7,7 +7,7 @@
 
 use crate::bibtex::Entry;
 use crate::names::is_han;
-use pinyin::ToPinyin;
+use pinyin::{ToPinyin, ToPinyinMulti};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -174,6 +174,25 @@ fn han_pinyin(c: char) -> String {
 pub(crate) fn push_han(c: char, out: &mut String) -> bool {
     let Some(p) = c.to_pinyin() else { return false };
     out.extend(p.plain().chars().map(|c| if c == 'ü' { 'u' } else { c }));
+    true
+}
+
+/// Every reading of `c` ([`push_han`]'s form), the table's first one first, with `/` between two:
+/// `xing/hang/heng`. `false` when the table has none. The readings are read-only data in the
+/// program (about 300 KB): the system reads a page of it only once a character on it is looked up,
+/// so a library without Chinese never loads them.
+pub(crate) fn push_han_readings(c: char, out: &mut String) -> bool {
+    let Some(all) = c.to_pinyin_multi() else { return false };
+    for (n, p) in all.into_iter().enumerate() {
+        // Readings that differ only in tone are one here.
+        if all.into_iter().take(n).any(|q| q.plain() == p.plain()) {
+            continue;
+        }
+        if n > 0 {
+            out.push('/');
+        }
+        out.extend(p.plain().chars().map(|c| if c == 'ü' { 'u' } else { c }));
+    }
     true
 }
 

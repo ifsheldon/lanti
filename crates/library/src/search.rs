@@ -15,14 +15,14 @@
 //! Latin query matching most of the Chinese library would be worse than none. `v` stands for
 //! ü (`lv` finds 绿). A word that is in the text itself matches as it always has.
 //!
-//! One reading per character (the table's first): 行 is `xing`, so 银行 is not found by
-//! `yinhang`; a surname takes its surname reading (曾 `zeng`). Initials are first letters (张 is
+//! A character with several readings is found by any of them: 银行 by `yinhang` and by
+//! `yinxing`; a surname takes its surname reading alone (曾 `zeng`). Initials are first letters (张 is
 //! `z`, not `zh`), and a word does not run from Chinese into the Latin beside it (`jiyubert`
 //! for 基于BERT).
 
 use crate::columns::{Column, DateRange};
 use crate::item::Item;
-use crate::key::{fold_search, push_han, surname_syllables};
+use crate::key::{fold_search, push_han_readings, surname_syllables};
 use crate::names::{Person, is_han};
 
 /// `lib list`'s filters; every one given must hold.
@@ -78,8 +78,8 @@ pub struct Hay {
     /// Key, tags, title, venue fields and names, folded (`fold_search`), a line each.
     text: String,
     /// The Chinese characters among them as pinyin: a line per run of them (a person's name is
-    /// one run), syllables separated by a space (`shen du xue xi zong shu`). Empty, and nothing
-    /// on the heap, for an item without Chinese.
+    /// one run), syllables separated by a space, a character's several readings by a slash
+    /// (`yin xing/hang/heng`). Empty, and nothing on the heap, for an item without Chinese.
     pinyin: Box<str>,
 }
 
@@ -168,7 +168,7 @@ impl Runs {
         }
         for c in t.chars() {
             if is_han(c) {
-                self.syllable(|s| push_han(c, s));
+                self.syllable(|s| push_han_readings(c, s));
             } else {
                 self.open = false;
             }
@@ -188,7 +188,7 @@ impl Runs {
             });
         });
         for c in p.given.chars().filter(|&c| is_han(c)) {
-            self.syllable(|s| push_han(c, s));
+            self.syllable(|s| push_han_readings(c, s));
         }
         self.open = false;
     }
@@ -213,11 +213,10 @@ fn pinyin_matches(pinyin: &str, word: &str) -> bool {
         if q.len() == 2 && run.split(' ').count() == 2 && initials_from(run, q) {
             return true;
         }
-        // From each syllable of the run that starts with the word's first letter (both ways
-        // need it; checked first, most starts cost one comparison).
+        // From each syllable of the run.
         let mut from = run;
         loop {
-            if from.as_bytes().first().is_some_and(|&f| q.first().is_some_and(|&c| same_letter(f, c))) && (spells_from(from, q) || (q.len() >= 3 && initials_from(from, q))) {
+            if spells_from(from, q, q.len() >= 3) || (q.len() >= 3 && initials_from(from, q)) {
                 return true;
             }
             match from.split_once(' ') {
@@ -228,31 +227,23 @@ fn pinyin_matches(pinyin: &str, word: &str) -> bool {
     })
 }
 
-/// `q` is whole syllables from the start of `run`, the last perhaps cut short when `q` has
-/// three letters or more.
-fn spells_from(run: &str, mut q: &[u8]) -> bool {
-    // Two letters are whole syllables or nothing: `an` cut from `ang`, `sh` from every sh-
-    // syllable, would match most Chinese titles.
-    let cut_ok = q.len() >= 3;
-    for syl in run.split(' ').map(str::as_bytes) {
-        match q.split_at_checked(syl.len()) {
-            Some((head, rest)) if same_letters(syl, head) => {
-                if rest.is_empty() {
-                    return true;
-                }
-                q = rest;
-            }
-            _ => return cut_ok && syl.get(..q.len()).is_some_and(|s| same_letters(s, q)),
-        }
-    }
-    false
+/// `q` is whole syllables from the start of `run`, in any of each one's readings; the last perhaps
+/// cut short when `cut_ok`, for a word of three letters or more: `an` cut from `ang`, `sh` from
+/// every sh- syllable, would match most Chinese titles.
+fn spells_from(run: &str, q: &[u8], cut_ok: bool) -> bool {
+    let (syl, rest) = run.split_once(' ').unwrap_or((run, ""));
+    syl.split('/').map(str::as_bytes).any(|r| match q.split_at_checked(r.len()) {
+        // Most readings end here, at the first letter.
+        Some((head, left)) if same_letters(r, head) => left.is_empty() || (!rest.is_empty() && spells_from(rest, left, cut_ok)),
+        _ => cut_ok && r.get(..q.len()).is_some_and(|s| same_letters(s, q)),
+    })
 }
 
 /// `q` is the first letters of as many syllables from the start of `run`.
 fn initials_from(run: &str, q: &[u8]) -> bool {
     let mut n = 0;
     for (syl, &c) in run.split(' ').zip(q) {
-        if !syl.as_bytes().first().is_some_and(|&f| same_letter(f, c)) {
+        if !syl.split('/').any(|r| r.as_bytes().first().is_some_and(|&f| same_letter(f, c))) {
             return false;
         }
         n += 1;

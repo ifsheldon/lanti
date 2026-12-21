@@ -250,6 +250,9 @@ fn search_matches_every_word_without_case_or_accents() {
     assert_eq!(s(&["xuexi", "zongs"]), ["zhang2020shendu"]);
     assert_eq!(s(&["shenduxuexi"]), ["zhang2020shendu"]);
     assert_eq!(s(&["sdxx"]), ["zhang2020shendu"]);
+    // Any reading of a character that has several.
+    put(&p, "refs/yh", &[("ref.bib", &bib("yh", "  title = {银行},\n"))]);
+    assert_eq!((s(&["yinhang"]), s(&["yinxing"])), (vec!["yh".to_string()], vec!["yh".to_string()]));
     assert!(s(&["uexi"]).is_empty());
     assert!(s(&["sd"]).is_empty());
     assert_eq!(s(&["attention"]), ["vaswani2017attention"]);
