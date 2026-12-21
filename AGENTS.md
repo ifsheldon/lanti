@@ -1,8 +1,12 @@
 # Agent rules
 
-This repository is a reference manager built on a fork of a native PDF reader. The reader's
-workspace (`reader-*` crates, the desktop app, the CLI) is upstream's; the reference library is
-ours and is being added on top.
+This repository is a reference manager built on top of a native PDF reader. The reader's workspace
+(`reader-*` crates, the desktop app, the CLI) is upstream's and is merged in regularly; the
+reference library (`crates/library`, `crates/library-pdf`, `crates/ref-formats`, `crates/state`,
+the `library` folders in both apps) and the website (`site/`) are ours.
+
+It ships the desktop app and the CLI for macOS, Linux and Windows, and the app in a browser to try.
+There are no phone apps here. `crates/mobile-view` stays because a phone's browser shows it.
 
 The documents live in `docs/`, written in Chinese but for `interaction.md`:
 
@@ -17,7 +21,8 @@ The documents live in `docs/`, written in Chinese but for `interaction.md`:
   Rust for the library.
 
 When something is decided, write it into `specs.md`. When something is deliberately left for
-later, add a line to `plan.md`'s deferred section and remove it when it's done.
+later, add a line to `plan.md`'s deferred section and remove it when it's done. Bugs people report
+and the work a release waits for are GitHub issues. Each thing is written down in one place.
 
 ## Rules
 
@@ -65,7 +70,7 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
   runs by default.
 - Network in tests goes through the library's interfaces and a fake that reads canned replies
   from a local folder.
-- `tear/` holds upstream's own suites and needs a tool from a private repository: leave it alone.
+- `fuzz/` is upstream's: leave it alone. `crates/core`'s tests read `fuzz/regressions`.
 
 ## Benchmarks
 
@@ -77,6 +82,13 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
 - `darkline` only mirrors upstream's `dev`. Our work is on `lanti`. Upstream's `dev` is merged into `lanti`
   about once a week, and before starting a large feature.
 - Commits are focused: one change each, with a summary line that says what it does.
+- `scripts/left-out.txt` lists what upstream has and we leave out: the phone apps, its own test
+  suite, its website, its plans. When a merge stops on one of those files as "deleted by us",
+  `git rm` it. After a merge run `scripts/guardrails.sh`: it warns of those that came in without a
+  conflict. Look before removing; nothing removes them by itself.
+- A merge keeps ours in: the names and versions below, `docs/releases/` (upstream's notes stay out:
+  the app would show them as its own), and the workflows. Every new CLI command of upstream's is
+  either offered or left out in `offered.rs`.
 
 ## Naming
 
