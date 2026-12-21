@@ -3768,3 +3768,6 @@ library-choose-fields = اختيار الحقول
 library-hide-field = إخفاء “{ $name }”
 library-more-fields = حقول أخرى
 library-reset-fields = إعادة تعيين الحقول
+library-edit = تحرير
+library-edit-pdf = تحرير ملف PDF
+library-edit-note = تُحفظ التغييرات في نسخة. ويبقى ملف PDF الأصلي كما هو.

@@ -5372,3 +5372,9 @@ library-hide-field = Hide “{ $name }”
 library-more-fields = More fields
 # Library view: the details pane's menu of the fields it shows: back to the ones it showed at first.
 library-reset-fields = Reset fields
+# The toolbar of a paper from the library: the button that brings out the tools that change the PDF itself. One short verb.
+library-edit = Edit
+# Tooltip of that button, and its command's name: shows or hides the tools that change the PDF itself (its text, pages, stamps), in a row of their own.
+library-edit-pdf = Edit the PDF
+# In the row of tools that change a paper's PDF: where the changes go. The library never changes the PDF it keeps.
+library-edit-note = Changes are saved as a copy. The original PDF stays as it is.

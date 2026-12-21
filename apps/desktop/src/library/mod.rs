@@ -77,6 +77,7 @@ mod columns;
 mod complete;
 mod detail;
 mod detail_fields;
+pub mod edit_mode;
 mod drop_layer;
 mod export;
 mod fields;

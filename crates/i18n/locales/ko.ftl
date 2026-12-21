@@ -3175,3 +3175,6 @@ library-choose-fields = 표시할 필드 선택
 library-hide-field = “{ $name }” 숨기기
 library-more-fields = 필드 더 보기
 library-reset-fields = 필드 재설정
+library-edit = 편집
+library-edit-pdf = PDF 편집
+library-edit-note = 변경 내용은 사본으로 저장되며 원본 PDF는 그대로 유지됩니다.

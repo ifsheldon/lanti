@@ -3529,3 +3529,6 @@ library-choose-fields = Choisir les champs
 library-hide-field = Masquer « { $name } »
 library-more-fields = Plus de champs
 library-reset-fields = Réinitialiser les champs
+library-edit = Modifier
+library-edit-pdf = Modifier le PDF
+library-edit-note = Les modifications sont enregistrées dans une copie. Le PDF d’origine reste intact.

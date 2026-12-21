@@ -174,7 +174,7 @@ fn resize(s: &App, window: (f32, f32), sidebar: bool, notes: bool) -> Option<El>
     if (canvas[0] - s.canvas[0]).abs() <= 0.5 && (canvas[1] - s.canvas[1]).abs() <= 0.5 {
         return None;
     }
-    if canvas[0] <= 0.0 || canvas[1] <= 0.0 || s.edit.cr.on || crate::scan::shown(s) || crate::ocr::web_prompt(s).is_some() {
+    if canvas[0] <= 0.0 || canvas[1] <= 0.0 || s.edit.cr.on || crate::scan::shown(s) || crate::library::edit_mode::shown(s) || crate::ocr::web_prompt(s).is_some() {
         return None;
     }
     Some(el().key("canvas-resize").absolute(0.0, 0.0).size(0.0, 0.0).on_mount(move |s: &mut App, _: &mut Tx| {
@@ -814,6 +814,10 @@ fn open_page_menu(s: &mut App, at: crate::own_menu::At, edit_at: Option<(usize, 
             rows = rows.group();
             for id in group {
                 let Some(c) = crate::commands::by_id(id).filter(|c| c.is_enabled(s)) else { continue };
+                // A paper's changes to the PDF itself are under Edit.
+                if matches!(*id, "redact" | "edit-text") && crate::library::edit_mode::reading(s) {
+                    continue;
+                }
                 let icon = match *id {
                     "copy" => Some(&ic::OUTLINE_COPY),
                     "copy-as-markdown" => Some(&ic::CODE),
@@ -845,7 +849,7 @@ fn open_page_menu(s: &mut App, at: crate::own_menu::At, edit_at: Option<(usize, 
                 .item(Item::new("save-image", t::image_save()).icon(&ic::DOWNLOAD));
         }
         // Changing the page's own text, from where people look for it: on the text itself.
-        let editable = edit_at.is_some() && crate::commands::by_id("edit-text").is_some_and(|c| c.is_enabled(s));
+        let editable = edit_at.is_some() && !crate::library::edit_mode::reading(s) && crate::commands::by_id("edit-text").is_some_and(|c| c.is_enabled(s));
         rows = rows
             .group()
             .item_if(editable, Item::new("edit-text-here", t::markup_edit_text()).icon(&crate::edit::text_edit::ICON).shortcut_of("edit-text"))
@@ -1641,6 +1645,7 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
         .children(s.tab().is_some_and(|t| t.error.is_none()).then(|| toolbar(s, k)))
         .children(crate::edit::crop::row_el(s, k))
         .children(crate::scan::row_el(s, k))
+        .children(crate::library::edit_mode::row_el(s, k))
         // The pages: F6's `main` region, which the keyboard can land on (a click doesn't focus
         // it), the page's keys working with it focused (keymap.rs). Its ring is the frame's, over
         // the pages (an element's own ring is under its children, which the pages cover), and

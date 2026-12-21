@@ -3631,3 +3631,6 @@ library-choose-fields = Выбрать поля
 library-hide-field = Скрыть «{ $name }»
 library-more-fields = Другие поля
 library-reset-fields = Сбросить поля
+library-edit = Правка
+library-edit-pdf = Править PDF
+library-edit-note = Изменения сохраняются в копии. Исходный PDF не меняется.

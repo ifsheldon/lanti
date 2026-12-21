@@ -3169,3 +3169,6 @@ library-choose-fields = Pilih kolom data
 library-hide-field = Sembunyikan “{ $name }”
 library-more-fields = Kolom data lainnya
 library-reset-fields = Atur ulang kolom data
+library-edit = Edit
+library-edit-pdf = Edit PDF
+library-edit-note = Perubahan disimpan sebagai salinan. PDF asli tidak berubah.

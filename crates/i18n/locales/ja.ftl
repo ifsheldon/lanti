@@ -3184,3 +3184,6 @@ library-choose-fields = 表示する項目を選ぶ
 library-hide-field = 「{ $name }」を隠す
 library-more-fields = その他の項目
 library-reset-fields = 項目をリセット
+library-edit = 編集
+library-edit-pdf = PDF を編集
+library-edit-note = 変更はコピーに保存され、元の PDF は変わりません。

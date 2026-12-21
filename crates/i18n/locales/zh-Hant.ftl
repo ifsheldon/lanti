@@ -3173,3 +3173,6 @@ library-choose-fields = 選擇顯示的欄位
 library-hide-field = 隱藏「{ $name }」
 library-more-fields = 更多欄位
 library-reset-fields = 重置欄位
+library-edit = 編輯
+library-edit-pdf = 編輯 PDF
+library-edit-note = 更動會存成副本，原 PDF 不變。

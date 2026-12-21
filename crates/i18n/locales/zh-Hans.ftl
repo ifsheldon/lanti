@@ -3157,3 +3157,6 @@ library-choose-fields = 选择显示的字段
 library-hide-field = 隐藏“{ $name }”
 library-more-fields = 更多字段
 library-reset-fields = 恢复默认字段
+library-edit = 编辑
+library-edit-pdf = 编辑 PDF
+library-edit-note = 改动会存为副本，原 PDF 不变。

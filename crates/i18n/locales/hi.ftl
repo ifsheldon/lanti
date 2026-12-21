@@ -3405,3 +3405,6 @@ library-choose-fields = फ़ील्ड चुनें
 library-hide-field = “{ $name }” छिपाएँ
 library-more-fields = और फ़ील्ड
 library-reset-fields = फ़ील्ड रीसेट करें
+library-edit = संपादित करें
+library-edit-pdf = PDF संपादित करें
+library-edit-note = बदलाव एक कॉपी में सहेजे जाते हैं। मूल PDF वैसी ही रहती है।

@@ -66,6 +66,8 @@ pub struct Mode {
     /// The list's comment being edited, and the name it's filtered by.
     pub editing: Option<String>,
     pub filter: Option<String>,
+    /// The tools that change the PDF are out (`edit_mode`).
+    pub tools: bool,
 }
 
 /// One change this tab made to the file: the annotation as it was and as it became, and the
@@ -102,7 +104,7 @@ pub fn mode(s: &App, i: usize) -> Option<&Mode> {
     tab.edit.library.as_ref().filter(|m| m.path == tab.path)
 }
 
-fn mode_mut(s: &mut App, i: usize) -> Option<&mut Mode> {
+pub(super) fn mode_mut(s: &mut App, i: usize) -> Option<&mut Mode> {
     let tab = s.tabs.get_mut(i)?;
     tab.edit.library.as_mut().filter(|m| m.path == tab.path)
 }
@@ -144,6 +146,7 @@ pub fn opened(s: &mut App, id: u64) {
         own: None,
         editing: None,
         filter: None,
+        tools: false,
     });
     watch(s, &dir, &tab_path(s, i));
     reload(s, i, true);
@@ -921,6 +924,7 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
 /// Once a frame: tabs that left library mode (saved as a copy) or lost their layer (the editor
 /// opened again) are put right, and files that changed are read again.
 pub fn poll(s: &mut App) -> bool {
+    super::edit_mode::poll(s);
     let mut changed = false;
     let mut dirs: Vec<PathBuf> = Vec::new();
     for i in 0..s.tabs.len() {

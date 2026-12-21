@@ -12,6 +12,7 @@ use reader_i18n::t;
 use crate::app::App;
 use crate::edit::markup::{self, Tool};
 use crate::commands::{self, Command};
+use crate::library::edit_mode;
 use crate::plugins::{self, Hook};
 use rune::{Drag, El, Icon, Live, Phase, PointerPress, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Placement};
@@ -84,7 +85,7 @@ fn items(s: &App) -> Vec<&'static Command> {
 /// 28 pt button, 2 apart; a labelled one its words in its type, its padding and icon): what fits
 /// is worked out from these without reading the layout back. The group sits in the middle, so it
 /// has what's left of twice the wider end.
-fn tool_w(k: &Kit, e: &Command, labels: bool) -> f32 {
+pub(crate) fn tool_w(k: &Kit, e: &Command, labels: bool) -> f32 {
     // Highlight, Draw, Sign and Stamp have a 28 pt ▾, their words 4 from it rather than 14
     // (`tool_button`).
     let arrow = if matches!(e.tool, Some(("highlight" | "draw" | "sign" | "stamps", _))) { if labels { 18.0 } else { 28.0 } } else { 0.0 };
@@ -93,7 +94,7 @@ fn tool_w(k: &Kit, e: &Command, labels: bool) -> f32 {
 
 /// A large ghost button's width with these words (rune-kit's `Button`): the words in the
 /// interface's type, its padding, and its icon and the gap after it.
-fn button_w(k: &Kit, words: &str, icon: bool) -> f32 {
+pub(crate) fn button_w(k: &Kit, words: &str, icon: bool) -> f32 {
     let m = k.metrics.button.unwrap_or_else(|| rune_kit::ButtonMetrics::kit(k)).get(ControlSize::Large);
     let words = rune::text::measure(words, &[], k.ty.ui.features(crate::chrome::TNUM), None).0.ceil();
     words + 2.0 * m.padding_x + if icon { m.icon + 6.0 } else { 0.0 }
@@ -155,7 +156,7 @@ fn fit(s: &App, k: &Kit, tools: &[&'static Command]) -> (bool, usize) {
     if s.canvas[0] <= 0.0 {
         return (!s.hide_labels, tools.len());
     }
-    let room = |labels: bool| s.canvas[0] - 2.0 * end_w(s, k, labels) - 16.0;
+    let room = |labels: bool| s.canvas[0] - 2.0 * end_w(s, k, labels) - 16.0 - edit_mode::button_w(s, k, labels);
     let all = |labels: bool| tools.iter().map(|e| tool_w(k, e, labels)).sum::<f32>();
     if !s.hide_labels {
         if all(true) <= room(true) {
@@ -181,7 +182,7 @@ fn fit(s: &App, k: &Kit, tools: &[&'static Command]) -> (bool, usize) {
 /// Whether the toolbar's buttons show their words now: Reading mode's follows the group's,
 /// in reading mode too (where the group isn't shown), so it keeps its width as it toggles.
 pub fn labels(s: &App, k: &Kit) -> bool {
-    fit(s, k, &items(s)).0
+    fit(s, k, &edit_mode::group(s, items(s))).0
 }
 
 /// What the toolbar's tool runs: the command, but Highlight makes the mark its ▾ picked.
@@ -191,11 +192,17 @@ fn run(s: &mut App, e: &'static Command, tx: &mut Tx) {
             crate::reading::leave(s);
             markup::command(s, s.edit.mk.mark)
         }
+        // A paper's Draw is the pen: shapes are the PDF's, under Edit.
+        "draw" if edit_mode::reading(s) => {
+            crate::reading::leave(s);
+            s.edit.mk.pen = Tool::Ink;
+            markup::command(s, Tool::Ink)
+        }
         _ => e.run(s, tx),
     }
 }
 
-fn tool_button(s: &App, k: &Kit, e: &'static Command, labels: bool) -> El {
+pub(crate) fn tool_button(s: &App, k: &Kit, e: &'static Command, labels: bool) -> El {
     let Some((id, glyph)) = e.tool else { return el() };
     let on = markup::pressed(s, id);
     let keys = crate::keymap::label(id);
@@ -235,7 +242,7 @@ fn tool_button(s: &App, k: &Kit, e: &'static Command, labels: bool) -> El {
 
 /// A labelled dropdown tool that is on: its pressed capsule spans the tool and its ▾ together.
 pub(crate) fn joined_pill(s: &App, k: &Kit, id: &str) -> bool {
-    matches!(id, "sign" | "stamps" | "highlight" | "draw") && markup::pressed(s, id) && labels(s, k)
+    matches!(id, "sign" | "stamps" | "highlight" | "draw") && markup::pressed(s, id) && edit_mode::labels(s, k, id).unwrap_or_else(|| labels(s, k))
 }
 
 /// A button in a joined pill paints no surface of its own: the row's capsule is the only fill,
@@ -268,7 +275,9 @@ fn options(s: &App, k: &Kit, id: &'static str, joined: bool) -> Menu {
     }
     let mk = &s.edit.mk;
     let draw = id == "draw";
-    let kinds: Vec<(Tool, &'static str)> = if draw {
+    let kinds: Vec<(Tool, &'static str)> = if draw && edit_mode::reading(s) {
+        vec![(Tool::Ink, t::pen())]
+    } else if draw {
         vec![(Tool::Ink, t::pen()), (Tool::Rect, t::markup_rectangle()), (Tool::Arrow, t::markup_arrow())]
     } else {
         vec![(Tool::Highlight, t::markup_highlight()), (Tool::Underline, t::markup_underline()), (Tool::StrikeOut, t::markup_strike_through())]
@@ -332,8 +341,9 @@ pub fn group(s: &App, k: &Kit) -> (El, Vec<&'static Command>) {
         let r = row().key("tool-group").padding(2.0).radius(9.0).border(1.0, k.c.border_strong).child(edit_row(s, k));
         return (r, Vec::new());
     }
+    let tools = edit_mode::group(s, tools);
     let (labels, n) = fit(s, k, &tools);
-    let g = row().key("tool-group").gap(2.0).center_y().children(tools[..n].iter().map(|e| tool_button(s, k, e, labels)));
+    let g = row().key("tool-group").gap(2.0).center_y().children(tools[..n].iter().map(|e| tool_button(s, k, e, labels))).children(edit_mode::button(s, k, labels));
     (g, tools[n..].to_vec())
 }
 
@@ -404,7 +414,8 @@ pub fn more(s: &App, k: &Kit, rest: &[&'static Command]) -> Menu {
     }
     // The inserts under where they go, and the page dialogs (`page_commands`: Extract, which acts
     // on selected pages, is the strip's).
-    if s.tab().is_some_and(|t| t.doc.is_some()) {
+    let changes = !edit_mode::reading(s);
+    if changes && s.tab().is_some_and(|t| t.doc.is_some()) {
         use crate::edit::page_commands::{self, Scope};
         let close = |s: &mut App| s.custom.menu = None;
         m = page_commands::add_to(m.group_label(t::insert_after_page(page_commands::insert_gap(s))), s, |c| c.scope == Scope::Gap, None, close).separator();
@@ -412,6 +423,10 @@ pub fn more(s: &App, k: &Kit, rest: &[&'static Command]) -> Menu {
     }
     let groups: [(&str, &[&str]); 2] = [(t::more_add(), &["image"]), (t::more_document(), &["reduce", "encrypt", "flatten-forms-and-markup", "print"])];
     for (title, ids) in groups {
+        let ids = if changes { ids } else { ids.strip_prefix(&["reduce", "encrypt", "flatten-forms-and-markup"]).unwrap_or(&[]) };
+        if ids.is_empty() {
+            continue;
+        }
         m = m.group_label(title);
         for e in ids.iter().filter_map(|id| crate::commands::by_id(id)) {
             m = m.item(item(e));

@@ -3364,3 +3364,6 @@ library-choose-fields = Alanları seç
 library-hide-field = “{ $name }” alanını gizle
 library-more-fields = Diğer alanlar
 library-reset-fields = Alanları sıfırla
+library-edit = Düzenle
+library-edit-pdf = PDF’yi düzenle
+library-edit-note = Değişiklikler bir kopyaya kaydedilir. Özgün PDF değişmez.
