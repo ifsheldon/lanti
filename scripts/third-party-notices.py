@@ -32,6 +32,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CARGO = os.environ.get("CARGO", "cargo")
+# CI asks cargo for colours even in a pipe: their codes around "(*)" would end up in a licence.
+os.environ["CARGO_TERM_COLOR"] = "never"
 CARGO_HOME = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
 
 # The apps' crates' names, which carry the product's: read, never written here.
