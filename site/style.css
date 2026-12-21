@@ -1,5 +1,5 @@
 /* The home page and its two small pages. Colours are the app's own (docs/lanti/design.md):
-   paper and ink, with the accent's blue as the ink. */
+   paper and ink, with a sky blue band at the top and the end from the accent's family. */
 @font-face { font-family: Inter; src: url(/fonts/Inter-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: Inter; src: url(/fonts/Inter-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
 
@@ -14,9 +14,11 @@
   --paper: light-dark(#f6f4f1, #22201d); --surface: light-dark(#fbfaf7, #292724); --raised: light-dark(#fefefc, #32302c);
   --line: light-dark(#e1dfdb, #363431); --line-strong: light-dark(#ceccc7, #494642);
   --strong: light-dark(#211c17, #ebe7e0); --text: light-dark(#46423d, #c7c4bd); --muted: light-dark(#67625e, #a7a49e);
-  --accent: light-dark(#3d57a9, #6a86dc); --accent-text: light-dark(#344da2, #a5bcf9);
-  --ink: light-dark(#26376f, #1e2b57); --ink-2: light-dark(#31458a, #2a3b74);
-  --ink-text: light-dark(#f6f4f1, #ebe7e0); --ink-muted: light-dark(#c3cbe6, #b4bfe2);
+  --accent: light-dark(#3a5fd0, #7b9af0); --accent-text: light-dark(#2f52bd, #a5bcf9);
+  --band: light-dark(#cfdefa, #4364c8); --band-text: light-dark(#1b2a5c, #fff); --band-muted: light-dark(#435384, #e9efff);
+  --button: light-dark(#3a5fd0, #dbe6fd); --button-text: light-dark(#fff, #1b2a5c);
+  --bubble: light-dark(#3a5fd0, #4364c8); --bubble-text: #fff;
+  --folder: light-dark(#86a8f0, #5f80dc); --folder-front: light-dark(#a9c3f8, #94b1f5); --folder-text: #1b2a5c; --folder-muted: light-dark(#35467c, #26376f);
   --bar: light-dark(#c2beb6, #5b5751);
   --shadow: 0 0 0 1px light-dark(rgb(33 28 23 / .08), #363431), 0 18px 48px -12px light-dark(rgb(33 28 23 / .22), rgb(0 0 0 / .6));
   --wrap: min(1200px, 100vw - 2 * var(--gutter)); --gutter: 40px;
@@ -37,7 +39,7 @@ body {
 img { display: block; max-width: 100%; height: auto; }
 a { color: var(--accent-text); text-underline-offset: .2em; text-decoration-thickness: 1px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-.ink :focus-visible { outline-color: var(--ink-text); }
+.band :focus-visible { outline-color: var(--band-text); }
 .wrap { width: var(--wrap); margin-inline: auto; }
 /* A phrase that a line never breaks inside. */
 .p { display: inline-block; }
@@ -49,18 +51,18 @@ h1, h2 { color: var(--strong); font-weight: 600; letter-spacing: -.025em; text-w
 h2 { font-size: clamp(34px, 4.6vw, 60px); line-height: 1.16; }
 .line { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.6; color: var(--muted); text-wrap: pretty; }
 
-.ink { background: var(--ink); color: var(--ink-text); }
-.ink h1, .ink h2 { color: inherit; }
-.ink .line { color: var(--ink-muted); }
+.band { background: var(--band); color: var(--band-text); }
+.band h1, .band h2 { color: inherit; }
+.band .line { color: var(--band-muted); }
 
 nav { display: flex; align-items: center; gap: 32px; height: 76px; font-size: 16px; }
 nav a { color: inherit; text-decoration: none; white-space: nowrap; }
 nav a:hover { text-decoration: underline; }
 nav .name { font-size: 22px; font-weight: 600; margin-right: auto; }
-.ink nav a:not(.name) { color: var(--ink-muted); }
+.band nav a:not(.name) { color: var(--band-muted); }
 .theme { display: grid; place-items: center; width: 36px; height: 36px; margin: 0 -8px 0 -12px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
 .theme[hidden] { display: none; }
-.ink .theme { color: var(--ink-muted); }
+.band .theme { color: var(--band-muted); }
 .theme:hover { background: rgb(127 127 127 / .18); }
 .theme svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .theme .sun, .theme.to-light .moon { display: none; }
@@ -68,17 +70,17 @@ nav .name { font-size: 22px; font-weight: 600; margin-right: auto; }
 
 .button {
   display: inline-flex; align-items: center; height: 52px; padding: 0 28px; border-radius: 10px;
-  background: var(--ink-text); color: #26376f; font-size: 18px; font-weight: 600; text-decoration: none; white-space: nowrap;
+  background: var(--button); color: var(--button-text); font-size: 18px; font-weight: 600; text-decoration: none; white-space: nowrap;
   transition: transform .15s ease-out;
 }
-.button:hover { background: #fff; }
+.button:hover { filter: brightness(1.06); }
 .button:active { transform: scale(.98); }
 
 .shot { border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
 .shot img { width: 100%; }
 
-/* 1. The ink runs behind the upper part of the picture; the rest of it lies on the paper. */
-.hero { background: linear-gradient(var(--ink) 0 calc(100% - 260px), var(--paper) calc(100% - 260px)); }
+/* 1. The band runs behind the upper part of the picture; the rest of it lies on the paper. */
+.hero { background: linear-gradient(var(--band) 0 calc(100% - 260px), var(--paper) calc(100% - 260px)); }
 .hero-text { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: end; padding: 72px 0 64px; }
 h1 { font-size: clamp(38px, 6.6vw, 88px); line-height: 1.16; }
 :lang(en) h1 { font-size: clamp(34px, 5vw, 68px); line-height: 1.1; }
@@ -110,7 +112,7 @@ section.part { padding: 140px 0; }
 .agent .line { margin-top: 20px; }
 .chat { margin-top: 48px; display: grid; gap: 14px; font-size: 17px; line-height: 1.55; list-style: none; padding: 0; }
 .chat li { max-width: 88%; }
-.chat .you { justify-self: end; background: var(--ink); color: var(--ink-text); padding: 10px 16px; border-radius: 16px 16px 4px 16px; }
+.chat .you { justify-self: end; background: var(--bubble); color: var(--bubble-text); padding: 10px 16px; border-radius: 16px 16px 4px 16px; }
 .chat .it { color: var(--strong); padding: 4px 0 10px; }
 .stack { position: relative; }
 .stack picture + picture img { position: absolute; inset: 0; height: 100%; }
@@ -147,13 +149,13 @@ section.part { padding: 140px 0; }
 .own { display: grid; grid-template-columns: 7fr 5fr; gap: 72px; align-items: center; }
 .own .line { margin-top: 20px; }
 .folder { position: relative; height: 440px; max-width: 620px; width: 100%; }
-.folder::before { content: ""; position: absolute; inset: 120px 0 0; background: var(--ink); border-radius: 0 18px 18px 18px; }
-.folder::after { content: ""; position: absolute; left: 0; top: 92px; width: 34%; height: 40px; background: var(--ink); border-radius: 14px 14px 0 0; }
+.folder::before { content: ""; position: absolute; inset: 120px 0 0; background: var(--folder); border-radius: 0 18px 18px 18px; }
+.folder::after { content: ""; position: absolute; left: 0; top: 92px; width: 34%; height: 40px; background: var(--folder); border-radius: 14px 14px 0 0; }
 .folder img { position: absolute; z-index: 1; width: 25%; border-radius: 4px; box-shadow: 0 0 0 1px var(--line), 0 6px 18px -4px rgb(33 28 23 / .3); transition: translate .25s ease-out; }
 .folder img:hover { translate: 0 -14px; }
-.folder .front { position: absolute; z-index: 2; inset: 232px 0 0; border-radius: 14px 14px 18px 18px; background: var(--ink-2); color: var(--ink-text); padding: 26px 30px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.4; }
+.folder .front { position: absolute; z-index: 2; inset: 232px 0 0; border-radius: 14px 14px 18px 18px; background: var(--folder-front); color: var(--folder-text); padding: 26px 30px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.4; }
 .folder .front b { font-size: 26px; font-weight: 600; }
-.folder .front span { color: var(--ink-muted); font-size: 16px; }
+.folder .front span { color: var(--folder-muted); font-size: 16px; }
 
 /* 7. */
 .end { padding: 170px 0 150px; }
@@ -181,7 +183,7 @@ section.part { padding: 140px 0; }
   nav { gap: 16px; height: 64px; font-size: 15px; }
   .theme { margin-left: -8px; }
   .hero-text { padding: 44px 0 44px; }
-  .hero { background: linear-gradient(var(--ink) 0 calc(100% - 180px), var(--paper) calc(100% - 180px)); }
+  .hero { background: linear-gradient(var(--band) 0 calc(100% - 180px), var(--paper) calc(100% - 180px)); }
   /* A whole window is too small to read here: show the part that matters, larger. */
   .hero .shot img, .drop .shot img { aspect-ratio: 4 / 4.6; object-fit: cover; object-position: 0 0; }
   .drop .shot .after img { object-position: 100% 0; }
