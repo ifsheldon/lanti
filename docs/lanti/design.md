@@ -103,7 +103,8 @@
 
 ## 4. 字
 
-- **字体。** 界面用 Inter，等宽用 IBM Plex Mono，这两种是界面框架自带的。中文用系统的黑体：macOS 是苹方，Windows 是微软雅黑，Linux 是思源黑体（Noto Sans CJK SC）。
+- **字体。** 界面用 Inter，等宽用 IBM Plex Mono，这两种随应用带着，都是 OFL 1.1 许可证。中文用系统的黑体：macOS 是苹方，Windows 是微软雅黑，Linux 是思源黑体（Noto Sans CJK SC）。
+  - Plex Mono 只带 400 和 500 两个字重（一共 0.3 MB）。不用系统的等宽字体，三个桌面系统上看起来才一样。
   - macOS 上，界面是中文时才点名用苹方（简体 PingFang SC，繁体 PingFang TC），用的是系统字体资源里的那一份。没有这一份的电脑，退回冬青黑体（Hiragino Sans GB）。
     - 理由：界面框架画不了系统自带的那份新苹方，会自己换成冬青黑体，它的粗体比 Inter 的 600 重得多，“兰”这样的字很显眼。
     - 只映射用到的三个字重，不把 78 MB 的文件读进内存。

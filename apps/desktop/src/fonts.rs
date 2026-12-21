@@ -1,4 +1,7 @@
-//! The interface's font families, and PingFang for Chinese ones on a Mac.
+//! The interface's font families: Inter and IBM Plex Mono, and PingFang for Chinese ones on a Mac.
+//!
+//! Inter comes with Rune. Rune's own monospace is the system's, a different one on each platform,
+//! so Plex Mono is registered here from the copy the theme has.
 //!
 //! Rune draws Han text in a font it falls back to, and on Apple systems it never picks PingFang:
 //! the copy the system's own text uses has outlines it can't read (`hvgl`). It took Hiragino
@@ -13,10 +16,17 @@ use reader_i18n::Language;
 use rune::Tx;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Sans and mono, as `AppSpec::families` takes them (the first is Rune's default). The mono
-/// slot's Han text follows the sans one's.
+const MONO: &str = "IBM Plex Mono";
+
+/// Plex Mono at 400 and 500, 153 KB each; bolder text takes the 500. Constants, so that the
+/// theme's Inter, which Rune already has, isn't built in a second time.
+#[cfg(not(target_arch = "wasm32"))]
+const PLEX: [&[u8]; 2] = [rune_theme_opencode::FONTS[1], rune_theme_opencode::FONTS[2]];
+
+/// Sans and mono, as `AppSpec::families` takes them. The mono slot's Han text follows the sans
+/// one's.
 const FAMILIES: [(&str, &str); 4] =
-    [("Inter", "ui-monospace"), ("Inter, PingFang SC", "ui-monospace"), ("Inter, PingFang TC", "ui-monospace"), ("Inter, Hiragino Sans", "ui-monospace")];
+    [("Inter", MONO), ("Inter, PingFang SC", MONO), ("Inter, PingFang TC", MONO), ("Inter, Hiragino Sans", MONO)];
 
 /// The families the window has now, by their place in `FAMILIES`.
 static IN_USE: AtomicUsize = AtomicUsize::new(0);
@@ -37,8 +47,13 @@ fn wanted() -> usize {
     0
 }
 
-/// The families to open the window with.
+/// The families to open the window with, registered.
 pub fn families() -> (&'static str, &'static str) {
+    // The browser's build has it from Rune.
+    #[cfg(not(target_arch = "wasm32"))]
+    for face in PLEX {
+        rune::text::add_static_font(face);
+    }
     let i = wanted();
     IN_USE.store(i, Ordering::Relaxed);
     FAMILIES[i]
