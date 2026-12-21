@@ -1253,7 +1253,7 @@ mod tests {
 
         // Thumbnails sidebar carries a rune-kit scroll bar (visible under Always mode).
         rt.set_system_scroll_bars(rune::ScrollBars::Always);
-        rt.update(|s, _| s.sidebar = true);
+        rt.update(|s, _| (s.sidebar, s.edit.panel) = (true, crate::edit::Panel::Pages));
         step(&mut rt);
         step(&mut rt);
         assert!(rt.presented("thumbs").is_some(), "thumbnails viewport mounts");

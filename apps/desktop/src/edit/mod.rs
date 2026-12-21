@@ -105,8 +105,9 @@ impl TabEdit {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Panel {
-    #[default]
     Pages,
+    /// The default: a paper is found by its sections (Pages stands in for a document without one).
+    #[default]
     Outline,
     /// A comparison's changes (compare.rs).
     Changes,
@@ -117,20 +118,21 @@ pub enum Panel {
 }
 
 impl Panel {
-    /// Serialised preference for `session.json` (`""` for the default `Pages`).
+    /// Serialised preference for `session.json` (`""` for one that isn't kept: the default opens instead).
     pub fn as_pref_str(self) -> &'static str {
         match self {
             Panel::Outline => "outline",
             Panel::Layers => "layers",
-            Panel::Pages | Panel::Changes | Panel::Plugins => "",
+            Panel::Pages => "pages",
+            Panel::Changes | Panel::Plugins => "",
         }
     }
 
     pub fn parse_pref(s: &str) -> Panel {
         match s {
-            "outline" => Panel::Outline,
+            "pages" => Panel::Pages,
             "layers" => Panel::Layers,
-            _ => Panel::Pages,
+            _ => Panel::Outline,
         }
     }
 }
