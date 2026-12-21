@@ -122,15 +122,22 @@ pub const TAB: &str = "library";
 /// beside the icon, painted as the documents' are (`chrome::strip`).
 ///
 /// The shelf's is the second, the same way.
-pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> [rune_kit::shell::TabItem<'a, App>; PINNED] {
-    [
+pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> Vec<rune_kit::shell::TabItem<'a, App>> {
+    if !HERE {
+        return Vec::new();
+    }
+    vec![
         tab_item(TAB, reader_i18n::t::library_tab(), &rune_theme_opencode::icons::ARCHIVE, shown(s), k, vertical, compact),
         tab_item(shelf::TAB, reader_i18n::t::library_shelf_tab(), &shelf::ICON, shelf::shown(s), k, vertical, compact),
     ]
 }
 
+/// Whether there is a library at all. A page in the browser has no folder to keep one in: it is the
+/// reader alone, which the site offers to try (scripts/try.sh).
+pub const HERE: bool = !cfg!(target_arch = "wasm32");
+
 /// How many tabs those are: the documents' come after them in the strip.
-pub const PINNED: usize = 2;
+pub const PINNED: usize = if HERE { 2 } else { 0 };
 
 /// The id of the one showing, when no document is.
 pub fn tab_shown(s: &App) -> Option<&'static str> {
@@ -595,7 +602,7 @@ fn build(lib: Library, sort: (Column, bool)) -> Data {
 
 /// Whether the library or the shelf is the tab showing: picked, or no document is open.
 pub fn home(s: &App) -> bool {
-    s.library.shown || s.tabs.is_empty()
+    HERE && (s.library.shown || s.tabs.is_empty())
 }
 
 /// Whether the library is the tab showing.
@@ -636,7 +643,7 @@ pub fn leave(s: &mut App) -> bool {
 /// when it moved.
 pub fn step_tab(s: &mut App, forward: bool) -> bool {
     let n = s.tabs.len();
-    if n == 0 {
+    if n == 0 || !HERE {
         return false;
     }
     if s.library.shown {

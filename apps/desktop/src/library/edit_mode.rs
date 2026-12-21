@@ -65,7 +65,8 @@ pub fn poll(s: &mut App) {
 
 /// The toolbar's own group: the person's tools, those that change the PDF in the row instead.
 pub fn group(s: &App, tools: Vec<&'static Command>) -> Vec<&'static Command> {
-    if !annotations::active(s) {
+    // In the browser too, where every PDF is a paper someone is trying the app on.
+    if !annotations::active(s) && super::HERE {
         return tools;
     }
     tools.into_iter().filter(|c| c.tool.is_none_or(|(id, _)| !edits(id))).collect()
