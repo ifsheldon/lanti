@@ -5408,6 +5408,8 @@ library-edit = Edit
 library-edit-pdf = Edit the PDF
 # In the row of tools that change a paper's PDF: where the changes go. The library never changes the PDF it keeps.
 library-edit-note = Changes are saved as a copy. The original PDF stays as it is.
+# Customising the toolbar with a paper open: beside its second row, the tools the Edit button (library-edit) brings out. Short.
+tools-edit-row-note = Shown by the Edit button.
 # The name of the tab beside the library's: the papers being read, those to read next, and PDFs opened lately. A shelf for what one is reading.
 library-shelf-tab = Reading shelf
 # A command: shows that tab.

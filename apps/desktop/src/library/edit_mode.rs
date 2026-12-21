@@ -32,10 +32,20 @@ fn open(s: &App) -> bool {
     annotations::mode(s, s.active).is_some_and(|m| m.tools)
 }
 
-/// Whether the row shows: another mode's row (Crop, Scan) takes its place, and reading mode and
-/// customising the toolbar have none.
+/// Whether the row shows: another mode's row (Crop, Scan) takes its place, and reading mode has
+/// none. Customising the toolbar shows it whether or not Edit is on, its tools to drag too.
 pub fn shown(s: &App) -> bool {
-    s.tab().is_some_and(|t| t.doc.is_some() && t.error.is_none() && !t.reading.on) && open(s) && !s.edit.cr.on && !crate::scan::shown(s) && !s.custom.open
+    s.tab().is_some_and(|t| t.doc.is_some() && t.error.is_none() && !t.reading.on) && (customizing(s) || open(s)) && !s.edit.cr.on && !crate::scan::shown(s)
+}
+
+/// The toolbar is being customised with a paper open: this row with it.
+pub fn customizing(s: &App) -> bool {
+    s.custom.open && annotations::active(s)
+}
+
+/// Whether tool `id` belongs in this row rather than the toolbar's group.
+pub fn takes(s: &App, id: &str) -> bool {
+    annotations::active(s) && edits(id)
 }
 
 pub fn toggle(s: &mut App) {
@@ -93,10 +103,65 @@ pub fn button_w(s: &App, k: &Kit, labels: bool) -> f32 {
     17.0 + if labels { tools::button_w(k, t::library_edit(), true) } else { 28.0 }
 }
 
-/// The row's tools in order.
+/// The row's tools in order: the person's list, or [`default_tools`].
 fn tools_of(s: &App) -> Vec<&'static Command> {
+    match &s.edit_tool_ids {
+        Some(own) => own.iter().filter(|id| edits(id)).filter_map(|id| commands::tool(id)).collect(),
+        None => default_tools(s),
+    }
+}
+
+/// The row until it's customised: `ROW`, then those the person put in their own toolbar.
+fn default_tools(s: &App) -> Vec<&'static Command> {
     let own = s.tool_ids.iter().flatten().filter_map(|id| REST.iter().find(|r| *r == id));
     ROW.iter().chain(own).filter_map(|id| commands::tool(id)).collect()
+}
+
+fn ids_of(tools: Vec<&'static Command>) -> Vec<&'static str> {
+    tools.into_iter().filter_map(|c| c.tool.map(|(id, _)| id)).collect()
+}
+
+/// The row's tool ids in order.
+pub fn ids(s: &App) -> Vec<&'static str> {
+    ids_of(tools_of(s))
+}
+
+/// The setting's key in settings.toml.
+const KEY: &str = "toolbar.edit-tools";
+
+pub fn load(s: &mut App) {
+    s.edit_tool_ids = crate::config::list(KEY);
+}
+
+/// The row as customised, into the settings file: none while it's the default's.
+pub fn save(s: &mut App, ids: Vec<&'static str>) {
+    let own = ids != ids_of(default_tools(s));
+    crate::config::set(KEY, own.then(|| crate::config::array(ids.iter().copied())));
+    s.edit_tool_ids = own.then(|| ids.into_iter().map(String::from).collect());
+}
+
+/// Whether Reset to default has something to undo here.
+pub fn changed(s: &App) -> bool {
+    annotations::active(s) && s.edit_tool_ids.is_some()
+}
+
+pub fn reset(s: &mut App) {
+    if changed(s) {
+        s.edit_tool_ids = None;
+        crate::config::set(KEY, None::<bool>);
+    }
+}
+
+/// The toolbar's whole list, for its setting, from the part of it a paper shows: the tools that
+/// change the PDF stay where they were in `whole`, each after the tool it followed. They're the
+/// toolbar's still for a PDF from anywhere else.
+pub fn with_hidden(s: &App, whole: &[&'static str], shown: Vec<&'static str>) -> Vec<&'static str> {
+    let mut all = shown;
+    for (i, id) in whole.iter().enumerate().filter(|(_, id)| takes(s, id)) {
+        let after = whole[..i].iter().rev().find_map(|p| all.iter().position(|a| a == p));
+        all.insert(after.map_or(0, |a| a + 1), *id);
+    }
+    all
 }
 
 /// Whether the row has room for its tools' words, and for the note that says where changes go.
@@ -118,6 +183,11 @@ pub fn row_el(s: &App, k: &Kit) -> Option<El> {
         return None;
     }
     let c = &k.c;
+    if customizing(s) {
+        let lead = row().padding(2.0).radius(9.0).border(1.0, c.border_strong).child(tools::edit_row(s, k, true));
+        let note = text(t::tools_edit_row_note()).font(k.ty.small).color(c.text_muted);
+        return Some(crate::chrome::mode_row("library-edit-row", k, lead, row().px(6.0).center_y().child(note)));
+    }
     let tools = tools_of(s);
     let (labels, note) = fit(s, k, &tools);
     let lead = row().gaps(2.0, 2.0).center_y().flex_wrap().shrink().min_w(0.0).children(tools.iter().map(|e| tools::tool_button(s, k, e, labels)));

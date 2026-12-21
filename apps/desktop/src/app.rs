@@ -224,6 +224,8 @@ pub struct App {
     /// The toolbar's own list of tool ids (`tools.rs`; unset: the default), and its tools without
     /// their words.
     pub tool_ids: Option<Vec<String>>,
+    /// A paper's editing row's own tools (`library::edit_mode`).
+    pub edit_tool_ids: Option<Vec<String>>,
     pub hide_labels: bool,
     /// Outline folding the reader changed, per document (`outline::remember`).
     pub folds: Vec<session::Folds>,
@@ -494,6 +496,7 @@ pub fn init_with(headless: bool) -> App {
         recents: Default::default(),
         start: Default::default(),
         tool_ids: None,
+        edit_tool_ids: None,
         hide_labels: false,
         folds: Vec::new(),
         reading_docs: Vec::new(),

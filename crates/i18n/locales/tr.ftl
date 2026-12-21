@@ -3382,6 +3382,7 @@ library-reset-fields = Alanları sıfırla
 library-edit = Düzenle
 library-edit-pdf = PDF’yi düzenle
 library-edit-note = Değişiklikler bir kopyaya kaydedilir. Özgün PDF değişmez.
+tools-edit-row-note = Düzenle düğmesiyle gösterilir.
 library-shelf-tab = Okuma rafı
 library-go-to-shelf = Okuma rafına git
 library-shelf-continue = Okumaya devam et

@@ -66,6 +66,7 @@ pub static ACCESSIBILITY: Icon = Icon {
 /// The toolbar as the settings file has it (`[toolbar]`): its own tools, and their words.
 pub fn load(s: &mut App) {
     s.tool_ids = crate::config::list("toolbar.tools");
+    edit_mode::load(s);
     s.hide_labels = crate::config::switch("toolbar.labels") == Some(false);
 }
 
@@ -338,7 +339,7 @@ fn options(s: &App, k: &Kit, id: &'static str, joined: bool) -> Menu {
 pub fn group(s: &App, k: &Kit) -> (El, Vec<&'static Command>) {
     let tools = items(s);
     if s.custom.open {
-        let r = row().key("tool-group").padding(2.0).radius(9.0).border(1.0, k.c.border_strong).child(edit_row(s, k));
+        let r = row().key("tool-group").padding(2.0).radius(9.0).border(1.0, k.c.border_strong).child(edit_row(s, k, false));
         return (r, Vec::new());
     }
     let tools = edit_mode::group(s, tools);
@@ -491,8 +492,10 @@ pub struct Custom {
     pub open: bool,
     pub menu: Option<&'static str>,
     drag: Option<Dragging>,
-    /// The row's tiles and the grid, as last laid out, in window points: `[x, y, w, h]`.
+    /// The row's tiles, a paper's editing row's and the grid, as last laid out, in window points:
+    /// `[x, y, w, h]`.
     row_at: [f32; 4],
+    edit_at: [f32; 4],
     grid_at: [f32; 4],
     tiles_at: [f32; 4],
 }
@@ -557,14 +560,34 @@ fn all_tools() -> impl Iterator<Item = &'static Command> {
     crate::commands::all().iter().filter(|e| e.tool.is_some())
 }
 
-/// The group's tool ids as it shows them.
+/// The group's tool ids as it shows them (a paper's leaves out the editing row's).
 fn list(s: &App) -> Vec<&'static str> {
-    items(s).into_iter().filter_map(|e| e.tool.map(|(id, _)| id)).collect()
+    ids(edit_mode::group(s, items(s)))
+}
+
+fn ids(tools: Vec<&'static Command>) -> Vec<&'static str> {
+    tools.into_iter().filter_map(|e| e.tool.map(|(id, _)| id)).collect()
+}
+
+/// The ids of the row tool `id` goes in: with a paper open the tools that change the PDF have a
+/// row of their own, so the tool says which.
+fn row_of(s: &App, id: &str) -> Vec<&'static str> {
+    if edit_mode::takes(s, id) { edit_mode::ids(s) } else { list(s) }
+}
+
+/// Where that row's tiles are.
+fn at_of(s: &App, id: &str) -> [f32; 4] {
+    if edit_mode::takes(s, id) { s.custom.edit_at } else { s.custom.row_at }
+}
+
+/// The group's tools as they come.
+fn default_list(s: &App) -> Vec<&'static str> {
+    ids(edit_mode::group(s, DEFAULT.iter().copied().filter_map(commands::tool).collect()))
 }
 
 /// The row without the tool being dragged from it.
 fn base(s: &App, d: &Dragging) -> Vec<&'static str> {
-    let mut ids = list(s);
+    let mut ids = row_of(s, d.id);
     if let Some(i) = d.from
         && i < ids.len()
     {
@@ -573,8 +596,17 @@ fn base(s: &App, d: &Dragging) -> Vec<&'static str> {
     ids
 }
 
-/// The ids for the settings file: none while they're the default's.
-fn save(s: &mut App, ids: Vec<&'static str>) {
+/// The row `id` goes in, as changed: for the settings file, none while it's the default's.
+fn save(s: &mut App, id: &str, ids: Vec<&'static str>) {
+    if edit_mode::takes(s, id) {
+        edit_mode::save(s, ids);
+    } else {
+        save_group(s, ids);
+    }
+}
+
+fn save_group(s: &mut App, ids: Vec<&'static str>) {
+    let ids = edit_mode::with_hidden(s, &self::ids(items(s)), ids);
     let ids: Vec<String> = ids.into_iter().map(String::from).collect();
     s.tool_ids = if ids.iter().map(String::as_str).eq(DEFAULT.iter().copied()) { None } else { Some(ids) };
     keep(s);
@@ -586,7 +618,7 @@ fn inside(r: [f32; 4], p: [f32; 2], pad: [f32; 2]) -> bool {
 
 /// Where the tool would go with the pointer at `p` (window points).
 fn zone(s: &App, d: &Dragging, p: [f32; 2]) -> Zone {
-    let r = s.custom.row_at;
+    let r = at_of(s, d.id);
     let n = base(s, d).len();
     let band = [r[0], r[1], (n as f32 * STEP).max(r[2]), r[3]];
     if inside(band, p, [24.0, 10.0]) {
@@ -641,37 +673,37 @@ fn on_drag(s: &mut App, d: &mut Drag, tx: &mut Tx, id: &'static str, from: Optio
             match (drag.zone, drag.from) {
                 (Zone::Row(at), _) => {
                     ids.insert(at.min(ids.len()), drag.id);
-                    save(s, ids);
+                    save(s, drag.id, ids);
                 }
-                (Zone::Grid | Zone::Trash, Some(_)) => save(s, ids),
+                (Zone::Grid | Zone::Trash, Some(_)) => save(s, drag.id, ids),
                 _ => {}
             }
         }
     }
 }
 
-/// The row's tool with the keyboard on it, by its place.
-fn focused_tile(s: &App, tx: &Tx) -> Option<usize> {
+/// The tool with the keyboard on it, its row's ids and its place there.
+fn focused_tile(s: &App, tx: &Tx) -> Option<(&'static str, Vec<&'static str>, usize)> {
     let id = tx.focused()?.strip_prefix("tile-")?;
-    list(s).iter().position(|t| *t == id)
+    let ids = row_of(s, id);
+    let i = ids.iter().position(|t| *t == id)?;
+    Some((ids[i], ids, i))
 }
 
 /// ⌫ on a tool in the row being customised: back to the grid.
 pub fn remove_focused(s: &mut App, tx: &mut Tx) {
-    let Some(i) = focused_tile(s, tx) else { return };
-    let mut ids = list(s);
+    let Some((id, mut ids, i)) = focused_tile(s, tx) else { return };
     ids.remove(i);
-    save(s, ids);
+    save(s, id, ids);
 }
 
 /// ⌥← and ⌥→ on a tool in the row being customised: one place along, the keyboard with it.
 pub fn move_focused(s: &mut App, tx: &mut Tx, forward: bool) {
-    let Some(i) = focused_tile(s, tx) else { return };
-    let mut ids = list(s);
+    let Some((id, mut ids, i)) = focused_tile(s, tx) else { return };
     let to = if forward { i + 1 } else { i.wrapping_sub(1) };
     if to < ids.len() {
         ids.swap(i, to);
-        save(s, ids);
+        save(s, id, ids);
     }
 }
 
@@ -689,10 +721,12 @@ fn icon_of(id: &str) -> &'static Icon {
 /// its ghost, in its slot), neighbours springing aside as the gap moves. The tool being dragged
 /// keeps its element (it holds the pointer) as the ghost, or unseen; only its square takes a new
 /// key, so it mounts again as the drag ends and flies from the pointer to where it lands.
-fn edit_row(s: &App, k: &Kit) -> El {
-    let drag = s.custom.drag.as_ref().filter(|d| d.started);
+/// `editing`: a paper's editing row, in place of the group.
+pub(crate) fn edit_row(s: &App, k: &Kit, editing: bool) -> El {
+    let drag = s.custom.drag.as_ref().filter(|d| d.started && edit_mode::takes(s, d.id) == editing);
     let ids = match drag {
         Some(d) => base(s, d),
+        None if editing => edit_mode::ids(s),
         None => list(s),
     };
     let gap = drag.and_then(|d| match (d.zone, d.from) {
@@ -703,8 +737,8 @@ fn edit_row(s: &App, k: &Kit) -> El {
     // Each tool's x, a tool's room left at the gap.
     let x = |i: usize| (i + gap.is_some_and(|g| g <= i) as usize) as f32 * STEP;
     let end = (ids.len() + gap.is_some() as usize) as f32 * STEP;
-    let mut tiles = el().key("tools-buttons").size(end.max(BUTTON), BUTTON).animated_changes().on_layout_tx(|s: &mut App, r: [f32; 4], tx: &mut Tx| {
-        s.custom.row_at = r;
+    let mut tiles = el().key(if editing { "edit-tools-buttons" } else { "tools-buttons" }).size(end.max(BUTTON), BUTTON).animated_changes().on_layout_tx(move |s: &mut App, r: [f32; 4], tx: &mut Tx| {
+        *if editing { &mut s.custom.edit_at } else { &mut s.custom.row_at } = r;
         tx.live_only();
     });
     let tile = |id: &'static str, key: String, at: f32, from: usize, square_key: &'static str, shown: f32| {
@@ -715,7 +749,8 @@ fn edit_row(s: &App, k: &Kit) -> El {
         // Its focus ring inside it: the row clips to the tools' height.
         let t = el().key(key).focusable(true).focus_ring(2.0, -2.0, k.c.border_focus).focus_ring_radius(k.radius.md).absolute(at, 0.0).size(BUTTON, BUTTON).opacity(shown).cursor(rune::Cursor::Grab).child(sq).on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
             // Where it was when pressed: its place in the row as it was then.
-            let at = [s.custom.row_at[0] + from as f32 * STEP, s.custom.row_at[1]];
+            let r = at_of(s, id);
+            let at = [r[0] + from as f32 * STEP, r[1]];
             on_drag(s, d, tx, id, Some(from), at, at)
         });
         t.role("button").label(crate::commands::tool(id).map_or_else(|| id.to_string(), |e| e.name()))
@@ -746,7 +781,8 @@ pub fn grid_el(s: &App, k: &Kit) -> Option<El> {
         return None;
     }
     let c = &k.c;
-    let in_row = list(s);
+    let mut in_row = list(s);
+    in_row.extend(edit_mode::customizing(s).then(|| edit_mode::ids(s)).into_iter().flatten());
     let pool: Vec<(&'static str, String, &'static Icon)> =
         all_tools().filter_map(|e| e.tool.map(|(id, icon)| (id, e.name(), icon))).filter(|(id, _, _)| !in_row.contains(id)).collect();
     let dragging = s.custom.drag.as_ref().filter(|d| d.started);
@@ -787,9 +823,9 @@ pub fn grid_el(s: &App, k: &Kit) -> Option<El> {
             .focus_ring_radius(k.radius.md)
             .preserve_focus_on_press(true)
             .on_press(move |s: &mut App| {
-                let mut ids = list(s);
+                let mut ids = row_of(s, id);
                 ids.push(id);
-                save(s, ids);
+                save(s, id, ids);
             })
             .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
                 let tile = [s.custom.tiles_at[0] + x, s.custom.tiles_at[1] + y];
@@ -809,9 +845,9 @@ pub fn grid_el(s: &App, k: &Kit) -> Option<El> {
             s.hide_labels = !s.hide_labels;
             keep(s);
         }).build(k).key("tools-labels"))
-        .children(s.tool_ids.is_some().then(|| Button::new(t::reset_to_default()).variant(ButtonVariant::Ghost).on_press(|s: &mut App| {
-            s.tool_ids = None;
-            keep(s);
+        .children((list(s) != default_list(s) || edit_mode::changed(s)).then(|| Button::new(t::reset_to_default()).variant(ButtonVariant::Ghost).on_press(|s: &mut App| {
+            save_group(s, default_list(s));
+            edit_mode::reset(s);
         }).build(k).key("tools-reset").preserve_focus_on_press(true)))
         .child(Button::new(t::done()).variant(ButtonVariant::Submit).on_press(close).build(k).key("tools-done").preserve_focus_on_press(true));
     let panel = col()

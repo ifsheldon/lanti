@@ -3452,6 +3452,7 @@ library-reset-fields = Felder zurücksetzen
 library-edit = Bearbeiten
 library-edit-pdf = PDF bearbeiten
 library-edit-note = Änderungen werden als Kopie gesichert. Das Original bleibt unverändert.
+tools-edit-row-note = Erscheinen mit „Bearbeiten“.
 library-shelf-tab = Leseregal
 library-go-to-shelf = Zum Leseregal
 library-shelf-continue = Weiterlesen

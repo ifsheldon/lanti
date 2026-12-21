@@ -3423,6 +3423,7 @@ library-reset-fields = फ़ील्ड रीसेट करें
 library-edit = संपादित करें
 library-edit-pdf = PDF संपादित करें
 library-edit-note = बदलाव एक कॉपी में सहेजे जाते हैं। मूल PDF वैसी ही रहती है।
+tools-edit-row-note = “संपादित करें” बटन से दिखते हैं।
 library-shelf-tab = पठन शेल्फ़
 library-go-to-shelf = पठन शेल्फ़ पर जाएँ
 library-shelf-continue = पढ़ना जारी रखें

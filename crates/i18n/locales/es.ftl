@@ -3456,6 +3456,7 @@ library-reset-fields = Restablecer campos
 library-edit = Editar
 library-edit-pdf = Editar el PDF
 library-edit-note = Los cambios se guardan en una copia. El PDF original no cambia.
+tools-edit-row-note = Se muestran con el botón Editar.
 library-shelf-tab = Estante de lectura
 library-go-to-shelf = Ir al estante de lectura
 library-shelf-continue = Seguir leyendo

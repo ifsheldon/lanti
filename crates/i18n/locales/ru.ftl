@@ -3649,6 +3649,7 @@ library-reset-fields = Сбросить поля
 library-edit = Правка
 library-edit-pdf = Править PDF
 library-edit-note = Изменения сохраняются в копии. Исходный PDF не меняется.
+tools-edit-row-note = Показываются кнопкой «Правка».
 library-shelf-tab = Полка для чтения
 library-go-to-shelf = Перейти к полке для чтения
 library-shelf-continue = Продолжить чтение

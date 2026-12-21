@@ -3191,6 +3191,7 @@ library-reset-fields = 重置欄位
 library-edit = 編輯
 library-edit-pdf = 編輯 PDF
 library-edit-note = 更動會存成副本，原 PDF 不變。
+tools-edit-row-note = 按「編輯」後顯示的工具。
 library-shelf-tab = 閱讀架
 library-go-to-shelf = 前往閱讀架
 library-shelf-continue = 繼續閱讀

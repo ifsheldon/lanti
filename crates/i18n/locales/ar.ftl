@@ -3786,6 +3786,7 @@ library-reset-fields = إعادة تعيين الحقول
 library-edit = تحرير
 library-edit-pdf = تحرير ملف PDF
 library-edit-note = تُحفظ التغييرات في نسخة. ويبقى ملف PDF الأصلي كما هو.
+tools-edit-row-note = تظهر بزر «تحرير».
 library-shelf-tab = رف القراءة
 library-go-to-shelf = الانتقال إلى رف القراءة
 library-shelf-continue = متابعة القراءة

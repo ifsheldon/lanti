@@ -3187,6 +3187,7 @@ library-reset-fields = Atur ulang kolom data
 library-edit = Edit
 library-edit-pdf = Edit PDF
 library-edit-note = Perubahan disimpan sebagai salinan. PDF asli tidak berubah.
+tools-edit-row-note = Ditampilkan oleh tombol Edit.
 library-shelf-tab = Rak baca
 library-go-to-shelf = Buka rak baca
 library-shelf-continue = Lanjutkan membaca

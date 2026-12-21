@@ -3500,6 +3500,7 @@ library-reset-fields = Ripristina campi
 library-edit = Modifica
 library-edit-pdf = Modifica il PDF
 library-edit-note = Le modifiche vengono salvate in una copia. Il PDF originale resta invariato.
+tools-edit-row-note = Mostrati dal pulsante Modifica.
 library-shelf-tab = Scaffale di lettura
 library-go-to-shelf = Vai allo scaffale di lettura
 library-shelf-continue = Continua a leggere

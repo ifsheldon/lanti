@@ -3202,6 +3202,7 @@ library-reset-fields = 項目をリセット
 library-edit = 編集
 library-edit-pdf = PDF を編集
 library-edit-note = 変更はコピーに保存され、元の PDF は変わりません。
+tools-edit-row-note = 「編集」ボタンで表示されるツールです。
 library-shelf-tab = 読書棚
 library-go-to-shelf = 読書棚へ移動
 library-shelf-continue = 続きを読む
