@@ -50,7 +50,9 @@ pub fn tmp(name: &str) -> PathBuf {
     // A process id comes back: a dead run's files under it would say "is there already".
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
-    d
+    // As the CLI prints it: macOS's temporary folder is under `/var`, a link to `/private/var`.
+    // Not on Windows, where this would add the `\\?\` prefix the CLI doesn't print.
+    if cfg!(windows) { d } else { d.canonicalize().unwrap() }
 }
 
 fn text_stream(lines: &[(f64, f64, f64, &str)]) -> Stream {

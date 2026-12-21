@@ -109,6 +109,10 @@ pub fn chosen() -> Option<Language> {
 
 fn resolve(chosen: Option<Language>) -> Language {
     let forced = std::env::var(brand::env_var("LANGUAGE")).ok().and_then(|tag| Language::from_tag(&tag));
+    // The tests look for English words, whatever the machine running them speaks.
+    if cfg!(test) {
+        return forced.unwrap_or(Language::ENGLISH);
+    }
     forced.or(chosen).unwrap_or_else(|| reader_i18n::pick(reader_i18n::system_languages().iter().map(String::as_str)))
 }
 
