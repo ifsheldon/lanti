@@ -49,6 +49,15 @@ impl Backend {
 
 }
 
+/// The system kept the last look for network scanners off the network (macOS's Local Network
+/// setting).
+pub(crate) fn refused() -> bool {
+    #[cfg(target_os = "macos")]
+    return dnssd_macos::refused();
+    #[cfg(not(target_os = "macos"))]
+    false
+}
+
 impl crate::Backend for Backend {
     fn name(&self) -> &'static str {
         "escl"

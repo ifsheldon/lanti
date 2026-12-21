@@ -957,6 +957,7 @@ scan-size = { $count ->
    *[other] { $count } pages · { $size }
 }
 scan-none-found = Aucun scanner trouvé
+scan-network-refused = { $app } n’est pas autorisé à chercher des scanners sur le réseau local.
 scan-help = Vous ne trouvez pas votre scanner ?
 scan-help-title = Vous ne trouvez pas votre scanner ?
 scan-help-on = Est-il allumé et connecté à ce réseau ? Pour un scanner USB : est-il branché ?

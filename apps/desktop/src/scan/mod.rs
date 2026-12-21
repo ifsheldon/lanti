@@ -1452,9 +1452,13 @@ pub fn row_el(s: &App, k: &Kit) -> Option<El> {
     if sc.device.is_none() {
         // Nothing found yet: say so after a moment, with what to try.
         let looking = sc.looking_since.is_some_and(|t| t.elapsed() < LOOKING);
+        // macOS doesn't let the app look on the network: that, not "none found", and the way out.
+        let refused = !looking && reader_scan::network_refused();
+        let words = if refused { t::scan_network_refused(crate::i18n::display_name()) } else if looking { t::scan_looking().to_string() } else { t::scan_none_found().to_string() };
         lead = lead
             .child(icon(&SCANNER, 16.0).color(c.icon_muted).ml(6.0).mr(4.0))
-            .child(text(if looking { t::scan_looking() } else { t::scan_none_found() }).font(k.ty.ui).color(c.text_muted).px(2.0).key("scan-none"))
+            .child(text(words).font(k.ty.ui).color(c.text_muted).px(2.0).key("scan-none"))
+            .children(refused.then(|| crate::privacy::button(crate::privacy::Pane::LocalNetwork, "scan-settings", k)))
             .child(help_popover(s, k).build(k, &mut Vec::new()));
         // No scanner to scan with: the step that finds one stands in Scan's place.
         trail = trail.child(address_popover(s, k).build(k, &mut Vec::new())).child(ghost(t::scan_done(), "scan-done", close));

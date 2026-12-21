@@ -865,6 +865,7 @@ scan-size = { $count ->
     *[other] { $count }페이지 · { $size }
 }
 scan-none-found = 스캐너를 찾을 수 없음
+scan-network-refused = { $app }에 로컬 네트워크에서 스캐너를 찾을 권한이 없습니다.
 scan-help = 스캐너를 찾을 수 없습니까?
 scan-help-title = 스캐너를 찾을 수 없습니까?
 scan-help-on = 스캐너가 켜져 있고 이 네트워크에 연결되어 있습니까? USB 스캐너라면 케이블이 연결되어 있습니까?

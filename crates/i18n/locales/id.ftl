@@ -865,6 +865,7 @@ scan-size = { $count ->
    *[other] { $count } halaman · { $size }
 }
 scan-none-found = Pemindai tidak ditemukan
+scan-network-refused = { $app } tidak diizinkan mencari pemindai di jaringan lokal.
 scan-help = Tidak dapat menemukan pemindai Anda?
 scan-help-title = Tidak dapat menemukan pemindai Anda?
 scan-help-on = Apakah pemindai menyala dan terhubung ke jaringan ini? Pemindai USB: apakah sudah tercolok?

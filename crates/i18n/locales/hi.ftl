@@ -914,6 +914,7 @@ scan-size = { $count ->
    *[other] { $count } पृष्ठ · { $size }
 }
 scan-none-found = कोई स्कैनर नहीं मिला
+scan-network-refused = { $app } को स्थानीय नेटवर्क पर स्कैनर खोजने की अनुमति नहीं है।
 scan-help = आपका स्कैनर नहीं मिल रहा?
 scan-help-title = आपका स्कैनर नहीं मिल रहा?
 scan-help-on = क्या यह चालू है और इसी नेटवर्क पर है? USB स्कैनर: क्या यह प्लग इन है?

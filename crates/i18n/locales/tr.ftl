@@ -916,6 +916,7 @@ scan-size = { $count ->
    *[other] { $count } sayfa · { $size }
 }
 scan-none-found = Tarayıcı bulunamadı
+scan-network-refused = { $app } uygulamasının yerel ağda tarayıcı arama izni yok.
 scan-help = Tarayıcınızı bulamıyor musunuz?
 scan-help-title = Tarayıcınızı bulamıyor musunuz?
 scan-help-on = Açık mı ve bu ağda mı? USB tarayıcıysa takılı mı?

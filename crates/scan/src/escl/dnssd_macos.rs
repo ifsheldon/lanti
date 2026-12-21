@@ -9,7 +9,18 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::net::Ipv4Addr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+/// macOS keeps this program off the local network (the person said no when it asked): what the
+/// last browse heard, for a list that stays empty to say why (`crate::network_refused`).
+static REFUSED: AtomicBool = AtomicBool::new(false);
+/// `kDNSServiceErr_PolicyDenied`.
+const POLICY_DENIED: i32 = -65570;
+
+pub(super) fn refused() -> bool {
+    REFUSED.load(Ordering::Relaxed)
+}
 
 type ServiceRef = *mut c_void;
 type BrowseReply = unsafe extern "C" fn(ServiceRef, u32, u32, i32, *const c_char, *const c_char, *const c_char, *mut c_void);
@@ -47,6 +58,7 @@ enum Asking {
 }
 
 pub(super) fn browse(timeout: Duration, cancel: &Cancel, found: &mut dyn FnMut(Found)) -> Result<()> {
+    REFUSED.store(false, Ordering::Relaxed);
     let end = Instant::now() + timeout;
     // The replies' queue: they come only inside DNSServiceProcessResult, on this thread.
     let events = RefCell::new(Vec::new());
@@ -55,6 +67,7 @@ pub(super) fn browse(timeout: Duration, cancel: &Cancel, found: &mut dyn FnMut(F
     // SAFETY: `events` outlives every ref, all deallocated before it goes.
     let err = unsafe { DNSServiceBrowse(&mut sd, 0, 0, c"_uscan._tcp".as_ptr(), c"local.".as_ptr(), browsed, ctx) };
     if err != 0 {
+        REFUSED.store(err == POLICY_DENIED, Ordering::Relaxed);
         return Err(Error::new(ErrorKind::Io, format!("DNS-SD: DNSServiceBrowse failed ({err})")));
     }
     let mut asking: Vec<(ServiceRef, Asking)> = vec![(sd, Asking::Browse)];
@@ -134,6 +147,8 @@ unsafe fn queue<'a>(context: *mut c_void) -> &'a RefCell<Vec<Event>> {
 }
 
 unsafe extern "C" fn browsed(_: ServiceRef, flags: u32, interface: u32, err: i32, name: *const c_char, regtype: *const c_char, domain: *const c_char, context: *mut c_void) {
+    // Also taken back: allowed meanwhile, the browse goes on and answers.
+    REFUSED.store(err == POLICY_DENIED, Ordering::Relaxed);
     if err != 0 || flags & ADD == 0 || name.is_null() || regtype.is_null() || domain.is_null() {
         return;
     }

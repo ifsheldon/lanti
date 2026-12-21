@@ -1028,6 +1028,7 @@ scan-size = { $count ->
    *[other] { $count } صفحة · { $size }
 }
 scan-none-found = لم يُعثر على ماسح ضوئي
+scan-network-refused = لا يملك { $app } إذنًا للبحث عن الماسحات الضوئية على الشبكة المحلية.
 scan-help = ألا تجد الماسح الضوئي؟
 scan-help-title = ألا تجد الماسح الضوئي؟
 scan-help-on = هل هو قيد التشغيل ومتصل بهذه الشبكة؟ إن كان ماسحًا عبر USB: هل هو موصول؟

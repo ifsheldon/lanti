@@ -134,6 +134,12 @@ pub fn main_loop<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     f()
 }
 
+/// The system doesn't let this program look for scanners on the network (macOS's Local Network
+/// setting, asked once): why a discovery under way, or just over, finds none there.
+pub fn network_refused() -> bool {
+    escl::refused()
+}
+
 /// UUIDs compared without case, dashes or a `urn:uuid:` prefix (devices and backends differ).
 fn normal_uuid(u: &str) -> String {
     let u = u.trim();

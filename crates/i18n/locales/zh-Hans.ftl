@@ -865,6 +865,7 @@ scan-size = { $count ->
    *[other] { $count } 页 · { $size }
 }
 scan-none-found = 未找到扫描仪
+scan-network-refused = { $app }没有权限在本地网络上查找扫描仪。
 scan-help = 找不到您的扫描仪？
 scan-help-title = 找不到您的扫描仪？
 scan-help-on = 扫描仪是否已开启并连接到此网络？如果是 USB 扫描仪，是否已插好？

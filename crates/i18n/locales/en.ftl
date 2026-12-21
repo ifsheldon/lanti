@@ -1639,6 +1639,8 @@ scan-size = { $count ->
    *[other] { $count } pages · { $size }
 }
 scan-none-found = No scanner found
+# Scan row, in place of “No scanner found”: macOS doesn't let the app look for devices on the local network. A button beside it opens System Settings at Privacy & Security, where the person picks Local Network: say it as Apple does.
+scan-network-refused = { $app } isn’t allowed to look for scanners on your local network.
 scan-help = Can’t find your scanner?
 scan-help-title = Can’t find your scanner?
 scan-help-on = Is it on, and on this network? A USB scanner: is it plugged in?
