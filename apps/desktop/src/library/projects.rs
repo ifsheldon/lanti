@@ -95,7 +95,7 @@ pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
     tx.open_folder(options, move |s: &mut App, result, _tx| {
         let Ok(Some(dir)) = result else { return };
         if let Err(e) = use_folder(&dir, global) {
-            s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(e.to_string()), shown: false });
+            s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(Refused::new(&e, &dir).map_or_else(|| super::why::why_at(&e), |r| r.words)), shown: false });
             return;
         }
         s.library.read_registry();
@@ -104,11 +104,34 @@ pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
     });
 }
 
+/// The system doesn't let the app at a project's folder, in words that say what to do about it.
+pub struct Refused {
+    pub words: String,
+    /// The person can allow it in System Settings (macOS): offer the way there.
+    pub settings: bool,
+}
+
+impl Refused {
+    /// `None` when `e` is something else, or about a file that isn't in `dir` (the registry's).
+    pub fn new(e: &lanti_library::Error, dir: &Path) -> Option<Refused> {
+        if !e.is_denied() || !e.path.as_ref().is_some_and(|p| p.starts_with(dir)) {
+            return None;
+        }
+        let app = crate::i18n::display_name();
+        let settings = e.is_privacy();
+        let words = if settings { reader_i18n::t::library_refused_privacy(app) } else { reader_i18n::t::library_refused(app) };
+        Some(Refused { words, settings })
+    }
+}
+
 /// Take `dir` as a project, making one there unless it is one, and add it to the registry: as
-/// the global project when asked, or when it's the first.
+/// the global project when asked, or when it's the first. One that is there must open: a folder
+/// the system keeps the app out of is refused here, where another can be chosen.
 pub(crate) fn use_folder(dir: &Path, global: bool) -> lanti_library::Result<()> {
     let marker = crate::brand::PROJECT_FILE;
-    if !dir.join(marker).is_file() {
+    if dir.join(marker).is_file() {
+        lanti_library::project::Project::open(dir, marker)?;
+    } else {
         lanti_library::project::plan_init(dir, marker, &lanti_library::project::InitOptions::default())?.apply()?;
     }
     let path = registry_path().ok_or_else(|| lanti_library::Error::new("io", "no config folder"))?;

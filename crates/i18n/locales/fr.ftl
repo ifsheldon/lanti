@@ -102,6 +102,7 @@ start-recent-pages = { $count ->
 cant-open = Impossible d’ouvrir { $name }
 open-missing = Le fichier n’est plus là. Il a peut-être été déplacé, renommé ou supprimé.
 open-denied = Vous n’avez pas l’autorisation de lire ce fichier.
+open-denied-privacy = Il se trouve dans un dossier que cette app n’est pas autorisée à utiliser. Autorisez l’accès dans Réglages Système, puis rouvrez le fichier.
 open-folder = Ceci est un dossier, pas un PDF.
 open-empty = Le fichier est vide.
 open-not-pdf = Ce fichier n’est pas un PDF.
@@ -862,9 +863,9 @@ about-version = Version { $version }
 about-copy-version = Copier la version
 about-copied = Copié
 about-built-on = { $count ->
-    [one] Conçu avec hayro, vello, Rune et une autre crate open source.
-    [many] Conçu avec hayro, vello, Rune et { $count } d’autres crates open source.
-   *[other] Conçu avec hayro, vello, Rune et { $count } autres crates open source.
+    [one] Conçu à partir du lecteur PDF Darkline, avec hayro, vello, Rune et une autre crate open source.
+    [many] Conçu à partir du lecteur PDF Darkline, avec hayro, vello, Rune et { $count } d’autres crates open source.
+   *[other] Conçu à partir du lecteur PDF Darkline, avec hayro, vello, Rune et { $count } autres crates open source.
 }
 about-website = Site web
 about-source = Code source
@@ -956,6 +957,7 @@ scan-size = { $count ->
    *[other] { $count } pages · { $size }
 }
 scan-none-found = Aucun scanner trouvé
+scan-network-refused = { $app } n’est pas autorisé à chercher des scanners sur le réseau local.
 scan-help = Vous ne trouvez pas votre scanner ?
 scan-help-title = Vous ne trouvez pas votre scanner ?
 scan-help-on = Est-il allumé et connecté à ce réseau ? Pour un scanner USB : est-il branché ?
@@ -3330,6 +3332,9 @@ library-change = Modifier…
 library-location-about = Un dossier { $refs } et un fichier de projet y sont créés.
 library-choose-a-folder = Choisissez un dossier pour la bibliothèque.
 library-couldnt-make = Impossible d’utiliser ce dossier : { $why }
+library-refused = { $app } n’est pas autorisé à utiliser ce dossier. Choisissez-en un autre ou modifiez ses autorisations.
+library-refused-privacy = { $app } n’est pas autorisé à utiliser ce dossier. Choisissez-en un autre ou autorisez l’accès dans Réglages Système.
+privacy-open-settings = Ouvrir Réglages Système
 library-your-name = Votre nom (facultatif)
 library-your-name-short = Votre nom
 library-your-name-about = Inscrit sur les annotations que vous ajoutez, pour les distinguer de celles d’un agent.
@@ -3341,6 +3346,16 @@ library-open-existing = Ouvrir un projet existant…
 library-not-found = Bibliothèque introuvable
 library-not-found-about = Son dossier est introuvable. S’il se trouve sur un disque, connectez-le et réessayez.
 library-try-again = Réessayer
+library-why-denied = { $app } n’est pas autorisé à utiliser « { $name } ».
+library-why-privacy = { $app } n’est pas autorisé à utiliser « { $name } ». Autorisez l’accès dans Réglages Système.
+library-why-full = Le disque est plein.
+library-why-read-only = Le disque est en lecture seule.
+library-why-gone = « { $name } » n’est plus là.
+library-unread-folders = Impossible de lire { $names }
+library-unread-folders-about = Les articles qui s’y trouvent ne sont pas affichés. { $why }
+library-unread-missing = Le dossier est introuvable. S’il se trouve sur un disque, connectez-le et réessayez.
+library-no-refs = Il n’y a pas de dossier { $name }
+library-no-refs-about = Il est créé quand vous ajoutez un article. { $how }
 library-choose-location = Choisir un autre emplacement…
 library-recognising = Reconnaissance…
 library-add = Ajouter…

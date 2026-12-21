@@ -112,7 +112,7 @@ fn take(s: &mut App, tx: &mut Tx, mode: Mode, coll: Option<String>) {
             (items.iter().map(|i| What::Item(i.key.clone())).collect(), items, words)
         }
     };
-    let read: Result<Vec<String>, String> = items.iter().map(|i| i.read_bib().map(|(text, _)| text.trim_end().to_string()).map_err(|e| format!("{}: {e}", i.key))).collect();
+    let read: Result<Vec<String>, String> = items.iter().map(|i| i.read_bib().map(|(text, _)| text.trim_end().to_string()).map_err(|e| format!("{}: {}", i.key, super::why::why_at(&e)))).collect();
     let dirs: HashSet<PathBuf> = items.iter().map(|i| i.dir.clone()).collect();
     let mut text = match read {
         Ok(texts) => texts.join("\n\n"),
@@ -231,7 +231,7 @@ pub fn poll(s: &mut App) -> bool {
                 "into_itself" => t::library_paste_into_itself().to_string(),
                 _ => t::library_couldnt_paste_here().to_string(),
             };
-            s.library.failed = Some(Failed { title, details: Some(e.message), shown: false });
+            s.library.failed = Some(Failed { title, details: Some(super::why::why(&e)), shown: false });
         }
     }
     // Folders moved in or out of the project shown, collections made or gone: read it again,
@@ -259,7 +259,7 @@ fn landed(s: &mut App, g: &Going, report: &Report) {
             Status::Duplicate { key, .. } => {
                 already.get_or_insert_with(|| key.clone());
             }
-            Status::Failed(e) => failed.push(format!("{}: {}", r.key, e.message)),
+            Status::Failed(e) => failed.push(format!("{}: {}", r.key, super::why::why(e))),
         }
     }
     let project = super::project_name(&lanti_library::registry::KnownProject { name: s.library.projects.iter().find(|k| k.path == g.to).and_then(|k| k.name.clone()), path: g.to.clone() });

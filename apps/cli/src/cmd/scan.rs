@@ -388,6 +388,7 @@ fn resolve(scanners: &Scanners, arg: Option<&str>) -> Result<DeviceId, Fail> {
         ([], Some(a)) if a.contains(['.', ':']) => reader_scan::escl::probe(a).map(|d| d.id).map_err(scan_fail),
         ([], _) => Err(scan_fail(reader_scan::Error::new(ErrorKind::NotFound, match arg {
             Some(a) => format!("no scanner matches `{a}`"),
+            None if reader_scan::network_refused() => NETWORK_REFUSED.into(),
             None => "no scanner found".into(),
         }))),
         (many, _) => Err(Fail::usage(format!("{} scanners match; name one: {}", many.len(), many.iter().map(|d| format!("{} ({})", d.name, d.id)).collect::<Vec<_>>().join(", ")))),
@@ -780,9 +781,15 @@ fn text_layer(s: &Session, doc: &mut EditDoc, at: usize, n: usize, sink: &mut dy
     Ok(())
 }
 
+/// macOS asks about the terminal the command runs in, not the command.
+const NETWORK_REFUSED: &str = "macOS doesn't let this terminal find devices on the local network: allow it in System Settings, Privacy & Security, Local Network";
+
 fn devices(a: &DevicesArgs, g: &Global) -> Result<(), Fail> {
     let scanners = Scanners::platform();
     let found = scanners.discover(Duration::from_secs_f32(a.timeout.clamp(0.1, 60.0)), &Cancel::new(), &mut |_| {});
+    if reader_scan::network_refused() {
+        crate::out::note(NETWORK_REFUSED);
+    }
     // Each scanner's capabilities and paper, all at once.
     let docs: Vec<DeviceDoc> = std::thread::scope(|sc| {
         let handles: Vec<_> = found

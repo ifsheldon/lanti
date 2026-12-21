@@ -84,6 +84,7 @@ start-recent-pages = { $count ->
 cant-open = { $name } खोला नहीं जा सका।
 open-missing = फ़ाइल अब वहाँ नहीं है। हो सकता है उसे हटाया, उसका नाम बदला या मिटाया गया हो।
 open-denied = आपको यह फ़ाइल पढ़ने की अनुमति नहीं है।
+open-denied-privacy = यह ऐसे फ़ोल्डर में है जिसे इस्तेमाल करने की इस ऐप को अनुमति नहीं है। सिस्टम सेटिंग में अनुमति दें, फिर फ़ाइल दोबारा खोलें।
 open-folder = यह एक फ़ोल्डर है, PDF नहीं।
 open-empty = फ़ाइल खाली है।
 open-not-pdf = यह फ़ाइल PDF नहीं है।
@@ -822,8 +823,8 @@ about-version = संस्करण { $version }
 about-copy-version = संस्करण कॉपी करें
 about-copied = कॉपी किया गया
 about-built-on = { $count ->
-    [one] hayro, vello, Rune और एक अन्य ओपन-सोर्स क्रेट पर निर्मित।
-   *[other] hayro, vello, Rune और { $count } अन्य ओपन-सोर्स क्रेट पर निर्मित।
+    [one] Darkline PDF रीडर पर आधारित; hayro, vello, Rune और एक अन्य ओपन-सोर्स क्रेट के साथ निर्मित।
+   *[other] Darkline PDF रीडर पर आधारित; hayro, vello, Rune और { $count } अन्य ओपन-सोर्स क्रेट के साथ निर्मित।
 }
 about-website = वेबसाइट
 about-source = सोर्स कोड
@@ -913,6 +914,7 @@ scan-size = { $count ->
    *[other] { $count } पृष्ठ · { $size }
 }
 scan-none-found = कोई स्कैनर नहीं मिला
+scan-network-refused = { $app } को स्थानीय नेटवर्क पर स्कैनर खोजने की अनुमति नहीं है।
 scan-help = आपका स्कैनर नहीं मिल रहा?
 scan-help-title = आपका स्कैनर नहीं मिल रहा?
 scan-help-on = क्या यह चालू है और इसी नेटवर्क पर है? USB स्कैनर: क्या यह प्लग इन है?
@@ -3221,6 +3223,9 @@ library-change = बदलें…
 library-location-about = यहाँ एक { $refs } फ़ोल्डर और एक प्रोजेक्ट फ़ाइल बनाई जाती है।
 library-choose-a-folder = लाइब्रेरी के लिए फ़ोल्डर चुनें।
 library-couldnt-make = यह फ़ोल्डर इस्तेमाल नहीं हो सका: { $why }
+library-refused = { $app } को यह फ़ोल्डर इस्तेमाल करने की अनुमति नहीं है। कोई दूसरा चुनें, या इसकी अनुमतियाँ बदलें।
+library-refused-privacy = { $app } को यह फ़ोल्डर इस्तेमाल करने की अनुमति नहीं है। कोई दूसरा चुनें, या सिस्टम सेटिंग में अनुमति दें।
+privacy-open-settings = सिस्टम सेटिंग खोलें
 library-your-name = आपका नाम (वैकल्पिक)
 library-your-name-short = आपका नाम
 library-your-name-about = आपकी जोड़ी गई टिप्पणियों पर लिखा जाता है, ताकि वे किसी एजेंट की टिप्पणियों से अलग दिखें।
@@ -3232,6 +3237,16 @@ library-open-existing = मौजूदा प्रोजेक्ट खोल
 library-not-found = लाइब्रेरी नहीं मिली
 library-not-found-about = इसका फ़ोल्डर मौजूद नहीं है। अगर यह किसी ड्राइव पर है, तो ड्राइव जोड़कर फिर कोशिश करें।
 library-try-again = फिर कोशिश करें
+library-why-denied = { $app } को “{ $name }” इस्तेमाल करने की अनुमति नहीं है।
+library-why-privacy = { $app } को “{ $name }” इस्तेमाल करने की अनुमति नहीं है। सिस्टम सेटिंग में अनुमति दें।
+library-why-full = डिस्क भर गई है।
+library-why-read-only = डिस्क केवल पढ़ने के लिए है।
+library-why-gone = “{ $name }” अब मौजूद नहीं है।
+library-unread-folders = { $names } पढ़ा नहीं जा सका
+library-unread-folders-about = इसमें मौजूद पेपर नहीं दिखाए गए हैं। { $why }
+library-unread-missing = फ़ोल्डर मौजूद नहीं है। अगर यह किसी ड्राइव पर है, तो ड्राइव जोड़कर फिर कोशिश करें।
+library-no-refs = { $name } फ़ोल्डर नहीं है
+library-no-refs-about = कोई पेपर जोड़ने पर यह बन जाएगा। { $how }
 library-choose-location = दूसरी जगह चुनें…
 library-recognising = पहचाना जा रहा है…
 library-add = जोड़ें…

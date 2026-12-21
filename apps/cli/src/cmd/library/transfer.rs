@@ -9,7 +9,7 @@ use crate::cmd::library_ingest::{ErrorDoc, ExistingDoc};
 use crate::out::{BIN, Fail, line, note, print_json};
 use clap::Args;
 use lanti_library::transfer::{self, Mode, Options, Status, What};
-use lanti_library::{Library, Project, key, scan};
+use lanti_library::{Library, Project, key};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -120,10 +120,10 @@ fn run(a: &TransferArgs, at: &ProjectArgs, g: &Global, mode: Mode) -> Result<(),
     } else {
         None
     };
-    let src = scan::scan(&src_p);
+    let src = super::read_all(&src_p);
     let what = a.what.iter().map(|w| classify(&src, w)).collect::<Result<Vec<_>, _>>()?;
     let collection = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(fail)?;
-    let mut dst = dst_p.as_ref().map(scan::scan);
+    let mut dst = dst_p.as_ref().map(super::read_to_add);
     let report = transfer::transfer(&src, dst.as_mut(), &what, mode, &Options { collection: collection.clone(), dry_run: a.dry_run }).map_err(fail)?;
     let to_p = if report.same_project { &src_p } else { dst_p.as_ref().unwrap_or(&src_p) };
     let remember = crate::library_state::Remember::default();

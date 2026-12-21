@@ -95,6 +95,7 @@ start-recent-pages = { $count ->
 cant-open = تعذر فتح { $name }
 open-missing = لم يعد الملف موجودًا. ربما نُقل أو أُعيدت تسميته أو حُذف.
 open-denied = ليس لديك إذن بقراءة هذا الملف.
+open-denied-privacy = الملف في مجلد لا يملك هذا التطبيق إذنًا لاستخدامه. اسمح به في «إعدادات النظام»، ثم افتح الملف مرة أخرى.
 open-folder = هذا مجلد وليس ملف PDF.
 open-empty = الملف فارغ.
 open-not-pdf = هذا الملف ليس ملف PDF.
@@ -924,12 +925,12 @@ about-version = الإصدار { $version }
 about-copy-version = نسخ الإصدار
 about-copied = تم النسخ
 about-built-on = { $count ->
-    [zero] مبني على hayro وvello وRune.
-    [one] مبني على hayro وvello وRune وحزمة أخرى مفتوحة المصدر.
-    [two] مبني على hayro وvello وRune وحزمتين أخريين مفتوحتي المصدر.
-    [few] مبني على hayro وvello وRune و{ $count } حزم أخرى مفتوحة المصدر.
-    [many] مبني على hayro وvello وRune و{ $count } حزمة أخرى مفتوحة المصدر.
-   *[other] مبني على hayro وvello وRune و{ $count } حزمة أخرى مفتوحة المصدر.
+    [zero] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune.
+    [one] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune وحزمة أخرى مفتوحة المصدر.
+    [two] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune وحزمتين أخريين مفتوحتي المصدر.
+    [few] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune و{ $count } حزم أخرى مفتوحة المصدر.
+    [many] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune و{ $count } حزمة أخرى مفتوحة المصدر.
+   *[other] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune و{ $count } حزمة أخرى مفتوحة المصدر.
 }
 about-website = الموقع الإلكتروني
 about-source = الشيفرة المصدرية
@@ -1027,6 +1028,7 @@ scan-size = { $count ->
    *[other] { $count } صفحة · { $size }
 }
 scan-none-found = لم يُعثر على ماسح ضوئي
+scan-network-refused = لا يملك { $app } إذنًا للبحث عن الماسحات الضوئية على الشبكة المحلية.
 scan-help = ألا تجد الماسح الضوئي؟
 scan-help-title = ألا تجد الماسح الضوئي؟
 scan-help-on = هل هو قيد التشغيل ومتصل بهذه الشبكة؟ إن كان ماسحًا عبر USB: هل هو موصول؟
@@ -3569,6 +3571,9 @@ library-change = تغيير…
 library-location-about = يُنشأ هنا مجلد { $refs } وملف مشروع.
 library-choose-a-folder = اختر مجلدًا للمكتبة.
 library-couldnt-make = تعذّر استخدام هذا المجلد: { $why }
+library-refused = لا يملك { $app } إذنًا لاستخدام هذا المجلد. اختر مجلدًا آخر أو غيّر أذوناته.
+library-refused-privacy = لا يملك { $app } إذنًا لاستخدام هذا المجلد. اختر مجلدًا آخر أو اسمح به في «إعدادات النظام».
+privacy-open-settings = فتح «إعدادات النظام»
 library-your-name = اسمك (اختياري)
 library-your-name-short = اسمك
 library-your-name-about = يُكتب على التعليقات التي تضيفها، لتمييزها عن التي يضيفها وكيل.
@@ -3580,6 +3585,16 @@ library-open-existing = فتح مشروع موجود…
 library-not-found = تعذّر العثور على المكتبة
 library-not-found-about = مجلدها غير موجود. إن كان على قرص، فوصّله وحاول مرة أخرى.
 library-try-again = إعادة المحاولة
+library-why-denied = لا يملك { $app } إذنًا لاستخدام «{ $name }».
+library-why-privacy = لا يملك { $app } إذنًا لاستخدام «{ $name }». اسمح به في «إعدادات النظام».
+library-why-full = القرص ممتلئ.
+library-why-read-only = القرص للقراءة فقط.
+library-why-gone = لم يعد «{ $name }» موجودًا.
+library-unread-folders = تعذّرت قراءة { $names }
+library-unread-folders-about = الأوراق الموجودة فيه غير معروضة. { $why }
+library-unread-missing = المجلد غير موجود. إن كان على قرص، فوصّله وحاول مرة أخرى.
+library-no-refs = لا يوجد مجلد { $name }
+library-no-refs-about = تؤدي إضافة ورقة إلى إنشائه. { $how }
 library-choose-location = اختيار موقع آخر…
 library-recognising = جارٍ التعرّف…
 library-add = إضافة…

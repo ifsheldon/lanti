@@ -82,6 +82,7 @@ start-recent-pages = { $count ->
 cant-open = “{ $name }” 파일을 열 수 없습니다.
 open-missing = 파일이 더 이상 없습니다. 이동되었거나 이름이 바뀌었거나 삭제되었을 수 있습니다.
 open-denied = 이 파일을 읽을 권한이 없습니다.
+open-denied-privacy = 이 앱에 사용이 허용되지 않은 폴더에 있습니다. 시스템 설정에서 허용한 다음 파일을 다시 여세요.
 open-folder = PDF가 아니라 폴더입니다.
 open-empty = 파일이 비어 있습니다.
 open-not-pdf = 이 파일은 PDF가 아닙니다.
@@ -776,7 +777,7 @@ about-version = 버전 { $version }
 about-copy-version = 버전 복사
 about-copied = 복사됨
 about-built-on = { $count ->
-    *[other] hayro, vello, Rune 및 기타 오픈 소스 크레이트 { $count }개를 기반으로 제작되었습니다.
+    *[other] PDF 리더 Darkline을 기반으로 hayro, vello, Rune 및 기타 오픈 소스 크레이트 { $count }개를 사용해 제작되었습니다.
 }
 about-website = 웹사이트
 about-source = 소스
@@ -864,6 +865,7 @@ scan-size = { $count ->
     *[other] { $count }페이지 · { $size }
 }
 scan-none-found = 스캐너를 찾을 수 없음
+scan-network-refused = { $app }에 로컬 네트워크에서 스캐너를 찾을 권한이 없습니다.
 scan-help = 스캐너를 찾을 수 없습니까?
 scan-help-title = 스캐너를 찾을 수 없습니까?
 scan-help-on = 스캐너가 켜져 있고 이 네트워크에 연결되어 있습니까? USB 스캐너라면 케이블이 연결되어 있습니까?
@@ -3013,6 +3015,9 @@ library-change = 변경…
 library-location-about = 여기에 { $refs } 폴더와 프로젝트 파일이 만들어집니다.
 library-choose-a-folder = 라이브러리 폴더를 선택하세요.
 library-couldnt-make = 이 폴더를 사용할 수 없습니다: { $why }
+library-refused = { $app }에 이 폴더를 사용할 권한이 없습니다. 다른 폴더를 선택하거나 폴더의 권한을 변경하세요.
+library-refused-privacy = { $app }에 이 폴더를 사용할 권한이 없습니다. 다른 폴더를 선택하거나 시스템 설정에서 허용하세요.
+privacy-open-settings = 시스템 설정 열기
 library-your-name = 이름(선택 사항)
 library-your-name-short = 이름
 library-your-name-about = 직접 추가한 주석에 기록되어 에이전트가 추가한 주석과 구별됩니다.
@@ -3024,6 +3029,16 @@ library-open-existing = 기존 프로젝트 열기…
 library-not-found = 라이브러리를 찾을 수 없음
 library-not-found-about = 폴더가 없습니다. 외장 드라이브에 있다면 연결한 뒤 다시 시도하세요.
 library-try-again = 다시 시도
+library-why-denied = { $app }에 ‘{ $name }’을(를) 사용할 권한이 없습니다.
+library-why-privacy = { $app }에 ‘{ $name }’을(를) 사용할 권한이 없습니다. 시스템 설정에서 허용하세요.
+library-why-full = 디스크가 가득 찼습니다.
+library-why-read-only = 디스크가 읽기 전용입니다.
+library-why-gone = ‘{ $name }’이(가) 더 이상 없습니다.
+library-unread-folders = { $names }을(를) 읽을 수 없습니다
+library-unread-folders-about = 그 안의 논문은 표시되지 않습니다. { $why }
+library-unread-missing = 폴더가 없습니다. 외장 드라이브에 있다면 연결한 뒤 다시 시도하세요.
+library-no-refs = { $name } 폴더가 없습니다
+library-no-refs-about = 논문을 추가하면 만들어집니다. { $how }
 library-choose-location = 다른 위치 선택…
 library-recognising = 인식 중…
 library-add = 추가…

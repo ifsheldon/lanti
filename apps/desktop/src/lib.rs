@@ -37,6 +37,7 @@ pub mod drive;
 pub mod edit;
 pub mod export;
 pub mod files;
+pub mod fonts;
 pub mod frames;
 pub mod gpu;
 pub mod groups;
@@ -87,6 +88,7 @@ pub mod pwa;
 pub mod portable;
 #[cfg(feature = "printing")]
 pub mod print;
+pub mod privacy;
 #[cfg(not(feature = "printing"))]
 #[path = "off/print.rs"]
 pub mod print;
@@ -320,6 +322,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         // The page's keys without modifiers, once the focused control passed them on (keymap.rs).
         on_key: Some(keymap::after),
         min_size: Some((480.0, 360.0)),
+        families: fonts::families(),
         ..AppSpec::new(crate::i18n::display_name(), size, app::init_headless, view)
     };
     rune::App::new(spec)
@@ -435,6 +438,7 @@ pub fn run() {
         // The page's keys without modifiers, once the focused control passed them on (keymap.rs).
         on_key: Some(keymap::after),
         min_size: Some((480.0, 360.0)),
+        families: fonts::families(),
         ..AppSpec::new(crate::i18n::display_name(), boot::window_size(), app::init, view)
     };
     // The tabs sit in the titlebar band, the traffic lights centred on them.

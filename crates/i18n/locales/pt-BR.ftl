@@ -102,6 +102,7 @@ start-recent-pages = { $count ->
 cant-open = Não é possível abrir { $name }
 open-missing = O arquivo não está mais lá. Ele pode ter sido movido, renomeado ou apagado.
 open-denied = Você não tem permissão para ler este arquivo.
+open-denied-privacy = Ele está em uma pasta que este app não tem permissão para usar. Permita o acesso em Ajustes do Sistema e abra o arquivo de novo.
 open-folder = Isto é uma pasta, não um PDF.
 open-empty = O arquivo está vazio.
 open-not-pdf = Este arquivo não é um PDF.
@@ -862,9 +863,9 @@ about-version = Versão { $version }
 about-copy-version = Copiar versão
 about-copied = Copiado
 about-built-on = { $count ->
-    [one] Feito com hayro, vello, Rune e mais um crate de código aberto.
-    [many] Feito com hayro, vello, Rune e mais { $count } de crates de código aberto.
-   *[other] Feito com hayro, vello, Rune e mais { $count } crates de código aberto.
+    [one] Feito a partir do leitor de PDF Darkline, com hayro, vello, Rune e mais um crate de código aberto.
+    [many] Feito a partir do leitor de PDF Darkline, com hayro, vello, Rune e mais { $count } de crates de código aberto.
+   *[other] Feito a partir do leitor de PDF Darkline, com hayro, vello, Rune e mais { $count } crates de código aberto.
 }
 about-website = Site
 about-source = Código-fonte
@@ -956,6 +957,7 @@ scan-size = { $count ->
    *[other] { $count } páginas · { $size }
 }
 scan-none-found = Nenhum scanner encontrado
+scan-network-refused = O { $app } não tem permissão para procurar scanners na rede local.
 scan-help = Não encontra seu scanner?
 scan-help-title = Não encontra seu scanner?
 scan-help-on = Ele está ligado e nesta rede? Se for um scanner USB: está conectado?
@@ -3284,6 +3286,9 @@ library-change = Alterar…
 library-location-about = Aqui são criados uma pasta { $refs } e um arquivo de projeto.
 library-choose-a-folder = Escolha uma pasta para a biblioteca.
 library-couldnt-make = Não foi possível usar esta pasta: { $why }
+library-refused = O { $app } não tem permissão para usar esta pasta. Escolha outra ou altere as permissões dela.
+library-refused-privacy = O { $app } não tem permissão para usar esta pasta. Escolha outra ou permita o acesso em Ajustes do Sistema.
+privacy-open-settings = Abrir Ajustes do Sistema
 library-your-name = Seu nome (opcional)
 library-your-name-short = Seu nome
 library-your-name-about = Fica nas anotações que você adiciona, para diferenciá-las das adicionadas por um agente.
@@ -3295,6 +3300,16 @@ library-open-existing = Abrir um projeto existente…
 library-not-found = Biblioteca não encontrada
 library-not-found-about = A pasta dela não está lá. Se estiver em uma unidade, conecte-a e tente de novo.
 library-try-again = Tentar de novo
+library-why-denied = O { $app } não tem permissão para usar “{ $name }”.
+library-why-privacy = O { $app } não tem permissão para usar “{ $name }”. Permita o acesso em Ajustes do Sistema.
+library-why-full = O disco está cheio.
+library-why-read-only = O disco é somente leitura.
+library-why-gone = “{ $name }” não está mais lá.
+library-unread-folders = Não foi possível ler { $names }
+library-unread-folders-about = Os artigos que estão ali não são mostrados. { $why }
+library-unread-missing = A pasta não está lá. Se estiver em uma unidade, conecte-a e tente de novo.
+library-no-refs = Não há uma pasta { $name }
+library-no-refs-about = Ela é criada quando você adiciona um artigo. { $how }
 library-choose-location = Escolher outro local…
 library-recognising = Reconhecendo…
 library-add = Adicionar…

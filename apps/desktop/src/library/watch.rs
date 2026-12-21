@@ -38,8 +38,9 @@ pub struct Watch {
     changes: Arc<Mutex<Changes>>,
     /// A watcher being made on a thread (registering thousands of folders takes a while).
     starting: Option<std::sync::mpsc::Receiver<Result<platform::Watcher, String>>>,
-    /// The reference directories watched, for the project being shown.
-    dirs: Vec<PathBuf>,
+    /// The reference directories watched, for the project being shown, and whether each was
+    /// there: one that wasn't is watched for (`platform::watch`), and in full once it is.
+    dirs: Vec<(PathBuf, bool)>,
     /// Item folders the app itself just renamed or trashed, and when.
     own: Vec<(PathBuf, Instant)>,
     /// Items being read again on a thread.
@@ -88,13 +89,15 @@ struct Changes {
 pub fn start(s: &mut App) {
     let st = &mut s.library;
     let Some(d) = &st.data else { return };
-    let dirs: Vec<PathBuf> = d.lib.project.refs_dirs().into_iter().map(|(_, p)| p).collect();
+    let there = |p: &Path| !d.lib.problems.iter().any(|x| x.code == "refs_missing" && x.path == p);
+    let dirs: Vec<(PathBuf, bool)> = d.lib.project.refs_dirs().into_iter().map(|(_, p)| { let t = there(&p); (p, t) }).collect();
     if st.watch.watcher.is_some() && st.watch.dirs == dirs {
         return;
     }
     stop(s);
     let w = &mut s.library.watch;
     w.dirs.clone_from(&dirs);
+    let dirs: Vec<PathBuf> = dirs.into_iter().map(|(p, _)| p).collect();
     let generation = {
         let mut c = w.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         c.generation += 1;
@@ -240,11 +243,15 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
 }
 
 /// The item folders `paths` touched, or `None` when the change is the collections' own (a
-/// folder that isn't an item made or removed): then the tree must be read again. Which folder is
+/// folder that isn't an item made or removed) or a reference directory came or went: then the
+/// tree must be read again. Which folder is
 /// an item is the scan's rule (`lanti_library::scan::Places`).
 fn affected(d: &Data, own: &[(PathBuf, Instant)], paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
     let known: HashSet<&Path> = d.lib.items.iter().map(|i| i.dir.as_path()).collect();
     let places = Places::new(&d.lib.project);
+    if places.refs_changed(&d.lib) {
+        return None;
+    }
     let mut out: Vec<PathBuf> = Vec::new();
     let mut seen: HashSet<PathBuf> = HashSet::new();
     for p in paths {

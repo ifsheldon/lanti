@@ -1710,6 +1710,8 @@ pub fn body(s: &App, k: &Kit, dark: bool, window: (f32, f32), body_y: f32, conte
 pub enum Failure {
     Missing,
     Denied,
+    /// macOS keeps the app away from its folder (`privacy`).
+    Privacy,
     Folder,
     Empty,
     NotPdf,
@@ -1726,6 +1728,7 @@ impl Failure {
     pub fn of(path: &std::path::Path, error: &str) -> Failure {
         match crate::files::probe(path) {
             crate::files::Probe::Missing => Failure::Missing,
+            crate::files::Probe::Denied if crate::privacy::refuses(path) => Failure::Privacy,
             crate::files::Probe::Denied => Failure::Denied,
             crate::files::Probe::Folder => Failure::Folder,
             crate::files::Probe::Empty => Failure::Empty,
@@ -1741,6 +1744,7 @@ impl Failure {
         match self {
             Failure::Missing => t::open_missing(),
             Failure::Denied => t::open_denied(),
+            Failure::Privacy => t::open_denied_privacy(),
             Failure::Folder => t::open_folder(),
             Failure::Empty => t::open_empty(),
             Failure::NotPdf => t::open_not_pdf(),
@@ -1777,6 +1781,7 @@ pub fn failed(tab: &crate::tab::Tab, error: &str, k: &Kit) -> El {
         .child(text(t::cant_open(&tab.title)).font(TITLE).color(c.text_base).wrap().align(rune::Align::Center).max_w(520.0))
         .child(text(why).font(k.ty.ui).color(c.text_muted).wrap().align(rune::Align::Center).max_w(420.0))
         .child(el().h(6.0))
+        .children((tab.failure == Some(Failure::Privacy)).then(|| crate::privacy::button(crate::privacy::Pane::Files, "failed-settings", k)))
         .child(details)
         .children(tab.details.then(|| text(error.to_string()).font(k.ty.small).color(c.text_faint).wrap_anywhere().align(rune::Align::Center).max_w(520.0).key("failed-why")))
 }

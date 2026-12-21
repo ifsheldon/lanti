@@ -72,7 +72,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let inner = match &st.load {
         Load::NoProject => return frame(super::first_run::screen(s, k, dark), k, false),
         Load::Missing(path) => super::first_run::missing(path, k, dark),
-        Load::Failed { path, why } => failed(path, why, k),
+        Load::Failed { path, why, settings } => failed(path, why, *settings, k),
         Load::Loading(_) | Load::Ready => table_area(s, k, dark, (side, detail), table_width(s, width, side, detail), left),
     };
     // Without the sidebar the frame brings its own row and insets (`frame`).
@@ -141,11 +141,11 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
             col().key("library-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k))
         }
         None => el().grow(1.0),
-        Some(d) if d.rows.is_empty() && !pending => empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k),
+        Some(d) if d.rows.is_empty() && !pending => super::unread::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k)),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => table(s, k, dark, table_w),
     };
-    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
+    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(super::unread::strip(s, k)).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
     // A right-click where there's no row or header: the list's own menu.
     middle = middle.child(list.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open_blank(s, p.into())));
     // The details pane once there are items to pick.
@@ -682,7 +682,7 @@ fn no_match(s: &App, k: &Kit) -> El {
 }
 
 /// The project that couldn't be opened: why, its path, and another to choose.
-fn failed(path: &std::path::Path, why: &str, k: &Kit) -> El {
+fn failed(path: &std::path::Path, why: &str, settings: bool, k: &Kit) -> El {
     let c = &k.c;
     let choose = Button::new(t::library_choose_folder()).on_press(|s: &mut App, tx: &mut Tx| super::choose_folder(s, tx, false)).build(k).key("library-choose");
     col()
@@ -697,7 +697,7 @@ fn failed(path: &std::path::Path, why: &str, k: &Kit) -> El {
         .child(text(why.to_string()).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(PARAGRAPH_W))
         // The path, unless the error already says it.
         .children((!why.contains(&*path.to_string_lossy())).then(|| text(path.display().to_string()).font(k.ty.mono).color(c.text_muted).wrap_anywhere().align(Align::Center).max_w(PARAGRAPH_W).selectable(true)))
-        .child(choose.mt(8.0))
+        .child(row().gap(8.0).mt(8.0).child(choose).children(settings.then(|| crate::privacy::button(crate::privacy::Pane::Files, "library-system-settings", k))).child(super::first_run::retry(k)))
 }
 
 /// Whether to add what nothing recognised (spec 11.2): what it is and why it wasn't, what adding

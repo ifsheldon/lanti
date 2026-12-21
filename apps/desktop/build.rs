@@ -25,7 +25,7 @@ fn main() {
     }
     let (name, id) = (constant("NAME"), constant("BUNDLE_ID"));
     let plist = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n<key>CFBundleName</key><string>{name}</string>\n<key>CFBundleDisplayName</key><string>{name}</string>\n<key>CFBundleIdentifier</key><string>{id}</string>\n<key>NSHighResolutionCapable</key><true/>\n<key>NSLocalNetworkUsageDescription</key><string>{name} looks for scanners on your network, to scan pages into a PDF.</string>\n<key>NSBonjourServices</key><array><string>_uscan._tcp</string><string>_uscans._tcp</string></array>\n</dict></plist>\n"
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n<key>CFBundleName</key><string>{name}</string>\n<key>CFBundleDisplayName</key><string>{name}</string>\n<key>CFBundleIdentifier</key><string>{id}</string>\n<key>NSHighResolutionCapable</key><true/>\n<key>NSLocalNetworkUsageDescription</key><string>{name} looks for scanners on your network, to scan pages into a PDF.</string>\n<key>NSDocumentsFolderUsageDescription</key><string>{name} keeps your library in Documents, unless you choose another place.</string>\n<key>NSBonjourServices</key><array><string>_uscan._tcp</string><string>_uscans._tcp</string></array>\n</dict></plist>\n"
     );
     let path = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("Info.plist");
     std::fs::write(&path, plist).expect("write Info.plist");

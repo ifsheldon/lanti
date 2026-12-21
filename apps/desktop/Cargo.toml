@@ -116,11 +116,9 @@ reader-plugins = { path = "../../crates/plugins", features = ["engine"] }
 # SVG artwork placed as PDF vectors (reader-ops): off in the browser, where usvg is ~400 KB of
 # app_bg.wasm. The base dependency above keeps every other feature as the wasm build has them.
 reader-ops = { path = "../../crates/ops", default-features = false, features = ["svg"] }
-# The library tab (src/library/platform.rs): the network ingest goes through, the system's trash
-# for Delete (`jiff`: the deletion date a Linux trash record needs to be sorted and restored),
-# and a watcher on the project's folders (Rune's own, inotify and ReadDirectoryChangesW).
+# The library tab (src/library/platform.rs): the network ingest goes through, and
+# a watcher on the project's folders (Rune's own, inotify and ReadDirectoryChangesW).
 lanti-library = { path = "../../crates/library", features = ["net"] }
-trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop", "jiff"] }
 rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "d525746df3cf35fdf6750bd2aba2d673360559ea" }
 # What the library remembers outside every project (src/library/remember.rs): reading positions
 # and status by content hash, the last-fetched BibTeX, recent searches. Its engine is SQLite,
@@ -154,6 +152,11 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "d525746df3cf35fdf6750
 # object URL that owns them until a frame after the clip leaves the tree.
 web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag", "Url", "Window", "Headers", "Request", "RequestInit", "RequestMode", "RequestCredentials", "RequestRedirect", "Response"] }
 
+# The system's trash for Delete (src/library/platform.rs; `jiff`: the deletion date a Linux trash
+# record needs to be sorted and restored). macOS's is called there directly.
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "macos")))'.dependencies]
+trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop", "jiff"] }
+
 # Windows system calls, local time for the "Saved 14:32" receipt
 # (src/recovery.rs), whether a process runs (src/print), and agents' same-user checks and pipe
 # (src/agents).
@@ -183,7 +186,7 @@ sha2 = "0.11"
 # Printing (src/print): the system's print panel, drawn with CoreGraphics.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["std", "NSArray", "NSDictionary", "NSGeometry", "NSKeyValueObserving", "NSObject", "NSProcessInfo", "NSRange", "NSSet", "NSString", "NSURL", "NSUserDefaults", "NSValue"] }
+objc2-foundation = { version = "0.3", features = ["std", "NSArray", "NSDictionary", "NSError", "NSFileManager", "NSGeometry", "NSKeyValueObserving", "NSObject", "NSProcessInfo", "NSRange", "NSSet", "NSString", "NSURL", "NSUserDefaults", "NSValue"] }
 objc2-app-kit = { version = "0.3", features = ["std", "objc2-core-foundation", "objc2-core-graphics", "NSButton", "NSCell", "NSControl", "NSGraphicsContext", "NSLayoutAnchor", "NSLayoutConstraint", "NSPrintInfo", "NSPrintOperation", "NSPrintPanel", "NSPrinter", "NSResponder", "NSStackView", "NSUserInterfaceLayout", "NSView", "NSViewController", "NSWindow", "NSWorkspace"] }
 objc2-core-foundation = { version = "0.3", features = ["std", "CFData", "CFString", "CFURL", "CFCGTypes"] }
 objc2-core-graphics = { version = "0.3", features = ["std", "CGColorSpace", "CGContext", "CGDataProvider", "CGImage", "CGPDFDocument", "CGPDFPage"] }

@@ -82,6 +82,7 @@ start-recent-pages = { $count ->
 cant-open = 無法打開 { $name }
 open-missing = 檔案已不在原處，可能已被移動、重新命名或刪除。
 open-denied = 你沒有讀取此檔案的權限。
+open-denied-privacy = 它所在的資料夾不允許這個應用程式使用。請在「系統設定」裡允許，然後重新打開檔案。
 open-folder = 這是一個資料夾，不是 PDF。
 open-empty = 檔案是空的。
 open-not-pdf = 此檔案不是 PDF。
@@ -776,7 +777,7 @@ about-version = 版本 { $version }
 about-copy-version = 拷貝版本
 about-copied = 已拷貝
 about-built-on = { $count ->
-   *[other] 以 hayro、vello、Rune 及其他 { $count } 個開放原始碼 crate 建構。
+   *[other] 以 PDF 閱讀器 Darkline 為基礎開發，並使用了 hayro、vello、Rune 及其他 { $count } 個開放原始碼 crate。
 }
 about-website = 網站
 about-source = 原始碼
@@ -864,6 +865,7 @@ scan-size = { $count ->
    *[other] { $count } 頁 · { $size }
 }
 scan-none-found = 找不到掃描器
+scan-network-refused = { $app }沒有權限在本地網路上尋找掃描器。
 scan-help = 找不到你的掃描器？
 scan-help-title = 找不到你的掃描器？
 scan-help-on = 掃描器是否已開機並連上這個網路？如果是 USB 掃描器，是否已插上？
@@ -3011,6 +3013,9 @@ library-change = 更改…
 library-location-about = 會在這裡建立一個 { $refs } 資料夾和一個專案檔案。
 library-choose-a-folder = 請選擇文獻庫的資料夾。
 library-couldnt-make = 無法使用這個資料夾：{ $why }
+library-refused = { $app }沒有權限使用這個資料夾。請換一個，或者修改它的權限。
+library-refused-privacy = { $app }沒有權限使用這個資料夾。請換一個，或者在「系統設定」裡允許。
+privacy-open-settings = 打開「系統設定」
 library-your-name = 你的名字（可以不填）
 library-your-name-short = 你的名字
 library-your-name-about = 寫在你加的標注上，用來和 agent 加的標注分開。
@@ -3022,6 +3027,16 @@ library-open-existing = 打開現有的專案…
 library-not-found = 找不到文獻庫
 library-not-found-about = 它的資料夾不在了。如果在外接磁碟上，請接上後重試。
 library-try-again = 重試
+library-why-denied = { $app }沒有權限使用「{ $name }」。
+library-why-privacy = { $app }沒有權限使用「{ $name }」。請在「系統設定」裡允許。
+library-why-full = 磁碟已滿。
+library-why-read-only = 磁碟是唯讀的。
+library-why-gone = 「{ $name }」已經不在了。
+library-unread-folders = 讀不到 { $names }
+library-unread-folders-about = 裡面的文獻沒有顯示。{ $why }
+library-unread-missing = 資料夾不在了。如果在外接磁碟上，請接上後重試。
+library-no-refs = 找不到 { $name } 資料夾
+library-no-refs-about = 新增一篇文獻就會建立它。{ $how }
 library-choose-location = 重新選擇位置…
 library-recognising = 辨識中…
 library-add = 新增…

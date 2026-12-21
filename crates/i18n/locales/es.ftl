@@ -102,6 +102,7 @@ start-recent-pages = { $count ->
 cant-open = No se puede abrir { $name }
 open-missing = El archivo ya no está. Puede que se haya movido, renombrado o eliminado.
 open-denied = No tienes permiso para leer este archivo.
+open-denied-privacy = Está en una carpeta que esta app no tiene permiso para usar. Permite el acceso en Ajustes del Sistema y vuelve a abrir el archivo.
 open-folder = Esto es una carpeta, no un PDF.
 open-empty = El archivo está vacío.
 open-not-pdf = Este archivo no es un PDF.
@@ -862,9 +863,9 @@ about-version = Versión { $version }
 about-copy-version = Copiar versión
 about-copied = Copiado
 about-built-on = { $count ->
-    [one] Creado con hayro, vello, Rune y otro crate de código abierto.
-    [many] Creado con hayro, vello, Rune y otros { $count } de crates de código abierto.
-   *[other] Creado con hayro, vello, Rune y otros { $count } crates de código abierto.
+    [one] Creado a partir del lector de PDF Darkline, con hayro, vello, Rune y otro crate de código abierto.
+    [many] Creado a partir del lector de PDF Darkline, con hayro, vello, Rune y otros { $count } de crates de código abierto.
+   *[other] Creado a partir del lector de PDF Darkline, con hayro, vello, Rune y otros { $count } crates de código abierto.
 }
 about-website = Sitio web
 about-source = Código fuente
@@ -956,6 +957,7 @@ scan-size = { $count ->
    *[other] { $count } páginas · { $size }
 }
 scan-none-found = No se encontró ningún escáner
+scan-network-refused = { $app } no tiene permiso para buscar escáneres en la red local.
 scan-help = ¿No encuentras tu escáner?
 scan-help-title = ¿No encuentras tu escáner?
 scan-help-on = ¿Está encendido y en esta red? Si es USB, ¿está conectado?
@@ -3239,6 +3241,9 @@ library-change = Cambiar…
 library-location-about = Aquí se crean una carpeta { $refs } y un archivo de proyecto.
 library-choose-a-folder = Elige una carpeta para la biblioteca.
 library-couldnt-make = No se puede usar esta carpeta: { $why }
+library-refused = { $app } no tiene permiso para usar esta carpeta. Elige otra o cambia sus permisos.
+library-refused-privacy = { $app } no tiene permiso para usar esta carpeta. Elige otra o permite el acceso en Ajustes del Sistema.
+privacy-open-settings = Abrir Ajustes del Sistema
 library-your-name = Tu nombre (opcional)
 library-your-name-short = Tu nombre
 library-your-name-about = Se escribe en las anotaciones que añades, para distinguirlas de las de un agente.
@@ -3250,6 +3255,16 @@ library-open-existing = Abrir un proyecto existente…
 library-not-found = No se encuentra la biblioteca
 library-not-found-about = Su carpeta no está. Si está en una unidad, conéctala y vuelve a intentarlo.
 library-try-again = Reintentar
+library-why-denied = { $app } no tiene permiso para usar «{ $name }».
+library-why-privacy = { $app } no tiene permiso para usar «{ $name }». Permite el acceso en Ajustes del Sistema.
+library-why-full = El disco está lleno.
+library-why-read-only = El disco es de solo lectura.
+library-why-gone = «{ $name }» ya no está.
+library-unread-folders = No se puede leer { $names }
+library-unread-folders-about = Los artículos que contiene no se muestran. { $why }
+library-unread-missing = La carpeta no está. Si está en una unidad, conéctala y vuelve a intentarlo.
+library-no-refs = No hay ninguna carpeta { $name }
+library-no-refs-about = Se crea al añadir un artículo. { $how }
 library-choose-location = Elegir otra ubicación…
 library-recognising = Reconociendo…
 library-add = Añadir…

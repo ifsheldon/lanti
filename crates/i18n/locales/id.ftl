@@ -82,6 +82,7 @@ start-recent-pages = { $count ->
 cant-open = Tidak dapat membuka { $name }
 open-missing = File sudah tidak ada. Mungkin telah dipindahkan, diganti namanya, atau dihapus.
 open-denied = Anda tidak punya izin untuk membaca file ini.
+open-denied-privacy = File ini ada di folder yang tidak boleh dipakai aplikasi ini. Izinkan di Pengaturan Sistem, lalu buka lagi filenya.
 open-folder = Ini folder, bukan PDF.
 open-empty = File ini kosong.
 open-not-pdf = File ini bukan PDF.
@@ -776,7 +777,7 @@ about-version = Versi { $version }
 about-copy-version = Salin versi
 about-copied = Disalin
 about-built-on = { $count ->
-   *[other] Dibangun di atas hayro, vello, Rune, dan { $count } crate open-source lainnya.
+   *[other] Dibangun di atas pembaca PDF Darkline, dengan hayro, vello, Rune, dan { $count } crate open-source lainnya.
 }
 about-website = Situs web
 about-source = Kode sumber
@@ -864,6 +865,7 @@ scan-size = { $count ->
    *[other] { $count } halaman · { $size }
 }
 scan-none-found = Pemindai tidak ditemukan
+scan-network-refused = { $app } tidak diizinkan mencari pemindai di jaringan lokal.
 scan-help = Tidak dapat menemukan pemindai Anda?
 scan-help-title = Tidak dapat menemukan pemindai Anda?
 scan-help-on = Apakah pemindai menyala dan terhubung ke jaringan ini? Pemindai USB: apakah sudah tercolok?
@@ -3012,6 +3014,9 @@ library-change = Ubah…
 library-location-about = Folder { $refs } dan file proyek dibuat di sini.
 library-choose-a-folder = Pilih folder untuk pustaka.
 library-couldnt-make = Tidak dapat memakai folder ini: { $why }
+library-refused = { $app } tidak diizinkan memakai folder ini. Pilih folder lain, atau ubah izinnya.
+library-refused-privacy = { $app } tidak diizinkan memakai folder ini. Pilih folder lain, atau izinkan di Pengaturan Sistem.
+privacy-open-settings = Buka Pengaturan Sistem
 library-your-name = Nama Anda (opsional)
 library-your-name-short = Nama Anda
 library-your-name-about = Ditulis pada anotasi yang Anda tambahkan, untuk membedakannya dari anotasi agen.
@@ -3023,6 +3028,16 @@ library-open-existing = Buka proyek yang ada…
 library-not-found = Pustaka tidak ditemukan
 library-not-found-about = Foldernya tidak ada. Jika ada di drive, sambungkan drive lalu coba lagi.
 library-try-again = Coba lagi
+library-why-denied = { $app } tidak diizinkan memakai “{ $name }”.
+library-why-privacy = { $app } tidak diizinkan memakai “{ $name }”. Izinkan di Pengaturan Sistem.
+library-why-full = Disk penuh.
+library-why-read-only = Disk hanya bisa dibaca.
+library-why-gone = “{ $name }” sudah tidak ada.
+library-unread-folders = Tidak dapat membaca { $names }
+library-unread-folders-about = Makalah di dalamnya tidak ditampilkan. { $why }
+library-unread-missing = Foldernya tidak ada. Jika ada di drive, sambungkan drive lalu coba lagi.
+library-no-refs = Tidak ada folder { $name }
+library-no-refs-about = Folder ini dibuat saat Anda menambahkan makalah. { $how }
 library-choose-location = Pilih lokasi lain…
 library-recognising = Mengenali…
 library-add = Tambah…

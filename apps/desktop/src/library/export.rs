@@ -44,9 +44,9 @@ fn write(s: &mut App, root: PathBuf, target: PathBuf) {
         let r = (|| {
             // Never over a library attachment (spec 4.6), as every save the app makes.
             super::annotations::guard(&target).map_err(|e| e.to_string())?;
-            let p = Project::open(&root, crate::brand::PROJECT_FILE).map_err(|e| e.message)?;
+            let p = Project::open(&root, crate::brand::PROJECT_FILE).map_err(|e| super::why::why(&e))?;
             let lib = scan::scan(&p);
-            let (text, skipped) = lib.export_bib().map_err(|e| e.message)?;
+            let (text, skipped) = lib.export_bib().map_err(|e| super::why::why(&e))?;
             let n = lib.items.len() - skipped.len();
             let left: Vec<(String, String)> = skipped
                 .iter()
@@ -55,7 +55,7 @@ fn write(s: &mut App, root: PathBuf, target: PathBuf) {
                     (i.key.clone(), format!("{}/{}: {why}", i.rel_dir(), item::BIB_FILE))
                 })
                 .collect();
-            fsio::write_atomic(&target, text.as_bytes()).map_err(|e| e.message)?;
+            fsio::write_atomic(&target, text.as_bytes()).map_err(|e| super::why::why(&e))?;
             Ok((target, n, left))
         })();
         if tx.send(r).is_ok() {

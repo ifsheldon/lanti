@@ -17,33 +17,59 @@ pub fn pdf() -> &'static dyn PdfReader {
     &lanti_library_pdf::PdfEngine
 }
 
-/// Move a file or folder to the system's trash (the Trash, the Recycle Bin, the freedesktop
-/// trash), where the person can take it back: `trash` uses each system's own call (NSFileManager,
-/// IFileOperation, the freedesktop.org trash spec).
-///
-/// On macOS the crate's own default asks Finder through `osascript` instead: that needs the
-/// person's leave to control Finder, plays its sound, and took 6 s for one small folder.
+/// Move a file or folder to the system's trash (the Recycle Bin, the freedesktop trash), where
+/// the person can take it back: `trash` uses each system's own call (IFileOperation, the
+/// freedesktop.org trash spec). `Err` in the person's words (`why`).
+#[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
 pub fn to_trash(path: &Path) -> Result<(), String> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let trash = trash::TrashContext::new();
-        #[cfg(target_os = "macos")]
-        let trash = {
-            use trash::macos::{DeleteMethod, TrashContextExtMacos};
-            let mut trash = trash;
-            trash.set_delete_method(DeleteMethod::NsFileManager);
-            trash
-        };
-        trash.delete(path).map_err(|e| e.to_string())
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = path;
-        Err("no trash here".into())
-    }
+    trash::TrashContext::new().delete(path).map_err(|e| match e {
+        #[cfg(unix)]
+        trash::Error::FileSystem { path, source } => super::why::why_io(&path, source),
+        e => e.to_string(),
+    })
 }
 
-/// A watcher on `dirs` (recursively), calling `changed` with the paths each change touched, or
+/// The Trash, through NSFileManager: `trash` calls the same, but keeps only the text of its
+/// error, and the number under it is what says why in the person's words. (The crate's default,
+/// asking Finder through `osascript`, needs the person's leave to control Finder, plays its
+/// sound, and took 6 s for one small folder.)
+#[cfg(target_os = "macos")]
+pub fn to_trash(path: &Path) -> Result<(), String> {
+    use objc2_foundation::{NSError, NSFileManager, NSURL};
+    // A symlink to a folder is a file here: it goes, not what it points to.
+    let is_dir = path.symlink_metadata().map_err(|e| super::why::why_io(path, e))?.is_dir();
+    let url = if is_dir { NSURL::from_directory_path(path) } else { NSURL::from_file_path(path) };
+    // Only when the URL names this very file: a name that isn't UTF-8 may come out as another.
+    let url = url.filter(|u| u.to_file_path().is_some_and(|p| p == path)).ok_or_else(|| format!("no file URL for {}", path.display()))?;
+    /// The system's number for `e`, which Foundation wraps in errors of its own.
+    fn os_error(e: &NSError) -> Option<i32> {
+        // The text of `NSPOSIXErrorDomain`, itself an extern static that takes `unsafe` to read.
+        if e.domain().to_string() == "NSPOSIXErrorDomain" {
+            return i32::try_from(e.code()).ok();
+        }
+        if let Some(n) = e.underlyingErrors().iter().find_map(|u| os_error(&u)) {
+            return Some(n);
+        }
+        // Refused, it often gives only Cocoa's own number (NSFileWriteNoPermissionError…).
+        match (e.domain().to_string().as_str(), e.code()) {
+            ("NSCocoaErrorDomain", 513) => Some(libc::EACCES),
+            ("NSCocoaErrorDomain", 640) => Some(libc::ENOSPC),
+            ("NSCocoaErrorDomain", 642) => Some(libc::EROFS),
+            ("NSCocoaErrorDomain", 4) => Some(libc::ENOENT),
+            _ => None,
+        }
+    }
+    NSFileManager::defaultManager()
+        .trashItemAtURL_resultingItemURL_error(&url, None)
+        .map_err(|e| os_error(&e).map_or_else(|| e.localizedDescription().to_string(), |n| super::why::why_io(path, std::io::Error::from_raw_os_error(n))))
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn to_trash(_: &Path) -> Result<(), String> {
+    Err("no trash here".into())
+}
+
+/// A watcher on `dirs` (recursively; one that isn't there, on it appearing), calling `changed` with the paths each change touched, or
 /// none when the system lost track and everything must be read again. Dropping it stops it.
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
 pub struct Watcher(#[expect(dead_code, reason = "held so that dropping the Watcher stops it")] rune_fs_watch::Watcher);
@@ -59,6 +85,14 @@ pub struct Watcher;
 /// about 30 000 entries to stat.
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
 const POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// What to watch for the folder `dir`: itself with all that is in it, or, when it isn't there, the
+/// nearest folder above it, alone, where it (or the next one down to it) would appear: a first
+/// paper added, a `git pull`.
+#[cfg(not(target_arch = "wasm32"))]
+fn to_watch(dir: &Path) -> Option<(&Path, bool)> {
+    if dir.is_dir() { Some((dir, true)) } else { dir.ancestors().skip(1).find(|d| d.is_dir()).map(|d| (d, false)) }
+}
 
 pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + 'static) -> Result<Watcher, String> {
     // TODO: temporary. `rune-fs-watch` has no macOS backend, and its polling fallback rescans
@@ -77,8 +111,11 @@ pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + '
             Err(_) => changed(None),
         };
         let mut w = notify::RecommendedWatcher::new(handler, notify::Config::default()).map_err(|e| e.to_string())?;
-        for d in dirs.iter().filter(|d| d.is_dir()) {
-            w.watch(d, RecursiveMode::Recursive).map_err(|e| e.to_string())?;
+        for d in dirs {
+            if let Some((d, whole)) = to_watch(d) {
+                let mode = if whole { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
+                w.watch(d, mode).map_err(|e| e.to_string())?;
+            }
         }
         Ok(Watcher(w))
     }
@@ -91,8 +128,11 @@ pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + '
             Err(_) => changed(None),
         };
         let mut w = if cfg!(any(target_os = "linux", target_os = "windows")) { W::new(handler) } else { W::new_polling(handler, POLL) }.map_err(|e| e.to_string())?;
-        for d in dirs.iter().filter(|d| d.is_dir()) {
-            w.watch(d, RecursiveMode::Recursive).map_err(|e| e.to_string())?;
+        for d in dirs {
+            if let Some((d, whole)) = to_watch(d) {
+                let mode = if whole { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
+                w.watch(d, mode).map_err(|e| e.to_string())?;
+            }
         }
         Ok(Watcher(w))
     }

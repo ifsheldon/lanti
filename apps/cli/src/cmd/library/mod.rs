@@ -587,7 +587,7 @@ fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     }
     let filter = Filter { collection: a.collection.clone(), tags: a.tags.clone(), author: a.author.clone(), dates };
     let p = project(at)?;
-    let lib = scan::scan(&p);
+    let lib = read_all(&p);
     // The reading status, when the app's state store is there: wanted by --unread, else only
     // reported (without it the items list all the same).
     let statuses = match crate::library_state::Statuses::read(&p.root) {
@@ -636,7 +636,7 @@ fn shelf(at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     use lanti_library::shelf::Stage;
     use lanti_state::ReadingStatus;
     let p = project(at)?;
-    let lib = scan::scan(&p);
+    let lib = read_all(&p);
     let kept = crate::library_state::Statuses::read(&p.root)?;
     let stage = |i: &Item| {
         kept.of(i).map(|s| match s {
@@ -710,7 +710,7 @@ fn search_cmd(a: &SearchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
             match Project::open(&kp.path, brand::PROJECT_FILE) {
                 Ok(p) => {
                     projects.push(SearchProject { root: path_str(&p.root), name: Some(p.display_name()), error: None });
-                    libs.push(scan::scan(&p));
+                    libs.push(read_all(&p));
                 }
                 Err(e) => {
                     note(format!("{}: {e}", kp.path.display()));
@@ -721,7 +721,7 @@ fn search_cmd(a: &SearchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
     } else {
         let p = project(at)?;
         projects.push(SearchProject { root: path_str(&p.root), name: Some(p.display_name()), error: None });
-        libs.push(scan::scan(&p));
+        libs.push(read_all(&p));
     }
     let hits: Vec<(&Library, &Item)> = libs.iter().flat_map(|l| l.items.iter().filter(|i| search::matches(i, &a.words)).map(move |i| (l, i))).collect();
     if g.json {
@@ -924,6 +924,25 @@ pub struct LibCheckDoc {
     problems: Vec<ProblemDoc>,
 }
 
+/// The whole project read, with a note for each folder whose items it can't list: an empty or a
+/// short list isn't taken for all there is.
+fn read_all(p: &Project) -> Library {
+    let lib = read_to_add(p);
+    for x in lib.problems.iter().filter(|x| x.made_by_adding) {
+        note(format!("{}: {}; adding a paper makes it", x.path.display(), x.message));
+    }
+    lib
+}
+
+/// `read_all` for a command that puts items in: a folder it is about to make isn't worth a note.
+fn read_to_add(p: &Project) -> Library {
+    let lib = scan::scan(p);
+    for x in lib.problems.iter().filter(|x| x.hides_items() && !x.made_by_adding) {
+        note(format!("{}: {}; items in it aren't listed", x.path.display(), x.message));
+    }
+    lib
+}
+
 fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let lib = scan::scan(&p);
@@ -972,7 +991,7 @@ pub struct LibBibDoc {
 
 fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let lib = scan::scan(&p);
+    let lib = read_all(&p);
     let (text, skipped) = lib.export_bib().map_err(fail)?;
     for s in &skipped {
         note(format!("left out {}: its {BIB_FILE} doesn't read", s.key));
@@ -1022,7 +1041,7 @@ pub struct LibRenameDoc {
 
 fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let lib = scan::scan(&p);
+    let lib = read_all(&p);
     let plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
     if !a.dry_run {
         plan.apply().map_err(fail)?;
@@ -1064,7 +1083,7 @@ fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             let parsed = lanti_library::bibtex::parse_file(&src).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
             let entry = parsed.entries.first();
             // Collisions against the project when there is one (a key is unique project-wide).
-            let lib = if at.project.is_some() || at.global_project { Some(scan::scan(&project(at)?)) } else { std::env::current_dir().ok().and_then(|d| Project::find(&d, brand::PROJECT_FILE).ok()).map(|p| scan::scan(&p)) };
+            let lib = if at.project.is_some() || at.global_project { Some(read_all(&project(at)?)) } else { std::env::current_dir().ok().and_then(|d| Project::find(&d, brand::PROJECT_FILE).ok()).map(|p| read_all(&p)) };
             let base = key::base(entry, file_name.as_deref());
             let k = key::generate(entry, file_name.as_deref(), |k| lib.as_ref().is_some_and(|l| l.is_taken(k)));
             if g.json {

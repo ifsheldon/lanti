@@ -92,8 +92,10 @@ pub mod remember;
 pub mod shelf;
 mod sidebar;
 mod trash;
+mod unread;
 pub mod view;
 mod watch;
+mod why;
 
 pub use fields::{commit_field, commit_key, commit_tag, remove_tag, submit_field};
 pub use first_run::user_name;
@@ -109,7 +111,7 @@ use lanti_library::{Item, Library, Project};
 use rune::{TextEdit, Tx, Waker};
 use rune_kit::{SortDir, TableState};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, channel};
 
@@ -196,8 +198,9 @@ pub enum Load {
     /// The registry has no project yet: the place for the first-run screen (`view::no_project`).
     NoProject,
     Loading(PathBuf),
-    /// The project couldn't be opened: its path and why.
-    Failed { path: PathBuf, why: String },
+    /// The project couldn't be opened: its path and why, and whether System Settings can help
+    /// (`projects::Refused`).
+    Failed { path: PathBuf, why: String, settings: bool },
     /// The project's folder isn't there (a drive not mounted, moved away): its path (spec 10.1).
     Missing(PathBuf),
     Ready,
@@ -343,7 +346,7 @@ struct Loaded {
 enum Unread {
     /// Its folder isn't there.
     Missing,
-    Failed(String),
+    Failed { why: String, settings: bool },
 }
 
 /// Settings ▸ General ▸ Library: the name, the recognition switch, where a drop on another
@@ -494,7 +497,7 @@ impl State {
         let (failed, at) = (tx.clone(), path.clone());
         let spawned = crate::background::spawn("library-scan", move || {
             let t0 = rune::time::now();
-            let result = if path.is_dir() { Project::open(&path, crate::brand::PROJECT_FILE).map(|p| build(lanti_library::scan::scan(&p), sort)).map_err(|e| Unread::Failed(e.message)) } else { Err(Unread::Missing) };
+            let result = read_project(&path, sort);
             let ms = t0.elapsed().as_secs_f64() * 1000.0;
             // Not sent: a newer read (or another project) took this one's place.
             if tx.send(Loaded { generation, path, result, ms }).is_ok() {
@@ -503,7 +506,7 @@ impl State {
         });
         // No thread to read it on: said as the project not opening, never a table that waits.
         if let Err(e) = spawned
-            && failed.send(Loaded { generation, path: at, result: Err(Unread::Failed(e.to_string())), ms: 0.0 }).is_ok()
+            && failed.send(Loaded { generation, path: at, result: Err(Unread::Failed { why: e.to_string(), settings: false }), ms: 0.0 }).is_ok()
         {
             wake();
         }
@@ -586,6 +589,24 @@ impl State {
             self.resort();
         }
     }
+}
+
+/// The project at `path` read whole: on the scan's thread. A folder the system keeps the app out
+/// of is said to be that, not missing.
+fn read_project(path: &Path, sort: (Column, bool)) -> Result<Data, Unread> {
+    let there = match std::fs::metadata(path) {
+        Ok(m) => m.is_dir(),
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => true,
+        Err(_) => false,
+    };
+    if !there {
+        return Err(Unread::Missing);
+    }
+    let project = Project::open(path, crate::brand::PROJECT_FILE).map_err(|e| match projects::Refused::new(&e, path) {
+        Some(r) => Unread::Failed { why: r.words, settings: r.settings },
+        None => Unread::Failed { why: why::why(&e), settings: false },
+    })?;
+    Ok(build(lanti_library::scan::scan(&project), sort))
 }
 
 /// The rows, ids, sort, tree and tags of a scanned project: on the scan's thread.
@@ -742,9 +763,9 @@ fn landed(s: &mut App) -> bool {
             st.load = Load::Missing(l.path);
             watch::stop(s);
         }
-        Err(Unread::Failed(why)) => {
+        Err(Unread::Failed { why, settings }) => {
             st.data = None;
-            st.load = Load::Failed { path: l.path, why };
+            st.load = Load::Failed { path: l.path, why, settings };
             watch::stop(s);
         }
     }

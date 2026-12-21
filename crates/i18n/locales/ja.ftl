@@ -82,6 +82,7 @@ start-recent-pages = { $count ->
 cant-open = { $name }を開けません
 open-missing = ファイルが見つかりません。移動、名前の変更、または削除された可能性があります。
 open-denied = このファイルを読み取る権限がありません。
+open-denied-privacy = このアプリに使用が許可されていないフォルダにあります。“システム設定”で許可してから、ファイルを開き直してください。
 open-folder = これはフォルダで、PDFではありません。
 open-empty = ファイルが空です。
 open-not-pdf = このファイルはPDFではありません。
@@ -776,7 +777,7 @@ about-version = バージョン{ $version }
 about-copy-version = バージョンをコピー
 about-copied = コピーしました
 about-built-on = { $count ->
-   *[other] hayro、vello、Rune、およびその他{ $count }個のオープンソースcrateを使用しています。
+   *[other] PDFリーダーDarklineをもとに、hayro、vello、Rune、およびその他{ $count }個のオープンソースcrateを使用して作られています。
 }
 about-website = Webサイト
 about-source = ソース
@@ -864,6 +865,7 @@ scan-size = { $count ->
    *[other] { $count }ページ · { $size }
 }
 scan-none-found = スキャナが見つかりません
+scan-network-refused = { $app } にはローカルネットワーク上のスキャナを探す権限がありません。
 scan-help = スキャナが見つかりませんか？
 scan-help-title = スキャナが見つかりませんか？
 scan-help-on = 電源が入っていて、このネットワークに接続されていますか？USBスキャナの場合、ケーブルは接続されていますか？
@@ -3022,6 +3024,9 @@ library-change = 変更…
 library-location-about = ここに { $refs } フォルダとプロジェクトファイルが作成されます。
 library-choose-a-folder = ライブラリのフォルダを選択してください。
 library-couldnt-make = このフォルダは使用できません: { $why }
+library-refused = { $app } にはこのフォルダを使用する権限がありません。別のフォルダを選択するか、アクセス権を変更してください。
+library-refused-privacy = { $app } にはこのフォルダを使用する権限がありません。別のフォルダを選択するか、“システム設定”で許可してください。
+privacy-open-settings = “システム設定”を開く
 library-your-name = 名前（省略可）
 library-your-name-short = 名前
 library-your-name-about = あなたが付けた注釈に記録され、エージェントが付けた注釈と区別できます。
@@ -3033,6 +3038,16 @@ library-open-existing = 既存のプロジェクトを開く…
 library-not-found = ライブラリが見つかりません
 library-not-found-about = フォルダが見つかりません。外付けドライブにある場合は、接続してからもう一度お試しください。
 library-try-again = 再試行
+library-why-denied = { $app } には“{ $name }”を使用する権限がありません。
+library-why-privacy = { $app } には“{ $name }”を使用する権限がありません。“システム設定”で許可してください。
+library-why-full = ディスクに空き領域がありません。
+library-why-read-only = ディスクは読み出し専用です。
+library-why-gone = “{ $name }”はもうありません。
+library-unread-folders = { $names } を読み込めません
+library-unread-folders-about = この中の論文は表示されていません。{ $why }
+library-unread-missing = フォルダが見つかりません。外付けドライブにある場合は、接続してからもう一度お試しください。
+library-no-refs = { $name } フォルダがありません
+library-no-refs-about = 論文を追加すると作成されます。{ $how }
 library-choose-location = 別の場所を選択…
 library-recognising = 認識中…
 library-add = 追加…

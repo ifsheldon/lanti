@@ -106,7 +106,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
     out = out.child(actions(s, item, k));
     // Files that don't read: what and why, so the item's state is never a mystery.
     for e in &item.errors {
-        out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, e.message), k));
+        out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, super::why::why(&lanti_library::Error { os_error: e.os_error, ..lanti_library::Error::new("io", e.message.clone()).at(item.dir.join(&e.file)) })), k));
     }
     if let Some(e) = entry {
         let f = &s.library.fields;

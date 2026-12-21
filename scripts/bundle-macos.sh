@@ -90,9 +90,14 @@ fi
 licences "$APP/Contents/Resources" ${NOTICES_FOR:+"$NOTICES_FOR" "$LOWER-desktop"}
 # The name Finder, the Dock and the menu bar show in Chinese (brand.rs's NAME_ZH_*); every other
 # language keeps NAME (LSHasLocalizedDisplayName below).
+# Beside it, what macOS's question about the Documents folder says it is for.
 for pair in "zh-Hans=$NAME_HANS" "zh-Hant=$NAME_HANT"; do
   mkdir -p "$APP/Contents/Resources/${pair%%=*}.lproj"
-  printf 'CFBundleDisplayName = "%s";\nCFBundleName = "%s";\n' "${pair#*=}" "${pair#*=}" > "$APP/Contents/Resources/${pair%%=*}.lproj/InfoPlist.strings"
+  case "$pair" in
+    zh-Hans=*) why="文献库默认放在“文稿”文件夹里，你也可以换到别的地方。" ;;
+    *) why="文獻庫預設放在「文件」資料夾裡，你也可以換到別的地方。" ;;
+  esac
+  printf 'CFBundleDisplayName = "%s";\nCFBundleName = "%s";\nNSDocumentsFolderUsageDescription = "%s";\n' "${pair#*=}" "${pair#*=}" "$why" > "$APP/Contents/Resources/${pair%%=*}.lproj/InfoPlist.strings"
 done
 # The languages the app speaks (crates/i18n/locales), so macOS treats it as localised: the
 # per-app language in System Settings lists them, and NSLocale.preferredLanguages follows it.
@@ -118,6 +123,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array>$LOCALIZATIONS</array>
   <key>NSLocalNetworkUsageDescription</key><string>$NAME looks for scanners on your network, to scan pages into a PDF.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>$NAME keeps your library in Documents, unless you choose another place.</string>
   <key>NSBonjourServices</key><array><string>_uscan._tcp</string><string>_uscans._tcp</string></array>
   <key>CFBundleDocumentTypes</key>
   <array>

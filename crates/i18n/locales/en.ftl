@@ -181,6 +181,8 @@ cant-open = Can’t open { $name }
 # Why a document couldn’t be opened, under “Can’t open”: the file is gone, unreadable for this user, a folder, empty, not a PDF, or damaged past repair; the error itself is behind Details.
 open-missing = The file isn’t there any more. It may have been moved, renamed or deleted.
 open-denied = You don’t have permission to read this file.
+# A PDF that couldn't be opened, on macOS: its privacy protection keeps the app away from the folder it is in. The button below opens System Settings (Apple's name for the app).
+open-denied-privacy = It’s in a folder this app isn’t allowed to use. Allow it in System Settings, then open the file again.
 open-folder = This is a folder, not a PDF.
 open-empty = The file is empty.
 open-not-pdf = This file isn’t a PDF.
@@ -1501,8 +1503,8 @@ about-copy-version = Copy version
 about-copied = Copied
 # The projects' names stay as they are.
 about-built-on = { $count ->
-    [one] Built on hayro, vello, Rune and one other open-source crate.
-   *[other] Built on hayro, vello, Rune and { $count } other open-source crates.
+    [one] Built on the Darkline PDF reader, with hayro, vello, Rune and one other open-source crate.
+   *[other] Built on the Darkline PDF reader, with hayro, vello, Rune and { $count } other open-source crates.
 }
 about-website = Website
 about-source = Source
@@ -1637,6 +1639,8 @@ scan-size = { $count ->
    *[other] { $count } pages · { $size }
 }
 scan-none-found = No scanner found
+# Scan row, in place of “No scanner found”: macOS doesn't let the app look for devices on the local network. A button beside it opens System Settings at Privacy & Security, where the person picks Local Network: say it as Apple does.
+scan-network-refused = { $app } isn’t allowed to look for scanners on your local network.
 scan-help = Can’t find your scanner?
 scan-help-title = Can’t find your scanner?
 scan-help-on = Is it on, and on this network? A USB scanner: is it plugged in?
@@ -5019,6 +5023,12 @@ library-location-about = A { $refs } folder and a project file are made here.
 library-choose-a-folder = Choose a folder for the library.
 # First-run screen: error under the folder field when the library can't be made there, with why.
 library-couldnt-make = Couldn’t use this folder: { $why }
+# First-run screen, under the folder field, and the library view when a project can't be opened: the system doesn't let the app use the folder. $app is the app's name.
+library-refused = { $app } isn’t allowed to use this folder. Choose another one, or change its permissions.
+# The same on macOS, when its privacy protection refuses (a no to the system's question, or access taken away later). "System Settings" is the macOS app: use Apple's name for it in your language. The button below opens it.
+library-refused-privacy = { $app } isn’t allowed to use this folder. Choose another one, or allow it in System Settings.
+# Button beside what macOS refused (a folder, a file, the local network): opens the macOS app System Settings (Apple's name for it) where it can be allowed.
+privacy-open-settings = Open System Settings
 # First-run screen: label of the name field, which may be left empty.
 library-your-name = Your name (optional)
 # Settings ▸ General ▸ Library: label of the same field.
@@ -5041,6 +5051,26 @@ library-not-found = Can’t find the library
 library-not-found-about = Its folder isn’t there. If it’s on a drive, connect the drive and try again.
 # Library view: button: tries again (the library's folder; adding what failed).
 library-try-again = Try again
+# Library: why something failed, in an error's details or after a colon: the system doesn't let the app at the file or folder $name.
+library-why-denied = { $app } isn’t allowed to use “{ $name }”.
+# The same on macOS, when its privacy protection refuses. "System Settings" is the macOS app: Apple's name for it.
+library-why-privacy = { $app } isn’t allowed to use “{ $name }”. Allow it in System Settings.
+# Library: why something failed: no room on the disk.
+library-why-full = The disk is full.
+# Library: why something failed: the disk can't be written to.
+library-why-read-only = The disk is read-only.
+# Library: why something failed: the file or folder $name isn't there any more.
+library-why-gone = “{ $name }” isn’t there any more.
+# Library view: a line over the table, or the headline in its place: folders of the library that can't be read. $names is one or more folder names.
+library-unread-folders = Can’t read { $names }
+# Library view: under that line. $why is the reason, a sentence of its own (library-unread-missing or library-why-…).
+library-unread-folders-about = Papers in there aren’t shown. { $why }
+# Library view: the reason when the folder isn't there.
+library-unread-missing = The folder isn’t there. If it’s on a drive, connect the drive and try again.
+# Library view: the headline in the table's place when the library has no papers and its folder for them ($name, “refs”) isn't there, as in a fresh git clone.
+library-no-refs = There’s no { $name } folder
+# Library view: under that. $how is library-empty, how to add one.
+library-no-refs-about = Adding a paper creates it. { $how }
 # Library view: button beside it: picks another folder for the library.
 library-choose-location = Choose another location…
 # Library view: in a table row while a PDF or identifier being added is looked up.

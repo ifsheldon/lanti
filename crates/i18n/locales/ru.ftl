@@ -88,6 +88,7 @@ start-recent-pages = { $count ->
 cant-open = Не удалось открыть { $name }
 open-missing = Файла больше нет. Возможно, его переместили, переименовали или удалили.
 open-denied = У вас нет прав на чтение этого файла.
+open-denied-privacy = Файл находится в папке, которую этому приложению не разрешено использовать. Разрешите доступ в Системных настройках и откройте файл снова.
 open-folder = Это папка, а не PDF.
 open-empty = Файл пуст.
 open-not-pdf = Этот файл не является PDF.
@@ -871,10 +872,10 @@ about-version = Версия { $version }
 about-copy-version = Копировать версию
 about-copied = Скопировано
 about-built-on = { $count ->
-    [one] Создано на основе hayro, vello, Rune и ещё { $count } крейта с открытым исходным кодом.
-    [few] Создано на основе hayro, vello, Rune и ещё { $count } крейтов с открытым исходным кодом.
-    [many] Создано на основе hayro, vello, Rune и ещё { $count } крейтов с открытым исходным кодом.
-   *[other] Создано на основе hayro, vello, Rune и ещё { $count } крейта с открытым исходным кодом.
+    [one] Создано на основе PDF-ридера Darkline с использованием hayro, vello, Rune и ещё { $count } крейта с открытым исходным кодом.
+    [few] Создано на основе PDF-ридера Darkline с использованием hayro, vello, Rune и ещё { $count } крейтов с открытым исходным кодом.
+    [many] Создано на основе PDF-ридера Darkline с использованием hayro, vello, Rune и ещё { $count } крейтов с открытым исходным кодом.
+   *[other] Создано на основе PDF-ридера Darkline с использованием hayro, vello, Rune и ещё { $count } крейта с открытым исходным кодом.
 }
 about-website = Сайт
 about-source = Исходный код
@@ -968,6 +969,7 @@ scan-size = { $count ->
    *[other] { $count } страницы · { $size }
 }
 scan-none-found = Сканер не найден
+scan-network-refused = У { $app } нет разрешения искать сканеры в локальной сети.
 scan-help = Не удаётся найти сканер?
 scan-help-title = Не удаётся найти сканер?
 scan-help-on = Сканер включён и находится в этой сети? Если это USB-сканер, подключён ли он?
@@ -3417,6 +3419,9 @@ library-change = Изменить…
 library-location-about = Здесь будут созданы папка { $refs } и файл проекта.
 library-choose-a-folder = Выберите папку для библиотеки.
 library-couldnt-make = Не удалось использовать эту папку: { $why }
+library-refused = У { $app } нет разрешения на использование этой папки. Выберите другую или измените права доступа к ней.
+library-refused-privacy = У { $app } нет разрешения на использование этой папки. Выберите другую или разрешите доступ в Системных настройках.
+privacy-open-settings = Открыть Системные настройки
 library-your-name = Ваше имя (необязательно)
 library-your-name-short = Ваше имя
 library-your-name-about = Записывается в ваши аннотации, чтобы отличать их от аннотаций агента.
@@ -3428,6 +3433,16 @@ library-open-existing = Открыть существующий проект…
 library-not-found = Библиотека не найдена
 library-not-found-about = Её папки нет на месте. Если она на внешнем диске, подключите его и повторите попытку.
 library-try-again = Повторить
+library-why-denied = У { $app } нет разрешения на использование «{ $name }».
+library-why-privacy = У { $app } нет разрешения на использование «{ $name }». Разрешите доступ в Системных настройках.
+library-why-full = Диск заполнен.
+library-why-read-only = Диск доступен только для чтения.
+library-why-gone = «{ $name }» больше нет на месте.
+library-unread-folders = Не удалось прочитать { $names }
+library-unread-folders-about = Статьи оттуда не показаны. { $why }
+library-unread-missing = Папки нет на месте. Если она на внешнем диске, подключите его и повторите попытку.
+library-no-refs = Нет папки { $name }
+library-no-refs-about = Она появится, когда вы добавите статью. { $how }
 library-choose-location = Выбрать другое место…
 library-recognising = Распознавание…
 library-add = Добавить…

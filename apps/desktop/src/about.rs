@@ -142,7 +142,7 @@ pub(crate) fn wordmark() -> &'static Icon {
     static ICON: OnceLock<Icon> = OnceLock::new();
     ICON.get_or_init(|| {
         let inner = brand::MAKER_WORDMARK.split_once('>').map_or("", |(_, rest)| rest).rsplit_once("</svg>").map_or("", |(body, _)| body);
-        Icon { name: "anomaly-wordmark", view: 1639.0, body: Box::leak(inner.replace("fill=\"white\"", "fill=\"currentColor\"").into_boxed_str()) }
+        Icon { name: "maker-wordmark", view: 1639.0, body: Box::leak(inner.replace("fill=\"white\"", "fill=\"currentColor\"").into_boxed_str()) }
     })
 }
 
@@ -243,7 +243,8 @@ fn version(k: &Kit) -> El {
     col().key("version").items_center().gap(2.0).children(lines.into_iter().filter(|l| !l.is_empty()).map(line))
 }
 
-/// "Built on hayro, vello, Rune and 521 other open-source crates.", opening Acknowledgements.
+/// "Built on the Darkline PDF reader, with hayro, vello, Rune and 521 other open-source crates.",
+/// opening Acknowledgements.
 fn built_on(k: &Kit) -> El {
     let words = text(t::about_built_on(others() as u64)).font(k.ty.small).color(k.c.text_faint).wrap().align(rune::Align::Center).max_w(SIZE.0 - 12.0);
     ghost(k, words.role("link").on_press(show_credits).key("built-on"))

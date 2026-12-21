@@ -1,5 +1,5 @@
 //! The start screen: the window with no document, and a split's new pane under its chooser.
-//! Lanti's stroke, dimmed, over what to do: with no recent files (the browser, which keeps
+//! Lanti's mark, dimmed, over what to do: with no recent files (the browser, which keeps
 //! none, always starts so) a card to drop PDFs on over Open…, Scan…, New blank, Merge PDFs… and Try the
 //! sample; with some, their first pages (recents.rs) beside a tile to drop more on. The maker's
 //! wordmark at the foot, as About's. The owner's choice of 2026-12-11 (directions A and C).
@@ -19,12 +19,12 @@ use std::sync::OnceLock;
 const SAMPLE: &[u8] = include_bytes!("../../sample/Sample.pdf");
 /// Its file name, wherever it's kept.
 const SAMPLE_NAME: &str = "Sample.pdf";
-/// The app icon's stroke alone, without its tile (`stroke`).
+/// The app icon's mark alone, without its tile (`mark`).
 const ICON_MONO: &str = include_str!("../assets/icon/icon-mono.svg");
 
-/// The stroke's widest, and the room kept beside it.
-const STROKE_W: f32 = 520.0;
-const STROKE_GAP: f32 = 44.0;
+/// The mark's width, and the room kept under it.
+const MARK_W: f32 = 128.0;
+const MARK_GAP: f32 = 32.0;
 /// The drop card with no recent files.
 const DROP: [f32; 2] = [520.0, 212.0];
 /// One recent file's card, and the shelf's (the thumbnails' own proportions, `recents::THUMB`).
@@ -57,13 +57,12 @@ pub fn view(s: &App, k: &Kit, top: Option<El>) -> El {
             None => rows(s, k, w),
         },
     };
-    let stroke_w = STROKE_W.min(w - 2.0 * SIDE);
-    let stroke_h = stroke_w * STROKE_ASPECT;
+    let mark_h = MARK_W * MARK_ASPECT;
     // Only a maker with a wordmark (brand.rs) has one here.
     let maker = !brand::MAKER.is_empty() && !brand::MAKER_WORDMARK.is_empty() && !split && h >= MAKER_MIN_H && w >= 2.0 * MAKER_W + 2.0 * SIDE;
     let foot = if maker { MAKER_FOOT + MAKER_W * MAKER_ASPECT + MAKER_FOOT } else { 0.0 };
-    // The stroke only where it has its room over the rest, which never moves for it.
-    let shown = !split && stroke_w >= 160.0 && h - foot >= content_h(s, k, w) + stroke_h + STROKE_GAP + 2.0 * SIDE;
+    // The mark only where it has its room over the rest, which never moves for it.
+    let shown = !split && w >= MARK_W + 2.0 * SIDE && h - foot >= content_h(s, k, w) + mark_h + MARK_GAP + 2.0 * SIDE;
     col()
         .key("empty")
         // The interface's direction (it sits in the pages' viewport, which keeps left to right).
@@ -75,14 +74,14 @@ pub fn view(s: &App, k: &Kit, top: Option<El>) -> El {
         .child(el().grow(1.0))
         .children(top)
         .children(split.then(|| el().h(28.0)))
-        .children(shown.then(|| stroke(k, dark, stroke_w)))
-        .children(shown.then(|| el().h(STROKE_GAP)))
+        .children(shown.then(|| mark(k, dark, MARK_W)))
+        .children(shown.then(|| el().h(MARK_GAP)))
         .child(content)
         .child(el().grow(1.0))
         .children(maker.then(|| col().items_center().pb(MAKER_FOOT).pt(MAKER_FOOT).child(wordmark(s, k, dark))))
 }
 
-/// The heights `view` lays out under the stroke, to tell whether it fits: what `fresh`,
+/// The heights `view` lays out under the mark, to tell whether it fits: what `fresh`,
 /// `shelf` and `rows` build, near enough.
 fn content_h(s: &App, k: &Kit, w: f32) -> f32 {
     let actions = 32.0 * layout_actions(s, k, w).len() as f32 + 8.0;
@@ -93,27 +92,27 @@ fn content_h(s: &App, k: &Kit, w: f32) -> f32 {
     }
 }
 
-// ---- The stroke and the wordmark ----
+// ---- The mark and the wordmark ----
 
-/// The stroke's height for its width: icon-mono.svg's path spans 272 × 39 of its own units.
-const STROKE_ASPECT: f32 = 39.0 / 272.0;
+/// The mark's height for its width: icon-mono.svg's path spans 640 × 480 of its own units.
+const MARK_ASPECT: f32 = 480.0 / 640.0;
 /// The wordmark's (about.rs): 1639 × 719.
 const MAKER_ASPECT: f32 = 719.0 / 1639.0;
 
 /// icon-mono.svg's path on a view of its own extent, in the current colour.
-fn stroke_icon() -> &'static Icon {
+fn mark_icon() -> &'static Icon {
     static ICON: OnceLock<Icon> = OnceLock::new();
     ICON.get_or_init(|| {
         let d = ICON_MONO.split_once(" d=\"").and_then(|(_, rest)| rest.split_once('"')).map_or("", |(d, _)| d);
-        Icon::svg("stroke", Box::leak(format!(r#"<svg viewBox="12 82 272 39"><path d="{d}" fill="currentColor"/></svg>"#).into_boxed_str()))
+        Icon::svg("mark", Box::leak(format!(r#"<svg viewBox="192 268 640 480"><path d="{d}" fill="currentColor"/></svg>"#).into_boxed_str()))
     })
 }
 
-/// The stroke, `w` wide, in the ink at a whisper.
-fn stroke(k: &Kit, dark: bool, w: f32) -> El {
-    let h = (w * STROKE_ASPECT).ceil();
+/// The mark, `w` wide, in the ink at a whisper.
+fn mark(k: &Kit, dark: bool, w: f32) -> El {
+    let h = (w * MARK_ASPECT).ceil();
     // Drawn on a square box (an icon's), the art centred in it: lifted by half the difference.
-    el().key("stroke").size(w, h).a11y_hidden().child(icon(stroke_icon(), w).color(k.c.text_base.alpha(if dark { 0.06 } else { 0.07 })).absolute(0.0, -(w - h) / 2.0))
+    el().key("mark").size(w, h).a11y_hidden().child(icon(mark_icon(), w).color(k.c.text_base.alpha(if dark { 0.06 } else { 0.07 })).absolute(0.0, -(w - h) / 2.0))
 }
 
 /// The maker's wordmark, as About's foot has it: dimmed until the pointer's on it; it links to the maker.

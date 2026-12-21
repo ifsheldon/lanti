@@ -87,6 +87,7 @@ start-recent-pages = { $count ->
 cant-open = Açılamıyor: { $name }
 open-missing = Dosya artık orada değil. Taşınmış, yeniden adlandırılmış veya silinmiş olabilir.
 open-denied = Bu dosyayı okuma izniniz yok.
+open-denied-privacy = Dosya, bu uygulamanın kullanma izni olmayan bir klasörde. Sistem Ayarları’nda izin verin, sonra dosyayı yeniden açın.
 open-folder = Bu bir klasör, PDF değil.
 open-empty = Dosya boş.
 open-not-pdf = Bu dosya bir PDF değil.
@@ -824,8 +825,8 @@ about-version = Sürüm { $version }
 about-copy-version = Sürümü Kopyala
 about-copied = Kopyalandı
 about-built-on = { $count ->
-    [one] hayro, vello, Rune ve bir başka açık kaynak crate üzerine kurulmuştur.
-   *[other] hayro, vello, Rune ve { $count } başka açık kaynak crate üzerine kurulmuştur.
+    [one] Darkline PDF okuyucusu üzerine; hayro, vello, Rune ve bir başka açık kaynak crate ile kurulmuştur.
+   *[other] Darkline PDF okuyucusu üzerine; hayro, vello, Rune ve { $count } başka açık kaynak crate ile kurulmuştur.
 }
 about-website = Web Sitesi
 about-source = Kaynak Kodu
@@ -915,6 +916,7 @@ scan-size = { $count ->
    *[other] { $count } sayfa · { $size }
 }
 scan-none-found = Tarayıcı bulunamadı
+scan-network-refused = { $app } uygulamasının yerel ağda tarayıcı arama izni yok.
 scan-help = Tarayıcınızı bulamıyor musunuz?
 scan-help-title = Tarayıcınızı bulamıyor musunuz?
 scan-help-on = Açık mı ve bu ağda mı? USB tarayıcıysa takılı mı?
@@ -3204,6 +3206,9 @@ library-change = Değiştir…
 library-location-about = Buraya bir { $refs } klasörü ve bir proje dosyası oluşturulur.
 library-choose-a-folder = Kitaplık için bir klasör seçin.
 library-couldnt-make = Bu klasör kullanılamadı: { $why }
+library-refused = { $app } uygulamasının bu klasörü kullanma izni yok. Başka bir klasör seçin veya izinlerini değiştirin.
+library-refused-privacy = { $app } uygulamasının bu klasörü kullanma izni yok. Başka bir klasör seçin veya Sistem Ayarları’nda izin verin.
+privacy-open-settings = Sistem Ayarları’nı aç
 library-your-name = Adınız (isteğe bağlı)
 library-your-name-short = Adınız
 library-your-name-about = Eklediğiniz notlara yazılır; böylece bir ajanın eklediklerinden ayrılırlar.
@@ -3215,6 +3220,16 @@ library-open-existing = Var olan projeyi aç…
 library-not-found = Kitaplık bulunamadı
 library-not-found-about = Klasörü yerinde değil. Bir sürücüdeyse sürücüyü bağlayıp yeniden deneyin.
 library-try-again = Yeniden dene
+library-why-denied = { $app } uygulamasının “{ $name }” öğesini kullanma izni yok.
+library-why-privacy = { $app } uygulamasının “{ $name }” öğesini kullanma izni yok. Sistem Ayarları’nda izin verin.
+library-why-full = Disk dolu.
+library-why-read-only = Disk salt okunur.
+library-why-gone = “{ $name }” artık yerinde değil.
+library-unread-folders = { $names } okunamıyor
+library-unread-folders-about = İçindeki makaleler gösterilmiyor. { $why }
+library-unread-missing = Klasör yerinde değil. Bir sürücüdeyse sürücüyü bağlayıp yeniden deneyin.
+library-no-refs = { $name } klasörü yok
+library-no-refs-about = Bir makale eklediğinizde oluşturulur. { $how }
 library-choose-location = Başka bir konum seç…
 library-recognising = Tanınıyor…
 library-add = Ekle…

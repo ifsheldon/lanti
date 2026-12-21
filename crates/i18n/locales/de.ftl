@@ -102,6 +102,7 @@ start-recent-pages = { $count ->
 cant-open = { $name } kann nicht geöffnet werden
 open-missing = Die Datei ist nicht mehr da. Sie wurde vielleicht verschoben, umbenannt oder gelöscht.
 open-denied = Du hast keine Berechtigung, diese Datei zu lesen.
+open-denied-privacy = Die Datei liegt in einem Ordner, den diese App nicht verwenden darf. Erlaube den Zugriff in den Systemeinstellungen und öffne die Datei dann erneut.
 open-folder = Das ist ein Ordner, kein PDF.
 open-empty = Die Datei ist leer.
 open-not-pdf = Diese Datei ist kein PDF.
@@ -839,8 +840,8 @@ about-version = Version { $version }
 about-copy-version = Version kopieren
 about-copied = Kopiert
 about-built-on = { $count ->
-    [one] Basiert auf hayro, vello, Rune und einem weiteren Open-Source-Crate.
-   *[other] Basiert auf hayro, vello, Rune und { $count } weiteren Open-Source-Crates.
+    [one] Basiert auf dem PDF-Reader Darkline und nutzt hayro, vello, Rune und ein weiteres Open-Source-Crate.
+   *[other] Basiert auf dem PDF-Reader Darkline und nutzt hayro, vello, Rune und { $count } weitere Open-Source-Crates.
 }
 about-website = Website
 about-source = Quellcode
@@ -930,6 +931,7 @@ scan-size = { $count ->
    *[other] { $count } Seiten · { $size }
 }
 scan-none-found = Kein Scanner gefunden
+scan-network-refused = { $app } darf im lokalen Netzwerk nicht nach Scannern suchen.
 scan-help = Scanner nicht gefunden?
 scan-help-title = Scanner nicht gefunden?
 scan-help-on = Ist er eingeschaltet und in diesem Netzwerk? Bei einem USB-Scanner: Ist er angeschlossen?
@@ -3235,6 +3237,9 @@ library-change = Ändern …
 library-location-about = Hier werden ein Ordner { $refs } und eine Projektdatei angelegt.
 library-choose-a-folder = Wähle einen Ordner für die Bibliothek.
 library-couldnt-make = Dieser Ordner kann nicht verwendet werden: { $why }
+library-refused = { $app } darf diesen Ordner nicht verwenden. Wähle einen anderen oder ändere seine Zugriffsrechte.
+library-refused-privacy = { $app } darf diesen Ordner nicht verwenden. Wähle einen anderen oder erlaube den Zugriff in den Systemeinstellungen.
+privacy-open-settings = Systemeinstellungen öffnen
 library-your-name = Dein Name (optional)
 library-your-name-short = Dein Name
 library-your-name-about = Steht auf den Anmerkungen, die du hinzufügst, damit sie sich von denen eines Agenten unterscheiden.
@@ -3246,6 +3251,16 @@ library-open-existing = Vorhandenes Projekt öffnen …
 library-not-found = Bibliothek nicht gefunden
 library-not-found-about = Der Ordner ist nicht vorhanden. Liegt er auf einem Laufwerk, schließe es an und versuche es erneut.
 library-try-again = Erneut versuchen
+library-why-denied = { $app } darf „{ $name }“ nicht verwenden.
+library-why-privacy = { $app } darf „{ $name }“ nicht verwenden. Erlaube den Zugriff in den Systemeinstellungen.
+library-why-full = Das Volume ist voll.
+library-why-read-only = Das Volume ist schreibgeschützt.
+library-why-gone = „{ $name }“ ist nicht mehr vorhanden.
+library-unread-folders = { $names } kann nicht gelesen werden
+library-unread-folders-about = Die Arbeiten darin werden nicht angezeigt. { $why }
+library-unread-missing = Der Ordner ist nicht vorhanden. Liegt er auf einem Laufwerk, schließe es an und versuche es erneut.
+library-no-refs = Es gibt keinen Ordner { $name }
+library-no-refs-about = Er wird angelegt, wenn du eine Arbeit hinzufügst. { $how }
 library-choose-location = Anderen Ort wählen …
 library-recognising = Wird erkannt …
 library-add = Hinzufügen …

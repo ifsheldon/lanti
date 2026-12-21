@@ -9,7 +9,9 @@
 //! the library's settings: the two above, which Settings ▸ General shows again under Library,
 //! and where a drop on another project leaves the library, which only Settings has.
 
+use super::projects::Refused;
 use crate::app::App;
+use crate::privacy::{self, Pane};
 use crate::tokens;
 use reader_i18n::t;
 use rune::{Align, El, TextEdit, Tx, col, el, row, text, text_input};
@@ -68,8 +70,9 @@ pub struct Form {
     pub folder: TextEdit,
     pub name: TextEdit,
     pub recognize: bool,
-    /// Why the folder couldn't be used, under its field.
-    pub error: Option<String>,
+    /// Why the folder couldn't be used, under its field, and whether System Settings can help
+    /// (`projects::Refused`).
+    pub error: Option<Refused>,
     /// Settings' name field.
     pub settings_name: TextEdit,
 }
@@ -119,12 +122,12 @@ fn is_project(p: &Path) -> bool {
 /// settings kept, and on to the empty library. A folder that can't be used says why under it.
 pub fn complete(s: &mut App, _tx: &mut Tx) {
     let Some(dir) = typed_folder(s) else {
-        s.library.first.error = Some(t::library_choose_a_folder().to_string());
+        s.library.first.error = Some(Refused { words: t::library_choose_a_folder().to_string(), settings: false });
         return;
     };
     if let Err(e) = super::use_folder(&dir, true) {
         tracing::warn!("couldn't set up the library at {}: {e}", dir.display());
-        s.library.first.error = Some(t::library_couldnt_make(&e.message));
+        s.library.first.error = Some(Refused::new(&e, &dir).unwrap_or_else(|| Refused { words: t::library_couldnt_make(super::why::why(&e)), settings: false }));
         return;
     }
     let f = &mut s.library.first;
@@ -187,7 +190,7 @@ pub fn screen(s: &App, k: &Kit, dark: bool) -> El {
     let change = Button::new(t::library_change()).variant(ButtonVariant::Neutral).on_press(change).build(k).key("first-run-change");
     let mut place = col().key("first-run-place").w_full().gap(8.0).child(label(t::library_location(), k)).child(row().w_full().gap(8.0).center_y().child(folder).child(change));
     place = match &f.error {
-        Some(e) => place.child(crate::chrome::inline_error("first-run-error", e.clone(), k)),
+        Some(e) => place.child(crate::chrome::inline_error("first-run-error", e.words.clone(), k)).children(e.settings.then(|| row().child(privacy::button(Pane::Files, "library-system-settings", k)))),
         None => place.child(about(&t::library_location_about(lanti_library::project::DEFAULT_REFS), k)),
     };
     let name = field(&f.name, NAME, t::library_your_name(), false, k).w_full().on_edit(|s: &mut App| &mut s.library.first.name).on_submit(complete);
@@ -213,16 +216,20 @@ pub fn screen(s: &App, k: &Kit, dark: bool) -> El {
     col().key("library-first-run").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).scroll(rune::ScrollSpec::default()).child(col().w_full().px(24.0).py(48.0).items_center().child(body))
 }
 
-/// The global project's folder isn't there (spec 10.1): its path, Try again, and another place
-/// (the first-run screen isn't shown again).
-pub fn missing(path: &Path, k: &Kit, dark: bool) -> El {
-    let tk = tokens::tokens(dark);
+/// Try again: the project that couldn't be read, read again.
+pub fn retry(k: &Kit) -> El {
     let retry = Button::new(t::library_try_again()).variant(ButtonVariant::Submit).on_press(|s: &mut App, _tx: &mut Tx| {
         if let Some(p) = s.library.current.clone() {
             s.library.open(p);
         }
     });
-    let retry = retry.build(k).key("library-retry");
+    retry.build(k).key("library-retry")
+}
+
+/// The global project's folder isn't there (spec 10.1): its path, Try again, and another place
+/// (the first-run screen isn't shown again).
+pub fn missing(path: &Path, k: &Kit, dark: bool) -> El {
+    let tk = tokens::tokens(dark);
     let other = Button::new(t::library_choose_location()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, tx: &mut Tx| {
         let global = s.library.current.is_some() && s.library.current == s.library.global;
         super::choose_folder(s, tx, global);
@@ -239,7 +246,7 @@ pub fn missing(path: &Path, k: &Kit, dark: bool) -> El {
         .child(text(t::library_not_found().to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(tk.text_strong).wrap().align(Align::Center).max_w(W))
         .child(text(t::library_not_found_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().align(Align::Center).max_w(W))
         .child(text(path.display().to_string()).font(k.ty.mono).color(tk.text_muted).wrap_anywhere().align(Align::Center).max_w(W).selectable(true))
-        .child(row().gap(8.0).mt(8.0).child(other).child(retry))
+        .child(row().gap(8.0).mt(8.0).child(other).child(retry(k)))
 }
 
 /// Settings ▸ General ▸ Library: the name, the recognition switch, and where a drop on another
