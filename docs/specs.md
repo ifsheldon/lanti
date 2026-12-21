@@ -1037,6 +1037,9 @@ Linux（glibc）下应用和命令行启动时把 malloc 的 mmap 阈值固定�
 - 试用页一直有“返回首页”的按钮：桌面上在右上角，手机上在标题栏下面。请人下载的卡片可以关掉，这个按钮关不掉。
 - 试用的论文每次从 arXiv 取，不放在官网上：它的许可只允许 arXiv 分发。访客连的是 arXiv 的 CDN（Fastly），不经过谷歌。取不到时文献库照样打开，请访客拖一篇自己的 PDF。
 - 首页不加载试用的程序，点进去才下载。`scripts/try.sh` 生成这一页，和 `site/` 一起部署，`.wasm` 和 `app.data` 要开压缩。
+- 部署由 GitHub Actions 自动做（`site.yml`）：官网的文件变了、发布了新版本、或者手动触发时，构建试用页，检查文件齐不齐，再传到 Vercel。只改应用不触发，试用页跟着下一次部署更新。
+  - 上传这一步要所有者打开才跑：仓库变量 `SITE_DEPLOY` 是 `true`，`site` 环境里有 `VERCEL_TOKEN`。令牌只给 `lanti` 这一个 Vercel 项目。构建那一步碰不到令牌。
+  - 手动部署仍然可以：`scripts/try.sh`，再 `scripts/deploy-site.sh --prod`。
 
 ### 13.4 发布
 

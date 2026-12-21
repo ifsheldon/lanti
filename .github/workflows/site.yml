@@ -1,0 +1,98 @@
+name: Site
+
+# The website and the trial at /try/ (scripts/try.sh), built together and put on Vercel by
+# scripts/deploy-site.sh. Runs when the site changes, when a release is published (so the trial is
+# that version), and by hand. A change to the app alone doesn't: the trial follows with the next one.
+#
+# - build runs the repository's code, with no environment and no secret.
+# - deploy runs only once the owner has turned it on: the repository variable SITE_DEPLOY is
+#   `true`, and the `site` environment holds VERCEL_TOKEN, a token for this one Vercel project.
+on:
+  push:
+    branches: [lanti]
+    paths:
+      - site/**
+      - apps/desktop/assets/web/**
+      - scripts/web.sh
+      - scripts/try.sh
+      - scripts/deploy-site.sh
+      - .github/workflows/site.yml
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A release's tag may be behind the site's own pages.
+          ref: ${{ github.event_name == 'release' && 'lanti' || github.sha }}
+          persist-credentials: false
+      - id: commit
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # The browser build takes about half an hour and a change to the pages doesn't touch it.
+      - id: web
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/web
+          key: web-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml', 'crates/**', 'apps/desktop/**', 'vendor/**', 'scripts/web.sh', 'scripts/brand.sh', 'scripts/install-binaryen.sh') }}
+      - name: The browser build
+        if: steps.web.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install
+          version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')
+          (cd "$RUNNER_TEMP" && cargo install --locked wasm-bindgen-cli --version "$version")
+          bash scripts/web.sh --opt --out target/web
+      - name: The trial
+        run: |
+          bash scripts/try.sh --from target/web
+          bash scripts/deploy-site.sh --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: try
+          path: target/try
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy
+    needs: build
+    if: ${{ vars.SITE_DEPLOY == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: site
+      url: https://lanti.reify.ing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.build.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: try
+          path: target/try
+      - run: npm install --global --ignore-scripts vercel@68.9.0
+      - run: bash scripts/deploy-site.sh --prod
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

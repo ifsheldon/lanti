@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# scripts/deploy-site.sh [--try DIR] [--prod]
+# scripts/deploy-site.sh [--try DIR] [--prod | --check]
 # Build the trial with scripts/try.sh first. Deploy to the existing project in
 # the current Vercel scope, without linking this checkout or connecting Git.
+# --check puts the files together and checks them, and deploys nothing. The Site workflow
+# (.github/workflows/site.yml) runs this too.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -13,7 +15,8 @@ while (($#)); do
   case $1 in
     --try) trial=${2:?--try needs a directory}; shift 2 ;;
     --prod) environment=production; shift ;;
-    *) echo "Usage: $0 [--try DIR] [--prod]" >&2; exit 2 ;;
+    --check) environment=; shift ;;
+    *) echo "Usage: $0 [--try DIR] [--prod | --check]" >&2; exit 2 ;;
   esac
 done
 if [[ ! -f "$trial/index.html" ]]; then
@@ -21,7 +24,7 @@ if [[ ! -f "$trial/index.html" ]]; then
   exit 1
 fi
 
-uv run --offline python - "$ROOT" "$trial" "$LOWER" "$environment" <<'PY'
+"${PYTHON:-python3}" - "$ROOT" "$trial" "$LOWER" "$environment" <<'PY'
 import hashlib
 import re
 import shutil
@@ -84,6 +87,9 @@ with tempfile.TemporaryDirectory(dir=target, prefix="deploy-") as tmp:
     size = sum(p.stat().st_size for p in site.rglob("*") if p.is_file())
     if size > 100_000_000:
         sys.exit(f"Upload is {size:,} bytes, over the 100 MB Hobby limit.")
+    if not environment:
+        print(f"{size:,} bytes, ready to deploy to {project}", file=sys.stderr)
+        sys.exit()
     print(f"Deploying {size:,} bytes to {project} ({environment})", file=sys.stderr)
     # An explicit project avoids linking a new temporary directory on each run.
     result = subprocess.run(["vercel", "deploy", "--non-interactive",
