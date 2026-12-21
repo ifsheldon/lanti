@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/view-core", "crates/mobile-view", "crates/rune-view", "crates/export", "crates/i18n", "crates/js", "crates/log", "crates/mcp", "crates/ocr", "crates/ocr-wasm", "crates/ops", "crates/pdf3d", "crates/render-3d", "crates/render-gpu", "crates/scan", "crates/ffi", "crates/library", "crates/ref-formats", "crates/library-pdf", "crates/state", "apps/cli", "apps/desktop", "apps/setup"]
+members = ["crates/core", "crates/view-core", "crates/mobile-view", "crates/rune-view", "crates/export", "crates/i18n", "crates/js", "crates/plugins", "crates/plugin-gpu", "crates/ink", "crates/ink-gpu", "crates/ink-webgl", "crates/plugins-wasm", "crates/log", "crates/mcp", "crates/ocr", "crates/ocr-wasm", "crates/ops", "crates/pdf3d", "crates/render-3d", "crates/render-gpu", "crates/scan", "crates/ffi", "crates/library", "crates/ref-formats", "crates/library-pdf", "crates/state", "apps/cli", "apps/desktop", "apps/setup"]
 exclude = ["vendor", "tear"]
 
 [workspace.package]
@@ -58,6 +58,13 @@ strip = true
 [profile.ocr-wasm]
 inherits = "release"
 opt-level = 3
+codegen-units = 1
+lto = "fat"
+panic = "abort"
+
+[profile.plugins-wasm]
+inherits = "release"
+opt-level = "s"
 codegen-units = 1
 lto = "fat"
 panic = "abort"
@@ -133,9 +140,11 @@ zune-jpeg = { path = "vendor/zune-jpeg" }
 # into the window's frame. Work buffers sized per frame by the caller, with
 # the GPU's use read back (upstream sizes them once, by hand: a USGS map overflows and draws
 # blank), and a binning room that doesn't underflow on scenes with a lot of draw-object info.
+# Keep the image atlas across frames of solid paths so images survive scrolling past text-only pages.
 vello = { path = "vendor/vello" }
 # vello_shaders: the fine stage bounded (a bounded command count, no backward jumps, no reads
 # past the segments buffer), so too-small buffers or corrupt data end a frame wrong in
 # milliseconds instead of keeping the GPU busy. Spell out workgroupUniformLoad (a barrier on
 # either side of the shared read), which Rune's shader compiler doesn't implement.
+# Match the packed clip stack rounding at the RGBA8 store across adjacent split pages.
 vello_shaders = { path = "vendor/vello_shaders" }

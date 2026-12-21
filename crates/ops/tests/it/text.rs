@@ -258,13 +258,45 @@ fn saving_after_page_text_edits_rewrites_the_file_so_the_old_text_is_gone() {
     let report = d.save_to(&mut out, &reader_ops::pdf::SaveOptions::default()).unwrap();
     assert_eq!(report.mode, "rewrite", "{}", report.reason);
     assert!(!out.windows(7).any(|w| w == b"(ab) Tj"), "the old text is still in the file");
-    // Signed, it's appended to (the signatures kept) and the report says the old text stays.
-    let signed = simple_doc_with("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [<< /FT /Sig /T (s) /V << /Type /Sig >> >>] >> >>");
+    // A signature does not make a content change safe to append.
+    let signed = simple_doc_with("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [<< /FT /Sig /T (s) /V << /Type /Sig /ByteRange [0 10 20 10] /Contents <0102> >> >>] >> >>");
     let mut d = EditDoc::open(Arc::new(Source::open(Arc::new(Bytes::Owned(signed)), None, 0).unwrap()));
     d.apply(reader_ops::edit::Op::EditText { page: 0, index: 0, text: "ba".into(), font: None }).unwrap();
-    let report = d.save_to(&mut Vec::new(), &reader_ops::pdf::SaveOptions::default()).unwrap();
-    assert_eq!(report.mode, "incremental", "{}", report.reason);
-    assert!(report.warnings.iter().any(|w| w.contains("still in the file")), "{:?}", report.warnings);
+    assert!(d.requires_signed_copy());
+    let mut copy = Vec::new();
+    let report = d.save_to(&mut copy, &Default::default()).unwrap();
+    assert_eq!(report.mode, "rewrite");
+    assert_eq!(report.signatures, 1);
+    assert!(report.reason.contains("invalidates existing digital signatures"));
+    assert!(!copy.windows(7).any(|w| w == b"(ab) Tj"));
+    let forced = reader_ops::pdf::SaveOptions { mode: reader_ops::pdf::SaveMode::Incremental, ..Default::default() };
+    let mut out = Vec::new();
+    assert!(d.save_to(&mut out, &forced).is_err());
+    assert!(out.is_empty());
+    d.undo().unwrap();
+    assert!(!d.requires_signed_copy());
+}
+
+#[test]
+fn signed_page_image_removal_requires_a_rewritten_copy() {
+    let bytes = pdf(&[
+        b"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources << /XObject << /Im 5 0 R >> >> >>".to_vec(),
+        stream("", b"q 50 0 0 50 0 0 cm /Im Do Q"),
+        stream("/Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8", &[255, 0, 0]),
+        b"<< /FT /Sig /T (Signed) /V << /Type /Sig /SubFilter /ETSI.CAdES.detached /ByteRange [0 10 20 10] /Contents <0102> >> >>".to_vec(),
+    ]);
+    let mut d = EditDoc::open(Arc::new(Source::open(Arc::new(Bytes::Owned(bytes)), None, 0).unwrap()));
+    d.apply(reader_ops::edit::Op::RemovePageImage { page: 0, index: 0 }).unwrap();
+    assert!(d.requires_signed_copy());
+    let mut out = Vec::new();
+    let report = d.save_to(&mut out, &Default::default()).unwrap();
+    assert_eq!(report.mode, "rewrite");
+    assert!(report.reason.contains("invalidates existing digital signatures"));
+    assert!(!out.windows(6).any(|w| w == b"/Im Do"));
+    let reopened = EditDoc::open(Arc::new(Source::open(Arc::new(Bytes::Owned(out)), None, 0).unwrap()));
+    assert_eq!(reopened.signatures(), 0);
 }
 
 #[test]
@@ -420,4 +452,90 @@ fn pressing_return_during_text_edit_creates_a_new_line_in_runs_and_paragraphs() 
     let pruns = text::runs(&pd, 0).unwrap();
     assert_eq!(pruns[0].text, "When the cat sat", "hard line break must end the first line at Return: {pruns:?}");
     assert!(pruns[1].text.starts_with("on the mat,"), "second line must start after Return: {pruns:?}");
+}
+
+// Real PDF fixtures for the plugin query boundary.
+fn query_document(catalog: &str, annots: &str, content: &[u8], extra: &[Vec<u8>]) -> reader_core::Document {
+    let mut objects = vec![
+        format!("<< /Type /Catalog /Pages 2 0 R {catalog} >>").into_bytes(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> {annots} >>").into_bytes(),
+        stream("", content),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec(),
+    ];
+    objects.extend_from_slice(extra);
+    reader_core::Document::from_bytes(pdf(&objects), None).unwrap()
+}
+
+#[test]
+fn plugin_query_field_flags_come_from_the_field() {
+    for (kind, flags, expected) in [("Tx", 8192, "text"), ("Tx", 4, "text"), ("Sig", 0, "signature")] {
+        let field = format!("<< /T (pin) /FT /{kind} /Ff {flags} /V (1234) /Kids [7 0 R] >>").into_bytes();
+        let widget = b"<< /Type /Annot /Subtype /Widget /FT /Tx /Ff 0 /Parent 6 0 R /Rect [72 700 172 720] /P 3 0 R >>".to_vec();
+        let doc = query_document("/AcroForm << /Fields [6 0 R] >>", "/Annots [7 0 R]", b"", &[field, widget]);
+        let context = reader_ops::plugin::context(&doc, 0, 1, &["pdf.query"]);
+        let field = &context["query"]["fields"][0];
+        assert_eq!(field["name"], "pin", "{context}");
+        assert_eq!(field["type"], expected, "{context}");
+        assert!(field["value"].is_null(), "restricted value exported: {context}");
+    }
+}
+
+#[test]
+fn plugin_query_widget_appearance_cannot_escape_its_box() {
+    let grid = b"0.5 w 200 200 m 400 200 l S 200 240 m 400 240 l S 200 280 m 400 280 l S 200 200 m 200 280 l S 300 200 m 300 280 l S 400 200 m 400 280 l S BT /F1 10 Tf 310 260 Td (20) Tj 0 -40 Td (40) Tj -100 0 Td (30) Tj ET";
+    let ap = stream("/Type /XObject /Subtype /Form /BBox [0 0 100 20] /Resources << /Font << /F1 5 0 R >> >>", b"BT /F1 10 Tf 138 -440 Td (SECRET) Tj ET");
+    let field = b"<< /Type /Annot /Subtype /Widget /T (pin) /FT /Tx /Ff 8196 /V (SECRET) /Rect [72 700 172 720] /P 3 0 R /AP << /N 7 0 R >> >>".to_vec();
+    let doc = query_document("/AcroForm << /Fields [6 0 R] >>", "/Annots [6 0 R]", grid, &[field, ap]);
+    let query = reader_ops::plugin::context(&doc, 0, 1, &["pdf.query"]);
+    let table = reader_ops::plugin::context(&doc, 0, 1, &["table.compute"]);
+    assert!(!query.to_string().contains("SECRET"), "appearance text exported: {query}");
+    assert!(!table.to_string().contains("SECRET"), "appearance text exported: {table}");
+    assert!(query["query"]["words"].as_array().unwrap().iter().any(|w| w["text"] == "20"));
+}
+
+#[test]
+fn plugin_query_destination_scan_is_bounded() {
+    // The destination comes after the page-wide name-pair budget. Repeated short entries keep
+    // the boundary test small; the old walker scanned every pair and resolved the target.
+    let entries = "(a) null ".repeat(10_000);
+    let catalog = format!("/Names << /Dests << /Names [{entries}(target) [3 0 R /Fit]] >> >>");
+    let link = b"<< /Type /Annot /Subtype /Link /Rect [20 20 40 40] /Dest (target) >>".to_vec();
+    let doc = query_document(&catalog, "/Annots [6 0 R]", b"", std::slice::from_ref(&link));
+    let context = reader_ops::plugin::context(&doc, 0, 1, &["pdf.query"]);
+    assert!(context["query"]["issues"].as_array().unwrap().iter().any(|i| i["message"].as_str().is_some_and(|s| s.contains("link destination target not found"))), "{context}");
+    // Both destination representations still resolve an ordinary link.
+    for catalog in ["/Dests << /target [3 0 R /Fit] >>", "/Names << /Dests << /Names [(target) [3 0 R /Fit]] >> >>"] {
+        let doc = query_document(catalog, "/Annots [6 0 R]", b"", std::slice::from_ref(&link));
+        let context = reader_ops::plugin::context(&doc, 0, 1, &["pdf.query"]);
+        assert_eq!(context["query"]["issues"], serde_json::json!([]), "{context}");
+    }
+}
+
+#[test]
+fn plugin_query_large_cover_is_bounded() {
+    let doc = query_document("", "", b"BT /F1 12 Tf 72 720 Td (A) Tj ET -1000000000 -1000000000 2000000000 2000000000 re f", &[]);
+    let context = reader_ops::plugin::context(&doc, 0, 1, &["table.compute"]);
+    assert_eq!(context["table"]["rows"], serde_json::json!([]), "{context}");
+    let (_, content) = doc.styled_page(0).unwrap();
+    assert!(content.glyphs.iter().any(|g| g.text == "A" && g.covered));
+}
+
+#[test]
+fn standard_font_aliases_draw_with_the_same_widths() {
+    use reader_core::{CancelToken, Document, RenderRequest};
+    let render = |names: &str| {
+        let bytes = pdf(&[
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 50] /Resources << /Font << /F 4 0 R >> >> /Contents 5 0 R >>".to_vec(),
+            format!("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /BaseEncoding /WinAnsiEncoding /Differences [65 {names}] >> >>").into_bytes(),
+            stream("", b"BT /F 24 Tf 10 12 Td (ABCDEFGHI) Tj ET"),
+        ]);
+        Document::from_bytes(bytes, None).unwrap().render(&RenderRequest::page(0, 1.0), &CancelToken::new()).unwrap().data
+    };
+    let expected = render("/bar /macron /mu /periodcentered /hyphen /space /space /hyphen");
+    let actual = render("/verticalbar /overscore /mu1 /middot /softhyphen /nonbreakingspace /nbspace /sfthyphen");
+    assert!(expected.as_chunks::<4>().0.iter().any(|p| p != &expected[..4]));
+    assert!(actual == expected, "aliases changed the rendered glyphs or their spacing");
 }

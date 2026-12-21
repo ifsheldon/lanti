@@ -1130,7 +1130,7 @@ stamps-turn-left = Turn the stamp 15° anticlockwise
 stamps-place-middle = Put the stamp in the middle of the page
 
 # Edit Text: the hint (a paragraph or a line), the bar under a paragraph (splitting and joining blocks,
-# when it doesn't fit below, closing up), and the notice after saving a signed file. $why is the
+# when it doesn't fit below, closing up), and the signed document notice. $why is the
 # editor's reason (in English), $alt a key's name, $size a type size.
 text-click-block-mac = Click a paragraph or line to change its text, ⌥-click for one line
 text-click-block = Click a paragraph or line to change its text, { $alt }-click for one line
@@ -1142,8 +1142,9 @@ text-fit = Fit ({ $size } pt)
 text-fit-none = A tenth smaller, it still doesn’t fit
 text-overlap = Let it overlap
 text-close-up = Close up the space
-text-saved-signed = Saved as an update
-text-saved-signed-about = The file is signed, so the text you replaced is still in its history.
+signed-notice = Digital signatures detected, not verified. Editing page content invalidates them.
+signed-save-about = Saving these changes will invalidate the digital signatures. Save a copy to keep the signed original.
+signed-copy-name = { $name } (copy).pdf
 ## Recovery of unsaved changes, the window, status pills, keys.
 
 # Button that closes a message.
@@ -4795,6 +4796,78 @@ group-orange = Orange
 group-yellow = Yellow
 # All apps, tab group colour.
 group-green = Green
+plugins-title = Plugins
+plugins-about = Plugins run locally. Enabling a plugin grants the permissions listed below.
+plugins-import = Import plugin…
+plugins-invalid = Couldn’t import this plugin. Check its format, size and identifier.
+plugins-fault = This plugin stopped. Review its permissions before trying again.
+plugins-disabled = Off
+plugins-enabled = On
+plugins-running = Running
+plugins-reload = Reload plugin
+plugins-remove = Remove plugin
+plugins-run = Run command
+plugins-read = Read document details and selection
+plugins-edit = Propose edits for you to confirm
+plugins-ui = Show controls
+plugins-shader = Render an ink surface
+plugins-gpu = Use offscreen graphics
+plugins-storage = Keep local settings
+plugins-preview = Draw a preview
+plugins-busy = The preview is still rendering. Try again in a moment.
+plugins-style = Signature style
+plugins-standard = Standard
+plugins-output = Generate text for you to copy or save
+plugins-save-text = Save text…
+plugins-save-failed = Couldn’t save this text. Choose a different file and try again.
+plugins-import-hint = Choose a single TOML package, or select plugin.toml, main.js and an optional shade.wgsl together.
+plugins-result = Plugin result
+plugins-truncated = Only the first part of the selection is included.
+plugins-apply = Apply changes
+plugins-ocr = Recognize text
+plugins-image = Save image…
+plugins-go = Go to page
+plugins-cancel = Cancel
+plugins-stale = The page changed. Run the plugin again.
+plugins-failed = Couldn’t apply the changes. Check the page and try again.
+plugins-replay = Replay
+plugins-hand = Handwriting
+plugins-material = Ink
+plugins-color = Color
+plugins-annotations-read = Read annotations
+plugins-outline-read = Read the outline
+plugins-page-text = Read page text
+plugins-links-resolve = Resolve links
+plugins-page-preview = Read a page preview
+plugins-export-text = Generate text for you to copy or save
+plugins-export-image = Export an image
+plugins-metadata-propose = Propose metadata changes for you to confirm
+plugins-ocr-request = Request text recognition
+plugins-page-shader = Shade a page
+plugins-pdf-query = Query PDF page details
+plugins-page-overlay = Draw overlays on the page
+plugins-vector-recipe = Propose vector graphics for you to confirm
+plugins-table-compute = Compute tables from page content
+plugins-image-failed = Couldn’t save the image. Choose another file and try again.
+plugins-ocr-failed = Couldn’t recognize text on this page. Try again.
+# Type's ink material (a row of choices): ordinary vector ink, or a live effect painted as fountain pen, ballpoint, watercolour or liquid blood.
+sign-material = Material
+sign-plain = Plain
+sign-blood = Liquid blood
+sign-watercolor = Watercolor
+sign-fountain = Fountain pen
+sign-ballpoint = Ballpoint
+# Type's handwriting style (a row of choices): slashing calligraphy, connected cursive, drafting print, relaxed, or vintage script.
+sign-handwriting = Handwriting
+sign-slash = Slash
+sign-cursive = Executive
+sign-print = Italic
+sign-loose = Loose
+sign-vintage = Vintage
+# Button beside the pad: plays the typed signature's ink animation again.
+sign-replay = Replay
+# Under the pad when the live ink effect couldn't be made; Standard is the built-in signature style.
+sign-ink-error = Couldn’t create the ink effect. Choose Standard instead.
 
 # ---- Library view (the library tab: the project's references) ----
 # Library view: the name of the window's first tab, which lists the project's references (always there, never closed).

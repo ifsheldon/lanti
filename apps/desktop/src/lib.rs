@@ -44,6 +44,7 @@ pub mod rail;
 pub mod i18n;
 pub mod image_export;
 pub mod js;
+pub mod plugins;
 pub mod keymap;
 pub mod launch;
 pub mod layers;
@@ -139,6 +140,9 @@ use rune::{AppSpec, Cx, El, PopupMenuRequest, Tx, col};
 pub const WINDOW: (f32, f32) = (1180.0, 860.0);
 
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
+    edit::sign::graph::motion(s, cx.is_reduced_motion());
+    #[cfg(target_arch = "wasm32")]
+    edit::sign::graph::position(s,cx);
     launch::mark("app.view.first");
     let dark = cx.system_dark();
     let insets = cx.chrome_insets();
@@ -226,7 +230,6 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     settings::screen(s, k, cx.layout_with("root", |r| (r[2], r[3])).unwrap_or_default(), &mut layer);
     // Under every dialog: the offer to be the PDF reader (default_app.rs).
     layer.extend(default_app::toast(s, k, cx.layout_with("root", |r| r[2])));
-    layer.extend(edit::text_edit::toast(s, k, cx.layout_with("root", |r| r[2])));
     layer.extend(agents::view::offer(s, k, cx.layout_with("root", |r| r[2])));
     let width = cx.layout_with("root", |r| r[2]);
     layer.extend(updater::view::toast(s, k, width).or_else(|| whats_new::toast(s, k, width)));
@@ -338,6 +341,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
             }
         })
         .on_quit(|s: &mut App, _tx: &mut Tx| {
+            s.plugins.entries.clear();
             s.save_session(true);
             library::on_quit(s);
             recovery::flush(s);
@@ -368,6 +372,10 @@ pub fn run() {
     // window's, so it costs a launch one look at the arguments.
     if std::env::args_os().nth(1).is_some_and(|a| a == "--mcp") {
         std::process::exit(agents::local::bridge());
+    }
+    #[cfg(windows)]
+    if !boot::primary() {
+        return;
     }
     reader_core::memtag::set(reader_core::memtag::Tag::Ui);
     launch::start();
@@ -472,6 +480,7 @@ pub fn run() {
             }
         })
         .on_quit(|s: &mut App, _tx: &mut rune::Tx| {
+            s.plugins.entries.clear();
             s.save_session(true);
             library::on_quit(s);
             recovery::flush(s);
@@ -512,7 +521,7 @@ pub fn run() {
     let app = if cfg!(target_os = "macos") { menu::items(None).into_iter().fold(app, rune::App::menu_item) } else { app };
     // Minimised, the working set goes back to Windows (rest.rs).
     #[cfg(windows)]
-    let app = app.on_visibility(rest::on_visibility);
+    let app = app.on_visibility(rest::on_visibility).on_open_args(boot::open_args);
     // To put the user's changed shortcuts in the menu bar (`menu::refresh`).
     menu::set_handle(app.handle());
     app.run();
