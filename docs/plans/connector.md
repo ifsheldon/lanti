@@ -21,6 +21,8 @@
 兰亭只实现实际用到的 [Connector API v3](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/connector.js) 请求，不依赖 Zotero 桌面端或账号。
 先做论文详情页、独立的 PDF 页面和检索列表，暂不接入普通网页快照、EPUB 和写作插件。
 
+下文按 5.0.218 写。2026-12-22 看过 5.0.219，协议和这里的步骤没有变，派生时直接用当时最新的版本。它改了两处和我们有关的：`X-Metadata` 里的附件网址现在是编码过的，服务端要解码；Firefox 和 Safari 取附件时会带上 Cloudflare 的通行 Cookie，能多取到一些 PDF。
+
 ## 顺序
 
 先做服务端，后派生扩展，最后做 Safari。
