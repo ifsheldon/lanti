@@ -823,8 +823,8 @@ about-version = संस्करण { $version }
 about-copy-version = संस्करण कॉपी करें
 about-copied = कॉपी किया गया
 about-built-on = { $count ->
-    [one] hayro, vello, Rune और एक अन्य ओपन-सोर्स क्रेट पर निर्मित।
-   *[other] hayro, vello, Rune और { $count } अन्य ओपन-सोर्स क्रेट पर निर्मित।
+    [one] Darkline PDF रीडर पर आधारित; hayro, vello, Rune और एक अन्य ओपन-सोर्स क्रेट के साथ निर्मित।
+   *[other] Darkline PDF रीडर पर आधारित; hayro, vello, Rune और { $count } अन्य ओपन-सोर्स क्रेट के साथ निर्मित।
 }
 about-website = वेबसाइट
 about-source = सोर्स कोड

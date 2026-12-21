@@ -872,10 +872,10 @@ about-version = Версия { $version }
 about-copy-version = Копировать версию
 about-copied = Скопировано
 about-built-on = { $count ->
-    [one] Создано на основе hayro, vello, Rune и ещё { $count } крейта с открытым исходным кодом.
-    [few] Создано на основе hayro, vello, Rune и ещё { $count } крейтов с открытым исходным кодом.
-    [many] Создано на основе hayro, vello, Rune и ещё { $count } крейтов с открытым исходным кодом.
-   *[other] Создано на основе hayro, vello, Rune и ещё { $count } крейта с открытым исходным кодом.
+    [one] Создано на основе PDF-ридера Darkline с использованием hayro, vello, Rune и ещё { $count } крейта с открытым исходным кодом.
+    [few] Создано на основе PDF-ридера Darkline с использованием hayro, vello, Rune и ещё { $count } крейтов с открытым исходным кодом.
+    [many] Создано на основе PDF-ридера Darkline с использованием hayro, vello, Rune и ещё { $count } крейтов с открытым исходным кодом.
+   *[other] Создано на основе PDF-ридера Darkline с использованием hayro, vello, Rune и ещё { $count } крейта с открытым исходным кодом.
 }
 about-website = Сайт
 about-source = Исходный код

@@ -777,7 +777,7 @@ about-version = 버전 { $version }
 about-copy-version = 버전 복사
 about-copied = 복사됨
 about-built-on = { $count ->
-    *[other] hayro, vello, Rune 및 기타 오픈 소스 크레이트 { $count }개를 기반으로 제작되었습니다.
+    *[other] PDF 리더 Darkline을 기반으로 hayro, vello, Rune 및 기타 오픈 소스 크레이트 { $count }개를 사용해 제작되었습니다.
 }
 about-website = 웹사이트
 about-source = 소스

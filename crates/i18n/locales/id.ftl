@@ -777,7 +777,7 @@ about-version = Versi { $version }
 about-copy-version = Salin versi
 about-copied = Disalin
 about-built-on = { $count ->
-   *[other] Dibangun di atas hayro, vello, Rune, dan { $count } crate open-source lainnya.
+   *[other] Dibangun di atas pembaca PDF Darkline, dengan hayro, vello, Rune, dan { $count } crate open-source lainnya.
 }
 about-website = Situs web
 about-source = Kode sumber

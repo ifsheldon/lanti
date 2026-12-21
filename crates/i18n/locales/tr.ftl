@@ -825,8 +825,8 @@ about-version = Sürüm { $version }
 about-copy-version = Sürümü Kopyala
 about-copied = Kopyalandı
 about-built-on = { $count ->
-    [one] hayro, vello, Rune ve bir başka açık kaynak crate üzerine kurulmuştur.
-   *[other] hayro, vello, Rune ve { $count } başka açık kaynak crate üzerine kurulmuştur.
+    [one] Darkline PDF okuyucusu üzerine; hayro, vello, Rune ve bir başka açık kaynak crate ile kurulmuştur.
+   *[other] Darkline PDF okuyucusu üzerine; hayro, vello, Rune ve { $count } başka açık kaynak crate ile kurulmuştur.
 }
 about-website = Web Sitesi
 about-source = Kaynak Kodu

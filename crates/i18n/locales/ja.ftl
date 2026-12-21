@@ -777,7 +777,7 @@ about-version = バージョン{ $version }
 about-copy-version = バージョンをコピー
 about-copied = コピーしました
 about-built-on = { $count ->
-   *[other] hayro、vello、Rune、およびその他{ $count }個のオープンソースcrateを使用しています。
+   *[other] PDFリーダーDarklineをもとに、hayro、vello、Rune、およびその他{ $count }個のオープンソースcrateを使用して作られています。
 }
 about-website = Webサイト
 about-source = ソース

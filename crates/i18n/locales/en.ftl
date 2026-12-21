@@ -1503,8 +1503,8 @@ about-copy-version = Copy version
 about-copied = Copied
 # The projects' names stay as they are.
 about-built-on = { $count ->
-    [one] Built on hayro, vello, Rune and one other open-source crate.
-   *[other] Built on hayro, vello, Rune and { $count } other open-source crates.
+    [one] Built on the Darkline PDF reader, with hayro, vello, Rune and one other open-source crate.
+   *[other] Built on the Darkline PDF reader, with hayro, vello, Rune and { $count } other open-source crates.
 }
 about-website = Website
 about-source = Source

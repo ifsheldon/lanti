@@ -863,9 +863,9 @@ about-version = Versión { $version }
 about-copy-version = Copiar versión
 about-copied = Copiado
 about-built-on = { $count ->
-    [one] Creado con hayro, vello, Rune y otro crate de código abierto.
-    [many] Creado con hayro, vello, Rune y otros { $count } de crates de código abierto.
-   *[other] Creado con hayro, vello, Rune y otros { $count } crates de código abierto.
+    [one] Creado a partir del lector de PDF Darkline, con hayro, vello, Rune y otro crate de código abierto.
+    [many] Creado a partir del lector de PDF Darkline, con hayro, vello, Rune y otros { $count } de crates de código abierto.
+   *[other] Creado a partir del lector de PDF Darkline, con hayro, vello, Rune y otros { $count } crates de código abierto.
 }
 about-website = Sitio web
 about-source = Código fuente

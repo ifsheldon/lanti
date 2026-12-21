@@ -777,7 +777,7 @@ about-version = 版本 { $version }
 about-copy-version = 拷貝版本
 about-copied = 已拷貝
 about-built-on = { $count ->
-   *[other] 以 hayro、vello、Rune 及其他 { $count } 個開放原始碼 crate 建構。
+   *[other] 以 PDF 閱讀器 Darkline 為基礎開發，並使用了 hayro、vello、Rune 及其他 { $count } 個開放原始碼 crate。
 }
 about-website = 網站
 about-source = 原始碼

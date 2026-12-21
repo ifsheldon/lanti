@@ -925,12 +925,12 @@ about-version = الإصدار { $version }
 about-copy-version = نسخ الإصدار
 about-copied = تم النسخ
 about-built-on = { $count ->
-    [zero] مبني على hayro وvello وRune.
-    [one] مبني على hayro وvello وRune وحزمة أخرى مفتوحة المصدر.
-    [two] مبني على hayro وvello وRune وحزمتين أخريين مفتوحتي المصدر.
-    [few] مبني على hayro وvello وRune و{ $count } حزم أخرى مفتوحة المصدر.
-    [many] مبني على hayro وvello وRune و{ $count } حزمة أخرى مفتوحة المصدر.
-   *[other] مبني على hayro وvello وRune و{ $count } حزمة أخرى مفتوحة المصدر.
+    [zero] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune.
+    [one] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune وحزمة أخرى مفتوحة المصدر.
+    [two] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune وحزمتين أخريين مفتوحتي المصدر.
+    [few] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune و{ $count } حزم أخرى مفتوحة المصدر.
+    [many] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune و{ $count } حزمة أخرى مفتوحة المصدر.
+   *[other] مبني على قارئ PDF ‏Darkline، مع hayro وvello وRune و{ $count } حزمة أخرى مفتوحة المصدر.
 }
 about-website = الموقع الإلكتروني
 about-source = الشيفرة المصدرية

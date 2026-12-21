@@ -924,6 +924,7 @@ git 切分支、agent 直接改文件、同步盘，都会在应用开着的时�
 - “关于”页的网站、源代码、制作者都从 `brand.rs` 读。哪一项是空的，那一项就不显示。
   - 网站和制作者的网址暂定 `https://lanti.reify.ing`，制作者是 Reifying，源代码指向兰亭自己的仓库。
   - 制作者还没有标志，页脚先用文字。
+  - “基于……”那一句先说 Darkline，再说 hayro、vello、Rune 和其他开源库。理由：阅读器是它的代码，兰亭用得最多的就是它。
   - 理由：第 0 步做出来的命令会被写进脚本和 agent 的说明里，之后再改名，这些都要跟着改。
 - 文献库是兰亭自己的，名字带产品名；阅读器是上游的，保持上游的名字。
   - 我们自己的 crate 叫 `lanti-*`（`lanti-library`、`lanti-library-pdf`、`lanti-state`），上游的仍是 `reader-*`。文件夹不带前缀（`crates/library`）。
