@@ -4,9 +4,7 @@
 
 ## 1. 更新器改用 GitHub
 
-做完了，规则在规格里。清单由 `.github/release/release-manifest.sh` 生成。还差一件：
-
-- [ ] 换成我们自己的发布密钥。`.github/release/signing.pub` 现在是上游的公钥，**换掉之前不能发布**：应用会信任上游签的东西，也不认我们签的。私钥由所有者生成，存在 GitHub 的 `release` 环境里。
+做完了，规则在规格里。清单由 `.github/release/release-manifest.sh` 生成。公钥 `.github/release/signing.pub` 已经换成我们自己的，私钥在所有者手里。
 
 在 macOS 上用临时密钥和本机的服务器演练过：从 alpha.1 更新到 alpha.2；别人的密钥签的更新不下载。没演练过的：点“重新启动以更新”，以及 Linux 和 Windows。
 
@@ -20,6 +18,7 @@
 - [ ] Linux 和 Windows 出 x64 和 arm64。
 - [ ] `install.sh` 和 `install.ps1` 从 GitHub 下载。
 - [ ] 补齐许可证文本，缺的几处见[计划](../plan.md)第 4 节。
+- [ ] 私钥由所有者存进 GitHub 的 `release` 环境，名字是 `RELEASE_SIGNING_KEY`。
 - [ ] 每次发布的序号要比以前的都大：构建时传 `READER_RELEASE_SEQUENCE`，生成清单时传同一个数 `RELEASE_SEQUENCE`。
 - [ ] 上游剩下的工作流删掉，加进 `scripts/left-out.txt`。OCR 模型的发布流程一起删，模型仍从上游下载。
 
@@ -31,6 +30,7 @@
 ## 4. 发布之前
 
 - [ ] 重做首次使用的画面，见[计划](../plan.md)里的高优先级。
+- [ ] 写好官网的文档，加上 `llms.txt`，也见那里。
 - [ ] 用真正的发布演练更新：发布 alpha.1，再发布 alpha.2，macOS 和 Linux 各更新一遍。Windows 只能确认构建通过。
 - [ ] 官网部署好，域名解析好，下载页换成核对过的链接。
 - [ ] README、下载页和更新说明里写明 Windows 没有测试过，macOS 第一次打开要手动放行。
