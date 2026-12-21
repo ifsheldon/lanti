@@ -71,7 +71,7 @@ fn kind(k: &str) -> &'static str {
     }
 }
 
-/// The colour's dot: the file's name as the six are drawn on paper (design.md 8).
+/// The colour's dot: the file's name as the six are drawn on paper (visual.md 8).
 fn dot(a: &Annotation, k: &Kit) -> Option<El> {
     let i = annotations_color(a)?;
     let c = crate::edit::markup::color(i, matches!(field(a, "kind"), Some("highlight" | "note")));

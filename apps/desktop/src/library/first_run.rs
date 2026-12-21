@@ -30,7 +30,7 @@ const FOLDER: &str = "first-run-folder";
 const NAME: &str = "first-run-name";
 /// Settings' name field.
 const SETTINGS_NAME: &str = "settings-annotation-name";
-/// The column's width: the paragraphs' measure (design.md 4: 64 Latin or 36 CJK characters).
+/// The column's width: the paragraphs' measure (visual.md 4: 64 Latin or 36 CJK characters).
 const W: f32 = 460.0;
 
 /// The name annotations made in the app are signed with (Settings, or the first-run screen), if

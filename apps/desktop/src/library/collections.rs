@@ -1,7 +1,7 @@
 //! New collection, Rename and the sidebar's menu on a collection (`lanti_library::collection`
 //! does the folder work). The name is typed in place, in the sidebar row: a name no folder can
 //! have, or one beside it already, is refused there with why under it, and the field stays with
-//! what was typed (DESIGN.md: errors).
+//! what was typed (interaction.md: errors).
 
 use super::{Pick, State};
 use crate::app::App;

@@ -68,7 +68,7 @@ enum Width {
     Fixed { width: f32, min: f32 },
 }
 
-/// The title takes the room the others leave (design.md 7.1); they keep to what their words
+/// The title takes the room the others leave (visual.md 7.1); they keep to what their words
 /// need: at 1280 pt a typical title shows most of itself beside the details pane.
 fn width(c: Column) -> Width {
     let fixed = |width, min| Width::Fixed { width, min };

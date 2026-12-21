@@ -1,5 +1,5 @@
 //! The library tab: the window's first tab, always there and never closed, showing the current
-//! project's items (docs/lanti/design.md 7). Everything it knows about projects and items comes
+//! project's items (docs/design/visual.md 7). Everything it knows about projects and items comes
 //! from `lanti-library`; this module only keeps what the view needs between frames (which
 //! project, the filter, the search, the table's state) and turns presses into the crate's calls.
 //!
@@ -12,7 +12,7 @@
 //! the page commands, the toolbar and the keymap's document layer stand down as they do with no
 //! tab open.
 
-// The library crates' non-default lints (their Cargo.toml; docs/lanti/rust.md), for our code in
+// The library crates' non-default lints (their Cargo.toml; docs/dev/rust.md), for our code in
 // this shared app: upstream's modules beside it don't take them.
 #![forbid(unsafe_code)]
 #![warn(
@@ -327,7 +327,7 @@ pub struct State {
     /// picked and being edited stays.
     keep: bool,
     /// When the project being read was asked for: the project shown before stays in view until
-    /// it lands or [`KEEP_SHOWN`] passes, then progress shows (DESIGN.md: keep the current view
+    /// it lands or [`KEEP_SHOWN`] passes, then progress shows (interaction.md: keep the current view
     /// up to 150 ms while the next gets ready, never a flash of placeholders).
     pub(crate) asked: Option<rune::time::Instant>,
     /// Bumped whenever the items change (a scan lands, items read again), for what's worked out
@@ -1092,7 +1092,7 @@ pub fn toggle_read(s: &mut App, _tx: &mut Tx) {
 }
 
 /// The selected items' citation keys, joined by commas as `\cite{}` takes them; a confirmation
-/// pill says so (DESIGN.md: a confirmation is a neutral hint pill).
+/// pill says so (interaction.md: a confirmation is a neutral hint pill).
 pub fn copy_key(s: &mut App, tx: &mut Tx) {
     let keys: Vec<String> = targets(s).iter().map(|i| i.key.clone()).collect();
     if keys.is_empty() {

@@ -17,7 +17,7 @@ serde_json = "1"
 # dependencies, read-only; the version the library and usvg already bring into the workspace.
 roxmltree = "0.21"
 
-# Non-default lints for our own code (docs/lanti/rust.md says what each guards against and why
+# Non-default lints for our own code (docs/dev/rust.md says what each guards against and why
 # the popular ones left out are). `warn`, not `deny`: CI's clippy runs with `-D warnings`, and a
 # warning doesn't stop a build being tried. Silence one with `#[expect(clippy::…, reason = "…")]`
 # on the statement, never `#[allow]`.

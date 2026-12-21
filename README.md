@@ -7,8 +7,8 @@ Lanti collects, reads and cites your papers. It is a reference manager and PDF r
 Your papers stay yours. Each project is a folder of your own, and each paper in it is a folder of plain files: the PDF, its BibTeX, your tags and your annotations. Keep it in git beside your code, or sync it any way you like.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/lanti/images/library-dark.webp">
-  <img alt="The library: collections and tags on the left, the papers in a table, and the selected paper's details on the right" src="docs/lanti/images/library-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/library-dark.webp">
+  <img alt="The library: collections and tags on the left, the papers in a table, and the selected paper's details on the right" src="docs/images/library-light.webp">
 </picture>
 
 > **Status:** 0.1.0, the first version. There are no downloads yet; [build it from source](#build). It is used on macOS and Linux. The Windows build hasn't been tried.
@@ -97,7 +97,7 @@ lanti lib bib -o references.bib
 
 `@key` names a paper wherever a command takes a PDF. Add `--json` for output to parse, and see `lanti --help` for every command, including those for PDFs outside a library.
 
-For an agent, [`docs/lanti/skills/lanti`](docs/lanti/skills/lanti/SKILL.md) is a skill that explains how to use the command line on a project.
+For an agent, [`docs/skills/lanti`](docs/skills/lanti/SKILL.md) is a skill that explains how to use the command line on a project.
 
 ## What leaves your computer
 
@@ -111,7 +111,7 @@ There is no account and no telemetry, and a build from source doesn't check for 
 
 Lanti is built on top of [Darkline](https://github.com/anomalyco/darkline), a native PDF reader written in Rust; most of the reader is its work. The interface is drawn by [Rune](https://github.com/anomalyco/rune). Bibliographic lookup and the reference formats are ported from [Zotero](https://www.zotero.org)'s translators.
 
-The website is in [`site`](site), as plain files that need no build; `scripts/try.sh` makes its page to try Lanti in a browser. The design documents are in [`docs/lanti`](docs/lanti), in Chinese, and [`AGENTS.md`](AGENTS.md) has the rules for working on the code.
+The website is in [`site`](site), as plain files that need no build; `scripts/try.sh` makes its page to try Lanti in a browser. The design documents are in [`docs`](docs), mostly in Chinese, and [`AGENTS.md`](AGENTS.md) has the rules for working on the code.
 
 ## License
 

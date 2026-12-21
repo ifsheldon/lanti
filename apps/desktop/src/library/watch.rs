@@ -157,7 +157,7 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
         w.starting = None;
         match made {
             Ok(m) => w.watcher = Some(m),
-            // The table no longer follows the disk: said (DESIGN.md: an error never only in the
+            // The table no longer follows the disk: said (interaction.md: an error never only in the
             // log), with what to do.
             #[cfg(not(target_arch = "wasm32"))]
             Err(why) => s.library.failed = Some(super::Failed { title: reader_i18n::t::library_couldnt_watch().to_string(), details: Some(why), shown: false }),

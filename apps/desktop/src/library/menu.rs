@@ -1,6 +1,6 @@
 //! A row's menu (a right-click, control-click, or the Menu key on the table): Open, Cut, Copy
 //! (`clip`), Copy citation key, Copy BibTeX, Show in folder, Mark as read (or unread), and last, after a separator in the danger colour, Move to
-//! Trash (DESIGN.md: destructive items go last). With several rows selected, the right-clicked
+//! Trash (interaction.md: destructive items go last). With several rows selected, the right-clicked
 //! one among them, the copies, the reading status and Move to Trash act on them all; Open and
 //! Show in folder, which make sense for one, aren't offered.
 

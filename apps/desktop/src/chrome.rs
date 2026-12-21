@@ -28,7 +28,7 @@ pub fn kit(dark: bool) -> &'static Kit {
     let colour = crate::theme_color::chosen();
     KITS[colour][dark as usize][srgb as usize].get_or_init(|| {
         let mut k = rune_theme_opencode::kit(dark).clone();
-        // design.md's tokens over OpenCode's greys, before the theme colour's overrides below.
+        // visual.md's tokens over OpenCode's greys, before the theme colour's overrides below.
         crate::tokens::apply(&mut k);
         // A theme colour in place of the primary button's (OpenCode's Submit: near-black in light,
         // near-white in dark), white on it; Black and white keeps it. Its sheen is light's 20% white in dark
@@ -1731,7 +1731,7 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
         .ml(if sidebar { 0.0 } else { INSET })
         .mr(if notes { 0.0 } else { INSET })
         .radius(FRAME_RADIUS)
-        // The window's colour (design.md: the toolbar is the window's), not the raised one.
+        // The window's colour (visual.md: the toolbar is the window's), not the raised one.
         .fill(c.bg_deep)
         .child(inside)
         // Over the contents, which would paint over a border of the frame's own.

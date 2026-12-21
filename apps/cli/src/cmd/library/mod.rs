@@ -4,7 +4,7 @@
 //! `--global` takes the registry's global project. The registry is `projects.toml` in the app's
 //! config folder, shared with the app (`RUNE_DIRS_ROOT` moves it, as it does the app's).
 
-// The library crates' non-default lints (their Cargo.toml; docs/lanti/rust.md), for our code in
+// The library crates' non-default lints (their Cargo.toml; docs/dev/rust.md), for our code in
 // this shared app: upstream's modules beside it don't take them.
 #![forbid(unsafe_code)]
 #![warn(

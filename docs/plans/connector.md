@@ -4,8 +4,8 @@
 浮窗显示保存位置和引用键，PDF 单独显示进度。
 用户可以直接关掉浮窗继续读，也可以改集合、贴标签或复制引用键。
 
-这是实施提案，优先级见[总计划](plan.md)第 4 节。
-入库沿用[规格](specs.md)第 2 至 4、7、11、12 节，界面沿用[设计规范](design.md)和[交互规则](../../DESIGN.md)。
+这是实施提案，优先级见[总计划](../plan.md)第 4 节。
+入库沿用[规格](../specs.md)第 2 至 4、7、11、12 节，界面沿用[视觉规范](../design/visual.md)和[交互规则](../design/interaction.md)。
 每一步定下来的行为随实现写进规格。
 
 ## 分工
@@ -15,7 +15,7 @@
 | 独立仓库里的浏览器扩展 | 从 [Zotero Connector 5.0.218](https://github.com/zotero/zotero-connectors/tree/5.0.218) 派生，保留网站识别、抓取脚本、浏览器权限、附件获取和现有构建方式。保存浮窗沿用 React 和 CSS，批量选择沿用原生 DOM。抓取脚本只在浏览器里执行。 |
 | 新增的 `crates/connector/`（包名 `lanti-connector`） | 用 Rust 接收本机 HTTP 请求，校验来源和输入，管理保存会话，把结果传回扩展。命令行和桌面端共用，不依赖界面。仓库里没有异步运行时，HTTP 服务用同步的小实现。 |
 | [文献库](../../crates/library/src/ingest/mod.rs) | 把抓到的书目字段转成条目，查重、起引用键、写文件、补附件。 |
-| [命令行](../../apps/cli/src/cmd/library.rs)和[桌面端](../../apps/desktop/src/library/mod.rs) | 启停同一个服务，提供允许写入的项目和集合。桌面端在入库后刷新列表。 |
+| [命令行](../../apps/cli/src/cmd/library/mod.rs)和[桌面端](../../apps/desktop/src/library/mod.rs) | 启停同一个服务，提供允许写入的项目和集合。桌面端在入库后刷新列表。 |
 
 保持上游的构建方式，网站改版时就能单独跟进抓取修复。
 兰亭只实现实际用到的 [Connector API v3](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/connector.js) 请求，不依赖 Zotero 桌面端或账号。
@@ -52,8 +52,8 @@
 
 先在一个空项目里，从 [arXiv 1706.03762](https://arxiv.org/abs/1706.03762) 的摘要页保存书目，用未修改的官方扩展。
 
-- [ ] 在 `crates/library/src/ingest/` 增加网页题录入口，复用[字段清洗](../../crates/library/src/net/lookup/item.rs)和 [BibTeX 转换](../../crates/library/src/net/lookup/export.rs)。网页题录由兰亭起键，避免沿用导入 `.bib` 时保留原键的策略。出版方的关键词进 `ref.bib`，用户标签进 `metadata.toml`。
-- [ ] 在 `crates/connector/src/` 分开实现 HTTP 收发和会话管理。在 `apps/cli/src/cmd/library.rs` 注册拟新增的 `lib connector`，支持现有的项目选择、`--dry-run` 和 `--json` 约定。试运行只报告拟写入的内容。
+- [ ] 在 `crates/library/src/ingest/` 增加网页题录入口，复用[字段清洗](../../crates/ref-formats/src/item.rs)和 [BibTeX 转换](../../crates/ref-formats/src/export.rs)。网页题录由兰亭起键，避免沿用导入 `.bib` 时保留原键的策略。出版方的关键词进 `ref.bib`，用户标签进 `metadata.toml`。
+- [ ] 在 `crates/connector/src/` 分开实现 HTTP 收发和会话管理。在 `apps/cli/src/cmd/library/mod.rs` 注册拟新增的 `lib connector`，支持现有的项目选择、`--dry-run` 和 `--json` 约定。试运行只报告拟写入的内容。
 - [ ] 按“挡住谁”一节检查每个请求。
 - [ ] 官方扩展会发而兰亭不做的请求（`delaySync`、`saveSnapshot`、`saveSingleFile` 等）明确回“不支持”，浮窗上能看出原因，不留一个转个不停的进度。
 
@@ -104,7 +104,7 @@
 - [ ] 浮窗的改动，倾向只做三件：
   - 显示和复制引用键。
   - 对已有条目显示“已在库中”，提供打开和复制引用键。遇到另一版 arXiv 论文时，按规格第 7.2 节让用户选择，未选择前保持原文件。
-  - 按设计规范使用亮暗两套颜色、靛蓝焦点环和状态文字。PDF 失败时明确显示“条目已保存，PDF 下载失败”，提供单独重试。
+  - 按视觉规范使用亮暗两套颜色、靛蓝焦点环和状态文字。PDF 失败时明确显示“条目已保存，PDF 下载失败”，提供单独重试。
 - [ ] 展开、输入或键盘焦点在浮窗内时暂停自动关闭：先看上游已经做到哪一步，缺的再补。
 
 **验收。** 在没装 Zotero、没登录账号、连不上脚本服务器的 Firefox 和 Chrome 里完成单篇入库。

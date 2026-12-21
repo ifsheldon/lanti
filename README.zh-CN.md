@@ -7,8 +7,8 @@
 你的论文真正归你。一个项目就是你自己的一个文件夹，里面每篇论文也是一个文件夹，放的都是普通文件：PDF、BibTeX、标签和标注。可以和代码一起放进 git，也可以用你喜欢的方式同步。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/lanti/images/library-zh-dark.webp">
-  <img alt="文献库：左边是集合和标签，中间是论文列表，右边是选中论文的详细信息" src="docs/lanti/images/library-zh-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/library-zh-dark.webp">
+  <img alt="文献库：左边是集合和标签，中间是论文列表，右边是选中论文的详细信息" src="docs/images/library-zh-light.webp">
 </picture>
 
 > **现状：** 0.1.0，第一个版本。还没有安装包，需要[自己编译](#编译)。macOS 和 Linux 上都在用，Windows 版还没有试过。
@@ -97,7 +97,7 @@ lanti lib bib -o references.bib
 
 凡是需要 PDF 的命令，都可以用 `@引用键` 指一篇论文。加上 `--json` 输出便于程序读取的结果。全部命令见 `lanti --help`，包括处理文献库以外的 PDF 的命令。
 
-给 agent 用的说明在 [`docs/lanti/skills/lanti`](docs/lanti/skills/lanti/SKILL.md)，是一个 skill，讲怎么用命令行操作一个项目。
+给 agent 用的说明在 [`docs/skills/lanti`](docs/skills/lanti/SKILL.md)，是一个 skill，讲怎么用命令行操作一个项目。
 
 ## 哪些内容会离开你的电脑
 
@@ -111,7 +111,7 @@ lanti lib bib -o references.bib
 
 兰亭建立在 [Darkline](https://github.com/anomalyco/darkline) 之上。Darkline 是用 Rust 写的原生 PDF 阅读器，兰亭的阅读器大部分是它的代码。界面用 [Rune](https://github.com/anomalyco/rune) 绘制。查书目信息和读取文献格式的代码移植自 [Zotero](https://www.zotero.org) 的 translator。
 
-官网在 [`site`](site)，都是普通文件，不用构建；`scripts/try.sh` 生成其中的在线试用页。设计文档在 [`docs/lanti`](docs/lanti)，改代码要守的规则在 [`AGENTS.md`](AGENTS.md)。
+官网在 [`site`](site)，都是普通文件，不用构建；`scripts/try.sh` 生成其中的在线试用页。设计文档在 [`docs`](docs)，大多是中文，改代码要守的规则在 [`AGENTS.md`](AGENTS.md)。
 
 ## 许可证
 

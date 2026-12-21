@@ -1,4 +1,4 @@
-/* The home page and its two small pages. Colours are the app's own (docs/lanti/design.md):
+/* The home page and its two small pages. Colours are the app's own (docs/design/visual.md):
    paper and ink, with a sky blue band at the top and the end from the accent's family. */
 @font-face { font-family: Inter; src: url(/fonts/Inter-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: Inter; src: url(/fonts/Inter-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
@@ -67,7 +67,7 @@ nav a:hover { text-decoration: underline; }
 nav .name { margin-right: auto; display: flex; align-items: center; gap: 12px; }
 nav .name svg { display: block; height: 40px; width: auto; fill: currentColor; stroke: currentColor; stroke-linejoin: round; }
 nav .name:lang(en) svg { height: 32px; }
-/* The mark (docs/lanti/design.md, 9), one colour with the name: its own shape for small sizes. */
+/* The mark (docs/design/visual.md, 9), one colour with the name: its own shape for small sizes. */
 nav .name .mark, nav .name:lang(en) .mark { height: 30px; stroke: none; }
 /* The app's icon, as it is on the computer. */
 .icon img { filter: drop-shadow(0 14px 28px light-dark(rgb(27 42 92 / .22), rgb(0 0 0 / .4))); }

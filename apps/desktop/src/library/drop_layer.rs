@@ -139,7 +139,7 @@ pub fn sidebar(e: El, s: &App, k: &Kit) -> El {
     e.child(outline("library-drop-side-ring", k))
 }
 
-/// The zone's outline: the focus ring's colour (design.md 2.2: `accent-text`), a card's corners.
+/// The zone's outline: the focus ring's colour (visual.md 2.2: `accent-text`), a card's corners.
 fn outline(key: &'static str, k: &Kit) -> El {
     // Raised: an attach row is raised over the veil, and the ring paints over it, unbroken.
     el().key(key).pin(Some(2.0), Some(2.0), Some(2.0), Some(2.0)).radius(8.0).border(2.0, k.c.border_focus).a11y_hidden().raise()
@@ -218,7 +218,7 @@ fn veil(e: El, on: bool, dark: bool, k: &Kit) -> El {
 /// A zone's words: what a drop does, and a second line under it; in the accent's ink while it's
 /// the zone under the pointer. One line each, cut at the end when the column is too narrow.
 fn label(key: &'static str, words: &str, about: Option<&str>, on: bool, tk: &tokens::Tokens, k: &Kit) -> El {
-    // The empty state's headline (design.md 4: 20/28, 600): the zone is the view while it shows.
+    // The empty state's headline (visual.md 4: 20/28, 600): the zone is the view while it shows.
     let head = text(words.to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(if on { tk.accent_text } else { tk.text_muted }).truncate().align(Align::Center).w_full().min_w(0.0);
     let about = about.map(|a| text(a.to_string()).font(k.ty.ui).color(tk.text_muted).truncate().align(Align::Center).w_full().min_w(0.0));
     col().key(key).w_full().min_w(0.0).items_center().gap(4.0).child(head).children(about)

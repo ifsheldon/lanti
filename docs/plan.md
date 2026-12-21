@@ -4,10 +4,11 @@
 
 - 这一份记大方向、原则和它们的理由、还没决定的事、推后的事。
 - [`specs.md`](specs.md) 记已经决定的细节，按功能模块分。
-- [`design.md`](design.md) 是设计规范：颜色、字、间距、布局。
-- [`connector-plan.md`](connector-plan.md) 规划从浏览器一键入库的实现和验收。
-- [`ref-files-plan.md`](ref-files-plan.md) 规划怎样打开、转换和修改单独的文献文件（`.bib`、RIS 等）。
-- [`windows-plan.md`](windows-plan.md) 规划把标签页拖出去、在新窗口里打开。
+- [`visual.md`](design/visual.md) 是视觉规范：颜色、字、间距、布局。
+- [`interaction.md`](design/interaction.md) 是交互规则：动效、文案、错误怎么呈现、控件的行为。英文，来自上游。
+- [`connector.md`](plans/connector.md) 规划从浏览器一键入库的实现和验收。
+- [`ref-files.md`](plans/ref-files.md) 规划怎样打开、转换和修改单独的文献文件（`.bib`、RIS 等）。
+- [`windows.md`](plans/windows.md) 规划把标签页拖出去、在新窗口里打开。
 
 规则：
 
@@ -188,9 +189,9 @@
 - 在整个项目里搜全文（比如 `grep 词 @`），和全文搜索一起做。
 - 给附件换一个处理过的版本：解密、压缩或修复之后替换原来的，更新锁文件，标注重新定位。
 - 给 PDF 页面加滤镜（暗色主题下把页面变暗或反色）。上游已经有一个“深色页面”开关，默认关；兰亭暂时不碰它，暗色主题按白色页面来设计。
-- [浏览器采集](connector-plan.md)。沿用 Zotero Connector 的采集逻辑和现有界面技术栈，脚本在浏览器里跑，兰亭用 Rust 接收入库。服务端先对着未修改的官方扩展在 Firefox 和 Chrome 里做通，再派生扩展，Safari 放在最后。扩展和兰亭之间的配对、机构代理的规则给命令行用，是更靠后的事。
-- [文献文件的浏览和修改](ref-files-plan.md)。双击一个 `.bib` 或 RIS 文件，单独打开来看，存成 BibTeX、按惯例改引用键、挑几条加进文献库。先做命令行，再做界面。不急。
-- [多窗口](windows-plan.md)。把标签页拖到窗口外面，在新窗口里打开。新窗口只放 PDF，文献库留在主窗口。先让应用认得不止一个窗口，再做菜单命令，最后做拖动。优先级低。
+- [浏览器采集](plans/connector.md)。沿用 Zotero Connector 的采集逻辑和现有界面技术栈，脚本在浏览器里跑，兰亭用 Rust 接收入库。服务端先对着未修改的官方扩展在 Firefox 和 Chrome 里做通，再派生扩展，Safari 放在最后。扩展和兰亭之间的配对、机构代理的规则给命令行用，是更靠后的事。
+- [文献文件的浏览和修改](plans/ref-files.md)。双击一个 `.bib` 或 RIS 文件，单独打开来看，存成 BibTeX、按惯例改引用键、挑几条加进文献库。先做命令行，再做界面。不急。
+- [多窗口](plans/windows.md)。把标签页拖到窗口外面，在新窗口里打开。新窗口只放 PDF，文献库留在主窗口。先让应用认得不止一个窗口，再做菜单命令，最后做拖动。优先级低。
 
 ## 5. 候选的非目标（未定）
 

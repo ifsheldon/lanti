@@ -1,4 +1,4 @@
-//! The details pane (design.md 7.1): the selected item's title, its fields in two columns, the
+//! The details pane (visual.md 7.1): the selected item's title, its fields in two columns, the
 //! citation key, tags, files and annotations, with its actions. The title and the
 //! entry's fields edit in place: a click puts the field's text in an editor, Return or leaving it
 //! writes `ref.bib` at once (no Save), Esc puts it back. Tags are added and taken off here too.
@@ -88,7 +88,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
     if item.incomplete {
         out = out.child(row().gap(6.0).items_start().child(icon(&ic::PENCIL_LINE, 14.0).color(tk.text_muted).mt(3.0)).child(text(t::library_incomplete_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().shrink().min_w(0.0)));
         // Look it up again (it may have been added offline): a running lookup keeps the button,
-        // with a spinner (DESIGN.md: no greyed-out buttons).
+        // with a spinner (interaction.md: no greyed-out buttons).
         let running = s.library.completing.running(&item.dir);
         let mut again = Button::new(t::library_try_again()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::complete::start);
         if running {
@@ -184,7 +184,7 @@ pub(super) fn field_label(name: &str) -> String {
     c.next().map_or_default(|f| f.to_uppercase().chain(c).collect())
 }
 
-/// A field's label and its value side by side (design.md 7.1: labels muted, values in the text
+/// A field's label and its value side by side (visual.md 7.1: labels muted, values in the text
 /// ink). A right-click on the label can hide the field, `id`, or pick others.
 fn pair(id: &str, label: &str, value: El, k: &Kit) -> El {
     let c = &k.c;
@@ -362,7 +362,7 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
 
 /// A field's value, which a click turns into its editor: the field's BibTeX text (accents as
 /// characters), Return or leaving it writes it, Esc goes back. A write that fails keeps the
-/// editor open with what was typed and says why under it (DESIGN.md: errors).
+/// editor open with what was typed and says why under it (interaction.md: errors).
 #[expect(clippy::too_many_arguments, reason = "a view builder: each argument is a part of the field as drawn, and a struct for them would be built at one call")]
 fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit, dark: bool) -> El {
     let c = &k.c;
@@ -440,7 +440,7 @@ fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: ru
 /// every control here has. Either way a pencil shows at the cell's right end. No hover fill
 /// with the outline: the two together read as a greyed-out field. The pencil's room is kept at
 /// rest too, so a long DOI or title never reflows when it shows (an overlay would cover the
-/// value's last characters instead). All of it lands at once (DESIGN.md: hover).
+/// value's last characters instead). All of it lands at once (interaction.md: hover).
 fn editable_look(cell: El, font: rune::TextStyle, dark: bool) -> El {
     let tk = tokens::tokens(dark);
     let lh = if font.line_height > 0.0 { font.line_height } else { font.size * 1.25 };

@@ -1,7 +1,7 @@
-//! The library tab's body (design.md 7.1): the sidebar on the window's colour, then a frame as
+//! The library tab's body (visual.md 7.1): the sidebar on the window's colour, then a frame as
 //! the reader's, with the search bar on the window's colour over the table and the details pane
 //! on the surface colour. The sidebar and the details pane are as wide as the person dragged them
-//! (within design.md's ranges), and either can be put away from the bar.
+//! (within visual.md's ranges), and either can be put away from the bar.
 //!
 //! Files dropped anywhere on the table go into the collection picked (else the top); on a
 //! collection's row in the sidebar, into that one; on an item, to it (`ingest::drop_on_item`);
@@ -28,7 +28,7 @@ pub(super) const HEADER_H: f32 = 28.0;
 pub(super) const CELL_PAD: f32 = 8.0;
 /// What comes before a title in its cell: the unread dot, the attachment's mark and their gaps.
 pub(super) const UNREAD_MARK_W: f32 = 6.0 + 4.0 + 14.0 + 8.0;
-/// An empty state's paragraph: at most 64 Latin or 36 CJK characters wide (design.md 3), so
+/// An empty state's paragraph: at most 64 Latin or 36 CJK characters wide (visual.md 3), so
 /// about 13 pt × 36 for either.
 const PARAGRAPH_W: f32 = 440.0;
 /// A pane's edge the pointer takes to resize it.
@@ -47,7 +47,7 @@ fn table_width(s: &App, width: f32, side: bool, detail: bool) -> f32 {
 }
 
 /// Which panes show in a window `width` wide: as the person left them while the table keeps its
-/// narrowest width; below that the details pane goes first, then the sidebar (design.md 7: the
+/// narrowest width; below that the details pane goes first, then the sidebar (visual.md 7: the
 /// table is the content). Their settings stay: widen the window and they come back.
 pub fn panes_shown(s: &App, width: f32) -> (bool, bool) {
     let p = &s.library.panes;
@@ -91,7 +91,7 @@ pub fn sidebar_shown(s: &App, width: f32) -> bool {
     super::shown(s) && panes_shown(s, width).0
 }
 
-/// A pane's resizing edge: the pointer drags it 1:1 (DESIGN.md), within design.md 7's range,
+/// A pane's resizing edge: the pointer drags it 1:1 (interaction.md), within visual.md 7's range,
 /// and past its narrowest puts the pane away. `detail`: the details pane's (its leading edge).
 fn handle(key: &'static str, detail: bool) -> El {
     let pin = if detail { el().pin(Some(0.0), Some(0.0), None, Some(0.0)) } else { el().pin(None, Some(0.0), Some(0.0), Some(0.0)) };
@@ -196,7 +196,7 @@ fn pane_toggle(key: &'static str, icon: &'static rune::Icon, help: &str, f: fn(&
     IconButton::new(icon).variant(IconButtonVariant::GhostMuted).help(help.to_string()).on_press(f).build(k).key(key)
 }
 
-/// The bar over the table, on the window's colour (design.md 7.1): the sidebar's toggle, the
+/// The bar over the table, on the window's colour (visual.md 7.1): the sidebar's toggle, the
 /// search field, how far adding is, the number of items shown, Add…, the details pane's toggle.
 fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
     let c = &k.c;
@@ -321,7 +321,7 @@ fn recent_menu(s: &mut App) {
     });
 }
 
-/// A pane shown or put away from the bar: the change lands at once (DESIGN.md: a change that
+/// A pane shown or put away from the bar: the change lands at once (interaction.md: a change that
 /// resizes the content isn't animated).
 fn set_pane(s: &mut App, detail: bool, open: bool) {
     let p = &mut s.library.panes;
@@ -476,7 +476,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
         match col {
             "title" => {
                 // The leading mark: a PDF on disk in the muted ink, one that isn't here faint
-                // (design.md 7.1), none for an item with no attachment.
+                // (visual.md 7.1), none for an item with no attachment.
                 let mark: El = match r.attached {
                     Attached::OnDisk => icon(&ic::FILE_DOCUMENT, 14.0).color(muted).a11y_hidden(),
                     Attached::Missing => icon(&ic::FILE_DOCUMENT, 14.0).color(faint).opacity(0.6).a11y_hidden(),
@@ -487,7 +487,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 // tooltip and to assistive technology.
                 let todo = r.incomplete.then(|| icon(&ic::PENCIL_LINE, 12.0).color(faint).help(t::library_incomplete()));
                 // Unread (added since the project was first seen and not opened yet, or marked
-                // so): a small dot before the mark, as a mail list marks what's unread (design.md:
+                // so): a small dot before the mark, as a mail list marks what's unread (visual.md:
                 // a quiet mark, no column). Reading and read show nothing here; the details pane
                 // says which.
                 let unread = r.attached == Attached::OnDisk
@@ -742,7 +742,7 @@ fn unsure(u: &ingest::Unsure, k: &Kit, layer: &mut Vec<El>) {
 }
 
 /// The questions ingest has, over the window, one at a time: only the person can choose, so a
-/// dialog (DESIGN.md: errors), the question as its title, verbs on its buttons. The other
+/// dialog (interaction.md: errors), the question as its title, verbs on its buttons. The other
 /// version's (spec 7.2) first, then what wasn't recognised.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let Some(q) = s.library.ingest.questions.front() else {

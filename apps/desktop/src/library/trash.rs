@@ -1,5 +1,5 @@
 //! Delete (spec 10): the selected items' folders go to the system's trash, where the person can
-//! put them back. Act on the press (DESIGN.md): the rows leave at once and a neutral pill says
+//! put them back. Act on the press (interaction.md): the rows leave at once and a neutral pill says
 //! so with Undo and its time left; the folders stay where they are, only out of view, until that
 //! time is up (or the project changes, or the app quits), then go to the trash on a thread. A
 //! folder the trash refuses comes back, and an error pill says why. Nothing is ever lost by

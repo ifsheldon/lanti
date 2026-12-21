@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 mod lens;
 
 /// The ground around the pages: `bg-canvas`, between the chrome and the page in lightness in
-/// both appearances (dark: #22201D → #403E3B → white, design.md 3.1); dark pages keep the kit's
+/// both appearances (dark: #22201D → #403E3B → white, visual.md 3.1); dark pages keep the kit's
 /// second layer, as upstream had them.
 fn canvas(k: &Kit, dark: bool, theme: PageTheme) -> Color {
     if theme == PageTheme::Original { crate::tokens::tokens(dark).bg_canvas } else { k.c.layer_02 }
@@ -47,7 +47,7 @@ fn view_theme(k: &Kit, dark: bool, page_theme: PageTheme) -> PdfViewTheme {
         paper_bg: Color::WHITE,
         page_border: None,
         page_shadow: None,
-        // On paper, so the same in both appearances (design.md 8): the theme colour's fill in
+        // On paper, so the same in both appearances (visual.md 8): the theme colour's fill in
         // light at 28% (Indigo's #3D57A9); on dark pages the dark kit's accent, as upstream had it.
         selection: if page_theme == PageTheme::Night {
             crate::chrome::kit(true).c.bg_accent

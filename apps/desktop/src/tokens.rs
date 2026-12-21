@@ -1,4 +1,4 @@
-//! The colour tokens of docs/lanti/design.md (2.2, its state overlays in 2.2, the elevations of 6)
+//! The colour tokens of docs/design/visual.md (2.2, its state overlays in 2.2, the elevations of 6)
 //! for light and dark, and how they land on the kit (`apply`, called first by `chrome::kit`, so
 //! the theme colour's overrides there still win). Everything the app paints reads the kit, so
 //! mapping the kit's fields here re-skins it whole; the fields left at OpenCode's values are
@@ -10,13 +10,13 @@
 //!
 //! Neutrals are one warm hue (paper and ink): no pure white or black in the interface, which
 //! leaves the page as the only white on screen. Dark's chrome is `#22201D`, not near-black: after
-//! the eye adapts to a white page, words on a near-black surface blur (design.md 3).
+//! the eye adapts to a white page, words on a near-black surface blur (visual.md 3).
 
 use rune::{Color, Shadow};
 use rune_kit::Kit;
 use std::sync::OnceLock;
 
-/// design.md 2.2's tokens, for one appearance.
+/// visual.md 2.2's tokens, for one appearance.
 pub struct Tokens {
     /// The window, the sidebar, the toolbar and the tab bar.
     pub bg_window: Color,
@@ -64,7 +64,7 @@ pub fn tokens(dark: bool) -> &'static Tokens {
     let c = Color::srgb;
     if dark {
         // Window → ground → page is #22201D → #403E3B → #FFFFFF: the page is 10.7:1 on its
-        // ground, where upstream's near-black ground made it 18:1 (design.md 3.1).
+        // ground, where upstream's near-black ground made it 18:1 (visual.md 3.1).
         DARK.get_or_init(|| Tokens {
             bg_window: c(0x22201D),
             bg_surface: c(0x292724),
@@ -156,7 +156,7 @@ pub fn apply(k: &mut Kit) {
     c.bg_icon_button_contrast = t.text_strong;
     (c.submit_fg, c.submit_icon) = if dark { (t.bg_window, t.bg_window) } else { (t.bg_raised, t.bg_raised) };
 
-    // Words and icons. The kit's `text_base` is most of the interface's words, design.md's
+    // Words and icons. The kit's `text_base` is most of the interface's words, visual.md's
     // `text`; its `text_strong` (titles) is `text-strong`.
     c.text_strong = t.text_strong;
     c.text_base = t.text;
@@ -189,22 +189,22 @@ pub fn apply(k: &mut Kit) {
     c.hover = solve(t.hover());
     c.pressed = solve(t.pressed());
 
-    // Status colours, on words and icons only (design.md 2.1); their tinted backgrounds and
+    // Status colours, on words and icons only (visual.md 2.1); their tinted backgrounds and
     // borders stay the theme's.
     (c.danger.fg, c.danger.icon) = (t.danger, t.danger);
     (c.warning.fg, c.warning.icon) = (t.warning, t.warning);
     (c.success.fg, c.success.icon) = (t.success, t.success);
 
     // Left as OpenCode has them, on purpose: `text_contrast`/`icon_contrast` (white, on the
-    // accent's fill: design.md's white on it), `contrast_hover`/`contrast_pressed`,
+    // accent's fill: visual.md's white on it), `contrast_hover`/`contrast_pressed`,
     // `submit_highlight`/`submit_hover` (overlays on the primary's fill), `scrim` (behind a
-    // dialog; design.md doesn't say), `depth_top`/`depth_bottom`, `white`/`black` (what sheens
+    // dialog; visual.md doesn't say), `depth_top`/`depth_bottom`, `white`/`black` (what sheens
     // mix from), `knob`/`knob_on` (switch knobs), `bg_contrast` and `surface_float` (the
     // standard appearance's dark surfaces, which the app doesn't use), `surface_hover` and
     // `surface_disabled` (unset in the theme), `info` (no token), and the status colours'
     // `bg`/`border`.
 
-    // Elevation (design.md 6), each a list of box shadows; a 1 pt ring is a spread with no blur.
+    // Elevation (visual.md 6), each a list of box shadows; a 1 pt ring is a spread with no blur.
     let ring = |color: Color| Shadow { spread: 1.0, color, ..Shadow::default() };
     let drop = |y: f32, blur: f32, color: Color| Shadow { y, blur, color: solve(color), ..Shadow::default() };
     // Light's shadows are ink (#211C17), dark's black.
@@ -213,10 +213,10 @@ pub fn apply(k: &mut Kit) {
     let e = &mut k.elevation;
     // Paper (the pages, thumbnails, the start screen's) and the frame: in light a 1 pt edge of
     // `text-strong` at 10% and a faint shadow, as the white page and the light ground differ by only
-    // 1.28:1; in dark neither, white and the ground part enough (design.md 3.8).
+    // 1.28:1; in dark neither, white and the ground part enough (visual.md 3.8).
     e.raised = if dark { vec![] } else { vec![ring(solve(ink(0.10))), drop(1.0, 3.0, ink(0.06))] };
     // Bars that float over the pages (and compact menus, which share it): a 1 pt edge and a
-    // shadow, which shows on the white page in dark too (design.md 3.7).
+    // shadow, which shows on the white page in dark too (visual.md 3.7).
     e.floating = if dark { vec![ring(t.border), drop(4.0, 16.0, black(0.40))] } else { vec![ring(t.border_weak), drop(4.0, 12.0, ink(0.12))] };
     // Popovers and standard menus: their 1 pt edge is the popover's border (below); dark has no
     // shadow, a raised surface there reads by its lighter fill and edge.
@@ -224,9 +224,9 @@ pub fn apply(k: &mut Kit) {
     // Dialogs and the cards that stand in for them (the palette, About).
     e.overlay = if dark { vec![ring(t.border), drop(12.0, 32.0, black(0.40))] } else { vec![drop(12.0, 32.0, ink(0.16))] };
     // `button_neutral`, `button_contrast`, `elements`, `switch_*`, `knob` and the fields' shadow
-    // stay the theme's: controls' own depth, which design.md doesn't cover.
+    // stay the theme's: controls' own depth, which visual.md doesn't cover.
 
-    // Overlay surfaces: raised, edged as above, a dialog's corners 12 (design.md 5). Menus' and
+    // Overlay surfaces: raised, edged as above, a dialog's corners 12 (visual.md 5). Menus' and
     // popovers' corners stay the kit's 6: they come from `radius.md`, the controls' radius too.
     let edge = if dark { t.border } else { t.border_weak };
     let selected = solve(selected(dark));

@@ -1,4 +1,4 @@
-//! The library's sidebar (design.md 7.1): the project switcher, All items, the collections as a
+//! The library's sidebar (visual.md 7.1): the project switcher, All items, the collections as a
 //! tree, then the tags with their counts. On the window's colour, as wide as dragged (240 to start), rows 28 high.
 //!
 //! While files are dragged over the library (`drop_layer`), every collection shows unfolded so

@@ -4,13 +4,16 @@ This repository is a reference manager built on a fork of a native PDF reader. T
 workspace (`reader-*` crates, the desktop app, the CLI) is upstream's; the reference library is
 ours and is being added on top.
 
-The design lives in `docs/lanti/`, written in Chinese:
+The documents live in `docs/`, written in Chinese but for `interaction.md`:
 
 - `specs.md`: everything that has been decided, by module. Read it before changing how the
   library behaves; code that disagrees with it is a bug in one of the two.
 - `plan.md`: directions, the reasons behind the principles, open questions, deferred work.
-- `design.md`: colour, type, spacing, layout.
-- `rust.md`: how the library's Rust is written, and its non-default lints. Read it before writing
+- `design/visual.md`: colour, type, spacing, layout.
+- `design/interaction.md`: motion, words, errors, how controls behave. It is upstream's
+  `DESIGN.md`, moved: a comment that says `DESIGN.md` means this file. Leave those comments be.
+- `plans/`: one file for each feature that is planned and not yet built.
+- `dev/rust.md`: how the library's Rust is written, and its non-default lints. Read it before writing
   Rust for the library.
 
 When something is decided, write it into `specs.md`. When something is deliberately left for
@@ -21,15 +24,15 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
 - **Core stays portable.** `crates/core`, `crates/ocr`, `crates/export`, the library crate and `crates/ref-formats` must
   not depend on Rune, winit, wgpu or any UI crate. Platform code goes behind `cfg` and a backend
   trait.
-- **UI work follows `DESIGN.md`** for motion, words, errors and how controls behave, and
-  `docs/lanti/design.md` for colour, type, spacing and layout (it replaces `DESIGN.md`'s
-  theme-colour rule).
+- **UI work follows `docs/design/interaction.md`** for motion, words, errors and how controls
+  behave, and `docs/design/visual.md` for colour, type, spacing and layout (it replaces the
+  former's theme-colour rule).
 - **The app is thin.** `apps/desktop` turns core and library output into Rune views and input
   into their calls. PDF logic and library logic do not live in the app.
 - **Headless first.** Everything the app can do must be callable without a UI and reachable from
   the CLI (`apps/cli`, no Rune dependency). CLI conventions (JSON schemas `reader.<name>/<n>`,
   page ranges, exit codes) live in `apps/cli`.
-- **No separate technical documentation outside `docs/lanti/`.** Explain non-obvious code with
+- **No separate technical documentation outside `docs/`.** Explain non-obvious code with
   comments at the code: the why, a non-obvious constraint, a measured trade-off, with the key
   number where it matters.
 - **No AI features** in the product: no summarising, no chat, no model calls.
@@ -43,7 +46,7 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
   it can; an edit to an upstream file is as small as the feature allows. Upstream is merged in
   regularly, and every changed line there is a possible conflict.
 - **Toolchain:** `rust-toolchain.toml` pins Rust, never older than Rune's version and newer when
-  the library gains from it (`docs/lanti/rust.md`); build with rustup's `cargo`
+  the library gains from it (`docs/dev/rust.md`); build with rustup's `cargo`
   (`~/.cargo/bin/cargo`), not a system one that ignores the pin.
 
 ## Tests
@@ -86,7 +89,7 @@ appears only in these places:
 2. The apps' `Cargo.toml`: the packages `lanti-desktop` (its library and binary too), `lanti-cli`
    (its binary, the command, is `lanti`) and `lanti-setup` (the Windows setup), and `lanti_desktop` in the desktop's `main.rs`.
 3. `README.md` and its Chinese version `README.zh-CN.md`. They say the same: change both.
-4. `docs/lanti/`.
+4. `docs/`.
 
 Everything else of upstream's stays generic and technical: the other crates are `reader-*`, modules and
 types say what they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas are

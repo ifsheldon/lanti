@@ -23,7 +23,7 @@ pub struct Prefs {
     pub panes: Panes,
 }
 
-/// The sidebar and the details pane: their widths within design.md 7's ranges, and whether each
+/// The sidebar and the details pane: their widths within visual.md 7's ranges, and whether each
 /// shows (both can be put away).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -34,7 +34,7 @@ pub struct Panes {
     pub detail_open: bool,
 }
 
-/// design.md 7: the sidebar 240 (200–320), the details pane 320 (280–420).
+/// visual.md 7: the sidebar 240 (200–320), the details pane 320 (280–420).
 pub const SIDE: (f32, f32, f32) = (240.0, 200.0, 320.0);
 pub const DETAIL: (f32, f32, f32) = (320.0, 280.0, 420.0);
 

@@ -1,5 +1,5 @@
 //! The theme colour (Settings ▸ Appearance, and the palette's "Theme colour: …" commands): Indigo
-//! (docs/lanti/design.md 2.3, the default, desktop only for now), Verdigris or one of msg-bot's
+//! (docs/design/visual.md 2.3, the default, desktop only for now), Verdigris or one of msg-bot's
 //! palette (`colors.rs`, made with the mobile apps' by scripts/mobile-theme.sh), or Black and white,
 //! the text colour as without one. It fills the primary
 //! buttons (Submit) and the checked switches and checkboxes (`chrome::kit`, `chrome::switch_kit`),
@@ -10,7 +10,7 @@
 //! (`chrome::progress`). Black and white's is neutral: Rune's ink in light, a graphite in dark
 //! (`colors::MONO_ACCENT_*`, 3.36:1 or more on white paper and every surface).
 //! Decided by the owner 2026-12-01: the colour defines meaning, as msg-bot's does; 2026-12-03:
-//! Verdigris by default; 2026-12-20: Indigo by default (design.md).
+//! Verdigris by default; 2026-12-20: Indigo by default (visual.md).
 //!
 //! `theme-color` in settings.toml (shared with the file): absent for Indigo, "black-and-white"
 //! for none. Kept here as an index
@@ -26,7 +26,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use colors::{MONO_ACCENT_DARK, MONO_ACCENT_LIGHT};
 
-/// Indigo, design.md 2.3's ink blue: its fill #3D57A9 (6.7:1 under white) in light, #425DAF
+/// Indigo, visual.md 2.3's ink blue: its fill #3D57A9 (6.7:1 under white) in light, #425DAF
 /// (6.2:1) in dark; its accent #344DA2 (7.0:1 on the light window) and #A5BCF9 (8.6:1 on the dark
 /// one). Written here, not in the generated `colors.rs`: the mobile apps don't have it yet.
 const INDIGO: ThemeColor = ThemeColor {

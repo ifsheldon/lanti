@@ -1,4 +1,4 @@
-//! The library's neutral hint pill (DESIGN.md: a confirmation is a neutral hint pill that leaves
+//! The library's neutral hint pill (interaction.md: a confirmation is a neutral hint pill that leaves
 //! with its countdown line; hover pauses it): what was copied or exported, a paper that was there
 //! already with Add anyway, one that may be the same as another. One at a time: a new one takes
 //! the place of the one before. Delete's Undo is the trash's own pill (`trash::pill`), with its

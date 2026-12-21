@@ -12,7 +12,7 @@
 //!
 //! What came of each: added (its row); added but left to be completed (the row's mark); there
 //! already (the existing item selected, a notice with Add anyway); the same arXiv paper in
-//! another version (a question: only the person can choose, DESIGN.md: errors); possibly the
+//! another version (a question: only the person can choose, interaction.md: errors); possibly the
 //! same paper as another (a notice naming it); failed (an error pill with Try again).
 
 use super::{Failed, Pick, notice, platform};
