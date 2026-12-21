@@ -237,13 +237,7 @@ impl<H: Host> Ui<'_, H> {
             .w(action)
             .gap(8.)
             .child(self.primary(t::mobile_open_a_pdf(), |s| s.request(Request::Open)).key("mobile-open").w(action).radius(12.))
-            .child(
-                self.word(t::web_open_from_drive(), |s| s.request(Request::DriveOpen))
-                    .w(action)
-                    .radius(12.)
-                    .fill(k.c.layer_01)
-                    .border(1., k.c.border_base),
-            )
+            // Upstream opens from Google Drive here too, with its own Google client; ours has none.
             .child(
                 self.word(t::mobile_try_sample(), |s| {
                     if let Err(e) = s.open_bytes("Sample.pdf", SAMPLE.to_vec()) {
