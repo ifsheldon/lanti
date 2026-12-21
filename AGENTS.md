@@ -71,7 +71,7 @@ later, add a line to `plan.md`'s deferred section and remove it when it's done.
 
 ## Branches and commits
 
-- `dev` only mirrors upstream. Our work is on `main`. Upstream's `dev` is merged into `main`
+- `darkline` only mirrors upstream's `dev`. Our work is on `lanti`. Upstream's `dev` is merged into `lanti`
   about once a week, and before starting a large feature.
 - Commits are focused: one change each, with a summary line that says what it does.
 
