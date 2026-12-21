@@ -94,8 +94,8 @@ h1 span { display: block; }
 section.part { padding: 140px 0; }
 
 /* 2. */
-.speed { display: grid; grid-template-columns: 5fr 7fr; gap: 72px; align-items: end; }
-.speed .line { margin-top: 24px; max-width: 22em; }
+.speed { display: grid; grid-template-columns: 5fr 7fr; gap: 72px; align-items: center; }
+.speed .line { margin-top: 20px; max-width: 22em; }
 .speed .how { display: inline-block; margin-top: 20px; font-size: 16px; }
 .chart { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
 .chart dt { margin-top: 20px; font-size: 20px; font-weight: 600; color: var(--strong); text-align: center; }
