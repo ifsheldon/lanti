@@ -307,7 +307,7 @@ pub fn settings(s: &App, k: &Kit) -> Option<El> {
         let install = Button::new(install_name(Install::setting()).to_string()).variant(ButtonVariant::Neutral).control_size(ControlSize::Regular).on_press(install_menu).build(k).key("updates-install");
         rows.push(setting(k, "updates-install", t::updates_install(), Some(t::updates_install_about()), Some(install)));
     }
-    if super::checks() {
+    if super::CHANNEL_CHOICE && super::checks() {
         let channel = Button::new(channel_name(&super::channel()).to_string()).variant(ButtonVariant::Neutral).control_size(ControlSize::Regular).on_press(channel_menu).build(k).key("update-channel");
         rows.push(setting(k, "update-channel", t::update_channel(), Some(t::update_channel_about()), Some(channel)));
     }

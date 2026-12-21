@@ -1,17 +1,18 @@
-//! The in-app updater, a client of Anomaly's release service (https://anoma.ly/release), ported
-//! from Hex's (`anomalyco/hex` `src/updater.rs`, `docs/plans/release-service.md`). One worker polls
-//! the channel's manifest (`<app>/desktop/<channel>.json`) 10 seconds after the first page is up,
-//! then hourly (the dev channel every 10 minutes) or on Check for updates, and decides with the
-//! protocol's client rules (`protocol.rs`). For an install that can replace itself it downloads the
-//! target (at once, or when the person picks Update now with automatic downloads off), checks its
-//! size and SHA-256 against the manifest and its signature (macOS: Anomaly's notarized Developer
-//! ID; Linux: the release key's signature over the release's SHA256SUMS; Windows: Anomaly's
-//! Authenticode signature on the release's setup), and stages it. It
-//! installs when the person says (Install updates: when they quit or restart, when asked, or right
-//! away when nothing's unsaved), and never over unsaved work: the quit asks first. Checks go on while an update waits, so a newer release
-//! replaces it, and Restart to update checks once more before the app quits into it. Versions are
-//! display text and never compared: whenever the channel's current release isn't this version,
-//! the app takes it, and another channel only once the person confirms the switch.
+//! The in-app updater, on our GitHub releases: each carries a manifest, `desktop.json`
+//! (`.github/release/release-manifest.sh`), and the newest one's is always at the same address. The
+//! rest is upstream's, a client of its release service, ported from Hex's (`anomalyco/hex`
+//! `src/updater.rs`). One worker reads the manifest once a day (10 seconds after the first page is
+//! up at the earliest) or on Check for updates, and decides with the protocol's client rules
+//! (`protocol.rs`). For an install that can replace itself it downloads the target (at once, or
+//! when the person picks Update now with automatic downloads off), checks its size and SHA-256
+//! against the manifest, the release key's signature over the release's SHA256SUMS (`signed.rs`)
+//! and, once the apps have them, Apple's or Microsoft's signature, and stages it. It installs when
+//! the person says (Install updates: when they quit or restart, when asked, or right away when
+//! nothing's unsaved), and never over unsaved work: the quit asks first. Checks go on while an
+//! update waits, so a newer release replaces it, and Restart to update checks once more before the
+//! app quits into it. Versions are display text and never compared: whenever the channel's current
+//! release isn't this version, the app takes it, and another channel only once the person confirms
+//! the switch.
 //!
 //! Where Hex differs, this app doesn't need it yet: no package managers (it ships through none), no
 //! beta channel, no old clients to migrate, no dev notes (the release notes are in a private
@@ -19,6 +20,7 @@
 //! and installs whose administrator set `DisableUpdates` never check.
 
 mod protocol;
+mod signed;
 mod state;
 mod transport;
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
@@ -36,7 +38,6 @@ use state::{Available, Core, Phase, Plan, StagedUpdate, build_channel as build_c
 pub use state::{CHANNELS, Off, Status, UpdateNow, Why};
 
 const ARTIFACT: &str = "desktop";
-const ORIGIN: &str = "https://anoma.ly/release";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// build.rs: set when the Release workflow stamped this build's version (`READER_VERSION`). A
 /// build from a checkout has none, and never checks.
@@ -47,12 +48,13 @@ const RELEASE_SEQUENCE: Option<&str> = option_env!("READER_RELEASE_SEQUENCE");
 /// Whether this build ever checks, for the menus: a release build.
 pub const BUILT: bool = RELEASE_BUILD;
 const STARTUP_DELAY: Duration = Duration::from_secs(10);
-const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
-/// Dev builds land on every push to dev, so the dev channel checks often.
-const DEV_CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
-/// Failed checks back off, but never past hourly: the service counts a running install from at
-/// least one check an hour.
-const MAX_BACKOFF: Duration = CHECK_INTERVAL;
+/// Once a day, launches included (`rest`); README says so.
+const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+/// A failed check (no network, say) is tried again in an hour, then less often, at least daily.
+const RETRY: Duration = Duration::from_secs(60 * 60);
+/// The one channel we publish, stable: `updates.channel` isn't read and Settings doesn't offer it.
+/// The other, dev, stays in the code as upstream has it.
+const CHANNEL_CHOICE: bool = false;
 const MANIFEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// Restart to update's final check: an unreachable service mustn't hold the restart for long.
 const RESTART_MANIFEST_TIMEOUT: Duration = Duration::from_secs(15);
@@ -103,10 +105,9 @@ fn app() -> String {
     crate::brand::NAME.to_lowercase()
 }
 
-/// Where a copy that can't update itself downloads the new version: the website, else (brand.rs
-/// has none) the source's page.
+/// Where a copy that can't update itself downloads the new version: the newest release's page.
 fn website() -> String {
-    if crate::brand::WEBSITE.is_empty() { crate::brand::SOURCE } else { crate::brand::WEBSITE }.into()
+    format!("{}/releases/latest", crate::brand::SOURCE)
 }
 
 /// How this install receives updates.
@@ -321,45 +322,67 @@ pub fn on_quit(relaunch: bool) {
 
 /// Waits `delay` or until woken; true when the worker should stop.
 fn wait(shared: &Shared, delay: Duration) -> bool {
+    // By the wall clock, looked at every few minutes: a laptop's sleep counts towards the day,
+    // which neither `Instant` nor a wait does everywhere.
+    const LOOK: Duration = Duration::from_secs(5 * 60);
     let mut core = lock(&shared.core);
-    let deadline = std::time::Instant::now() + delay;
+    let deadline = std::time::SystemTime::now() + delay;
     while !core.check_requested && !core.stop {
-        let now = std::time::Instant::now();
-        if now >= deadline {
-            break;
-        }
-        core = shared.signal.wait_timeout(core, deadline - now).unwrap_or_else(|e| e.into_inner()).0;
+        let Some(left) = deadline.duration_since(std::time::SystemTime::now()).ok().filter(|d| !d.is_zero()) else { break };
+        core = shared.signal.wait_timeout(core, left.min(LOOK)).unwrap_or_else(|e| e.into_inner()).0;
     }
     core.check_requested = false;
     core.stop
 }
 
-fn check_interval(channel: &str) -> Duration {
-    if channel == "dev" { DEV_CHECK_INTERVAL } else { CHECK_INTERVAL }
+fn checked_file() -> Option<PathBuf> {
+    Some(crate::app::app_dirs()?.state().join("update-checked"))
+}
+
+/// What's left of the day since the last check, when that found nothing to do: an update still
+/// waiting is looked for at each launch.
+fn rest() -> Duration {
+    let last = checked_file().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| t.trim().parse().ok());
+    let since = last.and_then(|s| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH + Duration::from_secs(s)).ok());
+    since.map_or(Duration::ZERO, |since| CHECK_INTERVAL.saturating_sub(since))
+}
+
+/// Keeps the time of a check that found nothing; any other forgets it.
+fn remember_check(nothing: bool) {
+    let Some(file) = checked_file() else { return };
+    let kept = if nothing {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&file, format!("{now}\n")))
+    } else {
+        std::fs::remove_file(&file).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+    };
+    if let Err(e) = kept {
+        tracing::warn!("can't keep the time of the update check: {e}");
+    }
 }
 
 fn run(shared: &Shared) {
     let mut cache = transport::ManifestCache::default();
     let mut failures = 0;
-    if wait(shared, STARTUP_DELAY) {
+    if wait(shared, STARTUP_DELAY.max(rest())) {
         return;
     }
     loop {
         let (restarting, staged, confirmed) = lock(&shared.core).begin_check();
         tell();
         let result = check(shared, &mut cache, staged.as_ref(), restarting, confirmed.as_deref());
+        remember_check(matches!(result, Ok(Phase::Idle)));
         let delay = {
             let mut core = lock(&shared.core);
-            let interval = core.last_channel.as_deref().map_or(CHECK_INTERVAL, check_interval);
             let delay = match &result {
                 Ok(_) => {
                     failures = 0;
-                    interval
+                    CHECK_INTERVAL
                 }
                 Err(why) => {
                     tracing::warn!("update check failed: {why}");
                     failures = (failures + 1).min(8);
-                    (interval * 2u32.pow(failures)).min(MAX_BACKOFF)
+                    (RETRY * 2u32.pow(failures - 1)).min(CHECK_INTERVAL)
                 }
             };
             core.finish(result, restarting);
@@ -380,6 +403,9 @@ fn build_channel() -> &'static str {
 
 /// The user's explicit `updates.channel` setting, if valid.
 fn channel_setting() -> Option<String> {
+    if !CHANNEL_CHOICE {
+        return None;
+    }
     crate::config::string(CHANNEL_SETTING).filter(|c| CHANNELS.contains(&c.as_str()))
 }
 
@@ -389,33 +415,24 @@ pub fn channel() -> String {
     resolve_channel(channel_setting().as_deref()).to_owned()
 }
 
-/// `READER_RELEASE_BASE_URL` (HTTPS only) points a build at another service origin, for tests
-/// against a fixture service.
-fn manifest_url(artifact: &str, channel: &str) -> String {
-    let origin = std::env::var(crate::brand::env_var("RELEASE_BASE_URL")).ok().filter(|o| o.starts_with("https://"));
-    format!("{}/{}/{artifact}/{channel}.json", origin.as_deref().unwrap_or(ORIGIN).trim_end_matches('/'), app())
+/// The newest release's manifest. GitHub answers `releases/latest/download/<file>` with that file
+/// of the release marked Latest, never a prerelease's, and without the API's limit on requests.
+/// `READER_RELEASE_BASE_URL` (HTTPS only) stands in for the repository's page, to rehearse an
+/// update against a server of one's own.
+fn manifest_url() -> String {
+    let repository = std::env::var(crate::brand::env_var("RELEASE_BASE_URL")).ok().filter(|o| o.starts_with("https://"));
+    format!("{}/releases/latest/download/{ARTIFACT}.json", repository.as_deref().unwrap_or(crate::brand::SOURCE).trim_end_matches('/'))
 }
 
-/// What the platform's checks need to fetch more of the release (Linux: its signed checksums).
+/// What the signature's check needs to fetch more of the release: its signed checksums.
 pub(crate) struct Fetch<'a> {
     pub user_agent: &'a str,
     pub dir: &'a Path,
-    pub channel: &'a str,
     pub canceled: &'a AtomicBool,
 }
 
 impl Fetch<'_> {
-    /// The current manifest of another of the app's artifacts on this channel.
-    #[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
-    pub fn manifest(&self, artifact: &str) -> Result<(String, protocol::Manifest), String> {
-        let url = manifest_url(artifact, self.channel);
-        let text = transport::ManifestCache::default().fetch(&url, self.user_agent, self.dir, MANIFEST_TIMEOUT)?;
-        let manifest = protocol::parse_manifest(&text).ok_or_else(|| format!("the {artifact} manifest was rejected: malformed"))?;
-        Ok((url, manifest))
-    }
-
     /// A target of `manifest` (at `url`), checked against its size and SHA-256.
-    #[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
     pub fn file(&self, url: &str, target: &protocol::Target) -> Result<PathBuf, String> {
         let at = protocol::resolve_url(url, &target.url).ok_or_else(|| format!("the URL {} is not usable", target.url))?;
         transport::download(&at, self.user_agent, target, self.dir, &|_| {}, self.canceled)
@@ -443,9 +460,9 @@ fn check(shared: &Shared, cache: &mut transport::ManifestCache, staged: Option<&
         }
         None => staged,
     };
-    let url = manifest_url(ARTIFACT, &channel);
+    let url = manifest_url();
     let timeout = if restarting { RESTART_MANIFEST_TIMEOUT } else { MANIFEST_TIMEOUT };
-    let manifest = cache.fetch(&url, &user_agent, &updates, timeout).map_err(|e| if e == transport::NOT_FOUND { format!("there's no {channel} release yet") } else { e })?;
+    let manifest = cache.fetch(&url, &user_agent, &updates, timeout).map_err(|e| if e == transport::NOT_FOUND { "there's no release yet".into() } else { e })?;
     // If the channel setting changed mid-fetch so this channel is no longer followed, drop any
     // abandoned staged update and abort before deciding or downloading; the next check runs right away.
     let now_setting = channel_setting();
@@ -520,8 +537,9 @@ fn check(shared: &Shared, cache: &mut transport::ManifestCache, staged: Option<&
             shared.progress.1.store(target.size, Ordering::Relaxed);
             tell();
             transport::prune(&updates, Some(&target.sha256));
-            let fetch = Fetch { user_agent: &user_agent, dir: &updates, channel: &channel, canceled: &shared.canceled };
-            platform::check_signed(&fetch, &at, &target, &version)?;
+            let fetch = Fetch { user_agent: &user_agent, dir: &updates, canceled: &shared.canceled };
+            let release = protocol::parse_manifest(&manifest).ok_or_else(|| "the update manifest was rejected: malformed".to_string())?;
+            signed::check(&fetch, &url, &release, &at, &target)?;
             let shown = AtomicU64::new(u64::MAX);
             let progress = |done: u64| {
                 shared.progress.0.store(done, Ordering::Relaxed);
@@ -532,7 +550,7 @@ fn check(shared: &Shared, cache: &mut transport::ManifestCache, staged: Option<&
                 }
             };
             let file = transport::download(&at, &user_agent, &target, &updates, &progress, &shared.canceled)?;
-            let sequence = protocol::parse_manifest(&manifest).map(|m| m.sequence()).ok_or_else(|| "the update manifest was rejected: malformed".to_string())?;
+            let sequence = release.sequence();
             let staged = platform::stage(&file, &version).map_err(|e| format!("can't stage {} {version}: {e}", crate::brand::NAME))?;
             let kept = staged.clone();
             // If the channel setting changed mid-download so this channel is no longer followed,

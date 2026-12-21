@@ -105,7 +105,9 @@ lanti lib bib -o references.bib
 - **查书目信息：** DOI、arXiv 号或 ISBN 会发给 doi.org、arXiv 或图书馆目录；PDF 从查到的地址下载。
 - **文字识别：** 什么都不发送，全部在本机进行。macOS 用系统自带的识别；Linux 上需要先用 `crates/ocr/scripts/fetch-models.sh` 下载模型。
 
-不需要账号，不收集使用数据。自己编译的版本也不检查更新。
+- **检查更新：** 正式发布的应用每天向 GitHub 查一次最新版本，有新版就下载。GitHub 能看到的和平常下载文件时一样，另外还有你在用的版本号。自己编译的版本不检查；设置环境变量 `READER_DISABLE_UPDATES=1` 也可以关掉。
+
+不需要账号，不收集使用数据。
 
 ## 基于 Darkline
 

@@ -108,7 +108,7 @@ fn unpacked() -> Result<(PathBuf, bool), String> {
 
 /// Whether `file` carries a valid Authenticode signature whose signer's organization is `org`: DXC
 /// Microsoft's, as scripts/release-windows.sh asked of it at build time, and an update's setup
-/// Anomaly's (`updater/windows.rs`). Offline: no revocation check, nothing fetched.
+/// ours, once it's signed (`updater/windows.rs`). Offline: no revocation check, nothing fetched.
 #[allow(unsafe_code)]
 pub fn signed_by(file: &Path, org: &str) -> Result<(), String> {
     use windows::Win32::Foundation::HWND;

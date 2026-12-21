@@ -1531,7 +1531,7 @@ about-crates = { $count ->
 # The way back from Acknowledgements; also Settings' About page, in its list of pages and over it.
 about-back = About
 
-## Updates: the app looks for a new version on Anomaly's release service, downloads it, and installs it when the person restarts. $app is the app's name, $version a version ("0.2.0", "0.0.0-dev-45").
+## Updates: the app looks for a new version among its GitHub releases, downloads it, and installs it when the person restarts. $app is the app's name, $version a version ("0.2.0", "0.0.0-dev-45").
 
 # Menu item (macOS: the app menu, after About; elsewhere File) and Settings button: look for a new version now.
 check-for-updates = Check for updates

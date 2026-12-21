@@ -45,7 +45,7 @@ scanner = ["dep:reader-scan"]
 # Agents in the window: the MCP socket, the CLI's bridge, the WebSocket to OpenCode (src/agents).
 # Their scan tool drives the scanner; they open files by their paths.
 agents = ["dep:reader-mcp", "dep:base64", "scanner", "fs"]
-# Updates from Anomaly's release service (src/updater): its own thread, files on disk.
+# Updates from our GitHub releases (src/updater): its own thread, files on disk.
 updates = ["threads", "fs", "dep:sha2"]
 
 [dependencies]
@@ -112,6 +112,8 @@ sha2 = { version = "0.11", optional = true }
 libc = "0.2"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# Updates: the release key's signature over the release's SHA256SUMS (src/updater/signed.rs).
+ed25519-dalek = { version = "3", default-features = false }
 reader-plugins = { path = "../../crates/plugins", features = ["engine"] }
 # SVG artwork placed as PDF vectors (reader-ops): off in the browser, where usvg is ~400 KB of
 # app_bg.wasm. The base dependency above keeps every other feature as the wasm build has them.
@@ -194,9 +196,6 @@ objc2-core-graphics = { version = "0.3", features = ["std", "CGColorSpace", "CGC
 # Printing (src/print): the desktop portal's Print over D-Bus, parented on Wayland through
 # xdg-foreign on the window's own connection.
 [target.'cfg(target_os = "linux")'.dependencies]
-# Linux updates: the release key's signature over the release's SHA256SUMS (src/updater/linux.rs),
-# as Hex checks its Linux executables'.
-ed25519-dalek = { version = "3", default-features = false }
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 wayland-client = "0.31"
 wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }

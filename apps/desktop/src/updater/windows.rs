@@ -2,9 +2,9 @@
 //! in a version folder of its own; this app's setup already replaces an install in place, so the
 //! update is that setup. The app is the setup's when it runs from the folder the setup's Apps &
 //! features entry names (`apps/setup`'s `register.rs`); the portable app, or a copy elsewhere,
-//! links to its download. The setup, after its size and SHA-256, must carry a valid Authenticode
-//! signature from Anomaly's certificate (Azure Artifact Signing's, as Hex checks it) and be the
-//! offered version's. When the app quits (Restart to update, or any quit), a hidden PowerShell
+//! links to its download. The setup, after the release key's signature (`signed.rs`), its size and
+//! SHA-256, must be the offered version's, and carry our Authenticode signature once we have a
+//! certificate (`SIGNER`). When the app quits (Restart to update, or any quit), a hidden PowerShell
 //! waits for it to exit and runs the setup silently over the install (`--silent --dir`: it puts
 //! the new files in place and registers the new version), then with Restart to update opens the
 //! updated app again. If setup fails the watcher shows why instead. Administrators turn checks off with the
@@ -14,15 +14,21 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{Fetch, Method, Why, protocol::Target};
+use super::{Method, Why};
 use crate::brand::BUNDLE_ID;
 
-/// The release's per-user setup (`release-service.sh`): what an install downloads, and the target
+/// The release's per-user setup (`release-manifest.sh`): what an install downloads, and the target
 /// that stands for this build, which is identified by its version anyway.
 #[cfg(target_arch = "aarch64")]
 pub const TARGET: &str = "windows-arm64-setup";
 #[cfg(not(target_arch = "aarch64"))]
 pub const TARGET: &str = "windows-x64-setup";
+
+/// How this platform's update file ends, after the app's name.
+pub fn file_end(version: &str) -> String {
+    let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+    format!("-setup-{version}-windows-{arch}.exe")
+}
 
 pub fn download_target() -> Option<&'static str> {
     let arm = cfg!(target_arch = "aarch64");
@@ -34,9 +40,9 @@ pub fn download_target() -> Option<&'static str> {
     })
 }
 
-/// The organization (and common name) on the certificate Azure Artifact Signing issues to Anomaly,
-/// which Hex checks too; a setup signed by anyone else isn't run.
-const SIGNER: &str = "Anomaly Innovations, Inc https://anoma.ly/";
+/// The organization on the certificate our setups are signed with; a setup signed by anyone else
+/// isn't run. There's none yet: the release key (`signed.rs`) is what says a setup is ours.
+const SIGNER: Option<&str> = None;
 
 /// A verified setup, and the install folder it updates as the Apps & features entry names it.
 #[derive(Clone, Debug)]
@@ -68,18 +74,13 @@ pub fn method() -> Method {
     if install_root().is_some() { Method::Direct } else { Method::DownloadOnly(Why::NotInstalled) }
 }
 
-/// `HKLM` (or `HKCU`) `\SOFTWARE\Policies\Anomaly\<name>`, value `DisableUpdates`.
+/// `HKLM` (or `HKCU`) `\SOFTWARE\Policies\<name>`, value `DisableUpdates`.
 pub fn updates_disabled_by_policy() -> bool {
-    let key = format!(r"SOFTWARE\Policies\Anomaly\{}", crate::brand::NAME);
+    let key = format!(r"SOFTWARE\Policies\{}", crate::brand::NAME);
     [windows_registry::LOCAL_MACHINE, windows_registry::CURRENT_USER].into_iter().any(|hive| hive.open(&key).and_then(|k| k.get_u32("DisableUpdates")).is_ok_and(|v| v != 0))
 }
 
 pub fn finish_on_launch() {}
-
-/// The signature is checked on the downloaded setup (`stage`).
-pub fn check_signed(_: &Fetch, _url: &str, _target: &Target, _version: &str) -> Result<(), String> {
-    Ok(())
-}
 
 pub fn stage(setup: &Path, version: &str) -> Result<Staged, String> {
     let root = install_root().ok_or("this install's Apps & features entry no longer names it")?;
@@ -87,10 +88,12 @@ pub fn stage(setup: &Path, version: &str) -> Result<Staged, String> {
     Ok(Staged { setup: setup.to_path_buf(), root })
 }
 
-/// Whether `setup` carries Anomaly's valid Authenticode signature and is `version`'s: the manifest
-/// isn't signed, so an older signed setup mustn't pass for the new one.
+/// Whether `setup` is `version`'s and, with a `SIGNER`, carries its valid Authenticode signature:
+/// the manifest isn't signed, so an older signed setup mustn't pass for the new one.
 fn verify_setup(setup: &Path, version: &str) -> Result<(), String> {
-    crate::portable::signed_by(setup, SIGNER).map_err(|e| format!("the update isn't signed by Anomaly: {e}"))?;
+    if let Some(signer) = SIGNER {
+        crate::portable::signed_by(setup, signer).map_err(|e| format!("the update isn't signed by {signer}: {e}"))?;
+    }
     match product_version(setup) {
         Some(v) if v == version => Ok(()),
         other => Err(format!("the update is the setup of {}, not of {version}", other.as_deref().unwrap_or("no version"))),
@@ -206,15 +209,15 @@ fn watcher(pid: u32) -> String {
 mod tests {
     use super::*;
 
-    /// Only a setup with Anomaly's valid Authenticode signature, of the offered version, is run (a
-    /// security check: the manifest isn't signed). An unsigned program is refused, and so is
-    /// Windows' own (signed in a catalog, not by Anomaly); a version is read from the resource.
+    /// Only a setup of the offered version is run (a security check: the manifest isn't signed). A
+    /// program without a version is refused, and so is another's; a version is read from the
+    /// resource.
     #[test]
-    fn only_anomalys_signature_passes() {
+    fn only_the_offered_version_passes() {
         let unsigned = std::env::current_exe().unwrap();
-        assert!(verify_setup(&unsigned, "9.9.9").unwrap_err().contains("signed"));
+        assert!(verify_setup(&unsigned, "9.9.9").is_err());
         let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
-        assert!(verify_setup(&windows, "9.9.9").unwrap_err().contains("signed"));
+        assert!(verify_setup(&windows, "9.9.9").is_err());
         assert!(product_version(&windows).is_some_and(|v| v.starts_with("10.")));
     }
 }

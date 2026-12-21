@@ -19,9 +19,8 @@ pub const MAX_MANIFEST_BYTES: u64 = 256 * 1024;
 /// How often a running download looks at its progress and whether it was cancelled.
 const TICK: Duration = Duration::from_millis(100);
 
-/// What every request names itself to the release service: the app, the channel this build
-/// belongs to and its version (`<app>/dev/0.0.0-dev-45`), which the service counts as a running
-/// install.
+/// What every request names itself to GitHub: the app, the channel this build
+/// belongs to and its version (`<app>/dev/0.0.0-dev-45`), as upstream's service has it.
 pub fn user_agent(app: &str, channel: &str, version: &str) -> String {
     format!("{app}/{channel}/{version}")
 }

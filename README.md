@@ -105,7 +105,9 @@ For an agent, [`docs/skills/lanti`](docs/skills/lanti/SKILL.md) is a skill that 
 - **Looking up a paper.** Its DOI, arXiv id or ISBN is sent to doi.org, arXiv or library catalogues, and its PDF is downloaded from the address it was found at.
 - **Text recognition.** Nothing: it runs on your computer. macOS has its own recogniser; on Linux, `crates/ocr/scripts/fetch-models.sh` downloads the models.
 
-There is no account and no telemetry, and a build from source doesn't check for updates.
+- **Checking for updates.** Once a day, a released app asks GitHub for the newest version, and downloads it when there is one. GitHub sees what any download shows it, and which version you have. A build from source doesn't check, and `READER_DISABLE_UPDATES=1` turns it off.
+
+There is no account and no telemetry.
 
 ## Built on Darkline
 
