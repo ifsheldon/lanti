@@ -4,7 +4,11 @@
 @font-face { font-family: Inter; src: url(/fonts/Inter-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
 
 /* The same files without the marks Chinese shares with English (dash, quotes, ellipsis): in Chinese
-   text those come from the Chinese font, full width and centred. */
+   text those come from the Chinese font. Except the ellipsis, which has to sit at mid height and
+   doesn't in every system's font (it is on the baseline on a Mac): the site brings its own,
+   once for each weight, since the browser only combines faces of the same weight. */
+@font-face { font-family: "Inter zh"; src: url(/fonts/NotoSansSC-ellipsis.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+2026; }
+@font-face { font-family: "Inter zh"; src: url(/fonts/NotoSansSC-ellipsis.woff2) format("woff2"); font-weight: 600 700; font-display: swap; unicode-range: U+2026; }
 @font-face { font-family: "Inter zh"; src: url(/fonts/Inter-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF, U+2013, U+2192; }
 @font-face { font-family: "Inter zh"; src: url(/fonts/Inter-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF, U+2013, U+2192; }
 
@@ -18,7 +22,7 @@
   --band: light-dark(#cfdefa, #4364c8); --band-text: light-dark(#1b2a5c, #fff); --band-muted: light-dark(#435384, #e9efff);
   --button: light-dark(#3a5fd0, #dbe6fd); --button-text: light-dark(#fff, #1b2a5c);
   --bubble: light-dark(#3a5fd0, #4364c8); --bubble-text: #fff;
-  --folder: light-dark(#86a8f0, #5f80dc); --folder-front: light-dark(#a9c3f8, #94b1f5); --folder-text: #1b2a5c; --folder-muted: light-dark(#35467c, #26376f);
+  --folder: light-dark(#86a8f0, #5f80dc); --folder-front: light-dark(#a9c3f8, #94b1f5);
   --bar: light-dark(#c2beb6, #5b5751);
   --shadow: 0 0 0 1px light-dark(rgb(33 28 23 / .08), #363431), 0 18px 48px -12px light-dark(rgb(33 28 23 / .22), rgb(0 0 0 / .6));
   --wrap: min(1200px, 100vw - 2 * var(--gutter)); --gutter: 40px;
@@ -148,14 +152,17 @@ section.part { padding: 140px 0; }
 /* 6. */
 .own { display: grid; grid-template-columns: 7fr 5fr; gap: 72px; align-items: center; }
 .own .line { margin-top: 20px; }
-.folder { position: relative; height: 440px; max-width: 620px; width: 100%; }
-.folder::before { content: ""; position: absolute; inset: 120px 0 0; background: var(--folder); border-radius: 0 18px 18px 18px; }
-.folder::after { content: ""; position: absolute; left: 0; top: 92px; width: 34%; height: 40px; background: var(--folder); border-radius: 14px 14px 0 0; }
-.folder img { position: absolute; z-index: 1; width: 25%; border-radius: 4px; box-shadow: 0 0 0 1px var(--line), 0 6px 18px -4px rgb(33 28 23 / .3); transition: translate .25s ease-out; }
-.folder img:hover { translate: 0 -14px; }
-.folder .front { position: absolute; z-index: 2; inset: 232px 0 0; border-radius: 14px 14px 18px 18px; background: var(--folder-front); color: var(--folder-text); padding: 26px 30px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.4; }
-.folder .front b { font-size: 26px; font-weight: 600; }
-.folder .front span { color: var(--folder-muted); font-size: 16px; }
+/* The same folder on two computers, and what carries it between them. */
+.sync { position: relative; max-width: 620px; display: grid; }
+.sync::before { content: ""; position: absolute; left: 50%; top: 20%; bottom: 20%; border-left: 2px dashed var(--line-strong); }
+.computer { position: relative; width: 82%; border-radius: 14px; background: var(--raised); box-shadow: var(--shadow); overflow: hidden; }
+.computer:last-child { justify-self: end; }
+.computer header { display: flex; justify-content: space-between; align-items: baseline; padding: 11px 20px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+.computer header b { font-weight: 600; font-size: 16px; color: var(--strong); }
+.computer ul { display: grid; grid-template-columns: repeat(4, 1fr); padding: 22px 12px 18px; list-style: none; text-align: center; font-size: 14px; line-height: 1.4; color: var(--text); }
+.computer svg { display: block; width: 64px; height: 54px; margin: 0 auto 8px; }
+.sync .by { position: relative; display: flex; justify-content: center; gap: 10px; margin: 26px 0; padding: 0; list-style: none; }
+.sync .by li { padding: 7px 18px; border-radius: 99px; background: var(--band); color: var(--band-text); font-size: 16px; font-weight: 600; line-height: 1.5; }
 
 /* 7. */
 .end { padding: 170px 0 150px; }
@@ -177,7 +184,7 @@ section.part { padding: 140px 0; }
   .hero-text, .collect-head { grid-template-columns: 1fr; gap: 28px; }
   .collect-head { gap: 16px; margin-bottom: 36px; }
   .hero-side { max-width: none; padding: 0; gap: 22px; }
-  .own .folder { order: 2; }
+  .own .sync { order: 2; }
 }
 @media (max-width: 760px) {
   nav { gap: 16px; height: 64px; font-size: 15px; }
@@ -200,10 +207,12 @@ section.part { padding: 140px 0; }
   .chart dt small { display: block; margin: 0; font-size: 13px; }
   .shelf { aspect-ratio: 464 / 530; }
   .shelf img { width: calc(520 / 464 * 100%); left: calc(-28 / 464 * 100%); top: calc(-112 / 530 * 100%); }
-  .folder { height: 320px; }
-  .folder::before { inset: 84px 0 0; } .folder::after { top: 60px; }
-  .folder .front { inset: 168px 0 0; padding: 18px 22px; }
-  .folder img { width: 27%; }
+  .computer { width: 92%; }
+  .computer header { padding: 9px 14px; font-size: 13px; }
+  .computer ul { padding: 16px 6px 14px; font-size: 12px; }
+  .computer svg { width: 50px; height: 42px; margin-bottom: 6px; }
+  .sync .by { margin: 20px 0; gap: 8px; }
+  .sync .by li { font-size: 14px; padding: 5px 14px; }
   .end { padding: 110px 0; }
 }
 @media (max-width: 380px) { nav { gap: 11px; font-size: 14px; } nav .name { font-size: 20px; } h1 { font-size: 34px; } }
