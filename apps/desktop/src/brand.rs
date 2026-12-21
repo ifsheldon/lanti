@@ -28,7 +28,7 @@ pub const ENV_PREFIX: &str = "READER";
 /// Where About's links go (the updater sends a copy that can't update itself to `WEBSITE`). An
 /// empty one has no link. The website's address is provisional.
 pub const WEBSITE: &str = "https://lanti.reify.ing";
-pub const SOURCE: &str = "https://github.com/ifsheldon/darkline";
+pub const SOURCE: &str = "https://github.com/ifsheldon/lanti";
 
 /// Who makes it, as About's foot and the start screen name it, and where its wordmark goes:
 /// empty `MAKER` shows no maker at all, empty `MAKER_URL` doesn't link it. The same provisional
