@@ -66,6 +66,7 @@ pub mod ingest;
 pub mod item_ref;
 pub mod ocr;
 pub mod offered;
+pub mod skill;
 pub mod state_diag;
 pub mod store;
 pub mod transfer;
@@ -285,7 +286,7 @@ pub enum DiagCommand {
 /// (try again later), 6 for the rest.
 pub(crate) fn exit_for(code: &str) -> u8 {
     match code {
-        "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" | "unrecognized" | "no_text" => 1,
+        "skill_exists" | "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" | "unrecognized" | "no_text" => 1,
         "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" | "not_incomplete" | "read_only" | "not_in_annotation_file" | "library_attachment" | "attachment_missing" | "quote_not_found" | "quote_ambiguous" | "page_out_of_range" | "no_such_task" | "no_such_collection" | "copy_within_project" | "into_itself" => 2,
         "io" | "locked" => 3,
         "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" | "not_a_pdf" | "unreadable" | "invalid_pdf" | "truncated" | "corrupt" | "newer_schema" => 4,

@@ -217,6 +217,8 @@ pub enum Command {
     // Library
     /// The reference library: make a project, add papers, list, show, search and check its items, fetch their files, write its BibTeX, rename a citation key.
     Lib(cmd::library::LibArgs),
+    /// The skill that tells coding agents how to use this command line: install it for them, see where it is, remove it, print it.
+    Skill(cmd::library::skill::SkillArgs),
     // Agent
     /// Every command with its flags and output schemas, for tool discovery.
     Commands(meta::CommandsArgs),
@@ -310,6 +312,7 @@ pub fn dispatch(c: &Command, g: &Global) -> Result<(), Fail> {
         Command::Scan(a) => cmd::scan::run(a, g),
         Command::Redact(a) => cmd::redact::run(a, g),
         Command::Lib(a) => cmd::library::run(a, g),
+        Command::Skill(a) => cmd::library::skill::run(a, g),
         Command::Plugin(a) => cmd::plugin::run(a, g),
         Command::Commands(a) => meta::commands(a, g),
         Command::Schema(a) => meta::schema(a, g),

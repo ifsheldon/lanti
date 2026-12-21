@@ -97,7 +97,9 @@ lanti lib bib -o references.bib
 
 凡是需要 PDF 的命令，都可以用 `@引用键` 指一篇论文。加上 `--json` 输出便于程序读取的结果。全部命令见 `lanti --help`，包括处理文献库以外的 PDF 的命令。
 
-给 agent 用的说明在 [`docs/skills/lanti`](docs/skills/lanti/SKILL.md)，是一个 skill，讲怎么用命令行操作一个项目。
+命令随应用一起装。在 macOS 上，首次使用的画面里或者“设置 › 通用”里可以打开它，它会在 `~/.local/bin` 里建一个链接。各个平台上都跟着应用一起更新。
+
+给 Claude Code、Codex 等 agent 用的说明在 [`skills/lanti`](skills/lanti/SKILL.md)，是一个 skill，讲怎么用命令操作一个项目。应用也会一起装它，也可以运行 `lanti skill install`。
 
 ## 哪些内容会离开你的电脑
 

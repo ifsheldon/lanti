@@ -25,7 +25,7 @@ const OFFERED: &[&str] = &[
     // shaders; they reach no network and call no model)
     "plugin",
     // The library
-    "lib",
+    "lib", "skill",
     // Self-description and many commands in one process
     "commands", "schema", "batch",
 ];

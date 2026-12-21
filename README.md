@@ -97,7 +97,9 @@ lanti lib bib -o references.bib
 
 `@key` names a paper wherever a command takes a PDF. Add `--json` for output to parse, and see `lanti --help` for every command, including those for PDFs outside a library.
 
-For an agent, [`docs/skills/lanti`](docs/skills/lanti/SKILL.md) is a skill that explains how to use the command line on a project.
+The command comes with the app. On macOS, turn it on in the first screen or in Settings, General: it adds a link in `~/.local/bin`. Everywhere it is updated with the app.
+
+For agents such as Claude Code and Codex, [`skills/lanti`](skills/lanti/SKILL.md) is a skill that explains how to use the command on a project. The app installs it too, or run `lanti skill install`.
 
 ## What leaves your computer
 
