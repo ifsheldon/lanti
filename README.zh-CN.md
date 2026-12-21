@@ -2,7 +2,9 @@
 
 [English](README.md) · 简体中文
 
-兰亭是 macOS 和 Linux 上的文献管理和 PDF 阅读工具。一个项目就是你自己的一个文件夹，里面每篇论文也是一个文件夹，放的都是普通文件：PDF、BibTeX、标签和标注。你可以直接打开看，可以搜，可以和代码一起放进 git，也可以让自己的脚本和 agent 去处理。
+兰亭帮你收集、阅读和引用论文。它是 macOS 和 Linux 上的文献管理和 PDF 阅读工具，又轻又快，也能和你在用的 agent 一起工作。
+
+你的论文真正归你。一个项目就是你自己的一个文件夹，里面每篇论文也是一个文件夹，放的都是普通文件：PDF、BibTeX、标签和标注。可以和代码一起放进 git，也可以用你喜欢的方式同步。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/lanti/images/library-zh-dark.webp">
@@ -26,11 +28,21 @@
 - 阅读架上是正在读的论文、上次读到的页码，以及接下来要读的。
 - 其他 PDF 用完整的阅读器和编辑器打开：标签页、搜索、扫描件文字识别、页面编辑、表单和签名。
 
-**命令行**
+**和 agent 一起用**
 
-- 应用能做的，`lanti` 命令不开窗口也能做，还能输出 JSON。
+- 应用能做的，`lanti` 命令不开窗口也能做，还能输出 JSON。Codex、Claude 等可以用它找论文、划重点。
+- 它们加的内容马上就能在应用里看到，每条标注都记着是谁加的。
+- 兰亭自己没有 AI 功能：不总结，不聊天，不调用模型。
 
-兰亭没有 AI 功能：不总结，不聊天，不调用模型。如果你用 agent，它用的是和你一样的文件和命令。
+## 有多快
+
+| | 兰亭 | Zotero |
+|---|---:|---:|
+| 启动，到第一条文献显示出来 | 53 毫秒 | 951 毫秒 |
+| 搜索，从按下最后一个键到结果出来 | 20 毫秒 | 542 毫秒 |
+| 内存，启动 5 秒后 | 62 MB | 406 MB |
+
+在同一台 Linux 电脑上比较兰亭的开发版和 Zotero 10.0.11，两边放同样的 500 条文献，不带 PDF，画面都不用显卡来画。每项测十次，取中间值。电脑和文献库不同，结果会有出入。
 
 ## 项目文件夹里有什么
 
@@ -49,6 +61,10 @@ my-research/
 ```
 
 这些文件就是文献库本身。搜索数据和阅读记录放在项目外面，不会出现在 diff 里。如果没有把 PDF 放进 git，`lanti lib fetch` 会把当初从网上下载的那些重新下载回来，并核对哈希。
+
+**同步：** 兰亭自己不做同步。把文件夹放进 iCloud 或其他同步盘，或者用 git 管理，到另一台电脑上打开就能接着用。读到第几页只记在当前这台电脑上，不会跟着走。
+
+**从 Zotero 搬过来：** 一键导入还没有做好。现在可以先从 Zotero 导出 RDF 文件，再拖进窗口：条目、笔记和标签会一起过来，集合和 PDF 不会。
 
 ## 编译
 
@@ -95,7 +111,7 @@ lanti lib bib -o references.bib
 
 兰亭建立在 [Darkline](https://github.com/anomalyco/darkline) 之上。Darkline 是用 Rust 写的原生 PDF 阅读器，兰亭的阅读器大部分是它的代码。界面用 [Rune](https://github.com/anomalyco/rune) 绘制。查书目信息和读取文献格式的代码移植自 [Zotero](https://www.zotero.org) 的 translator。
 
-设计文档在 [`docs/lanti`](docs/lanti)，改代码要守的规则在 [`AGENTS.md`](AGENTS.md)。
+官网在 [`site`](site)，都是普通文件，不用构建；`scripts/try.sh` 生成其中的在线试用页。设计文档在 [`docs/lanti`](docs/lanti)，改代码要守的规则在 [`AGENTS.md`](AGENTS.md)。
 
 ## 许可证
 

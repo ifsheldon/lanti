@@ -2,7 +2,9 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Lanti is a reference manager and PDF reader for macOS and Linux. Each project is a folder of yours, and each paper in it is a folder of plain files: the PDF, its BibTeX, your tags and your annotations. You can read them, search them, keep them in git beside your code, and let your own scripts and agents work on them.
+Lanti collects, reads and cites your papers. It is a reference manager and PDF reader for macOS and Linux: light, fast, and made to be shared with the agents you already use.
+
+Your papers stay yours. Each project is a folder of your own, and each paper in it is a folder of plain files: the PDF, its BibTeX, your tags and your annotations. Keep it in git beside your code, or sync it any way you like.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/lanti/images/library-dark.webp">
@@ -26,11 +28,21 @@ Lanti is a reference manager and PDF reader for macOS and Linux. Each project is
 - The reading shelf keeps the papers you are reading, the page you stopped at and what to read next.
 - Any other PDF opens in a full reader and editor: tabs, search, text recognition for scans, page editing, forms and signatures.
 
-**The command line**
+**With your agents**
 
-- `lanti` does what the app does, without a window and with JSON output.
+- `lanti` on the command line does what the app does, without a window and with JSON output. Codex, Claude and others use it to find papers and highlight passages.
+- What they add shows up in the app right away, and each highlight records who made it.
+- Lanti itself has no AI features: nothing summarises, chats or calls a model.
 
-There are no AI features: nothing summarises, chats or calls a model. If you use an agent, it works on the same files and commands as you do.
+## How fast
+
+| | Lanti | Zotero |
+|---|---:|---:|
+| Start, to the first reference on screen | 53 ms | 951 ms |
+| Search, from the last key to the results | 20 ms | 542 ms |
+| Memory, 5 seconds after starting | 62 MB | 406 MB |
+
+A development version of Lanti and Zotero 10.0.11 on the same Linux computer, each with the same 500 references without PDFs, both drawing without a graphics card. Each number is the median of ten runs; yours will differ.
 
 ## A project on disk
 
@@ -49,6 +61,10 @@ my-research/
 ```
 
 These files are the library. The app keeps its search data and your reading history outside the project, so neither shows up in a diff. When the PDFs aren't in git, `lanti lib fetch` downloads the ones that came from the web again and checks their hashes.
+
+**Syncing.** Lanti doesn't sync by itself. Keep the folder in iCloud or another cloud drive, or manage it with git, and open it on your other computer. The page you reached is remembered on each computer and doesn't travel.
+
+**Coming from Zotero.** One-step import isn't ready yet. For now, export an RDF file from Zotero and drop it on the window: items, notes and tags come along, collections and PDFs don't.
 
 ## Build
 
@@ -95,7 +111,7 @@ There is no account and no telemetry, and a build from source doesn't check for 
 
 Lanti is built on top of [Darkline](https://github.com/anomalyco/darkline), a native PDF reader written in Rust; most of the reader is its work. The interface is drawn by [Rune](https://github.com/anomalyco/rune). Bibliographic lookup and the reference formats are ported from [Zotero](https://www.zotero.org)'s translators.
 
-The design documents are in [`docs/lanti`](docs/lanti), in Chinese, and [`AGENTS.md`](AGENTS.md) has the rules for working on the code.
+The website is in [`site`](site), as plain files that need no build; `scripts/try.sh` makes its page to try Lanti in a browser. The design documents are in [`docs/lanti`](docs/lanti), in Chinese, and [`AGENTS.md`](AGENTS.md) has the rules for working on the code.
 
 ## License
 
