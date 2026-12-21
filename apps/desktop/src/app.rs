@@ -724,6 +724,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         reload_config(s);
         changed = true;
     }
+    crate::fonts::follow_language(tx);
     if crate::store::take_blobs_ready() {
         crate::edit::sign::sync_store(s);
         crate::edit::stamping::sync_store(s);

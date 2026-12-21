@@ -37,6 +37,7 @@ pub mod drive;
 pub mod edit;
 pub mod export;
 pub mod files;
+pub mod fonts;
 pub mod frames;
 pub mod gpu;
 pub mod groups;
@@ -436,6 +437,7 @@ pub fn run() {
         // The page's keys without modifiers, once the focused control passed them on (keymap.rs).
         on_key: Some(keymap::after),
         min_size: Some((480.0, 360.0)),
+        families: fonts::families(),
         ..AppSpec::new(crate::i18n::display_name(), boot::window_size(), app::init, view)
     };
     // The tabs sit in the titlebar band, the traffic lights centred on them.
