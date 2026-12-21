@@ -142,6 +142,13 @@ section.part { padding: 140px 0; }
 .marked img { transition: opacity .5s ease-out; }
 .wait .marked img { opacity: 0; }
 
+/* Plays the picture again: under its lower right corner, so it covers nothing (home.js shows it). */
+.replays { position: relative; }
+.again { position: absolute; right: 0; top: calc(100% + 12px); display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
+.again[hidden] { display: none; }
+.again:hover { background: var(--surface); color: var(--strong); }
+.again svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
 /* 4. */
 .collect-head { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: baseline; margin-bottom: 56px; }
 .drop { position: relative; }
@@ -173,15 +180,18 @@ section.part { padding: 140px 0; }
 .own .line { margin-top: 20px; }
 /* The same folder on two computers, and what carries it between them. */
 .sync { position: relative; max-width: 620px; display: grid; }
-.sync::before { content: ""; position: absolute; left: 50%; top: 20%; bottom: 20%; border-left: 2px dashed var(--line-strong); }
+.sync::before { content: ""; position: absolute; left: 50%; top: 20%; bottom: 20%; border-left: 2px dashed var(--line-strong); transform: translateX(-50%); }
 .computer { position: relative; width: 82%; border-radius: 14px; background: var(--raised); box-shadow: var(--shadow); overflow: hidden; }
 .computer:last-child { justify-self: end; }
 .computer header { display: flex; justify-content: space-between; align-items: baseline; padding: 11px 20px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 15px; color: var(--muted); }
 .computer header b { font-weight: 600; font-size: 16px; color: var(--strong); }
 .computer ul { display: grid; grid-template-columns: repeat(4, 1fr); padding: 22px 12px 18px; list-style: none; text-align: center; font-size: 14px; line-height: 1.4; color: var(--text); }
 .computer svg { display: block; width: 64px; height: 54px; margin: 0 auto 8px; }
-.sync .by { position: relative; display: flex; justify-content: center; gap: 10px; margin: 26px 0; padding: 0; list-style: none; }
+/* The middle one is on the line, whatever the widths of the other two. */
+.sync .by { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; margin: 26px 0; padding: 0; list-style: none; }
 .sync .by li { padding: 7px 18px; border-radius: 99px; background: var(--band); color: var(--band-text); font-size: 16px; font-weight: 600; line-height: 1.5; }
+.sync .by li:first-child { justify-self: end; }
+.sync .by li:last-child { justify-self: start; }
 
 /* 7. */
 .end { padding: 170px 0 150px; }
