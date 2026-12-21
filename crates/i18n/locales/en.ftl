@@ -5067,6 +5067,10 @@ library-unread-folders = Can’t read { $names }
 library-unread-folders-about = Papers in there aren’t shown. { $why }
 # Library view: the reason when the folder isn't there.
 library-unread-missing = The folder isn’t there. If it’s on a drive, connect the drive and try again.
+# Library view: the headline in the table's place when the library has no papers and its folder for them ($name, “refs”) isn't there, as in a fresh git clone.
+library-no-refs = There’s no { $name } folder
+# Library view: under that. $how is library-empty, how to add one.
+library-no-refs-about = Adding a paper creates it. { $how }
 # Library view: button beside it: picks another folder for the library.
 library-choose-location = Choose another location…
 # Library view: in a table row while a PDF or identifier being added is looked up.

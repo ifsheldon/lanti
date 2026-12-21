@@ -69,7 +69,7 @@ pub fn to_trash(_: &Path) -> Result<(), String> {
     Err("no trash here".into())
 }
 
-/// A watcher on `dirs` (recursively), calling `changed` with the paths each change touched, or
+/// A watcher on `dirs` (recursively; one that isn't there, on it appearing), calling `changed` with the paths each change touched, or
 /// none when the system lost track and everything must be read again. Dropping it stops it.
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
 pub struct Watcher(#[expect(dead_code, reason = "held so that dropping the Watcher stops it")] rune_fs_watch::Watcher);
@@ -85,6 +85,14 @@ pub struct Watcher;
 /// about 30 000 entries to stat.
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
 const POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// What to watch for the folder `dir`: itself with all that is in it, or, when it isn't there, the
+/// nearest folder above it, alone, where it (or the next one down to it) would appear: a first
+/// paper added, a `git pull`.
+#[cfg(not(target_arch = "wasm32"))]
+fn to_watch(dir: &Path) -> Option<(&Path, bool)> {
+    if dir.is_dir() { Some((dir, true)) } else { dir.ancestors().skip(1).find(|d| d.is_dir()).map(|d| (d, false)) }
+}
 
 pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + 'static) -> Result<Watcher, String> {
     // TODO: temporary. `rune-fs-watch` has no macOS backend, and its polling fallback rescans
@@ -103,8 +111,11 @@ pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + '
             Err(_) => changed(None),
         };
         let mut w = notify::RecommendedWatcher::new(handler, notify::Config::default()).map_err(|e| e.to_string())?;
-        for d in dirs.iter().filter(|d| d.is_dir()) {
-            w.watch(d, RecursiveMode::Recursive).map_err(|e| e.to_string())?;
+        for d in dirs {
+            if let Some((d, whole)) = to_watch(d) {
+                let mode = if whole { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
+                w.watch(d, mode).map_err(|e| e.to_string())?;
+            }
         }
         Ok(Watcher(w))
     }
@@ -117,8 +128,11 @@ pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + '
             Err(_) => changed(None),
         };
         let mut w = if cfg!(any(target_os = "linux", target_os = "windows")) { W::new(handler) } else { W::new_polling(handler, POLL) }.map_err(|e| e.to_string())?;
-        for d in dirs.iter().filter(|d| d.is_dir()) {
-            w.watch(d, RecursiveMode::Recursive).map_err(|e| e.to_string())?;
+        for d in dirs {
+            if let Some((d, whole)) = to_watch(d) {
+                let mode = if whole { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
+                w.watch(d, mode).map_err(|e| e.to_string())?;
+            }
         }
         Ok(Watcher(w))
     }

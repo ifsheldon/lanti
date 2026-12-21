@@ -189,7 +189,7 @@ fn result_doc(label: &str, status: &str) -> AddResultDoc {
 
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let mut lib = super::read_all(&p);
+    let mut lib = super::read_to_add(&p);
     let net = Net::from_env();
     let opts = AddOptions {
         collection: a.collection.clone().unwrap_or_default(),

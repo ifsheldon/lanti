@@ -34,6 +34,10 @@ pub struct ScanProblem {
     pub message: String,
     /// The system's own number for it, when the system said no.
     pub os_error: Option<i32>,
+    /// `refs_missing` where adding a paper makes the folder: the first reference directory, with
+    /// nothing at its path. A clone of a project with no items yet is like this (git keeps no
+    /// empty folder). A link whose target is away (a drive not connected) isn't.
+    pub made_by_adding: bool,
 }
 
 impl ScanProblem {
@@ -124,7 +128,7 @@ fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(Strin
     for ((n, (name, path)), mine) in dirs.into_iter().enumerate().zip(&real) {
         let outer = real.iter().enumerate().find(|&(o, r)| o != n && mine.starts_with(r) && (mine != r || o < n)).map(|(o, _)| o);
         if let Some(within) = outer.and_then(|o| project.config.refs.get(o)) {
-            problems.push(ScanProblem { code: "refs_nested", message: format!("the reference directory {name} is inside {within}, which lists its items already; take it out of the project file"), path, os_error: None });
+            problems.push(ScanProblem { code: "refs_nested", message: format!("the reference directory {name} is inside {within}, which lists its items already; take it out of the project file"), path, os_error: None, made_by_adding: false });
             continue;
         }
         let there = std::fs::metadata(&path);
@@ -132,8 +136,11 @@ fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(Strin
         match there {
             Ok(m) if m.is_dir() => out.push((name, path)),
             // There, but the system doesn't let us look: not the same as gone.
-            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => problems.push(ScanProblem { code: "unreadable", message: e.to_string(), path, os_error }),
-            _ => problems.push(ScanProblem { code: "refs_missing", message: format!("the reference directory {name} isn't there"), path, os_error }),
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => problems.push(ScanProblem { code: "unreadable", message: e.to_string(), path, os_error, made_by_adding: false }),
+            _ => {
+                let made_by_adding = n == 0 && std::fs::symlink_metadata(&path).is_err();
+                problems.push(ScanProblem { code: "refs_missing", message: format!("the reference directory {name} isn't there"), path, os_error, made_by_adding });
+            }
         }
     }
     out
@@ -163,7 +170,7 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>
                         }
                     }
                 }
-                Err(e) => problems.push(ScanProblem { code: "unreadable", message: e.to_string(), path: dir, os_error: e.raw_os_error() }),
+                Err(e) => problems.push(ScanProblem { code: "unreadable", message: e.to_string(), path: dir, os_error: e.raw_os_error(), made_by_adding: false }),
             }
         }
         level = next;
@@ -269,6 +276,13 @@ impl Library {
 /// folders (no link, nothing hidden) none of which is an item itself (items are leaves).
 pub struct Places {
     refs: Vec<(String, PathBuf)>,
+    /// The reference directories that aren't there.
+    missing: Vec<PathBuf>,
+}
+
+/// The reference directories `problems` says aren't there.
+fn missing(problems: &[ScanProblem]) -> impl Iterator<Item = &PathBuf> {
+    problems.iter().filter(|p| p.code == "refs_missing").map(|p| &p.path)
 }
 
 /// What a change at a path is, by the scan's rules ([`Places::changed`]).
@@ -286,7 +300,15 @@ pub enum Changed {
 
 impl Places {
     pub fn new(project: &Project) -> Places {
-        Places { refs: walked_refs(project, &mut Vec::new()) }
+        let mut problems = Vec::new();
+        let refs = walked_refs(project, &mut problems);
+        Places { refs, missing: missing(&problems).cloned().collect() }
+    }
+
+    /// A reference directory came or went since `lib` was scanned: only a scan finds what is (or
+    /// isn't) in it now.
+    pub fn refs_changed(&self, lib: &Library) -> bool {
+        !self.missing.iter().eq(missing(&lib.problems))
     }
 
     /// The reference directory `path` is below (its name in the project file, and its path) and

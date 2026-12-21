@@ -927,8 +927,17 @@ pub struct LibCheckDoc {
 /// The whole project read, with a note for each folder whose items it can't list: an empty or a
 /// short list isn't taken for all there is.
 fn read_all(p: &Project) -> Library {
+    let lib = read_to_add(p);
+    for x in lib.problems.iter().filter(|x| x.made_by_adding) {
+        note(format!("{}: {}; adding a paper makes it", x.path.display(), x.message));
+    }
+    lib
+}
+
+/// `read_all` for a command that puts items in: a folder it is about to make isn't worth a note.
+fn read_to_add(p: &Project) -> Library {
     let lib = scan::scan(p);
-    for x in lib.problems.iter().filter(|x| x.hides_items()) {
+    for x in lib.problems.iter().filter(|x| x.hides_items() && !x.made_by_adding) {
         note(format!("{}: {}; items in it aren't listed", x.path.display(), x.message));
     }
     lib
