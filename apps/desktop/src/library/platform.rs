@@ -18,12 +18,23 @@ pub fn pdf() -> &'static dyn PdfReader {
 }
 
 /// Move a file or folder to the system's trash (the Trash, the Recycle Bin, the freedesktop
-/// trash), where the person can put it back: `trash` uses each system's own call (NSFileManager,
+/// trash), where the person can take it back: `trash` uses each system's own call (NSFileManager,
 /// IFileOperation, the freedesktop.org trash spec).
+///
+/// On macOS the crate's own default asks Finder through `osascript` instead: that needs the
+/// person's leave to control Finder, plays its sound, and took 6 s for one small folder.
 pub fn to_trash(path: &Path) -> Result<(), String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        trash::delete(path).map_err(|e| e.to_string())
+        let trash = trash::TrashContext::new();
+        #[cfg(target_os = "macos")]
+        let trash = {
+            use trash::macos::{DeleteMethod, TrashContextExtMacos};
+            let mut trash = trash;
+            trash.set_delete_method(DeleteMethod::NsFileManager);
+            trash
+        };
+        trash.delete(path).map_err(|e| e.to_string())
     }
     #[cfg(target_arch = "wasm32")]
     {
