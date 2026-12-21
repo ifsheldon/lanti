@@ -3130,3 +3130,5 @@ library-paste-within = 項目は 1 つのコレクションにだけ入ります
 library-paste-into-itself = コレクションを自分自身の中には入れられません
 library-couldnt-paste-here = ここにペーストできませんでした
 library-couldnt-paste = { $count } 件をペーストできませんでした
+library-read = 既読
+library-reading = 読んでいる途中

@@ -3121,3 +3121,5 @@ library-paste-within = 항목은 한 컬렉션에만 있을 수 있습니다. �
 library-paste-into-itself = 컬렉션을 자기 안에 넣을 수 없음
 library-couldnt-paste-here = 여기에 붙여넣을 수 없음
 library-couldnt-paste = 항목 { $count }개를 붙여넣을 수 없음
+library-read = 읽음
+library-reading = 읽는 중

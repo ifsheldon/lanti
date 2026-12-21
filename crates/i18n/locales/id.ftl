@@ -3115,3 +3115,5 @@ library-paste-within = Satu item hanya ada di satu koleksi. Gunakan Potong untuk
 library-paste-into-itself = Koleksi tidak bisa dimasukkan ke dalam dirinya sendiri
 library-couldnt-paste-here = Tidak dapat menempel di sini
 library-couldnt-paste = Tidak dapat menempel { $count } item
+library-read = Sudah dibaca
+library-reading = Sedang dibaca

@@ -3429,3 +3429,5 @@ library-couldnt-paste = { $count ->
     [one] Não foi possível colar { $count } item
    *[other] Não foi possível colar { $count } itens
 }
+library-read = Lido
+library-reading = Lendo

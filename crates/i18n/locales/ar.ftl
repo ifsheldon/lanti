@@ -3714,3 +3714,5 @@ library-couldnt-paste = { $count ->
     [one] تعذّر لصق عنصر واحد
    *[other] تعذّر لصق { $count } عناصر
 }
+library-read = مقروء
+library-reading = قيد القراءة

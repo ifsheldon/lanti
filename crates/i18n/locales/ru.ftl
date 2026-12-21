@@ -3577,3 +3577,5 @@ library-couldnt-paste = { $count ->
     [few] Не удалось вставить { $count } записи
    *[other] Не удалось вставить { $count } записей
 }
+library-read = Прочитано
+library-reading = Читаю

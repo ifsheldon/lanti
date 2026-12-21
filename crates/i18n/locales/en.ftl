@@ -5264,3 +5264,7 @@ library-couldnt-paste = { $count ->
     [one] Couldn’t paste { $count } item
    *[other] Couldn’t paste { $count } items
 }
+# Library view: the reading status of a paper that has been read (not the command to read it), in its mark's tooltip before the action.
+library-read = Read
+# Library view: the same for a paper opened but not finished.
+library-reading = Reading

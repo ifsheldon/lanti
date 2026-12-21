@@ -3384,3 +3384,5 @@ library-couldnt-paste = { $count ->
     [one] No se pudo pegar { $count } elemento
    *[other] No se pudieron pegar { $count } elementos
 }
+library-read = Leído
+library-reading = Leyendo

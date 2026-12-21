@@ -3475,3 +3475,5 @@ library-couldnt-paste = { $count ->
     [one] Impossible de coller { $count } élément
    *[other] Impossible de coller { $count } éléments
 }
+library-read = Lu
+library-reading = En cours de lecture

@@ -3351,3 +3351,5 @@ library-couldnt-paste = { $count ->
     [one] { $count } आइटम पेस्ट नहीं किया जा सका
    *[other] { $count } आइटम पेस्ट नहीं किए जा सके
 }
+library-read = पढ़ा हुआ
+library-reading = पढ़ा जा रहा है

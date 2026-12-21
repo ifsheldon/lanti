@@ -3103,3 +3103,5 @@ library-paste-within = 一个条目只能在一个集合里。要移动它，请
 library-paste-into-itself = 集合不能放进它自己里面
 library-couldnt-paste-here = 无法粘贴到这里
 library-couldnt-paste = 有 { $count } 个条目无法粘贴
+library-read = 已读
+library-reading = 在读

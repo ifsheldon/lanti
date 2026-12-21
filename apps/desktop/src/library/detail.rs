@@ -188,7 +188,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
     let statuses: Vec<_> = items.iter().filter_map(|i| super::remember::item_status(s, i)).collect();
     let status = (!statuses.is_empty()).then(|| {
         let read = statuses.iter().all(|st| *st == super::remember::Status::Read);
-        small(Button::new(if read { t::library_mark_unread() } else { t::library_mark_read() })).icon(&ic::CIRCLE_CHECK).on_press(super::toggle_read).build(k).key("library-read")
+        small(Button::new(if read { t::library_mark_unread() } else { t::library_mark_read() })).icon(if read { &UNREAD } else { &READ }).on_press(super::toggle_read).build(k).key("library-read")
     });
     let trash = Button::new(t::library_move_to_trash()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(super::delete_selected).build(k).key("library-trash");
     col()
@@ -212,16 +212,27 @@ fn actions(s: &App, item: &Item, k: &Kit) -> El {
     row().w_full().gap(8.0).center_y().children(open).child(bib).child(el().grow(1.0)).children(status).child(reveal)
 }
 
-/// Mark as read, or as unread once read: a check that fills when it's read, its action in its
-/// tooltip. Only for an attachment the library can remember (one it knows the hash of).
+/// The reading status as a mark, a different shape for each so a press visibly changes it: an
+/// empty ring, one half full, a full disc with its check cut out.
+pub(super) static UNREAD: rune::Icon = rune::Icon { name: "library-unread", view: 16.0, body: r#"<circle cx="8" cy="8" r="5.75" fill="none" stroke="currentColor" stroke-width="1.25"/>"# };
+static READING: rune::Icon = rune::Icon { name: "library-reading", view: 16.0, body: r#"<circle cx="8" cy="8" r="5.75" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M8 4.25a3.75 3.75 0 0 1 0 7.5z" fill="currentColor"/>"# };
+pub(super) static READ: rune::Icon = rune::Icon { name: "library-read", view: 16.0, body: r#"<path fill-rule="evenodd" d="M8 1.6a6.4 6.4 0 1 0 0 12.8a6.4 6.4 0 0 0 0-12.8zM4.8 8.2L5.9 7.1L7.2 8.4L10.2 5.2L11.3 6.25L7.25 10.6z" fill="currentColor"/>"# };
+
+/// Whether the paper is read, as its mark (green once it is), and the press that marks it read
+/// or unread again: the tooltip says both. Only for an attachment the library can remember (one
+/// it knows the hash of).
 fn read_toggle(s: &App, item: &Item, k: &Kit) -> Option<El> {
     use super::remember::Status;
     if !s.library.remember.available() || item.attachments().iter().all(|a| !a.on_disk) {
         return None;
     }
-    let read = super::remember::item_status(s, item)? == Status::Read;
-    let (icon, help) = if read { (&ic::CIRCLE_CHECK_BOLD, t::library_mark_unread()) } else { (&ic::CIRCLE_CHECK, t::library_mark_read()) };
-    Some(IconButton::new(icon).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(help).pressed(read).on_press(super::toggle_read).build(k).key("library-read"))
+    let (icon, colour, state, action) = match super::remember::item_status(s, item)? {
+        Status::Unread => (&UNREAD, k.c.icon_muted, t::library_unread(), t::library_mark_read()),
+        Status::Reading => (&READING, k.c.icon_muted, t::library_reading(), t::library_mark_read()),
+        Status::Read => (&READ, k.c.success.fg, t::library_read(), t::library_mark_unread()),
+    };
+    let mark = rune::icon(icon, 16.0).color(colour);
+    Some(IconButton::from_el(mark).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(format!("{state} · {action}")).on_press(super::toggle_read).build(k).key("library-read"))
 }
 
 /// What showing a file is called on this system, as the tab's menu says it.

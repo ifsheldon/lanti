@@ -3380,3 +3380,5 @@ library-couldnt-paste = { $count ->
     [one] { $count } Eintrag konnte nicht eingesetzt werden
    *[other] { $count } Einträge konnten nicht eingesetzt werden
 }
+library-read = Gelesen
+library-reading = Wird gelesen

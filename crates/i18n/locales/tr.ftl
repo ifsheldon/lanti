@@ -3310,3 +3310,5 @@ library-paste-within = Bir öğe yalnızca bir koleksiyonda bulunur. Taşımak i
 library-paste-into-itself = Bir koleksiyon kendi içine konamaz
 library-couldnt-paste-here = Buraya yapıştırılamadı
 library-couldnt-paste = { $count } öğe yapıştırılamadı
+library-read = Okundu
+library-reading = Okunuyor

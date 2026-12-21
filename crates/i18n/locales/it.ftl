@@ -3428,3 +3428,5 @@ library-couldnt-paste = { $count ->
     [one] Impossibile incollare { $count } elemento
    *[other] Impossibile incollare { $count } elementi
 }
+library-read = Letto
+library-reading = In lettura

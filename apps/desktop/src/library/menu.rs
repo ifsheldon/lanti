@@ -36,7 +36,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
         .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
         .item(MenuItem::new("bib", t::library_copy_bibtex()))
         .item_if(!many, MenuItem::new("reveal", super::detail::reveal_words()).icon(&ic::FOLDER))
-        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(&ic::CIRCLE_CHECK))
+        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &super::detail::UNREAD } else { &super::detail::READ }))
         .group()
         .item(MenuItem::new("trash", t::library_move_to_trash()).icon(&ic::TRASH).danger().shortcut_of("library-delete"))
         .done();

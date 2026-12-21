@@ -3119,3 +3119,5 @@ library-paste-within = 一個條目只能在一個集合裡。要移動它，請
 library-paste-into-itself = 集合不能放進它自己裡面
 library-couldnt-paste-here = 無法貼到這裡
 library-couldnt-paste = 有 { $count } 個條目無法貼上
+library-read = 已讀
+library-reading = 閱讀中
