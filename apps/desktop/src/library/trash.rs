@@ -24,7 +24,8 @@ use rune::Tx;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
-use std::time::{Duration, Instant};
+use rune::time::Instant;
+use std::time::Duration;
 
 /// A folder handed to the trash, its key, and how it went.
 type Trashed = (PathBuf, String, Result<(), String>);

@@ -62,15 +62,15 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let rows = Rows::new()
         .item_if(has && !many, MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .group()
-        .item(MenuItem::new("cut", reader_i18n::t::cut()).shortcut_of("library-cut"))
-        .item(MenuItem::new("copy", reader_i18n::t::copy()).shortcut_of("library-copy"))
+        .item_if(super::ON_DISK, MenuItem::new("cut", reader_i18n::t::cut()).shortcut_of("library-cut"))
+        .item_if(super::ON_DISK, MenuItem::new("copy", reader_i18n::t::copy()).shortcut_of("library-copy"))
         .group()
         .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
         .item(MenuItem::new("bib", t::library_copy_bibtex()))
-        .item_if(!many, MenuItem::new("reveal", super::detail::reveal_words()).icon(&ic::FOLDER))
+        .item_if(!many && super::ON_DISK, MenuItem::new("reveal", super::detail::reveal_words()).icon(&ic::FOLDER))
         .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &super::detail::UNREAD } else { &super::detail::READ }))
         .group()
-        .item(MenuItem::new("trash", t::library_move_to_trash()).icon(&ic::TRASH).danger().shortcut_of("library-delete"))
+        .item_if(super::ON_DISK, MenuItem::new("trash", t::library_move_to_trash()).icon(&ic::TRASH).danger().shortcut_of("library-delete"))
         .done();
     let id = id.to_string();
     crate::own_menu::open(s, t::library_tab(), rows, at, move |s, picked, tx| {

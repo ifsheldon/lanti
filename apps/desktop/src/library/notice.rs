@@ -8,7 +8,8 @@ use crate::app::App;
 use crate::chrome::{self, Countdown};
 use rune::{El, Tx, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
-use std::time::{Duration, Instant};
+use rune::time::Instant;
+use std::time::Duration;
 
 /// How long a notice stays unless the pointer rests on it: long enough to reach its button.
 pub const SHOWN: Duration = Duration::from_secs(6);

@@ -270,7 +270,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
         if detail_shown { pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, true, false), k) } else if st.panes.detail_open { pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, false, false), k) } else { pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, true, true), k) }
     });
     let hide_side = (side_shown && ready).then(|| pane_toggle("library-hide-sidebar", &ic::LAYOUT_LEFT_FULL, t::library_hide_sidebar(), |s, _| set_pane(s, false, false), k));
-    let add = ready.then(|| Button::new(t::library_add()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(ingest::open_field).build(k).key("library-add"));
+    let add = (ready && super::ON_DISK).then(|| Button::new(t::library_add()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(ingest::open_field).build(k).key("library-add"));
     row()
         .key("library-toolbar")
         .role("toolbar")

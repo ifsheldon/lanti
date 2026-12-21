@@ -97,8 +97,8 @@ fn general(s: &App, k: &Kit) -> El {
         .w_full()
         .gap(24.0)
         .child(section(k, "general", None, rows))
-        .child(crate::library::settings(s, k))
-        .children(crate::updater::view::settings(s, k))
+        .children(crate::library::ON_DISK.then(|| crate::library::settings(s, k)))
+        .children(crate::library::ON_DISK.then(|| crate::updater::view::settings(s, k)).flatten())
 }
 
 /// Tabs across the top or down the side, a choice that applies at once.

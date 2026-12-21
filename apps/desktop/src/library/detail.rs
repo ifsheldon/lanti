@@ -245,7 +245,7 @@ fn actions(s: &App, item: &Item, k: &Kit) -> El {
         .on_press(|s: &mut App| detail_fields::menu(s, None, crate::own_menu::At::Under("library-choose-fields".into())))
         .build(k)
         .key("library-choose-fields");
-    row().w_full().gap(8.0).center_y().children(open).child(bib).child(el().grow(1.0)).child(row().gap(4.0).children(status).child(reveal).child(choose))
+    row().w_full().gap(8.0).center_y().children(open).child(bib).child(el().grow(1.0)).child(row().gap(4.0).children(status).children(super::ON_DISK.then_some(reveal)).child(choose))
 }
 
 /// The reading status as a mark, a different shape for each so a press visibly changes it: an
@@ -330,6 +330,9 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
         }
         return e;
     }
+    if !super::ON_DISK {
+        return row().w_full().min_h(28.0).gap(4.0).center_y().child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0)).child(copy);
+    }
     let item_id = id.to_string();
     let key = row()
         .key("library-v-key")
@@ -410,6 +413,9 @@ fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: ru
         _ if font.family == rune::Family::Mono => text(shown).font(font).color(ink).wrap_anywhere().grow(1.0).shrink().min_w(0.0),
         _ => text(shown).font(font).color(ink).wrap().grow(1.0).shrink().min_w(0.0),
     };
+    if !super::ON_DISK {
+        return row().w_full().min_h(28.0).py(4.0).items_start().child(value.selectable(true));
+    }
     let (item_id, name) = (id.to_string(), field.to_string());
     let cell = row()
         .key(format!("library-v-{field}"))
@@ -460,7 +466,7 @@ fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
     let mut wrap = row().key("library-tags").w_full().flex_wrap().gap(4.0).center_y();
     for tag in &item.tags {
         let tg = tag.clone();
-        let remove = row()
+        let remove = super::ON_DISK.then(|| row()
             .key("x")
             .size(16.0, 16.0)
             .center()
@@ -470,8 +476,11 @@ fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             .focusable(true)
             .hover(tk.pressed())
             .child(icon(&ic::XMARK_SMALL, 12.0).color(c.icon_muted))
-            .on_press(move |s: &mut App, _tx: &mut Tx| super::remove_tag(s, &tg));
-        wrap = wrap.child(row().key(format!("tag-{tag}")).h(24.0).pl(8.0).pr(4.0).gap(2.0).center_y().radius(4.0).fill(tk.hover()).child(text(tag.clone()).font(chip_font).color(tk.text)).child(remove));
+            .on_press(move |s: &mut App, _tx: &mut Tx| super::remove_tag(s, &tg)));
+        wrap = wrap.child(row().key(format!("tag-{tag}")).h(24.0).pl(8.0).pr(if remove.is_some() { 4.0 } else { 8.0 }).gap(2.0).center_y().radius(4.0).fill(tk.hover()).child(text(tag.clone()).font(chip_font).color(tk.text)).children(remove));
+    }
+    if !super::ON_DISK {
+        return wrap;
     }
     match &s.library.tag {
         Some((edit, err)) => {

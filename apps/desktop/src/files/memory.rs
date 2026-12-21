@@ -534,6 +534,9 @@ fn reclaim(s: &App) {
     for path in &s.recent {
         live.insert(path.clone());
     }
+    // The library's paper, open or not: it opens again from there.
+    #[cfg(target_arch = "wasm32")]
+    live.insert(crate::library::sample::pdf_path());
     #[cfg(target_arch = "wasm32")]
     for path in crate::drive::active_paths() {
         live.insert(path);
@@ -610,7 +613,18 @@ fn open_launched(s: &mut App) -> bool {
     let files = super::filter_pdf_intake(crate::pwa::launched());
     let any = !files.is_empty();
     for (name, bytes) in files {
-        s.open_path(hold(&name, bytes));
+        // The paper the page brings goes where the library's one item has it, and opens when the
+        // person opens it there.
+        if name == crate::library::sample::PDF {
+            let path = crate::library::sample::pdf_path();
+            with(|h| h.files.insert(path.clone(), Arc::new(bytes)));
+            s.library.show_sample(true);
+            if crate::library::sample::wanted() {
+                s.open_path(path);
+            }
+        } else {
+            s.open_path(hold(&name, bytes));
+        }
     }
     any
 }
