@@ -170,6 +170,13 @@ section.part { padding: 140px 0; }
 .end .button { margin-top: 16px; }
 .end h2 { font-size: clamp(38px, 6vw, 80px); }
 
+/* The foot of every page. */
+.foot { padding: 64px 0 72px; text-align: center; font-size: 15px; color: var(--muted); }
+.foot nav { height: auto; flex-wrap: wrap; justify-content: center; gap: 10px 26px; font-size: 15px; }
+.foot a { color: inherit; }
+.foot .signature { width: 200px; height: 96px; margin: 36px auto 14px; background: var(--line-strong); mask: url(/pics/signature.svg) center / contain no-repeat; }
+.page + .foot { border-top: 1px solid var(--line); }
+
 /* The small pages: download, docs. */
 .page { max-width: 720px; padding: 72px 0 140px; }
 .page h1 { font-size: clamp(36px, 5vw, 56px); margin-bottom: 24px; }
@@ -187,7 +194,7 @@ section.part { padding: 140px 0; }
   .own .sync { order: 2; }
 }
 @media (max-width: 760px) {
-  nav { gap: 16px; height: 64px; font-size: 15px; }
+  header nav { gap: 16px; height: 64px; font-size: 15px; }
   .theme { margin-left: -8px; }
   .hero-text { padding: 44px 0 44px; }
   .hero { background: linear-gradient(var(--band) 0 calc(100% - 180px), var(--paper) calc(100% - 180px)); }
@@ -214,8 +221,9 @@ section.part { padding: 140px 0; }
   .sync .by { margin: 20px 0; gap: 8px; }
   .sync .by li { font-size: 14px; padding: 5px 14px; }
   .end { padding: 110px 0; }
+  .foot { padding: 48px 0 56px; }
 }
-@media (max-width: 380px) { nav { gap: 11px; font-size: 14px; } nav .name { font-size: 20px; } h1 { font-size: 34px; } }
+@media (max-width: 380px) { header nav { gap: 11px; font-size: 14px; } nav .name { font-size: 20px; } h1 { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
