@@ -109,6 +109,14 @@ section.part { padding: 140px 0; }
 .col.us i { background: var(--accent); }
 .col.us { color: var(--strong); font-weight: 600; }
 .col span { height: 34px; padding-top: 8px; border-top: 1px solid var(--line-strong); margin-inline: -5px; line-height: 1.5; }
+/* Every column rises at the same pace, so the small ones are done while Zotero's are still going;
+   each number comes when its column is there. */
+.chart.wait .col i { height: 0; }
+.chart.wait .col b { opacity: 0; }
+.chart.play .col i { animation: rise calc(1.3s * var(--share)) cubic-bezier(.35, .35, .5, 1) both; }
+.chart.play .col b { animation: appear .2s calc(1.3s * var(--share)) ease-out both; }
+@keyframes rise { from { height: 0; } }
+@keyframes appear { from { opacity: 0; } }
 
 /* 3. */
 .agent { display: grid; grid-template-columns: 5fr 8fr; gap: 64px; align-items: center; }
