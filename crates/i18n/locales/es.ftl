@@ -3495,15 +3495,13 @@ appearance-theme = Tema
 tools-edit-row-note = Se muestran con el botón Editar.
 library-shelf-tab = Estante de lectura
 library-go-to-shelf = Ir al estante de lectura
-library-shelf-continue = Seguir leyendo
-library-shelf-next = A continuación
 library-shelf-pdfs = PDF recientes
 library-shelf-page-of = Página { $page } de { $pages }
 library-shelf-page = Página { $page }
 library-shelf-last-read = Última lectura: { $date }
 library-shelf-show = Mostrar en la biblioteca
 library-shelf-empty-title = Aún no hay nada que leer
-library-shelf-empty = Los artículos que estás leyendo aparecen aquí con la página en la que te quedaste, y los nuevos debajo.
+library-shelf-empty = Los artículos que estás leyendo aparecen aquí con la página en la que te quedaste, y después los nuevos, con una fila por proyecto.
 
 cert-command = Firmar con un certificado…
 cert-title = Firmar con un certificado

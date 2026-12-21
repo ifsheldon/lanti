@@ -126,7 +126,7 @@ pub enum LibCommand {
     /// List items by key, filtered by collection, tag, author or year.
     List(ListArgs),
     /// What the app's reading shelf shows: the papers being read, the last opened first, with the page each was left at; and the newest not opened yet.
-    Shelf,
+    Shelf(ShelfArgs),
     /// Everything about one item: clean bibliographic fields, tags, attachments and whether each is on disk, annotations, the paths of its files.
     Show(ShowArgs),
     /// Search titles, authors, year, venue, tags and keys (every word must match; case and accents ignored).
@@ -212,6 +212,13 @@ pub struct ListArgs {
 pub struct ShowArgs {
     /// The item's citation key.
     pub key: String,
+}
+
+#[derive(Args, Debug)]
+pub struct ShelfArgs {
+    /// Every project in the registry, the one read in last first, as the app shows them.
+    #[arg(long)]
+    pub all_projects: bool,
 }
 
 #[derive(Args, Debug)]
@@ -461,7 +468,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
     match &a.command {
         LibCommand::Init(x) => init(x, at, g),
         LibCommand::List(x) => list(x, at, g),
-        LibCommand::Shelf => shelf(at, g),
+        LibCommand::Shelf(x) => shelf(x, at, g),
         LibCommand::Show(x) => show(x, at, g),
         LibCommand::Search(x) => search_cmd(x, at, g),
         LibCommand::Check(x) => check_cmd(x, at, g),
@@ -591,7 +598,7 @@ fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let lib = read_all(&p);
     // The reading status, when the app's state store is there: wanted by --unread, else only
     // reported (without it the items list all the same).
-    let statuses = match crate::library_state::Statuses::read(&p.root) {
+    let statuses = match crate::library_state::Statuses::read(&[&p.root]) {
         Ok(s) => Some(s),
         Err(e) if a.unread || a.last_read.is_some() => return Err(e.hint("--unread and --last-read need what the app keeps of reading; without them the items list without it")),
         Err(_) => None,
@@ -616,7 +623,17 @@ fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 #[derive(Serialize, JsonSchema)]
 pub struct LibShelfDoc {
     schema: String,
+    /// The rows of the shelf: the project read in last first. One project's own, or with
+    /// `--all-projects` every one that has a paper to show.
+    projects: Vec<ShelfRow>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct ShelfRow {
     project: ProjectDoc,
+    /// When any of its papers was last opened (UTC).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    last_read: Option<String>,
     /// Being read, the last opened first.
     reading: Vec<ShelfItem>,
     /// Not opened yet, the last added first.
@@ -633,42 +650,66 @@ pub struct ShelfItem {
 }
 
 /// The app's reading shelf, by the library's own rule (`lanti_library::shelf`).
-fn shelf(at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
-    use lanti_library::shelf::Stage;
+fn shelf(a: &ShelfArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    use lanti_library::shelf::{Paper, Stage};
     use lanti_state::ReadingStatus;
-    let p = project(at)?;
-    let lib = read_all(&p);
-    let kept = crate::library_state::Statuses::read(&p.root)?;
-    let stage = |i: &Item| {
-        kept.of(i).map(|s| match s {
-            ReadingStatus::Unread => Stage::Unread,
-            ReadingStatus::Reading => Stage::Reading,
-            ReadingStatus::Read => Stage::Read,
-        })
+    let projects = if a.all_projects {
+        // One that can't be read has no row, as in the app.
+        registry()?.projects().iter().filter_map(|kp| Project::open(&kp.path, brand::PROJECT_FILE).inspect_err(|e| note(format!("{}: {e}", kp.path.display()))).ok()).collect()
+    } else {
+        vec![project(at)?]
     };
-    let made = lanti_library::shelf::shelf(&lib.items, stage, |i| kept.last_read(i));
-    if g.json {
-        let item = |&n: &usize| {
-            let i = &lib.items[n];
-            ShelfItem { item: ItemSummary { status: kept.of(i).map(ReadingStatus::as_str), last_read: kept.last_read(i).map(lanti_library::time::format_utc), ..summary(i) }, page: kept.page(i) }
-        };
-        return print_json(&LibShelfDoc { schema: schema("lib-shelf"), project: project_doc(&p), reading: made.reading.iter().map(item).collect(), next: made.next.iter().map(item).collect() });
+    let mut kept = crate::library_state::Statuses::read(&projects.iter().map(|p| p.root.as_path()).collect::<Vec<_>>())?;
+    let mut shelves = Vec::new();
+    for p in &projects {
+        let lib = read_all(p);
+        kept.look_at(&p.root);
+        let papers = lanti_library::shelf::on_disk(&lib.items).map(|(index, i)| Paper {
+            index,
+            stage: kept.of(i).map(|s| match s {
+                ReadingStatus::Unread => Stage::Unread,
+                ReadingStatus::Reading => Stage::Reading,
+                ReadingStatus::Read => Stage::Read,
+            }),
+            last_read: kept.last_read(i),
+            added: i.added.as_deref(),
+        });
+        let made = lanti_library::shelf::shelf(papers);
+        shelves.push((lib, made));
     }
-    let width = made.reading.iter().chain(&made.next).map(|&n| lib.items[n].key.len()).max().unwrap_or(0);
+    let shelves = if a.all_projects { lanti_library::shelf::stand(shelves) } else { shelves };
+    if g.json {
+        let mut rows = Vec::new();
+        for (lib, made) in &shelves {
+            kept.look_at(&lib.project.root);
+            let item = |&n: &usize| {
+                let i = &lib.items[n];
+                ShelfItem { item: ItemSummary { status: kept.of(i).map(ReadingStatus::as_str), last_read: kept.last_read(i).map(lanti_library::time::format_utc), ..summary(i) }, page: kept.page(i) }
+            };
+            rows.push(ShelfRow { project: project_doc(&lib.project), last_read: made.last_read.map(lanti_library::time::format_utc), reading: made.reading.iter().map(item).collect(), next: made.next.iter().map(item).collect() });
+        }
+        return print_json(&LibShelfDoc { schema: schema("lib-shelf"), projects: rows });
+    }
     let mut out = String::new();
-    for (title, list) in [("Reading", &made.reading), ("Up next", &made.next)] {
-        if list.is_empty() {
-            continue;
-        }
-        if !out.is_empty() {
+    for (lib, made) in &shelves {
+        let width = made.reading.iter().chain(&made.next).map(|&n| lib.items[n].key.len()).max().unwrap_or(0);
+        for (title, list) in [("Reading", &made.reading), ("Up next", &made.next)] {
+            if list.is_empty() {
+                continue;
+            }
+            if !out.is_empty() {
+                out.push('\n');
+            }
+            if a.all_projects {
+                out.extend([&lib.project.display_name(), ": "]);
+            }
+            out.push_str(title);
             out.push('\n');
-        }
-        out.push_str(title);
-        out.push('\n');
-        for &n in list {
-            let i = &lib.items[n];
-            let page = kept.page(i).map_or_default(|p| format!("  (page {p})"));
-            out.extend(["  ", &item_line(i, width), &page, "\n"]);
+            for &n in list {
+                let i = &lib.items[n];
+                let page = kept.page(i).map_or_default(|p| format!("  (page {p})"));
+                out.extend(["  ", &item_line(i, width), &page, "\n"]);
+            }
         }
     }
     emit(out.as_bytes())

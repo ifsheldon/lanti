@@ -42,7 +42,7 @@ Annotations go in the item's `annotation.jsonc` and the original PDF stays as it
 
 # Organise
 
-- `lanti lib shelf --json` lists the papers being read, with the page each was left at, and the newest ones not opened yet.
+- `lanti lib shelf --json` lists the papers being read, with the page each was left at, and the newest ones not opened yet. Add `--all-projects` for every project the app knows, the one read in last first.
 - A collection is a folder under `refs/`. Move items with `lanti lib move KEY --collection PATH`.
 - `lanti lib rename OLD NEW` changes a citation key everywhere in the project. Update the user's own draft separately, and only if asked.
 - Tags are in the item's `metadata.toml` and bibliographic data in its `ref.bib`. Edit those files directly. `lanti schema lib-file-metadata` describes the format. Keep keys and comments you don't know.

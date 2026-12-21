@@ -3812,15 +3812,13 @@ appearance-theme = السمة
 tools-edit-row-note = تظهر بزر «تحرير».
 library-shelf-tab = رف القراءة
 library-go-to-shelf = الانتقال إلى رف القراءة
-library-shelf-continue = متابعة القراءة
-library-shelf-next = التالي
 library-shelf-pdfs = ملفات PDF الأخيرة
 library-shelf-page-of = الصفحة { $page } من { $pages }
 library-shelf-page = الصفحة { $page }
 library-shelf-last-read = آخر قراءة { $date }
 library-shelf-show = إظهار في المكتبة
 library-shelf-empty-title = لا يوجد ما يُقرأ بعد
-library-shelf-empty = تظهر هنا الأوراق التي تقرؤها مع الصفحة التي توقفت عندها، وتنتظر الجديدة أسفلها.
+library-shelf-empty = تظهر هنا الأوراق التي تقرؤها مع الصفحة التي توقفت عندها، وتليها الجديدة، ولكل مشروع صف.
 
 cert-command = التوقيع بشهادة…
 cert-title = التوقيع بشهادة

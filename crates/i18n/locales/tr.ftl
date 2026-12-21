@@ -3417,15 +3417,13 @@ appearance-theme = Tema
 tools-edit-row-note = Düzenle düğmesiyle gösterilir.
 library-shelf-tab = Okuma rafı
 library-go-to-shelf = Okuma rafına git
-library-shelf-continue = Okumaya devam et
-library-shelf-next = Sırada
 library-shelf-pdfs = Son açılan PDF’ler
 library-shelf-page-of = Sayfa { $page } / { $pages }
 library-shelf-page = Sayfa { $page }
 library-shelf-last-read = Son okuma: { $date }
 library-shelf-show = Kitaplıkta göster
 library-shelf-empty-title = Henüz okunacak bir şey yok
-library-shelf-empty = Okuduğunuz makaleler kaldığınız sayfayla burada görünür, yeniler de altında bekler.
+library-shelf-empty = Okuduğunuz makaleler kaldığınız sayfayla burada görünür, yeniler de ardından gelir; her proje bir satırdır.
 
 cert-command = Sertifikayla imzala…
 cert-title = Sertifikayla imzala

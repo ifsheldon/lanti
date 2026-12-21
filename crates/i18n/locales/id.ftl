@@ -3223,15 +3223,13 @@ appearance-theme = Tema
 tools-edit-row-note = Ditampilkan oleh tombol Edit.
 library-shelf-tab = Rak baca
 library-go-to-shelf = Buka rak baca
-library-shelf-continue = Lanjutkan membaca
-library-shelf-next = Berikutnya
 library-shelf-pdfs = PDF terbaru
 library-shelf-page-of = Halaman { $page } dari { $pages }
 library-shelf-page = Halaman { $page }
 library-shelf-last-read = Terakhir dibaca { $date }
 library-shelf-show = Tampilkan di pustaka
 library-shelf-empty-title = Belum ada yang perlu dibaca
-library-shelf-empty = Makalah yang sedang Anda baca tampil di sini beserta halaman terakhirnya, dan yang baru menunggu di bawahnya.
+library-shelf-empty = Makalah yang sedang Anda baca tampil di sini beserta halaman terakhirnya, diikuti yang baru, satu baris untuk tiap proyek.
 
 cert-command = Tandatangani dengan sertifikat…
 cert-title = Tandatangani dengan sertifikat

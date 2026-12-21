@@ -3218,15 +3218,13 @@ appearance-theme = 主題
 tools-edit-row-note = 按「編輯」後顯示的工具。
 library-shelf-tab = 閱讀架
 library-go-to-shelf = 前往閱讀架
-library-shelf-continue = 繼續閱讀
-library-shelf-next = 接下來讀
 library-shelf-pdfs = 最近打開的 PDF
 library-shelf-page-of = 第 { $page } 頁，共 { $pages } 頁
 library-shelf-page = 第 { $page } 頁
 library-shelf-last-read = 上次閱讀 { $date }
 library-shelf-show = 在文獻庫中顯示
 library-shelf-empty-title = 這裡還沒有要讀的論文
-library-shelf-empty = 正在讀的論文會顯示在這裡，並記住你讀到哪一頁；新加入的論文排在它們下面。
+library-shelf-empty = 正在讀的論文會顯示在這裡，並記住你讀到哪一頁；新加入的論文排在後面。每個專案一列。
 
 cert-command = 使用憑證簽署…
 cert-title = 使用憑證簽署

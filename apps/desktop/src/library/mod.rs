@@ -720,7 +720,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     }
     changed |= stale(s, tx);
     changed |= remember::poll(s, tx);
-    changed |= shelf::poll(s);
+    changed |= shelf::poll(s, tx);
     changed |= complete::poll(s);
     changed |= export::poll(s);
     changed |= watch::poll(s, tx);

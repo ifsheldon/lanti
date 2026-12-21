@@ -3680,15 +3680,13 @@ appearance-theme = Тема
 tools-edit-row-note = Показываются кнопкой «Правка».
 library-shelf-tab = Полка для чтения
 library-go-to-shelf = Перейти к полке для чтения
-library-shelf-continue = Продолжить чтение
-library-shelf-next = Читать дальше
 library-shelf-pdfs = Недавние PDF
 library-shelf-page-of = Страница { $page } из { $pages }
 library-shelf-page = Страница { $page }
 library-shelf-last-read = Последнее чтение: { $date }
 library-shelf-show = Показать в библиотеке
 library-shelf-empty-title = Здесь пока нечего читать
-library-shelf-empty = Здесь показаны статьи, которые вы читаете, и страница, на которой вы остановились. Новые ждут ниже.
+library-shelf-empty = Здесь показаны статьи, которые вы читаете, и страница, на которой вы остановились. Новые идут следом, для каждого проекта — свой ряд.
 
 cert-command = Подписать сертификатом…
 cert-title = Подписать сертификатом

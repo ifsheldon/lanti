@@ -3220,15 +3220,13 @@ appearance-theme = 테마
 tools-edit-row-note = ‘편집’ 버튼을 누르면 표시됩니다.
 library-shelf-tab = 읽기 책장
 library-go-to-shelf = 읽기 책장으로 이동
-library-shelf-continue = 이어서 읽기
-library-shelf-next = 다음에 읽기
 library-shelf-pdfs = 최근 연 PDF
 library-shelf-page-of = { $pages }페이지 중 { $page }페이지
 library-shelf-page = { $page }페이지
 library-shelf-last-read = 마지막으로 읽은 날 { $date }
 library-shelf-show = 라이브러리에서 보기
 library-shelf-empty-title = 아직 읽을 논문이 없습니다
-library-shelf-empty = 읽고 있는 논문이 마지막으로 본 페이지와 함께 여기에 표시되고, 새 논문은 그 아래에 표시됩니다.
+library-shelf-empty = 읽고 있는 논문이 마지막으로 본 페이지와 함께 여기에 표시되고, 새 논문은 그 뒤에 프로젝트별로 한 줄씩 표시됩니다.
 
 cert-command = 인증서로 서명…
 cert-title = 인증서로 서명

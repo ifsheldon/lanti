@@ -3585,15 +3585,13 @@ appearance-theme = Thème
 tools-edit-row-note = Affichés par le bouton Modifier.
 library-shelf-tab = Étagère de lecture
 library-go-to-shelf = Aller à l’étagère de lecture
-library-shelf-continue = Reprendre la lecture
-library-shelf-next = À lire ensuite
 library-shelf-pdfs = PDF récents
 library-shelf-page-of = Page { $page } sur { $pages }
 library-shelf-page = Page { $page }
 library-shelf-last-read = Dernière lecture : { $date }
 library-shelf-show = Afficher dans la bibliothèque
 library-shelf-empty-title = Rien à lire pour l’instant
-library-shelf-empty = Les articles en cours s’affichent ici avec la page où vous en étiez, et les nouveaux en dessous.
+library-shelf-empty = Les articles en cours s’affichent ici avec la page où vous en étiez, suivis des nouveaux, une rangée par projet.
 
 cert-command = Signer avec un certificat…
 cert-title = Signer avec un certificat

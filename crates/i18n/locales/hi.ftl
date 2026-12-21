@@ -3450,15 +3450,13 @@ appearance-theme = थीम
 tools-edit-row-note = “संपादित करें” बटन से दिखते हैं।
 library-shelf-tab = पठन शेल्फ़
 library-go-to-shelf = पठन शेल्फ़ पर जाएँ
-library-shelf-continue = पढ़ना जारी रखें
-library-shelf-next = आगे पढ़ें
 library-shelf-pdfs = हाल की PDF
 library-shelf-page-of = पृष्ठ { $page } / { $pages }
 library-shelf-page = पृष्ठ { $page }
 library-shelf-last-read = पिछली बार पढ़ा: { $date }
 library-shelf-show = लाइब्रेरी में दिखाएँ
 library-shelf-empty-title = अभी पढ़ने के लिए कुछ नहीं है
-library-shelf-empty = जो पेपर आप पढ़ रहे हैं वे पिछले पृष्ठ के साथ यहाँ दिखते हैं, और नए उनके नीचे।
+library-shelf-empty = जो पेपर आप पढ़ रहे हैं वे पिछले पृष्ठ के साथ यहाँ दिखते हैं, और नए उनके बाद, हर प्रोजेक्ट की एक पंक्ति में।
 
 cert-command = प्रमाणपत्र से हस्ताक्षर करें…
 cert-title = प्रमाणपत्र से हस्ताक्षर करें

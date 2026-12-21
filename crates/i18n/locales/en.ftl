@@ -5489,10 +5489,6 @@ tools-edit-row-note = Shown by the Edit button.
 library-shelf-tab = Reading shelf
 # A command: shows that tab.
 library-go-to-shelf = Go to reading shelf
-# The reading shelf (the tab beside the library's): the heading over the papers being read.
-library-shelf-continue = Continue reading
-# The reading shelf (the tab beside the library's): the heading over the newest papers not opened yet.
-library-shelf-next = Up next
 # The reading shelf (the tab beside the library's): the heading over PDFs opened lately that aren't in the library.
 library-shelf-pdfs = Recent PDFs
 # The reading shelf (the tab beside the library's): where the person is in a paper ($page and $pages are numbers).
@@ -5506,7 +5502,7 @@ library-shelf-show = Show in library
 # The reading shelf (the tab beside the library's): shown when no paper is being read or waiting to be.
 library-shelf-empty-title = Nothing to read here yet
 # The reading shelf (the tab beside the library's): the line under that title: what will show here.
-library-shelf-empty = Papers you’re reading show here with the page you left off at, and new ones wait below them.
+library-shelf-empty = Papers you’re reading show here with the page you left off at, and new ones wait after them, a row for each project.
 
 ## Sign a separate copy with a certificate.
 cert-command = Sign with a certificate…

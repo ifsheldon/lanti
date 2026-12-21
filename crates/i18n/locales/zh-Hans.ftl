@@ -3202,15 +3202,13 @@ appearance-theme = 主题
 tools-edit-row-note = 点“编辑”后显示的工具。
 library-shelf-tab = 阅读架
 library-go-to-shelf = 转到阅读架
-library-shelf-continue = 继续阅读
-library-shelf-next = 接下来读
 library-shelf-pdfs = 最近打开的 PDF
 library-shelf-page-of = 第 { $page } 页，共 { $pages } 页
 library-shelf-page = 第 { $page } 页
 library-shelf-last-read = 上次阅读 { $date }
 library-shelf-show = 在文献库中显示
 library-shelf-empty-title = 这里还没有要读的论文
-library-shelf-empty = 正在读的论文会显示在这里，并记住你读到哪一页；新加入的论文排在它们下面。
+library-shelf-empty = 正在读的论文会显示在这里，并记住你读到哪一页；新加入的论文排在后面。每个项目一行。
 
 cert-command = 使用证书签名…
 cert-title = 使用证书签名

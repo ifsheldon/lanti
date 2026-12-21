@@ -3229,15 +3229,13 @@ appearance-theme = テーマ
 tools-edit-row-note = 「編集」ボタンで表示されるツールです。
 library-shelf-tab = 読書棚
 library-go-to-shelf = 読書棚へ移動
-library-shelf-continue = 続きを読む
-library-shelf-next = 次に読む
 library-shelf-pdfs = 最近開いた PDF
 library-shelf-page-of = { $pages } ページ中 { $page } ページ
 library-shelf-page = { $page } ページ
 library-shelf-last-read = 前回 { $date }
 library-shelf-show = ライブラリで表示
 library-shelf-empty-title = 読む論文はまだありません
-library-shelf-empty = 読んでいる論文が、読みかけのページとともにここに表示されます。新しい論文はその下に並びます。
+library-shelf-empty = 読んでいる論文が、読みかけのページとともにここに表示されます。新しい論文はその後ろに、プロジェクトごとに1行で並びます。
 
 cert-command = 証明書で署名…
 cert-title = 証明書で署名

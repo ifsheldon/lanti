@@ -3488,15 +3488,13 @@ appearance-theme = Design
 tools-edit-row-note = Erscheinen mit „Bearbeiten“.
 library-shelf-tab = Leseregal
 library-go-to-shelf = Zum Leseregal
-library-shelf-continue = Weiterlesen
-library-shelf-next = Als Nächstes
 library-shelf-pdfs = Zuletzt geöffnete PDFs
 library-shelf-page-of = Seite { $page } von { $pages }
 library-shelf-page = Seite { $page }
 library-shelf-last-read = Zuletzt gelesen: { $date }
 library-shelf-show = In Bibliothek zeigen
 library-shelf-empty-title = Noch nichts zu lesen
-library-shelf-empty = Hier stehen die Artikel, die du gerade liest, mit der letzten Seite. Neue warten darunter.
+library-shelf-empty = Hier stehen die Artikel, die du gerade liest, mit der letzten Seite. Neue folgen dahinter, pro Projekt eine Reihe.
 
 cert-command = Mit Zertifikat signieren…
 cert-title = Mit Zertifikat signieren

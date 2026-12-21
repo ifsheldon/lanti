@@ -16,7 +16,7 @@ use lanti_library::Item;
 use lanti_state::{ReadingStatus, Store};
 use std::cell::OnceCell;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The store, opened when first needed.
 #[derive(Default)]
@@ -72,16 +72,18 @@ impl Remember {
 pub struct Statuses {
     /// By hash.
     kept: HashMap<String, lanti_state::AttachmentState>,
-    /// When the store first saw the project; `i64::MAX` when it never has, so every item already
+    /// When the store first saw each project; `i64::MAX` when it never has, so every item already
     /// there counts as read, as it will when the app first opens it (nothing is recorded here).
-    seen: i64,
+    seen: HashMap<PathBuf, i64>,
+    /// The one of them [`Statuses::of`] answers for.
+    at: i64,
 }
 
 impl Statuses {
-    /// Read from the store at the app's path, for the project at `root`. Errors say why there is
+    /// Read from the store at the app's path, for the projects at `roots`, answering for the first. Errors say why there is
     /// none: no state folder, no store yet (the app hasn't run here), or the store's own error
     /// (`locked`, `corrupt`, `newer_schema`). A missing store isn't made.
-    pub fn read(root: &Path) -> Result<Statuses, Fail> {
+    pub fn read(roots: &[&Path]) -> Result<Statuses, Fail> {
         let fail = |e: lanti_state::Error| Fail::new(e.code, crate::cmd::library::exit_for(e.code), format!("the app's state store can't be used ({}): {e}", e.code));
         let path = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::new("io", 3, "no home folder to find the app's state store in"))?;
         if !path.is_file() {
@@ -89,8 +91,20 @@ impl Statuses {
         }
         let store = Store::open(&path).map_err(fail)?;
         let kept = store.attachments().map_err(fail)?.into_iter().map(|a| (a.hash.clone(), a)).collect();
-        let seen = store.seen_at(root).map_err(fail)?.unwrap_or(i64::MAX);
-        Ok(Statuses { kept, seen })
+        let mut seen = HashMap::new();
+        for root in roots {
+            seen.insert(root.to_path_buf(), store.seen_at(root).map_err(fail)?.unwrap_or(i64::MAX));
+        }
+        let mut read = Statuses { kept, seen, at: i64::MAX };
+        if let Some(first) = roots.first() {
+            read.look_at(first);
+        }
+        Ok(read)
+    }
+
+    /// Answers for the items of the project at `root` from here on, one of those read for.
+    pub fn look_at(&mut self, root: &Path) {
+        self.at = self.seen.get(root).copied().unwrap_or(i64::MAX);
     }
 
     /// The item's status, by its main attachment's hash in `lock.toml`; `None` when it has none
@@ -98,7 +112,7 @@ impl Statuses {
     pub fn of(&self, item: &Item) -> Option<ReadingStatus> {
         let hash = main_hash(item)?;
         let added = item.added.as_deref().and_then(lanti_library::time::parse_utc);
-        Some(lanti_state::reading_status(self.kept.get(hash).map(|k| k.status), added, self.seen))
+        Some(lanti_state::reading_status(self.kept.get(hash).map(|k| k.status), added, self.at))
     }
 
     /// When the item's main attachment was last opened (Unix seconds).

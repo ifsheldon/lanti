@@ -141,7 +141,7 @@ impl Remember {
     /// The reading status of the attachment with this hash, its item in the project at `root`
     /// and added at `added` (as `metadata.toml` has it): the store's when it has a row, else
     /// [`unkept`]'s. `None` until both are known, and always without the store.
-    fn status(&self, root: &Path, hash: &str, added: Option<&str>) -> Option<Status> {
+    pub(super) fn status(&self, root: &Path, hash: &str, added: Option<&str>) -> Option<Status> {
         if !self.loaded {
             return None;
         }
@@ -159,17 +159,22 @@ impl Remember {
 
     /// When the item's paper was last opened (Unix seconds): the Last read column.
     pub fn last_read(&self, item: &lanti_library::Item) -> Option<i64> {
-        self.kept.get(self.hash_of(item)?)?.opened
+        self.opened_at(self.hash_of(item)?)
     }
 
-    /// The page (0-based) the item's paper was left at.
-    pub fn page(&self, item: &lanti_library::Item) -> Option<u32> {
-        self.kept.get(self.hash_of(item)?)?.place.map(|(page, _)| page)
+    /// When the attachment with this hash was last opened (Unix seconds).
+    pub(super) fn opened_at(&self, hash: &str) -> Option<i64> {
+        self.kept.get(hash)?.opened
+    }
+
+    /// The page (0-based) the attachment with this hash was left at.
+    pub(super) fn page(&self, hash: &str) -> Option<u32> {
+        self.kept.get(hash)?.place.map(|(page, _)| page)
     }
 
     /// When the store first saw the project at `root`, asking it the first time (with `latest`,
     /// the latest `added` in it as far as known).
-    fn first_seen(&mut self, root: &Path, latest: impl FnOnce() -> i64) -> Option<i64> {
+    pub(super) fn first_seen(&mut self, root: &Path, latest: impl FnOnce() -> i64) -> Option<i64> {
         if let Some(t) = self.first_seen.get(root) {
             return Some(*t);
         }

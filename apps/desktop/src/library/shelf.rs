@@ -1,21 +1,27 @@
-//! The reading shelf: the tab beside the library's, what the person comes back to. The paper
-//! last read with where they left off, the others being read, the newest not opened yet, and
-//! the PDFs opened from outside the project, with what upstream's start screen starts besides.
-//! Which papers and in what order is the library's (`lanti_library::shelf`).
+//! The reading shelf: the tab beside the library's, what the person comes back to, whichever
+//! project it is in. The PDFs opened from outside every project first, then a row for each
+//! project, the one read in last at the top: its papers being read, the last opened first, and
+//! after them the newest not opened yet. Which papers and in what order is the library's
+//! (`lanti_library::shelf`).
+//!
+//! The open project's papers are at hand. The others are read from disk on a thread each time
+//! the shelf comes into view, and stand as they were last seen until that is done.
 
 use super::remember::{self, Status};
-use super::{Data, detail, view};
+use super::{KEEP_SHOWN, detail, view};
 use crate::app::App;
 use crate::background::Lane;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use crate::tokens::{self, Tokens};
-use lanti_library::shelf::{Shelf, Stage};
+use lanti_library::listing;
+use lanti_library::shelf::{Paper as Known, Shelf, Stage};
 use reader_core::Document;
 use reader_i18n::t;
 use rune::{Align, Color, Cursor, El, Icon, Pixels, PointerPress, SurfaceFit, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
-use std::collections::HashMap;
+use rune::time::Instant;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -32,20 +38,62 @@ pub static ICON: Icon = Icon {
 /// The content's widest, and the gap between cards.
 const CONTENT_W: f32 = 1080.0;
 const GAP: f32 = 12.0;
-/// A card's narrowest: as many columns as fit, three at most.
-const CARD_MIN: f32 = 280.0;
-/// The first page as a card draws it, and as the one last read does (`recents::THUMB`'s shape).
-const SMALL: [f32; 2] = [56.0, 72.0];
-const LARGE: [f32; 2] = [112.0, 145.0];
+/// A card: the first page over the title, as a book stands with its cover out. As many in a row
+/// as fit.
+const CARD: [f32; 2] = [144.0, 238.0];
+const PAD: f32 = 12.0;
+/// The first page as a card draws it (`recents::THUMB`'s shape).
+const COVER: [f32; 2] = [CARD[0] - 2.0 * PAD, 155.0];
 
 #[derive(Default)]
 pub struct State {
     /// The shelf is the tab showing, of the two that aren't documents.
     pub on: bool,
-    /// What it shows changed since `lists` was made.
+    /// What it shows changed since `rows` was made.
     pub stale: bool,
-    lists: Shelf,
+    /// It was showing the last time `poll` looked.
+    was: bool,
+    rows: Vec<Row>,
+    /// The projects other than the open one, as last read, by root.
+    elsewhere: HashMap<PathBuf, Project>,
+    reading: Option<Receiver<Vec<Project>>>,
+    /// When they were first asked for, until they're in: the rows wait that long for them, up to
+    /// [`KEEP_SHOWN`], so the ones at hand aren't pushed down a moment after they show.
+    asked: Option<Instant>,
+    /// The projects whose row shows every card.
+    whole: HashSet<PathBuf>,
     covers: Covers,
+}
+
+/// A paper as the shelf shows and opens it, whichever project it's in.
+#[derive(Clone, Debug)]
+struct Paper {
+    /// Its item's folder.
+    dir: PathBuf,
+    path: PathBuf,
+    hash: Option<String>,
+    added: Option<String>,
+    title: String,
+    /// The year and the authors.
+    about: String,
+}
+
+struct Project {
+    root: PathBuf,
+    papers: Vec<Paper>,
+}
+
+/// One project's row.
+struct Row {
+    root: PathBuf,
+    name: String,
+    cards: Vec<Card>,
+}
+
+struct Card {
+    paper: Paper,
+    /// Being read; else not opened yet.
+    reading: bool,
 }
 
 // ---- The first pages ----
@@ -70,24 +118,6 @@ struct Cover {
     size: [u32; 2],
     rgba: Vec<u8>,
     px: Pixels,
-    /// The same for the small cards: drawn from the large one, a line of text falls between the
-    /// samples and the page reads as noise.
-    small: Pixels,
-}
-
-/// `rgba` at half its size, each pixel the mean of the four it covers.
-fn halved([w, h]: [u32; 2], rgba: &[u8]) -> ([u32; 2], Vec<u8>) {
-    let (w, h, to) = (w as usize, h as usize, [w / 2, h / 2]);
-    let mut out = Vec::with_capacity(to[0] as usize * to[1] as usize * 4);
-    for y in 0..h / 2 {
-        for x in 0..w / 2 {
-            for c in 0..4 {
-                let at = |dx: usize, dy: usize| u32::from(rgba[((y * 2 + dy) * w + x * 2 + dx) * 4 + c]);
-                out.push(u8::try_from((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) / 4).unwrap_or(u8::MAX));
-            }
-        }
-    }
-    (to, out)
 }
 
 /// The most first pages kept on disk; the oldest go past it.
@@ -158,7 +188,7 @@ fn cover(dir: Option<&Path>, on_disk: &mut HashMap<String, usize>, job: Job) -> 
         && let Some(&pages) = on_disk.get(hash)
         && let Some((w, h, rgba)) = file(hash, pages).and_then(|f| std::fs::read(f).ok()).and_then(|b| crate::recents::decode(&b))
     {
-        return Some(Cover { path: job.path, pages, size: [w, h], rgba, px: Pixels::new(), small: Pixels::new() });
+        return Some(Cover { path: job.path, pages, size: [w, h], rgba, px: Pixels::new() });
     }
     let doc = Document::open(&job.path).inspect_err(|e| tracing::debug!("no first page for {}: {e}", job.path.display())).ok()?;
     let pages = doc.page_count();
@@ -170,7 +200,7 @@ fn cover(dir: Option<&Path>, on_disk: &mut HashMap<String, usize>, job: Job) -> 
     {
         on_disk.insert(hash.to_string(), pages);
     }
-    Some(Cover { path: job.path, pages, size: [w, h], rgba, px: Pixels::new(), small: Pixels::new() })
+    Some(Cover { path: job.path, pages, size: [w, h], rgba, px: Pixels::new() })
 }
 
 // ---- What's on it ----
@@ -186,54 +216,174 @@ pub fn show(s: &mut App) {
     s.library.shelf.stale = true;
 }
 
-/// Once a frame: first pages that came in, and the lists again when what they show changed.
-pub fn poll(s: &mut App) -> bool {
+/// Once a frame: first pages that came in, the other projects when the shelf comes into view and
+/// when they've been read, and the rows again when what they show changed.
+pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = false;
     let c = &mut s.library.shelf.covers;
     while let Ok(mut cover) = c.rx.try_recv() {
-        let (size, small) = halved(cover.size, &cover.rgba);
-        cover.small.set(size[0], size[1], small);
         cover.px.set(cover.size[0], cover.size[1], std::mem::take(&mut cover.rgba));
         if let Some(at) = c.got.get_mut(&cover.path) {
             *at = Some(cover);
             changed = true;
         }
     }
-    if shown(s) && s.library.shelf.stale {
+    let on = shown(s);
+    if on && !std::mem::replace(&mut s.library.shelf.was, on) {
+        look(s);
+        s.library.shelf.stale = true;
+    }
+    s.library.shelf.was = on;
+    let st = &mut s.library.shelf;
+    match st.reading.as_ref().map(Receiver::try_recv) {
+        Some(Ok(read)) => {
+            st.elsewhere = read.into_iter().map(|p| (p.root.clone(), p)).collect();
+            (st.reading, st.asked, st.stale) = (None, None, true);
+        }
+        // Its thread is gone without an answer: what is at hand shows.
+        Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => (st.reading, st.asked, st.stale) = (None, None, true),
+        Some(Err(std::sync::mpsc::TryRecvError::Empty)) | None => {}
+    }
+    if on && let Some(at) = st.asked {
+        let left = KEEP_SHOWN.saturating_sub(at.elapsed());
+        if left.is_zero() {
+            st.asked = None;
+            changed = true;
+        } else {
+            tx.wake_after(left);
+        }
+    }
+    if on && s.library.shelf.stale {
         refresh(s);
         changed = true;
     }
     changed
 }
 
-fn refresh(s: &mut App) {
-    s.library.shelf.stale = false;
-    let Some(d) = &s.library.data else {
-        s.library.shelf.lists = Shelf::default();
+/// The open project's root, when its papers are at hand.
+fn open_root(s: &App) -> Option<&Path> {
+    s.library.data.as_ref().filter(|_| !s.library.stale()).map(|d| d.lib.project.root.as_path())
+}
+
+/// Reads every project but the open one again, on a thread.
+fn look(s: &mut App) {
+    if s.library.shelf.reading.is_some() {
         return;
-    };
-    let stage = |it: &lanti_library::Item| {
-        if s.library.trash.hides(&it.dir) {
-            return None;
-        }
-        Some(match remember::item_status(s, it)? {
-            Status::Unread => Stage::Unread,
-            Status::Reading => Stage::Reading,
-            Status::Read => Stage::Read,
-        })
-    };
-    let lists = lanti_library::shelf::shelf(&d.lib.items, stage, |it| s.library.remember.last_read(it));
-    let asked: Vec<(PathBuf, Option<String>)> =
-        lists.reading.iter().chain(&lists.next).filter_map(|&i| super::main_attachment(&d.lib.items[i]).map(|p| (p, remember::item_hash(s, &d.lib.items[i])))).collect();
+    }
+    let open = open_root(s);
+    let roots: Vec<PathBuf> = s.library.projects.iter().filter(|p| Some(p.path.as_path()) != open).map(|p| p.path.clone()).collect();
     let st = &mut s.library.shelf;
-    st.lists = lists;
-    st.covers.got.retain(|p, _| asked.iter().any(|(a, _)| a == p));
-    for (path, hash) in asked {
-        st.covers.ask(path, hash);
+    if roots.is_empty() {
+        st.elsewhere.clear();
+        return;
+    }
+    let (tx, rx) = channel();
+    let spawned = crate::background::spawn("shelf-projects", move || {
+        let read = roots.into_iter().filter_map(read_project).collect();
+        // Not sent: the window has gone.
+        if tx.send(read).is_ok() {
+            super::wake();
+        }
+    });
+    match spawned {
+        Ok(_) => {
+            if st.elsewhere.is_empty() {
+                st.asked = Some(Instant::now());
+            }
+            st.reading = Some(rx);
+        }
+        Err(e) => tracing::warn!("couldn't read the other projects for the shelf: {e}"),
     }
 }
 
+/// One that doesn't open (moved away, a drive not connected) has no row: the library's own view
+/// of it says why.
+fn read_project(root: PathBuf) -> Option<Project> {
+    let project = lanti_library::Project::open(&root, crate::brand::PROJECT_FILE).inspect_err(|e| tracing::debug!("no shelf row for {}: {e}", root.display())).ok()?;
+    let items = lanti_library::scan::scan(&project).items;
+    let on_disk: Vec<&lanti_library::Item> = lanti_library::shelf::on_disk(&items).map(|(_, it)| it).collect();
+    let papers = lanti_library::scan::par_map(&on_disk, |it| paper_of(it, &listing::listing(it), lock_hash(it))).into_iter().flatten().collect();
+    Some(Project { root, papers })
+}
+
+fn lock_hash(item: &lanti_library::Item) -> Option<String> {
+    let main = item.main_attachment()?;
+    item.lock.iter().find(|e| e.name == main)?.hash.clone()
+}
+
+fn paper_of(item: &lanti_library::Item, r: &listing::Listing, hash: Option<String>) -> Option<Paper> {
+    Some(Paper { dir: item.dir.clone(), path: super::main_attachment(item)?, hash, added: item.added.clone(), title: r.title.clone(), about: meta(&[&r.year, &r.authors]) })
+}
+
+/// The rows again, from the open project's items and the others' as last read.
+fn refresh(s: &mut App) {
+    s.library.shelf.stale = false;
+    let stage = |st: Status| match st {
+        Status::Unread => Stage::Unread,
+        Status::Reading => Stage::Reading,
+        Status::Read => Stage::Read,
+    };
+    let open = open_root(s).map(Path::to_path_buf);
+    // When the store first saw each of the others decides what is unread there.
+    let mut elsewhere = std::mem::take(&mut s.library.shelf.elsewhere);
+    elsewhere.retain(|root, _| Some(root) != open.as_ref());
+    for p in s.library.projects.iter().filter_map(|k| elsewhere.get(&k.path)) {
+        s.library.remember.first_seen(&p.root, || p.papers.iter().filter_map(|p| lanti_library::time::parse_utc(p.added.as_deref()?)).max().unwrap_or(0));
+    }
+    let known: Vec<(PathBuf, String)> = s.library.projects.iter().map(|p| (p.path.clone(), super::project_name(p))).collect();
+    let mut shelves: Vec<((PathBuf, String), Shelf)> = Vec::new();
+    for (root, name) in known {
+        let made = if let Some(d) = s.library.data.as_ref().filter(|_| Some(&root) == open.as_ref()) {
+            let known = lanti_library::shelf::on_disk(&d.lib.items).filter(|(_, it)| !s.library.trash.hides(&it.dir)).map(|(index, it)| Known {
+                index,
+                stage: remember::item_status(s, it).map(stage),
+                last_read: s.library.remember.last_read(it),
+                added: it.added.as_deref(),
+            });
+            lanti_library::shelf::shelf(known)
+        } else if let Some(p) = elsewhere.get(&root) {
+            let r = &s.library.remember;
+            let known = p.papers.iter().enumerate().map(|(index, p)| {
+                let hash = p.hash.as_deref();
+                Known { index, stage: hash.and_then(|h| r.status(&root, h, p.added.as_deref())).map(stage), last_read: hash.and_then(|h| r.opened_at(h)), added: p.added.as_deref() }
+            });
+            lanti_library::shelf::shelf(known)
+        } else {
+            continue;
+        };
+        shelves.push(((root, name), made));
+    }
+    let rows: Vec<Row> = lanti_library::shelf::stand(shelves)
+        .into_iter()
+        .map(|((root, name), made)| {
+            let paper = |i: usize| match s.library.data.as_ref().filter(|_| Some(&root) == open.as_ref()) {
+                Some(d) => paper_of(&d.lib.items[i], &d.rows[i], remember::item_hash(s, &d.lib.items[i])),
+                None => elsewhere.get(&root).and_then(|p| p.papers.get(i)).cloned(),
+            };
+            let cards = [(true, &made.reading), (false, &made.next)].into_iter().flat_map(|(reading, l)| l.iter().map(move |&i| (reading, i))).filter_map(|(reading, i)| Some(Card { paper: paper(i)?, reading })).collect();
+            Row { root, name, cards }
+        })
+        .collect();
+    let st = &mut s.library.shelf;
+    st.elsewhere = elsewhere;
+    st.covers.got.retain(|p, _| rows.iter().any(|r| r.cards.iter().any(|c| c.paper.path == *p)));
+    // A row's first pages as far as the widest one shows, or all of them once it's opened out.
+    for r in &rows {
+        let n = if st.whole.contains(&r.root) { r.cards.len() } else { fits(CONTENT_W) };
+        for c in r.cards.iter().take(n) {
+            st.covers.ask(c.paper.path.clone(), c.paper.hash.clone());
+        }
+    }
+    st.rows = rows;
+}
+
 // ---- The view ----
+
+/// How many cards a row `w` wide has room for.
+fn fits(w: f32) -> usize {
+    let n = ((w + GAP) / (CARD[0] + GAP)).floor().clamp(1.0, 64.0);
+    (1..=64).take_while(|&i: &u16| f32::from(i) <= n).count()
+}
 
 pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let tk = tokens::tokens(dark);
@@ -241,30 +391,33 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let pad = if room < 720.0 { 24.0 } else { 32.0 };
     let w = (room - 2.0 * pad).min(CONTENT_W);
     let mut page = col().w(w).gap(32.0).py(pad);
-    let lists = &s.library.shelf.lists;
-    let data = s.library.data.as_ref();
-    if let Some((d, &first)) = data.zip(lists.reading.first()) {
-        let rest: Vec<El> = lists.reading.iter().skip(1).map(|&i| paper_card(s, d, i, true, tk, k)).collect();
-        page = page.child(section(t::library_shelf_continue(), col().w_full().gap(GAP).child(latest(s, d, first, tk, k)).children((!rest.is_empty()).then(|| grid(rest, w))), k));
-    }
-    if let Some(d) = data.filter(|_| !lists.next.is_empty()) {
-        page = page.child(section(t::library_shelf_next(), grid(lists.next.iter().map(|&i| paper_card(s, d, i, false, tk, k)).collect(), w), k));
-    }
+    let st = &s.library.shelf;
     let pdfs: Vec<El> = s.recent.iter().filter(|p| super::annotations::attachment_of(p).is_none()).enumerate().map(|(i, p)| pdf_card(s, i, p, tk, k)).collect();
-    if lists.reading.is_empty() && lists.next.is_empty() {
-        page = page.child(nothing(tk, k));
+    let any = !pdfs.is_empty();
+    let tile = open_tile(s, tk, k);
+    if any {
+        // The place for another at the end, whatever the row leaves out.
+        let shown = pdfs.into_iter().take(fits(w).saturating_sub(1).max(1));
+        page = page.child(section("shelf-pdfs".into(), text(t::library_shelf_pdfs().to_string()).font(k.ty.small_medium).color(k.c.text_muted).role("heading"), cards(shown.chain([tile.clone()]).collect()), None));
     }
-    page = page.child(section(t::library_shelf_pdfs(), grid(pdfs.into_iter().chain([open_tile(s, tk, k)]).collect(), w), k));
+    if st.asked.is_none() {
+        page = page.children(st.rows.iter().map(|r| project_row(s, r, w, tk, k)));
+        if st.rows.is_empty() {
+            page = page.child(nothing(tk, k));
+        }
+    }
+    if !any {
+        page = page.child(cards(vec![tile]).key("shelf-open-row"));
+    }
     let scroll = col().key("shelf-scroll").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).scroll(rune::ScrollSpec::default()).child(col().w_full().items_center().child(page)).scroll_bar(k);
-    view::frame(col().w_full().h_full().child(toolbar(s, k)).child(scroll), k, false)
+    view::frame(col().w_full().h_full().child(toolbar(k)).child(scroll), k, false)
 }
 
-/// The project whose papers these are, and what starts a PDF of its own.
-fn toolbar(s: &App, k: &Kit) -> El {
+/// What starts a PDF of its own.
+fn toolbar(k: &Kit) -> El {
     let c = &k.c;
     let quiet = |key: &'static str, words: &str, i: &'static Icon, f: fn(&mut App, &mut Tx)| Button::new(words.to_string()).variant(ButtonVariant::GhostMuted).control_size(ControlSize::Small).icon(i).on_press(f).build(k).key(key);
     let scan = cfg!(feature = "scanner").then(|| quiet("shelf-scan", t::start_scan(), &crate::tools::SCANNER, crate::scan::new_document));
-    let project = s.library.data.as_ref().map(|d| d.lib.project.display_name());
     row()
         .key("shelf-toolbar")
         .role("toolbar")
@@ -274,7 +427,6 @@ fn toolbar(s: &App, k: &Kit) -> El {
         .gap(4.0)
         .center_y()
         .border_sides([0.0, 0.0, 1.0, 0.0], c.border_weak)
-        .children(project.map(|p| row().gap(6.0).px(8.0).center_y().min_w(0.0).shrink().child(icon(&ic::ARCHIVE, 16.0).color(c.icon_muted)).child(text(p).font(k.ty.ui).color(c.text_muted).truncate().min_w(0.0).shrink())))
         .child(el().grow(1.0))
         .child(quiet("shelf-blank", t::start_new_blank(), &crate::tools::BLANK_PAGE, |s, _| crate::start::new_blank(s)))
         .child(quiet("shelf-merge", t::merge_pdfs(), &crate::tools::SPLIT_PAGES, crate::edit::split_merge::open_merge))
@@ -282,30 +434,66 @@ fn toolbar(s: &App, k: &Kit) -> El {
         .child(Button::new(t::open().to_string()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::OPEN_FILE).on_press(|_: &mut App, tx: &mut Tx| crate::commands::open_dialog(tx)).build(k).key("shelf-open"))
 }
 
-fn section(title: &str, body: El, k: &Kit) -> El {
-    col().w_full().gap(8.0).child(text(title.to_string()).font(k.ty.small_medium).color(k.c.text_muted).role("heading")).child(body)
+/// A row under its heading, what acts on it at the heading's end.
+fn section(key: String, heading: El, body: El, end: Option<El>) -> El {
+    col().key(key).w_full().gap(8.0).child(row().w_full().h(24.0).center_y().child(heading).child(el().grow(1.0)).children(end)).child(body)
 }
 
-/// `cards` in as many columns as `w` has room for.
-fn grid(cards: Vec<El>, w: f32) -> El {
-    let fits = ((w + GAP) / (CARD_MIN + GAP)).floor().clamp(1.0, 3.0);
-    let each = ((w - GAP * (fits - 1.0)) / fits).floor();
-    // `flex_wrap` by the cards' own width: whole columns, the last row's as wide as the others'.
-    row().w_full().gaps(GAP, GAP).flex_wrap().directional_focus().children(cards.into_iter().map(|c| c.w(each)))
+/// Cards side by side; more lines of them only when there are more than the row has room for.
+fn cards(cards: Vec<El>) -> El {
+    row().w_full().gaps(GAP, GAP).flex_wrap().directional_focus().children(cards)
+}
+
+/// A project: its name, which goes to it in the library, and its papers.
+fn project_row(s: &App, r: &Row, w: f32, tk: &Tokens, k: &Kit) -> El {
+    let whole = s.library.shelf.whole.contains(&r.root);
+    let n = if whole { r.cards.len() } else { fits(w) };
+    let root = r.root.clone();
+    let name = Button::new(r.name.clone())
+        .variant(ButtonVariant::GhostMuted)
+        .control_size(ControlSize::Small)
+        .icon(&ic::ARCHIVE)
+        .on_press(move |s: &mut App, _: &mut Tx| {
+            super::show(s);
+            super::switch(s, root.clone());
+        })
+        .build(k)
+        .key(format!("shelf-project-{}", r.root.display()))
+        // The button's own inset out of the way: its words line up with the cards.
+        .ml(-8.0);
+    let root = r.root.clone();
+    let more = (whole && r.cards.len() > fits(w) || r.cards.len() > n).then(|| {
+        Button::new(if whole { t::collapse() } else { t::show_all() }.to_string())
+            .variant(ButtonVariant::GhostMuted)
+            .control_size(ControlSize::Small)
+            .on_press(move |s: &mut App, _: &mut Tx| {
+                let st = &mut s.library.shelf;
+                if !st.whole.remove(&root) {
+                    st.whole.insert(root.clone());
+                }
+                st.stale = true;
+            })
+            .build(k)
+            .key(format!("shelf-all-{}", r.root.display()))
+    });
+    section(format!("shelf-row-{}", r.root.display()), name, cards(r.cards.iter().take(n).map(|c| paper_card(s, &r.root, c, tk, k)).collect()), more)
 }
 
 /// A first page on its paper, white in both appearances as the pages are.
-fn paper(px: Option<&Pixels>, [w, h]: [f32; 2], dark: bool) -> El {
+fn paper_px(px: Option<&Pixels>, dark: bool) -> El {
+    let [w, h] = COVER;
     let edge = (!dark).then(|| el().absolute(0.0, 0.0).size(w, h).radius(4.0).border(1.0, Color::BLACK.alpha(0.10)));
     el().size(w, h).radius(4.0).fill(Color::WHITE).clip_rounded(4.0).a11y_hidden().children(px.map(|px| el().size(w, h).pixels_fit(px, SurfaceFit::Fill))).children(edge)
 }
 
 /// What every card is: a raised surface that opens something.
 fn card(key: String, name: String, tk: &Tokens, k: &Kit) -> El {
-    row()
+    col()
         .key(key)
         .role("button")
         .label(name)
+        .size(CARD[0], CARD[1])
+        .padding(PAD)
         .cursor(Cursor::Pointer)
         .focusable(true)
         .press_on_return()
@@ -321,18 +509,10 @@ fn meta(parts: &[&str]) -> String {
 }
 
 /// Where the person is in a paper: the page (from 1) and, once its first page is drawn, how many.
-fn place(s: &App, d: &Data, i: usize) -> Option<(usize, Option<usize>)> {
-    let item = &d.lib.items[i];
-    let pages = s.library.shelf.covers.of(&super::main_attachment(item)?).map(|c| c.pages);
-    let page = s.library.remember.page(item)? as usize + 1;
+fn place(s: &App, p: &Paper) -> Option<(usize, Option<usize>)> {
+    let pages = s.library.shelf.covers.of(&p.path).map(|c| c.pages);
+    let page = s.library.remember.page(p.hash.as_deref()?)? as usize + 1;
     Some((pages.map_or(page, |n| page.min(n.max(1))), pages))
-}
-
-fn place_words((page, pages): (usize, Option<usize>)) -> String {
-    match pages {
-        Some(n) => t::library_shelf_page_of(page, n),
-        None => t::library_shelf_page(page),
-    }
 }
 
 /// How far that is: the accent's, over a groove.
@@ -342,58 +522,38 @@ fn progress((page, pages): (usize, Option<usize>), w: f32, tk: &Tokens) -> El {
     row().w(w).h(4.0).radius(2.0).fill(tk.text_strong.alpha(0.08)).a11y_hidden().child(el().w((w * part).max(4.0)).h(4.0).radius(2.0).fill(tk.accent))
 }
 
-/// The paper last read, larger, with the shelf's one button in the accent.
-fn latest(s: &App, d: &Data, i: usize, tk: &Tokens, k: &Kit) -> El {
-    let (r, item) = (&d.rows[i], &d.lib.items[i]);
-    let cover = super::main_attachment(item).and_then(|p| s.library.shelf.covers.of(&p));
-    let at = place(s, d, i);
+/// A paper: its first page, its title, and how far it has been read, or whose it is when it
+/// hasn't been opened yet.
+fn paper_card(s: &App, root: &Path, c: &Card, tk: &Tokens, k: &Kit) -> El {
+    let p = &c.paper;
+    let cover = s.library.shelf.covers.of(&p.path);
     let small = k.ty.small.features(crate::chrome::TNUM);
-    let read = Some(lanti_library::columns::Column::LastRead.text(item, s.library.remember.last_read(item))).filter(|t| !t.is_empty()).map(t::library_shelf_last_read);
-    let words = at.map(place_words).into_iter().chain(read).collect::<Vec<_>>();
-    let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    let about = col()
-        .grow(1.0)
-        .min_w(0.0)
-        .h(LARGE[1])
-        .child(text(r.title.clone()).font(TextStyle::new(17.0, 600.0).lh(24.0)).color(tk.text_strong).wrap().max_lines(2))
-        .child(text(meta(&[&r.year, &r.venue, &r.authors])).font(k.ty.ui).color(tk.text_muted).truncate().w_full().pt(4.0))
-        .child(el().grow(1.0))
-        .children(at.map(|at| progress(at, 280.0, tk)))
-        .child(
-            row().w_full().gap(12.0).center_y().pt(8.0).child(text(meta(&words)).font(small).color(tk.text_muted).truncate().min_w(0.0).shrink().grow(1.0)).child(
-                Button::new(t::library_open()).variant(ButtonVariant::Submit).control_size(ControlSize::Large).icon(&ic::FILE_DOCUMENT).on_press(open(d, i)).build(k).key("shelf-continue"),
-            ),
-        );
-    with_menu(card("shelf-latest".into(), r.title.clone(), tk, k), d, i).w_full().padding(16.0).gap(16.0).child(paper(cover.map(|c| &c.px), LARGE, k.dark)).child(about)
+    let at = place(s, p).filter(|_| c.reading);
+    let foot = match at {
+        Some(at) => {
+            let words = at.1.map_or_else(|| t::library_shelf_page(at.0), |n| [at.0, n].map(|n| n.to_string()).join(" / "));
+            row().w_full().gap(8.0).center_y().child(progress(at, 48.0, tk)).child(text(words).font(small).color(tk.text_muted).dir(rune::Direction::Ltr).truncate().min_w(0.0).shrink())
+        }
+        None => text(p.about.clone()).font(small).color(tk.text_muted).truncate().w_full(),
+    };
+    let read = s.library.remember.opened_at(p.hash.as_deref().unwrap_or_default()).filter(|_| c.reading).and_then(|at| lanti_library::columns::Date::parse(&lanti_library::time::format_utc(at))).map(|d| t::library_shelf_last_read(d.text()));
+    let words: Vec<String> = [Some(p.title.clone()).filter(|t| !t.is_empty()), Some(p.about.clone()).filter(|t| !t.is_empty()), at.and_then(|(page, n)| Some(t::library_shelf_page_of(page, n?))), read].into_iter().flatten().collect();
+    let words = words.join("\n");
+    let (root, paper) = (root.to_path_buf(), p.clone());
+    let (menu_root, menu_paper) = (root.clone(), p.clone());
+    card(format!("shelf-{}", p.dir.display()), p.title.clone(), tk, k)
+        .on_press(move |s: &mut App, tx: &mut Tx| open(s, &root, &paper, tx))
+        .on_secondary_press(move |s: &mut App, press: PointerPress, _tx: &mut Tx| menu(s, &menu_root, &menu_paper, press.into()))
+        .help(words)
+        .children(standing(paper_px(cover.map(|c| &c.px), k.dark), text(p.title.clone()).max_lines(2).wrap(), foot, tk, k))
 }
 
-/// A paper: its first page, its title, whose it is and, when it's being read, how far.
-fn paper_card(s: &App, d: &Data, i: usize, reading: bool, tk: &Tokens, k: &Kit) -> El {
-    let (r, item) = (&d.rows[i], &d.lib.items[i]);
-    let cover = super::main_attachment(item).and_then(|p| s.library.shelf.covers.of(&p));
-    let at = place(s, d, i).filter(|_| reading);
-    let small = k.ty.small.features(crate::chrome::TNUM);
-    let foot = at.map(|at| {
-        let words = at.1.map_or_else(|| place_words(at), |n| format!("{} / {n}", at.0));
-        row().gap(8.0).center_y().child(progress(at, 96.0, tk)).child(text(words).font(small).color(tk.text_muted).dir(rune::Direction::Ltr))
-    });
-    let card = with_menu(card(format!("shelf-{}", d.ids[i]), r.title.clone(), tk, k), d, i);
-    small_card(card, paper(cover.map(|c| &c.small), SMALL, k.dark), text(r.title.clone()).max_lines(2).wrap(), meta(&[&r.year, &r.authors]), foot, tk, k)
+/// A card's parts, top to bottom.
+fn standing(page: El, title: El, foot: El, tk: &Tokens, k: &Kit) -> [El; 4] {
+    [page, title.font(k.ty.small_medium).color(tk.text_strong).w_full().pt(8.0), el().grow(1.0), foot]
 }
 
-fn small_card(card: El, page: El, title: El, about: String, foot: Option<El>, tk: &Tokens, k: &Kit) -> El {
-    let words = col()
-        .grow(1.0)
-        .min_w(0.0)
-        .h(SMALL[1])
-        .child(title.font(view::title_font(k)).color(tk.text_strong))
-        .child(text(about).font(k.ty.small).color(tk.text_muted).truncate().w_full().pt(2.0))
-        .child(el().grow(1.0))
-        .children(foot);
-    card.padding(12.0).gap(12.0).child(page).child(words)
-}
-
-/// A PDF from outside the project, as upstream's start screen knows it (`recents`).
+/// A PDF from outside every project, as upstream's start screen knows it (`recents`).
 fn pdf_card(s: &App, i: usize, path: &Path, tk: &Tokens, k: &Kit) -> El {
     let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let folder = path.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -402,18 +562,20 @@ fn pdf_card(s: &App, i: usize, path: &Path, tk: &Tokens, k: &Kit) -> El {
         None => folder,
     };
     let open = path.to_path_buf();
-    let card = card(format!("shelf-pdf-{i}"), name.clone(), tk, k).on_press(move |s: &mut App| s.open_path(open.clone()));
-    small_card(card, paper(s.recents.thumb(path), SMALL, k.dark), text(name).max_lines(2).wrap_anywhere(), about, None, tk, k)
+    card(format!("shelf-pdf-{i}"), name.clone(), tk, k)
+        .on_press(move |s: &mut App| s.open_path(open.clone()))
+        .help(path.display().to_string())
+        .children(standing(paper_px(s.recents.thumb(path), k.dark), text(name).max_lines(2).wrap_anywhere(), text(about).font(k.ty.small).color(tk.text_muted).truncate().w_full(), tk, k))
 }
 
 /// Where another PDF goes: a press opens the file dialog, a drop anywhere on the shelf opens it.
 fn open_tile(s: &App, tk: &Tokens, k: &Kit) -> El {
-    row()
+    col()
         .key("shelf-drop")
         .role("button")
         .label(t::open_a_pdf())
-        .h(SMALL[1] + 24.0)
-        .px(16.0)
+        .size(CARD[0], CARD[1])
+        .px(PAD)
         .gap(8.0)
         .center()
         .radius(8.0)
@@ -426,7 +588,7 @@ fn open_tile(s: &App, tk: &Tokens, k: &Kit) -> El {
         .focus_ring(2.0, 2.0, k.c.border_focus)
         .on_press(|_: &mut App, tx: &mut Tx| crate::commands::open_dialog(tx))
         .child(icon(&ic::DOWNLOAD, 16.0).color(k.c.icon_muted))
-        .child(text(t::start_drop_pdfs()).font(k.ty.ui).color(tk.text_muted).wrap().min_w(0.0).shrink())
+        .child(text(t::start_drop_pdfs()).font(k.ty.small).color(tk.text_muted).wrap().align(Align::Center))
 }
 
 /// No paper to go back to or on to.
@@ -443,25 +605,25 @@ fn nothing(tk: &Tokens, k: &Kit) -> El {
 
 // ---- What a card does ----
 
-/// Opens the item by its id: the project may have been read again since.
-fn open(d: &Data, i: usize) -> impl Fn(&mut App, &mut Tx) + 'static {
-    let id = d.ids[i].clone();
-    move |s, tx| {
-        if let Some(i) = s.library.data.as_ref().and_then(|d| d.by_id.get(&id).copied()) {
-            super::open_item(s, i, tx);
+/// The paper's item in the open project, when that is the project it's in: found by its folder,
+/// as the project may have been read again since.
+fn item_at(s: &App, root: &Path, p: &Paper) -> Option<usize> {
+    open_root(s).filter(|o| *o == root)?;
+    s.library.data.as_ref()?.lib.items.iter().position(|it| it.dir == p.dir)
+}
+
+fn open(s: &mut App, root: &Path, p: &Paper, tx: &mut Tx) {
+    match item_at(s, root, p) {
+        Some(i) => super::open_item(s, i, tx),
+        None => {
+            s.open_path(p.path.clone());
+            tx.blur();
         }
     }
 }
 
-fn with_menu(card: El, d: &Data, i: usize) -> El {
-    let id = d.ids[i].clone();
-    card.on_press(open(d, i)).on_secondary_press(move |s: &mut App, p: PointerPress, _tx: &mut Tx| menu(s, &id, p.into()))
-}
-
-fn menu(s: &mut App, id: &str, at: At) {
-    let Some(item) = s.library.data.as_ref().and_then(|d| Some(&d.lib.items[*d.by_id.get(id)?])) else { return };
-    let (dir, hash) = (item.dir.clone(), remember::item_hash(s, item));
-    let unread = remember::item_status(s, item) == Some(Status::Unread);
+fn menu(s: &mut App, root: &Path, p: &Paper, at: At) {
+    let unread = p.hash.as_deref().and_then(|h| s.library.remember.status(root, h, p.added.as_deref())) == Some(Status::Unread);
     let rows = Rows::new()
         .item(MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .item(MenuItem::new("show", t::library_shelf_show()).icon(&ic::ARCHIVE))
@@ -471,24 +633,22 @@ fn menu(s: &mut App, id: &str, at: At) {
         .item(MenuItem::new("read", t::library_mark_read()).icon(&detail::READ))
         .item_if(!unread, MenuItem::new("unread", t::library_mark_unread()).icon(&detail::UNREAD))
         .done();
-    let id = id.to_string();
+    let (root, p) = (root.to_path_buf(), p.clone());
     crate::own_menu::open(s, t::library_shelf_tab(), rows, at, move |s, picked, tx| match picked {
-        "open" => {
-            if let Some(i) = s.library.data.as_ref().and_then(|d| d.by_id.get(&id).copied()) {
-                super::open_item(s, i, tx);
-            }
-        }
+        "open" => open(s, &root, &p, tx),
         "show" => {
             super::show(s);
-            super::ingest::reveal(s, &dir, tx);
-        }
-        "reveal" => {
-            if let Some(path) = s.library.data.as_ref().and_then(|d| d.by_id.get(&id).map(|&i| super::paper_path(&d.lib.items[i]))) {
-                super::reveal_path(s, &path, tx);
+            if open_root(s) == Some(root.as_path()) {
+                super::ingest::reveal(s, &p.dir, tx);
+            } else {
+                super::switch(s, root.clone());
+                // Picked once the project has been read (`ingest::reveal_waiting`).
+                s.library.reveal_after = Some((root.clone(), p.dir.clone()));
             }
         }
+        "reveal" => super::reveal_path(s, &p.path, tx),
         "read" | "unread" => {
-            if let Some(hash) = &hash {
+            if let Some(hash) = &p.hash {
                 remember::set_status(s, hash, if picked == "read" { Status::Read } else { Status::Unread });
             }
         }
