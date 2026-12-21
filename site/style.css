@@ -153,14 +153,14 @@ section.part { padding: 140px 0; }
   78%, 100% { opacity: 0; transform: translate(0, 0) scale(.85); }
 }
 
-/* 5. The section wears the app's own surface, so the shelf's cards lie on the page itself. */
+/* 6. The section wears the app's own surface, so the shelf's cards lie on the page itself. */
 .reading { background: var(--surface); }
 .reading .head { text-align: center; margin-bottom: 48px; }
 .reading .line { margin-top: 16px; }
 .shelf { position: relative; overflow: hidden; aspect-ratio: 1088 / 468; }
 .shelf img { position: absolute; max-width: none; width: calc(1280 / 1088 * 100%); left: calc(-96 / 1088 * 100%); top: calc(-116 / 468 * 100%); }
 
-/* 6. */
+/* 5. */
 .own { display: grid; grid-template-columns: 7fr 5fr; gap: 72px; align-items: center; }
 .own .line { margin-top: 20px; }
 /* The same folder on two computers, and what carries it between them. */
