@@ -111,7 +111,8 @@ names: say what the behaviour is, or name another app (Preview, Evince, Word) wh
 
 ## Release notes
 
-Keep the desktop and CLI versions equal. For each version write `docs/releases/<version>.md`:
+Keep the desktop and CLI versions equal. They are ours (from 0.1.0), as are the `lanti-*` crates';
+the `reader-*` crates keep upstream's, and a merge from upstream keeps our two. For each version write `docs/releases/<version>.md`:
 one `# title`, then up to four `##` sections of one to four `- ` bullets each. Use plain language
 for people using the app, no commit dumps or emoji. `scripts/guardrails.sh` caps headings at 60
 characters and bullets at 140.
