@@ -65,8 +65,8 @@ nav a:hover { text-decoration: underline; }
 /* The name is drawn, not set: two characters of a licensed typeface, whose file isn't ours to hand
    out (Chinese), and Crimson Text SemiBold (English). */
 nav .name { margin-right: auto; }
-nav .name svg { display: block; height: 26px; width: auto; fill: currentColor; }
-nav .name:lang(en) svg { height: 21px; }
+nav .name svg { display: block; height: 40px; width: auto; fill: currentColor; stroke: currentColor; stroke-linejoin: round; }
+nav .name:lang(en) svg { height: 32px; }
 .band nav a:not(.name) { color: var(--band-muted); }
 .theme { display: grid; place-items: center; width: 36px; height: 36px; margin: 0 -8px 0 -12px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
 .theme[hidden] { display: none; }
@@ -238,7 +238,9 @@ section.part { padding: 140px 0; }
   .end { padding: 110px 0; }
   .foot { padding: 48px 0 56px; }
 }
-@media (max-width: 380px) { header nav { gap: 11px; font-size: 14px; } nav .name svg { height: 23px; } nav .name:lang(en) svg { height: 18px; } h1 { font-size: 34px; } }
+/* GitHub is in the footer too, and the row has room for the rest. */
+@media (max-width: 560px) { header nav { gap: 16px; font-size: 15px; } nav .name svg { height: 32px; } nav .name:lang(en) svg { height: 25px; } nav .gh { display: none; } }
+@media (max-width: 380px) { header nav { gap: 11px; font-size: 14px; } nav .name:lang(en) svg { height: 22px; } h1 { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
