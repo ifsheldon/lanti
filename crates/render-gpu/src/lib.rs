@@ -400,6 +400,15 @@ impl Renderer {
         }
     }
 
+    /// Nothing to draw for now: give the work buffers and the pages' images back. The next frame
+    /// starts from the smallest buffers, which `presize` raises for a heavy page.
+    pub fn rest(&mut self) {
+        self.sizes = FLOOR;
+        self.vello.free_pooled_buffers();
+        self.vello.free_image_atlas();
+        self.submitted = None;
+    }
+
     /// Whether the last frame was complete: `Some(false)` when it ran out of room (draw it
     /// again; the buffers have grown). `None` while the GPU hasn't reported (`wait`: block
     /// until it has).

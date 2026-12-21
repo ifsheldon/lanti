@@ -850,6 +850,18 @@ mod imp {
 
     type Check = (std::time::Duration, f64, std::sync::mpsc::Receiver<Option<(std::time::Duration, f64)>>);
 
+    impl Engine {
+        /// Let go of the window-sized page texture, the renderer's work buffers and the pages'
+        /// images: after ten papers opened and closed, 80 MB held for nothing.
+        fn rest(&mut self) {
+            self.target = None;
+            self.drawn.clear();
+            self.unchecked = false;
+            self.busy = false;
+            self.renderer.rest();
+        }
+    }
+
     /// Rounded device-pixel bounds shared by `Placement::visible` and `Presenter`, or `None` when
     /// degenerate, inverted, non-finite, or completely outside the target.
     fn clipped_bounds(r: [f32; 4], c: [f32; 4], (w, h): (u32, u32)) -> Option<[f32; 4]> {
@@ -1232,6 +1244,11 @@ mod imp {
                 }
             }
             if sites.is_empty() {
+                // No document in view (its tab closed, or another kind of tab in front), rather
+                // than a page whose scene hasn't come: the next page allocates what it needs.
+                if eng.target.is_some() && host.settle_target(&f.rt.state).is_none() {
+                    eng.rest();
+                }
                 draw_ui(f, overlays);
                 return;
             }

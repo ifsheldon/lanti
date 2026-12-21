@@ -785,6 +785,10 @@ impl WgpuEngine {
         self.pool.bufs.clear();
     }
 
+    pub fn free_image(&mut self, image: ImageProxy) {
+        self.bind_map.image_map.remove(&image.id);
+    }
+
     pub fn take_download(&mut self, buf: BufferProxy) -> Option<Buffer> {
         self.downloads.remove(&buf.id)
     }

@@ -573,6 +573,15 @@ impl Renderer {
         self.engine.free_pool();
     }
 
+    /// Release the image atlas (up to 4096 x 4096: 64 MB) and what the resolver cached for it;
+    /// the next scene with images uploads them again. (Our patch.)
+    pub fn free_image_atlas(&mut self) {
+        if let Some(atlas) = self.image_atlas.take() {
+            self.engine.free_image(atlas);
+        }
+        self.resolver = Resolver::new();
+    }
+
     /// The buffer use the GPU reported for the last [`Self::render_to_texture_sized`], once
     /// it has arrived (`wait`: block at most that long for it). `None` while it hasn't.
     pub fn bump_usage(&mut self, device: &Device, wait: Option<std::time::Duration>) -> Option<BumpAllocators> {
