@@ -50,13 +50,13 @@ pub fn orientation_label(s: &App) -> &'static str {
     if s.tab_layout.vertical { t::switch_horizontal_tabs() } else { t::switch_vertical_tabs() }
 }
 
-pub fn leading(s: &App, k: &Kit, menu: El) -> El {
+pub fn leading(s: &App, k: &Kit, menu: Option<El>) -> El {
     let toggle = IconButton::new(if s.tab_layout.vertical { &TOP } else { &SIDE })
         .variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
         .help(orientation_label(s)).shortcut(crate::keymap::label("toggle-vertical-tabs"))
         .on_press(|s: &mut App, _: &mut Tx| groups::toggle_vertical(s))
         .build(k).key("tabs-orientation").preserve_focus_on_press(true);
-    let mut buttons = row().center_y().gap(2.0).child(menu).child(toggle);
+    let mut buttons = row().center_y().gap(2.0).children(menu).child(toggle);
     if s.tab_layout.vertical {
         // Chevrons the way the strip goes: the button collapses and expands it (a pin said otherwise).
         let fold = if s.tab_layout.pinned != rtl() { &glyphs::CHEVRONS_LEFT } else { &glyphs::CHEVRONS_RIGHT };

@@ -1,4 +1,4 @@
-//! The window's commands as menus: the native menu bar on macOS, and on every OS the ≡ menu at
+//! The window's commands as menus: the native menu bar on macOS, and elsewhere the ≡ menu at
 //! the titlebar's start (`chrome::tab_bar`), as OpenCode does. Both are built from the commands'
 //! table (`commands::all`), those with a menu. ≡ is the app's: an update, opening and saving
 //! files and the app-wide items (macOS's app menu), and off macOS, where Rune has no menu bar,
@@ -268,13 +268,18 @@ fn icon_now(_id: &str) -> Option<&'static rune::Icon> {
     None
 }
 
-/// Open recent ▸, the files closed last with their folders.
+/// Open recent ▸.
 fn recent(s: &App, c: &Command) -> Item {
+    Item::new(c.id(), c.title()).submenu(recent_rows(s))
+}
+
+/// The files closed last, with their folders.
+pub fn recent_rows(s: &App) -> Vec<Row> {
     let files = s.recent.iter().enumerate().fold(Rows::new(), |rows, (i, path)| {
         let (name, dir) = name_and_folder(path);
         rows.item(Item::new(format!("recent-{i}"), name).icon(&ic::FILE_DOCUMENT).description(dir))
     });
-    Item::new(c.id(), c.title()).submenu(files.done())
+    files.done()
 }
 
 /// Off macOS, the menu bar's menus as submenus of `rows`, without what ≡ has on its own.

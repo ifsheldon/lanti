@@ -1,5 +1,5 @@
 //! The updater in the window. When an update is out, downloading or ready, the titlebar's ≡ (the
-//! app's menu, on every OS, with or without a document) carries a dot in the theme colour's
+//! app's menu, except on macOS, with or without a document) carries a dot in the theme colour's
 //! accent, and its menu opens with the update and its action, Update now, which follows the stage:
 //! it downloads and installs, shows the download's progress, or restarts into the update. The
 //! toolbar's ⋯ is the document's, without it. A toast

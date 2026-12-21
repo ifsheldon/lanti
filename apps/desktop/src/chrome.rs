@@ -283,8 +283,10 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
         // Right to left the tabs run from the right; the room for the window's own controls stays on their side.
         .direction(crate::i18n::direction())
         .fill(c.bg_deep);
-    // The app's menu at the row's start on every OS, after the traffic lights on macOS (`menu::popup`).
-    let bar = bar.leading(crate::rail::leading(s, k, menu_button(s, k)));
+    // The app's menu at the row's start (`menu::popup`), except on macOS: all of it is in the menu
+    // bar there, and an update shows its toast.
+    let menu = (!cfg!(target_os = "macos")).then(|| menu_button(s, k));
+    let bar = bar.leading(crate::rail::leading(s, k, menu));
     let bar = if s.tab_layout.vertical {
         bar.center(text(s.tab().map_or_else(|| crate::library::tab_name(s).to_string(), |tab| tab.title.clone())).font(k.ty.ui_medium).color(c.text_base).truncate_middle())
     } else {
@@ -457,8 +459,14 @@ pub fn open_menu(s: &mut App, tx: &mut Tx, keys: bool) {
     crate::own_menu::open(s, t::main_menu(), rows, crate::own_menu::At::Under("app-menu".into()), crate::menu::pick);
 }
 
-/// Open recent from the palette or a key: the ≡ menu, on its Open recent.
+/// Open recent from the palette or a key: the ≡ menu, on its Open recent; on macOS, which has no
+/// ≡, those files in a menu of their own at the same place.
 pub fn open_recent(s: &mut App, tx: &mut Tx) {
+    if cfg!(target_os = "macos") {
+        let rows = crate::menu::recent_rows(s);
+        crate::own_menu::open(s, t::open_recent(), rows, crate::own_menu::At::Under("tabs-orientation".into()), crate::menu::pick);
+        return;
+    }
     open_menu(s, tx, true);
     crate::own_menu::show_sub(s, "open-recent");
 }
