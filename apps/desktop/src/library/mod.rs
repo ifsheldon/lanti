@@ -995,12 +995,25 @@ pub fn export_bib(s: &mut App, tx: &mut Tx) {
     export::start(s, tx);
 }
 
+/// Show in Finder: inside the item's folder with its paper selected, not the folder selected in
+/// its parent. An item with no attachment on disk shows its `ref.bib`, and one without that the
+/// folder itself.
 pub fn reveal(s: &mut App, tx: &mut Tx) {
-    if let Some(item) = s.library.selected_item() {
-        let dir = item.dir.clone();
-        if let Err(e) = tx.reveal_path(&dir) {
-            s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_reveal().to_string(), details: Some(e.to_string()), shown: false });
-        }
+    if let Some(path) = s.library.selected_item().map(paper_path) {
+        reveal_path(s, &path, tx);
+    }
+}
+
+/// What Show in folder selects: the paper's file, else another of the item's, else `ref.bib`.
+fn paper_path(item: &Item) -> PathBuf {
+    let bib = item.dir.join(lanti_library::item::BIB_FILE);
+    let file = main_attachment(item).or_else(|| item.files.first().map(|f| item.dir.join(f))).filter(|p| p.is_file()).or_else(|| bib.is_file().then_some(bib));
+    file.unwrap_or_else(|| item.dir.clone())
+}
+
+fn reveal_path(s: &mut App, path: &std::path::Path, tx: &mut Tx) {
+    if let Err(e) = tx.reveal_path(path) {
+        s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_reveal().to_string(), details: Some(e.to_string()), shown: false });
     }
 }
 
