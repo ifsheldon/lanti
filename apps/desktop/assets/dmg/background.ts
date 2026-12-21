@@ -1,5 +1,5 @@
 // Draws the installer window's background, 660×400 pt, into $OUT/background@1x.png and @2x.png
-// for render.sh: warm paper (#f3eee4, matching the site and app icon, deepening gently to its
+// for render.sh: warm paper (#f6f1e7, the app icon's, deepening gently to its
 // edges), an ink-muted arrow from the app (left) to Applications (right), and the caption in
 // soft ink. Finder draws the icons and their labels on top at layout.py's positions: (170, 178)
 // and (490, 178), 128 pt.
@@ -18,9 +18,9 @@ const W = 660, H = 400
 const arrow = `<path d="M${W / 2 - 24} 178H${W / 2 + 22}M${W / 2 + 10} 166L${W / 2 + 22} 178L${W / 2 + 10} 190"/>`
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-  <defs><radialGradient id="bg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#f3eee4"/><stop offset="1" stop-color="#e8e1d3"/></radialGradient></defs>
+  <defs><radialGradient id="bg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#f6f1e7"/><stop offset="1" stop-color="#ebe4d6"/></radialGradient></defs>
   <rect width="${W}" height="${H}" fill="url(#bg)"/>
-  <g fill="none" stroke="#968f83" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${arrow}</g>
+  <g fill="none" stroke="#8f887e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${arrow}</g>
   <text x="${W / 2}" y="336" text-anchor="middle" font-family="Inter, Helvetica Neue, Helvetica, Arial" font-size="13" font-weight="500" fill="#635e59">Drag ${name} to Applications</text>
 </svg>`
 

@@ -37,8 +37,7 @@ pub const MAKER: &str = "Reifying";
 pub const MAKER_URL: &str = "https://lanti.reify.ing";
 /// The maker's wordmark: SVG, white paths on a 1639 × 719 view, which About and the start screen
 /// draw in the text colour (a drawing of other proportions needs their `MAKER_ASPECT`s). Empty:
-/// About names `MAKER` in words, and the start screen shows nothing. There's none yet (upstream's,
-/// assets/about/anomaly-wordmark.svg, is its maker's).
+/// About names `MAKER` in words, and the start screen shows nothing. There's none yet.
 pub const MAKER_WORDMARK: &str = "";
 
 pub fn env_var(suffix: &str) -> String {

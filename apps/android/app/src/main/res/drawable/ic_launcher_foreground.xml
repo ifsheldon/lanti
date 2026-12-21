@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The ink stroke of apps/desktop/assets/icon/icon.svg on the adaptive icon's 108 dp canvas, spanning about four fifths of the 72 dp the launcher shows. -->
+<!-- The mark of apps/desktop/assets/icon/icon.svg on the adaptive icon's 108 dp canvas: its corners stay inside the 66 dp circle every launcher keeps. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
-    <group android:pivotX="512" android:pivotY="512" android:scaleX="0.63" android:scaleY="0.63">
-        <group android:translateX="61.44" android:translateY="184.32" android:scaleX="3.1744" android:scaleY="3.1744">
-            <path android:fillColor="#FF15110E" android:pathData="M18 104 C60 84 140 82 214 88 C246 90 270 94 284 99 C262 101 236 101 210 103 C150 107 90 112 26 120 C16 121 12 110 18 104Z" />
-        </group>
+    <group android:pivotX="512" android:pivotY="512" android:scaleX="0.72" android:scaleY="0.72">
+        <path android:fillColor="#FF211C17" android:pathData="M506.4 324.5C516.9 427 510.7 528.3 500.4 630.5C458.5 531.1 375.1 474.3 266.2 481.9A6.8 6.8 0 0 0 265.2 495.5C395.1 526.9 464 617.1 484.6 747C404.6 697.3 308.6 691 218.3 709.6C203.3 713.4 192 704 192 685.2L192 304.5C192 293.2 199.5 285.7 210.8 282.9C304.6 258.5 424.9 262.4 506.4 324.5ZM519.3 323.1C530.6 389.3 537.4 456 540.8 523C588.1 435 665.5 382.4 766.7 382.1A7.1 7.1 0 0 1 768.6 396.1C636.8 435.6 573.6 537.7 545.7 667.3C591.6 597.2 664.2 555.3 749.2 572.7A7.1 7.1 0 0 1 748.6 585.2C656.6 597.6 590 653.6 553.9 738.5C631.4 696.7 720.9 692.1 805.7 709.6C820.7 713.4 832 704 832 685.2L832 304.5C832 293.2 824.5 285.7 813.2 282.9C720.6 258.8 600.4 262.8 519.3 323.1Z" />
     </group>
 </vector>

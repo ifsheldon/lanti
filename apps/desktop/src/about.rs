@@ -142,7 +142,7 @@ pub(crate) fn wordmark() -> &'static Icon {
     static ICON: OnceLock<Icon> = OnceLock::new();
     ICON.get_or_init(|| {
         let inner = brand::MAKER_WORDMARK.split_once('>').map_or("", |(_, rest)| rest).rsplit_once("</svg>").map_or("", |(body, _)| body);
-        Icon { name: "anomaly-wordmark", view: 1639.0, body: Box::leak(inner.replace("fill=\"white\"", "fill=\"currentColor\"").into_boxed_str()) }
+        Icon { name: "maker-wordmark", view: 1639.0, body: Box::leak(inner.replace("fill=\"white\"", "fill=\"currentColor\"").into_boxed_str()) }
     })
 }
 

@@ -57,7 +57,7 @@ struct HomeView: View {
             } else if tab == 2 {
                 ScansView(pdfs: pdfs, window: window, query: needle, delete: delete)
             } else if empty, needle.isEmpty {
-                // The maker's wordmark gives way to the pill and the keyboard.
+                // The maker's name gives way to the pill and the keyboard.
                 FirstRun(open: { pickingFolder = false; importing = true }, scan: { window.scan(ScanTarget()) }, sample: { window.openSample() }, signed: pending == nil && window.opening == nil && !searching)
             } else {
                 list
@@ -410,25 +410,25 @@ private struct HomeTabs: UIViewRepresentable {
     }
 }
 
-/// Home the first time (and with every recent removed): the app icon's stroke, dimmed, over what it's
+/// Home the first time (and with every recent removed): the app icon's mark, dimmed, over what it's
 /// for, Open a PDF in the contrast colour, Scan a document and Try a sample under it, one width,
-/// centred, and the maker's wordmark at the foot (`HomeEmpty`). Home with anything in it has neither.
+/// centred, and the maker's name at the foot (`HomeEmpty`). Home with anything in it has neither.
 private struct FirstRun: View {
     let open: () -> Void
     let scan: () -> Void
     let sample: () -> Void
-    /// The wordmark shows (its room is kept while it doesn't).
+    /// The maker's name shows (its room is kept while it doesn't).
     let signed: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.verticalSizeClass) private var vertical
 
     var body: some View {
         HomeEmpty(signature: true, signed: signed) {
-            // The app icon's stroke in the text colour at a whisper, smaller on a phone on its side.
-            Image(.brandStroke)
+            // The app icon's mark in the text colour at a whisper, smaller on a phone on its side.
+            Image(.brandMark)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .frame(maxWidth: vertical == .compact ? 160 : 240)
+                .frame(maxWidth: vertical == .compact ? 72 : 128)
                 .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.08 : 0.07))
                 .padding(.bottom, vertical == .compact ? 20 : 28)
                 .accessibilityHidden(true)
@@ -450,7 +450,7 @@ private struct FirstRun: View {
 
 /// An empty tab's words and buttons: one column, 320 points wide at most, centred across and down
 /// in the space it's given (scrolling when that's too short, a phone on its side), its words centred.
-/// With a `signature`, the maker's wordmark under it at the foot, where the column leaves it room
+/// With a `signature`, the maker's name under it at the foot, where the column leaves it room
 /// (not on a phone on its side, nor at the largest text sizes); `signed` shows it, its room kept
 /// while it's hidden so the column doesn't move.
 struct HomeEmpty<Content: View>: View {
@@ -459,7 +459,7 @@ struct HomeEmpty<Content: View>: View {
     @ViewBuilder let content: Content
     @State private var column: CGFloat = 0
 
-    /// The wordmark's link and the room under it: its foot 20 points above the safe area.
+    /// The name's link and the room under it: its foot 20 points above the safe area.
     private static var foot: CGFloat { Signature.height + 12 }
 
     var body: some View {
@@ -488,19 +488,16 @@ struct HomeEmpty<Content: View>: View {
     }
 }
 
-/// Anomaly's wordmark, 64 points wide in the text colour, dimmed; it links to the maker. Its link
-/// is 44 points tall.
+/// The maker's name in words, dimmed (it has no wordmark); it links to the maker. Its link is 44
+/// points tall.
 private struct Signature: View {
     static let height: CGFloat = 44
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Link(destination: About.makerURL) {
-            Image(.anomalyWordmark)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 64)
-                .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.22 : 0.26))
+            Text(About.maker)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.secondary)
                 .frame(minWidth: 88, minHeight: Self.height)
                 .contentShape(.rect)
         }

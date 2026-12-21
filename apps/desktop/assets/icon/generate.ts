@@ -2,15 +2,18 @@
 // hicolor icons and window icon, About, the browser build's favicon), icon.icns (with macOS's
 // iconutil), icon.ico (Windows: the executable and the installer), png/apple-touch-icon.png and
 // png/icon-maskable-<N>.png (the browser build's home-screen icons) and iOS's app icon in its three
-// appearances. The ink stroke on warm paper: icon.svg, the stroke on the grained, top-lit tile with
-// macOS's shadow under it, is drawn at 64 px and up; icon-small.svg, the stroke thickened on the
-// tile flat, below that; icon-win.svg is that tile filling the square (Windows); icon-bleed.svg is
-// icon.svg's paper edge to edge (iOS masks the square itself), icon-dark-bleed.svg that at night
-// (the stroke in paper on a dark tile) and icon-mono.svg the stroke alone (iOS's tinted icons).
+// appearances. The mark is an open book in ink on warm paper, an orchid (the name's first
+// character) left blank in its pages, the middle leaf being the gutter: one path, the leaves really
+// cut out. icon.svg, the mark on the top-lit tile with macOS's shadow under it, is drawn at 64 px
+// and up; icon-small.svg, three thicker leaves instead of four, the pages' sides on whole pixels at
+// 16 and 32, on the tile flat, below that; icon-win.svg is that filling the square (Windows);
+// icon-bleed.svg is icon.svg's paper edge to edge (iOS masks the square itself),
+// icon-dark-bleed.svg that at night (the mark in paper on a dark tile) and icon-mono.svg the mark
+// alone (iOS's tinted icons, the start screen).
 // AppIcon.icon/ is the layered Icon Composer source compiled by scripts/bundle-macos.sh via
 // actool into Assets.car for macOS 26+ Light, Dark, Clear and Tinted icons; favicon.svg is the
 // browser tab favicon switching between paper and dark ink via prefers-color-scheme; Android's
-// adaptive icon is the same stroke as vectors (apps/android/.../ic_launcher_*.xml).
+// adaptive icon is the same mark as vectors (apps/android/.../ic_launcher_*.xml).
 // Every build takes its icon from these files. On a Mac: bun install && bun run generate.ts, then
 // commit what changed.
 import { Resvg } from "@resvg/resvg-js"
@@ -22,7 +25,7 @@ import { deflateSync } from "node:zlib"
 const dir = import.meta.dirname
 const SIZES = [16, 20, 24, 32, 36, 48, 64, 128, 192, 256, 512, 1024]
 
-/** The SVG drawn for size px: the moulded drawing's side face, highlight and shadow blur below 64 px. */
+/** The SVG drawn for size px: the thin leaves and the shadow blur below 64 px. */
 const source = (size: number) => (size < 64 ? "icon-small.svg" : "icon.svg")
 const render = async (file: string, size: number) => new Resvg(await Bun.file(join(dir, file)).text(), { fitTo: { mode: "width", value: size } }).render().asPng()
 const png = new Map<number, Uint8Array>()
@@ -46,7 +49,7 @@ if (iconutil.exitCode !== 0) throw new Error(`iconutil (macOS) could not make ic
 
 // Windows: 16 to 256 px, each a PNG, which Windows Vista and later read in an .ico. 20, 24 and 36
 // are small icons and the taskbar at 125, 100 and 150 %, 48 the taskbar at 200 %: drawn for
-// those sizes, Windows doesn't shrink the 32 or 64 (soft, the stroke's edges smeared). Windows
+// those sizes, Windows doesn't shrink the 32 or 64 (soft, the leaves smeared). Windows
 // draws no tile of its own and keeps no margin, so the tile fills the square, flat (icon-win.svg).
 const sizes = [16, 20, 24, 32, 36, 48, 64, 128, 256]
 const win = new Map<number, Uint8Array>()
@@ -92,19 +95,18 @@ const opaque = async (drawing: string, size: number, background: string) => {
 }
 
 // iOS (apps/ios/Sources/Assets.xcassets/AppIcon.appiconset): one 1024 px square per appearance.
-// Dark is the stroke in paper on the night tile; tinted is the one-colour drawing on black, which
+// Dark is the mark in paper on the night tile; tinted is the one-colour drawing on black, which
 // iOS reads as grey levels to tint.
 const ios = join(dir, "../../../ios/Sources/Assets.xcassets/AppIcon.appiconset")
-await Bun.write(join(ios, "icon-1024.png"), await opaque(await svg("icon-bleed.svg"), 1024, "#f2ead9"))
-await Bun.write(join(ios, "icon-1024-dark.png"), await opaque(await svg("icon-dark-bleed.svg"), 1024, "#191512"))
+await Bun.write(join(ios, "icon-1024.png"), await opaque(await svg("icon-bleed.svg"), 1024, "#f6f1e7"))
+await Bun.write(join(ios, "icon-1024-dark.png"), await opaque(await svg("icon-dark-bleed.svg"), 1024, "#22201d"))
 await Bun.write(join(ios, "icon-1024-tinted.png"), await opaque(await svg("icon-mono.svg"), 1024, "#000000"))
 // The browser build's home-screen icon (scripts/web.sh): iOS rounds the square itself.
-await Bun.write(join(dir, "png", "apple-touch-icon.png"), await opaque(await svg("icon-bleed.svg"), 180, "#f2ead9"))
+await Bun.write(join(dir, "png", "apple-touch-icon.png"), await opaque(await svg("icon-bleed.svg"), 180, "#f6f1e7"))
 // And Android's, from the installed web app's manifest: the launcher cuts the square to its own
-// shape, keeping at least the circle 80% of its side across. The stroke, 82% wide edge to edge in
-// icon-bleed.svg, is drawn at 0.8 of that about the middle, so its ends sit inside the circle
-// (about 71% of its radius from the middle).
-const maskable = (await svg("icon-bleed.svg")).replace("translate(61.44 184.32) scale(3.1744)", "translate(151.552 249.856) scale(2.53952)")
-if (!maskable.includes("scale(2.53952)")) throw new Error("icon-bleed.svg's stroke moved: work out the maskable icon's transform again")
-for (const size of [192, 512]) await Bun.write(join(dir, "png", `icon-maskable-${size}.png`), await opaque(maskable, size, "#f2ead9"))
+// shape, keeping at least the circle 80% of its side across. The mark is drawn at 0.8 of icon-bleed.svg's
+// size about the middle, so the pages' corners sit just inside the circle (97% of its radius).
+const maskable = (await svg("icon-bleed.svg")).replace("translate(-123.904 -123.904) scale(1.242)", "translate(3.2768 3.2768) scale(0.9936)")
+if (!maskable.includes("scale(0.9936)")) throw new Error("icon-bleed.svg's mark moved: work out the maskable icon's transform again")
+for (const size of [192, 512]) await Bun.write(join(dir, "png", `icon-maskable-${size}.png`), await opaque(maskable, size, "#f6f1e7"))
 console.log("Regenerated png/, icon.icns, icon.ico and iOS's app icon.")

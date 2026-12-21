@@ -504,9 +504,9 @@ private fun Home() {
 private fun FirstRun(offerDefault: Boolean, open: () -> Unit, scan: () -> Unit, sample: () -> Unit, onSetUp: () -> Unit, onCloseOffer: () -> Unit) {
     val t = LocalTokens.current
     val context = LocalContext.current
-    // Only here, with nothing at all to list (the first start, every recent removed): the app's stroke over the words and
-    // the maker's wordmark at the foot, both the text's ink dimmed (the desktop's), never the theme colour. A short window
-    // (a phone on its side) has a smaller stroke and no wordmark, as the keyboard up has none: nothing crowds the buttons.
+    // Only here, with nothing at all to list (the first start, every recent removed): the app's mark over the words and
+    // the maker's name at the foot, both the text's ink dimmed (the desktop's), never the theme colour. A short window
+    // (a phone on its side) has a smaller mark and no name, as the keyboard up has none: nothing crowds the buttons.
     val dark = t.bgBase.luminance() < 0.5f
     val tall = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } >= 560.dp
     val maker = stringResource(R.string.maker)
@@ -514,8 +514,8 @@ private fun FirstRun(offerDefault: Boolean, open: () -> Unit, scan: () -> Unit, 
     Column(Modifier.fillMaxSize()) {
         EmptyBlock(Modifier.weight(1f)) {
             Icon(
-                painterResource(R.drawable.ic_brand_stroke), null,
-                Modifier.widthIn(max = if (tall) 240.dp else 160.dp).fillMaxWidth().aspectRatio(270f / 36f),
+                painterResource(R.drawable.ic_brand_mark), null,
+                Modifier.widthIn(max = if (tall) 128.dp else 72.dp).fillMaxWidth().aspectRatio(640f / 480f),
                 tint = t.text.copy(alpha = if (dark) 0.08f else 0.07f),
             )
             Spacer(Modifier.height(28.dp))
@@ -536,9 +536,9 @@ private fun FirstRun(offerDefault: Boolean, open: () -> Unit, scan: () -> Unit, 
                     .clip(MaterialTheme.shapes.small).clickable(role = Role.Button) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, makerUrl.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)) }
                     }
-                    .semantics { contentDescription = maker }.padding(horizontal = 8.dp, vertical = 10.dp),
+                    .padding(horizontal = 8.dp, vertical = 14.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_anomaly_wordmark), null, Modifier.size(64.dp, 28.dp), tint = t.text.copy(alpha = if (dark) 0.22f else 0.26f))
+                Text(maker, style = MaterialTheme.typography.labelLarge, color = t.textMuted)
             }
         }
         if (offerDefault) {
