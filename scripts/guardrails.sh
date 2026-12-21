@@ -2,7 +2,7 @@
 # Cheap checks to run before pushing (a second or two; nothing is built): the core crates stay
 # UI-free, the product's name lives in brand.rs, every UI string goes through en.ftl and the
 # locales know only its messages and placeables, one Rune pin and one Psychoscript pin, no build output or benchmarks
-# tracked, the former product name nowhere in the tree, the release notes well-formed. Exits non-zero on any failure. Clippy and cargo test run
+# tracked, the former product name nowhere in the tree, the release notes well-formed; warns when files of upstream's we leave out are back. Exits non-zero on any failure. Clippy and cargo test run
 # separately.
 #   scripts/guardrails.sh
 set -uo pipefail
@@ -279,5 +279,19 @@ test_sprawl=$(perl -e '
 unlicensed=$(cargo tree -q -p "$LOWER-desktop" -p "$LOWER-cli" -p "$LOWER-setup" -e normal --target all --prefix none -f '{p}	{l}' 2>&1 |
   awk -F '\t' 'NF && $2 == "" { sub(/ \(\*\)$/, "", $1); print $1 }' | sort -u)
 [ -z "$unlicensed" ] || fail "crates without a licence expression (THIRD-PARTY-NOTICES.txt needs one)" "$unlicensed"
+
+# 16. Only a warning: what we leave out of upstream's tree (scripts/left-out.txt) and a merge brought
+# back, and upstream's release notes, which the app would show as its own: any version past ours.
+back=$(grep -vE '^(#|$)' scripts/left-out.txt | tr '\n' '\0' | xargs -0 git ls-files --)
+back+=$(git ls-files 'docs/releases/*.md' | while IFS= read -r f; do
+  v=$(basename "$f" .md)
+  [ "$v" = "$version" ] || [ "$(printf '%s\n' "$v" "$version" | sort -V | tail -1)" = "$version" ] || printf '\n%s' "$f"
+done)
+back=$(printf '%s\n' "$back" | sed '/^$/d')
+if [ -n "$back" ]; then
+  printf 'WARN  %s of upstream'"'"'s files that we leave out are back (scripts/left-out.txt): look, then git rm them or drop their line\n' "$(printf '%s\n' "$back" | grep -c .)"
+  printf '%s\n' "$back" | head -20 | sed 's/^/      /'
+  [ "$(printf '%s\n' "$back" | grep -c .)" -le 20 ] || echo "      ..."
+fi
 
 [ "$fails" -eq 0 ] && echo "guardrails: ok" || { echo "guardrails: $fails failed"; exit 1; }

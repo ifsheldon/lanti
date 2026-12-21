@@ -1,0 +1,54 @@
+# What upstream has and this repository leaves out on purpose, one git pathspec a line.
+# A merge from upstream brings files back here: a new one comes in silently, one it changed stops
+# the merge as "deleted by us". scripts/guardrails.sh warns of any that are tracked; it deletes
+# nothing. Look at what came back first: usually it's `git rm` again, and if we want it after all,
+# its line goes from here.
+
+# The phone apps, their C interface, and what only they use.
+apps/ios
+apps/android
+apps/mobile-strings.sum
+apps/mobile-theme.sum
+crates/ffi
+crates/i18n/examples/mobile_strings.rs
+scripts/build-android-libs.sh
+scripts/build-ios-xcframework.sh
+scripts/ios-about.sh
+scripts/mobile-strings.sh
+scripts/mobile-sum.sh
+scripts/mobile-theme.sh
+scripts/sim-lock.sh
+.github/workflows/release-android.yml
+.github/workflows/release-ios.yml
+.github/release/android-plan.sh
+.github/release/play-promote.sh
+.github/release/ship-play.sh
+.github/release/sign-android-apk.sh
+.github/release/sign-android-bundle.sh
+
+# Upstream's own tests and machine.
+tear
+scripts/m4-run.sh
+
+# Moved or replaced here: docs/design/interaction.md, docs/plan.md.
+DESIGN.md
+docs/plans.md
+
+# Upstream's website; ours has folders for its pages, so any other page at the top is upstream's.
+:(glob,exclude)site/index.html
+:(glob)site/*.html
+:(glob)site/*.md
+:(glob)site/*.txt
+site/audio
+site/boot.js
+site/brand
+site/build.sh
+site/download.js
+site/js
+site/models
+site/og.png
+site/site.webmanifest
+
+# Upstream's marks.
+apps/desktop/assets/about/anomaly-wordmark.svg
+apps/desktop/assets/icon/AppIcon.icon/Assets/stroke-*.svg
