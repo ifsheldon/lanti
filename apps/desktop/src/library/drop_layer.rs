@@ -24,7 +24,7 @@ use crate::tokens;
 use reader_i18n::t;
 use rune::{Align, El, Tx, col, el, row, text};
 use rune_kit::Kit;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A column of the layer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -278,7 +278,9 @@ fn open_files(s: &mut App, files: &[PathBuf]) {
     s.drop_hover = false;
     s.library.drop_at = None;
     s.library.drag = None;
-    for f in files.iter().filter(|f| crate::files::is_pdf_file(f)) {
+    // As `files::is_pdf_file`, which the browser build doesn't have.
+    let is_pdf = |f: &Path| crate::files::has_pdf_extension(&f.to_string_lossy()) || matches!(crate::files::probe(f), crate::files::Probe::Pdf);
+    for f in files.iter().filter(|f| is_pdf(f)) {
         s.open_path(f.clone());
     }
 }

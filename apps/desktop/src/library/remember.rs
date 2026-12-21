@@ -29,7 +29,8 @@ use rune::Tx;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::time::{Duration, Instant};
+use rune::time::Instant;
+use std::time::Duration;
 
 /// Where reading is saved at most this often (and when the tab closes or the app quits).
 const EVERY: Duration = Duration::from_secs(1);
@@ -253,7 +254,7 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
             return;
         }
     };
-    let t0 = std::time::Instant::now();
+    let t0 = rune::time::Instant::now();
     let all = store.attachments().unwrap_or_else(|e| {
         tracing::warn!("couldn't read the app's state store: {e}");
         Vec::new()

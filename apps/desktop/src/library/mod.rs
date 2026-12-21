@@ -314,7 +314,7 @@ pub struct State {
     /// When the project being read was asked for: the project shown before stays in view until
     /// it lands or [`KEEP_SHOWN`] passes, then progress shows (DESIGN.md: keep the current view
     /// up to 150 ms while the next gets ready, never a flash of placeholders).
-    pub(crate) asked: Option<std::time::Instant>,
+    pub(crate) asked: Option<rune::time::Instant>,
     /// Bumped whenever the items change (a scan lands, items read again), for what's worked out
     /// from them once per change.
     data_rev: u64,
@@ -455,7 +455,7 @@ impl State {
     pub fn open(&mut self, path: PathBuf) {
         self.current = Some(path.clone());
         self.load = Load::Loading(path.clone());
-        self.asked = Some(std::time::Instant::now());
+        self.asked = Some(rune::time::Instant::now());
         self.pick = Pick::All;
         self.ranges.clear();
         self.field = None;

@@ -21,7 +21,8 @@ use lanti_library::scan::{Changed, Places};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use rune::time::Instant;
+use std::time::Duration;
 
 /// How long changes must stop before they're handled: a `git checkout` writes its files within a
 /// few milliseconds of each other, an editor's save is two or three events.
