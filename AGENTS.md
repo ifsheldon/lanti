@@ -85,7 +85,7 @@ appears only in these places:
    caches), and any file name that carries the name (the project marker file).
 2. The apps' `Cargo.toml`: the packages `lanti-desktop` (its library and binary too), `lanti-cli`
    (its binary, the command, is `lanti`) and `lanti-setup` (the Windows setup), and `lanti_desktop` in the desktop's `main.rs`.
-3. `README.md`: the title, and the command in its examples.
+3. `README.md` and its Chinese version `README.zh-CN.md`. They say the same: change both.
 4. `docs/lanti/`.
 
 Everything else of upstream's stays generic and technical: the other crates are `reader-*`, modules and

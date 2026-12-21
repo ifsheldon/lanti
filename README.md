@@ -1,25 +1,101 @@
 # Lanti
 
-A free, native PDF reader built in Rust on [Rune](https://github.com/anomalyco/rune): fast rendering, tabs, text selection and search, OCR for scans and images, page editing, markup, forms and signatures. Everything it does is also a command (`lanti`), for scripts and agents. No AI features.
+English · [简体中文](README.zh-CN.md)
+
+Lanti is a reference manager and PDF reader for macOS and Linux. Each project is a folder of yours, and each paper in it is a folder of plain files: the PDF, its BibTeX, your tags and your annotations. You can read them, search them, keep them in git beside your code, and let your own scripts and agents work on them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/lanti/images/library-dark.webp">
+  <img alt="The library: collections and tags on the left, the papers in a table, and the selected paper's details on the right" src="docs/lanti/images/library-light.webp">
+</picture>
+
+> **Status:** 0.1.0, the first version. There are no downloads yet; [build it from source](#build). It is used on macOS and Linux. The Windows build hasn't been tried.
+
+## What it does
+
+**The library**
+
+- Add a paper by dropping its PDF on the window, or by pasting a DOI, an arXiv id, an ISBN or a link. Its bibliographic data is looked up, and an arXiv paper's PDF is downloaded.
+- Import reference files: BibTeX, RIS, EndNote, CSL JSON, MARC and the other formats Zotero reads.
+- Sort papers into collections, which are ordinary subfolders, and tag them. Search by title, author, venue or tag; Chinese also matches by pinyin.
+- Copy a paper's citation key or BibTeX, or write the whole project's `.bib`.
+
+**Reading**
+
+- Highlights, underlines, notes and ink on a library paper are saved beside it in a text file. The PDF itself is never changed.
+- The reading shelf keeps the papers you are reading, the page you stopped at and what to read next.
+- Any other PDF opens in a full reader and editor: tabs, search, text recognition for scans, page editing, forms and signatures.
+
+**The command line**
+
+- `lanti` does what the app does, without a window and with JSON output.
+
+There are no AI features: nothing summarises, chats or calls a model. If you use an agent, it works on the same files and commands as you do.
+
+## A project on disk
+
+```
+my-research/
+  lanti.toml                      marks the project, and says where its papers are
+  refs/
+    transformers/                 a collection
+      vaswani2017attention/       a paper, named by its citation key
+        vaswani2017attention.pdf
+        ref.bib                   its BibTeX entry
+        metadata.toml             tags
+        lock.toml                 where the PDF came from, and its hash
+        annotation.jsonc          your annotations, one per line
+        assets/                   anything else: notes, slides, a talk
+```
+
+These files are the library. The app keeps its search data and your reading history outside the project, so neither shows up in a diff. When the PDFs aren't in git, `lanti lib fetch` downloads the ones that came from the web again and checks their hashes.
 
 ## Build
 
 Rust comes from `rust-toolchain.toml`; use rustup's `cargo`. On Linux, linking needs `libxkbcommon-dev` (and X11 needs `libxkbcommon-x11-0` at run time).
 
 ```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
 cargo build --release
-scripts/fetch-corpus.sh   # optional: test PDFs into corpus/
+target/release/lanti-desktop        # the app
+target/release/lanti --help         # the command line
 ```
 
-With [Nix](https://nixos.org) (flakes), `nix build` makes the app and the CLI, `nix build .#cli` the CLI alone, and `nix develop` opens a shell with the toolchain.
+On macOS, `scripts/bundle-macos.sh` makes an app bundle, `target/dist/Lanti.app`.
 
-## Run
+With [Nix](https://nixos.org) (flakes), `nix build` makes the app and the command line, `nix build .#cli` the command line alone, `nix run . -- file.pdf` runs the app, and `nix develop` opens a shell with the toolchain.
+
+## The command line
 
 ```sh
-target/release/lanti-desktop file.pdf other.pdf    # the app; READER_GPU=0 draws with CPU tiles
-target/release/lanti info file.pdf --json        # the CLI; lanti --help lists every command
-nix run . -- file.pdf                             # the app, built by Nix
+lanti lib init --gitignore                              # make this folder a project; leave PDFs out of git
+lanti lib add arXiv:1706.03762v7 --collection transformers
+lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib   # DOIs, PDFs, reference files
+lanti lib list
+lanti search @vaswani2017attention "scaled dot-product attention"
+lanti annotate @vaswani2017attention --page 2 --quote "the Transformer, a model architecture" --by reviewer
+lanti lib check                                         # report anything wrong in the project
+lanti lib bib -o references.bib
 ```
+
+`@key` names a paper wherever a command takes a PDF. Add `--json` for output to parse, and see `lanti --help` for every command, including those for PDFs outside a library.
+
+For an agent, [`docs/lanti/skills/lanti`](docs/lanti/skills/lanti/SKILL.md) is a skill that explains how to use the command line on a project.
+
+## What leaves your computer
+
+- **Recognising a PDF.** The text of its first 5 pages, its file name and its embedded metadata are sent to Zotero's recognition service. A PDF that carries arXiv's stamp is identified by the stamp and isn't sent. For PDFs dropped on the window you can turn this off, on the first screen or in Settings.
+- **Looking up a paper.** Its DOI, arXiv id or ISBN is sent to doi.org, arXiv or library catalogues, and its PDF is downloaded from the address it was found at.
+- **Text recognition.** Nothing: it runs on your computer. macOS has its own recogniser; on Linux, `crates/ocr/scripts/fetch-models.sh` downloads the models.
+
+There is no account and no telemetry, and a build from source doesn't check for updates.
+
+## Built on Darkline
+
+Lanti is built on top of [Darkline](https://github.com/anomalyco/darkline), a native PDF reader written in Rust; most of the reader is its work. The interface is drawn by [Rune](https://github.com/anomalyco/rune). Bibliographic lookup and the reference formats are ported from [Zotero](https://www.zotero.org)'s translators.
+
+The design documents are in [`docs/lanti`](docs/lanti), in Chinese, and [`AGENTS.md`](AGENTS.md) has the rules for working on the code.
 
 ## License
 

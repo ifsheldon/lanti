@@ -1,0 +1,102 @@
+# 兰亭 Lanti
+
+[English](README.md) · 简体中文
+
+兰亭是 macOS 和 Linux 上的文献管理和 PDF 阅读工具。一个项目就是你自己的一个文件夹，里面每篇论文也是一个文件夹，放的都是普通文件：PDF、BibTeX、标签和标注。你可以直接打开看，可以搜，可以和代码一起放进 git，也可以让自己的脚本和 agent 去处理。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/lanti/images/library-zh-dark.webp">
+  <img alt="文献库：左边是集合和标签，中间是论文列表，右边是选中论文的详细信息" src="docs/lanti/images/library-zh-light.webp">
+</picture>
+
+> **现状：** 0.1.0，第一个版本。还没有安装包，需要[自己编译](#编译)。macOS 和 Linux 上都在用，Windows 版还没有试过。
+
+## 能做什么
+
+**文献库**
+
+- 把 PDF 拖进窗口，或者粘贴 DOI、arXiv 号、ISBN、网址，就能添加一篇论文。书目信息自动查好，arXiv 的论文连 PDF 一起下载。
+- 导入文献文件：BibTeX、RIS、EndNote、CSL JSON、MARC，以及 Zotero 能读的其他格式。
+- 用集合整理论文，集合就是普通的子文件夹；也可以加标签。可以按标题、作者、刊物、标签搜索，中文还能用拼音搜。
+- 拷贝一篇论文的引用键或 BibTeX，或者导出整个项目的 `.bib`。
+
+**阅读**
+
+- 在论文上加的高亮、下划线、便签和手写，存在论文旁边的一个文本文件里，PDF 本身从不改动。
+- 阅读架上是正在读的论文、上次读到的页码，以及接下来要读的。
+- 其他 PDF 用完整的阅读器和编辑器打开：标签页、搜索、扫描件文字识别、页面编辑、表单和签名。
+
+**命令行**
+
+- 应用能做的，`lanti` 命令不开窗口也能做，还能输出 JSON。
+
+兰亭没有 AI 功能：不总结，不聊天，不调用模型。如果你用 agent，它用的是和你一样的文件和命令。
+
+## 项目文件夹里有什么
+
+```
+my-research/
+  lanti.toml                      项目的标记，写明论文放在哪里
+  refs/
+    transformers/                 一个集合
+      vaswani2017attention/       一篇论文，用引用键命名
+        vaswani2017attention.pdf
+        ref.bib                   它的 BibTeX 条目
+        metadata.toml             标签
+        lock.toml                 PDF 的来源和哈希
+        annotation.jsonc          你的标注，一条一行
+        assets/                   其他文件：笔记、幻灯片、报告视频
+```
+
+这些文件就是文献库本身。搜索数据和阅读记录放在项目外面，不会出现在 diff 里。如果没有把 PDF 放进 git，`lanti lib fetch` 会把当初从网上下载的那些重新下载回来，并核对哈希。
+
+## 编译
+
+Rust 的版本由 `rust-toolchain.toml` 指定，请用 rustup 的 `cargo`。Linux 上链接时需要 `libxkbcommon-dev`（X11 运行时还需要 `libxkbcommon-x11-0`）。
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+cargo build --release
+target/release/lanti-desktop        # 应用
+target/release/lanti --help         # 命令行
+```
+
+在 macOS 上，`scripts/bundle-macos.sh` 会打包出 `target/dist/Lanti.app`。
+
+用 [Nix](https://nixos.org)（flakes）的话，`nix build` 编译应用和命令行，`nix build .#cli` 只编译命令行，`nix run . -- file.pdf` 直接运行应用，`nix develop` 进入带工具链的 shell。
+
+## 命令行
+
+```sh
+lanti lib init --gitignore                              # 把当前文件夹变成项目，PDF 不进 git
+lanti lib add arXiv:1706.03762v7 --collection transformers
+lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib   # DOI、PDF、文献文件
+lanti lib list
+lanti search @vaswani2017attention "scaled dot-product attention"
+lanti annotate @vaswani2017attention --page 2 --quote "the Transformer, a model architecture" --by reviewer
+lanti lib check                                         # 检查项目有没有问题
+lanti lib bib -o references.bib
+```
+
+凡是需要 PDF 的命令，都可以用 `@引用键` 指一篇论文。加上 `--json` 输出便于程序读取的结果。全部命令见 `lanti --help`，包括处理文献库以外的 PDF 的命令。
+
+给 agent 用的说明在 [`docs/lanti/skills/lanti`](docs/lanti/skills/lanti/SKILL.md)，是一个 skill，讲怎么用命令行操作一个项目。
+
+## 哪些内容会离开你的电脑
+
+- **识别 PDF：** 前 5 页的文字、文件名和 PDF 自带的信息会发给 Zotero 的识别服务。带有 arXiv 戳的 PDF 直接按戳上的编号查，不会发送。拖进窗口的 PDF 可以不识别，在首次使用的画面或设置里关掉。
+- **查书目信息：** DOI、arXiv 号或 ISBN 会发给 doi.org、arXiv 或图书馆目录；PDF 从查到的地址下载。
+- **文字识别：** 什么都不发送，全部在本机进行。macOS 用系统自带的识别；Linux 上需要先用 `crates/ocr/scripts/fetch-models.sh` 下载模型。
+
+不需要账号，不收集使用数据。自己编译的版本也不检查更新。
+
+## 基于 Darkline
+
+兰亭建立在 [Darkline](https://github.com/anomalyco/darkline) 之上。Darkline 是用 Rust 写的原生 PDF 阅读器，兰亭的阅读器大部分是它的代码。界面用 [Rune](https://github.com/anomalyco/rune) 绘制。查书目信息和读取文献格式的代码移植自 [Zotero](https://www.zotero.org) 的 translator。
+
+设计文档在 [`docs/lanti`](docs/lanti)，改代码要守的规则在 [`AGENTS.md`](AGENTS.md)。
+
+## 许可证
+
+整个项目按 [GNU Affero 通用公共许可证第 3 版](LICENSE)（AGPL-3.0-only）发布。来自上游的代码仍可从上游按 [MIT](LICENSE-MIT) 或 [Apache 2.0](LICENSE-APACHE) 取得，两份许可证文本都保留在这里。[NOTICE](NOTICE) 写明了哪部分属于哪种。
