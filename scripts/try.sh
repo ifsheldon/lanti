@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# The page on the site where the reader can be tried, served at /try/ beside site/: the browser
+# build (scripts/web.sh) with one paper open and none of what only an app of its own needs (the
+# first visit's notice, installing, offline use, Google Drive, text recognition).
+#   scripts/try.sh                 # into target/try
+#   scripts/try.sh --out D
+#   scripts/try.sh --from B        # from a browser build already in B, which is left as it is
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+out=target/try from=
+while (($#)); do
+  case $1 in
+    --out) out=${2:?--out needs a directory}; shift 2 ;;
+    --from) from=${2:?--from needs a directory}; shift 2 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+if [[ -z $from ]]; then
+  from=target/web
+  bash scripts/web.sh --opt --out "$from"
+fi
+python3 - "$from" "$out" <<'PY'
+import pathlib, re, shutil, sys
+src, out = map(pathlib.Path, sys.argv[1:])
+web = pathlib.Path("apps/desktop/assets/web")
+if out.exists() and not (out / "try.js").exists():
+    sys.exit(f"{out} is there and isn't a page this script made")
+if out.exists():
+    shutil.rmtree(out)
+shutil.copytree(src, out, ignore=shutil.ignore_patterns(
+    "ocr", ".*", "*.d.ts", "*.br", "notice.js", "pwa.js", "sw.js", "drive.js", "manifest.webmanifest", "icon-*.png", "apple-touch-icon.png", "favicon.svg"))
+shutil.copy(web / "try.js", out)
+page = (out / "index.html").read_text(encoding="utf-8")
+def swap(pattern, to, n=1):
+    """Every change must find its place: a merge that moves one stops the build here."""
+    global page
+    page, found = re.subn(pattern, lambda _: to, page, flags=re.S)
+    if found != n:
+        sys.exit(f"index.html: {pattern!r} found {found} times, not {n}")
+swap(r'<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\n', "", 5)
+swap(r'<script type="module" src="./pwa.js"></script>\n', "")
+swap(r'<script src="./notice.js"></script>\n', "")
+swap(r'<div id="notice".*</div>\n(?=</html>)', (web / "try.html").read_text(encoding="utf-8"))
+swap(r'(?<=<meta charset="utf-8">\n)', '<script src="./try.js"></script>\n<link rel="icon" href="data:,">\n')
+swap(r'</style>\n(?=<div id="boot">)', (web / "try.css").read_text(encoding="utf-8") + "</style>\n")
+# The name as the site draws it, in place of the icon.
+name = lambda f: re.search(r'<a class="name"[^>]*>(<svg.*?</svg>)</a>', pathlib.Path(f).read_text(encoding="utf-8")).group(1)
+swap(r'<img src="data:[^>]*>', f'<div id="name"><span lang="zh">{name("site/zh/index.html")}</span><span lang="en">{name("site/index.html")}</span></div>')
+swap(r'(?<=<div id="note" aria-hidden="true">Loading</div>\n)', '      <div id="opening"></div>\n')
+(out / "index.html").write_text(page, encoding="utf-8")
+print(f"{out}: {sum(f.stat().st_size for f in out.rglob('*') if f.is_file()):,} bytes")
+PY

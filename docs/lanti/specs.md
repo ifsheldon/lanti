@@ -964,6 +964,9 @@ Linux（glibc）下应用和命令行启动时把 malloc 的 mmap 阈值固定�
 - 从仓库根目录运行 `bash site/build.sh`。Rune 在构建时生成静态页面，沿用现有的 `site/dist/darkline/` 产物目录。默认站点地址取自 `brand.rs`，可用 `SITE_URL` 指定完整的部署地址，包括子路径。本地预览可运行 `uv run --no-project python -m http.server 8666 --bind 127.0.0.1 --directory site/dist/darkline`。
 - 首页图表比较相同的 500 条模拟书目，按热启动毫秒、搜索毫秒、内存 MiB 的顺序，每组先 Lanti 后 Zotero。构建时用 `SITE_COMPARISON` 传入六个英文逗号分隔的正整数。每组从零起画，共用一把标尺。没有数据时保留测试方法入口，不画图。
 - 用 Rune 的动效曲线移动已有的行。开启系统的减少动态效果后，演示直接切换到结果。
+- 导航里的“在线试用”打开 `/try/`：浏览器里的阅读器，直接打开一篇 Attention Is All You Need，可以翻页、划线、写备注。没有文献库（浏览器里没有放它的文件夹），也没有更新、文字识别和 Google Drive。
+- 试用的论文每次从 arXiv 取，不放在官网上：它的许可只允许 arXiv 分发。取不到时，请访客拖一篇自己的 PDF。
+- 首页不加载试用的程序，点进去才下载。`scripts/try.sh` 生成这一页，和 `site/` 一起部署，`.wasm` 和 `app.data` 要开压缩。
 
 ## 14. 不做的事
 
