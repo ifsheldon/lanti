@@ -8,7 +8,9 @@
 #   2. the system's tools, SHA256SUMS changed after it was signed: refuses;
 #   3. no openssl but ssh-keygen (as on a stock Mac): verifies with ssh-keygen, refuses a changed one;
 #   4. no tool that can check a signature: refuses, unless READER_ALLOW_UNVERIFIED=1 or
-#      --allow-unverified.
+#      --allow-unverified;
+#   5. macOS: the command is a link into the app, a file of the person's own there is left alone,
+#      and uninstalling takes away what was installed.
 # Nothing outside a temporary directory is touched.
 #   scripts/install-check.sh
 set -eu
@@ -26,16 +28,18 @@ PATH="$signing_path" openssl pkeyutl -help 2>&1 | grep -q -- -rawin || { echo "i
 case "$(uname -s)" in Darwin) os=darwin ;; *) os=linux ;; esac
 case "$(uname -m)" in x86_64 | amd64) arch=x64 ;; *) arch=arm64 ;; esac
 
-# The release: this platform's tarball (a stand-in CLI), the macOS app, SHA256SUMS and its signature.
+# The release: this platform's tarball or the macOS app (with a stand-in CLI), SHA256SUMS and its signature.
 rel=$T/rel
 mkdir -p "$rel" "$T/stage"
 printf '#!/bin/sh\necho "%s 0.0.1"\n' "$CLI" > "$T/stage/$CLI"
 chmod 755 "$T/stage/$CLI"
-tar -czf "$rel/$CLI-0.0.1-$os-$arch.tar.gz" -C "$T/stage" "$CLI"
 if [ "$os" = darwin ]; then
-  mkdir -p "$T/app/$NAME.app/Contents"
+  mkdir -p "$T/app/$NAME.app/Contents/Helpers"
+  cp "$T/stage/$CLI" "$T/app/$NAME.app/Contents/Helpers/"
   /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $ID" "$T/app/$NAME.app/Contents/Info.plist" >/dev/null
-  /usr/bin/ditto -c -k --keepParent "$T/app/$NAME.app" "$rel/$NAME-0.0.1-macos-universal.zip"
+  /usr/bin/ditto -c -k --keepParent "$T/app/$NAME.app" "$rel/$NAME-0.0.1-macos-arm64.zip"
+else
+  tar -czf "$rel/$CLI-0.0.1-$os-$arch.tar.gz" -C "$T/stage" "$CLI"
 fi
 # The release scripts, with the throwaway key's public half in place of the real one.
 tree=$T/tree
@@ -96,5 +100,16 @@ check "READER_ALLOW_UNVERIFIED=1 installs it, saying it wasn't verified" '[ $rc 
 n=$((n + 1))
 env -i HOME="$T/home$n" PATH="$T/nocheck" READER_RELEASE_URL="file://$rel" READER_INSTALL="$T/i$n/bin" READER_APPLICATIONS="$T/i$n/Applications" XDG_DATA_HOME="$T/i$n/share" sh "$T/install.sh" --allow-unverified > "$T/out" 2>&1 && rc=0 || rc=$?
 check "--allow-unverified does the same" '[ $rc = 0 ] && grep -qi "not verified" "$T/out"'
+
+if [ "$os" = darwin ]; then
+  run "$STOCK" "$rel" && rc=0 || rc=$?
+  check "macOS: the command is a link into the app" '[ $rc = 0 ] && [ "$(readlink "$T/i$n/bin/$CLI")" = "$T/i$n/Applications/$NAME.app/Contents/Helpers/$CLI" ] && [ "$("$T/i$n/bin/$CLI")" = "$CLI 0.0.1" ]'
+  env -i HOME="$T/home$n" PATH="$STOCK" READER_INSTALL="$T/i$n/bin" READER_APPLICATIONS="$T/i$n/Applications" sh "$T/install.sh" uninstall > "$T/out" 2>&1 && rc=0 || rc=$?
+  check "macOS: uninstalling removes the app and the link" '[ $rc = 0 ] && [ ! -L "$T/i$n/bin/$CLI" ] && [ ! -e "$T/i$n/Applications/$NAME.app" ]'
+  mkdir -p "$T/i$((n + 1))/bin"
+  echo mine > "$T/i$((n + 1))/bin/$CLI"
+  run "$STOCK" "$rel" && rc=0 || rc=$?
+  check "macOS: a file of the person's own is left alone" '[ $rc = 0 ] && [ "$(cat "$T/i$n/bin/$CLI")" = mine ] && [ -d "$T/i$n/Applications/$NAME.app" ]'
+fi
 
 [ "$fails" = 0 ] && echo "install-check: all passed ($os-$arch)" || { echo "install-check: $fails failed ($os-$arch)"; exit 1; }
