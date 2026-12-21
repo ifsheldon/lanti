@@ -1,66 +1,37 @@
 #!/usr/bin/env bash
-# publish-github-release.sh <dist>: publishes the release files in <dist> as the GitHub release
-# RELEASE_TAG at RELEASE_COMMIT, byte for byte (Deadbolt's and Hex's publish-github-release.sh):
-# a draft first, every file uploaded and downloaded again to compare, then published, so an
-# install never sees half a release. Dev builds are prereleases, never Latest; stable releases
-# are Latest, with RELEASE_NOTES (a file) or GitHub's generated notes. A rerun resumes. GitHub
-# makes the tag when the draft is published; a pushed tag must name RELEASE_COMMIT.
+# publish-github-release.sh <dist>: puts the release files in <dist> on GitHub as the draft release
+# v<RELEASE_VERSION> at RELEASE_COMMIT: every file uploaded, and downloaded again to compare. The
+# owner looks at it and publishes it, as the latest release and never as a pre-release: the apps
+# read only the one marked Latest. GitHub makes the tag then. A rerun starts the draft again.
 #
-# Environment: RELEASE_VERSION, RELEASE_CHANNEL, RELEASE_TAG, RELEASE_COMMIT, RELEASE_NOTES,
-# GITHUB_REPOSITORY, GH_TOKEN.
+# Environment: RELEASE_VERSION, RELEASE_COMMIT, GITHUB_REPOSITORY, GH_TOKEN.
 . "$(dirname "$0")/lib.sh"
 
+here=$(cd "$(dirname "$0")" && pwd)
 dist=$(posix "$1")
 repo=$GITHUB_REPOSITORY
-version=$RELEASE_VERSION
-tag=$RELEASE_TAG
-commit=$RELEASE_COMMIT
-[ "$tag" = "v$version" ] || die "The release tag is $tag, not v$version."
-case "$RELEASE_CHANNEL" in
-  stable) [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Stable releases are X.Y.Z, not $version." ;;
-  dev) [[ "$version" =~ ^0\.0\.0-dev-[0-9]+(\.[0-9]+)?$ ]] || die "Dev builds are 0.0.0-dev-<run>, not $version." ;;
-  *) die "Unknown release channel $RELEASE_CHANNEL." ;;
-esac
+v=$RELEASE_VERSION
+tag="v$v"
 temporary=$(mktemp -d)
-trap 'rm -rf "$temporary"' EXIT
+trap 'rm -rf "${temporary:?}"' EXIT
 
-# A missing tag is 200 with [] from matching-refs, so any failure stops here instead of reading as "no tag".
-refs=$(gh api "repos/$repo/git/matching-refs/tags/$tag" --jq "[.[] | select(.ref == \"refs/tags/$tag\")] | length") ||
-  die "Could not look up $tag."
-tagged=""
-if [ "$refs" != 0 ]; then
-  tagged=$(gh api "repos/$repo/commits/$tag" --jq .sha) || die "Could not read the commit $tag names."
+# The notes without their "# " title (the release has one), then how to install.
+{
+  sed 1d "$release_root/docs/releases/${v%%-*}.md"
+  echo
+  sed -e "s|@NAME@|$NAME|g" -e "s|@CLI@|$CLI|g" -e "s|@REPO@|$repo|g" -e "s|@VERSION@|$v|g" "$here/notes.md"
+} > "$temporary/notes.md"
+
+if gh release view "$tag" -R "$repo" --json isDraft > "$temporary/release.json" 2> /dev/null; then
+  [ "$(jq -r .isDraft "$temporary/release.json")" = true ] || die "$tag is published already."
+  gh release delete "$tag" -R "$repo" --yes
 fi
-[ -z "$tagged" ] || [ "$tagged" = "$commit" ] || die "Tag $tag names $tagged, not $commit."
-if ! gh release view "$tag" -R "$repo" --json isDraft > "$temporary/release.json" 2> /dev/null; then
-  args=(--draft --target "$commit" --title "$NAME $version")
-  if [ "$RELEASE_CHANNEL" = dev ]; then
-    args+=(--prerelease --notes "Dev build of $commit.")
-  elif [ -n "${RELEASE_NOTES:-}" ]; then
-    args+=(--notes-file "$RELEASE_NOTES")
-  else
-    args+=(--generate-notes)
-  fi
-  gh release create "$tag" -R "$repo" "${args[@]}"
-fi
-gh release view "$tag" -R "$repo" --json assets,isDraft > "$temporary/release.json"
-# SHA256SUMS last: installs read it first.
-assets=$(cd "$dist" && find . -maxdepth 1 -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort; echo SHA256SUMS)
-mkdir -p "$temporary/mirror"
-for name in $assets; do
-  if ! jq -e --arg name "$name" '.assets | any(.name == $name)' "$temporary/release.json" > /dev/null; then
-    gh release upload "$tag" "$dist/$name" -R "$repo"
-  fi
-  gh release download "$tag" -R "$repo" --pattern "$name" --dir "$temporary/mirror" --clobber
-  cmp -s "$dist/$name" "$temporary/mirror/$name" || die "GitHub's $name differs from the release bytes."
-  rm -f "$temporary/mirror/$name"
-done
-if [ "$(jq -r .isDraft "$temporary/release.json")" = true ]; then
-  if [ "$RELEASE_CHANNEL" = stable ]; then
-    gh release edit "$tag" -R "$repo" --draft=false --latest
-  else
-    gh release edit "$tag" -R "$repo" --draft=false --prerelease --latest=false
-  fi
-fi
-[ "$(gh api "repos/$repo/commits/$tag" --jq .sha)" = "$commit" ] || die "Tag $tag does not name $commit."
-echo "https://github.com/$repo/releases/tag/$tag" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+gh release create "$tag" -R "$repo" --draft --target "$RELEASE_COMMIT" --title "$NAME $v" --notes-file "$temporary/notes.md" "$dist"/*
+mkdir "$temporary/mirror"
+gh release download "$tag" -R "$repo" --dir "$temporary/mirror"
+diff -r "$dist" "$temporary/mirror" || die "GitHub's files differ from the release's."
+url=$(gh release view "$tag" -R "$repo" --json url --jq .url)
+{
+  echo "The draft is ready: $url"
+  echo "Look at it, then publish it with “Set as the latest release” on and “Set as a pre-release” off."
+} | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"

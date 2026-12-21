@@ -2,10 +2,10 @@
 # Shared helpers for the release scripts. Sourced, never executed (Hex's and Deadbolt's).
 #
 # .github/release/ and .github/workflows/release.yml are the security boundary for releases
-# (protect .github/ with CODEOWNERS and a ruleset; the release environment only for dev, main and
-# v* tags). Jobs that hold a secret check out only this directory (and the files
-# that name the product, read as data), and run only these scripts, on verified artifacts that
-# they treat as data: they never build or run repository code or the artifacts.
+# (the release environment is only for lanti). The job that holds the key checks out only this
+# directory (and the files that name the product, read as data), and runs only these scripts, on
+# verified artifacts that they treat as data: it never builds or runs repository code or the
+# artifacts.
 
 set -euo pipefail
 

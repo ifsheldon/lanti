@@ -4,6 +4,5 @@ components = ["clippy", "rustfmt"]
 # Every target a release or a check builds; each machine's own is added by rustup.
 targets = [
     "aarch64-apple-darwin",
-    "x86_64-apple-darwin",
     "x86_64-pc-windows-msvc",
 ]

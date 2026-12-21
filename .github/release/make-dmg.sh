@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # make-dmg.sh <app> <dmg>: the installer disk image, <Name>.app beside an Applications link in the
 # window apps/desktop/assets/dmg draws (its background.tiff and DS_Store, made by render.sh), with
-# the app's icon as the volume's. scripts/release-macos.sh makes the build's DMG with it, and
-# sign-macos.sh remakes it around the signed app. As in Hex's sign-macos.sh, the window's files
-# are data, copied in for Finder to read, and the app is copied, never run.
+# the app's icon as the volume's, for scripts/release-macos.sh. The window's files are data, copied
+# in for Finder to read, and the app is copied, never run.
 . "$(dirname "$0")/lib.sh"
 
 app=$1

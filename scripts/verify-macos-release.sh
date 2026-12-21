@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
-# Checks a macOS release (scripts/release-macos.sh's output, or .github/release/sign-macos.sh's)
-# the way a Mac would, and runs it briefly, as Deadbolt's verify-macos-release.sh does (without
-# its Touch ID helper and daemon). The Release workflow runs it on the build and, without
-# secrets, on the signed files.
+# Checks a macOS release (scripts/release-macos.sh's output) the way a Mac would, and runs it
+# briefly. The Release workflow runs it on the build.
 #
 #   scripts/verify-macos-release.sh <dir> <version>
 #
 # - The DMG opens in its styled window (background, layout, volume icon) beside an Applications
 #   link.
-# - DMG and zip hold the same <Name>.app: the bundle identifier and version, arm64 and x86_64, an
-#   intact signature (codesign --verify --deep --strict), and nothing but the app's own code. Signed with a Developer ID, the app
-#   and DMG must also be notarized and stapled and pass Gatekeeper; ad hoc, they can't.
+# - DMG and zip hold the same <Name>.app: the bundle identifier and version, Apple silicon, an
+#   intact signature (codesign --verify --deep --strict), and no code but the app's and the CLI's,
+#   which reports the version. Signed with a Developer ID, the app and DMG must also be notarized
+#   and stapled and pass Gatekeeper; ad hoc, they can't.
 # - The app starts: a headless snapshot of its window (Rune's --snap).
-# - The CLI tarballs hold only the CLI, thin for their architecture, which reports the version.
+# - The CLI's tarball holds that CLI and the licence texts.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$ROOT/scripts/brand.sh"
@@ -24,8 +23,8 @@ die() {
 [ $# -eq 2 ] || die "Usage: $0 <dir> <version>"
 dir=$1
 v=$2
-dmg="$dir/$NAME-$v-macos-universal.dmg"
-zip="$dir/$NAME-$v-macos-universal.zip"
+dmg="$dir/$NAME-$v-macos-arm64.dmg"
+zip="$dir/$NAME-$v-macos-arm64.zip"
 check=$(mktemp -d)
 trap 'hdiutil detach -quiet "$check/dmg" 2>/dev/null || true; rm -rf "$check"' EXIT
 
@@ -39,8 +38,14 @@ check_app() {
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "$v" ] || die "$app is not version $v."
   [ -s "$app/Contents/Resources/Assets.car" ] || die "$app has no Assets.car."
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$plist")" = "AppIcon" ] || die "$app has the wrong CFBundleIconName."
-  [ "$(lipo -archs "$app/Contents/MacOS/$NAME" | tr ' ' '\n' | LC_ALL=C sort | tr '\n' ' ')" = "arm64 x86_64 " ] ||
-    die "$app is not universal (arm64 and x86_64)."
+  local found
+  found=$(cd "$app" && find . -type f -exec sh -c 'file -b "$1" | grep -q Mach-O && printf "%s\n" "${1#./}"' _ {} \; | LC_ALL=C sort | tr '\n' ' ')
+  [ "$found" = "Contents/Helpers/$CLI Contents/MacOS/$NAME " ] || die "Unexpected code in $app: $found"
+  for code in "Contents/MacOS/$NAME" "Contents/Helpers/$CLI"; do
+    [ "$(lipo -archs "$app/$code")" = arm64 ] || die "$app/$code is not for Apple silicon alone."
+  done
+  "$app/Contents/Helpers/$CLI" --version | grep -qxF "$CLI $v" || die "$app's $CLI is not version $v."
+  [ -s "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt" ] || die "$app has no licence texts."
   codesign --verify --deep --strict --verbose=2 "$app"
   if developer_id "$app"; then
     xcrun stapler validate "$app"
@@ -70,17 +75,11 @@ diff -qr "$check/dmg/$NAME.app" "$check/zip/$NAME.app"
   die "$NAME.app did not start (--snap)."
 [ "$(head -c 8 "$check/snap.png" | xxd -p)" = 89504e470d0a1a0a ] || die "$NAME.app's snapshot is not a PNG."
 
-native=$(uname -m)
-for pair in darwin-arm64=arm64 darwin-x64=x86_64; do
-  platform=${pair%%=*} arch=${pair#*=}
-  cli="$check/cli/$platform"
-  mkdir -p "$cli"
-  tar -xzf "$dir/$CLI-$v-$platform.tar.gz" -C "$cli"
-  [ "$(cd "$cli" && echo *)" = "$CLI" ] || die "$platform's tarball must hold exactly $CLI."
-  [ "$(lipo -archs "$cli/$CLI")" = "$arch" ] || die "$platform/$CLI is not a thin $arch Mach-O."
-  codesign --verify --strict "$cli/$CLI"
-  if [ "$arch" = "$native" ]; then
-    "$cli/$CLI" --version | grep -qxF "$CLI $v" || die "$platform/$CLI is not version $v."
-  fi
+mkdir "$check/cli"
+tar -xzf "$dir/$CLI-$v-darwin-arm64.tar.gz" -C "$check/cli"
+for file in "$CLI" LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt; do
+  [ -s "$check/cli/$file" ] || die "The CLI's tarball has no $file."
 done
+[ "$(find "$check/cli" -type f | wc -l | tr -d ' ')" = 6 ] || die "The CLI's tarball holds more than $CLI and the licence texts."
+cmp "$check/cli/$CLI" "$check/zip/$NAME.app/Contents/Helpers/$CLI" || die "The CLI's tarball and the app hold different ones."
 echo "Verified $NAME $v for macOS."

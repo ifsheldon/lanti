@@ -12,19 +12,28 @@
 
 ## 2. 构建和发布的流程
 
-- [ ] CI 在 `lanti` 上跑 guardrails、clippy 和测试，用 GitHub 给公开仓库的免费机器。
-- [ ] 发布手动触发，在 `lanti` 上跑：构建、校验、签名、生成清单，先存成草稿，所有者看过再公开。公开时标为 Latest，不标 Pre-release。上游的 `release.yml` 用的是它的付费机器、AWS 密钥和发布服务，换成我们自己的，能用的脚本留下。
-- [ ] macOS 只构建 `aarch64-apple-darwin`，文件名里的 `universal` 改掉，`rust-toolchain.toml` 去掉 `x86_64-apple-darwin`。
-- [ ] Linux 和 Windows 出 x64 和 arm64。
-- [ ] `install.sh` 和 `install.ps1` 从 GitHub 下载。
-- [ ] 补齐许可证文本，缺的几处见[计划](../plan.md)第 4 节。
-- [ ] 私钥由所有者存进 GitHub 的 `release` 环境，名字是 `RELEASE_SIGNING_KEY`。
-- [ ] 每次发布的序号要比以前的都大：构建时传 `READER_RELEASE_SEQUENCE`，生成清单时传同一个数 `RELEASE_SEQUENCE`。
-- [ ] 上游剩下的工作流删掉，加进 `scripts/left-out.txt`。OCR 模型的发布流程一起删，模型仍从上游下载。
+写好了，还没有在 GitHub 上跑过。
+
+**CI**（`.github/workflows/ci.yml`）：推到 `lanti` 和向它提 PR 时跑 guardrails、安装脚本的检查、三个系统上的 clippy，以及 Linux 上的测试。用 GitHub 给公开仓库的免费机器。
+
+**发布**（`.github/workflows/release.yml`）：在 Actions 页手动触发。
+
+- 不勾 `draft`：只构建和校验，不用密钥，不发布任何东西。改了打包脚本后用它试。
+- 勾上 `draft`：构建之后签名、生成清单，在 Releases 里留一份草稿。只能从 `lanti` 触发。
+- 所有者看过草稿再公开：勾“Set as the latest release”，不勾“Set as a pre-release”。标签在公开时由 GitHub 建。
+- 版本号取自两个应用的 `Cargo.toml`，要升版本就先提交。这个版本已经发布过时，流程一开始就停下。
+- 序号就是这个工作流的运行次数，只增不减。工作流的文件不要改名，改名后运行次数会从 1 重新数。
+
+在本机试过的：macOS 的构建和校验；用占位文件、临时密钥和假的 `gh` 走一遍签名、清单和草稿；安装脚本的检查。Linux 和 Windows 的构建要到 GitHub 上才能试。
+
+发布前所有者要在 GitHub 上做的：
+
+- [ ] 建一个 `release` 环境，只允许 `lanti` 分支使用。
+- [ ] 把私钥存进这个环境，名字是 `RELEASE_SIGNING_KEY`。
 
 ## 3. 签名
 
-- **macOS：** alpha 版不公证。用户第一次打开要去系统设置里手动放行。应用自己下载的更新不会再被拦，但每次更新后，系统可能会重新问能不能访问“文稿”文件夹。所有者以后办 Apple 开发者账号（付费），再做 Developer ID 签名和公证。
+- **macOS：** alpha 版不公证。用户第一次打开要去系统设置里手动放行。应用自己下载的更新不会再被拦，但每次更新后，系统可能会重新问能不能访问“文稿”文件夹。所有者以后办 Apple 开发者账号（付费），再做 Developer ID 签名和公证，从上游的 `sign-macos.sh` 和 `macos-credentials.sh`（在 `darkline` 分支）改起。应用里有两处代码要签：应用自己和 `Contents/Helpers` 里的命令行。
 - **Windows：** 第一版不签。发布后向 [SignPath](https://signpath.org/terms) 申请给开源项目的免费签名，要先确认带着的 `dxcompiler.dll` 符合它的条件。
 
 ## 4. 发布之前

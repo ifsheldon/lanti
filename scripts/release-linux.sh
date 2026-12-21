@@ -5,7 +5,7 @@
 #   <cli>-<v>-linux-<arch>-musl.tar.gz   <cli> alone, static: Alpine, containers, older glibc
 #   <cli>-<v>-linux-<arch>.deb, .rpm     /usr/bin/<cli> and <lower>-desktop, desktop entry, icon
 #   <cli>-<v>-linux-<arch>.AppImage      the app in one file
-#   install.sh, SHA256SUMS               the install script and the checksums it checks
+#   SHA256SUMS                           their checksums
 # The glibc build runs in manylinux_2_34 (AlmaLinux 9, glibc 2.34), so it runs on any
 # distribution with glibc 2.34 or newer (rune-host calls glibc's gettid, added in glibc 2.30;
 # manylinux_2_34 is the lowest maintained manylinux baseline with it), and the static one with
@@ -43,7 +43,7 @@ musl=$(uname -m)-unknown-linux-musl
 for command in docker rustup readelf objdump strings; do
   command -v "$command" >/dev/null 2>&1 || { echo "Linux release builds need $command." >&2; exit 1; }
 done
-rm -f "$out/$CLI-$v-linux-$label".* "$out/$CLI-$v-linux-$label-musl.tar.gz" "$out/install.sh" "$out/SHA256SUMS"
+rm -f "$out/$CLI-$v-linux-$label".* "$out/$CLI-$v-linux-$label-musl.tar.gz" "$out/SHA256SUMS"
 
 # The pinned toolchain (rust-toolchain.toml) and its musl target, mounted into the builders.
 rustup target add "$musl" >&2
@@ -131,6 +131,5 @@ scripts/package-cli.sh "$v" "linux-$label-musl" "$static" "$out" >/dev/null
 for what in deb rpm appimage; do
   BIN_DIR=$gnu OUT=$out scripts/package-linux.sh "$what" >/dev/null
 done
-bash .github/release/render-install.sh "$out/install.sh"
 sha256_sums "$out"
 ls -l "$out" >&2

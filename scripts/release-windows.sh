@@ -5,7 +5,8 @@
 #   <cli>-setup-<v>-windows-<x64|arm64>.exe    the per-user setup (apps/setup), the app and CLI inside it
 #   <cli>-<v>-windows-<x64|arm64>-portable.exe the same app alone, to run anywhere (src/portable.rs)
 #   <cli>-<v>-windows-<x64|arm64>.exe          the CLI alone, for scripts and agents
-#   install.sh, install.ps1, SHA256SUMS       the install scripts (macOS and Linux; Windows) and the checksums
+#   <cli>-<v>-windows-licenses.txt             (x64) the licence texts, which the two single files can't carry
+#   SHA256SUMS                                their checksums
 # Unsigned: Hex Authenticode-signs its executables and installers through Azure Artifact
 # Signing, which this release has no account for yet. READER_VERSION stamps
 # a release version first (scripts/set-crate-version.sh; CI does, and never commits it).
@@ -34,7 +35,7 @@ triple="$arch-pc-windows-msvc"
 cli="$out/$CLI-$v-windows-$label.exe"
 setup="$out/$CLI-setup-$v-windows-$label.exe"
 portable="$out/$CLI-$v-windows-$label-portable.exe"
-rm -f "$cli" "$setup" "$portable" "$out/install.sh" "$out/install.ps1" "$out/SHA256SUMS"
+rm -f "$cli" "$setup" "$portable" "$out/SHA256SUMS"
 
 rustup target add "$triple" >&2
 # The app carries DXC (src/portable.rs), which DX12 compiles its shaders with (FXC otherwise,
@@ -76,6 +77,15 @@ cp "$stage/$CLI.exe" "$payload/bin/"
 # THIRD-PARTY-NOTICES.txt (the setup's own crates included). Git Bash's Python is often "python".
 command -v "${PYTHON:-python3}" >/dev/null 2>&1 || PYTHON=python
 licences "$payload" "$triple" "$APP" "$LOWER-cli" "$LOWER-setup"
+# The portable app and the CLI are single files: their texts are beside them in the release. Both
+# architectures link the same crates.
+if [ "$label" = x64 ]; then
+  for f in LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt; do
+    printf '===== %s =====\n\n' "$f"
+    cat "$payload/$f"
+    echo
+  done > "$out/$CLI-$v-windows-licenses.txt"
+fi
 READER_SETUP_PAYLOAD=$(cygpath -w "$payload") cargo build --locked --profile "$PROFILE" -p "$LOWER-setup" --target "$triple"
 cp "$bin/$LOWER-setup.exe" "$setup"
 # Installed and uninstalled as a user would, where it can run: a runner's profile, or when asked.
@@ -84,7 +94,5 @@ if { [ "${CI:-}" = true ] || [ "${READER_VERIFY_INSTALL:-}" = 1 ]; } && { [ "$(u
     -Setup "$(cygpath -w "$setup")" -Version "$v" -Name "$NAME" -Id "$ID" -CliName "$CLI" >&2
 fi
 
-bash .github/release/render-install.sh "$out/install.sh"
-bash .github/release/render-install.sh "$out/install.ps1"
 sha256_sums "$out"
 ls -l "$out" >&2
