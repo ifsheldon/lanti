@@ -105,17 +105,20 @@ section.part { padding: 140px 0; }
 .col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; font-size: 15px; color: var(--muted); }
 .col b { font-size: 22px; line-height: 1.5; font-weight: 600; color: var(--strong); font-variant-numeric: tabular-nums; }
 /* The tallest column takes what the two labels leave; the others are their true share of it. */
-.col i { display: block; height: calc((380px - 70px) * var(--share)); border-radius: 4px 4px 0 0; background: var(--bar); }
+.col div { height: calc((380px - 70px) * var(--share)); overflow: hidden; }
+.col i { display: block; height: 100%; border-radius: 4px 4px 0 0; background: var(--bar); }
 .col.us i { background: var(--accent); }
 .col.us { color: var(--strong); font-weight: 600; }
 .col span { height: 34px; padding-top: 8px; border-top: 1px solid var(--line-strong); margin-inline: -5px; line-height: 1.5; }
-/* Every column rises at the same pace, so the small ones are done while Zotero's are still going;
-   each number comes when its column is there. */
-.chart.wait .col i { height: 0; }
+/* Each column slides up from behind its base line, the taller the longer: Lanti's are there while
+   Zotero's are still on the way, and each number comes when its column is there. Only transform and
+   opacity change, so nothing is laid out again on the way. */
+.chart.wait .col i { transform: translateY(100%); }
 .chart.wait .col b { opacity: 0; }
-.chart.play .col i { animation: rise calc(1.3s * var(--share)) cubic-bezier(.35, .35, .5, 1) both; }
-.chart.play .col b { animation: appear .2s calc(1.3s * var(--share)) ease-out both; }
-@keyframes rise { from { height: 0; } }
+.chart.play .col { --rise: calc(.3s + 1.1s * var(--share)); }
+.chart.play .col i { animation: rise var(--rise) cubic-bezier(.25, .6, .35, 1) both; }
+.chart.play .col b { animation: appear .25s calc(var(--rise) - .1s) ease-out both; }
+@keyframes rise { from { transform: translateY(100%); } }
 @keyframes appear { from { opacity: 0; } }
 
 /* 3. */
@@ -215,7 +218,7 @@ section.part { padding: 140px 0; }
   .agent .stack picture img { position: absolute; max-width: none; width: 142%; height: auto; inset: auto auto 0 -20%; }
   .chart { gap: 18px; }
   .cols { height: 300px; gap: 4px; }
-  .col i { height: calc((300px - 64px) * var(--share)); }
+  .col div { height: calc((300px - 64px) * var(--share)); }
   .col { font-size: 13px; }
   .col b { font-size: 18px; }
   .chart dt { font-size: 17px; margin-top: 10px; }
