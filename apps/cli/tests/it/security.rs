@@ -200,6 +200,7 @@ fn mcp_never_reads_its_own_transport_as_a_file() {
 /// A FIFO inside the allowed root must not occupy one of MCP's bounded workers.
 #[cfg(unix)]
 #[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
 fn plugin_file_inputs_reject_special_files() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tmp("sec-plugin-fifo");
