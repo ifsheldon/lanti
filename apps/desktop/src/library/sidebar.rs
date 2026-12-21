@@ -18,15 +18,13 @@ fn switcher(st: &State, k: &Kit) -> El {
     let c = &k.c;
     // The marker's name once the project is read; till then the registry's, else the folder's.
     let name = match &st.data {
+        // The browser's one has no name of its own; the words may come in after it's made.
+        Some(_) if !super::ON_DISK => t::library_tab().to_string(),
         Some(d) => d.lib.project.display_name(),
         None => st.current.as_ref().map_or_default(|p| super::project_name(&lanti_library::registry::KnownProject { name: st.projects.iter().find(|k| &k.path == p).and_then(|k| k.name.clone()), path: p.clone() })),
     };
     let r = row()
         .key("library-projects")
-        .role("button")
-        .label(t::library_switch_project())
-        .description(name.clone())
-        .focusable(true)
         .w_full()
         .h(28.0)
         .px(8.0)
@@ -34,10 +32,13 @@ fn switcher(st: &State, k: &Kit) -> El {
         .center_y()
         .radius(k.radius.md)
         .child(icon(&ic::ARCHIVE, 16.0).color(c.icon_muted).a11y_hidden())
-        .child(text(name).font(k.ty.ui_medium).color(c.text_strong).truncate().grow(1.0).shrink().min_w(0.0).a11y_hidden())
-        .child(icon(&ic::SELECTOR, 16.0).color(c.icon_muted).a11y_hidden())
-        .on_press(super::project_menu);
-    k.interactive(r)
+        .child(text(name.clone()).font(k.ty.ui_medium).color(c.text_strong).truncate().grow(1.0).shrink().min_w(0.0).a11y_hidden());
+    // In the browser there's one, and nothing to switch to or add.
+    if !super::ON_DISK {
+        return r.label(name);
+    }
+    let r = r.child(icon(&ic::SELECTOR, 16.0).color(c.icon_muted).a11y_hidden());
+    k.interactive(r.role("button").label(t::library_switch_project()).description(name).focusable(true).on_press(super::project_menu))
 }
 
 /// The collection row's chevron: folds what's under it.

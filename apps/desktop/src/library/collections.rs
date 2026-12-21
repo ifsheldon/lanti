@@ -201,6 +201,9 @@ pub fn menu(s: &mut App, path: &str, at: At) {
 
 /// The menu of All items and the Collections heading: New collection at the top level, Paste there.
 pub fn top_menu(s: &mut App, at: At) {
+    if !super::ON_DISK {
+        return;
+    }
     let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(super::clip::can_paste(s), MenuItem::new("paste", t::paste())).done();
     crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {
         "new" => start_new(s, tx, String::new()),

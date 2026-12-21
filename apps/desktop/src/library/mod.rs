@@ -90,6 +90,8 @@ mod prefs;
 mod projects;
 pub mod remember;
 pub mod shelf;
+#[cfg(target_arch = "wasm32")]
+pub mod sample;
 mod sidebar;
 mod trash;
 mod unread;
@@ -125,21 +127,21 @@ pub const TAB: &str = "library";
 ///
 /// The shelf's is the second, the same way.
 pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> Vec<rune_kit::shell::TabItem<'a, App>> {
-    if !HERE {
-        return Vec::new();
+    let mut tabs = vec![tab_item(TAB, reader_i18n::t::library_tab(), &rune_theme_opencode::icons::ARCHIVE, shown(s), k, vertical, compact)];
+    if ON_DISK {
+        tabs.push(tab_item(shelf::TAB, reader_i18n::t::library_shelf_tab(), &shelf::ICON, shelf::shown(s), k, vertical, compact));
     }
-    vec![
-        tab_item(TAB, reader_i18n::t::library_tab(), &rune_theme_opencode::icons::ARCHIVE, shown(s), k, vertical, compact),
-        tab_item(shelf::TAB, reader_i18n::t::library_shelf_tab(), &shelf::ICON, shelf::shown(s), k, vertical, compact),
-    ]
+    tabs
 }
 
-/// Whether there is a library at all. A page in the browser has no folder to keep one in: it is the
-/// reader alone, which the site offers to try (scripts/try.sh).
-pub const HERE: bool = !cfg!(target_arch = "wasm32");
+/// Whether the library is a project's folder on disk. A page in the browser has no folder to keep
+/// one in: there it is one paper in memory (`sample`), to look at, for the page on the site where
+/// the app can be tried (scripts/try.sh). Whatever would write a file isn't offered, and there is
+/// no shelf, as nothing remembers what was read.
+pub const ON_DISK: bool = !cfg!(target_arch = "wasm32");
 
 /// How many tabs those are: the documents' come after them in the strip.
-pub const PINNED: usize = if HERE { 2 } else { 0 };
+pub const PINNED: usize = if ON_DISK { 2 } else { 1 };
 
 /// The id of the one showing, when no document is.
 pub fn tab_shown(s: &App) -> Option<&'static str> {
@@ -452,6 +454,8 @@ impl State {
             data_rev: 0,
             assets: detail::Assets::default(),
         };
+        #[cfg(target_arch = "wasm32")]
+        s.show_sample(false);
         s.read_registry();
         let start = p.project.filter(|p| s.projects.iter().any(|k| &k.path == p)).or_else(|| s.global.clone()).or_else(|| s.projects.first().map(|k| k.path.clone()));
         if let Some(path) = start {
@@ -623,7 +627,7 @@ fn build(lib: Library, sort: (Column, bool)) -> Data {
 
 /// Whether the library or the shelf is the tab showing: picked, or no document is open.
 pub fn home(s: &App) -> bool {
-    HERE && (s.library.shown || s.tabs.is_empty())
+    s.library.shown || s.tabs.is_empty()
 }
 
 /// Whether the library is the tab showing.
@@ -664,11 +668,11 @@ pub fn leave(s: &mut App) -> bool {
 /// when it moved.
 pub fn step_tab(s: &mut App, forward: bool) -> bool {
     let n = s.tabs.len();
-    if n == 0 || !HERE {
+    if n == 0 {
         return false;
     }
     if s.library.shown {
-        if forward != s.library.shelf.on {
+        if ON_DISK && forward != s.library.shelf.on {
             s.library.shelf.on = forward;
             s.library.shelf.stale = true;
             return true;
@@ -682,7 +686,7 @@ pub fn step_tab(s: &mut App, forward: bool) -> bool {
         return true;
     }
     if (forward && s.active + 1 == n) || (!forward && s.active == 0) {
-        if forward { show(s) } else { shelf::show(s) }
+        if forward || !ON_DISK { show(s) } else { shelf::show(s) }
         return true;
     }
     false
@@ -1011,12 +1015,12 @@ pub fn has_selection(s: &App) -> bool {
 /// collection, and nothing being edited.
 pub fn can_delete(s: &App) -> bool {
     let st = &s.library;
-    shown(s) && st.data.is_some() && !st.stale() && !s.settings.open && st.field.is_none() && st.key_edit.is_none() && st.tag.is_none() && st.ingest.field.is_none() && st.collections.naming.is_none() && (st.table.selected_len() > 0 || st.selected().is_some() || st.collections.focused.is_some())
+    ON_DISK && shown(s) && st.data.is_some() && !st.stale() && !s.settings.open && st.field.is_none() && st.key_edit.is_none() && st.tag.is_none() && st.ingest.field.is_none() && st.collections.naming.is_none() && (st.table.selected_len() > 0 || st.selected().is_some() || st.collections.focused.is_some())
 }
 
 /// Add to library…: the library shows a project.
 pub fn can_add(s: &App) -> bool {
-    shown(s) && s.library.data.is_some() && !s.library.stale()
+    ON_DISK && shown(s) && s.library.data.is_some() && !s.library.stale()
 }
 
 pub fn delete_selected(s: &mut App, tx: &mut Tx) {
@@ -1083,7 +1087,7 @@ pub fn copy_key(s: &mut App, tx: &mut Tx) {
 
 /// The selected items' `ref.bib` as they are on disk, a blank line between.
 pub fn copy_bibtex(s: &mut App, tx: &mut Tx) {
-    let read: Result<Vec<String>, String> = targets(s).iter().map(|i| i.read_bib().map(|(text, _)| text.trim_end().to_string()).map_err(|e| format!("{}: {e}", i.key))).collect();
+    let read: Result<Vec<String>, String> = targets(s).iter().map(|i| bib_text(i).map_err(|e| format!("{}: {e}", i.key))).collect();
     match read {
         Ok(texts) if !texts.is_empty() => {
             let mut text = texts.join("\n\n");
@@ -1095,6 +1099,15 @@ pub fn copy_bibtex(s: &mut App, tx: &mut Tx) {
         Ok(_) => {}
         Err(e) => s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_copy_bibtex().to_string(), details: Some(e), shown: false }),
     }
+}
+
+/// The item's `ref.bib` as it is on disk, or its entry written out where there's no disk.
+fn bib_text(item: &Item) -> lanti_library::Result<String> {
+    let text = match &item.bib {
+        Some(e) if !ON_DISK => e.to_canonical(),
+        _ => item.read_bib()?.0,
+    };
+    Ok(text.trim_end().to_string())
 }
 
 /// Export BibTeX…: the project's `.bib`, where the person chooses (`lib bib -o`).

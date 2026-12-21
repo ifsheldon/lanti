@@ -958,8 +958,8 @@ fn table() -> Vec<Command> {
         separator("Bookmarks"),
         item("Bookmarks", msg::DELETE_BOOKMARK, same("backspace, delete"), |s, _| bookmarks::delete(s)).when(bookmarks::has_bookmark).layer_(Outline),
         separator("Window"),
-        plain("Window", msg::LIBRARY_GO_TO, |s, _| crate::library::show(s)).when(|s| crate::library::HERE && !crate::library::shown(s)),
-        plain("Window", msg::LIBRARY_GO_TO_SHELF, |s, _| crate::library::shelf::show(s)).when(|s| crate::library::HERE && !crate::library::shelf::shown(s)),
+        plain("Window", msg::LIBRARY_GO_TO, |s, _| crate::library::show(s)).when(|s| crate::library::ON_DISK && !crate::library::shown(s)),
+        plain("Window", msg::LIBRARY_GO_TO_SHELF, |s, _| crate::library::shelf::show(s)).when(|s| crate::library::ON_DISK && !crate::library::shelf::shown(s)),
         item("Window", msg::SHOW_NEXT_TAB, same("ctrl+tab"), |s, _| step_tab(s, true)).when(more_than_one),
         item("Window", msg::SHOW_PREVIOUS_TAB, same("ctrl+shift+tab"), |s, _| step_tab(s, false)).when(more_than_one),
         // ---- In no menu: the keys that move around and work in a part of the window ----
