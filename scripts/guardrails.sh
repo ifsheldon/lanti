@@ -2,7 +2,7 @@
 # Cheap checks to run before pushing (a second or two; nothing is built): the core crates stay
 # UI-free, the product's name lives in brand.rs, every UI string goes through en.ftl and the
 # locales know only its messages and placeables, one Rune pin and one Psychoscript pin, no build output or benchmarks
-# tracked, the former product name nowhere in the tree, tear/'s engine patches the root's, the release notes well-formed. Exits non-zero on any failure. Clippy and cargo test run
+# tracked, the former product name nowhere in the tree, the release notes well-formed. Exits non-zero on any failure. Clippy and cargo test run
 # separately.
 #   scripts/guardrails.sh
 set -uo pipefail
@@ -117,13 +117,6 @@ named=$(git grep -n -i -I -E 'acro[b]at' -- . ':!vendor')
 old=$( { git grep -I -i -l -E 'derr[i]nger' -- .; git grep -a -i -l -E 'derr[i]nger' -- .; } | sort -u)
 [ -z "$old" ] || fail "the product's former name in the tree" "$old"
 
-# 10. tear/ (outside the workspace) builds the core with the root's patched engine crates: every
-# vendor/ patch the root makes is made there too, for each crate tear/Cargo.lock has.
-for c in $(sed -n 's/^\([a-z0-9_-]*\) = { path = "vendor\/.*/\1/p' Cargo.toml); do
-  grep -q "^name = \"$c\"$" tear/Cargo.lock || continue
-  grep -q "^$c = { path = \"\.\./vendor/$c\" }" tear/Cargo.toml || fail "tear/Cargo.toml doesn't patch $c as the root does"
-done
-
 # 11. One Psychoscript: every anomalyco/psychoscript dependency names the same rev (reader-js's,
 # and a precompiled prelude's build must match it).
 ps=$(git grep -h -o -E 'anomalyco/psychoscript"?, rev = "[0-9a-f]+' -- '*Cargo.toml' | sed 's/.*rev = "//' | sort -u)
@@ -179,9 +172,9 @@ notes=$(perl -CSD -e '
     die "$file: each release needs sections with bullets\n" unless $bullets;
   }' "$name" 2>&1) || fail "release notes" "$notes"
 
-# 14. One integration test binary per crate (workspace and tear/, excluding vendor/): every Cargo
+# 14. One integration test binary per crate (excluding vendor/): every Cargo
 # integration test target links the crate graph again, multiplying link time and target/ size.
-# New integration tests belong as modules under tests/it/main.rs (or tear/tests/pbt/main.rs).
+# New integration tests belong as modules under tests/it/main.rs.
 test_sprawl=$(perl -e '
   use File::Find;
   sub norm {
@@ -278,7 +271,7 @@ test_sprawl=$(perl -e '
     }
   }
 ')
-[ -z "$test_sprawl" ] || fail "more than one integration test binary in a crate (fold into tests/it/main.rs or tear/tests/pbt/main.rs)" "$test_sprawl"
+[ -z "$test_sprawl" ] || fail "more than one integration test binary in a crate (fold into tests/it/main.rs)" "$test_sprawl"
 
 # 15. Every crate the apps link (the setup's too, on any platform) names its licence:
 # About lists it, and the packages' THIRD-PARTY-NOTICES.txt (scripts/third-party-notices.py)

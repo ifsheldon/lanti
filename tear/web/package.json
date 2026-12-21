@@ -1,9 +1,0 @@
-{
-  "name": "reader-web-tear",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@anomaly/tear": "0.3.0",
-    "@anomaly/tear-browser": "0.3.0"
-  }
-}

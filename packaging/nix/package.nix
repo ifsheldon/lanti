@@ -76,7 +76,6 @@ rustPlatform.buildRustPackage {
           "/packaging/nix"
           "/site"
           "/target"
-          "/tear"
         ]
       )
     );
