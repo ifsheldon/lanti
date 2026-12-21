@@ -405,7 +405,7 @@ mod tests {
     }
 
     /// The find bar's replace, which no longer goes through the agents' tools (so the browser's
-    /// build has it: `cargo test -p reader-desktop --no-default-features` runs this too): Replace
+    /// build has it: `cargo test -p lanti-desktop --no-default-features` runs this too): Replace
     /// all, then Replace on one match of what it left, each seen in the page's text.
     #[test]
     fn replaces_every_match_and_one() {

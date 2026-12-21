@@ -7,7 +7,7 @@
 #   scripts/package-linux.sh deb                # target/release/<cli>-<version>-linux-<arch>.deb
 #   scripts/package-linux.sh rpm                # target/release/<cli>-<version>-linux-<arch>.rpm
 #   scripts/package-linux.sh appimage           # target/release/<cli>-<version>-linux-<arch>.AppImage
-# BIN_DIR=<dir> packages the binaries built there (reader-desktop and the CLI) instead of building
+# BIN_DIR=<dir> packages the binaries built there (<lower>-desktop and the CLI) instead of building
 # them, and OUT=<dir> puts the package there; scripts/release-linux.sh does both.
 # BUNDLE_OCR_MODELS=1 adds the PP-OCR detection and recognition models (31 MB) from
 # crates/ocr/scripts/fetch-models.sh's directory; without them OCR looks in the user's cache.
@@ -24,7 +24,7 @@ if [ "$WHAT" = uninstall ]; then
 elif [ -n "${BIN_DIR:-}" ]; then
   BIN=$BIN_DIR
 else
-  cargo build --release -p reader-desktop -p reader-cli
+  cargo build --release -p "$APP" -p "$LOWER-cli"
   BIN=target/release
 fi
 mkdir -p "${OUT:-target/release}"
@@ -83,7 +83,7 @@ icons() {
 # About finds THIRD-PARTY-NOTICES.txt) and (optionally) OCR models under ROOT/PREFIX.
 stage() {
   r="$1$2"
-  install -Dm755 "$BIN/reader-desktop" "$r/bin/$APP"
+  install -Dm755 "$BIN/$APP" "$r/bin/$APP"
   install -Dm755 "$BIN/$CLI" "$r/bin/$CLI"
   licences "$r/share/$ID"
   icons "$r/share/icons"

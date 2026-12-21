@@ -1,5 +1,5 @@
 [package]
-name = "reader-desktop"
+name = "lanti-desktop"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -9,11 +9,11 @@ license = "AGPL-3.0-only"
 # The app as a library too: its state, view and Rune wiring, so tear's native host drives the
 # real App through Rune's headless runtime.
 [lib]
-name = "reader_desktop"
+name = "lanti_desktop"
 path = "src/lib.rs"
 
 [[bin]]
-name = "reader-desktop"
+name = "lanti-desktop"
 path = "src/main.rs"
 
 [features]

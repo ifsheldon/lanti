@@ -13,6 +13,9 @@ version=$2
 pkg_version() {
   awk '/^\[package\]/ { p = 1; next } /^\[/ { p = 0 } p && /^version = "/ { gsub(/^version = "|"$/, ""); print; exit }' "$1"
 }
+pkg_name() {
+  awk '/^\[package\]/ { p = 1; next } /^\[/ { p = 0 } p && /^name = "/ { gsub(/^name = "|"$/, ""); print; exit }' "$1"
+}
 current=$(pkg_version "$root/apps/desktop/Cargo.toml")
 [ "$(pkg_version "$root/apps/cli/Cargo.toml")" = "$current" ] || {
   echo "apps/desktop and apps/cli must have the same version." >&2
@@ -32,9 +35,10 @@ for manifest in "$root/apps/desktop/Cargo.toml" "$root/apps/cli/Cargo.toml"; do
   ' "$manifest" > "$manifest.next"
   mv "$manifest.next" "$manifest"
 done
-awk -v current="$current" -v version="$version" '
+awk -v current="$current" -v version="$version" \
+  -v desktop="$(pkg_name "$root/apps/desktop/Cargo.toml")" -v cli="$(pkg_name "$root/apps/cli/Cargo.toml")" '
   /^\[\[package\]\]/ { package = 0 }
-  $0 == "name = \"reader-desktop\"" || $0 == "name = \"reader-cli\"" { package = 1 }
+  $0 == "name = \"" desktop "\"" || $0 == "name = \"" cli "\"" { package = 1 }
   package && $0 == "version = \"" current "\"" { $0 = "version = \"" version "\""; package = 0 }
   { print }
 ' "$root/Cargo.lock" > "$root/Cargo.lock.next"

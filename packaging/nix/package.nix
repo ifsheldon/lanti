@@ -93,9 +93,9 @@ rustPlatform.buildRustPackage {
   # The profile the releases ship.
   buildType = "dist";
   cargoBuildFlags = [
-    "--package=reader-cli"
+    "--package=${manifest.package.name}"
   ]
-  ++ lib.optional withDesktop "--package=reader-desktop";
+  ++ lib.optional withDesktop "--package=${app}";
   # The tests run in the Test suite workflow; here they would build every crate a second time.
   doCheck = false;
 

@@ -35,7 +35,9 @@ while (($#)); do
   esac
 done
 $given || args+=(--out "$out")
-build=(bash "$rune/scripts/web-build.sh" reader-desktop --no-default-features)
+ROOT=$PWD
+. scripts/brand.sh
+build=(bash "$rune/scripts/web-build.sh" "$LOWER-desktop" --no-default-features)
 # --watch rebuilds until stopped, so its page stays Rune's own: no icon, titled Rune, and no fonts
 # for editing page text to fall back to.
 $watch && exec "${build[@]}" "${args[@]}"
@@ -74,8 +76,6 @@ fi
 # The app's name and icon on the tab and the home screen, and the loading screen's own icon inline
 # so it is there on the first frame (apps/desktop/assets/icon); what installs it (the manifest, its
 # icons, the service worker and pwa.js beside it).
-ROOT=$PWD
-. scripts/brand.sh
 icons=apps/desktop/assets/icon/png
 web=apps/desktop/assets/web
 # The browser OCR engine: a module of its own (crates/ocr-wasm), fetched only when text

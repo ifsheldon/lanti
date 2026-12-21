@@ -1,4 +1,4 @@
-//! The desktop reader: a thin binary entry point over `reader-desktop`'s library.
+//! The desktop reader: a thin binary entry point over the app's library.
 //!
 //! The app itself (its state, view and Rune wiring) is in lib.rs, so tear's native host can drive
 //! the very same `App` through Rune's headless runtime.
@@ -17,5 +17,5 @@ static HEAP: heap::mapped::Mapped = heap::mapped::Mapped;
 
 fn main() {
     heap::tune();
-    reader_desktop::run();
+    lanti_desktop::run();
 }

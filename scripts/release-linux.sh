@@ -68,21 +68,21 @@ build() {
 # Linked against, then dropped as unused (--as-needed): Rune loads libxkbcommon at run time.
 # Built sequentially so two fat-LTO links do not peak RAM together on 16 GB arm64 runners.
 build "$builder" 'dnf install -y -q libxkbcommon-devel' \
-  build --locked --profile "$PROFILE" -p reader-desktop --target-dir target/linux/gnu
+  build --locked --profile "$PROFILE" -p "$APP" --target-dir target/linux/gnu
 build "$builder" 'dnf install -y -q libxkbcommon-devel' \
-  build --locked --profile "$PROFILE" -p reader-cli --target-dir target/linux/gnu
+  build --locked --profile "$PROFILE" -p "$LOWER-cli" --target-dir target/linux/gnu
 # The app without its optional GPU renderer still builds: nothing else compiles that feature
 # set (the stubs in apps/desktop/src/gpu.rs fall behind otherwise).
 build "$builder" 'dnf install -y -q libxkbcommon-devel' \
-  check --locked -p reader-desktop --no-default-features --target-dir target/linux/gnu
+  check --locked -p "$APP" --no-default-features --target-dir target/linux/gnu
 # C code (blake3) for the musl target goes through musl-gcc.
 build "$musl_builder" 'apt-get update -qq && apt-get install -y -qq gcc musl-tools > /dev/null' \
-  build --locked --profile "$PROFILE" -p reader-cli --target "$musl" --target-dir target/linux/musl
+  build --locked --profile "$PROFILE" -p "$LOWER-cli" --target "$musl" --target-dir target/linux/musl
 gnu=target/linux/gnu/$PROFILE
 static=target/linux/musl/$musl/$PROFILE
 
 # Only glibc and libgcc_s, none newer than 2.34: every desktop library is loaded at run time.
-for bin in "$gnu/$CLI" "$gnu/reader-desktop"; do
+for bin in "$gnu/$CLI" "$gnu/$APP"; do
   for lib in $(readelf -dW "$bin" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do
     case "$lib" in
       "$loader" | libc.so.6 | libm.so.6 | libdl.so.2 | libpthread.so.0 | librt.so.1 | libutil.so.1 | libgcc_s.so.1) ;;

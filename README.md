@@ -16,7 +16,7 @@ With [Nix](https://nixos.org) (flakes), `nix build` makes the app and the CLI, `
 ## Run
 
 ```sh
-target/release/reader-desktop file.pdf other.pdf   # the app; READER_GPU=0 draws with CPU tiles
+target/release/lanti-desktop file.pdf other.pdf    # the app; READER_GPU=0 draws with CPU tiles
 target/release/lanti info file.pdf --json        # the CLI; lanti --help lists every command
 nix run . -- file.pdf                             # the app, built by Nix
 ```

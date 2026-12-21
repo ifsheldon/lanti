@@ -2,7 +2,7 @@
 # Real-window captures of the interface in other languages:
 # the main window with its toolbar's ⋯ menu, Settings, the Stamp dialog and the page's context menu.
 #   scripts/i18n-shots-macos.sh OUT_DIR [LANG...]      (default: de ja ar hi)
-# Each scene is its own launch of APP (default target/release/reader-desktop) in the language
+# Each scene is its own launch of APP (default target/release/<lower>-desktop) in the language
 # (READER_LANGUAGE), driven by a window script; it captures only that process's windows
 # (screencapture -l, menus included), keeps state in a throwaway RUNE_DIRS_ROOT and quits it.
 set -eu
@@ -10,7 +10,10 @@ cd "$(dirname "$0")/.."
 OUT=$1
 shift
 LANGS=${*:-de ja ar hi}
-APP=${APP:-target/release/reader-desktop}
+bin=${APP:-}
+ROOT=$PWD
+. scripts/brand.sh
+APP=${bin:-target/release/$APP}
 DOC=${DOC:-corpus/attention.pdf}
 P=READER  # brand::ENV_PREFIX
 HELPER=target/mac-winid

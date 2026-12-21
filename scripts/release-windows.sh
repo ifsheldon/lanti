@@ -48,14 +48,14 @@ case "$signer" in
   *) echo "$dxc isn't validly signed by Microsoft." >&2; exit 1 ;;
 esac
 # The setup built without an app is the uninstaller the setup's app carries (apps/setup/build.rs).
-READER_DXC=$(cygpath -w "$dxc") READER_SETUP_PAYLOAD= cargo build --locked --profile "$PROFILE" -p reader-desktop -p reader-cli -p reader-setup --target "$triple"
+READER_DXC=$(cygpath -w "$dxc") READER_SETUP_PAYLOAD= cargo build --locked --profile "$PROFILE" -p "$APP" -p "$LOWER-cli" -p reader-setup --target "$triple"
 bin="$TARGET/$triple/$PROFILE"
 stage=$(mktemp -d)
 payload=$(mktemp -d)
 trap 'rm -rf "$stage" "$payload"' EXIT
 mkdir -p "$payload/bin"
 cp "$bin/reader-setup.exe" "$payload/uninstall.exe"
-cp "$bin/reader-desktop.exe" "$stage/$APP.exe"
+cp "$bin/$APP.exe" "$stage/$APP.exe"
 cp "$bin/$CLI.exe" "$stage/$CLI.exe"
 for exe in "$stage/$APP.exe" "$stage/$CLI.exe"; do
   [ "$(head -c 2 "$exe")" = MZ ] || { echo "$exe is not a Windows executable." >&2; exit 1; }
@@ -75,7 +75,7 @@ cp "$stage/$CLI.exe" "$payload/bin/"
 # The licence texts in the install folder, beside the app, where About finds
 # THIRD-PARTY-NOTICES.txt (the setup's own crates included). Git Bash's Python is often "python".
 command -v "${PYTHON:-python3}" >/dev/null 2>&1 || PYTHON=python
-licences "$payload" "$triple" reader-desktop reader-cli reader-setup
+licences "$payload" "$triple" "$APP" "$LOWER-cli" reader-setup
 READER_SETUP_PAYLOAD=$(cygpath -w "$payload") cargo build --locked --profile "$PROFILE" -p reader-setup --target "$triple"
 cp "$bin/reader-setup.exe" "$setup"
 # Installed and uninstalled as a user would, where it can run: a runner's profile, or when asked.

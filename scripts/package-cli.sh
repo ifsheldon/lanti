@@ -24,8 +24,8 @@ install -m755 "$bin/$CLI" "$stage/$CLI"
 files=$CLI
 case "$platform" in
   linux-x64 | linux-arm64)
-    [ -f "$bin/reader-desktop" ] || { echo "$bin/reader-desktop is missing." >&2; exit 1; }
-    install -m755 "$bin/reader-desktop" "$stage/$APP"
+    [ -f "$bin/$APP" ] || { echo "$bin/$APP is missing." >&2; exit 1; }
+    install -m755 "$bin/$APP" "$stage/$APP"
     for size in 16 32 64 128 256 512; do
       install -Dm644 "$ROOT/apps/desktop/assets/icon/png/icon-$size.png" "$stage/icons/hicolor/${size}x${size}/apps/$ID.png"
     done
@@ -45,9 +45,9 @@ case "$platform" in
   darwin-arm64) triple=aarch64-apple-darwin ;;
 esac
 case "$platform" in
-  linux-x64 | linux-arm64) licences "$stage" "$triple-gnu" reader-desktop reader-cli ;;
-  linux-*-musl) licences "$stage" "$triple-musl" reader-cli ;;
-  darwin-*) licences "$stage" "$triple" reader-cli ;;
+  linux-x64 | linux-arm64) licences "$stage" "$triple-gnu" "$APP" "$LOWER-cli" ;;
+  linux-*-musl) licences "$stage" "$triple-musl" "$LOWER-cli" ;;
+  darwin-*) licences "$stage" "$triple" "$LOWER-cli" ;;
 esac
 files="$files LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt"
 

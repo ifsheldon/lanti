@@ -83,11 +83,12 @@ appears only in these places:
 1. `apps/desktop/src/brand.rs`: `NAME` (window title, app menu, bundle and package names),
    `BUNDLE_ID` (macOS bundle identifier, Linux app id, and the folder id for config, state and
    caches), and any file name that carries the name (the project marker file).
-2. `apps/cli/Cargo.toml`: `[[bin]] name`.
+2. The two apps' `Cargo.toml`: the packages `lanti-desktop` (its library and binary too) and
+   `lanti-cli` (its binary, the command, is `lanti`), and `lanti_desktop` in the desktop's `main.rs`.
 3. `README.md`: the title, and the command in its examples.
 4. `docs/lanti/`.
 
-Everything else of upstream's stays generic and technical: crates are `reader-*`, modules and
+Everything else of upstream's stays generic and technical: the other crates are `reader-*`, modules and
 types say what they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas are
 `reader.<name>/<n>`, error codes are plain words, and environment variables use the fixed prefix
 `READER_` (`brand::ENV_PREFIX`: `READER_TRACE`, `READER_GPU`). Scripts read the name from

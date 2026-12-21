@@ -4,7 +4,7 @@ LICENSE-MIT, LICENSE-APACHE and NOTICE go with it):
 
   python3 scripts/third-party-notices.py <out file> [<target triple>] [<package>...]
 
-The target defaults to this machine's, the packages to reader-desktop and reader-cli (the
+The target defaults to this machine's, the packages to the desktop app and the CLI (the
 Windows setup adds reader-setup). The crates are the ones `cargo tree` lists for that target,
 normal dependencies with default features, as apps/desktop/build.rs lists them for About:
 registry and git crates and vendor/'s, not the workspace's own. For each it prints the name,
@@ -34,15 +34,18 @@ ROOT = Path(__file__).resolve().parent.parent
 CARGO = os.environ.get("CARGO", "cargo")
 CARGO_HOME = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
 
+# The app crates' names, which carry the product's: read, never written here.
+DESKTOP, CLI = (tomllib.loads((ROOT / d / "Cargo.toml").read_text())["package"]["name"] for d in ("apps/desktop", "apps/cli"))
+
 # Third-party material that isn't a crate of its own, by the package it ships in: fonts the apps
 # draw with and the OCR models they fetch (or a package bundles). vendor/'s assets come with
 # their crates.
 MATERIAL = [
-    ("reader-desktop", "Dancing Script (typed signatures)", "apps/desktop/assets/DancingScript-OFL.txt"),
+    (DESKTOP, "Dancing Script (typed signatures)", "apps/desktop/assets/DancingScript-OFL.txt"),
     ("reader-ops", "Caladea (fonts for edited text)", "crates/ops/fonts/LICENSE-Caladea.txt"),
     ("reader-ops", "Carlito (fonts for edited text)", "crates/ops/fonts/LICENSE-Carlito.txt"),
     ("reader-ops", "Liberation (fonts for edited text)", "crates/ops/fonts/LICENSE-Liberation.txt"),
-    ("reader-desktop", "PP-OCR models (text recognition)", "models/ocr/NOTICE.txt"),
+    (DESKTOP, "PP-OCR models (text recognition)", "models/ocr/NOTICE.txt"),
     ("reader-setup", "Inter (the Windows setup)", "apps/setup/assets/Inter-LICENSE.txt"),
     # The handwritten signature hands: pen paths drawn from these fonts, built into reader-ink
     # and the bundled handwriting plugin.
@@ -183,7 +186,7 @@ def main():
         die("usage: python3 scripts/third-party-notices.py <out file> [<target triple>] [<package>...]")
     out = Path(sys.argv[1])
     target = sys.argv[2] if len(sys.argv) > 2 else host_target()
-    packages = sys.argv[3:] or ["reader-desktop", "reader-cli"]
+    packages = sys.argv[3:] or [DESKTOP, CLI]
     rows = crates(target, packages)
     if not rows:
         die("cargo tree listed no crates")

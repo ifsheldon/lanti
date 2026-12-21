@@ -1,5 +1,5 @@
 //! macOS: embed an Info.plist in the executable (`__TEXT,__info_plist`) with the name and bundle id
-//! from src/brand.rs, so a bare `reader-desktop` (not in a .app) shows the product's name in the
+//! from src/brand.rs, so a bare binary (not in a .app) shows the product's name in the
 //! menu bar and the Dock instead of its file name. A bundle's own Info.plist takes precedence.
 //! Windows: the executable's icon, name and manifest, and the DLLs it loads late (`windows_resources`).
 //! Every platform: the crates About's Acknowledgements lists (`acknowledgements`).
@@ -91,7 +91,7 @@ fn acknowledgements() {
         .filter_map(|(k, _)| k.strip_prefix("CARGO_FEATURE_").map(|f| f.to_lowercase().replace('_', "-")))
         .collect();
     let tree = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args(["tree", "--locked", "--offline", "-p", "reader-desktop", "-e", "normal", "--target", &target])
+        .args(["tree", "--locked", "--offline", "-p", env!("CARGO_PKG_NAME"), "-e", "normal", "--target", &target])
         .args(["--no-default-features", "--features", &features.join(","), "--prefix", "none", "-f", "{p}\t{l}"])
         .current_dir(&root)
         .output()

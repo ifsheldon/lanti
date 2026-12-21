@@ -3,7 +3,7 @@
 # name and bundle id come from apps/desktop/src/brand.rs, the one place they are spelled.
 #   scripts/bundle-macos.sh               target/<profile>/<Name>.app, for this Mac
 #   scripts/bundle-macos.sh --universal   target/universal/<profile>/<Name>.app, arm64 + x86_64
-# BIN_DIR=<dir> bundles the reader-desktop built there instead of building it, and puts the .app
+# BIN_DIR=<dir> bundles the <lower>-desktop built there instead of building it, and puts the .app
 # there. READER_CODESIGN_IDENTITY=none leaves the linker's ad hoc signature, for a build without
 # codesign (packaging/nix).
 # The CLI isn't in the bundle: it's a download of its own (scripts/package-cli.sh, install.sh).
@@ -17,22 +17,22 @@ case "${1:-}" in
   "")
     if [ -n "${BIN_DIR:-}" ]; then
       OUT=$BIN_DIR
-      BIN="$BIN_DIR/reader-desktop"
+      BIN="$BIN_DIR/$LOWER-desktop"
     else
-      cargo build --locked --profile "$PROFILE" -p reader-desktop
+      cargo build --locked --profile "$PROFILE" -p "$LOWER-desktop"
       OUT="target/$PROFILE"
-      BIN="$TARGET/$PROFILE/reader-desktop"
+      BIN="$TARGET/$PROFILE/$LOWER-desktop"
     fi
     NOTICES_FOR=
     ;;
   --universal)
     # Build each target sequentially so two fat-LTO links never peak RAM together and thrash swap on CI runners.
-    cargo build --locked --profile "$PROFILE" -p reader-desktop --target aarch64-apple-darwin
-    cargo build --locked --profile "$PROFILE" -p reader-desktop --target x86_64-apple-darwin
+    cargo build --locked --profile "$PROFILE" -p "$LOWER-desktop" --target aarch64-apple-darwin
+    cargo build --locked --profile "$PROFILE" -p "$LOWER-desktop" --target x86_64-apple-darwin
     OUT="target/universal/$PROFILE"
-    BIN="$OUT/reader-desktop"
+    BIN="$OUT/$LOWER-desktop"
     mkdir -p "$OUT"
-    lipo -create -output "$BIN" "$TARGET/aarch64-apple-darwin/$PROFILE/reader-desktop" "$TARGET/x86_64-apple-darwin/$PROFILE/reader-desktop"
+    lipo -create -output "$BIN" "$TARGET/aarch64-apple-darwin/$PROFILE/$LOWER-desktop" "$TARGET/x86_64-apple-darwin/$PROFILE/$LOWER-desktop"
     # The two targets link the same crates.
     NOTICES_FOR=aarch64-apple-darwin
     ;;
@@ -87,7 +87,7 @@ if [ "${BUNDLE_OCR_MODELS:-0}" = 1 ]; then
   for m in PP-OCRv6_small_det PP-OCRv6_small_rec; do cp -R "$M/$m" "$APP/Contents/Resources/ocr-models/"; done
 fi
 # The licence texts, where About finds THIRD-PARTY-NOTICES.txt; the bundle holds the app alone.
-licences "$APP/Contents/Resources" ${NOTICES_FOR:+"$NOTICES_FOR" reader-desktop}
+licences "$APP/Contents/Resources" ${NOTICES_FOR:+"$NOTICES_FOR" "$LOWER-desktop"}
 # The name Finder, the Dock and the menu bar show in Chinese (brand.rs's NAME_ZH_*); every other
 # language keeps NAME (LSHasLocalizedDisplayName below).
 for pair in "zh-Hans=$NAME_HANS" "zh-Hant=$NAME_HANT"; do

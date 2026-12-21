@@ -144,7 +144,7 @@ ps=$(git grep -h -o -E 'anomalyco/psychoscript"?, rev = "[0-9a-f]+' -- '*Cargo.t
 # 12. The browser app never carries OCR: text recognition is its own module (crates/ocr-wasm),
 # fetched when it is asked for, and its models are downloaded from the release service, never
 # tracked. The offline list must leave the module and models to the worker.
-browser_ocr=$(cargo tree -q -p reader-desktop --no-default-features --target wasm32-unknown-unknown -e normal,build --prefix none 2>&1 |
+browser_ocr=$(cargo tree -q -p "$LOWER-desktop" --no-default-features --target wasm32-unknown-unknown -e normal,build --prefix none 2>&1 |
   grep -E '^(reader-ocr|reader-ocr-wasm|rten|rten-[a-z0-9-]+) ')
 [ -z "$browser_ocr" ] || fail "the browser build depends on OCR" "$browser_ocr"
 models=$(git ls-files | grep -E '\.(onnx|onnx\.br|rten)$')
@@ -295,7 +295,7 @@ test_sprawl=$(perl -e '
 # 15. Every crate the apps link (the setup's too, on any platform) names its licence:
 # About lists it, and the packages' THIRD-PARTY-NOTICES.txt (scripts/third-party-notices.py)
 # prints its texts.
-unlicensed=$(cargo tree -q -p reader-desktop -p reader-cli -p reader-setup -e normal --target all --prefix none -f '{p}	{l}' 2>&1 |
+unlicensed=$(cargo tree -q -p "$LOWER-desktop" -p "$LOWER-cli" -p reader-setup -e normal --target all --prefix none -f '{p}	{l}' 2>&1 |
   awk -F '\t' 'NF && $2 == "" { sub(/ \(\*\)$/, "", $1); print $1 }' | sort -u)
 [ -z "$unlicensed" ] || fail "crates without a licence expression (THIRD-PARTY-NOTICES.txt needs one)" "$unlicensed"
 
