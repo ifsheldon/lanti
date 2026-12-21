@@ -1,4 +1,5 @@
-//! How the C allocator is set up at start: glibc's only. Shared with the CLI (`#[path]`).
+//! How the allocator is set up: glibc's at start, macOS's by the build. Shared with the CLI
+//! (`#[path]`).
 
 /// Keep blocks of 4 MiB and more out of glibc's arenas, before any thread starts.
 ///
@@ -23,5 +24,79 @@ pub fn tune() {
     #[allow(unsafe_code)]
     unsafe {
         libc::mallopt(libc::M_MMAP_THRESHOLD, 4 << 20);
+    }
+}
+
+/// macOS: blocks of `LIMIT` and more get their own mapping, as `tune` has glibc do, and go back to
+/// the system when freed. Its malloc keeps them, and `malloc_zone_pressure_relief`, which used to
+/// make it let go (`ocr::trim_heap`), gives nothing back on macOS 27.
+///
+/// Measured on an M3 Max, the 5,000-item library, ten papers opened, paged through and closed:
+/// the heap's dirty memory after 84 -> 67 MB, the peak 956 -> 769 MB. A limit of 32 KiB took off
+/// 5 MB more, for a system call on many more blocks.
+///
+/// Each binary names it as its global allocator (`main.rs`).
+#[cfg(target_os = "macos")]
+pub mod mapped {
+    use std::alloc::{GlobalAlloc, Layout, System};
+
+    const LIMIT: usize = 256 << 10;
+    /// Mappings start on a page: 4 KiB on Intel, 16 KiB on Apple silicon.
+    const PAGE: usize = 4 << 10;
+
+    pub struct Mapped;
+
+    /// Decided from the layout alone, so a block is freed the way it was made.
+    fn mapped(l: Layout) -> bool {
+        l.size() >= LIMIT && l.align() <= PAGE
+    }
+
+    // SAFETY: each block comes from `System` or from a mapping of its own of `l.size()` bytes
+    // (zeroed, page-aligned), and `mapped` gives the same answer when it is freed or resized.
+    #[allow(unsafe_code)]
+    unsafe impl GlobalAlloc for Mapped {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            if !mapped(l) {
+                // SAFETY: the caller's layout, passed on.
+                return unsafe { System.alloc(l) };
+            }
+            // SAFETY: a new anonymous mapping; nothing existing is touched.
+            let p = unsafe { libc::mmap(std::ptr::null_mut(), l.size(), libc::PROT_READ | libc::PROT_WRITE, libc::MAP_ANON | libc::MAP_PRIVATE, -1, 0) };
+            if p == libc::MAP_FAILED { std::ptr::null_mut() } else { p.cast() }
+        }
+
+        unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
+            // SAFETY: the caller's layout, passed on; a new mapping is zeroed.
+            unsafe { if mapped(l) { self.alloc(l) } else { System.alloc_zeroed(l) } }
+        }
+
+        unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+            // SAFETY: `p` was made by `alloc` with this layout, so by the same branch.
+            unsafe {
+                if mapped(l) {
+                    libc::munmap(p.cast(), l.size());
+                } else {
+                    System.dealloc(p, l);
+                }
+            }
+        }
+
+        unsafe fn realloc(&self, p: *mut u8, l: Layout, size: usize) -> *mut u8 {
+            // SAFETY: the caller guarantees `size` is valid for this alignment.
+            let to = unsafe { Layout::from_size_align_unchecked(size, l.align()) };
+            if !mapped(l) && !mapped(to) {
+                // SAFETY: the caller's arguments, passed on; the block is `System`'s and stays so.
+                return unsafe { System.realloc(p, l, size) };
+            }
+            // SAFETY: a new block of `size`, the bytes both hold copied, the old one freed.
+            unsafe {
+                let q = self.alloc(to);
+                if !q.is_null() {
+                    std::ptr::copy_nonoverlapping(p, q, l.size().min(size));
+                    self.dealloc(p, l);
+                }
+                q
+            }
+        }
     }
 }

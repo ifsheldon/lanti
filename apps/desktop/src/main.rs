@@ -11,6 +11,10 @@ static COUNTING: reader_core::memtag::Counting = reader_core::memtag::Counting;
 
 mod heap;
 
+#[cfg(all(target_os = "macos", not(feature = "alloc-stats")))]
+#[global_allocator]
+static HEAP: heap::mapped::Mapped = heap::mapped::Mapped;
+
 fn main() {
     heap::tune();
     reader_desktop::run();

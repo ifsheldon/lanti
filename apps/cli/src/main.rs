@@ -8,6 +8,10 @@ mod batch;
 mod brand;
 #[path = "../../desktop/src/heap.rs"]
 mod heap;
+
+#[cfg(target_os = "macos")]
+#[global_allocator]
+static HEAP: heap::mapped::Mapped = heap::mapped::Mapped;
 mod cmd;
 mod confine;
 mod input;
