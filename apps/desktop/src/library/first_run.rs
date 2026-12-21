@@ -2,7 +2,8 @@
 //! project, in the table's place, never a dialog and never in the way of a PDF the app was opened
 //! with. Every field has its default, so Return alone finishes: where the library goes (the
 //! documents folder's `<app name>`), the person's name for their annotations (empty, never the
-//! account's name), and whether dropped PDFs go to the recogniser. A folder that is a project
+//! account's name), whether dropped PDFs go to the recogniser, and whether the command line and
+//! the agents' skill are installed (`tools`). A folder that is a project
 //! already is used as it is (another computer's, synced), and the button says so.
 //!
 //! Also here: the not-found screen (the global project's folder gone: a drive not mounted), and
@@ -70,6 +71,8 @@ pub struct Form {
     pub folder: TextEdit,
     pub name: TextEdit,
     pub recognize: bool,
+    /// Install the command line and the agents' skill (`tools`).
+    pub tools: bool,
     /// Why the folder couldn't be used, under its field, and whether System Settings can help
     /// (`projects::Refused`).
     pub error: Option<Refused>,
@@ -79,7 +82,7 @@ pub struct Form {
 
 impl Default for Form {
     fn default() -> Form {
-        Form { folder: TextEdit::new(default_folder().map_or_default(|p| shown_path(&p))), name: TextEdit::new(""), recognize: true, error: None, settings_name: TextEdit::new(user_name().unwrap_or_default()) }
+        Form { folder: TextEdit::new(default_folder().map_or_default(|p| shown_path(&p))), name: TextEdit::new(""), recognize: true, tools: true, error: None, settings_name: TextEdit::new(user_name().unwrap_or_default()) }
     }
 }
 
@@ -93,7 +96,7 @@ fn home() -> Option<PathBuf> {
 }
 
 /// A folder as the field shows it: one in the home folder starts with `~` (as typed back).
-fn shown_path(p: &Path) -> String {
+pub(super) fn shown_path(p: &Path) -> String {
     match home().as_deref().and_then(|h| p.strip_prefix(h).ok()) {
         Some(rest) if !cfg!(windows) => Path::new("~").join(rest).display().to_string(),
         _ => p.display().to_string(),
@@ -133,6 +136,9 @@ pub fn complete(s: &mut App, _tx: &mut Tx) {
     let f = &mut s.library.first;
     set_name(&f.name.text);
     set_recognize(f.recognize);
+    if f.tools {
+        super::tools::install_all();
+    }
     f.settings_name = TextEdit::new(user_name().unwrap_or_default());
     f.error = None;
     s.library.read_registry();
@@ -167,11 +173,11 @@ fn field(edit: &TextEdit, key: &str, label: &str, wrong: bool, k: &Kit) -> El {
         .caret(c.text_base, k.selection())
 }
 
-fn label(words: &str, k: &Kit) -> El {
+pub(super) fn label(words: &str, k: &Kit) -> El {
     text(words.to_string()).font(k.ty.ui_medium).color(k.c.text_strong)
 }
 
-fn about(words: &str, k: &Kit) -> El {
+pub(super) fn about(words: &str, k: &Kit) -> El {
     text(words.to_string()).font(k.ty.small).color(k.c.text_muted).wrap().w_full()
 }
 
@@ -212,6 +218,7 @@ pub fn screen(s: &App, k: &Kit, dark: bool) -> El {
         .child(place)
         .child(name)
         .child(recog)
+        .child(super::tools::first_run_row(f.tools, k))
         .child(row().w_full().child(el().grow(1.0)).child(go));
     col().key("library-first-run").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).scroll(rune::ScrollSpec::default()).child(col().w_full().px(24.0).py(48.0).items_center().child(body))
 }

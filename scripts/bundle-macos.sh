@@ -2,42 +2,45 @@
 # Make a macOS .app from the release build, signed ad hoc (or with READER_CODESIGN_IDENTITY). The
 # name and bundle id come from apps/desktop/src/brand.rs, the one place they are spelled.
 #   scripts/bundle-macos.sh               target/<profile>/<Name>.app, for this Mac
-#   scripts/bundle-macos.sh --universal   target/universal/<profile>/<Name>.app, arm64 + x86_64
-# BIN_DIR=<dir> bundles the <lower>-desktop built there instead of building it, and puts the .app
-# there. READER_CODESIGN_IDENTITY=none leaves the linker's ad hoc signature, for a build without
-# codesign (packaging/nix).
-# The CLI isn't in the bundle: it's a download of its own (scripts/package-cli.sh, install.sh).
+#   scripts/bundle-macos.sh --release     target/aarch64-apple-darwin/<profile>/<Name>.app, for Apple
+#                                         silicon whatever this Mac is
+# BIN_DIR=<dir> bundles the <lower>-desktop and the CLI built there instead of building them, and
+# puts the .app there. READER_CODESIGN_IDENTITY=none leaves the linker's ad hoc signature, for a
+# build without codesign (packaging/nix).
+# The CLI is in Contents/Helpers, where the app links ~/.local/bin to it
+# (apps/desktop/src/library/tools.rs), and is updated with the app. It's also a download of its own
+# (scripts/package-cli.sh). Not Contents/MacOS: its name there would differ from the app's only in
+# case, which a Mac's disk usually ignores.
 set -eu
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 . scripts/brand.sh
+APP_BIN=$APP
 # The shipping profile (fat LTO, Cargo.toml); PROFILE=release for a quicker local bundle.
 PROFILE=${PROFILE:-dist}
 case "${1:-}" in
   "")
     if [ -n "${BIN_DIR:-}" ]; then
       OUT=$BIN_DIR
-      BIN="$BIN_DIR/$LOWER-desktop"
+      BIN=$BIN_DIR
     else
+      # One at a time, so two fat-LTO links never peak RAM together.
       cargo build --locked --profile "$PROFILE" -p "$LOWER-desktop"
+      cargo build --locked --profile "$PROFILE" -p "$LOWER-cli"
       OUT="target/$PROFILE"
-      BIN="$TARGET/$PROFILE/$LOWER-desktop"
+      BIN="$TARGET/$PROFILE"
     fi
     NOTICES_FOR=
     ;;
-  --universal)
-    # Build each target sequentially so two fat-LTO links never peak RAM together and thrash swap on CI runners.
-    cargo build --locked --profile "$PROFILE" -p "$LOWER-desktop" --target aarch64-apple-darwin
-    cargo build --locked --profile "$PROFILE" -p "$LOWER-desktop" --target x86_64-apple-darwin
-    OUT="target/universal/$PROFILE"
-    BIN="$OUT/$LOWER-desktop"
-    mkdir -p "$OUT"
-    lipo -create -output "$BIN" "$TARGET/aarch64-apple-darwin/$PROFILE/$LOWER-desktop" "$TARGET/x86_64-apple-darwin/$PROFILE/$LOWER-desktop"
-    # The two targets link the same crates.
+  --release)
     NOTICES_FOR=aarch64-apple-darwin
+    cargo build --locked --profile "$PROFILE" -p "$LOWER-desktop" --target "$NOTICES_FOR"
+    cargo build --locked --profile "$PROFILE" -p "$LOWER-cli" --target "$NOTICES_FOR"
+    OUT="target/$NOTICES_FOR/$PROFILE"
+    BIN="$TARGET/$NOTICES_FOR/$PROFILE"
     ;;
   *)
-    echo "usage: $0 [--universal]" >&2
+    echo "usage: $0 [--release]" >&2
     exit 2
     ;;
 esac
@@ -48,8 +51,9 @@ case "$VERSION" in
 esac
 APP="$OUT/$NAME.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/$NAME"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
+cp "$BIN/$APP_BIN" "$APP/Contents/MacOS/$NAME"
+cp "$BIN/$CLI" "$APP/Contents/Helpers/$CLI"
 # The icon (apps/desktop/assets/icon): the flat .icns stays as CFBundleIconFile for macOS 13-15,
 # and Xcode's actool compiles AppIcon.icon into Assets.car (CFBundleIconName = AppIcon) so
 # macOS 26+ renders automatic Light, Dark, Clear and Tinted Dock/Finder icons.
@@ -86,8 +90,8 @@ if [ "${BUNDLE_OCR_MODELS:-0}" = 1 ]; then
   mkdir -p "$APP/Contents/Resources/ocr-models"
   for m in PP-OCRv6_small_det PP-OCRv6_small_rec; do cp -R "$M/$m" "$APP/Contents/Resources/ocr-models/"; done
 fi
-# The licence texts, where About finds THIRD-PARTY-NOTICES.txt; the bundle holds the app alone.
-licences "$APP/Contents/Resources" ${NOTICES_FOR:+"$NOTICES_FOR" "$LOWER-desktop"}
+# The licence texts, where About finds THIRD-PARTY-NOTICES.txt; for the app and the CLI.
+licences "$APP/Contents/Resources" ${NOTICES_FOR:+"$NOTICES_FOR" "$LOWER-desktop" "$LOWER-cli"}
 # The name Finder, the Dock and the menu bar show in Chinese (brand.rs's NAME_ZH_*); every other
 # language keeps NAME (LSHasLocalizedDisplayName below).
 # Beside it, what macOS's question about the Documents folder says it is for.
@@ -145,8 +149,10 @@ if [ "$IDENTITY" = none ]; then
   exit 0
 fi
 if [ "$IDENTITY" = - ]; then
+  codesign --force --sign - --identifier "$ID.cli" "$APP/Contents/Helpers/$CLI" >&2
   codesign --force --sign - "$APP" >&2
 else
+  codesign --force --timestamp --options runtime --sign "$IDENTITY" --identifier "$ID.cli" "$APP/Contents/Helpers/$CLI" >&2
   codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP" >&2
 fi
 codesign --verify --deep --strict "$APP" >&2

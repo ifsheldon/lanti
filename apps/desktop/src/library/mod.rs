@@ -94,6 +94,7 @@ pub mod shelf;
 #[cfg(target_arch = "wasm32")]
 pub mod sample;
 mod sidebar;
+pub mod tools;
 mod trash;
 mod unread;
 pub mod view;
@@ -355,9 +356,9 @@ enum Unread {
 }
 
 /// Settings ▸ General ▸ Library: the name, the recognition switch, where a drop on another
-/// project leaves the library.
+/// project leaves the library. Then the command line and the agents' skill.
 pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {
-    first_run::settings(s, k)
+    rune::col().w_full().gap(24.0).child(first_run::settings(s, k)).child(tools::settings(k))
 }
 
 /// The window closing: the places of library attachments kept; Deletes still waiting on their
@@ -726,6 +727,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= ingest::poll(s, tx);
     changed |= trash::poll(s, tx);
     changed |= clip::poll(s);
+    changed |= tools::poll(s);
     changed |= notice::poll(s, tx);
     detail::poll(s);
     changed

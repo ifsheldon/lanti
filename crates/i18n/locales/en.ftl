@@ -5046,6 +5046,44 @@ library-your-name-about = Written on the annotations you add, to tell them from 
 library-recognize = Recognise dropped PDFs automatically
 # First-run screen and Settings: under the switch: what leaves the computer when it's on. Zotero, doi.org and arXiv are names; keep them.
 library-recognize-about = To recognise a PDF, the text of its first 5 pages is sent to Zotero’s server; looking up bibliographic data visits doi.org, arXiv and library catalogues.
+# Settings ▸ General: the heading over the next two rows. "Agents" are AI coding agents such as Claude Code and Codex.
+library-tools = Command line and agents
+# First-run screen: switch. $command is the command's name, typed in a terminal. The skill is a file of instructions agents read ("skill" is their own word for it).
+library-tools-start = Install the { $command } command and the skill for AI agents
+# First-run screen: the same switch where the app doesn't carry the command.
+library-tools-start-skill = Install the skill for AI agents
+# First-run screen: under the switch. Claude Code and Codex are names; keep them.
+library-tools-start-about = AI agents such as Claude Code and Codex can then search your library, add papers and highlight passages. You can remove it in Settings.
+# Settings ▸ General ▸ Command line and agents: the row for the command typed in a terminal. $command is its name.
+library-tools-command = The { $command } command
+# Under that row before it's installed. $folder is a folder's path.
+library-tools-command-about = Use your library from a terminal. Adds a link in { $folder }, and is updated with the app.
+# Under that row once a terminal runs it.
+library-tools-command-ready = Ready to use in a terminal. It’s updated with the app.
+# Under that row when it's installed but the terminal doesn't look in its folder; the line to add is shown below. $folder is a folder's path, $file the shell's settings file. PATH is a name; keep it.
+library-tools-command-path = Installed, but { $folder } isn’t on your PATH. Add this line to { $file }, then open a new terminal:
+# Under that row when the terminal finds another copy before this one. $path is that copy's path, $version its version.
+library-tools-command-other = Installed, but a terminal runs another copy first: { $path } ({ $version }).
+# Error under that row: a file that isn't the app's is where the command would go. $path is its path.
+library-tools-command-taken = There’s another file at { $path }. Move it away, then try again.
+# Under that row while the app runs from its disk image or the downloads folder on macOS. $app is the app's name.
+library-tools-command-move = Move { $app } to the Applications folder and open it there to install the command.
+# Settings ▸ General ▸ Command line and agents: the row for the skill.
+library-tools-skill = Skill for AI agents
+# Under that row. $first and $second are folders' paths. Claude Code and Codex are names; keep them.
+library-tools-skill-about = Tells Claude Code, Codex and other agents how to use your library. Goes in { $first } and { $second }.
+# Error under that row: the person has a skill of the same name. $path is its path.
+library-tools-skill-theirs = You have a skill of your own at { $path }. It wasn’t replaced.
+# Button on either row: installs it.
+library-tools-install = Install
+# Button on either row once installed: takes it away.
+library-tools-remove = Remove
+# Button: copies the line to add to the shell's settings.
+library-tools-copy-line = Copy line
+# Notice after the first-run screen, with a Settings button: the command is installed but a terminal wouldn't run it yet. $command is its name.
+library-tools-notice-path = The { $command } command is installed, but a terminal can’t find it yet.
+# Notice after the first-run screen, with a Settings button, where the reason is shown.
+library-tools-notice-failed = Couldn’t install the command and the skill.
 # First-run screen: the button that sets up the library.
 library-start = Get started
 # First-run screen: the same button when the folder chosen holds a library already.

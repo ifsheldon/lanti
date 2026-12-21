@@ -111,6 +111,8 @@ pub mod sounds;
 pub mod split;
 pub mod start;
 pub mod store;
+#[cfg(target_os = "macos")]
+mod terminal;
 #[cfg(feature = "updates")]
 pub mod updater;
 // The browser's: a new build of the page, through its service worker.

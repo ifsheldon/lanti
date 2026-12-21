@@ -714,6 +714,7 @@ pub fn setup(s: &mut App, waker: Waker) {
     crate::updater::set_waker(waker.clone());
     crate::media::setup(&mut s.media, waker.clone());
     crate::library::set_waker(waker.clone());
+    crate::library::tools::start();
     crate::store::start();
     s.waker = Some(waker);
 }

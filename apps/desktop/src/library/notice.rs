@@ -19,6 +19,8 @@ pub enum Action {
     AddAnyway(Box<super::ingest::Job>),
     /// Adds into another project: go to it (`ingest::show_in`).
     Show(Box<super::ingest::ShowIn>),
+    /// What is left to do is in Settings.
+    Settings,
 }
 
 pub struct Notice {
@@ -47,6 +49,7 @@ fn act(s: &mut App, tx: &mut Tx) {
     match n.action {
         Some(Action::AddAnyway(job)) => super::ingest::again(s, *job, tx),
         Some(Action::Show(show)) => super::ingest::show_in(s, *show),
+        Some(Action::Settings) => crate::settings::open(s, tx),
         None => {}
     }
 }
@@ -56,6 +59,7 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
     let label = n.action.as_ref().map(|a| match a {
         Action::AddAnyway(_) => reader_i18n::t::library_add_anyway(),
         Action::Show(_) => reader_i18n::t::library_show_project(),
+        Action::Settings => reader_i18n::t::settings(),
     });
     let hover = |s: &mut App, over: bool, tx: &mut Tx| {
         if let Some(n) = &mut s.library.notice {

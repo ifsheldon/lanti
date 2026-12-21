@@ -1,0 +1,380 @@
+//! The command line and the skill for AI agents, installed from the first-run screen and Settings
+//! ▸ General (spec 11.4).
+//!
+//! The macOS app carries the command (`Contents/Helpers`), and installing it makes a link to it in
+//! `~/.local/bin`: the app and the command are then always the same version. Linux's and Windows'
+//! installers put the command on the PATH themselves, so only the skill is offered there. The skill
+//! is `lanti_library::skill`'s, which `skill install` puts in the same places.
+//!
+//! Everything here is off the main thread: what a terminal finds is asked of the person's shell,
+//! which reads its settings first (0.05 to 1 s).
+
+use super::notice::{self, Action};
+use crate::app::App;
+use lanti_library::skill;
+use reader_i18n::t;
+use rune::{El, Tx, col, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Switch};
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+/// The command in this copy of the app, and what a terminal makes of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only macOS's app carries the command"))]
+enum Command {
+    /// This copy doesn't carry it: nothing is offered.
+    Absent,
+    /// The app runs from a disk image, or where macOS put it aside (App Translocation): a link to
+    /// it would soon point at nothing.
+    Move,
+    Missing,
+    /// Linked, and a terminal runs it (or its PATH couldn't be asked).
+    Ready,
+    /// Linked, but its folder isn't on the shell's PATH: the line that adds it, and where it goes.
+    NotOnPath { line: String, file: &'static str },
+    /// Linked, but a terminal finds this one first.
+    Other { path: PathBuf, version: String },
+}
+
+/// One of the two things that can be installed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tool {
+    Command,
+    Skill,
+}
+
+#[derive(Clone, Debug, Default)]
+struct Found {
+    command: Option<Command>,
+    skill: Vec<skill::Copy>,
+}
+
+struct Shared {
+    found: Option<Found>,
+    /// A look, or a change, is under way.
+    busy: bool,
+    changing: Option<Tool>,
+    failed: Vec<(Tool, String)>,
+    /// The first-run screen's install is done: the library says so if it needs the person.
+    tell: bool,
+}
+
+static SHARED: Mutex<Shared> = Mutex::new(Shared { found: None, busy: false, changing: None, failed: Vec::new(), tell: false });
+
+fn shared() -> std::sync::MutexGuard<'static, Shared> {
+    SHARED.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Runs `f` on a thread, one at a time, then looks at what is there and shows it.
+fn work(changing: Option<Tool>, tell: bool, f: impl FnOnce() -> Vec<(Tool, String)> + Send + 'static) {
+    {
+        let mut sh = shared();
+        if sh.busy {
+            return;
+        }
+        sh.busy = true;
+        sh.changing = changing;
+    }
+    let spawned = std::thread::Builder::new().name("tools".into()).spawn(move || {
+        let failed = f();
+        for (tool, why) in &failed {
+            tracing::warn!("couldn't change the {tool:?}: {why}");
+        }
+        let found = look();
+        let mut sh = shared();
+        *sh = Shared { found: Some(found), busy: false, changing: None, failed, tell };
+        drop(sh);
+        super::wake();
+    });
+    if let Err(e) = spawned {
+        tracing::warn!("can't look at the command line and skill: {e}");
+        shared().busy = false;
+    }
+}
+
+fn look() -> Found {
+    let skill = skill::status(&skill::folders()).unwrap_or_else(|e| {
+        tracing::warn!("can't look for the skill: {e}");
+        Vec::new()
+    });
+    Found { command: Some(system::state()), skill }
+}
+
+fn install(tool: Tool) -> Result<(), String> {
+    match tool {
+        Tool::Command => system::link(),
+        Tool::Skill => skill::install(&skill::folders(), false).map(drop).map_err(|e| match (e.code, &e.path) {
+            ("skill_exists", Some(p)) => t::library_tools_skill_theirs(super::first_run::shown_path(p)),
+            _ => super::why::why_at(&e),
+        }),
+    }
+}
+
+fn remove(tool: Tool) -> Result<(), String> {
+    match tool {
+        Tool::Command => system::unlink(),
+        Tool::Skill => skill::remove(&skill::folders()).map(drop).map_err(|e| super::why::why_at(&e)),
+    }
+}
+
+fn change(tool: Tool, f: fn(Tool) -> Result<(), String>) {
+    work(Some(tool), false, move || f(tool).err().map(|e| (tool, e)).into_iter().collect());
+}
+
+/// The first-run screen's switch was on: both, and a notice only when the person has something
+/// to do.
+pub fn install_all() {
+    work(None, true, || {
+        let mut tools = vec![Tool::Skill];
+        if !matches!(system::state(), Command::Absent | Command::Move) {
+            tools.push(Tool::Command);
+        }
+        tools.into_iter().filter_map(|t| install(t).err().map(|e| (t, e))).collect()
+    });
+}
+
+/// As a released app starts: what an earlier version installed brought up to this one. A build
+/// from source leaves the installed ones alone.
+pub fn start() {
+    if option_env!("READER_RELEASE_BUILD").is_none() || !super::ON_DISK {
+        return;
+    }
+    let spawned = std::thread::Builder::new().name("tools".into()).spawn(|| {
+        if let Err(e) = skill::refresh(&skill::folders()) {
+            tracing::warn!("couldn't update the skill: {e}");
+        }
+        system::relink();
+    });
+    if let Err(e) = spawned {
+        tracing::warn!("couldn't update the skill: {e}");
+    }
+}
+
+/// After the first-run screen's install: a notice when a step is left to the person.
+pub fn poll(s: &mut App) -> bool {
+    let words = {
+        let mut sh = shared();
+        if !std::mem::take(&mut sh.tell) {
+            return false;
+        }
+        match sh.found.as_ref().and_then(|f| f.command.as_ref()) {
+            _ if !sh.failed.is_empty() => t::library_tools_notice_failed().to_string(),
+            Some(Command::NotOnPath { .. } | Command::Other { .. }) => t::library_tools_notice_path(command_name()),
+            _ => return false,
+        }
+    };
+    notice::show(s, words, Some(Action::Settings));
+    true
+}
+
+/// The command's name: the CLI's is the app's in lower case (AGENTS.md, "Naming").
+fn command_name() -> String {
+    crate::brand::NAME.to_lowercase()
+}
+
+/// The first-run screen's row, its switch at `on`.
+pub fn first_run_row(on: bool, k: &Kit) -> El {
+    let label = if system::carries() { t::library_tools_start(command_name()) } else { t::library_tools_start_skill().to_string() };
+    let switch = Switch::new(on)
+        .label(label.clone())
+        .hide_label()
+        .on_toggle(|s: &mut App| s.library.first.tools.toggle())
+        .build(crate::chrome::switch_kit(k.dark))
+        .key("first-run-tools");
+    let words = col().grow(1.0).shrink().min_w(0.0).gap(4.0).child(super::first_run::label(&label, k)).child(super::first_run::about(t::library_tools_start_about(), k));
+    row().key("first-run-tools-row").w_full().gap(12.0).items_start().child(switch).child(words)
+}
+
+/// Settings ▸ General ▸ Command line and agents.
+pub fn settings(k: &Kit) -> El {
+    let (found, changing, failed) = {
+        let sh = shared();
+        (sh.found.clone(), sh.changing, sh.failed.clone())
+    };
+    if found.is_none() {
+        work(None, false, Vec::new);
+    }
+    // The shell takes a moment to answer: the rows stand meanwhile, and their buttons wait.
+    let waiting = found.is_none();
+    let found = found.unwrap_or_else(|| Found { command: system::carries().then_some(Command::Missing), skill: Vec::new() });
+    let failed = |tool| failed.iter().find(|(t, _)| *t == tool).map(|(_, why)| why.clone());
+    let small = |words: String, color| text(words).font(k.ty.small).color(color).wrap().w_full();
+    let button = |tool: Tool, label: &str, key: &str, f: fn(Tool) -> Result<(), String>| {
+        let b = Button::new(label.to_string()).control_size(ControlSize::Regular);
+        let b = if waiting || changing == Some(tool) { b.variant(ButtonVariant::Loading) } else { b.variant(ButtonVariant::Neutral).on_press(move |_: &mut App| change(tool, f)) };
+        b.build(k).key(key.to_string())
+    };
+    let mut rows = Vec::new();
+    if let Some(c) = found.command.filter(|c| *c != Command::Absent) {
+        let mut about = col().w_full().gap(4.0);
+        let mut buttons = row().gap(8.0);
+        about = about.child(match &c {
+            Command::Move => small(t::library_tools_command_move(crate::i18n::display_name()), k.c.text_muted),
+            Command::Ready => small(t::library_tools_command_ready().to_string(), k.c.text_muted),
+            Command::NotOnPath { file, .. } => small(t::library_tools_command_path(shown_dir(), *file), k.c.text_muted),
+            Command::Other { path, version } => small(t::library_tools_command_other(path.display().to_string(), version), k.c.text_muted),
+            Command::Missing | Command::Absent => small(t::library_tools_command_about(shown_dir()), k.c.text_muted),
+        });
+        if let Command::NotOnPath { line, .. } = &c {
+            about = about.child(text(line.clone()).font(k.ty.mono).color(k.c.text_base).wrap_anywhere().w_full().selectable(true).dir(rune::Direction::Ltr));
+            let line = line.clone();
+            let copy = Button::new(t::library_tools_copy_line()).variant(ButtonVariant::Neutral).control_size(ControlSize::Regular).on_press(move |_: &mut App, tx: &mut Tx| tx.copy(line.clone()));
+            buttons = buttons.child(copy.build(k).key("tools-copy-line"));
+        }
+        if let Some(why) = failed(Tool::Command) {
+            about = about.child(small(why, k.c.danger.fg));
+        }
+        buttons = buttons.children(match c {
+            Command::Move | Command::Absent => None,
+            Command::Missing => Some(button(Tool::Command, t::library_tools_install(), "tools-command", install)),
+            _ => Some(button(Tool::Command, t::library_tools_remove(), "tools-command", remove)),
+        });
+        rows.push(crate::settings::setting_with(k, "tools-command", &t::library_tools_command(command_name()), Some(about), Some(buttons)));
+    }
+    let installed = !found.skill.is_empty() && found.skill.iter().all(|c| c.state == skill::State::Current);
+    let dirs = skill::folders().iter().map(|p| super::first_run::shown_path(p)).collect::<Vec<_>>();
+    let mut about = col().w_full().gap(4.0).child(small(t::library_tools_skill_about(dirs.first().map_or("", |d| d), dirs.last().map_or("", |d| d)), k.c.text_muted));
+    if let Some(why) = failed(Tool::Skill) {
+        about = about.child(small(why, k.c.danger.fg));
+    }
+    let control = if installed { button(Tool::Skill, t::library_tools_remove(), "tools-skill", remove) } else { button(Tool::Skill, t::library_tools_install(), "tools-skill", install) };
+    rows.push(crate::settings::setting_with(k, "tools-skill", t::library_tools_skill(), Some(about), Some(control)));
+    crate::settings::section(k, "tools", Some(t::library_tools()), rows)
+}
+
+fn shown_dir() -> String {
+    system::bin_dir().map_or_default(|d| super::first_run::shown_path(&d))
+}
+
+#[cfg(not(target_os = "macos"))]
+mod system {
+    //! The installers put the command on the PATH; the app has nothing to add.
+    use super::Command;
+    use std::path::PathBuf;
+
+    pub fn carries() -> bool {
+        false
+    }
+    pub fn bin_dir() -> Option<PathBuf> {
+        None
+    }
+    pub fn state() -> Command {
+        Command::Absent
+    }
+    pub fn link() -> Result<(), String> {
+        Ok(())
+    }
+    pub fn unlink() -> Result<(), String> {
+        Ok(())
+    }
+    pub fn relink() {}
+}
+
+#[cfg(target_os = "macos")]
+mod system {
+    use super::Command;
+    use reader_i18n::t;
+    use std::ffi::OsStr;
+    use std::path::{Path, PathBuf};
+
+    /// Where the bundle has it (`scripts/bundle-macos.sh`). Not `Contents/MacOS`: the app's own
+    /// executable there differs only in case, and a Mac's disk usually ignores case.
+    const IN_BUNDLE: &str = "Contents/Helpers";
+    /// The command inside this app.
+    fn bundled() -> Option<PathBuf> {
+        let exe = std::env::current_exe().ok()?;
+        let path = exe.ancestors().nth(3)?.join(IN_BUNDLE).join(super::command_name());
+        path.is_file().then_some(path)
+    }
+
+    pub fn carries() -> bool {
+        bundled().is_some_and(|p| !passing(&p))
+    }
+
+    /// Whether the app is where it won't stay: macOS's copy of a downloaded app that wasn't moved,
+    /// or a mounted disk image.
+    fn passing(p: &Path) -> bool {
+        p.components().any(|c| c.as_os_str() == "AppTranslocation") || p.starts_with("/Volumes")
+    }
+
+    /// `~/.local/bin`: the person's own, so no administrator is needed (`/usr/local/bin` does).
+    pub fn bin_dir() -> Option<PathBuf> {
+        lanti_library::skill::home().map(|h| h.join(".local/bin"))
+    }
+
+    fn link_path() -> Option<PathBuf> {
+        bin_dir().map(|d| d.join(super::command_name()))
+    }
+
+    /// Whether a link's target is the command in some copy of this app.
+    fn ours(target: &Path) -> bool {
+        target.ends_with(Path::new(IN_BUNDLE).join(super::command_name()))
+    }
+
+    pub fn state() -> Command {
+        let Some(target) = bundled() else { return Command::Absent };
+        if passing(&target) {
+            return Command::Move;
+        }
+        if link_path().and_then(|l| std::fs::read_link(l).ok()).is_none_or(|t| t != target) {
+            return Command::Missing;
+        }
+        terminal(&target)
+    }
+
+    /// Links the command. A link to another copy of the app gives way; anything else there is the
+    /// person's.
+    pub fn link() -> Result<(), String> {
+        let (Some(target), Some(link)) = (bundled(), link_path()) else { return Ok(()) };
+        if std::fs::symlink_metadata(&link).is_ok() && !std::fs::read_link(&link).is_ok_and(|t| ours(&t)) {
+            return Err(t::library_tools_command_taken(super::super::first_run::shown_path(&link)));
+        }
+        let why = |e| super::super::why::why_io(&link, e);
+        if let Some(dir) = link.parent() {
+            std::fs::create_dir_all(dir).map_err(why)?;
+        }
+        // Made beside it and renamed over it, so a command running meanwhile always finds one.
+        let new = link.with_file_name(format!(".{}.{}", super::command_name(), std::process::id()));
+        std::os::unix::fs::symlink(&target, &new).and_then(|()| std::fs::rename(&new, &link)).map_err(why)
+    }
+
+    pub fn unlink() -> Result<(), String> {
+        let Some(link) = link_path().filter(|l| std::fs::read_link(l).is_ok_and(|t| ours(&t))) else { return Ok(()) };
+        std::fs::remove_file(&link).map_err(|e| super::super::why::why_io(&link, e))
+    }
+
+    /// The app was moved since the command was linked: the link follows it.
+    pub fn relink() {
+        let lost = link_path().and_then(|l| std::fs::read_link(l).ok()).is_some_and(|t| ours(&t) && !t.exists());
+        if lost
+            && carries()
+            && let Err(why) = link()
+        {
+            tracing::warn!("couldn't link the command again: {why}");
+        }
+    }
+
+    /// What a new terminal runs for the command's name.
+    fn terminal(target: &Path) -> Command {
+        let shell = std::env::var_os("SHELL").filter(|s| !s.is_empty()).map_or_else(|| PathBuf::from("/bin/zsh"), PathBuf::from);
+        let Some(path) = crate::terminal::path(&shell) else { return Command::Ready };
+        let name = super::command_name();
+        let Some(first) = std::env::split_paths(&path).map(|d| d.join(&name)).find(|p| p.is_file()) else { return not_on_path(&shell) };
+        if first.canonicalize().ok() == target.canonicalize().ok() {
+            return Command::Ready;
+        }
+        let version = crate::terminal::output(std::process::Command::new(&first).arg("--version")).map_or_default(|v| v.trim().trim_prefix(&name).trim().to_string());
+        Command::Other { path: first, version: if version.is_empty() { "?".into() } else { version } }
+    }
+
+    fn not_on_path(shell: &Path) -> Command {
+        let export = r#"export PATH="$HOME/.local/bin:$PATH""#;
+        let (line, file) = match shell.file_name().and_then(OsStr::to_str) {
+            Some("fish") => ("fish_add_path ~/.local/bin", "~/.config/fish/config.fish"),
+            Some("zsh") => (export, "~/.zshrc"),
+            Some("bash") => (export, "~/.bash_profile"),
+            _ => (export, "~/.profile"),
+        };
+        Command::NotOnPath { line: line.to_string(), file }
+    }
+}
