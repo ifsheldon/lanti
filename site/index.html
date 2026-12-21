@@ -2,207 +2,77 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Darkline: free, open source PDF viewer and editor</title>
-<meta name="description" content="A free, open source PDF viewer and editor for macOS, Windows, Linux and the web. Mark up, fill forms, sign, edit pages and OCR scans. Also a CLI and an MCP server for agents. No AI features.">
-<meta name="theme-color" content="#f3eee4">
-<link rel="canonical" href="%SITE_URL%/" />
-<link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png" />
-<link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-<link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-<link rel="manifest" href="./site.webmanifest" />
-<link rel="describedby" href="%SITE_URL%/llms.txt" type="text/plain" />
-<link rel="alternate" href="%SITE_URL%/index.md" type="text/markdown" />
-<meta property="og:type" content="website" />
-<meta property="og:site_name" content="Darkline" />
-<meta property="og:locale" content="en_US" />
-<meta property="og:url" content="%SITE_URL%/" />
-<meta property="og:title" content="Darkline: free, open source PDF viewer and editor" />
-<meta property="og:description" content="A free, open source PDF viewer and editor for macOS, Windows, Linux and the web. Mark up, fill forms, sign, edit pages and OCR scans. Also a CLI and an MCP server for agents. No AI features." />
-<meta property="og:image" content="%SITE_URL%/og.png?v=2" />
-<meta property="og:image:secure_url" content="%SITE_URL%/og.png?v=2" />
-<meta property="og:image:type" content="image/png" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="The Darkline logo next to a 3D office with three people at their desks." />
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:site" content="@anomalyco" />
-<meta name="twitter:title" content="Darkline: free, open source PDF viewer and editor" />
-<meta name="twitter:description" content="A free, open source PDF viewer and editor for macOS, Windows, Linux and the web. Mark up, fill forms, sign, edit pages and OCR scans. Also a CLI and an MCP server for agents. No AI features." />
-<meta name="twitter:image" content="%SITE_URL%/og.png?v=2" />
-<meta name="twitter:image:alt" content="The Darkline logo next to a 3D office with three people at their desks." />
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": "%SITE_URL%/#website",
-      "name": "Darkline",
-      "url": "%SITE_URL%/",
-      "description": "Free, open source, local-first PDF viewer and editor for macOS, Windows, Linux and the web.",
-      "publisher": {
-        "@type": "Organization",
-        "@id": "https://anoma.ly/#organization",
-        "name": "Anomaly",
-        "legalName": "Anomaly Innovations, Inc.",
-        "url": "https://anoma.ly"
-      }
-    },
-    {
-      "@type": "SoftwareApplication",
-      "@id": "%SITE_URL%/#software",
-      "name": "Darkline",
-      "url": "%SITE_URL%/",
-      "downloadUrl": "%SITE_URL%/",
-      "codeRepository": "https://github.com/anomalyco/darkline",
-      "license": [
-        "https://github.com/anomalyco/darkline/blob/HEAD/LICENSE-MIT",
-        "https://github.com/anomalyco/darkline/blob/HEAD/LICENSE-APACHE"
-      ],
-      "applicationCategory": "ProductivityApplication",
-      "applicationSubCategory": "PDF Viewer and Editor",
-      "operatingSystem": "macOS, Windows, Linux, Web",
-      "softwareVersion": "1.0.0",
-      "isAccessibleForFree": true,
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      },
-      "description": "Free, open source, local-first PDF viewer and editor built in Rust. Edit text in place, annotate, fill and author forms, sign, permanently redact, run offline OCR, compare documents, export to Markdown, Word and Excel, and automate via 66 CLI subcommands and a built-in MCP server. No account, no uploads and no built-in AI features.",
-      "image": "%SITE_URL%/og.png?v=2",
-      "screenshot": "%SITE_URL%/og.png?v=2",
-      "featureList": [
-        "Fast GPU and CPU tile PDF rendering with tabs, outline, layers and Read Mode",
-        "In-place PDF content-stream text editing preserving original fonts",
-        "Permanent, verified PDF redaction of text glyphs, vector paths, image pixels and hidden metadata",
-        "100% offline on-device OCR via Apple Vision, Windows OCR, local PP-OCR and WebAssembly",
-        "Annotations, markup, interactive AcroForms, reusable signatures and stamps",
-        "Page organizer: merge, split, rotate, crop, resize, compress, repair and AES-256 encrypt",
-        "Structured export to Markdown, Word (.docx), Excel (.xlsx), plain text, JSON and images",
-        "Visual and text PDF document comparison",
-        "Interactive ISO 32000 3D annotations (U3D and PRC) and embedded media",
-        "66-command headless CLI with JSON schemas and parallel JSONL batch execution",
-        "Built-in local Model Context Protocol (MCP) server for AI coding agents without built-in AI bloat"
-      ],
-      "author": {
-        "@id": "https://anoma.ly/#organization"
-      },
-      "publisher": {
-        "@id": "https://anoma.ly/#organization"
-      }
-    }
-  ]
-}
-</script>
-<link rel="modulepreload" href="./js/main.js">
-<link rel="modulepreload" href="./js/c-10gyfqze.js">
-<link rel="preload" as="fetch" href="./models/office.glb" crossorigin>
-<link rel="preload" as="fetch" href="./models/kit.glb" crossorigin>
-<link rel="preload" as="fetch" href="./models/jay.glb" crossorigin>
-<link rel="preload" as="fetch" href="./models/bailey.glb" crossorigin>
-<style>:root{--paper:#f3eee4;--ink:#121118;--soft:rgba(18,17,24,.62);--red:#b3131d;}*{box-sizing:border-box;}html{background:var(--paper);-webkit-text-size-adjust:100%;}body{margin:0;min-height:100dvh;background:var(--paper);color:var(--ink);font:16px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;}a{color:inherit;text-decoration:none;}h1,p{margin:0;}.header{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;width:100%;max-width:88rem;margin:0 auto;padding:clamp(1.5rem,4vh,2.75rem) clamp(1.25rem,4vw,4rem) 0;transition:opacity .5s ease;}.wordmark{display:inline-flex;align-items:center;gap:.6rem;border-radius:.35rem;}.wordmark img{display:block;}.wordmark .word{height:20px;width:auto;}.header__nav{display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;justify-content:flex-end;}.header__link{color:var(--soft);font-size:.82rem;font-weight:500;transition:color .16s ease;border-radius:.35rem;}.header__link:hover{color:var(--ink);}.header__github{display:inline-flex;align-items:center;gap:.45rem;border-radius:.35rem;color:var(--soft);font-size:.82rem;font-weight:500;transition:color .16s ease;}.header__github:hover{color:var(--ink);}.header__github svg{width:1rem;height:1rem;fill:currentColor;}.hero__more{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35rem 1.05rem;margin-top:.2rem;color:var(--soft);font-size:.8125rem;line-height:1.5;}.hero__more a{transition:color .16s ease;}.hero__more a:hover{color:var(--ink);}.hero{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:clamp(1.4rem,3vh,2.2rem);width:100%;padding:clamp(2.5rem,8vh,5.5rem) 1.25rem clamp(1.5rem,4vh,3rem);text-align:center;transition:opacity .55s ease,transform .55s ease;}.hero__copy{display:flex;max-width:100%;flex-direction:column;align-items:center;gap:1rem;}h1{max-width:20ch;font-size:clamp(2.2rem,4.4vw,3.6rem);line-height:1.02;font-weight:650;letter-spacing:-.04em;text-wrap:balance;}.lede{max-width:47ch;color:var(--soft);font-size:clamp(1rem,1.45vw,1.12rem);line-height:1.65;text-wrap:pretty;}.lede a{color:var(--ink);border-bottom:1.5px solid var(--red);}a:focus-visible,button:focus-visible{outline:2.5px solid #3b6cf6;outline-offset:3px;}.scene{position:relative;width:100%;height:min(100dvh,62vw);min-height:360px;}.scene__box{position:absolute;inset:0;overflow:hidden;}.scene__box::after{content:"";position:absolute;inset:auto 0 0;height:14%;pointer-events:none;background:linear-gradient(0deg,var(--paper),rgba(243,238,228,0));}body.trip .scene__box::after{display:none;}#stage{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .9s ease;touch-action:pan-y;}body:not([data-phase="0"]) #stage{opacity:1;}#veil{position:absolute;inset:0 0 auto;height:22%;pointer-events:none;background:linear-gradient(180deg,var(--paper),rgba(243,238,228,0));transition:opacity .7s ease;}#trigger{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;}#reset{font:inherit;background:none;border:0;cursor:pointer;padding:0;}.site-footer{display:flex;flex-direction:column;align-items:center;gap:1.75rem;width:min(100% - 2.5rem,42.5rem);margin:0 auto;padding:2.25rem 1.1rem 4rem;transition:opacity .5s ease;}.site-footer__links{display:flex;width:100%;flex-wrap:wrap;justify-content:center;gap:.45rem 1.15rem;color:var(--soft);font-size:.8125rem;line-height:1.5rem;}.site-footer__links a{transition:color .16s ease;}.site-footer__links a:hover{color:var(--ink);}.copyright{position:relative;color:var(--soft);font-size:.8125rem;line-height:1.5rem;}.copyright img{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:.14;}.copyright p{position:relative;}.copyright a{text-decoration:underline rgba(18,17,24,.25);text-underline-offset:2px;}.copyright a:hover{color:var(--ink);}@media (max-width:34rem){.site-footer__links{justify-content:center;}}.install{width:min(100%,42.5rem);display:flex;flex-direction:column;align-items:center;gap:12px;}.tabs{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;max-width:100%;border:1px solid rgba(18,17,24,.14);border-radius:12px;background:rgba(243,238,228,.7);}.tabs button{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 15px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:14px;font-weight:540;color:var(--soft);cursor:pointer;transition:color .16s ease,background-color .16s ease;}.tabs button:hover,.tabs button[aria-selected="true"]{color:var(--ink);}.tabs:not([data-measured]) button[aria-selected="true"]{background:rgba(18,17,24,.08);}.tabs[data-measured]::before{content:"";position:absolute;top:4px;bottom:4px;left:0;width:var(--tab-w);border-radius:9px;background:rgba(18,17,24,.08);transform:translateX(var(--tab-x));}.tabs[data-animate]::before{transition:transform .28s cubic-bezier(.32,.72,0,1),width .28s cubic-bezier(.32,.72,0,1);}.mark{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}.mark .fill{fill:currentColor;stroke:none;}.panels{display:grid;width:100%;}.stack{grid-area:1/1;align-self:start;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(18,17,24,.14);border-radius:12px;background:rgba(243,238,228,.78);}.stack:not([data-active]){visibility:hidden;}.row{display:grid;grid-template-columns:6.5rem minmax(0,1fr) 36px;align-items:center;gap:14px;min-height:50px;padding:6px 7px 6px 16px;text-align:left;}.row+.row{border-top:1px solid rgba(18,17,24,.08);}.label{font-size:14px;font-weight:600;}.value{display:flex;min-width:0;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;color:var(--soft);}.value code{flex:1 1 9rem;min-width:min(9rem,100%);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink);font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}.choices{display:inline-flex;flex:none;gap:2px;padding:2px;border:1px solid rgba(18,17,24,.14);border-radius:8px;}.choices button{padding:3px 8px;border:0;border-radius:6px;background:transparent;font:inherit;font-size:12px;font-weight:540;color:var(--soft);cursor:pointer;}.choices button:hover,.choices button[aria-pressed="true"]{color:var(--ink);}.choices button[aria-pressed="true"]{background:rgba(18,17,24,.08);}.act{display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid rgba(18,17,24,.22);border-radius:9px;background:transparent;color:var(--ink);cursor:pointer;transition:background-color .16s ease,transform .15s ease;}.act:hover{background:rgba(18,17,24,.06);}.act.primary{background:var(--ink);border-color:var(--ink);color:var(--paper);}.act.primary:hover{transform:translateY(-1px);background:#000;}.act svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}.act .ok,.act.done svg{display:none;}.act.done .ok{display:block;}.row.soon{grid-template-columns:6.5rem minmax(0,1fr) auto;padding-right:14px;}.later{font-size:12px;font-weight:540;color:var(--soft);padding:4px 9px;border:1px dashed rgba(18,17,24,.22);border-radius:7px;white-space:nowrap;}.install .fine{height:auto;margin:0;}.install .fine a{color:var(--ink);}#trace{font-size:13px;color:var(--soft);margin:14px 0 0;}#reset{font-weight:600;color:var(--ink);border-bottom:1.5px solid var(--red);margin-left:4px;}/* A transparent hit area tracks the actual sheet in the scene. */#trigger{position:fixed;top:0;left:0;border-radius:12px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}/* No focus rectangle around the invisible desk-sized hit target.Keyboard navigation gets a compact marker on the paper itself. */#trigger:focus{outline:none;}@media (hover:hover) and (pointer:fine){#trigger:focus-visible::after{content:"";position:absolute;inset:33% 32%;border-radius:6px;box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--paper);}}#trigger:disabled{cursor:progress;}/* Between rooms,the old camera leaves behind a sheet of paper or a movingband of ink. Controls stay outside this layer,including during an abort. */#splice{position:fixed;inset:0;pointer-events:none;opacity:0;}#splice[data-look="paper"]{background:radial-gradient(ellipse at 58% 48%,#fff 5%,#f9f8f3 54%,#e6e4d9 100%);}#splice[data-look="ink"]{background:linear-gradient(105deg,#050a08,#1a3228 55%,#060c09);}#splice[data-look="gold"]{background:radial-gradient(ellipse at 38% 55%,#fffef3,#ffedb5 42%,#ffbb49 100%);}#splice[data-look="office"]{background:var(--paper);}/* the trip */#hud{position:fixed;inset:0;pointer-events:none;color:#f3eee4;}#touch{position:absolute;inset:0;pointer-events:auto;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}.tools{position:absolute;top:max(20px,env(safe-area-inset-top));right:max(22px,env(safe-area-inset-right));display:flex;white-space:nowrap;gap:8px;pointer-events:auto;}.tools button{font:inherit;font-weight:550;font-size:13px;color:#f3eee4;background:rgba(10,10,14,.46);border:1px solid rgba(243,238,228,.28);border-radius:9px;height:34px;padding:0 13px;cursor:pointer;}#exit{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;flex:none;min-width:92px;}#exit kbd{font:inherit;opacity:.86;font-size:11px;}#mute{width:34px;padding:0;display:grid;place-items:center;}#mute svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}#mute .off,#mute[aria-pressed="true"] .on{display:none;}#mute[aria-pressed="true"] .off{display:inline;}#cap{position:absolute;left:50%;bottom:max(8vh,70px,calc(env(safe-area-inset-bottom) + 58px));transform:translateX(-50%);width:min(92vw,780px);text-align:center;font-size:clamp(16px,1.7vw,22px);line-height:1.45;font-weight:500;text-wrap:balance;opacity:0;transition:opacity .12s;}#cap.on{opacity:1;}#cap>span{background:rgba(6,7,8,.66);padding:.1em .5em .16em;border-radius:7px;-webkit-box-decoration-break:clone;box-decoration-break:clone;}#cap .r{background:#000;color:transparent;border-radius:2px;padding:0 .1em;box-shadow:0 0 0 1px rgba(243,238,228,.5);}#prompt{position:absolute;left:50%;bottom:max(2vh,env(safe-area-inset-bottom),12px);transform:translateX(-50%);padding:5px 11px;border-radius:7px;background:rgba(6,7,8,.62);color:#fff;font-size:14px;font-weight:500;width:max-content;max-width:calc(100vw - 28px);text-align:center;text-wrap:balance;opacity:0;transition:opacity .18s;}#prompt.on{opacity:1;background:rgba(6,7,8,.82);font-weight:600;padding:9px 14px;font-size:clamp(14px,1.24vw,18px);}#prompt[data-label^="ROTATE"]::before{content:'↻';display:inline-block;color:#90f7c3;font-size:1.25em;line-height:1;margin-right:7px;}#guide{position:absolute;left:0;top:0;transform-origin:left center;height:3px;pointer-events:none;border-radius:3px;background:repeating-linear-gradient(90deg,#fff7da 0 10px,transparent 10px 16px);filter:drop-shadow(0 1px 2px #41170c) drop-shadow(0 0 4px #ff7449);}#guide::after{content:'';position:absolute;top:-4px;left:80%;width:9px;height:9px;border:solid #fff;border-width:3px 3px 0 0;transform:rotate(45deg);}@media (prefers-reduced-motion:no-preference){#guide::after{animation:sweep 1.8s ease-in-out infinite;}@keyframes sweep{0%{left:0;opacity:0;}15%,85%{opacity:1;}100%{left:96%;opacity:0;}}#prompt[data-label^="ROTATE"]::before{animation:turn 1.7s ease-in-out infinite alternate;}@keyframes turn{from{transform:rotate(-38deg);}to{transform:rotate(40deg);}}}#prompt::after{content:'';position:absolute;inset:auto 8px 2px;height:3px;border-radius:4px;background:#72ffc4;transform-origin:left;transform:scaleX(var(--held,0));}.target{position:absolute;top:0;left:0;width:clamp(82px,23vmin,214px);height:clamp(49px,10vmin,94px);border:1.5px solid #fff9;border-radius:100%;}.target.selected{border-color:white;background:#fff2;}@media (prefers-reduced-motion:no-preference){.target,#prompt.on{animation:beckon 1.6s ease-out infinite;}@keyframes beckon{0%{box-shadow:0 0 0 0 #8affcf9c;}80%,100%{box-shadow:0 0 0 9px #8affcf00;}}}#bar{position:absolute;left:0;top:0;height:0;width:0;background:#040405;opacity:0;will-change:transform,width;}body.trip #trigger{display:none;}body.trip{background:#000;overflow:hidden;}body.trip .scene__box{position:fixed;inset:0;z-index:2;}body.trip #page,body.trip .header,body.trip footer{transition-duration:.22s;opacity:0;pointer-events:none;}body.trip #page *,body.trip footer a,body.trip .header a{pointer-events:none;}body.trip #veil{transition-duration:.32s;opacity:0;}@media (max-width:39rem){.hero{gap:1.4rem;padding-top:2rem;padding-bottom:1.5rem;}.lede{max-width:32ch;font-size:1rem;line-height:1.55;}.install{gap:9px;}.tabs{width:100%;}.tabs button{gap:5px;padding:8px 6px;font-size:13px;}.mark{width:13px;height:13px;}.row{grid-template-columns:4.6rem minmax(0,1fr) 36px;gap:10px;min-height:44px;padding-left:12px;}.label{font-size:13px;}.stack:not([data-active]){display:none;}.scene{height:118vw;min-height:0;}}@media (pointer:coarse){.tools button,#mute{height:42px;}#mute{width:42px;}}@media (prefers-reduced-motion:reduce){#stage{transition:none;}}#upload{position:fixed;pointer-events:none;transform:translate(-50%,-100%);box-sizing:border-box;width:min(86vw,clamp(290px,28vw,480px));padding:13px 16px 15px;border-radius:8px;background:linear-gradient(105deg,#08261ef5,#031410f5);border:1px solid #66ffb4;color:#d5ffe5;box-shadow:0 6px 24px #00372130,inset 0 0 18px #36ff940f;font:bold clamp(14px,1.32vw,22px)/1.25 ui-monospace,monospace;letter-spacing:.04em;}#upload::after{content:"";position:absolute;left:50%;bottom:-6px;transform:translateX(-50%) rotate(45deg);width:10px;height:10px;background:#08231c;border:solid #66ffb4;border-width:0 1px 1px 0;}#upload output{float:right;color:#6dffae;}#upload div{margin-top:9px;height:9px;background:#204439;border-radius:2px;}#upload i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#02ac67,#6bff9e 97%,white);box-shadow:0 0 11px #25ff866b;}@media (max-width:34rem){.header{gap:.75rem;}.header__nav{gap:.85rem;}.header__link--hide-sm{display:none;}}@media (max-width:30rem){.tabs button{flex-direction:column;gap:3px;padding:7px 2px;font-size:12px;}.mark{width:14px;height:14px;}.row.soon{grid-template-columns:4.6rem minmax(0,1fr) auto;}}</style>
-<meta name="trip-module" content="./js/c-xse775w3.js">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanti: your research management done right, agent friendly, blazing fast</title>
+<meta name="description" content="Collect, read and cite your papers.">
+<link rel="alternate" hreflang="zh-Hans" href="/zh/">
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
 </head>
-<body data-phase="0">
-<div id="splice" aria-hidden="true"></div>
-<header class="header">
-  <a class="wordmark" href="./" aria-label="Darkline home"><img src="brand/icon.svg" width="28" height="28" alt=""><img class="word" src="brand/wordmark-tight-ink.svg" width="94" height="20" alt="Darkline"></a>
-  <nav class="header__nav" aria-label="Primary">
-    <a class="header__link" href="./features/">Features</a>
-    <a class="header__link header__link--hide-sm" href="./cli-mcp/">CLI &amp; MCP</a>
-    <a class="header__link header__link--hide-sm" href="./security/">Security</a>
-    <a class="header__github" href="https://github.com/anomalyco/darkline"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
-  </nav>
-</header>
-<main id="page" class="hero">
-  <div class="hero__copy">
-  <h1>Read and edit PDFs.</h1>
-  <p class="lede">Free and <a href="https://github.com/anomalyco/darkline">open source</a>, for macOS, Windows, Linux and the web. Mark up, fill forms, sign, edit pages and OCR scans. Also a CLI and an MCP server for agents.</p>
-  </div>
-  <div class="install">
-  <div class="tabs" role="tablist" aria-label="Platform">
-    <button type="button" role="tab" id="tab-mac" aria-controls="panel-mac" aria-selected="true" data-os="mac"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M16.68 12.9c.02 2.3 2.02 3.06 2.04 3.07-.02.06-.32 1.1-1.05 2.17-.63.92-1.29 1.84-2.32 1.86-1.01.02-1.34-.6-2.5-.6-1.15 0-1.51.58-2.47.62-.99.04-1.74-.99-2.38-1.91-1.3-1.88-2.3-5.32-.96-7.65a3.7 3.7 0 0 1 3.15-1.91c.98-.02 1.91.66 2.5.66.6 0 1.72-.82 2.9-.7.49.02 1.88.2 2.77 1.5-.07.04-1.65.96-1.68 2.89ZM14.81 7.27c.53-.64.89-1.53.79-2.41-.76.03-1.68.51-2.23 1.15-.49.57-.92 1.47-.8 2.34.85.07 1.71-.43 2.24-1.08Z"/></svg><span>macOS</span></button>
-    <button type="button" role="tab" id="tab-win" aria-controls="panel-win" aria-selected="false" data-os="win"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 5.6 10.5 4.7v6.6H4zM11.4 4.6 20 3.4v7.9h-8.6zM4 12.2h6.5v6.6L4 17.9zM11.4 12.2H20v7.9l-8.6-1.2z"/></svg><span>Windows</span></button>
-    <button type="button" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" data-os="linux"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v13H5zM8 9l2.5 2.5L8 14M12.5 14H16"/></svg><span>Linux</span></button>
-    <!--app-->
-    <button type="button" role="tab" id="tab-web" aria-controls="panel-web" aria-selected="false" data-os="web"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.2 2.3 3.2 5 3.2 8s-1 5.7-3.2 8c-2.2-2.3-3.2-5-3.2-8s1-5.7 3.2-8Z"/></svg><span>Web</span></button>
-    <!--/app-->
-    <button type="button" role="tab" id="tab-mobile" aria-controls="panel-mobile" aria-selected="false" data-os="mobile"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3.5" width="10" height="17" rx="2.2"/><path d="M10.5 17.25h3"/></svg><span>Mobile</span></button>
-  </div>
-  <div class="panels">
-    <div class="stack" role="tabpanel" id="panel-mac" aria-labelledby="tab-mac" data-active>
-      <div class="row"><span class="label">Download</span><span class="value">Apple silicon and Intel, .dmg</span><a class="act primary" href="https://anoma.ly/release/darkline/desktop/%RELEASE_CHANNEL%/macos-arm64-dmg" aria-label="Download Darkline for macOS (.dmg)" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v11M7 11l5 5 5-5M5 19.5h14"/></svg></a></div>
-      <div class="row"><span class="label">Archive</span><span class="value">.zip</span><a class="act primary" href="https://anoma.ly/release/darkline/desktop/%RELEASE_CHANNEL%/macos-arm64" aria-label="Download Darkline for macOS (.zip)" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v11M7 11l5 5 5-5M5 19.5h14"/></svg></a></div>
-      <div class="row"><span class="label">Script</span><span class="value"><code>curl -fsSL https://anoma.ly/release/darkline/cli/%RELEASE_CHANNEL%/install-sh | sh</code></span><button type="button" class="act copy" aria-label="Copy the install command" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg><svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></div>
-    </div>
-    <div class="stack" role="tabpanel" id="panel-win" aria-labelledby="tab-win">
-      <div class="row"><span class="label">Installer</span><span class="value"><span class="choices" role="group" aria-label="Architecture"><button type="button" data-arch="x64" aria-pressed="true">x64</button><button type="button" data-arch="arm64" aria-pressed="false">ARM64</button></span></span><a class="act primary" href="https://anoma.ly/release/darkline/desktop/%RELEASE_CHANNEL%/windows-x64-setup" data-tpl="https://anoma.ly/release/darkline/desktop/%RELEASE_CHANNEL%/windows-{arch}-setup" aria-label="Download the Darkline installer for Windows" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v11M7 11l5 5 5-5M5 19.5h14"/></svg></a></div>
-      <div class="row"><span class="label">Portable</span><span class="value"><span class="choices" role="group" aria-label="Architecture"><button type="button" data-arch="x64" aria-pressed="true">x64</button><button type="button" data-arch="arm64" aria-pressed="false">ARM64</button></span><span>.exe</span></span><a class="act primary" href="https://anoma.ly/release/darkline/desktop/%RELEASE_CHANNEL%/windows-x64-portable" data-tpl="https://anoma.ly/release/darkline/desktop/%RELEASE_CHANNEL%/windows-{arch}-portable" aria-label="Download portable Darkline for Windows" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v11M7 11l5 5 5-5M5 19.5h14"/></svg></a></div>
-      <div class="row"><span class="label">PowerShell</span><span class="value"><code>irm https://anoma.ly/release/darkline/cli/%RELEASE_CHANNEL%/install-ps1 | iex</code></span><button type="button" class="act copy" aria-label="Copy the PowerShell install command" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg><svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></div>
-    </div>
-    <div class="stack" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux">
-      <div class="row"><span class="label">AppImage</span><span class="value"><span class="choices" role="group" aria-label="Architecture"><button type="button" data-arch="x64" aria-pressed="true">x64</button><button type="button" data-arch="arm64" aria-pressed="false">ARM64</button></span></span><a class="act primary" href="https://anoma.ly/release/darkline/desktop/%RELEASE_CHANNEL%/linux-x64-appimage" data-tpl="https://anoma.ly/release/darkline/desktop/%RELEASE_CHANNEL%/linux-{arch}-appimage" aria-label="Download the Darkline AppImage for Linux" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v11M7 11l5 5 5-5M5 19.5h14"/></svg></a></div>
-      <div class="row"><span class="label">Package</span><span class="value"><span class="choices" role="group" aria-label="Package"><button type="button" data-pkg="-deb" aria-pressed="true">.deb</button><button type="button" data-pkg="-rpm" aria-pressed="false">.rpm</button><button type="button" data-pkg="" aria-pressed="false">.tar.gz</button></span></span><a class="act primary" href="https://anoma.ly/release/darkline/desktop/%RELEASE_CHANNEL%/linux-x64-deb" data-tpl="https://anoma.ly/release/darkline/desktop/%RELEASE_CHANNEL%/linux-{arch}{pkg}" aria-label="Download the Darkline package for Linux" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v11M7 11l5 5 5-5M5 19.5h14"/></svg></a></div>
-      <div class="row"><span class="label">Script</span><span class="value"><code>curl -fsSL https://anoma.ly/release/darkline/cli/%RELEASE_CHANNEL%/install-sh | sh</code></span><button type="button" class="act copy" aria-label="Copy the install command" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg><svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></div>
-    </div>
-    <!--app-->
-    <div class="stack" role="tabpanel" id="panel-web" aria-labelledby="tab-web">
-      <div class="row"><span class="label">Browser</span><span class="value">Nothing to install</span><a class="act primary" href="%SITE_URL%/app/" aria-label="Open Darkline in the browser" title="Open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
-    </div>
-    <!--/app-->
-    <div class="stack" role="tabpanel" id="panel-mobile" aria-labelledby="tab-mobile">
-      <div class="row soon"><span class="label">iOS</span><span class="value">App Store</span><span class="later">Coming soon</span></div>
-      <div class="row soon"><span class="label">Android</span><span class="value">Google Play</span><span class="later">Coming soon</span></div>
-    </div>
-  </div>
-  <noscript><p class="fine">JavaScript is off. <a href="./index.md">Every download is listed here.</a></p></noscript>
-  <nav class="hero__more" aria-label="Feature guides">
-    <a href="./features/">All features</a>
-    <a href="./edit-pdf/">Edit PDF</a>
-    <a href="./redact-pdf/">Redact</a>
-    <a href="./ocr-pdf/">Offline OCR</a>
-    <a href="./cli-mcp/">CLI &amp; MCP</a>
-  </nav>
-  </div>
-  <p id="trace" hidden>This action can be undone. <button type="button" id="reset">Undo</button></p>
-</main>
-<section class="scene" aria-label="A 3D office">
-  <div class="scene__box">
-    <canvas id="stage" aria-hidden="true"></canvas>
-    <div id="veil" aria-hidden="true"></div>
-    <button type="button" id="trigger" hidden aria-label="Explore the sideways PDF"></button>
-  </div>
-</section>
-<footer class="site-footer">
-  <nav class="site-footer__links" aria-label="More about Darkline">
-    <a href="./features/">Features</a>
-    <a href="./edit-pdf/">Edit PDF</a>
-    <a href="./redact-pdf/">Redact PDF</a>
-    <a href="./ocr-pdf/">Offline OCR</a>
-    <a href="./cli-mcp/">CLI &amp; MCP</a>
-    <a href="./security/">Security</a>
-    <a href="./privacy/">Privacy</a>
-    <!--app-->
-    <a href="./app/">Web app</a>
-    <!--/app-->
-    <a href="./index.md">index.md</a>
-    <a href="./llms.txt">llms.txt</a>
-    <a href="./llms-full.txt">llms-full.txt</a>
-  </nav>
-  <div class="copyright">
-    <img src="brand/anomaly-signature-ink.svg" alt="" aria-hidden="true" width="163" height="72">
-    <p>©2026 <a href="https://anoma.ly">Anomaly</a>. All rights reserved.</p>
-  </div>
-</footer>
-<div id="hud" hidden>
-  <div id="bar" aria-hidden="true"></div>
-  <div id="touch"></div>
-  <div id="controls" class="tools"><button type="button" id="mute" aria-pressed="false" aria-label="Mute sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="on" d="M15.5 9a4.2 4.2 0 010 6M18 6.5a8 8 0 010 11"/><path class="off" d="M15.5 9.5l5 5m0-5l-5 5"/></svg></button><button type="button" id="exit" aria-keyshortcuts="Escape">Exit <kbd>Esc</kbd></button></div>
-  <div id="prompt" role="status" aria-live="polite"></div>
-  <div id="cap" aria-live="off"><span></span></div>
+<body>
+<div class="hero">
+<header class="ink"><nav class="wrap">
+<a class="name" href="/">Lanti</a>
+<a href="/docs/">Docs</a>
+<a href="/download/">Download</a>
+<a href="https://github.com/ifsheldon/darkline">GitHub</a>
+<a href="/zh/" lang="zh-Hans">中文</a>
+</nav>
+<div class="wrap hero-text">
+<h1><span>Your research management</span> <span>done right, agent friendly,</span> <span>blazing fast</span></h1>
+<div class="hero-side"><p class="line">Collect, read and cite your papers.</p><a class="button" href="/download/">Download for free</a></div>
+</div></header>
+<div class="wrap"><div class="shot"><picture><source media="(prefers-color-scheme: dark)" srcset="/pics/en-lib-dark.webp"><img src="/pics/en-lib-light.webp" alt="The Lanti library: collections and tags on the left, papers in the middle, the selected paper’s details on the right" width="2560" height="1600" fetchpriority="high"></picture></div></div>
 </div>
-<script type="module" src="./boot.js"></script>
+<main>
+<section class="part"><div class="wrap speed">
+<div><h2>Light and fast</h2><p class="line">Starts 18 times as fast as Zotero, searches 27 times as fast, and uses a sixth of the memory.</p><a class="how" href="/docs/#measured">How we measured</a></div>
+<div class="chart">
+<dl><dt>Startup <small>ms</small></dt><dd class="cols">
+<div class="col us"><b>53</b><i style="--share:0.0557"></i><span>Lanti</span></div>
+<div class="col"><b>951</b><i style="--share:1"></i><span>Zotero</span></div>
+</dd></dl>
+<dl><dt>Search <small>ms</small></dt><dd class="cols">
+<div class="col us"><b>20</b><i style="--share:0.0369"></i><span>Lanti</span></div>
+<div class="col"><b>542</b><i style="--share:1"></i><span>Zotero</span></div>
+</dd></dl>
+<dl><dt>Memory <small>MB</small></dt><dd class="cols">
+<div class="col us"><b>62</b><i style="--share:0.1527"></i><span>Lanti</span></div>
+<div class="col"><b>406</b><i style="--share:1"></i><span>Zotero</span></div>
+</dd></dl>
+</div>
+</div></section>
+
+<section class="part" style="padding-top:0"><div class="wrap agent">
+<div><h2>Read along with your favorite agents</h2><p class="line">Codex, Claude, and more. They find papers and highlight passages, and you see it right away in Lanti.</p>
+<ul class="chat">
+<li class="you">Find me the original Transformer paper</li>
+<li class="it">“Attention Is All You Need”. It’s in your library now.</li>
+<li class="you">How long did it take to train? Highlight it for me</li>
+<li class="it">As little as twelve hours, on eight GPUs. It’s on page 2, highlighted.</li>
+</ul></div>
+<div class="shot stack" data-play><picture><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read0-dark.webp"><img src="/pics/en-read0-light.webp" alt="" width="2080" height="1640" loading="lazy"></picture><picture class="marked"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="A paper open in Lanti, with the sentence the agent highlighted in yellow" width="2080" height="1640" loading="lazy"></picture></div>
+</div></section>
+
+<section class="part" style="padding-top:0"><div class="wrap">
+<div class="collect-head"><h2>Just drop it in</h2><p class="line">Title, authors and year, filled in for you.</p></div>
+<div class="drop" data-play><div class="shot stack"><picture><source media="(prefers-color-scheme: dark)" srcset="/pics/en-before-dark.webp"><img src="/pics/en-before-light.webp" alt="" width="2560" height="1600" loading="lazy"></picture><picture class="over"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp"><img src="/pics/en-drag-light.webp" alt="" width="2560" height="1600" loading="lazy"></picture><picture class="after"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-after-dark.webp"><img src="/pics/en-after-light.webp" alt="The dropped paper is in the library, its title, authors and year filled in" width="2560" height="1600" loading="lazy"></picture></div>
+<figure class="file" aria-hidden="true"><img src="/pics/cover-shao2024deepseekmath.webp" alt="" width="496" height="702"><figcaption>2402.03300.pdf</figcaption></figure></div>
+</div></section>
+
+<section class="part reading"><div class="wrap">
+<div class="head"><h2>Pick up where you left off</h2><p class="line">Open Lanti, and your unfinished papers are right there.</p></div>
+<div class="shelf"><picture><source media="(max-width: 760px) and (prefers-color-scheme: dark)" srcset="/pics/en-shelf-s-dark.webp"><source media="(max-width: 760px)" srcset="/pics/en-shelf-s-light.webp"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp"><img src="/pics/en-shelf-light.webp" alt="The reading shelf: unfinished papers, each with the page you reached" width="2560" height="1520" loading="lazy"></picture></div>
+</div></section>
+
+<section class="part"><div class="wrap own">
+<div class="folder" aria-hidden="true"><img src="/pics/cover-maldacena1998large.webp" alt="" width="510" height="660" loading="lazy" style="left:4%;top:70px;rotate:-5deg"><img src="/pics/cover-hu2022lora.webp" alt="" width="510" height="660" loading="lazy" style="left:20%;top:34px;rotate:-2deg"><img src="/pics/cover-vaswani2017attention.webp" alt="" width="510" height="660" loading="lazy" style="left:37%;top:12px;rotate:1deg"><img src="/pics/cover-perelman2002entropy.webp" alt="" width="510" height="660" loading="lazy" style="left:55%;top:40px;rotate:-1deg"><img src="/pics/cover-dosovitskiy2021image.webp" alt="" width="510" height="660" loading="lazy" style="left:71%;top:58px;rotate:4deg"><div class="front"><b>Thesis</b><span>15 papers</span></div></div>
+<div><h2>Your papers are truly yours</h2><p class="line">They live on your own computer. Open them anytime, take them anywhere.</p></div>
+</div></section>
+</main>
+<footer class="ink end"><div class="wrap">
+<h2>Start your next paper with Lanti</h2><p class="line">Free, open source, no sign-up.</p><a class="button" href="/download/">Download for free</a>
+</div></footer>
+<script src="/home.js" defer></script>
 </body>
 </html>

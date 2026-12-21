@@ -63,11 +63,11 @@ jobs:
       # the upload's checks and the prune's paging and keep set, against an in-memory S3 bucket.
       - name: Test the site deploy's R2 scripts
         run: node --test ".github/site/test/*.test.mjs"
-      - name: Check placeholder site build
+      # The site is plain files: every picture, style and script its pages name has to be there.
+      - name: Check the site's files
         run: |
-          SITE_URL=https://anoma.ly/darkline bash site/build.sh
-          for f in index.html privacy/index.html 404.html index.md llms.txt sitemap.xml icon.svg; do
-            test -s "site/dist/darkline/$f"
+          grep -rhoE '(src|srcset|href)="/[^"]*\.[a-z0-9]+"' site --include='*.html' | cut -d'"' -f2 | sort -u | while read -r f; do
+            test -s "site$f"
           done
 
   check-linux:

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs · Lanti</title>
+<meta name="description" content="Docs">
+<link rel="alternate" hreflang="zh-Hans" href="/zh/docs/">
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav class="wrap">
+<a class="name" href="/">Lanti</a>
+<a href="/docs/">Docs</a>
+<a href="/download/">Download</a>
+<a href="https://github.com/ifsheldon/darkline">GitHub</a>
+<a href="/zh/docs/" lang="zh-Hans">中文</a>
+</nav></header>
+<main class="wrap"><div class="page">
+<h1>Docs</h1>
+<p class="line">A few things the home page leaves out. The full documentation is still being written.</p>
+<h2 id="agents">Working with agents</h2>
+<p>Lanti comes with a <code>lanti</code> command. Agents such as Codex and Claude use it to find papers, read them and highlight passages. Each highlight records who made it, and shows up in Lanti right away.</p>
+<pre>lanti lib add arXiv:1706.03762v7
+lanti annotate @vaswani2017attention --page 2 --quote "a sentence from the paper" --by Claude</pre>
+<p>Have your agent run <code>lanti --help</code> to learn the rest. Lanti has no AI of its own and never sends your papers to a model.</p>
+<h2 id="measured">How we measured</h2>
+<p>We compared a development version of Lanti with Zotero 10.0.11 on the same Linux computer, each holding the same 500 references without PDFs, and both drawing without a graphics card. Every number is the median of ten runs.</p>
+<p>Startup runs from opening the app to the first reference on screen. Search runs from the last key pressed to the results. Memory is everything the app uses 5 seconds after it starts.</p>
+<p>Your numbers will differ with your computer and your library.</p>
+<h2 id="privacy">Privacy</h2>
+<p>Your papers, highlights and notes stay on your own computer. There is no account.</p>
+<p>When you drop in a PDF that Lanti can’t identify by itself, its file name and the contents of its first 5 pages go to Zotero’s recognition service to find out which paper it is.</p>
+<h2 id="zotero">Moving from Zotero</h2>
+<p>One-step import isn’t ready yet. For now, export an RDF file from Zotero and drop it into Lanti: items, notes and tags come along, collections and PDFs don’t.</p>
+</div></main>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文档 · 兰亭</title>
+<meta name="description" content="文档">
+<link rel="alternate" hreflang="en" href="/docs/">
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav class="wrap">
+<a class="name" href="/zh/">兰亭</a>
+<a href="/zh/docs/">文档</a>
+<a href="/zh/download/">下载</a>
+<a href="https://github.com/ifsheldon/darkline">GitHub</a>
+<a href="/docs/" lang="en">English</a>
+</nav></header>
+<main class="wrap"><div class="page">
+<h1>文档</h1>
+<p class="line">这里先放几件首页没有细说的事，完整的文档还在写。</p>
+<h2 id="agents">和 AI 一起用</h2>
+<p>兰亭带有一个 <code>lanti</code> 命令，Codex、Claude 这样的智能体可以用它找论文、读论文、划重点。它们加的标注会记下是谁加的，在兰亭里马上就能看到。</p>
+<pre>lanti lib add arXiv:1706.03762v7
+lanti annotate @vaswani2017attention --page 2 --quote "原文里的一句话" --by Claude</pre>
+<p>让智能体运行 <code>lanti --help</code>，它就知道怎么用了。兰亭自己不带 AI，也不会把论文发给任何模型。</p>
+<h2 id="measured">怎么测的</h2>
+<p>兰亭的开发版和 Zotero 10.0.11 在同一台 Linux 电脑上比较，两边放的是同样的 500 条文献，不带 PDF，画面都不用显卡来画。每项测十次，取中间值。</p>
+<p>启动，是从打开应用到第一条文献显示出来。搜索，是从按下最后一个键到结果出来。内存，是启动 5 秒后应用占用的总量。</p>
+<p>电脑和文献库不同，结果会有出入。</p>
+<h2 id="privacy">隐私</h2>
+<p>论文、标注和笔记都存在你自己的电脑上，不用注册账号。</p>
+<p>拖进一篇兰亭认不出的 PDF 时，它的文件名和前 5 页的内容会发到 Zotero 的识别服务，用来查出这是哪篇论文。</p>
+<h2 id="zotero">从 Zotero 搬过来</h2>
+<p>一键导入还没有做好。现在可以先从 Zotero 导出 RDF 文件，再拖进兰亭：条目、笔记和标签会一起过来，集合和 PDF 不会。</p>
+</div></main>
+</body>
+</html>

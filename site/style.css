@@ -1,0 +1,203 @@
+/* The home page and its two small pages. Colours are the app's own (docs/lanti/design.md):
+   paper and ink, with the accent's blue as the ink. */
+@font-face { font-family: Inter; src: url(/fonts/Inter-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Inter; src: url(/fonts/Inter-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+  --paper: #f6f4f1; --surface: #fbfaf7; --raised: #fefefc;
+  --line: #e1dfdb; --line-strong: #ceccc7;
+  --strong: #211c17; --text: #46423d; --muted: #67625e;
+  --accent: #3d57a9; --accent-text: #344da2;
+  --ink: #26376f; --ink-2: #31458a; --ink-text: #f6f4f1; --ink-muted: #c3cbe6;
+  --bar: #c2beb6;
+  --shadow: 0 0 0 1px rgb(33 28 23 / .08), 0 18px 48px -12px rgb(33 28 23 / .22);
+  --wrap: min(1200px, 100vw - 2 * var(--gutter)); --gutter: 40px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #22201d; --surface: #292724; --raised: #32302c;
+    --line: #363431; --line-strong: #494642;
+    --strong: #ebe7e0; --text: #c7c4bd; --muted: #a7a49e;
+    --accent: #6a86dc; --accent-text: #a5bcf9;
+    --ink: #1e2b57; --ink-2: #2a3b74; --ink-text: #ebe7e0; --ink-muted: #b4bfe2;
+    --bar: #5b5751;
+    --shadow: 0 0 0 1px #363431, 0 18px 48px -12px rgb(0 0 0 / .6);
+  }
+}
+@media (max-width: 760px) { :root { --gutter: 20px; } }
+
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--paper); color: var(--text);
+  font: 400 18px/1.6 Inter, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+  -webkit-font-smoothing: antialiased; overflow-x: clip;
+}
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--accent-text); text-underline-offset: .2em; text-decoration-thickness: 1px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.ink :focus-visible { outline-color: var(--ink-text); }
+.wrap { width: var(--wrap); margin-inline: auto; }
+/* A phrase that a line never breaks inside. */
+.p { display: inline-block; }
+
+h1, h2 { color: var(--strong); font-weight: 600; letter-spacing: -.025em; text-wrap: balance; }
+:lang(zh) h1, :lang(zh) h2 { letter-spacing: -.01em; }
+h2 { font-size: clamp(34px, 4.6vw, 60px); line-height: 1.16; }
+.line { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.6; color: var(--muted); text-wrap: pretty; }
+
+.ink { background: var(--ink); color: var(--ink-text); }
+.ink h1, .ink h2 { color: inherit; }
+.ink .line { color: var(--ink-muted); }
+
+nav { display: flex; align-items: center; gap: 32px; height: 76px; font-size: 16px; }
+nav a { color: inherit; text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+nav .name { font-size: 22px; font-weight: 600; margin-right: auto; }
+.ink nav a:not(.name) { color: var(--ink-muted); }
+
+.button {
+  display: inline-flex; align-items: center; height: 52px; padding: 0 28px; border-radius: 10px;
+  background: var(--ink-text); color: #26376f; font-size: 18px; font-weight: 600; text-decoration: none; white-space: nowrap;
+  transition: transform .15s ease-out;
+}
+.button:hover { background: #fff; }
+.button:active { transform: scale(.98); }
+
+.shot { border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
+.shot img { width: 100%; }
+
+/* 1. The ink runs behind the upper part of the picture; the rest of it lies on the paper. */
+.hero { background: linear-gradient(var(--ink) 0 calc(100% - 260px), var(--paper) calc(100% - 260px)); }
+.hero-text { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: end; padding: 72px 0 64px; }
+h1 { font-size: clamp(38px, 6.6vw, 88px); line-height: 1.16; }
+:lang(en) h1 { font-size: clamp(34px, 5vw, 68px); line-height: 1.1; }
+h1 span { display: block; }
+.hero-side { max-width: 250px; display: grid; gap: 24px; justify-items: start; padding-bottom: 12px; }
+
+section.part { padding: 140px 0; }
+
+/* 2. */
+.speed { display: grid; grid-template-columns: 5fr 7fr; gap: 72px; align-items: end; }
+.speed .line { margin-top: 24px; max-width: 22em; }
+.speed .how { display: inline-block; margin-top: 20px; font-size: 16px; }
+.chart { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+.chart dt { margin-top: 20px; font-size: 20px; font-weight: 600; color: var(--strong); text-align: center; }
+.chart dt small { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: .3em; }
+.chart dl { display: flex; flex-direction: column-reverse; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: 380px; align-items: end; }
+.col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; font-size: 15px; color: var(--muted); }
+.col b { font-size: 22px; line-height: 1.5; font-weight: 600; color: var(--strong); font-variant-numeric: tabular-nums; }
+/* The tallest column takes what the two labels leave; the others are their true share of it. */
+.col i { display: block; height: calc((380px - 70px) * var(--share)); border-radius: 4px 4px 0 0; background: var(--bar); }
+.col.us i { background: var(--accent); }
+.col.us { color: var(--strong); font-weight: 600; }
+.col span { height: 34px; padding-top: 8px; border-top: 1px solid var(--line-strong); margin-inline: -5px; line-height: 1.5; }
+
+/* 3. */
+.agent { display: grid; grid-template-columns: 5fr 8fr; gap: 64px; align-items: center; }
+.agent h2 { font-size: clamp(34px, 3.9vw, 52px); }
+.agent .line { margin-top: 20px; }
+.chat { margin-top: 48px; display: grid; gap: 14px; font-size: 17px; line-height: 1.55; list-style: none; padding: 0; }
+.chat li { max-width: 88%; }
+.chat .you { justify-self: end; background: var(--ink); color: var(--ink-text); padding: 10px 16px; border-radius: 16px 16px 4px 16px; }
+.chat .it { color: var(--strong); padding: 4px 0 10px; }
+.stack { position: relative; }
+.stack picture + picture img { position: absolute; inset: 0; height: 100%; }
+.marked img { transition: opacity .5s ease-out; }
+.wait .marked img { opacity: 0; }
+
+/* 4. */
+.collect-head { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: baseline; margin-bottom: 56px; }
+.drop { position: relative; }
+.drop .file { position: absolute; left: 47%; top: 60%; width: 132px; margin: 0; opacity: 0; pointer-events: none; font-size: 14px; text-align: center; color: var(--strong); }
+.drop .file img { border-radius: 4px; box-shadow: var(--shadow); }
+.drop .file figcaption { margin-top: 8px; padding: 1px 8px; border-radius: 6px; background: var(--raised); box-shadow: 0 0 0 1px var(--line); white-space: nowrap; }
+.drop.wait .over img, .drop.wait .after img { opacity: 0; }
+.drop.play .over img { animation: over 2.6s ease-out both; }
+.drop.play .after img { animation: after 2.6s ease-out both; }
+.drop.play .file { animation: file 2.6s cubic-bezier(.3, 0, .2, 1) both; }
+@keyframes over { 0%, 22% { opacity: 0; } 32%, 100% { opacity: 1; } }
+@keyframes after { 0%, 74% { opacity: 0; } 86%, 100% { opacity: 1; } }
+@keyframes file {
+  0% { opacity: 0; transform: translate(-560%, 90%) rotate(-7deg); }
+  10% { opacity: 1; }
+  56%, 66% { opacity: 1; transform: translate(0, 0) rotate(-3deg); }
+  78%, 100% { opacity: 0; transform: translate(0, 0) scale(.85); }
+}
+
+/* 5. The section wears the app's own surface, so the shelf's cards lie on the page itself. */
+.reading { background: var(--surface); }
+.reading .head { text-align: center; margin-bottom: 48px; }
+.reading .line { margin-top: 16px; }
+.shelf { position: relative; overflow: hidden; aspect-ratio: 1088 / 468; }
+.shelf img { position: absolute; max-width: none; width: calc(1280 / 1088 * 100%); left: calc(-96 / 1088 * 100%); top: calc(-116 / 468 * 100%); }
+
+/* 6. */
+.own { display: grid; grid-template-columns: 7fr 5fr; gap: 72px; align-items: center; }
+.own .line { margin-top: 20px; }
+.folder { position: relative; height: 440px; max-width: 620px; width: 100%; }
+.folder::before { content: ""; position: absolute; inset: 120px 0 0; background: var(--ink); border-radius: 0 18px 18px 18px; }
+.folder::after { content: ""; position: absolute; left: 0; top: 92px; width: 34%; height: 40px; background: var(--ink); border-radius: 14px 14px 0 0; }
+.folder img { position: absolute; z-index: 1; width: 25%; border-radius: 4px; box-shadow: 0 0 0 1px var(--line), 0 6px 18px -4px rgb(33 28 23 / .3); transition: translate .25s ease-out; }
+.folder img:hover { translate: 0 -14px; }
+.folder .front { position: absolute; z-index: 2; inset: 232px 0 0; border-radius: 14px 14px 18px 18px; background: var(--ink-2); color: var(--ink-text); padding: 26px 30px; display: flex; flex-direction: column; justify-content: flex-end; line-height: 1.4; }
+.folder .front b { font-size: 26px; font-weight: 600; }
+.folder .front span { color: var(--ink-muted); font-size: 16px; }
+
+/* 7. */
+.end { padding: 170px 0 150px; }
+.end .wrap { display: grid; justify-items: start; gap: 24px; }
+.end .button { margin-top: 16px; }
+.end h2 { font-size: clamp(38px, 6vw, 80px); }
+
+/* The small pages: download, docs. */
+.page { max-width: 720px; padding: 72px 0 140px; }
+.page h1 { font-size: clamp(36px, 5vw, 56px); margin-bottom: 24px; }
+.page h2 { font-size: 26px; margin: 56px 0 12px; scroll-margin-top: 24px; letter-spacing: 0; }
+.page p + p, .page p + pre, .page pre + p { margin-top: 14px; }
+.page pre { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; overflow-x: auto; font: 15px/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--strong); }
+.page code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92em; }
+
+@media (max-width: 960px) {
+  section.part { padding: 96px 0; }
+  .speed, .agent, .own { grid-template-columns: 1fr; gap: 48px; }
+  .hero-text, .collect-head { grid-template-columns: 1fr; gap: 28px; }
+  .collect-head { gap: 16px; margin-bottom: 36px; }
+  .hero-side { max-width: none; padding: 0; gap: 22px; }
+  .own .folder { order: 2; }
+}
+@media (max-width: 760px) {
+  nav { gap: 20px; height: 64px; font-size: 15px; }
+  .hero-text { padding: 44px 0 44px; }
+  .hero { background: linear-gradient(var(--ink) 0 calc(100% - 180px), var(--paper) calc(100% - 180px)); }
+  /* A whole window is too small to read here: show the part that matters, larger. */
+  .hero .shot img, .drop .shot img { aspect-ratio: 4 / 4.6; object-fit: cover; object-position: 0 0; }
+  .drop .shot .after img { object-position: 100% 0; }
+  .drop .shot .over img { object-position: 34% 0; }
+  .drop .file { width: 96px; left: 36%; top: 56%; font-size: 12px; }
+  .agent .stack { aspect-ratio: 1 / 1.05; }
+  .agent .stack picture img { position: absolute; max-width: none; width: 142%; height: auto; inset: auto auto 0 -20%; }
+  .chart { gap: 18px; }
+  .cols { height: 300px; gap: 4px; }
+  .col i { height: calc((300px - 64px) * var(--share)); }
+  .col { font-size: 13px; }
+  .col b { font-size: 18px; }
+  .chart dt { font-size: 17px; margin-top: 10px; }
+  .chart dt small { display: block; margin: 0; font-size: 13px; }
+  .shelf { aspect-ratio: 464 / 530; }
+  .shelf img { width: calc(520 / 464 * 100%); left: calc(-28 / 464 * 100%); top: calc(-112 / 530 * 100%); }
+  .folder { height: 320px; }
+  .folder::before { inset: 84px 0 0; } .folder::after { top: 60px; }
+  .folder .front { inset: 168px 0 0; padding: 18px 22px; }
+  .folder img { width: 27%; }
+  .end { padding: 110px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; animation: none !important; }
+  /* Nothing moves: show the paper being dropped, which is what the title says. */
+  .drop .after img { opacity: 0; }
+  .drop .file { opacity: 1; transform: rotate(-3deg); }
+}
