@@ -636,12 +636,12 @@ pub fn home(s: &App) -> bool {
 }
 
 /// Paste with no text field focused: into the library where it (or the shelf) shows, else onto
-/// the document's page (`edit::picture`), which isn't edited while a paper is being read.
+/// the document's page (`edit::text_box`, `edit::picture`), which isn't edited while a paper is being read.
 pub fn paste(s: &mut App, content: &rune::ClipboardContent, tx: &mut Tx) {
     if home(s) {
         ingest::paste(s, content, tx);
     } else {
-        crate::edit::picture::on_paste(s, content, tx);
+        crate::edit::text_box::on_paste(s, content, tx);
     }
 }
 

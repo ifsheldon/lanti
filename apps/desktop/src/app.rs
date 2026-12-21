@@ -198,6 +198,9 @@ pub struct App {
     pub dirs: Option<AppDirs>,
     pub trace: bool,
     pub headless: bool,
+    /// Reduce Motion as the last view saw it (`Cx::is_reduced_motion`): a mouse wheel's notches
+    /// land at once rather than glide.
+    pub reduced_motion: std::cell::Cell<bool>,
     pub ocr: crate::ocr::Ocr,
     pub title: String,
     /// Headless frame benchmarks: don't wait for renders (`READER_BENCH`).
@@ -392,6 +395,7 @@ pub fn apply_config(s: &mut App, agents: [bool; 2]) {
     crate::js::reread(s);
     crate::media::reread(s);
     crate::scene3d::reread(s);
+    crate::recents::reread(s);
     crate::tools::load(s);
     crate::keymap::reread();
     let [opencode, local] = agents_prefs();
@@ -467,6 +471,7 @@ pub fn init_with(headless: bool) -> App {
         dirs: app_dirs(),
         trace: std::env::var_os(brand::env_var("TRACE")).is_some(),
         headless,
+        reduced_motion: Default::default(),
         ocr: Default::default(),
         title: crate::i18n::display_name().to_string(),
         bench: std::env::var_os(brand::env_var("BENCH")).is_some(),
@@ -594,7 +599,7 @@ pub fn init_with(headless: bool) -> App {
     crate::launch::release();
     let args: Vec<PathBuf> = crate::boot::file_args(rune::extra_args()).into_iter().map(PathBuf::from).collect();
     // Restore the last session (headless runs only open what they are given).
-    let restored = if app.use_session() { app.dirs.as_ref().and_then(|d| session::load(d.state())).or_else(session::load_web) } else { None };
+    let restored = if app.use_session() { app.dirs.as_ref().and_then(|d| session::load_for_launch(d.state())).or_else(session::load_web) } else { None };
     if let Some(sess) = restored {
         app.sidebar = sess.sidebar;
         crate::edit::restore_panel(&mut app, &sess.sidebar_panel);
@@ -656,11 +661,15 @@ pub fn init_with(headless: bool) -> App {
 /// short pause. True when the view changed.
 pub fn settle(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = false;
-    #[cfg(target_arch = "wasm32")]
-    if let Some(tab) = s.tabs.get_mut(s.active)
-        && tab.view.step_notch(s.viewport, s.scale, tx)
-    {
-        changed |= s.panned();
+    // A mouse wheel's notch gliding: a frame at a time until it lands.
+    if let Some(tab) = s.tabs.get_mut(s.active) {
+        let moved = tab.view.step_notch(tx.clock(), s.viewport, s.scale);
+        if tab.view.notching() {
+            tx.wake_after(Duration::ZERO);
+        }
+        if moved {
+            changed |= s.panned();
+        }
     }
     if let Some(tab) = s.tabs.get_mut(s.active) {
         if tab.view.release_flips() {
@@ -814,9 +823,14 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     changed |= crate::scene3d::poll(s);
     // Its page scrolled away, its decode outlasting the poster's hold, a model opening by itself.
     changed |= crate::scene3d::frame(s, tx);
-    #[cfg(windows)]
+    #[cfg(all(any(windows, target_os = "linux"), feature = "ocr-native"))]
     {
         changed |= crate::ocr_models::news();
+    }
+    // The recogniser's models arrived: the pages in view that found none are asked for again now,
+    // not when the view next changes.
+    if crate::ocr::models_changed(s) {
+        changed |= tiles::sync(s);
     }
     while let Ok(o) = s.opened_rx.try_recv() {
         s.on_opened(o);
@@ -848,6 +862,11 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     // After the first frame: prepare Vision in the background (once; see ocr::warm_up).
     if crate::launch::page_shown() {
         s.ocr.warm_up(s.headless);
+    }
+    // A Start tab is called New tab in the language now (one picked in Settings since it opened).
+    for t in s.tabs.iter_mut().filter(|t| t.start && t.title != reader_i18n::t::mobile_new_tab()) {
+        t.title = reader_i18n::t::mobile_new_tab().into();
+        changed = true;
     }
     let title = match s.tab() {
         Some(t) if t.edit.dirty() => reader_i18n::t::window_title_edited(&t.title, crate::i18n::display_name()),
@@ -911,6 +930,8 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
             s.on_recognised(&recognised);
         }
     }
+    // Settings ▸ General's Auto-save: edits that have rested, saved.
+    changed |= crate::edit::autosave::poll(s, now, tx);
     if let Some(t) = s.session_dirty
         && t.elapsed() > Duration::from_millis(800)
     {
@@ -997,27 +1018,79 @@ impl App {
         }
     }
 
-    /// Open a file in a new tab (or switch to it if it is open).
+    /// The tab in view is a Start tab (`new_start_tab`).
+    pub fn start_active(&self) -> bool {
+        self.tab().is_some_and(|t| t.start)
+    }
+
+    /// `+` and ⌘T: a Start tab, the start screen in a tab of its own, in `group` when given (its
+    /// chip's `+`, which unfolds it). There's one at most: asking again brings it forward, so
+    /// empty tabs never pile up; a file opened from it takes its place (`open_path`).
+    pub fn new_start_tab(&mut self, group: Option<u64>) {
+        crate::settings::close(self);
+        // The reading shelf is the start screen (library/shelf.rs): a tab of its own only for a
+        // group, and where there is no shelf.
+        if group.is_none() && crate::library::ON_DISK {
+            return crate::library::shelf::show(self);
+        }
+        let id = match self.tabs.iter().find(|t| t.start) {
+            Some(t) => t.id,
+            None => {
+                let id = self.next_id;
+                self.next_id += 1;
+                self.tabs.push(Tab::start(id));
+                id
+            }
+        };
+        if let Some(g) = group {
+            crate::groups::set_group(self, id, Some(g));
+            if let Some(g) = self.tab_groups.iter_mut().find(|x| x.id == g && x.collapsed) {
+                g.collapsed = false;
+            }
+        }
+        if let Some(i) = self.tabs.iter().position(|t| t.id == id) {
+            self.activate(i);
+        }
+        self.mark_dirty();
+    }
+
+    /// Open a file in a new tab (or switch to it if it is open). From a Start tab (its recent
+    /// files, Open…, a drop) the file takes that tab, in its place and group; one already open
+    /// comes forward and the Start tab goes.
     pub fn open_path(&mut self, path: PathBuf) {
         crate::library::leave(self);
         let path = std::fs::canonicalize(&path).unwrap_or(path);
-        if let Some(i) = self.tabs.iter().position(|t| t.path == path) {
+        let start = self.tab().filter(|t| t.start && !crate::split::choosing(self)).map(|t| t.id);
+        if let Some(i) = self.tabs.iter().position(|t| !t.start && t.path == path) {
             if !crate::split::into_chooser(self, i) {
                 self.activate(i);
+            }
+            if let Some(j) = start.and_then(|id| self.tabs.iter().position(|t| t.id == id)) {
+                self.close_tab(j);
             }
             return;
         }
         // A document opened anew starts in the view last used (`session::LastView`).
         let view = self.current_last_view();
-        let id = self.add_tab(path.clone());
-        if let (Some(v), Some(t)) = (view, self.tabs.last_mut()) {
+        let id = match start.and_then(|id| self.tabs.iter().position(|t| t.id == id)) {
+            Some(i) => {
+                let (id, group) = (self.tabs[i].id, self.tabs[i].group);
+                self.tabs[i] = Tab { group, ..Tab::new(id, path.clone()) };
+                // As a new tab's would: an untitled document's cache file is named by it.
+                self.next_id += 1;
+                id
+            }
+            None => self.add_tab(path.clone()),
+        };
+        let i = self.tabs.iter().position(|t| t.id == id).unwrap_or(self.tabs.len() - 1);
+        if let (Some(v), Some(t)) = (view, self.tabs.get_mut(i)) {
             (t.view.fit, t.view.restore) = (v.fit(), Some(v.restore()));
         }
         // A library attachment: where it was left, as the library remembers it.
         crate::library::opening(self);
         // Opened from the split's chooser: into its pane.
-        if !crate::split::into_chooser(self, self.tabs.len() - 1) {
-            self.active = self.tabs.len() - 1;
+        if start.is_none() && !crate::split::into_chooser(self, i) {
+            self.active = i;
             crate::split::left(self);
         }
         crate::edit::bookmarks::clear_selection(self);
@@ -1029,7 +1102,7 @@ impl App {
     /// Tab `id`'s file in another tab, at the end, where the first is (page, zoom, fit and
     /// layout): its own document read from disk, so the two are read and edited apart.
     pub fn duplicate_tab(&mut self, id: u64) {
-        let Some(t) = self.tabs.iter().find(|t| t.id == id) else { return };
+        let Some(t) = self.tabs.iter().find(|t| t.id == id && !t.start) else { return };
         let mut saved = self.camera(&t.view, &t.path);
         if let Some((page, offset)) = crate::reading::kept_place(t) {
             (saved.page, saved.page_offset) = (page, offset);
@@ -1310,6 +1383,7 @@ impl App {
             let vp = self.viewport;
             if let Some(t) = self.tabs.get_mut(self.active) {
                 t.view.clear_bar(vp);
+                t.view.stop_notch();
                 if let Some(doc) = t.doc.as_ref().map(|d| d.id()) {
                     crate::media::hidden(&mut self.media, doc);
                 }
@@ -1359,7 +1433,7 @@ impl App {
         tab.search.stop();
         if tab.edit.untitled {
             crate::edit::image_pages::forget(&tab.path);
-        } else if tab.error.is_none() {
+        } else if tab.error.is_none() && crate::recents::enabled() && !tab.start {
             self.recent.retain(|p| *p != tab.path);
             self.recent.insert(0, tab.path.clone());
             self.recent.truncate(RECENT);
@@ -1382,7 +1456,7 @@ impl App {
         // Its model's decode stops now, not when the last copy of the tab's state goes.
         crate::scene3d::on_doc_close(&mut tab);
         #[cfg(target_arch = "wasm32")]
-        {
+        if !tab.start {
             let still_open = self.tabs.iter().any(|t| t.path == tab.path);
             crate::drive::tab_closed(&tab.path, still_open);
         }
@@ -1517,9 +1591,12 @@ impl App {
     }
 
     pub fn session(&self) -> Session {
-        // Untitled documents live in the cache until saved: not brought back.
-        let kept = || self.tabs.iter().filter(|t| !t.edit.untitled);
-        let active = self.tabs.iter().take(self.active).filter(|t| !t.edit.untitled).count();
+        // Untitled documents live in the cache until saved: not brought back, nor Start tabs,
+        // which have no file. No tab is, when they don't reopen (Settings ▸ General): none is left
+        // in the session either.
+        let reopen = session::reopens();
+        let kept = || self.tabs.iter().filter(move |t| reopen && !t.edit.untitled && !t.start);
+        let active = self.tabs.iter().take(self.active).filter(|t| reopen && !t.edit.untitled && !t.start).count();
         Session {
             version: session::VERSION,
             active,
@@ -1614,7 +1691,17 @@ impl App {
     pub fn pan(&mut self, dx: f32, dy: f32) -> bool {
         let (viewport, scale) = (self.viewport, self.scale);
         let Some(tab) = self.tab_mut() else { return false };
+        tab.view.stop_notch();
         tab.view.pan([dx, dy], false, viewport, scale);
+        self.panned()
+    }
+
+    /// A notched mouse wheel's step by (dx, dy) content points at `now`, the frame clock
+    /// (`View::notch`; `settle` glides it on, Reduce Motion lands it at once); true as for `pan`.
+    pub fn notch(&mut self, dx: f32, dy: f32, now: f64) -> bool {
+        let (viewport, scale, glide) = (self.viewport, self.scale, !self.reduced_motion.get());
+        let Some(tab) = self.tab_mut() else { return false };
+        tab.view.notch([dx, dy], viewport, scale, now, glide);
         self.panned()
     }
 

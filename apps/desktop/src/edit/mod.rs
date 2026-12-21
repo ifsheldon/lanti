@@ -4,6 +4,7 @@
 //! (`Document::with_overlay`), so nothing is written until the user saves.
 
 pub mod accessibility;
+pub mod autosave;
 pub mod bookmarks;
 pub mod crop;
 pub mod document;
@@ -163,6 +164,8 @@ pub enum Closing {
 /// The app's editing state.
 #[derive(Default)]
 pub struct Edit {
+    /// Edits waiting to be saved by themselves (Settings ▸ General's Auto-save).
+    pub(crate) autosave: autosave::AutoSave,
     pub panel: Panel,
     /// The reader's preferred sidebar panel (`Pages`, `Outline` or `Layers`), kept across tabs
     /// and restarts. When a document lacks this panel, `panel` falls back to `Pages` without
@@ -842,6 +845,17 @@ pub(crate) fn show(s: &mut App, i: usize) {
     tab.outline_loaded = true;
     tab.ov.rebuild(&tab.outline, keep);
     let rows = tab.outline.len();
+    // Picks and a Shift run's anchor name the rows of the tab they're on: a page edit keeps the
+    // entries (and the picks still on them); a change to the entries, or its undoing, leaves rows
+    // that are others.
+    if s.edit.ol.pick_tab == Some(tab.id) {
+        if keep {
+            s.edit.ol.picks.retain(|i| *i < rows);
+        } else {
+            s.edit.ol.picks.clear();
+            s.edit.ol.anchor = None;
+        }
+    }
     // The pick and the rename are the tab in view's; an edit to a tab behind leaves them.
     if i == s.active {
         let keep_selected = s.edit.ol.selected.filter(|i| *i < rows);
@@ -1442,7 +1456,6 @@ pub(crate) fn reopen(s: &mut App, i: usize, path: PathBuf) {
     s.mark_dirty();
     crate::tiles::sync(s);
 }
-
 
 pub fn save_as_dialog(s: &mut App, tx: &mut Tx) {
     if s.tab().is_some_and(|t| t.edit.signed) && !commit_typing(s) {

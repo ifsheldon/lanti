@@ -503,6 +503,7 @@ fn reason(e: &reader_core::Error, op: Option<&Op>, pages: usize) -> String {
         Some(Op::Rotate { pages, .. } | Op::Uncrop { pages } | Op::Resize { pages, .. }) => pages.clone(),
         Some(Op::Crop { boxes }) => boxes.iter().map(|b| b.0).collect(),
         Some(Op::Stamp { items, .. }) => items.iter().map(|i| i.0).collect(),
+        Some(Op::RepeatStamp { page, pages: p, .. }) => std::iter::once(*page).chain(p.iter().copied()).collect(),
         Some(Op::Redact { areas, .. }) => areas.iter().map(|a| a.0).collect(),
         Some(Op::DeleteAnnots { items }) => items.iter().map(|i| i.0).collect(),
         Some(
@@ -921,7 +922,17 @@ pub(crate) fn local_datetime(secs: u64) -> (i32, u32, u32, u32, u32) {
         }
         utc_datetime(secs)
     }
-    #[cfg(not(any(unix, windows)))]
+    // The browser's own time zone (the system's), as its `Date` keeps it: the page has no other.
+    // UTC as worked out here for a time `Date` can't hold.
+    #[cfg(target_arch = "wasm32")]
+    {
+        let d = js_sys::Date::new(&(secs as f64 * 1000.0).into());
+        if d.get_time().is_nan() {
+            return utc_datetime(secs);
+        }
+        (d.get_full_year() as i32, d.get_month() + 1, d.get_date(), d.get_hours(), d.get_minutes())
+    }
+    #[cfg(not(any(unix, windows, target_arch = "wasm32")))]
     {
         utc_datetime(secs)
     }
@@ -1018,6 +1029,27 @@ mod tests {
         assert_eq!(s.recovery.write_rx.as_ref().unwrap().try_recv().unwrap(), (1, 1, false));
         #[cfg(feature = "scanner")]
         assert!(ack_rx.try_recv().unwrap().is_err(), "failed journal write must not ack Ok");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// #529: a launch that reopens no tabs (and keeps no recent files) still offers back the
+    /// unsaved changes a crash left: their journals are found on their own, not through the session.
+    #[test]
+    fn crash_journals_are_offered_without_reopening_tabs() {
+        let dir = temp_dir("no-reopen");
+        let pdf_path = dir.join("doc.pdf");
+        std::fs::write(&pdf_path, edit::blank_pdf(200.0, 300.0)).unwrap();
+        let mut doc = edit::open(Arc::new(Bytes::open(&pdf_path).unwrap()), None, Some(&pdf_path)).unwrap();
+        doc.apply(Op::Rotate { pages: vec![0], degrees: 90, absolute: false }).unwrap();
+        Journal::of(&doc, 0).unwrap().write(&dir).unwrap();
+        crate::config::with_test("version = 1\nreopen-documents = false\nrecent-files = false\n", || {
+            let saved = crate::session::Session { tabs: vec![crate::session::SavedTab { path: pdf_path.clone(), ..Default::default() }], ..Default::default() };
+            assert!(crate::session::for_launch(saved).tabs.is_empty());
+            let found = scan(&dir);
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].journal.document_path(), pdf_path.as_path());
+            assert_eq!(found[0].journal.edits(), 1);
+        });
         let _ = std::fs::remove_dir_all(&dir);
     }
 

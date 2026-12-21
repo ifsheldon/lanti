@@ -12,7 +12,7 @@ use rune_theme_opencode::icons as ic;
 pub(super) const GENERAL: Page = Page { id: "general", title: t::general, icon: &ic::SLIDERS, shown: |_| true, view: general };
 pub(super) const APPEARANCE: Page = Page { id: "appearance", title: t::mobile_appearance, icon: &ic::APPEARANCE, shown: |_| true, view: appearance };
 pub(super) const READER: Page = Page { id: "reader", title: t::settings_reader, icon: &crate::reading::view::READER, shown: |_| true, view: reader };
-pub(super) const TEXT_RECOGNITION: Page = Page { id: "text-recognition", title: t::ocr_models, icon: &ic::OUTLINE_TEXT, shown: |_| cfg!(all(windows, feature = "ocr-native")), view: text_recognition };
+pub(super) const TEXT_RECOGNITION: Page = Page { id: "text-recognition", title: t::ocr_models, icon: &ic::OUTLINE_TEXT, shown: |_| cfg!(all(any(windows, target_os = "linux"), feature = "ocr-native")), view: text_recognition };
 pub(super) const TROUBLESHOOTING: Page = Page { id: "troubleshooting", title: t::troubleshooting, icon: &ic::HELP, shown: |_| true, view: troubleshooting };
 pub(super) const ABOUT: Page = Page { id: "about", title: t::about_back, icon: &ic::INFO, shown: |_| true, view: about };
 
@@ -61,8 +61,8 @@ fn default_app(k: &Kit) -> Option<El> {
     Some(super::setting_with(k, "default-app", t::default_app(), Some(about), control))
 }
 
-/// Windows: text recognition's models, fetched when a scan first needs them, or here.
-#[cfg(windows)]
+/// Windows and Linux: text recognition's models, fetched when a scan first needs them, or here.
+#[cfg(all(any(windows, target_os = "linux"), feature = "ocr-native"))]
 fn ocr_models(k: &Kit) -> Option<El> {
     use crate::ocr_models::{Status, start, status};
     let button = |label: String| Button::new(label).variant(ButtonVariant::Neutral).control_size(ControlSize::Regular).on_press(|_: &mut App| start()).build(k).key("ocr-models-get");
@@ -77,7 +77,7 @@ fn ocr_models(k: &Kit) -> Option<El> {
     Some(super::setting_with(k, "ocr-models", t::ocr_models_row_title(), Some(text(about).font(k.ty.small).color(color).wrap().w_full()), Some(control)))
 }
 
-#[cfg(not(windows))]
+#[cfg(not(all(any(windows, target_os = "linux"), feature = "ocr-native")))]
 fn ocr_models(_: &Kit) -> Option<El> {
     None
 }
@@ -92,6 +92,10 @@ fn general(s: &App, k: &Kit) -> El {
     let mut rows = vec![setting(k, "language", t::language(), Some(t::language_about()), Some(language))];
     #[cfg(feature = "fs")]
     rows.extend(default_app(k));
+    // The browser reopens no tabs (session::load_web): the switch is where a launch does.
+    #[cfg(feature = "fs")]
+    rows.push(reopen(k));
+    rows.push(recent_files(k));
     rows.push(settings_file(s, k));
     col()
         .w_full()
@@ -99,6 +103,31 @@ fn general(s: &App, k: &Kit) -> El {
         .child(section(k, "general", None, rows))
         .children(crate::library::ON_DISK.then(|| crate::library::settings(s, k)))
         .children(crate::library::ON_DISK.then(|| crate::updater::view::settings(s, k)).flatten())
+}
+
+/// Whether a launch brings back the tabs left open (session.rs).
+#[cfg(feature = "fs")]
+fn reopen(k: &Kit) -> El {
+    let on = crate::session::reopens();
+    let switch = Switch::new(on)
+        .label(t::settings_reopen())
+        .hide_label()
+        .on_toggle(move |s: &mut App| crate::session::set_reopens(s, !on))
+        .build(crate::chrome::switch_kit(k.dark))
+        .key("reopen-documents-switch");
+    setting(k, "reopen-documents", t::settings_reopen(), Some(t::settings_reopen_about()), Some(switch))
+}
+
+/// Whether the files closed last are kept and shown (recents.rs).
+fn recent_files(k: &Kit) -> El {
+    let on = crate::recents::enabled();
+    let switch = Switch::new(on)
+        .label(t::settings_recent_files())
+        .hide_label()
+        .on_toggle(move |s: &mut App| crate::recents::set_enabled(s, !on))
+        .build(crate::chrome::switch_kit(k.dark))
+        .key("recent-files-switch");
+    setting(k, "recent-files", t::settings_recent_files(), Some(t::settings_recent_files_about()), Some(switch))
 }
 
 /// Tabs across the top or down the side, a choice that applies at once.
@@ -135,7 +164,27 @@ fn reader(s: &App, k: &Kit) -> El {
         })
         .build(crate::chrome::switch_kit(k.dark))
         .key("dark-pages-switch");
-    let pages = setting(k, "dark-pages", t::dark_pages_default(), Some(t::mobile_dark_pages_about()), Some(switch));
+    let mut rows = vec![setting(k, "dark-pages", t::dark_pages_default(), Some(t::mobile_dark_pages_about()), Some(switch))];
+    #[cfg(feature = "printing")]
+    {
+        use crate::print::Orientation;
+        let auto = Orientation::configured() == Orientation::Auto;
+        let switch = Switch::new(auto)
+            .label(t::print_auto_orientation())
+            .hide_label()
+            .on_toggle(move |_: &mut App| Orientation::set_auto(!auto))
+            .build(crate::chrome::switch_kit(k.dark))
+            .key("print-auto-orientation-switch");
+        rows.push(setting(k, "print-auto-orientation", t::print_auto_orientation(), None, Some(switch)));
+    }
+    // Off unless switched on: it writes the person's files without their asking each time.
+    let auto_save = Switch::new(crate::edit::autosave::enabled())
+        .label(t::auto_save())
+        .hide_label()
+        .on_toggle(|_: &mut App| crate::config::set(crate::edit::autosave::SETTING, (!crate::edit::autosave::enabled()).then_some(true)))
+        .build(crate::chrome::switch_kit(k.dark))
+        .key("auto-save-switch");
+    rows.push(setting(k, "auto-save", t::auto_save(), Some(t::auto_save_about()), Some(auto_save)));
     // Active content: document scripts, embedded audio/video, and interactive 3D (all on by default).
     let mut active = vec![crate::js::setting(s, k), crate::media::setting(s, k), crate::scene3d::setting(s, k)];
     if crate::scene3d::enabled() {
@@ -150,7 +199,7 @@ fn reader(s: &App, k: &Kit) -> El {
     col()
         .w_full()
         .gap(24.0)
-        .child(section(k, "reader", None, vec![pages]))
+        .child(section(k, "reader", None, rows))
         .child(section(k, "active-content", Some(t::settings_active_content()), active))
         .child(crate::edit::stamping::settings(s, k))
 }
@@ -292,6 +341,7 @@ mod tests {
             assert!(rt.find("media-switch").is_some());
             assert!(rt.find("models-3d-switch").is_some());
             assert!(rt.find("open-3d-switch").is_none(), "auto-open hidden while 3D models are off");
+            assert!(rt.find("auto-save-switch").is_some(), "beside them, the switches for a PDF's own work");
         });
     }
 }

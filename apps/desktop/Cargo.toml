@@ -196,6 +196,10 @@ objc2-core-graphics = { version = "0.3", features = ["std", "CGColorSpace", "CGC
 # Printing (src/print): the desktop portal's Print over D-Bus, parented on Wayland through
 # xdg-foreign on the window's own connection.
 [target.'cfg(target_os = "linux")'.dependencies]
+# Text recognition's models (src/ocr_models.rs), as on Windows: checked against their SHA-256, and
+# put where reader-ocr reads them (`default_models_dir`).
+reader-ocr = { path = "../../crates/ocr" }
+sha2 = "0.11"
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 wayland-client = "0.31"
 wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }

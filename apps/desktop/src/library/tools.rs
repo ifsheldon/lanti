@@ -20,7 +20,7 @@ use std::sync::Mutex;
 
 /// The command in this copy of the app, and what a terminal makes of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only macOS's app carries the command"))]
+#[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "only macOS's app carries the command"))]
 enum Command {
     /// This copy doesn't carry it: nothing is offered.
     Absent,

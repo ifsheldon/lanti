@@ -275,6 +275,7 @@ impl Layer {
                     || crate::media::asking(s)
                     || crate::edit::dialog_open(s)
                     || crate::groups::dialog_open(s)
+                    || crate::print::dialog_open(s)
                     || crate::js::dialog_open(s)
                     || s.pending_gotor.is_some()
             }
@@ -377,6 +378,8 @@ impl Layer {
             Global if crate::library::clip::has_cut(s) => crate::library::clip::drop_cut(s, tx),
             // With nothing else to close, Esc stops the agent at work (as ⌘. does).
             Global if crate::agents::working(s) => crate::agents::stop(s),
+            // Several outline rows picked: back to the one highlighted, as file managers do.
+            Outline if crate::outline::unpick(s) => {}
             Recording | ShortcutList | Thumbnails | Outline | Media | Grid | Document | Global => return Esc::Next,
         }
         Esc::Done
@@ -414,6 +417,7 @@ pub fn stack(s: &App, tx: &Tx) -> Vec<Layer> {
     ORDER.into_iter().filter(|l| l.open(s, tx)).collect()
 }
 
+/// A dialog, menu, the palette or Settings is up: the document's own work waits for it.
 pub(crate) fn document_blocked(s: &App, tx: &Tx) -> bool {
     ORDER.into_iter().any(|layer| layer.blocks() && layer.open(s, tx))
 }

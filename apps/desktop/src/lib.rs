@@ -74,7 +74,8 @@ pub mod ocr;
 // The browser prompt's states, shared by every build (src/ocr_types.rs), and its pill.
 pub mod ocr_types;
 pub mod ocr_view;
-#[cfg(windows)]
+// Text recognition's models, fetched when a scan first needs them (Windows and Linux).
+#[cfg(all(any(windows, target_os = "linux"), feature = "ocr-native"))]
 pub mod ocr_models;
 pub mod outline;
 pub mod own_menu;
@@ -148,6 +149,7 @@ pub const WINDOW: (f32, f32) = (1180.0, 860.0);
 
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     edit::sign::graph::motion(s, cx.is_reduced_motion());
+    s.reduced_motion.set(cx.is_reduced_motion());
     #[cfg(target_arch = "wasm32")]
     edit::sign::graph::position(s,cx);
     launch::mark("app.view.first");
@@ -194,10 +196,10 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                 {
                     sp.compare_pick = true;
                 }
-                // Images on an empty window: a new document of them (with a document open, images
+                // Images on an empty window or a Start tab: a new document of them (with a document open, images
                 // go on a page or in the sidebar, which take them first).
                 let (images, other): (Vec<std::path::PathBuf>, Vec<std::path::PathBuf>) = files.iter().cloned().partition(|f| edit::image_pages::is_image(f));
-                if !images.is_empty() && s.tabs.is_empty() {
+                if !images.is_empty() && (s.tabs.is_empty() || s.start_active()) {
                     edit::image_pages::new_document(s, &images);
                 }
                 let pdfs: Vec<std::path::PathBuf> = other.iter().filter(|f| files::is_pdf_file(f)).cloned().collect();
@@ -213,7 +215,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                     s.open_path(first);
                 }
             })
-            .accepts_drag(|s: &App, paths: &[std::path::PathBuf]| s.tabs.is_empty() || paths.iter().any(|p| !edit::image_pages::is_image(p)));
+            .accepts_drag(|s: &App, paths: &[std::path::PathBuf]| s.tabs.is_empty() || s.start_active() || paths.iter().any(|p| !edit::image_pages::is_image(p)));
     }
     let root = root
         .on_key_up(keymap::key_up)
@@ -257,6 +259,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     edit::redact::dialog(s, k, &mut layer);
     edit::dialogs(s, k, &mut layer);
     groups::dialog(s, k, &mut layer);
+    print::dialog(s, k, &mut layer);
     signatures::dialog(s, k, &mut layer, cx.window_size(), insets, cx.is_reduced_motion());
     export::dialog(s, k, &mut layer);
     image_export::layers(s, k, &mut layer);
@@ -304,7 +307,8 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     launch::mark("app.view.built");
     // The window lays out in the interface's language's direction (the pages keep the PDF's).
     // A paste with no field focused (the browser's ⌘V, macOS's Edit ▸ Paste): what the clipboard
-    // holds, into the library where it shows, else an image on the page (edit/picture.rs).
+    // holds, into the library where it shows, else a text box or an image on the page
+    // (edit/text_box.rs).
     rune_kit::root(root, layer).dir(i18n::direction()).on_paste_content(library::paste)
 }
 

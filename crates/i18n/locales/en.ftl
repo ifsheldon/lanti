@@ -501,6 +501,11 @@ match-pages = Match pages
 rename-bookmark = Rename bookmark
 # Bookmarks menu item.
 delete-bookmark = Delete bookmark
+# Right-click menu on several picked outline entries: deletes them all; $count is how many.
+delete-bookmarks = { $count ->
+    [one] Delete { $count } bookmark
+   *[other] Delete { $count } bookmarks
+}
 # Bookmarks menu item: points the bookmark at the page and place in view now.
 set-bookmark-to-current-view = Set bookmark to current view
 # Bookmarks menu item: makes the bookmark a child of the one above.
@@ -1113,6 +1118,8 @@ stamps-cant-keep = Can’t keep the stamp: { $error }
 stamps-turn = Turn 90°
 stamps-opacity-menu = Opacity…
 stamps-save-mine = Save to my stamps
+stamps-repeat-all = Repeat on all pages
+stamps-apply-all = Apply to all pages…
 stamps-saved = Saved to your stamps.
 # Settings ▸ Reader ▸ Stamps.
 stamps-settings = Stamps
@@ -1201,10 +1208,6 @@ recovery-some-apply = { $all ->
 ocr-preparing = Preparing text recognition (first run)…
 ocr-running = Recognising text…
 ocr-failed = Text in this page couldn’t be recognised
-# The browser: the pill that asks before text recognition first downloads; $size is its size (5.9 MB).
-ocr-web-consent = Download text recognition? Runs on this device. { $size }, once. Nothing from this document is sent.
-ocr-web-download = Download { $size }
-ocr-web-not-now = Not now
 # While it downloads, before its size is known; then with $loaded and $total, sizes (1.2 MB / 5.9 MB).
 ocr-web-downloading = Downloading text recognition
 ocr-web-downloading-size = Downloading text recognition { $loaded } / { $total }
@@ -1223,6 +1226,8 @@ ocr-web-save-failed = Couldn’t save searchable PDF
 ocr-web-find = Recognise text
 # File menu items (the browser): recognise every scanned page now; save a copy with the recognised text in it.
 ocr-recognize-all = Recognise all pages
+# The desktop's File menu: recognise the page in view again, whatever text it has (a screenshot on it, a damaged text layer).
+ocr-recognize-page = Recognise text on this page
 ocr-save-searchable = Save searchable PDF…
 # A link's address in a pill, when it won't be opened.
 link-not-opened = { $address } (not opened)
@@ -1233,6 +1238,9 @@ key-ctrl = Ctrl
 key-alt = Alt
 ## Printing. Errors show in a pill as "message: technical reason".
 
+print-orientation = Choose print orientation
+print-orientation-about = Auto turns each page to fit the paper. Changing orientation in the print dialog turns Auto off for this job.
+print-auto-orientation = Choose print orientation automatically
 # A pill while the print job is prepared.
 print-preparing = Preparing to print…
 print-refused = This document doesn’t allow printing
@@ -1266,6 +1274,9 @@ general = General
 language = Language
 # Under "Language".
 language-about = The app’s menus, buttons and messages
+# Settings > General: saves edits to the file they came from once editing pauses (off by default).
+auto-save = Save changes automatically
+auto-save-about = A few seconds after you stop editing, your changes are saved to their file. New documents, signed PDFs and redactions still wait for Save.
 # The choice that follows the computer's language.
 language-system = System default
 # The Language button while it follows the computer; $name is the language in use (Deutsch).
@@ -2869,6 +2880,8 @@ ocr-models-failed = Couldn’t download text recognition: { $reason }. Try again
 ocr-models-row-failed = Couldn’t download: { $reason }.
 ocr-models-offline = no internet connection
 ocr-models-stopped = the download stopped (curl { $code })
+# Linux: the models come over the system's curl, which isn't there.
+ocr-models-no-curl = curl isn’t installed
 ocr-models-damaged = a file arrived damaged
 
 ## Agents working in the window (OpenCode, and other apps through MCP).
@@ -3252,6 +3265,9 @@ fold-or-parent = Fold, or go to the parent
 unfold-or-child = Unfold, or go to the first child
 fold-all-inside = Fold everything inside
 unfold-all-inside = Unfold everything inside
+# The outline with the keyboard on it: Shift+Up and Shift+Down pick the entry above or below as well.
+add-entry-above = Add the entry above
+add-entry-below = Add the entry below
 delete-selected = Delete what’s selected
 remove-last-mark = Remove the last mark
 previous-choice = Previous choice
@@ -3397,6 +3413,14 @@ scene3d-zoom-out = Move away from model
 settings-3d-open = Open 3D models automatically
 # Under that switch.
 settings-3d-open-about = Models a document marks to open with their page open by themselves, a moment after it’s opened. Off, they wait for a click.
+# Settings ▸ General, a switch (desktop): whether a launch brings back the documents left open last time.
+settings-reopen = Reopen documents on launch
+# Under that switch. Unsaved changes are offered back after a crash whatever it says.
+settings-reopen-about = Bring back the documents left open last time. Off, only the files you open appear; unsaved changes are still offered back.
+# Settings ▸ General, a switch: whether the files closed last are kept and listed.
+settings-recent-files = Keep recent files
+# Under that switch; turning it off clears the list.
+settings-recent-files-about = Show the files you closed last when no document is open, and under Open recent. Off, none are kept and the list is cleared.
 # Settings ▸ Keyboard shortcuts: between a command's two shortcuts (Ctrl+Shift+P or Ctrl+K).
 shortcuts-or = or
 # Windows: a shortcut refused because Ctrl+Alt is AltGr there.
@@ -4787,6 +4811,8 @@ ungroup-tabs = Ungroup
 close-tab-group = Close group
 # All apps, tab layout and groups.
 open-in-group = Open in group
+# Desktop: the + on a tab group's chip, a new tab (the start screen) in that group.
+new-tab-in-group = New tab in group
 # All apps, tab layout and groups.
 tab-group-name = Group name
 # All apps, tab layout and groups.
