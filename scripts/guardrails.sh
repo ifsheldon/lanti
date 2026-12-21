@@ -37,9 +37,11 @@ if [ -z "$name" ] || [ -z "$id" ] || [ -z "$hans" ] || [ -z "$hant" ]; then
 else
   id_re=$(printf '%s' "$id" | sed 's/\./\\./g')
   names="$name|$hans|$hant"
-  hits=$(git grep -n -i -E "\"[^\"]*($names|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
-  hits+=$(git grep -n -i -E "$names|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
-  hits+=$(git grep -n -i -E "$names|$id_re" -- scripts)
+  # Compared as bytes: in a UTF-8 locale glibc's -i takes the Turkish dotless i for an i, and
+  # "bağlantı" (link) for the name.
+  hits=$(LC_ALL=C git grep -n -i -E "\"[^\"]*($names|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
+  hits+=$(LC_ALL=C git grep -n -i -E "$names|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
+  hits+=$(LC_ALL=C git grep -n -i -E "$names|$id_re" -- scripts)
   [ -z "$hits" ] || fail "the name or bundle id outside brand.rs" "$hits"
 fi
 
