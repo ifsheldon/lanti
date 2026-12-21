@@ -44,6 +44,13 @@ MATERIAL = [
     ("reader-ops", "Liberation (fonts for edited text)", "crates/ops/fonts/LICENSE-Liberation.txt"),
     ("reader-desktop", "PP-OCR models (text recognition)", "models/ocr/NOTICE.txt"),
     ("reader-setup", "Inter (the Windows setup)", "apps/setup/assets/Inter-LICENSE.txt"),
+    # The handwritten signature hands: pen paths drawn from these fonts, built into reader-ink
+    # and the bundled handwriting plugin.
+    ("reader-ink", "Mr Dafoe (handwritten signatures)", "crates/plugins/examples/handwriting/rush-OFL.txt"),
+    ("reader-ink", "Dancing Script (handwritten signatures)", "crates/plugins/examples/handwriting/loop-OFL.txt"),
+    ("reader-ink", "Alex Brush (handwritten signatures)", "crates/plugins/examples/handwriting/draft-OFL.txt"),
+    ("reader-ink", "Allura (handwritten signatures)", "crates/plugins/examples/handwriting/note-OFL.txt"),
+    ("reader-ink", "Playball (handwritten signatures)", "crates/plugins/examples/handwriting/flourish-OFL.txt"),
 ]
 
 LICENCE_NAME = re.compile(r"licen[cs]e|copying|copyright|notice|^ofl|^unlicense", re.I)
