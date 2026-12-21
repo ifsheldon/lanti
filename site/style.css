@@ -174,7 +174,7 @@ section.part { padding: 140px 0; }
 .foot { padding: 64px 0 72px; text-align: center; font-size: 15px; color: var(--muted); }
 .foot nav { height: auto; flex-wrap: wrap; justify-content: center; gap: 10px 26px; font-size: 15px; }
 .foot a { color: inherit; }
-.foot .signature { width: 200px; height: 96px; margin: 36px auto 14px; background: var(--line-strong); mask: url(/pics/signature.svg) center / contain no-repeat; }
+.foot .signature { width: 168px; height: 50px; margin: 40px auto 20px; background: light-dark(#aaa69e, #77736b); mask: url(/pics/signature.svg) center / contain no-repeat; }
 .page + .foot { border-top: 1px solid var(--line); }
 
 /* The small pages: download, docs. */
