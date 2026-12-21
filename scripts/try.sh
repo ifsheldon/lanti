@@ -17,6 +17,14 @@ while (($#)); do
 done
 if [[ -z $from ]]; then
   from=target/web
+  # The signing code's C (ring) is packed for the linker by `ar`, and macOS's own makes an empty
+  # archive of WebAssembly objects, which only shows as missing symbols minutes later.
+  if [[ $(uname) == Darwin && -z ${AR_wasm32_unknown_unknown:-} ]]; then
+    sysroot=$("${CARGO_HOME:-$HOME/.cargo}/bin/rustc" --print sysroot)
+    ar=$(find "$sysroot/lib/rustlib" -name llvm-ar | head -n 1)
+    [[ -n $ar ]] || { echo "llvm-ar is missing: rustup component add llvm-tools" >&2; exit 1; }
+    export AR_wasm32_unknown_unknown=$ar
+  fi
   bash scripts/web.sh --opt --out "$from"
 fi
 python3 - "$from" "$out" <<'PY'
