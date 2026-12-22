@@ -33,7 +33,7 @@ threads = ["reader-core/threads", "reader-ops/threads", "reader-export/threads",
 # Files by their paths: the Open and Save dialogs, recent files, the session, recovery journals,
 # the settings file, the log file, images saved beside an export, being the default PDF reader.
 # Without it files come and go as handles (the browser's file picker, drops and downloads).
-fs = ["rune/native-file-dialog", "reader-export/files"]
+fs = ["rune/native-file-dialog", "reader-export/files", "dep:lanti-default-app"]
 # Text the document's fonts and the standard ones can't draw, in the system's fonts.
 system-fonts = ["reader-core/system-fonts", "reader-ops/system-fonts", "reader-rune-view/system-fonts"]
 # Text recognition: Apple Vision, Windows OCR, PP-OCR with models on disk (src/ocr.rs).
@@ -128,7 +128,7 @@ rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868
 # remembered.
 lanti-state = { path = "../../crates/state" }
 # Reference files opened with this app (src/library/default_files.rs).
-lanti-default-app = { path = "../../crates/default-app" }
+lanti-default-app = { path = "../../crates/default-app", optional = true }
 # Import from Zotero (src/library/import.rs): reads Zotero's own database, so with the same SQLite,
 # and only where there is a disk to read it from.
 lanti-library-zotero = { path = "../../crates/library-zotero" }
