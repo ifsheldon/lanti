@@ -22,7 +22,7 @@ fn main() {
     let desktop = read("../desktop/Cargo.toml");
     let version = desktop.lines().find_map(|l| l.strip_prefix("version = \"")?.strip_suffix('"')).expect("apps/desktop/Cargo.toml version").to_string();
     let name = constant("NAME");
-    for (key, value) in [("NAME", name.clone()), ("ID", constant("BUNDLE_ID")), ("MAKER", constant("MAKER")), ("WEBSITE", constant("WEBSITE")), ("VERSION", version.clone())] {
+    for (key, value) in [("NAME", name.clone()), ("ID", constant("BUNDLE_ID")), ("SCHEME", constant("SCHEME")), ("MAKER", constant("MAKER")), ("WEBSITE", constant("WEBSITE")), ("VERSION", version.clone())] {
         println!("cargo:rustc-env=SETUP_{key}={value}");
     }
     payload(&out);

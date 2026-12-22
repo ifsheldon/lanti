@@ -32,7 +32,8 @@ case "$platform" in
     install -Dm644 "$ROOT/apps/desktop/assets/icon/icon.svg" "$stage/icons/hicolor/scalable/apps/$ID.svg"
     . "$ROOT/scripts/linux-desktop-entry.sh"
     desktop_entry "$APP" > "$stage/$ID.desktop"
-    files="$files $APP $ID.desktop icons"
+    link_entry "$APP" > "$stage/$ID.link.desktop"
+    files="$files $APP $ID.desktop $ID.link.desktop icons"
     ;;
   linux-x64-musl | linux-arm64-musl | darwin-x64 | darwin-arm64) ;;
   *) echo "Unknown platform $platform." >&2; exit 1 ;;

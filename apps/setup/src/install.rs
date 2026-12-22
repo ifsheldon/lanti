@@ -10,6 +10,7 @@ use reader_i18n::t;
 
 pub const NAME: &str = env!("SETUP_NAME");
 pub const ID: &str = env!("SETUP_ID");
+pub const SCHEME: &str = env!("SETUP_SCHEME");
 pub const VERSION: &str = env!("SETUP_VERSION");
 pub const MAKER: &str = env!("SETUP_MAKER");
 pub const WEBSITE: &str = env!("SETUP_WEBSITE");

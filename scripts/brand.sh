@@ -5,6 +5,7 @@
 #   NAME_HANS, NAME_HANT  the display name in Simplified and Traditional Chinese, for what the
 #            system localises (the desktop entry's Name[zh_*], the bundle's InfoPlist.strings)
 #   ID       BUNDLE_ID: macOS bundle identifier, Linux app id, desktop entry and icon names
+#   SCHEME   the app's own links' scheme (brand.rs)
 #   CLI      the CLI's [[bin]] name (apps/cli/Cargo.toml), also the release files' prefix
 #   LOWER    NAME in lower case; APP, the desktop app's package and binary, is
 #            <lower>-desktop; the CLI's package is <lower>-cli (its command is CLI), the Windows
@@ -17,12 +18,14 @@ NAME=$(sed -n 's/^pub const NAME: &str = "\(.*\)";/\1/p' "$BRAND")
 NAME_HANS=$(sed -n 's/^pub const NAME_ZH_HANS: &str = "\(.*\)";/\1/p' "$BRAND")
 NAME_HANT=$(sed -n 's/^pub const NAME_ZH_HANT: &str = "\(.*\)";/\1/p' "$BRAND")
 ID=$(sed -n 's/^pub const BUNDLE_ID: &str = "\(.*\)";/\1/p' "$BRAND")
+# shellcheck disable=SC2034 # Used by the scripts that source this.
+SCHEME=$(sed -n 's/^pub const SCHEME: &str = "\(.*\)";/\1/p' "$BRAND")
 CLI=$(awk '/^\[\[bin\]\]/{b=1} b && /^name/{gsub(/"/,"",$3); print $3; exit}' "$ROOT/apps/cli/Cargo.toml")
 LOWER=$(echo "$NAME" | tr '[:upper:]' '[:lower:]')
 # shellcheck disable=SC2034 # Used by the scripts that source this.
 APP="$LOWER-desktop"
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/apps/desktop/Cargo.toml" | head -1)
-[ -n "$NAME" ] && [ -n "$NAME_HANS" ] && [ -n "$NAME_HANT" ] && [ -n "$ID" ] && [ -n "$CLI" ] && [ -n "$VERSION" ] || {
+[ -n "$NAME" ] && [ -n "$NAME_HANS" ] && [ -n "$NAME_HANT" ] && [ -n "$ID" ] && [ -n "$SCHEME" ] && [ -n "$CLI" ] && [ -n "$VERSION" ] || {
   echo "Could not read the names from $BRAND and apps/cli/Cargo.toml." >&2
   exit 1
 }

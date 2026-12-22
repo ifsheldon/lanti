@@ -134,7 +134,7 @@ uninstall() {
     fi
   done
   if [ "$os" = linux ] && [ -f "$desktop" ] && grep -Fxq "$marker" "$desktop"; then
-    rm -f "$desktop" "$data"/icons/hicolor/*/apps/"$id".png "$data/icons/hicolor/scalable/apps/$id.svg"
+    rm -f "$desktop" "${desktop%.desktop}.link.desktop" "$data"/icons/hicolor/*/apps/"$id".png "$data/icons/hicolor/scalable/apps/$id.svg"
     refresh_launcher
     echo "Removed $desktop"
   fi
@@ -301,6 +301,12 @@ if [ -f "$dir/$app" ] && [ -f "$tmp/unpacked/$id.desktop" ]; then
     { sed "s|^Exec=[^ ]*|Exec=\"$exec_path\"|" "$tmp/unpacked/$id.desktop"; echo "$marker"; } > "$tmp/$id.desktop"
     chmod 644 "$tmp/$id.desktop"
     mv -f "$tmp/$id.desktop" "$desktop"
+    # The entry for the app's own links, which its browser extension opens it with.
+    if [ -f "$tmp/unpacked/$id.link.desktop" ]; then
+      sed "s|^Exec=[^ ]*|Exec=\"$exec_path\"|" "$tmp/unpacked/$id.link.desktop" > "$tmp/$id.link.desktop"
+      chmod 644 "$tmp/$id.link.desktop"
+      mv -f "$tmp/$id.link.desktop" "${desktop%.desktop}.link.desktop"
+    fi
     refresh_launcher
   fi
 fi

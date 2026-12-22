@@ -26,3 +26,10 @@ desktop_entry() { # Exec command
     [ -z "$c" ] || printf 'Comment[%s]=%s\n' "$loc" "$c"
   done
 }
+
+# The app's own links ($SCHEME://open): an entry of its own that launchers don't show, so the app's
+# keeps taking files as paths (%F). Links need %u, which would hand it files as file:// URIs.
+link_entry() { # Exec command
+  printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s %%u\nIcon=%s\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/%s;\nStartupNotify=true\nStartupWMClass=%s\n' \
+    "$NAME" "$1" "$ID" "$SCHEME" "$ID"
+}

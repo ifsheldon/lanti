@@ -64,6 +64,7 @@ stage() {
   icons "$r/share/icons"
   install -d -m755 "$r/share/applications"
   desktop_entry "$3" > "$r/share/applications/$ID.desktop"
+  link_entry "$3" > "$r/share/applications/$ID.link.desktop"
   if [ "${BUNDLE_OCR_MODELS:-0}" = 1 ]; then
     m="${READER_OCR_MODELS:-$HOME/.cache/reader-ocr/models}"
     mkdir -p "$r/share/$ID/ocr-models"
@@ -180,7 +181,7 @@ install)
   ;;
 uninstall)
   PREFIX=${2:-$HOME/.local}
-  rm -f "$PREFIX/bin/$APP" "$PREFIX/bin/$CLI" "$PREFIX/share/applications/$ID.desktop"
+  rm -f "$PREFIX/bin/$APP" "$PREFIX/bin/$CLI" "$PREFIX/share/applications/$ID.desktop" "$PREFIX/share/applications/$ID.link.desktop"
   rm -f "$PREFIX/share/icons/hicolor/"*"/apps/$ID.png" "$PREFIX/share/icons/hicolor/scalable/apps/$ID.svg"
   rm -rf "$PREFIX/share/$ID/ocr-models"
   for f in LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt; do rm -f "$PREFIX/share/$ID/$f"; done

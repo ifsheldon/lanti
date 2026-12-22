@@ -108,6 +108,25 @@ done
 # Scanner discovery browses eSCL's services through Bonjour (crates/scan/src/escl/dnssd_macos.rs):
 # macOS asks once whether the app may find devices on the local network, saying why.
 LOCALIZATIONS=$(for f in "$ROOT"/crates/i18n/locales/*.ftl; do printf '<string>%s</string>' "$(basename "$f" .ftl)"; done)
+# What the system starts at login once the person switches it on in Settings
+# (apps/desktop/src/library/resident.rs): the app's program without a window. A launch agent, since
+# a login item gets no arguments.
+mkdir -p "$APP/Contents/Library/LaunchAgents"
+cat > "$APP/Contents/Library/LaunchAgents/$ID.stay.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$ID.stay</string>
+  <key>BundleProgram</key><string>Contents/MacOS/$NAME</string>
+  <key>ProgramArguments</key><array><string>$NAME</string><string>--stay</string></array>
+  <key>AssociatedBundleIdentifiers</key><string>$ID</string>
+  <key>LimitLoadToSessionType</key><string>Aqua</string>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>RunAtLoad</key><true/>
+</dict>
+</plist>
+EOF
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -129,6 +148,14 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>NSLocalNetworkUsageDescription</key><string>$NAME looks for scanners on your network, to scan pages into a PDF.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>$NAME keeps your library in Documents, unless you choose another place.</string>
   <key>NSBonjourServices</key><array><string>_uscan._tcp</string><string>_uscans._tcp</string></array>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>$ID</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>CFBundleURLSchemes</key><array><string>$SCHEME</string></array>
+    </dict>
+  </array>
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>

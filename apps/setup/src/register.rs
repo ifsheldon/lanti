@@ -21,7 +21,7 @@ use windows::Win32::UI::WindowsAndMessaging::{HWND_BROADCAST, SMTO_ABORTIFHUNG, 
 use windows::core::{GUID, HSTRING, Interface, w};
 use windows_registry::CURRENT_USER;
 
-use crate::install::{ID, MAKER, NAME, VERSION, WEBSITE, app_exe};
+use crate::install::{ID, MAKER, NAME, SCHEME, VERSION, WEBSITE, app_exe};
 
 const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 const START_MENU_REL: &str = r"Microsoft\Windows\Start Menu\Programs";
@@ -194,6 +194,11 @@ pub fn register(root: &Path) -> Result<(), String> {
     CURRENT_USER.create(format!(r"{classes}\DefaultIcon")).and_then(|k| k.set_string("", format!("\"{}\",0", exe.display()))).map_err(r)?;
     CURRENT_USER.create(format!(r"{classes}\shell\open\command")).and_then(|k| k.set_string("", open_command(&exe))).map_err(r)?;
     CURRENT_USER.create(r"Software\Classes\.pdf\OpenWithProgids").and_then(|k| k.set_string(progid(), "")).map_err(r)?;
+    // The app's own links, with which the browser's extension opens it. The link isn't passed on:
+    // it only opens the app, and any page could put arguments in one.
+    let links = format!(r"Software\Classes\{SCHEME}");
+    CURRENT_USER.create(&links).and_then(|k| k.set_string("", format!("URL:{NAME}")).and_then(|()| k.set_string("URL Protocol", ""))).map_err(r)?;
+    CURRENT_USER.create(format!(r"{links}\shell\open\command")).and_then(|k| k.set_string("", format!("\"{}\"", exe.display()))).map_err(r)?;
     let caps = format!(r"Software\{ID}\Capabilities");
     let k = CURRENT_USER.create(&caps).map_err(r)?;
     k.set_string("ApplicationName", NAME).map_err(r)?;
@@ -220,6 +225,9 @@ pub fn unregister(root: &Path) -> Vec<String> {
     note("Apps & features", gone(CURRENT_USER.remove_tree(uninstall_key())));
     note("PATH", remove_from_path(&root.join("bin")).map_err(|e| e.message()));
     note("PDF files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", progid()))));
+    note("Links", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{SCHEME}"))));
+    // What the app's Settings had started at login (`library/resident.rs`).
+    note("Start at login", CURRENT_USER.create(r"Software\Microsoft\Windows\CurrentVersion\Run").map_or(Ok(()), |k| gone(k.remove_value(ID))));
     note("Open with", CURRENT_USER.create(r"Software\Classes\.pdf\OpenWithProgids").map_or(Ok(()), |k| gone(k.remove_value(progid()))));
     // The app's own key holds only the setup's Capabilities: all of it goes.
     note("Default apps", gone(CURRENT_USER.remove_tree(format!(r"Software\{ID}"))));
