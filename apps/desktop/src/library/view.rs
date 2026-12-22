@@ -588,7 +588,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 }
             })
     })
-    .on_sort(|s: &mut App, col, dir: SortDir, _| super::sort_by(s, col, dir))
+    .on_sort(|s: &mut App, col, dir: SortDir, tx| super::sort_by(s, col, dir, tx))
     .on_select(|s: &mut App, _id, _| super::selected(s))
     .on_open(|s: &mut App, id, tx| {
         if let Some(&i) = s.library.data.as_ref().and_then(|d| d.by_id.get(id)) {
@@ -646,7 +646,7 @@ fn k_small(k: &Kit) -> rune::TextStyle {
     k.ty.small
 }
 
-fn row_id(s: &App, i: usize) -> Cow<'_, str> {
+pub(super) fn row_id(s: &App, i: usize) -> Cow<'_, str> {
     let st = &s.library;
     if let Some(p) = pending_rows(s).get(i) {
         return Cow::Owned(format!("pending-{}", p.id));

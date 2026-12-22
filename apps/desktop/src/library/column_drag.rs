@@ -108,10 +108,10 @@ pub fn header(s: &App, id: &str, k: &Kit, font: TextStyle, ink: (Color, Color), 
     let press = over()
         .key("press")
         .a11y_hidden()
-        .on_press(move |s: &mut App, _: &mut Tx| {
+        .on_press(move |s: &mut App, tx: &mut Tx| {
             let dir = s.library.table.next_sort(column.id());
             s.library.table.set_sort(column.id(), dir);
-            super::sort_by(s, column.id(), dir);
+            super::sort_by(s, column.id(), dir, tx);
         })
         .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| dragged(s, column, d, tx));
     let cell = row().h(HEADER_H).min_w(0.0).shrink().center_y().child(title().key("title").help_when_truncated(columns::name(column)).a11y_hidden());
