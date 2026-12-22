@@ -45,7 +45,7 @@
 | `zotero-schema` | 2021-05-28 | 64 个 | **会丢字段**，见下。第 13 版（桌面端 10.0.10 是第 44 版） |
 
 - 服务端收条目时，类型和字段以桌面端那份（`zotero-pins/zotero/resource/schema/global`）为准。
-- `zotero-schema` 太旧是上游的一个 bug。扩展用它把 CSL JSON 转成条目，Zenodo、ORCID 和少数 DOI 注册机构走这条路。存 arXiv 不走。
+- `zotero-schema` 太旧是上游的一个 bug。扩展用它把 CSL JSON 转成条目，Zenodo 这类 InvenioRDM 网站和少数 DOI 注册机构走这条路。存 arXiv 不走。
   - 2026-12-22 用固定的代码试过：预印本、数据集、软件和标准都变成 `document`，版本号、标准号、预印本的 DOI、PMID 和会议名直接丢掉。拿一条真的 Zenodo 软件记录（3233986）试，版本号没了。没有在浏览器里走完整个流程。
   - 上游知道要换，没有写明后果：[#390](https://github.com/zotero/zotero-connectors/issues/390)（2022 年）、[#427](https://github.com/zotero/zotero-connectors/issues/427)（2023 年），都还开着。
   - 修法：在我们的构建里把 `zotero-schema` 和 `utilities` **一起**换成新的，试过上面几类都对。只换前者会报错，因为 `utilities` 里的字段清单也旧。
