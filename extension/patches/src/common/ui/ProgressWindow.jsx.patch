@@ -238,7 +238,7 @@
  				backgroundImage: `url('${item.iconSrc}')`,
  				backgroundPosition: "",
  				backgroundSize: "contain"
-@@ -984,14 +1076,90 @@
+@@ -984,13 +1076,88 @@
  		);
  		
  		return (
@@ -252,9 +252,9 @@
 +					</div>
 +					{this.renderReport(item)}
  				</div>
- 			</div>
- 		);
- 	}
++			</div>
++		);
++	}
 +
 +	/**
 +	 * What became of an item, and what can be done about it
@@ -270,8 +270,8 @@
 +			<div className="ProgressWindow-report" onKeyPress={(e) => e.stopPropagation()}>
 +				{notes}
 +				{actions.length ? <div className="ProgressWindow-actions">{actions}</div> : ""}
-+			</div>
-+		);
+ 			</div>
+ 		);
 +		const note = (text, more = "") => <div className={"ProgressWindow-note" + more}>{text}</div>;
 +
 +		// The PDF of an item
@@ -303,6 +303,10 @@
 +			actions.push(action('lanti_saveAnother', [], () => this.act(item, 'choose', 'new')));
 +			actions.push(action('lanti_leave', [], () => this.act(item, 'choose', 'cancel')));
 +		}
++		// Not beside the key: in most languages there is no room for both
++		if (key && this.state.shows) {
++			actions.push(action('lanti_show', ZOTERO_CONFIG.CLIENT_NAME, () => this.act(item, 'show')));
++		}
 +		return row(
 +			<React.Fragment>
 +				{report.status == 'other_version' && versions
@@ -317,21 +321,15 @@
 +						<span className="ProgressWindow-copied" role="status">
 +							{this.state.copied == item.id ? Zotero.getString('lanti_copied') : ""}
 +						</span>
-+						{this.state.shows
-+							? <button className="ProgressWindow-action" onClick={() => this.act(item, 'show')}>
-+								{Zotero.getString('lanti_show', ZOTERO_CONFIG.CLIENT_NAME)}
-+							</button>
-+							: ""}
 +					</div>
 +					: ""}
 +			</React.Fragment>,
 +			actions
 +		);
-+	}
+ 	}
  	
  	renderErrors() {
- 		return (
-@@ -1008,13 +1176,15 @@
+@@ -1008,13 +1175,15 @@
  		var contents = "";
  		
  		if (err === "translationError") {
@@ -354,7 +352,7 @@
  		}
  		else if (err === "fallback") {
  			let t1 = `<b>${args[0]}</b>`
-@@ -1024,44 +1194,21 @@
+@@ -1024,44 +1193,21 @@
  			};
  			contents = <span dangerouslySetInnerHTML={html}/>;
  		}
@@ -411,7 +409,7 @@
  				{contents}
  			</div>
  		);
-@@ -1070,7 +1217,7 @@
+@@ -1070,7 +1216,7 @@
  	render() {
  		return (
  			<div ref={(el) => {this.rootNode = el}}
@@ -420,7 +418,7 @@
  					onMouseEnter={this.handleMouseEnter}
  					onMouseLeave={this.handleMouseLeave}
  					onClick={this.handleUserInteraction}
-@@ -1093,7 +1240,7 @@
+@@ -1093,7 +1239,7 @@
  			: "collection.svg";
  		var style = {
  			maskImage: `url('${Zotero.UI.style.imageBase}${image}')`,

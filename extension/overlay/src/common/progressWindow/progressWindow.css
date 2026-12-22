@@ -266,7 +266,6 @@ body {
 	cursor: copy;
 }
 .ProgressWindow-copied { color: var(--text-muted); font-size: 12px; }
-.ProgressWindow-keyRow .ProgressWindow-action { margin-inline-start: auto; flex-shrink: 0; }
 
 .ProgressWindow-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 
