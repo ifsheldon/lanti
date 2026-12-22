@@ -3382,6 +3382,36 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } ve { $count } tane daha
 library-couldnt-export-bib = BibTeX dışa aktarılamadı
+library-export-marked = Ek açıklamalı PDF…
+library-export-marked-menu = Ek açıklamalı PDF’yi dışa aktar…
+library-export-marked-long = Ek açıklamalı PDF’yi dışa aktar
+library-export-marked-about = Vurgularınızın, notlarınızın ve çizimlerinizin sayfalarında olduğu bir makale kopyası; yorumlar dahildir. Her PDF okuyucu bunları gösterir.
+library-export-embed = Ek açıklamaları XFDF olarak iliştir
+library-export-embed-about = { $app } böylece onları olduğu gibi geri alabilir.
+library-export-xfdf = Ek açıklamalar (XFDF)…
+library-export-xfdf-menu = XFDF olarak dışa aktar…
+library-export-xfdf-long = Ek açıklamaları XFDF olarak dışa aktar
+library-import-annotations = Ek açıklamaları içe aktar…
+library-own-annotations = PDF’nin kendi ek açıklamalarını kitaplığa kopyala
+library-exported-annotations = { $count } ek açıklama { $file } dosyasına aktarıldı.
+library-annotations-not-exported = { $count } tanesi dışa aktarılamadı.
+library-imported-annotations = { $key } öğesine { $count } ek açıklama eklendi.
+library-no-new-annotations = { $key } öğesinde bu ek açıklamaların hepsi zaten var.
+library-annotations-differ-kept = { $count } tanesi buradakinden farklı; buradaki korundu.
+library-annotations-not-added = { $count } tanesi eklenemedi.
+library-couldnt-export-annotations = Ek açıklamalar dışa aktarılamadı
+library-couldnt-import-annotations = Ek açıklamalar içe aktarılamadı
+library-came-with-annotations = { $count ->
+    [one] Bu PDF, kitaplığa eklenebilecek ek açıklamalar içeriyor.
+   *[other] { $count } PDF, kitaplığa eklenebilecek ek açıklamalar içeriyor.
+}
+library-bring-in = Ekle
+library-annotations-differ = Hangi ek açıklamalar eklensin?
+library-annotations-differ-about = Bu PDF dışa aktarıldıktan sonra sayfalarda { $count } ek açıklama değiştirildi.
+library-take-exported = Dışa aktarıldığı gibi
+library-take-pages = Sayfalardaki gibi
+library-drop-annotations = Ek açıklamaları { $key } öğesine ekle
+library-drop-annotations-where = Bu ek açıklamaları eklemek için bir makalenin üzerine bırakın
 library-keep-key = Mevcut anahtarı koru
 library-drop-add = { $project } projesine ekle
 library-drop-add-in = { $project } › { $collection } içine ekle

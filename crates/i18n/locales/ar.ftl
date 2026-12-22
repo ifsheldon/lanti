@@ -3756,6 +3756,36 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } و{ $count } غيرها
 library-couldnt-export-bib = تعذّر تصدير BibTeX
+library-export-marked = PDF مع التعليقات التوضيحية…
+library-export-marked-menu = تصدير PDF مع التعليقات التوضيحية…
+library-export-marked-long = تصدير PDF مع التعليقات التوضيحية
+library-export-marked-about = نسخة من الورقة عليها تظليلاتك وملاحظاتك ورسوماتك، مع التعليقات. يعرضها أي قارئ PDF.
+library-export-embed = إرفاق التعليقات التوضيحية بصيغة XFDF
+library-export-embed-about = يستطيع { $app } عندئذ استعادتها كما هي تمامًا.
+library-export-xfdf = التعليقات التوضيحية (XFDF)…
+library-export-xfdf-menu = تصدير بصيغة XFDF…
+library-export-xfdf-long = تصدير التعليقات التوضيحية بصيغة XFDF
+library-import-annotations = استيراد تعليقات توضيحية…
+library-own-annotations = نسخ التعليقات التوضيحية الموجودة في PDF إلى المكتبة
+library-exported-annotations = عدد التعليقات التوضيحية المصدّرة إلى { $file }: { $count }.
+library-annotations-not-exported = تعذّر تصدير { $count }.
+library-imported-annotations = عدد التعليقات التوضيحية المضافة إلى { $key }: { $count }.
+library-no-new-annotations = كل هذه التعليقات التوضيحية موجودة في { $key } بالفعل.
+library-annotations-differ-kept = عدد المختلف عما هو هنا: { $count }، وقد أُبقي على ما هو هنا.
+library-annotations-not-added = تعذّرت إضافة { $count }.
+library-couldnt-export-annotations = تعذّر تصدير التعليقات التوضيحية
+library-couldnt-import-annotations = تعذّر استيراد التعليقات التوضيحية
+library-came-with-annotations = { $count ->
+    [one] يحتوي ملف PDF هذا على تعليقات توضيحية يمكن إضافتها إلى المكتبة.
+   *[other] عدد ملفات PDF التي تحتوي على تعليقات توضيحية يمكن إضافتها إلى المكتبة: { $count }.
+}
+library-bring-in = إضافتها
+library-annotations-differ = أي تعليقات توضيحية تريد إضافتها؟
+library-annotations-differ-about = عدد التعليقات التوضيحية التي تغيّرت على الصفحات بعد تصدير ملف PDF هذا: { $count }.
+library-take-exported = كما صُدّرت
+library-take-pages = كما هي على الصفحات
+library-drop-annotations = إضافة التعليقات التوضيحية إلى { $key }
+library-drop-annotations-where = أفلِت على ورقة لإضافة هذه التعليقات التوضيحية إليها
 library-keep-key = الإبقاء على المفتاح الحالي
 library-drop-add = إضافة إلى { $project }
 library-drop-add-in = إضافة إلى { $project } › { $collection }

@@ -3397,6 +3397,36 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } और { $count } अन्य
 library-couldnt-export-bib = BibTeX एक्सपोर्ट नहीं हो सका
+library-export-marked = एनोटेशन वाली PDF…
+library-export-marked-menu = एनोटेशन वाली PDF एक्सपोर्ट करें…
+library-export-marked-long = एनोटेशन वाली PDF एक्सपोर्ट करें
+library-export-marked-about = पेपर की एक कॉपी, जिसके पेजों पर आपके हाइलाइट, नोट और ड्रॉइंग हैं, टिप्पणियों सहित। कोई भी PDF रीडर इन्हें दिखाता है।
+library-export-embed = एनोटेशन XFDF के रूप में जोड़ें
+library-export-embed-about = इससे { $app } इन्हें ठीक वैसे ही वापस ला सकता है।
+library-export-xfdf = एनोटेशन (XFDF)…
+library-export-xfdf-menu = XFDF के रूप में एक्सपोर्ट करें…
+library-export-xfdf-long = एनोटेशन XFDF के रूप में एक्सपोर्ट करें
+library-import-annotations = एनोटेशन इंपोर्ट करें…
+library-own-annotations = PDF के अपने एनोटेशन लाइब्रेरी में कॉपी करें
+library-exported-annotations = { $count } एनोटेशन { $file } में एक्सपोर्ट हुए।
+library-annotations-not-exported = { $count } एक्सपोर्ट नहीं हो सके।
+library-imported-annotations = { $key } में { $count } एनोटेशन जोड़े गए।
+library-no-new-annotations = { $key } में ये सभी एनोटेशन पहले से हैं।
+library-annotations-differ-kept = { $count } यहाँ वाले से अलग हैं; यहाँ वाले रखे गए।
+library-annotations-not-added = { $count } जोड़े नहीं जा सके।
+library-couldnt-export-annotations = एनोटेशन एक्सपोर्ट नहीं हो सके
+library-couldnt-import-annotations = एनोटेशन इंपोर्ट नहीं हो सके
+library-came-with-annotations = { $count ->
+    [one] { $count } PDF में ऐसे एनोटेशन हैं जिन्हें लाइब्रेरी में जोड़ा जा सकता है।
+   *[other] { $count } PDF में ऐसे एनोटेशन हैं जिन्हें लाइब्रेरी में जोड़ा जा सकता है।
+}
+library-bring-in = जोड़ें
+library-annotations-differ = कौन-से एनोटेशन जोड़ें?
+library-annotations-differ-about = यह PDF एक्सपोर्ट होने के बाद पेजों पर { $count } एनोटेशन बदले गए।
+library-take-exported = एक्सपोर्ट के समय वाले
+library-take-pages = पेजों पर मौजूद
+library-drop-annotations = { $key } में एनोटेशन जोड़ें
+library-drop-annotations-where = ये एनोटेशन जोड़ने के लिए किसी पेपर पर छोड़ें
 library-keep-key = मौजूदा कुंजी रखें
 library-drop-add = { $project } में जोड़ें
 library-drop-add-in = { $project } › { $collection } में जोड़ें

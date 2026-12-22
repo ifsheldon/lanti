@@ -3617,6 +3617,48 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } и ещё { $count }
 library-couldnt-export-bib = Не удалось экспортировать BibTeX
+library-export-marked = PDF с аннотациями…
+library-export-marked-menu = Экспортировать PDF с аннотациями…
+library-export-marked-long = Экспортировать PDF с аннотациями
+library-export-marked-about = Копия статьи с вашими выделениями, заметками и рисунками на страницах, включая комментарии. Их покажет любая программа для чтения PDF.
+library-export-embed = Вложить аннотации в формате XFDF
+library-export-embed-about = Тогда { $app } сможет вернуть их точно такими же.
+library-export-xfdf = Аннотации (XFDF)…
+library-export-xfdf-menu = Экспортировать в XFDF…
+library-export-xfdf-long = Экспортировать аннотации в XFDF
+library-import-annotations = Импортировать аннотации…
+library-own-annotations = Скопировать аннотации самого PDF в библиотеку
+library-exported-annotations = { $count ->
+    [one] { $count } аннотация экспортирована в { $file }.
+    [few] { $count } аннотации экспортированы в { $file }.
+   *[other] { $count } аннотаций экспортировано в { $file }.
+}
+library-annotations-not-exported = Не удалось экспортировать: { $count }.
+library-imported-annotations = { $count ->
+    [one] { $count } аннотация добавлена к { $key }.
+    [few] { $count } аннотации добавлены к { $key }.
+   *[other] { $count } аннотаций добавлено к { $key }.
+}
+library-no-new-annotations = В { $key } уже есть все эти аннотации.
+library-annotations-differ-kept = Отличаются от имеющихся здесь: { $count }. Оставлены имеющиеся.
+library-annotations-not-added = Не удалось добавить: { $count }.
+library-couldnt-export-annotations = Не удалось экспортировать аннотации
+library-couldnt-import-annotations = Не удалось импортировать аннотации
+library-came-with-annotations = { $count ->
+    [one] PDF с аннотациями, которые можно добавить в библиотеку: { $count }.
+   *[other] PDF с аннотациями, которые можно добавить в библиотеку: { $count }.
+}
+library-bring-in = Добавить
+library-annotations-differ = Какие аннотации добавить?
+library-annotations-differ-about = { $count ->
+    [one] После экспорта этого PDF на страницах изменена { $count } аннотация.
+    [few] После экспорта этого PDF на страницах изменены { $count } аннотации.
+   *[other] После экспорта этого PDF на страницах изменено { $count } аннотаций.
+}
+library-take-exported = Как при экспорте
+library-take-pages = Как на страницах
+library-drop-annotations = Добавить аннотации к { $key }
+library-drop-annotations-where = Перетащите на статью, чтобы добавить к ней эти аннотации
 library-keep-key = Оставить текущий ключ
 library-drop-add = Добавить в { $project }
 library-drop-add-in = Добавить в { $project } › { $collection }

@@ -380,6 +380,11 @@ pub(super) fn add_blank(s: &mut App, kind: &str) {
 /// Files dropped on the library: PDFs and `.bib` files, into `collection` (none: the one picked).
 /// Files of another kind are asked about (`Unsure`).
 pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<String>) {
+    // Annotations are some paper's: beside one, nothing to add them to.
+    if super::exchange::all_xfdf(files) {
+        notice::show(s, t::library_drop_annotations_where().to_string(), None);
+        return;
+    }
     let collection = collection.unwrap_or_else(|| picked_collection(s));
     let mut reqs = Vec::new();
     let mut unread = Vec::new();
@@ -447,6 +452,9 @@ fn picture_file(png: &[u8]) -> std::io::Result<PathBuf> {
 /// A PDF dropped on an item: its attachment when it has none (spec 7.1); otherwise, and for
 /// anything else, as if dropped beside it, in its collection.
 pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
+    if super::exchange::dropped(s, files, index) {
+        return;
+    }
     let Some(item) = s.library.data.as_ref().and_then(|d| d.lib.items.get(index)) else { return };
     let (key, collection, bare) = (item.key.clone(), item.collection_path(), item.attachments().is_empty());
     if let [one] = files
@@ -466,6 +474,10 @@ pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
 /// are added there unseen and a notice says what came of them (`report_away`). The CLI's
 /// `lib add <file> --project <dir>` is the same add; staying or going is the app's preference.
 pub fn drop_on_project(s: &mut App, files: &[PathBuf], project: PathBuf) {
+    if super::exchange::all_xfdf(files) {
+        notice::show(s, t::library_drop_annotations_where().to_string(), None);
+        return;
+    }
     let mut reqs = Vec::new();
     let mut unread = Vec::new();
     for f in files {
@@ -784,6 +796,9 @@ pub(super) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
     match result {
         Ok(a) => {
             s.library.ingest.added.push(a.dir.clone());
+            if matches!(job.req.input, Input::Pdf(_)) {
+                super::exchange::added(s, &a.dir);
+            }
             if ingest::is_blank(&job.req) {
                 s.library.blank.added(a.dir.clone());
             }

@@ -84,6 +84,7 @@ mod detail;
 mod detail_fields;
 pub mod edit_mode;
 mod drop_layer;
+pub mod exchange;
 mod export;
 mod fields;
 pub mod first_run;
@@ -300,6 +301,8 @@ pub struct State {
     pub reading: remember::Reading,
     /// Export BibTeX… writing the project's `.bib`.
     exporting: export::Exporting,
+    /// Annotations going out to other programs or coming in.
+    pub exchange: exchange::Exchange,
     /// Where files being dragged over the library would go: a collection's row or an item's.
     pub drop_at: Option<String>,
     /// The item row the layer last named during this drag (`drop_at` as it was), kept through
@@ -408,6 +411,7 @@ impl State {
             panes: p.panes,
             reading: remember::Reading::default(),
             exporting: export::Exporting::default(),
+            exchange: exchange::Exchange::default(),
             drop_at: None,
             drop_named: None,
             drag: None,
@@ -666,6 +670,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= remember::poll(s, tx);
     changed |= shelf::poll(s, tx);
     changed |= export::poll(s);
+    changed |= exchange::poll(s);
     changed |= tools::poll(s);
     changed |= notice::poll(s, tx);
     detail::poll(s);

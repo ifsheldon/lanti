@@ -3185,6 +3185,36 @@ library-exported-bib = 항목 { $count }개를 { $file }(으)로 내보냈습니
 library-bib-left-out = 항목 { $count }개({ $keys })는 ref.bib를 읽을 수 없어 제외했습니다. 항목을 선택하면 이유를 볼 수 있습니다.
 library-keys-and-more = { $keys } 외 { $count }개
 library-couldnt-export-bib = BibTeX를 내보낼 수 없음
+library-export-marked = 주석이 포함된 PDF…
+library-export-marked-menu = 주석이 포함된 PDF 내보내기…
+library-export-marked-long = 주석이 포함된 PDF 내보내기
+library-export-marked-about = 하이라이트, 메모, 그림을 페이지에 그린 논문 사본입니다. 댓글도 포함되며 모든 PDF 리더에서 볼 수 있습니다.
+library-export-embed = 주석을 XFDF로 첨부
+library-export-embed-about = { $app }에서 주석을 그대로 되돌릴 수 있습니다.
+library-export-xfdf = 주석(XFDF)…
+library-export-xfdf-menu = XFDF로 내보내기…
+library-export-xfdf-long = 주석을 XFDF로 내보내기
+library-import-annotations = 주석 가져오기…
+library-own-annotations = PDF 자체의 주석을 라이브러리에 복사
+library-exported-annotations = 주석 { $count }개를 { $file }(으)로 내보냈습니다.
+library-annotations-not-exported = { $count }개는 내보낼 수 없었습니다.
+library-imported-annotations = { $key }에 주석 { $count }개를 추가했습니다.
+library-no-new-annotations = { $key }에 이 주석이 이미 모두 있습니다.
+library-annotations-differ-kept = { $count }개는 여기 있는 것과 달라서 여기 있는 것을 유지했습니다.
+library-annotations-not-added = { $count }개는 추가할 수 없었습니다.
+library-couldnt-export-annotations = 주석을 내보낼 수 없음
+library-couldnt-import-annotations = 주석을 가져올 수 없음
+library-came-with-annotations = { $count ->
+    [one] 이 PDF에는 라이브러리에 추가할 수 있는 주석이 들어 있습니다.
+   *[other] PDF { $count }개에 라이브러리에 추가할 수 있는 주석이 들어 있습니다.
+}
+library-bring-in = 추가
+library-annotations-differ = 어떤 주석을 추가할까요?
+library-annotations-differ-about = 이 PDF를 내보낸 뒤 페이지의 주석 { $count }개가 변경되었습니다.
+library-take-exported = 내보낼 때의 주석
+library-take-pages = 페이지의 현재 주석
+library-drop-annotations = { $key }에 주석 추가
+library-drop-annotations-where = 논문 위에 놓으면 주석이 추가됩니다
 library-keep-key = 현재 키 유지
 library-drop-add = { $project }에 추가
 library-drop-add-in = { $project } › { $collection }에 추가

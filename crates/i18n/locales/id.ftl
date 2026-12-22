@@ -3187,6 +3187,36 @@ library-exported-bib = { $count } entri diekspor ke { $file }.
 library-bib-left-out = { $count } item dilewati ({ $keys }): file ref.bib-nya tidak dapat dibaca. Pilih salah satu untuk melihat alasannya.
 library-keys-and-more = { $keys } dan { $count } lainnya
 library-couldnt-export-bib = Tidak dapat mengekspor BibTeX
+library-export-marked = PDF dengan anotasi…
+library-export-marked-menu = Ekspor PDF dengan anotasi…
+library-export-marked-long = Ekspor PDF dengan anotasi
+library-export-marked-about = Salinan makalah dengan sorotan, catatan, dan gambar Anda di halamannya, termasuk komentar. Semua pembaca PDF menampilkannya.
+library-export-embed = Lampirkan anotasi sebagai XFDF
+library-export-embed-about = { $app } lalu dapat membacanya kembali persis seperti semula.
+library-export-xfdf = Anotasi (XFDF)…
+library-export-xfdf-menu = Ekspor sebagai XFDF…
+library-export-xfdf-long = Ekspor anotasi sebagai XFDF
+library-import-annotations = Impor anotasi…
+library-own-annotations = Salin anotasi milik PDF ke pustaka
+library-exported-annotations = { $count } anotasi diekspor ke { $file }.
+library-annotations-not-exported = { $count } tidak dapat diekspor.
+library-imported-annotations = { $count } anotasi ditambahkan ke { $key }.
+library-no-new-annotations = { $key } sudah memiliki semua anotasi ini.
+library-annotations-differ-kept = { $count } berbeda dari yang ada di sini; yang di sini dipertahankan.
+library-annotations-not-added = { $count } tidak dapat ditambahkan.
+library-couldnt-export-annotations = Tidak dapat mengekspor anotasi
+library-couldnt-import-annotations = Tidak dapat mengimpor anotasi
+library-came-with-annotations = { $count ->
+    [one] PDF ini membawa anotasi yang dapat ditambahkan ke pustaka.
+   *[other] { $count } PDF membawa anotasi yang dapat ditambahkan ke pustaka.
+}
+library-bring-in = Tambahkan
+library-annotations-differ = Anotasi mana yang ditambahkan?
+library-annotations-differ-about = { $count } anotasi diubah di halaman setelah PDF ini diekspor.
+library-take-exported = Seperti saat diekspor
+library-take-pages = Seperti di halaman
+library-drop-annotations = Tambahkan anotasi ke { $key }
+library-drop-annotations-where = Lepaskan di atas makalah untuk menambahkan anotasi ini
 library-keep-key = Pertahankan kunci saat ini
 library-drop-add = Tambahkan ke { $project }
 library-drop-add-in = Tambahkan ke { $project } › { $collection }

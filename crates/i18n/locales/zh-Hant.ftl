@@ -3183,6 +3183,36 @@ library-exported-bib = 已將 { $count } 個條目匯出到 { $file }。
 library-bib-left-out = 有 { $count } 個條目沒有匯出（{ $keys }）：它們的 ref.bib 無法讀取。選取條目即可看到原因。
 library-keys-and-more = { $keys } 及另外 { $count } 個
 library-couldnt-export-bib = 無法匯出 BibTeX
+library-export-marked = 帶標注的 PDF…
+library-export-marked-menu = 輸出帶標注的 PDF…
+library-export-marked-long = 輸出帶標注的 PDF
+library-export-marked-about = 論文的一份副本，你的螢光標示、備註和手繪都畫在頁面上，評論也在裡面。任何 PDF 閱讀器都能看到。
+library-export-embed = 附上 XFDF 格式的標注
+library-export-embed-about = 這樣 { $app } 可以把它們原樣讀回來。
+library-export-xfdf = 標注（XFDF）…
+library-export-xfdf-menu = 輸出為 XFDF…
+library-export-xfdf-long = 將標注輸出為 XFDF
+library-import-annotations = 輸入標注…
+library-own-annotations = 把 PDF 自帶的標注複製到文獻庫
+library-exported-annotations = 已將 { $count } 則標注輸出到 { $file }。
+library-annotations-not-exported = 有 { $count } 則無法輸出。
+library-imported-annotations = 已向 { $key } 加入 { $count } 則標注。
+library-no-new-annotations = { $key } 已經有這些標注了。
+library-annotations-differ-kept = 有 { $count } 則和這裡的不同，保留了這裡的。
+library-annotations-not-added = 有 { $count } 則無法加入。
+library-couldnt-export-annotations = 無法輸出標注
+library-couldnt-import-annotations = 無法輸入標注
+library-came-with-annotations = { $count ->
+    [one] 這個 PDF 帶有可以加入文獻庫的標注。
+   *[other] { $count } 個 PDF 帶有可以加入文獻庫的標注。
+}
+library-bring-in = 加入
+library-annotations-differ = 要加入哪一份標注？
+library-annotations-differ-about = 這個 PDF 輸出之後，頁面上有 { $count } 則標注被改過。
+library-take-exported = 輸出時的
+library-take-pages = 頁面上現在的
+library-drop-annotations = 把標注加到 { $key }
+library-drop-annotations-where = 拖到一篇論文上，把標注加進去
 library-keep-key = 保留目前的引用鍵
 library-drop-add = 新增到 { $project }
 library-drop-add-in = 新增到 { $project } › { $collection }

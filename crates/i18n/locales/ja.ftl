@@ -3194,6 +3194,36 @@ library-exported-bib = { $count } 件を { $file } に書き出しました。
 library-bib-left-out = { $count } 件（{ $keys }）は ref.bib を読み込めないため書き出していません。選択すると理由を確認できます。
 library-keys-and-more = { $keys } ほか { $count } 件
 library-couldnt-export-bib = BibTeX を書き出せませんでした
+library-export-marked = 注釈付き PDF…
+library-export-marked-menu = 注釈付き PDF を書き出す…
+library-export-marked-long = 注釈付き PDF を書き出す
+library-export-marked-about = ハイライト、ノート、手書きをページに描いた論文のコピーです。コメントも含まれ、どの PDF リーダーでも表示できます。
+library-export-embed = 注釈を XFDF として添付
+library-export-embed-about = { $app } で注釈をそのまま元に戻せます。
+library-export-xfdf = 注釈（XFDF）…
+library-export-xfdf-menu = XFDF として書き出す…
+library-export-xfdf-long = 注釈を XFDF として書き出す
+library-import-annotations = 注釈を読み込む…
+library-own-annotations = PDF 自体の注釈をライブラリにコピー
+library-exported-annotations = { $count } 件の注釈を { $file } に書き出しました。
+library-annotations-not-exported = { $count } 件は書き出せませんでした。
+library-imported-annotations = { $key } に { $count } 件の注釈を追加しました。
+library-no-new-annotations = { $key } にはこれらの注釈がすでにあります。
+library-annotations-differ-kept = { $count } 件はここにあるものと異なるため、ここにあるものを残しました。
+library-annotations-not-added = { $count } 件は追加できませんでした。
+library-couldnt-export-annotations = 注釈を書き出せませんでした
+library-couldnt-import-annotations = 注釈を読み込めませんでした
+library-came-with-annotations = { $count ->
+    [one] この PDF にはライブラリに追加できる注釈が含まれています。
+   *[other] { $count } 件の PDF にライブラリに追加できる注釈が含まれています。
+}
+library-bring-in = 追加
+library-annotations-differ = どちらの注釈を追加しますか？
+library-annotations-differ-about = この PDF の書き出し後に、ページ上の { $count } 件の注釈が変更されています。
+library-take-exported = 書き出し時のもの
+library-take-pages = ページ上のもの
+library-drop-annotations = { $key } に注釈を追加
+library-drop-annotations-where = 論文の上にドロップすると注釈を追加します
 library-keep-key = 今の引用キーのままにする
 library-drop-add = { $project } に追加
 library-drop-add-in = { $project } › { $collection } に追加

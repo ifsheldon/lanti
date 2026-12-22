@@ -5379,6 +5379,81 @@ library-bib-left-out = { $count ->
 library-keys-and-more = { $keys } and { $count } more
 # Library view: error title when the .bib couldn't be written; why is under Details.
 library-couldnt-export-bib = Couldn’t export the BibTeX
+# Library view: File > Export submenu item: a copy of the paper with its annotations drawn on it.
+library-export-marked = PDF with annotations…
+# Library view: the same in an item's right-click menu, under “Annotations”.
+library-export-marked-menu = Export PDF with annotations…
+# Library view: the same as a dialog's title and in the command palette.
+library-export-marked-long = Export PDF with annotations
+# Library view: the dialog's description.
+library-export-marked-about = A copy of the paper with your highlights, notes and drawings on its pages, comments included. Any PDF reader shows them.
+# Library view: checkbox in that dialog, on by default. XFDF is the file format of annotations.
+library-export-embed = Attach the annotations as XFDF
+# Library view: under the checkbox; { $app } is the app’s name.
+library-export-embed-about = { $app } can then bring them back exactly as they are.
+# Library view: File > Export submenu item: the annotations alone, in a file.
+library-export-xfdf = Annotations (XFDF)…
+# Library view: the same in an item's right-click menu, under “Annotations”.
+library-export-xfdf-menu = Export as XFDF…
+# Library view: the same as the save dialog's title and in the command palette.
+library-export-xfdf-long = Export annotations as XFDF
+# Library view: command and menu item: annotations from an XFDF file or a PDF, into the paper.
+library-import-annotations = Import annotations…
+# Library view: command: annotations that are in the paper's own PDF (read-only there) are copied into the library, where they can be changed.
+library-own-annotations = Copy the PDF’s own annotations into the library
+# Library view: confirmation pill; { $file } is the file's name.
+library-exported-annotations = { $count ->
+    [one] Exported { $count } annotation to { $file }.
+   *[other] Exported { $count } annotations to { $file }.
+}
+# Library view: after it, when some were left out (their place in the PDF was lost, or the format has none of their kind).
+library-annotations-not-exported = { $count ->
+    [one] { $count } couldn’t be exported.
+   *[other] { $count } couldn’t be exported.
+}
+# Library view: confirmation pill; { $key } is the paper's citation key.
+library-imported-annotations = { $count ->
+    [one] Added { $count } annotation to { $key }.
+   *[other] Added { $count } annotations to { $key }.
+}
+# Library view: the same when everything in the file was there already.
+library-no-new-annotations = { $key } already has all of these annotations.
+# Library view: after it: annotations the paper has already, changed in the file; the paper's are kept.
+library-annotations-differ-kept = { $count ->
+    [one] { $count } differs from the one here, which was kept.
+   *[other] { $count } differ from the ones here, which were kept.
+}
+# Library view: after it: annotations of kinds the library has none of, or on pages the paper doesn't have.
+library-annotations-not-added = { $count ->
+    [one] { $count } couldn’t be added.
+   *[other] { $count } couldn’t be added.
+}
+# Library view: error title; why is under Details.
+library-couldnt-export-annotations = Couldn’t export the annotations
+# Library view: error title; why is under Details.
+library-couldnt-import-annotations = Couldn’t import the annotations
+# Library view: pill after adding PDFs that were exported with their annotations inside; its button is library-bring-in.
+library-came-with-annotations = { $count ->
+    [one] This PDF came with annotations that can be added to the library.
+   *[other] { $count } PDFs came with annotations that can be added to the library.
+}
+# Library view: that pill's button.
+library-bring-in = Add them
+# Library view: question when a PDF was exported with its annotations inside, and another program changed those on its pages since. Dialog title.
+library-annotations-differ = Which annotations should be added?
+# Library view: its description.
+library-annotations-differ-about = { $count ->
+    [one] { $count } annotation was changed on the pages after this PDF was exported.
+   *[other] { $count } annotations were changed on the pages after this PDF was exported.
+}
+# Library view: its button: the annotations as they were when exported.
+library-take-exported = As exported
+# Library view: its button: the annotations as they are on the pages now.
+library-take-pages = As on the pages
+# Library view: while dragging an XFDF file over a paper: what dropping it does.
+library-drop-annotations = Add annotations to { $key }
+# Library view: while dragging an XFDF file where there is no paper.
+library-drop-annotations-where = Drop on a paper to add these annotations to it
 # Library view: tooltip of the × beside “Rename to …”: dismisses the offer and keeps the citation key.
 library-keep-key = Keep the current key
 # Library view: while files are dragged over the table, its words: dropping adds them to the open project. $project is the project's name.

@@ -807,6 +807,10 @@ fn table() -> Vec<Command> {
         plain("File", msg::EXPORT_EXCEL, |s, _| crate::export::open(s, crate::export::Kind::Excel)).sub_(msg::EXPORT, msg::EXPORT_AS_EXCEL).when(has_document).doc(),
         plain("File", msg::EXPORT_PAGE_IMAGES, |s, _| crate::image_export::open_pages(s)).sub_(msg::EXPORT, msg::EXPORT_AS_IMAGES).id_("export-images").tool("export-images", &ic::PHOTO).when(has_document).doc(),
         plain("File", msg::EXPORT_EMBEDDED_IMAGES, |s, _| crate::image_export::open_embedded(s)).sub_(msg::EXPORT, msg::EXPORT_AS_EMBEDDED_IMAGES).id_("export-embedded-images").when(has_document).doc(),
+        plain("File", msg::LIBRARY_EXPORT_MARKED, crate::library::exchange::marked).sub_(msg::EXPORT, msg::LIBRARY_EXPORT_MARKED_LONG).id_("library-export-marked").when(crate::library::exchange::can),
+        plain("File", msg::LIBRARY_EXPORT_XFDF, crate::library::exchange::export).sub_(msg::EXPORT, msg::LIBRARY_EXPORT_XFDF_LONG).id_("library-export-xfdf").when(crate::library::exchange::can),
+        plain("File", msg::LIBRARY_IMPORT_ANNOTATIONS, crate::library::exchange::import).id_("library-import-annotations").when(crate::library::exchange::can),
+        plain("File", msg::LIBRARY_OWN_ANNOTATIONS, crate::library::exchange::bring_own).id_("library-own-annotations").when(crate::library::exchange::can_bring_own),
         item("File", msg::PRINT, same("mod+p"), crate::print::open).tool("print", &crate::tools::PRINTER).needs(Needs::Printing),
         separator("File").popup_only_(),
         // Titled "About <the app>" (`about::title`); its words here give it the id `about`.

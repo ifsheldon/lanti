@@ -158,20 +158,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
     if detail && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
         middle = middle.child(super::detail::panel(s, k, dark).child(handle("library-detail-handle", true)));
     }
-    let pill = st.failed.as_ref().map(|f| {
-        let details = f.details.clone().map(|why| crate::chrome::Details {
-            why,
-            shown: f.shown,
-            toggle: |s: &mut App| {
-                if let Some(f) = &mut s.library.failed {
-                    f.shown = !f.shown;
-                }
-            },
-        });
-        let fix = ingest::can_retry(s).then(|| crate::chrome::fix("library-retry-add", t::library_try_again(), ingest::retry, k));
-        crate::chrome::error_pill(crate::chrome::Failed { key: "library-error", title: f.title.clone(), about: None, fix, details, close: |s: &mut App| s.library.failed = None }, k)
-    });
-    let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(super::trash::pill(s, k)).chain(pill).collect();
+    let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(super::trash::pill(s, k)).chain(failed_pill(s, k)).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
     let area = col()
         .key("library")
@@ -187,6 +174,23 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
         })
         .accepts_drag(|s: &App, paths: &[std::path::PathBuf]| super::can_add(s) && ingest::accepts(paths));
     drop_layer::zone(area, drop_layer::Zone::Table).child(toolbar(s, k, side, detail)).child(middle).children(add_popover(s, k)).children(pills).children(drop_layer::frame_layer(s, k, dark, left))
+}
+
+/// An action that failed, until it's closed.
+pub(super) fn failed_pill(s: &App, k: &Kit) -> Option<El> {
+    s.library.failed.as_ref().map(|f| {
+        let details = f.details.clone().map(|why| crate::chrome::Details {
+            why,
+            shown: f.shown,
+            toggle: |s: &mut App| {
+                if let Some(f) = &mut s.library.failed {
+                    f.shown = !f.shown;
+                }
+            },
+        });
+        let fix = ingest::can_retry(s).then(|| crate::chrome::fix("library-retry-add", t::library_try_again(), ingest::retry, k));
+        crate::chrome::error_pill(crate::chrome::Failed { key: "library-error", title: f.title.clone(), about: None, fix, details, close: |s: &mut App| s.library.failed = None }, k)
+    })
 }
 
 /// The rows "recognising…" the table shows: none while the project shown is the one before a
@@ -551,7 +555,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
         let id = d.ids[ix].clone();
         // One PDF over an item without an attachment: it would become its attachment, so the row
         // shows picked, raised over the drag's veil (`drop_layer`).
-        let target = s.library.drop_at.as_deref() == Some(id.as_str()) && drop_layer::attaches(s, &d.lib.items[ix]);
+        let target = s.library.drop_at.as_deref() == Some(id.as_str()) && (drop_layer::attaches(s, &d.lib.items[ix]) || drop_layer::annotates(s, &d.lib.items[ix]));
         let picked = s.library.table.is_selected(&id);
         let e = if target { e.fill(sel).raise() } else if picked { e.fill(sel) } else { e.hover(hover) };
         // Cut and waiting to be pasted: dimmed (`clip`).
@@ -790,6 +794,7 @@ fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
 /// dialog (interaction.md: errors), the question as its title, verbs on its buttons. The other
 /// version's (spec 7.2) first, then what wasn't recognised.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
+    super::exchange::dialogs(s, k, layer);
     if s.library.ingest.leaving.is_some() {
         return quitting(s, k, layer);
     }

@@ -3483,6 +3483,54 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } e mais { $count }
 library-couldnt-export-bib = Não foi possível exportar o BibTeX
+library-export-marked = PDF com anotações…
+library-export-marked-menu = Exportar PDF com anotações…
+library-export-marked-long = Exportar PDF com anotações
+library-export-marked-about = Uma cópia do artigo com seus realces, notas e desenhos nas páginas, comentários incluídos. Qualquer leitor de PDF os mostra.
+library-export-embed = Anexar as anotações como XFDF
+library-export-embed-about = Assim o { $app } pode trazê-las de volta exatamente como estão.
+library-export-xfdf = Anotações (XFDF)…
+library-export-xfdf-menu = Exportar como XFDF…
+library-export-xfdf-long = Exportar anotações como XFDF
+library-import-annotations = Importar anotações…
+library-own-annotations = Copiar as anotações do próprio PDF para a biblioteca
+library-exported-annotations = { $count ->
+    [one] { $count } anotação exportada para { $file }.
+   *[other] { $count } anotações exportadas para { $file }.
+}
+library-annotations-not-exported = { $count ->
+    [one] { $count } não pôde ser exportada.
+   *[other] { $count } não puderam ser exportadas.
+}
+library-imported-annotations = { $count ->
+    [one] { $count } anotação adicionada a { $key }.
+   *[other] { $count } anotações adicionadas a { $key }.
+}
+library-no-new-annotations = { $key } já tem todas essas anotações.
+library-annotations-differ-kept = { $count ->
+    [one] { $count } é diferente da que está aqui, que foi mantida.
+   *[other] { $count } são diferentes das que estão aqui, que foram mantidas.
+}
+library-annotations-not-added = { $count ->
+    [one] { $count } não pôde ser adicionada.
+   *[other] { $count } não puderam ser adicionadas.
+}
+library-couldnt-export-annotations = Não foi possível exportar as anotações
+library-couldnt-import-annotations = Não foi possível importar as anotações
+library-came-with-annotations = { $count ->
+    [one] Este PDF veio com anotações que podem ser adicionadas à biblioteca.
+   *[other] { $count } PDFs vieram com anotações que podem ser adicionadas à biblioteca.
+}
+library-bring-in = Adicionar
+library-annotations-differ = Quais anotações adicionar?
+library-annotations-differ-about = { $count ->
+    [one] { $count } anotação foi alterada nas páginas depois que este PDF foi exportado.
+   *[other] { $count } anotações foram alteradas nas páginas depois que este PDF foi exportado.
+}
+library-take-exported = As exportadas
+library-take-pages = As das páginas
+library-drop-annotations = Adicionar anotações a { $key }
+library-drop-annotations-where = Solte sobre um artigo para adicionar estas anotações a ele
 library-keep-key = Manter a chave atual
 library-drop-add = Adicionar a { $project }
 library-drop-add-in = Adicionar a { $project } › { $collection }

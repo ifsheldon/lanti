@@ -195,6 +195,10 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         root = root
             .on_drop_files(|s: &mut App, files: &[std::path::PathBuf], tx: &mut Tx| {
                 s.drop_hover = false;
+                // Annotations for the paper in view.
+                if library::exchange::dropped_on_page(s, files) {
+                    return;
+                }
                 // A file dropped on a split's chooser with ⌥ (Alt) held is compared (it's old).
                 if tx.mods().alt
                     && let Some(sp) = &mut s.split
