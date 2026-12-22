@@ -123,8 +123,13 @@ extension/build.sh
 
 ## Safari，随 macOS 应用发布
 
-正式使用时，Safari 的扩展要放在 macOS 应用里，用 Xcode 构建，由 Apple 开发者账号签名；未签名的扩展每次退出 Safari 后都要重新允许。开发时不用等这些：Safari 可以[临时加载一个扩展文件夹](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)，不要 Xcode 和账号，24 小时后或退出 Safari 时失效。上游的构建现在也出 Safari 版（`build/safari`，要 Safari 18.4 以上），只差放它的应用外壳。原来的外壳仓库 [`safari-app-extension`](https://github.com/zotero/safari-app-extension) 用的是旧的扩展方式，已经归档，用不上；兰亭自己建外壳。
+正式使用时，Safari 的扩展要放在 macOS 应用里，用 Xcode 构建，由 Apple 开发者账号签名；未签名的扩展每次退出 Safari 后都要重新允许。开发时不用等这些：Safari 可以[临时加载一个扩展文件夹](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)，不要 Xcode 和账号，24 小时后或退出 Safari 时失效。`extension/build.sh` 现在也出 Safari 版（`target/extension/safari`，9.6 MB，要 Safari 18.4 以上），还没有在 Safari 里跑过。Apple 的打包工具只提醒三项用不上：`management`、`open_in_tab`、`webRequestBlocking`。剩下的是放它的应用外壳。
 
+[Apple 写明](https://developer.apple.com/documentation/safariservices/distributing-your-safari-web-extension)不上 Mac App Store 也能发布，用 Developer ID 签名并公证，没有人工审核。但 Developer ID 要付费的开发者账号。没有账号就只能让用户每次打开 Safari 都在设置的“开发者”里重新勾“允许未签名的扩展”，只适合试用。所以它能不能随 0.1 发布，看那时有没有账号（2026-12-23 查）。
+
+原来的外壳仓库 [`safari-app-extension`](https://github.com/zotero/safari-app-extension) 用的是旧的扩展方式，已经归档，用不上；兰亭自己建外壳。
+
+- [ ] 临时载入 `target/extension/safari`，把上面“没试过的”走一遍。不要账号。
 - [ ] 按 [Apple 的打包方式](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari)建立自己的 Safari Web Extension 目标。用兰亭的名称、图标和独立标识，在 [`bundle-macos.sh`](../../scripts/bundle-macos.sh) 签名主应用前放入已签名的 `.appex`。
 - [ ] 实测 Safari 的差别：访问 `127.0.0.1` 要用户单独授权；后台页的请求不带用户的 Cookie，上游为此另有取附件的办法；扩展请求带的来源信息。
 - [ ] 许可照 Chrome 和 Firefox 的包（`NOTICE`、`translators/LICENSES.txt`）。按 [Connector 许可证](https://github.com/zotero/zotero-connectors/blob/5.0.219/COPYING)保留声明、标明修改及日期、提供对应源码和构建脚本，遵守[商标政策](https://www.zotero.org/support/terms/trademark)。

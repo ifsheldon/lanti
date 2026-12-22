@@ -3,7 +3,7 @@
 # laid over it. Needs the pins (git submodule update --init zotero-pins/zotero-connectors
 # zotero-pins/zotero zotero-pins/translators), node and npm, jq, rsync and rsvg-convert.
 #
-#   extension/build.sh            from the pins, into target/extension/{chrome,firefox}
+#   extension/build.sh            from the pins, into target/extension/{chrome,firefox,safari}
 #   extension/build.sh again      the same from target/extension/source as it is now: to work on it
 #   extension/build.sh save       write what was changed in target/extension/source back to
 #                                 overlay/, patches/ and removed.txt
@@ -81,7 +81,7 @@ save() {
 }
 
 build() {
-	rm -rf "$work" "$out/chrome" "$out/firefox"
+	rm -rf "$work" "$out/chrome" "$out/firefox" "$out/safari"
 	mkdir -p "$work/src/zotero-google-docs-integration/src/connector"
 	rsync -a "$source/" "$work/"
 	# Upstream's build copies these; they are its own submodules
@@ -103,12 +103,14 @@ build() {
 	local version
 	version="$(sed -n 's/^version = "\([0-9.]*\).*/\1/p' "$root/apps/desktop/Cargo.toml" | head -1)"
 	(cd "$work" && ./build.sh -v "$version") || { tail -20 "$work/build.log" >&2 || true; exit 1; }
-	node "$here/finish.mjs" "$work" "$here/strings" "$work/build/manifestv3" "$work/build/firefox"
+	node "$here/finish.mjs" "$work" "$here/strings" "$work/build/manifestv3" "$work/build/firefox" "$work/build/safari"
 	mv "$work/build/manifestv3" "$out/chrome"
 	mv "$work/build/firefox" "$out/firefox"
+	mv "$work/build/safari" "$out/safari"
 	rm -rf "$work"
 	echo "$out/chrome"
 	echo "$out/firefox"
+	echo "$out/safari"
 }
 
 case "${1:-}" in
