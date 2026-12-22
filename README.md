@@ -38,11 +38,11 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 
 | | Lanti | Zotero |
 |---|---:|---:|
-| Start, to the first reference on screen | 53 ms | 951 ms |
-| Search, from the last key to the results | 20 ms | 542 ms |
-| Memory, 5 seconds after starting | 62 MB | 406 MB |
+| Start, to the first reference on screen | 84 ms | 838 ms |
+| Search, from the last key to the results | 31 ms | 595 ms |
+| Memory, with ten PDFs open | 372 MB | 1536 MB |
 
-A development version of Lanti and Zotero 10.0.11 on the same Linux computer, each with the same 500 references without PDFs, both drawing without a graphics card. Each number is the median of ten runs; yours will differ.
+A development version of Lanti and Zotero 11.0 on the same Linux computer with an NVIDIA graphics card, each with the same 500 references. Medians of ten runs for startup and search and of five for memory, which leaves out the graphics card’s own; yours will differ.
 
 ## A project on disk
 
