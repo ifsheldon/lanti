@@ -123,13 +123,14 @@ extension/build.sh
 
 ## Safari，随 macOS 应用发布
 
-扩展放在 macOS 应用里（规格 7.5），由 `bundle-macos.sh` 装进去：设好 `SAFARI_EXTENSION` 就带上，发布时一定带上。2026-12-23 在本机确认过，系统能登记这个外壳；还没有在 Safari 里跑过。应用因此大了 11 MB（没压缩）。Apple 的打包工具只提醒三项用不上：`management`、`open_in_tab`、`webRequestBlocking`。
+扩展放在 macOS 应用里（规格 7.5），由 `bundle-macos.sh` 装进去：设好 `SAFARI_EXTENSION` 就带上，发布时一定带上。2026-12-23 在本机确认过，系统能登记这个外壳，所有者在 Safari 里存过一篇。应用因此大了 11 MB（没压缩）。Apple 的打包工具只提醒三项用不上：`management`、`open_in_tab`、`webRequestBlocking`。
 
 [Apple 写明](https://developer.apple.com/documentation/safariservices/distributing-your-safari-web-extension)不上 Mac App Store 也能发布，用 Developer ID 签名并公证，没有人工审核。账号 2026-12-23 开了，签名见[发布计划](release.md)第 3 节。没有正式签名的，用户每次打开 Safari 都要在设置的“开发者”里重新勾“允许未签名的扩展”。只想试扩展时不用外壳：Safari 可以[临时加载一个扩展文件夹](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)，24 小时后或退出 Safari 时失效。
 
-- [ ] 临时载入 `target/extension/safari`，把上面“没试过的”走一遍。不要账号。
-- [ ] 用 Developer ID 签名的应用，确认 Safari 的设置里直接有兰亭的扩展，退出 Safari 再打开还在。
-- [ ] 实测 Safari 的差别：访问 `127.0.0.1` 要用户单独授权；后台页的请求不带用户的 Cookie，上游为此另有取附件的办法；扩展请求带的来源信息。
+- [ ] 把上面“要所有者测的”在 Safari 里走一遍：一次存多篇、已经有的、兰亭没开着、出版方的网站。
+- [x] 用 Developer ID 签名的应用，确认 Safari 的设置里直接有兰亭的扩展，退出 Safari 再打开还在。（2026-12-23）
+- [x] 从 arXiv 的摘要页存一篇，连得上 `127.0.0.1`。（2026-12-23）
+- [ ] 实测 Safari 的差别：后台页的请求不带用户的 Cookie，上游为此另有取附件的办法，要在登录后才能看的网站上试。
 - [ ] 许可照 Chrome 和 Firefox 的包（`NOTICE`、`translators/LICENSES.txt`）。按 [Connector 许可证](https://github.com/zotero/zotero-connectors/blob/5.0.219/COPYING)保留声明、标明修改及日期、提供对应源码和构建脚本，遵守[商标政策](https://www.zotero.org/support/terms/trademark)。
 - [ ] 每次跟进上游后，重新走一遍单篇、批量、权限拒绝和断线重试。自动检查沿用规格第 16 节的离线 CLI 关键路径，浏览器交互在实际应用里验收。
 
