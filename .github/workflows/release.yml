@@ -122,7 +122,7 @@ jobs:
           pins() { git -C "$1" submodule update --init --checkout --depth 1 --recommend-shallow "${@:2}"; }
           pins . zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
           pins zotero-pins/zotero-connectors src/translate src/utilities src/zotero-schema
-          pins zotero-pins/zotero resource/schema/global-schema
+          pins zotero-pins/zotero resource/schema/global
       - name: Build
         run: |
           sudo apt-get update
