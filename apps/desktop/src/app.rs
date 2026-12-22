@@ -159,6 +159,17 @@ pub enum Opened {
     Form { tab: u64, source: u64, fields: Vec<reader_ops::edit::forms::FormField>, scripts: bool, signed: bool },
 }
 
+impl Opened {
+    /// A document another tab has open (documents.rs).
+    pub(crate) fn shared(tab: u64, doc: Document) -> Self {
+        Opened::Doc {
+            tab, result: Ok(doc), ms: 0.0,
+            #[cfg(feature = "fs")]
+            stamp: None,
+        }
+    }
+}
+
 pub struct App {
     pub tabs: Vec<Tab>,
     pub active: usize,
@@ -427,23 +438,40 @@ pub fn init_headless() -> App {
 pub fn init_with(headless: bool) -> App {
     crate::launch::mark("app.init");
     let boot = crate::boot::get();
+    let mut app = make(headless, boot, crate::windows::Shared::new());
+    mark(&app, "init");
+    crate::launch::mark("app.state");
+    crate::tools::load(&mut app);
+    restore(&mut app, boot);
+    app
+}
+
+/// A window beside `other`, with no tabs yet: what the app has one of is the same one.
+pub fn beside(other: &App) -> App {
+    let mut app = make(other.headless, None, Rc::clone(&other.shared));
+    crate::tools::load(&mut app);
+    app
+}
+
+/// An `App` with nothing open.
+fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<crate::windows::Shared>) -> App {
     let (opened_tx, opened_rx) = match boot.and_then(|b| b.rx.lock().unwrap().take().map(|rx| (b.tx.clone(), rx))) {
         Some(c) => c,
         None => channel(),
     };
     let prefetch = Prefetch::start();
-    let shared = crate::windows::Shared::new();
     let id = shared.windows.open();
     reader_core::set_display_list_budget(DISPLAY_LIST_BUDGET);
     // Text edits look for characters in the document's other subsets of a font: what was found
     // is kept with the OCR cache, by file.
     reader_ops::edit::text::set_font_cache_dir(app_dirs().map(|d| d.cache().join("fonts")));
-    let mut app = App {
+    App {
         tabs: Vec::new(),
         active: 0,
         tab_layout: TabLayout::default(),
         tab_groups: Vec::new(),
-        next_id: 1,
+        // No two windows give a tab the same number: the documents know their views by it.
+        next_id: (id - 1) * 1_000_000 + 1,
         renderer: boot.map(|b| b.renderer.clone()).unwrap_or_else(|| Arc::new(crate::background::page_renderer(RENDER_BUDGET))),
         landed: Arc::new(AtomicBool::new(false)),
         tiles: HashMap::new(),
@@ -555,17 +583,18 @@ pub fn init_with(headless: bool) -> App {
         in_other: None,
         window: None,
         last_view: None,
-    };
-    mark(&app, "init");
-    crate::launch::mark("app.state");
-    crate::tools::load(&mut app);
+    }
+}
+
+/// The last session's tabs, and what was asked to be opened.
+fn restore(app: &mut App, boot: Option<&'static crate::boot::Boot>) {
     // A normal launch: `boot` read the session and arguments in `main` and is already opening
     // the document on screen.
     if let Some(b) = boot {
         app.sidebar = b.sidebar;
-        crate::edit::restore_panel(&mut app, &b.sidebar_panel);
+        crate::edit::restore_panel(app, &b.sidebar_panel);
         app.recent = b.recent.clone();
-        crate::recents::restore(&mut app, &b.recent_meta);
+        crate::recents::restore(app, &b.recent_meta);
         app.folds = b.folds.clone();
         app.reading_docs = b.reading.clone();
         (app.window, app.last_view) = (b.window, b.view.clone());
@@ -597,14 +626,14 @@ pub fn init_with(headless: bool) -> App {
         if let Some(sp) = &b.split {
             let ids = sp.tabs.map(|i| app.tabs.get(i).map(|t| t.id));
             if let [Some(a), Some(b)] = ids {
-                crate::split::restore(&mut app, sp, [a, b]);
+                crate::split::restore(app, sp, [a, b]);
             }
         }
         if app.tabs.is_empty() {
             crate::launch::release();
         }
         crate::launch::mark("app.init.done");
-        return app;
+        return;
     }
     crate::launch::release();
     let args: Vec<PathBuf> = crate::boot::file_args(rune::extra_args()).into_iter().map(PathBuf::from).collect();
@@ -612,11 +641,11 @@ pub fn init_with(headless: bool) -> App {
     let restored = if app.use_session() { app.dirs.as_ref().and_then(|d| session::load_for_launch(d.state())).or_else(session::load_web) } else { None };
     if let Some(sess) = restored {
         app.sidebar = sess.sidebar;
-        crate::edit::restore_panel(&mut app, &sess.sidebar_panel);
+        crate::edit::restore_panel(app, &sess.sidebar_panel);
         app.tab_layout = sess.tab_layout;
         app.tab_groups = sess.tab_groups.clone();
         app.recent = sess.recent.clone();
-        crate::recents::restore(&mut app, &sess.recent_meta);
+        crate::recents::restore(app, &sess.recent_meta);
         app.folds = sess.folds.clone();
         app.reading_docs = sess.reading.clone();
         // Kept for the next session, as headless runs have no window to place.
@@ -648,7 +677,7 @@ pub fn init_with(headless: bool) -> App {
         if let Some(sp) = sess.split.as_ref().filter(|_| app.tabs.len() == sess.tabs.len()) {
             let ids = sp.tabs.map(|i| app.tabs.get(i).map(|t| t.id));
             if let [Some(a), Some(b)] = ids {
-                crate::split::restore(&mut app, sp, [a, b]);
+                crate::split::restore(app, sp, [a, b]);
             }
         }
         let mut order: Vec<(u64, PathBuf)> = app.tabs.iter().map(|t| (t.id, t.path.clone())).collect();
@@ -663,7 +692,6 @@ pub fn init_with(headless: bool) -> App {
         app.open_path(p);
     }
     crate::launch::mark("app.init.done");
-    app
 }
 
 /// The focused view settling: pages moving to a new layout go to rest a frame after the view
@@ -762,6 +790,8 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         crate::launch::mark("app.poll.first");
         mark(s, "first poll");
     }
+    // What other views of the open documents did, before anything here looks at them.
+    changed |= crate::documents::poll(s);
     if crate::store::take_config_changed() {
         reload_config(s);
         changed = true;
@@ -1109,35 +1139,15 @@ impl App {
         self.mark_dirty();
     }
 
-    /// Tab `id`'s file in another tab, at the end, where the first is (page, zoom, fit and
-    /// layout): its own document read from disk, so the two are read and edited apart.
+    /// Tab `id`'s document in another tab, at the end, where the first is (page, zoom, fit and
+    /// layout): another view of it (documents.rs), with the same edits.
     pub fn duplicate_tab(&mut self, id: u64) {
         let Some(t) = self.tabs.iter().find(|t| t.id == id && !t.start) else { return };
         let mut saved = self.camera(&t.view, &t.path);
         if let Some((page, offset)) = crate::reading::kept_place(t) {
             (saved.page, saved.page_offset) = (page, offset);
         }
-        let (orig_path, title, reading_on, theme) = (t.path.clone(), t.title.clone(), t.reading.on, (t.page_theme_override, t.view.page_theme));
-        #[cfg(feature = "fs")]
-        let path = {
-            let _ = (title, reading_on);
-            orig_path
-        };
-        #[cfg(not(feature = "fs"))]
-        let path = {
-            // In the browser, give the duplicate its own virtual path in memory so Drive places
-            // and FileHandle writes/retries never alias across tabs.
-            let Ok(bytes) = crate::files::bytes(&orig_path) else { return };
-            let name = orig_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(title);
-            let copy = crate::files::hold(&name, bytes.as_ref().to_vec());
-            if let Some(pw) = crate::edit::document::password(&orig_path) {
-                crate::edit::document::remember_password(&copy, pw);
-            }
-            if reading_on && !self.reading_docs.contains(&copy) {
-                self.reading_docs.insert(0, copy.clone());
-            }
-            copy
-        };
+        let (path, theme) = (t.path.clone(), (t.page_theme_override, t.view.page_theme));
         let new = self.add_tab(path.clone());
         let tab = self.tabs.last_mut().unwrap();
         (tab.view.fit, tab.view.restore) = (Fit::parse(&saved.fit), Some(saved.restore()));
@@ -1148,6 +1158,9 @@ impl App {
     }
 
     pub(crate) fn start_open(&mut self, id: u64, path: PathBuf) {
+        if crate::documents::open_here(self, id, &path) {
+            return;
+        }
         let active = self.tabs.get(self.active).is_some_and(|t| t.id == id);
         let (viewport, scale, renderer) = (self.guess_viewport(), self.scale, self.renderer.clone());
         let mut view = None;
@@ -1171,7 +1184,7 @@ impl App {
         }
     }
 
-    fn on_opened(&mut self, o: Opened) {
+    pub(crate) fn on_opened(&mut self, o: Opened) {
         let (viewport, scale, trace) = (self.viewport, self.scale, self.trace);
         let (id, result, ms) = match o {
             Opened::Outline { tab, rows } => {
@@ -1430,7 +1443,11 @@ impl App {
         if crate::drive::defer_close(self, i) {
             return;
         }
-        crate::js::closing(self, i);
+        // Another tab shows the document: it stays open, with its file and its changes.
+        let shared = crate::documents::shared(self, i);
+        if !shared {
+            crate::js::closing(self, i);
+        }
         // The last view goes on to the next document opened, also once no tab is left.
         if let Some(v) = self.tabs.get(i).and_then(|t| self.last_view_of(&t.view)) {
             self.last_view = Some(v);
@@ -1440,16 +1457,19 @@ impl App {
         let keep = crate::split::closing(self, self.tabs[i].id);
         crate::library::closing(self, i);
         let mut tab = self.tabs.remove(i);
+        crate::documents::closed(self, tab.id, tab.edit.open);
         tab.search.stop();
         if tab.edit.untitled {
-            crate::edit::image_pages::forget(&tab.path);
+            if !shared {
+                crate::edit::image_pages::forget(&tab.path);
+            }
         } else if tab.error.is_none() && crate::recents::enabled() && !tab.start {
             self.recent.retain(|p| *p != tab.path);
             self.recent.insert(0, tab.path.clone());
             self.recent.truncate(RECENT);
             crate::recents::closed(self, &tab);
         }
-        if let Some(doc) = &tab.doc {
+        if let Some(doc) = tab.doc.as_ref().filter(|d| !self.tabs.iter().any(|t| t.doc.as_ref().is_some_and(|x| x.id() == d.id()))) {
             // Its clips stop and their players go now, before the document does.
             crate::media::closed(&mut self.media, doc.id());
             self.staged.retain(|k, _| k.doc != doc.id());

@@ -30,6 +30,7 @@ use reader_ops::edit::{EditDoc, Op, OpResult};
 use reader_ops::pdf::Ref;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -43,7 +44,7 @@ pub struct Mode {
     pub file: String,
     /// This attachment's annotations as the file has them now (the file's order: by page, then
     /// top to bottom), and the file's text they were read from.
-    pub list: Vec<Annotation>,
+    pub list: Rc<[Annotation]>,
     text: Option<String>,
     /// Why the file can't be read (it doesn't parse, or is a newer version), or that the item's
     /// folder is gone: nothing is written to it then, and the list says so.
@@ -53,7 +54,7 @@ pub struct Mode {
     pub gone: bool,
     /// The layer's annotations: the object each was drawn as, its id and the page of the edited
     /// document it is on.
-    refs: Vec<(Ref, String, usize)>,
+    refs: Rc<[(Ref, String, usize)]>,
     /// Where the attachment's pages are in the edited document when the layer was last drawn,
     /// and the editor's revision then: deleting, inserting or moving pages draws it again.
     pages: Option<(u64, PageMap)>,
@@ -134,11 +135,11 @@ pub fn opened(s: &mut App, id: u64) {
         dir: dir.clone(),
         key,
         file,
-        list: Vec::new(),
+        list: Rc::default(),
         text: None,
         error: None,
         gone: false,
-        refs: Vec::new(),
+        refs: Rc::default(),
         pages: None,
         drawn: 0,
         undo: Vec::new(),
@@ -157,7 +158,7 @@ pub fn opened(s: &mut App, id: u64) {
 /// the new one.
 pub fn reloaded(s: &mut App, i: usize) {
     let Some(m) = mode_mut(s, i) else { return };
-    (m.refs, m.drawn, m.pages) = (Vec::new(), 0, None);
+    (m.refs, m.drawn, m.pages) = (Rc::default(), 0, None);
     // The document's own history starts again: what's left to undo here comes before all of it.
     for step in m.undo.iter_mut().chain(&mut m.redo) {
         step.at = 0;
@@ -177,6 +178,41 @@ fn refused(s: &mut App, i: usize) -> bool {
     let Some(e) = mode(s, i).and_then(|m| m.error.clone()) else { return false };
     s.edit.error = Some(t::library_couldnt_save_annotation(&e));
     true
+}
+
+// ---- Several views of one attachment (documents.rs) ----
+
+/// What tab `i` shows of its annotations, for another view of the document to show the same: the
+/// layer they are drawn as goes with the editor. What each view can undo stays its own.
+#[derive(Clone)]
+pub struct Drawn {
+    list: Rc<[Annotation]>,
+    text: Option<String>,
+    error: Option<String>,
+    gone: bool,
+    refs: Rc<[(Ref, String, usize)]>,
+    pages: Option<(u64, PageMap)>,
+    drawn: usize,
+}
+
+pub fn drawn(s: &App, i: usize) -> Option<Drawn> {
+    let m = mode(s, i)?;
+    Some(Drawn { list: Rc::clone(&m.list), text: m.text.clone(), error: m.error.clone(), gone: m.gone, refs: Rc::clone(&m.refs), pages: m.pages.clone(), drawn: m.drawn })
+}
+
+pub fn take(s: &mut App, i: usize, drawn: Option<Drawn>) {
+    let (Some(d), Some(m)) = (drawn, mode_mut(s, i)) else { return };
+    (m.list, m.text, m.error, m.gone, m.refs, m.pages, m.drawn) = (d.list, d.text, d.error, d.gone, d.refs, d.pages, d.drawn);
+}
+
+/// Tab `i`'s document is at `path` now: its item moved, or it was saved as a copy.
+pub fn renamed(s: &mut App, i: usize, path: &Path) {
+    if mode(s, i).is_some() && attachment_of(path).is_some() {
+        retarget(s, i, path.to_path_buf());
+    } else {
+        s.tabs[i].path = path.to_path_buf();
+        s.tabs[i].edit.library = None;
+    }
 }
 
 // ---- Following the item when its folder moves ----
@@ -246,7 +282,7 @@ pub fn check_moved(s: &mut App) {
                 if !m.gone {
                     m.gone = true;
                     m.error = Some(t::library_item_gone().to_string());
-                    m.list.clear();
+                    m.list = Rc::default();
                     m.text = None;
                     draw(s, i);
                     s.mark_dirty();
@@ -310,7 +346,7 @@ fn reload(s: &mut App, i: usize, force: bool) {
         // Spec 6: nothing is drawn and nothing written until it reads again; the list says so.
         Err(e) => {
             m.error = Some(e);
-            m.list.clear();
+            m.list = Rc::default();
         }
     }
     draw(s, i);
@@ -321,11 +357,15 @@ fn reload(s: &mut App, i: usize, force: bool) {
 /// attachment is now (`records::layer_ops`), so deleting, inserting or moving pages in the tab
 /// moves the annotations with them.
 fn draw(s: &mut App, i: usize) {
+    // Another view drew them already, and they come with its edits (`take`).
+    if s.shared.docs.taking() {
+        return;
+    }
     let t0 = rune::time::now();
     let Some(m) = mode(s, i) else { return };
     if m.list.is_empty() && s.tabs[i].edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty()) {
         if let Some(m) = mode_mut(s, i) {
-            (m.refs, m.drawn) = (Vec::new(), 0);
+            (m.refs, m.drawn) = (Rc::default(), 0);
         }
         return;
     }
@@ -341,7 +381,7 @@ fn draw(s: &mut App, i: usize) {
         m.refs = refs;
         return;
     };
-    let old: HashMap<Ref, String> = refs.into_iter().map(|(r, id, _)| (r, id)).collect();
+    let old: HashMap<Ref, String> = refs.iter().map(|(r, id, _)| (*r, id.clone())).collect();
     let Some(ed) = crate::edit::editor_at(s, i) else { return };
     let pages: Vec<usize> = ops.iter().map(|(_, op)| if let Op::AddMarkup { page, .. } = op { *page } else { 0 }).collect();
     let (ids, ops): (Vec<String>, Vec<Op>) = ops.into_iter().unzip();
@@ -366,7 +406,7 @@ fn draw(s: &mut App, i: usize) {
         s.edit.mk.picked = old.get(&r).and_then(|id| refs.iter().find(|(_, x, p)| x == id && *p == page).or_else(|| refs.iter().find(|(_, x, _)| x == id))).map(|(r, _, p)| (*p, *r));
     }
     if let Some(m) = mode_mut(s, i) {
-        (m.refs, m.drawn, m.pages) = (refs, n, Some(map));
+        (m.refs, m.drawn, m.pages) = (refs.into(), n, Some(map));
     }
     crate::edit::show(s, i);
     if s.trace {
@@ -529,7 +569,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     markup.author = name;
     let r = push(s, i, Op::AddMarkup { page, markup, id: id.clone(), date: created });
     if let (Some(OpResult::Annot(r)), Some(m)) = (&r, mode_mut(s, i)) {
-        m.refs.push((*r, id, page));
+        m.refs = m.refs.iter().cloned().chain([(*r, id, page)]).collect();
         m.drawn += 1;
     }
     r
@@ -717,7 +757,7 @@ pub fn drawn_as(s: &App, i: usize, id: &str) -> Option<(usize, Ref)> {
 /// for each, as `drawn_as` finds): what a list of them all asks of each row.
 pub fn drawn_all(s: &App, i: usize) -> HashMap<&str, (usize, Ref)> {
     let mut out = HashMap::new();
-    for (r, id, p) in mode(s, i).map_or(&[][..], |m| &m.refs) {
+    for (r, id, p) in mode(s, i).map_or(&[][..], |m| &*m.refs) {
         out.entry(id.as_str()).or_insert((*p, *r));
     }
     out
@@ -748,17 +788,15 @@ fn read_own(s: &mut App, i: usize) {
 
 // ---- Undo and redo ----
 
-fn history_len(s: &App, i: usize) -> usize {
-    s.tabs.get(i).and_then(|t| t.edit.editor.as_ref()).map_or(0, |e| e.doc.history().len())
-}
-
-/// Undo takes this module's last step back next (rather than the history's).
+/// Undo takes this module's last step back next: it came after this view's last in the history.
 pub fn can_undo(s: &App) -> bool {
-    mode(s, s.active).and_then(|m| m.undo.last()).is_some_and(|st| st.at == history_len(s, s.active))
+    let last = s.tabs.get(s.active).and_then(|t| t.edit.editor.as_ref()).map_or(0, |e| e.doc.last_step());
+    mode(s, s.active).and_then(|m| m.undo.last()).is_some_and(|st| st.at >= last)
 }
 
 pub fn can_redo(s: &App) -> bool {
-    mode(s, s.active).and_then(|m| m.redo.last()).is_some_and(|st| st.at == history_len(s, s.active))
+    let next = s.tabs.get(s.active).and_then(|t| t.edit.editor.as_ref()).and_then(|e| e.doc.next_step());
+    mode(s, s.active).and_then(|m| m.redo.last()).is_some_and(|st| next.is_none_or(|n| st.at <= n))
 }
 
 /// Undo, when it's an annotation's turn: the file gets the annotation back as it was. True when

@@ -166,7 +166,7 @@ pub(super) fn poll(s: &mut App, tx: &rune::Tx) -> bool {
                 || edit::stamping::turning(s)
                 || edit::picture::grabbing(s));
         if tab.edit.untitled
-            || s.edit.rd.marked(tab.id)
+            || !tab.edit.redact.is_empty()
             || (i == s.active && s.edit.cr.on)
             || active_drag
             || edit::sign::cert_busy(s, tab.id)
@@ -174,7 +174,7 @@ pub(super) fn poll(s: &mut App, tx: &rune::Tx) -> bool {
         {
             continue;
         }
-        let dirty = tab.edit.dirty() || edit::has_uncommitted_in(s, tab.id);
+        let dirty = tab.edit.dirty() || edit::has_uncommitted_in(s, tab.id) || crate::documents::typed_elsewhere(s, i);
         if dirty && i != s.active {
             continue;
         }

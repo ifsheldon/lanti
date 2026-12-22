@@ -404,7 +404,7 @@ pub fn undo_stopped(s: &mut App) {
 /// The menus' Undo names an agent's edit while one is on top of the shown document's history.
 fn undo_title(s: &mut App) -> bool {
     let title = s.tab().and_then(|t| {
-        let len = t.edit.editor.as_ref()?.doc.history().len();
+        let len = t.edit.editor.as_ref()?.doc.last_step();
         let step = s.agents.steps.get(&t.id)?.last().filter(|st| st.end == len)?;
         Some(reader_i18n::t::agents_undo_title(step.session.name(), &step.label))
     });

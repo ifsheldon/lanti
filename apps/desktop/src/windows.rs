@@ -16,13 +16,14 @@ pub type Id = u64;
 pub struct Shared {
     pub windows: Rc<Windows>,
     pub library: Rc<crate::library::back::Back>,
+    pub docs: Rc<crate::documents::Documents>,
 }
 
 impl Shared {
     /// For the app's first window.
     pub fn new() -> Rc<Shared> {
         let windows = Rc::new(Windows::default());
-        Rc::new(Shared { library: Rc::new(crate::library::back::Back::new(Rc::clone(&windows))), windows })
+        Rc::new(Shared { library: Rc::new(crate::library::back::Back::new(Rc::clone(&windows))), docs: Rc::default(), windows })
     }
 }
 
@@ -77,7 +78,10 @@ pub fn closed(s: &mut App, _: &mut rune::Tx) {
     crate::library::on_close(s);
     s.shared.windows.closed(s.id);
     s.shared.library.window_closed(s.id);
+    s.shared.docs.window_closed(s.id);
     drop_waker(s.id);
+    // The document it kept for the others is another's to keep now.
+    wake();
 }
 
 /// How each window is woken from another thread.

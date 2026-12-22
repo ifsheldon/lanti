@@ -14,9 +14,6 @@ use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub struct State {
-    /// Marked areas (page, page-space rectangle), of the tab `tab`.
-    marks: Vec<(usize, [f64; 4])>,
-    tab: u64,
     /// The Apply Redactions question is open.
     pub confirm: bool,
     /// The text under the marks, as the question opened (to find it outside the pages too).
@@ -27,29 +24,17 @@ pub struct State {
     keep_hidden: bool,
 }
 
-impl State {
-    pub(crate) fn marked(&self, tab: u64) -> bool {
-        self.tab == tab && !self.marks.is_empty()
-    }
-}
-
-fn tab_id(s: &App) -> u64 {
-    s.tab().map_or(0, |t| t.id)
-}
-
 /// The marked areas of the tab in view: page, page-space rectangle.
 pub fn marks(s: &App) -> &[(usize, [f64; 4])] {
-    if s.edit.rd.tab == tab_id(s) { &s.edit.rd.marks } else { &[] }
+    s.tab().map_or(&[], |t| &t.edit.redact)
 }
 
 fn push(s: &mut App, page: usize, r: [f64; 4]) {
-    let id = tab_id(s);
-    if s.edit.rd.tab != id {
-        s.edit.rd = State { tab: id, ..Default::default() };
-    }
-    s.edit.rd.marks.push((page, r));
-    if s.trace {
-        eprintln!("trace: redaction mark {} on page {}: {r:?}", s.edit.rd.marks.len(), page + 1);
+    let trace = s.trace;
+    let Some(tab) = s.tab_mut() else { return };
+    tab.edit.redact.push((page, r));
+    if trace {
+        eprintln!("trace: redaction mark {} on page {}: {r:?}", tab.edit.redact.len(), page + 1);
     }
 }
 
@@ -60,15 +45,13 @@ pub fn add(s: &mut App, page: usize, r: [f64; 4]) {
 
 /// A click on a mark with the Redact tool takes it away. True when there was one.
 pub fn remove_at(s: &mut App, page: usize, pt: [f64; 2]) -> bool {
-    if s.edit.rd.tab != tab_id(s) {
-        return false;
-    }
-    let hit = s.edit.rd.marks.iter().rposition(|(p, r)| *p == page && pt[0] >= r[0] && pt[0] <= r[2] && pt[1] >= r[1] && pt[1] <= r[3]);
-    hit.map(|i| s.edit.rd.marks.remove(i)).is_some()
+    let Some(marks) = s.tab_mut().map(|t| &mut t.edit.redact) else { return false };
+    let hit = marks.iter().rposition(|(p, r)| *p == page && pt[0] >= r[0] && pt[0] <= r[2] && pt[1] >= r[1] && pt[1] <= r[3]);
+    hit.map(|i| marks.remove(i)).is_some()
 }
 
 pub fn remove_last(s: &mut App) -> bool {
-    s.edit.rd.tab == tab_id(s) && s.edit.rd.marks.pop().is_some()
+    s.tab_mut().is_some_and(|t| t.edit.redact.pop().is_some())
 }
 
 /// A search hit's rectangles, a little larger (as the CLI marks them).
@@ -135,10 +118,16 @@ pub fn controls(s: &App, k: &Kit, tool: bool) -> Option<El> {
     }
     if n > 0 {
         r = r
-            .child(Button::new(t::clear()).variant(ButtonVariant::GhostMuted).control_size(ControlSize::Large).on_press(|s: &mut App| s.edit.rd.marks.clear()).build(k).key("redact-clear").preserve_focus_on_press(true))
+            .child(Button::new(t::clear()).variant(ButtonVariant::GhostMuted).control_size(ControlSize::Large).on_press(clear).build(k).key("redact-clear").preserve_focus_on_press(true))
             .child(Button::new(t::redact_apply_ellipsis()).variant(ButtonVariant::Danger).control_size(ControlSize::Large).on_press(ask).build(k).key("redact-apply").preserve_focus_on_press(true));
     }
     Some(r)
+}
+
+fn clear(s: &mut App) {
+    if let Some(t) = s.tab_mut() {
+        t.edit.redact.clear();
+    }
 }
 
 /// Open the question: the text under the marks, and where outside the pages it is too.
@@ -232,7 +221,7 @@ fn apply(s: &mut App) {
             if s.trace {
                 eprintln!("trace: {:>7.1} ms redacted {} areas: {report:?}", crate::app::process_ms(), areas.iter().map(|(_, r)| r.len()).sum::<usize>());
             }
-            s.edit.rd.marks.clear();
+            clear(s);
             s.edit.rd.confirm = false;
         }
         other => {

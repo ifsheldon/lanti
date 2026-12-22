@@ -350,8 +350,11 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             }
         }
     }
-    r.tabs.retain(|id, _| s.tabs.iter().any(|t| t.id == *id && t.edit.editor.is_some()));
-    for tab in &s.tabs {
+    // One view of a document keeps its journal.
+    let keep: Vec<bool> = (0..s.tabs.len()).map(|i| crate::documents::keeps(s, i)).collect();
+    let r = &mut s.recovery;
+    r.tabs.retain(|id, _| s.tabs.iter().zip(&keep).any(|(t, keep)| *keep && t.id == *id && t.edit.editor.is_some()));
+    for (tab, _) in s.tabs.iter().zip(&keep).filter(|(_, keep)| **keep) {
         let Some(ed) = &tab.edit.editor else { continue };
         // Never in clear: an encrypted document's edits aren't journaled (journal::allowed).
         if !journal::allowed(&ed.doc) {

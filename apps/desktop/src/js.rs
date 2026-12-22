@@ -541,7 +541,8 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         }
         changed = true;
     }
-    if let Some((id, at)) = s.tabs.get(i).and_then(|t| t.js.timer) {
+    // One view of a document runs its timers.
+    if let Some((id, at)) = s.tabs.get(i).and_then(|t| t.js.timer).filter(|_| crate::documents::keeps(s, i)) {
         let now = Host { view: DocViewState::default() }.now_epoch_ms();
         if now >= at {
             s.tabs[i].js.timer = None;
@@ -681,6 +682,11 @@ pub fn opened(tab: &mut crate::tab::Tab) {
     if let Some(doc) = &tab.doc {
         tab.js.present |= doc.js_probe().has_any_js_hint();
     }
+}
+
+/// Another view opened the document and ran its open scripts: this one goes on from page `page`.
+pub fn joined(tab: &mut crate::tab::Tab, page: usize) {
+    (tab.js.opened, tab.js.page) = (true, Some(page));
 }
 
 /// The opening worker found scripts in the document's form, pages or catalog.

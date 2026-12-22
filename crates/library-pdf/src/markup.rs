@@ -133,6 +133,7 @@ pub fn text_under(tp: &TextPage, rects: &[[f64; 4]]) -> Option<(String, String, 
 /// Where each of the attachment's pages is in an edited document: the edited document's pages
 /// that are the attachment's page (none when it was deleted, several when duplicated), found by
 /// the page object, which deleting, inserting and moving pages leave as it is.
+#[derive(Clone)]
 pub struct PageMap {
     /// For each page of the edited document, the attachment's page it is (0-based), if any.
     original: Vec<Option<usize>>,

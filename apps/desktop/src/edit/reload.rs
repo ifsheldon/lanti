@@ -65,9 +65,19 @@ impl Reload {
         } else {
             (Vec::new(), false, reader_ops::edit::EditDoc::has_doc_mdp(&doc))
         };
+        Ok(Self::with(doc, fields, scripts, signed))
+    }
+
+    /// A document already read (another view of it, documents.rs).
+    pub fn of(doc: Document, path: &Path) -> Self {
+        let (fields, scripts, signed) = if doc.info().has_form { forms::load(&doc, path) } else { (Vec::new(), false, false) };
+        Self::with(doc, fields, scripts, signed)
+    }
+
+    fn with(doc: Document, fields: Vec<reader_ops::edit::forms::FormField>, scripts: bool, signed: bool) -> Self {
         let rows = crate::app::outline_rows(&doc.outline());
         let sizes = Arc::new(doc.page_sizes());
-        Ok(Self { doc, fields, scripts, signed, rows, sizes })
+        Self { doc, fields, scripts, signed, rows, sizes }
     }
 
     /// Unlike `reopen`, pages may have been added, removed, resized or rewritten by another app, so
@@ -106,7 +116,8 @@ impl Reload {
         if s.edit.fm.certified.is_some_and(|c| c.0 == tab_id) {
             s.edit.fm.certified = None;
         }
-        if s.edit.rd.marked(tab_id) {
+        if !s.tabs[i].edit.redact.is_empty() {
+            s.tabs[i].edit.redact.clear();
             s.edit.rd = Default::default();
         }
         s.edit.te.manual.remove(&tab_id);
@@ -173,6 +184,7 @@ impl Reload {
         if i == s.active {
             super::sync_panel(s);
         }
+        crate::documents::publish(s, i);
         s.mark_dirty();
         crate::tiles::sync(s);
     }

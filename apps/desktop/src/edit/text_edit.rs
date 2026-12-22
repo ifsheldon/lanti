@@ -786,6 +786,20 @@ fn retell(s: &mut App, m: Manual) {
     s.edit.te.ask = None;
 }
 
+/// Tab `id`'s blocks are split and joined as another view of its document has them.
+pub(crate) fn take_manual(te: &mut State, id: u64, manual: Vec<Manual>) {
+    let had = te.manual.get(&id).map_or(&[][..], Vec::as_slice);
+    if had == manual {
+        return;
+    }
+    if let Ok(mut told) = te.paras.lock() {
+        let pages: Vec<usize> = had.iter().chain(&manual).map(Manual::page).collect();
+        told.retain(|(_, p), _| !pages.contains(p));
+        te.asked.borrow_mut().retain(|(_, p)| !pages.contains(p));
+    }
+    te.manual.insert(id, manual);
+}
+
 /// What was just changed, over page `i` at zoom `z` until the page is drawn anew.
 pub fn linger(s: &App, i: usize, z: f32, e: El) -> El {
     let Some(l) = s.edit.te.linger.as_ref().filter(|l| l.page == i) else { return e };

@@ -741,6 +741,8 @@ untitled = Untitled
 untitled-n = Untitled { $n }
 # Errors, shown in the sidebar or a dialog.
 cant-edit = Can’t edit { $name }: { $error }
+undo-leaned = Can’t undo: a later change in another tab or window builds on it. Undo that one first.
+redo-leaned = Can’t redo: what it changed has been changed since.
 cant-show-edit = Can’t show the edit: { $error }
 needs-a-page = A document needs at least one page
 cant-insert = Can’t insert { $name }: { $error }

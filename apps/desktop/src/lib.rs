@@ -35,6 +35,7 @@ pub mod default_app;
 // opened (`?state=`) loads anything for it.
 #[cfg(any(test, target_arch = "wasm32"))]
 pub mod drive;
+pub mod documents;
 pub mod edit;
 pub mod export;
 pub mod files;

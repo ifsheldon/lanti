@@ -1016,7 +1016,9 @@ fn apply(s: &mut App, i: usize, rev: u64, label: &str, first_source: usize, afte
 /// Undo `session`'s last edit in tab `doc`, when it's on top of the history.
 pub(crate) fn undo_own(s: &mut App, doc: u64, session: &Session) -> Result<Value, String> {
     let i = tab_index(s, doc)?;
-    let len = s.tabs[i].edit.editor.as_ref().map_or(0, |e| e.doc.history().len());
+    crate::documents::adopt(s, i);
+    // The step this tab's undo takes next: another view's own don't come into it.
+    let len = s.tabs[i].edit.editor.as_ref().map_or(0, |e| e.doc.last_step());
     let steps = s.agents.steps.entry(doc).or_default();
     // Steps the history no longer has on top (undone by the person, or below a newer edit).
     while steps.last().is_some_and(|st| st.end > len) {
@@ -1025,10 +1027,8 @@ pub(crate) fn undo_own(s: &mut App, doc: u64, session: &Session) -> Result<Value
     let Some(st) = steps.last().filter(|st| st.end == len && st.session == *session) else {
         return Err("your last edit isn't the latest change in this document any more: the person changed it since, or it was saved (a save starts its history again); ask them".into());
     };
-    let n = st.end - st.start;
-    let ed = s.tabs[i].edit.editor.as_mut().ok_or("no editor")?;
-    let r = if n > 1 { ed.doc.undo_many(n) } else { ed.doc.undo() };
-    r.map_err(|e| e.to_string())?;
+    debug_assert!(st.start < st.end);
+    s.tabs[i].edit.editor.as_mut().ok_or("no editor")?.step(true)?;
     let rev = s.tabs[i].edit.rev();
     steps.pop();
     crate::edit::show(s, i);

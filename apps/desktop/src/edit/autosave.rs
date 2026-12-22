@@ -53,7 +53,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         s.edit.autosave.waiting.clear();
         return false;
     }
-    let dirty: Vec<(u64, u64)> = s.tabs.iter().filter(|t| t.edit.dirty()).filter_map(|t| Some((t.id, t.edit.editor.as_ref()?.doc.state_mark()))).collect();
+    let dirty: Vec<(u64, u64)> = s.tabs.iter().enumerate().filter(|(i, t)| t.edit.dirty() && crate::documents::keeps(s, *i)).filter_map(|(_, t)| Some((t.id, t.edit.editor.as_ref()?.doc.state_mark()))).collect();
     let waiting = &mut s.edit.autosave.waiting;
     // A clean tab keeps the state it tried: a browser's save that later fails (Drive offline, a
     // sign-in cancelled) makes the same state unsaved again (`edit::not_saved`), and that isn't a

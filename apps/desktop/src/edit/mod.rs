@@ -38,6 +38,7 @@ use crate::app::App;
 use crate::tiles::Shown;
 use reader_core::{Document, TileKey};
 use reader_ops::Bytes;
+use reader_ops::pdf::doc::apart::Step;
 use reader_ops::edit::{self, EditDoc, Op, Pick, SaveOptions, redact as engine};
 use rune::{El, FileDialogOptions, Tx, col, row};
 use rune_kit::{Kit, SegmentedControl};
@@ -46,7 +47,9 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// A tab's edits: the operations so far and the original document previews are made over.
+/// A tab's edits: the operations so far and the original document previews are made over. The
+/// document's, that is: another tab of it has the same (documents.rs), and `keys` of its own.
+#[derive(Clone)]
 pub struct Editor {
     pub doc: EditDoc,
     pub base: Document,
@@ -70,14 +73,23 @@ pub struct Editor {
     keys: Vec<u64>,
     /// `EditDoc::content_keys`: pages whose key an edit keeps keep their recognised text.
     ckeys: Vec<u64>,
+    /// Both as the document was opened, for a tab that shows it unedited.
+    first: Arc<Keys>,
     /// Operations undone and redone together, as history ranges: a scan run's pages, one step.
     groups: Vec<std::ops::Range<usize>>,
 }
+
+/// `EditDoc::page_keys` and `EditDoc::content_keys`.
+pub(crate) type Keys = (Vec<u64>, Vec<u64>);
 
 /// A tab's editing state.
 #[derive(Default)]
 pub struct TabEdit {
     pub editor: Option<Editor>,
+    /// The document it's a view of, which others may be too (documents.rs).
+    pub(crate) open: Option<crate::documents::Link>,
+    /// Areas marked for redaction, not applied yet (page, page-space rectangle).
+    pub(crate) redact: Vec<(usize, [f64; 4])>,
     /// A failed signing dialog waiting for its tab to return to the foreground.
     #[cfg(feature = "fs")]
     signing_retry: Option<Box<sign::certificate::State>>,
@@ -114,7 +126,15 @@ impl TabEdit {
     }
 
     pub fn dirty(&self) -> bool {
-        (self.untitled && !self.discarded) || self.editor.as_ref().is_some_and(|e| e.doc.state_mark() != e.saved)
+        (self.untitled && !self.discarded) || self.editor.as_ref().is_some_and(Editor::dirty)
+    }
+
+    pub(crate) fn revs(&self) -> u64 {
+        self.revs
+    }
+
+    pub(crate) fn set_revs(&mut self, revs: u64) {
+        self.revs = revs;
     }
 }
 
@@ -519,6 +539,8 @@ pub(crate) fn editor(s: &mut App) -> Option<&mut Editor> {
 
 /// Tab `i`'s editor, opened on its first edit.
 pub(crate) fn editor_at(s: &mut App, i: usize) -> Option<&mut Editor> {
+    // Never an older document than the last: another view may have changed it since.
+    crate::documents::adopt(s, i);
     let tab = s.tabs.get_mut(i)?;
     if tab.edit.editor.is_none() {
         let base = tab.doc.clone()?;
@@ -537,8 +559,9 @@ pub(crate) fn editor_at(s: &mut App, i: usize) -> Option<&mut Editor> {
         }
         tab.edit.signed = doc.is_signed();
         tab.edit.editor = Some(Editor::new(doc, base, keys, ckeys));
+        crate::documents::alone(s, i);
     }
-    tab.edit.editor.as_mut()
+    s.tabs[i].edit.editor.as_mut()
 }
 
 /// Give tab `i` an editor holding `doc`'s edits (restored from a recovery journal), unsaved,
@@ -562,11 +585,34 @@ pub(crate) fn restore_with_saved(s: &mut App, i: usize, doc: EditDoc, saved: u64
 
 impl Editor {
     fn new(doc: EditDoc, base: Document, keys: Vec<u64>, ckeys: Vec<u64>) -> Self {
+        let first = Arc::new((keys.clone(), ckeys.clone()));
         Self {
-            doc, base, keys, ckeys, saved: 0, rebased: false, saved_file: None, groups: Vec::new(),
+            doc, base, keys, ckeys, first, saved: 0, rebased: false, saved_file: None, groups: Vec::new(),
             #[cfg(feature = "fs")]
             saved_pdf: None,
         }
+    }
+
+    pub(crate) fn dirty(&self) -> bool {
+        self.doc.state_mark() != self.saved
+    }
+
+    pub(crate) fn saved_mark(&self) -> u64 {
+        self.saved
+    }
+
+    /// The keys of the document unedited, those of what a tab shows, and another view's edits
+    /// with them.
+    pub(crate) fn first_keys(&self) -> Keys {
+        (*self.first).clone()
+    }
+
+    pub(crate) fn into_keys(self) -> Keys {
+        (self.keys, self.ckeys)
+    }
+
+    pub(crate) fn with_keys(self, (keys, ckeys): Keys) -> Self {
+        Self { keys, ckeys, ..self }
     }
 
     #[cfg(feature = "fs")]
@@ -602,11 +648,16 @@ impl Editor {
         }
     }
 
-    /// How many operations the next undo takes back, or redo puts back.
-    fn step(&self, undo: bool) -> usize {
-        let at = self.doc.history().len();
-        let g = self.groups.iter().find(|g| if undo { g.end == at } else { g.start == at });
-        g.map_or(1, |g| g.len())
+    /// Take back this view's last step, or put back the one it took back last (documents.rs: the
+    /// steps other views took since stay). True when it did, false when there is none; the reason
+    /// it can't.
+    pub(crate) fn step(&mut self, undo: bool) -> Result<bool, String> {
+        match if undo { self.doc.step_back(&self.groups) } else { self.doc.step_forward(&self.groups) } {
+            Ok(Step::Done) => Ok(true),
+            Ok(Step::Nothing) => Ok(false),
+            Ok(Step::Leaned) => Err(if undo { t::undo_leaned() } else { t::redo_leaned() }.into()),
+            Err(e) => Err(e.to_string()),
+        }
     }
 }
 
@@ -614,11 +665,13 @@ impl Editor {
 /// journal, `scan`). The tab's editor must be open.
 #[cfg(any(feature = "scanner", feature = "agents"))]
 pub(crate) fn apply_to(s: &mut App, i: usize, op: Op) -> Result<reader_ops::edit::OpResult, String> {
+    crate::documents::adopt(s, i);
     let Some(ed) = s.tabs.get_mut(i).and_then(|t| t.edit.editor.as_mut()) else { return Err("no editor".into()) };
     let before = ed.doc.history().len();
     let r = ed.doc.apply(op).map_err(|e| e.to_string())?;
     // A new operation ends what could be redone, and the groups among it.
     ed.groups.retain(|g| g.end <= before);
+    crate::documents::publish(s, i);
     Ok(r)
 }
 
@@ -724,15 +777,16 @@ pub(crate) fn settle_clean(s: &mut App, i: usize) {
     if let Some(ed) = s.tabs.get_mut(i).and_then(|t| t.edit.editor.as_mut()) {
         ed.saved = ed.doc.state_mark();
     }
+    crate::documents::publish(s, i);
 }
 
-/// Whether the document in view has a step to undo or redo.
+/// Whether the document in view has a step of this view's to undo or redo.
 pub fn can_undo(s: &App) -> bool {
-    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.can_undo()) || crate::library::annotations::can_undo(s)
+    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.last_step() > 0) || crate::library::annotations::can_undo(s)
 }
 
 pub fn can_redo(s: &App) -> bool {
-    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.can_redo()) || crate::library::annotations::can_redo(s)
+    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.next_step().is_some()) || crate::library::annotations::can_redo(s)
 }
 
 pub fn undo(s: &mut App) {
@@ -747,15 +801,10 @@ pub fn undo(s: &mut App) {
     if crate::library::annotations::undo(s) {
         return;
     }
-    let Some(ed) = s.tab_mut().and_then(|t| t.edit.editor.as_mut()) else { return };
-    if !ed.doc.can_undo() {
+    if !take_step(s, true) {
         return;
     }
-    let n = ed.step(true);
-    if let Err(e) = if n > 1 { ed.doc.undo_many(n) } else { ed.doc.undo() } {
-        s.edit.error = Some(e.to_string());
-    }
-    clamp_selection(s);
+    clamp_selection_of(s, s.active);
     show(s, s.active);
     // Undo never runs a document's scripts again: the step holds what they made.
     crate::js::undone(s);
@@ -773,22 +822,38 @@ pub fn redo(s: &mut App) {
     if crate::library::annotations::redo(s) {
         return;
     }
-    let Some(ed) = s.tab_mut().and_then(|t| t.edit.editor.as_mut()) else {
+    if !take_step(s, false) {
         return;
-    };
-    for _ in 0..ed.step(false) {
-        if let Err(e) = ed.doc.redo() {
-            s.edit.error = Some(e.to_string());
-            break;
-        }
     }
-    clamp_selection(s);
+    clamp_selection_of(s, s.active);
     show(s, s.active);
     crate::js::undone(s);
 }
 
-fn clamp_selection(s: &mut App) {
-    let Some(tab) = s.tab_mut() else { return };
+/// Undo or redo the active tab's next step in the history. False when there was nothing to, or
+/// it can't be: said in the sidebar's error.
+fn take_step(s: &mut App, undo: bool) -> bool {
+    if s.tab().is_none() {
+        return false;
+    }
+    crate::documents::adopt(s, s.active);
+    let Some(ed) = s.tab_mut().and_then(|t| t.edit.editor.as_mut()) else { return false };
+    match ed.step(undo) {
+        Ok(done) => {
+            if done {
+                s.edit.error = None;
+            }
+            done
+        }
+        Err(e) => {
+            s.edit.error = Some(e);
+            false
+        }
+    }
+}
+
+pub(crate) fn clamp_selection_of(s: &mut App, i: usize) {
+    let Some(tab) = s.tabs.get_mut(i) else { return };
     let n = tab.edit.editor.as_ref().map_or(0, |e| e.doc.page_count());
     tab.edit.selected.retain(|p| *p < n);
 }
@@ -796,11 +861,24 @@ fn clamp_selection(s: &mut App) {
 /// Show tab `i`'s edits: a new preview replaces the shown document, keeping what was rendered
 /// (and recognised) for pages the edit didn't change, and the page in view.
 pub(crate) fn show(s: &mut App, i: usize) {
+    draw(s, i, None);
+    crate::documents::publish(s, i);
+}
+
+/// `show` for this tab alone: its editor's document, or the one another view of it already made
+/// from the same edits (documents.rs).
+pub(crate) fn draw(s: &mut App, i: usize, made: Option<Document>) {
     let (viewport, scale) = (s.viewport, s.scale);
     let Some(tab) = s.tabs.get_mut(i) else { return };
     let Some(ed) = tab.edit.editor.as_mut() else { return };
+    // Nothing on the page changed (it was saved, say).
+    if made.as_ref().is_some_and(|d| tab.doc.as_ref().is_some_and(|t| t.id() == d.id())) {
+        return;
+    }
     let t0 = rune::time::now();
-    let doc = if !ed.doc.has_overlay() {
+    let doc = if let Some(doc) = made {
+        Ok(doc)
+    } else if !ed.doc.has_overlay() {
         Ok(ed.base.clone())
     } else {
         ed.doc.overlay().and_then(|o| ed.base.with_overlay(o))
@@ -1253,6 +1331,7 @@ fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
     if i == s.active && !commit_typing(s) {
         return false;
     }
+    crate::documents::adopt(s, i);
     // The document's Will Save scripts: what they change is saved with it.
     crate::js::will_save(s, i);
     // A scan still coming in, or its text still being read: saved once they're done.
@@ -1266,10 +1345,11 @@ fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
         .as_ref()
         .map(|p| {
             let p = std::fs::canonicalize(p).unwrap_or_else(|_| p.clone());
-            s.tabs.iter().enumerate().filter(|&(j, t)| j != i && t.path == p).map(|(_, t)| (t.id, t.edit.dirty())).collect()
+            s.tabs.iter().enumerate().filter(|&(j, t)| t.path == p && !crate::documents::same(s, i, j)).map(|(_, t)| (t.id, t.edit.dirty())).collect()
         })
         .unwrap_or_default();
-    if others.iter().any(|&(_, dirty)| dirty) {
+    let elsewhere = to.as_ref().is_some_and(|p| crate::documents::unsaved_at(s, i, &std::fs::canonicalize(p).unwrap_or_else(|_| p.clone())));
+    if elsewhere || others.iter().any(|&(_, dirty)| dirty) {
         let why = t::cant_save(to.as_deref().unwrap_or(Path::new("")).display(), t::save_as_open_elsewhere());
         crate::recovery::save_failed(s, i, &why);
         s.edit.error = Some(why);
@@ -1380,6 +1460,7 @@ fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
     }
     #[cfg(feature = "fs")]
     s.watcher.follow(tab, crate::files::watch::Stamp::read(&tab.path));
+    crate::documents::publish(s, i);
     // After the clean point: what the Did Save scripts change is an edit after the save.
     crate::js::did_save(s, i);
     s.mark_dirty();
@@ -1466,6 +1547,7 @@ pub(crate) fn reopen(s: &mut App, i: usize, path: PathBuf) {
         s.prefetch.forget(o);
         s.prefetched.retain(|(d, _)| *d != o);
     }
+    crate::documents::publish(s, i);
     s.mark_dirty();
     crate::tiles::sync(s);
 }
@@ -1576,9 +1658,24 @@ pub(crate) fn cancel_closing(s: &mut App) {
     }
 }
 
-/// Next dirty tab not yet marked "Don't Save" in the current window-close / quit pass.
-fn next_unsaved(s: &App) -> Option<usize> {
-    s.tabs.iter().position(|t| t.edit.dirty() && !s.edit.discarding.contains(&t.id))
+/// Next dirty tab not yet marked "Don't Save" in the current window-close / quit pass. A document
+/// is asked about once, however many tabs show it: closing the window, not while another window
+/// has it; quitting, by the window that has had it longest.
+fn next_unsaved(s: &App, closing: Closing) -> Option<usize> {
+    let settled = |i: usize| s.tabs.iter().enumerate().any(|(j, t)| s.edit.discarding.contains(&t.id) && crate::documents::same(s, i, j));
+    let elsewhere = |i: usize| if closing == Closing::Quit { !crate::documents::kept_here(s, i) } else { crate::documents::in_another_window(s, i) };
+    (0..s.tabs.len()).find(|&i| s.tabs[i].edit.dirty() && !settled(i) && !elsewhere(i))
+}
+
+/// Tab `i`'s changes were let go (Don't Save): what it holds now counts as saved, and its journal
+/// goes.
+fn let_go(s: &mut App, i: usize) {
+    s.tabs[i].edit.discarded = true;
+    if let Some(ed) = s.tabs[i].edit.editor.as_mut() {
+        ed.saved = ed.doc.state_mark();
+    }
+    crate::documents::publish(s, i);
+    crate::recovery::discard(s, i);
 }
 
 /// Finalise deferred "Don't Save" marks and delete their recovery journals right before closing
@@ -1586,11 +1683,7 @@ fn next_unsaved(s: &App) -> Option<usize> {
 fn finish_discards(s: &mut App) {
     for id in std::mem::take(&mut s.edit.discarding) {
         if let Some(i) = s.tabs.iter().position(|t| t.id == id) {
-            s.tabs[i].edit.discarded = true;
-            if let Some(ed) = s.tabs[i].edit.editor.as_mut() {
-                ed.saved = ed.doc.state_mark();
-            }
-            crate::recovery::discard(s, i);
+            let_go(s, i);
         }
     }
 }
@@ -1619,7 +1712,8 @@ pub fn ask_before_closing(s: &mut App, i: usize) -> bool {
     }
     let Some(tab) = s.tabs.get(i) else { return false };
     let closing = Closing::Tab(tab.id);
-    let dirty = tab.edit.dirty();
+    // Another tab shows the document: closing this one loses nothing.
+    let dirty = tab.edit.dirty() && !crate::documents::shared(s, i);
     if defer_for_signing(s, closing) {
         return true;
     }
@@ -1640,7 +1734,7 @@ pub fn on_close_request(s: &mut App, _tx: &mut Tx) -> rune::CloseResponse {
     if !commit_typing(s) || defer_for_signing(s, Closing::Window) {
         return rune::CloseResponse::Defer;
     }
-    match next_unsaved(s) {
+    match next_unsaved(s, Closing::Window) {
         Some(i) => {
             s.edit.closing = Some(Closing::Window);
             s.activate(i);
@@ -1666,7 +1760,7 @@ pub fn on_quit_request(s: &mut App, _tx: &mut Tx) -> rune::QuitResponse {
     if defer_for_signing(s, Closing::Quit) {
         return rune::QuitResponse::Defer;
     }
-    match next_unsaved(s) {
+    match next_unsaved(s, Closing::Quit) {
         Some(i) => {
             s.edit.closing = Some(Closing::Quit);
             s.activate(i);
@@ -1723,11 +1817,7 @@ pub fn settle(s: &mut App, save_first: Option<bool>, tx: &mut Tx) {
             return;
         }
     } else if matches!(closing, Closing::Tab(_)) {
-        s.tabs[i].edit.discarded = true;
-        if let Some(ed) = s.tabs[i].edit.editor.as_mut() {
-            ed.saved = ed.doc.state_mark();
-        }
-        crate::recovery::discard(s, i);
+        let_go(s, i);
     } else {
         // Multi-tab window close or quit: hold off mutating dirty state or deleting the journal
         // until every remaining dirty tab is answered, so Cancel on a later tab leaves this one
@@ -1754,7 +1844,7 @@ pub fn go_on(s: &mut App, closing: Closing, tx: &mut Tx) {
             }
         }
         // The window asks about each edited tab in turn.
-        Closing::Window => match next_unsaved(s) {
+        Closing::Window => match next_unsaved(s, closing) {
             Some(next) => {
                 s.activate(next);
                 s.edit.closing = Some(Closing::Window);
@@ -1764,7 +1854,7 @@ pub fn go_on(s: &mut App, closing: Closing, tx: &mut Tx) {
                 tx.close_window();
             }
         },
-        Closing::Quit => match next_unsaved(s) {
+        Closing::Quit => match next_unsaved(s, closing) {
             Some(next) => {
                 s.activate(next);
                 s.edit.closing = Some(Closing::Quit);
@@ -1788,7 +1878,7 @@ pub fn go_on(s: &mut App, closing: Closing, tx: &mut Tx) {
 fn asked(s: &App, closing: Closing) -> Option<usize> {
     match closing {
         Closing::Tab(id) => s.tabs.iter().position(|t| t.id == id),
-        Closing::Window | Closing::Quit => next_unsaved(s),
+        Closing::Window | Closing::Quit => next_unsaved(s, closing),
     }
 }
 
