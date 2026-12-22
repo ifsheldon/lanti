@@ -109,7 +109,7 @@ pub fn read(s: TcpStream) -> std::io::Result<(Head, Body)> {
     Ok((head, r.into_inner().take(length)))
 }
 
-/// Why a request isn't let in, if it isn't (`docs/plans/connector.md`, "挡住谁"). Any web page
+/// Why a request isn't let in, if it isn't (spec 7.4). Any web page
 /// can make the browser send this address a request; none may do anything here:
 ///
 /// - `Host` must be this machine's own name for itself, so a name that was made to point at

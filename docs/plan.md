@@ -6,7 +6,7 @@
 - [`specs.md`](specs.md) 记已经决定的细节，按功能模块分。
 - [`visual.md`](design/visual.md) 是视觉规范：颜色、字、间距、布局。
 - [`interaction.md`](design/interaction.md) 是交互规则：动效、文案、错误怎么呈现、控件的行为。英文，来自上游。
-- [`connector.md`](plans/connector.md) 规划从浏览器一键入库的实现和验收。
+- [`connector.md`](plans/connector.md) 从浏览器一键入库：剩下的验证、Safari 和发布。
 - [`ref-files.md`](plans/ref-files.md) 规划怎样打开、转换和修改单独的文献文件（`.bib`、RIS 等）。
 - [`windows.md`](plans/windows.md) 规划把后台和界面拆开，再让标签页能在新窗口里打开。
 - [`release.md`](plans/release.md) 规划第一版怎么构建、签名、发布和更新。
@@ -184,7 +184,8 @@
 - 状态库的引擎换回 turso：等它到了 1.0、能让几个进程同时打开、自己会清日志之后再看。现在用的是 SQLite，引擎只在 `lanti-state` 的一个文件里出现。
 - 在整个项目里搜全文（比如 `grep 词 @`），和全文搜索一起做。
 - 给附件换一个处理过的版本：解密、压缩或修复之后替换原来的，更新锁文件，标注重新定位。
-- [浏览器采集](plans/connector.md)。沿用 Zotero Connector 的采集逻辑和现有界面技术栈，脚本在浏览器里跑，兰亭用 Rust 接收入库。服务端先对着未修改的官方扩展在 Firefox 和 Chrome 里做通，再做自己的扩展，Safari 放在最后。对标的上游提交记在 `zotero-pins/`。扩展和兰亭之间的配对、机构代理的规则给命令行用，是更靠后的事。
+- [浏览器采集](plans/connector.md)。Chrome 和 Firefox 的扩展做完了（规格 7.4），还没有发布。剩下的是在 Firefox、Windows、Linux 上试，Safari，以及上架。扩展和兰亭之间的配对、机构代理的规则给命令行用，是更靠后的事。
+  - 扩展里机构代理那一页、权限说明里 Safari 的几句，多数语言还只有英文。
 - [文献文件的浏览和修改](plans/ref-files.md)。双击一个 `.bib` 或 RIS 文件，单独打开来看，几种格式互相转换并说明会丢什么、按惯例改引用键、挑几条加进文献库。可以设成这些文件的默认打开方式。先做命令行，再做界面。不急。
 - 导出的 XFDF 还没有在别的软件里打开过。找至少两个能导入 XFDF 的软件，看标注的位置、颜色和备注对不对，再把它们存的读回来。读别的软件写的文件，目前只用公开的样本试过。
 - [多窗口](plans/windows.md)。做完了，等所有者试过再收尾。

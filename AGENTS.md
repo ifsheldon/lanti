@@ -2,8 +2,8 @@
 
 This repository is a reference manager built on top of a native PDF reader. The reader's workspace
 (`reader-*` crates, the desktop app, the CLI) is upstream's and is merged in regularly; the
-reference library (`crates/library`, `crates/library-pdf`, `crates/ref-formats`, `crates/state`, `crates/connector`,
-the `library` folders in both apps) and the website (`site/`) are ours. `zotero-pins/` holds submodules
+reference library (`crates/library`, `crates/library-pdf`, `crates/ref-formats`, `crates/state`, `crates/connector`, `crates/connector`,
+the `library` folders in both apps), the browser extension (`extension/`) and the website (`site/`) are ours. `zotero-pins/` holds submodules
 of Zotero's repositories at the commits our browser connector is measured against
 (`docs/plans/connector.md`): reference only, never edited, and no build of ours needs it.
 
@@ -49,7 +49,7 @@ and the work a release waits for are GitHub issues. Each thing is written down i
   and put the numbers in the commit message. No regression without saying so.
 - **Rust only.** Native libraries are allowed only behind a backend
   trait, with the reason in a comment where it's used. The one exception is the browser connector's
-  own files, which are JavaScript like the extension they are laid over (`docs/plans/connector.md`, 4).
+  own files, which are JavaScript like the extension they are laid over (`extension/`, spec 7.4).
 - **Keep upstream's files small to change.** New code goes in new crates, modules and files where
   it can; an edit to an upstream file is as small as the feature allows. Upstream is merged in
   regularly, and every changed line there is a possible conflict.
@@ -100,7 +100,8 @@ appears only in these places:
 
 1. `apps/desktop/src/brand.rs`: `NAME` (window title, app menu, bundle and package names),
    `BUNDLE_ID` (macOS bundle identifier, Linux app id, and the folder id for config, state and
-   caches), and any file name that carries the name (the project marker file).
+   caches), `SCHEME` (the app's own links, `lanti:`), and any file name that carries the name (the
+   project marker file).
 2. The apps' `Cargo.toml`: the packages `lanti-desktop` (its library and binary too), `lanti-cli`
    (its binary, the command, is `lanti`) and `lanti-setup` (the Windows setup), and `lanti_desktop` in the desktop's `main.rs`.
 3. `README.md` and its Chinese version `README.zh-CN.md`. They say the same: change both.
