@@ -538,15 +538,13 @@ pub fn into_chooser(s: &mut App, i: usize) -> bool {
     true
 }
 
-/// The rows the chooser offers: the other open tabs, then This Document.
+/// The rows the chooser offers: This Document, where it's found whatever else is open, then the
+/// other open tabs.
 fn choices(s: &App) -> Vec<Option<u64>> {
     let left = s.tab().map(|t| t.id);
-    let mut v: Vec<Option<u64>> = s.tabs.iter().filter(|t| Some(t.id) != left && !t.start).map(|t| Some(t.id)).collect();
     let comparing = s.split.as_ref().is_some_and(|sp| sp.compare_pick);
-    if s.tab().is_some_and(|t| t.doc.is_some()) && !comparing {
-        v.push(None);
-    }
-    v
+    let this = s.tab().is_some_and(|t| t.doc.is_some()) && !comparing;
+    this.then_some(None).into_iter().chain(s.tabs.iter().filter(|t| Some(t.id) != left && !t.start).map(|t| Some(t.id))).collect()
 }
 
 fn choose(s: &mut App, c: Option<u64>) {
@@ -1148,7 +1146,7 @@ fn header(s: &App, k: &Kit, side: usize, alone: bool) -> El {
     e.child(if sp.hover == Some(side) { close } else { close.opacity(0.0) })
 }
 
-/// The new pane's chooser: the other open tabs and This Document over the start screen's own
+/// The new pane's chooser: This Document and the other open tabs over the start screen's own
 /// Open… and recent files.
 fn chooser(s: &App, k: &Kit) -> El {
     let c = &k.c;

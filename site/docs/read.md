@@ -40,6 +40,7 @@ Annotations you have already are passed by, never doubled, and your own changes 
 ## Split view and windows {#windows}
 
 - Drag a tab to the left or right side of the page to see two papers side by side.
+- To see one paper on both sides, press ⌥⌘N (Shift+Alt+N) and choose “This document”. Right-click a citation or a link to a figure and choose “Open in split view” to see it on the other side.
 - Drag a tab out of the window to give it a window of its own. A paper open in two windows shows the same annotations in both. On a Wayland desktop you can also right-click the tab and choose “Move to new window”.
 - Tabs can be at the top, bottom, left or right, and the toolbar above or below the page. Right-click an empty part of either to choose.
 - With many tabs open, press ⇧⌘A (Ctrl+Shift+O) to search them.
