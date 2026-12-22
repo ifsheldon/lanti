@@ -120,6 +120,17 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
 - 版本头和会话号只用来挡网页、关联同一次保存的请求，不当作身份。
 - 只允许服务端列出的目标，写入时重新检查目录和符号链接。网页传来的路径、文件名和网址都不能触发本机文件读取或任意下载。
 
+## 存到哪里
+
+所有者 2026-12-22 定。
+
+- 默认存进最后用过的那个窗口的项目和集合。那个窗口正显示 PDF 或阅读架，也按它的文献库现在选着的算。
+- 常驻后台、没有窗口时，用最后关掉的那个窗口的；没有记录就用全局项目。
+- 浮窗里能改选所有已知的、能写的项目和它们的集合，不只是当前项目的。Zotero 的浮窗也列出所有能写的文献库。
+- 目标在开始存的那一刻定下来，之后切换窗口或项目不影响这一次。
+- 在浮窗里改到另一个项目，就把刚存的条目整个移过去，用 `lib move` 的规则：那边已经有同一篇就不移，说明原因，条目留在原处。
+- 命令行开的服务只用指定的那个项目，浮窗里也只列它的集合。
+
 ## 已经在库里的论文
 
 所有者 2026-12-22 定：先提醒，用户选了才动，不替用户决定。
@@ -194,7 +205,7 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
 
 ## 2. 接上 PDF 和桌面端
 
-- [ ] 在 `apps/desktop/src/library/` 接入同一服务。桌面端选中的可写项目和集合用于下一次保存，命令行使用指定项目。保存开始时固定目标，切换项目不能让后到的附件写进另一个项目。
+- [ ] 在 `apps/desktop/src/library/` 接入同一服务。存进哪个项目照“存到哪里”。保存开始时固定目标，切换项目不能让后到的附件写进另一个项目。
 - [ ] 接收[扩展上传](https://github.com/zotero/zotero-connectors/blob/5.0.219/src/common/itemSaver_background.js#L92-L118)的 `POST saveAttachment`。用 `sessionID` 和 `X-Metadata.parentItemID` 找到本次新建的条目。会话只在内存里保留，过期、父条目不明或条目身份变了就拒绝写入。
 - [ ] 浏览器取得 PDF 后传字节，兰亭流式接收，按规格限制到 512 MiB。检查实际内容，复用 `lib add --to` 的补附件逻辑，写入主 PDF 和 `lock.toml`。只记录可公开复用的来源网址，临时签名链接、Cookie 和凭据不进项目或日志。
 - [ ] 接收 `POST saveStandaloneAttachment`：用户停在一个 PDF 页面上（arXiv 的 PDF 页很常见）点保存。字节走现有的 `lib add` 流程：读 arXiv 的版本戳、识别、查题录、查重。
@@ -209,8 +220,8 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
 
 上游的浮窗已经有集合树和标签输入，数据来自 `getSelectedCollection` 的 `targets` 和 `tags`，改动经 `updateSession` 发回。服务端实现这两处，官方扩展的浮窗不改就能用。
 
-- [ ] `getSelectedCollection` 给出当前项目里可写的集合树（编号、名字、层级、最近用过）和已有标签。
-- [ ] 实现 `POST updateSession`，接收 `sessionID`、`target`、`tags`。换集合时移动整个条目，引用键不变。串行处理同一会话的移动和附件写入，用户改的标签与网站关键词分开保存。
+- [ ] `getSelectedCollection` 给出能写的项目和各自的集合树（编号、名字、层级、最近用过）和已有标签，范围照“存到哪里”。
+- [ ] 实现 `POST updateSession`，接收 `sessionID`、`target`、`tags`。换集合时移动整个条目，引用键不变；换到另一个项目、键在那边已被占用时才加后缀。串行处理同一会话的移动和附件写入，用户改的标签与网站关键词分开保存。
 - [ ] 已有条目不自动移动、不改标签；附件只在用户选了以后才动，见“已经在库里的论文”。
 
 **验收。** 在官方扩展的浮窗里换集合、加标签，用 `lib show` 核对位置和标签。
@@ -324,7 +335,3 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
 - 规则怎样到兰亭：我们的扩展保存时顺带发过来，还是在设置里手写。
 - 要不要让命令行请正在运行的扩展代为下载。这需要扩展一直连着本机服务，是一条反方向的通道，比上面两处复杂得多。
 - 上游的抓取结果里网址是否已经还原成原网址，要先核对。
-
-## 未定的事
-
-- 存到哪个项目。现在能开几个窗口，各看各的项目，第 2 步写的“桌面端选中的项目”不够清楚。倾向：默认存进最后用过的那个窗口的项目和集合；浮窗里能改选所有已知的项目，不只是当前项目的集合（Zotero 的浮窗也列出所有能写的文献库）。
