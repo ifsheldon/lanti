@@ -253,6 +253,16 @@ pub fn arxiv_of_url(url: &str) -> Option<(String, Option<u32>)> {
     Some(split_owned(&c[1]))
 }
 
+/// The paper a link in a list of results leads to, when the address says: an arXiv page, doi.org, or
+/// a publisher's page with the DOI in its path (`/doi/abs/10.1145/3292500.3330701`). What follows
+/// a DOI there (`/full`) can't be told from the DOI, so such a link names none that exists.
+pub fn of_link(link: &str) -> EntryIds {
+    let path = link.split(['?', '#']).next().unwrap_or_default();
+    let doi = parse_doi(link).or_else(|| path.match_indices("/10.").find_map(|(at, _)| parse_doi(path.get(at + 1..)?)));
+    let arxiv = parse_arxiv(link).or_else(|| doi.as_deref().and_then(arxiv_of_doi)).map(|a| split_owned(&a)).or_else(|| arxiv_of_url(path));
+    EntryIds { doi: doi.as_deref().map(doi_key), arxiv, isbns: Vec::new() }
+}
+
 /// What arXiv stamps up the left margin of page 1 of every PDF it serves: which paper and which
 /// version the file is, and the date that version was submitted.
 #[derive(Clone, Debug, PartialEq, Eq)]

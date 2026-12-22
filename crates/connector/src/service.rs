@@ -7,6 +7,7 @@
 use crate::http::{Body, Head, Reply};
 use crate::session::{Held, Saved, Session, Sessions, Takes, lock};
 use crate::{API_VERSION, Event, Host, OURS, Place, What};
+use lanti_library::ingest::dup::Index;
 use lanti_library::ingest::{Added, AddError, AddOptions, Incomplete, Ingest, web};
 use lanti_library::transfer::{self, Mode, Status};
 use lanti_library::{Error, Item, Library, Project, edit, ids, key, scan, time};
@@ -160,8 +161,12 @@ impl Service {
             ("POST", "getRecognizedItem") => json_body(h, body).and_then(|v| self.recognized(&v)),
             ("POST", "hasAttachmentResolvers") => Ok(Reply::json(200, &json!(false))),
             ("POST", "updateSession") => json_body(h, body).and_then(|v| self.update(&v)),
-            // Ours: what to do about a paper that is there already.
+            // Ours: what to do about a paper that is there already, a failed one again, which of a
+            // list are there, and showing one.
             ("POST", "choose") => json_body(h, body).and_then(|v| self.choose(&v)),
+            ("POST", "retry") => json_body(h, body).and_then(|v| self.retry(&v)),
+            ("POST", "known") => json_body(h, body).and_then(|v| self.known(&v)),
+            ("POST", "show") => json_body(h, body).and_then(|v| self.show(&v)),
             _ => Err(Reply::error(501, "unsupported", "Lanti doesn't do this")),
         };
         r.unwrap_or_else(|e| e)
@@ -182,7 +187,7 @@ impl Service {
                     "googleDocsAddAnnotationEnabled": false,
                     "googleDocsCitationExplorerEnabled": false,
                 },
-                "lanti": { "version": OURS, "api": API_VERSION, "ready": self.host.target().is_some() },
+                "lanti": { "version": OURS, "api": API_VERSION, "ready": self.host.target().is_some(), "shows": self.host.shows() },
             }),
         )
     }
@@ -597,6 +602,56 @@ impl Service {
         let v = self.report(&s);
         drop(s);
         Ok(Reply::json(200, &v))
+    }
+
+    /// One that failed, once more; the rest of its save stays as it is.
+    fn retry(&self, v: &Value) -> Answered {
+        let session = self.session(v.get("sessionID").and_then(Value::as_str))?;
+        let item = text(v, "itemID")?;
+        let mut s = lock(&session);
+        let i = s.items.iter_mut().find(|i| i.id == item).ok_or_else(|| bad("no item of this save has that id"))?;
+        let Some(record) = i.record.clone().filter(|_| i.status == "failed") else {
+            return Err(Reply::error(409, "conflict", "there is nothing to try again"));
+        };
+        let project = self.open(&i.root)?;
+        let held = self.writing(&[&i.root]);
+        let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
+        let mut lib = scan::scan(&project);
+        let r = Ingest::new(&mut lib, self.host.services()).add_record(&record, &self.options(&i.collection, false));
+        i.error = None;
+        self.went(i, &lib, r);
+        let v = self.report(&s);
+        drop(s);
+        Ok(Reply::json(200, &v))
+    }
+
+    /// Which of a page's list of results the project has, by what their addresses say. The rest is
+    /// known once they are fetched.
+    fn known(&self, v: &Value) -> Answered {
+        let links = v.get("items").and_then(Value::as_array).filter(|a| a.len() <= MAX_ITEMS).ok_or_else(|| bad("items is missing or too long"))?;
+        let lib = scan::scan(&self.open(&self.target()?.root)?);
+        let index = Index::new(&lib);
+        let there: serde_json::Map<String, Value> = links
+            .iter()
+            .filter_map(Value::as_str)
+            .filter_map(|link| {
+                let (_, at) = index.by_ids(&ids::of_link(link), None)?;
+                Some((link.to_string(), json!(lib.items.get(at)?.key)))
+            })
+            .collect();
+        Ok(Reply::json(200, &json!({ "items": there })))
+    }
+
+    fn show(&self, v: &Value) -> Answered {
+        let session = self.session(v.get("sessionID").and_then(Value::as_str))?;
+        let item = text(v, "itemID")?;
+        let s = lock(&session);
+        let i = s.items.iter().find(|i| i.id == item).ok_or_else(|| bad("no item of this save has that id"))?;
+        let lib = scan::scan(&self.open(&i.root)?);
+        let dir = meant(&lib, i).map_err(|e| of_error(&e))?.dir.clone();
+        let shown = self.host.show(&i.root, &dir);
+        drop(s);
+        if shown { Ok(Reply::empty(204)) } else { Err(Reply::error(501, "unsupported", "there is no window to show it in")) }
     }
 
     /// The PDF goes into the existing item: at once when it is here, else when it is sent.

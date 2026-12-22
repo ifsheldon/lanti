@@ -180,6 +180,38 @@ fn a_paper_that_is_there_already_changes_only_as_asked() {
     e.checks();
 }
 
+/// Several from a page of results: one there already, one that fails, one new; then the failed one
+/// again, alone.
+#[cfg(unix)]
+#[test]
+fn several_at_once() {
+    let e = env("several", &[]);
+    e.save("s1", &attention());
+    let before = e.read("refs/vaswani2023attention/ref.bib");
+    let links = ["https://arxiv.org/abs/1706.03762v5", "https://dl.acm.org/doi/10.48550/arXiv.1706.03762", "https://arxiv.org/abs/2010.11929"];
+    let (_, v) = e.post("known", &json!({ "items": links }));
+    assert_eq!(v["items"], json!({ links[0]: "vaswani2023attention", links[1]: "vaswani2023attention" }), "{v}");
+
+    let mut again = attention();
+    again["id"] = json!("there");
+    let vit = json!({ "id": "new", "itemType": "preprint", "title": "An Image is Worth 16x16 Words", "date": "2021-06-03", "creators": [{ "firstName": "Alexey", "lastName": "Dosovitskiy", "creatorType": "author" }], "DOI": "10.48550/arXiv.2010.11929" });
+    let gpt = json!({ "id": "bad", "itemType": "preprint", "title": "Language Models are Few-Shot Learners", "date": "2020-07-22", "creators": [{ "firstName": "Tom", "lastName": "Brown", "creatorType": "author" }], "DOI": "10.48550/arXiv.2005.14165" });
+    // A link to nowhere, where its folder would go.
+    let blocked = e.p.join("refs/brown2020language");
+    std::os::unix::fs::symlink("nowhere", &blocked).unwrap();
+    let (status, v) = e.post("saveItems", &json!({ "sessionID": "s2", "uri": "https://arxiv.org/list", "items": [again, vit, gpt] }));
+    let went = |v: &Value| v["items"].as_array().unwrap().iter().map(|i| i["status"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!((status, went(&v)), (201, ["duplicate", "created", "failed"].map(String::from).to_vec()), "{v}");
+    assert_eq!(e.read("refs/vaswani2023attention/ref.bib"), before);
+    std::fs::remove_file(&blocked).unwrap();
+    let after = snapshot(&e.p);
+    assert_eq!(e.post("retry", &json!({ "sessionID": "s2", "itemID": "new" })).0, 409);
+    assert_eq!(snapshot(&e.p), after);
+    let (status, v) = e.post("retry", &json!({ "sessionID": "s2", "itemID": "bad" }));
+    assert_eq!((status, went(&v)), (200, ["duplicate", "created", "created"].map(String::from).to_vec()), "{v}");
+    e.checks();
+}
+
 #[test]
 fn a_pdf_on_its_own_and_a_plain_page() {
     let e = env("alone", &[]);

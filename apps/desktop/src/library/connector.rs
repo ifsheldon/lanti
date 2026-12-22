@@ -19,11 +19,15 @@ use rune::{El, LoginItemStatus, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, Switch};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
 use std::time::Duration;
 
 /// In `state.json`.
 const KEY: &str = "saves-to";
+/// In `state.json`: what the browser asked to be shown, until a window has shown it. There, since
+/// it may be asked of the process that stays, and shown by the app that then starts.
+const SHOW: &str = "browser-shows";
 /// Another port, for a second copy of the app beside the person's (`off`: none).
 const PORT_VAR: &str = "LANTI_CONNECTOR_PORT";
 /// How long until a taken port is tried again: whatever had it (the process that stayed, `lib
@@ -85,6 +89,42 @@ pub fn follow(s: &App) {
     if let Err(e) = crate::config::state().set(KEY, &t) {
         tracing::warn!("couldn't keep where the browser's papers go: {e}");
     }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Shown {
+    project: PathBuf,
+    item: PathBuf,
+    /// Unix seconds: one from long ago (the browser wasn't let open the app) isn't sprung on
+    /// whoever opens it next.
+    at: u64,
+}
+
+/// There is something in [`SHOW`] to look at: at the start, and whenever the browser asks.
+static ASKED: AtomicBool = AtomicBool::new(true);
+/// How long what the browser asked for waits for a window.
+const WAITS: u64 = 120;
+
+fn seconds() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// Once a frame, by every window: the one used last selects the item the browser asked for.
+pub fn show(s: &mut App, tx: &mut Tx) {
+    if !s.released || s.shared.windows.last_used() != Some(s.id) || !ASKED.swap(false, Ordering::AcqRel) {
+        return;
+    }
+    let mut state = crate::config::state();
+    let Some(asked) = state.get::<Shown>(SHOW) else { return };
+    if let Err(e) = state.set(SHOW, &()) {
+        tracing::warn!("couldn't forget what the browser asked for: {e}");
+    }
+    if seconds().saturating_sub(asked.at) > WAITS || !projects::read_registry().projects.iter().any(|p| p.path == asked.project) {
+        return;
+    }
+    super::show(s);
+    super::switch(s, asked.project.clone());
+    ingest::show_item(s, &asked.project, &asked.item, tx);
 }
 
 /// Listen from here on, for as long as the process lives, once `first` is done (on the service's
@@ -200,6 +240,21 @@ impl Host for Desk {
 
     fn relocate(&self, dir: &Path) -> Result<(), String> {
         platform::relocate(dir)
+    }
+
+    fn shows(&self) -> bool {
+        true
+    }
+
+    fn show(&self, root: &Path, dir: &Path) -> bool {
+        let asked = Shown { project: root.to_path_buf(), item: dir.to_path_buf(), at: seconds() };
+        if let Err(e) = crate::config::state().set(SHOW, &asked) {
+            tracing::warn!("couldn't show what the browser asked for: {e}");
+            return false;
+        }
+        ASKED.store(true, Ordering::Release);
+        super::wake();
+        true
     }
 
     /// The browser's own popup says what came of it; the log keeps no titles or addresses.

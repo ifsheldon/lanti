@@ -674,7 +674,10 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= notice::poll(s, tx);
     detail::poll(s);
     #[cfg(not(target_arch = "wasm32"))]
-    connector::follow(s);
+    {
+        connector::follow(s);
+        connector::show(s, tx);
+    }
     changed
 }
 
