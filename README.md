@@ -1,6 +1,13 @@
-# Lanti
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="site/pics/icon-dark.svg">
+    <img alt="Lanti’s icon: an open book with orchid leaves cut out of its pages" src="site/pics/icon-light.svg" width="112" height="112">
+  </picture>
+</p>
 
-English · [简体中文](README.zh-CN.md)
+<h1 align="center">Lanti</h1>
+
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
 
 Lanti collects, reads and cites your papers. It is a reference manager and PDF reader for macOS and Linux: light, fast, and made to be shared with the agents you already use.
 
@@ -19,6 +26,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 
 - Add a paper by dropping its PDF on the window, or by pasting a DOI, an arXiv id, an ISBN or a link. Its bibliographic data is looked up, and an arXiv paper's PDF is downloaded.
 - Import reference files: BibTeX, RIS, EndNote, CSL JSON, MARC and the other formats Zotero reads.
+- Save a paper from its page in Chrome or Firefox, after you confirm where it goes. The extension isn't in the browsers' stores yet; [`extension/build.sh`](extension/build.sh) builds it.
 - Sort papers into collections, which are ordinary subfolders, and tag them. A paper can be in several collections and is still one paper. Search by title, author, venue or tag; Chinese also matches by pinyin.
 - Copy a paper's citation key or BibTeX, or write the whole project's `.bib`.
 
@@ -26,6 +34,8 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 
 - Highlights, notes, boxes, text and handwriting on a library paper are saved beside it in a text file. The PDF itself is never changed.
 - The reading shelf keeps the papers you are reading, the page you stopped at and what to read next.
+- Drag a tab out to give it a window of its own. A paper open in two windows shows the same marks in both.
+- Exchange annotations with other PDF programs as XFDF, or export a copy of the paper with them on its pages.
 - Any other PDF opens in a full reader and editor: tabs, search, text recognition for scans, page editing, forms and signatures.
 
 **With your agents**
@@ -97,16 +107,16 @@ lanti lib bib -o references.bib
 
 `@key` names a paper wherever a command takes a PDF. Add `--json` for output to parse, and see `lanti --help` for every command, including those for PDFs outside a library.
 
-The command comes with the app. On macOS, turn it on in the first screen or in Settings, General: it adds a link in `~/.local/bin`. Everywhere it is updated with the app.
+The command comes with the app and is updated with it. On macOS, turn it on in the welcome or in Settings, General: it adds a link in `~/.local/bin`.
 
 For agents such as Claude Code and Codex, [`skills/lanti`](skills/lanti/SKILL.md) is a skill that explains how to use the command on a project. The app installs it too, or run `lanti skill install`.
 
 ## What leaves your computer
 
-- **Recognising a PDF.** The text of its first 5 pages, its file name and its embedded metadata are sent to Zotero's recognition service. A PDF that carries arXiv's stamp is identified by the stamp and isn't sent. For PDFs dropped on the window you can turn this off, on the first screen or in Settings.
+- **Recognising a PDF.** The text of its first 5 pages, its file name and its embedded metadata are sent to Zotero's recognition service. A PDF that carries arXiv's stamp is identified by the stamp and isn't sent. In the app you can turn this off, in the welcome or in Settings.
 - **Looking up a paper.** Its DOI, arXiv id or ISBN is sent to doi.org, arXiv or library catalogues, and its PDF is downloaded from the address it was found at.
-- **Text recognition.** Nothing: it runs on your computer. macOS has its own recogniser; on Linux, `crates/ocr/scripts/fetch-models.sh` downloads the models.
-
+- **Text recognition.** Nothing: it runs on your computer. macOS has its own recogniser; on Windows and Linux, the app downloads the models (31 MB) from Darkline's servers the first time a scan needs them.
+- **Saving from the browser.** The extension gives what it reads to Lanti on the same computer. Like Lanti, it can ask doi.org, arXiv and catalogues about a paper. A PDF opened by itself is recognised as above.
 - **Checking for updates.** Once a day, a released app asks GitHub for the newest version, and downloads it when there is one. GitHub sees what any download shows it, and which version you have. A build from source doesn't check, and `READER_DISABLE_UPDATES=1` turns it off.
 
 There is no account and no telemetry.
