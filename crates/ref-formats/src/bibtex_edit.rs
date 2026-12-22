@@ -55,6 +55,22 @@ pub fn rekey(text: &str, file: &Loose, keys: &[(usize, String)]) -> String {
             renamed.insert(&p.entry.key, k);
         }
     }
+    changes.extend(naming(text, file, &renamed));
+    replace(text, changes)
+}
+
+/// Take the entries at `gone` out, whatever named one of them naming the one at `kept` instead.
+pub fn merge(text: &str, file: &Loose, kept: usize, gone: &[usize]) -> String {
+    let Some(kept) = file.entries.get(kept).map(|p| p.entry.key.as_str()) else { return text.to_string() };
+    let renamed: std::collections::HashMap<&str, &str> = gone.iter().filter_map(|i| file.entries.get(*i)).map(|p| (p.entry.key.as_str(), kept)).filter(|(a, b)| a != b).collect();
+    let text = replace(text, naming(text, file, &renamed));
+    // The same entries, further on where a longer key was written.
+    remove_entries(&text, &crate::bibtex::parse_loose(&text), gone)
+}
+
+/// The changes that make the fields naming a key of `renamed` name its new one.
+fn naming(text: &str, file: &Loose, renamed: &std::collections::HashMap<&str, &str>) -> Vec<((usize, usize), String)> {
+    let mut changes = Vec::new();
     for p in &file.entries {
         for (field, span) in p.entry.fields.iter().zip(&p.fields) {
             if !REFERRING.contains(&field.name.as_str()) || !matches!(field.value.parts.as_slice(), [Part::Braced(_) | Part::Quoted(_)]) {
@@ -71,7 +87,7 @@ pub fn rekey(text: &str, file: &Loose, keys: &[(usize, String)]) -> String {
             }
         }
     }
-    replace(text, changes)
+    changes
 }
 
 /// A value as it is written: in braces, or in the quotes the old one had. `None` when its braces
@@ -129,6 +145,15 @@ pub fn set_field(text: &str, entry: &Placed, name: &str, value: &str) -> Option<
         new.push_str(end);
     }
     Some(replace(text, vec![((at, at), new)]))
+}
+
+/// Make an entry another kind of work (`article`, `book`). `None` when it isn't found.
+pub fn set_kind(text: &str, entry: &Placed, kind: &str) -> Option<String> {
+    let from = entry.span.0 + 1;
+    let was = text.get(from..entry.key.0)?.split(['{', '(']).next()?;
+    let word = was.trim();
+    let at = from + was.find(word)?;
+    Some(replace(text, vec![((at, at + word.len()), kind.to_string())]))
 }
 
 /// Take a field out, its line with it.

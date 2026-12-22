@@ -91,6 +91,43 @@ pub struct Entry {
     key_span: (usize, usize),
 }
 
+/// What an entry has from the one its `crossref` names when it hasn't got it itself, as BibTeX and
+/// biber fill it in: what is said of the volume, not what is the parent's alone (its DOI, its
+/// abstract).
+const INHERITED: &[&str] = &[
+    "year", "month", "date", "booktitle", "journal", "journaltitle", "editor", "publisher", "address", "location", "organization", "series", "volume", "number", "edition", "venue", "eventtitle", "eventdate", "issn",
+];
+
+/// Entries made whole where their `crossref` names another of `entries`: its fields are written
+/// into them, its title as their `booktitle`, and `crossref` is gone, so each says all there is
+/// without the other. `None` when none does.
+pub fn inherit(entries: &[Entry]) -> Option<Vec<Entry>> {
+    let named = |e: &Entry| e.clean("crossref").filter(|k| !k.is_empty());
+    entries.iter().any(|e| e.get("crossref").is_some()).then(|| {
+        let by_key: std::collections::HashMap<String, &Entry> = entries.iter().map(|e| (e.key.to_ascii_lowercase(), e)).collect();
+        let whole = |e: &Entry| {
+            let Some(parent) = named(e).and_then(|k| by_key.get(&k.to_ascii_lowercase()).copied()).filter(|p| !std::ptr::eq(*p, e)) else { return e.clone() };
+            let mut out = e.clone();
+            out.fields.retain(|f| f.name != "crossref");
+            let mut take = |name: &str, from: &str| {
+                // A year of its own and its volume's date would be two.
+                let has = out.get(name).is_some() || (matches!(name, "year" | "date") && (out.get("year").is_some() || out.get("date").is_some()));
+                if let Some(v) = parent.get(from).filter(|_| !has) {
+                    out.fields.push(Field { name: name.to_string(), value: v.clone() });
+                }
+            };
+            for name in INHERITED {
+                take(name, name);
+            }
+            if matches!(e.kind.as_str(), "inproceedings" | "conference" | "incollection" | "inbook") {
+                take("booktitle", "title");
+            }
+            out
+        };
+        entries.iter().map(whole).collect()
+    })
+}
+
 /// A whole `.bib` file.
 #[derive(Clone, Debug, Default)]
 pub struct BibFile {
@@ -533,6 +570,12 @@ fn collapse_ws(s: &str) -> String {
     out
 }
 
+/// How the canonical text orders two fields.
+fn in_order(a: &str, b: &str) -> std::cmp::Ordering {
+    let rank = |n: &str| ORDER.iter().position(|o| *o == n).unwrap_or(ORDER.len());
+    rank(a).cmp(&rank(b)).then_with(|| a.cmp(b))
+}
+
 impl Entry {
     pub fn new(kind: &str, key: &str) -> Self {
         Self { kind: kind.to_ascii_lowercase(), key: key.to_string(), fields: Vec::new(), key_span: (0, 0) }
@@ -611,6 +654,11 @@ impl Entry {
         Some(format!("{}{new_key}{}", src.get(..a)?, src.get(b..)?))
     }
 
+    /// Its fields in the canonical text's order, for an entry made of another format's record.
+    pub fn sort_fields(&mut self) {
+        self.fields.sort_by(|a, b| in_order(&a.name, &b.name));
+    }
+
     /// The canonical text (see the module's comment).
     pub fn to_canonical(&self) -> String {
         self.to_canonical_as(&self.key)
@@ -633,10 +681,7 @@ impl Entry {
         {
             f.0 = "year";
         }
-        fields.sort_by(|(a, _), (b, _)| {
-            let rank = |n: &str| ORDER.iter().position(|o| *o == n).unwrap_or(ORDER.len());
-            rank(a).cmp(&rank(b)).then_with(|| a.cmp(b))
-        });
+        fields.sort_by(|(a, _), (b, _)| in_order(a, b));
         let mut s = format!("@{}{{{key},\n", self.kind.to_ascii_lowercase());
         for (k, v) in fields {
             s.push_str("  ");

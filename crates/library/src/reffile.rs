@@ -55,6 +55,8 @@ pub struct RefFile {
     /// Without a key when its record has none.
     pub entries: Vec<Entry>,
     pub unread: Vec<Unread>,
+    /// The same with what their `crossref` gives them, when any has one.
+    whole: Option<Vec<Entry>>,
     body: Body,
 }
 
@@ -108,7 +110,8 @@ impl RefFile {
         let count = records.len();
         for (n, r) in records.into_iter().enumerate() {
             match r.and_then(|i| ingest::entry_of(&i).map(|e| (i, e))) {
-                Ok((i, e)) => {
+                Ok((i, mut e)) => {
+                    e.sort_fields();
                     items.push(i);
                     entries.push(e);
                 }
@@ -116,7 +119,7 @@ impl RefFile {
             }
         }
         let comments = lanti_ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| convert::xml_comments(&t, count));
-        Ok(RefFile { format: parsed.format, entries, unread, body: Body::Items { items, comments } })
+        Ok(RefFile { format: parsed.format, entries, unread, whole: None, body: Body::Items { items, comments } })
     }
 
     fn of_bib(bytes: &[u8]) -> RefFile {
@@ -127,7 +130,15 @@ impl RefFile {
     fn from_bib_text(text: String, coding: Coding) -> RefFile {
         let loose = bibtex::parse_loose(&text);
         let format = lanti_ref_formats::FORMATS.iter().find(|f| f.id == Target::Bibtex.id()).unwrap_or(&lanti_ref_formats::FORMATS[0]);
-        RefFile { format, entries: shown(&loose, text.contains('\r')), unread: broken(&loose), body: Body::Bib { text, coding, loose } }
+        let entries = shown(&loose, text.contains('\r'));
+        RefFile { format, whole: bibtex::inherit(&entries), entries, unread: broken(&loose), body: Body::Bib { text, coding, loose } }
+    }
+
+    /// The records with what they have from the entry their `crossref` names (its year, its
+    /// title as theirs of the proceedings): what they say when shown, named, added or converted.
+    /// [`RefFile::entries`] are as the file has them.
+    pub fn whole(&self) -> &[Entry] {
+        self.whole.as_deref().unwrap_or(&self.entries)
     }
 
     /// Whether its changes are written where it is.
@@ -170,19 +181,19 @@ impl RefFile {
     /// The key each record gets when it is written as `ref.bib`'s are (spec 4.1): its own when it
     /// is valid and free, else one made by the convention.
     pub fn keys(&self) -> Vec<String> {
-        name_all(&self.entries, |e| Some(e.key.as_str()).filter(|k| key::is_valid(k) && !key::is_reserved(k)))
+        name_all(self.whole(), |e| Some(e.key.as_str()).filter(|k| key::is_valid(k) && !key::is_reserved(k)))
     }
 
     /// The key each record would have by the convention, in place of its own.
     pub fn conventional_keys(&self) -> Vec<String> {
         // One whose data makes no key keeps the one it has.
-        name_all(&self.entries, |e| if key::of_entry(e).is_some() { None } else { Some(e.key.as_str()).filter(|k| !k.is_empty()) })
+        name_all(self.whole(), |e| if key::of_entry(e).is_some() { None } else { Some(e.key.as_str()).filter(|k| !k.is_empty()) })
     }
 
     /// Records as an item each.
     fn items(&self) -> Vec<Item> {
         match &self.body {
-            Body::Bib { loose, .. } => loose.entries.iter().map(|p| lanti_ref_formats::from_bibtex(&p.entry, &loose.strings)).collect(),
+            Body::Bib { loose, .. } => self.whole().iter().map(|e| lanti_ref_formats::from_bibtex(e, &loose.strings)).collect(),
             Body::Items { items, .. } => items.clone(),
         }
     }
@@ -258,7 +269,7 @@ impl RefFile {
     /// Records to add to a project, as adding the whole file would.
     pub fn requests(&self, which: Option<&[usize]>, label: &str) -> Vec<Request> {
         let named = |i: usize, e: &Entry| if self.is_bib() { format!("{label}#{}", e.key) } else { format!("{label}#{}", i + 1) };
-        self.entries.iter().enumerate().filter(|(i, _)| which.is_none_or(|w| w.contains(i))).map(|(i, e)| Request { label: named(i, e), input: Input::Bib(e.clone()), lost: self.lost_adding(i) }).collect()
+        self.whole().iter().enumerate().filter(|(i, _)| which.is_none_or(|w| w.contains(i))).map(|(i, e)| Request { label: named(i, e), input: Input::Bib(e.clone()), lost: self.lost_adding(i) }).collect()
     }
 
     /// What of a record adding it leaves out.
@@ -271,7 +282,7 @@ impl RefFile {
 
     /// The papers that are in it more than once.
     pub fn repeated(&self) -> Vec<Same> {
-        dup::repeated(self.entries.iter())
+        dup::repeated(self.whole().iter())
     }
 
     /// The records whose `crossref` or the like names this one: which, and in which field.
@@ -333,6 +344,15 @@ impl RefFile {
         new.ok_or_else(|| Error::new("invalid_argument", "the value's braces don't pair"))
     }
 
+    /// Its text with one entry another kind of work.
+    pub fn with_kind(&self, record: usize, kind: &str) -> Result<String> {
+        let (text, e) = self.entry(record)?;
+        if !crate::kind::is_valid(kind) {
+            return Err(Error::new("invalid_argument", format!("{kind:?} isn't a BibTeX entry type")));
+        }
+        bibtex_edit::set_kind(text, e, kind).ok_or_else(|| Error::new("invalid_argument", format!("{} can't be changed", e.entry.key)))
+    }
+
     pub fn without_field(&self, record: usize, name: &str) -> Result<String> {
         let (text, e) = self.entry(record)?;
         bibtex_edit::remove_field(text, e, name).ok_or_else(|| Error::new("invalid_argument", format!("{} has no field {name}", e.entry.key)))
@@ -343,11 +363,31 @@ impl RefFile {
         Ok(bibtex_edit::remove_entries(text, loose, records))
     }
 
-    /// Take a new text: one of the above, or an earlier one again.
-    pub fn set_text(&mut self, new: String) {
-        if let Body::Bib { coding, .. } = self.body {
-            *self = RefFile::from_bib_text(new, coding);
-        }
+    /// Its text with one entry of a paper left of several: what named another names this one.
+    pub fn merged(&self, kept: usize, gone: &[usize]) -> Result<String> {
+        let (text, loose) = self.bib()?;
+        Ok(bibtex_edit::merge(text, loose, kept, gone))
+    }
+
+    /// The file with a new text: one of the above, or an earlier one again.
+    #[must_use]
+    pub fn with_text(&self, new: String) -> RefFile {
+        let coding = match self.body {
+            Body::Bib { coding, .. } => coding,
+            Body::Items { .. } => Coding::Utf8,
+        };
+        RefFile::from_bib_text(new, coding)
+    }
+
+    /// Its records as a list shows them: items that are in no project.
+    pub fn listed(&self) -> Vec<crate::Item> {
+        self.whole().iter().map(|e| crate::Item { key: e.key.clone(), bib: Some(e.clone()), ..crate::Item::default() }).collect()
+    }
+
+    /// For each record, the item of a project that is the same paper, which adding it would stop
+    /// at (spec 7.2): its place in the library `ix` was made of.
+    pub fn already_in(&self, ix: &dup::Index) -> Vec<Option<usize>> {
+        self.entries.iter().map(|e| ix.by_ids(&crate::ids::of_entry(e), None).map(|(_, at)| at)).collect()
     }
 
     /// Its bytes, as its file has them.

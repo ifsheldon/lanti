@@ -261,7 +261,9 @@ pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
     // `ref.bib` holds the entry alone.
     let comments = bibtex::parse_loose(text).comments;
     let last = f.entries.len() - 1;
-    for (n, mut e) in f.entries.into_iter().enumerate() {
+    // Added alone or into a file sorted by key, an entry can't lean on another.
+    let entries = bibtex::inherit(&f.entries).unwrap_or(f.entries);
+    for (n, mut e) in entries.into_iter().enumerate() {
         expand_macros(&mut e, &f.strings);
         out.push(Request { label: format!("{label}#{}", e.key), input: Input::Bib(e), lost: comments.iter().filter(|c| c.entry.min(last) == n).map(|c| Loss { field: "comment".into(), value: c.text.clone(), became: None }).collect() });
     }

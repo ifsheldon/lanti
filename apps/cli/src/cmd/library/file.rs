@@ -7,7 +7,7 @@ use crate::Global;
 use crate::out::{BIN, Fail, emit, line, note, print_json};
 use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::reffile::{self, Lost, RefFile};
-use lanti_library::{Error, key};
+use lanti_library::{Entry, Error, key};
 use lanti_ref_formats::convert::Target;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -322,7 +322,8 @@ fn show(a: &FileShowArgs, g: &Global) -> Result<(), Fail> {
             line: f.line(i),
             title: e.title(),
             authors: e.authors().iter().map(family_first).collect(),
-            year: e.year(),
+            // An article in a volume may have it from there alone.
+            year: f.whole().get(i).and_then(Entry::year),
             fields: e.fields.iter().map(|f| (f.name.clone(), f.value.latex().into_owned())).collect(),
         })
         .collect();
@@ -419,7 +420,7 @@ fn put(file: &Path, f: &mut RefFile, new: String, output: Option<&str>, force: b
         o => new_file(o, force)?,
     };
     let same = f.text() == Some(new.as_str());
-    f.set_text(new);
+    *f = f.with_text(new);
     if dry_run {
         return Ok((None, None));
     }
@@ -481,11 +482,11 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
         let at = place(&f, k)?;
         for (name, value) in &a.set {
             let new = f.with_field(at, name, value).map_err(fail)?;
-            f.set_text(new);
+            f = f.with_text(new);
         }
         for name in &a.unset {
             let new = f.without_field(at, name).map_err(fail)?;
-            f.set_text(new);
+            f = f.with_text(new);
         }
     }
     if !a.delete.is_empty() {
@@ -497,11 +498,11 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
             }
         }
         let new = f.without(&gone).map_err(fail)?;
-        f.set_text(new);
+        f = f.with_text(new);
     }
     let after = f.text().unwrap_or_default().to_string();
     let changed = f.bytes().is_some_and(|b| b != coding);
-    f.set_text(before);
+    f = f.with_text(before);
     let (output, text) = put(&a.file, &mut f, after, a.output.as_deref(), a.force, a.dry_run)?;
     if g.json {
         return print_json(&LibFileEditDoc { schema: schema("lib-file-edit"), file: shown(&a.file), dry_run: a.dry_run, changed, output, text });

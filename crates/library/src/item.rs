@@ -86,7 +86,7 @@ impl FileError {
 /// can run to thousands per item, stay out of memory until a document is opened. (Keeping the
 /// parsed files took 21.7 KB an item, 108 MB for 5000 items with five annotations each; this
 /// takes 5.9 KB, `lib list` measured.)
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Item {
     /// The folder's name.
     pub key: String,

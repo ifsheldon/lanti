@@ -77,8 +77,11 @@ fn convert_says_what_it_loses() {
     let (d, p, root) = folder("convert", &[("a.bib", BIB), ("b.ris", ris)]);
     let (v, code) = json(&d, &["convert", "a.bib", "-o", "a.ris", "--strict"]);
     let lost: Vec<(&str, &str)> = v["lost"].as_array().unwrap().iter().map(|l| (l["field"].as_str().unwrap(), l["value"].as_str().unwrap())).collect();
-    assert_eq!((lost, code), (vec![("crossref", "nips17"), ("callnumber", "QA76.87"), ("comment", "My bibliography"), ("comment", "the one everyone cites"), ("comment", "See nips17 in the proceedings.")], 1), "{v}");
+    assert_eq!((lost, code), (vec![("callnumber", "QA76.87"), ("comment", "My bibliography"), ("comment", "the one everyone cites"), ("comment", "See nips17 in the proceedings.")], 1), "{v}");
     assert!(!d.join("a.ris").exists());
+    // `crossref` isn't lost: the paper has its volume's editor written into it.
+    let (v, _) = json(&d, &["convert", "a.bib", "--to", "ris"]);
+    assert_eq!(v["text"].as_str().unwrap().matches("Guyon, Isabelle").count(), 2, "{v}");
     // Both halves of a loss: a field that isn't read (AD), and one BibTeX has no place for (CN).
     let (v, code) = json(&d, &["convert", "b.ris"]);
     let lost: Vec<&str> = v["lost"].as_array().unwrap().iter().map(|l| l["field"].as_str().unwrap()).collect();
