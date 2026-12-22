@@ -680,6 +680,19 @@ lanti lib list --collection transformers --year 2017- --unread
 lanti lib bib -o references.bib
 ```
 
+### Reference files
+
+A `.bib`, RIS or other reference file by itself, without a project.
+
+| Command | What it does |
+|---|---|
+| `lanti lib file show FILE` | What is in it |
+| `lanti lib file convert FILE -o OUT.ris` | Write it as BibTeX, RIS, CSL JSON or EndNote XML, and say what is lost |
+| `lanti lib file rekey FILE.bib` | Give its entries citation keys like Lanti’s; `--dry-run` only lists them |
+| `lanti lib file edit FILE.bib KEY --set year=2017` | Change a field, and nothing else in the file |
+| `lanti lib file duplicates FILE` | Papers that are in it more than once |
+| `lanti default-app` | Which app opens PDF and reference files; `--set bib,ris` makes it Lanti |
+
 ### Inside a paper
 
 Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s path works too.

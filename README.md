@@ -29,6 +29,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 - Save a paper from its page in Chrome or Firefox, after you confirm where it goes. The extension isn't in the browsers' stores yet; [`extension/build.sh`](extension/build.sh) builds it.
 - Sort papers into collections, which are ordinary subfolders, and tag them. A paper can be in several collections and is still one paper. Search by title, author, venue or tag; Chinese also matches by pinyin.
 - Copy a paper's citation key or BibTeX, or write the whole project's `.bib`.
+- Open a `.bib` or RIS file by itself, without adding it to the library: change entries and citation keys, find duplicates, or convert between BibTeX, RIS, CSL JSON and EndNote XML. It says what a conversion would lose.
 
 **Reading**
 

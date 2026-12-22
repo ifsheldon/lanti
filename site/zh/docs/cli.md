@@ -47,6 +47,19 @@ lanti lib list --collection transformers --year 2017- --unread
 lanti lib bib -o references.bib
 ```
 
+## 文献文件 {#ref-files}
+
+单独的 `.bib`、RIS 或别的文献文件，不需要项目。
+
+| 命令 | 做什么 |
+|---|---|
+| `lanti lib file show 文件` | 看里面有什么 |
+| `lanti lib file convert 文件 -o 输出.ris` | 写成 BibTeX、RIS、CSL JSON 或 EndNote XML，并说明丢了什么 |
+| `lanti lib file rekey 文件.bib` | 按兰亭的惯例改引用键；加 `--dry-run` 只列出来 |
+| `lanti lib file edit 文件.bib 引用键 --set year=2017` | 改一个字段，文件别处不动 |
+| `lanti lib file duplicates 文件` | 找出重复的论文 |
+| `lanti default-app` | PDF 和文献文件由哪个程序打开；`--set bib,ris` 设成兰亭 |
+
 ## 论文的内容 {#pdf}
 
 需要 PDF 的命令，都可以用 `@引用键` 指文献库里的一篇论文，也可以给文件路径。

@@ -62,6 +62,7 @@ With `--json`, an error is a JSON document on stderr with a `code`, a `message` 
 # Hand back the result
 
 For a bibliography, use `lanti lib bib` to read the project's BibTeX.
+For a user's own `.bib` or RIS file, use `lanti lib file show|convert|rekey|edit|duplicates FILE`: it changes only what it names in a `.bib`, and says what a conversion loses. Try `rekey --dry-run` first; `\cite` in the paper doesn't follow.
 Write to an output path only if requested.
 After edits, run `lanti lib check --json` and distinguish pre-existing problems from new ones.
 Report the actual citation key, changed files and any unresolved issues.

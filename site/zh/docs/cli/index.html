@@ -106,6 +106,18 @@ lanti lib init --gitignore</code></pre>
 lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
 lanti lib list --collection transformers --year 2017- --unread
 lanti lib bib -o references.bib</code></pre>
+<h2 id="ref-files"><a href="#ref-files">文献文件</a></h2>
+<p>单独的 <code>.bib</code>、RIS 或别的文献文件，不需要项目。</p>
+<div class="table"><table>
+<thead><tr><th>命令</th><th>做什么</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib file show 文件</code></td><td>看里面有什么</td></tr>
+<tr><td><code>lanti lib file convert 文件 -o 输出.ris</code></td><td>写成 BibTeX、RIS、CSL JSON 或 EndNote XML，并说明丢了什么</td></tr>
+<tr><td><code>lanti lib file rekey 文件.bib</code></td><td>按兰亭的惯例改引用键；加 <code>--dry-run</code> 只列出来</td></tr>
+<tr><td><code>lanti lib file edit 文件.bib 引用键 --set year=2017</code></td><td>改一个字段，文件别处不动</td></tr>
+<tr><td><code>lanti lib file duplicates 文件</code></td><td>找出重复的论文</td></tr>
+<tr><td><code>lanti default-app</code></td><td>PDF 和文献文件由哪个程序打开；<code>--set bib,ris</code> 设成兰亭</td></tr>
+</tbody></table></div>
 <h2 id="pdf"><a href="#pdf">论文的内容</a></h2>
 <p>需要 PDF 的命令，都可以用 <code>@引用键</code> 指文献库里的一篇论文，也可以给文件路径。</p>
 <div class="table"><table>
@@ -151,6 +163,7 @@ lanti lib bib -o references.bib</code></pre>
 <ul>
 <li><a href="#init">建一个项目</a></li>
 <li><a href="#library">文献库的命令</a></li>
+<li><a href="#ref-files">文献文件</a></li>
 <li><a href="#pdf">论文的内容</a></li>
 <li><a href="#update">更新</a></li>
 <li><a href="#scripts">写脚本</a></li>

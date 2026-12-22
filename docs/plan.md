@@ -7,7 +7,7 @@
 - [`visual.md`](design/visual.md) 是视觉规范：颜色、字、间距、布局。
 - [`interaction.md`](design/interaction.md) 是交互规则：动效、文案、错误怎么呈现、控件的行为。英文，来自上游。
 - [`connector.md`](plans/connector.md) 从浏览器一键入库：剩下的验证、Safari 和发布。
-- [`ref-files.md`](plans/ref-files.md) 规划怎样打开、转换和修改单独的文献文件（`.bib`、RIS 等）。
+- [`ref-files.md`](plans/ref-files.md) 单独的文献文件（`.bib`、RIS 等）做完之后，还没试过和没定的事。
 - [`windows.md`](plans/windows.md) 多窗口做完之后，还没试过和没定的事。
 - [`release.md`](plans/release.md) 规划第一版怎么构建、签名、发布和更新。
 
@@ -159,7 +159,10 @@
 - 给附件换一个处理过的版本：解密、压缩或修复之后替换原来的，更新锁文件，标注重新定位。
 - [浏览器采集](plans/connector.md)。Chrome 和 Firefox 的扩展做完了（规格 7.5），还没有发布。剩下的是在 Firefox、Safari、Windows、Linux 上试，以及上架。扩展和兰亭之间的配对、机构代理的规则给命令行用，是更靠后的事。
   - 扩展里机构代理那一页、权限说明里 Safari 的几句，多数语言还只有英文。
-- [文献文件的浏览和修改](plans/ref-files.md)。双击一个 `.bib` 或 RIS 文件，单独打开来看，几种格式互相转换并说明会丢什么、按惯例改引用键、挑几条加进文献库。可以设成这些文件的默认打开方式。先做命令行，再做界面。不急。
+- [单独的文献文件](plans/ref-files.md)。做完了，等所有者试过再收尾。推后的：
+  - 应用崩溃时，文献文件里没保存的改动会丢（PDF 的会恢复）。
+  - 入库时丢掉了哪些字段，结果里还没有说；`lib file convert` 已经有这份清单。
+  - 读不出来的记录，原因只有英文。
 - 导出的 XFDF 还没有在别的软件里打开过。找至少两个能导入 XFDF 的软件，看标注的位置、颜色和备注对不对，再把它们存的读回来。读别的软件写的文件，目前只用公开的样本试过。
 - [多窗口](plans/windows.md)。做完了，等所有者试过再收尾。
 

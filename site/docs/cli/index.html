@@ -106,6 +106,18 @@ lanti lib init --gitignore</code></pre>
 lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
 lanti lib list --collection transformers --year 2017- --unread
 lanti lib bib -o references.bib</code></pre>
+<h2 id="ref-files"><a href="#ref-files">Reference files</a></h2>
+<p>A <code>.bib</code>, RIS or other reference file by itself, without a project.</p>
+<div class="table"><table>
+<thead><tr><th>Command</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib file show FILE</code></td><td>What is in it</td></tr>
+<tr><td><code>lanti lib file convert FILE -o OUT.ris</code></td><td>Write it as BibTeX, RIS, CSL JSON or EndNote XML, and say what is lost</td></tr>
+<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>Give its entries citation keys like Lanti’s; <code>--dry-run</code> only lists them</td></tr>
+<tr><td><code>lanti lib file edit FILE.bib KEY --set year=2017</code></td><td>Change a field, and nothing else in the file</td></tr>
+<tr><td><code>lanti lib file duplicates FILE</code></td><td>Papers that are in it more than once</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Which app opens PDF and reference files; <code>--set bib,ris</code> makes it Lanti</td></tr>
+</tbody></table></div>
 <h2 id="pdf"><a href="#pdf">Inside a paper</a></h2>
 <p>Wherever a command takes a PDF, <code>@KEY</code> means a paper in your library. A file’s path works too.</p>
 <div class="table"><table>
@@ -151,6 +163,7 @@ lanti lib bib -o references.bib</code></pre>
 <ul>
 <li><a href="#init">Make a project</a></li>
 <li><a href="#library">Your library</a></li>
+<li><a href="#ref-files">Reference files</a></li>
 <li><a href="#pdf">Inside a paper</a></li>
 <li><a href="#update">Update</a></li>
 <li><a href="#scripts">In scripts</a></li>
