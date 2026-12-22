@@ -138,6 +138,7 @@ fn record(scope: N) -> Result<Item, String> {
     let ty = some(scope, "display", "type").or_else(|| some(scope, "facets", "rsrctype")).or_else(|| some(scope, "search", "rsrctype")).ok_or("the record has no item type")?;
     let ty = item_type(&ty.to_lowercase()).unwrap_or_else(|| if text(scope, "addata", "ristype").is_some_and(|r| r.to_uppercase() == "THES") { "thesis" } else { "document" });
     let mut item = Item::new(ty);
+    item.source = xml::leaves(scope);
     if let Some(title) = some(scope, "display", "title") {
         static COLON: OnceLock<Regex> = OnceLock::new();
         static SLASH: OnceLock<Regex> = OnceLock::new();

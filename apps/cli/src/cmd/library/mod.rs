@@ -63,6 +63,7 @@ pub mod annotate;
 pub mod connector;
 pub mod edit;
 pub mod exchange;
+pub mod file;
 pub mod file_schema;
 pub mod import;
 pub mod ingest;
@@ -160,6 +161,8 @@ pub enum LibCommand {
     Unlink(transfer::UnlinkArgs),
     /// Bring another reference manager's library into the project.
     Import(import::ImportArgs),
+    /// Reference files (.bib, .ris and the rest) as files: look into one, convert it, change its keys and fields. Needs no project, and adds nothing to one.
+    File(file::FileArgs),
     /// Save papers from the browser: listen on this machine, for its own programs only, for what the browser extension sends, and add it to this project until stopped.
     Connector(connector::ConnectorArgs),
     /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
@@ -506,6 +509,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Link(x) => transfer::link(x, at, g),
         LibCommand::Unlink(x) => transfer::unlink(x, at, g),
         LibCommand::Import(x) => import::run(x, at, g),
+        LibCommand::File(x) => file::run(x, g),
         LibCommand::Diag(x) => diag(x, at, g),
         LibCommand::State(x) => crate::cmd::state_diag::run(x, at, g),
     }

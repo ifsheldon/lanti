@@ -115,10 +115,66 @@ impl std::fmt::Display for ParseError {
     }
 }
 
+/// Where a field is in the text it was read from (bytes): from its name to the end of its value,
+/// and its value alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FieldSpan {
+    pub field: (usize, usize),
+    pub value: (usize, usize),
+}
+
+/// An entry and where it is in the text (bytes).
+#[derive(Clone, Debug)]
+pub struct Placed {
+    pub entry: Entry,
+    /// From its `@` to just after its closing brace.
+    pub span: (usize, usize),
+    pub key: (usize, usize),
+    /// Its fields' places, in `entry.fields`' order.
+    pub fields: Vec<FieldSpan>,
+    /// 1-based.
+    pub line: usize,
+}
+
+/// A stretch of the text that should be an entry and can't be read as one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Broken {
+    /// Where its `@` is, 1-based: what is wrong is often seen only much further on.
+    pub line: usize,
+    pub message: String,
+    /// From its `@` to the next entry's.
+    pub span: (usize, usize),
+}
+
+/// A comment: text outside entries, an `@comment`, or a line in an entry that starts with `%`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Comment {
+    pub text: String,
+    /// The entry it stands before or in, by its place among those that read; their number for one
+    /// after the last.
+    pub entry: usize,
+}
+
+/// A `.bib` file read past what can't be ([`parse_loose`]).
+#[derive(Clone, Debug, Default)]
+pub struct Loose {
+    pub entries: Vec<Placed>,
+    pub broken: Vec<Broken>,
+    pub strings: Vec<(String, Value)>,
+    pub preambles: usize,
+    pub comments: Vec<Comment>,
+}
+
 struct Parser<'a> {
     s: &'a str,
     b: &'a [u8],
     i: usize,
+    /// Whether an entry may hold `%` lines ([`parse_loose`]; `ref.bib` and what is added to a
+    /// project may not, since writing them canonically would drop the lines).
+    percent: bool,
+    /// The last entry's fields' places, and its `%` lines.
+    spans: Vec<FieldSpan>,
+    notes: Vec<&'a str>,
 }
 
 fn is_name_byte(c: u8) -> bool {
@@ -136,14 +192,28 @@ impl<'a> Parser<'a> {
         self.s.get(self.i..).unwrap_or_default()
     }
 
+    fn line(&self) -> usize {
+        self.b[..self.i.min(self.b.len())].split(|&c| c == b'\n').count()
+    }
+
     fn err<T>(&self, msg: impl Into<String>) -> Result<T, ParseError> {
-        let line = self.b[..self.i.min(self.b.len())].split(|&c| c == b'\n').count();
-        Err(ParseError { message: msg.into(), line })
+        Err(ParseError { message: msg.into(), line: self.line() })
     }
 
     fn ws(&mut self) {
         while self.i < self.b.len() && self.b[self.i].is_ascii_whitespace() {
             self.i += 1;
+        }
+    }
+
+    /// White space, and `%` lines where they are read as comments.
+    fn gap(&mut self) {
+        self.ws();
+        while self.percent && self.peek() == Some(b'%') {
+            let line = self.rest().split('\n').next().unwrap_or_default();
+            self.notes.push(line);
+            self.i += line.len();
+            self.ws();
         }
     }
 
@@ -254,52 +324,124 @@ impl<'a> Parser<'a> {
             let at = before.len();
             f.outside_text |= !before.trim().is_empty();
             self.i += at + 1;
-            self.ws();
-            let kind = self.name().to_ascii_lowercase();
-            if kind.is_empty() {
-                return self.err("expected an entry type after @");
-            }
-            self.ws();
-            let close = match self.peek() {
-                Some(b'{') => b'}',
-                Some(b'(') => b')',
-                _ => return self.err("expected { after the entry type"),
-            };
-            self.i += 1;
-            match kind.as_str() {
-                "comment" => {
-                    if close == b'}' {
-                        self.braced()?;
-                    } else {
-                        match self.rest().find(')') {
-                            Some(n) => self.i += n + 1,
-                            None => return self.err("@comment never closes"),
-                        }
-                    }
-                }
-                "preamble" => {
-                    self.value()?;
-                    self.expect(close, "the end of @preamble")?;
-                    f.preambles += 1;
-                }
-                "string" => {
-                    self.ws();
-                    let name = self.name().to_string();
-                    if name.is_empty() {
-                        return self.err("expected a name in @string");
-                    }
-                    self.expect(b'=', "= in @string")?;
-                    let v = self.value()?;
-                    self.ws();
-                    if self.peek() == Some(b',') {
-                        self.i += 1;
-                    }
-                    self.expect(close, "the end of @string")?;
-                    f.strings.push((name, v));
-                }
-                _ => f.entries.push(self.entry(kind, close)?),
+            let head = self.head()?;
+            if let Some(e) = self.block(head, &mut f.strings, &mut f.preambles)? {
+                f.entries.push(e);
             }
         }
+    }
+
+    /// Just after an `@`: the block's type, in lowercase, and the byte that closes it.
+    fn head(&mut self) -> Result<(String, u8), ParseError> {
+        self.ws();
+        let kind = self.name().to_ascii_lowercase();
+        if kind.is_empty() {
+            return self.err("expected an entry type after @");
+        }
+        self.ws();
+        let close = match self.peek() {
+            Some(b'{') => b'}',
+            Some(b'(') => b')',
+            _ => return self.err("expected { after the entry type"),
+        };
+        self.i += 1;
+        Ok((kind, close))
+    }
+
+    /// The rest of the block `head` opened: an entry, or `None` for a comment, a preamble or a
+    /// string (kept in `strings`).
+    fn block(&mut self, (kind, close): (String, u8), strings: &mut Vec<(String, Value)>, preambles: &mut usize) -> Result<Option<Entry>, ParseError> {
+        match kind.as_str() {
+            "comment" => {
+                if close == b'}' {
+                    self.braced()?;
+                } else {
+                    match self.rest().find(')') {
+                        Some(n) => self.i += n + 1,
+                        None => return self.err("@comment never closes"),
+                    }
+                }
+            }
+            "preamble" => {
+                self.value()?;
+                self.expect(close, "the end of @preamble")?;
+                *preambles += 1;
+            }
+            "string" => {
+                self.ws();
+                let name = self.name().to_string();
+                if name.is_empty() {
+                    return self.err("expected a name in @string");
+                }
+                self.expect(b'=', "= in @string")?;
+                let v = self.value()?;
+                self.ws();
+                if self.peek() == Some(b',') {
+                    self.i += 1;
+                }
+                self.expect(close, "the end of @string")?;
+                strings.push((name, v));
+            }
+            _ => return self.entry(kind, close).map(Some),
+        }
+        Ok(None)
+    }
+
+    /// The whole text, past what can't be read. After an error reading goes on at the next line
+    /// that opens a block: an entry whose brace never closes would otherwise take the rest of the
+    /// file with it.
+    fn loose(&mut self) -> Loose {
+        let mut out = Loose::default();
+        let (mut line, mut counted) = (1, 0);
+        // Where the text outside blocks starts.
+        let mut outside = self.i;
+        let comment = |out: &mut Loose, text: &str| {
+            // The `%` people start such lines with isn't part of what they say.
+            let text = text.lines().map(|l| l.trim_start().strip_prefix('%').map_or(l, |r| r.trim_start_matches('%').trim_start())).collect::<Vec<_>>().join("\n");
+            let text = text.trim();
+            // A bracket left over isn't one.
+            if text.contains(char::is_alphanumeric) {
+                out.comments.push(Comment { text: text.to_string(), entry: out.entries.len() });
+            }
+        };
+        while let Some(at) = self.rest().find('@').map(|n| n + self.i) {
+            self.i = at + 1;
+            let starts_line = self.span(0, at).rsplit('\n').next().is_none_or(|l| l.trim().is_empty());
+            let head = self.head();
+            // An `@` inside a line of text is an address or the like.
+            if head.is_err() && !starts_line {
+                self.i = at + 1;
+                continue;
+            }
+            comment(&mut out, self.span(outside, at));
+            self.spans.clear();
+            self.notes.clear();
+            let after_head = self.i;
+            // Counted on from the last one: from the start each time is quadratic.
+            line += self.span(counted, at).matches('\n').count();
+            counted = at;
+            let read = head.and_then(|h| {
+                let kind = h.0.clone();
+                self.block(h, &mut out.strings, &mut out.preambles).map(|e| (kind, e))
+            });
+            match read {
+                Ok((_, Some(entry))) => {
+                    for n in std::mem::take(&mut self.notes) {
+                        comment(&mut out, n);
+                    }
+                    out.entries.push(Placed { key: entry.key_span, entry, span: (at, self.i), fields: std::mem::take(&mut self.spans), line });
+                }
+                Ok((kind, None)) if kind == "comment" => comment(&mut out, self.span(after_head, self.i.saturating_sub(1))),
+                Ok((_, None)) => {}
+                Err(e) => {
+                    self.i = next_block(self.s, at + 1);
+                    out.broken.push(Broken { line, message: e.message, span: (at, self.i) });
+                }
+            }
+            outside = self.i;
+        }
+        comment(&mut out, self.span(outside, self.s.len()));
+        out
     }
 
     fn entry(&mut self, kind: String, close: u8) -> Result<Entry, ParseError> {
@@ -314,7 +456,7 @@ impl<'a> Parser<'a> {
             return self.err("expected the entry's key");
         }
         let mut fields: Vec<Field> = Vec::new();
-        self.ws();
+        self.gap();
         loop {
             match self.peek() {
                 Some(c) if c == close => {
@@ -324,10 +466,11 @@ impl<'a> Parser<'a> {
                 Some(b',') => self.i += 1,
                 _ => return self.err(format!("expected , or the end of entry {key}")),
             }
-            self.ws();
+            self.gap();
             if self.peek() == Some(close) {
                 continue;
             }
+            let from = self.i;
             let name = self.name().to_ascii_lowercase();
             if name.is_empty() {
                 return self.err("expected a field name");
@@ -336,16 +479,47 @@ impl<'a> Parser<'a> {
                 return self.err(format!("field {name} appears twice"));
             }
             self.expect(b'=', format_args!("= after {name}"))?;
-            let value = self.value()?;
-            fields.push(Field { name, value });
             self.ws();
+            let start = self.i;
+            let value = self.value()?;
+            // `value` reads on past white space, looking for a `#`.
+            let end = start + self.span(start, self.i).trim_ascii_end().len();
+            self.spans.push(FieldSpan { field: (from, end), value: (start, end) });
+            fields.push(Field { name, value });
+            self.gap();
         }
     }
 }
 
 /// Every entry, string and preamble of a `.bib` file.
 pub fn parse_file(src: &str) -> Result<BibFile, ParseError> {
-    Parser { s: src, b: src.as_bytes(), i: 0 }.file()
+    parser(src, false).file()
+}
+
+fn parser(src: &str, percent: bool) -> Parser<'_> {
+    Parser { s: src, b: src.as_bytes(), i: 0, percent, spans: Vec::new(), notes: Vec::new() }
+}
+
+/// Every entry of a `.bib` file that reads, each with its place in the text, and what doesn't:
+/// for looking at someone's file and changing it where it is. [`parse_file`] is for taking
+/// entries into a project, where one mistake refuses the file.
+pub fn parse_loose(src: &str) -> Loose {
+    parser(src, true).loose()
+}
+
+/// Where the next line that opens a block (`@name{`) starts, from `from` on; the end of the text
+/// when none does.
+fn next_block(s: &str, from: usize) -> usize {
+    let mut at = from;
+    while let Some(n) = s.get(at..).and_then(|r| r.find('\n')) {
+        at += n + 1;
+        let line = s.get(at..).unwrap_or_default();
+        let line = line.split('\n').next().unwrap_or_default();
+        if crate::opens_entry(line.trim_start()) {
+            return at + (line.len() - line.trim_start().len());
+        }
+    }
+    s.len()
 }
 
 fn collapse_ws(s: &str) -> String {

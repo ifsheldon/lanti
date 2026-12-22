@@ -101,7 +101,7 @@ pub const META: &[CmdMeta] = &[
     m("print", "render", true, false, &["write"]),
     m("scan", "transform", true, true, &["scan-event", "scan-devices", "scan-status"]),
     CmdMeta { name: "redact", category: "transform", writes: true, streams: false, experimental: true, outputs: &["write"] },
-    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-relocate", "lib-export", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-import", "lib-connector"]),
+    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-relocate", "lib-export", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates"]),
     m("skill", "library", true, false, &["lib-skill"]),
     m("plugin", "agent", true, false, &["plugin"]),
     m("commands", "agent", false, false, &["commands"]),
@@ -209,6 +209,11 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-unlink" => schema_for!(cmd::library::transfer::LibUnlinkDoc),
         "lib-import" => schema_for!(cmd::library::import::LibImportDoc),
         "lib-connector" => schema_for!(cmd::library::connector::LibConnectorDoc),
+        "lib-file-show" => schema_for!(cmd::library::file::LibFileShowDoc),
+        "lib-file-convert" => schema_for!(cmd::library::file::LibFileConvertDoc),
+        "lib-file-rekey" => schema_for!(cmd::library::file::LibFileRekeyDoc),
+        "lib-file-edit" => schema_for!(cmd::library::file::LibFileEditDoc),
+        "lib-file-duplicates" => schema_for!(cmd::library::file::LibFileDuplicatesDoc),
         "lib-annotate" => schema_for!(cmd::library_annotate::LibAnnotateDoc),
         "lib-annotate-export" => schema_for!(cmd::library::exchange::LibAnnotateExportDoc),
         "lib-annotate-import" => schema_for!(cmd::library::exchange::LibAnnotateImportDoc),
@@ -224,7 +229,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
     "info", "standards", "synctex", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
-    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-import", "lib-connector", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
+    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
 ];
 
 /// `reader.error/1`, on stderr.
@@ -364,7 +369,7 @@ pub fn commands_doc() -> CommandsDoc {
 fn exit_codes() -> Vec<ExitDoc> {
     vec![
         ExitDoc { exit: 0, codes: vec![], meaning: "success (also when stdout's reader goes away, as with | head)" },
-        ExitDoc { exit: 1, codes: vec!["no_match", "different", "validation_failed", "verification_failed", "problems_found", "duplicate", "other_version", "not_found", "unrecognized", "no_text", "no_url", "hash_mismatch", "skill_exists"], meaning: "grep found nothing; diff and textdiff found differences; a form's validation rejected a value; signature verification failed or unsupported; lib check found errors; lib add, complete and fetch: the project has the paper already (or another arXiv version of it), no source knows it, it isn't recognised, lock.toml gives no URL, or the bytes aren't the ones lock.toml lists; skill install: a skill of that name that isn't this one is there" },
+        ExitDoc { exit: 1, codes: vec!["no_match", "different", "validation_failed", "verification_failed", "problems_found", "duplicate", "other_version", "not_found", "unrecognized", "no_text", "no_url", "hash_mismatch", "skill_exists", "would_lose"], meaning: "grep found nothing; diff and textdiff found differences; a form's validation rejected a value; signature verification failed or unsupported; lib check found errors; lib add, complete and fetch: the project has the paper already (or another arXiv version of it), no source knows it, it isn't recognised, lock.toml gives no URL, or the bytes aren't the ones lock.toml lists; skill install: a skill of that name that isn't this one is there; lib file convert --strict: something would be lost" },
         ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root", "certificate", "not_a_project", "project_exists", "inside_project", "no_such_item", "invalid_key", "key_exists", "no_global_project", "no_such_annotation", "not_incomplete", "library_attachment", "attachment_missing", "read_only", "not_in_annotation_file", "quote_not_found", "quote_ambiguous", "annotations_differ", "no_such_task", "no_such_collection", "not_in_collection", "outside_project", "into_itself", "no_zotero", "no_such_library"], meaning: "bad arguments or signing identity (and a library attachment, which is never written, nor its own annotations; what an annotation file has no place for; a quote that matches no place or several; a PDF whose XFDF and pages differ)" },
         ExitDoc { exit: 3, codes: vec!["io", "locked", "port_in_use", "zotero_busy"], meaning: "reading or writing a file failed; lib connector's port is taken; the app-state store was kept busy by another process past the wait; Zotero kept writing to its library" },
         ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated", "unparseable", "invalid_project", "invalid_registry", "duplicate_key", "not_a_pdf", "unreadable", "corrupt", "newer_schema", "invalid_xfdf", "unsupported_zotero"], meaning: "not a PDF the engine can read, or one cut short before any of its pages; a library file that doesn't read, or a key two items hold; an app-state store that doesn't read or is a newer version's; an XFDF file that doesn't read; a Zotero library of a version this can't read" },

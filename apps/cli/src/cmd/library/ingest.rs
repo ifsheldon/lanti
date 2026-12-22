@@ -40,6 +40,9 @@ pub struct AddArgs {
     /// Make an empty item of this BibTeX type (`article`, `book`, `misc`…), to be filled in by hand in its `ref.bib`.
     #[arg(long, value_name = "TYPE", value_parser = entry_type, conflicts_with_all = ["what", "new_version", "as_is", "to"])]
     pub new: Option<String>,
+    /// Of a reference file, add only this record, by its key or its number in the file (from 1; repeat for more).
+    #[arg(long, value_name = "KEY|N", conflicts_with_all = ["new", "as_is", "to"])]
+    pub only: Vec<String>,
     /// Recognise and look everything up, and report what would be added, but write and download nothing.
     #[arg(long)]
     pub dry_run: bool,
@@ -159,6 +162,9 @@ pub struct AddResultDoc {
     /// Items that may be the same paper (the same title, first author and year): added anyway.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     possible_duplicates: Vec<String>,
+    /// What of a reference file's record isn't in the item's ref.bib: fields that aren't read, or that BibTeX has no place for.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    lost: Vec<super::file::LostDoc>,
     /// For `duplicate` and `other_version`: the item the project has.
     #[serde(skip_serializing_if = "Option::is_none")]
     existing: Option<ExistingDoc>,
@@ -187,7 +193,7 @@ pub(super) fn rel(p: &Project, dir: &Path) -> String {
 }
 
 fn result_doc(label: &str, status: &str) -> AddResultDoc {
-    AddResultDoc { input: label.to_string(), status: status.into(), key: None, path: None, incomplete: None, resolved: None, attachment: None, download_failed: None, possible_duplicates: Vec::new(), existing: None, error: None, relocated: None }
+    AddResultDoc { input: label.to_string(), status: status.into(), key: None, path: None, incomplete: None, resolved: None, attachment: None, download_failed: None, possible_duplicates: Vec::new(), lost: Vec::new(), existing: None, error: None, relocated: None }
 }
 
 fn entry_type(s: &str) -> Result<String, String> {
@@ -227,6 +233,10 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 Some(e) => e,
                 None => Some(ingest::named_in(&text)).filter(|found| !found.is_empty()).ok_or_else(|| ingest::not_references("stdin")),
             }
+        } else if !a.only.is_empty() {
+            let f = lanti_library::reffile::RefFile::open(Path::new(w)).map_err(fail)?;
+            let which = super::file::only(&f, &a.only)?;
+            Ok(f.requests(Some(&which), w))
         } else {
             match ingest::classify(w) {
                 Err(_) if a.as_is => Ok(vec![ingest::as_is(w)]),
@@ -245,9 +255,9 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let mut first_exit = None;
     let remember = crate::library_state::Remember::default();
     for r in requests {
-        let (label, outcome) = match r {
-            Err((label, f)) => (label, Err(AddError::Failed(lanti_library::Error::new(f.code, f.message.clone())))),
-            Ok(req) => (req.label.clone(), ing.add(&req, &opts)),
+        let (label, lost, outcome) = match r {
+            Err((label, f)) => (label, Vec::new(), Err(AddError::Failed(lanti_library::Error::new(f.code, f.message.clone())))),
+            Ok(mut req) => (req.label.clone(), std::mem::take(&mut req.lost), ing.add(&req, &opts)),
         };
         let doc = match outcome {
             Ok(added) => {
@@ -268,6 +278,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 d.attachment = added.attachment.map(|e| LockEntryDoc { name: e.name, hash: e.hash, url: e.url });
                 d.download_failed = added.download_failed;
                 d.possible_duplicates = added.possible_duplicates;
+                d.lost = lost.into_iter().map(|l| super::file::LostDoc::of(None, l)).collect();
                 // A replaced PDF may set the text elsewhere: the annotations follow it (spec 5).
                 if matches!(added.action, Action::Replaced) && !a.dry_run {
                     let item = lanti_library::Item::load(&added.dir, "", Vec::new());

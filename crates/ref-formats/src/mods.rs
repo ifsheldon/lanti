@@ -521,6 +521,7 @@ fn not_end(n: &N) -> bool {
 /// One `mods` record. `scope` is the document it came in (see [`item_type_of`]).
 pub(crate) fn item(mods: N, scope: N) -> Item {
     let mut item = Item::new("document");
+    item.source = xml::leaves(mods);
     item.set("title", title(mods));
     if let Some(abbr) = kids(mods, "titleInfo").find(|t| t.attribute("type") == Some("abbreviated")) {
         item.set("shortTitle", Some(title_info(abbr)));

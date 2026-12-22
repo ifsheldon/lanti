@@ -114,6 +114,21 @@ impl Index {
 
     /// The item at `pos` is new (the next place) or has changed: index it as it is now.
     pub fn set(&mut self, pos: usize, item: &Item) {
+        let ids = item_ids(item);
+        self.put(
+            pos,
+            Keys {
+                doi: ids.doi,
+                arxiv: ids.arxiv.map(|(a, _)| a),
+                isbns: ids.isbns,
+                hint: item.bib.as_ref().and_then(hint_key),
+                hashes: item.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect(),
+                key: item.key.to_ascii_lowercase(),
+            },
+        );
+    }
+
+    fn put(&mut self, pos: usize, keys: Keys) {
         if pos < self.items.len() {
             let old = std::mem::take(&mut self.items[pos]);
             if let Some(k) = &old.doi {
@@ -133,15 +148,6 @@ impl Index {
             }
             remove_from(&mut self.keys, &old.key, pos);
         }
-        let ids = item_ids(item);
-        let keys = Keys {
-            doi: ids.doi,
-            arxiv: ids.arxiv.map(|(a, _)| a),
-            isbns: ids.isbns,
-            hint: item.bib.as_ref().and_then(hint_key),
-            hashes: item.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect(),
-            key: item.key.to_ascii_lowercase(),
-        };
         add_to(&mut self.keys, keys.key.clone(), pos);
         if let Some(k) = &keys.doi {
             add_to(&mut self.doi, k.clone(), pos);
@@ -195,6 +201,38 @@ impl Index {
     pub fn possible(&self, e: &Entry) -> &[usize] {
         hint_key(e).and_then(|k| self.hint.get(&k)).map_or(&[], Vec::as_slice)
     }
+}
+
+/// Entries that are the same paper, by the first two or more of them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Same {
+    /// Their places, in order.
+    pub entries: Vec<usize>,
+    /// What says so of the second; `None` when only its title, first author and year do.
+    pub rule: Option<Rule>,
+}
+
+/// The papers that are more than once among `entries`, by the rules adding goes by.
+pub fn repeated<'a>(entries: impl Iterator<Item = &'a Entry>) -> Vec<Same> {
+    let mut ix = Index::default();
+    let mut out: Vec<Same> = Vec::new();
+    // Which of `out` an entry is in.
+    let mut group: Vec<Option<usize>> = Vec::new();
+    for (pos, e) in entries.enumerate() {
+        let ids = ids::of_entry(e);
+        let found = ix.by_ids(&ids, None).map(|(rule, p)| (Some(rule), p)).or_else(|| ix.possible(e).first().map(|&p| (None, p)));
+        ix.put(pos, Keys { doi: ids.doi, arxiv: ids.arxiv.map(|(a, _)| a), isbns: ids.isbns, hint: hint_key(e), hashes: Vec::new(), key: String::new() });
+        group.push(None);
+        let Some((rule, first)) = found else { continue };
+        let at = group[first].unwrap_or_else(|| {
+            out.push(Same { entries: vec![first], rule });
+            out.len() - 1
+        });
+        out[at].entries.push(pos);
+        group[first] = Some(at);
+        group[pos] = Some(at);
+    }
+    out
 }
 
 /// When the new one names a version of the same arXiv paper and the item has others but not

@@ -244,6 +244,7 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
         .into_iter()
         .map(|record| {
             let mut item = Item::new("");
+            item.source = tagged::source(&record);
             let mut held = Held::default();
             for f in &record {
                 process(&mut item, &mut held, f);

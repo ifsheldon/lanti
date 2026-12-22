@@ -62,6 +62,9 @@ pub struct Item {
     /// Notes, as the translator made them: HTML (`<p>…</p>`) or plain text.
     pub notes: Vec<String>,
     pub attachments: Vec<Attachment>,
+    /// The record's fields as the source has them, name and value, whether or not the reader
+    /// took them: what [`crate::audit`] tells what was passed over from.
+    pub source: Vec<(String, String)>,
 }
 
 fn some(v: &str) -> Option<&str> {
@@ -183,6 +186,46 @@ impl Item {
         out.tags = self.tags.iter().filter(|t| !t.is_empty()).cloned().collect();
         out.notes = self.notes.iter().filter(|n| !n.is_empty()).cloned().collect();
         out.attachments.clone_from(&self.attachments);
+        out
+    }
+
+    /// `extra` for a format with no place for a PubMed number: Zotero's line for each after it.
+    pub(crate) fn extra_with_ids(&self) -> String {
+        let mut out = self.get("extra").unwrap_or_default().trim().to_string();
+        for id in ["PMID", "PMCID"] {
+            if let Some(v) = self.get(id)
+                && !out.contains(v)
+            {
+                if !out.is_empty() {
+                    out.push('\n');
+                }
+                out.push_str(id);
+                out.push_str(": ");
+                out.push_str(v);
+            }
+        }
+        out
+    }
+
+    /// The item for a writer: fields under the names its type has for them, as [`Item::to_saved`],
+    /// but those its type hasn't are kept, since the other format may have a place for them (a
+    /// BibTeX `misc` with pages).
+    pub fn to_write(&self) -> Item {
+        let mut item = self.clone();
+        item.base_done();
+        // A reader that knows only authors calls a program's or a patent's so.
+        let primary = primary_creator(&item.item_type);
+        for c in &mut item.creators {
+            if matches!(c.kind.as_str(), "author" | "creator") && !creator_valid_for(&c.kind, &item.item_type) {
+                c.kind = primary.to_string();
+            }
+        }
+        let mut out = item.to_saved();
+        for (field, v) in item.fields() {
+            if specific_for_base(&out.item_type, field).is_none() && !field_valid(field, &out.item_type) {
+                out.set(field, Some(v));
+            }
+        }
         out
     }
 

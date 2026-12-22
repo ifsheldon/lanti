@@ -1981,6 +1981,7 @@ dependencies = [
  "lanti-library",
  "lanti-library-pdf",
  "lanti-library-zotero",
+ "lanti-ref-formats",
  "lanti-state",
  "libc",
  "lopdf",

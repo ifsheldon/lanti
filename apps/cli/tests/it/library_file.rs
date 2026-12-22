@@ -1,0 +1,115 @@
+//! `lib file` end to end (spec 16): a reference file looked into, converted, its keys and fields
+//! changed, without a project.
+
+use super::library::project;
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// A folder of its own, with these files, beside a project.
+fn folder(name: &str, files: &[(&str, &str)]) -> (PathBuf, PathBuf, PathBuf) {
+    let (p, root) = project(&format!("file-{name}"));
+    let dir = p.parent().unwrap().join("files");
+    std::fs::create_dir_all(&dir).unwrap();
+    for (n, text) in files {
+        std::fs::write(dir.join(n), text).unwrap();
+    }
+    (dir, p, root)
+}
+
+fn run(dir: &Path, args: &[&str]) -> Output {
+    Command::new(crate::common::bin()).args(["lib", "file"]).args(args).current_dir(dir).output().unwrap()
+}
+
+fn json(dir: &Path, args: &[&str]) -> (Value, i32) {
+    let o = run(dir, &[args, &["--json"]].concat());
+    (serde_json::from_slice(&o.stdout).unwrap_or_else(|e| panic!("{args:?}: {e}: {}", String::from_utf8_lossy(&o.stderr))), o.status.code().unwrap())
+}
+
+fn read(dir: &Path, name: &str) -> String {
+    std::fs::read_to_string(dir.join(name)).unwrap()
+}
+
+const BIB: &str = r#"% My bibliography
+@string{neurips = "Advances in Neural Information Processing Systems"}
+
+@inproceedings{Vaswani:2017,
+    author    = {Vaswani, Ashish and Shazeer, Noam},
+    title     = "Attention is {All} You Need",
+    % the one everyone cites
+    booktitle = neurips,
+    crossref  = {nips17},
+    year      = 2017,
+    callnumber = {QA76.87},
+}
+
+@article{broken, title = {No end
+
+@proceedings{nips17, title = {Advances in Neural Information Processing Systems 30}, editor = {Guyon, Isabelle}, year = 2017}
+See nips17 in the proceedings.
+"#;
+
+#[test]
+fn rekey_and_edit_change_only_what_they_name() {
+    let (d, ..) = folder("rekey", &[("a.bib", BIB)]);
+    let (v, code) = json(&d, &["rekey", "a.bib"]);
+    assert_eq!((v["keys"].clone(), v["unread"][0]["line"].as_u64(), code), (json!([{"old": "Vaswani:2017", "new": "vaswani2017attention"}, {"old": "nips17", "new": "guyon2017advances"}]), Some(14), 0), "{v}");
+    // `crossref` follows; the comment that names the old key and the entry that doesn't read stay.
+    let rekeyed = BIB.replace("{Vaswani:2017,", "{vaswani2017attention,").replace("{nips17", "{guyon2017advances");
+    assert_eq!(read(&d, "a.bib"), rekeyed);
+    let (v, _) = json(&d, &["rekey", "a.bib"]);
+    assert_eq!((v["keys"].clone(), read(&d, "a.bib") == rekeyed), (json!([]), true));
+    // Two entries can't have one key, and nothing is written.
+    let o = run(&d, &["rekey", "a.bib", "--key", "vaswani2017attention=GUYON2017advances"]);
+    assert_eq!((o.status.code(), read(&d, "a.bib") == rekeyed), (Some(2), true));
+
+    assert!(run(&d, &["edit", "a.bib", "vaswani2017attention", "--set", "doi=10.1/x", "--set", "year=2018", "--unset", "callnumber"]).status.success());
+    let edited = rekeyed.replace("year      = 2017,\n    callnumber = {QA76.87},", "year      = {2018},\n    doi = {10.1/x},");
+    assert_eq!(read(&d, "a.bib"), edited);
+    // An entry another names is deleted only when told to.
+    assert_eq!(run(&d, &["edit", "a.bib", "--delete", "guyon2017advances"]).status.code(), Some(2));
+    assert_eq!(read(&d, "a.bib"), edited);
+}
+
+#[test]
+fn convert_says_what_it_loses() {
+    let ris = "TY  - JOUR\r\nAU  - Jumper, John\r\nTI  - Highly accurate protein structure prediction\r\nT2  - Nature\r\nPY  - 2021\r\nAD  - DeepMind, London\r\nCN  - QH505\r\nER  - \r\n";
+    let (d, p, root) = folder("convert", &[("a.bib", BIB), ("b.ris", ris)]);
+    let (v, code) = json(&d, &["convert", "a.bib", "-o", "a.ris", "--strict"]);
+    let lost: Vec<(&str, &str)> = v["lost"].as_array().unwrap().iter().map(|l| (l["field"].as_str().unwrap(), l["value"].as_str().unwrap())).collect();
+    assert_eq!((lost, code), (vec![("crossref", "nips17"), ("callnumber", "QA76.87"), ("comment", "My bibliography"), ("comment", "the one everyone cites"), ("comment", "See nips17 in the proceedings.")], 1), "{v}");
+    assert!(!d.join("a.ris").exists());
+    // Both halves of a loss: a field that isn't read (AD), and one BibTeX has no place for (CN).
+    let (v, code) = json(&d, &["convert", "b.ris"]);
+    let lost: Vec<&str> = v["lost"].as_array().unwrap().iter().map(|l| l["field"].as_str().unwrap()).collect();
+    assert_eq!((lost, code), (vec!["AD", "callNumber"], 0), "{v}");
+    // The entry is the one adding it makes, and adding says the same is lost.
+    let o = Command::new(crate::common::bin()).args(["lib", "add", "--json"]).arg(d.join("b.ris")).current_dir(&p).env("RUNE_DIRS_ROOT", &root).env("LANTI_NET_FAKE", &d).output().unwrap();
+    let added: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(added["results"][0]["lost"].as_array().map(Vec::len), Some(2), "{added}");
+    assert_eq!(read(&p, "refs/jumper2021highly/ref.bib"), v["text"].as_str().unwrap());
+    // Never over a file that is there.
+    assert_eq!(run(&d, &["convert", "b.ris", "-o", "a.bib"]).status.code(), Some(2));
+    assert_eq!(read(&d, "a.bib"), BIB);
+}
+
+#[test]
+fn every_format_comes_back() {
+    let base = "@article{hochreiter1997long,\n  author = {Hochreiter, Sepp and {World Health Organization}},\n  title = {Long short-term memory & more},\n  journal = {Neural Computation},\n  volume = {9},\n  number = {8},\n  pages = {1735--1780},\n  year = {1997},\n  month = nov,\n  doi = {10.1162/neco.1997.9.8.1735},\n  keywords = {rnn, memory},\n  abstract = {Learning to store information <1000 steps>.},\n}\n";
+    let (d, ..) = folder("round", &[("0.bib", base)]);
+    let all = ["bib", "ris", "json", "xml"];
+    for from in all {
+        let first = format!("1.{from}");
+        assert!(run(&d, &["convert", "0.bib", "-o", &first, "--strict", "--force"]).status.success(), "{from}");
+        for to in all.iter().filter(|t| **t != from) {
+            let (there, back) = (format!("2-{from}.{to}"), format!("3-{to}.{from}"));
+            for (a, b) in [(&first, &there), (&there, &back)] {
+                let o = run(&d, &["convert", a, "-o", b, "--strict"]);
+                assert!(o.status.success(), "{from} -> {to}: {}", String::from_utf8_lossy(&o.stderr));
+            }
+            if from != "bib" {
+                assert_eq!(read(&d, &first), read(&d, &back), "{from} -> {to}");
+            }
+        }
+    }
+}

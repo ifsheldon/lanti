@@ -74,6 +74,12 @@ fn symbol(name: &str) -> Option<&'static str> {
         "guillemotright" => "»",
         "textasciitilde" => "~",
         "textbackslash" => "\\",
+        "textasciicircum" => "^",
+        "textless" => "<",
+        "textgreater" => ">",
+        "textbar" => "|",
+        "textunderscore" => "_",
+        "textquotesingle" => "'",
         "textdegree" => "°",
         "pounds" => "£",
         "euro" => "€",
@@ -354,6 +360,10 @@ fn command(c: &[char], i: &mut usize, out: &mut String, depth: usize) {
         "&" | "%" | "$" | "#" | "_" | "{" | "}" => out.push_str(&name),
         "\\" | " " | "," | ";" | ":" => out.push(' '),
         "-" | "/" | "@" | "!" | "" => {}
+        // Space the size of its argument: Zotero writes it to pair an escaped brace.
+        "vphantom" | "hphantom" | "phantom" => {
+            raw_arg(c, i);
+        }
         "href" => {
             raw_arg(c, i);
             out.push_str(&clean_arg(c, i, depth));

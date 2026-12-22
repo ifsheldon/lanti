@@ -70,6 +70,7 @@ fn strip_p(s: &str) -> String {
 fn record(scope: N, files: Option<N>) -> Item {
     let field = |e: &'static str, q: &'static str| joined(fields(scope, Some(e), Some(Some(q))));
     let mut item = Item::new("journalArticle");
+    item.source = xml::leaves(scope);
     if let Some(t) = joined(fields(scope, Some("type"), None)).filter(|t| !t.is_empty()) {
         item.item_type = item_type(&t).into();
     }

@@ -79,6 +79,7 @@ fn parse(pairs: &[(String, String)]) -> Option<Item> {
         _ => None,
     })?;
     let mut item = Item::new(ty);
+    item.source = pairs.iter().filter(|(k, _)| k.starts_with("rft.")).cloned().collect();
     let mut pages_key = "";
     let mut complex: Vec<Complex> = Vec::new();
     for (key, value) in pairs {

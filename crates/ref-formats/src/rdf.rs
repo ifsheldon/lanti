@@ -83,6 +83,7 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
         if item.item_type == "note" || item.item_type == "attachment" {
             continue;
         }
+        item.source = g.literals(node);
         out.push(Ok(item));
     }
     out

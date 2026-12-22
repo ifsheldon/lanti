@@ -80,6 +80,28 @@ impl Graph {
         self.by_subject.get(s).into_iter().flatten().filter_map(|&i| self.triples.get(i))
     }
 
+    /// The text `n` says, by the property's own name, and what the nodes it points to say (its
+    /// journal, its authors): a record's fields as they are, for [`crate::audit`].
+    pub fn literals(&self, n: &Node) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        self.add_literals(n, "", 0, &mut out);
+        out
+    }
+
+    fn add_literals(&self, n: &Node, under: &str, depth: usize, out: &mut Vec<(String, String)>) {
+        // A journal and its series are two steps away; further ones are other works.
+        const FAR: usize = 3;
+        for t in self.out(n) {
+            let own = t.predicate.rsplit(['#', '/']).next().unwrap_or(&t.predicate);
+            let name = if under.is_empty() { own.to_string() } else { format!("{under}/{own}") };
+            match &t.object {
+                Object::Literal(v) if !v.trim().is_empty() => out.push((name, v.clone())),
+                Object::Node(o) if depth < FAR => self.add_literals(o, own, depth + 1, out),
+                _ => {}
+            }
+        }
+    }
+
     /// The triples with this object, in order.
     pub fn incoming<'a>(&'a self, o: &Node) -> impl Iterator<Item = &'a Triple> + use<'a> {
         self.by_object.get(o).into_iter().flatten().filter_map(|&i| self.triples.get(i))

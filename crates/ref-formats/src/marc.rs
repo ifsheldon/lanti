@@ -349,6 +349,22 @@ impl Record {
     /// `record.prototype.translate`: UNIMARC when the record has a 200 (UNIMARC's title) and no
     /// 245 (MARC 21's), else MARC 21. `Err` for a MARC 21 record without a 245, on which the
     /// translator fails.
+    /// The record's fields as they are, `245$a` and its text, for [`crate::audit`]. Left out is
+    /// what the catalogue says of its own record: the numbers and codes under 50 (but the ISBN and
+    /// its like), those over 900, and subfields with a number, which name authority files.
+    fn source(&self) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        for (tag, text) in self.fields.iter().filter(|(t, _)| matches!(t, 10 | 20 | 22 | 24 | 50..900)) {
+            for part in text.split(SUBFIELD_DELIMITER).skip(1) {
+                let mut chars = part.chars();
+                if let Some(code) = chars.next().filter(|c| !c.is_ascii_digit()) {
+                    out.push((format!("{tag:03}${code}"), chars.as_str().to_string()));
+                }
+            }
+        }
+        out
+    }
+
     pub fn translate(&self) -> Result<Item, String> {
         let ty = match self.leader.chars().nth(6) {
             Some('g') => "film",
@@ -360,6 +376,7 @@ impl Record {
             _ => "book",
         };
         let mut item = Item::new(ty);
+        item.source = self.source();
         if self.has(200) && !self.has(245) {
             self.unimarc(&mut item);
         } else {

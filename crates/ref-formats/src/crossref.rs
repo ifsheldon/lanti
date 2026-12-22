@@ -103,7 +103,14 @@ fn read(text: &str) -> Vec<Result<Item, String>> {
     if records.is_empty() {
         return vec![Err("the file has no Crossref record (doi_record) in it".into())];
     }
-    records.iter().map(|r| from_records(&[*r])).collect()
+    records
+        .iter()
+        .map(|r| {
+            let mut item = from_records(&[*r])?;
+            item.source = xml::leaves(*r);
+            Ok(item)
+        })
+        .collect()
 }
 
 /// `//doi_records/doi_record`.

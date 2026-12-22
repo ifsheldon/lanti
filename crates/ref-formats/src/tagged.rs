@@ -117,3 +117,8 @@ pub fn read(text: &str, g: &Grammar) -> Vec<Vec<Field>> {
     }
     records
 }
+
+/// A record's fields as they are, for [`crate::audit`].
+pub fn source(record: &[Field]) -> Vec<(String, String)> {
+    record.iter().map(|f| (f.tag.clone(), f.value.clone())).collect()
+}

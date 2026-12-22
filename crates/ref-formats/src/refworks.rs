@@ -500,6 +500,7 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
             let rt = record.first().map(|f| f.value.trim()).unwrap_or_default();
             let ty = TYPES.iter().find(|(n, _)| *n == rt).map_or("journalArticle", |(_, t)| t);
             let mut item = Item::new(ty);
+            item.source = tagged::source(&record);
             let mut held = Held::default();
             for f in record.iter().skip(1) {
                 process(&mut item, &mut held, f);

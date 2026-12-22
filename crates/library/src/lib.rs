@@ -40,6 +40,7 @@ pub mod metadata;
 pub mod net;
 mod pattern;
 pub mod project;
+pub mod reffile;
 pub mod registry;
 pub mod rename;
 pub mod scan;

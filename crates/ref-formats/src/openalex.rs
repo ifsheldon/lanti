@@ -81,10 +81,34 @@ fn s(v: Option<&Value>) -> Option<String> {
     }
 }
 
+/// What the answer says of the work itself, for [`crate::audit`]: most of it is OpenAlex's own
+/// counting and sorting of it (a thousand values a work), which no reference file holds.
+fn source(data: &Value) -> Vec<(String, String)> {
+    const OF_THE_WORK: &[&str] = &["title", "publication_date", "language", "doi", "biblio", "is_retracted"];
+    let mut out: Vec<(String, String)> = Vec::new();
+    for name in OF_THE_WORK {
+        out.extend(data.get(name).map_or_default(crate::audit::json_leaves).into_iter().map(|(n, v)| (if n.is_empty() { (*name).to_string() } else { format!("{name}/{n}") }, v)));
+    }
+    for a in data.get("authorships").and_then(Value::as_array).into_iter().flatten() {
+        out.extend(s(a.get("author").and_then(|a| a.get("display_name"))).map(|n| ("authorships/author".to_string(), n)));
+    }
+    // The abstract, as the places each of its words is at.
+    let mut words: Vec<(u64, &str)> = Vec::new();
+    for (w, places) in data.get("abstract_inverted_index").and_then(Value::as_object).into_iter().flatten() {
+        words.extend(places.as_array().into_iter().flatten().filter_map(Value::as_u64).map(|p| (p, w.as_str())));
+    }
+    words.sort_unstable();
+    if !words.is_empty() {
+        out.push(("abstract_inverted_index".into(), words.iter().map(|(_, w)| *w).collect::<Vec<_>>().join(" ")));
+    }
+    out
+}
+
 /// `parseIndividual`.
 fn work(data: &Value) -> Item {
     let ty = data.get("type").and_then(Value::as_str).and_then(|t| TYPES.iter().find(|(k, _)| *k == t)).map_or("document", |(_, v)| v);
     let mut item = Item::new(ty);
+    item.source = source(data);
     let title = s(data.get("title")).map(|t| if t == t.to_uppercase() { capitalize_title(&t, true) } else { t });
     item.set("title", title);
     item.set("date", s(data.get("publication_date")));

@@ -23,6 +23,8 @@ use crate::net::{DownloadOptions, Downloader, NetError, NetErrorKind, Recognized
 use crate::scan::Library;
 use crate::{Error, Result, key};
 use dup::Rule;
+use lanti_ref_formats::audit::{self, Loss};
+use lanti_ref_formats::convert::{self, Target};
 use lanti_ref_formats::{ReadError, Records};
 use std::io::Read;
 use std::mem::DropGuard;
@@ -84,6 +86,9 @@ pub enum Input {
 pub struct Request {
     pub label: String,
     pub input: Input,
+    /// What of a reference file's record isn't in its entry: fields that aren't read, those
+    /// BibTeX has no place for, a comment (`lanti_ref_formats::audit`).
+    pub lost: Vec<Loss>,
 }
 
 impl Request {
@@ -110,7 +115,7 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
             let text = crate::fsio::read_opt(path)?.unwrap_or_default();
             return from_bib_text(&text, arg).map_err(|e| e.at(path));
         }
-        let pdf = || Ok(vec![Request { label: arg.to_string(), input: Input::Pdf(path.to_path_buf()) }]);
+        let pdf = || Ok(vec![Request { label: arg.to_string(), input: Input::Pdf(path.to_path_buf()), lost: Vec::new() }]);
         let size = std::fs::metadata(path).map_err(|e| Error::io(path, e))?.len();
         if ext.as_deref() == Some("pdf") || size > MAX_REFERENCE_BYTES || looks_like_pdf(path) {
             return pdf();
@@ -125,11 +130,11 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
         };
     }
     if let Some(id) = Identifier::parse(arg) {
-        return Ok(vec![Request { label: arg.to_string(), input: Input::Id(id) }]);
+        return Ok(vec![Request { label: arg.to_string(), input: Input::Id(id), lost: Vec::new() }]);
     }
     let lower = arg.to_ascii_lowercase();
     if lower.starts_with("https://") || lower.starts_with("http://") {
-        return Ok(vec![Request { label: arg.to_string(), input: Input::PdfUrl(arg.to_string()) }]);
+        return Ok(vec![Request { label: arg.to_string(), input: Input::PdfUrl(arg.to_string()), lost: Vec::new() }]);
     }
     if path.exists() {
         return Err(Error::new("invalid_argument", format!("{arg} isn't a file")).at(path));
@@ -142,13 +147,13 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
 pub fn as_is(arg: &str) -> Request {
     let path = Path::new(arg);
     let input = if path.is_file() { Input::File(path.to_path_buf()) } else { Input::Text(arg.to_string()) };
-    Request { label: arg.to_string(), input }
+    Request { label: arg.to_string(), input, lost: Vec::new() }
 }
 
 /// An item with nothing in it yet, to be filled in by hand: a work of `kind`
 /// (`crate::kind::OFFERED`, or any other entry type).
 pub fn blank(kind: &str) -> Request {
-    Request { label: kind.to_string(), input: Input::Bib(Entry::new(kind, "")) }
+    Request { label: kind.to_string(), input: Input::Bib(Entry::new(kind, "")), lost: Vec::new() }
 }
 
 /// Whether [`blank`] made it.
@@ -195,12 +200,16 @@ fn requests_of(parsed: lanti_ref_formats::Parsed, label: &str) -> Result<Vec<Req
     let mut out = Vec::with_capacity(records.len());
     for (n, r) in records.into_iter().enumerate() {
         let label = format!("{label}#{}", n + 1);
-        let input = match r.and_then(|item| entry_of(&item)) {
-            Ok(e) => Input::Bib(e),
+        let mut lost = Vec::new();
+        let input = match r.and_then(|item| entry_of(&item).map(|e| (item, e))) {
+            Ok((item, e)) => {
+                lost = losses(&item);
+                Input::Bib(e)
+            }
             // The report names the record (`SOURCE#N: why`).
             Err(why) => Input::Unreadable(Error::new("unparseable", why)),
         };
-        out.push(Request { label, input });
+        out.push(Request { label, input, lost });
     }
     if let Some(Request { input: Input::Unreadable(first), .. }) = out.first()
         && out.iter().all(|r| matches!(r.input, Input::Unreadable(_)))
@@ -214,13 +223,31 @@ fn requests_of(parsed: lanti_ref_formats::Parsed, label: &str) -> Result<Vec<Req
 /// A record as the entry `ref.bib` gets. Its key is the record's own (CSL JSON's
 /// `citation-key`), kept as a BibTeX entry's is; without one the key is left empty, to be made
 /// (spec 4.1): the export's `author_title_year` is no key the person chose.
-fn entry_of(item: &lanti_ref_formats::Item) -> std::result::Result<Entry, String> {
+pub fn entry_of(item: &lanti_ref_formats::Item) -> std::result::Result<Entry, String> {
     let bib = lanti_ref_formats::to_bibtex(item);
     let mut e = bibtex::parse_file(&bib).ok().and_then(|f| f.entries.into_iter().next()).ok_or_else(|| "it doesn't make a BibTeX entry".to_string())?;
     if item.get("citationKey").is_none_or(|k| k != e.key) {
         e.key = String::new();
     }
     Ok(e)
+}
+
+/// What of a record its entry hasn't got ([`Request::lost`]).
+pub fn losses(item: &lanti_ref_formats::Item) -> Vec<Loss> {
+    let mut lost = audit::read(item);
+    lost.extend(convert::loses(item, Target::Bibtex));
+    lost
+}
+
+/// Write the macros the file defines into the fields that use them.
+pub fn expand_macros(e: &mut Entry, strings: &[(String, bibtex::Value)]) {
+    for p in e.fields.iter_mut().flat_map(|f| &mut f.value.parts) {
+        if let Part::Macro(m) = p
+            && let Some((_, v)) = strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m))
+        {
+            *p = Part::Braced(v.latex().into_owned());
+        }
+    }
 }
 
 /// Every entry of a `.bib` text (`@string` macros written into the fields that use them; a
@@ -231,17 +258,12 @@ pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
         return Err(Error::new("unparseable", format!("{label}: no BibTeX entry")));
     }
     let mut out = Vec::new();
-    for mut e in f.entries {
-        for field in &mut e.fields {
-            for p in &mut field.value.parts {
-                if let Part::Macro(m) = p
-                    && let Some((_, v)) = f.strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m))
-                {
-                    *p = Part::Braced(v.latex().into_owned());
-                }
-            }
-        }
-        out.push(Request { label: format!("{label}#{}", e.key), input: Input::Bib(e) });
+    // `ref.bib` holds the entry alone.
+    let comments = bibtex::parse_loose(text).comments;
+    let last = f.entries.len() - 1;
+    for (n, mut e) in f.entries.into_iter().enumerate() {
+        expand_macros(&mut e, &f.strings);
+        out.push(Request { label: format!("{label}#{}", e.key), input: Input::Bib(e), lost: comments.iter().filter(|c| c.entry.min(last) == n).map(|c| Loss { field: "comment".into(), value: c.text.clone(), became: None }).collect() });
     }
     Ok(out)
 }

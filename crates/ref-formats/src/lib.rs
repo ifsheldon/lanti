@@ -22,7 +22,11 @@
 //! assert!(bib.starts_with("@article{") && bib.contains("title = {Attention is all you need}"));
 //! ```
 
+pub mod audit;
 pub mod bibtex;
+pub mod bibtex_edit;
+mod bibtex_item;
+pub mod convert;
 pub mod csl;
 pub mod export;
 pub mod item;
@@ -166,19 +170,47 @@ fn detect_bibtex(src: &Source) -> u8 {
 /// when it isn't UTF-8: legacy encodings (GB18030, Shift JIS, Latin-1) aren't guessed, since a
 /// wrong guess gives readable-looking garbage; the person converts the file instead.
 pub fn decode(bytes: &[u8]) -> Option<Cow<'_, str>> {
-    let text: Cow<str> = if let Some(b) = bytes.strip_prefix(b"\xef\xbb\xbf") {
-        Cow::Borrowed(std::str::from_utf8(b).ok()?)
-    } else if let Some(b) = bytes.strip_prefix(b"\xff\xfe") {
-        Cow::Owned(String::from_utf16le(b).ok()?)
-    } else if let Some(b) = bytes.strip_prefix(b"\xfe\xff") {
-        Cow::Owned(String::from_utf16be(b).ok()?)
-    } else {
-        Cow::Borrowed(std::str::from_utf8(bytes).ok()?)
-    };
+    let (text, _) = decode_as_is(bytes)?;
     if !text.contains('\r') {
         return Some(text);
     }
     Some(Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n")))
+}
+
+/// How a file's text is written as bytes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Coding {
+    #[default]
+    Utf8,
+    /// With a byte-order mark, as the others are.
+    Utf8Mark,
+    Utf16Le,
+    Utf16Be,
+}
+
+impl Coding {
+    /// `text` as the file it came from has it.
+    pub fn encode(self, text: &str) -> Vec<u8> {
+        match self {
+            Coding::Utf8 => text.as_bytes().to_vec(),
+            Coding::Utf8Mark => [b"\xef\xbb\xbf", text.as_bytes()].concat(),
+            Coding::Utf16Le => [0xff, 0xfe].into_iter().chain(text.encode_utf16().flat_map(u16::to_le_bytes)).collect(),
+            Coding::Utf16Be => [0xfe, 0xff].into_iter().chain(text.encode_utf16().flat_map(u16::to_be_bytes)).collect(),
+        }
+    }
+}
+
+/// [`decode`], the line ends as they are: for a file whose text is written back.
+pub fn decode_as_is(bytes: &[u8]) -> Option<(Cow<'_, str>, Coding)> {
+    Some(if let Some(b) = bytes.strip_prefix(b"\xef\xbb\xbf") {
+        (Cow::Borrowed(std::str::from_utf8(b).ok()?), Coding::Utf8Mark)
+    } else if let Some(b) = bytes.strip_prefix(b"\xff\xfe") {
+        (Cow::Owned(String::from_utf16le(b).ok()?), Coding::Utf16Le)
+    } else if let Some(b) = bytes.strip_prefix(b"\xfe\xff") {
+        (Cow::Owned(String::from_utf16be(b).ok()?), Coding::Utf16Be)
+    } else {
+        (Cow::Borrowed(std::str::from_utf8(bytes).ok()?), Coding::Utf8)
+    })
 }
 
 /// The format `src` is in, by [`FORMATS`]' rule; `None` when none claims it.
@@ -279,6 +311,11 @@ pub fn read(bytes: &[u8], extension: Option<&str>) -> Result<Parsed, ReadError> 
 /// it is an error of its own.
 fn checked(records: Vec<Result<Item, String>>) -> Vec<Result<Item, String>> {
     records.into_iter().map(|r| r.and_then(|i| if i.fields().next().is_none() && i.creators.is_empty() { Err("the record has nothing in it but its type".to_string()) } else { Ok(i) })).collect()
+}
+
+/// A BibTeX entry as an item; `strings` are its file's macros.
+pub fn from_bibtex(entry: &bibtex::Entry, strings: &[(String, bibtex::Value)]) -> Item {
+    bibtex_item::from_entry(entry, strings)
 }
 
 /// The item as one BibTeX entry, the way Zotero's BibTeX export writes it after an import:

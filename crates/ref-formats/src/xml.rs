@@ -259,3 +259,25 @@ fn attributes(mut s: &str) -> impl Iterator<Item = (&str, &str)> {
         Some((name.trim(), value))
     })
 }
+
+/// Tags that dress a run of text: the element around them is the field.
+const DRESS: &[&str] = &["style", "i", "b", "u", "sub", "sup", "sc", "inf", "p", "title-short"];
+
+/// Every piece of text under `n`, by the name of its element with its parent's before it
+/// (`titles/alt-title`): a record's fields as they are, for [`crate::audit`].
+pub fn leaves(n: N) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for e in n.descendants().filter(N::is_element) {
+        let dress = |c: &N| DRESS.contains(&c.tag_name().name());
+        if (dress(&e) && e != n) || elements(e).any(|c| !dress(&c)) {
+            continue;
+        }
+        let value = text(e);
+        if value.trim().is_empty() {
+            continue;
+        }
+        let name = e.tag_name().name();
+        out.push((e.parent_element().filter(|_| e != n).map_or_else(|| name.to_string(), |p| format!("{}/{name}", p.tag_name().name())), value));
+    }
+    out
+}

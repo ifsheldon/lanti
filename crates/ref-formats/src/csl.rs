@@ -7,7 +7,7 @@
 //! Copyright © 2021 Corporation for Digital Scholarship. Licensed under the GNU Affero General
 //! Public License, version 3 or later.
 
-use super::item::{Creator, Item, creator_valid_for, field_valid, item_type, primary_creator};
+use super::item::{Creator, Item, creator_valid_for, field_valid, item_type, primary_creator, str_to_date, unescape_html};
 use super::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES};
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -87,10 +87,32 @@ fn date(d: &Value) -> Option<String> {
     Some(s)
 }
 
+/// One CSL item of a file: [`from_csl`], and what a lookup's answer hasn't: when its address was
+/// looked at, and its keywords (which Zotero doesn't read; [`write`] writes them).
+fn from_file(c: &Value) -> Item {
+    let mut item = from_csl(c);
+    // Pandoc's files, and Zotero's without Better BibTeX, have the key as `id`; Zotero's own ids
+    // are addresses, and a number names nothing.
+    if let Some(id) = c.get("id").and_then(Value::as_str)
+        && !item.has("citationKey")
+        && id.contains(|c: char| c.is_ascii_alphabetic())
+        && !id.contains(|c: char| c.is_whitespace() || matches!(c, '/' | ',' | '{' | '}' | '"' | '#' | '%' | '\\'))
+    {
+        item.set("citationKey", Some(id));
+    }
+    item.set("accessDate", c.get("accessed").and_then(date));
+    if let Some(k) = c.get("keyword").and_then(text) {
+        let by = if k.contains(';') { ';' } else { ',' };
+        item.tags = k.split(by).map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect();
+    }
+    item
+}
+
 /// `itemFromCSLJSON`: one CSL item as a Zotero item.
 pub fn from_csl(c: &Value) -> Item {
     let ty = zotero_type(c);
     let mut item = Item::new(ty);
+    item.source = crate::audit::json_leaves(c);
     let mut c = c.clone();
     if ["audioRecording", "presentation", "videoRecording"].contains(&ty)
         && let Some(obj) = c.as_object_mut()
@@ -165,7 +187,7 @@ const DETECT_TYPES: &[&str] = &[
 pub const FORMAT: crate::Format = crate::Format { id: "csl-json", name: "CSL JSON", extensions: &["json"], detect, reader: crate::Reader::Text(read) };
 
 fn has_csl_type(v: &Value) -> bool {
-    v.get("type").and_then(Value::as_str).is_some_and(|t| DETECT_TYPES.contains(&t))
+    v.get("type").and_then(Value::as_str).is_some_and(|t| DETECT_TYPES.contains(&t) || CSL_TYPES.iter().any(|(c, _)| *c == t))
 }
 
 /// The items of a JSON text that is an array of objects or one object; `None` otherwise.
@@ -203,6 +225,56 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
     items(text)
         .unwrap_or_default()
         .iter()
-        .map(|v| if has_csl_type(v) { Ok(from_csl(v)) } else { Err("it isn't an object with a CSL type".to_string()) })
+        .map(|v| if has_csl_type(v) { Ok(from_file(v)) } else { Err("it isn't an object with a CSL type".to_string()) })
         .collect()
+}
+
+/// A date as CSL has it: its parts, or its text when it has no year.
+fn write_date(s: &str) -> Value {
+    let d = str_to_date(s);
+    let Some(year) = d.year.and_then(|y| y.parse::<i64>().ok()) else { return serde_json::json!({ "literal": s }) };
+    let mut parts = vec![year];
+    if let Some(m) = d.month {
+        parts.push(i64::from(m) + 1);
+        parts.extend(d.day.map(i64::from));
+    }
+    serde_json::json!({ "date-parts": [parts] })
+}
+
+/// `itemToCSLJSON` for one item ([`Item::to_write`]), its citation key both `id` and
+/// `citation-key`. Unlike Zotero's, every ISBN is kept and the keywords are written; notes, which
+/// CSL has no place of their own for, follow `extra` in `note`.
+pub fn write(item: &Item) -> Value {
+    let ty = item.item_type.as_str();
+    let mut out = serde_json::Map::new();
+    out.insert("id".into(), item.get("citationKey").unwrap_or_default().into());
+    out.insert("type".into(), CSL_TYPES.iter().find(|(_, z)| z.split(' ').any(|z| z == ty)).map_or("document", |(c, _)| c).into());
+    for (var, fields) in CSL_TEXT.iter().filter(|(v, _)| *v != "shortTitle") {
+        if let Some(v) = fields.split(' ').find_map(|f| item.get(f).or_else(|| item.legacy(f))) {
+            out.insert((*var).to_string(), v.into());
+        }
+    }
+    let primary = primary_creator(ty);
+    for c in &item.creators {
+        let name = |v: &Option<String>| v.clone().unwrap_or_default();
+        let who = if c.single || c.first.as_deref().is_none_or(str::is_empty) { serde_json::json!({ "literal": name(&c.last) }) } else { serde_json::json!({ "family": name(&c.last), "given": name(&c.first) }) };
+        let Some(role) = CSL_NAMES.iter().find(|(z, _)| *z == c.kind).map(|(_, r)| *r).or_else(|| (c.kind == primary).then_some("author")) else { continue };
+        if let Value::Array(list) = out.entry(role).or_insert_with(|| Value::Array(Vec::new())) {
+            list.push(who);
+        }
+    }
+    for (var, field) in CSL_DATES {
+        if let Some(d) = item.get(field).or_else(|| item.legacy(field)) {
+            out.insert((*var).to_string(), write_date(d));
+        }
+    }
+    if !item.tags.is_empty() {
+        let by = if item.tags.iter().any(|t| t.contains(',')) { "; " } else { ", " };
+        out.insert("keyword".into(), item.tags.join(by).into());
+    }
+    if !item.notes.is_empty() {
+        let notes = item.get("extra").map(str::to_string).into_iter().chain(item.notes.iter().map(|n| unescape_html(n))).collect::<Vec<_>>();
+        out.insert("note".into(), notes.join("\n\n").into());
+    }
+    Value::Object(out)
 }

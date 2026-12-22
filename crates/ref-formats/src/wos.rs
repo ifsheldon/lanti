@@ -190,8 +190,10 @@ fn title_case(s: &str, force: bool) -> String {
 
 /// `ItemMap.save`: `None` when no tag of the record was one the translator knows.
 fn save(mut record: Record) -> Option<Item> {
+    let source = record.0.iter().map(|(t, lines)| (t.clone(), lines.join("\n"))).collect();
     let ty = record.normalize();
     let mut item = Item::new(ty);
+    item.source = source;
     let mut extra: Vec<String> = Vec::new();
     let mut missed = 0;
     for (tag, lines) in &record.0 {

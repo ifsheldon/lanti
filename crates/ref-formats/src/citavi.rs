@@ -157,6 +157,7 @@ fn reference(r: N, doc: &Doc, root: N, version: &str, tags: &HashMap<String, Vec
     let get = |f: &str| xpath_text(&[r], f).filter(|s| !s.is_empty());
     let ty = get("ReferenceType");
     let mut item = Item::new(ty.as_deref().and_then(|t| TYPES.iter().find(|(c, _)| *c == t)).map_or("journalArticle", |(_, z)| z));
+    item.source = xml::leaves(r);
     let id = r.attribute("id").unwrap_or_default().to_string();
     let mut title = xpath_text(&[r], "Title");
     if let Some(sub) = get("Subtitle") {

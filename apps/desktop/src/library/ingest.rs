@@ -416,10 +416,10 @@ pub fn answer_unsure(s: &mut App, add: bool) {
         return;
     }
     let reqs = match u.what {
-        What::Text(text, _) => vec![Request { label: text.clone(), input: Input::Text(text) }],
+        What::Text(text, _) => vec![Request { label: text.clone(), input: Input::Text(text), lost: Vec::new() }],
         What::Files(files) => files.iter().map(|f| ingest::as_is(&f.to_string_lossy())).collect(),
         What::Picture(png) => match picture_file(&png) {
-            Ok(f) => vec![Request { label: t::library_clipboard_picture().to_string(), input: Input::File(f) }],
+            Ok(f) => vec![Request { label: t::library_clipboard_picture().to_string(), input: Input::File(f), lost: Vec::new() }],
             Err(e) => {
                 s.library.failed = Some(Failed { title: t::library_couldnt_add_pasted().to_string(), details: Some(super::why::why_io(&std::env::temp_dir(), e)), shown: false });
                 return;
@@ -460,7 +460,7 @@ pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
         && bare
         && lanti_library::ingest::looks_like_pdf(one)
     {
-        let req = Request { label: one.to_string_lossy().into_owned(), input: Input::Pdf(one.clone()) };
+        let req = Request { label: one.to_string_lossy().into_owned(), input: Input::Pdf(one.clone()), lost: Vec::new() };
         enqueue(s, vec![req], AddOptions { to: Some(key), ..AddOptions::default() });
         return;
     }

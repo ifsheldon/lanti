@@ -1,0 +1,218 @@
+//! What a conversion loses. Both halves can lose something, and both are told: reading, which
+//! takes the fields Zotero's import would and passes over the rest, and writing, since the other
+//! format may have no place for something.
+//!
+//! Neither half is told by the readers and writers themselves, 25 of them full of small choices
+//! (a repeated tag whose last value wins, a name found twice): it is seen from what came out.
+//! - Reading: every reader records its source's fields as they are ([`Item::source`]); one whose
+//!   words the item hasn't got was lost.
+//! - Writing: what was written is read back by this crate's own reader, and compared.
+
+use crate::item::{Creator, Item, base_field, str_to_date, unescape_html};
+use std::collections::HashSet;
+
+/// Something a conversion doesn't keep.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Loss {
+    /// What it is: the source's own name for it (`AD`, `annote`) when it was lost in reading,
+    /// Zotero's (`callNumber`, `creator`, `tag`, `note`, `attachment`, `type`) in writing, or
+    /// `comment`.
+    pub field: String,
+    /// What the source has there.
+    pub value: String,
+    /// What it became, when something is left: a type that says less, a year without its month.
+    pub became: Option<String>,
+}
+
+impl Loss {
+    pub(crate) fn new(field: &str, value: &str, became: Option<&str>) -> Self {
+        Loss { field: field.to_string(), value: value.to_string(), became: became.map(str::to_string) }
+    }
+}
+
+/// Fields that say how a record is stored or what its type is, not what the work is.
+const HOUSEKEEPING: &[&str] = &["TY", "ER", "RT", "VR", "FN", "PT", "DT", "0", "database", "source-app", "rec-number", "ref-type", "key", "db-id", "ID", "clientId", "providerId", "schemaVersion", "state", "agency", "lang", "type", "entrysubtype"];
+
+const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/// The text's words as they are compared: lowercase, without marks, numbers without zeros at
+/// their start, and a month's name as its number.
+fn words(s: &str) -> Vec<String> {
+    use unicode_normalization::UnicodeNormalization;
+    let plain = unescape_html(s);
+    let folded: String = plain.nfkd().filter(|c| !unicode_normalization::char::is_combining_mark(*c)).flat_map(char::to_lowercase).collect();
+    folded
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            if w.bytes().all(|b| b.is_ascii_digit()) {
+                let n = w.trim_start_matches('0');
+                return if n.is_empty() { "0".to_string() } else { n.to_string() };
+            }
+            let month = MONTHS.iter().position(|m| w.starts_with(m) && (w.len() == 3 || ["january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december"].contains(&w)));
+            month.map_or_else(|| w.to_string(), |m| (m + 1).to_string())
+        })
+        .collect()
+}
+
+/// The words run together: an ISBN with and without its dashes, a link and the DOI in it.
+fn squashed(s: &str) -> String {
+    words(s).concat()
+}
+
+/// Everything an item says, for looking things up in.
+struct Said {
+    words: HashSet<String>,
+    /// Each value on its own.
+    values: Vec<String>,
+}
+
+impl Said {
+    fn of(item: &Item) -> Said {
+        let names = item.creators.iter().map(|c| format!("{} {}", c.first.as_deref().unwrap_or_default(), c.last.as_deref().unwrap_or_default()));
+        let all = item.fields().map(|(_, v)| v.to_string()).chain(names).chain(item.tags.iter().cloned()).chain(item.notes.iter().cloned()).chain(item.attachments.iter().flat_map(|a| [a.path.clone(), a.title.clone(), a.mime_type.clone().unwrap_or_default()]));
+        let mut said = Said { words: HashSet::new(), values: Vec::new() };
+        for v in all {
+            let w = words(&v);
+            said.values.push(w.concat());
+            said.words.extend(w);
+        }
+        said
+    }
+
+    /// Whether `value` is said somewhere: run together inside one value, or nearly all of its
+    /// words here and there (`[doi]` after a DOI, an author's address in brackets after the name
+    /// may go). A value too short to be told from another by its letters (an issue's `2`) has to
+    /// be a whole word.
+    fn has(&self, value: &str) -> bool {
+        let w = words(value);
+        let whole = w.concat();
+        if whole.is_empty() || (whole.len() >= 5 && self.values.iter().any(|v| v.contains(&whole))) {
+            return true;
+        }
+        let (mut all, mut missing) = (0, 0);
+        for x in &w {
+            // An initial stands for a name that is there in full.
+            let there = self.words.contains(x) || (w.len() > 1 && x.chars().count() == 1 && x.chars().all(char::is_alphabetic) && self.words.iter().any(|y| y.starts_with(x.as_str())));
+            all += x.chars().count();
+            if !there {
+                missing += x.chars().count();
+            }
+        }
+        missing * 3 < all
+    }
+}
+
+/// A JSON record's fields as they are, `issued/date-parts` and its values.
+pub(crate) fn json_leaves(v: &serde_json::Value) -> Vec<(String, String)> {
+    fn add(v: &serde_json::Value, name: &str, out: &mut Vec<(String, String)>) {
+        match v {
+            serde_json::Value::Object(o) => {
+                for (k, v) in o {
+                    add(v, &if name.is_empty() { k.clone() } else { format!("{name}/{k}") }, out);
+                }
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(|v| add(v, name, out)),
+            serde_json::Value::String(s) if !s.trim().is_empty() => out.push((name.to_string(), s.clone())),
+            serde_json::Value::Number(n) => out.push((name.to_string(), n.to_string())),
+            // `null`, `false` and an empty text say nothing; `true` says it by its name alone.
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    add(v, "", &mut out);
+    out
+}
+
+/// A number for the computer: 32 hexadecimal digits with dashes, a reference manager's own.
+fn is_guid(s: &str) -> bool {
+    s.len() == 36 && s.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+}
+
+/// What reading a record passed over.
+pub fn read(item: &Item) -> Vec<Loss> {
+    let said = Said::of(item);
+    let mut out: Vec<Loss> = Vec::new();
+    for (name, value) in &item.source {
+        let short = name.rsplit('/').next().unwrap_or(name);
+        // What scheme a value is in, and what kind of value it is, go with it.
+        let about = name.starts_with("types/") || ["Type", "Scheme", "SchemeUri", "schemeUri", "rightsIdentifier"].iter().any(|s| short.ends_with(s));
+        // Zotero's own number for an item is an address.
+        let address = short == "id" && value.starts_with("http");
+        if about || address || HOUSEKEEPING.contains(&short) || is_guid(value.trim()) || said.has(value) {
+            continue;
+        }
+        let loss = Loss::new(name, value.trim(), None);
+        if !out.contains(&loss) {
+            out.push(loss);
+        }
+    }
+    out
+}
+
+fn name_of(c: &Creator) -> String {
+    match (c.first.as_deref().filter(|f| !f.is_empty()), c.last.as_deref()) {
+        (Some(f), Some(l)) if !l.is_empty() => format!("{l}, {f}"),
+        (Some(f), _) => f.to_string(),
+        (None, l) => l.unwrap_or_default().to_string(),
+    }
+}
+
+/// What `after`, read back from what was written for `before`, hasn't got. `named` says the
+/// record's key was written where the reader doesn't look for one (RIS's `ID`).
+pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
+    let said = Said::of(after);
+    let mut out = Vec::new();
+    if before.item_type != after.item_type {
+        out.push(Loss::new("type", &before.item_type, Some(&after.item_type)));
+    }
+    for (field, value) in before.fields() {
+        if field == "citationKey" && named {
+            continue;
+        }
+        let base = base_field(&before.item_type, field);
+        let there = after.get(field).or_else(|| after.legacy(base));
+        let same = there.is_some_and(|t| squashed(t) == squashed(value));
+        if same {
+            continue;
+        }
+        if field.to_lowercase().ends_with("date") || base == "date" {
+            let (was, is) = (str_to_date(value), there.map_or_default(str_to_date));
+            if was.year.is_some() && was == is {
+                continue;
+            }
+            // A day or a month gone, though the year is there.
+            out.push(Loss::new(field, value, there));
+            continue;
+        }
+        // In another field, or in a note, it is still in the record. A number of a digit or two
+        // could be any other.
+        if squashed(value).len() >= 4 && said.has(value) {
+            continue;
+        }
+        out.push(Loss::new(field, value, there));
+    }
+    for c in &before.creators {
+        let name = name_of(c);
+        if name.is_empty() {
+            continue;
+        }
+        // `KC` may be `K. C.` now, and `III` have moved.
+        let sorted = |n: &str| {
+            let mut w = words(n);
+            w.sort();
+            w
+        };
+        let same: Vec<&Creator> = after.creators.iter().filter(|a| squashed(&name_of(a)) == squashed(&name) || sorted(&name_of(a)) == sorted(&name)).collect();
+        if same.is_empty() {
+            out.push(Loss::new("creator", &format!("{name} ({})", c.kind), None));
+        } else if !same.iter().any(|a| a.kind == c.kind) && !(before.item_type != after.item_type && c.kind == crate::item::primary_creator(&before.item_type) && same.iter().any(|a| a.kind == crate::item::primary_creator(&after.item_type))) {
+            out.push(Loss::new("creator", &format!("{name} ({})", c.kind), same.first().map(|a| format!("{name} ({})", a.kind)).as_deref()));
+        }
+    }
+    let lists = [("tag", before.tags.clone()), ("note", before.notes.clone()), ("attachment", before.attachments.iter().map(|a| a.path.clone()).collect::<Vec<_>>())];
+    for (what, list) in lists {
+        out.extend(list.iter().filter(|v| !said.has(v)).map(|v| Loss::new(what, &unescape_html(v), None)));
+    }
+    out
+}

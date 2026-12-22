@@ -46,6 +46,7 @@ similar = "2"
 # that reads PDFs.
 lanti-library = { path = "../../crates/library", features = ["net"] }
 lanti-library-pdf = { path = "../../crates/library-pdf" }
+lanti-ref-formats = { path = "../../crates/ref-formats" }
 lanti-connector = { path = "../../crates/connector" }
 # `lib import zotero`.
 lanti-library-zotero = { path = "../../crates/library-zotero" }

@@ -98,6 +98,7 @@ pub fn record(data: &Value) -> Item {
         ty = "bookSection";
     }
     let mut item = Item::new(ty);
+    item.source = crate::audit::json_leaves(data);
     let (mut title, mut alternate) = (String::new(), String::new());
     for t in data.get("titles").and_then(Value::as_array).into_iter().flatten() {
         let Some(text) = str_of(t, "title").filter(|x| !x.is_empty()) else { continue };

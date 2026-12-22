@@ -100,6 +100,14 @@ impl<'a> Record<'a> {
             .collect()
     }
 
+    /// The record's fields as they are, for [`crate::audit`]; those under 10 are its own numbers
+    /// and dates.
+    fn source(&self) -> Vec<(String, String)> {
+        let mut tags: Vec<usize> = self.directory.iter().map(|d| d.0).filter(|t| *t >= 10).collect();
+        tags.dedup();
+        tags.into_iter().flat_map(|t| self.subfields(t).into_iter().flatten().map(move |(code, v)| (format!("{t:03}{code}"), v))).collect()
+    }
+
     /// The value `_associateDBField` makes of each occurrence: the subfields `codes` names, in
     /// that order, a space between, cleaned; `None` for an occurrence that has none of them.
     fn values(&self, tag: usize, codes: &str) -> Vec<String> {
@@ -166,6 +174,7 @@ fn translate(rec: &Record) -> Item {
         _ => "book",
     };
     let mut item = Item::new(ty);
+    item.source = rec.source();
     // Persons, 100 to 196: the name in `a` (or `p`), the role in `b` of the first occurrence
     // (`[Hrsg.]` editor, `[Mitarb.]` contributor, `[Übers.]` translator, else as written).
     for tag in 100..=196 {

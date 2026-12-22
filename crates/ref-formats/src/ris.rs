@@ -1,11 +1,12 @@
 //! RIS (`TY  - JOUR` … `ER  - `): what publishers, Google Scholar's "RefMan", EndNote,
 //! Mendeley, Citavi and most databases export.
 //!
-//! A port of the import half of Zotero's "RIS" translator (`RIS.js`), Copyright © 2006-2023
+//! A port of Zotero's "RIS" translator, both halves (`RIS.js`), Copyright © 2006-2023
 //! Simon Kornblith, Aurimas Vinckevicus, Abe Jellinek. Licensed under the GNU Affero General
 //! Public License, version 3 or later. The translator's options are Zotero's defaults: values
 //! it has no field for are dropped, not kept in a note (`RIS.import.ignoreUnknown`), and `ID`
-//! is ignored (`RIS.import.keepID`).
+//! is ignored (`RIS.import.keepID`). Written a little fuller than the translator does: the citation
+//! key as `ID`, `extra` as `M2`, an editor of a type RIS gives none as `ED`.
 
 use crate::item::{Attachment, Creator, Item, clean_doi, js_trim, str_to_date, unescape_html};
 use crate::pattern::re;
@@ -1041,6 +1042,7 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
     for mut entry in tagged::read(text, &GRAMMAR) {
         let ty = first_value(&entry, "TY").map(|t| js_trim(t).to_uppercase()).and_then(|t| TYPES.iter().find(|(r, _)| *r == t).map(|(_, z)| *z)).unwrap_or("journalArticle");
         let mut item = Item::new(ty);
+        item.source = tagged::source(&entry);
         procite.clean(&mut entry, ty);
         clean_endnote(&mut entry);
         clean_citavi(&mut entry);
@@ -1058,5 +1060,118 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
         complete(&mut item, b);
         out.push(Ok(item));
     }
+    out
+}
+
+/// `exportOrder`: the tags in the order they are written.
+const ORDER: &[&str] = &["TI", "AU", "T2", "A2", "T3", "A3", "A4", "AB", "C1", "C2", "C3", "C4", "C5", "C6", "CN", "CY", "DA", "PY", "DO", "DP", "ET", "VL", "IS", "SP", "J2", "LA", "M1", "M3", "NV", "OP", "PB", "SE", "SN", "ST", "SV", "UR", "AN", "DB", "Y2"];
+
+/// `degenerateExportTypeMap`, and Zotero's newer types: written as a type that reads back as another.
+const DEGENERATE_TYPES: &[(&str, &str)] = &[("interview", "PCOMM"), ("instantMessage", "ICOMM"), ("forumPost", "ICOMM"), ("tvBroadcast", "MPCT"), ("radioBroadcast", "SOUND"), ("podcast", "SOUND"), ("standard", "STAND")];
+
+/// The field a tag is written from: `fieldMap` alone, as the translator exports.
+fn field_to_write(ty: &str, tag: &str) -> Option<&'static str> {
+    FIELD_MAP.iter().find(|(t, _)| *t == tag)?;
+    field_for(ty, tag).filter(|f| !DEGENERATE.iter().any(|(t, m)| *t == tag && matches!(m, All(d) if d == f)) || matches!(tag, "CY" | "NV"))
+}
+
+/// One tag line; a value's further lines follow it, none of them able to pass for a tag.
+fn tag_line(out: &mut String, tag: &str, value: &str) {
+    let mut lines = value.trim().lines().map(str::trim_end);
+    let Some(first) = lines.next().filter(|l| !l.is_empty()) else { return };
+    out.push_str(tag);
+    out.push_str("  - ");
+    out.push_str(first);
+    out.push_str("\r\n");
+    for l in lines {
+        if split(l).is_some() {
+            out.push(' ');
+        }
+        out.push_str(l);
+        out.push_str("\r\n");
+    }
+}
+
+/// A text on one line.
+fn one_line(s: &str) -> String {
+    crate::item::trim_internal(s)
+}
+
+/// `doExport` for one item ([`Item::to_write`]).
+pub fn write(item: &Item) -> String {
+    let ty = item.item_type.as_str();
+    let ris = DEGENERATE_TYPES.iter().find(|(z, _)| *z == ty).map(|(_, r)| *r).or_else(|| TYPES.iter().rev().find(|(_, z)| *z == ty).map(|(r, _)| *r)).filter(|_| ty != "document").unwrap_or("GEN");
+    // What it will be read as: where its own type gives a tag nothing, that one's fields may.
+    let read_as = TYPES.iter().find(|(r, _)| *r == ris).map_or("journalArticle", |(_, z)| z);
+    let mut out = String::new();
+    tag_line(&mut out, "TY", ris);
+    let mut done: Vec<&str> = Vec::new();
+    let mut written = vec![false; item.creators.len()];
+    for tag in ORDER {
+        for field in [field_to_write(ty, tag), field_to_write(read_as, tag)].into_iter().flatten() {
+            if let Some(kind) = field.strip_prefix("creators/") {
+                let mut any = false;
+                for (c, w) in item.creators.iter().zip(&mut written).filter(|(c, w)| c.kind == kind && !**w) {
+                    let name = [c.last.as_deref(), c.first.as_deref()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+                    tag_line(&mut out, tag, &one_line(&name));
+                    (*w, any) = (true, true);
+                }
+                if any {
+                    break;
+                }
+                continue;
+            }
+            // The year alone goes in `PY` too, for readers that know only that.
+            if field == "extra" || (done.contains(&field) && *tag != "PY") {
+                continue;
+            }
+            let Some(v) = item.get(field).or_else(|| item.legacy(field)) else { continue };
+            done.push(field);
+            let d = str_to_date(v);
+            match (*tag, d.year) {
+                ("PY", Some(y)) => tag_line(&mut out, tag, &format!("{y:0>4}")),
+                ("DA" | "Y2", Some(y)) => tag_line(&mut out, tag, &format!("{y:0>4}/{}/{}/", d.month.map_or_default(|m| format!("{:02}", m + 1)), d.day.map_or_default(|d| format!("{d:02}")))),
+                ("SP", _) => {
+                    static RANGE: OnceLock<Regex> = OnceLock::new();
+                    match re(&RANGE, r"^(.+?)[-\u{AD}\u{2010}-\u{2015}\u{2212}\u{2E3A}\u{2E3B}\s]+(.+)$").captures(v.trim()).filter(|_| field == "pages") {
+                        Some(c) => {
+                            tag_line(&mut out, "SP", c.get(1).map_or("", |m| m.as_str()));
+                            tag_line(&mut out, "EP", c.get(2).map_or("", |m| m.as_str()));
+                        }
+                        None => tag_line(&mut out, "SP", v),
+                    }
+                }
+                ("AB", _) => tag_line(&mut out, tag, v),
+                _ => tag_line(&mut out, tag, &one_line(v)),
+            }
+            break;
+        }
+    }
+    for (c, _) in item.creators.iter().zip(&written).filter(|(c, w)| c.kind == "editor" && !**w) {
+        let name = [c.last.as_deref(), c.first.as_deref()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+        tag_line(&mut out, "ED", &one_line(&name));
+    }
+    for a in &item.attachments {
+        let tag = match a.mime_type.as_deref() {
+            Some("application/pdf") => "L1",
+            Some("text/html") => "L2",
+            _ => "L4",
+        };
+        tag_line(&mut out, tag, &one_line(&a.path));
+    }
+    for line in item.extra_with_ids().lines() {
+        tag_line(&mut out, "M2", line);
+    }
+    for n in &item.notes {
+        // Text, which every program shows; Zotero writes its HTML.
+        tag_line(&mut out, "N1", &crate::item::unescape_html(n));
+    }
+    for t in &item.tags {
+        tag_line(&mut out, "KW", &one_line(t));
+    }
+    if let Some(k) = item.get("citationKey") {
+        tag_line(&mut out, "ID", k);
+    }
+    out.push_str("ER  - \r\n\r\n");
     out
 }

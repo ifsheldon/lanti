@@ -251,7 +251,12 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
     if set.tag_name().name() != "PubmedArticleSet" {
         return vec![Err("the file's root isn't PubmedArticleSet".into())];
     }
-    let mut out: Vec<Result<Item, String>> = xml::children(set, "PubmedArticle").map(article).collect();
-    out.extend(xml::children(set, "PubmedBookArticle").map(book));
+    let with_source = |n: N, read: fn(N) -> Result<Item, String>| {
+        let mut item = read(n)?;
+        item.source = xml::leaves(n);
+        Ok(item)
+    };
+    let mut out: Vec<Result<Item, String>> = xml::children(set, "PubmedArticle").map(|n| with_source(n, article)).collect();
+    out.extend(xml::children(set, "PubmedBookArticle").map(|n| with_source(n, book)));
     out
 }

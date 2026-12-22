@@ -1,7 +1,7 @@
 //! EndNote XML (`<xml><records><record><ref-type name="Journal Article">17</ref-type>…`):
 //! EndNote's own XML export, which Mendeley, Papers and others write too.
 //!
-//! A port of the import half of Zotero's "Endnote XML" translator (`Endnote XML.js`), by
+//! A port of both halves of Zotero's "Endnote XML" translator (`Endnote XML.js`), by
 //! Sebastian Karcher, part of Zotero, licensed under the GNU Affero General Public License,
 //! version 3 or later. Left out: the tag `_EndnoteXML import` on the note of values with no
 //! field (notes carry no tags here). One fix: ref-type number 45 (Online Database) is a web
@@ -388,6 +388,7 @@ fn record(record: N) -> Item {
     let numbers = ref_types.iter().map(|n| xml::text(*n)).collect::<Vec<_>>().join(", ");
     let ty = TYPE_NAMES.iter().find(|(n, _)| *n == names).or_else(|| TYPE_NUMBERS.iter().find(|(n, _)| *n == numbers)).map_or("journalArticle", |(_, t)| *t);
     let mut item = Item::new(ty);
+    item.source = xml::leaves(record);
     let mut notecache: Vec<String> = Vec::new();
     for node in xml::elements(record) {
         let qname = xml::qualified_name(node);
@@ -500,7 +501,16 @@ fn record(record: N) -> Item {
                     add_extra(&mut item, &format!("PMCID: {}", m.as_str()));
                 }
             }
-            "label" => add_extra(&mut item, &format!("Citation Key: {}", xml::text(node))),
+            // Zotero keeps it as a line of `extra`, where it kept citation keys before they had a
+            // field; one that looks like a key goes to the field now.
+            "label" => {
+                let label = xml::text(node).trim().to_string();
+                if label.contains(|c: char| c.is_alphabetic()) && label.contains(|c: char| c.is_ascii_digit()) && !label.contains(|c: char| c.is_whitespace() || ",{}()\"=#%\\".contains(c)) {
+                    item.set("citationKey", Some(label));
+                } else {
+                    add_extra(&mut item, &format!("Citation Key: {label}"));
+                }
+            }
             "database" | "source-app" | "rec-number" | "ref-type" | "foreign-keys" => {}
             _ => notecache.push(format!("{field}: {}", process_field(node, false, false))),
         }
@@ -518,4 +528,207 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
         Err(e) => return vec![Err(e)],
     };
     xml::descendants(doc.root(), "record").map(|r| Ok(record(r))).collect()
+}
+
+/// `exportItemType` and `exportRefNumber`; the types they leave out (a dataset, a standard, an
+/// e-mail) as the nearest EndNote has.
+const WRITE_TYPES: &[(&str, &str, &str)] = &[
+    ("artwork", "Artwork", "2"),
+    ("audioRecording", "Music", "61"),
+    ("bill", "Bill", "4"),
+    ("blogPost", "Blog", "56"),
+    ("book", "Book", "6"),
+    ("bookSection", "Book Section", "5"),
+    ("case", "Case", "7"),
+    ("computerProgram", "Computer Program", "9"),
+    ("conferencePaper", "Conference Proceedings", "10"),
+    ("dataset", "Dataset", "59"),
+    ("dictionaryEntry", "Dictionary", "52"),
+    ("document", "Generic", "13"),
+    ("email", "Personal Communication", "26"),
+    ("encyclopediaArticle", "Encyclopedia", "53"),
+    ("film", "Film or Broadcast", "21"),
+    ("forumPost", "Web Page", "12"),
+    ("hearing", "Hearing", "14"),
+    ("instantMessage", "Personal Communication", "26"),
+    ("interview", "Personal Communication", "26"),
+    ("journalArticle", "Journal Article", "17"),
+    ("letter", "Personal Communication", "26"),
+    ("magazineArticle", "Magazine Article", "19"),
+    ("manuscript", "Manuscript", "36"),
+    ("map", "Map", "20"),
+    ("newspaperArticle", "Newspaper Article", "23"),
+    ("patent", "Patent", "25"),
+    ("podcast", "Film or Broadcast", "21"),
+    ("preprint", "Electronic Article", "43"),
+    ("presentation", "Conference Paper", "47"),
+    ("radioBroadcast", "Film or Broadcast", "21"),
+    ("report", "Report", "27"),
+    ("standard", "Standard", "58"),
+    ("statute", "Statute", "31"),
+    ("thesis", "Thesis", "32"),
+    ("tvBroadcast", "Film or Broadcast", "21"),
+    ("videoRecording", "Audiovisual Material", "3"),
+    ("webpage", "Web Page", "12"),
+];
+
+/// Text in XML; a line break as EndNote writes one.
+fn escaped(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\r' if chars.peek() == Some(&'\n') => {}
+            '\r' | '\n' => out.push_str("&#xD;"),
+            '\t' => out.push(' '),
+            c if c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}') => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// `convertZoteroMarkup`: a value with `<i>`, `<b>`, `<sup>`, `<sub>` as runs of text, each with
+/// its style; without any, the text alone.
+fn styled(s: &str) -> String {
+    static TAG: OnceLock<Regex> = OnceLock::new();
+    let tag = re(&TAG, r"</?(?:i|b|sup|sub)>");
+    if !tag.is_match(s) {
+        return escaped(s);
+    }
+    let mut out = String::new();
+    let mut faces: Vec<&str> = Vec::new();
+    let run = |out: &mut String, faces: &[&str], text: &str| {
+        if !text.is_empty() {
+            let face = if faces.is_empty() { "normal".to_string() } else { faces.join(" ") };
+            out.push_str("<style face=\"");
+            out.push_str(&face);
+            out.push_str("\" font=\"default\" size=\"100%\">");
+            out.push_str(&escaped(text));
+            out.push_str("</style>");
+        }
+    };
+    let mut at = 0;
+    for m in tag.find_iter(s) {
+        run(&mut out, &faces, s.get(at..m.start()).unwrap_or_default());
+        let face = match m.as_str().trim_matches(|c| matches!(c, '<' | '>' | '/')) {
+            "i" => "italic",
+            "b" => "bold",
+            "sup" => "superscript",
+            _ => "subscript",
+        };
+        if m.as_str().starts_with("</") {
+            faces.retain(|f| *f != face);
+        } else {
+            faces.push(face);
+        }
+        at = m.end();
+    }
+    run(&mut out, &faces, s.get(at..).unwrap_or_default());
+    out
+}
+
+/// `<name>value</name>`, the value already XML; nothing for an empty one.
+fn element(out: &mut String, name: &str, xml: &str) {
+    if !xml.is_empty() {
+        for part in ["<", name, ">", xml, "</", name, ">"] {
+            out.push_str(part);
+        }
+    }
+}
+
+/// `doExport` for one item ([`Item::to_write`]): its `record`. The key is its `label`, and `extra`
+/// is a note, for which the translator writes neither.
+pub fn write(item: &Item) -> String {
+    let ty = item.item_type.as_str();
+    let (name, number) = WRITE_TYPES.iter().find(|(z, _, _)| *z == ty).map_or(("Generic", "13"), |(_, n, k)| (*n, *k));
+    // What it will be read as: where its own type gives an element nothing, that one's fields may.
+    let read_as = TYPE_NAMES.iter().find(|(n, _)| *n == name).map_or("document", |(_, z)| z);
+    let mut done: Vec<&str> = Vec::new();
+    let mut value = |element: &str| -> Option<String> {
+        for z in [get_field(element, ty), get_field(element, read_as)].into_iter().flatten() {
+            if !done.contains(&z)
+                && let Some(v) = item.get(z).or_else(|| item.legacy(z))
+            {
+                done.push(z);
+                return Some(v.to_string());
+            }
+        }
+        None
+    };
+    let mut out = format!("<record><database name=\"Lanti\">Lanti</database><source-app name=\"Lanti\">Lanti</source-app><ref-type name=\"{name}\">{number}</ref-type>");
+    let mut contributors = String::new();
+    let mut written = vec![false; item.creators.len()];
+    for group in ["authors", "secondary-authors", "tertiary-authors", "subsidiary-authors"] {
+        let mut people = String::new();
+        for kind in [get_field(group, ty), get_field(group, read_as)].into_iter().flatten() {
+            for (c, w) in item.creators.iter().zip(&mut written).filter(|(c, w)| c.kind == kind && !**w) {
+                let who = [c.last.as_deref(), c.first.as_deref()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+                element(&mut people, "author", &escaped(&who));
+                *w = true;
+            }
+            if !people.is_empty() {
+                break;
+            }
+        }
+        element(&mut contributors, group, &people);
+    }
+    element(&mut out, "contributors", &contributors);
+    let mut titles = String::new();
+    for t in ["title", "secondary-title", "tertiary-title", "short-title"] {
+        element(&mut titles, t, &value(t).map_or_default(|v| styled(&v)));
+    }
+    element(&mut out, "titles", &titles);
+    let mut periodical = String::new();
+    for t in ["full-title", "abbr-1"] {
+        element(&mut periodical, t, &value(t).map_or_default(|v| styled(&v)));
+    }
+    element(&mut out, "periodical", &periodical);
+    for f in ["pages", "volume", "number", "issue", "num-vols", "edition", "section"] {
+        element(&mut out, f, &value(f).map_or_default(|v| styled(&v)));
+    }
+    element(&mut out, "keywords", &item.tags.iter().fold(String::new(), |mut s, t| {
+        element(&mut s, "keyword", &escaped(t));
+        s
+    }));
+    if let Some(d) = value("pub-dates") {
+        let mut dates = String::new();
+        element(&mut dates, "year", &escaped(&crate::item::str_to_date(&d).year.unwrap_or_default()));
+        let d = crate::item::str_to_iso(&d).unwrap_or(d);
+        element(&mut dates, "pub-dates", &format!("<date>{}</date>", escaped(&d)));
+        element(&mut out, "dates", &dates);
+    }
+    for f in ["pub-location", "publisher", "orig-pub", "isbn", "call-num", "electronic-resource-num", "abstract"] {
+        element(&mut out, f, &value(f).map_or_default(|v| styled(&v)));
+    }
+    element(&mut out, "label", &escaped(item.get("citationKey").unwrap_or_default()));
+    element(&mut out, "notes", &escaped(&item.extra_with_ids()));
+    // EndNote has one field for them.
+    let notes: Vec<String> = item.notes.iter().map(|n| crate::item::unescape_html(n)).filter(|n| !n.is_empty()).collect();
+    element(&mut out, "research-notes", &escaped(&notes.join("\n\n")));
+    for f in ["work-type", "remote-database-name", "language"] {
+        element(&mut out, f, &value(f).map_or_default(|v| styled(&v)));
+    }
+    let mut urls = String::new();
+    let mut url = |group: &str, list: Vec<&str>| {
+        let list = list.into_iter().fold(String::new(), |mut s, u| {
+            element(&mut s, "url", &escaped(u));
+            s
+        });
+        element(&mut urls, group, &list);
+    };
+    url("web-urls", item.get("url").into_iter().collect());
+    let is_pdf = |a: &&Attachment| a.mime_type.as_deref() == Some("application/pdf");
+    url("pdf-urls", item.attachments.iter().filter(is_pdf).map(|a| a.path.as_str()).collect());
+    url("text-urls", item.attachments.iter().filter(|a| !is_pdf(a)).map(|a| a.path.as_str()).collect());
+    element(&mut out, "urls", &urls);
+    for f in ["access-date", "custom1", "custom2", "custom3", "custom5", "custom6", "misc1", "misc2"] {
+        element(&mut out, f, &value(f).map_or_default(|v| styled(&v)));
+    }
+    out.push_str("</record>");
+    out
 }
