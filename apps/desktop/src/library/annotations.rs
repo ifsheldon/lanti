@@ -32,7 +32,7 @@ use reader_ops::pdf::Ref;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
 
 /// A tab showing a library attachment.
@@ -68,6 +68,9 @@ pub struct Mode {
     redo: Vec<Step>,
     /// The PDF's own annotations, read once (the attachment never changes).
     own: Option<Arc<[Own]>>,
+    /// Whether it has any, for the command that copies them: looked for on a thread as soon as the
+    /// paper shows, `own` being read only for the list.
+    any_own: Option<Arc<OnceLock<bool>>>,
     /// The list's comment being edited, and the name it's filtered by.
     pub editing: Option<String>,
     pub filter: Option<String>,
@@ -84,6 +87,7 @@ impl Mode {
         if hidden.len() != self.hidden.len() || hidden.iter().zip(&*self.hidden).any(|(a, b)| a != b) {
             self.hidden = hidden.into_iter().map(str::to_string).collect();
             self.own = None;
+            self.any_own = None;
         }
     }
 }
@@ -163,6 +167,7 @@ pub fn opened(s: &mut App, id: u64) {
         undo: Vec::new(),
         redo: Vec::new(),
         own: None,
+        any_own: None,
         editing: None,
         filter: None,
         tools: false,
@@ -178,6 +183,8 @@ pub fn opened(s: &mut App, id: u64) {
 pub fn reloaded(s: &mut App, i: usize) {
     let Some(m) = mode_mut(s, i) else { return };
     (m.refs, m.drawn, m.pages) = (Rc::default(), 0, None);
+    // Another PDF, with annotations of its own.
+    (m.own, m.any_own) = (None, None);
     // The document's own history starts again: what's left to undo here comes before all of it.
     for step in m.undo.iter_mut().chain(&mut m.redo) {
         step.at = 0;
@@ -759,15 +766,52 @@ pub fn own(s: &App, i: usize) -> Option<Arc<[Own]>> {
     mode(s, i)?.own.clone()
 }
 
+/// Whether the PDF has annotations of its own to copy; false until that's known.
+pub fn has_own(s: &App, i: usize) -> bool {
+    mode(s, i).and_then(|m| m.any_own.as_ref()?.get().copied()).unwrap_or(false)
+}
+
+/// The PDF as it was opened, and those of its annotations that aren't shown.
+fn base_of(s: &App, i: usize) -> Option<(reader_core::Document, Rc<[String]>)> {
+    let tab = s.tabs.get(i)?;
+    let base = tab.edit.editor.as_ref().map(|e| e.base.clone()).or_else(|| tab.doc.clone())?;
+    Some((base, mode(s, i).map_or_default(|m| Rc::clone(&m.hidden))))
+}
+
+/// Whether the list shows it: not a link, a form field, a reply or something that plays.
+fn listed(a: &reader_core::outline::PageAnnot) -> bool {
+    a.reply_to.is_none() && !a.is_media() && !matches!(a.subtype.as_str(), "Link" | "Widget" | "Popup")
+}
+
+/// Look for the PDF's own annotations on a thread (`has_own`).
+fn look_for_own(s: &mut App, i: usize) {
+    let Some((base, hidden)) = base_of(s, i) else { return };
+    let found = Arc::new(OnceLock::new());
+    if let Some(m) = mode_mut(s, i) {
+        m.any_own = Some(Arc::clone(&found));
+    }
+    let hidden: Vec<String> = hidden.to_vec();
+    let spawned = crate::background::spawn("library-own-annotations", move || {
+        let hidden = own::hidden_places(&base, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
+        // `has_markup` first: it is cheap, and most pages have none.
+        let any = (0..base.page_count()).any(|p| base.has_markup(p) && base.annots(p).iter().any(|a| !hidden.contains(&(p, a.index)) && listed(a)));
+        if found.set(any).is_ok() && any {
+            windows::wake();
+        }
+    });
+    if let Err(e) = spawned {
+        tracing::warn!("couldn't look for the PDF's own annotations: {e}");
+    }
+}
+
 /// Read the PDF's own annotations for the list (once: the attachment never changes).
 fn read_own(s: &mut App, i: usize) {
-    let Some(base) = s.tabs.get(i).and_then(|t| t.edit.editor.as_ref().map(|e| e.base.clone()).or_else(|| t.doc.clone())) else { return };
-    let hidden = mode(s, i).map_or_default(|m| Rc::clone(&m.hidden));
+    let Some((base, hidden)) = base_of(s, i) else { return };
     let hidden = own::hidden_places(&base, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
     let mut out = Vec::new();
     for p in 0..base.page_count() {
         let list = base.annots(p);
-        let shown: Vec<_> = list.iter().filter(|a| !hidden.contains(&(p, a.index)) && a.reply_to.is_none() && !a.is_media() && !matches!(a.subtype.as_str(), "Link" | "Widget" | "Popup")).cloned().collect();
+        let shown: Vec<_> = list.iter().filter(|a| !hidden.contains(&(p, a.index)) && listed(a)).cloned().collect();
         if shown.is_empty() {
             continue;
         }
@@ -1018,6 +1062,9 @@ pub fn poll(s: &mut App) -> bool {
             draw(s, i);
             changed = true;
         }
+    }
+    if !s.library.shown && mode(s, s.active).is_some_and(|m| m.any_own.is_none()) {
+        look_for_own(s, s.active);
     }
     if s.edit.nt.open && !s.library.shown && mode(s, s.active).is_some_and(|m| m.own.is_none()) {
         read_own(s, s.active);

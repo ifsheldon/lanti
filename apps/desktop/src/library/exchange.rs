@@ -81,9 +81,9 @@ pub fn can(s: &App) -> bool {
     super::ON_DISK && paper(s).is_some()
 }
 
-/// The paper in view has annotations of its own PDF's in its list.
+/// The paper in view has annotations of its own PDF's.
 pub fn can_bring_own(s: &App) -> bool {
-    can(s) && !super::shown(s) && annotations::own(s, s.active).is_some_and(|o| !o.is_empty())
+    can(s) && !super::shown(s) && annotations::has_own(s, s.active)
 }
 
 fn run(s: &mut App, title: &'static str, f: impl FnOnce(&Sender<News>) -> Result<(), String> + Send + 'static) {
