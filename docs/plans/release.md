@@ -52,13 +52,13 @@
 **macOS：** 用 Developer ID 签名并公证，alpha 版就开始。所有者 2026-12-23 开了账号。脚本写好了（`.github/release/macos-credentials.sh`、`sign-macos.sh`），用假的公证服务走过一遍，真的还没有。所有者要做的：
 
 - [ ] 建 Developer ID Application 证书，只有账号的持有人能建。在 Xcode 的设置里打开账号，选团队，进“管理证书”，点加号。证书和私钥导出一份 `.p12` 备份：私钥丢了只能重新建，证书被撤销后，用它签过的应用就装不了、打不开了。
-- [ ] 在 App Store Connect 的“用户和访问 › 集成”里建一把**团队**的 API 密钥（个人的不能用来公证）。`.p8` 只能下载一次。记下密钥 ID 和 Issuer ID。
-- [ ] 在自己的 Mac 上运行 `xcrun notarytool store-credentials`，把这把密钥存进钥匙串。之后可以在本机先签名、公证一遍，不碰 GitHub。
+- [x] 在 App Store Connect 的“用户和访问 › 集成”里建一把**团队**的 API 密钥（个人的不能用来公证）。`.p8` 只能下载一次。记下密钥 ID 和 Issuer ID。
+- [x] 在自己的 Mac 上运行 `xcrun notarytool store-credentials`，把这把密钥存进钥匙串。之后可以在本机先签名、公证一遍，不碰 GitHub。（存的名字是 `lanti`，2026-12-23 确认能用。）
 - [ ] 存进 GitHub 的 `release` 环境：密钥 `APPLE_SIGNING_CERTIFICATE`（没有密码的 `.p12`，转成 base64）和 `APPLE_NOTARY_KEY`（`.p8` 的内容），变量 `APPLE_NOTARY_KEY_ID` 和 `APPLE_NOTARY_ISSUER_ID`。
 
 然后：
 
-- [ ] 把团队编号写进 `crates/release/src/cli/macos.rs` 的 `TEAM`。要赶在第一次发布之前：写了以后，更新只收我们签的；没写，签名那一步会停下。
+- [x] 把团队编号写进 `crates/release/src/cli/macos.rs` 的 `TEAM`。要赶在第一次发布之前：写了以后，更新只收我们签的；没写，签名那一步会停下。
 - [ ] 在本机签名、公证一遍，看应用在加固的运行环境（hardened runtime）里各项功能是否正常，Safari 里有没有扩展。
 - [ ] 签名和校验各要一台 GitHub 的 Mac。等不到机器时，重新运行那一个任务就行，不用重新构建。
 

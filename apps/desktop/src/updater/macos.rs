@@ -29,9 +29,8 @@ pub fn download_target() -> Option<&'static str> {
     Some(if cfg!(target_arch = "aarch64") { "macos-arm64-dmg" } else { "macos-x64-dmg" })
 }
 
-/// Our Apple team, whose Developer ID will sign the releases. There's none yet: until then a
-/// release is signed ad hoc, and what says it's ours is the release key (`signed.rs`), checked
-/// before it's fetched.
+/// Our Apple team, whose Developer ID signs the releases. The release key (`signed.rs`) is checked
+/// too, before one is fetched.
 const TEAM: Option<&str> = reader_release::cli::macos::TEAM;
 
 /// This bundle id; with a team, by its Developer ID and notarized too.

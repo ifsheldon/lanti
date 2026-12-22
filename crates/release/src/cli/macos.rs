@@ -1,12 +1,13 @@
 //! macOS: a release's CLI must have a whole code signature for `<id>.cli` and run natively on this
-//! Mac; once we have an Apple team, by its Developer ID, and notarized.
+//! Mac; with an Apple team, by its Developer ID, and notarized.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// Our Apple team, whose Developer ID will sign the releases, the app's too. There's none yet:
-/// until then a release is signed ad hoc, and what says it's ours is the release key (`sums.rs`).
-pub const TEAM: Option<&str> = None;
+/// Our Apple team, whose Developer ID signs the releases, the app's too (`sign-macos.sh`, which
+/// reads it here). None takes a release signed ad hoc: what says it's ours is then the release key
+/// alone (`sums.rs`).
+pub const TEAM: Option<&str> = Some("7W7YF63X7H");
 
 /// The signature `identifier`'s code must have: with a team, its Developer ID application.
 pub fn requirement(identifier: &str, team: Option<&str>) -> String {
