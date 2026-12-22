@@ -1,14 +1,19 @@
 name: Release
 
 # Builds the desktop app and the CLI for macOS, Linux and Windows from one commit, on GitHub's own
-# runners. With `draft`, it then signs their checksums and leaves a draft release on GitHub, which
-# the owner looks at and publishes: as the latest release, never as a pre-release, because the
-# apps read only the one marked Latest.
+# runners (macOS on the owner's Mac when asked, below). With `draft`, it then signs their checksums
+# and leaves a draft release on GitHub, which the owner looks at and publishes: as the latest
+# release, never as a pre-release, because the apps read only the one marked Latest.
 #
 # - build-* run the repository's code, read-only, with no environment and no secret.
 # - draft runs in the `release` environment, which holds RELEASE_SIGNING_KEY. It checks out only
 #   the release scripts and the files that name the product, checks every artifact against the
 #   digest its build reported, and runs none of them.
+#
+# GitHub is short of Macs at times, and cancels a job that none took in 15 minutes.
+# scripts/release-on-this-mac.sh then runs this workflow with `macos_runner`: the label of a runner
+# it has just started, in a virtual machine that takes the macOS build and is deleted after it. No
+# other workflow runs there (ci.yml runs strangers' pull requests), so no label is written here.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +21,10 @@ on:
         description: Sign the files and make a draft release (off builds and checks only)
         type: boolean
         default: false
+      macos_runner:
+        description: Leave empty (scripts/release-on-this-mac.sh fills it in)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -99,7 +108,7 @@ jobs:
   build-macos:
     name: macOS
     needs: plan
-    runs-on: macos-26
+    runs-on: ${{ inputs.macos_runner || 'macos-26' }}
     timeout-minutes: 240
     env: *build-env
     outputs:
