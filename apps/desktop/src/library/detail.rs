@@ -145,6 +145,10 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
                 .key("library-copy-key");
             grid = grid.child(pair(detail_fields::KEY, t::library_citation_key(), key_field(s, item, id, copy, k, dark), k));
         }
+        // The collections it is in, its own first, then those it is linked in.
+        if f.shows(detail_fields::COLLECTIONS, item.collections().any(|c| !c.is_empty())) {
+            grid = grid.child(pair(detail_fields::COLLECTIONS, t::library_collections(), super::links::collections(s, item, k), k));
+        }
         // What the app knows of the item, to read.
         for (at, column) in detail_fields::KNOWN {
             if f.shows(at, false) {
@@ -220,7 +224,8 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
         let read = statuses.iter().all(|st| *st == super::remember::Status::Read);
         small(Button::new(if read { t::library_mark_unread() } else { t::library_mark_read() })).icon(if read { &UNREAD } else { &READ }).on_press(super::toggle_read).build(k).key("library-read")
     });
-    let trash = Button::new(t::library_move_to_trash()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(super::delete_selected).build(k).key("library-trash");
+    // The items themselves, as the row menu's; another project's are never this one's to delete.
+    let trash = items.iter().any(|i| !i.outside).then(|| Button::new(t::library_move_to_trash()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(super::trash::trash_targets).build(k).key("library-trash"));
     col()
         .key("library-detail-many")
         .w_full()
@@ -229,7 +234,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
         .gap(12.0)
         .child(text(t::library_selected_count(n as u64)).font(rune::TextStyle::new(17.0, 600.0).lh(24.0)).color(c.text_strong))
         .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).children(status))
-        .child(row().w_full().child(trash))
+        .children(trash.map(|t| row().w_full().child(t)))
 }
 
 /// Open, copy BibTeX, the reading status, Show in folder and which fields show.
@@ -332,7 +337,8 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
         }
         return e;
     }
-    if !super::ON_DISK {
+    // Another project's is renamed there: here only links to it would follow.
+    if !super::ON_DISK || item.outside {
         return row().w_full().min_h(28.0).gap(4.0).center_y().child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0)).child(copy);
     }
     let item_id = id.to_string();

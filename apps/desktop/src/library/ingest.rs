@@ -437,11 +437,18 @@ fn picture_file(png: &[u8]) -> std::io::Result<PathBuf> {
     Ok(file)
 }
 
+/// The collection a file dropped on `item`'s row goes into, beside it: where it shows, which is a
+/// link's collection when only a link to it is in the one picked.
+pub(super) fn beside(s: &App, item: &lanti_library::Item) -> String {
+    let picked = s.library.pick.parts().unwrap_or_default();
+    item.place_in(&picked).unwrap_or(&item.collection).join("/")
+}
+
 /// A PDF dropped on an item: its attachment when it has none (spec 7.1); otherwise, and for
 /// anything else, as if dropped beside it, in its collection.
 pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
     let Some(item) = s.library.data.as_ref().and_then(|d| d.lib.items.get(index)) else { return };
-    let (key, collection, bare) = (item.key.clone(), item.collection_path(), item.attachments().is_empty());
+    let (key, collection, bare) = (item.key.clone(), beside(s, item), item.attachments().is_empty());
     if let [one] = files
         && bare
         && lanti_library::ingest::looks_like_pdf(one)

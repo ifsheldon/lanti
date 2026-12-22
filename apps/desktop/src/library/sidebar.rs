@@ -104,6 +104,14 @@ fn other_projects(st: &State, mut side: Sidebar, k: &Kit) -> Sidebar {
     side
 }
 
+/// The sidebar's key.
+pub(super) const KEY: &str = "library-sidebar";
+
+/// The key of the row of the collection `path`.
+pub(super) fn row_key(path: &str) -> String {
+    format!("lib-c-{path}")
+}
+
 pub fn sidebar(s: &App, k: &Kit) -> El {
     let st = &s.library;
     let mut side = Sidebar::new().label(t::library_tab()).header(switcher(st, k)).header_padding(8.0, 8.0);
@@ -113,17 +121,20 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
         // (counted once per change, `trash::Counts`).
         let hidden = &st.out;
         let trash = st.back.trash.borrow();
-        let dragging = super::drop_layer::drag(s).is_some();
+        let files = super::drop_layer::drag(s).is_some();
+        // Files or the table's rows: every collection shows, to be dropped on.
+        let dragging = files || super::row_drag::on(s);
         // Files dropped on All items go to the project's top level.
         let all = SidebarRow::new(t::library_all_items())
             .icon(&ic::FILE_TREE)
             .detail(count(d.rows.len().saturating_sub(hidden.total)))
-            .selected(st.pick == Pick::All || st.drop_at.as_deref() == Some("lib-all"))
+            .selected(st.pick == Pick::All || st.drop_at.as_deref() == Some(super::row_drag::ALL) || super::row_drag::is_over(s, super::row_drag::ALL))
             .on_select(|s: &mut App, _tx: &mut Tx| super::pick(s, Pick::All))
             .build(k)
-            .key("lib-all")
+            .key(super::row_drag::ALL)
             .on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::collections::top_menu(s, p.into()));
-        side = side.child(drop_target(all, "lib-all".to_string(), |s, files| super::ingest::drop_files(s, files, Some(String::new()))));
+        let all = super::row_drag::target(all, super::row_drag::Target { collection: Vec::new(), key: super::row_drag::ALL.to_string() });
+        side = side.child(drop_target(all, super::row_drag::ALL.to_string(), |s, files| super::ingest::drop_files(s, files, Some(String::new()))));
         let naming = st.collections.naming.as_ref();
         if !d.tree.is_empty() || naming.is_some() {
             let head = SidebarHeader::new(t::library_collections()).build(k).key("lib-coll-head");
@@ -152,10 +163,10 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     hide_below = Some(n.depth);
                 }
                 let path = n.path.clone();
-                let key = format!("lib-c-{}", n.path);
+                let key = row_key(&n.path);
                 let picked = matches!(&st.pick, Pick::Collection(c) if *c == n.path);
                 // Files dragged over a collection go into it: it shows picked while they're over.
-                let target = st.drop_at.as_deref() == Some(key.as_str());
+                let target = st.drop_at.as_deref() == Some(key.as_str()) || super::row_drag::is_over(s, &key);
                 let into = n.path.clone();
                 // Being renamed: the field in its place.
                 if naming.is_some_and(|m| m.old.as_deref() == Some(n.path.as_str())) {
@@ -173,6 +184,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     .build(k)
                     .key(key.clone());
                 let r = super::collections::row_events(r, &n.path);
+                let r = super::row_drag::target(r, super::row_drag::Target { collection: n.path.split('/').map(str::to_string).collect(), key: key.clone() });
                 side = side.child(drop_target(r, key, move |s, files| super::ingest::drop_files(s, files, Some(into.clone()))));
                 // A new collection inside this one: its field right under it.
                 if naming.is_some_and(|m| m.old.is_none() && m.parent == n.path)
@@ -182,7 +194,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                 }
             }
         }
-        if dragging {
+        if files {
             side = other_projects(st, side, k);
         } else if !d.tags.is_empty() {
             side = side.child(el().h(8.0)).child(SidebarHeader::new(t::library_tags()).build(k).key("lib-tag-head"));
@@ -199,5 +211,5 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
             }
         }
     }
-    col().key("library-sidebar").role("navigation").label(t::library_tab()).w(st.panes.side).h_full().min_h(0.0).child(side.build(k))
+    col().key(KEY).role("navigation").label(t::library_tab()).w(st.panes.side).h_full().min_h(0.0).child(side.build(k))
 }

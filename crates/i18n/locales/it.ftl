@@ -3514,7 +3514,65 @@ library-pasted-copied = { $count ->
     [one] { $count } elemento copiato in { $place }.
    *[other] { $count } elementi copiati in { $place }.
 }
-library-paste-within = Un elemento sta in una sola raccolta. Usa Taglia per spostarlo.
+library-paste-link = Incolla come collegamento
+library-add-link-to = Aggiungi collegamento a
+library-take-out = Rimuovi da “{ $place }”
+library-linked = { $count ->
+    [one] { $count } elemento collegato in { $place }.
+   *[other] { $count } elementi collegati in { $place }.
+}
+library-linked-already = Già in { $place }.
+library-shared-alone = Condiviso da solo, { $project } non includerà ciò che è collegato da { $other }.
+library-links-follow = I collegamenti in { $project } ora portano alla nuova posizione.
+library-taken-out = { $count ->
+    [one] { $count } elemento rimosso da { $place }.
+   *[other] { $count } elementi rimossi da { $place }.
+}
+library-couldnt-take-out = { $count ->
+    [one] Impossibile rimuovere { $count } elemento da { $place }
+   *[other] Impossibile rimuovere { $count } elementi da { $place }
+}
+library-couldnt-put-back = Impossibile annullare la rimozione
+library-couldnt-link = { $count ->
+    [one] Impossibile collegare { $count } elemento
+   *[other] Impossibile collegare { $count } elementi
+}
+library-couldnt-move = { $count ->
+    [one] Impossibile spostare { $count } elemento
+   *[other] Impossibile spostare { $count } elementi
+}
+library-couldnt-relink = { $count ->
+    [one] Impossibile aggiornare { $count } collegamento
+   *[other] Impossibile aggiornare { $count } collegamenti
+}
+library-couldnt-remove-links = { $count ->
+    [one] Impossibile rimuovere { $count } collegamento
+   *[other] Impossibile rimuovere { $count } collegamenti
+}
+library-broken-links = Collegamenti interrotti: { $names }
+library-broken-links-about = Gli elementi sono stati spostati, rinominati o eliminati fuori dall’app, oppure sono in un progetto che non è su questo computer.
+library-remove-links = Rimuovi questi collegamenti
+library-also-out-of = Rimosso anche da { $places }.
+library-stay-elsewhere = { $count ->
+    [one] { $count } elemento presente anche in un’altra raccolta resta lì.
+   *[other] { $count } elementi presenti anche in un’altra raccolta restano lì.
+}
+library-link-in = Un collegamento. L’elemento è in { $place }.
+library-link-in-top = Un collegamento. L’elemento stesso non è in nessuna raccolta.
+library-link-outside = Un collegamento a un altro progetto: { $path }
+library-drop-move = Sposta in “{ $place }”
+library-drop-link = Collega in “{ $place }”
+library-copy-title = Creare una copia?
+library-copy-about = Una copia è un elemento a sé, con i propri file, note e annotazioni. Modificare l’uno non cambia l’altro. Per avere lo stesso elemento in più raccolte, aggiungi invece un collegamento.
+library-link-title = Aggiungere un collegamento?
+library-link-about = Lo stesso elemento appare in entrambe le raccolte: ciò che modifichi, annoti o scrivi in una si vede nell’altra. Eliminando il collegamento l’elemento resta dov’è; eliminando l’elemento si rimuovono anche i suoi collegamenti.
+library-link-about-outside = L’elemento resta in { $other }. Condiviso da solo, { $project } non lo includerà.
+library-add-link = Aggiungi collegamento
+library-dont-show-again = Non mostrare più
+library-explain-copies = Spiega le copie
+library-explain-copies-about = Prima di copiare elementi, spiega che cos’è una copia e chiede conferma.
+library-explain-links = Spiega i collegamenti
+library-explain-links-about = Prima di aggiungere un collegamento a un elemento, spiega che cos’è e chiede conferma.
 library-paste-into-itself = Una raccolta non può stare dentro sé stessa
 library-couldnt-paste-here = Impossibile incollare qui
 library-couldnt-paste = { $count ->

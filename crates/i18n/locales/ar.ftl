@@ -3787,7 +3787,81 @@ library-pasted-copied = { $count ->
     [one] نُسخ عنصر واحد إلى { $place }.
    *[other] نُسخت { $count } عناصر إلى { $place }.
 }
-library-paste-within = يكون العنصر في مجموعة واحدة فقط. استخدم القص لنقله.
+library-paste-link = لصق كرابط
+library-add-link-to = إضافة رابط إلى
+library-take-out = إزالة من “{ $place }”
+library-linked = { $count ->
+    [one] رُبط عنصر واحد في { $place }.
+    [two] رُبط عنصران في { $place }.
+    [few] رُبطت { $count } عناصر في { $place }.
+   *[other] رُبط { $count } عنصرًا في { $place }.
+}
+library-linked-already = موجود في { $place } بالفعل.
+library-shared-alone = إذا شُورك { $project } وحده، فلن يتضمن ما رُبط من { $other }.
+library-links-follow = الروابط إليها في { $project } تؤدي الآن إلى مكانها الجديد.
+library-taken-out = { $count ->
+    [one] أُزيل عنصر واحد من { $place }.
+    [two] أُزيل عنصران من { $place }.
+    [few] أُزيلت { $count } عناصر من { $place }.
+   *[other] أُزيل { $count } عنصرًا من { $place }.
+}
+library-couldnt-take-out = { $count ->
+    [one] تعذّرت إزالة عنصر واحد من { $place }
+    [two] تعذّرت إزالة عنصرين من { $place }
+    [few] تعذّرت إزالة { $count } عناصر من { $place }
+   *[other] تعذّرت إزالة { $count } عنصرًا من { $place }
+}
+library-couldnt-put-back = تعذّر التراجع عن الإزالة
+library-couldnt-link = { $count ->
+    [one] تعذّر ربط عنصر واحد
+    [two] تعذّر ربط عنصرين
+    [few] تعذّر ربط { $count } عناصر
+   *[other] تعذّر ربط { $count } عنصرًا
+}
+library-couldnt-move = { $count ->
+    [one] تعذّر نقل عنصر واحد
+    [two] تعذّر نقل عنصرين
+    [few] تعذّر نقل { $count } عناصر
+   *[other] تعذّر نقل { $count } عنصرًا
+}
+library-couldnt-relink = { $count ->
+    [one] تعذّر تحديث رابط واحد
+    [two] تعذّر تحديث رابطين
+    [few] تعذّر تحديث { $count } روابط
+   *[other] تعذّر تحديث { $count } رابطًا
+}
+library-couldnt-remove-links = { $count ->
+    [one] تعذّرت إزالة رابط واحد
+    [two] تعذّرت إزالة رابطين
+    [few] تعذّرت إزالة { $count } روابط
+   *[other] تعذّرت إزالة { $count } رابطًا
+}
+library-broken-links = روابط معطّلة: { $names }
+library-broken-links-about = نُقلت العناصر أو أُعيدت تسميتها أو حُذفت خارج التطبيق، أو أنها في مشروع غير موجود على هذا الكمبيوتر.
+library-remove-links = إزالة هذه الروابط
+library-also-out-of = أُزيل أيضًا من { $places }.
+library-stay-elsewhere = { $count ->
+    [one] عنصر واحد موجود في مجموعة أخرى أيضًا يبقى فيها.
+    [two] عنصران موجودان في مجموعة أخرى أيضًا يبقيان فيها.
+    [few] { $count } عناصر موجودة في مجموعة أخرى أيضًا تبقى فيها.
+   *[other] { $count } عنصرًا موجودة في مجموعة أخرى أيضًا تبقى فيها.
+}
+library-link-in = رابط. العنصر موجود في { $place }.
+library-link-in-top = رابط. العنصر نفسه ليس في أي مجموعة.
+library-link-outside = رابط إلى مشروع آخر: { $path }
+library-drop-move = نقل إلى “{ $place }”
+library-drop-link = ربط في “{ $place }”
+library-copy-title = إنشاء نسخة؟
+library-copy-about = النسخة عنصر مستقل له ملفاته وملاحظاته وتعليقاته التوضيحية. تغيير أحدهما لا يغيّر الآخر. ليظهر العنصر نفسه في عدة مجموعات، أضف رابطًا بدلًا من ذلك.
+library-link-title = إضافة رابط؟
+library-link-about = يظهر العنصر نفسه في المجموعتين: ما تغيّره أو تعلّق عليه أو تدوّنه في إحداهما يظهر في الأخرى. حذف الرابط يُبقي العنصر في مكانه، وحذف العنصر يزيل روابطه أيضًا.
+library-link-about-outside = يبقى العنصر في { $other }. إذا شُورك { $project } وحده، فلن يتضمنه.
+library-add-link = إضافة رابط
+library-dont-show-again = عدم العرض مرة أخرى
+library-explain-copies = شرح النسخ
+library-explain-copies-about = قبل نسخ العناصر، يوضّح ما هي النسخة ويطلب التأكيد.
+library-explain-links = شرح الروابط
+library-explain-links-about = قبل إضافة رابط إلى عنصر، يوضّح ما هو الرابط ويطلب التأكيد.
 library-paste-into-itself = لا يمكن وضع مجموعة داخل نفسها
 library-couldnt-paste-here = تعذّر اللصق هنا
 library-couldnt-paste = { $count ->

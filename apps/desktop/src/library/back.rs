@@ -12,7 +12,7 @@
 //! All of it is on the UI thread, one change after another, so nothing here can race. Borrows
 //! are kept inside a function each: none is held while another part is asked.
 
-use super::{Failed, KnownProject, Load, clip, complete, import, ingest, notice, projects, remember, shelf, trace, trash, watch, why};
+use super::{Failed, KnownProject, Load, clip, complete, import, ingest, moves, notice, projects, remember, shelf, trace, trash, watch, why};
 use crate::windows::{Id, Windows};
 use lanti_library::index::{Index, ReadItem, read_items};
 use lanti_library::listing::Listing;
@@ -30,8 +30,8 @@ pub enum News {
     Notice(String, Option<notice::Action>),
     /// An input this window added is in, or why it isn't.
     Added(Box<ingest::Done>),
-    /// This window's Paste landed, and Paste was asked for again meanwhile.
-    PasteAgain,
+    /// What this window asked for while another move ran: its turn.
+    Go(Box<moves::Todo>),
     /// An item's key was renamed in another window: its folder (from, to) and its files' names.
     Renamed(PathBuf, PathBuf, Vec<(String, String)>),
     /// Item folders moved to another place (from, to).
@@ -94,8 +94,10 @@ pub struct Back {
     pub ingest: RefCell<ingest::Queue>,
     pub trash: RefCell<trash::Pending>,
     pub completing: RefCell<complete::Completing>,
-    /// What Copy or Cut took, and a paste under way.
+    /// What Copy or Cut took.
     pub clip: RefCell<clip::Clip>,
+    /// Items being moved, copied or linked.
+    pub moves: RefCell<moves::Moves>,
     pub shelf: RefCell<shelf::Shared>,
     /// The import from Zotero, or its dialog.
     pub import: RefCell<Option<import::Import>>,
@@ -118,6 +120,7 @@ impl Back {
             trash: RefCell::default(),
             completing: RefCell::default(),
             clip: RefCell::default(),
+            moves: RefCell::default(),
             shelf: RefCell::default(),
             import: RefCell::default(),
         };
@@ -171,12 +174,13 @@ impl Back {
         let Some(to) = self.windows.last_used() else { return };
         self.ingest.borrow_mut().hand_over(id, to);
         self.trash.borrow_mut().hand_over(id, to);
+        self.moves.borrow_mut().hand_over(id, to);
         self.hand_over_import(id, to);
         self.shelf.borrow_mut().closed(id);
         let left = self.news.borrow_mut().remove(&id).unwrap_or_default();
         for n in left {
             // The rest was about its own tabs.
-            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_)) {
+            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Go(_)) {
                 self.tell(to, n);
             }
         }
@@ -291,9 +295,13 @@ impl Back {
     /// `f` of the item in folder `dir` and its row, when its project is open and has it.
     pub fn paper<T>(&self, dir: &Path, f: impl FnOnce(&lanti_library::Item, &Listing) -> T) -> Option<T> {
         let open = self.open.borrow();
-        let (rel, d) = open.iter().find_map(|(root, o)| Some((dir.strip_prefix(root).ok()?, o.data.as_ref()?)))?;
-        let id = rel.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("/");
-        let i = *d.by_id.get(&id)?;
+        let inside = open.iter().find_map(|(root, o)| Some((dir.strip_prefix(root).ok()?, o.data.as_ref()?))).and_then(|(rel, d)| {
+            let id = rel.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("/");
+            Some((d, *d.by_id.get(&id)?))
+        });
+        // Else another project's, shown in one that is open by a link.
+        let linked = || open.values().filter_map(|o| o.data.as_ref()).find_map(|d| Some((d, d.lib.items.iter().position(|i| i.outside && i.dir == dir)?)));
+        let (d, i) = inside.or_else(linked)?;
         Some(f(&d.lib.items[i], &d.rows[i]))
     }
 
@@ -305,13 +313,20 @@ impl Back {
         }
     }
 
+    /// Items read again put in place; or the project read whole, when one of them has more to it
+    /// than its folder shows: another project's, or links to it that go with it.
     pub(super) fn apply(&self, root: &Path, read: Vec<ReadItem>) {
+        let dirs: Vec<PathBuf> = read.iter().map(|(dir, _)| dir.clone()).collect();
+        if self.data(root).is_some_and(|d| d.needs_scan(&dirs)) {
+            self.rescan(root);
+            return;
+        }
         let rev = self.next_rev();
         {
             let mut open = self.open.borrow_mut();
             let Some(o) = open.get_mut(root) else { return };
             if let Some(s) = &mut o.scan {
-                s.touched.extend(read.iter().map(|(dir, _)| dir.clone()));
+                s.touched.extend(dirs);
             }
             let Some(d) = &mut o.data else { return };
             Rc::make_mut(d).apply(read);
@@ -346,7 +361,7 @@ impl Back {
         self.pump_complete();
         self.pump_ingest();
         let trash = self.pump_trash();
-        self.pump_clip();
+        self.pump_moves();
         self.pump_shelf();
         let import = self.pump_import();
         watch.into_iter().chain(trash).chain(import).min()

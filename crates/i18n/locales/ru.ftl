@@ -3655,7 +3655,73 @@ library-pasted-copied = { $count ->
     [few] { $count } записи скопированы в { $place }.
    *[other] { $count } записей скопировано в { $place }.
 }
-library-paste-within = Запись лежит только в одной коллекции. Чтобы переместить её, используйте «Вырезать».
+library-paste-link = Вставить как ссылку
+library-add-link-to = Добавить ссылку в
+library-take-out = Убрать из «{ $place }»
+library-linked = { $count ->
+    [one] { $count } запись добавлена ссылкой в { $place }.
+    [few] { $count } записи добавлены ссылками в { $place }.
+   *[other] { $count } записей добавлено ссылками в { $place }.
+}
+library-linked-already = Уже есть в { $place }.
+library-shared-alone = Если поделиться только { $project }, того, что добавлено ссылками из { $other }, там не будет.
+library-links-follow = Ссылки на них в { $project } теперь ведут на новое место.
+library-taken-out = { $count ->
+    [one] { $count } запись убрана из { $place }.
+    [few] { $count } записи убраны из { $place }.
+   *[other] { $count } записей убрано из { $place }.
+}
+library-couldnt-take-out = { $count ->
+    [one] Не удалось убрать { $count } запись из { $place }
+    [few] Не удалось убрать { $count } записи из { $place }
+   *[other] Не удалось убрать { $count } записей из { $place }
+}
+library-couldnt-put-back = Не удалось вернуть убранное
+library-couldnt-link = { $count ->
+    [one] Не удалось добавить ссылку на { $count } запись
+    [few] Не удалось добавить ссылки на { $count } записи
+   *[other] Не удалось добавить ссылки на { $count } записей
+}
+library-couldnt-move = { $count ->
+    [one] Не удалось переместить { $count } запись
+    [few] Не удалось переместить { $count } записи
+   *[other] Не удалось переместить { $count } записей
+}
+library-couldnt-relink = { $count ->
+    [one] Не удалось обновить { $count } ссылку
+    [few] Не удалось обновить { $count } ссылки
+   *[other] Не удалось обновить { $count } ссылок
+}
+library-couldnt-remove-links = { $count ->
+    [one] Не удалось удалить { $count } ссылку
+    [few] Не удалось удалить { $count } ссылки
+   *[other] Не удалось удалить { $count } ссылок
+}
+library-broken-links = Неработающие ссылки: { $names }
+library-broken-links-about = Записи перемещены, переименованы или удалены вне приложения либо находятся в проекте, которого нет на этом компьютере.
+library-remove-links = Удалить эти ссылки
+library-also-out-of = Также убрано из { $places }.
+library-stay-elsewhere = { $count ->
+    [one] { $count } запись есть и в другой коллекции и останется там.
+    [few] { $count } записи есть и в других коллекциях и останутся там.
+   *[other] { $count } записей есть и в других коллекциях и останутся там.
+}
+library-link-in = Ссылка. Сама запись находится в { $place }.
+library-link-in-top = Ссылка. Сама запись не входит ни в одну коллекцию.
+library-link-outside = Ссылка на другой проект: { $path }
+library-drop-move = Переместить в «{ $place }»
+library-drop-link = Добавить ссылку в «{ $place }»
+library-copy-title = Сделать копию?
+library-copy-about = Копия — отдельная запись со своими файлами, заметками и аннотациями. Изменения в одной не затрагивают другую. Чтобы одна и та же запись была в нескольких коллекциях, добавьте ссылку.
+library-link-title = Добавить ссылку?
+library-link-about = Одна и та же запись видна в обеих коллекциях: изменения, аннотации и заметки, сделанные в одной, видны и в другой. Если удалить ссылку, запись останется на месте; если удалить запись, исчезнут и ссылки на неё.
+library-link-about-outside = Запись остаётся в { $other }. Если поделиться только { $project }, её там не будет.
+library-add-link = Добавить ссылку
+library-dont-show-again = Больше не показывать
+library-explain-copies = Пояснять копирование
+library-explain-copies-about = Перед копированием записей объяснять, что такое копия, и спрашивать подтверждение.
+library-explain-links = Пояснять ссылки
+library-explain-links-about = Перед добавлением ссылки на запись объяснять, что такое ссылка, и спрашивать подтверждение.
 library-paste-into-itself = Коллекцию нельзя поместить в саму себя
 library-couldnt-paste-here = Не удалось вставить сюда
 library-couldnt-paste = { $count ->

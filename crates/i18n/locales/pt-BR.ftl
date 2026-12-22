@@ -3514,7 +3514,65 @@ library-pasted-copied = { $count ->
     [one] { $count } item copiado para { $place }.
    *[other] { $count } itens copiados para { $place }.
 }
-library-paste-within = Um item fica em uma só coleção. Use Recortar para movê-lo.
+library-paste-link = Colar como link
+library-add-link-to = Adicionar link a
+library-take-out = Remover de “{ $place }”
+library-linked = { $count ->
+    [one] { $count } item vinculado em { $place }.
+   *[other] { $count } itens vinculados em { $place }.
+}
+library-linked-already = Já está em { $place }.
+library-shared-alone = Compartilhado sozinho, { $project } não incluirá o que está vinculado de { $other }.
+library-links-follow = Os links em { $project } agora levam ao novo lugar.
+library-taken-out = { $count ->
+    [one] { $count } item removido de { $place }.
+   *[other] { $count } itens removidos de { $place }.
+}
+library-couldnt-take-out = { $count ->
+    [one] Não foi possível remover { $count } item de { $place }
+   *[other] Não foi possível remover { $count } itens de { $place }
+}
+library-couldnt-put-back = Não foi possível desfazer a remoção
+library-couldnt-link = { $count ->
+    [one] Não foi possível vincular { $count } item
+   *[other] Não foi possível vincular { $count } itens
+}
+library-couldnt-move = { $count ->
+    [one] Não foi possível mover { $count } item
+   *[other] Não foi possível mover { $count } itens
+}
+library-couldnt-relink = { $count ->
+    [one] Não foi possível atualizar { $count } link
+   *[other] Não foi possível atualizar { $count } links
+}
+library-couldnt-remove-links = { $count ->
+    [one] Não foi possível remover { $count } link
+   *[other] Não foi possível remover { $count } links
+}
+library-broken-links = Links quebrados: { $names }
+library-broken-links-about = Os itens foram movidos, renomeados ou apagados fora do app, ou estão em um projeto que não está neste computador.
+library-remove-links = Remover estes links
+library-also-out-of = Também removido de { $places }.
+library-stay-elsewhere = { $count ->
+    [one] { $count } item que também está em outra coleção continua lá.
+   *[other] { $count } itens que também estão em outra coleção continuam lá.
+}
+library-link-in = Um link. O item está em { $place }.
+library-link-in-top = Um link. O item em si não está em nenhuma coleção.
+library-link-outside = Um link para outro projeto: { $path }
+library-drop-move = Mover para “{ $place }”
+library-drop-link = Vincular em “{ $place }”
+library-copy-title = Fazer uma cópia?
+library-copy-about = Uma cópia é um item próprio, com seus arquivos, notas e anotações. Mudar um não muda o outro. Para ter o mesmo item em várias coleções, adicione um link.
+library-link-title = Adicionar um link?
+library-link-about = O mesmo item aparece nas duas coleções: o que você muda, anota ou escreve em uma aparece na outra. Apagar o link deixa o item onde está; apagar o item remove também os links dele.
+library-link-about-outside = O item continua em { $other }. Compartilhado sozinho, { $project } não o incluirá.
+library-add-link = Adicionar link
+library-dont-show-again = Não mostrar de novo
+library-explain-copies = Explicar cópias
+library-explain-copies-about = Antes de copiar itens, explica o que é uma cópia e pede confirmação.
+library-explain-links = Explicar links
+library-explain-links-about = Antes de adicionar um link a um item, explica o que é um link e pede confirmação.
 library-paste-into-itself = Uma coleção não pode ficar dentro de si mesma
 library-couldnt-paste-here = Não foi possível colar aqui
 library-couldnt-paste = { $count ->

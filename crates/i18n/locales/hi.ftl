@@ -3425,7 +3425,65 @@ library-pasted-copied = { $count ->
     [one] { $count } आइटम { $place } में कॉपी किया गया।
    *[other] { $count } आइटम { $place } में कॉपी किए गए।
 }
-library-paste-within = एक आइटम एक ही संग्रह में रहता है। उसे ले जाने के लिए काटें का उपयोग करें।
+library-paste-link = लिंक के रूप में पेस्ट करें
+library-add-link-to = यहाँ लिंक जोड़ें
+library-take-out = “{ $place }” से हटाएँ
+library-linked = { $count ->
+    [one] { $count } आइटम { $place } में लिंक किया गया।
+   *[other] { $count } आइटम { $place } में लिंक किए गए।
+}
+library-linked-already = { $place } में पहले से है।
+library-shared-alone = अकेले शेयर करने पर { $project } में { $other } से लिंक किए गए आइटम नहीं होंगे।
+library-links-follow = { $project } में उनके लिंक अब नई जगह पर ले जाते हैं।
+library-taken-out = { $count ->
+    [one] { $count } आइटम { $place } से हटाया गया।
+   *[other] { $count } आइटम { $place } से हटाए गए।
+}
+library-couldnt-take-out = { $count ->
+    [one] { $count } आइटम { $place } से नहीं हटाया जा सका
+   *[other] { $count } आइटम { $place } से नहीं हटाए जा सके
+}
+library-couldnt-put-back = हटाना पूर्ववत नहीं किया जा सका
+library-couldnt-link = { $count ->
+    [one] { $count } आइटम लिंक नहीं किया जा सका
+   *[other] { $count } आइटम लिंक नहीं किए जा सके
+}
+library-couldnt-move = { $count ->
+    [one] { $count } आइटम नहीं ले जाया जा सका
+   *[other] { $count } आइटम नहीं ले जाए जा सके
+}
+library-couldnt-relink = { $count ->
+    [one] { $count } लिंक अपडेट नहीं किया जा सका
+   *[other] { $count } लिंक अपडेट नहीं किए जा सके
+}
+library-couldnt-remove-links = { $count ->
+    [one] { $count } लिंक नहीं हटाया जा सका
+   *[other] { $count } लिंक नहीं हटाए जा सके
+}
+library-broken-links = टूटे लिंक: { $names }
+library-broken-links-about = आइटम ऐप के बाहर ले जाए गए, उनका नाम बदला गया या वे मिटाए गए, या वे ऐसे प्रोजेक्ट में हैं जो इस कंप्यूटर पर नहीं है।
+library-remove-links = ये लिंक हटाएँ
+library-also-out-of = { $places } से भी हटाया गया।
+library-stay-elsewhere = { $count ->
+    [one] { $count } आइटम किसी दूसरे संग्रह में भी है और वहीं रहेगा।
+   *[other] { $count } आइटम किसी दूसरे संग्रह में भी हैं और वहीं रहेंगे।
+}
+library-link-in = एक लिंक। आइटम { $place } में है।
+library-link-in-top = एक लिंक। आइटम ख़ुद किसी संग्रह में नहीं है।
+library-link-outside = किसी दूसरे प्रोजेक्ट का लिंक: { $path }
+library-drop-move = “{ $place }” में ले जाएँ
+library-drop-link = “{ $place }” में लिंक करें
+library-copy-title = कॉपी बनाएँ?
+library-copy-about = कॉपी एक अलग आइटम है, जिसकी अपनी फ़ाइलें, नोट और एनोटेशन होते हैं। एक को बदलने से दूसरा नहीं बदलता। एक ही आइटम कई संग्रहों में रखने के लिए लिंक जोड़ें।
+library-link-title = लिंक जोड़ें?
+library-link-about = वही आइटम दोनों संग्रहों में दिखता है: एक में किया गया बदलाव, एनोटेशन या नोट दूसरे में भी दिखता है। लिंक मिटाने पर आइटम अपनी जगह रहता है; आइटम मिटाने पर उसके लिंक भी हट जाते हैं।
+library-link-about-outside = आइटम { $other } में ही रहता है। अकेले शेयर करने पर { $project } में यह नहीं होगा।
+library-add-link = लिंक जोड़ें
+library-dont-show-again = फिर न दिखाएँ
+library-explain-copies = कॉपी के बारे में बताएँ
+library-explain-copies-about = आइटम कॉपी करने से पहले बताता है कि कॉपी क्या है और पुष्टि माँगता है।
+library-explain-links = लिंक के बारे में बताएँ
+library-explain-links-about = आइटम का लिंक जोड़ने से पहले बताता है कि लिंक क्या है और पुष्टि माँगता है।
 library-paste-into-itself = संग्रह अपने ही अंदर नहीं जा सकता
 library-couldnt-paste-here = यहाँ पेस्ट नहीं किया जा सका
 library-couldnt-paste = { $count ->

@@ -84,6 +84,9 @@ const KNOWN: &[(&str, Kind)] = &[
     ("library.recognize-pdfs", Kind::Switch),
     // `switch` or `stay`: after a drop on another project (src/library/first_run.rs).
     ("library.drop-other-project", Kind::Text),
+    // Whether a dialog says what a copy, or a link, is before one is made (library/links.rs).
+    ("library.explain-copies", Kind::Switch),
+    ("library.explain-links", Kind::Switch),
 ];
 
 #[derive(Clone, Copy, PartialEq)]

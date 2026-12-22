@@ -799,6 +799,8 @@ fn table() -> Vec<Command> {
         item("Edit", msg::CUT, same("mod+x"), crate::library::clip::cut).popup_only_().id_("library-cut").when(crate::library::clip::can_take),
         item("Edit", msg::COPY, same("mod+c"), crate::library::clip::copy).popup_only_().id_("library-copy").when(crate::library::clip::can_take),
         item("Edit", msg::PASTE, same("mod+v"), crate::library::clip::paste_command).popup_only_().id_("library-paste").when(crate::library::clip::can_paste),
+        // Nothing of the system's: in macOS's Edit menu too, while it can run.
+        plain("Edit", msg::LIBRARY_PASTE_LINK, crate::library::clip::paste_link_command).after_standard().id_("library-paste-link").when(crate::library::clip::can_paste_link),
         item("Edit", msg::COPY, same("mod+c"), |s, _| s.copy()).popup_only_().when(copies_pages),
         // A text box copied here (edit/text_box.rs), else an image on the page in view
         // (edit/picture.rs). ⌘V reads the clipboard on purpose, so an image kept here pastes even

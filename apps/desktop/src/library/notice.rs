@@ -21,6 +21,8 @@ pub enum Action {
     Show(Box<super::ingest::ShowIn>),
     /// What is left to do is in Settings.
     Settings,
+    /// Items taken out of a collection: put them back (Undo).
+    PutBack(Box<super::moves::PutBack>),
 }
 
 pub struct Notice {
@@ -50,8 +52,22 @@ fn act(s: &mut App, tx: &mut Tx) {
         Some(Action::AddAnyway(job)) => super::ingest::again(s, *job, tx),
         Some(Action::Show(show)) => super::ingest::show_in(s, *show),
         Some(Action::Settings) => crate::settings::open(s, tx),
+        Some(Action::PutBack(p)) => super::moves::run(s, super::moves::Todo::PutBack(*p)),
         None => {}
     }
+}
+
+/// Ctrl/Cmd+Z in the library, as the pill's Undo: true when there was one.
+pub(super) fn undo(s: &mut App, tx: &mut Tx) -> bool {
+    let has = can_undo(s);
+    if has {
+        act(s, tx);
+    }
+    has
+}
+
+pub(super) fn can_undo(s: &App) -> bool {
+    matches!(s.library.notice, Some(Notice { action: Some(Action::PutBack(_)), .. }))
 }
 
 pub fn pill(s: &App, k: &Kit) -> Option<El> {
@@ -60,6 +76,7 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
         Action::AddAnyway(_) => reader_i18n::t::library_add_anyway(),
         Action::Show(_) => reader_i18n::t::library_show_project(),
         Action::Settings => reader_i18n::t::settings(),
+        Action::PutBack(_) => reader_i18n::t::undo(),
     });
     let hover = |s: &mut App, over: bool, tx: &mut Tx| {
         if let Some(n) = &mut s.library.notice {

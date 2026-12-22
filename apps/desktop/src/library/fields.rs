@@ -57,10 +57,12 @@ pub fn commit_key(s: &mut App, tx: &mut Tx) {
         tx.focus(TABLE, false);
         return;
     }
-    let r = lanti_library::rename::plan(&d.lib, &old, &new).and_then(|p| p.apply().map(|_| p));
+    let r = lanti_library::rename::plan(&d.lib, &old, &new).and_then(|p| p.apply().map(|bad| (p, bad)));
     match r {
-        Ok(p) => {
+        Ok((p, bad)) => {
             s.library.key_edit = None;
+            // Links to it follow; those that couldn't are said.
+            s.library.back.unlinked(s.library.me, &bad);
             if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) {
                 remember::renamed(s, &root, &old, &new);
             }
@@ -75,6 +77,9 @@ pub fn commit_key(s: &mut App, tx: &mut Tx) {
                 st.table.reset_selection();
                 st.table.select(id.clone());
                 st.table.reveal(id, tx);
+            } else if let Some(root) = st.current.clone() {
+                // Linked elsewhere: the whole project is being read again, and it's selected then.
+                st.reveal_after = Some((root, p.to.clone()));
             }
             selected(s);
             tx.focus(TABLE, false);

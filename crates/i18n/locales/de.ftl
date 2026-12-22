@@ -3463,7 +3463,65 @@ library-pasted-copied = { $count ->
     [one] { $count } Eintrag nach { $place } kopiert.
    *[other] { $count } Einträge nach { $place } kopiert.
 }
-library-paste-within = Ein Eintrag liegt in genau einer Sammlung. Zum Bewegen „Ausschneiden“ verwenden.
+library-paste-link = Als Verknüpfung einsetzen
+library-add-link-to = Verknüpfung hinzufügen zu
+library-take-out = Aus „{ $place }“ entfernen
+library-linked = { $count ->
+    [one] { $count } Eintrag in { $place } verknüpft.
+   *[other] { $count } Einträge in { $place } verknüpft.
+}
+library-linked-already = Bereits in { $place }.
+library-shared-alone = Wird { $project } allein weitergegeben, fehlt, was aus { $other } verknüpft ist.
+library-links-follow = Verknüpfungen in { $project } führen jetzt zum neuen Ort.
+library-taken-out = { $count ->
+    [one] { $count } Eintrag aus { $place } entfernt.
+   *[other] { $count } Einträge aus { $place } entfernt.
+}
+library-couldnt-take-out = { $count ->
+    [one] { $count } Eintrag konnte nicht aus { $place } entfernt werden
+   *[other] { $count } Einträge konnten nicht aus { $place } entfernt werden
+}
+library-couldnt-put-back = Das Entfernen konnte nicht widerrufen werden
+library-couldnt-link = { $count ->
+    [one] { $count } Eintrag konnte nicht verknüpft werden
+   *[other] { $count } Einträge konnten nicht verknüpft werden
+}
+library-couldnt-move = { $count ->
+    [one] { $count } Eintrag konnte nicht bewegt werden
+   *[other] { $count } Einträge konnten nicht bewegt werden
+}
+library-couldnt-relink = { $count ->
+    [one] { $count } Verknüpfung konnte nicht aktualisiert werden
+   *[other] { $count } Verknüpfungen konnten nicht aktualisiert werden
+}
+library-couldnt-remove-links = { $count ->
+    [one] { $count } Verknüpfung konnte nicht entfernt werden
+   *[other] { $count } Verknüpfungen konnten nicht entfernt werden
+}
+library-broken-links = Defekte Verknüpfungen: { $names }
+library-broken-links-about = Die Einträge wurden außerhalb der App bewegt, umbenannt oder gelöscht oder liegen in einem Projekt, das nicht auf diesem Computer ist.
+library-remove-links = Diese Verknüpfungen entfernen
+library-also-out-of = Auch aus { $places } entfernt.
+library-stay-elsewhere = { $count ->
+    [one] { $count } Eintrag, der auch in einer anderen Sammlung ist, bleibt dort.
+   *[other] { $count } Einträge, die auch in einer anderen Sammlung sind, bleiben dort.
+}
+library-link-in = Eine Verknüpfung. Der Eintrag liegt in { $place }.
+library-link-in-top = Eine Verknüpfung. Der Eintrag selbst liegt in keiner Sammlung.
+library-link-outside = Verknüpfung mit einem anderen Projekt: { $path }
+library-drop-move = Nach „{ $place }“ bewegen
+library-drop-link = In „{ $place }“ verknüpfen
+library-copy-title = Eine Kopie erstellen?
+library-copy-about = Eine Kopie ist ein eigener Eintrag mit eigenen Dateien, Notizen und Anmerkungen. Änderungen am einen wirken sich nicht auf den anderen aus. Soll derselbe Eintrag in mehreren Sammlungen stehen, füge stattdessen eine Verknüpfung hinzu.
+library-link-title = Eine Verknüpfung hinzufügen?
+library-link-about = Derselbe Eintrag erscheint in beiden Sammlungen: Was du in der einen änderst, anmerkst oder notierst, zeigt auch die andere. Löschst du die Verknüpfung, bleibt der Eintrag, wo er ist; löschst du den Eintrag, verschwinden auch seine Verknüpfungen.
+library-link-about-outside = Der Eintrag bleibt in { $other }. Wird { $project } allein weitergegeben, ist er nicht dabei.
+library-add-link = Verknüpfung hinzufügen
+library-dont-show-again = Nicht mehr anzeigen
+library-explain-copies = Kopien erklären
+library-explain-copies-about = Vor dem Kopieren von Einträgen erklären, was eine Kopie ist, und nachfragen.
+library-explain-links = Verknüpfungen erklären
+library-explain-links-about = Vor dem Hinzufügen einer Verknüpfung erklären, was sie ist, und nachfragen.
 library-paste-into-itself = Eine Sammlung kann nicht in sich selbst liegen
 library-couldnt-paste-here = Einsetzen hier nicht möglich
 library-couldnt-paste = { $count ->

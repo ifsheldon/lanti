@@ -249,7 +249,7 @@ fn table_words(s: &App) -> String {
         if attaches(s, item) {
             return t::library_drop_attach(&item.key);
         }
-        return add_to(&project, &item.collection_path());
+        return add_to(&project, &ingest::beside(s, item));
     }
     let picked = match &st.pick {
         Pick::Collection(c) => c.as_str(),

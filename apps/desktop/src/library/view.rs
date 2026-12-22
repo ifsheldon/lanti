@@ -147,7 +147,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => table(s, k, dark, table_w),
     };
-    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(super::unread::strip(s, k)).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
+    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(super::unread::strip(s, k)).children(super::links::strip(s, k)).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
     // A right-click where there's no row or header: the list's own menu.
     middle = middle.child(list.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open_blank(s, p.into())));
     // The details pane once there are items to pick.
@@ -493,11 +493,17 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 let unread = r.attached == Attached::OnDisk
                     && item_at(s, i).and_then(|ix| super::remember::item_status(s, &d.lib.items[ix])) == Some(super::remember::Status::Unread);
                 let dot = row().size(6.0, 14.0).center().child(if unread { el().size(6.0, 6.0).radius(3.0).fill(muted).help(t::library_unread()) } else { el().size(6.0, 6.0) });
+                // Only a link here: the mark, saying where the item itself is.
+                let elsewhere = item_at(s, i).and_then(|ix| super::links::where_it_is(&s.library, &d.lib.items[ix]));
                 let mut label = if r.incomplete { t::library_label_with_state(&r.title, t::library_incomplete()) } else { r.title.clone() };
                 if unread {
                     label = t::library_label_with_state(&label, t::library_unread());
                 }
-                Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(row().gap(4.0).center_y().child(dot).child(mark)).child(words).children(todo)).label(label)
+                if let Some(w) = &elsewhere {
+                    label = t::library_label_with_state(&label, w);
+                }
+                let link = elsewhere.map(|w| super::links::mark(w, muted));
+                Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(row().gap(4.0).center_y().child(dot).child(mark)).children(link).child(words).children(todo)).label(label)
             }
             "tags" => {
                 let Some(ix) = item_at(s, i) else { return Cell::text("") };
@@ -533,7 +539,8 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
         let picked = s.library.table.is_selected(&id);
         let e = if target { e.fill(sel).raise() } else if picked { e.fill(sel) } else { e.hover(hover) };
         // Cut and waiting to be pasted: dimmed (`clip`).
-        let e = if super::clip::dims(s, &d.lib.items[ix].dir) { e.opacity(0.45) } else { e };
+        let e = if super::clip::dims(s, &d.lib.items[ix]) { e.opacity(0.45) } else { e };
+        let e = super::row_drag::source(e, &id);
         let (menu_id, named_id, drop_id) = (id.clone(), id.clone(), id);
         e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open(s, &menu_id, p.into()))
             .on_drop_files(move |s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
@@ -769,6 +776,10 @@ fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if s.library.ingest.leaving.is_some() {
         return quitting(s, k, layer);
+    }
+    layer.extend(super::row_drag::label(s, k));
+    if super::links::explain(s, k, layer) {
+        return;
     }
     super::import::layer(s, k, layer);
     let Some(q) = s.library.ingest.questions.front() else {
