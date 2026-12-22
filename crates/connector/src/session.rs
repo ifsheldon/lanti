@@ -56,7 +56,7 @@ pub struct Saved {
     pub takes: Takes,
     /// A second copy was asked for: the same PDF may be in the project twice.
     pub twice: bool,
-    /// Tags this session gave it.
+    /// Tags this session gives what it makes.
     pub tags: Vec<String>,
     pub possible: Vec<String>,
     pub error: Option<(String, String)>,
@@ -98,6 +98,7 @@ impl Saved {
 pub struct Session {
     /// Where the save went: fixed when it began.
     pub place: Option<Place>,
+    pub tags: Vec<String>,
     pub items: Vec<Saved>,
     /// What the first request was answered with: the same request again gets it again.
     pub answer: Option<(u16, Value)>,

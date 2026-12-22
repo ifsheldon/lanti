@@ -180,6 +180,30 @@ fn a_paper_that_is_there_already_changes_only_as_asked() {
     e.checks();
 }
 
+/// Our extension asks first and sends the answer with the save: it goes straight there, and what was
+/// asked meanwhile writes nothing.
+#[test]
+fn a_save_goes_where_the_person_said() {
+    let e = env("chosen", &[]);
+    let before = snapshot(&e.p);
+    let vision = e.target("vision");
+    assert_eq!(snapshot(&e.p), before);
+    // A place that isn't there any more: nothing is saved elsewhere instead.
+    let (status, v) = e.post("saveItems", &json!({ "sessionID": "s1", "items": [attention()], "target": "C1", "tags": [] }));
+    assert_eq!((status, v["error"].as_str()), (400, Some("COLLECTION_NOT_FOUND")), "{v}");
+    assert_eq!(snapshot(&e.p), before);
+    let (status, v) = e.post("saveItems", &json!({ "sessionID": "s2", "items": [attention()], "target": vision, "tags": ["to read", "中文"] }));
+    assert_eq!((status, &v["target"]), (201, &json!(vision)), "{v}");
+    assert!(e.read("refs/vision/vaswani2023attention/metadata.toml").contains("tags = [\"to read\", \"中文\"]"));
+    // A PDF on its own has them in its header, which is ASCII.
+    let pdf = bytes(&paper(e.p.parent().unwrap(), "p.pdf", &["Something nobody knows"]));
+    let meta = format!(r#"{{"id":"a1","url":"https://example.org/report.pdf","title":"report","target":"{vision}","tags":["\u4e2d\u6587"]}}"#);
+    let (status, v) = e.send(&format!("{}\r\nContent-Type: application/pdf\r\nX-Metadata: {meta}", e.head("saveStandaloneAttachment?sessionID=s3")), &pdf);
+    assert_eq!(status, 201, "{v}");
+    assert!(e.read("refs/vision/report/metadata.toml").contains("tags = [\"中文\"]"));
+    e.checks();
+}
+
 /// Several from a page of results: one there already, one that fails, one new; then the failed one
 /// again, alone.
 #[cfg(unix)]

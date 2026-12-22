@@ -31,9 +31,8 @@ type Answered = Result<Reply, Reply>;
 pub struct Service {
     host: Arc<dyn Host>,
     sessions: Sessions,
-    /// Places by the number the extension gets for them (their index here): it never sees or
-    /// sends a path.
-    places: Mutex<Vec<Place>>,
+    /// Places by the number the extension gets for them: it never sees or sends a path.
+    places: Mutex<HashMap<u64, Place>>,
     recent: Mutex<Vec<Place>>,
     /// One writer a project.
     writing: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
@@ -58,6 +57,27 @@ fn text<'a>(v: &'a Value, k: &str) -> Result<&'a str, Reply> {
 
 fn today() -> String {
     time::now_utc().chars().take(10).collect()
+}
+
+/// What the person chose in the popup before saving. The official extension asks nothing first, and
+/// sends neither.
+struct Chosen {
+    to: Option<String>,
+    tags: Vec<String>,
+}
+
+fn chosen(v: &Value) -> Chosen {
+    Chosen { to: v.get("target").and_then(Value::as_str).map(str::to_string), tags: tags(v) }
+}
+
+fn tags(v: &Value) -> Vec<String> {
+    let all: Vec<&str> = match v.get("tags") {
+        // Older extensions send one string.
+        Some(Value::String(s)) => s.split(',').collect(),
+        Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).collect(),
+        _ => Vec::new(),
+    };
+    all.into_iter().map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect::<BTreeSet<_>>().into_iter().collect()
 }
 
 /// The Zotero type an entry is shown as in the popup (its icon).
@@ -118,12 +138,13 @@ struct Meta {
     parent: String,
     title: String,
     url: String,
+    chosen: Chosen,
 }
 
 fn meta(h: &Head) -> Result<Meta, Reply> {
     let v: Value = h.header("x-metadata").and_then(|m| serde_json::from_str(m).ok()).ok_or_else(|| Reply::error(400, "METADATA_NOT_PROVIDED", "X-Metadata is missing or doesn't read"))?;
     let get = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
-    Ok(Meta { id: get("id"), parent: get("parentItemID"), title: rfc2047(&get("title")), url: get("url") })
+    Ok(Meta { id: get("id"), parent: get("parentItemID"), title: rfc2047(&get("title")), url: get("url"), chosen: chosen(&v) })
 }
 
 /// What a file sent under this address is called: the address's last part when it names a PDF,
@@ -194,12 +215,18 @@ impl Service {
 
     // Places.
 
-    fn number(&self, p: &Place) -> usize {
-        let mut all = lock(&self.places);
-        all.iter().position(|x| x == p).unwrap_or_else(|| {
-            all.push(p.clone());
-            all.len() - 1
-        }) + 1
+    /// The same whenever this runs: the popup stays open until the person has chosen, and
+    /// meanwhile the app can take over from the background or be started again. Numbers given in
+    /// turn would then name another collection. 48 bits, which JavaScript holds exactly.
+    fn number(&self, p: &Place) -> u64 {
+        let mut h = blake3::Hasher::new();
+        h.update(p.root.as_os_str().as_encoded_bytes());
+        for c in &p.collection {
+            h.update(b"\0").update(c.as_bytes());
+        }
+        let n = h.finalize().as_bytes().iter().take(6).fold(0, |n, b| n << 8 | u64::from(*b));
+        lock(&self.places).entry(n).or_insert_with(|| p.clone());
+        n
     }
 
     /// The extension's id for a place: `L` and a number for a project, `C` for a collection.
@@ -210,9 +237,19 @@ impl Service {
     /// The place an id stands for, when saves may go there now.
     fn place(&self, id: &str) -> Result<Place, Reply> {
         let unknown = || Reply::error(400, "COLLECTION_NOT_FOUND", "there is no such project or collection any more");
-        let n: usize = id.strip_prefix(['L', 'C']).and_then(|n| n.parse().ok()).ok_or_else(unknown)?;
-        let p = n.checked_sub(1).and_then(|n| lock(&self.places).get(n).cloned()).ok_or_else(unknown)?;
-        if self.host.projects().contains(&p.root) { Ok(p) } else { Err(unknown()) }
+        let n: u64 = id.strip_prefix(['L', 'C']).and_then(|n| n.parse().ok()).ok_or_else(unknown)?;
+        let named = || lock(&self.places).get(&n).cloned();
+        let p = named().or_else(|| {
+            // Named by the one that ran before this.
+            for root in self.host.projects() {
+                let Ok(p) = Project::open(&root, self.host.marker()) else { continue };
+                for collection in std::iter::once(Vec::new()).chain(scan::scan(&p).collections) {
+                    self.number(&Place { root: root.clone(), collection });
+                }
+            }
+            named()
+        });
+        p.filter(|p| self.host.projects().contains(&p.root)).ok_or_else(unknown)
     }
 
     fn used(&self, p: &Place) {
@@ -293,8 +330,13 @@ impl Service {
         self.host.event(&Event { what, root: root.to_path_buf(), key: key.to_string(), dir: dir.to_path_buf(), message });
     }
 
-    fn options(&self, collection: &[String], force: bool) -> AddOptions {
-        AddOptions { collection: collection.join("/"), force, dry_run: self.host.dry_run(), ..AddOptions::default() }
+    /// Where the person said, else where the app is.
+    fn wanted(&self, to: Option<&str>) -> Result<Place, Reply> {
+        to.map_or_else(|| self.target(), |id| self.place(id))
+    }
+
+    fn options(&self, collection: &[String], tags: &[String], force: bool) -> AddOptions {
+        AddOptions { collection: collection.join("/"), tags: tags.to_vec(), force, dry_run: self.host.dry_run(), ..AddOptions::default() }
     }
 
     /// `saved` as adding it went, and those who run this told.
@@ -351,15 +393,17 @@ impl Service {
 
     /// The session a first request makes: the place it goes to, fixed now. `Err` is the answer
     /// when there is nothing to do: the same request again, or the id used for another.
-    fn begin(&self, id: &str, request: &str, work: impl FnOnce(&mut Session, &Place) -> Answered) -> Answered {
-        let session = self.sessions.begin(id, request).ok_or_else(|| Reply::error(409, "SESSION_EXISTS", "this save's id is used for another"))?;
+    fn begin(&self, id: &str, request: &str, chosen: Chosen, work: impl FnOnce(&mut Session, &Place) -> Answered) -> Answered {
+        let Chosen { to, tags } = chosen;
+        let session = self.sessions.begin(id, &format!("{request} {to:?} {tags:?}")).ok_or_else(|| Reply::error(409, "SESSION_EXISTS", "this save's id is used for another"))?;
         let mut s = lock(&session);
         if let Some((status, v)) = &s.answer {
             return Ok(Reply::json(*status, v));
         }
         // Left by the same request, which failed while this one waited.
         s.items.clear();
-        let r = self.target().and_then(|p| {
+        s.tags = tags;
+        let r = self.wanted(to.as_deref()).and_then(|p| {
             s.place = Some(p.clone());
             work(&mut s, &p)
         });
@@ -380,7 +424,7 @@ impl Service {
             return Err(bad(&format!("a save is of 1 to {MAX_ITEMS} items")));
         }
         let made: Vec<_> = items.iter().map(|i| (i.get("id").and_then(Value::as_str).unwrap_or_default(), i.get("title").and_then(Value::as_str).unwrap_or_default(), web::entry(i, &today()))).collect();
-        self.begin(id, &lanti_library::lock::hash_bytes(v["items"].to_string().as_bytes()), |s, p| self.save_entries(s, p, made))
+        self.begin(id, &lanti_library::lock::hash_bytes(v["items"].to_string().as_bytes()), chosen(v), |s, p| self.save_entries(s, p, made))
     }
 
     fn save_page(&self, v: &Value) -> Answered {
@@ -389,7 +433,7 @@ impl Service {
             return Err(Reply::error(501, "unsupported", "a PDF is sent as a file"));
         }
         let title = v.get("title").and_then(Value::as_str).unwrap_or_default();
-        self.begin(id, &format!("page {url}"), |s, p| self.save_entries(s, p, vec![(url, title, web::page(title, url, &today()))]))
+        self.begin(id, &format!("page {url}"), chosen(v), |s, p| self.save_entries(s, p, vec![(url, title, web::page(title, url, &today()))]))
     }
 
     fn save_entries(&self, s: &mut Session, p: &Place, records: Vec<(&str, &str, lanti_library::Result<web::Record>)>) -> Answered {
@@ -398,10 +442,10 @@ impl Service {
         let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
         let mut lib = scan::scan(&project);
         for (id, title, record) in records {
-            let mut saved = new_saved(id, title, p);
+            let mut saved = new_saved(id, title, p, &s.tags);
             let r = match record {
                 Ok(e) => {
-                    let r = Ingest::new(&mut lib, self.host.services()).add_record(&e, &self.options(&p.collection, false));
+                    let r = Ingest::new(&mut lib, self.host.services()).add_record(&e, &self.options(&p.collection, &s.tags, false));
                     saved.record = Some(e);
                     r
                 }
@@ -511,7 +555,7 @@ impl Service {
         let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
         let mut lib = scan::scan(&project);
         let (dir, marked) = meant(&lib, i).map(|x| (x.dir.clone(), x.annotation_count > 0)).map_err(|e| of_error(&e))?;
-        let r = Ingest::new(&mut lib, self.host.services()).give(&i.key, got, place, &self.options(&[], i.twice));
+        let r = Ingest::new(&mut lib, self.host.services()).give(&i.key, got, place, &self.options(&[], &[], i.twice));
         let a = r.map_err(|e| {
             let r = match e {
                 AddError::Duplicate { key, .. } | AddError::OtherVersion { key, .. } => Reply::json(409, &json!({ "error": "duplicate", "message": format!("the library has this PDF already, in {key}"), "key": key })),
@@ -536,16 +580,18 @@ impl Service {
     fn save_pdf(&self, h: &Head, body: &mut Body) -> Answered {
         let m = meta(h)?;
         let id = h.query("sessionID").ok_or_else(|| Reply::error(400, "SESSION_ID_NOT_PROVIDED", "sessionID is missing"))?;
-        self.target()?;
+        // Known before the bytes are read.
+        self.wanted(m.chosen.to.as_deref())?;
         let (file, hash) = Self::receive(h, body)?;
-        self.begin(id, &format!("pdf {hash}"), |s, p| {
+        let (attachment, title, url, file_name) = (m.id.clone(), m.title.clone(), source(&m.url, &file), file_name(&m));
+        self.begin(id, &format!("pdf {hash}"), m.chosen, |s, p| {
             let project = self.open(&p.root)?;
-            let mut saved = new_saved(&m.id, &m.title, p);
-            let got = web::Received { url: source(&m.url, &file), path: file.to_path_buf(), file_name: file_name(&m) };
+            let mut saved = new_saved(&attachment, &title, p, &s.tags);
+            let got = web::Received { url, path: file.to_path_buf(), file_name };
             let held = self.writing(&[&p.root]);
             let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
             let mut lib = scan::scan(&project);
-            let r = Ingest::new(&mut lib, self.host.services()).add_received(&got, &self.options(&p.collection, false));
+            let r = Ingest::new(&mut lib, self.host.services()).add_received(&got, &self.options(&p.collection, &s.tags, false));
             saved.file = Some((file, got));
             self.went(&mut saved, &lib, r);
             if saved.takes != Takes::Undecided {
@@ -619,7 +665,7 @@ impl Service {
         let held = self.writing(&[&i.root]);
         let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
         let mut lib = scan::scan(&project);
-        let r = Ingest::new(&mut lib, self.host.services()).add_record(&record, &self.options(&i.collection, false));
+        let r = Ingest::new(&mut lib, self.host.services()).add_record(&record, &self.options(&i.collection, &i.tags, false));
         i.error = None;
         self.went(i, &lib, r);
         let v = self.report(&s);
@@ -631,7 +677,7 @@ impl Service {
     /// known once they are fetched.
     fn known(&self, v: &Value) -> Answered {
         let links = v.get("items").and_then(Value::as_array).filter(|a| a.len() <= MAX_ITEMS).ok_or_else(|| bad("items is missing or too long"))?;
-        let lib = scan::scan(&self.open(&self.target()?.root)?);
+        let lib = scan::scan(&self.open(&self.wanted(v.get("target").and_then(Value::as_str))?.root)?);
         let index = Index::new(&lib);
         let there: serde_json::Map<String, Value> = links
             .iter()
@@ -675,7 +721,7 @@ impl Service {
         let held = self.writing(&[&p.root]);
         let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
         let mut lib = scan::scan(&project);
-        let opts = self.options(&p.collection, true);
+        let opts = self.options(&p.collection, &i.tags, true);
         let r = {
             let mut ing = Ingest::new(&mut lib, self.host.services());
             match (&i.file, &i.record) {
@@ -700,13 +746,7 @@ impl Service {
     fn update(&self, v: &Value) -> Answered {
         let session = self.session(v.get("sessionID").and_then(Value::as_str))?;
         let to = self.place(text(v, "target")?)?;
-        let tags: Vec<String> = match v.get("tags") {
-            // Older extensions send one string.
-            Some(Value::String(s)) => s.split(',').map(str::to_string).collect(),
-            Some(Value::Array(a)) => a.iter().filter_map(|t| t.as_str().map(str::to_string)).collect(),
-            _ => Vec::new(),
-        };
-        let tags: Vec<String> = tags.into_iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect::<BTreeSet<_>>().into_iter().collect();
+        let tags = tags(v);
         let mut s = lock(&session);
         if !s.items.iter().any(Saved::made) {
             return Err(Reply::error(409, "duplicate", "nothing new was saved: what the library has already stays as it is"));
@@ -785,7 +825,7 @@ fn meant<'a>(lib: &'a Library, i: &Saved) -> Result<&'a Item, Error> {
     lib.get(&i.key).filter(|x| key::same(&x.key, &i.key) && x.added == i.added).ok_or_else(|| Error::new("no_such_item", format!("{} was renamed or removed meanwhile", i.key)))
 }
 
-fn new_saved(id: &str, title: &str, p: &Place) -> Saved {
+fn new_saved(id: &str, title: &str, p: &Place, tags: &[String]) -> Saved {
     Saved {
         id: id.to_string(),
         title: title.to_string(),
@@ -800,7 +840,7 @@ fn new_saved(id: &str, title: &str, p: &Place) -> Saved {
         versions: None,
         takes: Takes::Nothing,
         twice: false,
-        tags: Vec::new(),
+        tags: tags.to_vec(),
         possible: Vec::new(),
         error: None,
         sent: HashMap::new(),
