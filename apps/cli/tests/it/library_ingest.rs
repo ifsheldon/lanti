@@ -92,12 +92,12 @@ impl Env {
 }
 
 /// A one-page PDF with these lines of text (each test's own, so their hashes differ).
-fn paper(dir: &Path, name: &str, lines: &[&str]) -> PathBuf {
+pub fn paper(dir: &Path, name: &str, lines: &[&str]) -> PathBuf {
     stamped(dir, name, lines, None)
 }
 
 /// [`paper`], with arXiv's stamp set as arXiv sets it: 20 pt, turned to read up the left margin.
-fn stamped(dir: &Path, name: &str, lines: &[&str], stamp: Option<&str>) -> PathBuf {
+pub fn stamped(dir: &Path, name: &str, lines: &[&str], stamp: Option<&str>) -> PathBuf {
     let mut doc = Document::with_version("1.7");
     let pages = doc.new_object_id();
     let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica-Bold", "Encoding" => "WinAnsiEncoding" });

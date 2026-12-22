@@ -1,0 +1,238 @@
+//! `lib connector` end to end (spec 16): the real binary listening on a port of its own choosing,
+//! and the requests Zotero's browser extension sends (recorded from 5.0.219), without a browser
+//! or the network. What a page may not do is checked beside what the extension does.
+
+use super::library::{project, snapshot};
+use super::library_ingest::{paper, stamped};
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+
+struct Env {
+    p: PathBuf,
+    root: PathBuf,
+    port: u16,
+    service: Child,
+}
+
+impl Drop for Env {
+    fn drop(&mut self) {
+        self.service.kill().unwrap();
+        self.service.wait().unwrap();
+    }
+}
+
+fn env(name: &str, args: &[&str]) -> Env {
+    let (p, root) = project(&format!("connector-{name}"));
+    let fake = p.parent().unwrap().join("fake");
+    std::fs::create_dir_all(&fake).unwrap();
+    std::fs::create_dir_all(p.join("refs/vision")).unwrap();
+    let mut service = Command::new(crate::common::bin())
+        .args(["lib", "connector", "--port", "0", "--json"])
+        .args(args)
+        .current_dir(&p)
+        .env("RUNE_DIRS_ROOT", &root)
+        .env("LANTI_NET_FAKE", &fake)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut out = BufReader::new(service.stdout.take().unwrap());
+    let mut first = String::new();
+    out.read_line(&mut first).unwrap();
+    let v: Value = serde_json::from_str(&first).unwrap();
+    assert_eq!((v["schema"].as_str(), v["event"].as_str()), (Some("lanti.lib-connector/1"), Some("listening")), "{v}");
+    let port = v["address"].as_str().unwrap().trim_end_matches('/').rsplit(':').next().unwrap().parse().unwrap();
+    // Kept read, so the service's reports never fill the pipe.
+    std::thread::spawn(move || std::io::copy(&mut out, &mut std::io::sink()));
+    Env { p, root, port, service }
+}
+
+impl Env {
+    /// One request as written, and what came back: the status, and the body when it is JSON.
+    fn send(&self, head: &str, body: &[u8]) -> (u16, Value) {
+        let mut s = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        s.write_all(format!("{head}\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes()).unwrap();
+        s.write_all(body).unwrap();
+        let mut got = Vec::new();
+        s.read_to_end(&mut got).unwrap();
+        let text = String::from_utf8(got).unwrap();
+        let (head, body) = text.split_once("\r\n\r\n").unwrap();
+        assert!(!head.to_ascii_lowercase().contains("access-control-allow"), "{head}");
+        assert!(head.contains("X-Zotero-Version: "), "{head}");
+        (head.split(' ').nth(1).unwrap().parse().unwrap(), serde_json::from_str(body).unwrap_or_default())
+    }
+
+    fn head(&self, method: &str) -> String {
+        format!("POST /connector/{method} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-Zotero-Version: 5.0.219\r\nX-Zotero-Connector-API-Version: 3", self.port)
+    }
+
+    fn post(&self, method: &str, body: &Value) -> (u16, Value) {
+        self.send(&format!("{}\r\nContent-Type: application/json", self.head(method)), body.to_string().as_bytes())
+    }
+
+    fn save(&self, session: &str, item: &Value) -> Value {
+        let (status, v) = self.post("saveItems", &json!({ "sessionID": session, "uri": item["url"], "items": [item] }));
+        assert_eq!(status, 201, "{v}");
+        v["items"][0].clone()
+    }
+
+    fn pdf(&self, method: &str, session: &str, id: &str, url: &str, bytes: &[u8]) -> (u16, Value) {
+        let meta = json!({ "id": id, "url": url, "contentType": "application/pdf", "parentItemID": "item1", "title": "=?UTF-8?Q?Full_Text_=E2=80=93_PDF?=" });
+        self.send(&format!("{}\r\nContent-Type: application/pdf\r\nX-Metadata: {meta}", self.head(&format!("{method}?sessionID={session}"))), bytes)
+    }
+
+    fn read(&self, rel: &str) -> String {
+        std::fs::read_to_string(self.p.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
+    }
+
+    /// The id of a project or a collection, by its name.
+    fn target(&self, name: &str) -> String {
+        let (_, v) = self.post("getSelectedCollection", &json!({}));
+        v["targets"].as_array().unwrap().iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("no {name}: {v}"))["id"].as_str().unwrap().to_string()
+    }
+
+    fn checks(&self) {
+        let o = Command::new(crate::common::bin()).args(["lib", "check"]).current_dir(&self.p).env("RUNE_DIRS_ROOT", &self.root).output().unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stdout));
+    }
+}
+
+/// What the arXiv translator makes of 1706.03762's page (its abstract cut).
+fn attention() -> Value {
+    json!({
+        "id": "item1", "itemType": "preprint", "title": "Attention Is All You Need", "date": "2023-08-02",
+        "creators": [{ "firstName": "Ashish", "lastName": "Vaswani", "creatorType": "author" }, { "firstName": "Noam", "lastName": "Shazeer", "creatorType": "author" }],
+        "abstractNote": "The dominant sequence…", "publisher": "arXiv", "number": "arXiv:1706.03762", "archiveID": "arXiv:1706.03762", "DOI": "10.48550/arXiv.1706.03762",
+        "url": "http://arxiv.org/abs/1706.03762", "accessDate": "2026-12-22T01:00:00Z", "libraryCatalog": "arXiv.org", "extra": "arXiv:1706.03762 [cs.CL]\nversion: 7",
+        "tags": [{ "tag": "Computer Science - Computation and Language", "type": 1 }], "notes": [], "attachments": [], "seeAlso": [],
+    })
+}
+
+fn bytes(p: &Path) -> Vec<u8> {
+    std::fs::read(p).unwrap()
+}
+
+#[test]
+fn a_paper_its_pdf_a_collection_and_tags() {
+    let e = env("paper", &[]);
+    assert_eq!(e.post("ping", &json!({})).1["prefs"]["supportsAttachmentUpload"], json!(true));
+    let v = e.save("s1", &attention());
+    assert_eq!((v["status"].as_str(), v["key"].as_str()), (Some("created"), Some("vaswani2023attention")), "{v}");
+    assert_eq!(
+        e.read("refs/vaswani2023attention/ref.bib"),
+        "@misc{vaswani2023attention,\n  author = {Vaswani, Ashish and Shazeer, Noam},\n  title = {Attention {Is} {All} {You} {Need}},\n  year = {2023},\n  month = aug,\n  publisher = {arXiv},\n  doi = {10.48550/arXiv.1706.03762},\n  url = {http://arxiv.org/abs/1706.03762},\n  keywords = {Computer Science - Computation and Language},\n  note = {arXiv:1706.03762 [cs.CL]},\n  abstract = {The dominant sequence…},\n}\n"
+    );
+    // The popup's collection, while the PDF is still on its way.
+    let vision = e.target("vision");
+    assert_eq!(e.post("updateSession", &json!({ "sessionID": "s1", "target": vision, "tags": ["to read", "nlp"], "note": "" })).0, 200);
+    let dir = e.p.parent().unwrap().to_path_buf();
+    let pdf = bytes(&stamped(&dir, "a.pdf", &["Attention Is All You Need"], Some("arXiv:1706.03762v7 [cs.CL] 2 Aug 2023")));
+    // A sign-in page in the PDF's place is refused, and the PDF can still come.
+    let (status, v) = e.pdf("saveAttachment", "s1", "a1", "https://arxiv.org/pdf/1706.03762", b"<html>Sign in</html>");
+    assert_eq!((status, v["error"].as_str()), (400, Some("not_a_pdf")), "{v}");
+    for _ in 0..2 {
+        // Sent twice, it is the same PDF: the same answer.
+        let (status, v) = e.pdf("saveAttachment", "s1", "a1", "https://arxiv.org/pdf/1706.03762", &pdf);
+        assert_eq!((status, v["hasPDF"].as_bool()), (201, Some(true)), "{v}");
+    }
+    assert!(e.read("refs/vision/vaswani2023attention/lock.toml").contains("url = \"https://arxiv.org/pdf/1706.03762v7\""));
+    assert!(e.read("refs/vision/vaswani2023attention/metadata.toml").contains("tags = [\"nlp\", \"to read\"]"));
+    assert_eq!(bytes(&e.p.join("refs/vision/vaswani2023attention/vaswani2023attention.pdf")), pdf);
+    // A tag taken off again in the popup.
+    assert_eq!(e.post("updateSession", &json!({ "sessionID": "s1", "target": vision, "tags": ["nlp"], "note": "" })).0, 200);
+    assert!(e.read("refs/vision/vaswani2023attention/metadata.toml").contains("tags = [\"nlp\"]"));
+    e.checks();
+}
+
+#[test]
+fn a_paper_that_is_there_already_changes_only_as_asked() {
+    let e = env("again", &[]);
+    let dir = e.p.parent().unwrap().to_path_buf();
+    let v7 = bytes(&stamped(&dir, "v7.pdf", &["Attention Is All You Need"], Some("arXiv:1706.03762v7 [cs.CL] 2 Aug 2023")));
+    let other = bytes(&paper(&dir, "other.pdf", &["Attention Is All You Need", "the publisher's"]));
+    e.save("s1", &attention());
+    assert_eq!(e.pdf("saveAttachment", "s1", "a1", "https://arxiv.org/pdf/1706.03762v7", &v7).0, 201);
+    let before = snapshot(&e.p);
+
+    let v = e.save("s2", &attention());
+    assert_eq!((v["status"].as_str(), v["key"].as_str(), &v["choices"]), (Some("duplicate"), Some("vaswani2023attention"), &json!(["replace", "new", "cancel"])), "{v}");
+    // Unasked, neither its PDF, its place nor its tags change: Zotero's extension sends all three.
+    assert_eq!(e.pdf("saveAttachment", "s2", "a1", "https://arxiv.org/pdf/1706.03762v7", &other).0, 409);
+    assert_eq!(e.post("updateSession", &json!({ "sessionID": "s2", "target": e.target("vision"), "tags": ["x"] })).0, 409);
+    assert_eq!(snapshot(&e.p), before);
+
+    // Replaced: the PDF alone.
+    assert_eq!(e.post("choose", &json!({ "sessionID": "s2", "itemID": "item1", "choice": "replace" })).0, 200);
+    assert_eq!(snapshot(&e.p), before);
+    assert_eq!(e.pdf("saveAttachment", "s2", "a1", "https://example.org/paper.pdf?token=secret", &other).0, 201);
+    assert_eq!(bytes(&e.p.join("refs/vaswani2023attention/vaswani2023attention.pdf")), other);
+    // An address that carries a credential isn't written down.
+    assert!(!e.read("refs/vaswani2023attention/lock.toml").contains("example.org"));
+
+    // A second item of it, beside the first.
+    e.save("s3", &attention());
+    let (_, v) = e.post("choose", &json!({ "sessionID": "s3", "itemID": "item1", "choice": "new" }));
+    assert_eq!(v["items"][0]["key"], json!("vaswani2023attentiona"), "{v}");
+    assert_eq!(e.pdf("saveAttachment", "s3", "a1", "https://arxiv.org/pdf/1706.03762v7", &v7).0, 201);
+    e.checks();
+}
+
+#[test]
+fn a_pdf_on_its_own_and_a_plain_page() {
+    let e = env("alone", &[]);
+    let dir = e.p.parent().unwrap().to_path_buf();
+    let pdf = bytes(&paper(&dir, "p.pdf", &["Something nobody knows"]));
+    let (status, v) = e.pdf("saveStandaloneAttachment", "s1", "a1", "https://example.org/files/report.pdf", &pdf);
+    assert_eq!((status, v["items"][0]["key"].as_str()), (201, Some("report")), "{v}");
+    assert_eq!(e.post("getRecognizedItem", &json!({ "sessionID": "s1" })).0, 200);
+    // The same file again is there already.
+    let (_, v) = e.pdf("saveStandaloneAttachment", "s2", "a1", "https://example.org/files/report.pdf", &pdf);
+    assert_eq!(v["items"][0]["status"], json!("duplicate"), "{v}");
+
+    let (status, v) = e.post("saveSnapshot", &json!({ "sessionID": "s3", "url": "https://me:pw@example.org/blog/post?id=3#top", "referrer": "", "title": "A post" }));
+    assert_eq!(status, 201, "{v}");
+    let bib = e.read(&format!("refs/{}/ref.bib", v["items"][0]["key"].as_str().unwrap()));
+    assert!(bib.starts_with("@misc{") && bib.contains("url = {https://example.org/blog/post?id=3}") && bib.contains("urldate = {20"), "{bib}");
+    assert_eq!(e.post("saveSingleFile", &json!({ "sessionID": "s3" })).0, 501);
+    e.checks();
+}
+
+/// The service is reachable from every page a browser shows: none may read or write through it.
+#[test]
+fn a_web_page_is_let_do_nothing() {
+    let e = env("page", &[]);
+    let before = snapshot(&e.p);
+    let (port, body) = (e.port, json!({ "sessionID": "s1", "items": [attention()] }).to_string());
+    let api = "X-Zotero-Connector-API-Version: 3\r\nContent-Type: application/json";
+    for head in [
+        // What a form or a plain `fetch` can send.
+        format!("POST /connector/saveItems HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: text/plain"),
+        // The headers it would need the browser's leave for, and the question the browser asks.
+        format!("POST /connector/saveItems HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://example.org\r\n{api}"),
+        format!("OPTIONS /connector/saveItems HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://example.org"),
+        // A name made to point at this machine.
+        format!("POST /connector/saveItems HTTP/1.1\r\nHost: example.org:{port}\r\n{api}"),
+        format!("POST /connector/getSelectedCollection HTTP/1.1\r\nHost: 127.0.0.1.example.org:{port}\r\n{api}"),
+    ] {
+        assert_eq!(e.send(&head, body.as_bytes()).0, 403, "{head}");
+    }
+    // A target is one the service named, never a path.
+    e.save("s2", &attention());
+    assert_eq!(e.post("updateSession", &json!({ "sessionID": "s2", "target": "C../../..", "tags": [] })).0, 400);
+    std::fs::remove_dir_all(e.p.join("refs/vaswani2023attention")).unwrap();
+    assert_eq!(snapshot(&e.p), before);
+}
+
+#[test]
+fn a_dry_run_writes_nothing() {
+    let e = env("dry", &["--dry-run"]);
+    let before = snapshot(&e.p);
+    assert_eq!(e.save("s1", &attention())["key"], json!("vaswani2023attention"));
+    let pdf = bytes(&paper(e.p.parent().unwrap(), "p.pdf", &["Attention"]));
+    assert_eq!(e.pdf("saveAttachment", "s1", "a1", "https://arxiv.org/pdf/1706.03762", &pdf).0, 201);
+    assert_eq!(e.post("updateSession", &json!({ "sessionID": "s1", "target": e.target("vision"), "tags": ["x"] })).0, 200);
+    assert_eq!(snapshot(&e.p), before);
+}

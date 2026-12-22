@@ -1,0 +1,144 @@
+//! One press of the extension's button. The extension names it with an id of its own and sends
+//! everything that follows (the PDF, another collection, tags) under that id; the service keeps
+//! where it went and what became of each item. Only in memory, and only for a while: the id is
+//! how requests are tied together, not who sent them.
+
+use crate::Place;
+use lanti_library::ingest::web;
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::mem::DropGuard;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+/// How long an untouched session is kept: the popup is long gone, but a person can come back to
+/// the page and open it again.
+const KEPT: Duration = Duration::from_secs(60 * 60);
+
+/// A file of ours, removed when nothing holds it.
+pub type Held = DropGuard<PathBuf, fn(PathBuf)>;
+
+/// What a PDF sent for an item does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Takes {
+    /// Goes into the item this session made.
+    New,
+    /// Nothing yet: the project had it already, and the person hasn't said what to do.
+    Undecided,
+    /// Replaces the existing item's, or is its first.
+    Replace,
+    /// Goes beside the existing item's, as that arXiv version.
+    Version(u32),
+    /// Nothing: the person said no, or the PDF is in.
+    Nothing,
+}
+
+/// One item of a session.
+pub struct Saved {
+    /// The extension's id for it.
+    pub id: String,
+    pub title: String,
+    /// What it is made of, to make another of it; `None` for a PDF on its own.
+    pub record: Option<web::Record>,
+    /// The PDF on its own, kept while the person is asked.
+    pub file: Option<(Held, web::Received)>,
+    /// `created`, `duplicate`, `other_version` or `failed`.
+    pub status: &'static str,
+    pub root: PathBuf,
+    pub collection: Vec<String>,
+    pub key: String,
+    /// The item's `added`: with the key, that it is still the one meant.
+    pub added: Option<String>,
+    pub has_pdf: bool,
+    /// The versions there and here, for `other_version`.
+    pub versions: Option<(u32, u32)>,
+    pub takes: Takes,
+    /// A second copy was asked for: the same PDF may be in the project twice.
+    pub twice: bool,
+    /// Tags this session gave it.
+    pub tags: Vec<String>,
+    pub possible: Vec<String>,
+    pub error: Option<(String, String)>,
+    /// Attachments sent for it, by the extension's id: the content's hash and the answer.
+    pub sent: HashMap<String, (String, Value)>,
+    /// Its Zotero type, for the popup's icon.
+    pub kind: &'static str,
+}
+
+impl Saved {
+    /// This session made it (a second copy included).
+    pub fn made(&self) -> bool {
+        self.status == "created"
+    }
+
+    pub fn to_json(&self) -> Value {
+        let mut v = json!({ "id": self.id, "status": self.status, "title": self.title, "key": self.key, "hasPDF": self.has_pdf, "itemType": self.kind });
+        if let Some((have, new)) = self.versions {
+            v["versions"] = json!({ "have": have, "new": new });
+        }
+        if self.takes == Takes::Undecided {
+            let mut c = vec!["replace", "new", "cancel"];
+            if self.versions.is_some() {
+                c.insert(1, "version");
+            }
+            v["choices"] = json!(c);
+        }
+        if !self.possible.is_empty() {
+            v["possibleDuplicates"] = json!(self.possible);
+        }
+        if let Some((code, message)) = &self.error {
+            v["error"] = json!({ "code": code, "message": message });
+        }
+        v
+    }
+}
+
+#[derive(Default)]
+pub struct Session {
+    /// Where the save went: fixed when it began.
+    pub place: Option<Place>,
+    pub items: Vec<Saved>,
+    /// What the first request was answered with: the same request again gets it again.
+    pub answer: Option<(u16, Value)>,
+}
+
+struct Slot {
+    /// The first request's content.
+    request: String,
+    touched: Instant,
+    session: Arc<Mutex<Session>>,
+}
+
+#[derive(Default)]
+pub struct Sessions(Mutex<HashMap<String, Slot>>);
+
+pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Sessions {
+    /// The session `id`, made if it's new. `None` when it is there for another request.
+    pub fn begin(&self, id: &str, request: &str) -> Option<Arc<Mutex<Session>>> {
+        let mut all = lock(&self.0);
+        all.retain(|_, s| s.touched.elapsed() < KEPT || Arc::strong_count(&s.session) > 1);
+        let slot = all.entry(id.to_string()).or_insert_with(|| Slot { request: request.to_string(), touched: Instant::now(), session: Arc::default() });
+        let found = (slot.request == request).then(|| Arc::clone(&slot.session));
+        drop(all);
+        found
+    }
+
+    pub fn get(&self, id: &str) -> Option<Arc<Mutex<Session>>> {
+        let mut all = lock(&self.0);
+        let slot = all.get_mut(id)?;
+        slot.touched = Instant::now();
+        let found = Arc::clone(&slot.session);
+        drop(all);
+        Some(found)
+    }
+
+    /// Nothing came of it: the same id may try again.
+    pub fn forget(&self, id: &str) {
+        lock(&self.0).remove(id);
+    }
+}

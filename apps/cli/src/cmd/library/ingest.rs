@@ -182,7 +182,7 @@ pub struct LibAddDoc {
     results: Vec<AddResultDoc>,
 }
 
-fn rel(p: &Project, dir: &Path) -> String {
+pub(super) fn rel(p: &Project, dir: &Path) -> String {
     dir.trim_prefix(&p.root).to_string_lossy().replace('\\', "/")
 }
 

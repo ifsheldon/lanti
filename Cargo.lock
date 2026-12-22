@@ -1977,6 +1977,7 @@ dependencies = [
  "flate2",
  "glob",
  "jpeg-encoder",
+ "lanti-connector",
  "lanti-library",
  "lanti-library-pdf",
  "lanti-state",
@@ -2001,6 +2002,16 @@ dependencies = [
  "tracing",
  "zeroize",
  "zip",
+]
+
+[[package]]
+name = "lanti-connector"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "lanti-library",
+ "lanti-library-pdf",
+ "serde_json",
 ]
 
 [[package]]

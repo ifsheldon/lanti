@@ -43,6 +43,7 @@ similar = "2"
 # that reads PDFs.
 lanti-library = { path = "../../crates/library", features = ["net"] }
 lanti-library-pdf = { path = "../../crates/library-pdf" }
+lanti-connector = { path = "../../crates/connector" }
 lanti-state = { path = "../../crates/state" }
 
 [dev-dependencies]

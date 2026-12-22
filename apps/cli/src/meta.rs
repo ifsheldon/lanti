@@ -100,7 +100,7 @@ pub const META: &[CmdMeta] = &[
     m("print", "render", true, false, &["write"]),
     m("scan", "transform", true, true, &["scan-event", "scan-devices", "scan-status"]),
     CmdMeta { name: "redact", category: "transform", writes: true, streams: false, experimental: true, outputs: &["write"] },
-    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-relocate", "lib-copy", "lib-move"]),
+    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-relocate", "lib-copy", "lib-move", "lib-connector"]),
     m("skill", "library", true, false, &["lib-skill"]),
     m("plugin", "agent", true, false, &["plugin"]),
     m("commands", "agent", false, false, &["commands"]),
@@ -202,6 +202,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-fetch" => schema_for!(cmd::library_ingest::LibFetchDoc),
         "lib-complete" => schema_for!(cmd::library_ingest::LibCompleteDoc),
         "lib-copy" | "lib-move" => schema_for!(cmd::library::transfer::LibTransferDoc),
+        "lib-connector" => schema_for!(cmd::library::connector::LibConnectorDoc),
         "lib-annotate" => schema_for!(cmd::library_annotate::LibAnnotateDoc),
         "lib-annotations" => schema_for!(cmd::library_annotate::LibAnnotationsDoc),
         "lib-skill" => schema_for!(cmd::library::skill::LibSkillDoc),
@@ -214,7 +215,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
     "info", "standards", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
-    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-annotate", "lib-annotations", "lib-relocate", "lib-skill", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-project", "lib-file-registry", "batch", "commands", "error",
+    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-connector", "lib-annotate", "lib-annotations", "lib-relocate", "lib-skill", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-project", "lib-file-registry", "batch", "commands", "error",
 ];
 
 /// `reader.error/1`, on stderr.
@@ -349,7 +350,7 @@ pub fn commands_doc() -> CommandsDoc {
             ExitDoc { exit: 0, codes: vec![], meaning: "success (also when stdout's reader goes away, as with | head)" },
             ExitDoc { exit: 1, codes: vec!["no_match", "different", "validation_failed", "verification_failed", "problems_found", "duplicate", "other_version", "not_found", "unrecognized", "no_text", "no_url", "hash_mismatch"], meaning: "grep found nothing; diff and textdiff found differences; a form's validation rejected a value; signature verification failed or unsupported; lib check found errors; lib add, complete and fetch: the project has the paper already (or another arXiv version of it), no source knows it, it isn't recognised, lock.toml gives no URL, or the bytes aren't the ones lock.toml lists" },
             ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root", "certificate", "not_a_project", "project_exists", "inside_project", "no_such_item", "invalid_key", "key_exists", "no_global_project", "no_such_annotation", "not_incomplete", "library_attachment", "attachment_missing", "read_only", "not_in_annotation_file", "quote_not_found", "quote_ambiguous", "no_such_task"], meaning: "bad arguments or signing identity (and a library attachment, which is never written, nor its own annotations; what an annotation file has no place for; a quote that matches no place or several)" },
-            ExitDoc { exit: 3, codes: vec!["io", "locked"], meaning: "reading or writing a file failed; the app-state store was kept busy by another process past the wait" },
+            ExitDoc { exit: 3, codes: vec!["io", "locked", "port_in_use"], meaning: "reading or writing a file failed; lib connector's port is taken; the app-state store was kept busy by another process past the wait" },
             ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated", "unparseable", "invalid_project", "invalid_registry", "duplicate_key", "not_a_pdf", "unreadable", "corrupt", "newer_schema"], meaning: "not a PDF the engine can read, or one cut short before any of its pages; a library file that doesn't read, or a key two items hold; an app-state store that doesn't read or is a newer version's" },
             ExitDoc { exit: 5, codes: vec!["encrypted"], meaning: "PDF password missing or wrong, or signing an encrypted PDF" },
             ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "internal"], meaning: "the operation failed" },

@@ -60,6 +60,7 @@
 )]
 
 pub mod annotate;
+pub mod connector;
 pub mod edit;
 pub mod file_schema;
 pub mod ingest;
@@ -149,6 +150,8 @@ pub enum LibCommand {
     Copy(transfer::TransferArgs),
     /// Move items and collections into another collection of this project, or into another project (with copy's rules). The key stays unless it is taken in the other project.
     Move(transfer::TransferArgs),
+    /// Save papers from the browser: listen on this machine, for its own programs only, for what the browser extension sends, and add it to this project until stopped.
+    Connector(connector::ConnectorArgs),
     /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
     #[command(hide = true)]
     Diag(DiagArgs),
@@ -480,6 +483,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Relocate(x) => crate::cmd::library_annotate::relocate_cmd(x, g),
         LibCommand::Copy(x) => transfer::copy(x, at, g),
         LibCommand::Move(x) => transfer::mv(x, at, g),
+        LibCommand::Connector(x) => connector::run(x, at, g),
         LibCommand::Diag(x) => diag(x, at, g),
         LibCommand::State(x) => crate::cmd::state_diag::run(x, at, g),
     }

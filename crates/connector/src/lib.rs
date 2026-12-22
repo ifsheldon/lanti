@@ -1,0 +1,192 @@
+//! The service a browser extension saves papers through (`docs/plans/connector.md`): Zotero's
+//! Connector API v3 on 127.0.0.1, as far as the extension uses it for papers, over the
+//! reference library. The CLI (`lib connector`) and the app run the same one, each through its
+//! own [`Host`]: where saves go, which projects may be picked, and who is told.
+//!
+//! - [`http`]: one request a connection, and what is let in at all;
+//! - `session`: one press of the extension's button, and what became of its items;
+//! - `service`: the requests, answered.
+//!
+//! The extension's own names for things stay (`sessionID`, `saveItems`): Zotero's unmodified
+//! extension works against this too. What is ours is added beside them, in `items` and `lanti`.
+
+mod http;
+mod service;
+mod session;
+
+use lanti_library::ingest::Services;
+use service::Service;
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::thread::JoinHandle;
+use std::time::Duration;
+
+/// Where the service listens unless told otherwise: not Zotero's 23119, unassigned by IANA, and
+/// below every system's range for outgoing connections. The extension's default is the same.
+pub const PORT: u16 = 20353;
+
+/// The protocol's version, as the extension names it in every request.
+pub const API_VERSION: u32 = 3;
+
+/// The Zotero desktop whose answers these follow (`zotero-pins/zotero`).
+pub(crate) const ZOTERO_VERSION: &str = "11.0";
+
+/// The version of what is ours in the answers (`lanti`), for our own extension.
+pub(crate) const OURS: u32 = 1;
+
+/// Connections answered at once; the extension opens a few.
+const MAX_CONNECTIONS: usize = 16;
+
+/// A project, and a collection in it (empty: the top).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub root: PathBuf,
+    pub collection: Vec<String>,
+}
+
+/// What became of something.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum What {
+    Added,
+    /// A PDF was put into an item.
+    Attached,
+    /// A PDF took the place of an item's.
+    Replaced,
+    Moved,
+    Tagged,
+    /// The project has it already; nothing was changed.
+    Duplicate,
+    Failed,
+    /// Something went wrong beside a save that went through.
+    Warning,
+}
+
+impl What {
+    /// The plain word reports use.
+    pub fn code(self) -> &'static str {
+        match self {
+            What::Added => "added",
+            What::Attached => "attached",
+            What::Replaced => "replaced",
+            What::Moved => "moved",
+            What::Tagged => "tagged",
+            What::Duplicate => "duplicate",
+            What::Failed => "failed",
+            What::Warning => "warning",
+        }
+    }
+}
+
+/// Something the service did, for whoever runs it to show.
+#[derive(Clone, Debug)]
+pub struct Event {
+    pub what: What,
+    pub root: PathBuf,
+    /// Empty when there is no item.
+    pub key: String,
+    /// The item's folder; the project's when there is no item.
+    pub dir: PathBuf,
+    pub message: Option<String>,
+}
+
+/// Who runs the service. Called from its threads, one per request.
+pub trait Host: Send + Sync {
+    /// The project marker's file name.
+    fn marker(&self) -> &str;
+    /// Where the next save goes; `None` when there is no project yet.
+    fn target(&self) -> Option<Place>;
+    /// The projects a save may be moved to, the target's among them.
+    fn projects(&self) -> Vec<PathBuf>;
+    /// What ingest works through.
+    fn services(&self) -> Services<'_>;
+    /// Report what would be written, and write nothing.
+    fn dry_run(&self) -> bool {
+        false
+    }
+    /// A lookup gave this BibTeX for the item: kept for the update check (spec 7.3).
+    fn fetched(&self, root: &Path, key: &str, bibtex: &str);
+    /// An item went to another project.
+    fn carried(&self, from: &Path, old: &str, to: &Path, new: &str);
+    /// An item's PDF was replaced: its annotations are found again in the new one (spec 5).
+    fn relocate(&self, dir: &Path) -> Result<(), String>;
+    fn event(&self, e: &Event);
+}
+
+/// The service while it runs; dropping it stops it.
+pub struct Running {
+    port: u16,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Running {
+    /// Answer for as long as the process lives.
+    pub fn wait(mut self) {
+        if let Some(t) = self.thread.take() {
+            // It ends only when told to, and nothing is left to tell it.
+            t.join().unwrap_or_default();
+        }
+    }
+
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        // The thread waits in `accept`: a connection wakes it to see the flag. One that can't be
+        // made means it isn't listening any more.
+        drop(TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, self.port)), Duration::from_millis(200)));
+    }
+}
+
+/// Listen on 127.0.0.1 (`port` 0: any free one) and answer until the result is dropped. Fails
+/// when the port is taken, by another Lanti or another program.
+pub fn serve(port: u16, host: Arc<dyn Host>) -> std::io::Result<Running> {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
+    let port = listener.local_addr()?.port();
+    let stop = Arc::new(AtomicBool::new(false));
+    let stopping = Arc::clone(&stop);
+    let thread = std::thread::Builder::new().name("connector".into()).spawn(move || accept(&listener, &stopping, port, &Arc::new(Service::new(host))))?;
+    Ok(Running { port, stop, thread: Some(thread) })
+}
+
+fn accept(listener: &TcpListener, stop: &AtomicBool, port: u16, service: &Arc<Service>) {
+    let open = Arc::new(AtomicUsize::new(0));
+    loop {
+        let got = listener.accept();
+        if stop.load(Ordering::Acquire) {
+            return;
+        }
+        let Ok((s, _)) = got else {
+            // Out of file handles, say: wait for some to close rather than spin.
+            std::thread::sleep(Duration::from_millis(100));
+            continue;
+        };
+        if open.load(Ordering::Acquire) >= MAX_CONNECTIONS {
+            continue;
+        }
+        open.fetch_add(1, Ordering::AcqRel);
+        let (service, mine) = (Arc::clone(service), Arc::clone(&open));
+        let started = std::thread::Builder::new().name("connector-request".into()).spawn(move || {
+            let _count = std::mem::DropGuard::new(mine, |n| {
+                n.fetch_sub(1, Ordering::AcqRel);
+            });
+            // A peer that went away, or never spoke HTTP: there is no one to tell.
+            one(s, port, &service).unwrap_or_default();
+        });
+        if started.is_err() {
+            open.fetch_sub(1, Ordering::AcqRel);
+        }
+    }
+}
+
+fn one(s: TcpStream, port: u16, service: &Service) -> std::io::Result<()> {
+    let (head, mut body) = http::read(s)?;
+    let reply = http::refused(&head, port).unwrap_or_else(|| service.handle(&head, &mut body));
+    http::answer(body, &reply)
+}

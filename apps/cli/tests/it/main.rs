@@ -19,6 +19,7 @@ mod flow;
 mod js;
 mod library;
 mod library_annotate;
+mod library_connector;
 mod library_ingest;
 mod library_lookup;
 mod library_transfer;

@@ -9,6 +9,7 @@
 mod complete;
 pub mod dup;
 pub mod fetch;
+pub mod web;
 
 pub use complete::Completed;
 
