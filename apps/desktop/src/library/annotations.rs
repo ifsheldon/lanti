@@ -24,6 +24,7 @@ use lanti_library::annotate;
 use lanti_library::item::{ANNOTATION_FILE, ASSETS_DIR};
 use lanti_library::{Annotation, AnnotationFile, Json};
 use lanti_library_pdf::markup::{self as records, PageMap, space_of};
+use lanti_library_pdf::own;
 use lanti_library_pdf::quote::context;
 use reader_ops::edit::annots::Markup;
 use reader_ops::edit::{EditDoc, Op, OpResult};
@@ -45,6 +46,9 @@ pub struct Mode {
     /// This attachment's annotations as the file has them now (the file's order: by page, then
     /// top to bottom), and the file's text they were read from.
     pub list: Rc<[Annotation]>,
+    /// The PDF's own annotations that aren't shown, by the names the file has for them: they were
+    /// brought into it (`AnnotationFile::hidden`).
+    hidden: Rc<[String]>,
     text: Option<String>,
     /// Why the file can't be read (it doesn't parse, or is a newer version), or that the item's
     /// folder is gone: nothing is written to it then, and the list says so.
@@ -71,6 +75,17 @@ pub struct Mode {
     pub tools: bool,
     /// What its boxes are drawn around, for the list.
     pub areas: super::areas::Areas,
+}
+
+impl Mode {
+    /// What the file as read now says of the PDF's own annotations.
+    fn has(&mut self, f: &AnnotationFile) {
+        let hidden = f.hidden(&self.file);
+        if hidden.len() != self.hidden.len() || hidden.iter().zip(&*self.hidden).any(|(a, b)| a != b) {
+            self.hidden = hidden.into_iter().map(str::to_string).collect();
+            self.own = None;
+        }
+    }
 }
 
 /// One change this tab made to the file: the annotation as it was and as it became, and the
@@ -138,6 +153,7 @@ pub fn opened(s: &mut App, id: u64) {
         key,
         file,
         list: Rc::default(),
+        hidden: Rc::default(),
         text: None,
         error: None,
         gone: false,
@@ -175,6 +191,15 @@ fn tab_path(s: &App, i: usize) -> PathBuf {
     s.tabs[i].path.clone()
 }
 
+/// The annotation file of the item in `dir` was written by something else in this app.
+pub(super) fn written(s: &mut App, dir: &Path) {
+    for i in 0..s.tabs.len() {
+        if mode(s, i).is_some_and(|m| m.dir == dir) {
+            reload(s, i, false);
+        }
+    }
+}
+
 /// Writes to tab `i`'s annotation file are refused while it can't be read or its item is gone
 /// (spec 6): said in the reader's error, true when refused.
 fn refused(s: &mut App, i: usize) -> bool {
@@ -190,6 +215,7 @@ fn refused(s: &mut App, i: usize) -> bool {
 #[derive(Clone)]
 pub struct Drawn {
     list: Rc<[Annotation]>,
+    hidden: Rc<[String]>,
     text: Option<String>,
     error: Option<String>,
     gone: bool,
@@ -200,12 +226,12 @@ pub struct Drawn {
 
 pub fn drawn(s: &App, i: usize) -> Option<Drawn> {
     let m = mode(s, i)?;
-    Some(Drawn { list: Rc::clone(&m.list), text: m.text.clone(), error: m.error.clone(), gone: m.gone, refs: Rc::clone(&m.refs), pages: m.pages.clone(), drawn: m.drawn })
+    Some(Drawn { list: Rc::clone(&m.list), hidden: Rc::clone(&m.hidden), text: m.text.clone(), error: m.error.clone(), gone: m.gone, refs: Rc::clone(&m.refs), pages: m.pages.clone(), drawn: m.drawn })
 }
 
 pub fn take(s: &mut App, i: usize, drawn: Option<Drawn>) {
     let (Some(d), Some(m)) = (drawn, mode_mut(s, i)) else { return };
-    (m.list, m.text, m.error, m.gone, m.refs, m.pages, m.drawn) = (d.list, d.text, d.error, d.gone, d.refs, d.pages, d.drawn);
+    (m.list, m.hidden, m.text, m.error, m.gone, m.refs, m.pages, m.drawn) = (d.list, d.hidden, d.text, d.error, d.gone, d.refs, d.pages, d.drawn);
 }
 
 /// Tab `i`'s document is at `path` now: its item moved, or it was saved as a copy.
@@ -344,6 +370,7 @@ fn reload(s: &mut App, i: usize, force: bool) {
     match parsed {
         Ok(f) => {
             m.error = None;
+            m.has(&f);
             m.list = f.annotations.into_iter().filter(|a| a.file() == Some(m.file.as_str())).collect();
         }
         // Spec 6: nothing is drawn and nothing written until it reads again; the list says so.
@@ -366,18 +393,18 @@ fn draw(s: &mut App, i: usize) {
     }
     let t0 = rune::time::now();
     let Some(m) = mode(s, i) else { return };
-    if m.list.is_empty() && s.tabs[i].edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty()) {
+    if m.list.is_empty() && m.hidden.is_empty() && s.tabs[i].edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty()) {
         if let Some(m) = mode_mut(s, i) {
             (m.refs, m.drawn) = (Rc::default(), 0);
         }
         return;
     }
-    let file = m.file.clone();
+    let (file, hidden) = (m.file.clone(), Rc::clone(&m.hidden));
     // The list is lent out rather than cloned while the editor is borrowed: a clone of 500
     // records was 0.6 ms of the draw.
     let Some(m) = mode_mut(s, i) else { return };
     let (list, refs) = (std::mem::take(&mut m.list), std::mem::take(&mut m.refs));
-    let ops = crate::edit::editor_at(s, i).map(|ed| records::layer_ops(&ed.doc, &list, &file));
+    let ops = crate::edit::editor_at(s, i).map(|ed| records::layer_ops(&ed.doc, &list, &file, &hidden.iter().map(String::as_str).collect::<Vec<_>>()));
     let Some(m) = mode_mut(s, i) else { return };
     m.list = list;
     let Some(ops) = ops else {
@@ -659,6 +686,7 @@ fn refresh(s: &mut App, i: usize) {
     let Some(m) = mode_mut(s, i) else { return };
     let Ok(text) = std::fs::read_to_string(m.dir.join(ANNOTATION_FILE)) else { return };
     if let Ok(f) = AnnotationFile::parse(&text) {
+        m.has(&f);
         m.list = f.annotations.into_iter().filter(|a| a.file() == Some(m.file.as_str())).collect();
         m.error = None;
     }
@@ -733,10 +761,12 @@ pub fn own(s: &App, i: usize) -> Option<Arc<[Own]>> {
 /// Read the PDF's own annotations for the list (once: the attachment never changes).
 fn read_own(s: &mut App, i: usize) {
     let Some(base) = s.tabs.get(i).and_then(|t| t.edit.editor.as_ref().map(|e| e.base.clone()).or_else(|| t.doc.clone())) else { return };
+    let hidden = mode(s, i).map_or_default(|m| Rc::clone(&m.hidden));
+    let hidden = own::hidden_places(&base, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
     let mut out = Vec::new();
     for p in 0..base.page_count() {
         let list = base.annots(p);
-        let shown: Vec<_> = list.iter().filter(|a| a.reply_to.is_none() && !a.is_media() && !matches!(a.subtype.as_str(), "Link" | "Widget" | "Popup")).cloned().collect();
+        let shown: Vec<_> = list.iter().filter(|a| !hidden.contains(&(p, a.index)) && a.reply_to.is_none() && !a.is_media() && !matches!(a.subtype.as_str(), "Link" | "Widget" | "Popup")).cloned().collect();
         if shown.is_empty() {
             continue;
         }

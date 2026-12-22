@@ -23,6 +23,11 @@ use std::collections::BTreeMap;
 struct AnnotationFileFormat {
     /// The format's version.
     version: u64,
+    /// For each attachment, by file name, those of the PDF's own annotations that aren't shown,
+    /// by name (`/NM`) or object number (`12 0`): they were brought into this file
+    /// (`annotate import`), or were and have been deleted here.
+    #[serde(default)]
+    hidden: Option<std::collections::BTreeMap<String, Vec<String>>>,
     annotations: Vec<AnnotationFormat>,
 }
 
@@ -34,6 +39,9 @@ struct AnnotationFileFormat {
 struct AnnotationFormat {
     /// Short, unique in the file (the program makes four lowercase letters and digits).
     id: String,
+    /// What the program it was imported from calls it: how it is known again.
+    #[serde(default)]
+    name: Option<String>,
     /// The attachment it is on: a file name in the item folder (`vaswani2017attention.pdf`).
     file: String,
     /// 1-based.

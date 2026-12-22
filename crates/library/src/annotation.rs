@@ -27,7 +27,10 @@
 pub const FORMAT_VERSION: u64 = 1;
 
 /// The keys an annotation line starts with, in this order.
-pub const KNOWN: &[&str] = &["id", "file", "page", "kind", "color", "opacity", "width", "dash", "fill", "border", "size", "font", "align", "fit", "rect", "quads", "ink", "pressure", "line", "ends", "points", "quote", "before", "after", "comment", "by", "created", "modified", "unlocated"];
+pub const KNOWN: &[&str] = &["id", "name", "file", "page", "kind", "color", "opacity", "width", "dash", "fill", "border", "size", "font", "align", "fit", "rect", "quads", "ink", "pressure", "line", "ends", "points", "quote", "before", "after", "comment", "by", "created", "modified", "unlocated"];
+
+/// The file's key for the PDFs' own annotations that aren't shown ([`AnnotationFile::hide`]).
+const HIDDEN: &str = "hidden";
 
 /// JSON, objects keeping their order and numbers their text.
 #[derive(Clone, Debug, PartialEq)]
@@ -42,6 +45,11 @@ pub enum Json {
 }
 
 impl Json {
+    /// A value on its own.
+    pub fn parse(src: &str) -> Result<Json, String> {
+        P { s: src, b: src.as_bytes(), i: 0, depth: 0 }.value()
+    }
+
     pub fn num(n: impl std::fmt::Display) -> Json {
         Json::Num(n.to_string())
     }
@@ -635,9 +643,51 @@ impl AnnotationFile {
         Some(self.annotations.remove(i))
     }
 
-    /// Rename the attachment annotations point at (`lib rename`). How many changed.
+    /// Which of attachment `file`'s own annotations aren't shown, by the names
+    /// `lanti_library_pdf::own` gives them: each is in this file too, or was and has been deleted.
+    pub fn hidden(&self, file: &str) -> Vec<&str> {
+        let names = self.others.iter().find(|m| m.key == HIDDEN).and_then(|m| m.value.get(file)).and_then(Json::as_array);
+        names.unwrap_or_default().iter().filter_map(Json::as_str).collect()
+    }
+
+    /// Stop showing these of `file`'s own annotations: the marks they are were brought into this
+    /// file, and drawn from both there would be two of each, one of which can't be changed.
+    /// Deleting the mark here later doesn't bring the page's back.
+    pub fn hide(&mut self, file: &str, names: &[String]) {
+        let mut all: Vec<String> = self.hidden(file).into_iter().map(str::to_string).collect();
+        all.extend(names.iter().cloned());
+        all.sort();
+        all.dedup();
+        if all.is_empty() {
+            return;
+        }
+        let all = Json::Arr(all.into_iter().map(Json::Str).collect());
+        let at = self.others.iter().position(|m| m.key == HIDDEN).unwrap_or_else(|| {
+            self.others.push(Member { key: HIDDEN.to_string(), value: Json::Obj(Vec::new()), comments: Vec::new() });
+            self.others.len() - 1
+        });
+        let value = &mut self.others[at].value;
+        if !matches!(value, Json::Obj(_)) {
+            *value = Json::Obj(Vec::new());
+        }
+        if let Json::Obj(files) = value {
+            files.retain(|(k, _)| k != file);
+            files.push((file.to_string(), all));
+            files.sort_by(|a, b| a.0.cmp(&b.0));
+        }
+    }
+
+    /// Rename the attachment annotations point at (`lib rename`). How many lines changed.
     pub fn rename_file(&mut self, f: impl Fn(&str) -> Option<String>) -> usize {
         let mut n = 0;
+        if let Some(Json::Obj(files)) = self.others.iter_mut().find(|m| m.key == HIDDEN).map(|m| &mut m.value) {
+            for (k, _) in files.iter_mut() {
+                if let Some(new) = f(k) {
+                    *k = new;
+                    n += 1;
+                }
+            }
+        }
         for a in &mut self.annotations {
             if let Some(new) = a.file().and_then(&f) {
                 a.set("file", Json::Str(new));

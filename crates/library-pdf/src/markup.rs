@@ -379,15 +379,17 @@ fn name_of(id: &str, shape: &Shape) -> String {
     if matches!(shape, Shape::FreeText { .. }) { format!("{BOX}{id}") } else { id.to_string() }
 }
 
-const BOX: &str = "reader-";
+pub(crate) const BOX: &str = "reader-";
 
 /// The markup operation each drawable record of `file` is drawn as on `doc`, with its id: on
 /// every page of the edited document that shows its page of the attachment, located, of a kind
-/// the editor draws. The layer the app lays over a library attachment and `render @KEY` draws.
-pub fn layer_ops(doc: &EditDoc, list: &[Annotation], file: &str) -> Vec<(String, Op)> {
+/// the editor draws. Before them, with no id, the one that takes `hidden` (the file's
+/// `AnnotationFile::hidden`) off the pages. The layer the app lays over a library attachment and
+/// `render @KEY` draws.
+pub fn layer_ops(doc: &EditDoc, list: &[Annotation], file: &str, hidden: &[&str]) -> Vec<(String, Op)> {
     let map = PageMap::of(doc);
     let mut spaces: std::collections::HashMap<usize, Option<PageSpace>> = std::collections::HashMap::new();
-    let mut out = Vec::new();
+    let mut out: Vec<(String, Op)> = crate::own::hide_op(doc, hidden).map(|op| (String::new(), op)).into_iter().collect();
     for a in list.iter().filter(|a| a.file() == Some(file)) {
         let (Some(id), Some(page)) = (a.id(), a.page()) else { continue };
         if a.unlocated() || page == 0 {

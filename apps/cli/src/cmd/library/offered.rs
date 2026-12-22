@@ -149,7 +149,9 @@ mod tests {
         }
         assert!(NOT_OFFERED.len() < PARKED.len());
         for n in ONE_FILE {
-            let c = tree.find_subcommand(n).map(|c| if c.has_subcommands() { c.get_subcommands().collect() } else { vec![c] });
+            // `annotate export` and `import` are ours, with arguments of their own.
+            let theirs = |c: &&Command| !matches!(c.get_name(), "export" | "import");
+            let c = tree.find_subcommand(n).map(|c| if c.has_subcommands() { c.get_subcommands().filter(theirs).collect() } else { vec![c] });
             assert!(c.is_some_and(|cs| cs.iter().all(|c| c.get_arguments().any(|a| a.get_id() == FILES))), "one-file `{n}` has no `{FILES}` positional now");
         }
     }

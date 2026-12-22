@@ -61,6 +61,7 @@
 
 pub mod annotate;
 pub mod edit;
+pub mod exchange;
 pub mod file_schema;
 pub mod ingest;
 pub mod item_ref;
@@ -145,6 +146,8 @@ pub enum LibCommand {
     Complete(crate::cmd::library_ingest::CompleteArgs),
     /// Find an item's annotations again after its attachment changed: each that left its quote moves to where its quote and context match once, else is marked unlocated.
     Relocate(crate::cmd::library_annotate::RelocateArgs),
+    /// An item's PDF with its annotations drawn on it, as a new file to send (--pdf); --embed-xfdf puts the annotations in it as data too.
+    Export(exchange::LibExportArgs),
     /// Copy items and collections into another project, whole: bibliography, attachments, annotations, assets, OCR. A paper the target has already is refused; a key taken there gets a suffix. Not within one project (an item lives in one collection: move it).
     Copy(transfer::TransferArgs),
     /// Move items and collections into another collection of this project, or into another project (with copy's rules). The key stays unless it is taken in the other project.
@@ -296,7 +299,7 @@ pub(crate) fn exit_for(code: &str) -> u8 {
         "skill_exists" | "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" | "unrecognized" | "no_text" => 1,
         "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" | "not_incomplete" | "read_only" | "not_in_annotation_file" | "library_attachment" | "attachment_missing" | "quote_not_found" | "quote_ambiguous" | "page_out_of_range" | "no_such_task" | "no_such_collection" | "copy_within_project" | "into_itself" => 2,
         "io" | "locked" => 3,
-        "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" | "not_a_pdf" | "unreadable" | "invalid_pdf" | "truncated" | "corrupt" | "newer_schema" => 4,
+        "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" | "not_a_pdf" | "unreadable" | "invalid_pdf" | "truncated" | "corrupt" | "newer_schema" | "invalid_xfdf" => 4,
         "encrypted" => 5,
         "network" | "unavailable" | "rejected" | "too_large" => 8,
         _ => 6,
@@ -478,6 +481,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Fetch(x) => crate::cmd::library_ingest::fetch(x, at, g),
         LibCommand::Complete(x) => crate::cmd::library_ingest::complete(x, at, g),
         LibCommand::Relocate(x) => crate::cmd::library_annotate::relocate_cmd(x, g),
+        LibCommand::Export(x) => exchange::lib_export(x, g),
         LibCommand::Copy(x) => transfer::copy(x, at, g),
         LibCommand::Move(x) => transfer::mv(x, at, g),
         LibCommand::Diag(x) => diag(x, at, g),

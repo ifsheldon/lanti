@@ -402,25 +402,26 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
         return Ok(None);
     }
     let Some((dir, file)) = library_ref::attachment_of(std::path::Path::new(&input.name)) else { return Ok(None) };
-    let list = match annotate::read(&dir) {
-        Ok(f) => f.annotations,
+    let found = match annotate::read(&dir) {
+        Ok(f) => f,
         Err(e) => {
             let msg = unreadable_note(e);
             crate::out::note(&msg);
             return Ok(Some(Drawn { doc: None, per_page: Vec::new(), error: Some(msg) }));
         }
     };
-    if !list.iter().any(|a| a.file() == Some(file.as_str())) {
+    let hidden = found.hidden(&file);
+    if hidden.is_empty() && !found.annotations.iter().any(|a| a.file() == Some(file.as_str())) {
         return Ok(None);
     }
     let mut ed = crate::cmd::edit::open(input, password)?;
-    let ops = records::layer_ops(&ed, &list, &file);
-    let pages: Vec<usize> = ops.iter().map(|(_, op)| if let reader_ops::edit::Op::AddMarkup { page, .. } = op { *page } else { 0 }).collect();
+    let ops = records::layer_ops(&ed, &found.annotations, &file, &hidden);
+    let pages: Vec<Option<usize>> = ops.iter().map(|(_, op)| if let reader_ops::edit::Op::AddMarkup { page, .. } = op { Some(*page) } else { None }).collect();
     let results = ed.set_layer(ops.into_iter().map(|(_, op)| op).collect()).map_err(Fail::from)?;
     let mut per_page = vec![0; ed.page_count()];
     for (r, p) in results.iter().zip(pages) {
         if r.is_ok()
-            && let Some(n) = per_page.get_mut(p)
+            && let Some(n) = p.and_then(|p| per_page.get_mut(p))
         {
             *n += 1;
         }

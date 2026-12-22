@@ -206,7 +206,7 @@ pub fn locked<T>(item_dir: &Path, f: impl FnOnce(&mut AnnotationFile) -> Result<
     with_file(item_dir, true, f)
 }
 
-fn with_file<T>(item_dir: &Path, write: bool, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
+pub(crate) fn with_file<T>(item_dir: &Path, write: bool, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
     let _lock = lock_dir(item_dir);
     let existing = crate::item::read_annotations(item_dir)?;
     let before = existing.as_ref().map(AnnotationFile::to_string);
