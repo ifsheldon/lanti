@@ -86,7 +86,7 @@ pub fn group(s: &App, tools: Vec<&'static Command>) -> Vec<&'static Command> {
 pub fn button(s: &App, k: &Kit, labels: bool) -> Option<El> {
     let on = open(s);
     annotations::active(s).then(|| {
-        let k = if on { crate::chrome::on_kit(k.dark) } else { k };
+        let k = if on { crate::chrome::toolbar_on_kit(k.dark, s.large_icons) } else { k };
         let b = if labels {
             Button::new(t::library_edit()).variant(ButtonVariant::GhostMuted).control_size(ControlSize::Large).icon(&ic::EDIT).pressed(on).help(t::library_edit_pdf()).on_press(toggle).build(k)
         } else {
@@ -101,7 +101,7 @@ pub fn button_w(s: &App, k: &Kit, labels: bool) -> f32 {
     if !annotations::active(s) {
         return 0.0;
     }
-    17.0 + if labels { tools::button_w(k, t::library_edit(), true) } else { 28.0 }
+    17.0 + if labels { tools::button_w(k, t::library_edit(), true) } else { tools::icon_side(k) }
 }
 
 /// The row's tools in order: the person's list, or [`default_tools`].
@@ -183,6 +183,8 @@ pub fn row_el(s: &App, k: &Kit) -> Option<El> {
     if !shown(s) {
         return None;
     }
+    // The toolbar's own sizes: its tools are the same buttons in either row.
+    let k = crate::chrome::toolbar_kit(k.dark, s.large_icons);
     let c = &k.c;
     if customizing(s) {
         let lead = row().padding(2.0).radius(9.0).border(1.0, c.border_strong).child(tools::edit_row(s, k, true));

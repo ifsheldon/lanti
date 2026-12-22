@@ -62,6 +62,7 @@ const KNOWN: &[(&str, Kind)] = &[
     ("toolbar.tools", Kind::List),
     ("toolbar.edit-tools", Kind::List),
     ("toolbar.labels", Kind::Switch),
+    ("toolbar.large-icons", Kind::Switch),
     ("agents.opencode", Kind::Switch),
     // Off by default by the owner's decision: agents are opt-in (`agents::pref`).
     ("agents.local", Kind::Switch),
