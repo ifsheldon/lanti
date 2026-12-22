@@ -71,6 +71,9 @@ with tempfile.TemporaryDirectory(dir=target, prefix="deploy-") as tmp:
     for lang in ("", "zh/"):
         for page in ("", "docs/", "download/"):
             require(lang + page + "index.html")
+    for lang in ("", "zh/"):
+        for name in ("llms.txt", "llms-full.txt"):
+            require(lang + name)
     for name in ("vercel.json", "try/try.js", "try/boot.js", "try/app.js", "try/app.data"):
         require(name)
 

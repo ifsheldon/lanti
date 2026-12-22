@@ -1,0 +1,892 @@
+# Lanti
+
+> Lanti is a free, open source reference manager and PDF reader for macOS, Windows and Linux. Each paper is a subfolder in a folder of your own, made of plain files: the PDF, BibTeX, tags and annotations. Keep it in Git or any cloud drive. It comes with a `lanti` command that agents such as Codex and Claude use to find papers, read them and highlight passages.
+
+Lanti has no AI of its own and needs no account. In Chinese it is called 兰亭. The command is `lanti`.
+
+## Get started
+
+Lanti helps you collect, read and cite papers. This page takes you through installing it, adding a first paper, highlighting a sentence and citing the paper in your own writing.
+
+### Install
+
+Installers for the first version are on their way, for macOS (Apple silicon), Windows and Linux. They will be on the [download page](https://lanti.reify.ing/download/).
+
+To use Lanti today, build it yourself. Install Rust with [rustup](https://rustup.rs), then run:
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+cargo build --release
+target/release/lanti-desktop
+```
+
+The last line opens the app. The command-line program is `lanti` in the same folder. On Linux, install `libxkbcommon-dev` before you build.
+
+To have a look first, [try it in your browser](https://lanti.reify.ing/try/), with nothing to install. The trial has one paper in it, you can’t add your own, and your browser needs WebGPU.
+
+### The first time you open it
+
+Lanti asks a few things. You can press Return all the way through and change any of it later in Settings:
+
+1. **What to call you.** Your name goes on the annotations you add, to tell them from those an agent adds. You can leave it empty.
+2. **How it looks.** Language, light or dark, and a colour.
+3. **Where your library goes.** A `Lanti` folder in Documents, unless you choose another. If the folder you choose has a library in it already, Lanti uses that one.
+4. **How it fits into your computer.** Whether to open PDFs with Lanti, install the `lanti` command and the instructions for agents, and stay in the background.
+
+### Add your first paper
+
+Any of these works:
+
+- Drag a PDF into the window.
+- Copy a DOI, an arXiv ID or a paper’s address, and paste it in the library.
+- Click “Add…” in the toolbar and type it in.
+
+The title, authors, year and so on are looked up for you. A paper added from arXiv comes with its PDF.
+
+No paper at hand? An empty library offers “Try it with a sample paper”.
+
+### Read and highlight
+
+Double-click a paper to open it. Select a sentence and click “Highlight” in the toolbar. It’s saved right away, and the PDF itself doesn’t change.
+
+When you open the paper again, you’re back where you left off. The papers you’re reading are on the [reading shelf](https://lanti.reify.ing/docs/read/#shelf).
+
+### Cite
+
+Back in the library, select the paper and click “Copy BibTeX” or “Copy citation key” in the details on the right, then paste it where you’re writing. To get the whole project at once, choose “File › Export BibTeX…”. There’s more in [Citing](https://lanti.reify.ing/docs/cite/).
+
+### Where to go next
+
+- Coming from Zotero: [Moving from Zotero](https://lanti.reify.ing/docs/zotero/)
+- Saving papers with one click: [Saving from the browser](https://lanti.reify.ing/docs/browser/)
+- Getting help from Codex or Claude: [Working with agents](https://lanti.reify.ing/docs/agents/)
+- Using several computers: [Sync and backup](https://lanti.reify.ing/docs/sync/)
+
+## Moving from Zotero
+
+Lanti can copy your whole Zotero library: items, collections, tags, notes, files and the annotations on your PDFs. Nothing in Zotero changes, and you can keep using both.
+
+### Import
+
+1. In an empty library, click “Import from Zotero…”, or choose it in the File menu.
+2. Lanti finds your Zotero library by itself. If it doesn’t, choose the folder with `zotero.sqlite` in it.
+3. Choose what to import. Besides My Library you can pick group libraries, and each goes into a collection of its own name.
+4. Click “Import”.
+
+Zotero can stay open. Libraries from Zotero 5 and later work. If you stop halfway, import again and Lanti brings in the rest.
+
+It works from the command line too. Do a dry run first to see what would come over:
+
+```sh
+lanti lib import zotero --dry-run
+lanti lib import zotero
+```
+
+### What becomes what
+
+| In Zotero | In Lanti |
+|---|---|
+| Collections | Collections, which are folders. Empty ones come too |
+| An item in several collections | It goes in one of them, with a [link](https://lanti.reify.ing/docs/library/#links) in each of the others |
+| Items | BibTeX in `ref.bib` |
+| Citation keys | Keys from Zotero or Better BibTeX are kept where they can be. Others are made anew, and the result lists them |
+| Tags you added | Tags |
+| Automatic tags | The `keywords` field in BibTeX |
+| The paper’s PDF | `KEY.pdf` |
+| Other PDFs, EPUBs, documents | The item’s attachments |
+| Videos, recordings, pictures, web snapshots | The item’s `assets/` folder |
+| Linked files | Copied in |
+| Notes | Markdown files in `assets/` |
+| Highlights, underlines, notes, drawings and areas on PDFs | Lanti’s annotations, in the same place and colour |
+| The page you were on | You carry on from there |
+
+### What stays behind
+
+- Items in Zotero’s trash, and feeds.
+- Files that can’t be found. The item still comes over, and the result says what is missing.
+- Papers your library has already, by DOI or arXiv ID, and for books by ISBN. On the command line, `--force` brings them in anyway.
+
+### When you add more papers in Zotero
+
+Import again. What came over before is passed by, so your changes in Lanti are safe. Changes you make in Zotero to items already imported don’t come over.
+
+## Adding papers
+
+Drag it in, paste it, or click once in your browser. Lanti looks up the details for you.
+
+### Drag in PDFs
+
+Drag one or more PDFs over the window. Before you let go, it shows where they’ll end up:
+
+- Over the list of papers: in the current collection.
+- Over a collection on the left: in that collection.
+- Over another project on the left: in that project.
+- Over an item without a PDF: as its attachment.
+- Over “Open only” on the right: just opened, not added to the library.
+
+Lanti copies the PDF and leaves your original where it is.
+
+It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can [turn that off](https://lanti.reify.ing/docs/privacy/). If you drop many PDFs at once, they’re done one after another.
+
+### Paste an identifier or address
+
+Paste it in the library, or click “Add…” and type it in. Lanti understands:
+
+- DOIs, such as `10.1109/CVPR.2016.90`
+- arXiv IDs, such as `1706.03762`, or one version: `1706.03762v7`
+- ISBNs
+- Addresses of DOIs and arXiv papers
+- The address of a PDF
+
+An arXiv ID brings the PDF too. A DOI brings only the details: drag the PDF onto the item yourself.
+
+### Import reference files
+
+Drag in a file exported from other software or a database, or paste its contents. Lanti looks at what’s inside, so a wrong file extension doesn’t matter.
+
+- **Common formats:** BibTeX, RIS, CSL JSON, EndNote, PubMed (nbib), RefWorks, Web of Science
+- **Library catalogues:** MARC, MARCXML, MAB2, MODS, METS
+- **Others:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON from DataCite and OpenAlex, bookmarks exported from a browser
+
+Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8. Adding from a reference file doesn’t go online or download PDFs.
+
+### Start from an empty item
+
+Choose a kind under “File › New item”, such as journal article, book or PhD thesis, and fill in the details on the right. Tab takes you to the next field. Once there’s a title or an author, Lanti offers a proper citation key.
+
+### Items to be completed
+
+If a paper isn’t recognised, or you’re offline, the item is made all the same and marked “To be completed”. Select it, then:
+
+- click “Try again” to look it up once more, or
+- fill in the details yourself.
+
+The citation key doesn’t change by itself afterwards. Lanti asks whether you want the new one.
+
+### Papers you already have
+
+- **The same paper.** With the same file, DOI, arXiv ID or ISBN, it isn’t added again and you’re taken to the one you have. If you do want two, click “Add anyway”.
+- **Perhaps the same paper.** With the same title, first author and year, it’s added, and Lanti tells you which one it looks like.
+- **Another version of an arXiv paper.** Lanti asks whether to replace the PDF or keep both. When you replace it, your annotations move to where their text is now. Any whose text can’t be found are marked “Unlocated”.
+
+## Saving from the browser
+
+Open a paper’s page in Chrome or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.
+
+### Install the extension
+
+The extension isn’t in the stores yet. For now, build it from the [source](https://github.com/ifsheldon/lanti/tree/lanti/extension). You need Node.js, `jq`, `rsync` and `rsvg-convert`:
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+git submodule update --init zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+extension/build.sh
+```
+
+The result is in `target/extension/chrome` and `target/extension/firefox`.
+
+- **Chrome:** open `chrome://extensions`, turn on Developer mode, click “Load unpacked” and choose the `chrome` folder.
+- **Firefox:** open `about:debugging`, choose “This Firefox”, click “Load Temporary Add-on” and choose `manifest.json` in the `firefox` folder. You’ll need to load it again after restarting Firefox.
+
+### Save a paper
+
+1. On the paper’s page, click the extension’s button.
+2. Check the paper and the collection it goes to. Pick another collection or add tags if you like.
+3. Click “Save”, or press Return.
+
+Nothing is written until you save. Esc cancels.
+
+The paper goes to the project and collection you last used in Lanti. If Lanti isn’t open, the extension asks whether to open it.
+
+### Save several at once
+
+On a page of search results or a journal’s table of contents, the button lists the papers on it. Tick the ones you want. Those in your library already are marked.
+
+### Papers you already have
+
+The extension tells you and lets you choose: add or replace the PDF, take the newer version, keep both, save another copy, or leave everything as it is.
+
+### Ordinary web pages
+
+If a page has no paper on it that the extension can read, choose “Save as a web page” to keep its title, address and the date. Lanti doesn’t save snapshots of web pages.
+
+### Save without opening the window
+
+Turn on “Stay in the background” under “Settings › General”. You can then save from the browser after closing Lanti’s window. It starts when you log in, with an icon in the menu bar or system tray that you can quit it from.
+
+### Alongside Zotero’s extension
+
+Lanti’s extension is built on Zotero’s and knows the same sites. The two use different ports, so you can have both installed.
+
+## Organising your library
+
+The library has three parts: collections and tags on the left, the list of papers in the middle, and the details of the selected paper on the right.
+
+### Collections
+
+Collections are folders, and can be inside one another.
+
+- **Make one:** right-click on the left and choose “New collection”.
+- **Put papers in it:** drag them from the list onto the collection, or cut and paste them.
+- **Take papers out:** right-click a paper and choose “Remove from ‘…’”. It stays in the library, just not in this collection.
+
+A name can’t have `/ \ : * ? " < > |` in it, so that the folder works on every system.
+
+### One paper in several collections
+
+Use a link. Right-click the paper, choose “Add link to”, then a collection. Or hold Alt (Option on a Mac) as you drop the paper on a collection.
+
+A link is the same paper. Whichever collection you open it in, your highlights and changes are there in all of them.
+
+**A copy is different.** It’s another item with a citation key of its own, and from then on the two go separate ways.
+
+Pressing Delete on a link in a collection removes only the link. The paper stays.
+
+### Tags
+
+Add and remove tags in the details on the right. Click a tag on the left to see only the papers that have it.
+
+### Search
+
+Press ⌘F (Ctrl+F on Windows and Linux) and type: the list narrows as you go. It looks at titles, authors, editors, years, venues, publishers, tags and citation keys. With several words, all of them have to match. Case and accents don’t matter.
+
+You can find Chinese papers by pinyin. For 《深度学习综述》, all of these work:
+
+- whole syllables: `shendu xuexi`, `shenduxuexi`
+- initials: `sdxx`
+
+Search covers the details of papers, not their text. To look through the text of many PDFs, use [`lanti grep`](https://lanti.reify.ing/docs/cli/#pdf) on the command line.
+
+### Columns
+
+Right-click a column’s heading to:
+
+- choose which columns show, with the less common ones under “More columns”
+- fit the width to what’s in it
+- narrow a date column to a range, such as 2020 to 2023
+
+Click a heading to sort, and drag it to move the column.
+
+### Details
+
+Click any field to change it. It’s saved as soon as you’re done. Right-click a field’s name to choose which ones show.
+
+With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy their BibTeX or citation keys together, or mark them as read.
+
+### Several projects
+
+A project is a folder with its own papers and collections. You might keep your general reading in one, and what you use for an article in that article’s own folder.
+
+- **Add one:** choose “Add a project…” in the project menu at the top left, then any folder. If it’s a project already, Lanti uses it. If not, a `refs` folder and a project file are made in it, and your other files are left alone.
+- **Switch:** in the same menu.
+- **Move or copy papers:** cut or copy them, switch to the other project and paste. Their details, PDFs and annotations go along.
+
+A link can lead to a paper in another project too. If you then share this project on its own, that paper isn’t in it, and Lanti reminds you.
+
+### Delete
+
+Press Delete and the paper leaves the list. You have 6 seconds to undo. After that its whole folder goes to the Trash (the Recycle Bin on Windows), where you can still get it back.
+
+## Reading and annotating
+
+Double-click a paper to open it. What you add is saved right away, and the PDF itself never changes.
+
+### The reading shelf
+
+The shelf is the second tab. It holds the papers you’re reading, with the page you’re on, then new ones you haven’t opened. Each project has a row. Click a paper to go back to where you left off.
+
+A paper counts as being read once you open it. When you’ve finished, right-click it and choose “Mark as read”, and it leaves the shelf.
+
+### Annotate
+
+Select some text and click “Highlight” in the toolbar. Or pick the tool first, then mark the text.
+
+- **On text:** highlight, underline, squiggly underline, strike-through
+- **On the page:** note, drawing, rectangle, ellipse, line, arrow, text box
+
+Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. ⌘Z (Ctrl+Z) undoes.
+
+Notes in the sidebar lists every annotation by page, including those agents added. When more than one name is on them, you can show just one.
+
+Annotations are kept beside the paper in `annotation.jsonc`. Its format is described in [The project folder](https://lanti.reify.ing/docs/files/#annotations).
+
+### Annotations already in a PDF
+
+What others marked in a PDF shows as usual but can’t be changed. To work on it, press ⇧⌘P (Ctrl+Shift+P) for “All commands” and run “Copy the PDF’s own annotations into the library”.
+
+### Exchange annotations with other PDF software
+
+- **For people:** “File › Export › PDF with annotations…” makes a new PDF with your annotations drawn on its pages. Any reader shows them.
+- **For other software:** “File › Export › Annotations (XFDF)…”. XFDF is a standard format for annotations, and many PDF programs can import it.
+- **Bringing them in:** “File › Import annotations…”, then an XFDF file or a PDF. You can also drop an `.xfdf` file on a paper.
+
+Annotations you have already are passed by, never doubled, and your own changes are kept.
+
+### Split view and windows
+
+- Drag a tab to the left or right side of the page to see two papers side by side.
+- Drag a tab out of the window to give it a window of its own. A paper open in two windows shows the same annotations in both. On a Wayland desktop you can also right-click the tab and choose “Move to new window”.
+- Tabs can be at the top, bottom, left or right, and the toolbar above or below the page. Right-click an empty part of either to choose.
+- With many tabs open, press ⇧⌘A (Ctrl+Shift+O) to search them.
+
+### Page colours
+
+“View” in the toolbar changes the colours of paper and text: original, dark, black, snow, sepia, or your own. It’s only for reading. The file stays as it is, and printing and exporting use the original colours.
+
+“View › Reading mode” sets the text again in one column, which is good for narrow windows.
+
+### Scanned papers
+
+When you open a scan, Lanti recognises its text by itself, so that you can select, search and highlight it. This happens entirely on your computer. On Windows and Linux, a 31 MB model is downloaded the first time.
+
+### Edit PDFs
+
+Lanti is a full PDF editor as well: change text, add pictures, sign, fill in forms, redact, crop, add and remove pages.
+
+- **Papers in your library:** click “Edit” in the toolbar. Your changes are saved as a copy, in the paper’s `assets/` folder unless you choose another place. The original PDF doesn’t change.
+- **Other PDFs:** edit and save them directly.
+
+## Citing
+
+Every paper has a citation key, such as `vaswani2017attention`. You use it to point to the paper as you write, and BibTeX takes care of the bibliography.
+
+### Copy
+
+Select a paper and click “Copy citation key” or “Copy BibTeX” in its details. Both are in the right-click menu too. With several papers selected you get them all, the keys separated by commas, ready for `\cite{}`.
+
+### Export the whole project
+
+“File › Export BibTeX…” writes the whole project to one `.bib` file. It always has every paper, whichever collection you’re looking at.
+
+The command line does the same, so you can put it in the script that builds your article:
+
+```sh
+lanti lib bib -o references.bib
+```
+
+### In your writing
+
+**LaTeX**
+
+```tex
+The Transformer relies on attention alone~\cite{vaswani2017attention}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+```
+
+**Typst**
+
+```typ
+The Transformer relies on attention alone @vaswani2017attention.
+
+#bibliography("references.bib")
+```
+
+**Markdown (Pandoc, Quarto)**
+
+```md
+The Transformer relies on attention alone [@vaswani2017attention].
+```
+
+These tools decide how citations look. Lanti has no plugins for Word, LibreOffice or Google Docs, and doesn’t format bibliographies itself.
+
+### Citation keys
+
+A key is made when you add a paper: the first author’s surname, the year, and the first meaningful word of the title. Chinese names and titles use pinyin. If the key is taken, `a` or `b` is added.
+
+After that it never changes by itself, because you may have used it in your writing.
+
+To change it, click the citation key in the details, type a new one and press Return. The folder, the PDF’s name and the key in the BibTeX change together. Update your own manuscript yourself.
+
+A key can have letters, digits, `_`, `-` and `.`, and starts with a letter or digit.
+
+### Change the details
+
+Edit them in the details, or open `ref.bib` in the item’s folder with any editor. Lanti doesn’t overwrite your changes with what it finds online.
+
+Put words in a title that must keep their capitals in braces, as in `{BERT}`. That’s how BibTeX does it.
+
+## The project folder
+
+A project is an ordinary folder, and its files are the library itself. There’s no database hidden elsewhere. Edit them in an editor, process them with scripts or let an agent change them, and Lanti shows the result right away.
+
+### What it looks like
+
+```
+my-research/
+  lanti.toml                      marks the project, holds its settings
+  refs/                           the papers are in here
+    transformers/                 a collection
+      vaswani2017attention/       a paper, named by its citation key
+        vaswani2017attention.pdf
+        ref.bib                   its details
+        metadata.toml             tags and when it was added
+        lock.toml                 where the PDF came from, and its checksum
+        annotation.jsonc          annotations
+        assets/                   notes, slides, videos
+    course/week1/                 another collection
+      vaswani2017attention/
+        link.toml                 a link to the paper above
+```
+
+Your manuscript and code can be in the project folder too. Lanti only looks after `refs/`.
+
+### Each file
+
+| File | What’s in it | Can I edit it? |
+|---|---|---|
+| `KEY.pdf` | The paper | Better not: annotations would no longer be in the right place |
+| `ref.bib` | One BibTeX entry | Yes |
+| `metadata.toml` | Tags and when it was added | Yes |
+| `annotation.jsonc` | Annotations | Yes |
+| `assets/` | Anything else about the paper | Yes, put in what you like |
+| `lock.toml` | Each PDF’s download address and checksum | Written by Lanti |
+| `link.toml` | Points to an item in another collection | Written by Lanti |
+
+After editing, check that everything still reads:
+
+```sh
+lanti lib check
+```
+
+Change a citation key in the app or with `lanti lib rename`, not by renaming the folder: the key is written in several of the files.
+
+### Details
+
+```bibtex
+@misc{vaswani2017attention,
+  author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
+  title = {Attention {Is} {All} {You} {Need}},
+  year = {2017},
+  doi = {10.48550/arXiv.1706.03762},
+}
+```
+
+There’s one entry to a file, and its key is the folder’s name. Write accented and Chinese characters as they are.
+
+### Tags
+
+```toml
+tags = ["nlp", "read closely"]
+track = ["notes.md"]
+added = 2026-12-22T13:32:53Z
+```
+
+`track` is optional. Files in `assets/` listed there get a checksum in `lock.toml` as well.
+
+### Annotations
+
+Each annotation is on a line of its own, so Git shows which one was added or changed.
+
+```json
+{
+  "version": 1,
+  "annotations": [
+    {"id": "2tpc", "file": "vaswani2017attention.pdf", "page": 2, "kind": "highlight", "color": "#ffb702", "quads": [[209.84, 481.27, 363.91, 481.27, 209.84, 492.23, 363.91, 492.23]], "quote": "the Transformer, a model architecture", "comment": "core claim", "by": "Claude", "created": "2026-12-22T13:32:54Z"}
+  ]
+}
+```
+
+- `quote` is the marked text, `comment` the comment on it, and `by` who added it.
+- Positions, such as `quads`, are in the PDF’s own coordinates. To add an annotation, [`lanti annotate`](https://lanti.reify.ing/docs/agents/#annotate) is easier, since it works out the position for you.
+- You can write `//` comments. Those on a line of their own are kept.
+
+To see the full format of any of these files, run for example:
+
+```sh
+lanti schema annotation.jsonc
+```
+
+### What isn’t in the project
+
+The page you’re on, what you’ve read, and how windows and lists are laid out are kept on this computer only, outside the project:
+
+| System | Where |
+|---|---|
+| macOS | `~/Library/Application Support/reifying.lanti` |
+| Linux | `~/.local/state/reifying.lanti`, settings in `~/.config/reifying.lanti` |
+| Windows | `%LOCALAPPDATA%\reifying.lanti`, settings in `%APPDATA%\reifying.lanti` |
+
+If these are lost, your papers and annotations are still there.
+
+## Sync and backup
+
+Your library is a folder, so sync it the way you sync your other files. Lanti has no sync of its own, and no account.
+
+### With a cloud drive
+
+Put the project folder in iCloud Drive, OneDrive, Dropbox or any other. On your other computer, wait until the files are there, then choose “Add a project…” in the project menu and pick the folder.
+
+If you annotate the same paper on two computers at the same time, most cloud drives keep two versions of the file. Let the sync finish before you switch computers.
+
+### With Git
+
+Apart from the PDFs and files you add yourself, everything Lanti writes is text. With a line for each annotation and each BibTeX field, you can see at a glance what changed, and merges seldom conflict.
+
+PDFs of papers usually don’t belong in a public repository. Have Git ignore them when you make a project:
+
+```sh
+lanti lib init --gitignore
+```
+
+If you have a project already, add this line to `.gitignore`:
+
+```
+/refs/**/*.pdf
+```
+
+Whoever gets the repository can then run the command below. PDFs that came from the web are downloaded again from the same address and checked to be the same files:
+
+```sh
+lanti lib fetch
+```
+
+PDFs you dragged in yourself have no address, so send those another way.
+
+### Share with others
+
+Share the folder or the Git repository. Every annotation says who added it, using the name in “Settings › General”. Lanti has no other features for working together.
+
+### What doesn’t travel
+
+The page you’re on and what you’ve read are remembered on each computer separately.
+
+### Backup
+
+A backup of the project folder is all you need. Lanti is still young, so do keep one.
+
+## Working with agents
+
+Lanti comes with a `lanti` command that agents such as Codex and Claude Code use to find papers, read them and highlight passages. What they add shows up on the paper you have open right away, with their name on it.
+
+Lanti has no AI of its own and never sends your papers to a model. Whether an agent sends what it reads to its provider depends on the agent you use.
+
+### Set up
+
+Under “Settings › General”, “Command line and agents” installs two things:
+
+- **The `lanti` command.** On macOS you install and remove it here. On Linux and Windows it’s installed with the app.
+- **The skill for agents.** Instructions that tell an agent how to use Lanti. They go in `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex and others), and are updated with the app.
+
+Lanti also asks about them the first time you open it. To install the skill from the command line:
+
+```sh
+lanti skill install
+```
+
+If your agent doesn’t support skills, have it run `lanti --help`.
+
+### Try it
+
+Open your agent in the project folder and ask in plain words:
+
+- “Add 1706.03762 from arXiv to the transformers collection.”
+- “Which papers on reinforcement learning since 2020 do I have?”
+- “Read @vaswani2017attention, highlight where it talks about training cost and add a comment.”
+- “Check every citation in draft.tex. Does the paper really say that?”
+- “Sort the papers I haven’t read into collections by topic.”
+
+### Highlight a sentence
+
+```sh
+lanti annotate @vaswani2017attention --page 2 \
+  --quote "the Transformer, a model architecture" \
+  --comment "core claim" --by Claude
+```
+
+- After `@` comes the citation key.
+- `--quote` is text from the paper. Lanti finds where it is. If it isn’t there, or is there more than once, you get an error and nothing is written.
+- `--page` is optional. Without it, the whole paper is searched.
+- `--by` is the agent’s name, so that you can tell its annotations from yours.
+- `--kind` can also be `underline`, `squiggly`, `strikeout` or `note`, and `--color` changes the colour.
+
+List all annotations on a paper:
+
+```sh
+lanti annotations @vaswani2017attention
+```
+
+### Read and write the files
+
+There are no commands for changing tags or details or for writing notes. Agents edit the files in the [project folder](https://lanti.reify.ing/docs/files/) directly, then run `lanti lib check` to make sure all is well.
+
+### What agents can’t break
+
+- `lanti` commands never change a paper’s PDF. Edits go to a copy.
+- Most commands that change files take `--dry-run`, which only says what would happen.
+- With the project in Git, you can see everything an agent changed, and go back.
+
+## Command line
+
+Nearly everything the app does with your library, the `lanti` command can do without opening a window. To install it, see [Working with agents](https://lanti.reify.ing/docs/agents/#setup).
+
+Every command explains itself, as in `lanti lib add --help`. `lanti --help` lists them all.
+
+### Make a project
+
+```sh
+cd my-research
+lanti lib init --gitignore
+```
+
+Commands you run in this folder, or anywhere below it, now use this project, much as with Git. From elsewhere, name it with `--project FOLDER`. `--global` means your main library.
+
+### Your library
+
+| Command | What it does |
+|---|---|
+| `lanti lib add WHAT…` | Add papers: PDFs, DOIs, arXiv IDs, ISBNs, addresses, reference files |
+| `lanti lib list` | List papers, by collection, tag, author, year or date if you like |
+| `lanti lib search WORDS…` | Search titles, authors, years, venues, tags and citation keys |
+| `lanti lib show KEY` | Everything about one paper |
+| `lanti lib shelf` | The reading shelf: what you’re reading and what’s new |
+| `lanti lib bib` | The whole project’s BibTeX |
+| `lanti lib fetch` | Download PDFs that aren’t on this computer, and check them |
+| `lanti lib complete KEY` | Look up an item to be completed once more |
+| `lanti lib rename OLD NEW` | Change a citation key |
+| `lanti lib move KEY… --collection PATH` | Move to another collection or project |
+| `lanti lib copy KEY… --collection PATH` | Make a separate copy |
+| `lanti lib link KEY… --collection PATH` | Add a link in another collection |
+| `lanti lib unlink KEY… --collection PATH` | Take out of a collection without deleting |
+| `lanti lib relocate KEY` | Find annotations again after the PDF changed |
+| `lanti lib export KEY --pdf -o FILE` | Export the PDF with its annotations |
+| `lanti lib import zotero` | Import from Zotero |
+| `lanti lib connector` | Receive papers from the browser extension without the app |
+| `lanti lib check` | Check the project for problems |
+
+With `lib search`, give several words without quotes: `lanti lib search attention vaswani`.
+
+Some examples:
+
+```sh
+lanti lib add arXiv:1706.03762v7 --collection transformers --tag nlp
+lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
+lanti lib list --collection transformers --year 2017- --unread
+lanti lib bib -o references.bib
+```
+
+### Inside a paper
+
+Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s path works too.
+
+| Command | What it does |
+|---|---|
+| `lanti text @KEY --pages 3-5` | Get the text |
+| `lanti search @KEY "words"` | Search in one paper |
+| `lanti grep "words" "refs/**/*.pdf"` | Search the text of many PDFs |
+| `lanti outline @KEY` | The table of contents |
+| `lanti render @KEY --pages 1 -o page.png` | Turn a page into a picture |
+| `lanti annotate @KEY --quote "text"` | [Highlight a sentence](https://lanti.reify.ing/docs/agents/#annotate) |
+| `lanti annotations @KEY` | List annotations |
+| `lanti annotate export @KEY -o FILE.xfdf` | Export annotations |
+| `lanti annotate import FILE --to @KEY` | Import annotations |
+| `lanti ocr @KEY` | Recognise the text in a scan |
+
+There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See `lanti --help`. They never change a PDF in your library: use `-o` to write another file.
+
+### In scripts
+
+- `--json` gives you JSON. Errors then come as JSON on standard error, with a code and a hint.
+- `lanti schema NAME` describes a command’s output, and `lanti commands --json` lists every command and option.
+- `lanti batch` reads many tasks from standard input and runs them at the same time.
+- Commands never stop to ask a question.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | It worked |
+| 1 | It ran, and the answer is no: a duplicate, nothing found, problems in the project |
+| 2 | Wrong options, or no such project or item |
+| 3 | A file couldn’t be read or written |
+| 4 | A file is damaged or makes no sense |
+| 5 | A password is needed |
+| 6 | Another failure |
+| 7 | A scanner problem |
+| 8 | The network or an online service failed |
+
+## Keyboard shortcuts
+
+These are the common ones. All of them are under “Settings › Keyboard shortcuts”, where you can also change them.
+
+Press ⇧⌘P (Ctrl+Shift+P) for “All commands” and type a name to find anything.
+
+### Library
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Search | ⌘F | Ctrl+F | Ctrl+F |
+| Add what you copied: an identifier, address or reference | ⌘V | Ctrl+V | Ctrl+V |
+| Cut, copy the selected papers | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
+| Select all | ⌘A | Ctrl+A | Ctrl+A |
+| Move to Trash | ⌫ | Delete | Delete |
+| Undo a deletion, within 6 seconds | ⌘Z | Ctrl+Z | Ctrl+Z |
+
+### Reading
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Find | ⌘F | Ctrl+F | Ctrl+F |
+| Next, previous match | ⌘G, ⇧⌘G | F3, Shift+F3 | Ctrl+G, Ctrl+Shift+G |
+| Go to page | ⌥⌘G | Ctrl+Shift+N | Ctrl+L |
+| Back, after following a link | ⌘[ | Alt+← | Alt+← |
+| Zoom in, out | ⌘+, ⌘- | Ctrl++, Ctrl+- | Ctrl++, Ctrl+- |
+| Fit width | ⌘0 | Ctrl+2 | Ctrl+0 |
+| Reading mode | ⌥⌘R | Ctrl+H | Ctrl+H |
+| Show or hide the sidebar | ⌥⌘1 | F4 | F9 |
+
+### Annotating
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Highlight | ⌃⌘H | Ctrl+Shift+H | Ctrl+Shift+H |
+| Underline | ⌃⌘U | Ctrl+Shift+U | Ctrl+Shift+L |
+| Note | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
+| Draw | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
+| Text box | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Undo | ⌘Z | Ctrl+Z | Ctrl+Z |
+| Redo | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
+
+### Windows and tabs
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Open a PDF | ⌘O | Ctrl+O | Ctrl+O |
+| New tab | ⌘T | Ctrl+T | Ctrl+T |
+| New window | ⌘N | Ctrl+N | Ctrl+N |
+| Close tab | ⌘W | Ctrl+W | Ctrl+W |
+| Next tab | ⌃Tab | Ctrl+Tab | Ctrl+Tab |
+| Documents 1 to 8 | ⌘1 to ⌘8 | Alt+1 to Alt+8 | Ctrl+1 to Ctrl+8 |
+| Search tabs | ⇧⌘A | Ctrl+Shift+O | Ctrl+Shift+O |
+| Split view | ⌥⌘N | Alt+Shift+N | Alt+Shift+N |
+| Settings | ⌘, | Ctrl+, | Ctrl+, |
+
+## Privacy and network
+
+Your papers, annotations and notes stay on your own computer. There’s no account, and Lanti collects no usage data.
+
+### When Lanti goes online
+
+| When | What is sent | To |
+|---|---|---|
+| You drag in a PDF that Lanti can’t identify by itself | Its file name, its built-in details, and the text and layout of its first 5 pages | Zotero’s recognition service |
+| You add a paper by DOI, arXiv ID or ISBN, or a PDF was identified | That identifier | doi.org, arXiv or library catalogues |
+| You add a paper from arXiv or from an address | A request for the PDF | The site that has it |
+| Once a day, to look for a new version | The version you have | GitHub |
+| You first recognise text in a scan (Windows and Linux) | A request for the recognition model, nothing of your file | Darkline’s server |
+
+PDFs from arXiv have their number printed on the first page. That number is enough, so nothing of their contents is sent. Recognising text in scans happens entirely on your computer.
+
+### Turn it off
+
+There are four switches under “Settings › General”, in “Network”:
+
+- **Recognise dropped PDFs automatically.** When it’s off, papers that can’t be identified on your computer are marked “To be completed”, for you to fill in.
+- **Look up bibliographic data.** When it’s off, a paper added by its identifier has just that.
+- **Download papers’ PDFs.** When it’s off, you drag in the PDFs yourself. If you paste a PDF’s address, it’s still downloaded.
+- **Check for updates automatically.** When it’s off, only when you choose “Check for updates”.
+
+A version you built yourself doesn’t look for updates and doesn’t have the last one.
+
+### The command line
+
+These switches don’t apply to `lanti` commands that you or an agent run. The ones that go online are mainly `lib add`, `lib complete` and `lib fetch`.
+
+### The browser extension
+
+When you click its button, the extension reads the page and hands the result to Lanti on the same computer. It visits doi.org, arXiv or library catalogues to look up the paper. It saves nothing to Zotero’s servers.
+
+Only programs on your computer can reach the port Lanti listens on. Web pages can’t use it.
+
+### Agents
+
+Lanti calls no AI models. If you have an agent read a paper, whether its contents go to the agent’s provider depends on that agent.
+
+### This website
+
+It has no analytics and loads no fonts or scripts from elsewhere. The online trial downloads a sample paper from arXiv.
+
+## Benchmarks
+
+Lanti starts 10 times as fast as Zotero, searches nearly twice as fast, and uses a quarter of the memory with ten papers open.
+
+### Results
+
+| | Lanti | Zotero 11.0 |
+|---|---:|---:|
+| Start, 500 references | 86 ms | 876 ms |
+| Start, 5000 references | 159 ms | 1052 ms |
+| Search, 500 references | 41 ms | 79 ms |
+| Search, 5000 references | 42 ms | 106 ms |
+| Memory, library only, 500 references | 172 MB | 382 MB |
+| Memory, library only, 5000 references | 187 MB | 430 MB |
+| Memory, with ten PDFs open | 372 MB | 1536 MB |
+
+Measured on 22 December 2026. Each number is a median: of ten runs for startup and search, of five for memory.
+
+### How we measured
+
+A development version of Lanti and Zotero 11.0 ran on the same Linux computer with an NVIDIA graphics card, in windows of 1920×1080, with the same references and PDFs, both drawing with the graphics card.
+
+- **Start:** from opening the app to the first reference on screen.
+- **Search:** the search itself, to the results on screen. Zotero first waits half a second after you stop typing. We pressed Return, which makes it search at once, so that wait isn’t counted.
+- **Memory:** everything the app uses, not counting memory on the graphics card.
+
+### Keep in mind
+
+- Both apps had been opened before. The first start after turning the computer on takes longer, and we didn’t measure it.
+- This is one computer. We haven’t measured on macOS or Windows.
+- Your numbers will differ with your computer and your library.
+
+The scripts and the full method are public, [in docs/perf in the source](https://github.com/ifsheldon/lanti/tree/lanti/docs/perf) (in Chinese).
+
+## Questions
+
+### Is there an installer?
+
+The first version is on its way and will be on the [download page](https://lanti.reify.ing/download/). Until then you can [build it yourself](https://lanti.reify.ing/docs/#install).
+
+### Does it cost anything?
+
+No. Lanti is open source under AGPL-3.0, and every feature is free.
+
+### A paper wasn’t recognised. What now?
+
+It’s marked “To be completed”. The quickest way is to find the paper’s DOI or arXiv ID and paste it in, drag the PDF onto the new item, then delete the unrecognised one. You can also fill in the details yourself.
+
+### What does “Unlocated” mean on an annotation?
+
+After a PDF is replaced, Lanti looks for the marked text again. If the text is gone, or is there more than once, it doesn’t guess and marks the annotation “Unlocated”. It’s no longer drawn on the page, but it’s still in the sidebar’s list.
+
+### Why does it say the attachment isn’t on this computer?
+
+The details and annotations came over and the PDF didn’t, usually because PDFs aren’t in Git. Those from the web come back with `lanti lib fetch`. Copy those you dragged in yourself from the other computer.
+
+### Can I move or rename things in the file manager?
+
+You can move a paper’s folder into another collection, but links to it will break. Don’t change a citation key by renaming the folder. The safest way is to do both in the app, or with `lanti lib move` and `lanti lib rename`.
+
+### Can I search the text of my papers?
+
+The library’s search box covers only their details. With a paper open, you can search inside it. To search many papers, run `lanti grep "words" "refs/**/*.pdf"` in the project folder.
+
+### Can I cite in Word?
+
+There’s no plugin for Word, LibreOffice or Google Docs. You can export BibTeX for tools that read it. [Citing](https://lanti.reify.ing/docs/cite/#write) shows how it works in LaTeX, Typst and Markdown.
+
+### Is there a phone app?
+
+No. Since the library is an ordinary folder, you can open the PDFs in your cloud drive with another app on your phone. You won’t see your annotations there unless you [export a PDF with them](https://lanti.reify.ing/docs/read/#exchange).
+
+### Can I use it alongside Zotero?
+
+Yes. Importing from Zotero changes nothing in it, and the two apps and their browser extensions don’t get in each other’s way. They don’t sync with each other, though.
+
+### What if I want to leave?
+
+There’s nothing to get out: your papers and their details are already PDFs and BibTeX in your own folder. For another reference manager, export one `.bib`.
+
+### Where do I report a problem?
+
+[On GitHub](https://github.com/ifsheldon/lanti/issues).

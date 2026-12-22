@@ -1,0 +1,60 @@
+# Adding papers
+
+Drag it in, paste it, or click once in your browser. Lanti looks up the details for you.
+
+## Drag in PDFs {#pdf}
+
+Drag one or more PDFs over the window. Before you let go, it shows where they’ll end up:
+
+- Over the list of papers: in the current collection.
+- Over a collection on the left: in that collection.
+- Over another project on the left: in that project.
+- Over an item without a PDF: as its attachment.
+- Over “Open only” on the right: just opened, not added to the library.
+
+![Dragging a PDF: the window shows where it will be added](/pics/en-drag-light.webp)
+
+Lanti copies the PDF and leaves your original where it is.
+
+It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can [turn that off](/docs/privacy/). If you drop many PDFs at once, they’re done one after another.
+
+## Paste an identifier or address {#identifiers}
+
+Paste it in the library, or click “Add…” and type it in. Lanti understands:
+
+- DOIs, such as `10.1109/CVPR.2016.90`
+- arXiv IDs, such as `1706.03762`, or one version: `1706.03762v7`
+- ISBNs
+- Addresses of DOIs and arXiv papers
+- The address of a PDF
+
+An arXiv ID brings the PDF too. A DOI brings only the details: drag the PDF onto the item yourself.
+
+## Import reference files {#files}
+
+Drag in a file exported from other software or a database, or paste its contents. Lanti looks at what’s inside, so a wrong file extension doesn’t matter.
+
+- **Common formats:** BibTeX, RIS, CSL JSON, EndNote, PubMed (nbib), RefWorks, Web of Science
+- **Library catalogues:** MARC, MARCXML, MAB2, MODS, METS
+- **Others:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON from DataCite and OpenAlex, bookmarks exported from a browser
+
+Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8. Adding from a reference file doesn’t go online or download PDFs.
+
+## Start from an empty item {#blank}
+
+Choose a kind under “File › New item”, such as journal article, book or PhD thesis, and fill in the details on the right. Tab takes you to the next field. Once there’s a title or an author, Lanti offers a proper citation key.
+
+## Items to be completed {#incomplete}
+
+If a paper isn’t recognised, or you’re offline, the item is made all the same and marked “To be completed”. Select it, then:
+
+- click “Try again” to look it up once more, or
+- fill in the details yourself.
+
+The citation key doesn’t change by itself afterwards. Lanti asks whether you want the new one.
+
+## Papers you already have {#duplicates}
+
+- **The same paper.** With the same file, DOI, arXiv ID or ISBN, it isn’t added again and you’re taken to the one you have. If you do want two, click “Add anyway”.
+- **Perhaps the same paper.** With the same title, first author and year, it’s added, and Lanti tells you which one it looks like.
+- **Another version of an arXiv paper.** Lanti asks whether to replace the PDF or keep both. When you replace it, your annotations move to where their text is now. Any whose text can’t be found are marked “Unlocated”.

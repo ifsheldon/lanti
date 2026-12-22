@@ -1,0 +1,60 @@
+# Citing
+
+Every paper has a citation key, such as `vaswani2017attention`. You use it to point to the paper as you write, and BibTeX takes care of the bibliography.
+
+## Copy {#copy}
+
+Select a paper and click “Copy citation key” or “Copy BibTeX” in its details. Both are in the right-click menu too. With several papers selected you get them all, the keys separated by commas, ready for `\cite{}`.
+
+## Export the whole project {#export}
+
+“File › Export BibTeX…” writes the whole project to one `.bib` file. It always has every paper, whichever collection you’re looking at.
+
+The command line does the same, so you can put it in the script that builds your article:
+
+```sh
+lanti lib bib -o references.bib
+```
+
+## In your writing {#write}
+
+**LaTeX**
+
+```tex
+The Transformer relies on attention alone~\cite{vaswani2017attention}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+```
+
+**Typst**
+
+```typ
+The Transformer relies on attention alone @vaswani2017attention.
+
+#bibliography("references.bib")
+```
+
+**Markdown (Pandoc, Quarto)**
+
+```md
+The Transformer relies on attention alone [@vaswani2017attention].
+```
+
+These tools decide how citations look. Lanti has no plugins for Word, LibreOffice or Google Docs, and doesn’t format bibliographies itself.
+
+## Citation keys {#keys}
+
+A key is made when you add a paper: the first author’s surname, the year, and the first meaningful word of the title. Chinese names and titles use pinyin. If the key is taken, `a` or `b` is added.
+
+After that it never changes by itself, because you may have used it in your writing.
+
+To change it, click the citation key in the details, type a new one and press Return. The folder, the PDF’s name and the key in the BibTeX change together. Update your own manuscript yourself.
+
+A key can have letters, digits, `_`, `-` and `.`, and starts with a letter or digit.
+
+## Change the details {#edit}
+
+Edit them in the details, or open `ref.bib` in the item’s folder with any editor. Lanti doesn’t overwrite your changes with what it finds online.
+
+Put words in a title that must keep their capitals in braces, as in `{BERT}`. That’s how BibTeX does it.

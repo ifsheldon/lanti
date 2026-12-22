@@ -1,0 +1,37 @@
+# Lanti
+
+> Lanti is a free, open source reference manager and PDF reader for macOS, Windows and Linux. Each paper is a subfolder in a folder of your own, made of plain files: the PDF, BibTeX, tags and annotations. Keep it in Git or any cloud drive. It comes with a `lanti` command that agents such as Codex and Claude use to find papers, read them and highlight passages.
+
+Lanti has no AI of its own and needs no account. In Chinese it is called 兰亭. The command is `lanti`.
+
+All the documentation in one file: [llms-full.txt](https://lanti.reify.ing/llms-full.txt). In Chinese: [llms.txt](https://lanti.reify.ing/zh/llms.txt).
+
+## Getting started
+
+- [Get started](https://lanti.reify.ing/docs/start.md): install Lanti, add your first paper, highlight a sentence and cite it
+- [Moving from Zotero](https://lanti.reify.ing/docs/zotero.md): bring over items, collections, tags, notes, files and annotations, and what each becomes
+
+## Using Lanti
+
+- [Adding papers](https://lanti.reify.ing/docs/add.md): from PDFs, DOIs, arXiv IDs, ISBNs and reference files, and what happens with unrecognised papers and duplicates
+- [Saving from the browser](https://lanti.reify.ing/docs/browser.md): the Chrome and Firefox extension that puts the paper you are looking at in your library
+- [Organising your library](https://lanti.reify.ing/docs/library.md): collections, tags, search, columns, several projects, and how a link differs from a copy
+- [Reading and annotating](https://lanti.reify.ing/docs/read.md): the reading shelf, highlights and notes, split view and windows, page colours, exchanging annotations with other PDF software
+- [Citing](https://lanti.reify.ing/docs/cite.md): citation keys, BibTeX, and citing in LaTeX, Typst and Markdown
+
+## Files and sync
+
+- [The project folder](https://lanti.reify.ing/docs/files.md): what each file is, its format, and which ones you can edit
+- [Sync and backup](https://lanti.reify.ing/docs/sync.md): use one library on several computers with Git or a cloud drive
+
+## Agents and the command line
+
+- [Working with agents](https://lanti.reify.ing/docs/agents.md): let agents such as Codex and Claude Code find, add and annotate papers
+- [Command line](https://lanti.reify.ing/docs/cli.md): the main `lanti` commands, JSON output and exit codes
+
+## Reference
+
+- [Keyboard shortcuts](https://lanti.reify.ing/docs/keys.md): the common ones on macOS, Windows and Linux
+- [Privacy and network](https://lanti.reify.ing/docs/privacy.md): when Lanti goes online, what it sends, and how to turn it off
+- [Benchmarks](https://lanti.reify.ing/docs/speed.md): the comparison with Zotero 11.0 and how it was measured
+- [Questions](https://lanti.reify.ing/docs/faq.md): unrecognised papers, missing files, and what Lanti doesn’t do

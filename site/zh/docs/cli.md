@@ -1,0 +1,86 @@
+# 命令行
+
+应用里管理文献库的功能，`lanti` 命令基本都能做，不用打开窗口。怎么安装见[和智能体一起用](/zh/docs/agents/#setup)。
+
+每个命令都有自己的说明，比如 `lanti lib add --help`。`lanti --help` 列出全部命令。
+
+## 建一个项目 {#init}
+
+```sh
+cd my-research
+lanti lib init --gitignore
+```
+
+之后在这个文件夹里运行命令，用的就是这个项目，和 Git 一样会往上层文件夹找。在别处可以用 `--project 文件夹` 指定，`--global` 表示你的主文献库。
+
+## 文献库的命令 {#library}
+
+| 命令 | 做什么 |
+|---|---|
+| `lanti lib add 编号或文件…` | 添加论文：PDF、DOI、arXiv 号、ISBN、网址、文献文件 |
+| `lanti lib list` | 列出论文，可以按集合、标签、作者、年份、日期筛选 |
+| `lanti lib search 词…` | 按标题、作者、年份、刊物、标签、引用键搜索 |
+| `lanti lib show 键` | 一篇论文的全部信息 |
+| `lanti lib shelf` | 阅读架：正在读的和还没读的 |
+| `lanti lib bib` | 整个项目的 BibTeX |
+| `lanti lib fetch` | 下载不在这台电脑上的 PDF，并核对 |
+| `lanti lib complete 键` | 再查一次待补全的条目 |
+| `lanti lib rename 旧键 新键` | 改引用键 |
+| `lanti lib move 键… --collection 集合` | 移到另一个集合或项目 |
+| `lanti lib copy 键… --collection 集合` | 拷贝成另一个条目 |
+| `lanti lib link 键… --collection 集合` | 在另一个集合里加链接 |
+| `lanti lib unlink 键… --collection 集合` | 从一个集合里移出，不删除 |
+| `lanti lib relocate 键` | 换了 PDF 以后，重新找标注的位置 |
+| `lanti lib export 键 --pdf -o 文件` | 导出带标注的 PDF |
+| `lanti lib import zotero` | 从 Zotero 导入 |
+| `lanti lib connector` | 不打开应用，接收浏览器扩展存来的论文 |
+| `lanti lib check` | 检查项目有没有问题 |
+
+`lib search` 的几个词分开写，不用引号：`lanti lib search attention vaswani`。
+
+几个例子：
+
+```sh
+lanti lib add arXiv:1706.03762v7 --collection transformers --tag nlp
+lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
+lanti lib list --collection transformers --year 2017- --unread
+lanti lib bib -o references.bib
+```
+
+## 论文的内容 {#pdf}
+
+需要 PDF 的命令，都可以用 `@引用键` 指文献库里的一篇论文，也可以给文件路径。
+
+| 命令 | 做什么 |
+|---|---|
+| `lanti text @键 --pages 3-5` | 取出文字 |
+| `lanti search @键 "词"` | 在一篇里查找 |
+| `lanti grep "词" "refs/**/*.pdf"` | 在很多 PDF 的正文里查找 |
+| `lanti outline @键` | 目录 |
+| `lanti render @键 --pages 1 -o 图片.png` | 把页面画成图片 |
+| `lanti annotate @键 --quote "原文"` | [标出一句话](/zh/docs/agents/#annotate) |
+| `lanti annotations @键` | 列出标注 |
+| `lanti annotate export @键 -o 文件.xfdf` | 导出标注 |
+| `lanti annotate import 文件 --to @键` | 导入标注 |
+| `lanti ocr @键` | 识别扫描件 |
+
+另外还有几十个处理普通 PDF 的命令：合并、拆分、旋转、压缩、加密、签名、填表单、比较两个版本等，见 `lanti --help`。它们不会改文献库里的 PDF，要用 `-o` 写到别的文件。
+
+## 写脚本 {#scripts}
+
+- 加上 `--json`，输出就是 JSON。出错时，标准错误里也是 JSON，带有错误代号和提示。
+- `lanti schema 命令名` 给出输出的格式，`lanti commands --json` 列出所有命令和选项。
+- `lanti batch` 从标准输入读很多个任务，同时执行。
+- 命令不会停下来提问。
+
+| 退出码 | 意思 |
+|---|---|
+| 0 | 成功 |
+| 1 | 跑完了，但结果是“不行”：已经有这篇、没找到、检查出错误 |
+| 2 | 参数不对，或者找不到项目或条目 |
+| 3 | 读写文件失败 |
+| 4 | 文件读不懂或损坏 |
+| 5 | 需要密码 |
+| 6 | 别的失败 |
+| 7 | 扫描仪的问题 |
+| 8 | 网络或对方服务的问题 |

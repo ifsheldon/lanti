@@ -1,0 +1,86 @@
+# Command line
+
+Nearly everything the app does with your library, the `lanti` command can do without opening a window. To install it, see [Working with agents](/docs/agents/#setup).
+
+Every command explains itself, as in `lanti lib add --help`. `lanti --help` lists them all.
+
+## Make a project {#init}
+
+```sh
+cd my-research
+lanti lib init --gitignore
+```
+
+Commands you run in this folder, or anywhere below it, now use this project, much as with Git. From elsewhere, name it with `--project FOLDER`. `--global` means your main library.
+
+## Your library {#library}
+
+| Command | What it does |
+|---|---|
+| `lanti lib add WHAT…` | Add papers: PDFs, DOIs, arXiv IDs, ISBNs, addresses, reference files |
+| `lanti lib list` | List papers, by collection, tag, author, year or date if you like |
+| `lanti lib search WORDS…` | Search titles, authors, years, venues, tags and citation keys |
+| `lanti lib show KEY` | Everything about one paper |
+| `lanti lib shelf` | The reading shelf: what you’re reading and what’s new |
+| `lanti lib bib` | The whole project’s BibTeX |
+| `lanti lib fetch` | Download PDFs that aren’t on this computer, and check them |
+| `lanti lib complete KEY` | Look up an item to be completed once more |
+| `lanti lib rename OLD NEW` | Change a citation key |
+| `lanti lib move KEY… --collection PATH` | Move to another collection or project |
+| `lanti lib copy KEY… --collection PATH` | Make a separate copy |
+| `lanti lib link KEY… --collection PATH` | Add a link in another collection |
+| `lanti lib unlink KEY… --collection PATH` | Take out of a collection without deleting |
+| `lanti lib relocate KEY` | Find annotations again after the PDF changed |
+| `lanti lib export KEY --pdf -o FILE` | Export the PDF with its annotations |
+| `lanti lib import zotero` | Import from Zotero |
+| `lanti lib connector` | Receive papers from the browser extension without the app |
+| `lanti lib check` | Check the project for problems |
+
+With `lib search`, give several words without quotes: `lanti lib search attention vaswani`.
+
+Some examples:
+
+```sh
+lanti lib add arXiv:1706.03762v7 --collection transformers --tag nlp
+lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
+lanti lib list --collection transformers --year 2017- --unread
+lanti lib bib -o references.bib
+```
+
+## Inside a paper {#pdf}
+
+Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s path works too.
+
+| Command | What it does |
+|---|---|
+| `lanti text @KEY --pages 3-5` | Get the text |
+| `lanti search @KEY "words"` | Search in one paper |
+| `lanti grep "words" "refs/**/*.pdf"` | Search the text of many PDFs |
+| `lanti outline @KEY` | The table of contents |
+| `lanti render @KEY --pages 1 -o page.png` | Turn a page into a picture |
+| `lanti annotate @KEY --quote "text"` | [Highlight a sentence](/docs/agents/#annotate) |
+| `lanti annotations @KEY` | List annotations |
+| `lanti annotate export @KEY -o FILE.xfdf` | Export annotations |
+| `lanti annotate import FILE --to @KEY` | Import annotations |
+| `lanti ocr @KEY` | Recognise the text in a scan |
+
+There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See `lanti --help`. They never change a PDF in your library: use `-o` to write another file.
+
+## In scripts {#scripts}
+
+- `--json` gives you JSON. Errors then come as JSON on standard error, with a code and a hint.
+- `lanti schema NAME` describes a command’s output, and `lanti commands --json` lists every command and option.
+- `lanti batch` reads many tasks from standard input and runs them at the same time.
+- Commands never stop to ask a question.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | It worked |
+| 1 | It ran, and the answer is no: a duplicate, nothing found, problems in the project |
+| 2 | Wrong options, or no such project or item |
+| 3 | A file couldn’t be read or written |
+| 4 | A file is damaged or makes no sense |
+| 5 | A password is needed |
+| 6 | Another failure |
+| 7 | A scanner problem |
+| 8 | The network or an online service failed |

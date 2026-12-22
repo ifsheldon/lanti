@@ -1,0 +1,49 @@
+# 从浏览器保存
+
+在 Chrome 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。
+
+## 安装扩展 {#install}
+
+扩展还没有上架。现在要从[源代码](https://github.com/ifsheldon/lanti/tree/lanti/extension)构建，需要 Node.js、`jq`、`rsync` 和 `rsvg-convert`：
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+git submodule update --init zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+extension/build.sh
+```
+
+构建好的扩展在 `target/extension/chrome` 和 `target/extension/firefox` 里。
+
+- **Chrome：** 打开 `chrome://extensions`，打开“开发者模式”，点“加载已解压的扩展程序”，选 `chrome` 文件夹。
+- **Firefox：** 打开 `about:debugging`，在“此 Firefox”里点“临时载入附加组件”，选 `firefox` 文件夹里的 `manifest.json`。Firefox 重新启动后要再载入一次。
+
+## 保存一篇论文 {#save}
+
+1. 在论文的页面上点扩展的按钮。
+2. 看一下读到的论文和要存到的集合，需要的话换一个集合，加上标签。
+3. 点“保存”，或者直接按回车。
+
+点“保存”之前什么都不会写。按 Esc 就取消。
+
+默认存到你在兰亭里最后用过的项目和集合。兰亭没有打开时，扩展会问要不要打开它。
+
+## 一次存几篇 {#several}
+
+在检索结果、期刊目录这样的页面上点按钮，会列出页面上的论文，勾选要存的就行。已经在文献库里的会标出来。
+
+## 已经在库里的论文 {#duplicates}
+
+扩展会说明，由你选：补上或替换 PDF、换成新的版本、两个都留、另存一条，或者保持原样。
+
+## 普通网页 {#pages}
+
+页面上读不出论文信息时，可以选“存为网页”，记下标题、网址和访问日期。兰亭不保存网页快照。
+
+## 不打开窗口也能存 {#background}
+
+在“设置 › 通用”里打开“常驻后台”。这样关掉兰亭的窗口以后，仍然可以从浏览器保存。它会在登录时启动，图标在菜单栏或系统托盘里，可以随时从那里退出。
+
+## 和 Zotero 的扩展一起用 {#with-zotero}
+
+兰亭的扩展是在 Zotero 的扩展基础上做的，认得同样多的网站。两个扩展用的端口不同，可以同时装，互不影响。

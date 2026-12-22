@@ -1,0 +1,60 @@
+# 引用
+
+每篇论文有一个引用键，比如 `vaswani2017attention`。写作时用它指这篇论文，参考文献由 BibTeX 生成。
+
+## 拷贝 {#copy}
+
+选中论文，在详细信息里点“拷贝引用键”或“拷贝 BibTeX”，右键菜单里也有。选中几篇时一起拷贝，引用键用逗号隔开，可以直接贴进 `\cite{}`。
+
+## 导出整个项目 {#export}
+
+“文件 › 导出 BibTeX…”把整个项目导出成一个 `.bib` 文件。它总是包括所有论文，不管你当时在看哪个集合。
+
+用命令行也一样，可以写进编译论文的脚本里：
+
+```sh
+lanti lib bib -o references.bib
+```
+
+## 在文章里用 {#write}
+
+**LaTeX**
+
+```tex
+Transformer 只用注意力机制~\cite{vaswani2017attention}。
+
+\bibliographystyle{plain}
+\bibliography{references}
+```
+
+**Typst**
+
+```typ
+Transformer 只用注意力机制 @vaswani2017attention。
+
+#bibliography("references.bib")
+```
+
+**Markdown（Pandoc、Quarto）**
+
+```md
+Transformer 只用注意力机制 [@vaswani2017attention]。
+```
+
+引文的样式由这些工具决定。兰亭没有 Word、LibreOffice 和 Google Docs 的插件，也不生成排好格式的参考文献。
+
+## 引用键 {#keys}
+
+添加论文时自动起：第一作者的姓、年份、标题里第一个有实际意义的词。中文用拼音，比如张三 2020 年的《深度学习综述》是 `zhang2020shendu`。重名时后面加 `a`、`b`。
+
+起好以后不会自己变，因为你可能已经写进文章里了。
+
+要改，在详细信息里点引用键，改好按回车。文件夹、PDF 的名字和 BibTeX 里的键会一起改。你的文章里用到的，要自己改。
+
+可以用字母、数字、`_`、`-` 和 `.`，开头是字母或数字。
+
+## 修改书目信息 {#edit}
+
+在详细信息里直接改，或者用编辑器改条目文件夹里的 `ref.bib`。兰亭不会用网上查到的信息覆盖你的改动。
+
+标题里要保持大写的词用花括号括起来，比如 `{BERT}`，这是 BibTeX 的写法。

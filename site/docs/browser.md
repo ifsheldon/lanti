@@ -1,0 +1,49 @@
+# Saving from the browser
+
+Open a paper’s page in Chrome or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.
+
+## Install the extension {#install}
+
+The extension isn’t in the stores yet. For now, build it from the [source](https://github.com/ifsheldon/lanti/tree/lanti/extension). You need Node.js, `jq`, `rsync` and `rsvg-convert`:
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+git submodule update --init zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+extension/build.sh
+```
+
+The result is in `target/extension/chrome` and `target/extension/firefox`.
+
+- **Chrome:** open `chrome://extensions`, turn on Developer mode, click “Load unpacked” and choose the `chrome` folder.
+- **Firefox:** open `about:debugging`, choose “This Firefox”, click “Load Temporary Add-on” and choose `manifest.json` in the `firefox` folder. You’ll need to load it again after restarting Firefox.
+
+## Save a paper {#save}
+
+1. On the paper’s page, click the extension’s button.
+2. Check the paper and the collection it goes to. Pick another collection or add tags if you like.
+3. Click “Save”, or press Return.
+
+Nothing is written until you save. Esc cancels.
+
+The paper goes to the project and collection you last used in Lanti. If Lanti isn’t open, the extension asks whether to open it.
+
+## Save several at once {#several}
+
+On a page of search results or a journal’s table of contents, the button lists the papers on it. Tick the ones you want. Those in your library already are marked.
+
+## Papers you already have {#duplicates}
+
+The extension tells you and lets you choose: add or replace the PDF, take the newer version, keep both, save another copy, or leave everything as it is.
+
+## Ordinary web pages {#pages}
+
+If a page has no paper on it that the extension can read, choose “Save as a web page” to keep its title, address and the date. Lanti doesn’t save snapshots of web pages.
+
+## Save without opening the window {#background}
+
+Turn on “Stay in the background” under “Settings › General”. You can then save from the browser after closing Lanti’s window. It starts when you log in, with an icon in the menu bar or system tray that you can quit it from.
+
+## Alongside Zotero’s extension {#with-zotero}
+
+Lanti’s extension is built on Zotero’s and knows the same sites. The two use different ports, so you can have both installed.

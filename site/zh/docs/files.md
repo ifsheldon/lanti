@@ -1,0 +1,102 @@
+# 项目文件夹
+
+一个项目就是一个普通文件夹，这些文件就是文献库本身，没有藏在别处的数据库。用编辑器改、用脚本处理、交给智能体改都可以，兰亭会马上看到变化。
+
+## 长什么样 {#layout}
+
+```
+my-research/
+  lanti.toml                      项目的标记和设置
+  refs/                           论文都在这里
+    transformers/                 一个集合
+      vaswani2017attention/       一篇论文，用引用键命名
+        vaswani2017attention.pdf
+        ref.bib                   书目信息
+        metadata.toml             标签和加入时间
+        lock.toml                 PDF 的来源和校验值
+        annotation.jsonc          标注
+        assets/                   笔记、幻灯片、视频
+    course/week1/                 另一个集合
+      vaswani2017attention/
+        link.toml                 链接，指向上面那一篇
+```
+
+项目文件夹里也可以放你的文稿和代码，兰亭只管 `refs/`。
+
+## 每个文件 {#each}
+
+| 文件 | 内容 | 可以直接改吗 |
+|---|---|---|
+| `引用键.pdf` | 论文 | 不要改，标注的位置会对不上 |
+| `ref.bib` | 一个 BibTeX 条目 | 可以 |
+| `metadata.toml` | 标签和加入时间 | 可以 |
+| `annotation.jsonc` | 标注 | 可以 |
+| `assets/` | 任何相关的文件 | 可以，随便放 |
+| `lock.toml` | 每个 PDF 的下载地址和校验值 | 由兰亭写 |
+| `link.toml` | 指向另一个集合里的条目 | 由兰亭写 |
+
+改完以后可以检查一遍有没有写错：
+
+```sh
+lanti lib check
+```
+
+给论文改名（引用键）要在应用里改，或者用 `lanti lib rename`，不要直接改文件夹的名字，因为有几个文件里都写着这个键。
+
+## 书目信息 {#bib}
+
+```bibtex
+@misc{vaswani2017attention,
+  author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
+  title = {Attention {Is} {All} {You} {Need}},
+  year = {2017},
+  doi = {10.48550/arXiv.1706.03762},
+}
+```
+
+一个文件只放一个条目，键和文件夹的名字相同。中文和带重音的字母直接写，不用转义。
+
+## 标签 {#metadata}
+
+```toml
+tags = ["nlp", "要精读"]
+track = ["notes.md"]
+added = 2026-12-22T13:32:53Z
+```
+
+`track` 可以不写。列在里面的 `assets/` 文件，也会在 `lock.toml` 里记下校验值。
+
+## 标注 {#annotations}
+
+一条标注一行，这样在 Git 里能看出加了哪条、改了哪条。
+
+```json
+{
+  "version": 1,
+  "annotations": [
+    {"id": "2tpc", "file": "vaswani2017attention.pdf", "page": 2, "kind": "highlight", "color": "#ffb702", "quads": [[209.84, 481.27, 363.91, 481.27, 209.84, 492.23, 363.91, 492.23]], "quote": "the Transformer, a model architecture", "comment": "核心观点", "by": "Claude", "created": "2026-12-22T13:32:54Z"}
+  ]
+}
+```
+
+- `quote` 是标出的原文，`comment` 是备注，`by` 是谁加的。
+- 位置（`quads` 这类）用 PDF 自己的坐标。要加新的标注，用 [`lanti annotate`](/zh/docs/agents/#annotate) 更省事，它会自己算出位置。
+- 可以用 `//` 写注释，独占一行的会保留。
+
+每种文件的完整格式可以用命令查看，比如：
+
+```sh
+lanti schema annotation.jsonc
+```
+
+## 不在项目里的 {#outside}
+
+读到第几页、已读还是未读、窗口和列表的布局，只记在这台电脑上，不会进项目文件夹：
+
+| 系统 | 位置 |
+|---|---|
+| macOS | `~/Library/Application Support/reifying.lanti` |
+| Linux | `~/.local/state/reifying.lanti`，设置在 `~/.config/reifying.lanti` |
+| Windows | `%LOCALAPPDATA%\reifying.lanti`，设置在 `%APPDATA%\reifying.lanti` |
+
+这些丢了，论文和标注都还在。

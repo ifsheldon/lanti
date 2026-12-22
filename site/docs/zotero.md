@@ -1,0 +1,47 @@
+# Moving from Zotero
+
+Lanti can copy your whole Zotero library: items, collections, tags, notes, files and the annotations on your PDFs. Nothing in Zotero changes, and you can keep using both.
+
+## Import {#import}
+
+1. In an empty library, click “Import from Zotero…”, or choose it in the File menu.
+2. Lanti finds your Zotero library by itself. If it doesn’t, choose the folder with `zotero.sqlite` in it.
+3. Choose what to import. Besides My Library you can pick group libraries, and each goes into a collection of its own name.
+4. Click “Import”.
+
+Zotero can stay open. Libraries from Zotero 5 and later work. If you stop halfway, import again and Lanti brings in the rest.
+
+It works from the command line too. Do a dry run first to see what would come over:
+
+```sh
+lanti lib import zotero --dry-run
+lanti lib import zotero
+```
+
+## What becomes what {#mapping}
+
+| In Zotero | In Lanti |
+|---|---|
+| Collections | Collections, which are folders. Empty ones come too |
+| An item in several collections | It goes in one of them, with a [link](/docs/library/#links) in each of the others |
+| Items | BibTeX in `ref.bib` |
+| Citation keys | Keys from Zotero or Better BibTeX are kept where they can be. Others are made anew, and the result lists them |
+| Tags you added | Tags |
+| Automatic tags | The `keywords` field in BibTeX |
+| The paper’s PDF | `KEY.pdf` |
+| Other PDFs, EPUBs, documents | The item’s attachments |
+| Videos, recordings, pictures, web snapshots | The item’s `assets/` folder |
+| Linked files | Copied in |
+| Notes | Markdown files in `assets/` |
+| Highlights, underlines, notes, drawings and areas on PDFs | Lanti’s annotations, in the same place and colour |
+| The page you were on | You carry on from there |
+
+## What stays behind {#left-out}
+
+- Items in Zotero’s trash, and feeds.
+- Files that can’t be found. The item still comes over, and the result says what is missing.
+- Papers your library has already, by DOI or arXiv ID, and for books by ISBN. On the command line, `--force` brings them in anyway.
+
+## When you add more papers in Zotero {#again}
+
+Import again. What came over before is passed by, so your changes in Lanti are safe. Changes you make in Zotero to items already imported don’t come over.
