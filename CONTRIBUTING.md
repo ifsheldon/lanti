@@ -19,9 +19,10 @@ here if you're not sure.
   follows, for people as much as for agents. What Lanti does and why is in
   [`docs/specs.md`](docs/specs.md), in Chinese; ask in the pull request if a translation of a part
   would help.
-- `crates/library`, `crates/library-pdf`, `crates/ref-formats`, `crates/state` and the `library`
-  folders of both apps are ours. Most of the rest is Darkline's: a fix there is better sent to
-  Darkline, and reaches us with the next merge.
+- `crates/library`, `crates/library-pdf`, `crates/library-zotero`, `crates/ref-formats`,
+  `crates/state`, `crates/connector`, the `library` folders of both apps, `extension/` and `site/`
+  are ours. Most of the rest is Darkline's: a fix there is better sent to Darkline, and reaches us
+  with the next merge.
 - Before opening a pull request, run:
 
   ```sh
@@ -35,4 +36,5 @@ here if you're not sure.
 ## Licence
 
 What you contribute is under the licence of the crate it changes, which its `Cargo.toml` names:
-AGPL-3.0-only for the library and the apps, MIT or Apache-2.0 for the crates from Darkline.
+AGPL-3.0-only for the library, the desktop app and the CLI, MIT or Apache-2.0 for what comes from
+Darkline. The browser extension is under the AGPL-3.0, as Zotero's is (`extension/NOTICE`).

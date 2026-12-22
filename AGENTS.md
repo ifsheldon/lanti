@@ -5,12 +5,12 @@ This repository is a reference manager built on top of a native PDF reader. The 
 reference library (`crates/library`, `crates/library-pdf`, `crates/library-zotero`, `crates/ref-formats`, `crates/state`, `crates/connector`,
 the `library` folders in both apps), the browser extension (`extension/`) and the website (`site/`) are ours. `zotero-pins/` holds submodules
 of Zotero's repositories at the commits our browser connector is measured against
-(`docs/plans/connector.md`): reference only, never edited, and no build of ours needs it.
+(`docs/plans/connector.md`): never edited. Only the extension's build needs them (`extension/build.sh`); the app's and the CLI's don't.
 
 It ships the desktop app and the CLI for macOS, Linux and Windows, and the app in a browser to try.
 There are no phone apps here. `crates/mobile-view` stays because a phone's browser shows it.
 
-The documents live in `docs/`, written in Chinese but for `interaction.md`:
+The documents live in `docs/`, written in Chinese but for `interaction.md` and the release notes:
 
 - `specs.md`: everything that has been decided, by module. Read it before changing how the
   library behaves; code that disagrees with it is a bug in one of the two.
@@ -18,7 +18,8 @@ The documents live in `docs/`, written in Chinese but for `interaction.md`:
 - `design/visual.md`: colour, type, spacing, layout.
 - `design/interaction.md`: motion, words, errors, how controls behave. It is upstream's
   `DESIGN.md`, moved: a comment that says `DESIGN.md` means this file. Leave those comments be.
-- `plans/`: one file for each feature that is planned and not yet built.
+- `plans/`: one file for each feature that is planned, or has something left to do or to try. What is
+  built moves to `specs.md`.
 - `dev/rust.md`: how the library's Rust is written, and its non-default lints. Read it before writing
   Rust for the library.
 

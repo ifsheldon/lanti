@@ -31,11 +31,11 @@
   self.get("author").map_or_default(|v| names::parse(&v.latex()))
   ```
 
-  代码里这样的地方有 60 处，都是这个写法。要的默认值不是 `Default::default()` 时，用 `map_or`、`map_or_else`。
+  代码里到处是这个写法。要的默认值不是 `Default::default()` 时，用 `map_or`、`map_or_else`。
 
 - **`bool::ok_or_else`、`bool::ok_or`（1.98）。** 条件成立就是 `Ok(())`，不成立就是这个错误。用在函数最后一步是一个检查的地方：状态库的 `check_hash`、`finish_task`、`fail_task`，假网络的 `offline` 检查，应用里“附件是只读的”那个守卫。原来是 `if ok { Ok(()) } else { Err(…) }`，或者 `if !ok { return Err(…); } Ok(())`。检查在函数中间、后面还有别的语句时，不用它，照旧提前返回。
 
-- **`Option::take_if`（1.80）、`Result::inspect_err`（1.76）、`Option::transpose`。** 分别代替“先看一眼再 `take`”、“`map_err` 的闭包只为了记一行日志”、“`match` 里把 `Option` 拆开又原样包回去”。各有一两处：表格光标移走时收起正在编辑的字段，状态库打不开时记一行，`lib list --year` 的参数。
+- **`Option::take_if`（1.80）、`Result::inspect_err`（1.76）、`Option::transpose`。** 分别代替“先看一眼再 `take`”、“`map_err` 的闭包只为了记一行日志”、“`match` 里把 `Option` 拆开又原样包回去”。比如：表格光标移走时收起正在编辑的字段，阅读架上打不开的论文记一行，`lib copy --from` 的参数。
 
 ### 字符串去头去尾
 
@@ -56,7 +56,7 @@
 
 ### 出错时把做了一半的事收拾掉
 
-- **`std::mem::DropGuard`（1.100）。** 把一个值和一个闭包包在一起，离开作用域时不管走哪条路（正常返回、`?`、panic）都会运行闭包；事情做成了就 `DropGuard::dismiss(guard)`，闭包不再运行。原来每个这样的地方都要自己写一个结构体和一个 `Drop`。两处：
+- **`std::mem::DropGuard`（1.100）。** 把一个值和一个闭包包在一起，离开作用域时不管走哪条路（正常返回、`?`、panic）都会运行闭包；事情做成了就 `DropGuard::dismiss(guard)`，闭包不再运行。原来每个这样的地方都要自己写一个结构体和一个 `Drop`。最早的两处：
 
   - 添加条目（`ingest`）：下载到临时文件、在暂存文件夹里把条目拼好，中间任何一步失败都要把它们删掉。原来的 `Cleanup` 结构体（带一个 `keep()`）没有了，现在是 `DropGuard::new(stage.clone(), remove_path)`，三处。
   - 状态库的事务（`engine.rs` 的 `tx`）：
@@ -97,12 +97,13 @@
 
 ### 字节变成字符串
 
-- **`String::from_utf8_lossy_owned`（1.99）。** 手里已经有 `Vec<u8>`，要一个 `String`，不合法的字节换成 U+FFFD。原来写 `String::from_utf8_lossy(&b).into_owned()`，内容合法时也要整个复制一遍；新的在合法时直接用原来的缓冲区。用在假网络读回复的两处。真网络那边读回复时本来就按 `String` 读，不经过这一步。
+- **`String::from_utf8_lossy_owned`（1.99）。** 手里已经有 `Vec<u8>`，要一个 `String`，不合法的字节换成 U+FFFD。原来写 `String::from_utf8_lossy(&b).into_owned()`，内容合法时也要整个复制一遍；新的在合法时直接用原来的缓冲区。用在假网络读回复、读 Zotero 的配置和笔记、浏览器服务解码标题这些地方。真网络那边读回复时本来就按 `String` 读，不经过这一步。
 
 ### 路径、开关、静态量
 
 - **`Path::is_empty`（1.98）。** 代替 `p.as_os_str().is_empty()`。`Path::parent()` 对 `a.pdf` 返回的是空路径而不是 `None`，所以“父目录为空就用当前目录”这种判断有好几处。
-- **`bool::toggle`（1.100）。** `x.toggle()` 代替 `x = !x`，路径长的时候不用写两遍（`s.library.first.recognize`）。
+- **`String::from_utf16le`、`from_utf16be`（1.98）。** 直接从字节读 UTF-16，不用自己两个两个拼。用在读 UTF-16 的文献文件（`crates/ref-formats`）。
+- **`bool::toggle`（1.100）。** `x.toggle()` 代替 `x = !x`，路径长的时候不用写两遍。
 - **`LazyLock`（1.80）。** 第一次用到时才初始化的静态量。标注文件监视器的共享状态原来是 `Mutex<Option<Watched>>`，每个用到的地方都要处理“还没初始化”，一共四个永远走不到的 `None` 分支；现在是 `LazyLock<Mutex<Watched>>`，一开始就是空的监视表，行为一样。正则仍然用 `pattern::re(&CELL, "…")`（`OnceLock`）：模式写在用它的那一行，比挪到文件顶上的 `LazyLock` 好读，不值得为了统一去改。
 - **`LocalKey::set`、`with_borrow`（1.73）。** 线程局部的 `RefCell` 直接 `KEY.set(v)`、`KEY.with_borrow(f)`，不用 `with(|c| *c.borrow_mut() = v)`。
 
@@ -132,7 +133,7 @@
 - **`assert_matches!`（1.96）**：测试几乎全是跑一遍命令行再比较输出的 JSON 和文字，没有对着枚举做模式匹配的断言。
 - **`!` 类型和 `Infallible = !`（1.100）**：我们没有“不会失败的 `Result`”，也没有不返回的函数。
 - **`Allocator` API、`conjure_zst`、C 可变参数、浮点的 `algebraic_*`（1.98 到 1.100）**：前三个要 `unsafe` 或者是 FFI，这几个 crate 禁了 `unsafe`。`algebraic_*` 允许编译器改变浮点运算的结果，而标注的坐标是要写进文件的，同样的输入必须写出同样的数。
-- **`String::from_utf16be/le`（1.98）、`fs::set_times`（1.99）、`VecDeque::retain_back`、`Arc::map`、`Box::map`（1.100）、`bit_width`（1.97）**：没有对应的用处。我们的代码不读 UTF-16（PDF 里的字符串由 `reader-core` 解码），也不改文件时间。
+- **`fs::set_times`（1.99）、`VecDeque::retain_back`、`Arc::map`、`Box::map`（1.100）、`bit_width`（1.97）**：没有对应的用处。我们不改文件时间。
 - **Cargo 的 `build.warnings`（1.97）**：可以代替 `-D warnings`。CI 的命令和上游共用，不单独改。
 - **Cargo 的 `min-publish-age`（1.100）**：新发布的依赖版本先放几天再用。这是整个工作区的设置，要和上游一起定，不在文献库这里定。
 
@@ -140,7 +141,7 @@
 
 1.96 到 1.100 的发布说明里和我们的代码有关的行为变化，以及由此定下的规矩。
 
-- **`{:?}` 打印字符串时转义的字符变多了（1.98、1.100）。** 我们有 18 处用 `{:?}` 打印字符串，全部在给人看的错误信息里（`"{name:?} isn't a path inside the item folder"`），没有一处写进文件或 JSON 的字段。规矩：`{:?}` 的输出会随版本变，不能用它生成任何要存盘或者要被程序读的内容。
+- **`{:?}` 打印字符串时转义的字符变多了（1.98、1.100）。** 我们用 `{:?}` 打印字符串的地方几乎都在给人看的错误信息里（`"{name:?} isn't a path inside the item folder"`），没有一处写进文件或 JSON 的字段。规矩：`{:?}` 的输出会随版本变，不能用它生成任何要存盘或者要被程序读的内容。
 - **标准库换成了 Unicode 18（1.100）。** `char::is_alphanumeric`、`to_lowercase` 的结果对新收的字符会变。搜索用的折叠文本和查重索引都用到它们，但都是每次运行现算的，不存盘；引用键只在生成时算一次，之后就是文件夹的名字，不会重算。规矩：依赖 Unicode 表算出来的东西，不存下来留着以后和新算的比。
 - **`ENOTSUP` 现在是 `ErrorKind::Unsupported`（1.100）。** 条目文件夹的锁（`lock_dir`）不看错误的种类：锁不上（不支持锁的网络盘、Windows 上打不开文件夹）就不加锁照常写。不受影响。
 - **Cargo 的构建目录布局（1.100）。** 见上一节：测试从自己的位置一层层往上找可执行文件，不假定层数。
@@ -155,10 +156,10 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 ### 在哪里配置
 
-- `crates/library`、`crates/library-pdf`、`crates/state`、`crates/connector`、`crates/ref-formats` 五个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`）、`[lints.clippy]` 和 `[lints.cargo]`（`unused_dependencies = "deny"`）。
+- `crates/library`、`crates/library-pdf`、`crates/library-zotero`、`crates/state`、`crates/connector`、`crates/ref-formats` 六个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`）、`[lints.clippy]` 和 `[lints.cargo]`（`unused_dependencies = "deny"`）。
 - 桌面应用和 CLI 是和上游共用的 crate，不能整个 crate 开，否则上游的模块也会被管到，每次合并上游都要改它们的代码。所以只在我们自己模块的根上用内部属性开同一张表：`apps/desktop/src/library/mod.rs` 和 `apps/cli/src/cmd/library/mod.rs` 开头的 `#![forbid(unsafe_code)]` 和 `#![warn(clippy::…)]`。子模块继承这个级别。
-- 六处的列表要一致。差别只有两处：CLI 那张不开 `print_stdout`（CLI 的输出就是写 stdout）；应用那张多开 `print_stderr`（应用里写 stderr 的只有 `READER_TRACE` 的那一个函数）。`[lints.cargo]` 管的是整个 crate 的依赖表，只能写在我们自己的三个 crate 里。
-- 加一条或去一条，六处一起改，再在这里写一句为什么。
+- 八处的列表要一致（六个 crate 和两个应用里的 `library` 模块）。差别只有两处：CLI 那张不开 `print_stdout`（CLI 的输出就是写 stdout）；应用那张多开 `print_stderr`（应用里写 stderr 的只有 `READER_TRACE` 的那一个函数）。`[lints.cargo]` 管的是整个 crate 的依赖表，只能写在我们自己的六个 crate 里。
+- 加一条或去一条，八处一起改，再在这里写一句为什么。
 
 ### 开了哪些，各防什么
 
@@ -192,7 +193,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 **文件和路径。** `create_dir`、`filetype_is_file`、`path_buf_push_overwrite`。
 
-`create_dir_all` 在文件夹已经存在时也成功，所以用 `create_dir` 的地方必须是有意的。文献库里有两处：建条目文件夹就是占用这个键，已经有同名文件夹就必须报错。`PathBuf::push` 一个绝对路径会把原来的路径整个换掉，文件名来自别人的文件时这是个安全问题。
+`create_dir_all` 在文件夹已经存在时也成功，所以用 `create_dir` 的地方必须是有意的。文献库里这样的地方都是在占一个名字（条目、集合、链接、临时文件夹），已经有同名的就必须报错。`PathBuf::push` 一个绝对路径会把原来的路径整个换掉，文件名来自别人的文件时这是个安全问题。
 
 **循环和遗留。** `infinite_loop`、`mem_forget`、`dbg_macro`、`print_stdout`、`print_stderr`（仅应用）。
 
@@ -210,7 +211,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 - 截断就是本意。例如 OCR 层和状态库存的是 `f32`，从 `f64` 取最近的那个值正是想要的。
 - 行为就是要这样。例如 Zotero 识别器的锁要横跨整个请求，因为正是这把锁让请求一个接一个地发。
 
-现有的例外都可以用 `grep -rn '#\[expect' crates/library crates/library-pdf crates/state crates/connector apps/desktop/src/library apps/cli/src/cmd/library` 找到。
+现有的例外都可以用 `grep -rn '#\[expect' crates/library crates/library-pdf crates/library-zotero crates/state crates/connector crates/ref-formats apps/desktop/src/library apps/cli/src/cmd/library` 找到。
 
 ### 有意不开的
 

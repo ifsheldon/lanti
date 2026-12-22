@@ -30,7 +30,7 @@
 
 只用假的 `tart` 和 `gh` 走过各条路，还没真正跑过。第一次用之前：
 
-- [ ] 装 Tart：`brew install openai/tools/softnet openai/tools/tart`（两个都要写，Homebrew 只信任点名的）。脚本会说 Softnet 还要什么权限（以 root 启动，才能过滤网络）。
+- [x] 装 Tart：`brew install openai/tools/softnet openai/tools/tart`（两个都要写，Homebrew 只信任点名的），再给 Softnet 它要的权限（以 root 启动，才能过滤网络）。升级 Softnet 之后要重新给，脚本会说命令。
 - [ ] 下载镜像：约 70 GB，在磁盘上最多占 140 GB。命令由脚本给出。
 - [ ] 在 GitHub 的 Actions 设置里，把外部贡献者的 PR 改成全部要批准才跑（现在只有第一次贡献的要）。
 - [ ] 不加 `--draft` 跑一次，看构建和校验能不能在虚拟机里通过。

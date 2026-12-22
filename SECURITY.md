@@ -10,6 +10,8 @@ Reports we want most:
 
 - a PDF, a reference file or a project folder that runs code, reads or writes outside the project,
   or makes the app send something it shouldn't;
+- a web page that gets the app's local service for the browser extension to save, read or change
+  something;
 - a way around the checks on an update or a download;
 - a redaction that leaves the hidden text in the file.
 

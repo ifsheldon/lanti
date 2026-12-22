@@ -1,6 +1,6 @@
 //! The library behind every window: the projects read in and watched, papers coming in, Deletes
 //! waiting for their Undo, what is remembered outside the projects. There is one of it however
-//! many windows are open (docs/plans/windows.md); a window keeps only what it shows of it (which
+//! many windows are open (docs/specs.md 10); a window keeps only what it shows of it (which
 //! project, the selection, the search) and an `Rc` of the project's items as they are now.
 //!
 //! It knows no `App`, no selection and no dialog. A window asks (`look`, `rescan`, an add, a

@@ -18,7 +18,7 @@
 # OpenSSH 8.1 or later (SHA256SUMS.sshsig). With neither, nothing is installed unless
 # READER_ALLOW_UNVERIFIED=1 or --allow-unverified (sh -s -- --allow-unverified) says to go on
 # with the checksums alone.
-# Linux with glibc 2.28 or newer: @CLI@ and the app beside it, a desktop entry and icons in
+# Linux with glibc 2.34 or newer: @CLI@ and the app beside it, a desktop entry and icons in
 # ~/.local/share; on musl (Alpine) or an older glibc, the static @CLI@ without the app.
 # macOS (Apple silicon): @NAME@.app in Applications, and in READER_INSTALL a link to the @CLI@ it
 # carries, as the app itself makes it (apps/desktop/src/library/tools.rs).

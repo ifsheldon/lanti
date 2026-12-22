@@ -1,5 +1,5 @@
 //! The documents open in the app, each one however many tabs show it, in one window or several
-//! (docs/plans/windows.md). A tab is a view: where it is, its zoom, what's selected. The document
+//! (docs/specs.md 10). A tab is a view: where it is, its zoom, what's selected. The document
 //! (its edits, what's saved, its name) is here as it last was, numbered. A view that changes it
 //! hands it back at once (`publish`, from `edit::show`), and one about to change it, or drawing
 //! the next frame, first takes up what the others did (`adopt`). All of it happens on the UI
