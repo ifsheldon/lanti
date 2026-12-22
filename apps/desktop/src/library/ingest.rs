@@ -945,6 +945,7 @@ fn reveal_when_read(s: &mut App, root: &Path, dir: &Path, ready: bool, tx: &mut 
 
 /// Select the item in `dir` of the current project, at `root`: now, or when the project is read
 /// next if it isn't there yet (just written, or the project just opened).
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn show_item(s: &mut App, root: &Path, dir: &Path, tx: &mut Tx) {
     let there = shown_root(s).as_deref() == Some(root) && s.library.data.as_ref().is_some_and(|d| d.lib.items.iter().any(|i| i.dir == dir));
     reveal_when_read(s, root, dir, there, tx);

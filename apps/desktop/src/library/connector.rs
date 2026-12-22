@@ -110,21 +110,23 @@ fn seconds() -> u64 {
 }
 
 /// Once a frame, by every window: the one used last selects the item the browser asked for.
-pub fn show(s: &mut App, tx: &mut Tx) {
+/// True when it did, so the window draws it.
+pub fn show(s: &mut App, tx: &mut Tx) -> bool {
     if !s.released || s.shared.windows.last_used() != Some(s.id) || !ASKED.swap(false, Ordering::AcqRel) {
-        return;
+        return false;
     }
     let mut state = crate::config::state();
-    let Some(asked) = state.get::<Shown>(SHOW) else { return };
+    let Some(asked) = state.get::<Shown>(SHOW) else { return false };
     if let Err(e) = state.set(SHOW, &()) {
         tracing::warn!("couldn't forget what the browser asked for: {e}");
     }
     if seconds().saturating_sub(asked.at) > WAITS || !projects::read_registry().projects.iter().any(|p| p.path == asked.project) {
-        return;
+        return false;
     }
     super::show(s);
     super::switch(s, asked.project.clone());
     ingest::show_item(s, &asked.project, &asked.item, tx);
+    true
 }
 
 /// Listen from here on, for as long as the process lives, once `first` is done (on the service's
