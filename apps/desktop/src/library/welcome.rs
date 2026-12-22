@@ -19,7 +19,7 @@ use crate::privacy::{self, Pane};
 use crate::tokens;
 use reader_i18n::t;
 use rune::{Color, El, TextEdit, TextStyle, Tx, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit, Switch};
+use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -358,8 +358,7 @@ fn place(s: &App, k: &Kit, dark: bool) -> Vec<El> {
         (None, Some(n)) => place.child(about(&t::welcome_existing(n as u64), k)),
         (None, None) => place.child(about(&t::library_location_about(lanti_library::project::DEFAULT_REFS), k)),
     };
-    let on = first_run::recognize();
-    let switch = Switch::new(on).label(t::library_recognize()).hide_label().on_toggle(move |_: &mut App| first_run::set_recognize(!on)).build(crate::chrome::switch_kit(k.dark)).key("first-run-recognize");
+    let switch = super::network::Use::Recognize.switch("first-run-recognize", k);
     let recog = row().key("first-run-recognize-row").w_full().gap(12.0).items_start().child(switch).child(col().grow(1.0).shrink().min_w(0.0).gap(4.0).child(label(t::library_recognize(), k)).child(about(t::library_recognize_about(), k)));
     vec![
         col().w_full().gap(8.0).child(title(t::library_location().to_string(), dark)).child(text(t::library_welcome_about()).font(k.ty.ui).color(k.c.text_muted).wrap().w_full()),

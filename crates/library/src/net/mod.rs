@@ -40,6 +40,8 @@ pub enum NetErrorKind {
     TooLarge,
     /// No implementation can run here (a build without the `net` feature).
     Unavailable,
+    /// The person switched it off (the app's settings): nothing was sent.
+    SwitchedOff,
 }
 
 impl NetErrorKind {
@@ -51,6 +53,7 @@ impl NetErrorKind {
             NetErrorKind::Rejected => "rejected",
             NetErrorKind::TooLarge => "too_large",
             NetErrorKind::Unavailable => "unavailable",
+            NetErrorKind::SwitchedOff => "switched_off",
         }
     }
 }

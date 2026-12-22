@@ -7,12 +7,12 @@
 //! says so here whenever it's another ([`follow`]), and it's kept in the machine's state, for
 //! when no window is open.
 
-use super::{Pick, first_run, ingest, platform, projects, resident};
+use super::{Pick, ingest, network, platform, projects, resident};
 use crate::app::App;
 use crate::i18n::display_name;
 use lanti_connector::{Event, Host, Place, What};
 use lanti_library::ingest::Services;
-use lanti_library::net::{Net, Recognizer};
+use lanti_library::net::Net;
 use lanti_state::Store;
 use reader_i18n::t;
 use rune::{El, LoginItemStatus, Tx, col, row, text};
@@ -223,8 +223,7 @@ impl Host for Desk {
     }
 
     fn services(&self) -> Services<'_> {
-        let recognizer: &dyn Recognizer = if first_run::recognize() { self.net.recognizer.as_ref() } else { &ingest::Off };
-        Services { recognizer, resolver: self.net.resolver.as_ref(), downloader: self.net.downloader.as_ref(), pdf: platform::pdf() }
+        network::services(&self.net, None)
     }
 
     fn fetched(&self, root: &Path, key: &str, bibtex: &str) {

@@ -86,6 +86,14 @@ pub struct Request {
     pub input: Input,
 }
 
+impl Request {
+    /// Whether it names a PDF by its address: any site's, or arXiv's, which adding reads as the
+    /// paper's id.
+    pub fn is_pdf_url(&self) -> bool {
+        matches!(self.input, Input::PdfUrl(_)) || matches!(self.input, Input::Id(Identifier::Arxiv(_))) && ids::is_arxiv_pdf_url(&self.label)
+    }
+}
+
 /// The largest file read to see whether it is a reference file (a reference manager's whole
 /// library exported as RIS is a few MB); a larger one is taken for a PDF, as any file that
 /// isn't a reference file is.
@@ -279,7 +287,8 @@ pub enum Action {
 pub struct Incomplete {
     /// `unreadable` (the PDF's text can't be read), `no_text` (no text layer: a scan),
     /// `unrecognized` (the recogniser found nothing), `offline` (the network or a service was
-    /// unreachable), `unresolved` (an identifier was found but no source knows it).
+    /// unreachable), `switched_off` (the person switched off what would find it), `unresolved`
+    /// (an identifier was found but no source knows it).
     pub reason: &'static str,
     pub message: String,
 }
@@ -707,7 +716,11 @@ impl<'a> Ingest<'a> {
     fn add_pdf(&mut self, mut pdf: PdfFile, file_name: String, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
         let mut new = NewItem { entry: Entry::new("misc", "new"), pdf: None, download: None, file_name: Some(file_name.clone()), keep_key: false, incomplete: None, fetched: None, resolved: None, recognized: None, possible: Vec::new() };
         let incomplete = |reason: &'static str, message: String| Some(Incomplete { reason, message });
-        let offline_or = |e: &NetError, other: &'static str| if matches!(e.kind, NetErrorKind::Network | NetErrorKind::Unavailable) { "offline" } else { other };
+        let offline_or = |e: &NetError, other: &'static str| match e.kind {
+            NetErrorKind::Network | NetErrorKind::Unavailable => "offline",
+            NetErrorKind::SwitchedOff => e.kind.code(),
+            _ => other,
+        };
         let look = match self.look(&pdf.path, &file_name) {
             Ok(l) => Some(l),
             Err(why) => {
@@ -797,8 +810,17 @@ impl<'a> Ingest<'a> {
             return self.add_version(&key, &dir, None, Some(url), &given, opts);
         }
         self.duplicate_by_ids(&given, opts)?;
-        let res = self.services.resolver.resolve(id).map_err(net_failed)?;
-        let entry = parse_resolved(&res.bibtex).map_err(net_failed)?;
+        let (entry, fetched, incomplete) = match self.services.resolver.resolve(id) {
+            Ok(res) => (parse_resolved(&res.bibtex).map_err(net_failed)?, Some(res.bibtex), None),
+            // Trying again wouldn't help, as it may when the network fails: the item is made, to be
+            // completed once looking up is on.
+            Err(e) if e.kind == NetErrorKind::SwitchedOff => {
+                let mut entry = Entry::new("misc", "new");
+                add_id_fields(&mut entry, std::slice::from_ref(id));
+                (entry, None, Some(Incomplete { reason: e.kind.code(), message: e.message }))
+            }
+            Err(e) => return Err(net_failed(e)),
+        };
         let ids = merge_ids(given, &ids::of_entry(&entry));
         self.duplicate_by_ids(&ids, opts)?;
         // Only arXiv's PDFs are known to be free to fetch; for a DOI the item has no attachment.
@@ -806,7 +828,7 @@ impl<'a> Ingest<'a> {
             Identifier::Arxiv(a) => Some(ToDownload { url: ids::arxiv_pdf_url(a), arxiv: (ids::arxiv_split(a).1.is_none()).then(|| a.clone()), https_only: true }),
             _ => None,
         };
-        let new = NewItem { entry, pdf: None, download, file_name: None, keep_key: false, incomplete: None, fetched: Some(res.bibtex), resolved: Some(id.clone()), recognized: None, possible: Vec::new() };
+        let new = NewItem { entry, pdf: None, download, file_name: None, keep_key: false, incomplete, resolved: fetched.is_some().then(|| id.clone()), fetched, recognized: None, possible: Vec::new() };
         self.create(new, parent, opts)
     }
 

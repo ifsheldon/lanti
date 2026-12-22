@@ -20,13 +20,12 @@
 //! window that added it ([`Adds`]).
 
 use super::back::{Back, News};
-use super::{Failed, Pick, State, notice, platform};
+use super::{Failed, Pick, State, network, notice, platform};
 use crate::app::App;
 use crate::edit::Closing;
 use crate::windows::Id;
 use reader_i18n::t;
-use lanti_library::ingest::{self, AddError, AddOptions, Added, Ingest, Input, NewVersion, Request, Services};
-use lanti_library::net::{NetError, Recognized, Recognizer, RecognizerInput};
+use lanti_library::ingest::{self, AddError, AddOptions, Added, Ingest, Input, NewVersion, Request};
 use lanti_library::{Project, scan};
 use rune::{TextEdit, Tx};
 use std::collections::{BTreeMap, VecDeque};
@@ -44,8 +43,6 @@ pub struct Job {
     pub label: String,
     req: Request,
     opts: AddOptions,
-    /// Send its PDF to the recogniser (Settings' switch, spec 10.1).
-    recognize: bool,
     /// The project it goes into: the one shown when it was asked for, even if the person has
     /// switched since.
     root: PathBuf,
@@ -171,13 +168,12 @@ impl Queue {
 
     /// Queue `reqs` for `project`.
     fn add(&mut self, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions) {
-        let recognize = super::first_run::recognize();
         let mut jobs = Vec::new();
         for req in reqs {
             self.next += 1;
             let label = label(&req);
             self.rows.push(Row { id: self.next, label: label.clone(), root: project.to_path_buf(), window: me });
-            jobs.push(Job { id: self.next, label, req, opts: opts.clone(), recognize, root: project.to_path_buf(), window: me });
+            jobs.push(Job { id: self.next, label, req, opts: opts.clone(), root: project.to_path_buf(), window: me });
         }
         self.batches.entry(project.to_path_buf()).or_default().0 += jobs.len();
         self.rev += 1;
@@ -265,16 +261,6 @@ impl State {
     }
 }
 
-/// The recogniser while Settings' switch is off: it finds nothing, without being asked, so a PDF
-/// becomes an item left to be completed (spec 10.1); DOIs and arXiv ids still resolve.
-pub(super) struct Off;
-
-impl Recognizer for Off {
-    fn recognize(&self, _: &RecognizerInput) -> Result<Option<Recognized>, NetError> {
-        Ok(None)
-    }
-}
-
 /// The project shown, when it's read.
 fn shown_root(s: &App) -> Option<PathBuf> {
     s.library.data.as_ref().filter(|_| !s.library.stale()).map(|d| d.lib.project.root.clone())
@@ -307,7 +293,6 @@ fn enqueue_to(s: &mut App, project: PathBuf, reqs: Vec<Request>, opts: AddOption
 /// keeps them).
 fn work(shared: Arc<Mutex<Shared>>) {
     let net = platform::net();
-    let off = Off;
     let mut lib: Option<(PathBuf, lanti_library::Library)> = None;
     loop {
         let job = {
@@ -333,8 +318,7 @@ fn work(shared: Arc<Mutex<Shared>>) {
             };
         }
         let Some((_, l)) = lib.as_mut() else { continue };
-        let recognizer: &dyn Recognizer = if job.recognize { net.recognizer.as_ref() } else { &off };
-        let mut ing = Ingest::new(l, Services { recognizer, resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: platform::pdf() });
+        let mut ing = Ingest::new(l, network::services(&net, Some(&job.req)));
         let r = ing.add(&job.req, &job.opts);
         // A replaced PDF may set the text elsewhere: the annotations follow it (spec 5), as
         // `lib add --new-version replace` does.
@@ -471,7 +455,7 @@ pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
         return;
     }
     let Some(item) = s.library.data.as_ref().and_then(|d| d.lib.items.get(index)) else { return };
-    let (key, collection, bare) = (item.key.clone(), beside(s, item), item.attachments().is_empty());
+    let (key, collection, bare) = (item.key.clone(), beside(s, item), item.wants_pdf());
     if let [one] = files
         && bare
         && lanti_library::ingest::looks_like_pdf(one)

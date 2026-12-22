@@ -76,6 +76,8 @@ const KNOWN: &[(&str, Kind)] = &[
     ("agents.local", Kind::Switch),
     // `stable` or `dev`; unset, the build's own (src/updater).
     ("updates.channel", Kind::Text),
+    // On unless set off: a new version is looked for once a day; off, only when asked (src/updater).
+    ("updates.check", Kind::Switch),
     // On unless set off: a new version downloads by itself; off, it waits for Update now (src/updater).
     ("updates.download", Kind::Switch),
     // `quit`, `ask` or `now`: when a downloaded update installs (src/updater).
@@ -84,6 +86,9 @@ const KNOWN: &[(&str, Kind)] = &[
     // recogniser (on unless false): the welcome's (src/library/first_run.rs).
     ("annotation-name", Kind::Text),
     ("library.recognize-pdfs", Kind::Switch),
+    // What else the library may use the network for, on unless false (src/library/network.rs).
+    ("library.look-up", Kind::Switch),
+    ("library.download-pdfs", Kind::Switch),
     // `switch` or `stay`: after a drop on another project (src/library/first_run.rs).
     ("library.drop-other-project", Kind::Text),
     ("library.stay-in-background", Kind::Switch),

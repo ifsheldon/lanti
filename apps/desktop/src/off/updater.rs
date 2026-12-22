@@ -39,4 +39,8 @@ pub mod view {
     pub fn settings(_: &App, _: &Kit) -> Option<El> {
         None
     }
+
+    pub fn check_setting(_: &Kit) -> Option<El> {
+        None
+    }
 }

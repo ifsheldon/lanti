@@ -290,6 +290,7 @@ pub fn settings(s: &App, k: &Kit) -> Option<El> {
         Status::Off(super::Off::Source) => (t::updates_source().into(), false, None),
         Status::Off(super::Off::Disabled) => (t::updates_disabled().into(), false, None),
         Status::Off(super::Off::Managed) => (t::updates_managed().into(), false, None),
+        Status::Current { checked: false } if !super::auto_check() => (t::updates_check_off().into(), false, None),
         Status::Current { checked: false } => (t::updates_about().into(), false, None),
         Status::Current { checked: true } => (t::updates_current(display_name()), false, None),
         Status::Checking => (t::updates_checking().into(), false, None),
@@ -314,7 +315,7 @@ pub fn settings(s: &App, k: &Kit) -> Option<El> {
             .on_toggle(|_: &mut App| {
                 // On is the default, left unset.
                 crate::config::set(super::DOWNLOAD_SETTING, super::auto_download().then_some(false));
-                super::check_now();
+                super::changed();
             })
             .build(crate::chrome::switch_kit(k.dark))
             .key("updates-download-switch");
@@ -327,6 +328,25 @@ pub fn settings(s: &App, k: &Kit) -> Option<El> {
         rows.push(setting(k, "update-channel", t::update_channel(), Some(t::update_channel_about()), Some(channel)));
     }
     Some(section(k, "updates", Some(t::updates()), rows))
+}
+
+/// The switch for looking once a day, in Settings ▸ General ▸ Network with the others for what the
+/// app does by itself there; none in a copy that never looks.
+pub fn check_setting(k: &Kit) -> Option<El> {
+    super::checks().then(|| {
+        let on = super::auto_check();
+        let switch = Switch::new(on)
+            .label(t::updates_check_auto())
+            .hide_label()
+            .on_toggle(move |_: &mut App| {
+                // On is the default, left unset.
+                crate::config::set(super::CHECK_SETTING, on.then_some(false));
+                super::changed();
+            })
+            .build(crate::chrome::switch_kit(k.dark))
+            .key("updates-check-switch");
+        crate::settings::setting(k, "updates-check-auto", t::updates_check_auto(), Some(t::updates_check_auto_about()), Some(switch))
+    })
 }
 
 /// When to install; the default, When I quit or restart, is left unset.
@@ -348,6 +368,6 @@ fn channel_menu(s: &mut App, _: &mut Tx) {
     crate::own_menu::open(s, t::update_channel(), rows, At::Under("update-channel".into()), |_, picked, _| {
         // Stable is the default for every build, so it's left unset; Dev is always persisted.
         crate::config::set(super::CHANNEL_SETTING, super::channel_setting_value(picked));
-        super::channel_changed();
+        super::changed();
     });
 }

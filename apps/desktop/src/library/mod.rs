@@ -96,6 +96,7 @@ pub mod ingest;
 mod links;
 mod menu;
 mod moves;
+mod network;
 mod notice;
 mod platform;
 mod prefs;
@@ -357,10 +358,10 @@ pub struct State {
 /// How long the project shown before stays in view while the next one is read.
 pub(crate) const KEEP_SHOWN: std::time::Duration = std::time::Duration::from_millis(150);
 
-/// Settings ▸ General ▸ Library: the name, the recognition switch, where a drop on another
-/// project leaves the library. Then the command line and the agents' skill.
+/// Settings ▸ General: the Library section, the command line and the agents' skill, and what may
+/// use the network.
 pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {
-    rune::col().w_full().gap(24.0).child(first_run::settings(s, k)).child(tools::settings(k))
+    rune::col().w_full().gap(24.0).child(first_run::settings(s, k)).child(tools::settings(k)).child(network::settings(k))
 }
 
 /// The app quitting: the places of library attachments kept; Deletes still waiting on their Undo

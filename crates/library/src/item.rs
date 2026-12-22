@@ -359,6 +359,12 @@ impl Item {
         self.errors.iter().any(|e| e.file == file)
     }
 
+    /// Whether a PDF given to it is its attachment: it has none, or only one that was never
+    /// downloaded (listed with its address and no hash).
+    pub fn wants_pdf(&self) -> bool {
+        self.attachments().iter().all(|a| !a.on_disk && a.hash.is_none())
+    }
+
     /// Attachments: those `lock.toml` lists (in its order), then files on disk it doesn't.
     pub fn attachments(&self) -> Vec<Attachment> {
         let main = self.main_attachment();

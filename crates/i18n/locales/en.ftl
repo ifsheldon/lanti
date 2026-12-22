@@ -1629,6 +1629,12 @@ updates-source = This copy was built from source, so it doesn’t check for upda
 updates-disabled = Updates are turned off for this launch.
 # Settings row when the computer's administrator turned updates off.
 updates-managed = Your organization manages updates on this computer.
+# Settings row and its switch: whether the app looks for a new version by itself.
+updates-check-auto = Check for updates automatically
+# Settings: under that switch. GitHub is a name; “Check for updates” is the button check-for-updates.
+updates-check-auto-about = GitHub is asked once a day for the newest version. When it’s off, only when you choose Check for updates.
+# Settings row: the updater's state while that switch is off.
+updates-check-off = New versions aren’t looked for automatically.
 # Settings row and its switch: whether a new version downloads by itself.
 updates-download-auto = Download updates automatically
 updates-download-auto-about = When it’s off, you’re told about a new version, and it downloads when you choose Update now.
@@ -5162,6 +5168,20 @@ library-your-name-about = Written on the annotations you add, to tell them from 
 library-recognize = Recognise dropped PDFs automatically
 # The welcome and Settings: under the switch: what leaves the computer when it's on. Zotero, doi.org and arXiv are names; keep them.
 library-recognize-about = To recognise a PDF, the text of its first 5 pages is sent to Zotero’s server; looking up bibliographic data visits doi.org, arXiv and library catalogues.
+# Settings: heading of the switches for what the app sends to, or fetches from, the internet.
+library-network = Network
+# Settings: under the switch library-recognize: what leaves the computer when it's on, and what happens when it's off.
+library-recognize-sends = The text of a PDF’s first 5 pages, its file name and its built-in details go to Zotero’s server. When it’s off, a PDF that can’t be identified on this computer is added without its details.
+# Settings: switch: ask online catalogues for a paper's title, authors and so on.
+library-lookup = Look up bibliographic data
+# Settings: under that switch. The last sentence is about the app's own extension in the browser, which looks papers up by itself.
+library-lookup-about = A paper’s DOI, arXiv ID or ISBN goes to doi.org, arXiv or library catalogues. When it’s off, a paper added by one of these waits to be completed. What the browser extension looks up isn’t affected.
+# Settings: switch: fetch the PDF of a paper that is added.
+library-download = Download papers’ PDFs
+# Settings: under that switch.
+library-download-about = A paper added from arXiv comes with its PDF. When it’s off, drop the PDF on the paper yourself. If you paste a PDF’s address, it’s still downloaded.
+# Error text: why something wasn't looked up or downloaded. { $switch } is the switch's own name in Settings, { $section } the heading it is under (library-network).
+library-switched-off = “{ $switch }” is off in Settings, under { $section }.
 # Settings ▸ General: the heading over the next two rows. "Agents" are AI coding agents such as Claude Code and Codex.
 library-tools = Command line and agents
 # The welcome: switch. $command is the command's name, typed in a terminal. The skill is a file of instructions agents read ("skill" is their own word for it).

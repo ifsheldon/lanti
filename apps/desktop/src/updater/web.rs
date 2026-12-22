@@ -333,4 +333,8 @@ pub mod view {
         let rows = vec![setting_with(k, "updates", &t::updates_app_version(display_name(), super::version()), Some(text(about).font(k.ty.small).color(color).wrap().w_full()), Some(controls))];
         Some(section(k, "updates", Some(t::updates()), rows))
     }
+
+    pub fn check_setting(_: &Kit) -> Option<El> {
+        None
+    }
 }

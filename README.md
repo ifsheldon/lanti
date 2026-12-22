@@ -113,11 +113,13 @@ For agents such as Claude Code and Codex, [`skills/lanti`](skills/lanti/SKILL.md
 
 ## What leaves your computer
 
-- **Recognising a PDF.** The text of its first 5 pages, its file name and its embedded metadata are sent to Zotero's recognition service. A PDF that carries arXiv's stamp is identified by the stamp and isn't sent. In the app you can turn this off, in the welcome or in Settings.
+In the app, recognising, looking up, downloading PDFs and checking for updates each have a switch in Settings, General, under Network. A command you type isn't affected by them.
+
+- **Recognising a PDF.** The text of its first 5 pages, its file name and its embedded metadata are sent to Zotero's recognition service. A PDF that carries arXiv's stamp is identified by the stamp and isn't sent.
 - **Looking up a paper.** Its DOI, arXiv id or ISBN is sent to doi.org, arXiv or library catalogues, and its PDF is downloaded from the address it was found at.
 - **Text recognition.** Nothing: it runs on your computer. macOS has its own recogniser; on Windows and Linux, the app downloads the models (31 MB) from Darkline's servers the first time a scan needs them.
 - **Saving from the browser.** The extension gives what it reads to Lanti on the same computer. Like Lanti, it can ask doi.org, arXiv and catalogues about a paper. A PDF opened by itself is recognised as above.
-- **Checking for updates.** Once a day, a released app asks GitHub for the newest version, and downloads it when there is one. GitHub sees what any download shows it, and which version you have. A build from source doesn't check, and `READER_DISABLE_UPDATES=1` turns it off.
+- **Checking for updates.** Once a day, a released app asks GitHub for the newest version, and downloads it when there is one. GitHub sees what any download shows it, and which version you have. A build from source doesn't check, and `READER_DISABLE_UPDATES=1` turns off every check.
 
 There is no account and no telemetry.
 

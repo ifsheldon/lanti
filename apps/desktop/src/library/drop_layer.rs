@@ -277,7 +277,7 @@ fn add_to(project: &str, collection: &str) -> String {
 /// Whether a drop on `item`'s row makes the file its attachment: one PDF, on an item that has
 /// none (`ingest::drop_on_item`).
 pub fn attaches(s: &App, item: &lanti_library::Item) -> bool {
-    drag(s).is_some_and(|d| d.pdfs && d.count == 1) && item.attachments().is_empty()
+    drag(s).is_some_and(|d| d.pdfs && d.count == 1) && item.wants_pdf()
 }
 
 /// Whether it adds annotations to `item`: XFDF files, on an item with a PDF (`exchange`).

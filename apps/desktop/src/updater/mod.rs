@@ -64,6 +64,8 @@ const STOP_WAIT: Duration = Duration::from_secs(1);
 pub const CHANNEL_SETTING: &str = "updates.channel";
 /// Whether a new release downloads by itself (on unless set off).
 pub const DOWNLOAD_SETTING: &str = "updates.download";
+/// Whether a new release is looked for by itself (on unless set off).
+pub const CHECK_SETTING: &str = "updates.check";
 /// When a staged update installs: §quit§ (the default), §ask§ or §now§ (§Install§).
 pub const INSTALL_SETTING: &str = "updates.install";
 
@@ -93,6 +95,11 @@ impl Install {
         let id = crate::config::string(INSTALL_SETTING);
         Install::ALL.into_iter().find(|i| Some(i.id()) == id.as_deref()).unwrap_or(Install::Quit)
     }
+}
+
+/// Whether a new release is looked for by itself, once a day.
+pub fn auto_check() -> bool {
+    crate::config::switch(CHECK_SETTING).unwrap_or(true)
 }
 
 /// Whether a new release downloads by itself.
@@ -261,9 +268,12 @@ fn checks_off() -> bool {
     matches!(lock(&shared().core).phase, Phase::Off(_))
 }
 
-/// The channel setting changed: look at once.
-pub fn channel_changed() {
-    check_now();
+/// The channel or downloading by itself was changed: look at once, unless the person has it look
+/// only when asked.
+pub fn changed() {
+    if auto_check() {
+        check_now();
+    }
 }
 
 /// Restart to update: the worker checks the channel once more, so a release published since this
@@ -313,7 +323,8 @@ pub fn on_quit(relaunch: bool) {
     }
 }
 
-/// Waits `delay` or until woken; true when the worker should stop.
+/// Waits `delay` or until woken, and while checks by itself are off, until asked; true when the
+/// worker should stop.
 fn wait(shared: &Shared, delay: Duration) -> bool {
     // By the wall clock, looked at every few minutes: a laptop's sleep counts towards the day,
     // which neither `Instant` nor a wait does everywhere.
@@ -321,7 +332,11 @@ fn wait(shared: &Shared, delay: Duration) -> bool {
     let mut core = lock(&shared.core);
     let deadline = std::time::SystemTime::now() + delay;
     while !core.check_requested && !core.stop {
-        let Some(left) = deadline.duration_since(std::time::SystemTime::now()).ok().filter(|d| !d.is_zero()) else { break };
+        let left = match deadline.duration_since(std::time::SystemTime::now()).ok().filter(|d| !d.is_zero()) {
+            Some(left) => left,
+            None if auto_check() => break,
+            None => LOOK,
+        };
         core = shared.signal.wait_timeout(core, left.min(LOOK)).unwrap_or_else(|e| e.into_inner()).0;
     }
     core.check_requested = false;

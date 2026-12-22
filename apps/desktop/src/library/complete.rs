@@ -7,11 +7,12 @@
 //! restart. What fails says why in the error pill.
 
 use super::back::{Back, News};
-use super::{Failed, platform};
+use super::{Failed, network, platform};
 use crate::app::App;
 use crate::windows::Id;
 use reader_i18n::t;
-use lanti_library::ingest::{AddError, Completed, Ingest, Services};
+use lanti_library::ingest::{AddError, Completed, Ingest};
+use lanti_library::net::NetErrorKind;
 use lanti_library::{Project, scan};
 use rune::Tx;
 use std::collections::VecDeque;
@@ -25,7 +26,6 @@ struct Item {
     dir: PathBuf,
     key: String,
     root: PathBuf,
-    recognize: bool,
 }
 
 /// One item at a time, as adding does: the services are asked no faster.
@@ -49,17 +49,15 @@ impl Completing {
         }
         let Some(item) = self.waiting.pop_front() else { return };
         let (tx, rx) = channel();
-        let (root, key, recognize) = (item.root.clone(), item.key.clone(), item.recognize);
+        let (root, key) = (item.root.clone(), item.key.clone());
         self.running = Some((item, rx));
         let failed = tx.clone();
         let spawned = crate::background::spawn("library-complete", move || {
             let net = platform::net();
-            let off = super::ingest::Off;
             let r = match Project::open(&root, crate::brand::PROJECT_FILE) {
                 Ok(p) => {
                     let mut lib = scan::scan(&p);
-                    let recognizer: &dyn lanti_library::net::Recognizer = if recognize { net.recognizer.as_ref() } else { &off };
-                    Ingest::new(&mut lib, Services { recognizer, resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: platform::pdf() }).complete(&key, false)
+                    Ingest::new(&mut lib, network::services(&net, None)).complete(&key, false)
                 }
                 Err(e) => Err(AddError::Failed(e)),
             };
@@ -85,7 +83,7 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
     let (dir, key) = (item.dir.clone(), item.key.clone());
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let mut c = s.library.back.completing.borrow_mut();
-    c.waiting.push_back(Item { window: s.library.me, dir, key, root, recognize: super::first_run::recognize() });
+    c.waiting.push_back(Item { window: s.library.me, dir, key, root });
     c.next();
     drop(c);
     s.library.failed = None;
@@ -95,7 +93,7 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
 impl Back {
     /// The answer: the item read again and its fetched BibTeX kept; or why not.
     pub(super) fn pump_complete(&self) {
-        let (Item { window, dir, key, root, .. }, r) = {
+        let (Item { window, dir, key, root }, r) = {
             let mut c = self.completing.borrow_mut();
             let Some(Ok(r)) = c.running.as_ref().map(|(_, rx)| rx.try_recv()) else { return };
             let Some((item, _)) = c.running.take() else { return };
@@ -112,12 +110,15 @@ impl Back {
                 self.reload(&root, &[done.dir]);
             }
             Err(e) => {
+                // Nothing went wrong when a switch is off: which one is what to say.
+                let off = matches!(&e, AddError::Failed(e) if e.code == NetErrorKind::SwitchedOff.code());
                 let why = match e {
                     AddError::Duplicate { key: other, .. } | AddError::OtherVersion { key: other, .. } => t::library_duplicate(&other),
                     AddError::Failed(e) => super::why::why(&e),
                 };
                 tracing::warn!("couldn't complete {}: {why}", dir.display());
-                self.tell(window, News::Failed(Failed { title: t::library_couldnt_complete(&key), details: Some(why), shown: false }));
+                let (title, details) = if off { (why, None) } else { (t::library_couldnt_complete(&key), Some(why)) };
+                self.tell(window, News::Failed(Failed { title, details, shown: false }));
             }
         }
         self.redraw();

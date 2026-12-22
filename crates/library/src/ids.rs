@@ -107,13 +107,20 @@ pub fn doi_key(doi: &str) -> String {
     doi.to_ascii_lowercase()
 }
 
+const ARXIV_HOSTS: [&str; 3] = ["arxiv.org", "www.arxiv.org", "export.arxiv.org"];
+
+/// Whether text is the address of a PDF on arXiv, not of a paper's page.
+pub fn is_arxiv_pdf_url(s: &str) -> bool {
+    url_path(s.trim(), &ARXIV_HOSTS).is_some_and(|p| p.starts_with("pdf/"))
+}
+
 /// An arXiv id typed or pasted, without its `arXiv:` prefix or URL (an abs or pdf page on
 /// arxiv.org, www. or export., any case; its query and fragment dropped); `None` when it isn't one.
 pub fn parse_arxiv(s: &str) -> Option<String> {
     let mut t = s.trim();
     if let Some(rest) = strip_prefix_ci(t, "arxiv:") {
         t = rest.trim_start();
-    } else if let Some(path) = url_path(t, &["arxiv.org", "www.arxiv.org", "export.arxiv.org"]) {
+    } else if let Some(path) = url_path(t, &ARXIV_HOSTS) {
         t = path.strip_prefix("abs/").or_else(|| path.strip_prefix("pdf/"))?;
         t = t.trim_end_matches('/').trim_suffix(".pdf");
     }
