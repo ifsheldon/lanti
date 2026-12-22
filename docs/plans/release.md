@@ -44,8 +44,8 @@
 
 发布前所有者要在 GitHub 上做的：
 
-- [ ] 建一个 `release` 环境，只允许 `lanti` 分支使用。
-- [ ] 把私钥存进这个环境，名字是 `RELEASE_SIGNING_KEY`。
+- [x] 建一个 `release` 环境，只允许 `lanti` 分支使用。
+- [x] 把私钥存进这个环境，名字是 `RELEASE_SIGNING_KEY`。
 
 ## 3. 签名
 
@@ -58,6 +58,7 @@
 - [ ] 用真正的发布演练更新：发布 alpha.1，再发布 alpha.2，macOS 和 Linux 的应用、单独装的命令行各更新一遍。Windows 只能确认构建通过。
 - [ ] 下载页换成核对过的链接后，手动发布官网。
 - [ ] 所有者把 `site/pics/share-en.png` 传到 GitHub 仓库设置的 Social preview。
+- [ ] 设置好 GitHub 上的模板：issue（已有报错和建议两张表，再看一遍）、PR（还没有）、Discussions 的分类和表单（还没有）。
 - [ ] 问 Zotero 是否允许我们用它的识别服务。
 - [ ] Windows 应用带着微软的 `dxcompiler.dll`，把它的许可证文本放进安装包。
 - [ ] 用 `install.sh` 装的 Linux 版，自己更新时只换程序，不换旁边的许可证文本。
