@@ -19,10 +19,8 @@
 //! repository). Source builds (no `READER_VERSION` stamp), `READER_DISABLE_UPDATES=1`
 //! and installs whose administrator set `DisableUpdates` never check.
 
-mod protocol;
 mod signed;
 mod state;
-mod transport;
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(all(unix, not(target_os = "macos")), path = "linux.rs")]
@@ -34,6 +32,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
+use reader_release::{protocol, transport};
 use state::{Available, Core, Phase, Plan, StagedUpdate, build_channel as build_channel_of, channel_setting_value, follow_channel, resolve_channel};
 pub use state::{CHANNELS, Off, Status, UpdateNow, Why};
 
@@ -423,13 +422,11 @@ pub fn channel() -> String {
     resolve_channel(channel_setting().as_deref()).to_owned()
 }
 
-/// The newest release's manifest. GitHub answers `releases/latest/download/<file>` with that file
-/// of the release marked Latest, never a prerelease's, and without the API's limit on requests.
-/// `READER_RELEASE_BASE_URL` (HTTPS only) stands in for the repository's page, to rehearse an
-/// update against a server of one's own.
+/// The newest release's manifest. `READER_RELEASE_BASE_URL` (HTTPS only) stands in for the
+/// repository's page, to rehearse an update against a server of one's own.
 fn manifest_url() -> String {
-    let repository = std::env::var(crate::brand::env_var("RELEASE_BASE_URL")).ok().filter(|o| o.starts_with("https://"));
-    format!("{}/releases/latest/download/{ARTIFACT}.json", repository.as_deref().unwrap_or(crate::brand::SOURCE).trim_end_matches('/'))
+    let base = std::env::var(crate::brand::env_var("RELEASE_BASE_URL")).ok();
+    reader_release::manifest_url(base.as_deref(), crate::brand::SOURCE, ARTIFACT)
 }
 
 /// What the signature's check needs to fetch more of the release: its signed checksums.

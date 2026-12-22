@@ -381,6 +381,8 @@ pub struct App {
     /// The last remote link that couldn't be followed, in words, for the error pill, and for a
     /// file that isn't where the link says, the picker its fix opens.
     pub gotor_notice: Option<(String, Option<crate::nav::PendingGoToR>)>,
+    /// SyncTeX Settings editor fields and inverse-search notice state.
+    pub synctex: crate::synctex::State,
 }
 
 /// How many recent files the empty window lists.
@@ -423,6 +425,7 @@ pub fn apply_config(s: &mut App, agents: [bool; 2]) {
     crate::appearance::reread();
     follow_config(s);
     crate::keymap::reread();
+    crate::synctex::reread(s);
     let [opencode, local] = agents_prefs();
     if opencode != agents[0] {
         crate::agents::set_opencode(opencode);
@@ -538,7 +541,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         ocr: Default::default(),
         title: crate::i18n::display_name().to_string(),
         bench: std::env::var_os(brand::env_var("BENCH")).is_some(),
-        settle: headless && std::env::args().any(|a| a == "--settle"),
+        settle: headless && std::env::args_os().any(|a| a == "--settle"),
         polled: false,
         sharp: None,
         sharp_since: None,
@@ -577,6 +580,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         pending_gotor: None,
         pending_gotor_pick_dest: None,
         gotor_notice: None,
+        synctex: Default::default(),
         gpu: crate::gpu::Scenes::new(std::env::var_os(brand::env_var("TRACE")).is_some()),
         recent: Vec::new(),
         recents: Default::default(),
@@ -805,6 +809,9 @@ pub fn setup(s: &mut App, waker: Waker) {
     crate::windows::set_waker(s.id, waker.clone());
     crate::library::tools::start();
     crate::store::start();
+    if !s.headless {
+        crate::synctex::start();
+    }
     s.waker = Some(waker);
 }
 
@@ -900,6 +907,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     changed |= crate::default_app::news();
     changed |= crate::updater::view::poll(s, tx);
     changed |= crate::agents::poll(s, tx);
+    changed |= crate::synctex::poll(s, tx);
     changed |= crate::reading::poll(s, tx);
     changed |= crate::reading::images::poll(s, tx);
     changed |= crate::media::poll(s, tx);
@@ -1335,6 +1343,7 @@ impl App {
         }
         crate::library::annotations::opened(self, id);
         crate::edit::sync_panel(self);
+        crate::synctex::on_doc_opened(self, id);
         if self.tab().is_some_and(|t| t.id == id) && crate::launch::page_shown() {
             tiles::handoff(self);
         } else {
@@ -1549,11 +1558,13 @@ impl App {
         let tab_id = tab.id;
         // Its model's decode stops now, not when the last copy of the tab's state goes.
         crate::scene3d::on_doc_close(&mut tab);
+        // Shown by another tab, or on its way to another window.
+        let still_open = shared || moving || self.tabs.iter().any(|t| t.path == tab.path);
         #[cfg(target_arch = "wasm32")]
         if !tab.start {
-            let still_open = self.tabs.iter().any(|t| t.path == tab.path);
             crate::drive::tab_closed(&tab.path, still_open);
         }
+        crate::synctex::on_tab_closed(&tab.path, still_open);
         crate::scan::tab_closed(self, tab_id);
         // What the document freed goes back to the system once the threads holding its caches
         // have let go of them.

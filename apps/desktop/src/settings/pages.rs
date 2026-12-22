@@ -213,6 +213,7 @@ fn reader(s: &App, k: &Kit) -> El {
         .gap(24.0)
         .child(section(k, "reader", None, rows))
         .child(section(k, "active-content", Some(t::settings_active_content()), active))
+        .children(crate::synctex::settings(s, k))
         .child(crate::edit::stamping::settings(s, k))
 }
 

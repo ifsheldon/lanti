@@ -27,6 +27,7 @@ const fn m(name: &'static str, category: &'static str, writes: bool, streams: bo
 pub const META: &[CmdMeta] = &[
     m("info", "inspect", false, false, &["info"]),
     m("standards", "inspect", false, false, &["standards"]),
+    m("synctex", "inspect", false, false, &["synctex"]),
     m("outline", "inspect", true, false, &["outline", "bookmarks", "write"]),
     m("links", "inspect", false, false, &["links"]),
     m("annotations", "inspect", false, false, &["annotations", "lib-annotations"]),
@@ -107,6 +108,7 @@ pub const META: &[CmdMeta] = &[
     m("schema", "agent", false, false, &[]),
     m("batch", "agent", false, true, &["batch"]),
     m("mcp", "agent", false, false, &[]),
+    m("update", "maintenance", true, false, &["update"]),
 ];
 
 pub fn meta(name: &str) -> Option<&'static CmdMeta> {
@@ -139,6 +141,7 @@ pub fn schema_of(name: &str) -> Option<Schema> {
     Some(match short {
         "info" => schema_for!(cmd::info::Info),
         "standards" => schema_for!(reader_ops::inspect::StandardsReport),
+        "synctex" => schema_for!(cmd::synctex::SynctexDoc),
         "outline" => schema_for!(cmd::inspect::OutlineDoc),
         "links" => schema_for!(cmd::inspect::LinksDoc),
         "annotations" => schema_for!(cmd::inspect::AnnotationsDoc),
@@ -190,6 +193,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "scan-event" => schema_for!(cmd::scan::ScanEvent),
         "scan-devices" => schema_for!(cmd::scan::DevicesDoc),
         "scan-status" => schema_for!(cmd::scan::StatusDoc),
+        "update" => schema_for!(cmd::update::UpdateDoc),
         "lib-init" => schema_for!(cmd::library::LibInitDoc),
         "lib-list" => schema_for!(cmd::library::LibListDoc),
         "lib-shelf" => schema_for!(cmd::library::LibShelfDoc),
@@ -219,8 +223,8 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
-    "info", "standards", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
-    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-import", "lib-connector", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "error",
+    "info", "standards", "synctex", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
+    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-import", "lib-connector", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
 ];
 
 /// `reader.error/1`, on stderr.
@@ -234,7 +238,7 @@ struct ErrorSchema {
 #[derive(Serialize, JsonSchema)]
 #[allow(dead_code)]
 struct ErrorBody {
-    /// Stable code: `invalid_argument`, `page_out_of_range`, `io`, `invalid_pdf`, `truncated`, `encrypted`, `render_failed`, `unsupported`, `cancelled`, `would_overwrite_input`, `write_failed`; from the library, `library_attachment`, `attachment_missing`, `quote_not_found`, `quote_ambiguous`, `no_such_item`, `not_a_project`; from `mcp`, `outside_root`, `output_too_large`, `busy`, `internal`.
+    /// Stable code: `invalid_argument`, `page_out_of_range`, `io`, `invalid_pdf`, `truncated`, `encrypted`, `render_failed`, `unsupported`, `cancelled`, `would_overwrite_input`, `write_failed`; from the library, `library_attachment`, `attachment_missing`, `quote_not_found`, `quote_ambiguous`, `no_such_item`, `not_a_project`; from `mcp`, `outside_root`, `output_too_large`, `busy`, `internal`; from `update`, `network`, `untrusted_release`, `not_replaceable`, `update_failed`.
     code: String,
     message: String,
     /// What to do instead, when there is something to say.
@@ -365,9 +369,9 @@ fn exit_codes() -> Vec<ExitDoc> {
         ExitDoc { exit: 3, codes: vec!["io", "locked", "port_in_use", "zotero_busy"], meaning: "reading or writing a file failed; lib connector's port is taken; the app-state store was kept busy by another process past the wait; Zotero kept writing to its library" },
         ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated", "unparseable", "invalid_project", "invalid_registry", "duplicate_key", "not_a_pdf", "unreadable", "corrupt", "newer_schema", "invalid_xfdf", "unsupported_zotero"], meaning: "not a PDF the engine can read, or one cut short before any of its pages; a library file that doesn't read, or a key two items hold; an app-state store that doesn't read or is a newer version's; an XFDF file that doesn't read; a Zotero library of a version this can't read" },
         ExitDoc { exit: 5, codes: vec!["encrypted"], meaning: "PDF password missing or wrong, or signing an encrypted PDF" },
-        ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "link_broken", "internal"], meaning: "the operation failed" },
+        ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "link_broken", "internal", "untrusted_release", "not_replaceable", "update_failed"], meaning: "the operation failed" },
         ExitDoc { exit: 7, codes: vec!["scanner_not_found", "scanner_busy", "scanner_offline", "no_paper", "paper_jam", "double_feed", "cover_open", "scanner_error", "no_pages"], meaning: "the scanner isn't there, is in use, or needs the person at it" },
-        ExitDoc { exit: 8, codes: vec!["network", "unavailable", "rejected", "too_large"], meaning: "the network or an online service failed, refused the request, or sent more than the limit (lib add, complete, fetch): try again later" },
+        ExitDoc { exit: 8, codes: vec!["network", "unavailable", "rejected", "too_large"], meaning: "the network or an online service failed, refused the request, or sent more than the limit (lib add, complete, fetch; update): try again later" },
     ]
 }
 

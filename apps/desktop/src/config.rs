@@ -95,6 +95,12 @@ const KNOWN: &[(&str, Kind)] = &[
     // Whether a dialog says what a copy, or a link, is before one is made (library/links.rs).
     ("library.explain-copies", Kind::Switch),
     ("library.explain-links", Kind::Switch),
+    // SyncTeX (src/synctex): editors' forward search and the socket it comes over; inverse
+    // search's editor (a preset's id or `custom`), and a custom one's program and arguments.
+    ("synctex.enabled", Kind::Switch),
+    ("synctex.editor", Kind::Text),
+    ("synctex.editor-program", Kind::Text),
+    ("synctex.editor-args", Kind::List),
 ];
 
 #[derive(Clone, Copy, PartialEq)]

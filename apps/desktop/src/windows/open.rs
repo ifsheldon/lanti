@@ -381,8 +381,9 @@ fn cascade(s: &App) -> Option<WindowPlacement> {
 }
 
 /// Files the system opens with the app (Finder, Explorer, another launch), whichever window it
-/// told: each in the window that has it open, else in the one last used, which comes forward.
-pub fn open_files(s: &mut App, files: Vec<PathBuf>) {
+/// told: each in the window that has it open, else in the one last used, which comes forward
+/// unless `raise` is off.
+pub fn open_files(s: &mut App, files: Vec<PathBuf>, raise: bool) {
     let mut front = s.shared.windows.last_used().unwrap_or(s.id);
     let mut asked = false;
     for f in files {
@@ -397,7 +398,8 @@ pub fn open_files(s: &mut App, files: Vec<PathBuf>) {
     }
     // Unlike a focus request, open consumes the launcher's activation token on Linux.
     // macOS brings the app forward by itself, not the right window of several.
-    if (!cfg!(target_os = "macos") || asked && s.shared.windows.count() > 1)
+    if raise
+        && (!cfg!(target_os = "macos") || asked && s.shared.windows.count() > 1)
         && let Some(h) = handle(front)
     {
         h.open();

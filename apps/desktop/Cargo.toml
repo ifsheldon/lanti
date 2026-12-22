@@ -46,7 +46,7 @@ scanner = ["dep:reader-scan"]
 # Their scan tool drives the scanner; they open files by their paths.
 agents = ["dep:reader-mcp", "dep:base64", "scanner", "fs"]
 # Updates from our GitHub releases (src/updater): its own thread, files on disk.
-updates = ["threads", "fs", "dep:sha2"]
+updates = ["threads", "fs", "dep:reader-release"]
 
 [dependencies]
 reader-ink = { path = "../../crates/ink" }
@@ -103,17 +103,15 @@ png = "0.18"
 base64 = { version = "0.22", optional = true }
 # Passwords wiped from memory when dropped (edit/document.rs).
 zeroize = "1"
-# Updates are checked against the manifest's SHA-256 (src/updater); the version Windows' OCR
-# models take (below).
-sha2 = { version = "0.11", optional = true }
+# Updates (src/updater): the release's manifest, HTTPS through the system's curl, and the release
+# key's signature.
+reader-release = { path = "../../crates/release", optional = true }
 
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# Updates: the release key's signature over the release's SHA256SUMS (src/updater/signed.rs).
-ed25519-dalek = { version = "3", default-features = false }
 reader-plugins = { path = "../../crates/plugins", features = ["engine"] }
 # SVG artwork placed as PDF vectors (reader-ops): off in the browser, where usvg is ~400 KB of
 # app_bg.wasm. The base dependency above keeps every other feature as the wasm build has them.

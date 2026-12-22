@@ -30,4 +30,6 @@ mod scan;
 mod security;
 mod state;
 mod signatures;
+mod synctex;
 mod text_edit;
+mod update;

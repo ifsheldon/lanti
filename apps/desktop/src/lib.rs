@@ -114,6 +114,11 @@ pub mod sounds;
 pub mod split;
 pub mod start;
 pub mod store;
+#[cfg(feature = "fs")]
+pub mod synctex;
+#[cfg(not(feature = "fs"))]
+#[path = "off/synctex.rs"]
+pub mod synctex;
 #[cfg(target_os = "macos")]
 mod terminal;
 #[cfg(feature = "updates")]
@@ -285,6 +290,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     js::dialogs(s, k, &mut layer);
     // A document link's question: a file outside the folder, or the file to choose.
     chrome::gotor_dialog(s, k, &mut layer);
+    synctex::dialog(s, k, &mut layer);
     about::dialog(s, k, &mut layer);
     whats_new::dialog(s, k, &mut layer);
     library::view::layers(s, k, &mut layer);
@@ -416,6 +422,11 @@ pub fn run() {
     }
     #[cfg(any(windows, target_os = "linux"))]
     rune::url_schemes([brand::SCHEME]);
+    // Direct `--synctex-forward` handed to an already-running instance over `synctex.sock` before
+    // any GPU/AppKit initialization, or saved for jump-on-open if launching cold.
+    if synctex::handle_cli_early() {
+        return;
+    }
     #[cfg(any(windows, target_os = "linux"))]
     if !boot::primary() {
         return;
@@ -556,7 +567,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
     });
     app
         .on_open_files(|s: &mut App, files: &[std::path::PathBuf], _tx: &mut rune::Tx| {
-            windows::open::open_files(s, files.to_vec());
+            windows::open::open_files(s, files.to_vec(), true);
         })
         // The browser's extension opens the app so (`brand::SCHEME`): it comes forward, and nothing
         // the link says is looked at, since any page can open one.
@@ -576,6 +587,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
                 edit::image_pages::forget(&t.path);
             }
             if windows::last_to_quit(s) {
+                synctex::stop();
                 // A staged update goes in now, and Restart to update opens it once this process is gone.
                 updater::on_quit(s.shared.restarting.get());
                 // The process may end inside Rune's quit (macOS): no GPU build may outlive it.

@@ -8,11 +8,15 @@
 //! Linux has no OS code signature: the release key's (`signed.rs`) is the check. Staged, it waits
 //! unpacked beside the download; installing (at a quit, or Restart to update) renames its executables over
 //! the installed ones, the app last, and Restart to update starts it once this process has gone.
+//! The CLI beside it is left as it is when it's newer than the update (`update` took it ahead of
+//! the app) or changed since the update was staged.
 
 use std::fs;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+
+use reader_release::cli;
 
 use super::{Method, Why};
 
@@ -32,18 +36,20 @@ pub fn download_target() -> Option<&'static str> {
     None
 }
 
-/// An unpacked, verified release: its folder, the install's folder and the app's name there.
+/// An unpacked, verified release: its folder, the install's folder and the app's name there, and
+/// the CLI beside it as it was when the update was staged, unless it's to stay as it is.
 #[derive(Clone, Debug)]
 pub struct Staged {
     unpacked: PathBuf,
     root: PathBuf,
     app: std::ffi::OsString,
+    cli: Option<Option<cli::Identity>>,
 }
 
 #[cfg(test)]
 impl Staged {
     pub fn dummy() -> Self {
-        Self { unpacked: PathBuf::new(), root: PathBuf::new(), app: Default::default() }
+        Self { unpacked: PathBuf::new(), root: PathBuf::new(), app: Default::default(), cli: None }
     }
 }
 
@@ -93,7 +99,7 @@ pub fn finish_on_launch() {}
 
 
 /// Unpacks the tarball beside it, to install at a quit or Restart to update.
-pub fn stage(archive: &Path, _version: &str) -> Result<Staged, String> {
+pub fn stage(archive: &Path, version: &str) -> Result<Staged, String> {
     let root = install_root().ok_or("this install's receipt no longer matches it")?;
     let app = std::env::current_exe().ok().and_then(|p| p.file_name().map(ToOwned::to_owned)).ok_or("the app has no name")?;
     let unpacked = archive.with_file_name("unpacked");
@@ -104,12 +110,16 @@ pub fn stage(archive: &Path, _version: &str) -> Result<Staged, String> {
         let _ = fs::remove_dir_all(&unpacked);
         return Err(format!("can't unpack the update ({status}), or it has no {}", app.to_string_lossy()));
     }
-    Ok(Staged { unpacked, root, app })
+    let installed = root.join(super::app());
+    let newer = cli::version_of(&installed).is_some_and(|current| cli::older(version, &current));
+    let cli = (!newer).then(|| cli::Identity::of(&installed));
+    Ok(Staged { unpacked, root, app, cli })
 }
 
 /// Renames the release's executables over the installed ones, the app last, so a failure leaves
-/// the app that was running.
+/// the app that was running. The CLI stays when it isn't the file it was at staging.
 fn activate(staged: &Staged) -> Result<(), String> {
+    let cli = std::ffi::OsString::from(super::app());
     let mut files: Vec<_> = fs::read_dir(&staged.unpacked)
         .map_err(|e| e.to_string())?
         .flatten()
@@ -118,6 +128,10 @@ fn activate(staged: &Staged) -> Result<(), String> {
         .collect();
     files.sort_by_key(|f| *f == staged.app);
     for name in files {
+        if name == cli && staged.cli.as_ref() != Some(&cli::Identity::of(&staged.root.join(&name))) {
+            tracing::info!("the CLI is newer than the update, or changed since it was staged (updated on its own): left as it is");
+            continue;
+        }
         let partial = staged.root.join(format!(".{}.partial", name.to_string_lossy()));
         let _ = fs::remove_file(&partial);
         let copied = fs::OpenOptions::new()

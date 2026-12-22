@@ -14,7 +14,7 @@ use std::ffi::OsStr;
 /// the bottom fails until it is named here or in [`NOT_OFFERED`].
 const OFFERED: &[&str] = &[
     // Inspect
-    "info", "outline", "links", "annotations", "forms", "form", "scripts", "script", "attachments", "media", "fonts", "runs", "blocks", "images", "models", "layers", "destinations", "labels", "standards", "verify", "signatures",
+    "info", "outline", "links", "annotations", "forms", "form", "scripts", "script", "attachments", "media", "fonts", "runs", "blocks", "images", "models", "layers", "destinations", "labels", "standards", "synctex", "verify", "signatures",
     // Text
     "text", "words", "export", "chars", "search", "find", "grep", "ocr",
     // Render
@@ -28,6 +28,8 @@ const OFFERED: &[&str] = &[
     "lib", "skill",
     // Self-description and many commands in one process
     "commands", "schema", "batch",
+    // The newest release of ours, in this CLI's place
+    "update",
 ];
 
 /// Upstream's commands Lanti leaves out, each with why. Not parsed, shown or suggested. Only the

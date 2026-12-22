@@ -3,7 +3,7 @@
 # into <dist>, refusing any file that is not a release file of RELEASE_VERSION or that two
 # artifacts both hold, and requiring every one. Then it writes install.sh and install.ps1
 # (render-install.sh), <dist>/SHA256SUMS over everything, its signatures (sign-checksums.sh, with
-# RELEASE_SIGNING_KEY) and the manifest the app's updater reads (release-manifest.sh, with
+# RELEASE_SIGNING_KEY) and the manifests the app's updater and the CLI's `update` read (release-manifest.sh, with
 # RELEASE_SEQUENCE). The build artifacts' own SHA256SUMS are skipped.
 . "$(dirname "$0")/lib.sh"
 
