@@ -131,6 +131,19 @@ pub fn poll(s: &mut App) -> bool {
     changed
 }
 
+/// `s` closes, and what it changed last (its tabs among the recent files) goes to the others,
+/// which it won't be polled for any more.
+pub fn hand_over(s: &mut App) {
+    let shared = Rc::clone(&s.shared);
+    if !s.together.lists.are(s) {
+        let t = &shared.together;
+        t.lists.replace(Lists::of(s));
+        t.thumbs.replace(s.recents.shown.clone());
+        t.rev.set(t.rev.get() + 1);
+        crate::windows::wake();
+    }
+}
+
 /// A window installed or removed a plugin, or one's data changed.
 pub fn plugins_changed(s: &mut App, now: Installed) {
     if s.shared.windows.count() < 2 {

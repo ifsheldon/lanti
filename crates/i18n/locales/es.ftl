@@ -1293,6 +1293,7 @@ mobile-open-in-new-window = Abrir en una ventana nueva
 mobile-move-to-new-window = Mover a una ventana nueva
 new-window = Ventana nueva
 move-to-window = Mover a la ventana de «{ $name }»
+move-to-other-window = Mover a otra ventana…
 mobile-move-tab-left = Mover a la izquierda
 mobile-move-tab-right = Mover a la derecha
 mobile-look-up = Consultar

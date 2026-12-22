@@ -1172,6 +1172,7 @@ mobile-open-in-new-window = 新規ウインドウで開く
 mobile-move-to-new-window = 新規ウインドウに移動
 new-window = 新規ウインドウ
 move-to-window = 「{ $name }」のウインドウに移動
+move-to-other-window = 別のウインドウに移動…
 mobile-move-tab-left = 左に移動
 mobile-move-tab-right = 右に移動
 mobile-look-up = 調べる

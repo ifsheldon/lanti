@@ -66,7 +66,7 @@ struct Kept {
 type Camera = (u32, f32, Fit, f32);
 
 /// A library attachment open in a tab.
-struct Open {
+pub struct Open {
     path: PathBuf,
     hash: Option<String>,
     /// Its place from the store goes into the view when it lands (an open, not a session's tab).
@@ -550,9 +550,19 @@ fn save(s: &mut App, id: u64) {
 
 /// Tab `i` closing: its place now.
 pub fn closing(s: &mut App, i: usize) {
-    let Some(id) = s.tabs.get(i).map(|t| t.id) else { return };
+    leaving(s, i);
+}
+
+/// The same, for a tab going to another window, which goes on keeping its place (`arrived`).
+pub fn leaving(s: &mut App, i: usize) -> Option<Open> {
+    let id = s.tabs.get(i)?.id;
     save(s, id);
-    s.library.reading.open.remove(&id);
+    s.library.reading.open.remove(&id)
+}
+
+/// Tab `id` came from another window, which kept `open` of it.
+pub fn arrived(s: &mut App, id: u64, open: Open) {
+    s.library.reading.open.insert(id, open);
 }
 
 /// The window closing, or the app quitting: every tab's place, and the store's thread given a

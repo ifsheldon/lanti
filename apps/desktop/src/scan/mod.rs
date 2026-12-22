@@ -887,6 +887,11 @@ pub fn defer_closing(s: &mut App, id: u64, closing: crate::edit::Closing) -> boo
 }
 
 /// Tab `id` closed: cancel queued/running scan OCR and drop per-tab scan state.
+/// Pages are being scanned into tab `id`.
+pub fn running_in(s: &App, id: u64) -> bool {
+    s.scan.tab == Some(id) && s.scan.run.is_some()
+}
+
 pub fn tab_closed(s: &mut App, id: u64) {
     if let Some(r) = &s.scan.reader {
         r.cancel_tab(id);

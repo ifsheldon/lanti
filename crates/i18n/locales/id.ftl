@@ -1172,6 +1172,7 @@ mobile-open-in-new-window = Buka di jendela baru
 mobile-move-to-new-window = Pindahkan ke jendela baru
 new-window = Jendela baru
 move-to-window = Pindahkan ke jendela “{ $name }”
+move-to-other-window = Pindahkan ke jendela lain…
 mobile-move-tab-left = Pindahkan ke kiri
 mobile-move-tab-right = Pindahkan ke kanan
 mobile-look-up = Cari info

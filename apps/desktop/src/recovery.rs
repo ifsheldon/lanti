@@ -807,6 +807,17 @@ pub fn write_now(s: &mut App, i: usize) -> Option<WriteAck> {
     Some(rx)
 }
 
+impl Recovery {
+    /// When tab `id` was saved last, for the window it goes to.
+    pub fn saved_at(&self, id: u64) -> Option<u64> {
+        self.saved.get(&id).copied()
+    }
+
+    pub fn set_saved(&mut self, id: u64, at: u64) {
+        self.saved.insert(id, at);
+    }
+}
+
 /// Waits (up to two seconds) for the journals queued so far: before the app quits.
 pub fn flush(s: &App) {
     if let Some(tx) = s.shared.recovery.jobs.borrow().as_ref() {

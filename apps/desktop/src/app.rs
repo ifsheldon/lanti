@@ -160,6 +160,12 @@ pub enum Opened {
 }
 
 impl Opened {
+    /// The tab it's for.
+    pub(crate) fn tab(&self) -> u64 {
+        match self {
+            Opened::Doc { tab, .. } | Opened::Outline { tab, .. } | Opened::Sizes { tab, .. } | Opened::Form { tab, .. } => *tab,
+        }
+    }
     /// A document another tab has open (documents.rs).
     pub(crate) fn shared(tab: u64, doc: Document) -> Self {
         Opened::Doc {
@@ -629,6 +635,7 @@ fn restore(app: &mut App, boot: Option<&'static crate::boot::Boot>) {
         }
         app.prune_tab_groups();
         app.active = b.active.min(app.tabs.len().saturating_sub(1));
+        crate::windows::open::restore(app, &b.others);
         app.sync_two = b.sync_two;
         app.settings.restore(&b.settings_page);
         if let Some(sp) = &b.split {
@@ -648,58 +655,69 @@ fn restore(app: &mut App, boot: Option<&'static crate::boot::Boot>) {
     // Restore the last session (headless runs only open what they are given).
     let restored = if app.use_session() { app.dirs.as_ref().and_then(|d| session::load_for_launch(d.state())).or_else(session::load_web) } else { None };
     if let Some(sess) = restored {
-        app.sidebar = sess.sidebar;
-        crate::edit::restore_panel(app, &sess.sidebar_panel);
-        app.tab_layout = sess.tab_layout;
-        app.tab_groups = sess.tab_groups.clone();
-        app.recent = sess.recent.clone();
-        crate::recents::restore(app, &sess.recent_meta);
-        app.folds = sess.folds.clone();
-        app.reading_docs = sess.reading.clone();
-        // Kept for the next session, as headless runs have no window to place.
-        if !app.headless {
-            app.window = sess.window;
-        }
-        app.last_view = sess.view.clone();
-        for t in &sess.tabs {
-            if t.path.exists() {
-                let group = t.group.filter(|g| app.tab_groups.iter().any(|x| x.id == *g));
-                let id = app.add_tab(t.path.clone());
-                let tab = app.tabs.last_mut().unwrap();
-                tab.group = group;
-                tab.view.fit = Fit::parse(&t.fit);
-                tab.view.restore = Some(t.restore());
-                if let Some(r) = &t.second {
-                    let mut v = crate::tab::new_view(tab.view.page_theme);
-                    (v.fit, v.restore) = (Fit::parse(&r.fit), Some(r.restore()));
-                    tab.second = Some(v);
-                }
-                let _ = id;
-            }
-        }
-        app.prune_tab_groups();
-        app.active = sess.active.min(app.tabs.len().saturating_sub(1));
-        app.sync_two = sess.sync_two;
-        app.settings.restore(&sess.settings_page);
-        // Only when every tab came back, so the indices still name the split's.
-        if let Some(sp) = sess.split.as_ref().filter(|_| app.tabs.len() == sess.tabs.len()) {
-            let ids = sp.tabs.map(|i| app.tabs.get(i).map(|t| t.id));
-            if let [Some(a), Some(b)] = ids {
-                crate::split::restore(app, sp, [a, b]);
-            }
-        }
-        let mut order: Vec<(u64, PathBuf)> = app.tabs.iter().map(|t| (t.id, t.path.clone())).collect();
-        if !order.is_empty() {
-            order.swap(0, app.active);
-        }
-        for (id, path) in order {
-            app.start_open(id, path);
-        }
+        restore_session(app, &sess);
+        crate::windows::open::restore(app, &sess.others);
     }
     for p in args {
         app.open_path(p);
     }
     crate::launch::mark("app.init.done");
+}
+
+/// A window's part of the session: its tabs and how it looked.
+pub fn restore_session(app: &mut App, sess: &Session) {
+    app.sidebar = sess.sidebar;
+    crate::edit::restore_panel(app, &sess.sidebar_panel);
+    app.tab_layout = sess.tab_layout;
+    app.tab_groups = sess.tab_groups.clone();
+    app.recent = sess.recent.clone();
+    crate::recents::restore(app, &sess.recent_meta);
+    app.folds = sess.folds.clone();
+    app.reading_docs = sess.reading.clone();
+    // Kept for the next session, as headless runs have no window to place.
+    if !app.headless {
+        app.window = sess.window;
+    }
+    app.last_view = sess.view.clone();
+    for t in &sess.tabs {
+        if t.path.exists() {
+            let group = t.group.filter(|g| app.tab_groups.iter().any(|x| x.id == *g));
+            let id = app.add_tab(t.path.clone());
+            let tab = app.tabs.last_mut().unwrap();
+            tab.group = group;
+            tab.view.fit = Fit::parse(&t.fit);
+            tab.view.restore = Some(t.restore());
+            if let Some(r) = &t.second {
+                let mut v = crate::tab::new_view(tab.view.page_theme);
+                (v.fit, v.restore) = (Fit::parse(&r.fit), Some(r.restore()));
+                tab.second = Some(v);
+            }
+            let _ = id;
+        }
+    }
+    app.prune_tab_groups();
+    app.active = sess.active.min(app.tabs.len().saturating_sub(1));
+    app.sync_two = sess.sync_two;
+    app.settings.restore(&sess.settings_page);
+    // Only when every tab came back, so the indices still name the split's.
+    if let Some(sp) = sess.split.as_ref().filter(|_| app.tabs.len() == sess.tabs.len()) {
+        let ids = sp.tabs.map(|i| app.tabs.get(i).map(|t| t.id));
+        if let [Some(a), Some(b)] = ids {
+            crate::split::restore(app, sp, [a, b]);
+        }
+    }
+    let mut order: Vec<(u64, PathBuf)> = app.tabs.iter().map(|t| (t.id, t.path.clone())).collect();
+    if !order.is_empty() {
+        order.swap(0, app.active);
+    }
+    for (n, (id, path)) in order.into_iter().enumerate() {
+        // The window's others once it's up, one after another (`poll`).
+        if n == 0 || app.headless {
+            app.start_open(id, path);
+        } else {
+            app.deferred.push((id, path));
+        }
+    }
 }
 
 /// The focused view settling: pages moving to a new layout go to rest a frame after the view
@@ -884,9 +902,11 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         changed |= tiles::sync(s);
     }
     while let Ok(o) = s.opened_rx.try_recv() {
+        let Some(o) = crate::windows::open::stray(s, o) else { continue };
         s.on_opened(o);
         changed = true;
     }
+    changed |= crate::windows::open::poll(s, tx);
     crate::edit::document::focus_password(s, tx);
     if let Some(rx) = &s.copy_rx
         && let Ok(text) = rx.try_recv()
@@ -1454,9 +1474,15 @@ impl App {
         if crate::drive::defer_close(self, i) {
             return;
         }
+        drop(self.remove_tab(i, false));
+    }
+
+    /// Tab `i` off the strip: closed, or (`moving`) on its way to another window as it is
+    /// (windows/open.rs).
+    pub(crate) fn remove_tab(&mut self, i: usize, moving: bool) -> Tab {
         // Another tab shows the document: it stays open, with its file and its changes.
         let shared = crate::documents::shared(self, i);
-        if !shared {
+        if !shared && !moving {
             crate::js::closing(self, i);
         }
         // The last view goes on to the next document opened, also once no tab is left.
@@ -1468,9 +1494,12 @@ impl App {
         let keep = crate::split::closing(self, self.tabs[i].id);
         crate::library::closing(self, i);
         let mut tab = self.tabs.remove(i);
-        crate::documents::closed(self, tab.id, tab.edit.open);
+        if !moving {
+            crate::documents::closed(self, tab.id, tab.edit.open);
+        }
         tab.search.stop();
-        if tab.edit.untitled {
+        if moving {
+        } else if tab.edit.untitled {
             if !shared {
                 crate::edit::image_pages::forget(&tab.path);
             }
@@ -1501,7 +1530,6 @@ impl App {
             let still_open = self.tabs.iter().any(|t| t.path == tab.path);
             crate::drive::tab_closed(&tab.path, still_open);
         }
-        drop(tab);
         crate::scan::tab_closed(self, tab_id);
         // What the document freed goes back to the system once the threads holding its caches
         // have let go of them.
@@ -1528,6 +1556,7 @@ impl App {
             let (lists, _) = reader_core::display_list_usage();
             eprintln!("trace: {:>7.1} ms tab closed, {} open ({} documents alive, display lists {} MB, tiles {} MB)", process_ms(), self.tabs.len(), reader_core::live_documents(), lists >> 20, self.renderer.stats().bytes >> 20);
         }
+        tab
     }
 
     /// Move tab `from` to `to`, taking the group of the tab it is dropped on; the active tab
@@ -1663,6 +1692,8 @@ impl App {
             settings_page: self.settings.page_id(),
             window: self.window.filter(session::SavedWindow::valid),
             view: self.current_last_view(),
+            project: None,
+            others: Vec::new(),
         }
     }
 
@@ -1713,7 +1744,7 @@ impl App {
         }
         let now = now || self.headless;
         let Some(dir) = self.dirs.as_ref().map(|d| d.state().to_path_buf()) else { return };
-        let sess = self.session();
+        let sess = crate::windows::open::session(self);
         if now {
             session::save_or_log(&dir, &sess);
         } else {

@@ -25,6 +25,7 @@ pub fn set_reopens(s: &mut crate::app::App, on: bool) {
 pub fn for_launch(mut s: Session) -> Session {
     if !reopens() {
         (s.tabs, s.split, s.active) = (Vec::new(), None, 0);
+        s.others.clear();
     }
     if !crate::recents::enabled() {
         (s.recent, s.recent_meta) = (Vec::new(), Vec::new());
@@ -138,6 +139,13 @@ pub struct Session {
     /// most readers do (Preview, Evince, SumatraPDF), rather than at the fit to width.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<LastView>,
+    /// The project the window's library shows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<PathBuf>,
+    /// The other windows, each with its own part of this alone (windows/open.rs). Beside the
+    /// first one's rather than around it, so a build from before them still reads the session.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<Session>,
 }
 
 /// The window's place when it isn't maximized, as Rune reports it (`rune::WindowPlacement`,

@@ -387,14 +387,6 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         .on_quit_request(edit::on_quit_request)
 }
 
-#[cfg(any(windows, target_os = "linux"))]
-fn reopen(s: &App) {
-    // Unlike a focus request, open consumes the launcher's activation token on Linux.
-    if let Some(window) = windows::handle(s.id) {
-        window.open();
-    }
-}
-
 /// The desktop application: the window, its menu bar and the event loop.
 pub fn run() {
 
@@ -543,16 +535,10 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
     #[cfg(any(windows, target_os = "linux"))]
     let app = app.on_open_args(|app, launch, _| {
         boot::open_args(app, launch);
-        reopen(app);
     });
     app
         .on_open_files(|s: &mut App, files: &[std::path::PathBuf], _tx: &mut rune::Tx| {
-            for f in files {
-                s.open_path(f.clone());
-            }
-            // D-Bus Open delivers files without a secondary process's arguments.
-            #[cfg(target_os = "linux")]
-            reopen(s);
+            windows::open::open_files(s, files.to_vec());
         })
         .on_close(windows::closed)
         .on_quit(|s: &mut App, _tx: &mut rune::Tx| {

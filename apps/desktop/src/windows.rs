@@ -3,6 +3,8 @@
 //! many windows there are (docs/plans/windows.md). It never knows an `App`: a window asks, and
 //! hears what came of it when it next looks.
 
+pub mod open;
+
 use crate::app::App;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -14,6 +16,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub type Id = u64;
 /// The one the app starts with.
 pub const FIRST: Id = 1;
+
+/// There can be more than one: not in the browser, where the page is the window.
+pub const BUILT: bool = !cfg!(target_arch = "wasm32");
 
 /// What every window shares.
 pub struct Shared {
@@ -31,13 +36,14 @@ pub struct Shared {
     /// The windows with nothing unsaved, for an update that restarts by itself.
     pub idle: RefCell<Vec<Id>>,
     pub recovery: crate::recovery::Shared,
+    pub exchange: open::Exchange,
 }
 
 impl Shared {
     /// For the app's first window.
     pub fn new() -> Rc<Shared> {
         let windows = Rc::new(Windows::default());
-        Rc::new(Shared { library: Rc::new(crate::library::back::Back::new(Rc::clone(&windows))), docs: Rc::default(), windows, together: Default::default(), launched: Cell::new(false), restarting: Cell::new(false), quits: Cell::new(0), idle: RefCell::default(), recovery: Default::default() })
+        Rc::new(Shared { library: Rc::new(crate::library::back::Back::new(Rc::clone(&windows))), docs: Rc::default(), windows, together: Default::default(), launched: Cell::new(false), restarting: Cell::new(false), quits: Cell::new(0), idle: RefCell::default(), recovery: Default::default(), exchange: Default::default() })
     }
 }
 
@@ -90,6 +96,16 @@ impl Windows {
 /// waited for it goes on in the window last used.
 pub fn closed(s: &mut App, _: &mut rune::Tx) {
     crate::library::on_close(s);
+    // The app goes on: its tabs are closed (they're among the recent files then), and it's no
+    // longer in the session.
+    if s.shared.windows.count() > 1 {
+        for i in (0..s.tabs.len()).rev() {
+            s.remove_tab(i, false);
+        }
+        crate::together::hand_over(s);
+        open::forget(s);
+        s.save_session(false);
+    }
     // A scan or dropped pictures never saved, let go of with the window that showed them.
     for i in (0..s.tabs.len()).filter(|&i| s.tabs[i].edit.untitled && !crate::documents::in_another_window(s, i)) {
         crate::edit::image_pages::forget(&s.tabs[i].path);
@@ -109,6 +125,9 @@ pub fn closed(s: &mut App, _: &mut rune::Tx) {
 pub fn focused(s: &App) {
     let before = s.shared.windows.last_used().filter(|w| *w != s.id);
     s.shared.windows.used(s.id);
+    if before.is_some() {
+        crate::library::came_forward(s);
+    }
     if let Some(h) = before.and_then(handle) {
         h.update(|s: &mut App, _: &mut rune::Tx| {
             crate::edit::commit_typing(s);

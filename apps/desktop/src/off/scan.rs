@@ -40,6 +40,9 @@ pub(crate) fn saving_waits(_s: &App, _id: u64) -> bool {
 pub fn defer_closing(_s: &mut App, _id: u64, _closing: crate::edit::Closing) -> bool {
     false
 }
+pub fn running_in(_s: &App, _id: u64) -> bool {
+    false
+}
 pub fn tab_closed(_s: &mut App, _id: u64) {}
 pub fn untitled_name(_path: &Path) -> Option<String> {
     None

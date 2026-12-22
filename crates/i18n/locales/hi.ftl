@@ -1233,6 +1233,7 @@ mobile-open-in-new-window = नई विंडो में खोलें
 mobile-move-to-new-window = नई विंडो में ले जाएँ
 new-window = नई विंडो
 move-to-window = “{ $name }” वाली विंडो में ले जाएँ
+move-to-other-window = किसी दूसरी विंडो में ले जाएँ…
 mobile-move-tab-left = बाएँ ले जाएँ
 mobile-move-tab-right = दाएँ ले जाएँ
 mobile-look-up = लुक अप

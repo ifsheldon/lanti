@@ -1172,6 +1172,7 @@ mobile-open-in-new-window = 새로운 윈도우에서 열기
 mobile-move-to-new-window = 새로운 윈도우로 이동
 new-window = 새로운 윈도우
 move-to-window = ‘{ $name }’이(가) 있는 윈도우로 이동
+move-to-other-window = 다른 윈도우로 이동…
 mobile-move-tab-left = 왼쪽으로 이동
 mobile-move-tab-right = 오른쪽으로 이동
 mobile-look-up = 찾아보기

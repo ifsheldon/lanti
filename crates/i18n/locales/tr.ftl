@@ -1236,6 +1236,7 @@ mobile-open-in-new-window = Yeni pencerede aç
 mobile-move-to-new-window = Yeni pencereye taşı
 new-window = Yeni pencere
 move-to-window = “{ $name }” penceresine taşı
+move-to-other-window = Başka bir pencereye taşı…
 mobile-move-tab-left = Sola taşı
 mobile-move-tab-right = Sağa taşı
 mobile-look-up = Araştır

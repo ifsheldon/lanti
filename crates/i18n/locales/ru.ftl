@@ -1308,6 +1308,7 @@ mobile-open-in-new-window = Открыть в новом окне
 mobile-move-to-new-window = Переместить в новое окно
 new-window = Новое окно
 move-to-window = Переместить в окно с «{ $name }»
+move-to-other-window = Переместить в другое окно…
 mobile-move-tab-left = Переместить влево
 mobile-move-tab-right = Переместить вправо
 mobile-look-up = Найти

@@ -1374,6 +1374,7 @@ mobile-open-in-new-window = فتح في نافذة جديدة
 mobile-move-to-new-window = نقل إلى نافذة جديدة
 new-window = نافذة جديدة
 move-to-window = نقل إلى نافذة «{ $name }»
+move-to-other-window = نقل إلى نافذة أخرى…
 mobile-move-tab-left = نقل لليسار
 mobile-move-tab-right = نقل لليمين
 mobile-look-up = بحث عن

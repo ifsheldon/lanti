@@ -158,6 +158,12 @@ pub fn tab_name(s: &App) -> &'static str {
     if s.library.shelf.on { reader_i18n::t::library_shelf_tab() } else { reader_i18n::t::library_tab() }
 }
 
+/// The name of the project it shows.
+pub fn shown_project(s: &App) -> Option<String> {
+    let root = s.library.current.as_ref()?;
+    s.library.projects.iter().find(|p| &p.path == root).map(projects::project_name)
+}
+
 /// A press on the tab `id`: true when it is one of these.
 pub fn select_tab(s: &mut App, id: &str) -> bool {
     match id {
@@ -796,6 +802,13 @@ pub fn selected(s: &mut App) {
     // An item picked from what the search found: the search was used.
     if cursor.is_some() && !st.search.text.trim().is_empty() {
         remember::record_search(s);
+    }
+}
+
+/// The person came to this window, with several open: the next launch starts with its project.
+pub fn came_forward(s: &App) {
+    if s.shared.windows.count() > 1 {
+        save_prefs(s);
     }
 }
 

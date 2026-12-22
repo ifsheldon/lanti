@@ -47,6 +47,8 @@ pub struct Boot {
     /// The window as the session left it, and the view last used (`session::LastView`).
     pub window: Option<crate::session::SavedWindow>,
     pub view: Option<crate::session::LastView>,
+    /// The session's other windows.
+    pub others: Vec<Session>,
 }
 
 static BOOT: OnceLock<Boot> = OnceLock::new();
@@ -143,14 +145,16 @@ pub fn primary() -> bool {
 #[cfg(any(windows, target_os = "linux"))]
 pub fn open_args(app: &mut crate::app::App, launch: rune::LaunchArgs) {
     let cwd = launch.cwd.unwrap_or_default();
+    let mut paths = Vec::new();
     let mut files = false;
     for arg in launch.args {
         if !files && arg == "--" {
             files = true;
         } else if !file_uri(&arg) && (files || !arg.as_encoded_bytes().starts_with(b"--")) {
-            app.open_path(cwd.join(arg));
+            paths.push(cwd.join(arg));
         }
     }
+    crate::windows::open::open_files(app, paths);
 }
 
 /// Called first thing in `main` (not for headless runs, which open synchronously).
@@ -181,8 +185,9 @@ pub fn start(session_on: bool) {
     let sidebar_panel = sess.as_ref().map(|s| s.sidebar_panel.clone()).unwrap_or_default();
     let sync_two = sess.as_ref().is_some_and(|s| s.sync_two);
     let settings_page = sess.as_ref().map(|s| s.settings_page.clone()).unwrap_or_default();
+    let others = sess.as_ref().map(|s| s.others.clone()).unwrap_or_default();
     let (recent, recent_meta, folds, reading, tab_layout, tab_groups) = sess.map(|s| (s.recent, s.recent_meta, s.folds, s.reading, s.tab_layout, s.tab_groups)).unwrap_or_default();
-    let _ = BOOT.set(Boot { tab_layout, tab_groups, renderer, tx, rx: Mutex::new(Some(rx)), tabs: Mutex::new(tabs), active, sidebar, sidebar_panel, recent, recent_meta, folds, reading, split, sync_two, settings_page, window, view });
+    let _ = BOOT.set(Boot { tab_layout, tab_groups, renderer, tx, rx: Mutex::new(Some(rx)), tabs: Mutex::new(tabs), active, sidebar, sidebar_panel, recent, recent_meta, folds, reading, split, sync_two, settings_page, window, view, others });
 }
 
 /// The tabs a launch shows, in order, and the one in front: the session's (none when they don't

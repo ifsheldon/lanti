@@ -141,6 +141,11 @@ impl Documents {
         self.all.borrow().iter().find(|(_, e)| e.now.path == path).map(|(id, _)| *id)
     }
 
+    /// The windows with a view of the document open from `path`.
+    pub fn windows_at(&self, path: &Path) -> Vec<Window> {
+        self.all.borrow().values().filter(|e| e.now.path == path).flat_map(|e| e.views.iter().map(|v| v.0)).collect()
+    }
+
     /// Window `w` closed: its views go.
     pub fn window_closed(&self, w: Window) {
         let mut all = self.all.borrow_mut();
@@ -235,6 +240,15 @@ pub fn closed(s: &App, tab: u64, link: Option<Link>) {
             // What it kept for the document is another's to keep now.
             crate::windows::wake();
         }
+    }
+}
+
+/// Tab `tab` has come to this window from another.
+pub fn moved(s: &App, tab: u64) {
+    for e in s.shared.docs.all.borrow_mut().values_mut() {
+        e.views.iter_mut().filter(|v| v.1 == tab).for_each(|v| v.0 = s.id);
+        #[cfg(feature = "fs")]
+        e.typing.iter_mut().filter(|v| v.1 == tab).for_each(|v| v.0 = s.id);
     }
 }
 

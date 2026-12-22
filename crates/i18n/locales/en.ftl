@@ -2194,6 +2194,8 @@ mobile-move-to-new-window = Move to new window
 new-window = New window
 # Command and tab menu item: moves the tab to another window already open. $name is that window's title: a document or a project.
 move-to-window = Move to the window with “{ $name }”
+# Command (Window menu): moves the tab shown to another window already open; asks which when there are several.
+move-to-other-window = Move to another window…
 # iOS (iPad), a screen reader's action on a tab: moves it one place towards the start of the strip.
 mobile-move-tab-left = Move left
 # iOS (iPad), a screen reader's action on a tab: moves it one place towards the end of the strip.

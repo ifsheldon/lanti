@@ -41,6 +41,8 @@ enum Needs {
     /// An app of its own to quit: not a page in the browser, which closes it (Quit would stop
     /// the page's app and leave it frozen).
     Quit,
+    /// More than one window (windows/open.rs).
+    Windows,
     /// The browser's text recognition, asked for (src/ocr_web.rs); a desktop's is automatic.
     WebOcr,
     /// A desktop's own text recognition (src/ocr.rs), for a page the person asks to recognise.
@@ -58,6 +60,7 @@ impl Needs {
             Needs::Printing => cfg!(feature = "printing"),
             Needs::Agents => cfg!(feature = "agents"),
             Needs::Quit => !cfg!(target_arch = "wasm32"),
+            Needs::Windows => crate::windows::BUILT,
             // Upstream's browser app has both, on upstream's servers and Google client; ours is a
             // page to try the reader on, which has neither.
             Needs::WebOcr | Needs::Drive => false,
@@ -701,6 +704,7 @@ fn table() -> Vec<Command> {
         item("File", msg::OPEN, same("mod+o"), |_, tx| open_dialog(tx)),
         // A Start tab, as the tab strip's +: its recent files, Open… and a place to drop PDFs.
         item("File", msg::MOBILE_NEW_TAB, same("mod+t"), |s, _| s.new_start_tab(None)).id_("new-tab"),
+        item("File", msg::NEW_WINDOW, same("mod+n"), crate::windows::open::new_window).needs(Needs::Windows),
         // The files closed last, a submenu the menus fill (`menu.rs`); from the palette or a key,
         // the ≡ menu opens on it.
         plain("File", msg::OPEN_RECENT, crate::chrome::open_recent).when(|s| !s.recent.is_empty()),
@@ -997,6 +1001,17 @@ fn table() -> Vec<Command> {
         plain("Window", msg::LIBRARY_GO_TO_SHELF, |s, _| crate::library::shelf::show(s)).when(|s| crate::library::ON_DISK && !crate::library::shelf::shown(s)),
         item("Window", msg::SHOW_NEXT_TAB, same("ctrl+tab"), |s, _| step_tab(s, true)).when(more_than_one),
         item("Window", msg::SHOW_PREVIOUS_TAB, same("ctrl+shift+tab"), |s, _| step_tab(s, false)).when(more_than_one),
+        plain("Window", msg::MOBILE_MOVE_TO_NEW_WINDOW, |s, _| {
+            if let Some(id) = s.tab().map(|t| t.id) {
+                crate::windows::open::to_new_window(s, id, None);
+            }
+        })
+        .id_("move-to-new-window")
+        .when(crate::windows::open::can_move)
+        .needs(Needs::Windows),
+        plain("Window", msg::MOVE_TO_OTHER_WINDOW, crate::windows::open::choose_window)
+            .when(|s| s.shared.windows.count() > 1 && crate::windows::open::can_move(s))
+            .needs(Needs::Windows),
         // ---- In no menu: the keys that move around and work in a part of the window ----
         // A tab by its place: ⌘1–8 and ⌘9 for the last, as browsers; Alt on Windows, as
         // SumatraPDF, where Ctrl+0 and Ctrl+2 fit the page.

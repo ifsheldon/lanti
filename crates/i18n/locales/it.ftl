@@ -1294,6 +1294,7 @@ mobile-open-in-new-window = Apri in una nuova finestra
 mobile-move-to-new-window = Sposta in una nuova finestra
 new-window = Nuova finestra
 move-to-window = Sposta nella finestra con “{ $name }”
+move-to-other-window = Sposta in un’altra finestra…
 mobile-move-tab-left = Sposta a sinistra
 mobile-move-tab-right = Sposta a destra
 mobile-look-up = Cerca

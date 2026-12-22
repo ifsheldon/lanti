@@ -1172,6 +1172,7 @@ mobile-open-in-new-window = 在新視窗中打開
 mobile-move-to-new-window = 移到新視窗
 new-window = 新增視窗
 move-to-window = 移到「{ $name }」所在的視窗
+move-to-other-window = 移到其他視窗…
 mobile-move-tab-left = 左移
 mobile-move-tab-right = 右移
 mobile-look-up = 查詢
