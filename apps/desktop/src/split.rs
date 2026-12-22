@@ -835,19 +835,38 @@ pub fn tear_move(s: &mut App, at: [f32; 2], torn: bool) {
     s.split_drop = side;
 }
 
-/// The tab dropped: on an edge, it opens in a split on that side, beside the tab shown before
-/// it (the press selected the dragged tab).
+/// The tab dropped: on an edge, it opens in a split on that side, focused, beside `beside`'s
+/// tab; with no other document open, beside itself.
 pub fn tear_out(s: &mut App, id: &str, at: Option<[f32; 2]>) {
     let side = at.and_then(|at| edge(s, at)).filter(|_| s.split_drop.is_some());
     s.split_drop = None;
     let (Some(side), Ok(id)) = (side, id.parse::<u64>()) else { return };
-    let beside = if s.tab().is_some_and(|t| t.id == id) { s.prev_tab } else { s.tab().map(|t| t.id) };
-    let Some(i) = beside.filter(|b| *b != id).and_then(|b| s.tabs.iter().position(|t| t.id == b && !t.start)) else { return };
-    s.activate(i);
-    open_with(s, id);
-    if side == 0 {
-        swap_sides(s);
+    if let Some(i) = beside(s, id) {
+        s.activate(i);
+        open_with(s, id);
+        if side == 0 {
+            swap_sides(s);
+        }
+    } else if s.tab().is_some_and(|t| t.id == id) {
+        if shown(s) {
+            separate(s);
+        }
+        end_hidden(s);
+        s.split = Some(Split::new(id, None));
+        pick_this(s);
     }
+    focus(s, side);
+}
+
+/// The tab a dropped one goes beside: the one showing, or as the press showed the dropped one,
+/// the split's other, the one shown before it, or the nearest in the strip.
+fn beside(s: &App, id: u64) -> Option<usize> {
+    let at = |t: Option<u64>| s.tabs.iter().position(|x| Some(x.id) == t && x.id != id && !x.start);
+    let i = s.tabs.iter().position(|t| t.id == id)?;
+    at(s.tab().map(|t| t.id))
+        .or_else(|| other(s).map(|(j, _)| j).filter(|j| *j != i))
+        .or_else(|| at(s.prev_tab))
+        .or_else(|| (0..i).rev().chain(i + 1..s.tabs.len()).find(|&j| !s.tabs[j].start))
 }
 
 /// Which outer third of the canvas window point `at` is over.

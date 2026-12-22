@@ -1168,6 +1168,7 @@ impl App {
         crate::library::opening(self);
         // Opened from the split's chooser: into its pane.
         if start.is_none() && !crate::split::into_chooser(self, i) {
+            self.prev_tab = self.tab().map(|t| t.id);
             self.active = i;
             crate::split::left(self);
         }
