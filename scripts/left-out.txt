@@ -55,6 +55,8 @@ docs/plans.md
 
 # Upstream's website; ours has folders for its pages, so any other page at the top is upstream's.
 :(glob,exclude)site/index.html
+:(glob,exclude)site/llms.txt
+:(glob,exclude)site/llms-full.txt
 :(glob)site/*.html
 :(glob)site/*.md
 :(glob)site/*.txt
