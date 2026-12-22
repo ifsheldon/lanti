@@ -143,6 +143,12 @@ impl Drop for Prefetch {
     }
 }
 
+/// A tab's document and where in it the tab is, for another tab to show ([`App::copy_of`]).
+pub struct TabCopy {
+    saved: SavedTab,
+    theme: (Option<PageTheme>, PageTheme),
+}
+
 /// What the open worker reports: the document as soon as it parses, its outline after.
 pub enum Opened {
     Doc {
@@ -1205,12 +1211,24 @@ impl App {
     /// Tab `id`'s document in another tab, at the end, where the first is (page, zoom, fit and
     /// layout): another view of it (documents.rs), with the same edits.
     pub fn duplicate_tab(&mut self, id: u64) {
-        let Some(t) = self.tabs.iter().find(|t| t.id == id && !t.start) else { return };
+        if let Some(c) = self.copy_of(id) {
+            self.add_copy(c);
+        }
+    }
+
+    /// What another tab, in this window or another, needs to show what tab `id` does.
+    pub fn copy_of(&self, id: u64) -> Option<TabCopy> {
+        let t = self.tabs.iter().find(|t| t.id == id && !t.start)?;
         let mut saved = self.camera(&t.view, &t.path);
         if let Some((page, offset)) = crate::reading::kept_place(t) {
             (saved.page, saved.page_offset) = (page, offset);
         }
-        let (path, theme) = (t.path.clone(), (t.page_theme_override, t.view.page_theme));
+        Some(TabCopy { saved, theme: (t.page_theme_override, t.view.page_theme) })
+    }
+
+    /// Opens a copy in a tab at the end: its id.
+    pub fn add_copy(&mut self, TabCopy { saved, theme }: TabCopy) -> u64 {
+        let path = saved.path.clone();
         let new = self.add_tab(path.clone());
         let tab = self.tabs.last_mut().unwrap();
         (tab.view.fit, tab.view.restore) = (Fit::parse(&saved.fit), Some(saved.restore()));
@@ -1218,6 +1236,7 @@ impl App {
         self.activate(self.tabs.len() - 1);
         self.start_open(new, path);
         self.mark_dirty();
+        new
     }
 
     pub(crate) fn start_open(&mut self, id: u64, path: PathBuf) {

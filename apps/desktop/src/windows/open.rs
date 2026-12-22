@@ -40,6 +40,8 @@ pub struct Exchange {
     places: RefCell<BTreeMap<Id, WindowPlacement>>,
     /// The window a dragged tab is over (drag.rs).
     pub over: Cell<Option<super::drag::Over>>,
+    /// The window that follows the pointer with a dragged tab (drag.rs).
+    pub flight: RefCell<Option<super::drag::Flight>>,
 }
 
 impl Exchange {
@@ -81,6 +83,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         let mine: Vec<Moving> = x.moving.borrow_mut().extract_if(.., |m| m.to == s.id || front && !shared.windows.is_open(m.to)).collect();
         for m in mine {
             take_in(s, m);
+            super::drag::landed(s);
             changed = true;
         }
     }
@@ -185,6 +188,37 @@ pub fn to_new_window(s: &mut App, id: u64, place: Option<WindowPlacement>) {
     take_in(&mut w, m);
     launch(w, place);
     s.mark_dirty();
+}
+
+/// A window at `place` with another view of tab `id`'s document, for the time the tab is dragged:
+/// it takes no focus, or the drag would end. Its number, the view's tab and the window. `None`
+/// for a tab whose document isn't open, or has no file to be known by.
+pub fn follow(s: &mut App, id: u64, place: WindowPlacement) -> Option<(Id, u64, rune::WindowHandle)> {
+    s.tabs.iter().find(|t| t.id == id).filter(|t| t.doc.is_some() && !t.edit.untitled)?;
+    if !crate::edit::commit_typing(s) {
+        return None;
+    }
+    let copy = s.copy_of(id)?;
+    let mut w = beside(s);
+    (w.viewport, w.canvas) = (s.viewport, s.canvas);
+    crate::library::leave(&mut w);
+    let (to, view) = (w.id, w.add_copy(copy));
+    let handle = launch_as(w, Some(place), |spec| spec.inactive());
+    // The person is still in this one.
+    s.shared.windows.used(s.id);
+    Some((to, view, handle))
+}
+
+/// Tab `id` to window `to`, the one that followed the pointer with it.
+pub fn into_follower(s: &mut App, id: u64, to: Id) -> bool {
+    let Some(m) = take_out(s, id, to) else { return false };
+    s.shared.exchange.moving.borrow_mut().push(m);
+    if let Some(h) = handle(to) {
+        h.open();
+    }
+    s.mark_dirty();
+    wake();
+    true
 }
 
 /// Tab `id` to window `to`: after its tabs, or where it was dragged among them. A window that
@@ -321,6 +355,7 @@ pub fn stray(s: &App, o: Opened) -> Option<Opened> {
 
 /// Window `id` closed, and the app goes on.
 pub fn forget(s: &App) {
+    super::drag::closed(s);
     let x = &s.shared.exchange;
     x.names.borrow_mut().remove(&s.id);
     x.tabs.borrow_mut().remove(&s.id);
@@ -334,6 +369,8 @@ pub fn forget(s: &App) {
 pub fn failed(s: &mut App, why: &str, _: &mut Tx) {
     tracing::error!("can't open a window: {why}");
     s.shared.windows.closed(s.id);
+    // The tab it followed the pointer with is still where it was.
+    super::drag::lost(s);
     let Some(to) = s.shared.windows.last_used() else { return };
     let ids: Vec<u64> = s.tabs.iter().map(|t| t.id).collect();
     for id in ids {
@@ -345,7 +382,11 @@ pub fn failed(s: &mut App, why: &str, _: &mut Tx) {
 }
 
 /// `w` on screen, at `place` if given.
-fn launch(mut w: App, place: Option<WindowPlacement>) {
+fn launch(w: App, place: Option<WindowPlacement>) {
+    launch_as(w, place, |spec| spec);
+}
+
+fn launch_as(mut w: App, place: Option<WindowPlacement>, with: impl FnOnce(rune::WindowSpec<App>) -> rune::WindowSpec<App>) -> rune::WindowHandle {
     let id = w.id;
     let size = place.map_or_else(crate::boot::window_size, |p| p.logical_content_size());
     w.window = place.as_ref().map(SavedWindow::of).filter(SavedWindow::valid);
@@ -353,7 +394,7 @@ fn launch(mut w: App, place: Option<WindowPlacement>) {
     let app = if cfg!(target_os = "macos") { crate::menu::items(Some(&w)).into_iter().fold(app, rune::App::menu_item) } else { app };
     set_handle(id, app.handle());
     w.mark_dirty();
-    rune::open_window(rune::WindowSpec::from_app(key(id), app).state(w));
+    rune::open_window(with(rune::WindowSpec::from_app(key(id), app).state(w)))
 }
 
 /// Beside this window and as large, a little down and to the right; smaller where the display

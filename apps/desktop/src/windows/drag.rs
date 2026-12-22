@@ -1,6 +1,12 @@
-//! A tab dragged out of its window. Let go of outside, it opens in a window of its own under the
-//! pointer; over another window's tabs, it goes among them, where that window shows it would.
-//! Inside its window the drag is what it was: back in the strip, or into a split (split.rs).
+//! A tab dragged out of its window. Outside, a window of its own follows the pointer, and is where
+//! the tab is when it's let go of; over another window's tabs, it goes among them, where that window
+//! shows it would. Inside its window the drag is what it was: back in the strip, or into a split
+//! (split.rs).
+//!
+//! The window that follows shows another view of the document ([`Flight`]). The tab itself goes
+//! there only when it's let go of: the drag is its strip's until then, and giving it up only
+//! closes that window. Where the system can't hide a window without ending the drag (Linux), the
+//! new window opens when the tab is let go of.
 //!
 //! The pointer belongs to the window the drag began in, which tells the others where it is
 //! ([`super::open::Exchange::over`]); each knows its own tabs' places and answers whether it
@@ -36,6 +42,18 @@ pub struct Over {
     pub taken: bool,
 }
 
+/// The window following the pointer with a dragged tab.
+pub struct Flight {
+    from: Id,
+    to: Id,
+    /// The view of the document it shows until the tab is there.
+    view: u64,
+    window: rune::WindowHandle,
+}
+
+/// Hidden over tabs that would take the tab, a window has to keep the drag going.
+const FOLLOWS: bool = cfg!(any(target_os = "macos", windows));
+
 /// Another window's tab over this one's.
 #[derive(Default)]
 pub struct Incoming {
@@ -58,6 +76,7 @@ pub fn moved(s: &mut App, id: u64, at: [f32; 2], screen: Option<(i32, i32)>, tor
         let inside = (0.0..w).contains(&at[0]) && (0.0..h).contains(&at[1]);
         let can = s.tabs.iter().position(|t| t.id == id).is_some_and(|i| open::movable(s, i));
         s.drag_out = (torn && !inside && can).then(|| target(s, screen));
+        fly(s, id, screen);
         if s.drag_out.is_some() {
             s.split_drop = None;
         } else {
@@ -66,9 +85,83 @@ pub fn moved(s: &mut App, id: u64, at: [f32; 2], screen: Option<(i32, i32)>, tor
     });
 }
 
+/// The window that follows is under the pointer: opened when the tab first leaves its own, and
+/// hidden where letting go wouldn't leave the tab in it.
+fn fly(s: &mut App, id: u64, screen: Option<(i32, i32)>) {
+    let shows = s.drag_out == Some(Out::New);
+    let x = std::rc::Rc::clone(&s.shared);
+    if let Some(f) = x.exchange.flight.borrow().as_ref() {
+        if shows && let (Some((x, y)), Some(place)) = (screen, under(s, screen)) {
+            if cfg!(target_os = "macos") {
+                // In points, which don't depend on the display it crosses to.
+                let (scale, hold) = (f64::from(s.scale), hold(s));
+                f.window.set_logical_position((f64::from(x) / scale - hold[0], f64::from(y) / scale - hold[1]));
+            } else {
+                f.window.set_position(place.position);
+            }
+        }
+        show(f, shows);
+        return;
+    }
+    if FOLLOWS && shows && let Some(place) = under(s, screen) && let Some((to, view, window)) = open::follow(s, id, place) {
+        *x.exchange.flight.borrow_mut() = Some(Flight { from: s.id, to, view, window });
+    }
+}
+
+fn show(f: &Flight, shows: bool) {
+    if f.window.is_concealed() == shows {
+        f.window.set_concealed(!shows);
+    }
+}
+
+/// The tab didn't go to the window that followed it from here: that one closes.
+fn call_off(s: &App) {
+    let x = &s.shared.exchange;
+    let Some(f) = x.flight.borrow_mut().take_if(|f| f.from == s.id) else { return };
+    f.window.set_concealed(true);
+    if let Some(h) = super::handle(f.to) {
+        h.update(move |s: &mut App, tx: &mut Tx| {
+            forget_view(s, f.view);
+            tx.close_window();
+        });
+    }
+}
+
+/// This window closed, whichever end of a drag it was.
+pub fn closed(s: &App) {
+    call_off(s);
+    s.shared.exchange.flight.borrow_mut().take_if(|f| f.to == s.id);
+}
+
+/// The dragged tab has come to this window: if it followed, the view it showed meanwhile goes.
+pub fn landed(s: &mut App) {
+    let flight = s.shared.exchange.flight.borrow_mut().take_if(|f| f.to == s.id);
+    if let Some(f) = flight {
+        forget_view(s, f.view);
+    }
+}
+
+/// The system couldn't make the window that was to follow.
+pub fn lost(s: &mut App) {
+    landed(s);
+}
+
+/// Takes off a view that was never a tab of the person's: it isn't among the recent files.
+fn forget_view(s: &mut App, view: u64) {
+    if let Some(i) = s.tabs.iter().position(|t| t.id == view) {
+        let tab = s.remove_tab(i, true);
+        crate::documents::closed(s, tab.id, tab.edit.open);
+    }
+}
+
+fn hold(s: &App) -> [f64; 2] {
+    if s.tab_layout.vertical { HOLD_SIDE } else { HOLD }
+}
+
 /// Which window the pointer is over, told where; and what letting go there does.
 fn target(s: &App, screen: Option<(i32, i32)>) -> Out {
-    let under = screen.and_then(|p| s.shared.windows.all().into_iter().filter(|w| *w != s.id).find_map(|w| Some((w, within(&s.shared.exchange.place(w)?, p, s.scale)?))));
+    let follower = s.shared.exchange.flight.borrow().as_ref().map(|f| f.to);
+    let under = screen.and_then(|p| s.shared.windows.all().into_iter().filter(|w| *w != s.id && Some(*w) != follower).find_map(|w| Some((w, within(&s.shared.exchange.place(w)?, p, s.scale)?))));
     let was = s.shared.exchange.over.get();
     let taken = under.is_some_and(|(w, _)| was.is_some_and(|o| o.to == w && o.taken));
     tell(s, under.map(|(to, at)| Over { to, at, taken }));
@@ -102,15 +195,28 @@ fn within(p: &WindowPlacement, screen: (i32, i32), scale: f32) -> Option<[f32; 2
 /// Let go of. False when that was inside the window: a split's or nothing.
 pub fn dropped(s: &mut App, id: u64, screen: Option<(i32, i32)>, tx: &mut Tx) -> bool {
     s.dragged = None;
-    let Some(out) = s.drag_out.take() else { return false };
+    let Some(out) = s.drag_out.take() else {
+        call_off(s);
+        return false;
+    };
+    let follower = s.shared.exchange.flight.borrow().as_ref().map(|f| f.to);
     match out {
+        Out::New if let Some(to) = follower => {
+            tell(s, None);
+            if !open::into_follower(s, id, to) {
+                call_off(s);
+            }
+        }
         Out::New => {
             tell(s, None);
             let place = under(s, screen);
             open::to_new_window(s, id, place);
         }
         // Where it goes, that window has worked out: it's told no more after it took it.
-        Out::Into(w) => open::to_window(s, id, w, tx),
+        Out::Into(w) => {
+            call_off(s);
+            open::to_window(s, id, w, tx);
+        }
     }
     true
 }
@@ -121,13 +227,14 @@ pub fn over(s: &mut App) {
     s.drag_out = None;
     s.split_drop = None;
     tell(s, None);
+    call_off(s);
 }
 
 /// As large as this window, its tab under the pointer.
 fn under(s: &App, screen: Option<(i32, i32)>) -> Option<WindowPlacement> {
     let (x, y) = screen?;
     let from = s.window.filter(crate::session::SavedWindow::valid)?;
-    let hold = if s.tab_layout.vertical { HOLD_SIDE } else { HOLD };
+    let hold = hold(s);
     // Points are pixels of the display it lands on, but on macOS (`within`).
     let on = rune::displays().into_iter().find(|d| (d.position.0..d.position.0 + d.size.0 as i32).contains(&x) && (d.position.1..d.position.1 + d.size.1 as i32).contains(&y));
     let scale = on.filter(|_| !cfg!(target_os = "macos")).map_or(f64::from(s.scale), |d| d.scale);
@@ -140,9 +247,22 @@ fn under(s: &App, screen: Option<(i32, i32)>) -> Option<WindowPlacement> {
 /// True when that changed.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     // Given up without a word: Esc in the strip.
-    if s.drag_out.is_some() && s.tab_groups.is_empty() && s.tab_drag.dragging().is_none() {
+    let flies = s.shared.exchange.flight.borrow().as_ref().is_some_and(|f| f.from == s.id);
+    if (s.drag_out.is_some() || flies && s.dragged.is_some()) && s.tab_groups.is_empty() && s.tab_drag.dragging().is_none() {
         over(s);
         return true;
+    }
+    // The window under the pointer says after the pointer came whether that's on its tabs: it may
+    // not move again before the tab is let go of.
+    if s.drag_out.is_some() {
+        let out = s.shared.exchange.over.get().filter(|o| o.taken).map_or(Out::New, |o| Out::Into(o.to));
+        if s.drag_out != Some(out) {
+            s.drag_out = Some(out);
+            if let Some(f) = s.shared.exchange.flight.borrow().as_ref() {
+                show(f, out == Out::New);
+            }
+            return true;
+        }
     }
     let mine = s.shared.exchange.over.get().filter(|o| o.to == s.id);
     let Some(o) = mine else {
@@ -215,11 +335,15 @@ pub fn line(s: &App, k: &Kit) -> Option<El> {
 
 /// What letting go would do, said over the page the tab shows.
 pub fn tint(s: &App, k: &Kit) -> Option<El> {
+    let [w, h] = s.canvas;
+    // In the window under the pointer already.
+    if s.drag_out? == Out::New && s.shared.exchange.flight.borrow().is_some() {
+        return Some(col().key("drag-out").absolute(0.0, 0.0).size(w, h).fill(k.c.bg_deep));
+    }
     let words = match s.drag_out? {
         Out::New => t::mobile_move_to_new_window().to_string(),
         Out::Into(w) => t::move_to_window(&open::others(s).into_iter().find(|(x, _)| *x == w)?.1).to_string(),
     };
-    let [w, h] = s.canvas;
     Some(col().key("drag-out").absolute(0.0, 0.0).size(w, h).fill(k.c.bg_accent.alpha(0.12)).center()
             .child(row().px(12.0).py(6.0).radius(k.radius.md).fill(k.c.bg_base).border(1.0, k.c.border_focus).child(text(words).font(k.ty.ui_medium).color(k.c.text_strong))))
 }

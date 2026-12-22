@@ -1003,7 +1003,7 @@ pub fn view(s: &App, k: &Kit, dark: bool) -> El {
         .on_drag(|s: &mut App, d: &mut Drag, _tx: &mut Tx| divider_drag(s, d))
         .on_secondary_press(|s: &mut App, p: PointerPress, tx: &mut Tx| menu(s, p, tx));
     let mut canvas = canvas.child(panes).child(grip).children(drop_tint(s, k));
-    if !sp.choosing() {
+    if !sp.choosing() && s.drag_out.is_none() {
         let ink = if on { c.icon_accent } else { c.icon_faint };
         let face = row().size(BUTTON_FACE, BUTTON_FACE).radius(k.radius.sm).fill(c.bg_base).border(1.0, c.border_base).justify_center().center_y().child(icon(if on { &LINKED } else { &UNLINKED }, 12.0).color(ink));
         let button = row()
