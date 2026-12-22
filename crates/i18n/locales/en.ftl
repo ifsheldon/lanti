@@ -5887,8 +5887,8 @@ library-import-zotero = Import from Zotero…
 library-zotero-title = Import from Zotero
 # Import from Zotero: under the title. $project is the project’s name.
 library-zotero-about = Copies the items, files, notes and annotations you have in Zotero into “{ $project }”. Nothing in Zotero changes.
-# Import from Zotero: a line under the libraries to choose from. Collections and tags are the library’s own words (library-collections, library-tags).
-library-zotero-places = An item in several collections goes into one of them. The others become its tags.
+# Import from Zotero: a line under the libraries to choose from. Collections and links are the library’s own words (library-collections, library-link-in).
+library-zotero-places = An item in several collections goes into one of them. The others get a link to it.
 # Import from Zotero: a checkbox: the person’s own library, as Zotero itself names it in this language (the others are groups, by their names).
 library-zotero-mine = My Library
 # Import from Zotero: the button that starts it.
