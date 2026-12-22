@@ -6,9 +6,11 @@ name: Release
 # release, never as a pre-release, because the apps read only the one marked Latest.
 #
 # - build-* run the repository's code, read-only, with no environment and no secret.
-# - draft runs in the `release` environment, which holds RELEASE_SIGNING_KEY. It checks out only
-#   the release scripts and the files that name the product, checks every artifact against the
-#   digest its build reported, and runs none of them.
+# - sign-macos and draft run in the `release` environment, which holds the keys: Apple's for the
+#   one, RELEASE_SIGNING_KEY for the other. They check out only the release scripts and the files
+#   that name the product, check every artifact against the digest its build reported, and run none
+#   of them.
+# - verify-macos then runs what was signed, again with no environment and no secret.
 #
 # GitHub is short of Macs at times, and cancels a job that none took in 15 minutes.
 # scripts/release-on-this-mac.sh then runs this workflow with `macos_runner`: the label of a runner
@@ -105,9 +107,36 @@ jobs:
           name: linux-arm64
           path: ${{ runner.temp }}/dist
 
+  # The browser extension, for the macOS app to carry it to Safari (scripts/bundle-macos.sh).
+  build-extension:
+    name: Extension
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      digest: ${{ steps.upload.outputs.digest }}
+    steps:
+      - *checkout
+      - name: Get Zotero's sources at our pins
+        run: |
+          pins() { git -C "$1" submodule update --init --checkout --depth 1 --recommend-shallow "${@:2}"; }
+          pins . zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+          pins zotero-pins/zotero-connectors src/translate src/utilities src/zotero-schema
+          pins zotero-pins/zotero resource/schema/global-schema
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends librsvg2-bin
+          extension/build.sh
+      - id: upload
+        uses: ./.github/release/upload
+        with:
+          name: safari-extension
+          path: target/extension/safari
+
   build-macos:
     name: macOS
-    needs: plan
+    needs: [plan, build-extension]
     runs-on: ${{ inputs.macos_runner || 'macos-26' }}
     timeout-minutes: 240
     env: *build-env
@@ -116,8 +145,14 @@ jobs:
     steps:
       - *checkout
       - *toolchain
+      - uses: ./.github/release/download
+        with:
+          pattern: safari-extension
+          digests: safari-extension=${{ needs.build-extension.outputs.digest }}
       - name: Build
         run: |
+          export SAFARI_EXTENSION="$RUNNER_TEMP/in/safari-extension"
+          rm "$SAFARI_EXTENSION/SHA256SUMS"
           scripts/release-macos.sh "$RUNNER_TEMP/dist"
           scripts/verify-macos-release.sh "$RUNNER_TEMP/dist" "$READER_VERSION"
       - id: upload
@@ -181,11 +216,78 @@ jobs:
           (cd "$RUNNER_TEMP" && cargo install --locked cargo-audit --version 0.23.0)
           "$HOME/.cargo/bin/cargo-audit" audit
 
+  # ---- Sign: the release environment; no repository code or artifact runs -----
+
+  sign-macos:
+    name: Sign macOS
+    needs: [plan, build-macos]
+    if: ${{ inputs.draft && github.ref == 'refs/heads/lanti' }}
+    runs-on: macos-26
+    timeout-minutes: 120
+    environment: release
+    outputs:
+      digest: ${{ steps.upload.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            /.github/release/
+            /apps/cli/Cargo.toml
+            /apps/desktop/assets/dmg/background.tiff
+            /apps/desktop/assets/dmg/DS_Store
+            /apps/desktop/assets/icon/icon.icns
+            /apps/desktop/src/brand.rs
+            /apps/safari/entitlements.plist
+            /crates/release/src/cli/macos.rs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: ./.github/release/download
+        with:
+          pattern: macos
+          digests: macos=${{ needs.build-macos.outputs.digest }}
+      - name: Import Apple's credentials
+        env:
+          APPLE_SIGNING_CERTIFICATE: ${{ secrets.APPLE_SIGNING_CERTIFICATE }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+        run: bash .github/release/macos-credentials.sh "$RUNNER_TEMP/credentials"
+      - name: Sign, notarize and staple
+        env:
+          RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+          RELEASE_NOTARY_KEY_ID: ${{ vars.APPLE_NOTARY_KEY_ID }}
+          RELEASE_NOTARY_ISSUER: ${{ vars.APPLE_NOTARY_ISSUER_ID }}
+        run: bash .github/release/sign-macos.sh "$RUNNER_TEMP/in/macos" "$RUNNER_TEMP/out"
+      - name: Remove the credentials
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/credentials/signing.keychain-db" 2> /dev/null || true
+          rm -rf "$RUNNER_TEMP/credentials"
+      - id: upload
+        uses: ./.github/release/upload
+        with:
+          name: signed-macos
+          path: ${{ runner.temp }}/out
+
+  verify-macos:
+    name: Verify macOS
+    needs: [plan, sign-macos]
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - uses: ./.github/release/download
+        with:
+          pattern: signed-macos
+          digests: signed-macos=${{ needs.sign-macos.outputs.digest }}
+      - run: scripts/verify-macos-release.sh --signed "$RUNNER_TEMP/in/signed-macos" "$VERSION"
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+
   # ---- Draft: the release environment; no repository code or artifact runs ----
 
   draft:
     name: Sign and draft
-    needs: [plan, audit, build-linux-x64, build-linux-arm64, build-macos, build-windows-x64, build-windows-arm64]
+    needs: [plan, audit, build-linux-x64, build-linux-arm64, sign-macos, verify-macos, build-windows-x64, build-windows-arm64]
     if: ${{ inputs.draft && github.ref == 'refs/heads/lanti' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -209,11 +311,11 @@ jobs:
           persist-credentials: false
       - uses: ./.github/release/download
         with:
-          pattern: "{linux,macos,windows}*"
+          pattern: "{linux,signed-macos,windows}*"
           digests: >-
             linux-x64=${{ needs.build-linux-x64.outputs.digest }}
             linux-arm64=${{ needs.build-linux-arm64.outputs.digest }}
-            macos=${{ needs.build-macos.outputs.digest }}
+            signed-macos=${{ needs.sign-macos.outputs.digest }}
             windows-x64=${{ needs.build-windows-x64.outputs.digest }}
             windows-arm64=${{ needs.build-windows-arm64.outputs.digest }}
       - name: Gather and sign

@@ -31,19 +31,16 @@ tear
 scripts/m4-run.sh
 
 # Its release service, website deployment, model releases and store signing: we release on GitHub
-# (.github/workflows/release.yml). sign-macos.sh and macos-credentials.sh are the start for our own
-# notarizing, once there is an Apple developer account.
+# (.github/workflows/release.yml).
 .github/site
 .github/workflows/deploy.yml
 .github/workflows/release-models.yml
 .github/workflows/test.yml
-.github/release/macos-credentials.sh
 .github/release/prepare-models.sh
 .github/release/publish-models.sh
 .github/release/release-client.sh
 .github/release/release-service.sh
 .github/release/require-signed.sh
-.github/release/sign-macos.sh
 .github/release/tag-release.sh
 .github/release/verify-authenticode.ps1
 .github/release/with-secrets.sh

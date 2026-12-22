@@ -2,14 +2,15 @@
 # Checks a macOS release (scripts/release-macos.sh's output) the way a Mac would, and runs it
 # briefly. The Release workflow runs it on the build.
 #
-#   scripts/verify-macos-release.sh <dir> <version>
+#   scripts/verify-macos-release.sh [--signed] <dir> <version>
 #
 # - The DMG opens in its styled window (background, layout, volume icon) beside an Applications
 #   link.
 # - DMG and zip hold the same <Name>.app: the bundle identifier and version, Apple silicon, an
-#   intact signature (codesign --verify --deep --strict), and no code but the app's and the CLI's,
-#   which reports the version. Signed with a Developer ID, the app and DMG must also be notarized
-#   and stapled and pass Gatekeeper; ad hoc, they can't.
+#   intact signature (codesign --verify --deep --strict), and no code but the app's, the Safari
+#   extension's and the CLI's, which reports the version. Signed with a Developer ID, the app and
+#   DMG must also be notarized and stapled and pass Gatekeeper, and be what the updaters of the
+#   installed versions take; ad hoc, they can't. --signed insists on a Developer ID.
 # - The app starts: a headless snapshot of its window (Rune's --snap).
 # - The CLI's tarball holds that CLI and the licence texts.
 set -euo pipefail
@@ -20,7 +21,9 @@ die() {
   echo "$*" >&2
   exit 1
 }
-[ $# -eq 2 ] || die "Usage: $0 <dir> <version>"
+signed=false
+[ "${1:-}" != --signed ] || { signed=true; shift; }
+[ $# -eq 2 ] || die "Usage: $0 [--signed] <dir> <version>"
 dir=$1
 v=$2
 dmg="$dir/$NAME-$v-macos-arm64.dmg"
@@ -38,23 +41,30 @@ check_app() {
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "$v" ] || die "$app is not version $v."
   [ -s "$app/Contents/Resources/Assets.car" ] || die "$app has no Assets.car."
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$plist")" = "AppIcon" ] || die "$app has the wrong CFBundleIconName."
-  local found
-  found=$(cd "$app" && find . -type f -exec sh -c 'file -b "$1" | grep -q Mach-O && printf "%s\n" "${1#./}"' _ {} \; | LC_ALL=C sort | tr '\n' ' ')
-  [ "$found" = "Contents/Helpers/$CLI Contents/MacOS/$NAME " ] || die "Unexpected code in $app: $found"
-  for code in "Contents/MacOS/$NAME" "Contents/Helpers/$CLI"; do
+  local found shell="Contents/PlugIns/Safari.appex"
+  found=$(cd "$app" && find . -type f -exec file {} + | sed -n 's|^\./\(.*\): *Mach-O.*|\1|p' | LC_ALL=C sort | tr '\n' ' ')
+  [ "$found" = "Contents/Helpers/$CLI Contents/MacOS/$NAME $shell/Contents/MacOS/Safari " ] || die "Unexpected code in $app: $found"
+  for code in "Contents/MacOS/$NAME" "Contents/Helpers/$CLI" "$shell/Contents/MacOS/Safari"; do
     [ "$(lipo -archs "$app/$code")" = arm64 ] || die "$app/$code is not for Apple silicon alone."
   done
   "$app/Contents/Helpers/$CLI" --version | grep -qxF "$CLI $v" || die "$app's $CLI is not version $v."
+  [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/$shell/Contents/Info.plist")" = "$ID.safari" ] || die "$app's Safari extension has the wrong identifier."
+  [ "$(plutil -extract version raw "$app/$shell/Contents/Resources/manifest.json")" = "${v%%-*}" ] || die "$app's Safari extension is not version ${v%%-*}."
+  codesign -d --entitlements - "$app/$shell" 2> /dev/null | grep -q com.apple.security.app-sandbox || die "$app's Safari extension has no sandbox: the system won't start it."
   [ -s "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt" ] || die "$app has no licence texts."
   codesign --verify --deep --strict --verbose=2 "$app"
   if developer_id "$app"; then
+    codesign -dv --verbose=2 "$app" 2>&1 | grep -qxF "TeamIdentifier=$team" || die "$app isn't signed by the team the updaters take updates from (TEAM, crates/release/src/cli/macos.rs)."
     xcrun stapler validate "$app"
     spctl --assess --type execute --verbose=2 "$app"
+  elif $signed; then
+    die "$app isn't signed with a Developer ID."
   else
     echo "$app is signed ad hoc: Gatekeeper asks before the first launch of a downloaded copy."
   fi
 }
 
+team=$(sed -n 's/^pub const TEAM: Option<&str> = Some("\(.*\)");/\1/p' "$ROOT/crates/release/src/cli/macos.rs")
 if developer_id "$dmg" 2> /dev/null; then
   xcrun stapler validate "$dmg"
   spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"

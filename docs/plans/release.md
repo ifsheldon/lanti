@@ -21,7 +21,7 @@
 **发布**（`.github/workflows/release.yml`）：在 Actions 页手动触发。
 
 - 不勾 `draft`：只构建和校验，不用密钥，不发布任何东西。改了打包脚本后用它试。
-- 勾上 `draft`：构建之后签名、生成清单，在 Releases 里留一份草稿。只能从 `lanti` 触发。
+- 勾上 `draft`：构建之后给 macOS 版签名和公证，再给全部文件签名、生成清单，在 Releases 里留一份草稿。只能从 `lanti` 触发。
 - 所有者看过草稿再公开：勾“Set as the latest release”，不勾“Set as a pre-release”。标签在公开时由 GitHub 建。
 - 版本号取自两个应用的 `Cargo.toml`，要升版本就先提交。这个版本已经发布过时，流程一开始就停下。
 - 序号就是这个工作流的运行次数，只增不减。工作流的文件不要改名，改名后运行次数会从 1 重新数。
@@ -40,7 +40,7 @@
 
 公开前用草稿里的 dmg 看一次：
 
-- [ ] 从浏览器下载，点“仍要打开”之后，应用里带的 `lanti` 在终端里能不能运行。没放行时它会被系统终止，放行后的情况还没试过。
+- [ ] 从浏览器下载，双击能直接打开，不用去系统设置里放行。应用里带的 `lanti` 和单独下载的命令行，在终端里都能运行。
 
 发布前所有者要在 GitHub 上做的：
 
@@ -49,8 +49,20 @@
 
 ## 3. 签名
 
-- **macOS：** alpha 版不公证。用户第一次打开要去系统设置里手动放行。应用自己下载的更新不会再被拦，但每次更新后，系统可能会重新问能不能访问“文稿”文件夹。所有者以后办 Apple 开发者账号（付费），再做 Developer ID 签名和公证，从上游的 `sign-macos.sh` 和 `macos-credentials.sh`（在 `darkline` 分支）改起。应用里有两处代码要签：应用自己和 `Contents/Helpers` 里的命令行。
-- **Windows：** 第一版不签。发布后向 [SignPath](https://signpath.org/terms) 申请给开源项目的免费签名，要先确认带着的 `dxcompiler.dll` 符合它的条件。
+**macOS：** 用 Developer ID 签名并公证，alpha 版就开始。所有者 2026-12-23 开了账号。脚本写好了（`.github/release/macos-credentials.sh`、`sign-macos.sh`），用假的公证服务走过一遍，真的还没有。所有者要做的：
+
+- [ ] 建 Developer ID Application 证书，只有账号的持有人能建。在 Xcode 的设置里打开账号，选团队，进“管理证书”，点加号。证书和私钥导出一份 `.p12` 备份：私钥丢了只能重新建，证书被撤销后，用它签过的应用就装不了、打不开了。
+- [ ] 在 App Store Connect 的“用户和访问 › 集成”里建一把**团队**的 API 密钥（个人的不能用来公证）。`.p8` 只能下载一次。记下密钥 ID 和 Issuer ID。
+- [ ] 在自己的 Mac 上运行 `xcrun notarytool store-credentials`，把这把密钥存进钥匙串。之后可以在本机先签名、公证一遍，不碰 GitHub。
+- [ ] 存进 GitHub 的 `release` 环境：密钥 `APPLE_SIGNING_CERTIFICATE`（没有密码的 `.p12`，转成 base64）和 `APPLE_NOTARY_KEY`（`.p8` 的内容），变量 `APPLE_NOTARY_KEY_ID` 和 `APPLE_NOTARY_ISSUER_ID`。
+
+然后：
+
+- [ ] 把团队编号写进 `crates/release/src/cli/macos.rs` 的 `TEAM`。要赶在第一次发布之前：写了以后，更新只收我们签的；没写，签名那一步会停下。
+- [ ] 在本机签名、公证一遍，看应用在加固的运行环境（hardened runtime）里各项功能是否正常，Safari 里有没有扩展。
+- [ ] 签名和校验各要一台 GitHub 的 Mac。等不到机器时，重新运行那一个任务就行，不用重新构建。
+
+**Windows：** 第一版不签。发布后向 [SignPath](https://signpath.org/terms) 申请给开源项目的免费签名，要先确认带着的 `dxcompiler.dll` 符合它的条件。
 
 ## 4. 发布之前
 
@@ -62,4 +74,4 @@
 - [ ] 问 Zotero 是否允许我们用它的识别服务。
 - [ ] Windows 应用带着微软的 `dxcompiler.dll`，把它的许可证文本放进安装包。
 - [ ] 用 `install.sh` 装的 Linux 版，自己更新时只换程序，不换旁边的许可证文本。
-- [ ] README、下载页和更新说明里写明 Windows 没有测试过，macOS 第一次打开要手动放行。
+- [ ] README、下载页和更新说明里写明 Windows 没有测试过。

@@ -8,7 +8,9 @@
 #   <cli>-<v>-darwin-arm64.tar.gz    the CLI on its own, for servers and CI
 #   SHA256SUMS                       their checksums
 # Apple silicon only.
-# The app and CLI are signed ad hoc, or with READER_CODESIGN_IDENTITY. READER_VERSION makes it a
+# The app carries the browser extension for Safari: SAFARI_EXTENSION, or what extension/build.sh made
+# here. The app and CLI are signed ad hoc, or with READER_CODESIGN_IDENTITY; the Release workflow
+# signs them for good afterwards (.github/release/sign-macos.sh). READER_VERSION makes it a
 # release build and stamps that version first where it isn't the checkout's
 # (scripts/set-crate-version.sh; CI does, and never commits it).
 #
@@ -34,6 +36,8 @@ zip="$out/$NAME-$v-macos-arm64.zip"
 dmg="$out/$NAME-$v-macos-arm64.dmg"
 rm -f "${out:?}/$NAME-$v-macos-arm64.zip" "${out:?}/$NAME-$v-macos-arm64.dmg" "${out:?}/$CLI-$v-darwin-arm64.tar.gz" "${out:?}/SHA256SUMS"
 
+SAFARI_EXTENSION=${SAFARI_EXTENSION:-$TARGET/extension/safari}
+export SAFARI_EXTENSION
 app=$(scripts/bundle-macos.sh --release)
 
 # The bundle's own copy of the CLI, already signed.
