@@ -14,10 +14,18 @@
 //! - `refs_missing`, `unreadable`: a reference directory isn't there, a folder doesn't read;
 //! - `refs_nested`: a reference directory is inside another, so it adds nothing;
 //! - `reserved_key`: the key is a name Windows reserves (`aux`, `con`, `com1`...): the folder
-//!   reads here but can't exist on Windows.
+//!   reads here but can't exist on Windows;
+//! - `link_broken`: a link leads to no item: it moved or was renamed by hand, or its project isn't
+//!   on this computer. Nothing is lost, and nothing looks for the item;
+//! - `link_outside`: a link leads into another project: this one shared on its own won't have the
+//!   item;
+//! - `link_key_mismatch`: a link gives one key and leads to an item with another.
+//!
+//! An item of another project is checked there, not here.
 
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE};
 use crate::key;
+use crate::link::{LINK_FILE, Link, State};
 use crate::lock::hash_file;
 use crate::scan::{Library, par_map};
 use std::collections::HashSet;
@@ -136,10 +144,28 @@ fn check_item(item: &Item, opts: CheckOptions) -> Vec<Problem> {
     out
 }
 
+fn check_link(l: &Link, project: &crate::Project) -> Option<Problem> {
+    let of = |code, severity, message| Some(Problem { code, severity, key: Some(l.item.clone()), path: format!("{}/{LINK_FILE}", l.rel_dir()), message });
+    if let Some(e) = &l.error {
+        return of("unparseable", Severity::Error, e.clone());
+    }
+    let to = l.target.as_ref().and_then(|t| t.file_name()).map_or_default(|n| n.to_string_lossy().into_owned());
+    match l.state {
+        State::Broken => {
+            let away = if l.leads_out(project) { " (another project's, which may not be on this computer)" } else { "" };
+            of("link_broken", Severity::Warning, format!("no item is at {}{away}: put it right, or remove this folder and link {} again", l.path, l.item))
+        }
+        State::Here | State::Outside if to != l.item => of("link_key_mismatch", Severity::Warning, format!("it says {} but leads to {to}", l.item)),
+        State::Outside => of("link_outside", Severity::Warning, format!("{} is another project's, at {}: this project shared on its own won't have it", l.item, l.path)),
+        State::Here => None,
+    }
+}
+
 /// Every problem, by path then code.
 pub fn check(lib: &Library, opts: CheckOptions) -> Vec<Problem> {
-    let mut out: Vec<Problem> = par_map(&lib.items, |i| check_item(i, opts)).into_iter().flatten().collect();
+    let mut out: Vec<Problem> = par_map(&lib.items, |i| if i.outside { Vec::new() } else { check_item(i, opts) }).into_iter().flatten().collect();
     let rel = |p: &std::path::Path| p.trim_prefix(&lib.project.root).to_string_lossy().replace('\\', "/");
+    out.extend(lib.links.iter().filter_map(|l| check_link(l, &lib.project)));
     for p in &lib.problems {
         out.push(Problem { code: p.code, severity: if p.code == "unreadable" { Severity::Error } else { Severity::Warning }, key: None, path: rel(&p.path), message: p.message.clone() });
     }

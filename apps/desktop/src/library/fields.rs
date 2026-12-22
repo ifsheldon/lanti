@@ -57,7 +57,7 @@ pub fn commit_key(s: &mut App, tx: &mut Tx) {
         tx.focus(TABLE, false);
         return;
     }
-    let r = lanti_library::rename::plan(&d.lib, &old, &new).and_then(|p| p.apply().map(|()| p));
+    let r = lanti_library::rename::plan(&d.lib, &old, &new).and_then(|p| p.apply().map(|_| p));
     match r {
         Ok(p) => {
             s.library.key_edit = None;

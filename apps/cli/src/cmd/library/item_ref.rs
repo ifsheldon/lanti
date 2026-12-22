@@ -57,13 +57,10 @@ pub fn item(key: &str) -> Result<(Project, Item), Fail> {
 }
 
 /// The item `key` in `p`, read now: its folder found without reading the other items (a
-/// 5000-item project is listed, not loaded: `scan::find_item_dir`), and `duplicate_key` when two
+/// 5000-item project is listed, not loaded: `scan::find_item`), and `duplicate_key` when two
 /// folders hold the key, so a command never picks one of them.
 pub fn load(p: &Project, key: &str) -> Result<Item, Fail> {
-    let dir = scan::find_item_dir(p, key).map_err(crate::cmd::library::fail)?;
-    // Read as the scan reads it (its reference directory and collection by the scan's rules); the
-    // walk just found it there, so only a folder changed in between gives nothing.
-    scan::Places::new(p).load(&dir).ok_or_else(|| Fail::new("no_such_item", 2, format!("{key} changed while it was being read")).file(&dir.to_string_lossy()))
+    scan::find_item(p, key).map_err(crate::cmd::library::fail)
 }
 
 /// What `@KEY[/NAME]` names: the attachment, which must be on disk.

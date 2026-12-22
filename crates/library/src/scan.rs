@@ -3,13 +3,17 @@
 //! threads: a 5000-item project is about 25 000 small files, and one thread spends most of its
 //! time waiting on each `open`.
 //!
+//! A folder holding `link.toml` is a link to an item that is elsewhere ([`crate::link`]): the item
+//! is listed once, and says every collection it is in.
+//!
 //! Hidden folders (`.git`) are skipped, and symbolic links to folders aren't followed (a link
 //! back up would loop).
 
 use crate::item::{BIB_FILE, Item};
 use crate::key;
+use crate::link::{self, LINK_FILE, Link, State};
 use crate::project::Project;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -24,6 +28,8 @@ pub struct Library {
     /// Every collection folder, empty ones too, as the parts between its reference directory
     /// and it, by path: a collection tree shows those with no items yet.
     pub collections: Vec<Vec<String>>,
+    /// Every link, by folder, those that lead nowhere too.
+    pub links: Vec<Link>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,6 +94,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
 
 enum Child {
     Item(PathBuf),
+    Link(PathBuf),
     Collection(PathBuf, String),
 }
 
@@ -101,6 +108,8 @@ fn list_dir(dir: &Path) -> std::io::Result<Vec<Child>> {
         let path = e.path();
         if path.join(BIB_FILE).is_file() {
             out.push(Child::Item(path));
+        } else if path.join(LINK_FILE).is_file() {
+            out.push(Child::Link(path));
         } else {
             out.push(Child::Collection(path, name.to_string_lossy().into_owned()));
         }
@@ -110,7 +119,7 @@ fn list_dir(dir: &Path) -> std::io::Result<Vec<Child>> {
 
 /// Every item folder under the project's reference directories, without reading the items.
 pub fn find_items(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<ItemDir> {
-    find_all(project, problems).0
+    find_all(project, problems).items
 }
 
 /// An item folder found: its reference directory, collection and path.
@@ -146,9 +155,17 @@ fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(Strin
     out
 }
 
-/// `find_items`, and every collection folder (`Library::collections`).
-fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>, Vec<Vec<String>>) {
+/// What a walk of the reference directories finds.
+struct Found {
+    items: Vec<ItemDir>,
+    links: Vec<ItemDir>,
+    /// `Library::collections`.
+    collections: Vec<Vec<String>>,
+}
+
+fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> Found {
     let mut found = Vec::new();
+    let mut links = Vec::new();
     let mut collections = Vec::new();
     // One level of folders at a time, each level's folders listed in parallel.
     let mut level: Vec<(String, Vec<String>, PathBuf)> = walked_refs(project, problems).into_iter().map(|(name, path)| (name, Vec::new(), path)).collect();
@@ -161,6 +178,7 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>
                     for c in children {
                         match c {
                             Child::Item(p) => found.push((refs.clone(), coll.clone(), p)),
+                            Child::Link(p) => links.push((refs.clone(), coll.clone(), p)),
                             Child::Collection(p, name) => {
                                 let mut c2 = coll.clone();
                                 c2.push(name);
@@ -177,32 +195,102 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>) -> (Vec<ItemDir>
     }
     collections.sort();
     collections.dedup();
-    (found, collections)
+    links.sort_by(|a, b| a.2.cmp(&b.2));
+    Found { items: found, links, collections }
 }
 
-/// The folder of the item `key` in `project`, found by walking the reference directories'
-/// folders without reading any item, comparing without case as every lookup by key does
-/// ([`key::same`]). `no_such_item` when no folder is named `key`;
-/// `duplicate_key`, naming every folder, when more than one holds it without case (`lib check`'s
-/// duplicates), so a command never picks one of them silently.
-pub fn find_item_dir(project: &Project, k: &str) -> crate::Result<PathBuf> {
-    let mut problems = Vec::new();
-    let found: Vec<PathBuf> = find_items(project, &mut problems).into_iter().map(|(_, _, d)| d).filter(|d| d.file_name().is_some_and(|n| key::same(&n.to_string_lossy(), k))).collect();
-    if found.len() > 1 {
-        let mut rel: Vec<String> = found.iter().map(|d| d.trim_prefix(&project.root).to_string_lossy().replace('\\', "/")).collect();
-        rel.sort();
-        return Err(crate::Error::new("duplicate_key", format!("the key {k} is held by {} folders: {}; `lib check` lists them", found.len(), rel.join(", "))));
+/// The links read, and each told where it leads: to one of the items `here` (their folders), to
+/// an item of another project, or nowhere. A link to a link is one that leads nowhere: links are
+/// followed once, so none can go round.
+fn read_links(project: &Project, found: &[ItemDir], here: impl Fn(&Path) -> bool + Sync) -> Vec<Link> {
+    par_map(found, |(refs, coll, dir)| {
+        let mut l = Link::load(dir.clone(), refs.clone(), coll.clone());
+        let item = |t: &Path| is_real_dir(t) && t.join(BIB_FILE).is_file();
+        if l.target.as_deref().is_some_and(|t| !here(t) && !item(t))
+            && let Some(t) = l.real_target().filter(|t| here(t) || item(t))
+        {
+            l.target = Some(t);
+        }
+        if l.target.as_deref().is_some_and(&here) {
+            l.state = State::Here;
+        } else if l.target.as_deref().is_some_and(item) && l.leads_out(project) {
+            l.state = State::Outside;
+        }
+        l
+    })
+}
+
+/// The other projects' items that `links` lead to, each once, at its first link's place.
+fn outside_items(links: &[Link]) -> Vec<Item> {
+    let mut seen = HashMap::new();
+    for l in links.iter().filter(|l| l.state == State::Outside) {
+        if let Some(t) = &l.target {
+            seen.entry(t.as_path()).or_insert(l);
+        }
     }
-    found.into_iter().next().ok_or_else(|| crate::Error::new("no_such_item", format!("no item {k} in the project at {}", project.root.display())))
+    let mut first: Vec<(&Path, &Link)> = seen.into_iter().collect();
+    first.sort_by_key(|(t, _)| *t);
+    par_map(&first, |(t, l)| Item { outside: true, ..Item::load(t, &l.refs, l.collection.clone()) })
+}
+
+/// Each of `items` told the collections its `links` are in.
+fn tell_links(items: &mut [Item], links: &[Link]) {
+    if links.is_empty() {
+        return;
+    }
+    let mut by: HashMap<&Path, Vec<&Link>> = HashMap::new();
+    for l in links.iter().filter(|l| l.state != State::Broken) {
+        if let Some(t) = &l.target {
+            by.entry(t).or_default().push(l);
+        }
+    }
+    for i in items {
+        i.links.clear();
+        if let Some(ls) = by.get(i.dir.as_path()) {
+            i.links = ls.iter().map(|l| l.collection.clone()).filter(|c| *c != i.collection).collect();
+            i.links.sort();
+            i.links.dedup();
+        }
+    }
+}
+
+/// The item `k` of `project`, found by walking the reference directories' folders without
+/// reading any other item, comparing without case as every lookup by key does ([`key::same`]),
+/// and read as a scan reads it; another project's that a link here leads to is found too.
+/// `no_such_item` when there is none; `duplicate_key`, naming every folder, when more than one
+/// holds the key without case (`lib check`'s duplicates), so a command never picks one of them
+/// silently.
+pub fn find_item(project: &Project, k: &str) -> crate::Result<Item> {
+    let mut problems = Vec::new();
+    let found = find_all(project, &mut problems);
+    let named = |d: &Path| d.file_name().is_some_and(|n| key::same(&n.to_string_lossy(), k));
+    let here: HashSet<&Path> = found.items.iter().map(|(_, _, d)| d.as_path()).collect();
+    let links = read_links(project, &found.links, |t| here.contains(t));
+    let mut items: Vec<Item> = found.items.iter().filter(|(_, _, d)| named(d)).map(|(refs, coll, d)| Item::load(d, refs, coll.clone())).collect();
+    items.extend(outside_items(&links).into_iter().filter(|i| named(&i.dir)));
+    if items.len() > 1 {
+        let mut rel: Vec<String> = items.iter().map(Item::rel_dir).collect();
+        rel.sort();
+        return Err(crate::Error::new("duplicate_key", format!("the key {k} is held by {} folders: {}; `lib check` lists them", items.len(), rel.join(", "))));
+    }
+    tell_links(&mut items, &links);
+    items.pop().ok_or_else(|| crate::Error::new("no_such_item", format!("no item {k} in the project at {}", project.root.display())))
 }
 
 /// Read the whole project.
 pub fn scan(project: &Project) -> Library {
     let mut problems = Vec::new();
-    let (found, collections) = find_all(project, &mut problems);
+    let Found { items: found, links, collections } = find_all(project, &mut problems);
     let mut items = par_map(&found, |(refs, coll, dir)| Item::load(dir, refs, coll.clone()));
+    let mut read = Vec::new();
+    if !links.is_empty() {
+        let here: HashSet<&Path> = found.iter().map(|(_, _, d)| d.as_path()).collect();
+        read = read_links(project, &links, |t| here.contains(t));
+        items.extend(outside_items(&read));
+        tell_links(&mut items, &read);
+    }
     items.sort_by(|a, b| a.key.cmp(&b.key).then_with(|| a.dir.cmp(&b.dir)));
-    Library { project: project.clone(), items, problems, collections }
+    Library { project: project.clone(), items, problems, collections, links: read }
 }
 
 impl Library {
@@ -211,6 +299,26 @@ impl Library {
     /// one spelled exactly as asked comes first.
     pub fn get(&self, key: &str) -> Option<&Item> {
         self.items.iter().find(|i| i.key == key).or_else(|| self.items.iter().find(|i| key::same(&i.key, key)))
+    }
+
+    /// The links to `item`, by folder.
+    pub fn links_to<'a>(&'a self, item: &'a Item) -> impl Iterator<Item = &'a Link> {
+        self.links.iter().filter(|l| l.state != State::Broken && l.target.as_ref() == Some(&item.dir))
+    }
+
+    /// The links that lead nowhere.
+    pub fn broken_links(&self) -> impl Iterator<Item = &Link> {
+        self.links.iter().filter(|l| l.state == State::Broken)
+    }
+
+    /// Keys missing from the project's `.bib` because the other project that had the item isn't
+    /// there (or no longer has it): links out of this one that lead nowhere. A broken link
+    /// within the project loses nothing: its item is listed where it is, or was deleted.
+    pub fn lost_outside(&self) -> Vec<&str> {
+        let mut keys: Vec<&str> = self.broken_links().filter(|l| l.leads_out(&self.project) && !self.is_taken(&l.item)).map(|l| l.item.as_str()).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        keys
     }
 
     /// Whether a key is taken anywhere in the project, without case ([`key::same`]).
@@ -290,8 +398,8 @@ fn missing(problems: &[ScanProblem]) -> impl Iterator<Item = &PathBuf> {
 pub enum Changed {
     /// In this item folder, or the folder itself: read it again ([`Places::load`]).
     Item(PathBuf),
-    /// A folder that isn't an item made, removed or renamed: the collections changed, and only
-    /// a scan finds what is under it now.
+    /// A folder that isn't an item, or a link, made, removed or renamed: the collections changed,
+    /// and only a scan finds what is in them now.
     Collection,
     /// Nothing the library shows: outside the reference directories, hidden, a reference
     /// directory itself, or a loose file in a collection.
@@ -336,7 +444,7 @@ impl Places {
         let mut at = root.to_path_buf();
         for p in between {
             at.push(p);
-            if !is_real_dir(&at) || at.join(BIB_FILE).is_file() {
+            if !is_real_dir(&at) || link::is_leaf(&at) {
                 return None;
             }
         }
@@ -357,6 +465,10 @@ impl Places {
             at.push(p);
             if was_item(&at) || at.join(BIB_FILE).is_file() {
                 return Changed::Item(at);
+            }
+            // A link made or changed: which items are in which collections did.
+            if link::is_link(&at) {
+                return Changed::Collection;
             }
         }
         if !parts.is_empty() && (path.is_dir() || !path.exists()) { Changed::Collection } else { Changed::Ignored }

@@ -6,9 +6,11 @@
 //! several files in one step, so the changes are made in an order that keeps the item readable
 //! (the folder first, then the files in it) and undone in reverse if one fails.
 //! `ref.bib` keeps every byte but the key's; `lock.toml` keeps its formatting (`toml_edit`).
+//! The links to the item follow it ([`crate::link::relink`]).
 //! A rename is the person choosing the key, so `metadata.toml`'s `provisional-key` goes with it.
 
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
+use crate::link::{self, Link};
 use crate::scan::Library;
 use crate::{Error, Result, fsio, key};
 use std::path::{Path, PathBuf};
@@ -23,6 +25,8 @@ pub struct RenamePlan {
     pub moves: Vec<(String, String)>,
     /// Files in the folder rewritten: (name, new text).
     pub writes: Vec<(String, String)>,
+    /// The links to it, made right after.
+    pub links: Vec<Link>,
 }
 
 /// The new name of a file named after `old` (`old.pdf` → `new.pdf`), and of another arXiv
@@ -95,6 +99,9 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     if new == old {
         return Err(Error::new("invalid_argument", format!("the item is called {old} already")));
     }
+    if item.outside {
+        return Err(Error::new("outside_project", format!("{old} is another project's, here by a link: rename it in its own ({})", item.dir.display())).at(&item.dir));
+    }
     let case_only = key::same(old, new);
     if !case_only && lib.is_taken(new) {
         return Err(Error::new("key_exists", format!("the project has an item {new} already")));
@@ -113,7 +120,7 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
             writes.push((METADATA_FILE.to_string(), m.to_string()));
         }
     }
-    Ok(RenamePlan { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, writes })
+    Ok(RenamePlan { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, writes, links: lib.links_to(item).cloned().collect() })
 }
 
 /// The key to offer an item whose key was made before its data was known (`provisional-key`):
@@ -159,12 +166,14 @@ fn undo(done: Vec<Done>) -> Vec<String> {
 }
 
 impl RenamePlan {
-    pub fn apply(&self) -> Result<()> {
+    /// The links to it that couldn't be made right after, with why: the rename itself is done.
+    pub fn apply(&self) -> Result<Vec<link::Unlinked>> {
         let mut done = Vec::new();
         self.apply_logged(&mut done).map_err(|e| {
             let failed = undo(done);
             if failed.is_empty() { e } else { e.also(format!("putting it back failed too: {}; `lib check` shows what is where", failed.join("; "))) }
-        })
+        })?;
+        Ok(link::relink(&self.links, &[(self.from.clone(), self.to.clone())]))
     }
 
     fn apply_logged(&self, done: &mut Vec<Done>) -> Result<()> {

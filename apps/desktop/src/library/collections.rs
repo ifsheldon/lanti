@@ -142,7 +142,7 @@ pub fn commit(s: &mut App, tx: &mut Tx) {
     let new_path = if n.parent.is_empty() { name.clone() } else { format!("{}/{name}", n.parent) };
     let r = match &done {
         None => collection::create(project, &parent, &name).map(drop),
-        Some(old) => collection::rename(project, &parts(old), &name).map(drop),
+        Some(old) => collection::rename(project, &d.lib.links, &parts(old), &name).map(drop),
     };
     if let Err(e) = r {
         if let Some(n) = &mut s.library.collections.naming {

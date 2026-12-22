@@ -217,7 +217,7 @@ pub(super) fn start(s: &App) {
             let marker = crate::brand::PROJECT_FILE;
             let src = lanti_library::scan::scan(&Project::open(&src_root, marker)?);
             let mut dst = if src_root == dst_root { None } else { Some(lanti_library::scan::scan(&Project::open(&dst_root, marker)?)) };
-            transfer::transfer(&src, dst.as_mut(), &what, mode, &Options { collection, dry_run: false })
+            transfer::transfer(&src, dst.as_mut(), &what, mode, &Options { collection, from: None, dry_run: false })
         })();
         if send.send(r).is_ok() {
             super::wake();

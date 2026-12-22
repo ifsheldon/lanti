@@ -3,7 +3,7 @@
 //! what a file operation does isn't made a command); the app's sidebar calls these, which check
 //! the name as every system the project may be opened on would take it.
 
-use crate::item::BIB_FILE;
+use crate::link::{self, Link};
 use crate::project::Project;
 use crate::{Error, Result, key};
 use std::path::{Path, PathBuf};
@@ -75,7 +75,7 @@ fn parent_dir(project: &Project, parts: &[String]) -> Result<PathBuf> {
     }
     crate::ingest::refuse_symlinks(&refs, &rel)?;
     let dir = refs.join(&rel);
-    if dir.join(BIB_FILE).is_file() {
+    if link::is_leaf(&dir) {
         return Err(Error::new("invalid_argument", format!("{} is an item, not a collection", dir.display())).at(&dir));
     }
     Ok(dir)
@@ -107,7 +107,7 @@ pub fn create(project: &Project, parent: &[String], name: &str) -> Result<PathBu
 /// The folders of the collection `parts`, one per reference directory that has it.
 fn folders(project: &Project, parts: &[String]) -> Vec<PathBuf> {
     let rel = parts.join("/");
-    project.refs_dirs().into_iter().map(|(_, r)| r.join(&rel)).filter(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()) && !d.join(BIB_FILE).is_file()).collect()
+    project.refs_dirs().into_iter().map(|(_, r)| r.join(&rel)).filter(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()) && !link::is_leaf(d)).collect()
 }
 
 /// Check `name` as the new name of the collection `parts`: its problem. The same name in
@@ -122,8 +122,10 @@ pub fn check_rename(project: &Project, parts: &[String], name: &str) -> std::res
 }
 
 /// Rename the collection `parts` to `name` (its folder in every reference directory that has
-/// it): the new collection path. Items keep their keys; their folders move with it.
-pub fn rename(project: &Project, parts: &[String], name: &str) -> Result<Vec<String>> {
+/// it): the new collection path. Items keep their keys; their folders move with it, and the
+/// links among `links` (the project's) into it and out of it are made right; those that couldn't
+/// be, with why.
+pub fn rename(project: &Project, links: &[Link], parts: &[String], name: &str) -> Result<(Vec<String>, Vec<link::Unlinked>)> {
     check_rename(project, parts, name).map_err(|p| p.error(name))?;
     let found = folders(project, parts);
     if found.is_empty() {
@@ -152,5 +154,5 @@ pub fn rename(project: &Project, parts: &[String], name: &str) -> Result<Vec<Str
     if let Some(last) = out.last_mut() {
         *last = name.to_string();
     }
-    Ok(out)
+    Ok((out, link::relink(links, &done)))
 }

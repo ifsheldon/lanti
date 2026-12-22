@@ -146,10 +146,14 @@ pub enum LibCommand {
     Complete(crate::cmd::library_ingest::CompleteArgs),
     /// Find an item's annotations again after its attachment changed: each that left its quote moves to where its quote and context match once, else is marked unlocated.
     Relocate(crate::cmd::library_annotate::RelocateArgs),
-    /// Copy items and collections into another project, whole: bibliography, attachments, annotations, assets, OCR. A paper the target has already is refused; a key taken there gets a suffix. Not within one project (an item lives in one collection: move it).
+    /// Copy items and collections, whole: bibliography, attachments, annotations, assets, OCR. The copy is its own item from then on. In this project it gets a new key (a suffix); in another, a paper it has already is refused, and the key changes only if it is taken. To have one item in two collections, `link` it.
     Copy(transfer::TransferArgs),
-    /// Move items and collections into another collection of this project, or into another project (with copy's rules). The key stays unless it is taken in the other project.
-    Move(transfer::TransferArgs),
+    /// Move items and collections into another collection of this project, or into another project (with copy's rules). The key stays unless it is taken in the other project. Links to what moves follow it.
+    Move(transfer::MoveArgs),
+    /// Show items in another collection too, or in another project: one item, the same everywhere it shows. The collection gets a folder with a `link.toml` that says where the item is.
+    Link(transfer::LinkArgs),
+    /// Take items out of a collection without deleting them: a link goes; the item itself, if it is there, moves to where one of its links is, or to the top.
+    Unlink(transfer::UnlinkArgs),
     /// Bring another reference manager's library into the project.
     Import(import::ImportArgs),
     /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
@@ -297,7 +301,7 @@ pub enum DiagCommand {
 pub(crate) fn exit_for(code: &str) -> u8 {
     match code {
         "skill_exists" | "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" | "unrecognized" | "no_text" => 1,
-        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" | "not_incomplete" | "read_only" | "not_in_annotation_file" | "library_attachment" | "attachment_missing" | "quote_not_found" | "quote_ambiguous" | "page_out_of_range" | "no_such_task" | "no_such_collection" | "copy_within_project" | "into_itself" | "no_zotero" | "no_such_library" => 2,
+        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" | "not_incomplete" | "read_only" | "not_in_annotation_file" | "library_attachment" | "attachment_missing" | "quote_not_found" | "quote_ambiguous" | "page_out_of_range" | "no_such_task" | "no_such_collection" | "not_in_collection" | "outside_project" | "into_itself" | "no_zotero" | "no_such_library" => 2,
         "io" | "locked" | "zotero_busy" => 3,
         "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" | "not_a_pdf" | "unreadable" | "invalid_pdf" | "truncated" | "corrupt" | "newer_schema" | "unsupported_zotero" => 4,
         "encrypted" => 5,
@@ -389,6 +393,12 @@ pub struct ItemSummary {
     refs: String,
     /// Collection folders, `/`-separated; empty at the top.
     collection: String,
+    /// The other collections it is in, by links.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    linked_in: Vec<String>,
+    /// Another project's item, here by a link: its own folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    outside: Option<String>,
     /// The BibTeX entry type.
     #[serde(rename = "type")]
     kind: Option<String>,
@@ -424,6 +434,14 @@ pub struct ItemSummary {
     unreadable: Vec<String>,
 }
 
+fn linked_in(i: &Item) -> Vec<String> {
+    i.links.iter().map(|c| c.join("/")).collect()
+}
+
+fn outside(i: &Item) -> Option<String> {
+    i.outside.then(|| path_str(&i.dir))
+}
+
 fn summary(i: &Item) -> ItemSummary {
     let e = i.bib.as_ref();
     ItemSummary {
@@ -431,6 +449,8 @@ fn summary(i: &Item) -> ItemSummary {
         path: i.rel_dir(),
         refs: i.refs.clone(),
         collection: i.collection_path(),
+        linked_in: linked_in(i),
+        outside: outside(i),
         kind: e.map(|e| e.kind.clone()),
         title: e.and_then(Entry::title),
         authors: e.map_or_default(|e| people(&e.authors())),
@@ -483,6 +503,8 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Relocate(x) => crate::cmd::library_annotate::relocate_cmd(x, g),
         LibCommand::Copy(x) => transfer::copy(x, at, g),
         LibCommand::Move(x) => transfer::mv(x, at, g),
+        LibCommand::Link(x) => transfer::link(x, at, g),
+        LibCommand::Unlink(x) => transfer::unlink(x, at, g),
         LibCommand::Import(x) => import::run(x, at, g),
         LibCommand::Diag(x) => diag(x, at, g),
         LibCommand::State(x) => crate::cmd::state_diag::run(x, at, g),
@@ -847,6 +869,12 @@ pub struct LibShowDoc {
     path: String,
     refs: String,
     collection: String,
+    /// The other collections it is in, by links.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    linked_in: Vec<String>,
+    /// Another project's item, here by a link: its own folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    outside: Option<String>,
     #[serde(rename = "type")]
     kind: Option<String>,
     title: Option<String>,
@@ -888,6 +916,8 @@ fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         path: i.rel_dir(),
         refs: i.refs.clone(),
         collection: i.collection_path(),
+        linked_in: linked_in(i),
+        outside: outside(i),
         kind: e.map(|e| e.kind.clone()),
         title: e.and_then(Entry::title),
         authors: e.map_or_default(|e| people(&e.authors())),
@@ -922,6 +952,8 @@ fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     field("year", doc.year.clone());
     field("venue", doc.venue.clone());
     field("collection", Some(doc.collection.clone()));
+    field("linked in", Some(doc.linked_in.join(", ")));
+    field("outside", doc.outside.clone());
     field("tags", Some(doc.tags.join(", ")));
     field("added", doc.added.clone());
     field("incomplete", doc.incomplete.then(|| "yes: ingest couldn't fetch its bibliographic data".to_string()));
@@ -945,7 +977,7 @@ fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 
 #[derive(Serialize, JsonSchema)]
 pub struct ProblemDoc {
-    /// Errors: `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`, `annotation_invalid`, `annotation_unknown_file`, `unreadable`. Warnings: `file_missing`, `annotation_unlocated`, `asset_not_locked`, `attachment_not_locked`, `refs_missing`, `refs_nested`, `reserved_key`.
+    /// Errors: `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`, `annotation_invalid`, `annotation_unknown_file`, `unreadable`. Warnings: `file_missing`, `annotation_unlocated`, `asset_not_locked`, `attachment_not_locked`, `refs_missing`, `refs_nested`, `reserved_key`, `link_broken`, `link_outside`, `link_key_mismatch`.
     code: String,
     /// `error` or `warning`.
     severity: String,
@@ -1026,7 +1058,7 @@ pub struct LibBibDoc {
     schema: String,
     project: ProjectDoc,
     entries: usize,
-    /// Items left out: their ref.bib doesn't read.
+    /// Items left out: their ref.bib doesn't read, or they are another project's, linked here, and aren't there.
     skipped: Vec<String>,
     /// The file written, with -o.
     output: Option<String>,
@@ -1042,6 +1074,10 @@ fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     for s in &skipped {
         note(format!("left out {}: its {BIB_FILE} doesn't read", s.key));
     }
+    let lost = lib.lost_outside();
+    for k in &lost {
+        note(format!("left out {k}: it is linked from another project, and isn't there"));
+    }
     let to_file = a.output.as_deref().filter(|o| *o != "-");
     if let Some(o) = to_file {
         // The guard first: `-o refs/k/k.pdf` must not turn a library attachment into BibTeX.
@@ -1050,7 +1086,7 @@ fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     }
     let entries = lib.items.len() - skipped.len();
     if g.json {
-        return print_json(&LibBibDoc { schema: schema("lib-bib"), project: project_doc(&p), entries, skipped: skipped.iter().map(|i| i.key.clone()).collect(), output: to_file.map(str::to_string), bib: to_file.is_none().then_some(text) });
+        return print_json(&LibBibDoc { schema: schema("lib-bib"), project: project_doc(&p), entries, skipped: skipped.iter().map(|i| i.key.as_str()).chain(lost).map(str::to_string).collect(), output: to_file.map(str::to_string), bib: to_file.is_none().then_some(text) });
     }
     match to_file {
         Some(o) => {
@@ -1090,7 +1126,9 @@ fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
     let lib = read_all(&p);
     let plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
     if !a.dry_run {
-        plan.apply().map_err(fail)?;
+        for (dir, e) in plan.apply().map_err(fail)? {
+            note(format!("warning: the link {} isn't right: {}", dir.display(), e.message));
+        }
         // What the app's state store keeps of the item follows its key (spec 8).
         crate::library_state::Remember::default().renamed(&p.root, &plan.old, &plan.new);
     }

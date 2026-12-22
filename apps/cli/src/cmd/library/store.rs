@@ -151,3 +151,17 @@ fn main_hash(item: &Item) -> Option<&str> {
     let main = item.main_attachment()?;
     item.lock.iter().find(|e| e.name == main)?.hash.as_deref()
 }
+
+/// Say `words` on stderr the first time the command line does `what` on this computer: what a
+/// copy or a link is, for someone (or an agent) who has made none yet. Kept in a small file
+/// beside the state store; one that can't be written means it is said again.
+pub fn tell_once(what: &str, words: &str) {
+    let Some(file) = lanti_state::default_path(brand::BUNDLE_ID).and_then(|p| Some(p.parent()?.join("cli-told"))) else { return };
+    let told = std::fs::read_to_string(&file).unwrap_or_default();
+    if told.lines().any(|l| l == what) {
+        return;
+    }
+    note(format!("note: {words} (said once)"));
+    let kept = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&file, format!("{told}{what}\n")));
+    kept.unwrap_or_default();
+}

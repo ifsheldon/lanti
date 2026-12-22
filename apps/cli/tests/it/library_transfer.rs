@@ -1,4 +1,4 @@
-//! `lib copy` and `lib move` end to end (spec 9, 3): items and collections between projects and
+//! `lib copy`, `lib move`, `lib link` and `lib unlink` end to end (spec 9, 3): items and collections between projects and
 //! between collections, the files on disk and the JSON.
 
 use crate::common::*;
@@ -110,12 +110,108 @@ fn moving_a_collection_merges_into_one_of_the_same_name() {
 }
 
 #[test]
-fn copying_within_a_project_is_refused() {
+fn copying_within_a_project_makes_an_item_of_its_own() {
     let (a, root) = project("copy-in");
-    paper(&a, "refs", "smith2020deep", "10.1234/a");
+    paper(&a, "refs/ml", "smith2020deep", "10.1234/a");
+    let doc = ok(&a, &root, &["copy", "smith2020deep", "--collection", "other"]);
+    assert_eq!(doc["results"][0]["new_key"], "smith2020deepa");
+    let d = a.join("refs/other/smith2020deepa");
+    assert_eq!(std::fs::read_to_string(d.join("smith2020deepa.pdf")).unwrap(), "hello");
+    // A collection with a link in it, copied beside itself: the copies are linked to each other.
+    ok(&a, &root, &["link", "smith2020deep", "--collection", "ml/read"]);
+    ok(&a, &root, &["copy", "ml/"]);
+    assert_eq!(std::fs::read_to_string(a.join("refs/ml 2/read/smith2020deepb/link.toml")).unwrap(), "item = \"smith2020deepb\"\npath = \"../../smith2020deepb\"\n");
+    assert_eq!(ok(&a, &root, &["check", "--no-hash"])["problems"], serde_json::json!([]));
+}
+
+fn collections(cwd: &Path, root: &Path, key: &str) -> (String, serde_json::Value) {
+    let d = ok(cwd, root, &["show", key]);
+    (d["collection"].as_str().unwrap().to_string(), d["linked_in"].clone())
+}
+
+#[test]
+fn a_linked_item_is_one_item_and_its_links_follow_it() {
+    let (a, root) = project("link");
+    paper(&a, "refs/ml/nlp", "smith2020deep", "10.1234/a");
+    ok(&a, &root, &["link", "SMITH2020DEEP", "--collection", "read"]);
+    ok(&a, &root, &["link", "smith2020deep", "--collection", "ml/vision"]);
+    assert_eq!(std::fs::read_to_string(a.join("refs/read/smith2020deep/link.toml")).unwrap(), "item = \"smith2020deep\"\npath = \"../../ml/nlp/smith2020deep\"\n");
+    // One item, in each collection's list, once in the one above two of them and in the .bib.
+    for (args, n) in [(&["list"][..], 1), (&["list", "--collection", "read"], 1), (&["list", "--collection", "ml"], 1), (&["list", "--collection", "other"], 0)] {
+        assert_eq!(ok(&a, &root, args)["count"], n, "{args:?}");
+    }
+    assert_eq!(ok(&a, &root, &["bib"])["entries"], 1);
+    // Renamed, and its collections moved: the links lead to it still.
+    ok(&a, &root, &["rename", "smith2020deep", "smith2020new"]);
+    ok(&a, &root, &["move", "ml/", "--collection", "archive"]);
+    ok(&a, &root, &["move", "read/", "--collection", "archive"]);
+    assert_eq!(collections(&a, &root, "smith2020new"), ("archive/ml/nlp".into(), serde_json::json!(["archive/ml/vision", "archive/read"])));
+    // Taken where it shows by a link, the link moves; where it is itself, the item does.
+    ok(&a, &root, &["move", "smith2020new", "--from", "archive/read", "--collection", "done"]);
+    assert_eq!(collections(&a, &root, "smith2020new"), ("archive/ml/nlp".into(), serde_json::json!(["archive/ml/vision", "done"])));
+    ok(&a, &root, &["move", "smith2020new", "--collection", "done"]);
+    assert_eq!(collections(&a, &root, "smith2020new"), ("done".into(), serde_json::json!(["archive/ml/vision"])));
+    // Out of the collection it is in itself: it goes where its link was, and nothing is lost.
+    ok(&a, &root, &["unlink", "smith2020new", "--collection", "done"]);
+    assert_eq!(collections(&a, &root, "smith2020new"), ("archive/ml/vision".into(), serde_json::Value::Null));
+    assert_eq!(std::fs::read_to_string(a.join("refs/archive/ml/vision/smith2020new/smith2020new.pdf")).unwrap(), "hello");
+    ok(&a, &root, &["unlink", "smith2020new", "--collection", "archive/ml/vision"]);
+    assert_eq!(collections(&a, &root, "smith2020new"), (String::new(), serde_json::Value::Null));
+    assert_eq!(ok(&a, &root, &["check", "--no-hash"])["problems"], serde_json::json!([]));
+}
+
+#[test]
+fn a_link_broken_by_hand_is_said_and_never_guessed() {
+    let (a, root) = project("link-broken");
+    paper(&a, "refs/ml", "smith2020deep", "10.1234/a");
+    ok(&a, &root, &["link", "smith2020deep", "--collection", "read"]);
+    std::fs::rename(a.join("refs/ml"), a.join("refs/moved")).unwrap();
+    // A link back up, and one to a link, lead nowhere and go round nothing.
+    put(&a, "refs/up", &[("link.toml", "item = \"x\"\npath = \"..\"\n")]);
+    put(&a, "refs/twice", &[("link.toml", "item = \"x\"\npath = \"../read/smith2020deep\"\n")]);
     let before = snapshot(&a);
-    assert_eq!(err(&a, &root, &["copy", "smith2020deep", "--collection", "other"]), ("copy_within_project".into(), 2));
+    let doc = ok(&a, &root, &["check", "--no-hash"]);
+    let codes: Vec<&str> = doc["problems"].as_array().unwrap().iter().map(|p| p["code"].as_str().unwrap()).collect();
+    assert_eq!(codes, ["link_broken"; 3]);
+    assert_eq!(ok(&a, &root, &["list", "--collection", "read"])["count"], 0);
+    assert_eq!(ok(&a, &root, &["bib"])["skipped"], serde_json::json!([]));
     assert_eq!(snapshot(&a), before);
+}
+
+#[test]
+fn a_link_into_another_project_is_warned_of_and_never_moves_its_item() {
+    let (a, root) = project("link-out-a");
+    let (b, _) = project("link-out-b");
+    paper(&b, "refs/ml", "smith2020deep", "10.1234/a");
+    let theirs = snapshot(&b);
+    let doc = ok(&b, &root, &["link", "smith2020deep", "--to-project", a.to_str().unwrap()]);
+    assert_eq!(doc["results"][0]["outside"], true);
+    assert_eq!(ok(&a, &root, &["bib"])["entries"], 1);
+    assert_eq!(ok(&a, &root, &["check"])["problems"][0]["code"], "link_outside");
+    // Moved here, the link moves; renamed here, refused.
+    ok(&a, &root, &["move", "smith2020deep", "--collection", "in"]);
+    assert!(a.join("refs/in/smith2020deep/link.toml").is_file() && !a.join("refs/smith2020deep").exists());
+    assert_eq!(err(&a, &root, &["rename", "smith2020deep", "other"]), ("outside_project".into(), 2));
+    assert_eq!(snapshot(&b), theirs);
+    // Their project gone: said, and named as missing from the .bib.
+    std::fs::rename(b.join("refs/ml"), b.join("refs/gone")).unwrap();
+    assert_eq!(ok(&a, &root, &["bib"])["skipped"], serde_json::json!(["smith2020deep"]));
+}
+
+#[test]
+fn a_collection_taken_to_another_project_brings_what_it_shows() {
+    let (a, root) = project("link-coll-a");
+    let (b, _) = project("link-coll-b");
+    paper(&a, "refs/ml", "smith2020deep", "10.1234/a");
+    put(&a, "refs/read/own2020x", &[("ref.bib", "@article{own2020x,\n  title = {Own},\n}\n")]);
+    ok(&a, &root, &["link", "smith2020deep", "--collection", "read"]);
+    ok(&a, &root, &["link", "own2020x", "--collection", "ml"]);
+    let doc = ok(&a, &root, &["move", "read/", "--to-project", b.to_str().unwrap()]);
+    // The linked paper is copied there and stays here; the one that moved is linked from here.
+    assert_eq!(std::fs::read_to_string(b.join("refs/read/smith2020deep/smith2020deep.pdf")).unwrap(), "hello");
+    assert!(a.join("refs/ml/smith2020deep/smith2020deep.pdf").is_file() && !a.join("refs/read").exists());
+    assert_eq!(doc["now_outside"], serde_json::json!(["refs/ml/own2020x"]));
+    assert_eq!(ok(&a, &root, &["show", "own2020x"])["collection"], "ml");
 }
 
 #[test]

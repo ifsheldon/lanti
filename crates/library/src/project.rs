@@ -68,8 +68,11 @@ pub struct Project {
     pub config: ProjectConfig,
 }
 
+/// `p` absolute, with no `..` left in it: the folders below are compared by name.
 fn absolute(p: &Path) -> Result<PathBuf> {
-    std::path::absolute(p).map_err(|e| Error::io(p, e))
+    let abs = std::path::absolute(p).map_err(|e| Error::io(p, e))?;
+    let up = abs.components().any(|c| c == std::path::Component::ParentDir);
+    Ok(if up { abs.canonicalize().unwrap_or(abs) } else { abs })
 }
 
 impl Project {

@@ -609,7 +609,7 @@ impl<'a> Ingest<'a> {
         let mut dir = refs_dir;
         for p in &parts {
             dir.push(p);
-            if dir.join(BIB_FILE).is_file() {
+            if crate::link::is_leaf(&dir) {
                 return Err(Error::new("invalid_argument", format!("{} is an item, not a collection", dir.display())).at(&dir));
             }
         }
