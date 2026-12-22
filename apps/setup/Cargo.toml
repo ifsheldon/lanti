@@ -4,7 +4,7 @@ name = "lanti-setup"
 version = "0.1.0"
 description = "The Windows setup: one click installs the desktop app and its CLI for the user, with no administrator"
 edition.workspace = true
-license.workspace = true
+license = "AGPL-3.0-only"
 rust-version.workspace = true
 publish = false
 
