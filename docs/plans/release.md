@@ -57,4 +57,5 @@
 - [ ] 有了安装包以后，改官网文档里还写着“正在准备”的地方：开始使用、常见问题，扩展上架后还有从浏览器保存。中英文都改，再运行 `scripts/site-docs.py`。
 - [ ] 用真正的发布演练更新：发布 alpha.1，再发布 alpha.2，macOS 和 Linux 各更新一遍。Windows 只能确认构建通过。
 - [ ] 下载页换成核对过的链接后，手动发布官网。
+- [ ] 所有者把 `site/pics/share-en.png` 传到 GitHub 仓库设置的 Social preview。
 - [ ] README、下载页和更新说明里写明 Windows 没有测试过，macOS 第一次打开要手动放行。

@@ -8,7 +8,8 @@ Each language has an llms.txt, written by hand: its groups and links are the tab
 what it says of a page is that page's description. The pages it names are docs/*.md beside it, served
 as they are too. From these come docs/<page>/index.html (start.md is docs/index.html) and
 llms-full.txt, which are committed, so the site is still plain files. A page's header and foot are the
-download page's. Every link inside the site has to lead somewhere.
+download page's. Every link inside the site has to lead somewhere, and every page has to say what is
+shown where its link is shared: its own address, and a picture that is there.
 
 The Markdown is a small part of it: headings (`## Title {#id}`), paragraphs of one line, one level of
 lists, tables, fenced code, pictures on their own line, bold, code and links.
@@ -130,7 +131,7 @@ def body(name, text):
     return title, sections, "\n".join(out)
 
 
-def frame(root, name, title, about, page, other):
+def frame(root, base, name, title, about, page, other):
     """The download page around another main part: its head, header and foot."""
     whole = read(root + "download/index.html")
 
@@ -141,8 +142,14 @@ def frame(root, name, title, about, page, other):
         return text
 
     mine, theirs = url(root, page), url(other, page)
+    # A sentence of its own here, where llms.txt has it after the title.
+    about = about.replace("`", "")
+    about = html.escape(about if about.startswith(name.lower()) else about[0].upper() + about[1:])
     whole = swap(r"<title>.*?</title>", f"<title>{html.escape(title)} · {name}</title>", whole)
-    whole = swap(r'(?<=<meta name="description" content=")[^"]*', html.escape(about.replace("`", "")), whole)
+    whole = swap(r'(?<=<meta name="description" content=")[^"]*', about, whole)
+    whole = swap(r'(?<=<meta property="og:title" content=")[^"]*', html.escape(title), whole)
+    whole = swap(r'(?<=<meta property="og:description" content=")[^"]*', about, whole)
+    whole = swap(r'(?<=<meta property="og:url" content=")[^"]*', base + mine, whole)
     whole = swap(r'<link rel="alternate" hreflang="([^"]+)" href="[^"]*">',
                  f'<link rel="alternate" hreflang="{WORDS[other]["lang"]}" href="{theirs}">\n'
                  f'<link rel="alternate" type="text/markdown" href="/{root}docs/{page}.md">', whole)
@@ -169,7 +176,7 @@ def build(root, other):
         title, sections, main = body(f"{root}docs/{page}.md", text)
         if title != listed:
             problems.append(f"{root}docs/{page}.md is called {title!r}, and {listed!r} in llms.txt")
-        before, after, mine = frame(root, name, title, about, page, other)
+        before, after, mine = frame(root, base, name, title, about, page, other)
         known[mine] = {i for i, _ in sections}
 
         toc = []
@@ -202,12 +209,17 @@ def build(root, other):
     return made, known
 
 
-def check_links(made, known):
+def check_links(made, known, base):
     """Links within the site, in every page: to a page that is there, and a section it has."""
     texts = {**{str(p.relative_to(SITE)): p.read_text(encoding="utf-8") for p in SITE.rglob("*.html")}, **made}
     for path, text in texts.items():
         if not path.endswith(".html"):
             continue
+        shared = dict(re.findall(r'<meta property="og:([a-z:]+)" content="([^"]*)">', text))
+        if shared.get("url") != f"{base}/{path.removesuffix('index.html')}":
+            problems.append(f"{path}: og:url isn't its address")
+        if not (SITE / shared.get("image", "none").removeprefix(base + "/")).is_file():
+            problems.append(f"{path}: og:image isn't there")
         for link in re.findall(r'<a [^>]*?href="([/#][^"]*)"', text):
             page, _, at = link.partition("#")
             page = page or "/" + path.removesuffix("index.html")
@@ -229,7 +241,7 @@ def main():
         m, k = build(root, other)
         made |= m
         known |= k
-    check_links(made, known)
+    check_links(made, known, contents("")[0])
     # A page that is no longer in the contents.
     for old in [*SITE.glob("docs/**/index.html"), *SITE.glob("zh/docs/**/index.html")]:
         if str(old.relative_to(SITE)) not in made:
