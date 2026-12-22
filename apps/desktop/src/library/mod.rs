@@ -101,10 +101,12 @@ pub mod sample;
 mod sidebar;
 pub mod titles;
 pub mod tools;
+pub mod tour;
 mod trash;
 mod unread;
 pub mod view;
 mod watch;
+pub mod welcome;
 mod why;
 
 pub use fields::{commit_field, commit_key, commit_tag, remove_tag, submit_field};
@@ -212,7 +214,7 @@ pub enum Pick {
 /// Where the current project is.
 #[derive(Clone, Debug)]
 pub enum Load {
-    /// The registry has no project yet: the place for the first-run screen (`view::no_project`).
+    /// The registry has no project yet: the place for the welcome (`view::no_project`).
     NoProject,
     Loading(PathBuf),
     /// The project couldn't be opened: its path and why, and whether System Settings can help
@@ -285,7 +287,7 @@ pub struct State {
     pub ingest: ingest::Adds,
     /// Items made by hand, being filled in.
     pub blank: blank::Blank,
-    /// The first-run screen's fields, and Settings' name field.
+    /// The welcome's fields, and Settings' name field.
     pub first: first_run::Form,
     /// How many items a Delete keeps out of view, and the deletes' revision they and the rows
     /// were worked out at.
@@ -486,9 +488,9 @@ impl State {
     }
 
     /// The project shown is the one being read's predecessor, kept in view for a moment: nothing
-    /// is added to it or deleted from it.
+    /// is added to it or deleted from it. Nor while the welcome is over it.
     pub fn stale(&self) -> bool {
-        matches!(self.load, Load::Loading(_)) && self.data.is_some()
+        (matches!(self.load, Load::Loading(_)) || self.first.at.is_some()) && self.data.is_some()
     }
 
     /// The item the details pane shows and its one-item actions act on, its index in
@@ -671,6 +673,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= shelf::poll(s, tx);
     changed |= export::poll(s);
     changed |= exchange::poll(s);
+    changed |= tour::poll(s);
     changed |= tools::poll(s);
     changed |= notice::poll(s, tx);
     detail::poll(s);
@@ -875,7 +878,7 @@ pub fn open_selected(s: &mut App, tx: &mut Tx) {
 }
 
 pub fn has_selection(s: &App) -> bool {
-    s.library.shown && !s.library.shelf.on && s.library.selected().is_some()
+    s.library.shown && !s.library.shelf.on && welcome::up(s).is_none() && s.library.selected().is_some()
 }
 
 /// Move to Trash can run: the library shows with rows selected, or the keyboard on a sidebar
@@ -961,7 +964,13 @@ pub fn copy_bibtex(s: &mut App, tx: &mut Tx) {
             text.push('\n');
             tx.copy(text);
             s.library.copied = Some("bib");
-            notice::show(s, reader_i18n::t::library_copied_bibtex(texts.len() as u64), None);
+            let words = reader_i18n::t::library_copied_bibtex(texts.len() as u64);
+            let words = match tour::copied() {
+                // No space after Chinese's and Japanese's full stop, which is as wide as one.
+                Some(last) => format!("{words}{}{last}", if words.ends_with('。') { "" } else { " " }),
+                None => words,
+            };
+            notice::show(s, words, None);
         }
         Ok(_) => {}
         Err(e) => s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_copy_bibtex().to_string(), details: Some(e), shown: false }),

@@ -579,6 +579,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     if s.trace {
         super::trace(format_args!("{:>7.1} ms library annotation {id} written in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0));
     }
+    super::tour::marked();
     refresh(s, i);
     record(s, i, id.clone(), None, Some(done.annotation));
     if !map.identity() {

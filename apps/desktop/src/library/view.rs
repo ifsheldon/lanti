@@ -70,13 +70,17 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     if super::shelf::shown(s) {
         return super::shelf::body(s, k, dark, width);
     }
+    if let Some(at) = super::welcome::up(s) {
+        return frame(super::welcome::screen(s, at, k, dark), k, false);
+    }
     let st = &s.library;
     let (side, detail) = panes_shown(s, width);
     // The sidebar put away shows over the frame's start for a drag (`drop_layer`).
     let floating = if side { None } else { drop_layer::floating_sidebar(s, k) };
     let left = if floating.is_some() { (st.panes.side - crate::chrome::INSET).max(0.0) } else { 0.0 };
     let inner = match &st.load {
-        Load::NoProject => return frame(super::first_run::screen(s, k, dark), k, false),
+        // The welcome's, above.
+        Load::NoProject => el(),
         Load::Missing(path) => super::first_run::missing(path, k, dark),
         Load::Failed { path, why, settings } => failed(path, why, *settings, k),
         Load::Loading(_) | Load::Ready => table_area(s, k, dark, (side, detail), table_width(s, width, side, detail), left),
@@ -147,7 +151,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
             col().key("library-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k))
         }
         None => el().grow(1.0),
-        Some(d) if d.rows.is_empty() && !pending => super::unread::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k)),
+        Some(d) if d.rows.is_empty() && !pending => super::unread::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k)),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => table(s, k, dark, table_w),
     };
@@ -670,7 +674,13 @@ fn empty(title: &str, words: &str, action: Option<El>, k: &Kit) -> El {
         .children(action.map(|a| a.mt(8.0)))
 }
 
-/// The empty library's one action besides dropping and pasting (spec 10.1): another project.
+/// The empty library's ways in besides dropping and pasting (spec 10.1): a paper to try it with,
+/// or another project.
+fn first_paper(k: &Kit) -> El {
+    let sample = Button::new(t::welcome_sample()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _: &mut Tx| ingest::add_sample(s)).build(k).key("library-sample");
+    row().gap(8.0).flex_wrap().justify_center().child(sample).child(open_existing(k))
+}
+
 fn open_existing(k: &Kit) -> El {
     Button::new(t::library_open_existing()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| super::choose_folder(s, tx, false)).build(k).key("library-open-existing")
 }
@@ -694,7 +704,7 @@ fn no_match(s: &App, k: &Kit) -> El {
         // Every item out of view under a pending Delete: the library looks empty, so it says
         // what an empty library says, not a collection's words.
         if st.pick == Pick::All {
-            return empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k);
+            return empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k);
         }
         return empty(t::library_nothing_here_title(), t::library_nothing_here(), None, k);
     }

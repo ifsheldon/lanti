@@ -247,6 +247,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let root = files::drop_target(root).children(windows::drag::line(s, k));
     // Linux has no native pop-up menus: Rune hands them over and rune-kit draws them.
     let mut layer = Vec::new();
+    library::tour::layers(s, k, &mut layer);
     // Settings' screen, over the document below the titlebar and under every dialog.
     settings::screen(s, k, cx.layout_with("root", |r| (r[2], r[3])).unwrap_or_default(), &mut layer);
     // Under every dialog: the offer to be the PDF reader (default_app.rs).

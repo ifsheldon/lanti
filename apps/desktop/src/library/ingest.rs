@@ -377,6 +377,14 @@ pub(super) fn add_blank(s: &mut App, kind: &str) {
     enqueue(s, vec![ingest::blank(kind)], opts);
 }
 
+/// The welcome's paper to try the library with, the one the site's own try-out has: an item like
+/// any other, from arXiv.
+pub(super) fn add_sample(s: &mut App) {
+    if let Ok(reqs) = ingest::classify("arXiv:1706.03762") {
+        enqueue(s, reqs, AddOptions { collection: picked_collection(s), ..AddOptions::default() });
+    }
+}
+
 /// Files dropped on the library: PDFs and `.bib` files, into `collection` (none: the one picked).
 /// Files of another kind are asked about (`Unsure`).
 pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<String>) {

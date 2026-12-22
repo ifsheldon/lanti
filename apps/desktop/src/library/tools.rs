@@ -1,4 +1,4 @@
-//! The command line and the skill for AI agents, installed from the first-run screen and Settings
+//! The command line and the skill for AI agents, installed from the welcome and Settings
 //! ▸ General (spec 11.4).
 //!
 //! The macOS app carries the command (`Contents/Helpers`), and installing it makes a link to it in
@@ -14,7 +14,7 @@ use crate::app::App;
 use lanti_library::skill;
 use reader_i18n::t;
 use rune::{El, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Switch};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -55,7 +55,7 @@ struct Shared {
     busy: bool,
     changing: Option<Tool>,
     failed: Vec<(Tool, String)>,
-    /// The first-run screen's install is done: the library says so if it needs the person.
+    /// The welcome's install is done: the library says so if it needs the person.
     tell: bool,
 }
 
@@ -121,7 +121,7 @@ fn change(tool: Tool, f: fn(Tool) -> Result<(), String>) {
     work(Some(tool), false, move || f(tool).err().map(|e| (tool, e)).into_iter().collect());
 }
 
-/// The first-run screen's switch was on: both, and a notice only when the person has something
+/// The welcome's switch was on: both, and a notice only when the person has something
 /// to do.
 pub fn install_all() {
     work(None, true, || {
@@ -150,7 +150,7 @@ pub fn start() {
     }
 }
 
-/// After the first-run screen's install: a notice when a step is left to the person.
+/// After the welcome's install: a notice when a step is left to the person.
 pub fn poll(s: &mut App) -> bool {
     let words = {
         let mut sh = shared();
@@ -172,17 +172,25 @@ fn command_name() -> String {
     crate::brand::NAME.to_lowercase()
 }
 
-/// The first-run screen's row, its switch at `on`.
-pub fn first_run_row(on: bool, k: &Kit) -> El {
-    let label = if system::carries() { t::library_tools_start(command_name()) } else { t::library_tools_start_skill().to_string() };
-    let switch = Switch::new(on)
-        .label(label.clone())
-        .hide_label()
-        .on_toggle(|s: &mut App| s.library.first.tools.toggle())
-        .build(crate::chrome::switch_kit(k.dark))
-        .key("first-run-tools");
-    let words = col().grow(1.0).shrink().min_w(0.0).gap(4.0).child(super::first_run::label(&label, k)).child(super::first_run::about(t::library_tools_start_about(), k));
-    row().key("first-run-tools-row").w_full().gap(12.0).items_start().child(switch).child(words)
+/// The welcome's checkbox.
+pub fn first_run_words() -> String {
+    if system::carries() { t::library_tools_start(command_name()) } else { t::library_tools_start_skill().to_string() }
+}
+
+/// Whether the skill is there, for the welcome asked for again: what was taken away since stays
+/// away.
+pub fn installed() -> bool {
+    skill::status(&skill::folders()).is_ok_and(|all| all.iter().any(|c| c.state != skill::State::Missing))
+}
+
+/// The app is still in its disk image, so the command can't be linked. Looked at once, on a
+/// thread; no, until it's known.
+pub fn must_move() -> bool {
+    let found = shared().found.as_ref().map(|f| f.command == Some(Command::Move));
+    if found.is_none() {
+        work(None, false, Vec::new);
+    }
+    found.unwrap_or(false)
 }
 
 /// Settings ▸ General ▸ Command line and agents.

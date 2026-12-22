@@ -21,7 +21,7 @@ pub fn app_config_dir(app_id: &str) -> Option<PathBuf> {
     })
 }
 
-/// The person's documents folder, where the first-run screen offers to put the global project
+/// The person's documents folder, where the welcome offers to put the global project
 /// (spec 10.1): `~/Documents` on macOS and Windows (a folder Windows moved elsewhere, to OneDrive
 /// say, isn't followed: the person can choose it), `XDG_DOCUMENTS_DIR` from
 /// `user-dirs.dirs` elsewhere (as `xdg-user-dir` reads it), else `~/Documents`;

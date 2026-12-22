@@ -816,6 +816,8 @@ fn table() -> Vec<Command> {
         // Titled "About <the app>" (`about::title`); its words here give it the id `about`.
         plain("File", msg::ABOUT_BACK, crate::about::open).about_(),
         plain("File", msg::WHATS_NEW, crate::whats_new::open).app_menu_().id_("whats-new"),
+        plain("File", msg::WELCOME_COMMAND, crate::library::welcome::again).app_menu_().id_("welcome").when(|_| crate::library::ON_DISK),
+        plain("", msg::TOUR_COMMAND, crate::library::tour::again).listed().id_("tips").when(|s| crate::library::ON_DISK && s.library.global.is_some()),
         plain("File", msg::CHECK_FOR_UPDATES, crate::updater::view::menu_action).app_menu_().needs(Needs::Updates),
         item("File", msg::SETTINGS_MENU, same("mod+comma"), crate::settings::open).app_menu_().always_(),
         // Settings ▸ Keyboard shortcuts. Off macOS Ctrl+?, as GNOME's apps; none on macOS, where ⇧⌘?

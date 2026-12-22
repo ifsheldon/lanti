@@ -20,7 +20,7 @@ const ALL: [(ColorScheme, Option<&str>); 3] = [(ColorScheme::System, None), (Col
 static CHOSEN: AtomicUsize = AtomicUsize::new(UNREAD);
 const UNREAD: usize = usize::MAX;
 
-fn chosen() -> usize {
+pub fn chosen() -> usize {
     match CHOSEN.load(Ordering::Relaxed) {
         UNREAD => read(),
         n => n,
@@ -61,16 +61,20 @@ fn tell() {
     }
 }
 
-fn set(n: usize, tx: &mut Tx) {
+pub fn set(n: usize, tx: &mut Tx) {
     CHOSEN.store(n, Ordering::Relaxed);
     crate::config::set(KEY, ALL[n].1);
     tell();
     tx.instant();
 }
 
+/// The choices' names, in `ALL`'s order.
+pub fn words() -> [&'static str; 3] {
+    [t::mobile_appearance_system(), t::mobile_appearance_light(), t::mobile_appearance_dark()]
+}
+
 /// Settings ▸ Appearance's row.
 pub fn setting(k: &Kit) -> El {
-    let labels = [t::mobile_appearance_system(), t::mobile_appearance_light(), t::mobile_appearance_dark()];
-    let control = SegmentedControl::new(&labels, Some(chosen())).fit().label(t::appearance_theme()).on_pick(|_: &mut App, i, tx: &mut Tx| set(i, tx)).build(k).key("theme");
+    let control = SegmentedControl::new(&words(), Some(chosen())).fit().label(t::appearance_theme()).on_pick(|_: &mut App, i, tx: &mut Tx| set(i, tx)).build(k).key("theme");
     crate::settings::setting(k, "theme", t::appearance_theme(), None, Some(control))
 }
