@@ -31,8 +31,10 @@ zip="$dir/$NAME-$v-macos-arm64.zip"
 check=$(mktemp -d)
 trap 'hdiutil detach -quiet "$check/dmg" 2>/dev/null || true; rm -rf "$check"' EXIT
 
+# grep reads to the end, here and below: with -q it leaves at the first match, and pipefail takes
+# codesign's broken pipe for a no.
 developer_id() {
-  codesign -dv --verbose=2 "$1" 2>&1 | grep -q '^Authority=Developer ID Application:'
+  codesign -dv --verbose=2 "$1" 2>&1 | grep '^Authority=Developer ID Application:' > /dev/null
 }
 
 check_app() {
@@ -47,14 +49,14 @@ check_app() {
   for code in "Contents/MacOS/$NAME" "Contents/Helpers/$CLI" "$shell/Contents/MacOS/Safari"; do
     [ "$(lipo -archs "$app/$code")" = arm64 ] || die "$app/$code is not for Apple silicon alone."
   done
-  "$app/Contents/Helpers/$CLI" --version | grep -qxF "$CLI $v" || die "$app's $CLI is not version $v."
+  "$app/Contents/Helpers/$CLI" --version | grep -xF "$CLI $v" > /dev/null || die "$app's $CLI is not version $v."
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/$shell/Contents/Info.plist")" = "$ID.safari" ] || die "$app's Safari extension has the wrong identifier."
   [ "$(plutil -extract version raw "$app/$shell/Contents/Resources/manifest.json")" = "${v%%-*}" ] || die "$app's Safari extension is not version ${v%%-*}."
-  codesign -d --entitlements - "$app/$shell" 2> /dev/null | grep -q com.apple.security.app-sandbox || die "$app's Safari extension has no sandbox: the system won't start it."
+  codesign -d --entitlements - "$app/$shell" 2> /dev/null | grep com.apple.security.app-sandbox > /dev/null || die "$app's Safari extension has no sandbox: the system won't start it."
   [ -s "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt" ] || die "$app has no licence texts."
   codesign --verify --deep --strict --verbose=2 "$app"
   if developer_id "$app"; then
-    codesign -dv --verbose=2 "$app" 2>&1 | grep -qxF "TeamIdentifier=$team" || die "$app isn't signed by the team the updaters take updates from (TEAM, crates/release/src/cli/macos.rs)."
+    codesign -dv --verbose=2 "$app" 2>&1 | grep -xF "TeamIdentifier=$team" > /dev/null || die "$app isn't signed by the team the updaters take updates from (TEAM, crates/release/src/cli/macos.rs)."
     xcrun stapler validate "$app"
     spctl --assess --type execute --verbose=2 "$app"
   elif $signed; then
