@@ -929,6 +929,8 @@ fn table() -> Vec<Command> {
         // (`title_for`), so the menu and the palette always say what picking one does now.
         dynamic_item("View", Title::Vertical, same("mod+shift+v"), crate::groups::toggle_vertical).id_("toggle-vertical-tabs").sub_only(msg::TABS),
         dynamic("View", Title::TabRail, |s, _| crate::groups::toggle_pin(s)).id_("toggle-tab-rail").sub_only(msg::TABS).when(|s| s.tab_layout.vertical),
+        // Chrome's chord; Ctrl+Shift+A takes a snapshot on Windows and Linux.
+        item("View", msg::SEARCH_TABS, per("shift+mod+a", "ctrl+shift+o", "ctrl+shift+o"), crate::tab_search::open).id_("search-tabs").sub_only(msg::TABS),
         plain("View", msg::NEW_TAB_GROUP, |s, _| {
             if let Some(id) = s.tab().map(|t| t.id) {
                 crate::groups::new_group(s, id);

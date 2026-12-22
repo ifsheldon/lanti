@@ -321,7 +321,7 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
     // The app's menu at the row's start (`menu::popup`), except on macOS: all of it is in the menu
     // bar there, and an update shows its toast.
     let menu = (!cfg!(target_os = "macos")).then(|| menu_button(s, k));
-    // The rail's fold button is over the rail, whichever side that is.
+    // The rail's fold button and the search are over the rail, whichever side that is.
     let (lead, trail) = crate::rail::ends(s, k, menu);
     let bar = trail.into_iter().fold(bar.leading(lead), WindowTitlebar::trailing);
     let bar = if s.tab_layout.vertical || s.tab_layout.bottom {

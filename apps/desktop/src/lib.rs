@@ -81,6 +81,7 @@ pub mod ocr_models;
 pub mod outline;
 pub mod own_menu;
 pub mod palette;
+pub mod tab_search;
 // Presenting: full screen, one page at a time (src/present.rs), and how it's drawn.
 pub mod present;
 pub mod present_view;

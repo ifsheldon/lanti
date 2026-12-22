@@ -4829,6 +4829,12 @@ tab-name-about = For papers in your library. Other PDFs go by their file name.
 tab-name-title = Paper title
 # Settings, a choice of tab-name: the PDF's file name.
 tab-name-file = File name
+# Command (View > Tabs), the button at the end of the tab bar, and its field's placeholder: finds an open tab by name, in any window.
+search-tabs = Search tabs
+# Search tabs: what was typed finds none.
+no-tabs = No tabs match
+# Search tabs, beside a tab that is in another window.
+tab-elsewhere = In another window
 # All apps, tab layout and groups.
 new-tab-group = New tab group
 # All apps, tab layout and groups.

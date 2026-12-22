@@ -145,12 +145,13 @@ impl State {
 
 pub(crate) fn rtl() -> bool { crate::i18n::direction() == Direction::Rtl }
 
-/// The titlebar's two ends: the app's menu, and the rail's fold
-/// button on the rail's side.
+/// The titlebar's two ends: the app's menu, the search at the end of the tabs, and the rail's
+/// fold button on the rail's side.
 pub fn ends(s: &App, k: &Kit, menu: Option<El>) -> (El, Vec<El>) {
     let lead = row().key(LEAD).h(28.0).center_y().gap(2.0).children(menu);
     if !s.tab_layout.vertical {
-        return (lead, Vec::new());
+        // Along the foot, the search is there with the tabs.
+        return (lead, if s.tab_layout.bottom { Vec::new() } else { vec![crate::tab_search::button(k)] });
     }
     // Chevrons the way the rail goes: the button collapses and expands it (a pin said otherwise).
     let glyph = if s.tab_layout.pinned == (place(s.tab_layout) == Place::Left) { &glyphs::CHEVRONS_LEFT } else { &glyphs::CHEVRONS_RIGHT };
@@ -158,7 +159,8 @@ pub fn ends(s: &App, k: &Kit, menu: Option<El>) -> (El, Vec<El>) {
         .help(fold_words(s))
         .on_press(|s: &mut App, _: &mut Tx| groups::toggle_pin(s))
         .build(k).key("tabs-pin").preserve_focus_on_press(true);
-    if s.tab_layout.end { (lead, vec![fold]) } else { (lead.child(fold), Vec::new()) }
+    let search = crate::tab_search::button(k);
+    if s.tab_layout.end { (lead, vec![search, fold]) } else { (lead.child(fold).child(search), Vec::new()) }
 }
 
 pub fn context(s: &mut App, p: PointerPress, _: &mut Tx) {
@@ -209,7 +211,8 @@ pub fn body(s: &App, k: &Kit, window: (f32, f32), strip_w: Option<f32>, y: f32, 
         }
         let strip = row().key("tabs-foot").role("navigation").label(t::tabs()).w_full().h(FOOT).px(chrome::INSET).pb(chrome::INSET)
             .fill(k.c.bg_deep).on_secondary_press(context)
-            .child(row().grow(1.0).min_w(0.0).h_full().center_y().child(chrome::strip(s, k, strip_w, false, false)));
+            .child(row().grow(1.0).min_w(0.0).h_full().center_y().child(chrome::strip(s, k, strip_w, false, false)))
+            .child(crate::tab_search::button(k));
         return col().key("workspace").w_full().grow(1.0).min_h(0.0).instant_changes().child(content).child(strip);
     }
     let layout = s.tab_layout;

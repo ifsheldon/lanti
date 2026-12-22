@@ -43,6 +43,14 @@ impl By {
 pub struct Name {
     from: Option<(PathBuf, By, u64)>,
     said: Option<String>,
+    paper: Option<PathBuf>,
+}
+
+impl Name {
+    /// The item folder, when the file is a library's.
+    pub fn paper(&self) -> Option<&Path> {
+        self.paper.as_deref()
+    }
 }
 
 impl crate::tab::Tab {
@@ -68,10 +76,11 @@ pub fn follow(s: &mut App) -> bool {
             Some(said) => said,
             None => t.name.said.clone(),
         };
+        let paper = if t.name.from.as_ref().is_some_and(|(p, ..)| *p == t.path) { t.name.paper.clone() } else { attachment_of(&t.path).map(|(dir, _)| dir) };
         let from = Some((t.path.clone(), by, rev));
         let name = &mut s.tabs[i].name;
         changed |= name.said != said;
-        *name = Name { from, said };
+        *name = Name { from, said, paper };
     }
     changed
 }

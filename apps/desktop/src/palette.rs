@@ -7,6 +7,7 @@
 use crate::app::App;
 use crate::commands::{self, Command};
 use crate::plugins::{self, Action, Hook};
+use crate::tab_search;
 use reader_i18n::t;
 use rune::{El, TextEdit, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Kit, ScrollBar};
@@ -15,6 +16,8 @@ use rune_theme_opencode::icons as ic;
 #[derive(Default)]
 pub struct Palette {
     pub open: bool,
+    /// It lists the open tabs, not the commands (`tab_search.rs`).
+    pub tabs: bool,
     query: TextEdit,
     /// The highlighted row, in the filtered list.
     at: usize,
@@ -22,12 +25,18 @@ pub struct Palette {
 
 /// All commands…, its shortcut and ⌘K: opens the palette, or closes it.
 pub fn open(s: &mut App, tx: &mut Tx) {
-    if s.palette.open {
+    if s.palette.open && !s.palette.tabs {
         return close(s);
     }
+    show(s, false, tx);
+}
+
+/// With the commands in it, or the open tabs.
+pub(crate) fn show(s: &mut App, tabs: bool, tx: &mut Tx) {
     s.custom.menu = None;
     s.palette = Palette {
         open: true,
+        tabs,
         ..Default::default()
     };
     tx.focus_when_shown("palette-input", false);
@@ -41,7 +50,7 @@ pub fn close(s: &mut App) {
 /// start better still), else the query's letters in order where each starts a word or follows the
 /// last one ("ap" for Apply redactions, "rlf" for Rotate left), so a scatter of letters across
 /// unrelated words doesn't match.
-fn score(query: &str, name: &str) -> Option<i32> {
+pub(crate) fn score(query: &str, name: &str) -> Option<i32> {
     if let Some(at) = name.find(query) {
         let word = at == 0 || !name[..at].ends_with(char::is_alphanumeric);
         return Some(1000 - at as i32 + if word { 200 } else { 0 });
@@ -87,6 +96,7 @@ fn best_for(s: &App, e: &Command, q: &str) -> Option<i32> {
 enum Item {
     Builtin(&'static Command),
     Plugin(Action),
+    Tab(tab_search::Found),
 }
 
 impl Item {
@@ -94,6 +104,7 @@ impl Item {
         match self {
             Self::Builtin(e) => format!("cmd-{}", e.id()),
             Self::Plugin(action) => format!("cmd-plugin-{}", action.key),
+            Self::Tab(f) => format!("found-{}", f.id),
         }
     }
 }
@@ -106,6 +117,9 @@ fn listed(s: &App) -> Vec<Item> {
             .filter(|e| e.is_command() && e.in_palette() && e.id() != "all-commands" && e.is_enabled(s))
     };
     let query = s.palette.query.text.trim();
+    if s.palette.tabs {
+        return tab_search::listed(s, query).into_iter().map(Item::Tab).collect();
+    }
     if query.is_empty() {
         let mut list: Vec<Item> = all().map(Item::Builtin).collect();
         list.extend(plugins::actions(s, Hook::Command).into_iter().map(Item::Plugin));
@@ -153,6 +167,7 @@ pub fn run_current(s: &mut App, tx: &mut Tx) {
         match item {
             Item::Builtin(e) => run_builtin(s, e, tx),
             Item::Plugin(action) => run_plugin(s, action, tx),
+            Item::Tab(f) => tab_search::go(s, f),
         }
     }
 }
@@ -173,7 +188,7 @@ pub fn layer(s: &App, k: &Kit, window: Option<[f32; 2]>, layer: &mut Vec<El>) {
         .iter()
         .filter_map(|item| match item {
             Item::Builtin(e) => Some(crate::keymap::label(e.id()).chars().count()),
-            Item::Plugin(_) => None,
+            Item::Plugin(_) | Item::Tab(_) => None,
         })
         .max()
         .map_or(40.0, |n| (n as f32 * 6.5).clamp(40.0, 120.0));
@@ -184,7 +199,8 @@ pub fn layer(s: &App, k: &Kit, window: Option<[f32; 2]>, layer: &mut Vec<El>) {
     // The list as tall as fits under the field (6, 28, then the hairline's 6 and 2).
     let list_h = (max_h - 42.0).max(0.0);
     let at = s.palette.at.min(list.len().saturating_sub(1));
-    let name = t::all_commands().trim_end_matches('…').trim_end().to_string();
+    let (name, hint, none) = if s.palette.tabs { (t::search_tabs(), t::search_tabs(), t::no_tabs()) } else { (t::all_commands(), t::search_commands(), t::no_commands()) };
+    let name = name.trim_end_matches('…').trim_end().to_string();
     // An input's 13 on a 16 line, as tall as its line: the row centres it, the glyph, the
     // placeholder, the text and the caret on one line (a taller box drew its line at the top).
     let input = text_input(&s.palette.query, k.ty.ui_compact)
@@ -193,7 +209,7 @@ pub fn layer(s: &App, k: &Kit, window: Option<[f32; 2]>, layer: &mut Vec<El>) {
         .label(name.clone())
         // The highlighted row, as a screen reader hears it while focus stays in the field.
         .active_descendant(list.get(at).map_or_else(String::new, Item::key))
-        .placeholder(t::search_commands().to_string(), c.text_faint)
+        .placeholder(hint.to_string(), c.text_faint)
         .grow(1.0)
         .shrink()
         .min_w(0.0)
@@ -252,13 +268,23 @@ pub fn layer(s: &App, k: &Kit, window: Option<[f32; 2]>, layer: &mut Vec<El>) {
                     .child(el().w(keys_w))
                     .on_press(move |s: &mut App, tx: &mut Tx| run_plugin(s, &action, tx))
             }
+            Item::Tab(f) => tab_search::line(s, k, &f)
+                .key(format!("found-{}", f.id))
+                .role("option")
+                .w_full()
+                .h(32.0)
+                .px(10.0)
+                .gap(10.0)
+                .center_y()
+                .radius(k.radius.md)
+                .on_press(move |s: &mut App, _: &mut Tx| tab_search::go(s, &f)),
         };
         let r = if i == at { r.fill(c.pressed).focus_selected(true) } else { r };
         k.interactive(r)
     });
     let body = if empty {
         col().child(
-            text(t::no_commands())
+            text(none)
                 .font(k.ty.ui)
                 .color(c.text_faint)
                 .py(20.0)

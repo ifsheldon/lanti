@@ -8,6 +8,7 @@ use super::{Id, handle, key, set_handle, wake};
 use crate::app::{App, Opened};
 use crate::session::{SavedWindow, Session};
 use crate::tab::Tab;
+use crate::tab_search::Found;
 use rune::{Tx, WindowPlacement};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
@@ -27,6 +28,8 @@ pub struct Exchange {
     strays: RefCell<Vec<Opened>>,
     /// What each window shows: the document's title or the project's name.
     names: RefCell<BTreeMap<Id, String>>,
+    /// The documents open in each window, for a search of them all.
+    tabs: RefCell<BTreeMap<Id, Vec<Found>>>,
     /// Each window's part of the session, the last used first.
     parts: RefCell<Vec<(Id, Session)>>,
     /// Windows the person closed while others were open: no longer in the session.
@@ -40,6 +43,12 @@ pub struct Exchange {
 }
 
 impl Exchange {
+    /// The documents open in the windows other than `s`, the last used first.
+    pub fn tabs_elsewhere(&self, s: &App) -> Vec<Found> {
+        let tabs = self.tabs.borrow();
+        s.shared.windows.all().into_iter().filter(|w| *w != s.id).filter_map(|w| tabs.get(&w)).flatten().cloned().collect()
+    }
+
     pub fn placed(&self, id: Id, p: WindowPlacement) {
         self.places.borrow_mut().insert(id, p);
     }
@@ -95,6 +104,13 @@ fn title(s: &App, tx: &mut Tx) {
     let name = name_of(s);
     let mut names = s.shared.exchange.names.borrow_mut();
     let several = s.shared.windows.count() > 1;
+    if several {
+        let mut tabs = s.shared.exchange.tabs.borrow_mut();
+        let kept = tabs.entry(s.id).or_default();
+        if !crate::tab_search::mine(s).eq(kept.iter().cloned()) {
+            *kept = crate::tab_search::mine(s).collect();
+        }
+    }
     if names.get(&s.id) != Some(&name) {
         names.insert(s.id, name.clone());
     }
@@ -307,6 +323,7 @@ pub fn stray(s: &App, o: Opened) -> Option<Opened> {
 pub fn forget(s: &App) {
     let x = &s.shared.exchange;
     x.names.borrow_mut().remove(&s.id);
+    x.tabs.borrow_mut().remove(&s.id);
     x.places.borrow_mut().remove(&s.id);
     x.parts.borrow_mut().retain(|(w, _)| *w != s.id);
     x.gone.borrow_mut().push(s.id);
