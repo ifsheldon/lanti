@@ -184,6 +184,10 @@ def normal(text):
 
 
 def main():
+    # A terminal that another program left non-blocking takes only part of the list below, and the
+    # print then fails: the bundle stopped there, unsigned.
+    if os.name != "nt":
+        os.set_blocking(sys.stderr.fileno(), True)
     if len(sys.argv) < 2:
         die("usage: python3 scripts/third-party-notices.py <out file> [<target triple>] [<package>...]")
     out = Path(sys.argv[1])
