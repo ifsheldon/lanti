@@ -242,7 +242,7 @@ pub fn open_menu(s: &mut App, column: &str, at: At) {
             fit(s, &shown);
         }
         "filter" => add_range(s, c, tx),
-        "unfilter" => clear_range(s, Some(c)),
+        "unfilter" => clear_range(s, Some(c), tx),
         "reset" => {
             let table = &mut s.library.table;
             show_only(table, &Column::DEFAULT);
@@ -307,11 +307,9 @@ fn add_range(s: &mut App, c: Column, tx: &mut Tx) {
 }
 
 /// Drop the range on `c`, or every one.
-pub fn clear_range(s: &mut App, c: Option<Column>) {
-    let was = s.library.selected();
+pub fn clear_range(s: &mut App, c: Option<Column>, tx: &mut Tx) {
     s.library.ranges.retain(|r| c.is_some_and(|c| r.column != c));
-    s.library.refilter();
-    super::filtered(s, was);
+    super::narrowed(s, tx);
 }
 
 fn field_key(c: Column, to: bool) -> String {
@@ -330,7 +328,7 @@ pub fn strip(s: &App, k: &Kit) -> Option<El> {
     for r in &st.ranges {
         let col = r.column;
         let clear = IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_clear_filter()).on_press(move |s: &mut App, tx: &mut Tx| {
-            clear_range(s, Some(col));
+            clear_range(s, Some(col), tx);
             tx.focus(TABLE, false);
         });
         strip = strip.child(
@@ -364,11 +362,7 @@ fn field(r: &Range, to: bool, k: &Kit) -> El {
         .color(c.text_base)
         .caret(c.text_base, k.selection())
         .on_edit_opt(move |s: &mut App| s.library.ranges.iter_mut().find(|r| r.column == col).map(|r| if to { &mut r.to } else { &mut r.from }))
-        .on_input_change(|s: &mut App, _tx: &mut Tx| {
-            let was = s.library.selected();
-            s.library.refilter();
-            super::filtered(s, was);
-        })
+        .on_input_change(|s: &mut App, tx: &mut Tx| super::narrowed(s, tx))
         .on_input_key(|_s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
             let done = matches!(ev.key, rune::Key::Escape | rune::Key::Enter);
             if done {

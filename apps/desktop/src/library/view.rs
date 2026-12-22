@@ -225,7 +225,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
         .color(c.text_base)
         .caret(c.text_base, k.selection())
         .on_edit(|s: &mut App| &mut s.library.search)
-        .on_input_change(|s: &mut App, _tx: &mut Tx| super::search_changed(s))
+        .on_input_change(|s: &mut App, tx: &mut Tx| super::search_changed(s, tx))
         // The arrows move through the rows from the field, Return opens, Esc clears: the search
         // and the table are one place for the keys.
         .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
@@ -243,7 +243,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
                     let e = &mut s.library.search;
                     e.set_selection(0, e.text.len());
                     e.insert("");
-                    super::search_changed(s);
+                    super::search_changed(s, tx);
                     true
                 }
                 _ => false,
@@ -338,7 +338,7 @@ fn recent_menu(s: &mut App) {
         let mut edit = rune::TextEdit::new(q);
         edit.set_selection(q.len(), q.len());
         s.library.search = edit;
-        super::search_changed(s);
+        super::search_changed(s, tx);
         super::remember::record_search(s);
         tx.focus(SEARCH, false);
     });
@@ -693,7 +693,7 @@ fn no_match(s: &App, k: &Kit) -> El {
         let clear = Button::new(t::library_clear_filter())
             .variant(ButtonVariant::Ghost)
             .on_press(|s: &mut App, tx: &mut Tx| {
-                columns::clear_range(s, None);
+                columns::clear_range(s, None, tx);
                 tx.focus(TABLE, false);
             })
             .build(k)
@@ -712,7 +712,7 @@ fn no_match(s: &App, k: &Kit) -> El {
         .variant(ButtonVariant::Ghost)
         .on_press(|s: &mut App, tx: &mut Tx| {
             s.library.search = rune::TextEdit::new("");
-            super::search_changed(s);
+            super::search_changed(s, tx);
             tx.focus(SEARCH, false);
         })
         .build(k)

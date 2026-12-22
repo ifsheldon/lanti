@@ -775,7 +775,8 @@ pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
     take_in(s, picked);
 }
 
-/// The list starts at its top again: sorted another way, or another collection's or tag's. Kept on
+/// The list starts at its top again: sorted another way, another collection's or tag's, or what a
+/// search found. Kept on
 /// the row it was at, as when the list is read again, a list turned round looks as if nothing had
 /// happened, and a collection opens somewhere in its middle.
 fn to_top(s: &App, tx: &mut Tx) {
@@ -805,11 +806,23 @@ pub fn pick(s: &mut App, p: Pick, tx: &mut Tx) {
     }
 }
 
-pub fn search_changed(s: &mut App) {
+pub fn search_changed(s: &mut App, tx: &mut Tx) {
+    narrowed(s, tx);
+    remember::search_changed(s);
+}
+
+/// The search or a range of dates changed: the list starts at the top of what is found. With
+/// neither left it is at the item that is selected, which was found that way, if there is one.
+fn narrowed(s: &mut App, tx: &mut Tx) {
     let was = s.library.selected();
     s.library.refilter();
     filtered(s, was);
-    remember::search_changed(s);
+    let st = &s.library;
+    let all = st.search.text.trim().is_empty() && st.ranges.iter().all(|r| r.filter().is_none());
+    match st.data.as_ref().zip(st.selected()).filter(|_| all) {
+        Some((d, i)) => tx.scroll_into_view_in(TABLE, d.ids[i].clone()),
+        None => to_top(s, tx),
+    }
 }
 
 /// The search or the sidebar's pick changed which rows show. When the item the details pane
