@@ -298,22 +298,14 @@ pub enum DiagCommand {
     },
 }
 
-/// The exit status of every error code the library's commands give (the reference library's,
-/// the state store's and the CLI's own about items), one table for all of them, as `commands`
-/// documents it (`meta.rs`): 1 for answers (it is there already; no source knows it; the bytes
-/// aren't the ones recorded), 2 for what the arguments got wrong, 3 for I/O and a store kept busy,
-/// 4 for files that don't read, 5 for a password, 8 when the network or an online service failed
-/// (try again later), 6 for the rest.
+/// The exit status of an error code of the library's commands (the reference library's, the state
+/// store's and the CLI's own about items), from the table `commands` documents (`meta.rs`): 1 for
+/// answers (it is there already; no source knows it; the bytes aren't the ones recorded), 2 for
+/// what the arguments got wrong, 3 for I/O and a store kept busy, 4 for files that don't read, 5
+/// for a password, 8 when the network or an online service failed (try again later), 6 for the
+/// rest.
 pub(crate) fn exit_for(code: &str) -> u8 {
-    match code {
-        "skill_exists" | "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" | "unrecognized" | "no_text" => 1,
-        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" | "not_incomplete" | "read_only" | "not_in_annotation_file" | "library_attachment" | "attachment_missing" | "quote_not_found" | "quote_ambiguous" | "page_out_of_range" | "no_such_task" | "no_such_collection" | "not_in_collection" | "outside_project" | "into_itself" | "no_zotero" | "no_such_library" => 2,
-        "io" | "locked" | "zotero_busy" => 3,
-        "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" | "not_a_pdf" | "unreadable" | "invalid_pdf" | "truncated" | "corrupt" | "newer_schema" | "unsupported_zotero" | "invalid_xfdf" => 4,
-        "encrypted" => 5,
-        "network" | "unavailable" | "rejected" | "too_large" => 8,
-        _ => 6,
-    }
+    crate::meta::exit_of(code)
 }
 
 /// The library's errors as the CLI's, with [`exit_for`]'s status and a hint where one helps.
