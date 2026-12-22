@@ -277,10 +277,10 @@ test_sprawl=$(perl -e '
 ')
 [ -z "$test_sprawl" ] || fail "more than one integration test binary in a crate (fold into tests/it/main.rs)" "$test_sprawl"
 
-# 15. Every crate the apps link (the setup's too, on any platform) names its licence:
+# 15. Every crate the apps link (the setup's and the Safari shell's too, on any platform) names its licence:
 # About lists it, and the packages' THIRD-PARTY-NOTICES.txt (scripts/third-party-notices.py)
 # prints its texts.
-unlicensed=$(cargo tree -q -p "$LOWER-desktop" -p "$LOWER-cli" -p "$LOWER-setup" -e normal --target all --prefix none -f '{p}	{l}' 2>&1 |
+unlicensed=$(cargo tree -q -p "$LOWER-desktop" -p "$LOWER-cli" -p "$LOWER-safari" -p "$LOWER-setup" -e normal --target all --prefix none -f '{p}	{l}' 2>&1 |
   awk -F '\t' 'NF && $2 == "" { sub(/ \(\*\)$/, "", $1); print $1 }' | sort -u)
 [ -z "$unlicensed" ] || fail "crates without a licence expression (THIRD-PARTY-NOTICES.txt needs one)" "$unlicensed"
 

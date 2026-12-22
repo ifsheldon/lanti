@@ -3,9 +3,10 @@
 This repository is a reference manager built on top of a native PDF reader. The reader's workspace
 (`reader-*` crates, the desktop app, the CLI) is upstream's and is merged in regularly; the
 reference library (`crates/library`, `crates/library-pdf`, `crates/library-zotero`, `crates/ref-formats`, `crates/state`, `crates/connector`,
-the `library` folders in both apps), the browser extension (`extension/`) and the website (`site/`) are ours. `zotero-pins/` holds submodules
+the `library` folders in both apps), the browser extension (`extension/`, and `apps/safari`, its shell in the macOS app) and the website (`site/`) are ours. `zotero-pins/` holds submodules
 of Zotero's repositories at the commits our browser connector is measured against
-(`docs/plans/connector.md`): never edited. Only the extension's build needs them (`extension/build.sh`); the app's and the CLI's don't.
+(`docs/plans/connector.md`): never edited. Only the extension's build needs them (`extension/build.sh`); the app's and the CLI's don't, but
+a macOS release does, for it carries the extension.
 
 It ships the desktop app and the CLI for macOS, Linux and Windows, and the app in a browser to try.
 There are no phone apps here. `crates/mobile-view` stays because a phone's browser shows it.
@@ -110,7 +111,7 @@ appears only in these places:
    caches), `SCHEME` (the app's own links, `lanti:`), and any file name that carries the name (the
    project marker file).
 2. The apps' `Cargo.toml`: the packages `lanti-desktop` (its library and binary too), `lanti-cli`
-   (its binary, the command, is `lanti`) and `lanti-setup` (the Windows setup), and `lanti_desktop` in the desktop's `main.rs`.
+   (its binary, the command, is `lanti`), `lanti-setup` (the Windows setup) and `lanti-safari` (what hands the extension to Safari), and `lanti_desktop` in the desktop's `main.rs`.
 3. `README.md` and its Chinese version `README.zh-CN.md`. They say the same: change both.
 4. `docs/`.
 

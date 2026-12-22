@@ -7,6 +7,8 @@
 # BIN_DIR=<dir> bundles the <lower>-desktop and the CLI built there instead of building them, and
 # puts the .app there. READER_CODESIGN_IDENTITY=none leaves the linker's ad hoc signature, for a
 # build without codesign (packaging/nix).
+# SAFARI_EXTENSION=<dir> puts the browser extension built there (extension/build.sh makes
+# target/extension/safari) into the app, in the shell Safari takes it from (apps/safari).
 # The CLI is in Contents/Helpers, where the app links ~/.local/bin to it
 # (apps/desktop/src/library/tools.rs), and is updated with the app. It's also a download of its own
 # (scripts/package-cli.sh). Not Contents/MacOS: its name there would differ from the app's only in
@@ -168,6 +170,44 @@ cat > "$APP/Contents/Info.plist" <<EOF
 </dict>
 </plist>
 EOF
+# The browser extension for Safari: its files as they are, the program that stands for them, and
+# what Safari reads about them. Safari lists it once the app has been opened. It runs in Safari's
+# own sandbox; the program has to be in one too, or the system won't start it.
+APPEX=""
+if [ -n "${SAFARI_EXTENSION:-}" ]; then
+  [ -f "$SAFARI_EXTENSION/manifest.json" ] || { echo "bundle-macos.sh: no extension in $SAFARI_EXTENSION: run extension/build.sh" >&2; exit 1; }
+  if [ -z "${BIN_DIR:-}" ]; then
+    # shellcheck disable=SC2086 # A target, or nothing.
+    cargo build --locked --profile "$PROFILE" -p "$LOWER-safari" ${NOTICES_FOR:+--target "$NOTICES_FOR"}
+  fi
+  APPEX="$APP/Contents/PlugIns/Safari.appex"
+  mkdir -p "$APPEX/Contents/MacOS"
+  cp "$BIN/$LOWER-safari" "$APPEX/Contents/MacOS/Safari"
+  cp -R "$SAFARI_EXTENSION" "$APPEX/Contents/Resources"
+  cat > "$APPEX/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>$NAME</string>
+  <key>CFBundleDisplayName</key><string>$NAME</string>
+  <key>CFBundleIdentifier</key><string>$ID.safari</string>
+  <key>CFBundleExecutable</key><string>Safari</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleVersion</key><string>$BUILD</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>NSExtension</key>
+  <dict>
+    <key>NSExtensionPointIdentifier</key><string>com.apple.Safari.web-extension</string>
+    <key>NSExtensionPrincipalClass</key><string>ExtensionHandler</string>
+  </dict>
+</dict>
+</plist>
+EOF
+fi
 # Ad hoc, as Deadbolt's and Hex's build jobs sign: the Release workflow's sign-macos job signs
 # with the Developer ID when it has one (.github/release/sign-macos.sh).
 IDENTITY=${READER_CODESIGN_IDENTITY:--}
@@ -177,9 +217,11 @@ if [ "$IDENTITY" = none ]; then
 fi
 if [ "$IDENTITY" = - ]; then
   codesign --force --sign - --identifier "$ID.cli" "$APP/Contents/Helpers/$CLI" >&2
+  [ -z "$APPEX" ] || codesign --force --sign - --entitlements apps/safari/entitlements.plist "$APPEX" >&2
   codesign --force --sign - "$APP" >&2
 else
   codesign --force --timestamp --options runtime --sign "$IDENTITY" --identifier "$ID.cli" "$APP/Contents/Helpers/$CLI" >&2
+  [ -z "$APPEX" ] || codesign --force --timestamp --options runtime --sign "$IDENTITY" --entitlements apps/safari/entitlements.plist "$APPEX" >&2
   codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP" >&2
 fi
 codesign --verify --deep --strict "$APP" >&2

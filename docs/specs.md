@@ -681,6 +681,7 @@ XFDF（ISO 19444-1）是把 PDF 标注单独存成一个 XML 文件的标准格�
 
 - 服务说的是 Zotero 扩展的话（Connector API v3），另加几个我们自己的请求。未修改的官方扩展把地址改过来也能用。
 - 端口是 20353，避开 Zotero 的 23119，两个可以同时开着。端口被占时每两秒再试一次，设置里写明被占了。
+- Safari 的扩展随 macOS 应用走，不用另外下载：打开过一次兰亭，Safari 的设置里就有它，用户自己勾上。Safari 只从应用里取扩展，所以应用包里有一个外壳（`apps/safari`），里面是和别的浏览器同一份扩展。要 Safari 18.4 以上。
 
 **挡住谁。** 任何打开着的网页都能向本机的服务发请求，所以：
 
@@ -1340,7 +1341,7 @@ git 切分支、agent 直接改文件、同步盘，都会在应用开着的时�
   - “基于……”那一句先说 Darkline，再说 hayro、vello、Rune 和其他开源库。理由：阅读器是它的代码，兰亭用得最多的就是它。
 - 文献库是兰亭自己的，名字带产品名；阅读器是上游的，保持上游的名字。
   - 我们自己的 crate 叫 `lanti-*`（`lanti-library`、`lanti-library-pdf`、`lanti-library-zotero`、`lanti-state`、`lanti-connector`、`lanti-ref-formats`），上游的仍是 `reader-*`。文件夹不带前缀（`crates/library`）。
-  - 三个程序虽然来自上游，也带产品名：桌面应用的包和程序都叫 `lanti-desktop`；命令行工具的包叫 `lanti-cli`，命令仍是 `lanti`；Windows 安装程序叫 `lanti-setup`。
+  - 几个程序也带产品名：桌面应用的包和程序都叫 `lanti-desktop`；命令行工具的包叫 `lanti-cli`，命令仍是 `lanti`；Windows 安装程序叫 `lanti-setup`；把扩展交给 Safari 的那个小程序叫 `lanti-safari`。
     - 理由：它们是用户直接编译和运行的东西，不是给别的代码用的库。
   - `lib` 命令自己的输出，JSON schema 叫 `lanti.<名字>/<版本>`（`lanti.lib-list/1`）。和上游共用的格式保持上游的名字：错误 `reader.error/1`、PDF 自带的批注 `reader.annotations/1`、OCR 的每一行 `reader.ocr/1`。
   - 我们自己的环境变量以 `LANTI_` 开头（`LANTI_NET_FAKE`）；上游读的那些仍是 `READER_`。
