@@ -21,6 +21,7 @@ The documents live in `docs/`, written in Chinese but for `interaction.md`:
 - `plans/`: one file for each feature that is planned and not yet built.
 - `dev/rust.md`: how the library's Rust is written, and its non-default lints. Read it before writing
   Rust for the library.
+- `perf/`: the performance comparison with Zotero: scripts and how to run them.
 
 When something is decided, write it into `specs.md`. When something is deliberately left for
 later, add a line to `plan.md`'s deferred section and remove it when it's done. Bugs people report
@@ -48,8 +49,9 @@ and the work a release waits for are GitHub issues. Each thing is written down i
 - **Speed is the product.** The targets are in `specs.md` (13.1). Measure what a change affects
   and put the numbers in the commit message. No regression without saying so.
 - **Rust only.** Native libraries are allowed only behind a backend
-  trait, with the reason in a comment where it's used. The one exception is the browser connector's
-  own files, which are JavaScript like the extension they are laid over (`docs/plans/connector.md`, 4).
+  trait, with the reason in a comment where it's used. The one exception in what we ship is the browser
+  connector's own files, which are JavaScript like the extension they are laid over
+  (`docs/plans/connector.md`, 4).
 - **Keep upstream's files small to change.** New code goes in new crates, modules and files where
   it can; an edit to an upstream file is as small as the feature allows. Upstream is merged in
   regularly, and every changed line there is a possible conflict.
@@ -77,8 +79,12 @@ and the work a release waits for are GitHub issues. Each thing is written down i
 
 ## Benchmarks
 
-- No benchmarks, perf harnesses, A/B scripts, measurement results or evaluation tools in this
-  repo, and no mention of where they live.
+- One benchmark lives here: Lanti against Zotero, in `docs/perf/` (its scripts, method, pitfalls and
+  latest results). The numbers on the website and in the READMEs come from it. Measure again with it,
+  and add any new pitfall to its `README.md`.
+- It compares like with like: no time an app spends waiting on purpose counts as its speed.
+- It is the only exception. No other benchmarks, perf harnesses, A/B scripts, measurement results or
+  evaluation tools in this repo, and no mention of where they live.
 
 ## Branches and commits
 
