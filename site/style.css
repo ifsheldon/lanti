@@ -210,7 +210,6 @@ section.part { padding: 140px 0; }
 
 /* The small pages: download, docs. */
 .page { max-width: 720px; padding: 72px 0 140px; }
-.page .icon img { width: 104px; margin-bottom: 32px; filter: drop-shadow(0 6px 14px light-dark(rgb(33 28 23 / .16), rgb(0 0 0 / .4))); }
 .page h1 { font-size: clamp(36px, 5vw, 56px); margin-bottom: 24px; }
 .page h2 { font-size: 26px; margin: 56px 0 12px; scroll-margin-top: 24px; letter-spacing: 0; }
 .page p + p, .page p + pre, .page pre + p { margin-top: 14px; }
