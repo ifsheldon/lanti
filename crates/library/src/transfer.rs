@@ -277,8 +277,7 @@ fn verify_tree(src: &Path, dst: &Path) -> Result<()> {
             verify_tree(&from, &to)?;
             continue;
         }
-        let copy = std::fs::File::open(&to).map_err(|err| Error::io(&to, err))?;
-        copy.sync_all().map_err(|err| Error::io(&to, err))?;
+        crate::fsio::sync(&to).map_err(|err| Error::io(&to, err))?;
         let (a, b) = (lock::hash_file(&from).map_err(|err| Error::io(&from, err))?, lock::hash_file(&to).map_err(|err| Error::io(&to, err))?);
         if a != b {
             return Err(Error::new("io", format!("the copy of {} doesn't have its bytes ({b}, not {a}); the original stays", from.display())).at(&to));

@@ -187,13 +187,25 @@ pub fn check_numbers(a: &Annotation) -> Result<()> {
 ///
 /// The lock is on the folder itself, opened as a directory: the file is replaced by a rename on
 /// every write, so a lock on it would be on a file no longer there, and a lock file would be a
-/// new file in the person's item folder. `flock` on a directory works on Linux and macOS. Windows
-/// can't open a folder this way (it needs a flag std doesn't set), and a file system without
-/// locks (some network ones) refuses the lock: then the write goes ahead unlocked, as before,
-/// rather than making annotating impossible. Advisory: it orders this crate's writers, not an
-/// editor saving the file by hand.
+/// new file in the person's item folder. `flock` on a directory works on Linux and macOS. A file
+/// system without locks (some network ones) refuses the lock: then the write goes ahead unlocked,
+/// as before, rather than making annotating impossible. Advisory: it orders this crate's writers,
+/// not an editor saving the file by hand.
+#[cfg(not(windows))]
 fn lock_dir(dir: &Path) -> Option<std::fs::File> {
     std::fs::File::open(dir).ok().filter(|f| f.lock().is_ok())
+}
+
+/// Windows locks files alone, not folders, so there it is a file in the person's temporary folder,
+/// picked by the item folder's path. 256 of them in all, so they don't pile up: two items that
+/// share one wait for each other for a write's milliseconds. No writer holds two.
+#[cfg(windows)]
+fn lock_dir(dir: &Path) -> Option<std::fs::File> {
+    let dir = std::fs::canonicalize(dir).ok()?;
+    let locks = std::env::temp_dir().join("lanti-locks");
+    std::fs::create_dir_all(&locks).ok()?;
+    let name = format!("{:02x}", blake3::hash(dir.as_os_str().as_encoded_bytes()).as_bytes()[0]);
+    std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(locks.join(name)).ok().filter(|f| f.lock().is_ok())
 }
 
 /// Read the item's annotation file under the folder's lock ([`lock_dir`]), let `f` change it,

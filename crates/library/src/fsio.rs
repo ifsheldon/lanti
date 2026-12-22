@@ -56,6 +56,30 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     })
 }
 
+/// Sync a file that is already written to disk.
+#[cfg(not(windows))]
+pub fn sync(path: &Path) -> std::io::Result<()> {
+    std::fs::File::open(path)?.sync_all()
+}
+
+/// Windows syncs only through a handle that may write ("Access is denied" otherwise), and a copy
+/// of a read-only file is read-only: that is lifted for the moment.
+#[cfg(windows)]
+pub fn sync(path: &Path) -> std::io::Result<()> {
+    let sync = || std::fs::OpenOptions::new().write(true).open(path)?.sync_all();
+    let was = std::fs::metadata(path)?.permissions();
+    if !was.readonly() {
+        return sync();
+    }
+    let mut writable = was.clone();
+    #[expect(clippy::permissions_set_readonly_false, reason = "the attribute, on Windows: it opens the file to nobody else")]
+    writable.set_readonly(false);
+    std::fs::set_permissions(path, writable)?;
+    let synced = sync();
+    std::fs::set_permissions(path, was)?;
+    synced
+}
+
 /// Whether `name` is safe to join to a folder: relative, `/`-separated, no `..`, `.` or empty
 /// parts, no backslash or drive. Names come from files others write (lock.toml, the
 /// annotation file) and later commands write where they point.

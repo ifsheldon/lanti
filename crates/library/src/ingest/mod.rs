@@ -393,7 +393,7 @@ pub fn looks_like_pdf(path: &Path) -> bool {
 /// never leaves a listed attachment without its bytes.
 pub fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
     crate::clone::copy_file(src, dst)?;
-    std::fs::File::open(dst)?.sync_all()?;
+    crate::fsio::sync(dst)?;
     lock::hash_file(dst)
 }
 
