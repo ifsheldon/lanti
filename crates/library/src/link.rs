@@ -286,32 +286,64 @@ pub fn take_out(lib: &Library, k: &str, parts: &[String], dry_run: bool) -> Resu
     }, failed))
 }
 
-/// Move the item folder `from` to `to`, in the place of its link `there`.
+/// Move the item folder `from` to `to`, in the place of its link `there`. When it can't be, the
+/// link is there again as it was.
 fn move_onto(from: &Path, to: &Path, there: Option<&Link>) -> Result<()> {
-    if let Some(l) = there {
-        remove(&l.dir)?;
-    }
+    let Some(l) = there else { return crate::transfer::move_item(from, to) };
+    let file = l.dir.join(LINK_FILE);
+    let kept = fsio::read_opt(&file)?;
+    remove(&l.dir)?;
     crate::transfer::move_item(from, to).inspect_err(|_| {
-        // The link back as it was: the move's error is the one to report.
-        if let Some(l) = there {
-            create(&l.dir, from).unwrap_or_default();
+        // The move's error is the one to report. Its folder is still there where the collection
+        // can't be written to, which is what stopped the move.
+        if std::fs::create_dir_all(&l.dir).is_ok() {
+            fsio::write_atomic(&file, kept.unwrap_or_default().as_bytes()).unwrap_or_default();
         }
     })
 }
 
+/// Undo [`take_out`] of the item now in the folder `item`: the link made again, or the item moved
+/// back where it was, its link again where it is now. `lib` as it is now, after the taking out.
+/// The links that couldn't be made right.
+pub fn put_back(lib: &Library, item: &Path, taken: &Taken) -> Result<Vec<Unlinked>> {
+    let (from, to, linked) = match taken {
+        Taken::Link(dir) => return create(dir, item).map(|()| Vec::new()),
+        Taken::ToLink { from, to, .. } => (from, to, true),
+        Taken::ToTop { from, to } => (from, to, false),
+    };
+    crate::transfer::move_item(to, from)?;
+    let mut failed = relink(&lib.links, &[(to.clone(), from.clone())]);
+    if linked && let Err(e) = create(to, from) {
+        failed.push((to.clone(), e));
+    }
+    Ok(failed)
+}
+
+/// What [`rescue`] did: the folders that moved (from, to), the links that couldn't be made right
+/// after, and the error that stopped it, if one did. The folders are then not to be deleted.
+#[derive(Debug, Default)]
+pub struct Rescued {
+    pub moved: Vec<(PathBuf, PathBuf)>,
+    pub unlinked: Vec<Unlinked>,
+    pub stopped: Option<Error>,
+}
+
 /// Before the collection folders `folders` are deleted: the items in them that are in another
 /// collection too, by a link outside `folders`, moved there, so deleting a collection never
-/// takes a paper out of another. The folders each moved from and to. An error stops it: the
-/// folders are then not to be deleted.
-pub fn rescue(lib: &Library, folders: &[PathBuf]) -> Result<Vec<(PathBuf, PathBuf)>> {
+/// takes a paper out of another.
+pub fn rescue(lib: &Library, folders: &[PathBuf]) -> Rescued {
     let within = |p: &Path| folders.iter().any(|f| p.starts_with(f));
-    let mut moved = Vec::new();
+    let mut r = Rescued::default();
     for i in lib.items.iter().filter(|i| !i.outside && within(&i.dir)) {
         let Some(l) = lib.links_to(i).find(|l| !within(&l.dir)) else { continue };
         let to = l.dir.with_file_name(i.dir.file_name().unwrap_or_default());
-        move_onto(&i.dir, &to, Some(l))?;
-        moved.push((i.dir.clone(), to));
+        if let Err(e) = move_onto(&i.dir, &to, Some(l)) {
+            r.stopped = Some(e);
+            break;
+        }
+        r.moved.push((i.dir.clone(), to));
     }
-    relink(lib.links.iter().filter(|l| !within(&l.dir)), &moved);
-    Ok(moved)
+    // Those inside too when it stopped: they stay, and what they lead to may have moved.
+    r.unlinked = relink(lib.links.iter().filter(|l| r.stopped.is_some() || !within(&l.dir)), &r.moved);
+    r
 }

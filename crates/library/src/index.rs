@@ -61,7 +61,7 @@ impl Index {
     /// project's (read by a link, its folder outside this one), or an item with links went or
     /// moved, and they with it.
     pub fn needs_scan(&self, dirs: &[PathBuf]) -> bool {
-        self.lib.items.iter().any(|i| (i.outside || (!i.links.is_empty() && !i.dir.join(crate::item::BIB_FILE).is_file())) && dirs.contains(&i.dir))
+        self.lib.items.iter().filter(|i| i.outside || !i.links.is_empty()).any(|i| dirs.contains(&i.dir) && (i.outside || !i.dir.join(crate::item::BIB_FILE).is_file()))
     }
 
     /// Items read again: changed in place, gone, or new (at the end).
