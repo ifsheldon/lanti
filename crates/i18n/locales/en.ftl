@@ -5218,6 +5218,21 @@ library-recognising = Recognising…
 library-add = Add…
 # Library view: command (File menu, command palette) that opens the same field.
 library-add-command = Add to library…
+# Library view: the button beside Add, and the File menu's submenu: an item made by hand, empty, of the kind picked below.
+library-new-item = New item
+# The command palette's command that makes one ($kind: a kind of work, below).
+library-new-item-named = New item: { $kind }
+# Kinds of work, in the New item menu and the details' Item type: BibTeX's entry types, in words.
+library-kind-article = Journal article
+library-kind-inproceedings = Conference paper
+library-kind-book = Book
+library-kind-incollection = Book chapter
+library-kind-phdthesis = PhD thesis
+library-kind-mastersthesis = Master’s thesis
+library-kind-techreport = Report
+library-kind-unpublished = Unpublished work
+# Anything BibTeX has no type for.
+library-kind-misc = Preprint, web page or other
 # Library view: the field's button that adds what was typed.
 library-add-button = Add
 # Library view: placeholder in that field.

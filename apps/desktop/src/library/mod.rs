@@ -73,6 +73,7 @@
 pub mod annotation_list;
 pub mod annotations;
 pub mod back;
+pub mod blank;
 pub mod clip;
 pub mod collections;
 mod column_drag;
@@ -280,6 +281,8 @@ pub struct State {
     pub copied: Option<&'static str>,
     /// Papers coming in: their rows "recognising…", what came of those added here.
     pub ingest: ingest::Adds,
+    /// Items made by hand, being filled in.
+    pub blank: blank::Blank,
     /// The first-run screen's fields, and Settings' name field.
     pub first: first_run::Form,
     /// How many items a Delete keeps out of view, and the deletes' revision they and the rows
@@ -399,6 +402,7 @@ impl State {
             out: trash::Counts::default(),
             trash_seen: 0,
             notice: None,
+            blank: blank::Blank::default(),
             key_edit: None,
             panes: p.panes,
             reading: remember::Reading::default(),

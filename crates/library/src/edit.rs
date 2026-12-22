@@ -5,7 +5,7 @@
 
 use crate::bibtex::Entry;
 use crate::item::{read_bib, read_metadata, write_bib, write_metadata};
-use crate::latex;
+use crate::{kind, latex};
 use crate::{Error, Result};
 use std::path::Path;
 
@@ -54,16 +54,30 @@ pub fn set_provisional_key(dir: &Path, on: bool) -> Result<()> {
     write_metadata(dir, &m)
 }
 
-/// The field the venue is kept in for this entry: the one it has (`journal`, then `booktitle`),
-/// else by its type (`booktitle` for papers in proceedings and chapters, `journal` otherwise).
+/// The field the venue is kept in for this entry: the one [`Entry::venue`] reads it from, else
+/// its kind's ([`kind::venue`]).
 pub fn venue_field(e: &Entry) -> &'static str {
-    if e.get("journal").is_some() {
-        "journal"
-    } else if e.get("booktitle").is_some() || matches!(e.kind.as_str(), "inproceedings" | "conference" | "incollection" | "inbook") {
-        "booktitle"
-    } else {
-        "journal"
+    ["journal", "journaltitle", "booktitle", "howpublished", "publisher", "school", "institution"].into_iter().find(|f| e.clean(f).is_some()).unwrap_or_else(|| kind::venue(&e.kind))
+}
+
+/// Make the item in `dir` a work of another kind (`article`, `book`…). Its fields stay, but for
+/// the venue where the new kind keeps the same thing under another name: a paper's journal and
+/// its proceedings, a book's publisher and a thesis's school.
+pub fn set_kind(dir: &Path, kind: &str) -> Result<()> {
+    if !kind::is_valid(kind) {
+        return Err(Error::new("invalid_argument", format!("{kind:?} isn't a BibTeX entry type")));
     }
+    let mut e = read_entry(dir)?;
+    if e.kind == kind {
+        return Ok(());
+    }
+    let (from, to) = (kind::venue(&e.kind), kind::venue(kind));
+    let alike = [&["journal", "booktitle"][..], &["publisher", "school", "institution"]].iter().any(|g| g.contains(&from) && g.contains(&to));
+    if alike && e.get(to).is_none() && let Some(f) = e.fields.iter_mut().find(|f| f.name == from) {
+        f.name = to.to_string();
+    }
+    e.kind = kind.to_string();
+    write_bib(dir, &e)
 }
 
 /// A field's text to edit: as the canonical `ref.bib` writes it (accents as characters; braces,

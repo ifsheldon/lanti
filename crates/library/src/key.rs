@@ -293,31 +293,45 @@ pub fn from_file_name(name: &str) -> String {
     if k.is_empty() { "item".to_string() } else { k }
 }
 
+/// The key an entry's own data gives, before collisions: none when it says nothing to make one
+/// of (no names and no title, or none that spell anything in ASCII).
+pub fn of_entry(e: &Entry) -> Option<String> {
+    let people = {
+        let a = e.authors();
+        if a.is_empty() { e.editors() } else { a }
+    };
+    let family = people.first().map_or_default(|p| if p.family.chars().any(is_han) { surname_pinyin(&p.family) } else { fold_ascii(&p.family) });
+    let year = e.year().unwrap_or_default();
+    let words = e.title().map_or_default(|t| content_words(&t));
+    let key = if !family.is_empty() {
+        format!("{family}{year}{}", words.first().map_or_default(String::as_str))
+    } else if !words.is_empty() {
+        format!("{}{year}", words.iter().take(2).cloned().collect::<String>())
+    } else {
+        String::new()
+    };
+    // A year alone names nothing.
+    // A long organisation's name or title word would make a key past the limit.
+    (!key.is_empty() && key != year).then(|| cut(&key, MAX_LEN).to_string())
+}
+
 /// The key an entry would get, before collisions; `file_name` (the attachment's original name)
 /// is the last resort.
 pub fn base(entry: Option<&Entry>, file_name: Option<&str>) -> String {
-    if let Some(e) = entry {
-        let people = {
-            let a = e.authors();
-            if a.is_empty() { e.editors() } else { a }
-        };
-        let family = people.first().map_or_default(|p| if p.family.chars().any(is_han) { surname_pinyin(&p.family) } else { fold_ascii(&p.family) });
-        let year = e.year().unwrap_or_default();
-        let words = e.title().map_or_default(|t| content_words(&t));
-        let key = if !family.is_empty() {
-            format!("{family}{year}{}", words.first().map_or_default(String::as_str))
-        } else if !words.is_empty() {
-            format!("{}{year}", words.iter().take(2).cloned().collect::<String>())
-        } else {
-            String::new()
-        };
-        // A year alone names nothing.
-        if !key.is_empty() && key != year {
-            // A long organisation's name or title word would make a key past the limit.
-            return cut(&key, MAX_LEN).to_string();
+    entry.and_then(of_entry).unwrap_or_else(|| from_file_name(file_name.unwrap_or("")))
+}
+
+/// A name to go by until there is something to make a key of: `new-item-1`, `new-item-2`…, the
+/// first one `taken` says is free.
+pub fn temporary(taken: impl Fn(&str) -> bool) -> String {
+    let mut n = 1u64;
+    loop {
+        let key = format!("new-item-{n}");
+        if !taken(&key) {
+            return key;
         }
+        n += 1;
     }
-    from_file_name(file_name.unwrap_or(""))
 }
 
 /// `base` itself when free, else `base` + `a`, `b`, … `z`, `aa`, `ab`, … : the first one

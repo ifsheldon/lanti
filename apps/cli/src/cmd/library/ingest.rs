@@ -20,7 +20,7 @@ use std::path::Path;
 #[derive(Args, Debug)]
 pub struct AddArgs {
     /// What to add, each in turn: PDF files, DOIs, arXiv ids or URLs, ISBNs, URLs of PDFs, reference files (BibTeX, RIS, EndNote tagged, CSL JSON: read by their content); `-` reads one from stdin, or the DOIs, arXiv ids and URLs in the text there.
-    #[arg(required = true, num_args = 1.., value_name = "WHAT")]
+    #[arg(required_unless_present = "new", num_args = 1.., value_name = "WHAT")]
     pub what: Vec<String>,
     /// Put new items in this collection (`transformers/vision`), made if it isn't there.
     #[arg(long, value_name = "PATH")]
@@ -37,6 +37,9 @@ pub struct AddArgs {
     /// Add what isn't recognised all the same, as an item left to be completed: a file as its attachment, any other text as its title.
     #[arg(long)]
     pub as_is: bool,
+    /// Make an empty item of this BibTeX type (`article`, `book`, `misc`…), to be filled in by hand in its `ref.bib`.
+    #[arg(long, value_name = "TYPE", value_parser = entry_type, conflicts_with_all = ["what", "new_version", "as_is", "to"])]
+    pub new: Option<String>,
     /// Recognise and look everything up, and report what would be added, but write and download nothing.
     #[arg(long)]
     pub dry_run: bool,
@@ -187,6 +190,11 @@ fn result_doc(label: &str, status: &str) -> AddResultDoc {
     AddResultDoc { input: label.to_string(), status: status.into(), key: None, path: None, incomplete: None, resolved: None, attachment: None, download_failed: None, possible_duplicates: Vec::new(), existing: None, error: None, relocated: None }
 }
 
+fn entry_type(s: &str) -> Result<String, String> {
+    let kind = s.trim_start_matches('@').to_ascii_lowercase();
+    if lanti_library::kind::is_valid(&kind) { Ok(kind) } else { Err(format!("a BibTeX entry type: {}…", lanti_library::kind::OFFERED.join(", "))) }
+}
+
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let mut lib = super::read_to_add(&p);
@@ -204,6 +212,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     };
     // Each argument read first: one that isn't anything is its own failure, the rest go ahead.
     let mut requests: Vec<Result<Request, (String, Fail)>> = Vec::new();
+    requests.extend(a.new.as_deref().map(|kind| Ok(ingest::blank(kind))));
     let mut stdin_read = false;
     for w in &a.what {
         let read = if w == "-" {

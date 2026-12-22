@@ -65,6 +65,7 @@ pub fn commit_key(s: &mut App, tx: &mut Tx) {
                 remember::renamed(s, &root, &old, &new);
             }
             // Tabs on its files go on there (spec 10), rather than stay on a path that's gone.
+            s.library.blank.renamed(&p.from, &p.to);
             super::annotations::moved(s, &p.from, &p.to, &p.moves);
             s.library.back.tell_others(Some(s.library.me), || super::back::News::Renamed(p.from.clone(), p.to.clone(), p.moves.clone()));
             // Read here; the watcher seeing the old folder go is told it was ours.

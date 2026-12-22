@@ -152,6 +152,7 @@ pub fn cell_text<'a>(st: &State, d: &'a Data, ix: usize, c: Column) -> Cow<'a, s
         Column::Venue => Cow::Borrowed(&r.venue),
         Column::Tags => Cow::Borrowed(&r.tags),
         Column::Added => Cow::Borrowed(&r.added),
+        Column::ItemType => d.lib.items[ix].bib.as_ref().map_or(Cow::Borrowed(""), |e| super::blank::name(&e.kind)),
         c => {
             let item = &d.lib.items[ix];
             let read = if c == Column::LastRead { st.back.remember.borrow().last_read(item) } else { None };

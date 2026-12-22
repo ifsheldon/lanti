@@ -3,8 +3,8 @@
 //! entry's fields edit in place: a click puts the field's text in an editor, Return or leaving it
 //! writes `ref.bib` at once (no Save), Esc puts it back. Tags are added and taken off here too.
 
-use super::detail_fields::{self, ABSTRACT};
-use super::FieldEdit;
+use super::detail_fields::{self, ABSTRACT, TYPE};
+use super::{FieldEdit, blank};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -15,7 +15,6 @@ use rune_theme_opencode::icons as ic;
 use std::borrow::Cow;
 use std::path::PathBuf;
 
-pub const FIELD: &str = "library-field";
 /// The citation key's editor.
 pub const KEY_FIELD: &str = "library-key-field";
 pub const TAG_FIELD: &str = "library-tag-field";
@@ -110,7 +109,12 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
     }
     if let Some(e) = entry {
         let f = &s.library.fields;
+        let by_hand = blank::by_hand(s, item);
         let mut grid = col().key("library-fields").w_full().gap(4.0);
+        // An item being filled in says first what it is, which decides the fields below.
+        if by_hand && f.shows(TYPE, true) {
+            grid = grid.child(pair(TYPE, &detail_fields::name(TYPE), kind_field(&e.kind, k, dark), k));
+        }
         let authors = {
             let a = e.authors();
             let a = if a.is_empty() { e.editors() } else { a };
@@ -125,11 +129,13 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
         ];
         for (at, field, value, mono) in usual.into_iter().filter(|(at, ..)| f.shows(at, true)) {
             let font = if mono { k.ty.mono } else { k.ty.ui };
-            let label = detail_fields::name(at);
+            // A book's publisher or a thesis's school stands there too, by its own name.
+            let own = at == detail_fields::VENUE && !matches!(field, "journal" | "journaltitle" | "booktitle");
+            let label = detail_fields::name(if own { field } else { at });
             grid = grid.child(pair(at, &label, editable(s, id, field, &label, value, font, tk.text, k, dark), k));
         }
         // The rest of the entry, edited in place too: data, so the names are BibTeX's own.
-        for field in f.others(item) {
+        for field in f.others(item, by_hand) {
             let label = detail_fields::name(field);
             grid = grid.child(pair(field, &label, editable(s, id, field, &label, e.clean(field).unwrap_or_default(), k.ty.ui, tk.text, k, dark), k));
         }
@@ -147,7 +153,9 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
         }
         // What the app knows of the item, to read.
         for (at, column) in detail_fields::KNOWN {
-            if f.shows(at, false) {
+            if at == TYPE && !by_hand && f.shows(at, false) {
+                grid = grid.child(pair(at, &detail_fields::name(at), kind_field(&e.kind, k, dark), k));
+            } else if at != TYPE && f.shows(at, false) {
                 let value = column.text(item, super::remember::store(s).last_read(item));
                 // Inset as an editable value is, border and all (`editable`), so its first line meets the label's.
                 let value = text(value).font(k.ty.ui.features(crate::chrome::TNUM)).color(tk.text).wrap().w_full().selectable(true);
@@ -367,9 +375,12 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
 fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit, dark: bool) -> El {
     let c = &k.c;
     if let Some(f) = s.library.field.as_ref().filter(|f| f.item == id && f.field == field) {
+        let own = field.to_string();
         // Long fields wrap as they read (Return still writes them); short ones are one line.
-        let input = text_input(&f.edit, font).key(FIELD);
+        let input = text_input(&f.edit, font).key(field_key(field));
         let input = if matches!(field, "title" | "author" | "editor" | "journal" | "booktitle" | "keywords" | "note") { input } else { input.single_line() };
+        // Without a title the item goes by its key, which the empty field still says.
+        let input = if field == "title" { input.placeholder(shown, c.text_faint) } else { input };
         let input = input
             .label(label.to_string())
             .w_full()
@@ -386,6 +397,9 @@ fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: ru
             })
             .on_submit(super::submit_field)
             .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
+                if ev.key == rune::Key::Tab && !ev.mods.cmd && !ev.mods.alt && !ev.mods.ctrl {
+                    return next_field(s, ev.mods.shift, tx);
+                }
                 if ev.key == rune::Key::Escape {
                     s.library.field = None;
                     tx.focus(super::TABLE, false);
@@ -393,8 +407,9 @@ fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: ru
                 }
                 false
             })
-            .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
-                if !on {
+            .on_focus_change(move |s: &mut App, on: bool, _tx: &mut Tx| {
+                // Tab may have opened the next one already (`next_field`).
+                if !on && s.library.field.as_ref().is_some_and(|f| f.field == own) {
                     let _ = super::commit_field(s);
                 }
             });
@@ -449,13 +464,68 @@ fn editable_look(cell: El, font: rune::TextStyle, dark: bool) -> El {
     cell.items_start().gap(4.0).border(1.0, rune::Color::TRANSPARENT).hover_border(tk.border_strong).hover_group().child(pencil)
 }
 
-fn start_edit(s: &mut App, id: &str, field: &str, tx: &mut Tx) {
+pub(super) fn start_edit(s: &mut App, id: &str, field: &str, tx: &mut Tx) {
     let Some(e) = s.library.data.as_ref().and_then(|d| d.by_id.get(id).map(|&i| &d.lib.items[i])).and_then(|i| i.bib.as_ref()) else { return };
     let source = lanti_library::edit::field_source(e, field);
     let mut edit = TextEdit::new(&source);
     edit.set_selection(0, source.len());
     s.library.field = Some(FieldEdit { item: id.to_string(), field: field.to_string(), edit, error: None });
-    tx.focus_when_shown(FIELD, false);
+    tx.focus_when_shown(field_key(field), false);
+}
+
+/// The editor's key: each field its own, so that focus can go from one to the next.
+fn field_key(field: &str) -> String {
+    format!("library-field-{field}")
+}
+
+/// Tab in a field: written, and the one after it (`back`: before it) opened in its place, so
+/// that an item is filled in without the pointer. False at either end, where Tab goes on to
+/// whatever control is next.
+fn next_field(s: &mut App, back: bool, tx: &mut Tx) -> bool {
+    let Some((id, now)) = s.library.field.as_ref().map(|f| (f.item.clone(), f.field.clone())) else { return false };
+    let next = {
+        let Some(item) = s.library.selected_item() else { return false };
+        let Some(e) = item.bib.as_ref() else { return false };
+        let f = &s.library.fields;
+        let usual = [("author", "author"), ("year", "year"), (detail_fields::VENUE, lanti_library::edit::venue_field(e)), ("doi", "doi"), ("url", "url")];
+        let mut all = vec!["title"];
+        all.extend(usual.into_iter().filter(|(at, _)| f.shows(at, true)).map(|(_, field)| field));
+        all.extend(f.others(item, blank::by_hand(s, item)));
+        let Some(at) = all.iter().position(|n| *n == now) else { return false };
+        let to = if back { at.checked_sub(1) } else { Some(at + 1) };
+        to.and_then(|i| all.get(i)).map(ToString::to_string)
+    };
+    let Some(next) = next else { return false };
+    // A write that fails keeps the field, with why under it.
+    if super::commit_field(s) {
+        start_edit(s, &id, &next, tx);
+    }
+    true
+}
+
+/// The kind of work, which a press changes from a menu.
+fn kind_field(kind: &str, k: &Kit, dark: bool) -> El {
+    const KIND: &str = "library-v-type";
+    let tk = tokens::tokens(dark);
+    let words = blank::name(kind).into_owned();
+    if !super::ON_DISK {
+        return row().w_full().min_h(28.0).py(4.0).child(text(words).font(k.ty.ui).color(tk.text).wrap());
+    }
+    let cell = row()
+        .key(KIND)
+        .role("button")
+        .label(t::library_col_item_type())
+        .description(words.clone())
+        .focusable(true)
+        .w_full()
+        .min_h(28.0)
+        .px(6.0)
+        .ml(-6.0)
+        .py(4.0)
+        .radius(k.radius.md)
+        .child(text(words).font(k.ty.ui).color(tk.text).wrap().grow(1.0).shrink().min_w(0.0))
+        .on_press(|s: &mut App| blank::kind_menu(s, KIND));
+    editable_look(cell, k.ty.ui, dark)
 }
 
 /// The tags as chips, each with its ×, and Add tag.

@@ -125,6 +125,7 @@ pub fn suggested(lib: &Library, item: &Item) -> Option<String> {
         return None;
     }
     let entry = item.bib.as_ref()?;
+    key::of_entry(entry)?;
     // Taken: another item's key, or a collection beside the item (the folder it would be renamed
     // to), as the scan listed them. A loose file of that name beside it isn't known without
     // looking: the rename then refuses it (`key_exists`) and says so.

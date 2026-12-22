@@ -353,6 +353,7 @@ fn work(shared: Arc<Mutex<Shared>>) {
 fn label(r: &Request) -> String {
     match &r.input {
         Input::Pdf(p) => p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| r.label.clone()),
+        Input::Bib(_) if ingest::is_blank(r) => t::library_new_item().to_string(),
         Input::Bib(e) => e.title().filter(|t| !t.is_empty()).unwrap_or_else(|| e.key.clone()),
         Input::Id(id) => id.value().to_string(),
         Input::PdfUrl(u) => u.clone(),
@@ -368,6 +369,12 @@ fn picked_collection(s: &App) -> String {
         Pick::Collection(c) => c.clone(),
         _ => String::new(),
     }
+}
+
+/// An empty item of `kind`, into the collection picked.
+pub(super) fn add_blank(s: &mut App, kind: &str) {
+    let opts = AddOptions { collection: picked_collection(s), ..AddOptions::default() };
+    enqueue(s, vec![ingest::blank(kind)], opts);
 }
 
 /// Files dropped on the library: PDFs and `.bib` files, into `collection` (none: the one picked).
@@ -777,6 +784,9 @@ pub(super) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
     match result {
         Ok(a) => {
             s.library.ingest.added.push(a.dir.clone());
+            if ingest::is_blank(&job.req) {
+                s.library.blank.added(a.dir.clone());
+            }
             if let Some(other) = a.possible_duplicates.first() {
                 notice::show(s, t::library_possible_duplicate(&a.key, other), None);
             }
@@ -831,6 +841,9 @@ pub(super) fn settle(s: &mut App, tx: &mut Tx) {
         let dir = one.clone();
         let ready = shown_root(s).as_ref() == Some(&root);
         reveal_when_read(s, &root, &dir, ready, tx);
+    }
+    if done {
+        super::blank::begin(s, tx);
     }
 }
 

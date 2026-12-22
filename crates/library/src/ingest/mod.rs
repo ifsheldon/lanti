@@ -136,6 +136,17 @@ pub fn as_is(arg: &str) -> Request {
     Request { label: arg.to_string(), input }
 }
 
+/// An item with nothing in it yet, to be filled in by hand: a work of `kind`
+/// (`crate::kind::OFFERED`, or any other entry type).
+pub fn blank(kind: &str) -> Request {
+    Request { label: kind.to_string(), input: Input::Bib(Entry::new(kind, "")) }
+}
+
+/// Whether [`blank`] made it.
+pub fn is_blank(r: &Request) -> bool {
+    matches!(&r.input, Input::Bib(e) if e.key.is_empty() && e.fields.is_empty())
+}
+
 /// Whether [`classify`] took a file for a PDF only because nothing says what it is: adding it
 /// would fail.
 pub fn unsure(r: &Request) -> bool {
@@ -802,7 +813,18 @@ impl<'a> Ingest<'a> {
         let index = &self.index;
         // A folder that isn't an item (a collection) holds its name too, and a name Windows
         // reserves (`aux`) can't be a folder there: the person's key is then made anew, as a taken one.
-        let key = if new.keep_key && key::is_valid(&new.entry.key) && !key::is_reserved(&new.entry.key) && !index.is_taken(&new.entry.key) && !parent_dir.join(&new.entry.key).exists() { new.entry.key.clone() } else { key::generate(Some(&new.entry), new.file_name.as_deref(), |k| index.is_taken(k) || parent_dir.join(k).exists()) };
+        let kept = new.keep_key && key::is_valid(&new.entry.key) && !key::is_reserved(&new.entry.key) && !index.is_taken(&new.entry.key) && !parent_dir.join(&new.entry.key).exists();
+        let taken = |k: &str| index.is_taken(k) || parent_dir.join(k).exists();
+        // Nothing to make one of (an item made by hand, empty): a name for now, and one is
+        // offered once there is.
+        let temporary = !kept && new.file_name.is_none() && key::of_entry(&new.entry).is_none();
+        let key = if kept {
+            new.entry.key.clone()
+        } else if temporary {
+            key::temporary(taken)
+        } else {
+            key::generate(Some(&new.entry), new.file_name.as_deref(), taken)
+        };
         new.entry.key.clone_from(&key);
         let dir = parent_dir.join(&key);
         let pdf_name = match new.pdf.as_ref().map(|p| p.ext.as_str()) {
@@ -817,6 +839,9 @@ impl<'a> Ingest<'a> {
         meta.set_tags(&opts.tags);
         if new.incomplete.is_some() {
             meta.set_incomplete(true);
+        }
+        if temporary {
+            meta.set_provisional_key(true);
         }
         if opts.dry_run {
             if let Some(d) = &new.download {

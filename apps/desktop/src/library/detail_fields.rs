@@ -6,14 +6,15 @@
 use super::detail::field_label;
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
-use lanti_library::Item;
 use lanti_library::columns::Column;
+use lanti_library::{Item, edit, kind};
 use reader_i18n::t;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
 // Ours start with a dot, which no BibTeX field's name can.
 pub const VENUE: &str = ".venue";
+pub const TYPE: &str = ".type";
 pub const KEY: &str = ".key";
 pub const TAGS: &str = ".tags";
 pub const FILES: &str = ".files";
@@ -23,7 +24,7 @@ pub const ABSTRACT: &str = "abstract";
 /// The usual ones, in the pane's order.
 const USUAL: [&str; 6] = ["author", "year", VENUE, "doi", "url", KEY];
 /// What the app knows of the item, read only: each says what the table's column does.
-pub const KNOWN: [(&str, Column); 4] = [(".type", Column::ItemType), (".added", Column::Added), (".modified", Column::Modified), (".last-read", Column::LastRead)];
+pub const KNOWN: [(&str, Column); 4] = [(TYPE, Column::ItemType), (".added", Column::Added), (".modified", Column::Modified), (".last-read", Column::LastRead)];
 /// The pane's parts under the fields.
 const PARTS: [&str; 4] = [ABSTRACT, TAGS, FILES, ANNOTATIONS];
 /// BibTeX fields to pick for an item without them yet: shown empty, to be filled in place.
@@ -55,11 +56,19 @@ impl Fields {
     }
 
     /// The BibTeX fields beside the usual ones to show for `item`: the entry's own in its order,
-    /// then those picked that it hasn't got.
-    pub fn others<'a>(&'a self, item: &'a Item) -> Vec<&'a str> {
+    /// then those picked that it hasn't got; for one being filled in by hand, after those, the
+    /// ones its kind of work usually has.
+    pub fn others<'a>(&'a self, item: &'a Item, by_hand: bool) -> Vec<&'a str> {
         let has = extras(item);
         let mut out: Vec<&str> = has.iter().copied().filter(|n| self.shows(n, true)).collect();
         out.extend(self.shown.iter().map(String::as_str).filter(|id| !id.starts_with('.') && !USUAL.contains(id) && *id != ABSTRACT && !has.contains(id)));
+        if let Some(e) = item.bib.as_ref().filter(|_| by_hand) {
+            for f in kind::fields(&e.kind) {
+                if !out.contains(f) && *f != edit::venue_field(e) && self.shows(f, true) {
+                    out.push(f);
+                }
+            }
+        }
         out
     }
 }
@@ -70,7 +79,8 @@ fn extras(item: &Item) -> Vec<&str> {
     let Some(e) = &item.bib else { return Vec::new() };
     // Editors stand in for the authors of an edited book: a field of their own only beside them.
     let editors = !e.authors().is_empty();
-    e.fields.iter().map(|f| f.name.as_str()).filter(|n| !PLACED.contains(n) || (*n == "editor" && editors)).collect()
+    let venue = edit::venue_field(e);
+    e.fields.iter().map(|f| f.name.as_str()).filter(|n| (!PLACED.contains(n) && *n != venue) || (*n == "editor" && editors)).collect()
 }
 
 /// A field's name in the pane and the menu. BibTeX's own stay as `ref.bib` has them.

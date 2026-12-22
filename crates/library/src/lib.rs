@@ -31,6 +31,7 @@ pub mod index;
 pub mod ingest;
 pub mod item;
 pub mod key;
+pub mod kind;
 pub mod listing;
 pub mod lock;
 pub mod metadata;

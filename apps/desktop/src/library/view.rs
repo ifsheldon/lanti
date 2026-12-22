@@ -8,7 +8,7 @@
 //! on another project's row, into that project; on the details column, opened only. While they're
 //! dragged, a layer says which (`drop_layer`).
 
-use super::{Load, Pick, SEARCH, TABLE, column_drag, columns, drop_layer, ingest, prefs};
+use super::{Load, Pick, SEARCH, TABLE, blank, column_drag, columns, drop_layer, ingest, prefs};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -55,6 +55,10 @@ pub fn panes_shown(s: &App, width: f32) -> (bool, bool) {
     // Before the window's size is known (0), as set.
     if width <= 0.0 || room(p.side_open, p.detail_open) >= TABLE_MIN {
         return (p.side_open, p.detail_open);
+    }
+    // An item being filled in by hand has nowhere else to be typed into: the table gives way.
+    if p.detail_open && s.library.selected_item().is_some_and(|i| blank::by_hand(s, i)) {
+        return (false, true);
     }
     if p.side_open && room(true, false) >= TABLE_MIN {
         return (true, false);
@@ -271,6 +275,16 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
     });
     let hide_side = (side_shown && ready).then(|| pane_toggle("library-hide-sidebar", &ic::LAYOUT_LEFT_FULL, t::library_hide_sidebar(), |s, _| set_pane(s, false, false), k));
     let add = (ready && super::ON_DISK).then(|| Button::new(t::library_add()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(ingest::open_field).build(k).key("library-add"));
+    let new = (ready && super::ON_DISK).then(|| {
+        IconButton::new(&blank::NEW)
+            .variant(IconButtonVariant::GhostMuted)
+            .control_size(ControlSize::Small)
+            .help(t::library_new_item())
+            .expanded(crate::own_menu::open_under(s, blank::BUTTON))
+            .on_press(|s: &mut App| blank::menu(s))
+            .build(k)
+            .key(blank::BUTTON)
+    });
     row()
         .key("library-toolbar")
         .role("toolbar")
@@ -286,6 +300,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
         .child(el().grow(1.0))
         .children(progress)
         .children(shown.map(|w| text(w).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted).pr(4.0)))
+        .children(new)
         .children(add)
         .children(detail)
 }
@@ -327,6 +342,13 @@ fn set_pane(s: &mut App, detail: bool, open: bool) {
     let p = &mut s.library.panes;
     if detail { p.detail_open = open } else { p.side_open = open }
     super::save_prefs(s);
+}
+
+/// The details pane shown, if it was put away.
+pub(super) fn show_details(s: &mut App) {
+    if !s.library.panes.detail_open {
+        set_pane(s, true, true);
+    }
 }
 
 /// Add…'s field: under the bar at its end, a raised card with a box for a DOI, an arXiv id, a

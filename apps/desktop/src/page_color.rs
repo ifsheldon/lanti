@@ -25,6 +25,9 @@ const CUSTOM: usize = PageTheme::NAMED.len();
 /// One's own before any was picked: the pale green many readers of Chinese set for their eyes.
 const START: PageTheme = PageTheme::new([0xe4, 0xed, 0xdb], [0x22, 0x30, 0x1f]);
 
+/// Type on a card, to see the ink on the paper by; not words.
+const SAMPLE: &str = "Aa";
+
 /// A card's width; three of them and their gaps are as wide as the popover.
 const CARD: f32 = 84.0;
 const GAP: f32 = 8.0;
@@ -155,7 +158,7 @@ fn cards(s: &App, k: &Kit, now: usize) -> El {
             .radius(6.0)
             .fill(solid_color(Some(theme.paper())))
             .border(1.0, k.c.border_base)
-            .child(text("Aa").font(k.ty.ui_medium).color(solid_color(Some(theme.type_color()))));
+            .child(text(SAMPLE).font(k.ty.ui_medium).color(solid_color(Some(theme.type_color()))));
         let label = text(name(n)).font(k.ty.small).color(if on { k.c.text_base } else { k.c.text_muted }).truncate();
         col()
             .key(format!("page-colour-{}", id(n)))

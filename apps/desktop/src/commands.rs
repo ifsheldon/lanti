@@ -22,6 +22,8 @@ enum Title {
     Colour(u8),
     /// Page colour n (`page_color`).
     PageColour(u8),
+    /// A new library item of the nth kind (`lanti_library::kind::OFFERED`).
+    NewItem(u8),
     /// Switch the tab strip between the top and the side.
     Vertical,
     /// Collapse or expand the vertical tab rail.
@@ -124,6 +126,20 @@ pub struct Command {
 
 fn item(menu: &'static str, title: Msg, keys: Keys, action: fn(&mut App, &mut Tx)) -> Command {
     Command { keys, ..plain(menu, title, action) }
+}
+
+/// The nth kind an item is made as by hand: BibTeX's name and ours.
+fn new_item_kind(n: u8) -> (&'static str, &'static str) {
+    let kind = lanti_library::kind::OFFERED.get(usize::from(n)).copied().unwrap_or("misc");
+    match crate::library::blank::name(kind) {
+        std::borrow::Cow::Borrowed(words) => (kind, words),
+        std::borrow::Cow::Owned(_) => (kind, kind),
+    }
+}
+
+/// File ▸ New item's nth.
+fn new_item(n: u8, action: fn(&mut App, &mut Tx)) -> Command {
+    dynamic("File", Title::NewItem(n), action).sub_only(msg::LIBRARY_NEW_ITEM).when(crate::library::can_add)
 }
 
 /// View ▸ Page colour's nth.
@@ -331,6 +347,7 @@ impl Command {
             Title::TabGroup => msg::COLLAPSE_TAB_GROUP.text(),
             Title::Tab(_) | Title::Colour(_) => "",
             Title::PageColour(n) => crate::page_color::name(n.into()),
+            Title::NewItem(n) => new_item_kind(n).1,
         }
     }
     /// Its title in `s`: the tabs, rail and group commands say what picking them does now.
@@ -351,6 +368,7 @@ impl Command {
             (Some(l), _) => l.text().to_string(),
             (None, Title::Tab(n)) => t::show_tab_n(n),
             (None, Title::Colour(n)) => t::theme_colour_named(crate::theme_color::name(n.into())),
+            (None, Title::NewItem(n)) => t::library_new_item_named(new_item_kind(n).1),
             (None, Title::PageColour(n)) => t::page_colour_named(crate::page_color::name(n.into())),
             (None, Title::Vertical | Title::TabRail | Title::TabGroup) => self.title().trim_end_matches('…').trim_end().to_string(),
             // German sets a space before it ("Signieren …").
@@ -502,6 +520,7 @@ pub fn all() -> &'static [Command] {
                 (None, Some(sub), Title::Msg(m)) => Box::leak(slug(&format!("{} {}", sub.english(), m.english())).into_boxed_str()),
                 (None, None, Title::Msg(m)) => Box::leak(slug(m.english()).into_boxed_str()),
                 (_, _, Title::Vertical | Title::TabRail | Title::TabGroup) => unreachable!("dynamic commands name their ids"),
+                (_, _, Title::NewItem(n)) => Box::leak(format!("library-new-{}", new_item_kind(n).0).into_boxed_str()),
                 (_, _, Title::PageColour(n)) => Box::leak(format!("page-colour-{}", crate::page_color::id(n.into())).into_boxed_str()),
                 (_, _, Title::Tab(n)) => Box::leak(format!("show-tab-{n}").into_boxed_str()),
                 (_, _, Title::Colour(n)) => Box::leak(format!("theme-colour-{}", crate::theme_color::id(n.into())).into_boxed_str()),
@@ -727,6 +746,15 @@ fn table() -> Vec<Command> {
         plain("File", msg::OPEN_RECENT, crate::chrome::open_recent).when(|s| !s.recent.is_empty()),
         plain("File", msg::LIBRARY_SWITCH_PROJECT, crate::library::switch_project).when(|s| !s.library.projects.is_empty()),
         plain("File", msg::LIBRARY_ADD_COMMAND, crate::library::add_command).id_("library-add").when(crate::library::can_add),
+        new_item(0, |s, _| crate::library::blank::add(s, new_item_kind(0).0)),
+        new_item(1, |s, _| crate::library::blank::add(s, new_item_kind(1).0)),
+        new_item(2, |s, _| crate::library::blank::add(s, new_item_kind(2).0)),
+        new_item(3, |s, _| crate::library::blank::add(s, new_item_kind(3).0)),
+        new_item(4, |s, _| crate::library::blank::add(s, new_item_kind(4).0)),
+        new_item(5, |s, _| crate::library::blank::add(s, new_item_kind(5).0)),
+        new_item(6, |s, _| crate::library::blank::add(s, new_item_kind(6).0)),
+        new_item(7, |s, _| crate::library::blank::add(s, new_item_kind(7).0)),
+        new_item(8, |s, _| crate::library::blank::add(s, new_item_kind(8).0)),
         plain("File", msg::LIBRARY_NEW_COLLECTION, crate::library::collections::new_command).id_("library-new-collection").when(crate::library::collections::can_create),
         plain("File", msg::LIBRARY_EXPORT_BIB, crate::library::export_bib).id_("library-export-bib").when(crate::library::can_add),
         plain("File", msg::SCAN_NEW, crate::scan::new_document).needs(Needs::Scanner),
