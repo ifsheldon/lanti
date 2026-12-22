@@ -141,6 +141,9 @@ fn shown(s: &App) -> usize {
     }
 }
 
+/// Letters to see a paper and its text colour by: a specimen, the same in every language.
+const SPECIMEN: &str = "Aa";
+
 /// The colours as small pages, three to a row, the one on ringed: a roving group, as the theme
 /// colours' swatches.
 fn cards(s: &App, k: &Kit, now: usize) -> El {
@@ -155,7 +158,7 @@ fn cards(s: &App, k: &Kit, now: usize) -> El {
             .radius(6.0)
             .fill(solid_color(Some(theme.paper())))
             .border(1.0, k.c.border_base)
-            .child(text("Aa").font(k.ty.ui_medium).color(solid_color(Some(theme.type_color()))));
+            .child(text(SPECIMEN).font(k.ty.ui_medium).color(solid_color(Some(theme.type_color()))));
         let label = text(name(n)).font(k.ty.small).color(if on { k.c.text_base } else { k.c.text_muted }).truncate();
         col()
             .key(format!("page-colour-{}", id(n)))
