@@ -62,6 +62,7 @@
 pub mod annotate;
 pub mod edit;
 pub mod file_schema;
+pub mod import;
 pub mod ingest;
 pub mod item_ref;
 pub mod ocr;
@@ -149,6 +150,8 @@ pub enum LibCommand {
     Copy(transfer::TransferArgs),
     /// Move items and collections into another collection of this project, or into another project (with copy's rules). The key stays unless it is taken in the other project.
     Move(transfer::TransferArgs),
+    /// Bring another reference manager's library into the project.
+    Import(import::ImportArgs),
     /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
     #[command(hide = true)]
     Diag(DiagArgs),
@@ -294,9 +297,9 @@ pub enum DiagCommand {
 pub(crate) fn exit_for(code: &str) -> u8 {
     match code {
         "skill_exists" | "duplicate" | "other_version" | "not_found" | "hash_mismatch" | "no_url" | "unrecognized" | "no_text" => 1,
-        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" | "not_incomplete" | "read_only" | "not_in_annotation_file" | "library_attachment" | "attachment_missing" | "quote_not_found" | "quote_ambiguous" | "page_out_of_range" | "no_such_task" | "no_such_collection" | "copy_within_project" | "into_itself" => 2,
-        "io" | "locked" => 3,
-        "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" | "not_a_pdf" | "unreadable" | "invalid_pdf" | "truncated" | "corrupt" | "newer_schema" => 4,
+        "not_a_project" | "project_exists" | "inside_project" | "no_such_item" | "invalid_key" | "key_exists" | "no_global_project" | "invalid_argument" | "no_such_annotation" | "not_incomplete" | "read_only" | "not_in_annotation_file" | "library_attachment" | "attachment_missing" | "quote_not_found" | "quote_ambiguous" | "page_out_of_range" | "no_such_task" | "no_such_collection" | "copy_within_project" | "into_itself" | "no_zotero" | "no_such_library" => 2,
+        "io" | "locked" | "zotero_busy" => 3,
+        "unparseable" | "invalid_project" | "invalid_registry" | "duplicate_key" | "not_a_pdf" | "unreadable" | "invalid_pdf" | "truncated" | "corrupt" | "newer_schema" | "unsupported_zotero" => 4,
         "encrypted" => 5,
         "network" | "unavailable" | "rejected" | "too_large" => 8,
         _ => 6,
@@ -480,6 +483,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Relocate(x) => crate::cmd::library_annotate::relocate_cmd(x, g),
         LibCommand::Copy(x) => transfer::copy(x, at, g),
         LibCommand::Move(x) => transfer::mv(x, at, g),
+        LibCommand::Import(x) => import::run(x, at, g),
         LibCommand::Diag(x) => diag(x, at, g),
         LibCommand::State(x) => crate::cmd::state_diag::run(x, at, g),
     }

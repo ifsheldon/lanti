@@ -1,0 +1,95 @@
+[package]
+name = "lanti-library-zotero"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only"
+description = "Bringing a Zotero library into a project: its database read, its items, collections, tags, files, notes and annotations written as the reference library keeps them. No UI, no network."
+
+[dependencies]
+lanti-library = { path = "../library" }
+lanti-library-pdf = { path = "../library-pdf" }
+# Zotero's item model and its BibTeX export: an item becomes `ref.bib` through them.
+lanti-ref-formats = { path = "../ref-formats" }
+# An annotated PDF is opened to read the words under its marks.
+reader-core = { path = "../core", default-features = false }
+# Zotero's database is a SQLite file. The engine and version crates/state links already
+# (its Cargo.toml says why SQLite and why bundled), so nothing new is built.
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
+# Annotation places, synced settings and citations in notes are JSON.
+serde_json = "1"
+# File and collection names in one form (macOS may have kept them decomposed).
+unicode-normalization = "0.1"
+
+# Non-default lints for our own code (docs/dev/rust.md says what each guards against and why
+# the popular ones left out are). `warn`, not `deny`: CI's clippy runs with `-D warnings`, and a
+# warning doesn't stop a build being tried. Silence one with `#[expect(clippy::…, reason = "…")]`
+# on the statement, never `#[allow]`.
+# A dependency nothing uses is still built, and still counts against "core stays portable".
+[lints.cargo]
+unused_dependencies = "deny"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+# Panics on text and data from a file or a reply.
+string_slice = "warn"
+expect_used = "warn"
+unwrap_used = "warn"
+unreachable = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+get_unwrap = "warn"
+# Numbers that change on the way through a cast.
+cast_possible_truncation = "warn"
+cast_possible_wrap = "warn"
+cast_sign_loss = "warn"
+cast_lossless = "warn"
+cast_precision_loss = "warn"
+lossy_float_literal = "warn"
+float_cmp = "warn"
+needless_type_cast = "warn"
+unchecked_time_subtraction = "warn"
+# Results dropped without a word.
+let_underscore_must_use = "warn"
+map_err_ignore = "warn"
+# Locks held longer than they need to be.
+significant_drop_tightening = "warn"
+significant_drop_in_scrutinee = "warn"
+rc_mutex = "warn"
+mutex_atomic = "warn"
+# Copies and allocations that do nothing.
+redundant_clone = "warn"
+assigning_clones = "warn"
+or_fun_call = "warn"
+format_push_string = "warn"
+cloned_instead_of_copied = "warn"
+clone_on_ref_ptr = "warn"
+implicit_clone = "warn"
+redundant_closure_for_method_calls = "warn"
+iter_over_hash_type = "warn"
+naive_bytecount = "warn"
+string_add = "warn"
+rc_buffer = "warn"
+large_types_passed_by_value = "warn"
+needless_collect = "warn"
+inefficient_to_string = "warn"
+verbose_file_reads = "warn"
+# Conditions with a term that changes nothing, or that find an element only to ask whether
+# there is one.
+overly_complex_bool_expr = "warn"
+search_is_some = "warn"
+# Files and paths.
+create_dir = "warn"
+filetype_is_file = "warn"
+path_buf_push_overwrite = "warn"
+# Loops and leftovers.
+infinite_loop = "warn"
+mem_forget = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+# Attributes: every exception says why, and goes when it is no longer needed.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"

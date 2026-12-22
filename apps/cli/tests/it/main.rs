@@ -22,6 +22,7 @@ mod library_annotate;
 mod library_ingest;
 mod library_lookup;
 mod library_transfer;
+mod library_zotero;
 mod media;
 mod policy;
 mod scan;

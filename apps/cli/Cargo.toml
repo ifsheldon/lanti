@@ -43,6 +43,8 @@ similar = "2"
 # that reads PDFs.
 lanti-library = { path = "../../crates/library", features = ["net"] }
 lanti-library-pdf = { path = "../../crates/library-pdf" }
+# `lib import zotero`.
+lanti-library-zotero = { path = "../../crates/library-zotero" }
 lanti-state = { path = "../../crates/state" }
 
 [dev-dependencies]
@@ -53,6 +55,8 @@ lopdf = { version = "0.47", default-features = false }
 blake3 = { version = "1", default-features = false, features = ["std", "pure"] }
 # Reads back the .docx and .xlsx exports.
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+# Makes the small Zotero database `lib import zotero` is tested with; the version it reads with.
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
 
 [target.'cfg(unix)'.dependencies]
 # The password file must be this user own (secret.rs).

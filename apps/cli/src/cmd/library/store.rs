@@ -61,6 +61,19 @@ impl Remember {
         });
     }
 
+    /// Where files were last read at in Zotero (content hash, 0-based page): kept for those the
+    /// app has no place for yet.
+    pub fn read_to(&self, pages: &[(&str, u32)]) {
+        self.keep("where files were read to", |s| {
+            for (hash, page) in pages {
+                if s.attachment(hash)?.is_none_or(|a| a.position.is_none()) {
+                    s.set_position(hash, lanti_state::Position { page: *page, offset: 0.0 })?;
+                }
+            }
+            Ok(())
+        });
+    }
+
     /// The item's key changed: its row follows.
     pub fn renamed(&self, project: &Path, old: &str, new: &str) {
         self.keep("a renamed key", |s| s.rename_item(project, old, new).map(drop));

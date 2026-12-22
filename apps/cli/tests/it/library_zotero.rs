@@ -1,0 +1,168 @@
+//! `lib import zotero` end to end (spec 7.4): a small Zotero database made here, the folders it
+//! becomes, and that a database someone else wrote can't put a file outside them.
+
+use crate::common::*;
+use crate::library::{project, snapshot};
+use rusqlite::Connection;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// The tables and columns of Zotero's database the import reads.
+const SCHEMA: &str = "
+CREATE TABLE libraries (libraryID INTEGER PRIMARY KEY, type TEXT);
+CREATE TABLE groups (groupID INTEGER PRIMARY KEY, libraryID INT, name TEXT);
+CREATE TABLE itemTypesCombined (itemTypeID INT, typeName TEXT);
+CREATE TABLE fieldsCombined (fieldID INT, fieldName TEXT);
+CREATE TABLE items (itemID INTEGER PRIMARY KEY, itemTypeID INT, dateAdded TEXT, dateModified TEXT, libraryID INT, key TEXT);
+CREATE TABLE itemData (itemID INT, fieldID INT, valueID INT);
+CREATE TABLE itemDataValues (valueID INTEGER PRIMARY KEY, value);
+CREATE TABLE creators (creatorID INTEGER PRIMARY KEY, firstName TEXT, lastName TEXT, fieldMode INT);
+CREATE TABLE creatorTypes (creatorTypeID INTEGER PRIMARY KEY, creatorType TEXT);
+CREATE TABLE itemCreators (itemID INT, creatorID INT, creatorTypeID INT, orderIndex INT);
+CREATE TABLE itemNotes (itemID INTEGER PRIMARY KEY, parentItemID INT, note TEXT, title TEXT);
+CREATE TABLE itemAttachments (itemID INTEGER PRIMARY KEY, parentItemID INT, linkMode INT, contentType TEXT, path TEXT);
+CREATE TABLE itemAnnotations (itemID INTEGER PRIMARY KEY, parentItemID INT, type INT, authorName TEXT, text TEXT, comment TEXT, color TEXT, pageLabel TEXT, position TEXT, isExternal INT);
+CREATE TABLE tags (tagID INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE itemTags (itemID INT, tagID INT, type INT);
+CREATE TABLE collections (collectionID INTEGER PRIMARY KEY, collectionName TEXT, parentCollectionID INT, libraryID INT);
+CREATE TABLE collectionItems (collectionID INT, itemID INT);
+CREATE TABLE deletedItems (itemID INTEGER PRIMARY KEY);
+CREATE TABLE deletedCollections (collectionID INTEGER PRIMARY KEY);
+INSERT INTO libraries VALUES (1, 'user'), (2, 'feed');
+INSERT INTO creatorTypes VALUES (1, 'author');
+";
+
+/// A Zotero data folder being filled.
+struct Zotero {
+    dir: PathBuf,
+    db: Connection,
+}
+
+impl Zotero {
+    fn new(dir: &Path) -> Zotero {
+        let dir = dir.join("Zotero");
+        std::fs::create_dir_all(dir.join("storage")).unwrap();
+        let db = Connection::open(dir.join("zotero.sqlite")).unwrap();
+        db.execute_batch(SCHEMA).unwrap();
+        Zotero { dir, db }
+    }
+
+    fn sql(&self, q: &str) {
+        self.db.execute_batch(q).unwrap();
+    }
+
+    /// Item `id` of type `kind`, with these fields and one author.
+    fn item(&self, id: i64, kind: &str, fields: &[(&str, &str)], author: Option<(&str, &str)>) {
+        self.db.execute("INSERT INTO itemTypesCombined SELECT count(*) + 1, ?1 FROM itemTypesCombined WHERE NOT EXISTS (SELECT 1 FROM itemTypesCombined WHERE typeName = ?1) HAVING count(*) >= 0 AND NOT EXISTS (SELECT 1 FROM itemTypesCombined WHERE typeName = ?1)", [kind]).unwrap();
+        self.db.execute("INSERT INTO items SELECT ?1, itemTypeID, printf('2021-02-03 04:05:%02d', ?1), '2021-02-03 04:06:00', 1, printf('KEY%05d', ?1) FROM itemTypesCombined WHERE typeName = ?2", (id, kind)).unwrap();
+        for (name, value) in fields {
+            self.db.execute("INSERT INTO fieldsCombined SELECT count(*) + 1, ?1 FROM fieldsCombined HAVING NOT EXISTS (SELECT 1 FROM fieldsCombined WHERE fieldName = ?1)", [name]).unwrap();
+            self.db.execute("INSERT INTO itemDataValues (value) VALUES (?1)", [value]).unwrap();
+            self.db.execute("INSERT INTO itemData SELECT ?1, fieldID, ?2 FROM fieldsCombined WHERE fieldName = ?3", (id, self.db.last_insert_rowid(), name)).unwrap();
+        }
+        if let Some((first, last)) = author {
+            self.db.execute("INSERT INTO creators (firstName, lastName, fieldMode) VALUES (?1, ?2, 0)", (first, last)).unwrap();
+            self.db.execute("INSERT INTO itemCreators VALUES (?1, ?2, 1, 0)", (id, self.db.last_insert_rowid())).unwrap();
+        }
+    }
+
+    /// Attachment `id`: `path` as Zotero writes it, and the bytes in its storage folder.
+    fn file(&self, id: i64, parent: Option<i64>, mime: &str, path: &str, bytes: Option<&[u8]>) {
+        self.item(id, "attachment", &[], None);
+        self.db.execute("INSERT INTO itemAttachments VALUES (?1, ?2, 0, ?3, ?4)", (id, parent, mime, path)).unwrap();
+        if let Some(b) = bytes {
+            let d = self.dir.join(format!("storage/KEY{id:05}"));
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join(path.trim_start_matches("storage:")), b).unwrap();
+        }
+    }
+
+    fn mark(&self, id: i64, on: i64, kind: i64, [text, comment, color]: [&str; 3], position: &str) {
+        self.item(id, "annotation", &[], None);
+        self.db.execute("INSERT INTO itemAnnotations VALUES (?1, ?2, ?3, '', ?4, ?5, ?6, '1', ?7, 0)", (id, on, kind, text, comment, color, position)).unwrap();
+    }
+}
+
+fn import(at: &Path, root: &Path, z: &Zotero, more: &[&str]) -> serde_json::Value {
+    let o = Command::new(bin()).args(["lib", "import", "zotero", "--json", "--from"]).arg(&z.dir).args(more).current_dir(at).env("RUNE_DIRS_ROOT", root).env("HOME", root).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    serde_json::from_slice(&o.stdout).unwrap()
+}
+
+#[test]
+fn a_library_comes_in_whole_and_once() {
+    let (dir, root) = project("zotero");
+    let src = tmp("zotero-src");
+    let z = Zotero::new(&src);
+    let pdf = std::fs::read(fixture(&src)).unwrap();
+    let video: Vec<u8> = (0..70_000u32).map(|i| (i % 251) as u8).collect();
+    z.item(1, "journalArticle", &[("title", "Deep <i>nets</i>"), ("date", "2020-03-15 March 15, 2020"), ("DOI", "10.1234/x"), ("citationKey", "mykey"), ("callNumber", "QA 1")], Some(("Ada", "Lovelace")));
+    z.file(2, Some(1), "application/pdf", "storage:Lovelace 2020.pdf", Some(&pdf));
+    z.file(3, Some(1), "video/mp4", "storage:talk.mp4", Some(&video));
+    z.file(4, Some(1), "audio/mpeg", "storage:讲座.mp3", Some(b"ID3 sound"));
+    z.file(5, Some(1), "application/pdf", "storage:gone.pdf", None);
+    z.item(6, "note", &[], None);
+    z.sql("INSERT INTO itemNotes VALUES (6, 1, '<div data-schema-version=\"9\"><h1>Idea</h1><p>It is <strong>new</strong></p></div>', 'Idea')");
+    // In two collections, the deeper one is its folder; one more item, and one in the trash.
+    z.sql("INSERT INTO collections VALUES (1, 'ML', NULL, 1), (2, 'Vision: 1', 1, 1), (3, 'To read', NULL, 1); INSERT INTO collectionItems VALUES (1, 1), (2, 1), (3, 1)");
+    z.sql("INSERT INTO tags VALUES (1, 'mine'), (2, 'publisher word'); INSERT INTO itemTags VALUES (1, 1, 0), (1, 2, 1)");
+    z.mark(7, 2, 1, ["Hello World", "why <b>this</b>", "#2ea8e5"], r#"{"pageIndex":0,"rects":[[72,695,210,722]]}"#);
+    z.mark(8, 2, 3, ["", "", "#ffd400"], r#"{"pageIndex":1,"rects":[[100,200,300,400]]}"#);
+    z.item(9, "book", &[("title", "Trashed")], None);
+    // Zotero may be running, its database locked and the last changes in its log only: neither
+    // stops the import, and not a file of its folder changes or is added.
+    z.sql("PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL; INSERT INTO deletedItems VALUES (9)");
+    let before = snapshot(&z.dir);
+
+    let doc = import(&dir, &root, &z, &[]);
+    assert_eq!(doc["schema"], "lanti.lib-import/1");
+    assert_eq!((&doc["imported"], &doc["files"], &doc["annotations"], &doc["notes"]), (&1.into(), &3.into(), &2.into(), &1.into()), "{doc}");
+    assert_eq!(doc["problems"]["missing_file"], 1);
+    let item = dir.join("refs/ML/Vision - 1/mykey");
+    let read = |n: &str| std::fs::read_to_string(item.join(n)).unwrap();
+    assert_eq!(std::fs::read(item.join("mykey.pdf")).unwrap(), pdf);
+    assert_eq!(std::fs::read(item.join("assets/talk.mp4")).unwrap(), video);
+    assert_eq!(std::fs::read(item.join("assets/讲座.mp3")).unwrap(), b"ID3 sound");
+    assert_eq!(read("assets/notes.md"), "# Idea\n\nIt is **new**\n");
+    let bib = read("ref.bib");
+    for part in ["@article{mykey,", "author = {Lovelace, Ada}", "\\textit{nets}", "year = {2020}", "day = {15}", "doi = {10.1234/x}", "callnumber = {QA 1}", "keywords = {publisher word}"] {
+        assert!(bib.contains(part), "{part} in {bib}");
+    }
+    let meta = read("metadata.toml");
+    assert!(meta.contains(r#"tags = ["To read", "mine"]"#) && meta.contains("added = 2021-02-03T04:05:01Z"), "{meta}");
+    let marks = read("annotation.jsonc");
+    assert!(marks.contains(r#""kind": "highlight", "color": "blue", "quads": [[72.0, 695.0, 210.0, 695.0, 72.0, 722.0, 210.0, 722.0]], "quote": "Hello World""#), "{marks}");
+    assert!(marks.contains(r#""comment": "why this""#) && marks.contains(r#""page": 2, "kind": "ink""#), "{marks}");
+    assert_eq!(snapshot(&z.dir), before, "Zotero's data is as it was");
+
+    // Again: nothing new, nothing changed.
+    let made = snapshot(&dir);
+    let doc = import(&dir, &root, &z, &[]);
+    assert_eq!((&doc["imported"], &doc["already"]), (&0.into(), &1.into()));
+    assert_eq!(snapshot(&dir), made);
+}
+
+/// A database can come from someone else (a shared folder, a copy sent along): a name in it with a
+/// path must neither read a file outside its attachment's folder nor write one outside the item's.
+#[test]
+fn a_name_with_a_path_stays_inside() {
+    let (dir, root) = project("zotero-paths");
+    let src = tmp("zotero-paths-src");
+    let z = Zotero::new(&src);
+    std::fs::write(z.dir.join("secret.txt"), "secret").unwrap();
+    z.item(1, "book", &[("title", "A book"), ("citationKey", "../../../out")], None);
+    z.file(2, Some(1), "text/plain", "storage:../../secret.txt", None);
+    z.file(3, Some(1), "text/plain", "storage:..", None);
+    z.file(4, Some(1), "text/plain", "storage:a.txt", Some(b"a"));
+    z.sql("UPDATE items SET key = '../storage/KEY00004' WHERE itemID = 4");
+    z.sql("INSERT INTO collections VALUES (1, '../../up', NULL, 1), (2, '..', 1, 1); INSERT INTO collectionItems VALUES (2, 1)");
+    z.item(5, "note", &[], None);
+    z.sql("INSERT INTO itemNotes VALUES (5, NULL, '<p>x</p>', '../../note')");
+    let doc = import(&dir, &root, &z, &[]);
+    assert_eq!((&doc["imported"], &doc["files"], &doc["problems"]["missing_file"]), (&1.into(), &0.into(), &3.into()), "{doc}");
+    let made: Vec<String> = snapshot(&dir).into_keys().filter(|n| n.starts_with("refs/")).collect();
+    assert_eq!(made, ["refs/-..-note.md", "refs/-..-up/Untitled/book/metadata.toml", "refs/-..-up/Untitled/book/ref.bib"]);
+    for up in ["up", "out", "note.md", "refs/up", "refs/out", "refs/note.md"] {
+        assert!(!dir.join("..").join(up).exists() && !dir.join(up).exists(), "{up} was written outside");
+    }
+}
