@@ -570,6 +570,9 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
             .on_drop_hover(move |s: &mut App, over: bool, tx: &mut Tx| {
                 tx.instant();
                 if over {
+                    // The row hears of a drag before the body does: begun after, the drag would
+                    // forget the row it came in on.
+                    drop_layer::begin(s, tx);
                     s.library.drop_named = Some(drop_id.clone());
                     s.library.drop_at = Some(drop_id.clone());
                 } else if s.library.drop_at.as_deref() == Some(drop_id.as_str()) {

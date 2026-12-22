@@ -62,7 +62,7 @@ impl Drag {
 
 /// The drag that just came in, once: none when it carries nothing the library takes, and the
 /// window does what it did without the layer.
-fn begin(s: &mut App, tx: &Tx) {
+pub fn begin(s: &mut App, tx: &Tx) {
     if s.library.drag.is_some() {
         return;
     }
