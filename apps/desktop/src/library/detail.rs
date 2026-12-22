@@ -188,7 +188,9 @@ pub(super) fn field_label(name: &str) -> String {
 /// ink). A right-click on the label can hide the field, `id`, or pick others.
 fn pair(id: &str, label: &str, value: El, k: &Kit) -> El {
     let c = &k.c;
-    let words = field_menu(text(label.to_string()).font(k.ty.ui).color(c.text_muted).wrap().w(LABEL_W).py(4.0), id);
+    // A field's own name is one word however long (`Numberofvolumes`): it breaks where it has to,
+    // and never runs into the value.
+    let words = field_menu(text(label.to_string()).font(k.ty.ui).color(c.text_muted).wrap_anywhere().w(LABEL_W).py(4.0), id);
     row().w_full().gap(12.0).items_start().child(words).child(col().grow(1.0).shrink().min_w(0.0).child(value))
 }
 

@@ -153,7 +153,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         // Said before the work: an item that is in is left alone by the next import.
         note("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, best before importing");
     }
-    let report = if a.dry_run { dry(&plan) } else { carry_out(&plan, &data, a.by.as_deref()) };
+    let report = if a.dry_run { dry(&plan) } else { carry_out(&plan, &data, a.by.as_deref(), &p.root) };
     let doc = document(&p, &place, &data, &plan, &report, a.dry_run);
     if g.json {
         print_json(&doc)?;
@@ -174,7 +174,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 
 /// The import itself, with a count on a terminal, and where each file was last read at kept in the
 /// app's state store unless the app knows better.
-fn carry_out(plan: &zotero::Plan, data: &zotero::Data, by: Option<&str>) -> zotero::Report {
+fn carry_out(plan: &zotero::Plan, data: &zotero::Data, by: Option<&str>, root: &Path) -> zotero::Report {
     let shows = std::io::stderr().is_terminal();
     let report = zotero::run(plan, data, by, &AtomicBool::new(false), &|p| {
         if shows {
@@ -185,9 +185,9 @@ fn carry_out(plan: &zotero::Plan, data: &zotero::Data, by: Option<&str>) -> zote
     if shows {
         note("");
     }
-    let pages: Vec<(&str, u32)> = report.items.iter().flat_map(|i| i.pages.iter().map(|(h, p)| (h.as_str(), *p))).collect();
+    let pages: Vec<&zotero::ReadAt> = report.items.iter().flat_map(|i| &i.pages).collect();
     if !pages.is_empty() {
-        Remember::default().read_to(&pages);
+        Remember::default().read_to(root, &pages);
     }
     report
 }

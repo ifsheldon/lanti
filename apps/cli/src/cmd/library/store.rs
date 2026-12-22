@@ -61,13 +61,20 @@ impl Remember {
         });
     }
 
-    /// Where files were last read at in Zotero (content hash, 0-based page): kept for those the
-    /// app has no place for yet.
-    pub fn read_to(&self, pages: &[(&str, u32)]) {
+    /// Where files were last read at in Zotero, their items now in `project`: kept for those the
+    /// app has no place for yet. One it has nothing of is no longer unread either: being read, or
+    /// read when its item is older than the project here (`lanti_state::reading_status`).
+    pub fn read_to(&self, project: &Path, pages: &[&lanti_library_zotero::ReadAt]) {
         self.keep("where files were read to", |s| {
-            for (hash, page) in pages {
-                if s.attachment(hash)?.is_none_or(|a| a.position.is_none()) {
-                    s.set_position(hash, lanti_state::Position { page: *page, offset: 0.0 })?;
+            let seen = s.seen_at(project)?.unwrap_or(i64::MAX);
+            for r in pages {
+                let kept = s.attachment(&r.hash)?;
+                if kept.is_none() {
+                    let old = lanti_state::reading_status(None, r.added, seen) == lanti_state::ReadingStatus::Read;
+                    s.set_status(&r.hash, if old { lanti_state::ReadingStatus::Read } else { lanti_state::ReadingStatus::Reading })?;
+                }
+                if kept.is_none_or(|a| a.position.is_none()) {
+                    s.set_position(&r.hash, lanti_state::Position { page: r.page, offset: 0.0 })?;
                 }
             }
             Ok(())

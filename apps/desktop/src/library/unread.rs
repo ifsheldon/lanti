@@ -83,6 +83,6 @@ pub fn screen(s: &App, k: &Kit) -> Option<El> {
             .px(24.0)
             .child(text(u.title).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(c.text_strong).wrap_anywhere().align(Align::Center).max_w(W))
             .child(text(u.about).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(W))
-            .child(row().gap(8.0).mt(8.0).children(add).children(u.settings.then(|| privacy::button(Pane::Files, "library-unread-settings", k))).child(retry(k))),
+            .child(row().gap(8.0).mt(8.0).flex_wrap().justify_center().children(add).children(u.fresh.then(|| super::import::button(k)).flatten()).children(u.settings.then(|| privacy::button(Pane::Files, "library-unread-settings", k))).child(retry(k))),
     )
 }

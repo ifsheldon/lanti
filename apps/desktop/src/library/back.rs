@@ -12,7 +12,7 @@
 //! All of it is on the UI thread, one change after another, so nothing here can race. Borrows
 //! are kept inside a function each: none is held while another part is asked.
 
-use super::{Failed, KnownProject, Load, clip, complete, ingest, notice, projects, remember, shelf, trace, trash, watch, why};
+use super::{Failed, KnownProject, Load, clip, complete, import, ingest, notice, projects, remember, shelf, trace, trash, watch, why};
 use crate::windows::{Id, Windows};
 use lanti_library::index::{Index, ReadItem, read_items};
 use lanti_library::listing::Listing;
@@ -97,6 +97,8 @@ pub struct Back {
     /// What Copy or Cut took, and a paste under way.
     pub clip: RefCell<clip::Clip>,
     pub shelf: RefCell<shelf::Shared>,
+    /// The import from Zotero, or its dialog.
+    pub import: RefCell<Option<import::Import>>,
 }
 
 impl Back {
@@ -117,6 +119,7 @@ impl Back {
             completing: RefCell::default(),
             clip: RefCell::default(),
             shelf: RefCell::default(),
+            import: RefCell::default(),
         };
         b.read_registry();
         b
@@ -168,6 +171,7 @@ impl Back {
         let Some(to) = self.windows.last_used() else { return };
         self.ingest.borrow_mut().hand_over(id, to);
         self.trash.borrow_mut().hand_over(id, to);
+        self.hand_over_import(id, to);
         self.shelf.borrow_mut().closed(id);
         let left = self.news.borrow_mut().remove(&id).unwrap_or_default();
         for n in left {
@@ -324,6 +328,13 @@ impl Back {
         }
     }
 
+    /// `f` of the watcher on the project at `root`, where it's open.
+    pub(super) fn with_watch(&self, root: &Path, f: impl FnOnce(&mut watch::Watch)) {
+        if let Some(o) = self.open.borrow_mut().get_mut(root) {
+            f(&mut o.watch);
+        }
+    }
+
     // ---- What the threads finished ----
 
     /// Once a frame, by any window: what the threads finished taken in, and what is due done.
@@ -337,7 +348,8 @@ impl Back {
         let trash = self.pump_trash();
         self.pump_clip();
         self.pump_shelf();
-        watch.into_iter().chain(trash).min()
+        let import = self.pump_import();
+        watch.into_iter().chain(trash).chain(import).min()
     }
 
     /// Projects read on their threads.
@@ -384,6 +396,11 @@ impl Back {
         let roots: Vec<PathBuf> = self.open.borrow().keys().cloned().collect();
         let mut due = None;
         for root in roots {
+            // Hundreds of folders a second: read again once it's over (`pump_import`).
+            if self.importing(&root) {
+                self.with_watch(&root, watch::Watch::forget);
+                continue;
+            }
             let act = {
                 let mut open = self.open.borrow_mut();
                 let Some(o) = open.get_mut(&root) else { continue };

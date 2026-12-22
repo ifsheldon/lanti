@@ -5580,6 +5580,108 @@ library-shelf-show = Show in library
 library-shelf-empty-title = Nothing to read here yet
 # The reading shelf (the tab beside the library's): the line under that title: what will show here.
 library-shelf-empty = Papers you’re reading show here with the page you left off at, and new ones wait after them, a row for each project.
+# Library view: button under an empty library, File menu command and project menu item: copies a Zotero library into this project. Zotero is an app’s name.
+library-import-zotero = Import from Zotero…
+# Import from Zotero: the dialog’s title.
+library-zotero-title = Import from Zotero
+# Import from Zotero: under the title. $project is the project’s name.
+library-zotero-about = Copies the items, files, notes and annotations you have in Zotero into “{ $project }”. Nothing in Zotero changes.
+# Import from Zotero: a line under the libraries to choose from. Collections and tags are the library’s own words (library-collections, library-tags).
+library-zotero-places = An item in several collections goes into one of them. The others become its tags.
+# Import from Zotero: a checkbox: the person’s own library, as Zotero itself names it in this language (the others are groups, by their names).
+library-zotero-mine = My Library
+# Import from Zotero: the button that starts it.
+library-zotero-go = Import
+# Import from Zotero: an error by the checkboxes when none is on.
+library-zotero-pick = Choose a library to import.
+# Import from Zotero: button beside the folder found: another one, in a folder picker.
+library-zotero-other-folder = Choose another folder…
+# Import from Zotero: button when no library was found: a folder picker.
+library-zotero-folder = Choose Zotero’s folder…
+# Import from Zotero: that folder picker’s title.
+library-zotero-folder-title = Choose Zotero’s data folder
+# Import from Zotero: while the library is being found and read, when that takes a moment.
+library-zotero-looking = Looking for your Zotero library…
+# Import from Zotero: nothing was found.
+library-zotero-none = No Zotero library was found on this computer. If Zotero keeps it somewhere else, choose that folder.
+# Import from Zotero: an error: the folder chosen has no library. $name is the folder’s name; zotero.sqlite is a file’s name.
+library-zotero-not-here = There’s no Zotero library in “{ $name }”. Choose the folder with zotero.sqlite in it.
+# Import from Zotero: an error: Zotero kept writing to its library while it was read.
+library-zotero-busy = Zotero is saving right now. Try again in a moment, or close Zotero first.
+# Import from Zotero: an error.
+library-zotero-old = This library is from an old version of Zotero. Open it once in a current Zotero, then try again.
+# Import from Zotero: an error.
+library-zotero-damaged = Zotero’s library file is damaged and can’t be read.
+# Import from Zotero: an error. $why says what went wrong.
+library-zotero-unreadable = Couldn’t read the Zotero library: { $why }
+# Import from Zotero: how many items are in, of how many.
+library-zotero-progress = { $done } of { $total }
+# Import from Zotero: beside that count, over the progress bar.
+library-zotero-importing = Importing…
+# Import from Zotero: button that ends the import; what is in stays.
+library-zotero-stop = Stop
+# Import from Zotero: the title once it’s over.
+library-zotero-done = { $count ->
+    [one] { $count } item imported
+   *[other] { $count } items imported
+}
+# Import from Zotero: a line under that: items an earlier import brought in.
+library-zotero-already = { $count ->
+    [one] { $count } item was imported before
+   *[other] { $count } items were imported before
+}
+# Import from Zotero: a line: items the library has from elsewhere (the same DOI, arXiv id or ISBN).
+library-zotero-duplicates = { $count ->
+    [one] { $count } item was in the library already
+   *[other] { $count } items were in the library already
+}
+# Import from Zotero: a line: items that couldn’t be written.
+library-zotero-failed = { $count ->
+    [one] { $count } item couldn’t be imported
+   *[other] { $count } items couldn’t be imported
+}
+# Import from Zotero: a line: the person stopped it, or the disk was full.
+library-zotero-stopped = Stopped before the end. Import again to bring in the rest.
+# Import from Zotero: a line: attachments whose file Zotero doesn’t have here.
+library-zotero-missing = { $count ->
+    [one] { $count } file wasn’t on this computer
+   *[other] { $count } files weren’t on this computer
+}
+# Import from Zotero: the same, for files that are there and can’t be read.
+library-zotero-unread-files = { $count ->
+    [one] { $count } file couldn’t be read
+   *[other] { $count } files couldn’t be read
+}
+# Import from Zotero: a line: items whose citation key in Zotero couldn’t be kept.
+library-zotero-keys-changed = { $count ->
+    [one] { $count } citation key changed
+   *[other] { $count } citation keys changed
+}
+# Import from Zotero: a line: annotations on a PDF whose place couldn’t be read.
+library-zotero-marks-lost = { $count ->
+    [one] { $count } annotation couldn’t be placed
+   *[other] { $count } annotations couldn’t be placed
+}
+# Import from Zotero: a line: notes that belong to no item.
+library-zotero-notes-failed = { $count ->
+    [one] { $count } note couldn’t be imported
+   *[other] { $count } notes couldn’t be imported
+}
+# Import from Zotero: under an item’s title in the list: its citation key in Zotero, and the one it has here.
+library-zotero-key-now = { $old } is now { $key }
+# Import from Zotero: under an item’s title in the list: the library had it already, under this citation key.
+library-zotero-there = In the library as { $key }
+# Import from Zotero: under an item’s title in the list. $name is the file’s name.
+library-zotero-file-missing = “{ $name }” wasn’t on this computer
+# Import from Zotero: the same, for a file that is there and can’t be read.
+library-zotero-file-unread = “{ $name }” couldn’t be read
+# Import from Zotero: under an item’s title in the list: annotations on a PDF whose place couldn’t be read. $name is the PDF’s name.
+library-zotero-file-marks = { $count ->
+    [one] { $count } annotation in “{ $name }” couldn’t be placed
+   *[other] { $count } annotations in “{ $name }” couldn’t be placed
+}
+# Import from Zotero: what the screen reader calls the list of items that didn’t come in whole.
+library-zotero-problems = Items to look at
 
 ## Sign a separate copy with a certificate.
 cert-command = Sign with a certificate…

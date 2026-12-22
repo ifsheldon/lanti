@@ -143,7 +143,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
             col().key("library-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k))
         }
         None => el().grow(1.0),
-        Some(d) if d.rows.is_empty() && !pending => super::unread::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k)),
+        Some(d) if d.rows.is_empty() && !pending => super::unread::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(fill(k)), k)),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => table(s, k, dark, table_w),
     };
@@ -641,9 +641,11 @@ fn empty(title: &str, words: &str, action: Option<El>, k: &Kit) -> El {
         .children(action.map(|a| a.mt(8.0)))
 }
 
-/// The empty library's one action besides dropping and pasting (spec 10.1): another project.
-fn open_existing(k: &Kit) -> El {
-    Button::new(t::library_open_existing()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| super::choose_folder(s, tx, false)).build(k).key("library-open-existing")
+/// What the empty library offers besides dropping and pasting (spec 10.1): Zotero's library, and
+/// another project.
+fn fill(k: &Kit) -> El {
+    let other = Button::new(t::library_open_existing()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| super::choose_folder(s, tx, false)).build(k).key("library-open-existing");
+    row().gap(8.0).flex_wrap().justify_center().children(super::import::button(k)).child(other)
 }
 
 /// Nothing matches the search, or the collection has nothing yet.
@@ -665,7 +667,7 @@ fn no_match(s: &App, k: &Kit) -> El {
         // Every item out of view under a pending Delete: the library looks empty, so it says
         // what an empty library says, not a collection's words.
         if st.pick == Pick::All {
-            return empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k);
+            return empty(t::library_empty_title(), t::library_empty(), Some(fill(k)), k);
         }
         return empty(t::library_nothing_here_title(), t::library_nothing_here(), None, k);
     }
@@ -750,7 +752,7 @@ fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, _: &mut Tx| ingest::stay(s)).build(k).key("library-quit-cancel"))
         .child(el().grow(1.0))
         .child(Button::new(t::library_quit_now()).variant(ButtonVariant::Neutral).on_press(ingest::quit_now).build(k).key("library-quit-now"));
-    rune_kit::Dialog::new("library-quit", t::library_quit_adding_title(s.library.back.ingest.borrow().left() as u64))
+    rune_kit::Dialog::new("library-quit", t::library_quit_adding_title(ingest::left(&s.library.back) as u64))
         .close_button(false)
         .description(t::library_quit_adding_about(crate::i18n::display_name()))
         .width(480.0)
@@ -768,6 +770,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if s.library.ingest.leaving.is_some() {
         return quitting(s, k, layer);
     }
+    super::import::layer(s, k, layer);
     let Some(q) = s.library.ingest.questions.front() else {
         if let Some(u) = s.library.ingest.unsure.front() {
             unsure(u, k, layer);

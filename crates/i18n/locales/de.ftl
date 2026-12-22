@@ -3539,6 +3539,72 @@ library-shelf-last-read = Zuletzt gelesen: { $date }
 library-shelf-show = In Bibliothek zeigen
 library-shelf-empty-title = Noch nichts zu lesen
 library-shelf-empty = Hier stehen die Artikel, die du gerade liest, mit der letzten Seite. Neue folgen dahinter, pro Projekt eine Reihe.
+library-import-zotero = Aus Zotero importieren …
+library-zotero-title = Aus Zotero importieren
+library-zotero-about = Kopiert deine Einträge, Dateien, Notizen und Anmerkungen aus Zotero nach „{ $project }“. In Zotero ändert sich nichts.
+library-zotero-places = Ein Eintrag aus mehreren Sammlungen kommt in eine davon. Die anderen werden zu Schlagwörtern.
+library-zotero-mine = Meine Bibliothek
+library-zotero-go = Importieren
+library-zotero-pick = Wähle eine Bibliothek zum Importieren.
+library-zotero-other-folder = Anderen Ordner wählen …
+library-zotero-folder = Zotero-Ordner wählen …
+library-zotero-folder-title = Datenordner von Zotero wählen
+library-zotero-looking = Zotero-Bibliothek wird gesucht …
+library-zotero-none = Auf diesem Computer wurde keine Zotero-Bibliothek gefunden. Liegt sie woanders, wähle den Ordner aus.
+library-zotero-not-here = In „{ $name }“ ist keine Zotero-Bibliothek. Wähle den Ordner, in dem zotero.sqlite liegt.
+library-zotero-busy = Zotero speichert gerade. Versuche es gleich noch einmal oder beende Zotero zuerst.
+library-zotero-old = Diese Bibliothek stammt aus einer alten Zotero-Version. Öffne sie einmal in einem aktuellen Zotero und versuche es dann erneut.
+library-zotero-damaged = Die Bibliotheksdatei von Zotero ist beschädigt und kann nicht gelesen werden.
+library-zotero-unreadable = Die Zotero-Bibliothek konnte nicht gelesen werden: { $why }
+library-zotero-progress = { $done } von { $total }
+library-zotero-importing = Wird importiert …
+library-zotero-stop = Stoppen
+library-zotero-done = { $count ->
+    [one] { $count } Eintrag importiert
+   *[other] { $count } Einträge importiert
+}
+library-zotero-already = { $count ->
+    [one] { $count } Eintrag wurde schon früher importiert
+   *[other] { $count } Einträge wurden schon früher importiert
+}
+library-zotero-duplicates = { $count ->
+    [one] { $count } Eintrag war schon in der Bibliothek
+   *[other] { $count } Einträge waren schon in der Bibliothek
+}
+library-zotero-failed = { $count ->
+    [one] { $count } Eintrag konnte nicht importiert werden
+   *[other] { $count } Einträge konnten nicht importiert werden
+}
+library-zotero-stopped = Vor dem Ende gestoppt. Importiere noch einmal, um den Rest zu holen.
+library-zotero-missing = { $count ->
+    [one] { $count } Datei war nicht auf diesem Computer
+   *[other] { $count } Dateien waren nicht auf diesem Computer
+}
+library-zotero-unread-files = { $count ->
+    [one] { $count } Datei konnte nicht gelesen werden
+   *[other] { $count } Dateien konnten nicht gelesen werden
+}
+library-zotero-keys-changed = { $count ->
+    [one] { $count } Zitierschlüssel hat sich geändert
+   *[other] { $count } Zitierschlüssel haben sich geändert
+}
+library-zotero-marks-lost = { $count ->
+    [one] { $count } Anmerkung konnte nicht zugeordnet werden
+   *[other] { $count } Anmerkungen konnten nicht zugeordnet werden
+}
+library-zotero-notes-failed = { $count ->
+    [one] { $count } Notiz konnte nicht importiert werden
+   *[other] { $count } Notizen konnten nicht importiert werden
+}
+library-zotero-key-now = { $old } heißt jetzt { $key }
+library-zotero-there = In der Bibliothek als { $key }
+library-zotero-file-missing = „{ $name }“ war nicht auf diesem Computer
+library-zotero-file-unread = „{ $name }“ konnte nicht gelesen werden
+library-zotero-file-marks = { $count ->
+    [one] { $count } Anmerkung in „{ $name }“ konnte nicht zugeordnet werden
+   *[other] { $count } Anmerkungen in „{ $name }“ konnten nicht zugeordnet werden
+}
+library-zotero-problems = Einträge zum Prüfen
 
 cert-command = Mit Zertifikat signieren…
 cert-title = Mit Zertifikat signieren

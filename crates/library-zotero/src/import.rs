@@ -54,8 +54,20 @@ pub struct Outcome {
     pub notes: usize,
     pub annotations: usize,
     pub problems: Vec<Problem>,
-    /// Where its files were last read at: the content hash and the page (0-based).
-    pub pages: Vec<(String, u32)>,
+    /// Where its files were last read at.
+    pub pages: Vec<ReadAt>,
+}
+
+/// A file Zotero's reader had open, for the caller to keep where it keeps such things.
+#[derive(Clone, Debug)]
+pub struct ReadAt {
+    /// The file's content hash.
+    pub hash: String,
+    /// 0-based.
+    pub page: u32,
+    /// When its item was added (Unix seconds): a paper read in Zotero is never unread here, and
+    /// this says whether it is one being read or one of an old library's.
+    pub added: Option<i64>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -191,7 +203,7 @@ fn make(job: &ItemJob, plan: &Plan, data: &Data, by: Option<&str>, out: &mut Out
             }
         }
         if let (Some(h), Some(p)) = (&hash, a.page) {
-            out.pages.push((h.clone(), p));
+            out.pages.push(ReadAt { hash: h.clone(), page: p, added: lanti_library::time::parse_utc(&job.added) });
         }
         let Some(on) = plan.marks.get(&f.attachment) else { continue };
         if f.is_asset() || !f.name.to_ascii_lowercase().ends_with(".pdf") {

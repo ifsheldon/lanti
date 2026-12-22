@@ -85,6 +85,8 @@ mod drop_layer;
 mod export;
 mod fields;
 pub mod first_run;
+#[cfg_attr(target_arch = "wasm32", path = "../off/library_import.rs")]
+mod import;
 pub mod ingest;
 mod menu;
 mod notice;
@@ -336,6 +338,7 @@ pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {
 pub fn on_quit(s: &mut App) {
     // The trash first: what it forgets goes out with the remembered state's last flush.
     trash::on_quit(&s.library.back);
+    import::on_quit(&s.library.back);
     remember::quit(s);
 }
 
@@ -971,6 +974,11 @@ fn bib_text(item: &Item) -> lanti_library::Result<String> {
 pub fn export_bib(s: &mut App, tx: &mut Tx) {
     show(s);
     export::start(s, tx);
+}
+
+/// Import from Zotero…: a Zotero library copied into the project shown.
+pub fn import_zotero(s: &mut App, tx: &mut Tx) {
+    import::start(s, tx);
 }
 
 /// Show in Finder: inside the item's folder with its paper selected, not the folder selected in

@@ -619,10 +619,15 @@ pub fn arrived(s: &mut App) {
 /// this window asks whether to. It quits by itself once the last one is in (`leave`).
 pub fn holds_quit(s: &mut App, how: Closing) -> bool {
     let q = s.library.back.ingest.borrow();
-    let go = q.rows.is_empty() || q.quit_now == Some(s.shared.quits.get());
+    let go = (q.rows.is_empty() && s.library.back.left_to_import() == 0) || q.quit_now == Some(s.shared.quits.get());
     drop(q);
     s.library.ingest.leaving = (!go).then_some(how);
     !go
+}
+
+/// Items still coming in: papers being added, and an import's.
+pub(super) fn left(back: &Back) -> usize {
+    back.ingest.borrow().left() + back.left_to_import()
 }
 
 /// The question's answer: quit at once, without what's left.
@@ -641,7 +646,7 @@ pub fn stay(s: &mut App) {
 
 /// Everything is in: the quit that waited for it goes on.
 pub(super) fn leave(s: &mut App, tx: &mut Tx) -> bool {
-    if s.library.ingest.leaving.is_none() || s.library.back.ingest.borrow().left() > 0 {
+    if s.library.ingest.leaving.is_none() || left(&s.library.back) > 0 {
         return false;
     }
     let Some(how) = s.library.ingest.leaving.take() else { return false };

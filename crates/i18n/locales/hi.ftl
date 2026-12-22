@@ -3501,6 +3501,69 @@ library-shelf-last-read = पिछली बार पढ़ा: { $date }
 library-shelf-show = लाइब्रेरी में दिखाएँ
 library-shelf-empty-title = अभी पढ़ने के लिए कुछ नहीं है
 library-shelf-empty = जो पेपर आप पढ़ रहे हैं वे पिछले पृष्ठ के साथ यहाँ दिखते हैं, और नए उनके बाद, हर प्रोजेक्ट की एक पंक्ति में।
+library-import-zotero = Zotero से इंपोर्ट करें…
+library-zotero-title = Zotero से इंपोर्ट करें
+library-zotero-about = Zotero में मौजूद आपके आइटम, फ़ाइलें, नोट और एनोटेशन “{ $project }” में कॉपी होते हैं। Zotero में कुछ नहीं बदलता।
+library-zotero-places = कई संग्रहों में मौजूद आइटम उनमें से एक में जाता है। बाकी संग्रह उसके टैग बन जाते हैं।
+library-zotero-mine = मेरी लाइब्रेरी
+library-zotero-go = इंपोर्ट करें
+library-zotero-pick = इंपोर्ट करने के लिए कोई लाइब्रेरी चुनें।
+library-zotero-other-folder = कोई दूसरा फ़ोल्डर चुनें…
+library-zotero-folder = Zotero का फ़ोल्डर चुनें…
+library-zotero-folder-title = Zotero का डेटा फ़ोल्डर चुनें
+library-zotero-looking = आपकी Zotero लाइब्रेरी खोजी जा रही है…
+library-zotero-none = इस कंप्यूटर पर कोई Zotero लाइब्रेरी नहीं मिली। अगर वह कहीं और है, तो वह फ़ोल्डर चुनें।
+library-zotero-not-here = “{ $name }” में कोई Zotero लाइब्रेरी नहीं है। वह फ़ोल्डर चुनें जिसमें zotero.sqlite है।
+library-zotero-busy = Zotero अभी सेव कर रहा है। थोड़ी देर में फिर कोशिश करें, या पहले Zotero बंद करें।
+library-zotero-old = यह लाइब्रेरी Zotero के पुराने वर्शन की है। इसे एक बार मौजूदा Zotero में खोलें, फिर कोशिश करें।
+library-zotero-damaged = Zotero की लाइब्रेरी फ़ाइल खराब है और पढ़ी नहीं जा सकती।
+library-zotero-unreadable = Zotero लाइब्रेरी पढ़ी नहीं जा सकी: { $why }
+library-zotero-progress = { $total } में से { $done }
+library-zotero-importing = इंपोर्ट हो रहा है…
+library-zotero-stop = रोकें
+library-zotero-done = { $count ->
+    [one] { $count } आइटम इंपोर्ट हुआ
+   *[other] { $count } आइटम इंपोर्ट हुए
+}
+library-zotero-already = { $count ->
+    [one] { $count } आइटम पहले ही इंपोर्ट हो चुका था
+   *[other] { $count } आइटम पहले ही इंपोर्ट हो चुके थे
+}
+library-zotero-duplicates = { $count ->
+    [one] { $count } आइटम लाइब्रेरी में पहले से था
+   *[other] { $count } आइटम लाइब्रेरी में पहले से थे
+}
+library-zotero-failed = { $count ->
+    [one] { $count } आइटम इंपोर्ट नहीं हो सका
+   *[other] { $count } आइटम इंपोर्ट नहीं हो सके
+}
+library-zotero-stopped = पूरा होने से पहले रुक गया। बाकी लाने के लिए फिर इंपोर्ट करें।
+library-zotero-missing = { $count ->
+    [one] { $count } फ़ाइल इस कंप्यूटर पर नहीं थी
+   *[other] { $count } फ़ाइलें इस कंप्यूटर पर नहीं थीं
+}
+library-zotero-unread-files = { $count ->
+    [one] { $count } फ़ाइल पढ़ी नहीं जा सकी
+   *[other] { $count } फ़ाइलें पढ़ी नहीं जा सकीं
+}
+library-zotero-keys-changed = { $count ->
+    [one] { $count } उद्धरण कुंजी बदली
+   *[other] { $count } उद्धरण कुंजियाँ बदलीं
+}
+library-zotero-marks-lost = { $count ->
+    [one] { $count } एनोटेशन की जगह नहीं मिली
+   *[other] { $count } एनोटेशन की जगह नहीं मिली
+}
+library-zotero-notes-failed = { $count ->
+    [one] { $count } नोट इंपोर्ट नहीं हो सका
+   *[other] { $count } नोट इंपोर्ट नहीं हो सके
+}
+library-zotero-key-now = { $old } अब { $key } है
+library-zotero-there = लाइब्रेरी में { $key } के रूप में
+library-zotero-file-missing = “{ $name }” इस कंप्यूटर पर नहीं थी
+library-zotero-file-unread = “{ $name }” पढ़ी नहीं जा सकी
+library-zotero-file-marks = “{ $name }” में { $count } एनोटेशन की जगह नहीं मिली
+library-zotero-problems = देखने लायक आइटम
 
 cert-command = प्रमाणपत्र से हस्ताक्षर करें…
 cert-title = प्रमाणपत्र से हस्ताक्षर करें

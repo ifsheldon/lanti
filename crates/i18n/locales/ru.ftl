@@ -3732,6 +3732,82 @@ library-shelf-last-read = Последнее чтение: { $date }
 library-shelf-show = Показать в библиотеке
 library-shelf-empty-title = Здесь пока нечего читать
 library-shelf-empty = Здесь показаны статьи, которые вы читаете, и страница, на которой вы остановились. Новые идут следом, для каждого проекта — свой ряд.
+library-import-zotero = Импортировать из Zotero…
+library-zotero-title = Импорт из Zotero
+library-zotero-about = Записи, файлы, заметки и аннотации из Zotero копируются в «{ $project }». В самом Zotero ничего не меняется.
+library-zotero-places = Запись из нескольких коллекций попадает в одну из них. Остальные становятся её метками.
+library-zotero-mine = Моя библиотека
+library-zotero-go = Импортировать
+library-zotero-pick = Выберите библиотеку для импорта.
+library-zotero-other-folder = Выбрать другую папку…
+library-zotero-folder = Выбрать папку Zotero…
+library-zotero-folder-title = Выберите папку данных Zotero
+library-zotero-looking = Поиск библиотеки Zotero…
+library-zotero-none = На этом компьютере не найдена библиотека Zotero. Если она в другом месте, выберите эту папку.
+library-zotero-not-here = В «{ $name }» нет библиотеки Zotero. Выберите папку, в которой лежит zotero.sqlite.
+library-zotero-busy = Zotero сейчас сохраняет данные. Повторите чуть позже или сначала закройте Zotero.
+library-zotero-old = Эта библиотека создана старой версией Zotero. Откройте её один раз в новой версии Zotero и повторите попытку.
+library-zotero-damaged = Файл библиотеки Zotero повреждён, прочитать его нельзя.
+library-zotero-unreadable = Не удалось прочитать библиотеку Zotero: { $why }
+library-zotero-progress = { $done } из { $total }
+library-zotero-importing = Импорт…
+library-zotero-stop = Остановить
+library-zotero-done = { $count ->
+    [one] Импортирована { $count } запись
+    [few] Импортированы { $count } записи
+   *[other] Импортировано { $count } записей
+}
+library-zotero-already = { $count ->
+    [one] { $count } запись уже была импортирована раньше
+    [few] { $count } записи уже были импортированы раньше
+   *[other] { $count } записей уже были импортированы раньше
+}
+library-zotero-duplicates = { $count ->
+    [one] { $count } запись уже была в библиотеке
+    [few] { $count } записи уже были в библиотеке
+   *[other] { $count } записей уже были в библиотеке
+}
+library-zotero-failed = { $count ->
+    [one] Не удалось импортировать { $count } запись
+    [few] Не удалось импортировать { $count } записи
+   *[other] Не удалось импортировать { $count } записей
+}
+library-zotero-stopped = Импорт остановлен до конца. Запустите его ещё раз, чтобы добавить остальное.
+library-zotero-missing = { $count ->
+    [one] { $count } файла не было на этом компьютере
+    [few] { $count } файлов не было на этом компьютере
+   *[other] { $count } файлов не было на этом компьютере
+}
+library-zotero-unread-files = { $count ->
+    [one] Не удалось прочитать { $count } файл
+    [few] Не удалось прочитать { $count } файла
+   *[other] Не удалось прочитать { $count } файлов
+}
+library-zotero-keys-changed = { $count ->
+    [one] Изменился { $count } ключ цитирования
+    [few] Изменились { $count } ключа цитирования
+   *[other] Изменилось { $count } ключей цитирования
+}
+library-zotero-marks-lost = { $count ->
+    [one] Не удалось разместить { $count } аннотацию
+    [few] Не удалось разместить { $count } аннотации
+   *[other] Не удалось разместить { $count } аннотаций
+}
+library-zotero-notes-failed = { $count ->
+    [one] Не удалось импортировать { $count } заметку
+    [few] Не удалось импортировать { $count } заметки
+   *[other] Не удалось импортировать { $count } заметок
+}
+library-zotero-key-now = { $old } теперь { $key }
+library-zotero-there = В библиотеке: { $key }
+library-zotero-file-missing = Файла «{ $name }» не было на этом компьютере
+library-zotero-file-unread = Не удалось прочитать «{ $name }»
+library-zotero-file-marks = { $count ->
+    [one] Не удалось разместить { $count } аннотацию в «{ $name }»
+    [few] Не удалось разместить { $count } аннотации в «{ $name }»
+   *[other] Не удалось разместить { $count } аннотаций в «{ $name }»
+}
+library-zotero-problems = Записи, на которые стоит взглянуть
 
 cert-command = Подписать сертификатом…
 cert-title = Подписать сертификатом

@@ -3863,6 +3863,72 @@ library-shelf-last-read = آخر قراءة { $date }
 library-shelf-show = إظهار في المكتبة
 library-shelf-empty-title = لا يوجد ما يُقرأ بعد
 library-shelf-empty = تظهر هنا الأوراق التي تقرؤها مع الصفحة التي توقفت عندها، وتليها الجديدة، ولكل مشروع صف.
+library-import-zotero = استيراد من Zotero…
+library-zotero-title = استيراد من Zotero
+library-zotero-about = تُنسخ العناصر والملفات والملاحظات والتعليقات التوضيحية الموجودة لديك في Zotero إلى «{ $project }». لا يتغيّر شيء في Zotero.
+library-zotero-places = العنصر الموجود في عدة مجموعات يوضع في واحدة منها، وتصبح المجموعات الأخرى وسومًا له.
+library-zotero-mine = مكتبتي
+library-zotero-go = استيراد
+library-zotero-pick = اختر مكتبة لاستيرادها.
+library-zotero-other-folder = اختيار مجلد آخر…
+library-zotero-folder = اختيار مجلد Zotero…
+library-zotero-folder-title = اختر مجلد بيانات Zotero
+library-zotero-looking = جارٍ البحث عن مكتبة Zotero…
+library-zotero-none = لم يُعثر على مكتبة Zotero على هذا الكمبيوتر. إن كانت في مكان آخر فاختر ذلك المجلد.
+library-zotero-not-here = لا توجد مكتبة Zotero في «{ $name }». اختر المجلد الذي يحتوي على zotero.sqlite.
+library-zotero-busy = يحفظ Zotero بياناته الآن. أعد المحاولة بعد لحظات، أو أغلق Zotero أولًا.
+library-zotero-old = هذه المكتبة من إصدار قديم من Zotero. افتحها مرة في إصدار حديث من Zotero ثم أعد المحاولة.
+library-zotero-damaged = ملف مكتبة Zotero تالف ولا يمكن قراءته.
+library-zotero-unreadable = تعذّرت قراءة مكتبة Zotero: { $why }
+library-zotero-progress = { $done } من { $total }
+library-zotero-importing = جارٍ الاستيراد…
+library-zotero-stop = إيقاف
+library-zotero-done = { $count ->
+    [one] استُورد عنصر واحد
+   *[other] استُوردت { $count } عناصر
+}
+library-zotero-already = { $count ->
+    [one] عنصر واحد استُورد من قبل
+   *[other] { $count } عناصر استُوردت من قبل
+}
+library-zotero-duplicates = { $count ->
+    [one] عنصر واحد كان في المكتبة من قبل
+   *[other] { $count } عناصر كانت في المكتبة من قبل
+}
+library-zotero-failed = { $count ->
+    [one] تعذّر استيراد عنصر واحد
+   *[other] تعذّر استيراد { $count } عناصر
+}
+library-zotero-stopped = توقف قبل النهاية. استورد مرة أخرى لإضافة ما تبقّى.
+library-zotero-missing = { $count ->
+    [one] ملف واحد غير موجود على هذا الكمبيوتر
+   *[other] { $count } ملفات غير موجودة على هذا الكمبيوتر
+}
+library-zotero-unread-files = { $count ->
+    [one] تعذّرت قراءة ملف واحد
+   *[other] تعذّرت قراءة { $count } ملفات
+}
+library-zotero-keys-changed = { $count ->
+    [one] تغيّر مفتاح استشهاد واحد
+   *[other] تغيّرت { $count } مفاتيح استشهاد
+}
+library-zotero-marks-lost = { $count ->
+    [one] تعذّر تحديد موضع تعليق توضيحي واحد
+   *[other] تعذّر تحديد مواضع { $count } تعليقات توضيحية
+}
+library-zotero-notes-failed = { $count ->
+    [one] تعذّر استيراد ملاحظة واحدة
+   *[other] تعذّر استيراد { $count } ملاحظات
+}
+library-zotero-key-now = أصبح { $old } الآن { $key }
+library-zotero-there = في المكتبة باسم { $key }
+library-zotero-file-missing = الملف «{ $name }» غير موجود على هذا الكمبيوتر
+library-zotero-file-unread = تعذّرت قراءة «{ $name }»
+library-zotero-file-marks = { $count ->
+    [one] تعذّر تحديد موضع تعليق توضيحي واحد في «{ $name }»
+   *[other] تعذّر تحديد مواضع { $count } تعليقات توضيحية في «{ $name }»
+}
+library-zotero-problems = عناصر تحتاج إلى نظرة
 
 cert-command = التوقيع بشهادة…
 cert-title = التوقيع بشهادة

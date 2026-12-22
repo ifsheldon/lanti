@@ -11,6 +11,6 @@ pub mod note;
 pub mod plan;
 pub mod source;
 
-pub use import::{Outcome, Progress, Report, Status, run};
+pub use import::{Outcome, Progress, ReadAt, Report, Status, run};
 pub use plan::{Options, Plan, Problem, plan};
 pub use source::{Data, Location, found, read};
