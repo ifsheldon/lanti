@@ -4,9 +4,9 @@
 
 ## 1. 更新器改用 GitHub
 
-做完了，规则在规格里。清单由 `.github/release/release-manifest.sh` 生成。公钥 `.github/release/signing.pub` 已经换成我们自己的，私钥在所有者手里。
+做完了，规则在规格里。清单由 `.github/release/release-manifest.sh` 生成：应用用的 `desktop.json`，命令行用的 `cli.json`。公钥 `.github/release/signing.pub` 已经换成我们自己的，私钥在所有者手里。
 
-在 macOS 上用临时密钥和本机的服务器演练过：从 alpha.1 更新到 alpha.2；别人的密钥签的更新不下载。没演练过的：点“重新启动以更新”，以及 Linux 和 Windows。
+在 macOS 上用临时密钥和本机的服务器演练过：从 alpha.1 更新到 alpha.2；别人的密钥签的更新不下载。`lanti update` 也演练过（2026-12-23）：能换成新版；文件被改过、签名不对、程序的标识不对、发布比自己旧、放在应用包里的，都不换。没演练过的：点“重新启动以更新”，以及 Linux 和 Windows。
 
 再演练时，用这两个环境变量启动应用：`READER_RELEASE_BASE_URL` 换掉仓库的网址（只收 https），`CURL_CA_BUNDLE` 指向本机服务器的证书。
 
@@ -14,7 +14,7 @@
 
 2026-12-22 在 GitHub 上跑通了：CI 全过；只构建的发布流程五个平台都成功，约 36 分钟。签名和草稿那一步要等下面的密钥，还没在 GitHub 上跑过。macOS 的机器有时要排队很久，15 分钟没等到就被取消：重新运行那一个任务，或者用下面“在自己的 Mac 上构建”的办法。
 
-**CI**（`.github/workflows/ci.yml`）：推到 `lanti` 和向它提 PR 时跑 guardrails、安装脚本的检查、三个系统上的 clippy，以及 Linux 上的测试。用 GitHub 给公开仓库的免费机器。
+**CI**（`.github/workflows/ci.yml`）：推到 `lanti` 和向它提 PR 时跑 guardrails、安装脚本的检查、三个系统上的 clippy，以及 Linux 和 Windows 上的测试。用 GitHub 给公开仓库的免费机器。
 
 **官网**（`.github/workflows/site.yml`）在发布新版本时只做构建和检查。官网另行手动发布，见[规格 13.3](../specs.md#133-官网)。
 
@@ -32,7 +32,7 @@
 
 - [x] 装 Tart：`brew install openai/tools/softnet openai/tools/tart`（两个都要写，Homebrew 只信任点名的），再给 Softnet 它要的权限（以 root 启动，才能过滤网络）。升级 Softnet 之后要重新给，脚本会说命令。
 - [ ] 下载镜像：约 70 GB，在磁盘上最多占 140 GB。命令由脚本给出。
-- [ ] 在 GitHub 的 Actions 设置里，把外部贡献者的 PR 改成全部要批准才跑（现在只有第一次贡献的要）。
+- [x] 在 GitHub 的 Actions 设置里，外部贡献者的 PR 全部要批准才跑（所有者 2026-12-23 改的）。
 - [ ] 不加 `--draft` 跑一次，看构建和校验能不能在虚拟机里通过。
 - [ ] 镜像里是 Xcode 26.5，GitHub 上是 26.6：对比两边构建的应用，窗口和图标看起来一样。
 
@@ -55,7 +55,10 @@
 ## 4. 发布之前
 
 - [ ] 有了安装包以后，改官网文档里还写着“正在准备”的地方：开始使用、常见问题，扩展上架后还有从浏览器保存。中英文都改，再运行 `scripts/site-docs.py`。
-- [ ] 用真正的发布演练更新：发布 alpha.1，再发布 alpha.2，macOS 和 Linux 各更新一遍。Windows 只能确认构建通过。
+- [ ] 用真正的发布演练更新：发布 alpha.1，再发布 alpha.2，macOS 和 Linux 的应用、单独装的命令行各更新一遍。Windows 只能确认构建通过。
 - [ ] 下载页换成核对过的链接后，手动发布官网。
 - [ ] 所有者把 `site/pics/share-en.png` 传到 GitHub 仓库设置的 Social preview。
+- [ ] 问 Zotero 是否允许我们用它的识别服务。
+- [ ] Windows 应用带着微软的 `dxcompiler.dll`，把它的许可证文本放进安装包。
+- [ ] 用 `install.sh` 装的 Linux 版，自己更新时只换程序，不换旁边的许可证文本。
 - [ ] README、下载页和更新说明里写明 Windows 没有测试过，macOS 第一次打开要手动放行。

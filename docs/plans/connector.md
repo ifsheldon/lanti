@@ -28,9 +28,10 @@
 - `zotero-schema` 太旧是上游的一个 bug。扩展用它把 CSL JSON 转成条目，Zenodo 这类 InvenioRDM 网站和少数 DOI 注册机构走这条路。存 arXiv 不走。
   - 2026-12-22 用固定的代码试过：预印本、数据集、软件和标准都变成 `document`，版本号、标准号、预印本的 DOI、PMID 和会议名直接丢掉。在 Safari 里用扩展 5.0.216 也证实了：存 `ultraviolet.library.nyu.edu/records/p4gvb-msg85`，类型是数据集，版本号 `v1.0` 没了。
   - 上游知道要换，没有写明后果：[#390](https://github.com/zotero/zotero-connectors/issues/390)（2022 年）、[#427](https://github.com/zotero/zotero-connectors/issues/427)（2023 年），都还开着。
-  - 修法：把 `zotero-schema` 和 `utilities` **一起**换成新的，试过上面几类都对。只换前者会报错，因为 `utilities` 里的字段清单也旧。
+  - 上游 2026-12-22 修了，已经进了扩展的测试版。等下一个正式版出来，把固定的位置挪过去，再按上面几类试一遍。
+  - 我们试过的修法：把 `zotero-schema` 和 `utilities` **一起**换成新的，试过上面几类都对。只换前者会报错，因为 `utilities` 里的字段清单也旧。
 - Zenodo 的记录现在都存成期刊论文。Zenodo 把页面上的类型标签从 `<span>` 换成了 `<a>`，`InvenioRDM.js` 的 `detectWeb()` 只找 `span[aria-label="Resource type"]`，找不到就当成期刊论文（2026-12-22 查了 7 条记录，都是这样）。修法：选择器里去掉 `span`。
-- 这两个 bug 只记在这里，我们不打补丁，等上游修（所有者 2026-12-22：都不是常遇到的）。已由所有者反映到 Zotero 论坛。
+- 这两个 bug 只记在这里，我们不打补丁，等上游修（所有者 2026-12-22：都不是常遇到的）。已由所有者反映到 Zotero 论坛：[类型表](https://forums.zotero.org/discussion/135297)有了答复并修好，[Zenodo](https://forums.zotero.org/discussion/135296) 还没有回复。
 
 平时克隆本仓库不会取这些（设了 `update = none`），构建应用也用不到。要用时：
 
