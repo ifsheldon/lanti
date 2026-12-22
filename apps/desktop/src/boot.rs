@@ -49,6 +49,9 @@ pub struct Boot {
     pub view: Option<crate::session::LastView>,
     /// The session's other windows.
     pub others: Vec<Session>,
+    /// Reference files the launch was given, and the session's with the one that showed.
+    pub reference: Vec<PathBuf>,
+    pub kept_reference: (Vec<PathBuf>, Option<usize>),
 }
 
 static BOOT: OnceLock<Boot> = OnceLock::new();
@@ -176,6 +179,9 @@ pub fn start(session_on: bool) {
     } else {
         None
     };
+    // Reference files have tabs of their own (library/reffile).
+    let (reference, args): (Vec<PathBuf>, Vec<PathBuf>) = args.into_iter().partition(|a| crate::library::reffile::is(a));
+    let kept_reference = sess.as_ref().map(|s| (s.reference_files.clone(), s.reference_file)).unwrap_or_default();
     let window = sess.as_ref().and_then(|s| s.window).filter(crate::session::SavedWindow::valid);
     if let Some(w) = window {
         let _ = WINDOW_SIZE.set(w.size_points());
@@ -198,7 +204,7 @@ pub fn start(session_on: bool) {
     let settings_page = sess.as_ref().map(|s| s.settings_page.clone()).unwrap_or_default();
     let others = sess.as_ref().map(|s| s.others.clone()).unwrap_or_default();
     let (recent, recent_meta, folds, reading, tab_layout, tab_groups) = sess.map(|s| (s.recent, s.recent_meta, s.folds, s.reading, s.tab_layout, s.tab_groups)).unwrap_or_default();
-    let _ = BOOT.set(Boot { tab_layout, tab_groups, renderer, tx, rx: Mutex::new(Some(rx)), tabs: Mutex::new(tabs), active, sidebar, sidebar_panel, recent, recent_meta, folds, reading, split, sync_two, settings_page, window, view, others });
+    let _ = BOOT.set(Boot { tab_layout, tab_groups, renderer, tx, rx: Mutex::new(Some(rx)), tabs: Mutex::new(tabs), active, sidebar, sidebar_panel, recent, recent_meta, folds, reading, split, sync_two, settings_page, window, view, others, reference, kept_reference });
 }
 
 /// The tabs a launch shows, in order, and the one in front: the session's (none when they don't

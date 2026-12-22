@@ -135,7 +135,7 @@ thread_local! {
 
 fn name_of(s: &App) -> String {
     if crate::library::home(s) {
-        return crate::library::shown_project(s).unwrap_or_else(|| crate::library::tab_name(s).to_string());
+        return crate::library::reffile::tab_name(s).or_else(|| crate::library::shown_project(s)).unwrap_or_else(|| crate::library::tab_name(s));
     }
     s.tab().map(|t| t.name().to_string()).unwrap_or_default()
 }
@@ -450,7 +450,7 @@ pub fn open_files(s: &mut App, files: Vec<PathBuf>, raise: bool) {
 /// The window that has the file at `path` open, the last used first.
 fn with_file(s: &App, path: &Path) -> Option<Id> {
     let has = s.shared.docs.windows_at(path);
-    s.shared.windows.all().into_iter().find(|w| has.contains(w))
+    s.shared.windows.all().into_iter().find(|w| has.contains(w)).or_else(|| crate::library::reffile::window_with(s, path))
 }
 
 // ---- The session ----
@@ -461,6 +461,7 @@ pub fn session(s: &App) -> Session {
     let x = &s.shared.exchange;
     let mut mine = s.session();
     mine.project.clone_from(&s.library.current);
+    (mine.reference_files, mine.reference_file) = crate::library::reffile::saved(s);
     let mut parts = x.parts.borrow_mut();
     if !x.gone.borrow().contains(&s.id) {
         match parts.iter_mut().find(|(w, _)| *w == s.id) {

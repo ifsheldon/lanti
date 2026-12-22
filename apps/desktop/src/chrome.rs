@@ -325,7 +325,7 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
     let (lead, trail) = crate::rail::ends(s, k, menu);
     let bar = trail.into_iter().fold(bar.leading(lead), WindowTitlebar::trailing);
     let bar = if s.tab_layout.vertical || s.tab_layout.bottom {
-        bar.center(text(s.tab().map_or_else(|| crate::library::tab_name(s).to_string(), |tab| tab.name().to_string())).font(k.ty.ui_medium).color(c.text_base).truncate_middle())
+        bar.center(text(s.tab().map_or_else(|| crate::library::tab_name(s), |tab| tab.name().to_string())).font(k.ty.ui_medium).color(c.text_base).truncate_middle())
     } else {
         bar.tabs(strip(s, k, strip_w, false, false))
     };
@@ -352,7 +352,7 @@ fn distinct_title<'a>(title: &'a str, tabs: &[Tab], vertical: bool, width: f32) 
 pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, compact: bool) -> El {
     let c = &k.c;
     let ids: Vec<String> = s.tabs.iter().map(|t| t.id.to_string()).collect();
-    let active = crate::library::tab_shown(s).map(str::to_string).or_else(|| s.tabs.get(s.active).map(|t| t.id.to_string()));
+    let active = crate::library::tab_shown(s).or_else(|| s.tabs.get(s.active).map(|t| t.id.to_string()));
     // A split's other pane: its tab drawn as hovered, next to the focused one (one group).
     let paired = crate::split::other(s).map(|(i, _)| s.tabs[i].id).filter(|id| Some(*id) != s.tab().map(|t| t.id));
     let hover = c.hover;
@@ -423,7 +423,7 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
         })
         .on_group_reorder(|s: &mut App, r, _| {
             // Past the library's tabs, the strip's first.
-            if let Ok(id) = r.id.parse() { crate::groups::move_group(s, id, r.to.saturating_sub(crate::library::PINNED)); }
+            if let Ok(id) = r.id.parse() { crate::groups::move_group(s, id, r.to.saturating_sub(crate::library::before_documents(s))); }
         })
         .tabs(crate::library::tab_items(s, k, vertical, compact).into_iter().chain(items))
         .active(active.as_deref())
@@ -458,14 +458,11 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
         .on_close(|s: &mut App, id, _| {
             if let Ok(id) = id.parse() {
                 s.close_tab_id(id);
+            } else {
+                crate::library::reffile::close_tab(s, id);
             }
         })
-        // The library's tabs are the first, pinned, and move never.
-        .on_reorder(|s: &mut App, r, _| {
-            if let (Some(from), Some(to)) = (r.from.checked_sub(crate::library::PINNED), r.to.checked_sub(crate::library::PINNED)) {
-                s.move_tab(from, to)
-            }
-        });
+        .on_reorder(|s: &mut App, r, _| crate::library::move_tab(s, r.from, r.to));
     let strip = if vertical { strip.row_height(crate::rail::row_height()) } else { strip };
     strip.build(k)
 }

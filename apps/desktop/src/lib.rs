@@ -217,7 +217,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                 if !images.is_empty() && (s.tabs.is_empty() || s.start_active()) {
                     edit::image_pages::new_document(s, &images);
                 }
-                let pdfs: Vec<std::path::PathBuf> = other.iter().filter(|f| files::is_pdf_file(f)).cloned().collect();
+                let pdfs: Vec<std::path::PathBuf> = other.iter().filter(|f| files::is_pdf_file(f) || library::reffile::named(f)).cloned().collect();
                 if !pdfs.is_empty() {
                     for f in pdfs {
                         s.open_path(f);

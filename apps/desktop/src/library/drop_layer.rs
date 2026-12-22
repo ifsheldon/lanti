@@ -42,6 +42,8 @@ pub struct Drag {
     pub pdfs: bool,
     /// Every file is named as XFDF: annotations for the item they're dropped on.
     pub xfdf: bool,
+    /// Every file can be opened without adding it: a PDF, or a reference file.
+    pub opens: bool,
     /// How many files: one PDF on an item without an attachment becomes its attachment.
     pub count: usize,
     /// Over which columns the drag is, by [`Zone`]: the open zone lies over the table's column.
@@ -73,7 +75,8 @@ pub fn begin(s: &mut App, tx: &Tx) {
         return;
     }
     let pdfs = paths.iter().all(|p| crate::files::has_pdf_extension(&p.to_string_lossy()));
-    s.library.drag = Some(Drag { pdfs, xfdf: super::exchange::all_xfdf(paths), count: paths.len(), over: [false; 3] });
+    let opens = paths.iter().all(|p| crate::files::has_pdf_extension(&p.to_string_lossy()) || super::reffile::named(p));
+    s.library.drag = Some(Drag { pdfs, opens, xfdf: super::exchange::all_xfdf(paths), count: paths.len(), over: [false; 3] });
     s.library.drop_named = None;
 }
 
@@ -166,23 +169,23 @@ pub fn frame_layer(s: &App, k: &Kit, dark: bool, left: f32) -> Vec<El> {
     let Some(d) = drag(s) else { return Vec::new() };
     let tk = tokens::tokens(dark);
     let detail = s.library.panes.detail;
-    let right = if d.pdfs { detail } else { 0.0 };
+    let right = if d.opens { detail } else { 0.0 };
     let words = table_words(s);
     let on = active(s, Zone::Table);
     let table = col().key("library-drop-table").pin(Some(left), Some(0.0), Some(right), Some(0.0));
     // Where the table meets the open zone, its columns are cut mid-glyph (the table clips what
     // overflows its width), and a raised attach row runs to that edge: fade both into the zone.
-    let table = if d.pdfs { table.child(edge_fade(dark)) } else { table };
+    let table = if d.opens { table.child(edge_fade(dark)) } else { table };
     let table = veil(table, on, dark, k).child(table_label(&words, on, dark, tk));
     let mut out = vec![table];
-    if d.pdfs {
+    if d.opens {
         let open = col()
             .key("library-drop-open")
             .pin(None, Some(0.0), Some(0.0), Some(0.0))
             .w(detail)
             .on_drop_files(|s: &mut App, files: &[PathBuf], _tx: &mut Tx| open_files(s, files))
-            // Only PDFs: a drag carrying anything else never shows this zone.
-            .accepts_drag(|s: &App, _: &[PathBuf]| drag(s).is_some_and(|d| d.pdfs))
+            // Only PDFs and reference files: a drag carrying anything else never shows this zone.
+            .accepts_drag(|s: &App, _: &[PathBuf]| drag(s).is_some_and(|d| d.opens))
             .raise();
         // Opaque: the details under it aren't what the zone is about, and their words would run
         // into its own.
@@ -292,8 +295,8 @@ fn open_files(s: &mut App, files: &[PathBuf]) {
     s.library.drop_at = None;
     s.library.drag = None;
     // As `files::is_pdf_file`, which the browser build doesn't have.
-    let is_pdf = |f: &Path| crate::files::has_pdf_extension(&f.to_string_lossy()) || matches!(crate::files::probe(f), crate::files::Probe::Pdf);
-    for f in files.iter().filter(|f| is_pdf(f)) {
+    let opens = |f: &Path| crate::files::has_pdf_extension(&f.to_string_lossy()) || matches!(crate::files::probe(f), crate::files::Probe::Pdf) || super::reffile::named(f);
+    for f in files.iter().filter(|f| opens(f)) {
         s.open_path(f.clone());
     }
 }

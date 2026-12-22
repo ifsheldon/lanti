@@ -21,7 +21,7 @@ use std::borrow::Cow;
 
 /// The frame's corners, as the reader's (`chrome::FRAME_RADIUS`).
 const FRAME_RADIUS: f32 = 10.0;
-const ROW_H: f32 = 32.0;
+pub(super) const ROW_H: f32 = 32.0;
 /// The table's header row.
 pub(super) const HEADER_H: f32 = 28.0;
 /// The cells' inset either side.
@@ -38,7 +38,7 @@ const COLLAPSE: f32 = 64.0;
 /// Below this the last of the columns shown at first would be cut off: title 200, authors 80 and
 /// venue 64 at their narrowest, year 64 and added 100, tags 48, and a few points over. With more
 /// columns the table scrolls sideways.
-const TABLE_MIN: f32 = 560.0;
+pub(super) const TABLE_MIN: f32 = 560.0;
 
 /// The width a body `width` wide leaves the table beside the panes shown.
 fn table_width(s: &App, width: f32, side: bool, detail: bool) -> f32 {
@@ -67,6 +67,9 @@ pub fn panes_shown(s: &App, width: f32) -> (bool, bool) {
 }
 
 pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
+    if super::reffile::shown(s) {
+        return super::reffile::body(s, k, dark, width);
+    }
     if super::shelf::shown(s) {
         return super::shelf::body(s, k, dark, width);
     }
@@ -101,7 +104,7 @@ pub fn sidebar_shown(s: &App, width: f32) -> bool {
 
 /// A pane's resizing edge: the pointer drags it 1:1 (interaction.md), within visual.md 7's range,
 /// and past its narrowest puts the pane away. `detail`: the details pane's (its leading edge).
-fn handle(key: &'static str, detail: bool) -> El {
+pub(super) fn handle(key: &'static str, detail: bool) -> El {
     let pin = if detail { el().pin(Some(0.0), Some(0.0), None, Some(0.0)) } else { el().pin(None, Some(0.0), Some(0.0), Some(0.0)) };
     pin.key(key).w(HANDLE_W).cursor(rune::Cursor::ResizeEw).on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
         let p = &mut s.library.panes;
@@ -204,7 +207,7 @@ fn pending_rows(s: &App) -> &[ingest::Row] {
 }
 
 /// An icon button in the bar: a pane's toggle.
-fn pane_toggle(key: &'static str, icon: &'static rune::Icon, help: &str, f: fn(&mut App, &mut Tx), k: &Kit) -> El {
+pub(super) fn pane_toggle(key: &'static str, icon: &'static rune::Icon, help: &str, f: fn(&mut App, &mut Tx), k: &Kit) -> El {
     IconButton::new(icon).variant(IconButtonVariant::GhostMuted).help(help.to_string()).on_press(f).build(k).key(key)
 }
 
@@ -346,7 +349,7 @@ fn recent_menu(s: &mut App) {
 
 /// A pane shown or put away from the bar: the change lands at once (interaction.md: a change that
 /// resizes the content isn't animated).
-fn set_pane(s: &mut App, detail: bool, open: bool) {
+pub(super) fn set_pane(s: &mut App, detail: bool, open: bool) {
     let p = &mut s.library.panes;
     if detail { p.detail_open = open } else { p.side_open = open }
     super::save_prefs(s);
@@ -665,7 +668,7 @@ pub(super) fn row_id(s: &App, i: usize) -> Cow<'_, str> {
 }
 
 /// An empty view: what goes here, in a headline and a sentence, and the one action, if any.
-fn empty(title: &str, words: &str, action: Option<El>, k: &Kit) -> El {
+pub(super) fn empty(title: &str, words: &str, action: Option<El>, k: &Kit) -> El {
     let c = &k.c;
     col()
         .key("library-empty")
@@ -812,6 +815,9 @@ fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
 /// version's (spec 7.2) first, then what wasn't recognised.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     super::exchange::dialogs(s, k, layer);
+    if super::reffile::dialogs(s, k, layer) {
+        return;
+    }
     if s.library.ingest.leaving.is_some() {
         return quitting(s, k, layer);
     }

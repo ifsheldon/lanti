@@ -65,7 +65,7 @@ pub fn name(kind: &str) -> Cow<'_, str> {
     })
 }
 
-fn kinds(now: Option<&str>) -> Rows {
+pub(super) fn kinds(now: Option<&str>) -> Rows {
     kind::OFFERED.iter().fold(Rows::new(), |rows, k| {
         let item = MenuItem::new(*k, name(k));
         rows.item(match now {

@@ -226,7 +226,7 @@ fn shelf(s: &App, k: &Kit, w: f32, dark: bool) -> Option<El> {
 fn card(s: &App, k: &Kit, i: usize, path: &Path, size: [f32; 2], dark: bool) -> El {
     let c = &k.c;
     // The name without its .pdf, as the page itself says what it is.
-    let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = if crate::library::reffile::named(path) { path.file_name() } else { path.file_stem() }.map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let folder = path.parent().and_then(|d| d.file_name()).map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
     let pages = s.recents.meta.get(path).and_then(|m| m.pages);
     let detail = match pages {

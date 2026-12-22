@@ -19,7 +19,7 @@ use std::path::PathBuf;
 pub const KEY_FIELD: &str = "library-key-field";
 pub const TAG_FIELD: &str = "library-tag-field";
 /// The labels' column: wide enough for the longest label in most languages, which wrap past it.
-const LABEL_W: f32 = 88.0;
+pub(super) const LABEL_W: f32 = 88.0;
 
 /// The selected item's files under `assets/`, listed once per selection and per change to the
 /// items (the watcher's re-read of its folder bumps the revision), not on every build of the
@@ -464,7 +464,7 @@ fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: ru
 /// with the outline: the two together read as a greyed-out field. The pencil's room is kept at
 /// rest too, so a long DOI or title never reflows when it shows (an overlay would cover the
 /// value's last characters instead). All of it lands at once (interaction.md: hover).
-fn editable_look(cell: El, font: rune::TextStyle, dark: bool) -> El {
+pub(super) fn editable_look(cell: El, font: rune::TextStyle, dark: bool) -> El {
     let tk = tokens::tokens(dark);
     let lh = if font.line_height > 0.0 { font.line_height } else { font.size * 1.25 };
     // On the first line, centred on it, however many lines the value wraps to.

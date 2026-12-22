@@ -392,7 +392,7 @@ pub struct App {
 }
 
 /// How many recent files the empty window lists.
-const RECENT: usize = 5;
+pub const RECENT: usize = 5;
 
 pub fn process_ms() -> f64 {
     crate::launch::age_ms()
@@ -670,6 +670,10 @@ fn restore(app: &mut App, boot: Option<&'static crate::boot::Boot>) {
                 crate::split::restore(app, sp, [a, b]);
             }
         }
+        crate::library::reffile::restore(app, &b.kept_reference.0, b.kept_reference.1);
+        for p in &b.reference {
+            app.open_path(p.clone());
+        }
         if app.tabs.is_empty() {
             crate::launch::release();
         }
@@ -744,6 +748,7 @@ pub fn restore_session(app: &mut App, sess: &Session) {
             app.deferred.push((id, path));
         }
     }
+    crate::library::reffile::restore(app, &sess.reference_files, sess.reference_file);
 }
 
 /// The focused view settling: pages moving to a new layout go to rest a frame after the view
@@ -1166,6 +1171,9 @@ impl App {
     /// files, Open…, a drop) the file takes that tab, in its place and group; one already open
     /// comes forward and the Start tab goes.
     pub fn open_path(&mut self, path: PathBuf) {
+        if crate::library::reffile::open(self, &path) {
+            return;
+        }
         crate::library::leave(self);
         let path = std::fs::canonicalize(&path).unwrap_or(path);
         let start = self.tab().filter(|t| t.start && !crate::split::choosing(self)).map(|t| t.id);
@@ -1747,6 +1755,8 @@ impl App {
             window: self.window.filter(session::SavedWindow::valid),
             view: self.current_last_view(),
             project: None,
+            reference_files: Vec::new(),
+            reference_file: None,
             others: Vec::new(),
         }
     }

@@ -162,7 +162,7 @@ impl Queue {
     }
 
     /// Window `me` has inputs for `root` waiting or under way.
-    fn has(&self, root: &Path, me: Id) -> bool {
+    pub(super) fn has(&self, root: &Path, me: Id) -> bool {
         self.rows.iter().any(|r| r.window == me && r.root == root)
     }
 
@@ -353,6 +353,12 @@ fn picked_collection(s: &App) -> String {
         Pick::Collection(c) => c.clone(),
         _ => String::new(),
     }
+}
+
+/// Records of a reference file that is open (`reffile`), into the collection picked.
+pub(super) fn add_from_file(s: &mut App, reqs: Vec<Request>) {
+    let opts = AddOptions { collection: picked_collection(s), ..AddOptions::default() };
+    enqueue(s, reqs, opts);
 }
 
 /// An empty item of `kind`, into the collection picked.
@@ -778,8 +784,9 @@ pub(super) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
         s.library.failed = Some(Failed { title: t::library_couldnt_relocate(&a.key), details: Some(why.clone()), shown: false });
     }
     // Another project's (dropped on it from here, or switched away from): said together once its
-    // last one is in, in a notice with Show, failures in the error pill.
-    if current.as_ref() != Some(&job.root) {
+    // last one is in, in a notice with Show, failures in the error pill. So are those added from a
+    // reference file, whose tab shows and not the project.
+    if current.as_ref() != Some(&job.root) || super::reffile::shown(s) {
         let a = away(&mut s.library.ingest, &job.root);
         match result {
             Ok(added) => {
@@ -896,7 +903,14 @@ fn report_away(s: &mut App, root: &Path) {
         words.push(t::library_added_to(a.added.len() as u64, &name));
     }
     words.extend(a.maybe.iter().map(|(key, other)| t::library_may_be_same(key, other)));
-    words.extend(a.there.iter().map(|(key, _)| t::library_already_in(&name, key)));
+    if !a.there.is_empty() {
+        // Half of a long file may be there: a few by their keys, and how many more.
+        let mut keys: Vec<String> = a.there.iter().take(3).map(|(key, _)| key.clone()).collect();
+        if let Some(more) = a.there.len().checked_sub(3).filter(|n| *n > 0) {
+            keys.push(t::library_more_tags(more as u64));
+        }
+        words.push(t::library_already_in(&name, keys.join(", ")));
+    }
     words.extend(a.versions.iter().map(|(key, _)| t::library_other_version_in(key, &name)));
     if words.is_empty() {
         return;

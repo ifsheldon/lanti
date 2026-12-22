@@ -142,6 +142,11 @@ pub struct Session {
     /// The project the window's library shows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<PathBuf>,
+    /// The reference files open in the window (library/reffile), and which of them showed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reference_files: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_file: Option<usize>,
     /// The other windows, each with its own part of this alone (windows/open.rs). Beside the
     /// first one's rather than around it, so a build from before them still reads the session.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

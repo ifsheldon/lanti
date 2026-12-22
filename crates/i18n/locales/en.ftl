@@ -6167,3 +6167,96 @@ synctex-choose-editor = Choose editor
 synctex-confirm-title = Open { $name } in your TeX editor?
 synctex-confirm-body = { $name } is outside this document’s folder.
 synctex-confirm-open = Open in editor
+
+# The Open dialog's filter, and Settings: files that hold references (.bib, .ris and the like).
+library-reference-files = Reference files
+# Reference file tab (a .bib or .ris opened as a file): the search field's placeholder and label.
+library-file-search = Search this file
+# Reference file tab: button, its menu lists formats (BibTeX, RIS, CSL JSON, EndNote XML); the file is written as a new one in the format picked.
+library-file-convert = Convert to
+# Reference file tab: tooltip of the ⋯ button, whose menu acts on the whole file.
+library-file-more = More actions
+# Reference file tab: menu item and command: gives entries citation keys by the app's convention, after showing them.
+library-file-rekey = Rename citation keys…
+# Reference file tab: menu item and command: shows entries of the same paper side by side.
+library-file-duplicates = Find duplicates…
+# File menu: saves the open .bib or .ris, beside the PDF's Save.
+library-file-save = Save reference file
+# File menu: the same as a new file.
+library-file-save-as = Save reference file as…
+# Reference file tab: menu item and command: takes the entries selected out of the file.
+library-file-delete = Delete entries
+# Title when a reference file can't be opened. $name is its file name.
+library-file-couldnt-open = Couldn’t open “{ $name }”
+# Error title when a reference file can't be written. $name is its file name.
+library-file-couldnt-save = Couldn’t save “{ $name }”
+# Notice after a reference file was written in another format. $name is the new file's name.
+library-file-saved = Saved “{ $name }”.
+# Under the citation key's field in a reference file, when another entry has that key.
+library-file-key-taken = Another entry in this file has this key.
+# Notice when Rename citation keys… has nothing to change.
+library-file-keys-fine = The citation keys already follow the convention.
+# Notice when Find duplicates… finds none, or no more.
+library-file-no-duplicates = No more duplicates in this file.
+# Reference file tab: title when the file has no entries.
+library-file-empty = No entries
+# Under that title.
+library-file-empty-about = This file has no references in it.
+# Over a reference file's table: how many of its records can't be read; a line for each follows.
+library-file-unread = Records that couldn’t be read: { $count }
+# In that list: the line of the file a record is on.
+library-file-line = Line { $line }
+# In that list, for a file whose records aren't told by lines: which record.
+library-file-record = Record { $record }
+# Over the table of a file that isn't BibTeX, once it was changed. $format is its format (RIS).
+library-file-becomes = { $format } files aren’t changed in place. Your changes will be saved as a new .bib file.
+# Reference file tab: a small check beside an entry's title: the open project has this paper.
+library-file-here = Already in the library
+# Button and menu item beside it: goes to that item in the library.
+library-file-show-there = Show in library
+# Reference file tab: button under an entry's fields, and the name of its menu.
+library-file-add-field = Add field
+# In that menu: a field whose name is typed.
+library-file-other-field = Other…
+# The field that name is typed in: its placeholder and label.
+library-file-field-name = Field name
+# Under it, when what was typed can't be a BibTeX field's name.
+library-file-field-name-wrong = A field name uses letters, digits, _ and -, and starts with a letter.
+# Right-click on a field's label: takes the field out of the entry. $field is its name (Pages).
+library-file-remove-field = Remove “{ $field }”
+# Title before writing a file in a format that can't hold all there is. $format is the format (RIS).
+library-file-lost-title = { $format } can’t hold everything in this file
+# Under that title; the kinds of information follow, each with how many entries have it.
+library-file-lost-about = The new file won’t have the information below. The original file stays as it is.
+# One of those kinds: comments between the entries.
+library-file-lost-comments = Comments
+# One of those kinds: people whose role the format hasn't got (a translator).
+library-file-lost-people = People
+# Under a value in that list: what is left of it. $value is what is written.
+library-file-lost-became = Saved as: { $value }
+# Title of the list of old and new citation keys.
+library-file-rekey-title = Rename citation keys
+# Under that title.
+library-file-rekey-about = Click a new key to change it. Entries that refer to each other follow along.
+# Under that list: LaTeX or Word documents that cite these keys aren't changed.
+library-file-rekey-papers = Papers that cite the old keys aren’t changed.
+# The list's button.
+library-file-rekey-go = Rename
+# Title of the question before deleting entries that others refer to (BibTeX's crossref).
+library-file-named-title = Other entries refer to these
+# Under it. $keys: the citation keys of the entries that refer to them.
+library-file-named-about = { $keys } will point to entries that no longer exist.
+# That question's button.
+library-file-delete-anyway = Delete anyway
+# Title over entries of the same paper, side by side.
+library-file-twins-title = Duplicate entries
+# Under it, when they have the same DOI, arXiv id or ISBN.
+library-file-twins-about = These have the same DOI, arXiv ID or ISBN. Choose the one to keep.
+# Under it, when only the title, first author and year are the same.
+library-file-twins-maybe = These have the same title, first author and year. They may be the same paper.
+# Beside its buttons: how many more groups follow this one.
+library-file-twins-left = Still to review: { $count }
+# Button over each of the entries: this one stays, the others are deleted.
+library-file-keep = Keep this one
+# Button: none is deleted; on to the next.
+library-file-keep-all = Keep all

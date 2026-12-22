@@ -101,6 +101,7 @@ mod notice;
 mod platform;
 mod prefs;
 mod projects;
+pub mod reffile;
 pub mod remember;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod resident;
@@ -152,6 +153,7 @@ pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: boo
     if ON_DISK {
         tabs.push(tab_item(shelf::TAB, reader_i18n::t::library_shelf_tab(), &shelf::ICON, shelf::shown(s), k, vertical, compact));
     }
+    tabs.extend(reffile::tab_items(s, k, vertical, compact));
     tabs
 }
 
@@ -161,17 +163,33 @@ pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: boo
 /// no shelf, as nothing remembers what was read.
 pub const ON_DISK: bool = !cfg!(target_arch = "wasm32");
 
-/// How many tabs those are: the documents' come after them in the strip.
-pub const PINNED: usize = if ON_DISK { 2 } else { 1 };
+/// How many tabs those are.
+const PINNED: usize = if ON_DISK { 2 } else { 1 };
+
+/// How many tabs come before the documents' in the strip: the pinned ones and the reference
+/// files' (`reffile`).
+pub fn before_documents(s: &App) -> usize {
+    PINNED + reffile::count(s)
+}
+
+/// A tab dragged from `from` to `to`, places in the strip: each kind moves among its own.
+pub fn move_tab(s: &mut App, from: usize, to: usize) {
+    let ours = before_documents(s);
+    match from {
+        _ if from >= ours => s.move_tab(from - ours, to.max(ours) - ours),
+        _ if from >= PINNED => reffile::move_tab(s, from - PINNED, to.clamp(PINNED, ours - 1) - PINNED),
+        _ => {}
+    }
+}
 
 /// The id of the one showing, when no document is.
-pub fn tab_shown(s: &App) -> Option<&'static str> {
-    home(s).then_some(if s.library.shelf.on { shelf::TAB } else { TAB })
+pub fn tab_shown(s: &App) -> Option<String> {
+    home(s).then(|| reffile::tab_shown(s).unwrap_or_else(|| if s.library.shelf.on { shelf::TAB } else { TAB }.to_string()))
 }
 
 /// The name of the one showing, or that would with no document open.
-pub fn tab_name(s: &App) -> &'static str {
-    if s.library.shelf.on { reader_i18n::t::library_shelf_tab() } else { reader_i18n::t::library_tab() }
+pub fn tab_name(s: &App) -> String {
+    reffile::tab_name(s).unwrap_or_else(|| if s.library.shelf.on { reader_i18n::t::library_shelf_tab() } else { reader_i18n::t::library_tab() }.to_string())
 }
 
 /// The name of the project it shows.
@@ -185,7 +203,7 @@ pub fn select_tab(s: &mut App, id: &str) -> bool {
     match id {
         TAB => show(s),
         shelf::TAB => shelf::show(s),
-        _ => return false,
+        _ => return reffile::select_tab(s, id),
     }
     crate::settings::close(s);
     true
@@ -291,6 +309,7 @@ pub struct State {
     pub sort: (Column, bool),
     /// The reading shelf, the tab beside this one.
     pub shelf: shelf::State,
+    pub files: reffile::State,
     /// Which fields the details pane shows.
     pub fields: detail_fields::Fields,
     /// The ranges the date columns are filtered by, in the strip over the table.
@@ -424,6 +443,7 @@ impl State {
             sort,
             fields: p.fields,
             shelf: shelf::State::default(),
+            files: reffile::State::default(),
             ranges: Vec::new(),
             folded: HashSet::new(),
             field: None,
@@ -618,11 +638,12 @@ pub fn paste(s: &mut App, content: &rune::ClipboardContent, tx: &mut Tx) {
 
 /// Whether the library is the tab showing.
 pub fn shown(s: &App) -> bool {
-    home(s) && !s.library.shelf.on
+    home(s) && !s.library.shelf.on && s.library.files.on.is_none()
 }
 
 /// To the library tab.
 pub fn show(s: &mut App) {
+    reffile::put_away(s);
     s.library.shelf.on = false;
     if !s.library.shown {
         s.library.shown = true;
@@ -637,6 +658,7 @@ pub fn leave(s: &mut App) -> bool {
     if !s.library.shown {
         return false;
     }
+    reffile::put_away(s);
     s.library.shown = false;
     // What was typed in a field or the tag box is written, as leaving it for another row does;
     // a write that fails keeps the editor and its words for when the library shows again.
@@ -650,37 +672,33 @@ pub fn leave(s: &mut App) -> bool {
     true
 }
 
-/// Ctrl+Tab and Ctrl+Shift+Tab through the library and the shelf too, the first two tabs. True
-/// when it moved.
+/// Ctrl+Tab and Ctrl+Shift+Tab through the library and the shelf too, and the reference files, the tabs
+/// before the documents'. True when it moved.
 pub fn step_tab(s: &mut App, forward: bool) -> bool {
-    let n = s.tabs.len();
-    if n == 0 {
-        return false;
-    }
-    if s.library.shown {
-        if ON_DISK && forward != s.library.shelf.on {
-            s.library.shelf.on = forward;
-            s.library.shelf.stale = true;
-            return true;
-        }
-        let to = if forward { 0 } else { n - 1 };
-        if to == s.active {
+    let ours = before_documents(s);
+    let all = ours + s.tabs.len();
+    let at = match reffile::shown_at(s) {
+        Some(i) => PINNED + i,
+        None if home(s) => usize::from(s.library.shelf.on),
+        None => ours + s.active,
+    };
+    let to = if forward { (at + 1) % all } else { (at + all - 1) % all };
+    match to {
+        0 => show(s),
+        _ if to < PINNED => shelf::show(s),
+        _ if to < ours => reffile::show_at(s, to - PINNED),
+        _ if at >= ours => return false,
+        _ if to - ours == s.active => {
             leave(s);
-        } else {
-            s.activate(to);
         }
-        return true;
+        _ => s.activate(to - ours),
     }
-    if (forward && s.active + 1 == n) || (!forward && s.active == 0) {
-        if forward || !ON_DISK { show(s) } else { shelf::show(s) }
-        return true;
-    }
-    false
+    true
 }
 
 /// A scan is under way (for `--settle`, which waits for the table to fill).
 pub fn loading(s: &App) -> bool {
-    s.library.current.as_ref().is_some_and(|root| s.library.back.scanning(root)) || s.library.back.moves.borrow().busy()
+    s.library.current.as_ref().is_some_and(|root| s.library.back.scanning(root)) || s.library.back.moves.borrow().busy() || reffile::loading(s)
 }
 
 /// Once a frame: what the back end finished, taken in and said here, and Undo's time.
@@ -706,6 +724,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= shelf::poll(s, tx);
     changed |= export::poll(s);
     changed |= exchange::poll(s);
+    changed |= reffile::poll(s, tx);
     changed |= tour::poll(s);
     changed |= tools::poll(s);
     changed |= notice::poll(s, tx);
@@ -897,7 +916,15 @@ pub fn save_prefs(s: &App) {
 }
 
 /// The find shortcut in the library: the search field.
-pub fn focus_search(_s: &mut App, tx: &mut Tx) {
+/// There is a search field to go to: the library's, or a reference file's.
+pub fn searchable(s: &App) -> bool {
+    shown(s) || reffile::shown(s)
+}
+
+pub fn focus_search(s: &mut App, tx: &mut Tx) {
+    if reffile::shown(s) {
+        return reffile::focus_search(s, tx);
+    }
     tx.focus(SEARCH, true);
     tx.select_all_text(SEARCH);
 }
@@ -941,7 +968,7 @@ pub fn open_selected(s: &mut App, tx: &mut Tx) {
 }
 
 pub fn has_selection(s: &App) -> bool {
-    s.library.shown && !s.library.shelf.on && welcome::up(s).is_none() && s.library.selected().is_some() && s.library.explaining.is_none()
+    s.library.shown && !s.library.shelf.on && s.library.files.on.is_none() && welcome::up(s).is_none() && s.library.selected().is_some() && s.library.explaining.is_none()
 }
 
 /// Move to Trash can run: the library shows with rows selected, or the keyboard on a sidebar

@@ -439,7 +439,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let w = (room - 2.0 * pad).min(CONTENT_W);
     let mut page = col().w(w).gap(32.0).py(pad);
     let st = &s.library.shelf;
-    let pdfs: Vec<El> = s.recent.iter().filter(|p| super::annotations::attachment_of(p).is_none()).enumerate().map(|(i, p)| pdf_card(s, i, p, tk, k)).collect();
+    let pdfs: Vec<El> = s.recent.iter().filter(|p| super::annotations::attachment_of(p).is_none() && !super::reffile::named(p)).enumerate().map(|(i, p)| pdf_card(s, i, p, tk, k)).collect();
     let any = !pdfs.is_empty();
     let tile = open_tile(s, tk, k);
     if any {

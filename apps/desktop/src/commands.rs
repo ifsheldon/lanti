@@ -609,6 +609,7 @@ pub fn tool(id: &str) -> Option<&'static Command> {
 
 pub fn open_dialog(tx: &mut Tx) {
     let options = FileDialogOptions { title: t::open_dialog_title().into(), ..Default::default() }.filter("PDF", &["pdf"]);
+    let options = crate::library::reffile::openable(options);
     crate::files::ask_open(tx, options, |s: &mut App, paths, _tx| {
         for p in paths {
             s.open_path(p);
@@ -672,7 +673,7 @@ fn step_tab(s: &mut App, forward: bool) {
 
 /// Another tab, or another pane of a split, to go to.
 fn more_than_one(s: &App) -> bool {
-    !s.tabs.is_empty() || crate::split::shown(s)
+    !s.tabs.is_empty() || crate::split::shown(s) || crate::library::reffile::count(s) > 0
 }
 
 /// Tab `i` by its place, `usize::MAX` for the last.
@@ -768,6 +769,9 @@ fn table() -> Vec<Command> {
         plain("File", msg::MERGE_PDFS, crate::edit::split_merge::open_merge).id_("merge-pdfs"),
         plain("File", msg::CREATE_PDF_FROM_IMAGES, crate::edit::split_merge::create_from_images).id_("create-pdf-from-images"),
         item("File", msg::CLOSE_TAB, same("mod+w"), |s, _| {
+            if crate::library::reffile::close_shown(s) {
+                return;
+            }
             // Split: the focused pane (only its view, for one document split against itself).
             if crate::split::close_focused(s) {
                 return;
@@ -775,8 +779,11 @@ fn table() -> Vec<Command> {
             let i = s.active;
             s.close_tab(i);
         })
-        .when(|s| !s.tabs.is_empty() && !crate::library::home(s)),
+        .when(|s| !s.tabs.is_empty() && !crate::library::home(s) || crate::library::reffile::shown(s)),
         separator("File"),
+        // A reference file's, while its tab shows (library/reffile).
+        item("File", msg::LIBRARY_FILE_SAVE, same("mod+s"), crate::library::reffile::save_command).id_("file-save").when(crate::library::reffile::can_save),
+        item("File", msg::LIBRARY_FILE_SAVE_AS, save_as_keys(false), crate::library::reffile::save_as_command).id_("file-save-as").when(crate::library::reffile::can_save),
         item("File", msg::SAVE, same("mod+s"), crate::edit::save_command).doc(),
         // The browser's Google Drive: a new file in Drive, from a Drive file's tab (where Save is
         // Save (Drive) and Save as a download, `drive_title`; a file the person can only view has
@@ -829,6 +836,8 @@ fn table() -> Vec<Command> {
         item("File", if cfg!(target_os = "windows") { msg::EXIT } else { msg::QUIT }, per("", "", "ctrl+q"), |_, tx| tx.request_quit()).popup_only_().always_().system_(per("cmd+q", "alt+f4", "")).needs(Needs::Quit),
         // The library's: its Delete taken back while its Undo lasts (before the reader's, which has no document then).
         item("Edit", msg::LIBRARY_UNDO_DELETE, same("mod+z"), crate::library::undo_delete).after_standard().when(crate::library::can_undo_delete),
+        item("Edit", msg::UNDO, same("mod+z"), crate::library::reffile::undo).id_("file-undo").popup_only_().when(crate::library::reffile::can_undo),
+        item("Edit", msg::REDO, per("mod+shift+z", "ctrl+y, ctrl+shift+z", "ctrl+y, ctrl+shift+z"), crate::library::reffile::redo).id_("file-redo").popup_only_().when(crate::library::reffile::can_redo),
         item("Edit", msg::UNDO, same("mod+z"), |s, _| crate::edit::undo(s)).popup_only_().when(crate::edit::can_undo),
         // Off macOS both redo chords word-processors give it work (Ctrl+Y as Word's and
         // Notepad's, Ctrl+Shift+Z as most editors'); macOS keeps ⇧⌘Z alone.
@@ -837,6 +846,7 @@ fn table() -> Vec<Command> {
         // The library's, on its items or the sidebar's collection (library/clip.rs); macOS's Edit
         // menu has AppKit's own.
         item("Edit", msg::CUT, same("mod+x"), crate::library::clip::cut).popup_only_().id_("library-cut").when(crate::library::clip::can_take),
+        item("Edit", msg::COPY, same("mod+c"), crate::library::reffile::copy_bibtex).popup_only_().id_("file-copy").when(crate::library::reffile::can_copy),
         item("Edit", msg::COPY, same("mod+c"), crate::library::clip::copy).popup_only_().id_("library-copy").when(crate::library::clip::can_take),
         item("Edit", msg::PASTE, same("mod+v"), crate::library::clip::paste_command).popup_only_().id_("library-paste").when(crate::library::clip::can_paste),
         // Nothing of the system's: in macOS's Edit menu too, while it can run.
@@ -919,11 +929,14 @@ fn table() -> Vec<Command> {
         separator("Edit").after_standard(),
         item("Edit", msg::FIND_MENU, same("mod+f"), open_search).after_standard().doc(),
         // The library's: its search field takes the find key while the library shows.
-        item("Edit", msg::LIBRARY_SEARCH, same("mod+f"), crate::library::focus_search).after_standard().when(crate::library::shown),
+        item("Edit", msg::LIBRARY_SEARCH, same("mod+f"), crate::library::focus_search).after_standard().when(crate::library::searchable),
         plain("Edit", msg::LIBRARY_COPY_KEY, crate::library::copy_key).after_standard().when(crate::library::has_selection),
         plain("Edit", msg::LIBRARY_COPY_BIBTEX, crate::library::copy_bibtex).after_standard().when(crate::library::has_selection),
         // Delete and Backspace, with the table (not a field) taking the keys.
         item("Edit", msg::LIBRARY_MOVE_TO_TRASH, same("backspace, delete"), crate::library::delete_selected).id_("library-delete").after_standard().when(crate::library::can_delete),
+        item("Edit", msg::LIBRARY_FILE_DELETE, same("backspace, delete"), crate::library::reffile::delete_command).id_("file-delete").after_standard().when(crate::library::reffile::can_delete),
+        plain("Edit", msg::LIBRARY_FILE_REKEY, crate::library::reffile::rekey_command).id_("file-rekey").after_standard().when(crate::library::reffile::has_entries),
+        plain("Edit", msg::LIBRARY_FILE_DUPLICATES, crate::library::reffile::duplicates_command).id_("file-duplicates").after_standard().when(crate::library::reffile::has_entries),
         // Off macOS Ctrl+H is Reading mode's (below); Ctrl+Shift+F, free, instead.
         item("Edit", msg::REPLACE_MENU, per("cmd+alt+f", "ctrl+shift+f", "ctrl+shift+f"), crate::edit::replace::toggle).after_standard().doc(),
         item("Edit", msg::FIND_NEXT, per("mod+g", "f3", "ctrl+g"), |s, _| s.next_hit(true)).after_standard().doc(),
