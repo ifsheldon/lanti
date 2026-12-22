@@ -140,7 +140,12 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     if let Some(d) = &a.linked_files {
         place.linked_base = Some(std::path::absolute(d).map_err(|e| Fail::io(e.to_string()))?);
     }
-    let data = zotero::read(&place).map_err(fail)?;
+    let data = zotero::read(&place).map_err(|e| {
+        let damaged = e.code == "unparseable";
+        let f = fail(e);
+        // The usual hint is for this project's own files.
+        if damaged { f.hint("this file is damaged or isn't Zotero's: a Zotero that opens it offers to repair it") } else { f }
+    })?;
     let lib = super::read_to_add(&p);
     let options = zotero::Options { libraries: (!a.libraries.is_empty()).then(|| a.libraries.clone()), collection: a.collection.clone().unwrap_or_default(), force: a.force, by: a.by.clone() };
     let plan = zotero::plan(&data, &place, &p, &lib, &options).map_err(fail)?;

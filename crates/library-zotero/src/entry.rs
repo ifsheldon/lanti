@@ -175,7 +175,7 @@ fn complete(e: &mut Entry, item: &Item) {
             continue;
         }
         if name == "accessDate" {
-            e.set("urldate", value.split(['T', ' ']).next().unwrap_or(value));
+            e.set("urldate", escape(value.split(['T', ' ']).next().unwrap_or(value)));
             continue;
         }
         let base = base_field(&item.kind, name);

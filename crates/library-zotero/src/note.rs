@@ -5,6 +5,8 @@
 //!
 //! The HTML is the editor's own (ProseMirror's, or TinyMCE's in old notes), so this reads a small
 //! language and is forgiving: an unknown tag gives its contents, a stray close tag nothing.
+//! A note may also be someone else's: whatever is in it, reading takes time in line with its
+//! length, so nothing here looks through the rest of the note more than once in vain.
 
 /// Deeper than any note a person writes; past it a tag is passed over and its contents stay, so
 /// that a hostile note can't exhaust the stack.
@@ -42,7 +44,8 @@ fn unescape(s: &str) -> String {
     let mut rest = s;
     while let Some((before, after)) = rest.split_once('&') {
         out.push_str(before);
-        let known = after.split_once(';').filter(|(n, _)| n.len() <= 10).and_then(|(name, next)| {
+        // The longest name read has 8 characters.
+        let known = after.bytes().take(11).position(|b| b == b';').and_then(|i| Some((after.get(..i)?, after.get(i + 1..)?))).and_then(|(name, next)| {
             let c = match name {
                 "amp" => '&',
                 "lt" => '<',
@@ -144,8 +147,12 @@ fn parse(html: &str) -> Vec<Node> {
         }
     }
     let mut rest = html;
+    // Until a quote in a tag is found not to end: then none is trusted to hold a `>`.
+    let mut quotes = true;
+    // No `>` is left: neither is a tag.
+    let mut tags = true;
     while !rest.is_empty() {
-        let Some((text, after)) = rest.split_once('<') else {
+        let Some((text, after)) = rest.split_once('<').filter(|_| tags) else {
             add(&mut open, Node::Text(unescape(rest)));
             break;
         };
@@ -158,7 +165,13 @@ fn parse(html: &str) -> Vec<Node> {
         }
         // A `<` that starts no tag is a character of the text.
         let starts = after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '/' || c == '!' || c == '?');
-        let Some((inside, next)) = tag_end(after).filter(|_| starts) else {
+        let mut end = if starts && quotes { tag_end(after) } else { None };
+        if starts && end.is_none() {
+            quotes = false;
+            end = after.split_once('>');
+            tags = end.is_some();
+        }
+        let Some((inside, next)) = end else {
             add(&mut open, Node::Text("<".to_string()));
             rest = after;
             continue;
@@ -180,7 +193,7 @@ fn parse(html: &str) -> Vec<Node> {
         // A script's or a style's text isn't the note's.
         if tag == "script" || tag == "style" {
             let close = format!("</{tag}");
-            rest = rest.to_ascii_lowercase().find(&close).and_then(|i| rest.get(i..)).unwrap_or("");
+            rest = rest.match_indices("</").filter_map(|(i, _)| rest.get(i..)).find(|r| r.get(..close.len()).is_some_and(|c| c.eq_ignore_ascii_case(&close))).unwrap_or("");
             continue;
         }
         // What HTML closes by itself: a paragraph at the next block, a list item or a table's
@@ -537,7 +550,7 @@ impl Writer<'_> {
         }
         let line = |r: &[String]| {
             let mut s = String::from("|");
-            for i in 0..width {
+            for i in 0..width.min(MAX_FILL).max(r.len()) {
                 s.push(' ');
                 s.push_str(r.get(i).map_or("", String::as_str));
                 s.push_str(" |");
@@ -555,6 +568,10 @@ impl Writer<'_> {
         out.join("\n")
     }
 }
+
+/// The most columns a table's short rows are filled up to: one row of very many cells must not
+/// make every other as long.
+const MAX_FILL: usize = 200;
 
 /// A note's HTML as Markdown, ending in a line break; empty for a note with nothing in it.
 pub fn to_markdown(html: &str, names: &dyn Names) -> String {

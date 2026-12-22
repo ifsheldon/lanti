@@ -31,11 +31,18 @@ pub struct Problem {
     /// `missing_file`, `unreadable_file`, `key_changed`, `annotation_skipped`.
     pub code: &'static str,
     pub message: String,
+    /// The file it is about, as it is called: empty for a changed key.
+    pub file: String,
 }
 
 impl Problem {
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Problem { code, message: message.into() }
+        Problem { code, message: message.into(), file: String::new() }
+    }
+
+    /// One about the file called `file`.
+    pub fn of_file(code: &'static str, file: &str, message: impl Into<String>) -> Self {
+        Problem { file: file.to_string(), ..Problem::new(code, message) }
     }
 }
 
@@ -364,7 +371,7 @@ impl Planner<'_> {
             }
             match find(a, self.at) {
                 Ok(f) => found.push((i, a, f)),
-                Err(e) => problems.push(Problem::new("missing_file", e)),
+                Err(e) => problems.push(Problem::of_file("missing_file", last_part(a.path.trim_prefix("storage:").trim_prefix("attachments:")), e)),
             }
         }
         // Zotero's own order for the one it opens: PDFs, then the one from the item's address,
@@ -376,7 +383,7 @@ impl Planner<'_> {
             let source = web(&a.url);
             if f.from.is_none() {
                 let what = if f.name.is_empty() { &a.title } else { &f.name };
-                problems.push(Problem::new("missing_file", format!("{what} isn't on this computer")));
+                problems.push(Problem::of_file("missing_file", what, format!("{what} isn't on this computer")));
                 // Listed, when it can be fetched or something is marked on it.
                 if source.is_none() && !marked.contains_key(&i) {
                     continue;

@@ -166,3 +166,20 @@ fn a_name_with_a_path_stays_inside() {
         assert!(!dir.join("..").join(up).exists() && !dir.join(up).exists(), "{up} was written outside");
     }
 }
+
+/// The same for what is in its notes and fields: a note that made the parser look through all of
+/// it at each `&` or `<` never ended, and an access date was written into `ref.bib` as it was.
+#[test]
+fn a_hostile_note_and_field_come_in() {
+    let (dir, root) = project("zotero-hostile");
+    let z = Zotero::new(&tmp("zotero-hostile-src"));
+    z.item(1, "book", &[("title", "A book"), ("citationKey", "book"), ("url", "https://example.com"), ("accessDate", "2020}, evil = {{")], None);
+    for (id, html) in [(2, "<p>".to_string() + &"&".repeat(1_000_000)), (3, "<b ".repeat(300_000)), (4, "<style></style>".repeat(60_000) + "end"), (5, "<a \">\"".repeat(150_000))] {
+        z.item(id, "note", &[], None);
+        z.db.execute("INSERT INTO itemNotes VALUES (?1, 1, ?2, ?3)", (id, html, format!("n{id}"))).unwrap();
+    }
+    let doc = import(&dir, &root, &z, &[]);
+    assert_eq!((&doc["imported"], &doc["notes"]), (&1.into(), &4.into()), "{doc}");
+    let check = Command::new(bin()).args(["lib", "check"]).current_dir(&dir).env("RUNE_DIRS_ROOT", &root).output().unwrap();
+    assert!(check.status.success(), "{}", String::from_utf8_lossy(&check.stdout));
+}

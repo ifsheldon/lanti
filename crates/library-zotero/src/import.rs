@@ -106,7 +106,7 @@ fn or_problem<T>(r: std::io::Result<T>, from: &Path, problems: &mut Vec<Problem>
             Err(Error::io(from, e))
         }
         Err(e) => {
-            problems.push(Problem::new("unreadable_file", format!("{}: {e}", from.display())));
+            problems.push(Problem::of_file("unreadable_file", &from.file_name().unwrap_or_default().to_string_lossy(), format!("{}: {e}", from.display())));
             Ok(None)
         }
     }
@@ -206,7 +206,7 @@ fn make(job: &ItemJob, plan: &Plan, data: &Data, by: Option<&str>, out: &mut Out
         for m in on {
             let records = writer.records(m);
             if records.is_empty() {
-                out.problems.push(Problem::new("annotation_skipped", format!("an annotation on {} has no place this app reads", f.name)));
+                out.problems.push(Problem::of_file("annotation_skipped", &f.name, format!("an annotation on {} has no place this app reads", f.name)));
                 continue;
             }
             out.annotations += 1;
