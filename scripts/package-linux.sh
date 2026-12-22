@@ -110,7 +110,7 @@ version_schema: none
 release: "1"
 section: text
 priority: optional
-maintainer: "${MAINTAINER:-$NAME maintainers <noreply@localhost>}"
+maintainer: "${MAINTAINER:-$NAME <$LOWER@reify.ing>}"
 license: AGPL-3.0-only
 description: |-
   Reference manager and PDF reader
