@@ -3,7 +3,7 @@ name = "lanti-desktop"
 version = "0.1.0-alpha.1"
 edition.workspace = true
 rust-version.workspace = true
-license = "AGPL-3.0-only"
+license = "AGPL-3.0-or-later"
 
 # The product name lives in src/brand.rs (and the CLI's [[bin]] name); see AGENTS.md.
 # The app as a library too: its state, view and Rune wiring, so tear's native host drives the

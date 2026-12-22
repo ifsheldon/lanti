@@ -36,5 +36,5 @@ here if you're not sure.
 ## Licence
 
 What you contribute is under the licence of the crate it changes, which its `Cargo.toml` names:
-AGPL-3.0-only for the library, the desktop app, the CLI and the Windows setup, MIT or Apache-2.0 for
+AGPL-3.0-or-later for the library, the desktop app, the CLI and the Windows setup, MIT or Apache-2.0 for
 the crates from Darkline. The browser extension is under the AGPL-3.0, as Zotero's is (`extension/NOTICE`).

@@ -111,7 +111,7 @@ release: "1"
 section: text
 priority: optional
 maintainer: "${MAINTAINER:-$NAME <$LOWER@reify.ing>}"
-license: AGPL-3.0-only
+license: AGPL-3.0-or-later
 description: |-
   Reference manager and PDF reader
   A native reference manager that keeps papers as plain files in your folders,

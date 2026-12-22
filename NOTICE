@@ -1,5 +1,6 @@
 This project as a whole, and the apps built from it, are distributed under the GNU Affero
-General Public License, version 3 only (AGPL-3.0-only). Its text is in LICENSE.
+General Public License, version 3 or, at your option, any later version
+(AGPL-3.0-or-later). The text of version 3 is in LICENSE.
 
 It is built on a fork of the Darkline PDF reader (https://github.com/anomalyco/darkline),
 Copyright (c) 2026 Anomaly, which is licensed under either of the MIT license or the Apache
@@ -8,7 +9,7 @@ those licences from upstream; both texts are kept here, in LICENSE-MIT and LICEN
 
 Each crate's Cargo.toml names its licence:
 
-- AGPL-3.0-only: the reference library (crates/library, crates/library-pdf, crates/library-zotero,
+- AGPL-3.0-or-later: the reference library (crates/library, crates/library-pdf, crates/library-zotero,
   crates/ref-formats, crates/state, crates/connector), the two apps that include it
   (apps/desktop, apps/cli) and the Windows setup that installs them (apps/setup).
 - MIT OR Apache-2.0: the crates that come from upstream (the workspace's default).

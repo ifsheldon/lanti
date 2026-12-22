@@ -3,7 +3,7 @@ name = "lanti-library-pdf"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-license = "AGPL-3.0-only"
+license = "AGPL-3.0-or-later"
 description = "The reference library's work that needs the PDF engine: what the recogniser is sent from a PDF's first pages, where a quote sits, annotation records as markup. No UI."
 
 [dependencies]

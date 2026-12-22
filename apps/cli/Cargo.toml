@@ -3,7 +3,7 @@ name = "lanti-cli"
 version = "0.1.0-alpha.1"
 edition.workspace = true
 rust-version.workspace = true
-license = "AGPL-3.0-only"
+license = "AGPL-3.0-or-later"
 description = "A reference library and its PDFs from the command line, built for scripts and agents."
 
 # The product name lives here and in apps/desktop/src/brand.rs; see AGENTS.md.

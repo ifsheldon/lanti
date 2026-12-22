@@ -861,7 +861,7 @@ about-licence = Lisans
 about-acknowledgements = Teşekkürler
 about-licence-texts = Tüm lisans metinleri
 about-icon = { $app } simgesi
-about-licence-text = { $app }, GNU Affero Genel Kamu Lisansı sürüm 3 altında sunulan özgür bir yazılımdır. Üzerine kurulduğu PDF okuyucu, MIT veya Apache 2.0 lisansı altında da sunulmaktadır.
+about-licence-text = { $app }, GNU Affero Genel Kamu Lisansı sürüm 3 veya sonrası altında sunulan özgür bir yazılımdır. Üzerine kurulduğu PDF okuyucu, MIT veya Apache 2.0 lisansı altında da sunulmaktadır.
 about-crates = { $count ->
     [one] Kendi lisansı altındaki bir açık kaynak crate ile oluşturulmuştur:
    *[other] Her biri kendi lisansı altındaki { $count } açık kaynak crate ile oluşturulmuştur:

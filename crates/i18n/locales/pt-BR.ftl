@@ -903,7 +903,7 @@ about-licence = Licença
 about-acknowledgements = Agradecimentos
 about-licence-texts = Todos os textos de licença
 about-icon = Ícone do { $app }
-about-licence-text = O { $app } é software livre, sob a Licença Pública Geral Affero GNU, versão 3. O leitor de PDF em que ele se baseia também está disponível sob a licença MIT ou Apache 2.0.
+about-licence-text = O { $app } é software livre, sob a Licença Pública Geral Affero GNU, versão 3 ou posterior. O leitor de PDF em que ele se baseia também está disponível sob a licença MIT ou Apache 2.0.
 about-crates = { $count ->
     [one] Feito com um crate de código aberto, sob sua própria licença:
     [many] Feito com { $count } de crates de código aberto, cada um sob sua própria licença:

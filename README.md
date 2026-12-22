@@ -132,4 +132,4 @@ The website is in [`site`](site), as plain files that need no build; `scripts/tr
 
 ## License
 
-This project as a whole is distributed under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). The code that comes from upstream remains available under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE) from upstream, with both texts kept here; [NOTICE](NOTICE) says which parts are which.
+This project as a whole is distributed under the [GNU Affero General Public License, version 3](LICENSE) or any later version (AGPL-3.0-or-later). The code that comes from upstream remains available under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE) from upstream, with both texts kept here; [NOTICE](NOTICE) says which parts are which.

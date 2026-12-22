@@ -148,8 +148,8 @@ rustPlatform.buildRustPackage {
   meta = {
     description = "Native reference manager and PDF reader, with papers kept as plain files";
     homepage = constant "WEBSITE";
-    # The apps as a whole are AGPL-3.0-only (LICENSE, NOTICE).
-    license = lib.licenses.agpl3Only;
+    # The apps as a whole are AGPL-3.0-or-later (LICENSE, NOTICE).
+    license = lib.licenses.agpl3Plus;
     mainProgram = if withDesktop then app else cli;
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };

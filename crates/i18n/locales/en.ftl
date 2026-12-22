@@ -1562,7 +1562,7 @@ about-licence-texts = All licence texts
 # The app's icon in About, to a screen reader; $app is the app's name.
 about-icon = { $app } icon
 # Acknowledgements: the app's own licence; $app is the app's name.
-about-licence-text = { $app } is free software under the GNU Affero General Public License, version 3. The PDF reader it is built on is also available under the MIT or Apache 2.0 licence.
+about-licence-text = { $app } is free software under the GNU Affero General Public License, version 3 or later. The PDF reader it is built on is also available under the MIT or Apache 2.0 licence.
 # Acknowledgements: over the list of crates.
 about-crates = { $count ->
     [one] Built with one open-source crate, under its own licence:

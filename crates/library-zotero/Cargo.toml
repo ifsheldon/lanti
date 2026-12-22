@@ -3,7 +3,7 @@ name = "lanti-library-zotero"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-license = "AGPL-3.0-only"
+license = "AGPL-3.0-or-later"
 description = "Bringing a Zotero library into a project: its database read, its items, collections, tags, files, notes and annotations written as the reference library keeps them. No UI, no network."
 
 [dependencies]

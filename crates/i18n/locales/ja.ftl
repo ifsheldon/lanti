@@ -812,7 +812,7 @@ about-licence = ライセンス
 about-acknowledgements = 謝辞
 about-licence-texts = すべてのライセンス文
 about-icon = { $app }のアイコン
-about-licence-text = { $app }はフリーソフトウェアです。GNU Affero General Public License バージョン3のもとで利用できます。基になっているPDFリーダーは、MITまたはApache 2.0ライセンスでも利用できます。
+about-licence-text = { $app }はフリーソフトウェアです。GNU Affero General Public License バージョン3以降のもとで利用できます。基になっているPDFリーダーは、MITまたはApache 2.0ライセンスでも利用できます。
 about-crates = { $count ->
    *[other] { $count }個のオープンソースcrateを使用しています。それぞれ独自のライセンスに従います：
 }

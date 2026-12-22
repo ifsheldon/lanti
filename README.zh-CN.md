@@ -132,4 +132,4 @@ lanti lib bib -o references.bib
 
 ## 许可证
 
-整个项目按 [GNU Affero 通用公共许可证第 3 版](LICENSE)（AGPL-3.0-only）发布。来自上游的代码仍可从上游按 [MIT](LICENSE-MIT) 或 [Apache 2.0](LICENSE-APACHE) 取得，两份许可证文本都保留在这里。[NOTICE](NOTICE) 写明了哪部分属于哪种。
+整个项目按 [GNU Affero 通用公共许可证第 3 版](LICENSE)或之后的版本（AGPL-3.0-or-later）发布。来自上游的代码仍可从上游按 [MIT](LICENSE-MIT) 或 [Apache 2.0](LICENSE-APACHE) 取得，两份许可证文本都保留在这里。[NOTICE](NOTICE) 写明了哪部分属于哪种。
