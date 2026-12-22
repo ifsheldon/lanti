@@ -1,11 +1,14 @@
 --- a/src/common/inject/progressWindow_inject.js
 +++ b/src/common/inject/progressWindow_inject.js
-@@ -53,13 +53,15 @@
+@@ -51,15 +51,15 @@
+ 	window.Zotero.progressWindowReady = frameReadyDeferred.promise;
+ 	
  	var currentSessionID;
- 	var createdSessions = new Set();
- 	var updatingSession;
-+	var updateFailed = false;
- 	var nextSessionUpdateData;
+-	var createdSessions = new Set();
+-	var updatingSession;
+-	var nextSessionUpdateData;
++	// The popup asks where the page goes, and nothing is written yet
++	var asking = false;
  	
  	var isReadOnly = false;
  	var isFilesEditable = false;
@@ -17,9 +20,25 @@
  	var blurred = false;
  	var frameSrc;
  	var frameIsHidden = false;
-@@ -99,22 +101,14 @@
+@@ -84,6 +84,12 @@
+ 		});
+ 	}
+ 	
++	/** What the person says goes to the frame that saves, which knows the session. */
++	function tellPage(action, data = {}) {
++		if (action == 'save' || action == 'cancel') asking = false;
++		return Zotero.Messaging.sendMessage('act', { ...data, action, sessionID: currentSessionID }, null, null);
++	}
++
+ 	function changeHeadline() {
+ 		isReadOnly = arguments.length <= 2;
+ 		addEvent("changeHeadline", Array.from(arguments));
+@@ -97,29 +103,24 @@
+ 	/**
+ 	 * Get selected collection and collections list from client and update popup
  	 */
- 	async function updateFromClient(prefix, retryOnReadOnly = true) {
+-	async function updateFromClient(prefix, retryOnReadOnly = true) {
++	async function updateFromClient(prefix, to, retryOnReadOnly = true) {
  		try {
 -			var response = await Zotero.Connector.callMethod("getSelectedCollection", { switchToReadableLibrary: true })
 +			var response = await Zotero.Connector.callMethod("getSelectedCollection", { sessionID: currentSessionID })
@@ -27,8 +46,11 @@
  		catch (e) {
 -			// TODO: Shouldn't this be coupled to the actual save process?
 -			changeHeadline(Zotero.getString('progressWindow_savingToOnlineLibrary'));
-+			// The save fails too, and says why
-+			changeHeadline(Zotero.getString('general_saveTo', ZOTERO_CONFIG.CLIENT_NAME));
++			// A save under way fails too, and says why
++			if (asking) {
++				tellPage('cancel');
++				addError('clientRequired');
++			}
  			return;
  		}
  		
@@ -43,7 +65,23 @@
  		// The library will change to editable upon save to a read-only library,
  		// so the currently selected library information is wrong/irrelevant
  		if (response.libraryEditable === false) {
-@@ -184,11 +178,6 @@
+ 			if (retryOnReadOnly) {
+-				setTimeout(() => updateFromClient(prefix, false), 250);
++				setTimeout(() => updateFromClient(prefix, to, false), 250);
+ 			}
+ 			return;
+ 		}
+@@ -140,7 +141,8 @@
+ 		if (!prefix) {
+ 			prefix = Zotero.getString('progressWindow_savingTo');
+ 		}
+-		var target = {
++		// Chosen already, in the Select Items window
++		var target = response.targets.find(t => t.id == to) || {
+ 			id,
+ 			name: response.name,
+ 			filesEditable: response.filesEditable
+@@ -184,11 +186,6 @@
  		if (frame) {
  			frame.style.display = 'none';
  			addEvent("hidden");
@@ -55,7 +93,7 @@
  		}
  	}
  	
-@@ -225,7 +214,7 @@
+@@ -225,7 +222,7 @@
  	function startCloseTimer(delay) {
  		// Don't start the timer if the mouse is over the popup or the tags box has focus
  		if (insideIframe) return;
@@ -64,7 +102,7 @@
  		
  		if (!delay) delay = 5000;
  		stopCloseTimer();
-@@ -243,7 +232,7 @@
+@@ -243,7 +240,7 @@
  		zoteroFrame = new Zotero.Frame({
  			id: frameID,
  			src: frameSrc,
@@ -73,7 +111,7 @@
  			'data-single-file-hidden-frame': ''
  		}, {
  			position: 'fixed',
-@@ -256,8 +245,8 @@
+@@ -256,8 +253,8 @@
  			border: "none",
  			padding: "none",
  			margin: "initial",
@@ -84,56 +122,73 @@
  			zIndex: 2147483647,
  			display: 'none',
  			// frame becomes scrollable if the user zooms in (wcag 1.4.10), or half of it will be inaccessible
-@@ -315,11 +304,9 @@
- 				await Zotero.Messaging.sendMessage(
- 					"updateSession",
- 					{
+@@ -295,69 +292,19 @@
+ 			iframe.style.height = (data.height + 33) + "px";
+ 		});
+ 		
+-		// Update the client or API with changes
+-		var handleUpdated = async function (data) {
+-			// If we're making changes, don't close the popup and keep delaying syncs
++		// What the person says about one item goes to the frame that saved it
++		addMessageListener('progressWindowIframe.act', function ({ action, ...data }) {
++			closeOnLeave = false;
+ 			stopCloseTimer();
+-			blurred = false;
+-			
+-			// If the session isn't yet registered or a session update is in progress,
+-			// store the data to run after, overwriting any already-queued data
+-			if (!createdSessions.has(currentSessionID) || updatingSession) {
+-				nextSessionUpdateData = data;
+-				return;
+-			}
+-			updatingSession = true;
+-			
+-			try {
+-				// Handled by the injected script in the frame that's saving, which may be a
+-				// child frame, so broadcast to every frame
+-				await Zotero.Messaging.sendMessage(
+-					"updateSession",
+-					{
 -						target: data.target.id,
 -						tags: data.tags,
 -						note: data.note.replace(/\n/g, "<br>"), // replace newlines with <br> for note-editor
 -						resaveAttachments: !lastSuccessfulTarget.filesEditable && data.target.filesEditable,
 -						removeAttachments: lastSuccessfulTarget.filesEditable && !data.target.filesEditable
-+						// Tags alone leave the paper where it is
-+						target: (data.target || lastSuccessfulTarget).id,
-+						tags: data.tags
- 					},
- 					null,
- 					null // Null frameId - broadcast
-@@ -341,7 +328,8 @@
- 			}
- 			
- 			// Keep track of last successful target to show on reopen and failure
+-					},
+-					null,
+-					null // Null frameId - broadcast
+-				);
+-			}
+-			// Collapse popup on error
+-			catch (e) {
+-				makeReadOnly();
+-				throw e;
+-			}
+-			finally {
+-				updatingSession = false;
+-			}
+-			
+-			if (nextSessionUpdateData) {
+-				data = nextSessionUpdateData;
+-				nextSessionUpdateData = null;
+-				return handleUpdated(data);
+-			}
+-			
+-			// Keep track of last successful target to show on reopen and failure
 -			lastSuccessfulTarget = data.target;
-+			if (data.target && !updateFailed) lastSuccessfulTarget = data.target;
-+			updateFailed = false;
- 		};
- 		
- 		// Once a session is created in the client, send any queued session data
-@@ -352,8 +340,33 @@
- 				let data = nextSessionUpdateData;
- 				nextSessionUpdateData = null;
- 				handleUpdated(data)
-+			}
-+			// The person looked at another project in the app between the popup and the save
-+			else if (args.target && args.target != lastSuccessfulTarget?.id) {
-+				lastSuccessfulTarget = null;
-+				updateFromClient();
- 			}
+-		};
+-		
+-		// Once a session is created in the client, send any queued session data
+-		Zotero.Messaging.addMessageListener('progressWindow.sessionCreated', async function (args) {
+-			var sessionID = args.sessionID;
+-			createdSessions.add(sessionID);
+-			if (nextSessionUpdateData) {
+-				let data = nextSessionUpdateData;
+-				nextSessionUpdateData = null;
+-				handleUpdated(data)
+-			}
++			return tellPage(action, data);
  		});
-+
-+		// The papers couldn't be moved: name the place they are in
-+		Zotero.Messaging.addMessageListener('progressWindow.updateFailed', function ({ sessionID }) {
-+			if (sessionID != currentSessionID) return;
-+			updateFailed = true;
-+			updateFromClient();
-+		});
-+
-+		// What the person says about one item goes to the frame that saved it
-+		addMessageListener('progressWindowIframe.act', function (data) {
-+			closeOnLeave = false;
-+			stopCloseTimer();
-+			return Zotero.Messaging.sendMessage('act', { ...data, sessionID: currentSessionID }, null, null);
-+		});
 +
 +		addMessageListener('progressWindowIframe.hold', function (value) {
 +			held = value;
@@ -141,9 +196,20 @@
 +			else if (closeOnLeave) startCloseTimer(closeOnLeave);
 +		});
  		
- 		// Sent by the progress window when changes are made in the target selector
- 		addMessageListener('progressWindowIframe.updated', handleUpdated);
-@@ -372,6 +385,7 @@
+-		// Sent by the progress window when changes are made in the target selector
+-		addMessageListener('progressWindowIframe.updated', handleUpdated);
+-		
+ 		// Keep track of when the mouse is over the popup, for various purposes
+ 		addMessageListener('progressWindowIframe.mouseenter', handleMouseEnter);
+ 		addMessageListener('progressWindowIframe.mouseleave', handleMouseLeave);
+@@ -367,11 +314,14 @@
+ 		
+ 		addMessageListener('progressWindowIframe.blurred', async function() {
+ 			blurred = true;
++			// The page can be read and scrolled while the popup asks
++			if (asking) return;
+ 			
+ 			// Hide iframe if it loses focus and the user recently clicked on the main page
  			// (i.e., they didn't just switch to another window)
  			await Zotero.Promise.delay(150);
  			if (lastClick > new Date() - 500) {
@@ -151,7 +217,7 @@
  				hideFrame();
  			}
  		});
-@@ -403,20 +417,6 @@
+@@ -403,20 +353,6 @@
  			iframe.style.display = 'block';
  		}
  		
@@ -172,18 +238,47 @@
  		return iframe;
  	}
  	
-@@ -442,6 +442,8 @@
+@@ -428,7 +364,8 @@
+ 		// (e.g., when displaying the Select Items window) we can skip displaying it
+ 		frameIsHidden = false;
+ 		
+-		var [sessionID, headline, readOnly, filesEditable] = args;
++		// `phase` begins a new one, see ProgressWindow.jsx; without it a popup is shown again as it was
++		var [sessionID, headline, readOnly, filesEditable, { phase, to } = {}] = args;
+ 		if (typeof filesEditable != "undefined") {
+ 			isFilesEditable = filesEditable;
+ 		}
+@@ -442,17 +379,24 @@
  				// but is enabled when a save finishes, so we have to redisable it for a new session.)
  				closeOnLeave = false;
  				lastSuccessfulTarget = null;
-+				nextSessionUpdateData = null;
 +				held = false;
  			}
  		}
  		currentSessionID = sessionID;
-@@ -502,10 +504,6 @@
++		if (phase) {
++			asking = phase == 'ask';
++			addEvent('setPhase', [phase]);
++		}
+ 		
+ 		await showFrame();
++		// What the person has chosen in it stays
++		if (phase == 'reading' || !phase && asking) return true;
+ 		
+ 		if (readOnly) {
+ 			changeHeadline(headline);
+ 		}
+ 		else {
+-			await updateFromClient(headline);
++			await updateFromClient(headline, to);
+ 		}
+ 		
+ 		return true;
+@@ -501,11 +445,8 @@
+ 			closeOnLeave = 8000;
  			return;
  		}
++		asking = false;
  		closeOnLeave = 2500;
 -		if (document.location.href.startsWith(Zotero.getExtensionURL('confirm/confirm.html'))) {
 -			// Handled in contentTypeHandler
@@ -192,3 +287,12 @@
  		if (returnValue[0]) {
  			startCloseTimer(3000);
  			addEvent("willHide");
+@@ -515,6 +456,8 @@
+ 				returnValue.push('translationError');
+ 			}
+ 			addError(returnValue[1], ...returnValue.slice(2));
++			// It offers to save the page's address instead, and that goes somewhere too
++			if (!lastSuccessfulTarget) updateFromClient();
+ 			startCloseTimer(8000);
+ 		}
+ 	});

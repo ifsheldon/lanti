@@ -10,7 +10,7 @@
 */
 
 /**
- * Which results of a list to save. Only what is ticked is fetched from the site.
+ * Which results of a list to save, and where they go. Only what is ticked is fetched from the site.
  */
 // Read by sendMessage() in itemSelector_browserSpecific.js
 var tabID, items, responseSent = false;
@@ -47,10 +47,40 @@ async function load() {
 		$('all').checked = n > 0 && n == shown.length;
 		$('all').indeterminate = n > 0 && n < shown.length;
 	};
+	let tags = [];
+	const showTags = () => {
+		for (let old of $('tags').querySelectorAll('button')) old.remove();
+		$('tag').before(...tags.map((tag) => {
+			let chip = document.createElement('button');
+			chip.textContent = tag;
+			chip.title = Zotero.getString('progressWindow_removeTag');
+			chip.addEventListener('click', () => {
+				tags = tags.filter(t => t != tag);
+				showTags();
+				$('tag').focus();
+			});
+			return chip;
+		}));
+	};
+	/** What is typed becomes a tag; false when nothing is. */
+	const addTag = () => {
+		const tag = $('tag').value.trim();
+		if (!tag) return false;
+		if (!tags.includes(tag)) tags.push(tag);
+		$('tag').value = '';
+		showTags();
+		return true;
+	};
 	const save = () => {
 		const ticked = rows.filter(r => r.box.checked);
 		if (!ticked.length) return;
-		items = Object.fromEntries(ticked.map(r => [r.link, r.item]));
+		addTag();
+		items = {
+			items: Object.fromEntries(ticked.map(r => [r.link, r.item])),
+			// Without one, when the app gave no list, it goes where the app is
+			target: $('place').value || undefined,
+			tags
+		};
 		sendMessage();
 	};
 	const cancel = () => {
@@ -71,28 +101,64 @@ async function load() {
 	});
 	$('save').addEventListener('click', save);
 	$('cancel').addEventListener('click', cancel);
+	$('tag').addEventListener('change', addTag);
+	$('tag').addEventListener('keydown', (event) => {
+		if (event.key == 'Backspace' && !$('tag').value) {
+			tags.pop();
+			showTags();
+		}
+	});
 	window.addEventListener('keydown', (event) => {
 		if (event.isComposing) return;
+		if (event.key == 'Enter' && event.target == $('tag') && addTag()) return;
 		if (event.key == 'Escape') cancel();
 		else if (event.key == 'Enter' && event.target.localName != 'button') save();
 	});
 	update();
 	$('filter').focus();
 
-	// The app names those it has by what their addresses say. The rest it knows once they are read.
-	try {
-		let { items: there } = await Zotero.Connector.callMethod({ method: 'known', timeout: 10e3 }, { items: rows.map(r => r.link) });
-		for (let r of rows) {
-			if (!there[r.link]) continue;
-			let mark = document.createElement('span');
-			mark.className = 'there';
-			mark.textContent = Zotero.getString('lanti_there');
-			mark.title = there[r.link];
-			r.row.append(mark);
+	// Those the project has are marked, by what their addresses say. The rest it knows once they are read.
+	const mark = async () => {
+		const target = $('place').value || undefined;
+		try {
+			let { items: there } = await Zotero.Connector.callMethod({ method: 'known', timeout: 10e3 }, { items: rows.map(r => r.link), target });
+			if (target != ($('place').value || undefined)) return;
+			for (let r of rows) {
+				r.row.querySelector('.there')?.remove();
+				if (!there[r.link]) continue;
+				let mark = document.createElement('span');
+				mark.className = 'there';
+				mark.textContent = Zotero.getString('lanti_there');
+				mark.title = there[r.link];
+				r.row.append(mark);
+			}
 		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+	};
+
+	try {
+		let at = await Zotero.Connector.callMethod('getSelectedCollection', {});
+		let library;
+		const libraries = {};
+		for (let { id, name, level } of at.targets) {
+			if (!level) library = id;
+			libraries[id] = library;
+			// A list of options can't be a tree: a collection is set in under its project
+			$('place').append(new Option('\u2003'.repeat(level) + name, id));
+		}
+		$('place').value = at.id || 'L' + at.libraryID;
+		const placed = () => {
+			$('known-tags').replaceChildren(...(at.tags[libraries[$('place').value]] || []).map(({ tag }) => new Option('', tag)));
+			mark();
+		};
+		$('place').addEventListener('change', placed);
+		placed();
 	}
 	catch (e) {
 		Zotero.logError(e);
+		$('where').hidden = true;
 	}
 }
 

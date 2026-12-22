@@ -24,6 +24,7 @@ body {
 	padding: 8px 10px;
 	min-height: 40px;
 	overflow: hidden;
+	outline: none;
 }
 
 /* Hack to check whether the mouse is over the pane when switching back from another tab.
@@ -54,8 +55,7 @@ body {
 	border-radius: 6px;
 }
 
-/* It is focused from the start, for the keyboard; the ring waits until that is used */
-.ProgressWindow-box:not(.by-keyboard) .ProgressWindow-headlineSelect { outline: none; }
+.ProgressWindow-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .ProgressWindow-targetIcon {
 	display: inline-block;
@@ -192,6 +192,13 @@ body {
 	padding: 0 12px;
 	background-color: var(--bg-raised);
 }
+
+.ProgressWindow-buttons { display: flex; justify-content: flex-end; gap: 8px; margin: 10px 0 2px; }
+.ProgressWindow-buttons .ProgressWindow-button { min-width: 64px; }
+.ProgressWindow-button.is-main { background-color: var(--accent); border-color: transparent; color: #fff; }
+.ProgressWindow-button.is-main:not(:disabled):hover { background-color: color-mix(in srgb, var(--accent) 88%, #000); }
+/* It is focused from the start, for the keyboard; the ring waits until that is used */
+.ProgressWindow-box:not(.by-keyboard) .ProgressWindow-button.is-main { outline: none; }
 
 .ProgressWindow-filterWrapper { display: flex; margin: 8px 0 6px; }
 .ProgressWindow-filterInput { padding-inline-end: 26px; }

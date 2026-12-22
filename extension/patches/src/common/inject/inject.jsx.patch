@@ -45,10 +45,13 @@
  	_addMessageListeners() {
  		// add listener for translate message from background page
  		Zotero.Messaging.addMessageListener("translate", function(data) {
-@@ -142,6 +132,10 @@
- 		Zotero.Messaging.addMessageListener('updateSession', (data) => {
- 			return Zotero.PageSaving.onUpdateSession(data);
- 		})
+@@ -139,9 +129,10 @@
+ 		Zotero.Messaging.addMessageListener("saveAsWebpage", function(data) {
+ 			return Zotero.PageSaving.onSaveAsWebpage(data);
+ 		});
+-		Zotero.Messaging.addMessageListener('updateSession', (data) => {
+-			return Zotero.PageSaving.onUpdateSession(data);
+-		})
 +		// What the person says in the popup about one item: see PageSaving.onAct
 +		Zotero.Messaging.addMessageListener('act', (data) => {
 +			return Zotero.PageSaving.onAct(data);
@@ -56,7 +59,7 @@
  		// add listener to rerun detection on page modifications
  		Zotero.Messaging.addMessageListener("pageModified", Zotero.Utilities.debounce(function() {
  			Zotero.PageSaving.onPageLoad(true);
-@@ -150,10 +144,6 @@
+@@ -150,10 +141,6 @@
  			Zotero.PageSaving.onPageLoad(true);
  		}, 1000));
  
@@ -67,7 +70,7 @@
  		Zotero.Messaging.addMessageListener("expiredBetaBuild", function () {
  			return Zotero.Inject.expiredBetaBuildPrompt();
  		});
-@@ -164,41 +154,6 @@
+@@ -164,41 +151,6 @@
  		});
  	},
  
@@ -109,7 +112,7 @@
  	/**
  	 * Check if React and components are loaded and if not - load into page.
  	 * 
-@@ -229,17 +184,7 @@
+@@ -229,17 +181,7 @@
  
  	async confirm(props) {
  		await Zotero.initializedPromise;
@@ -128,7 +131,7 @@
  	},
  
  	/**
-@@ -288,136 +233,73 @@
+@@ -288,136 +230,73 @@
  		});
  	},
  

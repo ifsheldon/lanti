@@ -1,14 +1,53 @@
 --- a/src/common/ui/ProgressWindow.jsx
 +++ b/src/common/ui/ProgressWindow.jsx
-@@ -105,6 +105,7 @@
+@@ -33,6 +33,12 @@
+ 	return id.startsWith('L') ? 'library': 'collection';
+ }
+ 
++/** The project a place is in, or is. */
++function getLibrary(rows, target) {
++	while (target?.level) target = getParent(rows, target.id);
++	return target;
++}
++
+ function getParent(rows, id) {
+ 	var pos = rows.findIndex(row => row.id == id);
+ 	var row = rows[pos];
+@@ -65,7 +71,6 @@
+ 		
+ 		this.text = {
+ 			more: Zotero.getString('general_more'),
+-			done: Zotero.getString('general_done'),
+ 			tagsPlaceholder: Zotero.getString('progressWindow_tagPlaceholder'),
+ 			filterPlaceholder: Zotero.getString('progressWindow_filterPlaceholder'),
+ 			addNotePlaceholder: Zotero.getString('progressWindow_noteEditorPlaceholder')
+@@ -76,6 +81,8 @@
+ 		this.currentLibraryID = null;
+ 		
+ 		this.headlineSelectNode = React.createRef();
++		this.saveNode = React.createRef();
++		this.tagsNode = React.createRef();
+ 		
+ 		this.handleMouseEnter = this.handleMouseEnter.bind(this);
+ 		this.handleMouseLeave = this.handleMouseLeave.bind(this);
+@@ -104,11 +111,15 @@
+ 		this.expandToTarget = this.expandToTarget.bind(this);
  		this.updateSelectedTags = this.updateSelectedTags.bind(this);
  		this.onTagAutocompleteShown = this.onTagAutocompleteShown.bind(this);
- 		this.sendUpdate	= this.sendUpdate.bind(this);
+-		this.sendUpdate	= this.sendUpdate.bind(this);
++		this.save = this.save.bind(this);
 +		this.held = false;
  	}
  	
  	getInitialState() {
-@@ -117,7 +118,11 @@
+ 		return {
++			// `reading` the page, `ask` where it goes (nothing is written before Save is pressed),
++			// then `saving`. What came of it is in the items' reports and the errors.
++			phase: null,
+ 			headlineText: "",
+ 			target: null,
+ 			targets: null,
+@@ -117,12 +128,16 @@
  			errors: [],
  			note: "",
  			selectedTags: new Set(),
@@ -21,7 +60,13 @@
  		};
  	}
  	
-@@ -137,7 +142,8 @@
+ 	componentDidMount() {
+-		for (let evt of ['changeHeadline', 'makeReadOnly', 'updateProgress', 'addError']) {
++		for (let evt of ['changeHeadline', 'makeReadOnly', 'updateProgress', 'addError', 'setPhase']) {
+ 			this.addMessageListener(`progressWindowIframe.${evt}`, (data) => this[evt](...data));
+ 		}
+ 		this.addMessageListener('progressWindowIframe.shown', this.handleShown.bind(this));
+@@ -137,7 +152,8 @@
  		
  		this.sendMessage('registered');
  		
@@ -31,30 +76,70 @@
  		Zotero.Connector.getPref('canUserAddNote').then(res => {
  			this.canUserAddNote = res;
  		});
-@@ -150,6 +156,13 @@
+@@ -150,15 +166,18 @@
  	
  	
  	componentDidUpdate() {
+-		// Focus the recents drop-down
+-		if (this.focusHeadlineSelect) {
+-			this.focusHeadlineSelect = false;
+-			if (this.headlineSelectNode.current) {
+-				// Don't count this focus as a user interaction
+-				this.ignoreHeadlineSelectFocus = true;
+-				this.headlineSelectNode.current.focus();
+-			}
 +		// Nothing closes by itself while it waits for an answer
 +		let held = this.waits();
 +		if (held != this.held) {
 +			this.held = held;
 +			this.sendMessage('hold', held);
-+		}
+ 		}
 +
- 		// Focus the recents drop-down
- 		if (this.focusHeadlineSelect) {
- 			this.focusHeadlineSelect = false;
-@@ -223,7 +236,7 @@
++		// Return saves
++		if (this.focusSave) {
++			this.focusSave = false;
++			this.saveNode.current?.focus();
++		}
+ 		// Focus the focused tree
+ 		else if (this.focusTreeOnUpdate) {
+ 			this.focusTreeOnUpdate = false;
+@@ -192,10 +211,11 @@
+ 	changeHeadline(text, target, targets, tags) {
+ 		// Target selector mode
+ 		if (targets) {
+-			// On initialization or if collapsed, focus the recents drop-down
++			// On initialization or if collapsed, focus the button
+ 			if (!this.state.targets || !this.state.targetSelectorShown) {
+-				this.focusHeadlineSelect = true;
++				this.focusSave = true;
+ 			}
++			this.currentLibraryID = getLibrary(targets, target)?.id;
+ 			
+ 			// Auto-expand libraries
+ 			targets.forEach((t) => {
+@@ -223,14 +243,19 @@
  		if (!targets) {
  			state.targetSelectorShown = false;
  		}
 -		let targetName = target?.name || "zotero.org";
 +		let targetName = target?.name || "";
  		// Alert that the item is being saved or has already been saved
- 		let alert = this.done ? Zotero.getString("progressWindow_alreadySaved") : `${text} ${targetName}`;
+-		let alert = this.done ? Zotero.getString("progressWindow_alreadySaved") : `${text} ${targetName}`;
++		let doing = this.state.phase == 'ask' ? Zotero.getString('lanti_saveTo') : text;
++		let alert = this.done ? Zotero.getString("progressWindow_alreadySaved") : `${doing} ${targetName}`;
  		document.getElementById("messageAlert").textContent = alert; 
-@@ -280,9 +293,19 @@
+ 		this.existingTags = tags;
+ 		this.setState(state, () => {
+ 			this.setFilter();
+ 		});
++	}
++	
++	setPhase(phase) {
++		this.setState({ phase, errors: [] });
+ 	}
+ 	
+ 	makeReadOnly(target) {
+@@ -280,9 +305,19 @@
  			else if (typeof progress == 'number') {
  				p.percentage = progress;
  			}
@@ -74,25 +159,30 @@
  			return newState;
  		});
  		// Do not being announcing alerts until all top level items are loaded
-@@ -383,7 +406,7 @@
- 		if (!this.supportsTagsAutocomplete) {
- 			tags = tags.join(",");
- 		}
--		this.sendMessage('updated', { target: this.target, note: this.state.note, tags });
-+		this.sendMessage('updated', { target: this.target, tags });
+@@ -376,16 +411,6 @@
+ 		return Zotero.Messaging.addMessageListener(name, handler);
  	}
  	
+-	sendUpdate() {
+-		let tags = [...this.state.selectedTags];
+-		// If Zotero version does not support tags autocomplete, it won't handle tags sent as an array.
+-		// Then, send tags in the old format as a string.
+-		if (!this.supportsTagsAutocomplete) {
+-			tags = tags.join(",");
+-		}
+-		this.sendMessage('updated', { target: this.target, note: this.state.note, tags });
+-	}
+-	
  	//
-@@ -394,9 +417,55 @@
+ 	// Handlers
+ 	//
+@@ -394,10 +419,81 @@
  		if (this.state.targetSelectorShown) {
  			this.focusTreeOnUpdate = true;
  		}
 +		// The place can be known before the frame is seen, and what isn't seen takes no focus
 +		window.requestAnimationFrame(() => {
-+			if (this.headlineSelectNode.current && document.activeElement == document.body) {
-+				this.ignoreHeadlineSelectFocus = true;
-+				this.headlineSelectNode.current.focus();
-+			}
++			if (document.activeElement == document.body) this.saveNode.current?.focus();
 +		});
  	}
  	
@@ -102,7 +192,7 @@
 +
 +	/** Whether it stays open until the person is done with it. */
 +	waits() {
-+		if (this.state.targetSelectorShown || this.state.keyboard) return true;
++		if (this.state.phase == 'ask' || this.state.keyboard) return true;
 +		if (this.state.errors.some(([name]) => name != 'fallback')) return true;
 +		return Array.from(this.state.itemProgress.values()).some(item => {
 +			return item.failed || item.busy || item.report?.status == 'failed' || item.report?.choices?.length;
@@ -118,6 +208,34 @@
 +			return { itemProgress, errors: [] };
 +		});
 +		this.sendMessage('act', { id: item?.id, action, choice });
++	}
++
++	/** Save what was read; or, when it couldn't be, the page's address and title. */
++	save(action = 'save') {
++		if (action == 'save' && !this.asks()) return;
++		let tags = new Set(this.state.selectedTags);
++		// Typed and not yet made a tag
++		let typed = this.tagsNode.current?.state.tagsInput.trim();
++		if (typed) tags.add(typed);
++		this.sendMessage('act', { action, target: this.state.target?.id, tags: [...tags] });
++		// What had the focus goes away
++		this.setState({ phase: 'saving', targetSelectorShown: false, keyboard: false, errors: [] }, () => this.rootNode.focus());
+ 	}
++
++	/** Whether Save would save: the place is known, and the page wasn't found unreadable. */
++	asks() {
++		return this.state.phase == 'ask' && !!this.state.target && !this.failure();
++	}
++
++	/** The place and tags can be chosen. */
++	choosing() {
++		return !!this.state.targets && (this.asks() || this.failure() == 'translationError');
++	}
++
++	/** Why nothing was saved. */
++	failure() {
++		if (this.reports().some(report => report)) return null;
++		return this.state.errors.find(([name]) => name != 'fallback')?.[0];
 +	}
 +
 +	async copyKey(item) {
@@ -136,22 +254,57 @@
 +		}
 +		this.setState({ copied: item.id });
 +		setTimeout(() => this.setState((s) => s.copied == item.id ? { copied: null } : null), 1500);
- 	}
++	}
  	
  	handleMouseEnter() {
-@@ -507,10 +576,10 @@
- 				selectedTags = new Set();
- 			}
- 		}
-+		this.target = target;
- 		this.setState({ target, selectedTags }, () => {
- 			this.sendUpdate();
- 		});
--		this.target = target;
+ 		this.sendMessage('mouseenter');
+@@ -446,11 +542,6 @@
+ 	}
+ 	
+ 	handleHeadlineSelectFocus() {
+-		// The select sometimes gets auto-focused, and we don't want to count those as user interaction
+-		if (this.ignoreHeadlineSelectFocus) {
+-			this.ignoreHeadlineSelectFocus = false;
+-			return;
+-		}
  		this.handleUserInteraction();
  	}
  	
-@@ -565,6 +634,7 @@
+@@ -487,30 +578,9 @@
+ 	
+ 	onTargetChange(id) {
+ 		var target = this.state.targets.find(row => row.id == id);
+-		// Record the library the current target belongs to - it is used to
+-		// pick the right tags for autocompletion
+-		let selectedLibrary = null;
+-		if (target && target.level !== undefined)  {
+-			selectedLibrary = target;
+-			while (selectedLibrary && selectedLibrary.level > 0) {
+-				selectedLibrary = getParent(this.state.targets, selectedLibrary.id);
+-			}
+-		}
+-		// Clear selected tags if the library changes since another group
+-		// may have completely different tags
+-		let selectedTags = this.state.selectedTags;
+-		if (selectedLibrary && selectedLibrary.id !== this.currentLibraryID) {
+-			this.currentLibraryID = selectedLibrary.id;
+-			// If the library has no tags (likely because the older version of Zotero)
+-			// did not send them over, do not clear the tags
+-			if ((this.existingTags[this.currentLibraryID] || []).length) {
+-				selectedTags = new Set();
+-			}
+-		}
+-		this.setState({ target, selectedTags }, () => {
+-			this.sendUpdate();
+-		});
+-		this.target = target;
++		// The library the target belongs to is used to pick the right tags for autocompletion
++		this.currentLibraryID = getLibrary(this.state.targets, target)?.id;
++		this.setState({ target });
+ 		this.handleUserInteraction();
+ 	}
+ 	
+@@ -565,6 +635,7 @@
  		}
  	}
  	handleKeyDown(event) {
@@ -159,16 +312,69 @@
  		if (event.target.classList.contains("ProgressWindow-filterInput")) {
  			// Escape from a non-empty collections filter just clears it 
  			if (event.key == 'Escape' && event.target.value.length > 0) {
-@@ -670,16 +740,39 @@
+@@ -604,7 +675,19 @@
+ 		if (event.altKey || event.ctrlKey || event.metaKey) return;
+ 		
+ 		if (event.key == 'Enter') {
+-			this.handleDone();
++			// It presses a button that has the focus
++			if (event.target.localName == 'button') return;
++			if (event.target.classList.contains("ProgressWindow-filterInput") && event.target.value) {
++				// The place looked for, which is not yet the one chosen
++				let found = this.state.targets.find(row => row.passesFilter);
++				if (found) {
++					this.focusTreeOnUpdate = true;
++					this.onTargetChange(found.id);
++				}
++				return;
++			}
++			if (this.state.phase == 'ask') this.save();
++			else this.handleDone();
+ 		}
+ 		// Consider keyboard navigation of the drop-down equivalent to clicking in the popup
+ 		else {
+@@ -621,7 +704,6 @@
+ 	onTagsKeyPress(event) {
+ 		// Commit tags and close popup on Enter
+ 		if (event.which == 13) {
+-			this.sendUpdate();
+ 			this.handleDone();
+ 		}
+ 	}
+@@ -632,7 +714,6 @@
+ 	
+ 	onTagsBlur() {
+ 		this.sendMessage('enableCloseTimer');
+-		this.sendUpdate();
+ 	}
+ 	
+ 	onNoteChange(event) {
+@@ -649,7 +730,6 @@
+ 
+ 	onNoteBlur() {
+ 		this.sendMessage('enableCloseTimer');
+-		this.sendUpdate();
+ 	}
+ 
+ 	onNoteKeyPress(event) {
+@@ -661,6 +741,7 @@
+ 
+ 	handleDone() {
+ 		//this.headlineSelectNode.current.focus();
++		if (this.state.phase == 'ask') this.sendMessage('act', { action: 'cancel' });
+ 		this.sendMessage('close');
+ 	}
+ 	
+@@ -670,16 +751,46 @@
  	renderHeadline() {
  		return (
  			<div className="ProgressWindow-headline">
 -				{this.state.headlineText}
 -				{this.state.targets
+-					? this.renderHeadlineSelect()
+-					: (this.state.target ? this.renderHeadlineTarget() : "")}
 +				{this.headline()}
-+				{this.nothingNew() ? "" : this.state.targets
- 					? this.renderHeadlineSelect()
- 					: (this.state.target ? this.renderHeadlineTarget() : "")}
++				{this.renderPlace()}
 +				<button className="ProgressWindow-close"
 +						onClick={this.handleDone}
 +						title={Zotero.getString('lanti_close')}
@@ -191,33 +397,131 @@
 +
 +	headline() {
 +		let reports = this.reports();
++		if (this.choosing() || this.state.phase == 'ask' && !this.failure()) return Zotero.getString('lanti_saveTo');
++		if (this.failure()) return Zotero.getString('lanti_notSaved');
++		if (this.state.phase == 'reading') return Zotero.getString('lanti_reading');
 +		if (this.nothingNew()) {
 +			return Zotero.getString(reports.every(report => report.status == 'failed') ? 'lanti_notSaved' : 'lanti_nothingNew');
 +		}
 +		if (reports.length && reports.every(report => report)) return Zotero.getString('lanti_savedTo');
-+		return this.state.headlineText;
++		return Zotero.getString('progressWindow_savingTo');
++	}
++
++	renderPlace() {
++		if (this.choosing()) return this.renderHeadlineSelect();
++		if (!this.state.target || this.nothingNew() || this.failure()) return "";
++		return <span className="ProgressWindow-place">{this.state.target.name}</span>;
 +	}
 +
  	renderHeadlineSelect() {
  		var rowTargets = [
  			this.state.target,
-@@ -833,7 +926,7 @@
+@@ -700,7 +811,7 @@
+ 						onFocus={this.handleHeadlineSelectFocus}
+ 						onChange={this.onHeadlineSelectChange}
+ 						value={this.state.target.id}
+-						aria-label={this.state.headlineText || ""}>
++						aria-label={Zotero.getString('lanti_saveTo')}>
+ 					{rowTargets.map((row) => {
+ 						var props = {
+ 							key: row.id,
+@@ -722,17 +833,6 @@
+ 	
+ 	
+ 	/**
+-	 * Image and target name (old client that doesn't provide collections)
+-	 */
+-	renderHeadlineTarget() {
+-		return <React.Fragment>
+-			<TargetIcon type={getTargetType(this.state.target.id)}/>
+-			{" " + this.state.target.name + "…"}
+-		</React.Fragment>;
+-	}
+-
+-
+-	/**
+ 	 * Clear the value of the collections filter and display all rows
+ 	 */
+ 	clearFilter() {
+@@ -821,10 +921,7 @@
+ 	}
+ 
+ 	updateSelectedTags(tags, callback) {
+-		this.setState({ selectedTags: tags }, () => {
+-			callback();
+-			this.sendUpdate();
+-		});
++		this.setState({ selectedTags: tags }, callback);
+ 	}
+ 
+ 	// Set extra height required for tags autocomplete to fit in the iframe
+@@ -833,7 +930,7 @@
  	}
  
  	renderTargetSelector() {
 -		if (!this.state.targetSelectorShown) return "";
-+		if (!this.state.targetSelectorShown || this.nothingNew()) return "";
++		if (!this.choosing()) return "";
  		const filterElement = (
  			<div className="ProgressWindow-filterWrapper">
  				<input
-@@ -957,15 +1050,14 @@
+@@ -874,20 +971,20 @@
+ 		}
+ 		const tagsInputElement = (
+ 			<TagsInput
++					ref={this.tagsNode}
+ 					existingTags={this.existingTags[this.currentLibraryID] || []}
+ 					selectedTags={this.state.selectedTags}
+ 					supportsTagsAutocomplete={this.supportsTagsAutocomplete}
+ 					updateSelectedTags={this.updateSelectedTags}
+ 					sendMessage={this.sendMessage}
+-					sendUpdate={this.sendUpdate}
+-					handleDone={this.handleDone}
++					handleDone={this.save}
+ 					setAutocompletePopupHeight={this.onTagAutocompleteShown}
+ 				/>
+ 		)
+ 		return (
+ 			<div>
+-				{filterElement}
+-				{targetSelectorElement}
++				{this.state.targetSelectorShown ? filterElement : ""}
++				{this.state.targetSelectorShown ? targetSelectorElement : ""}
+ 				{noteEditorElement}
+ 				{tagsInputElement}
+ 			</div>
+@@ -939,9 +1036,24 @@
+ 		return (
+ 			<div className="ProgressWindow-progressBox">
+ 				{items.map(item => this.renderItem(item))}
++				{this.state.phase == 'ask' && !items.length && !this.failure()
++					? <div className="ProgressWindow-note">{Zotero.getString('lanti_reading')}</div>
++					: ""}
+ 			</div>
+ 		);
+ 	}
++
++	renderButtons() {
++		if (this.state.phase != 'ask' || this.failure()) return "";
++		// A press doesn't take the focus: a tag still being typed would move the button from under it
++		return (
++			<div className="ProgressWindow-buttons" onMouseDown={(e) => e.preventDefault()}>
++				<button className="ProgressWindow-button" onClick={this.handleDone}>{Zotero.getString('general_cancel')}</button>
++				<button ref={this.saveNode} className="ProgressWindow-button is-main" disabled={!this.asks()}
++						onClick={() => this.save()}>{Zotero.getString('lanti_select_save')}</button>
++			</div>
++		);
++	}
+ 	
+ 	/**
+ 	 * Item progress lines
+@@ -957,15 +1069,14 @@
  				marginTop: "4px",
  				marginLeft: "12px"
  			},
 -			item.failed && {
 -				opacity: "1",
 -				color: "red"
-+			(item.failed || item.report) && {
++			(item.failed || item.report || this.state.phase == 'ask') && {
 +				opacity: "1"
  			}
  		);
@@ -229,7 +533,7 @@
  				backgroundImage: `url('${Zotero.UI.style.imageBase}toolbar/cross.png')`,
  				backgroundPosition: ""
  			},
-@@ -976,7 +1068,7 @@
+@@ -976,7 +1087,7 @@
  				backgroundSize: "auto"
  			},
  			// Show item type icon on completion
@@ -238,7 +542,7 @@
  				backgroundImage: `url('${item.iconSrc}')`,
  				backgroundPosition: "",
  				backgroundSize: "contain"
-@@ -984,13 +1076,88 @@
+@@ -984,14 +1095,89 @@
  		);
  		
  		return (
@@ -252,9 +556,9 @@
 +					</div>
 +					{this.renderReport(item)}
  				</div>
-+			</div>
-+		);
-+	}
+ 			</div>
+ 		);
+ 	}
 +
 +	/**
 +	 * What became of an item, and what can be done about it
@@ -270,8 +574,8 @@
 +			<div className="ProgressWindow-report" onKeyPress={(e) => e.stopPropagation()}>
 +				{notes}
 +				{actions.length ? <div className="ProgressWindow-actions">{actions}</div> : ""}
- 			</div>
- 		);
++			</div>
++		);
 +		const note = (text, more = "") => <div className={"ProgressWindow-note" + more}>{text}</div>;
 +
 +		// The PDF of an item
@@ -326,10 +630,11 @@
 +			</React.Fragment>,
 +			actions
 +		);
- 	}
++	}
  	
  	renderErrors() {
-@@ -1008,13 +1175,15 @@
+ 		return (
+@@ -1008,13 +1194,15 @@
  		var contents = "";
  		
  		if (err === "translationError") {
@@ -344,7 +649,7 @@
 +				<span onKeyPress={(e) => e.stopPropagation()}>
 +					{Zotero.getString('lanti_translationFailed')}
 +					{" "}
-+					<button className="ProgressWindow-action" onClick={() => this.act(null, 'webpage')}>
++					<button className="ProgressWindow-action" onClick={() => this.save('webpage')}>
 +						{Zotero.getString('lanti_saveAsPage')}
 +					</button>
 +				</span>
@@ -352,7 +657,7 @@
  		}
  		else if (err === "fallback") {
  			let t1 = `<b>${args[0]}</b>`
-@@ -1024,44 +1193,21 @@
+@@ -1024,44 +1212,20 @@
  			};
  			contents = <span dangerouslySetInnerHTML={html}/>;
  		}
@@ -397,7 +702,6 @@
 +				onlyPDF: 'lanti_onlyPDF',
 +				clientRequired: 'progressWindow_error_clientRequired',
 +				siteAccessLimits: 'lanti_siteLimits',
-+				updateFailed: 'lanti_updateFailed',
 +				unexpectedError: 'lanti_failed'
 +			}[err];
 +			contents = Zotero.getString(name, err === "clientRequired" ? ZOTERO_CONFIG.CLIENT_NAME : args.map(String));
@@ -409,16 +713,25 @@
  				{contents}
  			</div>
  		);
-@@ -1070,7 +1216,7 @@
+@@ -1070,7 +1234,8 @@
  	render() {
  		return (
  			<div ref={(el) => {this.rootNode = el}}
 -					className="ProgressWindow-box"
 +					className={"ProgressWindow-box" + (this.state.keyboard ? " by-keyboard" : "")}
++					tabIndex={-1}
  					onMouseEnter={this.handleMouseEnter}
  					onMouseLeave={this.handleMouseLeave}
  					onClick={this.handleUserInteraction}
-@@ -1093,7 +1239,7 @@
+@@ -1080,6 +1245,7 @@
+ 				{this.renderTargetSelector()}
+ 				{this.renderProgress()}
+ 				{this.renderErrors()}
++				{this.renderButtons()}
+ 			</div>
+ 		);
+ 	}
+@@ -1093,7 +1259,7 @@
  			: "collection.svg";
  		var style = {
  			maskImage: `url('${Zotero.UI.style.imageBase}${image}')`,
@@ -427,3 +740,55 @@
  		};
  		return <div className="ProgressWindow-targetIcon" style={style} />;
  	}
+@@ -1293,7 +1459,6 @@
+ 		this.selectedTagActiveIndex = 0;
+ 		this.isClickingTag = false;
+ 		this.text = {
+-			done: Zotero.getString('general_done'),
+ 			tagsPlaceholder: Zotero.getString('progressWindow_tagPlaceholder')
+ 		};
+ 	}
+@@ -1344,7 +1509,8 @@
+ 		}
+ 		this.setState({ tagsInput: "", currentTagIndex: -1 });
+ 		this.props.updateSelectedTags(selectedTags, () => {
+-			this.tagsInputNode.current.focus();
++			// Gone when Save was pressed with a tag half typed
++			this.tagsInputNode.current?.focus();
+ 		});
+ 	}
+ 
+@@ -1394,7 +1560,7 @@
+ 				this.addTag(newTag);
+ 			}
+ 			else {
+-				this.handleDone();
++				this.props.handleDone();
+ 			}
+ 			event.preventDefault();
+ 			event.stopPropagation();
+@@ -1434,7 +1600,7 @@
+ 					document.querySelector(".ProgressWindow-noteEditor").focus();
+ 				}
+ 				else {
+-					document.querySelector('.tree').focus();
++					(document.querySelector('.tree') || document.querySelector('.ProgressWindow-headlineSelect')).focus();
+ 				}		
+ 			}
+ 			else {
+@@ -1459,7 +1625,6 @@
+ 			this.addTag(this.state.tagsInput);
+ 		}
+ 		this.props.sendMessage('tagsblur');
+-		this.props.sendUpdate();
+ 		this.setState({ showTagsAutocomplete: false });
+ 	}
+ 
+@@ -1508,7 +1673,6 @@
+ 						onFocus={this.onTagsInputFocus}
+ 						onBlur={this.onTagsInputBlur}
+ 					/>
+-					<button className="ProgressWindow-button" onClick={this.props.handleDone}>{this.text.done}</button>
+ 					{willShowAutocomplete ? (
+ 						<div 
+ 							id="tags-autocomplete"

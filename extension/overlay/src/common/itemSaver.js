@@ -84,6 +84,8 @@ ItemSaver.prototype = {
 			uri: this._baseURI,
 		};
 		payload.proxy = this._proxy && this._proxy.toJSON();
+		// What the person chose: see PageSaving._ask
+		Object.assign(payload, this.answer);
 
 		// If saving via a translator on a pdf page, we add that page as an attachment
 		// At time of implementation this only happens for DOI translators
@@ -148,13 +150,9 @@ ItemSaver.prototype = {
 	 * What became of each item, as the app says it: kept as `item.report`.
 	 */
 	take(report) {
-		const made = this._items.some(item => item.report?.status == 'created');
 		for (let item of this._items) {
 			let r = report.items?.find(r => r.id == item.id);
 			if (r) item.report = r;
-		}
-		if (!made && report.items?.some(r => r.status == 'created')) {
-			Zotero.Messaging.sendMessage("progressWindow.sessionCreated", { sessionID: this._sessionID, target: report.target });
 		}
 	},
 

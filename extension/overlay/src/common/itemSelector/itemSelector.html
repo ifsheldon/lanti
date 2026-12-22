@@ -16,6 +16,12 @@
 			<input type="text" id="filter" data-l10n-id="lanti_select_filter" autocomplete="off">
 		</header>
 		<div id="list" role="group"></div>
+		<div id="where">
+			<label for="place" data-l10n-id="lanti_saveTo"></label>
+			<select id="place"></select>
+			<div id="tags"><input type="text" id="tag" list="known-tags" data-l10n-id="progressWindow_tagPlaceholder" autocomplete="off"></div>
+			<datalist id="known-tags"></datalist>
+		</div>
 		<footer>
 			<label><input type="checkbox" id="all"><span data-l10n-id="general_selectAll"></span></label>
 			<span id="count" role="status"></span>

@@ -9,7 +9,7 @@
  	}, arrayBuffer);
  }
  
-@@ -129,6 +129,7 @@
+@@ -129,10 +129,15 @@
  	}
  
  	let metadata = JSON.stringify({
@@ -17,7 +17,16 @@
  		url: this._encodeURLForHeader(attachment.url),
  		contentType: attachment.mimeType,
  		title: this._rfc2047Encode(attachment.title),
-@@ -141,76 +142,9 @@
+-	});
++		// What the person chose: see PageSaving._ask
++		target: attachment.target,
++		tags: attachment.tags,
++	// A header is ASCII; JSON has a way to write the rest
++	}).replace(/[^\x20-\x7e]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+ 
+ 	return Zotero.Connector.callMethod({
+ 		method: "saveStandaloneAttachment",
+@@ -141,77 +146,10 @@
  			"X-Metadata": metadata
  		},
  		queryString: `sessionID=${sessionID}`,
@@ -25,7 +34,7 @@
 +		timeout: 180e3
  	}, arrayBuffer);
  }
--
+ 
 -Zotero.ItemSaver.saveAttachmentToServer = async function(attachment, tab) {
 -	let promises = []
 -	promises.push(this._createServerAttachmentItem(attachment));
@@ -92,10 +101,11 @@
 -	Zotero.debug(`Attachment item created for ${attachment.title}`);
 -	return response.success[0];
 -},
- 
+-
  Zotero.ItemSaver._fetchAttachment = async function(attachment, tab, attemptBotProtectionBypass=true) {
  	let options = { responseType: "arraybuffer", timeout: 60000, successCodes: false };
-@@ -317,139 +251,3 @@
+ 	let cookies;
+@@ -317,139 +255,3 @@
  	}
  	return data;
  }
