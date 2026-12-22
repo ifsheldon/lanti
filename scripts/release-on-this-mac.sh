@@ -178,8 +178,9 @@ for ((i = 0; ; i++)); do
 done
 
 run=$(gh api -X POST "repos/$repo/actions/workflows/$WORKFLOW/dispatches" \
-  -f ref="$BRANCH" -f "inputs[draft]=$draft" -f "inputs[macos_runner]=$vm" --jq .workflow_run_id)
-[[ "$run" =~ ^[0-9]+$ ]] || { run= && die "GitHub didn't say which run it started: https://github.com/$repo/actions"; }
+  -f ref="$BRANCH" -f "inputs[draft]=$draft" -f "inputs[macos_runner]=$vm" \
+  -F return_run_details=true --jq .workflow_run_id)
+[[ "$run" =~ ^[0-9]+$ ]] || { run= && die "GitHub didn't say which run it started. If there is one, cancel it: https://github.com/$repo/actions"; }
 url="https://github.com/$repo/actions/runs/$run"
 say "Building ${commit:0:8}: $url"
 
