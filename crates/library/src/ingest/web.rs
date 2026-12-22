@@ -1,4 +1,4 @@
-//! What a web page gave (spec 7.4): the record a page's translator made in the
+//! What a web page gave (spec 7.5): the record a page's translator made in the
 //! browser, a plain page's title and address, and a PDF the browser fetched. The browser's own
 //! copy of these comes through `lanti-connector`; here they become entries and attachments.
 //!

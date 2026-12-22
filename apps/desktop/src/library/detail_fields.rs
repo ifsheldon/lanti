@@ -16,6 +16,7 @@ use std::borrow::Cow;
 pub const VENUE: &str = ".venue";
 pub const TYPE: &str = ".type";
 pub const KEY: &str = ".key";
+pub const COLLECTIONS: &str = ".collections";
 pub const TAGS: &str = ".tags";
 pub const FILES: &str = ".files";
 pub const ANNOTATIONS: &str = ".annotations";
@@ -93,6 +94,7 @@ pub fn name(id: &str) -> Cow<'static, str> {
         "url" => t::library_url(),
         KEY => t::library_citation_key(),
         ABSTRACT => t::library_abstract(),
+        COLLECTIONS => t::library_collections(),
         TAGS => t::library_tags(),
         FILES => t::library_files(),
         ANNOTATIONS => t::library_col_annotations(),
@@ -118,7 +120,7 @@ pub fn menu(s: &mut App, on: Option<&str>, at: At) {
     for id in USUAL {
         rows = rows.item(pick(id, true));
     }
-    rows = rows.group();
+    rows = rows.item(pick(COLLECTIONS, item.collections().any(|c| !c.is_empty()))).group();
     for id in &own {
         rows = rows.item(pick(id, true));
     }
@@ -136,6 +138,7 @@ pub fn menu(s: &mut App, on: Option<&str>, at: At) {
     }
     let rows = rows.group().item_if(*f != Fields::default(), MenuItem::new("reset", t::library_reset_fields())).done();
     let has: Vec<String> = own.iter().map(ToString::to_string).collect();
+    let filed = item.collections().any(|c| !c.is_empty());
     let on = on.map(str::to_string);
     crate::own_menu::open(s, t::library_choose_fields(), rows, at, move |s, picked, _| {
         let f = &mut s.library.fields;
@@ -143,7 +146,7 @@ pub fn menu(s: &mut App, on: Option<&str>, at: At) {
             ("reset", _) => *f = Fields::default(),
             ("hide", Some(id)) => f.set(id, false),
             (id, _) => {
-                let on = f.shows(id, has.iter().any(|h| h == id));
+                let on = f.shows(id, id == COLLECTIONS && filed || has.iter().any(|h| h == id));
                 f.set(id, !on);
             }
         }

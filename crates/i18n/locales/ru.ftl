@@ -3757,7 +3757,73 @@ library-pasted-copied = { $count ->
     [few] { $count } записи скопированы в { $place }.
    *[other] { $count } записей скопировано в { $place }.
 }
-library-paste-within = Запись лежит только в одной коллекции. Чтобы переместить её, используйте «Вырезать».
+library-paste-link = Вставить как ссылку
+library-add-link-to = Добавить ссылку в
+library-take-out = Убрать из «{ $place }»
+library-linked = { $count ->
+    [one] { $count } запись добавлена ссылкой в { $place }.
+    [few] { $count } записи добавлены ссылками в { $place }.
+   *[other] { $count } записей добавлено ссылками в { $place }.
+}
+library-linked-already = Уже есть в { $place }.
+library-shared-alone = Если поделиться только { $project }, того, что добавлено ссылками из { $other }, там не будет.
+library-links-follow = Ссылки на них в { $project } теперь ведут на новое место.
+library-taken-out = { $count ->
+    [one] { $count } запись убрана из { $place }.
+    [few] { $count } записи убраны из { $place }.
+   *[other] { $count } записей убрано из { $place }.
+}
+library-couldnt-take-out = { $count ->
+    [one] Не удалось убрать { $count } запись из { $place }
+    [few] Не удалось убрать { $count } записи из { $place }
+   *[other] Не удалось убрать { $count } записей из { $place }
+}
+library-couldnt-put-back = Не удалось вернуть убранное
+library-couldnt-link = { $count ->
+    [one] Не удалось добавить ссылку на { $count } запись
+    [few] Не удалось добавить ссылки на { $count } записи
+   *[other] Не удалось добавить ссылки на { $count } записей
+}
+library-couldnt-move = { $count ->
+    [one] Не удалось переместить { $count } запись
+    [few] Не удалось переместить { $count } записи
+   *[other] Не удалось переместить { $count } записей
+}
+library-couldnt-relink = { $count ->
+    [one] Не удалось обновить { $count } ссылку
+    [few] Не удалось обновить { $count } ссылки
+   *[other] Не удалось обновить { $count } ссылок
+}
+library-couldnt-remove-links = { $count ->
+    [one] Не удалось удалить { $count } ссылку
+    [few] Не удалось удалить { $count } ссылки
+   *[other] Не удалось удалить { $count } ссылок
+}
+library-broken-links = Неработающие ссылки: { $names }
+library-broken-links-about = Записи перемещены, переименованы или удалены вне приложения либо находятся в проекте, которого нет на этом компьютере.
+library-remove-links = Удалить эти ссылки
+library-also-out-of = Также убрано из { $places }.
+library-stay-elsewhere = { $count ->
+    [one] { $count } запись есть и в другой коллекции и останется там.
+    [few] { $count } записи есть и в других коллекциях и останутся там.
+   *[other] { $count } записей есть и в других коллекциях и останутся там.
+}
+library-link-in = Ссылка. Сама запись находится в { $place }.
+library-link-in-top = Ссылка. Сама запись не входит ни в одну коллекцию.
+library-link-outside = Ссылка на другой проект: { $path }
+library-drop-move = Переместить в «{ $place }»
+library-drop-link = Добавить ссылку в «{ $place }»
+library-copy-title = Сделать копию?
+library-copy-about = Копия — отдельная запись со своими файлами, заметками и аннотациями. Изменения в одной не затрагивают другую. Чтобы одна и та же запись была в нескольких коллекциях, добавьте ссылку.
+library-link-title = Добавить ссылку?
+library-link-about = Одна и та же запись видна в обеих коллекциях: изменения, аннотации и заметки, сделанные в одной, видны и в другой. Если удалить ссылку, запись останется на месте; если удалить запись, исчезнут и ссылки на неё.
+library-link-about-outside = Запись остаётся в { $other }. Если поделиться только { $project }, её там не будет.
+library-add-link = Добавить ссылку
+library-dont-show-again = Больше не показывать
+library-explain-copies = Пояснять копирование
+library-explain-copies-about = Перед копированием записей объяснять, что такое копия, и спрашивать подтверждение.
+library-explain-links = Пояснять ссылки
+library-explain-links-about = Перед добавлением ссылки на запись объяснять, что такое ссылка, и спрашивать подтверждение.
 library-paste-into-itself = Коллекцию нельзя поместить в саму себя
 library-couldnt-paste-here = Не удалось вставить сюда
 library-couldnt-paste = { $count ->
@@ -3834,6 +3900,82 @@ library-shelf-last-read = Последнее чтение: { $date }
 library-shelf-show = Показать в библиотеке
 library-shelf-empty-title = Здесь пока нечего читать
 library-shelf-empty = Здесь показаны статьи, которые вы читаете, и страница, на которой вы остановились. Новые идут следом, для каждого проекта — свой ряд.
+library-import-zotero = Импортировать из Zotero…
+library-zotero-title = Импорт из Zotero
+library-zotero-about = Записи, файлы, заметки и аннотации из Zotero копируются в «{ $project }». В самом Zotero ничего не меняется.
+library-zotero-places = Запись из нескольких коллекций попадает в одну из них. Остальные становятся её метками.
+library-zotero-mine = Моя библиотека
+library-zotero-go = Импортировать
+library-zotero-pick = Выберите библиотеку для импорта.
+library-zotero-other-folder = Выбрать другую папку…
+library-zotero-folder = Выбрать папку Zotero…
+library-zotero-folder-title = Выберите папку данных Zotero
+library-zotero-looking = Поиск библиотеки Zotero…
+library-zotero-none = На этом компьютере не найдена библиотека Zotero. Если она в другом месте, выберите эту папку.
+library-zotero-not-here = В «{ $name }» нет библиотеки Zotero. Выберите папку, в которой лежит zotero.sqlite.
+library-zotero-busy = Zotero сейчас сохраняет данные. Повторите чуть позже или сначала закройте Zotero.
+library-zotero-old = Эта библиотека создана старой версией Zotero. Откройте её один раз в новой версии Zotero и повторите попытку.
+library-zotero-damaged = Файл библиотеки Zotero повреждён, прочитать его нельзя.
+library-zotero-unreadable = Не удалось прочитать библиотеку Zotero: { $why }
+library-zotero-progress = { $done } из { $total }
+library-zotero-importing = Импорт…
+library-zotero-stop = Остановить
+library-zotero-done = { $count ->
+    [one] Импортирована { $count } запись
+    [few] Импортированы { $count } записи
+   *[other] Импортировано { $count } записей
+}
+library-zotero-already = { $count ->
+    [one] { $count } запись уже была импортирована раньше
+    [few] { $count } записи уже были импортированы раньше
+   *[other] { $count } записей уже были импортированы раньше
+}
+library-zotero-duplicates = { $count ->
+    [one] { $count } запись уже была в библиотеке
+    [few] { $count } записи уже были в библиотеке
+   *[other] { $count } записей уже были в библиотеке
+}
+library-zotero-failed = { $count ->
+    [one] Не удалось импортировать { $count } запись
+    [few] Не удалось импортировать { $count } записи
+   *[other] Не удалось импортировать { $count } записей
+}
+library-zotero-stopped = Импорт остановлен до конца. Запустите его ещё раз, чтобы добавить остальное.
+library-zotero-missing = { $count ->
+    [one] { $count } файла не было на этом компьютере
+    [few] { $count } файлов не было на этом компьютере
+   *[other] { $count } файлов не было на этом компьютере
+}
+library-zotero-unread-files = { $count ->
+    [one] Не удалось прочитать { $count } файл
+    [few] Не удалось прочитать { $count } файла
+   *[other] Не удалось прочитать { $count } файлов
+}
+library-zotero-keys-changed = { $count ->
+    [one] Изменился { $count } ключ цитирования
+    [few] Изменились { $count } ключа цитирования
+   *[other] Изменилось { $count } ключей цитирования
+}
+library-zotero-marks-lost = { $count ->
+    [one] Не удалось разместить { $count } аннотацию
+    [few] Не удалось разместить { $count } аннотации
+   *[other] Не удалось разместить { $count } аннотаций
+}
+library-zotero-notes-failed = { $count ->
+    [one] Не удалось импортировать { $count } заметку
+    [few] Не удалось импортировать { $count } заметки
+   *[other] Не удалось импортировать { $count } заметок
+}
+library-zotero-key-now = { $old } теперь { $key }
+library-zotero-there = В библиотеке: { $key }
+library-zotero-file-missing = Файла «{ $name }» не было на этом компьютере
+library-zotero-file-unread = Не удалось прочитать «{ $name }»
+library-zotero-file-marks = { $count ->
+    [one] Не удалось разместить { $count } аннотацию в «{ $name }»
+    [few] Не удалось разместить { $count } аннотации в «{ $name }»
+   *[other] Не удалось разместить { $count } аннотаций в «{ $name }»
+}
+library-zotero-problems = Записи, на которые стоит взглянуть
 
 cert-command = Подписать сертификатом…
 cert-title = Подписать сертификатом

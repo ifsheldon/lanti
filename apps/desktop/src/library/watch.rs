@@ -69,6 +69,13 @@ impl Watch {
         self.own.retain(|(_, at)| now.duration_since(*at) < OWN);
         self.own.extend(dirs.into_iter().map(|d| (d, now)));
     }
+
+    /// What changed so far is let go of: the whole project is about to be read again.
+    pub(super) fn forget(&mut self) {
+        let mut c = self.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let generation = c.generation;
+        *c = Changes { generation, ..Changes::default() };
+    }
 }
 
 #[derive(Default)]

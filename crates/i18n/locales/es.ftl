@@ -3577,7 +3577,65 @@ library-pasted-copied = { $count ->
     [one] Se copió { $count } elemento a { $place }.
    *[other] Se copiaron { $count } elementos a { $place }.
 }
-library-paste-within = Un elemento está en una sola colección. Usa Cortar para moverlo.
+library-paste-link = Pegar como enlace
+library-add-link-to = Añadir enlace a
+library-take-out = Quitar de «{ $place }»
+library-linked = { $count ->
+    [one] Se enlazó { $count } elemento en { $place }.
+   *[other] Se enlazaron { $count } elementos en { $place }.
+}
+library-linked-already = Ya está en { $place }.
+library-shared-alone = Si compartes solo { $project }, no incluirá lo enlazado desde { $other }.
+library-links-follow = Los enlaces de { $project } ahora llevan a su nuevo lugar.
+library-taken-out = { $count ->
+    [one] Se quitó { $count } elemento de { $place }.
+   *[other] Se quitaron { $count } elementos de { $place }.
+}
+library-couldnt-take-out = { $count ->
+    [one] No se pudo quitar { $count } elemento de { $place }
+   *[other] No se pudieron quitar { $count } elementos de { $place }
+}
+library-couldnt-put-back = No se pudo deshacer la acción de quitarlos
+library-couldnt-link = { $count ->
+    [one] No se pudo enlazar { $count } elemento
+   *[other] No se pudieron enlazar { $count } elementos
+}
+library-couldnt-move = { $count ->
+    [one] No se pudo mover { $count } elemento
+   *[other] No se pudieron mover { $count } elementos
+}
+library-couldnt-relink = { $count ->
+    [one] No se pudo actualizar { $count } enlace
+   *[other] No se pudieron actualizar { $count } enlaces
+}
+library-couldnt-remove-links = { $count ->
+    [one] No se pudo quitar { $count } enlace
+   *[other] No se pudieron quitar { $count } enlaces
+}
+library-broken-links = Enlaces rotos: { $names }
+library-broken-links-about = Los elementos se movieron, renombraron o eliminaron fuera de la aplicación, o están en un proyecto que no está en este ordenador.
+library-remove-links = Quitar estos enlaces
+library-also-out-of = También se quitó de { $places }.
+library-stay-elsewhere = { $count ->
+    [one] { $count } elemento que también está en otra colección se queda allí.
+   *[other] { $count } elementos que también están en otra colección se quedan allí.
+}
+library-link-in = Un enlace. El elemento está en { $place }.
+library-link-in-top = Un enlace. El elemento en sí no está en ninguna colección.
+library-link-outside = Un enlace a otro proyecto: { $path }
+library-drop-move = Mover a «{ $place }»
+library-drop-link = Enlazar en «{ $place }»
+library-copy-title = ¿Hacer una copia?
+library-copy-about = Una copia es un elemento propio, con sus archivos, notas y anotaciones. Cambiar uno no cambia el otro. Para tener el mismo elemento en varias colecciones, añade un enlace.
+library-link-title = ¿Añadir un enlace?
+library-link-about = El mismo elemento aparece en las dos colecciones: lo que cambies, anotes o escribas en una se ve en la otra. Al eliminar el enlace, el elemento sigue donde está; al eliminar el elemento, también se quitan sus enlaces.
+library-link-about-outside = El elemento sigue en { $other }. Si compartes solo { $project }, no lo incluirá.
+library-add-link = Añadir enlace
+library-dont-show-again = No volver a mostrar
+library-explain-copies = Explicar las copias
+library-explain-copies-about = Antes de copiar elementos, explica qué es una copia y pide confirmación.
+library-explain-links = Explicar los enlaces
+library-explain-links-about = Antes de añadir un enlace a un elemento, explica qué es un enlace y pide confirmación.
 library-paste-into-itself = Una colección no puede ir dentro de sí misma
 library-couldnt-paste-here = No se pudo pegar aquí
 library-couldnt-paste = { $count ->
@@ -3653,6 +3711,72 @@ library-shelf-last-read = Última lectura: { $date }
 library-shelf-show = Mostrar en la biblioteca
 library-shelf-empty-title = Aún no hay nada que leer
 library-shelf-empty = Los artículos que estás leyendo aparecen aquí con la página en la que te quedaste, y después los nuevos, con una fila por proyecto.
+library-import-zotero = Importar desde Zotero…
+library-zotero-title = Importar desde Zotero
+library-zotero-about = Copia en «{ $project }» los elementos, archivos, notas y anotaciones que tienes en Zotero. En Zotero no cambia nada.
+library-zotero-places = Un elemento que está en varias colecciones va a una de ellas. Las demás pasan a ser etiquetas.
+library-zotero-mine = Mi biblioteca
+library-zotero-go = Importar
+library-zotero-pick = Elige una biblioteca para importar.
+library-zotero-other-folder = Elegir otra carpeta…
+library-zotero-folder = Elegir la carpeta de Zotero…
+library-zotero-folder-title = Elige la carpeta de datos de Zotero
+library-zotero-looking = Buscando tu biblioteca de Zotero…
+library-zotero-none = No se encontró ninguna biblioteca de Zotero en este ordenador. Si está en otro sitio, elige esa carpeta.
+library-zotero-not-here = No hay ninguna biblioteca de Zotero en «{ $name }». Elige la carpeta que contiene zotero.sqlite.
+library-zotero-busy = Zotero está guardando. Inténtalo de nuevo en un momento o cierra antes Zotero.
+library-zotero-old = Esta biblioteca es de una versión antigua de Zotero. Ábrela una vez en un Zotero actual y vuelve a intentarlo.
+library-zotero-damaged = El archivo de la biblioteca de Zotero está dañado y no se puede leer.
+library-zotero-unreadable = No se pudo leer la biblioteca de Zotero: { $why }
+library-zotero-progress = { $done } de { $total }
+library-zotero-importing = Importando…
+library-zotero-stop = Detener
+library-zotero-done = { $count ->
+    [one] { $count } elemento importado
+   *[other] { $count } elementos importados
+}
+library-zotero-already = { $count ->
+    [one] { $count } elemento ya se había importado
+   *[other] { $count } elementos ya se habían importado
+}
+library-zotero-duplicates = { $count ->
+    [one] { $count } elemento ya estaba en la biblioteca
+   *[other] { $count } elementos ya estaban en la biblioteca
+}
+library-zotero-failed = { $count ->
+    [one] No se pudo importar { $count } elemento
+   *[other] No se pudieron importar { $count } elementos
+}
+library-zotero-stopped = Se detuvo antes del final. Importa otra vez para traer el resto.
+library-zotero-missing = { $count ->
+    [one] { $count } archivo no estaba en este ordenador
+   *[other] { $count } archivos no estaban en este ordenador
+}
+library-zotero-unread-files = { $count ->
+    [one] No se pudo leer { $count } archivo
+   *[other] No se pudieron leer { $count } archivos
+}
+library-zotero-keys-changed = { $count ->
+    [one] Cambió { $count } clave de cita
+   *[other] Cambiaron { $count } claves de cita
+}
+library-zotero-marks-lost = { $count ->
+    [one] No se pudo situar { $count } anotación
+   *[other] No se pudieron situar { $count } anotaciones
+}
+library-zotero-notes-failed = { $count ->
+    [one] No se pudo importar { $count } nota
+   *[other] No se pudieron importar { $count } notas
+}
+library-zotero-key-now = { $old } ahora es { $key }
+library-zotero-there = En la biblioteca como { $key }
+library-zotero-file-missing = «{ $name }» no estaba en este ordenador
+library-zotero-file-unread = No se pudo leer «{ $name }»
+library-zotero-file-marks = { $count ->
+    [one] No se pudo situar { $count } anotación de «{ $name }»
+   *[other] No se pudieron situar { $count } anotaciones de «{ $name }»
+}
+library-zotero-problems = Elementos por revisar
 
 cert-command = Firmar con un certificado…
 cert-title = Firmar con un certificado

@@ -18,6 +18,8 @@
 //!   the data gives (spec 4.1: never applied by itself) until the item is renamed or the offer is
 //!   dismissed, which takes the marker away. Without it a key is the person's choice and nothing
 //!   is offered: a key may be cited already.
+//! - `zotero`: the link to the item this one was imported from (`zotero://select/…`), so that
+//!   importing the same library again passes it over.
 //!
 //! Edits go through `toml_edit`: comments, order and keys this version doesn't know stay.
 
@@ -177,6 +179,15 @@ impl Metadata {
         } else {
             self.doc.remove("provisional-key");
         }
+    }
+
+    /// The item in Zotero this one was imported from: its `zotero://select/…` link.
+    pub fn zotero(&self) -> Option<&str> {
+        self.doc.get("zotero").and_then(Item::as_str)
+    }
+
+    pub fn set_zotero(&mut self, link: &str) {
+        self.doc.insert("zotero", toml_edit::value(link));
     }
 
     /// Whether `path` (inside `assets/`, `/`-separated) is tracked.

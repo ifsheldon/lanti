@@ -1,4 +1,4 @@
-//! The service a browser extension saves papers through (spec 7.4): Zotero's
+//! The service a browser extension saves papers through (spec 7.5): Zotero's
 //! Connector API v3 on 127.0.0.1, as far as the extension uses it for papers, over the
 //! reference library. The CLI (`lib connector`) and the app run the same one, each through its
 //! own [`Host`]: where saves go, which projects may be picked, and who is told.

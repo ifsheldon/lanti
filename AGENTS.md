@@ -2,7 +2,7 @@
 
 This repository is a reference manager built on top of a native PDF reader. The reader's workspace
 (`reader-*` crates, the desktop app, the CLI) is upstream's and is merged in regularly; the
-reference library (`crates/library`, `crates/library-pdf`, `crates/ref-formats`, `crates/state`, `crates/connector`, `crates/connector`,
+reference library (`crates/library`, `crates/library-pdf`, `crates/library-zotero`, `crates/ref-formats`, `crates/state`, `crates/connector`,
 the `library` folders in both apps), the browser extension (`extension/`) and the website (`site/`) are ours. `zotero-pins/` holds submodules
 of Zotero's repositories at the commits our browser connector is measured against
 (`docs/plans/connector.md`): reference only, never edited, and no build of ours needs it.
@@ -49,7 +49,7 @@ and the work a release waits for are GitHub issues. Each thing is written down i
   and put the numbers in the commit message. No regression without saying so.
 - **Rust only.** Native libraries are allowed only behind a backend
   trait, with the reason in a comment where it's used. The one exception is the browser connector's
-  own files, which are JavaScript like the extension they are laid over (`extension/`, spec 7.4).
+  own files, which are JavaScript like the extension they are laid over (`extension/`, spec 7.5).
 - **Keep upstream's files small to change.** New code goes in new crates, modules and files where
   it can; an edit to an upstream file is as small as the feature allows. Upstream is merged in
   regularly, and every changed line there is a possible conflict.
@@ -115,7 +115,7 @@ types say what they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas a
 
 The library is ours and carries the name:
 
-- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-state`, `lanti-connector`, `lanti-ref-formats`); their folders
+- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-library-zotero`, `lanti-state`, `lanti-connector`, `lanti-ref-formats`); their folders
   stay unprefixed (`crates/library`), as upstream's are;
 - the JSON schemas of its own documents are `lanti.<name>/<n>` (`lanti.lib-list/1`);
 - its own environment variables start with `LANTI_` (`LANTI_NET_FAKE`).

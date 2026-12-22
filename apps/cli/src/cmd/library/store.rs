@@ -61,6 +61,26 @@ impl Remember {
         });
     }
 
+    /// Where files were last read at in Zotero, their items now in `project`: kept for those the
+    /// app has no place for yet. One it has nothing of is no longer unread either: being read, or
+    /// read when its item is older than the project here (`lanti_state::reading_status`).
+    pub fn read_to(&self, project: &Path, pages: &[&lanti_library_zotero::ReadAt]) {
+        self.keep("where files were read to", |s| {
+            let seen = s.seen_at(project)?.unwrap_or(i64::MAX);
+            for r in pages {
+                let kept = s.attachment(&r.hash)?;
+                if kept.is_none() {
+                    let old = lanti_state::reading_status(None, r.added, seen) == lanti_state::ReadingStatus::Read;
+                    s.set_status(&r.hash, if old { lanti_state::ReadingStatus::Read } else { lanti_state::ReadingStatus::Reading })?;
+                }
+                if kept.is_none_or(|a| a.position.is_none()) {
+                    s.set_position(&r.hash, lanti_state::Position { page: r.page, offset: 0.0 })?;
+                }
+            }
+            Ok(())
+        });
+    }
+
     /// The item's key changed: its row follows.
     pub fn renamed(&self, project: &Path, old: &str, new: &str) {
         self.keep("a renamed key", |s| s.rename_item(project, old, new).map(drop));
@@ -130,4 +150,18 @@ impl Statuses {
 fn main_hash(item: &Item) -> Option<&str> {
     let main = item.main_attachment()?;
     item.lock.iter().find(|e| e.name == main)?.hash.as_deref()
+}
+
+/// Say `words` on stderr the first time the command line does `what` on this computer: what a
+/// copy or a link is, for someone (or an agent) who has made none yet. Kept in a small file
+/// beside the state store; one that can't be written means it is said again.
+pub fn tell_once(what: &str, words: &str) {
+    let Some(file) = lanti_state::default_path(brand::BUNDLE_ID).and_then(|p| Some(p.parent()?.join("cli-told"))) else { return };
+    let told = std::fs::read_to_string(&file).unwrap_or_default();
+    if told.lines().any(|l| l == what) {
+        return;
+    }
+    note(format!("note: {words} (said once)"));
+    let kept = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&file, format!("{told}{what}\n")));
+    kept.unwrap_or_default();
 }

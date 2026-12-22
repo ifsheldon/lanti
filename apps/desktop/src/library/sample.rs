@@ -67,7 +67,7 @@ fn data(here: bool) -> Option<Data> {
     }
     let config = lanti_library::project::ProjectConfig { name: None, refs: vec![REFS.to_string()] };
     let project = Project { root: PathBuf::from(ROOT), marker: crate::brand::PROJECT_FILE.to_string(), config };
-    Some(Data::new(Library { project, items: vec![item], problems: Vec::new(), collections: Vec::new() }))
+    Some(Data::new(Library { project, items: vec![item], problems: Vec::new(), collections: Vec::new(), links: Vec::new() }))
 }
 
 impl State {

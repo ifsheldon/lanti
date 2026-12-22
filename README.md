@@ -19,7 +19,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 
 - Add a paper by dropping its PDF on the window, or by pasting a DOI, an arXiv id, an ISBN or a link. Its bibliographic data is looked up, and an arXiv paper's PDF is downloaded.
 - Import reference files: BibTeX, RIS, EndNote, CSL JSON, MARC and the other formats Zotero reads.
-- Sort papers into collections, which are ordinary subfolders, and tag them. Search by title, author, venue or tag; Chinese also matches by pinyin.
+- Sort papers into collections, which are ordinary subfolders, and tag them. A paper can be in several collections and is still one paper. Search by title, author, venue or tag; Chinese also matches by pinyin.
 - Copy a paper's citation key or BibTeX, or write the whole project's `.bib`.
 
 **Reading**
@@ -38,11 +38,11 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 
 | | Lanti | Zotero |
 |---|---:|---:|
-| Start, to the first reference on screen | 53 ms | 951 ms |
-| Search, from the last key to the results | 20 ms | 542 ms |
-| Memory, 5 seconds after starting | 62 MB | 406 MB |
+| Start, to the first reference on screen | 84 ms | 838 ms |
+| Search, from the last key to the results | 31 ms | 595 ms |
+| Memory, with ten PDFs open | 372 MB | 1536 MB |
 
-A development version of Lanti and Zotero 10.0.11 on the same Linux computer, each with the same 500 references without PDFs, both drawing without a graphics card. Each number is the median of ten runs; yours will differ.
+A development version of Lanti and Zotero 11.0 on the same Linux computer with an NVIDIA graphics card, each with the same 500 references. Medians of ten runs for startup and search and of five for memory, which leaves out the graphics card’s own; yours will differ.
 
 ## A project on disk
 
@@ -64,7 +64,7 @@ These files are the library. The app keeps its search data and your reading hist
 
 **Syncing.** Lanti doesn't sync by itself. Keep the folder in iCloud or another cloud drive, or manage it with git, and open it on your other computer. The page you reached is remembered on each computer and doesn't travel.
 
-**Coming from Zotero.** One-step import isn't ready yet. For now, export an RDF file from Zotero and drop it on the window: items, notes and tags come along, collections and PDFs don't.
+**Coming from Zotero.** Choose "Import from Zotero…" in an empty library or in the menu, or run `lanti lib import zotero`. Items, collections, tags, notes, files (videos and recordings too) and PDF annotations are copied into your folder; Zotero's own library stays as it is.
 
 ## Build
 

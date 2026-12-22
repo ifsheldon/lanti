@@ -1980,6 +1980,7 @@ dependencies = [
  "lanti-connector",
  "lanti-library",
  "lanti-library-pdf",
+ "lanti-library-zotero",
  "lanti-state",
  "libc",
  "lopdf",
@@ -1994,6 +1995,7 @@ dependencies = [
  "reader-plugins",
  "reader-scan",
  "regex",
+ "rusqlite",
  "schemars",
  "serde",
  "serde_json",
@@ -2026,6 +2028,7 @@ dependencies = [
  "lanti-connector",
  "lanti-library",
  "lanti-library-pdf",
+ "lanti-library-zotero",
  "lanti-state",
  "libc",
  "objc2",
@@ -2100,6 +2103,19 @@ dependencies = [
  "lanti-library",
  "reader-core",
  "reader-ops",
+]
+
+[[package]]
+name = "lanti-library-zotero"
+version = "0.1.0"
+dependencies = [
+ "lanti-library",
+ "lanti-library-pdf",
+ "lanti-ref-formats",
+ "reader-core",
+ "rusqlite",
+ "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

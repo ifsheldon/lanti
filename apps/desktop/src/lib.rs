@@ -360,7 +360,8 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         // ≡ menu off macOS.
         .on_modifiers(|s: &mut App, m: rune::Mods, tx: &mut Tx| {
             let tapped = keymap::alt_tap(s, m);
-            if !split::alt(s, m.alt) && !tapped {
+            // Rows being dragged say what letting go does, by whether Alt is down (library/row_drag.rs).
+            if !split::alt(s, m.alt) && !tapped && !library::row_drag::on(s) {
                 tx.live_only();
             }
         })
@@ -524,7 +525,8 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
         // menu off macOS.
         .on_modifiers(|s: &mut App, m: rune::Mods, tx: &mut Tx| {
             let tapped = keymap::alt_tap(s, m);
-            if !split::alt(s, m.alt) && !tapped {
+            // Rows being dragged say what letting go does, by whether Alt is down (library/row_drag.rs).
+            if !split::alt(s, m.alt) && !tapped && !library::row_drag::on(s) {
                 tx.live_only();
             }
         })

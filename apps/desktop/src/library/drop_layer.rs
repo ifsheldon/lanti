@@ -254,7 +254,7 @@ fn table_words(s: &App) -> String {
         if attaches(s, item) {
             return t::library_drop_attach(&item.key);
         }
-        return add_to(&project, &item.collection_path());
+        return add_to(&project, &ingest::beside(s, item));
     }
     if drag(s).is_some_and(|d| d.xfdf) {
         return t::library_drop_annotations_where().to_string();

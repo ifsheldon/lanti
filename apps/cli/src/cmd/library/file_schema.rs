@@ -1,5 +1,5 @@
 //! The library's file formats for `schema` (spec 11.1: agents learn from it to read and write the
-//! project's files directly): the four item files, the project marker and the registry, each as
+//! project's files directly): the four item files, a link, the project marker and the registry, each as
 //! a JSON Schema of what the file holds (TOML and BibTeX described as the values they parse to).
 //! The lists that the code keeps (field orders, kinds, colours, the marker's name) are filled in
 //! from it when the schema is printed, so the two can't disagree.
@@ -205,6 +205,19 @@ struct LockEntryFormat {
     url: Option<String>,
 }
 
+/// `link.toml`, alone in a folder of a collection: the item it names, kept elsewhere, is in this
+/// collection too (`lib link` makes one). Only `path` is followed. A folder with `ref.bib` is an
+/// item, whatever else is in it. Unknown keys are kept.
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
+struct LinkFormat {
+    /// The item's citation key, for a person to tell what a broken link was to.
+    #[serde(default)]
+    item: Option<String>,
+    /// The item's folder, relative to the folder `link.toml` is in, `/`-separated on every system.
+    path: String,
+}
+
 /// The project marker, MARKER at the project's root: the folder is a project. Commands find it
 /// as git finds a repository, from the current folder up. Unknown keys are kept.
 #[derive(JsonSchema)]
@@ -214,8 +227,8 @@ struct ProjectFormat {
     #[serde(default)]
     name: Option<String>,
     /// The reference directories, relative to the root; `["refs"]` without it. A folder in one
-    /// holding `ref.bib` is an item (and nothing under it is searched); other folders are
-    /// collections. Folders starting with `.` and symbolic links to folders are skipped.
+    /// holding `ref.bib` is an item (and nothing under it is searched), one holding `link.toml` a
+    /// link to one; other folders are collections. Folders starting with `.` and symbolic links to folders are skipped.
     #[serde(default)]
     refs: Option<Vec<String>>,
 }
@@ -249,6 +262,7 @@ pub fn schema(name: &str) -> Option<Schema> {
         item::BIB_FILE => "lib-file-ref",
         item::METADATA_FILE => "lib-file-metadata",
         item::LOCK_FILE => "lib-file-lock",
+        lanti_library::link::LINK_FILE => "lib-file-link",
         "projects.toml" => "lib-file-registry",
         n if n == brand::PROJECT_FILE => "lib-file-project",
         n => n,
@@ -258,6 +272,7 @@ pub fn schema(name: &str) -> Option<Schema> {
         "lib-file-ref" => schema_for!(RefBibFormat),
         "lib-file-metadata" => schema_for!(MetadataFormat),
         "lib-file-lock" => schema_for!(LockFormat),
+        "lib-file-link" => schema_for!(LinkFormat),
         "lib-file-project" => schema_for!(ProjectFormat),
         "lib-file-registry" => schema_for!(RegistryFormat),
         _ => return None,

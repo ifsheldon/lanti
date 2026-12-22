@@ -3570,7 +3570,65 @@ library-pasted-copied = { $count ->
     [one] { $count } Eintrag nach { $place } kopiert.
    *[other] { $count } Einträge nach { $place } kopiert.
 }
-library-paste-within = Ein Eintrag liegt in genau einer Sammlung. Zum Bewegen „Ausschneiden“ verwenden.
+library-paste-link = Als Verknüpfung einsetzen
+library-add-link-to = Verknüpfung hinzufügen zu
+library-take-out = Aus „{ $place }“ entfernen
+library-linked = { $count ->
+    [one] { $count } Eintrag in { $place } verknüpft.
+   *[other] { $count } Einträge in { $place } verknüpft.
+}
+library-linked-already = Bereits in { $place }.
+library-shared-alone = Wird { $project } allein weitergegeben, fehlt, was aus { $other } verknüpft ist.
+library-links-follow = Verknüpfungen in { $project } führen jetzt zum neuen Ort.
+library-taken-out = { $count ->
+    [one] { $count } Eintrag aus { $place } entfernt.
+   *[other] { $count } Einträge aus { $place } entfernt.
+}
+library-couldnt-take-out = { $count ->
+    [one] { $count } Eintrag konnte nicht aus { $place } entfernt werden
+   *[other] { $count } Einträge konnten nicht aus { $place } entfernt werden
+}
+library-couldnt-put-back = Das Entfernen konnte nicht widerrufen werden
+library-couldnt-link = { $count ->
+    [one] { $count } Eintrag konnte nicht verknüpft werden
+   *[other] { $count } Einträge konnten nicht verknüpft werden
+}
+library-couldnt-move = { $count ->
+    [one] { $count } Eintrag konnte nicht bewegt werden
+   *[other] { $count } Einträge konnten nicht bewegt werden
+}
+library-couldnt-relink = { $count ->
+    [one] { $count } Verknüpfung konnte nicht aktualisiert werden
+   *[other] { $count } Verknüpfungen konnten nicht aktualisiert werden
+}
+library-couldnt-remove-links = { $count ->
+    [one] { $count } Verknüpfung konnte nicht entfernt werden
+   *[other] { $count } Verknüpfungen konnten nicht entfernt werden
+}
+library-broken-links = Defekte Verknüpfungen: { $names }
+library-broken-links-about = Die Einträge wurden außerhalb der App bewegt, umbenannt oder gelöscht oder liegen in einem Projekt, das nicht auf diesem Computer ist.
+library-remove-links = Diese Verknüpfungen entfernen
+library-also-out-of = Auch aus { $places } entfernt.
+library-stay-elsewhere = { $count ->
+    [one] { $count } Eintrag, der auch in einer anderen Sammlung ist, bleibt dort.
+   *[other] { $count } Einträge, die auch in einer anderen Sammlung sind, bleiben dort.
+}
+library-link-in = Eine Verknüpfung. Der Eintrag liegt in { $place }.
+library-link-in-top = Eine Verknüpfung. Der Eintrag selbst liegt in keiner Sammlung.
+library-link-outside = Verknüpfung mit einem anderen Projekt: { $path }
+library-drop-move = Nach „{ $place }“ bewegen
+library-drop-link = In „{ $place }“ verknüpfen
+library-copy-title = Eine Kopie erstellen?
+library-copy-about = Eine Kopie ist ein eigener Eintrag mit eigenen Dateien, Notizen und Anmerkungen. Änderungen am einen wirken sich nicht auf den anderen aus. Soll derselbe Eintrag in mehreren Sammlungen stehen, füge stattdessen eine Verknüpfung hinzu.
+library-link-title = Eine Verknüpfung hinzufügen?
+library-link-about = Derselbe Eintrag erscheint in beiden Sammlungen: Was du in der einen änderst, anmerkst oder notierst, zeigt auch die andere. Löschst du die Verknüpfung, bleibt der Eintrag, wo er ist; löschst du den Eintrag, verschwinden auch seine Verknüpfungen.
+library-link-about-outside = Der Eintrag bleibt in { $other }. Wird { $project } allein weitergegeben, ist er nicht dabei.
+library-add-link = Verknüpfung hinzufügen
+library-dont-show-again = Nicht mehr anzeigen
+library-explain-copies = Kopien erklären
+library-explain-copies-about = Vor dem Kopieren von Einträgen erklären, was eine Kopie ist, und nachfragen.
+library-explain-links = Verknüpfungen erklären
+library-explain-links-about = Vor dem Hinzufügen einer Verknüpfung erklären, was sie ist, und nachfragen.
 library-paste-into-itself = Eine Sammlung kann nicht in sich selbst liegen
 library-couldnt-paste-here = Einsetzen hier nicht möglich
 library-couldnt-paste = { $count ->
@@ -3646,6 +3704,72 @@ library-shelf-last-read = Zuletzt gelesen: { $date }
 library-shelf-show = In Bibliothek zeigen
 library-shelf-empty-title = Noch nichts zu lesen
 library-shelf-empty = Hier stehen die Artikel, die du gerade liest, mit der letzten Seite. Neue folgen dahinter, pro Projekt eine Reihe.
+library-import-zotero = Aus Zotero importieren …
+library-zotero-title = Aus Zotero importieren
+library-zotero-about = Kopiert deine Einträge, Dateien, Notizen und Anmerkungen aus Zotero nach „{ $project }“. In Zotero ändert sich nichts.
+library-zotero-places = Ein Eintrag aus mehreren Sammlungen kommt in eine davon. Die anderen werden zu Schlagwörtern.
+library-zotero-mine = Meine Bibliothek
+library-zotero-go = Importieren
+library-zotero-pick = Wähle eine Bibliothek zum Importieren.
+library-zotero-other-folder = Anderen Ordner wählen …
+library-zotero-folder = Zotero-Ordner wählen …
+library-zotero-folder-title = Datenordner von Zotero wählen
+library-zotero-looking = Zotero-Bibliothek wird gesucht …
+library-zotero-none = Auf diesem Computer wurde keine Zotero-Bibliothek gefunden. Liegt sie woanders, wähle den Ordner aus.
+library-zotero-not-here = In „{ $name }“ ist keine Zotero-Bibliothek. Wähle den Ordner, in dem zotero.sqlite liegt.
+library-zotero-busy = Zotero speichert gerade. Versuche es gleich noch einmal oder beende Zotero zuerst.
+library-zotero-old = Diese Bibliothek stammt aus einer alten Zotero-Version. Öffne sie einmal in einem aktuellen Zotero und versuche es dann erneut.
+library-zotero-damaged = Die Bibliotheksdatei von Zotero ist beschädigt und kann nicht gelesen werden.
+library-zotero-unreadable = Die Zotero-Bibliothek konnte nicht gelesen werden: { $why }
+library-zotero-progress = { $done } von { $total }
+library-zotero-importing = Wird importiert …
+library-zotero-stop = Stoppen
+library-zotero-done = { $count ->
+    [one] { $count } Eintrag importiert
+   *[other] { $count } Einträge importiert
+}
+library-zotero-already = { $count ->
+    [one] { $count } Eintrag wurde schon früher importiert
+   *[other] { $count } Einträge wurden schon früher importiert
+}
+library-zotero-duplicates = { $count ->
+    [one] { $count } Eintrag war schon in der Bibliothek
+   *[other] { $count } Einträge waren schon in der Bibliothek
+}
+library-zotero-failed = { $count ->
+    [one] { $count } Eintrag konnte nicht importiert werden
+   *[other] { $count } Einträge konnten nicht importiert werden
+}
+library-zotero-stopped = Vor dem Ende gestoppt. Importiere noch einmal, um den Rest zu holen.
+library-zotero-missing = { $count ->
+    [one] { $count } Datei war nicht auf diesem Computer
+   *[other] { $count } Dateien waren nicht auf diesem Computer
+}
+library-zotero-unread-files = { $count ->
+    [one] { $count } Datei konnte nicht gelesen werden
+   *[other] { $count } Dateien konnten nicht gelesen werden
+}
+library-zotero-keys-changed = { $count ->
+    [one] { $count } Zitierschlüssel hat sich geändert
+   *[other] { $count } Zitierschlüssel haben sich geändert
+}
+library-zotero-marks-lost = { $count ->
+    [one] { $count } Anmerkung konnte nicht zugeordnet werden
+   *[other] { $count } Anmerkungen konnten nicht zugeordnet werden
+}
+library-zotero-notes-failed = { $count ->
+    [one] { $count } Notiz konnte nicht importiert werden
+   *[other] { $count } Notizen konnten nicht importiert werden
+}
+library-zotero-key-now = { $old } heißt jetzt { $key }
+library-zotero-there = In der Bibliothek als { $key }
+library-zotero-file-missing = „{ $name }“ war nicht auf diesem Computer
+library-zotero-file-unread = „{ $name }“ konnte nicht gelesen werden
+library-zotero-file-marks = { $count ->
+    [one] { $count } Anmerkung in „{ $name }“ konnte nicht zugeordnet werden
+   *[other] { $count } Anmerkungen in „{ $name }“ konnten nicht zugeordnet werden
+}
+library-zotero-problems = Einträge zum Prüfen
 
 cert-command = Mit Zertifikat signieren…
 cert-title = Mit Zertifikat signieren

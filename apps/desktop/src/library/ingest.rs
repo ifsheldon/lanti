@@ -457,6 +457,13 @@ fn picture_file(png: &[u8]) -> std::io::Result<PathBuf> {
     Ok(file)
 }
 
+/// The collection a file dropped on `item`'s row goes into, beside it: where it shows, which is a
+/// link's collection when only a link to it is in the one picked.
+pub(super) fn beside(s: &App, item: &lanti_library::Item) -> String {
+    let picked = s.library.pick.parts().unwrap_or_default();
+    item.place_in(&picked).unwrap_or(&item.collection).join("/")
+}
+
 /// A PDF dropped on an item: its attachment when it has none (spec 7.1); otherwise, and for
 /// anything else, as if dropped beside it, in its collection.
 pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
@@ -464,7 +471,7 @@ pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
         return;
     }
     let Some(item) = s.library.data.as_ref().and_then(|d| d.lib.items.get(index)) else { return };
-    let (key, collection, bare) = (item.key.clone(), item.collection_path(), item.attachments().is_empty());
+    let (key, collection, bare) = (item.key.clone(), beside(s, item), item.attachments().is_empty());
     if let [one] = files
         && bare
         && lanti_library::ingest::looks_like_pdf(one)
@@ -646,10 +653,15 @@ pub fn arrived(s: &mut App) {
 /// this window asks whether to. It quits by itself once the last one is in (`leave`).
 pub fn holds_quit(s: &mut App, how: Closing) -> bool {
     let q = s.library.back.ingest.borrow();
-    let go = q.rows.is_empty() || q.quit_now == Some(s.shared.quits.get());
+    let go = (q.rows.is_empty() && s.library.back.left_to_import() == 0) || q.quit_now == Some(s.shared.quits.get());
     drop(q);
     s.library.ingest.leaving = (!go).then_some(how);
     !go
+}
+
+/// Items still coming in: papers being added, and an import's.
+pub(super) fn left(back: &Back) -> usize {
+    back.ingest.borrow().left() + back.left_to_import()
 }
 
 /// The question's answer: quit at once, without what's left.
@@ -668,7 +680,7 @@ pub fn stay(s: &mut App) {
 
 /// Everything is in: the quit that waited for it goes on.
 pub(super) fn leave(s: &mut App, tx: &mut Tx) -> bool {
-    if s.library.ingest.leaving.is_none() || s.library.back.ingest.borrow().left() > 0 {
+    if s.library.ingest.leaving.is_none() || left(&s.library.back) > 0 {
         return false;
     }
     let Some(how) = s.library.ingest.leaving.take() else { return false };

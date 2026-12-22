@@ -5,11 +5,13 @@
 //!
 //! Also here: the not-found screen (the global project's folder gone: a drive not mounted), and
 //! the library's settings: the two above, which Settings ▸ General shows again under Library,
-//! and where a drop on another project leaves the library, which only Settings has.
+//! and where a drop on another project leaves the library and whether copies and links are
+//! explained before one is made (`links`), which only Settings has.
 
 use super::projects::Refused;
 use crate::app::App;
 use crate::tokens;
+use lanti_library::transfer::Mode;
 use reader_i18n::t;
 use rune::{Align, El, TextEdit, Tx, col, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, Kit, Switch};
@@ -244,8 +246,8 @@ pub fn missing(path: &Path, k: &Kit, dark: bool) -> El {
         .child(row().gap(8.0).mt(8.0).child(other).child(retry(k)))
 }
 
-/// Settings ▸ General ▸ Library: the name, the recognition switch, and where a drop on another
-/// project leaves the library.
+/// Settings ▸ General ▸ Library: the name, the recognition switch, where a drop on another
+/// project leaves the library, and whether copies and links are explained.
 pub fn settings(s: &App, k: &Kit) -> El {
     let name = field(&s.library.first.settings_name, SETTINGS_NAME, t::library_your_name_short(), false, k)
         .w(220.0)
@@ -263,10 +265,16 @@ pub fn settings(s: &App, k: &Kit) -> El {
     let switch = Switch::new(on).label(t::library_recognize()).hide_label().on_toggle(move |_: &mut App| set_recognize(!on)).build(crate::chrome::switch_kit(k.dark)).key("library-recognize-switch");
     let follow = drop_switches();
     let follow = Switch::new(follow).label(t::library_follow_drop()).hide_label().on_toggle(move |_: &mut App| set_drop_switches(!follow)).build(crate::chrome::switch_kit(k.dark)).key("library-follow-drop-switch");
+    let explain = |mode: Mode, key: &'static str, label: &str| {
+        let on = super::links::explains(mode);
+        Switch::new(on).label(label.to_string()).hide_label().on_toggle(move |_: &mut App| super::links::set_explains(mode, !on)).build(crate::chrome::switch_kit(k.dark)).key(key)
+    };
     let rows = [
         crate::settings::setting(k, "annotation-name", t::library_your_name_short(), Some(t::library_your_name_about()), Some(name)),
         crate::settings::setting(k, "recognize-pdfs", t::library_recognize(), Some(t::library_recognize_about()), Some(switch)),
         crate::settings::setting(k, "drop-other-project", t::library_follow_drop(), Some(t::library_follow_drop_about()), Some(follow)),
+        crate::settings::setting(k, "explain-copies", t::library_explain_copies(), Some(t::library_explain_copies_about()), Some(explain(Mode::Copy, "library-explain-copies-switch", t::library_explain_copies()))),
+        crate::settings::setting(k, "explain-links", t::library_explain_links(), Some(t::library_explain_links_about()), Some(explain(Mode::Link, "library-explain-links-switch", t::library_explain_links()))),
     ];
     #[cfg(not(target_arch = "wasm32"))]
     let rows = rows.into_iter().chain(super::connector::settings(k));

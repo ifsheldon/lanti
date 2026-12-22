@@ -762,6 +762,7 @@ fn table() -> Vec<Command> {
         new_item(7, |s, _| crate::library::blank::add(s, new_item_kind(7).0)),
         new_item(8, |s, _| crate::library::blank::add(s, new_item_kind(8).0)),
         plain("File", msg::LIBRARY_NEW_COLLECTION, crate::library::collections::new_command).id_("library-new-collection").when(crate::library::collections::can_create),
+        plain("File", msg::LIBRARY_IMPORT_ZOTERO, crate::library::import_zotero).id_("library-import-zotero").when(crate::library::can_add),
         plain("File", msg::LIBRARY_EXPORT_BIB, crate::library::export_bib).id_("library-export-bib").when(crate::library::can_add),
         plain("File", msg::SCAN_NEW, crate::scan::new_document).needs(Needs::Scanner),
         plain("File", msg::MERGE_PDFS, crate::edit::split_merge::open_merge).id_("merge-pdfs"),
@@ -838,6 +839,8 @@ fn table() -> Vec<Command> {
         item("Edit", msg::CUT, same("mod+x"), crate::library::clip::cut).popup_only_().id_("library-cut").when(crate::library::clip::can_take),
         item("Edit", msg::COPY, same("mod+c"), crate::library::clip::copy).popup_only_().id_("library-copy").when(crate::library::clip::can_take),
         item("Edit", msg::PASTE, same("mod+v"), crate::library::clip::paste_command).popup_only_().id_("library-paste").when(crate::library::clip::can_paste),
+        // Nothing of the system's: in macOS's Edit menu too, while it can run.
+        plain("Edit", msg::LIBRARY_PASTE_LINK, crate::library::clip::paste_link_command).after_standard().id_("library-paste-link").when(crate::library::clip::can_paste_link),
         item("Edit", msg::COPY, same("mod+c"), |s, _| s.copy()).popup_only_().when(copies_pages),
         // A text box copied here (edit/text_box.rs), else an image on the page in view
         // (edit/picture.rs). ⌘V reads the clipboard on purpose, so an image kept here pastes even

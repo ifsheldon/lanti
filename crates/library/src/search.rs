@@ -44,9 +44,12 @@ impl Filter {
     /// range over it.
     pub fn matches(&self, item: &Item, last_read: impl Fn(&Item) -> Option<i64>) -> bool {
         if let Some(c) = &self.collection {
-            // Each part wanted is the item's at that depth.
-            let mut have = item.collection.iter();
-            if !c.split('/').filter(|p| !p.is_empty()).all(|want| have.next().is_some_and(|h| h == want)) {
+            // Each part wanted is the item's, or one of its links', at that depth.
+            let holds = |have: &[String]| {
+                let mut have = have.iter();
+                c.split('/').filter(|p| !p.is_empty()).all(|want| have.next().is_some_and(|h| h == want))
+            };
+            if !item.collections().any(holds) {
                 return false;
             }
         }

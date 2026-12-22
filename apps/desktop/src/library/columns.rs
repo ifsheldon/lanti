@@ -179,7 +179,7 @@ fn fit(s: &mut App, columns: &[Column]) {
                 .visible
                 .iter()
                 .map(|&ix| match c {
-                    Column::Title => UNREAD_MARK_W + measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
+                    Column::Title => UNREAD_MARK_W + if super::links::where_it_is(st, &d.lib.items[ix]).is_some() { super::links::MARK_W } else { 0.0 } + measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
                     Column::Tags => tag_chips_width(&d.lib.items[ix].tags),
                     Column::Attachment => 14.0,
                     c => measure(&cell_text(st, d, ix, c), font),

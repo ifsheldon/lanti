@@ -57,6 +57,13 @@ impl Index {
         self.lib.items.iter().enumerate().find_map(|(i, it)| it.lock.iter().find(|e| !e.is_asset() && e.hash.as_deref() == Some(hash)).map(|e| (i, it.dir.join(&e.name))).filter(|(_, p)| p.is_file()))
     }
 
+    /// Whether only a scan shows what changed in the item folders `dirs`: one is another
+    /// project's (read by a link, its folder outside this one), or an item with links went or
+    /// moved, and they with it.
+    pub fn needs_scan(&self, dirs: &[PathBuf]) -> bool {
+        self.lib.items.iter().filter(|i| i.outside || !i.links.is_empty()).any(|i| dirs.contains(&i.dir) && (i.outside || !i.dir.join(crate::item::BIB_FILE).is_file()))
+    }
+
     /// Items read again: changed in place, gone, or new (at the end).
     pub fn apply(&mut self, read: Vec<ReadItem>) {
         // Found by their row id rather than compared with every item's folder: 300 folders read
@@ -66,7 +73,9 @@ impl Index {
         let mut gone: Vec<bool> = Vec::new();
         for (dir, item) in read {
             match (self.row_of(&refs, &dir), item) {
-                (Some(i), Some((item, row))) => {
+                (Some(i), Some((mut item, row))) => {
+                    // Its links are in other folders: as they were.
+                    item.links = std::mem::take(&mut self.lib.items[i].links);
                     self.lib.items[i] = item;
                     self.rows[i] = row;
                     if let Some(g) = gone.get_mut(i) {

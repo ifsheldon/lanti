@@ -3876,7 +3876,81 @@ library-pasted-copied = { $count ->
     [one] نُسخ عنصر واحد إلى { $place }.
    *[other] نُسخت { $count } عناصر إلى { $place }.
 }
-library-paste-within = يكون العنصر في مجموعة واحدة فقط. استخدم القص لنقله.
+library-paste-link = لصق كرابط
+library-add-link-to = إضافة رابط إلى
+library-take-out = إزالة من “{ $place }”
+library-linked = { $count ->
+    [one] رُبط عنصر واحد في { $place }.
+    [two] رُبط عنصران في { $place }.
+    [few] رُبطت { $count } عناصر في { $place }.
+   *[other] رُبط { $count } عنصرًا في { $place }.
+}
+library-linked-already = موجود في { $place } بالفعل.
+library-shared-alone = إذا شُورك { $project } وحده، فلن يتضمن ما رُبط من { $other }.
+library-links-follow = الروابط إليها في { $project } تؤدي الآن إلى مكانها الجديد.
+library-taken-out = { $count ->
+    [one] أُزيل عنصر واحد من { $place }.
+    [two] أُزيل عنصران من { $place }.
+    [few] أُزيلت { $count } عناصر من { $place }.
+   *[other] أُزيل { $count } عنصرًا من { $place }.
+}
+library-couldnt-take-out = { $count ->
+    [one] تعذّرت إزالة عنصر واحد من { $place }
+    [two] تعذّرت إزالة عنصرين من { $place }
+    [few] تعذّرت إزالة { $count } عناصر من { $place }
+   *[other] تعذّرت إزالة { $count } عنصرًا من { $place }
+}
+library-couldnt-put-back = تعذّر التراجع عن الإزالة
+library-couldnt-link = { $count ->
+    [one] تعذّر ربط عنصر واحد
+    [two] تعذّر ربط عنصرين
+    [few] تعذّر ربط { $count } عناصر
+   *[other] تعذّر ربط { $count } عنصرًا
+}
+library-couldnt-move = { $count ->
+    [one] تعذّر نقل عنصر واحد
+    [two] تعذّر نقل عنصرين
+    [few] تعذّر نقل { $count } عناصر
+   *[other] تعذّر نقل { $count } عنصرًا
+}
+library-couldnt-relink = { $count ->
+    [one] تعذّر تحديث رابط واحد
+    [two] تعذّر تحديث رابطين
+    [few] تعذّر تحديث { $count } روابط
+   *[other] تعذّر تحديث { $count } رابطًا
+}
+library-couldnt-remove-links = { $count ->
+    [one] تعذّرت إزالة رابط واحد
+    [two] تعذّرت إزالة رابطين
+    [few] تعذّرت إزالة { $count } روابط
+   *[other] تعذّرت إزالة { $count } رابطًا
+}
+library-broken-links = روابط معطّلة: { $names }
+library-broken-links-about = نُقلت العناصر أو أُعيدت تسميتها أو حُذفت خارج التطبيق، أو أنها في مشروع غير موجود على هذا الكمبيوتر.
+library-remove-links = إزالة هذه الروابط
+library-also-out-of = أُزيل أيضًا من { $places }.
+library-stay-elsewhere = { $count ->
+    [one] عنصر واحد موجود في مجموعة أخرى أيضًا يبقى فيها.
+    [two] عنصران موجودان في مجموعة أخرى أيضًا يبقيان فيها.
+    [few] { $count } عناصر موجودة في مجموعة أخرى أيضًا تبقى فيها.
+   *[other] { $count } عنصرًا موجودة في مجموعة أخرى أيضًا تبقى فيها.
+}
+library-link-in = رابط. العنصر موجود في { $place }.
+library-link-in-top = رابط. العنصر نفسه ليس في أي مجموعة.
+library-link-outside = رابط إلى مشروع آخر: { $path }
+library-drop-move = نقل إلى “{ $place }”
+library-drop-link = ربط في “{ $place }”
+library-copy-title = إنشاء نسخة؟
+library-copy-about = النسخة عنصر مستقل له ملفاته وملاحظاته وتعليقاته التوضيحية. تغيير أحدهما لا يغيّر الآخر. ليظهر العنصر نفسه في عدة مجموعات، أضف رابطًا بدلًا من ذلك.
+library-link-title = إضافة رابط؟
+library-link-about = يظهر العنصر نفسه في المجموعتين: ما تغيّره أو تعلّق عليه أو تدوّنه في إحداهما يظهر في الأخرى. حذف الرابط يُبقي العنصر في مكانه، وحذف العنصر يزيل روابطه أيضًا.
+library-link-about-outside = يبقى العنصر في { $other }. إذا شُورك { $project } وحده، فلن يتضمنه.
+library-add-link = إضافة رابط
+library-dont-show-again = عدم العرض مرة أخرى
+library-explain-copies = شرح النسخ
+library-explain-copies-about = قبل نسخ العناصر، يوضّح ما هي النسخة ويطلب التأكيد.
+library-explain-links = شرح الروابط
+library-explain-links-about = قبل إضافة رابط إلى عنصر، يوضّح ما هو الرابط ويطلب التأكيد.
 library-paste-into-itself = لا يمكن وضع مجموعة داخل نفسها
 library-couldnt-paste-here = تعذّر اللصق هنا
 library-couldnt-paste = { $count ->
@@ -3952,6 +4026,72 @@ library-shelf-last-read = آخر قراءة { $date }
 library-shelf-show = إظهار في المكتبة
 library-shelf-empty-title = لا يوجد ما يُقرأ بعد
 library-shelf-empty = تظهر هنا الأوراق التي تقرؤها مع الصفحة التي توقفت عندها، وتليها الجديدة، ولكل مشروع صف.
+library-import-zotero = استيراد من Zotero…
+library-zotero-title = استيراد من Zotero
+library-zotero-about = تُنسخ العناصر والملفات والملاحظات والتعليقات التوضيحية الموجودة لديك في Zotero إلى «{ $project }». لا يتغيّر شيء في Zotero.
+library-zotero-places = العنصر الموجود في عدة مجموعات يوضع في واحدة منها، وتصبح المجموعات الأخرى وسومًا له.
+library-zotero-mine = مكتبتي
+library-zotero-go = استيراد
+library-zotero-pick = اختر مكتبة لاستيرادها.
+library-zotero-other-folder = اختيار مجلد آخر…
+library-zotero-folder = اختيار مجلد Zotero…
+library-zotero-folder-title = اختر مجلد بيانات Zotero
+library-zotero-looking = جارٍ البحث عن مكتبة Zotero…
+library-zotero-none = لم يُعثر على مكتبة Zotero على هذا الكمبيوتر. إن كانت في مكان آخر فاختر ذلك المجلد.
+library-zotero-not-here = لا توجد مكتبة Zotero في «{ $name }». اختر المجلد الذي يحتوي على zotero.sqlite.
+library-zotero-busy = يحفظ Zotero بياناته الآن. أعد المحاولة بعد لحظات، أو أغلق Zotero أولًا.
+library-zotero-old = هذه المكتبة من إصدار قديم من Zotero. افتحها مرة في إصدار حديث من Zotero ثم أعد المحاولة.
+library-zotero-damaged = ملف مكتبة Zotero تالف ولا يمكن قراءته.
+library-zotero-unreadable = تعذّرت قراءة مكتبة Zotero: { $why }
+library-zotero-progress = { $done } من { $total }
+library-zotero-importing = جارٍ الاستيراد…
+library-zotero-stop = إيقاف
+library-zotero-done = { $count ->
+    [one] استُورد عنصر واحد
+   *[other] استُوردت { $count } عناصر
+}
+library-zotero-already = { $count ->
+    [one] عنصر واحد استُورد من قبل
+   *[other] { $count } عناصر استُوردت من قبل
+}
+library-zotero-duplicates = { $count ->
+    [one] عنصر واحد كان في المكتبة من قبل
+   *[other] { $count } عناصر كانت في المكتبة من قبل
+}
+library-zotero-failed = { $count ->
+    [one] تعذّر استيراد عنصر واحد
+   *[other] تعذّر استيراد { $count } عناصر
+}
+library-zotero-stopped = توقف قبل النهاية. استورد مرة أخرى لإضافة ما تبقّى.
+library-zotero-missing = { $count ->
+    [one] ملف واحد غير موجود على هذا الكمبيوتر
+   *[other] { $count } ملفات غير موجودة على هذا الكمبيوتر
+}
+library-zotero-unread-files = { $count ->
+    [one] تعذّرت قراءة ملف واحد
+   *[other] تعذّرت قراءة { $count } ملفات
+}
+library-zotero-keys-changed = { $count ->
+    [one] تغيّر مفتاح استشهاد واحد
+   *[other] تغيّرت { $count } مفاتيح استشهاد
+}
+library-zotero-marks-lost = { $count ->
+    [one] تعذّر تحديد موضع تعليق توضيحي واحد
+   *[other] تعذّر تحديد مواضع { $count } تعليقات توضيحية
+}
+library-zotero-notes-failed = { $count ->
+    [one] تعذّر استيراد ملاحظة واحدة
+   *[other] تعذّر استيراد { $count } ملاحظات
+}
+library-zotero-key-now = أصبح { $old } الآن { $key }
+library-zotero-there = في المكتبة باسم { $key }
+library-zotero-file-missing = الملف «{ $name }» غير موجود على هذا الكمبيوتر
+library-zotero-file-unread = تعذّرت قراءة «{ $name }»
+library-zotero-file-marks = { $count ->
+    [one] تعذّر تحديد موضع تعليق توضيحي واحد في «{ $name }»
+   *[other] تعذّر تحديد مواضع { $count } تعليقات توضيحية في «{ $name }»
+}
+library-zotero-problems = عناصر تحتاج إلى نظرة
 
 cert-command = التوقيع بشهادة…
 cert-title = التوقيع بشهادة

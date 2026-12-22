@@ -95,6 +95,12 @@ pub struct Item {
     pub refs: String,
     /// The collection folders between the reference directory and the item.
     pub collection: Vec<String>,
+    /// The other collections it is in, by its links there ([`crate::link`]), sorted. Known to a
+    /// scan, which has read the links; an item loaded alone has none.
+    pub links: Vec<Vec<String>>,
+    /// The item is another project's, here by a link: `refs` and `collection` are the first
+    /// link's, `dir` is the item's own folder, there.
+    pub outside: bool,
     /// `None` when `ref.bib` doesn't read (see `errors`).
     pub bib: Option<Entry>,
     /// From `metadata.toml`.
@@ -147,6 +153,8 @@ impl Item {
             dir: dir.to_path_buf(),
             refs: refs.to_string(),
             collection,
+            links: Vec::new(),
+            outside: false,
             bib: None,
             tags: Vec::new(),
             track: Vec::new(),
@@ -266,6 +274,8 @@ impl Item {
             dir,
             refs: refs.to_string(),
             collection,
+            links: Vec::new(),
+            outside: false,
             bib,
             tags: meta.tags(),
             track: meta.track(),
@@ -293,6 +303,8 @@ impl Item {
             dir,
             refs: refs.to_string(),
             collection,
+            links: Vec::new(),
+            outside: false,
             bib: Some(bib),
             tags,
             track: Vec::new(),
@@ -310,6 +322,22 @@ impl Item {
             has_annotations: false,
             errors: Vec::new(),
         }
+    }
+
+    /// Every collection it is in: its own, then its links'.
+    pub fn collections(&self) -> impl Iterator<Item = &[String]> {
+        std::iter::once(self.collection.as_slice()).chain(self.links.iter().map(Vec::as_slice))
+    }
+
+    /// Where it is in the collection `within` or one below it: its own place before a link's.
+    /// `None` when it isn't in it.
+    pub fn place_in(&self, within: &[String]) -> Option<&[String]> {
+        self.collections().find(|c| c.starts_with(within))
+    }
+
+    /// Whether what shows in the collection `within` is a link, the item itself being elsewhere.
+    pub fn is_linked_in(&self, within: &[String]) -> bool {
+        self.place_in(within).is_some() && (self.outside || !self.collection.starts_with(within))
     }
 
     /// The collection as a path: `transformers/vision`, empty at the top.

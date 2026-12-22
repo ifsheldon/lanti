@@ -54,11 +54,11 @@ fn problem_words(p: NameProblem) -> String {
     .to_string()
 }
 
-/// The items under the collection `path` (it and below).
+/// The items under the collection `path` (it and below), by themselves or by a link.
 pub(super) fn items_under<'a>(s: &'a App, path: &str) -> Vec<&'a lanti_library::Item> {
     let Some(d) = &s.library.data else { return Vec::new() };
-    let parts: Vec<&str> = path.split('/').collect();
-    d.lib.items.iter().filter(|i| i.collection.len() >= parts.len() && i.collection.iter().zip(&parts).all(|(a, b)| a == b) && !super::trash::hides(s, &i.dir)).collect()
+    let parts: Vec<String> = path.split('/').map(str::to_string).collect();
+    d.lib.items.iter().filter(|i| i.place_in(&parts).is_some() && !super::trash::hides(s, &i.dir)).collect()
 }
 
 /// New collection can run: the library shows a project, nothing else being typed.
@@ -141,14 +141,17 @@ pub fn commit(s: &mut App, tx: &mut Tx) {
     }
     let new_path = if n.parent.is_empty() { name.clone() } else { format!("{}/{name}", n.parent) };
     let r = match &done {
-        None => collection::create(project, &parent, &name).map(drop),
-        Some(old) => collection::rename(project, &parts(old), &name).map(drop),
+        None => collection::create(project, &parent, &name).map(|_| Vec::new()),
+        Some(old) => collection::rename(project, &d.lib.links, &parts(old), &name).map(|(_, bad)| bad),
     };
-    if let Err(e) = r {
-        if let Some(n) = &mut s.library.collections.naming {
-            n.error = Some(super::why::why(&e));
+    match r {
+        Ok(bad) => s.library.back.unlinked(s.library.me, &bad),
+        Err(e) => {
+            if let Some(n) = &mut s.library.collections.naming {
+                n.error = Some(super::why::why(&e));
+            }
+            return;
         }
-        return;
     }
     let st: &mut State = &mut s.library;
     st.collections.naming = None;
@@ -160,19 +163,17 @@ pub fn commit(s: &mut App, tx: &mut Tx) {
             st.folded.insert(format!("{new_path}{}", f.strip_prefix(old.as_str()).unwrap_or_default()));
         }
     }
-    // Its folder is the app's own doing; the project read again shows it (an empty collection
-    // is no item's, so only a scan knows of it).
-    if let Some(d) = &st.data {
-        st.back.own(d.lib.project.refs_dirs().into_iter().map(|(_, r)| r));
-    }
+    // The project read again shows it (an empty collection is no item's, so only a scan knows of
+    // it). The watcher isn't told its folder is ours: it would take what the command line does
+    // beside it in the next seconds, a link made there, for ours too.
     st.pick = Pick::Collection(new_path.clone());
     st.refilter();
     st.rescan();
-    tx.focus_when_shown(format!("lib-c-{new_path}"), false);
+    tx.focus_when_shown(super::sidebar::row_key(&new_path), false);
 }
 
 /// The menu of the sidebar's collection `path`: New collection inside it, Rename, Cut, Copy,
-/// Paste into it, then Move to Trash last in the danger colour.
+/// Paste into it (as links too), then Move to Trash last in the danger colour.
 pub fn menu(s: &mut App, path: &str, at: At) {
     let rows = Rows::new()
         .item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER))
@@ -181,6 +182,7 @@ pub fn menu(s: &mut App, path: &str, at: At) {
         .item(MenuItem::new("cut", t::cut()))
         .item(MenuItem::new("copy", t::copy()).icon(&ic::COPY))
         .item_if(super::clip::can_paste(s), MenuItem::new("paste", t::paste()))
+        .item_if(super::clip::can_paste_link_in(s, true), MenuItem::new("paste-link", t::library_paste_link()))
         .group()
         .item(MenuItem::new("trash", t::library_move_to_trash()).icon(&ic::TRASH).danger())
         .done();
@@ -194,6 +196,10 @@ pub fn menu(s: &mut App, path: &str, at: At) {
             super::pick(s, Pick::Collection(path.clone()), tx);
             tx.request_paste();
         }
+        "paste-link" => {
+            super::pick(s, Pick::Collection(path.clone()), tx);
+            super::clip::paste_link_command(s, tx);
+        }
         "trash" => super::trash::delete_collection(s, &path, tx),
         _ => {}
     });
@@ -204,12 +210,16 @@ pub fn top_menu(s: &mut App, at: At) {
     if !super::ON_DISK {
         return;
     }
-    let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(super::clip::can_paste(s), MenuItem::new("paste", t::paste())).done();
+    let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(super::clip::can_paste(s), MenuItem::new("paste", t::paste())).item_if(super::clip::can_paste_link_in(s, false), MenuItem::new("paste-link", t::library_paste_link())).done();
     crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {
         "new" => start_new(s, tx, String::new()),
         "paste" => {
             super::pick(s, Pick::All, tx);
             tx.request_paste();
+        }
+        "paste-link" => {
+            super::pick(s, Pick::All, tx);
+            super::clip::paste_link_command(s, tx);
         }
         _ => {}
     });

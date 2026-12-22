@@ -775,6 +775,31 @@ pub(super) fn carried(b: &Back, from: &Path, old: &str, to: &Path, new: &str, mo
     b.remember.borrow().send(Cmd::Carried(from.to_path_buf(), old.to_string(), to.to_path_buf(), new.to_string(), moved));
 }
 
+/// Where an import's files were last read to in Zotero, their items now in the project at `root`:
+/// kept for those the store has no place for. One it has nothing of is no longer unread either:
+/// being read, or read when its item is older than the project here ([`unkept`]).
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn read_to(b: &Back, root: &Path, report: &lanti_library_zotero::Report) {
+    let mut r = b.remember.borrow_mut();
+    // Before the store's own places are known, one could be taken for missing.
+    if !r.loaded {
+        return;
+    }
+    let seen = r.first_seen.get(root).copied().unwrap_or(i64::MAX);
+    for z in report.items.iter().flat_map(|i| &i.pages) {
+        if !r.kept.contains_key(&z.hash) {
+            let status = if unkept(seen, z.added) == Status::Unread { Status::Reading } else { Status::Read };
+            r.kept.insert(z.hash.clone(), Kept { status, ..Kept::default() });
+            r.send(Cmd::Status(z.hash.clone(), status));
+        }
+        if let Some(k) = r.kept.get_mut(&z.hash).filter(|k| k.place.is_none()) {
+            k.place = Some((z.page, 0.0));
+            r.send(Cmd::Place(z.hash.clone(), z.page, 0.0));
+        }
+    }
+    r.rev += 1;
+}
+
 /// An item went to the trash: what was kept of it goes too.
 pub(super) fn forget(b: &Back, project: &Path, key: &str) {
     b.remember.borrow().send(Cmd::Forget(project.to_path_buf(), key.to_string()));

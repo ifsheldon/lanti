@@ -90,8 +90,12 @@ pub mod exchange;
 mod export;
 mod fields;
 pub mod first_run;
+#[cfg_attr(target_arch = "wasm32", path = "../off/library_import.rs")]
+mod import;
 pub mod ingest;
+mod links;
 mod menu;
+mod moves;
 mod notice;
 mod platform;
 mod prefs;
@@ -99,6 +103,7 @@ mod projects;
 pub mod remember;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod resident;
+pub mod row_drag;
 pub mod shelf;
 #[cfg(target_arch = "wasm32")]
 pub mod sample;
@@ -215,6 +220,16 @@ pub enum Pick {
     Tag(String),
 }
 
+impl Pick {
+    /// The collection picked, as its folders' names.
+    pub fn parts(&self) -> Option<Vec<String>> {
+        match self {
+            Pick::Collection(c) => Some(c.split('/').map(str::to_string).collect()),
+            _ => None,
+        }
+    }
+}
+
 /// Where the current project is.
 #[derive(Clone, Debug)]
 pub enum Load {
@@ -319,6 +334,10 @@ pub struct State {
     pub drag: Option<drop_layer::Drag>,
     /// A collection's name being typed, and the sidebar collection that has the keyboard.
     pub collections: collections::Collections,
+    /// Rows of the table being dragged, and what they are over (`row_drag`).
+    pub row_drag: Option<row_drag::RowDrag>,
+    /// A copy or a link waiting for the dialog that says what it is (`links::explain`).
+    explaining: Option<links::Explaining>,
     /// An item to select once its project has been read: one a drop added while the project
     /// was being switched to, or the one a notice's Show is about. Its project, and its folder.
     reveal_after: Option<(PathBuf, PathBuf)>,
@@ -347,8 +366,11 @@ pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {
 /// The app quitting: the places of library attachments kept; Deletes still waiting on their Undo
 /// go to the trash now.
 pub fn on_quit(s: &mut App) {
-    // The trash first: what it forgets goes out with the remembered state's last flush.
+    // Items on their way first: what is deleted next may be in the folders they are moving to.
+    s.library.back.quit_moves();
+    // The trash before the rest: what it forgets goes out with the remembered state's last flush.
     trash::on_quit(&s.library.back);
+    import::on_quit(&s.library.back);
     remember::quit(s);
 }
 
@@ -422,6 +444,8 @@ impl State {
             drop_named: None,
             drag: None,
             collections: collections::Collections::default(),
+            row_drag: None,
+            explaining: None,
             reveal_after: None,
             asked: None,
             data_rev: 0,
@@ -541,7 +565,11 @@ impl State {
         // Items Delete moved out of view stay out until their Undo's time is up: a set lookup per
         // row, none when nothing is (a linear search per row was 548 ms after Delete on 5,000).
         let gone = (!trash.is_empty()).then_some(&*trash);
-        self.visible = self.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], last_read) && lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir))).collect();
+        // Under a pending Delete of one collection, an item still in view elsewhere isn't in the
+        // one picked any more, when that collection was all that put it there.
+        let within = self.pick.parts().unwrap_or_default();
+        let root = &d.lib.project.root;
+        self.visible = self.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], last_read) && lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir)) && !trash.leaves(root, &d.lib.items[i], &within)).collect();
         self.shown_at.clear();
         self.shown_at.resize(d.rows.len(), u32::MAX);
         for (at, &i) in self.visible.iter().enumerate() {
@@ -651,7 +679,7 @@ pub fn step_tab(s: &mut App, forward: bool) -> bool {
 
 /// A scan is under way (for `--settle`, which waits for the table to fill).
 pub fn loading(s: &App) -> bool {
-    s.library.current.as_ref().is_some_and(|root| s.library.back.scanning(root)) || s.library.back.clip.borrow().busy()
+    s.library.current.as_ref().is_some_and(|root| s.library.back.scanning(root)) || s.library.back.moves.borrow().busy()
 }
 
 /// Once a frame: what the back end finished, taken in and said here, and Undo's time.
@@ -701,7 +729,7 @@ fn heard(s: &mut App, tx: &mut Tx) -> bool {
             News::Failed(f) => s.library.failed = Some(f),
             News::Notice(words, action) => notice::show(s, words, action),
             News::Added(d) => ingest::landed(s, *d, tx),
-            News::PasteAgain => clip::start(s),
+            News::Go(todo) => moves::start(s, *todo),
             News::Renamed(from, to, moves) => annotations::moved(s, &from, &to, &moves),
             News::Moved(moves) => annotations::follow(s, &moves),
             News::Trashed(dirs) => annotations::trashed(s, &dirs),
@@ -912,19 +940,19 @@ pub fn open_selected(s: &mut App, tx: &mut Tx) {
 }
 
 pub fn has_selection(s: &App) -> bool {
-    s.library.shown && !s.library.shelf.on && welcome::up(s).is_none() && s.library.selected().is_some()
+    s.library.shown && !s.library.shelf.on && welcome::up(s).is_none() && s.library.selected().is_some() && s.library.explaining.is_none()
 }
 
 /// Move to Trash can run: the library shows with rows selected, or the keyboard on a sidebar
 /// collection, and nothing being edited.
 pub fn can_delete(s: &App) -> bool {
     let st = &s.library;
-    ON_DISK && shown(s) && st.data.is_some() && !st.stale() && !s.settings.open && st.field.is_none() && st.key_edit.is_none() && st.tag.is_none() && st.ingest.field.is_none() && st.collections.naming.is_none() && (st.table.selected_len() > 0 || st.selected().is_some() || st.collections.focused.is_some())
+    ON_DISK && shown(s) && st.data.is_some() && !st.stale() && !s.settings.open && st.explaining.is_none() && st.field.is_none() && st.key_edit.is_none() && st.tag.is_none() && st.ingest.field.is_none() && st.collections.naming.is_none() && (st.table.selected_len() > 0 || st.selected().is_some() || st.collections.focused.is_some())
 }
 
 /// Add to library…: the library shows a project.
 pub fn can_add(s: &App) -> bool {
-    ON_DISK && shown(s) && s.library.data.is_some() && !s.library.stale()
+    ON_DISK && shown(s) && s.library.data.is_some() && !s.library.stale() && s.library.explaining.is_none()
 }
 
 pub fn delete_selected(s: &mut App, tx: &mut Tx) {
@@ -933,11 +961,14 @@ pub fn delete_selected(s: &mut App, tx: &mut Tx) {
 
 /// Ctrl/Cmd+Z in the library: the latest Delete still within its Undo time put back.
 pub fn undo_delete(s: &mut App, tx: &mut Tx) {
-    trash::undo(s, tx);
+    // Taken out of a collection, its notice still there: that's what was done last.
+    if !notice::undo(s, tx) {
+        trash::undo(s, tx);
+    }
 }
 
 pub fn can_undo_delete(s: &App) -> bool {
-    trash::can_undo(s)
+    trash::can_undo(s) || (shown(s) && notice::can_undo(s))
 }
 
 pub fn add_command(s: &mut App, tx: &mut Tx) {
@@ -1024,6 +1055,11 @@ fn bib_text(item: &Item) -> lanti_library::Result<String> {
 pub fn export_bib(s: &mut App, tx: &mut Tx) {
     show(s);
     export::start(s, tx);
+}
+
+/// Import from Zotero…: a Zotero library copied into the project shown.
+pub fn import_zotero(s: &mut App, tx: &mut Tx) {
+    import::start(s, tx);
 }
 
 /// Show in Finder: inside the item's folder with its paper selected, not the folder selected in

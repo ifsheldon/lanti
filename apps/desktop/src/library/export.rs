@@ -48,13 +48,15 @@ fn write(s: &mut App, root: PathBuf, target: PathBuf) {
             let lib = scan::scan(&p);
             let (text, skipped) = lib.export_bib().map_err(|e| super::why::why(&e))?;
             let n = lib.items.len() - skipped.len();
-            let left: Vec<(String, String)> = skipped
+            let mut left: Vec<(String, String)> = skipped
                 .iter()
                 .map(|i| {
                     let why = i.errors.iter().find(|e| e.file == item::BIB_FILE).map_or("it doesn't read", |e| e.message.as_str());
                     (i.key.clone(), format!("{}/{}: {why}", i.rel_dir(), item::BIB_FILE))
                 })
                 .collect();
+            // Papers another project had, which isn't here: their links lead nowhere.
+            left.extend(lib.lost_outside().into_iter().map(|k| (k.to_string(), format!("{k}: {}", t::library_broken_links_about()))));
             fsio::write_atomic(&target, text.as_bytes()).map_err(|e| super::why::why(&e))?;
             Ok((target, n, left))
         })();

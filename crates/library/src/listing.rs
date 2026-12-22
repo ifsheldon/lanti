@@ -193,7 +193,8 @@ pub fn tag_counts(items: &[Item]) -> Vec<(String, usize)> {
 }
 
 /// One collection in a project's tree: its path (`/`-separated, as `search::Filter::collection`
-/// takes it), its depth and name, and how many items are in it or below it.
+/// takes it), its depth and name, and how many items are in it or below it (one there twice, by
+/// links, is one).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CollectionNode {
     pub path: String,
@@ -203,26 +204,46 @@ pub struct CollectionNode {
     pub has_children: bool,
 }
 
+/// The collections `item` is in, by itself or its links, and those above them: each once.
+pub fn above_all(item: &Item) -> Vec<&[String]> {
+    let mut out: Vec<&[String]> = Vec::new();
+    for c in item.collections() {
+        for d in 1..=c.len() {
+            if !out.contains(&&c[..d]) {
+                out.push(&c[..d]);
+            }
+        }
+    }
+    out
+}
+
+/// A collection's path as the tree sorts it: each name without case, then as it is.
+fn sort_key(parts: &[String]) -> Vec<String> {
+    parts
+        .iter()
+        .map(|p| {
+            let mut k = p.to_lowercase();
+            k.push('\u{0}');
+            k.push_str(p);
+            k
+        })
+        .collect()
+}
+
 /// The collection tree, depth first, siblings by name (without case): every collection folder
 /// the scan found (`Library::collections`, empty ones too) and every item's.
 pub fn collection_tree(items: &[Item], folders: &[Vec<String>]) -> Vec<CollectionNode> {
     // Path parts to (count); a BTreeMap over the parts walks the tree depth first.
     let mut by: BTreeMap<Vec<String>, usize> = BTreeMap::new();
-    let mut add = |parts: &[String], n: usize| {
-        for d in 1..=parts.len() {
-            *by.entry(parts[..d].iter().map(|p| {
-                let mut k = p.to_lowercase();
-                k.push('\u{0}');
-                k.push_str(p);
-                k
-            }).collect()).or_default() += n;
-        }
-    };
     for f in folders {
-        add(f, 0);
+        for d in 1..=f.len() {
+            by.entry(sort_key(&f[..d])).or_default();
+        }
     }
     for i in items {
-        add(&i.collection, 1);
+        for c in above_all(i) {
+            *by.entry(sort_key(c)).or_default() += 1;
+        }
     }
     let keys: Vec<(Vec<String>, usize)> = by.into_iter().collect();
     keys.iter()

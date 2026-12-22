@@ -860,6 +860,12 @@ fn specific_for_base(ty: &str, base: &str) -> Option<&'static str> {
     type_fields(ty).find(|(_, b)| *b == Some(base)).map(|(f, _)| f)
 }
 
+/// The base field a type's own field stands for (`publisher` for a thesis's `university`), or the
+/// field itself when it stands for none.
+pub fn base_field<'a>(ty: &str, field: &'a str) -> &'a str {
+    type_fields(ty).find(|(f, _)| *f == field).and_then(|(_, b)| b).unwrap_or(field)
+}
+
 /// A field Zotero knows (any type's, or a base field).
 fn is_field(name: &str) -> bool {
     ITEM_TYPES.iter().any(|t| t.1.split(' ').any(|f| f == name || f.split_once('>').is_some_and(|(a, b)| a == name || b == name)))

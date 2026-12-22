@@ -62,11 +62,13 @@ pub fn project_menu(s: &mut App, _tx: &mut Tx) {
         }
         rows = rows.item(it);
     }
-    let rows = rows.group().item(MenuItem::new("add", reader_i18n::t::library_add_project()).icon(&rune_theme_opencode::icons::FOLDER_ADD_LEFT)).item_if(st.data.is_some(), MenuItem::new("export", reader_i18n::t::library_export_bib())).done();
+    let rows = rows.group().item(MenuItem::new("add", reader_i18n::t::library_add_project()).icon(&rune_theme_opencode::icons::FOLDER_ADD_LEFT)).item_if(super::ON_DISK && st.data.is_some(), MenuItem::new("zotero", reader_i18n::t::library_import_zotero()).icon(&rune_theme_opencode::icons::ARROW_DOWN_TO_LINE)).item_if(st.data.is_some(), MenuItem::new("export", reader_i18n::t::library_export_bib())).done();
     let paths: Vec<PathBuf> = st.projects.iter().map(|p| p.path.clone()).collect();
     crate::own_menu::open(s, reader_i18n::t::library_switch_project(), rows, At::Under("library-projects".into()), move |s, picked, tx| {
         if picked == "add" {
             choose_folder(s, tx, false);
+        } else if picked == "zotero" {
+            super::import_zotero(s, tx);
         } else if picked == "export" {
             export::start(s, tx);
         } else if let Some(p) = picked.strip_prefix('p').and_then(|n| n.parse::<usize>().ok()).and_then(|i| paths.get(i)) {

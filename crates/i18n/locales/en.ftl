@@ -5610,8 +5610,100 @@ library-pasted-copied = { $count ->
     [one] Copied { $count } item to { $place }.
    *[other] Copied { $count } items to { $place }.
 }
-# Library view: error pill when items copied are pasted in the project they're in: an item is in one collection only.
-library-paste-within = An item lives in one collection. Use Cut to move it.
+# Library view: Edit menu command and menu item, after Copy on items: the same items appear in the collection picked too, by links to them, instead of copies.
+library-paste-link = Paste as link
+# Library view: row menu item; its submenu lists the project's collections. The item appears in the one picked too.
+library-add-link-to = Add link to
+# Library view: row menu item. $place is the collection picked in the sidebar: the item leaves it, and isn't deleted.
+library-take-out = Remove from “{ $place }”
+# Library view: confirmation pill after links to items were added. $place is a collection's or a project's name.
+library-linked = { $count ->
+    [one] Linked { $count } item in { $place }.
+   *[other] Linked { $count } items in { $place }.
+}
+# Library view: the same when they were all in that collection already.
+library-linked-already = Already in { $place }.
+# Library view: added to those notices when links lead from one project into another: $project has the links, $other has the items' files.
+library-shared-alone = Shared on its own, { $project } won’t include what’s linked from { $other }.
+# Library view: in a notice, after items that had links in $project moved to another project: the links lead to where they are now.
+library-links-follow = Links to them in { $project } lead there now.
+# Library view: confirmation pill, with Undo, after items were taken out of a collection (none is deleted). $place is the collection's name.
+library-taken-out = { $count ->
+    [one] Removed { $count } item from { $place }.
+   *[other] Removed { $count } items from { $place }.
+}
+# Library view: error pill when some couldn't be; which and why are under Details.
+library-couldnt-take-out = { $count ->
+    [one] Couldn’t remove { $count } item from { $place }
+   *[other] Couldn’t remove { $count } items from { $place }
+}
+# Library view: error pill when the Undo of that failed; why is under Details.
+library-couldnt-put-back = Couldn’t undo removing them
+# Library view: error pill when some links couldn't be added; which and why are under Details.
+library-couldnt-link = { $count ->
+    [one] Couldn’t link { $count } item
+   *[other] Couldn’t link { $count } items
+}
+# Library view: error pill when some items dragged onto a collection couldn't be moved; which and why are under Details.
+library-couldnt-move = { $count ->
+    [one] Couldn’t move { $count } item
+   *[other] Couldn’t move { $count } items
+}
+# Library view: error pill when items moved or were renamed and some links to them couldn't be changed to follow; which and why are under Details.
+library-couldnt-relink = { $count ->
+    [one] Couldn’t update { $count } link
+   *[other] Couldn’t update { $count } links
+}
+# Library view: error pill when some links couldn't be removed; which and why are under Details.
+library-couldnt-remove-links = { $count ->
+    [one] Couldn’t remove { $count } link
+   *[other] Couldn’t remove { $count } links
+}
+# Library view: in the strip over the table: links whose item isn't where they lead. $names is their citation keys (“smith2019” or “smith2019, doe2020 and 3 more”).
+library-broken-links = Broken links: { $names }
+# Library view: under that line.
+library-broken-links-about = The items were moved, renamed or deleted outside the app, or are in a project that isn’t on this computer.
+# Library view: the strip's button: removes those links (no item is deleted).
+library-remove-links = Remove these links
+# Library view: added to the “Moved … to the Trash” pill when the items are in other collections too, which they leave as well. $places is their names (“Reading, Thesis”).
+library-also-out-of = Also removed from { $places }.
+# Library view: added to the pill after a collection went to the Trash: items in it that are in another collection too aren't deleted.
+library-stay-elsewhere = { $count ->
+    [one] { $count } item that’s in another collection too stays there.
+   *[other] { $count } items that are in another collection too stay there.
+}
+# Library view: tooltip of the link mark before a title: the item shows here by a link. $place is the collection it is in itself.
+library-link-in = A link. The item is in { $place }.
+# Library view: the same when the item itself is in no collection.
+library-link-in-top = A link. The item itself isn’t in a collection.
+# Library view: the same, and a line in the details pane, when it is in another project. $path is its folder.
+library-link-outside = A link to another project: { $path }
+# Library view: by the pointer while rows are dragged over a collection in the sidebar: letting go moves them there.
+library-drop-move = Move to “{ $place }”
+# Library view: the same with Alt (Option) held: letting go adds links to them there.
+library-drop-link = Link in “{ $place }”
+# Library view: title of the dialog before items are copied.
+library-copy-title = Make a copy?
+# Library view: in that dialog.
+library-copy-about = A copy is an item of its own, with its own files, notes and annotations. Changing one doesn’t change the other. To have the same item in several collections, add a link instead.
+# Library view: title of the dialog before a link to an item is added.
+library-link-title = Add a link?
+# Library view: in that dialog.
+library-link-about = The same item shows in both collections: what you change, annotate or note in one shows in the other. Deleting the link leaves the item where it is; deleting the item removes its links too.
+# Library view: in that dialog when the link goes into another project ($project); the items are in $other.
+library-link-about-outside = The item stays in { $other }. Shared on its own, { $project } won’t include it.
+# Library view: the dialog's button.
+library-add-link = Add link
+# Library view: checkbox in both dialogs.
+library-dont-show-again = Don’t show this again
+# Settings, Library: switch: a dialog says what a copy is before items are copied.
+library-explain-copies = Explain copies
+# Settings, Library: under the switch.
+library-explain-copies-about = Before items are copied, say what a copy is and ask to go on.
+# Settings, Library: switch: a dialog says what a link is before one is added.
+library-explain-links = Explain links
+# Settings, Library: under the switch.
+library-explain-links-about = Before a link to an item is added, say what a link is and ask to go on.
 # Library view: error pill when a collection is pasted into itself or a collection inside it.
 library-paste-into-itself = A collection can’t go inside itself
 # Library view: error pill when a paste failed before anything was moved or copied; why is under Details.
@@ -5759,6 +5851,108 @@ library-shelf-show = Show in library
 library-shelf-empty-title = Nothing to read here yet
 # The reading shelf (the tab beside the library's): the line under that title: what will show here.
 library-shelf-empty = Papers you’re reading show here with the page you left off at, and new ones wait after them, a row for each project.
+# Library view: button under an empty library, File menu command and project menu item: copies a Zotero library into this project. Zotero is an app’s name.
+library-import-zotero = Import from Zotero…
+# Import from Zotero: the dialog’s title.
+library-zotero-title = Import from Zotero
+# Import from Zotero: under the title. $project is the project’s name.
+library-zotero-about = Copies the items, files, notes and annotations you have in Zotero into “{ $project }”. Nothing in Zotero changes.
+# Import from Zotero: a line under the libraries to choose from. Collections and tags are the library’s own words (library-collections, library-tags).
+library-zotero-places = An item in several collections goes into one of them. The others become its tags.
+# Import from Zotero: a checkbox: the person’s own library, as Zotero itself names it in this language (the others are groups, by their names).
+library-zotero-mine = My Library
+# Import from Zotero: the button that starts it.
+library-zotero-go = Import
+# Import from Zotero: an error by the checkboxes when none is on.
+library-zotero-pick = Choose a library to import.
+# Import from Zotero: button beside the folder found: another one, in a folder picker.
+library-zotero-other-folder = Choose another folder…
+# Import from Zotero: button when no library was found: a folder picker.
+library-zotero-folder = Choose Zotero’s folder…
+# Import from Zotero: that folder picker’s title.
+library-zotero-folder-title = Choose Zotero’s data folder
+# Import from Zotero: while the library is being found and read, when that takes a moment.
+library-zotero-looking = Looking for your Zotero library…
+# Import from Zotero: nothing was found.
+library-zotero-none = No Zotero library was found on this computer. If Zotero keeps it somewhere else, choose that folder.
+# Import from Zotero: an error: the folder chosen has no library. $name is the folder’s name; zotero.sqlite is a file’s name.
+library-zotero-not-here = There’s no Zotero library in “{ $name }”. Choose the folder with zotero.sqlite in it.
+# Import from Zotero: an error: Zotero kept writing to its library while it was read.
+library-zotero-busy = Zotero is saving right now. Try again in a moment, or close Zotero first.
+# Import from Zotero: an error.
+library-zotero-old = This library is from an old version of Zotero. Open it once in a current Zotero, then try again.
+# Import from Zotero: an error.
+library-zotero-damaged = Zotero’s library file is damaged and can’t be read.
+# Import from Zotero: an error. $why says what went wrong.
+library-zotero-unreadable = Couldn’t read the Zotero library: { $why }
+# Import from Zotero: how many items are in, of how many.
+library-zotero-progress = { $done } of { $total }
+# Import from Zotero: beside that count, over the progress bar.
+library-zotero-importing = Importing…
+# Import from Zotero: button that ends the import; what is in stays.
+library-zotero-stop = Stop
+# Import from Zotero: the title once it’s over.
+library-zotero-done = { $count ->
+    [one] { $count } item imported
+   *[other] { $count } items imported
+}
+# Import from Zotero: a line under that: items an earlier import brought in.
+library-zotero-already = { $count ->
+    [one] { $count } item was imported before
+   *[other] { $count } items were imported before
+}
+# Import from Zotero: a line: items the library has from elsewhere (the same DOI, arXiv id or ISBN).
+library-zotero-duplicates = { $count ->
+    [one] { $count } item was in the library already
+   *[other] { $count } items were in the library already
+}
+# Import from Zotero: a line: items that couldn’t be written.
+library-zotero-failed = { $count ->
+    [one] { $count } item couldn’t be imported
+   *[other] { $count } items couldn’t be imported
+}
+# Import from Zotero: a line: the person stopped it, or the disk was full.
+library-zotero-stopped = Stopped before the end. Import again to bring in the rest.
+# Import from Zotero: a line: attachments whose file Zotero doesn’t have here.
+library-zotero-missing = { $count ->
+    [one] { $count } file wasn’t on this computer
+   *[other] { $count } files weren’t on this computer
+}
+# Import from Zotero: the same, for files that are there and can’t be read.
+library-zotero-unread-files = { $count ->
+    [one] { $count } file couldn’t be read
+   *[other] { $count } files couldn’t be read
+}
+# Import from Zotero: a line: items whose citation key in Zotero couldn’t be kept.
+library-zotero-keys-changed = { $count ->
+    [one] { $count } citation key changed
+   *[other] { $count } citation keys changed
+}
+# Import from Zotero: a line: annotations on a PDF whose place couldn’t be read.
+library-zotero-marks-lost = { $count ->
+    [one] { $count } annotation couldn’t be placed
+   *[other] { $count } annotations couldn’t be placed
+}
+# Import from Zotero: a line: notes that belong to no item.
+library-zotero-notes-failed = { $count ->
+    [one] { $count } note couldn’t be imported
+   *[other] { $count } notes couldn’t be imported
+}
+# Import from Zotero: under an item’s title in the list: its citation key in Zotero, and the one it has here.
+library-zotero-key-now = { $old } is now { $key }
+# Import from Zotero: under an item’s title in the list: the library had it already, under this citation key.
+library-zotero-there = In the library as { $key }
+# Import from Zotero: under an item’s title in the list. $name is the file’s name.
+library-zotero-file-missing = “{ $name }” wasn’t on this computer
+# Import from Zotero: the same, for a file that is there and can’t be read.
+library-zotero-file-unread = “{ $name }” couldn’t be read
+# Import from Zotero: under an item’s title in the list: annotations on a PDF whose place couldn’t be read. $name is the PDF’s name.
+library-zotero-file-marks = { $count ->
+    [one] { $count } annotation in “{ $name }” couldn’t be placed
+   *[other] { $count } annotations in “{ $name }” couldn’t be placed
+}
+# Import from Zotero: what the screen reader calls the list of items that didn’t come in whole.
+library-zotero-problems = Items to look at
 
 ## Sign a separate copy with a certificate.
 cert-command = Sign with a certificate…

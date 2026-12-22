@@ -23,6 +23,8 @@ pub enum Action {
     Settings,
     /// The annotations these papers' PDFs came with, into the library (`exchange`).
     BringIn(Vec<super::exchange::Paper>),
+    /// Items taken out of a collection: put them back (Undo).
+    PutBack(Box<super::moves::PutBack>),
 }
 
 pub struct Notice {
@@ -64,8 +66,22 @@ fn act(s: &mut App, tx: &mut Tx) {
         Some(Action::Show(show)) => super::ingest::show_in(s, *show),
         Some(Action::BringIn(papers)) => super::exchange::bring_all(s, papers),
         Some(Action::Settings) => crate::settings::open(s, tx),
+        Some(Action::PutBack(p)) => super::moves::run(s, super::moves::Todo::PutBack(*p)),
         None => {}
     }
+}
+
+/// Ctrl/Cmd+Z in the library, as the pill's Undo: true when there was one.
+pub(super) fn undo(s: &mut App, tx: &mut Tx) -> bool {
+    let has = can_undo(s);
+    if has {
+        act(s, tx);
+    }
+    has
+}
+
+pub(super) fn can_undo(s: &App) -> bool {
+    matches!(s.library.notice, Some(Notice { action: Some(Action::PutBack(_)), .. }))
 }
 
 pub fn pill(s: &App, k: &Kit) -> Option<El> {
@@ -75,6 +91,7 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
         Action::Show(_) => reader_i18n::t::library_show_project(),
         Action::BringIn(_) => reader_i18n::t::library_bring_in(),
         Action::Settings => reader_i18n::t::settings(),
+        Action::PutBack(_) => reader_i18n::t::undo(),
     });
     let hover = |s: &mut App, over: bool, tx: &mut Tx| {
         if let Some(n) = &mut s.library.notice {

@@ -828,7 +828,7 @@ pub fn alt_tap(s: &mut App, m: rune::Mods) -> bool {
     }
     let alt_only = rune::Mods { alt: true, ..Default::default() };
     if m == alt_only {
-        s.alt_tap = before == rune::Mods::default();
+        s.alt_tap = before == rune::Mods::default() && !crate::library::row_drag::on(s);
         return false;
     }
     let moved = s.split.as_ref().is_some_and(|sp| sp.adjusted);

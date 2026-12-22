@@ -347,7 +347,7 @@ fn reserve(path: &Path) -> std::io::Result<()> {
 /// Refuse a path under `dir` (`/`-separated, already relative and without `..`) that passes
 /// through a symlink: a shared project can carry one (`assets -> /elsewhere`), and the folders
 /// made, the temporary file and the rename would all follow it out of the project.
-pub(crate) fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
+pub fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
     let mut p = dir.to_path_buf();
     for part in rel.split('/') {
         p.push(part);
@@ -382,10 +382,54 @@ pub fn looks_like_pdf(path: &Path) -> bool {
 /// hash the copy, read back: the hash is of the bytes the item has, whatever happened to `src`
 /// meanwhile. Synced before the item's folder is renamed into place, as before: a crash then
 /// never leaves a listed attachment without its bytes.
-fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
+pub fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
     crate::clone::copy_file(src, dst)?;
     std::fs::File::open(dst)?.sync_all()?;
     lock::hash_file(dst)
+}
+
+fn taken(dir: &Path) -> Error {
+    Error::new("key_exists", format!("{} exists", dir.display())).at(dir)
+}
+
+/// A new item's folder while its files are put into it: hidden, beside where it goes, and taken
+/// away again unless it is put in place, so an item is there whole or not at all.
+pub struct Staged {
+    stage: DropGuard<PathBuf, fn(PathBuf)>,
+    dir: PathBuf,
+}
+
+impl Staged {
+    /// For the item `key` in the folder `parent`, made if it isn't there. `key_exists` when a
+    /// folder has the name.
+    pub fn new(parent: &Path, key: &str) -> Result<Staged> {
+        std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+        let dir = parent.join(key);
+        let stage = temp_in(parent, &format!("adding-{key}"));
+        if dir.exists() {
+            return Err(taken(&dir));
+        }
+        // Not create_dir_all: the parent is there, and a folder already there is someone
+        // else's to keep.
+        #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
+        std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
+        Ok(Staged { stage: DropGuard::new(stage, remove_path), dir })
+    }
+
+    /// Where the files go for now.
+    pub fn path(&self) -> &Path {
+        &self.stage
+    }
+
+    /// The folder in its place, with every file in it: its path.
+    pub fn place(self) -> Result<PathBuf> {
+        if self.dir.exists() {
+            return Err(taken(&self.dir));
+        }
+        std::fs::rename(&*self.stage, &self.dir).map_err(|e| Error::io(&self.dir, e))?;
+        DropGuard::dismiss(self.stage);
+        Ok(self.dir)
+    }
 }
 
 /// The PDF a new item gets (or, for [`Input::File`], the file of another kind).
@@ -577,7 +621,7 @@ impl<'a> Ingest<'a> {
         let mut dir = refs_dir;
         for p in &parts {
             dir.push(p);
-            if dir.join(BIB_FILE).is_file() {
+            if crate::link::is_leaf(&dir) {
                 return Err(Error::new("invalid_argument", format!("{} is an item, not a collection", dir.display())).at(&dir));
             }
         }
@@ -849,16 +893,8 @@ impl<'a> Ingest<'a> {
                 attachment = Some(LockEntry { name: pdf_name, hash: None, url: Some(d.url.clone()) });
             }
         } else {
-            std::fs::create_dir_all(parent_dir).map_err(|e| Error::io(parent_dir, e))?;
-            if dir.exists() {
-                return Err(Error::new("key_exists", format!("{} exists", dir.display())).at(&dir).into());
-            }
-            let stage = temp_in(parent_dir, &format!("adding-{key}"));
-            // Not create_dir_all: the parent is there, and a folder already there is someone
-            // else's to keep.
-            #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
-            std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
-            let guard = DropGuard::new(stage.clone(), remove_path);
+            let staged = Staged::new(parent_dir, &key)?;
+            let stage = staged.path();
             let target = stage.join(&pdf_name);
             if let Some(p) = &new.pdf {
                 if p.temporary {
@@ -892,19 +928,14 @@ impl<'a> Ingest<'a> {
             }
             bib_text = new.entry.to_canonical();
             crate::fsio::write_atomic(&stage.join(BIB_FILE), bib_text.as_bytes())?;
-            item::write_metadata(&stage, &meta)?;
+            item::write_metadata(stage, &meta)?;
             if let Some(a) = &attachment {
                 let mut l = Lock::new();
                 l.upsert(a);
-                item::write_lock(&stage, &l)?;
+                item::write_lock(stage, &l)?;
                 lock_written = Some(l);
             }
-            // Whole or not at all: the folder appears with every file in it.
-            if dir.exists() {
-                return Err(Error::new("key_exists", format!("{} exists", dir.display())).at(&dir).into());
-            }
-            std::fs::rename(&stage, &dir).map_err(|e| Error::io(&dir, e))?;
-            DropGuard::dismiss(guard);
+            staged.place()?;
         }
         // Made from what was just written, not read back from the folder (`Item::load` there
         // was 13-73 us an add, and the app read the folder a second time for its row).

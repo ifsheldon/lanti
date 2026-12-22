@@ -70,7 +70,7 @@ use crate::pattern::re;
 /// is a stack per line: a run of `}` (no `{` between) pairs its last ones with the `{` still
 /// open, innermost first. One pass, the same output as the loop (which was quadratic: 4 s for
 /// a 20 KB title of `{`s then `}`s).
-fn escape(s: &str) -> String {
+pub fn escape(s: &str) -> String {
     let chars: Vec<char> = s.chars().collect();
     let mut paired = vec![false; chars.len()];
     let mut open: Vec<usize> = Vec::new();
