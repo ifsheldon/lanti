@@ -209,6 +209,16 @@ fn several_at_once() {
     assert_eq!(snapshot(&e.p), after);
     let (status, v) = e.post("retry", &json!({ "sessionID": "s2", "itemID": "bad" }));
     assert_eq!((status, went(&v)), (200, ["duplicate", "created", "created"].map(String::from).to_vec()), "{v}");
+
+    // When none could be saved, each can still be tried again.
+    let bert = json!({ "id": "only", "itemType": "preprint", "title": "BERT: Pre-training of Deep Bidirectional Transformers", "date": "2019-05-24", "creators": [{ "firstName": "Jacob", "lastName": "Devlin", "creatorType": "author" }], "DOI": "10.48550/arXiv.1810.04805" });
+    let blocked = e.p.join("refs/devlin2019bert");
+    std::os::unix::fs::symlink("nowhere", &blocked).unwrap();
+    let (status, v) = e.post("saveItems", &json!({ "sessionID": "s3", "uri": "https://arxiv.org/list", "items": [bert] }));
+    assert_eq!((status, went(&v)), (500, vec!["failed".to_string()]), "{v}");
+    std::fs::remove_file(&blocked).unwrap();
+    let (status, v) = e.post("retry", &json!({ "sessionID": "s3", "itemID": "only" }));
+    assert_eq!((status, went(&v)), (200, vec!["created".to_string()]), "{v}");
     e.checks();
 }
 

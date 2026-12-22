@@ -363,9 +363,11 @@ impl Service {
             s.place = Some(p.clone());
             work(&mut s, &p)
         });
+        // An answer that isn't a success leaves nothing to come back to, but for records, which
+        // our extension can try again one by one.
+        let kept = s.items.iter().any(|i| i.record.is_some());
         drop(s);
-        // An answer that isn't a success leaves nothing to come back to.
-        if !matches!(&r, Ok(r) if r.status < 300) {
+        if !kept && !matches!(&r, Ok(r) if r.status < 300) {
             self.sessions.forget(id);
         }
         r
