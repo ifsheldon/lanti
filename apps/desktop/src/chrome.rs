@@ -1919,7 +1919,7 @@ impl Failure {
 }
 
 /// A document that couldn't be opened, where the pages would be: its name, why in words, and the
-/// engine's error under Details.
+/// engine's error under Details, with the file shown in its folder a press away.
 pub fn failed(tab: &crate::tab::Tab, error: &str, k: &Kit) -> El {
     let c = &k.c;
     let id = tab.id;
@@ -1934,6 +1934,19 @@ pub fn failed(tab: &crate::tab::Tab, error: &str, k: &Kit) -> El {
         })
         .build(k)
         .key("failed-details");
+    // Beside the file is where a damaged one is replaced or thrown away. One that's gone has nothing
+    // to show, and the browser's are held in the page.
+    let shown = cfg!(feature = "fs") && tab.failure != Some(Failure::Missing);
+    let path = tab.path.clone();
+    let reveal = shown.then(|| {
+        Button::new(crate::settings::reveal_words())
+            .variant(ButtonVariant::Neutral)
+            .on_press(move |_: &mut App, tx: &mut Tx| {
+                let _ = tx.reveal_path(&path);
+            })
+            .build(k)
+            .key("failed-reveal")
+    });
     col()
         .key("failed")
         .w_full()
@@ -1945,6 +1958,7 @@ pub fn failed(tab: &crate::tab::Tab, error: &str, k: &Kit) -> El {
         .child(text(why).font(k.ty.ui).color(c.text_muted).wrap().align(rune::Align::Center).max_w(420.0))
         .child(el().h(6.0))
         .children((tab.failure == Some(Failure::Privacy)).then(|| crate::privacy::button(crate::privacy::Pane::Files, "failed-settings", k)))
+        .children(reveal)
         .child(details)
         .children(tab.details.then(|| text(error.to_string()).font(k.ty.small).color(c.text_faint).wrap_anywhere().align(rune::Align::Center).max_w(520.0).key("failed-why")))
 }
