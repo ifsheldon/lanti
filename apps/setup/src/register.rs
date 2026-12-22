@@ -1,7 +1,8 @@
 //! What makes the install the user's app: the Start menu shortcut, the Apps & features entry
-//! (whose uninstall runs `uninstall.exe`), the CLI's folder on the user's PATH, and PDF files:
-//! "Open with" and a capable handler in Default apps (`RegisteredApplications`). Nothing is
-//! made the default: Windows leaves that to the user, and the app offers it once.
+//! (whose uninstall runs `uninstall.exe`), the CLI's folder on the user's PATH, and PDF files and
+//! the files that are references (`lanti_default_app::REFERENCES`): "Open with" and a capable handler
+//! in Default apps (`RegisteredApplications`). Nothing is made the default: Windows leaves that to the
+//! user, and the app offers it.
 // Shell links, known folders and the environment broadcast are COM and Win32; each block says
 // what it relies on.
 #![allow(unsafe_code)]
@@ -32,6 +33,19 @@ fn uninstall_key() -> String {
 
 fn progid() -> String {
     format!("{ID}.pdf")
+}
+
+/// The class of the reference files, the same for every kind of them.
+fn references() -> String {
+    lanti_default_app::class(ID, &lanti_default_app::REFERENCES[0])
+}
+
+/// A class of files opened with the app: its name, the app's icon, its open command.
+fn register_class(class: &str, name: &str, exe: &Path) -> windows::core::Result<()> {
+    let key = format!(r"Software\Classes\{class}");
+    CURRENT_USER.create(&key)?.set_string("", name)?;
+    CURRENT_USER.create(format!(r"{key}\DefaultIcon"))?.set_string("", format!("\"{}\",0", exe.display()))?;
+    CURRENT_USER.create(format!(r"{key}\shell\open\command"))?.set_string("", open_command(exe))
 }
 
 fn shortcut_name() -> String {
@@ -189,11 +203,12 @@ pub fn register(root: &Path) -> Result<(), String> {
     }
     add_to_path(&root.join("bin")).map_err(r)?;
     // PDF files: "Open with", and a capable handler Default apps lists.
-    let classes = format!(r"Software\Classes\{}", progid());
-    CURRENT_USER.create(&classes).and_then(|k| k.set_string("", "PDF document")).map_err(r)?;
-    CURRENT_USER.create(format!(r"{classes}\DefaultIcon")).and_then(|k| k.set_string("", format!("\"{}\",0", exe.display()))).map_err(r)?;
-    CURRENT_USER.create(format!(r"{classes}\shell\open\command")).and_then(|k| k.set_string("", open_command(&exe))).map_err(r)?;
+    register_class(&progid(), "PDF document", &exe).map_err(r)?;
     CURRENT_USER.create(r"Software\Classes\.pdf\OpenWithProgids").and_then(|k| k.set_string(progid(), "")).map_err(r)?;
+    register_class(&references(), "Reference file", &exe).map_err(r)?;
+    for kind in &lanti_default_app::REFERENCES {
+        CURRENT_USER.create(format!(r"Software\Classes\.{}\OpenWithProgids", kind.ext)).and_then(|k| k.set_string(references(), "")).map_err(r)?;
+    }
     // The app's own links, with which the browser's extension opens it. The link isn't passed on:
     // it only opens the app, and any page could put arguments in one.
     let links = format!(r"Software\Classes\{SCHEME}");
@@ -203,7 +218,11 @@ pub fn register(root: &Path) -> Result<(), String> {
     let k = CURRENT_USER.create(&caps).map_err(r)?;
     k.set_string("ApplicationName", NAME).map_err(r)?;
     k.set_string("ApplicationDescription", reader_i18n::t::setup_tagline()).map_err(r)?;
-    CURRENT_USER.create(format!(r"{caps}\FileAssociations")).and_then(|k| k.set_string(".pdf", progid())).map_err(r)?;
+    let files = CURRENT_USER.create(format!(r"{caps}\FileAssociations")).map_err(r)?;
+    files.set_string(".pdf", progid()).map_err(r)?;
+    for kind in &lanti_default_app::REFERENCES {
+        files.set_string(format!(".{}", kind.ext), references()).map_err(r)?;
+    }
     CURRENT_USER.create(r"Software\RegisteredApplications").and_then(|k| k.set_string(NAME, &caps)).map_err(r)?;
     // SAFETY: tells the shell file associations changed; no pointers.
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
@@ -225,10 +244,14 @@ pub fn unregister(root: &Path) -> Vec<String> {
     note("Apps & features", gone(CURRENT_USER.remove_tree(uninstall_key())));
     note("PATH", remove_from_path(&root.join("bin")).map_err(|e| e.message()));
     note("PDF files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", progid()))));
+    note("Reference files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", references()))));
     note("Links", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{SCHEME}"))));
     // What the app's Settings had started at login (`library/resident.rs`).
     note("Start at login", CURRENT_USER.create(r"Software\Microsoft\Windows\CurrentVersion\Run").map_or(Ok(()), |k| gone(k.remove_value(ID))));
     note("Open with", CURRENT_USER.create(r"Software\Classes\.pdf\OpenWithProgids").map_or(Ok(()), |k| gone(k.remove_value(progid()))));
+    for kind in &lanti_default_app::REFERENCES {
+        note("Open with", CURRENT_USER.create(format!(r"Software\Classes\.{}\OpenWithProgids", kind.ext)).map_or(Ok(()), |k| gone(k.remove_value(references()))));
+    }
     // The app's own key holds only the setup's Capabilities: all of it goes.
     note("Default apps", gone(CURRENT_USER.remove_tree(format!(r"Software\{ID}"))));
     note("Default apps", CURRENT_USER.create(r"Software\RegisteredApplications").map_or(Ok(()), |k| gone(k.remove_value(NAME))));

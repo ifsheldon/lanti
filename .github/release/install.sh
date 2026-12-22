@@ -108,6 +108,9 @@ refresh_launcher() {
   if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$data/applications" >/dev/null 2>&1 || true
   fi
+  if command -v update-mime-database >/dev/null 2>&1 && [ -d "$data/mime/packages" ]; then
+    update-mime-database "$data/mime" >/dev/null 2>&1 || true
+  fi
   # Touched, not cached: a cache in the user's theme would hide icons other apps add later (Hex's).
   if [ -d "$data/icons/hicolor" ]; then
     touch "$data/icons/hicolor" 2>/dev/null || true
@@ -134,7 +137,7 @@ uninstall() {
     fi
   done
   if [ "$os" = linux ] && [ -f "$desktop" ] && grep -Fxq "$marker" "$desktop"; then
-    rm -f "$desktop" "${desktop%.desktop}.link.desktop" "$data"/icons/hicolor/*/apps/"$id".png "$data/icons/hicolor/scalable/apps/$id.svg"
+    rm -f "$desktop" "${desktop%.desktop}.link.desktop" "$data/mime/packages/$id.xml" "$data"/icons/hicolor/*/apps/"$id".png "$data/icons/hicolor/scalable/apps/$id.svg"
     refresh_launcher
     echo "Removed $desktop"
   fi
@@ -306,6 +309,12 @@ if [ -f "$dir/$app" ] && [ -f "$tmp/unpacked/$id.desktop" ]; then
       sed "s|^Exec=[^ ]*|Exec=\"$exec_path\"|" "$tmp/unpacked/$id.link.desktop" > "$tmp/$id.link.desktop"
       chmod 644 "$tmp/$id.link.desktop"
       mv -f "$tmp/$id.link.desktop" "${desktop%.desktop}.link.desktop"
+    fi
+    # The reference files' types, where the system's own list lacks them.
+    if [ -f "$tmp/unpacked/$id.mime.xml" ]; then
+      mkdir -p "$data/mime/packages"
+      cp "$tmp/unpacked/$id.mime.xml" "$data/mime/packages/$id.xml"
+      chmod 644 "$data/mime/packages/$id.xml"
     fi
     refresh_launcher
   fi

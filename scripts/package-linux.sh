@@ -65,6 +65,7 @@ stage() {
   install -d -m755 "$r/share/applications"
   desktop_entry "$3" > "$r/share/applications/$ID.desktop"
   link_entry "$3" > "$r/share/applications/$ID.link.desktop"
+  install -Dm644 packaging/linux/mime.xml "$r/share/mime/packages/$ID.xml"
   if [ "${BUNDLE_OCR_MODELS:-0}" = 1 ]; then
     m="${READER_OCR_MODELS:-$HOME/.cache/reader-ocr/models}"
     mkdir -p "$r/share/$ID/ocr-models"
@@ -94,6 +95,9 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
 fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database -q /usr/share/applications || true
+fi
+if command -v update-mime-database >/dev/null 2>&1; then
+  update-mime-database /usr/share/mime || true
 fi
 exit 0
 EOF
@@ -175,6 +179,7 @@ install)
   PREFIX=${2:-$HOME/.local}
   stage "" "$PREFIX" "$PREFIX/bin/$APP"
   update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
+  update-mime-database "$PREFIX/share/mime" 2>/dev/null || true
   gtk-update-icon-cache -q -t "$PREFIX/share/icons/hicolor" 2>/dev/null || true
   echo "Installed $NAME $VERSION in $PREFIX: $APP and $CLI in $PREFIX/bin, the launcher entry $ID.desktop."
   echo "Remove it with: $0 uninstall ${2:+$PREFIX}"
@@ -182,11 +187,13 @@ install)
 uninstall)
   PREFIX=${2:-$HOME/.local}
   rm -f "$PREFIX/bin/$APP" "$PREFIX/bin/$CLI" "$PREFIX/share/applications/$ID.desktop" "$PREFIX/share/applications/$ID.link.desktop"
+  rm -f "$PREFIX/share/mime/packages/$ID.xml"
   rm -f "$PREFIX/share/icons/hicolor/"*"/apps/$ID.png" "$PREFIX/share/icons/hicolor/scalable/apps/$ID.svg"
   rm -rf "$PREFIX/share/$ID/ocr-models"
   for f in LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt; do rm -f "$PREFIX/share/$ID/$f"; done
   rmdir "$PREFIX/share/$ID" 2>/dev/null || true
   update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
+  update-mime-database "$PREFIX/share/mime" 2>/dev/null || true
   gtk-update-icon-cache -q -t "$PREFIX/share/icons/hicolor" 2>/dev/null || true
   echo "Removed $NAME from $PREFIX (your settings and documents stay)."
   ;;

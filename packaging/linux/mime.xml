@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The reference files' types, for a system whose own list lacks some (crates/default-app's
+     REFERENCES); where it has them, the two are taken together. Installed as
+     share/mime/packages/<BUNDLE_ID>.xml. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-bibtex">
+    <comment>BibTeX bibliography</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.bib"/>
+  </mime-type>
+  <mime-type type="application/x-research-info-systems">
+    <comment>RIS references</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.ris"/>
+  </mime-type>
+  <mime-type type="application/nbib">
+    <comment>PubMed references</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.nbib"/>
+  </mime-type>
+  <mime-type type="application/x-endnote-refer">
+    <comment>EndNote references</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.enw"/>
+  </mime-type>
+  <mime-type type="application/x-inst-for-scientific-info">
+    <comment>Web of Science references</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.ciw"/>
+  </mime-type>
+</mime-info>

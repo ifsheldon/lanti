@@ -129,6 +129,39 @@ cat > "$APP/Contents/Library/LaunchAgents/$ID.stay.plist" <<EOF
 </dict>
 </plist>
 EOF
+# The files that are references and nothing else (`REFERENCES` in crates/default-app): this app can open
+# them, and takes none from the app that does. They are claimed by extension, as Zotero does: a file
+# gets whichever type the apps installed declared for it, so a claim on one type would miss it. The
+# types are for a Mac where no app has declared any, by the names others use where there is one:
+# imported, so another app's own declaration goes first.
+REFERENCE_CLAIMS=""
+REFERENCE_TYPES=""
+while IFS='|' read -r ext uti mime what; do
+  REFERENCE_CLAIMS="$REFERENCE_CLAIMS
+    <dict>
+      <key>CFBundleTypeName</key><string>$what</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>CFBundleTypeExtensions</key><array><string>$ext</string></array>
+    </dict>"
+  REFERENCE_TYPES="$REFERENCE_TYPES
+    <dict>
+      <key>UTTypeIdentifier</key><string>$uti</string>
+      <key>UTTypeDescription</key><string>$what</string>
+      <key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key><array><string>$ext</string></array>
+        <key>public.mime-type</key><array><string>$mime</string></array>
+      </dict>
+    </dict>"
+done <<EOF
+bib|org.tug.tex.bibtex|text/x-bibtex|BibTeX bibliography
+ris|net.sourceforge.bibdesk.ris|application/x-research-info-systems|RIS references
+nbib|$ID.nbib|application/nbib|PubMed references
+enw|$ID.enw|application/x-endnote-refer|EndNote references
+ciw|$ID.ciw|application/x-inst-for-scientific-info|Web of Science references
+EOF
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -165,7 +198,9 @@ cat > "$APP/Contents/Info.plist" <<EOF
       <key>CFBundleTypeRole</key><string>Viewer</string>
       <key>LSHandlerRank</key><string>Alternate</string>
       <key>LSItemContentTypes</key><array><string>com.adobe.pdf</string></array>
-    </dict>
+    </dict>$REFERENCE_CLAIMS
+  </array>
+  <key>UTImportedTypeDeclarations</key><array>$REFERENCE_TYPES
   </array>
 </dict>
 </plist>

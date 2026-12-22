@@ -1,7 +1,7 @@
 #!/bin/sh
 # Packs one platform's release tarball, <cli>-<version>-<platform>.tar.gz, from a Cargo output
 # directory, as Deadbolt's scripts/package-cli.sh: the CLI at the root; on glibc Linux the desktop
-# app (<lower>-desktop), its desktop entry (<BUNDLE_ID>.desktop) and hicolor icons (icons/) beside
+# app (<lower>-desktop), its desktop entry (<BUNDLE_ID>.desktop), file types (<BUNDLE_ID>.mime.xml) and hicolor icons (icons/) beside
 # it, which install.sh installs; and on every platform the licence texts (scripts/brand.sh's
 # licences). On macOS the app ships as <Name>.app (the DMG and zip), on Windows in the
 # setup and as the portable app, beside the CLI alone (scripts/release-windows.sh).
@@ -33,7 +33,8 @@ case "$platform" in
     . "$ROOT/scripts/linux-desktop-entry.sh"
     desktop_entry "$APP" > "$stage/$ID.desktop"
     link_entry "$APP" > "$stage/$ID.link.desktop"
-    files="$files $APP $ID.desktop $ID.link.desktop icons"
+    install -m644 "$ROOT/packaging/linux/mime.xml" "$stage/$ID.mime.xml"
+    files="$files $APP $ID.desktop $ID.link.desktop $ID.mime.xml icons"
     ;;
   linux-x64-musl | linux-arm64-musl | darwin-x64 | darwin-arm64) ;;
   *) echo "Unknown platform $platform." >&2; exit 1 ;;
