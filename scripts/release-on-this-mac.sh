@@ -34,7 +34,8 @@ cd "$ROOT"
 IMAGE=ghcr.io/cirruslabs/macos-tahoe-xcode@sha256:923c98d32e40ffadb6e6815a9722124b7a57bdf7d7763a708a2b28d1970831bd
 CPUS=8
 MEMORY=32768 # MB: two LTO links, one after the other
-BRANCH=lanti
+# Ours has the product's name (AGENTS.md, "Naming").
+BRANCH=$(. "$ROOT/scripts/brand.sh" && echo "$LOWER")
 WORKFLOW=release.yml
 
 die() {
