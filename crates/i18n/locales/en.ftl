@@ -2144,6 +2144,28 @@ mobile-dark-pages = Dark pages
 mobile-dark-pages-about = Use light text on dark paper without changing the file.
 use-dark-pages = Use dark pages
 dark-pages-default = Dark pages by default
+# Tooltip of the toolbar's page layout button, and its popover's name: the pages per row and the page colour.
+page-layout-and-colour = Page layout and colour
+# The paper and text colours PDFs are read in (not the app's own theme): the setting's name, the View menu's submenu and the heading in the page layout popover.
+page-colour = Page colour
+# Settings, under Page colour.
+page-colour-about = The paper and text colours PDFs are read in. The files stay as they are.
+# The command palette's command that sets one ($colour: a page colour's name, below).
+page-colour-named = Page colour: { $colour }
+# The page colours, beside reading-theme-dark and reading-theme-sepia: the PDF's own; light text on black; a pale blue-gray paper; two colours the person picks.
+page-colour-original = Original
+page-colour-black = Black
+page-colour-snow = Snow
+page-colour-custom = Custom
+# Button in the page layout popover while Custom is on: opens Settings, where the two colours are picked.
+page-colour-change = Change colours…
+# Settings, over the pickers of one's own two colours: the paper's and the text's.
+page-colour-paper = Paper
+page-colour-text = Text
+# What a screen reader calls the colour picker's square, its strip and its field.
+page-colour-shade = Saturation and brightness
+page-colour-hue = Hue
+page-colour-code = Colour code
 # Both apps, the reader's More menu, a switch: darkens the pages (and what's around them) without changing their colours.
 mobile-dim-pages = Dim pages
 # Both apps, the list of a search's matches, each with the words around it: its title, and on iOS the search bar's button that opens it.

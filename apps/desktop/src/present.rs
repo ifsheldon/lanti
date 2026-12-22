@@ -217,7 +217,7 @@ pub fn enter(s: &mut App, tx: &mut Tx) {
     let (send, rx) = channel();
     let layer_generation = doc.layer_generation();
     s.present.active = Some(Session {
-        theme: reader_core::PageTheme::from_dark(s.dark_pages()),
+        theme: s.tab().map(|t| t.view.page_theme).unwrap_or_default(),
         tab_id,
         doc_id: doc.id(),
         doc,

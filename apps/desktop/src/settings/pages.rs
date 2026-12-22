@@ -1,5 +1,5 @@
 //! Settings' pages besides Keyboard shortcuts: General, Appearance (theme, theme colour, tab
-//! position), Reader (dark pages, active content, stamps), Text recognition (Windows: its models), Troubleshooting (debug logs, the log
+//! position), Reader (page colour, active content, stamps), Text recognition (Windows: its models), Troubleshooting (debug logs, the log
 //! file) and About.
 
 use super::{Page, section, setting};
@@ -176,18 +176,7 @@ fn appearance(s: &App, k: &Kit) -> El {
 
 /// What acts on the PDFs themselves rather than on the app around them.
 fn reader(s: &App, k: &Kit) -> El {
-    let dark = crate::tab::default_page_theme() == reader_core::PageTheme::Night;
-    let switch = Switch::new(dark)
-        .flat()
-        .label(t::dark_pages_default())
-        .hide_label()
-        .on_toggle(move |s: &mut App| {
-            crate::config::set("dark-pages", (!dark).then_some(true));
-            s.apply_page_theme_default();
-        })
-        .build(crate::chrome::switch_kit(k.dark))
-        .key("dark-pages-switch");
-    let mut rows = vec![setting(k, "dark-pages", t::dark_pages_default(), Some(t::mobile_dark_pages_about()), Some(switch))];
+    let mut rows = crate::page_color::settings(s, k);
     #[cfg(feature = "printing")]
     {
         use crate::print::Orientation;

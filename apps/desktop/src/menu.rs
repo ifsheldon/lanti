@@ -76,6 +76,7 @@ fn shown(s: &App) -> u64 {
         c.is_enabled(s).hash(&mut h);
     }
     s.dark_pages().hash(&mut h);
+    (0..crate::page_color::COUNT).position(|n| crate::page_color::is_on(s, n)).hash(&mut h);
     s.recent.hash(&mut h);
     // The tab commands' titles and whether they show follow these.
     s.tab_layout.vertical.hash(&mut h);
@@ -155,7 +156,10 @@ pub fn items(s: Option<&App>) -> Vec<MenuItem<App>> {
             (None, false) => MenuItem::separator().menu(c.menu()),
         };
         let m = equivalent(m, c).enabled(on(c));
-        let m = if c.id() == "dark-pages" { m.checked(s.is_some_and(App::dark_pages)) } else { m };
+        let m = match s.and_then(|s| c.is_checked(s)) {
+            Some(on) => m.checked(on),
+            None => m,
+        };
         match c.after() {
             Some(a) => m.after(a),
             None => m,
@@ -183,6 +187,10 @@ pub fn items(s: Option<&App>) -> Vec<MenuItem<App>> {
                 }
                 // Inside a submenu an item has no menu of its own.
                 let m = equivalent(run(c), c).enabled(on(c));
+                let m = match s.and_then(|s| c.is_checked(s)) {
+                    Some(on) => m.checked(on),
+                    None => m,
+                };
                 if let Some((.., items, any)) = open.as_mut() {
                     items.push(m);
                     *any |= on(c);
@@ -208,8 +216,8 @@ pub fn popup(s: &App) -> Vec<Row> {
         // AppKit's own item, which the table can't retitle: there the strip's Undo its changes does.
         let title = (c.id() == "undo").then(|| crate::agents::undo_title_now(s)).flatten().unwrap_or_else(|| c.title_for(s).to_string());
         let item = Item::new(i.to_string(), title).shortcut_of(c.id());
-        if c.id() == "dark-pages" {
-            return item.checked(s.dark_pages());
+        if let Some(on) = c.is_checked(s) {
+            return item.checked(on);
         }
         match c.tool {
             Some((_, icon)) => item.icon(icon),

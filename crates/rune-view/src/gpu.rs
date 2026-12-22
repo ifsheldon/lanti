@@ -601,7 +601,8 @@ mod imp {
             let (lock, cv) = &*self.shared;
             let mut st = lock.lock().unwrap();
             let olds: HashMap<_, _> = st.map.iter().filter(|(k, _)| k.doc == old).map(|(k, e)| ((k.page, k.theme), e.clone())).collect();
-            for theme in [PageTheme::Original, PageTheme::Night] {
+            let themes: HashSet<PageTheme> = olds.keys().map(|k| k.1).chain(st.failed.iter().filter(|f| f.0 == old).map(|f| f.1)).collect();
+            for theme in themes {
                 for &(p, page) in pairs {
                     if let Some(e) = olds.get(&(p, theme)) {
                         st.map.insert(SceneKey { doc: new, page, theme }, e.clone());
@@ -819,7 +820,8 @@ mod imp {
 
     /// The effect slot a page's GPU drawing goes in; size it to the page.
     pub fn effect_themed(doc: u64, page: usize, theme: PageTheme) -> El {
-        rune::effect(MARK | page as u32).effect_data([doc as f32, page as f32, if theme == PageTheme::Night { 1.0 } else { 0.0 }, 0.0])
+        let [paper, ink] = theme.packed().map(|c| c as f32);
+        rune::effect(MARK | page as u32).effect_data([doc as f32, page as f32, paper, ink])
     }
 
     struct Site {
@@ -1237,7 +1239,7 @@ mod imp {
                     if mark & 0xFFFF_0000 != MARK {
                         continue;
                     }
-                    let key = SceneKey { doc: inst.uv[0] as u64, page: inst.uv[1] as usize, theme: PageTheme::from_dark(inst.uv[2] != 0.0) };
+                    let key = SceneKey { doc: inst.uv[0] as u64, page: inst.uv[1] as usize, theme: PageTheme::from_packed([inst.uv[2] as u32, inst.uv[3] as u32]) };
                     if let Some((scene, scene_id)) = scenes.get_themed_with_id(key.doc, key.page, key.theme) {
                         sites.push(Site { index: i as u32, rect: inst.rect, clip: inst.clip, scene, scene_id, key });
                     }

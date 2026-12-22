@@ -125,6 +125,7 @@ pub mod updater;
 #[cfg(all(not(feature = "updates"), not(target_arch = "wasm32")))]
 #[path = "off/updater.rs"]
 pub mod updater;
+pub mod page_color;
 pub mod tab;
 pub mod theme_color;
 pub mod tiles;

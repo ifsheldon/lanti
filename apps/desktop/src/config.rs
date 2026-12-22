@@ -41,7 +41,9 @@ const KNOWN: &[(&str, Kind)] = &[
     ("language", Kind::Text),
     ("theme", Kind::Text),
     ("theme-color", Kind::Text),
-    ("dark-pages", Kind::Switch),
+    // The paper and ink PDFs are read in (src/page_color.rs).
+    ("page-color", Kind::Text),
+    ("page-color-custom", Kind::Text),
     ("show-notes", Kind::Switch),
     ("print.auto-orientation", Kind::Switch),
     ("scripts", Kind::Switch),

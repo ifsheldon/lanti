@@ -222,8 +222,8 @@ pub fn layer(s: &App, k: &Kit, window: Option<[f32; 2]>, layer: &mut Vec<El>) {
         let r = match item {
             Item::Builtin(e) => {
                 let keys = crate::keymap::label(e.id());
-                let glyph = if e.id() == "dark-pages" {
-                    icon(if s.dark_pages() { &ic::CHECK } else { &ic::APPEARANCE }, 16.0).color(c.icon_base)
+                let glyph = if let Some(on) = e.is_checked(s) {
+                    icon(if on { &ic::CHECK } else { &ic::APPEARANCE }, 16.0).color(c.icon_base)
                 } else {
                     e.tool.map_or_else(|| el().size(16.0, 16.0), |(_, g)| icon(g, 16.0).color(c.icon_base))
                 };

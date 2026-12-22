@@ -89,7 +89,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868f1ff94fcc
     "png", "retained-paint", "text-edit", "virtual-list",
 ] }
 # The shell components (src/chrome.rs); no syntax highlighting or Markdown.
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868f1ff94fcc1f7cd89a0034f00f3ae", default-features = false, features = ["menu", "shell-layout", "sortable", "table"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868f1ff94fcc1f7cd89a0034f00f3ae", default-features = false, features = ["extra-widgets", "menu", "shell-layout", "sortable", "table"] }
 # The tokens and icons OpenCode (Rune) and Deadbolt use; not its fonts.
 rune-theme-opencode = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868f1ff94fcc1f7cd89a0034f00f3ae" }
 serde = { version = "1", features = ["derive"] }

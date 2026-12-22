@@ -631,7 +631,7 @@ pub(crate) fn info(s: &App, i: usize) -> Value {
         "path": shown(&t.path),
         "pages": pages,
         "page": if pages > 0 { t.view.current_page(s.viewport) + 1 } else { 0 },
-        "appearance": if t.view.page_theme == PageTheme::Night { "dark" } else { "original" },
+        "appearance": if t.view.page_theme.is_dark() { "dark" } else { "original" },
         "unsaved": t.edit.dirty(),
         "rev": rev,
         "active": i == s.active,

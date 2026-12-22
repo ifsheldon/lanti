@@ -669,7 +669,7 @@ impl Renderer<'_> {
             // Stream reductions that wouldn't fit the decoded image cache. Night mode
             // classifies the whole source before changing its colours.
             hayro_interpret::Image::Raster(ref r)
-                if full_charge && !self.in_type3_glyph && self.theme == crate::PageTheme::Original
+                if full_charge && !self.in_type3_glyph && !self.theme.is_dark()
                 && u64::from(r.width()) * u64::from(r.height()) > (DECODED_IMAGES_BYTES.min(hayro_interpret::hayro_syntax::max_decoded_len()) / 3) as u64
                 && let Some((pixmap, at, bounds)) = reduce::streamed(r, transform, self.global.level, &self.global.guard) =>
             {
@@ -684,14 +684,14 @@ impl Renderer<'_> {
                 let mut keep = None;
                 let mut draw =
                     |mut image: ImageData, mut alpha: Option<LumaData>| {
-                        let night = self.theme == crate::PageTheme::Night && {
+                        let night = self.theme.is_dark() && {
                             // Scanners can split one page into full-width or full-height bands.
                             // Compare with the whole crop, not with the tile being rendered.
                             let area = props.transform.determinant().abs() * local.width() * local.height();
                             let bounds = props.transform.transform_rect_bbox(local);
                             let (w, h) = self.page_extent;
                             let paper_sized = area >= self.page_area * 0.35 || bounds.width() >= w * 0.90 || bounds.height() >= h * 0.90;
-                            super::night::adapt(&mut image, alpha.as_ref(), paper_sized, self.in_type3_glyph)
+                            super::night::adapt(self.theme, &mut image, alpha.as_ref(), paper_sized, self.in_type3_glyph)
                         };
                         let (sx, sy) = image.scale_factors();
                         transform *= Affine::scale_non_uniform(sx as f64, sy as f64);

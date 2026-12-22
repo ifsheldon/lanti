@@ -40,6 +40,10 @@ pub struct RenderArgs {
     /// Render light text on dark paper without changing the PDF.
     #[arg(long)]
     pub dark_pages: bool,
+    /// The paper and ink to render in, without changing the PDF: `original`, `dark` (as
+    /// --dark-pages), `black`, `snow`, `sepia`, or two colours, `#rrggbb/#rrggbb`.
+    #[arg(long, value_name = "NAME", conflicts_with = "dark_pages", value_parser = page_color)]
+    pub page_color: Option<PageTheme>,
     /// Paper colour: `white` (default, dark with --dark-pages), `transparent`, or `#rrggbb`.
     #[arg(long, default_value = "white")]
     pub background: String,
@@ -236,9 +240,13 @@ fn image_output(s: &str) -> bool {
     true
 }
 
+fn page_color(s: &str) -> Result<PageTheme, String> {
+    PageTheme::parse(s).ok_or_else(|| "one of original, dark, black, snow, sepia, or the paper's and the ink's colours, #rrggbb/#rrggbb".into())
+}
+
 pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
     let region = a.region.as_deref().map(parse_region).transpose()?;
-    let theme = PageTheme::from_dark(a.dark_pages);
+    let theme = a.page_color.unwrap_or(PageTheme::from_dark(a.dark_pages));
     let bg = parse_color(&a.background)?;
     // `render FILE.pdf out.png`: the second path is where the image goes, as -o would say.
     let mut common = a.common.clone();
@@ -335,7 +343,7 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
     })?;
     let sheet = match &a.sheet {
         Some(path) => {
-            let back = if bg[3] == 0 { [255, 255, 255, 0] } else if a.dark_pages { theme.paper() } else { [235, 235, 235, 255] };
+            let back = if bg[3] == 0 { [255, 255, 255, 0] } else if theme != PageTheme::Original { theme.paper() } else { [235, 235, 235, 255] };
             Some(contact_sheet(path, &thumbs, a.columns.max(1), thumb_px, back, fmt_for(path), a.quality)?)
         }
         None => None,

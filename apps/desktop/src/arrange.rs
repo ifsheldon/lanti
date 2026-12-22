@@ -342,13 +342,13 @@ fn popover(s: &App, k: &Kit) -> Popover {
     let trigger = IconButton::new(icon)
         .variant(IconButtonVariant::GhostMuted)
         .control_size(ControlSize::Large)
-        .help(t::page_layout())
+        .help(t::page_layout_and_colour())
         .expanded(s.layout_open)
         .on_press(|s: &mut App| s.layout_open = !s.layout_open)
         .build(k)
         .key("page-layout")
         .preserve_focus_on_press(true);
-    Popover::new("page-layouts").label(t::page_layout()).trigger(trigger).open(s.layout_open).placement(Placement::BottomEnd).gutter(crate::own_menu::GUTTER).on_close(|s: &mut App| s.layout_open = false)
+    Popover::new("page-layouts").label(t::page_layout_and_colour()).trigger(trigger).open(s.layout_open).placement(Placement::BottomEnd).gutter(crate::own_menu::GUTTER).on_close(|s: &mut App| s.layout_open = false)
 }
 
 pub fn button(s: &App, k: &Kit) -> El {
@@ -370,8 +370,8 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     // Both work in a spread and in the grid; one page per row has no pairs and no row to read.
     let single = a.per_row == 1;
     let labels = [t::pages_per_row_auto(), "1", "2", "4", "8", "16"];
-    // As wide as the words need, from 220 points (German's "Automatisch" beside five counts).
-    let w = (0..=12).map(|n| 220.0 + 16.0 * n as f32).find(|&w| SegmentedControl::new(&labels, None).width(Some(w)).labels_fit(k)).unwrap_or(412.0);
+    // As wide as the words need, from the page colours' (German's "Automatisch" beside five counts).
+    let w = (0..=12).map(|n| crate::page_color::W + 16.0 * n as f32).find(|&w| SegmentedControl::new(&labels, None).width(Some(w)).labels_fit(k)).unwrap_or(460.0);
     let pick = SegmentedControl::new(&labels, Some(at)).width(Some(w)).label(t::pages_per_row()).on_pick(|s: &mut App, i, _tx: &mut Tx| match i {
         0 => set_auto(s),
         _ => set(s, Arrange::COUNTS[i - 1]),
@@ -384,6 +384,8 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .children((!single).then(|| el().h(2.0)))
         .children((!single).then(|| Checkbox::new(cover).label(t::cover_page_alone()).on_toggle(toggle_cover).build(k).key("layout-cover")))
         .children((!single).then(|| Checkbox::new(r2l).label(t::right_to_left()).on_toggle(toggle_r2l).build(k).key("layout-r2l")))
+        .child(el().h(4.0))
+        .child(crate::page_color::section(s, k))
         // A press no control takes (a heading) stays in the popover: the scrim
         // under it would close it. Still a group, not a button.
         .on_press(|_: &mut App| {})

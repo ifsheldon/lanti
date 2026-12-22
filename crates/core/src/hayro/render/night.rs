@@ -1,12 +1,15 @@
 //! Applied once, before a paint reaches either the CPU canvas or a recorded GPU scene.
 use crate::PageTheme;
-use hayro_interpret::{ImageData, LumaData};
+use hayro_interpret::{ImageData, LumaData, RgbData};
 use std::sync::LazyLock;
 use vello_cpu::color::{AlphaColor, LinearSrgb, Oklab, Srgb};
 
 impl PageTheme {
     /// Map a straight-alpha sRGB paint, including text drawn by the viewer over an edited page.
     pub fn ink(self, rgba: [u8; 4], text: bool) -> [u8; 4] {
+        if self.drawn() != self {
+            return self.on_light_paper(rgba);
+        }
         self.paint(rgba, text, false)
     }
 
@@ -16,15 +19,15 @@ impl PageTheme {
         }
         let [r, g, b, a] = rgba;
         if r == g && g == b {
-            return neutral(r, a);
+            return self.neutral(r, a);
         }
-        night(AlphaColor::from_rgba8(r, g, b, a), text, highlight).to_rgba8().to_u8_array()
+        self.night(AlphaColor::from_rgba8(r, g, b, a), text, highlight).to_rgba8().to_u8_array()
     }
 
     /// A mesh commonly repeats the same 8-bit colour across hundreds of adjacent pixels.
     /// Cache the unassociated colour, not the alpha, and keep the day path allocation-free.
     pub(super) fn texture_mapper(self) -> impl FnMut([f32; 4]) -> AlphaColor<Srgb> {
-        let mut cache = (self == Self::Night).then(|| vec![None; 256]);
+        let mut cache = self.is_dark().then(|| vec![None; 256]);
         move |sample| {
             let color = AlphaColor::<Srgb>::new(sample);
             let Some(table) = &mut cache else { return color };
@@ -43,18 +46,19 @@ impl PageTheme {
 
     pub(super) fn shade(self, rgba: [f32; 4]) -> AlphaColor<Srgb> {
         let color = AlphaColor::new(rgba);
-        if self == Self::Original { color } else { night(color, false, false) }
+        if self == Self::Original { color } else { self.night(color, false, false) }
     }
+
+// A soft neutral ramp from the ink to the paper, with a little extra separation for midtone
+// rules and small print.
+fn neutral(self, gray: u8, alpha: u8) -> [u8; 4] {
+    let g = i32::from(gray);
+    let ([r0, g0, b0, _], [r1, g1, b1, _]) = (self.type_color(), self.paper());
+    let at = |ink: u8, paper: u8| (i32::from(ink) - (g * (765 + g) * (i32::from(ink) - i32::from(paper)) + 130050).div_euclid(260100)) as u8;
+    [at(r0, r1), at(g0, g1), at(b0, b1), alpha]
 }
 
-// A soft neutral ramp with a little extra separation for midtone rules and small print.
-fn neutral(gray: u8, alpha: u8) -> [u8; 4] {
-    let g = u32::from(gray);
-    let y = 216 - ((g * (765 + g) * 192 + 130050) / 260100) as u8;
-    [y, y, y + 2, alpha]
-}
-
-fn night(color: AlphaColor<Srgb>, text: bool, highlight: bool) -> AlphaColor<Srgb> {
+fn night(self, color: AlphaColor<Srgb>, text: bool, highlight: bool) -> AlphaColor<Srgb> {
     let [r, g, blue, alpha] = color.components;
     let spread = r.max(g).max(blue) - r.min(g).min(blue);
     let [l, a, b, _] = color.convert::<Oklab>().components;
@@ -64,15 +68,22 @@ fn night(color: AlphaColor<Srgb>, text: bool, highlight: bool) -> AlphaColor<Srg
     let accent = (spread * 2.5).min(1.0);
     let gray = ((r * 0.213 + g * 0.715 + blue * 0.072) * 255.0).round() as u8;
     static BASE: LazyLock<[f32; 256]> = LazyLock::new(|| std::array::from_fn(|i| {
-        let [r, g, b, _] = neutral(i as u8, 255);
+        let [r, g, b, _] = PageTheme::Night.neutral(i as u8, 255);
         AlphaColor::<Srgb>::from_rgba8(r, g, b, 255).convert::<Oklab>().components[0]
     }));
-    let base = BASE[gray as usize];
+    // A near neutral takes the tint of a paper that has one (Night's is too faint to matter).
+    let (base, tint) = if self == Self::Night {
+        (BASE[gray as usize], [0.0; 2])
+    } else {
+        let [r, g, b, _] = self.neutral(gray, 255);
+        let [l, a, b, _] = AlphaColor::<Srgb>::from_rgba8(r, g, b, 255).convert::<Oklab>().components;
+        (l, [a, b].map(|v| v * (1.0 - accent)))
+    };
     let vivid = if highlight { 0.43 } else if text { 0.76 } else { (0.93 - l * 0.72).max(l * 0.91).max(0.59) };
     let target = base + (vivid - base) * accent;
     // Reducing both chromatic axes together keeps the hue. Clipping RGB instead shifts
     // saturated blues to purple and makes distinct chart series look the same.
-    let at = |c| AlphaColor::<Oklab>::new([target, a * c, b * c, alpha]).convert::<LinearSrgb>();
+    let at = |c| AlphaColor::<Oklab>::new([target, (a + tint[0]) * c, (b + tint[1]) * c, alpha]).convert::<LinearSrgb>();
     let mut high = 1.0;
     let mut low = 0.0;
     let mut c = high;
@@ -90,6 +101,7 @@ fn night(color: AlphaColor<Srgb>, text: bool, highlight: bool) -> AlphaColor<Srg
     }
     at(low).convert()
 }
+}
 
 fn luma([r, g, b]: [u8; 3]) -> u8 {
     ((54 * u16::from(r) + 183 * u16::from(g) + 19 * u16::from(b) + 128) >> 8) as u8
@@ -102,7 +114,7 @@ fn spread([r, g, b]: [u8; 3]) -> u8 {
 /// Decide on the whole decoded source, before tile clipping, alpha premultiplication or
 /// image resampling. Colour spaces (including ICC and CMYK) have already become RGB or gray.
 /// Returns true for a mapped single-channel image so expansion can add the paper's blue tint.
-pub(super) fn adapt(image: &mut ImageData, alpha: Option<&LumaData>, paper_sized: bool, glyph: bool) -> bool {
+pub(super) fn adapt(theme: PageTheme, image: &mut ImageData, alpha: Option<&LumaData>, paper_sized: bool, glyph: bool) -> bool {
     if !paper_sized && !glyph && alpha.is_none() {
         return false;
     }
@@ -163,9 +175,20 @@ pub(super) fn adapt(image: &mut ImageData, alpha: Option<&LumaData>, paper_sized
     // Scanner shadows and off-white stock shouldn't turn into luminous borders.
     let ramp: [[u8; 4]; 256] = std::array::from_fn(|i| {
         let value = if scan { (i.saturating_sub(16) * 255 / 206).min(255) } else { i };
-        neutral(value as u8, 255)
+        theme.neutral(value as u8, 255)
     });
     match image {
+        // Only Night's ramp is a gray plus a constant, which the expansion adds.
+        ImageData::Luma(gray) if theme != PageTheme::Night => {
+            *image = ImageData::Rgb(RgbData {
+                data: gray.data.iter().flat_map(|p| ramp[*p as usize][..3].iter().copied()).collect(),
+                width: gray.width,
+                height: gray.height,
+                interpolate: gray.interpolate,
+                scale_factors: gray.scale_factors,
+            });
+            false
+        }
         ImageData::Luma(gray) => {
             for p in &mut gray.data {
                 *p = ramp[*p as usize][0];
@@ -182,7 +205,7 @@ pub(super) fn adapt(image: &mut ImageData, alpha: Option<&LumaData>, paper_sized
                     [r, g, b]
                 } else {
                     let [x, y, z] = *sample;
-                    let [u, v, w, _] = PageTheme::Night.ink([x, y, z, 255], false);
+                    let [u, v, w, _] = theme.ink([x, y, z, 255], false);
                     let t = u16::from(weight);
                     let mix = |a, b| ((u16::from(a) * (64 - t) + u16::from(b) * t) / 64) as u8;
                     [mix(r, u), mix(g, v), mix(b, w)]

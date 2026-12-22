@@ -78,7 +78,7 @@ impl PageScene {
         if let Some(list) = doc.display_list(page, scale, opts) {
             return Ok(Self::from_list(&list, page, (size.w, size.h)));
         }
-        let req = RenderRequest { theme: opts.theme, annotations: opts.annotations, no_zoom: opts.no_zoom, ..RenderRequest::page(page, scale) };
+        let req = RenderRequest { theme: opts.theme.drawn(), annotations: opts.annotations, no_zoom: opts.no_zoom, ..RenderRequest::page(page, scale) };
         let bmp = doc.render(&req, &CancelToken::new())?;
         let mut s = Self::from_bitmap(page, scale, (size.w, size.h), bmp);
         s.theme = opts.theme;
@@ -448,7 +448,7 @@ impl Renderer {
             let Some((visible, clip, bounds)) = p.visible(width, height) else {
                 continue;
             };
-            let [r, g, b, a] = p.scene.theme().paper();
+            let [r, g, b, a] = p.scene.theme().drawn().paper();
             let paper = peniko::Brush::Solid(Color::from_rgba8(r, g, b, a));
             // Axis-aligned transforms (including 90°/270° rotations) map the page rectangle onto
             // `bounds` directly, so intersecting with `clip` needs only one clip rectangle. Only
@@ -475,6 +475,15 @@ impl Renderer {
             self.frame.push_layer(Fill::NonZero, peniko::BlendMode::default(), 1.0, transform, &page);
             self.frame.append(&p.scene.scene, Some(p.transform * Affine::scale(1.0 / p.scene.scale as f64)));
             self.frame.pop_layer();
+            // Light paper: the finished page moved to its colours (`PageTheme::finish`).
+            if let Some(layers) = p.scene.theme().light_layers() {
+                let blends = [peniko::BlendMode::from(peniko::Mix::Multiply), peniko::BlendMode::from(peniko::Compose::Plus)];
+                for (blend, [r, g, b]) in blends.into_iter().zip(layers) {
+                    self.frame.push_layer(Fill::NonZero, blend, 1.0, transform, &page);
+                    self.frame.fill(Fill::NonZero, transform, Color::from_rgb8(r, g, b), None, &page);
+                    self.frame.pop_layer();
+                }
+            }
             if outer_clip {
                 self.frame.pop_layer();
             }

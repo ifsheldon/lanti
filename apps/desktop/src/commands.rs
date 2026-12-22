@@ -20,6 +20,8 @@ enum Title {
     Tab(u8),
     /// Theme colour n (0: Auto; `theme_color`).
     Colour(u8),
+    /// Page colour n (`page_color`).
+    PageColour(u8),
     /// Switch the tab strip between the top and the side.
     Vertical,
     /// Collapse or expand the vertical tab rail.
@@ -122,6 +124,11 @@ pub struct Command {
 
 fn item(menu: &'static str, title: Msg, keys: Keys, action: fn(&mut App, &mut Tx)) -> Command {
     Command { keys, ..plain(menu, title, action) }
+}
+
+/// View ▸ Page colour's nth.
+fn page_colour(n: u8, action: fn(&mut App, &mut Tx)) -> Command {
+    dynamic("View", Title::PageColour(n), action).sub_only(msg::PAGE_COLOUR).when(|s| has_document(s) && !reading(s) && !crate::present::is_active(s))
 }
 
 /// A command whose title changes with the window's state.
@@ -323,6 +330,7 @@ impl Command {
             Title::TabRail => msg::COLLAPSE_TAB_RAIL.text(),
             Title::TabGroup => msg::COLLAPSE_TAB_GROUP.text(),
             Title::Tab(_) | Title::Colour(_) => "",
+            Title::PageColour(n) => crate::page_color::name(n.into()),
         }
     }
     /// Its title in `s`: the tabs, rail and group commands say what picking them does now.
@@ -343,6 +351,7 @@ impl Command {
             (Some(l), _) => l.text().to_string(),
             (None, Title::Tab(n)) => t::show_tab_n(n),
             (None, Title::Colour(n)) => t::theme_colour_named(crate::theme_color::name(n.into())),
+            (None, Title::PageColour(n)) => t::page_colour_named(crate::page_color::name(n.into())),
             (None, Title::Vertical | Title::TabRail | Title::TabGroup) => self.title().trim_end_matches('…').trim_end().to_string(),
             // German sets a space before it ("Signieren …").
             (None, Title::Msg(_)) => self.title().trim_end_matches('…').trim_end().to_string(),
@@ -357,6 +366,13 @@ impl Command {
     }
     pub fn id(&self) -> &'static str {
         self.id
+    }
+    /// Whether a menu checks it now; none for a command that is only run.
+    pub fn is_checked(&self, s: &App) -> Option<bool> {
+        match self.title {
+            Title::PageColour(n) => Some(crate::page_color::is_on(s, n.into())),
+            _ => (self.id == "dark-pages").then(|| s.dark_pages()),
+        }
     }
     pub fn keywords(&self) -> Option<&'static str> {
         self.keywords.map(Msg::text)
@@ -486,6 +502,7 @@ pub fn all() -> &'static [Command] {
                 (None, Some(sub), Title::Msg(m)) => Box::leak(slug(&format!("{} {}", sub.english(), m.english())).into_boxed_str()),
                 (None, None, Title::Msg(m)) => Box::leak(slug(m.english()).into_boxed_str()),
                 (_, _, Title::Vertical | Title::TabRail | Title::TabGroup) => unreachable!("dynamic commands name their ids"),
+                (_, _, Title::PageColour(n)) => Box::leak(format!("page-colour-{}", crate::page_color::id(n.into())).into_boxed_str()),
                 (_, _, Title::Tab(n)) => Box::leak(format!("show-tab-{n}").into_boxed_str()),
                 (_, _, Title::Colour(n)) => Box::leak(format!("theme-colour-{}", crate::theme_color::id(n.into())).into_boxed_str()),
             };
@@ -881,6 +898,12 @@ fn table() -> Vec<Command> {
             tx.instant();
             s.set_dark_pages(s.active, !s.dark_pages());
         }).id_("dark-pages").when(|s| has_document(s) && !reading(s) && !crate::present::is_active(s)).doc(),
+        page_colour(0, |s, tx| crate::page_color::set(s, 0, tx)),
+        page_colour(1, |s, tx| crate::page_color::set(s, 1, tx)),
+        page_colour(2, |s, tx| crate::page_color::set(s, 2, tx)),
+        page_colour(3, |s, tx| crate::page_color::set(s, 3, tx)),
+        page_colour(4, |s, tx| crate::page_color::set(s, 4, tx)),
+        page_colour(5, |s, tx| crate::page_color::set(s, 5, tx)),
         // ⌘+ and ⌘− are these while reading (`App::zoom_step`).
         plain("View", msg::READING_BIGGER, |s, _| crate::reading::bigger(s)).when(crate::reading::active).layer_(Reading),
         plain("View", msg::READING_SMALLER, |s, _| crate::reading::smaller(s)).when(crate::reading::active).layer_(Reading),

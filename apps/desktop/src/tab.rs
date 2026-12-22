@@ -22,7 +22,7 @@ pub struct OutlineRow {
 }
 
 pub fn default_page_theme() -> PageTheme {
-    PageTheme::from_dark(crate::config::switch("dark-pages").unwrap_or(false))
+    crate::page_color::default()
 }
 
 pub fn new_view(theme: PageTheme) -> View {
@@ -68,7 +68,7 @@ pub struct Tab {
     /// pane's is always `view`).
     pub view: View,
     pub second: Option<View>,
-    /// View ▸ Dark pages applies to both panes until the tab closes.
+    /// View ▸ Use dark pages applies to both panes until the tab closes.
     pub page_theme_override: Option<PageTheme>,
     /// The file needed repairing to be read (repair.rs).
     pub damaged: Option<crate::repair::Damaged>,

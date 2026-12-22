@@ -31,6 +31,7 @@ pub mod par;
 pub mod patterns;
 pub mod presentation;
 pub mod private;
+mod page_theme;
 pub mod render;
 pub mod search;
 #[cfg(feature = "store")]

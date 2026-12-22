@@ -180,6 +180,7 @@ pub struct App {
     pub tabs: Vec<Tab>,
     pub active: usize,
     /// The tab strip's layout and groups, kept with the session.
+    pub page_color: crate::page_color::State,
     pub tab_layout: TabLayout,
     pub tab_groups: Vec<TabGroup>,
     pub next_id: u64,
@@ -432,6 +433,7 @@ pub fn apply_config(s: &mut App, agents: [bool; 2]) {
 
 /// What this window keeps a copy of from the settings, as they are now.
 pub fn follow_config(s: &mut App) {
+    crate::page_color::reread(s);
     s.apply_page_theme_default();
     crate::reading::reread(s);
     crate::js::reread(s);
@@ -489,6 +491,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         together: crate::together::Seen::default(),
         tabs: Vec::new(),
         active: 0,
+        page_color: crate::page_color::State::read(),
         tab_layout: TabLayout::default(),
         tab_groups: Vec::new(),
         // No two windows give a tab the same number: the documents know their views by it.
@@ -1055,14 +1058,14 @@ impl App {
     }
 
     pub fn dark_pages(&self) -> bool {
-        self.tab().is_some_and(|tab| tab.view.page_theme == PageTheme::Night)
+        self.tab().is_some_and(|tab| tab.view.page_theme.is_dark())
     }
 
     /// Choosing the default again returns this document to following Settings.
     pub fn set_dark_pages(&mut self, tab_index: usize, dark: bool) {
         let Some(tab) = self.tabs.get_mut(tab_index) else { return };
         let default = crate::tab::default_page_theme();
-        let theme = PageTheme::from_dark(dark);
+        let theme = if default.is_dark() == dark { default } else { PageTheme::from_dark(dark) };
         tab.page_theme_override = (theme != default).then_some(theme);
         if tab.apply_page_theme(default) {
             tiles::handoff(self);

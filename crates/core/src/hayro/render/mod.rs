@@ -914,7 +914,7 @@ fn convert_blend_mode(blend_mode: BlendMode, theme: crate::PageTheme) -> peniko:
     };
 
     // Multiply highlights can only darken the paper. Use the dual blend on light ink.
-    let mix = if theme == crate::PageTheme::Night {
+    let mix = if theme.is_dark() {
         match mix {
             Mix::Multiply => Mix::Screen,
             Mix::Screen => Mix::Multiply,

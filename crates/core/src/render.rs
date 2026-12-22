@@ -4,27 +4,7 @@ use crate::geom::{PixelRect, Size, Transform};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// An appearance of a rendered page, never a property of the document.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum PageTheme {
-    #[default]
-    Original,
-    Night,
-}
-
-impl PageTheme {
-    pub const fn from_dark(dark: bool) -> Self {
-        if dark { Self::Night } else { Self::Original }
-    }
-
-    /// Opaque sRGB, also used behind tiles while a page is loading.
-    pub const fn paper(self) -> [u8; 4] {
-        match self {
-            Self::Original => [255; 4],
-            Self::Night => [24, 24, 26, 255],
-        }
-    }
-}
+pub use crate::page_theme::PageTheme;
 
 /// What to rasterise: a region of one page at a scale.
 #[derive(Clone, Copy, Debug, PartialEq)]

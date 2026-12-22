@@ -102,7 +102,7 @@ pub(crate) struct Encoder<'a> {
 
 // Only the implicit black needs a themed value: the list already carries mapped paints.
 fn default_paint(theme: PageTheme) -> PaintType {
-    let [r, g, b, a] = theme.ink([0, 0, 0, 255], false);
+    let [r, g, b, a] = theme.drawn().ink([0, 0, 0, 255], false);
     PaintType::Solid(peniko::Color::from_rgba8(r, g, b, a))
 }
 

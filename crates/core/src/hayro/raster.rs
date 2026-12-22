@@ -361,7 +361,7 @@ pub(crate) fn page_list(b: &HayroBackend, page: usize, scale: f32, opts: crate::
         settings.render_content.remove(hayro_interpret::RenderContent::NO_ZOOM);
     }
     let mut req = RenderRequest::page(page, scale);
-    req.theme = opts.theme;
+    req.theme = opts.theme.drawn();
     req.annotations = opts.annotations;
     req.no_zoom = opts.no_zoom;
     req.provisional_ok = false;
@@ -623,6 +623,18 @@ fn finish(mut ctx: RenderContext, w: u16, h: u16, background: [u8; 4], dest: Des
 pub(crate) fn render(b: &HayroBackend, req: &RenderRequest, cancel: &CancelToken, mut dest: Dest<'_>, layer_override: Option<Arc<hayro_interpret::OcgVisibility>>) -> Result<Bitmap> {
     if cancel.is_cancelled() {
         return Err(Error::cancelled());
+    }
+    // Light paper: the original's page (its lists too), moved to the theme's colours when done.
+    let theme = req.theme;
+    if theme.drawn() != theme {
+        let req = RenderRequest { theme: theme.drawn(), ..*req };
+        let mut bm = render(b, &req, cancel, dest.as_mut().map(|(px, stride)| (&mut **px, *stride)), layer_override)?;
+        let w = bm.width as usize;
+        match dest {
+            Some((px, stride)) => theme.finish(&mut px[..stride as usize * bm.height as usize * 4], w, stride as usize),
+            None => theme.finish(&mut bm.data, w, w),
+        }
+        return Ok(bm);
     }
     let size = crate::backend::Backend::page_size(b, req.page)?;
     let region = req.resolved_region(size);
