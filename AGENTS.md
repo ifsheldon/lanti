@@ -48,7 +48,8 @@ and the work a release waits for are GitHub issues. Each thing is written down i
 - **Speed is the product.** The targets are in `specs.md` (13.1). Measure what a change affects
   and put the numbers in the commit message. No regression without saying so.
 - **Rust only.** Native libraries are allowed only behind a backend
-  trait, with the reason in a comment where it's used.
+  trait, with the reason in a comment where it's used. The one exception is the browser connector's
+  own files, which are JavaScript like the extension they are laid over (`docs/plans/connector.md`, 4).
 - **Keep upstream's files small to change.** New code goes in new crates, modules and files where
   it can; an edit to an upstream file is as small as the feature allows. Upstream is merged in
   regularly, and every changed line there is a possible conflict.

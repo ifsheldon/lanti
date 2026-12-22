@@ -48,7 +48,9 @@
 - `zotero-schema` 太旧是上游的一个 bug。扩展用它把 CSL JSON 转成条目，Zenodo 这类 InvenioRDM 网站和少数 DOI 注册机构走这条路。存 arXiv 不走。
   - 2026-12-22 用固定的代码试过：预印本、数据集、软件和标准都变成 `document`，版本号、标准号、预印本的 DOI、PMID 和会议名直接丢掉。在 Safari 里用扩展 5.0.216 也证实了：存 `ultraviolet.library.nyu.edu/records/p4gvb-msg85`，类型是数据集，版本号 `v1.0` 没了。
   - 上游知道要换，没有写明后果：[#390](https://github.com/zotero/zotero-connectors/issues/390)（2022 年）、[#427](https://github.com/zotero/zotero-connectors/issues/427)（2023 年），都还开着。
-  - 修法：在我们的构建里把 `zotero-schema` 和 `utilities` **一起**换成新的，试过上面几类都对。只换前者会报错，因为 `utilities` 里的字段清单也旧。
+  - 修法：把 `zotero-schema` 和 `utilities` **一起**换成新的，试过上面几类都对。只换前者会报错，因为 `utilities` 里的字段清单也旧。
+- Zenodo 的记录现在都存成期刊论文。Zenodo 把页面上的类型标签从 `<span>` 换成了 `<a>`，`InvenioRDM.js` 的 `detectWeb()` 只找 `span[aria-label="Resource type"]`，找不到就当成期刊论文（2026-12-22 查了 7 条记录，都是这样）。修法：选择器里去掉 `span`。
+- 这两个 bug 只记在这里，我们不打补丁，等上游修（所有者 2026-12-22：都不是常遇到的）。已由所有者反映到 Zotero 论坛。
 
 平时克隆本仓库不会取这些（设了 `update = none`），构建应用也用不到。要用时：
 
@@ -69,7 +71,18 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
 - 在子模块里检出新的版本，看完两个版本之间的差别，再提交新的位置。提交说明里写从哪个版本到哪个版本、和我们有关的改动。
 - 扩展和桌面端都只跟发布的版本，不跟 `main`。两个各跟各的，不要求同一天发布。
 - 抓取脚本坏了，修好提给上游，再把固定的位置往前挪，不在这里改。
-- 随包分发抓取脚本之前要核对许可：多数写明 AGPL 或 GPL，有 68 个文件里没有任何许可或版权说明。
+
+### 抓取脚本的许可
+
+755 个脚本里，643 个写明 AGPL，36 个写明 GPL，1 个是 Apache 2.0（`Intellixir.js`），**75 个没写许可**（2026-12-22 数的）。兰亭的应用是 AGPL-3.0，写明的这几种都能一起分发。
+
+- 没写的多是老脚本，比上游要求写许可更早。上游的检查只看改动过的脚本，缺许可也只是警告，所以 `ScienceDirect.js`、`Amazon.js` 今年改过，仍然没有。
+- 上游的说法：
+  - [许可页](https://www.zotero.org/support/licensing)写着，除非另有说明，Zotero 的源代码按 AGPL-3.0 发布。
+  - 有人问过没写许可的脚本怎么算，协作者的回答是可以合理地当作同一许可，但说明自己不是律师（[#851](https://github.com/zotero/translators/issues/851)）。
+  - Zotero 的负责人说过，他自己、Simon Kornblith 和当时开发 Zotero 的机构（CHNM）雇员写的都可以算 AGPL（[#951](https://github.com/zotero/translators/issues/951)）。
+- 倾向：按 AGPL-3.0 一起分发，在随包的许可清单里把这 75 个单独列出，写明依据是上面的许可页。Zotero 自己的扩展也一直在分发它们。
+- 剩下的风险：其中 40 个有别的作者署名，没有查到这些人表过态。有人提出异议就拿掉那一个。
 
 ## 顺序
 
@@ -77,7 +90,7 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
 
 - **服务端先对着未修改的官方扩展做通。** 官方扩展连哪个地址是一项可改的设置（`connector.url`），在 Firefox 或 Chrome 里把它指到兰亭的端口，第 1 至 3 步的请求就都能实测，不用先改扩展的代码。这只用于开发：官方扩展仍会从 Zotero 的服务器取脚本，连不上时仍会转存云端，这两件事在我们的扩展里去掉。
 - **自己的扩展先出 Firefox 和 Chrome 版。** 上游的构建本来就出这两个，Linux 和 macOS 都能用，开发时不需要签名。
-- **Safari 放在最后。** Safari 的扩展要放在 macOS 应用里，用 Xcode 构建。未签名的扩展每次退出 Safari 后都要重新允许，日常使用需要 Apple 开发者账号签名。上游的构建现在也出 Safari 版（`build/safari`，要 Safari 18.4 以上），只差放它的应用外壳。原来的外壳仓库 [`safari-app-extension`](https://github.com/zotero/safari-app-extension) 用的是旧的扩展方式，已经归档，用不上；兰亭自己建外壳。
+- **Safari 放在最后。** 正式使用时，Safari 的扩展要放在 macOS 应用里，用 Xcode 构建，由 Apple 开发者账号签名；未签名的扩展每次退出 Safari 后都要重新允许。开发时不用等这些：Safari 可以[临时加载一个扩展文件夹](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)，不要 Xcode 和账号，24 小时后或退出 Safari 时失效。上游的构建现在也出 Safari 版（`build/safari`，要 Safari 18.4 以上），只差放它的应用外壳。原来的外壳仓库 [`safari-app-extension`](https://github.com/zotero/safari-app-extension) 用的是旧的扩展方式，已经归档，用不上；兰亭自己建外壳。
 
 ## 数据从哪里来
 
@@ -150,7 +163,7 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
 
 - 整个换掉的（设置、取脚本的 `repo.js`、图标、名字）放完整的文件；只动几行的放补丁。
 - 补丁打不上就停下报错。跟进上游时，冲突就只会出现在这几处。
-- 我们的文件放在哪里没定。倾向放在本仓库，和固定的提交一起走；它是 JavaScript，要在 AGENTS.md 的“只用 Rust”里写明例外。
+- 我们的文件放在本仓库，和固定的提交一起走（所有者 2026-12-22）。它是 JavaScript，AGENTS.md 的“只用 Rust”里写了这个例外。
 
 - [ ] 换成兰亭的名称、图标和端口，随包带上脚本、脚本目录和 schema，在空缓存、连不上脚本服务器的情况下验证。
 - [ ] 移除[连接失败时转存云端的分支](https://github.com/zotero/zotero-connectors/blob/5.0.219/src/common/itemSaver.js#L93-L104)，停用 `delaySync` 和云端同步。目标服务身份不符、端口被占、权限被拒或兰亭未运行时，说明原因并允许重试，绝不改投其他库。
@@ -185,6 +198,33 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
 
 **验收。** 用全新的 Safari 用户配置启用扩展，在未安装 Zotero、未登录账号、无法连接脚本服务器的情况下完成单篇和批量入库。
 再让 Zotero 与兰亭同时运行，确认两边各自只收到发给自己的保存请求。
+
+## 7. 发布给用户
+
+各家的要求是 2026-12-22 从官方文档查的，动工前再核对一遍。
+
+| | 怎么装到用户那里 | 账号和费用 | 审核 |
+|---|---|---|---|
+| Chrome | Windows 和 macOS 上，普通用户只能从商店装。可以设成“不公开列出”，凭链接安装，审核一样 | 一次性注册费（官方页面没写数目），Google 账号必须开两步验证 | 多数几天，最长几周。新开发者、要访问所有网站、代码量大都会更慢，我们三样都占 |
+| Edge | 自己的商店 | 免费，要 Microsoft 账号 | 最多 7 个工作日 |
+| Firefox | 正式版只装 Mozilla 签过名的。可以上架，也可以只签名、放在自己的网站上，由 `update_url` 自动更新 | 要 Mozilla 账号。文档没提到收费 | 签名一般 24 小时内，之后随时可能人工复查 |
+| Safari | 随 macOS 应用走。用 Developer ID 签名并公证，不必上 App Store | Apple 开发者账号，每年 99 美元，和签名应用是同一个 | 不上 App Store 就没有人工审核，只有自动公证 |
+
+几家共同的要求：
+
+- **扩展要自带全部代码。** Chrome 的 [Manifest V3 规则](https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements)和 Firefox 的[附加组件政策](https://extensionworkshop.com/documentation/publish/add-on-policies/)都不许从外面取代码来执行。脚本随扩展打包正好符合。以后若改成由兰亭提供脚本，先弄清楚从本机应用取算不算：Chrome 只写明沙盒页面和 iframe 不受这条限制，两家都没有提到本机应用。
+- **名字要和 Zotero 明显不同**，不用它的商标和图标。
+- **隐私说明。** 读取用户打开的网页，在 Chrome 看来就是处理用户数据，只在本机处理也算：要有隐私政策，在界面里说清楚并让用户同意。Firefox 从 2025-11-03 起，新扩展必须在 manifest 里写 `data_collection_permissions`。传给本机的兰亭算不算“传输数据”，文档没写，提交前要问。
+- **能重现的构建。** 用了打包或压缩工具，就要把源码和构建步骤交给 Mozilla，他们构建出来的必须和提交的一模一样。
+
+顺序，倾向：先 Firefox（只签名，放在自己的网站上），再 Chrome，Edge 用同一个包，Safari 随签名的应用。
+
+- [ ] 写隐私政策，放到官网。
+- [ ] 开 Mozilla、Chrome 和 Edge 的开发者账号，由所有者来做。
+- [ ] 构建可重现：锁定依赖，同一个提交构建两次，结果相同。
+- [ ] 准备商店的图标、截图、说明，以及每项权限的理由。
+
+**验收。** 在一台没有开发环境的电脑上，按官网的说明装好扩展，存进一篇文献，再收到一次更新。
 
 ## 以后：配对
 
