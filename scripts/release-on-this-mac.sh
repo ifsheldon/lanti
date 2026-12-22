@@ -203,8 +203,16 @@ ours() {
     --jq ".jobs[] | select(.runner_name == \"$vm\") | \"\(.status) \(.conclusion)\"" 2> /dev/null
 }
 of_run() { gh api "repos/$repo/actions/runs/$run" --jq "$1" 2> /dev/null; }
-# How a job of the run ended.
-ended() { gh api "repos/$repo/actions/runs/$run/jobs?per_page=100" --jq ".jobs[] | select(.name == \"$1\") | .conclusion" 2> /dev/null; }
+# How a job of the ended run ended. The run can show as ended a moment before its jobs do.
+ended() {
+  local how i
+  for ((i = 0; i < 12; i++)); do
+    how=$(gh api "repos/$repo/actions/runs/$run/jobs?per_page=100" --jq ".jobs[] | select(.name == \"$1\") | .conclusion // empty" 2> /dev/null) || how=
+    [ -z "$how" ] || break
+    sleep 5
+  done
+  echo "$how"
+}
 
 # Waits until the machine's runner has done its job, named <what>. GitHub's Macs sign in between,
 # and a job that none of them took is given to them again.
