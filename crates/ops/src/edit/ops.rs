@@ -240,6 +240,9 @@ pub enum Op {
     /// Several operations applied as one undo step (a plugin's effects): undo takes them all
     /// back together and redo puts them all back.
     Group(Vec<Op>),
+    /// Changes nothing, and uses up as many object numbers as the operation taken out of its
+    /// place did, so the ones after it keep theirs (`pdf::doc::apart`).
+    Reserve { objects: u32 },
 }
 
 /// Only these plugin-proposed operations may be grouped: markup, text stamps, placed vector
@@ -439,6 +442,10 @@ impl Op {
                         return Err(e);
                     }
                 }
+                Ok(OpResult::None)
+            }
+            Op::Reserve { objects } => {
+                d.st.next += objects;
                 Ok(OpResult::None)
             }
             Op::ReplaceImages(list) => {

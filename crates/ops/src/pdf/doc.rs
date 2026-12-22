@@ -18,6 +18,8 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::Arc;
 
+pub mod apart;
+
 /// The edits so far, as an overlay over the sources.
 #[derive(Clone, Default)]
 pub struct State {
@@ -77,6 +79,8 @@ pub struct EditDoc {
     /// number the next object they make takes.
     layer: Vec<Op>,
     layer_next: u32,
+    /// Whose each operation is, where the document is open in several views (`apart`).
+    apart: apart::Apart,
 }
 
 /// Objects a layer operation makes are numbered from here, apart from the history's: an
@@ -261,14 +265,14 @@ struct Signatures {
 
 impl EditDoc {
     pub fn open(source: Arc<Source>) -> EditDoc {
-        let mut d = EditDoc { sources: vec![source], history: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), initial: None, rev: 0, unrecorded: false, faces: Default::default(), layer: Vec::new(), layer_next: LAYER_FIRST };
+        let mut d = EditDoc { sources: vec![source], history: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), initial: None, rev: 0, unrecorded: false, faces: Default::default(), layer: Vec::new(), layer_next: LAYER_FIRST, apart: Default::default() };
         d.st = d.fresh_state();
         d
     }
 
     /// A document with no source (built from new objects only).
     pub fn blank() -> EditDoc {
-        EditDoc { sources: vec![], history: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), initial: None, rev: 0, unrecorded: false, faces: Default::default(), layer: Vec::new(), layer_next: LAYER_FIRST }
+        EditDoc { sources: vec![], history: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), initial: None, rev: 0, unrecorded: false, faces: Default::default(), layer: Vec::new(), layer_next: LAYER_FIRST, apart: Default::default() }
     }
 
     /// Record the current state as the replay baseline for undo on a generated document.
@@ -447,6 +451,7 @@ impl EditDoc {
             faces: self.faces.clone(),
             layer: Vec::new(),
             layer_next: LAYER_FIRST,
+            apart: Default::default(),
         };
         for op in ops {
             op.apply(&mut tmp)?;
@@ -509,6 +514,7 @@ impl EditDoc {
     /// pass its check).
     pub fn forget_redo(&mut self) {
         self.redo.clear();
+        self.forget_apart();
     }
 
     pub fn history(&self) -> &[Op] {
@@ -562,7 +568,8 @@ impl EditDoc {
     /// is as saved), and going back to it must match exactly: undo, then a new edit, gets a mark
     /// no save was ever at.
     pub fn state_mark(&self) -> u64 {
-        self.marks.last().copied().unwrap_or(0)
+        let kept = |(_, op): &(&u64, &Op)| !matches!(op, Op::Reserve { .. });
+        self.marks.iter().zip(&self.history).rev().find(kept).map_or(0, |(m, _)| *m)
     }
 
     /// Each history entry's mark (`state_mark`): what a journal compares to tell what was undone and
@@ -907,6 +914,7 @@ impl EditDoc {
                 Op::AddMarkup { .. } | Op::EditMarkup { .. } | Op::AddStamp { .. } | Op::RepeatStamp { .. }
                 | Op::TurnStamp { .. } | Op::StampOpacity { .. } | Op::SetAnnotRect { .. }
                 | Op::AddSignature { .. } => level == 3,
+                Op::Reserve { .. } => true,
                 Op::Group(ops) => ops.iter().all(|op| permitted(op, level, fills)),
                 _ => false,
             }
