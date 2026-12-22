@@ -79,6 +79,8 @@ pub struct Form {
     pub pdf: bool,
     /// Install the command line and the agents' skill (`tools`).
     pub tools: bool,
+    /// Go on in the background for the browser's sake (`resident`). Off: it starts with the system.
+    pub stay: bool,
     /// Why the folder couldn't be used, under its field, and whether System Settings can help
     /// (`projects::Refused`).
     pub error: Option<Refused>,
@@ -90,7 +92,7 @@ impl Default for Form {
     fn default() -> Form {
         let name = TextEdit::new(user_name().unwrap_or_default());
         let folder = TextEdit::new(default_folder().map_or_default(|p| shown_path(&p)));
-        let mut f = Form { at: None, again: false, short: false, fresh: false, folder, papers: None, name: name.clone(), pdf: false, tools: true, error: None, settings_name: name };
+        let mut f = Form { at: None, again: false, short: false, fresh: false, folder, papers: None, name: name.clone(), pdf: false, tools: true, stay: false, error: None, settings_name: name };
         super::welcome::start(&mut f);
         f
     }

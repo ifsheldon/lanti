@@ -5547,7 +5547,7 @@ library-couldnt-add-n-to = { $count ->
 library-follow-drop = Go to the project you drop files on
 # Settings, Library: under the switch.
 library-follow-drop-about = Files dropped on another project in the sidebar are added there. When this is off, the library stays where it is and a notice says when they’re in.
-# Settings ▸ General ▸ Library: a switch. The app then goes on taking papers from the browser with no window open, behind an icon in the menu bar or the tray.
+# Settings ▸ General ▸ Library, a switch, and the welcome, a checkbox. The app then goes on taking papers from the browser with no window open, behind an icon in the menu bar or the tray.
 library-stay = Stay in the background
 # Settings: what the switch above gives and what it costs. Save is the button of the browser’s extension.
 library-stay-about = Click Save in your browser and the paper goes straight into your library, without opening { $app } first. { $app } then starts when you log in, and always uses some memory.

@@ -6,9 +6,12 @@
 //!
 //! What the screens set is Settings' own: the language (`i18n`), light or dark (`appearance`), the
 //! theme colour (`theme_color`), the folder and the recognition switch (`first_run`), the default
-//! PDF reader (`default_app`), the command line and the skill (`tools`).
+//! PDF reader (`default_app`), the command line and the skill (`tools`), staying in the background
+//! (`resident`).
 
 use super::first_run::{self, about, field, label};
+#[cfg(not(target_arch = "wasm32"))]
+use super::resident;
 use super::{Load, tour};
 use crate::app::App;
 use crate::default_app;
@@ -96,6 +99,10 @@ pub fn again(s: &mut App, tx: &mut Tx) {
     f.short = false;
     f.pdf = false;
     f.tools = super::tools::installed();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        f.stay = resident::enabled();
+    }
     f.error = None;
     f.papers = None;
     f.name = TextEdit::new(first_run::user_name().unwrap_or_default());
@@ -133,6 +140,10 @@ fn on(s: &mut App, tx: &mut Tx) {
             let (tools, pdf) = (f.tools, f.pdf);
             if tools {
                 super::tools::install_all();
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            if f.stay != resident::enabled() {
+                resident::set_enabled(f.stay);
             }
             default_app::asked(s, pdf);
             finish(s);
@@ -371,5 +382,6 @@ fn system(s: &App, k: &Kit, dark: bool) -> Vec<El> {
     // In the disk image still: the command would point into it.
     let moved = super::tools::must_move().then(|| about(&t::library_tools_command_move(app), k));
     let tools = choice("welcome-tools", f.tools, super::tools::first_run_words(), t::library_tools_start_about(), |s| s.library.first.tools = !s.library.first.tools);
-    vec![title(t::welcome_system().to_string(), dark)].into_iter().chain(pdf).chain([col().w_full().gap(8.0).child(tools).children(moved.map(|m| m.pl(BOX)))]).collect()
+    let stay = choice("welcome-stay", f.stay, t::library_stay().to_string(), &t::library_stay_about(app), |s| s.library.first.stay = !s.library.first.stay);
+    vec![title(t::welcome_system().to_string(), dark)].into_iter().chain(pdf).chain([col().w_full().gap(8.0).child(tools).children(moved.map(|m| m.pl(BOX))), stay]).collect()
 }
