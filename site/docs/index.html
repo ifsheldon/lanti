@@ -32,7 +32,7 @@ lanti annotate @vaswani2017attention --page 2 --quote "a sentence from the paper
 <p>Have your agent run <code>lanti --help</code> to learn the rest. Lanti has no AI of its own and never sends your papers to a model.</p>
 <h2 id="measured">Benchmarks</h2>
 <p>We compared a development version of Lanti with Zotero 11.0 on the same Linux computer with an NVIDIA graphics card, in windows of the same size, each holding the same 500 references. Every number is a median: of ten runs for startup and search, of five for memory.</p>
-<p>Startup runs from opening the app to the first reference on screen. Search runs from the last key pressed to the results. Both apps had been opened before, so the first start after turning the computer on takes longer. Memory is everything the app uses with the same ten PDFs open at once, not counting memory on the graphics card.</p>
+<p>Startup runs from opening the app to the first reference on screen. Search is the search itself, to the results on screen. After the last key Zotero first waits half a second in case you type on; we left that wait out by pressing Enter, which makes it search at once. Both apps had been opened before, so the first start after turning the computer on takes longer. Memory is everything the app uses with the same ten PDFs open at once, not counting memory on the graphics card.</p>
 <p>Your numbers will differ with your computer and your library.</p>
 <h2 id="sync">Sync and backup</h2>
 <p>A project is an ordinary folder. Your papers, their details and your highlights are all in it, and your manuscript can be too. Apart from the PDFs, everything Lanti writes there is a text file, so Git can show what changed.</p>
