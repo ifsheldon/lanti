@@ -12,7 +12,7 @@
 
 | 位置 | 负责什么 |
 |---|---|
-| 独立仓库里的浏览器扩展 | 从 [Zotero Connector 5.0.218](https://github.com/zotero/zotero-connectors/tree/5.0.218) 派生，保留网站识别、抓取脚本、浏览器权限、附件获取和现有构建方式。保存浮窗沿用 React 和 CSS，批量选择沿用原生 DOM。抓取脚本只在浏览器里执行。 |
+| 浏览器扩展 | 以 [`zotero-pin/`](../../zotero-pin) 里固定的 Zotero Connector 为底，盖上我们自己的文件构建出来，保留网站识别、抓取脚本、浏览器权限、附件获取和现有构建方式。保存浮窗沿用 React 和 CSS，批量选择沿用原生 DOM。抓取脚本只在浏览器里执行。 |
 | 新增的 `crates/connector/`（包名 `lanti-connector`） | 用 Rust 接收本机 HTTP 请求，校验来源和输入，管理保存会话，把结果传回扩展。命令行和桌面端共用，不依赖界面。仓库里没有异步运行时，HTTP 服务用同步的小实现。 |
 | [文献库](../../crates/library/src/ingest/mod.rs) | 把抓到的书目字段转成条目，查重、起引用键、写文件、补附件。 |
 | [命令行](../../apps/cli/src/cmd/library/mod.rs)和[桌面端](../../apps/desktop/src/library/mod.rs) | 启停同一个服务，提供允许写入的项目和集合。桌面端在入库后刷新列表。 |
@@ -21,35 +21,47 @@
 兰亭只实现实际用到的 [Connector API v3](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/connector.js) 请求，不依赖 Zotero 桌面端或账号。
 先做论文详情页、独立的 PDF 页面和检索列表，暂不接入普通网页快照、EPUB 和写作插件。
 
-下文按 5.0.218 写。2026-12-22 看过 5.0.219，协议和这里的步骤没有变，派生时直接用当时最新的版本。它改了两处和我们有关的：`X-Metadata` 里的附件网址现在是编码过的，服务端要解码；Firefox 和 Safari 取附件时会带上 Cloudflare 的通行 Cookie，能多取到一些 PDF。
+下文按 5.0.218 写。2026-12-22 看过 5.0.219，协议和这里的步骤没有变，`zotero-pin/` 固定的就是 5.0.219。它改了两处和我们有关的：`X-Metadata` 里的附件网址现在是编码过的，服务端要解码；Firefox 和 Safari 取附件时会带上 Cloudflare 的通行 Cookie，能多取到一些 PDF。
 
-## 仓库
+## 对标的上游
 
-只 fork 一个：[`zotero/zotero-connectors`](https://github.com/zotero/zotero-connectors)，到第 4 步才需要。第 1 至 3 步用的是未修改的官方扩展。
+不 fork（所有者 2026-12-22）。`zotero-pin/` 用子模块记下我们对着 Zotero 的哪个提交做，里面的文件一个都不改。
 
-| 上游仓库 | 用来做什么 | 怎么拿 |
+| 子模块 | 固定在 | 用来做什么 |
 |---|---|---|
-| `zotero-connectors` | 扩展本身 | **fork** |
-| `translate` | 运行抓取脚本 | 它的子模块，不动 |
-| `utilities` | 日期、字段等工具 | 它的子模块，不动 |
-| `zotero-schema` | 条目类型和字段 | 它的子模块，不动 |
-| `zotero` | 构建时只取图标、各语言文字和一个 SingleFile 设置文件 | 它的子模块，不动。仓库约 250 MB，浅克隆 |
-| `zotero-google-docs-integration` | Google 文档写作插件 | 它的子模块。我们用不到，但构建脚本会复制它，去掉要改构建；先留着，功能关掉 |
-| `translators` | 755 个抓取脚本，约 13 MB | **上游没有带，我们加成子模块**，固定到某个提交，跟进时往前挪 |
+| `zotero-pin/zotero-connectors` | 5.0.219 | 扩展本身，也是协议和行为的对照 |
+| `zotero-pin/translators` | 2026-12-21 的 `3c096d46` | 755 个网站的抓取脚本，约 13 MB。扩展的仓库没有带 |
 
-- 子模块的地址写的是 Zotero 的完整网址，fork 之后照样从那里取，不用跟着 fork。
-- 抓取脚本坏了，修好提给上游，不在自己这里改。上游每天都在合并，自己留一份改动只会越欠越多。真有等不及的，再 fork `translators`。
-- fork 里的分支照本仓库的做法：`main` 只同步上游，我们的改动在 `lanti`。
-- 商标不能用，所以 fork 的仓库名里不带 Zotero。名字没定，不要和本仓库的包 `lanti-connector` 重名。
-- 随包分发 `translators` 之前要核对许可：多数脚本写明 AGPL 或 GPL，有 68 个文件里没有任何许可或版权说明。
+扩展自己还有五个子模块，由它的提交固定，我们不另外记，免得两边对不上：
+
+- `translate`、`utilities`、`zotero-schema`：运行脚本、工具函数、字段定义。
+- `zotero`：桌面端，约 250 MB。构建时只取图标、各语言文字和一个 SingleFile 设置文件；写服务端时可以对照它怎样应答扩展。
+- `zotero-google-docs-integration`：Google 文档写作插件。我们用不到，但上游的构建脚本要复制它。
+
+平时克隆本仓库不会取这些（设了 `update = none`），构建应用也用不到。要用时：
+
+```bash
+git submodule update --init --checkout zotero-pin/zotero-connectors zotero-pin/translators
+```
+
+```bash
+git -C zotero-pin/zotero-connectors submodule update --init --depth 1 src/translate src/utilities src/zotero-schema
+```
+
+跟进上游：
+
+- 在子模块里检出新的版本，看完两个版本之间的差别，再提交新的位置。提交说明里写从哪个版本到哪个版本、和我们有关的改动。
+- 扩展只跟发布的版本，不跟 `main`。
+- 抓取脚本坏了，修好提给上游，再把固定的位置往前挪，不在这里改。
+- 随包分发抓取脚本之前要核对许可：多数写明 AGPL 或 GPL，有 68 个文件里没有任何许可或版权说明。
 
 ## 顺序
 
-先做服务端，后派生扩展，最后做 Safari。
+先做服务端，后做自己的扩展，最后做 Safari。
 
-- **服务端先对着未修改的官方扩展做通。** 官方扩展连哪个地址是一项可改的设置（`connector.url`），在 Firefox 或 Chrome 里把它指到兰亭的端口，第 1 至 3 步的请求就都能实测，不用先改扩展的代码。这只用于开发：官方扩展仍会从 Zotero 的服务器取脚本，连不上时仍会转存云端，这两件事在派生的扩展里去掉。
-- **派生的扩展先出 Firefox 和 Chrome 版。** 上游的构建本来就出这两个，Linux 和 macOS 都能用，开发时不需要签名。
-- **Safari 放在最后。** Safari 的扩展要放在 macOS 应用里，用 Xcode 构建。未签名的扩展每次退出 Safari 后都要重新允许，日常使用需要 Apple 开发者账号签名。上游的构建现在也出 Safari 版（`build/safari`，要 Safari 18.4 以上），只差放它的应用外壳。原来的外壳仓库 [`safari-app-extension`](https://github.com/zotero/safari-app-extension) 用的是旧的扩展方式，已经归档，不要 fork；兰亭自己建外壳。
+- **服务端先对着未修改的官方扩展做通。** 官方扩展连哪个地址是一项可改的设置（`connector.url`），在 Firefox 或 Chrome 里把它指到兰亭的端口，第 1 至 3 步的请求就都能实测，不用先改扩展的代码。这只用于开发：官方扩展仍会从 Zotero 的服务器取脚本，连不上时仍会转存云端，这两件事在我们的扩展里去掉。
+- **自己的扩展先出 Firefox 和 Chrome 版。** 上游的构建本来就出这两个，Linux 和 macOS 都能用，开发时不需要签名。
+- **Safari 放在最后。** Safari 的扩展要放在 macOS 应用里，用 Xcode 构建。未签名的扩展每次退出 Safari 后都要重新允许，日常使用需要 Apple 开发者账号签名。上游的构建现在也出 Safari 版（`build/safari`，要 Safari 18.4 以上），只差放它的应用外壳。原来的外壳仓库 [`safari-app-extension`](https://github.com/zotero/safari-app-extension) 用的是旧的扩展方式，已经归档，用不上；兰亭自己建外壳。
 
 ## 数据从哪里来
 
@@ -85,7 +97,7 @@
 |---|---|
 | `POST ping` | 核对协议版本和服务身份，返回实际支持的偏好。关闭 `automaticSnapshots` 和 `reportActiveURL`，第二步才开 `downloadAssociatedFiles`。 |
 | `POST getSelectedCollection` | 返回当前项目、集合及写入权限。只给目标编号和显示名，目录由本机解析。 |
-| `POST saveItems` | 接收 `sessionID` 和 `items[]`。新条目落盘后才报成功。兰亭在响应中增加逐条结果，派生的扩展按 `item.id` 取得引用键和状态，供查重提示、复制引用键和后续上传使用。官方扩展会忽略多出来的字段。 |
+| `POST saveItems` | 接收 `sessionID` 和 `items[]`。新条目落盘后才报成功。兰亭在响应中增加逐条结果，我们的扩展按 `item.id` 取得引用键和状态，供查重提示、复制引用键和后续上传使用。官方扩展会忽略多出来的字段。 |
 
 **验收。** 在临时项目里运行 `lanti lib connector --project .`，用官方扩展保存一次，再用 `lanti lib list --json`、`lanti lib show <引用键> --json` 和 `lanti lib check` 检查作者、年份、标识符和项目文件。
 同一篇再点一次只返回已有的引用键，不改已有文件。
@@ -116,9 +128,13 @@
 **验收。** 在官方扩展的浮窗里换集合、加标签，用 `lib show` 核对位置和标签。
 在 PDF 还没传完时移动条目，确认文件和锁文件都在新集合。
 
-## 4. 派生扩展
+## 4. 自己的扩展
 
-到这一步才改扩展的代码。上游的文件每改一行，以后跟进都可能冲突，所以新东西尽量放在新文件里，改动越小越好。
+到这一步才有扩展的代码。`zotero-pin/` 不改，所以构建时先把上游的文件拷到构建目录，再盖上我们的。
+
+- 整个换掉的（设置、取脚本的 `repo.js`、图标、名字）放完整的文件；只动几行的放补丁。
+- 补丁打不上就停下报错。跟进上游时，冲突就只会出现在这几处。
+- 我们的文件放在哪里没定。倾向放在本仓库，和固定的提交一起走；它是 JavaScript，要在 AGENTS.md 的“只用 Rust”里写明例外。
 
 - [ ] 换成兰亭的名称、图标和端口，随包带上脚本、脚本目录和 schema，在空缓存、连不上脚本服务器的情况下验证。
 - [ ] 移除[连接失败时转存云端的分支](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/itemSaver.js#L93-L104)，停用 `delaySync` 和云端同步。目标服务身份不符、端口被占、权限被拒或兰亭未运行时，说明原因并允许重试，绝不改投其他库。
@@ -185,6 +201,6 @@
 
 未定的事：
 
-- 规则怎样到兰亭：派生的扩展保存时顺带发过来，还是在设置里手写。
+- 规则怎样到兰亭：我们的扩展保存时顺带发过来，还是在设置里手写。
 - 要不要让命令行请正在运行的扩展代为下载。这需要扩展一直连着本机服务，是一条反方向的通道，比上面两处复杂得多。
 - 上游的抓取结果里网址是否已经还原成原网址，要先核对。

@@ -3,7 +3,9 @@
 This repository is a reference manager built on top of a native PDF reader. The reader's workspace
 (`reader-*` crates, the desktop app, the CLI) is upstream's and is merged in regularly; the
 reference library (`crates/library`, `crates/library-pdf`, `crates/ref-formats`, `crates/state`,
-the `library` folders in both apps) and the website (`site/`) are ours.
+the `library` folders in both apps) and the website (`site/`) are ours. `zotero-pin/` holds submodules
+of Zotero's repositories at the commits our browser connector is measured against
+(`docs/plans/connector.md`): reference only, never edited, and no build of ours needs it.
 
 It ships the desktop app and the CLI for macOS, Linux and Windows, and the app in a browser to try.
 There are no phone apps here. `crates/mobile-view` stays because a phone's browser shows it.
