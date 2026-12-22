@@ -48,7 +48,7 @@ pub fn stopped_now(_s: &App) -> bool {
 }
 pub fn stop(_s: &mut App) {}
 pub fn resume(_s: &mut App) {}
-pub fn undo_title_now() -> Option<String> {
+pub fn undo_title_now(_s: &App) -> Option<String> {
     None
 }
 

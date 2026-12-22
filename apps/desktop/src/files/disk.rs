@@ -126,20 +126,23 @@ pub fn write(target: &Target, bytes: &[u8]) -> std::result::Result<(), String> {
         })
 }
 
-/// `bytes` written to `target`, reporting the result on the UI thread at the next `poll`.
-pub fn write_target(target: &Target, bytes: Vec<u8>, on_done: impl FnOnce(&mut App, std::result::Result<(), String>) + 'static) {
+/// `bytes` written to `target`, reporting the result at the next `poll` of the window that asked.
+pub fn write_target(window: crate::windows::Id, target: &Target, bytes: Vec<u8>, on_done: impl FnOnce(&mut App, std::result::Result<(), String>) + 'static) {
     let result = write(target, &bytes);
     if let Err(e) = &result {
         tracing::warn!("can't write {}: {e}", name(target));
     }
-    WRITTEN.with(|w| w.borrow_mut().push((result, Box::new(on_done))));
+    WRITTEN.with(|w| w.borrow_mut().push((window, result, Box::new(on_done))));
 }
 
 type WriteCallback = Box<dyn FnOnce(&mut App, std::result::Result<(), String>)>;
 
+/// A write that finished: the window it's for, and what came of it.
+type Written = (crate::windows::Id, std::result::Result<(), String>, WriteCallback);
+
 thread_local! {
     /// Completed writes waiting for `poll` to hand their outcome to the UI thread's callback.
-    static WRITTEN: RefCell<Vec<(std::result::Result<(), String>, WriteCallback)>> = const { RefCell::new(Vec::new()) };
+    static WRITTEN: RefCell<Vec<Written>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The file at `from` (one of `temp_beside`'s) moved to `target`: renamed; on another volume,
@@ -267,9 +270,9 @@ pub fn drop_target(root: El) -> El {
 }
 
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    let written = WRITTEN.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    let written: Vec<_> = WRITTEN.with(|w| w.borrow_mut().extract_if(.., |(window, ..)| *window == s.id || !s.shared.windows.is_open(*window)).collect());
     let any = !written.is_empty();
-    for (result, on_done) in written {
+    for (_, result, on_done) in written {
         on_done(s, result);
     }
     any | super::watch::poll(s, tx)

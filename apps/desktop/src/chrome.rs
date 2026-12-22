@@ -720,7 +720,7 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
 
             let can_redo = crate::edit::can_redo(s);
             if crate::edit::can_undo(s) {
-                let help = crate::agents::undo_title_now().unwrap_or_else(|| t::undo().to_string());
+                let help = crate::agents::undo_title_now(s).unwrap_or_else(|| t::undo().to_string());
                 lead = lead.child(tool(&icons::UNDO, &help, crate::keymap::label("undo")).label(help).on_press(crate::edit::undo).build(tk).key("undo").preserve_focus_on_press(true));
             } else if can_redo {
                 let side = crate::tools::icon_side(tk);

@@ -8,8 +8,7 @@ use crate::app::App;
 use reader_core::TileKey;
 use reader_rune_view::render::{LensSolid, LensTile, PageLens as RenderPageLens};
 use rune::{Color, Pixels};
-use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use crate::windows::{Id, Own};
 
 const MAX_CACHE_BYTES: usize = 32 << 20;
 const MAX_CACHE_ENTRIES: usize = 64;
@@ -20,8 +19,10 @@ const MAX_CACHE_ENTRIES: usize = 64;
 const TAG_FOCUS_DIM: u8 = 12;
 const TAG_LOUPE_BLUE: u8 = 14;
 
-static ACTIVE: AtomicU8 = AtomicU8::new(0);
-static STATE: OnceLock<Mutex<State>> = OnceLock::new();
+thread_local! {
+    /// Each window has its own lens, following its own pointer.
+    static STATE: Own<State> = const { Own::new() };
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum CacheKey {
@@ -107,16 +108,19 @@ impl Cache {
 
 #[derive(Default)]
 struct State {
+    mode: u8,
     cache: Cache,
     /// Latest pointer in pane points: the only pane, or split side 0 / 1.
     pointers: [Option<[f32; 2]>; 3],
 }
 
-fn state() -> MutexGuard<'static, State> {
-    STATE
-        .get_or_init(|| Mutex::new(State::default()))
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
+fn with<R>(window: Id, f: impl FnOnce(&mut State) -> R) -> R {
+    STATE.with(|o| o.with(window, f))
+}
+
+/// Window `id` closed: its cached tiles go.
+pub(crate) fn window_closed(id: Id) {
+    with(id, |st| *st = State::default());
 }
 
 fn slot(side: Option<usize>) -> usize {
@@ -133,51 +137,62 @@ pub(super) fn sync(s: &App) {
     let mode = crate::plugins::lens(s)
         .filter(|(package, _)| reader_plugins::page_lens(package))
         .map_or(0, |(_, lens)| lens);
-    let old = ACTIVE.load(Ordering::Relaxed);
-    if old == mode {
-        return;
-    }
-    let mut st = state();
-    if mode == 0 {
-        st.cache.clear();
-        st.pointers = [None; 3];
-    } else {
-        st.cache.clear_dynamic();
-        if old == 0 {
-            st.pointers = [None; 3];
+    with(s.id, |st| {
+        let old = std::mem::replace(&mut st.mode, mode);
+        if old == mode {
+            return;
         }
-    }
-    ACTIVE.store(mode, Ordering::Relaxed);
+        if mode == 0 {
+            st.cache.clear();
+            st.pointers = [None; 3];
+        } else {
+            st.cache.clear_dynamic();
+            if old == 0 {
+                st.pointers = [None; 3];
+            }
+        }
+    });
 }
 
-pub(super) fn active() -> u8 {
-    ACTIVE.load(Ordering::Relaxed)
+pub(super) fn active(window: Id) -> u8 {
+    with(window, |st| st.mode)
 }
 
 /// The pointer moved over a pane. Dynamic lenses rebuild with the new cursor; static
 /// lenses and a disabled lens do no work. Returns whether the view must rebuild.
-pub(super) fn pointer(side: Option<usize>, x: f32, y: f32) -> bool {
-    let mode = ACTIVE.load(Ordering::Relaxed);
-    if !matches!(mode, 2 | 4) || !x.is_finite() || !y.is_finite() {
-        return false;
-    }
-    let mut st = state();
-    let at = slot(side);
-    if st.pointers[at] == Some([x, y]) {
-        return false;
-    }
-    st.pointers[at] = Some([x, y]);
-    st.cache.clear_dynamic();
-    true
+pub(super) fn pointer(window: Id, side: Option<usize>, x: f32, y: f32) -> bool {
+    with(window, |st| {
+        if !matches!(st.mode, 2 | 4) || !x.is_finite() || !y.is_finite() {
+            return false;
+        }
+        let at = slot(side);
+        if st.pointers[at] == Some([x, y]) {
+            return false;
+        }
+        st.pointers[at] = Some([x, y]);
+        st.cache.clear_dynamic();
+        true
+    })
 }
 
 pub(super) struct Lens {
+    pub(super) window: Id,
     pub(super) side: Option<usize>,
 }
 
 impl RenderPageLens for Lens {
     fn pixels(&self, px: &Pixels, tile: &LensTile<'_>) -> Option<Pixels> {
-        let mode = active();
+        with(self.window, |st| self.shaded(st, px, tile))
+    }
+
+    fn solid(&self, color: Color, tile: &LensTile<'_>) -> Option<LensSolid> {
+        with(self.window, |st| self.shaded_solid(st, color, tile))
+    }
+}
+
+impl Lens {
+    fn shaded(&self, st: &mut State, px: &Pixels, tile: &LensTile<'_>) -> Option<Pixels> {
+        let mode = st.mode;
         if mode == 0 {
             return None;
         }
@@ -185,8 +200,7 @@ impl RenderPageLens for Lens {
         if w == 0 || h == 0 {
             return None;
         }
-        let mut st = state();
-        let ptr = pointer_screen(&st, self.side, tile);
+        let ptr = pointer_screen(st, self.side, tile);
         let geom = geom(tile, ptr)?;
         let (math, dynamic) = classify(mode, tile, &geom)?;
         let key = if dynamic {
@@ -219,14 +233,13 @@ impl RenderPageLens for Lens {
         Some(out_px)
     }
 
-    fn solid(&self, color: Color, tile: &LensTile<'_>) -> Option<LensSolid> {
-        let mode = active();
+    fn shaded_solid(&self, st: &mut State, color: Color, tile: &LensTile<'_>) -> Option<LensSolid> {
+        let mode = st.mode;
         if mode == 0 {
             return None;
         }
         let rgba = color_to_rgba(color);
-        let mut st = state();
-        let ptr = pointer_screen(&st, self.side, tile);
+        let ptr = pointer_screen(st, self.side, tile);
         let geom = geom(tile, ptr)?;
         let (math, dynamic) = classify(mode, tile, &geom)?;
         if !matches!(math, 2 | 4) {

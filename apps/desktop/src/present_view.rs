@@ -11,7 +11,6 @@ use rune::time::Instant;
 use rune::{Color, Cursor, Cx, Direction, El, Icon, LineCap, Pixels, PointerEvent, Shape, Transition, Tween, Tx, canvas, el, icon, row, text};
 use rune_kit::Kit;
 use rune_theme_opencode::icons as ic;
-use std::cell::RefCell;
 use std::time::Duration;
 
 /// The stage's key: the whole window, the pages' coordinates.
@@ -46,13 +45,13 @@ enum Slide {
 }
 
 thread_local! {
-    static HELD: RefCell<Held> = RefCell::new(Held::default());
+    static HELD: crate::windows::Own<Held> = const { crate::windows::Own::new() };
 }
 
 /// The presentation over the whole window, while there is one.
 pub fn layer(s: &App, cx: &mut Cx<App>, layer: &mut Vec<El>) {
     let Some(snap) = crate::present::snapshot(s) else {
-        HELD.with(|h| *h.borrow_mut() = Held::default());
+        HELD.with(|h| h.with(s.id, |h| *h = Held::default()));
         return;
     };
     let k = crate::chrome::kit(true);
@@ -68,7 +67,7 @@ pub fn layer(s: &App, cx: &mut Cx<App>, layer: &mut Vec<El>) {
         let scale = tx.scale();
         crate::present::sync_stage(s, tx, stage, scale, reduced, full);
     });
-    let hud = hud(&snap, k, reduced);
+    let hud = hud(s.id, &snap, k, reduced);
     let above = HUD_FOOT + if snap.hud_visible { HUD_H + 12.0 } else { 0.0 };
     // The link under the pointer, where it goes, at the stage's bottom-left.
     let pill = crate::nav::pill(s).map(|words| row().key("present-pill-lane").pin(Some(16.0), None, None, Some(above)).child(k.elevate(crate::chrome::note("present-pill".into(), &words, k), &k.elevation.floating)));
@@ -130,15 +129,14 @@ fn stage_el(s: &App, snap: &Snapshot, stage: [f32; 2], reduced: bool, full: bool
     }
     if shown.is_empty() {
         // Keep the page on screen while the full-size slide renders, including on entry.
-        let slide = HELD.with(|h| {
-            let mut h = h.borrow_mut();
+        let slide = HELD.with(|h| h.with(s.id, |h| {
             if let Some(px) = snap.current {
                 h.last = Some(Slide::Image(px.clone()));
             } else if h.last.is_none() {
                 h.last = opening_preview(s, snap.page);
             }
             h.last.clone()
-        });
+        }));
         shown.extend(slide.map(|slide| {
             let (sheet, size) = match slide {
                 Slide::Image(px) => (el().pixels(&px), px.size()),
@@ -234,9 +232,8 @@ fn fit(size: (u32, u32), stage: [f32; 2]) -> [f32; 4] {
 /// own, and Exit, in one capsule near the stage's foot. It shows at once and leaves on a short
 /// fade (at once under Reduce Motion); hovering it holds it and the countdown, whose time left
 /// drains along its foot.
-fn hud(snap: &Snapshot, k: &Kit, reduced: bool) -> Option<El> {
-    let fade = HELD.with(|h| {
-        let mut h = h.borrow_mut();
+fn hud(window: crate::windows::Id, snap: &Snapshot, k: &Kit, reduced: bool) -> Option<El> {
+    let fade = HELD.with(|h| h.with(window, |h| {
         if snap.hud_visible {
             (h.shown, h.fade) = (true, None);
             return Some(None);
@@ -250,7 +247,7 @@ fn hud(snap: &Snapshot, k: &Kit, reduced: bool) -> Option<El> {
             h.fade = None;
         }
         h.fade.as_ref().map(|(tween, _)| Some(tween.clone()))
-    })?;
+    }))?;
     let c = &k.c;
     let count_font = k.ty.ui_medium.features(TNUM);
     // As wide as the widest count the document has, so the capsule never changes size.

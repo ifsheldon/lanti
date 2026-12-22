@@ -191,6 +191,7 @@ pub struct App {
     /// What every window shares, and which one this is.
     pub shared: Rc<crate::windows::Shared>,
     pub id: crate::windows::Id,
+    pub together: crate::together::Seen,
     #[cfg(feature = "fs")]
     pub(crate) watcher: crate::files::watch::Watcher,
     pub opened_tx: Sender<Opened>,
@@ -406,13 +407,7 @@ pub fn apply_config(s: &mut App, agents: [bool; 2]) {
     crate::i18n::reread();
     crate::theme_color::reread();
     crate::appearance::reread();
-    s.apply_page_theme_default();
-    crate::reading::reread(s);
-    crate::js::reread(s);
-    crate::media::reread(s);
-    crate::scene3d::reread(s);
-    crate::recents::reread(s);
-    crate::tools::load(s);
+    follow_config(s);
     crate::keymap::reread();
     let [opencode, local] = agents_prefs();
     if opencode != agents[0] {
@@ -421,6 +416,17 @@ pub fn apply_config(s: &mut App, agents: [bool; 2]) {
     if local != agents[1] {
         crate::agents::set_local(local);
     }
+}
+
+/// What this window keeps a copy of from the settings, as they are now.
+pub fn follow_config(s: &mut App) {
+    s.apply_page_theme_default();
+    crate::reading::reread(s);
+    crate::js::reread(s);
+    crate::media::reread(s);
+    crate::scene3d::reread(s);
+    crate::recents::reread(s);
+    crate::tools::load(s);
 }
 
 pub fn init() -> App {
@@ -450,6 +456,7 @@ pub fn init_with(headless: bool) -> App {
 pub fn beside(other: &App) -> App {
     let mut app = make(other.headless, None, Rc::clone(&other.shared));
     crate::tools::load(&mut app);
+    crate::together::begin(&mut app, other);
     app
 }
 
@@ -466,6 +473,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
     // is kept with the OCR cache, by file.
     reader_ops::edit::text::set_font_cache_dir(app_dirs().map(|d| d.cache().join("fonts")));
     App {
+        together: crate::together::Seen::default(),
         tabs: Vec::new(),
         active: 0,
         tab_layout: TabLayout::default(),
@@ -756,8 +764,8 @@ pub fn setup(s: &mut App, waker: Waker) {
     if let Some(g) = &s.gpu {
         g.set_waker(waker.clone());
     }
-    crate::ocr::set_waker(waker.clone());
-    crate::boot::set_waker(waker.clone());
+    // The page's service worker tells it of a new build.
+    #[cfg(all(not(feature = "updates"), target_arch = "wasm32"))]
     crate::updater::set_waker(waker.clone());
     crate::media::setup(&mut s.media, waker.clone());
     crate::windows::set_waker(s.id, waker.clone());
@@ -767,6 +775,7 @@ pub fn setup(s: &mut App, waker: Waker) {
 }
 
 pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
+    crate::windows::polls(s.id);
     let mut changed = false;
     if std::mem::take(&mut s.reveal_tab)
         && let Some(t) = s.tabs.get(s.active)
@@ -792,11 +801,13 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     }
     // What other views of the open documents did, before anything here looks at them.
     changed |= crate::documents::poll(s);
+    // And what they did to what every window keeps a copy of (the settings, the recent files).
+    changed |= crate::together::poll(s);
     if crate::store::take_config_changed() {
         reload_config(s);
         changed = true;
     }
-    crate::fonts::follow_language(tx);
+    crate::fonts::follow_language(s.id, tx);
     if crate::store::take_blobs_ready() {
         crate::edit::sign::sync_store(s);
         crate::edit::stamping::sync_store(s);
@@ -807,7 +818,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     if !s.released && (crate::launch::page_shown() || process_ms() > 1500.0) {
         crate::launch::release();
         s.released = true;
-        if !s.headless {
+        if !s.shared.launched.replace(true) && !s.headless {
             // A menu command can already have opened the dialog while the first page loaded.
             s.whats_new.notice = crate::whats_new::launch().notice && !s.whats_new.open;
             changed |= s.whats_new.notice;

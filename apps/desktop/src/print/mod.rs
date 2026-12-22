@@ -235,8 +235,8 @@ impl PrintPath for Unsupported {
 }
 
 thread_local! {
-    /// The window, for parenting the dialogs (`App::on_window`).
-    static WINDOW: RefCell<Option<rune::WindowHandle>> = const { RefCell::new(None) };
+    /// The windows, for parenting the dialogs (`App::on_window`).
+    static WINDOW: RefCell<Vec<rune::WindowHandle>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Keep the window's handle for the dialogs as it opens.
@@ -246,7 +246,11 @@ pub fn attach(app: rune::App<App>) -> rune::App<App> {
 
 /// `App::on_window`: keep the window's handle for the dialogs.
 fn on_window(w: &rune::WindowHandle) {
-    WINDOW.with(|c| *c.borrow_mut() = Some(w.clone()));
+    WINDOW.with(|c| {
+        let mut all = c.borrow_mut();
+        all.retain(|x| x.key() != w.key() && !x.is_closed());
+        all.push(w.clone());
+    });
 }
 
 /// The app's printing state.
@@ -478,7 +482,8 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 s.print.preparing = None;
                 trace("print dialog opening");
                 if let Some(sys) = system() {
-                    let window = WINDOW.with(|w| w.borrow().clone());
+                    let key = crate::windows::key(s.id);
+                    let window = WINDOW.with(|w| w.borrow().iter().find(|w| w.key() == key).cloned());
                     sys.print(*job, window.as_ref(), events(s));
                 }
             }

@@ -3,7 +3,6 @@
 
 pub const BUILT: bool = false;
 
-pub fn set_waker(_: rune::Waker) {}
 pub fn on_quit(_relaunch: bool) {}
 
 pub mod view {
@@ -12,8 +11,10 @@ pub mod view {
     use rune_kit::Kit;
 
     #[derive(Default)]
-    pub struct Updates {
-        pub restarting: bool,
+    pub struct Updates;
+
+    impl Updates {
+        pub fn forget(&mut self) {}
     }
 
     pub fn start() {}

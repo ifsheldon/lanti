@@ -4,6 +4,7 @@
 //! lands and an error pill with Try again when it doesn't.
 
 use crate::app::App;
+use crate::windows::Own;
 use crate::chrome::{self, Countdown};
 use reader_i18n::t;
 use reader_ops::edit::pdfa::{self, PdfAPreflight};
@@ -11,7 +12,6 @@ use rune::time::Instant;
 use rune::{El, FileDialogOptions, ScrollSpec, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit};
 use rune_theme_opencode::icons as ic;
-use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
@@ -21,7 +21,7 @@ const SHOWN: Duration = Duration::from_secs(4);
 thread_local! {
     /// The running countdown of the done hint. Kept outside `State` so its `Tween` survives
     /// frames and hover can pause it.
-    static HINT: RefCell<Option<(Instant, Countdown)>> = const { RefCell::new(None) };
+    static HINT: Own<Option<(Instant, Countdown)>> = const { Own::new() };
 }
 
 type SaveResult = Result<(Vec<u8>, Vec<String>), String>;
@@ -65,7 +65,7 @@ pub fn close(s: &mut App) {
     st.error = None;
     st.done = None;
     st.failed = None;
-    HINT.with(|h| *h.borrow_mut() = None);
+    HINT.with(|h| h.with(s.id, |h| *h = None));
 }
 
 fn dismiss_failed(s: &mut App) {
@@ -155,7 +155,7 @@ pub fn poll(s: &mut App) -> bool {
             Ok((bytes, _warnings)) => {
                 let name = crate::files::file_name(&target);
                 s.edit.pa.running = Some(Running::Write);
-                crate::files::write_target(&target, bytes, move |s, result| finish(s, name, result));
+                crate::files::write_target(s.id, &target, bytes, move |s, result| finish(s, name, result));
             }
             Err(e) => {
                 s.edit.pa.running = None;
@@ -168,20 +168,19 @@ pub fn poll(s: &mut App) -> bool {
         changed = true;
     }
     let Some(started) = s.edit.pa.done.as_ref().map(|(_, at)| *at) else {
-        HINT.with(|h| *h.borrow_mut() = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
         return changed;
     };
     let now = Instant::now();
-    let expired = HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let expired = HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(SHOWN, started)));
         }
         h.as_ref().and_then(|(_, c)| c.until).is_some_and(|until| now >= until)
-    });
+    }));
     if expired {
         s.edit.pa.done = None;
-        HINT.with(|h| *h.borrow_mut() = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
         changed = true;
     }
     changed
@@ -313,27 +312,25 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
     let (words, started) = s.edit.pa.done.as_ref()?;
     let started = *started;
     let width = rune::text::measure(words, &[], k.ty.small_medium, None).0.ceil() + 20.0;
-    let line = HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let line = HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(SHOWN, started)));
         }
         h.as_ref().expect("hint timer just set").1.line("pdfa-pill-time", width, 12.0, k)
-    });
+    }));
     let note = chrome::note("pdfa-pill".into(), words, k)
         .role("status")
         .child(line)
         .on_hover_change(|s: &mut App, over: bool, tx: &mut Tx| {
             let Some(started) = s.edit.pa.done.as_ref().map(|(_, at)| *at) else { return };
-            HINT.with(|h| {
-                let mut h = h.borrow_mut();
+            HINT.with(|h| h.with(s.id, |h| {
                 if h.as_ref().is_none_or(|(at, _)| *at != started) {
                     *h = Some((started, Countdown::new(SHOWN, started)));
                 }
                 if let Some((_, c)) = h.as_mut() {
                     c.hover(over, tx);
                 }
-            });
+            }));
         });
     Some(chrome::lifted(note, k).key("pdfa-pill-row").pin(Some(chrome::INSET), None, Some(chrome::INSET), Some(20.0)))
 }

@@ -19,6 +19,7 @@
 
 use crate::app::App;
 use crate::edit::markup;
+use crate::windows;
 use reader_i18n::t;
 use lanti_library::annotate;
 use lanti_library::item::{ANNOTATION_FILE, ASSETS_DIR};
@@ -911,17 +912,19 @@ pub fn leaving(s: &App, i: usize, to: &Path) -> bool {
 
 // ---- Watching the file ----
 
-/// The annotation files open tabs show, as last seen (size and modified time), and the folders
-/// whose file changed since the last poll.
+/// The annotation files open tabs show, as last seen (size and modified time), and which of them
+/// each window shows.
 #[derive(Default)]
 struct Watched {
     files: HashMap<PathBuf, Option<(u64, SystemTime)>>,
-    changed: Vec<PathBuf>,
-    waker: Option<rune::Waker>,
+    shown: HashMap<windows::Id, Vec<PathBuf>>,
     running: bool,
 }
 
 static WATCHED: LazyLock<Mutex<Watched>> = LazyLock::new(Mutex::default);
+
+/// The folders whose file changed: each window reads again what it shows.
+static CHANGED: windows::Post<PathBuf> = windows::Post::new();
 
 /// How often the watcher looks: a change an agent makes shows within this. A `stat` a file, a
 /// few microseconds, so polling costs nothing measurable and needs no platform watcher.
@@ -936,7 +939,7 @@ fn stamp(path: &Path) -> Option<(u64, SystemTime)> {
 fn watch(s: &App, dir: &Path, attachment: &Path) {
     let file = dir.join(ANNOTATION_FILE);
     let mut w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    w.waker = w.waker.take().or_else(|| s.waker.clone());
+    w.shown.entry(s.id).or_default().extend([file.clone(), attachment.to_path_buf()]);
     w.files.entry(file.clone()).or_insert_with(|| stamp(&file));
     w.files.entry(attachment.to_path_buf()).or_insert_with(|| stamp(attachment));
     if std::mem::replace(&mut w.running, true) {
@@ -969,15 +972,12 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
                 let Some(seen) = w.files.get_mut(&file) else { continue };
                 *seen = stamp;
                 if let Some(dir) = file.parent() {
-                    w.changed.push(dir.to_path_buf());
+                    CHANGED.send(dir.to_path_buf());
                 }
             }
             // Woken with the lock let go: the UI takes it as soon as it wakes.
-            let waker = w.waker.clone();
             drop(w);
-            if let Some(waker) = waker {
-                waker();
-            }
+            windows::wake();
         }
     });
     // No thread: changes made from outside show at the next open instead of live, and the next
@@ -986,6 +986,23 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
         tracing::warn!("couldn't start watching annotation files for outside changes: {e}");
         WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).running = false;
     }
+}
+
+/// Window `id` shows `files`: only those some window shows are watched.
+fn shows(id: windows::Id, files: Vec<PathBuf>) {
+    let mut w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Watched { files: all, shown, .. } = &mut *w;
+    if files.is_empty() {
+        shown.remove(&id);
+    } else {
+        shown.insert(id, files);
+    }
+    all.retain(|f, _| shown.values().any(|of| of.contains(f)));
+    drop(w);
+}
+
+pub fn window_closed(id: windows::Id) {
+    shows(id, Vec::new());
 }
 
 /// Once a frame: tabs that left library mode (saved as a copy) or lost their layer (the editor
@@ -1014,13 +1031,8 @@ pub fn poll(s: &mut App) -> bool {
         read_own(s, s.active);
         changed = true;
     }
-    let news = {
-        let mut w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        w.files.retain(|f, _| dirs.contains(f));
-        let news = std::mem::take(&mut w.changed);
-        drop(w);
-        news
-    };
+    shows(s.id, dirs);
+    let news = CHANGED.take();
     if !news.is_empty() {
         check_moved(s);
     }

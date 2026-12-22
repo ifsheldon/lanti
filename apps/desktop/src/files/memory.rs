@@ -272,7 +272,7 @@ pub fn write(target: &Target, bytes: &[u8]) -> std::result::Result<(), String> {
 }
 
 /// `bytes` written to `target`, reporting the async browser write result on the UI thread (`poll`).
-pub fn write_target(target: &Target, bytes: Vec<u8>, on_done: impl FnOnce(&mut App, std::result::Result<(), String>) + 'static) {
+pub fn write_target(_window: crate::windows::Id, target: &Target, bytes: Vec<u8>, on_done: impl FnOnce(&mut App, std::result::Result<(), String>) + 'static) {
     write_async(target.clone(), bytes, None, Some(Box::new(on_done)));
 }
 

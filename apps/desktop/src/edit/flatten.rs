@@ -4,13 +4,13 @@
 //! what was flattened.
 
 use crate::app::App;
+use crate::windows::Own;
 use crate::chrome::{self, Countdown};
 use reader_i18n::t;
 use reader_ops::edit::{Op, form_author, forms};
 use rune::time::Instant;
 use rune::{El, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, Dialog, Kit};
-use std::cell::RefCell;
 use std::time::Duration;
 
 /// How long the done hint pill stays, unless the pointer rests on it.
@@ -19,7 +19,7 @@ const SHOWN: Duration = Duration::from_secs(4);
 thread_local! {
     /// The running countdown of the done hint. Kept outside `State` so its `Tween` survives
     /// frames and hover can pause it.
-    static HINT: RefCell<Option<(Instant, Countdown)>> = const { RefCell::new(None) };
+    static HINT: Own<Option<(Instant, Countdown)>> = const { Own::new() };
 }
 
 #[derive(Default)]
@@ -82,7 +82,7 @@ pub fn close(s: &mut App) {
     st.open = false;
     st.error = None;
     st.done = None;
-    HINT.with(|h| *h.borrow_mut() = None);
+    HINT.with(|h| h.with(s.id, |h| *h = None));
 }
 
 /// Flatten what's checked. Commits any active form input first, then applies one undoable edit.
@@ -212,27 +212,25 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
     let (words, started) = s.edit.fl.done.as_ref()?;
     let started = *started;
     let width = rune::text::measure(words, &[], k.ty.small_medium, None).0.ceil() + 20.0;
-    let line = HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let line = HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(SHOWN, started)));
         }
         h.as_ref().expect("hint timer just set").1.line("flatten-pill-time", width, 12.0, k)
-    });
+    }));
     let note = chrome::note("flatten-pill".into(), words, k)
         .role("status")
         .child(line)
         .on_hover_change(|s: &mut App, over: bool, tx: &mut Tx| {
             let Some(started) = s.edit.fl.done.as_ref().map(|(_, at)| *at) else { return };
-            HINT.with(|h| {
-                let mut h = h.borrow_mut();
+            HINT.with(|h| h.with(s.id, |h| {
                 if h.as_ref().is_none_or(|(at, _)| *at != started) {
                     *h = Some((started, Countdown::new(SHOWN, started)));
                 }
                 if let Some((_, c)) = h.as_mut() {
                     c.hover(over, tx);
                 }
-            });
+            }));
         });
     Some(chrome::lifted(note, k).key("flatten-pill-row").pin(Some(chrome::INSET), None, Some(chrome::INSET), Some(20.0)))
 }
@@ -240,20 +238,19 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
 /// Drop the done hint once its 4 seconds are up (or paused by hover); true when it changed.
 pub fn poll(s: &mut App) -> bool {
     let Some(started) = s.edit.fl.done.as_ref().map(|(_, at)| *at) else {
-        HINT.with(|h| *h.borrow_mut() = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
         return false;
     };
     let now = Instant::now();
-    let expired = HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let expired = HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(SHOWN, started)));
         }
         h.as_ref().and_then(|(_, c)| c.until).is_some_and(|until| now >= until)
-    });
+    }));
     if expired {
         s.edit.fl.done = None;
-        HINT.with(|h| *h.borrow_mut() = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
         true
     } else {
         false

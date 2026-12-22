@@ -272,7 +272,20 @@ pub fn array<'a>(items: impl IntoIterator<Item = &'a str>) -> toml_edit::Array {
     items.into_iter().collect()
 }
 
+/// Grows with every change to the settings, so that each window can tell it hasn't taken one up
+/// (`together`).
+static REVISION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn revision() -> u64 {
+    REVISION.load(std::sync::atomic::Ordering::Acquire)
+}
+
+fn changed() {
+    REVISION.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+}
+
 fn save(c: &mut Config) {
+    changed();
     if let Some(why) = &c.broken {
         tracing::warn!("not saving {FILE}: it doesn't read ({why})");
         return;
@@ -293,6 +306,7 @@ pub fn reload() -> bool {
     }
     let fresh = read();
     *config().write().unwrap_or_else(|e| e.into_inner()) = fresh;
+    changed();
     if let Some(path) = path() {
         tracing::info!("{} changed on disk, read again", path.display());
     } else {
@@ -306,6 +320,7 @@ pub fn import(text: &str) -> Result<(), String> {
     let doc = parse(text)?;
     let stamp = crate::store::config_import(text)?;
     *config().write().unwrap_or_else(|e| e.into_inner()) = Config { doc, broken: None, stamp };
+    changed();
     Ok(())
 }
 

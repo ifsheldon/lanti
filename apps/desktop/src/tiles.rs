@@ -281,7 +281,8 @@ fn sync_view(s: &mut App, uncapped_grid: bool, uncovered: Option<&mut Vec<TileKe
         };
         (show.iter().map(bytes).sum::<usize>() * 2).max(16 << 20)
     } else {
-        crate::app::RENDER_BUDGET
+        // Shared out between the windows, so another one costs no more memory.
+        crate::app::RENDER_BUDGET / s.shared.windows.count().max(1)
     };
     if budget.abs_diff(s.render_budget) > budget / 8 {
         s.renderer.set_budget(budget);

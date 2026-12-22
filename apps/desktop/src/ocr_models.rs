@@ -43,15 +43,15 @@ impl Status {
 
 static STATUS: Mutex<Option<Status>> = Mutex::new(None);
 /// The status changed on a worker (`poll` asks, so the view is built again).
-static NEWS: AtomicBool = AtomicBool::new(false);
+static NEWS: crate::windows::News = crate::windows::News::new();
 
 /// Whether the status changed since the last poll.
 pub fn news() -> bool {
-    NEWS.swap(false, Ordering::Relaxed)
+    NEWS.take()
 }
 
 fn tell() {
-    NEWS.store(true, Ordering::Relaxed);
+    NEWS.tell();
     crate::ocr::wake();
 }
 type Engine = Arc<Mutex<Option<Result<OcrEngine, String>>>>;

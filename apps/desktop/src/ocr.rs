@@ -39,6 +39,7 @@ pub enum State {
     Failed,
 }
 
+#[derive(Clone)]
 enum Event {
     Started(Key),
     Finished(Key, usize, f32),
@@ -52,7 +53,10 @@ enum Event {
 #[derive(Default)]
 struct Shared {
     queue: VecDeque<(Document, usize)>,
-    wanted: HashSet<Key>,
+    /// By window (`Ocr::window`): a page is wanted while one of them shows it.
+    wanted: HashMap<u64, HashSet<Key>>,
+    /// Where each window hears what came of the pages.
+    events: Vec<(u64, Sender<Event>)>,
     /// Each with its job's number: a page can be read by two workers at once (asked for while
     /// automatic recognition reads it).
     running: Vec<(Key, u64, CancelToken)>,
@@ -62,13 +66,47 @@ struct Shared {
     forced: HashSet<Key>,
 }
 
+impl Shared {
+    fn wants(&self, k: &Key) -> bool {
+        self.wanted.values().any(|w| w.contains(k))
+    }
+
+    /// Stop what no window wants any more.
+    fn drop_unwanted(&self) {
+        for (k, _, c) in &self.running {
+            if !self.wants(k) {
+                c.cancel();
+            }
+        }
+    }
+
+    fn tell(&self, e: &Event) {
+        for (_, tx) in &self.events {
+            let _ = tx.send(e.clone());
+        }
+    }
+}
+
 /// Pages recognised at once. Two, though they cost memory: with Vision a second worker reads
 /// Codex Gigas's first three pages ~0.3 s sooner and leaves ~100 MB more behind for good (M4:
 /// 834-870 against 744 MB on CPU tiles; ending idle workers or trimming the heap didn't return
 /// it). Speed wins (the owner, 2026-11-28).
 const WORKERS: usize = 2;
 
+/// The workers and what they use, one of each however many windows there are.
+#[derive(Clone)]
+struct Pool {
+    shared: Arc<(Mutex<Shared>, Condvar)>,
+    preparing: Arc<AtomicUsize>,
+    engine: Arc<Mutex<Option<Result<OcrEngine, String>>>>,
+    dir: Option<PathBuf>,
+    job_started: Arc<AtomicBool>,
+}
+
+/// A window's part.
 pub struct Ocr {
+    /// Its number in `Shared::wanted` and `Shared::events`.
+    window: u64,
     state: HashMap<Key, State>,
     shared: Arc<(Mutex<Shared>, Condvar)>,
     events: Receiver<Event>,
@@ -80,15 +118,14 @@ pub struct Ocr {
     dir: Option<PathBuf>,
     /// A page has been sent to the recogniser this launch (the warm-up then has nothing to do).
     job_started: Arc<AtomicBool>,
-    warm_up_asked: bool,
     /// The `ENGINE_GEN` the state was last reconciled with.
     seen_engine_gen: u64,
 }
 
-impl Default for Ocr {
-    fn default() -> Self {
+fn pool() -> &'static Pool {
+    static POOL: std::sync::OnceLock<Pool> = std::sync::OnceLock::new();
+    POOL.get_or_init(|| {
         let shared: Arc<(Mutex<Shared>, Condvar)> = Arc::default();
-        let (tx, events) = channel();
         // One engine for both workers (built on first use), and the cache in the app's cache folder.
         let engine: Arc<Mutex<Option<Result<OcrEngine, String>>>> = Arc::default();
         #[cfg(any(windows, target_os = "linux"))]
@@ -98,13 +135,33 @@ impl Default for Ocr {
         let preparing = Arc::new(AtomicUsize::new(0));
         let job_started = Arc::new(AtomicBool::new(false));
         for i in 0..WORKERS {
-            let (s, tx, engine, cache, dir, preparing, started) = (shared.clone(), tx.clone(), engine.clone(), cache.clone(), dir.clone(), preparing.clone(), job_started.clone());
+            let (s, engine, cache, dir, preparing, started) = (shared.clone(), engine.clone(), cache.clone(), dir.clone(), preparing.clone(), job_started.clone());
             std::thread::Builder::new().name(format!("ocr-{i}")).spawn(move || {
                 reader_core::memtag::set(reader_core::memtag::Tag::Ocr);
-                worker(s, tx, engine, cache, dir, preparing, started)
+                worker(s, engine, cache, dir, preparing, started)
             }).expect("spawn OCR worker");
         }
-        Self { state: HashMap::new(), shared, events, preparing, engine, dir, job_started, warm_up_asked: false, seen_engine_gen: ENGINE_GEN.load(Ordering::Acquire) }
+        Pool { shared, preparing, engine, dir, job_started }
+    })
+}
+
+impl Default for Ocr {
+    fn default() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let window = NEXT.fetch_add(1, Ordering::Relaxed);
+        let Pool { shared, preparing, engine, dir, job_started } = pool().clone();
+        let (tx, events) = channel();
+        shared.0.lock().unwrap().events.push((window, tx));
+        Self { window, state: HashMap::new(), shared, events, preparing, engine, dir, job_started, seen_engine_gen: ENGINE_GEN.load(Ordering::Acquire) }
+    }
+}
+
+impl Drop for Ocr {
+    fn drop(&mut self) {
+        let mut sh = self.shared.0.lock().unwrap();
+        sh.events.retain(|(w, _)| *w != self.window);
+        sh.wanted.remove(&self.window);
+        sh.drop_unwanted();
     }
 }
 
@@ -141,21 +198,22 @@ impl Ocr {
     /// running and starting pages: PP-OCR, 1.8 GB, on the Codex Gigas after its tab closed.)
     pub fn forget(&mut self, doc: u64) {
         let mut sh = self.shared.0.lock().unwrap();
-        sh.queue.retain(|(d, _)| d.id() != doc);
-        sh.wanted.retain(|k| k.0 != doc);
-        sh.forced.retain(|k| k.0 != doc);
-        for (k, _, c) in &sh.running {
-            if k.0 == doc {
-                c.cancel();
-            }
+        if let Some(w) = sh.wanted.get_mut(&self.window) {
+            w.retain(|k| k.0 != doc);
         }
+        // Unless another window shows it.
+        let others: HashSet<Key> = sh.wanted.values().flatten().copied().filter(|k| k.0 == doc).collect();
+        sh.queue.retain(|(d, p)| d.id() != doc || others.contains(&(doc, *p)));
+        sh.forced.retain(|k| k.0 != doc || others.contains(k));
+        sh.drop_unwanted();
         drop(sh);
         self.state.retain(|k, _| k.0 != doc);
     }
 
     pub fn busy(&self) -> bool {
         let s = self.shared.0.lock().unwrap();
-        !s.queue.is_empty() || !s.running.is_empty()
+        // What this window waits for: its own pages, of all being read.
+        s.wanted.get(&self.window).is_some_and(|w| s.queue.iter().any(|(d, p)| w.contains(&(d.id(), *p))) || s.running.iter().any(|(k, ..)| w.contains(k)))
     }
 }
 
@@ -210,7 +268,8 @@ impl Ocr {
     /// leaves none, and the next launch tries again. It doesn't touch the pill: a scan opened
     /// meanwhile shows "Preparing…" from its own job.
     pub fn warm_up(&mut self, headless: bool) {
-        if std::mem::replace(&mut self.warm_up_asked, true) {
+        static ASKED: AtomicBool = AtomicBool::new(false);
+        if ASKED.swap(true, Ordering::Relaxed) {
             return;
         }
         let scripted = std::env::args().any(|a| matches!(a.as_str(), "--script" | "--window-script" | "--snap"));
@@ -298,7 +357,6 @@ fn vision_marker(dir: &Path, engine: &OcrEngine) -> Option<PathBuf> {
 #[allow(clippy::too_many_arguments)]
 fn worker(
     shared: Arc<(Mutex<Shared>, Condvar)>,
-    tx: Sender<Event>,
     engine: Arc<Mutex<Option<Result<OcrEngine, String>>>>,
     cache: Option<OcrCache>,
     dir: Option<PathBuf>,
@@ -313,7 +371,7 @@ fn worker(
             let mut s = lock.lock().unwrap();
             loop {
                 if let Some((doc, page)) = s.queue.pop_front() {
-                    if s.wanted.contains(&(doc.id(), page)) {
+                    if s.wants(&(doc.id(), page)) {
                         let cancel = CancelToken::new();
                         s.jobs += 1;
                         let job = s.jobs;
@@ -321,7 +379,7 @@ fn worker(
                         let force = s.forced.contains(&(doc.id(), page));
                         break (doc, page, force, job, cancel);
                     }
-                    let _ = tx.send(Event::Cancelled((doc.id(), page)));
+                    s.tell(&Event::Cancelled((doc.id(), page)));
                     continue;
                 }
                 if std::mem::take(&mut recognised) && s.running.is_empty() {
@@ -357,7 +415,7 @@ fn worker(
                     Ok(engine) => {
                         recognised = true;
                         job_started.store(true, Ordering::Relaxed);
-                        let _ = tx.send(Event::Started(key));
+                        shared.0.lock().unwrap().tell(&Event::Started(key));
                         let marker = dir.as_deref().and_then(|d| vision_marker(d, &engine)).filter(|m| !m.exists());
                         // Started during preparation: Vision isn't prepared yet, or another page
                         // that started before it was is still waiting.
@@ -405,10 +463,8 @@ fn worker(
             Event::Cancelled(_) if trace => eprintln!("trace: {:>7.1} ms OCR page {} cancelled", crate::app::process_ms(), page + 1),
             _ => {}
         }
-        let _ = tx.send(event);
-        if let Some(w) = WAKER.lock().unwrap().as_ref() {
-            w();
-        }
+        shared.0.lock().unwrap().tell(&event);
+        wake();
     }
 }
 
@@ -466,17 +522,9 @@ fn models_dir() -> Option<PathBuf> {
     bundled_dirs().into_iter().find(|d| d.is_dir())
 }
 
-static WAKER: Mutex<Option<rune::Waker>> = Mutex::new(None);
-
-pub fn set_waker(w: rune::Waker) {
-    *WAKER.lock().unwrap() = Some(w);
-}
-
 /// Ask for a frame (from a worker: news to show).
 pub fn wake() {
-    if let Some(w) = WAKER.lock().unwrap().as_ref() {
-        w();
-    }
+    crate::windows::wake();
 }
 
 /// The models changed since the pages in view were last asked for (`visible` catches up).
@@ -506,12 +554,8 @@ pub fn visible(s: &mut App, doc: &Document, vis: std::ops::Range<usize>) {
     let near: Vec<usize> = (vis.start.saturating_sub(2)..(vis.end + 2).min(n)).filter(|p| !vis.contains(p)).collect();
     let (lock, cv) = &*s.ocr.shared;
     let mut sh = lock.lock().unwrap();
-    sh.wanted = vis.clone().chain(near.iter().copied()).map(|p| (id, p)).collect();
-    for (k, _, c) in &sh.running {
-        if !sh.wanted.contains(k) {
-            c.cancel();
-        }
-    }
+    sh.wanted.insert(s.ocr.window, vis.clone().chain(near.iter().copied()).map(|p| (id, p)).collect());
+    sh.drop_unwanted();
     let mut added = false;
     // A page already analysed and known to need no OCR (it has a text layer) isn't queued, unless
     // the person asked for it.
@@ -552,6 +596,11 @@ pub fn visible(s: &mut App, doc: &Document, vis: std::ops::Range<usize>) {
 pub fn finished(s: &mut App) -> Vec<(u64, usize)> {
     let mut changed = Vec::new();
     while let Ok(e) = s.ocr.events.try_recv() {
+        let (Event::Started(k) | Event::Finished(k, ..) | Event::Nothing(k) | Event::Unavailable(k, ..) | Event::Failed(k, _) | Event::Cancelled(k)) = &e;
+        // Another window's document.
+        if !s.tabs.iter().any(|t| t.doc.as_ref().is_some_and(|d| d.id() == k.0)) {
+            continue;
+        }
         match e {
             Event::Started(k) => {
                 s.ocr.state.insert(k, State::Running);
@@ -605,7 +654,7 @@ pub fn recognize_page(s: &mut App) {
         let (lock, cv) = &*s.ocr.shared;
         let mut sh = lock.lock().unwrap();
         sh.forced.insert(key);
-        sh.wanted.insert(key);
+        sh.wanted.entry(s.ocr.window).or_default().insert(key);
         sh.queue.retain(|(d, p)| (d.id(), *p) != key);
         sh.queue.push_front((doc.clone(), page));
         cv.notify_all();

@@ -255,6 +255,9 @@ fn open(s: &mut App, into: Option<(u64, usize)>) {
     crate::edit::markup::set_tool(s, crate::edit::markup::Tool::Select);
     s.edit.cr.on = false;
     let first = !s.scan.open;
+    if first && !crate::together::take_scanner(s) {
+        return;
+    }
     s.scan.open = true;
     if !first {
         return;
@@ -291,6 +294,7 @@ fn open(s: &mut App, into: Option<(u64, usize)>) {
 
 /// Done (Esc, the button): the row closes; a run under way stops, its pages kept.
 pub fn close(s: &mut App) {
+    crate::together::give_scanner(s);
     if let Some(w) = &mut s.scan.worker {
         w.stop();
         w.stop_looking();

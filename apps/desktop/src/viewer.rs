@@ -12,6 +12,7 @@ use rune_kit::Kit;
 use std::sync::OnceLock;
 
 mod lens;
+pub(crate) use lens::window_closed;
 
 /// The ground around the pages: `bg-canvas`, between the chrome and the page in lightness in
 /// both appearances (dark: #22201D → #403E3B → white, visual.md 3.1); dark pages keep the kit's
@@ -90,7 +91,7 @@ fn page(app: &App, tab: &Tab, v: &View, i: usize, k: &Kit, theme: &PdfViewTheme,
     };
     // The CPU fallback only shades pages whose GPU scene is not ready; when the scene is
     // ready the present pass applies the lens, and when the lens is off nothing is done.
-    let mode = lens::active();
+    let mode = lens::active(app.id);
     let gpu_ready = mode != 0
         && !grid
         && !v.flip(i).is_some_and(|f| f.leaving)
@@ -98,7 +99,7 @@ fn page(app: &App, tab: &Tab, v: &View, i: usize, k: &Kit, theme: &PdfViewTheme,
             .doc
             .as_ref()
             .is_some_and(|doc| ctx.gpu.is_some_and(|g| g.has_themed(doc.id(), i, v.page_theme)));
-    let cpu_lens = (mode != 0 && !gpu_ready).then_some(lens::Lens { side });
+    let cpu_lens = (mode != 0 && !gpu_ready).then_some(lens::Lens { window: app.id, side });
     let lens_ref: Option<&dyn PageLens> = cpu_lens.as_ref().map(|lens| lens as &dyn PageLens);
     page_el_with_lens(
         &ctx,
@@ -1023,7 +1024,7 @@ fn pages(app: &App, k: &Kit, dark: bool, side: Option<usize>, shown: Option<(&Ta
         })
         .on_pointer_move_local(move |s: &mut App, p: PointerEvent, tx: &mut rune::Tx| {
             crate::split::route(s, side, |s| {
-                let lens_moved = lens::pointer(side, p.x, p.y);
+                let lens_moved = lens::pointer(s.id, side, p.x, p.y);
                 if !bar_hover(s, 1, &p, tx) {
                     if focused {
                         crate::plugins::overlay::hover(s, &p, tx);

@@ -344,7 +344,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
         Ok(Outcome::Signed(target, bytes)) => {
             close(s);
             let name = target.name().to_owned();
-            files::write_target(&target, bytes, move |s, result| {
+            files::write_target(s.id, &target, bytes, move |s, result| {
                 if let Err(e) = result {
                     s.edit.error = Some(t::cant_save(name, e));
                 }

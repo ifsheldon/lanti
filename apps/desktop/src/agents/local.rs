@@ -21,7 +21,7 @@ use rune::time::Instant;
 use std::time::Duration;
 
 static ON: AtomicBool = AtomicBool::new(false);
-static NEWS: AtomicBool = AtomicBool::new(false);
+static NEWS: crate::windows::News = crate::windows::News::new();
 static CONNECTIONS: AtomicU64 = AtomicU64::new(0);
 /// The open connections' ends, to close them when switched off.
 static OPEN: Mutex<Vec<(u64, Close)>> = Mutex::new(Vec::new());
@@ -30,7 +30,7 @@ static OPEN: Mutex<Vec<(u64, Close)>> = Mutex::new(Vec::new());
 type Close = Box<dyn Fn() + Send>;
 
 pub fn news() -> bool {
-    NEWS.swap(false, Ordering::Relaxed)
+    NEWS.take()
 }
 
 /// Agents connected now.
@@ -43,7 +43,7 @@ pub fn enabled() -> bool {
 }
 
 fn changed() {
-    NEWS.store(true, Ordering::Relaxed);
+    NEWS.tell();
     crate::ocr::wake();
 }
 

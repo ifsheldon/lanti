@@ -4,6 +4,7 @@
 //! and a short done pill report the result.
 
 use crate::app::App;
+use crate::windows::{Id, Own};
 use crate::chrome::{self, Countdown};
 use crate::edit::crop::Scope;
 use reader_core::CancelToken;
@@ -13,7 +14,6 @@ use reader_ops::inspect::Inspector;
 use rune::time::Instant;
 use rune::{El, TextEdit, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, Dialog, Field, Kit, SegmentedControl, TextInput};
-use std::cell::RefCell;
 use std::time::Duration;
 
 /// How long the conversion's done pill stays up.
@@ -22,28 +22,22 @@ const SHOWN: Duration = Duration::from_secs(4);
 thread_local! {
     /// This module's UI state. Kept out of `App` so the dialog can be added without changing
     /// `Edit`; the text field points back into it through `range_lens`.
-    static STATE: RefCell<Box<State>> = RefCell::new(Box::new(State::default()));
+    static STATE: Own<Box<State>> = const { Own::new() };
     /// The running countdown of the done hint. Kept outside `State` so its `Tween` survives
     /// frames and hover can pause it.
-    static HINT: RefCell<Option<(Instant, Countdown)>> = const { RefCell::new(None) };
+    static HINT: Own<Option<(Instant, Countdown)>> = const { Own::new() };
 }
 
-fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> R {
-    STATE.with(|cell| {
-        let mut guard = cell.borrow_mut();
-        f(&mut guard)
-    })
+fn with_state<R>(window: Id, f: impl FnOnce(&mut State) -> R) -> R {
+    STATE.with(|o| o.with(window, |st| f(st)))
 }
 
 /// The text-input lens returns a pointer into the heap-allocated state. The edit control only
 /// calls it synchronously while handling input, never while `with_state` holds a borrow, so the
 /// returned reference is valid for the duration of the call.
 #[allow(unsafe_code)]
-fn range_lens(_: &mut App) -> &mut TextEdit {
-    let p: *mut TextEdit = STATE.with(|cell| {
-        let mut st = cell.borrow_mut();
-        &mut st.range as *mut TextEdit
-    });
+fn range_lens(s: &mut App) -> &mut TextEdit {
+    let p: *mut TextEdit = with_state(s.id, |st| &mut st.range as *mut TextEdit);
     unsafe { &mut *p }
 }
 
@@ -109,7 +103,7 @@ fn scope_pages(scope: Scope, range: &str, current: usize, selected: &[usize], n:
 fn pages(s: &App) -> Result<Vec<usize>, String> {
     let n = s.tab().map_or(0, |t| t.view.layout.len());
     let current = s.tab().map(|t| t.view.current_page(s.viewport)).unwrap_or(0);
-    with_state(|st| scope_pages(st.scope, &st.range.text, current, &st.selected, n))
+    with_state(s.id, |st| scope_pages(st.scope, &st.range.text, current, &st.selected, n))
 }
 
 /// A quick whole-document count from the inspector: colour raster images and non-grey colour
@@ -130,7 +124,7 @@ pub fn open(s: &mut App, _tx: &mut Tx) {
     }
     let selected = super::page_commands::for_dialog(s).unwrap_or_default();
     let (images, spaces) = color_summary(s);
-    with_state(|st| {
+    with_state(s.id, |st| {
         st.open = true;
         st.selected = selected;
         st.scope = if !st.selected.is_empty() { Scope::Selected } else { Scope::All };
@@ -142,12 +136,12 @@ pub fn open(s: &mut App, _tx: &mut Tx) {
         st.done = None;
         st.failed = None;
     });
-    HINT.with(|h| *h.borrow_mut() = None);
+    HINT.with(|h| h.with(s.id, |h| *h = None));
     s.mark_dirty();
 }
 
 pub fn close(s: &mut App) {
-    with_state(|st| {
+    with_state(s.id, |st| {
         st.open = false;
         st.error = None;
         st.running = None;
@@ -159,33 +153,33 @@ fn submit(s: &mut App) {
     let list = match pages(s) {
         Ok(p) => p,
         Err(e) => {
-            with_state(|st| st.error = Some(e));
+            with_state(s.id, |st| st.error = Some(e));
             s.mark_dirty();
             return;
         }
     };
     if list.is_empty() {
         let n = s.tab().map_or(0, |t| t.view.layout.len());
-        with_state(|st| st.error = Some(t::export_range_invalid(n as u64)));
+        with_state(s.id, |st| st.error = Some(t::export_range_invalid(n as u64)));
         s.mark_dirty();
         return;
     }
-    let include_markup = with_state(|st| st.include_markup);
+    let include_markup = with_state(s.id, |st| st.include_markup);
     let pages_count = list.len();
     if super::apply(s, Op::Greyscale { pages: Some(list), include_markup }).is_some() {
         close(s);
         let msg = t::grey_done(pages_count as u64);
-        with_state(|st| {
+        with_state(s.id, |st| {
             st.done = Some((msg, Instant::now()));
             st.error = None;
             st.failed = None;
         });
-        HINT.with(|h| *h.borrow_mut() = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
         s.mark_dirty();
     } else {
         let msg = t::grey_failed().to_string();
         close(s);
-        with_state(|st| {
+        with_state(s.id, |st| {
             st.failed = Some(msg);
             st.done = None;
         });
@@ -195,14 +189,14 @@ fn submit(s: &mut App) {
 
 /// The dialog, while open.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
-    let open = with_state(|st| st.open);
+    let open = with_state(s.id, |st| st.open);
     if !open {
         return;
     }
     let resolved = pages(s);
     let page_count = resolved.as_ref().map_or(0, |p| p.len());
     let name = s.tab().map(|t| t.title.clone()).unwrap_or_default();
-    with_state(|st| {
+    with_state(s.id, |st| {
         let choices = scopes(st);
         let picked = choices.iter().position(|(x, _)| *x == st.scope).unwrap_or(0);
         let words: Vec<String> = choices.iter().map(|(_, w)| w.clone()).collect();
@@ -211,7 +205,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .fit()
             .label(t::pages_field())
             .on_pick(move |s: &mut App, i, tx: &mut Tx| {
-                with_state(|st| {
+                with_state(s.id, |st| {
                     st.scope = of.get(i).copied().unwrap_or(Scope::All);
                     st.error = None;
                     if st.scope == Scope::Range {
@@ -236,7 +230,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
                     .invalid(resolved.is_err())
                     .on_edit(range_lens)
                     .on_change(|s: &mut App, _tx: &mut Tx| {
-                        with_state(|st| st.error = None);
+                        with_state(s.id, |st| st.error = None);
                         s.mark_dirty();
                     })
                     .on_submit(|s: &mut App, _tx: &mut Tx| submit(s))
@@ -252,7 +246,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 Checkbox::new(st.include_markup)
                     .label(t::grey_include_markup())
                     .on_toggle(|s: &mut App| {
-                        with_state(|st| st.include_markup = !st.include_markup);
+                        with_state(s.id, |st| st.include_markup = !st.include_markup);
                         s.mark_dirty();
                     })
                     .build(k)
@@ -303,19 +297,18 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
 }
 
 /// The neutral done pill with its countdown draining along its foot; hover pauses it.
-pub fn pill(_s: &App, k: &Kit) -> Option<El> {
-    with_state(|st| -> Option<El> {
+pub fn pill(s: &App, k: &Kit) -> Option<El> {
+    with_state(s.id, |st| -> Option<El> {
         let (words, started) = st.done.as_ref()?;
         let words = words.clone();
         let started = *started;
         let width = rune::text::measure(words.as_str(), &[], k.ty.small_medium, None).0.ceil() + 24.0;
-        let line = HINT.with(|h| {
-            let mut h = h.borrow_mut();
+        let line = HINT.with(|h| h.with(s.id, |h| {
             if h.as_ref().is_none_or(|(at, _)| *at != started) {
                 *h = Some((started, Countdown::new(SHOWN, started)));
             }
             h.as_ref().expect("hint timer just set").1.line("grey-done-time", width, 14.0, k)
-        });
+        }));
         let p = row()
             .key("grey-done-pill")
             .role("status")
@@ -337,26 +330,25 @@ pub fn pill(_s: &App, k: &Kit) -> Option<El> {
                     .py(5.0),
             )
             .child(line)
-            .on_hover_change(move |_s: &mut App, over: bool, tx: &mut Tx| {
-                let started = with_state(|st| st.done.as_ref().map(|(_, at)| *at));
+            .on_hover_change(move |s: &mut App, over: bool, tx: &mut Tx| {
+                let started = with_state(s.id, |st| st.done.as_ref().map(|(_, at)| *at));
                 let Some(started) = started else { return };
-                HINT.with(|h| {
-                    let mut h = h.borrow_mut();
+                HINT.with(|h| h.with(s.id, |h| {
                     if h.as_ref().is_none_or(|(at, _)| *at != started) {
                         *h = Some((started, Countdown::new(SHOWN, started)));
                     }
                     if let Some((_, timer)) = h.as_mut() {
                         timer.hover(over, tx);
                     }
-                });
+                }));
             });
         Some(row().w_full().px(16.0).justify_center().child(k.elevate(p, &k.elevation.floating)))
     })
 }
 
 /// The last conversion failure: an error pill with Close.
-pub fn error_pill(_s: &App, k: &Kit) -> Option<El> {
-    let title = with_state(|st| st.failed.clone())?;
+pub fn error_pill(s: &App, k: &Kit) -> Option<El> {
+    let title = with_state(s.id, |st| st.failed.clone())?;
     Some(chrome::error_pill(
         chrome::Failed {
             key: "grey-error",
@@ -371,32 +363,31 @@ pub fn error_pill(_s: &App, k: &Kit) -> Option<El> {
 }
 
 fn dismiss_failed(s: &mut App) {
-    with_state(|st| st.failed = None);
+    with_state(s.id, |st| st.failed = None);
     s.mark_dirty();
 }
 
 /// Whether the dialog is open.
-pub fn is_open() -> bool {
-    STATE.with(|cell| cell.borrow().open)
+pub fn is_open(s: &App) -> bool {
+    with_state(s.id, |st| st.open)
 }
 
 /// Drop the done pill once its time is up (or paused by hover); true when it changed.
 pub fn poll(s: &mut App) -> bool {
-    let Some(started) = with_state(|st| st.done.as_ref().map(|(_, at)| *at)) else {
-        HINT.with(|h| *h.borrow_mut() = None);
+    let Some(started) = with_state(s.id, |st| st.done.as_ref().map(|(_, at)| *at)) else {
+        HINT.with(|h| h.with(s.id, |h| *h = None));
         return false;
     };
     let now = Instant::now();
-    let expired = HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let expired = HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(SHOWN, started)));
         }
         h.as_ref().and_then(|(_, c)| c.until).is_some_and(|until| now >= until)
-    });
+    }));
     if expired {
-        with_state(|st| st.done = None);
-        HINT.with(|h| *h.borrow_mut() = None);
+        with_state(s.id, |st| st.done = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
         s.mark_dirty();
         true
     } else {

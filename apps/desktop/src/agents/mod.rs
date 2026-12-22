@@ -157,7 +157,8 @@ const ACT: Duration = Duration::from_millis(2500);
 /// How long the pill says Done before it leaves: time to read one word.
 const DONE: Duration = Duration::from_millis(1800);
 
-/// Calls' work for the UI thread, from the transports' workers.
+/// Calls' work for the UI thread, from the transports' workers. With several windows, each request
+/// goes round all of them before one runs it (`live::mine`).
 static QUEUE: Mutex<Vec<live::Request>> = Mutex::new(Vec::new());
 
 pub(crate) fn submit(r: live::Request) {
@@ -212,9 +213,20 @@ pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
     let unseen = !tx.window_visible();
     changed |= std::mem::replace(&mut s.agents.unseen, unseen) != unseen;
     let requests = std::mem::take(&mut *QUEUE.lock().unwrap_or_else(|e| e.into_inner()));
-    for r in requests {
-        live::run(s, r);
-        changed = true;
+    let (mut passed, mut news) = (Vec::new(), false);
+    for mut r in requests {
+        if live::mine(s, &mut r, &mut news) {
+            live::run(s, r);
+            changed = true;
+        } else {
+            passed.push(r);
+        }
+    }
+    if !passed.is_empty() {
+        QUEUE.lock().unwrap_or_else(|e| e.into_inner()).splice(0..0, passed);
+        if news {
+            crate::windows::wake();
+        }
     }
     changed |= live::opened(s);
     for (id, how) in opencode::ended() {
@@ -411,17 +423,14 @@ fn undo_title(s: &mut App) -> bool {
     if title == s.agents.undo_title {
         return false;
     }
-    s.agents.undo_title = title.clone();
-    *UNDO_TITLE.lock().unwrap_or_else(|e| e.into_inner()) = title;
+    s.agents.undo_title = title;
     crate::menu::refresh();
     true
 }
 
-static UNDO_TITLE: Mutex<Option<String>> = Mutex::new(None);
-
 /// Undo's title when an agent's edit is next (`menu.rs`).
-pub fn undo_title_now() -> Option<String> {
-    UNDO_TITLE.lock().unwrap_or_else(|e| e.into_inner()).clone()
+pub fn undo_title_now(s: &App) -> Option<String> {
+    s.agents.undo_title.clone()
 }
 
 #[cfg(test)]

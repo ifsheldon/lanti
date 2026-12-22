@@ -127,6 +127,7 @@ pub mod updater;
 pub mod tab;
 pub mod theme_color;
 pub mod tiles;
+pub mod together;
 pub mod tokens;
 pub mod tools;
 pub mod viewer;
@@ -365,9 +366,11 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
             s.save_session(true);
             library::on_quit(s);
             recovery::flush(s);
-            updater::on_quit(s.updates.restarting);
-            gpu::settle();
-            reader_log::flush();
+            if windows::last_to_quit(s) {
+                updater::on_quit(s.shared.restarting.get());
+                gpu::settle();
+                reader_log::flush();
+            }
         })
         .on_popup_menu(|s: &mut App, req: PopupMenuRequest, _tx: &mut Tx| s.popup = Some(req))
         .on_focus(|s: &mut App, focused: bool, tx: &mut Tx| {
@@ -383,13 +386,10 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         .on_quit_request(edit::on_quit_request)
 }
 
-/// The running window, shared by file launches and menu refreshes.
-static WINDOW_HANDLE: std::sync::OnceLock<rune::AppHandle<App>> = std::sync::OnceLock::new();
-
 #[cfg(any(windows, target_os = "linux"))]
-fn reopen() {
+fn reopen(s: &App) {
     // Unlike a focus request, open consumes the launcher's activation token on Linux.
-    if let Some(window) = WINDOW_HANDLE.get() {
+    if let Some(window) = windows::handle(s.id) {
         window.open();
     }
 }
@@ -454,14 +454,43 @@ pub fn run() {
     }
     // Headless captures create their own device. A speculative Vulkan worker can otherwise
     // still be starting while the process exits after a CPU capture.
-    let cpu_only = cfg!(any(target_os = "linux", windows)) && !gpu::enabled();
-    if !cpu_only && !rune::is_headless() && std::env::var_os(brand::env_var("NO_PREWARM")).is_none() {
+    if !cpu_only() && !rune::is_headless() && std::env::var_os(brand::env_var("NO_PREWARM")).is_none() {
         rune::prewarm_gpu();
     }
     // Open the document the first frame shows before Rune starts (not for headless runs).
     if !rune::is_headless() && std::env::var_os(brand::env_var("NO_BOOT")).is_none() {
         boot::start(true);
     }
+    let app = window(boot::window_size(), app::init, boot::placement())
+        .on_frame_encoded(|f| {
+            launch::on_encoded(f);
+            frames::on_encoded(f);
+        })
+        .on_frame_presented(|p| {
+            launch::on_presented(p);
+            frames::on_presented(p);
+        });
+    // The menu bar names the window's commands (`menu.rs`).
+    // Elsewhere Rune has no menu bar; the titlebar's ≡ opens the same commands.
+    #[cfg(target_arch = "wasm32")]
+    web_assets::start();
+    i18n::init();
+    launch::mark("i18n.started");
+    let app = if cfg!(target_os = "macos") { menu::items(None).into_iter().fold(app, rune::App::menu_item) } else { app };
+    windows::set_handle(windows::FIRST, app.handle());
+    appearance::start();
+    app.window_key(windows::key(windows::FIRST)).run();
+    // A run that returns (headless, and Linux windows) exits next: no GPU build may outlive it.
+    gpu::settle();
+}
+
+fn cpu_only() -> bool {
+    cfg!(any(target_os = "linux", windows)) && !gpu::enabled()
+}
+
+/// A window of the app's, on the state `init` makes: the first one (`run`), and each one opened
+/// beside it (`windows::open`).
+pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::WindowPlacement>) -> rune::App<App> {
     let spec = AppSpec {
         setup: Some(app::setup),
         poll: Some(app::poll),
@@ -469,7 +498,7 @@ pub fn run() {
         on_key: Some(keymap::after),
         min_size: Some((480.0, 360.0)),
         families: fonts::families(),
-        ..AppSpec::new(crate::i18n::display_name(), boot::window_size(), app::init, view)
+        ..AppSpec::new(crate::i18n::display_name(), size, init, view)
     };
     // The tabs sit in the titlebar band, the traffic lights centred on them.
     let app = rune::App::new(spec)
@@ -494,7 +523,7 @@ pub fn run() {
         .on_placement(App::placed);
     // The window reopens where the session left it, maximized if it was: Rune places it before
     // its first frame, and opens it where a new window would if no display shows that spot.
-    let app = match boot::placement() {
+    let app = match place {
         Some(p) => app.window_placement(p),
         None => app,
     };
@@ -504,17 +533,25 @@ pub fn run() {
     let app = app.compositor(compositor::compositor(std::env::var_os(brand::env_var("TRACE")).is_some()));
     // On Linux and Windows a CPU-only page renderer needs no background device:
     // Rune will still promote the window on demand for GPU-only content such as 3D.
-    let app = if cpu_only { app.cpu_first(rune::CpuFirst::Only) } else { app };
+    let app = if cpu_only() { app.cpu_first(rune::CpuFirst::Only) } else { app };
     // The print dialogs' parent window (none in the browser, which takes no native window hooks).
     let app = print::attach(app);
-    let app = app
+    // Minimised, the working set goes back to Windows (rest.rs).
+    #[cfg(windows)]
+    let app = app.on_visibility(rest::on_visibility);
+    #[cfg(any(windows, target_os = "linux"))]
+    let app = app.on_open_args(|app, launch, _| {
+        boot::open_args(app, launch);
+        reopen(app);
+    });
+    app
         .on_open_files(|s: &mut App, files: &[std::path::PathBuf], _tx: &mut rune::Tx| {
             for f in files {
                 s.open_path(f.clone());
             }
             // D-Bus Open delivers files without a secondary process's arguments.
             #[cfg(target_os = "linux")]
-            reopen();
+            reopen(s);
         })
         .on_close(windows::closed)
         .on_quit(|s: &mut App, _tx: &mut rune::Tx| {
@@ -525,11 +562,13 @@ pub fn run() {
             for t in s.tabs.iter().filter(|t| t.edit.untitled) {
                 edit::image_pages::forget(&t.path);
             }
-            // A staged update goes in now, and Restart to update opens it once this process is gone.
-            updater::on_quit(s.updates.restarting);
-            // The process may end inside Rune's quit (macOS): no GPU build may outlive it.
-            gpu::settle();
-            reader_log::flush();
+            if windows::last_to_quit(s) {
+                // A staged update goes in now, and Restart to update opens it once this process is gone.
+                updater::on_quit(s.shared.restarting.get());
+                // The process may end inside Rune's quit (macOS): no GPU build may outlive it.
+                gpu::settle();
+                reader_log::flush();
+            }
         })
         .on_popup_menu(|s: &mut App, req: PopupMenuRequest, _tx: &mut Tx| s.popup = Some(req))
         .on_focus(|s: &mut App, focused: bool, tx: &mut Tx| {
@@ -544,32 +583,4 @@ pub fn run() {
         .on_rest(rest::on_rest)
         .on_close_request(edit::on_close_request)
         .on_quit_request(edit::on_quit_request)
-        .on_frame_encoded(|f| {
-            launch::on_encoded(f);
-            frames::on_encoded(f);
-        })
-        .on_frame_presented(|p| {
-            launch::on_presented(p);
-            frames::on_presented(p);
-        });
-    // The menu bar names the window's commands (`menu.rs`).
-    // Elsewhere Rune has no menu bar; the titlebar's ≡ opens the same commands.
-    #[cfg(target_arch = "wasm32")]
-    web_assets::start();
-    i18n::init();
-    launch::mark("i18n.started");
-    let app = if cfg!(target_os = "macos") { menu::items(None).into_iter().fold(app, rune::App::menu_item) } else { app };
-    // Minimised, the working set goes back to Windows (rest.rs).
-    #[cfg(windows)]
-    let app = app.on_visibility(rest::on_visibility);
-    #[cfg(any(windows, target_os = "linux"))]
-    let app = app.on_open_args(|app, launch, _| {
-        boot::open_args(app, launch);
-        reopen();
-    });
-    let _ = WINDOW_HANDLE.set(app.handle());
-    appearance::start(app.handle());
-    app.run();
-    // A run that returns (headless, and Linux windows) exits next: no GPU build may outlive it.
-    gpu::settle();
 }

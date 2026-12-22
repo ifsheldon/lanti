@@ -128,6 +128,10 @@ impl Over {
         self.cv.notify_all();
     }
 
+    fn is_set(&self) -> bool {
+        *self.done.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Until the operation is over, or `limit` has passed.
     fn wait(&self, limit: std::time::Duration) {
         let done = self.done.lock().unwrap_or_else(|e| e.into_inner());
@@ -713,13 +717,14 @@ impl Delegate {
 }
 
 thread_local! {
-    /// The running operation's delegate and accessory (AppKit doesn't retain a delegate).
-    static KEEP: RefCell<Option<(Retained<Delegate>, Retained<Options>)>> = const { RefCell::new(None) };
+    /// The running operations' delegates and accessories (AppKit doesn't retain a delegate): one
+    /// a window at most.
+    static KEEP: RefCell<Vec<(Retained<Delegate>, Retained<Options>)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Let go of the finished operation's delegate and accessory (from the app's poll).
+/// Let go of the finished operations' delegates and accessories (from the app's poll).
 pub fn release() {
-    KEEP.with(|k| k.borrow_mut().take());
+    KEEP.with(|k| k.borrow_mut().retain(|(d, _)| !d.ivars().view.ivars().state.borrow().over.is_set()));
 }
 
 /// The operation is over: the preview's pages and an unused snapshot go now (a job being handed
@@ -791,7 +796,7 @@ fn run(job: Job, window: Option<&rune::WindowHandle>, events: &Events) -> Result
     let win = window.and_then(ns_window);
     match win {
         Some(w) => {
-            KEEP.with(|k| *k.borrow_mut() = Some((delegate.clone(), options)));
+            KEEP.with(|k| k.borrow_mut().push((delegate.clone(), options)));
             // SAFETY: the selector matches the delegate method's signature.
             unsafe { op.runOperationModalForWindow_delegate_didRunSelector_contextInfo(&w, Some(&delegate), Some(sel!(printOperationDidRun:success:contextInfo:)), std::ptr::null_mut()) };
             super::trace(&format!("print sheet attached: {}", w.attachedSheet().is_some()));

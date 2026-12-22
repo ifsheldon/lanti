@@ -5,6 +5,7 @@
 //! slider or typing never waits for a render. Applying is one `Op`, undone like any edit.
 
 use crate::app::App;
+use crate::windows::Own;
 use crate::chrome::{self, Countdown};
 use reader_core::{CancelToken, Document, RenderRequest};
 use reader_i18n::{Msg, msg, t};
@@ -16,7 +17,6 @@ use rune::{Color, El, FileDialogOptions, Pixels, ScrollSpec, TextEdit, Tx, col, 
 use rune_kit::{
     Button, ButtonVariant, Checkbox, ControlSize, Dialog, Field, Kit, SegmentedControl, Select, SelectAppearance, SelectOption, Slider, TextInput,
 };
-use std::cell::RefCell;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
@@ -144,7 +144,7 @@ const HF_SHOWN: Duration = Duration::from_secs(4);
 thread_local! {
     /// The running countdown of the header/footer done hint. Kept outside `State` so its
     /// `Tween` survives frames and hover can pause it.
-    static HF_HINT: RefCell<Option<(Instant, Countdown)>> = const { RefCell::new(None) };
+    static HF_HINT: Own<Option<(Instant, Countdown)>> = const { Own::new() };
 }
 
 /// The page number formats: each one's label, and its template, drawn on the pages in the
@@ -540,20 +540,19 @@ pub fn poll(s: &mut App) -> bool {
 
 fn poll_hf_done(s: &mut App) -> bool {
     let Some(started) = s.edit.st.hf_done.as_ref().map(|(_, at)| *at) else {
-        HF_HINT.with(|h| *h.borrow_mut() = None);
+        HF_HINT.with(|h| h.with(s.id, |h| *h = None));
         return false;
     };
     let now = Instant::now();
-    let expired = HF_HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let expired = HF_HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(HF_SHOWN, started)));
         }
         h.as_ref().and_then(|(_, c)| c.until).is_some_and(|until| now >= until)
-    });
+    }));
     if expired {
         s.edit.st.hf_done = None;
-        HF_HINT.with(|h| *h.borrow_mut() = None);
+        HF_HINT.with(|h| h.with(s.id, |h| *h = None));
         true
     } else {
         false
@@ -1138,27 +1137,25 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
     let (words, started) = s.edit.st.hf_done.as_ref()?;
     let started = *started;
     let width = rune::text::measure(words, &[], k.ty.small_medium, None).0.ceil() + 20.0;
-    let line = HF_HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let line = HF_HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(HF_SHOWN, started)));
         }
         h.as_ref().expect("hint timer just set").1.line("hf-pill-time", width, 12.0, k)
-    });
+    }));
     let note = chrome::note("hf-pill".into(), words, k)
         .role("status")
         .child(line)
         .on_hover_change(|s: &mut App, over: bool, tx: &mut Tx| {
             let Some(started) = s.edit.st.hf_done.as_ref().map(|(_, at)| *at) else { return };
-            HF_HINT.with(|h| {
-                let mut h = h.borrow_mut();
+            HF_HINT.with(|h| h.with(s.id, |h| {
                 if h.as_ref().is_none_or(|(at, _)| *at != started) {
                     *h = Some((started, Countdown::new(HF_SHOWN, started)));
                 }
                 if let Some((_, c)) = h.as_mut() {
                     c.hover(over, tx);
                 }
-            });
+            }));
         });
     Some(chrome::lifted(note, k).key("hf-pill-row").pin(Some(chrome::INSET), None, Some(chrome::INSET), Some(20.0)))
 }

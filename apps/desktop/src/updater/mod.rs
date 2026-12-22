@@ -162,24 +162,17 @@ fn shared() -> &'static Arc<Shared> {
     })
 }
 
-static WAKER: Mutex<Option<rune::Waker>> = Mutex::new(None);
-/// The status changed on the worker (`news` tells the window to build again).
-static NEWS: AtomicBool = AtomicBool::new(false);
-
-pub fn set_waker(w: rune::Waker) {
-    *lock(&WAKER) = Some(w);
-}
+/// The status changed on the worker (`news` tells the windows to build again).
+static NEWS: crate::windows::News = crate::windows::News::new();
 
 fn tell() {
-    NEWS.store(true, Ordering::Release);
-    if let Some(w) = lock(&WAKER).as_ref() {
-        w();
-    }
+    NEWS.tell();
+    crate::windows::wake();
 }
 
 /// Whether the status changed since the last poll.
 pub fn news() -> bool {
-    NEWS.swap(false, Ordering::AcqRel)
+    NEWS.take()
 }
 
 /// Starts the worker, once: after the first page is up (DESIGN.md: slow work starts after the

@@ -4,6 +4,7 @@
 //! neutral hint pill saying what was arranged.
 
 use crate::app::App;
+use crate::windows::{Id, Own};
 use crate::chrome::{self, Countdown};
 use reader_core::{CancelToken, Document, RenderRequest};
 use reader_i18n::t;
@@ -16,7 +17,6 @@ use rune_kit::{
     SegmentedControl, Select, SelectAppearance, TextInput,
 };
 use rune_theme_opencode::icons as ic;
-use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
@@ -123,46 +123,34 @@ impl Default for State {
 thread_local! {
     /// The dialog's state, kept out of `App` so this module can exist without changing `Edit`;
     /// its text fields point back into it through the lens functions below.
-    static STATE: RefCell<Box<State>> = RefCell::new(Box::new(State::default()));
+    static STATE: Own<Box<State>> = const { Own::new() };
     /// The running countdown of the done hint. Kept outside `State` so its `Tween` survives
     /// frames and hover can pause it.
-    static HINT: RefCell<Option<(Instant, Countdown)>> = const { RefCell::new(None) };
+    static HINT: Own<Option<(Instant, Countdown)>> = const { Own::new() };
 }
 
-fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> R {
-    STATE.with(|cell| {
-        let mut guard = cell.borrow_mut();
-        f(&mut guard)
-    })
+fn with_state<R>(window: Id, f: impl FnOnce(&mut State) -> R) -> R {
+    STATE.with(|o| o.with(window, |st| f(st)))
 }
 
 /// Text-input lenses return a pointer into the heap-allocated state. The edit control only calls
 /// them synchronously while handling input, never while `with_state` holds a borrow, so the
 /// returned reference is valid for the duration of the call.
 #[allow(unsafe_code)]
-fn gutter_lens(_: &mut App) -> &mut TextEdit {
-    let p: *mut TextEdit = STATE.with(|cell| {
-        let mut st = cell.borrow_mut();
-        &mut st.gutter as *mut TextEdit
-    });
+fn gutter_lens(s: &mut App) -> &mut TextEdit {
+    let p: *mut TextEdit = with_state(s.id, |st| &mut st.gutter as *mut TextEdit);
     unsafe { &mut *p }
 }
 
 #[allow(unsafe_code)]
-fn margin_lens(_: &mut App) -> &mut TextEdit {
-    let p: *mut TextEdit = STATE.with(|cell| {
-        let mut st = cell.borrow_mut();
-        &mut st.margin as *mut TextEdit
-    });
+fn margin_lens(s: &mut App) -> &mut TextEdit {
+    let p: *mut TextEdit = with_state(s.id, |st| &mut st.margin as *mut TextEdit);
     unsafe { &mut *p }
 }
 
 #[allow(unsafe_code)]
-fn range_lens(_: &mut App) -> &mut TextEdit {
-    let p: *mut TextEdit = STATE.with(|cell| {
-        let mut st = cell.borrow_mut();
-        &mut st.range as *mut TextEdit
-    });
+fn range_lens(s: &mut App) -> &mut TextEdit {
+    let p: *mut TextEdit = with_state(s.id, |st| &mut st.range as *mut TextEdit);
     unsafe { &mut *p }
 }
 
@@ -286,7 +274,7 @@ pub fn open(s: &mut App, mode: Mode, tx: &mut Tx) {
     }
     // Two pages selected or more: the dialog starts on them (`page_commands::for_dialog`).
     let selected = super::page_commands::for_dialog(s).is_some();
-    with_state(|st| {
+    with_state(s.id, |st| {
         st.open = true;
         st.mode = mode;
         if !st.orient_user_set {
@@ -313,14 +301,14 @@ pub fn open(s: &mut App, mode: Mode, tx: &mut Tx) {
         st.jobs = Some(jobs);
         st.rx = Some(rx);
     });
-    HINT.with(|h| *h.borrow_mut() = None);
+    HINT.with(|h| h.with(s.id, |h| *h = None));
     s.popup = None;
     refresh(s);
 }
 
 pub fn close(s: &mut App) {
     let _ = s;
-    with_state(|st| {
+    with_state(s.id, |st| {
         st.open = false;
         st.order_open = false;
         // The worker ends with its channel.
@@ -360,7 +348,7 @@ fn render(job: Job) -> Rendered {
 fn refresh(s: &mut App) {
     let Some((doc, base)) = super::editor(s).map(|ed| (ed.doc.clone(), ed.base.clone())) else { return };
     let ui_scale = s.scale.max(1.0);
-    with_state(|st| {
+    with_state(s.id, |st| {
         if !st.open {
             return;
         }
@@ -402,15 +390,15 @@ fn refresh(s: &mut App) {
 }
 
 /// Whether the dialog is open.
-pub fn is_open() -> bool {
-    STATE.with(|cell| cell.borrow().open)
+pub fn is_open(s: &App) -> bool {
+    with_state(s.id, |st| st.open)
 }
 
 /// The preview worker's results and the done hint's countdown. True when the view changed.
 pub fn poll(s: &mut App) -> bool {
     let scale = s.scale.max(1.0);
     let mut changed = false;
-    with_state(|st| {
+    with_state(s.id, |st| {
         let Some(rx) = &st.rx else { return };
         while let Ok((job, r)) = rx.try_recv() {
             if job != st.job {
@@ -432,29 +420,28 @@ pub fn poll(s: &mut App) -> bool {
             }
         }
     });
-    let started = with_state(|st| st.done.as_ref().map(|(_, at)| *at));
+    let started = with_state(s.id, |st| st.done.as_ref().map(|(_, at)| *at));
     if let Some(started) = started {
         let now = Instant::now();
-        let expired = HINT.with(|h| {
-            let mut h = h.borrow_mut();
+        let expired = HINT.with(|h| h.with(s.id, |h| {
             if h.as_ref().is_none_or(|(at, _)| *at != started) {
                 *h = Some((started, Countdown::new(SHOWN, started)));
             }
             h.as_ref().and_then(|(_, c)| c.until).is_some_and(|until| now >= until)
-        });
+        }));
         if expired {
-            with_state(|st| st.done = None);
-            HINT.with(|h| *h.borrow_mut() = None);
+            with_state(s.id, |st| st.done = None);
+            HINT.with(|h| h.with(s.id, |h| *h = None));
             changed = true;
         }
     } else {
-        HINT.with(|h| *h.borrow_mut() = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
     }
     changed
 }
 
 fn step_sheet(s: &mut App, delta: isize) {
-    let moved = with_state(|st| {
+    let moved = with_state(s.id, |st| {
         if st.total_sheets == 0 {
             return false;
         }
@@ -475,11 +462,11 @@ fn step_sheet(s: &mut App, delta: isize) {
 /// The page(s) requested, checking the numeric fields first, then applying one undoable edit,
 /// closing the dialog and setting the neutral done hint.
 fn apply(s: &mut App) {
-    let plan = with_state(|st| plan_for(s, st));
+    let plan = with_state(s.id, |st| plan_for(s, st));
     let plan = match plan {
         Ok(p) => p,
         Err(_) => {
-            with_state(|st| st.pressed = true);
+            with_state(s.id, |st| st.pressed = true);
             return;
         }
     };
@@ -491,25 +478,25 @@ fn apply(s: &mut App) {
             Mode::Booklet => t::impose_done_booklet(sheets as u64),
         };
         let now = Instant::now();
-        with_state(|st| {
+        with_state(s.id, |st| {
             st.done = Some((msg, now));
             st.failed = None;
             st.pressed = false;
         });
-        HINT.with(|h| *h.borrow_mut() = Some((now, Countdown::new(SHOWN, now))));
+        HINT.with(|h| h.with(s.id, |h| *h = Some((now, Countdown::new(SHOWN, now)))));
     } else {
         let msg = t::impose_failed().to_string();
         close(s);
-        with_state(|st| {
+        with_state(s.id, |st| {
             st.done = None;
             st.failed = Some(msg);
         });
-        HINT.with(|h| *h.borrow_mut() = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
     }
 }
 
-fn dismiss_failed(_s: &mut App) {
-    with_state(|st| st.failed = None);
+fn dismiss_failed(s: &mut App) {
+    with_state(s.id, |st| st.failed = None);
 }
 
 // ---- The dialog ----
@@ -549,7 +536,7 @@ fn controls(s: &App, k: &Kit, st: &State, plan: &Result<Plan, String>, layer: &m
                     .label(t::impose_mode())
                     .width(Some(296.0))
                     .on_pick(|s: &mut App, i, _tx: &mut Tx| {
-                        with_state(|st| {
+                        with_state(s.id, |st| {
                             let next = if i == 1 { Mode::Booklet } else { Mode::NUp };
                             if st.mode != next {
                                 st.mode = next;
@@ -576,7 +563,7 @@ fn controls(s: &App, k: &Kit, st: &State, plan: &Result<Plan, String>, layer: &m
                             .label(t::impose_per_sheet())
                             .width(Some(296.0))
                             .on_pick(|s: &mut App, i, _tx: &mut Tx| {
-                                with_state(|st| {
+                                with_state(s.id, |st| {
                                     st.per_sheet_idx = i.min(PER_SHEET.len() - 1);
                                     st.preview_sheet = 0;
                                 });
@@ -597,7 +584,7 @@ fn controls(s: &App, k: &Kit, st: &State, plan: &Result<Plan, String>, layer: &m
                             .label(t::impose_binding())
                             .width(Some(296.0))
                             .on_pick(|s: &mut App, i, _tx: &mut Tx| {
-                                with_state(|st| {
+                                with_state(s.id, |st| {
                                     st.binding_rtl = i == 1;
                                     st.preview_sheet = 0;
                                 });
@@ -619,7 +606,7 @@ fn controls(s: &App, k: &Kit, st: &State, plan: &Result<Plan, String>, layer: &m
                     .label(t::impose_sheet())
                     .width(Some(296.0))
                     .on_pick(|s: &mut App, i, _tx: &mut Tx| {
-                        with_state(|st| {
+                        with_state(s.id, |st| {
                             st.sheet_idx = i.min(PAPERS.len() - 1);
                             st.preview_sheet = 0;
                         });
@@ -639,7 +626,7 @@ fn controls(s: &App, k: &Kit, st: &State, plan: &Result<Plan, String>, layer: &m
                         .label(t::impose_orientation())
                         .width(Some(296.0))
                         .on_pick(|s: &mut App, i, _tx: &mut Tx| {
-                            with_state(|st| {
+                            with_state(s.id, |st| {
                                 st.landscape = i == 1;
                                 st.orient_user_set = true;
                                 st.preview_sheet = 0;
@@ -669,10 +656,10 @@ fn controls(s: &App, k: &Kit, st: &State, plan: &Result<Plan, String>, layer: &m
             .label(t::impose_order())
             .current(labels.get(st.order_idx).map(String::as_str))
             .open(st.order_open)
-            .on_toggle(|_s: &mut App| with_state(|st| st.order_open = !st.order_open))
-            .on_close(|_s: &mut App| with_state(|st| st.order_open = false))
+            .on_toggle(|s: &mut App| with_state(s.id, |st| st.order_open = !st.order_open))
+            .on_close(|s: &mut App| with_state(s.id, |st| st.order_open = false))
             .on_choose(|s: &mut App, v, _tx: &mut Tx| {
-                with_state(|st| {
+                with_state(s.id, |st| {
                     let labels = order_labels();
                     if let Some(i) = labels.iter().position(|l| l.as_str() == v) {
                         st.order_idx = i;
@@ -717,7 +704,7 @@ fn controls(s: &App, k: &Kit, st: &State, plan: &Result<Plan, String>, layer: &m
                                 .label(t::page_size_unit())
                                 .width(Some(128.0))
                                 .on_pick(|s: &mut App, i, _tx: &mut Tx| {
-                                    with_state(|st| st.unit = i.min(UNITS.len() - 1));
+                                    with_state(s.id, |st| st.unit = i.min(UNITS.len() - 1));
                                     refresh(s);
                                 })
                                 .build(k)
@@ -736,7 +723,7 @@ fn controls(s: &App, k: &Kit, st: &State, plan: &Result<Plan, String>, layer: &m
             Checkbox::new(st.auto_rotate)
                 .label(t::impose_auto_rotate())
                 .on_toggle(|s: &mut App| {
-                    with_state(|st| st.auto_rotate = !st.auto_rotate);
+                    with_state(s.id, |st| st.auto_rotate = !st.auto_rotate);
                     refresh(s);
                 })
                 .build(k)
@@ -756,7 +743,7 @@ fn controls(s: &App, k: &Kit, st: &State, plan: &Result<Plan, String>, layer: &m
                     .width(Some(296.0))
                     .on_pick(move |s: &mut App, i, tx: &mut Tx| {
                         let scope = values.get(i).copied().unwrap_or(0);
-                        with_state(|st| {
+                        with_state(s.id, |st| {
                             st.scope = scope;
                             st.preview_sheet = 0;
                         });
@@ -869,7 +856,7 @@ fn preview_panel(s: &App, k: &Kit, st: &State) -> El {
 
 /// The Arrange on sheets dialog, while open.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
-    with_state(|st| {
+    with_state(s.id, |st| {
         if !st.open {
             return;
         }
@@ -931,18 +918,17 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
 }
 
 /// The neutral hint pill after imposing, with its time left along the foot; hover pauses it.
-pub fn pill(_s: &App, k: &Kit) -> Option<El> {
-    let (words, started) = with_state(|st| st.done.as_ref().map(|(w, at)| (w.clone(), *at)))?;
+pub fn pill(s: &App, k: &Kit) -> Option<El> {
+    let (words, started) = with_state(s.id, |st| st.done.as_ref().map(|(w, at)| (w.clone(), *at)))?;
     let c = &k.c;
     let font = k.ty.small_medium.features(chrome::TNUM);
     let width = rune::text::measure(&words, &[], font, None).0.ceil() + 20.0;
-    let line = HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let line = HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(SHOWN, started)));
         }
         h.as_ref().expect("hint timer just set").1.line("impose-pill-time", width, 12.0, k)
-    });
+    }));
     let p = row()
         .key("impose-pill")
         .role("status")
@@ -964,23 +950,22 @@ pub fn pill(_s: &App, k: &Kit) -> Option<El> {
                 .min_w(0.0),
         )
         .child(line)
-        .on_hover_change(move |_s: &mut App, over: bool, tx: &mut Tx| {
-            HINT.with(|h| {
-                let mut h = h.borrow_mut();
+        .on_hover_change(move |s: &mut App, over: bool, tx: &mut Tx| {
+            HINT.with(|h| h.with(s.id, |h| {
                 if h.as_ref().is_none_or(|(at, _)| *at != started) {
                     *h = Some((started, Countdown::new(SHOWN, started)));
                 }
                 if let Some((_, timer)) = h.as_mut() {
                     timer.hover(over, tx);
                 }
-            });
+            }));
         });
     Some(chrome::lifted(p, k).key("impose-pill-row").pin(Some(chrome::INSET), None, Some(chrome::INSET), Some(20.0)))
 }
 
 /// The last failure: an error pill with Close.
-pub fn error_pill(_s: &App, k: &Kit) -> Option<El> {
-    let title = with_state(|st| st.failed.clone())?;
+pub fn error_pill(s: &App, k: &Kit) -> Option<El> {
+    let title = with_state(s.id, |st| st.failed.clone())?;
     Some(chrome::error_pill(
         chrome::Failed {
             key: "impose-error-pill",

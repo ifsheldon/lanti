@@ -28,13 +28,17 @@ pub struct Updates {
     asked: bool,
     /// The version whose toast was closed, kept with the machine's state: no dot or toast for it.
     dismissed: Option<Option<String>>,
-    /// Restart to update is quitting the app (`main.rs`'s quit installs and opens the update).
-    pub restarting: bool,
     /// The menu item's words in the menu bar, to put new ones there when they change.
     title: &'static str,
 }
 
 impl Updates {
+    /// Another window's toast was closed: which version, read again.
+    pub fn forget(&mut self) {
+        self.dismissed = None;
+        self.dismissed();
+    }
+
     fn dismissed(&mut self) -> Option<&str> {
         self.dismissed.get_or_insert_with(|| crate::config::state().get(DISMISSED)).as_deref()
     }
@@ -65,12 +69,10 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     s.updates.dismissed();
     match super::take_restart() {
         Some(Ok(())) => {
-            s.updates.restarting = true;
-            // Unsaved changes first: the system's quits ask through `on_quit_request`, the app's own
-            // don't. Saved or discarded, the question quits (`edit::settle`); cancelled, it stays.
-            if matches!(crate::edit::on_quit_request(s, tx), rune::QuitResponse::Quit) {
-                tx.quit();
-            }
+            s.shared.restarting.set(true);
+            // Unsaved changes first: a requested quit asks every window (`edit::on_quit_request`), a
+            // plain one none. Saved or discarded, the question quits (`edit::settle`); cancelled, it stays.
+            tx.request_quit();
         }
         Some(Err(why)) => tracing::warn!("can't restart into the update: {why}"),
         None => {}
@@ -91,13 +93,13 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
 }
 
 fn restarting(s: &App) -> bool {
-    s.updates.restarting || super::restarting()
+    s.shared.restarting.get() || super::restarting()
 }
 
 /// The quit Restart to update began was cancelled (unsaved changes kept the window): the update
 /// stays staged.
 pub fn quit_cancelled(s: &mut App) {
-    s.updates.restarting = false;
+    s.shared.restarting.set(false);
 }
 
 /// The menu bar's item. It's built before the updater has looked at this install (that waits for
@@ -216,6 +218,10 @@ fn mark(k: &Kit, icon: &'static rune::Icon) -> El {
 /// after Check for updates, how that check goes.
 pub fn toast(s: &App, k: &Kit, window_w: Option<f32>) -> Option<El> {
     let status = super::peek()?;
+    // One toast, in the window in use.
+    if !s.updates.asked && s.shared.windows.last_used().is_some_and(|w| w != s.id) {
+        return None;
+    }
     let close = |s: &mut App| {
         s.updates.asked = false;
         if let Some(v) = super::peek().as_ref().and_then(offered) {
@@ -223,6 +229,7 @@ pub fn toast(s: &App, k: &Kit, window_w: Option<f32>) -> Option<El> {
             if let Err(e) = crate::config::state().set(DISMISSED, v) {
                 tracing::warn!("can't keep the dismissed update: {e:?}");
             }
+            crate::together::OFFERS.tell();
         }
     };
     let dismissed = s.updates.dismissed.as_ref().and_then(|d| d.as_deref());

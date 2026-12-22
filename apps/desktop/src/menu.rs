@@ -8,6 +8,7 @@
 //! and Window items; the pop-up carries its own Edit basics and Quit.
 
 use crate::app::App;
+use crate::windows::{News, Own};
 use crate::commands::{self, Command};
 use crate::keymap::Layer;
 use crate::own_menu::{Item, Row, Rows};
@@ -17,7 +18,6 @@ use rune_kit::glyphs;
 use rune_theme_opencode::icons as ic;
 use std::hash::{Hash, Hasher};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// What a menu is called in the current language. The ids stay English: the macOS menu bar
 /// takes these names through Rune's labels (`Label::Menu`), the ≡ menu from here.
@@ -53,17 +53,19 @@ fn on_top(id: &str) -> bool {
 }
 
 /// The menu bar wants building again (`sync`): a shortcut, a language or an item's words changed.
-static STALE: AtomicBool = AtomicBool::new(false);
-/// What the menu bar was last built from (`shown`); 0 before it was.
-static SHOWN: AtomicU64 = AtomicU64::new(0);
+static STALE: News = News::new();
+
+thread_local! {
+    /// What each window's menu bar was last built from (`shown`); 0 before it was. macOS shows the
+    /// one of the window in front.
+    static SHOWN: Own<u64> = const { Own::new() };
+}
 
 /// macOS: the menu bar again, with the shortcuts and words as they are now, at the next poll
 /// (`sync`). The ≡ menu reads them as it opens.
 pub fn refresh() {
-    STALE.store(true, Ordering::Relaxed);
-    if let Some(h) = crate::WINDOW_HANDLE.get() {
-        h.wake();
-    }
+    STALE.tell();
+    crate::windows::wake();
 }
 
 /// What the menu bar shows that changes with the window: enabled items, checked items and the
@@ -94,11 +96,11 @@ pub fn sync(s: &App) {
         return;
     }
     let now = shown(s);
-    if SHOWN.swap(now, Ordering::Relaxed) == now && !STALE.swap(false, Ordering::Relaxed) {
+    let stale = STALE.take();
+    if SHOWN.with(|o| o.with(s.id, |was| std::mem::replace(was, now))) == now && !stale {
         return;
     }
-    STALE.store(false, Ordering::Relaxed);
-    if let Some(h) = crate::WINDOW_HANDLE.get()
+    if let Some(h) = crate::windows::handle(s.id)
         && let Err(e) = h.set_menu(items(Some(s)))
     {
         tracing::warn!("can't update the menu bar: {e}");
@@ -204,7 +206,7 @@ pub fn popup(s: &App) -> Vec<Row> {
     let item_of = |i: usize, c: &Command| {
         // Undo names an agent's edit while one is next (agents.rs). macOS's Edit ▸ Undo is
         // AppKit's own item, which the table can't retitle: there the strip's Undo its changes does.
-        let title = (c.id() == "undo").then(crate::agents::undo_title_now).flatten().unwrap_or_else(|| c.title_for(s).to_string());
+        let title = (c.id() == "undo").then(|| crate::agents::undo_title_now(s)).flatten().unwrap_or_else(|| c.title_for(s).to_string());
         let item = Item::new(i.to_string(), title).shortcut_of(c.id());
         if c.id() == "dark-pages" {
             return item.checked(s.dark_pages());

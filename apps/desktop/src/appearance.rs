@@ -8,7 +8,6 @@ use crate::app::App;
 use reader_i18n::t;
 use rune::{ColorScheme, El, Tx};
 use rune_kit::{Kit, SegmentedControl};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The setting's key in settings.toml.
@@ -20,8 +19,6 @@ const ALL: [(ColorScheme, Option<&str>); 3] = [(ColorScheme::System, None), (Col
 /// The place in `ALL` of the one chosen; read from the file the first time it's asked for.
 static CHOSEN: AtomicUsize = AtomicUsize::new(UNREAD);
 const UNREAD: usize = usize::MAX;
-
-static HANDLE: OnceLock<rune::AppHandle<App>> = OnceLock::new();
 
 fn chosen() -> usize {
     match CHOSEN.load(Ordering::Relaxed) {
@@ -47,9 +44,8 @@ pub fn dark(system_dark: bool) -> bool {
     }
 }
 
-/// Before the window opens, so its first frame has the title bar to match.
-pub fn start(handle: rune::AppHandle<App>) {
-    let _ = HANDLE.set(handle);
+/// Before a window opens, so its first frame has the title bar to match.
+pub fn start() {
     tell();
 }
 
@@ -60,7 +56,7 @@ pub fn reread() {
 }
 
 fn tell() {
-    if let Some(h) = HANDLE.get() {
+    if let Some(h) = crate::windows::any_handle() {
         h.set_color_scheme(ALL[chosen()].0);
     }
 }

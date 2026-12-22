@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use rune::time::Instant;
 use std::time::Duration;
 
@@ -83,10 +83,10 @@ struct Project {
 static STATE: std::sync::LazyLock<Mutex<State>> = std::sync::LazyLock::new(|| Mutex::new(State { status: Status::Unknown, projects: HashMap::new(), events: None, installed: None, job: Job::Idle }));
 /// Bumped by start and stop: a thread from an older start stops at its next turn.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
-static NEWS: AtomicBool = AtomicBool::new(false);
+static NEWS: crate::windows::News = crate::windows::News::new();
 /// Sessions whose turn ended since the last poll, newest last, and how: done
 /// (`session.execution.succeeded`), failed, or neither (interrupted).
-static ENDED: Mutex<Vec<(String, Option<super::Ended>)>> = Mutex::new(Vec::new());
+static ENDED: crate::windows::Post<(String, Option<super::Ended>)> = crate::windows::Post::new();
 
 fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
@@ -97,19 +97,19 @@ fn set_status(s: Status) {
     if st.status != s {
         tracing::info!("opencode: {:?}", s);
         st.status = s;
-        NEWS.store(true, Ordering::Relaxed);
+        NEWS.tell();
         crate::ocr::wake();
     }
 }
 
 /// The sessions whose turn ended since the last call, and how (none: interrupted).
 pub fn ended() -> Vec<(String, Option<super::Ended>)> {
-    std::mem::take(&mut *ENDED.lock().unwrap_or_else(|e| e.into_inner()))
+    ENDED.take()
 }
 
 /// Whether what Settings shows changed since the last poll.
 pub fn news() -> bool {
-    NEWS.swap(false, Ordering::Relaxed)
+    NEWS.take()
 }
 
 pub fn status() -> Status {
@@ -126,7 +126,7 @@ pub fn job() -> Job {
 }
 
 fn changed() {
-    NEWS.store(true, Ordering::Relaxed);
+    NEWS.tell();
     crate::ocr::wake();
 }
 
@@ -387,13 +387,7 @@ fn follow(generation: u64) -> Result<(), (Status, String)> {
         if let Some(how) = how
             && let Some(id) = e["data"]["sessionID"].as_str()
         {
-            let mut f = ENDED.lock().unwrap_or_else(|e| e.into_inner());
-            // Every project's sessions come here; only the latest few can matter to a poll.
-            if f.len() >= 16 {
-                f.remove(0);
-            }
-            f.push((id.to_string(), how));
-            drop(f);
+            ENDED.send((id.to_string(), how));
             crate::ocr::wake();
         }
         true

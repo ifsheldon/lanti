@@ -4,6 +4,7 @@
 //! checked ones as one undoable edit.
 
 use crate::app::App;
+use crate::windows::Own;
 use crate::chrome::{self, Countdown};
 use reader_i18n::t;
 use reader_core::{CancelToken, Document, RenderRequest};
@@ -12,7 +13,6 @@ use reader_ops::edit::{EditDoc, Op};
 use rune::time::Instant;
 use rune::{El, Pixels, ScrollSpec, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Dialog, Kit, Progress};
-use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
@@ -27,7 +27,7 @@ const LIST_W: f32 = 312.0;
 thread_local! {
     /// The running countdown of the done hint. Kept outside `State` so its `Tween` survives
     /// frames and hover can pause it.
-    static HINT: RefCell<Option<(Instant, Countdown)>> = const { RefCell::new(None) };
+    static HINT: Own<Option<(Instant, Countdown)>> = const { Own::new() };
 }
 
 #[derive(Default)]
@@ -227,20 +227,19 @@ pub fn poll(s: &mut App) -> bool {
     // Done hint expiry.
     if let Some(started) = s.edit.wm.done.as_ref().map(|(_, at)| *at) {
         let now = Instant::now();
-        let expired = HINT.with(|h| {
-            let mut h = h.borrow_mut();
+        let expired = HINT.with(|h| h.with(s.id, |h| {
             if h.as_ref().is_none_or(|(at, _)| *at != started) {
                 *h = Some((started, Countdown::new(DONE_LIFE, started)));
             }
             h.as_ref().and_then(|(_, c)| c.until).is_some_and(|until| now >= until)
-        });
+        }));
         if expired {
             s.edit.wm.done = None;
-            HINT.with(|h| *h.borrow_mut() = None);
+            HINT.with(|h| h.with(s.id, |h| *h = None));
             changed = true;
         }
     } else {
-        HINT.with(|h| *h.borrow_mut() = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
     }
 
     changed
@@ -316,7 +315,7 @@ pub fn apply(s: &mut App) {
 
 fn undo_removal(s: &mut App) {
     s.edit.wm.done = None;
-    HINT.with(|h| *h.borrow_mut() = None);
+    HINT.with(|h| h.with(s.id, |h| *h = None));
     super::undo(s);
 }
 
@@ -331,13 +330,12 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
     let words = words.clone();
     let started = *started;
     let c = &k.c;
-    let line = HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let line = HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(DONE_LIFE, started)));
         }
         h.as_ref().expect("hint timer just set").1.line("wm-done-time", 320.0, 14.0, k)
-    });
+    }));
     let undo = Button::new(t::undo())
         .variant(ButtonVariant::Ghost)
         .control_size(ControlSize::Small)
@@ -368,16 +366,15 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
         )
         .child(undo)
         .child(line)
-        .on_hover_change(move |_s: &mut App, over: bool, tx: &mut Tx| {
-            HINT.with(|h| {
-                let mut h = h.borrow_mut();
+        .on_hover_change(move |s: &mut App, over: bool, tx: &mut Tx| {
+            HINT.with(|h| h.with(s.id, |h| {
                 if h.as_ref().is_none_or(|(at, _)| *at != started) {
                     *h = Some((started, Countdown::new(DONE_LIFE, started)));
                 }
                 if let Some((_, timer)) = h.as_mut() {
                     timer.hover(over, tx);
                 }
-            });
+            }));
         });
     Some(row().w_full().px(16.0).justify_center().child(k.elevate(p, &k.elevation.floating)))
 }

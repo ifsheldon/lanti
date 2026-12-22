@@ -8,7 +8,6 @@
 //! doesn't come back.
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
 use rune::time::Instant;
 use std::time::Duration;
 
@@ -62,17 +61,17 @@ pub fn state() -> (Option<Status>, bool, Option<Note>) {
 }
 
 /// A worker changed what's shown (`poll` asks, so the view is built again).
-static NEWS: AtomicBool = AtomicBool::new(false);
+static NEWS: crate::windows::News = crate::windows::News::new();
 
 /// Whether a worker changed what's shown since the last poll.
 pub fn news() -> bool {
-    NEWS.swap(false, Ordering::Relaxed)
+    NEWS.take()
 }
 
 fn spawn(f: impl FnOnce() + Send + 'static) {
     let spawned = std::thread::Builder::new().name("default-app".into()).spawn(move || {
         f();
-        NEWS.store(true, Ordering::Relaxed);
+        NEWS.tell();
         crate::ocr::wake();
     });
     if let Err(e) = spawned {
@@ -157,6 +156,7 @@ fn now_ms() -> i64 {
 }
 
 fn save(h: &History) {
+    crate::together::OFFERS.tell();
     if let Err(e) = crate::config::state().set(PREF, h) {
         tracing::warn!("couldn't keep the default PDF reader offer's state: {e:?}");
     }
@@ -227,6 +227,11 @@ pub fn acted(s: &mut App) {
 }
 
 impl Offer {
+    /// Another window kept a change: read again when next asked.
+    pub fn forget(&mut self) {
+        self.history = None;
+    }
+
     #[cfg(feature = "agents")]
     pub fn showing(&self) -> bool {
         self.showing

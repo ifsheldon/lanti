@@ -28,8 +28,13 @@ const PLEX: [&[u8]; 2] = [rune_theme_opencode::FONTS[1], rune_theme_opencode::FO
 const FAMILIES: [(&str, &str); 4] =
     [("Inter", MONO), ("Inter, PingFang SC", MONO), ("Inter, PingFang TC", MONO), ("Inter, Hiragino Sans", MONO)];
 
-/// The families the window has now, by their place in `FAMILIES`.
+/// The families the window last built starts with, by their place in `FAMILIES`.
 static IN_USE: AtomicUsize = AtomicUsize::new(0);
+
+thread_local! {
+    /// The language each window last looked at, and its families now.
+    static SEEN: crate::windows::Own<Option<(usize, usize)>> = const { crate::windows::Own::new() };
+}
 
 /// The families the interface's language takes, by their place in `FAMILIES`. PingFang is named
 /// only once it is registered: Rune would look an unregistered one up itself, and read the whole
@@ -60,14 +65,15 @@ pub fn families() -> (&'static str, &'static str) {
 }
 
 /// The interface's language changed since: its families from the next frame.
-pub fn follow_language(tx: &mut Tx) {
-    static SEEN: AtomicUsize = AtomicUsize::new(usize::MAX);
+pub fn follow_language(window: crate::windows::Id, tx: &mut Tx) {
     let language = Language::all().position(|l| l == Language::current()).unwrap_or(0);
-    if SEEN.swap(language, Ordering::Relaxed) == language {
+    let seen = SEEN.with(|o| o.with(window, |s| *s));
+    if seen.is_some_and(|(l, _)| l == language) {
         return;
     }
     let i = wanted();
-    if IN_USE.swap(i, Ordering::Relaxed) != i {
+    SEEN.with(|o| o.with(window, |s| *s = Some((language, i))));
+    if seen.map_or_else(|| IN_USE.load(Ordering::Relaxed), |(_, f)| f) != i {
         tx.set_font_families(FAMILIES[i].0, FAMILIES[i].1);
     }
 }

@@ -28,6 +28,13 @@ pub struct Offers {
     pub opencode: bool,
 }
 
+impl Offers {
+    /// Another window kept a change: read again when next asked.
+    pub fn forget(&mut self) {
+        self.history = None;
+    }
+}
+
 fn now_ms() -> i64 {
     rune::time::system_now().duration_since(rune::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }
@@ -37,6 +44,7 @@ fn history(o: &mut Offers) -> &mut History {
 }
 
 fn save(h: &History) {
+    crate::together::OFFERS.tell();
     if let Err(e) = crate::config::state().set(PREF, h) {
         tracing::warn!("couldn't keep the offers' state: {e:?}");
     }

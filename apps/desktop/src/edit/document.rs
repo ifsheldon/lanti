@@ -2113,10 +2113,10 @@ fn save_attachment(s: &mut App, idx: usize, name: String, tx: &mut Tx) {
     let options = FileDialogOptions { title: t::attach_save().into(), file_name: Some(name.clone()), ..Default::default() };
     let hint_name = name.clone();
     let err_name = name;
-    crate::files::ask_save(tx, options, move |_s: &mut App, target, _tx| {
+    crate::files::ask_save(tx, options, move |s: &mut App, target, _tx| {
         let hint_name = hint_name.clone();
         let err_name = err_name.clone();
-        crate::files::write_target(&target, bytes, move |s: &mut App, result| match result {
+        crate::files::write_target(s.id, &target, bytes, move |s: &mut App, result| match result {
             Ok(()) => {
                 s.edit.dc.attach_error = None;
                 s.edit.dc.hint = Some(Hint { text: t::attach_saved_hint(&hint_name), at: Instant::now() });

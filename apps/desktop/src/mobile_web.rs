@@ -227,7 +227,6 @@ fn init() -> Browser {
 }
 fn setup(_: &mut Browser, w: rune::Waker) {
     boot::set_waker(w.clone());
-    ocr::set_waker(w.clone());
     pwa::listen(move || w());
     let changed = Closure::<dyn Fn()>::new(boot::wake);
     watch(changed.as_ref());

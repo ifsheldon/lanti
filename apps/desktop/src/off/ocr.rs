@@ -4,7 +4,6 @@
 
 use crate::app::App;
 use reader_core::{CancelToken, Document};
-use std::sync::Mutex;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -44,17 +43,9 @@ impl Recognizer {
     pub fn recognize(&self, _doc: &Document, _page: usize, _cancel: &CancelToken) {}
 }
 
-static WAKER: Mutex<Option<rune::Waker>> = Mutex::new(None);
-
-pub fn set_waker(w: rune::Waker) {
-    *WAKER.lock().unwrap() = Some(w);
-}
-
 /// Ask for a frame (news to show).
 pub fn wake() {
-    if let Some(w) = WAKER.lock().unwrap().as_ref() {
-        w();
-    }
+    crate::windows::wake();
 }
 
 /// The recogniser's models changed: there are none here to retry with.

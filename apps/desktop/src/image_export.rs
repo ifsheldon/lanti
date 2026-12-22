@@ -702,7 +702,7 @@ fn handle_outcome(s: &mut App, run: Running, outcome: Outcome) {
                 run.writing = true;
                 run.count = count;
                 s.image_export.running = Some(run);
-                crate::files::write_target(&target, bytes, move |s, result| write_finished(s, id, result));
+                crate::files::write_target(s.id, &target, bytes, move |s, result| write_finished(s, id, result));
             } else {
                 fail_job(s, run, t::img_export_failed().to_string());
             }

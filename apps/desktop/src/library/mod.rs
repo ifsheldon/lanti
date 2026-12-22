@@ -335,6 +335,7 @@ pub fn on_quit(s: &mut App) {
 /// The window closed: the places of its library attachments kept.
 pub fn on_close(s: &mut App) {
     remember::quit(s);
+    annotations::window_closed(s.id);
 }
 
 /// A tab is opening a file (`App::open_path`): a library attachment's place, as remembered.

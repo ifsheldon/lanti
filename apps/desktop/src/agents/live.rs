@@ -13,6 +13,7 @@
 use super::grid::Figure;
 use super::{Host, Session};
 use crate::app::App;
+use crate::windows::Id;
 use base64::Engine;
 use reader_core::{CancelToken, Document, PageTheme, RenderRequest, SearchOptions};
 use reader_mcp::{Backend, Call, Info, Progress, Reply as McpReply, Tool};
@@ -327,7 +328,7 @@ pub(crate) fn ask_password_for(session: &Session, progress: Option<&Progress>, f
     use std::sync::mpsc::RecvTimeoutError;
     let id = ASKED.fetch_add(1, Ordering::Relaxed) + 1;
     let (tx, rx) = sync_channel(1);
-    super::submit(Request { session: session.clone(), action: Action::AskPassword { id, path: file.to_path_buf() }, reply: tx });
+    super::submit(Request { session: session.clone(), action: Action::AskPassword { id, path: file.to_path_buf() }, reply: tx, round: Round::default() });
     let start = Instant::now();
     loop {
         if let Some(p) = progress {
@@ -343,7 +344,7 @@ pub(crate) fn ask_password_for(session: &Session, progress: Option<&Progress>, f
         }
     }
     let (tx, _) = sync_channel(1);
-    super::submit(Request { session: session.clone(), action: Action::ForgetPassword { id }, reply: tx });
+    super::submit(Request { session: session.clone(), action: Action::ForgetPassword { id }, reply: tx, round: Round::default() });
     Err(pdf::Asked::TimedOut)
 }
 
@@ -454,6 +455,17 @@ pub(crate) struct Request {
     pub session: Session,
     pub action: Action,
     pub reply: Reply,
+    pub round: Round,
+}
+
+/// A request's way round the windows.
+#[derive(Default)]
+pub(crate) struct Round {
+    seen: Vec<Id>,
+    /// The window it's for: the one that has its document.
+    holder: Option<Id>,
+    /// Their documents, for `Action::Status`.
+    documents: Vec<Value>,
 }
 
 pub(crate) type Reply = SyncSender<Result<Answer, String>>;
@@ -508,7 +520,7 @@ pub(crate) struct Editable {
 /// Hand an action to the UI thread and wait for it.
 fn ask(session: &Session, action: Action) -> Result<Answer, String> {
     let (tx, rx) = sync_channel(1);
-    super::submit(Request { session: session.clone(), action, reply: tx });
+    super::submit(Request { session: session.clone(), action, reply: tx, round: Round::default() });
     rx.recv().map_err(|_| "the app closed".to_string())?
 }
 
@@ -642,9 +654,69 @@ fn claim(s: &mut App, tab: u64, session: &Session) -> Result<(), String> {
     Ok(())
 }
 
+/// The documents open in this window, as status lists them.
+fn documents(s: &App) -> Vec<Value> {
+    // A Start tab holds no document.
+    (0..s.tabs.len()).filter(|&i| !s.tabs[i].start).map(|i| info(s, i)).collect()
+}
+
+/// Whether what `action` is about is in this window.
+fn here(s: &App, action: &Action) -> bool {
+    let shows = |doc: u64| s.tabs.iter().any(|t| t.id == doc);
+    match action {
+        Action::Status => false,
+        Action::Open { path, .. } | Action::AskPassword { path, .. } => s.tabs.iter().any(|t| t.path == *path),
+        Action::Snapshot { doc }
+        | Action::Show { doc, .. }
+        | Action::Editable { doc, .. }
+        | Action::Apply { doc, .. }
+        | Action::Undo { doc }
+        | Action::ScanOpen { doc: Some(doc), .. }
+        | Action::Save { doc, .. } => shows(*doc),
+        Action::ForgetPassword { id } => s.agents.password.as_ref().is_some_and(|p| p.id == *id),
+        // One scanner, in one window at a time.
+        Action::ScanOpen { doc: None, .. } | Action::ScanStart(_) | Action::ScanState | Action::ScanDone => s.scan.open || s.agents.scanning.is_some(),
+    }
+}
+
+/// Whether this window is the one to run `r`. Only a window knows its documents, so with several
+/// a request waits until each has seen it (`news`: this one now has), then goes to the one it's
+/// about, or the last used.
+pub(crate) fn mine(s: &App, r: &mut Request, news: &mut bool) -> bool {
+    let windows = &s.shared.windows;
+    if windows.count() < 2 {
+        return true;
+    }
+    let round = &mut r.round;
+    if !round.seen.contains(&s.id) {
+        *news = true;
+        round.seen.push(s.id);
+        // Stopped in one window, a session is stopped in all: that one refuses it.
+        if s.agents.stopped.contains(&r.session) {
+            round.holder = Some(s.id);
+            round.seen = windows.all();
+        } else if here(s, &r.action) {
+            round.holder = round.holder.or(Some(s.id));
+        }
+        if matches!(r.action, Action::Status) {
+            let front = windows.last_used() == Some(s.id);
+            round.documents.extend(documents(s).into_iter().map(|mut d| {
+                if !front {
+                    d["active"] = json!(false);
+                }
+                d
+            }));
+        }
+    }
+    if windows.all().iter().any(|w| !round.seen.contains(w)) {
+        return false;
+    }
+    round.holder.filter(|w| windows.is_open(*w)).or(windows.last_used()) == Some(s.id)
+}
+
 /// Run a request on the UI thread.
 pub(crate) fn run(s: &mut App, r: Request) {
-    let Request { session, action, reply } = r;
+    let Request { session, action, reply, round } = r;
     if s.agents.stopped.contains(&session) {
         let _ = reply.send(Err(STOPPED.into()));
         return;
@@ -665,8 +737,7 @@ pub(crate) fn run(s: &mut App, r: Request) {
     };
     let out = match action {
         Action::Status => {
-            // A Start tab holds no document.
-            let docs: Vec<Value> = (0..s.tabs.len()).filter(|&i| !s.tabs[i].start).map(|i| info(s, i)).collect();
+            let docs = if round.seen.is_empty() { documents(s) } else { round.documents };
             Ok(Answer::Json(json!({"documents": docs, "stopped": false})))
         }
         Action::Open { path, inside, page } => {
@@ -784,6 +855,9 @@ pub(crate) fn run(s: &mut App, r: Request) {
         }),
         Action::ScanOpen { doc, before, rev } => (|| {
             let st = crate::scan::agent_state(s);
+            if crate::together::scanner_elsewhere(s) {
+                return Err("the person is scanning in another window; try again when it's done".into());
+            }
             let (count, blanks) = (st["pages"].as_u64().unwrap_or(0) as usize, st["blank"].as_u64().unwrap_or(0) as usize);
             let into = match doc {
                 Some(d) => {

@@ -510,6 +510,16 @@ impl State {
         }
     }
 
+    /// Another window installed or removed plugins, or their data changed: `now`, as here.
+    pub(crate) fn follow(&mut self, now: &[(Package, Storage)]) -> bool {
+        if !self.started {
+            return false;
+        }
+        self.entries.retain(|e| reader_plugins::is_bundled(&e.package.manifest.id) || now.iter().any(|(p, _)| p.manifest.id == e.package.manifest.id));
+        self.restore(now.to_vec());
+        true
+    }
+
     fn receive(&mut self, doc: Option<DocumentKey>) -> bool {
         let mut changed = false;
         for entry in &mut self.entries {
@@ -639,18 +649,19 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
     }
     let state = &mut s.plugins;
     if state.started && state.dirty && !state.store.busy() {
-        state.store.save(
-            state
-                .entries
-                .iter()
-                // A bundled package is already in the executable. Never serialize
-                // or copy its binary assets on every unrelated setting change.
-                .filter(|e| !reader_plugins::is_bundled(&e.package.manifest.id) || !e.storage.is_empty())
-                .map(|e| (e.package.clone(), e.storage.clone()))
-                .collect(),
-        );
+        let now: Vec<(Package, Storage)> = state
+            .entries
+            .iter()
+            // A bundled package is already in the executable. Never serialize
+            // or copy its binary assets on every unrelated setting change.
+            .filter(|e| !reader_plugins::is_bundled(&e.package.manifest.id) || !e.storage.is_empty())
+            .map(|e| (e.package.clone(), e.storage.clone()))
+            .collect();
+        state.store.save(now.clone());
         state.dirty = false;
+        crate::together::plugins_changed(s, now);
     }
+    let state = &mut s.plugins;
     if state.entries.iter().any(Entry::busy) {
         tx.wake_after(Duration::from_millis(8));
     } else if import::busy(&state.import) || state.store.busy() {

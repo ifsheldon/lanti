@@ -102,8 +102,6 @@ pub mod view {
     /// The window's part of the page's update.
     #[derive(Default)]
     pub struct Updates {
-        /// Update now was picked: the unsaved-changes question may be open (`edit::settle`).
-        pub restarting: bool,
         /// Answered: reload once the browser has written every save.
         reload: bool,
         /// Check for updates was picked: the toast follows that check until it's closed.
@@ -118,6 +116,9 @@ pub mod view {
         fn load_dismissed(&mut self) -> Option<&str> {
             self.dismissed.get_or_insert_with(|| crate::config::state().get(DISMISSED)).as_deref()
         }
+
+        /// Only for several windows, which a page never has.
+        pub fn forget(&mut self) {}
 
         fn dismissed(&self) -> Option<&str> {
             self.dismissed.as_ref().and_then(|d| d.as_deref())
@@ -150,7 +151,7 @@ pub mod view {
             // now is there again once that one is ready. Recheck unsaved changes right before
             // applying so a failed/cancelled save or an edit made while waiting never loses work.
             s.updates.reload = false;
-            s.updates.restarting = false;
+            s.shared.restarting.set(false);
             if unsaved {
                 tracing::warn!("update reload aborted: unsaved changes remain");
             } else {
@@ -163,13 +164,13 @@ pub mod view {
 
     /// The unsaved-changes question was cancelled: the page stays as it is.
     pub fn quit_cancelled(s: &mut App) {
-        s.updates.restarting = false;
+        s.shared.restarting.set(false);
     }
 
     /// A save failed or was cancelled while waiting to reload: stay on this build so work isn't lost.
     pub fn cancel_reload(s: &mut App) {
         s.updates.reload = false;
-        s.updates.restarting = false;
+        s.shared.restarting.set(false);
     }
 
     /// Every unsaved change saved or discarded (`edit::settle`): reload into the new build once the
@@ -210,10 +211,10 @@ pub mod view {
     /// Update now, wherever it's picked: the question quitting asks about each document with
     /// unsaved changes, then the reload (`reload`); cancelled, nothing happens.
     pub fn update_now(s: &mut App, tx: &mut Tx) {
-        if !matches!(status(), Status::Available(_)) || s.updates.restarting {
+        if !matches!(status(), Status::Available(_)) || s.shared.restarting.get() {
             return;
         }
-        s.updates.restarting = true;
+        s.shared.restarting.set(true);
         if matches!(crate::edit::on_quit_request(s, tx), rune::QuitResponse::Quit) {
             reload(s);
         }

@@ -7,6 +7,7 @@
 //! the user gesture.
 
 use crate::app::App;
+use crate::windows::Own;
 use crate::chrome::{self, Countdown};
 use reader_core::{CancelToken, Point};
 use reader_export::images::{PageImageFormat, render_page_image};
@@ -14,7 +15,6 @@ use reader_i18n::t;
 use rune::{Color, Cursor, Drag, El, FileDialogOptions, Phase, Tx, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, SegmentedControl, SegmentedMetrics};
 use rune_theme_opencode::icons as ic;
-use std::cell::RefCell;
 use std::time::Duration;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use rune::time::Instant;
@@ -37,7 +37,7 @@ const PIXELS: &str = "px";
 thread_local! {
     /// The running countdown of the confirmation hint. Kept outside `State` so its `Tween`
     /// survives frames and hover can pause it.
-    static HINT: RefCell<Option<(Instant, Countdown)>> = const { RefCell::new(None) };
+    static HINT: Own<Option<(Instant, Countdown)>> = const { Own::new() };
 }
 
 /// What a press on the box took hold of.
@@ -429,8 +429,8 @@ pub fn save(s: &mut App, tx: &mut Tx) {
     let title = t::snapshot_save().trim_end_matches('…').trim_end().to_string();
     let options = FileDialogOptions { title, file_name: Some(format!("{stem} – page {} snapshot.png", page + 1)), ..Default::default() }
         .filter(PageImageFormat::Png.filter_name(), &[PageImageFormat::Png.extension()]);
-    crate::files::ask_save(tx, options, move |_s: &mut App, target, _tx| {
-        crate::files::write_target(&target, png, move |s: &mut App, result| match result {
+    crate::files::ask_save(tx, options, move |s: &mut App, target, _tx| {
+        crate::files::write_target(s.id, &target, png, move |s: &mut App, result| match result {
             Ok(()) => {
                 s.snapshot.error = None;
                 s.snapshot.copy_failed = false;
@@ -451,24 +451,22 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
     let (words, started) = s.snapshot.hint.as_ref()?;
     let started = *started;
     let width = rune::text::measure(words, &[], k.ty.small_medium, None).0.ceil() + 20.0;
-    let line = HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let line = HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(SHOWN, started)));
         }
         h.as_ref().expect("hint timer just set").1.line("snapshot-pill-time", width, 12.0, k)
-    });
+    }));
     let note = chrome::note("snapshot-pill".into(), words, k).role("status").child(line).on_hover_change(|s: &mut App, over: bool, tx: &mut Tx| {
         let Some(started) = s.snapshot.hint.as_ref().map(|(_, at)| *at) else { return };
-        HINT.with(|h| {
-            let mut h = h.borrow_mut();
+        HINT.with(|h| h.with(s.id, |h| {
             if h.as_ref().is_none_or(|(at, _)| *at != started) {
                 *h = Some((started, Countdown::new(SHOWN, started)));
             }
             if let Some((_, c)) = h.as_mut() {
                 c.hover(over, tx);
             }
-        });
+        }));
     });
     Some(chrome::lifted(note, k).key("snapshot-pill-row").pin(Some(chrome::INSET), None, Some(chrome::INSET), Some(20.0)))
 }
@@ -497,20 +495,19 @@ pub fn error_pill(s: &App, k: &Kit) -> Option<El> {
 /// Drop the hint once its time is up (or paused by hover); true when it changed.
 pub fn poll(s: &mut App) -> bool {
     let Some(started) = s.snapshot.hint.as_ref().map(|(_, at)| *at) else {
-        HINT.with(|h| *h.borrow_mut() = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
         return false;
     };
     let now = Instant::now();
-    let expired = HINT.with(|h| {
-        let mut h = h.borrow_mut();
+    let expired = HINT.with(|h| h.with(s.id, |h| {
         if h.as_ref().is_none_or(|(at, _)| *at != started) {
             *h = Some((started, Countdown::new(SHOWN, started)));
         }
         h.as_ref().and_then(|(_, c)| c.until).is_some_and(|until| now >= until)
-    });
+    }));
     if expired {
         s.snapshot.hint = None;
-        HINT.with(|h| *h.borrow_mut() = None);
+        HINT.with(|h| h.with(s.id, |h| *h = None));
         true
     } else {
         false

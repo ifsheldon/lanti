@@ -311,7 +311,7 @@ pub fn dialog_open(s: &App) -> bool {
         return true;
     }
     let e = &s.edit;
-    e.signed_save.is_some() || e.st.open.is_some() || e.dc.open.is_some() || e.rd.confirm || sign::dialog_open(s) || stamping::dialog_open(s) || e.cr.size_open || e.fl.open || e.sm.split.open || e.sm.merge.open || impose::is_open() || e.wm.open || e.pa.open || greyscale::is_open() || e.a11y.open
+    e.signed_save.is_some() || e.st.open.is_some() || e.dc.open.is_some() || e.rd.confirm || sign::dialog_open(s) || stamping::dialog_open(s) || e.cr.size_open || e.fl.open || e.sm.split.open || e.sm.merge.open || impose::is_open(s) || e.wm.open || e.pa.open || greyscale::is_open(s) || e.a11y.open
 }
 
 pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
@@ -1861,7 +1861,7 @@ pub fn go_on(s: &mut App, closing: Closing, tx: &mut Tx) {
             }
             // In the browser, Update now's reload is the quit (updater/web.rs).
             #[cfg(target_arch = "wasm32")]
-            None if s.updates.restarting => {
+            None if s.shared.restarting.get() => {
                 finish_discards(s);
                 crate::updater::view::reload(s);
             }

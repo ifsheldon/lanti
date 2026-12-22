@@ -62,7 +62,6 @@ pub fn window_size() -> (f32, f32) {
 pub fn placement() -> Option<rune::WindowPlacement> {
     get()?.window.map(|w| w.placement())
 }
-static WAKER: Mutex<Option<rune::Waker>> = Mutex::new(None);
 
 pub fn get() -> Option<&'static Boot> {
     BOOT.get()
@@ -70,13 +69,13 @@ pub fn get() -> Option<&'static Boot> {
 
 /// Wake the UI (once Rune has given the app its waker).
 pub fn wake() {
-    if let Some(w) = WAKER.lock().unwrap().as_ref() {
-        w();
-    }
+    crate::windows::wake();
 }
 
+/// The page a phone's browser shows, which has no window of its own (`mobile_web`).
+#[cfg(target_arch = "wasm32")]
 pub fn set_waker(w: rune::Waker) {
-    *WAKER.lock().unwrap() = Some(w);
+    crate::windows::set_waker(0, w);
 }
 
 /// The viewer's size before the first layout: the window as it opens, less the chrome.

@@ -2,6 +2,7 @@
 //! and Merge PDFs. All state lives in one `State` (split, merge, and the last done/failed hint).
 
 use crate::app::App;
+use crate::windows::{Id, Own};
 use crate::chrome::{self, Countdown};
 use crate::tab::Tab;
 use reader_i18n::t;
@@ -19,7 +20,7 @@ use rune_kit::{
     SegmentedControl, TextInput,
 };
 use rune_theme_opencode::icons as ic;
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -122,17 +123,14 @@ pub struct State {
 thread_local! {
     /// The one UI state for this thread. Kept out of `App` so this module can be added without
     /// changing `Edit`; the dialog's text fields point back into it through the lens functions below.
-    static STATE: RefCell<Box<State>> = RefCell::new(Box::new(State::default()));
+    static STATE: Own<Box<State>> = const { Own::new() };
     /// The running countdown of the last done hint pill.
-    static HINT: RefCell<Option<(Instant, Countdown)>> = const { RefCell::new(None) };
+    static HINT: Own<Option<(Instant, Countdown)>> = const { Own::new() };
     static NEXT_JOB: Cell<u64> = const { Cell::new(0) };
 }
 
-fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> R {
-    STATE.with(|cell| {
-        let mut guard = cell.borrow_mut();
-        f(&mut guard)
-    })
+fn with_state<R>(window: Id, f: impl FnOnce(&mut State) -> R) -> R {
+    STATE.with(|o| o.with(window, |st| f(st)))
 }
 
 fn next_job() -> u64 {
@@ -147,20 +145,14 @@ fn next_job() -> u64 {
 /// calls them synchronously while handling input, never while `with_state` holds a borrow, so the
 /// returned reference is valid for the duration of the call.
 #[allow(unsafe_code)]
-fn split_every_lens(_: &mut App) -> &mut TextEdit {
-    let p: *mut TextEdit = STATE.with(|cell| {
-        let mut st = cell.borrow_mut();
-        &mut st.split.every as *mut TextEdit
-    });
+fn split_every_lens(s: &mut App) -> &mut TextEdit {
+    let p: *mut TextEdit = with_state(s.id, |st| &mut st.split.every as *mut TextEdit);
     unsafe { &mut *p }
 }
 
 #[allow(unsafe_code)]
-fn split_at_lens(_: &mut App) -> &mut TextEdit {
-    let p: *mut TextEdit = STATE.with(|cell| {
-        let mut st = cell.borrow_mut();
-        &mut st.split.at as *mut TextEdit
-    });
+fn split_at_lens(s: &mut App) -> &mut TextEdit {
+    let p: *mut TextEdit = with_state(s.id, |st| &mut st.split.at as *mut TextEdit);
     unsafe { &mut *p }
 }
 
@@ -268,22 +260,22 @@ fn open_untitled(s: &mut App, tag: &str, bytes: Vec<u8>) -> Result<(), String> {
 
 fn set_done(s: &mut App, words: String, folder: Option<PathBuf>) {
     let now = Instant::now();
-    with_state(|st| {
+    with_state(s.id, |st| {
         st.done = Some((words, folder, now));
         st.failed = None;
     });
-    HINT.with(|h| *h.borrow_mut() = Some((now, Countdown::new(DONE_LIFE, now))));
+    HINT.with(|h| h.with(s.id, |h| *h = Some((now, Countdown::new(DONE_LIFE, now)))));
     s.mark_dirty();
 }
 
 fn dismiss_done(s: &mut App) {
-    with_state(|st| st.done = None);
-    HINT.with(|h| *h.borrow_mut() = None);
+    with_state(s.id, |st| st.done = None);
+    HINT.with(|h| h.with(s.id, |h| *h = None));
     s.mark_dirty();
 }
 
 fn dismiss_failed(s: &mut App) {
-    with_state(|st| st.failed = None);
+    with_state(s.id, |st| st.failed = None);
     s.mark_dirty();
 }
 
@@ -479,7 +471,7 @@ pub fn open_split(s: &mut App, tx: &mut Tx) {
         })
         .unwrap_or_default();
     s.popup = None;
-    with_state(|st| {
+    with_state(s.id, |st| {
         let sp = &mut st.split;
         sp.open = true;
         sp.mode = 0;
@@ -500,10 +492,10 @@ pub fn open_split(s: &mut App, tx: &mut Tx) {
 }
 
 fn close_split(s: &mut App) {
-    if with_state(|st| st.split.running.is_some()) {
+    if with_state(s.id, |st| st.split.running.is_some()) {
         return;
     }
-    with_state(|st| {
+    with_state(s.id, |st| {
         let sp = &mut st.split;
         sp.open = false;
         sp.mode = 0;
@@ -517,7 +509,7 @@ fn close_split(s: &mut App) {
 }
 
 fn cancel_split_replace(s: &mut App) {
-    with_state(|st| {
+    with_state(s.id, |st| {
         st.split.confirm_replace = None;
         st.split.pending = None;
     });
@@ -525,7 +517,7 @@ fn cancel_split_replace(s: &mut App) {
 }
 
 fn confirm_split_replace(s: &mut App) {
-    let pending = with_state(|st| {
+    let pending = with_state(s.id, |st| {
         let folder = st.split.confirm_replace.take().map(|(f, _)| f);
         st.split.pending.take().map(|p| (folder, p))
     });
@@ -586,7 +578,7 @@ fn start_split_job(
         crate::boot::wake();
     })
     .expect("spawn split");
-    with_state(|st| {
+    with_state(s.id, |st| {
         let sp = &mut st.split;
         sp.running = Some(SplitRunning {
             rx,
@@ -606,7 +598,7 @@ fn start_split_job(
 }
 
 fn submit_split(s: &mut App, tx: &mut Tx) {
-    if with_state(|st| st.split.running.is_some()) {
+    if with_state(s.id, |st| st.split.running.is_some()) {
         return;
     }
     if s.tab().is_none_or(|t| t.doc.is_none()) {
@@ -627,19 +619,19 @@ fn submit_split(s: &mut App, tx: &mut Tx) {
         };
         (page_count, stem, directory, doc, tab.title.clone())
     };
-    let planned = with_state(|st| {
+    let planned = with_state(s.id, |st| {
         st.split.pressed = true;
         plan_for(&st.split, page_count)
     });
     let parts = match planned {
         Ok(parts) if !parts.is_empty() => parts,
         Ok(_) => {
-            with_state(|st| st.split.error = Some(t::split_err_bookmarks().to_string()));
+            with_state(s.id, |st| st.split.error = Some(t::split_err_bookmarks().to_string()));
             s.mark_dirty();
             return;
         }
         Err(e) => {
-            with_state(|st| st.split.error = Some(e));
+            with_state(s.id, |st| st.split.error = Some(e));
             s.mark_dirty();
             return;
         }
@@ -657,7 +649,7 @@ fn submit_split(s: &mut App, tx: &mut Tx) {
         crate::files::ask_folder(tx, options, move |s, folder, _tx| {
             let existing = crate::files::existing_in_folder(&folder, &names);
             if existing > 0 {
-                with_state(|st| {
+                with_state(s.id, |st| {
                     st.split.confirm_replace = Some((folder.clone(), existing));
                     st.split.pending = Some(PendingSplit {
                         doc: doc.clone(),
@@ -752,7 +744,7 @@ pub fn open_merge(_s: &mut App, tx: &mut Tx) {
                 items.push(merge_item_for_path(path));
             }
             s.popup = None;
-            with_state(|st| {
+            with_state(s.id, |st| {
                 st.merge.open = true;
                 st.merge.items = items;
                 st.merge.focused = 0;
@@ -770,7 +762,7 @@ fn append_merge_files(s: &mut App, paths: Vec<PathBuf>) {
         return;
     }
     let added: Vec<MergeItem> = paths.iter().map(|p| merge_item_for_path(p)).collect();
-    let kept = with_state(|st| {
+    let kept = with_state(s.id, |st| {
         if !st.merge.open {
             return false;
         }
@@ -801,7 +793,7 @@ fn add_merge_files(_s: &mut App, tx: &mut Tx) {
 }
 
 fn close_merge(s: &mut App) {
-    let paths = with_state(|st| {
+    let paths = with_state(s.id, |st| {
         let paths: Vec<PathBuf> = st
             .merge
             .items
@@ -823,7 +815,7 @@ fn close_merge(s: &mut App) {
 }
 
 fn remove_merge_item(s: &mut App, i: usize) {
-    let removed = with_state(|st| {
+    let removed = with_state(s.id, |st| {
         if i >= st.merge.items.len() {
             return None;
         }
@@ -844,7 +836,7 @@ fn remove_merge_item(s: &mut App, i: usize) {
 }
 
 fn move_merge_item(s: &mut App, i: usize, delta: isize) -> bool {
-    let moved = with_state(|st| {
+    let moved = with_state(s.id, |st| {
         let len = st.merge.items.len();
         let to = match delta {
             d if d < 0 => i.checked_sub(1),
@@ -867,7 +859,7 @@ fn move_merge_item(s: &mut App, i: usize, delta: isize) -> bool {
 }
 
 fn merge_failed(s: &mut App, why: String) {
-    with_state(|st| {
+    with_state(s.id, |st| {
         st.merge.running = None;
         st.merge.error = Some(why);
         st.failed = Some(t::merge_failed().to_string());
@@ -876,10 +868,10 @@ fn merge_failed(s: &mut App, why: String) {
 }
 
 fn submit_merge(s: &mut App) {
-    if with_state(|st| st.merge.running.is_some()) {
+    if with_state(s.id, |st| st.merge.running.is_some()) {
         return;
     }
-    let items = with_state(|st| st.merge.items.clone());
+    let items = with_state(s.id, |st| st.merge.items.clone());
     if items.len() < 2 {
         return;
     }
@@ -963,7 +955,7 @@ fn submit_merge(s: &mut App) {
         crate::boot::wake();
     })
     .expect("spawn merge");
-    with_state(|st| {
+    with_state(s.id, |st| {
         st.merge.running = Some(MergeRunning { rx, id });
         st.merge.error = None;
         st.failed = None;
@@ -977,7 +969,7 @@ pub fn poll(s: &mut App) -> bool {
     let mut changed = false;
 
     // Split finished (worker result).
-    let split_msg = with_state(|st| {
+    let split_msg = with_state(s.id, |st| {
         let run = st.split.running.as_ref()?;
         if run.writing {
             return None;
@@ -987,7 +979,7 @@ pub fn poll(s: &mut App) -> bool {
     if let Some((id, res)) = split_msg {
         match res {
             Ok(SplitOutcome::Folder { folder, count }) => {
-                let applied = with_state(|st| {
+                let applied = with_state(s.id, |st| {
                     let Some(run) = st.split.running.as_ref() else {
                         return false;
                     };
@@ -1009,7 +1001,7 @@ pub fn poll(s: &mut App) -> bool {
                 }
             }
             Ok(SplitOutcome::Zip { bytes, count }) => {
-                let target = with_state(|st| {
+                let target = with_state(s.id, |st| {
                     let run = st.split.running.as_mut()?;
                     if run.id != id {
                         return None;
@@ -1018,8 +1010,8 @@ pub fn poll(s: &mut App) -> bool {
                     st.split.web_target.take()
                 });
                 if let Some(target) = target {
-                    crate::files::write_target(&target, bytes, move |s, result| {
-                        let applied = with_state(|st| {
+                    crate::files::write_target(s.id, &target, bytes, move |s, result| {
+                        let applied = with_state(s.id, |st| {
                             let Some(run) = st.split.running.as_ref() else {
                                 return false;
                             };
@@ -1048,12 +1040,12 @@ pub fn poll(s: &mut App) -> bool {
                         });
                         if applied {
                             set_done(s, t::split_done(count as u64), None);
-                        } else if with_state(|st| st.failed.is_some()) {
+                        } else if with_state(s.id, |st| st.failed.is_some()) {
                             s.mark_dirty();
                         }
                     });
                 } else {
-                    with_state(|st| {
+                    with_state(s.id, |st| {
                         if st.split.running.as_ref().is_some_and(|r| r.id == id) {
                             st.split.running = None;
                             st.split.open = false;
@@ -1065,7 +1057,7 @@ pub fn poll(s: &mut App) -> bool {
                 }
             }
             Err(_) => {
-                let applied = with_state(|st| {
+                let applied = with_state(s.id, |st| {
                     if st.split.running.as_ref().is_some_and(|r| r.id == id) {
                         st.split.running = None;
                         st.split.open = false;
@@ -1089,18 +1081,18 @@ pub fn poll(s: &mut App) -> bool {
     }
 
     // Merge finished (worker result).
-    let merge_msg = with_state(|st| {
+    let merge_msg = with_state(s.id, |st| {
         let run = st.merge.running.as_ref()?;
         let res = run.rx.try_recv().ok()?;
         Some((run.id, res))
     });
     if let Some((id, res)) = merge_msg {
-        let still = with_state(|st| st.merge.running.as_ref().is_some_and(|r| r.id == id));
+        let still = with_state(s.id, |st| st.merge.running.as_ref().is_some_and(|r| r.id == id));
         if still {
             match res {
                 Ok((bytes, _pages)) => match open_untitled(s, "merged", bytes) {
                     Ok(()) => {
-                        let paths = with_state(|st| {
+                        let paths = with_state(s.id, |st| {
                             let paths: Vec<PathBuf> = st
                                 .merge
                                 .items
@@ -1123,7 +1115,7 @@ pub fn poll(s: &mut App) -> bool {
                         changed = true;
                     }
                     Err(e) => {
-                        with_state(|st| {
+                        with_state(s.id, |st| {
                             st.merge.running = None;
                             st.merge.error = Some(e);
                             st.failed = Some(t::merge_failed().to_string());
@@ -1133,7 +1125,7 @@ pub fn poll(s: &mut App) -> bool {
                     }
                 },
                 Err(e) => {
-                    with_state(|st| {
+                    with_state(s.id, |st| {
                         st.merge.running = None;
                         st.merge.error = Some(e);
                         st.failed = Some(t::merge_failed().to_string());
@@ -1147,15 +1139,14 @@ pub fn poll(s: &mut App) -> bool {
 
     // Done hint expiry.
     let now = Instant::now();
-    let hint_expired = HINT.with(|h| {
-        h.borrow()
-            .as_ref()
+    let hint_expired = HINT.with(|h| h.with(s.id, |h| {
+        h.as_ref()
             .and_then(|(_, c)| c.until)
             .is_some_and(|until| now >= until)
-    });
+    }));
     if hint_expired {
-        HINT.with(|h| *h.borrow_mut() = None);
-        let had = with_state(|st| st.done.take().is_some());
+        HINT.with(|h| h.with(s.id, |h| *h = None));
+        let had = with_state(s.id, |st| st.done.take().is_some());
         if had {
             s.mark_dirty();
             changed = true;
@@ -1166,15 +1157,14 @@ pub fn poll(s: &mut App) -> bool {
 }
 
 /// The last done hint pill, neutral, with its countdown draining along its foot.
-pub fn pill(_s: &App, k: &Kit) -> Option<El> {
-    with_state(|st| -> Option<El> {
+pub fn pill(s: &App, k: &Kit) -> Option<El> {
+    with_state(s.id, |st| -> Option<El> {
         let (words, folder, started) = st.done.as_ref()?;
         let words = words.clone();
         let folder = folder.clone();
         let started = *started;
         let c = &k.c;
-        let line = HINT.with(|h| {
-            let mut h = h.borrow_mut();
+        let line = HINT.with(|h| h.with(s.id, |h| {
             if h.as_ref().is_none_or(|(at, _)| *at != started) {
                 *h = Some((started, Countdown::new(DONE_LIFE, started)));
             }
@@ -1182,7 +1172,7 @@ pub fn pill(_s: &App, k: &Kit) -> Option<El> {
                 .expect("hint timer just set")
                 .1
                 .line("split-done-time", 320.0, 14.0, k)
-        });
+        }));
         let mut p = row()
             .key("split-done")
             .role("status")
@@ -1209,8 +1199,8 @@ pub fn pill(_s: &App, k: &Kit) -> Option<El> {
                 Button::new(t::img_export_show_folder())
                     .variant(ButtonVariant::Ghost)
                     .control_size(ControlSize::Small)
-                    .on_press(|_s: &mut App| {
-                        with_state(|st| {
+                    .on_press(|s: &mut App| {
+                        with_state(s.id, |st| {
                             if let Some((_, Some(dir), _)) = &st.done {
                                 crate::files::open_folder_in_shell(dir);
                             }
@@ -1230,16 +1220,15 @@ pub fn pill(_s: &App, k: &Kit) -> Option<El> {
                     .key("split-done-close"),
             )
             .child(line)
-            .on_hover_change(move |_s: &mut App, over: bool, tx: &mut Tx| {
-                HINT.with(|h| {
-                    let mut h = h.borrow_mut();
+            .on_hover_change(move |s: &mut App, over: bool, tx: &mut Tx| {
+                HINT.with(|h| h.with(s.id, |h| {
                     if h.as_ref().is_none_or(|(at, _)| *at != started) {
                         *h = Some((started, Countdown::new(DONE_LIFE, started)));
                     }
                     if let Some((_, timer)) = h.as_mut() {
                         timer.hover(over, tx);
                     }
-                });
+                }));
             });
         Some(
             row()
@@ -1252,8 +1241,8 @@ pub fn pill(_s: &App, k: &Kit) -> Option<El> {
 }
 
 /// The last failure: an error pill with Close.
-pub fn error_pill(_s: &App, k: &Kit) -> Option<El> {
-    let title = with_state(|st| st.failed.clone())?;
+pub fn error_pill(s: &App, k: &Kit) -> Option<El> {
+    let title = with_state(s.id, |st| st.failed.clone())?;
     Some(chrome::error_pill(
         chrome::Failed {
             key: "split-merge-error",
@@ -1270,7 +1259,7 @@ pub fn error_pill(_s: &App, k: &Kit) -> Option<El> {
 // ---- Dialogs ----
 
 fn split_layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
-    let (open, confirm) = with_state(|st| (st.split.open, st.split.confirm_replace.clone()));
+    let (open, confirm) = with_state(s.id, |st| (st.split.open, st.split.confirm_replace.clone()));
     if !open {
         return;
     }
@@ -1316,7 +1305,7 @@ fn split_layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let stem = s.tab().map(split_stem).unwrap_or_default();
     let dirty = s.tab().is_some_and(|t| t.edit.dirty());
     let c = &k.c;
-    with_state(|st| {
+    with_state(s.id, |st| {
         let sp = &st.split;
         let labels: Vec<String> = if sp.outline_starts.is_empty() {
             vec![
@@ -1336,7 +1325,7 @@ fn split_layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .width(Some(DIALOG_W - 32.0))
             .label(mode_label)
             .on_pick(|s: &mut App, i: usize, tx: &mut Tx| {
-                with_state(|st| {
+                with_state(s.id, |st| {
                     let sp = &mut st.split;
                     sp.mode = i;
                     sp.error = None;
@@ -1362,7 +1351,7 @@ fn split_layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
                     .invalid(preview.is_err())
                     .on_edit(split_every_lens)
                     .on_change(|s: &mut App, _tx: &mut Tx| {
-                        with_state(|st| st.split.error = None);
+                        with_state(s.id, |st| st.split.error = None);
                         s.mark_dirty();
                     })
                     .on_submit(submit_split)
@@ -1383,7 +1372,7 @@ fn split_layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
                     .invalid(preview.is_err())
                     .on_edit(split_at_lens)
                     .on_change(|s: &mut App, _tx: &mut Tx| {
-                        with_state(|st| st.split.error = None);
+                        with_state(s.id, |st| st.split.error = None);
                         s.mark_dirty();
                     })
                     .on_submit(submit_split)
@@ -1508,7 +1497,7 @@ fn split_layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
 
 fn merge_layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let _ = s;
-    with_state(|st| {
+    with_state(s.id, |st| {
         if !st.merge.open {
             return;
         }
@@ -1650,7 +1639,7 @@ fn merge_layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 if !ev.mods.alt {
                     return false;
                 }
-                let focused = with_state(|st| st.merge.focused);
+                let focused = with_state(s.id, |st| st.merge.focused);
                 match ev.key {
                     Key::Up => move_merge_item(s, focused, -1),
                     Key::Down => move_merge_item(s, focused, 1),

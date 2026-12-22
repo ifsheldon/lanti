@@ -69,7 +69,7 @@ pub struct Meta {
 pub struct Recents {
     pub meta: HashMap<PathBuf, Meta>,
     /// Thumbnails loaded or made, by name.
-    shown: HashMap<String, Pixels>,
+    pub(crate) shown: HashMap<String, Pixels>,
     lane: Option<Lane<Job>>,
     tx: Sender<Done>,
     rx: Receiver<Done>,

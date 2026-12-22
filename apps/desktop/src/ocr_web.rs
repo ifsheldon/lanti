@@ -18,7 +18,6 @@ use serde_json::Value;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::Duration;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
@@ -1516,17 +1515,9 @@ extern "C" {
     fn reader_ocr_install_hook();
 }
 
-static WAKER: Mutex<Option<rune::Waker>> = Mutex::new(None);
-
-pub fn set_waker(w: rune::Waker) {
-    *WAKER.lock().unwrap() = Some(w);
-}
-
 /// Ask for a frame (from the bridge: news to show).
 pub fn wake() {
-    if let Some(w) = WAKER.lock().unwrap().as_ref() {
-        w();
-    }
+    crate::windows::wake();
 }
 
 /// The recogniser's models changed: this build's are fetched by the bridge itself.
