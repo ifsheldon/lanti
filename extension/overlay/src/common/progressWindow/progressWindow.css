@@ -1,0 +1,340 @@
+/*
+	Part of the Lanti Connector, a modified version of the Zotero Connector: see COPYING.
+	Copyright © 2026 Reifying. Based on work copyright © Corporation for Digital Scholarship.
+*/
+
+@import "../colors.css";
+
+body {
+	margin: 8px;
+	background: transparent;
+	color: var(--text);
+	font: 13px/1.4 var(--ui);
+}
+
+.ProgressWindow-box {
+	width: 312px;
+	max-width: 92%;
+	box-sizing: border-box;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background-color: var(--bg-window);
+	box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+	margin-left: 4px;
+	padding: 8px 10px;
+	min-height: 40px;
+	overflow: hidden;
+}
+
+/* Hack to check whether the mouse is over the pane when switching back from another tab.
+   We use a property that has no effect and check its computed state in handleVisibilityChange(). */
+.ProgressWindow-box:hover {
+	background-size: cover;
+}
+
+.ProgressWindow-headline {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 24px;
+	color: var(--text-strong);
+	font-weight: 600;
+	white-space: nowrap;
+	user-select: none;
+}
+
+.ProgressWindow-headlineSelect {
+	flex: 1;
+	min-width: 0;
+	height: 24px;
+	font-weight: 400;
+	text-overflow: ellipsis;
+	background-color: var(--bg-raised);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+}
+
+/* It is focused from the start, for the keyboard; the ring waits until that is used */
+.ProgressWindow-box:not(.by-keyboard) .ProgressWindow-headlineSelect { outline: none; }
+
+.ProgressWindow-targetIcon {
+	display: inline-block;
+	flex-shrink: 0;
+	width: 16px;
+	height: 16px;
+	mask-position: center;
+	mask-repeat: no-repeat;
+	margin: 0 3px 0 4px;
+	vertical-align: -3px;
+}
+
+.ProgressWindow-disclosure,
+.ProgressWindow-close,
+.ProgressWindow-cross {
+	position: relative;
+	flex-shrink: 0;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border-color: transparent;
+}
+.ProgressWindow-disclosure::before,
+.ProgressWindow-close::before,
+.ProgressWindow-cross::before,
+.ProgressWindow-removeTag::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background-color: var(--text-muted);
+	mask: url('disclosure-closed.svg') no-repeat center/10px;
+}
+.ProgressWindow-disclosure.is-open::before { mask-image: url('disclosure-open.svg'); }
+.ProgressWindow-close { margin-left: auto; }
+.ProgressWindow-close::before { mask: url('close.svg') no-repeat center/10px; }
+
+.ProgressWindow-targetSelectorTagsRow {
+	display: flex;
+	flex-direction: column;
+	margin-top: 6px;
+}
+
+.ProgressWindow-autocomplete {
+	position: absolute;
+	z-index: 1000;
+	width: 215px;
+	max-height: 100px;
+	margin-top: 26px;
+	overflow-y: auto;
+	background-color: var(--bg-raised);
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+}
+
+.ProgressWindow-autocompleteOption {
+	display: flex;
+	align-items: center;
+	height: 22px;
+	padding-inline-start: 6px;
+	color: var(--text-strong);
+	font-size: 12px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	cursor: default;
+	user-select: none;
+}
+.ProgressWindow-autocompleteOption.active { background-color: var(--selected); }
+
+.ProgressWindow-inputRow { display: flex; gap: 6px; }
+
+.ProgressWindow-tagsRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-bottom: 6px;
+	max-height: 200px;
+	overflow-y: auto;
+	padding: 2px; /* Ensures the focus ring is visible on selected tags */
+}
+.ProgressWindow-tagsRow:focus-visible { outline: none; }
+
+.ProgressWindow-selectedTag {
+	display: flex;
+	align-items: center;
+	padding: 2px 3px 2px 6px;
+	background-color: var(--pressed);
+	border-radius: 4px;
+	color: var(--text-strong);
+	font-size: 12px;
+	white-space: nowrap;
+}
+/* show outline on the X button when a tag is active, since Space on it will remove the tag */
+.ProgressWindow-tagsRow:focus-visible .ProgressWindow-selectedTag.active .ProgressWindow-removeTag {
+	outline: 2px solid var(--accent-text);
+}
+
+.ProgressWindow-tagLabel {
+	max-width: 100px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	user-select: none;
+}
+
+.ProgressWindow-removeTag {
+	position: relative;
+	width: 14px;
+	height: 14px;
+	margin-left: 2px;
+	border-radius: 4px;
+}
+.ProgressWindow-removeTag::before { mask: url('x-6.svg') no-repeat center; }
+.ProgressWindow-removeTag:hover { background-color: var(--pressed); }
+
+.ProgressWindow-tagsInput,
+.ProgressWindow-filterInput {
+	box-sizing: border-box;
+	flex: 1;
+	/* Lets the input shrink to make space for the button when the frame is zoomed into */
+	min-width: 0;
+	height: 24px;
+	padding: 2px 6px;
+	background-color: var(--bg-raised);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+}
+.ProgressWindow-tagsInput::placeholder,
+.ProgressWindow-filterInput::placeholder { color: var(--text-muted); }
+
+.ProgressWindow-button {
+	height: 24px;
+	padding: 0 12px;
+	background-color: var(--bg-raised);
+}
+
+.ProgressWindow-filterWrapper { display: flex; margin: 8px 0 6px; }
+.ProgressWindow-filterInput { padding-inline-end: 26px; }
+.ProgressWindow-cross { margin-inline-start: -24px; border: none; }
+.ProgressWindow-cross::before { mask: url('close.svg') no-repeat center/8px; }
+.ProgressWindow-cross.hidden { display: none; }
+
+.ProgressWindow-targetSelector {
+	height: 212px;
+	padding: 4px;
+	overflow-y: auto;
+	background-color: var(--bg-surface);
+	border: 1px solid var(--border-weak);
+	border-radius: 8px;
+}
+.ProgressWindow-targetSelector .context-row .tree-item-label { opacity: .6; }
+
+.ProgressWindow-progressBox {
+	/* Not of the window: that is a frame made as tall as this asks */
+	max-height: 340px;
+	margin: 8px 0 2px;
+	overflow-y: auto;
+}
+
+.ProgressWindow-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	min-height: 18px;
+	margin: 6px 0;
+}
+
+.ProgressWindow-itemIcon {
+	flex-shrink: 0;
+	width: 16px;
+	height: 16px;
+	margin-top: 1px;
+	background-size: contain;
+	background-repeat: no-repeat;
+}
+
+.ProgressWindow-itemText { flex: 1; min-width: 0; }
+
+.ProgressWindow-itemTitle {
+	color: var(--text-strong);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ProgressWindow-item.is-failed .ProgressWindow-itemTitle,
+.ProgressWindow-note.is-failed { color: var(--danger); white-space: normal; }
+
+.ProgressWindow-note {
+	color: var(--text-muted);
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
+.ProgressWindow-keyRow { display: flex; align-items: center; gap: 6px; margin-top: 1px; }
+
+.ProgressWindow-key {
+	min-width: 0;
+	margin-inline-start: -5px;
+	padding: 1px 4px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	border-color: transparent;
+	border-radius: 4px;
+	color: var(--text);
+	font: 12px/1.4 var(--mono);
+	white-space: nowrap;
+	cursor: copy;
+}
+.ProgressWindow-copied { color: var(--text-muted); font-size: 12px; }
+.ProgressWindow-keyRow .ProgressWindow-action { margin-inline-start: auto; flex-shrink: 0; }
+
+.ProgressWindow-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+.ProgressWindow-action {
+	min-height: 22px;
+	padding: 1px 8px;
+	background-color: var(--bg-raised);
+	font-size: 12px;
+	font-weight: 400;
+}
+
+.ProgressWindow-error {
+	margin: 6px 0;
+	color: var(--danger);
+	overflow-wrap: anywhere;
+}
+
+/* The tree of projects and collections */
+
+.tree {
+	overflow: hidden;
+	white-space: nowrap;
+	outline: none;
+	user-select: none;
+}
+.tree button { display: block; }
+
+.tree .tree-node {
+	display: flex;
+	align-items: center;
+	padding: 2px 0 2px 7px;
+	border-radius: 4px;
+	cursor: default;
+}
+
+.tree-indent {
+	display: inline-block;
+	flex-shrink: 0;
+	width: 12px;
+	margin-left: 5px;
+}
+.tree-indent:first-of-type { width: 6px; }
+
+/* Align with expandables siblings (where we have the arrow) */
+.tree-node[data-expandable="false"] .tree-indent:last-of-type { margin-right: 15px; }
+
+/* For non expandable root nodes, we don't have .tree-indent elements, so we declare
+   the margin on the start of the node */
+.tree-node[data-expandable="false"][aria-level="0"] { padding-left: 22px; }
+
+.tree .tree-node:not(.focused):hover { background-color: var(--hover); }
+.tree .tree-node.focused { background-color: var(--selected); color: var(--text-strong); }
+
+.arrow svg {
+	width: 8px;
+	height: 8px;
+	margin: -2px 6px 0 1px;
+	fill: var(--text-muted);
+	transform: rotate(-90deg);
+	vertical-align: middle;
+}
+html[dir="rtl"] .arrow svg,
+.arrow svg:dir(rtl) { transform: rotate(90deg); }
+.arrow.expanded.expanded svg { transform: rotate(0deg); }
+
+.tree-item-label {
+	margin-left: 4px;
+	overflow-x: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}

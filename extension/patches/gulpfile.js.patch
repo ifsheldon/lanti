@@ -1,0 +1,75 @@
+--- a/gulpfile.js
++++ b/gulpfile.js
+@@ -63,7 +63,6 @@
+ 	'inject/http.js',
+ 	'itemSaver.js',
+ 	'inject/pageSaving.js',
+-	'integration/connectorIntegration.js',
+ 	'cachedTypes.js',
+ 	'schema.js',
+ 	'messages.js',
+@@ -72,8 +71,7 @@
+ 	'inject/progressWindow_inject.js',
+ 	'inject/modalPrompt_inject.js',
+ 	'messagingGeneric.js',
+-	'i18n.js',
+-	'singlefile.js'
++	'i18n.js'
+ ];
+ var injectIncludeLast;
+ if (argv.p) {
+@@ -116,10 +114,8 @@
+ 	'prefs.js',
+ 	'api.js',
+ 	'http.js',
+-	'oauthsimple.js',
+ 	'proxy.js',
+ 	'connector.js',
+-	'updaterFix.js',
+ 	'repo.js',
+ 	'translate/debug.js',
+ 	'translate/tlds.js',
+@@ -129,7 +125,6 @@
+ 	'translators.js',
+ 	'cachedTypes.js',
+ 	'errors_webkit.js',
+-	'zotero-google-docs-integration/api.js',
+ 	'messages.js',
+ 	'messaging.js',
+ ];
+@@ -143,9 +138,9 @@
+ 	injectIncludeBrowserExt.push('test/testInject.js');
+ }
+ var backgroundIncludeBrowserExt = backgroundInclude.concat([
++	'lanti.js',
+ 	'hostPermissions.js',
+ 	'webRequestIntercept.js',
+-	'contentTypeHandler.js',
+ 	'saveWithoutProgressWindow.js',
+ 	'messagingGeneric.js',
+ 	'browserAttachmentMonitor/browserAttachmentMonitor.js',
+@@ -336,12 +331,12 @@
+ 						if (basename == 'manifest.json' && browser == 'safari') {
+ 							// Safari runs content scripts only on sites where the user has granted
+ 							// access, so the pre-detection gray webpage icon can show indefinitely --
+-							// default to the Z instead
++							// default to our mark instead
+ 							let manifest = JSON.parse(contents);
+ 							manifest.browser_action.default_icon = {
+-								16: "images/toolbar/z@16.png",
+-								32: "images/toolbar/z.png",
+-								48: "images/toolbar/z@48.png"
++								16: "images/toolbar/lanti@16.png",
++								32: "images/toolbar/lanti.png",
++								48: "images/toolbar/lanti@48.png"
+ 							};
+ 							contents = JSON.stringify(manifest, null, '\t');
+ 						}
+@@ -427,7 +422,6 @@
+ 		'./src/browserExt/background-worker.js',
+ 		'./src/browserExt/manifest.json',
+ 		'./src/browserExt/manifest-v3.json',
+-		'./src/browserExt/confirm/confirm.html',
+ 		'./src/common/preferences/preferences.html',
+ 		'./src/common/progressWindow/progressWindow.html',
+ 		'./src/common/modalPrompt/modalPrompt.html',

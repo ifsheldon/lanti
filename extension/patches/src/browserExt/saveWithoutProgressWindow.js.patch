@@ -1,0 +1,34 @@
+--- a/src/browserExt/saveWithoutProgressWindow.js
++++ b/src/browserExt/saveWithoutProgressWindow.js
+@@ -123,16 +123,12 @@
+ 			title: Zotero.getString('browserAction_saving')
+ 		});
+ 		
+-		try {
+-			// Check availability before fetching the attachment
+-			await Zotero.Connector.ping();
+-			await Zotero.ItemSaver.saveStandaloneAttachmentToZotero(data, data.sessionID, tab);
+-		}
+-		catch (e) {
+-			if (e.status !== 0 || !pdf) throw e;
+-			data.linkMode = 'imported_url';
+-			await Zotero.ItemSaver.saveAttachmentToServer(data, tab);
+-		}
++		// Check availability before fetching the attachment
++		await Zotero.Connector.ping();
++		let { items: [item] } = pdf
++			? await Zotero.ItemSaver.saveStandaloneAttachmentToZotero(data, data.sessionID, tab)
++			: await Zotero.Connector.callMethod({ method: 'saveSnapshot', timeout: 120e3 },
++				{ sessionID: data.sessionID, url, title: tab.title || url });
+ 		
+ 		browser.action.setIcon({
+ 			tabId: tab.id,
+@@ -140,7 +136,7 @@
+ 		});
+ 		browser.action.setTitle({
+ 			tabId:tab.id,
+-			title: Zotero.getString('browserAction_saved')
++			title: `${Zotero.getString(item.status == 'created' ? 'browserAction_saved' : 'lanti_there')} ${item.key}`
+ 		});
+ 		tabInfo.isPDF = false;
+ 	

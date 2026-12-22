@@ -1,0 +1,23 @@
+--- a/src/common/inject/modalPrompt_inject.js
++++ b/src/common/inject/modalPrompt_inject.js
+@@ -89,7 +89,7 @@
+ 			display: "none",
+ 			zIndex: 2147483647,
+ 			// Keep the frame transparent on pages with a dark color scheme
+-			colorScheme: 'light'
++			colorScheme: 'light dark'
+ 		});
+ 		iframe = zoteroFrame.frame;
+ 		setTimeout(() => deferred.reject(new Error('Timed out while injecting modal prompt')), 800);
+@@ -133,6 +133,11 @@
+ 			let result = await sendModalPromptMessage('modalPrompt.show', props);
+ 			iframe.style.display = 'none';
+ 			return result
++		},
++
++		/** Close the prompt that is up: its confirm() resolves with `button` 0. */
++		hide: async function () {
++			if (initialized) await sendModalPromptMessage('modalPrompt.hide', null);
+ 		}
+ 	}
+ }

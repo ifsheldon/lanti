@@ -1,0 +1,431 @@
+--- a/src/common/ui/ProgressWindow.jsx
++++ b/src/common/ui/ProgressWindow.jsx
+@@ -105,6 +105,7 @@
+ 		this.updateSelectedTags = this.updateSelectedTags.bind(this);
+ 		this.onTagAutocompleteShown = this.onTagAutocompleteShown.bind(this);
+ 		this.sendUpdate	= this.sendUpdate.bind(this);
++		this.held = false;
+ 	}
+ 	
+ 	getInitialState() {
+@@ -117,7 +118,11 @@
+ 			errors: [],
+ 			note: "",
+ 			selectedTags: new Set(),
+-			extraHeightForTagAutocomplete: 0
++			extraHeightForTagAutocomplete: 0,
++			// The item whose key was just copied
++			copied: null,
++			// The person is moving about in it with the keyboard
++			keyboard: false
+ 		};
+ 	}
+ 	
+@@ -137,7 +142,8 @@
+ 		
+ 		this.sendMessage('registered');
+ 		
+-		document.querySelector("#progress-window").setAttribute("aria-label", Zotero.getString('general_saveTo', 'Zotero'));
++		document.querySelector("#progress-window").setAttribute("aria-label", Zotero.getString('general_saveTo', ZOTERO_CONFIG.CLIENT_NAME));
++		Zotero.Lanti.status().then(({ shows }) => this.setState({ shows }));
+ 		Zotero.Connector.getPref('canUserAddNote').then(res => {
+ 			this.canUserAddNote = res;
+ 		});
+@@ -150,6 +156,13 @@
+ 	
+ 	
+ 	componentDidUpdate() {
++		// Nothing closes by itself while it waits for an answer
++		let held = this.waits();
++		if (held != this.held) {
++			this.held = held;
++			this.sendMessage('hold', held);
++		}
++
+ 		// Focus the recents drop-down
+ 		if (this.focusHeadlineSelect) {
+ 			this.focusHeadlineSelect = false;
+@@ -223,7 +236,7 @@
+ 		if (!targets) {
+ 			state.targetSelectorShown = false;
+ 		}
+-		let targetName = target?.name || "zotero.org";
++		let targetName = target?.name || "";
+ 		// Alert that the item is being saved or has already been saved
+ 		let alert = this.done ? Zotero.getString("progressWindow_alreadySaved") : `${text} ${targetName}`;
+ 		document.getElementById("messageAlert").textContent = alert; 
+@@ -280,9 +293,19 @@
+ 			else if (typeof progress == 'number') {
+ 				p.percentage = progress;
+ 			}
++			if (typeof progress == 'number' && progress >= 0) {
++				p.failed = false;
++			}
+ 			if (params.itemType) {
+ 				p.itemType = params.itemType
+ 			}
++			p.error = params.error;
++			p.offersPDF = params.offersPDF;
++			// A new object, so that what is shown follows
++			if (params.report) {
++				p.report = params.report;
++				p.busy = false;
++			}
+ 			return newState;
+ 		});
+ 		// Do not being announcing alerts until all top level items are loaded
+@@ -383,7 +406,7 @@
+ 		if (!this.supportsTagsAutocomplete) {
+ 			tags = tags.join(",");
+ 		}
+-		this.sendMessage('updated', { target: this.target, note: this.state.note, tags });
++		this.sendMessage('updated', { target: this.target, tags });
+ 	}
+ 	
+ 	//
+@@ -394,9 +417,55 @@
+ 		if (this.state.targetSelectorShown) {
+ 			this.focusTreeOnUpdate = true;
+ 		}
++		// The place can be known before the frame is seen, and what isn't seen takes no focus
++		window.requestAnimationFrame(() => {
++			if (this.headlineSelectNode.current && document.activeElement == document.body) {
++				this.ignoreHeadlineSelectFocus = true;
++				this.headlineSelectNode.current.focus();
++			}
++		});
+ 	}
+ 	
+ 	handleHidden() {
++		this.setState({ keyboard: false, copied: null });
++	}
++
++	/** Whether it stays open until the person is done with it. */
++	waits() {
++		if (this.state.targetSelectorShown || this.state.keyboard) return true;
++		if (this.state.errors.some(([name]) => name != 'fallback')) return true;
++		return Array.from(this.state.itemProgress.values()).some(item => {
++			return item.failed || item.busy || item.report?.status == 'failed' || item.report?.choices?.length;
++		});
++	}
++
++	/** Tell the page's script what the person wants done with an item. */
++	act(item, action, choice) {
++		this.setState((prevState) => {
++			let itemProgress = new Map(prevState.itemProgress);
++			let p = itemProgress.get(item?.id);
++			if (p && action != 'show') p.busy = true;
++			return { itemProgress, errors: [] };
++		});
++		this.sendMessage('act', { id: item?.id, action, choice });
++	}
++
++	async copyKey(item) {
++		const key = item.report.key;
++		try {
++			await navigator.clipboard.writeText(key);
++		}
++		catch (e) {
++			// A page can forbid its frames the clipboard; the older way asks only for a click
++			let input = document.createElement('textarea');
++			input.value = key;
++			document.body.append(input);
++			input.select();
++			document.execCommand('copy');
++			input.remove();
++		}
++		this.setState({ copied: item.id });
++		setTimeout(() => this.setState((s) => s.copied == item.id ? { copied: null } : null), 1500);
+ 	}
+ 	
+ 	handleMouseEnter() {
+@@ -507,10 +576,10 @@
+ 				selectedTags = new Set();
+ 			}
+ 		}
++		this.target = target;
+ 		this.setState({ target, selectedTags }, () => {
+ 			this.sendUpdate();
+ 		});
+-		this.target = target;
+ 		this.handleUserInteraction();
+ 	}
+ 	
+@@ -565,6 +634,7 @@
+ 		}
+ 	}
+ 	handleKeyDown(event) {
++		if (event.key == 'Tab') this.setState({ keyboard: true });
+ 		if (event.target.classList.contains("ProgressWindow-filterInput")) {
+ 			// Escape from a non-empty collections filter just clears it 
+ 			if (event.key == 'Escape' && event.target.value.length > 0) {
+@@ -670,16 +740,39 @@
+ 	renderHeadline() {
+ 		return (
+ 			<div className="ProgressWindow-headline">
+-				{this.state.headlineText}
+-				{this.state.targets
++				{this.headline()}
++				{this.nothingNew() ? "" : this.state.targets
+ 					? this.renderHeadlineSelect()
+ 					: (this.state.target ? this.renderHeadlineTarget() : "")}
++				<button className="ProgressWindow-close"
++						onClick={this.handleDone}
++						title={Zotero.getString('lanti_close')}
++						aria-label={Zotero.getString('lanti_close')}/>
+ 				<div id="messageAlert" role="alert" style={{ fontSize: 0 }}/>
+ 				<div id="messageLog" role="log" aria-relevant="additions" style={{ fontSize: 0 }}/>
+ 			</div>
+ 		);
+ 	}
+ 	
++	reports() {
++		return Array.from(this.state.itemProgress.values()).filter(item => !item.parentItem).map(item => item.report);
++	}
++
++	/** The save is over and made nothing: there is no place to change. */
++	nothingNew() {
++		let reports = this.reports();
++		return reports.length > 0 && reports.every(report => report && report.status != 'created');
++	}
++
++	headline() {
++		let reports = this.reports();
++		if (this.nothingNew()) {
++			return Zotero.getString(reports.every(report => report.status == 'failed') ? 'lanti_notSaved' : 'lanti_nothingNew');
++		}
++		if (reports.length && reports.every(report => report)) return Zotero.getString('lanti_savedTo');
++		return this.state.headlineText;
++	}
++
+ 	renderHeadlineSelect() {
+ 		var rowTargets = [
+ 			this.state.target,
+@@ -833,7 +926,7 @@
+ 	}
+ 
+ 	renderTargetSelector() {
+-		if (!this.state.targetSelectorShown) return "";
++		if (!this.state.targetSelectorShown || this.nothingNew()) return "";
+ 		const filterElement = (
+ 			<div className="ProgressWindow-filterWrapper">
+ 				<input
+@@ -957,15 +1050,14 @@
+ 				marginTop: "4px",
+ 				marginLeft: "12px"
+ 			},
+-			item.failed && {
+-				opacity: "1",
+-				color: "red"
++			(item.failed || item.report) && {
++				opacity: "1"
+ 			}
+ 		);
+ 		var iconStyle = Object.assign(
+ 			{},
+ 			{},
+-			item.failed && {
++			(item.failed || item.report?.status == 'failed') && {
+ 				backgroundImage: `url('${Zotero.UI.style.imageBase}toolbar/cross.png')`,
+ 				backgroundPosition: ""
+ 			},
+@@ -976,7 +1068,7 @@
+ 				backgroundSize: "auto"
+ 			},
+ 			// Show item type icon on completion
+-			(!item.failed && (!item.percentage || item.percentage == 100)) && {
++			(!item.failed && item.report?.status != 'failed' && (!item.percentage || item.percentage == 100)) && {
+ 				backgroundImage: `url('${item.iconSrc}')`,
+ 				backgroundPosition: "",
+ 				backgroundSize: "contain"
+@@ -984,14 +1076,90 @@
+ 		);
+ 		
+ 		return (
+-			<div key={item.id} className="ProgressWindow-item" style={itemStyle}>
++			<div key={item.id} className={"ProgressWindow-item" + (item.failed ? " is-failed" : "")} style={itemStyle}>
+ 				<div className="ProgressWindow-itemIcon" style={iconStyle}></div>
+ 				<div className="ProgressWindow-itemText">
+-					{item.title}
++					<div className="ProgressWindow-itemTitle">
++						{item.failed ? Zotero.getString('lanti_pdfFailed') : item.title}
++					</div>
++					{this.renderReport(item)}
+ 				</div>
+ 			</div>
+ 		);
+ 	}
++
++	/**
++	 * What became of an item, and what can be done about it
++	 */
++	renderReport(item) {
++		const { report } = item;
++		const action = (name, args, act) => (
++			<button key={name} className="ProgressWindow-action" disabled={item.busy}
++					onClick={act}>{Zotero.getString(name, args)}</button>
++		);
++		// Enter on a button presses it, and doesn't close the popup as elsewhere
++		const row = (notes, actions) => (
++			<div className="ProgressWindow-report" onKeyPress={(e) => e.stopPropagation()}>
++				{notes}
++				{actions.length ? <div className="ProgressWindow-actions">{actions}</div> : ""}
++			</div>
++		);
++		const note = (text, more = "") => <div className={"ProgressWindow-note" + more}>{text}</div>;
++
++		// The PDF of an item
++		if (item.parentItem) {
++			if (!item.failed) return "";
++			let parent = this.state.itemProgress.get(item.parentItem);
++			return row(item.error ? note(item.error) : "", [
++				<button key="retryPDF" className="ProgressWindow-action" disabled={parent?.busy}
++						onClick={() => this.act(parent, 'retryPDF')}>{Zotero.getString('general_tryAgain')}</button>
++			]);
++		}
++		if (!report) return "";
++		if (report.status == 'failed') {
++			return row(note(Zotero.getString('lanti_failed', report.error?.message || ''), " is-failed"),
++				item.id == 'pdf' ? [] : [action('general_tryAgain', [], () => this.act(item, 'retry'))]);
++		}
++
++		const { key, choices = [], versions, hasPDF, possibleDuplicates } = report;
++		let actions = [];
++		if (choices.length) {
++			// Without a PDF on this page there is nothing to put into the item
++			if (item.offersPDF && versions) {
++				actions.push(action('lanti_replaceVersion', `v${versions.new}`, () => this.act(item, 'choose', 'replace')));
++				actions.push(action('lanti_keepBoth', [], () => this.act(item, 'choose', 'version')));
++			}
++			else if (item.offersPDF) {
++				actions.push(action(hasPDF ? 'lanti_replacePDF' : 'lanti_addPDF', [], () => this.act(item, 'choose', 'replace')));
++			}
++			actions.push(action('lanti_saveAnother', [], () => this.act(item, 'choose', 'new')));
++			actions.push(action('lanti_leave', [], () => this.act(item, 'choose', 'cancel')));
++		}
++		return row(
++			<React.Fragment>
++				{report.status == 'other_version' && versions
++					? note(Zotero.getString('lanti_otherVersion', [`v${versions.have}`, `v${versions.new}`]))
++					: report.status == 'duplicate' ? note(Zotero.getString('lanti_there')) : ""}
++				{possibleDuplicates?.length ? note(Zotero.getString('lanti_maybeDuplicate', possibleDuplicates.join(', '))) : ""}
++				{key
++					? <div className="ProgressWindow-keyRow">
++						<button className="ProgressWindow-key" title={Zotero.getString('lanti_copyKey')}
++								aria-label={`${Zotero.getString('lanti_copyKey')}: ${key}`}
++								onClick={() => this.copyKey(item)}>{key}</button>
++						<span className="ProgressWindow-copied" role="status">
++							{this.state.copied == item.id ? Zotero.getString('lanti_copied') : ""}
++						</span>
++						{this.state.shows
++							? <button className="ProgressWindow-action" onClick={() => this.act(item, 'show')}>
++								{Zotero.getString('lanti_show', ZOTERO_CONFIG.CLIENT_NAME)}
++							</button>
++							: ""}
++					</div>
++					: ""}
++			</React.Fragment>,
++			actions
++		);
++	}
+ 	
+ 	renderErrors() {
+ 		return (
+@@ -1008,13 +1176,15 @@
+ 		var contents = "";
+ 		
+ 		if (err === "translationError") {
+-			let url = "https://www.zotero.org/support/troubleshooting_translator_issues";
+-			let pageName = Zotero.getString('progressWindow_error_troubleshootingTranslatorIssues');
+-			let pageLink = `<a href="${url}" title="${url}">${pageName}</a>`;
+-			let html = {
+-				__html: Zotero.getString("progressWindow_error_translation", pageLink)
+-			};
+-			contents = <span dangerouslySetInnerHTML={html}/>;
++			contents = (
++				<span onKeyPress={(e) => e.stopPropagation()}>
++					{Zotero.getString('lanti_translationFailed')}
++					{" "}
++					<button className="ProgressWindow-action" onClick={() => this.act(null, 'webpage')}>
++						{Zotero.getString('lanti_saveAsPage')}
++					</button>
++				</span>
++			);
+ 		}
+ 		else if (err === "fallback") {
+ 			let t1 = `<b>${args[0]}</b>`
+@@ -1024,44 +1194,21 @@
+ 			};
+ 			contents = <span dangerouslySetInnerHTML={html}/>;
+ 		}
+-		else if (err === "noTranslator") {
+-			contents = Zotero.getString('progressWindow_error_noTranslator', ZOTERO_CONFIG.CLIENT_NAME);
+-		}
+-		else if (err === "collectionNotEditable") {
+-			contents = Zotero.getString('progressWindow_error_collectionNotEditable', ZOTERO_CONFIG.CLIENT_NAME);
+-		}
+-		else if (err === "clientRequired") {
+-			contents = Zotero.getString('progressWindow_error_clientRequired', ZOTERO_CONFIG.CLIENT_NAME);
+-		}
+-		else if (err === "upgradeClient") {
+-			let clientName = ZOTERO_CONFIG.CLIENT_NAME;
+-			let url = ZOTERO_CONFIG.CLIENT_DOWNLOAD_URL;
+-			let pageName = Zotero.getString('progressWindow_error_upgradeClient_latestVersion');
+-			let pageLink = `<a href="${url}">${pageName}</a>`;
+-			let html = {
+-				__html: Zotero.getString("progressWindow_error_upgradeClient", [clientName, pageLink])
+-			};
+-			contents = <span dangerouslySetInnerHTML={html}/>;
+-		}
+-		else if (err === "siteAccessLimits") {
+-			const translator = `<b>${args[0]}</b>`;
+-			const siteAccessURL = "https://www.zotero.org/support/kb/site_access_limits";
+-			const siteAccessTitle = Zotero.getString('progressWindow_error_siteAccessLimits');
+-			let siteAccessLink = `<a href="${siteAccessURL}" title="${siteAccessTitle}">${siteAccessTitle}</a>`;
+-			let html = {
+-				__html: Zotero.getString("progressWindow_error_siteAccessLimitsError", [translator, siteAccessLink])
+-			};
+-			contents = <span dangerouslySetInnerHTML={html}/>;
+-		}
+-		else if (err === "unexpectedError") {
+-			let url = "https://www.zotero.org/support/getting_help";
+-			contents = <span dangerouslySetInnerHTML={{
+-				__html: Zotero.getString('progressWindow_error_unexpected', url)
+-			}}/>;
++		else {
++			// Plain text: what is in `args` comes from a site or the app
++			let name = {
++				missing: 'lanti_missing',
++				onlyPDF: 'lanti_onlyPDF',
++				clientRequired: 'progressWindow_error_clientRequired',
++				siteAccessLimits: 'lanti_siteLimits',
++				updateFailed: 'lanti_updateFailed',
++				unexpectedError: 'lanti_failed'
++			}[err];
++			contents = Zotero.getString(name, err === "clientRequired" ? ZOTERO_CONFIG.CLIENT_NAME : args.map(String));
+ 		}
+ 
+ 		return (
+-			<div className="ProgressWindow-error" key={index} role="alert">
++			<div className={err == "fallback" ? "ProgressWindow-note" : "ProgressWindow-error"} key={index} role="alert">
+ 				{contents}
+ 			</div>
+ 		);
+@@ -1070,7 +1217,7 @@
+ 	render() {
+ 		return (
+ 			<div ref={(el) => {this.rootNode = el}}
+-					className="ProgressWindow-box"
++					className={"ProgressWindow-box" + (this.state.keyboard ? " by-keyboard" : "")}
+ 					onMouseEnter={this.handleMouseEnter}
+ 					onMouseLeave={this.handleMouseLeave}
+ 					onClick={this.handleUserInteraction}
+@@ -1093,7 +1240,7 @@
+ 			: "collection.svg";
+ 		var style = {
+ 			maskImage: `url('${Zotero.UI.style.imageBase}${image}')`,
+-			backgroundColor: '#4072E4'
++			backgroundColor: 'var(--accent-text)'
+ 		};
+ 		return <div className="ProgressWindow-targetIcon" style={style} />;
+ 	}

@@ -1,0 +1,10 @@
+--- a/src/browserExt/translateHost/translateHost.js
++++ b/src/browserExt/translateHost/translateHost.js
+@@ -164,6 +164,7 @@
+ 		let result = await Zotero.TranslateWeb.translate(translateOptions);
+ 		return {
+ 			items: result.items,
++			incomplete: result.incomplete,
+ 			proxy: result.proxy?.toJSON ? result.proxy.toJSON() : result.proxy
+ 		};
+ 	},

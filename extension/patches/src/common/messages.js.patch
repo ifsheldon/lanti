@@ -1,0 +1,139 @@
+--- a/src/common/messages.js
++++ b/src/common/messages.js
+@@ -66,7 +66,6 @@
+ const MESSAGE_SEPARATOR = ".";
+ var MESSAGES = {
+ 	Translators: {
+-		updateFromRemote: true,
+ 		get: {
+ 			background: {
+ 				preSend: async function(translators) {
+@@ -142,24 +141,6 @@
+ 			background: {minArgs: 1}
+ 		},
+ 		callMethod: true,
+-		saveSingleFile: {
+-			inject: {
+-				preSend: async function(args) {
+-					if (Zotero.isChromium) {
+-						args[1].snapshotContent = await Zotero.Messaging.sendAsChunks(args[1].snapshotContent);
+-					}
+-					return args;
+-				},
+-			},
+-			background: {
+-				postReceive: async function(args) {
+-					if (Zotero.isChromium) {
+-						args[1].snapshotContent = Zotero.Messaging.getChunkedPayload(args[1].snapshotContent);
+-					}
+-					return args;
+-				}
+-			}
+-		},
+ 		getClientVersion: {
+ 			background: {minArgs: 1}
+ 		},
+@@ -205,10 +186,8 @@
+ 		onZoteroButtonElementClick: true,
+ 		onHistoryStateUpdated: false,
+ 		injectScripts: true,
+-		injectSingleFile: true,
+ 		isIncognito: true,
+ 		isTabFocused: true,
+-		newerVersionRequiredPrompt: true,
+ 		openTab: false,
+ 		openConfigEditor: false,
+ 		openPreferences: false,
+@@ -222,32 +201,12 @@
+ 	ItemSaver: {
+ 		saveAttachmentToZotero: true,
+ 		saveStandaloneAttachmentToZotero: true,
+-		saveAttachmentToServer: {
+-			inject: {
+-				preSend: async function(args) {
+-					if (Zotero.isChromium) {
+-						let attachment = args[0];
+-						if (typeof attachment.data === 'string' && attachment.mimeType === 'text/html') {
+-							attachment.data = await Zotero.Messaging.sendAsChunks(attachment.data);
+-						}
+-					}
+-					return args;
+-				},
+-			},
+-			background: {
+-				postReceive: async function(args, tab) {
+-					if (Zotero.isChromium) {
+-						let attachment = args[0];
+-						if (typeof attachment.data === 'string' && attachment.mimeType === 'text/html') {
+-							attachment.data = Zotero.Messaging.getChunkedPayload(attachment.data);
+-						}
+-					}
+-					args.push(tab);
+-					return args;
+-				}
+-			}
+-		}
+ 	},
++	// What the app is doing, and bringing it up: see lanti.js.
++	Lanti: {
++		status: true,
++		open: true
++	},
+ 	Errors: {
+ 		log: false,
+ 		getErrors: true,
+@@ -280,41 +239,11 @@
+ 		},
+ 		receiveChunk: true
+ 	},
+-	API: {
+-		authorize: true,
+-		onAuthorizationComplete: false,
+-		clearCredentials: false,
+-		getUserInfo: true,
+-		run: true,
+-		uploadAttachment: {
+-			inject: {
+-				preSend: async function(args) {
+-					args[0].data = packArrayBuffer(args[0].data);
+-					return args;
+-				}
+-			},
+-			background: {
+-				postReceive: async function(args) {
+-					args[0].data = await unpackArrayBuffer(args[0].data);
+-					return args;
+-				}
+-			}
+-		}
+-	},
+-	GoogleDocs_API: {
+-		onAuthComplete: false,
+-		run: {
+-			background: {minArgs: 3}
+-		},
+-		getDocument: true,
+-		batchUpdateDocument: true
+-	},
+ 	Prefs: {
+ 		set: false,
+ 		getAll: true,
+ 		getDefault: true,
+ 		getAsync: true,
+-		removeAllCachedTranslators: true,
+ 		clear: false
+ 	},
+ 	Proxies: {
+@@ -326,12 +255,6 @@
+ 	},
+ 	WebRequestIntercept: {
+ 		replaceUserAgent: true,
+-	},
+-	ContentTypeHandler: {
+-		handleImportableStyle: true,
+-		handleImportableContent: true,
+-		enable: false,
+-		disable: false,
+ 	}
+ };
+ 

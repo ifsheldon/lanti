@@ -1,0 +1,58 @@
+/*
+	Part of the Lanti Connector, a modified version of the Zotero Connector: see COPYING.
+	Copyright © 2026 Reifying. Based on work copyright © Corporation for Digital Scholarship.
+*/
+
+@import "../colors.css";
+
+body {
+	display: grid;
+	grid-template-columns: 180px minmax(0, 680px);
+	justify-content: center;
+	gap: 32px;
+	margin: 40px 24px;
+	background-color: var(--bg-window);
+	color: var(--text);
+	font: 13px/1.5 var(--ui);
+}
+
+.pane { border-radius: 6px; cursor: default; }
+.pane:hover { background-color: var(--hover); }
+.pane.selected { background-color: var(--selected); }
+.pane-label { display: block; padding: 5px 10px; border-radius: 6px; color: var(--text-strong); text-decoration: none; }
+
+.content { display: none; }
+.content.selected { display: block; }
+
+.group {
+	margin-bottom: 16px;
+	padding: 16px;
+	background-color: var(--bg-surface);
+	border: 1px solid var(--border-weak);
+	border-radius: 8px;
+}
+.group-title { margin-bottom: 8px; color: var(--text-strong); font-weight: 600; }
+.group-content div, .group-content p { margin: 10px 0 0; }
+.group-content div:first-child, .group-content p:first-child { margin: 0; }
+
+.proxy-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; }
+
+label { display: inline-flex; align-items: center; margin-inline-end: 12px; }
+input { margin: 0 4px 0 0; }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+
+input[type=button], input[type=text], select, textarea {
+	box-sizing: border-box;
+	background-color: var(--bg-raised);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+}
+input[type=button] { min-height: 26px; padding: 2px 12px; }
+input[type=button]:not([disabled]):hover { background-image: linear-gradient(var(--hover), var(--hover)); }
+input[type=button]:not([disabled]):active { background-image: linear-gradient(var(--pressed), var(--pressed)); }
+input[type=button][disabled] { opacity: .5; }
+input[type=text] { min-height: 26px; padding: 2px 8px; }
+label > input[type=text] { margin-inline-start: 6px; }
+select[multiple] { overflow: auto; padding: 4px; }
+textarea { padding: 8px; color: var(--text); font: 12px/1.5 var(--mono); }
+a { color: var(--accent-text); }

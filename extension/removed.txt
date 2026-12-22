@@ -1,0 +1,8 @@
+src/browserExt/confirm/confirm.html
+src/browserExt/confirm/confirm.js
+src/browserExt/contentTypeHandler.js
+src/browserExt/styleInterceptRules.json
+src/common/integration/connectorIntegration.js
+src/common/oauthsimple.js
+src/common/singlefile.js
+src/common/updaterFix.js

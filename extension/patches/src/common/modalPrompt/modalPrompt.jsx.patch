@@ -1,0 +1,30 @@
+--- a/src/common/modalPrompt/modalPrompt.jsx
++++ b/src/common/modalPrompt/modalPrompt.jsx
+@@ -24,6 +24,7 @@
+ */
+ 
+ window.onload = async function () {
++	let close;
+ 	Zotero.Messaging.addMessageListener('modalPrompt.show', async function(props) {
+ 		window.focus();
+ 		var deferred = Zotero.Promise.defer();
+@@ -32,6 +33,7 @@
+ 			<Zotero.UI.ModalPrompt onClose={onClose} {...props}/>
+ 		);
+ 		function onClose(state, event) {
++			close = null;
+ 			deferred.resolve({
+ 				button: event ? parseInt(event.target.name || 0) : 0,
+ 				checkboxChecked: state.checkboxChecked,
+@@ -42,8 +44,11 @@
+ 		}
+ 		ReactDOM.render(prompt, div);
+ 		document.body.appendChild(div);
++		close = onClose;
+ 		return await deferred.promise;
+ 	});
++	// What was asked has been answered some other way
++	Zotero.Messaging.addMessageListener('modalPrompt.hide', () => close?.({}));
+ 
+ 	// To enable testing with mocha
+ 	Zotero.isInject = true;

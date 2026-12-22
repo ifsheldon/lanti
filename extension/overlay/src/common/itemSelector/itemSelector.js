@@ -1,0 +1,99 @@
+/*
+	Part of the Lanti Connector, a modified version of the Zotero Connector.
+	Copyright © 2026 Reifying. Based on work copyright © Corporation for Digital Scholarship
+	and the Center for History and New Media, George Mason University.
+
+	This program is free software: you can redistribute it and/or modify it under the terms of the
+	GNU Affero General Public License as published by the Free Software Foundation, either version 3
+	of the License, or (at your option) any later version. It comes without any warranty. See the
+	COPYING file, or <https://www.gnu.org/licenses/>.
+*/
+
+/**
+ * Which results of a list to save. Only what is ticked is fetched from the site.
+ */
+// Read by sendMessage() in itemSelector_browserSpecific.js
+var tabID, items, responseSent = false;
+
+async function load() {
+	Zotero.Messaging.init();
+	await Zotero.i18n.init();
+	Zotero.i18n.translateFragment(document);
+	const $ = (id) => document.getElementById(id);
+
+	let offered;
+	[tabID, offered] = JSON.parse(decodeURIComponent(window.location.hash.slice(1)));
+	const rows = Object.entries(offered).map(([link, item]) => {
+		// Most scripts give a title, some an object that says it is ticked to begin with
+		const title = item?.title ?? item;
+		let row = document.createElement('label');
+		let box = document.createElement('input');
+		box.type = 'checkbox';
+		box.checked = !!item?.checked;
+		let text = document.createElement('span');
+		text.className = 'title';
+		text.textContent = title;
+		row.append(box, text);
+		$('list').append(row);
+		return { link, item, title: String(title).toLowerCase(), row, box };
+	});
+
+	const update = () => {
+		const shown = rows.filter(r => !r.row.hidden), ticked = rows.filter(r => r.box.checked);
+		$('count').textContent = Zotero.getString('lanti_select_count', [String(ticked.length), String(rows.length)]);
+		$('save').disabled = !ticked.length;
+		// "All" is of what the filter shows
+		const n = shown.filter(r => r.box.checked).length;
+		$('all').checked = n > 0 && n == shown.length;
+		$('all').indeterminate = n > 0 && n < shown.length;
+	};
+	const save = () => {
+		const ticked = rows.filter(r => r.box.checked);
+		if (!ticked.length) return;
+		items = Object.fromEntries(ticked.map(r => [r.link, r.item]));
+		sendMessage();
+	};
+	const cancel = () => {
+		items = false;
+		sendMessage();
+	};
+
+	$('list').addEventListener('change', update);
+	$('filter').addEventListener('input', () => {
+		const words = $('filter').value.toLowerCase().split(/\s+/).filter(Boolean);
+		// A ticked row stays in sight: it is saved whatever the filter says
+		for (let r of rows) r.row.hidden = !r.box.checked && !words.every(w => r.title.includes(w));
+		update();
+	});
+	$('all').addEventListener('change', () => {
+		for (let r of rows) if (!r.row.hidden) r.box.checked = $('all').checked;
+		update();
+	});
+	$('save').addEventListener('click', save);
+	$('cancel').addEventListener('click', cancel);
+	window.addEventListener('keydown', (event) => {
+		if (event.isComposing) return;
+		if (event.key == 'Escape') cancel();
+		else if (event.key == 'Enter' && event.target.localName != 'button') save();
+	});
+	update();
+	$('filter').focus();
+
+	// The app names those it has by what their addresses say. The rest it knows once they are read.
+	try {
+		let { items: there } = await Zotero.Connector.callMethod({ method: 'known', timeout: 10e3 }, { items: rows.map(r => r.link) });
+		for (let r of rows) {
+			if (!there[r.link]) continue;
+			let mark = document.createElement('span');
+			mark.className = 'there';
+			mark.textContent = Zotero.getString('lanti_there');
+			mark.title = there[r.link];
+			r.row.append(mark);
+		}
+	}
+	catch (e) {
+		Zotero.logError(e);
+	}
+}
+
+load();

@@ -1,0 +1,80 @@
+--- a/src/browserExt/hostPermissions.js
++++ b/src/browserExt/hostPermissions.js
+@@ -25,25 +25,15 @@
+ 
+ Zotero.HostPermissions = new function() {
+ 	const LOCALHOST_DOMAIN = '127.0.0.1';
+-	const REPOSITORY_DOMAIN = 'repo.zotero.org';
+ 	const DOMAIN_CONFIG = {
+ 		[LOCALHOST_DOMAIN]: {
+ 			origin: 'http://127.0.0.1/*',
+ 			message: 'permissions_siteAccess_message_localhost_required'
+ 		},
+-		[REPOSITORY_DOMAIN]: {
+-			origin: 'https://repo.zotero.org/*',
+-			message: 'permissions_siteAccess_message_repo_required'
+-		},
+-		'api.zotero.org': {
+-			origin: 'https://api.zotero.org/*',
+-			message: 'permissions_siteAccess_message_api_required'
+-		}
+ 	};
+ 
+ 	this._permissionsPromptDisplayed = false;
+ 	this._localhostPromptDisplayed = false;
+-	this._repoPromptDisplayed = false;
+ 	// Set when a request was blocked with localhost access still missing, meaning Safari is
+ 	// treating the access as denied and won't show its permission dialog
+ 	this.localhostRequestBlocked = false;
+@@ -209,7 +199,6 @@
+ 		if (!Zotero.isSafari || this._permissionsPromptDisplayed) return;
+ 		this._permissionsPromptDisplayed = true;
+ 		let markLocalhostPromptShown = false;
+-		let markRepoPromptShown = false;
+ 
+ 		try {
+ 			const hasLocalhostPermission = await hasPermission(LOCALHOST_DOMAIN);
+@@ -227,8 +216,6 @@
+ 				nativePromptToFollow: showLocalhostPrompt
+ 			}, tab);
+ 
+-			let localhostAllowed = hasLocalhostPermission;
+-			let zoteroOnline = null;
+ 			if (showLocalhostPrompt) {
+ 				// Trigger Safari's native localhost permission prompt after the explanation.
+ 				try {
+@@ -236,33 +223,14 @@
+ 						active: true,
+ 						permissionPromptShown: true
+ 					}, tab);
+-					zoteroOnline = true;
+-				}
+-				catch (e) {
+-					zoteroOnline = false;
+ 				}
+-				// The user may have granted access in Safari's native prompt, so don't rely on the value
+-				// captured before the request.
+-				localhostAllowed = await hasPermission(LOCALHOST_DOMAIN);
++				catch (e) {}
+ 			}
+-			else if (localhostAllowed) {
+-				zoteroOnline = await Zotero.Connector.checkIsOnline();
+-			}
+-
+-			// Only fall back to the repository permission when localhost access exists and the ping proves
+-			// that Zotero itself is offline. A blocked localhost request cannot establish that.
+-			if (localhostAllowed && zoteroOnline === false && !this._repoPromptDisplayed) {
+-				this._repoPromptDisplayed = true;
+-				markRepoPromptShown = true;
+-				// Prompt that we need access to repo.zotero.org for translators when zotero is offline.
+-				await this.prompt({domains: [REPOSITORY_DOMAIN]}, tab);
+-			}
+ 		}
+ 		catch (e) {
+ 			// If displaying a prompt failed, roll back only the markers written during this attempt so a
+ 			// later page load can retry without disturbing successful prompts from earlier in the session.
+ 			if (markLocalhostPromptShown) this._localhostPromptDisplayed = false;
+-			if (markRepoPromptShown) this._repoPromptDisplayed = false;
+ 			this._permissionsPromptDisplayed = false;
+ 			Zotero.debug('Error checking host permissions: ' + e.message);
+ 		}

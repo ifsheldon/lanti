@@ -1,0 +1,11 @@
+--- a/src/common/preferences/config.html
++++ b/src/common/preferences/config.html
+@@ -27,7 +27,7 @@
+ <head>
+ 	<meta charset="UTF-8">
+ 	<link rel="stylesheet" type="text/css" media="screen" href="config.css" />
+-	<title>Zotero Connector Preferences - Advanced</title>
++	<title>Lanti Connector: advanced settings</title>
+ </head>
+ <body>
+ 

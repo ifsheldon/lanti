@@ -1,0 +1,325 @@
+--- a/src/common/inject/inject.jsx
++++ b/src/common/inject/inject.jsx
+@@ -34,6 +34,10 @@
+ 		return Zotero.Inject.confirm(props);
+ 	});
+ 
++	Zotero.Messaging.addMessageListener("confirmDone", function () {
++		return Zotero.ModalPrompt.hide();
++	});
++
+ 	Zotero.Messaging.addMessageListener("notify", (args) => Zotero.Inject.notify.apply(this, args));
+ 	
+ 	Zotero.Messaging.addMessageListener("ping", function () {
+@@ -88,15 +92,12 @@
+ 		}, false);
+ 		
+ 		this._addMessageListeners();
+-		this._addZoteroButtonElementListener();
+ 		
+ 		// The MV3 service worker can't check the color scheme itself
+ 		if (Zotero.isManifestV3 && isTopWindow) {
+ 			this._reportColorScheme();
+ 		}
+ 		
+-		this._handleOAuthComplete()
+-
+ 		if(document.readyState !== "complete") {
+ 			window.addEventListener("pageshow", function(e) {
+ 				if(e.target !== document) return;
+@@ -118,17 +119,6 @@
+ 		});
+ 	},
+ 	
+-	/**
+-	 * Call OAuth complete listeners if on the relevant URL
+-	 */
+-	_handleOAuthComplete() {
+-		if(document.location.href.substr(0, ZOTERO_CONFIG.OAUTH.ZOTERO.CALLBACK_URL.length+1) === ZOTERO_CONFIG.OAUTH.ZOTERO.CALLBACK_URL+"?") {
+-			Zotero.API.onAuthorizationComplete(document.location.href.substr(ZOTERO_CONFIG.OAUTH.ZOTERO.CALLBACK_URL.length+1));
+-		} else if (document.location.href.substr(0, ZOTERO_CONFIG.OAUTH.ZOTERO.CALLBACK_URL.length+1) === ZOTERO_CONFIG.OAUTH.GOOGLE_DOCS.CALLBACK_URL+"#") {
+-			Zotero.GoogleDocs_API.onAuthComplete(document.location.href);
+-		}
+-	},
+-	
+ 	_addMessageListeners() {
+ 		// add listener for translate message from background page
+ 		Zotero.Messaging.addMessageListener("translate", function(data) {
+@@ -142,6 +132,10 @@
+ 		Zotero.Messaging.addMessageListener('updateSession', (data) => {
+ 			return Zotero.PageSaving.onUpdateSession(data);
+ 		})
++		// What the person says in the popup about one item: see PageSaving.onAct
++		Zotero.Messaging.addMessageListener('act', (data) => {
++			return Zotero.PageSaving.onAct(data);
++		});
+ 		// add listener to rerun detection on page modifications
+ 		Zotero.Messaging.addMessageListener("pageModified", Zotero.Utilities.debounce(function() {
+ 			Zotero.PageSaving.onPageLoad(true);
+@@ -150,10 +144,6 @@
+ 			Zotero.PageSaving.onPageLoad(true);
+ 		}, 1000));
+ 
+-		Zotero.Messaging.addMessageListener("firstUse", function () {
+-			return Zotero.Inject.firstUsePrompt();
+-		});
+-
+ 		Zotero.Messaging.addMessageListener("expiredBetaBuild", function () {
+ 			return Zotero.Inject.expiredBetaBuildPrompt();
+ 		});
+@@ -164,41 +154,6 @@
+ 		});
+ 	},
+ 
+-	_addZoteroButtonElementListener() {
+-		document.addEventListener("click", (e) => {
+-				// Only user-initiated, primary-button, no modifiers
+-				if ((!e.isTrusted && !Zotero.isDebug) || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+-					return;
+-				}
+-				
+-				// Find the nearest <a> with an href
+-				let a = e.target.closest("a[href]");
+-				if (!a) return;
+-				
+-				let url;
+-				try {
+-					url = new URL(a.href);
+-				}
+-				catch {
+-					return;
+-				}
+-				
+-				// Check for zotero.org/save
+-				if ((url.hostname == "www.zotero.org" || url.hostname == 'zotero.org') && url.pathname.startsWith("/save")) {
+-					e.preventDefault();
+-					e.stopPropagation();
+-		
+-					Zotero.debug("Inject: Zotero button element clicked");
+-					// A little indirection here, going via the background page,
+-					// but that's where the logic for button click is defined
+-					// although it will just send a message back here to PageSaving.
+-					Zotero.Connector_Browser.onZoteroButtonElementClick();
+-				}
+-			},
+-			{ capture: true }
+-		);
+-	},
+-	
+ 	/**
+ 	 * Check if React and components are loaded and if not - load into page.
+ 	 * 
+@@ -229,17 +184,7 @@
+ 
+ 	async confirm(props) {
+ 		await Zotero.initializedPromise;
+-		// Remove MV3 importConfirm hash from the history after displaying the prompt so that going back
+-		// does not trigger repeat prompts
+-		let resultPromise = Zotero.ModalPrompt.confirm(props);
+-		resultPromise.then(() => {
+-			let url = new URL(document.location.href)
+-			if (url.hash.includes('importConfirm')) {
+-				url.hash = "";
+-				history.replaceState(null, "", url.href)
+-			}
+-		});
+-		return resultPromise;
++		return Zotero.ModalPrompt.confirm(props);
+ 	},
+ 
+ 	/**
+@@ -288,136 +233,73 @@
+ 		});
+ 	},
+ 
+-	async firstUsePrompt() {
+-		var clientName = ZOTERO_CONFIG.CLIENT_NAME;
+-		return this.confirm({
+-			title: Zotero.getString('firstRun_title', clientName),
+-			button1Text: Zotero.getString('firstRun_acceptButton'),
+-			button2Text: "",
+-			message: Zotero.getString(
+-					'firstRun_text1',
+-					[
+-						clientName,
+-						"https://www.zotero.org/support/adding_items_to_zotero"
+-					]
+-				)
+-				+ '<br><br>'
+-				+ Zotero.getString(
+-					'firstRun_text2',
+-					[
+-						clientName,
+-						// TODO: Make download URL configurable (instead of just base URL + "download")
+-						ZOTERO_CONFIG.WWW_BASE_URL + "download/"
+-					]
+-				)
+-		});
+-	},
+-	
+ 	/**
+-	 * @param {Boolean} localhostDenied - Zotero is unreachable because Safari denies the
+-	 *     Connector access to 127.0.0.1, rather than because Zotero isn't running
++	 * Called before every save: whether the app is there to take it. When it isn't, the person is
++	 * asked to open it, and the save goes on by itself once it answers.
++	 *
++	 * @returns {Promise<Boolean>} whether to go on
+ 	 */
+-	async firstSaveToServerPrompt(localhostDenied=false) {
+-		var clientName = ZOTERO_CONFIG.CLIENT_NAME;
+-		
+-		let title, message;
+-		if (localhostDenied) {
+-			title = Zotero.getString('permissions_siteAccess_title');
+-			message = Zotero.getString('permissions_siteAccess_message_localhost_required')
+-				+ Zotero.getString(
+-					'permissions_siteAccess_message_domain_safari',
+-					[Zotero.getString('appConnector', clientName), '<b>127.0.0.1</b>']
+-				)
+-				+ Zotero.getString(
+-					'permissions_siteAccess_message_saveToServer',
+-					[Zotero.getString('appConnector', clientName), ZOTERO_CONFIG.DOMAIN_NAME]
+-				);
++	async checkActionToServer() {
++		let { state } = await Zotero.Lanti.status();
++		while (state != 'ready') {
++			const name = ZOTERO_CONFIG.CLIENT_NAME;
++			let result = await this._ask({
++				title: Zotero.getString({
++					offline: 'lanti_notOpen_title', other: 'lanti_other_title', empty: 'lanti_empty_title', silent: 'lanti_silent_title'
++				}[state], name),
++				message: Zotero.getString({
++					offline: 'lanti_notOpen_text', other: 'lanti_other_text', empty: 'lanti_empty_text', silent: 'lanti_silent_text'
++				}[state], name),
++				button1Text: state == 'other' ? Zotero.getString('general_tryAgain') : Zotero.getString('lanti_open', name),
++				button2Text: Zotero.getString('general_cancel')
++			});
++			if (result?.button !== 1) return false;
++			if (state == 'other') {
++				({ state } = await Zotero.Lanti.status());
++				continue;
++			}
++			state = await this._openAndWait(state);
++			if (!state) return false;
+ 		}
+-		else {
+-			title = Zotero.getString('error_connection_isAppRunning', clientName);
+-			message = Zotero.getString(
+-					'error_connection_save',
+-					[
+-						Zotero.getString('appConnector', clientName),
+-						clientName,
+-						ZOTERO_CONFIG.DOMAIN_NAME
+-					]
+-				)
+-				+ '<br /><br />'
+-				+ Zotero.Inject.getConnectionErrorTroubleshootingString();
+-		}
+-		var result = await this.confirm({
+-			button1Text: Zotero.getString('general_tryAgain'),
+-			button2Text: Zotero.getString('general_cancel'),
+-			button3Text: Zotero.getString('error_connection_enableSavingToOnlineLibrary'),
+-			title,
+-			message
+-		});
+-		
+-		switch (result.button) {
+-			case 1:
+-				return 'retry';
+-			
+-			case 3:
+-				return 'server';
+-			
+-			default:
+-				return 'cancel';
+-		}
++		return true;
+ 	},
+-	
+-	getConnectionErrorTroubleshootingString() {
+-		var clientName = ZOTERO_CONFIG.CLIENT_NAME;
+-		var connectorName = Zotero.getString('appConnector', ZOTERO_CONFIG.CLIENT_NAME);
+-		var downloadLink = 'https://www.zotero.org/download/';
+-		var troubleshootLink = 'https://www.zotero.org/support/kb/connector_zotero_unavailable';
+-		return Zotero.getString(
+-			'error_connection_downloadOrTroubleshoot',
+-			[downloadLink, clientName, troubleshootLink]
+-		);
+-	},
+-	
++
+ 	/**
+-	 * If Zotero is offline and attempting action fallback to zotero.org for first time: prompts about it
+-	 * Prompt only available on BrowserExt which supports programmatic injection
+-	 * Otherwise just resolves to true
++	 * Bring the app up and wait until it can take a paper.
+ 	 *
+-	 * @param {Boolean} permissionPromptShown - Skip the localhost permission explanation before
+-	 *     the status check, e.g., on a retry after it has already been displayed
+-	 * return {Promise<Boolean>} whether the action should proceed
++	 * @param {String} before - the state it was in
++	 * @returns {Promise<String|null>} the state it is in now (`silent` when a minute went by), or
++	 *     null when the person gave up
+ 	 */
+-	async checkActionToServer(permissionPromptShown=false) {
+-		var [firstSaveToServer, zoteroIsOnline] = await Zotero.Promise.all([
+-			Zotero.Prefs.getAsync('firstSaveToServer'),
+-			Zotero.Connector.checkIsOnline({active: true, permissionPromptShown})
+-		]);
+-		if (zoteroIsOnline) {
+-			return true;
++	async _openAndWait(before) {
++		await Zotero.Lanti.open();
++		let left = false;
++		let waiting = this._ask({
++			title: Zotero.getString('lanti_opening_title', ZOTERO_CONFIG.CLIENT_NAME),
++			message: Zotero.getString(before == 'empty' ? 'lanti_opening_empty' : 'lanti_opening_text', ZOTERO_CONFIG.CLIENT_NAME),
++			button1Text: Zotero.getString('general_cancel'),
++			button2Text: ''
++		}).then(() => left = true);
++		// Making a first project takes a person longer than an app takes to start
++		const until = Date.now() + (before == 'empty' ? 10 : 1) * 60e3;
++		let state = before;
++		while (!left && Date.now() < until) {
++			await Zotero.Promise.delay(1000);
++			if (left) break;
++			({ state } = await Zotero.Lanti.status());
++			if (state == 'ready' || state == 'other' || state != before) break;
+ 		}
+-		// null means Safari blocked the localhost request, leaving Zotero's status unknown
+-		let localhostDenied = zoteroIsOnline === null;
+-		if (!localhostDenied && Zotero.isSafari) {
+-			await Zotero.HostPermissions.prompt({
+-				domains: ['repo.zotero.org', 'api.zotero.org']
+-			});
+-		}
+-		if (!firstSaveToServer) {
+-			return true;
+-		}
+-		var result = await this.firstSaveToServerPrompt(localhostDenied);
+-		if (result == 'server') {
+-			Zotero.Prefs.set('firstSaveToServer', false);
+-			return true;
+-		}
+-		else if (result == 'retry') {
+-			// If we perform the retry immediately and Zotero is still unavailable the prompt returns instantly
+-			// making the user interaction confusing so we wait a bit first
+-			await Zotero.Promise.delay(500);
+-			return this.checkActionToServer(true);
+-		}
+-		return false;
++		if (left) return null;
++		await Zotero.Messaging.sendMessage('confirmDone', null);
++		await waiting;
++		return state == 'offline' ? 'silent' : state;
+ 	},
+-	
++
++	/** Ask in the page's top frame: the frame that saves may be a small one inside it. */
++	_ask(props) {
++		return Zotero.Messaging.sendMessage('confirm', props);
++	},
++
+ 	addKeyboardShortcut(eventDescriptor, fn, elem) {
+ 		elem = elem || document;
+ 		let listener = (event) => {

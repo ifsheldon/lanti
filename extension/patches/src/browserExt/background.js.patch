@@ -1,0 +1,243 @@
+--- a/src/browserExt/background.js
++++ b/src/browserExt/background.js
+@@ -143,7 +143,7 @@
+ 	 */
+ 	function _setDefaultIcon() {
+ 		browser.action.setIcon({
+-			path: getToolbarIconPaths(Zotero.isSafari ? "images/toolbar/z.png" : "images/toolbar/webpage-gray.png")
++			path: getToolbarIconPaths(Zotero.isSafari ? "images/toolbar/lanti.png" : "images/toolbar/webpage-gray.png")
+ 		});
+ 	}
+ 	
+@@ -340,16 +340,17 @@
+ 	 * Called to display select items dialog
+ 	 */
+ 	this.onSelect = async function(items, tab) {
+-		await Zotero.Connector_Browser.openWindow(
+-			browser.runtime.getURL("itemSelector/itemSelector.html")
+-				+ "#" + encodeURIComponent(JSON.stringify([tab.id, items])),
+-			{width: 600, height: 325}, tab
+-		);
+ 		try {
+ 			Zotero.Connector_Browser.setKeepServiceWorkerAlive(true);
+-			return await new Promise((resolve) => {
++			return await new Promise((resolve, reject) => {
+ 				let tabInfo = this.getTabInfo(tab.id);
+ 				tabInfo.selectCallback = resolve;
++				Zotero.Connector_Browser.openWindow(
++					browser.runtime.getURL("itemSelector/itemSelector.html")
++						+ "#" + encodeURIComponent(JSON.stringify([tab.id, items])),
++					// Closing the window is saying no: a choice made there has arrived before it closes
++					{width: 640, height: 480, onClose: () => resolve(false)}, tab
++				).catch(reject);
+ 			});
+ 		}
+ 		finally {
+@@ -369,13 +370,8 @@
+ 	 * @param [String|Boolean] version - either `false` or version string from X-Zotero-Version header
+ 	 */
+ 	this.onStateChange = function(version) {
+-		if (version) {
+-			Zotero.Prefs.set('firstSaveToServer', true);
+-			// TODO: Enable once 5.0 is out, so that ContentTypeHandlers show an upgradeClient message instead
+-			parseInt(version) >= 5 && Zotero.ContentTypeHandler.enable();
+-		} else {
+-			Zotero.ContentTypeHandler.disable();
+-		}
++		// Upstream takes over the opening of BibTeX and style files while its app runs. The app here
++		// imports no such files from the browser.
+ 	}
+ 	
+ 	this.onTabActivated = function(tab) {
+@@ -400,22 +396,6 @@
+ 	}
+ 	
+ 	/**
+-	 * Called if Zotero version is determined to be incompatible with Standalone
+-	 */
+-	this.newerVersionRequiredPrompt = function() {
+-		let clientName = ZOTERO_CONFIG.CLIENT_NAME;
+-		let url = ZOTERO_CONFIG.CLIENT_DOWNLOAD_URL;
+-		let pageName = Zotero.getString('progressWindow_error_upgradeClient_latestVersion');
+-		let pageLink = `<a href="${url}">${pageName}</a>`;
+-		
+-		return Zotero.Messaging.sendMessage('confirm', {
+-			title: Zotero.getString("general_warning"),
+-			button2Text: "",
+-			message: Zotero.getString("progressWindow_error_upgradeClient", [clientName, pageLink])
+-		});
+-	}
+-
+-	/**
+ 	 * Checks whether a given frame has any matching translators. Injects translation code
+ 	 * into the first frame on the page or if translators are found.
+ 	 * 
+@@ -616,14 +596,6 @@
+ 		}
+ 	};
+ 
+-	this.injectSingleFile = async function(tab, frameId) {
+-		Zotero.debug("SingleFile: injecting SingleFile into page");
+-		const singleFileScripts = ["lib/SingleFile/single-file-bootstrap.js", "lib/SingleFile/single-file.js"]
+-		await this.injectScripts(singleFileScripts, tab, frameId)
+-		// Also inject the config object
+-		await this.injectScripts('singlefile-config.js', tab, frameId);
+-	};
+-	
+ 	this.openWindow = async function(url, options={}, tab=null) {
+ 		if (!tab) {
+ 			tab = await getCurrentTab();
+@@ -660,7 +632,8 @@
+ 		}
+ 		if (typeof options.onClose == 'function') {
+ 			browser.windows.onRemoved.addListener(function onClose(id) {
+-				if (id == win.id) options.onClose();
++				if (id != win.id) return;
++				options.onClose();
+ 				browser.windows.onRemoved.removeListener(onClose);
+ 			});
+ 		}
+@@ -765,7 +738,7 @@
+ 		if (!tab) {
+ 			tab = await getCurrentTab();
+ 		}
+-		if (Zotero.Prefs.get('firstUse') || _isBetaBuildBeyondExpiration) return _showMessageButton(tab);
++		if (_isBetaBuildBeyondExpiration) return _showMessageButton(tab);
+ 		if (!tab.active || tab.id < 0) return;
+ 		let url = tab.url || tab.pendingUrl;
+ 		if (!url) {
+@@ -819,7 +792,6 @@
+ 		if (translators && translators.length) {
+ 			_showTranslatorIcon(tab, translators[0]);
+ 			_showTranslatorContextMenuItem(translators, saveMenuID);
+-			_showNoteContextMenuItems(translators, saveMenuID);
+ 		} else if (isPDF) {
+ 			Zotero.Connector_Browser._showPDFIcon(tab);
+ 		} else {
+@@ -849,18 +821,6 @@
+ 	// context menu item onclick event not supported in event pages (i.e. MV3),
+ 	// so we handle all clicks in a single handler
+ 	const _contextMenuHandlers = {
+-		"zotero-context-menu-translator-save-with-selection-note": function (info, tab) {
+-			Zotero.Connector_Browser.saveWithTranslator(
+-				tab,
+-				0,
+-				{
+-					note: '<blockquote>' + Zotero.Utilities.htmlSpecialChars(info.selectionText) + '</blockquote>'
+-				}
+-			);
+-		},
+-		"zotero-context-menu-webpage-withSnapshot-save": function (info, tab) {
+-			Zotero.Connector_Browser.saveAsWebpage(tab, 0, { snapshot: true });
+-		},
+ 		"zotero-context-menu-webpage-withoutSnapshot-save": function (info, tab) {
+ 			Zotero.Connector_Browser.saveAsWebpage(tab, 0);
+ 		},
+@@ -932,16 +892,16 @@
+ 		Zotero.Connector.checkIsOnline().then(function(isOnline) {
+ 			var icon, title;
+ 			if (isOnline) {
+-				icon = getToolbarIconPaths("images/toolbar/z.png");
++				icon = getToolbarIconPaths("images/toolbar/lanti.png");
+ 				title = Zotero.getString('browserAction_status_online', ZOTERO_CONFIG.CLIENT_NAME);
+ 			}
+ 			else if (isOnline === null) {
+ 				// Zotero's status is unknown without localhost access, so don't claim it's offline
+-				icon = getToolbarIconPaths("images/toolbar/z.png");
++				icon = getToolbarIconPaths("images/toolbar/lanti.png");
+ 				title = Zotero.getString('appConnector', ZOTERO_CONFIG.CLIENT_NAME);
+ 			}
+ 			else {
+-				icon = getToolbarIconPaths("images/toolbar/z-gray.png");
++				icon = getToolbarIconPaths("images/toolbar/lanti-gray.png");
+ 				title = Zotero.getString('browserAction_status_offline', ZOTERO_CONFIG.CLIENT_NAME);
+ 			}
+ 			if (typeof message === 'string') {
+@@ -1003,11 +963,7 @@
+ 			tabId: tab.id,
+ 			path: getToolbarIconPaths(Zotero.ItemTypes.getImageSrc("webpage-gray"))
+ 		});
+-		let withSnapshot = Zotero.Connector.isOnline ? Zotero.Connector.prefs.automaticSnapshots :
+-			Zotero.Prefs.get('automaticSnapshots');
+-		let title = Zotero.getString(withSnapshot
+-			? 'browserAction_saveWebpageWithSnapshot'
+-			: 'browserAction_saveWebpageWithoutSnapshot', ZOTERO_CONFIG.CLIENT_NAME);
++		let title = Zotero.getString('lanti_saveWebpage', ZOTERO_CONFIG.CLIENT_NAME);
+ 		browser.action.setTitle({tabId: tab.id, title});
+ 	}
+ 
+@@ -1033,37 +989,13 @@
+ 		}
+ 	}
+ 
+-	function _showNoteContextMenuItems(translators, parentID) {
+-		if (translators[0].itemType == "multiple") return;
+-		browser.contextMenus.create({
+-			id: "zotero-context-menu-translator-save-with-selection-note",
+-			title: Zotero.getString('contextMenu_saveWithNote', ZOTERO_CONFIG.CLIENT_NAME),
+-			parentId: parentID,
+-			contexts: ['selection']
+-		});
+-	}
+-
+ 	function _showWebpageContextMenuItem(parentID) {
+-		var fns = [];
+-		fns.push(() => browser.contextMenus.create({
+-			id: "zotero-context-menu-webpage-withSnapshot-save",
+-			title: Zotero.getString('browserAction_saveWebpageWithSnapshot', ZOTERO_CONFIG.CLIENT_NAME),
+-			parentId: parentID,
+-			contexts: ['page', ...buttonContext]
+-		}));
+-		fns.push(() => browser.contextMenus.create({
++		browser.contextMenus.create({
+ 			id: "zotero-context-menu-webpage-withoutSnapshot-save",
+-			title: Zotero.getString('browserAction_saveWebpageWithoutSnapshot', ZOTERO_CONFIG.CLIENT_NAME),
++			title: Zotero.getString('lanti_saveWebpage', ZOTERO_CONFIG.CLIENT_NAME),
+ 			parentId: parentID,
+ 			contexts: ['page', ...buttonContext]
+-		}));
+-		// Swap order if automatic snapshots disabled
+-		let withSnapshot = Zotero.Connector.isOnline ? Zotero.Connector.prefs.automaticSnapshots :
+-			Zotero.Prefs.get('automaticSnapshots');
+-		if (!withSnapshot) {
+-			fns = [fns[1], fns[0]];
+-		}
+-		fns.forEach((fn) => fn());
++		});
+ 	}
+ 
+ 	function _showPDFContextMenuItem(parentID) {
+@@ -1141,7 +1073,7 @@
+ 	function _showMessageButton(tab) {
+ 		browser.action.setIcon({
+ 			tabId: tab.id,
+-			path: getToolbarIconPaths("images/toolbar/z.png")
++			path: getToolbarIconPaths("images/toolbar/lanti.png")
+ 		});
+ 		browser.action.setTitle({
+ 			tabId: tab.id,
+@@ -1235,13 +1167,6 @@
+ 		if (_isBetaBuildBeyondExpiration) {
+ 			Zotero.Messaging.sendMessage('expiredBetaBuild')
+ 		}
+-		else if (Zotero.Prefs.get('firstUse')) {
+-			Zotero.Messaging.sendMessage("firstUse", null, tab)
+-			.then(function () {
+-				Zotero.Prefs.set('firstUse', false);
+-				Zotero.Connector_Browser._updateExtensionUI(tab);
+-			});
+-		}
+ 		else if(tabInfo.translators && tabInfo.translators.length) {
+ 			Zotero.Connector_Browser.saveWithTranslator(tab, 0, {fallbackOnFailure: true});
+ 		}
+@@ -1255,9 +1180,7 @@
+ 					}
+ 				);
+ 			} else {
+-				let withSnapshot = Zotero.Connector.isOnline ? Zotero.Connector.prefs.automaticSnapshots :
+-					Zotero.Prefs.get('automaticSnapshots');
+-				Zotero.Connector_Browser.saveAsWebpage(tab, 0, { snapshot: withSnapshot });
++				Zotero.Connector_Browser.saveAsWebpage(tab, 0);
+ 			}
+ 		}
+ 	}

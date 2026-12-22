@@ -1,0 +1,20 @@
+--- a/src/common/ui/ModalPrompt.jsx
++++ b/src/common/ui/ModalPrompt.jsx
+@@ -141,7 +141,7 @@
+ 					aria-labelledby="zotero-modal-prompt-title"
+ 					aria-describedby="zotero-modal-prompt-message">
+ 				<div className="ModalPrompt-content">
+-					<img className="ModalPrompt-icon" src={`../images/zotero-app-${platform}.png`} alt=""/>
++					<img className="ModalPrompt-icon" src="../images/lanti-app.png" alt=""/>
+ 					<div>
+ 						<h2 id="zotero-modal-prompt-title" className="ModalPrompt-title">
+ 							{this.props.title}
+@@ -165,7 +165,7 @@
+ };
+ 
+ Zotero.UI.ModalPrompt.defaultProps = {
+-	title: "Zotero Connector",
++	title: "",
+ 	checkbox: false,
+ 	checkboxText: "",
+ 	checkboxBlock: false,

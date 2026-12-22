@@ -1,0 +1,39 @@
+/*
+	Part of the Lanti Connector, a modified version of the Zotero Connector.
+	Copyright © 2026 Reifying. Based on work copyright © Corporation for Digital Scholarship
+	and the Center for History and New Media, George Mason University.
+
+	This program is free software: you can redistribute it and/or modify it under the terms of the
+	GNU Affero General Public License as published by the Free Software Foundation, either version 3
+	of the License, or (at your option) any later version. It comes without any warranty. See the
+	COPYING file, or <https://www.gnu.org/licenses/>.
+*/
+
+/**
+ * The app: whether it is there, and bringing it up. Called from pages, see MESSAGES.
+ */
+Zotero.Lanti = new function() {
+	/**
+	 * @returns {Promise<{state: String, shows: Boolean}>} state is `ready`; `offline` when nothing
+	 *     answers; `other` when another program does (Zotero, set to this port); `empty` when the
+	 *     app has no project to save to. `shows`: it can show an item in a window.
+	 */
+	this.status = async function () {
+		let answer;
+		try {
+			answer = await Zotero.Connector.ping({}, { timeout: 3000 });
+		}
+		catch (e) {
+			return { state: 'offline', shows: false };
+		}
+		if (!answer.lanti) return { state: 'other', shows: false };
+		return { state: answer.lanti.ready ? 'ready' : 'empty', shows: !!answer.lanti.shows };
+	};
+
+	/**
+	 * The address only opens the app: it carries nothing, and the app takes nothing from it.
+	 */
+	this.open = async function (tab) {
+		await browser.tabs.update(tab.id, { url: 'lanti://open' });
+	};
+};

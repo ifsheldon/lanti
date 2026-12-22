@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!--
+	Part of the Lanti Connector, a modified version of the Zotero Connector: see COPYING.
+	Copyright © 2026 Reifying. Based on work copyright © Corporation for Digital Scholarship.
+-->
+<html>
+	<head>
+		<meta charset="UTF-8">
+		<meta name="google" content="notranslate">
+		<link rel="stylesheet" href="itemSelector.css">
+		<title data-l10n-id="lanti_select_title"></title>
+	</head>
+	<body>
+		<header>
+			<h1 data-l10n-id="lanti_select_title"></h1>
+			<input type="text" id="filter" data-l10n-id="lanti_select_filter" autocomplete="off">
+		</header>
+		<div id="list" role="group"></div>
+		<footer>
+			<label><input type="checkbox" id="all"><span data-l10n-id="general_selectAll"></span></label>
+			<span id="count" role="status"></span>
+			<button id="cancel" data-l10n-id="general_cancel"></button>
+			<button id="save" data-l10n-id="lanti_select_save"></button>
+		</footer>
+		<script src="../browser-polyfill.js"></script>
+		<script src="../zotero_config.js"></script>
+		<script src="../zotero.js"></script>
+		<script src="../translate/promise.js"></script>
+		<script src="../messages.js"></script>
+		<script src="../messaging_inject.js"></script>
+		<script src="../i18n.js"></script>
+		<script src="../i18n_common.js"></script>
+		<script src="itemSelector_browserSpecific.js"></script>
+		<script src="itemSelector.js"></script>
+	</body>
+</html>

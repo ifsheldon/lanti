@@ -1,0 +1,25 @@
+--- a/src/common/translateWeb.js
++++ b/src/common/translateWeb.js
+@@ -39,6 +39,7 @@
+  * @typedef {Object} TranslateReturnType
+  * @property {Object[]} items - the translated JSON item array
+  * @property {Zotero.Proxy} [proxy] - the proxy used to translate the items if any
++ * @property {Boolean} [incomplete] - a list stopped with an error: `items` is what came before it
+  */
+ 
+ /**
+@@ -111,6 +112,14 @@
+ 						options.onTranslatorFallback(translator, translators[0]);
+ 					}
+ 				}
++				else if (translator.itemType == 'multiple' && translate._itemSaver?.items?.length) {
++					Zotero.logError(e);
++					return {
++						items: translate._itemSaver.items,
++						proxy: translate._proxy,
++						incomplete: true
++					};
++				}
+ 				else {
+ 					// Otherwise throw
+ 					throw e;

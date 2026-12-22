@@ -1,0 +1,69 @@
+--- a/src/browserExt/manifest.json
++++ b/src/browserExt/manifest.json
+@@ -1,5 +1,5 @@
+ {
+-	"name": "Zotero Connector",
++	"name": "__MSG_lanti_extensionName__",
+ 	"manifest_version": 2,
+ 	"version": "AUTOFILLED",
+ 	"description": "__MSG_extension_description__",
+@@ -13,7 +13,7 @@
+ 		"default_title": "__MSG_extension_defaultTitle__"
+ 	},
+ 	"permissions": [
+-		"http://127.0.0.1/*", "https://repo.zotero.org/*", "https://api.zotero.org/*", "http://*/*", "https://*/*",
++		"http://127.0.0.1/*", "http://*/*", "https://*/*",
+ 		"tabs", "contextMenus", "cookies", "storage", "scripting",
+ 		"webRequest", "webRequestBlocking", "webNavigation", "declarativeNetRequest"
+ 	],
+@@ -29,23 +29,6 @@
+ 			"matches": ["http://*/*", "https://*/*"],
+ 			"run_at": "document_start",
+ 			"js": [/*INJECT SCRIPTS*/]
+-		},
+-		{
+-			"matches": ["https://docs.google.com/document/*"],
+-			"run_at": "document_start",
+-			"js": [
+-				"zotero-google-docs-integration/kixAddZoteroMenu.js"
+-			]
+-		},
+-		{
+-			"matches": ["https://docs.google.com/document/*"],
+-			"run_at": "document_end",
+-			"js": [
+-				"zotero-google-docs-integration/googleDocs.js",
+-				"zotero-google-docs-integration/client.js",
+-				"zotero-google-docs-integration/clientAppsScript.js",
+-				"zotero-google-docs-integration/document.js"
+-			]
+ 		}
+ 	],
+ 	"web_accessible_resources": [
+@@ -54,13 +37,12 @@
+ 		"modalPrompt/modalPrompt.html",
+ 		"browserAttachmentMonitor/browserAttachmentMonitor.html",
+ 		"test/data/journalArticle-single.html",
+-		"lib/SingleFile/single-file-hooks-frames.js",
+ 		"inject/pageSaving.js",
+ 		"translateWeb.js",
+ 		"itemSaver.js"
+ 	],
+ 	"content_security_policy": "script-src 'self' 'unsafe-eval'; object-src 'self'; frame-src 'self'",
+-	"homepage_url": "https://www.zotero.org/",
++	"homepage_url": "https://github.com/ifsheldon/lanti",
+ 	"icons": {
+ 		"16": "Icon-16.png",
+ 		"32": "Icon-32.png",
+@@ -81,9 +63,8 @@
+ 	"minimum_chrome_version": "55",
+ 	"applications": {
+ 		"gecko": {
+-			"id": "zotero@chnm.gmu.edu",
+-			"update_url": "https://zotero.org/AUTOFILLED",
+-			"strict_min_version": "58.0"
++			"id": "connector@reifying.lanti",
++			"strict_min_version": "128.0"
+ 		}
+ 	}
+ }

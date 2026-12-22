@@ -1,0 +1,194 @@
+--- a/src/common/inject/progressWindow_inject.js
++++ b/src/common/inject/progressWindow_inject.js
+@@ -53,13 +53,15 @@
+ 	var currentSessionID;
+ 	var createdSessions = new Set();
+ 	var updatingSession;
++	var updateFailed = false;
+ 	var nextSessionUpdateData;
+ 	
+ 	var isReadOnly = false;
+ 	var isFilesEditable = false;
+-	var syncDelayIntervalID;
+ 	var insideIframe = false;
+ 	var closeTimerDisabled = false;
++	// Something in the popup waits for the person, or they are in the middle of using it
++	var held = false;
+ 	var blurred = false;
+ 	var frameSrc;
+ 	var frameIsHidden = false;
+@@ -99,22 +101,14 @@
+ 	 */
+ 	async function updateFromClient(prefix, retryOnReadOnly = true) {
+ 		try {
+-			var response = await Zotero.Connector.callMethod("getSelectedCollection", { switchToReadableLibrary: true })
++			var response = await Zotero.Connector.callMethod("getSelectedCollection", { sessionID: currentSessionID })
+ 		}
+ 		catch (e) {
+-			// TODO: Shouldn't this be coupled to the actual save process?
+-			changeHeadline(Zotero.getString('progressWindow_savingToOnlineLibrary'));
++			// The save fails too, and says why
++			changeHeadline(Zotero.getString('general_saveTo', ZOTERO_CONFIG.CLIENT_NAME));
+ 			return;
+ 		}
+ 		
+-		// If we're reshowing the current session's popup, override the selected location with the
+-		// last successful tarGet, since the selected collection in the client might have changed
+-		if (lastSuccessfulTarget) {
+-			response.id = lastSuccessfulTarget.id;
+-			response.name = lastSuccessfulTarget.name;
+-			response.libraryEditable = true;
+-		}
+-		
+ 		// The library will change to editable upon save to a read-only library,
+ 		// so the currently selected library information is wrong/irrelevant
+ 		if (response.libraryEditable === false) {
+@@ -184,11 +178,6 @@
+ 		if (frame) {
+ 			frame.style.display = 'none';
+ 			addEvent("hidden");
+-		}
+-		
+-		// Stop delaying syncs when the frame closes
+-		if (syncDelayIntervalID) {
+-			clearInterval(syncDelayIntervalID);
+ 		}
+ 	}
+ 	
+@@ -225,7 +214,7 @@
+ 	function startCloseTimer(delay) {
+ 		// Don't start the timer if the mouse is over the popup or the tags box has focus
+ 		if (insideIframe) return;
+-		if (closeTimerDisabled) return;
++		if (closeTimerDisabled || held) return;
+ 		
+ 		if (!delay) delay = 5000;
+ 		stopCloseTimer();
+@@ -243,7 +232,7 @@
+ 		zoteroFrame = new Zotero.Frame({
+ 			id: frameID,
+ 			src: frameSrc,
+-			title: Zotero.getString('general_saveTo', 'Zotero'),
++			title: Zotero.getString('general_saveTo', ZOTERO_CONFIG.CLIENT_NAME),
+ 			'data-single-file-hidden-frame': ''
+ 		}, {
+ 			position: 'fixed',
+@@ -256,8 +245,8 @@
+ 			border: "none",
+ 			padding: "none",
+ 			margin: "initial",
+-			// Keep the frame transparent on pages with a dark color scheme
+-			colorScheme: 'light',
++			// The browser's own, as the popup's page is: a frame is transparent only when they agree
++			colorScheme: 'light dark',
+ 			zIndex: 2147483647,
+ 			display: 'none',
+ 			// frame becomes scrollable if the user zooms in (wcag 1.4.10), or half of it will be inaccessible
+@@ -315,11 +304,9 @@
+ 				await Zotero.Messaging.sendMessage(
+ 					"updateSession",
+ 					{
+-						target: data.target.id,
+-						tags: data.tags,
+-						note: data.note.replace(/\n/g, "<br>"), // replace newlines with <br> for note-editor
+-						resaveAttachments: !lastSuccessfulTarget.filesEditable && data.target.filesEditable,
+-						removeAttachments: lastSuccessfulTarget.filesEditable && !data.target.filesEditable
++						// Tags alone leave the paper where it is
++						target: (data.target || lastSuccessfulTarget).id,
++						tags: data.tags
+ 					},
+ 					null,
+ 					null // Null frameId - broadcast
+@@ -341,7 +328,8 @@
+ 			}
+ 			
+ 			// Keep track of last successful target to show on reopen and failure
+-			lastSuccessfulTarget = data.target;
++			if (data.target && !updateFailed) lastSuccessfulTarget = data.target;
++			updateFailed = false;
+ 		};
+ 		
+ 		// Once a session is created in the client, send any queued session data
+@@ -352,8 +340,33 @@
+ 				let data = nextSessionUpdateData;
+ 				nextSessionUpdateData = null;
+ 				handleUpdated(data)
++			}
++			// The person looked at another project in the app between the popup and the save
++			else if (args.target && args.target != lastSuccessfulTarget?.id) {
++				lastSuccessfulTarget = null;
++				updateFromClient();
+ 			}
+ 		});
++
++		// The papers couldn't be moved: name the place they are in
++		Zotero.Messaging.addMessageListener('progressWindow.updateFailed', function ({ sessionID }) {
++			if (sessionID != currentSessionID) return;
++			updateFailed = true;
++			updateFromClient();
++		});
++
++		// What the person says about one item goes to the frame that saved it
++		addMessageListener('progressWindowIframe.act', function (data) {
++			closeOnLeave = false;
++			stopCloseTimer();
++			return Zotero.Messaging.sendMessage('act', { ...data, sessionID: currentSessionID }, null, null);
++		});
++
++		addMessageListener('progressWindowIframe.hold', function (value) {
++			held = value;
++			if (held) stopCloseTimer();
++			else if (closeOnLeave) startCloseTimer(closeOnLeave);
++		});
+ 		
+ 		// Sent by the progress window when changes are made in the target selector
+ 		addMessageListener('progressWindowIframe.updated', handleUpdated);
+@@ -372,6 +385,7 @@
+ 			// (i.e., they didn't just switch to another window)
+ 			await Zotero.Promise.delay(150);
+ 			if (lastClick > new Date() - 500) {
++				held = false;
+ 				hideFrame();
+ 			}
+ 		});
+@@ -403,20 +417,6 @@
+ 			iframe.style.display = 'block';
+ 		}
+ 		
+-		// Delay syncs by 10 seconds at a time (specified in server_connector.js) while
+-		// the selector is open. Run every 7.5 seconds to make sure the request gets
+-		// there in time.
+-		if (syncDelayIntervalID) {
+-			clearInterval(syncDelayIntervalID);
+-		}
+-		syncDelayIntervalID = setInterval(() => {
+-			// Don't prevent syncing when read-only or when tab isn't visible.
+-			// See note in ProgressWindow.jsx::handleVisibilityChange() for latter.
+-			if (isReadOnly || document.hidden || blurred) return;
+-			
+-			Zotero.Connector.callMethod("delaySync", {});
+-		}, 7500);
+-		
+ 		return iframe;
+ 	}
+ 	
+@@ -442,6 +442,8 @@
+ 				// but is enabled when a save finishes, so we have to redisable it for a new session.)
+ 				closeOnLeave = false;
+ 				lastSuccessfulTarget = null;
++				nextSessionUpdateData = null;
++				held = false;
+ 			}
+ 		}
+ 		currentSessionID = sessionID;
+@@ -502,10 +504,6 @@
+ 			return;
+ 		}
+ 		closeOnLeave = 2500;
+-		if (document.location.href.startsWith(Zotero.getExtensionURL('confirm/confirm.html'))) {
+-			// Handled in contentTypeHandler
+-			return;
+-		}
+ 		if (returnValue[0]) {
+ 			startCloseTimer(3000);
+ 			addEvent("willHide");

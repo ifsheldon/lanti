@@ -1,0 +1,62 @@
+/*
+	Part of the Lanti Connector, a modified version of the Zotero Connector: see COPYING.
+	Copyright © 2026 Reifying. Based on work copyright © Corporation for Digital Scholarship.
+*/
+
+@import "../colors.css";
+
+body {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	height: 100vh;
+	margin: 0;
+	background-color: var(--bg-window);
+	color: var(--text);
+	font: 13px/1.45 var(--ui);
+}
+
+header, footer { display: flex; align-items: center; gap: 8px; padding: 12px 16px; }
+
+h1 { flex: 1; margin: 0; color: var(--text-strong); font-size: 13px; font-weight: 600; }
+
+#filter {
+	box-sizing: border-box;
+	width: 200px;
+	height: 28px;
+	padding: 0 8px;
+	background-color: var(--bg-raised);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+}
+#filter::placeholder { color: var(--text-muted); }
+
+#list {
+	flex: 1;
+	overflow: auto;
+	padding: 4px 8px;
+	background-color: var(--bg-surface);
+	border-block: 1px solid var(--border-weak);
+}
+
+#list label {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 5px 8px;
+	border-radius: 4px;
+	color: var(--text-strong);
+}
+#list label:hover { background-color: var(--hover); }
+#list label:has(:checked) { background-color: var(--selected); }
+#list label[hidden] { display: none; }
+#list .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#list .there { flex-shrink: 0; color: var(--text-muted); font-size: 12px; }
+
+input[type=checkbox] { flex-shrink: 0; margin: 0; accent-color: var(--accent); }
+
+footer label { display: flex; align-items: center; gap: 8px; }
+#count { flex: 1; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+footer button { min-width: 72px; height: 28px; padding: 0 12px; background-color: var(--bg-raised); }
+#save { background-color: var(--accent); border-color: transparent; color: #fff; }

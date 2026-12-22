@@ -1,0 +1,10 @@
+--- a/src/browserExt/inject/remoteTranslate.js
++++ b/src/browserExt/inject/remoteTranslate.js
+@@ -87,6 +87,7 @@
+ 			});
+ 			return {
+ 				items: result.items,
++				incomplete: result.incomplete,
+ 				proxy: result.proxy && new Zotero.Proxy(result.proxy)
+ 			};
+ 		}

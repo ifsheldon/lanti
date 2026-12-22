@@ -1,0 +1,78 @@
+--- a/src/browserExt/manifest-v3.json
++++ b/src/browserExt/manifest-v3.json
+@@ -1,5 +1,5 @@
+ {
+-	"name": "Zotero Connector",
++	"name": "__MSG_lanti_extensionName__",
+ 	"manifest_version": 3,
+ 	"version": "AUTOFILLED",
+ 	"description": "__MSG_extension_description__",
+@@ -12,16 +12,9 @@
+ 		},
+ 		"default_title": "__MSG_extension_defaultTitle__"
+ 	},
+-	"host_permissions": ["http://127.0.0.1/*", "https://repo.zotero.org/*", "https://api.zotero.org/*", "http://*/*", "https://*/*"],
++	"host_permissions": ["http://127.0.0.1/*", "http://*/*", "https://*/*"],
+ 	"permissions": ["tabs", "contextMenus", "cookies", "scripting", "offscreen",
+ 		"webRequest", "declarativeNetRequest", "webNavigation", "storage"],
+-	"declarative_net_request": {
+-		"rule_resources": [{
+-			"id": "styleIntercept",
+-			"enabled": true,
+-			"path": "styleInterceptRules.json"
+-		}]
+-	},
+ 	"optional_permissions": ["management", "clipboardWrite"],
+ 	"background": {
+ 		"service_worker": "background-worker.js"
+@@ -31,23 +24,6 @@
+ 			"matches": ["http://*/*", "https://*/*"],
+ 			"run_at": "document_start",
+ 			"js": [/*INJECT SCRIPTS*/]
+-		},
+-		{
+-			"matches": ["https://docs.google.com/document/*"],
+-			"run_at": "document_start",
+-			"js": [
+-				"zotero-google-docs-integration/kixAddZoteroMenu.js"
+-			]
+-		},
+-		{
+-			"matches": ["https://docs.google.com/document/*"],
+-			"run_at": "document_end",
+-			"js": [
+-				"zotero-google-docs-integration/googleDocs.js",
+-				"zotero-google-docs-integration/client.js",
+-				"zotero-google-docs-integration/clientAppsScript.js",
+-				"zotero-google-docs-integration/document.js"
+-			]
+ 		}
+ 	],
+ 	"sandbox": {
+@@ -58,10 +34,8 @@
+ 			"images/*",
+ 			"progressWindow/progressWindow.html",
+ 			"modalPrompt/modalPrompt.html",
+-			"confirm/confirm.html",
+ 			"test/data/journalArticle-single.html",
+ 			"browserAttachmentMonitor/browserAttachmentMonitor.html",
+-			"lib/SingleFile/single-file-hooks-frames.js",
+ 			"inject/pageSaving.js",
+ 			"translateWeb.js",
+ 			"itemSaver.js"
+@@ -71,7 +45,7 @@
+ 	"content_security_policy": {
+ 		"extension_pages": "script-src 'self'; object-src 'self'"
+ 	},
+-	"homepage_url": "https://www.zotero.org/",
++	"homepage_url": "https://github.com/ifsheldon/lanti",
+ 	"icons": {
+ 		"16": "Icon-16.png",
+ 		"32": "Icon-32.png",
+@@ -89,5 +63,5 @@
+ 			}
+ 		}
+ 	},
+-	"minimum_chrome_version": "120"
++	"minimum_chrome_version": "123"
+ }

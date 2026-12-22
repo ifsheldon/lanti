@@ -1,0 +1,10 @@
+Lanti Connector
+
+This is a modified version of the Zotero Connector (https://github.com/zotero/zotero-connectors),
+copyright © Corporation for Digital Scholarship, changed from 2026-12-22 on by Reifying. It saves to Lanti
+instead of Zotero and is not made or endorsed by the Zotero project. "Zotero" is a trademark of the
+Corporation for Digital Scholarship.
+
+It is under the GNU Affero General Public License, version 3 (COPYING). The scripts in
+translators/ have terms of their own: see translators/LICENSES.txt. Its source, with the changes
+and how it is built, is in the folder extension/ of https://github.com/ifsheldon/lanti

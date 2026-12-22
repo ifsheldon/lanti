@@ -1,0 +1,45 @@
+/*
+	Part of the Lanti Connector, a modified version of the Zotero Connector: see COPYING.
+	Copyright © 2026 Reifying. Based on work copyright © Corporation for Digital Scholarship.
+*/
+
+/* The app's colours (docs/design/visual.md), light and dark */
+:root {
+	color-scheme: light dark;
+	--bg-window: light-dark(#F6F4F1, #22201D);
+	--bg-surface: light-dark(#FBFAF7, #292724);
+	--bg-raised: light-dark(#FEFEFC, #32302C);
+	--border-weak: light-dark(#E1DFDB, #363431);
+	--border: light-dark(#CECCC7, #494642);
+	--border-strong: light-dark(#898681, #7D7A75);
+	--text-strong: light-dark(#211C17, #EBE7E0);
+	--text: light-dark(#46423D, #C7C4BD);
+	--text-muted: light-dark(#67625E, #A7A49E);
+	--accent: light-dark(#3D57A9, #425DAF);
+	--accent-text: light-dark(#344DA2, #A5BCF9);
+	--danger: light-dark(#BE2323, #F7857D);
+	--hover: color-mix(in srgb, var(--text-strong) 6%, transparent);
+	--pressed: color-mix(in srgb, var(--text-strong) 10%, transparent);
+	--selected: light-dark(color-mix(in srgb, #3D57A9 12%, transparent), color-mix(in srgb, #A5BCF9 26%, transparent));
+	--ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+	--mono: ui-monospace, "SF Mono", Menlo, Consolas, "Noto Sans Mono", monospace;
+}
+
+button, input, select, textarea {
+	font: inherit;
+	color: var(--text-strong);
+}
+
+button {
+	background: transparent;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+}
+button:not(:disabled):hover { background-color: var(--hover); }
+button:not(:disabled):active { background-color: var(--pressed); }
+button:disabled { opacity: .5; }
+
+:focus-visible {
+	outline: 2px solid var(--accent-text);
+	outline-offset: 1px;
+}
