@@ -40,6 +40,8 @@ pub struct Drag {
     /// `ingest::classify` judges a reference file, and once per drag (no file is read while it
     /// moves); a PDF named otherwise is still added where it's dropped, sniffed then.
     pub pdfs: bool,
+    /// Every file is named as XFDF: annotations for the item they're dropped on.
+    pub xfdf: bool,
     /// How many files: one PDF on an item without an attachment becomes its attachment.
     pub count: usize,
     /// Over which columns the drag is, by [`Zone`]: the open zone lies over the table's column.
@@ -62,7 +64,7 @@ impl Drag {
 
 /// The drag that just came in, once: none when it carries nothing the library takes, and the
 /// window does what it did without the layer.
-fn begin(s: &mut App, tx: &Tx) {
+pub fn begin(s: &mut App, tx: &Tx) {
     if s.library.drag.is_some() {
         return;
     }
@@ -71,7 +73,7 @@ fn begin(s: &mut App, tx: &Tx) {
         return;
     }
     let pdfs = paths.iter().all(|p| crate::files::has_pdf_extension(&p.to_string_lossy()));
-    s.library.drag = Some(Drag { pdfs, count: paths.len(), over: [false; 3] });
+    s.library.drag = Some(Drag { pdfs, xfdf: super::exchange::all_xfdf(paths), count: paths.len(), over: [false; 3] });
     s.library.drop_named = None;
 }
 
@@ -246,10 +248,16 @@ fn table_words(s: &App) -> String {
     let project = data.lib.project.display_name();
     let under = st.drop_at.as_deref().and_then(|id| data.by_id.get(id)).map(|&i| &data.lib.items[i]);
     if let Some(item) = under {
+        if annotates(s, item) {
+            return t::library_drop_annotations(&item.key);
+        }
         if attaches(s, item) {
             return t::library_drop_attach(&item.key);
         }
         return add_to(&project, &item.collection_path());
+    }
+    if drag(s).is_some_and(|d| d.xfdf) {
+        return t::library_drop_annotations_where().to_string();
     }
     let picked = match &st.pick {
         Pick::Collection(c) => c.as_str(),
@@ -270,6 +278,11 @@ fn add_to(project: &str, collection: &str) -> String {
 /// none (`ingest::drop_on_item`).
 pub fn attaches(s: &App, item: &lanti_library::Item) -> bool {
     drag(s).is_some_and(|d| d.pdfs && d.count == 1) && item.attachments().is_empty()
+}
+
+/// Whether it adds annotations to `item`: XFDF files, on an item with a PDF (`exchange`).
+pub fn annotates(s: &App, item: &lanti_library::Item) -> bool {
+    drag(s).is_some_and(|d| d.xfdf) && super::main_attachment(item).is_some()
 }
 
 /// Dropped on the open-only zone: each PDF opened in a tab as one dropped on a reader tab is

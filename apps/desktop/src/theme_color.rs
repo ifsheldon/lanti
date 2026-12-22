@@ -128,11 +128,11 @@ pub fn accent(n: usize, dark: bool) -> Option<Color> {
     rune::color::hex(if dark { pair.1 } else { pair.0 })
 }
 
-/// Settings ▸ Appearance's row: Black and white, then the palette, a swatch each (Black and white's
+/// The choice itself: Black and white, then the palette, a swatch each (Black and white's
 /// the primary button's colour without one), the one chosen ringed in the text colour. A roving
 /// group, as the markup colours': ← and → between them, Tab onto the one chosen, Space or Return
 /// picks.
-pub fn setting(k: &Kit) -> El {
+pub fn swatches(k: &Kit) -> El {
     let now = chosen();
     let swatches = (0..=ALL.len()).map(|n| {
         let on = n == now;
@@ -152,6 +152,10 @@ pub fn setting(k: &Kit) -> El {
             .child(crate::edit::markup::swatch(fill, 18.0, k))
             .on_press(move |_: &mut App, tx: &mut Tx| set(n, tx))
     });
-    let group = rune::row().key("theme-colours").role("radiogroup").label(t::theme_colour()).gap(4.0).focus_group().children(swatches);
-    crate::settings::setting(k, "theme-colour", t::theme_colour(), Some(t::theme_colour_about()), Some(group))
+    rune::row().key("theme-colours").role("radiogroup").label(t::theme_colour()).gap(4.0).focus_group().children(swatches)
+}
+
+/// Settings ▸ Appearance's row.
+pub fn setting(k: &Kit) -> El {
+    crate::settings::setting(k, "theme-colour", t::theme_colour(), Some(t::theme_colour_about()), Some(swatches(k)))
 }

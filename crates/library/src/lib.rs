@@ -47,6 +47,7 @@ pub mod shelf;
 pub mod skill;
 pub mod time;
 pub mod transfer;
+pub mod xfdf;
 
 // The reference formats' crate: BibTeX's parser and writer, its LaTeX and its names, as this
 // crate's own modules have always been reached.

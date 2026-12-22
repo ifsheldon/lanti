@@ -544,6 +544,12 @@ pub enum AnnotateAction {
     /// Place a drawn, typed or imported signature. A library item takes one only in an edited
     /// copy (-o PATH).
     Sign(AnnotateSignArgs),
+    /// Write a library item's annotations, or a PDF's own, as XFDF, which other PDF programs
+    /// import. An annotation that wasn't found again in the item's PDF is left out.
+    Export(crate::cmd::library::exchange::ExportArgs),
+    /// Add the annotations of an XFDF file, or of a PDF, to a library item's annotation.jsonc.
+    /// One it has already is skipped, and never changed.
+    Import(crate::cmd::library::exchange::ImportArgs),
     /// Remove annotations, with their replies. On a library item, from its annotation.jsonc.
     Delete(AnnotateDeleteArgs),
 }
@@ -788,6 +794,8 @@ pub fn annotate(a: &AnnotateArgs, g: &Global) -> Result<(), Fail> {
         Some(AnnotateAction::Edit(a)) => lib::edit(a, g).unwrap_or_else(|| lib::page_given(a.page, "edit").and_then(|()| annotate_edit(a, g))),
         Some(AnnotateAction::Move(a)) => lib::move_(a, g).unwrap_or_else(|| lib::page_given(a.page, "move").and_then(|()| annotate_move(a, g))),
         Some(AnnotateAction::Sign(a)) => lib::sign(&a.files).unwrap_or_else(|| annotate_sign(a, g)),
+        Some(AnnotateAction::Export(a)) => crate::cmd::library::exchange::export(a, g),
+        Some(AnnotateAction::Import(a)) => crate::cmd::library::exchange::import(a, g),
         Some(AnnotateAction::Delete(a)) => lib::delete(a, g).unwrap_or_else(|| lib::page_given(a.page, "delete").and_then(|()| annotate_delete(a, g))),
     }
 }

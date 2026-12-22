@@ -508,3 +508,73 @@ fn several_items_are_each_listed_and_an_unusable_annotation_file_is_said() {
     std::fs::remove_file(&out).unwrap();
     assert_eq!(snapshot(&p), files);
 }
+
+/// An item's annotations go out as XFDF and in a PDF, and come back as they were, whatever XFDF
+/// has no place for included; what is there already isn't added again. In an item whose PDF has
+/// them drawn on its page, each is listed once, from the file, where it can be changed (spec 5.2).
+#[test]
+fn annotations_go_out_as_xfdf_and_come_back() {
+    let (p, root, dir) = item("xfdf");
+    let out = |n: &str| p.parent().unwrap().join(format!("annot-xfdf-{n}")).to_str().unwrap().to_string();
+    let (xfdf, sent) = (out("a.xfdf"), out("a.pdf"));
+    json_in(&p, &root, &["annotate", "@k", "--quote", "brown fox jumps over", "--comment", "<a> & \"b\"\n第二行", "--by", "Me"]);
+    json_in(&p, &root, &["annotate", "add", "@k", "-p", "1", "--type", "square", "--box", "72,200,120,60", "--color", "#ff00aa", "--width", "3", "--dash", "4,2"]);
+    json_in(&p, &root, &["annotate", "add", "@k", "-p", "2", "--type", "freetext", "--box", "72,400,200,40", "--text", "box", "--font", "Times-Roman", "--border-color", "#cccccc"]);
+    let file = dir.join("annotation.jsonc");
+    // A key this version doesn't know goes along too.
+    let text = std::fs::read_to_string(&file).unwrap().replace("\"kind\": \"square\"", "\"kind\": \"square\", \"later\": [1, {\"a\": null}]");
+    std::fs::write(&file, &text).unwrap();
+    json_in(&p, &root, &["annotations", "@k"]);
+
+    assert_eq!(json_in(&p, &root, &["annotate", "export", "@k", "-o", &xfdf])["exported"], 3);
+    assert_eq!(json_in(&p, &root, &["lib", "export", "k", "--pdf", "--embed-xfdf", "-o", &sent])["annotations"], 3);
+    let again = json_in(&p, &root, &["annotate", "import", &xfdf, "--to", "@k"]);
+    assert_eq!((again["added"].as_array().unwrap().len(), &again["same"]), (0, &Value::from(3)));
+    let records_of = |dir: &Path| records(dir).into_iter().map(|mut r| r.as_object_mut().map(|r| { r.remove("file"); r.clone() }).unwrap()).collect::<Vec<_>>();
+    let was = records_of(&dir);
+    for from in [&xfdf, &sent] {
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(json_in(&p, &root, &["annotate", "import", from, "--to", "@k"])["added"].as_array().unwrap().len(), 3);
+        assert_eq!(records_of(&dir), was, "{from}");
+    }
+
+    // The PDF sent, added to a library: the page has them, and the file once they are brought in.
+    let other = put(&p, "refs/m", &[("ref.bib", "@misc{m,\n  title = {M},\n}\n")]);
+    std::fs::rename(&sent, other.join("m.pdf")).unwrap();
+    let bytes = std::fs::read(other.join("m.pdf")).unwrap();
+    let v = json_in(&p, &root, &["annotate", "import", "@m", "--to", "@m"]);
+    assert_eq!((&v["source"], &v["hidden"]), (&Value::from("embedded"), &Value::from(3)));
+    assert_eq!(records_of(&other), was);
+    let id = was[0]["id"].as_str().unwrap();
+    json_in(&p, &root, &["annotate", "delete", "@m", "--id", id]);
+    let listed = json_in(&p, &root, &["annotations", "@m"]);
+    let sources: Vec<&str> = listed["annotations"].as_array().unwrap().iter().map(|a| a["source"].as_str().unwrap()).collect();
+    // The last is the first PDF's own, never the library's.
+    assert_eq!((sources.iter().filter(|s| **s == "library").count(), sources.iter().filter(|s| **s == "pdf").count()), (2, 1));
+    assert_eq!(std::fs::read(other.join("m.pdf")).unwrap(), bytes);
+    std::fs::remove_file(&xfdf).unwrap();
+}
+
+/// An XFDF file comes from outside: one that declares entities is refused whole (one can read
+/// another file of this computer's, or grow without end), and another program's is read by what it
+/// says, its replies joined to what they answer.
+#[test]
+fn an_xfdf_file_with_entities_is_refused_and_another_programs_is_read() {
+    let (p, root, dir) = item("xfdf-in");
+    let f = p.parent().unwrap().join("annot-in.xfdf");
+    let import = ["annotate", "import", f.to_str().unwrap(), "--to", "@k"];
+    let doc = |dtd: &str, body: &str| std::fs::write(&f, format!("<?xml version=\"1.0\"?>{dtd}<xfdf xmlns=\"http://ns.adobe.com/xfdf/\"><annots>{body}</annots></xfdf>")).unwrap();
+    doc("<!DOCTYPE xfdf [<!ENTITY x SYSTEM \"file:///etc/hosts\">]>", "<text page=\"0\" rect=\"1,1,2,2\"><contents>&x;</contents></text>");
+    let (e, code) = err_in(&p, &root, &import);
+    assert_eq!((e["code"].as_str().unwrap(), code), ("invalid_xfdf", 4));
+    assert!(!dir.join("annotation.jsonc").exists());
+
+    doc("", "<highlight page=\"0\" name=\"A-1\" color=\"#FFFF00\" rect=\"72,676,250,692\" coords=\"98,692,190,692,98,676,190,676\" date=\"D:20260102030405+08'00'\"><contents>first</contents></highlight>\
+             <text page=\"0\" name=\"A-2\" inreplyto=\"A-1\" title=\"Bo\" rect=\"0,0,0,0\"><contents>second</contents></text><stamp page=\"0\" rect=\"1,1,9,9\"/><circle page=\"8\" rect=\"1,1,9,9\"/>");
+    let v = json_in(&p, &root, &import);
+    assert_eq!((&v["skipped"]["stamp"], &v["no_page"]), (&Value::from(1), &Value::from(1)));
+    let r = &records(&dir)[0];
+    assert_eq!((r["name"].as_str(), r["comment"].as_str(), r["modified"].as_str()), (Some("A-1"), Some("first\n\nBo: second"), Some("2026-01-02T03:04:05+08:00")));
+    assert!(r["quote"].as_str().unwrap().contains("uick brown"), "{r}");
+    std::fs::remove_file(&f).unwrap();
+}

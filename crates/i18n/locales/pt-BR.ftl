@@ -3288,7 +3288,7 @@ library-col-authors = Autores
 library-col-year = Ano
 library-col-venue = Publicado em
 library-col-added = Adicionado
-library-empty-title = Nenhum item ainda
+library-empty-title = Por qual artigo começar?
 library-empty = Arraste PDFs para cá ou cole um DOI ou id do arXiv.
 library-nothing-here-title = Nada aqui ainda
 library-nothing-here = Os itens que você colocar nesta coleção aparecem aqui.
@@ -3341,7 +3341,6 @@ library-couldnt-save-annotation = Não foi possível salvar a anotação: { $why
 library-couldnt-read-annotations = Não foi possível ler o arquivo de anotações: { $why }
 library-item-gone = A pasta deste item não está mais onde estava: foi renomeada, movida ou apagada fora do app. Abra-o de novo pela biblioteca.
 library-save-edited-copy = Salvar cópia editada
-library-welcome = Boas-vindas ao { $app }
 library-welcome-about = Suas referências ficam em uma pasta sua: uma subpasta por artigo, todos arquivos comuns.
 library-location = Local da biblioteca
 library-change = Alterar…
@@ -3351,7 +3350,6 @@ library-couldnt-make = Não foi possível usar esta pasta: { $why }
 library-refused = O { $app } não tem permissão para usar esta pasta. Escolha outra ou altere as permissões dela.
 library-refused-privacy = O { $app } não tem permissão para usar esta pasta. Escolha outra ou permita o acesso em Ajustes do Sistema.
 privacy-open-settings = Abrir Ajustes do Sistema
-library-your-name = Seu nome (opcional)
 library-your-name-short = Seu nome
 library-your-name-about = Fica nas anotações que você adiciona, para diferenciá-las das adicionadas por um agente.
 library-recognize = Reconhecer PDFs soltos automaticamente
@@ -3375,8 +3373,39 @@ library-tools-remove = Remover
 library-tools-copy-line = Copiar linha
 library-tools-notice-path = O comando { $command } está instalado, mas o terminal ainda não o encontra.
 library-tools-notice-failed = Não foi possível instalar o comando e a skill.
-library-start = Começar
 library-use-this = Usar esta biblioteca
+welcome-hello = Olá, boas-vindas ao { $app }.
+welcome-story = Na primavera de 353, cerca de quarenta amigos se reuniram em um pavilhão chamado { $place } para escrever poemas juntos.
+welcome-wish = Este é um lugar para os seus artigos. Esperamos que você encontre aqui alguns que valham a pena ler duas vezes.
+welcome-name = Como podemos chamar você?
+welcome-name-about = Aparece nas anotações que você adicionar e fica neste computador. Pode deixar em branco.
+welcome-begin = Começar
+welcome-continue = Continuar
+welcome-skip = Pular
+welcome-later = Você pode mudar tudo isso depois nos Ajustes.
+welcome-step = Etapa { $step } de { $count }
+welcome-meet = É um prazer conhecer você, { $name }.
+welcome-look = Primeiro, escolha um visual de que você goste.
+welcome-system = Integre ao seu computador
+welcome-pdf = Abrir PDFs com o { $app }
+welcome-pdf-about = Ao clicar duas vezes em um PDF, ele abrirá aqui.
+welcome-pdf-about-windows = “Continuar” abre “Aplicativos padrão” nas configurações do Windows, onde você pode escolhê-lo.
+welcome-sample = Experimentar com um artigo de exemplo
+welcome-command = Ver as boas-vindas de novo
+tour-command = Ver as dicas de novo
+tour-add = Arraste um PDF para cá ou cole aqui um DOI ou id do arXiv.
+tour-open = Clique duas vezes para abrir.
+tour-mark = Selecione uma frase e realce-a. As anotações ficam em um arquivo ao lado do artigo; o PDF não é alterado.
+tour-back = De volta à biblioteca: só mais uma coisa.
+tour-cite = Ao escrever, cite a partir daqui: isto copia o BibTeX do artigo.
+tour-cite-menu = Ao escrever, cite a partir daqui: clique com o botão direito no artigo e em “Copiar BibTeX”.
+tour-ok = Entendi
+tour-next = Avançar
+tour-done = É só isso. Boa leitura.
+welcome-existing = { $count ->
+    [one] Já há uma biblioteca aqui, com { $count } artigo. Ela será usada como está.
+   *[other] Já há uma biblioteca aqui, com { $count } artigos. Ela será usada como está.
+}
 library-open-existing = Abrir um projeto existente…
 library-not-found = Biblioteca não encontrada
 library-not-found-about = A pasta dela não está lá. Se estiver em uma unidade, conecte-a e tente de novo.
@@ -3483,6 +3512,54 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } e mais { $count }
 library-couldnt-export-bib = Não foi possível exportar o BibTeX
+library-export-marked = PDF com anotações…
+library-export-marked-menu = Exportar PDF com anotações…
+library-export-marked-long = Exportar PDF com anotações
+library-export-marked-about = Uma cópia do artigo com seus realces, notas e desenhos nas páginas, comentários incluídos. Qualquer leitor de PDF os mostra.
+library-export-embed = Anexar as anotações como XFDF
+library-export-embed-about = Assim o { $app } pode trazê-las de volta exatamente como estão.
+library-export-xfdf = Anotações (XFDF)…
+library-export-xfdf-menu = Exportar como XFDF…
+library-export-xfdf-long = Exportar anotações como XFDF
+library-import-annotations = Importar anotações…
+library-own-annotations = Copiar as anotações do próprio PDF para a biblioteca
+library-exported-annotations = { $count ->
+    [one] { $count } anotação exportada para { $file }.
+   *[other] { $count } anotações exportadas para { $file }.
+}
+library-annotations-not-exported = { $count ->
+    [one] { $count } não pôde ser exportada.
+   *[other] { $count } não puderam ser exportadas.
+}
+library-imported-annotations = { $count ->
+    [one] { $count } anotação adicionada a { $key }.
+   *[other] { $count } anotações adicionadas a { $key }.
+}
+library-no-new-annotations = { $key } já tem todas essas anotações.
+library-annotations-differ-kept = { $count ->
+    [one] { $count } é diferente da que está aqui, que foi mantida.
+   *[other] { $count } são diferentes das que estão aqui, que foram mantidas.
+}
+library-annotations-not-added = { $count ->
+    [one] { $count } não pôde ser adicionada.
+   *[other] { $count } não puderam ser adicionadas.
+}
+library-couldnt-export-annotations = Não foi possível exportar as anotações
+library-couldnt-import-annotations = Não foi possível importar as anotações
+library-came-with-annotations = { $count ->
+    [one] Este PDF veio com anotações que podem ser adicionadas à biblioteca.
+   *[other] { $count } PDFs vieram com anotações que podem ser adicionadas à biblioteca.
+}
+library-bring-in = Adicionar
+library-annotations-differ = Quais anotações adicionar?
+library-annotations-differ-about = { $count ->
+    [one] { $count } anotação foi alterada nas páginas depois que este PDF foi exportado.
+   *[other] { $count } anotações foram alteradas nas páginas depois que este PDF foi exportado.
+}
+library-take-exported = As exportadas
+library-take-pages = As das páginas
+library-drop-annotations = Adicionar anotações a { $key }
+library-drop-annotations-where = Solte sobre um artigo para adicionar estas anotações a ele
 library-keep-key = Manter a chave atual
 library-drop-add = Adicionar a { $project }
 library-drop-add-in = Adicionar a { $project } › { $collection }

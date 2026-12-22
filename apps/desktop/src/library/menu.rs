@@ -67,6 +67,14 @@ pub fn open(s: &mut App, id: &str, at: At) {
         .group()
         .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
         .item(MenuItem::new("bib", t::library_copy_bibtex()))
+        .item_if(has && !many && super::ON_DISK, MenuItem::new("annotations", t::library_annotation_list()).submenu(
+            Rows::new()
+                .item(MenuItem::new("marked", t::library_export_marked_menu()))
+                .item(MenuItem::new("xfdf", t::library_export_xfdf_menu()))
+                .group()
+                .item(MenuItem::new("import", t::library_import_annotations()))
+                .done(),
+        ))
         .item_if(!many && super::ON_DISK, MenuItem::new("reveal", super::detail::reveal_words()).icon(&ic::FOLDER))
         .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &super::detail::UNREAD } else { &super::detail::READ }))
         .group()
@@ -91,6 +99,9 @@ pub fn open(s: &mut App, id: &str, at: At) {
             "key" => super::copy_key(s, tx),
             "bib" => super::copy_bibtex(s, tx),
             "reveal" => super::reveal(s, tx),
+            "marked" => super::exchange::marked(s, tx),
+            "xfdf" => super::exchange::export(s, tx),
+            "import" => super::exchange::import(s, tx),
             "status" => super::toggle_read(s, tx),
             "trash" => {
                 let items = super::trash::targets(s);

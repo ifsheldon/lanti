@@ -5024,7 +5024,7 @@ library-col-venue = Venue
 # Library view: table column: the day the item was added to the library.
 library-col-added = Added
 # Library view: headline of an empty project.
-library-empty-title = No items yet
+library-empty-title = Which paper first?
 # Library view: under it: how items get into the project.
 library-empty = Drag PDFs here, or paste a DOI or arXiv id.
 # Library view: headline when the collection picked in the sidebar has no items.
@@ -5126,43 +5126,39 @@ library-couldnt-read-annotations = Couldn’t read the annotation file: { $why }
 library-item-gone = This item’s folder isn’t where it was: it was renamed, moved or deleted outside the app. Open it again from the library.
 # Reader: the save dialog's title when a library attachment's page edits are saved as a new file.
 library-save-edited-copy = Save edited copy
-# First-run screen (in the library tab while no library is set up): its headline, with the app's name.
-library-welcome = Welcome to { $app }
-# First-run screen: under the headline: how the library keeps references.
+# The welcome: under the headline: how the library keeps references.
 library-welcome-about = Your references stay in a folder of your own: one subfolder per paper, all plain files.
-# First-run screen: label of the folder field: where the library is kept.
+# The welcome: label of the folder field: where the library is kept.
 library-location = Where the library goes
-# First-run screen: button beside the folder field: opens a folder picker.
+# The welcome: button beside the folder field: opens a folder picker.
 library-change = Change…
-# First-run screen: under the folder field: what is made there. $refs is the references folder's name.
+# The welcome: under the folder field: what is made there. $refs is the references folder's name.
 library-location-about = A { $refs } folder and a project file are made here.
-# First-run screen: error under the folder field when it's empty.
+# The welcome: error under the folder field when it's empty.
 library-choose-a-folder = Choose a folder for the library.
-# First-run screen: error under the folder field when the library can't be made there, with why.
+# The welcome: error under the folder field when the library can't be made there, with why.
 library-couldnt-make = Couldn’t use this folder: { $why }
-# First-run screen, under the folder field, and the library view when a project can't be opened: the system doesn't let the app use the folder. $app is the app's name.
+# The welcome, under the folder field, and the library view when a project can't be opened: the system doesn't let the app use the folder. $app is the app's name.
 library-refused = { $app } isn’t allowed to use this folder. Choose another one, or change its permissions.
 # The same on macOS, when its privacy protection refuses (a no to the system's question, or access taken away later). "System Settings" is the macOS app: use Apple's name for it in your language. The button below opens it.
 library-refused-privacy = { $app } isn’t allowed to use this folder. Choose another one, or allow it in System Settings.
 # Button beside what macOS refused (a folder, a file, the local network): opens the macOS app System Settings (Apple's name for it) where it can be allowed.
 privacy-open-settings = Open System Settings
-# First-run screen: label of the name field, which may be left empty.
-library-your-name = Your name (optional)
 # Settings ▸ General ▸ Library: label of the same field.
 library-your-name-short = Your name
-# First-run screen and Settings: under the name field: what the name is for.
+# The welcome and Settings: under the name field: what the name is for.
 library-your-name-about = Written on the annotations you add, to tell them from those an agent adds.
-# First-run screen and Settings: switch: send PDFs dropped on the library to be recognised (title, authors found from the text).
+# The welcome and Settings: switch: send PDFs dropped on the library to be recognised (title, authors found from the text).
 library-recognize = Recognise dropped PDFs automatically
-# First-run screen and Settings: under the switch: what leaves the computer when it's on. Zotero, doi.org and arXiv are names; keep them.
+# The welcome and Settings: under the switch: what leaves the computer when it's on. Zotero, doi.org and arXiv are names; keep them.
 library-recognize-about = To recognise a PDF, the text of its first 5 pages is sent to Zotero’s server; looking up bibliographic data visits doi.org, arXiv and library catalogues.
 # Settings ▸ General: the heading over the next two rows. "Agents" are AI coding agents such as Claude Code and Codex.
 library-tools = Command line and agents
-# First-run screen: switch. $command is the command's name, typed in a terminal. The skill is a file of instructions agents read ("skill" is their own word for it).
+# The welcome: switch. $command is the command's name, typed in a terminal. The skill is a file of instructions agents read ("skill" is their own word for it).
 library-tools-start = Install the { $command } command and the skill for AI agents
-# First-run screen: the same switch where the app doesn't carry the command.
+# The welcome: the same switch where the app doesn't carry the command.
 library-tools-start-skill = Install the skill for AI agents
-# First-run screen: under the switch. Claude Code and Codex are names; keep them.
+# The welcome: under the switch. Claude Code and Codex are names; keep them.
 library-tools-start-about = AI agents such as Claude Code and Codex can then search your library, add papers and highlight passages. You can remove it in Settings.
 # Settings ▸ General ▸ Command line and agents: the row for the command typed in a terminal. $command is its name.
 library-tools-command = The { $command } command
@@ -5190,14 +5186,73 @@ library-tools-install = Install
 library-tools-remove = Remove
 # Button: copies the line to add to the shell's settings.
 library-tools-copy-line = Copy line
-# Notice after the first-run screen, with a Settings button: the command is installed but a terminal wouldn't run it yet. $command is its name.
+# Notice after the welcome, with a Settings button: the command is installed but a terminal wouldn't run it yet. $command is its name.
 library-tools-notice-path = The { $command } command is installed, but a terminal can’t find it yet.
-# Notice after the first-run screen, with a Settings button, where the reason is shown.
+# Notice after the welcome, with a Settings button, where the reason is shown.
 library-tools-notice-failed = Couldn’t install the command and the skill.
-# First-run screen: the button that sets up the library.
-library-start = Get started
-# First-run screen: the same button when the folder chosen holds a library already.
+# The welcome: the same button when the folder chosen holds a library already.
 library-use-this = Use this library
+# The welcome (in the library tab, the first time the app runs): its headline. $app is the app's name.
+welcome-hello = Hello, and welcome to { $app }.
+# The welcome: under the headline, in a friendly voice, with no exclamation marks: the gathering of poets in 353 that Wang Xizhi's preface is about. $place is the pavilion's name. Say it as your language would, not word for word.
+welcome-story = In the spring of 353, some forty friends met at a pavilion called { $place } to write poems together.
+# The welcome: the next line: what the app is for, and a wish.
+welcome-wish = This is a place for your papers. We hope you find some here worth reading twice.
+# The welcome: the question over the name field, which may be left empty.
+welcome-name = What should we call you?
+# The welcome: under the name field: what the name is for, and that it stays here.
+welcome-name-about = Written on the annotations you add, and kept on this computer. You can leave it empty.
+# The welcome: the button that goes to the first screen of settings.
+welcome-begin = Begin
+# The welcome: the button that goes on to the next screen.
+welcome-continue = Continue
+# The welcome, and the tips: the button that leaves out the rest.
+welcome-skip = Skip
+# The welcome: at the foot of each screen of settings.
+welcome-later = You can change all of this later in Settings.
+# The welcome: what a screen reader says for the dots that show which screen this is.
+welcome-step = Step { $step } of { $count }
+# The welcome: over the first screen of settings, when the person gave their name ($name). The name ends the sentence, so it needs no case or gender.
+welcome-meet = Nice to meet you, { $name }.
+# The welcome: what the first screen of settings asks: the language, light or dark, the theme colour. Light-hearted.
+welcome-look = First, pick a look you like.
+# The welcome: headline of the last screen: the default PDF app, the command line.
+welcome-system = Fit it into your computer
+# The welcome: a checkbox, off by default. $app is the app's name.
+welcome-pdf = Open PDFs with { $app }
+# The welcome: under that checkbox.
+welcome-pdf-about = PDFs you double-click then open here.
+# The welcome: under that checkbox on Windows, where only its own settings can change it. "Default apps" is a page of Windows' Settings: use its name in your language.
+welcome-pdf-about-windows = Continue opens Default apps in Windows’ settings, where you can choose it.
+# Library view: button under an empty library: adds a well-known paper from arXiv to try things with.
+welcome-sample = Try it with a sample paper
+# Command (the app menu on macOS, the File menu elsewhere): shows the welcome again.
+welcome-command = Show the welcome again
+# Command palette: shows the tips again, without the welcome.
+tour-command = Show the tips again
+# The first tip, beside the button that adds references.
+tour-add = Drag a PDF in, or paste a DOI or arXiv id here.
+# The second tip, beside a paper in the library's table.
+tour-open = Double-click to open it.
+# The third tip, beside the highlight tool while a paper is open.
+tour-mark = Select a sentence and highlight it. Annotations are kept in a file beside the paper; the PDF isn’t changed.
+# The last tip while a paper is open, beside the library's tab.
+tour-back = Back to the library: one more thing.
+# The last tip, beside the Copy BibTeX button.
+tour-cite = When you write, cite from here: this copies the paper’s BibTeX.
+# The last tip where that button doesn't show, beside the paper's row. Name the command as library-copy-bibtex does.
+tour-cite-menu = When you write, cite from here: right-click the paper, then Copy BibTeX.
+# The last tip's button: closes it.
+tour-ok = Got it
+# A tip's button when the tips are shown again: goes to the next one.
+tour-next = Next
+# After the last tip: a goodbye, in a friendly voice, with no exclamation marks.
+tour-done = That’s all. Happy reading.
+# The welcome: under the folder field when the folder picked holds a library already. $count is how many papers it has.
+welcome-existing = { $count ->
+    [one] A library already, with { $count } paper. It’s used as it is.
+   *[other] A library already, with { $count } papers. It’s used as it is.
+}
 # Library view: button under an empty library: opens another project from a folder.
 library-open-existing = Open an existing project…
 # Library view: headline when the library's folder isn't there (a drive not connected); its path is shown under it.
@@ -5379,6 +5434,81 @@ library-bib-left-out = { $count ->
 library-keys-and-more = { $keys } and { $count } more
 # Library view: error title when the .bib couldn't be written; why is under Details.
 library-couldnt-export-bib = Couldn’t export the BibTeX
+# Library view: File > Export submenu item: a copy of the paper with its annotations drawn on it.
+library-export-marked = PDF with annotations…
+# Library view: the same in an item's right-click menu, under “Annotations”.
+library-export-marked-menu = Export PDF with annotations…
+# Library view: the same as a dialog's title and in the command palette.
+library-export-marked-long = Export PDF with annotations
+# Library view: the dialog's description.
+library-export-marked-about = A copy of the paper with your highlights, notes and drawings on its pages, comments included. Any PDF reader shows them.
+# Library view: checkbox in that dialog, on by default. XFDF is the file format of annotations.
+library-export-embed = Attach the annotations as XFDF
+# Library view: under the checkbox; { $app } is the app’s name.
+library-export-embed-about = { $app } can then bring them back exactly as they are.
+# Library view: File > Export submenu item: the annotations alone, in a file.
+library-export-xfdf = Annotations (XFDF)…
+# Library view: the same in an item's right-click menu, under “Annotations”.
+library-export-xfdf-menu = Export as XFDF…
+# Library view: the same as the save dialog's title and in the command palette.
+library-export-xfdf-long = Export annotations as XFDF
+# Library view: command and menu item: annotations from an XFDF file or a PDF, into the paper.
+library-import-annotations = Import annotations…
+# Library view: command: annotations that are in the paper's own PDF (read-only there) are copied into the library, where they can be changed.
+library-own-annotations = Copy the PDF’s own annotations into the library
+# Library view: confirmation pill; { $file } is the file's name.
+library-exported-annotations = { $count ->
+    [one] Exported { $count } annotation to { $file }.
+   *[other] Exported { $count } annotations to { $file }.
+}
+# Library view: after it, when some were left out (their place in the PDF was lost, or the format has none of their kind).
+library-annotations-not-exported = { $count ->
+    [one] { $count } couldn’t be exported.
+   *[other] { $count } couldn’t be exported.
+}
+# Library view: confirmation pill; { $key } is the paper's citation key.
+library-imported-annotations = { $count ->
+    [one] Added { $count } annotation to { $key }.
+   *[other] Added { $count } annotations to { $key }.
+}
+# Library view: the same when everything in the file was there already.
+library-no-new-annotations = { $key } already has all of these annotations.
+# Library view: after it: annotations the paper has already, changed in the file; the paper's are kept.
+library-annotations-differ-kept = { $count ->
+    [one] { $count } differs from the one here, which was kept.
+   *[other] { $count } differ from the ones here, which were kept.
+}
+# Library view: after it: annotations of kinds the library has none of, or on pages the paper doesn't have.
+library-annotations-not-added = { $count ->
+    [one] { $count } couldn’t be added.
+   *[other] { $count } couldn’t be added.
+}
+# Library view: error title; why is under Details.
+library-couldnt-export-annotations = Couldn’t export the annotations
+# Library view: error title; why is under Details.
+library-couldnt-import-annotations = Couldn’t import the annotations
+# Library view: pill after adding PDFs that were exported with their annotations inside; its button is library-bring-in.
+library-came-with-annotations = { $count ->
+    [one] This PDF came with annotations that can be added to the library.
+   *[other] { $count } PDFs came with annotations that can be added to the library.
+}
+# Library view: that pill's button.
+library-bring-in = Add them
+# Library view: question when a PDF was exported with its annotations inside, and another program changed those on its pages since. Dialog title.
+library-annotations-differ = Which annotations should be added?
+# Library view: its description.
+library-annotations-differ-about = { $count ->
+    [one] { $count } annotation was changed on the pages after this PDF was exported.
+   *[other] { $count } annotations were changed on the pages after this PDF was exported.
+}
+# Library view: its button: the annotations as they were when exported.
+library-take-exported = As exported
+# Library view: its button: the annotations as they are on the pages now.
+library-take-pages = As on the pages
+# Library view: while dragging an XFDF file over a paper: what dropping it does.
+library-drop-annotations = Add annotations to { $key }
+# Library view: while dragging an XFDF file where there is no paper.
+library-drop-annotations-where = Drop on a paper to add these annotations to it
 # Library view: tooltip of the × beside “Rename to …”: dismisses the offer and keeps the citation key.
 library-keep-key = Keep the current key
 # Library view: while files are dragged over the table, its words: dropping adds them to the open project. $project is the project's name.

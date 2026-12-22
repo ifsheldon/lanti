@@ -3413,7 +3413,7 @@ library-col-authors = Авторы
 library-col-year = Год
 library-col-venue = Издание
 library-col-added = Добавлено
-library-empty-title = Записей пока нет
+library-empty-title = С какой статьи начнём?
 library-empty = Перетащите сюда PDF или вставьте DOI или идентификатор arXiv.
 library-nothing-here-title = Здесь пока пусто
 library-nothing-here = Здесь появятся записи, которые вы добавите в эту коллекцию.
@@ -3467,7 +3467,6 @@ library-couldnt-save-annotation = Не удалось сохранить анн�
 library-couldnt-read-annotations = Не удалось прочитать файл аннотаций: { $why }
 library-item-gone = Папки этой записи больше нет на месте: её переименовали, переместили или удалили вне приложения. Откройте её снова из библиотеки.
 library-save-edited-copy = Сохранить отредактированную копию
-library-welcome = Добро пожаловать в { $app }
 library-welcome-about = Источники хранятся в вашей собственной папке: по подпапке на работу, только обычные файлы.
 library-location = Где хранить библиотеку
 library-change = Изменить…
@@ -3477,7 +3476,6 @@ library-couldnt-make = Не удалось использовать эту па�
 library-refused = У { $app } нет разрешения на использование этой папки. Выберите другую или измените права доступа к ней.
 library-refused-privacy = У { $app } нет разрешения на использование этой папки. Выберите другую или разрешите доступ в Системных настройках.
 privacy-open-settings = Открыть Системные настройки
-library-your-name = Ваше имя (необязательно)
 library-your-name-short = Ваше имя
 library-your-name-about = Записывается в ваши аннотации, чтобы отличать их от аннотаций агента.
 library-recognize = Автоматически распознавать перетащенные PDF
@@ -3501,8 +3499,40 @@ library-tools-remove = Удалить
 library-tools-copy-line = Скопировать строку
 library-tools-notice-path = Команда { $command } установлена, но терминал её пока не находит.
 library-tools-notice-failed = Не удалось установить команду и скилл.
-library-start = Начать
 library-use-this = Использовать эту библиотеку
+welcome-hello = Здравствуйте, и добро пожаловать в { $app }.
+welcome-story = Весной 353 года около сорока друзей собрались в беседке под названием { $place }, чтобы вместе писать стихи.
+welcome-wish = Это место для ваших статей. Надеемся, здесь найдутся и те, которые хочется перечитать.
+welcome-name = Как к вам обращаться?
+welcome-name-about = Указывается в аннотациях, которые вы добавляете, и хранится на этом компьютере. Можно не заполнять.
+welcome-begin = Начать
+welcome-continue = Продолжить
+welcome-skip = Пропустить
+welcome-later = Всё это можно изменить позже в настройках.
+welcome-step = Шаг { $step } из { $count }
+welcome-meet = Приятно познакомиться, { $name }.
+welcome-look = Сначала выберите вид, который вам по душе.
+welcome-system = Связь с системой
+welcome-pdf = Открывать PDF в { $app }
+welcome-pdf-about = PDF будут открываться здесь по двойному щелчку.
+welcome-pdf-about-windows = Кнопка «Продолжить» откроет «Приложения по умолчанию» в параметрах Windows: выбор делается там.
+welcome-sample = Попробовать на примере статьи
+welcome-command = Показать приветствие ещё раз
+tour-command = Показать подсказки ещё раз
+tour-add = Перетащите сюда PDF или вставьте здесь DOI или идентификатор arXiv.
+tour-open = Откройте двойным щелчком.
+tour-mark = Выделите предложение цветом. Аннотации хранятся в файле рядом со статьёй, сам PDF не меняется.
+tour-back = Вернитесь в библиотеку: осталось ещё одно.
+tour-cite = Когда пишете, цитируйте отсюда: эта кнопка копирует BibTeX статьи.
+tour-cite-menu = Когда пишете, цитируйте отсюда: правый щелчок по статье, затем «Скопировать BibTeX».
+tour-ok = Понятно
+tour-next = Далее
+tour-done = Вот и всё. Приятного чтения.
+welcome-existing = { $count ->
+    [one] Здесь уже есть библиотека: { $count } работа. Она будет использоваться как есть.
+    [few] Здесь уже есть библиотека: { $count } работы. Она будет использоваться как есть.
+   *[other] Здесь уже есть библиотека: { $count } работ. Она будет использоваться как есть.
+}
 library-open-existing = Открыть существующий проект…
 library-not-found = Библиотека не найдена
 library-not-found-about = Её папки нет на месте. Если она на внешнем диске, подключите его и повторите попытку.
@@ -3617,6 +3647,48 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } и ещё { $count }
 library-couldnt-export-bib = Не удалось экспортировать BibTeX
+library-export-marked = PDF с аннотациями…
+library-export-marked-menu = Экспортировать PDF с аннотациями…
+library-export-marked-long = Экспортировать PDF с аннотациями
+library-export-marked-about = Копия статьи с вашими выделениями, заметками и рисунками на страницах, включая комментарии. Их покажет любая программа для чтения PDF.
+library-export-embed = Вложить аннотации в формате XFDF
+library-export-embed-about = Тогда { $app } сможет вернуть их точно такими же.
+library-export-xfdf = Аннотации (XFDF)…
+library-export-xfdf-menu = Экспортировать в XFDF…
+library-export-xfdf-long = Экспортировать аннотации в XFDF
+library-import-annotations = Импортировать аннотации…
+library-own-annotations = Скопировать аннотации самого PDF в библиотеку
+library-exported-annotations = { $count ->
+    [one] { $count } аннотация экспортирована в { $file }.
+    [few] { $count } аннотации экспортированы в { $file }.
+   *[other] { $count } аннотаций экспортировано в { $file }.
+}
+library-annotations-not-exported = Не удалось экспортировать: { $count }.
+library-imported-annotations = { $count ->
+    [one] { $count } аннотация добавлена к { $key }.
+    [few] { $count } аннотации добавлены к { $key }.
+   *[other] { $count } аннотаций добавлено к { $key }.
+}
+library-no-new-annotations = В { $key } уже есть все эти аннотации.
+library-annotations-differ-kept = Отличаются от имеющихся здесь: { $count }. Оставлены имеющиеся.
+library-annotations-not-added = Не удалось добавить: { $count }.
+library-couldnt-export-annotations = Не удалось экспортировать аннотации
+library-couldnt-import-annotations = Не удалось импортировать аннотации
+library-came-with-annotations = { $count ->
+    [one] PDF с аннотациями, которые можно добавить в библиотеку: { $count }.
+   *[other] PDF с аннотациями, которые можно добавить в библиотеку: { $count }.
+}
+library-bring-in = Добавить
+library-annotations-differ = Какие аннотации добавить?
+library-annotations-differ-about = { $count ->
+    [one] После экспорта этого PDF на страницах изменена { $count } аннотация.
+    [few] После экспорта этого PDF на страницах изменены { $count } аннотации.
+   *[other] После экспорта этого PDF на страницах изменено { $count } аннотаций.
+}
+library-take-exported = Как при экспорте
+library-take-pages = Как на страницах
+library-drop-annotations = Добавить аннотации к { $key }
+library-drop-annotations-where = Перетащите на статью, чтобы добавить к ней эти аннотации
 library-keep-key = Оставить текущий ключ
 library-drop-add = Добавить в { $project }
 library-drop-add-in = Добавить в { $project } › { $collection }

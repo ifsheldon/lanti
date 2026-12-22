@@ -70,13 +70,17 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     if super::shelf::shown(s) {
         return super::shelf::body(s, k, dark, width);
     }
+    if let Some(at) = super::welcome::up(s) {
+        return frame(super::welcome::screen(s, at, k, dark), k, false);
+    }
     let st = &s.library;
     let (side, detail) = panes_shown(s, width);
     // The sidebar put away shows over the frame's start for a drag (`drop_layer`).
     let floating = if side { None } else { drop_layer::floating_sidebar(s, k) };
     let left = if floating.is_some() { (st.panes.side - crate::chrome::INSET).max(0.0) } else { 0.0 };
     let inner = match &st.load {
-        Load::NoProject => return frame(super::first_run::screen(s, k, dark), k, false),
+        // The welcome's, above.
+        Load::NoProject => el(),
         Load::Missing(path) => super::first_run::missing(path, k, dark),
         Load::Failed { path, why, settings } => failed(path, why, *settings, k),
         Load::Loading(_) | Load::Ready => table_area(s, k, dark, (side, detail), table_width(s, width, side, detail), left),
@@ -147,7 +151,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
             col().key("library-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k))
         }
         None => el().grow(1.0),
-        Some(d) if d.rows.is_empty() && !pending => super::unread::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k)),
+        Some(d) if d.rows.is_empty() && !pending => super::unread::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k)),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => table(s, k, dark, table_w),
     };
@@ -158,20 +162,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
     if detail && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
         middle = middle.child(super::detail::panel(s, k, dark).child(handle("library-detail-handle", true)));
     }
-    let pill = st.failed.as_ref().map(|f| {
-        let details = f.details.clone().map(|why| crate::chrome::Details {
-            why,
-            shown: f.shown,
-            toggle: |s: &mut App| {
-                if let Some(f) = &mut s.library.failed {
-                    f.shown = !f.shown;
-                }
-            },
-        });
-        let fix = ingest::can_retry(s).then(|| crate::chrome::fix("library-retry-add", t::library_try_again(), ingest::retry, k));
-        crate::chrome::error_pill(crate::chrome::Failed { key: "library-error", title: f.title.clone(), about: None, fix, details, close: |s: &mut App| s.library.failed = None }, k)
-    });
-    let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(super::trash::pill(s, k)).chain(pill).collect();
+    let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(super::trash::pill(s, k)).chain(failed_pill(s, k)).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
     let area = col()
         .key("library")
@@ -187,6 +178,23 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
         })
         .accepts_drag(|s: &App, paths: &[std::path::PathBuf]| super::can_add(s) && ingest::accepts(paths));
     drop_layer::zone(area, drop_layer::Zone::Table).child(toolbar(s, k, side, detail)).child(middle).children(add_popover(s, k)).children(pills).children(drop_layer::frame_layer(s, k, dark, left))
+}
+
+/// An action that failed, until it's closed.
+pub(super) fn failed_pill(s: &App, k: &Kit) -> Option<El> {
+    s.library.failed.as_ref().map(|f| {
+        let details = f.details.clone().map(|why| crate::chrome::Details {
+            why,
+            shown: f.shown,
+            toggle: |s: &mut App| {
+                if let Some(f) = &mut s.library.failed {
+                    f.shown = !f.shown;
+                }
+            },
+        });
+        let fix = ingest::can_retry(s).then(|| crate::chrome::fix("library-retry-add", t::library_try_again(), ingest::retry, k));
+        crate::chrome::error_pill(crate::chrome::Failed { key: "library-error", title: f.title.clone(), about: None, fix, details, close: |s: &mut App| s.library.failed = None }, k)
+    })
 }
 
 /// The rows "recognising…" the table shows: none while the project shown is the one before a
@@ -551,7 +559,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
         let id = d.ids[ix].clone();
         // One PDF over an item without an attachment: it would become its attachment, so the row
         // shows picked, raised over the drag's veil (`drop_layer`).
-        let target = s.library.drop_at.as_deref() == Some(id.as_str()) && drop_layer::attaches(s, &d.lib.items[ix]);
+        let target = s.library.drop_at.as_deref() == Some(id.as_str()) && (drop_layer::attaches(s, &d.lib.items[ix]) || drop_layer::annotates(s, &d.lib.items[ix]));
         let picked = s.library.table.is_selected(&id);
         let e = if target { e.fill(sel).raise() } else if picked { e.fill(sel) } else { e.hover(hover) };
         // Cut and waiting to be pasted: dimmed (`clip`).
@@ -570,6 +578,9 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
             .on_drop_hover(move |s: &mut App, over: bool, tx: &mut Tx| {
                 tx.instant();
                 if over {
+                    // The row hears of a drag before the body does: begun after, the drag would
+                    // forget the row it came in on.
+                    drop_layer::begin(s, tx);
                     s.library.drop_named = Some(drop_id.clone());
                     s.library.drop_at = Some(drop_id.clone());
                 } else if s.library.drop_at.as_deref() == Some(drop_id.as_str()) {
@@ -663,7 +674,13 @@ fn empty(title: &str, words: &str, action: Option<El>, k: &Kit) -> El {
         .children(action.map(|a| a.mt(8.0)))
 }
 
-/// The empty library's one action besides dropping and pasting (spec 10.1): another project.
+/// The empty library's ways in besides dropping and pasting (spec 10.1): a paper to try it with,
+/// or another project.
+fn first_paper(k: &Kit) -> El {
+    let sample = Button::new(t::welcome_sample()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _: &mut Tx| ingest::add_sample(s)).build(k).key("library-sample");
+    row().gap(8.0).flex_wrap().justify_center().child(sample).child(open_existing(k))
+}
+
 fn open_existing(k: &Kit) -> El {
     Button::new(t::library_open_existing()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| super::choose_folder(s, tx, false)).build(k).key("library-open-existing")
 }
@@ -687,7 +704,7 @@ fn no_match(s: &App, k: &Kit) -> El {
         // Every item out of view under a pending Delete: the library looks empty, so it says
         // what an empty library says, not a collection's words.
         if st.pick == Pick::All {
-            return empty(t::library_empty_title(), t::library_empty(), Some(open_existing(k)), k);
+            return empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k);
         }
         return empty(t::library_nothing_here_title(), t::library_nothing_here(), None, k);
     }
@@ -787,6 +804,7 @@ fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
 /// dialog (interaction.md: errors), the question as its title, verbs on its buttons. The other
 /// version's (spec 7.2) first, then what wasn't recognised.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
+    super::exchange::dialogs(s, k, layer);
     if s.library.ingest.leaving.is_some() {
         return quitting(s, k, layer);
     }

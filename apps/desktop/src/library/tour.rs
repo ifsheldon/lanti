@@ -1,0 +1,181 @@
+//! The tips (spec 10.1): four, one at a time, each beside what it's about, for someone whose
+//! library was just made, or asked for again. Each waits until the person has done it: a paper is
+//! in, it's open, something in it is marked, its BibTeX is copied. They stand in nothing's way: no
+//! veil, no focus taken, and what they point at missing from the window (a pane put away, another
+//! tab) they aren't there until it's back. Skip ends them for good.
+//!
+//! The step is the app's, not a window's; the window used last shows it.
+
+use super::{annotations, notice, welcome};
+use crate::app::App;
+use reader_i18n::t;
+use rune::{Align, El, Side, Tx, col, el, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering::Relaxed};
+
+const ADD: u8 = 1;
+const OPEN: u8 = 2;
+const MARK: u8 = 3;
+const CITE: u8 = 4;
+
+/// The step it's at; 0, none.
+static STEP: AtomicU8 = AtomicU8::new(0);
+/// Asked for again: every tip has Next, since what it asks may be done long since.
+static AGAIN: AtomicBool = AtomicBool::new(false);
+/// The papers there were as they began: one more is one added.
+static HAD: AtomicUsize = AtomicUsize::new(0);
+/// The library's data last counted (`State::data_rev`, plus one).
+static COUNTED: AtomicU64 = AtomicU64::new(0);
+
+/// Whether the tip is in the window: where things are is known only while drawing.
+static DRAWN: AtomicBool = AtomicBool::new(false);
+
+/// As the app starts, where the last run left them.
+pub(super) fn resume(step: u8) {
+    if step <= CITE {
+        STEP.store(step, Relaxed);
+    }
+}
+
+pub(super) fn start(s: &App, again: bool) {
+    AGAIN.store(again, Relaxed);
+    HAD.store(if again { papers(s) } else { 0 }, Relaxed);
+    COUNTED.store(0, Relaxed);
+    go(ADD);
+}
+
+/// The palette's: the tips alone.
+pub fn again(s: &mut App, tx: &mut Tx) {
+    if s.settings.open {
+        crate::settings::leave(s, tx);
+    }
+    super::show(s);
+    start(s, true);
+}
+
+fn go(step: u8) {
+    STEP.store(step, Relaxed);
+    welcome::keep(|st| st.tour = step);
+    // The other windows show or drop it too.
+    super::wake();
+}
+
+/// Items with a PDF to open.
+fn papers(s: &App) -> usize {
+    s.library.data.as_ref().map_or(0, |d| d.lib.items.iter().filter(|i| super::main_attachment(i).is_some()).count())
+}
+
+/// Whether the step under way was done since.
+pub(super) fn poll(s: &App) -> bool {
+    let next = match STEP.load(Relaxed) {
+        ADD if !s.library.stale() && COUNTED.swap(s.library.data_rev + 1, Relaxed) != s.library.data_rev + 1 && papers(s) > HAD.load(Relaxed) => OPEN,
+        OPEN if !s.library.shown && annotations::mode(s, s.active).is_some() => MARK,
+        _ => return false,
+    };
+    go(next);
+    true
+}
+
+/// A mark was made on a paper.
+pub(super) fn marked() {
+    if STEP.load(Relaxed) == MARK {
+        go(CITE);
+    }
+}
+
+/// BibTeX was copied: the confirmation's last words when it was the tips' last step.
+pub(super) fn copied() -> Option<&'static str> {
+    (STEP.load(Relaxed) == CITE).then(|| {
+        go(0);
+        t::tour_done()
+    })
+}
+
+fn next(s: &mut App) {
+    match STEP.load(Relaxed) {
+        0 => {}
+        CITE => {
+            go(0);
+            notice::show(s, t::tour_done().to_string(), None);
+        }
+        n => go(n + 1),
+    }
+}
+
+/// What the step points at now, and what it says there; none, when it isn't in the window.
+fn tip(s: &App) -> Option<(String, Side, &'static str)> {
+    let there = |key: &str| rune::memo::layout_size(key).is_some();
+    let library = super::shown(s);
+    // The row picked (a paper just added is), else the first with a paper.
+    let row = || {
+        let d = s.library.data.as_ref()?;
+        let has = |i: &usize| d.lib.items.get(*i).is_some_and(|it| super::main_attachment(it).is_some());
+        let i = s.library.selected().filter(has).or_else(|| s.library.visible.iter().copied().find(|i| has(i)))?;
+        d.ids.get(i).cloned()
+    };
+    Some(match STEP.load(Relaxed) {
+        ADD if library && s.library.ingest.field.is_none() => ("library-add".to_string(), Side::Bottom, t::tour_add()),
+        OPEN if library => (row()?, Side::Bottom, t::tour_open()),
+        MARK if annotations::mode(s, s.active).is_some() && !super::home(s) => ("tool-highlight".to_string(), Side::Bottom, t::tour_mark()),
+        CITE if !library => ("t-library".to_string(), Side::Bottom, t::tour_back()),
+        CITE if there("library-copy-bib") => ("library-copy-bib".to_string(), Side::Bottom, t::tour_cite()),
+        // The details put away, or no room for them.
+        CITE => (row()?, Side::Bottom, t::tour_cite_menu()),
+        _ => return None,
+    })
+}
+
+/// Esc, with nothing over the tip to close: Skip.
+pub fn escape(s: &App) -> bool {
+    let up = showing(s) && DRAWN.load(Relaxed);
+    if up {
+        go(0);
+    }
+    up
+}
+
+/// Whether this window shows the tips.
+fn showing(s: &App) -> bool {
+    STEP.load(Relaxed) != 0 && welcome::up(s).is_none() && s.library.drag.is_none() && s.shared.windows.last_used().is_none_or(|w| w == s.id)
+}
+
+/// The tip and the ring round what it points at, over the window's body and under all that opens.
+pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
+    if !showing(s) {
+        return;
+    }
+    let step = STEP.load(Relaxed);
+    let found = tip(s).and_then(|t| rune::memo::layout_size(&t.0).map(|size| (t, size)));
+    DRAWN.store(found.is_some(), Relaxed);
+    let Some(((key, side, words), [w, h])) = found else { return };
+    layer.push(el().key("tour-ring").size(w + 6.0, h + 6.0).radius(8.0).border(2.0, k.c.border_focus).a11y_hidden().anchored(key.clone(), Side::Bottom, Align::Center, -(h + 3.0)).anchored_flip(false).anchored_margin(0.0));
+    let small = |words: &str, v: ButtonVariant, key: &str, f: fn(&mut App)| Button::new(words.to_string()).variant(v).control_size(ControlSize::Small).on_press(f).build(k).key(key.to_string());
+    let last = step == CITE && super::shown(s);
+    let on = if last {
+        Some(small(t::tour_ok(), ButtonVariant::Neutral, "tour-ok", next))
+    } else {
+        (step != CITE && AGAIN.load(Relaxed)).then(|| small(t::tour_next(), ButtonVariant::Neutral, "tour-next", next))
+    };
+    let foot = row()
+        .w_full()
+        .gap(4.0)
+        .center_y()
+        .child(text(format!("{step} / {CITE}")).font(k.ty.small.features(crate::chrome::TNUM)).color(k.c.text_faint))
+        .child(el().grow(1.0))
+        .children((!last).then(|| small(t::welcome_skip(), ButtonVariant::Ghost, "tour-skip", |_| go(0))))
+        .children(on);
+    let bubble = col()
+        .key("tour-tip")
+        .role("status")
+        .w(280.0)
+        .pt(12.0)
+        .pb(8.0)
+        .pl(14.0)
+        .pr(8.0)
+        .gap(8.0)
+        .radius(10.0)
+        .fill(k.c.bg_base)
+        .child(text(words).font(k.ty.ui).color(k.c.text_base).wrap().w_full().pr(6.0))
+        .child(foot);
+    layer.push(k.elevate(bubble, &k.elevation.floating).anchored(key, side, Align::Center, 10.0));
+}

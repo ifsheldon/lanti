@@ -21,12 +21,25 @@ pub enum Action {
     Show(Box<super::ingest::ShowIn>),
     /// What is left to do is in Settings.
     Settings,
+    /// The annotations these papers' PDFs came with, into the library (`exchange`).
+    BringIn(Vec<super::exchange::Paper>),
 }
 
 pub struct Notice {
     words: String,
     action: Option<Action>,
     countdown: Countdown,
+}
+
+impl Notice {
+    /// It offers to bring annotations in ([`Action::BringIn`]), for these papers.
+    pub(super) fn brings(&self) -> bool {
+        matches!(self.action, Some(Action::BringIn(_)))
+    }
+
+    pub(super) fn papers(self) -> Vec<super::exchange::Paper> {
+        if let Some(Action::BringIn(p)) = self.action { p } else { Vec::new() }
+    }
 }
 
 pub fn show(s: &mut App, words: String, action: Option<Action>) {
@@ -49,6 +62,7 @@ fn act(s: &mut App, tx: &mut Tx) {
     match n.action {
         Some(Action::AddAnyway(job)) => super::ingest::again(s, *job, tx),
         Some(Action::Show(show)) => super::ingest::show_in(s, *show),
+        Some(Action::BringIn(papers)) => super::exchange::bring_all(s, papers),
         Some(Action::Settings) => crate::settings::open(s, tx),
         None => {}
     }
@@ -59,6 +73,7 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
     let label = n.action.as_ref().map(|a| match a {
         Action::AddAnyway(_) => reader_i18n::t::library_add_anyway(),
         Action::Show(_) => reader_i18n::t::library_show_project(),
+        Action::BringIn(_) => reader_i18n::t::library_bring_in(),
         Action::Settings => reader_i18n::t::settings(),
     });
     let hover = |s: &mut App, over: bool, tx: &mut Tx| {

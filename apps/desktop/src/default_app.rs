@@ -174,6 +174,18 @@ fn history(o: &mut Offer) -> &mut History {
     })
 }
 
+/// The library's welcome can ask: another app opens PDFs, and this one could.
+pub fn can_ask() -> bool {
+    state().0 == Some(Status::Other)
+}
+
+/// The welcome's answer: this app from now on, or not, and either way the toast needn't ask.
+pub fn asked(s: &mut App, yes: bool) {
+    if can_ask() {
+        if yes { set(s) } else { answer(s) }
+    }
+}
+
 fn answer(s: &mut App) {
     s.default_app.showing = false;
     let h = history(&mut s.default_app);

@@ -300,8 +300,19 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
         out.push(ListedAnnotation { source: "library", page, kind, id: s(x, "id"), text: s(x, "quote"), comment: s(x, "comment"), by: s(x, "by"), read_only: false, unlocated: x.unlocated(), record: annotation_value(x) });
     }
     let insp = input.inspector()?;
+    // Those the file has are listed from there.
+    let names = file.hidden(&r.file);
+    let hidden: BTreeSet<String> = if names.is_empty() {
+        BTreeSet::new()
+    } else {
+        let edit = crate::cmd::edit::open(input, a.common.password.get()?)?;
+        lanti_library_pdf::own::hidden_refs(&edit, &names).into_iter().map(|(_, r)| format!("{} {}", r.num, r.gn)).collect()
+    };
     for &p in &pages {
         for mut x in insp.annotations(p)? {
+            if x.id.as_ref().is_some_and(|id| hidden.contains(id)) {
+                continue;
+            }
             if !a.types.is_empty() && !a.types.iter().any(|t| t.eq_ignore_ascii_case(&x.subtype)) {
                 continue;
             }

@@ -195,6 +195,10 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         root = root
             .on_drop_files(|s: &mut App, files: &[std::path::PathBuf], tx: &mut Tx| {
                 s.drop_hover = false;
+                // Annotations for the paper in view.
+                if library::exchange::dropped_on_page(s, files) {
+                    return;
+                }
                 // A file dropped on a split's chooser with ⌥ (Alt) held is compared (it's old).
                 if tx.mods().alt
                     && let Some(sp) = &mut s.split
@@ -243,6 +247,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let root = files::drop_target(root).children(windows::drag::line(s, k));
     // Linux has no native pop-up menus: Rune hands them over and rune-kit draws them.
     let mut layer = Vec::new();
+    library::tour::layers(s, k, &mut layer);
     // Settings' screen, over the document below the titlebar and under every dialog.
     settings::screen(s, k, cx.layout_with("root", |r| (r[2], r[3])).unwrap_or_default(), &mut layer);
     // Under every dialog: the offer to be the PDF reader (default_app.rs).

@@ -376,6 +376,8 @@ impl Layer {
             Media if crate::media::escape(s, tx) => {}
             // The library's cut, dropped: its rows no longer dimmed (library/clip.rs).
             Global if crate::library::clip::has_cut(s) => crate::library::clip::drop_cut(s, tx),
+            // The library's tips, skipped; a field's Esc is its own.
+            Global if !tx.text_focused() && crate::library::tour::escape(s) => {}
             // With nothing else to close, Esc stops the agent at work (as ⌘. does).
             Global if crate::agents::working(s) => crate::agents::stop(s),
             // Several outline rows picked: back to the one highlighted, as file managers do.

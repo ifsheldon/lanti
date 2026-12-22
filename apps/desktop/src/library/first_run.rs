@@ -1,9 +1,6 @@
-//! The first-run screen (spec 10.1): one screen in the library tab while there is no global
-//! project, in the table's place, never a dialog and never in the way of a PDF the app was opened
-//! with. Every field has its default, so Return alone finishes: where the library goes (the
+//! What the welcome (`welcome`) and Settings both set (spec 10.1): where the library goes (the
 //! documents folder's `<app name>`), the person's name for their annotations (empty, never the
-//! account's name), whether dropped PDFs go to the recogniser, and whether the command line and
-//! the agents' skill are installed (`tools`). A folder that is a project
+//! account's name), and whether dropped PDFs go to the recogniser. A folder that is a project
 //! already is used as it is (another computer's, synced), and the button says so.
 //!
 //! Also here: the not-found screen (the global project's folder gone: a drive not mounted), and
@@ -12,10 +9,9 @@
 
 use super::projects::Refused;
 use crate::app::App;
-use crate::privacy::{self, Pane};
 use crate::tokens;
 use reader_i18n::t;
-use rune::{Align, El, TextEdit, Tx, col, el, row, text, text_input};
+use rune::{Align, El, TextEdit, Tx, col, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, Kit, Switch};
 use std::path::{Path, PathBuf};
 
@@ -24,17 +20,15 @@ use std::path::{Path, PathBuf};
 pub const NAME_KEY: &str = "annotation-name";
 pub const RECOGNIZE_KEY: &str = "library.recognize-pdfs";
 /// After files are dropped on another project in the sidebar: `switch` to it (the default) or
-/// `stay` on the open one (`ingest::drop_on_project`). Not part of the first-run screen.
+/// `stay` on the open one (`ingest::drop_on_project`). Not part of the welcome.
 pub const DROP_KEY: &str = "library.drop-other-project";
 
-const FOLDER: &str = "first-run-folder";
-const NAME: &str = "first-run-name";
 /// Settings' name field.
 const SETTINGS_NAME: &str = "settings-annotation-name";
 /// The column's width: the paragraphs' measure (visual.md 4: 64 Latin or 36 CJK characters).
 const W: f32 = 460.0;
 
-/// The name annotations made in the app are signed with (Settings, or the first-run screen), if
+/// The name annotations made in the app are signed with (Settings, or the welcome), if
 /// the person gave one.
 pub fn user_name() -> Option<String> {
     crate::config::string(NAME_KEY).map(|n| n.trim().to_string()).filter(|n| !n.is_empty())
@@ -56,21 +50,33 @@ fn set_drop_switches(on: bool) {
     crate::config::set(DROP_KEY, (!on).then(|| "stay".to_string()));
 }
 
-fn set_recognize(on: bool) {
+pub(super) fn set_recognize(on: bool) {
     // Only what differs from the default is written.
     crate::config::set(RECOGNIZE_KEY, (!on).then_some(false));
 }
 
-fn set_name(name: &str) {
+pub(super) fn set_name(name: &str) {
     let name = name.trim();
     crate::config::set(NAME_KEY, (!name.is_empty()).then(|| name.to_string()));
 }
 
 pub struct Form {
+    /// The welcome's screen, once it's past the first or asked for again (`welcome::up`).
+    pub at: Option<super::welcome::Screen>,
+    /// Asked for from the menu, over a library there is.
+    pub again: bool,
+    /// Skipped: only the folder is still asked.
+    pub short: bool,
+    /// The library was made here, not found.
+    pub fresh: bool,
     /// The folder's field; its default filled in when the screen first shows.
     pub folder: TextEdit,
+    /// How many papers the folder picked has, when it's a library already.
+    pub papers: Option<usize>,
     pub name: TextEdit,
-    pub recognize: bool,
+    /// Make this the app that opens PDFs. Off: the default app is the person's own business, not
+    /// something a Return changes on its way.
+    pub pdf: bool,
     /// Install the command line and the agents' skill (`tools`).
     pub tools: bool,
     /// Why the folder couldn't be used, under its field, and whether System Settings can help
@@ -82,7 +88,11 @@ pub struct Form {
 
 impl Default for Form {
     fn default() -> Form {
-        Form { folder: TextEdit::new(default_folder().map_or_default(|p| shown_path(&p))), name: TextEdit::new(""), recognize: true, tools: true, error: None, settings_name: TextEdit::new(user_name().unwrap_or_default()) }
+        let name = TextEdit::new(user_name().unwrap_or_default());
+        let folder = TextEdit::new(default_folder().map_or_default(|p| shown_path(&p)));
+        let mut f = Form { at: None, again: false, short: false, fresh: false, folder, papers: None, name: name.clone(), pdf: false, tools: true, error: None, settings_name: name };
+        super::welcome::start(&mut f);
+        f
     }
 }
 
@@ -121,44 +131,61 @@ fn is_project(p: &Path) -> bool {
     p.join(crate::brand::PROJECT_FILE).is_file()
 }
 
-/// Get started (or Use this library): the project made or taken, made the global one, the two
-/// settings kept, and on to the empty library. A folder that can't be used says why under it.
-pub fn complete(s: &mut App, _tx: &mut Tx) {
+/// Whether the folder typed is a library already.
+pub(super) fn existing(s: &App) -> bool {
+    typed_folder(s).is_some_and(|p| is_project(&p))
+}
+
+/// The folder's project made or taken, and made the global one, the library behind the welcome.
+/// A folder that can't be used says why under it: false.
+pub(super) fn complete(s: &mut App) -> bool {
     let Some(dir) = typed_folder(s) else {
         s.library.first.error = Some(Refused { words: t::library_choose_a_folder().to_string(), settings: false });
-        return;
+        return false;
     };
+    let had = is_project(&dir);
+    // Back and on again, or asked for again: nothing to change.
+    if had && s.library.global.as_ref() == Some(&dir) {
+        return true;
+    }
     if let Err(e) = super::use_folder(&dir, true) {
         tracing::warn!("couldn't set up the library at {}: {e}", dir.display());
         s.library.first.error = Some(Refused::new(&e, &dir).unwrap_or_else(|| Refused { words: t::library_couldnt_make(super::why::why(&e)), settings: false }));
-        return;
+        return false;
     }
-    let f = &mut s.library.first;
-    set_name(&f.name.text);
-    set_recognize(f.recognize);
-    if f.tools {
-        super::tools::install_all();
-    }
-    f.settings_name = TextEdit::new(user_name().unwrap_or_default());
-    f.error = None;
+    s.library.first.fresh = !had;
+    s.library.first.error = None;
     s.library.back.read_registry();
     s.library.take_projects();
     super::switch(s, dir);
+    true
 }
 
-fn change(_s: &mut App, tx: &mut Tx) {
+/// The item folders under `dir` (their `ref.bib`s), its collections looked into.
+fn papers_in(dir: &Path, depth: u8) -> usize {
+    let Ok(read) = std::fs::read_dir(dir) else { return 0 };
+    read.flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| if e.path().join("ref.bib").is_file() { 1 } else if depth > 0 { papers_in(&e.path(), depth - 1) } else { 0 })
+        .sum()
+}
+
+pub(super) fn change(_s: &mut App, tx: &mut Tx) {
     let options = rune::FileDialogOptions { title: t::library_choose_folder_title().into(), ..Default::default() };
     tx.open_folder(options, |s: &mut App, result, _tx| {
         if let Ok(Some(dir)) = result {
             s.library.first.folder = TextEdit::new(shown_path(&dir));
             s.library.first.error = None;
+            // Only a folder picked is looked into: macOS asks about reading one that was typed, and
+            // that question waits for Continue.
+            s.library.first.papers = is_project(&dir).then(|| lanti_library::Project::open(&dir, crate::brand::PROJECT_FILE).map_or(0, |p| p.refs_dirs().iter().map(|(_, d)| papers_in(d, 4)).sum()));
         }
     });
 }
 
 /// A field as the library's others: 28 high, the base fill, the control outline (the danger
 /// colour while it's wrong).
-fn field(edit: &TextEdit, key: &str, label: &str, wrong: bool, k: &Kit) -> El {
+pub(super) fn field(edit: &TextEdit, key: &str, label: &str, wrong: bool, k: &Kit) -> El {
     let c = &k.c;
     text_input(edit, k.ty.ui)
         .key(key)
@@ -182,48 +209,6 @@ pub(super) fn about(words: &str, k: &Kit) -> El {
     text(words.to_string()).font(k.ty.small).color(k.c.text_muted).wrap().w_full()
 }
 
-/// The screen, in the table's place.
-pub fn screen(s: &App, k: &Kit, dark: bool) -> El {
-    let tk = tokens::tokens(dark);
-    let f = &s.library.first;
-    let existing = typed_folder(s).is_some_and(|p| is_project(&p));
-    let folder = field(&f.folder, FOLDER, t::library_location(), f.error.is_some(), k)
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .on_edit(|s: &mut App| &mut s.library.first.folder)
-        .on_input_change(|s: &mut App, _tx: &mut Tx| s.library.first.error = None)
-        .on_submit(complete);
-    let change = Button::new(t::library_change()).variant(ButtonVariant::Neutral).on_press(change).build(k).key("first-run-change");
-    let mut place = col().key("first-run-place").w_full().gap(8.0).child(label(t::library_location(), k)).child(row().w_full().gap(8.0).center_y().child(folder).child(change));
-    place = match &f.error {
-        Some(e) => place.child(crate::chrome::inline_error("first-run-error", e.words.clone(), k)).children(e.settings.then(|| row().child(privacy::button(Pane::Files, "library-system-settings", k)))),
-        None => place.child(about(&t::library_location_about(lanti_library::project::DEFAULT_REFS), k)),
-    };
-    let name = field(&f.name, NAME, t::library_your_name(), false, k).w_full().on_edit(|s: &mut App| &mut s.library.first.name).on_submit(complete);
-    let name = col().key("first-run-name-group").w_full().gap(8.0).child(label(t::library_your_name(), k)).child(name).child(about(t::library_your_name_about(), k));
-    let switch = Switch::new(f.recognize)
-        .label(t::library_recognize())
-        .hide_label()
-        .on_toggle(|s: &mut App| s.library.first.recognize.toggle())
-        .build(crate::chrome::switch_kit(k.dark))
-        .key("first-run-recognize");
-    let recog = row().key("first-run-recognize-row").w_full().gap(12.0).items_start().child(switch).child(col().grow(1.0).shrink().min_w(0.0).gap(4.0).child(label(t::library_recognize(), k)).child(about(t::library_recognize_about(), k)));
-    let go = Button::new(if existing { t::library_use_this() } else { t::library_start() }).variant(ButtonVariant::Submit).shortcut("↩").on_press(complete).build(k).key("first-run-go").default_button();
-    let body = col()
-        .key("first-run")
-        .w_full()
-        .max_w(W)
-        .gap(24.0)
-        .child(col().w_full().gap(8.0).child(text(t::library_welcome(crate::i18n::display_name())).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(tk.text_strong).wrap()).child(text(t::library_welcome_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().w_full()))
-        .child(place)
-        .child(name)
-        .child(recog)
-        .child(super::tools::first_run_row(f.tools, k))
-        .child(row().w_full().child(el().grow(1.0)).child(go));
-    col().key("library-first-run").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).scroll(rune::ScrollSpec::default()).child(col().w_full().px(24.0).py(48.0).items_center().child(body))
-}
-
 /// Try again: the project that couldn't be read, read again.
 pub fn retry(k: &Kit) -> El {
     let retry = Button::new(t::library_try_again()).variant(ButtonVariant::Submit).on_press(|s: &mut App, _tx: &mut Tx| {
@@ -235,7 +220,7 @@ pub fn retry(k: &Kit) -> El {
 }
 
 /// The global project's folder isn't there (spec 10.1): its path, Try again, and another place
-/// (the first-run screen isn't shown again).
+/// (the welcome isn't shown again).
 pub fn missing(path: &Path, k: &Kit, dark: bool) -> El {
     let tk = tokens::tokens(dark);
     let other = Button::new(t::library_choose_location()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, tx: &mut Tx| {
@@ -260,7 +245,7 @@ pub fn missing(path: &Path, k: &Kit, dark: bool) -> El {
 /// Settings ▸ General ▸ Library: the name, the recognition switch, and where a drop on another
 /// project leaves the library.
 pub fn settings(s: &App, k: &Kit) -> El {
-    let name = field(&s.library.first.settings_name, SETTINGS_NAME, t::library_your_name(), false, k)
+    let name = field(&s.library.first.settings_name, SETTINGS_NAME, t::library_your_name_short(), false, k)
         .w(220.0)
         .on_edit(|s: &mut App| &mut s.library.first.settings_name)
         .on_submit(|s: &mut App, tx: &mut Tx| {

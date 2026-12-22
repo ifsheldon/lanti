@@ -16,3 +16,9 @@ pub fn acted(_s: &mut App) {}
 pub fn toast(_s: &App, _k: &Kit, _window_w: Option<f32>) -> Option<El> {
     None
 }
+
+pub fn can_ask() -> bool {
+    false
+}
+
+pub fn asked(_: &mut App, _: bool) {}

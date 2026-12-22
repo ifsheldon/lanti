@@ -3237,7 +3237,7 @@ library-col-authors = Autoren
 library-col-year = Jahr
 library-col-venue = Erschienen in
 library-col-added = Hinzugefügt
-library-empty-title = Noch keine Einträge
+library-empty-title = Mit welcher Arbeit fängst du an?
 library-empty = Zieh PDFs hierher oder füge eine DOI oder arXiv-ID ein.
 library-nothing-here-title = Hier ist noch nichts
 library-nothing-here = Einträge in dieser Sammlung erscheinen hier.
@@ -3290,7 +3290,6 @@ library-couldnt-save-annotation = Die Anmerkung konnte nicht gespeichert werden:
 library-couldnt-read-annotations = Die Anmerkungsdatei konnte nicht gelesen werden: { $why }
 library-item-gone = Der Ordner dieses Eintrags ist nicht mehr da: Er wurde außerhalb der App umbenannt, verschoben oder gelöscht. Öffne ihn erneut aus der Bibliothek.
 library-save-edited-copy = Bearbeitete Kopie speichern
-library-welcome = Willkommen bei { $app }
 library-welcome-about = Deine Literatur bleibt in einem eigenen Ordner: ein Unterordner pro Arbeit, alles normale Dateien.
 library-location = Speicherort der Bibliothek
 library-change = Ändern …
@@ -3300,7 +3299,6 @@ library-couldnt-make = Dieser Ordner kann nicht verwendet werden: { $why }
 library-refused = { $app } darf diesen Ordner nicht verwenden. Wähle einen anderen oder ändere seine Zugriffsrechte.
 library-refused-privacy = { $app } darf diesen Ordner nicht verwenden. Wähle einen anderen oder erlaube den Zugriff in den Systemeinstellungen.
 privacy-open-settings = Systemeinstellungen öffnen
-library-your-name = Dein Name (optional)
 library-your-name-short = Dein Name
 library-your-name-about = Steht auf den Anmerkungen, die du hinzufügst, damit sie sich von denen eines Agenten unterscheiden.
 library-recognize = Abgelegte PDFs automatisch erkennen
@@ -3324,8 +3322,39 @@ library-tools-remove = Entfernen
 library-tools-copy-line = Zeile kopieren
 library-tools-notice-path = Der Befehl { $command } ist installiert, aber das Terminal findet ihn noch nicht.
 library-tools-notice-failed = Befehl und Skill konnten nicht installiert werden.
-library-start = Loslegen
 library-use-this = Diese Bibliothek verwenden
+welcome-hello = Hallo und willkommen bei { $app }.
+welcome-story = Im Frühling des Jahres 353 trafen sich gut vierzig Freunde in einem Pavillon namens { $place }, um gemeinsam Gedichte zu schreiben.
+welcome-wish = Hier ist Platz für deine Arbeiten. Wir hoffen, du findest hier einige, die man gern zweimal liest.
+welcome-name = Wie dürfen wir dich nennen?
+welcome-name-about = Steht auf den Anmerkungen, die du hinzufügst, und bleibt auf diesem Computer. Du kannst das Feld leer lassen.
+welcome-begin = Beginnen
+welcome-continue = Weiter
+welcome-skip = Überspringen
+welcome-later = Das alles kannst du später in den Einstellungen ändern.
+welcome-step = Schritt { $step } von { $count }
+welcome-meet = Schön, dich kennenzulernen, { $name }.
+welcome-look = Such dir zuerst ein Aussehen aus, das dir gefällt.
+welcome-system = Mit deinem Computer verbinden
+welcome-pdf = PDFs mit { $app } öffnen
+welcome-pdf-about = PDFs öffnen sich dann per Doppelklick hier.
+welcome-pdf-about-windows = „Weiter“ öffnet „Standard-Apps“ in den Windows-Einstellungen; dort kannst du die App auswählen.
+welcome-sample = Mit einer Beispielarbeit ausprobieren
+welcome-command = Willkommen erneut anzeigen
+tour-command = Tipps erneut anzeigen
+tour-add = Zieh eine PDF hierher oder füge hier eine DOI oder arXiv-ID ein.
+tour-open = Zum Öffnen doppelklicken.
+tour-mark = Wähle einen Satz aus und hebe ihn hervor. Anmerkungen liegen in einer Datei neben der Arbeit; die PDF bleibt unverändert.
+tour-back = Zurück zur Bibliothek: noch eine Sache.
+tour-cite = Zitiere beim Schreiben von hier aus: Das kopiert das BibTeX der Arbeit.
+tour-cite-menu = Zitiere beim Schreiben von hier aus: Rechtsklick auf die Arbeit, dann „BibTeX kopieren“.
+tour-ok = Verstanden
+tour-next = Weiter
+tour-done = Das war’s. Viel Freude beim Lesen.
+welcome-existing = { $count ->
+    [one] Hier ist schon eine Bibliothek mit { $count } Arbeit. Sie wird unverändert verwendet.
+   *[other] Hier ist schon eine Bibliothek mit { $count } Arbeiten. Sie wird unverändert verwendet.
+}
 library-open-existing = Vorhandenes Projekt öffnen …
 library-not-found = Bibliothek nicht gefunden
 library-not-found-about = Der Ordner ist nicht vorhanden. Liegt er auf einem Laufwerk, schließe es an und versuche es erneut.
@@ -3432,6 +3461,54 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } und { $count } weitere
 library-couldnt-export-bib = BibTeX konnte nicht exportiert werden
+library-export-marked = PDF mit Anmerkungen …
+library-export-marked-menu = PDF mit Anmerkungen exportieren …
+library-export-marked-long = PDF mit Anmerkungen exportieren
+library-export-marked-about = Eine Kopie der Arbeit mit deinen Markierungen, Notizen und Zeichnungen auf den Seiten, samt Kommentaren. Jeder PDF-Reader zeigt sie an.
+library-export-embed = Anmerkungen als XFDF anhängen
+library-export-embed-about = { $app } kann sie dann genau so wieder einlesen.
+library-export-xfdf = Anmerkungen (XFDF) …
+library-export-xfdf-menu = Als XFDF exportieren …
+library-export-xfdf-long = Anmerkungen als XFDF exportieren
+library-import-annotations = Anmerkungen importieren …
+library-own-annotations = Eigene Anmerkungen der PDF in die Bibliothek kopieren
+library-exported-annotations = { $count ->
+    [one] { $count } Anmerkung nach { $file } exportiert.
+   *[other] { $count } Anmerkungen nach { $file } exportiert.
+}
+library-annotations-not-exported = { $count ->
+    [one] { $count } konnte nicht exportiert werden.
+   *[other] { $count } konnten nicht exportiert werden.
+}
+library-imported-annotations = { $count ->
+    [one] { $count } Anmerkung zu { $key } hinzugefügt.
+   *[other] { $count } Anmerkungen zu { $key } hinzugefügt.
+}
+library-no-new-annotations = { $key } hat all diese Anmerkungen schon.
+library-annotations-differ-kept = { $count ->
+    [one] { $count } weicht von der hiesigen ab; die hiesige wurde behalten.
+   *[other] { $count } weichen von den hiesigen ab; die hiesigen wurden behalten.
+}
+library-annotations-not-added = { $count ->
+    [one] { $count } konnte nicht hinzugefügt werden.
+   *[other] { $count } konnten nicht hinzugefügt werden.
+}
+library-couldnt-export-annotations = Anmerkungen konnten nicht exportiert werden
+library-couldnt-import-annotations = Anmerkungen konnten nicht importiert werden
+library-came-with-annotations = { $count ->
+    [one] Diese PDF enthält Anmerkungen, die in die Bibliothek aufgenommen werden können.
+   *[other] { $count } PDFs enthalten Anmerkungen, die in die Bibliothek aufgenommen werden können.
+}
+library-bring-in = Aufnehmen
+library-annotations-differ = Welche Anmerkungen sollen hinzugefügt werden?
+library-annotations-differ-about = { $count ->
+    [one] { $count } Anmerkung wurde nach dem Export dieser PDF auf den Seiten geändert.
+   *[other] { $count } Anmerkungen wurden nach dem Export dieser PDF auf den Seiten geändert.
+}
+library-take-exported = Wie exportiert
+library-take-pages = Wie auf den Seiten
+library-drop-annotations = Anmerkungen zu { $key } hinzufügen
+library-drop-annotations-where = Auf eine Arbeit ziehen, um ihr diese Anmerkungen hinzuzufügen
 library-keep-key = Aktuellen Schlüssel behalten
 library-drop-add = Zu { $project } hinzufügen
 library-drop-add-in = Zu { $project } › { $collection } hinzufügen
