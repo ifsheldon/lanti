@@ -136,7 +136,7 @@ pub fn escape(s: &App) -> bool {
 
 /// Whether this window shows the tips.
 fn showing(s: &App) -> bool {
-    STEP.load(Relaxed) != 0 && welcome::up(s).is_none() && s.library.drag.is_none() && s.shared.windows.last_used().is_none_or(|w| w == s.id)
+    STEP.load(Relaxed) != 0 && !s.settings.open && welcome::up(s).is_none() && s.library.drag.is_none() && s.shared.windows.last_used().is_none_or(|w| w == s.id)
 }
 
 /// The tip and the ring round what it points at, over the window's body and under all that opens.
