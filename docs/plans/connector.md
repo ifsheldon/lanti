@@ -18,10 +18,10 @@
 | [命令行](../../apps/cli/src/cmd/library/mod.rs)和[桌面端](../../apps/desktop/src/library/mod.rs) | 启停同一个服务，提供允许写入的项目和集合。桌面端在入库后刷新列表。 |
 
 保持上游的构建方式，网站改版时就能单独跟进抓取修复。
-兰亭只实现实际用到的 [Connector API v3](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/connector.js) 请求，不依赖 Zotero 桌面端或账号。
+兰亭只实现实际用到的 [Connector API v3](https://github.com/zotero/zotero-connectors/blob/5.0.219/src/common/connector.js) 请求，不依赖 Zotero 桌面端或账号。
 先做论文详情页、独立的 PDF 页面和检索列表，暂不接入普通网页快照、EPUB 和写作插件。
 
-下文按 5.0.218 写。2026-12-22 看过 5.0.219，协议和这里的步骤没有变，`zotero-pin/` 固定的就是 5.0.219。它改了两处和我们有关的：`X-Metadata` 里的附件网址现在是编码过的，服务端要解码；Firefox 和 Safari 取附件时会带上 Cloudflare 的通行 Cookie，能多取到一些 PDF。
+下文按 5.0.219 写，`zotero-pin/` 固定的就是它。服务端要留意两处：`X-Metadata` 里的标题是 RFC 2047 编码，要解码；附件网址已经规范成 ASCII，照原样用。这一版起，Firefox 和 Safari 取附件时会带上 Cloudflare 的通行 Cookie，能多取到一些 PDF。
 
 ## 对标的上游
 
@@ -65,7 +65,7 @@ git -C zotero-pin/zotero-connectors submodule update --init --depth 1 src/transl
 
 ## 数据从哪里来
 
-- **抓取脚本。** 按 [Zotero Translate 的集成说明](https://github.com/zotero/translate/blob/bea5b9afc1cc424f066c38e77a42ddbef152070f/README.md#L19-L24)，把 translators、脚本目录和 Zotero schema 随扩展打包。替换上游的[远程加载逻辑](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/repo.js)，脚本随扩展更新。这里的 `repo.zotero.org/repo/metadata` 提供脚本信息。
+- **抓取脚本。** 按 [Zotero Translate 的集成说明](https://github.com/zotero/translate/blob/bea5b9afc1cc424f066c38e77a42ddbef152070f/README.md#L19-L24)，把 translators、脚本目录和 Zotero schema 随扩展打包。替换上游的[远程加载逻辑](https://github.com/zotero/zotero-connectors/blob/5.0.219/src/common/repo.js)，脚本随扩展更新。这里的 `repo.zotero.org/repo/metadata` 提供脚本信息。
   - 代价：网站改版后的修复只能随扩展发布到达，Zotero 是持续推送的。第一版接受这一点。
   - 以后可以由兰亭实现 `getTranslators` 和 `getTranslatorCode`：上游扩展本来就先问本机应用，再问远程服务器，脚本就能随兰亭更新。
 - **书目信息。** 上述要求只管脚本和 schema 的分发。脚本仍可按各数据源的规则查询文献。网页已有完整题录时直接入库，只有标识符时复用[现有查询](../../crates/library/src/net/lookup/mod.rs)，例如从 doi.org、arXiv 取数。若要搜用户或群组已有的 Zotero 库，另按 [Web API](https://www.zotero.org/support/dev/web_api/v3/basics) 的访问权限接入，这条保存流程用不到它。
@@ -107,7 +107,7 @@ git -C zotero-pin/zotero-connectors submodule update --init --depth 1 src/transl
 ## 2. 接上 PDF 和桌面端
 
 - [ ] 在 `apps/desktop/src/library/` 接入同一服务。桌面端选中的可写项目和集合用于下一次保存，命令行使用指定项目。保存开始时固定目标，切换项目不能让后到的附件写进另一个项目。
-- [ ] 接收[扩展上传](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/itemSaver_background.js#L82-L108)的 `POST saveAttachment`。用 `sessionID` 和 `X-Metadata.parentItemID` 找到本次新建的条目。会话只在内存里保留，过期、父条目不明或条目身份变了就拒绝写入。
+- [ ] 接收[扩展上传](https://github.com/zotero/zotero-connectors/blob/5.0.219/src/common/itemSaver_background.js#L92-L118)的 `POST saveAttachment`。用 `sessionID` 和 `X-Metadata.parentItemID` 找到本次新建的条目。会话只在内存里保留，过期、父条目不明或条目身份变了就拒绝写入。
 - [ ] 浏览器取得 PDF 后传字节，兰亭流式接收，按规格限制到 512 MiB。检查实际内容，复用 `lib add --to` 的补附件逻辑，写入主 PDF 和 `lock.toml`。只记录可公开复用的来源网址，临时签名链接、Cookie 和凭据不进项目或日志。
 - [ ] 接收 `POST saveStandaloneAttachment`：用户停在一个 PDF 页面上（arXiv 的 PDF 页很常见）点保存。字节走现有的 `lib add` 流程：读 arXiv 的版本戳、识别、查题录、查重。
 - [ ] 首次只接收一个主 PDF，`hasAttachmentResolvers` 返回 `false`。
@@ -137,7 +137,7 @@ git -C zotero-pin/zotero-connectors submodule update --init --depth 1 src/transl
 - 我们的文件放在哪里没定。倾向放在本仓库，和固定的提交一起走；它是 JavaScript，要在 AGENTS.md 的“只用 Rust”里写明例外。
 
 - [ ] 换成兰亭的名称、图标和端口，随包带上脚本、脚本目录和 schema，在空缓存、连不上脚本服务器的情况下验证。
-- [ ] 移除[连接失败时转存云端的分支](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/itemSaver.js#L93-L104)，停用 `delaySync` 和云端同步。目标服务身份不符、端口被占、权限被拒或兰亭未运行时，说明原因并允许重试，绝不改投其他库。
+- [ ] 移除[连接失败时转存云端的分支](https://github.com/zotero/zotero-connectors/blob/5.0.219/src/common/itemSaver.js#L93-L104)，停用 `delaySync` 和云端同步。目标服务身份不符、端口被占、权限被拒或兰亭未运行时，说明原因并允许重试，绝不改投其他库。
 - [ ] 隐藏没接通的操作（快照、笔记等）。
 - [ ] 浮窗的改动，倾向只做三件：
   - 显示和复制引用键。
@@ -152,7 +152,7 @@ git -C zotero-pin/zotero-connectors submodule update --init --depth 1 src/transl
 
 ## 5. 批量选择
 
-- [ ] 改[多选窗口](https://github.com/zotero/zotero-connectors/blob/5.0.218/src/common/itemSelector/itemSelector.js)，保留上游的选择回调。支持全选、取消和显示所选篇数。列表页有 DOI 或 arXiv 号时，可在当前项目批量查重，确认命中再标记“已在库中”。只有标题和链接时等抓取后再判断。
+- [ ] 改[多选窗口](https://github.com/zotero/zotero-connectors/blob/5.0.219/src/common/itemSelector/itemSelector.js)，保留上游的选择回调。支持全选、取消和显示所选篇数。列表页有 DOI 或 arXiv 号时，可在当前项目批量查重，确认命中再标记“已在库中”。只有标题和链接时等抓取后再判断。
 - [ ] 只抓取用户勾选的文献。按规格第 7.2 节在目标项目内逐条查重，标题近似只作提示。逐条显示新增、已有、另一版和失败，重试只处理失败项。
 - [ ] 按父条目编号关联每个 PDF。批量调整集合和标签只作用于本次新建的条目。
 
@@ -164,7 +164,7 @@ git -C zotero-pin/zotero-connectors submodule update --init --depth 1 src/transl
 
 - [ ] 按 [Apple 的打包方式](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari)建立自己的 Safari Web Extension 目标。用兰亭的名称、图标和独立标识，在 [`bundle-macos.sh`](../../scripts/bundle-macos.sh) 签名主应用前放入已签名的 `.appex`。
 - [ ] 实测 Safari 的差别：访问 `127.0.0.1` 要用户单独授权；后台页的请求不带用户的 Cookie，上游为此另有取附件的办法；扩展请求带的来源信息。
-- [ ] 随包列出 Connector、Translate、schema 和各脚本的版本及许可。按 [Connector 许可证](https://github.com/zotero/zotero-connectors/blob/5.0.218/COPYING)保留声明、标明修改及日期、提供对应源码和构建脚本，遵守[商标政策](https://www.zotero.org/support/terms/trademark)。
+- [ ] 随包列出 Connector、Translate、schema 和各脚本的版本及许可。按 [Connector 许可证](https://github.com/zotero/zotero-connectors/blob/5.0.219/COPYING)保留声明、标明修改及日期、提供对应源码和构建脚本，遵守[商标政策](https://www.zotero.org/support/terms/trademark)。
 - [ ] 扩充随包脚本时连同依赖一起核对。每次跟进上游后，重新走一遍单篇、批量、权限拒绝和断线重试。自动检查沿用规格第 16 节的离线 CLI 关键路径，浏览器交互在实际应用里验收。
 
 **验收。** 用全新的 Safari 用户配置启用扩展，在未安装 Zotero、未登录账号、无法连接脚本服务器的情况下完成单篇和批量入库。
