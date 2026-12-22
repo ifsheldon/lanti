@@ -42,10 +42,13 @@
 | `zotero-google-docs-integration` | 2026-12-07 | 0 个 | 用不到，但上游的构建脚本要复制它 |
 | `zotero` | 2025-12-04 | 到 10.0.10 有 927 个 | 构建时只取图标、各语言文字和一个 SingleFile 设置文件，旧的够用。应答扩展的代码已经不一样了，所以对照行为要看上面单独固定的那份 |
 | `utilities` | 2024-08-08 | 28 个 | 小。条目类型的清单在这里，已经有 `preprint` 和 `dataset`。少的主要是 EDTF 日期、怪写法的日期和 DOI 的修正；兰亭收到之后自己还会清洗一遍 |
-| `zotero-schema` | 2021-05-28 | 64 个 | 小。第 13 版（桌面端 10.0.10 是第 44 版），没有 `preprint`。扩展只在和 CSL JSON 互转时用它，存 arXiv 不经过这里 |
+| `zotero-schema` | 2021-05-28 | 64 个 | **会丢字段**，见下。第 13 版（桌面端 10.0.10 是第 44 版） |
 
 - 服务端收条目时，类型和字段以桌面端那份（`zotero-pins/zotero/resource/schema/global`）为准。
-- 后两个真的碍事了，再在我们自己的构建里换成新的，换之前要试过。
+- `zotero-schema` 太旧是上游的一个 bug。扩展用它把 CSL JSON 转成条目，Zenodo、ORCID 和少数 DOI 注册机构走这条路。存 arXiv 不走。
+  - 2026-12-22 用固定的代码试过：预印本、数据集、软件和标准都变成 `document`，版本号、标准号、预印本的 DOI、PMID 和会议名直接丢掉。拿一条真的 Zenodo 软件记录（3233986）试，版本号没了。没有在浏览器里走完整个流程。
+  - 上游知道要换，没有写明后果：[#390](https://github.com/zotero/zotero-connectors/issues/390)（2022 年）、[#427](https://github.com/zotero/zotero-connectors/issues/427)（2023 年），都还开着。
+  - 修法：在我们的构建里把 `zotero-schema` 和 `utilities` **一起**换成新的，试过上面几类都对。只换前者会报错，因为 `utilities` 里的字段清单也旧。
 
 平时克隆本仓库不会取这些（设了 `update = none`），构建应用也用不到。要用时：
 
