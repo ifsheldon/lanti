@@ -5417,6 +5417,24 @@ library-couldnt-add-n-to = { $count ->
 library-follow-drop = Go to the project you drop files on
 # Settings, Library: under the switch.
 library-follow-drop-about = Files dropped on another project in the sidebar are added there. When this is off, the library stays where it is and a notice says when they’re in.
+# Settings ▸ General ▸ Library: a switch. The app then goes on taking papers from the browser with no window open, behind an icon in the menu bar or the tray.
+library-stay = Stay in the background
+# Settings: what the switch above gives and what it costs. Save is the button of the browser’s extension.
+library-stay-about = Click Save in your browser and the paper goes straight into your library, without opening { $app } first. { $app } then starts when you log in, and always uses some memory.
+# Settings, under the same switch when it is on but the person (or their system) turned the app’s start at login off in the system’s own settings.
+library-stay-login-off = The system’s settings keep { $app } from starting when you log in.
+# Settings, under the same switch: the system refused. $error is its message.
+library-stay-login-failed = { $app } couldn’t be set to start when you log in: { $error }
+# Settings: the button beside the line above that says the system’s settings keep it from starting; it opens the login items there.
+library-stay-login-settings = Open System Settings
+# The menu of the icon in the menu bar or the tray: opens the app’s window. Quit below it is quit-app.
+library-stay-open = Open { $app }
+# Settings ▸ General ▸ Library: a row shown only when something is wrong; one of the two lines below is under it.
+library-browser = Saving from the browser
+# Settings: another program listens on the port the browser’s extension uses.
+library-browser-taken = Another program is using port { $port }, so your browser can’t reach { $app }. Quit that program and this fixes itself.
+# Settings: the same row, any other reason. $error is the system’s message.
+library-browser-failed = Your browser can’t reach { $app }: { $error }
 # Library view: File menu command and sidebar menu item: makes a collection (a folder) inside the one picked, its name typed in the sidebar.
 library-new-collection = New collection
 # Library view: sidebar menu item on a collection: its name becomes editable in place.

@@ -117,7 +117,11 @@ pub fn file_args(extra: &[String]) -> Vec<&str> {
 
 // On Linux Rune also delivers local file URIs, decoded, to on_open_files. Don't add
 // a second tab for the literal URI from the command line or a forwarded launch.
+// The app's own links aren't files either (`App::on_open_url`).
 fn file_uri(arg: &std::ffi::OsStr) -> bool {
+    if arg.to_str().and_then(|a| a.split_once("://")).is_some_and(|(s, _)| s.eq_ignore_ascii_case(crate::brand::SCHEME)) {
+        return true;
+    }
     cfg!(target_os = "linux") && arg.to_str().and_then(|s| rune::clipboard::uri_list::file_path(s.as_bytes())).is_some()
 }
 

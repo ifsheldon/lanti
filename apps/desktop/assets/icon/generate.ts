@@ -44,6 +44,11 @@ const iconutil = Bun.spawnSync(["/usr/bin/iconutil", "-c", "icns", set, "-o", jo
 rmSync(scratch, { recursive: true })
 if (iconutil.exitCode !== 0) throw new Error(`iconutil (macOS) could not make icon.icns: ${iconutil.stderr}`)
 
+// The mark alone for the menu bar and Windows' tray, 22 points at twice the size, in a margin as
+// the system's own icons keep: only its shape counts, the system colours it (library/resident.rs).
+const mark = (await Bun.file(join(dir, "icon-mono.svg")).text()).replace('viewBox="0 0 1024 1024"', 'viewBox="-40 -40 1104 1104"')
+await Bun.write(join(dir, "png", "tray-44.png"), new Resvg(mark, { fitTo: { mode: "width", value: 44 } }).render().asPng())
+
 // Windows: 16 to 256 px, each a PNG, which Windows Vista and later read in an .ico. 20, 24 and 36
 // are small icons and the taskbar at 125, 100 and 150 %, 48 the taskbar at 200 %: drawn for
 // those sizes, Windows doesn't shrink the 32 or 64 (soft, the leaves smeared). Windows

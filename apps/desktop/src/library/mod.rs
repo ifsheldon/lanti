@@ -80,6 +80,8 @@ pub mod collections;
 mod column_drag;
 mod columns;
 mod complete;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod connector;
 mod detail;
 mod detail_fields;
 pub mod edit_mode;
@@ -94,6 +96,8 @@ mod platform;
 mod prefs;
 mod projects;
 pub mod remember;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod resident;
 pub mod shelf;
 #[cfg(target_arch = "wasm32")]
 pub mod sample;
@@ -669,6 +673,8 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= tools::poll(s);
     changed |= notice::poll(s, tx);
     detail::poll(s);
+    #[cfg(not(target_arch = "wasm32"))]
+    connector::follow(s);
     changed
 }
 

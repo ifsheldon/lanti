@@ -403,6 +403,13 @@ pub fn run() {
     if std::env::args_os().nth(1).is_some_and(|a| a == "--mcp") {
         std::process::exit(agents::local::bridge());
     }
+    // The process that takes papers from the browser while the app isn't open.
+    #[cfg(not(target_arch = "wasm32"))]
+    if std::env::args_os().nth(1).is_some_and(|a| a == library::resident::ARG) {
+        return library::resident::run();
+    }
+    #[cfg(any(windows, target_os = "linux"))]
+    rune::url_schemes([brand::SCHEME]);
     #[cfg(any(windows, target_os = "linux"))]
     if !boot::primary() {
         return;
@@ -544,6 +551,13 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
         .on_open_files(|s: &mut App, files: &[std::path::PathBuf], _tx: &mut rune::Tx| {
             windows::open::open_files(s, files.to_vec());
         })
+        // The browser's extension opens the app so (`brand::SCHEME`): it comes forward, and nothing
+        // the link says is looked at, since any page can open one.
+        .on_open_url(|s: &mut App, _: &str, _: &mut rune::Tx| {
+            if let Some(h) = s.shared.windows.last_used().and_then(windows::handle) {
+                h.open();
+            }
+        })
         .on_close(windows::closed)
         .on_quit(|s: &mut App, _tx: &mut rune::Tx| {
             edit::finish_discards(s);
@@ -559,6 +573,8 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
                 updater::on_quit(s.shared.restarting.get());
                 // The process may end inside Rune's quit (macOS): no GPU build may outlive it.
                 gpu::settle();
+                #[cfg(not(target_arch = "wasm32"))]
+                library::resident::on_quit(s.shared.restarting.get());
                 reader_log::flush();
             }
         })
@@ -570,6 +586,8 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
                 // The settings file again, if it was edited while the window was away.
                 app::reload_config(s);
                 default_app::focused(s);
+                #[cfg(not(target_arch = "wasm32"))]
+                library::resident::focused(s.settings.open);
             }
         })
         .on_rest(rest::on_rest)

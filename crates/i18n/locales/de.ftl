@@ -3454,6 +3454,15 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = Zum Projekt wechseln, auf das Dateien abgelegt werden
 library-follow-drop-about = Auf ein anderes Projekt in der Seitenleiste abgelegte Dateien werden dort hinzugefügt. Ist dies aus, bleibt die Bibliothek, wo sie ist, und ein Hinweis meldet, wenn sie da sind.
+library-stay = Im Hintergrund bleiben
+library-stay-about = Klicke im Browser auf „Sichern“, und der Artikel landet direkt in deiner Bibliothek, ohne dass du { $app } vorher öffnest. { $app } startet dann bei der Anmeldung und belegt dauerhaft etwas Speicher.
+library-stay-login-off = Die Systemeinstellungen verhindern, dass { $app } bei der Anmeldung startet.
+library-stay-login-failed = { $app } konnte nicht für den Start bei der Anmeldung eingerichtet werden: { $error }
+library-stay-login-settings = Systemeinstellungen öffnen
+library-stay-open = { $app } öffnen
+library-browser = Aus dem Browser sichern
+library-browser-taken = Ein anderes Programm verwendet Port { $port }, daher erreicht dein Browser { $app } nicht. Beende dieses Programm, dann klappt es von selbst.
+library-browser-failed = Dein Browser erreicht { $app } nicht: { $error }
 library-new-collection = Neue Sammlung
 library-rename-collection = Sammlung umbenennen
 library-collection-needs-name = Eine Sammlung braucht einen Namen.

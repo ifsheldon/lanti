@@ -3505,6 +3505,15 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = Vai al progetto su cui trascini i file
 library-follow-drop-about = I file trascinati su un altro progetto nella barra laterale vengono aggiunti lì. Se è disattivato, la libreria resta dov’è e un avviso dice quando sono stati aggiunti.
+library-stay = Resta in background
+library-stay-about = Fai clic su Salva nel browser e l’articolo va direttamente nella libreria, senza aprire prima { $app }. { $app } si avvia al login e usa sempre un po’ di memoria.
+library-stay-login-off = Le impostazioni di sistema impediscono a { $app } di avviarsi al login.
+library-stay-login-failed = Impossibile impostare l’avvio di { $app } al login: { $error }
+library-stay-login-settings = Apri Impostazioni di Sistema
+library-stay-open = Apri { $app }
+library-browser = Salvataggio dal browser
+library-browser-taken = Un altro programma usa la porta { $port }, quindi il browser non riesce a raggiungere { $app }. Esci da quel programma e tornerà a funzionare.
+library-browser-failed = Il browser non riesce a raggiungere { $app }: { $error }
 library-new-collection = Nuova raccolta
 library-rename-collection = Rinomina raccolta
 library-collection-needs-name = Una raccolta ha bisogno di un nome.

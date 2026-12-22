@@ -97,6 +97,8 @@ impl Windows {
 /// waited for it goes on in the window last used.
 pub fn closed(s: &mut App, _: &mut rune::Tx) {
     crate::library::on_close(s);
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::library::resident::window_closed(s.shared.windows.count() < 2);
     // The app goes on: its tabs are closed (they're among the recent files then), and it's no
     // longer in the session.
     if s.shared.windows.count() > 1 {

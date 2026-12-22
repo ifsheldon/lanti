@@ -3778,6 +3778,15 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = الانتقال إلى المشروع الذي تُسحب إليه الملفات
 library-follow-drop-about = تُضاف الملفات المسحوبة إلى مشروع آخر في الشريط الجانبي إلى ذلك المشروع. عند إيقاف هذا الخيار تبقى المكتبة حيث هي ويخبرك إشعار عند إضافتها.
+library-stay = البقاء في الخلفية
+library-stay-about = انقر على «حفظ» في المتصفح فتدخل الورقة إلى مكتبتك مباشرة، دون فتح { $app } أولًا. يبدأ { $app } عندئذ عند تسجيل الدخول ويستخدم بعض الذاكرة دائمًا.
+library-stay-login-off = تمنع إعدادات النظام بدء { $app } عند تسجيل الدخول.
+library-stay-login-failed = تعذّر ضبط { $app } ليبدأ عند تسجيل الدخول: { $error }
+library-stay-login-settings = فتح إعدادات النظام
+library-stay-open = فتح { $app }
+library-browser = الحفظ من المتصفح
+library-browser-taken = يستخدم برنامج آخر المنفذ { $port }، لذا لا يستطيع المتصفح الوصول إلى { $app }. أغلق ذلك البرنامج وسيُحل الأمر تلقائيًا.
+library-browser-failed = لا يستطيع المتصفح الوصول إلى { $app }: { $error }
 library-new-collection = مجموعة جديدة
 library-rename-collection = إعادة تسمية المجموعة
 library-collection-needs-name = تحتاج المجموعة إلى اسم.

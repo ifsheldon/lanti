@@ -276,14 +276,12 @@ pub fn settings(s: &App, k: &Kit) -> El {
     let switch = Switch::new(on).label(t::library_recognize()).hide_label().on_toggle(move |_: &mut App| set_recognize(!on)).build(crate::chrome::switch_kit(k.dark)).key("library-recognize-switch");
     let follow = drop_switches();
     let follow = Switch::new(follow).label(t::library_follow_drop()).hide_label().on_toggle(move |_: &mut App| set_drop_switches(!follow)).build(crate::chrome::switch_kit(k.dark)).key("library-follow-drop-switch");
-    crate::settings::section(
-        k,
-        "library",
-        Some(t::library_tab()),
-        vec![
-            crate::settings::setting(k, "annotation-name", t::library_your_name_short(), Some(t::library_your_name_about()), Some(name)),
-            crate::settings::setting(k, "recognize-pdfs", t::library_recognize(), Some(t::library_recognize_about()), Some(switch)),
-            crate::settings::setting(k, "drop-other-project", t::library_follow_drop(), Some(t::library_follow_drop_about()), Some(follow)),
-        ],
-    )
+    let rows = [
+        crate::settings::setting(k, "annotation-name", t::library_your_name_short(), Some(t::library_your_name_about()), Some(name)),
+        crate::settings::setting(k, "recognize-pdfs", t::library_recognize(), Some(t::library_recognize_about()), Some(switch)),
+        crate::settings::setting(k, "drop-other-project", t::library_follow_drop(), Some(t::library_follow_drop_about()), Some(follow)),
+    ];
+    #[cfg(not(target_arch = "wasm32"))]
+    let rows = rows.into_iter().chain(super::connector::settings(k));
+    crate::settings::section(k, "library", Some(t::library_tab()), rows.into_iter().collect())
 }

@@ -121,6 +121,8 @@ reader-ops = { path = "../../crates/ops", default-features = false, features = [
 # The library tab (src/library/platform.rs): the network ingest goes through, and
 # a watcher on the project's folders (Rune's own: inotify, FSEvents and ReadDirectoryChangesW).
 lanti-library = { path = "../../crates/library", features = ["net"] }
+# Papers saved from the browser (src/library/connector.rs).
+lanti-connector = { path = "../../crates/connector" }
 rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868f1ff94fcc1f7cd89a0034f00f3ae" }
 # What the library remembers outside every project (src/library/remember.rs): reading positions
 # and status by content hash, the last-fetched BibTeX, recent searches. Its engine is SQLite,

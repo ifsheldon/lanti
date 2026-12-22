@@ -3505,6 +3505,15 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = Ir para o projeto em que você solta arquivos
 library-follow-drop-about = Arquivos soltos em outro projeto na barra lateral são adicionados lá. Desativado, a biblioteca fica onde está e um aviso diz quando eles foram adicionados.
+library-stay = Permanecer em segundo plano
+library-stay-about = Clique em Salvar no navegador e o artigo vai direto para a sua biblioteca, sem abrir o { $app } antes. O { $app } passa a abrir quando você inicia a sessão e sempre usa um pouco de memória.
+library-stay-login-off = Os ajustes do sistema impedem que o { $app } abra quando você inicia a sessão.
+library-stay-login-failed = Não foi possível configurar o { $app } para abrir ao iniciar a sessão: { $error }
+library-stay-login-settings = Abrir os ajustes do sistema
+library-stay-open = Abrir o { $app }
+library-browser = Salvar pelo navegador
+library-browser-taken = Outro programa está usando a porta { $port }, por isso o navegador não consegue acessar o { $app }. Encerre esse programa e tudo volta a funcionar.
+library-browser-failed = O navegador não consegue acessar o { $app }: { $error }
 library-new-collection = Nova coleção
 library-rename-collection = Renomear coleção
 library-collection-needs-name = Uma coleção precisa de um nome.

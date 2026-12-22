@@ -21,6 +21,10 @@ pub const BUNDLE_ID: &str = "reifying.lanti";
 /// settings): `lanti-library` takes its name from here.
 pub const PROJECT_FILE: &str = "lanti.toml";
 
+/// The app's own links (`lanti://open`), which only open the app: registered by the bundle and the
+/// installers.
+pub const SCHEME: &str = "lanti";
+
 /// Prefix for environment variables the app reads (`READER_TRACE`): generic, so a rename never
 /// touches them.
 pub const ENV_PREFIX: &str = "READER";

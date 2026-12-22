@@ -3551,6 +3551,15 @@ library-couldnt-add-n-to = { $count ->
 }
 library-follow-drop = Aller au projet sur lequel vous déposez des fichiers
 library-follow-drop-about = Les fichiers déposés sur un autre projet dans la barre latérale y sont ajoutés. Désactivé, la bibliothèque reste où elle est et un avis indique quand ils y sont.
+library-stay = Rester en arrière-plan
+library-stay-about = Cliquez sur Enregistrer dans votre navigateur et l’article va directement dans votre bibliothèque, sans ouvrir { $app } au préalable. { $app } démarre alors à l’ouverture de session et utilise en permanence un peu de mémoire.
+library-stay-login-off = Les réglages du système empêchent { $app } de démarrer à l’ouverture de session.
+library-stay-login-failed = Impossible de faire démarrer { $app } à l’ouverture de session : { $error }
+library-stay-login-settings = Ouvrir les réglages du système
+library-stay-open = Ouvrir { $app }
+library-browser = Enregistrement depuis le navigateur
+library-browser-taken = Un autre programme utilise le port { $port } : votre navigateur ne peut pas joindre { $app }. Quittez ce programme et tout rentrera dans l’ordre.
+library-browser-failed = Votre navigateur ne peut pas joindre { $app } : { $error }
 library-new-collection = Nouvelle collection
 library-rename-collection = Renommer la collection
 library-collection-needs-name = Une collection doit avoir un nom.
