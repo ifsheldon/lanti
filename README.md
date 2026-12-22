@@ -64,7 +64,7 @@ These files are the library. The app keeps its search data and your reading hist
 
 **Syncing.** Lanti doesn't sync by itself. Keep the folder in iCloud or another cloud drive, or manage it with git, and open it on your other computer. The page you reached is remembered on each computer and doesn't travel.
 
-**Coming from Zotero.** One-step import isn't ready yet. For now, export an RDF file from Zotero and drop it on the window: items, notes and tags come along, collections and PDFs don't.
+**Coming from Zotero.** Choose "Import from Zotero…" in an empty library or in the menu, or run `lanti lib import zotero`. Items, collections, tags, notes, files (videos and recordings too) and PDF annotations are copied into your folder; Zotero's own library stays as it is.
 
 ## Build
 
