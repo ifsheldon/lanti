@@ -142,9 +142,11 @@ fn new_item(n: u8, action: fn(&mut App, &mut Tx)) -> Command {
     dynamic("File", Title::NewItem(n), action).sub_only(msg::LIBRARY_NEW_ITEM).when(crate::library::can_add)
 }
 
-/// View ▸ Page colour's nth.
-fn page_colour(n: u8, action: fn(&mut App, &mut Tx)) -> Command {
-    dynamic("View", Title::PageColour(n), action).sub_only(msg::PAGE_COLOUR).when(|s| has_document(s) && !reading(s) && !crate::present::is_active(s))
+const _: () = assert!(crate::page_color::COMMANDS == 17, "a `page_colour::<n>()` in the table for each");
+
+/// View ▸ Page colour's nth: as many as there can be.
+fn page_colour<const N: u8>() -> Command {
+    dynamic("View", Title::PageColour(N), |s, tx| crate::page_color::set(s, N.into(), tx)).sub_only(msg::PAGE_COLOUR).when(|s| has_document(s) && !reading(s) && !crate::present::is_active(s))
 }
 
 /// A command whose title changes with the window's state.
@@ -466,7 +468,11 @@ impl Command {
         self.popup_only
     }
     pub fn is_enabled(&self, s: &App) -> bool {
-        self.enabled.is_none_or(|f| f(s))
+        self.exists() && self.enabled.is_none_or(|f| f(s))
+    }
+    /// Whether there is such a command now: one's own page colours have as many as were added.
+    pub fn exists(&self) -> bool {
+        !matches!(self.title, Title::PageColour(n) if usize::from(n) >= crate::page_color::count())
     }
     pub fn run(&self, s: &mut App, tx: &mut Tx) {
         if let Some(action) = self.action
@@ -926,12 +932,23 @@ fn table() -> Vec<Command> {
             tx.instant();
             s.set_dark_pages(s.active, !s.dark_pages());
         }).id_("dark-pages").when(|s| has_document(s) && !reading(s) && !crate::present::is_active(s)).doc(),
-        page_colour(0, |s, tx| crate::page_color::set(s, 0, tx)),
-        page_colour(1, |s, tx| crate::page_color::set(s, 1, tx)),
-        page_colour(2, |s, tx| crate::page_color::set(s, 2, tx)),
-        page_colour(3, |s, tx| crate::page_color::set(s, 3, tx)),
-        page_colour(4, |s, tx| crate::page_color::set(s, 4, tx)),
-        page_colour(5, |s, tx| crate::page_color::set(s, 5, tx)),
+        page_colour::<0>(),
+        page_colour::<1>(),
+        page_colour::<2>(),
+        page_colour::<3>(),
+        page_colour::<4>(),
+        page_colour::<5>(),
+        page_colour::<6>(),
+        page_colour::<7>(),
+        page_colour::<8>(),
+        page_colour::<9>(),
+        page_colour::<10>(),
+        page_colour::<11>(),
+        page_colour::<12>(),
+        page_colour::<13>(),
+        page_colour::<14>(),
+        page_colour::<15>(),
+        page_colour::<16>(),
         // ⌘+ and ⌘− are these while reading (`App::zoom_step`).
         plain("View", msg::READING_BIGGER, |s, _| crate::reading::bigger(s)).when(crate::reading::active).layer_(Reading),
         plain("View", msg::READING_SMALLER, |s, _| crate::reading::smaller(s)).when(crate::reading::active).layer_(Reading),

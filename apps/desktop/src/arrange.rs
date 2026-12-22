@@ -9,7 +9,7 @@ use crate::app::App;
 use crate::layout::Arrange;
 use crate::tab::{Fit, Place};
 use rune::{El, Icon, Tx, col, el, row, text};
-use rune_kit::{Checkbox, ControlSize, IconButton, IconButtonVariant, Kit, Placement, Popover, SegmentedControl};
+use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, IconButton, IconButtonVariant, Kit, Placement, Popover, ScrollBar, SegmentedControl};
 
 /// One page, two side by side, four small ones: the toolbar button's icon follows the count.
 pub static SINGLE: Icon = Icon { name: "page-single", view: 16.0, body: r#"<rect x="4.5" y="2.5" width="7" height="11" rx="1" fill="none" stroke="currentColor"/>"# };
@@ -331,7 +331,7 @@ pub fn open_current(s: &mut App) {
     }
 }
 
-/// The toolbar's Page Layout button, left of the zoom; its popover's content goes in the
+/// The toolbar's View button (page layout and colour), left of the zoom; its popover's content goes in the
 /// window's layer (`layers`).
 fn popover(s: &App, k: &Kit) -> Popover {
     let icon = match per_row(s) {
@@ -339,15 +339,17 @@ fn popover(s: &App, k: &Kit) -> Popover {
         2 => &TWO,
         _ => &GRID,
     };
-    let trigger = IconButton::new(icon)
-        .variant(IconButtonVariant::GhostMuted)
-        .control_size(ControlSize::Large)
-        .help(t::page_layout_and_colour())
-        .expanded(s.layout_open)
-        .on_press(|s: &mut App| s.layout_open = !s.layout_open)
-        .build(k)
-        .key("page-layout")
-        .preserve_focus_on_press(true);
+    let press = |s: &mut App| {
+        s.layout_open = !s.layout_open;
+        s.page_color.changing = false;
+    };
+    let help = t::page_layout_and_colour();
+    let trigger = if crate::tools::view_words(s, k) {
+        Button::new(t::menu_view()).variant(ButtonVariant::GhostMuted).control_size(ControlSize::Large).icon(icon).help(help).expanded(s.layout_open).on_press(press).build(k)
+    } else {
+        IconButton::new(icon).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large).help(help).expanded(s.layout_open).on_press(press).build(k)
+    };
+    let trigger = trigger.key("page-layout").preserve_focus_on_press(true);
     Popover::new("page-layouts").label(t::page_layout_and_colour()).trigger(trigger).open(s.layout_open).placement(Placement::BottomEnd).gutter(crate::own_menu::GUTTER).on_close(|s: &mut App| s.layout_open = false)
 }
 
@@ -390,7 +392,11 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         // under it would close it. Still a group, not a button.
         .on_press(|_: &mut App| {})
         .role("group");
-    let _ = popover(s, k).padding(12.0).child(row().child(body)).build(k, layer);
+    // With many page colours in a low window it scrolls. The padding is inside, so that a focused
+    // control's ring and the colour pickers' thumbs aren't cut at the edge.
+    let most = if s.canvas[1] > 0.0 { (s.canvas[1] - 8.0).max(160.0) } else { f32::MAX };
+    let body = col().key("page-layout-scroll").max_h(most).scroll(rune::ScrollSpec::default()).padding(12.0).child(row().child(body)).scroll_bar(k);
+    let _ = popover(s, k).padding(0.0).child(body).build(k, layer);
 }
 
 #[cfg(test)]

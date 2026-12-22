@@ -43,7 +43,7 @@ const KNOWN: &[(&str, Kind)] = &[
     ("theme-color", Kind::Text),
     // The paper and ink PDFs are read in (src/page_color.rs).
     ("page-color", Kind::Text),
-    ("page-color-custom", Kind::Text),
+    ("page-colors", Kind::List),
     ("show-notes", Kind::Switch),
     ("print.auto-orientation", Kind::Switch),
     ("scripts", Kind::Switch),

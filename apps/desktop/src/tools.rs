@@ -154,7 +154,20 @@ pub(crate) fn button_w(k: &Kit, words: &str, icon: bool) -> f32 {
 /// signatures, Read, Undo and Redo. The right holds page layout, zoom, Find, Notes and ⋯.
 fn ends(s: &App, k: &Kit, labels: bool) -> (f32, f32) {
     let zoom = s.tab().map_or(1.0, |t| t.view.zoom());
-    ends_as(s, k, labels, crate::chrome::narrow_frame(s), zoom)
+    let (lead, trail) = ends_as(s, k, labels, crate::chrome::narrow_frame(s), zoom);
+    (lead, trail + if view_words(s, k) { view_words_w(k) } else { 0.0 })
+}
+
+/// What the View button's word adds to its icon.
+fn view_words_w(k: &Kit) -> f32 {
+    button_w(k, t::menu_view(), true) - icon_side(k)
+}
+
+/// Whether the View button has its word: its icon alone doesn't say what is in it, so it keeps
+/// the word after the tools have given up theirs, while there is still room for a tool or two
+/// beside it.
+pub fn view_words(s: &App, k: &Kit) -> bool {
+    !s.hide_labels && (s.canvas[0] <= 0.0 || s.canvas[0] >= wide_w(s, k) + 2.0 * view_words_w(k) + 4.0 * icon_step(k))
 }
 
 /// The width the toolbar needs for zoom − and +, Reading mode's button and Notes: both ends whole

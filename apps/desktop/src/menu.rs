@@ -76,7 +76,8 @@ fn shown(s: &App) -> u64 {
         c.is_enabled(s).hash(&mut h);
     }
     s.dark_pages().hash(&mut h);
-    (0..crate::page_color::COUNT).position(|n| crate::page_color::is_on(s, n)).hash(&mut h);
+    let colours = crate::page_color::count();
+    (colours, (0..colours).position(|n| crate::page_color::is_on(s, n))).hash(&mut h);
     s.recent.hash(&mut h);
     // The tab commands' titles and whether they show follow these.
     s.tab_layout.vertical.hash(&mut h);
@@ -178,7 +179,7 @@ pub fn items(s: Option<&App>) -> Vec<MenuItem<App>> {
             });
         }
     };
-    for c in commands::all().iter().filter(|c| c.is_placed() && !c.is_popup_only()) {
+    for c in commands::all().iter().filter(|c| c.is_placed() && !c.is_popup_only() && c.exists()) {
         match c.sub() {
             Some(sub) => {
                 if open.as_ref().is_none_or(|(s, ..)| *s != sub) {

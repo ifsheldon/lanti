@@ -52,7 +52,7 @@ fn listed(s: &App) -> Vec<&'static Command> {
     let q = s.settings.search.text.trim().to_lowercase();
     Scope::ALL
         .into_iter()
-        .flat_map(|scope| crate::commands::all().iter().filter(move |e| e.is_command() && e.layer().scope() == scope))
+        .flat_map(|scope| crate::commands::all().iter().filter(move |e| e.is_command() && e.exists() && e.layer().scope() == scope))
         .filter(|e| {
             q.is_empty()
                 || e.name_for(s).to_lowercase().contains(&q)

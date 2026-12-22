@@ -2152,13 +2152,16 @@ page-colour = Page colour
 page-colour-about = The paper and text colours PDFs are read in. The files stay as they are.
 # The command palette's command that sets one ($colour: a page colour's name, below).
 page-colour-named = Page colour: { $colour }
-# The page colours, beside reading-theme-dark and reading-theme-sepia: the PDF's own; light text on black; a pale blue-gray paper; two colours the person picks.
+# The page colours, beside reading-theme-dark and reading-theme-sepia: the PDF's own; light text on black; a pale blue-gray paper; the nth of the person's own, two colours they pick.
 page-colour-original = Original
 page-colour-black = Black
 page-colour-snow = Snow
-page-colour-custom = Custom
-# Button in the page layout popover while Custom is on: opens Settings, where the two colours are picked.
-page-colour-change = Change colours…
+page-colour-custom = Custom { $n }
+# After them, under a plus: another of one's own.
+page-colour-add = Add
+# Buttons under the page colours while one's own is on: shows the pickers of its two colours; deletes it.
+page-colour-change = Change colours
+page-colour-delete = Delete colour
 # Settings, over the pickers of one's own two colours: the paper's and the text's.
 page-colour-paper = Paper
 page-colour-text = Text
