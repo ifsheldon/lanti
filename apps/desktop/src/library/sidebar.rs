@@ -119,7 +119,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
             .icon(&ic::FILE_TREE)
             .detail(count(d.rows.len().saturating_sub(hidden.total)))
             .selected(st.pick == Pick::All || st.drop_at.as_deref() == Some("lib-all"))
-            .on_select(|s: &mut App, _tx: &mut Tx| super::pick(s, Pick::All))
+            .on_select(|s: &mut App, tx: &mut Tx| super::pick(s, Pick::All, tx))
             .build(k)
             .key("lib-all")
             .on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::collections::top_menu(s, p.into()));
@@ -169,7 +169,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     .depth(u8::try_from(n.depth).unwrap_or(u8::MAX))
                     .detail(count(n.count.saturating_sub(hidden.under(&n.path))))
                     .selected(picked || target)
-                    .on_select(move |s: &mut App, _tx: &mut Tx| super::pick(s, Pick::Collection(path.clone())))
+                    .on_select(move |s: &mut App, tx: &mut Tx| super::pick(s, Pick::Collection(path.clone()), tx))
                     .build(k)
                     .key(key.clone());
                 let r = super::collections::row_events(r, &n.path);
@@ -192,7 +192,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     SidebarRow::new(tag.clone())
                         .detail(count(n.saturating_sub(hidden.tagged(tag))))
                         .selected(matches!(&st.pick, Pick::Tag(t) if t == tag))
-                        .on_select(move |s: &mut App, _tx: &mut Tx| super::pick(s, Pick::Tag(tg.clone())))
+                        .on_select(move |s: &mut App, tx: &mut Tx| super::pick(s, Pick::Tag(tg.clone()), tx))
                         .build(k)
                         .key(format!("lib-t-{tag}")),
                 );

@@ -191,7 +191,7 @@ pub fn menu(s: &mut App, path: &str, at: At) {
         "cut" => super::clip::take_collection(s, tx, Mode::Move, path.clone()),
         "copy" => super::clip::take_collection(s, tx, Mode::Copy, path.clone()),
         "paste" => {
-            super::pick(s, Pick::Collection(path.clone()));
+            super::pick(s, Pick::Collection(path.clone()), tx);
             tx.request_paste();
         }
         "trash" => super::trash::delete_collection(s, &path, tx),
@@ -208,7 +208,7 @@ pub fn top_menu(s: &mut App, at: At) {
     crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {
         "new" => start_new(s, tx, String::new()),
         "paste" => {
-            super::pick(s, Pick::All);
+            super::pick(s, Pick::All, tx);
             tx.request_paste();
         }
         _ => {}

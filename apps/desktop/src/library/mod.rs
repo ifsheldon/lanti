@@ -775,28 +775,33 @@ pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
     take_in(s, picked);
 }
 
-/// The table's sort changed (a header click). The list starts at its top again: kept on the row it
-/// was at, as when the list is read again, a list turned round looks as if nothing had happened,
-/// and what it was sorted for is out of view.
+/// The list starts at its top again: sorted another way, or another collection's or tag's. Kept on
+/// the row it was at, as when the list is read again, a list turned round looks as if nothing had
+/// happened, and a collection opens somewhere in its middle.
+fn to_top(s: &App, tx: &mut Tx) {
+    if !s.library.visible.is_empty() {
+        // Not `TableState::reveal`, which selects the row too.
+        tx.scroll_into_view_in(TABLE, view::row_id(s, 0).into_owned());
+    }
+}
+
+/// The table's sort changed (a header click).
 pub fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
     let Some(c) = Column::from_id(column) else { return };
     let dir = columns::sort_dir(&mut s.library, c, dir);
     s.library.sort = (c, dir == SortDir::Descending);
     s.library.resort();
-    if !s.library.visible.is_empty() {
-        let first = view::row_id(s, 0).into_owned();
-        // Not `TableState::reveal`, which selects the row too.
-        tx.scroll_into_view_in(TABLE, first);
-    }
+    to_top(s, tx);
     save_prefs(s);
 }
 
-pub fn pick(s: &mut App, p: Pick) {
+pub fn pick(s: &mut App, p: Pick, tx: &mut Tx) {
     if s.library.pick != p {
         let was = s.library.selected();
         s.library.pick = p;
         s.library.refilter();
         filtered(s, was);
+        to_top(s, tx);
     }
 }
 
