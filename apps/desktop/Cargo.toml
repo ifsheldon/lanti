@@ -127,6 +127,8 @@ rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868
 # compiled from C by a build script for a file on disk: not in the browser, where nothing is
 # remembered.
 lanti-state = { path = "../../crates/state" }
+# Reference files opened with this app (src/library/default_files.rs).
+lanti-default-app = { path = "../../crates/default-app" }
 # Import from Zotero (src/library/import.rs): reads Zotero's own database, so with the same SQLite,
 # and only where there is a disk to read it from.
 lanti-library-zotero = { path = "../../crates/library-zotero" }

@@ -221,6 +221,8 @@ pub enum Command {
     Lib(cmd::library::LibArgs),
     /// The skill that tells coding agents how to use this command line: install it for them, see where it is, remove it, print it.
     Skill(cmd::library::skill::SkillArgs),
+    /// Which app the system opens PDF, .bib, .ris, .nbib, .enw and .ciw files with; make it this one, or give a kind back to the app that had it.
+    DefaultApp(cmd::library::default_app::DefaultAppArgs),
     // Agent
     /// Every command with its flags and output schemas, for tool discovery.
     Commands(meta::CommandsArgs),
@@ -319,6 +321,7 @@ pub fn dispatch(c: &Command, g: &Global) -> Result<(), Fail> {
         Command::Redact(a) => cmd::redact::run(a, g),
         Command::Lib(a) => cmd::library::run(a, g),
         Command::Skill(a) => cmd::library::skill::run(a, g),
+        Command::DefaultApp(a) => cmd::library::default_app::run(a, g),
         Command::Plugin(a) => cmd::plugin::run(a, g),
         Command::Commands(a) => meta::commands(a, g),
         Command::Schema(a) => meta::schema(a, g),

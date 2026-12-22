@@ -61,6 +61,7 @@
 
 pub mod annotate;
 pub mod connector;
+pub mod default_app;
 pub mod edit;
 pub mod exchange;
 pub mod file;

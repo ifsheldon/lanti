@@ -1978,6 +1978,7 @@ dependencies = [
  "glob",
  "jpeg-encoder",
  "lanti-connector",
+ "lanti-default-app",
  "lanti-library",
  "lanti-library-pdf",
  "lanti-library-zotero",
@@ -2020,6 +2021,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lanti-default-app"
+version = "0.1.0"
+dependencies = [
+ "block2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "windows",
+ "windows-registry",
+]
+
+[[package]]
 name = "lanti-desktop"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -2028,6 +2041,7 @@ dependencies = [
  "js-sys",
  "kurbo",
  "lanti-connector",
+ "lanti-default-app",
  "lanti-library",
  "lanti-library-pdf",
  "lanti-library-zotero",
@@ -2144,6 +2158,7 @@ name = "lanti-setup"
 version = "0.1.0"
 dependencies = [
  "embed-resource",
+ "lanti-default-app",
  "reader-i18n",
  "windows",
  "windows-numerics",

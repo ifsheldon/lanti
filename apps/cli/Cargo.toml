@@ -51,6 +51,8 @@ lanti-connector = { path = "../../crates/connector" }
 # `lib import zotero`.
 lanti-library-zotero = { path = "../../crates/library-zotero" }
 lanti-state = { path = "../../crates/state" }
+# `default-app`.
+lanti-default-app = { path = "../../crates/default-app" }
 
 [dev-dependencies]
 flate2 = "1"
