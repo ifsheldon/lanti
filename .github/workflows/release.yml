@@ -13,9 +13,11 @@ name: Release
 # - verify-macos then runs what was signed, again with no environment and no secret.
 #
 # GitHub is short of Macs at times, and cancels a job that none took in 15 minutes.
-# scripts/release-on-this-mac.sh then runs this workflow with `macos_runner`: the label of a runner
-# it has just started, in a virtual machine that takes the macOS build and is deleted after it. No
-# other workflow runs there (ci.yml runs strangers' pull requests), so no label is written here.
+# scripts/release-on-this-mac.sh then runs this workflow with `macos_runner` and
+# `macos_check_runner`: the labels of runners it starts, each in a virtual machine that takes one
+# job, the macOS build or the check of what was signed, and is deleted after it. The signing stays
+# with GitHub's, for its keys. No other workflow runs there (ci.yml runs strangers' pull requests),
+# so no label is written here.
 on:
   workflow_dispatch:
     inputs:
@@ -25,6 +27,10 @@ on:
         default: false
       macos_runner:
         description: Leave empty (scripts/release-on-this-mac.sh fills it in)
+        type: string
+        default: ""
+      macos_check_runner:
+        description: Leave empty, too
         type: string
         default: ""
 
@@ -271,7 +277,7 @@ jobs:
   verify-macos:
     name: Verify macOS
     needs: [plan, sign-macos]
-    runs-on: macos-26
+    runs-on: ${{ inputs.macos_check_runner || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - *checkout
