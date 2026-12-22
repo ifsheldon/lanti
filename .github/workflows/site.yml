@@ -1,12 +1,7 @@
 name: Site
 
-# The website and the trial at /try/ (scripts/try.sh), built together and put on Vercel by
-# scripts/deploy-site.sh. Runs when the site changes, when a release is published (so the trial is
-# that version), and by hand. A change to the app alone doesn't: the trial follows with the next one.
-#
-# - build runs the repository's code, with no environment and no secret.
-# - deploy runs only once the owner has turned it on: the repository variable SITE_DEPLOY is
-#   `true`, and the `site` environment holds VERCEL_TOKEN, a token for this one Vercel project.
+# Site changes and releases check the website and the trial at /try/ without credentials.
+# Only a manual run on lanti can deploy. The site environment restricts the token to that branch.
 on:
   push:
     branches: [lanti]
@@ -25,7 +20,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: site
+  # An automatic check must not replace a pending manual deployment.
+  group: ${{ github.event_name == 'workflow_dispatch' && format('site-{0}', github.ref) || 'site' }}
   cancel-in-progress: false
 
 defaults:
@@ -40,16 +36,12 @@ jobs:
     name: Build
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    outputs:
-      commit: ${{ steps.commit.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # A release's tag may be behind the site's own pages.
           ref: ${{ github.event_name == 'release' && 'lanti' || github.sha }}
           persist-credentials: false
-      - id: commit
-        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # The browser build takes about half an hour and a change to the pages doesn't touch it.
       - id: web
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -78,7 +70,7 @@ jobs:
   deploy:
     name: Deploy
     needs: build
-    if: ${{ vars.SITE_DEPLOY == 'true' }}
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/lanti'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:
@@ -87,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.build.outputs.commit }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:

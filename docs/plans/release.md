@@ -16,7 +16,7 @@
 
 **CI**（`.github/workflows/ci.yml`）：推到 `lanti` 和向它提 PR 时跑 guardrails、安装脚本的检查、三个系统上的 clippy，以及 Linux 上的测试。用 GitHub 给公开仓库的免费机器。
 
-**官网**（`.github/workflows/site.yml`）：官网的文件变了或者发布了新版本时，构建试用页并检查；所有者打开之后才上传，见规格 13.3。
+**官网**（`.github/workflows/site.yml`）在发布新版本时只做构建和检查。官网另行手动发布，见[规格 13.3](../specs.md#133-官网)。
 
 **发布**（`.github/workflows/release.yml`）：在 Actions 页手动触发。
 
@@ -46,7 +46,6 @@
 
 - [ ] 建一个 `release` 环境，只允许 `lanti` 分支使用。
 - [ ] 把私钥存进这个环境，名字是 `RELEASE_SIGNING_KEY`。
-- [ ] 官网的自动部署：在 Vercel 建一个只给 `lanti` 项目的令牌，存进 `site` 环境，名字是 `VERCEL_TOKEN`；再把仓库变量 `SITE_DEPLOY` 设成 `true`。
 
 ## 3. 签名
 
@@ -57,5 +56,5 @@
 
 - [ ] 有了安装包以后，改官网文档里还写着“正在准备”的地方：开始使用、常见问题，扩展上架后还有从浏览器保存。中英文都改，再运行 `scripts/site-docs.py`。
 - [ ] 用真正的发布演练更新：发布 alpha.1，再发布 alpha.2，macOS 和 Linux 各更新一遍。Windows 只能确认构建通过。
-- [ ] 官网和域名已经好了，还差两件：下载页换成核对过的链接，打开自动部署。
+- [ ] 下载页换成核对过的链接后，手动发布官网。
 - [ ] README、下载页和更新说明里写明 Windows 没有测试过，macOS 第一次打开要手动放行。
