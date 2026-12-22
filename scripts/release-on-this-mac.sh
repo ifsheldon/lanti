@@ -19,7 +19,9 @@
 #   Mac or its networks (Softnet lets out only what goes to the internet, and DNS).
 #
 # Needs, once (it says what is missing, and installs nothing here by itself):
-#   brew install openai/tools/tart     Softnet comes with it, and must be setuid root to filter
+#   brew install openai/tools/softnet openai/tools/tart
+#                                      both named: Homebrew trusts only what is. Softnet must be
+#                                      setuid root to filter
 #   tart pull <IMAGE>                  about 70 GB to download and up to 140 GB on the disk
 #   gh auth login                      as an owner of the repository
 set -euo pipefail
@@ -55,7 +57,7 @@ esac
 
 [ "$(uname -sm)" = "Darwin arm64" ] || die "This needs a Mac with Apple silicon."
 command -v gh > /dev/null || die "gh is missing: brew install gh"
-command -v tart > /dev/null || die "Tart is missing: brew install openai/tools/tart"
+command -v tart > /dev/null || die "Tart is missing: brew install openai/tools/softnet openai/tools/tart"
 command -v softnet > /dev/null || die "Softnet is missing: brew install openai/tools/softnet"
 # Tart sets this itself only when it runs in the foreground of a terminal; brew upgrade undoes it.
 softnet=$(realpath "$(command -v softnet)")
