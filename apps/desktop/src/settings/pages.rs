@@ -130,25 +130,48 @@ fn recent_files(k: &Kit) -> El {
     setting(k, "recent-files", t::settings_recent_files(), Some(t::settings_recent_files_about()), Some(switch))
 }
 
-/// Tabs across the top or down the side, a choice that applies at once.
+/// Tabs along any side of the window, a choice that applies at once.
 fn tab_position(s: &App, k: &Kit) -> El {
-    let labels = [t::tabs_on_top(), t::tabs_on_side()];
-    let side = usize::from(s.tab_layout.vertical);
-    let control = SegmentedControl::new(&labels, Some(side))
+    use crate::rail::{Place, place, put};
+    let labels = Place::ALL.map(Place::words);
+    let now = place(s.tab_layout);
+    let control = SegmentedControl::new(&labels, Place::ALL.iter().position(|p| *p == now))
         .fit()
         .label(t::tab_position())
-        .on_pick(|s: &mut App, i, tx: &mut Tx| {
-            if (i == 1) != s.tab_layout.vertical {
-                crate::groups::toggle_vertical(s, tx);
-            }
-        })
+        .on_pick(|s: &mut App, i, tx: &mut Tx| put(s, Place::ALL[i], tx))
         .build(k)
         .key("tab-position");
     setting(k, "tab-position", t::tab_position(), None, Some(control))
 }
 
+/// What a paper's tab is called (`library::titles`).
+fn tab_name(k: &Kit) -> El {
+    use crate::library::titles::By;
+    let labels = [t::tab_name_title(), t::library_citation_key(), t::tab_name_file()];
+    let now = By::configured();
+    let control = SegmentedControl::new(&labels, By::ALL.iter().position(|b| *b == now))
+        .fit()
+        .label(t::tab_name())
+        .on_pick(|_: &mut App, i, _: &mut Tx| By::ALL[i].set())
+        .build(k)
+        .key("tab-name");
+    setting(k, "tab-name", t::tab_name(), Some(t::tab_name_about()), Some(control))
+}
+
+/// The document's toolbar over the pages, or under them.
+fn toolbar_position(s: &App, k: &Kit) -> El {
+    let labels = [t::tabs_at_top(), t::tabs_at_bottom()];
+    let control = SegmentedControl::new(&labels, Some(usize::from(s.toolbar_bottom)))
+        .fit()
+        .label(t::toolbar_position())
+        .on_pick(|s: &mut App, i, tx: &mut Tx| crate::tools::set_bottom(s, i == 1, tx))
+        .build(k)
+        .key("toolbar-position");
+    setting(k, "toolbar-position", t::toolbar_position(), None, Some(control))
+}
+
 fn appearance(s: &App, k: &Kit) -> El {
-    section(k, "appearance", None, vec![crate::appearance::setting(k), crate::theme_color::setting(k), tab_position(s, k)])
+    section(k, "appearance", None, vec![crate::appearance::setting(k), crate::theme_color::setting(k), tab_position(s, k), tab_name(k), toolbar_position(s, k)])
 }
 
 /// What acts on the PDFs themselves rather than on the app around them.

@@ -321,9 +321,11 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
     // The app's menu at the row's start (`menu::popup`), except on macOS: all of it is in the menu
     // bar there, and an update shows its toast.
     let menu = (!cfg!(target_os = "macos")).then(|| menu_button(s, k));
-    let bar = bar.leading(crate::rail::leading(s, k, menu));
-    let bar = if s.tab_layout.vertical {
-        bar.center(text(s.tab().map_or_else(|| crate::library::tab_name(s).to_string(), |tab| tab.title.clone())).font(k.ty.ui_medium).color(c.text_base).truncate_middle())
+    // The rail's fold button is over the rail, whichever side that is.
+    let (lead, trail) = crate::rail::ends(s, k, menu);
+    let bar = trail.into_iter().fold(bar.leading(lead), WindowTitlebar::trailing);
+    let bar = if s.tab_layout.vertical || s.tab_layout.bottom {
+        bar.center(text(s.tab().map_or_else(|| crate::library::tab_name(s).to_string(), |tab| tab.name().to_string())).font(k.ty.ui_medium).color(c.text_base).truncate_middle())
     } else {
         bar.tabs(strip(s, k, strip_w, false, false))
     };
@@ -340,7 +342,7 @@ fn distinct_title<'a>(title: &'a str, tabs: &[Tab], vertical: bool, width: f32) 
     }
     if let Some((prefix, tail)) = title.rsplit_once(" - ")
         && !tail.is_empty() && prefix.len() >= 8
-        && tabs.iter().any(|tab| tab.title != title && tab.title.starts_with(prefix))
+        && tabs.iter().any(|tab| tab.name() != title && tab.name().starts_with(prefix))
     {
         return tail;
     }
@@ -370,9 +372,9 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
         // The speaker button must stay out of `lead()`, which hides its avatar from the
         // accessibility tree; it is painted over a transparent spacer in `decorate` instead.
         let audio_mark = crate::media::tab_mark(s, tab_id, k);
-        let label = distinct_title(&tab.title, &s.tabs, vertical, s.tab_layout.width);
+        let label = distinct_title(tab.name(), &s.tabs, vertical, s.tab_layout.width);
         let item = TabItem::new(id.as_str(), if vertical { "" } else { label })
-            .drag_out(!s.tab_groups.is_empty()).help(tab.title.clone());
+            .drag_out(!s.tab_groups.is_empty()).help(if tab.name() == tab.title { tab.title.clone() } else { format!("{}\n{}", tab.name(), tab.title) });
         // Playing/muted audio icon on the tab (or an agent working in it), seen from any tab.
         let item = match (&audio_mark, crate::agents::view::tab_mark(s, tab_id, k)) {
             (Some(_), _) => item.avatar(el().size(k.text_size(16.0), k.text_size(16.0))),
@@ -385,10 +387,12 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
                 let e = e.on_secondary_press(move |s: &mut App, p: PointerPress, tx: &mut Tx| tab_menu(s, tab_id, p, tx));
                 let e = crate::rail::decorate(s, e, tab_id, vertical, k);
                 let e = if vertical {
-                    let mut e = e.label(tab.title.clone());
+                    let mut e = e.label(tab.name().to_string());
                     if !compact {
                         let (left, right) = (32.0, 26.0);
-                        let label = text(label.to_owned()).font(k.ty.ui_compact).color(if s.tab().is_some_and(|t| t.id == tab_id) { c.text_strong } else { c.text_base }).truncate_middle().w_full().a11y_hidden();
+                        let label = text(label.to_owned()).font(k.ty.ui_compact).color(if s.tab().is_some_and(|t| t.id == tab_id) { c.text_strong } else { c.text_base }).w_full().a11y_hidden();
+                        // A file's name tells most at both ends, a paper's title at its start.
+                        let label = if tab.name() == tab.title { label.truncate_middle() } else { label.truncate() };
                         e = e.child(row().pin(Some(left), Some(0.0), Some(right), Some(0.0)).center_y().child(label));
                     }
                     e
@@ -512,7 +516,7 @@ pub fn open_menu(s: &mut App, tx: &mut Tx, keys: bool) {
 pub fn open_recent(s: &mut App, tx: &mut Tx) {
     if cfg!(target_os = "macos") {
         let rows = crate::menu::recent_rows(s);
-        crate::own_menu::open(s, t::open_recent(), rows, crate::own_menu::At::Under("tabs-orientation".into()), crate::menu::pick);
+        crate::own_menu::open(s, t::open_recent(), rows, crate::own_menu::At::Under(crate::rail::LEAD.into()), crate::menu::pick);
         return;
     }
     open_menu(s, tx, true);
@@ -553,11 +557,10 @@ fn tab_menu(s: &mut App, id: u64, p: PointerPress, _tx: &mut Tx) {
         .item_if(cfg!(feature = "fs") && !s.tabs[i].start, Item::new("reveal", reveal).icon(&ic::FOLDER));
     let rows = crate::windows::open::tab_items(s, id, rows);
     let rows = crate::groups::tab_items(s, id, rows).group()
-        .item(Item::new("orientation", crate::rail::orientation_label(s)).shortcut_of("toggle-vertical-tabs"))
+        .item(Item::new("tabs-at", t::tab_position()).submenu(crate::rail::places(s, true)))
         .done();
     crate::own_menu::open(s, t::close_tab(), rows, p, move |s, picked, tx| {
-        if picked == "orientation" {
-            crate::groups::toggle_vertical(s, tx);
+        if crate::rail::pick(s, picked, tx) {
             return;
         }
         if crate::groups::pick(s, id, picked, tx) || crate::windows::open::pick(s, id, picked, tx) { return; }
@@ -809,6 +812,8 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
     if let Some(rest) = &rest {
         trail = trail.child(crate::tools::more(s, tk, rest).build(tk, &mut Vec::new()));
     }
+    // Between it and the pages, whichever side they are.
+    let rule = || el().key("toolbar-rule").w_full().h(1.0).fill(c.border_muted);
     col()
         .key("toolbar")
         // An F6 region, after the tab bar.
@@ -816,6 +821,7 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
         .w_full()
         .h(toolbar_h(s.large_icons))
         .instant_changes()
+        .children(s.toolbar_bottom.then(rule))
         .child(
             row()
                 .key("toolbar-row")
@@ -835,7 +841,7 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
                     }
                 }),
         )
-        .child(el().key("toolbar-rule").w_full().h(1.0).fill(c.border_muted))
+        .children((!s.toolbar_bottom).then(rule))
 }
 
 /// The zoom's menu: the fits, then a few set zooms, the one in use checked.
@@ -1764,18 +1770,18 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
     // Its contents clip to its rounded corners, as OpenCode's `overflow: hidden` does: a
     // rectangular clip let the pages' square canvas paint over the corners and the ring around
     // them. On a box of its own, since `clip_rounded` on the frame would clip its shadows too.
+    // With no tab, or one that couldn't open (or is locked), there's nothing for the toolbar
+    // to say. A mode's row is on the toolbar's side of the pages, next to them.
+    let rows = [crate::edit::crop::row_el(s, k), crate::scan::row_el(s, k), crate::library::edit_mode::row_el(s, k)].into_iter().flatten();
+    let bar = s.tab().is_some_and(|t| t.error.is_none()).then(|| toolbar(s, k));
+    let (over, under): (Vec<El>, Vec<El>) = if s.toolbar_bottom { (Vec::new(), rows.chain(bar).collect()) } else { (bar.into_iter().chain(rows).collect(), Vec::new()) };
     let inside = col()
         .key("frame-clip")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
         .clip_rounded(FRAME_RADIUS)
-        // With no tab, or one that couldn't open (or is locked), there's nothing for the toolbar
-        // to say.
-        .children(s.tab().is_some_and(|t| t.error.is_none()).then(|| toolbar(s, k)))
-        .children(crate::edit::crop::row_el(s, k))
-        .children(crate::scan::row_el(s, k))
-        .children(crate::library::edit_mode::row_el(s, k))
+        .children(over)
         // The pages: F6's `main` region, which the keyboard can land on (a click doesn't focus
         // it), the page's keys working with it focused (keymap.rs). Its ring is the frame's, over
         // the pages (an element's own ring is under its children, which the pages cover), and
@@ -1787,7 +1793,7 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
             col()
                 .key("document")
                 .role("main")
-                .label(s.tab().map_or_else(|| t::open_a_pdf().to_string(), |t| t.title.clone()))
+                .label(s.tab().map_or_else(|| t::open_a_pdf().to_string(), |t| t.name().to_string()))
                 .focusable(true)
                 .keyboard_focus_only()
                 .no_focus_ring()
@@ -1796,7 +1802,8 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
                 .grow(1.0)
                 .min_h(0.0)
                 .child(content),
-        );
+        )
+        .children(under);
     let f = col()
         .key("frame")
         .grow(1.0)
@@ -2123,7 +2130,7 @@ mod tests {
             rt.secondary_down(rx, ry);
             rt.secondary_up(rx, ry);
             rt.frame(1.0 / 60.0);
-            assert_eq!(rt.state.own_menu.as_ref().expect("toolbar menu").item_ids(), ["customize", "labels", "large-icons"]);
+            assert_eq!(rt.state.own_menu.as_ref().expect("toolbar menu").item_ids(), ["customize", "labels", "large-icons", "toolbar-top", "toolbar-bottom"]);
 
             // Pick Large icons: scales toolbar height, icons (2× glyph size), buttons and active toggles, and persists.
             let (mx, my) = rt.find("own-menu-large-icons").expect("large-icons menu item");

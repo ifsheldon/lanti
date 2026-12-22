@@ -1,10 +1,10 @@
 //! The outer document navigator. Keep the reserved width separate from the painted width:
 //! peeking at an unpinned strip never changes the PDF's viewport or requests new tiles.
 
-use crate::{app::App, chrome, groups, own_menu::{Item, Rows}};
+use crate::{app::App, chrome, groups, own_menu::{Item, Row, Rows}};
 use reader_core::tabs::{TabGroup, TabLayout};
 use reader_i18n::t;
-use rune::{Cursor, Direction, Drag, El, FileDialogOptions, Icon, Phase, PointerPress, Tx, col, el, icon, row, text};
+use rune::{Cursor, Direction, Drag, El, FileDialogOptions, Phase, PointerPress, Tx, col, el, icon, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit, shell};
 use rune_kit::glyphs;
 use rune_theme_opencode::icons as ic;
@@ -14,8 +14,107 @@ const COMPACT: f32 = 48.0;
 /// How far the divider stops short of the body's top and bottom: a little inside the frame's own
 /// inset (`chrome::INSET`), so it reads as part of the sidebar's column, not a window-high rule.
 const LINE_INSET: f32 = 12.0;
-static TOP: Icon = Icon { name: "tabs-top", view: 16.0, body: r#"<rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor"/><path d="M2 6h12M6 2v4" stroke="currentColor"/>"# };
-static SIDE: Icon = Icon { name: "tabs-side", view: 16.0, body: r#"<rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor"/><path d="M6 2v12M2 6h4M2 10h4" stroke="currentColor"/>"# };
+/// The height a strip along the window's foot takes: its tabs' 28 and the inset under them (the
+/// frame's own inset is over them).
+pub const FOOT: f32 = 28.0 + chrome::INSET;
+/// The titlebar's start, before any tab: where a menu with no button of its own opens.
+pub const LEAD: &str = "titlebar-lead";
+
+/// Where the tabs are, as the window shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+impl Place {
+    pub const ALL: [Place; 4] = [Place::Top, Place::Bottom, Place::Left, Place::Right];
+
+    pub fn words(self) -> &'static str {
+        match self {
+            Place::Top => t::tabs_at_top(),
+            Place::Bottom => t::tabs_at_bottom(),
+            Place::Left => t::tabs_at_left(),
+            Place::Right => t::tabs_at_right(),
+        }
+    }
+
+    /// The words with nothing over them to say what they place.
+    fn whole(self) -> &'static str {
+        match self {
+            Place::Top => t::tabs_on_top(),
+            Place::Bottom => t::tabs_on_bottom(),
+            Place::Left => t::tabs_on_left(),
+            Place::Right => t::tabs_on_right(),
+        }
+    }
+
+    fn id(self) -> &'static str {
+        match self {
+            Place::Top => "tabs-top",
+            Place::Bottom => "tabs-bottom",
+            Place::Left => "tabs-left",
+            Place::Right => "tabs-right",
+        }
+    }
+}
+
+/// The layout says start and end, as the rest of the window is laid out; a person sees left and right.
+pub fn place(l: TabLayout) -> Place {
+    match (l.vertical, l.bottom) {
+        (false, false) => Place::Top,
+        (false, true) => Place::Bottom,
+        (true, _) if l.end != rtl() => Place::Right,
+        (true, _) => Place::Left,
+    }
+}
+
+pub fn put(s: &mut App, to: Place, tx: &mut Tx) {
+    if place(s.tab_layout) == to {
+        return;
+    }
+    let vertical = matches!(to, Place::Left | Place::Right);
+    if vertical {
+        s.tab_layout.end = (to == Place::Right) != rtl();
+    } else {
+        s.tab_layout.bottom = to == Place::Bottom;
+    }
+    if vertical != s.tab_layout.vertical {
+        groups::toggle_vertical(s, tx);
+        return;
+    }
+    tx.instant();
+    s.rail.peek = false;
+    s.tab_drag = Default::default();
+    s.mark_tabs_changed();
+}
+
+/// The menu rows that put the tabs in a place, and fold the rail: `under` a row that names them,
+/// or a menu of their own.
+pub fn places(s: &App, under: bool) -> Vec<Row> {
+    let now = place(s.tab_layout);
+    let rows = Place::ALL.into_iter().fold(Rows::new(), |rows, p| rows.item(Item::new(p.id(), if under { p.words() } else { p.whole() }).checked(p == now)));
+    rows.group().item_if(s.tab_layout.vertical, Item::new("tabs-fold", fold_words(s)).shortcut_of("toggle-tab-rail")).done()
+}
+
+/// A pick among those rows; false when it is another's.
+pub fn pick(s: &mut App, picked: &str, tx: &mut Tx) -> bool {
+    if picked == "tabs-fold" {
+        groups::toggle_pin(s);
+        return true;
+    }
+    let to = Place::ALL.into_iter().find(|p| p.id() == picked);
+    if let Some(to) = to {
+        put(s, to, tx);
+    }
+    to.is_some()
+}
+
+fn fold_words(s: &App) -> &'static str {
+    if s.tab_layout.pinned { t::collapse_tab_rail() } else { t::expand_tab_rail() }
+}
 
 #[derive(Default)]
 pub struct State {
@@ -46,32 +145,27 @@ impl State {
 
 pub(crate) fn rtl() -> bool { crate::i18n::direction() == Direction::Rtl }
 
-pub fn orientation_label(s: &App) -> &'static str {
-    if s.tab_layout.vertical { t::switch_horizontal_tabs() } else { t::switch_vertical_tabs() }
-}
-
-pub fn leading(s: &App, k: &Kit, menu: Option<El>) -> El {
-    let toggle = IconButton::new(if s.tab_layout.vertical { &TOP } else { &SIDE })
-        .variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
-        .help(orientation_label(s)).shortcut(crate::keymap::label("toggle-vertical-tabs"))
-        .on_press(groups::toggle_vertical)
-        .build(k).key("tabs-orientation").preserve_focus_on_press(true);
-    let mut buttons = row().center_y().gap(2.0).children(menu).child(toggle);
-    if s.tab_layout.vertical {
-        // Chevrons the way the strip goes: the button collapses and expands it (a pin said otherwise).
-        let fold = if s.tab_layout.pinned != rtl() { &glyphs::CHEVRONS_LEFT } else { &glyphs::CHEVRONS_RIGHT };
-        let pin = IconButton::new(fold).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
-            .help(if s.tab_layout.pinned { t::collapse_tab_rail() } else { t::expand_tab_rail() })
-            .on_press(|s: &mut App, _: &mut Tx| groups::toggle_pin(s))
-            .build(k).key("tabs-pin").preserve_focus_on_press(true);
-        buttons = buttons.child(pin);
+/// The titlebar's two ends: the app's menu, and the rail's fold
+/// button on the rail's side.
+pub fn ends(s: &App, k: &Kit, menu: Option<El>) -> (El, Vec<El>) {
+    let lead = row().key(LEAD).h(28.0).center_y().gap(2.0).children(menu);
+    if !s.tab_layout.vertical {
+        return (lead, Vec::new());
     }
-    buttons
+    // Chevrons the way the rail goes: the button collapses and expands it (a pin said otherwise).
+    let glyph = if s.tab_layout.pinned == (place(s.tab_layout) == Place::Left) { &glyphs::CHEVRONS_LEFT } else { &glyphs::CHEVRONS_RIGHT };
+    let fold = IconButton::new(glyph).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
+        .help(fold_words(s))
+        .on_press(|s: &mut App, _: &mut Tx| groups::toggle_pin(s))
+        .build(k).key("tabs-pin").preserve_focus_on_press(true);
+    if s.tab_layout.end { (lead, vec![fold]) } else { (lead.child(fold), Vec::new()) }
 }
 
 pub fn context(s: &mut App, p: PointerPress, _: &mut Tx) {
-    let rows = Rows::new().item(Item::new("orientation", orientation_label(s)).shortcut_of("toggle-vertical-tabs")).done();
-    crate::own_menu::open(s, t::tabs(), rows, p, |s, _, tx| groups::toggle_vertical(s, tx));
+    let rows = places(s, false);
+    crate::own_menu::open(s, t::tab_position(), rows, p, |s, picked, tx| {
+        pick(s, picked, tx);
+    });
 }
 
 pub fn open_in(_: &mut App, group: u64, tx: &mut Tx) {
@@ -97,9 +191,26 @@ pub fn reserved(layout: TabLayout, window: f32) -> f32 {
     if !layout.vertical { 0.0 } else if layout.pinned { layout.width.clamp(180.0, (window - 360.0).clamp(180.0, 420.0)) } else { COMPACT }
 }
 
-pub fn body(s: &App, k: &Kit, window: (f32, f32), y: f32, viewer: El) -> El {
+/// The height a strip along the foot takes from the window.
+pub fn foot(layout: TabLayout) -> f32 {
+    if !layout.vertical && layout.bottom { FOOT } else { 0.0 }
+}
+
+/// What the tabs leave of a window `window` points large, its titlebar included.
+pub fn room(layout: TabLayout, window: (f32, f32)) -> (f32, f32) {
+    (window.0 - reserved(layout, window.0), window.1 - foot(layout))
+}
+
+pub fn body(s: &App, k: &Kit, window: (f32, f32), strip_w: Option<f32>, y: f32, viewer: El) -> El {
     if !s.tab_layout.vertical {
-        return chrome::body(s, k, k.dark, window, y, viewer);
+        let content = chrome::body(s, k, k.dark, room(s.tab_layout, window), y, viewer);
+        if !s.tab_layout.bottom {
+            return content;
+        }
+        let strip = row().key("tabs-foot").role("navigation").label(t::tabs()).w_full().h(FOOT).px(chrome::INSET).pb(chrome::INSET)
+            .fill(k.c.bg_deep).on_secondary_press(context)
+            .child(row().grow(1.0).min_w(0.0).h_full().center_y().child(chrome::strip(s, k, strip_w, false, false)));
+        return col().key("workspace").w_full().grow(1.0).min_h(0.0).instant_changes().child(content).child(strip);
     }
     let layout = s.tab_layout;
     let limit = (window.0 - 360.0).clamp(180.0, 420.0);
@@ -110,8 +221,9 @@ pub fn body(s: &App, k: &Kit, window: (f32, f32), y: f32, viewer: El) -> El {
     let painted = if compact { COMPACT } else { width };
     let content = chrome::body(s, k, k.dark, (window.0 - reserved, window.1), y, viewer);
     // Rune mirrors the start/end pins along with the spacer under RTL.
+    let (start, end) = if layout.end { (None, Some(0.0)) } else { (Some(0.0), None) };
     let mut rail = col().key("tab-rail").role("navigation").label(t::tabs())
-        .pin(Some(0.0), Some(0.0), None, Some(0.0))
+        .pin(start, Some(0.0), end, Some(0.0))
         .w(painted).px(6.0).py(8.0).gap(6.0).fill(k.c.bg_deep)
         .on_hover_change(|s: &mut App, over, tx: &mut Tx| {
             // A menu opened from the rail blocks it, which reads as the pointer leaving: the rail
@@ -131,15 +243,16 @@ pub fn body(s: &App, k: &Kit, window: (f32, f32), y: f32, viewer: El) -> El {
         .child(chrome::strip(s, k, None, true, compact));
     // Centred on the rail's last column of points, `inset` from the body's top and bottom.
     let edge = |w: f32, inset: f32| {
-        let x = (1.0 - w) / 2.0;
-        el().pin(None, Some(inset), Some(x), Some(inset)).w(w)
+        let x = Some((1.0 - w) / 2.0);
+        let (start, end) = if layout.end { (x, None) } else { (None, x) };
+        el().pin(start, Some(inset), end, Some(inset)).w(w)
     };
     // The frame is a rounded card of its own, so beside it the rail needs no line: the gap is
     // the edge. Only an open sidebar, which shares the rail's background, gets a quiet divider;
     // the resize edge hovered or dragged shows a 2 pt accent handle in its place.
     if layout.pinned && (s.rail.edge || s.rail.resizing) {
         rail = rail.child(edge(2.0, LINE_INSET).key("tab-rail-handle").radius(1.0).fill(k.c.bg_accent));
-    } else if (chrome::sidebar_open(s) || crate::library::view::sidebar_shown(s, window.0 - reserved)) && !peeking {
+    } else if !layout.end && (chrome::sidebar_open(s) || crate::library::view::sidebar_shown(s, window.0 - reserved)) && !peeking {
         rail = rail.child(edge(1.0, LINE_INSET).key("tab-rail-line").radius(0.5).fill(k.c.border_muted));
     }
     if layout.pinned {
@@ -161,7 +274,7 @@ pub fn body(s: &App, k: &Kit, window: (f32, f32), y: f32, viewer: El) -> El {
                     s.rail.resizing = resizing;
                     tx.instant();
                 }
-                let dx = if rtl() { -d.dx } else { d.dx };
+                let dx = if layout.end != rtl() { -d.dx } else { d.dx };
                 let next = (d.data + dx).clamp(180.0, limit);
                 if s.tab_layout.width != next {
                     s.tab_layout.width = next;
@@ -175,7 +288,9 @@ pub fn body(s: &App, k: &Kit, window: (f32, f32), y: f32, viewer: El) -> El {
         rail = k.elevate(rail, &k.elevation.floating);
     }
     let workspace = row().key("workspace").w_full().grow(1.0).min_h(0.0).instant_changes()
-        .child(el().w(reserved)).child(col().grow(1.0).min_w(0.0).h_full().child(content));
+        .children((!layout.end).then(|| el().w(reserved)))
+        .child(col().grow(1.0).min_w(0.0).h_full().child(content))
+        .children(layout.end.then(|| el().w(reserved)));
     workspace.child(if s.settings.open { rail.inert() } else { rail })
 }
 

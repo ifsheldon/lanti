@@ -652,7 +652,8 @@ pub fn edge_bars(s: &App, window: (f32, f32), body_y: f32, notes: bool) -> Vec<E
     let cy = (s.canvas_at[1] - body_y).max(0.0);
     let right_w = (window.0 - (cx + cw)).max(inset);
     let below = window.1 - (s.canvas_at[1] + ch);
-    let bot_h = if below <= inset + 2.0 { below.max(inset) } else { inset };
+    // With the toolbar right under the pages there is no edge to catch: its buttons are there.
+    let bot_h = if below <= inset + 2.0 { below.max(inset) } else if s.toolbar_bottom { 0.0 } else { inset };
 
     let right_sides: [Option<usize>; 2] = if crate::split::two(s) {
         if s.split.as_ref().is_some_and(|sp| sp.stacked) { [Some(0), Some(1)] } else { [Some(1), None] }
@@ -734,7 +735,7 @@ pub fn edge_bars(s: &App, window: (f32, f32), body_y: f32, notes: bool) -> Vec<E
         [None, None]
     };
     let has_bottom = side_has_bar(s, bottom_sides[0], 0) || (bottom_sides[1].is_some() && side_has_bar(s, bottom_sides[1], 0));
-    if has_bottom {
+    if has_bottom && bot_h > 0.0 {
         out.push(
             el().key("edge-bar-x")
                 .absolute(cx, cy + ch)

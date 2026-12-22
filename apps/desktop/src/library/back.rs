@@ -15,6 +15,7 @@
 use super::{Failed, KnownProject, Load, clip, complete, ingest, notice, projects, remember, shelf, trace, trash, watch, why};
 use crate::windows::{Id, Windows};
 use lanti_library::index::{Index, ReadItem, read_items};
+use lanti_library::listing::Listing;
 use lanti_library::Project;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
@@ -276,6 +277,20 @@ impl Back {
     /// The items of the project at `root`, when some window has it open and it is read.
     pub(super) fn data(&self, root: &Path) -> Option<Rc<Index>> {
         self.open.borrow().get(root)?.data.clone()
+    }
+
+    /// Another number whenever some open project's items are others.
+    pub(super) fn revision(&self) -> u64 {
+        self.rev.get()
+    }
+
+    /// `f` of the item in folder `dir` and its row, when its project is open and has it.
+    pub fn paper<T>(&self, dir: &Path, f: impl FnOnce(&lanti_library::Item, &Listing) -> T) -> Option<T> {
+        let open = self.open.borrow();
+        let (rel, d) = open.iter().find_map(|(root, o)| Some((dir.strip_prefix(root).ok()?, o.data.as_ref()?)))?;
+        let id = rel.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("/");
+        let i = *d.by_id.get(&id)?;
+        Some(f(&d.lib.items[i], &d.rows[i]))
     }
 
     /// The items of `root` whose folders changed read again and put in place.

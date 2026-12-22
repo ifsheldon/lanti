@@ -9,6 +9,7 @@
 
 use super::{Id, open, wake};
 use crate::app::App;
+use crate::rail::Place;
 use reader_i18n::t;
 use rune::{El, Tx, WindowPlacement, col, el, row, text};
 use rune_kit::Kit;
@@ -172,14 +173,15 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     true
 }
 
-/// Whether point `at` is on the window's tabs: the band across its top, or the rail.
+/// Whether point `at` is on the window's tabs: the band across its top or foot, or the rail.
 fn on_tabs(s: &App, at: [f32; 2]) -> bool {
-    if !s.tab_layout.vertical {
-        return at[1] < crate::chrome::TITLEBAR_H;
+    let (w, h) = s.window.map_or((at[0] + 1.0, at[1] + 1.0), |w| w.size_points());
+    match crate::rail::place(s.tab_layout) {
+        Place::Top => at[1] < crate::chrome::TITLEBAR_H,
+        Place::Bottom => at[1] > h - crate::rail::FOOT,
+        Place::Left => at[0] < crate::rail::reserved(s.tab_layout, w),
+        Place::Right => at[0] > w - crate::rail::reserved(s.tab_layout, w),
     }
-    let width = s.window.map_or(at[0] + 1.0, |w| w.size_points().0);
-    let rail = crate::rail::reserved(s.tab_layout, width);
-    if crate::rail::rtl() { at[0] > width - rail } else { at[0] < rail }
 }
 
 /// Where among the documents' tabs the one over them would go.

@@ -4797,10 +4797,38 @@ collapse-tab-rail = Collapse vertical tab bar
 expand-tab-rail = Expand vertical tab bar
 # All apps, tab layout and groups.
 tabs-on-top = Tabs on top
+# The tab bar's right-click menu, beside tabs-on-top.
+tabs-on-bottom = Tabs at the bottom
+# The tab bar's right-click menu, beside tabs-on-top.
+tabs-on-left = Tabs on the left
+# The tab bar's right-click menu, beside tabs-on-top.
+tabs-on-right = Tabs on the right
 # All apps, tab layout and groups.
 tabs-on-side = Tabs on the side
 # All apps, tab layout and groups.
 tab-position = Tab position
+# Settings and the tab bar's right-click menu: where the tabs are, and in Settings where the toolbar is.
+tabs-at-top = Top
+# As tabs-at-top.
+tabs-at-bottom = Bottom
+# As tabs-at-top.
+tabs-at-left = Left
+# As tabs-at-top.
+tabs-at-right = Right
+# Settings: where a document's toolbar is; its choices are tabs-at-top and tabs-at-bottom.
+toolbar-position = Toolbar position
+# The toolbar's right-click menu: puts the toolbar above the pages.
+toolbar-at-top = Toolbar at the top
+# The toolbar's right-click menu: puts the toolbar below the pages.
+toolbar-at-bottom = Toolbar at the bottom
+# Settings: what a paper's tab is called; its choices are tab-name-title, library-citation-key and tab-name-file.
+tab-name = Tab names
+# Settings, under tab-name.
+tab-name-about = For papers in your library. Other PDFs go by their file name.
+# Settings, a choice of tab-name: the paper's title.
+tab-name-title = Paper title
+# Settings, a choice of tab-name: the PDF's file name.
+tab-name-file = File name
 # All apps, tab layout and groups.
 new-tab-group = New tab group
 # All apps, tab layout and groups.

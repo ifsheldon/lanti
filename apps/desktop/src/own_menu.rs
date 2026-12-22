@@ -212,6 +212,9 @@ pub fn layer(s: &App, k: &Kit, under: Option<[f32; 4]>, window_w: Option<f32>, l
     let (x, y) = match &o.at {
         At::Point(x, y) => (*x, *y),
         At::Under(_) | At::Selection(_) => match under {
+            // A button under the pages (the toolbar down there) has no room under it: the menu
+            // flips over the point, so the point is over the button.
+            Some([x, y, ..]) if s.toolbar_bottom && y >= s.canvas_at[1] + s.canvas[1] => (x, y - GUTTER),
             Some([x, y, _, h]) => (x, y + h + GUTTER),
             None => return,
         },

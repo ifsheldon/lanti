@@ -67,6 +67,12 @@ pub struct TabLayout {
     pub width: f32,
     #[cfg_attr(feature = "serde", serde(default = "default_pinned"))]
     pub pinned: bool,
+    /// The rail stands at the window's far side (the right, left to right).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub end: bool,
+    /// The strip runs along the window's foot.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub bottom: bool,
 }
 
 const RAIL_MIN: f32 = 180.0;
@@ -82,14 +88,14 @@ fn default_pinned() -> bool {
 
 impl Default for TabLayout {
     fn default() -> Self {
-        Self { vertical: false, width: default_rail_width(), pinned: default_pinned() }
+        Self { vertical: false, width: default_rail_width(), pinned: default_pinned(), end: false, bottom: false }
     }
 }
 
 impl TabLayout {
     fn clamped(self) -> Self {
         let width = if self.width.is_finite() { self.width.clamp(RAIL_MIN, RAIL_MAX) } else { default_rail_width() };
-        Self { vertical: self.vertical, width, pinned: self.pinned }
+        Self { width, ..self }
     }
 }
 
@@ -104,9 +110,13 @@ impl<'de> serde::Deserialize<'de> for TabLayout {
             width: f32,
             #[serde(default = "default_pinned")]
             pinned: bool,
+            #[serde(default)]
+            end: bool,
+            #[serde(default)]
+            bottom: bool,
         }
         let raw = <Raw as serde::Deserialize>::deserialize(d)?;
-        Ok(TabLayout { vertical: raw.vertical, width: raw.width, pinned: raw.pinned }.clamped())
+        Ok(TabLayout { vertical: raw.vertical, width: raw.width, pinned: raw.pinned, end: raw.end, bottom: raw.bottom }.clamped())
     }
 }
 
@@ -843,7 +853,7 @@ pub fn step(t: &mut Tabs, event: Event) -> Step {
             }
         }
         Event::Layout { vertical, width, pinned } => {
-            let layout = TabLayout { vertical, width, pinned }.clamped();
+            let layout = TabLayout { vertical, width, pinned, ..t.layout }.clamped();
             if t.layout != layout {
                 t.layout = layout;
                 o.changed();

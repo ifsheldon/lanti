@@ -63,6 +63,10 @@ const KNOWN: &[(&str, Kind)] = &[
     ("toolbar.edit-tools", Kind::List),
     ("toolbar.labels", Kind::Switch),
     ("toolbar.large-icons", Kind::Switch),
+    // `bottom`: under the pages (src/tools.rs).
+    ("toolbar.position", Kind::Text),
+    // `key` or `file`: a paper's tab goes by that and not its title (src/library/titles.rs).
+    ("tabs.title", Kind::Text),
     ("agents.opencode", Kind::Switch),
     // Off by default by the owner's decision: agents are opt-in (`agents::pref`).
     ("agents.local", Kind::Switch),

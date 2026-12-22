@@ -40,6 +40,8 @@ pub struct Tab {
     /// The tab group it belongs to (`App::tab_groups`), if any.
     pub group: Option<u64>,
     pub title: String,
+    /// What it is called in the window (`library::titles`).
+    pub name: crate::library::titles::Name,
     pub doc: Option<Document>,
     #[cfg(feature = "fs")]
     pub(crate) inbox: Option<std::sync::Arc<crate::files::watch::Inbox>>,
@@ -94,6 +96,7 @@ impl Tab {
             start: false,
             group: None,
             title,
+            name: Default::default(),
             doc: None,
             #[cfg(feature = "fs")]
             inbox: None,

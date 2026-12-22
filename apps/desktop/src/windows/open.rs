@@ -118,7 +118,7 @@ fn name_of(s: &App) -> String {
     if crate::library::home(s) {
         return crate::library::shown_project(s).unwrap_or_else(|| crate::library::tab_name(s).to_string());
     }
-    s.tab().map(|t| t.title.clone()).unwrap_or_default()
+    s.tab().map(|t| t.name().to_string()).unwrap_or_default()
 }
 
 /// The other windows and what they show, the last used first.
@@ -199,7 +199,7 @@ pub fn choose_window(s: &mut App, tx: &mut Tx) {
         return;
     }
     let rows = others.iter().fold(Rows::new(), |rows, (w, name)| rows.item(Item::new(format!("to-window-{w}"), name.clone()))).done();
-    crate::own_menu::open(s, reader_i18n::t::move_to_other_window(), rows, At::Under("tabs-orientation".into()), move |s, picked, tx| {
+    crate::own_menu::open(s, reader_i18n::t::move_to_other_window(), rows, At::Under(crate::rail::LEAD.into()), move |s, picked, tx| {
         pick(s, id, picked, tx);
     });
 }

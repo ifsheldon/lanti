@@ -68,12 +68,24 @@ pub fn large_icons_configured() -> bool {
     crate::config::switch("toolbar.large-icons") == Some(true)
 }
 
+/// Where the toolbar is, in the settings file (`[toolbar] position`): only `bottom` is written.
+const POSITION: &str = "toolbar.position";
+
+/// The toolbar over the pages, or under them.
+pub fn set_bottom(s: &mut App, bottom: bool, tx: &mut Tx) {
+    s.toolbar_bottom = bottom;
+    crate::config::set(POSITION, bottom.then_some("bottom"));
+    // The pages move by its height: at once (DESIGN.md).
+    tx.instant();
+}
+
 /// The toolbar as the settings file has it (`[toolbar]`): its own tools, their words, and icon size.
 pub fn load(s: &mut App) {
     s.tool_ids = crate::config::list("toolbar.tools");
     edit_mode::load(s);
     s.hide_labels = crate::config::switch("toolbar.labels") == Some(false);
     s.large_icons = large_icons_configured();
+    s.toolbar_bottom = crate::config::string(POSITION).as_deref() == Some("bottom");
 }
 
 /// The toolbar into the settings file: only what differs from the default.
@@ -526,6 +538,9 @@ pub fn context(s: &mut App, p: PointerPress, _tx: &mut Tx) {
         .item(Item::new("customize", t::customize_toolbar()).icon(&rune_theme_opencode::icons::OUTLINE_SLIDERS))
         .item(Item::new("labels", t::show_tool_labels()).checked(!s.hide_labels))
         .item(Item::new("large-icons", t::large_toolbar_icons()).checked(s.large_icons))
+        .group()
+        .item(Item::new("toolbar-top", t::toolbar_at_top()).checked(!s.toolbar_bottom))
+        .item(Item::new("toolbar-bottom", t::toolbar_at_bottom()).checked(s.toolbar_bottom))
         .done();
     crate::own_menu::open(s, t::customize_toolbar(), rows, p, |s, picked, tx| match picked {
         "customize" => customize(s),
@@ -539,6 +554,8 @@ pub fn context(s: &mut App, p: PointerPress, _tx: &mut Tx) {
             // Changing toolbar height resizes the pages below it: land at once (DESIGN.md).
             tx.instant();
         }
+        "toolbar-top" => set_bottom(s, false, tx),
+        "toolbar-bottom" => set_bottom(s, true, tx),
         _ => {}
     });
 }
@@ -932,7 +949,8 @@ pub fn grid_el(s: &App, k: &Kit) -> Option<El> {
         .child(Button::new(t::done()).variant(ButtonVariant::Submit).on_press(close).build(k).key("tools-done").preserve_focus_on_press(true));
     let panel = col()
         .key("tools-grid")
-        .pin(Some(crate::chrome::INSET), Some(crate::chrome::INSET), Some(crate::chrome::INSET), None)
+        // Beside the toolbar its tools are dragged to.
+        .pin(Some(crate::chrome::INSET), (!s.toolbar_bottom).then_some(crate::chrome::INSET), Some(crate::chrome::INSET), s.toolbar_bottom.then_some(crate::chrome::INSET))
         .padding(12.0)
         .gap(12.0)
         .radius(10.0)

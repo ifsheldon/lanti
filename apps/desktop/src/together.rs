@@ -50,16 +50,21 @@ struct Lists {
     meta: HashMap<PathBuf, Meta>,
     folds: Vec<Folds>,
     reading: Vec<PathBuf>,
-    vertical: bool,
+    /// The tabs' orientation and side; each window's rail has its own width and fold.
+    place: [bool; 3],
+}
+
+fn place(s: &App) -> [bool; 3] {
+    [s.tab_layout.vertical, s.tab_layout.end, s.tab_layout.bottom]
 }
 
 impl Lists {
     fn of(s: &App) -> Lists {
-        Lists { recent: s.recent.clone(), meta: s.recents.meta.clone(), folds: s.folds.clone(), reading: s.reading_docs.clone(), vertical: s.tab_layout.vertical }
+        Lists { recent: s.recent.clone(), meta: s.recents.meta.clone(), folds: s.folds.clone(), reading: s.reading_docs.clone(), place: place(s) }
     }
 
     fn are(&self, s: &App) -> bool {
-        self.recent == s.recent && self.meta == s.recents.meta && self.folds == s.folds && self.reading == s.reading_docs && self.vertical == s.tab_layout.vertical
+        self.recent == s.recent && self.meta == s.recents.meta && self.folds == s.folds && self.reading == s.reading_docs && self.place == place(s)
     }
 
     fn put(&self, s: &mut App) {
@@ -67,8 +72,8 @@ impl Lists {
         s.recents.meta = self.meta.clone();
         s.folds = self.folds.clone();
         s.reading_docs = self.reading.clone();
-        if s.tab_layout.vertical != self.vertical {
-            s.tab_layout.vertical = self.vertical;
+        if self.place != place(s) {
+            [s.tab_layout.vertical, s.tab_layout.end, s.tab_layout.bottom] = self.place;
             s.relayout();
         }
     }

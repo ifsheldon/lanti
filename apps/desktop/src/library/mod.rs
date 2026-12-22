@@ -96,6 +96,7 @@ pub mod shelf;
 #[cfg(target_arch = "wasm32")]
 pub mod sample;
 mod sidebar;
+pub mod titles;
 pub mod tools;
 mod trash;
 mod unread;

@@ -374,7 +374,8 @@ pub fn screen(s: &App, k: &Kit, (width, height): (f32, f32), layer: &mut Vec<El>
             .label(t::settings())
             .absolute(0.0, top)
             .w_full()
-            .h((height - top).max(0.0))
+            // Tabs along the foot stay in reach, as those along the top do.
+            .h((height - top - crate::rail::foot(s.tab_layout)).max(0.0))
             .fill(k.c.bg_deep)
             .child(body),
     );

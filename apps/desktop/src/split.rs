@@ -1075,7 +1075,7 @@ fn header(s: &App, k: &Kit, side: usize, alone: bool) -> El {
         Some(_) => other_view(s),
     };
     let ink = if focused { c.text_base } else { c.text_muted };
-    let title = shown.map_or_else(|| t::choose_a_document().to_string(), |(t, _)| t.title.clone());
+    let title = shown.map_or_else(|| t::choose_a_document().to_string(), |(t, _)| t.name().to_string());
     let mut e = row()
         .key(format!("pane-head-{side}"))
         .w_full()
@@ -1156,7 +1156,7 @@ fn chooser(s: &App, k: &Kit) -> El {
     let rows = choices(s).into_iter().enumerate().map(|(i, choice)| {
         let name = match choice {
             None => t::this_document().to_string(),
-            Some(id) => s.tabs.iter().find(|t| t.id == id).map(|t| t.title.clone()).unwrap_or_default(),
+            Some(id) => s.tabs.iter().find(|t| t.id == id).map(|t| t.name().to_string()).unwrap_or_default(),
         };
         SidebarRow::new(name)
             .icon(if choice.is_none() { &ic::SPLIT } else { &ic::FILE_DOCUMENT })

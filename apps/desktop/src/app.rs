@@ -261,6 +261,8 @@ pub struct App {
     pub edit_tool_ids: Option<Vec<String>>,
     pub hide_labels: bool,
     pub large_icons: bool,
+    /// The toolbar runs under the pages, not over them.
+    pub toolbar_bottom: bool,
     /// Outline folding the reader changed, per document (`outline::remember`).
     pub folds: Vec<session::Folds>,
     /// Documents left in reading mode, newest first (`reading::remember`): they reopen in it.
@@ -459,6 +461,7 @@ pub fn init_with(headless: bool) -> App {
     crate::launch::mark("app.state");
     crate::tools::load(&mut app);
     restore(&mut app, boot);
+    crate::library::titles::follow(&mut app);
     app
 }
 
@@ -577,6 +580,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         edit_tool_ids: None,
         hide_labels: false,
         large_icons: false,
+        toolbar_bottom: false,
         folds: Vec::new(),
         reading_docs: Vec::new(),
         custom: Default::default(),
@@ -878,6 +882,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     changed |= crate::edit::poll(s, tx);
     changed |= crate::library::poll(s, tx);
     changed |= crate::library::annotations::poll(s);
+    changed |= crate::library::titles::follow(s);
     changed |= crate::signatures::poll(s, tx);
     changed |= crate::export::poll(s);
     changed |= crate::image_export::poll(s);
@@ -947,8 +952,8 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         changed = true;
     }
     let title = match s.tab() {
-        Some(t) if t.edit.dirty() => reader_i18n::t::window_title_edited(&t.title, crate::i18n::display_name()),
-        Some(t) => format!("{} — {}", t.title, crate::i18n::display_name()),
+        Some(t) if t.edit.dirty() => reader_i18n::t::window_title_edited(t.name(), crate::i18n::display_name()),
+        Some(t) => format!("{} — {}", t.name(), crate::i18n::display_name()),
         None => crate::i18n::display_name().to_string(),
     };
     if title != s.title {
@@ -1377,7 +1382,7 @@ impl App {
             return self.viewport;
         }
         let (w, h) = crate::boot::window_size();
-        crate::chrome::viewport_in((w - crate::rail::reserved(self.tab_layout, w), h), self.sidebar, self.edit.cr.on, self.large_icons)
+        crate::chrome::viewport_in(crate::rail::room(self.tab_layout, (w, h)), self.sidebar, self.edit.cr.on, self.large_icons)
     }
 
     /// The viewer resized or the display scale changed: keep fit modes fitting and the
