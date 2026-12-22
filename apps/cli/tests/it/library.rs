@@ -58,9 +58,15 @@ pub(crate) fn project(name: &str) -> (PathBuf, PathBuf) {
     (p, root)
 }
 
+/// A path as TOML writes it: one with backslashes goes in single quotes.
+fn quoted(p: &Path) -> String {
+    let p = p.to_str().unwrap();
+    if p.contains('\\') { format!("'{p}'") } else { format!("\"{p}\"") }
+}
+
 /// Write `files` (name, text) into `rel` under `dir`, making folders.
 pub(crate) fn put(dir: &Path, rel: &str, files: &[(&str, &str)]) -> PathBuf {
-    let d = dir.join(rel);
+    let d = rel.split('/').fold(dir.to_path_buf(), |d, part| d.join(part));
     std::fs::create_dir_all(&d).unwrap();
     for (name, text) in files {
         let f = d.join(name);
@@ -82,7 +88,7 @@ pub(crate) fn snapshot(dir: &Path) -> BTreeMap<String, Vec<u8>> {
             if p.is_dir() {
                 walk(base, &p, out);
             } else {
-                out.insert(p.strip_prefix(base).unwrap().to_string_lossy().into_owned(), std::fs::read(&p).unwrap());
+                out.insert(p.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/"), std::fs::read(&p).unwrap());
             }
         }
     }
@@ -113,7 +119,7 @@ fn init_makes_a_project_and_registers_it() {
     assert!(p.join("refs").is_dir());
     assert_eq!(std::fs::read_to_string(p.join(".gitignore")).unwrap(), "target/");
     let reg = std::fs::read_to_string(doc["registry"].as_str().unwrap()).unwrap();
-    assert!(reg.contains(&format!("path = \"{}\"", p.display())) && reg.contains("name = \"Thesis\""), "{reg}");
+    assert!(reg.contains(&format!("path = {}", quoted(&p))) && reg.contains("name = \"Thesis\""), "{reg}");
 
     // Again: an error that changes nothing.
     let before = (snapshot(&p), reg.clone());
@@ -133,9 +139,9 @@ fn init_makes_a_project_and_registers_it() {
     assert_eq!(listed["project"]["root"], q.to_str().unwrap());
     // Both projects are known, in the order they came.
     let reg = std::fs::read_to_string(d2["registry"].as_str().unwrap()).unwrap();
-    let at = |d: &Path| reg.find(&format!("path = \"{}\"", d.display())).unwrap();
+    let at = |d: &Path| reg.find(&format!("path = {}", quoted(d))).unwrap();
     assert!(at(&p) < at(&q), "{reg}");
-    assert!(reg.starts_with(&format!("global = \"{}\"", q.display())), "{reg}");
+    assert!(reg.starts_with(&format!("global = {}", quoted(&q))), "{reg}");
 
     // Inside a project's reference directory: refused.
     let inner = q.join("refs/sub");
