@@ -23,13 +23,33 @@
 
 下文按 5.0.218 写。2026-12-22 看过 5.0.219，协议和这里的步骤没有变，派生时直接用当时最新的版本。它改了两处和我们有关的：`X-Metadata` 里的附件网址现在是编码过的，服务端要解码；Firefox 和 Safari 取附件时会带上 Cloudflare 的通行 Cookie，能多取到一些 PDF。
 
+## 仓库
+
+只 fork 一个：[`zotero/zotero-connectors`](https://github.com/zotero/zotero-connectors)，到第 4 步才需要。第 1 至 3 步用的是未修改的官方扩展。
+
+| 上游仓库 | 用来做什么 | 怎么拿 |
+|---|---|---|
+| `zotero-connectors` | 扩展本身 | **fork** |
+| `translate` | 运行抓取脚本 | 它的子模块，不动 |
+| `utilities` | 日期、字段等工具 | 它的子模块，不动 |
+| `zotero-schema` | 条目类型和字段 | 它的子模块，不动 |
+| `zotero` | 构建时只取图标、各语言文字和一个 SingleFile 设置文件 | 它的子模块，不动。仓库约 250 MB，浅克隆 |
+| `zotero-google-docs-integration` | Google 文档写作插件 | 它的子模块。我们用不到，但构建脚本会复制它，去掉要改构建；先留着，功能关掉 |
+| `translators` | 755 个抓取脚本，约 13 MB | **上游没有带，我们加成子模块**，固定到某个提交，跟进时往前挪 |
+
+- 子模块的地址写的是 Zotero 的完整网址，fork 之后照样从那里取，不用跟着 fork。
+- 抓取脚本坏了，修好提给上游，不在自己这里改。上游每天都在合并，自己留一份改动只会越欠越多。真有等不及的，再 fork `translators`。
+- fork 里的分支照本仓库的做法：`main` 只同步上游，我们的改动在 `lanti`。
+- 商标不能用，所以 fork 的仓库名里不带 Zotero。名字没定，不要和本仓库的包 `lanti-connector` 重名。
+- 随包分发 `translators` 之前要核对许可：多数脚本写明 AGPL 或 GPL，有 68 个文件里没有任何许可或版权说明。
+
 ## 顺序
 
 先做服务端，后派生扩展，最后做 Safari。
 
 - **服务端先对着未修改的官方扩展做通。** 官方扩展连哪个地址是一项可改的设置（`connector.url`），在 Firefox 或 Chrome 里把它指到兰亭的端口，第 1 至 3 步的请求就都能实测，不用先改扩展的代码。这只用于开发：官方扩展仍会从 Zotero 的服务器取脚本，连不上时仍会转存云端，这两件事在派生的扩展里去掉。
 - **派生的扩展先出 Firefox 和 Chrome 版。** 上游的构建本来就出这两个，Linux 和 macOS 都能用，开发时不需要签名。
-- **Safari 放在最后。** Safari 的扩展要放在 macOS 应用里，用 Xcode 构建。未签名的扩展每次退出 Safari 后都要重新允许，日常使用需要 Apple 开发者账号签名。上游把 Safari 的外壳放在[另一个仓库](https://github.com/zotero/safari-app-extension)，兰亭自己建外壳。
+- **Safari 放在最后。** Safari 的扩展要放在 macOS 应用里，用 Xcode 构建。未签名的扩展每次退出 Safari 后都要重新允许，日常使用需要 Apple 开发者账号签名。上游的构建现在也出 Safari 版（`build/safari`，要 Safari 18.4 以上），只差放它的应用外壳。原来的外壳仓库 [`safari-app-extension`](https://github.com/zotero/safari-app-extension) 用的是旧的扩展方式，已经归档，不要 fork；兰亭自己建外壳。
 
 ## 数据从哪里来
 
