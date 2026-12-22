@@ -12,7 +12,7 @@
 
 | 位置 | 负责什么 |
 |---|---|
-| 浏览器扩展 | 以 [`zotero-pin/`](../../zotero-pin) 里固定的 Zotero Connector 为底，盖上我们自己的文件构建出来，保留网站识别、抓取脚本、浏览器权限、附件获取和现有构建方式。保存浮窗沿用 React 和 CSS，批量选择沿用原生 DOM。抓取脚本只在浏览器里执行。 |
+| 浏览器扩展 | 以 [`zotero-pins/`](../../zotero-pins) 里固定的 Zotero Connector 为底，盖上我们自己的文件构建出来，保留网站识别、抓取脚本、浏览器权限、附件获取和现有构建方式。保存浮窗沿用 React 和 CSS，批量选择沿用原生 DOM。抓取脚本只在浏览器里执行。 |
 | 新增的 `crates/connector/`（包名 `lanti-connector`） | 用 Rust 接收本机 HTTP 请求，校验来源和输入，管理保存会话，把结果传回扩展。命令行和桌面端共用，不依赖界面。仓库里没有异步运行时，HTTP 服务用同步的小实现。 |
 | [文献库](../../crates/library/src/ingest/mod.rs) | 把抓到的书目字段转成条目，查重、起引用键、写文件、补附件。 |
 | [命令行](../../apps/cli/src/cmd/library/mod.rs)和[桌面端](../../apps/desktop/src/library/mod.rs) | 启停同一个服务，提供允许写入的项目和集合。桌面端在入库后刷新列表。 |
@@ -21,37 +21,44 @@
 兰亭只实现实际用到的 [Connector API v3](https://github.com/zotero/zotero-connectors/blob/5.0.219/src/common/connector.js) 请求，不依赖 Zotero 桌面端或账号。
 先做论文详情页、独立的 PDF 页面和检索列表，暂不接入普通网页快照、EPUB 和写作插件。
 
-下文按 5.0.219 写，`zotero-pin/` 固定的就是它。服务端要留意两处：`X-Metadata` 里的标题是 RFC 2047 编码，要解码；附件网址已经规范成 ASCII，照原样用。这一版起，Firefox 和 Safari 取附件时会带上 Cloudflare 的通行 Cookie，能多取到一些 PDF。
+下文按 5.0.219 写，`zotero-pins/` 固定的就是它。服务端要留意两处：`X-Metadata` 里的标题是 RFC 2047 编码，要解码；附件网址已经规范成 ASCII，照原样用。这一版起，Firefox 和 Safari 取附件时会带上 Cloudflare 的通行 Cookie，能多取到一些 PDF。
 
 ## 对标的上游
 
-不 fork（所有者 2026-12-22）。`zotero-pin/` 用子模块记下我们对着 Zotero 的哪个提交做，里面的文件一个都不改。
+不 fork（所有者 2026-12-22）。`zotero-pins/` 用子模块记下我们对着 Zotero 的哪个提交做，里面的文件一个都不改。
 
 | 子模块 | 固定在 | 用来做什么 |
 |---|---|---|
-| `zotero-pin/zotero-connectors` | 5.0.219 | 扩展本身，也是协议和行为的对照 |
-| `zotero-pin/translators` | 2026-12-21 的 `3c096d46` | 755 个网站的抓取脚本，约 13 MB。扩展的仓库没有带 |
+| `zotero-pins/zotero-connectors` | 5.0.219 | 扩展本身，也是协议和行为的对照 |
+| `zotero-pins/zotero` | 10.0.10 | 桌面端。写服务端时对照它怎样应答扩展（`xpcom/server/server_connector.js`、`saveSession.js`），文献库的 PDF 识别也是照它写的（`xpcom/recognizeDocument.js`） |
+| `zotero-pins/translators` | 2026-12-21 的 `3c096d46` | 755 个网站的抓取脚本，约 13 MB。扩展的仓库没有带 |
 
 扩展自己还有五个子模块，由它的提交固定，我们不另外记，免得两边对不上：
 
 - `translate`、`utilities`、`zotero-schema`：运行脚本、工具函数、字段定义。
-- `zotero`：桌面端，约 250 MB。构建时只取图标、各语言文字和一个 SingleFile 设置文件；写服务端时可以对照它怎样应答扩展。
+- `zotero`：构建时只取图标、各语言文字和一个 SingleFile 设置文件。
+  - 它停在 2025-12-04，比桌面端 10.0.10 少 927 个提交，应答扩展的代码也不一样了。所以只用来构建扩展，对照桌面端的行为要看上面单独固定的那份。
+  - 字段定义也是：扩展里那份是第 13 版，桌面端 10.0.10 用的是第 44 版。服务端以桌面端的为准。
 - `zotero-google-docs-integration`：Google 文档写作插件。我们用不到，但上游的构建脚本要复制它。
 
 平时克隆本仓库不会取这些（设了 `update = none`），构建应用也用不到。要用时：
 
 ```bash
-git submodule update --init --checkout zotero-pin/zotero-connectors zotero-pin/translators
+git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 ```
 
 ```bash
-git -C zotero-pin/zotero-connectors submodule update --init --depth 1 src/translate src/utilities src/zotero-schema
+git -C zotero-pins/zotero-connectors submodule update --init --depth 1 src/translate src/utilities src/zotero-schema
+```
+
+```bash
+git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/global
 ```
 
 跟进上游：
 
 - 在子模块里检出新的版本，看完两个版本之间的差别，再提交新的位置。提交说明里写从哪个版本到哪个版本、和我们有关的改动。
-- 扩展只跟发布的版本，不跟 `main`。
+- 扩展和桌面端都只跟发布的版本，不跟 `main`。两个各跟各的，不要求同一天发布。
 - 抓取脚本坏了，修好提给上游，再把固定的位置往前挪，不在这里改。
 - 随包分发抓取脚本之前要核对许可：多数写明 AGPL 或 GPL，有 68 个文件里没有任何许可或版权说明。
 
@@ -130,7 +137,7 @@ git -C zotero-pin/zotero-connectors submodule update --init --depth 1 src/transl
 
 ## 4. 自己的扩展
 
-到这一步才有扩展的代码。`zotero-pin/` 不改，所以构建时先把上游的文件拷到构建目录，再盖上我们的。
+到这一步才有扩展的代码。`zotero-pins/` 不改，所以构建时先把上游的文件拷到构建目录，再盖上我们的。
 
 - 整个换掉的（设置、取脚本的 `repo.js`、图标、名字）放完整的文件；只动几行的放补丁。
 - 补丁打不上就停下报错。跟进上游时，冲突就只会出现在这几处。

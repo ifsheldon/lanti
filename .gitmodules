@@ -1,10 +1,15 @@
-[submodule "zotero-pin/zotero-connectors"]
-	path = zotero-pin/zotero-connectors
+[submodule "zotero-pins/zotero-connectors"]
+	path = zotero-pins/zotero-connectors
 	url = https://github.com/zotero/zotero-connectors.git
 	shallow = true
 	update = none
-[submodule "zotero-pin/translators"]
-	path = zotero-pin/translators
+[submodule "zotero-pins/translators"]
+	path = zotero-pins/translators
 	url = https://github.com/zotero/translators.git
+	shallow = true
+	update = none
+[submodule "zotero-pins/zotero"]
+	path = zotero-pins/zotero
+	url = https://github.com/zotero/zotero.git
 	shallow = true
 	update = none
