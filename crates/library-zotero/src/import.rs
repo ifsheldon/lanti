@@ -53,6 +53,8 @@ pub struct Outcome {
     pub bytes: u64,
     pub notes: usize,
     pub annotations: usize,
+    /// The other collections it shows in, by links.
+    pub links: usize,
     pub problems: Vec<Problem>,
     /// Where its files were last read at.
     pub pages: Vec<ReadAt>,
@@ -252,11 +254,19 @@ fn make(job: &ItemJob, plan: &Plan, data: &Data, by: Option<&str>, out: &mut Out
     if !annotations.annotations.is_empty() {
         item::write_annotations(stage, &annotations)?;
     }
-    staged.place()
+    let dir = staged.place()?;
+    for c in &job.also {
+        // The item is in: a link that can't be made is a problem of its own.
+        match lanti_library::link::create(&c.join(&job.key), &dir) {
+            Ok(()) => out.links += 1,
+            Err(e) => out.problems.push(Problem::new("link_failed", format!("it isn't linked in {}: {}", c.display(), e.message))),
+        }
+    }
+    Ok(dir)
 }
 
 fn outcome(link: &str, title: &str, status: Status, key: &str) -> Outcome {
-    Outcome { link: link.to_string(), title: title.to_string(), status, key: key.to_string(), dir: None, old_key: None, files: 0, bytes: 0, notes: 0, annotations: 0, problems: Vec::new(), pages: Vec::new() }
+    Outcome { link: link.to_string(), title: title.to_string(), status, key: key.to_string(), dir: None, old_key: None, files: 0, bytes: 0, notes: 0, annotations: 0, links: 0, problems: Vec::new(), pages: Vec::new() }
 }
 
 /// What is left out, as a report has it: all a dry run needs beside the plan.
@@ -281,6 +291,7 @@ pub fn planned(job: &ItemJob, plan: &Plan) -> Outcome {
     o.old_key.clone_from(&job.old_key);
     o.problems.clone_from(&job.problems);
     o.notes = job.notes.len();
+    o.links = job.also.len();
     for f in &job.files {
         o.annotations += plan.marks.get(&f.attachment).map_or(0, Vec::len);
         let folder = f.from.as_deref().and_then(Path::parent);

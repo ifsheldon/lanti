@@ -19,7 +19,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 
 - Add a paper by dropping its PDF on the window, or by pasting a DOI, an arXiv id, an ISBN or a link. Its bibliographic data is looked up, and an arXiv paper's PDF is downloaded.
 - Import reference files: BibTeX, RIS, EndNote, CSL JSON, MARC and the other formats Zotero reads.
-- Sort papers into collections, which are ordinary subfolders, and tag them. Search by title, author, venue or tag; Chinese also matches by pinyin.
+- Sort papers into collections, which are ordinary subfolders, and tag them. A paper can be in several collections and is still one paper. Search by title, author, venue or tag; Chinese also matches by pinyin.
 - Copy a paper's citation key or BibTeX, or write the whole project's `.bib`.
 
 **Reading**

@@ -103,7 +103,7 @@ fn a_library_comes_in_whole_and_once() {
     z.file(5, Some(1), "application/pdf", "storage:gone.pdf", None);
     z.item(6, "note", &[], None);
     z.sql("INSERT INTO itemNotes VALUES (6, 1, '<div data-schema-version=\"9\"><h1>Idea</h1><p>It is <strong>new</strong></p></div>', 'Idea')");
-    // In two collections, the deeper one is its folder; one more item, and one in the trash.
+    // In two collections, the deeper one is its folder and the other has a link; one more item, and one in the trash.
     z.sql("INSERT INTO collections VALUES (1, 'ML', NULL, 1), (2, 'Vision: 1', 1, 1), (3, 'To read', NULL, 1); INSERT INTO collectionItems VALUES (1, 1), (2, 1), (3, 1)");
     z.sql("INSERT INTO tags VALUES (1, 'mine'), (2, 'publisher word'); INSERT INTO itemTags VALUES (1, 1, 0), (1, 2, 1)");
     z.mark(7, 2, 1, ["Hello World", "why <b>this</b>", "#2ea8e5"], r#"{"pageIndex":0,"rects":[[72,695,210,722]]}"#);
@@ -124,12 +124,13 @@ fn a_library_comes_in_whole_and_once() {
     assert_eq!(std::fs::read(item.join("assets/talk.mp4")).unwrap(), video);
     assert_eq!(std::fs::read(item.join("assets/讲座.mp3")).unwrap(), b"ID3 sound");
     assert_eq!(read("assets/notes.md"), "# Idea\n\nIt is **new**\n");
+    assert_eq!(std::fs::read_to_string(dir.join("refs/To read/mykey/link.toml")).unwrap(), "item = \"mykey\"\npath = \"../../ML/Vision - 1/mykey\"\n");
     let bib = read("ref.bib");
     for part in ["@article{mykey,", "author = {Lovelace, Ada}", "\\textit{nets}", "year = {2020}", "day = {15}", "doi = {10.1234/x}", "callnumber = {QA 1}", "keywords = {publisher word}"] {
         assert!(bib.contains(part), "{part} in {bib}");
     }
     let meta = read("metadata.toml");
-    assert!(meta.contains(r#"tags = ["To read", "mine"]"#) && meta.contains("added = 2021-02-03T04:05:01Z"), "{meta}");
+    assert!(meta.contains(r#"tags = ["mine"]"#) && meta.contains("added = 2021-02-03T04:05:01Z"), "{meta}");
     let marks = read("annotation.jsonc");
     assert!(marks.contains(r#""kind": "highlight", "color": "blue", "quads": [[72.0, 695.0, 210.0, 695.0, 72.0, 722.0, 210.0, 722.0]], "quote": "Hello World""#), "{marks}");
     assert!(marks.contains(r#""comment": "why this""#) && marks.contains(r#""page": 2, "kind": "ink""#), "{marks}");

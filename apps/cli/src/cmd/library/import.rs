@@ -91,6 +91,9 @@ pub struct ImportResultDoc {
     files: usize,
     notes: usize,
     annotations: usize,
+    /// The other collections it shows in, by links (`lib link`).
+    #[serde(skip_serializing_if = "is_zero")]
+    links: usize,
     /// What it came in without.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     problems: Vec<ImportProblemDoc>,
@@ -192,6 +195,11 @@ fn carry_out(plan: &zotero::Plan, data: &zotero::Data, by: Option<&str>, root: &
     report
 }
 
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
 /// What the plan would make, as a report.
 fn dry(plan: &zotero::Plan) -> zotero::Report {
     let mut items = zotero::import::left(plan);
@@ -237,6 +245,7 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
             files: i.files,
             notes: i.notes,
             annotations: i.annotations,
+            links: i.links,
             problems: i.problems.iter().map(|x| ImportProblemDoc { code: x.code.to_string(), message: x.message.clone() }).collect(),
             error,
         });

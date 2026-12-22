@@ -93,6 +93,8 @@ pub struct ItemJob {
     /// The collection's folder, and the item's in it.
     pub parent: PathBuf,
     pub collection: Vec<String>,
+    /// The folders of the other collections it is in: it gets a link in each.
+    pub also: Vec<PathBuf>,
     pub key: String,
     /// The key it has in Zotero, when that one couldn't be kept.
     pub old_key: Option<String>,
@@ -285,14 +287,15 @@ fn is_prefix(a: &[String], b: &[String]) -> bool {
     a.len() <= b.len() && a.iter().zip(b).all(|(x, y)| x == y)
 }
 
-/// The collection an item goes into, and the tags that say the others: the deepest (it says the
-/// most), the first by name among those; one it is inside of anyway needs no tag.
-fn choose(within: &[i64], library: i64, folders: &Folders) -> (Vec<String>, Vec<String>) {
+/// The collection an item goes into, and the others, where it gets links: the deepest (it says
+/// the most), the first by name among those; it shows in one above any of them anyway.
+fn choose(within: &[i64], library: i64, folders: &Folders) -> (Vec<String>, Vec<Vec<String>>) {
     let mut paths: Vec<&Vec<String>> = within.iter().filter_map(|c| folders.of.get(c)).collect();
     paths.sort_by_key(|p| (Reverse(p.len()), p.join("/").to_lowercase()));
+    paths.dedup();
     let Some((home, others)) = paths.split_first() else { return (folders.tops.get(&library).cloned().unwrap_or_default(), Vec::new()) };
-    let tags = others.iter().filter(|o| !is_prefix(o, home)).map(|o| o.join("/")).collect();
-    ((*home).clone(), tags)
+    let links = others.iter().filter(|o| !paths.iter().any(|p| p != *o && is_prefix(o, p))).map(|o| (*o).clone()).collect();
+    ((*home).clone(), links)
 }
 
 /// The libraries `wanted` names.
@@ -340,9 +343,9 @@ impl Planner<'_> {
 
     /// The key for `entry`: Zotero's when it can be a folder's name and is free, else a new one.
     /// The old one when it couldn't be kept, which the entry keeps as another of its names.
-    fn key(&mut self, entry: &mut Entry, item: &Item, old: Option<String>, file_name: Option<&str>, parent: &Path) -> (String, Option<String>) {
-        let names = self.folders.taken.get(parent);
-        let taken = |k: &str| self.index.is_taken(k) || self.keys.contains(&k.to_ascii_lowercase()) || names.is_some_and(|t| t.has(k)) || parent.join(k).exists();
+    fn key(&mut self, entry: &mut Entry, item: &Item, old: Option<String>, file_name: Option<&str>, parents: &[&PathBuf]) -> (String, Option<String>) {
+        // Free in every folder it gets one in: its own and its links'.
+        let taken = |k: &str| self.index.is_taken(k) || self.keys.contains(&k.to_ascii_lowercase()) || parents.iter().any(|p| self.folders.taken.get(*p).is_some_and(|t| t.has(k)) || p.join(k).exists());
         let k = match &old {
             Some(k) if key::is_valid(k) && !key::is_reserved(k) && !taken(k) => k.clone(),
             _ => key::generate(Some(&entry::for_key(entry, item)), file_name, taken),
@@ -575,11 +578,12 @@ pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::
                 continue;
             }
         }
-        let (home, mut more) = choose(&item.collections, l.id, &p.folders);
-        more.extend(tags.into_iter().filter(|(_, auto)| !auto).map(|(t, _)| t));
+        let (home, others) = choose(&item.collections, l.id, &p.folders);
+        let tags: Vec<String> = tags.into_iter().filter(|(_, auto)| !auto).map(|(t, _)| t).collect();
         let parent = p.folders.dir(&home);
+        let also: Vec<PathBuf> = others.iter().map(|o| p.folders.dir(o)).collect();
         let file_name = file.and_then(|f| data.attachments.get(f)).map(|a| last_part(a.path.trim_start_matches("storage:")).to_string());
-        let (k, old_key) = p.key(&mut e, item, old, file_name.as_deref(), &parent);
+        let (k, old_key) = p.key(&mut e, item, old, file_name.as_deref(), &also.iter().chain([&parent]).collect::<Vec<_>>());
         out.keys.insert(path, k.clone());
         let mut problems = Vec::new();
         if let Some(o) = &old_key {
@@ -604,10 +608,11 @@ pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::
             title,
             parent,
             collection: home,
+            also,
             key: k,
             old_key,
             entry: e,
-            tags: more,
+            tags,
             added: item.object.added.clone(),
             incomplete: file.is_some(),
             files,
