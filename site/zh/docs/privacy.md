@@ -27,7 +27,7 @@ arXiv 的 PDF 第一页印着编号，直接用编号查，内容不会发出去
 
 ## 命令行 {#cli}
 
-你或智能体运行 `lanti` 命令时，不受这些开关影响。会联网的主要是 `lib add`、`lib complete` 和 `lib fetch`。
+你或智能体运行 `lanti` 命令时，不受这些开关影响。会联网的主要是 `lib add`、`lib complete`、`lib fetch` 和 `update`。
 
 ## 浏览器扩展 {#extension}
 

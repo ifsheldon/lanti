@@ -91,6 +91,13 @@
 <p><b>Markdown（Pandoc、Quarto）</b></p>
 <pre><code>Transformer 只用注意力机制 [@vaswani2017attention]。</code></pre>
 <p>引文的样式由这些工具决定。兰亭没有 Word、LibreOffice 和 Google Docs 的插件，也不生成排好格式的参考文献。</p>
+<h2 id="synctex"><a href="#synctex">在 TeX 和 PDF 之间跳转</a></h2>
+<p>写 LaTeX 时，可以用兰亭看正在写的文章，和编辑器互相跳转。编译时要加 <code>-synctex=1</code>，用 <code>latexmk</code> 也一样。</p>
+<ul>
+<li><b>从 PDF 跳到源码：</b>按住 ⇧⌘（Ctrl+Shift）点一下，或者右键选“跳转到 TeX 源码”。先在“设置 › 阅读器”里选好编辑器：VS Code、Cursor、Zed、Sublime Text、Emacs、VimTeX，或者别的程序。</li>
+<li><b>从源码跳到 PDF：</b>让编辑器运行这条命令，文件和行号换成它自己的写法：</li>
+</ul>
+<pre><code>lanti synctex forward --open --source main.tex --line 42 main.pdf</code></pre>
 <h2 id="keys"><a href="#keys">引用键</a></h2>
 <p>添加论文时自动起：第一作者的姓、年份、标题里第一个有实际意义的词。中文用拼音，比如张三 2020 年的《深度学习综述》是 <code>zhang2020shendu</code>。重名时后面加 <code>a</code>、<code>b</code>。</p>
 <p>起好以后不会自己变，因为你可能已经写进文章里了。</p>
@@ -106,6 +113,7 @@
 <li><a href="#copy">拷贝</a></li>
 <li><a href="#export">导出整个项目</a></li>
 <li><a href="#write">在文章里用</a></li>
+<li><a href="#synctex">在 TeX 和 PDF 之间跳转</a></li>
 <li><a href="#keys">引用键</a></li>
 <li><a href="#edit">修改书目信息</a></li>
 </ul>

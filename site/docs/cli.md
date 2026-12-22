@@ -66,6 +66,10 @@ Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s
 
 There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See `lanti --help`. They never change a PDF in your library: use `-o` to write another file.
 
+## Update {#update}
+
+The command that came with the app is updated with the app. If you installed the command alone, `lanti update` replaces it with the newest release, and `lanti update --check` only tells you whether there is one.
+
 ## In scripts {#scripts}
 
 - `--json` gives you JSON. Errors then come as JSON on standard error, with a code and a hint.

@@ -393,6 +393,17 @@ Transformer 只用注意力机制 [@vaswani2017attention]。
 
 引文的样式由这些工具决定。兰亭没有 Word、LibreOffice 和 Google Docs 的插件，也不生成排好格式的参考文献。
 
+### 在 TeX 和 PDF 之间跳转
+
+写 LaTeX 时，可以用兰亭看正在写的文章，和编辑器互相跳转。编译时要加 `-synctex=1`，用 `latexmk` 也一样。
+
+- **从 PDF 跳到源码：** 按住 ⇧⌘（Ctrl+Shift）点一下，或者右键选“跳转到 TeX 源码”。先在“设置 › 阅读器”里选好编辑器：VS Code、Cursor、Zed、Sublime Text、Emacs、VimTeX，或者别的程序。
+- **从源码跳到 PDF：** 让编辑器运行这条命令，文件和行号换成它自己的写法：
+
+```sh
+lanti synctex forward --open --source main.tex --line 42 main.pdf
+```
+
 ### 引用键
 
 添加论文时自动起：第一作者的姓、年份、标题里第一个有实际意义的词。中文用拼音，比如张三 2020 年的《深度学习综述》是 `zhang2020shendu`。重名时后面加 `a`、`b`。
@@ -687,6 +698,10 @@ lanti lib bib -o references.bib
 
 另外还有几十个处理普通 PDF 的命令：合并、拆分、旋转、压缩、加密、签名、填表单、比较两个版本等，见 `lanti --help`。它们不会改文献库里的 PDF，要用 `-o` 写到别的文件。
 
+### 更新
+
+随应用一起装的命令，跟着应用更新。单独装的，用 `lanti update` 换成最新版；`lanti update --check` 只看有没有新版本。
+
 ### 写脚本
 
 - 加上 `--json`，输出就是 JSON。出错时，标准错误里也是 JSON，带有错误代号和提示。
@@ -791,7 +806,7 @@ arXiv 的 PDF 第一页印着编号，直接用编号查，内容不会发出去
 
 ### 命令行
 
-你或智能体运行 `lanti` 命令时，不受这些开关影响。会联网的主要是 `lib add`、`lib complete` 和 `lib fetch`。
+你或智能体运行 `lanti` 命令时，不受这些开关影响。会联网的主要是 `lib add`、`lib complete`、`lib fetch` 和 `update`。
 
 ### 浏览器扩展
 

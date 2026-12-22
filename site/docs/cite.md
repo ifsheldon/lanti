@@ -43,6 +43,17 @@ The Transformer relies on attention alone [@vaswani2017attention].
 
 These tools decide how citations look. Lanti has no plugins for Word, LibreOffice or Google Docs, and doesn’t format bibliographies itself.
 
+## Jump between TeX and the PDF {#synctex}
+
+If you write LaTeX, Lanti can show the article you’re writing and keep it in step with your editor. Build it with `-synctex=1`; `latexmk -synctex=1` works too.
+
+- **From the PDF to the source:** hold ⇧⌘ (Ctrl+Shift) and click, or right-click and choose “Jump to TeX source”. Choose your editor first, under “Settings › Reader”: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX or another program.
+- **From the source to the PDF:** have your editor run this command, with its own words for the file and line:
+
+```sh
+lanti synctex forward --open --source main.tex --line 42 main.pdf
+```
+
 ## Citation keys {#keys}
 
 A key is made when you add a paper: the first author’s surname, the year, and the first meaningful word of the title. Chinese names and titles use pinyin. If the key is taken, `a` or `b` is added.

@@ -36,6 +36,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 - The reading shelf keeps the papers you are reading, the page you stopped at and what to read next.
 - Drag a tab out to give it a window of its own. A paper open in two windows shows the same marks in both.
 - Exchange annotations with other PDF programs as XFDF, or export a copy of the paper with them on its pages.
+- Writing in LaTeX, jump from a line in your editor to its place in the PDF and back, with SyncTeX.
 - Any other PDF opens in a full reader and editor: tabs, search, text recognition for scans, page editing, forms and signatures.
 
 **With your agents**
@@ -119,7 +120,7 @@ In the app, recognising, looking up, downloading PDFs and checking for updates e
 - **Looking up a paper.** Its DOI, arXiv id or ISBN is sent to doi.org, arXiv or library catalogues, and its PDF is downloaded from the address it was found at.
 - **Text recognition.** Nothing: it runs on your computer. macOS has its own recogniser; on Windows and Linux, the app downloads the models (31 MB) from Darkline's servers the first time a scan needs them.
 - **Saving from the browser.** The extension gives what it reads to Lanti on the same computer. Like Lanti, it can ask doi.org, arXiv and catalogues about a paper. A PDF opened by itself is recognised as above.
-- **Checking for updates.** Once a day, a released app asks GitHub for the newest version, and downloads it when there is one. GitHub sees what any download shows it, and which version you have. A build from source doesn't check, and `READER_DISABLE_UPDATES=1` turns off every check.
+- **Checking for updates.** Once a day, a released app asks GitHub for the newest version, and downloads it when there is one. GitHub sees what any download shows it, and which version you have. A build from source doesn't check, and `READER_DISABLE_UPDATES=1` turns off every check. The `lanti` command asks only when you run `lanti update`.
 
 There is no account and no telemetry.
 

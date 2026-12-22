@@ -393,6 +393,17 @@ The Transformer relies on attention alone [@vaswani2017attention].
 
 These tools decide how citations look. Lanti has no plugins for Word, LibreOffice or Google Docs, and doesn’t format bibliographies itself.
 
+### Jump between TeX and the PDF
+
+If you write LaTeX, Lanti can show the article you’re writing and keep it in step with your editor. Build it with `-synctex=1`; `latexmk -synctex=1` works too.
+
+- **From the PDF to the source:** hold ⇧⌘ (Ctrl+Shift) and click, or right-click and choose “Jump to TeX source”. Choose your editor first, under “Settings › Reader”: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX or another program.
+- **From the source to the PDF:** have your editor run this command, with its own words for the file and line:
+
+```sh
+lanti synctex forward --open --source main.tex --line 42 main.pdf
+```
+
 ### Citation keys
 
 A key is made when you add a paper: the first author’s surname, the year, and the first meaningful word of the title. Chinese names and titles use pinyin. If the key is taken, `a` or `b` is added.
@@ -687,6 +698,10 @@ Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s
 
 There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See `lanti --help`. They never change a PDF in your library: use `-o` to write another file.
 
+### Update
+
+The command that came with the app is updated with the app. If you installed the command alone, `lanti update` replaces it with the newest release, and `lanti update --check` only tells you whether there is one.
+
 ### In scripts
 
 - `--json` gives you JSON. Errors then come as JSON on standard error, with a code and a hint.
@@ -791,7 +806,7 @@ A version you built yourself doesn’t look for updates and doesn’t have the l
 
 ### The command line
 
-These switches don’t apply to `lanti` commands that you or an agent run. The ones that go online are mainly `lib add`, `lib complete` and `lib fetch`.
+These switches don’t apply to `lanti` commands that you or an agent run. The ones that go online are mainly `lib add`, `lib complete`, `lib fetch` and `update`.
 
 ### The browser extension
 

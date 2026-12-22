@@ -91,6 +91,13 @@
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>The Transformer relies on attention alone [@vaswani2017attention].</code></pre>
 <p>These tools decide how citations look. Lanti has no plugins for Word, LibreOffice or Google Docs, and doesn’t format bibliographies itself.</p>
+<h2 id="synctex"><a href="#synctex">Jump between TeX and the PDF</a></h2>
+<p>If you write LaTeX, Lanti can show the article you’re writing and keep it in step with your editor. Build it with <code>-synctex=1</code>; <code>latexmk -synctex=1</code> works too.</p>
+<ul>
+<li><b>From the PDF to the source:</b> hold ⇧⌘ (Ctrl+Shift) and click, or right-click and choose “Jump to TeX source”. Choose your editor first, under “Settings › Reader”: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX or another program.</li>
+<li><b>From the source to the PDF:</b> have your editor run this command, with its own words for the file and line:</li>
+</ul>
+<pre><code>lanti synctex forward --open --source main.tex --line 42 main.pdf</code></pre>
 <h2 id="keys"><a href="#keys">Citation keys</a></h2>
 <p>A key is made when you add a paper: the first author’s surname, the year, and the first meaningful word of the title. Chinese names and titles use pinyin. If the key is taken, <code>a</code> or <code>b</code> is added.</p>
 <p>After that it never changes by itself, because you may have used it in your writing.</p>
@@ -106,6 +113,7 @@
 <li><a href="#copy">Copy</a></li>
 <li><a href="#export">Export the whole project</a></li>
 <li><a href="#write">In your writing</a></li>
+<li><a href="#synctex">Jump between TeX and the PDF</a></li>
 <li><a href="#keys">Citation keys</a></li>
 <li><a href="#edit">Change the details</a></li>
 </ul>

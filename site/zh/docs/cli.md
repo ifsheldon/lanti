@@ -66,6 +66,10 @@ lanti lib bib -o references.bib
 
 另外还有几十个处理普通 PDF 的命令：合并、拆分、旋转、压缩、加密、签名、填表单、比较两个版本等，见 `lanti --help`。它们不会改文献库里的 PDF，要用 `-o` 写到别的文件。
 
+## 更新 {#update}
+
+随应用一起装的命令，跟着应用更新。单独装的，用 `lanti update` 换成最新版；`lanti update --check` 只看有没有新版本。
+
 ## 写脚本 {#scripts}
 
 - 加上 `--json`，输出就是 JSON。出错时，标准错误里也是 JSON，带有错误代号和提示。

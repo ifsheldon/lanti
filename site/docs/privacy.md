@@ -27,7 +27,7 @@ A version you built yourself doesn’t look for updates and doesn’t have the l
 
 ## The command line {#cli}
 
-These switches don’t apply to `lanti` commands that you or an agent run. The ones that go online are mainly `lib add`, `lib complete` and `lib fetch`.
+These switches don’t apply to `lanti` commands that you or an agent run. The ones that go online are mainly `lib add`, `lib complete`, `lib fetch` and `update`.
 
 ## The browser extension {#extension}
 
