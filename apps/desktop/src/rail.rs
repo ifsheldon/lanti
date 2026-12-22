@@ -44,7 +44,7 @@ impl State {
     }
 }
 
-fn rtl() -> bool { crate::i18n::direction() == Direction::Rtl }
+pub(crate) fn rtl() -> bool { crate::i18n::direction() == Direction::Rtl }
 
 pub fn orientation_label(s: &App) -> &'static str {
     if s.tab_layout.vertical { t::switch_horizontal_tabs() } else { t::switch_vertical_tabs() }
@@ -252,12 +252,15 @@ pub fn decorate(s: &App, e: El, id: u64, vertical: bool, k: &Kit) -> El {
         if d.phase == Phase::Move {
             s.rail.over = over;
             crate::split::tear_move(s, [x,y], over.is_none());
+            crate::windows::drag::moved(s, id, [x,y], d.screen_point(), over.is_none(), tx);
         } else {
             s.rail.over = None;
             if d.cancelled() {
-                s.split_drop = None;
+                crate::windows::drag::over(s);
                 return;
             }
+            // Told of every drop: over a tab or a group it isn't outside.
+            if crate::windows::drag::dropped(s, id, d.screen_point(), tx) { return; }
             if over.is_some() { s.split_drop = None; }
             match over {
                 Some(Target::Group(g)) => groups::set_group(s, id, Some(g)),

@@ -868,6 +868,9 @@ fn edge(s: &App, at: [f32; 2]) -> Option<usize> {
 
 /// The half a dragged tab would open in, tinted.
 pub fn drop_tint(s: &App, k: &Kit) -> Option<El> {
+    if let Some(e) = crate::windows::drag::tint(s, k) {
+        return Some(e);
+    }
     let side = s.split_drop?;
     let [w, h] = s.canvas;
     let x = if side == 0 { 0.0 } else { w * 0.5 };

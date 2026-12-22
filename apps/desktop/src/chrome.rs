@@ -431,8 +431,18 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
         .drag_state(&s.tab_drag, |s: &mut App| &mut s.tab_drag)
         // A tab pulled down over the pages' left or right third opens in a split there.
         .tear_out(Some(rune_kit::shell::TearOutSpec::default()))
-        .on_tear_move(|s: &mut App, m: rune_kit::shell::TabTearMove, _tx: &mut Tx| crate::split::tear_move(s, m.window_point, m.torn))
-        .on_tear_out(|s: &mut App, t: rune_kit::shell::TabTearOut, _tx: &mut Tx| crate::split::tear_out(s, &t.id, t.window_point))
+        // Let go of outside the window, it opens in another (windows/drag.rs).
+        .on_tear_move(|s: &mut App, m: rune_kit::shell::TabTearMove, tx: &mut Tx| {
+            crate::split::tear_move(s, m.window_point, m.torn);
+            if let Ok(id) = m.id.parse() {
+                crate::windows::drag::moved(s, id, m.window_point, m.screen_point, m.torn, tx);
+            }
+        })
+        .on_tear_out(|s: &mut App, t: rune_kit::shell::TabTearOut, tx: &mut Tx| {
+            if !t.id.parse().is_ok_and(|id| crate::windows::drag::dropped(s, id, t.screen_point, tx)) {
+                crate::split::tear_out(s, &t.id, t.window_point);
+            }
+        })
         .on_select(|s: &mut App, id, _| {
             if crate::library::select_tab(s, id) {
             } else if let Some(i) = s.tabs.iter().position(|t| t.id.to_string() == id) {

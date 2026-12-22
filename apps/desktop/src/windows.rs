@@ -3,6 +3,7 @@
 //! many windows there are (docs/plans/windows.md). It never knows an `App`: a window asks, and
 //! hears what came of it when it next looks.
 
+pub mod drag;
 pub mod open;
 
 use crate::app::App;

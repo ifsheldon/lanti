@@ -298,6 +298,10 @@ pub struct App {
     /// A tab dragged off the strip over the canvas's left (0) or right (1) third, and the tab
     /// active before the last one (a press on a tab selects it, so a dragged tab is active).
     pub split_drop: Option<usize>,
+    /// The dragged tab is outside the window, and another window's over this one (windows/drag.rs).
+    pub drag_out: Option<crate::windows::drag::Out>,
+    pub dragged: Option<u64>,
+    pub incoming: Option<crate::windows::drag::Incoming>,
     pub prev_tab: Option<u64>,
     /// Whether the last split of two documents was left synced: the next one starts so.
     pub sync_two: bool,
@@ -591,6 +595,9 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         canvas: [0.0, 0.0],
         canvas_at: [0.0, 0.0],
         split_drop: None,
+        drag_out: None,
+        dragged: None,
+        incoming: None,
         prev_tab: None,
         sync_two: false,
         following: false,
@@ -1715,6 +1722,7 @@ impl App {
     /// The window moved, resized, or was maximized (`rune::App::on_placement`): kept for the
     /// session. Full screen (presenting) and minimized aren't: the place from before them is.
     pub fn placed(s: &mut App, p: rune::WindowPlacement, _tx: &mut Tx) -> bool {
+        s.shared.exchange.placed(s.id, p);
         if p.full_screen || p.minimized {
             return false;
         }

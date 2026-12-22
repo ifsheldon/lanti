@@ -9,7 +9,7 @@ use crate::app::{App, Opened};
 use crate::session::{SavedWindow, Session};
 use crate::tab::Tab;
 use rune::{Tx, WindowPlacement};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -33,6 +33,21 @@ pub struct Exchange {
     gone: RefCell<Vec<Id>>,
     /// The session's other windows, until the first one shows its page.
     rest: RefCell<Vec<Session>>,
+    /// Where each window is on the desktop.
+    places: RefCell<BTreeMap<Id, WindowPlacement>>,
+    /// The window a dragged tab is over (drag.rs).
+    pub over: Cell<Option<super::drag::Over>>,
+}
+
+impl Exchange {
+    pub fn placed(&self, id: Id, p: WindowPlacement) {
+        self.places.borrow_mut().insert(id, p);
+    }
+
+    /// Where window `id` is, while it shows.
+    pub fn place(&self, id: Id) -> Option<WindowPlacement> {
+        self.places.borrow().get(&id).filter(|p| !p.minimized).copied()
+    }
 }
 
 /// A tab between two windows, with what its window kept for it.
@@ -71,7 +86,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         open_rest(s, tx);
     }
     title(s, tx);
-    changed
+    changed | super::drag::poll(s, tx)
 }
 
 /// The window's title: with several, what each shows, so the system's lists of windows tell them
@@ -156,7 +171,8 @@ pub fn to_new_window(s: &mut App, id: u64, place: Option<WindowPlacement>) {
     s.mark_dirty();
 }
 
-/// Tab `id` to window `to`, after its tabs. A window that showed it and has no other tab closes: nothing is left in it that isn't in that one.
+/// Tab `id` to window `to`: after its tabs, or where it was dragged among them. A window that
+/// showed it and has no other tab closes: nothing is left in it that isn't in that one.
 pub fn to_window(s: &mut App, id: u64, to: Id, tx: &mut Tx) {
     if to == s.id || !s.shared.windows.is_open(to) {
         return;
@@ -234,7 +250,9 @@ fn take_in(s: &mut App, m: Moving) {
     crate::settings::close(s);
     crate::library::leave(s);
     let id = m.tab.id;
-    let at = s.tabs.len();
+    let at = super::drag::slot(s).unwrap_or(s.tabs.len());
+    s.incoming = None;
+    s.shared.exchange.over.set(None);
     s.shared.exchange.moved.borrow_mut().insert(id, s.id);
     crate::documents::moved(s, id);
     s.prev_tab = s.tab().map(|t| t.id);
@@ -289,6 +307,7 @@ pub fn stray(s: &App, o: Opened) -> Option<Opened> {
 pub fn forget(s: &App) {
     let x = &s.shared.exchange;
     x.names.borrow_mut().remove(&s.id);
+    x.places.borrow_mut().remove(&s.id);
     x.parts.borrow_mut().retain(|(w, _)| *w != s.id);
     x.gone.borrow_mut().push(s.id);
     x.moved.borrow_mut().retain(|_, w| *w != s.id);
