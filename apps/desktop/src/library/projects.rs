@@ -1,7 +1,8 @@
 //! The projects the app knows (the registry, spec 2 and 8): reading it, switching between them,
 //! the switcher's menu, and choosing a folder to add as a project.
 
-use super::{Failed, Load, State, export, ingest, save_prefs, show, trash, watch};
+use super::back::Known;
+use super::{Failed, Load, export, ingest, save_prefs, show, trash};
 use crate::app::App;
 use lanti_library::registry::{KnownProject, Registry};
 use rune::Tx;
@@ -11,28 +12,26 @@ pub(super) fn registry_path() -> Option<PathBuf> {
     lanti_library::dirs::app_config_dir(crate::brand::BUNDLE_ID).map(|d| d.join("projects.toml"))
 }
 
-impl State {
-    /// The registry again: the projects, global first.
-    pub(super) fn read_registry(&mut self) {
-        let reg = registry_path().map(|p| Registry::load(&p));
-        let (mut projects, global) = match reg {
-            Some(Ok(r)) => (r.projects(), r.global()),
-            Some(Err(e)) => {
-                tracing::warn!("the project registry doesn't read: {e}");
-                (Vec::new(), None)
-            }
-            None => (Vec::new(), None),
-        };
-        if let Some(g) = &global {
-            if let Some(i) = projects.iter().position(|p| &p.path == g) {
-                let p = projects.remove(i);
-                projects.insert(0, p);
-            } else {
-                projects.insert(0, KnownProject { path: g.clone(), name: None });
-            }
+/// The registry as it is on disk: the projects, global first.
+pub(super) fn read_registry() -> Known {
+    let reg = registry_path().map(|p| Registry::load(&p));
+    let (mut projects, global) = match reg {
+        Some(Ok(r)) => (r.projects(), r.global()),
+        Some(Err(e)) => {
+            tracing::warn!("the project registry doesn't read: {e}");
+            (Vec::new(), None)
         }
-        (self.projects, self.global) = (projects, global);
+        None => (Vec::new(), None),
+    };
+    if let Some(g) = &global {
+        if let Some(i) = projects.iter().position(|p| &p.path == g) {
+            let p = projects.remove(i);
+            projects.insert(0, p);
+        } else {
+            projects.insert(0, KnownProject { path: g.clone(), name: None });
+        }
     }
+    Known { projects, global }
 }
 
 /// The project at `path` becomes the current one.
@@ -46,7 +45,6 @@ pub fn switch(s: &mut App, path: PathBuf) {
     ingest::switched(s);
     // A notice about the project left (a duplicate's Add anyway) goes with it.
     s.library.notice = None;
-    watch::stop(s);
     s.library.open(path);
     save_prefs(s);
 }
@@ -98,7 +96,8 @@ pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
             s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(Refused::new(&e, &dir).map_or_else(|| super::why::why_at(&e), |r| r.words)), shown: false });
             return;
         }
-        s.library.read_registry();
+        s.library.back.read_registry();
+        s.library.take_projects();
         let dir = std::path::absolute(&dir).unwrap_or(dir);
         switch(s, dir);
     });

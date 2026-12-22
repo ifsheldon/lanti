@@ -154,7 +154,7 @@ pub fn cell_text<'a>(st: &State, d: &'a Data, ix: usize, c: Column) -> Cow<'a, s
         Column::Added => Cow::Borrowed(&r.added),
         c => {
             let item = &d.lib.items[ix];
-            let read = if c == Column::LastRead { st.remember.last_read(item) } else { None };
+            let read = if c == Column::LastRead { st.back.remember.borrow().last_read(item) } else { None };
             Cow::Owned(c.text(item, read))
         }
     }
@@ -189,7 +189,7 @@ fn fit(s: &mut App, columns: &[Column]) {
             (c, (widest.max(header) + 2.0 * CELL_PAD).ceil())
         })
         .collect();
-    if st.trace {
+    if st.back.trace {
         super::trace(format_args!("library fitted {} columns to {} rows in {:.1} ms", widths.len(), st.visible.len(), t0.elapsed().as_secs_f64() * 1000.0));
     }
     for (c, w) in widths {

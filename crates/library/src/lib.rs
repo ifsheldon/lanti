@@ -27,6 +27,7 @@ pub mod edit;
 mod error;
 pub mod fsio;
 pub mod ids;
+pub mod index;
 pub mod ingest;
 pub mod item;
 pub mod key;

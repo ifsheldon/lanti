@@ -7,12 +7,14 @@
 //! The open project's papers are at hand. The others are read from disk on a thread each time
 //! the shelf comes into view, and stand as they were last seen until that is done.
 
+use super::back::Back;
 use super::remember::{self, Status};
 use super::{KEEP_SHOWN, detail, view};
 use crate::app::App;
 use crate::background::Lane;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use crate::tokens::{self, Tokens};
+use crate::windows::Id;
 use lanti_library::listing;
 use lanti_library::shelf::{Paper as Known, Shelf, Stage};
 use reader_core::Document;
@@ -21,7 +23,7 @@ use rune::{Align, Color, Cursor, El, Icon, Pixels, PointerPress, SurfaceFit, Tex
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 use rune::time::Instant;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -54,15 +56,69 @@ pub struct State {
     /// It was showing the last time `poll` looked.
     was: bool,
     rows: Vec<Row>,
-    /// The projects other than the open one, as last read, by root.
-    elsewhere: HashMap<PathBuf, Project>,
-    reading: Option<Receiver<Vec<Project>>>,
-    /// When they were first asked for, until they're in: the rows wait that long for them, up to
+    /// `Shared::rev` as last looked.
+    seen: u64,
+    /// When the other projects were first asked for, until they're in: the rows wait that long for them, up to
     /// [`KEEP_SHOWN`], so the ones at hand aren't pushed down a moment after they show.
     asked: Option<Instant>,
     /// The projects whose row shows every card.
     whole: HashSet<PathBuf>,
+}
+
+/// What every window's shelf shows from.
+#[derive(Default)]
+pub struct Shared {
+    /// The projects no window has open, as last read, by root.
+    elsewhere: HashMap<PathBuf, Project>,
+    reading: Option<Receiver<Vec<Project>>>,
     covers: Covers,
+    /// The papers each window's rows have: the first pages kept.
+    wanted: BTreeMap<Id, HashSet<PathBuf>>,
+    /// Bumped when `elsewhere` was read.
+    rev: u64,
+}
+
+impl Shared {
+    /// Window `id` closed.
+    pub(super) fn closed(&mut self, id: Id) {
+        self.wanted.remove(&id);
+    }
+}
+
+impl Back {
+    /// First pages that came in, and the other projects once they've been read.
+    pub(super) fn pump_shelf(&self) {
+        let mut changed = false;
+        {
+            let mut st = self.shelf.borrow_mut();
+            let c = &mut st.covers;
+            while let Ok(mut cover) = c.rx.try_recv() {
+                cover.px.set(cover.size[0], cover.size[1], std::mem::take(&mut cover.rgba));
+                if let Some(at) = c.got.get_mut(&cover.path) {
+                    *at = Some(cover);
+                    changed = true;
+                }
+            }
+            match st.reading.as_ref().map(Receiver::try_recv) {
+                Some(Ok(read)) => {
+                    st.elsewhere = read.into_iter().map(|p| (p.root.clone(), p)).collect();
+                    st.reading = None;
+                    st.rev += 1;
+                    changed = true;
+                }
+                // Its thread is gone without an answer: what is at hand shows.
+                Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                    st.reading = None;
+                    st.rev += 1;
+                    changed = true;
+                }
+                Some(Err(std::sync::mpsc::TryRecvError::Empty)) | None => {}
+            }
+        }
+        if changed {
+            self.redraw();
+        }
+    }
 }
 
 /// A paper as the shelf shows and opens it, whichever project it's in.
@@ -216,33 +272,20 @@ pub fn show(s: &mut App) {
     s.library.shelf.stale = true;
 }
 
-/// Once a frame: first pages that came in, the other projects when the shelf comes into view and
-/// when they've been read, and the rows again when what they show changed.
+/// Once a frame (after `Back::pump`): the other projects asked for when the shelf comes into view,
+/// and the rows again when what they show changed.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = false;
-    let c = &mut s.library.shelf.covers;
-    while let Ok(mut cover) = c.rx.try_recv() {
-        cover.px.set(cover.size[0], cover.size[1], std::mem::take(&mut cover.rgba));
-        if let Some(at) = c.got.get_mut(&cover.path) {
-            *at = Some(cover);
-            changed = true;
-        }
-    }
     let on = shown(s);
     if on && !std::mem::replace(&mut s.library.shelf.was, on) {
         look(s);
         s.library.shelf.stale = true;
     }
-    s.library.shelf.was = on;
+    let rev = s.library.back.shelf.borrow().rev;
     let st = &mut s.library.shelf;
-    match st.reading.as_ref().map(Receiver::try_recv) {
-        Some(Ok(read)) => {
-            st.elsewhere = read.into_iter().map(|p| (p.root.clone(), p)).collect();
-            (st.reading, st.asked, st.stale) = (None, None, true);
-        }
-        // Its thread is gone without an answer: what is at hand shows.
-        Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => (st.reading, st.asked, st.stale) = (None, None, true),
-        Some(Err(std::sync::mpsc::TryRecvError::Empty)) | None => {}
+    st.was = on;
+    if std::mem::replace(&mut st.seen, rev) != rev {
+        (st.asked, st.stale) = (None, true);
     }
     if on && let Some(at) = st.asked {
         let left = KEEP_SHOWN.saturating_sub(at.elapsed());
@@ -265,14 +308,14 @@ fn open_root(s: &App) -> Option<&Path> {
     s.library.data.as_ref().filter(|_| !s.library.stale()).map(|d| d.lib.project.root.as_path())
 }
 
-/// Reads every project but the open one again, on a thread.
+/// Reads every project no window has open again, on a thread.
 fn look(s: &mut App) {
-    if s.library.shelf.reading.is_some() {
+    let back = std::rc::Rc::clone(&s.library.back);
+    let mut st = back.shelf.borrow_mut();
+    if st.reading.is_some() {
         return;
     }
-    let open = open_root(s);
-    let roots: Vec<PathBuf> = s.library.projects.iter().filter(|p| Some(p.path.as_path()) != open).map(|p| p.path.clone()).collect();
-    let st = &mut s.library.shelf;
+    let roots: Vec<PathBuf> = s.library.projects.iter().filter(|p| back.data(&p.path).is_none()).map(|p| p.path.clone()).collect();
     if roots.is_empty() {
         st.elsewhere.clear();
         return;
@@ -280,7 +323,7 @@ fn look(s: &mut App) {
     let (tx, rx) = channel();
     let spawned = crate::background::spawn("shelf-projects", move || {
         let read = roots.into_iter().filter_map(read_project).collect();
-        // Not sent: the window has gone.
+        // Not sent: the app is quitting.
         if tx.send(read).is_ok() {
             super::wake();
         }
@@ -288,7 +331,7 @@ fn look(s: &mut App) {
     match spawned {
         Ok(_) => {
             if st.elsewhere.is_empty() {
-                st.asked = Some(Instant::now());
+                s.library.shelf.asked = Some(Instant::now());
             }
             st.reading = Some(rx);
         }
@@ -323,55 +366,59 @@ fn refresh(s: &mut App) {
         Status::Reading => Stage::Reading,
         Status::Read => Stage::Read,
     };
-    let open = open_root(s).map(Path::to_path_buf);
-    // When the store first saw each of the others decides what is unread there.
-    let mut elsewhere = std::mem::take(&mut s.library.shelf.elsewhere);
-    elsewhere.retain(|root, _| Some(root) != open.as_ref());
-    for p in s.library.projects.iter().filter_map(|k| elsewhere.get(&k.path)) {
-        s.library.remember.first_seen(&p.root, || p.papers.iter().filter_map(|p| lanti_library::time::parse_utc(p.added.as_deref()?)).max().unwrap_or(0));
-    }
-    let known: Vec<(PathBuf, String)> = s.library.projects.iter().map(|p| (p.path.clone(), super::project_name(p))).collect();
-    let mut shelves: Vec<((PathBuf, String), Shelf)> = Vec::new();
-    for (root, name) in known {
-        let made = if let Some(d) = s.library.data.as_ref().filter(|_| Some(&root) == open.as_ref()) {
-            let known = lanti_library::shelf::on_disk(&d.lib.items).filter(|(_, it)| !s.library.trash.hides(&it.dir)).map(|(index, it)| Known {
-                index,
-                stage: remember::item_status(s, it).map(stage),
-                last_read: s.library.remember.last_read(it),
-                added: it.added.as_deref(),
-            });
-            lanti_library::shelf::shelf(known)
-        } else if let Some(p) = elsewhere.get(&root) {
-            let r = &s.library.remember;
-            let known = p.papers.iter().enumerate().map(|(index, p)| {
-                let hash = p.hash.as_deref();
-                Known { index, stage: hash.and_then(|h| r.status(&root, h, p.added.as_deref())).map(stage), last_read: hash.and_then(|h| r.opened_at(h)), added: p.added.as_deref() }
-            });
-            lanti_library::shelf::shelf(known)
-        } else {
-            continue;
-        };
-        shelves.push(((root, name), made));
-    }
-    let rows: Vec<Row> = lanti_library::shelf::stand(shelves)
-        .into_iter()
-        .map(|((root, name), made)| {
-            let paper = |i: usize| match s.library.data.as_ref().filter(|_| Some(&root) == open.as_ref()) {
-                Some(d) => paper_of(&d.lib.items[i], &d.rows[i], remember::item_hash(s, &d.lib.items[i])),
-                None => elsewhere.get(&root).and_then(|p| p.papers.get(i)).cloned(),
+    let back = std::rc::Rc::clone(&s.library.back);
+    // A project some window has open, as it is now; the others as last read.
+    let open: HashMap<&Path, std::rc::Rc<super::Data>> = s.library.projects.iter().filter_map(|k| Some((k.path.as_path(), back.data(&k.path)?))).collect();
+    let mut sh = back.shelf.borrow_mut();
+    let rows: Vec<Row> = {
+        // When the store first saw each of the others decides what is unread there.
+        for p in s.library.projects.iter().filter(|k| !open.contains_key(k.path.as_path())).filter_map(|k| sh.elsewhere.get(&k.path)) {
+            back.remember.borrow_mut().first_seen(&p.root, || p.papers.iter().filter_map(|p| lanti_library::time::parse_utc(p.added.as_deref()?)).max().unwrap_or(0));
+        }
+        let (r, trash) = (back.remember.borrow(), back.trash.borrow());
+        let known: Vec<(PathBuf, String)> = s.library.projects.iter().map(|p| (p.path.clone(), super::project_name(p))).collect();
+        let mut shelves: Vec<((PathBuf, String), Shelf)> = Vec::new();
+        for (root, name) in known {
+            let made = if let Some(d) = open.get(root.as_path()) {
+                let known = lanti_library::shelf::on_disk(&d.lib.items).filter(|(_, it)| !trash.hides(&it.dir)).map(|(index, it)| Known {
+                    index,
+                    stage: r.hash_of(it).and_then(|h| r.status(&root, h, it.added.as_deref())).map(stage),
+                    last_read: r.last_read(it),
+                    added: it.added.as_deref(),
+                });
+                lanti_library::shelf::shelf(known)
+            } else if let Some(p) = sh.elsewhere.get(&root) {
+                let known = p.papers.iter().enumerate().map(|(index, p)| {
+                    let hash = p.hash.as_deref();
+                    Known { index, stage: hash.and_then(|h| r.status(&root, h, p.added.as_deref())).map(stage), last_read: hash.and_then(|h| r.opened_at(h)), added: p.added.as_deref() }
+                });
+                lanti_library::shelf::shelf(known)
+            } else {
+                continue;
             };
-            let cards = [(true, &made.reading), (false, &made.next)].into_iter().flat_map(|(reading, l)| l.iter().map(move |&i| (reading, i))).filter_map(|(reading, i)| Some(Card { paper: paper(i)?, reading })).collect();
-            Row { root, name, cards }
-        })
-        .collect();
+            shelves.push(((root, name), made));
+        }
+        lanti_library::shelf::stand(shelves)
+            .into_iter()
+            .map(|((root, name), made)| {
+                let paper = |i: usize| match open.get(root.as_path()) {
+                    Some(d) => paper_of(&d.lib.items[i], &d.rows[i], r.hash_of(&d.lib.items[i]).map(str::to_string)),
+                    None => sh.elsewhere.get(&root).and_then(|p| p.papers.get(i)).cloned(),
+                };
+                let cards = [(true, &made.reading), (false, &made.next)].into_iter().flat_map(|(reading, l)| l.iter().map(move |&i| (reading, i))).filter_map(|(reading, i)| Some(Card { paper: paper(i)?, reading })).collect();
+                Row { root, name, cards }
+            })
+            .collect()
+    };
     let st = &mut s.library.shelf;
-    st.elsewhere = elsewhere;
-    st.covers.got.retain(|p, _| rows.iter().any(|r| r.cards.iter().any(|c| c.paper.path == *p)));
+    sh.wanted.insert(s.library.me, rows.iter().flat_map(|r| r.cards.iter().map(|c| c.paper.path.clone())).collect());
+    let Shared { covers, wanted, .. } = &mut *sh;
+    covers.got.retain(|p, _| wanted.values().any(|w| w.contains(p)));
     // A row's first pages as far as the widest one shows, or all of them once it's opened out.
     for r in &rows {
         let n = if st.whole.contains(&r.root) { r.cards.len() } else { fits(CONTENT_W) };
         for c in r.cards.iter().take(n) {
-            st.covers.ask(c.paper.path.clone(), c.paper.hash.clone());
+            covers.ask(c.paper.path.clone(), c.paper.hash.clone());
         }
     }
     st.rows = rows;
@@ -510,8 +557,8 @@ fn meta(parts: &[&str]) -> String {
 
 /// Where the person is in a paper: the page (from 1) and, once its first page is drawn, how many.
 fn place(s: &App, p: &Paper) -> Option<(usize, Option<usize>)> {
-    let pages = s.library.shelf.covers.of(&p.path).map(|c| c.pages);
-    let page = s.library.remember.page(p.hash.as_deref()?)? as usize + 1;
+    let pages = s.library.back.shelf.borrow().covers.of(&p.path).map(|c| c.pages);
+    let page = remember::store(s).page(p.hash.as_deref()?)? as usize + 1;
     Some((pages.map_or(page, |n| page.min(n.max(1))), pages))
 }
 
@@ -526,7 +573,8 @@ fn progress((page, pages): (usize, Option<usize>), w: f32, tk: &Tokens) -> El {
 /// hasn't been opened yet.
 fn paper_card(s: &App, root: &Path, c: &Card, tk: &Tokens, k: &Kit) -> El {
     let p = &c.paper;
-    let cover = s.library.shelf.covers.of(&p.path);
+    let shared = s.library.back.shelf.borrow();
+    let cover = shared.covers.of(&p.path);
     let small = k.ty.small.features(crate::chrome::TNUM);
     let at = place(s, p).filter(|_| c.reading);
     let foot = match at {
@@ -536,7 +584,7 @@ fn paper_card(s: &App, root: &Path, c: &Card, tk: &Tokens, k: &Kit) -> El {
         }
         None => text(p.about.clone()).font(small).color(tk.text_muted).truncate().w_full(),
     };
-    let read = s.library.remember.opened_at(p.hash.as_deref().unwrap_or_default()).filter(|_| c.reading).and_then(|at| lanti_library::columns::Date::parse(&lanti_library::time::format_utc(at))).map(|d| t::library_shelf_last_read(d.text()));
+    let read = remember::store(s).opened_at(p.hash.as_deref().unwrap_or_default()).filter(|_| c.reading).and_then(|at| lanti_library::columns::Date::parse(&lanti_library::time::format_utc(at))).map(|d| t::library_shelf_last_read(d.text()));
     let words: Vec<String> = [Some(p.title.clone()).filter(|t| !t.is_empty()), Some(p.about.clone()).filter(|t| !t.is_empty()), at.and_then(|(page, n)| Some(t::library_shelf_page_of(page, n?))), read].into_iter().flatten().collect();
     let words = words.join("\n");
     let (root, paper) = (root.to_path_buf(), p.clone());
@@ -623,7 +671,7 @@ fn open(s: &mut App, root: &Path, p: &Paper, tx: &mut Tx) {
 }
 
 fn menu(s: &mut App, root: &Path, p: &Paper, at: At) {
-    let unread = p.hash.as_deref().and_then(|h| s.library.remember.status(root, h, p.added.as_deref())) == Some(Status::Unread);
+    let unread = p.hash.as_deref().and_then(|h| remember::store(s).status(root, h, p.added.as_deref())) == Some(Status::Unread);
     let rows = Rows::new()
         .item(MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .item(MenuItem::new("show", t::library_shelf_show()).icon(&ic::ARCHIVE))

@@ -130,6 +130,7 @@ pub mod tokens;
 pub mod tools;
 pub mod viewer;
 pub mod whats_new;
+pub mod windows;
 // The browser's files beside app_bg.wasm (i18n locales, standard fonts and cmaps): installed
 // before the first words are drawn.
 #[cfg(target_arch = "wasm32")]
@@ -357,6 +358,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
                 s.open_path(f.clone());
             }
         })
+        .on_close(windows::closed)
         .on_quit(|s: &mut App, _tx: &mut Tx| {
             s.plugins.entries.clear();
             s.save_session(true);
@@ -370,6 +372,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         .on_focus(|s: &mut App, focused: bool, tx: &mut Tx| {
             keymap::alt_focus(s, focused, tx);
             if focused {
+                s.shared.windows.used(s.id);
                 app::reload_config(s);
                 default_app::focused(s);
             }
@@ -512,6 +515,7 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             reopen();
         })
+        .on_close(windows::closed)
         .on_quit(|s: &mut App, _tx: &mut rune::Tx| {
             s.plugins.entries.clear();
             s.save_session(true);
@@ -530,6 +534,7 @@ pub fn run() {
         .on_focus(|s: &mut App, focused: bool, tx: &mut Tx| {
             keymap::alt_focus(s, focused, tx);
             if focused {
+                s.shared.windows.used(s.id);
                 // The settings file again, if it was edited while the window was away.
                 app::reload_config(s);
                 default_app::focused(s);

@@ -111,7 +111,8 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
         let count = |n: usize| n.to_string();
         // Items Delete took out of view, still on disk until their Undo's time is up: not counted
         // (counted once per change, `trash::Counts`).
-        let hidden = st.trash.counts();
+        let hidden = &st.out;
+        let trash = st.back.trash.borrow();
         let dragging = super::drop_layer::drag(s).is_some();
         // Files dropped on All items go to the project's top level.
         let all = SidebarRow::new(t::library_all_items())
@@ -137,7 +138,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
             let mut hide_below: Option<usize> = None;
             for n in &d.tree {
                 // Deleted, its Undo still possible: out of view with what's under it.
-                if st.trash.hides_collection(&n.path) {
+                if trash.hides_collection(&d.lib.project.root, &n.path) {
                     continue;
                 }
                 if let Some(depth) = hide_below {

@@ -149,6 +149,12 @@ pub fn from_text(text: &str, label: &str) -> Option<Result<Vec<Request>>> {
     Some(requests_of(parsed, label))
 }
 
+/// What free text names (pasted, or on stdin): each word that's a DOI, an arXiv id or a URL. A
+/// word that is a file's full path isn't what a paper named in text means: left out.
+pub fn named_in(text: &str) -> Vec<Request> {
+    text.split_whitespace().filter(|w| !Path::new(w).is_absolute()).filter_map(|w| classify(w).ok()).flatten().collect()
+}
+
 /// Why text `label` names isn't anything [`from_text`] reads.
 pub fn not_references(label: &str) -> Error {
     Error::new("unparseable", format!("{label}: {}", ReadError::NotRecognised { expected: Vec::new() }))

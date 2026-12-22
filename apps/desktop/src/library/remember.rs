@@ -7,7 +7,9 @@
 //! under a millisecond, making it about 13 ms), and stays on that thread: the UI sends it what to
 //! write and never waits for it. What the UI reads (a table row's status, an opening tab's place)
 //! comes from a copy of every attachment's row taken when it opened, kept up to date as the UI
-//! writes (what a CLI command or another window writes meanwhile shows at the next start). A store
+//! writes (what a CLI command writes meanwhile shows at the next start). There is one of it for all
+//! the windows ([`Remember`], in `back::Back`); what each window keeps is which of its tabs are
+//! attachments and where they were last saved ([`Reading`]). A store
 //! kept busy by another process past the wait (`locked`) or written by a newer build
 //! (`newer_schema`) leaves the app without it: everything works, nothing is remembered, and the
 //! library says so once. A corrupt file is moved aside and a new one made
@@ -23,6 +25,7 @@
 //!
 //! PDFs outside the library are left to the reader's own session, as upstream has it.
 
+use super::back::{Back, News};
 use crate::app::App;
 use crate::tab::{Fit, Restore, Tab};
 use rune::Tx;
@@ -122,9 +125,28 @@ pub struct Remember {
     seen_asked: HashSet<PathBuf>,
     /// Attachments hashed here (`lock.toml` had no hash), by path.
     hashes: HashMap<PathBuf, String>,
+    /// Bumped whenever a reading status, a last opened time or a first pages' answer came in:
+    /// what a window shows of them it works out again.
+    rev: u64,
+}
+
+/// What one window keeps: its tabs on library attachments, and its search.
+#[derive(Default)]
+pub struct Reading {
     open: HashMap<u64, Open>,
     /// When the search last changed, until it's recorded.
     search_at: Option<Instant>,
+    /// The store's `rev` it last took in.
+    seen: u64,
+}
+
+/// The store, to read from.
+pub(super) fn store(s: &App) -> std::cell::Ref<'_, Remember> {
+    s.library.back.remember.borrow()
+}
+
+fn store_mut(s: &App) -> std::cell::RefMut<'_, Remember> {
+    s.library.back.remember.borrow_mut()
 }
 
 impl Remember {
@@ -152,7 +174,7 @@ impl Remember {
     }
 
     /// The hash of the item's main attachment: `lock.toml`'s, else the one worked out here.
-    fn hash_of<'a>(&'a self, item: &'a lanti_library::Item) -> Option<&'a str> {
+    pub(super) fn hash_of<'a>(&'a self, item: &'a lanti_library::Item) -> Option<&'a str> {
         let main = item.main_attachment()?;
         item.lock.iter().find(|e| e.name == main).and_then(|e| e.hash.as_deref()).or_else(|| self.hashes.get(&item.dir.join(main)).map(String::as_str))
     }
@@ -306,42 +328,61 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
     }
 }
 
-/// Start the store's thread, once, after the first frame. Headless runs leave it alone unless
-/// asked (`READER_SESSION`, as for the session).
-fn start(s: &mut App) {
-    if s.library.remember.started {
-        return;
-    }
-    let on = s.use_session();
-    let r = &mut s.library.remember;
-    r.started = true;
-    if !on {
-        r.unavailable = Some("off");
-        r.said = true;
-        return;
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let (tx, rx) = channel();
-        let (rtx, rrx) = channel();
-        let path = lanti_state::default_path(crate::brand::BUNDLE_ID);
-        if std::thread::Builder::new().name("state-store".into()).spawn(move || worker(path, rx, rtx)).is_ok() {
-            r.tx = Some(tx);
-            r.rx = Some(rrx);
-        } else {
-            r.unavailable = Some("io");
+impl Remember {
+    /// Start the store's thread, once, after the first frame. Headless runs leave it alone unless
+    /// asked (`on`: `READER_SESSION`, as for the session).
+    fn start(&mut self, on: bool) {
+        if std::mem::replace(&mut self.started, true) {
+            return;
+        }
+        if !on {
+            self.unavailable = Some("off");
+            self.said = true;
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let (tx, rx) = channel();
+            let (rtx, rrx) = channel();
+            let path = lanti_state::default_path(crate::brand::BUNDLE_ID);
+            if std::thread::Builder::new().name("state-store".into()).spawn(move || worker(path, rx, rtx)).is_ok() {
+                self.tx = Some(tx);
+                self.rx = Some(rrx);
+            } else {
+                self.unavailable = Some("io");
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.unavailable = Some("off");
+            self.said = true;
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        r.unavailable = Some("off");
-        r.said = true;
+
+    /// The attachment known by `hash` is being opened: read now, and reading if it was unread.
+    /// `fresh`: its status when the store has no row for it. What is kept of it, after.
+    fn opened(&mut self, hash: &str, fresh: Option<Status>) -> Kept {
+        self.send(Cmd::Opened(hash.to_string()));
+        let k = self.kept.entry(hash.to_string()).or_insert_with(|| Kept { status: fresh.unwrap_or_default(), ..Kept::default() });
+        k.opened = Some(lanti_library::time::now());
+        let first = k.status == Status::Unread;
+        if first {
+            k.status = Status::Reading;
+        }
+        let k = *k;
+        // An unread one becomes reading. One that was there before the project was first seen
+        // stays read, written as such: the row `Opened` makes would otherwise say unread.
+        if first || fresh == Some(Status::Read) {
+            self.send(Cmd::Status(hash.to_string(), k.status));
+        }
+        self.rev += 1;
+        k
     }
 }
 
 /// The hash of a library attachment: its `lock.toml` entry's, else one worked out here before.
 fn hash_of(s: &App, path: &Path) -> Option<String> {
-    if let Some(h) = s.library.remember.hashes.get(path) {
+    if let Some(h) = store(s).hashes.get(path) {
         return Some(h.clone());
     }
     let (dir, file) = super::annotations::attachment_of(path)?;
@@ -353,20 +394,16 @@ fn hash_of(s: &App, path: &Path) -> Option<String> {
 /// (`Item::main_attachment`), as `lock.toml` has it (an attachment not hashed there has none
 /// until it is opened).
 pub fn item_hash(s: &App, item: &lanti_library::Item) -> Option<String> {
-    main_hash(s, item).map(str::to_string)
+    store(s).hash_of(item).map(str::to_string)
 }
 
-/// [`item_hash`], borrowed: a row's status is asked for every frame it is drawn.
-fn main_hash<'a>(s: &'a App, item: &'a lanti_library::Item) -> Option<&'a str> {
-    s.library.remember.hash_of(item)
-}
-
-/// The reading status of a table row's item (its main attachment's, [`item_hash`]), the item in
+/// The reading status of a table row's item (its main attachment's, `Remember::hash_of`), the item in
 /// the open project. `None` while it isn't known (the store's rows, or when it first saw the
 /// project, not in yet), when the attachment has no hash yet, and without the store.
 pub fn item_status(s: &App, item: &lanti_library::Item) -> Option<Status> {
     let root = &s.library.data.as_ref()?.lib.project.root;
-    s.library.remember.status(root, main_hash(s, item)?, item.added.as_deref())
+    let r = store(s);
+    r.status(root, r.hash_of(item)?, item.added.as_deref())
 }
 
 /// What decides the status of an attachment the store has no row for ([`unkept`]): the root of
@@ -396,59 +433,52 @@ pub fn opening(s: &mut App) {
     if super::annotations::attachment_of(&path).is_none() {
         return;
     }
-    start(s);
+    store_mut(s).start(s.use_session());
+    follow(s, id, path);
+}
+
+/// Tab `id` shows the library attachment at `path`: its place from the store, and kept from here.
+fn follow(s: &mut App, id: u64, path: PathBuf) {
     let hash = hash_of(s, &path);
-    s.library.remember.open.insert(id, Open { path: path.clone(), hash: hash.clone(), restore: true, seen: false, sent: None, sent_at: None });
+    s.library.reading.open.insert(id, Open { path: path.clone(), hash: hash.clone(), restore: true, seen: false, sent: None, sent_at: None });
     match hash {
         Some(h) => opened(s, id, &h),
-        None => s.library.remember.send(Cmd::Hash(path)),
+        None => store(s).send(Cmd::Hash(path)),
     }
 }
 
 /// The attachment in tab `id` is known by `hash`: recorded as opened (unread becomes reading), and
 /// its place put into the view if it hasn't been laid out yet.
 fn opened(s: &mut App, id: u64, hash: &str) {
-    let r = &mut s.library.remember;
+    let (ready, available, row) = {
+        let r = store(s);
+        (r.loaded || !r.available(), r.available(), r.kept.contains_key(hash))
+    };
     // Until the store's rows are in, what it has isn't known: this runs again when they land.
-    if !r.loaded && r.available() {
+    if !ready {
         return;
     }
-    let Some(path) = r.open.get(&id).filter(|o| !o.seen).map(|o| o.path.clone()) else { return };
+    let Some(path) = s.library.reading.open.get(&id).filter(|o| !o.seen).map(|o| o.path.clone()) else { return };
     // No row: its status is [`unkept`]'s, which may wait for when the store first saw the project
     // (this runs again when that lands). Unknowable (no project found): read, as with no `added`.
     let mut fresh = None;
-    if r.available() && !r.kept.contains_key(hash) {
+    if available && !row {
         fresh = Some(match origin(s, &path) {
             // A project that isn't open: its items aren't at hand, so no latest `added`.
-            Some((root, added)) => match s.library.remember.first_seen(&root, || 0) {
+            Some((root, added)) => match store_mut(s).first_seen(&root, || 0) {
                 Some(seen) => unkept(seen, added),
                 None => return,
             },
             None => Status::Read,
         });
     }
-    let r = &mut s.library.remember;
-    let Some(o) = r.open.get_mut(&id) else { return };
+    let k = store_mut(s).opened(hash, fresh);
+    s.library.back.redraw();
+    let Some(o) = s.library.reading.open.get_mut(&id) else { return };
     o.seen = true;
-    r.send(Cmd::Opened(hash.to_string()));
-    let k = r.kept.entry(hash.to_string()).or_insert_with(|| Kept { status: fresh.unwrap_or_default(), ..Kept::default() });
-    k.opened = Some(lanti_library::time::now());
-    let first = k.status == Status::Unread;
-    if first {
-        k.status = Status::Reading;
-    }
-    let k = *k;
-    // An unread one becomes reading. One that was there before the project was first seen stays
-    // read, written as such: the row `Opened` makes would otherwise say unread.
-    if first || fresh == Some(Status::Read) {
-        r.send(Cmd::Status(hash.to_string(), k.status));
-    }
-    s.library.reads_changed();
-    let Some(o) = s.library.remember.open.get_mut(&id) else { return };
-    if !o.restore {
+    if !std::mem::replace(&mut o.restore, false) {
         return;
     }
-    o.restore = false;
     let Some(t) = s.tabs.iter_mut().find(|t| t.id == id) else { return };
     if t.view.placed {
         return;
@@ -467,7 +497,7 @@ fn opened(s: &mut App, id: u64, hash: &str) {
 /// Tabs whose attachment's opening waited for the store (its rows, or when it first saw a
 /// project): recorded now.
 fn retry(s: &mut App) {
-    let waiting: Vec<(u64, String)> = s.library.remember.open.iter().filter(|(_, o)| !o.seen).filter_map(|(id, o)| o.hash.clone().map(|h| (*id, h))).collect();
+    let waiting: Vec<(u64, String)> = s.library.reading.open.iter().filter(|(_, o)| !o.seen).filter_map(|(id, o)| o.hash.clone().map(|h| (*id, h))).collect();
     for (id, h) in waiting {
         opened(s, id, &h);
     }
@@ -500,9 +530,8 @@ fn camera(s: &App, t: &Tab) -> Option<Camera> {
 fn save(s: &mut App, id: u64) {
     let Some(t) = s.tabs.iter().find(|t| t.id == id) else { return };
     let Some(cam) = camera(s, t) else { return };
-    let r = &mut s.library.remember;
-    let avail = r.available();
-    let Some(o) = r.open.get_mut(&id) else { return };
+    let avail = store(s).available();
+    let Some(o) = s.library.reading.open.get_mut(&id) else { return };
     let Some(h) = o.hash.clone() else { return };
     // Not before the stored place was put in (or found missing): the view's first place isn't
     // the reader's, and would overwrite theirs.
@@ -511,6 +540,7 @@ fn save(s: &mut App, id: u64) {
     }
     o.sent = Some(cam);
     o.sent_at = Some(Instant::now());
+    let mut r = store_mut(s);
     let k = r.kept.entry(h.clone()).or_default();
     k.place = Some((cam.0, cam.1));
     k.zoom = Some((cam.2, cam.3));
@@ -522,16 +552,17 @@ fn save(s: &mut App, id: u64) {
 pub fn closing(s: &mut App, i: usize) {
     let Some(id) = s.tabs.get(i).map(|t| t.id) else { return };
     save(s, id);
-    s.library.remember.open.remove(&id);
+    s.library.reading.open.remove(&id);
 }
 
-/// Quitting: every tab's place, and the store's thread given a moment to write it.
+/// The window closing, or the app quitting: every tab's place, and the store's thread given a
+/// moment to write it.
 pub fn quit(s: &mut App) {
-    let ids: Vec<u64> = s.library.remember.open.keys().copied().collect();
+    let ids: Vec<u64> = s.library.reading.open.keys().copied().collect();
     for id in ids {
         save(s, id);
     }
-    let r = &s.library.remember;
+    let r = store(s);
     if let Some(tx) = &r.tx {
         let (done, wait) = channel();
         if tx.send(Cmd::Flush(done)).is_ok() && wait.recv_timeout(QUIT_WAIT).is_err() {
@@ -541,103 +572,105 @@ pub fn quit(s: &mut App) {
     }
 }
 
-/// Once a frame: the store's answers; tabs' places saved, at most once a second each; a search
-/// left still recorded.
-pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    start(s);
-    let mut changed = false;
-    let replies: Vec<Reply> = s.library.remember.rx.as_ref().map_or_default(|rx| rx.try_iter().collect());
-    for reply in replies {
-        match reply {
-            Reply::Opened(kept) => {
-                let r = &mut s.library.remember;
-                // A place the UI saved meanwhile is newer than the one read.
-                for (h, k) in kept {
-                    match r.kept.get_mut(&h) {
-                        Some(ui) => {
-                            ui.place = ui.place.or(k.place);
-                            ui.zoom = ui.zoom.or(k.zoom);
-                            ui.status = k.status;
-                            ui.opened = ui.opened.max(k.opened);
-                        }
-                        None => {
-                            r.kept.insert(h, k);
+impl Back {
+    /// The store's answers.
+    pub(super) fn pump_remember(&self) {
+        let mut r = self.remember.borrow_mut();
+        let replies: Vec<Reply> = r.rx.as_ref().map_or_default(|rx| rx.try_iter().collect());
+        let some = !replies.is_empty();
+        for reply in replies {
+            match reply {
+                Reply::Opened(kept) => {
+                    // A place the UI saved meanwhile is newer than the one read.
+                    for (h, k) in kept {
+                        match r.kept.get_mut(&h) {
+                            Some(ui) => {
+                                ui.place = ui.place.or(k.place);
+                                ui.zoom = ui.zoom.or(k.zoom);
+                                ui.status = k.status;
+                                ui.opened = ui.opened.max(k.opened);
+                            }
+                            None => {
+                                r.kept.insert(h, k);
+                            }
                         }
                     }
+                    r.loaded = true;
                 }
-                r.loaded = true;
-                retry(s);
-                s.library.reads_changed();
-                changed = true;
-            }
-            Reply::FirstSeen(root, t) => {
-                s.library.remember.first_seen.insert(root, t);
-                s.library.shelf.stale = true;
-                retry(s);
-                changed = true;
-            }
-            Reply::Unavailable(code) => {
-                let r = &mut s.library.remember;
-                r.unavailable = Some(code);
-                changed = true;
-            }
-            Reply::Searches(p, list) => {
-                s.library.remember.searches.insert(p, list);
-                changed = true;
-            }
-            Reply::Hashed(path, h) => {
-                let Some(h) = h else { continue };
-                let r = &mut s.library.remember;
-                r.hashes.insert(path.clone(), h.clone());
-                let ids: Vec<u64> = r.open.iter_mut().filter(|(_, o)| o.path == path && o.hash.is_none()).map(|(id, o)| {
-                    o.hash = Some(h.clone());
-                    *id
-                }).collect();
-                for id in ids {
-                    opened(s, id, &h);
+                Reply::FirstSeen(root, t) => {
+                    r.first_seen.insert(root, t);
                 }
-                changed = true;
+                Reply::Unavailable(code) => r.unavailable = Some(code),
+                Reply::Searches(p, list) => {
+                    r.searches.insert(p, list);
+                }
+                Reply::Hashed(path, h) => {
+                    if let Some(h) = h {
+                        r.hashes.insert(path, h);
+                    }
+                }
             }
         }
-    }
-    if s.library.remember.gone.load(std::sync::atomic::Ordering::Relaxed) && s.library.remember.unavailable.is_none() {
-        s.library.remember.unavailable = Some("io");
-    }
-    // Said once, quietly: a neutral notice, no error (nothing is lost but convenience).
-    if let Some(code) = s.library.remember.unavailable
-        && !s.library.remember.said
-    {
-        s.library.remember.said = true;
-        if code != "off" {
-            super::notice::show(s, reader_i18n::t::library_not_remembering().to_string(), None);
-            changed = true;
+        if r.gone.load(std::sync::atomic::Ordering::Relaxed) && r.unavailable.is_none() {
+            r.unavailable = Some("io");
         }
+        // Said once, quietly: a neutral notice, no error (nothing is lost but convenience).
+        let say = r.unavailable.is_some_and(|code| !std::mem::replace(&mut r.said, true) && code != "off");
+        if some {
+            r.rev += 1;
+        }
+        drop(r);
+        if some {
+            self.redraw();
+        }
+        if say && let Some(w) = self.windows.last_used() {
+            self.tell(w, News::Notice(reader_i18n::t::library_not_remembering().to_string(), None));
+        }
+    }
+}
+
+/// Once a frame (after `Back::pump`): what the store said taken in; tabs' places saved, at most
+/// once a second each; a search left still recorded.
+pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
+    store_mut(s).start(s.use_session());
+    let mut changed = false;
+    let rev = store(s).rev;
+    if s.library.reading.seen != rev {
+        s.library.reading.seen = rev;
+        // Hashes worked out since for tabs that waited for theirs.
+        let hashed: Vec<(u64, String)> = {
+            let r = store(s);
+            s.library.reading.open.iter().filter(|(_, o)| o.hash.is_none()).filter_map(|(id, o)| Some((*id, r.hashes.get(&o.path)?.clone()))).collect()
+        };
+        for (id, h) in hashed {
+            if let Some(o) = s.library.reading.open.get_mut(&id) {
+                o.hash = Some(h);
+            }
+        }
+        retry(s);
+        s.library.reads_changed();
+        changed = true;
     }
     // Library attachments open from the last session are kept too, at the store's place when it
     // has one: it's written within a second of every move and on close, the session's only at
     // quit or now and then, so the store's is never older.
     for i in 0..s.tabs.len() {
         let id = s.tabs[i].id;
-        if s.tabs[i].edit.library.is_some() && !s.library.remember.open.contains_key(&id) {
+        if s.tabs[i].edit.library.is_some() && !s.library.reading.open.contains_key(&id) {
             let path = s.tabs[i].path.clone();
-            let hash = hash_of(s, &path);
-            s.library.remember.open.insert(id, Open { path: path.clone(), hash: hash.clone(), restore: true, seen: false, sent: None, sent_at: None });
-            match hash {
-                Some(h) => opened(s, id, &h),
-                None => s.library.remember.send(Cmd::Hash(path)),
-            }
+            follow(s, id, path);
         }
     }
     // Each open attachment's place, at most once a second.
     let tabs = &s.tabs;
-    s.library.remember.open.retain(|id, _| tabs.iter().any(|t| t.id == *id));
+    s.library.reading.open.retain(|id, _| tabs.iter().any(|t| t.id == *id));
     let now = Instant::now();
-    let ids: Vec<u64> = s.library.remember.open.keys().copied().collect();
+    let ids: Vec<u64> = s.library.reading.open.keys().copied().collect();
     for id in ids {
-        let due = s.library.remember.open.get(&id).and_then(|o| o.sent_at).map_or(Duration::ZERO, |at| EVERY.saturating_sub(now - at));
+        let due = s.library.reading.open.get(&id).and_then(|o| o.sent_at).map_or(Duration::ZERO, |at| EVERY.saturating_sub(now - at));
         if due.is_zero() {
             save(s, id);
-        } else if s.tabs.iter().find(|t| t.id == id).and_then(|t| camera(s, t)) != s.library.remember.open.get(&id).and_then(|o| o.sent) {
+        } else if s.tabs.iter().find(|t| t.id == id).and_then(|t| camera(s, t)) != s.library.reading.open.get(&id).and_then(|o| o.sent) {
             tx.wake_after(due);
         }
     }
@@ -646,22 +679,22 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     // `added` moves it on (5000 items: 0.56 ms, median of five, once a project).
     if let Some(d) = s.library.data.as_ref() {
         let latest = || d.lib.items.iter().filter_map(|i| i.added.as_deref().and_then(lanti_library::time::parse_utc)).max().unwrap_or(0);
-        s.library.remember.first_seen(&d.lib.project.root, latest);
+        let mut r = store_mut(s);
+        r.first_seen(&d.lib.project.root, latest);
         // The project's recent searches, asked for once.
-        let r = &mut s.library.remember;
         if r.available() && !r.asked.contains(&d.lib.project.root) {
             r.asked.insert(d.lib.project.root.clone());
             r.send(Cmd::Searches(d.lib.project.root.clone()));
         }
     }
     // A search left still with results counts as used.
-    if let Some(at) = s.library.remember.search_at {
+    if let Some(at) = s.library.reading.search_at {
         let left = STILL.saturating_sub(now - at);
         if left.is_zero() {
             if !s.library.visible.is_empty() {
                 record_search(s);
             }
-            s.library.remember.search_at = None;
+            s.library.reading.search_at = None;
         } else {
             tx.wake_after(left);
         }
@@ -671,7 +704,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
 
 /// The search changed: it counts as used once left still (`poll`), or when an item is picked.
 pub fn search_changed(s: &mut App) {
-    s.library.remember.search_at = (!s.library.search.text.trim().is_empty()).then(Instant::now);
+    s.library.reading.search_at = (!s.library.search.text.trim().is_empty()).then(Instant::now);
 }
 
 /// The search in the field was used (an item picked or opened from what it found, or it was left
@@ -682,8 +715,8 @@ pub fn record_search(s: &mut App) {
     if q.is_empty() {
         return;
     }
-    s.library.remember.search_at = None;
-    let r = &mut s.library.remember;
+    s.library.reading.search_at = None;
+    let mut r = store_mut(s);
     if !r.available() {
         return;
     }
@@ -708,39 +741,42 @@ fn lanti_state_recent() -> usize {
 
 /// Set an attachment's reading status (the details pane's and the row menu's Mark as read/unread).
 pub fn set_status(s: &mut App, hash: &str, st: Status) {
-    let r = &mut s.library.remember;
-    r.kept.entry(hash.to_string()).or_default().status = st;
-    s.library.shelf.stale = true;
-    r.send(Cmd::Status(hash.to_string(), st));
+    {
+        let mut r = store_mut(s);
+        r.kept.entry(hash.to_string()).or_default().status = st;
+        r.rev += 1;
+        r.send(Cmd::Status(hash.to_string(), st));
+    }
+    s.library.back.redraw();
 }
 
 /// Ingest fetched an item's BibTeX: kept, for the update check to come (spec 7.3).
-pub fn fetched(s: &App, project: &Path, key: &str, bibtex: &str) {
-    s.library.remember.send(Cmd::Fetched(project.to_path_buf(), key.to_string(), bibtex.to_string()));
+pub(super) fn fetched(b: &Back, project: &Path, key: &str, bibtex: &str) {
+    b.remember.borrow().send(Cmd::Fetched(project.to_path_buf(), key.to_string(), bibtex.to_string()));
 }
 
 pub fn renamed(s: &App, project: &Path, old: &str, new: &str) {
-    s.library.remember.send(Cmd::Renamed(project.to_path_buf(), old.to_string(), new.to_string()));
+    store(s).send(Cmd::Renamed(project.to_path_buf(), old.to_string(), new.to_string()));
 }
 
 /// An item was copied or moved into another project (paste): its fetched BibTeX goes with it,
 /// under its key there; a move leaves no row behind.
-pub fn carried(s: &App, from: &Path, old: &str, to: &Path, new: &str, moved: bool) {
-    s.library.remember.send(Cmd::Carried(from.to_path_buf(), old.to_string(), to.to_path_buf(), new.to_string(), moved));
+pub(super) fn carried(b: &Back, from: &Path, old: &str, to: &Path, new: &str, moved: bool) {
+    b.remember.borrow().send(Cmd::Carried(from.to_path_buf(), old.to_string(), to.to_path_buf(), new.to_string(), moved));
 }
 
 /// An item went to the trash: what was kept of it goes too.
-pub fn forget(s: &App, project: &Path, key: &str) {
-    s.library.remember.send(Cmd::Forget(project.to_path_buf(), key.to_string()));
+pub(super) fn forget(b: &Back, project: &Path, key: &str) {
+    b.remember.borrow().send(Cmd::Forget(project.to_path_buf(), key.to_string()));
 }
 
 /// The attachment in tab `id` is at `to` now (its item's key renamed, or its folder moved): kept
 /// under the new path, its hash and place as they were.
 pub fn moved(s: &mut App, id: u64, from: &Path, to: &Path) {
-    let r = &mut s.library.remember;
-    if let Some(o) = r.open.get_mut(&id) {
+    if let Some(o) = s.library.reading.open.get_mut(&id) {
         o.path = to.to_path_buf();
     }
+    let mut r = store_mut(s);
     if let Some(h) = r.hashes.remove(from) {
         r.hashes.insert(to.to_path_buf(), h);
     }
@@ -749,11 +785,10 @@ pub fn moved(s: &mut App, id: u64, from: &Path, to: &Path) {
 /// Tab `id`'s attachment has other bytes now (another version of the paper): known by the hash
 /// opening it again would find (`hash_of`), whose place and status are its own from here.
 pub fn reloaded(s: &mut App, id: u64) {
-    let Some(path) = s.library.remember.open.get(&id).map(|o| o.path.clone()) else { return };
-    s.library.remember.hashes.remove(&path);
+    let Some(path) = s.library.reading.open.get(&id).map(|o| o.path.clone()) else { return };
+    store_mut(s).hashes.remove(&path);
     let hash = hash_of(s, &path);
-    let r = &mut s.library.remember;
-    let Some(o) = r.open.get_mut(&id) else { return };
+    let Some(o) = s.library.reading.open.get_mut(&id) else { return };
     if hash.is_some() && hash == o.hash {
         return;
     }
@@ -761,11 +796,11 @@ pub fn reloaded(s: &mut App, id: u64) {
     o.hash.clone_from(&hash);
     match hash {
         Some(h) => opened(s, id, &h),
-        None => r.send(Cmd::Hash(path)),
+        None => store(s).send(Cmd::Hash(path)),
     }
 }
 
 /// The content hash of the attachment in tab `id`, once known.
 pub fn tab_hash(s: &App, id: u64) -> Option<&str> {
-    s.library.remember.open.get(&id)?.hash.as_deref()
+    s.library.reading.open.get(&id)?.hash.as_deref()
 }

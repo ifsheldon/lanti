@@ -89,7 +89,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
         out = out.child(row().gap(6.0).items_start().child(icon(&ic::PENCIL_LINE, 14.0).color(tk.text_muted).mt(3.0)).child(text(t::library_incomplete_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().shrink().min_w(0.0)));
         // Look it up again (it may have been added offline): a running lookup keeps the button,
         // with a spinner (interaction.md: no greyed-out buttons).
-        let running = s.library.completing.running(&item.dir);
+        let running = s.library.back.completing.borrow().running(&item.dir);
         let mut again = Button::new(t::library_try_again()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::complete::start);
         if running {
             again = again.leading(rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k));
@@ -148,7 +148,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
         // What the app knows of the item, to read.
         for (at, column) in detail_fields::KNOWN {
             if f.shows(at, false) {
-                let value = column.text(item, s.library.remember.last_read(item));
+                let value = column.text(item, super::remember::store(s).last_read(item));
                 // Inset as an editable value is, border and all (`editable`), so its first line meets the label's.
                 let value = text(value).font(k.ty.ui.features(crate::chrome::TNUM)).color(tk.text).wrap().w_full().selectable(true);
                 grid = grid.child(pair(at, &detail_fields::name(at), col().w_full().min_h(28.0).py(4.0).child(value), k));
@@ -259,7 +259,7 @@ pub(super) static READ: rune::Icon = rune::Icon { name: "library-read", view: 16
 /// it knows the hash of).
 fn read_toggle(s: &App, item: &Item, k: &Kit) -> Option<El> {
     use super::remember::Status;
-    if !s.library.remember.available() || item.attachments().iter().all(|a| !a.on_disk) {
+    if !super::remember::store(s).available() || item.attachments().iter().all(|a| !a.on_disk) {
         return None;
     }
     let (icon, colour, state, action) = match super::remember::item_status(s, item)? {

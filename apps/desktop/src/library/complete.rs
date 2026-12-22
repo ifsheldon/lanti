@@ -6,8 +6,10 @@
 //! `Item`, the watcher reads the item again when the file changes), so the offer outlives a
 //! restart. What fails says why in the error pill.
 
+use super::back::{Back, News};
 use super::{Failed, platform};
 use crate::app::App;
+use crate::windows::Id;
 use reader_i18n::t;
 use lanti_library::ingest::{AddError, Completed, Ingest, Services};
 use lanti_library::{Project, scan};
@@ -18,6 +20,7 @@ use std::sync::mpsc::{Receiver, channel};
 type Outcome = Result<Completed, AddError>;
 
 struct Running {
+    window: Id,
     dir: PathBuf,
     key: String,
     root: PathBuf,
@@ -40,15 +43,16 @@ impl Completing {
 /// Try again on the selected item.
 pub fn start(s: &mut App, _tx: &mut Tx) {
     let Some(item) = s.library.selected_item() else { return };
-    if s.library.completing.running.is_some() || !item.incomplete {
+    if s.library.back.completing.borrow().running.is_some() || !item.incomplete {
         return;
     }
     let (dir, key) = (item.dir.clone(), item.key.clone());
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let recognize = super::first_run::recognize();
     let (tx, rx) = channel();
-    s.library.completing.running = Some(Running { dir, key: key.clone(), root: root.clone(), rx });
+    s.library.back.completing.borrow_mut().running = Some(Running { window: s.library.me, dir, key: key.clone(), root: root.clone(), rx });
     s.library.failed = None;
+    s.library.back.redraw();
     let failed = tx.clone();
     let spawned = crate::background::spawn("library-complete", move || {
         let net = platform::net();
@@ -73,31 +77,34 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
     }
 }
 
-/// The answer: the item read again, its fetched BibTeX kept, a rename offered; or why not.
-pub fn poll(s: &mut App) -> bool {
-    let Some(running) = &s.library.completing.running else { return false };
-    let Ok(r) = running.rx.try_recv() else { return false };
-    let Some(Running { dir, key, root, .. }) = s.library.completing.running.take() else { return false };
-    match r {
-        Ok(done) => {
-            // Kept for its project, even if the person has switched since.
-            if let Some(bib) = &done.fetched {
-                super::remember::fetched(s, &root, &done.key, bib);
+impl Back {
+    /// The answer: the item read again and its fetched BibTeX kept; or why not.
+    pub(super) fn pump_complete(&self) {
+        let (Running { window, dir, key, root, .. }, r) = {
+            let mut c = self.completing.borrow_mut();
+            let Some(Ok(r)) = c.running.as_ref().map(|running| running.rx.try_recv()) else { return };
+            let Some(running) = c.running.take() else { return };
+            (running, r)
+        };
+        match r {
+            Ok(done) => {
+                // Kept for its project, even if no window shows it any more.
+                if let Some(bib) = &done.fetched {
+                    super::remember::fetched(self, &root, &done.key, bib);
+                }
+                self.reload(&root, &[done.dir]);
             }
-            if s.library.data.as_ref().is_some_and(|d| d.lib.project.root == root) {
-                super::reload_items(s, &[done.dir]);
+            Err(e) => {
+                let why = match e {
+                    AddError::Duplicate { key: other, .. } | AddError::OtherVersion { key: other, .. } => t::library_duplicate(&other),
+                    AddError::Failed(e) => super::why::why(&e),
+                };
+                tracing::warn!("couldn't complete {}: {why}", dir.display());
+                self.tell(window, News::Failed(Failed { title: t::library_couldnt_complete(&key), details: Some(why), shown: false }));
             }
         }
-        Err(e) => {
-            let why = match e {
-                AddError::Duplicate { key: other, .. } | AddError::OtherVersion { key: other, .. } => t::library_duplicate(&other),
-                AddError::Failed(e) => super::why::why(&e),
-            };
-            tracing::warn!("couldn't complete {}: {why}", dir.display());
-            s.library.failed = Some(Failed { title: t::library_couldnt_complete(&key), details: Some(why), shown: false });
-        }
+        self.redraw();
     }
-    true
 }
 
 /// The key the selected item's data gives, offered while its key is provisional.

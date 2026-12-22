@@ -2,7 +2,7 @@
 //! brings its PDF (assets/web/try.js) under the name [`PDF`]; until it's in, and if it never comes,
 //! the paper shows as one whose attachment isn't here.
 
-use super::{Data, Load, State, build};
+use super::{Data, Load, State};
 use lanti_library::{Entry, Item, Library, LockEntry, Project};
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -53,7 +53,7 @@ fn dir() -> PathBuf {
     Path::new(ROOT).join(REFS).join(KEY)
 }
 
-fn data(sort: (super::Column, bool), here: bool) -> Option<Data> {
+fn data(here: bool) -> Option<Data> {
     let bib = Entry::parse_one(BIB).inspect_err(|e| tracing::warn!("the sample's entry: {e}")).ok()?;
     // Named, with no hash: nothing here compares it.
     let lock = vec![LockEntry { name: PDF.to_string(), hash: None, url: None }];
@@ -67,17 +67,17 @@ fn data(sort: (super::Column, bool), here: bool) -> Option<Data> {
     }
     let config = lanti_library::project::ProjectConfig { name: None, refs: vec![REFS.to_string()] };
     let project = Project { root: PathBuf::from(ROOT), marker: crate::brand::PROJECT_FILE.to_string(), config };
-    Some(build(Library { project, items: vec![item], problems: Vec::new(), collections: Vec::new() }, sort))
+    Some(Data::new(Library { project, items: vec![item], problems: Vec::new(), collections: Vec::new() }))
 }
 
 impl State {
     /// The paper shown, picked so that its details do too; `here`, once its PDF is in.
     pub fn show_sample(&mut self, here: bool) {
-        self.data = data(self.sort, here);
+        self.data = data(here).map(std::rc::Rc::new);
         self.data_rev += 1;
         self.current = Some(PathBuf::from(ROOT));
         self.load = Load::Ready;
-        self.refilter();
+        self.resort();
         if self.table.cursor().is_none()
             && let Some(id) = self.data.as_ref().and_then(|d| d.ids.first().cloned())
         {

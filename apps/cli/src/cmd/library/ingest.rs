@@ -19,7 +19,7 @@ use std::path::Path;
 
 #[derive(Args, Debug)]
 pub struct AddArgs {
-    /// What to add, each in turn: PDF files, DOIs, arXiv ids or URLs, ISBNs, URLs of PDFs, reference files (BibTeX, RIS, EndNote tagged, CSL JSON: read by their content); `-` reads one from stdin.
+    /// What to add, each in turn: PDF files, DOIs, arXiv ids or URLs, ISBNs, URLs of PDFs, reference files (BibTeX, RIS, EndNote tagged, CSL JSON: read by their content); `-` reads one from stdin, or the DOIs, arXiv ids and URLs in the text there.
     #[arg(required = true, num_args = 1.., value_name = "WHAT")]
     pub what: Vec<String>,
     /// Put new items in this collection (`transformers/vision`), made if it isn't there.
@@ -216,7 +216,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 Some(Ok(rs)) => Ok(rs),
                 _ if a.as_is => Ok(vec![Request { label: "stdin".into(), ..ingest::as_is(&text) }]),
                 Some(e) => e,
-                None => Err(ingest::not_references("stdin")),
+                None => Some(ingest::named_in(&text)).filter(|found| !found.is_empty()).ok_or_else(|| ingest::not_references("stdin")),
             }
         } else {
             match ingest::classify(w) {

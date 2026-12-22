@@ -141,7 +141,8 @@ pub fn complete(s: &mut App, _tx: &mut Tx) {
     }
     f.settings_name = TextEdit::new(user_name().unwrap_or_default());
     f.error = None;
-    s.library.read_registry();
+    s.library.back.read_registry();
+    s.library.take_projects();
     super::switch(s, dir);
 }
 

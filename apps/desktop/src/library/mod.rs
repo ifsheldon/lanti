@@ -3,8 +3,9 @@
 //! from `lanti-library`; this module only keeps what the view needs between frames (which
 //! project, the filter, the search, the table's state) and turns presses into the crate's calls.
 //!
-//! The scan runs on a thread of its own and hands back the library with each item's row already
-//! worked out (`lanti_library::listing`), so the window shows at once and the table fills in
+//! What is read, watched and queued is the back end's (`back::Back`), one for every window; a
+//! window's [`State`] is what it shows of it. The scan runs on a thread of its own and hands back
+//! the library with each item's row already worked out (`lanti_library::index`), so the window shows at once and the table fills in
 //! when the scan lands. Rows are sorted once per sort; a keystroke in the search field only
 //! filters the sorted order against each row's folded haystack (spec 13.1: one frame).
 //!
@@ -71,6 +72,7 @@
 
 pub mod annotation_list;
 pub mod annotations;
+pub mod back;
 pub mod clip;
 pub mod collections;
 mod column_drag;
@@ -107,17 +109,18 @@ pub(crate) use projects::use_folder;
 pub use projects::{choose_folder, project_menu, project_name, switch, switch_project};
 
 use crate::app::App;
+use crate::windows::{self, wake};
 use lanti_library::columns::Column;
-use lanti_library::listing::{self, CollectionNode, Listing};
+use lanti_library::index::Index as Data;
+use lanti_library::listing;
 use lanti_library::registry::KnownProject;
 use lanti_library::search::Filter;
-use lanti_library::{Item, Library, Project};
-use rune::{TextEdit, Tx, Waker};
+use lanti_library::Item;
+use rune::{TextEdit, Tx};
 use rune_kit::{SortDir, TableState};
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::sync::mpsc::{Receiver, channel};
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::rc::Rc;
 
 /// The library tab's id in the tab strip (a document's is its number).
 pub const TAB: &str = "library";
@@ -210,31 +213,6 @@ pub enum Load {
     Ready,
 }
 
-/// A loaded project and what its rows show, sorted and indexed.
-pub struct Data {
-    pub lib: Library,
-    /// Per item, in `lib.items`' order.
-    pub rows: Vec<Listing>,
-    /// The table's row ids: each item's folder relative to the project root (unique, unlike a
-    /// key two folders can share by mistake).
-    pub ids: Vec<String>,
-    pub by_id: HashMap<String, usize>,
-    /// Items in the sort's order.
-    pub sorted: Vec<usize>,
-    pub tree: Vec<CollectionNode>,
-    pub tags: Vec<(String, usize)>,
-}
-
-impl Data {
-    /// The item holding an attachment of these bytes (`hash`, as `lock.toml` records it), and
-    /// the file's path, when it is on disk. How an item is known again after its folder was
-    /// renamed outside the app (spec 10): a tab on its file follows it there, and so does the
-    /// table's selection.
-    pub fn attachment_by_hash(&self, hash: &str) -> Option<(usize, PathBuf)> {
-        self.lib.items.iter().enumerate().find_map(|(i, it)| it.lock.iter().find(|e| !e.is_asset() && e.hash.as_deref() == Some(hash)).map(|e| (i, it.dir.join(&e.name))).filter(|(_, p)| p.is_file()))
-    }
-}
-
 /// A field of the selected item being edited in place, and why the last write failed.
 pub struct FieldEdit {
     pub item: String,
@@ -251,14 +229,23 @@ pub struct Failed {
 }
 
 pub struct State {
+    /// What every window's library shares.
+    pub back: Rc<back::Back>,
+    /// This window.
+    pub me: windows::Id,
     /// The library tab picked over the documents' (with none open it shows anyway: `shown`).
     pub shown: bool,
-    /// The projects the registry knows, the global one first.
+    /// The projects the registry knows, the global one first (`Back::known`, at `known_rev`).
     pub projects: Vec<KnownProject>,
     pub global: Option<PathBuf>,
+    known_rev: u64,
     pub current: Option<PathBuf>,
     pub load: Load,
-    pub data: Option<Data>,
+    /// The project's items as they are now (`Back::shown`, at `data_rev`), kept while the next
+    /// project is read (`stale`).
+    pub data: Option<Rc<Data>>,
+    /// Its items in the sort's order.
+    sorted: Vec<usize>,
     pub pick: Pick,
     pub search: TextEdit,
     pub table: TableState,
@@ -284,24 +271,22 @@ pub struct State {
     pub failed: Option<Failed>,
     /// The citation key or BibTeX just copied: its button shows a check until the selection moves.
     pub copied: Option<&'static str>,
-    /// Papers coming in: the queue, its rows "recognising…", what came of them.
-    pub ingest: ingest::Queue,
+    /// Papers coming in: their rows "recognising…", what came of those added here.
+    pub ingest: ingest::Adds,
     /// The first-run screen's fields, and Settings' name field.
     pub first: first_run::Form,
-    /// The project's reference directories watched for changes made elsewhere.
-    watch: watch::Watch,
-    /// Items moved out of view by Delete, still on disk until their Undo's time is up.
-    pub trash: trash::Pending,
+    /// How many items a Delete keeps out of view, and the deletes' revision they and the rows
+    /// were worked out at.
+    pub out: trash::Counts,
+    trash_seen: u64,
     /// The neutral hint pill: what was copied or exported, a duplicate (Add anyway).
     notice: Option<notice::Notice>,
     /// The citation key being renamed in the details pane, and why the last try failed.
     pub key_edit: Option<FieldEdit>,
     /// The sidebar's and the details pane's widths, and whether each shows.
     pub panes: prefs::Panes,
-    /// What's remembered outside the project: reading places and status, recent searches.
-    pub remember: remember::Remember,
-    /// An incomplete item being looked up again (Try again).
-    pub completing: complete::Completing,
+    /// This window's tabs on attachments, whose places are remembered, and its search.
+    pub reading: remember::Reading,
     /// Export BibTeX… writing the project's `.bib`.
     exporting: export::Exporting,
     /// Where files being dragged over the library would go: a collection's row or an item's.
@@ -312,28 +297,20 @@ pub struct State {
     /// Files being dragged over the library, and which of its columns the pointer is over: the
     /// layer that says where they'd go (`drop_layer`). `None` with no drag, which costs nothing.
     pub drag: Option<drop_layer::Drag>,
-    /// What Copy or Cut took, and a paste under way.
-    pub clip: clip::Clip,
     /// A collection's name being typed, and the sidebar collection that has the keyboard.
     pub collections: collections::Collections,
     /// An item to select once its project has been read: one a drop added while the project
     /// was being switched to, or the one a notice's Show is about. Its project, and its folder.
     reveal_after: Option<(PathBuf, PathBuf)>,
-    rx: Option<Receiver<Loaded>>,
-    /// Bumped per load, so a slow scan of a project switched away from is dropped.
-    generation: u64,
-    /// Load and keystroke timings for `READER_TRACE`.
-    trace: bool,
-    /// The scan under way reads the shown project again (a watcher's rescan): what's selected,
-    /// picked and being edited stays.
-    keep: bool,
     /// When the project being read was asked for: the project shown before stays in view until
     /// it lands or [`KEEP_SHOWN`] passes, then progress shows (interaction.md: keep the current view
     /// up to 150 ms while the next gets ready, never a flash of placeholders).
     pub(crate) asked: Option<rune::time::Instant>,
-    /// Bumped whenever the items change (a scan lands, items read again), for what's worked out
-    /// from them once per change.
+    /// The revision of the items shown: another whenever they change (a scan lands, items read
+    /// again), for what's worked out from them once per change.
     data_rev: u64,
+    /// `Back::drawn` as last drawn.
+    drawn: u64,
     /// The selected item's assets, as the details pane lists them.
     assets: detail::Assets,
 }
@@ -341,31 +318,22 @@ pub struct State {
 /// How long the project shown before stays in view while the next one is read.
 pub(crate) const KEEP_SHOWN: std::time::Duration = std::time::Duration::from_millis(150);
 
-struct Loaded {
-    generation: u64,
-    path: PathBuf,
-    result: Result<Data, Unread>,
-    ms: f64,
-}
-
-/// Why a project wasn't read.
-enum Unread {
-    /// Its folder isn't there.
-    Missing,
-    Failed { why: String, settings: bool },
-}
-
 /// Settings ▸ General ▸ Library: the name, the recognition switch, where a drop on another
 /// project leaves the library. Then the command line and the agents' skill.
 pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {
     rune::col().w_full().gap(24.0).child(first_run::settings(s, k)).child(tools::settings(k))
 }
 
-/// The window closing: the places of library attachments kept; Deletes still waiting on their
-/// Undo go to the trash now.
+/// The app quitting: the places of library attachments kept; Deletes still waiting on their Undo
+/// go to the trash now.
 pub fn on_quit(s: &mut App) {
     // The trash first: what it forgets goes out with the remembered state's last flush.
-    trash::on_quit(s);
+    trash::on_quit(&s.library.back);
+    remember::quit(s);
+}
+
+/// The window closed: the places of its library attachments kept.
+pub fn on_close(s: &mut App) {
     remember::quit(s);
 }
 
@@ -379,31 +347,10 @@ pub fn closing(s: &mut App, i: usize) {
     remember::closing(s, i);
 }
 
-/// Wakes the window when a scan lands (set once Rune hands the app its waker).
-static WAKER: Mutex<Option<Waker>> = Mutex::new(None);
-
-pub fn set_waker(w: Waker) {
-    *WAKER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(w);
-}
-
-/// Wake the window from another thread (a scan landing, the watcher, ingest's worker).
-pub(crate) fn wake() {
-    if let Some(w) = WAKER.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref() {
-        w();
-    }
-}
-
-impl Default for State {
-    fn default() -> State {
-        State::new()
-    }
-}
-
 impl State {
-    /// The library as the window opens, its project's scan started. It shows while no document
+    /// The library as window `me` opens, its project's scan started. It shows while no document
     /// is open (`shown`), so a launch with files to open goes straight to them.
-    pub fn new() -> State {
-        let trace = std::env::var_os(crate::brand::env_var("TRACE")).is_some();
+    pub fn new(back: Rc<back::Back>, me: windows::Id) -> State {
         let p = prefs::load();
         let mut table = TableState::new().key(TABLE).multi_select(true);
         for (id, w) in &p.widths {
@@ -414,12 +361,16 @@ impl State {
         let sort = (p.sort, p.descending);
         table.set_sort(sort.0.id(), if sort.1 { SortDir::Descending } else { SortDir::Ascending });
         let mut s = State {
+            back,
+            me,
             shown: false,
             projects: Vec::new(),
             global: None,
+            known_rev: 0,
             current: None,
             load: Load::NoProject,
             data: None,
+            sorted: Vec::new(),
             pick: Pick::All,
             search: TextEdit::new(""),
             table,
@@ -435,33 +386,28 @@ impl State {
             tag: None,
             failed: None,
             copied: None,
-            ingest: ingest::Queue::default(),
+            ingest: ingest::Adds::default(),
             first: first_run::Form::default(),
-            watch: watch::Watch::default(),
-            trash: trash::Pending::default(),
+            out: trash::Counts::default(),
+            trash_seen: 0,
             notice: None,
             key_edit: None,
             panes: p.panes,
-            remember: remember::Remember::default(),
-            completing: complete::Completing::default(),
+            reading: remember::Reading::default(),
             exporting: export::Exporting::default(),
             drop_at: None,
             drop_named: None,
             drag: None,
-            clip: clip::Clip::default(),
             collections: collections::Collections::default(),
             reveal_after: None,
-            rx: None,
-            generation: 0,
-            trace,
-            keep: false,
             asked: None,
             data_rev: 0,
+            drawn: 0,
             assets: detail::Assets::default(),
         };
         #[cfg(target_arch = "wasm32")]
         s.show_sample(false);
-        s.read_registry();
+        s.take_projects();
         let start = p.project.filter(|p| s.projects.iter().any(|k| &k.path == p)).or_else(|| s.global.clone()).or_else(|| s.projects.first().map(|k| k.path.clone()));
         if let Some(path) = start {
             s.open(path);
@@ -469,8 +415,8 @@ impl State {
         s
     }
 
-    /// Start reading the project at `path` on a thread. The project shown before stays in view
-    /// (nothing acts on it) until the new one lands or [`KEEP_SHOWN`] passes (`stale`).
+    /// The project at `path` becomes the one shown. The one before stays in view (nothing acts
+    /// on it) until the new one is in or [`KEEP_SHOWN`] passes (`stale`).
     pub fn open(&mut self, path: PathBuf) {
         self.current = Some(path.clone());
         self.load = Load::Loading(path.clone());
@@ -481,44 +427,45 @@ impl State {
         self.tag = None;
         self.key_edit = None;
         self.table.reset_selection();
-        self.scan(path, false);
+        self.back.look(self.me, &path);
     }
 
-    /// Read the shown project again on a thread (the watcher saw more than a few items change):
-    /// the table stays as it is until the new one lands.
-    pub fn rescan(&mut self) {
-        if let (Some(path), Load::Ready) = (self.current.clone(), &self.load) {
-            self.scan(path, true);
+    /// Read the shown project again on a thread: the table stays as it is until it's in.
+    pub fn rescan(&self) {
+        if let Some(root) = &self.current {
+            self.back.rescan(root);
         }
     }
 
-    pub fn rescanning(&self) -> bool {
-        self.keep && self.rx.is_some()
+    /// The projects as the registry has them now, when they changed.
+    fn take_projects(&mut self) -> bool {
+        let rev = self.back.known_rev();
+        if std::mem::replace(&mut self.known_rev, rev) == rev {
+            return false;
+        }
+        let known = self.back.known();
+        (self.projects, self.global) = (known.projects, known.global);
+        self.shelf.stale = true;
+        true
     }
 
-    fn scan(&mut self, path: PathBuf, keep: bool) {
-        self.generation += 1;
-        self.keep = keep;
-        let generation = self.generation;
-        let (tx, rx) = channel();
-        self.rx = Some(rx);
-        let sort = self.sort;
-        let (failed, at) = (tx.clone(), path.clone());
-        let spawned = crate::background::spawn("library-scan", move || {
-            let t0 = rune::time::now();
-            let result = read_project(&path, sort);
-            let ms = t0.elapsed().as_secs_f64() * 1000.0;
-            // Not sent: a newer read (or another project) took this one's place.
-            if tx.send(Loaded { generation, path, result, ms }).is_ok() {
-                wake();
-            }
-        });
-        // No thread to read it on: said as the project not opening, never a table that waits.
-        if let Err(e) = spawned
-            && failed.send(Loaded { generation, path: at, result: Err(Unread::Failed { why: e.to_string(), settings: false }), ms: 0.0 }).is_ok()
-        {
-            wake();
+    /// The row the details pane shows, picked alone, and its attachments' hashes: if its folder
+    /// goes (renamed outside, `lib rename`), the item that has one of them now is the same one.
+    fn picked(&self) -> Option<(String, Vec<String>)> {
+        let d = self.data.as_ref()?;
+        let id = self.table.cursor().filter(|_| self.table.selected_len() <= 1)?;
+        let it = &d.lib.items[*d.by_id.get(id)?];
+        Some((id.to_string(), it.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect()))
+    }
+
+    /// Lets go of the items shown, so that a change to them is made in place when no other
+    /// window shows them (a copy of 5,000 is a few ms); [`take_in`] takes them again.
+    fn let_go(&mut self) -> Option<(String, Vec<String>)> {
+        let picked = self.picked();
+        if self.current.as_ref().is_some_and(|root| self.back.rev_of(root) == Some(self.data_rev)) {
+            self.data = None;
         }
+        picked
     }
 
     /// The project shown is the one being read's predecessor, kept in view for a moment: nothing
@@ -553,7 +500,7 @@ impl State {
 
     /// The rows the sidebar's pick and the search leave, in the sort's order.
     fn refilter(&mut self) {
-        let Some(d) = &self.data else {
+        let Some(d) = self.data.clone() else {
             self.visible.clear();
             self.shown_at.clear();
             return;
@@ -566,26 +513,28 @@ impl State {
             Pick::Collection(c) => filter.collection = Some(c.clone()),
             Pick::Tag(t) => filter.tags.push(t.clone()),
         }
-        let last_read = |it: &Item| self.remember.last_read(it);
+        let (r, trash) = (self.back.remember.borrow(), self.back.trash.borrow());
+        let last_read = |it: &Item| r.last_read(it);
         // Items Delete moved out of view stay out until their Undo's time is up: a set lookup per
         // row, none when nothing is (a linear search per row was 548 ms after Delete on 5,000).
-        let gone = (!self.trash.is_empty()).then_some(&self.trash);
-        self.visible = d.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], last_read) && lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir))).collect();
+        let gone = (!trash.is_empty()).then_some(&*trash);
+        self.visible = self.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], last_read) && lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir))).collect();
         self.shown_at.clear();
         self.shown_at.resize(d.rows.len(), u32::MAX);
         for (at, &i) in self.visible.iter().enumerate() {
             // Past u32::MAX rows (never), a row reads as not shown.
             self.shown_at[i] = u32::try_from(at).unwrap_or(u32::MAX);
         }
-        self.trash.recount(d, self.data_rev);
-        if self.trace {
+        trash::recount(&trash, &mut self.out, &d, self.data_rev);
+        if self.back.trace {
             trace(format_args!("library filtered {} of {} in {:.2} ms", self.visible.len(), d.rows.len(), t0.elapsed().as_secs_f64() * 1000.0));
         }
     }
 
     fn resort(&mut self) {
-        if let Some(d) = &mut self.data {
-            d.sorted = listing::sorted(&d.lib.items, &d.rows, self.sort.0, self.sort.1, |it| self.remember.last_read(it));
+        if let Some(d) = &self.data {
+            let r = self.back.remember.borrow();
+            self.sorted = listing::sorted(&d.lib.items, &d.rows, self.sort.0, self.sort.1, |it| r.last_read(it));
         }
         self.refilter();
     }
@@ -598,36 +547,6 @@ impl State {
             self.resort();
         }
     }
-}
-
-/// The project at `path` read whole: on the scan's thread. A folder the system keeps the app out
-/// of is said to be that, not missing.
-fn read_project(path: &Path, sort: (Column, bool)) -> Result<Data, Unread> {
-    let there = match std::fs::metadata(path) {
-        Ok(m) => m.is_dir(),
-        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => true,
-        Err(_) => false,
-    };
-    if !there {
-        return Err(Unread::Missing);
-    }
-    let project = Project::open(path, crate::brand::PROJECT_FILE).map_err(|e| match projects::Refused::new(&e, path) {
-        Some(r) => Unread::Failed { why: r.words, settings: r.settings },
-        None => Unread::Failed { why: why::why(&e), settings: false },
-    })?;
-    Ok(build(lanti_library::scan::scan(&project), sort))
-}
-
-/// The rows, ids, sort, tree and tags of a scanned project: on the scan's thread.
-fn build(lib: Library, sort: (Column, bool)) -> Data {
-    let rows: Vec<Listing> = lanti_library::scan::par_map(&lib.items, listing::listing);
-    let ids: Vec<String> = lib.items.iter().map(Item::rel_dir).collect();
-    let by_id = ids.iter().enumerate().map(|(i, id)| (id.clone(), i)).collect();
-    // By when it was last read, it's sorted again as it lands (`landed`): only the app knows it.
-    let sorted = listing::sorted(&lib.items, &rows, sort.0, sort.1, |_| None);
-    let tree = listing::collection_tree(&lib.items, &lib.collections);
-    let tags = listing::tag_counts(&lib.items);
-    Data { lib, rows, ids, by_id, sorted, tree, tags }
 }
 
 /// Whether the library or the shelf is the tab showing: picked, or no document is open.
@@ -709,28 +628,56 @@ pub fn step_tab(s: &mut App, forward: bool) -> bool {
 
 /// A scan is under way (for `--settle`, which waits for the table to fill).
 pub fn loading(s: &App) -> bool {
-    s.library.rx.is_some() || s.library.clip.busy()
+    s.library.current.as_ref().is_some_and(|root| s.library.back.scanning(root)) || s.library.back.clip.borrow().busy()
 }
 
-/// The scan landing, the watcher's changes, ingest's results and Undo's time: once a frame.
+/// Once a frame: what the back end finished, taken in and said here, and Undo's time.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    let mut changed = landed(s);
-    if changed {
+    let picked = s.library.let_go();
+    if let Some(due) = s.library.back.pump() {
+        tx.wake_after(due);
+    }
+    let drawn = s.library.back.drawn();
+    let mut changed = std::mem::replace(&mut s.library.drawn, drawn) != drawn;
+    s.library.take_projects();
+    let landed = take_in(s, picked);
+    changed |= landed;
+    s.library.hidden_changed();
+    s.library.take_rows();
+    if landed {
         ingest::reveal_waiting(s, tx);
     }
+    changed |= heard(s, tx);
     changed |= stale(s, tx);
     changed |= remember::poll(s, tx);
     changed |= shelf::poll(s, tx);
-    changed |= complete::poll(s);
     changed |= export::poll(s);
-    changed |= watch::poll(s, tx);
-    changed |= ingest::poll(s, tx);
-    changed |= trash::poll(s, tx);
-    changed |= clip::poll(s);
     changed |= tools::poll(s);
     changed |= notice::poll(s, tx);
     detail::poll(s);
     changed
+}
+
+/// What the back end has for this window, said or done.
+fn heard(s: &mut App, tx: &mut Tx) -> bool {
+    use back::News;
+    let news = s.library.back.news(s.library.me);
+    if news.is_empty() {
+        return false;
+    }
+    for n in news {
+        match n {
+            News::Failed(f) => s.library.failed = Some(f),
+            News::Notice(words, action) => notice::show(s, words, action),
+            News::Added(d) => ingest::landed(s, *d, tx),
+            News::PasteAgain => clip::start(s),
+            News::Renamed(from, to, moves) => annotations::moved(s, &from, &to, &moves),
+            News::Moved(moves) => annotations::follow(s, &moves),
+            News::Trashed(dirs) => annotations::trashed(s, &dirs),
+        }
+    }
+    ingest::settle(s, tx);
+    true
 }
 
 /// The project shown before a switch, past [`KEEP_SHOWN`] with the next not in yet, goes: the
@@ -747,180 +694,54 @@ fn stale(s: &mut App, tx: &mut Tx) -> bool {
         return false;
     }
     st.data = None;
+    st.data_rev = 0;
     st.visible.clear();
     st.shown_at.clear();
     true
 }
 
-fn landed(s: &mut App) -> bool {
-    let Some(rx) = &s.library.rx else { return false };
-    let Ok(l) = rx.try_recv() else { return false };
+/// The shown project's items as they are now, when they aren't the ones shown: read for the first
+/// time, read again, changed here or in another window. What's selected and the scroll stay: rows
+/// are keyed by their folder. `picked`: what [`State::let_go`] gave.
+fn take_in(s: &mut App, picked: Option<(String, Vec<String>)>) -> bool {
     let st = &mut s.library;
-    st.rx = None;
-    if l.generation != st.generation {
+    let Some((data, load, rev)) = st.current.as_ref().and_then(|root| st.back.shown(root)) else { return false };
+    let first = matches!(st.load, Load::Loading(_));
+    if rev == st.data_rev && !first {
+        st.data = data;
         return false;
     }
-    let keep = std::mem::take(&mut st.keep);
-    match l.result {
-        Ok(d) => {
-            if st.trace {
-                trace(format_args!("{:>7.1} ms library {}: {} items in {:.1} ms", crate::app::process_ms(), if keep { "read again" } else { "scanned" }, d.rows.len(), l.ms));
+    (st.data, st.load, st.data_rev) = (data, load, rev);
+    if let Some(d) = st.data.clone() {
+        if let Some((old, hashes)) = picked.filter(|(old, _)| !first && !d.by_id.contains_key(old))
+            && let Some(i) = hashes.iter().find_map(|h| d.attachment_by_hash(h)).map(|(i, _)| i)
+        {
+            let id = d.ids[i].clone();
+            if let Some(f) = st.field.as_mut().filter(|f| f.item == old) {
+                f.item.clone_from(&id);
             }
-            st.data = Some(d);
-            st.data_rev += 1;
-            st.load = Load::Ready;
-            st.refilter();
-            st.reads_changed();
-            // Items an add finished while this project was being read (a drop on it from another
-            // project): the scan may have run before they were written.
-            let added = st.ingest.added_here();
-            reload_items(s, &added);
-            watch::start(s);
-            annotations::check_moved(s);
+            st.table.select(id);
         }
-        Err(Unread::Missing) => {
-            st.data = None;
-            st.load = Load::Missing(l.path);
-            watch::stop(s);
-        }
-        Err(Unread::Failed { why, settings }) => {
-            st.data = None;
-            st.load = Load::Failed { path: l.path, why, settings };
-            watch::stop(s);
+        if let Pick::Tag(t) = &st.pick
+            && !d.tags.iter().any(|(x, _)| x == t)
+        {
+            st.pick = Pick::All;
         }
     }
-    true
-}
-
-/// Read again the items whose folders changed (the watcher, an edit here, ingest): each one read
-/// again in place, one that's gone dropped, a new one (a folder with `ref.bib` the project didn't
-/// have) added; the rows, sort, tree and tags made again. What's selected and the scroll stay:
-/// rows are keyed by their folder.
-pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
-    let Some(d) = s.library.data.as_ref().filter(|_| !dirs.is_empty()) else { return };
-    let read = read_items(&d.lib.project, dirs);
-    apply_read(s, read);
-}
-
-/// An item folder read again: its item and row, or `None` when it isn't one (any more).
-pub(super) type ReadItem = (PathBuf, Option<(Item, Listing)>);
-
-/// Read item folders of the project `p` from disk with the scan's rules
-/// (`lanti_library::scan::load_items`): on any thread (the watcher's reads run on one), the
-/// table taking them with [`apply_read`].
-pub(super) fn read_items(p: &Project, dirs: &[PathBuf]) -> Vec<ReadItem> {
-    lanti_library::scan::load_items(p, dirs)
-        .into_iter()
-        .map(|(dir, item)| {
-            let read = item.map(|item| {
-                let row = listing::listing(&item);
-                (item, row)
-            });
-            (dir, read)
-        })
-        .collect()
-}
-
-/// Items read again ([`read_items`]) into the table: changed in place, gone, or new.
-pub(super) fn apply_read(s: &mut App, read: Vec<ReadItem>) {
-    let st = &mut s.library;
-    let Some(d) = &mut st.data else { return };
-    st.data_rev += 1;
-    // The row the details pane shows, picked alone, and its attachments' hashes: if its folder
-    // goes (renamed outside, `lib rename`), the item that has one of them now is the same one.
-    let shown = st.table.cursor().filter(|_| st.table.selected_len() <= 1).and_then(|id| {
-        let it = &d.lib.items[*d.by_id.get(id)?];
-        Some((id.to_string(), it.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect::<Vec<_>>()))
-    });
-    let mut moved = false;
-    // Found by their row id rather than compared with every item's folder: 300 folders read
-    // again took 24.9 ms on the UI thread on 5,000 items that way. Rows that go are marked and
-    // taken out together after, so the indices `by_id` holds stay right meanwhile.
-    let refs = d.lib.project.refs_dirs();
-    let mut gone: Vec<bool> = Vec::new();
-    for (dir, item) in read {
-        match (row_of(d, &refs, &dir), item) {
-            (Some(i), Some((item, row))) => {
-                d.lib.items[i] = item;
-                d.rows[i] = row;
-                if let Some(g) = gone.get_mut(i) {
-                    *g = false;
-                }
-            }
-            (Some(i), None) => {
-                if gone.is_empty() {
-                    gone.resize(d.lib.items.len(), false);
-                }
-                gone[i] = true;
-                moved = true;
-            }
-            (None, Some((item, row))) => {
-                if !item.collection.is_empty() && !d.lib.collections.contains(&item.collection) {
-                    d.lib.collections.push(item.collection.clone());
-                    d.lib.collections.sort();
-                }
-                let id = item.rel_dir();
-                d.by_id.insert(id.clone(), d.lib.items.len());
-                d.rows.push(row);
-                d.ids.push(id);
-                d.lib.items.push(item);
-                moved = true;
-            }
-            (None, None) => {}
-        }
-    }
-    if gone.contains(&true) {
-        drop_gone(&mut d.lib.items, &gone);
-        drop_gone(&mut d.rows, &gone);
-        drop_gone(&mut d.ids, &gone);
-        d.by_id = d.ids.iter().enumerate().map(|(i, id)| (id.clone(), i)).collect();
-    }
-    if moved
-        && let Some((old, hashes)) = shown
-        && !d.by_id.contains_key(&old)
-        && let Some(i) = hashes.iter().find_map(|h| d.attachment_by_hash(h)).map(|(i, _)| i)
-    {
-        let id = d.ids[i].clone();
-        if let Some(f) = st.field.as_mut().filter(|f| f.item == old) {
-            f.item.clone_from(&id);
-        }
-        st.table.select(id);
-    }
-    d.tree = listing::collection_tree(&d.lib.items, &d.lib.collections);
-    d.tags = listing::tag_counts(&d.lib.items);
-    if let Pick::Tag(t) = &st.pick
-        && !d.tags.iter().any(|(x, _)| x == t)
-    {
-        st.pick = Pick::All;
-    }
+    st.shelf.stale = true;
     st.resort();
     // A tab on an item whose folder went (renamed outside the app) follows it, or says so.
     annotations::check_moved(s);
+    true
 }
 
-/// `v` without the entries `gone` marks (in order; those past its end stay).
-fn drop_gone<T>(v: &mut Vec<T>, gone: &[bool]) {
-    let mut at = 0;
-    v.retain(|_| {
-        at += 1;
-        !gone.get(at - 1).copied().unwrap_or(false)
-    });
-}
-
-/// The row of the item in the folder `dir`, by its row id ([`Item::rel_dir`]: the reference
-/// directory as the project names it, then the folders below it), checked against the item's
-/// folder. Every reference directory `dir` is below is tried: one may hold another.
-fn row_of(d: &Data, refs: &[(String, PathBuf)], dir: &std::path::Path) -> Option<usize> {
-    refs.iter().find_map(|(name, root)| {
-        let rel = dir.strip_prefix(root).ok()?;
-        let mut id = name.clone();
-        for part in rel.components() {
-            let std::path::Component::Normal(p) = part else { return None };
-            id.push('/');
-            id.push_str(&p.to_string_lossy());
-        }
-        d.by_id.get(&id).copied().filter(|&i| d.lib.items.get(i).is_some_and(|it| it.dir == dir))
-    })
+/// Read again the items of the shown project whose folders an edit here changed, in every window
+/// that shows them.
+pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
+    let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
+    let picked = s.library.let_go();
+    s.library.back.reload(&root, dirs);
+    take_in(s, picked);
 }
 
 /// The table's sort changed (a header click).

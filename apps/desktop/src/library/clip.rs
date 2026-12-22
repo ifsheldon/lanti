@@ -16,11 +16,14 @@
 //! elsewhere, which would paste the same items: those, by the same rules.
 //!
 //! What was cut shows dimmed in the table until it's pasted, or until the cut is dropped: Escape,
-//! another Copy or Cut, or a paste of something else. A cut pastes once; a copy can be pasted
+//! another Copy or Cut, or a paste of something else. Cut in one window, it can be pasted in
+//! another, as the clipboard is every window's. A cut pastes once; a copy can be pasted
 //! again (the second time the paper is in that project already, and says so).
 
+use super::back::{Back, News};
 use super::{Failed, Pick, notice};
 use crate::app::App;
+use crate::windows::Id;
 use lanti_library::transfer::{self, Mode, Options, Report, Status, What};
 use lanti_library::Project;
 use reader_i18n::t;
@@ -43,6 +46,7 @@ pub struct Held {
 
 /// A paste under way on a thread, until it lands.
 struct Going {
+    window: Id,
     mode: Mode,
     from: PathBuf,
     to: PathBuf,
@@ -55,8 +59,8 @@ struct Going {
 pub struct Clip {
     held: Option<Held>,
     going: Option<Going>,
-    /// Paste was asked for again while one was under way.
-    again: bool,
+    /// Paste was asked for again, in this window, while one was under way.
+    again: Option<Id>,
 }
 
 /// Cut and Copy can run: the library shows a project and nothing is being typed in.
@@ -131,13 +135,14 @@ fn take(s: &mut App, tx: &mut Tx, mode: Mode, coll: Option<String>) {
         text.push('\n');
     }
     tx.copy(text.clone());
-    s.library.clip.held = Some(Held { mode, root, what, dirs, text });
+    s.library.back.clip.borrow_mut().held = Some(Held { mode, root, what, dirs, text });
+    s.library.back.redraw();
     notice::show(s, words, None);
 }
 
 /// Whether the item in `dir` is cut and waiting to be pasted: the table shows it dimmed.
 pub fn dims(s: &App, dir: &Path) -> bool {
-    s.library.clip.held.as_ref().is_some_and(|h| h.mode == Mode::Move && h.dirs.contains(dir))
+    s.library.back.clip.borrow().held.as_ref().is_some_and(|h| h.mode == Mode::Move && h.dirs.contains(dir))
 }
 
 impl Clip {
@@ -149,17 +154,21 @@ impl Clip {
 
 /// Paste in a menu can run: something Copy or Cut took waits, none being pasted.
 pub fn can_paste(s: &App) -> bool {
-    super::can_add(s) && s.library.clip.held.is_some() && s.library.clip.going.is_none()
+    super::can_add(s) && {
+        let c = s.library.back.clip.borrow();
+        c.held.is_some() && c.going.is_none()
+    }
 }
 
 /// Something is cut (Escape drops it).
 pub fn has_cut(s: &App) -> bool {
-    super::shown(s) && s.library.clip.held.as_ref().is_some_and(|h| h.mode == Mode::Move)
+    super::shown(s) && s.library.back.clip.borrow().held.as_ref().is_some_and(|h| h.mode == Mode::Move)
 }
 
 /// Escape: the cut dropped, its rows no longer dimmed. The clipboard keeps the text.
 pub fn drop_cut(s: &mut App, _tx: &mut Tx) {
-    s.library.clip.held.take_if(|h| h.mode == Mode::Move);
+    s.library.back.clip.borrow_mut().held.take_if(|h| h.mode == Mode::Move);
+    s.library.back.redraw();
 }
 
 /// Edit ▸ Paste: the clipboard read, as Ctrl/Cmd+V does (`paste`).
@@ -170,29 +179,35 @@ pub fn paste_command(_s: &mut App, tx: &mut Tx) {
 /// A paste on the library: when it's what Copy or Cut put on the clipboard, paste those here
 /// and say true; otherwise false (the caller adds what was pasted), and a cut is dropped.
 pub fn paste(s: &mut App, content: &rune::ClipboardContent) -> bool {
-    let Some(h) = &s.library.clip.held else { return false };
-    if !content.files().is_empty() || content.text() != h.text {
-        s.library.clip.held = None;
-        return false;
-    }
-    // One at a time: a second Paste before the first lands runs once it has.
-    if s.library.clip.going.is_some() {
-        s.library.clip.again = true;
-        return true;
+    {
+        let mut c = s.library.back.clip.borrow_mut();
+        let Some(h) = &c.held else { return false };
+        if !content.files().is_empty() || content.text() != h.text {
+            c.held = None;
+            drop(c);
+            s.library.back.redraw();
+            return false;
+        }
+        // One at a time: a second Paste before the first lands runs once it has.
+        if c.going.is_some() {
+            c.again = Some(s.library.me);
+            return true;
+        }
     }
     start(s);
     true
 }
 
 /// The held items pasted into the collection picked, on a thread.
-fn start(s: &mut App) {
-    let Some(h) = &s.library.clip.held else { return };
+pub(super) fn start(s: &App) {
+    let mut c = s.library.back.clip.borrow_mut();
+    let Some(h) = &c.held else { return };
     let Some(to) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let collection: Vec<String> = match &s.library.pick {
         Pick::Collection(c) => c.split('/').map(str::to_string).collect(),
         _ => Vec::new(),
     };
-    let place = collection.last().cloned().unwrap_or_else(|| super::project_name(&lanti_library::registry::KnownProject { name: s.library.projects.iter().find(|k| k.path == to).and_then(|k| k.name.clone()), path: to.clone() }));
+    let place = collection.last().cloned().unwrap_or_else(|| s.library.back.name_of(&to));
     let (mode, from, what) = (h.mode, h.root.clone(), h.what.clone());
     let (send, rx) = channel();
     let failed = send.clone();
@@ -212,81 +227,89 @@ fn start(s: &mut App) {
     if let Err(e) = spawned {
         drop(failed.send(Err(lanti_library::Error::new("io", e.to_string()))));
     }
-    s.library.clip.going = Some(Going { mode, from, to, place, rx });
+    c.going = Some(Going { window: s.library.me, mode, from, to, place, rx });
 }
 
-/// Once a frame: a paste that landed, said, and the project read again.
-pub fn poll(s: &mut App) -> bool {
-    let Some(g) = &s.library.clip.going else { return false };
-    let Ok(r) = g.rx.try_recv() else { return false };
-    let Some(g) = s.library.clip.going.take() else { return false };
-    if g.mode == Mode::Move {
-        s.library.clip.held = None;
-    }
-    match r {
-        Ok(report) => landed(s, &g, &report),
-        Err(e) => {
-            let title = match e.code {
-                "copy_within_project" => t::library_paste_within().to_string(),
-                "into_itself" => t::library_paste_into_itself().to_string(),
-                _ => t::library_couldnt_paste_here().to_string(),
-            };
-            s.library.failed = Some(Failed { title, details: Some(super::why::why(&e)), shown: false });
+impl Back {
+    /// A paste that landed: said in its window, and the projects read again.
+    pub(super) fn pump_clip(&self) {
+        let (g, r, again) = {
+            let mut c = self.clip.borrow_mut();
+            let Some(Ok(r)) = c.going.as_ref().map(|g| g.rx.try_recv()) else { return };
+            let Some(g) = c.going.take() else { return };
+            if g.mode == Mode::Move {
+                c.held = None;
+            }
+            (g, r, c.again.take())
+        };
+        match r {
+            Ok(report) => self.pasted(&g, &report),
+            Err(e) => {
+                let title = match e.code {
+                    "copy_within_project" => t::library_paste_within().to_string(),
+                    "into_itself" => t::library_paste_into_itself().to_string(),
+                    _ => t::library_couldnt_paste_here().to_string(),
+                };
+                self.tell(g.window, News::Failed(Failed { title, details: Some(super::why::why(&e)), shown: false }));
+            }
         }
+        // Folders moved in or out, collections made or gone: read again where they show, keeping
+        // what's picked and selected (as the watcher's rescan does).
+        self.rescan(&g.to);
+        if g.from != g.to {
+            self.rescan(&g.from);
+        }
+        if let Some(w) = again {
+            self.tell(w, News::PasteAgain);
+        }
+        self.redraw();
     }
-    // Folders moved in or out of the project shown, collections made or gone: read it again,
-    // keeping what's picked and selected (as the watcher's rescan does).
-    s.library.rescan();
-    if std::mem::take(&mut s.library.clip.again) {
-        start(s);
-    }
-    true
-}
 
-fn landed(s: &mut App, g: &Going, report: &Report) {
-    let mut done = 0u64;
-    let mut already = None;
-    let mut failed = Vec::new();
-    for r in &report.items {
-        match &r.status {
-            Status::Done => {
-                done += 1;
-                if !report.same_project {
-                    super::remember::carried(s, &g.from, &r.key, &g.to, &r.new_key, g.mode == Mode::Move);
+    fn pasted(&self, g: &Going, report: &Report) {
+        let mut done = 0u64;
+        let mut already = None;
+        let mut failed = Vec::new();
+        for r in &report.items {
+            match &r.status {
+                Status::Done => {
+                    done += 1;
+                    if !report.same_project {
+                        super::remember::carried(self, &g.from, &r.key, &g.to, &r.new_key, g.mode == Mode::Move);
+                    }
                 }
+                Status::Unchanged => {}
+                Status::Duplicate { key, .. } => {
+                    already.get_or_insert_with(|| key.clone());
+                }
+                Status::Failed(e) => failed.push(format!("{}: {}", r.key, super::why::why(e))),
             }
-            Status::Unchanged => {}
-            Status::Duplicate { key, .. } => {
-                already.get_or_insert_with(|| key.clone());
-            }
-            Status::Failed(e) => failed.push(format!("{}: {}", r.key, super::why::why(e))),
         }
-    }
-    let project = super::project_name(&lanti_library::registry::KnownProject { name: s.library.projects.iter().find(|k| k.path == g.to).and_then(|k| k.name.clone()), path: g.to.clone() });
-    // Folders that moved are the app's own doing; tabs on a moved item's files follow it, into
-    // another project too (where the scan's hash lookup can't see).
-    s.library.watch.own(report.items.iter().filter(|r| matches!(r.status, Status::Done)).flat_map(|r| [r.from.clone(), r.to.clone()]));
-    if g.mode == Mode::Move {
-        let moves: Vec<(PathBuf, PathBuf)> = report.items.iter().filter(|r| matches!(r.status, Status::Done)).map(|r| (r.from.clone(), r.to.clone())).collect();
-        super::annotations::follow(s, &moves);
-    }
-    let mut words = Vec::new();
-    if done > 0 {
-        words.push(if g.mode == Mode::Move { t::library_pasted_moved(done, &g.place) } else { t::library_pasted_copied(done, &g.place) });
-    }
-    if let Some(key) = already {
-        words.push(t::library_already_in(&project, &key));
-    }
-    // By spec 7.2 the same paper is the same PDF or identifier; a title, authors and year alike
-    // are said, not refused (as `lib add` does).
-    if let Some(r) = report.items.iter().find(|r| matches!(r.status, Status::Done) && !r.possible_duplicates.is_empty()) {
-        words.push(t::library_may_be_same(&r.new_key, &r.possible_duplicates[0]));
-    }
-    if !words.is_empty() {
-        notice::show(s, words.join(" "), None);
-    }
-    if !failed.is_empty() {
-        tracing::warn!("couldn't paste: {}", failed.join("; "));
-        s.library.failed = Some(Failed { title: t::library_couldnt_paste(failed.len() as u64), details: Some(failed.join("\n")), shown: false });
+        let project = self.name_of(&g.to);
+        // Folders that moved are the app's own doing; tabs on a moved item's files follow it, into
+        // another project too (where the scan's hash lookup can't see).
+        self.own(report.items.iter().filter(|r| matches!(r.status, Status::Done)).flat_map(|r| [r.from.clone(), r.to.clone()]));
+        if g.mode == Mode::Move {
+            let moves: Vec<(PathBuf, PathBuf)> = report.items.iter().filter(|r| matches!(r.status, Status::Done)).map(|r| (r.from.clone(), r.to.clone())).collect();
+            self.tell_others(None, || News::Moved(moves.clone()));
+        }
+        let mut words = Vec::new();
+        if done > 0 {
+            words.push(if g.mode == Mode::Move { t::library_pasted_moved(done, &g.place) } else { t::library_pasted_copied(done, &g.place) });
+        }
+        if let Some(key) = already {
+            words.push(t::library_already_in(&project, &key));
+        }
+        // By spec 7.2 the same paper is the same PDF or identifier; a title, authors and year alike
+        // are said, not refused (as `lib add` does).
+        if let Some(r) = report.items.iter().find(|r| matches!(r.status, Status::Done) && !r.possible_duplicates.is_empty()) {
+            words.push(t::library_may_be_same(&r.new_key, &r.possible_duplicates[0]));
+        }
+        if !words.is_empty() {
+            self.tell(g.window, News::Notice(words.join(" "), None));
+        }
+        if !failed.is_empty() {
+            tracing::warn!("couldn't paste: {}", failed.join("; "));
+            self.tell(g.window, News::Failed(Failed { title: t::library_couldnt_paste(failed.len() as u64), details: Some(failed.join("\n")), shown: false }));
+        }
     }
 }

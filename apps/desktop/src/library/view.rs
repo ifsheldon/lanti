@@ -254,11 +254,11 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
         .child(field)
         .children(recent_button(s, k));
     let shown = st.data.as_ref().map(|d| {
-        let n = d.rows.len().saturating_sub(st.trash.counts().total);
+        let n = d.rows.len().saturating_sub(st.out.total);
         if st.visible.len() == n { t::library_items(n as u64) } else { t::library_items_of(st.visible.len() as u64, n as u64) }
     });
     // Adding several: how far, quietly, and Stop (what hasn't started is dropped).
-    let progress = st.ingest.progress().map(|(at, of)| {
+    let progress = st.ingest.progress.map(|(at, of)| {
         let stop = IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_stop_adding()).on_press(|s: &mut App| super::ingest::cancel(s)).build(k).key("library-stop-adding");
         row().key("library-progress").gap(2.0).center_y().child(rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k)).child(text(t::library_adding(at as u64, of as u64)).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted).pl(4.0)).child(stop)
     });
@@ -295,7 +295,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
 fn recent_button(s: &App, k: &Kit) -> Option<El> {
     let st = &s.library;
     let root = &st.data.as_ref()?.lib.project.root;
-    if !st.search.text.is_empty() || st.remember.searches(root).is_empty() {
+    if !st.search.text.is_empty() || super::remember::store(s).searches(root).is_empty() {
         return None;
     }
     let b = IconButton::new(&ic::CHEVRON_DOWN).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_recent_searches()).on_press(|s: &mut App, _tx: &mut Tx| recent_menu(s)).build(k).key("library-recent");
@@ -305,7 +305,7 @@ fn recent_button(s: &App, k: &Kit) -> Option<El> {
 fn recent_menu(s: &mut App) {
     use crate::own_menu::{At, Item as MenuItem, Rows};
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
-    let list: Vec<String> = s.library.remember.searches(&root).to_vec();
+    let list: Vec<String> = super::remember::store(s).searches(&root).to_vec();
     let mut rows = Rows::new();
     for (i, q) in list.iter().enumerate() {
         rows = rows.item(MenuItem::new(format!("q{i}"), q.clone()).icon(&ic::MAGNIFYING_GLASS));

@@ -12,6 +12,7 @@ use rune::dirs::AppDirs;
 use rune::{TextEdit, Tx, Waker};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -176,6 +177,9 @@ pub struct App {
     pub waker: Option<Waker>,
     /// The library tab (`library`): the first tab, over the documents' while it shows.
     pub library: crate::library::State,
+    /// What every window shares, and which one this is.
+    pub shared: Rc<crate::windows::Shared>,
+    pub id: crate::windows::Id,
     #[cfg(feature = "fs")]
     pub(crate) watcher: crate::files::watch::Watcher,
     pub opened_tx: Sender<Opened>,
@@ -428,6 +432,8 @@ pub fn init_with(headless: bool) -> App {
         None => channel(),
     };
     let prefetch = Prefetch::start();
+    let shared = crate::windows::Shared::new();
+    let id = shared.windows.open();
     reader_core::set_display_list_budget(DISPLAY_LIST_BUDGET);
     // Text edits look for characters in the document's other subsets of a font: what was found
     // is kept with the OCR cache, by file.
@@ -445,7 +451,9 @@ pub fn init_with(headless: bool) -> App {
         viewport: [0.0, 0.0],
         scale: 2.0,
         waker: None,
-        library: crate::library::State::new(),
+        library: crate::library::State::new(Rc::clone(&shared.library), id),
+        shared,
+        id,
         #[cfg(feature = "fs")]
         watcher: Default::default(),
         opened_tx,
@@ -724,7 +732,7 @@ pub fn setup(s: &mut App, waker: Waker) {
     crate::boot::set_waker(waker.clone());
     crate::updater::set_waker(waker.clone());
     crate::media::setup(&mut s.media, waker.clone());
-    crate::library::set_waker(waker.clone());
+    crate::windows::set_waker(s.id, waker.clone());
     crate::library::tools::start();
     crate::store::start();
     s.waker = Some(waker);

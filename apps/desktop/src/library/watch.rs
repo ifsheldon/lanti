@@ -1,4 +1,4 @@
-//! Staying in step with the disk (spec 12): the current project's reference directories are
+//! Staying in step with the disk (spec 12): the reference directories of a project a window shows are
 //! watched, and what changes there (an agent's `lib add`, a hand edit of `ref.bib`, a `git
 //! checkout`) shows in the table without a reload by hand.
 //!
@@ -15,10 +15,8 @@
 //! collection removed: that was a rescan of the whole project (about 50 ms on a thread for 5,000
 //! items) after every key rename and Delete.
 
-use super::{Data, platform};
-use crate::app::App;
-use lanti_library::scan::{Changed, Places};
-use std::collections::HashSet;
+use super::platform;
+use lanti_library::index::{Index, ReadItem, read_items};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use rune::time::Instant;
@@ -48,7 +46,7 @@ pub struct Watch {
 }
 
 struct Reading {
-    rx: std::sync::mpsc::Receiver<Vec<super::ReadItem>>,
+    rx: std::sync::mpsc::Receiver<Vec<ReadItem>>,
     /// The items' revision when the read began: changed since (the app wrote, a rescan landed),
     /// what was read may be older than the table, so those folders are read again instead.
     rev: u64,
@@ -85,188 +83,148 @@ struct Changes {
     generation: u64,
 }
 
-/// Watch the project just read (its reference directories), replacing any watcher before.
-pub fn start(s: &mut App) {
-    let st = &mut s.library;
-    let Some(d) = &st.data else { return };
-    let there = |p: &Path| !d.lib.problems.iter().any(|x| x.code == "refs_missing" && x.path == p);
-    let dirs: Vec<(PathBuf, bool)> = d.lib.project.refs_dirs().into_iter().map(|(_, p)| { let t = there(&p); (p, t) }).collect();
-    if st.watch.watcher.is_some() && st.watch.dirs == dirs {
-        return;
-    }
-    stop(s);
-    let w = &mut s.library.watch;
-    w.dirs.clone_from(&dirs);
-    let dirs: Vec<PathBuf> = dirs.into_iter().map(|(p, _)| p).collect();
-    let generation = {
-        let mut c = w.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        c.generation += 1;
-        c.paths.clear();
-        c.all = false;
-        c.last = None;
-        c.generation
-    };
-    let changes = std::sync::Arc::clone(&w.changes);
-    let (tx, rx) = std::sync::mpsc::channel();
-    w.starting = Some(rx);
-    let failed = tx.clone();
-    let spawned = crate::background::spawn("library-watch", move || {
-        let made = platform::watch(&dirs, move |paths| {
-            let mut c = changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if c.generation != generation {
-                return;
+/// What a look at the watcher comes to: `Back::pump_watch` does it.
+pub(super) enum Act {
+    Nothing,
+    /// Changes still coming in: look again after this.
+    Wait(Duration),
+    /// Items read again, for the table.
+    Read(Vec<ReadItem>),
+    /// Too much changed, or the collections did: the project read again.
+    Rescan,
+    /// The folders can't be watched, and why.
+    Failed(String),
+}
+
+impl Watch {
+    /// Watch the project just read (its reference directories), replacing any watcher before.
+    pub(super) fn start(&mut self, d: &Index) {
+        let there = |p: &Path| !d.lib.problems.iter().any(|x| x.code == "refs_missing" && x.path == p);
+        let dirs: Vec<(PathBuf, bool)> = d.lib.project.refs_dirs().into_iter().map(|(_, p)| { let t = there(&p); (p, t) }).collect();
+        if self.watcher.is_some() && self.dirs == dirs {
+            return;
+        }
+        (self.watcher, self.reading) = (None, None);
+        self.own.clear();
+        self.dirs.clone_from(&dirs);
+        let dirs: Vec<PathBuf> = dirs.into_iter().map(|(p, _)| p).collect();
+        let generation = {
+            let mut c = self.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            c.generation += 1;
+            c.paths.clear();
+            c.all = false;
+            c.last = None;
+            c.generation
+        };
+        let changes = Arc::clone(&self.changes);
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.starting = Some(rx);
+        let failed = tx.clone();
+        let spawned = crate::background::spawn("library-watch", move || {
+            let made = platform::watch(&dirs, move |paths| {
+                let mut c = changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if c.generation != generation {
+                    return;
+                }
+                match paths {
+                    Some(p) => c.paths.extend(p),
+                    None => c.all = true,
+                }
+                c.last = Some(Instant::now());
+                c.first.get_or_insert_with(Instant::now);
+                drop(c);
+                super::wake();
+            });
+            if let Err(e) = &made {
+                tracing::warn!("the library's folders can't be watched: {e}");
             }
-            match paths {
-                Some(p) => c.paths.extend(p),
-                None => c.all = true,
+            if tx.send(made).is_ok() {
+                super::wake();
             }
-            c.last = Some(Instant::now());
-            c.first.get_or_insert_with(Instant::now);
-            drop(c);
-            super::wake();
         });
-        if let Err(e) = &made {
-            tracing::warn!("the library's folders can't be watched: {e}");
-        }
-        if tx.send(made).is_ok() {
-            super::wake();
-        }
-    });
-    // No thread: the folders aren't watched, said as a watcher that couldn't start.
-    if let Err(e) = spawned {
-        drop(failed.send(Err(e.to_string())));
-    }
-}
-
-pub fn stop(s: &mut App) {
-    let w = &mut s.library.watch;
-    w.watcher = None;
-    w.starting = None;
-    w.dirs.clear();
-    w.own.clear();
-    w.reading = None;
-    w.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner).generation += 1;
-}
-
-/// Once a frame: a watcher made, and changes that have been quiet long enough handled.
-pub fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
-    let w = &mut s.library.watch;
-    if let Some(rx) = &w.starting
-        && let Ok(made) = rx.try_recv()
-    {
-        w.starting = None;
-        match made {
-            Ok(m) => w.watcher = Some(m),
-            // The table no longer follows the disk: said (interaction.md: an error never only in the
-            // log), with what to do.
-            #[cfg(not(target_arch = "wasm32"))]
-            Err(why) => s.library.failed = Some(super::Failed { title: reader_i18n::t::library_couldnt_watch().to_string(), details: Some(why), shown: false }),
-            #[cfg(target_arch = "wasm32")]
-            Err(_) => {}
+        // No thread: the folders aren't watched, said as a watcher that couldn't start.
+        if let Err(e) = spawned {
+            drop(failed.send(Err(e.to_string())));
         }
     }
-    let mut read = false;
-    if let Some(items) = w.reading.as_ref().and_then(|r| r.rx.try_recv().ok())
-        && let Some(r) = w.reading.take()
-    {
-        if s.library.data_rev == r.rev {
-            super::apply_read(s, items);
-            if s.library.trace {
-                let since = r.first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
-                super::trace(format_args!("library: {} changes on disk, {} items read again in {:.2} ms on a thread, {since:.1} ms after the first change", r.changes, r.dirs.len(), r.began.elapsed().as_secs_f64() * 1000.0));
+
+    /// A watcher made, and changes that have been quiet long enough handled. `d` and `rev`: the
+    /// project's items now; `scanning`: it is being read again.
+    pub(super) fn poll(&mut self, d: Option<&Index>, rev: u64, scanning: bool, trace: bool) -> Act {
+        if let Some(rx) = &self.starting
+            && let Ok(made) = rx.try_recv()
+        {
+            self.starting = None;
+            match made {
+                Ok(m) => self.watcher = Some(m),
+                // The table no longer follows the disk: said (interaction.md: an error never only
+                // in the log), with what to do. A page has no disk to follow.
+                Err(why) if cfg!(not(target_arch = "wasm32")) => return Act::Failed(why),
+                Err(_) => {}
             }
-        } else {
-            let mut c = s.library.watch.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+        if let Some(items) = self.reading.as_ref().and_then(|r| r.rx.try_recv().ok())
+            && let Some(r) = self.reading.take()
+        {
+            if rev == r.rev {
+                if trace {
+                    let since = r.first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
+                    super::trace(format_args!("library: {} changes on disk, {} items read again in {:.2} ms on a thread, {since:.1} ms after the first change", r.changes, r.dirs.len(), r.began.elapsed().as_secs_f64() * 1000.0));
+                }
+                // What came in meanwhile, at the next look.
+                super::wake();
+                return Act::Read(items);
+            }
+            let mut c = self.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             c.paths.extend(r.dirs);
             // Handled below, now: they were quiet already.
             c.last.get_or_insert_with(|| Instant::now().checked_sub(QUIET).unwrap_or_else(Instant::now));
             c.first = c.first.or(r.first);
         }
-        read = true;
-    }
-    let w = &mut s.library.watch;
-    let (paths, all, first) = {
-        let mut c = w.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(last) = c.last else { return read };
-        let since = last.elapsed();
-        if since < QUIET {
-            tx.wake_after(QUIET.saturating_sub(since));
-            return read;
-        }
-        c.last = None;
-        (std::mem::take(&mut c.paths), std::mem::take(&mut c.all), c.first.take())
-    };
-    // A rescan already on its way reads everything, and a read on its way may be older than
-    // these: they go after it.
-    if s.library.rescanning() || s.library.watch.reading.is_some() {
-        let mut c = s.library.watch.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        c.paths.extend(paths);
-        c.all |= all;
-        c.last = Some(Instant::now());
-        c.first = first;
-        drop(c);
-        tx.wake_after(QUIET);
-        return read;
-    }
-    let Some(d) = &s.library.data else { return read };
-    let w = &mut s.library.watch;
-    w.own.retain(|(_, at)| at.elapsed() < OWN);
-    match affected(d, &w.own, &paths) {
-        Some(dirs) if !all && dirs.len() <= IN_PLACE => {
+        // A rescan already on its way reads everything, and a read on its way may be older than
+        // what came since: that goes after it.
+        let busy = scanning || self.reading.is_some();
+        let (paths, all, first) = {
+            let mut c = self.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let Some(last) = c.last else { return Act::Nothing };
+            let since = last.elapsed();
+            if since < QUIET {
+                return Act::Wait(QUIET.saturating_sub(since));
+            }
+            if busy {
+                return Act::Wait(QUIET);
+            }
+            c.last = None;
+            (std::mem::take(&mut c.paths), std::mem::take(&mut c.all), c.first.take())
+        };
+        let Some(d) = d else { return Act::Nothing };
+        self.own.retain(|(_, at)| at.elapsed() < OWN);
+        if let Some(dirs) = d.affected(self.own.iter().map(|(p, _)| p.as_path()), &paths)
+            && !all
+            && dirs.len() <= IN_PLACE
+        {
             if dirs.is_empty() {
-                return read;
+                return Act::Nothing;
             }
             let (tx, rx) = std::sync::mpsc::channel();
             let (project, todo) = (d.lib.project.clone(), dirs.clone());
             let spawned = crate::background::spawn("library-reread", move || {
-                // Not sent: a rescan or a stop took its place.
-                if tx.send(super::read_items(&project, &todo)).is_ok() {
+                // Not sent: no window shows the project any more.
+                if tx.send(read_items(&project, &todo)).is_ok() {
                     super::wake();
                 }
             });
             if spawned.is_ok() {
-                s.library.watch.reading = Some(Reading { rx, rev: s.library.data_rev, dirs, changes: paths.len(), first, began: Instant::now() });
-                return read;
+                self.reading = Some(Reading { rx, rev, dirs, changes: paths.len(), first, began: Instant::now() });
+                return Act::Nothing;
             }
             // No thread for a few items: the whole project read again, which says if it fails.
-            s.library.rescan();
+            return Act::Rescan;
         }
-        _ => {
-            if s.library.trace {
-                let since = first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
-                super::trace(format_args!("library: {} changes on disk{}, {since:.1} ms after the first: rescanning", paths.len(), if all { " (lost count)" } else { "" }));
-            }
-            s.library.rescan();
+        if trace {
+            let since = first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
+            super::trace(format_args!("library: {} changes on disk{}, {since:.1} ms after the first: rescanning", paths.len(), if all { " (lost count)" } else { "" }));
         }
+        Act::Rescan
     }
-    true
-}
-
-/// The item folders `paths` touched, or `None` when the change is the collections' own (a
-/// folder that isn't an item made or removed) or a reference directory came or went: then the
-/// tree must be read again. Which folder is
-/// an item is the scan's rule (`lanti_library::scan::Places`).
-fn affected(d: &Data, own: &[(PathBuf, Instant)], paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
-    let known: HashSet<&Path> = d.lib.items.iter().map(|i| i.dir.as_path()).collect();
-    let places = Places::new(&d.lib.project);
-    if places.refs_changed(&d.lib) {
-        return None;
-    }
-    let mut out: Vec<PathBuf> = Vec::new();
-    let mut seen: HashSet<PathBuf> = HashSet::new();
-    for p in paths {
-        // In a folder the app moved: that item, read again (gone, it leaves the table).
-        let dir = match own.iter().find(|(o, _)| p.starts_with(o)) {
-            Some((dir, _)) => dir.clone(),
-            None => match places.changed(p, |dir| known.contains(dir)) {
-                Changed::Item(dir) => dir,
-                Changed::Collection => return None,
-                Changed::Ignored => continue,
-            },
-        };
-        if seen.insert(dir.clone()) {
-            out.push(dir);
-        }
-    }
-    Some(out)
 }

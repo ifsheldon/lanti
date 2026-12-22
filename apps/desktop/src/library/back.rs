@@ -1,0 +1,411 @@
+//! The library behind every window: the projects read in and watched, papers coming in, Deletes
+//! waiting for their Undo, what is remembered outside the projects. There is one of it however
+//! many windows are open (docs/plans/windows.md); a window keeps only what it shows of it (which
+//! project, the selection, the search) and an `Rc` of the project's items as they are now.
+//!
+//! It knows no `App`, no selection and no dialog. A window asks (`look`, `rescan`, an add, a
+//! Delete); [`Back::pump`], which any window runs once a frame, takes in what the threads
+//! finished; and what a window has to say or do about it waits in that window's [`News`]. A
+//! project's items carry a revision, so a window that finds another one than it shows takes the
+//! new ones (`library::take_in`): every window is in step by its next frame.
+//!
+//! All of it is on the UI thread, one change after another, so nothing here can race. Borrows
+//! are kept inside a function each: none is held while another part is asked.
+
+use super::{Failed, KnownProject, Load, clip, complete, ingest, notice, projects, remember, shelf, trace, trash, watch, why};
+use crate::windows::{Id, Windows};
+use lanti_library::index::{Index, ReadItem, read_items};
+use lanti_library::Project;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, VecDeque};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
+
+/// Something a window has to say, or to do with its tabs.
+pub enum News {
+    Failed(Failed),
+    Notice(String, Option<notice::Action>),
+    /// An input this window added is in, or why it isn't.
+    Added(Box<ingest::Done>),
+    /// This window's Paste landed, and Paste was asked for again meanwhile.
+    PasteAgain,
+    /// An item's key was renamed in another window: its folder (from, to) and its files' names.
+    Renamed(PathBuf, PathBuf, Vec<(String, String)>),
+    /// Item folders moved to another place (from, to).
+    Moved(Vec<(PathBuf, PathBuf)>),
+    /// Item folders gone to the trash.
+    Trashed(Vec<PathBuf>),
+}
+
+/// The projects the registry knows, the global one first.
+#[derive(Clone, Default)]
+pub struct Known {
+    pub projects: Vec<KnownProject>,
+    pub global: Option<PathBuf>,
+}
+
+/// A project some window shows.
+struct Open {
+    load: Load,
+    /// Its items as they are now. Windows hold the same `Rc`: a change is made in place when
+    /// none does (the one that asks lets go of its own first), else on a copy they take next.
+    data: Option<Rc<Index>>,
+    /// Another number whenever `data` or `load` is another, never one used before.
+    rev: u64,
+    scan: Option<Scan>,
+    watch: watch::Watch,
+}
+
+struct Scan {
+    rx: Receiver<Loaded>,
+    /// Item folders written while it ran, which it may have read before they were.
+    touched: Vec<PathBuf>,
+}
+
+struct Loaded {
+    result: Result<Index, Unread>,
+    ms: f64,
+}
+
+/// Why a project wasn't read.
+enum Unread {
+    /// Its folder isn't there.
+    Missing,
+    Failed { why: String, settings: bool },
+}
+
+pub struct Back {
+    pub(super) windows: Rc<Windows>,
+    /// Load and keystroke timings for `READER_TRACE`.
+    pub(super) trace: bool,
+    known: RefCell<Known>,
+    known_rev: Cell<u64>,
+    open: RefCell<BTreeMap<PathBuf, Open>>,
+    /// The project each window shows: one none does is dropped.
+    viewing: RefCell<BTreeMap<Id, PathBuf>>,
+    news: RefCell<BTreeMap<Id, VecDeque<News>>>,
+    rev: Cell<u64>,
+    /// Bumped whenever something a window draws is another: it draws again.
+    drawn: Cell<u64>,
+    pub remember: RefCell<remember::Remember>,
+    pub ingest: RefCell<ingest::Queue>,
+    pub trash: RefCell<trash::Pending>,
+    pub completing: RefCell<complete::Completing>,
+    /// What Copy or Cut took, and a paste under way.
+    pub clip: RefCell<clip::Clip>,
+    pub shelf: RefCell<shelf::Shared>,
+}
+
+impl Back {
+    pub fn new(windows: Rc<Windows>) -> Back {
+        let b = Back {
+            windows,
+            trace: std::env::var_os(crate::brand::env_var("TRACE")).is_some(),
+            known: RefCell::default(),
+            known_rev: Cell::new(0),
+            open: RefCell::default(),
+            viewing: RefCell::default(),
+            news: RefCell::default(),
+            rev: Cell::new(0),
+            drawn: Cell::new(0),
+            remember: RefCell::default(),
+            ingest: RefCell::default(),
+            trash: RefCell::default(),
+            completing: RefCell::default(),
+            clip: RefCell::default(),
+            shelf: RefCell::default(),
+        };
+        b.read_registry();
+        b
+    }
+
+    /// Something a window draws is another: every window looks.
+    pub(super) fn redraw(&self) {
+        self.drawn.set(self.drawn.get() + 1);
+        // A window alone is the one asking, or the one looking: it draws anyway.
+        if self.windows.count() > 1 {
+            super::wake();
+        }
+    }
+
+    pub(super) fn drawn(&self) -> u64 {
+        self.drawn.get()
+    }
+
+    fn next_rev(&self) -> u64 {
+        self.rev.set(self.rev.get() + 1);
+        self.rev.get()
+    }
+
+    // ---- Windows ----
+
+    /// For window `to`; when it has closed, for the one last used.
+    pub(super) fn tell(&self, to: Id, n: News) {
+        let to = if self.windows.is_open(to) { to } else { self.windows.last_used().unwrap_or(to) };
+        self.news.borrow_mut().entry(to).or_default().push_back(n);
+        self.redraw();
+    }
+
+    /// For every window but `me`, which did it.
+    pub(super) fn tell_others(&self, me: Option<Id>, n: impl Fn() -> News) {
+        for w in self.windows.all().into_iter().filter(|&w| Some(w) != me) {
+            self.tell(w, n());
+        }
+    }
+
+    pub(super) fn news(&self, me: Id) -> VecDeque<News> {
+        self.news.borrow_mut().remove(&me).unwrap_or_default()
+    }
+
+    /// Window `id` closed (after `Windows::closed`): what it was waiting for goes on for the one
+    /// last used, and the project only it showed is let go of.
+    pub fn window_closed(&self, id: Id) {
+        self.viewing.borrow_mut().remove(&id);
+        self.drop_unseen();
+        let Some(to) = self.windows.last_used() else { return };
+        self.ingest.borrow_mut().hand_over(id, to);
+        self.trash.borrow_mut().hand_over(id, to);
+        self.shelf.borrow_mut().closed(id);
+        let left = self.news.borrow_mut().remove(&id).unwrap_or_default();
+        for n in left {
+            // The rest was about its own tabs.
+            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_)) {
+                self.tell(to, n);
+            }
+        }
+        self.redraw();
+    }
+
+    // ---- The registry ----
+
+    /// The registry again: the projects, global first.
+    pub(super) fn read_registry(&self) {
+        *self.known.borrow_mut() = projects::read_registry();
+        self.known_rev.set(self.known_rev.get() + 1);
+        self.redraw();
+    }
+
+    pub(super) fn known_rev(&self) -> u64 {
+        self.known_rev.get()
+    }
+
+    pub(super) fn known(&self) -> Known {
+        self.known.borrow().clone()
+    }
+
+    /// How a project is named: the registry's name for it, else its folder's.
+    pub(super) fn name_of(&self, root: &Path) -> String {
+        let known = self.known.borrow();
+        known.projects.iter().find(|p| p.path == root).map_or_else(|| projects::project_name(&KnownProject { path: root.to_path_buf(), name: None }), projects::project_name)
+    }
+
+    // ---- Projects ----
+
+    /// Window `me` shows the project at `root` from here on: read now, unless another window has
+    /// it already.
+    pub(super) fn look(&self, me: Id, root: &Path) {
+        self.viewing.borrow_mut().insert(me, root.to_path_buf());
+        self.drop_unseen();
+        let ready = self.open.borrow().get(root).is_some_and(|o| matches!(o.load, Load::Ready) || o.scan.is_some());
+        if !ready {
+            self.scan(root);
+        }
+        super::wake();
+    }
+
+    fn drop_unseen(&self) {
+        let viewing = self.viewing.borrow();
+        self.open.borrow_mut().retain(|root, _| viewing.values().any(|v| v == root));
+    }
+
+    /// Read the project at `root` again on a thread, where it's open (the watcher saw more than
+    /// a few items change): windows go on showing it as it was until then.
+    pub(super) fn rescan(&self, root: &Path) {
+        if self.open.borrow().get(root).is_some_and(|o| matches!(o.load, Load::Ready)) {
+            self.scan(root);
+        }
+    }
+
+    pub(super) fn scanning(&self, root: &Path) -> bool {
+        self.open.borrow().get(root).is_some_and(|o| o.scan.is_some())
+    }
+
+    fn scan(&self, root: &Path) {
+        let (tx, rx) = channel();
+        {
+            let mut open = self.open.borrow_mut();
+            let o = open.entry(root.to_path_buf()).or_insert_with(|| Open { load: Load::Loading(root.to_path_buf()), data: None, rev: 0, scan: None, watch: watch::Watch::default() });
+            if !matches!(o.load, Load::Ready) {
+                o.load = Load::Loading(root.to_path_buf());
+            }
+            // One under way before it has no one listening any more.
+            o.scan = Some(Scan { rx, touched: Vec::new() });
+        }
+        let (failed, at) = (tx.clone(), root.to_path_buf());
+        let spawned = crate::background::spawn("library-scan", move || {
+            let t0 = rune::time::now();
+            let result = read_project(&at);
+            let ms = t0.elapsed().as_secs_f64() * 1000.0;
+            // Not sent: a newer read took this one's place, or no window shows the project.
+            if tx.send(Loaded { result, ms }).is_ok() {
+                super::wake();
+            }
+        });
+        // No thread to read it on: said as the project not opening, never a table that waits.
+        if let Err(e) = spawned
+            && failed.send(Loaded { result: Err(Unread::Failed { why: e.to_string(), settings: false }), ms: 0.0 }).is_ok()
+        {
+            super::wake();
+        }
+    }
+
+    /// The project's items, how reading it went, and their revision: `None` while it's first
+    /// being read.
+    pub(super) fn shown(&self, root: &Path) -> Option<(Option<Rc<Index>>, Load, u64)> {
+        let open = self.open.borrow();
+        let o = open.get(root).filter(|o| !matches!(o.load, Load::Loading(_)))?;
+        Some((o.data.clone(), o.load.clone(), o.rev))
+    }
+
+    pub(super) fn rev_of(&self, root: &Path) -> Option<u64> {
+        self.open.borrow().get(root).map(|o| o.rev)
+    }
+
+    /// The items of the project at `root`, when some window has it open and it is read.
+    pub(super) fn data(&self, root: &Path) -> Option<Rc<Index>> {
+        self.open.borrow().get(root)?.data.clone()
+    }
+
+    /// The items of `root` whose folders changed read again and put in place.
+    pub(super) fn reload(&self, root: &Path, dirs: &[PathBuf]) {
+        let Some(project) = self.open.borrow().get(root).and_then(|o| o.data.as_ref()).map(|d| d.lib.project.clone()) else { return };
+        if !dirs.is_empty() {
+            self.apply(root, read_items(&project, dirs));
+        }
+    }
+
+    pub(super) fn apply(&self, root: &Path, read: Vec<ReadItem>) {
+        let rev = self.next_rev();
+        {
+            let mut open = self.open.borrow_mut();
+            let Some(o) = open.get_mut(root) else { return };
+            if let Some(s) = &mut o.scan {
+                s.touched.extend(read.iter().map(|(dir, _)| dir.clone()));
+            }
+            let Some(d) = &mut o.data else { return };
+            Rc::make_mut(d).apply(read);
+            o.rev = rev;
+        }
+        self.redraw();
+    }
+
+    /// Item folders the app is about to rename, move or send to the trash, wherever they are.
+    pub(super) fn own(&self, dirs: impl IntoIterator<Item = PathBuf>) {
+        let dirs: Vec<PathBuf> = dirs.into_iter().collect();
+        for o in self.open.borrow_mut().values_mut() {
+            o.watch.own(dirs.iter().cloned());
+        }
+    }
+
+    // ---- What the threads finished ----
+
+    /// Once a frame, by any window: what the threads finished taken in, and what is due done.
+    /// How long until something is due, when something is.
+    pub(super) fn pump(&self) -> Option<Duration> {
+        self.landed();
+        let watch = self.pump_watch();
+        self.pump_remember();
+        self.pump_complete();
+        self.pump_ingest();
+        let trash = self.pump_trash();
+        self.pump_clip();
+        self.pump_shelf();
+        watch.into_iter().chain(trash).min()
+    }
+
+    /// Projects read on their threads.
+    fn landed(&self) {
+        let ready: Vec<(PathBuf, Loaded, Vec<PathBuf>)> = {
+            let mut open = self.open.borrow_mut();
+            let done = |(root, o): (&PathBuf, &mut Open)| {
+                let l = o.scan.as_ref()?.rx.try_recv().ok()?;
+                Some((root.clone(), l, o.scan.take()?.touched))
+            };
+            open.iter_mut().filter_map(done).collect()
+        };
+        for (root, l, touched) in ready {
+            let rev = self.next_rev();
+            {
+                let mut open = self.open.borrow_mut();
+                let Some(o) = open.get_mut(&root) else { continue };
+                o.rev = rev;
+                match l.result {
+                    Ok(d) => {
+                        if self.trace {
+                            trace(format_args!("{:>7.1} ms library {}: {} items in {:.1} ms", crate::app::process_ms(), if o.data.is_some() { "read again" } else { "scanned" }, d.rows.len(), l.ms));
+                        }
+                        o.watch.start(&d);
+                        o.data = Some(Rc::new(d));
+                        o.load = Load::Ready;
+                    }
+                    Err(e) => {
+                        o.data = None;
+                        o.watch = watch::Watch::default();
+                        o.load = match e {
+                            Unread::Missing => Load::Missing(root.clone()),
+                            Unread::Failed { why, settings } => Load::Failed { path: root.clone(), why, settings },
+                        };
+                    }
+                }
+            }
+            self.reload(&root, &touched);
+            self.redraw();
+        }
+    }
+
+    fn pump_watch(&self) -> Option<Duration> {
+        let roots: Vec<PathBuf> = self.open.borrow().keys().cloned().collect();
+        let mut due = None;
+        for root in roots {
+            let act = {
+                let mut open = self.open.borrow_mut();
+                let Some(o) = open.get_mut(&root) else { continue };
+                let (scanning, rev) = (o.scan.is_some(), o.rev);
+                o.watch.poll(o.data.as_deref(), rev, scanning, self.trace)
+            };
+            match act {
+                watch::Act::Nothing => {}
+                watch::Act::Wait(d) => due = Some(due.map_or(d, |x: Duration| x.min(d))),
+                watch::Act::Read(items) => self.apply(&root, items),
+                watch::Act::Rescan => self.rescan(&root),
+                watch::Act::Failed(why) => {
+                    let to: Vec<Id> = self.viewing.borrow().iter().filter(|(_, r)| **r == root).map(|(w, _)| *w).collect();
+                    for w in to {
+                        self.tell(w, News::Failed(Failed { title: reader_i18n::t::library_couldnt_watch().to_string(), details: Some(why.clone()), shown: false }));
+                    }
+                }
+            }
+        }
+        due
+    }
+}
+
+/// The project at `path` read whole: on the scan's thread. A folder the system keeps the app out
+/// of is said to be that, not missing.
+fn read_project(path: &Path) -> Result<Index, Unread> {
+    let there = match std::fs::metadata(path) {
+        Ok(m) => m.is_dir(),
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => true,
+        Err(_) => false,
+    };
+    if !there {
+        return Err(Unread::Missing);
+    }
+    let project = Project::open(path, crate::brand::PROJECT_FILE).map_err(|e| match projects::Refused::new(&e, path) {
+        Some(r) => Unread::Failed { why: r.words, settings: r.settings },
+        None => Unread::Failed { why: why::why(&e), settings: false },
+    })?;
+    Ok(Index::new(lanti_library::scan::scan(&project)))
+}

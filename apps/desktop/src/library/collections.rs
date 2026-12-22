@@ -58,7 +58,7 @@ fn problem_words(p: NameProblem) -> String {
 pub(super) fn items_under<'a>(s: &'a App, path: &str) -> Vec<&'a lanti_library::Item> {
     let Some(d) = &s.library.data else { return Vec::new() };
     let parts: Vec<&str> = path.split('/').collect();
-    d.lib.items.iter().filter(|i| i.collection.len() >= parts.len() && i.collection.iter().zip(&parts).all(|(a, b)| a == b) && !s.library.trash.hides(&i.dir)).collect()
+    d.lib.items.iter().filter(|i| i.collection.len() >= parts.len() && i.collection.iter().zip(&parts).all(|(a, b)| a == b) && !super::trash::hides(s, &i.dir)).collect()
 }
 
 /// New collection can run: the library shows a project, nothing else being typed.
@@ -163,7 +163,7 @@ pub fn commit(s: &mut App, tx: &mut Tx) {
     // Its folder is the app's own doing; the project read again shows it (an empty collection
     // is no item's, so only a scan knows of it).
     if let Some(d) = &st.data {
-        st.watch.own(d.lib.project.refs_dirs().into_iter().map(|(_, r)| r));
+        st.back.own(d.lib.project.refs_dirs().into_iter().map(|(_, r)| r));
     }
     st.pick = Pick::Collection(new_path.clone());
     st.refilter();
