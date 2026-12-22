@@ -63,6 +63,7 @@ pub enum Tool {
     Highlight,
     Underline,
     StrikeOut,
+    Squiggly,
     /// The next click puts a note there.
     Note,
     /// The next click puts a text box there.
@@ -80,7 +81,7 @@ pub enum Tool {
 impl Tool {
     /// A text mark: marks the selection.
     fn marks(self) -> bool {
-        matches!(self, Tool::Highlight | Tool::Underline | Tool::StrikeOut)
+        matches!(self, Tool::Highlight | Tool::Underline | Tool::Squiggly | Tool::StrikeOut)
     }
     /// Drawing, the one mode.
     pub fn draws(self) -> bool {
@@ -95,7 +96,9 @@ const YELLOW: usize = 0;
 const BLACK: usize = 5;
 /// A rectangle's fills after None (its outline alone): White, to cover what's under it, then the
 /// six as its lines take them; `fill` and `fill_name` index them.
-pub const FILLS: usize = COLORS.len() + 1;
+pub fn fills_len() -> usize {
+    crate::mark_color::count() + 1
+}
 /// Ink, rectangles, arrows and lines, in points: a new drawing's until another is picked.
 const WIDTH: f64 = 2.0;
 /// The drawings' widths, in points.
@@ -209,6 +212,9 @@ struct Linger {
 /// so a colour is one colour whatever draws with it; and Black, whose 11 is a mid grey: its ink
 /// is the scale's darkest, 12, as a signature's (`sign::ink_color`).
 pub fn color(i: usize, highlight: bool) -> Color {
+    if let Some(c) = crate::mark_color::paint(i) {
+        return c;
+    }
     let i = i % COLORS.len();
     let step = if highlight || i == YELLOW { 9 } else if i == BLACK { 12 } else { 11 };
     rune_theme_opencode::scale(COLORS[i].1, false, step)
@@ -235,14 +241,24 @@ fn as_written(c: Color, theme: reader_core::PageTheme) -> Color {
     Color { r, g, b, a: c.a }
 }
 
+fn fill_shown(i: usize) -> Color {
+    if i == 0 { Color::WHITE } else { crate::mark_color::shown(i - 1, false) }
+}
+
+/// The marks in a colour's light step (`color`).
+fn is_light(shape: &Shape) -> bool {
+    matches!(shape, Shape::Highlight(_) | Shape::Note(_))
+}
+
 pub fn fill_name(i: usize) -> &'static str {
-    if i == 0 { t::colour_white() } else { COLORS[(i - 1) % COLORS.len()].0.text() }
+    if i == 0 { t::colour_white() } else { crate::mark_color::label(i - 1) }
 }
 
 pub use reader_view_core::icons::HIGHLIGHT;
 pub use reader_view_core::icons::UNDERLINE;
 pub use reader_view_core::icons::STRIKE;
 pub use reader_view_core::icons::INK;
+pub static SQUIGGLY: Icon = Icon { name: "markup-squiggly", view: 16.0, body: r#"<path d="M4.5 2.5V6.5C4.5 8.43 6.07 10 8 10C9.93 10 11.5 8.43 11.5 6.5V2.5M2.5 13.5L4.33 12.25L6.17 13.75L8 12.25L9.83 13.75L11.67 12.25L13.5 13.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>"# };
 static LINE: Icon = Icon { name: "markup-line", view: 16.0, body: r#"<path d="M3.5 12.5L12.5 3.5" stroke="currentColor" stroke-linecap="round"/>"# };
 /// Width: three strokes, thin to thick.
 static WIDTH_ICON: Icon = Icon { name: "markup-width", view: 16.0, body: r#"<path d="M2.5 3.5H13.5" stroke="currentColor" stroke-width="0.75"/><path d="M2.5 7.5H13.5" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 12H13.5" stroke="currentColor" stroke-width="3"/>"# };
@@ -260,7 +276,7 @@ pub fn command(s: &mut App, tool: Tool) {
     let selected = s.tab().and_then(|t| t.view.selection).is_some_and(|sel| !sel.is_empty());
     if selected {
         match tool {
-            Tool::Highlight | Tool::Underline | Tool::StrikeOut => return mark_selection(s, tool),
+            t if t.marks() => return mark_selection(s, tool),
             Tool::Note => return note_selection(s),
             Tool::Redact => return redact_selection(s),
             Tool::Text => return edit_selection(s),
@@ -378,6 +394,7 @@ fn mark_selection(s: &mut App, tool: Tool) {
         let shape = match tool {
             Tool::Underline => Shape::Underline(rects),
             Tool::StrikeOut => Shape::StrikeOut(rects),
+            Tool::Squiggly => Shape::Squiggly(rects),
             _ => Shape::Highlight(rects),
         };
         let m = markup(s, shape);
@@ -447,7 +464,7 @@ pub(super) fn picked_annot(s: &App) -> Option<(usize, annots::PageAnnot)> {
 
 /// A colour from the strip's swatches: the picked annotation takes it, or the selected text is
 /// highlighted in it.
-fn pick_color(s: &mut App, i: usize) {
+pub(crate) fn pick_color(s: &mut App, i: usize) {
     s.edit.mk.color = i;
     s.edit.mk.color_open = false;
     if super::text_box::restyle(s, None, Some(rgb(color(i, false))), None) {
@@ -558,7 +575,7 @@ fn current_fill(s: &App) -> Option<usize> {
         let c = rgb(fill(i));
         (0..3).map(|j| (c[j] - now[j]).abs()).sum::<f64>()
     };
-    (0..FILLS).min_by(|a, b| near(*a).total_cmp(&near(*b)))
+    (0..fills_len()).min_by(|a, b| near(*a).total_cmp(&near(*b)))
 }
 
 fn delete_picked(s: &mut App) {
@@ -804,7 +821,7 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
     }
     let tool = s.edit.mk.tool;
     match tool {
-        Tool::Highlight | Tool::Underline | Tool::StrikeOut => false,
+        Tool::Highlight | Tool::Underline | Tool::Squiggly | Tool::StrikeOut => false,
         Tool::Text => {
             if d.phase == Phase::Down {
                 super::text_edit::press(s, page, pt, alt);
@@ -1280,7 +1297,7 @@ pub fn strip_rule(k: &Kit) -> El {
 fn colours(s: &App, k: &Kit, ink: bool) -> Popover {
     let (i, open, key) = if ink { (s.edit.mk.ink, s.edit.mk.ink_open, "pill-colours") } else { (current_color(s), s.edit.mk.color_open, "strip-colours") };
     let trigger = strip_button(k, None, t::colour(), false)
-        .label_with(move |font, ink_| row().gap(6.0).center_y().child(swatch(color(i, !ink), 14.0, crate::chrome::kit(false))).child(text(t::colour()).font(font).color(ink_)))
+        .label_with(move |font, ink_| row().gap(6.0).center_y().child(swatch(crate::mark_color::shown(i, !ink), 14.0, crate::chrome::kit(false))).child(text(t::colour()).font(font).color(ink_)))
         .on_press(move |s: &mut App| {
             let mk = &mut s.edit.mk;
             if ink { mk.ink_open = !mk.ink_open } else { mk.color_open = !mk.color_open }
@@ -1393,9 +1410,7 @@ fn font_submenu(s: &App, page: Option<usize>, current: &Option<FontSpec>) -> (Ve
 }
 
 fn colour_item(now: usize, light: bool) -> crate::own_menu::Item {
-    use crate::own_menu::{Item, Row};
-    let swatches = COLORS.iter().enumerate().map(|(i, (name, _))| Row::Item(Item::new(format!("colour-{i}"), name.text()).swatch(color(i, light)).checked(i == now))).collect();
-    Item::new("colours", t::colour()).swatch(color(now, light)).submenu(swatches)
+    crate::own_menu::Item::new("colours", t::colour()).swatch(crate::mark_color::shown(now, light)).submenu(crate::mark_color::rows(now, light))
 }
 
 fn text_rows(s: &App, page: Option<usize>, size: f64, font: &Option<FontSpec>, ink: usize) -> (crate::own_menu::Rows, Vec<Option<FontSpec>>) {
@@ -1411,6 +1426,10 @@ fn pick_text_option(s: &mut App, picked: &str, fonts: &[Option<FontSpec>], new_b
         pick_font(s, font.clone());
     } else if let Some(v) = picked.strip_prefix("size-").and_then(|v| v.parse::<f64>().ok()) {
         pick_size(s, v);
+    } else if picked == crate::mark_color::MORE {
+        let (now, light) = if new_box { (s.edit.mk.ink, false) } else { (current_color(s), picked_annot(s).and_then(|(_, a)| a.markup).is_some_and(|m| is_light(&m.shape))) };
+        crate::mark_color::open(s, now, light, move |s, i| pick_text_option(s, &format!("colour-{i}"), &[], new_box));
+        return;
     } else if let Some(i) = picked.strip_prefix("colour-").and_then(|i| i.parse::<usize>().ok()) {
         if new_box {
             s.edit.mk.ink = i;
@@ -1445,19 +1464,15 @@ pub(super) fn open_text_box_options(s: &mut App) {
     crate::own_menu::open(s, t::markup_text_box(), rows.done(), At::Under("text-box-arrow".into()), move |s, picked, _| pick_text_option(s, picked, &fonts, new_box));
 }
 
-/// The colour a strip shows: the box being typed in's or the picked annotation's (as near as the
-/// six go), else the last used.
+/// The colour a strip shows: the box being typed in's or the picked annotation's, else the last
+/// used.
 fn current_color(s: &App) -> usize {
     let (now, light) = match (super::text_box::style(s), picked_annot(s).and_then(|(_, a)| a.markup)) {
         (Some((_, c, _)), _) => (c, false),
         (None, Some(m)) => (m.color, matches!(m.shape, Shape::Highlight(_) | Shape::Note(_))),
         (None, None) => return s.edit.mk.color,
     };
-    let near = |i: usize| {
-        let c = rgb(color(i, light));
-        (0..3).map(|j| (c[j] - now[j]).abs()).sum::<f64>()
-    };
-    (0..COLORS.len()).min_by(|a, b| near(*a).total_cmp(&near(*b))).unwrap_or(0)
+    crate::mark_color::find(now, light)
 }
 
 /// A right-click on the pages at view point (`x`, `y`): the annotation there (not a stamp,
@@ -1488,8 +1503,8 @@ pub fn open_menu(s: &mut App, at: crate::own_menu::At) {
         crate::own_menu::open(s, t::pages_delete(), rows, at, |s, _, _| delete_picked(s));
         return;
     };
-    let light = matches!(m.shape, Shape::Highlight(_) | Shape::Note(_));
-    let words = matches!(m.shape, Shape::Highlight(_) | Shape::Underline(_) | Shape::StrikeOut(_) | Shape::Note(_));
+    let light = is_light(&m.shape);
+    let words = matches!(m.shape, Shape::Highlight(_) | Shape::Underline(_) | Shape::Squiggly(_) | Shape::StrikeOut(_) | Shape::Note(_));
     let now = current_color(s);
     let (mut rows, fonts) = if let Shape::FreeText { size, ref font, .. } = m.shape { text_rows(s, Some(page), size, font, now) } else { (Rows::new(), Vec::new()) };
     if words {
@@ -1503,8 +1518,8 @@ pub fn open_menu(s: &mut App, at: crate::own_menu::At) {
         let now = current_fill(s);
         // None's swatch is an empty ring (White's is filled), so the words line up.
         let none = Row::Item(Item::new("fill-none", t::markup_fill_none()).swatch(Color::TRANSPARENT).checked(now.is_none()));
-        let fills = std::iter::once(none).chain((0..FILLS).map(|i| Row::Item(Item::new(format!("fill-{i}"), fill_name(i)).swatch(fill(i)).checked(now == Some(i))))).collect();
-        rows = rows.item(Item::new("fills", t::markup_fill()).swatch(now.map_or(Color::TRANSPARENT, fill)).submenu(fills));
+        let fills = std::iter::once(none).chain((0..fills_len()).map(|i| Row::Item(Item::new(format!("fill-{i}"), fill_name(i)).swatch(fill_shown(i)).checked(now == Some(i))))).collect();
+        rows = rows.item(Item::new("fills", t::markup_fill()).swatch(now.map_or(Color::TRANSPARENT, fill_shown)).submenu(fills));
     }
     if draws_lines(&m.shape) {
         rows = rows.item(Item::new("widths", t::markup_line_width()).submenu(width_rows(m.width)));
@@ -1619,10 +1634,24 @@ pub fn swatch(c: Color, size: f32, k: &Kit) -> El {
     el().size(size, size).radius(size / 2.0).fill(c).border(1.0, k.c.border_base)
 }
 
+/// A colour picked from Draw's swatches (`ink`), or a strip's.
+fn pick_swatch(s: &mut App, i: usize, ink: bool) {
+    if ink {
+        (s.edit.mk.ink, s.edit.mk.ink_open) = (i, false);
+    } else {
+        pick_color(s, i);
+    }
+}
+
+/// After the swatches: a colour of one's own, picked in its dialog and used as a swatch's is.
+fn more_swatch(k: &Kit, now: usize, light: bool, then: impl Fn(&mut App, usize) + Clone + 'static) -> El {
+    IconButton::new(&ic::PLUS).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::colour_more()).on_press(move |s: &mut App| crate::mark_color::open(s, now, light, then.clone())).build(k).key("other-colour").preserve_focus_on_press(true)
+}
+
 /// Fill `f`'s swatch; none's is an empty one struck through (White's is empty too).
 pub fn fill_swatch(f: Option<usize>, size: f32, k: &Kit) -> El {
     match f {
-        Some(i) => swatch(fill(i), size, k),
+        Some(i) => swatch(fill_shown(i), size, k),
         None => {
             let (a, b) = (size * 0.22, size * 0.78);
             let slash = Drawn::new().line([a, b], [b, a], 1.25, LineCap::Round, k.c.text_faint);
@@ -1644,23 +1673,17 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         let at = if ink { mk.ink } else { current_color(s) };
         // A roving group: Left and Right between the swatches, Tab and the popover's first focus on
         // the current one; Space or Return picks.
-        let swatches = row().gap(6.0).focus_group().children((0..COLORS.len()).map(|i| {
+        let swatches = row().gap(6.0).focus_group().children((0..crate::mark_color::count()).map(|i| {
             let ring = if i == at { k.c.border_focus } else { Color { a: 0.0, ..k.c.border_focus } };
-            let e = el().key(format!("color-{i}")).role("button").label(COLORS[i].0.text()).help(COLORS[i].0.text()).focusable(true).press_on_return().focus_selected(i == at);
-            if i == at { e.autofocus() } else { e }.padding(2.0).radius(12.0).border(2.0, ring).child(swatch(color(i, !ink), 18.0, k)).on_press(move |s: &mut App| {
-                if ink {
-                    (s.edit.mk.ink, s.edit.mk.ink_open) = (i, false);
-                } else {
-                    pick_color(s, i);
-                }
-            })
-        }));
+            let e = el().key(format!("color-{i}")).role("button").label(crate::mark_color::label(i)).help(crate::mark_color::label(i)).focusable(true).press_on_return().focus_selected(i == at);
+            if i == at { e.autofocus() } else { e }.padding(2.0).radius(12.0).border(2.0, ring).child(swatch(crate::mark_color::shown(i, !ink), 18.0, k)).on_press(move |s: &mut App| pick_swatch(s, i, ink))
+        })).child(more_swatch(k, at, !ink, move |s, i| pick_swatch(s, i, ink)));
         let _ = colours(s, k, ink).padding(8.0).child(swatches).build(k, layer);
     }
     if mk.fill_open {
         let at = mk.fill;
         // As the colours: a roving group, the current one focused first.
-        let swatches = row().gap(6.0).focus_group().children(std::iter::once(None).chain((0..FILLS).map(Some)).map(|f| {
+        let swatches = row().gap(6.0).focus_group().children(std::iter::once(None).chain((0..fills_len()).map(Some)).map(|f| {
             let (name, on) = (f.map_or(t::markup_fill_none(), fill_name), f == at);
             let ring = if on { k.c.border_focus } else { Color { a: 0.0, ..k.c.border_focus } };
             let e = el().key(f.map_or("fill-none".to_string(), |i| format!("fill-{i}"))).role("button").label(name).help(name).focusable(true).press_on_return().focus_selected(on);
@@ -1705,29 +1728,28 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         });
         let current = current_color(s);
         let swatches = (!texty_box).then(|| {
-            row().key("note-colours").gap(4.0).focus_group().children((0..COLORS.len()).map(|i| {
+            row().key("note-colours").w_full().pt(8.0).gaps(4.0, 4.0).flex_wrap().focus_group().children((0..crate::mark_color::count()).map(|i| {
                 let ring = if i == current { c.border_focus } else { Color { a: 0.0, ..c.border_focus } };
-                el().key(format!("note-colour-{i}")).role("button").label(COLORS[i].0.text()).help(COLORS[i].0.text()).focusable(true).press_on_return().focus_selected(i == current).padding(2.0).radius(10.0).border(2.0, ring).child(swatch(color(i, true), 14.0, k)).on_press(move |s: &mut App| pick_color(s, i))
-            }))
+                el().key(format!("note-colour-{i}")).role("button").label(crate::mark_color::label(i)).help(crate::mark_color::label(i)).focusable(true).press_on_return().focus_selected(i == current).padding(2.0).radius(10.0).border(2.0, ring).child(swatch(crate::mark_color::shown(i, true), 14.0, k)).on_press(move |s: &mut App| pick_color(s, i))
+            })).child(more_swatch(k, current, true, pick_color))
         });
         let actions = row()
             .w_full()
             .pt(8.0)
             .gap(4.0)
             .center_y()
-            .children(swatches)
             .child(el().grow(1.0))
             .child(IconButton::new(&ic::TRASH).variant(IconButtonVariant::GhostMuted).help(t::markup_delete_note()).on_press(delete_picked).build(k).key("note-delete"))
             .child(Button::new(t::done()).variant(ButtonVariant::Submit).control_size(ControlSize::Regular).on_press(close_note).build(k).key("note-done"));
         // A comment's bubble opens under its line, so its words stay in sight; a note's beside it.
-        let on_words = picked.as_ref().and_then(|(_, a)| a.markup.as_ref()).is_some_and(|m| matches!(m.shape, Shape::Highlight(_) | Shape::Underline(_) | Shape::StrikeOut(_)));
+        let on_words = picked.as_ref().and_then(|(_, a)| a.markup.as_ref()).is_some_and(|m| matches!(m.shape, Shape::Highlight(_) | Shape::Underline(_) | Shape::Squiggly(_) | Shape::StrikeOut(_)));
         // The bubble's body is the field's width and its padding.
         let placement = match bubble_anchor_span(s) {
             _ if on_words => Placement::BottomStart,
             Some(span) => crate::chrome::beside_or_under(s, span, NOTE_W + 20.0, Placement::RightStart),
             None => Placement::RightStart,
         };
-        let _ = Popover::new("markup-note").label(t::markup_note()).trigger(el()).open(true).placement(placement).on_close_tx(close_from).padding(10.0).child(rune::col().key("note-bubble").max_w(NOTE_W).children(head).child(row().w_full().child(field)).children(replies).child(actions)).build(k, layer);
+        let _ = Popover::new("markup-note").label(t::markup_note()).trigger(el()).open(true).placement(placement).on_close_tx(close_from).padding(10.0).child(rune::col().key("note-bubble").max_w(NOTE_W).children(head).child(row().w_full().child(field)).children(replies).children(swatches).child(actions)).build(k, layer);
     }
 }
 
@@ -1854,10 +1876,10 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
         // bubble beside it; so is a comment on words, its words outlined here, each line.
         let mut marker = a.subtype == "Text";
         if !marker
-            && let Some(m) = a.markup.as_ref().filter(|m| m.contents.is_some() && matches!(m.shape, Shape::Highlight(_) | Shape::Underline(_) | Shape::StrikeOut(_)))
+            && let Some(m) = a.markup.as_ref().filter(|m| m.contents.is_some() && matches!(m.shape, Shape::Highlight(_) | Shape::Underline(_) | Shape::Squiggly(_) | Shape::StrikeOut(_)))
             && super::notes::picked_marker(s, z).is_some()
         {
-            if let Shape::Highlight(rs) | Shape::Underline(rs) | Shape::StrikeOut(rs) = &m.shape {
+            if let Shape::Highlight(rs) | Shape::Underline(rs) | Shape::Squiggly(rs) | Shape::StrikeOut(rs) = &m.shape {
                 for l in rs {
                     e = e.child(el().absolute(l[0] as f32 * z - 2.0, l[1] as f32 * z - 1.0).size((l[2] - l[0]) as f32 * z + 4.0, (l[3] - l[1]) as f32 * z + 2.0).radius(2.0).border(1.5, k.c.border_focus));
                 }

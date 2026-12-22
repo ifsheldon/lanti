@@ -9,15 +9,15 @@
 
 use crate::annotation::{Annotation, AnnotationFile, Json};
 use crate::item::ANNOTATION_FILE;
-use crate::{Error, Result};
+use crate::{Error, Result, color};
 use std::path::Path;
 
-/// What a text annotation can be (spec 1 and 5.1: marks on text, and a note, which takes a
-/// `rect`; handwriting has no quote, so isn't made from one).
-pub const KINDS: &[&str] = &["highlight", "underline", "strikeout", "note"];
+/// What an annotation made from a quote can be (spec 5.1): the marks on text, and a note, which
+/// takes a `rect`.
+pub const KINDS: &[&str] = &["highlight", "underline", "squiggly", "strikeout", "note"];
 
-/// The highlight colours by name, the app's six in its order (`edit/markup.rs`'s `COLORS`).
-pub const COLORS: &[&str] = &["yellow", "green", "blue", "purple", "red", "black"];
+/// The kinds drawn on the page, with no quote: a box, a text box, handwriting and the rest.
+pub const DRAWN: &[&str] = &["ink", "square", "circle", "line", "polygon", "polyline", "caret", "freetext"];
 
 /// How many characters of context `before` and `after` keep (spec 5: "a short stretch").
 pub const CONTEXT_CHARS: usize = 32;
@@ -31,6 +31,7 @@ pub struct TextAnnotation {
     /// 1-based.
     pub page: u64,
     pub kind: String,
+    /// `#rrggbb` or a name (`color::parse`); written as the first.
     pub color: String,
     pub quads: Vec<[f64; 8]>,
     pub quote: String,
@@ -83,14 +84,17 @@ pub fn set_place(a: &mut Annotation, quads: &[[f64; 8]]) {
     }
 }
 
+/// A colour given for a mark of `kind`, as the file writes it.
+pub fn color_of(c: &str, kind: &str) -> Result<String> {
+    color::parse(c, kind).map(color::hex).ok_or_else(|| Error::new("invalid_argument", format!("colour {c:?} isn't {}", color::accepted())))
+}
+
 impl TextAnnotation {
     pub fn check(&self) -> Result<()> {
         if !KINDS.contains(&self.kind.as_str()) {
             return Err(Error::new("invalid_argument", format!("kind {:?} isn't one of {}", self.kind, KINDS.join(", "))));
         }
-        if !COLORS.contains(&self.color.as_str()) {
-            return Err(Error::new("invalid_argument", format!("colour {:?} isn't one of {}", self.color, COLORS.join(", "))));
-        }
+        color_of(&self.color, &self.kind)?;
         if self.page == 0 || self.quads.is_empty() {
             return Err(Error::new("invalid_argument", "an annotation needs a page from 1 and a place on it"));
         }
@@ -104,7 +108,7 @@ impl TextAnnotation {
         a.set("file", Json::Str(self.file.clone()));
         a.set("page", Json::num(self.page));
         a.set("kind", Json::Str(self.kind.clone()));
-        a.set("color", Json::Str(self.color.clone()));
+        a.set("color", Json::Str(color_of(&self.color, &self.kind).unwrap_or_else(|_| self.color.clone())));
         set_place(&mut a, &self.quads);
         a.set("quote", Json::Str(self.quote.clone()));
         a.set("before", Json::Str(self.before.clone()));
@@ -277,15 +281,11 @@ pub struct Change {
 
 /// Change the annotation `id`, setting `modified` to `now` (UTC).
 pub fn edit(item_dir: &Path, id: &str, change: &Change, now: &str, dry_run: bool) -> Result<Done> {
-    if let Some(c) = &change.color
-        && !COLORS.contains(&c.as_str())
-    {
-        return Err(Error::new("invalid_argument", format!("colour {c:?} isn't one of {}", COLORS.join(", "))));
-    }
     with_file(item_dir, !dry_run, |file| {
         let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
         if let Some(c) = &change.color {
-            a.set("color", Json::Str(c.clone()));
+            let c = color_of(c, a.kind())?;
+            a.set("color", Json::Str(c));
         }
         match &change.comment {
             Some(Some(c)) => a.set("comment", Json::Str(c.clone())),

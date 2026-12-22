@@ -65,7 +65,7 @@ fn id_of(r: Ref) -> String {
 
 /// A text box's font from its flags: a file to embed, or a standard font's name or a system
 /// family's; none leaves it Helvetica.
-fn font_spec(font: &Option<String>, file: &Option<String>, index: u32) -> Result<Option<FontSpec>, Fail> {
+pub(crate) fn font_spec(font: &Option<String>, file: &Option<String>, index: u32) -> Result<Option<FontSpec>, Fail> {
     if let Some(path) = file {
         crate::confine::read(path)?;
         let bytes = std::fs::read(path).map_err(|e| Fail::usage(format!("couldn't read {path}: {e}")))?;
@@ -532,8 +532,8 @@ pub enum AnnotateAction {
     /// Add an annotation: a text mark (--box or --quads), a note (--at), ink (--points), a
     /// shape (--box), a line or arrow (--from and --to), a polygon (--points), a caret (--box or
     /// --at) or a text box (--box, --text, --size). On a library item (@KEY) it goes in the
-    /// item's annotation.jsonc (highlight, underline, strike, note and ink; the PDF is never
-    /// changed); -o PATH writes an edited copy instead.
+    /// item's annotation.jsonc, any type of them (the PDF is never changed); -o PATH writes an
+    /// edited copy instead.
     Add(AnnotateAddArgs),
     /// Change an annotation's text, colour, fill, opacity, width, author or area. On a library
     /// item, one of its annotation.jsonc's, by its id from `annotations @KEY`.
@@ -948,6 +948,10 @@ fn annotate_sign(a: &AnnotateSignArgs, g: &Global) -> Result<(), Fail> {
     )
 }
 
+pub(crate) fn dash_of(s: &str) -> Result<Vec<f64>, Fail> {
+    Ok(nums(s, "--dash")?.into_iter().filter(|d| *d > 0.0).map(|d| d.min(240.0)).collect())
+}
+
 pub(crate) fn parse_xy(s: &str, what: &str) -> Result<[f64; 2], Fail> {
     match nums(s, what)?[..] {
         [x, y] => Ok([x, y]),
@@ -1078,7 +1082,7 @@ fn markup_of(doc: &EditDoc, page: usize, a: &AnnotateAddArgs) -> Result<Markup, 
         fill_color,
         dash: match &a.dash {
             None => Vec::new(),
-            Some(s) => nums(s, "--dash")?.into_iter().filter(|d| *d > 0.0).map(|d| d.min(240.0)).collect(),
+            Some(s) => dash_of(s)?,
         },
         author: a.author.clone(),
         subject: a.subject.clone(),

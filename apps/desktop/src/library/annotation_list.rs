@@ -11,7 +11,7 @@ use crate::app::App;
 use crate::edit::notes;
 use reader_i18n::t;
 use lanti_library::{Annotation, Json};
-use rune::{El, Key, KeyEvent, ScrollSpec, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
+use rune::{El, Key, KeyEvent, ScrollSpec, SurfaceFit, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use reader_ops::pdf::Ref;
 use rune_theme_opencode::icons as ic;
@@ -65,22 +65,34 @@ fn kind(k: &str) -> &'static str {
     match k {
         "highlight" | "Highlight" => t::markup_highlight(),
         "underline" | "Underline" => t::markup_underline(),
+        "squiggly" | "Squiggly" => t::markup_squiggly(),
         "strikeout" | "StrikeOut" => t::markup_strike_through(),
         "ink" | "Ink" => t::sign_ink(),
+        "square" | "Square" => t::markup_rectangle(),
+        "circle" | "Circle" => t::markup_ellipse(),
+        "line" | "Line" => t::markup_line(),
+        "arrow" => t::markup_arrow(),
+        "polygon" | "Polygon" => t::markup_polygon(),
+        "polyline" | "PolyLine" => t::markup_polyline(),
+        "caret" | "Caret" => t::markup_caret(),
+        "freetext" | "FreeText" => t::markup_text_box(),
         _ => t::markup_note(),
     }
 }
 
-/// The colour's dot: the file's name as the six are drawn on paper (visual.md 8).
+/// The colour's dot, as the swatches show it.
 fn dot(a: &Annotation, k: &Kit) -> Option<El> {
-    let i = annotations_color(a)?;
-    let c = crate::edit::markup::color(i, matches!(field(a, "kind"), Some("highlight" | "note")));
+    let kind = a.kind();
+    let rgb = lanti_library::color::parse(field(a, "color")?, kind)?.map(|v| f64::from(v) / 255.0);
+    let c = crate::mark_color::dot(rgb, matches!(kind, "highlight" | "note"));
     notes::dot(Some([c.r, c.g, c.b]), k)
 }
 
-fn annotations_color(a: &Annotation) -> Option<usize> {
-    let name = field(a, "color")?;
-    lanti_library::annotate::COLORS.iter().position(|n| *n == name)
+/// A line with an arrow's head is an arrow.
+fn word(a: &Annotation) -> &'static str {
+    let head = |v: &Json| v.as_str().is_some_and(|e| e.ends_with("arrow"));
+    let arrow = a.kind() == "line" && a.get("ends").and_then(Json::as_array).is_some_and(|e| e.iter().any(head));
+    kind(if arrow { "arrow" } else { a.kind() })
 }
 
 /// The rows the list shows: by page, the file's first (in its order), then the PDF's own; the
@@ -155,7 +167,7 @@ fn row_el(s: &App, r: &Row, editing: Option<&str>, drawn: &HashMap<&str, (usize,
     };
     let is_editing = id.is_some() && editing == id.as_deref();
     let (dot_el, kind_word) = match r {
-        Row::File(a) => (dot(a, k), kind(field(a, "kind").unwrap_or(""))),
+        Row::File(a) => (dot(a, k), word(a)),
         Row::Pdf(o) => (notes::dot(o.annot.color, k), kind(&o.annot.subtype)),
     };
     let mut meta = row().w_full().gap(6.0).center_y().children(dot_el).child(text(kind_word).font(k.ty.small).color(c.text_faint));
@@ -192,6 +204,11 @@ fn row_el(s: &App, r: &Row, editing: Option<&str>, drawn: &HashMap<&str, (usize,
     let mut e = col().key(key).role("option").label(if words.is_empty() { kind_word.to_string() } else { words.clone() }).w_full().px(8.0).py(7.0).gap(3.0).radius(k.radius.md).focusable(true).child(meta);
     if let Some(q) = r.quote() {
         e = e.child(text(q.to_string()).font(k.ty.small).color(c.text_muted).wrap().max_lines(2));
+    }
+    if let Row::File(a) = r
+        && let Some((px, [w, h])) = annotations::mode(s, s.active).and_then(|m| m.areas.of(a))
+    {
+        e = e.child(el().size(w, h).radius(k.radius.sm).border(1.0, c.border_base).pixels_fit(&px, SurfaceFit::Fill).a11y_hidden());
     }
     if is_editing {
         e = e.child(

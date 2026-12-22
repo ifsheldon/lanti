@@ -15,7 +15,7 @@
 //!   level, an annotation's comments above it at its indent;
 //! - annotations by page, then top to bottom, then left to right (PDF points from the page's
 //!   bottom-left: the first quad's top, else `rect`'s, else the first `ink` stroke's first
-//!   point), then by id;
+//!   point, else the top of a `line` or of `points`), then by id;
 //! - each annotation on one line, `"key": value` joined by `, `: [`KNOWN`] keys in that order,
 //!   then the others sorted; numbers as written, strings in UTF-8 with JSON's escapes only.
 //!
@@ -27,7 +27,7 @@
 pub const FORMAT_VERSION: u64 = 1;
 
 /// The keys an annotation line starts with, in this order.
-pub const KNOWN: &[&str] = &["id", "file", "page", "kind", "color", "rect", "quads", "ink", "quote", "before", "after", "comment", "by", "created", "modified", "unlocated"];
+pub const KNOWN: &[&str] = &["id", "file", "page", "kind", "color", "opacity", "width", "dash", "fill", "border", "size", "font", "align", "fit", "rect", "quads", "ink", "pressure", "line", "ends", "points", "quote", "before", "after", "comment", "by", "created", "modified", "unlocated"];
 
 /// JSON, objects keeping their order and numbers their text.
 #[derive(Clone, Debug, PartialEq)]
@@ -172,6 +172,14 @@ impl Annotation {
         self.get("page").and_then(Json::as_u64)
     }
 
+    pub fn kind(&self) -> &str {
+        self.get("kind").and_then(Json::as_str).unwrap_or("")
+    }
+
+    pub fn unset(&mut self, key: &str) {
+        self.fields.retain(|(k, _)| k != key);
+    }
+
     pub fn unlocated(&self) -> bool {
         self.get("unlocated") == Some(&Json::Bool(true))
     }
@@ -203,7 +211,10 @@ impl Annotation {
         if r.len() == 4 {
             return Some((r[1].max(r[3]), r[0].min(r[2])));
         }
-        first("ink").filter(|s| s.len() >= 2).map(|s| (s[1], s[0]))
+        if let Some(s) = first("ink").filter(|s| s.len() >= 2) {
+            return Some((s[1], s[0]));
+        }
+        ["line", "points"].iter().find_map(|k| self.get(k).map(nums)).and_then(|n| xy(&n))
     }
 
     /// The line it is written as.

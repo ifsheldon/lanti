@@ -4,9 +4,9 @@
 //! `@KEY`, `@KEY/FILE` or its path, with `--in-place` or no output option; with `-o PATH` it is
 //! upstream's command, writing an edited copy.
 //!
-//! The file keeps five kinds (highlight, underline, strikeout, note, ink) in six named colours;
-//! the rest of upstream's kinds and options have no place in it and are refused with the `-o`
-//! hint rather than dropped. Places are converted from upstream's page space (the displayed page,
+//! The file keeps every kind upstream's `annotate add` makes, and how it looks; what it has no
+//! place for (a subject, a reply, a layer, a font file) is refused with the `-o` hint rather than
+//! dropped. Places are converted from upstream's page space (the displayed page,
 //! from its top-left) to the file's PDF user space by `lanti_library_pdf::markup`, as the app's
 //! tools are.
 //!
@@ -15,7 +15,7 @@
 //! the file's; any other that reads as an object number is one of the PDF's own annotations,
 //! which are read-only on an item.
 
-use crate::cmd::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, parse_xy, shape_of};
+use crate::cmd::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, dash_of, font_spec, parse_xy, shape_of};
 use crate::cmd::edit::EditFiles;
 use crate::cmd::library::fail;
 use crate::cmd::library_annotate::{LibAnnotateDoc, annotation_value, rel_file};
@@ -25,12 +25,12 @@ use crate::library_ref::{self, ItemRef};
 use super::schema;
 use crate::out::{BIN, Fail, line, print_json};
 use reader_core::Document;
-use lanti_library::annotate::{self, COLORS, Done};
+use lanti_library::annotate::{self, Done};
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Annotation, Json, time};
-use lanti_library_pdf::markup::{self as records, kind_of};
+use lanti_library_pdf::markup as records;
 use lanti_library_pdf::quote::PageSpace;
-use reader_ops::edit::annots::Shape;
+use reader_ops::edit::annots::{self, Markup, Shape};
 
 /// The item attachment an editing command names, when it writes to its annotation file: no `-o`
 /// (an explicit edited copy is upstream's). `annotate`'s actions take one file (offered.rs), so an
@@ -50,18 +50,17 @@ fn copy_hint(r: &ItemRef) -> String {
 /// An option the annotation file has no place for, refused rather than dropped.
 fn no_place(r: &ItemRef, flags: &[(&str, bool)]) -> Result<(), Fail> {
     let given: Vec<&str> = flags.iter().filter(|(_, g)| *g).map(|(f, _)| *f).collect();
-    given.is_empty().ok_or_else(|| Fail::new("not_in_annotation_file", 2, format!("{} {} no place in {}'s annotation file (it keeps kind, colour name, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
+    given.is_empty().ok_or_else(|| Fail::new("not_in_annotation_file", 2, format!("{} {} no place in {}'s annotation file (it keeps kind, look, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
 }
 
-/// A colour for the file: one of its six names. Anything else (`#ff8800`, `white`) is refused:
-/// the file keeps a name, the app draws each name in its theme, and turning a value into the
-/// nearest name would change what the caller asked for without saying so.
-fn color_name(r: &ItemRef, c: &str) -> Result<String, Fail> {
-    let l = c.to_ascii_lowercase();
-    if COLORS.contains(&l.as_str()) {
-        return Ok(l);
-    }
-    Err(Fail::new("invalid_argument", 2, format!("--color {c}: an item's annotation colour is one of {}", COLORS.join(", "))).hint(copy_hint(r)))
+/// A colour given for a mark of `kind`: a name (the app's shade of it for that kind) or `#rrggbb`.
+fn color(c: &str, kind: &str) -> Result<[f64; 3], Fail> {
+    lanti_library::color::parse(c, kind).map(|c| c.map(|v| f64::from(v) / 255.0)).ok_or_else(|| Fail::usage(format!("a colour is {}: not {c}", lanti_library::color::accepted())))
+}
+
+/// `--fill`: a colour, or `none`.
+fn fill(c: &str, kind: &str) -> Result<Option<[f64; 3]>, Fail> {
+    if c.eq_ignore_ascii_case("none") { Ok(None) } else { color(c, kind).map(Some) }
 }
 
 fn page_index(doc: &Document, page: usize) -> Result<usize, Fail> {
@@ -108,17 +107,12 @@ pub fn add(a: &AnnotateAddArgs, g: &Global) -> Option<Result<(), Fail>> {
 }
 
 fn add_to(r: &ItemRef, a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
-    let shape = shape_of(a)?;
-    let Some(kind) = kind_of(&shape) else {
-        return Err(Fail::new("not_in_annotation_file", 2, format!("a {} has no place in {}'s annotation file: it keeps highlight, underline, strike, note and ink", a.kind, r.item.key)).hint(copy_hint(r)));
-    };
+    let mut shape = shape_of(a)?;
+    let kind = records::kind_of(&shape);
     no_place(
         r,
         &[
-            ("--fill", a.fill.is_some()),
-            ("--opacity", a.opacity.is_some()),
-            ("--width", a.width.is_some()),
-            ("--dash", a.dash.is_some()),
+            ("--font-file", a.font_file.is_some()),
             ("--subject", a.subject.is_some()),
             ("--reply-to", a.reply_to.is_some()),
             ("--open", a.open.is_some()),
@@ -130,20 +124,34 @@ fn add_to(r: &ItemRef, a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
     if a.author.as_deref().is_some_and(|b| b.trim().is_empty()) {
         return Err(Fail::usage("--author (--by) takes a name; leave it out for none"));
     }
-    // The app's defaults: text marks and notes yellow, ink black.
-    let color = match &a.color {
-        Some(c) => color_name(r, c)?,
-        None => if kind == "ink" { "black" } else { "yellow" }.to_string(),
-    };
+    let paint = a.color.as_deref().map_or_else(|| Ok(records::usual_color(kind)), |c| color(c, kind))?;
+    let filled = a.fill.as_deref().map(|c| fill(c, kind)).transpose()?.flatten();
+    if let Shape::FreeText { fill_color, border_color, .. } = &mut shape {
+        *fill_color = filled;
+        *border_color = a.border_color.as_deref().map(|c| fill(c, kind)).transpose()?.flatten();
+    }
+    let mut m = records::plain_mark(shape, paint);
+    m.fill_color = filled;
+    if let Some(o) = a.opacity {
+        m.opacity = o.clamp(0.0, 1.0);
+    }
+    if let Some(w) = a.width {
+        m.width = w.clamp(0.25, 48.0);
+    }
+    if let Some(d) = &a.dash {
+        m.dash = dash_of(d)?;
+    }
+    m.contents.clone_from(&a.text);
+    m.author.clone_from(&a.author);
     let input = Input::open(&r.path.to_string_lossy(), a.files.password.get()?)?;
     let doc = input.doc()?;
     let page = page_index(doc, a.page)?;
     let space = PageSpace::of(doc, page);
-    let quote = match &shape {
-        Shape::Highlight(rs) | Shape::Underline(rs) | Shape::StrikeOut(rs) => doc.text_page(page).ok().and_then(|tp| records::text_under(&tp, rs)),
+    let quote = match &m.shape {
+        Shape::Highlight(rs) | Shape::Underline(rs) | Shape::Squiggly(rs) | Shape::StrikeOut(rs) => doc.text_page(page).ok().and_then(|tp| records::text_under(&tp, rs)),
         _ => None,
     };
-    let rec = records::record(&r.file, page, &shape, &space, &color, quote, a.text.as_deref(), a.author.as_deref(), &time::now_utc()).ok_or_else(|| Fail::usage("nothing to place"))?;
+    let rec = records::record(&r.file, page, &m, &space, quote, &time::now_utc());
     let done = annotate::insert_record(&r.item.dir, rec, a.files.write.dry_run).map_err(fail)?;
     report(r, "add", &done, a.files.write.dry_run, g)
 }
@@ -179,46 +187,56 @@ fn record(r: &ItemRef, id: &str, page: usize) -> Result<Annotation, Fail> {
     Err(Fail::new("no_such_annotation", 2, format!("no annotation {id} in {}", rel_file(r).display())).hint(format!("`{BIN} annotations @{}` lists them with their ids", r.item.key)))
 }
 
-/// A record's page space and its place there as a shape (page space), with the rectangle around
-/// it.
-fn placed(r: &ItemRef, a: &Annotation, password: Option<&str>) -> Result<(PageSpace, Shape, [f64; 4]), Fail> {
+/// A record as it is drawn, in its page's space, with the rectangle around it.
+fn placed(r: &ItemRef, a: &Annotation, password: Option<&str>) -> Result<(PageSpace, Markup, [f64; 4]), Fail> {
     let input = Input::open(&r.path.to_string_lossy(), password)?;
     let doc = input.doc()?;
     let page = page_index(doc, usize::try_from(a.page().unwrap_or(0)).unwrap_or(usize::MAX))?;
     let space = PageSpace::of(doc, page);
-    let (shape, _) = records::shape_of(a, &space).ok_or_else(|| Fail::usage(format!("annotation {} has no place this command can change (unlocated, or a kind it doesn't know)", a.id().unwrap_or(""))))?;
-    let m = reader_ops::edit::annots::Markup { shape: shape.clone(), ..Default::default() };
-    let mut b = reader_ops::edit::annots::bounds(&m);
-    if let Shape::Note(_) = shape
+    let m = records::markup_of(a, &space).ok_or_else(|| Fail::usage(format!("annotation {} is of a kind this command doesn't know, or has no place", a.id().unwrap_or(""))))?;
+    let mut b = annots::bounds(&m);
+    if let Shape::Note(_) = m.shape
         && let Some(r) = a.get("rect").and_then(Json::as_array).map(|v| v.iter().filter_map(Json::as_f64).collect::<Vec<_>>()).filter(|v| v.len() == 4)
     {
         // A note's own rectangle (the command line's span their quote), not its icon's.
         b = space.rect(&r);
     }
-    Ok((space, shape, b))
+    Ok((space, m, b))
 }
 
-/// The record placed at `to` (page space), from where it is (`from`): a note keeps its size and
-/// goes to `to`'s corner, ink is moved or stretched; a mark on text stays on its text.
-fn moved(a: &mut Annotation, space: &PageSpace, shape: &Shape, from: [f64; 4], to: [f64; 4]) -> Result<(), Fail> {
+/// `shape` placed at `to` (page space), from where it is (`from`): moved, or stretched when the
+/// size differs; a mark on text stays on its text.
+fn moved(shape: &Shape, from: [f64; 4], to: [f64; 4]) -> Result<Shape, Fail> {
     let d = [to[0] - from[0], to[1] - from[1]];
-    match shape {
-        Shape::Note(_) => {
-            let q = space.quad([from[0] + d[0], from[1] + d[1], from[2] + d[0], from[3] + d[1]]);
-            a.set("rect", annotate::rect_json([q[0], q[1], q[2], q[5]]));
-        }
-        _ => {
-            let same = ((to[2] - to[0]) - (from[2] - from[0])).abs() < 0.01 && ((to[3] - to[1]) - (from[3] - from[1])).abs() < 0.01;
-            let s = if same { shape.shifted(d) } else { shape.fitted(from, to).or_else(|| shape.shifted(d)) }.ok_or_else(|| Fail::usage("a text mark belongs to its text: delete it and mark the text where you want it"))?;
-            let (key, place) = records::place_of(&s, space).ok_or_else(|| Fail::usage("nothing to place"))?;
-            a.set(key, place);
-        }
-    }
-    Ok(())
+    let same = ((to[2] - to[0]) - (from[2] - from[0])).abs() < 0.01 && ((to[3] - to[1]) - (from[3] - from[1])).abs() < 0.01;
+    // A note is an icon at a corner: only that moves.
+    let s = if same || matches!(shape, Shape::Note(_)) { shape.shifted(d) } else { shape.fitted(from, to).or_else(|| shape.shifted(d)) };
+    s.ok_or_else(|| Fail::usage("a text mark belongs to its text: delete it and mark the text where you want it"))
 }
 
 pub fn edit(a: &AnnotateEditArgs, g: &Global) -> Option<Result<(), Fail>> {
     on_item(&a.files).map(|r| r.and_then(|r| edit_in(&r, a, g)))
+}
+
+/// `annotate edit`'s options for how a mark looks.
+fn restyle(m: &mut Markup, a: &AnnotateEditArgs, kind: &str) -> Result<(), Fail> {
+    if let Some(c) = &a.fill {
+        m.fill_color = fill(c, kind)?;
+        if let Shape::FreeText { fill_color, .. } = &mut m.shape {
+            *fill_color = m.fill_color;
+        }
+    }
+    if let Some(o) = a.opacity {
+        m.opacity = o.clamp(0.0, 1.0);
+    }
+    if let Some(w) = a.width {
+        m.width = w.clamp(0.25, 48.0);
+    }
+    if a.font.is_some() {
+        let Shape::FreeText { font, .. } = &mut m.shape else { return Err(Fail::usage("--font is for a text box")) };
+        *font = font_spec(&a.font, &None, 0)?;
+    }
+    Ok(())
 }
 
 fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
@@ -226,26 +244,25 @@ fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
     no_place(
         r,
         &[
-            ("--fill", a.fill.is_some()),
-            ("--opacity", a.opacity.is_some()),
-            ("--width", a.width.is_some()),
             ("--subject", a.subject.is_some()),
             ("--open", a.open.is_some()),
             ("--flags", a.flags.is_some()),
             ("--layer", a.layer.is_some()),
             ("--date", a.date.is_some()),
-            ("--font", a.font.is_some()),
             ("--font-file", a.font_file.is_some()),
         ],
     )?;
-    let color = a.color.as_deref().map(|c| color_name(r, c)).transpose()?;
     let to = a.rect.as_deref().map(|b| box_of(b, "--box")).transpose()?;
-    let password = if to.is_some() { a.files.password.get()? } else { None };
+    let restyled = a.fill.is_some() || a.opacity.is_some() || a.width.is_some() || a.font.is_some();
+    // What only the drawn mark can say needs the PDF; its words and its colour don't.
+    let drawn = to.is_some() || restyled;
+    let password = if drawn { a.files.password.get()? } else { None };
     // Worked out from the record as the file has it under the lock, changing only what was asked:
     // a change another process made to it since `record` read it stays.
     let done = annotate::change(&r.item.dir, a.id.trim(), &time::now_utc(), a.files.write.dry_run, |x| {
-        if let Some(c) = color {
-            x.set("color", Json::Str(c));
+        if let Some(c) = &a.color {
+            let c = color(c, x.kind())?;
+            x.set("color", Json::Str(records::hex(c)));
         }
         match a.text.as_deref().map(str::trim) {
             Some("") => x.fields.retain(|(k, _)| k != "comment"),
@@ -257,9 +274,13 @@ fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
             Some(b) => x.set("by", Json::Str(b.to_string())),
             None => {}
         }
-        if let Some(to) = to {
-            let (space, shape, from) = placed(r, x, password)?;
-            moved(x, &space, &shape, from, to)?;
+        if drawn {
+            let (space, mut m, from) = placed(r, x, password)?;
+            restyle(&mut m, a, x.kind())?;
+            if let Some(to) = to {
+                m.shape = moved(&m.shape, from, to)?;
+            }
+            records::update(x, &m, &space);
         }
         Ok::<(), Fail>(())
     });
@@ -274,21 +295,28 @@ pub fn move_(a: &AnnotateMoveArgs, g: &Global) -> Option<Result<(), Fail>> {
 fn move_in(r: &ItemRef, a: &AnnotateMoveArgs, g: &Global) -> Result<(), Fail> {
     let by = a.by.as_deref().map(|s| parse_xy(s, "--by")).transpose()?;
     let to = a.to.as_deref().map(|s| box_of(s, "--to")).transpose()?;
-    if by.is_none() == to.is_none() {
-        return Err(Fail::usage("annotate move takes --by dx,dy or --to x,y,w,h"));
+    let (start, end) = (a.start.as_deref().map(|s| parse_xy(s, "--start")).transpose()?, a.end.as_deref().map(|s| parse_xy(s, "--end")).transpose()?);
+    let ends = start.is_some() || end.is_some();
+    if [by.is_some(), to.is_some(), a.rotate.is_some(), ends].iter().filter(|g| **g).count() != 1 {
+        return Err(Fail::usage("annotate move takes one of --by dx,dy, --to x,y,w,h, --rotate deg, or a line's --start and --end x,y"));
     }
     record(r, &a.id, a.page)?;
     let password = a.files.password.get()?;
     // From where the record is under the lock, so a move another process made since stays the
     // start of this one.
     let done = annotate::change(&r.item.dir, a.id.trim(), &time::now_utc(), a.files.write.dry_run, |x| {
-        let (space, shape, from) = placed(r, x, password)?;
-        let target = match (to, by) {
-            (Some(t), _) => t,
-            (None, Some([dx, dy])) => [from[0] + dx, from[1] + dy, from[2] + dx, from[3] + dy],
-            (None, None) => return Err(Fail::usage("annotate move takes --by dx,dy or --to x,y,w,h")),
+        let (space, mut m, from) = placed(r, x, password)?;
+        m.shape = if let Some(deg) = a.rotate {
+            m.shape.rotated(deg).ok_or_else(|| Fail::usage(format!("a {} can't be turned", x.kind())))?
+        } else if ends {
+            let [s, e] = m.shape.ends().ok_or_else(|| Fail::usage("--start and --end are for a line or an arrow"))?;
+            m.shape.with_ends(start.unwrap_or(s), end.unwrap_or(e)).ok_or_else(|| Fail::usage("--start and --end are for a line or an arrow"))?
+        } else {
+            let [dx, dy] = by.unwrap_or_default();
+            moved(&m.shape, from, to.unwrap_or([from[0] + dx, from[1] + dy, from[2] + dx, from[3] + dy]))?
         };
-        moved(x, &space, &shape, from, target)
+        records::update(x, &m, &space);
+        Ok::<(), Fail>(())
     });
     let done = done.map_err(fail)??;
     report(r, "move", &done, a.files.write.dry_run, g)
@@ -386,7 +414,7 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
         return Ok(None);
     }
     let mut ed = crate::cmd::edit::open(input, password)?;
-    let ops = records::layer_ops(&ed, &list, &file, &records::plain_mark);
+    let ops = records::layer_ops(&ed, &list, &file);
     let pages: Vec<usize> = ops.iter().map(|(_, op)| if let reader_ops::edit::Op::AddMarkup { page, .. } = op { *page } else { 0 }).collect();
     let results = ed.set_layer(ops.into_iter().map(|(_, op)| op).collect()).map_err(Fail::from)?;
     let mut per_page = vec![0; ed.page_count()];

@@ -24,7 +24,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 
 **Reading**
 
-- Highlights, underlines, notes and ink on a library paper are saved beside it in a text file. The PDF itself is never changed.
+- Highlights, notes, boxes, text and handwriting on a library paper are saved beside it in a text file. The PDF itself is never changed.
 - The reading shelf keeps the papers you are reading, the page you stopped at and what to read next.
 - Any other PDF opens in a full reader and editor: tabs, search, text recognition for scans, page editing, forms and signatures.
 

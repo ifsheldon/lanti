@@ -158,8 +158,8 @@ fn annotate_a_quote_writes_one_line_to_the_annotation_file() {
     assert_eq!(
         annotations_text(&dir),
         "{\n  \"version\": 1,\n  \"x-tool\": \"kept\",\n  \"annotations\": [\n    \
-         {\"id\": \"ID\", \"file\": \"k.pdf\", \"page\": 1, \"kind\": \"underline\", \"color\": \"blue\", \"quads\": [[72.0, 697.36, 96.01, 697.36, 72.0, 710.56, 96.01, 710.56]], \"quote\": \"Intro\", \"before\": \"\", \"after\": \" line here the quick brown fox ju\", \"created\": \"T\"},\n    \
-         {\"id\": \"ID\", \"file\": \"k.pdf\", \"page\": 1, \"kind\": \"highlight\", \"color\": \"yellow\", \"quads\": [[92.02, 677.36, 175.38, 677.36, 92.02, 690.56, 175.38, 690.56]], \"quote\": \"quick brown fox\", \"before\": \"Intro line here the \", \"after\": \" jumps over the lazy dog today\", \"comment\": \"a fox\", \"by\": \"agent-7\", \"created\": \"T\"},\n    \
+         {\"id\": \"ID\", \"file\": \"k.pdf\", \"page\": 1, \"kind\": \"underline\", \"color\": \"#0024b5\", \"quads\": [[72.0, 697.36, 96.01, 697.36, 72.0, 710.56, 96.01, 710.56]], \"quote\": \"Intro\", \"before\": \"\", \"after\": \" line here the quick brown fox ju\", \"created\": \"T\"},\n    \
+         {\"id\": \"ID\", \"file\": \"k.pdf\", \"page\": 1, \"kind\": \"highlight\", \"color\": \"#ffb702\", \"quads\": [[92.02, 677.36, 175.38, 677.36, 92.02, 690.56, 175.38, 690.56]], \"quote\": \"quick brown fox\", \"before\": \"Intro line here the \", \"after\": \" jumps over the lazy dog today\", \"comment\": \"a fox\", \"by\": \"agent-7\", \"created\": \"T\"},\n    \
          // mine\n    \
          {\"id\": \"ID\", \"file\": \"k.pdf\", \"page\": 2, \"kind\": \"note\", \"rect\": [72.0, 600.0, 90.0, 618.0], \"comment\": \"hi\", \"zz\": 1}\n  ]\n}\n"
     );
@@ -280,12 +280,12 @@ fn annotate_add_on_an_item_goes_to_its_annotation_file() {
     let v = json_in(&p, &root, &["annotate", "add", "@k", "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--by", "agent-7", "--text", "a fox"]);
     assert_eq!((v["schema"].as_str(), v["written"].as_bool()), (Some("lanti.lib-annotate/1"), Some(true)));
     let a = &v["annotation"];
-    assert_eq!((a["quote"].as_str(), a["by"].as_str(), a["comment"].as_str(), a["color"].as_str()), (Some("quick brown fox"), Some("agent-7"), Some("a fox"), Some("yellow")));
+    assert_eq!((a["quote"].as_str(), a["by"].as_str(), a["comment"].as_str(), a["color"].as_str()), (Some("quick brown fox"), Some("agent-7"), Some("a fox"), Some("#ffb702")));
     assert_eq!(a["quads"], serde_json::json!([[92.0, 677.0, 176.0, 677.0, 92.0, 691.0, 176.0, 691.0]]));
     // By quads, two lines, by its path; strike is the file's strikeout.
     let v = json_in(&p, &root, &["annotate", "add", "refs/k/k.pdf", "-p", "1", "--type", "strike", "--quads", "72,101,22,14;72,121,26,14", "--color", "Red", "--in-place"]);
     let a = &v["annotation"];
-    assert_eq!((a["kind"].as_str(), a["color"].as_str(), a["quads"].as_array().map(Vec::len)), (Some("strikeout"), Some("red"), Some(2)));
+    assert_eq!((a["kind"].as_str(), a["color"].as_str(), a["quads"].as_array().map(Vec::len)), (Some("strikeout"), Some("#b30802"), Some(2)));
     assert_eq!(a["quote"], "the over", "{a}");
     assert!(a.get("by").is_none());
     // A note and ink.
@@ -295,7 +295,7 @@ fn annotate_add_on_an_item_goes_to_its_annotation_file() {
     assert_eq!(recs.len(), 4);
     let note = recs.iter().find(|r| r["kind"] == "note").unwrap();
     assert_eq!(note["rect"], serde_json::json!([300.0, 672.0, 320.0, 692.0]));
-    assert_eq!(recs.iter().find(|r| r["kind"] == "ink").unwrap()["color"], "black");
+    assert_eq!(recs.iter().find(|r| r["kind"] == "ink").unwrap()["color"], "#030404");
     assert_eq!(sha(&dir.join("k.pdf")), before);
 }
 
@@ -307,7 +307,7 @@ fn annotate_edit_move_delete_change_the_files_record_by_its_id() {
     let v = json_in(&p, &root, &["annotate", "edit", "@k", "-p", "2", "--id", &id, "--color", "green", "--text", "seen", "--by", "me"]);
     assert_eq!(v["action"], "edit");
     let r = &records(&dir)[0];
-    assert_eq!((r["color"].as_str(), r["comment"].as_str(), r["by"].as_str()), (Some("green"), Some("seen"), Some("me")));
+    assert_eq!((r["color"].as_str(), r["comment"].as_str(), r["by"].as_str()), (Some("#029500"), Some("seen"), Some("me")));
     assert!(r["modified"].is_string());
     json_in(&p, &root, &["annotate", "move", "@k", "-p", "2", "--id", &id, "--by", "10,-20"]);
     assert_eq!(records(&dir)[0]["rect"], serde_json::json!([310.0, 692.0, 330.0, 712.0]));
@@ -327,9 +327,7 @@ fn what_the_annotation_file_has_no_place_for_is_refused_with_the_copy_hint() {
     let before = sha(&dir.join("k.pdf"));
     let files = snapshot(&p);
     for args in [
-        &["annotate", "add", "@k", "-p", "1", "--type", "square", "--box", "72,72,50,50"][..],
-        &["annotate", "add", "@k", "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--opacity", "0.5"],
-        &["annotate", "add", "@k", "-p", "1", "--type", "highlight", "--box", "92,101,84,14", "--color", "#ff8800"],
+        &["annotate", "add", "@k", "-p", "1", "--type", "square", "--box", "72,72,50,50", "--subject", "s"][..],
         &["annotate", "sign", "@k", "-p", "1", "--box", "72,72,100,40", "--typed", "K"],
     ] {
         let (e, code) = err_in(&p, &root, args);

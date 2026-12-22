@@ -18,15 +18,14 @@
 //! through `files`, which refuses an attachment (`guard`).
 
 use crate::app::App;
-use crate::edit::markup;
 use crate::windows;
 use reader_i18n::t;
 use lanti_library::annotate;
 use lanti_library::item::{ANNOTATION_FILE, ASSETS_DIR};
 use lanti_library::{Annotation, AnnotationFile, Json};
-use lanti_library_pdf::markup::{self as records, PageMap, kind_of, markup_of, place_of, space_of};
+use lanti_library_pdf::markup::{self as records, PageMap, space_of};
 use lanti_library_pdf::quote::context;
-use reader_ops::edit::annots::{Markup, Shape};
+use reader_ops::edit::annots::Markup;
 use reader_ops::edit::{EditDoc, Op, OpResult};
 use reader_ops::pdf::Ref;
 use std::collections::HashMap;
@@ -70,6 +69,8 @@ pub struct Mode {
     pub filter: Option<String>,
     /// The tools that change the PDF are out (`edit_mode`).
     pub tools: bool,
+    /// What its boxes are drawn around, for the list.
+    pub areas: super::areas::Areas,
 }
 
 /// One change this tab made to the file: the annotation as it was and as it became, and the
@@ -149,6 +150,7 @@ pub fn opened(s: &mut App, id: u64) {
         editing: None,
         filter: None,
         tools: false,
+        areas: super::areas::Areas::default(),
     });
     watch(s, &dir, &tab_path(s, i));
     reload(s, i, true);
@@ -375,7 +377,7 @@ fn draw(s: &mut App, i: usize) {
     // records was 0.6 ms of the draw.
     let Some(m) = mode_mut(s, i) else { return };
     let (list, refs) = (std::mem::take(&mut m.list), std::mem::take(&mut m.refs));
-    let ops = crate::edit::editor_at(s, i).map(|ed| records::layer_ops(&ed.doc, &list, &file, &markup::mark));
+    let ops = crate::edit::editor_at(s, i).map(|ed| records::layer_ops(&ed.doc, &list, &file));
     let Some(m) = mode_mut(s, i) else { return };
     m.list = list;
     let Some(ops) = ops else {
@@ -433,17 +435,6 @@ fn pages_moved(s: &mut App, i: usize) -> bool {
     moved
 }
 
-/// The file's colour name nearest a markup's colour (the six as `markup::color` draws them).
-fn color_name(m: &Markup) -> &'static str {
-    let light = matches!(m.shape, Shape::Highlight(_) | Shape::Note(_));
-    let near = |i: usize| {
-        let c = markup::color(i, light);
-        (f64::from(c.r) - m.color[0]).abs() + (f64::from(c.g) - m.color[1]).abs() + (f64::from(c.b) - m.color[2]).abs()
-    };
-    let i = (0..annotate::COLORS.len()).min_by(|a, b| near(*a).total_cmp(&near(*b))).unwrap_or(0);
-    annotate::COLORS[i]
-}
-
 // ---- The tools' operations ----
 
 /// What `intercept` did with an operation.
@@ -463,7 +454,7 @@ pub fn intercept(s: &mut App, i: usize, op: Op) -> Routed {
     match op {
         // A mark on a page the attachment doesn't have (inserted from another file, or blank)
         // has no place in its file: it is the edited copy's, like any page edit.
-        Op::AddMarkup { page, markup, .. } if kind_of(&markup.shape).is_some() && original_page(s, i, page).is_some() => Routed::Done(add(s, i, page, markup)),
+        Op::AddMarkup { page, markup, .. } if original_page(s, i, page).is_some() => Routed::Done(add(s, i, page, markup)),
         Op::EditMarkup { page, annot, markup, date } if EditDoc::in_layer(annot) => Routed::Done(edit(s, i, page, annot, markup, date)),
         Op::DeleteAnnots { items } => {
             let (ours, rest): (Vec<_>, Vec<_>) = items.into_iter().partition(|(_, r)| EditDoc::in_layer(*r));
@@ -548,7 +539,8 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     // Spec 5.1: the name in Settings, if the person gave one; none, no `by`.
     let name = super::user_name();
     let created = lanti_library::time::now_utc();
-    let a = records::record(&file, original, &markup.shape, &space, color_name(&markup), quote, markup.contents.as_deref(), name.as_deref(), &created)?;
+    markup.author = name;
+    let a = records::record(&file, original, &markup, &space, quote, &created);
     let done = match annotate::insert(&dir, a) {
         Ok(d) => d,
         Err(e) => {
@@ -567,8 +559,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
         draw(s, i);
         return drawn_as(s, i, &id).map(|(_, r)| OpResult::Annot(r));
     }
-    markup.author = name;
-    let r = push(s, i, Op::AddMarkup { page, markup, id: id.clone(), date: created });
+    let r = push(s, i, records::add_op(page, markup, &id, created));
     if let (Some(OpResult::Annot(r)), Some(m)) = (&r, mode_mut(s, i)) {
         m.refs = m.refs.iter().cloned().chain([(*r, id, page)]).collect();
         m.drawn += 1;
@@ -607,33 +598,7 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     let before = m.list.iter().find(|a| a.id() == Some(id.as_str()))?.clone();
     let space = space_of(&crate::edit::editor_at(s, i)?.doc, page)?;
     let mut a = before.clone();
-    let color = color_name(&markup);
-    if a.get("color").and_then(Json::as_str) != Some(color) {
-        a.set("color", Json::Str(color.to_string()));
-    }
-    match markup.contents.clone().filter(|c| !c.trim().is_empty()) {
-        Some(c) => a.set("comment", Json::Str(c)),
-        None => a.fields.retain(|(k, _)| k != "comment"),
-    }
-    // Moved: a note keeps its rectangle's size (one the command line made spans its quote), the
-    // rest take their new place.
-    if let Some(old) = markup_of(&before, &space, &markup::mark)
-        && old.shape != markup.shape
-    {
-        match (&old.shape, &markup.shape, before.get("rect").map(nums)) {
-            (Shape::Note(from), Shape::Note(to), Some(r)) if r.len() == 4 => {
-                let pr = space.rect(&r);
-                let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
-                let q = space.quad([pr[0] + dx, pr[1] + dy, pr[2] + dx, pr[3] + dy]);
-                a.set("rect", annotate::rect_json([q[0], q[1], q[2], q[5]]));
-            }
-            _ => {
-                if let Some((key, place)) = place_of(&markup.shape, &space) {
-                    a.set(key, place);
-                }
-            }
-        }
-    }
+    records::update(&mut a, &markup, &space);
     if a == before {
         return Some(OpResult::None);
     }
@@ -666,10 +631,6 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
 /// by drawing them all again, as it may show on more than one page.
 fn rearranged(s: &App, i: usize) -> bool {
     s.tabs.get(i).and_then(|t| t.edit.editor.as_ref()).is_some_and(|e| !PageMap::of(&e.doc).identity())
-}
-
-fn nums(v: &Json) -> Vec<f64> {
-    v.as_array().map_or_default(|a| a.iter().filter_map(Json::as_f64).collect())
 }
 
 fn delete(s: &mut App, i: usize, page: usize, r: Ref) {
@@ -1031,6 +992,9 @@ pub fn poll(s: &mut App) -> bool {
         read_own(s, s.active);
         changed = true;
     }
+    if s.edit.nt.open && !s.library.shown {
+        changed |= follow_areas(s);
+    }
     shows(s.id, dirs);
     let news = CHANGED.take();
     if !news.is_empty() {
@@ -1048,6 +1012,14 @@ pub fn poll(s: &mut App) -> bool {
         s.mark_dirty();
     }
     changed
+}
+
+/// The pictures of the boxes in the list that is out (`areas`).
+fn follow_areas(s: &mut App) -> bool {
+    let density = s.scale.max(1.0);
+    let Some(tab) = s.tabs.get_mut(s.active) else { return false };
+    let Some(base) = tab.edit.editor.as_ref().map(|e| e.base.clone()).or_else(|| tab.doc.clone()) else { return false };
+    tab.edit.library.as_mut().is_some_and(|m| m.areas.follow(&m.list, &base, density))
 }
 
 /// Whether annotation `index` on page `page` of the tab in view is one of a library

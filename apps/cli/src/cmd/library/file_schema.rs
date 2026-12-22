@@ -27,7 +27,8 @@ struct AnnotationFileFormat {
 }
 
 /// One annotation, its fields in this order: FIELD_ORDER, then unknown fields by name. Its place
-/// is one of `quads` (marks on text), `rect` (a note) or `ink` (handwriting).
+/// is one of `quads` (marks on text), `ink` (handwriting), `line`, `points` (a polygon) or `rect`
+/// (the rest).
 #[derive(JsonSchema)]
 #[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct AnnotationFormat {
@@ -37,12 +38,40 @@ struct AnnotationFormat {
     file: String,
     /// 1-based.
     page: u64,
-    /// KINDS made by the program; others (`ink`) are kept.
+    /// On text: KINDS. Drawn on the page: DRAWN. Any other is kept, and not drawn.
     kind: String,
-    /// COLORS.
+    /// `#rrggbb` as the program writes it: the line's, the mark's or a text box's words'. A file
+    /// written by hand may have a name, which each kind of mark has its shade of: COLORS.
     #[serde(default)]
     color: Option<String>,
-    /// A note's box, `[x0, y0, x1, y1]`, PDF user space (points, origin at the page's
+    /// 0 to 1; left out, 0.4 for a highlight and 1 for the rest.
+    #[serde(default)]
+    opacity: Option<f64>,
+    /// A line's width in points (handwriting, a box, a line...); left out, 2.
+    #[serde(default)]
+    width: Option<f64>,
+    /// A line's dashes and gaps in points.
+    #[serde(default)]
+    dash: Option<Vec<f64>>,
+    /// The colour inside a box, an ellipse, a polygon or a text box, as `color`.
+    #[serde(default)]
+    fill: Option<String>,
+    /// A text box's frame, as `color`.
+    #[serde(default)]
+    border: Option<String>,
+    /// A text box's type size in points (its words are its `comment`); left out, 12.
+    #[serde(default)]
+    size: Option<f64>,
+    /// A text box's font: a standard one (`Times-Roman`) or a family; left out, Helvetica.
+    #[serde(default)]
+    font: Option<String>,
+    /// `left`, `center` or `right`.
+    #[serde(default)]
+    align: Option<String>,
+    /// A text box's words are set smaller than `size` where its `rect` needs it.
+    #[serde(default)]
+    fit: Option<bool>,
+    /// The box of a `note`, `square`, `circle`, `caret` or `freetext`, `[x0, y0, x1, y1]`, PDF user space (points, origin at the page's
     /// bottom-left, as the PDF's own coordinates: not the displayed page's).
     #[serde(default)]
     rect: Option<[f64; 4]>,
@@ -53,6 +82,20 @@ struct AnnotationFormat {
     /// Handwriting: strokes, each `[x, y, x, y, ...]` in PDF user space.
     #[serde(default)]
     ink: Option<Vec<Vec<f64>>>,
+    /// How hard a pen pressed at each point of `ink`, 0 to 1: the line's width there is `width`
+    /// times it.
+    #[serde(default)]
+    pressure: Option<Vec<Vec<f64>>>,
+    /// A `line`'s two ends, `[x0, y0, x1, y1]`, as `rect`.
+    #[serde(default)]
+    line: Option<[f64; 4]>,
+    /// What a `line` has at each end: `none`, `open_arrow`, `closed_arrow`, `square`, `circle`,
+    /// `diamond`, `butt` or `slash`.
+    #[serde(default)]
+    ends: Option<[String; 2]>,
+    /// The corners of a `polygon` or a `polyline`, `[x, y, x, y, ...]`, as `rect`.
+    #[serde(default)]
+    points: Option<Vec<f64>>,
     /// The marked text as the PDF has it (lines joined by a space, hyphenated words whole).
     #[serde(default)]
     quote: Option<String>,
@@ -214,7 +257,8 @@ pub fn schema(name: &str) -> Option<Schema> {
     let fill = [
         ("FIELD_ORDER", if name == "lib-file-ref" { bibtex::ORDER.join(", ") } else { annotation::KNOWN.join(", ") }),
         ("KINDS", annotate::KINDS.join(", ")),
-        ("COLORS", annotate::COLORS.join(", ")),
+        ("DRAWN", annotate::DRAWN.join(", ")),
+        ("COLORS", lanti_library::color::NAMED.map(|n| n.0).join(", ")),
         ("CONTEXT", annotate::CONTEXT_CHARS.to_string()),
         ("MARKER", format!("`{}`", brand::PROJECT_FILE)),
     ];

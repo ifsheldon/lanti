@@ -11,7 +11,7 @@ use crate::library_ref::{self, ItemRef};
 use super::schema;
 use crate::out::{BIN, Fail, line, note, print_json};
 use clap::Args;
-use lanti_library::annotate::{self, COLORS, KINDS, TextAnnotation};
+use lanti_library::annotate::{self, KINDS, TextAnnotation};
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Annotation, Item, Json, time};
 use lanti_library_pdf::quote::{self, QuoteMatch};
@@ -36,10 +36,10 @@ pub struct QuoteArgs {
     /// Look on this page only (1-based); the whole document by default.
     #[arg(short, long)]
     pub page: Option<usize>,
-    /// highlight, underline, strikeout or note (a note is placed over the text and needs --comment).
+    /// highlight, underline, squiggly, strikeout or note (a note is placed over the text and needs --comment).
     #[arg(long, default_value = "highlight")]
     pub kind: String,
-    /// yellow, green, blue, purple, red or black.
+    /// #rrggbb, or yellow, green, blue, purple, red, black, orange or pink.
     #[arg(long, default_value = "yellow")]
     pub color: String,
     /// A comment on it.
@@ -142,8 +142,8 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
     if !KINDS.contains(&a.kind.as_str()) {
         return Err(Fail::usage(format!("--kind {}: one of {}", a.kind, KINDS.join(", "))));
     }
-    if !COLORS.contains(&a.color.as_str()) {
-        return Err(Fail::usage(format!("--color {}: one of {}", a.color, COLORS.join(", "))));
+    if annotate::color_of(&a.color, &a.kind).is_err() {
+        return Err(Fail::usage(format!("--color {}: it takes {}", a.color, lanti_library::color::accepted())));
     }
     if a.kind == "note" && a.comment.as_deref().is_none_or(|c| c.trim().is_empty()) {
         return Err(Fail::usage("a note is its comment: give --comment TEXT"));

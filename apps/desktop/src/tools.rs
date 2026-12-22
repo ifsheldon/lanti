@@ -261,12 +261,6 @@ fn run(s: &mut App, e: &'static Command, tx: &mut Tx) {
             crate::reading::leave(s);
             markup::command(s, s.edit.mk.mark)
         }
-        // A paper's Draw is the pen: shapes are the PDF's, under Edit.
-        "draw" if edit_mode::reading(s) => {
-            crate::reading::leave(s);
-            s.edit.mk.pen = Tool::Ink;
-            markup::command(s, Tool::Ink)
-        }
         _ => e.run(s, tx),
     }
 }
@@ -349,12 +343,10 @@ fn options(s: &App, k: &Kit, id: &'static str, joined: bool) -> Menu {
     }
     let mk = &s.edit.mk;
     let draw = id == "draw";
-    let kinds: Vec<(Tool, &'static str)> = if draw && edit_mode::reading(s) {
-        vec![(Tool::Ink, t::pen())]
-    } else if draw {
+    let kinds: Vec<(Tool, &'static str)> = if draw {
         vec![(Tool::Ink, t::pen()), (Tool::Rect, t::markup_rectangle()), (Tool::Ellipse, t::markup_ellipse()), (Tool::Arrow, t::markup_arrow()), (Tool::Line, t::markup_line())]
     } else {
-        vec![(Tool::Highlight, t::markup_highlight()), (Tool::Underline, t::markup_underline()), (Tool::StrikeOut, t::markup_strike_through())]
+        vec![(Tool::Highlight, t::markup_highlight()), (Tool::Underline, t::markup_underline()), (Tool::Squiggly, t::markup_squiggly()), (Tool::StrikeOut, t::markup_strike_through())]
     };
     let current = if draw { mk.pen } else { mk.mark };
     m = m.group_label(if draw { t::draw() } else { t::stamp_style() });
@@ -371,29 +363,34 @@ fn options(s: &App, k: &Kit, id: &'static str, joined: bool) -> Menu {
     }
     m = m.separator().group_label(t::colour());
     let at = if draw { mk.ink } else { mk.color };
-    for (i, (name, _)) in markup::COLORS.iter().enumerate() {
-        let swatch = markup::swatch(markup::color(i, !draw), 14.0, crate::chrome::kit(false));
-        m = m.item(MenuItem::new(name.text()).lead(swatch).checked(i == at).on_select(move |s: &mut App| {
-            s.custom.menu = None;
-            if draw {
-                s.edit.mk.ink = i;
-                if !s.edit.mk.tool.draws() {
-                    let pen = s.edit.mk.pen;
-                    markup::set_tool(s, pen);
-                }
-            } else {
-                s.edit.mk.color = i;
-                let mark = s.edit.mk.mark;
-                if s.edit.mk.tool != mark {
-                    markup::command(s, mark);
-                }
+    let pick = move |s: &mut App, i: usize| {
+        s.custom.menu = None;
+        if draw {
+            s.edit.mk.ink = i;
+            if !s.edit.mk.tool.draws() {
+                let pen = s.edit.mk.pen;
+                markup::set_tool(s, pen);
             }
-        }));
+        } else {
+            s.edit.mk.color = i;
+            let mark = s.edit.mk.mark;
+            if s.edit.mk.tool != mark {
+                markup::command(s, mark);
+            }
+        }
+    };
+    for i in 0..crate::mark_color::count() {
+        let swatch = markup::swatch(crate::mark_color::shown(i, !draw), 14.0, crate::chrome::kit(false));
+        m = m.item(MenuItem::new(crate::mark_color::label(i)).lead(swatch).checked(i == at).on_select(move |s: &mut App| pick(s, i)));
     }
+    m = m.item(MenuItem::new(t::colour_more()).key("other-colour").on_select(move |s: &mut App| {
+        s.custom.menu = None;
+        crate::mark_color::open(s, at, !draw, pick);
+    }));
     if draw && matches!(mk.pen, Tool::Rect | Tool::Ellipse) {
         let pen = mk.pen;
         m = m.separator().group_label(t::markup_fill());
-        for f in std::iter::once(None).chain((0..markup::FILLS).map(Some)) {
+        for f in std::iter::once(None).chain((0..markup::fills_len()).map(Some)) {
             let name = f.map_or(t::markup_fill_none(), markup::fill_name);
             let swatch = markup::fill_swatch(f, 14.0, crate::chrome::kit(false));
             m = m.item(MenuItem::new(name).lead(swatch).checked(f == mk.fill).on_select(move |s: &mut App| {

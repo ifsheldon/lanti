@@ -587,6 +587,13 @@ colour-blue = Blue
 colour-purple = Purple
 colour-red = Red
 colour-black = Black
+# Two more, offered to begin with among the person's own colours.
+colour-orange = Orange
+colour-pink = Pink
+# After the swatches in a menu: picks a colour of one's own.
+colour-more = Other colour…
+# That colour's dialog: marks with the colour picked.
+colour-use = Use
 # A rectangle's fill colour (with the six above): white, to cover what's under it.
 colour-white = White
 # Markup tool: highlight text, as with a highlighter pen.
@@ -595,6 +602,8 @@ markup-highlight = Highlight
 markup-underline = Underline
 # Markup tool: strike text through.
 markup-strike-through = Strike-through
+# Markup tool: a wavy line under text.
+markup-squiggly = Squiggly underline
 # Markup tool: a sticky note on the page; also the note editor's placeholder and name.
 markup-note = Note
 # Markup tool: draws a rectangle.
@@ -609,6 +618,10 @@ markup-fill-none = None
 markup-arrow = Arrow
 # Markup tool: draws a straight line.
 markup-line = Line
+# Kinds of mark other apps make, named in the list of annotations.
+markup-polygon = Polygon
+markup-polyline = Connected lines
+markup-caret = Insertion mark
 # The toolbar while drawing, and a picked drawing's menu: how thick its lines are (pick 1 to 8 pt).
 markup-line-width = Line width
 # Markup tool: marks areas whose content is permanently removed (redaction).

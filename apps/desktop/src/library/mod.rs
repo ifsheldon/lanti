@@ -72,6 +72,7 @@
 
 pub mod annotation_list;
 pub mod annotations;
+pub mod areas;
 pub mod back;
 pub mod blank;
 pub mod clip;

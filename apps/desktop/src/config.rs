@@ -44,6 +44,8 @@ const KNOWN: &[(&str, Kind)] = &[
     // The paper and ink PDFs are read in (src/page_color.rs).
     ("page-color", Kind::Text),
     ("page-colors", Kind::List),
+    // Marks' and drawings' colours after the six (src/mark_color.rs).
+    ("mark-colors", Kind::List),
     ("show-notes", Kind::Switch),
     ("print.auto-orientation", Kind::Switch),
     ("scripts", Kind::Switch),

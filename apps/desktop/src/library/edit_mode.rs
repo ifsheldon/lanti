@@ -1,5 +1,5 @@
 //! Reading a paper, and changing its PDF. A tab showing a library attachment keeps the toolbar to
-//! what reading needs (marks, notes, the pen: `annotation.jsonc`'s own); the tools that change
+//! what reading needs (marks, notes, drawing, text boxes: `annotation.jsonc`'s own); the tools that change
 //! the PDF itself wait behind the Edit button, which puts them in a row of their own under the
 //! toolbar. A PDF from anywhere else has the reader's toolbar as it is.
 
@@ -14,7 +14,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant
 use rune_theme_opencode::icons as ic;
 
 /// The row's tools; those below that the person has in their own toolbar follow them.
-const ROW: [&str; 9] = ["edit-text", "text-box", "image", "sign", "stamps", "redact", "crop", "rotate-left", "rotate-right"];
+const ROW: [&str; 8] = ["edit-text", "image", "sign", "stamps", "redact", "crop", "rotate-left", "rotate-right"];
 /// The others that change the PDF.
 const REST: [&str; 9] = ["stamp", "insert", "scan", "split", "header-footer", "number", "flatten", "encrypt", "reduce"];
 
@@ -68,7 +68,7 @@ fn set(s: &mut App, to: bool) {
 /// Once a frame: a tool that changes the PDF, taken up by its keys or from a menu, brings the
 /// row out, so it's plain which mode this is and how to leave it.
 pub fn poll(s: &mut App) {
-    if !s.library.shown && reading(s) && (s.edit.cr.on || matches!(s.edit.mk.tool, Tool::Rect | Tool::Ellipse | Tool::Arrow | Tool::Line) || ROW.iter().any(|id| markup::pressed(s, id)) || crate::edit::stamping::placing(s)) {
+    if !s.library.shown && reading(s) && (s.edit.cr.on || ROW.iter().any(|id| markup::pressed(s, id)) || crate::edit::stamping::placing(s)) {
         set(s, true);
     }
 }

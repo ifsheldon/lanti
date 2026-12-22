@@ -870,7 +870,13 @@ fn zoom_menu(s: &mut App, _tx: &mut Tx) {
 /// The selection's menu, in groups: what's done with the text, then each a registry command
 /// (its words, icon and keys from there, left out when it can't run now). Desktop has no bar over
 /// the selection; this is where its actions are, from a right-click or the keyboard.
-const SELECTION: [&[&str]; 4] = [&["copy", "copy-as-markdown"], &["highlight", "underline", "strike-through", "note"], &["redact", "edit-text"], &["select-all"]];
+const SELECTION: [&[&str]; 4] = [&["copy", "copy-as-markdown"], &["highlight", "underline", "squiggly", "strike-through", "note"], &["redact", "edit-text"], &["select-all"]];
+
+/// The selected text highlighted in colour `i`.
+fn highlight_in(s: &mut App, i: usize) {
+    s.edit.mk.color = i;
+    crate::edit::markup::command(s, crate::edit::markup::Tool::Highlight);
+}
 
 /// The page's right-click menu: a link's Open in split view, then with text selected the
 /// selection's commands (`SELECTION`, Highlight's colours beside it), else Edit text where it was
@@ -938,8 +944,7 @@ fn open_page_menu(s: &mut App, at: crate::own_menu::At, edit_at: Option<(usize, 
                 });
                 // Highlight's colour, picked and applied at once, as the toolbar's ▾ does.
                 if *id == "highlight" {
-                    let swatches = crate::edit::markup::COLORS.iter().enumerate().map(|(i, (name, _))| crate::own_menu::Row::Item(Item::new(format!("colour-{i}"), name.text()).swatch(crate::edit::markup::color(i, true)).checked(i == color))).collect();
-                    rows = rows.item(Item::new("colours", t::colour()).swatch(crate::edit::markup::color(color, true)).submenu(swatches));
+                    rows = rows.item(Item::new("colours", t::colour()).swatch(crate::mark_color::shown(color, true)).submenu(crate::mark_color::rows(color, true)));
                 }
             }
         }
@@ -1003,10 +1008,10 @@ fn open_page_menu(s: &mut App, at: crate::own_menu::At, edit_at: Option<(usize, 
             }
             c if c.starts_with("colour-") => {
                 if let Ok(i) = c["colour-".len()..].parse::<usize>() {
-                    s.edit.mk.color = i;
-                    crate::edit::markup::command(s, crate::edit::markup::Tool::Highlight);
+                    highlight_in(s, i);
                 }
             }
+            crate::mark_color::MORE => crate::mark_color::open(s, s.edit.mk.color, true, highlight_in),
             id => {
                 if let Some(c) = crate::commands::by_id(id) {
                     c.run(s, tx);

@@ -181,6 +181,7 @@ pub struct App {
     pub active: usize,
     /// The tab strip's layout and groups, kept with the session.
     pub page_color: crate::page_color::State,
+    pub mark_color: crate::mark_color::State,
     pub tab_layout: TabLayout,
     pub tab_groups: Vec<TabGroup>,
     pub next_id: u64,
@@ -492,6 +493,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         tabs: Vec::new(),
         active: 0,
         page_color: crate::page_color::State::read(),
+        mark_color: crate::mark_color::State::default(),
         tab_layout: TabLayout::default(),
         tab_groups: Vec::new(),
         // No two windows give a tab the same number: the documents know their views by it.

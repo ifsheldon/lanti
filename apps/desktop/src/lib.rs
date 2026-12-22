@@ -125,6 +125,7 @@ pub mod updater;
 #[cfg(all(not(feature = "updates"), not(target_arch = "wasm32")))]
 #[path = "off/updater.rs"]
 pub mod updater;
+pub mod mark_color;
 pub mod page_color;
 pub mod tab;
 pub mod theme_color;
@@ -269,6 +270,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     export::dialog(s, k, &mut layer);
     image_export::layers(s, k, &mut layer);
     edit::closing_dialog(s, k, &mut layer);
+    mark_color::dialog(s, k, &mut layer);
     // Google Drive's sign-in, asked before Google's own window opens.
     #[cfg(target_arch = "wasm32")]
     drive::dialog(s, k, &mut layer);
