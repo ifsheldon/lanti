@@ -2,7 +2,7 @@
 
 This repository is a reference manager built on top of a native PDF reader. The reader's workspace
 (`reader-*` crates, the desktop app, the CLI) is upstream's and is merged in regularly; the
-reference library (`crates/library`, `crates/library-pdf`, `crates/ref-formats`, `crates/state`,
+reference library (`crates/library`, `crates/library-pdf`, `crates/ref-formats`, `crates/state`, `crates/connector`,
 the `library` folders in both apps) and the website (`site/`) are ours. `zotero-pins/` holds submodules
 of Zotero's repositories at the commits our browser connector is measured against
 (`docs/plans/connector.md`): reference only, never edited, and no build of ours needs it.
@@ -114,7 +114,7 @@ types say what they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas a
 
 The library is ours and carries the name:
 
-- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-state`, `lanti-ref-formats`); their folders
+- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-state`, `lanti-connector`, `lanti-ref-formats`); their folders
   stay unprefixed (`crates/library`), as upstream's are;
 - the JSON schemas of its own documents are `lanti.<name>/<n>` (`lanti.lib-list/1`);
 - its own environment variables start with `LANTI_` (`LANTI_NET_FAKE`).
