@@ -1,0 +1,30 @@
+#!/bin/bash
+# perf apps [REPO] | prepare [500|5000|pdf [l|z]] | speed [SESSIONS] | pdfs [RUNS] | report FILE...   (README.md)
+set -euo pipefail
+K=$(dirname "$(readlink -f "$0")"); REPO=$(cd "$K/../.." && pwd)
+export LANTI_PERF=${LANTI_PERF:-$(dirname "$REPO")/lanti-perf}; mkdir -p "$LANTI_PERF"; cd "$LANTI_PERF"; mkdir -p apps work/pics results   # what is big or not ours stays out of the repository
+card() { # runs a command in the groups that may open the graphics card
+  if [[ " $(id -nG) " == *" render "* && " $(id -nG) " == *" video "* ]]; then "$@"
+  else local c; c=$(printf '%q ' "$@"); sg video -c "sg render -c $(printf %q "$c")"; fi; }
+inside() { # a script in a session bus, home and runtime folder of its own
+  local r; r=$(mktemp -d /tmp/lp.XXXXXX); mkdir -p "$r/home/.config/glib-2.0/settings"
+  printf '[org/gnome/desktop/interface]\nenable-animations=false\n[org/gnome/desktop/session]\nidle-delay=uint32 0\n' > "$r/home/.config/glib-2.0/settings/keyfile"
+  local c=0; card env -i PATH=/usr/bin:/bin LANG=C.UTF-8 USER="$USER" HOME="$r/home" XDG_CONFIG_HOME="$r/home/.config" XDG_RUNTIME_DIR="$r" XDG_DATA_DIRS=/usr/local/share:/usr/share GSETTINGS_BACKEND=keyfile LANTI_PERF="$LANTI_PERF" PYTHONDONTWRITEBYTECODE=1 \
+    /usr/bin/dbus-run-session -- /bin/sh -c 'o=$1; shift; exec /usr/bin/python3 "$@" > "$o"' _ "$r/out" "$K/$1" "${@:2}" > "work/$1.err" 2>&1 || c=$?   # the desktop's services write to both; ours alone to a file
+  cat "$r/out" 2>/dev/null || true
+  cp "$r/session.log" work/session.log 2>/dev/null || true
+  [ $c = 0 ] || { echo "$1 failed ($c): work/$1.err, work/session.log, work/pics"; grep -E '^(\w*Error|no GPU)' "work/$1.err" || true; }
+  rm -rf "$r"; return $c; }
+stamp=$(date +%F-%H%M)
+case ${1:-} in
+  apps) R=${2:-$REPO}; (cd "$R" && ~/.cargo/bin/cargo build --release -p lanti-desktop -p lanti-cli); mkdir -p apps/lanti; cp "$R"/target/release/{lanti,lanti-desktop} apps/lanti/
+    git -C "$R" describe --always --dirty > apps/lanti/commit
+    curl -fsSL -A curl -o work/zotero.tar.xz 'https://www.zotero.org/download/client/dl?channel=release&platform=linux-arm64'; rm -rf apps/zotero; mkdir apps/zotero; tar -xf work/zotero.tar.xz -C apps/zotero --strip-components=1
+    echo "Lanti $(cat apps/lanti/commit), Zotero $(sed -n 's/^Version=//p' apps/zotero/app/application.ini)";;
+  prepare) for n in ${2:-500 5000 pdf}; do for a in ${3:-l z}; do inside prepare.py $a $n; inside ready.py $a $n; done; done; echo "look at work/pics/ready-*.png before measuring";;
+  speed) o=results/$stamp-speed.jsonl; # two runs of each in a session: every session's frames fall some ms earlier or later, all its runs alike
+    for ((i=0; i<${2:-5}; i++)); do for n in 500 5000; do inside speed.py $n 2 "$LANTI_PERF/$o"; done; done; python3 "$K/report.py" "$o";;
+  pdfs) o=results/$stamp-pdfs.jsonl; inside pdfs.py "${2:-5}" "$LANTI_PERF/$o"; python3 "$K/report.py" "$o";;
+  report) shift; python3 "$K/report.py" "$@";;
+  *) sed -n 2p "$0"; exit 2;;
+esac
