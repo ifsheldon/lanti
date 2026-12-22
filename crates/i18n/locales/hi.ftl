@@ -1231,6 +1231,8 @@ mobile-hide-sidebar = साइडबार छिपाएँ
 mobile-resize-sidebar = साइडबार का आकार बदलें
 mobile-open-in-new-window = नई विंडो में खोलें
 mobile-move-to-new-window = नई विंडो में ले जाएँ
+new-window = नई विंडो
+move-to-window = “{ $name }” वाली विंडो में ले जाएँ
 mobile-move-tab-left = बाएँ ले जाएँ
 mobile-move-tab-right = दाएँ ले जाएँ
 mobile-look-up = लुक अप
@@ -3281,6 +3283,12 @@ library-add-button = जोड़ें
 library-add-placeholder = DOI, arXiv id, URL या BibTeX
 library-adding = { $total } में से { $at }
 library-stop-adding = जोड़ना रोकें
+library-quit-adding-title = { $count ->
+    [one] { $count } आइटम अभी जोड़ा जा रहा है
+   *[other] { $count } आइटम अभी जोड़े जा रहे हैं
+}
+library-quit-adding-about = सब कुछ जुड़ जाने पर { $app } अपने आप बंद हो जाएगा। अभी बाहर निकलने पर बाकी आइटम नहीं जोड़े जाएँगे।
+library-quit-now = अभी बाहर निकलें
 library-nothing-to-add = इसमें कोई DOI, arXiv id, URL या संदर्भ (BibTeX, RIS आदि) नहीं है।
 library-bibtex-unreadable = यह BibTeX पढ़ा नहीं जा सका।
 library-references-unreadable = ये संदर्भ पढ़े नहीं जा सके।

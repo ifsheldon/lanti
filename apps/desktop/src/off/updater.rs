@@ -21,7 +21,7 @@ pub mod view {
     pub fn poll(_: &mut App, _: &mut Tx) -> bool {
         false
     }
-    pub fn quit_cancelled(_: &mut App) {}
+    pub fn quit_cancelled(_: &App) {}
     pub fn menu_title() -> &'static str {
         reader_i18n::t::check_for_updates()
     }

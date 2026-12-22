@@ -1372,6 +1372,8 @@ mobile-hide-sidebar = إخفاء الشريط الجانبي
 mobile-resize-sidebar = تغيير حجم الشريط الجانبي
 mobile-open-in-new-window = فتح في نافذة جديدة
 mobile-move-to-new-window = نقل إلى نافذة جديدة
+new-window = نافذة جديدة
+move-to-window = نقل إلى نافذة «{ $name }»
 mobile-move-tab-left = نقل لليسار
 mobile-move-tab-right = نقل لليمين
 mobile-look-up = بحث عن
@@ -3628,6 +3630,12 @@ library-add-button = إضافة
 library-add-placeholder = DOI أو معرّف arXiv أو رابط أو BibTeX
 library-adding = { $at } من { $total }
 library-stop-adding = إيقاف الإضافة
+library-quit-adding-title = { $count ->
+    [one] ما زالت إضافة عنصر واحد جارية
+   *[other] ما زالت إضافة { $count } عناصر جارية
+}
+library-quit-adding-about = سيُنهى { $app } تلقائيًا بعد اكتمال الإضافة. إذا أنهيته الآن فلن يُضاف ما تبقّى.
+library-quit-now = إنهاء الآن
 library-nothing-to-add = لا يوجد هنا DOI أو معرّف arXiv أو رابط أو مرجع (BibTeX وRIS وغيرهما).
 library-bibtex-unreadable = تعذّرت قراءة BibTeX هذا.
 library-references-unreadable = تعذّرت قراءة هذه المراجع.

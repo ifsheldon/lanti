@@ -218,6 +218,9 @@ pub struct Edit {
     pub drop_row: Option<usize>,
     /// The unsaved-changes question is open.
     pub closing: Option<Closing>,
+    /// This window has answered all a quit asks, while others are asked: which quit
+    /// (`windows::Shared::quits`).
+    quit_ready: Option<u64>,
     /// Saving this tab would invalidate signatures on the original.
     signed_save: Option<u64>,
     /// The deferred close and any remaining tabs in the group being closed.
@@ -279,7 +282,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         if signing == sign::Poll::SaveFailed {
             s.edit.discarding.clear();
             if closing == Closing::Quit {
-                crate::updater::view::quit_cancelled(s);
+                call_off_quit(s);
                 tx.cancel_quit();
             }
         } else {
@@ -1680,7 +1683,7 @@ fn let_go(s: &mut App, i: usize) {
 
 /// Finalise deferred "Don't Save" marks and delete their recovery journals right before closing
 /// the window or quitting.
-fn finish_discards(s: &mut App) {
+pub(crate) fn finish_discards(s: &mut App) {
     for id in std::mem::take(&mut s.edit.discarding) {
         if let Some(i) = s.tabs.iter().position(|t| t.id == id) {
             let_go(s, i);
@@ -1740,6 +1743,8 @@ pub fn on_close_request(s: &mut App, _tx: &mut Tx) -> rune::CloseResponse {
             s.activate(i);
             rune::CloseResponse::Defer
         }
+        // Without its last window the app quits.
+        None if s.shared.windows.count() < 2 && crate::library::ingest::holds_quit(s, Closing::Window) => rune::CloseResponse::Defer,
         None => {
             finish_discards(s);
             rune::CloseResponse::Close
@@ -1748,29 +1753,48 @@ pub fn on_close_request(s: &mut App, _tx: &mut Tx) -> rune::CloseResponse {
 }
 
 /// Quitting (⌘Q, the Dock's Quit, logout; macOS) commits active typing, then asks about each
-/// edited tab first, as closing the window does.
+/// edited tab first, as closing the window does. Every window is asked, one after another, until
+/// one has a question: that one comes to the front, and once answered the quit asks them all
+/// again (`go_on`), the ones done with saying so at once.
 pub fn on_quit_request(s: &mut App, _tx: &mut Tx) -> rune::QuitResponse {
-    if s.edit.closing.is_none() {
+    let ready = s.edit.quit_ready == Some(s.shared.quits.get());
+    if s.edit.closing.is_none() && !ready {
         s.edit.discarding.clear();
     }
     if !commit_typing(s) {
-        crate::updater::view::quit_cancelled(s);
-        return rune::QuitResponse::Defer;
+        call_off_quit(s);
+        return asks_first(s);
     }
     if defer_for_signing(s, Closing::Quit) {
-        return rune::QuitResponse::Defer;
+        return asks_first(s);
     }
     match next_unsaved(s, Closing::Quit) {
         Some(i) => {
             s.edit.closing = Some(Closing::Quit);
             s.activate(i);
-            rune::QuitResponse::Defer
+            asks_first(s)
         }
-        None => {
-            finish_discards(s);
-            rune::QuitResponse::Quit
-        }
+        None if crate::library::ingest::holds_quit(s, Closing::Quit) => asks_first(s),
+        // What was let go of stays until the app does quit (`App::on_quit`): another window may
+        // yet call it off.
+        None => rune::QuitResponse::Quit,
     }
+}
+
+/// The quit waits for this window's question.
+fn asks_first(s: &App) -> rune::QuitResponse {
+    if s.shared.windows.last_used() != Some(s.id)
+        && let Some(h) = crate::windows::handle(s.id)
+    {
+        h.open();
+    }
+    rune::QuitResponse::Defer
+}
+
+/// A quit was cancelled: every window is asked again at the next one.
+pub fn call_off_quit(s: &App) {
+    s.shared.quits.set(s.shared.quits.get() + 1);
+    crate::updater::view::quit_cancelled(s);
 }
 
 /// The answer to the unsaved-changes question: save (`Some(true)`), discard (`Some(false)`) or
@@ -1781,7 +1805,7 @@ pub fn settle(s: &mut App, save_first: Option<bool>, tx: &mut Tx) {
         s.rail.closing.clear();
         s.edit.discarding.clear();
         if matches!(closing, Closing::Quit) {
-            crate::updater::view::quit_cancelled(s);
+            call_off_quit(s);
         }
         return;
     };
@@ -1849,6 +1873,7 @@ pub fn go_on(s: &mut App, closing: Closing, tx: &mut Tx) {
                 s.activate(next);
                 s.edit.closing = Some(Closing::Window);
             }
+            None if s.shared.windows.count() < 2 && crate::library::ingest::holds_quit(s, closing) => {}
             None => {
                 finish_discards(s);
                 tx.close_window();
@@ -1864,6 +1889,12 @@ pub fn go_on(s: &mut App, closing: Closing, tx: &mut Tx) {
             None if s.shared.restarting.get() => {
                 finish_discards(s);
                 crate::updater::view::reload(s);
+            }
+            None if crate::library::ingest::holds_quit(s, closing) => {}
+            // The other windows are asked too.
+            None if s.shared.windows.count() > 1 => {
+                s.edit.quit_ready = Some(s.shared.quits.get());
+                tx.request_quit();
             }
             // Quitting now doesn't ask again.
             None => {

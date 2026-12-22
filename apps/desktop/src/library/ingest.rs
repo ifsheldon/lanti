@@ -22,6 +22,7 @@
 use super::back::{Back, News};
 use super::{Failed, Pick, State, notice, platform};
 use crate::app::App;
+use crate::edit::Closing;
 use crate::windows::Id;
 use reader_i18n::t;
 use lanti_library::ingest::{self, AddError, AddOptions, Added, Ingest, Input, NewVersion, Request, Services};
@@ -95,6 +96,8 @@ pub struct Queue {
     next: u64,
     /// Per project, how many came in and how many are done since it last had none.
     batches: BTreeMap<PathBuf, (usize, usize)>,
+    /// The person quits without waiting for what's left: in which quit (`windows::Shared::quits`).
+    quit_now: Option<u64>,
     shared: Arc<Mutex<Shared>>,
 }
 
@@ -120,6 +123,9 @@ pub struct Adds {
     /// What came of adds into projects other than the one shown, per project, until its last
     /// one is in: said together in one notice (`report_away`).
     away: Vec<Away>,
+    /// The app is to quit once everything is in, and how it was asked to: the question whether to
+    /// wait shows.
+    pub leaving: Option<Closing>,
 }
 
 /// Adds into a project that isn't the one shown: files dropped on it in the sidebar while the
@@ -153,6 +159,11 @@ struct Shared {
 }
 
 impl Queue {
+    /// Inputs waiting or under way, of every project.
+    pub fn left(&self) -> usize {
+        self.rows.len()
+    }
+
     /// Window `me` has inputs for `root` waiting or under way.
     fn has(&self, root: &Path, me: Id) -> bool {
         self.rows.iter().any(|r| r.window == me && r.root == root)
@@ -572,9 +583,9 @@ pub fn cancel(s: &mut App) {
     st.take_rows();
 }
 
-/// The window goes to another project (after `cancel`): the questions and failures of the one it
-/// leaves go with it. An input under way still finishes into its own project, and what came of
-/// the batch it was in is said then (`settle`).
+/// The window goes to another project: the questions and failures of the one it leaves go with it.
+/// What's still coming in goes on into its own project, and what came of the batch is said once
+/// the last one is in (`settle`).
 pub fn switched(s: &mut App) {
     let st = &mut s.library;
     let a = &mut st.ingest;
@@ -590,6 +601,52 @@ pub fn switched(s: &mut App) {
         away.failed.extend(failed);
         away.versions.extend(questions.into_iter().map(|q| (q.key, q.job)));
     }
+}
+
+/// The window came to a project it was still adding to: what came of the batch so far is this
+/// project's again. What it asks or says of the rest is said once the last one is in.
+pub fn arrived(s: &mut App) {
+    let st = &mut s.library;
+    let Some(root) = st.current.clone().filter(|root| st.back.ingest.borrow().has(root, st.me)) else { return };
+    let Some(a) = st.ingest.away.iter_mut().find(|a| a.root == root) else { return };
+    let (added, failed) = (std::mem::take(&mut a.added), std::mem::take(&mut a.failed));
+    st.ingest.added = added;
+    st.ingest.failures = failed;
+    say_failures(s);
+}
+
+/// The app is about to quit (`how`) and things are still being added: true when it waits, and
+/// this window asks whether to. It quits by itself once the last one is in (`leave`).
+pub fn holds_quit(s: &mut App, how: Closing) -> bool {
+    let q = s.library.back.ingest.borrow();
+    let go = q.rows.is_empty() || q.quit_now == Some(s.shared.quits.get());
+    drop(q);
+    s.library.ingest.leaving = (!go).then_some(how);
+    !go
+}
+
+/// The question's answer: quit at once, without what's left.
+pub fn quit_now(s: &mut App, tx: &mut Tx) {
+    let Some(how) = s.library.ingest.leaving.take() else { return };
+    s.library.back.ingest.borrow_mut().quit_now = Some(s.shared.quits.get());
+    crate::edit::go_on(s, how, tx);
+}
+
+/// The question's other answer: don't quit after all.
+pub fn stay(s: &mut App) {
+    if s.library.ingest.leaving.take() == Some(Closing::Quit) {
+        crate::edit::call_off_quit(s);
+    }
+}
+
+/// Everything is in: the quit that waited for it goes on.
+pub(super) fn leave(s: &mut App, tx: &mut Tx) -> bool {
+    if s.library.ingest.leaving.is_none() || s.library.back.ingest.borrow().left() > 0 {
+        return false;
+    }
+    let Some(how) = s.library.ingest.leaving.take() else { return false };
+    crate::edit::go_on(s, how, tx);
+    true
 }
 
 /// Add anyway (a duplicate's notice): the same input again, forced, in the project it was for.
@@ -739,16 +796,21 @@ pub(super) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
         }
         Err(AddError::Failed(e)) => {
             tracing::warn!("couldn't add {}: {e}", job.label);
-            let a = &mut s.library.ingest;
-            a.failures.push((job, super::why::why(&e)));
-            let title = match a.failures.as_slice() {
-                [(j, _)] => t::library_couldnt_add(&j.label),
-                f => t::library_couldnt_add_n(f.len() as u64),
-            };
-            let why = a.failures.iter().map(|(j, m)| format!("{}: {m}", j.label)).collect::<Vec<_>>().join("\n");
-            s.library.failed = Some(Failed { title, details: Some(why), shown: false });
+            s.library.ingest.failures.push((job, super::why::why(&e)));
+            say_failures(s);
         }
     }
+}
+
+/// This batch's failures so far, in one error pill.
+fn say_failures(s: &mut App) {
+    let title = match s.library.ingest.failures.as_slice() {
+        [] => return,
+        [(j, _)] => t::library_couldnt_add(&j.label),
+        f => t::library_couldnt_add_n(f.len() as u64),
+    };
+    let why = s.library.ingest.failures.iter().map(|(j, m)| format!("{}: {m}", j.label)).collect::<Vec<_>>().join("\n");
+    s.library.failed = Some(Failed { title, details: Some(why), shown: false });
 }
 
 /// After what came in this frame ([`landed`]): a batch that is done says the rest. The one item

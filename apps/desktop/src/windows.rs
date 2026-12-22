@@ -25,13 +25,19 @@ pub struct Shared {
     pub launched: Cell<bool>,
     /// Restart to update is quitting the app: the quit installs the update and opens it.
     pub restarting: Cell<bool>,
+    /// Grows when a quit is called off. A window that has answered a quit's questions says for
+    /// which (`Edits::quit_ready`), so it isn't asked twice while the others are.
+    pub quits: Cell<u64>,
+    /// The windows with nothing unsaved, for an update that restarts by itself.
+    pub idle: RefCell<Vec<Id>>,
+    pub recovery: crate::recovery::Shared,
 }
 
 impl Shared {
     /// For the app's first window.
     pub fn new() -> Rc<Shared> {
         let windows = Rc::new(Windows::default());
-        Rc::new(Shared { library: Rc::new(crate::library::back::Back::new(Rc::clone(&windows))), docs: Rc::default(), windows, together: Default::default(), launched: Cell::new(false), restarting: Cell::new(false) })
+        Rc::new(Shared { library: Rc::new(crate::library::back::Back::new(Rc::clone(&windows))), docs: Rc::default(), windows, together: Default::default(), launched: Cell::new(false), restarting: Cell::new(false), quits: Cell::new(0), idle: RefCell::default(), recovery: Default::default() })
     }
 }
 
@@ -84,6 +90,10 @@ impl Windows {
 /// waited for it goes on in the window last used.
 pub fn closed(s: &mut App, _: &mut rune::Tx) {
     crate::library::on_close(s);
+    // A scan or dropped pictures never saved, let go of with the window that showed them.
+    for i in (0..s.tabs.len()).filter(|&i| s.tabs[i].edit.untitled && !crate::documents::in_another_window(s, i)) {
+        crate::edit::image_pages::forget(&s.tabs[i].path);
+    }
     s.shared.windows.closed(s.id);
     s.shared.library.window_closed(s.id);
     s.shared.docs.window_closed(s.id);
@@ -92,6 +102,18 @@ pub fn closed(s: &mut App, _: &mut rune::Tx) {
     handles().retain(|(x, _)| *x != s.id);
     // The document it kept for the others is another's to keep now.
     wake();
+}
+
+/// The person came to this window. What was being typed in the one before is taken into its
+/// document, so the two never change it halfway at once.
+pub fn focused(s: &App) {
+    let before = s.shared.windows.last_used().filter(|w| *w != s.id);
+    s.shared.windows.used(s.id);
+    if let Some(h) = before.and_then(handle) {
+        h.update(|s: &mut App, _: &mut rune::Tx| {
+            crate::edit::commit_typing(s);
+        });
+    }
 }
 
 /// The app quits, one window's `on_quit` after another. True in the last, for what is the whole

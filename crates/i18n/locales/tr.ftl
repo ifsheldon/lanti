@@ -1234,6 +1234,8 @@ mobile-hide-sidebar = Kenar çubuğunu gizle
 mobile-resize-sidebar = Kenar çubuğunu yeniden boyutlandır
 mobile-open-in-new-window = Yeni pencerede aç
 mobile-move-to-new-window = Yeni pencereye taşı
+new-window = Yeni pencere
+move-to-window = “{ $name }” penceresine taşı
 mobile-move-tab-left = Sola taşı
 mobile-move-tab-right = Sağa taşı
 mobile-look-up = Araştır
@@ -3272,6 +3274,12 @@ library-add-button = Ekle
 library-add-placeholder = DOI, arXiv kimliği, URL veya BibTeX
 library-adding = { $total } öğeden { $at }.
 library-stop-adding = Eklemeyi durdur
+library-quit-adding-title = { $count ->
+    [one] { $count } öğe hâlâ ekleniyor
+   *[other] { $count } öğe hâlâ ekleniyor
+}
+library-quit-adding-about = Hepsi eklendiğinde { $app } kendiliğinden kapanır. Şimdi çıkarsanız kalanlar eklenmez.
+library-quit-now = Şimdi çık
 library-nothing-to-add = Burada DOI, arXiv kimliği, URL veya kaynakça kaydı (BibTeX, RIS ve diğerleri) yok.
 library-bibtex-unreadable = Bu BibTeX okunamıyor.
 library-references-unreadable = Bu kaynakça kayıtları okunamıyor.

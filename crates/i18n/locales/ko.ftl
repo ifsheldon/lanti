@@ -1170,6 +1170,8 @@ mobile-hide-sidebar = 사이드바 가리기
 mobile-resize-sidebar = 사이드바 크기 조절
 mobile-open-in-new-window = 새로운 윈도우에서 열기
 mobile-move-to-new-window = 새로운 윈도우로 이동
+new-window = 새로운 윈도우
+move-to-window = ‘{ $name }’이(가) 있는 윈도우로 이동
 mobile-move-tab-left = 왼쪽으로 이동
 mobile-move-tab-right = 오른쪽으로 이동
 mobile-look-up = 찾아보기
@@ -3073,6 +3075,11 @@ library-add-button = 추가
 library-add-placeholder = DOI, arXiv ID, URL 또는 BibTeX
 library-adding = { $total }개 중 { $at }번째
 library-stop-adding = 추가 중지
+library-quit-adding-title = { $count ->
+   *[other] { $count }개 항목을 추가하는 중
+}
+library-quit-adding-about = 모두 추가되면 { $app }이(가) 자동으로 종료됩니다. 지금 종료하면 남은 항목은 추가되지 않습니다.
+library-quit-now = 지금 종료
 library-nothing-to-add = DOI, arXiv ID, URL, 참고문헌(BibTeX, RIS 등)이 들어 있지 않습니다.
 library-bibtex-unreadable = 이 BibTeX를 읽을 수 없습니다.
 library-references-unreadable = 이 참고문헌을 읽을 수 없습니다.

@@ -1292,6 +1292,8 @@ mobile-hide-sidebar = Masquer la barre latérale
 mobile-resize-sidebar = Redimensionner la barre latérale
 mobile-open-in-new-window = Ouvrir dans une nouvelle fenêtre
 mobile-move-to-new-window = Déplacer dans une nouvelle fenêtre
+new-window = Nouvelle fenêtre
+move-to-window = Déplacer dans la fenêtre de « { $name } »
 mobile-move-tab-left = Déplacer vers la gauche
 mobile-move-tab-right = Déplacer vers la droite
 mobile-look-up = Rechercher
@@ -3401,6 +3403,12 @@ library-add-button = Ajouter
 library-add-placeholder = DOI, identifiant arXiv, URL ou BibTeX
 library-adding = { $at } sur { $total }
 library-stop-adding = Arrêter l’ajout
+library-quit-adding-title = { $count ->
+    [one] Ajout de { $count } élément en cours
+   *[other] Ajout de { $count } éléments en cours
+}
+library-quit-adding-about = { $app } quittera automatiquement une fois tout ajouté. Si vous quittez maintenant, le reste ne sera pas ajouté.
+library-quit-now = Quitter maintenant
 library-nothing-to-add = Il n’y a ni DOI, ni identifiant arXiv, ni URL, ni référence (BibTeX, RIS et autres).
 library-bibtex-unreadable = Ce BibTeX est illisible.
 library-references-unreadable = Ces références sont illisibles.

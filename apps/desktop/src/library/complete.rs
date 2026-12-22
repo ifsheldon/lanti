@@ -14,77 +14,94 @@ use reader_i18n::t;
 use lanti_library::ingest::{AddError, Completed, Ingest, Services};
 use lanti_library::{Project, scan};
 use rune::Tx;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Outcome = Result<Completed, AddError>;
 
-struct Running {
+struct Item {
     window: Id,
     dir: PathBuf,
     key: String,
     root: PathBuf,
-    rx: Receiver<Outcome>,
+    recognize: bool,
 }
 
+/// One item at a time, as adding does: the services are asked no faster.
 #[derive(Default)]
 pub struct Completing {
-    /// The item being looked up again (its folder, its key, its project), and the answer to come.
-    running: Option<Running>,
+    /// The item being looked up again, and the answer to come.
+    running: Option<(Item, Receiver<Outcome>)>,
+    waiting: VecDeque<Item>,
 }
 
 impl Completing {
-    /// Whether the item in `dir` is being looked up again.
+    /// Whether the item in `dir` is being looked up again, or is to be.
     pub fn running(&self, dir: &std::path::Path) -> bool {
-        self.running.as_ref().is_some_and(|r| r.dir == dir)
+        self.running.iter().map(|(it, _)| it).chain(&self.waiting).any(|it| it.dir == dir)
+    }
+
+    /// The next one's turn, unless one is under way.
+    fn next(&mut self) {
+        if self.running.is_some() {
+            return;
+        }
+        let Some(item) = self.waiting.pop_front() else { return };
+        let (tx, rx) = channel();
+        let (root, key, recognize) = (item.root.clone(), item.key.clone(), item.recognize);
+        self.running = Some((item, rx));
+        let failed = tx.clone();
+        let spawned = crate::background::spawn("library-complete", move || {
+            let net = platform::net();
+            let off = super::ingest::Off;
+            let r = match Project::open(&root, crate::brand::PROJECT_FILE) {
+                Ok(p) => {
+                    let mut lib = scan::scan(&p);
+                    let recognizer: &dyn lanti_library::net::Recognizer = if recognize { net.recognizer.as_ref() } else { &off };
+                    Ingest::new(&mut lib, Services { recognizer, resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: platform::pdf() }).complete(&key, false)
+                }
+                Err(e) => Err(AddError::Failed(e)),
+            };
+            // Not sent: the app stopped waiting (it never does before the answer, but the window may
+            // be closing).
+            if tx.send(r).is_ok() {
+                super::wake();
+            }
+        });
+        // No thread: said in the error pill, as any failure to complete.
+        if let Err(e) = spawned {
+            drop(failed.send(Err(AddError::Failed(lanti_library::Error::new("io", e.to_string())))));
+        }
     }
 }
 
-/// Try again on the selected item.
+/// Try again on the selected item: now, or after those before it.
 pub fn start(s: &mut App, _tx: &mut Tx) {
     let Some(item) = s.library.selected_item() else { return };
-    if s.library.back.completing.borrow().running.is_some() || !item.incomplete {
+    if !item.incomplete || s.library.back.completing.borrow().running(&item.dir) {
         return;
     }
     let (dir, key) = (item.dir.clone(), item.key.clone());
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
-    let recognize = super::first_run::recognize();
-    let (tx, rx) = channel();
-    s.library.back.completing.borrow_mut().running = Some(Running { window: s.library.me, dir, key: key.clone(), root: root.clone(), rx });
+    let mut c = s.library.back.completing.borrow_mut();
+    c.waiting.push_back(Item { window: s.library.me, dir, key, root, recognize: super::first_run::recognize() });
+    c.next();
+    drop(c);
     s.library.failed = None;
     s.library.back.redraw();
-    let failed = tx.clone();
-    let spawned = crate::background::spawn("library-complete", move || {
-        let net = platform::net();
-        let off = super::ingest::Off;
-        let r = match Project::open(&root, crate::brand::PROJECT_FILE) {
-            Ok(p) => {
-                let mut lib = scan::scan(&p);
-                let recognizer: &dyn lanti_library::net::Recognizer = if recognize { net.recognizer.as_ref() } else { &off };
-                Ingest::new(&mut lib, Services { recognizer, resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: platform::pdf() }).complete(&key, false)
-            }
-            Err(e) => Err(AddError::Failed(e)),
-        };
-        // Not sent: the app stopped waiting (it never does before the answer, but the window may
-        // be closing).
-        if tx.send(r).is_ok() {
-            super::wake();
-        }
-    });
-    // No thread: said in the error pill, as any failure to complete.
-    if let Err(e) = spawned {
-        drop(failed.send(Err(AddError::Failed(lanti_library::Error::new("io", e.to_string())))));
-    }
 }
 
 impl Back {
     /// The answer: the item read again and its fetched BibTeX kept; or why not.
     pub(super) fn pump_complete(&self) {
-        let (Running { window, dir, key, root, .. }, r) = {
+        let (Item { window, dir, key, root, .. }, r) = {
             let mut c = self.completing.borrow_mut();
-            let Some(Ok(r)) = c.running.as_ref().map(|running| running.rx.try_recv()) else { return };
-            let Some(running) = c.running.take() else { return };
-            (running, r)
+            let Some(Ok(r)) = c.running.as_ref().map(|(_, rx)| rx.try_recv()) else { return };
+            let Some((item, _)) = c.running.take() else { return };
+            c.next();
+            drop(c);
+            (item, r)
         };
         match r {
             Ok(done) => {

@@ -1170,6 +1170,8 @@ mobile-hide-sidebar = サイドバーを非表示
 mobile-resize-sidebar = サイドバーのサイズを変更
 mobile-open-in-new-window = 新規ウインドウで開く
 mobile-move-to-new-window = 新規ウインドウに移動
+new-window = 新規ウインドウ
+move-to-window = 「{ $name }」のウインドウに移動
 mobile-move-tab-left = 左に移動
 mobile-move-tab-right = 右に移動
 mobile-look-up = 調べる
@@ -3082,6 +3084,11 @@ library-add-button = 追加
 library-add-placeholder = DOI、arXiv ID、URL または BibTeX
 library-adding = { $total } 件中 { $at } 件目
 library-stop-adding = 追加を中止
+library-quit-adding-title = { $count ->
+   *[other] { $count } 件を追加中です
+}
+library-quit-adding-about = すべて追加し終えると、{ $app } は自動的に終了します。今すぐ終了すると、残りは追加されません。
+library-quit-now = 今すぐ終了
 library-nothing-to-add = DOI、arXiv ID、URL、文献データ（BibTeX、RIS など）のいずれも含まれていません。
 library-bibtex-unreadable = この BibTeX は読み取れません。
 library-references-unreadable = この文献データは読み取れません。

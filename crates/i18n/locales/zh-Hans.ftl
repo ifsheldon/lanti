@@ -1170,6 +1170,8 @@ mobile-hide-sidebar = 隐藏边栏
 mobile-resize-sidebar = 调整边栏大小
 mobile-open-in-new-window = 在新窗口中打开
 mobile-move-to-new-window = 移到新窗口
+new-window = 新建窗口
+move-to-window = 移到“{ $name }”所在的窗口
 mobile-move-tab-left = 左移
 mobile-move-tab-right = 右移
 mobile-look-up = 查询
@@ -3055,6 +3057,11 @@ library-add-button = 添加
 library-add-placeholder = DOI、arXiv 编号、网址或 BibTeX
 library-adding = 第 { $at } 个，共 { $total } 个
 library-stop-adding = 停止添加
+library-quit-adding-title = { $count ->
+   *[other] 还在添加 { $count } 项
+}
+library-quit-adding-about = 全部加完后，{ $app }会自动退出。现在就退出的话，没加完的不会加进来。
+library-quit-now = 现在退出
 library-nothing-to-add = 这里面没有 DOI、arXiv 编号、网址或文献条目（BibTeX、RIS 等）。
 library-bibtex-unreadable = 这段 BibTeX 读不出来。
 library-references-unreadable = 这些文献条目读不出来。

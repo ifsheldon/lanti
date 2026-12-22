@@ -163,7 +163,7 @@ pub mod view {
     }
 
     /// The unsaved-changes question was cancelled: the page stays as it is.
-    pub fn quit_cancelled(s: &mut App) {
+    pub fn quit_cancelled(s: &App) {
         s.shared.restarting.set(false);
     }
 

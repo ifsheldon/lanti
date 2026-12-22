@@ -362,6 +362,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         })
         .on_close(windows::closed)
         .on_quit(|s: &mut App, _tx: &mut Tx| {
+            edit::finish_discards(s);
             s.plugins.entries.clear();
             s.save_session(true);
             library::on_quit(s);
@@ -376,7 +377,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         .on_focus(|s: &mut App, focused: bool, tx: &mut Tx| {
             keymap::alt_focus(s, focused, tx);
             if focused {
-                s.shared.windows.used(s.id);
+                windows::focused(s);
                 app::reload_config(s);
                 default_app::focused(s);
             }
@@ -555,6 +556,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
         })
         .on_close(windows::closed)
         .on_quit(|s: &mut App, _tx: &mut rune::Tx| {
+            edit::finish_discards(s);
             s.plugins.entries.clear();
             s.save_session(true);
             library::on_quit(s);
@@ -574,7 +576,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
         .on_focus(|s: &mut App, focused: bool, tx: &mut Tx| {
             keymap::alt_focus(s, focused, tx);
             if focused {
-                s.shared.windows.used(s.id);
+                windows::focused(s);
                 // The settings file again, if it was edited while the window was away.
                 app::reload_config(s);
                 default_app::focused(s);

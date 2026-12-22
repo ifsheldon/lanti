@@ -741,10 +741,33 @@ fn unsure(u: &ingest::Unsure, k: &Kit, layer: &mut Vec<El>) {
         .build(k, layer);
 }
 
+/// Quit while things are still being added: it waits for them, or doesn't.
+fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
+    let buttons = row()
+        .w_full()
+        .padding(16.0)
+        .gap(8.0)
+        .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, _: &mut Tx| ingest::stay(s)).build(k).key("library-quit-cancel"))
+        .child(el().grow(1.0))
+        .child(Button::new(t::library_quit_now()).variant(ButtonVariant::Neutral).on_press(ingest::quit_now).build(k).key("library-quit-now"));
+    rune_kit::Dialog::new("library-quit", t::library_quit_adding_title(s.library.back.ingest.borrow().left() as u64))
+        .close_button(false)
+        .description(t::library_quit_adding_about(crate::i18n::display_name()))
+        .width(480.0)
+        .fit()
+        .open(true)
+        .on_close(|s: &mut App| ingest::stay(s))
+        .child(buttons)
+        .build(k, layer);
+}
+
 /// The questions ingest has, over the window, one at a time: only the person can choose, so a
 /// dialog (interaction.md: errors), the question as its title, verbs on its buttons. The other
 /// version's (spec 7.2) first, then what wasn't recognised.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
+    if s.library.ingest.leaving.is_some() {
+        return quitting(s, k, layer);
+    }
     let Some(q) = s.library.ingest.questions.front() else {
         if let Some(u) = s.library.ingest.unsure.front() {
             unsure(u, k, layer);

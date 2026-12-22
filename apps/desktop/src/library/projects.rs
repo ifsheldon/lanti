@@ -39,13 +39,13 @@ pub fn switch(s: &mut App, path: PathBuf) {
     if s.library.current.as_ref() == Some(&path) && !matches!(s.library.load, Load::Failed { .. } | Load::Missing(_)) {
         return;
     }
-    // What was put in the trash goes now; what was waiting to be added stays out of the new one.
+    // What was put in the trash goes now; what's being added goes on being added there.
     trash::flush(s);
-    ingest::cancel(s);
     ingest::switched(s);
     // A notice about the project left (a duplicate's Add anyway) goes with it.
     s.library.notice = None;
     s.library.open(path);
+    ingest::arrived(s);
     save_prefs(s);
 }
 
@@ -128,13 +128,14 @@ impl Refused {
 /// the system keeps the app out of is refused here, where another can be chosen.
 pub(crate) fn use_folder(dir: &Path, global: bool) -> lanti_library::Result<()> {
     let marker = crate::brand::PROJECT_FILE;
+    // The registry first: one that can't be read leaves the folder as it was.
+    let path = registry_path().ok_or_else(|| lanti_library::Error::new("io", "no config folder"))?;
+    let mut reg = Registry::load(&path)?;
     if dir.join(marker).is_file() {
         lanti_library::project::Project::open(dir, marker)?;
     } else {
         lanti_library::project::plan_init(dir, marker, &lanti_library::project::InitOptions::default())?.apply()?;
     }
-    let path = registry_path().ok_or_else(|| lanti_library::Error::new("io", "no config folder"))?;
-    let mut reg = Registry::load(&path)?;
     if global || reg.global().is_none() {
         reg.set_global(dir)?;
     } else {

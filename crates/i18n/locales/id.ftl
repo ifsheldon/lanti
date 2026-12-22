@@ -1170,6 +1170,8 @@ mobile-hide-sidebar = Sembunyikan bilah samping
 mobile-resize-sidebar = Ubah ukuran bilah samping
 mobile-open-in-new-window = Buka di jendela baru
 mobile-move-to-new-window = Pindahkan ke jendela baru
+new-window = Jendela baru
+move-to-window = Pindahkan ke jendela “{ $name }”
 mobile-move-tab-left = Pindahkan ke kiri
 mobile-move-tab-right = Pindahkan ke kanan
 mobile-look-up = Cari info
@@ -3081,6 +3083,11 @@ library-add-button = Tambah
 library-add-placeholder = DOI, id arXiv, URL, atau BibTeX
 library-adding = { $at } dari { $total }
 library-stop-adding = Hentikan penambahan
+library-quit-adding-title = { $count ->
+   *[other] Masih menambahkan { $count } item
+}
+library-quit-adding-about = { $app } akan keluar sendiri setelah semuanya ditambahkan. Jika Anda keluar sekarang, sisanya tidak ditambahkan.
+library-quit-now = Keluar sekarang
 library-nothing-to-add = Tidak ada DOI, id arXiv, URL, atau referensi (BibTeX, RIS, dan lainnya) di sini.
 library-bibtex-unreadable = BibTeX ini tidak dapat dibaca.
 library-references-unreadable = Referensi ini tidak dapat dibaca.

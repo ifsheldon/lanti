@@ -12,8 +12,10 @@ use reader_ops::edit::{EditDoc, Op};
 use reader_ops::edit::journal::{self, Fit, Journal};
 use rune::{El, Tx, Waker, col, row, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit};
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
 use rune::time::Instant;
 use std::time::Duration;
@@ -71,10 +73,24 @@ struct Watch {
     first: Option<Instant>,
 }
 
+/// What came of a write: the tab, its revision, and whether it's on disk.
+type Written = (u64, u64, bool);
+
+/// The one worker, which keeps a file's writes and removals in order whichever window they come
+/// from.
+#[derive(Default)]
+pub struct Shared {
+    jobs: RefCell<Option<Sender<Job>>>,
+    /// Every window hears of every write and takes its own tabs'.
+    heard: Arc<Mutex<Vec<Sender<Written>>>>,
+    /// The journals of a session that didn't end were looked for: once, as the app starts. Later
+    /// this process's own would look like them.
+    scanned: Cell<bool>,
+}
+
 #[derive(Default)]
 pub struct Recovery {
-    jobs: Option<Sender<Job>>,
-    write_rx: Option<Receiver<(u64, u64, bool)>>,
+    write_rx: Option<Receiver<Written>>,
     tabs: HashMap<u64, Watch>,
     scanned: bool,
     found_rx: Option<Receiver<Vec<Found>>>,
@@ -101,18 +117,22 @@ fn dir(s: &App) -> Option<PathBuf> {
 }
 
 fn send(s: &mut App, job: Job) {
-    if s.recovery.jobs.is_none() {
+    let shared = &s.shared.recovery;
+    if s.recovery.write_rx.is_none() {
         let (tx, rx) = channel();
-        let (res_tx, res_rx) = channel();
-        if let Err(e) = std::thread::Builder::new().name("recovery".into()).spawn(move || worker(rx, res_tx)) {
+        shared.heard.lock().unwrap_or_else(|e| e.into_inner()).push(tx);
+        s.recovery.write_rx = Some(rx);
+    }
+    let mut jobs = shared.jobs.borrow_mut();
+    let tx = jobs.get_or_insert_with(|| {
+        let (tx, rx) = channel();
+        let heard = shared.heard.clone();
+        if let Err(e) = std::thread::Builder::new().name("recovery".into()).spawn(move || worker(rx, heard)) {
             tracing::warn!("can't start keeping unsaved changes: {e}");
         }
-        s.recovery.jobs = Some(tx);
-        s.recovery.write_rx = Some(res_rx);
-    }
-    if let Some(tx) = &s.recovery.jobs {
-        let _ = tx.send(job);
-    }
+        tx
+    });
+    let _ = tx.send(job);
 }
 
 struct OpenLog {
@@ -124,7 +144,7 @@ struct OpenLog {
     file: PathBuf,
 }
 
-fn worker(rx: Receiver<Job>, results: Sender<(u64, u64, bool)>) {
+fn worker(rx: Receiver<Job>, heard: Arc<Mutex<Vec<Sender<Written>>>>) {
     let mut logs: HashMap<PathBuf, OpenLog> = HashMap::new();
     while let Ok(job) = rx.recv() {
         match job {
@@ -186,7 +206,7 @@ fn worker(rx: Receiver<Job>, results: Sender<(u64, u64, bool)>) {
                     }
                 }
                 if let Some((tab_id, rev)) = watch {
-                    let _ = results.send((tab_id, rev, r.is_ok()));
+                    heard.lock().unwrap_or_else(|e| e.into_inner()).retain(|to| to.send((tab_id, rev, r.is_ok())).is_ok());
                 }
                 #[cfg(feature = "scanner")]
                 if let Some((done, waker)) = ack {
@@ -315,6 +335,9 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = false;
     if !s.recovery.scanned && s.released {
         s.recovery.scanned = true;
+        if s.shared.recovery.scanned.replace(true) {
+            return changed;
+        }
         let (back, rx) = channel();
         s.recovery.found_rx = Some(rx);
         let waker = s.waker.clone();
@@ -786,7 +809,7 @@ pub fn write_now(s: &mut App, i: usize) -> Option<WriteAck> {
 
 /// Waits (up to two seconds) for the journals queued so far: before the app quits.
 pub fn flush(s: &App) {
-    if let Some(tx) = &s.recovery.jobs {
+    if let Some(tx) = s.shared.recovery.jobs.borrow().as_ref() {
         let (done, wait) = sync_channel(1);
         if tx.send(Job::Flush(done)).is_ok() {
             let _ = wait.recv_timeout(Duration::from_secs(2));

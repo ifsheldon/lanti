@@ -1306,6 +1306,8 @@ mobile-hide-sidebar = Скрыть боковую панель
 mobile-resize-sidebar = Изменить размер боковой панели
 mobile-open-in-new-window = Открыть в новом окне
 mobile-move-to-new-window = Переместить в новое окно
+new-window = Новое окно
+move-to-window = Переместить в окно с «{ $name }»
 mobile-move-tab-left = Переместить влево
 mobile-move-tab-right = Переместить вправо
 mobile-look-up = Найти
@@ -3481,6 +3483,13 @@ library-add-button = Добавить
 library-add-placeholder = DOI, идентификатор arXiv, URL или BibTeX
 library-adding = { $at } из { $total }
 library-stop-adding = Прекратить добавление
+library-quit-adding-title = { $count ->
+    [one] Ещё добавляется { $count } запись
+    [few] Ещё добавляются { $count } записи
+   *[other] Ещё добавляется { $count } записей
+}
+library-quit-adding-about = { $app } завершит работу сам, когда всё будет добавлено. Если завершить сейчас, оставшееся не добавится.
+library-quit-now = Завершить сейчас
 library-nothing-to-add = Здесь нет DOI, идентификатора arXiv, URL или библиографических записей (BibTeX, RIS и других).
 library-bibtex-unreadable = Не удаётся прочитать этот BibTeX.
 library-references-unreadable = Не удаётся прочитать эти библиографические записи.

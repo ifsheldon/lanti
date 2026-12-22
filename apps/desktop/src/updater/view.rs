@@ -57,8 +57,15 @@ fn offered(status: &Status) -> Option<&str> {
     }
 }
 
-fn any_unsaved(s: &App) -> bool {
-    s.tabs.iter().any(|t| t.edit.dirty()) || crate::edit::has_uncommitted(s)
+/// Nothing unsaved in any window. Each says so of itself as it comes by.
+fn none_unsaved(s: &App) -> bool {
+    let unsaved = s.tabs.iter().any(|t| t.edit.dirty()) || crate::edit::has_uncommitted(s);
+    let mut idle = s.shared.idle.borrow_mut();
+    idle.retain(|w| *w != s.id);
+    if !unsaved {
+        idle.push(s.id);
+    }
+    s.shared.windows.all().iter().all(|w| idle.contains(w))
 }
 
 /// What changed on the updater's worker. Restart to update's final check done quits the app;
@@ -77,10 +84,11 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         Some(Err(why)) => tracing::warn!("can't restart into the update: {why}"),
         None => {}
     }
+    let install_now = matches!(super::peek(), Some(Status::Ready { .. })) && Install::setting() == Install::Now;
     if super::take_install() {
         tracing::info!("restarting into the update Update now asked for");
         super::restart();
-    } else if matches!(super::peek(), Some(Status::Ready { .. })) && Install::setting() == Install::Now && !any_unsaved(s) && !restarting(s) {
+    } else if install_now && none_unsaved(s) && !restarting(s) {
         tracing::info!("restarting into the update: Install updates is Right away and nothing's unsaved");
         super::restart();
     }
@@ -98,7 +106,7 @@ fn restarting(s: &App) -> bool {
 
 /// The quit Restart to update began was cancelled (unsaved changes kept the window): the update
 /// stays staged.
-pub fn quit_cancelled(s: &mut App) {
+pub fn quit_cancelled(s: &App) {
     s.shared.restarting.set(false);
 }
 
@@ -200,7 +208,7 @@ fn ready(version: &str, s: &App) -> String {
     match Install::setting() {
         Install::Quit => t::updates_ready_quit(version),
         Install::Ask => t::updates_ready_ask(version),
-        Install::Now if any_unsaved(s) => t::updates_ready_unsaved(version),
+        Install::Now if !none_unsaved(s) => t::updates_ready_unsaved(version),
         Install::Now => t::updates_ready_now(version),
     }
 }

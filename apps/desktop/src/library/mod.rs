@@ -649,6 +649,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         ingest::reveal_waiting(s, tx);
     }
     changed |= heard(s, tx);
+    changed |= ingest::leave(s, tx);
     changed |= stale(s, tx);
     changed |= remember::poll(s, tx);
     changed |= shelf::poll(s, tx);

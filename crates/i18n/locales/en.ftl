@@ -2190,6 +2190,10 @@ mobile-resize-sidebar = Resize sidebar
 mobile-open-in-new-window = Open in new window
 # iOS (iPad), a tab's menu: moves the tab, as it is, into a window of its own.
 mobile-move-to-new-window = Move to new window
+# Command (File menu): opens another window, showing the library.
+new-window = New window
+# Command and tab menu item: moves the tab to another window already open. $name is that window's title: a document or a project.
+move-to-window = Move to the window with “{ $name }”
 # iOS (iPad), a screen reader's action on a tab: moves it one place towards the start of the strip.
 mobile-move-tab-left = Move left
 # iOS (iPad), a screen reader's action on a tab: moves it one place towards the end of the strip.
@@ -5164,6 +5168,15 @@ library-add-placeholder = DOI, arXiv id, URL or BibTeX
 library-adding = { $at } of { $total }
 # Library view: tooltip of the × beside it: drops what hasn't started (the one under way finishes).
 library-stop-adding = Stop adding
+# Library view: title of the question when the app is quit while things are still being added.
+library-quit-adding-title = { $count ->
+    [one] Still adding { $count } item
+   *[other] Still adding { $count } items
+}
+# Library view: under it. $app is the app's name.
+library-quit-adding-about = { $app } quits by itself once everything is in. If you quit now, what’s left isn’t added.
+# Library view: the question's button: quits at once, what's left isn't added.
+library-quit-now = Quit now
 # Library view: why text pasted or typed can't be added.
 library-nothing-to-add = There’s no DOI, arXiv id, URL or reference (BibTeX, RIS and others) in this.
 # Library view: why BibTeX pasted or typed can't be added.

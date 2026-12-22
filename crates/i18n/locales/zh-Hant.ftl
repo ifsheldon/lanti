@@ -1170,6 +1170,8 @@ mobile-hide-sidebar = 隱藏側邊欄
 mobile-resize-sidebar = 調整側邊欄大小
 mobile-open-in-new-window = 在新視窗中打開
 mobile-move-to-new-window = 移到新視窗
+new-window = 新增視窗
+move-to-window = 移到「{ $name }」所在的視窗
 mobile-move-tab-left = 左移
 mobile-move-tab-right = 右移
 mobile-look-up = 查詢
@@ -3071,6 +3073,11 @@ library-add-button = 新增
 library-add-placeholder = DOI、arXiv 編號、網址或 BibTeX
 library-adding = 第 { $at } 個，共 { $total } 個
 library-stop-adding = 停止新增
+library-quit-adding-title = { $count ->
+   *[other] 還在新增 { $count } 項
+}
+library-quit-adding-about = 全部加完後，{ $app }會自動結束。現在就結束的話，沒加完的不會加進來。
+library-quit-now = 現在結束
 library-nothing-to-add = 這裡面沒有 DOI、arXiv 編號、網址或文獻條目（BibTeX、RIS 等）。
 library-bibtex-unreadable = 這段 BibTeX 無法讀取。
 library-references-unreadable = 這些文獻條目無法讀取。
