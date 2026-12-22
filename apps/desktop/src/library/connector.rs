@@ -213,9 +213,20 @@ impl Host for Desk {
         // A project gone from the disk or from the list isn't where a paper should go.
         let there = |p: &Path| p.join(crate::brand::PROJECT_FILE).is_file();
         if let Some(t) = kept.filter(|t| there(&t.project) && known.projects.iter().any(|p| p.path == t.project)) {
-            return Some(Place { root: t.project, collection: t.collection.split('/').filter(|c| !c.is_empty()).map(str::to_string).collect() });
+            let mut p = Place { root: t.project, collection: t.collection.split('/').filter(|c| !c.is_empty()).map(str::to_string).collect() };
+            // A collection gone since: the one it was in, as the sidebar goes up to.
+            while self.deleted(&p) || !p.on_disk(self.marker()) {
+                if p.collection.pop().is_none() {
+                    break;
+                }
+            }
+            return Some(p);
         }
         known.global.or_else(|| known.projects.into_iter().next().map(|p| p.path)).filter(|p| there(p)).map(|root| Place { root, collection: Vec::new() })
+    }
+
+    fn deleted(&self, p: &Place) -> bool {
+        !p.collection.is_empty() && super::trash::deleted(&p.root, &p.collection.join("/"))
     }
 
     fn projects(&self) -> Vec<PathBuf> {

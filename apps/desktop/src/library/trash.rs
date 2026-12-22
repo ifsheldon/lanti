@@ -36,6 +36,7 @@ use rune::Tx;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Mutex, PoisonError};
 use rune::time::Instant;
 use std::time::Duration;
 
@@ -122,7 +123,29 @@ impl Counts {
     }
 }
 
+/// The collections out of view, for the service browsers save through, on its own threads
+/// (`connector`).
+static DELETED: Mutex<Option<HashSet<(PathBuf, String)>>> = Mutex::new(None);
+
+/// Whether the collection `path` of the project at `root` was deleted, or is under one that was,
+/// its folder perhaps still there.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn deleted(root: &Path, path: &str) -> bool {
+    DELETED.lock().unwrap_or_else(PoisonError::into_inner).as_ref().is_some_and(|out| covers(out, root, path))
+}
+
+/// Whether `path` in the project at `root` is one of `out`, or under one.
+fn covers(out: &HashSet<(PathBuf, String)>, root: &Path, path: &str) -> bool {
+    out.iter().any(|(r, c)| r == root && (path == c || path.strip_prefix(c.as_str()).is_some_and(|r| r.starts_with('/'))))
+}
+
 impl Pending {
+    /// What is out of view changed.
+    fn changed(&mut self) {
+        self.rev += 1;
+        *DELETED.lock().unwrap_or_else(PoisonError::into_inner) = Some(self.hidden_collections.clone());
+    }
+
     /// Nothing is out of view.
     pub fn is_empty(&self) -> bool {
         self.hidden.is_empty()
@@ -136,7 +159,7 @@ impl Pending {
     /// Whether the collection `path` of the project at `root` is out of view, or is under one
     /// that is.
     pub fn hides_collection(&self, root: &Path, path: &str) -> bool {
-        self.hidden_collections.iter().any(|(r, c)| r == root && (path == c || path.strip_prefix(c.as_str()).is_some_and(|r| r.starts_with('/'))))
+        covers(&self.hidden_collections, root, path)
     }
 
     /// The collections of the project at `root` that are out of view.
@@ -186,7 +209,7 @@ impl Pending {
         if let Some((path, _)) = &b.collection {
             self.hidden_collections.insert((b.root.clone(), path.clone()));
         }
-        self.rev += 1;
+        self.changed();
         self.batches.push(b);
     }
 
@@ -421,7 +444,7 @@ pub fn undo(s: &mut App, tx: &mut Tx) {
         if let Some((path, _)) = &b.collection {
             p.hidden_collections.remove(&(b.root.clone(), path.clone()));
         }
-        p.rev += 1;
+        p.changed();
         // The pill moves to the batch before, if any: it runs on from what it had left.
         if let Some(prev) = p.latest_mut(st.me) {
             prev.countdown.hover(false, tx);
@@ -588,7 +611,7 @@ impl Back {
             for d in dirs.iter().chain(&g.outside) {
                 p.hidden.remove(d);
             }
-            p.rev += 1;
+            p.changed();
         }
         // What was kept of an item that went goes with it, in the project it was in.
         for (_, key, _) in done.iter().filter(|(_, _, r)| r.is_ok()) {
@@ -615,7 +638,7 @@ impl Back {
         {
             let mut p = self.trash.borrow_mut();
             p.hidden_collections.remove(&(g.root.clone(), path.to_string()));
-            p.rev += 1;
+            p.changed();
         }
         let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {e}", f.display()))).collect();
         if !refused.is_empty() {

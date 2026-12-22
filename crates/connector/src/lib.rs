@@ -14,6 +14,7 @@ mod http;
 mod service;
 mod session;
 
+use lanti_library::Project;
 use lanti_library::ingest::Services;
 use service::Service;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -44,6 +45,15 @@ const MAX_CONNECTIONS: usize = 16;
 pub struct Place {
     pub root: PathBuf,
     pub collection: Vec<String>,
+}
+
+impl Place {
+    /// Whether the project (its marker file named `marker`) has the collection's folder, in any
+    /// of its reference directories; the top is always there.
+    pub fn on_disk(&self, marker: &str) -> bool {
+        let folder: PathBuf = self.collection.iter().collect();
+        self.collection.is_empty() || Project::open(&self.root, marker).is_ok_and(|p| p.refs_dirs().iter().any(|(_, refs)| refs.join(&folder).is_dir()))
+    }
 }
 
 /// What became of something.
@@ -97,6 +107,11 @@ pub trait Host: Send + Sync {
     fn marker(&self) -> &str;
     /// Where the next save goes; `None` when there is no project yet.
     fn target(&self) -> Option<Place>;
+    /// Whether the place's collection was deleted, though its folder is still there for the
+    /// person to take that back: what went in would go to the trash with it.
+    fn deleted(&self, _place: &Place) -> bool {
+        false
+    }
     /// The projects a save may be moved to, the target's among them.
     fn projects(&self) -> Vec<PathBuf>;
     /// What ingest works through.

@@ -236,8 +236,7 @@ impl Service {
 
     /// The place an id stands for, when saves may go there now.
     fn place(&self, id: &str) -> Result<Place, Reply> {
-        let unknown = || Reply::error(400, "COLLECTION_NOT_FOUND", "there is no such project or collection any more");
-        let n: u64 = id.strip_prefix(['L', 'C']).and_then(|n| n.parse().ok()).ok_or_else(unknown)?;
+        let n: u64 = id.strip_prefix(['L', 'C']).and_then(|n| n.parse().ok()).ok_or_else(gone)?;
         let named = || lock(&self.places).get(&n).cloned();
         let p = named().or_else(|| {
             // Named by the one that ran before this.
@@ -249,7 +248,17 @@ impl Service {
             }
             named()
         });
-        p.filter(|p| self.host.projects().contains(&p.root)).ok_or_else(unknown)
+        let p = p.filter(|p| self.host.projects().contains(&p.root)).ok_or_else(gone)?;
+        self.still(&p)?;
+        Ok(p)
+    }
+
+    /// Adding would make the collection's folder again: one the person deleted since they were
+    /// shown it isn't made anew by a save. The one the host itself names may be yet to be made
+    /// (`lib connector --collection`).
+    fn still(&self, p: &Place) -> Result<(), Reply> {
+        let there = !self.host.deleted(p) && p.on_disk(self.host.marker());
+        if there || self.host.target().as_ref() == Some(p) { Ok(()) } else { Err(gone()) }
     }
 
     fn used(&self, p: &Place) {
@@ -294,7 +303,7 @@ impl Service {
                 self.id(&place)
             };
             let id = row(Vec::new(), p.display_name());
-            for c in &lib.collections {
+            for c in lib.collections.iter().filter(|c| !self.host.deleted(&Place { root: root.clone(), collection: (*c).clone() })) {
                 row(c.clone(), c.last().cloned().unwrap_or_default());
             }
             let all: BTreeSet<&str> = lib.items.iter().flat_map(|i| i.tags.iter().map(String::as_str)).collect();
@@ -661,6 +670,7 @@ impl Service {
         let Some(record) = i.record.clone().filter(|_| i.status == "failed") else {
             return Err(Reply::error(409, "conflict", "there is nothing to try again"));
         };
+        self.still(&Place { root: i.root.clone(), collection: i.collection.clone() })?;
         let project = self.open(&i.root)?;
         let held = self.writing(&[&i.root]);
         let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
@@ -717,6 +727,7 @@ impl Service {
 
     /// A second item of the same paper, its key with a suffix.
     fn another(&self, i: &mut Saved, p: &Place) -> Result<(), Reply> {
+        self.still(p)?;
         let project = self.open(&p.root)?;
         let held = self.writing(&[&p.root]);
         let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
@@ -817,6 +828,10 @@ impl Service {
         self.tell(What::Tagged, &i.root, &i.key, &dir, None);
         Ok(())
     }
+}
+
+fn gone() -> Reply {
+    Reply::error(400, "COLLECTION_NOT_FOUND", "there is no such project or collection any more")
 }
 
 /// The session's item in the project, if it is still that one: renamed or deleted meanwhile, or

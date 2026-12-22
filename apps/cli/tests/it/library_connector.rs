@@ -202,6 +202,12 @@ fn a_save_goes_where_the_person_said() {
     assert_eq!(status, 201, "{v}");
     assert!(e.read("refs/vision/report/metadata.toml").contains("tags = [\"中文\"]"));
     e.checks();
+    // The collection deleted since it was offered: a save doesn't make it again.
+    std::fs::remove_dir_all(e.p.join("refs/vision")).unwrap();
+    let before = snapshot(&e.p);
+    let (status, v) = e.post("saveItems", &json!({ "sessionID": "s4", "items": [attention()], "target": vision, "tags": [] }));
+    assert_eq!((status, v["error"].as_str()), (400, Some("COLLECTION_NOT_FOUND")), "{v}");
+    assert_eq!(snapshot(&e.p), before);
 }
 
 /// Several from a page of results: one there already, one that fails, one new; then the failed one
