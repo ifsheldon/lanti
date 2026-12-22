@@ -68,6 +68,8 @@ pub struct Form {
     /// Make this the app that opens PDFs. Off: the default app is the person's own business, not
     /// something a Return changes on its way.
     pub pdf: bool,
+    /// Open reference files with it too (`default_files`). Off, for the same reason.
+    pub files: bool,
     /// Install the command line and the agents' skill (`tools`).
     pub tools: bool,
     /// Go on in the background for the browser's sake (`resident`). Off: it starts with the system.
@@ -83,7 +85,7 @@ impl Default for Form {
     fn default() -> Form {
         let name = TextEdit::new(user_name().unwrap_or_default());
         let folder = TextEdit::new(default_folder().map_or_default(|p| shown_path(&p)));
-        let mut f = Form { at: None, again: false, short: false, fresh: false, folder, papers: None, name: name.clone(), pdf: false, tools: true, stay: false, error: None, settings_name: name };
+        let mut f = Form { at: None, again: false, short: false, fresh: false, folder, papers: None, name: name.clone(), pdf: false, files: false, tools: true, stay: false, error: None, settings_name: name };
         super::welcome::start(&mut f);
         f
     }

@@ -6260,3 +6260,20 @@ library-file-twins-left = Still to review: { $count }
 library-file-keep = Keep this one
 # Button: none is deleted; on to the next.
 library-file-keep-all = Keep all
+
+# Settings ▸ General, a row under "Default PDF reader": which app opens files that hold references (.bib, .ris and the like). Under it, a box for each kind.
+library-files-default = Default app for reference files
+# Under that title. $app is the app's name.
+library-files-default-about = Ticked kinds open in { $app } when you double-click them.
+# The same on Windows, where only its own settings can change it. "Default apps" is a page of Windows' Settings: use its name in your language.
+library-files-default-about-windows = Ticked kinds open in { $app } when you double-click them. Windows lets only you change that: a click here opens its Default apps.
+# Under the boxes, while macOS' own question is on the screen: it asks before an app may change this.
+library-files-default-asking = macOS is asking whether to change this. Answer in its window.
+# Under the boxes. $ext is the kind of file (bib); $reason is the system's message.
+library-files-default-failed = Couldn’t change the app for .{ $ext } files: { $reason }
+# Under the boxes, after one was unticked: the app that opened such files before isn't known or is gone, so they still open here. $ext is the kind of file (bib).
+library-files-default-orphan = It isn’t known which app opened .{ $ext } files before. Choose one in the file’s info or properties, under Open with.
+# The welcome: a checkbox under "Open PDFs with", off by default. $app is the app's name.
+library-welcome-files = Open .bib and .ris files with { $app }
+# The welcome: under that checkbox.
+library-welcome-files-about = The reference files you double-click then open here.

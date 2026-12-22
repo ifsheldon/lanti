@@ -607,6 +607,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
                 default_app::focused(s);
                 #[cfg(not(target_arch = "wasm32"))]
                 library::resident::focused(s.settings.open);
+                library::default_files::focused(s.settings.open);
             }
         })
         .on_rest(rest::on_rest)

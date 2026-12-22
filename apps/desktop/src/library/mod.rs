@@ -82,6 +82,8 @@ mod columns;
 mod complete;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod connector;
+#[cfg_attr(not(feature = "fs"), path = "../off/library_default_files.rs")]
+pub mod default_files;
 mod detail;
 mod detail_fields;
 pub mod edit_mode;
@@ -727,6 +729,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= reffile::poll(s, tx);
     changed |= tour::poll(s);
     changed |= tools::poll(s);
+    changed |= default_files::news();
     changed |= notice::poll(s, tx);
     detail::poll(s);
     #[cfg(not(target_arch = "wasm32"))]

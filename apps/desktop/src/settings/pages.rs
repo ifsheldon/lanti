@@ -92,6 +92,8 @@ fn general(s: &App, k: &Kit) -> El {
     let mut rows = vec![setting(k, "language", t::language(), Some(t::language_about()), Some(language))];
     #[cfg(feature = "fs")]
     rows.extend(default_app(k));
+    #[cfg(feature = "fs")]
+    rows.extend(crate::library::default_files::setting(k));
     // The browser reopens no tabs (session::load_web): the switch is where a launch does.
     #[cfg(feature = "fs")]
     rows.push(reopen(k));

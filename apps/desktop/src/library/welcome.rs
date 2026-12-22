@@ -77,6 +77,7 @@ pub(super) fn start(f: &mut first_run::Form) {
     }
     if f.at == Some(Screen::System) {
         default_app::refresh();
+        super::default_files::refresh();
     }
     tour::resume(st.tour);
 }
@@ -98,6 +99,7 @@ pub fn again(s: &mut App, tx: &mut Tx) {
     f.at = Some(Screen::Hello);
     f.short = false;
     f.pdf = false;
+    f.files = false;
     f.tools = super::tools::installed();
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -118,6 +120,7 @@ fn go(s: &mut App, to: Screen) {
     if matches!(to, Screen::Folder | Screen::System) {
         // Known by the time the last screen asks.
         default_app::refresh();
+        super::default_files::refresh();
     }
     if !f.again {
         keep(|st| st.screen = Some(to));
@@ -137,7 +140,7 @@ fn on(s: &mut App, tx: &mut Tx) {
         Some(Screen::Folder) => folder(s, tx),
         Some(Screen::System) => {
             let f = &s.library.first;
-            let (tools, pdf) = (f.tools, f.pdf);
+            let (tools, pdf, files) = (f.tools, f.pdf, f.files);
             if tools {
                 super::tools::install_all();
             }
@@ -145,7 +148,11 @@ fn on(s: &mut App, tx: &mut Tx) {
             if f.stay != resident::enabled() {
                 resident::set_enabled(f.stay);
             }
+            let pdf = pdf && default_app::can_ask();
             default_app::asked(s, pdf);
+            if files {
+                super::default_files::asked(pdf);
+            }
             finish(s);
         }
         None => {}
@@ -378,9 +385,13 @@ fn system(s: &App, k: &Kit, dark: bool) -> Vec<El> {
         let more = if cfg!(windows) { t::welcome_pdf_about_windows() } else { t::welcome_pdf_about() };
         choice("welcome-pdf", f.pdf, t::welcome_pdf(app), more, |s| s.library.first.pdf = !s.library.first.pdf)
     });
+    let files = super::default_files::can_ask().then(|| {
+        let more = if cfg!(windows) { t::welcome_pdf_about_windows() } else { t::library_welcome_files_about() };
+        choice("welcome-files", f.files, t::library_welcome_files(app), more, |s| s.library.first.files = !s.library.first.files)
+    });
     // In the disk image still: the command would point into it.
     let moved = super::tools::must_move().then(|| about(&t::library_tools_command_move(app), k));
     let tools = choice("welcome-tools", f.tools, super::tools::first_run_words(), t::library_tools_start_about(), |s| s.library.first.tools = !s.library.first.tools);
     let stay = choice("welcome-stay", f.stay, t::library_stay().to_string(), &t::library_stay_about(app), |s| s.library.first.stay = !s.library.first.stay);
-    vec![title(t::welcome_system().to_string(), dark)].into_iter().chain(pdf).chain([col().w_full().gap(8.0).child(tools).children(moved.map(|m| m.pl(BOX))), stay]).collect()
+    vec![title(t::welcome_system().to_string(), dark)].into_iter().chain(pdf).chain(files).chain([col().w_full().gap(8.0).child(tools).children(moved.map(|m| m.pl(BOX))), stay]).collect()
 }
