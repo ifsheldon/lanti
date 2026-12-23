@@ -56,6 +56,25 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     })
 }
 
+/// How many files are written at once. A write is a wait for the disk to say it has it, not work
+/// for a core, so more of them than there are cores: 3,000 small files took 10 s one after
+/// another and 1.2 s sixteen at a time (NVMe).
+const AT_ONCE: usize = 16;
+
+/// `f` over `items`, up to [`AT_ONCE`] at a time, results in order: for work that waits for the
+/// disk (each writes and syncs files of its own). For work that computes, `scan::par_map`.
+pub fn at_once<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    crate::scan::spread(items, AT_ONCE.min(items.len()), 1, f)
+}
+
+/// Write each of `files` (a path and its bytes) as [`write_atomic`] does, several at a time. All
+/// are tried; the error is the first in their order. Each file is whole or as it was, but the
+/// files together aren't: what must appear as one goes into a folder of its own that is renamed
+/// into place after.
+pub fn write_all<P: AsRef<Path> + Sync, B: AsRef<[u8]> + Sync>(files: &[(P, B)]) -> Result<()> {
+    at_once(files, |(path, bytes)| write_atomic(path.as_ref(), bytes.as_ref())).into_iter().collect()
+}
+
 /// Sync a file that is already written to disk.
 #[cfg(not(windows))]
 pub fn sync(path: &Path) -> std::io::Result<()> {

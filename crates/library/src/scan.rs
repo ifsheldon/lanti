@@ -57,8 +57,14 @@ impl ScanProblem {
 
 /// `f` over `items` on up to `threads` threads, results in order.
 pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get).min(16).min(items.len().div_ceil(32)).max(1);
-    if threads == 1 {
+    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get).min(16).min(items.len().div_ceil(32));
+    // Small batches: cheap to hand out, and the last thread isn't left with a long tail.
+    spread(items, threads, 16, f)
+}
+
+/// `f` over `items` on `threads` threads, each taking `batch` of them at a time; results in order.
+pub(crate) fn spread<T: Sync, R: Send>(items: &[T], threads: usize, batch: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    if threads <= 1 {
         return items.iter().map(f).collect();
     }
     let next = AtomicUsize::new(0);
@@ -69,12 +75,11 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
                 s.spawn(|| {
                     let mut got = Vec::new();
                     loop {
-                        // Small batches: cheap to hand out, and the last thread isn't left with a long tail.
-                        let start = next.fetch_add(16, Ordering::Relaxed);
+                        let start = next.fetch_add(batch, Ordering::Relaxed);
                         if start >= items.len() {
                             break;
                         }
-                        for (i, it) in items.iter().enumerate().skip(start).take(16) {
+                        for (i, it) in items.iter().enumerate().skip(start).take(batch) {
                             got.push((i, f(it)));
                         }
                     }
