@@ -57,7 +57,7 @@ fn write(s: &mut App, root: PathBuf, target: PathBuf) {
                 .collect();
             // Papers another project had, which isn't here: their links lead nowhere.
             left.extend(lib.lost_outside().into_iter().map(|k| (k.to_string(), format!("{k}: {}", t::library_broken_links_about()))));
-            fsio::write_atomic(&target, text.as_bytes()).map_err(|e| super::why::why(&e))?;
+            fsio::save(&target, text.as_bytes()).map_err(|e| super::why::why(&e))?;
             Ok((target, n, left))
         })();
         if tx.send(r).is_ok() {

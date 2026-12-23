@@ -7,7 +7,7 @@ use crate::Global;
 use crate::out::{BIN, Fail, emit, line, note, print_json};
 use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::reffile::{self, Lost, RefFile};
-use lanti_library::{Entry, Error, key};
+use lanti_library::{Entry, Error, fsio, key};
 use lanti_ref_formats::convert::Target;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -386,7 +386,7 @@ fn convert(a: &FileConvertArgs, g: &Global) -> Result<(), Fail> {
     note_lost(&c.lost, &c.keys, c.keys.len());
     let written = !(a.strict && !c.lost.is_empty());
     if written && let Some(p) = to {
-        reffile::save(p, c.text.as_bytes()).map_err(fail)?;
+        fsio::save(p, c.text.as_bytes()).map_err(fail)?;
     }
     let output = to.filter(|_| written).map(shown);
     if g.json {
@@ -430,7 +430,7 @@ fn put(file: &Path, f: &mut RefFile, new: String, output: Option<&str>, force: b
     if !(same && output.is_none())
         && let Some(b) = f.bytes()
     {
-        reffile::save(p, &b).map_err(fail)?;
+        fsio::save(p, &b).map_err(fail)?;
     }
     Ok((Some(shown(p)), None))
 }

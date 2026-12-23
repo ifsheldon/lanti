@@ -14,7 +14,7 @@
 //! The order of the `[[project]]` tables is the order the app shows them in. Edits go through
 //! `toml_edit`, keeping comments and keys this version doesn't know.
 
-use crate::fsio::{read_opt, write_atomic};
+use crate::fsio::{self, read_opt};
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
@@ -119,6 +119,6 @@ impl Registry {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
         }
-        write_atomic(&self.path, self.doc.to_string().as_bytes())
+        fsio::save(&self.path, self.doc.to_string().as_bytes())
     }
 }

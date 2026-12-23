@@ -800,7 +800,7 @@ fn save(s: &mut App, id: u64, closing: Option<Closing>, over: bool, tx: &mut Tx)
 fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     // Never over a library attachment (spec 4.6), as every save the app makes.
     super::annotations::guard(path).map_err(|e| e.to_string())?;
-    files::save(path, bytes).map_err(|e| super::why::why(&e))
+    lanti_library::fsio::save(path, bytes).map_err(|e| super::why::why(&e))
 }
 
 fn name_of(path: &Path) -> String {

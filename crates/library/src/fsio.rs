@@ -3,8 +3,9 @@
 //! the app watching the folder sees the old file or the new one, never half of one.
 
 use crate::{Error, Result};
+use std::fs::Permissions;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The file's text, `None` when it doesn't exist.
@@ -32,27 +33,66 @@ pub fn read_with_time(path: &Path) -> Result<Option<(String, Option<i64>)>> {
     }
 }
 
-/// Write `bytes` to `path` atomically (a temporary file in the same directory, renamed over it).
+/// Write one of a project's files atomically (a temporary file in the same directory, renamed over
+/// it). Who may read and write it stays; a read-only file is an error, as for any other program.
+///
+/// A symbolic link is written through, to a file of the same name only (a `ref.bib` two projects
+/// share): a project can be someone else's, and its `metadata.toml` leading to a configuration
+/// file of the person's, TOML too, would put a tag in there.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    write(path, bytes, false)
+}
+
+/// Write a file of the person's own (one they named, the project list), as [`write_atomic`] does
+/// but through a link to whatever file it leads to.
+pub fn save(path: &Path, bytes: &[u8]) -> Result<()> {
+    write(path, bytes, true)
+}
+
+/// The file to write for `path`, links followed, and its permissions when it is there.
+fn target(path: &Path, any_link: bool) -> Result<(PathBuf, Option<Permissions>)> {
+    // Not there, or not to be looked at: making the temporary file says what is wrong. The same
+    // goes for a link that leads nowhere, which is replaced.
+    let Ok(mut meta) = std::fs::symlink_metadata(path) else { return Ok((path.to_path_buf(), None)) };
+    let mut real = path.to_path_buf();
+    if meta.is_symlink() {
+        let (Ok(led), Ok(there)) = (std::fs::canonicalize(path), std::fs::metadata(path)) else { return Ok((real, None)) };
+        if !any_link && led.file_name() != path.file_name() {
+            return Err(Error::new("io", format!("is a link to a file of another name ({}), and isn't written through", led.display())).at(path));
+        }
+        (real, meta) = (led, there);
+    }
+    if meta.permissions().readonly() {
+        return Err(Error::new("io", "the file is read-only").at(path));
+    }
+    Ok((real, Some(meta.permissions())))
+}
+
+fn write(path: &Path, bytes: &[u8], any_link: bool) -> Result<()> {
     static N: AtomicU64 = AtomicU64::new(0);
-    let dir = path.parent().filter(|p| !p.is_empty()).unwrap_or_else(|| Path::new("."));
-    let name = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
+    let (real, permissions) = target(path, any_link)?;
+    let dir = real.parent().filter(|p| !p.is_empty()).unwrap_or_else(|| Path::new("."));
+    let name = real.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
     // Hidden, so a scan running meanwhile never takes it for an item's file.
     let tmp = dir.join(format!(".{name}.{}-{}.tmp", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     let result = (|| {
         let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        // Before the bytes: a file only its owner may read is never there for others.
+        if let Some(p) = permissions {
+            f.set_permissions(p)?;
+        }
         f.write_all(bytes)?;
         f.sync_all()?;
         drop(f);
-        std::fs::rename(&tmp, path)
+        std::fs::rename(&tmp, &real)
     })();
     result.map_err(|e| {
         // The write's own error is the one to report; a temporary file left behind is hidden
         // (a dot name) and skipped by every listing.
-        if let Err(rm) = std::fs::remove_file(&tmp) {
-            return Error::io(path, e).also(format!("and {} was left behind ({rm})", tmp.display()));
+        match std::fs::remove_file(&tmp) {
+            Err(rm) if rm.kind() != std::io::ErrorKind::NotFound => Error::io(path, e).also(format!("and {} was left behind ({rm})", tmp.display())),
+            _ => Error::io(path, e),
         }
-        Error::io(path, e)
     })
 }
 

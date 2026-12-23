@@ -48,7 +48,7 @@ pub(super) fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail>
     if let Some(o) = to_file {
         // The guard first: `-o refs/k/k.pdf` must not turn a library attachment into BibTeX.
         crate::confine::write(o)?;
-        fsio::write_atomic(Path::new(o), text.as_bytes()).map_err(fail)?;
+        fsio::save(Path::new(o), text.as_bytes()).map_err(fail)?;
     }
     let entries = lib.items.len() - skipped.len();
     if g.json {
