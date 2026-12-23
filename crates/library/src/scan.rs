@@ -279,9 +279,16 @@ pub fn find_item(project: &Project, k: &str) -> crate::Result<Item> {
 
 /// Read the whole project.
 pub fn scan(project: &Project) -> Library {
+    read(project, HashMap::new())
+}
+
+/// The project as it is on disk, each item folder in `known` taken as it was read before.
+fn read(project: &Project, mut known: HashMap<PathBuf, Item>) -> Library {
     let mut problems = Vec::new();
     let Found { items: found, links, collections } = find_all(project, &mut problems);
-    let mut items = par_map(&found, |(refs, coll, dir)| Item::load(dir, refs, coll.clone()));
+    let (old, new): (Vec<_>, Vec<_>) = found.iter().partition(|(_, _, dir)| known.contains_key(dir));
+    let mut items = par_map(&new, |(refs, coll, dir)| Item::load(dir, refs, coll.clone()));
+    items.extend(old.into_iter().filter_map(|(_, _, dir)| known.remove(dir)));
     let mut read = Vec::new();
     if !links.is_empty() {
         let here: HashSet<&Path> = found.iter().map(|(_, _, d)| d.as_path()).collect();
@@ -294,6 +301,19 @@ pub fn scan(project: &Project) -> Library {
 }
 
 impl Library {
+    /// In step with the folders on disk: items, links and collections others made, moved or took
+    /// away since this was read. For a writer that holds the project ([`crate::guard::projects`]),
+    /// before it picks a key or looks for a paper that is there already. Only folders are listed
+    /// and only new items read; an item changed in place stays as it was read.
+    pub fn catch_up(&mut self) {
+        let project = self.project.clone();
+        let known = std::mem::take(&mut self.items).into_iter().filter(|i| !i.outside).map(|mut i| {
+            i.links.clear();
+            (i.dir.clone(), i)
+        });
+        *self = read(&project, known.collect());
+    }
+
     /// The item with this key, without case ([`key::same`]): no two items may differ only in
     /// case, so this can't find the wrong one. Where two folders do hold it (`duplicates`), the
     /// one spelled exactly as asked comes first.
