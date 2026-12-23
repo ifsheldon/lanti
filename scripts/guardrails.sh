@@ -156,6 +156,7 @@ notes=$(perl -CSD -e '
       next if /^$/;
       my $where = "$file:$.";
       die "$where: prohibited name\n" if /(?:\Q$brand\E|acro[b]at|derr[i]nger)/i;
+      die "$where: GitHub takes \@name for a person, and lists them as a contributor\n" if /(?<![\w.])\@\w/;
       die "$where: no emoji\n" if /[\p{Extended_Pictographic}\p{Regional_Indicator}\x{FE0F}\x{20E3}]/;
       die "$where: no commit dumps\n" if m{\b[0-9a-f]{7,64}\b|/(?:commit|compare)/|^- (?:Merge pull request|git log|Full Changelog)\b}i;
       if (!$title) {
