@@ -77,7 +77,7 @@
 - [ ] 用真正的发布演练更新：发布 alpha.1，再发布 alpha.2，macOS 和 Linux 的应用、单独装的命令行各更新一遍。Windows 只能确认构建通过。
 - [ ] 下载页换成核对过的链接后，手动发布官网。
 - [ ] 所有者把 `site/pics/share-en.png` 传到 GitHub 仓库设置的 Social preview。
-- [ ] 所有者在 GitHub 的仓库设置里打开“Private vulnerability reporting”。`SECURITY.md` 让人从那里报安全问题，现在是关着的（2026-12-23 查的）。
+- [x] 所有者在 GitHub 的仓库设置里打开“Private vulnerability reporting”，`SECURITY.md` 让人从那里报安全问题（2026-12-23）。
 - [ ] 设置好 GitHub 上的模板：issue（已有报错和建议两张表，再看一遍）、PR（还没有）、Discussions 的分类和表单（还没有）。
 - [ ] 问 Zotero 是否允许我们用它的识别服务。
 - [ ] Windows 应用带着微软的 `dxcompiler.dll`，把它的许可证文本放进安装包。

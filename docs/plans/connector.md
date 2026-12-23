@@ -157,7 +157,7 @@ extension/build.sh
 
 顺序，倾向：先 Firefox（只签名，放在自己的网站上），再 Chrome，Edge 用同一个包，Safari 随签名的应用。
 
-- [ ] 引导第 3 屏的“常驻后台”，在 Windows 和 Linux 上要不要先藏起来：那里还没有扩展可装，新用户勾了也用不上。倾向先藏，设置里的留着。macOS 上留着，因为应用带着 Safari 的扩展。
+- [ ] 扩展在 Chrome 或 Firefox 上架后，Windows 和 Linux 的引导里也问“常驻后台”（现在只有 macOS 问，规格 10.1）：改 `welcome.rs` 的 `ASKS_TO_STAY`。
 - [ ] 写隐私政策，放到官网。
 - [ ] 开 Mozilla、Chrome 和 Edge 的开发者账号，由所有者来做。
 - [ ] 构建可重现：依赖已锁定，同一台机器上构建两次结果相同；还没有在另一台机器上比过。
