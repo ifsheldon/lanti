@@ -40,6 +40,17 @@ Drag in a file exported from other software or a database, or paste its contents
 
 Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8. Adding from a reference file doesn’t go online or download PDFs.
 
+## Open without adding {#open-file}
+
+A `.bib`, RIS or similar file can also be opened by itself, without adding it to the library: drop it on “Open only” on the right, or use “File › Open…”. Then you can:
+
+- Change fields and citation keys, and save with ⌘S (Ctrl+S). In a `.bib` only what you changed is rewritten, so comments and layout stay. Other formats are saved as a new `.bib`.
+- Convert it to BibTeX, RIS, CSL JSON or EndNote XML. If something doesn’t fit, you see a list before it’s saved.
+- Find duplicates, and give entries citation keys that follow one rule.
+- Add some of the entries, or all of them, to your library.
+
+To open these files with a double-click, tick the kinds you want under “Settings › General”. An app you built yourself doesn’t have this.
+
 ## Start from an empty item {#blank}
 
 Choose a kind under “File › New item”, such as journal article, book or PhD thesis, and fill in the details on the right. Tab takes you to the next field. Once there’s a title or an author, Lanti offers a proper citation key.
