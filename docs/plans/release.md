@@ -22,6 +22,7 @@
 
 - 不勾 `draft`：只构建和校验，不用密钥，不发布任何东西。改了打包脚本后用它试。
 - 勾上 `draft`：构建之后给 macOS 版签名和公证，再给全部文件签名、生成清单，在 Releases 里留一份草稿。只能从 `lanti` 触发。
+- 改草稿的说明，在网页上改。用接口改时要一起给出 `tag_name`，否则标签会变成 `untagged-…`，公开后下载链接就错了（2026-12-23 碰到过，改回来了）。
 - 所有者看过草稿再公开：勾“Set as the latest release”，不勾“Set as a pre-release”。标签在公开时由 GitHub 建。
 - 版本号取自两个应用的 `Cargo.toml`，要升版本就先提交。这个版本已经发布过时，流程一开始就停下。
 - 序号就是这个工作流的运行次数，只增不减。工作流的文件不要改名，改名后运行次数会从 1 重新数。
@@ -69,12 +70,16 @@
 
 ## 4. 发布之前
 
-- [ ] 有了安装包以后，改官网文档里还写着“正在准备”的地方：开始使用、常见问题，扩展上架后还有从浏览器保存。中英文都改，再运行 `scripts/site-docs.py`。
+- [ ] 公开以后改这几处，中英文都改，官网的改完运行 `scripts/site-docs.py`：
+  - 还写着“正在准备”或没有安装包的：README 的现状、官网的下载页、开始使用、常见问题。
+  - 还没提到 Safari 的：README、官网的从浏览器保存、`llms.txt` 里它的那一句。macOS 应用带着 Safari 的扩展。
+  - 扩展在 Chrome 和 Firefox 上架后，再改从浏览器保存。
 - [ ] 用真正的发布演练更新：发布 alpha.1，再发布 alpha.2，macOS 和 Linux 的应用、单独装的命令行各更新一遍。Windows 只能确认构建通过。
 - [ ] 下载页换成核对过的链接后，手动发布官网。
 - [ ] 所有者把 `site/pics/share-en.png` 传到 GitHub 仓库设置的 Social preview。
+- [ ] 所有者在 GitHub 的仓库设置里打开“Private vulnerability reporting”。`SECURITY.md` 让人从那里报安全问题，现在是关着的（2026-12-23 查的）。
 - [ ] 设置好 GitHub 上的模板：issue（已有报错和建议两张表，再看一遍）、PR（还没有）、Discussions 的分类和表单（还没有）。
 - [ ] 问 Zotero 是否允许我们用它的识别服务。
 - [ ] Windows 应用带着微软的 `dxcompiler.dll`，把它的许可证文本放进安装包。
 - [ ] 用 `install.sh` 装的 Linux 版，自己更新时只换程序，不换旁边的许可证文本。
-- [ ] README、下载页和更新说明里写明 Windows 没有测试过。
+- [ ] 下载页写明 Windows 没有测试过。README 和更新说明里已经有了。

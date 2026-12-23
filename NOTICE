@@ -10,8 +10,9 @@ those licences from upstream; both texts are kept here, in LICENSE-MIT and LICEN
 Each crate's Cargo.toml names its licence:
 
 - AGPL-3.0-or-later: the reference library (crates/library, crates/library-pdf, crates/library-zotero,
-  crates/ref-formats, crates/state, crates/connector), the two apps that include it
-  (apps/desktop, apps/cli) and the Windows setup that installs them (apps/setup).
+  crates/ref-formats, crates/state, crates/connector, crates/default-app), the two apps that
+  include it (apps/desktop, apps/cli), the Windows setup that installs them (apps/setup) and what
+  hands the browser extension to Safari (apps/safari).
 - MIT OR Apache-2.0: the crates that come from upstream (the workspace's default).
 
 The bibliographic lookup (crates/library/src/net/lookup) and the reference formats

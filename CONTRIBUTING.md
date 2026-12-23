@@ -20,9 +20,9 @@ here if you're not sure.
   [`docs/specs.md`](docs/specs.md), in Chinese; ask in the pull request if a translation of a part
   would help.
 - `crates/library`, `crates/library-pdf`, `crates/library-zotero`, `crates/ref-formats`,
-  `crates/state`, `crates/connector`, the `library` folders of both apps, `extension/` and `site/`
-  are ours. Most of the rest is Darkline's: a fix there is better sent to Darkline, and reaches us
-  with the next merge.
+  `crates/state`, `crates/connector`, `crates/default-app`, the `library` folders of both apps,
+  `apps/safari`, `extension/` and `site/` are ours. Most of the rest is Darkline's: a fix there is
+  better sent to Darkline, and reaches us with the next merge.
 - Before opening a pull request, run:
 
   ```sh
@@ -36,5 +36,6 @@ here if you're not sure.
 ## Licence
 
 What you contribute is under the licence of the crate it changes, which its `Cargo.toml` names:
-AGPL-3.0-or-later for the library, the desktop app, the CLI and the Windows setup, MIT or Apache-2.0 for
-the crates from Darkline. The browser extension is under the AGPL-3.0, as Zotero's is (`extension/NOTICE`).
+AGPL-3.0-or-later for the library, the desktop app, the CLI, the Windows setup and the Safari shell,
+MIT or Apache-2.0 for the crates from Darkline. The browser extension is under the AGPL-3.0, as
+Zotero's is (`extension/NOTICE`).

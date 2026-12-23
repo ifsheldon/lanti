@@ -156,10 +156,10 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 ### 在哪里配置
 
-- `crates/library`、`crates/library-pdf`、`crates/library-zotero`、`crates/state`、`crates/connector`、`crates/ref-formats` 六个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`）、`[lints.clippy]` 和 `[lints.cargo]`（`unused_dependencies = "deny"`）。
+- `crates/library`、`crates/library-pdf`、`crates/library-zotero`、`crates/state`、`crates/connector`、`crates/ref-formats`、`crates/default-app` 七个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`，`default-app` 是 `deny`，见下）、`[lints.clippy]` 和 `[lints.cargo]`（`unused_dependencies = "deny"`）。
 - 桌面应用和 CLI 是和上游共用的 crate，不能整个 crate 开，否则上游的模块也会被管到，每次合并上游都要改它们的代码。所以只在我们自己模块的根上用内部属性开同一张表：`apps/desktop/src/library/mod.rs` 和 `apps/cli/src/cmd/library/mod.rs` 开头的 `#![forbid(unsafe_code)]` 和 `#![warn(clippy::…)]`。子模块继承这个级别。
-- 八处的列表要一致（六个 crate 和两个应用里的 `library` 模块）。差别只有两处：CLI 那张不开 `print_stdout`（CLI 的输出就是写 stdout）；应用那张多开 `print_stderr`（应用里写 stderr 的只有 `READER_TRACE` 的那一个函数）。`[lints.cargo]` 管的是整个 crate 的依赖表，只能写在我们自己的六个 crate 里。
-- 加一条或去一条，八处一起改，再在这里写一句为什么。
+- 九处的列表要一致（七个 crate 和两个应用里的 `library` 模块）。差别只有两处：CLI 那张不开 `print_stdout`（CLI 的输出就是写 stdout）；应用那张多开 `print_stderr`（应用里写 stderr 的只有 `READER_TRACE` 的那一个函数）。`[lints.cargo]` 管的是整个 crate 的依赖表，只能写在我们自己的七个 crate 里。
+- 加一条或去一条，九处一起改，再在这里写一句为什么。
 
 ### 开了哪些，各防什么
 
@@ -199,7 +199,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 **属性。** `allow_attributes`、`allow_attributes_without_reason`。见下一节。
 
-**`unsafe_code = "forbid"`。** 文献库不需要 `unsafe`。原生库按 `AGENTS.md` 的规则放在后端 trait 后面，不在这几个 crate 里。
+**`unsafe_code = "forbid"`。** 文献库不需要 `unsafe`。原生库按 `AGENTS.md` 的规则放在后端 trait 后面，不在这几个 crate 里。唯一的例外是 `crates/default-app`：读和改系统的默认程序要直接调 macOS 和 Windows 的接口，没有安全的封装。它设成 `deny`，在调用的地方用 `#[expect(unsafe_code, reason = "…")]` 单独放行。
 
 ### 怎么正确地关掉一条
 
@@ -211,7 +211,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 - 截断就是本意。例如 OCR 层和状态库存的是 `f32`，从 `f64` 取最近的那个值正是想要的。
 - 行为就是要这样。例如 Zotero 识别器的锁要横跨整个请求，因为正是这把锁让请求一个接一个地发。
 
-现有的例外都可以用 `grep -rn '#\[expect' crates/library crates/library-pdf crates/library-zotero crates/state crates/connector crates/ref-formats apps/desktop/src/library apps/cli/src/cmd/library` 找到。
+现有的例外都可以用 `grep -rn '#\[expect' crates/library crates/library-pdf crates/library-zotero crates/state crates/connector crates/ref-formats crates/default-app apps/desktop/src/library apps/cli/src/cmd/library` 找到。
 
 ### 有意不开的
 
