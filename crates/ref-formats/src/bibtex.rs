@@ -214,6 +214,12 @@ struct Parser<'a> {
     notes: Vec<&'a str>,
 }
 
+/// Whether `k` can be an entry's key: BibTeX reads one up to a comma, a closing brace or white
+/// space, so `Smith(2010)` and a DOI are keys to it. (What a project takes is narrower.)
+pub fn is_key(k: &str) -> bool {
+    !k.is_empty() && !k.contains(|c: char| c.is_whitespace() || matches!(c, ',' | '{' | '}'))
+}
+
 fn is_name_byte(c: u8) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b':' | b'.' | b'/' | b'+')
 }
@@ -484,7 +490,8 @@ impl<'a> Parser<'a> {
     fn entry(&mut self, kind: String, close: u8) -> Result<Entry, ParseError> {
         self.ws();
         let start = self.i;
-        while self.i < self.b.len() && !matches!(self.b[self.i], b',' | b'}' | b')' | b'{' | b'"' | b'=' | b'#') && !self.b[self.i].is_ascii_whitespace() {
+        // What [`is_key`] says; in an `@article(…)` its `)` ends the key too.
+        while self.peek().is_some_and(|c| c != close && !matches!(c, b',' | b'{' | b'}') && !c.is_ascii_whitespace()) {
             self.i += 1;
         }
         let key_span = (start, self.i);
