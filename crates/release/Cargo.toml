@@ -23,5 +23,6 @@ tracing = "0.1.44"
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-# The Authenticode signature on a Windows CLI, once we have a certificate (cli/windows.rs).
+# The Authenticode signature on a Windows CLI and the app's setup, once we have a certificate, and
+# on the shader compiler the app carries (cli/windows.rs).
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust"] }

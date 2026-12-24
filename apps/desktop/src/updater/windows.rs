@@ -92,7 +92,7 @@ pub fn stage(setup: &Path, version: &str) -> Result<Staged, String> {
 /// the manifest isn't signed, so an older signed setup mustn't pass for the new one.
 fn verify_setup(setup: &Path, version: &str) -> Result<(), String> {
     if let Some(signer) = SIGNER {
-        crate::portable::signed_by(setup, signer).map_err(|e| format!("the update isn't signed by {signer}: {e}"))?;
+        reader_release::cli::windows::signed_by(setup, signer).map_err(|e| format!("the update isn't signed by {signer}: {e}"))?;
     }
     match product_version(setup) {
         Some(v) if v == version => Ok(()),

@@ -29,8 +29,9 @@ pub fn native(binary: &Path) -> Result<(), String> {
     }
 }
 
-/// Whether `file` carries a valid Authenticode signature whose signer's organization is `org`.
-/// Offline: no revocation check, nothing fetched.
+/// Whether `file` carries a valid Authenticode signature whose signer's organization is `org`: ours
+/// once we have a certificate, and Microsoft's on the shader compiler the app unpacks
+/// (`apps/desktop/src/portable.rs`). Offline: no revocation check, nothing fetched.
 #[allow(unsafe_code)]
 pub fn signed_by(file: &Path, org: &str) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
