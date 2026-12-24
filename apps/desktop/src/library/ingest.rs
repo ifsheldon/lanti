@@ -320,14 +320,8 @@ fn work(shared: Arc<Mutex<Shared>>) {
         let Some((_, l)) = lib.as_mut() else { continue };
         let mut ing = Ingest::new(l, network::services(&net, Some(&job.req)));
         let r = ing.add(&job.req, &job.opts);
-        // A replaced PDF may set the text elsewhere: the annotations follow it (spec 5), as
-        // `lib add --new-version replace` does.
-        let mut moved = None;
-        if let Ok(a) = &r
-            && a.action == ingest::Action::Replaced
-        {
-            moved = platform::relocate(&a.dir).err();
-        }
+        // Why a replaced PDF's annotations couldn't be found again in the new one.
+        let moved = r.as_ref().ok().and_then(|a| a.relocated.as_ref()?.as_ref().err()).map(ToString::to_string);
         shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).results.push(Done { job, result: r, moved });
         super::wake();
     }

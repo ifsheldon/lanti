@@ -237,10 +237,6 @@ impl Host for Desk {
         self.keep(|s| s.carry_item(from, old, to, new, true));
     }
 
-    fn relocate(&self, dir: &Path) -> Result<(), String> {
-        platform::relocate(dir)
-    }
-
     fn shows(&self) -> bool {
         true
     }

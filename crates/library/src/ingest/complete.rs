@@ -9,7 +9,7 @@ use crate::bibtex::Entry;
 use crate::ids::{self, Identifier};
 use crate::item::{self, Item};
 use crate::net::{NetError, NetErrorKind, Recognized};
-use crate::{Error, key};
+use crate::{Error, guard, key};
 use std::path::PathBuf;
 
 /// What completing an item did (in a dry run: would do).
@@ -49,7 +49,7 @@ impl Ingest<'_> {
     /// network's (`network`, `not_found`...: try again later); a duplicate, when what it turns out
     /// to be is another item already. Nothing is written on an error.
     pub fn complete(&mut self, key: &str, dry_run: bool) -> std::result::Result<Completed, AddError> {
-        let pos = self.lib.items.iter().position(|i| key::same(&i.key, key)).ok_or_else(|| Error::new("no_such_item", format!("no item {key} in the project")))?;
+        let pos = self.position(key)?;
         let item = &self.lib.items[pos];
         let (dir, key) = (item.dir.clone(), item.key.clone());
         if !item.incomplete {
@@ -97,15 +97,31 @@ impl Ingest<'_> {
         {
             add_id_fields(&mut entry, &r.identifiers());
         }
-        // Another item that is this paper: say so, change nothing (the person keeps one).
         let ids = merge_ids(dup::entry_ids(&entry), &ids_of(&list));
+        entry.key.clone_from(&key);
+        // Looking it up took its time: from here on the project and the item are held, and are
+        // what they are now.
+        let held = if dry_run {
+            None
+        } else {
+            let project = guard::projects([self.lib.project.root.as_path()])?;
+            self.catch_up();
+            Some((project, guard::item(&dir)))
+        };
+        let pos = self.lib.items.iter().position(|i| i.dir == dir).ok_or_else(|| Error::new("no_such_item", format!("{key} isn't there any more")).at(&dir))?;
+        // Another item that is this paper: say so, change nothing (the person keeps one).
         if let Some((rule, other)) = self.index.by_ids(&ids, Some(pos)).map(|(r, p)| (r, &self.lib.items[p])) {
             return Err(AddError::Duplicate { rule, key: other.key.clone(), dir: other.dir.clone() });
         }
-        // What's found wins; a field only the old entry has stays (one the person typed).
-        entry.key.clone_from(&key);
-        for f in &old.fields {
-            if entry.get(&f.name).is_none() {
+        // What's found wins, but over what the person wrote meanwhile; a field the source hasn't
+        // got stays.
+        let now = if dry_run { old.clone() } else { item::read_bib(&dir)?.1 };
+        if now.kind != old.kind {
+            entry.kind.clone_from(&now.kind);
+        }
+        for f in &now.fields {
+            if entry.get(&f.name).is_none() || old.get(&f.name) != Some(&f.value) {
+                entry.remove(&f.name);
                 entry.fields.push(f.clone());
             }
         }
@@ -114,17 +130,21 @@ impl Ingest<'_> {
         let suggested = key::generate(Some(&entry), None, |k| !key::same(k, &key) && (index.is_taken(k) || parent.join(k).exists()));
         let possible = self.index.possible(&entry).iter().filter(|&&p| p != pos).map(|&p| lib.items[p].key.clone()).collect();
         if !dry_run {
-            let mut meta = self.lib.items[pos].read_metadata()?;
+            let mut meta = item::read_metadata(&dir)?;
+            if !meta.incomplete() {
+                return Err(Error::new("not_incomplete", format!("{key} was completed meanwhile")).at(&dir).into());
+            }
             item::write_bib(&dir, &entry)?;
             meta.set_incomplete(false);
             // The key was made before the data was known: the app offers the data's until the
             // item is renamed or the offer dismissed (spec 4.1: never applied by itself).
             meta.set_provisional_key(!key::same(&suggested, &key));
             item::write_metadata(&dir, &meta)?;
-            let (refs, coll) = (self.lib.items[pos].refs.clone(), self.lib.items[pos].collection.clone());
-            self.lib.items[pos] = Item::load(&dir, &refs, coll);
+            let item = &self.lib.items[pos];
+            self.lib.items[pos] = Item::load(&dir, &item.refs, item.collection.clone());
             self.reindex(pos);
         }
+        drop(held);
         Ok(Completed { suggested_key: (!key::same(&suggested, &key)).then_some(suggested), key, dir, entry, fetched, resolved, recognized, possible_duplicates: possible })
     }
 }

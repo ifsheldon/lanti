@@ -10,7 +10,6 @@ use lanti_connector::{Event, Host, Place, What};
 use lanti_library::ingest::Services;
 use lanti_library::net::Net;
 use lanti_library::{Project, transfer};
-use lanti_library_pdf::PdfEngine;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -80,7 +79,7 @@ impl Host for Cli {
     }
 
     fn services(&self) -> Services<'_> {
-        Services { recognizer: self.net.recognizer.as_ref(), resolver: self.net.resolver.as_ref(), downloader: self.net.downloader.as_ref(), pdf: &PdfEngine }
+        super::ingest::services(&self.net)
     }
 
     fn dry_run(&self) -> bool {
@@ -93,11 +92,6 @@ impl Host for Cli {
 
     fn carried(&self, from: &Path, old: &str, to: &Path, new: &str) {
         self.remember(|r| r.carried(from, old, to, new, true));
-    }
-
-    fn relocate(&self, dir: &Path) -> Result<(), String> {
-        let item = lanti_library::Item::load(dir, "", Vec::new());
-        crate::cmd::library_annotate::relocate_item(&item, None, false).map(drop).map_err(|e| e.message)
     }
 
     fn event(&self, e: &Event) {

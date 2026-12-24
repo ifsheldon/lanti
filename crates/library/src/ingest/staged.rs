@@ -3,12 +3,41 @@
 
 use crate::lock;
 use crate::{Error, Result};
+use std::collections::BTreeSet;
 use std::io::Read;
 use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 static TEMP: AtomicU64 = AtomicU64::new(0);
+
+/// The folders [`sweep`] has been through.
+static SWEPT: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+/// What a hidden name of ours starts with, for what is only ever a copy or half a download.
+/// `.moving-` and `.copying-` (`transfer`) aren't among them: a move may hold the only copy.
+const OURS: &[&str] = &[".adding-", ".attach-", ".fetch-"];
+
+/// Take away what a killed program left in `dir` more than a day ago: nobody comes back for it, and
+/// a staging folder can hold a whole PDF. Once for each folder in a run.
+pub(super) fn sweep(dir: &Path) {
+    if !SWEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(dir.to_path_buf()) {
+        return;
+    }
+    let old = |e: &std::fs::DirEntry| e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|a| a > Duration::from_hours(24)));
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = e.file_name();
+        if let Some(n) = name.to_str()
+            && n.ends_with(".tmp")
+            && OURS.iter().any(|p| n.starts_with(p))
+            && old(&e)
+        {
+            remove_path(e.path());
+        }
+    }
+}
 
 /// A hidden name in `dir` no one else uses: a scan never takes it for an item or a file.
 pub(crate) fn temp_in(dir: &Path, what: &str) -> PathBuf {
@@ -43,8 +72,8 @@ pub fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
 /// on every way out of an add, unless the add kept it (`DropGuard::dismiss`).
 pub(crate) fn remove_path(p: PathBuf) {
     // Undoing an add that failed, whose error is what's reported. What a failure here leaves is
-    // a staging folder or a partial file the next add of the same paper replaces; this crate
-    // has no log to put it in.
+    // a staging folder or a partial file that `sweep` takes away another day; this crate has no
+    // log to put it in.
     let removed = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
     removed.unwrap_or_default();
 }
@@ -81,14 +110,25 @@ impl Staged {
     /// For the item `key` in the folder `parent`, made if it isn't there. `key_exists` when a
     /// folder has the name.
     pub fn new(parent: &Path, key: &str) -> Result<Staged> {
-        std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
         let dir = parent.join(key);
-        let stage = temp_in(parent, &format!("adding-{key}"));
         if dir.exists() {
             return Err(taken(&dir));
         }
-        // Not create_dir_all: the parent is there, and a folder already there is someone
-        // else's to keep.
+        std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+        Staged::made_in(parent, dir)
+    }
+
+    /// For an item whose folder will be `dir` or beside it: in the nearest folder that is there,
+    /// so that a collection still to be made is made only when something goes into it.
+    pub(super) fn near(dir: &Path) -> Result<Staged> {
+        let there = dir.ancestors().skip(1).find(|d| d.is_dir()).ok_or_else(|| Error::new("io", format!("no folder to make {} in", dir.display())).at(dir))?;
+        Staged::made_in(there, dir.to_path_buf())
+    }
+
+    fn made_in(there: &Path, dir: PathBuf) -> Result<Staged> {
+        sweep(there);
+        let stage = temp_in(there, "adding");
+        // Not create_dir_all: a folder already there is someone else's to keep.
         #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
         std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
         Ok(Staged { stage: DropGuard::new(stage, remove_path), dir })
@@ -107,5 +147,13 @@ impl Staged {
         std::fs::rename(&*self.stage, &self.dir).map_err(|e| Error::io(&self.dir, e))?;
         DropGuard::dismiss(self.stage);
         Ok(self.dir)
+    }
+
+    /// [`Staged::place`] as `dir`, named only now; the collection is made with it.
+    pub(super) fn place_as(self, dir: &Path) -> Result<()> {
+        if let Some(parent) = dir.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+        }
+        Staged { dir: dir.to_path_buf(), ..self }.place().map(drop)
     }
 }

@@ -5,10 +5,12 @@
 //! All of it is a web page's word: only the fields Zotero's schema knows are taken, a path is
 //! never followed, and an address that carries the person's session isn't written down.
 
-use super::{AddError, AddOptions, Added, Action, Ingest, NewItem, PDF, PdfFile, dup, looks_like_pdf};
+use super::land::{BATCH, NewItem, PdfFile, Ready, clean};
+use super::version::{Slot, Source};
+use super::{AddError, AddOptions, Added, Ingest, dup, looks_like_pdf};
 use crate::bibtex::Entry;
-use crate::{Error, Result, ids, key, lock};
-use lanti_ref_formats::item::{Creator, Item, clean_author, item_type};
+use crate::{Error, Result, ids};
+use lanti_ref_formats::item::{Creator, Item, clean_author, item_type, percent_decode};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -102,6 +104,7 @@ pub fn entry(record: &Value, today: &str) -> Result<Record> {
     if e.kind.eq_ignore_ascii_case("misc") && e.get("url").is_some() && ids::of_entry(&e).is_empty() {
         e.set("urldate", today);
     }
+    clean(&mut e);
     Ok(Record { entry: e, version })
 }
 
@@ -115,6 +118,7 @@ pub fn page(title: &str, url: &str, today: &str) -> Result<Record> {
     let mut e = super::entry_of(&item).map_err(|why| Error::new("invalid_argument", why))?;
     e.key = String::new();
     e.set("urldate", today);
+    clean(&mut e);
     Ok(Record { entry: e, version: None })
 }
 
@@ -161,67 +165,63 @@ pub fn public_url(url: &str) -> Option<String> {
 #[derive(Clone, Debug)]
 pub struct Received {
     pub path: PathBuf,
+    /// Of its bytes, taken as they came.
+    pub hash: String,
     /// Where it came from, as it can be written down ([`public_url`]).
     pub url: Option<String>,
     /// What it is called, for the recogniser and a key's last resort.
     pub file_name: String,
 }
 
-/// Where a received PDF goes in an item that is there already.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Place {
-    /// The main attachment of an item that has none; refused when it has one.
-    Main,
-    /// In place of the main attachment, or as it when there is none.
-    Replace,
-    /// Beside it, as that arXiv version (`<key>-v<N>.pdf`).
-    Version(u32),
+/// What the file at an address is called: the last part of its path, its percent escapes read, so
+/// that a key made of it is of words.
+pub fn file_name(url: &str) -> String {
+    let path = url.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/');
+    let last = path.rsplit('/').next().unwrap_or_default();
+    percent_decode(last).unwrap_or_else(|| last.to_string())
 }
 
-fn file_of(r: &Received) -> Result<PdfFile> {
-    if !looks_like_pdf(&r.path) {
-        return Err(Error::new("not_a_pdf", format!("{} isn't a PDF: the site answered with something else (a page to sign in?)", r.file_name)));
+impl Received {
+    fn file(&self, ing: &Ingest<'_>) -> Result<PdfFile> {
+        if !looks_like_pdf(&self.path) {
+            return Err(Error::new("not_a_pdf", format!("{} isn't a PDF: the site answered with something else (a page to sign in?)", self.file_name)));
+        }
+        let url = self.url.clone().map(|u| ing.pinned(u, &self.path, None));
+        Ok(PdfFile::at(self.path.clone(), self.hash.clone(), url))
     }
-    let hash = lock::hash_file(&r.path).map_err(|e| Error::io(&r.path, e))?;
-    Ok(PdfFile { path: r.path.clone(), temporary: false, hash, url: r.url.clone(), ext: PDF.to_string() })
 }
 
 impl Ingest<'_> {
-    /// Add what a page gave, as BibTeX is added, but under a key of the library's own.
-    pub fn add_record(&mut self, r: &Record, opts: &AddOptions) -> std::result::Result<Added, AddError> {
-        let parent = self.parent(&opts.collection)?;
-        let mut ids = dup::entry_ids(&r.entry);
-        if let Some((_, v)) = &mut ids.arxiv {
-            *v = v.or(r.version);
+    /// Add what a page gave, as BibTeX is added, but under keys of the library's own: what became
+    /// of each, in order.
+    pub fn add_records(&mut self, records: &[Record], opts: &AddOptions) -> Vec<std::result::Result<Added, AddError>> {
+        let mut out = Vec::with_capacity(records.len());
+        for some in records.chunks(BATCH) {
+            let ready = some.iter().map(|r| {
+                let mut ids = dup::entry_ids(&r.entry);
+                if let Some((_, v)) = &mut ids.arxiv {
+                    *v = v.or(r.version);
+                }
+                (Ok(Ready::New(NewItem { ids, ..NewItem::of(r.entry.clone()) })), opts)
+            });
+            out.extend(self.land(ready.collect()));
         }
-        self.duplicate_by_ids(&ids, opts)?;
-        let new = NewItem { entry: r.entry.clone(), pdf: None, download: None, file_name: None, keep_key: false, incomplete: None, fetched: None, resolved: None, recognized: None, possible: Vec::new() };
-        self.create(new, &parent, opts)
+        out
     }
 
     /// Add a PDF the browser showed on its own, as `lib add` adds a file: its stamp or the
     /// recogniser says what it is.
     pub fn add_received(&mut self, r: &Received, opts: &AddOptions) -> std::result::Result<Added, AddError> {
-        let parent = self.parent(&opts.collection)?;
-        let pdf = file_of(r)?;
-        self.duplicate_by_hash(&pdf.hash, opts)?;
-        self.add_pdf(pdf, r.file_name.clone(), &parent, opts)
+        let ready = r.file(self).map_err(AddError::from).and_then(|pdf| self.ready_pdf(pdf, None, r.file_name.clone(), opts));
+        self.land_one(ready, opts)
     }
 
     /// Put a PDF the browser fetched into the item `key`, whose entry stays as it is.
-    pub fn give(&mut self, key: &str, r: &Received, place: Place, opts: &AddOptions) -> std::result::Result<Added, AddError> {
-        let pos = self.lib.items.iter().position(|i| key::same(&i.key, key)).ok_or_else(|| Error::new("no_such_item", format!("no item {key} in the project")))?;
-        let item = &self.lib.items[pos];
-        let own = format!("{}.pdf", item.key);
-        let name = match place {
-            Place::Main => own,
-            // The one the app opens for this item, whatever it is called.
-            Place::Replace => item.main_attachment().map_or(own, str::to_string),
-            Place::Version(v) => format!("{}-v{v}.pdf", item.key),
-        };
-        let had = item.dir.join(&name).is_file();
-        let attachment = self.place(pos, name, Some(file_of(r)?), None, place == Place::Replace, opts)?;
-        Ok(self.added_to(pos, if place == Place::Replace && had { Action::Replaced } else { Action::Attached }, attachment))
+    pub fn give(&mut self, key: &str, r: &Received, slot: Slot, opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        let pos = self.position(key)?;
+        let from = Source::File(r.file(self)?);
+        let done = self.place(pos, slot, from, opts).map(Ready::Done);
+        self.land_one(done, opts)
     }
 }
 

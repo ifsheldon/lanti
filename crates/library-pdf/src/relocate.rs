@@ -8,6 +8,7 @@ use crate::quote::{self, QuoteMatch};
 use reader_core::Document;
 use reader_core::search::fold_text;
 use lanti_library::annotate::{self, bounds, set_place};
+use lanti_library::ingest::Relocated;
 use lanti_library::{Annotation, AnnotationFile, Error, Json};
 use std::collections::HashMap;
 use std::path::Path;
@@ -144,6 +145,14 @@ pub struct ItemRelocation {
     pub missing: Vec<String>,
     /// The annotation file was written (something changed, and not a dry run).
     pub written: bool,
+}
+
+impl ItemRelocation {
+    /// In counts, as adding reports it.
+    pub fn counts(self) -> Relocated {
+        let n = |o: Outcome| self.results.iter().filter(|(_, r)| r.outcome == o).count();
+        Relocated { checked: self.results.len(), moved: n(Outcome::Moved), unlocated: n(Outcome::Unlocated), missing: self.missing }
+    }
 }
 
 /// Open an attachment for [`relocate_item`]: the engine's errors as the library's (`io`,

@@ -117,21 +117,3 @@ pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + '
     }
 }
 
-/// After a PDF was replaced by another version: the item's annotations found again in every
-/// attachment they point at and written back under the item's annotation lock
-/// (`lanti_library_pdf::relocate::relocate_item`, as `lib relocate` and `lib add --new-version
-/// replace` do). What can't be found keeps its place and is marked unlocated. `Err` says why the
-/// annotations couldn't be placed at all (the annotation file or a PDF unreadable, the file not
-/// written).
-pub fn relocate(dir: &Path) -> Result<(), String> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        use lanti_library_pdf::relocate::{open_attachment, relocate_item};
-        relocate_item(dir, false, |p| open_attachment(p, None)).map(drop).map_err(|e| e.to_string())
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = dir;
-        Ok(())
-    }
-}

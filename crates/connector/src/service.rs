@@ -1,16 +1,18 @@
 //! The extension's requests, answered over the library.
 //!
-//! Every write goes through the library's own ingest and transfer, one project at a time: a
-//! project is scanned afresh for each (5,000 items take about 50 ms), so what the app, a command
-//! or a `git checkout` did meanwhile is seen, and nothing here keeps a copy that could be stale.
+//! Every write goes through the library's own ingest and transfer, which hold the project
+//! (`guard::projects`) while they change it. It is scanned afresh for each request (5,000 items
+//! take about 30 ms), so what the app, a command or a `git checkout` did meanwhile is seen, and
+//! nothing here keeps a copy that could be stale.
 
 use crate::http::{Body, Head, Reply};
 use crate::session::{Held, Saved, Session, Sessions, Takes, lock};
 use crate::{API_VERSION, Event, Host, OURS, Place, What};
 use lanti_library::ingest::dup::Index;
-use lanti_library::ingest::{Added, AddError, AddOptions, Incomplete, Ingest, web};
+use lanti_library::ingest::{Added, AddError, AddOptions, Incomplete, Ingest, Slot, web};
+use lanti_library::lock::HASH_PREFIX;
 use lanti_library::transfer::{self, Mode, Status};
-use lanti_library::{Error, Item, Library, Project, edit, ids, key, scan, time};
+use lanti_library::{Error, Item, Library, Project, edit, guard, ids, key, scan, time};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{Read, Write};
@@ -34,8 +36,6 @@ pub struct Service {
     /// Places by the number the extension gets for them: it never sees or sends a path.
     places: Mutex<HashMap<u64, Place>>,
     recent: Mutex<Vec<Place>>,
-    /// One writer a project.
-    writing: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
 }
 
 fn bad(message: &str) -> Reply {
@@ -150,25 +150,13 @@ fn meta(h: &Head) -> Result<Meta, Reply> {
 /// What a file sent under this address is called: the address's last part when it names a PDF,
 /// else the title.
 fn file_name(m: &Meta) -> String {
-    let last = m.url.split(['?', '#']).next().unwrap_or_default().rsplit('/').next().unwrap_or_default();
-    if last.to_ascii_lowercase().ends_with(".pdf") { last.to_string() } else { m.title.clone() }
-}
-
-/// The address `lock.toml` gets. arXiv's without a version gives another file once a new one
-/// is out: the stamp on the file itself says which version these bytes are.
-fn source(url: &str, file: &Path) -> Option<String> {
-    let url = web::public_url(url)?;
-    if let Some((id, None)) = ids::arxiv_of_url(&url)
-        && let Some(stamp) = lanti_library_pdf::stamp::read(file).filter(|s| s.id == id)
-    {
-        return Some(ids::arxiv_pdf_url(&stamp.versioned()));
-    }
-    Some(url)
+    let last = web::file_name(&m.url);
+    if last.to_ascii_lowercase().ends_with(".pdf") { last } else { m.title.clone() }
 }
 
 impl Service {
     pub fn new(host: Arc<dyn Host>) -> Self {
-        Service { host, sessions: Sessions::default(), places: Mutex::default(), recent: Mutex::default(), writing: Mutex::default() }
+        Service { host, sessions: Sessions::default(), places: Mutex::default(), recent: Mutex::default() }
     }
 
     pub fn handle(&self, h: &Head, body: &mut Body) -> Reply {
@@ -328,13 +316,6 @@ impl Service {
 
     // Writing.
 
-    /// Hold the projects at `roots` for writing, in one order whoever asks.
-    fn writing(&self, roots: &[&Path]) -> Vec<Arc<Mutex<()>>> {
-        let roots: BTreeSet<&Path> = roots.iter().copied().collect();
-        let mut all = lock(&self.writing);
-        roots.into_iter().map(|r| Arc::clone(all.entry(r.to_path_buf()).or_default())).collect()
-    }
-
     fn tell(&self, what: What, root: &Path, key: &str, dir: &Path, message: Option<String>) {
         self.host.event(&Event { what, root: root.to_path_buf(), key: key.to_string(), dir: dir.to_path_buf(), message });
     }
@@ -447,14 +428,14 @@ impl Service {
 
     fn save_entries(&self, s: &mut Session, p: &Place, records: Vec<(&str, &str, lanti_library::Result<web::Record>)>) -> Answered {
         let project = self.open(&p.root)?;
-        let held = self.writing(&[&p.root]);
-        let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
         let mut lib = scan::scan(&project);
+        let readable: Vec<web::Record> = records.iter().filter_map(|(_, _, r)| r.as_ref().ok().cloned()).collect();
+        let mut added = Ingest::new(&mut lib, self.host.services()).add_records(&readable, &self.options(&p.collection, &s.tags, false)).into_iter();
         for (id, title, record) in records {
             let mut saved = new_saved(id, title, p, &s.tags);
             let r = match record {
                 Ok(e) => {
-                    let r = Ingest::new(&mut lib, self.host.services()).add_record(&e, &self.options(&p.collection, &s.tags, false));
+                    let Some(r) = added.next() else { break };
                     saved.record = Some(e);
                     r
                 }
@@ -501,7 +482,7 @@ impl Service {
         if got != h.length || got == 0 {
             return Err(Reply::error(400, "truncated", "the PDF didn't arrive whole"));
         }
-        Ok((held, hash.finalize().to_hex().to_string()))
+        Ok((held, format!("{HASH_PREFIX}{}", hash.finalize().to_hex())))
     }
 
     fn save_attachment(&self, h: &Head, body: &mut Body) -> Answered {
@@ -537,7 +518,7 @@ impl Service {
         if let Some(r) = refused(i) {
             return Err(r);
         }
-        let got = web::Received { url: source(&m.url, &file), path: file.to_path_buf(), file_name: file_name(&m) };
+        let got = web::Received { url: web::public_url(&m.url), path: file.to_path_buf(), hash: hash.clone(), file_name: file_name(&m) };
         self.give(i, &got)?;
         let v = i.to_json();
         i.sent.insert(m.id, (hash, v.clone()));
@@ -547,10 +528,10 @@ impl Service {
 
     /// Put the PDF into the item, which must still be the one meant.
     fn give(&self, i: &mut Saved, got: &web::Received) -> Result<(), Reply> {
-        let place = match i.takes {
-            Takes::New => web::Place::Main,
-            Takes::Replace => web::Place::Replace,
-            Takes::Version(v) => web::Place::Version(v),
+        let slot = match i.takes {
+            Takes::New => Slot::Main,
+            Takes::Replace => Slot::Replace,
+            Takes::Version(v) => Slot::Version(v),
             Takes::Undecided | Takes::Nothing => return Ok(()),
         };
         if self.host.dry_run() {
@@ -560,11 +541,9 @@ impl Service {
             return Ok(());
         }
         let project = self.open(&i.root)?;
-        let held = self.writing(&[&i.root]);
-        let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
         let mut lib = scan::scan(&project);
-        let (dir, marked) = meant(&lib, i).map(|x| (x.dir.clone(), x.annotation_count > 0)).map_err(|e| of_error(&e))?;
-        let r = Ingest::new(&mut lib, self.host.services()).give(&i.key, got, place, &self.options(&[], &[], i.twice));
+        let dir = meant(&lib, i).map(|x| x.dir.clone()).map_err(|e| of_error(&e))?;
+        let r = Ingest::new(&mut lib, self.host.services()).give(&i.key, got, slot, &self.options(&[], &[], i.twice));
         let a = r.map_err(|e| {
             let r = match e {
                 AddError::Duplicate { key, .. } | AddError::OtherVersion { key, .. } => Reply::json(409, &json!({ "error": "duplicate", "message": format!("the library has this PDF already, in {key}"), "key": key })),
@@ -575,8 +554,7 @@ impl Service {
         })?;
         let replaced = a.action == lanti_library::ingest::Action::Replaced;
         self.tell(if replaced { What::Replaced } else { What::Attached }, &i.root, &i.key, &a.dir, None);
-        // The new file may set the text elsewhere: the marks follow it (spec 5).
-        if replaced && marked && let Err(e) = self.host.relocate(&a.dir) {
+        if let Some(Err(e)) = &a.relocated {
             self.tell(What::Warning, &i.root, &i.key, &a.dir, Some(format!("its annotations couldn't be found again: {e}")));
         }
         i.takes = Takes::Nothing;
@@ -592,13 +570,11 @@ impl Service {
         // Known before the bytes are read.
         self.wanted(m.chosen.to.as_deref())?;
         let (file, hash) = Self::receive(h, body)?;
-        let (attachment, title, url, file_name) = (m.id.clone(), m.title.clone(), source(&m.url, &file), file_name(&m));
+        let (attachment, title, url, file_name) = (m.id.clone(), m.title.clone(), web::public_url(&m.url), file_name(&m));
         self.begin(id, &format!("pdf {hash}"), m.chosen, |s, p| {
             let project = self.open(&p.root)?;
             let mut saved = new_saved(&attachment, &title, p, &s.tags);
-            let got = web::Received { url, path: file.to_path_buf(), file_name };
-            let held = self.writing(&[&p.root]);
-            let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
+            let got = web::Received { url, path: file.to_path_buf(), hash, file_name };
             let mut lib = scan::scan(&project);
             let r = Ingest::new(&mut lib, self.host.services()).add_received(&got, &self.options(&p.collection, &s.tags, false));
             saved.file = Some((file, got));
@@ -672,10 +648,9 @@ impl Service {
         };
         self.still(&Place { root: i.root.clone(), collection: i.collection.clone() })?;
         let project = self.open(&i.root)?;
-        let held = self.writing(&[&i.root]);
-        let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
         let mut lib = scan::scan(&project);
-        let r = Ingest::new(&mut lib, self.host.services()).add_record(&record, &self.options(&i.collection, &i.tags, false));
+        let mut added = Ingest::new(&mut lib, self.host.services()).add_records(&[record], &self.options(&i.collection, &i.tags, false));
+        let Some(r) = added.pop() else { return Err(bad("there is nothing to try again")) };
         i.error = None;
         self.went(i, &lib, r);
         let v = self.report(&s);
@@ -729,18 +704,17 @@ impl Service {
     fn another(&self, i: &mut Saved, p: &Place) -> Result<(), Reply> {
         self.still(p)?;
         let project = self.open(&p.root)?;
-        let held = self.writing(&[&p.root]);
-        let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
         let mut lib = scan::scan(&project);
         let opts = self.options(&p.collection, &i.tags, true);
         let r = {
             let mut ing = Ingest::new(&mut lib, self.host.services());
             match (&i.file, &i.record) {
-                (Some((_, got)), _) => ing.add_received(got, &opts),
-                (None, Some(e)) => ing.add_record(e, &opts),
-                (None, None) => return Err(bad("there is nothing to make it of")),
+                (Some((_, got)), _) => Some(ing.add_received(got, &opts)),
+                (None, Some(e)) => ing.add_records(std::slice::from_ref(e), &opts).pop(),
+                (None, None) => None,
             }
-        };
+        }
+        .ok_or_else(|| bad("there is nothing to make it of"))?;
         if let Err(AddError::Failed(e)) = &r {
             return Err(of_error(e));
         }
@@ -787,8 +761,6 @@ impl Service {
         if self.host.dry_run() || (i.root == to.root && i.collection == to.collection) {
             return Ok(());
         }
-        let held = self.writing(&[&i.root, &to.root]);
-        let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
         let mut src = scan::scan(&Project::open(&i.root, self.host.marker())?);
         meant(&src, i)?;
         let mut dst = if to.root == i.root { None } else { Some(scan::scan(&Project::open(&to.root, self.host.marker())?)) };
@@ -814,8 +786,7 @@ impl Service {
         if self.host.dry_run() || i.tags == tags {
             return Ok(());
         }
-        let held = self.writing(&[&i.root]);
-        let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
+        let _held = guard::projects([i.root.as_path()])?;
         let lib = scan::scan(&Project::open(&i.root, self.host.marker())?);
         let dir = meant(&lib, i)?.dir.clone();
         for t in i.tags.iter().filter(|t| !tags.contains(t)) {

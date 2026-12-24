@@ -730,6 +730,57 @@ fn an_incomplete_item_is_completed_later_and_keeps_its_key() {
     assert!(!e.read("refs/vaswani2017attention/metadata.toml").contains("provisional-key"));
 }
 
+/// What the person writes in `ref.bib` while the paper is being looked up stays.
+#[cfg(unix)]
+#[test]
+fn completing_keeps_what_was_written_meanwhile() {
+    use std::io::Write;
+    let e = env("complete-meanwhile");
+    put(&e.p, "refs/draft", &[("ref.bib", "@misc{draft,\n  title = {Attention},\n  eprint = {1706.03762},\n  archiveprefix = {arXiv},\n}\n"), ("metadata.toml", "incomplete = true\n")]);
+    // The reply is a pipe: opening it to write waits for the lookup to have begun.
+    e.can("resolve/arxiv/x", b"");
+    let reply = e.fake.join("resolve/arxiv/1706.03762.bib");
+    let path = std::ffi::CString::new(reply.to_str().unwrap()).unwrap();
+    assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);
+    std::thread::scope(|s| {
+        let done = s.spawn(|| e.json(&["complete", "draft"], None));
+        let mut reply = std::fs::OpenOptions::new().write(true).open(&reply).unwrap();
+        put(&e.p, "refs/draft", &[("ref.bib", "@misc{draft,\n  title = {My own title},\n  note = {read this},\n  eprint = {1706.03762},\n  archiveprefix = {arXiv},\n}\n")]);
+        reply.write_all(ATTENTION_BIB.as_bytes()).unwrap();
+        drop(reply);
+        assert_eq!(done.join().unwrap().1, 0);
+    });
+    let bib = e.read("refs/draft/ref.bib");
+    for kept in ["title = {My own title}", "note = {read this}", "author = {Vaswani, Ashish and Shazeer, Noam}", "year = {2017}"] {
+        assert!(bib.contains(kept), "{kept}: {bib}");
+    }
+}
+
+#[test]
+fn one_paper_added_by_several_at_once_is_one_item() {
+    let e = env("at-once");
+    e.can("resolve/doi/10.1038/nature14539.bib", LECUN_BIB.as_bytes());
+    let all: Vec<Value> = std::thread::scope(|s| {
+        let each: Vec<_> = (0..6).map(|_| s.spawn(|| e.json(&["add", "10.1038/nature14539"], None).0)).collect();
+        each.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    let mut st: Vec<&str> = all.iter().flat_map(statuses).collect();
+    st.sort_unstable();
+    assert_eq!(st, ["added", "duplicate", "duplicate", "duplicate", "duplicate", "duplicate"]);
+    assert_eq!(e.files("refs"), ["lecun2015deep"]);
+}
+
+#[test]
+fn a_new_version_replaces_the_main_pdf_whatever_it_is_called() {
+    let e = env("replace-name");
+    let v2 = std::fs::read(paper(e.p.parent().unwrap(), "v2.pdf", &["Version two"])).unwrap();
+    e.can("download/arxiv.org/pdf/2010.11929v2", &v2);
+    put(&e.p, "refs/vit", &[("ref.bib", "@misc{vit, title = {ViT}, eprint = {2010.11929v1}, archiveprefix = {arXiv}}\n"), ("paper.pdf", "%PDF-1.4 one")]);
+    assert_eq!(e.added(&["2010.11929v2", "--new-version", "replace"])["status"], "replaced");
+    assert_eq!(e.files("refs/vit"), ["lock.toml", "paper.pdf", "ref.bib"]);
+    assert_eq!(std::fs::read(e.p.join("refs/vit/paper.pdf")).unwrap(), v2);
+}
+
 #[test]
 fn an_arxiv_pdf_says_its_version_in_its_stamp() {
     let e = env("stamp");

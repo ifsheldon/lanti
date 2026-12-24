@@ -12,7 +12,6 @@ use lanti_library::ingest::fetch;
 use lanti_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersion, Request, Services};
 use lanti_library::net::Net;
 use lanti_library::Project;
-use lanti_library_pdf::PdfEngine;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::Path;
@@ -202,6 +201,11 @@ fn entry_type(s: &str) -> Result<String, String> {
     if lanti_library::kind::is_valid(&kind) { Ok(kind) } else { Err(format!("a BibTeX entry type: {}…", lanti_library::kind::OFFERED.join(", "))) }
 }
 
+/// What ingest works through, for the commands that add.
+pub(super) fn services(net: &Net) -> Services<'_> {
+    Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &crate::cmd::library_annotate::Reader }
+}
+
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let mut lib = super::read_to_add(&p);
@@ -250,15 +254,20 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             Err(e) => requests.push(Err((w.clone(), fail(e)))),
         }
     }
-    let pdf = PdfEngine;
-    let mut ing = Ingest::new(&mut lib, Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &pdf });
+    let mut ing = Ingest::new(&mut lib, services(&net));
+    // Together, for references go in many at a time; reported in the order they were given.
+    let readable: Vec<(&Request, &AddOptions)> = requests.iter().flatten().map(|r| (r, &opts)).collect();
+    let mut outcomes = ing.add_all(&readable).into_iter();
     let mut results = Vec::new();
     let mut first_exit = None;
     let remember = crate::library_state::Remember::default();
     for r in requests {
         let (label, lost, outcome) = match r {
             Err((label, f)) => (label, Vec::new(), Err(AddError::Failed(lanti_library::Error::new(f.code, f.message.clone())))),
-            Ok(mut req) => (req.label.clone(), std::mem::take(&mut req.lost), ing.add(&req, &opts)),
+            Ok(req) => match outcomes.next() {
+                Some(outcome) => (req.label, req.lost, outcome),
+                None => break,
+            },
         };
         let doc = match outcome {
             Ok(added) => {
@@ -280,13 +289,10 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 d.download_failed = added.download_failed;
                 d.possible_duplicates = added.possible_duplicates;
                 d.lost = lost.into_iter().map(|l| super::file::LostDoc::of(None, l)).collect();
-                // A replaced PDF may set the text elsewhere: the annotations follow it (spec 5).
-                if matches!(added.action, Action::Replaced) && !a.dry_run {
-                    let item = lanti_library::Item::load(&added.dir, "", Vec::new());
-                    match crate::cmd::library_annotate::relocate_item(&item, None, false) {
-                        Ok(r) => d.relocated = Some(r.summary()),
-                        Err(e) => note(format!("{}: its annotations couldn't be found again: {} (`{BIN} lib relocate {}` tries again)", added.key, e.message, added.key)),
-                    }
+                match added.relocated {
+                    Some(Ok(r)) => d.relocated = Some(r.into()),
+                    Some(Err(e)) => note(format!("{}: its annotations couldn't be found again: {} (`{BIN} lib relocate {}` tries again)", added.key, e.message, added.key)),
+                    None => {}
                 }
                 d
             }
@@ -399,8 +405,7 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
     let p = project(at)?;
     let mut lib = super::read_all(&p);
     let net = Net::from_env();
-    let pdf = PdfEngine;
-    let mut ing = Ingest::new(&mut lib, Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &pdf });
+    let mut ing = Ingest::new(&mut lib, services(&net));
     let done = match ing.complete(&a.key, a.dry_run) {
         Ok(d) => d,
         Err(AddError::Duplicate { rule, key, dir }) => {

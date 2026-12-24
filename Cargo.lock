@@ -2016,7 +2016,6 @@ version = "0.1.0"
 dependencies = [
  "blake3",
  "lanti-library",
- "lanti-library-pdf",
  "serde_json",
 ]
 

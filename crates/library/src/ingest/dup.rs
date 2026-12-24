@@ -8,6 +8,7 @@ use crate::item::Item;
 use crate::key::fold_search;
 use crate::scan::Library;
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rule {
@@ -39,7 +40,7 @@ impl Rule {
 }
 
 /// Whether an entry is a whole book, which alone its ISBN names.
-pub(super) fn is_book(e: &Entry) -> bool {
+fn is_book(e: &Entry) -> bool {
     e.kind.eq_ignore_ascii_case("book")
 }
 
@@ -76,6 +77,9 @@ type HintKey = (String, String, String);
 /// What one item is found by.
 #[derive(Default)]
 struct Keys {
+    /// Which item these are of, and when it had changed last as it was read.
+    dir: PathBuf,
+    modified: Option<i64>,
     doi: Option<String>,
     arxiv: Option<String>,
     isbns: Vec<String>,
@@ -104,6 +108,11 @@ pub struct Index {
     keys: HashMap<String, Vec<usize>>,
 }
 
+/// The content hashes of an item's attachments, as `lock.toml` lists them.
+fn hashes(i: &Item) -> impl Iterator<Item = &str> {
+    i.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.as_deref())
+}
+
 fn add_to<K: std::hash::Hash + Eq>(map: &mut HashMap<K, Vec<usize>>, k: K, pos: usize) {
     let v = map.entry(k).or_default();
     if let Err(at) = v.binary_search(&pos) {
@@ -123,10 +132,24 @@ fn remove_from<K: std::hash::Hash + Eq>(map: &mut HashMap<K, Vec<usize>>, k: &K,
 impl Index {
     pub fn new(lib: &Library) -> Self {
         let mut ix = Index::default();
-        for (pos, item) in lib.items.iter().enumerate() {
-            ix.set(pos, item);
-        }
+        ix.follow(lib);
         ix
+    }
+
+    /// In step with `lib` after its items were read again or changed places: what each is found
+    /// by is worked out anew only for those that are new or have changed.
+    pub fn follow(&mut self, lib: &Library) {
+        let same = |k: &Keys, i: &Item| k.modified == i.modified && k.dir == i.dir && k.hashes.iter().map(String::as_str).eq(hashes(i));
+        if self.items.len() == lib.items.len() && self.items.iter().zip(&lib.items).all(|(k, i)| same(k, i)) {
+            return;
+        }
+        let mut old: HashMap<PathBuf, Keys> = std::mem::take(self).items.into_iter().map(|k| (k.dir.clone(), k)).collect();
+        for (pos, item) in lib.items.iter().enumerate() {
+            match old.remove(&item.dir).filter(|k| same(k, item)) {
+                Some(keys) => self.put(pos, keys),
+                None => self.set(pos, item),
+            }
+        }
     }
 
     /// The item at `pos` is new (the next place) or has changed: index it as it is now.
@@ -135,11 +158,13 @@ impl Index {
         self.put(
             pos,
             Keys {
+                dir: item.dir.clone(),
+                modified: item.modified,
                 doi: ids.doi,
                 arxiv: ids.arxiv.map(|(a, _)| a),
                 isbns: ids.isbns,
                 hint: item.bib.as_ref().and_then(hint_key),
-                hashes: item.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect(),
+                hashes: hashes(item).map(str::to_string).collect(),
                 key: item.key.to_ascii_lowercase(),
             },
         );
@@ -238,7 +263,7 @@ pub fn repeated<'a>(entries: impl Iterator<Item = &'a Entry>) -> Vec<Same> {
     for (pos, e) in entries.enumerate() {
         let ids = entry_ids(e);
         let found = ix.by_ids(&ids, None).map(|(rule, p)| (Some(rule), p)).or_else(|| ix.possible(e).first().map(|&p| (None, p)));
-        ix.put(pos, Keys { doi: ids.doi, arxiv: ids.arxiv.map(|(a, _)| a), isbns: ids.isbns, hint: hint_key(e), hashes: Vec::new(), key: String::new() });
+        ix.put(pos, Keys { doi: ids.doi, arxiv: ids.arxiv.map(|(a, _)| a), isbns: ids.isbns, hint: hint_key(e), ..Keys::default() });
         group.push(None);
         let Some((rule, first)) = found else { continue };
         let at = group[first].unwrap_or_else(|| {

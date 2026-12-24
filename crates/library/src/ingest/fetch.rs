@@ -72,8 +72,9 @@ pub fn fetch(m: &Missing, d: &dyn Downloader) -> Result<Fetched> {
     if !inside {
         return Err(Error::new("invalid_argument", format!("{} isn't inside its item's folder (a symlink?)", m.entry.name)).at(&target));
     }
+    super::staged::sweep(&parent);
     let tmp = parent.join(format!(".fetch-{}-{}.tmp", std::process::id(), m.entry.name.replace('/', "_")));
-    super::reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
+    super::staged::reserve(&tmp).map_err(|e| Error::io(&tmp, e))?;
     let result = (|| {
         let got = d.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, https_only: true }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
         let hash = got.hash;

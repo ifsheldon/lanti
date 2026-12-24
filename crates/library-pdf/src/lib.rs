@@ -12,7 +12,7 @@ pub mod recognize;
 pub mod relocate;
 pub mod stamp;
 
-use lanti_library::ingest::{FirstLook, PdfReader};
+use lanti_library::ingest::{FirstLook, PdfReader, Relocated};
 use std::path::Path;
 
 /// [`PdfReader`] on the engine.
@@ -30,5 +30,9 @@ impl PdfReader for PdfEngine {
             return Ok(FirstLook::Stamp(s));
         }
         Ok(FirstLook::Input(recognize::from_document(&doc, file_name)))
+    }
+
+    fn relocate(&self, dir: &Path) -> lanti_library::Result<Relocated> {
+        relocate::relocate_item(dir, false, |p| relocate::open_attachment(p, None)).map(relocate::ItemRelocation::counts)
     }
 }

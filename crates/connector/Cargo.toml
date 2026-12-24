@@ -13,8 +13,6 @@ doctest = false
 
 [dependencies]
 lanti-library = { path = "../library" }
-# arXiv's stamp in a PDF the browser sends: which version its address stands for.
-lanti-library-pdf = { path = "../library-pdf" }
 serde_json = "1"
 blake3 = { version = "1", default-features = false, features = ["std", "pure"] }
 

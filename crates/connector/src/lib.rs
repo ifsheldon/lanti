@@ -124,8 +124,6 @@ pub trait Host: Send + Sync {
     fn fetched(&self, root: &Path, key: &str, bibtex: &str);
     /// An item went to another project.
     fn carried(&self, from: &Path, old: &str, to: &Path, new: &str);
-    /// An item's PDF was replaced: its annotations are found again in the new one (spec 5).
-    fn relocate(&self, dir: &Path) -> Result<(), String>;
     fn event(&self, e: &Event);
     /// Show an item to the person, in the library's own window; the extension brings that to the
     /// front. False when there is no such window to show it in.
