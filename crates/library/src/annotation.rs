@@ -621,7 +621,10 @@ impl AnnotationFile {
         Self::default()
     }
 
+    /// A byte order mark at the start is passed over (some editors on Windows write one), and gone
+    /// when the file is next written.
     pub fn parse(src: &str) -> Result<Self, String> {
+        let src = src.strip_prefix('\u{feff}').unwrap_or(src);
         P { s: src, b: src.as_bytes(), i: 0, depth: 0 }.file()
     }
 
