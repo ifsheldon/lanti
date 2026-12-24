@@ -666,8 +666,9 @@ pub fn focus_field(s: &mut App) {
     s.edit.nt.focus = Some(Focus::Field);
 }
 
-/// The list's edit, kept: the note's words (an emptied one too, as the bubble keeps it).
-fn commit_edit(s: &mut App) {
+/// The list's edit, kept: the note's words (an emptied one too, as the bubble keeps it). Its field
+/// is the window's and its note the tab in view's: before another tab shows, too.
+pub(crate) fn commit_edit(s: &mut App) {
     let Some((page, index)) = s.edit.nt.editing.take() else { return };
     let words = s.edit.nt.text.text.trim().to_string();
     let Some(r) = super::editor(s).and_then(|ed| annots::at(&ed.doc, page, index)) else { return };

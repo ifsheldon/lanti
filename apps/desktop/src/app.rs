@@ -1488,6 +1488,7 @@ impl App {
     pub fn activate(&mut self, i: usize) {
         crate::library::leave(self);
         if i < self.tabs.len() && i != self.active {
+            crate::edit::notes::commit_edit(self);
             // One of the split's tabs: the split, with its pane focused.
             self.prev_tab = self.tabs.get(self.active).map(|t| t.id);
             if crate::split::activated(self, i) {

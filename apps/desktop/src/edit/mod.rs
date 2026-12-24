@@ -1311,6 +1311,7 @@ pub(crate) fn has_uncommitted_in(s: &App, tab_id: u64) -> bool {
 pub(crate) fn commit_typing(s: &mut App) -> bool {
     let ok = forms::commit(s) & text_edit::commit(s) & text_box::commit(s) & crate::library::annotation_list::leave_all(s);
     markup::close_note(s);
+    notes::commit_edit(s);
     ok
 }
 
