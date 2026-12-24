@@ -166,34 +166,15 @@ pub struct Attachment {
 }
 
 impl Item {
+    /// The item of the folder `dir`, with nothing known of it yet but where it is.
+    fn at(dir: PathBuf, refs: &str, collection: Vec<String>) -> Item {
+        Item { key: dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), dir, refs: refs.to_string(), collection, ..Item::default() }
+    }
+
     /// Read one item's folder. Never fails: what doesn't read is in `errors`, so a scan shows
     /// every item and `check` says what is wrong.
     pub fn load(dir: &Path, refs: &str, collection: Vec<String>) -> Item {
-        let key = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-        let mut item = Item {
-            key,
-            dir: dir.to_path_buf(),
-            refs: refs.to_string(),
-            collection,
-            links: Vec::new(),
-            outside: false,
-            bib: None,
-            tags: Vec::new(),
-            track: Vec::new(),
-            added: None,
-            modified: None,
-            incomplete: false,
-            provisional_key: false,
-            lock: Vec::new(),
-            annotation_count: 0,
-            unlocated_count: 0,
-            files: Vec::new(),
-            has_assets: false,
-            has_metadata: false,
-            has_lock: false,
-            has_annotations: false,
-            errors: Vec::new(),
-        };
+        let mut item = Item::at(dir.to_path_buf(), refs, collection);
         let mut err = |file: &str, message: String| item.errors.push(FileError::new(file, message));
         let mut refused: Vec<FileError> = Vec::new();
         // Which of the item's own files the listing saw: one not there isn't opened (an `open`
@@ -292,12 +273,6 @@ impl Item {
         let mut errors = Vec::new();
         let bib = Entry::parse_one(bib_text).inspect_err(|e| errors.push(FileError::new(BIB_FILE, e.to_string()))).ok();
         Item {
-            key: dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()),
-            dir,
-            refs: refs.to_string(),
-            collection,
-            links: Vec::new(),
-            outside: false,
             bib,
             tags: meta.tags(),
             track: meta.track(),
@@ -306,14 +281,11 @@ impl Item {
             incomplete: meta.incomplete(),
             provisional_key: meta.provisional_key(),
             lock: lock.map_or_default(Lock::entries),
-            annotation_count: 0,
-            unlocated_count: 0,
             files,
-            has_assets: false,
             has_metadata: true,
             has_lock: lock.is_some(),
-            has_annotations: false,
             errors,
+            ..Item::at(dir, refs, collection)
         }
     }
 
@@ -321,28 +293,13 @@ impl Item {
     /// it in one call see it.
     pub fn in_memory(dir: PathBuf, refs: &str, collection: Vec<String>, bib: Entry, lock: Vec<LockEntry>, tags: Vec<String>) -> Item {
         Item {
-            key: dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()),
-            dir,
-            refs: refs.to_string(),
-            collection,
-            links: Vec::new(),
-            outside: false,
             bib: Some(bib),
             tags,
-            track: Vec::new(),
-            added: None,
-            modified: None,
-            incomplete: false,
-            provisional_key: false,
             files: lock.iter().filter(|e| !e.is_asset() && e.hash.is_some()).map(|e| e.name.clone()).collect(),
             has_lock: !lock.is_empty(),
             lock,
-            annotation_count: 0,
-            unlocated_count: 0,
-            has_assets: false,
             has_metadata: true,
-            has_annotations: false,
-            errors: Vec::new(),
+            ..Item::at(dir, refs, collection)
         }
     }
 
@@ -375,10 +332,6 @@ impl Item {
             s.push_str(part);
         }
         s
-    }
-
-    pub fn has_error(&self, file: &str) -> bool {
-        self.errors.iter().any(|e| e.file == file)
     }
 
     /// Whether a PDF given to it is its attachment: it has none, or only one that was never
@@ -424,6 +377,13 @@ impl Item {
             return Some(main);
         }
         attachments().filter(|n| is_pdf_name(n)).min()
+    }
+
+    /// The main attachment's hash, as `lock.toml` has it: what the app's state is kept under
+    /// (spec 8). `None` without a PDF, or with one `lock.toml` doesn't hash.
+    pub fn main_hash(&self) -> Option<&str> {
+        let main = self.main_attachment()?;
+        self.lock.iter().find(|e| e.name == main)?.hash.as_deref()
     }
 }
 
@@ -531,22 +491,4 @@ pub fn write_lock(dir: &Path, l: &Lock) -> Result<()> {
 
 pub fn write_annotations(dir: &Path, a: &AnnotationFile) -> Result<()> {
     write_atomic(&dir.join(ANNOTATION_FILE), a.to_string().as_bytes())
-}
-
-/// A new item's folder: `ref.bib` (its key set to the folder's name) and `metadata.toml`.
-/// Fails if the folder exists. The seam `lib add` builds on.
-pub fn create(parent: &Path, key: &str, entry: &Entry, added_utc: &str) -> Result<PathBuf> {
-    if !crate::key::is_valid(key) {
-        return Err(Error::new("invalid_key", format!("{key:?} isn't a valid citation key")));
-    }
-    let dir = parent.join(key);
-    // Making the folder claims the key: a folder of that name already there is an error, which
-    // create_dir_all would pass over.
-    #[expect(clippy::create_dir, reason = "making the folder claims the key: it must fail when one is there")]
-    std::fs::create_dir(&dir).map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { Error::new("key_exists", format!("{key} exists")).at(&dir) } else { Error::io(&dir, e) })?;
-    let mut entry = entry.clone();
-    entry.key = key.to_string();
-    write_bib(&dir, &entry)?;
-    write_metadata(&dir, &Metadata::for_new_item(added_utc))?;
-    Ok(dir)
 }
