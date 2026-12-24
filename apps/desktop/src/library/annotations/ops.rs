@@ -141,9 +141,9 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     markup.author = name;
     let a = records::record(&file, original, &markup, &space, quote, &created);
     let mut id = String::new();
-    let redraw = change(s, i, |dir| annotate::insert(dir, a), |done| {
-        id = done.annotation.id().unwrap_or_default().to_string();
-        Step::of(&id, None, Some(done.annotation))
+    let redraw = change(s, i, |dir| annotate::insert(dir, a, false), |a| {
+        id = a.id().unwrap_or_default().to_string();
+        Step::of(&id, None, Some(a))
     })?;
     if s.trace {
         super::super::trace(format_args!("{:>7.1} ms library annotation {id} written in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0));
@@ -224,14 +224,14 @@ pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) -> bool {
     let comment = comment.trim();
     let write = |dir: &Path| {
         let mut before = None;
-        let done = annotate::modify(dir, id, &lanti_library::time::now_utc(), |a| {
+        let after = annotate::modify(dir, id, &lanti_library::time::now_utc(), |a| {
             before = Some(a.clone());
             match comment {
                 "" => a.unset("comment"),
                 c => a.set("comment", Json::Str(c.to_string())),
             }
         })?;
-        Ok((before, done.annotation))
+        Ok((before, after))
     };
     let done = change(s, i, write, |(before, after)| Step::of(id, before, Some(after)));
     if done.is_some() {
@@ -245,7 +245,7 @@ pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) -> bool {
 pub fn remove(s: &mut App, i: usize, id: &str) {
     crate::documents::adopt(s, i);
     let at = drawn_as(s, i, id);
-    let Some(redraw) = change(s, i, |dir| annotate::remove(dir, id, false), |done| Step::of(id, Some(done.annotation), None)) else { return };
+    let Some(redraw) = change(s, i, |dir| annotate::remove(dir, id, false), |a| Step::of(id, Some(a), None)) else { return };
     if i == s.active && at.is_some() && s.edit.mk.picked == at {
         s.edit.mk.picked = None;
     }

@@ -205,40 +205,24 @@ pub(crate) fn with_file<T>(item_dir: &Path, write: bool, f: impl FnOnce(&mut Ann
     Ok(out)
 }
 
-/// What an edit did: the annotation as it now is (or was, when removed) and the line it is
-/// written as.
-#[derive(Clone, Debug)]
-pub struct Done {
-    pub annotation: Annotation,
-    pub line: String,
-}
-
-/// Add `a` to the item's annotation file under a new id; with `dry_run` nothing is written.
-pub fn add(item_dir: &Path, a: &TextAnnotation, dry_run: bool) -> Result<Done> {
+/// [`insert`] for a mark made from a quote.
+pub fn add(item_dir: &Path, a: &TextAnnotation, dry_run: bool) -> Result<Annotation> {
     a.check()?;
-    with_file(item_dir, !dry_run, |file| {
-        let annotation = a.to_annotation(&new_id(file, id_seed()));
-        let line = annotation.line();
-        file.insert(annotation.clone());
-        Ok(Done { annotation, line })
-    })
+    insert(item_dir, a.to_annotation(""), dry_run)
 }
 
 fn no_such(id: &str) -> Error {
     Error::new("no_such_annotation", format!("no annotation {id} in {ANNOTATION_FILE}"))
 }
 
-/// Remove the annotation `id`, with the comment lines above it.
-pub fn remove(item_dir: &Path, id: &str, dry_run: bool) -> Result<Done> {
-    with_file(item_dir, !dry_run, |file| {
-        let annotation = file.remove(id).ok_or_else(|| no_such(id))?;
-        Ok(Done { line: annotation.line(), annotation })
-    })
+/// Remove the annotation `id`, with the comment lines above it: as it was.
+pub fn remove(item_dir: &Path, id: &str, dry_run: bool) -> Result<Annotation> {
+    with_file(item_dir, !dry_run, |file| file.remove(id).ok_or_else(|| no_such(id)))
 }
 
 /// Remove every annotation in `ids` (one given twice counts once) in one read and one write:
 /// when one isn't in the file, an error and nothing written. In the order given.
-pub fn remove_many(item_dir: &Path, ids: &[&str], dry_run: bool) -> Result<Vec<Done>> {
+pub fn remove_many(item_dir: &Path, ids: &[&str], dry_run: bool) -> Result<Vec<Annotation>> {
     with_file(item_dir, !dry_run, |file| {
         let mut seen: Vec<&str> = Vec::new();
         for id in ids {
@@ -249,35 +233,30 @@ pub fn remove_many(item_dir: &Path, ids: &[&str], dry_run: bool) -> Result<Vec<D
                 seen.push(id);
             }
         }
-        Ok(seen.into_iter().filter_map(|id| file.remove(id)).map(|annotation| Done { line: annotation.line(), annotation }).collect())
+        Ok(seen.into_iter().filter_map(|id| file.remove(id)).collect())
     })
 }
 
-/// Add `a` (any kind, its place set by the caller) under a new id, which the result's
-/// annotation carries: the app's annotations, made on the page rather than from a quote.
-pub fn insert(item_dir: &Path, a: Annotation) -> Result<Done> {
-    insert_record(item_dir, a, false)
-}
-
-/// [`insert`], writing nothing with `dry_run` (the command line's `annotate add` on an item).
-pub fn insert_record(item_dir: &Path, mut a: Annotation, dry_run: bool) -> Result<Done> {
+/// Add `a` (any kind, its place set by the caller) under a new id, which the result carries; with
+/// `dry_run` nothing is written.
+pub fn insert(item_dir: &Path, mut a: Annotation, dry_run: bool) -> Result<Annotation> {
     check_numbers(&a)?;
     with_file(item_dir, !dry_run, |file| {
         a.set("id", Json::Str(new_id(file, id_seed())));
-        let line = a.line();
         file.insert(a.clone());
-        Ok(Done { annotation: a, line })
+        Ok(a)
     })
 }
 
 /// Change the annotation `id` with `f` under the item's lock, from the file as it is now, setting
 /// `modified` to `now`; with `dry_run` nothing is written. `f` works out the change from the
 /// record as it is (its place, colour, comment...) and touches only what it changes, so another
-/// process's change to the record since the caller last read it stays. When `f` fails nothing
+/// process's change to the record since the caller last read it stays. Gives the record as it now
+/// is. When `f` fails nothing
 /// is written and its error is the inner one; the outer error is the file's (no such
 /// annotation, the file unreadable or not written). What `annotate edit` and `annotate move` on
 /// an item do.
-pub fn change<E>(item_dir: &Path, id: &str, now: &str, dry_run: bool, f: impl FnOnce(&mut Annotation) -> std::result::Result<(), E>) -> Result<std::result::Result<Done, E>> {
+pub fn change<E>(item_dir: &Path, id: &str, now: &str, dry_run: bool, f: impl FnOnce(&mut Annotation) -> std::result::Result<(), E>) -> Result<std::result::Result<Annotation, E>> {
     let mut refused = None;
     let r = with_file(item_dir, !dry_run, |file| {
         let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
@@ -287,7 +266,7 @@ pub fn change<E>(item_dir: &Path, id: &str, now: &str, dry_run: bool, f: impl Fn
             return Err(Error::new("cancelled", "the change was refused"));
         }
         a.set("modified", Json::Str(now.to_string()));
-        Ok(Done { line: a.line(), annotation: a.clone() })
+        Ok(a.clone())
     });
     match refused {
         Some(e) => Ok(Err(e)),
@@ -296,19 +275,19 @@ pub fn change<E>(item_dir: &Path, id: &str, now: &str, dry_run: bool, f: impl Fn
 }
 
 /// Change the annotation `id` with `f`, setting `modified` to `now` (UTC).
-pub fn modify(item_dir: &Path, id: &str, now: &str, f: impl FnOnce(&mut Annotation)) -> Result<Done> {
-    let Ok(done) = change(item_dir, id, now, false, |a| {
+pub fn modify(item_dir: &Path, id: &str, now: &str, f: impl FnOnce(&mut Annotation)) -> Result<Annotation> {
+    let Ok(a) = change(item_dir, id, now, false, |a| {
         f(a);
         Ok::<(), std::convert::Infallible>(())
     })?;
-    Ok(done)
+    Ok(a)
 }
 
 /// Make the annotation `id` in the file what an edit made of it: `before` is the record the edit
 /// started from, `after` what it came to. Only the fields that differ between the two are
 /// written, onto the record as the file has it now, so a change another process made to another
 /// field since `before` was read stays. Sets `modified` to `now` (UTC).
-pub fn merge(item_dir: &Path, id: &str, before: &Annotation, after: &Annotation, now: &str) -> Result<Done> {
+pub fn merge(item_dir: &Path, id: &str, before: &Annotation, after: &Annotation, now: &str) -> Result<Annotation> {
     modify(item_dir, id, now, |a| carry(a, before, after))
 }
 

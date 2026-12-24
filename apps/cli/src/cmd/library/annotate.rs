@@ -202,15 +202,15 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         by: a.by.clone(),
         created: time::now_utc(),
     };
-    let done = annotate::add(&r.item.dir, &t, a.dry_run).map_err(fail)?;
+    let added = annotate::add(&r.item.dir, &t, a.dry_run).map_err(fail)?;
     d.written = !a.dry_run;
-    d.annotation = Some(annotation_value(&done.annotation));
-    d.line = Some(done.line.clone());
+    d.annotation = Some(annotation_value(&added));
+    d.line = Some(added.line());
     if g.json {
         return print_json(&d);
     }
     let rel = rel_file(&r);
-    line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, done.annotation.id().unwrap_or(""), rel.display(), t.page, t.kind, t.quote))
+    line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, added.id().unwrap_or(""), rel.display(), t.page, t.kind, t.quote))
 }
 
 // ---- annotations @KEY ----

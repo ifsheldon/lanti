@@ -25,7 +25,7 @@ use crate::library_ref::{self, ItemRef};
 use super::schema;
 use crate::out::{BIN, Fail, line, print_json};
 use reader_core::Document;
-use lanti_library::annotate::{self, Done};
+use lanti_library::annotate;
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Annotation, Json, time};
 use lanti_library_pdf::markup as records;
@@ -67,7 +67,7 @@ fn page_index(doc: &Document, page: usize) -> Result<usize, Fail> {
     page.checked_sub(1).filter(|p| *p < doc.page_count()).ok_or_else(|| Fail::usage(format!("page {page} is not in the document ({} pages)", doc.page_count())))
 }
 
-fn report(r: &ItemRef, action: &'static str, done: &Done, dry_run: bool, g: &Global) -> Result<(), Fail> {
+fn report(r: &ItemRef, action: &'static str, a: &Annotation, dry_run: bool, g: &Global) -> Result<(), Fail> {
     if g.json {
         return print_json(&LibAnnotateDoc {
             schema: schema("lib-annotate"),
@@ -77,13 +77,12 @@ fn report(r: &ItemRef, action: &'static str, done: &Done, dry_run: bool, g: &Glo
             annotation_file: r.item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(),
             dry_run,
             written: !dry_run,
-            annotation: Some(annotation_value(&done.annotation)),
-            line: Some(done.line.clone()),
-            deleted: if action == "delete" { done.annotation.id().map(str::to_string).into_iter().collect() } else { Vec::new() },
+            annotation: Some(annotation_value(a)),
+            line: Some(a.line()),
+            deleted: if action == "delete" { a.id().map(str::to_string).into_iter().collect() } else { Vec::new() },
             matches: Vec::new(),
         });
     }
-    let a = &done.annotation;
     let verb = match (action, dry_run) {
         ("add", false) => "added",
         ("add", true) => "would add",
@@ -152,7 +151,7 @@ fn add_to(r: &ItemRef, a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
         _ => None,
     };
     let rec = records::record(&r.file, page, &m, &space, quote, &time::now_utc());
-    let done = annotate::insert_record(&r.item.dir, rec, a.files.write.dry_run).map_err(fail)?;
+    let done = annotate::insert(&r.item.dir, rec, a.files.write.dry_run).map_err(fail)?;
     report(r, "add", &done, a.files.write.dry_run, g)
 }
 
@@ -344,9 +343,9 @@ fn delete_in(r: &ItemRef, a: &AnnotateDeleteArgs, g: &Global) -> Result<(), Fail
             annotation_file: r.item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(),
             dry_run: dry,
             written: !dry,
-            annotation: (done.len() == 1).then(|| annotation_value(&done[0].annotation)),
-            line: (done.len() == 1).then(|| done[0].line.clone()),
-            deleted: done.iter().filter_map(|d| d.annotation.id().map(str::to_string)).collect(),
+            annotation: (done.len() == 1).then(|| annotation_value(&done[0])),
+            line: (done.len() == 1).then(|| done[0].line()),
+            deleted: done.iter().filter_map(|d| d.id().map(str::to_string)).collect(),
             matches: Vec::new(),
         });
     }
