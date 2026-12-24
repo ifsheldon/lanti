@@ -74,6 +74,7 @@ mod actions;
 pub mod annotation_list;
 pub mod annotations;
 pub mod areas;
+mod ask;
 pub mod back;
 pub mod blank;
 pub mod clip;

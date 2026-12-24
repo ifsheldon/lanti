@@ -7,7 +7,7 @@
 //! pill), over the paper too when it was asked for there.
 
 use super::jobs::Job;
-use super::{Failed, annotations, notice, why};
+use super::{Failed, annotations, ask, notice, why};
 use crate::app::App;
 use lanti_library::{annotate, fsio, xfdf};
 use lanti_library_pdf::own::{self, Differs, Source};
@@ -15,8 +15,8 @@ use reader_core::Document;
 use reader_i18n::t;
 use reader_ops::edit::{EditDoc, SaveMode, SaveOptions};
 use reader_ops::inspect::Inspector;
-use rune::{El, Tx, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, Checkbox, Dialog, Kit};
+use rune::{El, Tx, col, el, text};
+use rune_kit::{Button, ButtonVariant, Checkbox, Kit};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
@@ -331,27 +331,19 @@ fn differ_answer(s: &mut App, take: Option<Source>) {
 
 pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if let Some((_, embed)) = &s.library.exchange.marked {
-        let close = |s: &mut App| s.library.exchange.marked = None;
+        let close: fn(&mut App) = |s| s.library.exchange.marked = None;
         let embed_box = Checkbox::new(*embed).label(t::library_export_embed()).on_toggle(|s: &mut App| {
             if let Some((_, embed)) = &mut s.library.exchange.marked {
                 *embed = !*embed;
             }
         });
         let about = text(t::library_export_embed_about(crate::i18n::display_name())).font(k.ty.small).color(k.c.text_muted).wrap().w_full().pl(24.0);
-        let buttons = row()
-            .w_full()
-            .padding(16.0)
-            .gap(8.0)
+        let buttons = ask::buttons()
             .child(el().grow(1.0))
-            .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(close).build(k).key("library-marked-cancel"))
-            .child(Button::new(t::export_button()).variant(ButtonVariant::Submit).shortcut("↩").on_press(save_marked).build(k).key("library-marked-save").default_button().autofocus());
-        Dialog::new("library-marked", t::library_export_marked_long())
-            .close_button(false)
+            .child(ask::cancel("library-marked-cancel", close, k))
+            .child(ask::submit("library-marked-save", t::export_button(), save_marked, k));
+        ask::dialog("library-marked", t::library_export_marked_long(), close)
             .description(t::library_export_marked_about())
-            .width(480.0)
-            .fit()
-            .open(true)
-            .on_close(close)
             .child(col().w_full().child(col().w_full().px(16.0).gap(4.0).child(embed_box.build(k).key("library-marked-embed")).child(about)).child(buttons))
             .build(k, layer);
     } else if let Some((_, from, count)) = s.library.exchange.differ.front() {
@@ -360,21 +352,13 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
             From::Itself => None,
         };
         let of = of.map(|n| text(n).font(k.ty.small).color(k.c.text_muted).truncate().w_full().px(16.0));
-        let buttons = row()
-            .w_full()
-            .padding(16.0)
-            .gap(8.0)
-            .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App| differ_answer(s, None)).build(k).key("library-differ-cancel"))
+        let buttons = ask::buttons()
+            .child(ask::cancel("library-differ-cancel", |s| differ_answer(s, None), k))
             .child(el().grow(1.0))
             .child(Button::new(t::library_take_exported()).variant(ButtonVariant::Neutral).on_press(|s: &mut App| differ_answer(s, Some(Source::Embedded))).build(k).key("library-differ-exported"))
-            .child(Button::new(t::library_take_pages()).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App| differ_answer(s, Some(Source::Pages))).build(k).key("library-differ-pages").default_button().autofocus());
-        Dialog::new("library-differ", t::library_annotations_differ())
-            .close_button(false)
+            .child(ask::submit("library-differ-pages", t::library_take_pages(), |s: &mut App| differ_answer(s, Some(Source::Pages)), k));
+        ask::dialog("library-differ", t::library_annotations_differ(), |s| differ_answer(s, None))
             .description(t::library_annotations_differ_about(*count as u64))
-            .width(480.0)
-            .fit()
-            .open(true)
-            .on_close(|s: &mut App| differ_answer(s, None))
             .child(col().w_full().children(of).child(buttons))
             .build(k, layer);
     }

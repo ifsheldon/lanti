@@ -17,7 +17,7 @@ use super::first_run::{shown_path, user_name};
 use super::jobs::Job;
 use super::watch::Watch;
 use super::why::why;
-use super::{KEEP_SHOWN, remember, trash};
+use super::{KEEP_SHOWN, ask, remember, trash};
 use crate::app::App;
 use crate::chrome::{self, TNUM};
 use crate::tokens;
@@ -27,7 +27,7 @@ use lanti_library_zotero::{self as zotero, Data, Location, Options, Problem, Rep
 use reader_i18n::t;
 use rune::time::Instant;
 use rune::{El, GrowthSpec, ScrollSpec, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Dialog, Kit, Progress, ScrollBar, Spinner};
+use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit, Progress, ScrollBar, Spinner};
 use rune_theme_opencode::icons as ic;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -455,10 +455,10 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let b = s.library.back.import.borrow();
     let Some(i) = b.as_ref().filter(|i| i.window == s.id) else { return };
     let slow = i.looking.as_ref().is_some_and(|l| l.slow);
-    let dialog = |title: &str| Dialog::new("library-zotero", title).close_button(false).width(480.0).fit().open(true).on_close(close);
+    let dialog = |title: &str| ask::dialog("library-zotero", title, close);
     let body = || col().key("library-zotero-body").w_full().px(16.0).gap(12.0).shrink().min_h(0.0);
-    let cancel = || Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(close).build(k).key("library-zotero-cancel");
-    let foot = || row().w_full().padding(16.0).gap(8.0).flex_wrap().justify_end();
+    let cancel = || ask::cancel("library-zotero-cancel", close, k);
+    let foot = || ask::buttons().flex_wrap().justify_end();
     let folder = |label: &str, variant| chrome::busy_button(label, slow, variant, k).on_press(choose);
     match &i.view {
         // Under a moment, nothing shows yet (interaction.md: never a flash of a placeholder).
@@ -482,7 +482,7 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let change = folder(t::library_zotero_other_folder(), ButtonVariant::Neutral).control_size(ControlSize::Small).build(k).key("library-zotero-folder");
             let place = row().w_full().gap(8.0).center_y().child(icon(&ic::FOLDER, 16.0).color(k.c.icon_muted)).child(text(shown_path(&f.at.data)).font(k.ty.ui).color(k.c.text_base).truncate_middle().grow(1.0).shrink().min_w(0.0)).child(change);
             let places = text(t::library_zotero_places()).font(k.ty.small).color(k.c.text_muted).wrap().w_full();
-            let buttons = foot().child(cancel()).child(Button::new(t::library_zotero_go()).variant(ButtonVariant::Submit).shortcut("↩").on_press(go).build(k).key("library-zotero-go").default_button().autofocus());
+            let buttons = foot().child(cancel()).child(ask::submit("library-zotero-go", t::library_zotero_go(), go, k));
             dialog(t::library_zotero_title())
                 .description(t::library_zotero_about(s.library.back.name_of(&i.root)))
                 .child(body().child(place).child(libraries(f, k)).child(places).children(f.error.clone().map(|e| chrome::inline_error("library-zotero-error", e, k).w_full())))
@@ -505,7 +505,7 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             // Beside a line with a mark, those without start where its words do.
             let marked = d.lines.iter().any(|l| !matches!(l.tone, Tone::Plain));
             let lines = (!d.lines.is_empty()).then(|| col().w_full().gap(6.0).children(d.lines.iter().map(|l| line(l, marked, k))));
-            let ok = Button::new(t::done()).variant(ButtonVariant::Submit).shortcut("↩").on_press(close).build(k).key("library-zotero-done").default_button().autofocus();
+            let ok = ask::submit("library-zotero-done", t::done(), close, k);
             let rows = (!d.rows.is_empty()).then(|| list(d.rows.len(), k));
             // Rows come only with a line that counts them.
             let mut done = dialog(&d.title);

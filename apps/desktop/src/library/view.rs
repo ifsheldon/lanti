@@ -8,7 +8,7 @@
 //! on another project's row, into that project; on the details column, opened only. While they're
 //! dragged, a layer says which (`drop_layer`).
 
-use super::{Load, Pick, SEARCH, TABLE, blank, column_drag, columns, drop_layer, ingest, prefs};
+use super::{Load, Pick, SEARCH, TABLE, ask, blank, column_drag, columns, drop_layer, ingest, prefs};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -772,31 +772,20 @@ fn unsure(u: &ingest::Unsure, k: &Kit, layer: &mut Vec<El>) {
         What::Picture(_) => (t::library_unsure_picture().to_string(), None, t::library_unsure_file_adds()),
     };
     let what = what.map(|w| col().w_full().px(16.0).child(col().w_full().px(10.0).py(8.0).radius(k.radius.md).fill(c.bg_deep).child(w)));
-    let buttons = row()
-        .w_full()
-        .padding(16.0)
-        .gap(8.0)
+    let buttons = ask::buttons()
         .child(el().grow(1.0))
-        .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, _: &mut Tx| ingest::answer_unsure(s, false)).build(k).key("library-unsure-cancel"))
-        .child(Button::new(t::library_add_anyway()).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App, _: &mut Tx| ingest::answer_unsure(s, true)).build(k).key("library-unsure-add").default_button().autofocus());
-    rune_kit::Dialog::new("library-unsure", t::library_unsure_title())
-        .close_button(false)
+        .child(ask::cancel("library-unsure-cancel", |s| ingest::answer_unsure(s, false), k))
+        .child(ask::submit("library-unsure-add", t::library_add_anyway(), |s: &mut App| ingest::answer_unsure(s, true), k));
+    ask::dialog("library-unsure", t::library_unsure_title(), |s| ingest::answer_unsure(s, false))
         .description(why)
-        .width(480.0)
-        .fit()
-        .open(true)
-        .on_close(|s: &mut App| ingest::answer_unsure(s, false))
         .child(col().w_full().children(what).child(text(adds).font(k.ty.ui).color(c.text_muted).wrap().w_full().px(16.0).pt(8.0)).child(buttons))
         .build(k, layer);
 }
 
 /// Quit while things are still being added, moved or deleted: it waits for them, or doesn't.
 fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
-    let buttons = row()
-        .w_full()
-        .padding(16.0)
-        .gap(8.0)
-        .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, _: &mut Tx| ingest::stay(s)).build(k).key("library-quit-cancel"))
+    let buttons = ask::buttons()
+        .child(ask::cancel("library-quit-cancel", ingest::stay, k))
         .child(el().grow(1.0))
         .child(Button::new(t::library_quit_now()).variant(ButtonVariant::Neutral).on_press(ingest::quit_now).build(k).key("library-quit-now"));
     let app = crate::i18n::display_name();
@@ -804,15 +793,7 @@ fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
         0 => (t::library_quit_changing_title().to_string(), t::library_quit_changing_about(app)),
         n => (t::library_quit_adding_title(n as u64), t::library_quit_adding_about(app)),
     };
-    rune_kit::Dialog::new("library-quit", title)
-        .close_button(false)
-        .description(about)
-        .width(480.0)
-        .fit()
-        .open(true)
-        .on_close(|s: &mut App| ingest::stay(s))
-        .child(buttons)
-        .build(k, layer);
+    ask::dialog("library-quit", title, ingest::stay).description(about).child(buttons).build(k, layer);
 }
 
 /// The questions ingest has, over the window, one at a time: only the person can choose, so a
@@ -838,21 +819,13 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         return;
     };
     use lanti_library::ingest::NewVersion;
-    let buttons = row()
-        .w_full()
-        .padding(16.0)
-        .gap(8.0)
-        .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, _: &mut Tx| ingest::answer(s, None)).build(k).key("library-version-cancel"))
+    let buttons = ask::buttons()
+        .child(ask::cancel("library-version-cancel", |s| ingest::answer(s, None), k))
         .child(el().grow(1.0))
         .child(Button::new(t::library_keep_both()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _: &mut Tx| ingest::answer(s, Some(NewVersion::Attach))).build(k).key("library-version-attach"))
-        .child(Button::new(t::library_replace_pdf()).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App, _: &mut Tx| ingest::answer(s, Some(NewVersion::Replace))).build(k).key("library-version-replace").default_button().autofocus());
-    rune_kit::Dialog::new("library-version", t::library_other_version_title(&q.key))
-        .close_button(false)
+        .child(ask::submit("library-version-replace", t::library_replace_pdf(), |s: &mut App| ingest::answer(s, Some(NewVersion::Replace)), k));
+    ask::dialog("library-version", t::library_other_version_title(&q.key), |s| ingest::answer(s, None))
         .description(t::library_other_version_about(u64::from(q.have), u64::from(q.new)))
-        .width(480.0)
-        .fit()
-        .open(true)
-        .on_close(|s: &mut App| ingest::answer(s, None))
         .child(buttons)
         .build(k, layer);
 }

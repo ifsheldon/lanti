@@ -4,7 +4,7 @@
 //! says what a copy and a link are before one is made. `moves` does what is asked.
 
 use super::moves::{self, Carry, Out, TakeOut, Todo};
-use super::{Pick, State};
+use super::{Pick, State, ask};
 use crate::app::App;
 use crate::own_menu::{Item as MenuItem, Row, Rows};
 use lanti_library::Item;
@@ -252,22 +252,13 @@ pub(super) fn explain(s: &App, k: &Kit, layer: &mut Vec<El>) -> bool {
         })
         .build(k)
         .key("library-explain-never");
-    let buttons = row()
-        .w_full()
-        .padding(16.0)
-        .gap(8.0)
-        .center_y()
+    let buttons = ask::buttons()
         .child(never)
         .child(el().grow(1.0))
-        .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, _: &mut Tx| answer(s, false)).build(k).key("library-explain-cancel"))
-        .child(Button::new(go).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App, _: &mut Tx| answer(s, true)).build(k).key("library-explain-go").default_button().autofocus());
-    rune_kit::Dialog::new("library-explain", title)
-        .close_button(false)
+        .child(ask::cancel("library-explain-cancel", |s| answer(s, false), k))
+        .child(ask::submit("library-explain-go", go, |s: &mut App| answer(s, true), k));
+    ask::dialog("library-explain", title, |s| answer(s, false))
         .description(about)
-        .width(480.0)
-        .fit()
-        .open(true)
-        .on_close(|s: &mut App| answer(s, false))
         .child(col().w_full().children(outside.map(|o| col().w_full().px(16.0).child(o))).child(buttons))
         .build(k, layer);
     true

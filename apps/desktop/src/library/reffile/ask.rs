@@ -3,6 +3,7 @@
 //! duplicates, side by side; and unsaved changes, when the tab, the window or the app closes or
 //! another app wrote the file.
 
+use super::super::ask;
 use super::detail::{KEY, code, field_label};
 use super::{Doc, change, delete, doc, doc_mut, failed, find, go_on, load, load_over, save, show, write_made};
 use crate::app::App;
@@ -12,7 +13,7 @@ use lanti_library::convert::Target;
 use lanti_library::reffile::{Converted, RefFile, by_kind};
 use reader_i18n::t;
 use rune::{El, GrowthSpec, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
-use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Dialog, Kit, ScrollBar};
+use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -89,6 +90,8 @@ pub struct Twins {
     left: usize,
 }
 
+/// The button that does what was asked for.
+const GO: &str = "file-ask-go";
 const ROW: f32 = 32.0;
 /// How many rows of a list show before it scrolls.
 const LIST_H: f32 = 10.0 * ROW;
@@ -190,19 +193,11 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) -> bool {
 }
 
 fn dialog(key: &'static str, title: String, about: String, width: f32, body: El, k: &Kit, layer: &mut Vec<El>) {
-    Dialog::new(key, title).close_button(false).description(about).width(width).fit().open(true).on_close(close).child(body).build(k, layer);
-}
-
-fn buttons() -> El {
-    row().w_full().padding(16.0).gap(8.0).center_y()
+    ask::dialog(key, title, close).description(about).width(width).child(body).build(k, layer);
 }
 
 fn cancel(k: &Kit) -> El {
-    Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(close).build(k).key("file-ask-cancel")
-}
-
-fn submit(words: String, f: fn(&mut App, &mut Tx), k: &Kit) -> El {
-    Button::new(words).variant(ButtonVariant::Submit).shortcut("↩").on_press(f).build(k).key("file-ask-go").default_button()
+    ask::cancel("file-ask-cancel", close, k)
 }
 
 fn closing(name: &str, k: &Kit, layer: &mut Vec<El>) {
@@ -216,11 +211,11 @@ fn closing(name: &str, k: &Kit, layer: &mut Vec<El>) {
             go_on(s, id, Some(how), tx);
         }
     };
-    let body = buttons()
+    let body = ask::buttons()
         .child(Button::new(t::dont_save()).variant(ButtonVariant::Danger).on_press(answer(false)).build(k).key("file-ask-drop"))
         .child(el().grow(1.0))
         .child(cancel(k))
-        .child(Button::new(t::save()).variant(ButtonVariant::Submit).shortcut("↩").on_press(answer(true)).build(k).key("file-ask-go").default_button().autofocus());
+        .child(ask::submit(GO, t::save(), answer(true), k));
     dialog("file-closing", t::save_changes(name), t::save_changes_about().to_string(), 480.0, body, k, layer);
 }
 
@@ -235,11 +230,11 @@ fn changed(name: &str, k: &Kit, layer: &mut Vec<El>) {
         let Some(Ask::Changed(id, how)) = s.library.files.ask.take() else { return };
         load_over(s, id, how);
     };
-    let body = buttons()
+    let body = ask::buttons()
         .child(Button::new(t::discard_changes()).variant(ButtonVariant::Danger).on_press(drop).build(k).key("file-ask-drop"))
         .child(el().grow(1.0))
         .child(Button::new(t::save_anyway()).variant(ButtonVariant::Neutral).on_press(answer(false)).build(k).key("file-ask-over"))
-        .child(Button::new(t::save_copy()).variant(ButtonVariant::Submit).shortcut("↩").on_press(answer(true)).build(k).key("file-ask-go").default_button().autofocus());
+        .child(ask::submit(GO, t::save_copy(), answer(true), k));
     dialog("file-changed", t::file_changed(name), t::file_changed_about().to_string(), 560.0, body, k, layer);
 }
 
@@ -308,7 +303,7 @@ fn lossy(w: &Writing, open: &[String], k: &Kit, layer: &mut Vec<El>) {
             write_made(s, w, tx);
         }
     };
-    let body = col().w_full().child(list).child(buttons().child(el().grow(1.0)).child(cancel(k)).child(submit(t::save_anyway().to_string(), go, k).autofocus()));
+    let body = col().w_full().child(list).child(ask::buttons().child(el().grow(1.0)).child(cancel(k)).child(ask::submit(GO, t::save_anyway(), go, k)));
     dialog("file-lossy", t::library_file_lost_title(w.target.name()), t::library_file_lost_about().to_string(), 560.0, body, k, layer);
 }
 
@@ -414,9 +409,9 @@ fn rekey(r: &Rekey, k: &Kit, layer: &mut Vec<El>) {
             }
         }
     };
-    let go = Button::new(t::library_file_rekey_go()).variant(ButtonVariant::Submit).shortcut("↩").disabled(on == 0).on_press(go).build(k).key("file-ask-go").default_button();
+    let go = Button::new(t::library_file_rekey_go()).variant(ButtonVariant::Submit).shortcut("↩").disabled(on == 0).on_press(go).build(k).key(GO).default_button();
     let foot = col().w_full().px(16.0).pt(12.0).gap(8.0).child(note).children(wrong);
-    let body = col().w_full().child(list).child(foot).child(buttons().child(el().grow(1.0)).child(cancel(k)).child(go));
+    let body = col().w_full().child(list).child(foot).child(ask::buttons().child(el().grow(1.0)).child(cancel(k)).child(go));
     dialog("file-rekey", t::library_file_rekey_title().to_string(), t::library_file_rekey_about().to_string(), 600.0, body, k, layer);
 }
 
@@ -431,7 +426,7 @@ fn named(by: &[String], k: &Kit, layer: &mut Vec<El>) {
             delete(s, &gone);
         }
     };
-    let body = buttons().child(el().grow(1.0)).child(cancel(k)).child(Button::new(t::library_file_delete_anyway()).variant(ButtonVariant::Danger).on_press(go).build(k).key("file-ask-go"));
+    let body = ask::buttons().child(el().grow(1.0)).child(cancel(k)).child(Button::new(t::library_file_delete_anyway()).variant(ButtonVariant::Danger).on_press(go).build(k).key(GO));
     dialog("file-named", t::library_file_named_title().to_string(), t::library_file_named_about(names), 480.0, body, k, layer);
 }
 
@@ -468,7 +463,7 @@ fn twins(s: &App, tw: &Twins, k: &Kit, layer: &mut Vec<El>) {
         next_twins(s, passed);
     };
     let count = (tw.left > 1).then(|| text(t::library_file_twins_left(tw.left as u64 - 1)).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted));
-    let foot = buttons().children(count).child(el().grow(1.0)).child(cancel(k)).child(Button::new(t::library_file_keep_all()).variant(ButtonVariant::Neutral).on_press(skip).build(k).key("file-keep-all"));
+    let foot = ask::buttons().children(count).child(el().grow(1.0)).child(cancel(k)).child(Button::new(t::library_file_keep_all()).variant(ButtonVariant::Neutral).on_press(skip).build(k).key("file-keep-all"));
     #[expect(clippy::cast_precision_loss, reason = "a width that is cut at three entries")]
     let width = (NAME_W + 32.0 + (COL_W + 12.0) * entries.len() as f32).clamp(480.0, 840.0);
     let about = if tw.sure { t::library_file_twins_about() } else { t::library_file_twins_maybe() };
