@@ -3,10 +3,19 @@
 
 use crate::brand;
 
-/// The days set there, asked on the log's thread and only by a run that has something to log. A file
-/// that isn't there or doesn't read says nothing: the default holds, as in the app.
+/// The most days that can be set.
+const MOST: u32 = 3650;
+
+/// The days set there, asked on the log's thread and only by a run that has something to log. Without
+/// the file or the setting the default holds. A file that doesn't read keeps the most, as in the app:
+/// lines taken out by mistake don't come back.
 pub fn keep_days() -> Option<u32> {
     let file = lanti_library::dirs::app_config_dir(brand::BUNDLE_ID)?.join("settings.toml");
-    let doc = std::fs::read_to_string(file).ok()?.parse::<toml_edit::DocumentMut>().ok()?;
-    doc.get("logs")?.get("keep-days")?.as_integer().map(|n| n.clamp(1, 3650) as u32)
+    let text = match std::fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(_) => return Some(MOST),
+    };
+    let Ok(doc) = text.parse::<toml_edit::DocumentMut>() else { return Some(MOST) };
+    doc.get("logs")?.get("keep-days")?.as_integer().map(|n| n.clamp(1, MOST.into()) as u32)
 }

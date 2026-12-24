@@ -416,6 +416,11 @@ pub fn ensure() -> Option<PathBuf> {
     Some(path)
 }
 
+/// Whether the file is there but doesn't read, so that what it says isn't known.
+pub fn broken() -> bool {
+    with(|c| c.broken.is_some())
+}
+
 /// What in the file is ignored, in words: the whole file when it doesn't read, else each entry
 /// that isn't a setting or holds the wrong kind of value. Shortcuts are the keymap's to check.
 pub fn problems() -> Vec<String> {
