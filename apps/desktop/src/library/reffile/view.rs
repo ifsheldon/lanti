@@ -216,16 +216,16 @@ fn unread(d: &Doc, k: &Kit) -> Option<El> {
         row().w_full().gap(8.0).items_start().child(text(at).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_base)).child(text(u.message.clone()).font(k.ty.small).color(c.text_muted).wrap_anywhere().grow(1.0).shrink().min_w(0.0))
     });
     let lines = col().key("file-unread-lines").w_full().max_h(UNREAD_H).scroll(ScrollSpec::default()).child(col().w_full().gap(2.0).children(lines)).scroll_bar(k);
-    let words = col().gap(2.0).grow(1.0).shrink().min_w(0.0).child(text(t::library_file_unread(bad.len() as u64)).font(k.ty.small_medium).color(c.text_base).wrap()).child(lines);
-    Some(row().key("file-unread").role("status").w_full().gap(8.0).px(12.0).py(6.0).items_start().border_sides([0.0, 0.0, 1.0, 0.0], c.border_weak).child(icon(&ic::WARNING, 16.0).color(c.warning.icon)).child(words))
+    let words = col().gap(2.0).child(text(t::library_file_unread(bad.len() as u64)).font(k.ty.small_medium).color(c.text_base).wrap()).child(lines);
+    Some(library::strip("file-unread", icon(&ic::WARNING, 16.0).color(c.warning.icon), words, k).items_start())
 }
 
 /// A file of a format that isn't changed where it is, changed: where the changes go.
 fn becomes(d: &Doc, k: &Kit) -> Option<El> {
     let c = &k.c;
     let was = &d.origin.as_ref()?.shown.file;
-    let words = text(t::library_file_becomes(was.format.name)).font(k.ty.small).color(c.text_muted).wrap().grow(1.0).shrink().min_w(0.0);
-    Some(row().key("file-becomes").role("status").w_full().gap(8.0).px(12.0).py(6.0).center_y().border_sides([0.0, 0.0, 1.0, 0.0], c.border_weak).child(icon(&ic::INFO, 16.0).color(c.icon_muted)).child(words))
+    let words = text(t::library_file_becomes(was.format.name)).font(k.ty.small).color(c.text_muted).wrap();
+    Some(library::strip("file-becomes", icon(&ic::INFO, 16.0).color(c.icon_muted), words, k))
 }
 
 /// The arrows from the search field: the row before or after.

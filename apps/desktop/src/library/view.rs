@@ -457,6 +457,22 @@ fn item_at(s: &App, i: usize) -> Option<usize> {
     s.library.visible.get(i.checked_sub(pending_rows(s).len())?).copied()
 }
 
+/// A line over a table that says something of what it shows: a mark, and the words in the room
+/// that is left.
+pub(super) fn strip(key: &'static str, mark: El, words: El, k: &Kit) -> El {
+    row()
+        .key(key)
+        .role("status")
+        .w_full()
+        .gap(8.0)
+        .px(12.0)
+        .py(6.0)
+        .center_y()
+        .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_weak)
+        .child(mark)
+        .child(words.grow(1.0).shrink().min_w(0.0))
+}
+
 fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     let tk = tokens::tokens(dark);
     let style = TableStyle {

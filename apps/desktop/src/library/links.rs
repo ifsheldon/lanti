@@ -162,28 +162,13 @@ pub(super) fn strip(s: &App, k: &Kit) -> Option<El> {
     let c = &k.c;
     let words = col()
         .gap(2.0)
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
         .child(text(t::library_broken_links(super::notice::some_of(&keys))).font(k.ty.small_medium).color(c.text_base).wrap_anywhere())
         .child(text(t::library_broken_links_about()).font(k.ty.small).color(c.text_muted).wrap());
     let remove = Button::new(t::library_remove_links()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _tx: &mut Tx| remove_broken(s)).build(k).key("library-remove-links");
     let folders = links.iter().map(|l| l.rel_dir()).collect::<Vec<_>>().join("\n");
-    Some(
-        row()
-            .key("library-broken-links")
-            .role("status")
-            .w_full()
-            .gap(8.0)
-            .px(12.0)
-            .py(6.0)
-            .center_y()
-            .border_sides([0.0, 0.0, 1.0, 0.0], c.border_weak)
-            // Every one of them, by its folder.
-            .child(icon(&ic::WARNING, 16.0).color(c.warning.icon).help(folders))
-            .child(words)
-            .child(remove),
-    )
+    // Every one of them, by its folder.
+    let mark = icon(&ic::WARNING, 16.0).color(c.warning.icon).help(folders);
+    Some(super::view::strip("library-broken-links", mark, words, k).child(remove))
 }
 
 fn remove_broken(s: &mut App) {

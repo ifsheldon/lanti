@@ -45,22 +45,9 @@ fn retry(k: &Kit) -> El {
 pub fn strip(s: &App, k: &Kit) -> Option<El> {
     let u = unread(s).filter(|_| s.library.data.as_ref().is_some_and(|d| !d.rows.is_empty()))?;
     let c = &k.c;
-    let words = col().gap(2.0).grow(1.0).shrink().min_w(0.0).child(text(u.title).font(k.ty.small_medium).color(c.text_base).wrap_anywhere()).child(text(u.about).font(k.ty.small).color(c.text_muted).wrap());
-    Some(
-        row()
-            .key("library-unread")
-            .role("status")
-            .w_full()
-            .gap(8.0)
-            .px(12.0)
-            .py(6.0)
-            .center_y()
-            .border_sides([0.0, 0.0, 1.0, 0.0], c.border_weak)
-            .child(icon(&ic::WARNING, 16.0).color(c.warning.icon))
-            .child(words)
-            .children(u.settings.then(|| privacy::button(Pane::Files, "library-unread-settings", k)))
-            .child(retry(k)),
-    )
+    let words = col().gap(2.0).child(text(u.title).font(k.ty.small_medium).color(c.text_base).wrap_anywhere()).child(text(u.about).font(k.ty.small).color(c.text_muted).wrap());
+    let settings = u.settings.then(|| privacy::button(Pane::Files, "library-unread-settings", k));
+    Some(super::view::strip("library-unread", icon(&ic::WARNING, 16.0).color(c.warning.icon), words, k).children(settings).child(retry(k)))
 }
 
 /// In the table's place, where "No items yet" would be.
