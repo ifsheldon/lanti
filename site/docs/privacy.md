@@ -6,7 +6,7 @@ Your papers, annotations and notes stay on your own computer. There’s no accou
 
 | When | What is sent | To |
 |---|---|---|
-| You drag in a PDF that Lanti can’t identify by itself | Its file name, its built-in details, and the text and layout of its first 5 pages | Zotero’s recognition service |
+| You add a PDF that Lanti can’t identify by itself: dragged in, from its address, or saved in the browser | Its file name, its built-in details, and the text and layout of its first 5 pages | Zotero’s recognition service |
 | You add a paper by DOI, arXiv ID or ISBN, or a PDF was identified | That identifier | doi.org, arXiv or library catalogues |
 | You add a paper from arXiv or from an address | A request for the PDF | The site that has it |
 | Once a day, to look for a new version | The version you have | GitHub |
@@ -18,7 +18,7 @@ PDFs from arXiv have their number printed on the first page. That number is enou
 
 There are four switches under “Settings › General”, in “Network”:
 
-- **Recognise dropped PDFs automatically.** When it’s off, papers that can’t be identified on your computer are marked “To be completed”, for you to fill in.
+- **Recognise dropped PDFs automatically.** This goes for PDFs from an address or the browser too. When it’s off, papers that can’t be identified on your computer are marked “To be completed”, for you to fill in.
 - **Look up bibliographic data.** When it’s off, a paper added by its identifier has just that.
 - **Download papers’ PDFs.** When it’s off, you drag in the PDFs yourself. If you paste a PDF’s address, it’s still downloaded.
 - **Check for updates automatically.** When it’s off, only when you choose “Check for updates”.
