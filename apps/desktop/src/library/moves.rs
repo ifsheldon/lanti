@@ -506,7 +506,8 @@ impl Back {
             self.tell(to, News::Notice(words.join(" "), None));
         }
         self.unlinked(to, &report.bad_links);
-        let failed: Vec<(String, Error)> = report.items.iter().filter_map(|r| if let Status::Failed(e) = &r.status { Some((r.key.clone(), e.clone())) } else { None }).collect();
+        let files = report.bad_files.iter().map(|(f, e)| (f.file_name().unwrap_or_default().display().to_string(), e.clone()));
+        let failed: Vec<(String, Error)> = report.items.iter().filter_map(|r| if let Status::Failed(e) = &r.status { Some((r.key.clone(), e.clone())) } else { None }).chain(files).collect();
         if !failed.is_empty() {
             self.fail(to, couldnt(failed.len() as u64), whys(&failed));
         }

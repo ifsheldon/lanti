@@ -185,11 +185,11 @@ pub(super) fn summary(i: &Item) -> ItemSummary {
     }
 }
 
-/// A link that couldn't be copied, moved or made right.
+/// A link, or a file beside a collection's items, that couldn't be copied, moved or made right.
 #[derive(Serialize, JsonSchema)]
 pub struct BadLinkDoc {
-    path: String,
-    message: String,
+    pub(super) path: String,
+    pub(super) message: String,
 }
 
 pub(super) fn bad_links(root: &Path, bad: &[Unlinked]) -> Vec<BadLinkDoc> {

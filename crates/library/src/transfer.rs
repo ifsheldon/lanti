@@ -132,6 +132,8 @@ pub struct Report {
     pub now_outside: Vec<PathBuf>,
     /// Links that couldn't be copied, moved or made right after a move.
     pub bad_links: Vec<Unlinked>,
+    /// Files of the collections themselves (beside the items) that couldn't be copied or moved.
+    pub bad_files: Vec<(PathBuf, Error)>,
 }
 
 impl Report {
@@ -894,15 +896,19 @@ impl<'a> Run<'a> {
             } else if !self.dry {
                 // A loose file (a README beside the items): the collection's own, so it goes too.
                 // One whose name is taken at the target stays, and so does its folder.
-                let held = if self.mode == Mode::Move { self.hold() } else { Ok(()) };
-                let moved = match self.mode {
-                    _ if held.is_err() => Ok(()),
-                    Mode::Copy | Mode::Link => crate::clone::copy_file(&from, &to).map(drop),
-                    Mode::Move => std::fs::rename(&from, &to).or_else(|e| if e.kind() == ErrorKind::CrossesDevices { crate::clone::copy_file(&from, &to).and_then(|_| std::fs::remove_file(&from)) } else { Err(e) }),
-                };
-                // What wasn't copied or moved is left where it was; the folder then stays and
-                // the report says so.
-                moved.unwrap_or_default();
+                // The items before it may have taken a while, the projects let go.
+                let ready = self.room(dst).and_then(|()| if self.mode == Mode::Move { self.hold() } else { Ok(()) });
+                let went = ready.and_then(|()| {
+                    let went = match self.mode {
+                        Mode::Copy | Mode::Link => crate::clone::copy_file(&from, &to).map(drop),
+                        Mode::Move => std::fs::rename(&from, &to).or_else(|e| if e.kind() == ErrorKind::CrossesDevices { crate::clone::copy_file(&from, &to).and_then(|_| std::fs::remove_file(&from)) } else { Err(e) }),
+                    };
+                    went.map_err(|e| Error::io(&from, e))
+                });
+                // It is left where it was, and after a move so is its folder.
+                if let Err(e) = went {
+                    self.report.bad_files.push((from, e));
+                }
             }
         }
         if self.mode == Mode::Move {

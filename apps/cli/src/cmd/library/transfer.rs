@@ -163,6 +163,9 @@ pub struct LibTransferDoc {
     /// Links that couldn't be copied, moved or made right after a move.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     bad_links: Vec<BadLinkDoc>,
+    /// Files of the collections themselves (beside the items) that couldn't be copied or moved.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    bad_files: Vec<BadLinkDoc>,
 }
 
 /// An argument as an item or a collection: with a `/` it is a collection; else the item of that
@@ -302,7 +305,11 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
         left: report.left.iter().map(|c| rel(&src_p.root, c)).collect(),
         now_outside: report.now_outside.iter().map(|c| rel(&src_p.root, c)).collect(),
         bad_links: bad_links(&src_p.root, &report.bad_links),
+        bad_files: bad_links(&src_p.root, &report.bad_files),
     };
+    if let Some((_, e)) = report.bad_files.first() {
+        first_exit.get_or_insert_with(|| fail(e.clone()).exit);
+    }
     if g.json {
         print_json(&doc)?;
     } else {
@@ -367,6 +374,9 @@ fn print_doc(doc: &LibTransferDoc) -> Result<(), Fail> {
                 }
             }
         }
+    }
+    for f in &doc.bad_files {
+        err_line(&format!("error: the file {} didn't go along: {}", f.path, f.message));
     }
     for c in &doc.left {
         note(format!("{c} stays: something in it wasn't moved"));
