@@ -515,3 +515,98 @@ pub fn count(s: &App) -> Option<usize> {
     let m = annotations::mode(s, i)?;
     Some(m.shown.list.len() + annotations::own(s, i).map_or(0, |o| o.len()))
 }
+
+#[cfg(all(test, feature = "fs"))]
+#[expect(clippy::unwrap_used, clippy::let_underscore_must_use, reason = "a test stops where something fails, and may leave its folder")]
+mod tests {
+    use super::super::annotations::{drawn_as, mode};
+    use super::*;
+    use crate::edit::apply;
+    use lanti_library::AnnotationFile;
+    use lanti_library::item::ANNOTATION_FILE;
+    use reader_ops::edit::Op;
+    use reader_ops::edit::annots::{Markup, Shape};
+    use std::path::{Path, PathBuf};
+
+    /// A project of its own with papers `a` and `b`: its folder, and their PDFs.
+    fn project(name: &str) -> (PathBuf, [PathBuf; 2]) {
+        let root = std::env::temp_dir().join(format!("lanti-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let papers = ["a", "b"].map(|key| {
+            let dir = root.join("refs").join(key);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("ref.bib"), format!("@misc{{{key},\n  title = {{{key}}}\n}}\n")).unwrap();
+            std::fs::write(dir.join(format!("{key}.pdf")), reader_ops::edit::blank_pdf(200.0, 300.0)).unwrap();
+            dir.join(format!("{key}.pdf"))
+        });
+        std::fs::write(root.join(crate::brand::PROJECT_FILE), "").unwrap();
+        (root, papers)
+    }
+
+    fn note(s: &mut App, y: f64, words: &str) {
+        let markup = Markup { shape: Shape::Note([50.0, y]), color: [1.0, 0.9, 0.2], opacity: 1.0, contents: Some(words.into()), ..Default::default() };
+        assert!(apply(s, Op::AddMarkup { page: 0, markup, id: words.into(), date: "2026-12-22T00:00:00Z".into() }).is_some(), "{:?}", s.edit.error);
+    }
+
+    /// The ids and comments tab `i` has, in the file's order.
+    fn listed(s: &App, i: usize) -> Vec<(String, String)> {
+        mode(s, i).unwrap().shown.list.iter().map(|a| (a.id().unwrap().to_string(), field(a, "comment").unwrap_or_default().to_string())).collect()
+    }
+
+    fn comments(paper: &Path) -> Vec<String> {
+        let file = AnnotationFile::parse(&std::fs::read_to_string(paper.with_file_name(ANNOTATION_FILE)).unwrap()).unwrap();
+        file.annotations.iter().map(|a| field(a, "comment").unwrap_or_default().to_string()).collect()
+    }
+
+    /// A comment being typed when another tab is shown, or its own is closed, goes into its own
+    /// annotation, and into no other paper's.
+    #[test]
+    fn a_comment_typed_goes_into_its_own_annotation() {
+        let (root, [a, b]) = project("comment-typed");
+        let mut s = crate::app::init_headless();
+        s.tabs.clear();
+        for p in [&a, &b] {
+            s.open_path(p.clone());
+            note(&mut s, 50.0, "as it was");
+        }
+        let typed = |s: &mut App, words: &str| {
+            s.activate(0);
+            let (id, was) = listed(s, 0).remove(0);
+            start_edit(s, id, was);
+            *field_text(s) = TextEdit::new(words.to_string());
+        };
+        typed(&mut s, "one");
+        s.activate(1);
+        poll(&mut s);
+        assert_eq!((comments(&a), comments(&b)), (vec!["one".to_string()], vec!["as it was".to_string()]));
+        typed(&mut s, "two");
+        s.close_tab(0);
+        assert_eq!((comments(&a), comments(&b)), (vec!["two".to_string()], vec!["as it was".to_string()]));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Marks picked are the ones deleted: made in another window, and with another program's
+    /// change to the file taken in between them.
+    #[test]
+    fn the_marks_picked_are_the_ones_deleted() {
+        let (root, [path, _]) = project("marks-picked");
+        let mut a = crate::app::init_headless();
+        a.tabs.clear();
+        a.open_path(path.clone());
+        crate::documents::poll(&mut a);
+        let mut b = crate::app::beside(&a);
+        b.open_path(path.clone());
+        crate::documents::poll(&mut b);
+        for (y, words) in [(50.0, "1"), (90.0, "2"), (130.0, "3"), (170.0, "4")] {
+            note(&mut a, y, words);
+        }
+        crate::documents::poll(&mut b);
+        let items = listed(&b, 0)[..2].iter().map(|(id, _)| drawn_as(&b, 0, id).unwrap()).collect();
+        // Taken in with the first deletion, which draws the rest again as other objects.
+        let file = path.with_file_name(ANNOTATION_FILE);
+        std::fs::write(&file, std::fs::read_to_string(&file).unwrap().replace("\"comment\": \"4\"", "\"comment\": \"four\"")).unwrap();
+        apply(&mut b, Op::DeleteAnnots { items });
+        assert_eq!(comments(&path), ["3", "four"], "{:?}", b.edit.error);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
