@@ -18,7 +18,7 @@ use crate::annotation::{Annotation, Json};
 use crate::look::{self, ENDS, TEXT_SIZE, WIDTH, has_line, lists, nums, on_text, usual_opacity};
 use crate::{Error, Result, color};
 use roxmltree::{Document, Node, ParsingOptions};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -30,6 +30,11 @@ const OURS: &str = "https://lanti.reify.ing/xfdf/1";
 /// programs' embedded appearances some tens.
 const MOST_BYTES: usize = 64 << 20;
 const MOST_NODES: u32 = 2_000_000;
+/// A mark of ours has a dozen attributes and three namespaces, one of another program's not many
+/// more. The parser compares each of a tag's attributes with all before it (400,000 on one, a file
+/// of 4 MB, took minutes), and copies the namespaces in force for each element that declares one.
+const MOST_ATTRIBUTES: usize = 1_000;
+const MOST_NAMESPACES: usize = 100;
 
 /// The keys XFDF has a place for in every kind that has them: never in `record`.
 const CARRIED: [&str; 19] = ["id", "name", "file", "page", "kind", "color", "opacity", "width", "dash", "rect", "quads", "ink", "line", "points", "comment", "by", "created", "modified", "unlocated"];
@@ -355,11 +360,54 @@ pub fn read_bytes(bytes: &[u8]) -> Result<Read> {
         return Err(bad(format!("it is over {} MB, the most read", MOST_BYTES >> 20)));
     }
     let text = lanti_ref_formats::decode(bytes).ok_or_else(|| bad("it isn't UTF-8 text".into()))?;
+    within_reason(&text)?;
     read(&text)
 }
 
 fn bad(why: String) -> Error {
     Error::new("invalid_xfdf", why)
+}
+
+/// Refuse what the parser would take minutes over ([`MOST_ATTRIBUTES`], [`MOST_NAMESPACES`]), by
+/// one look at the tags. Whether they are XML otherwise is the parser's to say.
+fn within_reason(text: &str) -> Result<()> {
+    let mut prefixes: HashSet<&str> = HashSet::new();
+    let mut rest = text;
+    while let Some((_, tag)) = rest.split_once('<') {
+        let past = |end: &str| tag.split_once(end).map_or("", |t| t.1);
+        rest = match tag {
+            t if t.starts_with("!--") => past("-->"),
+            t if t.starts_with("![CDATA[") => past("]]>"),
+            t if t.starts_with('?') => past("?>"),
+            t if t.starts_with(['!', '/']) => past(">"),
+            _ => {
+                let mut left = tag;
+                let mut attributes = 0;
+                loop {
+                    let Some(at) = left.find(['=', '>', '"', '\'']) else { break "" };
+                    let (before, from) = left.split_at(at);
+                    let mut next = from.chars();
+                    match next.next() {
+                        Some('=') => {
+                            attributes += 1;
+                            let name = before.trim_end();
+                            let name = name.rsplit(|c: char| c.is_whitespace()).next().unwrap_or(name);
+                            if let Some(prefix) = name.strip_prefix("xmlns") {
+                                prefixes.insert(prefix);
+                            }
+                            left = next.as_str();
+                        }
+                        Some(q @ ('"' | '\'')) => left = next.as_str().split_once(q).map_or("", |t| t.1),
+                        _ => break next.as_str(),
+                    }
+                    if attributes > MOST_ATTRIBUTES || prefixes.len() > MOST_NAMESPACES {
+                        return Err(bad("an element in it has more attributes, or it more namespaces, than any program writes".into()));
+                    }
+                }
+            }
+        };
+    }
+    Ok(())
 }
 
 fn read(text: &str) -> Result<Read> {

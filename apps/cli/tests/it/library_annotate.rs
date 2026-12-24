@@ -596,7 +596,8 @@ fn annotations_go_out_as_xfdf_and_come_back() {
 }
 
 /// An XFDF file comes from outside: one that declares entities is refused whole (one can read
-/// another file of this computer's, or grow without end), and another program's is read by what it
+/// another file of this computer's, or grow without end), as is one with thousands of attributes on
+/// an element (4 MB of them took the parser minutes), and another program's is read by what it
 /// says, its replies joined to what they answer.
 #[test]
 fn an_xfdf_file_with_entities_is_refused_and_another_programs_is_read() {
@@ -607,6 +608,9 @@ fn an_xfdf_file_with_entities_is_refused_and_another_programs_is_read() {
     doc("<!DOCTYPE xfdf [<!ENTITY x SYSTEM \"file:///etc/hosts\">]>", "<text page=\"0\" rect=\"1,1,2,2\"><contents>&x;</contents></text>");
     let (e, code) = err_in(&p, &root, &import);
     assert_eq!((e["code"].as_str().unwrap(), code), ("invalid_xfdf", 4));
+    let many: String = (0..2_000).map(|i| format!(" a{i}=''")).collect();
+    doc("", &format!("<text page=\"0\" rect=\"1,1,2,2\"{many}/>"));
+    assert_eq!(err_in(&p, &root, &import).0["code"], "invalid_xfdf");
     assert!(!dir.join("annotation.jsonc").exists());
 
     doc("", "<highlight page=\"0\" name=\"A-1\" color=\"#FFFF00\" rect=\"72,676,250,692\" coords=\"98,692,190,692,98,676,190,676\" date=\"D:20260102030405+08'00'\"><contents>first</contents></highlight>\
