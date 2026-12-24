@@ -194,14 +194,6 @@ pub fn at_once<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
     crate::scan::spread(items, AT_ONCE.min(items.len()), 1, f)
 }
 
-/// Write each of `files` (a path and its bytes) as [`write_atomic`] does, several at a time. All
-/// are tried; the error is the first in their order. Each file is whole or as it was, but the
-/// files together aren't: what must appear as one goes into a folder of its own that is renamed
-/// into place after.
-pub fn write_all<P: AsRef<Path> + Sync, B: AsRef<[u8]> + Sync>(files: &[(P, B)]) -> Result<()> {
-    at_once(files, |(path, bytes)| write_atomic(path.as_ref(), bytes.as_ref())).into_iter().collect()
-}
-
 /// Sync a file that is already written to disk.
 #[cfg(not(windows))]
 pub fn sync(path: &Path) -> std::io::Result<()> {
