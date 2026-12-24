@@ -12,7 +12,7 @@
 use crate::fieldmap::{self, Map, by, by_default};
 use crate::item::{Attachment, Creator, Item, clean_doi, field_valid, note_html, unescape_html};
 use crate::pattern::re;
-use crate::tagged::{self, Context, Field, Grammar};
+use crate::tagged::{self, Context, Field, Grammar, Held, split_tags};
 use crate::utilities::format_date;
 use crate::{Format, Reader, Source};
 use regex::Regex;
@@ -253,22 +253,11 @@ fn field_for(ty: &str, tag: &str) -> Option<&'static str> {
 
 /// What the translator keeps on the item only until it is finished.
 #[derive(Default)]
-struct Held {
-    publication_title: Option<String>,
-    num_pages: Option<String>,
-    end_page: Option<String>,
+struct Backups {
+    held: Held,
     /// The field `YR` is for, and its date.
     date: Option<(&'static str, String)>,
     unknown: Vec<String>,
-}
-
-/// A value for `applyValue`.
-enum Value {
-    Text(String),
-    Creator(Creator),
-    Tags(Vec<String>),
-    Note(String),
-    Link(Attachment),
 }
 
 /// `dateRWtoZotero`: `2005/05/15/part` as `part May 15, 2005`; unknown parts given as 0 drop
@@ -302,13 +291,13 @@ fn js_parse_int(s: &str) -> Option<i64> {
 }
 
 /// `processTag` and `applyValue`.
-fn process(item: &mut Item, held: &mut Held, f: &Field) {
+fn process(item: &mut Item, b: &mut Backups, f: &Field) {
     let tag = f.tag.as_str();
     let raw = format!("{tag} {}", f.value);
     let value = f.value.trim();
     let Some(field) = field_for(&item.item_type, tag) else {
         if !value.is_empty() {
-            held.unknown.push(raw);
+            b.unknown.push(raw);
         }
         return;
     };
@@ -325,100 +314,54 @@ fn process(item: &mut Item, held: &mut Held, f: &Field) {
             value = note_html(value);
         }
         "OP" => {
-            match item.get("pages").map(str::to_string) {
-                Some(p) if !p.contains('-') => item.set("pages", Some(format!("{p}-{value}"))),
-                Some(_) => held.num_pages = Some(value),
-                // Kept for when SP comes after OP.
-                None => held.end_page = Some(value),
-            }
+            b.held.last_page(item, value);
             return;
         }
         "YR" => {
-            held.date = Some((field, rw_date(&value)));
+            b.date = Some((field, rw_date(&value)));
             return;
         }
         _ => {}
     }
-    let value = match field {
-        "backupPublicationTitle" => {
-            held.publication_title = Some(value);
-            return;
-        }
+    match field {
+        "backupPublicationTitle" => b.held.publication_title = Some(value),
         "creators" => {
             static COMMA: OnceLock<Regex> = OnceLock::new();
             let mut parts = re(&COMMA, r"\s*,\s*").split(&value);
             let last = parts.next().map(str::to_string);
             let first = parts.next().map(str::to_string);
-            Value::Creator(Creator::person(first, last, sub))
+            item.creators.push(Creator::person(first, last, sub));
         }
-        "date" | "accessDate" | "filingDate" | "issueDate" | "dateEnacted" | "dateDecided" => Value::Text(rw_date(&value)),
         "tags" => {
             // New lines or semicolons; commas are left to the end.
             static SEP: OnceLock<Regex> = OnceLock::new();
-            let mut tags: Vec<String> = re(&SEP, r"\s*(?:[\r\n]+\s*)+|\s*(?:;\s*)+").split(&value).map(str::to_string).collect();
-            if tags.first().is_some_and(String::is_empty) {
-                tags.remove(0);
-            }
-            if tags.last().is_some_and(String::is_empty) {
-                tags.pop();
-            }
-            if tags.is_empty() {
-                return;
-            }
-            Value::Tags(tags)
+            item.tags.extend(split_tags(re(&SEP, r"\s*(?:[\r\n]+\s*)+|\s*(?:;\s*)+"), &value));
         }
-        "notes" => Value::Note(value),
+        "notes" => item.notes.push(value),
         "attachments" => {
             static DOMAIN: OnceLock<Regex> = OnceLock::new();
             let domain = re(&DOMAIN, r"(?i)^https?://([^/]+)").captures(&value).and_then(|m| m.get(1)).map_or_default(|d| format!("{} ", d.as_str()));
-            Value::Link(Attachment { title: format!("{domain}Link"), path: value, mime_type: Some("text/html".into()) })
+            item.attachments.push(Attachment { title: format!("{domain}Link"), path: value, mime_type: Some("text/html".into()) });
         }
-        _ => Value::Text(value),
-    };
-    match value {
-        Value::Creator(c) => item.creators.push(c),
-        Value::Tags(t) => item.tags.extend(t),
-        Value::Note(n) => item.notes.push(n),
-        Value::Link(a) => item.attachments.push(a),
-        Value::Text(v) => {
-            if !field_valid(field, &item.item_type) {
-                held.unknown.push(raw);
-                return;
+        _ if !field_valid(field, &item.item_type) => b.unknown.push(raw),
+        _ => {
+            if matches!(field, "date" | "accessDate" | "filingDate" | "issueDate" | "dateEnacted" | "dateDecided") {
+                value = rw_date(&value);
             }
             match item.get(field) {
                 // A second, different value is kept in a note.
-                Some(have) if have != v => item.notes.push(raw),
+                Some(have) if have != value => item.notes.push(raw),
                 Some(_) => {}
-                None => item.set(field, Some(v)),
+                None => item.set(field, Some(value)),
             }
         }
     }
 }
 
 /// `completeItem`.
-fn complete(item: &mut Item, held: Held) {
-    if let Some(t) = held.publication_title
-        && !item.has("publicationTitle")
-    {
-        item.set("publicationTitle", Some(t));
-    }
-    if let Some(n) = held.num_pages
-        && !item.has("numPages")
-    {
-        item.set("numPages", Some(n));
-    }
-    if let Some(end) = held.end_page {
-        match item.get("pages").map(str::to_string) {
-            None => item.set("pages", Some(end)),
-            Some(p) if !p.contains('-') => item.set("pages", Some(format!("{p}-{end}"))),
-            Some(_) => {
-                if !item.has("numPages") {
-                    item.set("numPages", Some(end));
-                }
-            }
-        }
-    }
-    if let Some((field, v)) = held.date {
+fn complete(item: &mut Item, b: Backups) {
+    b.held.put(item);
+    if let Some((field, v)) = b.date {
         match item.get(field).map(str::to_string) {
             None => item.set(field, Some(v)),
             // The free-form date often lacks the year: taken from YR.
@@ -430,31 +373,10 @@ fn complete(item: &mut Item, held: Held) {
         let clean = clean_doi(doi);
         item.set("DOI", clean);
     }
-    if !item.has("publicationTitle")
-        && let Some(j) = item.get("journalAbbreviation").map(str::to_string)
-    {
-        item.set("publicationTitle", Some(j));
-    }
-    if !item.has("title")
-        && let Some(s) = item.get("shortTitle").map(str::to_string)
-    {
-        item.set("title", Some(s));
-    }
-    // One keyword: perhaps several with commas.
-    if let [one] = item.tags.as_slice() {
-        static COMMA: OnceLock<Regex> = OnceLock::new();
-        let mut tags: Vec<String> = re(&COMMA, r"\s*(?:,\s*)+").split(one).map(str::to_string).collect();
-        if tags.first().is_some_and(String::is_empty) {
-            tags.remove(0);
-        }
-        if tags.last().is_some_and(String::is_empty) {
-            tags.pop();
-        }
-        item.tags = tags;
-    }
-    if !held.unknown.is_empty() {
+    tagged::repair(item);
+    if !b.unknown.is_empty() {
         let mut note = "The following values have no corresponding Zotero field:<br/>".to_string();
-        for raw in &held.unknown {
+        for raw in &b.unknown {
             note.push_str(raw);
             note.push_str("<br/>");
         }
@@ -473,11 +395,11 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
             let ty = TYPES.iter().find(|(n, _)| *n == rt).map_or("journalArticle", |(_, t)| t);
             let mut item = Item::new(ty);
             item.source = tagged::source(&record);
-            let mut held = Held::default();
+            let mut b = Backups::default();
             for f in record.iter().skip(1) {
-                process(&mut item, &mut held, f);
+                process(&mut item, &mut b, f);
             }
-            complete(&mut item, held);
+            complete(&mut item, b);
             Ok(item)
         })
         .collect()

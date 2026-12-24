@@ -9,6 +9,11 @@
 //! is dropped when there is none; a start tag after other fields begins the next record even
 //! without an end tag; an end tag with nothing before it is ignored.
 
+use crate::item::Item;
+use crate::pattern::re;
+use regex::Regex;
+use std::sync::OnceLock;
+
 /// One tag and its value, as read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Field {
@@ -121,4 +126,69 @@ pub fn read(text: &str, g: &Grammar) -> Vec<Vec<Field>> {
 /// A record's fields as they are, for [`crate::audit`].
 pub fn source(record: &[Field]) -> Vec<(String, String)> {
     record.iter().map(|f| (f.tag.clone(), f.value.clone())).collect()
+}
+
+/// What RIS's and RefWorks' translators hold back until every tag of a record is read.
+#[derive(Default)]
+pub(crate) struct Held {
+    pub publication_title: Option<String>,
+    num_pages: Option<String>,
+    end_page: Option<String>,
+}
+
+impl Held {
+    /// The last page: it joins the first, or is the page count beside a range that is whole.
+    pub fn last_page(&mut self, item: &mut Item, value: String) {
+        match item.get("pages") {
+            Some(p) if !p.contains('-') => item.set("pages", Some(format!("{p}-{value}"))),
+            Some(_) => self.num_pages = Some(value),
+            // Kept for when the first page comes after it.
+            None => self.end_page = Some(value),
+        }
+    }
+
+    /// The values held back put in place.
+    pub fn put(self, item: &mut Item) {
+        for (field, value) in [("publicationTitle", self.publication_title), ("numPages", self.num_pages)] {
+            if value.is_some() && !item.has(field) {
+                item.set(field, value);
+            }
+        }
+        if let Some(end) = self.end_page {
+            match item.get("pages") {
+                None => item.set("pages", Some(end)),
+                Some(p) if !p.contains('-') => item.set("pages", Some(format!("{p}-{end}"))),
+                Some(_) if !item.has("numPages") => item.set("numPages", Some(end)),
+                Some(_) => {}
+            }
+        }
+    }
+}
+
+/// The translators' last repairs. Nature and others give only the abbreviation; EndNote sometimes
+/// only the short title; one keyword is perhaps several with commas.
+pub(crate) fn repair(item: &mut Item) {
+    for (field, short) in [("publicationTitle", "journalAbbreviation"), ("title", "shortTitle")] {
+        if !item.has(field)
+            && let Some(s) = item.get(short).map(str::to_string)
+        {
+            item.set(field, Some(s));
+        }
+    }
+    if let [one] = item.tags.as_slice() {
+        static COMMA: OnceLock<Regex> = OnceLock::new();
+        item.tags = split_tags(re(&COMMA, r"\s*(?:,\s*)+"), one);
+    }
+}
+
+/// A value cut into keywords at every `by`, without an empty one at either end.
+pub(crate) fn split_tags(by: &Regex, value: &str) -> Vec<String> {
+    let mut tags: Vec<String> = by.split(value).map(str::to_string).collect();
+    if tags.first().is_some_and(String::is_empty) {
+        tags.remove(0);
+    }
+    if tags.last().is_some_and(String::is_empty) {
+        tags.pop();
+    }
+    tags
 }

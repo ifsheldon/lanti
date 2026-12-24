@@ -11,7 +11,7 @@
 use crate::fieldmap::{self, Map, by, by_default};
 use crate::item::{Attachment, Creator, Item, clean_doi, js_trim, note_html, percent_decode, run_together, str_to_date, unescape_html};
 use crate::pattern::re;
-use crate::tagged::{self, Context, Field, Grammar};
+use crate::tagged::{self, Context, Field, Grammar, Held, split_tags};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::borrow::Cow;
@@ -674,23 +674,12 @@ fn clean_embase(entry: &mut [Field]) {
     }
 }
 
-/// What a tag's value became.
-enum Value {
-    None,
-    Text(String),
-    Creator(Creator),
-    Tags(Vec<String>),
-    Note(String),
-}
-
 /// A record's state beyond the item: values held back until all tags are read.
 #[derive(Default)]
 struct Backups {
-    publication_title: Option<String>,
-    num_pages: Option<String>,
-    end_page: Option<String>,
+    held: Held,
     date: Option<(&'static str, String)>,
-    access_date: Option<(&'static str, String)>,
+    access_date: Option<String>,
 }
 
 /// `processTag`: false (the tag left for later) for an empty value or, until `deprecated_too`,
@@ -707,47 +696,33 @@ fn process(item: &mut Item, b: &mut Backups, f: &Field, deprecated_too: bool) ->
         None => (field, ""),
     };
     let mut value = if matches!(tag, "N1" | "RN" | "AB") { raw_value.to_string() } else { unescape_html(raw_value) };
-    let mut process_fields = true;
-    let mut out = Value::None;
-    let mut held = false;
     match tag {
         "N1" | "RN" => {
             // EndNote sometimes repeats the title as a note.
             if item.get("title") == Some(value.as_str()) {
-                held = true;
-                process_fields = false;
-            } else {
-                value = note_html(value);
+                return true;
             }
+            value = note_html(value);
         }
         "EP" => {
-            match item.get("pages").map(str::to_string) {
-                Some(p) if !p.contains('-') => item.set("pages", Some(format!("{p}-{value}"))),
-                Some(_) => b.num_pages = Some(value.clone()),
-                None => b.end_page = Some(value.clone()),
-            }
-            held = true;
+            b.held.last_page(item, value);
+            return true;
         }
         "M1" if z0 == "accessDate" => {
-            b.access_date = Some(("accessDate", date(&value, "accessDate")));
-            held = true;
-            process_fields = false;
+            b.access_date = Some(date(&value, z0));
+            return true;
         }
         "M3" if z0 == "DOI" => match clean_doi(&value) {
             Some(d) => value = d,
-            None => z0 = "unknown",
+            None => return true,
         },
         "VL" if z0 == "accessDate" => {
-            if b.access_date.is_none() {
-                b.access_date = Some(("accessDate", date(&value, "accessDate")));
-            }
-            held = true;
-            process_fields = false;
+            b.access_date.get_or_insert_with(|| date(&value, z0));
+            return true;
         }
         "PY" => {
             b.date = Some((z0, date(&value, z0)));
-            held = true;
-            process_fields = false;
+            return true;
         }
         // RefMan puts PubMed ids in UR sometimes.
         "UR" if value.contains("PM:") => {
@@ -756,47 +731,33 @@ fn process(item: &mut Item, b: &mut Backups, f: &Field, deprecated_too: bool) ->
         }
         _ => {}
     }
-    if held {
-        return true;
+    if matches!(z0, "date" | "accessDate" | "filingDate" | "issueDate" | "dateEnacted" | "dateDecided") {
+        value = date(&value, z0);
     }
-    if process_fields {
-        match z0 {
-            "__ignore" => return true,
-            "backupPublicationTitle" => {
-                b.publication_title = Some(value);
-                return true;
-            }
-            "creators" => {
-                static COMMA: OnceLock<Regex> = OnceLock::new();
-                let last = re(&COMMA, r"\s*,\s*").split(&value).next().unwrap_or_default().to_string();
-                static LEAD: OnceLock<Regex> = OnceLock::new();
-                let first = re(&LEAD, r"^\s*,\s*").replace(value.get(last.len()..).unwrap_or_default(), "").into_owned();
-                out = Value::Creator(if first.is_empty() { Creator::institution(Some(last), z1) } else { Creator::person(Some(first), Some(last), z1) });
-            }
-            "date" | "accessDate" | "filingDate" | "issueDate" | "dateEnacted" | "dateDecided" => out = Value::Text(date(&value, z0)),
-            "tags" => {
-                static SPLIT: OnceLock<Regex> = OnceLock::new();
-                let mut tags: Vec<String> = re(&SPLIT, r"\s*(?:[\r\n]+\s*)+(?:%K\s+)?|\s*(?:;\s*)+").split(&value).map(str::to_string).collect();
-                if tags.first().is_some_and(String::is_empty) {
-                    tags.remove(0);
-                }
-                if tags.last().is_some_and(String::is_empty) {
-                    tags.pop();
-                }
-                if !tags.is_empty() {
-                    out = Value::Tags(tags);
-                }
-            }
-            "notes" => out = Value::Note(if z1.is_empty() { value } else { format!("{z1}: {value}") }),
-            "attachments" => {
-                attach(item, &value, z1);
-                return true;
-            }
-            "unsupported" => out = Value::Text(if z1.is_empty() { value } else { format!("{z1}: {value}") }),
-            _ => out = Value::Text(value),
+    match z0 {
+        // `applyValue`'s default: what has no field is dropped.
+        "__ignore" | "unknown" | "unsupported" => {}
+        "backupPublicationTitle" => b.held.publication_title = Some(value),
+        "creators" => {
+            static COMMA: OnceLock<Regex> = OnceLock::new();
+            let last = re(&COMMA, r"\s*,\s*").split(&value).next().unwrap_or_default().to_string();
+            static LEAD: OnceLock<Regex> = OnceLock::new();
+            let first = re(&LEAD, r"^\s*,\s*").replace(value.get(last.len()..).unwrap_or_default(), "").into_owned();
+            item.creators.push(if first.is_empty() { Creator::institution(Some(last), z1) } else { Creator::person(Some(first), Some(last), z1) });
         }
+        "tags" => {
+            static SPLIT: OnceLock<Regex> = OnceLock::new();
+            item.tags.extend(split_tags(re(&SPLIT, r"\s*(?:[\r\n]+\s*)+(?:%K\s+)?|\s*(?:;\s*)+"), &value));
+        }
+        "attachments" => attach(item, &value, z1),
+        "notes" if !z1.is_empty() => item.notes.push(format!("{z1}: {value}")),
+        _ if value.is_empty() => {}
+        "notes" => item.notes.push(value),
+        "extra" => item.add_extra(&value),
+        "DOI" => item.set("DOI", clean_doi(&value)),
+        _ if item.has(z0) => {}
+        _ => item.set(z0, Some(value)),
     }
-    apply(item, z0, out);
     true
 }
 
@@ -816,28 +777,6 @@ fn attach(item: &mut Item, value: &str, kind: &str) {
             mime_type = Some("text/html".to_string());
         }
         item.attachments.push(Attachment { title, path: url, mime_type });
-    }
-}
-
-/// `applyValue`, with the translator's default of dropping what has no field.
-fn apply(item: &mut Item, field: &str, value: Value) {
-    match (field, value) {
-        (_, Value::None) | ("unknown" | "unsupported", _) => {}
-        (_, Value::Creator(c)) => item.creators.push(c),
-        (_, Value::Tags(t)) => item.tags.extend(t),
-        (_, Value::Note(n)) => {
-            if !n.is_empty() {
-                item.notes.push(n);
-            }
-        }
-        (_, Value::Text(v)) if v.is_empty() => {}
-        ("extra", Value::Text(v)) => item.add_extra(&v),
-        ("DOI", Value::Text(v)) => item.set("DOI", clean_doi(&v)),
-        (f, Value::Text(v)) => {
-            if !item.has(f) {
-                item.set(f, Some(v));
-            }
-        }
     }
 }
 
@@ -910,27 +849,7 @@ fn date(ris: &str, field: &str) -> String {
 
 /// `completeItem`: the values held back put in place, and the translator's repairs.
 fn complete(item: &mut Item, b: Backups) {
-    if let Some(t) = b.publication_title
-        && !item.has("publicationTitle")
-    {
-        item.set("publicationTitle", Some(t));
-    }
-    if let Some(n) = b.num_pages
-        && !item.has("numPages")
-    {
-        item.set("numPages", Some(n));
-    }
-    if let Some(end) = b.end_page {
-        match item.get("pages").map(str::to_string) {
-            None => item.set("pages", Some(end)),
-            Some(p) if !p.contains('-') => item.set("pages", Some(format!("{p}-{end}"))),
-            Some(_) => {
-                if !item.has("numPages") {
-                    item.set("numPages", Some(end));
-                }
-            }
-        }
-    }
+    b.held.put(item);
     if let Some((field, v)) = b.date {
         match item.get(field).map(str::to_string) {
             None => item.set(field, Some(v)),
@@ -943,37 +862,13 @@ fn complete(item: &mut Item, b: Backups) {
             }
         }
     }
-    if let Some((field, v)) = b.access_date
-        && !item.has(field)
-    {
-        item.set(field, Some(v));
+    if b.access_date.is_some() && !item.has("accessDate") {
+        item.set("accessDate", b.access_date);
     }
     if let Some(d) = item.get("DOI").and_then(clean_doi) {
         item.set("DOI", Some(d));
     }
-    // Nature and others give only the abbreviation; EndNote sometimes only the short title.
-    if !item.has("publicationTitle")
-        && let Some(j) = item.get("journalAbbreviation").map(str::to_string)
-    {
-        item.set("publicationTitle", Some(j));
-    }
-    if !item.has("title")
-        && let Some(s) = item.get("shortTitle").map(str::to_string)
-    {
-        item.set("title", Some(s));
-    }
-    // One keyword: perhaps several with commas.
-    if let [one] = item.tags.as_slice() {
-        static COMMA: OnceLock<Regex> = OnceLock::new();
-        let mut tags: Vec<String> = re(&COMMA, r"\s*(?:,\s*)+").split(one).map(str::to_string).collect();
-        if tags.first().is_some_and(String::is_empty) {
-            tags.remove(0);
-        }
-        if tags.last().is_some_and(String::is_empty) {
-            tags.pop();
-        }
-        item.tags = tags;
-    }
+    tagged::repair(item);
 }
 
 /// Every record: its type from `TY` (a journal article when it has none or one RIS doesn't
