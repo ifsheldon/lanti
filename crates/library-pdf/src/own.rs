@@ -318,6 +318,8 @@ pub struct Brought {
     /// about.
     pub pages_only: usize,
     pub skipped: BTreeMap<String, usize>,
+    /// Why the XFDF in it doesn't read, when it doesn't: it is as if there were none.
+    pub unread: Option<String>,
 }
 
 /// It has both an XFDF and marks on its pages, and another program changed or deleted some of the
@@ -325,14 +327,18 @@ pub struct Brought {
 #[derive(Debug)]
 pub struct Differs(pub usize);
 
-/// The marks of a PDF: those of the XFDF in it when it has one and the pages show the same, else
+/// The marks of the PDF `doc` and `pdf` are: those of the XFDF in it when it has one and the pages show the same, else
 /// the pages', each with what the XFDF knows of the ones that weren't changed. `hidden` are left
 /// out; `from` picks when they differ.
-pub fn bring(doc: &EditDoc, embedded: Option<xfdf::Read>, hidden: &[&str], from: Option<Source>) -> Result<Brought, Differs> {
+pub fn bring(doc: &EditDoc, pdf: &Inspector, hidden: &[&str], from: Option<Source>) -> Result<Brought, Differs> {
     let mut own = read(doc, &[]);
     let (known, shown): (Vec<Mark>, Vec<Mark>) = own.marks.into_iter().partition(|m| hidden.contains(&m.key.as_str()));
     own.marks = shown;
-    let Some(mut x) = embedded else { return Ok(pages(own, &[])) };
+    let mut x = match embedded(pdf) {
+        Some(Ok(x)) => x,
+        Some(Err(why)) => return Ok(Brought { unread: Some(why), ..pages(own, &[]) }),
+        None => return Ok(pages(own, &[])),
+    };
     let known = index(&known);
     x.marks.retain(|a| known.find(a).is_empty());
     let on_pages = index(&own.marks);
@@ -346,7 +352,7 @@ pub fn bring(doc: &EditDoc, embedded: Option<xfdf::Read>, hidden: &[&str], from:
     match from {
         Some(Source::Pages) => Ok(pages(own, &x.marks)),
         None if differ > 0 => Err(Differs(differ)),
-        _ => Ok(Brought { marks: x.marks, source: Source::Embedded, pages_only: own.marks.len() - in_xfdf.len(), skipped: x.skipped }),
+        _ => Ok(Brought { marks: x.marks, source: Source::Embedded, pages_only: own.marks.len() - in_xfdf.len(), skipped: x.skipped, unread: None }),
     }
 }
 
@@ -363,7 +369,7 @@ fn pages(own: Own, known: &[Annotation]) -> Brought {
             }
         }
     }
-    Brought { marks, source: Source::Pages, pages_only: 0, skipped: own.skipped }
+    Brought { marks, source: Source::Pages, pages_only: 0, skipped: own.skipped, unread: None }
 }
 
 /// Whether a mark drawn from a record still is as the record has it: where it is, its colours and

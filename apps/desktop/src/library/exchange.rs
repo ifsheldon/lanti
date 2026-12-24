@@ -16,6 +16,7 @@ use reader_ops::edit::{EditDoc, SaveMode, SaveOptions};
 use reader_ops::inspect::Inspector;
 use rune::{El, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, Dialog, Kit};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -61,8 +62,8 @@ pub struct Exchange {
     rx: Vec<Receiver<News>>,
     /// The dialog for the marked copy, and whether the XFDF goes in it.
     marked: Option<(Paper, bool)>,
-    /// Which annotations to take, asked.
-    differ: Option<(Paper, From, usize)>,
+    /// Which annotations to take, asked of one after another: several files can be picked at once.
+    differ: VecDeque<(Paper, From, usize)>,
     /// Asked for over a paper: what came of it is said there.
     reading: bool,
 }
@@ -161,9 +162,8 @@ fn open(path: &Path) -> Result<(Document, EditDoc), String> {
     Ok((doc, edit))
 }
 
-/// The XFDF a PDF carries, one that doesn't read being as none.
-fn embedded(doc: &Document) -> Option<xfdf::Read> {
-    own::embedded(&Inspector::from_engine(doc.engine_pdf()?))?.inspect_err(|e| tracing::warn!("the XFDF in a PDF doesn't read: {e}")).ok()
+fn inspect(doc: &Document) -> Result<Inspector, String> {
+    doc.engine_pdf().map(Inspector::from_engine).ok_or_else(|| t::library_couldnt_import_annotations().to_string())
 }
 
 /// "Import annotations…": an XFDF file, or a PDF, picked.
@@ -216,20 +216,26 @@ pub fn all_xfdf(files: &[PathBuf]) -> bool {
 fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
     run(s, t::library_couldnt_import_annotations(), move |tx| {
         let (doc, edit) = open(&paper.path())?;
-        let pdf = |doc: &Document, edit: &EditDoc, hidden: &[&str]| own::bring(edit, embedded(doc), hidden, which);
+        let pdf = |doc: &Document, edit: &EditDoc, hidden: &[&str]| -> Result<_, String> {
+            let brought = own::bring(edit, &inspect(doc)?, hidden, which);
+            if let Ok(own::Brought { unread: Some(e), .. }) = &brought {
+                tracing::warn!("the XFDF in a PDF doesn't read: {e}");
+            }
+            Ok(brought)
+        };
         let brought = match &from {
             From::Itself => {
                 let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
-                pdf(&doc, &edit, &f.hidden(&paper.file))
+                pdf(&doc, &edit, &f.hidden(&paper.file))?
             }
             From::File(p) if lanti_library::ingest::looks_like_pdf(p) => {
                 let (doc, edit) = open(p)?;
-                pdf(&doc, &edit, &[])
+                pdf(&doc, &edit, &[])?
             }
             From::File(p) => {
                 let bytes = std::fs::read(p).map_err(|e| super::why::why_io(p, e))?;
                 let x = xfdf::read_bytes(&bytes).map_err(|e| super::why::why(&e))?;
-                Ok(own::Brought { marks: x.marks, source: Source::Embedded, pages_only: 0, skipped: x.skipped })
+                Ok(own::Brought { marks: x.marks, source: Source::Embedded, pages_only: 0, skipped: x.skipped, unread: None })
             }
         };
         let news = match brought {
@@ -254,7 +260,7 @@ pub fn added(s: &mut App, dir: &Path) {
         // Not said when it doesn't open: adding it said so, and nothing was asked of this.
         if let Some(p) = Paper::of(&item)
             && let Ok((doc, _)) = open(&p.path())
-            && embedded(&doc).is_some_and(|x| !x.marks.is_empty())
+            && own::embedded(&inspect(&doc)?).is_some_and(|x| x.is_ok_and(|x| !x.marks.is_empty()))
         {
             drop(tx.send(News::Came(p)));
         }
@@ -301,7 +307,7 @@ pub fn poll(s: &mut App) -> bool {
                 }
                 notice::show(s, words.join(" "), None);
             }
-            News::Differ { paper, from, count } => s.library.exchange.differ = Some((paper, from, count)),
+            News::Differ { paper, from, count } => s.library.exchange.differ.push_back((paper, from, count)),
             News::Came(paper) => {
                 // Several added at once: one notice for them all.
                 let mut papers = match s.library.notice.take_if(|n| n.brings()) {
@@ -328,7 +334,7 @@ pub fn pills(s: &App, k: &Kit) -> Vec<El> {
 // ---- The dialogs ----
 
 fn differ_answer(s: &mut App, take: Option<Source>) {
-    if let Some((paper, from, _)) = s.library.exchange.differ.take()
+    if let Some((paper, from, _)) = s.library.exchange.differ.pop_front()
         && take.is_some()
     {
         bring(s, paper, from, take);
@@ -360,7 +366,12 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .on_close(close)
             .child(col().w_full().child(col().w_full().px(16.0).gap(4.0).child(embed_box.build(k).key("library-marked-embed")).child(about)).child(buttons))
             .build(k, layer);
-    } else if let Some((_, _, count)) = &s.library.exchange.differ {
+    } else if let Some((_, from, count)) = s.library.exchange.differ.front() {
+        let of = match from {
+            From::File(p) => p.file_name().map(|n| n.to_string_lossy().into_owned()),
+            From::Itself => None,
+        };
+        let of = of.map(|n| text(n).font(k.ty.small).color(k.c.text_muted).truncate().w_full().px(16.0));
         let buttons = row()
             .w_full()
             .padding(16.0)
@@ -376,7 +387,7 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .fit()
             .open(true)
             .on_close(|s: &mut App| differ_answer(s, None))
-            .child(buttons)
+            .child(col().w_full().children(of).child(buttons))
             .build(k, layer);
     }
 }

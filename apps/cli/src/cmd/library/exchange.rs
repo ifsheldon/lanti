@@ -160,21 +160,16 @@ pub struct LibExportDoc {
 /// The marks a PDF brings, or why the person has to choose.
 fn bring(input: &Input, password: Option<&str>, hidden: &[&str], which: Option<FromArg>) -> Result<own::Brought, Fail> {
     let edit = crate::cmd::edit::open(input, password)?;
-    let embedded = match own::embedded(input.inspector()?) {
-        Some(Ok(x)) => Some(x),
-        Some(Err(e)) => {
-            note(format!("the XFDF in {} doesn't read, so its pages' annotations are taken: {e}", input.name));
-            None
-        }
-        None => None,
-    };
-    if embedded.is_none() && matches!(which, Some(FromArg::Embedded)) {
-        return Err(Fail::usage(format!("{} has no XFDF in it: leave out --from embedded", input.name)));
-    }
-    let brought = own::bring(&edit, embedded, hidden, which.map(Source::from)).map_err(|own::Differs(n)| {
+    let brought = own::bring(&edit, input.inspector()?, hidden, which.map(Source::from)).map_err(|own::Differs(n)| {
         Fail::new("annotations_differ", 2, format!("{}: the XFDF in it and its pages differ in {n} annotations: another program changed or deleted them since it was exported", input.name))
             .hint("--from pages takes what the pages show now, --from embedded what was exported")
     })?;
+    if let Some(e) = &brought.unread {
+        note(format!("the XFDF in {} doesn't read, so its pages' annotations are taken: {e}", input.name));
+    }
+    if brought.source == Source::Pages && matches!(which, Some(FromArg::Embedded)) {
+        return Err(Fail::usage(format!("{} has no XFDF in it: leave out --from embedded", input.name)));
+    }
     if brought.pages_only > 0 {
         note(format!("{} annotations on the pages of {} aren't in the XFDF in it, and aren't taken: --from pages takes them too", brought.pages_only, input.name));
     }
