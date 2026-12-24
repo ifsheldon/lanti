@@ -99,6 +99,13 @@ h1 { font-size: clamp(38px, 6.6vw, 88px); line-height: 1.16; }
 h1 span { display: block; }
 .hero-side { max-width: 250px; display: grid; gap: 24px; justify-items: start; padding-bottom: 12px; }
 
+/* What to tell an agent, under the headline: the code box of the other pages, on the band. */
+.ask { grid-column: 1 / -1; display: grid; gap: 10px; justify-items: start; font-size: 16px; color: var(--band-muted); }
+.ask pre { padding: 13px 18px; border-radius: 10px; background: light-dark(rgb(255 255 255 / .5), rgb(27 42 92 / .34)); color: var(--band-text); font: 15px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask pre code { font: inherit; }
+.ask .copy button { top: 7px; background: none; color: var(--band-muted); }
+.ask .copy button:hover { background: rgb(127 127 127 / .18); color: var(--band-text); }
+
 section.part { padding: 140px 0; }
 
 /* 2. */
@@ -212,10 +219,12 @@ section.part { padding: 140px 0; }
 .page { max-width: 720px; padding: 72px 0 140px; }
 .page h1, .docs h1 { font-size: clamp(36px, 5vw, 56px); margin-bottom: 24px; }
 .page p + p { margin-top: 14px; }
+.page .line + p { margin-top: 32px; }
 .page > * + p, .page > * + pre { margin-top: 16px; }
 .page .button { margin: 6px 20px 0 0; }
 .page .other { display: inline-block; margin-top: 12px; white-space: nowrap; }
-.page pre code { white-space: pre-wrap; word-break: break-all; }
+/* Broken inside a word only when it is longer than the line: an address stays whole where it can. */
+.page pre code { white-space: pre-wrap; word-break: break-word; }
 .page td:nth-child(2) { width: 100%; color: var(--muted); }
 .page .more { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); }
 .page .more a { display: block; width: fit-content; }
