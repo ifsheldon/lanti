@@ -1,0 +1,109 @@
+/*
+	Part of the Lanti Connector, a modified version of the Zotero Connector.
+	Copyright © 2026 Reifying. Based on work copyright © Corporation for Digital Scholarship
+	and the Center for History and New Media, George Mason University.
+
+	This program is free software: you can redistribute it and/or modify it under the terms of the
+	GNU Affero General Public License as published by the Free Software Foundation, either version 3
+	of the License, or (at your option) any later version. It comes without any warranty. See the
+	COPYING file, or <https://www.gnu.org/licenses/>.
+*/
+
+/**
+ * Saves a page that takes nothing of ours (Firefox's PDF viewer, or a page that forbids scripts) from
+ * a window of our own: it asks to open the app when it isn't open, then shows the panel other pages
+ * have in them, which asks where the page goes. The page's script (pageSaving.js) runs here, for the
+ * page in `Zotero.savedPage`. Opened by Zotero.Lanti.saveInWindow.
+ */
+const $ = (id) => document.getElementById(id);
+
+/** As tall as what is in it. Where the system keeps the size a window has, it scrolls. */
+async function resize() {
+	const needed = Math.ceil(document.body.getBoundingClientRect().height);
+	if (!needed || needed == window.innerHeight) return;
+	const done = new Promise((resolve) => {
+		window.addEventListener('resize', resolve, { once: true });
+		// None comes while the window is covered, or when the system doesn't let it change
+		setTimeout(resolve, 250);
+	});
+	try {
+		const { id } = await browser.windows.getCurrent();
+		await browser.windows.update(id, { height: needed + window.outerHeight - window.innerHeight });
+		await done;
+	}
+	catch (e) {
+		Zotero.debug(`saveWindow: ${e}`);
+	}
+}
+// One at a time: the window's own sizes are wrong while it is changing
+let resized = Promise.resolve();
+const fit = () => resized = resized.then(resize);
+new ResizeObserver(fit).observe(document.body);
+// What is covered by another window is told of nothing until it shows again
+document.addEventListener('visibilitychange', fit);
+
+async function close() {
+	browser.windows.remove((await browser.windows.getCurrent()).id);
+}
+
+async function load() {
+	const page = JSON.parse(decodeURIComponent(window.location.hash.slice(1)));
+	Zotero.savedPage = { ...page, fit, close };
+	Zotero.Messaging.init();
+	await Zotero.i18n.init();
+	Zotero.i18n.translateFragment(document);
+	Zotero.Connector_Types.init();
+
+	// With the page gone there is nothing left to save. Closing the window is saying no.
+	const address = url => url.split('#')[0];
+	const { url: saved } = await browser.tabs.get(page.tabID);
+	browser.tabs.onRemoved.addListener(id => id == page.tabID && close());
+	browser.tabs.onUpdated.addListener((id, { url }) => id == page.tabID && url && address(url) != address(saved) && close());
+	window.addEventListener('keydown', (event) => {
+		if (event.key == 'Escape' && !event.isComposing) close();
+	});
+
+	// The page's script and what shows the panel are both here
+	Zotero.Messaging.sendMessage = (name, args) => Zotero.Messaging.receiveMessage([name, args]);
+	Zotero.Messaging.addMessageListener('act', data => Zotero.PageSaving.onAct(data));
+	// In a frame out of sight: when no program takes the address, Firefox puts an error page there,
+	// and not in the place of the PDF or of this window
+	Zotero.Lanti.open = async () => $('link').src = 'lanti://open';
+
+	let answer, checking;
+	$('yes').addEventListener('click', () => answer(1));
+	$('no').addEventListener('click', () => answer(2));
+	Zotero.Inject = {
+		async checkActionToServer() {
+			if (checking) return false;
+			checking = true;
+			const go = await Zotero.askToOpen({
+				ask({ title, message, button1Text, button2Text }) {
+					$('title').textContent = title;
+					$('message').textContent = message;
+					$('yes').textContent = button1Text;
+					$('yes').classList.toggle('main', !!button2Text);
+					$('no').textContent = button2Text;
+					$('no').hidden = !button2Text;
+					document.body.classList.add('asking');
+					fit();
+					$('yes').focus();
+					return new Promise(resolve => answer = resolve);
+				},
+				dismiss: () => answer(),
+				open: Zotero.Lanti.open
+			});
+			checking = false;
+			document.body.classList.remove('asking');
+			if (!go) close();
+			return go;
+		}
+	};
+	// Another press of the button does what it does in a page: it brings the panel back, or asks anew
+	// after a save that failed
+	const press = () => Zotero.PageSaving.onSaveAsWebpage([page.title]);
+	Zotero.Messaging.addMessageListener('saveWindow.pressed', press);
+	await press();
+}
+
+load();

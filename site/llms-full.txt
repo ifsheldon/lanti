@@ -251,7 +251,7 @@ Nothing is written until you save. Esc cancels.
 
 The paper goes to the project and collection you last used in Lanti. If Lanti isn’t open, the extension asks whether to open it.
 
-In Firefox, a PDF opened by itself is the exception: one click saves it straight away to that project and collection.
+When a PDF is open by itself in Firefox, all this is asked in a small separate window.
 
 ### Save several at once
 

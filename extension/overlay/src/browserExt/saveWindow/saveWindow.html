@@ -7,29 +7,38 @@
 	<head>
 		<meta charset="UTF-8">
 		<meta name="google" content="notranslate">
-		<link rel="stylesheet" href="askToOpen.css">
+		<link rel="stylesheet" href="saveWindow.css">
 		<title data-l10n-id="lanti_extensionName"></title>
 	</head>
 	<body>
-		<img src="../images/lanti-app.png" alt="">
-		<main>
-			<h1 id="title"></h1>
-			<p id="message"></p>
-		</main>
-		<footer>
-			<button id="no"></button>
-			<button id="yes" aria-describedby="title message"></button>
-		</footer>
+		<div id="ask">
+			<img src="../images/lanti-app.png" alt="">
+			<main>
+				<h1 id="title"></h1>
+				<p id="message"></p>
+			</main>
+			<footer>
+				<button id="no"></button>
+				<button id="yes" aria-describedby="title message"></button>
+			</footer>
+		</div>
 		<iframe id="link" hidden></iframe>
 		<script src="../browser-polyfill.js"></script>
 		<script src="../zotero_config.js"></script>
 		<script src="../zotero.js"></script>
 		<script src="../translate/promise.js"></script>
+		<script src="../utilities/resource/zoteroTypeSchemaData.js"></script>
+		<script src="../utilities/utilities.js"></script>
+		<script src="../itemSaver.js"></script>
+		<script src="../askToOpen.js"></script>
+		<script src="../inject/pageSaving.js"></script>
+		<script src="../cachedTypes.js"></script>
 		<script src="../messages.js"></script>
+		<script src="../zoteroFrame.js"></script>
 		<script src="../messaging_inject.js"></script>
 		<script src="../i18n.js"></script>
 		<script src="../i18n_common.js"></script>
-		<script src="../askToOpen.js"></script>
-		<script src="askToOpen.js"></script>
+		<script src="../inject/progressWindow_inject.js"></script>
+		<script src="saveWindow.js"></script>
 	</body>
 </html>

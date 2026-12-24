@@ -29,7 +29,7 @@
  	let arrayBuffer;
  	if (attachment.data) {
  		arrayBuffer = this._unpackSafariAttachmentData(attachment.data);
-@@ -114,7 +136,7 @@
+@@ -114,11 +136,13 @@
  			"X-Metadata": metadata
  		},
  		queryString: `sessionID=${sessionID}`,
@@ -38,7 +38,13 @@
  	}, arrayBuffer);
  }
  
-@@ -129,10 +151,15 @@
+ Zotero.ItemSaver.saveStandaloneAttachmentToZotero = async function(attachment, sessionID, tab) {
++	// Asked for by a window of ours (saveWindow/): the site's cookies are those of the PDF's own tab
++	if (attachment.tabID) tab = await browser.tabs.get(attachment.tabID);
+ 	let arrayBuffer;
+ 	if (attachment.data) {
+ 		arrayBuffer = this._unpackSafariAttachmentData(attachment.data);
+@@ -129,10 +153,15 @@
  	}
  
  	let metadata = JSON.stringify({
@@ -55,15 +61,15 @@
  
  	return Zotero.Connector.callMethod({
  		method: "saveStandaloneAttachment",
-@@ -141,77 +168,10 @@
+@@ -141,77 +170,10 @@
  			"X-Metadata": metadata
  		},
  		queryString: `sessionID=${sessionID}`,
 -		timeout: 60e3
 +		timeout: 180e3
  	}, arrayBuffer);
--}
--
+ }
+ 
 -Zotero.ItemSaver.saveAttachmentToServer = async function(attachment, tab) {
 -	let promises = []
 -	promises.push(this._createServerAttachmentItem(attachment));
@@ -96,8 +102,8 @@
 -	// Do not return here or a message is attempted to pass back to injected page
 -	// which causes a failure due to it sometimes exceeding max message length.
 -	await Zotero.API.uploadAttachment(attachment);
- }
- 
+-}
+-
 -
 -/**
 - * Creates an attachment item on the Zotero server. This assigns a "key" to the item
@@ -134,7 +140,7 @@
  Zotero.ItemSaver._fetchAttachment = async function(attachment, tab, attemptBotProtectionBypass=true) {
  	let options = { responseType: "arraybuffer", timeout: 60000, successCodes: false };
  	let cookies;
-@@ -317,139 +277,3 @@
+@@ -317,139 +279,3 @@
  	}
  	return data;
  }

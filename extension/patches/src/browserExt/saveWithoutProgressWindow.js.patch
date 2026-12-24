@@ -1,17 +1,42 @@
 --- a/src/browserExt/saveWithoutProgressWindow.js
 +++ b/src/browserExt/saveWithoutProgressWindow.js
-@@ -113,6 +113,7 @@
- 	else {
- 		data.title = url;
+@@ -24,8 +24,7 @@
+ */
+ 
+ // We cannot display a progress window in Firefox PDFs and if CSP sets a sandbox
+-// We detect it and initiate a save directly from the background page
+-// and changes the action button into a "tick.png" icon after the save is complete
++// We detect it and show the progress window in a window of our own instead (saveWindow/)
+ Zotero.WebRequestIntercept.addListener('headersReceived', function(details) {
+ 	// Proxy login is a POST method that gets redirected to the final destination via a 302
+ 	if (details.method != "GET" && details.statusCode < 300 && details.statusCode >= 400) return;
+@@ -101,62 +100,9 @@
+ 		({ url } = await browser.webNavigation.getFrame({ tabId: tab.id, frameId }));
  	}
-+	if (!await Zotero.Lanti.ready(tab)) return;
- 	try {
- 		browser.action.setIcon({
- 			tabId:tab.id,
-@@ -123,16 +124,10 @@
- 			title: Zotero.getString('browserAction_saving')
- 		});
- 		
+ 	
+-	var data = {
++	return Zotero.Lanti.saveInWindow(tab, {
+ 		url,
+-		pdf,
+-		mimeType: tabInfo.contentType,
+-		sessionID: Zotero.Utilities.randomString()
+-	};
+-	if (pdf) {
+-		data.title = tab.title || new URL(url).pathname.split('/').pop();
+-	}
+-	else {
+-		data.title = url;
+-	}
+-	try {
+-		browser.action.setIcon({
+-			tabId:tab.id,
+-			path: Zotero.Connector_Browser.getToolbarIconPaths('images/toolbar/loading.png')
+-		});
+-		browser.action.setTitle({
+-			tabId:tab.id,
+-			title: Zotero.getString('browserAction_saving')
+-		});
+-		
 -		try {
 -			// Check availability before fetching the attachment
 -			await Zotero.Connector.ping();
@@ -22,19 +47,33 @@
 -			data.linkMode = 'imported_url';
 -			await Zotero.ItemSaver.saveAttachmentToServer(data, tab);
 -		}
-+		let { items: [item] } = pdf
-+			? await Zotero.ItemSaver.saveStandaloneAttachmentToZotero(data, data.sessionID, tab)
-+			: await Zotero.Connector.callMethod({ method: 'saveSnapshot', timeout: 120e3 },
-+				{ sessionID: data.sessionID, url, title: tab.title || url });
- 		
- 		browser.action.setIcon({
- 			tabId: tab.id,
-@@ -140,7 +135,7 @@
- 		});
- 		browser.action.setTitle({
- 			tabId:tab.id,
+-		
+-		browser.action.setIcon({
+-			tabId: tab.id,
+-			path: Zotero.Connector_Browser.getToolbarIconPaths('images/toolbar/tick.png')
+-		});
+-		browser.action.setTitle({
+-			tabId:tab.id,
 -			title: Zotero.getString('browserAction_saved')
-+			title: `${Zotero.getString(item.status == 'created' ? 'browserAction_saved' : 'lanti_there')} ${item.key}`
- 		});
- 		tabInfo.isPDF = false;
- 	
+-		});
+-		tabInfo.isPDF = false;
+-	
+-	} catch (e) {
+-		if (e.status !== 0) {
+-			Zotero.logError(e);
+-		}
+-		
+-		browser.action.setIcon({
+-			tabId: tab.id,
+-			path: Zotero.Connector_Browser.getToolbarIconPaths('images/toolbar/cross.png')
+-		});
+-		
+-		browser.action.setTitle({
+-			tabId: tab.id,
+-			title: Zotero.getString('browserAction_saveFailed', ZOTERO_CONFIG.CLIENT_NAME)
+-		});
+-	}
++		title: tab.title || (pdf ? new URL(url).pathname.split('/').pop() : url),
++		contentType: pdf ? 'application/pdf' : tabInfo.contentType || 'text/html'
++	});
+ }

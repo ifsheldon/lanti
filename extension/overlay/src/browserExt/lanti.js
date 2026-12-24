@@ -30,38 +30,32 @@ Zotero.Lanti = new function() {
 		return { state: answer.lanti.ready ? 'ready' : 'empty', shows: !!answer.lanti.shows };
 	};
 
-	/** The windows that ask to open the app, by the tab they ask for */
-	const asking = new Map();
+	/** The tabs a window of our own is being opened for */
+	const opening = new Set();
 
 	/**
-	 * Before a save from a page that can't show our panel: when the app isn't there to take it, ask
-	 * to open it in a window of our own.
+	 * Save a page that can't show our panel from a window of our own (saveWindow/), or bring up the
+	 * one that is open for it already.
 	 *
-	 * @returns {Promise<Boolean>} whether to go on
+	 * @param {Object} page - what the window has of the page: `url`, `title`, `contentType`
 	 */
-	this.ready = async function (tab) {
-		if (asking.has(tab.id)) {
-			const win = await asking.get(tab.id);
-			if (win) await browser.windows.update(win.id, { focused: true });
-			return false;
-		}
-		let opened;
-		asking.set(tab.id, new Promise(resolve => opened = resolve));
-		Zotero.Connector_Browser.setKeepServiceWorkerAlive(true);
+	this.saveInWindow = async function (tab, page) {
+		if (opening.has(tab.id)) return;
+		opening.add(tab.id);
 		try {
-			if ((await this.status()).state == 'ready') return true;
-			return await new Promise((resolve, reject) => {
-				Zotero.Connector_Browser.getTabInfo(tab.id).selectCallback = resolve;
-				Zotero.Connector_Browser.openWindow(
-					browser.runtime.getURL('askToOpen/askToOpen.html') + '#' + tab.id,
-					{ width: 460, height: 240, onClose: () => resolve(false) }, tab
-				).then(opened, reject);
-			});
+			const address = browser.runtime.getURL('saveWindow/saveWindow.html') + `?${tab.id}#`;
+			const there = (await browser.tabs.query({})).find(({ url }) => url?.startsWith(address));
+			if (there) {
+				await browser.windows.update(there.windowId, { focused: true });
+				await Zotero.Messaging.sendMessage('saveWindow.pressed', null, there);
+				return;
+			}
+			await Zotero.Connector_Browser.openWindow(
+				address + encodeURIComponent(JSON.stringify({ ...page, tabID: tab.id })),
+				{ width: 400, height: 200 }, tab);
 		}
 		finally {
-			opened();
-			asking.delete(tab.id);
-			Zotero.Connector_Browser.setKeepServiceWorkerAlive(false);
+			opening.delete(tab.id);
 		}
 	};
 

@@ -12,7 +12,7 @@
 /**
  * Whether the app is there to take a paper. When it isn't, the person is asked to open it, and this
  * goes on by itself once it answers. Asked in the page, or in a window of our own where a page takes
- * nothing of ours (askToOpen/).
+ * nothing of ours (saveWindow/).
  *
  * @param {Function} ask - shows a question ({title, message, button1Text, button2Text}), and gives a
  *     promise of the button that was pressed: 1, or anything else for no

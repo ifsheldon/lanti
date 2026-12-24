@@ -1,9 +1,19 @@
 --- a/src/common/inject/pageSaving.js
 +++ b/src/common/inject/pageSaving.js
-@@ -54,6 +54,11 @@
+@@ -54,6 +54,21 @@
  	return Zotero.getString("itemType_attachment");
  }
  
++/** The page being saved: this one, or the one that a window of our own is for (saveWindow/) */
++function thePage() {
++	return Zotero.savedPage || {
++		url: document.location.href,
++		title: document.title,
++		contentType: document.contentType,
++		referrer: document.referrer
++	};
++}
++
 +/** Why something failed, as the app says it, else as the browser does. */
 +function reason(e) {
 +	return e?.value?.message || e?.message || String(e);
@@ -12,7 +22,7 @@
  /**
   * Namespace for page saving related functions injected into pages by the connector
   */
-@@ -94,9 +99,9 @@
+@@ -94,9 +109,9 @@
  	async onPageLoad(force) {
  		if (document.location == "about:blank") return;
  
@@ -25,7 +35,7 @@
  
  		// wrap this in try/catch so that errors will reach logError
  		try {
-@@ -120,9 +125,11 @@
+@@ -120,57 +135,81 @@
  	},
  
  	_initSession(translatorID, saveOptions) {
@@ -38,7 +48,11 @@
  		const sessionID = Zotero.Utilities.randomString();
  		this.sessionDetails = {
  			id: sessionID,
-@@ -133,44 +140,66 @@
+-			url: document.location.href,
++			url: thePage().url,
+ 			translatorID,
+ 			saveOptions
+ 		};
  		return sessionID;
  	},
  
@@ -78,7 +92,8 @@
  		// We have already saved something on this page
  		return this.sessionDetails.id
  			// Same page (no history push)
- 			&& document.location.href == this.sessionDetails.url
+-			&& document.location.href == this.sessionDetails.url
++			&& thePage().url == this.sessionDetails.url
 +			// Nor changed by its scripts, unless the question is still open
 +			&& (!this.sessionDetails.stale || this._asking)
  			// Same translator
@@ -106,6 +121,9 @@
 -			}
 -		}
 -		return items;
+-	},
+-	
+-	_onAttachmentProgress(attachment, progress) {
 +	 * The papers were in the library, and the person left them as they are, or what they chose was
 +	 * refused. Nothing is saved then, and the next press asks again.
 +	 */
@@ -114,9 +132,7 @@
 +		return !!items?.length && items.every(({ report, left }) => {
 +			return left && ['duplicate', 'other_version'].includes(report?.status);
 +		});
- 	},
--	
--	_onAttachmentProgress(attachment, progress) {
++	},
 +
 +	_onAttachmentProgress(attachment, progress, error) {
  		const sessionID = PageSaving.sessionDetails.id;
@@ -125,7 +141,7 @@
  		Zotero.Messaging.sendMessage(
  			"progressWindow.itemProgress",
  			{
-@@ -180,39 +209,77 @@
+@@ -180,39 +219,77 @@
  				title: attachment.title,
  				parentItem: attachment.parentItem,
  				progress,
@@ -209,7 +225,7 @@
  				}
  				callback(returnItems);
  			})();
-@@ -240,38 +307,7 @@
+@@ -240,38 +317,7 @@
  		
  		// Item saver handlers
  		const onItemsSaved = () => {
@@ -249,7 +265,7 @@
  		}
  
  		let options = {
-@@ -282,254 +318,210 @@
+@@ -282,254 +328,213 @@
  			onTranslatorFallback
  		};
  		try {
@@ -299,20 +315,31 @@
 -	async saveAsWebpage({ title=document.title, snapshot: saveSnapshot=true } = {}) {
 -		var result = await Zotero.Inject.checkActionToServer();
 -		if (!result) return;
--
--		var isTextLike = document.contentType.startsWith('text')
-+	async saveAsWebpage({ title=document.title } = {}) {
-+		const isTextLike = document.contentType.startsWith('text')
- 			|| document.contentType.includes('html');
--		if (!isTextLike) {
--			return await this._saveAsStandaloneAttachment({title, saveSnapshot});
--		}
--		return await this._saveAsWebpage({title, saveSnapshot});
++	async saveAsWebpage({ title=thePage().title } = {}) {
++		const { contentType } = thePage();
++		const isTextLike = contentType.startsWith('text')
++			|| contentType.includes('html');
 +		if (isTextLike) return this._saveAsWebpage({ title });
-+		if (document.contentType == 'application/pdf') return this._savePDF({ title });
++		if (contentType == 'application/pdf') return this._savePDF({ title });
 +		Zotero.Messaging.sendMessage("progressWindow.show", [this.sessionDetails.id, null, false, undefined, { phase: 'reading' }]);
 +		this._clearSession();
 +		Zotero.Messaging.sendMessage("progressWindow.done", [false, 'onlyPDF']);
++	},
+ 
+-		var isTextLike = document.contentType.startsWith('text')
+-			|| document.contentType.includes('html');
+-		if (!isTextLike) {
+-			return await this._saveAsStandaloneAttachment({title, saveSnapshot});
++	/** A save that came to nothing: say why, and let the next press begin a new one. */
++	_saveFailed(e) {
++		this._clearSession();
++		if (e.status === 0) {
++			Zotero.Messaging.sendMessage("progressWindow.done", [false, 'clientRequired']);
+ 		}
+-		return await this._saveAsWebpage({title, saveSnapshot});
++		else {
++			Zotero.Messaging.sendMessage("progressWindow.done", [false, 'unexpectedError', reason(e)]);
++		}
  	},
 -	
 -	async _saveAsWebpage({ title, saveSnapshot } = {}) {
@@ -331,27 +358,17 @@
 -			image = "attachment-pdf";
 -		} else {
 -			image = "webpage";
-+	/** A save that came to nothing: say why, and let the next press begin a new one. */
-+	_saveFailed(e) {
-+		this._clearSession();
-+		if (e.status === 0) {
-+			Zotero.Messaging.sendMessage("progressWindow.done", [false, 'clientRequired']);
- 		}
-+		else {
-+			Zotero.Messaging.sendMessage("progressWindow.done", [false, 'unexpectedError', reason(e)]);
-+		}
-+	},
- 
--		Zotero.Messaging.sendMessage("progressWindow.show", [sessionID]);
--		let items = [{
+-		}
 +	async _saveAsWebpage({ title } = {}) {
 +		const details = this.sessionDetails;
 +		const sessionID = details.id;
-+		const url = document.location.toString();
++		const { url, referrer } = thePage();
 +		// The app calls the item by its address
 +		let item = { id: url, itemType: 'webpage', title: title || url };
 +		details.items = [item];
-+
+ 
+-		Zotero.Messaging.sendMessage("progressWindow.show", [sessionID]);
+-		let items = [{
 +		if (!details.answer) this._ask(sessionID);
 +		Zotero.Messaging.sendMessage("progressWindow.itemProgress", {
  			sessionID,
@@ -381,7 +398,7 @@
 +			let report;
 +			try {
 +				report = await Zotero.Connector.callMethod({ method: "saveSnapshot", timeout: 180e3 },
-+					{ sessionID, url, referrer: document.referrer, title: item.title, ...answer });
++					{ sessionID, url, referrer, title: item.title, ...answer });
  			}
 -
 +			catch (e) {
@@ -421,9 +438,9 @@
 -			}
 +			this._saveFailed(e);
  			throw e;
- 		}
- 	},
- 
+-		}
+-	},
+-
 -	async _saveSingleFile(item, data, toServer = false) {
 -		let isSingleFileAvailable = document.contentType.startsWith("text")
 -			|| document.contentType.includes("html");
@@ -469,9 +486,9 @@
 -				Zotero.logError(e);
 -				Zotero.Messaging.sendMessage("progressWindow.itemProgress", { ...snapshotItem, progress: false });
 -			}
--		}
--	},
--
+ 		}
+ 	},
+ 
 -	async _saveAsStandaloneAttachment({ title=document.title } = {}) {
 -		const sessionID = this.sessionDetails.id;
 +	/**
@@ -480,10 +497,11 @@
 +	async _savePDF({ title } = {}) {
 +		const details = this.sessionDetails;
 +		const sessionID = details.id;
++		const { url, contentType, referrer, tabID } = thePage();
  		// document.title is empty on Safari
  		if (!title) {
 -			title = new URL(document.location.href).pathname.split('/').pop();
-+			title = decodeURIComponent(new URL(document.location.href).pathname.split('/').pop());
++			title = decodeURIComponent(new URL(url).pathname.split('/').pop());
  		}
 -		let itemType = "webpage";
 -		// Match the Zotero client's attachment icons
@@ -528,15 +546,19 @@
 -		);
 -
 -		let standaloneAttachment = {
+-			url: document.location.toString(),
+-			mimeType: document.contentType,
 +		let attachment = {
 +			id: item.id,
- 			url: document.location.toString(),
- 			mimeType: document.contentType,
++			url,
++			mimeType: contentType,
  			title,
  			linkMode: "imported_url",
- 			referrer: document.referrer
+-			referrer: document.referrer
 -		}
 -
++			referrer,
++			tabID
 +		};
 +		let itemSaver = details.itemSaver = new Zotero.ItemSaver({ sessionID, baseURI: attachment.url });
 +		itemSaver._items = [item];
@@ -614,7 +636,7 @@
 +			this._answer(null);
 +			this.sessionDetails = {
 +				id: sessionID,
-+				url: document.location.href,
++				url: thePage().url,
 +				translatorID: 'webpage',
 +				saveOptions: {},
 +				answer: { target, tags }
@@ -662,7 +684,7 @@
  	 * Entry point for translation initiated by clicking on the Zotero button or via the
  	 * browser extension context menu by selecting a specific translator or saving
  	 * with selection as a note.
-@@ -545,6 +537,7 @@
+@@ -545,6 +550,7 @@
  		if (this.sessionDetails.translatorID && translatorID != this.sessionDetails.translatorID) {
  			options.resave = true;
  		}
@@ -670,7 +692,7 @@
  		
  		// In some cases, we just reopen the popup instead of saving again
  		if (this._shouldReopenProgressWindow(translatorID, options, translator.itemType)) {
-@@ -556,12 +549,17 @@
+@@ -556,12 +562,17 @@
  		if (translator.itemType === 'multiple' && this.sessionDetails.id && !options.resave) {
  			options.resave = true;
  		}
@@ -689,7 +711,7 @@
  		let delay = translator.itemType == 'multiple' ? 100 : 0;
  		let sendShowMessage = () => {
  			Zotero.Messaging.sendMessage(
-@@ -570,6 +568,8 @@
+@@ -570,6 +581,8 @@
  					sessionID,
  					null,
  					false,
@@ -698,7 +720,7 @@
  				]
  			);
  		}
-@@ -577,10 +577,10 @@
+@@ -577,10 +590,10 @@
  		// a long time, probably due to how non-focused tabs are deprioritized in the event loop and causes
  		// the progress window to not be displayed/updated properly
  		if (delay) {
@@ -711,7 +733,7 @@
  		}
  		
  		try {
-@@ -589,11 +589,18 @@
+@@ -589,11 +602,18 @@
  			if (!options.fallbackOnFailure) {
  				translators = translators.slice(0, 1)
  			}
@@ -731,7 +753,7 @@
  			// Clear session details on failure, so another save click tries again
  			this._clearSession();
  			// We delay opening the progressWindow for multiple items so we don't have to flash it
-@@ -613,9 +620,12 @@
+@@ -613,83 +633,43 @@
  			if ((isAccessLimitingTranslator && isHTTPErrorForbidden) || isHTTPErrorTooManyRequests) {
  				Zotero.Messaging.sendMessage("progressWindow.done", [false, 'siteAccessLimits', translator.label]);
  			}
@@ -745,7 +767,13 @@
  		}
  	},
  
-@@ -628,68 +638,25 @@
+ 	/**
+ 	 * Entry point for clicking on the Zotero button to save when no translators are available
+ 	 */
+-	async onSaveAsWebpage([ title=document.title, options={} ]) {
++	async onSaveAsWebpage([ title=thePage().title, options={} ]) {
+ 		var result = await Zotero.Inject.checkActionToServer();
+ 		if (!result) return;
  
  		Zotero.debug(`PageSaving.onSaveAsWebpage: Saving webpage, ${JSON.stringify(options)}`);
  
@@ -764,7 +792,7 @@
  			return Zotero.Messaging.sendMessage("progressWindow.show", [this.sessionDetails.id]);
  		}
 +		// Asked about another page, and that one is gone
-+		if (this._asking && document.location.href != this.sessionDetails.url) {
++		if (this._asking && thePage().url != this.sessionDetails.url) {
 +			options.resave = true;
 +		}
  		

@@ -27,6 +27,18 @@ body {
 	outline: none;
 }
 
+/* Alone in a window of our own (saveWindow/) */
+body.in-window { margin: 0; }
+.in-window .ProgressWindow-box {
+	width: auto;
+	max-width: none;
+	margin: 0;
+	padding: 14px 16px;
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
+}
+
 /* Hack to check whether the mouse is over the pane when switching back from another tab.
    We use a property that has no effect and check its computed state in handleVisibilityChange(). */
 .ProgressWindow-box:hover {

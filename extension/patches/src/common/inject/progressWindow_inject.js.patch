@@ -1,6 +1,6 @@
 --- a/src/common/inject/progressWindow_inject.js
 +++ b/src/common/inject/progressWindow_inject.js
-@@ -51,15 +51,15 @@
+@@ -51,19 +51,21 @@
  	window.Zotero.progressWindowReady = frameReadyDeferred.promise;
  	
  	var currentSessionID;
@@ -20,7 +20,13 @@
  	var blurred = false;
  	var frameSrc;
  	var frameIsHidden = false;
-@@ -84,6 +84,12 @@
+ 	frameSrc = Zotero.getExtensionURL('progressWindow/progressWindow.html');
++	// A window of our own (saveWindow/), which it fills
++	if (window.location.href.startsWith(Zotero.getExtensionURL('saveWindow/'))) frameSrc += '?window';
+ 	var scrollX;
+ 	var scrollY;
+ 	var zoteroFrame;
+@@ -84,6 +86,12 @@
  		});
  	}
  	
@@ -33,7 +39,7 @@
  	function changeHeadline() {
  		isReadOnly = arguments.length <= 2;
  		addEvent("changeHeadline", Array.from(arguments));
-@@ -97,29 +103,24 @@
+@@ -97,29 +105,24 @@
  	/**
  	 * Get selected collection and collections list from client and update popup
  	 */
@@ -71,7 +77,7 @@
  			}
  			return;
  		}
-@@ -140,7 +141,8 @@
+@@ -140,7 +143,8 @@
  		if (!prefix) {
  			prefix = Zotero.getString('progressWindow_savingTo');
  		}
@@ -81,7 +87,16 @@
  			id,
  			name: response.name,
  			filesEditable: response.filesEditable
-@@ -185,11 +187,6 @@
+@@ -178,6 +182,8 @@
+ 	}
+ 	
+ 	function hideFrame() {
++		// A window of our own is there for it alone
++		if (Zotero.savedPage) return Zotero.savedPage.close();
+ 		insideIframe = false;
+ 		
+ 		var frame = zoteroFrame?.frame;
+@@ -185,11 +191,6 @@
  			frame.style.display = 'none';
  			addEvent("hidden");
  		}
@@ -93,7 +108,7 @@
  	}
  	
  	function resetFrame() {
-@@ -225,7 +222,7 @@
+@@ -225,7 +226,7 @@
  	function startCloseTimer(delay) {
  		// Don't start the timer if the mouse is over the popup or the tags box has focus
  		if (insideIframe) return;
@@ -102,7 +117,7 @@
  		
  		if (!delay) delay = 5000;
  		stopCloseTimer();
-@@ -243,7 +240,7 @@
+@@ -243,7 +244,7 @@
  		zoteroFrame = new Zotero.Frame({
  			id: frameID,
  			src: frameSrc,
@@ -111,7 +126,7 @@
  			'data-single-file-hidden-frame': ''
  		}, {
  			position: 'fixed',
-@@ -256,8 +253,8 @@
+@@ -256,14 +257,17 @@
  			border: "none",
  			padding: "none",
  			margin: "initial",
@@ -122,8 +137,22 @@
  			zIndex: 2147483647,
  			display: 'none',
  			// frame becomes scrollable if the user zooms in (wcag 1.4.10), or half of it will be inaccessible
-@@ -295,68 +292,18 @@
- 			iframe.style.height = (data.height + 33) + "px";
+ 			maxHeight: '90vh' 
+ 		});
+ 		var iframe = zoteroFrame.frame;
++		if (Zotero.savedPage) {
++			Object.assign(iframe.style, { position: 'static', width: '100%', maxWidth: 'none', maxHeight: 'none' });
++		}
+ 	
+ 		// Keep track of clicks on the window so that when the iframe document is blurred we can
+ 		// distinguish between a click on the document and switching to another window
+@@ -292,72 +296,23 @@
+ 		
+ 		// Adjust iframe height when inner document is resized
+ 		addMessageListener('progressWindowIframe.resized', function(data) {
+-			iframe.style.height = (data.height + 33) + "px";
++			iframe.style.height = (data.height + (Zotero.savedPage ? 0 : 33)) + "px";
++			Zotero.savedPage?.fit();
  		});
  		
 -		// Update the client or API with changes
@@ -188,25 +217,26 @@
 -				handleUpdated(data)
 -			}
 +			return tellPage(action, data);
-+		});
+ 		});
 +
 +		addMessageListener('progressWindowIframe.hold', function (value) {
 +			held = value;
 +			if (held) stopCloseTimer();
 +			else if (closeOnLeave) startCloseTimer(closeOnLeave);
- 		});
--		
++		});
+ 		
 -		// Sent by the progress window when changes are made in the target selector
 -		addMessageListener('progressWindowIframe.updated', handleUpdated);
- 		
+-		
  		// Keep track of when the mouse is over the popup, for various purposes
  		addMessageListener('progressWindowIframe.mouseenter', handleMouseEnter);
-@@ -367,11 +314,14 @@
+ 		addMessageListener('progressWindowIframe.mouseleave', handleMouseLeave);
+@@ -367,11 +322,14 @@
  		
  		addMessageListener('progressWindowIframe.blurred', async function() {
  			blurred = true;
 +			// The page can be read and scrolled while the popup asks
-+			if (asking) return;
++			if (asking || Zotero.savedPage) return;
  			
  			// Hide iframe if it loses focus and the user recently clicked on the main page
  			// (i.e., they didn't just switch to another window)
@@ -216,7 +246,7 @@
  				hideFrame();
  			}
  		});
-@@ -403,20 +353,6 @@
+@@ -403,20 +361,6 @@
  			iframe.style.display = 'block';
  		}
  		
@@ -237,7 +267,7 @@
  		return iframe;
  	}
  	
-@@ -428,7 +364,8 @@
+@@ -428,7 +372,8 @@
  		// (e.g., when displaying the Select Items window) we can skip displaying it
  		frameIsHidden = false;
  		
@@ -247,7 +277,7 @@
  		if (typeof filesEditable != "undefined") {
  			isFilesEditable = filesEditable;
  		}
-@@ -442,17 +379,24 @@
+@@ -442,17 +387,24 @@
  				// but is enabled when a save finishes, so we have to redisable it for a new session.)
  				closeOnLeave = false;
  				lastSuccessfulTarget = null;
@@ -273,7 +303,7 @@
  		}
  		
  		return true;
-@@ -499,13 +443,13 @@
+@@ -499,13 +451,13 @@
  			// iframe mouseLeave event is automatically fired, and either way we don't want the progress window
  			// to be displayed forever.
  			closeOnLeave = 8000;
@@ -292,7 +322,7 @@
  		if (returnValue[0]) {
  			startCloseTimer(3000);
  			addEvent("willHide");
-@@ -515,7 +459,9 @@
+@@ -515,7 +467,9 @@
  				returnValue.push('translationError');
  			}
  			addError(returnValue[1], ...returnValue.slice(2));
