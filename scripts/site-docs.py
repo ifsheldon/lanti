@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The site's documentation, made from its Markdown.
+"""The site's documentation, made from its Markdown, and the scripts that install the command alone.
 
-  scripts/site-docs.py            write the pages and llms-full.txt
+  scripts/site-docs.py            write the pages, llms-full.txt and install-cli.sh and .ps1
   scripts/site-docs.py --check    write nothing; fail if any of them isn't what the Markdown says
 
 Each language has an llms.txt, written by hand: its groups and links are the table of contents, and
@@ -13,11 +13,17 @@ shown where its link is shared: its own address, and a picture that is there.
 
 The Markdown is a small part of it: headings (`## Title {#id}`), paragraphs of one line, one level of
 lists, tables, fenced code, pictures on their own line, bold, code and links.
+
+install-cli.sh and install-cli.ps1 are the release's own install scripts, set to leave out the app
+(.github/release/render-install.sh). They are written here because the site serves them.
 """
 import html
+import os
 import pathlib
 import re
+import subprocess
 import sys
+import tempfile
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / "site"
 WORDS = {
@@ -103,7 +109,7 @@ def body(name, text):
         elif line.startswith("```"):
             end = lines.index("```", i + 1)
             # The commands to run have a button that copies them (copy.js)
-            run = ' class="run"' if line == "```sh" else ""
+            run = ' class="run"' if line in ("```sh", "```powershell") else ""
             out.append(f"<pre{run}><code>" + html.escape("\n".join(lines[i + 1 : end]), False) + "</code></pre>")
             i = end + 1
         elif m := re.fullmatch(r"## (.+) \{#([a-z0-9-]+)\}", line):
@@ -234,6 +240,19 @@ def check_links(made, known, base):
                 problems.append(f"{path}: {link}: no such section")
 
 
+def install_scripts():
+    render = SITE.parent / ".github/release/render-install.sh"
+    brand = (SITE.parent / "apps/desktop/src/brand.rs").read_text(encoding="utf-8")
+    repo = re.search(r'const SOURCE: &str = "https://github\.com/([^"]+)"', brand)[1]
+    made = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("install-cli.sh", "install-cli.ps1"):
+            out = pathlib.Path(tmp) / name
+            subprocess.run(["bash", render, out], check=True, env={**os.environ, "GITHUB_REPOSITORY": repo})
+            made[name] = out.read_text(encoding="utf-8")
+    return made
+
+
 def main():
     check = sys.argv[1:] == ["--check"]
     if sys.argv[1:] and not check:
@@ -248,11 +267,12 @@ def main():
     for old in [*SITE.glob("docs/**/index.html"), *SITE.glob("zh/docs/**/index.html")]:
         if str(old.relative_to(SITE)) not in made:
             problems.append(f"{old.relative_to(SITE)} has no Markdown: delete it")
+    made |= install_scripts()
     for path, text in made.items():
         file = SITE / path
         if check:
             if not file.is_file() or file.read_text(encoding="utf-8") != text:
-                problems.append(f"{path} isn't what its Markdown says: run scripts/site-docs.py")
+                problems.append(f"{path} isn't what it is made from: run scripts/site-docs.py")
         else:
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(text, encoding="utf-8", newline="\n")

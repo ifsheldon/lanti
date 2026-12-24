@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory(dir=target, prefix="deploy-") as tmp:
     for lang in ("", "zh/"):
         for name in ("llms.txt", "llms-full.txt"):
             require(lang + name)
-    for name in ("vercel.json", "pics/share-en.png", "pics/share-zh.png", "try/try.js", "try/boot.js", "try/app.js", "try/app.data"):
+    for name in ("vercel.json", "install-cli.sh", "install-cli.ps1", "pics/share-en.png", "pics/share-zh.png", "try/try.js", "try/boot.js", "try/app.js", "try/app.data"):
         require(name)
 
     # Check the exact binary requested by this page before caching it for a year.

@@ -1,6 +1,6 @@
 # Command line
 
-Nearly everything the app does with your library, the `lanti` command can do without opening a window. To install it, see [Working with agents](/docs/agents/#setup).
+Nearly everything the app does with your library, the `lanti` command can do without opening a window. To install it, see [Working with agents](/docs/agents/#setup), or [Get started](/docs/#cli-only) for the command without the app.
 
 Every command explains itself, as in `lanti lib add --help`. `lanti --help` lists them all.
 

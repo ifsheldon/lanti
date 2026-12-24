@@ -14,7 +14,9 @@
 #   6. Linux: installing again replaces what the script installed, and a file or a link of the
 #      person's own of the same name is neither replaced nor removed; a relative READER_INSTALL
 #      leads to absolute paths; and as root, what's installed is root's, whoever packed the release
-#      (1001 is the first account after the usual one: it could change a program root runs).
+#      (1001 is the first account after the usual one: it could change a program root runs);
+#   7. install-cli.sh, the same script for the command alone: installs that and no app, refuses what
+#      6 and 2 refuse, leaves the app's own command alone, and uninstalling takes the command away.
 # Nothing outside a temporary directory is touched.
 #   scripts/install-check.sh
 set -eu
@@ -57,6 +59,16 @@ else
   # Another account's on purpose, as a release's once was: what root installs is root's all the same.
   tar --owner=1001 --group=1001 -czf "$rel/$CLI-0.0.1-$os-$arch.tar.gz" -C "$T/stage" "$CLI" "$APP" "$ID.desktop" icons
 fi
+# The command alone. On macOS a real program: the script knows its own by what a program holds.
+mkdir "$T/alone"
+if [ "$os" = darwin ]; then
+  printf '#include <stdio.h>\nint main(void) { puts("%s 0.0.1"); return "%s"[0] == 0; }\nconst char id[] = "%s";\n' "$CLI" "$ID" "$ID" > "$T/alone.c"
+  cc -o "$T/alone/$CLI" "$T/alone.c"
+  tar -czf "$rel/$CLI-0.0.1-darwin-arm64.tar.gz" -C "$T/alone" "$CLI"
+else
+  stand_in "$T/alone/$CLI"
+  tar -czf "$rel/$CLI-0.0.1-linux-$arch-musl.tar.gz" -C "$T/alone" "$CLI"
+fi
 # The release scripts, with the throwaway key's public half in place of the real one.
 tree=$T/tree
 mkdir -p "$tree/apps/desktop/src" "$tree/apps/cli"
@@ -69,6 +81,7 @@ PATH="$signing_path" openssl pkey -in "$T/key.pem" -pubout -out "$tree/.github/r
 mv "$T/sums" "$rel/SHA256SUMS"
 PATH="$signing_path" RELEASE_SIGNING_KEY=$(cat "$T/key.pem") bash "$tree/.github/release/sign-checksums.sh" "$rel" >/dev/null
 GITHUB_REPOSITORY=example/example bash "$tree/.github/release/render-install.sh" "$T/install.sh"
+GITHUB_REPOSITORY=example/example bash "$tree/.github/release/render-install.sh" "$T/install-cli.sh"
 
 # PATHs with every system tool but the ones that check signatures, and but openssl (ssh-keygen
 # then checks, as on a stock Mac).
@@ -162,6 +175,40 @@ if [ "$os" = linux ]; then
   mkdir "$T/i$n"
   (cd "$T/i$n" && again READER_INSTALL=bin) && rc=0 || rc=$?
   check "Linux: a relative folder gives the launcher an absolute path" '[ $rc = 0 ] && grep -Fq "Exec=\"$T/i$n/bin/$APP\"" "$T/i$n/share/applications/$ID.desktop"'
+fi
+
+# alone [VAR=value...] [-- <argument>]: install-cli.sh, into the place `run` last used.
+alone() {
+  vars="READER_RELEASE_URL=file://$rel"
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do vars="$vars $1"; shift; done
+  [ $# = 0 ] || shift
+  # shellcheck disable=SC2086 # plain VAR=value words
+  env -i HOME="$T/home$n" PATH="$STOCK" READER_INSTALL="$T/i$n/bin" XDG_DATA_HOME="$T/i$n/share" $vars sh "$T/install-cli.sh" "$@" > "$T/out" 2>&1
+}
+run "$STOCK" "$rel"
+[ "$os" = darwin ] && theirs=$(readlink "$T/i$n/bin/$CLI") || theirs=$(cksum < "$T/i$n/bin/$CLI")
+alone && rc=0 || rc=$?
+[ "$os" = darwin ] && now=$(readlink "$T/i$n/bin/$CLI") || now=$(cksum < "$T/i$n/bin/$CLI")
+check "the command alone: the app's own command is left as it is" '[ $rc = 0 ] && [ "$now" = "$theirs" ] && grep -q "brought it" "$T/out"'
+n=$((n + 1))
+alone READER_RELEASE_URL="file://$T/bad" && rc=0 || rc=$?
+check "the command alone: refuses a release whose signature doesn't verify" '[ $rc != 0 ] && [ ! -e "$T/i$n" ]'
+alone && rc=0 || rc=$?
+check "the command alone: installs it and no app" '[ $rc = 0 ] && grep -qi "verified the release" "$T/out" && cmp -s "$T/alone/$CLI" "$T/i$n/bin/$CLI" && [ "$(find "$T/i$n" "$T/home$n" -type f 2>/dev/null)" = "$T/i$n/bin/$CLI" ]'
+echo older >> "$T/i$n/bin/$CLI"
+alone && rc=0 || rc=$?
+check "the command alone: installing again replaces it" '[ $rc = 0 ] && cmp -s "$T/alone/$CLI" "$T/i$n/bin/$CLI"'
+alone -- uninstall && rc=0 || rc=$?
+check "the command alone: uninstalling removes it" '[ $rc = 0 ] && [ ! -e "$T/i$n/bin/$CLI" ]'
+echo mine > "$T/i$n/bin/$CLI"
+alone && rc=0 || rc=$?
+check "the command alone: a file of the person's own isn't replaced" '[ $rc != 0 ] && [ "$(cat "$T/i$n/bin/$CLI")" = mine ]'
+alone -- uninstall && rc=0 || rc=$?
+check "the command alone: nor removed by uninstalling" '[ $rc = 0 ] && [ "$(cat "$T/i$n/bin/$CLI")" = mine ]'
+if [ "$os" = darwin ]; then
+  cp "$T/alone/$CLI" "$T/i$n/bin/$CLI"
+  env -i HOME="$T/home$n" PATH="$STOCK" READER_RELEASE_URL="file://$rel" READER_INSTALL="$T/i$n/bin" READER_APPLICATIONS="$T/i$n/Applications" sh "$T/install.sh" > "$T/out" 2>&1 && rc=0 || rc=$?
+  check "macOS: installing the app later turns the command alone into its link" '[ $rc = 0 ] && [ -L "$T/i$n/bin/$CLI" ]'
 fi
 
 [ "$fails" = 0 ] && echo "install-check: all passed ($os-$arch)" || { echo "install-check: $fails failed ($os-$arch)"; exit 1; }

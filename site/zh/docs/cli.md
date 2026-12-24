@@ -1,6 +1,6 @@
 # 命令行
 
-应用里管理文献库的功能，`lanti` 命令基本都能做，不用打开窗口。怎么安装见[和智能体一起用](/zh/docs/agents/#setup)。
+应用里管理文献库的功能，`lanti` 命令基本都能做，不用打开窗口。怎么安装见[和智能体一起用](/zh/docs/agents/#setup)；不装应用、只装命令，见[开始使用](/zh/docs/#cli-only)。
 
 每个命令都有自己的说明，比如 `lanti lib add --help`。`lanti --help` 列出全部命令。
 

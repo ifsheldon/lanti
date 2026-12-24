@@ -26,11 +26,23 @@ To have a look first, [try it in your browser](https://lanti.reify.ing/try/), wi
 
 ### The command line alone
 
-The app comes with the `lanti` command. For a server, download the command by itself from the [releases on GitHub](https://github.com/ifsheldon/lanti/releases):
+The app comes with the `lanti` command. Where you don’t need the app, on a server for example, you can install the command by itself.
 
-- **Linux:** the one ending in `-musl.tar.gz`, which runs on any distribution
-- **macOS:** the one ending in `darwin-arm64.tar.gz`
-- **Windows:** `lanti-VERSION-windows-x64.exe`, or `arm64`
+On macOS and Linux, run this in a terminal:
+
+```sh
+curl -fsSL https://lanti.reify.ing/install-cli.sh | sh
+```
+
+On Windows, run this in PowerShell:
+
+```powershell
+irm https://lanti.reify.ing/install-cli.ps1 | iex
+```
+
+You don’t need to be an administrator. A Mac needs Apple silicon; any Linux distribution will do. To update it later, run `lanti update`.
+
+On macOS and Linux, the command goes in `~/.local/bin`. If your terminal can’t find `lanti`, add that folder to your `PATH`.
 
 ### Build it yourself
 
@@ -681,7 +693,7 @@ There are no commands for changing tags or details or for writing notes. Agents 
 
 ## Command line
 
-Nearly everything the app does with your library, the `lanti` command can do without opening a window. To install it, see [Working with agents](https://lanti.reify.ing/docs/agents/#setup).
+Nearly everything the app does with your library, the `lanti` command can do without opening a window. To install it, see [Working with agents](https://lanti.reify.ing/docs/agents/#setup), or [Get started](https://lanti.reify.ing/docs/#cli-only) for the command without the app.
 
 Every command explains itself, as in `lanti lib add --help`. `lanti --help` lists them all.
 

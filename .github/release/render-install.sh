@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # render-install.sh <out>: writes the install script named like <out> (install.sh or install.ps1,
-# beside this) with the product's names, its GitHub repository (GITHUB_REPOSITORY, else the origin
-# remote) and, when .github/release/signing.pub exists, the release key it checks SHA256SUMS.sig
+# beside this; install-cli.sh and install-cli.ps1 are the same two, set to install the CLI alone)
+# with the product's names, its GitHub repository (GITHUB_REPOSITORY, else the origin remote) and, when .github/release/signing.pub exists, the release key it checks SHA256SUMS.sig
 # (OpenSSL) and SHA256SUMS.sshsig (ssh-keygen) with.
 . "$(dirname "$0")/lib.sh"
 
@@ -17,8 +17,11 @@ if [ -f "$release/signing.pub" ]; then
   ssh=$({ printf '\0\0\0\x0bssh-ed25519\0\0\0\x20'; printf '%s' "$key" | openssl base64 -d -A | tail -c 32; } | openssl base64 -A)
   [ "${#ssh}" = 68 ] || die "signing.pub is not an ed25519 key."
 fi
+name=$(basename "$1")
+cli_only=
+case "$name" in install-cli.*) cli_only=1 name=install.${name##*.} ;; esac
 sed -e "s|@NAME@|$NAME|g" -e "s|@ID@|$ID|g" -e "s|@CLI@|$CLI|g" -e "s|@REPO@|$repo|g" \
-  -e "s|@SIGNING_KEY@|$key|g" -e "s|@SSH_KEY@|$ssh|g" \
-  "$release/$(basename "$1")" > "$1.next"
+  -e "s|@SIGNING_KEY@|$key|g" -e "s|@SSH_KEY@|$ssh|g" -e "s|@CLI_ONLY@|$cli_only|g" \
+  "$release/$name" > "$1.next"
 chmod 755 "$1.next"
 mv "$1.next" "$1"

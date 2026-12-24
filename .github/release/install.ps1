@@ -4,6 +4,10 @@
 #   irm https://github.com/@REPO@/releases/latest/download/install.ps1 | iex
 #   & ([scriptblock]::Create((irm https://github.com/@REPO@/releases/latest/download/install.ps1))) -Uninstall
 #
+# install-cli.ps1, which the website serves (scripts/site-docs.py), is this script too, with $cliOnly
+# set (render-install.sh): it installs @CLI@.exe alone, without the app, in READER_INSTALL (default
+# %LOCALAPPDATA%\Programs\@NAME@ CLI), and puts that folder on the user's PATH.
+#
 # READER_VERSION, READER_RELEASE_URL and READER_ALLOW_UNVERIFIED as install.sh takes them
 # (environment variables, since `irm | iex` passes no arguments).
 #
@@ -21,6 +25,7 @@ $id = '@ID@'
 $cli = '@CLI@'
 $repo = '@REPO@'
 $sshKey = '@SSH_KEY@'
+$cliOnly = '@CLI_ONLY@' -ne ''
 # The setup's Apps & features entry (apps/setup/src/register.rs).
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$id"
 
@@ -31,6 +36,36 @@ function Fail([string]$message) {
 
 function Flag([string]$var) { (Get-Item "env:$var" -ErrorAction SilentlyContinue).Value -in @('1', 'true', 'yes') }
 
+$cliDir = if ($env:READER_INSTALL) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:READER_INSTALL).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA "Programs\$name CLI" }
+
+# The user's PATH with $cliDir added or removed, its %VARIABLES% kept as they are written.
+function Edit-UserPath([bool]$add) {
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $current = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $parts = @($current -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $cliDir })
+    if ($add) { $parts += $cliDir }
+    $next = $parts -join ';'
+    if ($next -eq $current) { return }
+    $key.SetValue('Path', $next, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+  } finally { $key.Close() }
+  # Setting any variable this way (this one is only removed) tells the open programs, so a new
+  # terminal has the new PATH without signing out.
+  [Environment]::SetEnvironmentVariable("$cli-install", [NullString]::Value, 'User')
+}
+
+if ($Uninstall -and $cliOnly) {
+  if (-not (Test-Path -LiteralPath "$cliDir\$cli.exe")) { Write-Host "$cliDir\$cli.exe isn't there."; return }
+  Remove-Item -Force -LiteralPath "$cliDir\$cli.exe"
+  # A folder with anything else in it is the person's, and so is its place on the PATH.
+  if (-not (Get-ChildItem -Force -LiteralPath $cliDir)) {
+    Remove-Item -LiteralPath $cliDir
+    Edit-UserPath $false
+  }
+  Write-Host "Removed $cliDir\$cli.exe"
+  return
+}
+
 if ($Uninstall) {
   $entry = Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue
   if (-not $entry) { Write-Host "$name isn't installed."; return }
@@ -38,6 +73,14 @@ if ($Uninstall) {
   if ($p.ExitCode -ne 0) { Fail "the uninstaller stopped (exit $($p.ExitCode))" }
   Write-Host "Removed $name. Settings and the saved session stay where $name keeps them."
   return
+}
+
+if ($cliOnly) {
+  $app = Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue
+  if ($app -and (Test-Path -LiteralPath "$($app.InstallLocation.TrimEnd('\'))\bin\$cli.exe")) {
+    Write-Host "$cli is there already: $name, the app, brought it and updates it."
+    return
+  }
 }
 
 # Windows PowerShell 5.1 speaks TLS 1.0 unless told.
@@ -91,24 +134,45 @@ try {
     }
   }
 
-  # The installer for this machine, from SHA256SUMS.
-  $line = Get-Content $sums | Where-Object { $_ -match "^([0-9a-f]{64})\s+\*?($([regex]::Escape($cli))-setup-(.+)-windows-$arch\.exe)$" } | Select-Object -First 1
-  if (-not $line) { Fail "the release at $base has no windows-$arch installer" }
+  # The installer (or the CLI alone) for this machine, from SHA256SUMS. A version starts with a digit.
+  $prefix = if ($cliOnly) { "$cli-" } else { "$cli-setup-" }
+  $line = Get-Content $sums | Where-Object { $_ -match "^([0-9a-f]{64})\s+\*?($([regex]::Escape($prefix))([0-9].*)-windows-$arch\.exe)$" } | Select-Object -First 1
+  if (-not $line) { Fail "the release at $base has no $prefix*-windows-$arch.exe" }
   $null = $line -match "^([0-9a-f]{64})\s+\*?(\S+)$"
   $expected = $Matches[1]; $setupName = $Matches[2]
-  $version = $setupName -replace "^$([regex]::Escape($cli))-setup-", '' -replace "-windows-$arch\.exe$", ''
+  $version = $setupName -replace "^$([regex]::Escape($prefix))", '' -replace "-windows-$arch\.exe$", ''
   # This release's own address from here on: a newer one may come out meanwhile.
   if ($base -eq "$releases/latest/download") { $base = "$releases/download/v$version" }
-  Write-Host "Downloading $name $version for windows-$arch..."
+  Write-Host "Downloading $(if ($cliOnly) { $cli } else { $name }) $version for windows-$arch..."
   try { $setup = Get-ReleaseFile $setupName } catch { Fail "could not download $setupName from $base" }
   $actual = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
   if ($actual -ne $expected) { Fail "checksum mismatch for $setupName (expected $expected, got $actual)" }
 
-  $p = Start-Process -FilePath $setup -ArgumentList '--silent' -Wait -PassThru
-  if ($p.ExitCode -ne 0) { Fail "the installer stopped (exit $($p.ExitCode))" }
+  if ($cliOnly) {
+    New-Item -ItemType Directory -Force $cliDir | Out-Null
+    # Renamed into place whole: a copy cut short is never what's installed.
+    Copy-Item -Force -LiteralPath $setup -Destination "$cliDir\$cli.exe.partial"
+    try { Move-Item -Force -LiteralPath "$cliDir\$cli.exe.partial" -Destination "$cliDir\$cli.exe" } catch {
+      Remove-Item -Force -LiteralPath "$cliDir\$cli.exe.partial" -ErrorAction SilentlyContinue
+      Fail "can't replace $cliDir\$cli.exe; if it is running, stop it and try again ($($_.Exception.Message))"
+    }
+  } else {
+    $p = Start-Process -FilePath $setup -ArgumentList '--silent' -Wait -PassThru
+    if ($p.ExitCode -ne 0) { Fail "the installer stopped (exit $($p.ExitCode))" }
+  }
 } finally {
   Pop-Location
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+}
+
+if ($cliOnly) {
+  Edit-UserPath $true
+  # This window's own PATH, so that the command runs here too.
+  if (($env:Path -split ';') -notcontains $cliDir) { $env:Path = "$env:Path;$cliDir" }
+  Write-Host "Installed $(& "$cliDir\$cli.exe" --version) to $cliDir"
+  if ($unverified) { Write-Host "Signature NOT verified ($unverified)." }
+  Write-Host "Run $cli here or in a new terminal. To update it later, run $cli update"
+  return
 }
 
 $entry = Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue

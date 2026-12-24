@@ -20,11 +20,23 @@ macOS 版、Windows 版和用这条命令装的，都会自动更新。用 Linux
 
 ## 只装命令行 {#cli-only}
 
-应用里带着 `lanti` 命令。要在服务器上用，可以从 [GitHub 的发布页](https://github.com/ifsheldon/lanti/releases)单独下载：
+应用里带着 `lanti` 命令。不需要应用的话，比如在服务器上，可以只装命令。
 
-- **Linux：** 以 `-musl.tar.gz` 结尾的，什么发行版都能用
-- **macOS：** 以 `darwin-arm64.tar.gz` 结尾的
-- **Windows：** `lanti-版本号-windows-x64.exe`，或者 `arm64` 的
+macOS 和 Linux，在终端里运行：
+
+```sh
+curl -fsSL https://lanti.reify.ing/install-cli.sh | sh
+```
+
+Windows，在 PowerShell 里运行：
+
+```powershell
+irm https://lanti.reify.ing/install-cli.ps1 | iex
+```
+
+不需要管理员权限。Mac 要 Apple 芯片，Linux 什么发行版都行。以后运行 `lanti update` 更新。
+
+在 macOS 和 Linux 上，命令装在 `~/.local/bin`。终端说找不到 `lanti` 的话，把这个文件夹加进 `PATH`。
 
 ## 自己编译 {#build}
 

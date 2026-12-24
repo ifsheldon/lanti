@@ -4,6 +4,10 @@
 #   curl -fsSL https://github.com/@REPO@/releases/latest/download/install.sh | sh
 #   curl -fsSL https://github.com/@REPO@/releases/latest/download/install.sh | sh -s -- uninstall
 #
+# install-cli.sh, which the website serves (scripts/site-docs.py), is this script too, with cli_only
+# set (render-install.sh): it installs @CLI@ alone, without the app, in READER_INSTALL. On
+# Linux that is the static build, which runs on any distribution.
+#
 # READER_VERSION       a version to install instead of the newest
 # READER_INSTALL       directory for @CLI@ (and on Linux the app): default ~/.local/bin
 # READER_APPLICATIONS  macOS: where @NAME@.app goes; default /Applications, or ~/Applications
@@ -32,6 +36,7 @@ cli="@CLI@"
 repo="@REPO@"
 signing_key="@SIGNING_KEY@"
 ssh_key="@SSH_KEY@"
+cli_only="@CLI_ONLY@"
 app="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')-desktop"
 
 fail() {
@@ -78,6 +83,7 @@ if [ "$os" = linux ]; then
       ;;
     *) fail "READER_LIBC must be gnu or musl, not $READER_LIBC" ;;
   esac
+  [ -z "$cli_only" ] || libc="-musl"
 fi
 
 # absolute <path>: a relative one, from this folder: the launcher entry, the receipt and the link
@@ -136,11 +142,12 @@ our_link() {
   esac
 }
 
-# ours <file>: Linux: whether it is this app's CLI or the app itself, as this script puts them there:
-# a program, not a link to one, that holds the app's id. It isn't asked for its version: that
+# ours <file>: whether it is this app's CLI or, on Linux, the app itself, as this script puts them
+# there: a program, not a link to one, that holds the app's id. It isn't asked for its version: that
 # would run whatever has the name.
 ours() {
-  [ -f "$1" ] && [ ! -L "$1" ] && [ "$(head -c 4 "$1" | LC_ALL=C tr -d '\0\177')" = ELF ] &&
+  [ "$os" = linux ] && magic=7f454c46 || magic=cffaedfe
+  [ -f "$1" ] && [ ! -L "$1" ] && [ "$(od -An -tx1 -N4 "$1" | tr -d ' \n')" = "$magic" ] &&
     LC_ALL=C tr '\0' '\n' < "$1" 2>/dev/null | LC_ALL=C grep -Fq "$id"
 }
 
@@ -153,6 +160,21 @@ stop_staying() {
     echo "Removed $autostart"
   fi
   rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/$id/staying"
+}
+
+uninstall_cli() {
+  if [ ! -e "$dir/$cli" ] && [ ! -L "$dir/$cli" ]; then
+    echo "$dir/$cli isn't there."
+  elif ours "$dir/$app" || our_link "$dir/$cli"; then
+    echo "Left $dir/$cli alone: it belongs to the app." >&2
+  elif ours "$dir/$cli"; then
+    rm -f "${dir:?}/${cli:?}"
+    for text in $texts; do rm -f "${shared:?}/${text:?}"; done
+    rmdir "$shared" 2>/dev/null || true
+    echo "Removed $dir/$cli"
+  else
+    echo "Left $dir/$cli alone: it isn't $name's." >&2
+  fi
 }
 
 uninstall() {
@@ -200,7 +222,7 @@ for arg in "$@"; do
   esac
 done
 if [ "$action" = uninstall ]; then
-  uninstall
+  if [ -n "$cli_only" ]; then uninstall_cli; else uninstall; fi
   exit 0
 fi
 
@@ -213,11 +235,17 @@ else
   fail "sha256sum or shasum is required to verify the download"
 fi
 
+# The command the app brought is the app's to update.
+if [ -n "$cli_only" ] && { ours "$dir/$app" || { our_link "$dir/$cli" && [ -e "$dir/$cli" ]; }; }; then
+  echo "$dir/$cli is there already: $name, the app, brought it and updates it."
+  exit 0
+fi
+
 # Someone else's program of the same name is never replaced, and the app's updater would replace a
 # CLI beside it: so nothing is installed there.
-if [ "$os" = linux ]; then
+if [ "$os" = linux ] || [ -n "$cli_only" ]; then
   for file in "$dir/$cli" "$dir/$app"; do
-    if { [ -e "$file" ] || [ -L "$file" ]; } && ! ours "$file"; then
+    if { [ -e "$file" ] || [ -L "$file" ]; } && ! ours "$file" && ! our_link "$file"; then
       fail "$file isn't $name's, so it is left alone and nothing is installed. Move it away, or set READER_INSTALL to another folder"
     fi
   done
@@ -286,7 +314,7 @@ get() {
 }
 
 platform="$os-$arch$libc"
-if [ "$os" = darwin ]; then
+if [ "$os" = darwin ] && [ -z "$cli_only" ]; then
   file="$(release_file "^$name-.+-macos-$arch[.]zip\$")"
   version="${file#"$name-"}"
   version="${version%"-macos-$arch.zip"}"
@@ -298,10 +326,11 @@ fi
 [ -n "$file" ] || fail "the release at $base has no $platform build"
 # This release's own address from here on: a newer one may come out meanwhile.
 [ "$base" != "$releases/latest/download" ] || base="$releases/download/v$version"
-echo "Downloading $name $version for $platform..."
+[ -n "$cli_only" ] && what="$cli" || what="$name"
+echo "Downloading $what $version for $platform..."
 get "$file"
 
-if [ "$os" = darwin ]; then
+if [ "$os" = darwin ] && [ -z "$cli_only" ]; then
   /usr/bin/ditto -x -k "$tmp/$file" "$tmp/app"
   [ "$(bundle_id "$tmp/app/$name.app")" = "$id" ] || fail "$file does not hold $name.app ($id)"
   if [ -e "$bundle" ] && [ "$(bundle_id "$bundle")" != "$id" ]; then
@@ -313,7 +342,7 @@ if [ "$os" = darwin ]; then
   rm -rf "${applications:?}/${name:?}.app"
   mv "$applications/.$name.app.installing" "$bundle"
   echo "Installed $name $version in $applications: open it from there, or with 'open -a $name file.pdf'"
-  if { [ -e "$dir/$cli" ] || [ -L "$dir/$cli" ]; } && ! our_link "$dir/$cli"; then
+  if { [ -e "$dir/$cli" ] || [ -L "$dir/$cli" ]; } && ! our_link "$dir/$cli" && ! ours "$dir/$cli"; then
     echo "Left $dir/$cli alone: it isn't $name's. The command is $bundle/Contents/Helpers/$cli" >&2
   else
     mkdir -p "$dir"
@@ -389,7 +418,9 @@ fi
 if [ -n "$unverified" ]; then
   echo "Signature NOT verified ($unverified)."
 fi
-if [ "$os" = linux ]; then
+if [ -n "$cli_only" ]; then
+  echo "To update it later, run $cli update"
+elif [ "$os" = linux ]; then
   if [ -f "$dir/$app" ]; then
     echo "Installed the app to $dir/$app: open $name from your launcher, or run $app file.pdf"
   else

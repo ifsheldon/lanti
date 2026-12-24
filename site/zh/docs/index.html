@@ -84,12 +84,13 @@
 <p>macOS 版、Windows 版和用这条命令装的，都会自动更新。用 Linux 安装包装的，有新版本时会告诉你，要自己下载。</p>
 <p>只想先看看样子，可以<a href="/try/">在线试用</a>，不用安装。在线试用里只有一篇论文，不能添加自己的论文，浏览器要支持 WebGPU。</p>
 <h2 id="cli-only"><a href="#cli-only">只装命令行</a></h2>
-<p>应用里带着 <code>lanti</code> 命令。要在服务器上用，可以从 <a href="https://github.com/ifsheldon/lanti/releases">GitHub 的发布页</a>单独下载：</p>
-<ul>
-<li><b>Linux：</b>以 <code>-musl.tar.gz</code> 结尾的，什么发行版都能用</li>
-<li><b>macOS：</b>以 <code>darwin-arm64.tar.gz</code> 结尾的</li>
-<li><b>Windows：</b><code>lanti-版本号-windows-x64.exe</code>，或者 <code>arm64</code> 的</li>
-</ul>
+<p>应用里带着 <code>lanti</code> 命令。不需要应用的话，比如在服务器上，可以只装命令。</p>
+<p>macOS 和 Linux，在终端里运行：</p>
+<pre class="run"><code>curl -fsSL https://lanti.reify.ing/install-cli.sh | sh</code></pre>
+<p>Windows，在 PowerShell 里运行：</p>
+<pre class="run"><code>irm https://lanti.reify.ing/install-cli.ps1 | iex</code></pre>
+<p>不需要管理员权限。Mac 要 Apple 芯片，Linux 什么发行版都行。以后运行 <code>lanti update</code> 更新。</p>
+<p>在 macOS 和 Linux 上，命令装在 <code>~/.local/bin</code>。终端说找不到 <code>lanti</code> 的话，把这个文件夹加进 <code>PATH</code>。</p>
 <h2 id="build"><a href="#build">自己编译</a></h2>
 <p>先装好 Rust 的 <a href="https://rustup.rs">rustup</a>，Linux 上还要装 <code>libxkbcommon-dev</code>。然后运行：</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git

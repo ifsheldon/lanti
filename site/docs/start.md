@@ -20,11 +20,23 @@ To have a look first, [try it in your browser](/try/), with nothing to install. 
 
 ## The command line alone {#cli-only}
 
-The app comes with the `lanti` command. For a server, download the command by itself from the [releases on GitHub](https://github.com/ifsheldon/lanti/releases):
+The app comes with the `lanti` command. Where you don’t need the app, on a server for example, you can install the command by itself.
 
-- **Linux:** the one ending in `-musl.tar.gz`, which runs on any distribution
-- **macOS:** the one ending in `darwin-arm64.tar.gz`
-- **Windows:** `lanti-VERSION-windows-x64.exe`, or `arm64`
+On macOS and Linux, run this in a terminal:
+
+```sh
+curl -fsSL https://lanti.reify.ing/install-cli.sh | sh
+```
+
+On Windows, run this in PowerShell:
+
+```powershell
+irm https://lanti.reify.ing/install-cli.ps1 | iex
+```
+
+You don’t need to be an administrator. A Mac needs Apple silicon; any Linux distribution will do. To update it later, run `lanti update`.
+
+On macOS and Linux, the command goes in `~/.local/bin`. If your terminal can’t find `lanti`, add that folder to your `PATH`.
 
 ## Build it yourself {#build}
 
