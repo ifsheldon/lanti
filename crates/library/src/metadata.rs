@@ -23,6 +23,7 @@
 //!
 //! Edits go through `toml_edit`: comments, order and keys this version doesn't know stay.
 
+use crate::toml_list;
 use regex::Regex;
 use toml_edit::{Array, DocumentMut, Item, Value};
 
@@ -101,24 +102,25 @@ impl Metadata {
     }
 
     /// Replace a list. The key keeps its comments, the value its spacing and trailing comment,
-    /// and an item that stays keeps the way it was written (`"a\\b"` or `'a\b'`); the same list
-    /// leaves the file as it is.
+    /// and an item that stays keeps the way it was written (`"a\\b"` or `'a\b'`). One the person
+    /// laid out over several lines keeps its lines, order and comments ([`toml_list`]);
+    /// the same list leaves the file as it is.
     fn set_list(&mut self, key: &str, items: &[String]) {
-        let old: Vec<Value> = match self.doc.get(key) {
-            Some(Item::Value(Value::Array(a))) => a.iter().cloned().collect(),
-            _ => Vec::new(),
-        };
-        if self.doc.contains_key(key) && old.len() == items.len() && old.iter().zip(items).all(|(v, i)| v.as_str() == Some(i.as_str())) {
+        let old = self.doc.get(key).and_then(Item::as_array);
+        if old.is_some_and(|a| a.iter().map(Value::as_str).eq(items.iter().map(|i| Some(i.as_str())))) {
             return;
         }
-        let mut arr = Array::new();
-        for it in items {
-            match old.iter().find(|v| v.as_str() == Some(it.as_str())) {
-                Some(v) => arr.push_formatted(v.clone()),
-                None => arr.push(it.as_str()),
+        let arr = old.and_then(|a| toml_list::changed(a, items)).unwrap_or_else(|| {
+            let mut arr = Array::new();
+            for it in items {
+                match old.and_then(|a| a.iter().find(|v| v.as_str() == Some(it.as_str()))) {
+                    Some(v) => arr.push_formatted(v.clone()),
+                    None => arr.push(it.as_str()),
+                }
             }
-        }
-        arr.fmt();
+            arr.fmt();
+            arr
+        });
         match self.doc.get_mut(key) {
             Some(Item::Value(v)) => {
                 let decor = v.decor().clone();
