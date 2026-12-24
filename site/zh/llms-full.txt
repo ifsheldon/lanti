@@ -13,7 +13,7 @@
 在[下载页](https://lanti.reify.ing/zh/download/)下载。
 
 - **macOS：** 打开 `.dmg`，把兰亭拖进“应用程序”。需要 Apple 芯片的 Mac，macOS 13 或更新。
-- **Windows：** 运行安装程序。它还没有签名，Windows 会弹出警告：点“更多信息”，再点“仍要运行”。目前只在虚拟机里试过。
+- **Windows：** 运行安装程序。它还没有签名，Windows 会弹出警告：点“更多信息”，再点“仍要运行”。
 - **Linux：** 运行下面的命令。也可以下载安装包，用 `sudo apt install ./文件名.deb` 或 `sudo dnf install ./文件名.rpm` 安装。需要 Ubuntu 22.04、Debian 12、Fedora 35 或更新。
 
 ```sh

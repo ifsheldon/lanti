@@ -7,7 +7,7 @@ Lanti helps you collect, read and cite papers. This page takes you through insta
 Get it from the [download page](/download/).
 
 - **macOS:** open the `.dmg` and drag Lanti to Applications. You need a Mac with Apple silicon and macOS 13 or later.
-- **Windows:** run the installer. It isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”. So far it has only been tried in a virtual machine.
+- **Windows:** run the installer. It isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”.
 - **Linux:** run the command below, or download a package and install it with `sudo apt install ./FILE.deb` or `sudo dnf install ./FILE.rpm`. You need Ubuntu 22.04, Debian 12, Fedora 35 or later.
 
 ```sh

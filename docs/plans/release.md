@@ -84,4 +84,3 @@
 - [ ] 设置好 GitHub 上的模板：issue（已有报错和建议两张表，再看一遍）、PR（还没有）、Discussions 的分类和表单（还没有）。
 - [ ] 问 Zotero 是否允许我们用它的识别服务。
 - [ ] Windows 应用带着微软的 `dxcompiler.dll`，把它的许可证文本放进安装包。
-- [ ] 下载页写明 Windows 没有测试过。README 和更新说明里已经有了。

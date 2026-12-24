@@ -18,7 +18,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
   <img alt="The library: collections and tags on the left, the papers in a table, and the selected paper's details on the right" src="docs/images/library-light.webp">
 </picture>
 
-> **Status:** 0.1.0-alpha.2, an early version. Published versions are on the [releases page](https://github.com/ifsheldon/lanti/releases); you can also [build it from source](#build). It is used on macOS and Linux. The Windows build has only been tried in a virtual machine, and it isn't signed yet.
+> **Status:** 0.1.0-alpha.2, an early version. Published versions are on the [releases page](https://github.com/ifsheldon/lanti/releases); you can also [build it from source](#build). The Windows build isn't signed yet, so Windows shows a warning when you install it.
 
 ## What it does
 
