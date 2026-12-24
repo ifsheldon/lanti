@@ -4309,6 +4309,7 @@ library-file-save-as = حفظ ملف المراجع باسم…
 library-file-delete = حذف المدخلات
 library-file-couldnt-open = تعذّر فتح ”{ $name }“
 library-file-couldnt-save = تعذّر حفظ ”{ $name }“
+library-file-open-elsewhere = إنه مفتوح في علامة تبويب أخرى. أغلقها أولًا، أو احفظ باسم آخر.
 library-file-saved = حُفظ ”{ $name }“.
 library-file-key-taken = هذا المفتاح مستخدم لمدخل آخر في هذا الملف.
 library-file-keys-fine = مفاتيح الاستشهاد تتبع القاعدة بالفعل.

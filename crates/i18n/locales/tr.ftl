@@ -3838,6 +3838,7 @@ library-file-save-as = Kaynakça dosyasını farklı kaydet…
 library-file-delete = Kayıtları sil
 library-file-couldnt-open = “{ $name }” açılamadı
 library-file-couldnt-save = “{ $name }” kaydedilemedi
+library-file-open-elsewhere = Başka bir sekmede açık. Önce o sekmeyi kapatın ya da başka bir adla kaydedin.
 library-file-saved = “{ $name }” kaydedildi.
 library-file-key-taken = Bu dosyadaki başka bir kayıt bu anahtarı kullanıyor.
 library-file-keys-fine = Atıf anahtarları zaten kurala uygun.

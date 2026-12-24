@@ -3987,6 +3987,7 @@ library-file-save-as = Literaturdatei speichern unter …
 library-file-delete = Einträge löschen
 library-file-couldnt-open = „{ $name }“ konnte nicht geöffnet werden
 library-file-couldnt-save = „{ $name }“ konnte nicht gespeichert werden
+library-file-open-elsewhere = Sie ist in einem anderen Tab geöffnet. Schließen Sie ihn zuerst, oder speichern Sie unter einem anderen Namen.
 library-file-saved = „{ $name }“ gespeichert.
 library-file-key-taken = Ein anderer Eintrag in dieser Datei hat diesen Schlüssel.
 library-file-keys-fine = Die Zitierschlüssel folgen bereits der Konvention.

@@ -4084,6 +4084,7 @@ library-file-save-as = Enregistrer le fichier de références sous…
 library-file-delete = Supprimer les entrées
 library-file-couldnt-open = Impossible d’ouvrir « { $name } »
 library-file-couldnt-save = Impossible d’enregistrer « { $name } »
+library-file-open-elsewhere = Il est ouvert dans un autre onglet. Fermez d’abord cet onglet, ou enregistrez sous un autre nom.
 library-file-saved = « { $name } » enregistré.
 library-file-key-taken = Une autre entrée de ce fichier a déjà cette clé.
 library-file-keys-fine = Les clés de citation suivent déjà la convention.

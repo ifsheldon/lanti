@@ -3637,6 +3637,7 @@ library-file-save-as = 將文獻檔案儲存為…
 library-file-delete = 刪除條目
 library-file-couldnt-open = 無法打開「{ $name }」
 library-file-couldnt-save = 無法儲存「{ $name }」
+library-file-open-elsewhere = 它正在另一個標籤頁中開啟。請先關閉那個標籤頁，或換個名稱儲存。
 library-file-saved = 已儲存「{ $name }」。
 library-file-key-taken = 此檔案中已有條目使用這個引用鍵。
 library-file-keys-fine = 引用鍵已經都符合規則。

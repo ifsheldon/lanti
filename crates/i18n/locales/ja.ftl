@@ -3648,6 +3648,7 @@ library-file-save-as = 文献ファイルを別名で保存…
 library-file-delete = エントリを削除
 library-file-couldnt-open = “{ $name }”を開けませんでした
 library-file-couldnt-save = “{ $name }”を保存できませんでした
+library-file-open-elsewhere = 別のタブで開いています。先にそのタブを閉じるか、別の名前で保存してください。
 library-file-saved = “{ $name }”を保存しました。
 library-file-key-taken = このファイルの別のエントリが同じキーを使っています。
 library-file-keys-fine = 引用キーはすでに規則どおりです。

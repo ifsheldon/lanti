@@ -3639,6 +3639,7 @@ library-file-save-as = 참고문헌 파일을 다른 이름으로 저장…
 library-file-delete = 항목 삭제
 library-file-couldnt-open = ‘{ $name }’을(를) 열 수 없음
 library-file-couldnt-save = ‘{ $name }’을(를) 저장할 수 없음
+library-file-open-elsewhere = 다른 탭에 열려 있습니다. 그 탭을 먼저 닫거나 다른 이름으로 저장하세요.
 library-file-saved = ‘{ $name }’을(를) 저장했습니다.
 library-file-key-taken = 이 파일의 다른 항목이 이 키를 쓰고 있습니다.
 library-file-keys-fine = 인용 키가 이미 모두 규칙에 맞습니다.

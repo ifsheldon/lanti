@@ -2,7 +2,7 @@
 
 use super::ask::Writing;
 use super::doc::{Content, Saving, read};
-use super::{Doc, News, ask, close, commit, doc, drop_doc, failed, find, follow, prepare, run, shown_id};
+use super::{Doc, News, ask, close, commit, doc, drop_doc, failed, find, follow, prepare, run, shown_id, window_with};
 use crate::app::App;
 use crate::edit::Closing;
 use crate::library::notice;
@@ -142,9 +142,20 @@ pub(super) fn ask_where(s: &mut App, id: u64, target: Option<Target>, closing: O
     }
     tx.save_file(options, move |s: &mut App, result, tx| {
         let Ok(Some(to)) = result else { return crate::edit::call_off(s, closing) };
+        if in_another_tab(s, id, &to) {
+            failed(s, t::library_file_couldnt_save(name_of(&to)), t::library_file_open_elsewhere().to_string());
+            return crate::edit::call_off(s, closing);
+        }
         let ext = to.extension().map(|e| e.to_string_lossy().into_owned());
         then(s, target.or_else(|| Target::from_extension(ext.as_deref()?)).unwrap_or(first), to, tx);
     });
+}
+
+/// Whether the file at `to` is open, here or in another window, in a tab other than `id`: two
+/// tabs of one file would each save over the other.
+fn in_another_tab(s: &mut App, id: u64, to: &Path) -> bool {
+    let Ok(to) = std::fs::canonicalize(to) else { return false };
+    window_with(s, &to).is_some() && find(s, id).is_none_or(|d| d.path != to)
 }
 
 pub(super) fn extensions(f: Target) -> &'static [&'static str] {

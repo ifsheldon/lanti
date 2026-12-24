@@ -3925,6 +3925,7 @@ library-file-save-as = संदर्भ फ़ाइल को इस रू�
 library-file-delete = प्रविष्टियाँ मिटाएँ
 library-file-couldnt-open = “{ $name }” खोली नहीं जा सकी
 library-file-couldnt-save = “{ $name }” सहेजी नहीं जा सकी
+library-file-open-elsewhere = यह दूसरे टैब में खुली है। पहले वह टैब बंद करें, या किसी और नाम से सहेजें।
 library-file-saved = “{ $name }” सहेजी गई।
 library-file-key-taken = इस फ़ाइल की किसी दूसरी प्रविष्टि में यही कुंजी है।
 library-file-keys-fine = उद्धरण कुंजियाँ पहले से नियम के अनुसार हैं।

@@ -3621,6 +3621,7 @@ library-file-save-as = 将文献文件保存为…
 library-file-delete = 删除条目
 library-file-couldnt-open = 无法打开“{ $name }”
 library-file-couldnt-save = 无法保存“{ $name }”
+library-file-open-elsewhere = 它正在另一个标签页中打开。请先关闭那个标签页，或换个名字保存。
 library-file-saved = 已保存“{ $name }”。
 library-file-key-taken = 此文件中已有条目使用这个引用键。
 library-file-keys-fine = 引用键已经都符合规则。

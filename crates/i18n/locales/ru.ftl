@@ -4195,6 +4195,7 @@ library-file-save-as = Сохранить файл ссылок как…
 library-file-delete = Удалить записи
 library-file-couldnt-open = Не удалось открыть «{ $name }»
 library-file-couldnt-save = Не удалось сохранить «{ $name }»
+library-file-open-elsewhere = Он открыт в другой вкладке. Сначала закройте её или сохраните под другим именем.
 library-file-saved = Файл «{ $name }» сохранён.
 library-file-key-taken = Этот ключ уже есть у другой записи в файле.
 library-file-keys-fine = Ключи цитирования уже соответствуют правилу.

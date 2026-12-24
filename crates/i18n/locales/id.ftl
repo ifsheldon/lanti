@@ -3642,6 +3642,7 @@ library-file-save-as = Simpan file referensi sebagai…
 library-file-delete = Hapus entri
 library-file-couldnt-open = Tidak dapat membuka “{ $name }”
 library-file-couldnt-save = Tidak dapat menyimpan “{ $name }”
+library-file-open-elsewhere = File ini terbuka di tab lain. Tutup tab itu dulu, atau simpan dengan nama lain.
 library-file-saved = “{ $name }” disimpan.
 library-file-key-taken = Entri lain di file ini memakai kunci ini.
 library-file-keys-fine = Kunci sitasi sudah sesuai aturan.

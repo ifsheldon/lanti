@@ -6204,6 +6204,8 @@ library-file-delete = Delete entries
 library-file-couldnt-open = Couldn’t open “{ $name }”
 # Error title when a reference file can't be written. $name is its file name.
 library-file-couldnt-save = Couldn’t save “{ $name }”
+# Under “Couldn’t save”, when the file chosen in Save As or Convert is open in another tab.
+library-file-open-elsewhere = It’s open in another tab. Close that tab first, or save under another name.
 # Notice after a reference file was written in another format. $name is the new file's name.
 library-file-saved = Saved “{ $name }”.
 # Under the citation key's field in a reference file, when another entry has that key.

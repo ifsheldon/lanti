@@ -3994,6 +3994,7 @@ library-file-save-as = Guardar archivo de referencias como…
 library-file-delete = Eliminar entradas
 library-file-couldnt-open = No se pudo abrir «{ $name }»
 library-file-couldnt-save = No se pudo guardar «{ $name }»
+library-file-open-elsewhere = Está abierto en otra pestaña. Ciérrala primero o guarda con otro nombre.
 library-file-saved = Se guardó «{ $name }».
 library-file-key-taken = Otra entrada de este archivo tiene esta clave.
 library-file-keys-fine = Las claves de cita ya siguen la convención.
