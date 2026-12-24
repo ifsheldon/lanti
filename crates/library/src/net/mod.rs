@@ -5,7 +5,7 @@
 //! - `LANTI_NET_FAKE=DIR`: [`fake::Fake`], canned replies from a folder, for tests. Nothing
 //!   touches the network.
 //! - otherwise, with the `net` feature: the real ones ([`zotero::ZoteroRecognizer`],
-//!   [`lookup::NativeResolver`] over [`http::HttpFetch`], [`http::HttpDownloader`]);
+//!   [`http::HttpFetch`], [`http::HttpDownloader`]);
 //! - otherwise every call fails as `unavailable`.
 
 pub mod fake;
@@ -257,8 +257,6 @@ pub struct Net {
     pub recognizer: Box<dyn Recognizer>,
     pub resolver: Box<dyn Resolver>,
     pub downloader: Box<dyn Downloader>,
-    /// The fake is in use.
-    pub fake: bool,
 }
 
 impl Net {
@@ -266,20 +264,20 @@ impl Net {
     /// else none.
     pub fn from_env() -> Net {
         if let Some(dir) = std::env::var_os(ENV_FAKE).filter(|v| !v.is_empty()) {
-            let f = std::sync::Arc::new(fake::Fake::new(dir.into()));
-            return Net { recognizer: Box::new(std::sync::Arc::clone(&f)), resolver: Box::new(std::sync::Arc::clone(&f)), downloader: Box::new(f), fake: true };
+            let f = fake::Fake::new(dir.into());
+            return Net { recognizer: Box::new(f.clone()), resolver: Box::new(f.clone()), downloader: Box::new(f) };
         }
         Self::real()
     }
 
     #[cfg(feature = "net")]
     fn real() -> Net {
-        Net { recognizer: Box::new(zotero::ZoteroRecognizer), resolver: Box::new(lookup::NativeResolver { fetch: http::HttpFetch }), downloader: Box::new(http::HttpDownloader), fake: false }
+        Net { recognizer: Box::new(zotero::ZoteroRecognizer), resolver: Box::new(http::HttpFetch), downloader: Box::new(http::HttpDownloader) }
     }
 
     #[cfg(not(feature = "net"))]
     fn real() -> Net {
-        Net { recognizer: Box::new(Unavailable), resolver: Box::new(Unavailable), downloader: Box::new(Unavailable), fake: false }
+        Net { recognizer: Box::new(Unavailable), resolver: Box::new(Unavailable), downloader: Box::new(Unavailable) }
     }
 }
 
@@ -303,24 +301,6 @@ impl Resolver for Unavailable {
 impl Downloader for Unavailable {
     fn download(&self, _: &str, _: &DownloadOptions, _: &Path) -> Result<Downloaded, NetError> {
         Err(NetError::new(NetErrorKind::Unavailable, NO_NET))
-    }
-}
-
-impl<T: Recognizer + ?Sized> Recognizer for std::sync::Arc<T> {
-    fn recognize(&self, input: &RecognizerInput) -> Result<Option<Recognized>, NetError> {
-        (**self).recognize(input)
-    }
-}
-
-impl<T: Resolver + ?Sized> Resolver for std::sync::Arc<T> {
-    fn resolve(&self, id: &Identifier) -> Result<Resolved, NetError> {
-        (**self).resolve(id)
-    }
-}
-
-impl<T: Downloader + ?Sized> Downloader for std::sync::Arc<T> {
-    fn download(&self, url: &str, opts: &DownloadOptions, to: &Path) -> Result<Downloaded, NetError> {
-        (**self).download(url, opts, to)
     }
 }
 

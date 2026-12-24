@@ -38,6 +38,7 @@ use crate::ids::{Identifier, arxiv_split};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+#[derive(Clone)]
 pub struct Fake {
     root: PathBuf,
 }

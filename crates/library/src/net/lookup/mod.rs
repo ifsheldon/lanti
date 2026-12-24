@@ -40,17 +40,6 @@ pub trait Fetch: Send + Sync {
     fn get(&self, url: &str, accept: &str, timeout: Duration) -> Result<Reply, NetError>;
 }
 
-/// The resolver over a [`Fetch`].
-pub struct NativeResolver<F> {
-    pub fetch: F,
-}
-
-impl<F: Fetch> super::Resolver for NativeResolver<F> {
-    fn resolve(&self, id: &Identifier) -> Result<Resolved, NetError> {
-        resolve(&self.fetch, id)
-    }
-}
-
 /// One lookup's state: its deadline, and what went wrong on the wire, so that "nothing found"
 /// can be told from "couldn't ask" (Zotero's search swallows a translator's failure and only
 /// reports that no item came back).
@@ -72,36 +61,29 @@ impl Lookup<'_> {
         LOOKUP_TIMEOUT.checked_sub(self.started.elapsed()).filter(|d| !d.is_zero())
     }
 
-    /// GET, a 2xx answer's text; anything else is `None` (and noted when it isn't a plain "no
-    /// such thing").
+    /// GET, a 2xx answer's text.
     fn get(&mut self, url: &str, accept: &str) -> Option<String> {
-        let r = self.request(url, accept)?;
-        match r.status {
-            200..=299 => Some(r.body),
-            429 | 500.. => {
-                self.trouble.get_or_insert_with(|| format!("HTTP {} from {}", r.status, host(url)));
-                None
-            }
-            _ => None,
-        }
+        self.request(url, accept).filter(|r| (200..300).contains(&r.status)).map(|r| r.body)
     }
 
-    /// GET, the text whatever the status (Zotero's `doGet`), a server error still noted.
+    /// GET, the text whatever the status (Zotero's `doGet`).
     fn get_any_status(&mut self, url: &str, accept: &str) -> Option<String> {
-        let r = self.request(url, accept)?;
-        if r.status == 429 || r.status >= 500 {
-            self.trouble.get_or_insert_with(|| format!("HTTP {} from {}", r.status, host(url)));
-        }
-        Some(r.body)
+        self.request(url, accept).map(|r| r.body)
     }
 
+    /// GET, the answer; what went wrong on the way, a server error included, is noted.
     fn request(&mut self, url: &str, accept: &str) -> Option<Reply> {
         let Some(left) = self.remaining() else {
             self.trouble.get_or_insert_with(|| format!("the lookup didn't finish within {} s", LOOKUP_TIMEOUT.as_secs()));
             return None;
         };
         match self.fetch.get(url, accept, left.min(REQUEST_TIMEOUT)) {
-            Ok(r) => Some(r),
+            Ok(r) => {
+                if r.status == 429 || r.status >= 500 {
+                    self.trouble.get_or_insert_with(|| format!("HTTP {} from {}", r.status, host(url)));
+                }
+                Some(r)
+            }
             Err(e) if matches!(e.kind, NetErrorKind::Network) => {
                 self.trouble.get_or_insert(e.message);
                 None

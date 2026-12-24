@@ -2,7 +2,8 @@
 //! form submits (one HTTP stack in the binary). No cookies, the generic User-Agent, timeouts
 //! on every phase, and limits on every body read.
 
-use super::{DownloadOptions, Downloaded, NetError, NetErrorKind, USER_AGENT};
+use super::{DownloadOptions, Downloaded, NetError, NetErrorKind, Resolved, USER_AGENT};
+use crate::ids::Identifier;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::LazyLock;
@@ -54,9 +55,9 @@ pub fn post_json(url: &str, body: &[u8], max_reply: u64) -> Result<(u16, String)
     Ok((status, text))
 }
 
-/// The resolver's requests: GET with an `Accept` header, redirects followed (doi.org sends each
-/// DOI on to its agency), `https` only, the reply's text up to 5 MiB (a record is a few
-/// kilobytes; Crossref's with a long reference list some tens).
+/// The real resolver, and its requests: GET with an `Accept` header, redirects followed (doi.org
+/// sends each DOI on to its agency), `https` only, the reply's text up to 5 MiB (a record is a
+/// few kilobytes; Crossref's with a long reference list some tens).
 pub struct HttpFetch;
 
 const MAX_RECORD: u64 = 5 << 20;
@@ -67,6 +68,12 @@ impl super::lookup::Fetch for HttpFetch {
         let status = r.status().as_u16();
         let body = r.body_mut().with_config().limit(MAX_RECORD).lossy_utf8(true).read_to_string().map_err(net_error)?;
         Ok(super::lookup::Reply { status, body })
+    }
+}
+
+impl super::Resolver for HttpFetch {
+    fn resolve(&self, id: &Identifier) -> Result<Resolved, NetError> {
+        super::lookup::resolve(self, id)
     }
 }
 
