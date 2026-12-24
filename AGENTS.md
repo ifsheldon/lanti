@@ -50,6 +50,10 @@ and the work a release waits for are GitHub issues. Each thing is written down i
   changes after the first public release.**
 - **Speed is the product.** The targets are in `specs.md` (13.1). Measure what a change affects
   and put the numbers in the commit message. No regression without saying so.
+- **Measure the app on the graphics card**, in a real window. Numbers drawn on the CPU
+  (`READER_GPU=0`, Xvfb, `--snap` without a card) say nothing about use: don't take or write them.
+  Check that the card was used: the app falls back to the CPU without a word. `docs/perf/README.md`
+  says how on a machine without a screen. Only what draws nothing (the CLI, reading a file) needs none.
 - **Rust only.** Native libraries are allowed only behind a backend
   trait, with the reason in a comment where it's used. The one exception in what we ship is the browser
   connector's own files, which are JavaScript like the extension they are laid over

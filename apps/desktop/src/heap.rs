@@ -9,9 +9,9 @@
 /// `malloc_trim` to give back. A fixed limit returns them when freed. 4 MiB keeps the 1 MiB tiles
 /// in the arenas: a 256 KiB limit used as little memory but made tiles 28% slower to draw.
 ///
-/// Measured on aarch64 Linux, software rendering, the 5,000-item library (medians of 9): after ten
-/// papers opened and closed, resident memory 274 -> 147 MB; after one paper closed 174 -> 131 MB;
-/// peak 409 -> 321 MB. Start to table, first page, tile and frame times unchanged. CLI `render`
+/// Measured on aarch64 Linux, drawing on the graphics card, the 5,000-item library (medians of 5):
+/// after ten papers opened and closed, memory (PSS) 429 -> 261 MB; after one paper closed
+/// 290 -> 246 MB; peak (RSS) 640 -> 495 MB. The time to a first page unchanged. CLI `render`
 /// at 144 dpi of a 93-page manual: peak 239 -> 211 MB; of a 30-page paper 425 -> 272 MB; time
 /// unchanged or shorter.
 ///

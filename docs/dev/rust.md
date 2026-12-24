@@ -10,7 +10,7 @@
 - 升版本时要重新过一遍的东西：
   - `cargo clippy --workspace --release --all-targets -- -D warnings`。新版 clippy 会多报，上游的代码也会被报到。上游的代码里只在被报的那一个函数上加一条 `#[allow]` 和一句原因，不改写它；我们自己的代码照改。
   - 全部测试。Cargo 可能改构建目录的布局（1.100 改过一次），测试里找命令行可执行文件的办法不能依赖它在第几层目录。
-  - `specs.md` 13.1 的几个速度数字。
+  - `specs.md` 13.1 的几个速度数字，用显卡测。
   - 新旧两版 clippy 各跑一次 `clippy-driver -W help`，比较每条 lint 的默认级别。clippy 会把默认开的 lint 挪进 pedantic 或 nursery，挪走以后它就不再报了，升级时没有任何提示（见“非默认 lint”里的 `overly_complex_bool_expr` 和 `search_is_some`）。
   - 发布说明里的“Compatibility Notes”，对照下一节“这几版改了的行为”逐条看。
 - 钉版本时取那个小版本的最后一个补丁版。1.96.1、1.97.1、1.98.1、1.99.1 修的都是编译器生成错误代码的问题。
