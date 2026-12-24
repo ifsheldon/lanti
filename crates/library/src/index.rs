@@ -71,9 +71,13 @@ impl Index {
         // together after, so the indices `by_id` holds stay right meanwhile.
         let refs = self.lib.project.refs_dirs();
         let mut gone: Vec<bool> = Vec::new();
+        // The tree and the tags are counted over every item, so only when these changed: most
+        // changes are an item's own (a field, an annotation).
+        let (mut tree, mut tags) = (false, false);
         for (dir, item) in read {
             match (self.row_of(&refs, &dir), item) {
                 (Some(i), Some((mut item, row))) => {
+                    tags |= item.tags != self.lib.items[i].tags;
                     // Its links are in other folders: as they were.
                     item.links = std::mem::take(&mut self.lib.items[i].links);
                     self.lib.items[i] = item;
@@ -89,8 +93,10 @@ impl Index {
                     if let Some(g) = gone.get_mut(i) {
                         *g = true;
                     }
+                    (tree, tags) = (true, true);
                 }
                 (None, Some((item, row))) => {
+                    (tree, tags) = (true, true);
                     if !item.collection.is_empty() && !self.lib.collections.contains(&item.collection) {
                         self.lib.collections.push(item.collection.clone());
                         self.lib.collections.sort();
@@ -110,8 +116,12 @@ impl Index {
             drop_gone(&mut self.ids, &gone);
             self.by_id = self.ids.iter().enumerate().map(|(i, id)| (id.clone(), i)).collect();
         }
-        self.tree = listing::collection_tree(&self.lib.items, &self.lib.collections);
-        self.tags = listing::tag_counts(&self.lib.items);
+        if tree {
+            self.tree = listing::collection_tree(&self.lib.items, &self.lib.collections);
+        }
+        if tags {
+            self.tags = listing::tag_counts(&self.lib.items);
+        }
     }
 
     /// The row of the item in the folder `dir`, by its row id ([`Item::rel_dir`]: the reference
