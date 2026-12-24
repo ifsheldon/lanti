@@ -110,7 +110,7 @@ pub fn targets(s: &App) -> Vec<&Item> {
     if !picked.is_empty() {
         return picked;
     }
-    st.selected().filter(shown).map(|i| &d.lib.items[i]).into_iter().collect()
+    st.selected().map(|i| &d.lib.items[i]).into_iter().collect()
 }
 
 /// Mark the selected items read, or unread once they all are (the details pane, the row's menu).

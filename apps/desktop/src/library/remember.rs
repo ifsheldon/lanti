@@ -342,7 +342,6 @@ impl Remember {
         }
         if !on {
             self.unavailable = Some("off");
-            self.said = true;
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -360,7 +359,6 @@ impl Remember {
         #[cfg(target_arch = "wasm32")]
         {
             self.unavailable = Some("off");
-            self.said = true;
         }
     }
 
@@ -543,12 +541,11 @@ fn camera(s: &App, t: &Tab) -> Option<Camera> {
 fn save(s: &mut App, id: u64) {
     let Some(t) = s.tabs.iter().find(|t| t.id == id) else { return };
     let Some(cam) = camera(s, t) else { return };
-    let avail = store(s).available();
     let Some(o) = s.library.reading.open.get_mut(&id) else { return };
     let Some(h) = o.hash.clone() else { return };
     // Not before the stored place was put in (or found missing): the view's first place isn't
     // the reader's, and would overwrite theirs.
-    if !o.seen || (o.restore && avail) || o.sent == Some(cam) {
+    if !o.seen || o.sent == Some(cam) {
         return;
     }
     o.sent = Some(cam);

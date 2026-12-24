@@ -127,7 +127,7 @@ fn next(s: &mut App) {
 }
 
 /// What the step points at now, and what it says there; none, when it isn't in the window.
-fn tip(s: &App) -> Option<(String, Side, &'static str)> {
+fn tip(s: &App) -> Option<(String, &'static str)> {
     let there = |key: &str| rune::memo::layout_size(key).is_some();
     let library = super::shown(s);
     // The row picked (a paper just added is), else the first with a paper.
@@ -138,13 +138,13 @@ fn tip(s: &App) -> Option<(String, Side, &'static str)> {
         d.ids.get(i).cloned()
     };
     Some(match STEP.load(Relaxed) {
-        ADD if library && s.library.ingest.field.is_none() => ("library-add".to_string(), Side::Bottom, t::tour_add()),
-        OPEN if library => (row()?, Side::Bottom, t::tour_open()),
-        MARK if annotations::mode(s, s.active).is_some() && !super::home(s) => ("tool-highlight".to_string(), Side::Bottom, t::tour_mark()),
-        CITE if !library => ("t-library".to_string(), Side::Bottom, t::tour_back()),
-        CITE if there("library-copy-bib") => ("library-copy-bib".to_string(), Side::Bottom, t::tour_cite()),
+        ADD if library && s.library.ingest.field.is_none() => ("library-add".to_string(), t::tour_add()),
+        OPEN if library => (row()?, t::tour_open()),
+        MARK if annotations::mode(s, s.active).is_some() && !super::home(s) => ("tool-highlight".to_string(), t::tour_mark()),
+        CITE if !library => ("t-library".to_string(), t::tour_back()),
+        CITE if there("library-copy-bib") => ("library-copy-bib".to_string(), t::tour_cite()),
         // The details put away, or no room for them.
-        CITE => (row()?, Side::Bottom, t::tour_cite_menu()),
+        CITE => (row()?, t::tour_cite_menu()),
         _ => return None,
     })
 }
@@ -171,7 +171,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let step = STEP.load(Relaxed);
     let found = tip(s).and_then(|t| rune::memo::layout_size(&t.0).map(|size| (t, size)));
     DRAWN.store(found.is_some(), Relaxed);
-    let Some(((key, side, words), [w, h])) = found else { return };
+    let Some(((key, words), [w, h])) = found else { return };
     layer.push(el().key("tour-ring").size(w + 6.0, h + 6.0).radius(8.0).border(2.0, k.c.border_focus).a11y_hidden().anchored(key.clone(), Side::Bottom, Align::Center, -(h + 3.0)).anchored_flip(false).anchored_margin(0.0));
     let small = |words: &str, v: ButtonVariant, key: &str, f: fn(&mut App)| Button::new(words.to_string()).variant(v).control_size(ControlSize::Small).on_press(f).build(k).key(key.to_string());
     let last = step == CITE && super::shown(s);
@@ -201,5 +201,5 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .fill(k.c.bg_base)
         .child(text(words).font(k.ty.ui).color(k.c.text_base).wrap().w_full().pr(6.0))
         .child(foot);
-    layer.push(k.elevate(bubble, &k.elevation.floating).anchored(key, side, Align::Center, 10.0));
+    layer.push(k.elevate(bubble, &k.elevation.floating).anchored(key, Side::Bottom, Align::Center, 10.0));
 }

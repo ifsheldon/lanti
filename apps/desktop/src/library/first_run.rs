@@ -1,12 +1,12 @@
 //! What the welcome (`welcome`) and Settings both set (spec 10.1): where the library goes (the
-//! documents folder's `<app name>`), the person's name for their annotations (empty, never the
-//! account's name), and whether dropped PDFs go to the recogniser. A folder that is a project
-//! already is used as it is (another computer's, synced), and the button says so.
+//! documents folder's `<app name>`) and the person's name for their annotations (empty, never the
+//! account's name). A folder that is a project already is used as it is (another computer's,
+//! synced), and the button says so.
 //!
 //! Also here: the not-found screen (the global project's folder gone: a drive not mounted), and
-//! the library's settings: the two above, which Settings ▸ General shows again under Library,
-//! and where a drop on another project leaves the library and whether copies and links are
-//! explained before one is made (`links`), which only Settings has.
+//! the library's settings: the name, which Settings ▸ General shows again under Library, and where
+//! a drop on another project leaves the library and whether copies and links are explained before
+//! one is made (`links`), which only Settings has.
 
 use super::projects::Refused;
 use crate::app::App;

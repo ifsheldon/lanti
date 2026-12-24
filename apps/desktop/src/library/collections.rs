@@ -138,8 +138,6 @@ pub fn cancel(s: &mut App, _tx: &mut Tx) {
     s.library.collections.naming = None;
 }
 
-
-
 /// Return in the field: the collection made or renamed (`moves`, on a thread: it may have to wait
 /// for another writer), or why not, under the field.
 pub fn commit(s: &mut App, _tx: &mut Tx) {

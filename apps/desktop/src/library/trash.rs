@@ -74,8 +74,7 @@ pub struct Pending {
     going: Vec<Going>,
     /// Every folder out of view, waiting or on its way: the table's filter asks per row.
     hidden: HashSet<PathBuf>,
-    /// Collections deleted, waiting or on their way: the sidebar leaves them out.
-    /// By project.
+    /// Collections deleted, waiting or on their way, by project: the sidebar leaves them out.
     hidden_collections: HashSet<(PathBuf, String)>,
     /// Bumped whenever `hidden` changes: every window filters and counts again.
     rev: u64,

@@ -78,12 +78,12 @@ pub fn save_prefs(s: &App) {
     prefs::save(&prefs::Prefs { sort: st.sort.0, descending: st.sort.1, widths, shown, order: st.table.column_order().to_vec(), fields: st.fields.clone(), project: st.current.clone(), panes: st.panes });
 }
 
-/// The find shortcut in the library: the search field.
 /// There is a search field to go to: the library's, or a reference file's.
 pub fn searchable(s: &App) -> bool {
     shown(s) || reffile::shown(s)
 }
 
+/// The find shortcut in the library: the search field.
 pub fn focus_search(s: &mut App, tx: &mut Tx) {
     if reffile::shown(s) {
         return reffile::focus_search(s, tx);
