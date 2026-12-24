@@ -109,7 +109,7 @@ pub struct TabEdit {
     /// Revisions of editors before this one (a save starts the history again), so the document's
     /// rev never comes round to one an agent read before.
     revs: u64,
-    /// A library attachment's annotations, kept in their own file (library/annotations.rs).
+    /// A library attachment's annotations, kept in their own file (library/annotations).
     pub library: Option<crate::library::annotations::Mode>,
 }
 
@@ -1433,7 +1433,7 @@ fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
         reload::from_disk(s, i, path);
         return true;
     }
-    // A library attachment's edits saved as a copy: the tab goes on as the copy (library/annotations.rs).
+    // A library attachment's edits saved as a copy: the tab goes on as the copy (library/annotations).
     if redacted || crate::library::annotations::leaving(s, i, &path) {
         // What redactions removed is gone once saved, as their confirmation says: the history
         // starts again, so undo can't bring the content back. (A compressed, encrypted or

@@ -180,7 +180,7 @@ pub fn file_name(target: &Target) -> String {
 }
 
 /// A file on disk is somewhere saves can go, unless it's a library attachment, which never
-/// changes: Save asks where, starting in the item's `assets/` (library/annotations.rs).
+/// changes: Save asks where, starting in the item's `assets/` (library/annotations).
 pub fn has_place(path: &Path) -> bool {
     crate::library::annotations::attachment_of(path).is_none()
 }

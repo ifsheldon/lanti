@@ -507,7 +507,7 @@ pub fn layer(s: &App, v: &crate::tab::View, doc: &Document, i: usize, k: &Kit, f
             .cursor(if dragged { Cursor::Move } else { Cursor::Default })
             .on_hover_change(hover);
         // A library attachment's own note is read-only: its words show on hover, and there is
-        // nothing to open, move or delete (library/annotations.rs).
+        // nothing to open, move or delete (library/annotations).
         let own = crate::library::annotations::own_at(s, i, m.annot.index);
         if !own {
             // Its own menu, not the page's: what's done to the note or the words it's on.

@@ -658,7 +658,7 @@ pub fn changed_dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .padding(16.0)
         .gap(8.0)
         .child(rune::el().grow(1.0))
-        // A library attachment is never written over (library/annotations.rs): a copy, or not.
+        // A library attachment is never written over (library/annotations): a copy, or not.
         .children(crate::files::has_place(&tab.path).then(|| Button::new(t::save_anyway()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| changed_answer(s, tx, Answer::Over)).build(k).key("changed-save-anyway")))
         .child(Button::new(t::save_copy()).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App, tx: &mut Tx| changed_answer(s, tx, Answer::Copy)).build(k).key("changed-save-copy").default_button().autofocus());
     let mut d = Dialog::new("file-changed", t::file_changed(&tab.title))
