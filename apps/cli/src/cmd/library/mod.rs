@@ -62,6 +62,7 @@
 pub mod annotate;
 pub mod bib;
 pub mod check;
+pub mod collection;
 mod common;
 pub mod connector;
 pub mod default_app;
@@ -160,6 +161,8 @@ pub enum LibCommand {
     Link(transfer::LinkArgs),
     /// Take items out of a collection without deleting them: a link goes; the item itself, if it is there, moves to where one of its links is, or to the top.
     Unlink(transfer::UnlinkArgs),
+    /// Rename a collection, with everything in it.
+    Collection(collection::CollectionArgs),
     /// Bring another reference manager's library into the project.
     Import(import::ImportArgs),
     /// Reference files (.bib, .ris and the rest) as files: look into one, convert it, change its keys and fields. Needs no project, and adds nothing to one.
@@ -193,6 +196,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Connector(x) => connector::run(x, at, g),
         LibCommand::Link(x) => transfer::link(x, at, g),
         LibCommand::Unlink(x) => transfer::unlink(x, at, g),
+        LibCommand::Collection(x) => collection::run(x, at, g),
         LibCommand::Import(x) => import::run(x, at, g),
         LibCommand::File(x) => file::run(x, g),
         LibCommand::Diag(x) => diag::diag(x, at, g),

@@ -108,8 +108,8 @@
 <p>There are no commands for changing tags or details or for writing notes. Agents edit the files in the <a href="/docs/files/">project folder</a> directly, then run <code>lanti lib check</code> to make sure all is well.</p>
 <h2 id="safety"><a href="#safety">What agents can’t break</a></h2>
 <ul>
-<li><code>lanti</code> commands never change a paper’s PDF. Edits go to a copy.</li>
-<li>Most commands that change files take <code>--dry-run</code>, which only says what would happen.</li>
+<li><code>lanti</code> commands never change a paper’s PDF. Edits go to a copy, and an output can’t replace the files Lanti keeps with a paper.</li>
+<li>Commands that change your library take <code>--dry-run</code>, which only says what would happen.</li>
 <li>With the project in Git, you can see everything an agent changed, and go back.</li>
 </ul>
 <div class="steps"><a class="previous" href="/docs/sync/"><small>Previous</small>Sync and backup</a><a class="next" href="/docs/cli/"><small>Next</small>Command line</a></div>
