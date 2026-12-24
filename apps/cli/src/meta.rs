@@ -55,7 +55,7 @@ pub const META: &[CmdMeta] = &[
     m("search", "text", false, false, &["search"]),
     m("find", "text", false, false, &["find"]),
     m("grep", "text", false, true, &["grep"]),
-    m("ocr", "text", false, true, &["ocr"]),
+    m("ocr", "text", true, true, &["ocr"]),
     m("render", "render", true, false, &["render"]),
     m("diff", "render", true, false, &["diff"]),
     m("textdiff", "text", false, false, &["textdiff"]),
@@ -108,7 +108,7 @@ pub const META: &[CmdMeta] = &[
     m("plugin", "agent", true, false, &["plugin"]),
     m("commands", "agent", false, false, &["commands"]),
     m("schema", "agent", false, false, &[]),
-    m("batch", "agent", false, true, &["batch"]),
+    m("batch", "agent", true, true, &["batch"]),
     m("mcp", "agent", false, false, &[]),
     m("update", "maintenance", true, false, &["update"]),
 ];
@@ -312,6 +312,19 @@ struct CommandDoc {
     /// Schemas of what it prints with --json.
     outputs: Vec<String>,
     args: Vec<ArgDoc>,
+    /// The commands inside it (`lib add`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    actions: Vec<ActionDoc>,
+}
+
+/// A command inside another; the global flags work here too, and are listed with the outer one.
+#[derive(Serialize, JsonSchema)]
+struct ActionDoc {
+    name: String,
+    about: String,
+    args: Vec<ArgDoc>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    actions: Vec<ActionDoc>,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -352,6 +365,14 @@ fn arg_doc(a: &clap::Arg) -> ArgDoc {
     }
 }
 
+fn actions(c: &clap::Command) -> Vec<ActionDoc> {
+    let own = |a: &&clap::Arg| !a.is_global_set() && !a.is_hide_set() && !matches!(a.get_id().as_str(), "help" | "version");
+    c.get_subcommands()
+        .filter(|c| c.get_name() != "help" && !c.is_hide_set())
+        .map(|c| ActionDoc { name: c.get_name().to_string(), about: c.get_about().map(|s| s.to_string()).unwrap_or_default(), args: c.get_arguments().filter(own).map(arg_doc).collect(), actions: actions(c) })
+        .collect()
+}
+
 pub fn commands_doc() -> CommandsDoc {
     let mut root = Cli::command();
     root.build();
@@ -370,6 +391,7 @@ pub fn commands_doc() -> CommandsDoc {
                 aliases: c.get_visible_aliases().map(String::from).collect(),
                 outputs: me.map(|m| m.outputs.iter().map(|o| schema_id(o)).collect()).unwrap_or_default(),
                 args: c.get_arguments().filter(|a| !matches!(a.get_id().as_str(), "help" | "version") && !a.is_hide_set()).map(arg_doc).collect(),
+                actions: actions(c),
             }
         })
         .collect();
