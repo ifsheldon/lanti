@@ -6,37 +6,11 @@
 use crate::source::{Creator, Item};
 use lanti_library::bibtex::Entry;
 use lanti_library::ids;
-use lanti_ref_formats::export::escape;
+use lanti_ref_formats::export::{FIELDS, NUMBERS, escape};
 use lanti_ref_formats::item::{self as zotero, base_field, str_to_date};
 
-/// Zotero's base field → the field Zotero's export writes it to.
-const WRITTEN: &[(&str, &[&str])] = &[
-    ("title", &["title"]),
-    ("abstractNote", &["abstract"]),
-    ("place", &["address"]),
-    ("section", &["chapter"]),
-    ("edition", &["edition"]),
-    ("type", &["type"]),
-    ("series", &["series"]),
-    ("volume", &["volume"]),
-    ("rights", &["copyright"]),
-    ("ISBN", &["isbn"]),
-    ("ISSN", &["issn"]),
-    ("shortTitle", &["shorttitle"]),
-    ("url", &["url"]),
-    ("DOI", &["doi"]),
-    ("country", &["nationality"]),
-    ("language", &["language"]),
-    ("assignee", &["assignee"]),
-    ("publicationTitle", &["journal", "booktitle"]),
-    ("publisher", &["publisher", "school", "institution"]),
-    ("pages", &["pages"]),
-    ("PMID", &["pmid"]),
-    ("PMCID", &["pmcid"]),
-];
-
-/// The fields that share BibTeX's `number`: the export writes the first the item has.
-const NUMBERS: [&str; 4] = ["reportNumber", "issue", "seriesNumber", "patentNumber"];
+/// Where Zotero's export writes a base field, beyond `export::FIELDS`: a name for each type of item.
+const ELSEWHERE: &[(&str, &str)] = &[("journal", "publicationTitle"), ("booktitle", "publicationTitle"), ("publisher", "publisher"), ("school", "publisher"), ("institution", "publisher"), ("pages", "pages"), ("pmid", "PMID"), ("pmcid", "PMCID")];
 
 /// The key a line of `Extra` gives (`Citation Key: smith2020`, how Better BibTeX pins one),
 /// and `Extra` without it.
@@ -159,10 +133,11 @@ fn complete(e: &mut Entry, item: &Item) {
         if number.is_some_and(|n| n == name) && e.get("number").is_some() {
             continue;
         }
-        if WRITTEN.iter().any(|(z, bib)| *z == base && bib.iter().any(|b| e.get(b).is_some())) {
+        let mut written = FIELDS.iter().chain(ELSEWHERE).filter(|(_, z)| *z == base).map(|(bib, _)| *bib).peekable();
+        let to = written.peek().map_or_else(|| base.to_lowercase(), |bib| (*bib).to_string());
+        if written.any(|bib| e.get(bib).is_some()) {
             continue;
         }
-        let to = WRITTEN.iter().find(|(z, _)| *z == base).and_then(|(_, b)| b.first()).map_or_else(|| base.to_lowercase(), |b| (*b).to_string());
         // A name already used means something else there: the field's own name then.
         let to = if e.get(&to).is_some() { name.to_lowercase() } else { to };
         if e.get(&to).is_none() {

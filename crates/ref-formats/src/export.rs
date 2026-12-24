@@ -31,7 +31,7 @@ const TYPES: &[(&str, &str)] = &[
 ];
 
 /// BibTeX field → Zotero field, written in this order first.
-const FIELDS: &[(&str, &str)] = &[
+pub const FIELDS: &[(&str, &str)] = &[
     ("address", "place"),
     ("chapter", "section"),
     ("edition", "edition"),
@@ -50,6 +50,9 @@ const FIELDS: &[(&str, &str)] = &[
     ("language", "language"),
     ("assignee", "assignee"),
 ];
+
+/// The Zotero fields that share BibTeX's `number`: the first the item has is written.
+pub const NUMBERS: [&str; 4] = ["reportNumber", "issue", "seriesNumber", "patentNumber"];
 
 /// Fields whose capitals are protected with braces.
 const CASE_PROTECTED: &[&str] = &["title", "type", "shorttitle", "booktitle", "series"];
@@ -264,7 +267,7 @@ pub fn bibtex(item: &Item) -> Entry {
             field(&mut out, bib, v, How::Raw);
         }
     }
-    if let Some(n) = ["reportNumber", "issue", "seriesNumber", "patentNumber"].iter().find_map(|f| item.get(f)) {
+    if let Some(n) = NUMBERS.iter().find_map(|f| item.get(f)) {
         field(&mut out, "number", n, How::Text);
     }
     if let Some(p) = item.legacy("publicationTitle") {
