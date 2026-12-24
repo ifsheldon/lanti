@@ -38,8 +38,8 @@ pub struct Sink {
 }
 
 impl Sink {
-    /// A log file at `path`, its thread not started yet. Once it is, it writes `header`, then
-    /// runs `first`, then the lines.
+    /// A log file at `path`, its thread not started yet. Once it is, it runs `first`, then
+    /// writes `header`, then the lines.
     pub fn new(path: PathBuf, header: String, first: Start) -> Sink {
         let (tx, rx) = sync_channel(QUEUE);
         let dropped = Arc::new(AtomicU64::new(0));
@@ -88,20 +88,22 @@ impl Sink {
 }
 
 fn run(path: &Path, header: &str, first: Start, rx: &Receiver<Msg>, dropped: &AtomicU64) {
-    let mut out = Out::open(path);
-    out.write(line("INFO", header).as_bytes());
     first();
+    let mut out = Out::open(path);
+    // Before the first line: another process may be replacing the file.
     out.clear();
+    out.write(line("INFO", header).as_bytes());
     while let Ok(msg) = rx.recv() {
         let mut next = Some(msg);
         while let Some(msg) = next {
             match msg {
                 Msg::Line(b) => {
-                    out.write(&b);
-                    // Each line starts with its time: the first of another day.
+                    // Each line starts with its time: the first of another day. Before it's written, as
+                    // the CLI may have replaced the file since, and this one is still the old one.
                     if b.get(..old::DAY).is_some_and(|d| d != out.cleared.as_bytes()) {
                         out.clear();
                     }
+                    out.write(&b);
                 }
                 Msg::Clear => out.clear(),
                 Msg::Flush(done) => {

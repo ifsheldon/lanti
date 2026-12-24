@@ -46,6 +46,11 @@ pub fn clear(dir: &Path, days: u32) {
     let Some(from) = SystemTime::now().checked_sub(since) else { return };
     let secs = from.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() % 86_400);
     let from = format!("{}T{:02}:{:02}:{:02}", day(from), secs / 3600, secs / 60 % 60, secs % 60);
+    // One process at a time: two would each put its own copy in the other's place. Waited for, so that
+    // the caller opens its file after that and not before. Without locks here (some network disks) it
+    // goes on.
+    let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("clear.lock"));
+    let _held = lock.as_ref().is_ok_and(|f| f.lock().is_ok());
     let Ok(files) = std::fs::read_dir(dir) else { return };
     for f in files.flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "log")) {
         if let Err(e) = clear_file(&f, from.as_bytes()) {
@@ -54,8 +59,8 @@ pub fn clear(dir: &Path, days: u32) {
     }
 }
 
-/// `path` without its lines before `from`, through a new file: another process still writing to the
-/// old one (two commands at once) loses what it says after this, once a day at most.
+/// `path` without its lines before `from`, through a new file. Another process that has the old one
+/// open opens the new one before its first line of the day (`file::run`).
 fn clear_file(path: &Path, from: &[u8]) -> std::io::Result<()> {
     let mut old = BufReader::with_capacity(64 << 10, std::fs::File::open(path)?);
     let mut line = Vec::new();
