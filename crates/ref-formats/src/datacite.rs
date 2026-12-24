@@ -7,6 +7,7 @@
 //! descriptions other than the abstract become a note in a file's items; the lookup leaves them
 //! out, as it keeps no notes.
 
+use crate::csl::json_text;
 use crate::item::{Creator, Item, clean_author};
 use serde_json::Value;
 
@@ -42,18 +43,8 @@ const TYPES: &[(&str, &str)] = &[
     ("dataset", "dataset"),
 ];
 
-/// A JSON value as JavaScript would put it into a string field (`2021` → `"2021"`).
-fn s(v: &Value) -> Option<String> {
-    match v {
-        Value::String(x) => Some(x.clone()),
-        Value::Number(n) => Some(n.to_string()),
-        Value::Bool(b) => Some(b.to_string()),
-        _ => None,
-    }
-}
-
 fn str_of(v: &Value, key: &str) -> Option<String> {
-    v.get(key).and_then(s)
+    v.get(key).and_then(json_text)
 }
 
 /// One creator or contributor: family and given name, else a personal name to split, else an
@@ -125,7 +116,7 @@ pub fn record(data: &Value) -> Item {
     }
     match data.get("publisher") {
         Some(p @ Value::Object(_)) => item.set("publisher", str_of(p, "name")),
-        Some(p) => item.set("publisher", s(p)),
+        Some(p) => item.set("publisher", json_text(p)),
         None => {}
     }
     if let Some(dates) = data.get("dates").and_then(Value::as_array) {
@@ -139,7 +130,7 @@ pub fn record(data: &Value) -> Item {
             }
         }
         let get = |k: &str| by.iter().find(|(x, _)| x == k).map(|(_, v)| v.clone()).filter(|v| !v.is_empty());
-        let date = ["Issued", "Updated", "Available", "Accepted", "Submitted", "Created"].iter().find_map(|k| get(k)).or_else(|| data.get("publicationYear").and_then(s));
+        let date = ["Issued", "Updated", "Available", "Accepted", "Submitted", "Created"].iter().find_map(|k| get(k)).or_else(|| data.get("publicationYear").and_then(json_text));
         item.set("date", date);
     }
     item.set("DOI", str_of(data, "doi"));
@@ -152,10 +143,10 @@ pub fn record(data: &Value) -> Item {
         }
     }
     if let Some(f) = data.get("formats").and_then(Value::as_array) {
-        item.set("medium", Some(f.iter().map(|x| s(x).unwrap_or_default()).collect::<Vec<_>>().join(",")));
+        item.set("medium", Some(f.iter().map(|x| json_text(x).unwrap_or_default()).collect::<Vec<_>>().join(",")));
     }
     if let Some(sz) = data.get("sizes").and_then(Value::as_array) {
-        let joined = sz.iter().map(|x| s(x).unwrap_or_default()).collect::<Vec<_>>().join(", ");
+        let joined = sz.iter().map(|x| json_text(x).unwrap_or_default()).collect::<Vec<_>>().join(", ");
         item.set("pages", Some(joined.clone()));
         item.set("artworkSize", Some(joined));
     }
@@ -211,7 +202,7 @@ pub fn record(data: &Value) -> Item {
             }
         }
         item.set("issue", str_of(c, "issue"));
-        if let Some(y) = c.get("publicationYear").and_then(s).filter(|y| !y.is_empty() && y != "0") {
+        if let Some(y) = c.get("publicationYear").and_then(json_text).filter(|y| !y.is_empty() && y != "0") {
             item.set("date", Some(y));
         }
         let (first, last) = (str_of(c, "firstPage").filter(|x| !x.is_empty()), str_of(c, "lastPage").filter(|x| !x.is_empty()));
@@ -260,18 +251,25 @@ fn is_record(v: &Value) -> bool {
 /// The records of a JSON text: one, an array, or the REST API's `data` (one or an array, each
 /// record its `attributes`). `None` when it isn't JSON of one of those shapes.
 fn records(text: &str) -> Option<Vec<Value>> {
-    let v: Value = serde_json::from_str(text).ok()?;
-    let attributes = |x: Value| match x {
-        Value::Object(mut o) if !is_record(&Value::Object(o.clone())) && o.get("attributes").is_some_and(Value::is_object) => o.remove("attributes").unwrap_or_default(),
-        x => x,
+    let mut v: Value = serde_json::from_str(text).ok()?;
+    let attributes = |mut x: Value| {
+        if !is_record(&x)
+            && let Some(a @ Value::Object(_)) = x.get_mut("attributes")
+        {
+            return a.take();
+        }
+        x
     };
+    if v.get("schemaVersion").is_none()
+        && let Some(data @ (Value::Object(_) | Value::Array(_))) = v.get_mut("data")
+    {
+        return Some(match data.take() {
+            Value::Array(a) => a.into_iter().map(attributes).collect(),
+            d => vec![attributes(d)],
+        });
+    }
     match v {
         Value::Array(a) => Some(a),
-        Value::Object(mut o) if !o.contains_key("schemaVersion") && o.get("data").is_some_and(|d| d.is_object() || d.is_array()) => match o.remove("data") {
-            Some(Value::Array(a)) => Some(a.into_iter().map(attributes).collect()),
-            Some(d) => Some(vec![attributes(d)]),
-            None => None,
-        },
         o @ Value::Object(_) => Some(vec![o]),
         _ => None,
     }

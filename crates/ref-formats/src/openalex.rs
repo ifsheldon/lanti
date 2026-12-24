@@ -5,6 +5,7 @@
 //! Sebastian Karcher. Licensed under the GNU Affero General Public License, version 3 or later.
 //! The open-access PDF the work names is kept as a link; nothing is fetched.
 
+use crate::csl::json_text;
 use crate::item::{Attachment, Item, clean_author, clean_doi};
 use crate::utilities::capitalize_title;
 use crate::{Format, Reader, Source};
@@ -42,12 +43,14 @@ fn is_work(v: &Value) -> bool {
 
 /// The works of a JSON text: one, a page's `results`, or an array (ours).
 fn works(text: &str) -> Option<Vec<Value>> {
-    match serde_json::from_str(text).ok()? {
+    let mut v: Value = serde_json::from_str(text).ok()?;
+    if !is_work(&v)
+        && let Some(Value::Array(a)) = v.get_mut("results")
+    {
+        return Some(std::mem::take(a));
+    }
+    match v {
         Value::Array(a) => Some(a),
-        Value::Object(mut o) if !is_work(&Value::Object(o.clone())) && o.get("results").is_some_and(Value::is_array) => match o.remove("results") {
-            Some(Value::Array(a)) => Some(a),
-            _ => None,
-        },
         o @ Value::Object(_) => Some(vec![o]),
         _ => None,
     }
@@ -73,12 +76,7 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
 }
 
 fn s(v: Option<&Value>) -> Option<String> {
-    match v? {
-        Value::String(x) => Some(x.clone()),
-        Value::Number(n) => Some(n.to_string()),
-        Value::Bool(b) => Some(b.to_string()),
-        _ => None,
-    }
+    json_text(v?)
 }
 
 /// What the answer says of the work itself, for [`crate::audit`]: most of it is OpenAlex's own

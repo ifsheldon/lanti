@@ -12,7 +12,8 @@ use super::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES};
 use serde_json::Value;
 use std::fmt::Write as _;
 
-fn text(v: &Value) -> Option<String> {
+/// A JSON value as JavaScript would put it into a string field (`2021` → `"2021"`).
+pub(crate) fn json_text(v: &Value) -> Option<String> {
     match v {
         Value::String(s) => Some(s.clone()),
         Value::Number(n) => Some(n.to_string()),
@@ -45,7 +46,7 @@ fn zotero_type(c: &Value) -> &'static str {
 /// A CSL date as Zotero stores it: the literal or raw text, an EDTF range, else `formatDate`'s
 /// "March 28, 1997".
 fn date(d: &Value) -> Option<String> {
-    if let Some(s) = d.get("literal").or_else(|| d.get("raw")).and_then(text).filter(|s| !s.is_empty()) {
+    if let Some(s) = d.get("literal").or_else(|| d.get("raw")).and_then(json_text).filter(|s| !s.is_empty()) {
         return Some(s);
     }
     let parts = d.get("date-parts")?.as_array()?;
@@ -80,7 +81,7 @@ fn date(d: &Value) -> Option<String> {
         }
     }
     s.push_str(&year.to_string());
-    if let Some(season) = d.get("season").and_then(text) {
+    if let Some(season) = d.get("season").and_then(json_text) {
         s = format!("{season} {s}");
     }
     Some(s)
@@ -100,7 +101,7 @@ fn from_file(c: &Value) -> Item {
         item.set("citationKey", Some(id));
     }
     item.set("accessDate", c.get("accessed").and_then(date));
-    if let Some(k) = c.get("keyword").and_then(text) {
+    if let Some(k) = c.get("keyword").and_then(json_text) {
         let by = if k.contains(';') { ';' } else { ',' };
         item.tags = k.split(by).map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect();
     }
@@ -126,7 +127,7 @@ pub fn from_csl(c: &Value) -> Item {
             // still stored under the base name, as Zotero does here.
             let valid = field_valid(field, ty) || item_type(ty).is_some_and(|t| t.1.split(' ').any(|f| f.split_once('>').is_some_and(|(_, b)| b == field)));
             if valid {
-                item.set(field, text(v));
+                item.set(field, json_text(v));
                 break;
             }
         }
@@ -140,11 +141,11 @@ pub fn from_csl(c: &Value) -> Item {
         let Some(names) = c.get(*csl).and_then(Value::as_array) else { continue };
         let kind = if creator_valid_for(zotero, ty) { *zotero } else { primary_creator(ty) };
         for n in names {
-            let family = n.get("family").and_then(text).filter(|s| !s.is_empty());
-            let given = n.get("given").and_then(text).filter(|s| !s.is_empty());
+            let family = n.get("family").and_then(json_text).filter(|s| !s.is_empty());
+            let given = n.get("given").and_then(json_text).filter(|s| !s.is_empty());
             if family.is_some() || given.is_some() {
                 item.creators.push(Creator::person(Some(given.unwrap_or_default()), Some(family.unwrap_or_default()), kind));
-            } else if let Some(lit) = n.get("literal").and_then(text).filter(|s| !s.is_empty()) {
+            } else if let Some(lit) = n.get("literal").and_then(json_text).filter(|s| !s.is_empty()) {
                 item.creators.push(Creator::institution(Some(lit), kind));
             }
         }
