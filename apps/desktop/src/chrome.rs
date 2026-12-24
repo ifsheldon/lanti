@@ -2320,7 +2320,7 @@ mod tests {
             rt.secondary_down(g[0] - 4.0, row_r[1] + row_r[3] * 0.5);
             rt.secondary_up(g[0] - 4.0, row_r[1] + row_r[3] * 0.5);
             rt.frame(1.0 / 60.0);
-            assert_eq!(rt.state.own_menu.take().expect("toolbar menu").item_ids(), ["customize", "labels", "large-icons"]);
+            assert_eq!(rt.state.own_menu.take().expect("toolbar menu").item_ids(), ["customize", "labels", "large-icons", "toolbar-top", "toolbar-bottom"]);
 
             // At 900 pt with Large icons and default tools, reclaiming the asymmetric lead slack lets Draw stay on the bar.
             rt.update(|s, _| {

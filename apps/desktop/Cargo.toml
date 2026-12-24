@@ -76,6 +76,8 @@ reader-i18n = { path = "../../crates/i18n" }
 lanti-library = { path = "../../crates/library" }
 # An annotation's place and quote from the page (the library's annotations in the reader).
 lanti-library-pdf = { path = "../../crates/library-pdf" }
+# The system's trash, for Delete (a browser has none: it says so).
+lanti-trash = { path = "../../crates/trash" }
 tracing = "0.1.44"
 # Embeddable Rune PDF viewport widget, layout, tile engine, and optional GPU page compositor.
 reader-rune-view = { path = "../../crates/rune-view", default-features = false }
@@ -119,8 +121,6 @@ reader-ops = { path = "../../crates/ops", default-features = false, features = [
 # The library tab (src/library/platform.rs): the network ingest goes through, and
 # a watcher on the project's folders (Rune's own: inotify, FSEvents and ReadDirectoryChangesW).
 lanti-library = { path = "../../crates/library", features = ["net"] }
-# The system's trash, for Delete.
-lanti-trash = { path = "../../crates/trash" }
 # Papers saved from the browser (src/library/connector.rs).
 lanti-connector = { path = "../../crates/connector" }
 rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868f1ff94fcc1f7cd89a0034f00f3ae" }
