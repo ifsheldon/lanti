@@ -59,7 +59,10 @@ jobs:
           done
           python3 scripts/site-docs.py --check
       - name: The install script
-        run: sh scripts/install-check.sh
+        run: |
+          sh scripts/install-check.sh
+          # As root, tar gives files the owner the archive names unless told not to.
+          sudo sh scripts/install-check.sh
 
   # Each system's own code is only compiled on it.
   clippy:

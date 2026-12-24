@@ -19,7 +19,8 @@
 # READER_ALLOW_UNVERIFIED=1 or --allow-unverified (sh -s -- --allow-unverified) says to go on
 # with the checksums alone.
 # Linux with glibc 2.34 or newer: @CLI@ and the app beside it, a desktop entry and icons in
-# ~/.local/share; on musl (Alpine) or an older glibc, the static @CLI@ without the app.
+# ~/.local/share, which the app's own updates renew (updater/launcher.rs); on musl (Alpine) or an
+# older glibc, the static @CLI@ without the app.
 # macOS (Apple silicon): @NAME@.app in Applications, and in READER_INSTALL a link to the @CLI@ it
 # carries, as the app itself makes it (apps/desktop/src/library/tools.rs).
 # Windows: install.ps1, from the same place.
@@ -99,7 +100,8 @@ else
   applications="$HOME/Applications"
 fi
 bundle="$applications/$name.app"
-# The desktop entry this script writes says so; it never removes one it didn't write.
+# The desktop entry this script writes says so; it never removes one it didn't write, and the
+# app's updater never renews one without this line (updater/launcher.rs).
 marker="X-Reader-Installer=install.sh"
 # Linux: the receipt the app's updater reads (updater/linux.rs): the app here came from the GitHub
 # releases, so it may replace itself in this folder.
@@ -134,15 +136,41 @@ our_link() {
   esac
 }
 
+# ours <file>: Linux: whether it is this app's CLI or the app itself, as this script puts them there:
+# a program, not a link to one, that holds the app's id. It isn't asked for its version: that
+# would run whatever has the name.
+ours() {
+  [ -f "$1" ] && [ ! -L "$1" ] && [ "$(head -c 4 "$1" | LC_ALL=C tr -d '\0\177')" = ELF ] &&
+    LC_ALL=C tr '\0' '\n' < "$1" 2>/dev/null | LC_ALL=C grep -Fq "$id"
+}
+
+# stop_staying: Linux: the app no longer starts at login, and the process of it that stays in the
+# background goes, once its mark has (apps/desktop/src/library/resident.rs).
+stop_staying() {
+  autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$id.desktop"
+  if [ -f "$autostart" ] && grep '^Exec=' "$autostart" | grep -Fq -e "$dir/$app" -e "$(cd "$dir" && pwd -P)/$app"; then
+    rm -f "$autostart"
+    echo "Removed $autostart"
+  fi
+  rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/$id/staying"
+}
+
 uninstall() {
   if [ "$os" = darwin ] && our_link "$dir/$cli"; then
     rm -f "${dir:?}/${cli:?}"
     echo "Removed $dir/$cli"
   fi
+  if [ "$os" = linux ] && ours "$dir/$app"; then
+    stop_staying
+  fi
   for file in "$dir/$cli" "$dir/$app"; do
-    if [ "$os" = linux ] && [ -f "$file" ] && [ ! -L "$file" ]; then
+    if [ "$os" != linux ] || { [ ! -e "$file" ] && [ ! -L "$file" ]; }; then
+      continue
+    elif ours "$file"; then
       rm -f "$file"
       echo "Removed $file"
+    else
+      echo "Left $file alone: it isn't $name's." >&2
     fi
   done
   if [ "$os" = linux ] && [ -f "$desktop" ] && grep -Fxq "$marker" "$desktop"; then
@@ -176,12 +204,23 @@ if [ "$action" = uninstall ]; then
   exit 0
 fi
 
+command -v curl >/dev/null 2>&1 || fail "curl is required to download the release"
 if command -v sha256sum >/dev/null 2>&1; then
   sha256() { sha256sum "$1" | cut -d ' ' -f 1; }
 elif command -v shasum >/dev/null 2>&1; then
   sha256() { shasum -a 256 "$1" | cut -d ' ' -f 1; }
 else
   fail "sha256sum or shasum is required to verify the download"
+fi
+
+# Someone else's program of the same name is never replaced, and the app's updater would replace a
+# CLI beside it: so nothing is installed there.
+if [ "$os" = linux ]; then
+  for file in "$dir/$cli" "$dir/$app"; do
+    if { [ -e "$file" ] || [ -L "$file" ]; } && ! ours "$file"; then
+      fail "$file isn't $name's, so it is left alone and nothing is installed. Move it away, or set READER_INSTALL to another folder"
+    fi
+  done
 fi
 
 tmp="$(mktemp -d)"
@@ -213,7 +252,6 @@ if [ -n "$signing_key" ]; then
   if command -v openssl >/dev/null 2>&1 && openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
     fetch SHA256SUMS.sig || fail "the release at $base is not signed (no SHA256SUMS.sig)"
     printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$signing_key" > "$tmp/release.pub"
-command -v curl >/dev/null 2>&1 || fail "curl is required to download the release"
     openssl pkeyutl -verify -pubin -inkey "$tmp/release.pub" -rawin -in "$tmp/SHA256SUMS" -sigfile "$tmp/SHA256SUMS.sig" >/dev/null 2>&1 ||
       fail "SHA256SUMS does not carry the release key's signature; refusing to install"
     verified="OpenSSL"
