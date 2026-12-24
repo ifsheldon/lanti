@@ -406,7 +406,7 @@ impl Library {
     /// The project's `.bib` (spec 4.4: an export): each item's entry in the canonical form, by
     /// key, a blank line between, under the folder's name (the key's one source); and the items
     /// left out because their `ref.bib` doesn't read.
-    pub fn to_bib(&self) -> (String, Vec<&Item>) {
+    fn to_bib(&self) -> (String, Vec<&Item>) {
         let mut s = String::new();
         let mut skipped = Vec::new();
         for i in &self.items {
@@ -481,7 +481,7 @@ impl Places {
 
     /// A reference directory came or went since `lib` was scanned: only a scan finds what is (or
     /// isn't) in it now.
-    pub fn refs_changed(&self, lib: &Library) -> bool {
+    pub(crate) fn refs_changed(&self, lib: &Library) -> bool {
         !self.missing.iter().eq(missing(&lib.problems))
     }
 
@@ -549,7 +549,7 @@ fn is_real_dir(p: &Path) -> bool {
 /// The item folders `dirs` of `project` read again, on several threads, each as a scan would
 /// read it ([`Places::load`]): `None` for one that is no longer an item (gone, its `ref.bib`
 /// removed, or no longer where a scan looks).
-pub fn load_items(project: &Project, dirs: &[PathBuf]) -> Vec<(PathBuf, Option<Item>)> {
+pub(crate) fn load_items(project: &Project, dirs: &[PathBuf]) -> Vec<(PathBuf, Option<Item>)> {
     let places = Places::new(project);
     par_map(dirs, |d| (d.clone(), places.load(d)))
 }

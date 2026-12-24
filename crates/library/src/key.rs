@@ -13,7 +13,7 @@ use unicode_normalization::char::is_combining_mark;
 
 /// Words skipped when looking for a title's first content word (a fixed list: changing it
 /// changes the keys new items get).
-pub const STOP_WORDS: &[&str] = &["a", "an", "the", "and", "or", "nor", "but", "of", "on", "in", "into", "onto", "to", "for", "with", "without", "within", "at", "by", "from", "via", "towards", "toward", "upon", "over", "under", "about", "as", "is", "are"];
+const STOP_WORDS: &[&str] = &["a", "an", "the", "and", "or", "nor", "but", "of", "on", "in", "into", "onto", "to", "for", "with", "without", "within", "at", "by", "from", "via", "towards", "toward", "upon", "over", "under", "about", "as", "is", "are"];
 
 /// Surname readings where the common reading of the character differs, a space between the
 /// syllables of a compound surname (search matches by syllable; a key leaves the space out).
@@ -65,7 +65,7 @@ const SURNAME_READINGS: &[(&str, &str)] = &[
 ];
 
 /// The longest key (spec 4.1).
-pub const MAX_LEN: usize = 128;
+const MAX_LEN: usize = 128;
 
 /// A key people and BibTeX can both use as a folder name: ASCII letters, digits, `_`, `-` and
 /// `.`, starting with a letter or digit, not ending with `.` (Windows drops it), at most 128.
@@ -128,7 +128,7 @@ fn fold_char(c: char, out: &mut String) {
 
 /// Lowercase ASCII letters and digits: diacritics folded, Chinese characters as pinyin, other
 /// scripts dropped.
-pub fn fold_ascii(s: &str) -> String {
+fn fold_ascii(s: &str) -> String {
     let mut out = String::new();
     for c in s.nfd() {
         if is_combining_mark(c) {
@@ -144,7 +144,7 @@ pub fn fold_ascii(s: &str) -> String {
 }
 
 /// Lowercase, without diacritics, other scripts kept: what search compares.
-pub fn fold_search(s: &str) -> String {
+pub(crate) fn fold_search(s: &str) -> String {
     // ASCII has no mark to drop and no letter of the table below: lowercasing is all of it.
     if s.is_ascii() {
         return s.to_ascii_lowercase();
@@ -282,7 +282,7 @@ fn content_words(title: &str) -> Vec<String> {
 
 /// A key from a file name: its stem folded (`Attention Is All You Need.pdf` →
 /// `attentionisallyouneed`), at most 64 characters, `item` when nothing is left.
-pub fn from_file_name(name: &str) -> String {
+fn from_file_name(name: &str) -> String {
     let stem = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let stem = match stem.rsplit_once('.') {
         Some((s, _)) if !s.is_empty() => s,

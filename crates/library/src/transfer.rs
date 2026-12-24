@@ -500,7 +500,7 @@ impl<'a> Run<'a> {
     /// No one else changes the projects' folders from here on.
     fn hold(&mut self) -> Result<()> {
         if self.held.is_none() && !self.dry {
-            self.held = Some(guard::projects(std::iter::once(&*self.src).chain(self.dst.as_deref()).map(|l| l.project.root.as_path()))?);
+            self.held = Some(guard::projects(std::iter::once(self.src).chain(self.dst.as_deref()).map(|l| l.project.root.as_path()))?);
         }
         Ok(())
     }

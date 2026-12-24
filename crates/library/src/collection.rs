@@ -41,7 +41,7 @@ impl NameProblem {
 }
 
 /// Whether `name` can be a folder's name on macOS, Linux and Windows alike.
-pub fn check_name(name: &str) -> std::result::Result<(), NameProblem> {
+fn check_name(name: &str) -> std::result::Result<(), NameProblem> {
     if name.is_empty() {
         return Err(NameProblem::Empty);
     }

@@ -256,6 +256,7 @@ fn copies_made_at_once_have_keys_of_their_own() {
     });
     let keys = |p: &Path| {
         let mut k: Vec<String> = ok(p, &root, &["list"])["items"].as_array().unwrap().iter().map(|i| i["key"].as_str().unwrap().to_string()).collect();
+        k.sort();
         k.dedup();
         k.len()
     };

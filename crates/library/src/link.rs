@@ -62,7 +62,7 @@ pub fn is_link(dir: &Path) -> bool {
 }
 
 /// Whether `dir` is an item or a link: a folder nothing is put in as if it were a collection.
-pub fn is_leaf(dir: &Path) -> bool {
+pub(crate) fn is_leaf(dir: &Path) -> bool {
     dir.join(BIB_FILE).is_file() || dir.join(LINK_FILE).is_file()
 }
 
@@ -164,7 +164,7 @@ impl Link {
     }
 
     /// Whether it leads out of `project`'s reference directories, there or not.
-    pub fn leads_out(&self, project: &Project) -> bool {
+    pub(crate) fn leads_out(&self, project: &Project) -> bool {
         self.target.as_ref().is_some_and(|t| !project.refs_dirs().iter().any(|(_, r)| t.starts_with(plain(r))))
     }
 }

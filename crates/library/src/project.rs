@@ -49,7 +49,7 @@ impl ProjectConfig {
     }
 
     /// The marker file's text for a new project.
-    pub fn to_toml(&self) -> String {
+    fn to_toml(&self) -> String {
         let mut doc = DocumentMut::new();
         if let Some(n) = &self.name {
             doc.insert("name", toml_edit::value(n.as_str()));
@@ -142,7 +142,7 @@ pub struct InitOptions {
 
 /// The `.gitignore` rule for PDFs under `refs` (one rule; a project made by `init` has one
 /// reference directory).
-pub fn gitignore_rule(refs: &str) -> String {
+fn gitignore_rule(refs: &str) -> String {
     format!("/{refs}/**/*.pdf")
 }
 
