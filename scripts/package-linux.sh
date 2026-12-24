@@ -126,6 +126,10 @@ scripts:
   postremove: refresh-desktop.sh
 contents:
 EOF
+    # The app's own folders by name: rpm removes only the folders a package lists.
+    (cd "$D/root" && find . -type d -path "*/$ID*" | LC_ALL=C sort) | while IFS= read -r f; do
+      printf '  - dst: /%s\n    type: dir\n    file_info:\n      mode: 0755\n' "${f#./}"
+    done
     (cd "$D/root" && find . -type f | LC_ALL=C sort) | while IFS= read -r f; do
       mode=0644
       case "$f" in ./usr/bin/*) mode=0755 ;; esac
