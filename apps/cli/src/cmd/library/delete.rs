@@ -8,9 +8,9 @@ use crate::Global;
 use crate::cmd::library_ingest::ErrorDoc;
 use crate::out::{Fail, line, note, print_json};
 use clap::Args;
-use lanti_library::delete::{self, Deleted, Plan};
-use lanti_library::Error;
+use lanti_library::delete::{self, Deleted};
 use lanti_library::transfer::{self, What};
+use lanti_library::{Error, Project};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -33,12 +33,12 @@ pub struct DeleteResultDoc {
     key: Option<String>,
     /// The folder, relative to the project root.
     path: String,
-    /// The collection it went with, when it was named by that.
+    /// The collection named that it is in or is a folder of.
     #[serde(skip_serializing_if = "Option::is_none")]
     collection: Option<String>,
-    /// `deleted` (to the trash), `kept` (in another collection too: it stays, there) or `failed`.
+    /// `deleted` (to the trash), `kept` (in another collection too, and moved there) or `failed`.
     status: String,
-    /// Where an item that was kept is now.
+    /// Where an item that was kept went.
     #[serde(skip_serializing_if = "Option::is_none")]
     to: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -64,47 +64,21 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let (mut dirs, mut collections) = (Vec::<PathBuf>::new(), Vec::<Vec<String>>::new());
     for w in &a.what {
         match classify(&lib, w)? {
-            What::Item(k) => {
-                let i = transfer::find_item(&lib, &k).map_err(fail)?;
-                if !dirs.contains(&i.dir) {
-                    dirs.push(i.dir.clone());
-                }
-            }
+            What::Item(k) => dirs.push(transfer::find_item(&lib, &k).map_err(fail)?.dir.clone()),
             What::Collection(c) => collections.push(c),
         }
     }
-    // One inside another that is named goes with it.
-    let inside = |c: &[String]| collections.iter().any(|o| o.len() < c.len() && c.starts_with(o));
-    let mut named: Vec<Vec<String>> = collections.iter().filter(|c| !inside(c)).cloned().collect();
-    named.sort();
-    named.dedup();
-    let mut plans: Vec<(Option<String>, Plan)> = Vec::new();
-    if !dirs.is_empty() {
-        plans.push((None, delete::items(&lib, &dirs).map_err(fail)?));
-    }
-    for c in &named {
-        plans.push((Some(c.join("/")), delete::collection(&lib, c).map_err(fail)?));
-    }
-
-    let mut out = Report { root: &p.root, results: Vec::new(), first_exit: None };
-    let mut bad = Vec::new();
-    let remember = crate::library_state::Remember::default();
-    for (collection, plan) in &plans {
-        if a.dry_run {
-            out.planned(collection.as_deref(), plan);
-            continue;
-        }
-        match plan.apply(&lanti_trash::Trash) {
-            Ok(did) => {
-                for (_, key, _) in did.items.iter().filter(|(_, _, went)| went.is_ok()) {
-                    remember.forget(&p.root, key);
-                }
-                bad.extend(bad_links(&p.root, &did.unlinked));
-                out.done(collection.as_deref(), did);
-            }
-            Err(e) => out.refused(collection.as_deref(), plan, &e),
+    let plan = delete::plan(&lib, &dirs, &collections).map_err(fail)?;
+    let did = if a.dry_run { plan.done() } else { plan.apply(&lanti_trash::Trash).map_err(fail)? };
+    if !a.dry_run {
+        let remember = crate::library_state::Remember::default();
+        for (_, key, _) in did.items.iter().filter(|(_, _, went)| went.is_ok()) {
+            remember.forget(&p.root, key);
         }
     }
+    let bad = bad_links(&p.root, &did.unlinked);
+    let mut out = Report { p: &p, collections, results: Vec::new(), first_exit: None };
+    out.take(did);
     let doc = LibDeleteDoc { schema: schema("lib-delete"), project: project_doc(&p), dry_run: a.dry_run, results: out.results, bad_links: bad };
     if g.json {
         print_json(&doc)?;
@@ -116,63 +90,46 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 }
 
 struct Report<'a> {
-    root: &'a Path,
+    p: &'a Project,
+    /// Those named.
+    collections: Vec<Vec<String>>,
     results: Vec<DeleteResultDoc>,
     first_exit: Option<u8>,
 }
 
 impl Report<'_> {
-    fn add(&mut self, collection: Option<&str>, key: Option<&str>, dir: &Path, status: &str, to: Option<&Path>) {
-        self.results.push(DeleteResultDoc { key: key.map(Into::into), path: rel(self.root, dir), collection: collection.map(Into::into), status: status.into(), to: to.map(|t| rel(self.root, t)), error: None });
+    fn add(&mut self, key: Option<String>, dir: &Path, status: &str, to: Option<&Path>, error: Option<ErrorDoc>) {
+        let root = &self.p.root;
+        let refs = self.p.refs_dirs();
+        // The outermost, whose folder takes the others along.
+        let collection = self.collections.iter().filter(|c| refs.iter().any(|(_, r)| dir.starts_with(r.join(c.join("/"))))).min_by_key(|c| c.len()).map(|c| c.join("/"));
+        self.results.push(DeleteResultDoc { key, path: rel(root, dir), collection, status: status.into(), to: to.map(|t| rel(root, t)), error });
     }
 
-    fn went(&mut self, collection: Option<&str>, key: Option<&str>, dir: &Path, went: Result<(), Error>) {
+    fn went(&mut self, key: Option<String>, dir: &Path, went: Result<(), Error>) {
         match went {
-            Ok(()) => self.add(collection, key, dir, "deleted", None),
+            Ok(()) => self.add(key, dir, "deleted", None, None),
             Err(e) => {
-                self.add(collection, key, dir, "failed", None);
                 let f = fail(e);
                 self.first_exit.get_or_insert(f.exit);
-                if let Some(r) = self.results.last_mut() {
-                    r.error = Some(ErrorDoc::new(f.code, f.message.clone(), f.hint));
-                }
+                self.add(key, dir, "failed", None, Some(ErrorDoc::new(f.code, f.message.clone(), f.hint)));
             }
         }
     }
 
-    /// What a dry run would do.
-    fn planned(&mut self, collection: Option<&str>, plan: &Plan) {
-        for f in &plan.folders {
-            self.add(collection, None, f, "deleted", None);
-        }
-        for (dir, key) in &plan.items {
-            self.add(collection, Some(key), dir, "deleted", None);
-        }
-        for (dir, key) in &plan.staying {
-            self.add(collection, Some(key), dir, "kept", None);
-        }
-    }
-
-    fn done(&mut self, collection: Option<&str>, did: Deleted) {
+    /// What was done, or would be: by folder, a collection's before what is in it.
+    fn take(&mut self, did: Deleted) {
         for (dir, went) in did.folders {
-            self.went(collection, None, &dir, went);
+            self.went(None, &dir, went);
         }
         for (dir, key, went) in did.items {
-            self.went(collection, Some(&key), &dir, went);
+            self.went(Some(key), &dir, went);
         }
         for (from, to) in did.rescued {
-            let key = to.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-            self.add(collection, Some(&key), &from, "kept", Some(&to));
+            let key = to.file_name().map(|n| n.to_string_lossy().into_owned());
+            self.add(key, &from, "kept", Some(&to), None);
         }
-    }
-
-    fn refused(&mut self, collection: Option<&str>, plan: &Plan, e: &Error) {
-        for f in &plan.folders {
-            self.went(collection, None, f, Err(e.clone()));
-        }
-        for (dir, key) in &plan.items {
-            self.went(collection, Some(key), dir, Err(e.clone()));
-        }
+        self.results.sort_by(|a, b| a.path.cmp(&b.path));
     }
 }
 
@@ -181,7 +138,7 @@ fn print_doc(doc: &LibDeleteDoc) -> Result<(), Fail> {
     for r in &doc.results {
         let name = r.key.as_deref().unwrap_or("collection");
         match (&r.error, r.status.as_str()) {
-            (Some(e), _) => note(format!("error[{}]: {name}: {}", e.code, e.message)),
+            (Some(e), _) => note(format!("error[{}]: {name}  {}: {}", e.code, r.path, e.message)),
             (None, "kept") => {
                 let now = r.to.as_deref().map_or_default(|t| format!(" -> {t}"));
                 line(format!("{kept} {name}, in another collection too  {}{now}", r.path))?;

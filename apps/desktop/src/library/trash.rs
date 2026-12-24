@@ -15,7 +15,7 @@
 //! A collection goes the same way (the sidebar's Delete): its folder, in every reference
 //! directory that has one, out of view with the items under it, then to the trash whole, so the
 //! trash puts it back as it was. A paper in it that is in another collection too stays in view:
-//! it is moved there just before the folder goes (`lanti_library::link::rescue`).
+//! it is moved there just before the folder goes.
 //!
 //! An item that is only a link where it is deleted keeps its folder: the link goes, at once, its
 //! Undo in the notice (`moves::TakeOut`). One that does go to the trash takes its links with it.
@@ -295,7 +295,7 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
     let others: Vec<String> = others.into_iter().map(super::links::shown).collect();
     let first = items.first().map_or_default(|i| i.key.clone());
     let going: Vec<PathBuf> = items.into_iter().map(|i| i.dir.clone()).collect();
-    let plan = match (!going.is_empty()).then(|| delete::items(&d.lib, &going)).transpose() {
+    let plan = match (!going.is_empty()).then(|| delete::plan(&d.lib, &going, &[])).transpose() {
         Ok(plan) => plan,
         Err(e) => return refuse(s, t::library_couldnt_trash(first), &e),
     };
@@ -336,7 +336,7 @@ pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
     let Some(d) = s.library.data.as_ref().filter(|_| !s.library.stale()) else { return };
     let root = d.lib.project.root.clone();
     let name = super::collections::name(path);
-    let mut plan = match delete::collection(&d.lib, &super::collections::parts(path)) {
+    let mut plan = match delete::plan(&d.lib, &[], &[super::collections::parts(path)]) {
         Ok(plan) => plan,
         // Gone from the disk already.
         Err(e) if e.code == "no_such_collection" => return,
