@@ -440,27 +440,55 @@ pub fn to_isbn13(isbn: &str) -> String {
     format!("{body}{}", (10 - sum % 10) % 10)
 }
 
+/// The elements whose tags are markup in a record's text: HTML's that text is written with, and
+/// MathML's.
+const ELEMENTS: &[&str] = &[
+    "a", "abbr", "address", "article", "aside", "b", "bdi", "bdo", "big", "blockquote", "body", "br", "center", "cite", "code", "col", "colgroup", "dd", "del", "details", "dfn", "div", "dl", "dt", "em", "figcaption", "figure", "font", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "head",
+    "header", "hr", "html", "i", "img", "ins", "italic", "kbd", "li", "link", "main", "mark", "meta", "nav", "ol", "p", "pre", "q", "s", "samp", "sc", "script", "section", "small", "span", "strike", "strong", "style", "sub", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "time", "title",
+    "tr", "tt", "u", "ul", "var", "wbr", "math", "mi", "mn", "mo", "mrow", "ms", "mspace", "mstyle", "msub", "msubsup", "msup", "mtext", "mfrac", "mover", "munder", "munderover", "msqrt", "mroot", "mfenced", "semantics", "annotation",
+];
+
+/// The tag that follows a `<`: its name in lowercase (`/p` for an end), and what comes after its
+/// `>`. None when the `<` is only a character: `p<0.05 and q>3`, `17:15<1661::AID-SIM968>3.0`,
+/// `Vec<T>`. Zotero's (a `<[^>]+>`) takes all of those for tags, and a DOI that goes through it
+/// is another's.
+fn tag(after: &str) -> Option<(String, &str)> {
+    // One tag doesn't start inside another, so each character is looked at once.
+    let end = after.find(['<', '>'])?;
+    let (inside, next) = (after.get(..end)?, after.get(end..)?.strip_prefix('>')?);
+    let (slash, body) = inside.strip_prefix('/').map_or(("", inside), |b| ("/", b));
+    let (name, rest) = body.split_at(body.find(|c: char| c.is_whitespace() || c == '/').unwrap_or(body.len()));
+    let name = name.to_ascii_lowercase();
+    let known = ELEMENTS.contains(&name.as_str()) || name.starts_with("jats:") || name.starts_with("mml:");
+    // After the name come attributes, or nothing (`<b and c>`).
+    let rest = rest.trim().trim_end_matches('/');
+    (known && (rest.is_empty() || rest.contains('='))).then(|| (format!("{slash}{name}"), next))
+}
+
 /// `Zotero.Utilities.unescapeHTML`: HTML as plain text. Tags go (a `<br>` or the end of a `<p>`
-/// as a line break), entities are decoded, and runs of spaces become one. Text without `<` or
-/// `&` is returned as it is.
+/// as a line break) and so do comments, entities are decoded, and runs of spaces become one. Text
+/// without `<` or `&` is returned as it is.
 pub fn unescape_html(s: &str) -> String {
     if !s.contains(['<', '&']) {
         return s.to_string();
     }
     let mut text = String::with_capacity(s.len());
-    let mut rest = s;
+    let (mut rest, mut comments) = (s, true);
     while let Some((before, after)) = rest.split_once('<') {
         text.push_str(before);
-        let Some((tag, next)) = after.split_once('>') else {
+        rest = if let Some((name, next)) = tag(after) {
+            if matches!(name.as_str(), "br" | "/br" | "/p") {
+                text.push('\n');
+            }
+            next
+        } else if let Some((_, next)) = after.strip_prefix("!--").filter(|_| comments).and_then(|c| c.split_once("-->")) {
+            next
+        } else {
+            // An end that isn't there is looked for once, not from every `<!--`.
+            comments &= !after.starts_with("!--");
             text.push('<');
-            rest = after;
-            continue;
+            after
         };
-        let name = tag.trim_start_matches('/').split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or_default().to_ascii_lowercase();
-        if name == "br" || (name == "p" && tag.starts_with('/')) {
-            text.push('\n');
-        }
-        rest = next;
     }
     text.push_str(rest);
     let mut out = String::with_capacity(text.len());
