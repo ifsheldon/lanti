@@ -207,6 +207,21 @@ fn what_an_import_missed_comes_with_the_next() {
     assert_eq!(doc["already"], 1, "{doc}");
 }
 
+/// An identifier in its field and again in Extra, where Zotero's own plugins and older versions
+/// put it: the item comes in whole, and a second, different one stays with the remarks.
+#[test]
+fn an_identifier_given_twice_loses_nothing() {
+    let (dir, root) = project("zotero-twice");
+    let z = Zotero::new(&tmp("zotero-twice-src"));
+    z.item(1, "journalArticle", &[("title", "Doubled"), ("date", "2020-03-15 March 15, 2020"), ("DOI", "10.1234/x"), ("citationKey", "one"), ("extra", "DOI: https://doi.org/10.1234/X\nPMID: 123\nPMID: 456\nmy own remark")], Some(("Ada", "Lovelace")));
+    let doc = import(&dir, &root, &z, &[]);
+    assert_eq!(doc["imported"], 1, "{doc}");
+    let bib = std::fs::read_to_string(dir.join("refs/one/ref.bib")).unwrap();
+    for part in ["@article{one,", "author = {Lovelace, Ada}", "year = {2020}", "doi = {10.1234/x}", "pmid = {123}", "note = {PMID: 456 my own remark}"] {
+        assert!(bib.contains(part), "{part} in {bib}");
+    }
+}
+
 /// A database can come from someone else (a shared folder, a copy sent along): a name in it with a
 /// path must neither read a file outside its attachment's folder nor write one outside the item's.
 #[test]

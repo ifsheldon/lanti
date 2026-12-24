@@ -8,6 +8,7 @@
 //! page; the translator spells the type `wepage`, which isn't one, so every field of such a
 //! record went into that note.
 
+use crate::bibtex;
 use crate::item::{Attachment, Item, clean_author, field_valid, trim_internal};
 use crate::pattern::re;
 use crate::xml::{self, N};
@@ -376,11 +377,6 @@ fn process_field(node: N, keep_newlines: bool, note: bool) -> String {
     if keep_newlines { content } else { trim_internal(&content) }
 }
 
-fn add_extra(item: &mut Item, line: &str) {
-    let extra = format!("{}{line}\n", item.get("extra").unwrap_or_default());
-    item.set("extra", Some(extra));
-}
-
 /// One `record`.
 fn record(record: N) -> Item {
     let ref_types: Vec<N> = xml::descendants(record, "ref-type").collect();
@@ -498,17 +494,17 @@ fn record(record: N) -> Item {
             f if (f.contains("custom2") || f.contains("custom3") || f.contains("custom7")) && matches!(ty, "book" | "bookSection" | "journalArticle") => {
                 static PMC: OnceLock<Regex> = OnceLock::new();
                 if let Some(m) = re(&PMC, r"(?i)PMC\d+").find(&xml::text(node)) {
-                    add_extra(&mut item, &format!("PMCID: {}", m.as_str()));
+                    item.add_extra(&format!("PMCID: {}", m.as_str()));
                 }
             }
             // Zotero keeps it as a line of `extra`, where it kept citation keys before they had a
             // field; one that looks like a key goes to the field now.
             "label" => {
                 let label = xml::text(node).trim().to_string();
-                if label.contains(|c: char| c.is_alphabetic()) && label.contains(|c: char| c.is_ascii_digit()) && !label.contains(|c: char| c.is_whitespace() || ",{}()\"=#%\\".contains(c)) {
+                if label.contains(|c: char| c.is_alphabetic()) && label.contains(|c: char| c.is_ascii_digit()) && bibtex::is_key(&label) {
                     item.set("citationKey", Some(label));
-                } else {
-                    add_extra(&mut item, &format!("Citation Key: {label}"));
+                } else if !label.is_empty() {
+                    item.add_extra(&format!("Citation Key: {label}"));
                 }
             }
             "database" | "source-app" | "rec-number" | "ref-type" | "foreign-keys" => {}

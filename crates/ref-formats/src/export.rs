@@ -6,7 +6,8 @@
 //! General Public License, version 3 or later. The citation key it makes is kept only as a
 //! placeholder: ingest gives every item its own (spec 4.1).
 
-use super::item::{Item, primary_creator, str_to_date};
+use super::bibtex::{Entry, Field, Part, Value, is_key};
+use super::item::{Item, clean_doi, primary_creator, str_to_date};
 use regex::Regex;
 use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;
@@ -148,46 +149,41 @@ fn map_html(s: &str) -> String {
     re(&SC2, r"\{\\textless\}sc\{\\textgreater\}(.+?)\{\\textless\}/sc\{\\textgreater\}").replace_all(&s, "\\textsc{$1}").into_owned()
 }
 
-struct Out(String);
+/// How a field's value is written.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum How {
+    /// LaTeX's special characters escaped, capitals protected where that applies.
+    Text,
+    /// LaTeX already, or an identifier: as it is.
+    Raw,
+}
 
-impl Out {
-    /// `writeField`: `,\n\tname = {value}`, the value escaped (not a URL or DOI), capitals
-    /// protected where that applies, rich text mapped. A macro value (`jun`, names already
-    /// braced) is written as it is.
-    fn field(&mut self, name: &str, value: &str, macro_value: bool) {
-        if value.is_empty() {
-            return;
-        }
-        let mut v = value.to_string();
-        let verbatim = matches!(name, "url" | "doi" | "file" | "lccn");
-        // A value written verbatim comes from the reply as it is, and a `}` in it would close
-        // the field and start others (`x}, eprint = {…`): a URL's braces are percent-encoded
-        // (they aren't valid in one raw), and an identifier whose braces don't pair is dropped.
-        if name == "url" {
-            v = v.replace('{', "%7B").replace('}', "%7D");
-        } else if (verbatim || macro_value) && !balanced(&v) {
-            return;
-        }
-        if !macro_value && !verbatim {
-            v = escape(&v);
-            if CASE_PROTECTED.contains(&name) {
-                v = protect_caps(&v);
-            }
-        }
-        if !matches!(name, "url" | "doi" | "file") {
-            v = map_html(&v);
-        }
-        self.0.push_str(",\n\t");
-        self.0.push_str(name);
-        self.0.push_str(" = ");
-        if macro_value {
-            self.0.push_str(&v);
-        } else {
-            self.0.push('{');
-            self.0.push_str(&v);
-            self.0.push('}');
+/// `writeField`: the value escaped (not a URL or DOI), capitals protected where that applies,
+/// rich text mapped. False when it can't be the field's value as it is: an identifier whose
+/// braces don't pair would end the field early and start others (`x}, eprint = {…`). A URL's are
+/// percent-encoded instead (they aren't valid in one raw).
+fn field(e: &mut Entry, name: &str, value: &str, how: How) -> bool {
+    if value.is_empty() {
+        return true;
+    }
+    let verbatim = matches!(name, "url" | "doi" | "file" | "lccn");
+    let mut v = value.to_string();
+    if name == "url" {
+        v = v.replace('{', "%7B").replace('}', "%7D");
+    } else if how == How::Text && !verbatim {
+        v = escape(&v);
+        if CASE_PROTECTED.contains(&name) {
+            v = protect_caps(&v);
         }
     }
+    if !matches!(name, "url" | "doi" | "file") {
+        v = map_html(&v);
+    }
+    if !balanced(&v) {
+        return false;
+    }
+    e.set(name, v);
+    true
 }
 
 /// Every `}` closes a `{` before it, and every `{` is closed: the value stays one BibTeX field.
@@ -202,6 +198,13 @@ fn balanced(s: &str) -> bool {
         }
     }
     depth == 0
+}
+
+/// Whether two values name the same record of `name`'s: a DOI with or without its address, in
+/// any case; any other as written.
+fn same_id(name: &str, a: &str, b: &str) -> bool {
+    let plain = |s: &str| if name == "doi" { clean_doi(s) } else { None }.unwrap_or_else(|| s.trim().to_string());
+    plain(a).eq_ignore_ascii_case(&plain(b))
 }
 
 /// `parseExtraFields`: each line, and its `Field: value` split when it has one.
@@ -223,7 +226,7 @@ fn extra_lines(extra: &str) -> Vec<(String, Option<(String, String)>)> {
 fn cite_key(item: &Item) -> String {
     // `buildCiteKey`: the item's own key first. One BibTeX couldn't parse back as a key (a
     // space, a comma, a brace) is made as if there were none.
-    if let Some(k) = item.get("citationKey").filter(|k| !k.contains(|c: char| c.is_whitespace() || ",{}()\"=#%".contains(c))) {
+    if let Some(k) = item.get("citationKey").filter(|k| is_key(k)) {
         return k.to_string();
     }
     static BANNED: OnceLock<Regex> = OnceLock::new();
@@ -236,8 +239,9 @@ fn cite_key(item: &Item) -> String {
     folded.chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "!$&*+-./:;<>?[]^_`|".contains(*c)).collect()
 }
 
-/// The entry, in Zotero's layout (`@type{key,` then a tab-indented field a line).
-pub fn bibtex(item: &Item) -> String {
+/// The item's entry. A field is there once, whatever the item says twice: a second value for an
+/// identifier (a DOI of its own and another in `extra`) stays a line of `note`.
+pub fn bibtex(item: &Item) -> Entry {
     let mut ty = TYPES.iter().find(|(z, _)| *z == item.item_type).map_or("misc", |(_, b)| b).to_string();
     let mut thesis_type_cleared = false;
     if ty == "phdthesis" {
@@ -248,27 +252,26 @@ pub fn bibtex(item: &Item) -> String {
             thesis_type_cleared = true;
         }
     }
-    let mut out = Out(format!("@{ty}{{{}", cite_key(item)));
+    let mut out = Entry::new(&ty, &cite_key(item));
     for (bib, zotero) in FIELDS {
         if *zotero == "type" && thesis_type_cleared {
             continue;
         }
         if let Some(v) = item.legacy(zotero) {
-            out.field(bib, v, false);
+            field(&mut out, bib, v, How::Text);
         }
     }
-    if let Some(v) = item.legacy("PMID") {
-        out.field("pmid", &format!("{{{v}}}"), true);
-    }
-    if let Some(v) = item.legacy("PMCID") {
-        out.field("pmcid", &format!("{{{v}}}"), true);
+    for (bib, zotero) in [("pmid", "PMID"), ("pmcid", "PMCID")] {
+        if let Some(v) = item.legacy(zotero) {
+            field(&mut out, bib, v, How::Raw);
+        }
     }
     if let Some(n) = ["reportNumber", "issue", "seriesNumber", "patentNumber"].iter().find_map(|f| item.get(f)) {
-        out.field("number", n, false);
+        field(&mut out, "number", n, How::Text);
     }
     if let Some(p) = item.legacy("publicationTitle") {
         let name = if matches!(item.item_type.as_str(), "bookSection" | "conferencePaper") { "booktitle" } else { "journal" };
-        out.field(name, p, false);
+        field(&mut out, name, p, How::Text);
     }
     if let Some(p) = item.legacy("publisher") {
         let name = match item.item_type.as_str() {
@@ -276,7 +279,7 @@ pub fn bibtex(item: &Item) -> String {
             "report" => "institution",
             _ => "publisher",
         };
-        out.field(name, p, false);
+        field(&mut out, name, p, How::Text);
     }
     if !item.creators.is_empty() {
         let primary = primary_creator(&item.item_type);
@@ -309,43 +312,52 @@ pub fn bibtex(item: &Item) -> String {
         }
         for (name, list) in [("author", author), ("editor", editor), ("translator", translator), ("collaborator", collaborator)] {
             if !list.is_empty() {
-                out.field(name, &format!("{{{}}}", list.join(" and ")), true);
+                field(&mut out, name, &list.join(" and "), How::Raw);
             }
         }
     }
     if let Some(d) = item.get("date") {
         let date = str_to_date(d);
-        if let Some(m) = date.month {
-            out.field("month", MONTHS[m as usize % 12], true);
-        }
-        if let Some(y) = date.year {
-            out.field("year", &y, false);
+        match date.year {
+            Some(y) => {
+                if let Some(m) = date.month {
+                    out.fields.push(Field { name: "month".into(), value: Value { parts: vec![Part::Macro(MONTHS[m as usize % 12].into())] } });
+                }
+                field(&mut out, "year", &y, How::Text);
+            }
+            // `in press`, `n.d.`: what is said in the year's place (the translator leaves it out).
+            None => {
+                field(&mut out, "year", d, How::Text);
+            }
         }
     }
     if let Some(extra) = item.get("extra") {
         let mut rest = Vec::new();
         for (raw, kv) in extra_lines(extra) {
-            match kv.as_ref().and_then(|(k, v)| EXTRA_IDS.iter().find(|(z, _)| z == k).map(|(_, b)| (*b, v))) {
-                Some((bib, v)) if !v.is_empty() => out.field(bib, &format!("{{{v}}}"), true),
-                _ => rest.push(raw),
+            let id = kv.as_ref().and_then(|(k, v)| EXTRA_IDS.iter().find(|(z, _)| z == k).map(|(_, b)| (*b, v.as_str()))).filter(|(_, v)| !v.is_empty());
+            let kept = id.is_some_and(|(bib, v)| match out.get(bib) {
+                Some(have) => same_id(bib, &have.latex(), v),
+                None => field(&mut out, bib, v, How::Raw),
+            });
+            if !kept {
+                rest.push(raw);
             }
         }
-        out.field("note", &rest.join("\n"), false);
+        field(&mut out, "note", &rest.join("\n"), How::Text);
     }
     if !item.tags.is_empty() {
-        out.field("keywords", &item.tags.join(", "), false);
+        field(&mut out, "keywords", &item.tags.join(", "), How::Text);
     }
     // The translator writes an `annote` field for each note (its "Export Notes" option); a
     // BibTeX entry can't hold a field twice (`ref.bib` refuses it), so they are one field, a
     // blank line between notes. The lookups never make notes: their entries are unchanged.
     if !item.notes.is_empty() {
         let notes: Vec<String> = item.notes.iter().map(|n| super::item::unescape_html(n)).filter(|n| !n.is_empty()).collect();
-        out.field("annote", &notes.join("\n\n"), false);
+        field(&mut out, "annote", &notes.join("\n\n"), How::Text);
     }
     if let Some(p) = item.legacy("pages") {
         static DASH: OnceLock<Regex> = OnceLock::new();
-        out.field("pages", &re(&DASH, r"[-\u{2012}-\u{2015}\u{2053}]+").replace_all(p, "--"), false);
+        field(&mut out, "pages", &re(&DASH, r"[-\u{2012}-\u{2015}\u{2053}]+").replace_all(p, "--"), How::Text);
     }
-    out.0.push_str(",\n}\n");
-    out.0
+    out
 }

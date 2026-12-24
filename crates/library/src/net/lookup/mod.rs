@@ -153,7 +153,7 @@ pub fn resolve(fetch: &dyn Fetch, id: &Identifier) -> Result<Resolved, NetError>
     {
         item.set("date", Some(first));
     }
-    Ok(Resolved { bibtex: lanti_ref_formats::export::bibtex(&item) })
+    Ok(Resolved { bibtex: lanti_ref_formats::export::bibtex(&item).to_canonical() })
 }
 
 /// The year and month an arXiv id was first submitted, `YYYY-MM`: new-style ids start with

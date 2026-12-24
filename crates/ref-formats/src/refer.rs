@@ -169,13 +169,7 @@ fn process(item: &mut Item, f: &Field) {
             item.creators.push(clean_author(value, kind, value.contains(',')));
         }
         "Q" => item.creators.push(Creator::institution(Some(value.to_string()), "author")),
-        "H" | "O" => {
-            let joined = match item.get("extra") {
-                Some(e) => format!("{e}\n{value}"),
-                None => value.to_string(),
-            };
-            item.set("extra", Some(joined));
-        }
+        "H" | "O" => item.add_extra(value),
         "Z" => item.notes.push(value.to_string()),
         "D" => match item.get("date").map(str::to_string) {
             Some(d) if !d.contains(value) => item.set("date", Some(format!("{d} {value}"))),

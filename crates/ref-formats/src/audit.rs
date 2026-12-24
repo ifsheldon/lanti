@@ -171,7 +171,7 @@ pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
             continue;
         }
         let base = base_field(&before.item_type, field);
-        let there = after.get(field).or_else(|| after.legacy(base));
+        let there = after.get(field).or_else(|| after.legacy(base)).or_else(|| after.in_extra(field));
         let same = there.is_some_and(|t| squashed(t) == squashed(value));
         if same {
             continue;

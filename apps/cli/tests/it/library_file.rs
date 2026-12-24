@@ -71,6 +71,26 @@ fn rekey_and_edit_change_only_what_they_name() {
     assert_eq!(read(&d, "a.bib"), edited);
 }
 
+/// BibTeX reads a key up to a comma or white space: a DOI is one, and so is `Smith(2010)`.
+#[test]
+fn keys_with_parentheses_read() {
+    let bib = "@article{Smith(2010), title = {A}}\n@article{10.1002/(SICI)1097#1, title = {B}}\n@article(plain, title = {C})\n";
+    let (d, ..) = folder("keys", &[("a.bib", bib)]);
+    assert!(run(&d, &["edit", "a.bib", "Smith(2010)", "--set", "title=New"]).status.success());
+    assert_eq!(read(&d, "a.bib"), bib.replace("{A}", "{New}"));
+    let (v, code) = json(&d, &["rekey", "a.bib", "--key", "10.1002/(SICI)1097#1=b2000"]);
+    assert_eq!((v["unread"].as_array().map(Vec::len), code), (Some(0), 0), "{v}");
+}
+
+/// A record that says its DOI in two places is one entry.
+#[test]
+fn an_identifier_given_twice_converts() {
+    let (d, ..) = folder("twice", &[("a.json", r#"[{"type": "article-journal", "id": "a", "title": "Doubled", "DOI": "10.1234/x", "note": "DOI: 10.1234/x\nDOI: 10.9/other"}]"#)]);
+    let (v, code) = json(&d, &["convert", "a.json", "--to", "bibtex", "--strict"]);
+    let bib = v["text"].as_str().unwrap();
+    assert!(code == 0 && bib.contains("doi = {10.1234/x}") && bib.contains("note = {DOI: 10.9/other}"), "{v}");
+}
+
 #[test]
 fn convert_says_what_it_loses() {
     let ris = "TY  - JOUR\r\nAU  - Jumper, John\r\nTI  - Highly accurate protein structure prediction\r\nT2  - Nature\r\nPY  - 2021\r\nAD  - DeepMind, London\r\nCN  - QH505\r\nER  - \r\n";

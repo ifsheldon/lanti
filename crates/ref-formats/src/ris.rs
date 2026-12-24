@@ -881,13 +881,7 @@ fn apply(item: &mut Item, field: &str, value: Value) {
             }
         }
         (_, Value::Text(v)) if v.is_empty() => {}
-        ("extra", Value::Text(v)) => {
-            let joined = match item.get("extra") {
-                Some(e) => format!("{e}\n{v}"),
-                None => v,
-            };
-            item.set("extra", Some(joined));
-        }
+        ("extra", Value::Text(v)) => item.add_extra(&v),
         ("DOI", Value::Text(v)) => item.set("DOI", clean_doi(&v)),
         (f, Value::Text(v)) => {
             if !item.has(f) {

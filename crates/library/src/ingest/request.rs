@@ -150,10 +150,10 @@ fn requests_of(parsed: lanti_ref_formats::Parsed, label: &str) -> Result<Vec<Req
     for (n, r) in records.into_iter().enumerate() {
         let label = format!("{label}#{}", n + 1);
         let mut lost = Vec::new();
-        let input = match r.and_then(|item| entry_of(&item).map(|e| (item, e))) {
-            Ok((item, e)) => {
+        let input = match r {
+            Ok(item) => {
                 lost = losses(&item);
-                Input::Bib(e)
+                Input::Bib(entry_of(&item))
             }
             // The report names the record (`SOURCE#N: why`).
             Err(why) => Input::Unreadable(Error::new("unparseable", why)),
@@ -172,13 +172,12 @@ fn requests_of(parsed: lanti_ref_formats::Parsed, label: &str) -> Result<Vec<Req
 /// A record as the entry `ref.bib` gets. Its key is the record's own (CSL JSON's
 /// `citation-key`), kept as a BibTeX entry's is; without one the key is left empty, to be made
 /// (spec 4.1): the export's `author_title_year` is no key the person chose.
-pub fn entry_of(item: &lanti_ref_formats::Item) -> std::result::Result<Entry, String> {
-    let bib = lanti_ref_formats::to_bibtex(item);
-    let mut e = bibtex::parse_file(&bib).ok().and_then(|f| f.entries.into_iter().next()).ok_or_else(|| "it doesn't make a BibTeX entry".to_string())?;
+pub fn entry_of(item: &lanti_ref_formats::Item) -> Entry {
+    let mut e = lanti_ref_formats::to_bibtex(item);
     if item.get("citationKey").is_none_or(|k| k != e.key) {
         e.key = String::new();
     }
-    Ok(e)
+    e
 }
 
 /// What of a record its entry hasn't got ([`Request::lost`]).

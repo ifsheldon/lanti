@@ -4,7 +4,7 @@
 //! Zotero is lost. BibTeX styles pass over fields they don't know.
 
 use crate::source::{Creator, Item};
-use lanti_library::bibtex::{self, Entry};
+use lanti_library::bibtex::Entry;
 use lanti_library::ids;
 use lanti_ref_formats::export::escape;
 use lanti_ref_formats::item::{self as zotero, base_field, str_to_date};
@@ -132,15 +132,7 @@ pub fn of(item: &Item, keywords: Vec<String>) -> (Entry, Option<String>) {
     }
     z.creators = item.creators.iter().map(|c| zotero::Creator { first: (!c.single).then(|| c.first.clone()), last: Some(c.last.clone()), kind: c.kind.clone(), single: c.single }).collect();
     z.tags = keywords;
-    let bib = lanti_ref_formats::to_bibtex(&z);
-    let mut e = bibtex::parse_file(&bib).ok().and_then(|f| f.entries.into_iter().next()).unwrap_or_else(|| {
-        // What the export wrote doesn't read: the title at least, the rest is added below.
-        let mut e = Entry::new("misc", "");
-        if let Some(t) = z.legacy("title") {
-            e.set("title", escape(t));
-        }
-        e
-    });
+    let mut e = lanti_ref_formats::to_bibtex(&z);
     e.key = String::new();
     complete(&mut e, item);
     (e, key)
@@ -166,10 +158,7 @@ fn complete(e: &mut Entry, item: &Item) {
             if let Some(year) = d.year.as_deref().filter(|_| value.starts_with('-')) {
                 // Before the common era: the export drops the sign.
                 e.set("year", format!("-{}", year.trim_start_matches('-')));
-            } else if d.year.is_none() {
-                // `n.d.`, `forthcoming`: what BibTeX's year is for when there is none.
-                e.set("year", escape(value));
-            } else if !says_all(value, &d) {
+            } else if d.year.is_some() && !says_all(value, &d) {
                 e.set("datetext", escape(value));
             }
             continue;
@@ -212,9 +201,10 @@ fn complete(e: &mut Entry, item: &Item) {
         }
     }
     for (role, people) in roles {
-        if e.get(&role).is_none() {
-            e.set(&role, people.join(" and "));
-        }
+        // An `author` who isn't what the type calls its main people (of a film, its directors)
+        // stands with them: the field is theirs already.
+        let before = e.get(&role).map_or_default(|v| format!("{} and ", v.latex()));
+        e.set(&role, format!("{before}{}", people.join(" and ")));
     }
 }
 

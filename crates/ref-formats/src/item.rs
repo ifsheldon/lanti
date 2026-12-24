@@ -189,12 +189,28 @@ impl Item {
         out
     }
 
+    /// Add a line to `extra`, where Zotero keeps what an item has no field for; one that is there
+    /// already isn't said twice.
+    pub(crate) fn add_extra(&mut self, line: &str) {
+        let have = self.get("extra").unwrap_or_default().trim_end();
+        if line.trim().is_empty() || have.lines().any(|l| l.trim() == line.trim()) {
+            return;
+        }
+        let joined = if have.is_empty() { line.to_string() } else { format!("{have}\n{line}") };
+        self.set("extra", Some(joined));
+    }
+
+    /// The value of `extra`'s first line for `name` (`PMID: 123`).
+    pub(crate) fn in_extra(&self, name: &str) -> Option<&str> {
+        self.get("extra")?.lines().filter_map(|l| l.split_once(':')).find(|(n, _)| n.trim() == name).map(|(_, v)| v.trim())
+    }
+
     /// `extra` for a format with no place for a PubMed number: Zotero's line for each after it.
     pub(crate) fn extra_with_ids(&self) -> String {
         let mut out = self.get("extra").unwrap_or_default().trim().to_string();
         for id in ["PMID", "PMCID"] {
             if let Some(v) = self.get(id)
-                && !out.contains(v)
+                && self.in_extra(id) != Some(v)
             {
                 if !out.is_empty() {
                     out.push('\n');

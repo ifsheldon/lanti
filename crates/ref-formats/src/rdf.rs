@@ -696,14 +696,10 @@ impl<'g> Rdf<'g> {
         // A child attachment's description would be its note; ours keeps only the link.
         if ty != "attachment" {
             if is_zotero_rdf {
-                let mut extra = self.str_of(node, &[(DC, "description")]).filter(|s| !s.is_empty());
+                item.set("extra", self.str_of(node, &[(DC, "description")]));
                 if let Some(u) = &unknown_type {
-                    extra = Some(match extra {
-                        Some(e) => format!("{e}\nType: {u}"),
-                        None => format!("Type: {u}"),
-                    });
+                    item.add_extra(&format!("Type: {u}"));
                 }
-                item.set("extra", extra);
             } else if !item.has("abstractNote") {
                 item.set("abstractNote", self.str_of(node, &[(DC, "description"), (DCTERMS, "description")]));
             }

@@ -19,7 +19,7 @@
 //! let read = lanti_ref_formats::read(ris, Some("ris")).unwrap();
 //! let lanti_ref_formats::Records::Items(items) = read.records else { unreachable!() };
 //! let bib = lanti_ref_formats::to_bibtex(items[0].as_ref().unwrap());
-//! assert!(bib.starts_with("@article{") && bib.contains("title = {Attention is all you need}"));
+//! assert_eq!((bib.kind.as_str(), bib.title().as_deref()), ("article", Some("Attention is all you need")));
 //! ```
 
 pub mod audit;
@@ -322,7 +322,7 @@ pub fn from_bibtex(entry: &bibtex::Entry, strings: &[(String, bibtex::Value)]) -
 /// the import's clean-up first (trimmed fields, the title cleaned), then only the fields its
 /// type has, then the export (notes as one `annote` field; links to files left out). The key is
 /// the item's `citationKey` when it has one, else the export's `author_title_year`.
-pub fn to_bibtex(item: &Item) -> String {
+pub fn to_bibtex(item: &Item) -> bibtex::Entry {
     let mut item = item.clone();
     item.base_done();
     export::bibtex(&item.to_saved())

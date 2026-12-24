@@ -109,8 +109,9 @@ impl RefFile {
         let (mut items, mut entries, mut unread) = (Vec::new(), Vec::new(), Vec::new());
         let count = records.len();
         for (n, r) in records.into_iter().enumerate() {
-            match r.and_then(|i| ingest::entry_of(&i).map(|e| (i, e))) {
-                Ok((i, mut e)) => {
+            match r {
+                Ok(i) => {
+                    let mut e = ingest::entry_of(&i);
                     e.sort_fields();
                     items.push(i);
                     entries.push(e);

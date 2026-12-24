@@ -5,7 +5,7 @@
 //! What is lost on the way is told, record by record ([`crate::audit`]).
 
 use crate::audit::{self, Loss};
-use crate::bibtex::{self, Comment};
+use crate::bibtex::Comment;
 use crate::item::Item;
 use crate::{bibtex_item, csl, endnote_xml, ris, xml};
 
@@ -61,7 +61,7 @@ pub fn loses(item: &Item, target: Target) -> Vec<Loss> {
     let before = item.to_write();
     let read = |read: fn(&str) -> Vec<Result<Item, String>>, text: &str| read(text).into_iter().next().and_then(Result::ok);
     let after = match target {
-        Target::Bibtex => bibtex::parse_file(&crate::to_bibtex(item)).ok().and_then(|f| f.entries.first().map(|e| bibtex_item::from_entry(e, &[]))),
+        Target::Bibtex => Some(bibtex_item::from_entry(&crate::to_bibtex(item), &[])),
         Target::Ris => read(ris::read, &ris::write(&before).replace("\r\n", "\n")),
         Target::CslJson => read(csl::read, &csl::write(&before).to_string()),
         Target::EndnoteXml => read(endnote_xml::read, &format!("<xml><records>{}</records></xml>", endnote_xml::write(&before))),
@@ -76,7 +76,7 @@ pub fn loses(item: &Item, target: Target) -> Vec<Loss> {
 /// are the library's to make. `comments` are written where they can be.
 pub fn write(items: &[Item], comments: &[Comment], target: Target) -> String {
     match target {
-        Target::Bibtex => items.iter().map(crate::to_bibtex).collect::<Vec<_>>().join("\n"),
+        Target::Bibtex => items.iter().map(|i| crate::to_bibtex(i).to_canonical()).collect::<Vec<_>>().join("\n"),
         Target::Ris => items.iter().map(|i| ris::write(&i.to_write())).collect(),
         Target::CslJson => {
             let all: Vec<_> = items.iter().map(|i| csl::write(&i.to_write())).collect();

@@ -97,7 +97,7 @@ pub fn entry(record: &Value, today: &str) -> Result<Record> {
     if item.get("title").is_none() && item.creators.is_empty() {
         return Err(bad("has neither a title nor an author"));
     }
-    let mut e = super::entry_of(&item.to_saved()).map_err(|why| bad(&format!("can't be kept: {why}")))?;
+    let mut e = super::entry_of(&item.to_saved());
     e.key = String::new();
     // An online source is cited with the day it was looked at. A paper isn't: the same paper
     // gives the same `ref.bib`, as one looked up by its identifier does (spec 7).
@@ -115,7 +115,7 @@ pub fn page(title: &str, url: &str, today: &str) -> Result<Record> {
     let mut item = Item::new("webpage");
     item.set("title", Some(if title.is_empty() { url.clone() } else { title }));
     item.set("url", Some(url));
-    let mut e = super::entry_of(&item).map_err(|why| Error::new("invalid_argument", why))?;
+    let mut e = super::entry_of(&item);
     e.key = String::new();
     e.set("urldate", today);
     clean(&mut e);

@@ -141,8 +141,7 @@ fn first_text(n: N) -> String {
 
 fn add_extra(item: &mut Item, prefix: &str, text: Option<String>) {
     if let Some(t) = text.filter(|s| !s.is_empty()) {
-        let extra = format!("{}{prefix}: {t}\n", item.get("extra").unwrap_or_default());
-        item.set("extra", Some(extra));
+        item.add_extra(&format!("{prefix}: {t}"));
     }
 }
 
@@ -238,7 +237,7 @@ fn reference(r: N, doc: &Doc, root: N, version: &str, tags: &HashMap<String, Vec
         if let Some(address) = address {
             if kind.as_deref() == Some("Doi") && !item.has("DOI") {
                 item.set("DOI", Some(address));
-            } else if kind.as_deref() == Some("PubMedId") && !item.get("extra").is_some_and(|e| e.contains("PMID")) {
+            } else if kind.as_deref() == Some("PubMedId") && item.in_extra("PMID").is_none() {
                 add_extra(&mut item, "PMID", Some(address));
             } else if address.starts_with("http://") || address.starts_with("https://") {
                 item.attachments.push(Attachment { title: "Online".into(), path: address, mime_type: None });

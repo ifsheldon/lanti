@@ -168,11 +168,6 @@ fn files(item: &mut Item, raw: &str) {
     }
 }
 
-/// Add `line` to the item's `extra`.
-fn extra(item: &mut Item, line: &str) {
-    let joined = item.get("extra").map_or_else(|| line.to_string(), |e| format!("{e}\n{line}"));
-    item.set("extra", Some(joined));
-}
 
 /// The entry as an item; `strings` are the file's macros.
 pub fn from_entry(e: &Entry, strings: &[(String, Value)]) -> Item {
@@ -199,7 +194,7 @@ pub fn from_entry(e: &Entry, strings: &[(String, Value)]) -> Item {
         item.source.push((f.name.clone(), value.clone()));
         if let Some((_, z)) = FIELDS.iter().find(|(b, _)| *b == f.name) {
             if *z == "DOI" && !field_valid("DOI", ty) {
-                extra(&mut item, &format!("DOI: {}", clean_doi(&raw).unwrap_or(value)));
+                item.add_extra(&format!("DOI: {}", clean_doi(&raw).unwrap_or(value)));
             } else if *z == "DOI" {
                 item.set("DOI", Some(clean_doi(&raw).unwrap_or(value)));
             } else {
@@ -252,10 +247,10 @@ pub fn from_entry(e: &Entry, strings: &[(String, Value)]) -> Item {
                 item.set(of, Some(value.replace('–', "-")));
             }
             "note" | "addendum" | "howpublished" if ["http://", "https://"].iter().any(|p| value.starts_with(p)) && !item.has("url") => item.set("url", Some(value)),
-            "howpublished" => extra(&mut item, &format!("Published: {value}")),
+            "howpublished" => item.add_extra(&format!("Published: {value}")),
             // `extra` is what the export writes `note` from, so it goes back there. The
             // translator makes it a note of the item's, which CSL JSON has no place for.
-            "note" | "addendum" => extra(&mut item, &value),
+            "note" | "addendum" => item.add_extra(&value),
             "lastchecked" | "urldate" => item.set("accessDate", Some(value)),
             "keywords" | "keyword" => item.tags = value.split([',', ';']).map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect(),
             "comment" | "annote" | "annotation" | "review" | "notes" => item.notes.push(value),
@@ -268,13 +263,13 @@ pub fn from_entry(e: &Entry, strings: &[(String, Value)]) -> Item {
                         item.set("archiveID", Some(format!("arXiv:{value}")));
                         item.set("repository", Some("arXiv"));
                     } else {
-                        extra(&mut item, &format!("{label}: {value}"));
+                        item.add_extra(&format!("{label}: {value}"));
                     }
                 }
             }
             name => {
                 if let Some((_, label)) = EXTRA_IDS.iter().find(|(b, _)| *b == name) {
-                    extra(&mut item, &format!("{label}: {value}"));
+                    item.add_extra(&format!("{label}: {value}"));
                 }
             }
         }
