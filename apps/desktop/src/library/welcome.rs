@@ -208,7 +208,7 @@ fn finish(s: &mut App) {
         keep(|st| *st = Stored::default());
     }
     if tips {
-        tour::start(s, again);
+        tour::start(again);
     }
 }
 

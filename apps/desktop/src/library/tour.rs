@@ -11,7 +11,8 @@ use crate::app::App;
 use reader_i18n::t;
 use rune::{Align, El, Side, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering::Relaxed};
 
 const ADD: u8 = 1;
 const OPEN: u8 = 2;
@@ -22,10 +23,19 @@ const CITE: u8 = 4;
 static STEP: AtomicU8 = AtomicU8::new(0);
 /// Asked for again: every tip has Next, since what it asks may be done long since.
 static AGAIN: AtomicBool = AtomicBool::new(false);
-/// The papers there were as they began: one more is one added.
-static HAD: AtomicUsize = AtomicUsize::new(0);
-/// The library's data last counted (`State::data_rev`, plus one).
-static COUNTED: AtomicU64 = AtomicU64::new(0);
+/// Which showing of them this is, for each window to count its papers once from its start.
+static SHOWING: AtomicU64 = AtomicU64::new(0);
+
+/// The papers of the project a window shows, as far as they were counted.
+#[derive(Default)]
+pub(super) struct Counted {
+    showing: u64,
+    project: Option<PathBuf>,
+    /// `State::data_rev`.
+    rev: u64,
+    /// How many there were when the tips began, or the project was shown: one more is one added.
+    had: usize,
+}
 
 /// Whether the tip is in the window: where things are is known only while drawing.
 static DRAWN: AtomicBool = AtomicBool::new(false);
@@ -37,10 +47,9 @@ pub(super) fn resume(step: u8) {
     }
 }
 
-pub(super) fn start(s: &App, again: bool) {
+pub(super) fn start(again: bool) {
     AGAIN.store(again, Relaxed);
-    HAD.store(if again { papers(s) } else { 0 }, Relaxed);
-    COUNTED.store(0, Relaxed);
+    SHOWING.fetch_add(1, Relaxed);
     go(ADD);
 }
 
@@ -50,7 +59,7 @@ pub fn again(s: &mut App, tx: &mut Tx) {
         crate::settings::leave(s, tx);
     }
     super::show(s);
-    start(s, true);
+    start(true);
 }
 
 fn go(step: u8) {
@@ -65,10 +74,25 @@ fn papers(s: &App) -> usize {
     s.library.data.as_ref().map_or(0, |d| d.lib.items.iter().filter(|i| super::main_attachment(i).is_some()).count())
 }
 
+/// Whether a paper was added to the project shown. Counted only when its items changed.
+fn added(s: &mut App) -> bool {
+    let (showing, rev) = (SHOWING.load(Relaxed), s.library.data_rev);
+    let c = &s.library.counted;
+    let begun = c.showing == showing && c.project == s.library.current;
+    if s.library.data.is_none() || s.library.stale() || begun && c.rev == rev {
+        return false;
+    }
+    let papers = papers(s);
+    // The first time, papers there already do.
+    let had = if begun { s.library.counted.had } else if AGAIN.load(Relaxed) { papers } else { 0 };
+    s.library.counted = Counted { showing, project: s.library.current.clone(), rev, had };
+    papers > had
+}
+
 /// Whether the step under way was done since.
-pub(super) fn poll(s: &App) -> bool {
+pub(super) fn poll(s: &mut App) -> bool {
     let next = match STEP.load(Relaxed) {
-        ADD if !s.library.stale() && COUNTED.swap(s.library.data_rev + 1, Relaxed) != s.library.data_rev + 1 && papers(s) > HAD.load(Relaxed) => OPEN,
+        ADD if added(s) => OPEN,
         OPEN if !s.library.shown && annotations::mode(s, s.active).is_some() => MARK,
         _ => return false,
     };

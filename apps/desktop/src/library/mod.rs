@@ -313,6 +313,7 @@ pub struct State {
     pub shelf: shelf::State,
     /// What the tabs showing the library's PDFs were last looked at for.
     tabs: annotations::Followed,
+    counted: tour::Counted,
     pub files: reffile::State,
     /// Which fields the details pane shows.
     pub fields: detail_fields::Fields,
@@ -448,6 +449,7 @@ impl State {
             fields: p.fields,
             shelf: shelf::State::default(),
             tabs: annotations::Followed::default(),
+            counted: tour::Counted::default(),
             files: reffile::State::default(),
             ranges: Vec::new(),
             folded: HashSet::new(),
