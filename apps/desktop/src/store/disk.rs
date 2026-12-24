@@ -43,8 +43,11 @@ pub fn config_read() -> ConfigRead {
     }
 }
 
-/// `bytes` to `path` through a temporary file beside it and a rename.
+/// `bytes` to `path` through a temporary file beside it and a rename. Where `path` is a link (into a
+/// folder of dotfiles), to the file it leads to: the link stays.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let real = std::fs::canonicalize(path);
+    let path = real.as_deref().unwrap_or(path);
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
