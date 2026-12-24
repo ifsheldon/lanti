@@ -477,10 +477,6 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
             candidates.push(&t.subject);
         }
     }
-    let import = |n: &Node| {
-        let mut item = b.import(n)?;
-        item.source = g.literals(n);
-        Some(item)
-    };
-    candidates.into_iter().filter_map(import).filter(|i| i.item_type != "note" && i.item_type != "attachment").map(Ok).collect()
+    let items = candidates.into_iter().filter_map(|n| Some((n, b.import(n)?))).filter(|(_, i)| i.item_type != "note" && i.item_type != "attachment").collect();
+    g.with_sources(items).into_iter().map(Ok).collect()
 }

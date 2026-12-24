@@ -15,7 +15,8 @@
 //! XML declaration naming an encoding other than UTF-8 or UTF-16 is refused with why: the text
 //! has already been read as UTF-8 ([`crate::decode`]). Nothing is fetched.
 
-use std::collections::HashMap;
+use crate::item::Item;
+use std::collections::{HashMap, HashSet};
 
 pub const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const XML: &str = "http://www.w3.org/XML/1998/namespace";
@@ -80,26 +81,40 @@ impl Graph {
         self.by_subject.get(s).into_iter().flatten().filter_map(|&i| self.triples.get(i))
     }
 
-    /// The text `n` says, by the property's own name, and what the nodes it points to say (its
-    /// journal, its authors): a record's fields as they are, for [`crate::audit`].
-    pub fn literals(&self, n: &Node) -> Vec<(String, String)> {
-        let mut out = Vec::new();
-        self.add_literals(n, "", 0, &mut out);
-        out
+    /// The items found, each with the text its node says as its fields ([`Item::source`], for
+    /// [`crate::audit`]): by the property's own name, and what the nodes it points to say (its
+    /// journal, its authors). A node that is another item (`dc:relation`) says its own.
+    pub fn with_sources<'a>(&'a self, found: Vec<(&'a Node, Item)>) -> Vec<Item> {
+        let items: HashSet<&Node> = found.iter().map(|(n, _)| *n).collect();
+        let sourced = |(n, mut item): (&'a Node, Item)| {
+            item.source = self.literals(n, &items);
+            item
+        };
+        found.into_iter().map(sourced).collect()
     }
 
-    fn add_literals(&self, n: &Node, under: &str, depth: usize, out: &mut Vec<(String, String)>) {
+    fn literals<'a>(&'a self, n: &'a Node, items: &HashSet<&Node>) -> Vec<(String, String)> {
         // A journal and its series are two steps away; further ones are other works.
         const FAR: usize = 3;
-        for t in self.out(n) {
-            let own = t.predicate.rsplit(['#', '/']).next().unwrap_or(&t.predicate);
-            let name = if under.is_empty() { own.to_string() } else { format!("{under}/{own}") };
-            match &t.object {
-                Object::Literal(v) if !v.trim().is_empty() => out.push((name, v.clone())),
-                Object::Node(o) if depth < FAR => self.add_literals(o, own, depth + 1, out),
-                _ => {}
+        let mut out = Vec::new();
+        // Each node once, nearest first: three of them with 400 links between each two are 64
+        // million ways to go.
+        let mut seen = HashSet::from([n]);
+        let mut next = vec![(n, "")];
+        for depth in 0..=FAR {
+            for (n, under) in std::mem::take(&mut next) {
+                for t in self.out(n) {
+                    let own = t.predicate.rsplit(['#', '/']).next().unwrap_or(&t.predicate);
+                    match &t.object {
+                        Object::Literal(v) if v.trim().is_empty() => {}
+                        Object::Literal(v) => out.push((if under.is_empty() { own.to_string() } else { format!("{under}/{own}") }, v.clone())),
+                        Object::Node(o) if depth < FAR && !items.contains(o) && seen.insert(o) => next.push((o, own)),
+                        Object::Node(_) => {}
+                    }
+                }
             }
         }
+        out
     }
 
     /// The triples with this object, in order.

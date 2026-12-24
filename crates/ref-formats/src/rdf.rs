@@ -83,10 +83,9 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
         if item.item_type == "note" || item.item_type == "attachment" {
             continue;
         }
-        item.source = g.literals(node);
-        out.push(Ok(item));
+        out.push((node, item));
     }
-    out
+    g.with_sources(out).into_iter().map(Ok).collect()
 }
 
 /// What `detectType` finds besides the type: the containers an item's fields are read from.
