@@ -124,8 +124,8 @@ fn tab_mode(s: &mut App) -> Option<&mut annotations::Mode> {
 /// Go to a row's annotation: a drawn one picked, as a click on it would; one not drawn
 /// (unlocated) or the PDF's own shown at its page without being picked.
 fn go(s: &mut App, id: Option<String>, page: usize, top: Option<f32>) {
-    commit(s);
     let i = s.active;
+    commit(s, i);
     if let Some((page, r)) = id.as_deref().and_then(|id| annotations::drawn_as(s, i, id))
         && let Some(index) = s.tabs[i].edit.editor.as_ref().and_then(|e| reader_ops::edit::annots::place(&e.doc, page, r))
     {
@@ -141,31 +141,111 @@ fn go(s: &mut App, id: Option<String>, page: usize, top: Option<f32>) {
     s.mark_dirty();
 }
 
+/// A comment being typed. Each tab has its own, beside the annotation it belongs to: a tab can stop
+/// showing without its field hearing of it (Ctrl+Tab), and the words must not land on whatever
+/// shows then.
+pub struct Typing {
+    id: String,
+    was: String,
+    text: TextEdit,
+    /// The words that couldn't be written, once tried (the disk is full, the file doesn't read).
+    tried: Option<String>,
+    /// Those a closing already waited for.
+    held: Option<String>,
+}
+
+impl Typing {
+    fn changed(&self) -> bool {
+        self.text.text.trim() != self.was.trim()
+    }
+
+    fn tried(&self) -> bool {
+        self.tried.as_ref() == Some(&self.text.text)
+    }
+}
+
 fn start_edit(s: &mut App, id: String, words: String) {
-    s.edit.nt.text = TextEdit::new(words);
+    commit(s, s.active);
     if let Some(m) = tab_mode(s) {
-        m.editing = Some(id);
+        m.typing = Some(Typing { id, text: TextEdit::new(words.clone()), was: words, tried: None, held: None });
     }
     notes::focus_field(s);
 }
 
-/// The comment being edited, kept.
-fn commit(s: &mut App) {
-    let Some(id) = tab_mode(s).and_then(|m| m.editing.take()) else { return };
-    let words = s.edit.nt.text.text.clone();
-    let i = s.active;
-    annotations::set_comment(s, i, &id, &words);
+/// The words in the field.
+fn field_text(s: &mut App) -> &mut TextEdit {
+    let App { tabs, active, edit, .. } = s;
+    tabs.get_mut(*active).and_then(|t| t.edit.library.as_mut()?.typing.as_mut()).map_or(&mut edit.nt.text, |t| &mut t.text)
+}
+
+/// The comment being typed in tab `i`, written. False when it can't be, with why said: the field
+/// keeps the words.
+fn commit(s: &mut App, i: usize) -> bool {
+    let Some(m) = s.tabs.get_mut(i).and_then(|t| t.edit.library.as_mut()) else { return true };
+    let Some(mut t) = m.typing.take() else { return true };
+    if !t.changed() || annotations::set_comment(s, i, &t.id, &t.text.text) {
+        return true;
+    }
+    t.tried = Some(t.text.text.clone());
+    if let Some(m) = s.tabs.get_mut(i).and_then(|t| t.edit.library.as_mut()) {
+        // Deleted by someone else meanwhile: there is nothing left for the words to belong to.
+        if m.error.is_some() || m.list.iter().any(|a| a.id() == Some(t.id.as_str())) {
+            m.typing = Some(t);
+        }
+    }
+    false
+}
+
+/// [`commit`], before tab `i` closes: false to stay. Words that couldn't be written keep it open
+/// once, for the person to see why and copy them; asked again with the same words, it goes.
+pub fn leave(s: &mut App, i: usize) -> bool {
+    if commit(s, i) {
+        return true;
+    }
+    let Some(t) = s.tabs.get_mut(i).and_then(|t| t.edit.library.as_mut()?.typing.as_mut()) else { return false };
+    if t.held.replace(t.text.text.clone()).as_ref() == Some(&t.text.text) {
+        return true;
+    }
+    s.edit.nt.open = true;
+    s.activate(i);
+    false
+}
+
+/// [`leave`] for every tab.
+pub fn leave_all(s: &mut App) -> bool {
+    (0..s.tabs.len()).all(|i| leave(s, i))
+}
+
+/// A comment is typed and not written yet.
+#[cfg(any(test, feature = "updates"))]
+pub fn has_uncommitted(s: &App) -> bool {
+    s.tabs.iter().filter_map(|t| t.edit.library.as_ref()?.typing.as_ref()).any(Typing::changed)
+}
+
+/// Once a frame: a comment being typed whose field no longer shows (another tab, the library, the
+/// list put away) is written. One that couldn't be waits there for the tab to show again.
+pub fn poll(s: &mut App) -> bool {
+    let away = super::home(s) || !s.edit.nt.open;
+    let mut changed = false;
+    for i in 0..s.tabs.len() {
+        let typing = s.tabs[i].edit.library.as_ref().and_then(|m| m.typing.as_ref());
+        if (away || i != s.active) && typing.is_some_and(|t| !t.tried()) {
+            commit(s, i);
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// `drawn`: what [`annotations::drawn_all`] gives for the tab, worked out once for the list.
-fn row_el(s: &App, r: &Row, editing: Option<&str>, drawn: &HashMap<&str, (usize, Ref)>, k: &Kit) -> El {
+fn row_el(s: &App, r: &Row, typing: Option<&Typing>, drawn: &HashMap<&str, (usize, Ref)>, k: &Kit) -> El {
     let c = &k.c;
     let (page, key) = (r.page(), r.key());
     let id = match r {
         Row::File(a) => a.id().map(str::to_string),
         Row::Pdf(_) => None,
     };
-    let is_editing = id.is_some() && editing == id.as_deref();
+    let typing = typing.filter(|t| id.as_ref() == Some(&t.id));
     let (dot_el, kind_word) = match r {
         Row::File(a) => (dot(a, k), word(a)),
         Row::Pdf(o) => (notes::dot(o.annot.color, k), kind(&o.annot.subtype)),
@@ -193,7 +273,7 @@ fn row_el(s: &App, r: &Row, editing: Option<&str>, drawn: &HashMap<&str, (usize,
     // pick) always.
     let drawn = id.as_deref().and_then(|id| drawn.get(id).copied());
     let picked = drawn.is_some() && drawn == s.edit.mk.picked;
-    if let Some(id) = id.clone().filter(|_| !is_editing && (picked || drawn.is_none())) {
+    if let Some(id) = id.clone().filter(|_| typing.is_none() && (picked || drawn.is_none())) {
         let delete = move |s: &mut App| {
             let i = s.active;
             annotations::remove(s, i, &id);
@@ -210,9 +290,10 @@ fn row_el(s: &App, r: &Row, editing: Option<&str>, drawn: &HashMap<&str, (usize,
     {
         e = e.child(el().size(w, h).radius(k.radius.sm).border(1.0, c.border_base).pixels_fit(&px, SurfaceFit::Fill).a11y_hidden());
     }
-    if is_editing {
+    if let Some(typing) = typing {
+        let (tab, id) = (s.tabs[s.active].id, typing.id.clone());
         e = e.child(
-            text_input(&s.edit.nt.text, k.ty.ui)
+            text_input(&typing.text, k.ty.ui)
                 .key("note-row-text")
                 .autofocus()
                 .placeholder(t::markup_note().to_string(), c.text_faint)
@@ -226,10 +307,14 @@ fn row_el(s: &App, r: &Row, editing: Option<&str>, drawn: &HashMap<&str, (usize,
                 .border(1.0, c.border_focus)
                 .color(c.text_base)
                 .caret(c.text_base, k.selection())
-                .on_edit(|s: &mut App| &mut s.edit.nt.text)
-                .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
-                    if !on {
-                        commit(s);
+                .on_edit(field_text)
+                .on_focus_change(move |s: &mut App, on: bool, _tx: &mut Tx| {
+                    // Heard late (its tab gone behind, another comment opened), it is about this one still.
+                    if !on
+                        && let Some(i) = s.tabs.iter().position(|t| t.id == tab)
+                        && annotations::mode(s, i).and_then(|m| m.typing.as_ref()).is_some_and(|t| t.id == id)
+                    {
+                        commit(s, i);
                     }
                 }),
         );
@@ -250,7 +335,7 @@ fn row_el(s: &App, r: &Row, editing: Option<&str>, drawn: &HashMap<&str, (usize,
     k.interactive(e.hover_group())
         .on_press(move |s: &mut App| {
             // A double click's second press comes after its double press opened the field.
-            if tab_mode(s).and_then(|m| m.editing.as_deref()) != Some(id_p.as_str()) {
+            if tab_mode(s).and_then(|m| m.typing.as_ref()).is_none_or(|t| t.id != id_p) {
                 go(s, Some(id_p.clone()), page, None);
             }
         })
@@ -363,7 +448,7 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
             page = r.page();
             list = list.child(text(t::page_n(page as u64 + 1)).key(format!("notes-p{page}")).font(TextStyle { weight: 600.0, ..k.ty.small }).color(c.text_faint).pl(8.0).pt(10.0).pb(4.0));
         }
-        list = list.child(row_el(s, r, m.editing.as_deref(), &drawn, k));
+        list = list.child(row_el(s, r, m.typing.as_ref(), &drawn, k));
     }
     Some(side.child(list.scroll_bar(k)))
 }

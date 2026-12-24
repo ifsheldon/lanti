@@ -1294,7 +1294,7 @@ enum Unsaved {
 /// Whether an inline edit or a signature in progress must hold off an automatic restart.
 #[cfg(any(test, feature = "updates"))]
 pub(crate) fn has_uncommitted(s: &App) -> bool {
-    sign::dialog_open(s) || forms::has_uncommitted(s) || text_edit::has_uncommitted(s) || text_box::has_uncommitted(s) || markup::has_uncommitted(s)
+    sign::dialog_open(s) || forms::has_uncommitted(s) || text_edit::has_uncommitted(s) || text_box::has_uncommitted(s) || markup::has_uncommitted(s) || crate::library::annotation_list::has_uncommitted(s)
 }
 
 /// Whether tab `tab_id` holds uncommitted inline typing (form field, text edit, text box, or note).
@@ -1307,10 +1307,10 @@ pub(crate) fn has_uncommitted_in(s: &App, tab_id: u64) -> bool {
 }
 
 /// What's being typed into a form field, a text edit, a text box or a note, taken into the
-/// document before a save or close. Returns false if any active editor refused to commit (e.g. an
+/// document (a library attachment's comment, into its file) before a save or close. Returns false if any active editor refused to commit (e.g. an
 /// overflowing paragraph, a form script refusal, or unrepresentable text-box characters).
 pub(crate) fn commit_typing(s: &mut App) -> bool {
-    let ok = forms::commit(s) & text_edit::commit(s) & text_box::commit(s);
+    let ok = forms::commit(s) & text_edit::commit(s) & text_box::commit(s) & crate::library::annotation_list::leave_all(s);
     markup::close_note(s);
     ok
 }
@@ -1710,7 +1710,7 @@ fn defer_for_signing(s: &mut App, request: Closing) -> bool {
 
 /// Closing tab `i` with unsaved changes asks first. True if blocked or deferred.
 pub fn ask_before_closing(s: &mut App, i: usize) -> bool {
-    if i == s.active && !commit_typing(s) {
+    if i == s.active && !commit_typing(s) || !crate::library::annotation_list::leave(s, i) {
         return true;
     }
     let Some(tab) = s.tabs.get(i) else { return false };

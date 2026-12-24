@@ -71,8 +71,8 @@ pub struct Mode {
     /// Whether it has any, for the command that copies them: looked for on a thread as soon as the
     /// paper shows, `own` being read only for the list.
     any_own: Option<Arc<OnceLock<bool>>>,
-    /// The list's comment being edited, and the name it's filtered by.
-    pub editing: Option<String>,
+    /// The list's comment being typed, and the name it's filtered by.
+    pub typing: Option<super::annotation_list::Typing>,
     pub filter: Option<String>,
     /// The tools that change the PDF are out (`edit_mode`).
     pub tools: bool,
@@ -168,7 +168,7 @@ pub fn opened(s: &mut App, id: u64) {
         redo: Vec::new(),
         own: None,
         any_own: None,
-        editing: None,
+        typing: None,
         filter: None,
         tools: false,
         areas: super::areas::Areas::default(),
@@ -346,6 +346,10 @@ pub fn follow(s: &mut App, moves: &[(PathBuf, PathBuf)]) {
 pub fn trashed(s: &mut App, dirs: &[PathBuf]) {
     let ids: Vec<u64> = s.tabs.iter().filter(|t| dirs.iter().any(|d| t.path.starts_with(d))).map(|t| t.id).collect();
     for id in ids {
+        // A comment being typed there goes with its item: it doesn't hold the tab open.
+        if let Some(m) = s.tabs.iter_mut().find(|t| t.id == id).and_then(|t| t.edit.library.as_mut()) {
+            m.typing = None;
+        }
         s.close_tab_id(id);
     }
 }
@@ -703,16 +707,17 @@ fn refresh(s: &mut App, i: usize) {
 
 // ---- From the list ----
 
-/// Set or clear an annotation's comment (the list's edit).
-pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) {
+/// Set or clear an annotation's comment (the list's edit). False when it wasn't written, with
+/// why said.
+pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) -> bool {
     if refused(s, i) {
-        return;
+        return false;
     }
-    let Some(m) = mode(s, i) else { return };
-    let Some(before) = m.list.iter().find(|a| a.id() == Some(id)).cloned() else { return };
+    let Some(m) = mode(s, i) else { return false };
     let comment = comment.trim();
-    if before.get("comment").and_then(Json::as_str).unwrap_or("") == comment {
-        return;
+    let before = m.list.iter().find(|a| a.id() == Some(id)).cloned();
+    if before.as_ref().is_some_and(|b| b.get("comment").and_then(Json::as_str).unwrap_or("") == comment) {
+        return true;
     }
     let dir = m.dir.clone();
     let res = annotate::modify(&dir, id, &lanti_library::time::now_utc(), |a| match comment {
@@ -721,10 +726,14 @@ pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) {
     });
     match res {
         Ok(done) => {
-            record(s, i, id.to_string(), Some(before), Some(done.annotation));
+            record(s, i, id.to_string(), before, Some(done.annotation));
             reload(s, i, true);
+            true
         }
-        Err(e) => fail(s, e),
+        Err(e) => {
+            fail(s, e);
+            false
+        }
     }
 }
 
@@ -1045,7 +1054,7 @@ pub fn window_closed(id: windows::Id) {
 /// opened again) are put right, and files that changed are read again.
 pub fn poll(s: &mut App) -> bool {
     super::edit_mode::poll(s);
-    let mut changed = false;
+    let mut changed = super::annotation_list::poll(s);
     let mut dirs: Vec<PathBuf> = Vec::new();
     for i in 0..s.tabs.len() {
         let tab = &mut s.tabs[i];
