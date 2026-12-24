@@ -10,7 +10,6 @@ use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use crate::tokens;
 use lanti_library::Entry;
-use lanti_library::edit::field_source;
 use reader_i18n::t;
 use rune::{El, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
@@ -22,6 +21,12 @@ const KIND: &str = "file-kind";
 const ADD: &str = "file-add-field";
 /// Fields offered when an entry hasn't got them; any other is typed.
 const USUAL: [&str; 16] = ["author", "title", "year", "journal", "booktitle", "publisher", "volume", "number", "pages", "editor", "doi", "url", "isbn", "keywords", "abstract", "note"];
+
+/// A field as the file has it, its LaTeX and all: only what is changed is written, so an accent
+/// spelled `{\"u}` is shown that way too, and stays.
+fn source(e: &Entry, field: &str) -> String {
+    if field == KEY { e.key.clone() } else { e.get(field).map(|v| v.latex().into_owned()).unwrap_or_default() }
+}
 
 /// A field's name, as the library's details have it.
 pub fn field_label(name: &str) -> String {
@@ -71,8 +76,8 @@ fn pair(field: Option<&str>, label: String, value: El, k: &Kit) -> El {
 
 fn fields(d: &Doc, e: &Entry, k: &Kit, dark: bool) -> El {
     let kind = pair(None, t::library_col_item_type().to_string(), kind(e, k, dark), k);
-    let key = pair(None, t::library_citation_key().to_string(), value(d, KEY, t::library_citation_key().to_string(), e.key.clone(), k, dark), k);
-    let rest = e.fields.iter().map(|f| pair(Some(&f.name), field_label(&f.name), value(d, &f.name, field_label(&f.name), field_source(e, &f.name), k, dark), k));
+    let key = pair(None, t::library_citation_key().to_string(), value(d, KEY, t::library_citation_key().to_string(), source(e, KEY), k, dark), k);
+    let rest = e.fields.iter().map(|f| pair(Some(&f.name), field_label(&f.name), value(d, &f.name, field_label(&f.name), source(e, &f.name), k, dark), k));
     col().key("file-fields").w_full().gap(4.0).child(key).child(kind).children(rest)
 }
 
@@ -106,7 +111,7 @@ fn kind(e: &Entry, k: &Kit, dark: bool) -> El {
     editable_look(cell, k.ty.ui, dark)
 }
 
-/// A field's value: as the file has it, LaTeX and all, and its editor once pressed.
+/// A field's value, and its editor once pressed.
 fn value(d: &Doc, field: &str, label: String, shown: String, k: &Kit, dark: bool) -> El {
     let c = &k.c;
     let font = if matches!(field, KEY | "doi" | "url") { k.ty.mono } else { k.ty.ui };
@@ -181,9 +186,9 @@ fn start(s: &mut App, field: &str, tx: &mut Tx) {
     }
     let Some(d) = doc_mut(s) else { return };
     let Some((at, e)) = d.selected().and_then(|i| Some((i, d.file()?.entries.get(i)?))) else { return };
-    let source = if field == KEY { e.key.clone() } else { field_source(e, field) };
-    let mut edit = TextEdit::new(&source);
-    edit.set_selection(0, source.len());
+    let words = source(e, field);
+    let mut edit = TextEdit::new(&words);
+    edit.set_selection(0, words.len());
     d.field = Some(FieldEdit { item: Doc::row_id(at), field: field.to_string(), edit, error: None });
     tx.focus_when_shown(field_key(field), false);
 }
@@ -213,10 +218,11 @@ pub fn commit(s: &mut App) -> bool {
         d.field = None;
         return true;
     };
-    let was = if field == KEY { e.key.clone() } else { field_source(e, &field) };
+    let was = source(e, &field);
     let has = e.get(&field).is_some();
     let done = match () {
-        () if typed == was => Ok(()),
+        // Typed text is taken without the blanks around it: those the file has aren't a change.
+        () if typed == was.trim() => Ok(()),
         () if field == KEY => change(s, |f| f.rekeyed(&[(at, typed)])),
         () if typed.is_empty() && has => change(s, |f| f.without_field(at, &field)),
         () if typed.is_empty() => Ok(()),
