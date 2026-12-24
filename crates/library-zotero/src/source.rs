@@ -167,7 +167,11 @@ fn copy(db: &Path) -> Result<DropGuard<PathBuf, fn(PathBuf)>> {
         if is.is_some()
             && let Some(name) = from.file_name()
         {
-            std::fs::copy(&from, guard.join(name)).map_err(|e| Error::io(&from, e))?;
+            match std::fs::copy(&from, guard.join(name)) {
+                // Zotero deletes the journal as each write ends: `state` sees that it changed.
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                r => drop(r.map_err(|e| Error::io(&from, e))?),
+            }
         }
     }
     Ok(guard)
