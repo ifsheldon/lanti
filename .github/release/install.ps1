@@ -56,7 +56,7 @@ function Edit-UserPath([bool]$add) {
 
 if ($Uninstall -and $cliOnly) {
   if (-not (Test-Path -LiteralPath "$cliDir\$cli.exe")) { Write-Host "$cliDir\$cli.exe isn't there."; return }
-  Remove-Item -Force -LiteralPath "$cliDir\$cli.exe"
+  try { Remove-Item -Force -LiteralPath "$cliDir\$cli.exe" } catch { Fail "can't remove $cliDir\$cli.exe; if it is running, stop it and try again" }
   # A folder with anything else in it is the person's, and so is its place on the PATH.
   if (-not (Get-ChildItem -Force -LiteralPath $cliDir)) {
     Remove-Item -LiteralPath $cliDir
@@ -115,8 +115,14 @@ try {
   if ($sshKey) {
     $keygen = (Get-Command ssh-keygen.exe -ErrorAction SilentlyContinue).Source
     if (-not $keygen -and (Test-Path "$env:SystemRoot\System32\OpenSSH\ssh-keygen.exe")) { $keygen = "$env:SystemRoot\System32\OpenSSH\ssh-keygen.exe" }
-    # OpenSSH before 8.1 has no -Y, and says so; any other failure is the signature's.
-    $hasY = $keygen -and -not ((& cmd.exe /d /c "`"$keygen`" -Y verify <NUL 2>&1") -match 'illegal option|unknown option|unsupported operation')
+    # OpenSSH before 8.1 has no -Y, and says so; any other failure is the signature's. What it says goes
+    # through a file: over SSH, Windows' ssh-keygen never ends when its output is a pipe.
+    $hasY = $false
+    if ($keygen) {
+      $said = Join-Path $tmp 'ssh-keygen.txt'
+      & cmd.exe /d /c "`"$keygen`" -Y verify <NUL >`"$said`" 2>&1"
+      $hasY = -not ((Get-Content $said) -match 'illegal option|unknown option|unsupported operation')
+    }
     if ($hasY) {
       try { $sig = Get-ReleaseFile 'SHA256SUMS.sshsig' } catch { Fail "the release at $base has no signature ssh-keygen reads (no SHA256SUMS.sshsig)" }
       $signers = Join-Path $tmp 'signers'
@@ -154,7 +160,7 @@ try {
     Copy-Item -Force -LiteralPath $setup -Destination "$cliDir\$cli.exe.partial"
     try { Move-Item -Force -LiteralPath "$cliDir\$cli.exe.partial" -Destination "$cliDir\$cli.exe" } catch {
       Remove-Item -Force -LiteralPath "$cliDir\$cli.exe.partial" -ErrorAction SilentlyContinue
-      Fail "can't replace $cliDir\$cli.exe; if it is running, stop it and try again ($($_.Exception.Message))"
+      Fail "can't replace $cliDir\$cli.exe; if it is running, stop it and try again"
     }
   } else {
     $p = Start-Process -FilePath $setup -ArgumentList '--silent' -Wait -PassThru
