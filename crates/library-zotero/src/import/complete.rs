@@ -1,5 +1,5 @@
-//! Adding what an earlier import couldn't bring to an item it made. Everything is copied beside the
-//! item's files first; then, with the item held, moved in. Nothing there is replaced: a name that
+//! Adding what an earlier import couldn't bring to an item it made. Everything is copied to a
+//! hidden folder first; then, with the item held, moved in. Nothing there is replaced: a name that
 //! is another file's by now stays that file's.
 
 use super::fill::Run;
@@ -35,7 +35,7 @@ fn move_in(from: &Path, to: &Path, rel: &str, out: &mut Outcome) -> Result<bool>
 
 pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()> {
     let dir = &job.dir;
-    let stage = hidden(dir)?;
+    let stage = hidden(&run.waits(dir))?;
     let mut came = run.files(&stage, &job.files, out)?;
     // Counted as they go in: one can be there already.
     (out.files, out.bytes) = (0, 0);

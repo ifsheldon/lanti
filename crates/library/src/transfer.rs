@@ -19,8 +19,9 @@
 //!   into. A collection is never moved into itself or below itself.
 //! - Reading state is kept by the attachment's content hash (spec 8), so it follows by itself.
 //!
-//! Nothing is left half done. A copy is built under a hidden name beside where it goes and
-//! renamed into place. A move is a rename; across file systems it is a copy, checked byte for
+//! Nothing is left half done. A copy is built under a hidden name in the target's reference
+//! directory and renamed into place: a collection renamed meanwhile doesn't take it along, and one
+//! renamed or deleted isn't made again. A move is a rename; across file systems it is a copy, checked byte for
 //! byte and synced, and only then is the original removed.
 //!
 //! Others write the same projects, so keys and duplicates are decided while the projects are held
@@ -297,11 +298,11 @@ fn rekey_in(dir: &Path, old: &str, new: &str) -> Result<()> {
 /// An item folder's copy under a hidden name, removed unless it is put in place.
 type Stage = DropGuard<PathBuf, fn(PathBuf)>;
 
-/// The item folder `src` copied under a hidden name in `parent`, which is there. With `moving`,
+/// The item folder `src` copied under a hidden name in `there`, which is there. With `moving`,
 /// checked byte for byte (the original is removed next). And the links not copied.
-fn copy_to_stage(src: &Path, parent: &Path, key: &str, moving: bool) -> Result<(Stage, Vec<String>)> {
-    sweep(parent);
-    let stage = temp_in(parent, &format!("copying-{key}"));
+fn copy_to_stage(src: &Path, there: &Path, key: &str, moving: bool) -> Result<(Stage, Vec<String>)> {
+    sweep(there);
+    let stage = temp_in(there, &format!("copying-{key}"));
     #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
     std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
     let stage: Stage = DropGuard::new(stage, remove_path);
@@ -481,6 +482,11 @@ struct Run<'a> {
     since: Option<Instant>,
     /// The target is on another file system: moving there is copying.
     apart: bool,
+    /// The target's reference directory, where copies wait.
+    waits: PathBuf,
+    /// The target's collections that are there or were: one renamed or deleted while files are
+    /// copied isn't made again.
+    there: HashSet<PathBuf>,
     report: Report,
 }
 
@@ -713,14 +719,11 @@ impl<'a> Run<'a> {
     /// copied before it once that has taken a while ([`BATCH`]).
     fn copy(&mut self, item: &'a Item, parent: &Path, refs: &str, coll: &[String], line: usize, moving: bool) {
         let mut copy = || {
-            if !parent.is_dir() {
-                self.hold()?;
-                std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
-            }
+            self.room(parent)?;
             (self.held, self.stale) = (None, true);
             self.since.get_or_insert_with(Instant::now);
             let was = if moving { Some(stamps(&item.dir).map_err(|e| Error::io(&item.dir, e))?) } else { None };
-            Ok(match copy_to_stage(&item.dir, parent, &item.key, moving) {
+            Ok(match copy_to_stage(&item.dir, &self.waits, &item.key, moving) {
                 Ok((stage, skipped)) => (was, Some(stage), skipped),
                 Err(_) if was.is_some() && was != stamps(&item.dir).ok() => (was, None, Vec::new()),
                 Err(e) => return Err(e),
@@ -752,12 +755,12 @@ impl<'a> Run<'a> {
                 continue;
             }
             let mode = if was.is_some() { Mode::Move } else { Mode::Copy };
-            let fin = self.place(item, &parent, line, mode).and_then(|(fin, there)| {
+            let fin = self.room(&parent).and_then(|()| self.place(item, &parent, line, mode)).and_then(|(fin, there)| {
                 let _item = was.is_some().then(|| guard::item(&item.dir)).transpose()?;
                 // Written to since it was copied (an annotation): copied again, now that no one can.
                 let stage = match stage.filter(|_| was.is_none() || was == stamps(&item.dir).ok()) {
                     Some(stage) => stage,
-                    None => copy_to_stage(&item.dir, &parent, &item.key, true)?.0,
+                    None => copy_to_stage(&item.dir, &self.waits, &item.key, true)?.0,
                 };
                 if was.is_none() {
                     return put_in_place(stage, &fin, &item.key).map(|()| fin);
@@ -829,14 +832,30 @@ impl<'a> Run<'a> {
         Ok((l, parent.join(name), to))
     }
 
-    /// The collection folder `dir` at the target is there (made when it isn't).
-    fn make_dir(&mut self, dir: &Path) -> Result<()> {
-        if dir.is_dir() || self.report.collections.iter().any(|c| c == dir) {
-            return Ok(());
-        }
-        if !self.dry {
+    /// The folder `dir` at the target is there: made when it isn't, but not when it, or a
+    /// collection it is in, was there before.
+    fn room(&mut self, dir: &Path) -> Result<()> {
+        if !dir.is_dir() {
+            if let Some(was) = dir.ancestors().find(|d| self.there.contains(*d) && !d.is_dir()) {
+                return Err(Error::new("no_such_collection", format!("the collection {} was renamed or removed meanwhile", was.file_name().unwrap_or_default().display())).at(was));
+            }
             self.hold()?;
             std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+        }
+        if !self.there.contains(dir) {
+            self.there.extend(dir.ancestors().take_while(|d| d.starts_with(&self.waits)).map(Path::to_path_buf));
+        }
+        Ok(())
+    }
+
+    /// The collection folder `dir` at the target is there (made when it isn't).
+    fn make_dir(&mut self, dir: &Path) -> Result<()> {
+        let (is_new, planned) = (!dir.is_dir(), self.report.collections.iter().any(|c| c == dir));
+        if !self.dry {
+            self.room(dir)?;
+        }
+        if !is_new || planned {
+            return Ok(());
         }
         self.report.collections.push(dir.to_path_buf());
         Ok(())
@@ -983,7 +1002,9 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
     }
     let src: &Library = src;
     let target = dst.as_deref().unwrap_or(src);
-    let collection::Target { dir: tdir, refs, parts: into } = collection::target(&target.project, &opts.collection)?;
+    let to = collection::target(&target.project, &opts.collection)?;
+    let waits = to.root().to_path_buf();
+    let collection::Target { dir: tdir, refs, parts: into } = to;
     // Everything named, found and checked before the first change.
     enum Named<'a> {
         Item(&'a Item),
@@ -1037,6 +1058,8 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
         copied: Vec::new(),
         since: None,
         apart: false,
+        waits,
+        there: HashSet::new(),
         report: Report { same_project: same, into: into.clone(), ..Report::default() },
     };
     for n in named {

@@ -127,55 +127,33 @@ pub fn hidden(there: &Path) -> Result<DropGuard<PathBuf, fn(PathBuf)>> {
 
 /// A new item's folder while its files are put into it: hidden, on the disk it goes to, and taken
 /// away again unless it is put in place, so an item is there whole or not at all.
-pub struct Staged {
-    stage: DropGuard<PathBuf, fn(PathBuf)>,
-    dir: PathBuf,
-}
+pub struct Staged(DropGuard<PathBuf, fn(PathBuf)>);
 
 impl Staged {
-    /// For the item `key` in the folder `parent`, made if it isn't there. `key_exists` when a
-    /// folder has the name.
-    pub fn new(parent: &Path, key: &str) -> Result<Staged> {
-        let dir = parent.join(key);
-        if dir.exists() {
-            return Err(taken(&dir));
-        }
-        std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
-        Staged::made_in(parent, dir)
-    }
-
     /// For an item that goes somewhere below the reference directory `refs` ([`Staged::place_as`]
-    /// says where): in `refs` itself, which no one renames while a PDF downloads, as they may the
-    /// collection. While it isn't there yet, in the nearest folder that is.
-    pub(super) fn within(refs: &Path) -> Result<Staged> {
+    /// says where): in `refs` itself, which no one renames while files are copied or downloaded, as
+    /// they may the collection. While it isn't there yet, in the nearest folder that is.
+    pub fn within(refs: &Path) -> Result<Staged> {
         let there = refs.ancestors().find(|d| d.is_dir()).ok_or_else(|| Error::new("io", format!("no folder to make {} in", refs.display())).at(refs))?;
-        Staged::made_in(there, refs.to_path_buf())
-    }
-
-    fn made_in(there: &Path, dir: PathBuf) -> Result<Staged> {
-        Ok(Staged { stage: hidden(there)?, dir })
+        hidden(there).map(Staged)
     }
 
     /// Where the files go for now.
     pub fn path(&self) -> &Path {
-        &self.stage
+        &self.0
     }
 
-    /// The folder in its place, with every file in it: its path.
-    pub fn place(self) -> Result<PathBuf> {
-        if self.dir.exists() {
-            return Err(taken(&self.dir));
+    /// The folder in its place, with every file in it, as `dir`; the collection is made with it.
+    /// `key_exists` when a folder has the name.
+    pub fn place_as(self, dir: &Path) -> Result<()> {
+        if dir.exists() {
+            return Err(taken(dir));
         }
-        std::fs::rename(&*self.stage, &self.dir).map_err(|e| Error::io(&self.dir, e))?;
-        DropGuard::dismiss(self.stage);
-        Ok(self.dir)
-    }
-
-    /// [`Staged::place`] as `dir`, named only now; the collection is made with it.
-    pub(super) fn place_as(self, dir: &Path) -> Result<()> {
         if let Some(parent) = dir.parent() {
             std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
         }
-        Staged { dir: dir.to_path_buf(), ..self }.place().map(drop)
+        std::fs::rename(&*self.0, dir).map_err(|e| Error::io(dir, e))?;
+        DropGuard::dismiss(self.0);
+        Ok(())
     }
 }

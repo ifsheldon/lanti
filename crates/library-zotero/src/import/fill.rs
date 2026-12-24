@@ -14,7 +14,7 @@ use lanti_library::item::ASSETS_DIR;
 use lanti_library::{AnnotationFile, Error, LockEntry, Result};
 use reader_core::Document;
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// What every part of an import looks at.
@@ -23,6 +23,8 @@ pub(super) struct Run<'a> {
     pub(super) data: &'a Data,
     /// Who made the annotations that don't say.
     pub(super) by: Option<&'a str>,
+    /// The project's reference directories.
+    pub(super) refs: Vec<PathBuf>,
     /// The disk is full: nothing more is started.
     pub(super) full: AtomicBool,
 }
@@ -73,6 +75,12 @@ fn is_full(e: &std::io::Error) -> bool {
 }
 
 impl Run<'_> {
+    /// Where files on their way into the folder `dir` wait: its reference directory, which no one
+    /// renames meanwhile, as they may a collection or an item.
+    pub(super) fn waits(&self, dir: &'_ Path) -> PathBuf {
+        self.refs.iter().find(|r| dir.starts_with(r)).map_or_else(|| dir.to_path_buf(), Clone::clone)
+    }
+
     /// Whether `e` is a full disk, which ends the import.
     pub(super) fn ends(&self, e: &Error) -> bool {
         let full = e.os_error.is_some_and(|n| is_full(&std::io::Error::from_raw_os_error(n)));

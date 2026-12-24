@@ -136,9 +136,24 @@ fn taken(job: &ItemJob) -> Error {
     Error::new("key_exists", format!("something else got the name {} meanwhile: importing again brings this in", job.key)).at(job.parent.join(&job.key))
 }
 
+/// The collection `dir` was there when the import began, and isn't any more: it isn't made again.
+fn gone(dir: &Path) -> Error {
+    Error::new("no_such_collection", format!("the collection {} was renamed or removed meanwhile: importing again brings this in", dir.file_name().unwrap_or_default().display())).at(dir)
+}
+
+/// Whether `job` can still go where the plan has it.
+fn has_place(job: &ItemJob) -> Result<()> {
+    if !job.parent.is_dir() {
+        return Err(gone(&job.parent));
+    }
+    if job.parent.join(&job.key).exists() { Err(taken(job)) } else { Ok(()) }
+}
+
 /// Put one item's folder together.
 fn make<'a>(run: &Run, at: usize, job: &'a ItemJob, out: &mut Outcome) -> Result<Made<'a>> {
-    let staged = Staged::new(&job.parent, &job.key).map_err(|e| if e.code == "key_exists" { taken(job) } else { e })?;
+    // Looked at again when it is put there; nothing is copied for one that can't be.
+    has_place(job)?;
+    let staged = Staged::within(&run.waits(&job.parent))?;
     let stage = staged.path();
     let assets = stage.join(ASSETS_DIR);
     let came = run.files(stage, &job.files, out)?;
@@ -252,13 +267,11 @@ impl<'a> Here<'a> {
                 done.push((m.at, out));
                 continue;
             }
-            let dir = match m.staged.place() {
-                Ok(d) => d,
-                Err(e) => {
-                    done.push((m.at, failed(job, if e.code == "key_exists" { taken(job) } else { e }, m.out.problems)));
-                    continue;
-                }
-            };
+            let dir = job.parent.join(&job.key);
+            if let Err(e) = has_place(job).and_then(|()| m.staged.place_as(&dir)) {
+                done.push((m.at, failed(job, e, m.out.problems)));
+                continue;
+            }
             links.extend(job.also.iter().map(|c| (done.len(), c.clone(), dir.clone())));
             let collection = job.parent.strip_prefix(&self.refs.1).map_or_default(|p| p.iter().map(|c| c.to_string_lossy().into_owned()).collect());
             self.lib.items.push(Item::written(dir.clone(), &self.refs.0, collection, &m.bib, &m.meta, m.lock.as_ref(), m.files));
@@ -266,7 +279,7 @@ impl<'a> Here<'a> {
             done.push((m.at, Outcome { dir: Some(dir), ..m.out }));
         }
         // The items are in: a link that can't be made is a problem of its own.
-        let made = at_once(&links, |(_, c, dir)| dir.file_name().map_or(Ok(()), |k| lanti_library::link::create(&c.join(k), dir)));
+        let made = at_once(&links, |(_, c, dir)| dir.file_name().map_or(Ok(()), |k| if c.is_dir() { lanti_library::link::create(&c.join(k), dir) } else { Err(gone(c)) }));
         for ((at, c, _), r) in links.iter().zip(made) {
             let Some((_, out)) = done.get_mut(*at) else { continue };
             match r {
@@ -346,9 +359,13 @@ const THREADS: usize = 16;
 const BATCH: usize = 64;
 const BATCH_PART: usize = 16;
 
-/// Make `plan`'s folders for collections: how many weren't there.
-fn folders(plan: &Plan, root: &Path) -> Result<usize> {
+/// Make `plan`'s folders for collections, and the reference directory `refs`: how many collections
+/// weren't there.
+fn folders(plan: &Plan, root: &Path, refs: Option<&PathBuf>) -> Result<usize> {
     let _held = guard::projects([root])?;
+    if let Some(r) = refs {
+        std::fs::create_dir_all(r).map_err(|e| Error::io(r, e))?;
+    }
     let mut made = 0;
     for d in plan.folders.iter().filter(|d| !d.is_dir()) {
         std::fs::create_dir_all(d).map_err(|e| Error::io(d, e))?;
@@ -458,6 +475,9 @@ fn loose(run: &Run, report: &mut Report) {
         if std::fs::symlink_metadata(&path).is_ok() {
             return (Err(taken(&path)), problems);
         }
+        if !n.parent.is_dir() {
+            return (Err(gone(&n.parent)), problems);
+        }
         let r = run.note(&n.parent, &n.note.name, &n.note, &crate::plan::ending(n), &mut problems);
         (r.map(|_| path), problems)
     });
@@ -500,7 +520,8 @@ pub fn run(plan: &Plan, data: &Data, lib: &mut Library, by: Option<&str>, stop: 
     let total = plan.items.len() + plan.more.len();
     progress(Progress { done: 0, total });
     let root = lib.project.root.clone();
-    match folders(plan, &root) {
+    let refs: Vec<PathBuf> = lib.project.refs_dirs().into_iter().map(|(_, r)| r).collect();
+    match folders(plan, &root, refs.first()) {
         Ok(n) => report.collections = n,
         Err(e) => {
             report.stopped = true;
@@ -508,7 +529,7 @@ pub fn run(plan: &Plan, data: &Data, lib: &mut Library, by: Option<&str>, stop: 
             return report;
         }
     }
-    let run = Run { plan, data, by, full: AtomicBool::new(false) };
+    let run = Run { plan, data, by, refs, full: AtomicBool::new(false) };
     let (made, error) = items(&run, lib, stop, &|done| progress(Progress { done, total }));
     let done = AtomicUsize::new(made.len());
     report.stopped = error.is_some() || made.len() < plan.items.len();
