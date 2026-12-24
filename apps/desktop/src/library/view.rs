@@ -785,7 +785,7 @@ fn unsure(u: &ingest::Unsure, k: &Kit, layer: &mut Vec<El>) {
     let (why, what, adds) = match &u.what {
         What::Text(words, why) => ((*why).to_string(), Some(quoted(words)), t::library_unsure_text_adds()),
         What::Files(files) => {
-            let names: Vec<String> = files.iter().map(|f| f.file_name().map_or_default(|n| n.to_string_lossy().into_owned())).collect();
+            let names: Vec<String> = files.iter().map(|f| super::name_of(f)).collect();
             match names.as_slice() {
                 [one] => (t::library_unsure_file(one), None, t::library_unsure_file_adds()),
                 _ => (t::library_unsure_files().to_string(), Some(quoted(&names.join("\n"))), t::library_unsure_file_adds()),

@@ -149,6 +149,7 @@ use crate::windows::wake;
 use lanti_library::index::Index as Data;
 use lanti_library::registry::KnownProject;
 use rune::TextEdit;
+use std::path::Path;
 
 /// The library tab's id in the tab strip (a document's is its number).
 pub const TAB: &str = "library";
@@ -163,6 +164,11 @@ pub const ON_DISK: bool = !cfg!(target_arch = "wasm32");
 pub const TABLE: &str = "library-table";
 /// The search field's key (the find shortcut focuses it).
 pub const SEARCH: &str = "library-search";
+
+/// A file's or folder's name, to show.
+fn name_of(path: &Path) -> String {
+    path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
+}
 
 /// A field of a reference file's entry being edited in place (`reffile`), and why the last write
 /// failed. An item's are [`fields::Editing`].

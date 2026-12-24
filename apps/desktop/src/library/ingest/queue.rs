@@ -2,7 +2,7 @@
 //! own. It knows a window only by its number: `Back::pump_ingest` takes what came of it.
 
 use crate::library::jobs::{self, guarded};
-use crate::library::{collections, network, platform, trash, wake, why};
+use crate::library::{collections, name_of, network, platform, trash, wake, why};
 use crate::windows::Id;
 use reader_i18n::t;
 use lanti_library::{Project, scan};
@@ -452,10 +452,6 @@ fn sort(files: Vec<PathBuf>) -> Sorted {
         }
     }
     out
-}
-
-pub(super) fn name_of(file: &Path) -> String {
-    file.file_name().map_or_else(|| file.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
 /// What a row says for a request.

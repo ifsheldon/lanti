@@ -1,9 +1,9 @@
 //! What came of each input: the item picked out, a notice, a question, or why it failed.
 
-use super::queue::{Done, Job, name_of};
+use super::queue::{Done, Job};
 use super::input::{add_files, ask, enqueue, enqueue_to, is_here, shown_root};
 use super::{Adds, Question, What};
-use crate::library::{Failed, Pick, notice, blank, exchange, selected, switch, trash, why};
+use crate::library::{Failed, Pick, name_of, notice, blank, exchange, selected, switch, trash, why};
 use crate::app::App;
 use reader_i18n::t;
 use lanti_library::ingest::{self, AddError, Input, NewVersion};

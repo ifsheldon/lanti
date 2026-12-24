@@ -277,7 +277,7 @@ pub fn poll(s: &mut App) -> bool {
     for n in news {
         match n {
             News::Exported { count, left, to } => {
-                let mut words = t::library_exported_annotations(count as u64, to.file_name().map_or_default(|n| n.to_string_lossy().into_owned()));
+                let mut words = t::library_exported_annotations(count as u64, super::name_of(&to));
                 if left > 0 {
                     words = format!("{words} {}", t::library_annotations_not_exported(left as u64));
                 }
@@ -348,7 +348,7 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .build(k, layer);
     } else if let Some((_, from, count)) = s.library.exchange.differ.front() {
         let of = match from {
-            From::File(p) => p.file_name().map(|n| n.to_string_lossy().into_owned()),
+            From::File(p) => Some(super::name_of(p)),
             From::Itself => None,
         };
         let of = of.map(|n| text(n).font(k.ty.small).color(k.c.text_muted).truncate().w_full().px(16.0));

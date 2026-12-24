@@ -64,7 +64,7 @@ pub fn poll(s: &mut App) -> bool {
     s.library.exporting.job = None;
     match r.unwrap_or_else(|e| Err(super::why::why(&e))) {
         Ok((path, n, left)) => {
-            let file = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
+            let file = super::name_of(&path);
             let done = t::library_exported_bib(n as u64, &file);
             if left.is_empty() {
                 notice::show(s, done, None);

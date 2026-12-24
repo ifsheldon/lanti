@@ -232,7 +232,7 @@ fn close(s: &mut App) {
 /// Why Zotero's library can't be read, in the person's words.
 fn couldnt_read(e: &Error) -> String {
     match e.code {
-        "no_zotero" => t::library_zotero_not_here(e.path.as_deref().map_or_default(|p| p.file_name().map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into_owned()))),
+        "no_zotero" => t::library_zotero_not_here(e.path.as_deref().map_or_default(super::name_of)),
         "zotero_busy" => t::library_zotero_busy().to_string(),
         "unsupported_zotero" => t::library_zotero_old().to_string(),
         "unparseable" => t::library_zotero_damaged().to_string(),

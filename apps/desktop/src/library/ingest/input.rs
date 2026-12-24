@@ -52,23 +52,27 @@ fn picked_collection(s: &App) -> String {
     }
 }
 
+/// Queue `reqs` for the shown project, into the collection picked.
+fn enqueue_picked(s: &mut App, reqs: Vec<Request>) {
+    let collection = picked_collection(s);
+    enqueue(s, reqs, AddOptions { collection, ..AddOptions::default() });
+}
+
 /// Records of a reference file that is open (`reffile`), into the collection picked.
 pub(in crate::library) fn add_from_file(s: &mut App, reqs: Vec<Request>) {
-    let opts = AddOptions { collection: picked_collection(s), ..AddOptions::default() };
-    enqueue(s, reqs, opts);
+    enqueue_picked(s, reqs);
 }
 
 /// An empty item of `kind`, into the collection picked.
 pub(in crate::library) fn add_blank(s: &mut App, kind: &str) {
-    let opts = AddOptions { collection: picked_collection(s), ..AddOptions::default() };
-    enqueue(s, vec![ingest::blank(kind)], opts);
+    enqueue_picked(s, vec![ingest::blank(kind)]);
 }
 
 /// The welcome's paper to try the library with, the one the site's own try-out has: an item like
 /// any other, from arXiv.
 pub(in crate::library) fn add_sample(s: &mut App) {
     if let Ok(reqs) = ingest::classify("arXiv:1706.03762") {
-        enqueue(s, reqs, AddOptions { collection: picked_collection(s), ..AddOptions::default() });
+        enqueue_picked(s, reqs);
     }
 }
 
@@ -250,7 +254,7 @@ pub fn import(s: &mut App, content: &rune::ClipboardContent) {
     }
     let text = content.text();
     match requests_in(text) {
-        Ok(reqs) => enqueue(s, reqs, AddOptions { collection: picked_collection(s), ..AddOptions::default() }),
+        Ok(reqs) => enqueue_picked(s, reqs),
         Err(why) => {
             let Some(root) = shown_root(s) else { return };
             let collection = picked_collection(s);
@@ -269,7 +273,7 @@ pub fn submit_field(s: &mut App, tx: &mut Tx) {
     match requests_in(&edit.text) {
         Ok(reqs) => {
             s.library.ingest.field = None;
-            enqueue(s, reqs, AddOptions { collection: picked_collection(s), ..AddOptions::default() });
+            enqueue_picked(s, reqs);
             tx.focus(TABLE, false);
         }
         Err(why) => {

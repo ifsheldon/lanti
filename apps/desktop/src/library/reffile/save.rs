@@ -5,7 +5,7 @@ use super::doc::{Content, Saving, read};
 use super::{Doc, News, ask, close, commit, doc, drop_doc, failed, find, follow, prepare, run, shown_id, window_with};
 use crate::app::App;
 use crate::edit::Closing;
-use crate::library::notice;
+use crate::library::{name_of, notice};
 use lanti_library::convert::Target;
 use lanti_library::reffile as files;
 use reader_i18n::t;
@@ -139,10 +139,6 @@ pub(super) fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     // Never over a library attachment (spec 4.6), as every save the app makes.
     crate::library::annotations::guard(path).map_err(|e| e.to_string())?;
     lanti_library::fsio::save(path, bytes).map_err(|e| crate::library::why::why(&e))
-}
-
-pub(super) fn name_of(path: &Path) -> String {
-    path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
 /// Tab `id` has nothing to save, or was let go of: the closing that asked.

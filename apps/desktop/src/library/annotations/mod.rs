@@ -218,13 +218,17 @@ pub fn reloaded(s: &mut App, i: usize) {
     reload(s, i, true);
 }
 
-/// The annotation file of the item in `dir` was written by something else in this app.
-pub(super) fn written(s: &mut App, dir: &Path) {
+/// The annotation file of the item in `dir` was written by something else in this app, or outside
+/// it: read again in the tabs on it. Whether there are any.
+pub(super) fn written(s: &mut App, dir: &Path) -> bool {
+    let mut any = false;
     for i in 0..s.tabs.len() {
         if mode(s, i).is_some_and(|m| m.dir == dir) {
             reload(s, i, false);
+            any = true;
         }
     }
+    any
 }
 
 /// Writes to tab `i`'s annotation file are refused while it can't be read or its item is gone
@@ -461,12 +465,7 @@ pub fn poll(s: &mut App) -> bool {
         s.library.tabs.rev = rev;
     }
     for dir in news {
-        for i in 0..s.tabs.len() {
-            if mode(s, i).is_some_and(|m| m.dir == dir) {
-                reload(s, i, false);
-                changed = true;
-            }
-        }
+        changed |= written(s, &dir);
     }
     if changed {
         s.mark_dirty();

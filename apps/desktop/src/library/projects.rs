@@ -79,7 +79,7 @@ pub fn project_menu(s: &mut App, _tx: &mut Tx) {
 
 /// How the switcher names a project: the registry's name, the marker's, else the folder's.
 pub fn project_name(p: &KnownProject) -> String {
-    p.name.clone().unwrap_or_else(|| p.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.path.display().to_string()))
+    p.name.clone().unwrap_or_else(|| super::name_of(&p.path))
 }
 
 /// The switcher's command: its menu, under the switcher.

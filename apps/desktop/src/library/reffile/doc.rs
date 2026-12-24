@@ -189,7 +189,7 @@ impl Doc {
     }
 
     pub(super) fn name(&self) -> String {
-        self.path.file_name().map_or_else(|| self.path.display().to_string(), |n| n.to_string_lossy().into_owned())
+        crate::library::name_of(&self.path)
     }
 
     pub(super) fn dirty(&self) -> bool {
