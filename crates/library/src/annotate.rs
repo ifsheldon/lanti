@@ -116,9 +116,14 @@ impl TextAnnotation {
     }
 }
 
-/// A short id no annotation in `file` has: four letters and digits (not digits alone), more
-/// only after many collisions. `seed` varies it between calls (the time); ids need only be unique in one file.
+/// A short id no annotation in `file` has ([`free_id`]).
 pub fn new_id(file: &AnnotationFile, seed: u64) -> String {
+    free_id(seed, |id| file.get(id).is_some())
+}
+
+/// A short id that isn't `taken`: four letters and digits (not digits alone), more only after
+/// many collisions. `seed` varies it between calls (the time); ids need only be unique in one file.
+pub fn free_id(seed: u64, taken: impl Fn(&str) -> bool) -> String {
     const ALPHABET: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
     let mut x = seed ^ 0x9E37_79B9_7F4A_7C15;
     let mut attempt: u32 = 0;
@@ -133,14 +138,14 @@ pub fn new_id(file: &AnnotationFile, seed: u64) -> String {
         let id: String = (0..len).map(|i| ALPHABET[((z >> (i * 5)) % 36) as usize] as char).collect();
         // Never all digits: the command line takes an id as the file's or, when it reads as an
         // object number (`12`, `"12 0"`), as one of the PDF's own annotations.
-        if file.get(&id).is_none() && !id.bytes().all(|b| b.is_ascii_digit()) {
+        if !taken(&id) && !id.bytes().all(|b| b.is_ascii_digit()) {
             return id;
         }
         attempt = attempt.saturating_add(1);
     }
 }
 
-/// A seed for [`new_id`] from the clock and the process.
+/// A seed for [`free_id`] from the clock and the process.
 pub fn id_seed() -> u64 {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs().wrapping_mul(1_000_000_000).wrapping_add(u64::from(d.subsec_nanos())));
     t ^ (u64::from(std::process::id()) << 32)

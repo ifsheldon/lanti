@@ -4,7 +4,7 @@
 
 use crate::markup::{self, record, space_of, text_at};
 use crate::quote::PageSpace;
-use lanti_library::xfdf::{self, Style, close, iso_date, join_reply};
+use lanti_library::xfdf::{self, Index, Style, close, iso_date, join_reply};
 use lanti_library::{Annotation, AnnotationFile, Json, annotate, look};
 use reader_core::Document;
 use reader_ops::edit::annots::{self, Markup, Shape};
@@ -12,7 +12,7 @@ use reader_ops::edit::attachments::{AttachmentSpec, add_attachment, remove_attac
 use reader_ops::edit::{EditDoc, Op, StandardFont};
 use reader_ops::inspect::Inspector;
 use reader_ops::pdf::{Dict, Obj, Ref};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -248,10 +248,16 @@ pub fn hide_op(doc: &EditDoc, names: &[&str]) -> Option<Op> {
     (!items.is_empty()).then_some(Op::DeleteAnnots { items })
 }
 
+fn index(own: &[Mark]) -> Index {
+    Index::of(own.iter().map(|m| &m.record))
+}
+
 /// The keys of the page's annotations that `marks` are: what to hide once `marks` are in the
 /// annotation file.
 pub fn keys_of(own: &Own, marks: &[Annotation]) -> Vec<String> {
-    own.marks.iter().filter(|o| marks.iter().any(|m| xfdf::is(m, &o.record))).map(|o| o.key.clone()).collect()
+    let index = index(&own.marks);
+    let them: BTreeSet<usize> = marks.iter().flat_map(|m| index.find(m)).collect();
+    them.into_iter().filter_map(|at| own.marks.get(at)).map(|o| o.key.clone()).collect()
 }
 
 /// Fill in the text under each mark on text that came without it, from the attachment, and drop the
@@ -326,21 +332,38 @@ pub fn bring(doc: &EditDoc, embedded: Option<xfdf::Read>, hidden: &[&str], from:
     let mut own = read(doc, &[]);
     let (known, shown): (Vec<Mark>, Vec<Mark>) = own.marks.into_iter().partition(|m| hidden.contains(&m.key.as_str()));
     own.marks = shown;
-    let pages = |own: Own, known: &[Annotation]| {
-        let marks = own.marks.iter().map(|m| known.iter().find(|k| xfdf::is(k, &m.record) && looks_same(k, &m.record)).unwrap_or(&m.record).clone()).collect();
-        Brought { marks, source: Source::Pages, pages_only: 0, skipped: own.skipped }
-    };
     let Some(mut x) = embedded else { return Ok(pages(own, &[])) };
-    x.marks.retain(|a| !known.iter().any(|k| xfdf::is(a, &k.record)));
-    let differ = x.marks.iter().filter(|a| !own.marks.iter().any(|m| xfdf::is(a, &m.record) && looks_same(a, &m.record))).count();
+    let known = index(&known);
+    x.marks.retain(|a| known.find(a).is_empty());
+    let on_pages = index(&own.marks);
+    let mut in_xfdf = HashSet::new();
+    let mut differ = 0;
+    for a in &x.marks {
+        let same = on_pages.find(a);
+        differ += usize::from(!same.iter().filter_map(|at| own.marks.get(*at)).any(|m| looks_same(a, &m.record)));
+        in_xfdf.extend(same);
+    }
     match from {
         Some(Source::Pages) => Ok(pages(own, &x.marks)),
         None if differ > 0 => Err(Differs(differ)),
-        _ => {
-            let pages_only = own.marks.iter().filter(|m| !x.marks.iter().any(|a| xfdf::is(a, &m.record))).count();
-            Ok(Brought { marks: x.marks, source: Source::Embedded, pages_only, skipped: x.skipped })
+        _ => Ok(Brought { marks: x.marks, source: Source::Embedded, pages_only: own.marks.len() - in_xfdf.len(), skipped: x.skipped }),
+    }
+}
+
+/// What the pages have, each with what `known`, the XFDF, has of it when it wasn't changed.
+fn pages(own: Own, known: &[Annotation]) -> Brought {
+    let index = index(&own.marks);
+    let mut marks: Vec<Annotation> = own.marks.into_iter().map(|m| m.record).collect();
+    let mut taken = HashSet::new();
+    for k in known {
+        for at in index.find(k) {
+            if let Some(m) = marks.get_mut(at).filter(|m| !taken.contains(&at) && looks_same(k, m)) {
+                *m = k.clone();
+                taken.insert(at);
+            }
         }
     }
+    Brought { marks, source: Source::Pages, pages_only: 0, skipped: own.skipped }
 }
 
 /// Whether a mark drawn from a record still is as the record has it: where it is, its colours and
@@ -396,14 +419,14 @@ pub struct DrawnOn {
 pub fn draw_on(doc: &mut EditDoc, annotations: &AnnotationFile, file: &str, embed: bool) -> reader_core::Result<DrawnOn> {
     let of_file: Vec<&Annotation> = annotations.annotations.iter().filter(|a| a.file() == Some(file)).collect();
     let mut out = DrawnOn { unlocated: of_file.iter().filter(|a| a.unlocated()).count(), ..DrawnOn::default() };
+    let mut marks = Vec::new();
     for (id, op) in markup::layer_ops(doc, &annotations.annotations, file, &annotations.hidden(file)) {
-        let done = doc.apply(op);
-        if id.is_empty() {
-            done?;
-        } else if done.is_ok() {
-            out.drawn += 1;
-        }
+        // The first, with no id, takes the page's own off.
+        if id.is_empty() { drop(doc.apply(op)?) } else { marks.push(op) }
     }
+    // Together: `apply` copies everything changed so far before each, 2.5 s for 2,000 marks. A
+    // batch is all or nothing, so with one that can't be drawn they go one by one, without it.
+    out.drawn = if doc.apply_batch(marks.clone()).is_ok() { marks.len() } else { marks.into_iter().filter_map(|op| doc.apply(op).ok()).count() };
     out.skipped = of_file.len() - out.unlocated - out.drawn;
     // One from whoever sent the attachment would say what its pages no longer show.
     remove_attachment(doc, EMBEDDED)?;
