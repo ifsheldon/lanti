@@ -9,7 +9,7 @@
 
 <p align="center"><a href="README.md">English</a> · 简体中文</p>
 
-兰亭帮你收集、阅读和引用论文。它是 macOS 和 Linux 上的文献管理和 PDF 阅读工具，又轻又快，也能和你在用的 agent 一起工作。
+兰亭帮你收集、阅读和引用论文。它是 macOS、Windows 和 Linux 上的文献管理和 PDF 阅读工具，又轻又快，也能和你在用的 agent 一起工作。
 
 你的论文真正归你。一个项目就是你自己的一个文件夹，里面每篇论文也是一个文件夹，放的都是普通文件：PDF、BibTeX、标签和标注。可以和代码一起放进 git，也可以用你喜欢的方式同步。
 
@@ -18,7 +18,7 @@
   <img alt="文献库：左边是集合和标签，中间是论文列表，右边是选中论文的详细信息" src="docs/images/library-zh-light.webp">
 </picture>
 
-> **现状：** 0.1.0-alpha.2，早期的试用版。还没有安装包，需要[自己编译](#编译)。macOS 和 Linux 上都在用，Windows 版还没有试过。
+> **现状：** 0.1.0-alpha.2，早期的试用版。发布的版本都在[发布页](https://github.com/ifsheldon/lanti/releases)，也可以[自己编译](#编译)。macOS 和 Linux 上都在用；Windows 版只在虚拟机里试过，也还没有签名。
 
 ## 能做什么
 
@@ -26,7 +26,7 @@
 
 - 把 PDF 拖进窗口，或者粘贴 DOI、arXiv 号、ISBN、网址，就能添加一篇论文。书目信息自动查好，arXiv 的论文连 PDF 一起下载。
 - 导入文献文件：BibTeX、RIS、EndNote、CSL JSON、MARC，以及 Zotero 能读的其他格式。
-- 在 Chrome 或 Firefox 里打开论文页面，点一下扩展，确认存到哪里，就能存进来。扩展还没有上架，用 [`extension/build.sh`](extension/build.sh) 自己构建。
+- 在 Safari、Chrome 或 Firefox 里打开论文页面，点一下扩展，确认存到哪里，就能存进来。Safari 的扩展随 macOS 应用安装；另外两个还没有上架，用 [`extension/build.sh`](extension/build.sh) 自己构建。
 - 用集合整理论文，集合就是普通的子文件夹；也可以加标签。同一篇论文可以放进几个集合，改一处，处处都变。可以按标题、作者、刊物、标签搜索，中文还能用拼音搜。
 - 拷贝一篇论文的引用键或 BibTeX，或者导出整个项目的 `.bib`。
 - 单独打开一个 `.bib` 或 RIS 文件，不必加进文献库：改条目和引用键，找重复的，或者在 BibTeX、RIS、CSL JSON、EndNote XML 之间转换。转换会丢什么，事先说明。

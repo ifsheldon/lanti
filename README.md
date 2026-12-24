@@ -9,7 +9,7 @@
 
 <p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
 
-Lanti collects, reads and cites your papers. It is a reference manager and PDF reader for macOS and Linux: light, fast, and made to be shared with the agents you already use.
+Lanti collects, reads and cites your papers. It is a reference manager and PDF reader for macOS, Windows and Linux: light, fast, and made to be shared with the agents you already use.
 
 Your papers stay yours. Each project is a folder of your own, and each paper in it is a folder of plain files: the PDF, its BibTeX, your tags and your annotations. Keep it in git beside your code, or sync it any way you like.
 
@@ -18,7 +18,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
   <img alt="The library: collections and tags on the left, the papers in a table, and the selected paper's details on the right" src="docs/images/library-light.webp">
 </picture>
 
-> **Status:** 0.1.0-alpha.2, an early version. There are no downloads yet; [build it from source](#build). It is used on macOS and Linux. The Windows build hasn't been tried.
+> **Status:** 0.1.0-alpha.2, an early version. Published versions are on the [releases page](https://github.com/ifsheldon/lanti/releases); you can also [build it from source](#build). It is used on macOS and Linux. The Windows build has only been tried in a virtual machine, and it isn't signed yet.
 
 ## What it does
 
@@ -26,7 +26,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 
 - Add a paper by dropping its PDF on the window, or by pasting a DOI, an arXiv id, an ISBN or a link. Its bibliographic data is looked up, and an arXiv paper's PDF is downloaded.
 - Import reference files: BibTeX, RIS, EndNote, CSL JSON, MARC and the other formats Zotero reads.
-- Save a paper from its page in Chrome or Firefox, after you confirm where it goes. The extension isn't in the browsers' stores yet; [`extension/build.sh`](extension/build.sh) builds it.
+- Save a paper from its page in Safari, Chrome or Firefox, after you confirm where it goes. Safari's extension comes with the macOS app. The other isn't in the browsers' stores yet; [`extension/build.sh`](extension/build.sh) builds it.
 - Sort papers into collections, which are ordinary subfolders, and tag them. A paper can be in several collections and is still one paper. Search by title, author, venue or tag; Chinese also matches by pinyin.
 - Copy a paper's citation key or BibTeX, or write the whole project's `.bib`.
 - Open a `.bib` or RIS file by itself, without adding it to the library: change entries and citation keys, find duplicates, or convert between BibTeX, RIS, CSL JSON and EndNote XML. It says what a conversion would lose.
