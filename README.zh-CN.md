@@ -18,7 +18,7 @@
   <img alt="文献库：左边是集合和标签，中间是论文列表，右边是选中论文的详细信息" src="docs/images/library-zh-light.webp">
 </picture>
 
-> **现状：** 0.1.0-alpha.2，早期的试用版。发布的版本都在[发布页](https://github.com/ifsheldon/lanti/releases)，也可以[自己编译](#编译)。Windows 版还没有签名，安装时系统会弹出警告。
+> **现状：** 0.1.0，早期版本。发布的版本都在[发布页](https://github.com/ifsheldon/lanti/releases)，也可以[自己编译](#编译)。Windows 版还没有签名，安装时系统会弹出警告。
 
 ## 能做什么
 

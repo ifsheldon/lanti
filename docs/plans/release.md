@@ -1,6 +1,6 @@
 # 第一版的发布
 
-目标：先在 GitHub Releases 上发布 0.1.0-alpha.2，把整个流程走通，再发布 0.1.0。之后的版本应用自己更新。规则在[规格](../specs.md)第 13.4 节。
+目标：在 GitHub Releases 上发布 0.1.0。alpha.1 和 alpha.2 只留过草稿，用来走通流程，不公开。之后的版本应用自己更新。规则在[规格](../specs.md)第 13.4 节。
 
 ## 1. 更新器改用 GitHub
 
@@ -36,7 +36,7 @@
 - [x] 下载镜像：约 70 GB，在磁盘上最多占 140 GB。命令由脚本给出。
 - [x] 在 GitHub 的 Actions 设置里，外部贡献者的 PR 全部要批准才跑（所有者 2026-12-23 改的）。
 - [x] 跑一次，构建和校验在虚拟机里通过。
-- [ ] 签名也在虚拟机里做，还没有实际跑过：发 alpha.2 时跑一遍。
+- [x] 签名也在虚拟机里做：2026-12-24 做 alpha.2 的草稿时跑通了，一共 33 分钟。
 - [ ] 镜像里是 Xcode 26.5，GitHub 上是 26.6：对比两边构建的应用，窗口和图标看起来一样。
 
 在本机试过的：macOS 的构建和校验；用占位文件、临时密钥和假的 `gh` 走一遍签名、清单和草稿；安装脚本的检查。
@@ -72,13 +72,13 @@
 
 ## 4. 发布之前
 
-- [ ] 用 0.1.0-alpha.2 重新跑一遍发布流程。2026-12-23 的 alpha.1 草稿不公开：它的 `install.sh` 以 root 运行时，装上的程序归编号 1001 的用户，他能改 root 运行的程序；Windows 上应用开着时卸不掉。
-- [x] 给 `.rpm` 签名：密钥是所有者 2026-12-24 建的，公钥在 `.github/release/rpm-signing.asc`，私钥在 `release` 环境的 `RPM_SIGNING_KEY` 里。脚本用临时密钥在 Ubuntu 24.04 上签、在 Fedora 45 上装过。真的密钥等下一次跑发布流程时用上；私钥要另外备份一份，换一把的话，导入过旧公钥的人都要重新导入。
+- [ ] 用 0.1.0 重新跑一遍发布流程，做出要公开的草稿。2026-12-24 的 alpha.2 草稿不公开：它的 `install.sh` 装上的应用，在没有完整桌面环境的 Linux 上，`xdg-open` 打不开文件和链接。alpha.1 的草稿已经删了：它的 `install.sh` 以 root 运行时，装上的程序归编号 1001 的用户，他能改 root 运行的程序；Windows 上应用开着时卸不掉。
+- [x] 给 `.rpm` 签名：密钥是所有者 2026-12-24 建的，公钥在 `.github/release/rpm-signing.asc`，私钥在 `release` 环境的 `RPM_SIGNING_KEY` 里。脚本用临时密钥在 Ubuntu 24.04 上签、在 Fedora 45 上装过。真的密钥在 alpha.2 的草稿里用上了，导入公钥后 Fedora 45 验证通过；私钥要另外备份一份，换一把的话，导入过旧公钥的人都要重新导入。
 - [ ] 公开以后改这几处，中英文都改，官网的改完运行 `scripts/site-docs.py`：
   - 还写着“正在准备”或没有安装包的：README 的现状、官网的下载页、开始使用、常见问题。下载页写上 Fedora 用 `sudo dnf install ./<文件>.rpm`，用 `rpm -i` 的人先要导入公钥（说法照 `.github/release/notes.md`）。
   - 还没提到 Safari 的：README、官网的从浏览器保存、`llms.txt` 里它的那一句。macOS 应用带着 Safari 的扩展。
   - 扩展在 Chrome 和 Firefox 上架后，再改从浏览器保存。
-- [ ] 用真正的发布演练更新：发布 alpha.2，再发布 alpha.3，macOS 和 Linux 的应用、单独装的命令行各更新一遍。Windows 只能确认构建通过。
+- [ ] 用真正的发布演练更新：发布 0.1.0，再发布下一个版本，macOS 和 Linux 的应用、单独装的命令行各更新一遍。Windows 只能确认构建通过。
 - [ ] 下载页换成核对过的链接后，手动发布官网。
 - [ ] 所有者把 `site/pics/share-en.png` 传到 GitHub 仓库设置的 Social preview。
 - [x] 所有者在 GitHub 的仓库设置里打开“Private vulnerability reporting”，`SECURITY.md` 让人从那里报安全问题（2026-12-23）。
