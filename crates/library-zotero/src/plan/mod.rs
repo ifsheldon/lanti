@@ -323,6 +323,9 @@ struct Planner<'a> {
     folders: Folders,
     /// Keys given out, without case.
     keys: HashSet<String>,
+    /// How many suffixes each base has had tried (`key::with_suffix_from`): 12,000 items of one
+    /// author and year would each try all those before.
+    tried: HashMap<String, usize>,
 }
 
 impl Planner<'_> {
@@ -344,7 +347,13 @@ impl Planner<'_> {
         let taken = |k: &str| self.is_taken(k) || parents.iter().any(|p| self.folders.has(p, k) || p.join(k).exists());
         let k = match &old {
             Some(k) if key::is_valid(k) && !key::is_reserved(k) && !taken(k) => k.clone(),
-            _ => key::generate(Some(&entry::for_key(entry, item)), file_name, taken),
+            _ => {
+                let base = key::base(Some(&entry::for_key(entry, item)), file_name);
+                let mut n = self.tried.get(&base).copied().unwrap_or_default();
+                let k = key::with_suffix_from(&base, &mut n, taken);
+                self.tried.insert(base, n);
+                k
+            }
         };
         self.keys.insert(k.to_ascii_lowercase());
         let changed = old.filter(|o| *o != k);
@@ -566,7 +575,7 @@ pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::
     all.sort_by(|(a, _), (b, _)| (&a.object.added, a.object.id).cmp(&(&b.object.added, b.object.id)));
 
     let folders = Folders::of(data, &libraries, refs, &base);
-    let mut p = Planner { data, at, index: &index, pictures, marks: marks_of(data), folders, keys: HashSet::new() };
+    let mut p = Planner { data, at, index: &index, pictures, marks: marks_of(data), folders, keys: HashSet::new(), tried: HashMap::new() };
     let mut out = Plan { folders: Vec::new(), items: Vec::new(), more: Vec::new(), notes: Vec::new(), pictures: Vec::new(), left: Vec::new(), marks: HashMap::new(), keys: HashMap::new(), libraries: libraries.clone() };
     let mut again: HashSet<i64> = HashSet::new();
     for (item, file) in all {

@@ -343,7 +343,7 @@ pub fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
 
 /// The same for many keys of one base: `n` says how many suffixes were tried for those before,
 /// which are all taken.
-pub(crate) fn with_suffix_from(base: &str, n: &mut usize, taken: impl Fn(&str) -> bool) -> String {
+pub fn with_suffix_from(base: &str, n: &mut usize, taken: impl Fn(&str) -> bool) -> String {
     let taken = |k: &str| is_reserved(k) || taken(k);
     let base = cut(base, MAX_LEN);
     if !taken(base) {
