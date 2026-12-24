@@ -296,7 +296,8 @@ lints() { # <file>: the clippy lints it turns on
 }
 uneven=$(for f in crates/{library-pdf,library-zotero,ref-formats,state,connector,default-app,trash}/Cargo.toml apps/{cli/src/cmd,desktop/src}/library/mod.rs; do
   # What may differ: the CLI prints, and the app's module also keeps stderr quiet.
-  case "$f" in apps/cli/*) but='^. *print_stdout$' ;; apps/desktop/*) but='^. *print_stderr$' ;; *) but='^$' ;; esac
+  # The patterns' opening brackets: macOS's bash 3.2 takes a `)` alone here for the end of `$(`.
+  case "$f" in (apps/cli/*) but='^. *print_stdout$' ;; (apps/desktop/*) but='^. *print_stderr$' ;; (*) but='^$' ;; esac
   diff <(lints crates/library/Cargo.toml) <(lints "$f") | grep '^[<>]' | grep -v "$but" | sed "s|^<|$f lacks|; s|^>|$f alone has|"
 done)
 [ -z "$uneven" ] || fail "the library's lints differ (docs/dev/rust.md: change all ten)" "$uneven"
