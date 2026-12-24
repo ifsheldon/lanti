@@ -48,6 +48,11 @@ fn of_error(e: &Error) -> Reply {
     Reply::error(status, e.code, &e.message)
 }
 
+/// The item of the save `s` that the extension names `id`.
+fn item_of<'a>(s: &'a mut Session, id: &str) -> Result<&'a mut Saved, Reply> {
+    s.items.iter_mut().find(|i| i.id == id).ok_or_else(|| bad("no item of this save has that id"))
+}
+
 fn text<'a>(v: &'a Value, k: &str) -> Result<&'a str, Reply> {
     v.get(k).and_then(Value::as_str).ok_or_else(|| bad(&format!("{k} is missing")))
 }
@@ -258,6 +263,11 @@ impl Service {
         self.sessions.get(id).ok_or_else(|| Reply::error(400, "SESSION_NOT_FOUND", "this save isn't known any more: save the page again"))
     }
 
+    /// The session a request's body names.
+    fn session_of(&self, v: &Value) -> Result<Arc<Mutex<Session>>, Reply> {
+        self.session(v.get("sessionID").and_then(Value::as_str))
+    }
+
     fn save_attachment(&self, h: &Head, body: &mut Body) -> Answered {
         let m = received::meta(h)?;
         let session = self.session(h.query("sessionID"))?;
@@ -270,19 +280,16 @@ impl Service {
             Takes::Nothing => Some(Reply::error(409, "one_pdf", "the item takes no other PDF")),
             _ => None,
         };
-        let find = |s: &Session| s.items.iter().position(|i| i.id == m.parent).ok_or_else(|| bad("no item of this save has that id"));
-        let early = {
-            let s = lock(&session);
-            let at = find(&s)?;
-            s.items.get(at).filter(|i| i.sent.is_empty()).and_then(refused)
-        };
+        let mut s = lock(&session);
+        let i = item_of(&mut s, &m.parent)?;
+        let early = if i.sent.is_empty() { refused(i) } else { None };
+        drop(s);
         if let Some(r) = early {
             return Err(r);
         }
         let (file, hash) = received::receive(&self.inbox, h, body)?;
         let mut s = lock(&session);
-        let at = find(&s)?;
-        let i = &mut s.items[at];
+        let i = item_of(&mut s, &m.parent)?;
         match i.sent.get(&m.id) {
             Some((sent, v)) if *sent == hash => return Ok(Reply::json(201, v)),
             Some(_) => return Err(Reply::error(409, "conflict", "another file was sent under this id")),
@@ -372,7 +379,7 @@ impl Service {
 
     /// What a PDF on its own turned out to be: known since it was saved.
     fn recognized(&self, v: &Value) -> Answered {
-        let session = self.session(v.get("sessionID").and_then(Value::as_str))?;
+        let session = self.session_of(v)?;
         let s = lock(&session);
         let Some(i) = s.items.first() else { return Ok(Reply::empty(204)) };
         let mut r = i.to_json();
@@ -386,10 +393,10 @@ impl Service {
 
     /// What the person says to do about a paper that is there already.
     fn choose(&self, v: &Value) -> Answered {
-        let session = self.session(v.get("sessionID").and_then(Value::as_str))?;
+        let session = self.session_of(v)?;
         let (item, choice) = (text(v, "itemID")?, text(v, "choice")?);
         let mut s = lock(&session);
-        let i = s.items.iter_mut().find(|i| i.id == item).ok_or_else(|| bad("no item of this save has that id"))?;
+        let i = item_of(&mut s, item)?;
         if i.takes != Takes::Undecided {
             return Err(Reply::error(409, "conflict", "that is decided already"));
         }
@@ -402,7 +409,7 @@ impl Service {
             ("version", Some((_, new))) => self.decided(i, Takes::Version(new))?,
             ("new", _) => {
                 let place = s.place.clone().ok_or_else(|| bad("this save has no place"))?;
-                let i = s.items.iter_mut().find(|i| i.id == item).ok_or_else(|| bad("no item of this save has that id"))?;
+                let i = item_of(&mut s, item)?;
                 self.another(i, &place)?;
             }
             _ => return Err(bad("choice is replace, version, new or cancel")),
@@ -414,10 +421,10 @@ impl Service {
 
     /// One that failed, once more; the rest of its save stays as it is.
     fn retry(&self, v: &Value) -> Answered {
-        let session = self.session(v.get("sessionID").and_then(Value::as_str))?;
+        let session = self.session_of(v)?;
         let item = text(v, "itemID")?;
         let mut s = lock(&session);
-        let i = s.items.iter_mut().find(|i| i.id == item).ok_or_else(|| bad("no item of this save has that id"))?;
+        let i = item_of(&mut s, item)?;
         let Some(record) = i.record.clone().filter(|_| i.status == "failed") else {
             return Err(Reply::error(409, "conflict", "there is nothing to try again"));
         };
@@ -451,10 +458,10 @@ impl Service {
     }
 
     fn show(&self, v: &Value) -> Answered {
-        let session = self.session(v.get("sessionID").and_then(Value::as_str))?;
+        let session = self.session_of(v)?;
         let item = text(v, "itemID")?;
-        let s = lock(&session);
-        let i = s.items.iter().find(|i| i.id == item).ok_or_else(|| bad("no item of this save has that id"))?;
+        let mut s = lock(&session);
+        let i = item_of(&mut s, item)?;
         let lib = scan::scan(&self.open(&i.root)?);
         let dir = meant(&lib, i).map_err(|e| of_error(&e))?.dir.clone();
         let shown = self.host.show(&i.root, &dir);
@@ -504,7 +511,7 @@ impl Service {
     /// Another collection or project, and tags, for what this session made. What was there
     /// before it stays where it is, tagged as it was.
     fn update(&self, v: &Value) -> Answered {
-        let session = self.session(v.get("sessionID").and_then(Value::as_str))?;
+        let session = self.session_of(v)?;
         let to = self.place(text(v, "target")?)?;
         let tags = received::tags(v);
         let mut s = lock(&session);
