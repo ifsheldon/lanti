@@ -6,6 +6,7 @@ use crate::out::{Fail, emit, note, print_json};
 use crate::{Global, brand};
 use clap::Args;
 use lanti_library::columns::{Column, DateRange};
+use lanti_library::registry::KnownProject;
 use lanti_library::search::Filter;
 use lanti_library::{Item, Library, Project, search, transfer};
 use schemars::JsonSchema;
@@ -144,13 +145,18 @@ pub struct ShelfItem {
     page: Option<u32>,
 }
 
+/// A registered project; one that can't be read is said, and the others go on.
+fn open_known(kp: &KnownProject) -> lanti_library::Result<Project> {
+    Project::open(&kp.path, brand::PROJECT_FILE).inspect_err(|e| note(format!("{}: {e}", kp.path.display())))
+}
+
 /// The app's reading shelf, by the library's own rule (`lanti_library::shelf`).
 pub(super) fn shelf(a: &ShelfArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     use lanti_library::shelf::{Paper, Stage};
     use lanti_state::ReadingStatus;
     let projects = if a.all_projects {
         // One that can't be read has no row, as in the app.
-        registry()?.projects().iter().filter_map(|kp| Project::open(&kp.path, brand::PROJECT_FILE).inspect_err(|e| note(format!("{}: {e}", kp.path.display()))).ok()).collect()
+        registry()?.projects().iter().filter_map(|kp| open_known(kp).ok()).collect()
     } else {
         vec![project(at)?]
     };
@@ -244,13 +250,12 @@ pub(super) fn search_cmd(a: &SearchArgs, at: &ProjectArgs, g: &Global) -> Result
     let mut libs: Vec<Library> = Vec::new();
     if a.all_projects {
         for kp in registry()?.projects() {
-            match Project::open(&kp.path, brand::PROJECT_FILE) {
+            match open_known(&kp) {
                 Ok(p) => {
                     projects.push(SearchProject { root: path_str(&p.root), name: Some(p.display_name()), error: None });
                     libs.push(read_all(&p));
                 }
                 Err(e) => {
-                    note(format!("{}: {e}", kp.path.display()));
                     projects.push(SearchProject { root: path_str(&kp.path), name: kp.name.clone(), error: Some(e.message) });
                 }
             }

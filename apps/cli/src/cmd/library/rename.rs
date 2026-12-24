@@ -1,9 +1,9 @@
 //! `lib rename`: an item's citation key.
 
-use super::common::{fail, path_str, project, read_all};
+use super::common::{bad_links, fail, note_bad_links, path_str, project, read_all};
 use super::{ProjectArgs, schema};
 use crate::Global;
-use crate::out::{Fail, line, note, print_json};
+use crate::out::{Fail, line, print_json};
 use clap::Args;
 use lanti_library::rename;
 use schemars::JsonSchema;
@@ -49,9 +49,7 @@ pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result
     let lib = read_all(&p);
     let plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
     if !a.dry_run {
-        for (dir, e) in plan.apply().map_err(fail)? {
-            note(format!("warning: the link {} isn't right: {}", dir.display(), e.message));
-        }
+        note_bad_links(&bad_links(&p.root, &plan.apply().map_err(fail)?));
         // What the app's state store keeps of the item follows its key (spec 8).
         crate::library_state::Remember::default().renamed(&p.root, &plan.old, &plan.new);
     }

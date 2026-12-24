@@ -6,12 +6,13 @@
 use crate::Global;
 use crate::brand;
 use crate::cmd::library::ProjectArgs;
+use super::common::path_str;
 use super::schema;
 use crate::out::{Fail, line, print_json};
 use clap::{Args, Subcommand};
 use lanti_state::{AttachmentState, Fit, ItemState, Position, ReadingStatus, Store, Task, Zoom};
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Args, Debug)]
 pub struct StateArgs {
@@ -246,8 +247,4 @@ pub fn run(a: &StateArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         StateCommand::Searches => out(g, "searches", json!({"searches": s.recent_searches(&project(at)?).map_err(fail)?})),
         StateCommand::Seen => out(g, "seen", json!({"first_seen": s.first_seen(&project(at)?, 0).map_err(fail)?})),
     }
-}
-
-fn path_str(p: &Path) -> String {
-    p.to_string_lossy().into_owned()
 }

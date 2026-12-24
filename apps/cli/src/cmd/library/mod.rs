@@ -88,7 +88,7 @@ use crate::Global;
 use crate::out::Fail;
 use clap::{Args, Subcommand};
 pub(crate) use common::{ProjectDoc, exit_for, fail, project, project_doc};
-use common::{read_all, read_to_add, registry};
+use common::{read_all, read_to_add};
 use std::path::PathBuf;
 
 /// What the library's own documents' schema names start with: `lanti.<name>/<n>`. Upstream's

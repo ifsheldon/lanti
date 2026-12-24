@@ -5,6 +5,7 @@ use super::ProjectArgs;
 use crate::brand;
 use crate::out::{BIN, Fail, note};
 use lanti_library::columns::{Column, Date};
+use lanti_library::link::Unlinked;
 use lanti_library::{Entry, Item, Library, Person, Project, Registry, dirs, scan};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -59,11 +60,20 @@ pub(crate) fn project(at: &ProjectArgs) -> Result<Project, Fail> {
         return Project::open(p, brand::PROJECT_FILE).map_err(fail);
     }
     if at.global_project {
-        let g = registry()?.global().ok_or_else(|| Fail::new("no_global_project", 2, "no global project is set").hint(format!("`{BIN} lib init DIR --set-global` makes one")))?;
-        return Project::open(&g, brand::PROJECT_FILE).map_err(fail);
+        return global_project();
     }
     let cwd = std::env::current_dir().map_err(|e| Fail::io(e.to_string()))?;
     Project::find(&cwd, brand::PROJECT_FILE).map_err(fail)
+}
+
+pub(super) fn global_project() -> Result<Project, Fail> {
+    let g = registry()?.global().ok_or_else(|| Fail::new("no_global_project", 2, "no global project is set").hint(format!("`{BIN} lib init DIR --set-global` makes one")))?;
+    Project::open(&g, brand::PROJECT_FILE).map_err(fail)
+}
+
+/// `p` relative to the project's root, `/`-separated on every system.
+pub(super) fn rel(root: &Path, p: &Path) -> String {
+    p.trim_prefix(root).to_string_lossy().replace('\\', "/")
 }
 
 pub(super) fn path_str(p: &Path) -> String {
@@ -180,6 +190,23 @@ pub(super) fn summary(i: &Item) -> ItemSummary {
         attachments: i.attachments().iter().filter(|a| a.on_disk).count(),
         annotations: i.annotation_count,
         unreadable: i.errors.iter().map(|e| e.file.clone()).collect(),
+    }
+}
+
+/// A link that couldn't be copied, moved or made right.
+#[derive(Serialize, JsonSchema)]
+pub struct BadLinkDoc {
+    path: String,
+    message: String,
+}
+
+pub(super) fn bad_links(root: &Path, bad: &[Unlinked]) -> Vec<BadLinkDoc> {
+    bad.iter().map(|(dir, e)| BadLinkDoc { path: rel(root, dir), message: e.message.clone() }).collect()
+}
+
+pub(super) fn note_bad_links(bad: &[BadLinkDoc]) {
+    for b in bad {
+        note(format!("warning: the link {} isn't right: {}", b.path, b.message));
     }
 }
 
