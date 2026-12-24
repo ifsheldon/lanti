@@ -20,6 +20,9 @@
 //! An item that is only a link where it is deleted keeps its folder: the link goes, at once, its
 //! Undo in the notice (`moves::TakeOut`). One that does go to the trash takes its links with it.
 //!
+//! What a Delete takes and how it is done is `lanti_library::delete`'s: a plan is made at the
+//! press, and carried out when the time is up. Here are the time, what is out of view, the words.
+//!
 //! What waits is the back end's ([`Pending`], in `back::Back`), so an item deleted in one window
 //! is out of view in every one; the pill and its Undo are the window's that deleted it.
 
@@ -30,9 +33,8 @@ use super::{Failed, notice, remember};
 use crate::app::App;
 use crate::windows::Id;
 use crate::chrome::Countdown;
-use lanti_library::link::{self, Unlinked};
-use lanti_library::scan::{self, Library};
-use lanti_library::{Error, Item, Project, listing};
+use lanti_library::delete::{self, Deleted, Plan};
+use lanti_library::{Error, Item, listing};
 use reader_i18n::t;
 use rune::Tx;
 use std::collections::{HashMap, HashSet};
@@ -41,49 +43,28 @@ use std::sync::{Mutex, PoisonError};
 use rune::time::Instant;
 use std::time::Duration;
 
-/// A folder handed to the trash, its key, and how it went.
-type Trashed = (PathBuf, String, Result<(), String>);
-
 /// One Delete still within its Undo time.
 struct Batch {
     /// The window it was deleted in: its Undo is there.
     window: Id,
     /// The project its items are in.
     root: PathBuf,
-    /// The folders out of view and their keys.
-    items: Vec<(PathBuf, String)>,
-    /// Other projects' items, in the collection by links: out of view with it, their folders
-    /// left alone.
-    outside: Vec<PathBuf>,
+    /// The collection deleted; none: items.
+    collection: Option<String>,
+    /// What goes: its items, and the other projects' that leave with a collection, are out of
+    /// view until then.
+    plan: Plan,
     words: String,
     countdown: Countdown,
-    /// A collection's Delete: its path and its folders, which go to the trash in place of the
-    /// item folders (those go with them).
-    collection: Option<(String, Vec<PathBuf>)>,
-}
-
-/// A collection's folders handed to the trash, and how each went.
-type Folders = Vec<(PathBuf, Result<(), String>)>;
-
-/// How a batch went.
-#[derive(Default)]
-struct Went {
-    items: Vec<Trashed>,
-    folders: Folders,
-    /// Items moved out of a collection's folders before they went (from, to).
-    rescued: Vec<(PathBuf, PathBuf)>,
-    /// Links left leading nowhere: to an item that went or moved.
-    unlinked: Vec<Unlinked>,
 }
 
 /// One batch handed to the trash on a thread, until it says how it went.
 struct Going {
     window: Id,
     root: PathBuf,
-    items: Vec<(PathBuf, String)>,
-    outside: Vec<PathBuf>,
-    collection: Option<(String, Vec<PathBuf>)>,
-    job: Job<Went>,
+    collection: Option<String>,
+    plan: Plan,
+    job: Job<Result<Deleted, Error>>,
 }
 
 #[derive(Default)]
@@ -207,8 +188,8 @@ impl Pending {
 
     /// Out of view from here on, until Undo or the trash's answer.
     fn hide(&mut self, b: Batch) {
-        self.hidden.extend(b.items.iter().map(|(d, _)| d.clone()).chain(b.outside.iter().cloned()));
-        if let Some((path, _)) = &b.collection {
+        self.hidden.extend(out_of_view(&b.plan).cloned());
+        if let Some(path) = &b.collection {
             self.hidden_collections.insert((b.root.clone(), path.clone()));
         }
         self.changed();
@@ -217,10 +198,10 @@ impl Pending {
 
     /// `b`, taken back, in view again.
     fn show(&mut self, b: &Batch) {
-        for dir in b.items.iter().map(|(dir, _)| dir).chain(&b.outside) {
+        for dir in out_of_view(&b.plan) {
             self.hidden.remove(dir);
         }
-        if let Some((path, _)) = &b.collection {
+        if let Some(path) = &b.collection {
             self.hidden_collections.remove(&(b.root.clone(), path.clone()));
         }
         self.changed();
@@ -228,11 +209,15 @@ impl Pending {
 
     /// Hand `b` to the trash, on a thread.
     fn send(&mut self, b: Batch) {
-        let folders = b.collection.as_ref().map_or_default(|(_, f)| f.clone());
-        let (root, items) = (b.root.clone(), b.items.clone());
-        let job = Job::spawn("library-trash", move || trash(&read(&root), items, folders));
-        self.going.push(Going { window: b.window, root: b.root, items: b.items, outside: b.outside, collection: b.collection, job });
+        let plan = b.plan.clone();
+        let job = Job::spawn("library-trash", move || plan.apply(&super::platform::Trash));
+        self.going.push(Going { window: b.window, root: b.root, collection: b.collection, plan: b.plan, job });
     }
+}
+
+/// The folders of the items out of view while `plan` waits.
+fn out_of_view(plan: &Plan) -> impl Iterator<Item = &PathBuf> {
+    plan.items.iter().map(|(dir, _)| dir).chain(&plan.outside)
 }
 
 /// What `d`'s counts leave out, if the items (`data_rev`) or what's out of view changed since
@@ -308,15 +293,19 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
     others.sort_unstable();
     others.dedup();
     let others: Vec<String> = others.into_iter().map(super::links::shown).collect();
-    let items: Vec<(PathBuf, String)> = items.into_iter().map(|i| (i.dir.clone(), i.key.clone())).collect();
-    let mut words = moved_words(&items);
+    let first = items.first().map_or_default(|i| i.key.clone());
+    let going: Vec<PathBuf> = items.into_iter().map(|i| i.dir.clone()).collect();
+    let plan = match (!going.is_empty()).then(|| delete::items(&d.lib, &going)).transpose() {
+        Ok(plan) => plan,
+        Err(e) => return refuse(s, t::library_couldnt_trash(first), &e),
+    };
+    let mut words = plan.as_ref().map_or_default(|p| moved_words(&p.items));
     if !others.is_empty() {
         words = format!("{words} {}", t::library_also_out_of(notice::some_of(&others)));
     }
     step_past(&mut s.library, &dirs);
-    if !items.is_empty() {
-        s.library.put_out(root.clone(), Out { items, ..Out::default() }, words, tx);
-        tx.wake_after(notice::SHOWN);
+    if let Some(plan) = plan {
+        s.library.put_out(root.clone(), None, plan, words, tx);
     }
     if !links.is_empty() {
         let place = s.library.back.place(&root, &picked);
@@ -346,47 +335,46 @@ pub(super) fn step_past(st: &mut super::State, going: &HashSet<PathBuf>) {
 pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
     let Some(d) = s.library.data.as_ref().filter(|_| !s.library.stale()) else { return };
     let root = d.lib.project.root.clone();
-    let folders: Vec<PathBuf> = d.lib.project.refs_dirs().into_iter().map(|(_, r)| r.join(path)).filter(|f| f.is_dir()).collect();
-    if folders.is_empty() {
-        return;
-    }
-    let parts: Vec<String> = path.split('/').map(str::to_string).collect();
-    let (going, staying): (Vec<&Item>, Vec<&Item>) = super::collections::items_under(s, path).into_iter().partition(|i| i.collections().all(|c| c.starts_with(&parts)));
-    let staying = staying.len() as u64;
-    let (outside, items): (Vec<&Item>, Vec<&Item>) = going.into_iter().partition(|i| i.outside);
-    let outside: Vec<PathBuf> = outside.into_iter().map(|i| i.dir.clone()).collect();
-    let items: Vec<(PathBuf, String)> = items.into_iter().map(|i| (i.dir.clone(), i.key.clone())).collect();
     let name = path.rsplit('/').next().unwrap_or(path);
-    // An empty one is said as an item is: by its name alone.
-    let mut words = if items.is_empty() { t::library_moved_to_trash(name) } else { t::library_moved_collection_to_trash(items.len() as u64, name) };
-    if staying > 0 {
-        words = format!("{words} {}", t::library_stay_elsewhere(staying));
+    let mut plan = match delete::collection(&d.lib, &super::collections::parts(path)) {
+        Ok(plan) => plan,
+        // Gone from the disk already.
+        Err(e) if e.code == "no_such_collection" => return,
+        Err(e) => return refuse(s, t::library_couldnt_trash(name), &e),
+    };
+    // Those deleted by themselves a moment ago have an Undo of their own.
+    {
+        let p = s.library.back.trash.borrow();
+        plan.items.retain(|(dir, _)| !p.hides(dir));
+        plan.staying.retain(|(dir, _)| !p.hides(dir));
+        plan.outside.retain(|dir| !p.hides(dir));
     }
-    s.library.put_out(root, Out { items, outside, collection: Some((path.to_string(), folders)) }, words, tx);
-    tx.wake_after(notice::SHOWN);
+    // An empty one is said as an item is: by its name alone.
+    let mut words = if plan.items.is_empty() { t::library_moved_to_trash(name) } else { t::library_moved_collection_to_trash(plan.items.len() as u64, name) };
+    if !plan.staying.is_empty() {
+        words = format!("{words} {}", t::library_stay_elsewhere(plan.staying.len() as u64));
+    }
+    s.library.put_out(root, Some(path.to_string()), plan, words, tx);
 }
 
-/// What a Delete takes out of view (`Batch`'s own).
-#[derive(Default)]
-struct Out {
-    items: Vec<(PathBuf, String)>,
-    outside: Vec<PathBuf>,
-    collection: Option<(String, Vec<PathBuf>)>,
+fn refuse(s: &mut App, title: String, e: &Error) {
+    s.library.failed = Some(Failed { title, details: Some(super::why::why(e)), shown: false });
 }
 
 impl super::State {
     /// A Delete of this window's: out of view in every window, its pill here.
-    fn put_out(&mut self, root: PathBuf, out: Out, words: String, tx: &mut Tx) {
+    fn put_out(&mut self, root: PathBuf, collection: Option<String>, plan: Plan, words: String, tx: &mut Tx) {
         {
             let mut p = self.back.trash.borrow_mut();
             // The pill moves to this batch: one the pointer was holding runs on.
             if let Some(b) = p.latest_mut(self.me) {
                 b.countdown.hover(false, tx);
             }
-            p.hide(Batch { window: self.me, root, items: out.items, outside: out.outside, words, countdown: Countdown::new(notice::SHOWN, Instant::now()), collection: out.collection });
+            p.hide(Batch { window: self.me, root, collection, plan, words, countdown: Countdown::new(notice::SHOWN, Instant::now()) });
         }
         self.back.redraw();
         self.hidden_changed();
+        tx.wake_after(notice::SHOWN);
     }
 
     /// What is out of view changed, here or in another window: the rows and the counts again.
@@ -445,7 +433,7 @@ pub fn undo(s: &mut App, tx: &mut Tx) {
         return;
     }
     st.table.reset_selection();
-    let back: HashSet<&Path> = b.items.iter().map(|(d, _)| d.as_path()).collect();
+    let back: HashSet<&Path> = b.plan.items.iter().map(|(d, _)| d.as_path()).collect();
     for (i, it) in d.lib.items.iter().enumerate() {
         if back.contains(it.dir.as_path()) {
             st.table.select(d.ids[i].clone());
@@ -471,11 +459,11 @@ pub(super) fn take_back(s: &mut App, dir: &Path) -> Was {
         if !p.hides(dir) {
             return Was::Here;
         }
-        let Some(at) = p.batches.iter().position(|b| b.items.iter().any(|(d, _)| d == dir) || b.outside.iter().any(|d| d == dir)) else { return Was::Going };
+        let Some(at) = p.batches.iter().position(|b| out_of_view(&b.plan).any(|d| d == dir)) else { return Was::Going };
         let b = &mut p.batches[at];
-        if b.collection.is_none() && b.items.len() > 1 {
-            b.items.retain(|(d, _)| d != dir);
-            b.words = moved_words(&b.items);
+        if b.collection.is_none() && b.plan.items.len() > 1 {
+            b.plan.items.retain(|(d, _)| d != dir);
+            b.words = moved_words(&b.plan.items);
             p.hidden.remove(dir);
             p.changed();
         } else {
@@ -501,49 +489,9 @@ pub fn can_undo(s: &App) -> bool {
     super::shown(s) && s.library.back.trash.borrow().latest(s.library.me).is_some()
 }
 
-/// None of it went, for `why`.
-fn refused(items: Vec<(PathBuf, String)>, folders: Vec<PathBuf>, why: &str) -> Went {
-    Went { items: items.into_iter().map(|(dir, key)| (dir, key, Err(why.to_string()))).collect(), folders: folders.into_iter().map(|f| (f, Err(why.to_string()))).collect(), ..Went::default() }
-}
-
-/// The project at `root`, for its links as they are now.
-fn read(root: &Path) -> Result<Library, Error> {
-    Project::open(root, crate::brand::PROJECT_FILE).map(|p| scan::scan(&p))
-}
-
-/// Item folders to the trash, each one's links removed once it's there; or a collection's
-/// folders, each item then as its folder went. `lib` is the project just read: before a
-/// collection goes, the papers in it that are in another one too are moved there, and when one
-/// can't be, the collection stays.
-fn trash(lib: &Result<Library, Error>, items: Vec<(PathBuf, String)>, folders: Vec<PathBuf>) -> Went {
-    let mut w = Went::default();
-    if folders.is_empty() {
-        for (dir, key) in items {
-            let r = super::platform::to_trash(&dir);
-            if let (Ok(()), Ok(lib)) = (&r, lib) {
-                let links = lib.items.iter().find(|i| i.dir == dir).into_iter().flat_map(|i| lib.links_to(i));
-                w.unlinked.extend(links.filter_map(|l| link::remove(&l.dir).err().map(|e| (l.dir.clone(), e))));
-            }
-            w.items.push((dir, key, r));
-        }
-        return w;
-    }
-    let lib = match lib {
-        Ok(lib) => lib,
-        Err(e) => return refused(items, folders, &super::why::why(e)),
-    };
-    let r = link::rescue(lib, &folders);
-    if let Some(e) = &r.stopped {
-        w = refused(items, folders, &super::why::why(e));
-    } else {
-        w.folders = folders.into_iter().map(|f| (f.clone(), super::platform::to_trash(&f))).collect();
-        let went = |dir: &Path| w.folders.iter().find(|(f, _)| dir.starts_with(f)).map_or(Ok(()), |(_, r)| r.clone());
-        w.items = items.into_iter().map(|(dir, key)| (dir.clone(), key, went(&dir))).collect();
-    }
-    // One linked elsewhere since it was deleted moved there with the rest: it hasn't gone.
-    w.items.retain(|(dir, _, _)| !r.moved.iter().any(|(from, _)| from == dir));
-    (w.rescued, w.unlinked) = (r.moved, r.unlinked);
-    w
+/// None of `plan` went, for `e`.
+fn refused(plan: &Plan, e: &Error) -> Deleted {
+    Deleted { items: plan.items.iter().map(|(dir, key)| (dir.clone(), key.clone(), Err(e.clone()))).collect(), folders: plan.folders.iter().map(|f| (f.clone(), Err(e.clone()))).collect(), ..Deleted::default() }
 }
 
 /// Every Delete of this window's still waiting goes to the trash now (it goes to another project):
@@ -566,16 +514,8 @@ pub(super) fn on_quit(back: &Back) {
         (std::mem::take(&mut p.batches), std::mem::take(&mut p.going))
     };
     let mut gone: Vec<(PathBuf, String)> = Vec::new();
-    // Each project is read once, not once per Delete; again after a collection's, which moves
-    // the papers that are in another one too.
-    let mut lib: Option<(PathBuf, Result<Library, Error>)> = None;
     for b in batches {
-        let folders = b.collection.map(|(_, f)| f).unwrap_or_default();
-        let whole = !folders.is_empty();
-        lib.take_if(|(root, _)| *root != b.root);
-        let (_, project) = lib.get_or_insert_with(|| (b.root.clone(), read(&b.root)));
-        let went = trash(project, b.items, folders);
-        lib.take_if(|_| whole);
+        let went = b.plan.apply(&super::platform::Trash).unwrap_or_else(|e| refused(&b.plan, &e));
         for (dir, key, r) in went.items {
             match r {
                 Ok(()) => gone.push((b.root.clone(), key)),
@@ -593,7 +533,7 @@ pub(super) fn on_quit(back: &Back) {
     }
     let until = Instant::now() + Duration::from_secs(2);
     for g in going {
-        if let Some(Ok(Went { items: done, .. })) = g.job.wait(until.saturating_duration_since(Instant::now())) {
+        if let Some(Ok(Ok(Deleted { items: done, .. }))) = g.job.wait(until.saturating_duration_since(Instant::now())) {
             gone.extend(done.into_iter().filter(|(_, _, r)| r.is_ok()).map(|(_, key, _)| (g.root.clone(), key)));
         }
     }
@@ -613,12 +553,12 @@ impl Back {
             let due: Vec<Batch> = p.batches.extract_if(.., |b| b.countdown.until.is_some_and(|until| until <= now)).collect();
             // A batch without a time is held under the pointer.
             let left = p.batches.iter().filter_map(|b| b.countdown.until).map(|until| until.saturating_duration_since(now)).min();
-            let mut answers: Vec<(Going, Went)> = Vec::new();
+            let mut answers: Vec<(Going, Deleted)> = Vec::new();
             for g in std::mem::take(&mut p.going) {
                 match g.job.poll() {
                     Some(went) => {
-                        // It didn't get to them: each is back in the table, said why.
-                        let went = went.unwrap_or_else(|e| refused(g.items.clone(), g.collection.as_ref().map_or_default(|(_, f)| f.clone()), &super::why::why(&e)));
+                        // None of it: each is back in the table, said why.
+                        let went = went.flatten().unwrap_or_else(|e| refused(&g.plan, &e));
                         answers.push((g, went));
                     }
                     None => p.going.push(g),
@@ -629,7 +569,7 @@ impl Back {
         if !due.is_empty() {
             for b in due {
                 // Their folders going is the app's own doing: read again in place, not a rescan.
-                self.own(b.items.iter().map(|(dir, _)| dir.clone()).chain(b.collection.iter().flat_map(|(_, f)| f.iter().cloned())));
+                self.own(b.plan.items.iter().map(|(dir, _)| dir).chain(&b.plan.folders).cloned());
                 self.trash.borrow_mut().send(b);
             }
             self.redraw();
@@ -638,7 +578,7 @@ impl Back {
             // Before the folders are looked at again: the tabs on what moved go on there.
             self.moved(went.rescued);
             self.trashed(&g, went.items);
-            if let Some((c, _)) = &g.collection {
+            if let Some(c) = &g.collection {
                 self.collection_trashed(&g, c, went.folders);
             }
             self.unlinked(g.window, &went.unlinked);
@@ -647,11 +587,11 @@ impl Back {
     }
 
     /// One batch's answer from the trash.
-    fn trashed(&self, g: &Going, done: Vec<Trashed>) {
+    fn trashed(&self, g: &Going, done: Vec<(PathBuf, String, Result<(), Error>)>) {
         let dirs: Vec<PathBuf> = done.iter().map(|(d, _, _)| d.clone()).collect();
         {
             let mut p = self.trash.borrow_mut();
-            for d in dirs.iter().chain(&g.outside) {
+            for d in out_of_view(&g.plan) {
                 p.hidden.remove(d);
             }
             p.changed();
@@ -665,7 +605,7 @@ impl Back {
         if !gone.is_empty() {
             self.tell_others(None, || News::Trashed(gone.clone()));
         }
-        let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, e))).collect();
+        let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, super::why::why(&e)))).collect();
         if let Some((key, _)) = refused.first() {
             let why = refused.iter().map(|(k, e)| format!("{k}: {e}")).collect::<Vec<_>>().join("\n");
             tracing::warn!("couldn't move to the trash: {why}");
@@ -678,13 +618,13 @@ impl Back {
 
     /// A collection's folders' answer: the sidebar shows it again (gone, or back when the trash
     /// refused it), read again where its project shows.
-    fn collection_trashed(&self, g: &Going, path: &str, went: Folders) {
+    fn collection_trashed(&self, g: &Going, path: &str, went: Vec<(PathBuf, Result<(), Error>)>) {
         {
             let mut p = self.trash.borrow_mut();
             p.hidden_collections.remove(&(g.root.clone(), path.to_string()));
             p.changed();
         }
-        let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {e}", f.display()))).collect();
+        let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {}", f.display(), super::why::why(&e)))).collect();
         if !refused.is_empty() {
             let why = refused.join("\n");
             tracing::warn!("couldn't move a collection to the trash: {why}");

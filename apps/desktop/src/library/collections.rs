@@ -113,7 +113,8 @@ pub fn cancel(s: &mut App, _tx: &mut Tx) {
     s.library.collections.naming = None;
 }
 
-fn parts(path: &str) -> Vec<String> {
+/// A collection's path as the sidebar has it (`a/b`; empty: the top), in its parts.
+pub(super) fn parts(path: &str) -> Vec<String> {
     if path.is_empty() { Vec::new() } else { path.split('/').map(str::to_string).collect() }
 }
 
