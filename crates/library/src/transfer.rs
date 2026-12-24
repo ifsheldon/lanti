@@ -606,6 +606,11 @@ impl<'a> Run<'a> {
         if self.duplicate(item, line) {
             return;
         }
+        let bib = item.dir.join(BIB_FILE);
+        if mode == Mode::Copy && bib.is_symlink() {
+            self.report.items[line].status = Status::Failed(invalid(format!("{BIB_FILE} is a link, which isn't copied, and without it the copy wouldn't be an item")).at(&bib));
+            return;
+        }
         if !self.dry && (mode == Mode::Copy || self.apart) {
             self.copy(item, parent, refs, coll, line, mode == Mode::Move);
             return;
