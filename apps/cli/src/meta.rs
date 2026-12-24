@@ -5,7 +5,8 @@
 use crate::out::{Fail, line, print_json, schema as schema_name};
 use crate::{Cli, Global, cmd};
 use clap::{Args, CommandFactory};
-use schemars::{JsonSchema, Schema, schema_for};
+use schemars::generate::SchemaSettings;
+use schemars::{JsonSchema, Schema};
 use serde::Serialize;
 
 /// What each command is, beyond its flags.
@@ -135,8 +136,21 @@ pub fn schema_id(short: &str) -> String {
     }
 }
 
+/// `schemars::schema_for!`, but of what is written: that one describes what could be read back,
+/// where a field left out when it is empty is still required, and the outputs didn't validate.
+macro_rules! schema_for {
+    ($t:ty) => {
+        SchemaSettings::default().for_serialize().into_generator().into_root_schema_for::<$t>()
+    };
+}
+
 /// The JSON Schema of an output, by short name (`info`) or full name (`reader.info/1`).
 pub fn schema_of(name: &str) -> Option<Schema> {
+    // The library's file formats first, by file name too (`annotation.jsonc`): the project file's
+    // starts as our schemas' names do.
+    if let Some(s) = crate::library_schema::schema(name) {
+        return Some(s);
+    }
     let short = name.strip_prefix("reader.").or_else(|| name.strip_prefix(cmd::library::SCHEMA_PREFIX)).unwrap_or(name);
     let short = short.split('/').next().unwrap_or(short);
     Some(match short {
@@ -223,7 +237,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-skill" => schema_for!(cmd::library::skill::LibSkillDoc),
         "lib-default-app" => schema_for!(cmd::library::default_app::DefaultAppDoc),
         "lib-relocate" => schema_for!(cmd::library_annotate::LibRelocateDoc),
-        // The library's file formats, by schema name or file name (`annotation.jsonc`).
+        // By its full name (`lanti.lib-file-ref/1`).
         _ => return crate::library_schema::schema(short),
     })
 }
@@ -249,8 +263,10 @@ struct ErrorBody {
     code: String,
     message: String,
     /// What to do instead, when there is something to say.
+    #[serde(skip_serializing_if = "Option::is_none")]
     hint: Option<String>,
     /// The input the error is about, in a many-file run.
+    #[serde(skip_serializing_if = "Option::is_none")]
     file: Option<String>,
 }
 
