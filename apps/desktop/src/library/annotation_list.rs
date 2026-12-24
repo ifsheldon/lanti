@@ -11,11 +11,13 @@ use crate::app::App;
 use crate::edit::notes;
 use reader_i18n::t;
 use lanti_library::{Annotation, Json};
-use rune::{El, Key, KeyEvent, ScrollSpec, SurfaceFit, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
+use rune::{El, GrowthSpec, Key, KeyEvent, ScrollSpec, SurfaceFit, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use reader_ops::pdf::Ref;
 use rune_theme_opencode::icons as ic;
 use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::Arc;
 
 /// A row: one of the file's annotations, or one of the PDF's own.
 enum Row<'a> {
@@ -95,15 +97,64 @@ fn word(a: &Annotation) -> &'static str {
     kind(if arrow { "arrow" } else { a.kind() })
 }
 
-/// The rows the list shows: by page, the file's first (in its order), then the PDF's own; the
-/// search and the name filter applied.
-fn rows<'a>(s: &App, list: &'a [Annotation], own: &'a [Own], filter: Option<&str>) -> Vec<Row<'a>> {
+/// A line of the list: a page's name above its annotations, or one of them by its place in the
+/// file's or the PDF's.
+#[derive(Clone, Copy)]
+enum Line {
+    Page(usize),
+    File(usize),
+    Pdf(usize),
+}
+
+impl Line {
+    fn row<'a>(self, list: &'a [Annotation], own: &'a [Own]) -> Option<Row<'a>> {
+        match self {
+            Line::Page(_) => None,
+            Line::File(n) => list.get(n).map(Row::File),
+            Line::Pdf(n) => own.get(n).map(Row::Pdf),
+        }
+    }
+}
+
+/// The lines the list shows: by page, the file's annotations first (in its order), then the PDF's
+/// own; the search and the name filter applied.
+fn lines(s: &App, list: &[Annotation], own: &[Own], filter: Option<&str>) -> Vec<Line> {
     let query = s.edit.nt.query.text.trim().to_lowercase();
-    let mut out: Vec<Row> = list.iter().map(Row::File).chain(own.iter().map(Row::Pdf)).collect();
-    out.sort_by_key(|r| (r.page(), matches!(r, Row::Pdf(_))));
-    out.retain(|r| filter.is_none_or(|f| r.by() == Some(f)) && (query.is_empty() || [r.quote(), r.comment(), r.by()].into_iter().flatten().any(|w| w.to_lowercase().contains(&query))));
+    let shows = |r: &Row| filter.is_none_or(|f| r.by() == Some(f)) && (query.is_empty() || [r.quote(), r.comment(), r.by()].into_iter().flatten().any(|w| w.to_lowercase().contains(&query)));
+    let all = (0..list.len()).map(Line::File).chain((0..own.len()).map(Line::Pdf));
+    let mut rows: Vec<(usize, Line)> = all.filter_map(|l| l.row(list, own).filter(shows).map(|r| (r.page(), l))).collect();
+    rows.sort_by_key(|(page, l)| (*page, matches!(l, Line::Pdf(_))));
+    let mut out = Vec::with_capacity(rows.len());
+    let mut last = None;
+    for (page, l) in rows {
+        if last.replace(page) != Some(page) {
+            out.push(Line::Page(page));
+        }
+        out.push(l);
+    }
     out
 }
+
+/// The lines and what they are of, as the list was made: its rows are built later, as they come
+/// into view.
+struct Shown {
+    lines: Vec<Line>,
+    list: Rc<[Annotation]>,
+    own: Arc<[Own]>,
+    drawn: HashMap<Rc<str>, (usize, Ref)>,
+}
+
+impl Shown {
+    fn key(&self, n: usize) -> String {
+        match self.lines.get(n) {
+            Some(Line::Page(page)) => format!("notes-p{page}"),
+            l => l.and_then(|l| l.row(&self.list, &self.own)).map_or_else(String::new, |r| r.key()),
+        }
+    }
+}
+
+/// About a row's height, until it has been shown.
+const ROW_H: f32 = 60.0;
 
 /// The names annotations were made by, each once, in order of appearance.
 fn names<'a>(list: &'a [Annotation], own: &'a [Own]) -> Vec<&'a str> {
@@ -238,14 +289,15 @@ pub fn poll(s: &mut App) -> bool {
 }
 
 /// `drawn`: what [`annotations::drawn_all`] gives for the tab, worked out once for the list.
-fn row_el(s: &App, r: &Row, typing: Option<&Typing>, drawn: &HashMap<&str, (usize, Ref)>, k: &Kit) -> El {
+fn row_el(s: &App, r: &Row, drawn: &HashMap<Rc<str>, (usize, Ref)>, k: &Kit) -> El {
     let c = &k.c;
     let (page, key) = (r.page(), r.key());
     let id = match r {
         Row::File(a) => a.id().map(str::to_string),
         Row::Pdf(_) => None,
     };
-    let typing = typing.filter(|t| id.as_ref() == Some(&t.id));
+    let mode = annotations::mode(s, s.active);
+    let typing = mode.and_then(|m| m.typing.as_ref()).filter(|t| id.as_ref() == Some(&t.id));
     let (dot_el, kind_word) = match r {
         Row::File(a) => (dot(a, k), word(a)),
         Row::Pdf(o) => (notes::dot(o.annot.color, k), kind(&o.annot.subtype)),
@@ -286,7 +338,7 @@ fn row_el(s: &App, r: &Row, typing: Option<&Typing>, drawn: &HashMap<&str, (usiz
         e = e.child(text(q.to_string()).font(k.ty.small).color(c.text_muted).wrap().max_lines(2));
     }
     if let Row::File(a) = r
-        && let Some((px, [w, h])) = annotations::mode(s, s.active).and_then(|m| m.areas.of(a))
+        && let Some((px, [w, h])) = mode.and_then(|m| m.areas.of(a))
     {
         e = e.child(el().size(w, h).radius(k.radius.sm).border(1.0, c.border_base).pixels_fit(&px, SurfaceFit::Fill).a11y_hidden());
     }
@@ -359,10 +411,11 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
     let c = &k.c;
     let i = s.active;
     let m = annotations::mode(s, i)?;
-    let own = annotations::own(s, i).unwrap_or_default();
+    let read = annotations::own(s, i);
+    let own = read.clone().unwrap_or_default();
     let all = names(&m.shown.list, &own);
     let filter = m.filter.as_deref().filter(|f| all.contains(f));
-    let shown = rows(s, &m.shown.list, &own, filter);
+    let shown = lines(s, &m.shown.list, &own, filter);
     let count = m.shown.list.len() + own.len();
     let close = IconButton::new(&ic::SIDEBAR).variant(IconButtonVariant::GhostMuted).help(t::close()).shortcut(crate::keymap::label("notes")).on_press(notes::toggle).build(k).key("notes-close");
     let head = row()
@@ -421,8 +474,9 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
         side = side.child(chips);
     }
     let empty = |words: String, button: El| col().key("notes-empty").w_full().grow(1.0).center().gap(10.0).px(16.0).child(text(words).font(k.ty.ui).color(c.text_muted).wrap().align(rune::Align::Center)).child(button);
-    // The file can't be read: its error is all there is to say (adding would be refused).
-    if count == 0 && m.shown.error.is_some() {
+    // The file can't be read: its error is all there is to say (adding would be refused). Or the
+    // PDF's own aren't read yet: whether there are none is known in a moment.
+    if count == 0 && (m.shown.error.is_some() || read.is_none()) {
         return Some(side);
     }
     if count == 0 {
@@ -438,18 +492,20 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
         });
         return Some(side.child(empty(t::notes_no_match(s.edit.nt.query.text.trim()), clear.build(k).key("notes-clear"))));
     }
-    let mut list = col().key("notes-list").role("listbox").label(t::library_annotation_list()).focus_group().w_full().grow(1.0).min_h(0.0).px(8.0).pb(8.0).scroll(ScrollSpec::default());
-    // Which of them are drawn, looked up once for the list: asked of each row, a search through
-    // every drawn mark was quadratic (8.4 ms a build with 2,000 marks).
-    let drawn = annotations::drawn_all(s, i);
-    let mut page = usize::MAX;
-    for r in &shown {
-        if r.page() != page {
-            page = r.page();
-            list = list.child(text(t::page_n(page as u64 + 1)).key(format!("notes-p{page}")).font(TextStyle { weight: 600.0, ..k.ty.small }).color(c.text_faint).pl(8.0).pt(10.0).pb(4.0));
+    // Only the rows in view are built: a paper can have thousands of marks, and the panel is made
+    // anew at every change of what the window shows (13.5 ms with 2,000).
+    let (dark, count) = (k.dark, shown.len());
+    let of = Rc::new(Shown { lines: shown, list: Rc::clone(&m.shown.list), own, drawn: annotations::drawn_all(s, i) });
+    let keys = Rc::clone(&of);
+    let rows = col().w_full().growth(GrowthSpec::default()).virtual_rows(count, ROW_H, move |_: &App, n| keys.key(n).into(), move |s: &App, n| {
+        let k = crate::chrome::kit(dark);
+        match of.lines.get(n) {
+            Some(Line::Page(page)) => text(t::page_n(*page as u64 + 1)).key(of.key(n)).font(TextStyle { weight: 600.0, ..k.ty.small }).color(k.c.text_faint).pl(8.0).pt(10.0).pb(4.0),
+            Some(l) => l.row(&of.list, &of.own).map_or_else(el, |r| row_el(s, &r, &of.drawn, k)),
+            None => el(),
         }
-        list = list.child(row_el(s, r, m.typing.as_ref(), &drawn, k));
-    }
+    });
+    let list = col().key("notes-list").role("listbox").label(t::library_annotation_list()).focus_group().w_full().grow(1.0).min_h(0.0).px(8.0).pb(8.0).scroll(ScrollSpec::default()).child(rows);
     Some(side.child(list.scroll_bar(k)))
 }
 

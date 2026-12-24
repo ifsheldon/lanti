@@ -50,8 +50,10 @@ pub struct Mode {
     copies: Option<Vec<PathBuf>>,
     undo: Vec<Step>,
     redo: Vec<Step>,
-    /// The PDF's own annotations, read once (the attachment never changes).
+    /// The PDF's own annotations, once read, and what reads them (the attachment never changes, so
+    /// again only when others are hidden: the ones known stay meanwhile).
     own: Option<Arc<[Own]>>,
+    reading_own: Option<Arc<OnceLock<Arc<[Own]>>>>,
     /// Whether it has any, for the command that copies them: looked for on a thread as soon as the
     /// paper shows, `own` being read only for the list.
     any_own: Option<Arc<OnceLock<bool>>>,
@@ -170,6 +172,7 @@ pub fn opened(s: &mut App, id: u64) {
         undo: Vec::new(),
         redo: Vec::new(),
         own: None,
+        reading_own: None,
         any_own: None,
         typing: None,
         filter: None,
@@ -193,7 +196,7 @@ pub fn reloaded(s: &mut App, i: usize) {
     let Some(m) = mode_mut(s, i) else { return };
     (m.shown.refs, m.shown.layer, m.shown.pages) = (Rc::default(), false, None);
     // Another PDF, with annotations of its own.
-    (m.own, m.any_own) = (None, None);
+    (m.own, m.reading_own, m.any_own) = (None, None, None);
     // The document's own history starts again: what's left to undo here comes before all of it.
     for step in m.undo.iter_mut().chain(&mut m.redo) {
         step.at = 0;
@@ -395,7 +398,7 @@ fn read(s: &mut App, i: usize, own: Option<&str>) -> bool {
             if !hidden.iter().eq(m.shown.hidden.iter()) {
                 rehidden = true;
                 m.shown.hidden = hidden.into_iter().map(str::to_string).collect();
-                (m.own, m.any_own) = (None, None);
+                (m.reading_own, m.any_own) = (None, None);
             }
             f.annotations.into_iter().filter(|a| a.file() == Some(m.file.as_str())).collect()
         }
@@ -721,10 +724,10 @@ pub fn drawn_as(s: &App, i: usize, id: &str) -> Option<(usize, Ref)> {
 
 /// [`drawn_as`] for every annotation drawn in tab `i` at once, by id (the first object drawn
 /// for each, as `drawn_as` finds): what a list of them all asks of each row.
-pub fn drawn_all(s: &App, i: usize) -> HashMap<&str, (usize, Ref)> {
+pub fn drawn_all(s: &App, i: usize) -> HashMap<Rc<str>, (usize, Ref)> {
     let mut out = HashMap::new();
     for (r, id, p) in mode(s, i).map_or(&[][..], |m| &*m.shown.refs) {
-        out.entry(&**id).or_insert((*p, *r));
+        out.entry(Rc::clone(id)).or_insert((*p, *r));
     }
     out
 }
@@ -772,23 +775,44 @@ fn look_for_own(s: &mut App, i: usize) {
     }
 }
 
-/// Read the PDF's own annotations for the list (once: the attachment never changes).
+/// Read the PDF's own annotations for the list, on a thread: each one's page is read for its text.
 fn read_own(s: &mut App, i: usize) {
     let Some((base, hidden)) = base_of(s, i) else { return };
-    let hidden = own::hidden_places(&base, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
-    let mut out = Vec::new();
-    for p in 0..base.page_count() {
-        let list = base.annots(p);
-        let shown: Vec<_> = list.iter().filter(|a| !hidden.contains(&(p, a.index)) && listed(a)).cloned().collect();
-        if shown.is_empty() {
-            continue;
-        }
-        let tp = shown.iter().any(reader_core::outline::PageAnnot::text_mark).then(|| base.text_page(p).ok()).flatten();
-        out.extend(shown.into_iter().map(|a| Own { page: p, quote: tp.as_ref().and_then(|tp| reader_core::notes::quote(tp, &a)), annot: a }));
-    }
+    let read = Arc::new(OnceLock::new());
     if let Some(m) = mode_mut(s, i) {
-        m.own = Some(Arc::from(out));
+        m.reading_own = Some(Arc::clone(&read));
     }
+    let hidden: Vec<String> = hidden.to_vec();
+    let to = Arc::clone(&read);
+    let spawned = crate::background::spawn("library-read-own-annotations", move || {
+        let hidden = own::hidden_places(&base, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
+        let mut out = Vec::new();
+        for p in 0..base.page_count() {
+            let list = base.annots(p);
+            let shown: Vec<_> = list.iter().filter(|a| !hidden.contains(&(p, a.index)) && listed(a)).cloned().collect();
+            if shown.is_empty() {
+                continue;
+            }
+            let tp = shown.iter().any(reader_core::outline::PageAnnot::text_mark).then(|| base.text_page(p).ok()).flatten();
+            out.extend(shown.into_iter().map(|a| Own { page: p, quote: tp.as_ref().and_then(|tp| reader_core::notes::quote(tp, &a)), annot: a }));
+        }
+        if to.set(Arc::from(out)).is_ok() {
+            windows::wake();
+        }
+    });
+    // Without them the list still has the file's.
+    if let Err(e) = spawned {
+        tracing::warn!("couldn't read the PDF's own annotations: {e}");
+        drop(read.set(Arc::default()));
+    }
+}
+
+/// What `read_own` read, once it's in. True when it just came.
+fn take_own(s: &mut App, i: usize) -> bool {
+    let Some(m) = mode_mut(s, i) else { return false };
+    let Some(read) = m.reading_own.as_ref().and_then(|r| r.get()).filter(|r| m.own.as_ref().is_none_or(|o| !Arc::ptr_eq(o, r))) else { return false };
+    m.own = Some(Arc::clone(read));
+    true
 }
 
 // ---- Undo and redo ----
@@ -1047,12 +1071,11 @@ pub fn poll(s: &mut App) -> bool {
     if !s.library.shown && mode(s, s.active).is_some_and(|m| m.any_own.is_none()) {
         look_for_own(s, s.active);
     }
-    if s.edit.nt.open && !s.library.shown && mode(s, s.active).is_some_and(|m| m.own.is_none()) {
-        read_own(s, s.active);
-        changed = true;
-    }
     if s.edit.nt.open && !s.library.shown {
-        changed |= follow_areas(s);
+        if mode(s, s.active).is_some_and(|m| m.reading_own.is_none()) {
+            read_own(s, s.active);
+        }
+        changed |= take_own(s, s.active) | follow_areas(s);
     }
     let shown = || s.tabs.iter().filter_map(|t| t.edit.library.as_ref()).map(|m| &m.path);
     if !shown().map(|p| p.as_os_str()).eq(s.library.tabs.attachments.iter().map(|p| p.as_os_str())) {
