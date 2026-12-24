@@ -84,7 +84,7 @@ pub fn run(a: &PathsArgs, g: &Global) -> Result<(), Fail> {
             Ok(p) => Some((*n, p)),
             Err(e) => {
                 if !matches!(e.code, "not_a_project" | "no_global_project") {
-                    note(format!("warning: {}", e.message));
+                    note(format!("warning: {}{}", e.file.map_or_default(|f| format!("{f}: ")), e.message));
                 }
                 None
             }
