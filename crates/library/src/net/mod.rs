@@ -274,7 +274,7 @@ impl Net {
 
     #[cfg(feature = "net")]
     fn real() -> Net {
-        Net { recognizer: Box::new(zotero::ZoteroRecognizer::new()), resolver: Box::new(lookup::NativeResolver { fetch: http::HttpFetch }), downloader: Box::new(http::HttpDownloader), fake: false }
+        Net { recognizer: Box::new(zotero::ZoteroRecognizer), resolver: Box::new(lookup::NativeResolver { fetch: http::HttpFetch }), downloader: Box::new(http::HttpDownloader), fake: false }
     }
 
     #[cfg(not(feature = "net"))]

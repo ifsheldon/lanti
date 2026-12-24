@@ -564,14 +564,13 @@ pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::
         }
         let (mut e, old) = entry::of(item, keywords);
         let old = old.or_else(|| data.bbt_keys.get(&(l.id, item.object.key.clone())).cloned());
-        if !options.force {
-            if let Some((rule, at)) = p.index.by_ids(&dup::entry_ids(&e), None)
-                && let Some(there) = lib.items.get(at)
-            {
-                out.keys.insert(path, there.key.clone());
-                out.left.push((link, title, Left::Duplicate { rule, key: there.key.clone() }));
-                continue;
-            }
+        if !options.force
+            && let Some((rule, at)) = p.index.by_ids(&dup::entry_ids(&e), None)
+            && let Some(there) = lib.items.get(at)
+        {
+            out.keys.insert(path, there.key.clone());
+            out.left.push((link, title, Left::Duplicate { rule, key: there.key.clone() }));
+            continue;
         }
         let (home, others) = choose(&item.collections, l.id, &p.folders);
         let tags: Vec<String> = tags.into_iter().filter(|(_, auto)| !auto).map(|(t, _)| t).collect();

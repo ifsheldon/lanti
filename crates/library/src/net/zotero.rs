@@ -105,9 +105,12 @@ pub fn parse_reply(body: &str) -> Result<Option<Recognized>, NetError> {
 
 /// The real recogniser.
 #[cfg(feature = "net")]
-pub struct ZoteroRecognizer {
-    last: std::sync::Mutex<Option<std::time::Instant>>,
-}
+pub struct ZoteroRecognizer;
+
+/// When the last request ended. The process's own, not one recogniser's: the app makes one for
+/// each thing it does, and the browser's papers go through another.
+#[cfg(feature = "net")]
+static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
 /// The least time between two requests to the recogniser. The service is someone else's and
 /// undocumented for us, so many PDFs at once go one at a time and no faster than this (spec 7.1);
@@ -120,27 +123,13 @@ pub const GAP: std::time::Duration = std::time::Duration::from_secs(3);
 const MAX_REPLY: u64 = 1 << 20;
 
 #[cfg(feature = "net")]
-impl Default for ZoteroRecognizer {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-#[cfg(feature = "net")]
-impl ZoteroRecognizer {
-    pub fn new() -> Self {
-        Self { last: std::sync::Mutex::new(None) }
-    }
-}
-
-#[cfg(feature = "net")]
 impl super::Recognizer for ZoteroRecognizer {
     #[expect(clippy::significant_drop_tightening, reason = "the lock on the last request's time is what spaces requests: it is held across the request on purpose")]
     fn recognize(&self, input: &RecognizerInput) -> Result<Option<Recognized>, NetError> {
         let body = serde_json::to_vec(&request_json(input)).map_err(|e| NetError::new(NetErrorKind::Rejected, e.to_string()))?;
         {
             // Held across the request: calls from several threads still go one at a time.
-            let mut last = self.last.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut last = LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some(t) = *last {
                 let since = t.elapsed();
                 if since < GAP {

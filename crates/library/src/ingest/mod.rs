@@ -406,7 +406,7 @@ impl<'a> Ingest<'a> {
         };
         let mut new = NewItem::of(Entry::new("misc", "new"));
         let mut stamped = false;
-        let list = match self.look(pdf.path().unwrap_or(Path::new("")), &file_name) {
+        let list = match self.look(pdf.path().unwrap_or_else(|| Path::new("")), &file_name) {
             Err(why) => {
                 new.incomplete = Some(why);
                 Vec::new()
