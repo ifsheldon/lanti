@@ -244,6 +244,27 @@ pub fn entries(key: &str) -> Vec<(String, String)> {
     with(|c| item(&c.doc, key).and_then(Item::as_table_like).map_or_else(Vec::new, |t| t.iter().filter_map(|(k, v)| Some((k.to_string(), v.as_str()?.to_string()))).collect()))
 }
 
+/// Whether a write took in what another program had put in the file, for the app to apply (`current`).
+static TOOK_IN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn took_in() -> bool {
+    TOOK_IN.swap(false, std::sync::atomic::Ordering::AcqRel)
+}
+
+/// The settings to write to: read again first if the file changed since, which the window coming
+/// back hasn't told yet (a script or an agent edits it while the app is in front). Written over,
+/// what they put there would be gone.
+fn current() -> Option<std::sync::RwLockWriteGuard<'static, Config>> {
+    let mut c = config().write().ok()?;
+    if c.stamp != crate::store::config_stamp() {
+        *c = read();
+        changed();
+        TOOK_IN.store(true, std::sync::atomic::Ordering::Release);
+        crate::windows::wake();
+    }
+    Some(c)
+}
+
 /// Sets `key` (`None` puts it back to its default), and saves the file.
 pub fn set(key: &str, v: Option<impl Into<Value>>) {
     #[cfg(test)]
@@ -257,7 +278,7 @@ pub fn set(key: &str, v: Option<impl Into<Value>>) {
         return;
     }
     let shortcuts = every::shortcuts();
-    let Ok(mut c) = config().write() else { return };
+    let Some(mut c) = current() else { return };
     // First, so that the setting has its place and its comment.
     every::fill(&mut c.doc, &shortcuts);
     let v = v.map(Into::into).or_else(|| every::default(&c.doc, key));
@@ -389,7 +410,7 @@ pub fn export() -> String {
 /// frame, and before the file is shown).
 pub fn complete() {
     let shortcuts = every::shortcuts();
-    let Ok(mut c) = config().write() else { return };
+    let Some(mut c) = current() else { return };
     if c.broken.is_none()
         && every::fill(&mut c.doc, &shortcuts)
         && let Some(stamp) = crate::store::config_save(&c.doc.to_string())

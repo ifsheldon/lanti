@@ -286,7 +286,7 @@ fn poll(b: &mut Browser, now: f64, tx: &mut Tx) -> bool {
         changed = true;
     }
     // Settings changed in another tab (the desktop view) while this one was away.
-    if came_back() && crate::config::reload() {
+    if crate::config::took_in() | (came_back() && crate::config::reload()) {
         b.keep_recents = crate::recents::enabled();
         if s.keep_recents() != b.keep_recents {
             s.set_keep_recents(b.keep_recents);

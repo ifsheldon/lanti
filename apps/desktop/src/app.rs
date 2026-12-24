@@ -870,6 +870,10 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         reload_config(s);
         changed = true;
     }
+    if crate::config::took_in() {
+        apply_config(s, agents_prefs());
+        changed = true;
+    }
     crate::fonts::follow_language(s.id, tx);
     if crate::store::take_blobs_ready() {
         crate::edit::sign::sync_store(s);
