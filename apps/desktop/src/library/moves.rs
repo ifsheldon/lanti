@@ -447,32 +447,23 @@ impl Back {
             }
         };
         let done: Vec<&ItemResult> = report.items.iter().filter(|r| matches!(r.status, Status::Done)).collect();
-        // The items themselves, not the links to them that were made or moved.
-        let themselves = done.iter().copied().filter(|r| !r.link && c.mode != Mode::Link);
-        // A collection moved to another project takes copies of what it only links to.
-        let (went, copied): (Vec<&ItemResult>, Vec<&ItemResult>) = themselves.partition(|r| c.mode == Mode::Move && !r.from.exists());
-        for (r, moved) in went.iter().map(|r| (*r, true)).chain(copied.iter().map(|r| (*r, false))) {
-            if !(moved && report.same_project) {
-                super::remember::carried(self, &c.from, &r.key, &c.to, &r.new_key, moved);
-            }
+        for (r, moved) in report.carried(c.mode) {
+            super::remember::carried(self, &c.from, &r.key, &c.to, &r.new_key, moved);
         }
-        self.moved(went.iter().map(|r| (r.from.clone(), r.to.clone())).collect());
-        self.own(copied.iter().map(|r| r.to.clone()));
-        for r in &went {
+        let (went, copied): (Vec<_>, Vec<_>) = report.landed(c.mode).partition(|(_, moved)| *moved);
+        self.moved(went.iter().map(|(r, _)| (r.from.clone(), r.to.clone())).collect());
+        self.own(copied.iter().map(|(r, _)| r.to.clone()));
+        for (r, _) in &went {
             self.ingest.borrow_mut().went((&c.from, &What::Item(r.key.clone())), (&c.to, &What::Item(r.new_key.clone())));
         }
-        for w in c.what.iter().filter(|_| c.mode == Mode::Move) {
+        if let ([What::Collection(parts)], Mode::Move) = (c.what.as_slice(), c.mode) {
+            let folders: Vec<_> = report.named.iter().filter(|(.., s)| matches!(s, Status::Done)).map(|(from, to, _)| (from.clone(), to.clone())).collect();
+            if report.same_project {
+                self.trash.borrow_mut().went(&folders);
+            }
             // One that something stayed in is still there.
-            let of = |dirs: &[PathBuf], parts: &[String]| dirs.iter().find(|d| d.ends_with(parts.iter().collect::<PathBuf>())).cloned();
-            if let What::Collection(parts) = w
-                && let Some(name) = parts.last()
-                && let Some(was) = of(&report.removed, parts)
-                && of(&report.left, parts).is_none()
-            {
-                let into: Vec<String> = report.into.iter().chain([name]).cloned().collect();
-                if let Some(now) = of(&report.collections, &into).filter(|_| report.same_project) {
-                    self.trash.borrow_mut().went(&[(was, now)]);
-                }
+            if let Some(name) = folders.first().and_then(|(_, to)| to.file_name()).filter(|_| report.left.is_empty()) {
+                let into = report.into.iter().cloned().chain([name.to_string_lossy().into_owned()]).collect();
                 self.collection_went(&c.from, parts, &c.to, into);
             }
         }

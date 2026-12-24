@@ -141,6 +141,19 @@ impl Report {
     pub fn done(&self) -> usize {
         self.items.iter().filter(|r| matches!(r.status, Status::Done)).count()
     }
+
+    /// The items copied or moved, links to them aside, and whether each left where it was: a
+    /// collection moved to another project takes copies of what it only links to.
+    pub fn landed(&self, mode: Mode) -> impl Iterator<Item = (&ItemResult, bool)> {
+        let themselves = self.items.iter().filter(move |r| mode != Mode::Link && !r.link && matches!(r.status, Status::Done));
+        themselves.map(move |r| (r, mode == Mode::Move && !r.copied))
+    }
+
+    /// Those of [`Report::landed`] that what the state store keeps of an item is to follow: its
+    /// key or its project is another now.
+    pub fn carried(&self, mode: Mode) -> impl Iterator<Item = (&ItemResult, bool)> {
+        self.landed(mode).filter(|(_, moved)| !(*moved && self.same_project))
+    }
 }
 
 /// A collection named on the command line or picked in the sidebar: its folder in each reference
@@ -542,7 +555,7 @@ impl<'a> Run<'a> {
     fn link(&mut self, item: &Item, parent: &Path, old: Option<&Link>) {
         let name = item.dir.file_name().unwrap_or_default();
         let mut r = result(item, parent.join(name));
-        r.link = old.is_some();
+        r.link = self.mode == Mode::Move;
         r.outside = self.dst.is_some() || item.outside;
         if let Some(l) = old {
             r.from.clone_from(&l.dir);

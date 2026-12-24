@@ -231,7 +231,12 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     let mut dst = dst_p.as_ref().map(super::read_to_add);
     let report = transfer::transfer(&mut src, dst.as_mut(), &what, mode, &Options { collection, from, dry_run: a.dry_run }).map_err(fail)?;
     let to_p = if report.same_project { &src_p } else { dst_p.as_ref().unwrap_or(&src_p) };
-    let remember = crate::library_state::Remember::default();
+    if !a.dry_run {
+        let remember = crate::library_state::Remember::default();
+        for (r, moved) in report.carried(mode) {
+            remember.carried(&src_p.root, &r.key, &to_p.root, &r.new_key, moved);
+        }
+    }
     let mut first_exit = None;
     let mut results = Vec::new();
     for r in &report.items {
@@ -249,13 +254,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
             error: None,
         };
         d.status = match &r.status {
-            Status::Done => {
-                let mode = if r.copied { Mode::Copy } else { mode };
-                if !a.dry_run && !r.link && mode != Mode::Link && (mode == Mode::Copy || !report.same_project) {
-                    remember.carried(&src_p.root, &r.key, &to_p.root, &r.new_key, mode == Mode::Move);
-                }
-                done_status(mode)
-            }
+            Status::Done => done_status(if r.copied { Mode::Copy } else { mode }),
             Status::Unchanged => TransferStatus::Unchanged,
             Status::Duplicate { rule, key, dir } => {
                 first_exit.get_or_insert(1);
