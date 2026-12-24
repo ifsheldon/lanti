@@ -260,8 +260,7 @@ fn tell_links(items: &mut [Item], links: &[Link]) {
 pub fn find_item(project: &Project, k: &str) -> crate::Result<Item> {
     let found = find_all(project, &mut Vec::new(), &HashSet::new());
     let named = |d: &Path| d.file_name().is_some_and(|n| key::same(&n.to_string_lossy(), k));
-    let here: HashSet<&Path> = found.items.iter().map(|(_, _, d)| d.as_path()).collect();
-    let links = read_links(project, &found.links, |t| here.contains(t));
+    let links = found.read_links(project);
     let mut items: Vec<Item> = found.items.iter().filter(|(_, _, d)| named(d)).map(|(refs, coll, d)| Item::load(d, refs, coll.clone())).collect();
     items.extend(outside_items(&links).into_iter().filter(|i| named(&i.dir)));
     if items.len() > 1 {

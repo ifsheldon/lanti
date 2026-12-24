@@ -16,6 +16,7 @@ use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
 use crate::link;
 use crate::project::Project;
 use crate::scan::{self, Library};
+use crate::transfer;
 use crate::{Error, Result, fsio, guard, key};
 use std::path::{Path, PathBuf};
 
@@ -136,12 +137,9 @@ pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
 }
 
 pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
-    let item = lib.get(old).ok_or_else(|| Error::new("no_such_item", format!("no item {old} in the project")))?;
+    let item = transfer::find_item(lib, old)?;
     // The key as the item spells it, whatever case it was asked for in: the files are named by it.
     let old = item.key.as_str();
-    if lib.items.iter().filter(|i| key::same(&i.key, old)).count() > 1 {
-        return Err(Error::new("duplicate_key", format!("more than one folder holds the key {old}; `lib check` lists them")));
-    }
     if !key::is_valid(new) {
         return Err(Error::new("invalid_key", format!("{new:?} isn't a valid citation key (ASCII letters, digits, _ - and ., starting with a letter or digit)")));
     }

@@ -99,6 +99,19 @@ impl Target {
     }
 }
 
+/// Whether there is a collection's folder at `dir` to put things in. Refused
+/// (`invalid_argument`) when a symbolic link, a file, an item or a link to one is there.
+pub(crate) fn enterable(dir: &Path) -> Result<bool> {
+    let no = |why: &str| Err(Error::new("invalid_argument", format!("{} {why}", dir.display())).at(dir));
+    match std::fs::symlink_metadata(dir) {
+        Err(_) => Ok(false),
+        Ok(m) if m.is_symlink() => no("is a symlink: nothing is written through one"),
+        Ok(m) if !m.is_dir() => no("isn't a folder"),
+        Ok(_) if link::is_leaf(dir) => no("is an item, not a collection"),
+        Ok(_) => Ok(true),
+    }
+}
+
 /// Where what goes into the collection `parts` (empty: the top) is put, whoever puts it there:
 /// in the first reference directory that has the collection, else in the first one. A name that
 /// is there in another case, or with its accents written another way, is that collection: the
@@ -116,13 +129,7 @@ pub fn target(project: &Project, parts: &[String]) -> Result<Target> {
     let ((refs, mut dir), mut has) = found.into_iter().nth(whole.unwrap_or(0)).ok_or_else(|| Error::new("invalid_project", "the project has no reference directory"))?;
     for name in &has {
         dir.push(name);
-        let no = |why: &str| Err(Error::new("invalid_argument", format!("{} {why}", dir.display())).at(&dir));
-        match std::fs::symlink_metadata(&dir) {
-            Ok(m) if m.is_symlink() => return no("is a symlink: nothing is written through one"),
-            Ok(m) if !m.is_dir() => return no("isn't a folder"),
-            _ if link::is_leaf(&dir) => return no("is an item, not a collection"),
-            _ => {}
-        }
+        enterable(&dir)?;
     }
     for name in parts.iter().skip(has.len()) {
         check_name(name).map_err(|p| p.error(name))?;

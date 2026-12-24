@@ -226,12 +226,8 @@ pub fn find_item<'a>(lib: &'a Library, k: &str) -> Result<&'a Item> {
 /// Below a collection being copied or moved to `dst`: every folder that would be merged into
 /// one at the target is a real folder and not an item there. Checked before the first change.
 fn check_merge(src: &Path, dst: &Path) -> Result<()> {
-    match std::fs::symlink_metadata(dst) {
-        Err(_) => return Ok(()),
-        Ok(m) if m.file_type().is_symlink() => return Err(invalid(format!("{} is a symlink: nothing is written through one", dst.display())).at(dst)),
-        Ok(m) if !m.is_dir() => return Err(invalid(format!("{} isn't a folder", dst.display())).at(dst)),
-        Ok(_) if link::is_leaf(dst) => return Err(invalid(format!("{} is an item, not a collection", dst.display())).at(dst)),
-        Ok(_) => {}
+    if !collection::enterable(dst)? {
+        return Ok(());
     }
     for e in std::fs::read_dir(src).map_err(|e| Error::io(src, e))?.flatten() {
         let name = e.file_name();
