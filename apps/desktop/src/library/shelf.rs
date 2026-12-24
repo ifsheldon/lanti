@@ -8,6 +8,7 @@
 //! the shelf comes into view, and stand as they were last seen until that is done.
 
 use super::back::Back;
+use super::jobs;
 use super::remember::{self, Status};
 use super::{KEEP_SHOWN, detail, view};
 use crate::app::App;
@@ -70,11 +71,11 @@ pub struct State {
 pub struct Shared {
     /// The projects no window has open, as last read, by root.
     elsewhere: HashMap<PathBuf, Project>,
-    reading: Option<Receiver<Vec<Project>>>,
+    reading: Option<jobs::Job<Vec<Project>>>,
     covers: Covers,
     /// The papers each window's rows have: the first pages kept.
     wanted: BTreeMap<Id, HashSet<PathBuf>>,
-    /// Bumped when `elsewhere` was read.
+    /// Bumped when `elsewhere` was read, or couldn't be.
     rev: u64,
 }
 
@@ -99,20 +100,15 @@ impl Back {
                     changed = true;
                 }
             }
-            match st.reading.as_ref().map(Receiver::try_recv) {
-                Some(Ok(read)) => {
-                    st.elsewhere = read.into_iter().map(|p| (p.root.clone(), p)).collect();
-                    st.reading = None;
-                    st.rev += 1;
-                    changed = true;
+            if let Some(read) = st.reading.as_ref().and_then(jobs::Job::poll) {
+                match read {
+                    Ok(read) => st.elsewhere = read.into_iter().map(|p| (p.root.clone(), p)).collect(),
+                    // What is at hand shows.
+                    Err(e) => tracing::warn!("couldn't read the other projects for the shelf: {e}"),
                 }
-                // Its thread is gone without an answer: what is at hand shows.
-                Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
-                    st.reading = None;
-                    st.rev += 1;
-                    changed = true;
-                }
-                Some(Err(std::sync::mpsc::TryRecvError::Empty)) | None => {}
+                st.reading = None;
+                st.rev += 1;
+                changed = true;
             }
         }
         if changed {
@@ -320,23 +316,10 @@ fn look(s: &mut App) {
         st.elsewhere.clear();
         return;
     }
-    let (tx, rx) = channel();
-    let spawned = crate::background::spawn("shelf-projects", move || {
-        let read = roots.into_iter().filter_map(read_project).collect();
-        // Not sent: the app is quitting.
-        if tx.send(read).is_ok() {
-            super::wake();
-        }
-    });
-    match spawned {
-        Ok(_) => {
-            if st.elsewhere.is_empty() {
-                s.library.shelf.asked = Some(Instant::now());
-            }
-            st.reading = Some(rx);
-        }
-        Err(e) => tracing::warn!("couldn't read the other projects for the shelf: {e}"),
+    if st.elsewhere.is_empty() {
+        s.library.shelf.asked = Some(Instant::now());
     }
+    st.reading = Some(jobs::Job::spawn("shelf-projects", move || roots.into_iter().filter_map(read_project).collect()));
 }
 
 /// One that doesn't open (moved away, a drive not connected) has no row: the library's own view

@@ -14,6 +14,7 @@
 
 use super::back::Back;
 use super::first_run::{shown_path, user_name};
+use super::jobs::Job;
 use super::watch::Watch;
 use super::why::why;
 use super::{KEEP_SHOWN, remember, trash};
@@ -31,7 +32,6 @@ use rune_theme_opencode::icons as ic;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
 /// How long quitting waits for the items under way to be whole.
@@ -64,7 +64,7 @@ enum View {
 }
 
 struct Looking {
-    rx: Receiver<Looked>,
+    job: Job<Looked>,
     since: Instant,
     /// Past [`KEEP_SHOWN`]: said, or shown on the button that asked.
     slow: bool,
@@ -88,7 +88,7 @@ struct Found {
 
 struct Running {
     found: Found,
-    rx: Receiver<Result<Report, Error>>,
+    job: Job<Result<Report, Error>>,
     far: Arc<Far>,
     /// `far` as last drawn.
     shown: (usize, usize),
@@ -185,31 +185,22 @@ pub(super) fn news() -> bool {
 
 /// Read Zotero's library on a thread: the one at `from`, else the one found.
 fn look(s: &App, from: Option<PathBuf>) {
-    let (tx, rx) = channel();
-    let failed = tx.clone();
-    let spawned = crate::background::spawn("library-zotero", move || {
+    let job = Job::spawn("library-zotero", move || {
         let at = match from {
             Some(dir) => zotero::source::at(&dir).map(Some).map_err(|e| Looked::Failed(None, e)),
             None => Ok(zotero::found().into_iter().next()),
         };
-        let looked = match at {
+        match at {
             Err(l) => l,
             Ok(None) => Looked::None,
             Ok(Some(at)) => match zotero::read(&at) {
                 Ok(data) => Looked::Read(at, data),
                 Err(e) => Looked::Failed(Some(at.data), e),
             },
-        };
-        // Not sent: the dialog was closed.
-        if tx.send(looked).is_ok() {
-            super::wake();
         }
     });
-    if let Err(e) = spawned {
-        drop(failed.send(Looked::Failed(None, Error::new("io", e.to_string()))));
-    }
     if let Some(i) = s.library.back.import.borrow_mut().as_mut() {
-        i.looking = Some(Looking { rx, since: Instant::now(), slow: false });
+        i.looking = Some(Looking { job, since: Instant::now(), slow: false });
     }
 }
 
@@ -266,32 +257,21 @@ fn go(s: &mut App, _tx: &mut Tx) {
     let by = user_name();
     let options = Options { libraries: Some(libraries), by: by.clone(), ..Options::default() };
     let far = Arc::new(Far { done: AtomicUsize::new(0), total: AtomicUsize::new(total), stop: AtomicBool::new(false) });
-    let (tx, rx) = channel();
-    let (failed, root, at, data, on) = (tx.clone(), i.root.clone(), found.at.clone(), Arc::clone(&found.data), Arc::clone(&far));
-    let spawned = crate::background::spawn("library-import", move || {
-        let planned = Project::open(&root, crate::brand::PROJECT_FILE).and_then(|p| {
-            let lib = scan::scan(&p);
-            Ok((zotero::plan(&data, &at, &p, &lib, &options)?, lib))
-        });
-        let report = planned.map(|(plan, mut lib)| {
-            zotero::run(&plan, &data, &mut lib, by.as_deref(), &on.stop, &|p| {
-                on.total.store(p.total, Ordering::Relaxed);
-                // From several threads: one that is behind doesn't take the count back.
-                on.done.fetch_max(p.done, Ordering::Relaxed);
-                super::wake();
-            })
-        });
-        // Not sent: the app is quitting and has waited long enough.
-        if tx.send(report).is_ok() {
+    let (root, at, data, on) = (i.root.clone(), found.at.clone(), Arc::clone(&found.data), Arc::clone(&far));
+    let job = Job::spawn("library-import", move || {
+        let p = Project::open(&root, crate::brand::PROJECT_FILE)?;
+        let mut lib = scan::scan(&p);
+        let plan = zotero::plan(&data, &at, &p, &lib, &options)?;
+        Ok(zotero::run(&plan, &data, &mut lib, by.as_deref(), &on.stop, &|p| {
+            on.total.store(p.total, Ordering::Relaxed);
+            // From several threads: one that is behind doesn't take the count back.
+            on.done.fetch_max(p.done, Ordering::Relaxed);
             super::wake();
-        }
+        }))
     });
-    if let Err(e) = spawned {
-        drop(failed.send(Err(Error::new("io", e.to_string()))));
-    }
     if let View::Found(mut found) = std::mem::replace(&mut i.view, View::Asked) {
         found.error = None;
-        i.view = View::Running(Running { found, rx, shown: far.at(), far });
+        i.view = View::Running(Running { found, job, shown: far.at(), far });
     }
 }
 
@@ -307,10 +287,10 @@ fn stop(s: &mut App) {
 pub(super) fn on_quit(back: &Back) {
     let Some(Import { root, view: View::Running(r), .. }) = back.import.borrow_mut().take() else { return };
     r.far.stop.store(true, Ordering::Relaxed);
-    match r.rx.recv_timeout(QUIT_WAIT) {
-        Ok(Ok(report)) => remember::read_to(back, &root, &report),
-        Ok(Err(e)) => tracing::warn!("couldn't import from Zotero: {e}"),
-        Err(_) => tracing::warn!("quitting before the import from Zotero had stopped"),
+    match r.job.wait(QUIT_WAIT).map(Result::flatten) {
+        Some(Ok(report)) => remember::read_to(back, &root, &report),
+        Some(Err(e)) => tracing::warn!("couldn't import from Zotero: {e}"),
+        None => tracing::warn!("quitting before the import from Zotero had stopped"),
     }
 }
 
@@ -346,11 +326,9 @@ impl Back {
         let i = b.as_mut()?;
         let mut due = None;
         if let Some(l) = &mut i.looking {
-            // The thread ended without a word: a bug, said rather than waited for.
-            let looked = l.rx.try_recv().or_else(|e| if e == TryRecvError::Disconnected { Ok(Looked::Failed(None, stopped())) } else { Err(e) });
-            if let Ok(looked) = looked {
+            if let Some(looked) = l.job.poll() {
                 i.looking = None;
-                looked_at(&mut i.view, looked);
+                looked_at(&mut i.view, looked.unwrap_or_else(|e| Looked::Failed(None, e)));
                 self.redraw();
             } else if !l.slow {
                 let left = KEEP_SHOWN.saturating_sub(l.since.elapsed());
@@ -363,8 +341,7 @@ impl Back {
             }
         }
         let View::Running(r) = &mut i.view else { return due };
-        let result = r.rx.try_recv().or_else(|e| if e == TryRecvError::Disconnected { Ok(Err(stopped())) } else { Err(e) });
-        if let Ok(result) = result {
+        if let Some(result) = r.job.poll().map(Result::flatten) {
             let root = i.root.clone();
             let View::Running(r) = std::mem::replace(&mut i.view, View::Asked) else { return due };
             let report = match result {
@@ -391,11 +368,6 @@ impl Back {
         }
         due
     }
-}
-
-/// That the import's thread ended without an answer.
-fn stopped() -> Error {
-    Error::new("io", "it stopped by itself")
 }
 
 /// What looking came to. A folder chosen that isn't Zotero's leaves what was found before.

@@ -31,6 +31,7 @@ pub use save_copy::ask_copy;
 pub use save_copy::{ask_save, leaving};
 pub use watch::{Followed, window_closed};
 
+use super::jobs::Job;
 use crate::app::App;
 use reader_i18n::t;
 use lanti_library::item::ANNOTATION_FILE;
@@ -41,7 +42,7 @@ use reader_ops::pdf::Ref;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 /// A tab showing a library attachment.
 pub struct Mode {
@@ -58,13 +59,15 @@ pub struct Mode {
     copies: Option<Vec<PathBuf>>,
     undo: Vec<Step>,
     redo: Vec<Step>,
-    /// The PDF's own annotations, once read, and what reads them (the attachment never changes, so
-    /// again only when others are hidden: the ones known stay meanwhile).
+    /// The PDF's own annotations, once read, and what reads them, kept once it has answered (the
+    /// attachment never changes, so again only when others are hidden: the ones known stay
+    /// meanwhile).
     own: Option<Arc<[Own]>>,
-    reading_own: Option<Arc<OnceLock<Arc<[Own]>>>>,
-    /// Whether it has any, for the command that copies them: looked for on a thread as soon as the
-    /// paper shows, `own` being read only for the list.
-    any_own: Option<Arc<OnceLock<bool>>>,
+    reading_own: Option<Job<Arc<[Own]>>>,
+    /// Whether it has any, for the command that copies them, and what looks for them as soon as
+    /// the paper shows, `own` being read only for the list.
+    has_own: bool,
+    any_own: Option<Job<bool>>,
     /// The list's comment being typed, and the name it's filtered by.
     pub typing: Option<super::annotation_list::Typing>,
     pub filter: Option<String>,
@@ -181,6 +184,7 @@ pub fn opened(s: &mut App, id: u64) {
         redo: Vec::new(),
         own: None,
         reading_own: None,
+        has_own: false,
         any_own: None,
         typing: None,
         filter: None,
@@ -204,7 +208,7 @@ pub fn reloaded(s: &mut App, i: usize) {
     let Some(m) = mode_mut(s, i) else { return };
     (m.shown.refs, m.shown.layer, m.shown.pages) = (Rc::default(), false, None);
     // Another PDF, with annotations of its own.
-    (m.own, m.reading_own, m.any_own) = (None, None, None);
+    (m.own, m.reading_own, m.has_own, m.any_own) = (None, None, false, None);
     // The document's own history starts again: what's left to undo here comes before all of it.
     for step in m.undo.iter_mut().chain(&mut m.redo) {
         step.at = 0;
@@ -293,7 +297,7 @@ fn read(s: &mut App, i: usize, own: Option<&str>) -> bool {
             if !hidden.iter().eq(m.shown.hidden.iter()) {
                 rehidden = true;
                 m.shown.hidden = hidden.into_iter().map(str::to_string).collect();
-                (m.reading_own, m.any_own) = (None, None);
+                (m.reading_own, m.has_own, m.any_own) = (None, false, None);
             }
             f.annotations.into_iter().filter(|a| a.file() == Some(m.file.as_str())).collect()
         }
@@ -432,8 +436,11 @@ pub fn poll(s: &mut App) -> bool {
             changed = true;
         }
     }
-    if !s.library.shown && mode(s, s.active).is_some_and(|m| m.any_own.is_none()) {
-        own::look_for_own(s, s.active);
+    if !s.library.shown {
+        if mode(s, s.active).is_some_and(|m| m.any_own.is_none()) {
+            own::look_for_own(s, s.active);
+        }
+        own::take_any(s, s.active);
     }
     if s.edit.nt.open && !s.library.shown {
         if mode(s, s.active).is_some_and(|m| m.reading_own.is_none()) {

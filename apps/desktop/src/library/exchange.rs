@@ -6,7 +6,7 @@
 //! read and written on a thread, and what came of it is said in the library's notice (or its error
 //! pill), over the paper too when it was asked for there.
 
-use super::jobs::guarded;
+use super::jobs::Job;
 use super::{Failed, annotations, notice, why};
 use crate::app::App;
 use lanti_library::{annotate, fsio, xfdf};
@@ -19,7 +19,6 @@ use rune::{El, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, Dialog, Kit};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender, channel};
 
 /// The attachment whose annotations go out or come in.
 #[derive(Clone, Debug)]
@@ -58,9 +57,13 @@ enum News {
     Failed { title: &'static str, why: String },
 }
 
+/// What a thread did, if there's something to say of it; or why it couldn't.
+type Done = Result<Option<News>, String>;
+
 #[derive(Default)]
 pub struct Exchange {
-    rx: Vec<Receiver<News>>,
+    /// Under way, each with the title of its error.
+    jobs: Vec<(&'static str, Job<Done>)>,
     /// The dialog for the marked copy, and whether the XFDF goes in it.
     marked: Option<(Paper, bool)>,
     /// Which annotations to take, asked of one after another: several files can be picked at once.
@@ -88,20 +91,9 @@ pub fn can_bring_own(s: &App) -> bool {
     can(s) && !super::shown(s) && annotations::has_own(s, s.active)
 }
 
-fn run(s: &mut App, title: &'static str, f: impl FnOnce(&Sender<News>) -> Result<(), String> + Send + 'static) {
-    let (tx, rx) = channel();
-    s.library.exchange.rx.push(rx);
+fn run(s: &mut App, title: &'static str, f: impl FnOnce() -> Done + Send + 'static) {
+    s.library.exchange.jobs.push((title, Job::spawn("library-exchange", f)));
     s.library.exchange.reading = !super::shown(s);
-    let spare = tx.clone();
-    let spawned = crate::background::spawn("library-exchange", move || {
-        if let Err(why) = guarded(|| f(&tx)).unwrap_or_else(|e| Err(why::why(&e))) {
-            drop(tx.send(News::Failed { title, why }));
-        }
-        super::wake();
-    });
-    if let Err(e) = spawned {
-        drop(spare.send(News::Failed { title, why: e.to_string() }));
-    }
 }
 
 // ---- Out ----
@@ -126,15 +118,14 @@ fn save(title: &str, name: String, kind: (&str, &'static [&'static str]), tx: &m
 fn save_marked(s: &mut App, tx: &mut Tx) {
     let Some((paper, embed)) = s.library.exchange.marked.take() else { return };
     save(t::library_export_marked_long(), format!("{}-annotated.pdf", paper.key), ("PDF", &["pdf"]), tx, move |s, to| {
-        run(s, t::library_couldnt_export_annotations(), move |tx| {
+        run(s, t::library_couldnt_export_annotations(), move || {
             annotations::guard(&to).map_err(|e| e.to_string())?;
             let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
             let (_, mut edit) = open(&paper.path())?;
             let done = own::draw_on(&mut edit, &f, &paper.file, embed).map_err(|e| e.message)?;
             // Rewritten: an update after the paper would keep what was taken off its pages.
             edit.save(&to, false, &SaveOptions { mode: SaveMode::Rewrite, new_file: true, ..SaveOptions::default() }).map_err(|e| e.message)?;
-            drop(tx.send(News::Exported { count: done.drawn, left: done.unlocated + done.skipped, to }));
-            Ok(())
+            Ok(Some(News::Exported { count: done.drawn, left: done.unlocated + done.skipped, to }))
         });
     });
 }
@@ -143,13 +134,12 @@ fn save_marked(s: &mut App, tx: &mut Tx) {
 pub fn export(s: &mut App, tx: &mut Tx) {
     let Some(paper) = paper(s) else { return };
     save(t::library_export_xfdf_long(), format!("{}.xfdf", paper.key), ("XFDF", &["xfdf"]), tx, move |s, to| {
-        run(s, t::library_couldnt_export_annotations(), move |tx| {
+        run(s, t::library_couldnt_export_annotations(), move || {
             annotations::guard(&to).map_err(|e| e.to_string())?;
             let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
             let out = xfdf::write(&f.annotations, &paper.file);
             fsio::save(&to, out.xml.as_bytes()).map_err(|e| super::why::why(&e))?;
-            drop(tx.send(News::Exported { count: out.count, left: out.unlocated + out.skipped.values().sum::<usize>(), to }));
-            Ok(())
+            Ok(Some(News::Exported { count: out.count, left: out.unlocated + out.skipped.values().sum::<usize>(), to }))
         });
     });
 }
@@ -215,7 +205,7 @@ pub fn all_xfdf(files: &[PathBuf]) -> bool {
 }
 
 fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
-    run(s, t::library_couldnt_import_annotations(), move |tx| {
+    run(s, t::library_couldnt_import_annotations(), move || {
         let (doc, edit) = open(&paper.path())?;
         let pdf = |doc: &Document, edit: &EditDoc, hidden: &[&str]| -> Result<_, String> {
             let brought = own::bring(edit, &inspect(doc)?, hidden, which);
@@ -239,15 +229,13 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
                 Ok(own::Brought { marks: x.marks, source: Source::Embedded, pages_only: 0, skipped: x.skipped, unread: None })
             }
         };
-        let news = match brought {
+        Ok(Some(match brought {
             Err(Differs(count)) => News::Differ { paper, from, count },
             Ok(b) => {
                 let done = own::import(&paper.dir, &paper.file, (&doc, &edit), b.marks, false).map_err(|e| super::why::why(&e))?;
                 News::Imported { paper, done, skipped: b.skipped.values().sum() }
             }
-        };
-        drop(tx.send(news));
-        Ok(())
+        }))
     });
 }
 
@@ -256,16 +244,16 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
 pub fn added(s: &mut App, dir: &Path) {
     let dir = dir.to_path_buf();
     let reading = s.library.exchange.reading;
-    run(s, t::library_couldnt_import_annotations(), move |tx| {
+    run(s, t::library_couldnt_import_annotations(), move || {
         let item = lanti_library::Item::load(&dir, "", Vec::new());
         // Not said when it doesn't open: adding it said so, and nothing was asked of this.
         if let Some(p) = Paper::of(&item)
             && let Ok((doc, _)) = open(&p.path())
             && own::embedded(&inspect(&doc)?).is_some_and(|x| x.is_ok_and(|x| !x.marks.is_empty()))
         {
-            drop(tx.send(News::Came(p)));
+            return Ok(Some(News::Came(p)));
         }
-        Ok(())
+        Ok(None)
     });
     s.library.exchange.reading = reading;
 }
@@ -280,11 +268,10 @@ pub(super) fn bring_all(s: &mut App, papers: Vec<Paper>) {
 /// What came of it.
 pub fn poll(s: &mut App) -> bool {
     let mut news = Vec::new();
-    s.library.exchange.rx.retain(|rx| loop {
-        match rx.try_recv() {
-            Ok(n) => news.push(n),
-            Err(e) => return e == std::sync::mpsc::TryRecvError::Empty,
-        }
+    s.library.exchange.jobs.retain(|(title, job)| {
+        let Some(done) = job.poll() else { return true };
+        news.extend(done.unwrap_or_else(|e| Err(why::why(&e))).unwrap_or_else(|why| Some(News::Failed { title, why })));
+        false
     });
     let any = !news.is_empty();
     for n in news {
