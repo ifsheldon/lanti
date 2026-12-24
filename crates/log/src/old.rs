@@ -89,10 +89,6 @@ fn clear_file(path: &Path, from: &[u8]) -> std::io::Result<()> {
         out.flush()?;
         // Windows replaces no file that is open here.
         drop(old);
-        if out.get_ref().metadata()?.len() == 0 {
-            std::fs::remove_file(&new)?;
-            return std::fs::remove_file(path);
-        }
         drop(out);
         std::fs::rename(&new, path)
     })();
