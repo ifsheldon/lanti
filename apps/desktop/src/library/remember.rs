@@ -411,6 +411,12 @@ pub fn item_status(s: &App, item: &lanti_library::Item) -> Option<Status> {
     r.status(root, r.hash_of(item)?, item.added.as_deref())
 }
 
+/// Whether every one of `items` is read, of those whose status is known (`item_status`); `None`
+/// when none is.
+pub fn all_read(s: &App, items: &[&lanti_library::Item]) -> Option<bool> {
+    items.iter().filter_map(|i| item_status(s, i)).map(|st| st == Status::Read).reduce(|a, b| a && b)
+}
+
 /// What decides the status of an attachment the store has no row for ([`reading::reading_status`]): the root of
 /// its item's project, as rows are keyed (the open project's root when it's in it), and the
 /// item's `added` (Unix seconds), read from its `metadata.toml` now.

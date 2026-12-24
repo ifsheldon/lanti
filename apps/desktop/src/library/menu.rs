@@ -70,8 +70,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let has = super::main_attachment(item).is_some();
     // Mark as read or unread, for attachments whose status the library can keep: with several,
     // unread unless every one is read.
-    let statuses: Vec<_> = if many { super::targets(s).into_iter().filter_map(|it| super::remember::item_status(s, it)).collect() } else { has.then(|| super::remember::item_status(s, item)).flatten().into_iter().collect() };
-    let status = (!statuses.is_empty()).then(|| statuses.iter().all(|st| *st == super::remember::Status::Read));
+    let status = (many || has).then(|| super::remember::all_read(s, &targets)).flatten();
     let mut rows = Rows::new()
         .item_if(has && !many, MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .group()

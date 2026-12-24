@@ -227,9 +227,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
     let bib = small(Button::new(t::library_copy_bibtex())).on_press(super::copy_bibtex).build(k).key("library-copy-bib");
     let keys = small(Button::new(t::library_copy_keys())).on_press(super::copy_key).build(k).key("library-copy-keys");
     // Read once every one of them is; else marking reads them all.
-    let statuses: Vec<_> = items.iter().filter_map(|i| super::remember::item_status(s, i)).collect();
-    let status = (!statuses.is_empty()).then(|| {
-        let read = statuses.iter().all(|st| *st == super::remember::Status::Read);
+    let status = super::remember::all_read(s, items).map(|read| {
         small(Button::new(if read { t::library_mark_unread() } else { t::library_mark_read() })).icon(if read { &UNREAD } else { &READ }).on_press(super::toggle_read).build(k).key("library-read")
     });
     // The items themselves, as the row menu's; another project's are never this one's to delete.

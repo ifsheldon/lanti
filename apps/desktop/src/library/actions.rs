@@ -115,10 +115,10 @@ pub fn targets(s: &App) -> Vec<&Item> {
 
 /// Mark the selected items read, or unread once they all are (the details pane, the row's menu).
 pub fn toggle_read(s: &mut App, _tx: &mut Tx) {
-    use remember::Status;
-    let known: Vec<(String, Status)> = targets(s).into_iter().filter_map(|it| Some((remember::item_hash(s, it)?, remember::item_status(s, it)?))).collect();
-    let to = if !known.is_empty() && known.iter().all(|(_, st)| *st == Status::Read) { Status::Unread } else { Status::Read };
-    for (hash, _) in known {
+    let items = targets(s);
+    let to = if remember::all_read(s, &items) == Some(true) { remember::Status::Unread } else { remember::Status::Read };
+    let known: Vec<String> = items.into_iter().filter(|it| remember::item_status(s, it).is_some()).filter_map(|it| remember::item_hash(s, it)).collect();
+    for hash in known {
         remember::set_status(s, &hash, to);
     }
 }
