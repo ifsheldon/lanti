@@ -311,7 +311,7 @@ impl<'a> Parser<'a> {
     fn gap(&mut self) {
         self.ws();
         while self.percent && self.peek() == Some(b'%') {
-            let line = self.rest().split('\n').next().unwrap_or_default();
+            let line = self.rest().split(['\n', '\r']).next().unwrap_or_default();
             self.notes.push(line);
             self.i += line.len();
             self.ws();
@@ -528,13 +528,15 @@ impl<'a> Parser<'a> {
     /// file with it.
     fn loose(&mut self) -> Loose {
         let mut out = Loose::default();
+        // A lone `\r` ends the lines of files from old Macs.
+        let end = if self.s.contains('\n') { '\n' } else { '\r' };
         // Counted on from the last `@`: from the start each time is quadratic.
         let (mut line, mut line_start, mut counted) = (1, 0, 0);
         // Where the text outside blocks starts.
         let mut outside = self.i;
         let comment = |out: &mut Loose, text: &str| {
             // The `%` people start such lines with isn't part of what they say.
-            let text = text.lines().map(|l| l.trim_start().strip_prefix('%').map_or(l, |r| r.trim_start_matches('%').trim_start())).collect::<Vec<_>>().join("\n");
+            let text = text.split(end).map(|l| l.trim_suffix('\r')).map(|l| l.trim_start().strip_prefix('%').map_or(l, |r| r.trim_start_matches('%').trim_start())).collect::<Vec<_>>().join("\n");
             let text = text.trim();
             // A bracket left over isn't one.
             if text.contains(char::is_alphanumeric) {
@@ -544,8 +546,8 @@ impl<'a> Parser<'a> {
         while let Some(at) = self.rest().find('@').map(|n| n + self.i) {
             self.i = at + 1;
             let since = self.span(counted, at);
-            line += since.matches('\n').count();
-            line_start = since.rfind('\n').map_or(line_start, |n| counted + n + 1);
+            line += since.matches(end).count();
+            line_start = since.rfind(end).map_or(line_start, |n| counted + n + 1);
             counted = at;
             let starts_line = self.span(line_start, at).trim_start().is_empty();
             let head = self.head();
@@ -650,10 +652,10 @@ pub fn parse_loose(src: &str) -> Loose {
 /// when none does.
 fn next_block(s: &str, from: usize) -> usize {
     let mut at = from;
-    while let Some(n) = s.get(at..).and_then(|r| r.find('\n')) {
+    while let Some(n) = s.get(at..).and_then(|r| r.find(['\n', '\r'])) {
         at += n + 1;
         let line = s.get(at..).unwrap_or_default();
-        let line = line.split('\n').next().unwrap_or_default();
+        let line = line.split(['\n', '\r']).next().unwrap_or_default();
         if crate::opens_entry(line.trim_start()) {
             return at + (line.len() - line.trim_start().len());
         }
