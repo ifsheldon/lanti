@@ -176,6 +176,9 @@ pub fn rename(project: &Project, parts: &[String], name: &str) -> Result<(Vec<St
     let _held = guard::projects([project.root.as_path()])?;
     // As they are now, not as the caller last read the project.
     let links = scan::folders(project).links;
+    if parts.last().is_some_and(|p| p == name) {
+        return Err(Error::new("invalid_argument", format!("the collection is called {name} already")));
+    }
     check_rename(project, parts, name).map_err(|p| p.error(name))?;
     let found = folders(project, parts);
     if found.is_empty() {
