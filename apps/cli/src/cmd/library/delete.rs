@@ -1,7 +1,7 @@
 //! `lib delete`: items and collections to the system's trash, where they can be taken back from
 //! (`lanti_library::delete` says the rules; the app's Delete is the same without its Undo).
 
-use super::common::{BadLinkDoc, bad_links, note_bad_links, rel};
+use super::common::{BadLinkDoc, bad_links, ended, note_bad_links, rel};
 use super::transfer::classify;
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
@@ -86,7 +86,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         print_doc(&doc)?;
     }
     note_bad_links(&doc.bad_links);
-    out.first_exit.map_or(Ok(()), |exit| Err(Fail { reported: true, ..Fail::new("delete_failed", exit, "") }))
+    ended(out.first_exit, "delete_failed")
 }
 
 struct Report<'a> {
@@ -110,9 +110,8 @@ impl Report<'_> {
         match went {
             Ok(()) => self.add(key, dir, "deleted", None, None),
             Err(e) => {
-                let f = fail(e);
-                self.first_exit.get_or_insert(f.exit);
-                self.add(key, dir, "failed", None, Some(ErrorDoc::new(f.code, f.message.clone(), f.hint)));
+                let e = ErrorDoc::of(e, &mut self.first_exit);
+                self.add(key, dir, "failed", None, Some(e));
             }
         }
     }

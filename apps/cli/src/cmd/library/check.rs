@@ -1,6 +1,6 @@
 //! `lib check`: every problem in the project.
 
-use super::common::{ProjectDoc, project, project_doc};
+use super::common::{ProjectDoc, ended, project, project_doc};
 use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
@@ -66,9 +66,5 @@ pub(super) fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(
         }
         line(format!("{} items, {} errors, {} warnings", doc.items, doc.errors, doc.warnings))?;
     }
-    if errors > 0 {
-        // Reported above; only the exit status is left.
-        return Err(Fail { reported: true, ..Fail::new("problems_found", 1, "") });
-    }
-    Ok(())
+    ended((errors > 0).then_some(1), "problems_found")
 }

@@ -5,7 +5,7 @@
 //! command; the target is `--to-project DIR` or `--to-global`, else the source itself.
 
 use super::store::tell_once;
-use super::common::{BadLinkDoc, bad_links, global_project, note_bad_links, rel};
+use super::common::{BadLinkDoc, bad_links, ended, global_project, note_bad_links, rel};
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
 use crate::cmd::library_ingest::{ErrorDoc, ExistingDoc};
@@ -263,9 +263,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
                 TransferStatus::Duplicate
             }
             Status::Failed(e) => {
-                let f = fail(e.clone());
-                first_exit.get_or_insert(f.exit);
-                d.error = Some(ErrorDoc::new(f.code, f.message.clone(), f.hint));
+                d.error = Some(ErrorDoc::of(e.clone(), &mut first_exit));
                 TransferStatus::Failed
             }
         };
@@ -275,11 +273,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     for (from, to, status) in &report.named {
         let (status, error) = match status {
             Status::Done => (done_status(mode), None),
-            Status::Failed(e) => {
-                let f = fail(e.clone());
-                first_exit.get_or_insert(f.exit);
-                (TransferStatus::Failed, Some(ErrorDoc::new(f.code, f.message.clone(), f.hint)))
-            }
+            Status::Failed(e) => (TransferStatus::Failed, Some(ErrorDoc::of(e.clone(), &mut first_exit))),
             Status::Unchanged | Status::Duplicate { .. } => (TransferStatus::Unchanged, None),
         };
         named.push(TransferCollectionDoc { status, from: rel(&src_p.root, from), to: rel(&to_p.root, to), error });
@@ -321,18 +315,12 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
         note(format!("warning: links here lead into {} now: {}", to_p.root.display(), doc.now_outside.join(", ")));
     }
     note_bad_links(&doc.bad_links);
-    match first_exit {
-        Some(exit) => Err(Fail { reported: true, ..Fail::new(
-            match mode {
-                Mode::Copy => "copy_failed",
-                Mode::Move => "move_failed",
-                Mode::Link => "link_failed",
-            },
-            exit,
-            "",
-        ) }),
-        None => Ok(()),
-    }
+    let code = match mode {
+        Mode::Copy => "copy_failed",
+        Mode::Move => "move_failed",
+        Mode::Link => "link_failed",
+    };
+    ended(first_exit, code)
 }
 
 fn print_doc(doc: &LibTransferDoc) -> Result<(), Fail> {
@@ -424,11 +412,7 @@ pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
         let (status, from, to, error) = match r {
             Ok((_, Taken::Link(dir))) => ("unlinked", Some(rel(&p.root, &dir)), None, None),
             Ok((_, Taken::ToLink { from, to, .. } | Taken::ToTop { from, to })) => ("moved", Some(rel(&p.root, &from)), Some(rel(&p.root, &to)), None),
-            Err(e) => {
-                let f = fail(e);
-                first_exit.get_or_insert(f.exit);
-                ("failed", None, None, Some(ErrorDoc::new(f.code, f.message.clone(), f.hint)))
-            }
+            Err(e) => ("failed", None, None, Some(ErrorDoc::of(e, &mut first_exit))),
         };
         doc.results.push(UnlinkResultDoc { key, status: status.into(), from, to, error });
     }
@@ -445,5 +429,5 @@ pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
         }
     }
     note_bad_links(&doc.bad_links);
-    first_exit.map_or(Ok(()), |exit| Err(Fail { reported: true, ..Fail::new("unlink_failed", exit, "") }))
+    ended(first_exit, "unlink_failed")
 }

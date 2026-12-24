@@ -1,7 +1,7 @@
 //! `lib import zotero`: a Zotero library into the project (`lanti_library_zotero` does the work
 //! and says the rules). Nothing is written to Zotero's data, and Zotero may be running.
 
-use super::common::rel;
+use super::common::{ended, rel};
 use super::{ProjectArgs, ProjectDoc, exit_for, fail, project, project_doc, schema};
 use crate::Global;
 use crate::cmd::library_ingest::ErrorDoc;
@@ -172,7 +172,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         for (title, e) in &report.failed_notes {
             err_line(&format!("error[{}]: the note {title}: {}", e.code, e.message));
         }
-        return Err(Fail { reported: true, ..Fail::new("import_failed", 3, "") });
+        return ended(Some(3), "import_failed");
     }
     Ok(())
 }
@@ -242,10 +242,7 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
             zotero::Status::Completed => ("completed", None),
             zotero::Status::Already => ("already", None),
             zotero::Status::Duplicate(rule) => ("duplicate", Some(ErrorDoc::new("duplicate", format!("the project has it: {} ({})", i.key, rule.describe()), None))),
-            zotero::Status::Failed(e) => {
-                let f = fail(e.clone());
-                ("failed", Some(ErrorDoc::new(f.code, f.message.clone(), f.hint)))
-            }
+            zotero::Status::Failed(e) => ("failed", Some(ErrorDoc::of(e.clone(), &mut None))),
         };
         results.push(ImportResultDoc {
             zotero: i.link.clone(),

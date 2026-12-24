@@ -44,6 +44,12 @@ pub(crate) fn fail(e: lanti_library::Error) -> Fail {
     f
 }
 
+/// The end of a command that has reported each thing that failed: the exit status is what is left
+/// to give, and there is none when nothing did.
+pub(super) fn ended(first_exit: Option<u8>, code: &'static str) -> Result<(), Fail> {
+    first_exit.map_or(Ok(()), |exit| Err(Fail { reported: true, ..Fail::new(code, exit, "") }))
+}
+
 pub(super) fn registry_path() -> Option<PathBuf> {
     dirs::app_config_dir(brand::BUNDLE_ID).map(|d| d.join("projects.toml"))
 }

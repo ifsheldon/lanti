@@ -3,7 +3,7 @@
 //! A command line never asks: what the app would ask about (the same arXiv paper in another
 //! version) is an error naming the choices, each an option.
 
-use crate::cmd::library::common::rel;
+use crate::cmd::library::common::{ended, rel};
 use crate::cmd::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
 use crate::Global;
 use super::schema;
@@ -12,7 +12,7 @@ use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch;
 use lanti_library::ingest::{self, Action, AddError, AddOptions, Added, Ingest, NewVersion, Request, Services};
 use lanti_library::net::Net;
-use lanti_library::Library;
+use lanti_library::{Error, Library};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::VecDeque;
@@ -89,6 +89,14 @@ pub struct ErrorDoc {
 impl ErrorDoc {
     pub fn new(code: impl Into<String>, message: impl Into<String>, hint: Option<String>) -> Self {
         ErrorDoc { code: code.into(), message: message.into(), hint }
+    }
+
+    /// What went wrong with one of several things; the command ends with the first one's exit
+    /// status ([`ended`]).
+    pub(crate) fn of(e: Error, first_exit: &mut Option<u8>) -> Self {
+        let f = fail(e);
+        first_exit.get_or_insert(f.exit);
+        ErrorDoc::new(f.code, f.message, f.hint)
     }
 }
 
@@ -319,10 +327,8 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 d
             }
             Err(AddError::Failed(e)) => {
-                let f = fail(e);
-                first_exit.get_or_insert(f.exit);
                 let mut d = result_doc(&label, "failed");
-                d.error = Some(ErrorDoc { code: f.code.into(), message: f.message.clone(), hint: f.hint });
+                d.error = Some(ErrorDoc::of(e, &mut first_exit));
                 d
             }
         };
@@ -335,10 +341,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     } else {
         print_add(&doc)?;
     }
-    match first_exit {
-        Some(exit) => Err(Fail { reported: true, ..Fail::new("add_failed", exit, "") }),
-        None => Ok(()),
-    }
+    ended(first_exit, "add_failed")
 }
 
 fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
@@ -507,10 +510,8 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 d.hash_recorded = f.hash_recorded;
             }
             Err(e) => {
-                let f = fail(e);
-                first_exit.get_or_insert(f.exit);
                 d.status = "failed".into();
-                d.error = Some(ErrorDoc { code: f.code.into(), message: f.message.clone(), hint: f.hint });
+                d.error = Some(ErrorDoc::of(e, &mut first_exit));
             }
         }
         files.push(d);
@@ -536,8 +537,5 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             line("nothing missing")?;
         }
     }
-    match first_exit {
-        Some(exit) => Err(Fail { reported: true, ..Fail::new("fetch_failed", exit, "") }),
-        None => Ok(()),
-    }
+    ended(first_exit, "fetch_failed")
 }
