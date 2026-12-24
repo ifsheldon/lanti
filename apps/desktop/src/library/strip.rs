@@ -99,6 +99,10 @@ pub fn show(s: &mut App) {
         s.library.shown = true;
         s.search_open = false;
         s.goto_open = false;
+        // As behind another tab: a page flung on a touchpad stops where it is.
+        if let Some(t) = s.tabs.get_mut(s.active) {
+            t.view.stop_scroll_motion();
+        }
     }
 }
 

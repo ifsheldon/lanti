@@ -309,6 +309,9 @@ fn take_in(s: &mut App, m: Moving) {
     s.shared.exchange.moved.borrow_mut().insert(id, s.id);
     crate::documents::moved(s, id);
     s.prev_tab = s.tab().map(|t| t.id);
+    if let Some(t) = s.tabs.get_mut(s.active) {
+        t.view.stop_scroll_motion();
+    }
     s.tabs.insert(at, *m.tab);
     s.active = at;
     if let Some(at) = m.saved {
