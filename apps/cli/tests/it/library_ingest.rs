@@ -655,6 +655,12 @@ fn fetch_restores_missing_files_and_refuses_wrong_bytes() {
     // A file that failed to download at ingest: fetched later, its hash then written.
     e.can("resolve/arxiv/1706.03762.bib", ATTENTION_BIB.as_bytes());
     e.added(&["1706.03762"]);
+    // A page to sign in at isn't the PDF: not kept, and its hash not taken for the paper's.
+    e.can("download/arxiv.org/pdf/1706.03762", b"<html>Sign in</html>");
+    let before = snapshot(&e.p);
+    let (v, code) = e.json(&["fetch", "vaswani2017attention"], None);
+    assert_eq!((code, v["files"][0]["error"]["code"].as_str()), (4, Some("not_a_pdf")), "{v}");
+    assert_eq!(snapshot(&e.p), before);
     e.can("download/arxiv.org/pdf/1706.03762", &pdf);
     let (v, _) = e.json(&["fetch", "vaswani2017attention"], None);
     assert_eq!(v["files"][0]["hash_recorded"], true);

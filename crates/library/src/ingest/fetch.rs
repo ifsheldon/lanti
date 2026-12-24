@@ -3,10 +3,9 @@
 //! A file whose bytes don't match is not kept. The URLs come from files other people write, so
 //! only `https://` is followed.
 
-use crate::item::LOCK_FILE;
-use crate::lock::{self, LockEntry};
+use crate::lock::LockEntry;
 use crate::net::{DownloadOptions, Downloader};
-use crate::{Error, Item, Result, item};
+use crate::{Error, Item, Result, guard, item};
 use std::path::{Path, PathBuf};
 
 /// The largest tracked asset fetched (a talk's video); an attachment, a PDF, is capped at
@@ -51,8 +50,9 @@ pub struct Fetched {
 }
 
 /// Download one missing file, check it, and write it in place atomically (a hidden temporary
-/// file beside it, renamed). `hash_mismatch` when the bytes aren't the locked ones; `no_url`
-/// when the lock says nowhere to get it.
+/// file beside it, renamed). `hash_mismatch` when the bytes aren't the locked ones, `not_a_pdf`
+/// when nothing says what they should be and a PDF is wanted; `no_url` when the lock says nowhere
+/// to get it.
 pub fn fetch(m: &Missing, d: &dyn Downloader) -> Result<Fetched> {
     let target = m.path();
     let url = m.entry.url.as_deref().ok_or_else(|| Error::new("no_url", format!("lock.toml gives no URL for {}", m.entry.name)).at(&target))?;
@@ -77,32 +77,39 @@ pub fn fetch(m: &Missing, d: &dyn Downloader) -> Result<Fetched> {
     let result = (|| {
         let got = d.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, https_only: true }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
         let hash = got.hash;
-        if let Some(want) = &m.entry.hash
-            && *want != hash
-        {
-            return Err(Error::new("hash_mismatch", format!("{url} gave other bytes than lock.toml lists for {} ({hash}, not {want})", m.entry.name)).at(&target));
+        // As the file is now: the download took its time.
+        let _item = guard::item(&m.dir);
+        let mut l = item::read_lock(&m.dir)?;
+        let listed = l.entries().into_iter().find(|e| e.name == m.entry.name);
+        let mut hash_recorded = false;
+        match listed.as_ref().unwrap_or(&m.entry).hash.as_ref() {
+            Some(want) if *want != hash => {
+                return Err(Error::new("hash_mismatch", format!("{url} gave other bytes than lock.toml lists for {} ({hash}, not {want})", m.entry.name)).at(&target));
+            }
+            Some(_) => {}
+            // The first fetch of a file ingest couldn't download: from now on these bytes are it.
+            // A page to sign in at, taken for the paper, would have the paper refused for ever.
+            None if Path::new(&m.entry.name).extension().is_some_and(|e| e.eq_ignore_ascii_case(super::PDF)) && !super::looks_like_pdf(&tmp) => {
+                return Err(Error::new("not_a_pdf", format!("{url} didn't give a PDF")).at(&target));
+            }
+            None => {
+                l.upsert(&LockEntry { hash: Some(hash.clone()), ..m.entry.clone() });
+                hash_recorded = true;
+            }
         }
         if target.exists() {
             return Err(Error::new("key_exists", format!("{} appeared meanwhile", target.display())).at(&target));
         }
         std::fs::rename(&tmp, &target).map_err(|e| Error::io(&target, e))?;
-        Ok((got.bytes, hash))
+        if hash_recorded {
+            item::write_lock(&m.dir, &l)?;
+        }
+        Ok(Fetched { bytes: got.bytes, hash, hash_recorded })
     })();
-    let (bytes, hash) = result.map_err(|e| match std::fs::remove_file(&tmp) {
+    result.map_err(|e| match std::fs::remove_file(&tmp) {
         // Gone, or never made: the download's own error is the one to report.
         Ok(()) => e,
         Err(rm) if rm.kind() == std::io::ErrorKind::NotFound => e,
         Err(rm) => e.also(format!("and {} was left behind ({rm})", tmp.display())),
-    })?;
-    let mut hash_recorded = false;
-    if m.entry.hash.is_none() {
-        // The first fetch of a file ingest couldn't download: from now on these bytes are it.
-        let path = m.dir.join(LOCK_FILE);
-        let text = crate::fsio::read_opt(&path)?.unwrap_or_default();
-        let mut l = lock::Lock::parse(&text).map_err(|e| Error::new("unparseable", e).at(&path))?;
-        l.upsert(&LockEntry { hash: Some(hash.clone()), ..m.entry.clone() });
-        item::write_lock(&m.dir, &l)?;
-        hash_recorded = true;
-    }
-    Ok(Fetched { bytes, hash, hash_recorded })
+    })
 }
