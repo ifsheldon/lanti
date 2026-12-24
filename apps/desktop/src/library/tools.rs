@@ -15,6 +15,7 @@ use lanti_library::skill;
 use reader_i18n::t;
 use rune::{El, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -49,47 +50,86 @@ struct Found {
     skill: Vec<skill::Copy>,
 }
 
+/// Something to do off the main thread.
+struct Job {
+    /// The tools it installs or removes; none for a look alone.
+    tools: Vec<Tool>,
+    /// The welcome's install: the library says so if it needs the person.
+    tell: bool,
+    run: fn(Tool) -> Result<(), String>,
+}
+
 struct Shared {
     found: Option<Found>,
-    /// A look, or a change, is under way.
+    /// A job is running.
     busy: bool,
-    changing: Option<Tool>,
+    /// The tools being changed, by it or by those waiting.
+    changing: Vec<Tool>,
+    waiting: VecDeque<Job>,
     failed: Vec<(Tool, String)>,
-    /// The welcome's install is done: the library says so if it needs the person.
+    /// The welcome's install is done.
     tell: bool,
 }
 
-static SHARED: Mutex<Shared> = Mutex::new(Shared { found: None, busy: false, changing: None, failed: Vec::new(), tell: false });
+static SHARED: Mutex<Shared> = Mutex::new(Shared { found: None, busy: false, changing: Vec::new(), waiting: VecDeque::new(), failed: Vec::new(), tell: false });
 
 fn shared() -> std::sync::MutexGuard<'static, Shared> {
     SHARED.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Runs `f` on a thread, one at a time, then looks at what is there and shows it.
-fn work(changing: Option<Tool>, tell: bool, f: impl FnOnce() -> Vec<(Tool, String)> + Send + 'static) {
+/// Runs `job` on a thread, then looks at what is there and shows it. One at a time: what the person
+/// asked for while another runs (the welcome's first look can wait seconds for the shell) is done
+/// after it.
+fn work(job: Job) {
     {
         let mut sh = shared();
-        if sh.busy {
+        // Every job ends in a look.
+        if sh.busy && job.tools.is_empty() {
             return;
         }
-        sh.busy = true;
-        sh.changing = changing;
-    }
-    let spawned = std::thread::Builder::new().name("tools".into()).spawn(move || {
-        let failed = f();
-        for (tool, why) in &failed {
-            tracing::warn!("couldn't change the {tool:?}: {why}");
+        sh.changing.extend(&job.tools);
+        sh.waiting.push_back(job);
+        if std::mem::replace(&mut sh.busy, true) {
+            return;
         }
-        let found = look();
-        let mut sh = shared();
-        *sh = Shared { found: Some(found), busy: false, changing: None, failed, tell };
-        drop(sh);
-        super::wake();
+    }
+    let spawned = std::thread::Builder::new().name("tools".into()).spawn(|| {
+        while let Some(job) = next() {
+            let failed: Vec<(Tool, String)> = job.tools.iter().filter_map(|t| (job.run)(*t).err().map(|e| (*t, e))).collect();
+            for (tool, why) in &failed {
+                tracing::warn!("couldn't change the {tool:?}: {why}");
+            }
+            let found = look();
+            let mut sh = shared();
+            sh.found = Some(found);
+            sh.changing.drain(..job.tools.len());
+            sh.failed.retain(|(t, _)| !job.tools.contains(t));
+            sh.failed.extend(failed);
+            sh.tell |= job.tell;
+            drop(sh);
+            super::wake();
+        }
     });
     if let Err(e) = spawned {
         tracing::warn!("can't look at the command line and skill: {e}");
-        shared().busy = false;
+        let mut sh = shared();
+        sh.busy = false;
+        sh.changing.clear();
+        sh.waiting.clear();
     }
+}
+
+/// The next job; without one, the thread ends.
+fn next() -> Option<Job> {
+    let mut sh = shared();
+    let job = sh.waiting.pop_front();
+    sh.busy = job.is_some();
+    drop(sh);
+    job
+}
+
+fn only_look() {
+    work(Job { tools: Vec::new(), tell: false, run: |_| Ok(()) });
 }
 
 fn look() -> Found {
@@ -117,20 +157,11 @@ fn remove(tool: Tool) -> Result<(), String> {
     }
 }
 
-fn change(tool: Tool, f: fn(Tool) -> Result<(), String>) {
-    work(Some(tool), false, move || f(tool).err().map(|e| (tool, e)).into_iter().collect());
-}
-
 /// The welcome's switch was on: both, and a notice only when the person has something
 /// to do.
 pub fn install_all() {
-    work(None, true, || {
-        let mut tools = vec![Tool::Skill];
-        if !matches!(system::state(), Command::Absent | Command::Move) {
-            tools.push(Tool::Command);
-        }
-        tools.into_iter().filter_map(|t| install(t).err().map(|e| (t, e))).collect()
-    });
+    let run = |tool| if tool == Tool::Command && matches!(system::state(), Command::Absent | Command::Move) { Ok(()) } else { install(tool) };
+    work(Job { tools: vec![Tool::Skill, Tool::Command], tell: true, run });
 }
 
 /// As a released app starts: what an earlier version installed brought up to this one. A build
@@ -188,7 +219,7 @@ pub fn installed() -> bool {
 pub fn must_move() -> bool {
     let found = shared().found.as_ref().map(|f| f.command == Some(Command::Move));
     if found.is_none() {
-        work(None, false, Vec::new);
+        only_look();
     }
     found.unwrap_or(false)
 }
@@ -197,19 +228,19 @@ pub fn must_move() -> bool {
 pub fn settings(k: &Kit) -> El {
     let (found, changing, failed) = {
         let sh = shared();
-        (sh.found.clone(), sh.changing, sh.failed.clone())
+        (sh.found.clone(), sh.changing.clone(), sh.failed.clone())
     };
     if found.is_none() {
-        work(None, false, Vec::new);
+        only_look();
     }
     // The shell takes a moment to answer: the rows stand meanwhile, and their buttons wait.
     let waiting = found.is_none();
     let found = found.unwrap_or_else(|| Found { command: system::carries().then_some(Command::Missing), skill: Vec::new() });
     let failed = |tool| failed.iter().find(|(t, _)| *t == tool).map(|(_, why)| why.clone());
     let small = |words: String, color| text(words).font(k.ty.small).color(color).wrap().w_full();
-    let button = |tool: Tool, label: &str, key: &str, f: fn(Tool) -> Result<(), String>| {
+    let button = |tool: Tool, label: &str, key: &str, run: fn(Tool) -> Result<(), String>| {
         let b = Button::new(label.to_string()).control_size(ControlSize::Regular);
-        let b = if waiting || changing == Some(tool) { b.variant(ButtonVariant::Loading) } else { b.variant(ButtonVariant::Neutral).on_press(move |_: &mut App| change(tool, f)) };
+        let b = if waiting || changing.contains(&tool) { b.variant(ButtonVariant::Loading) } else { b.variant(ButtonVariant::Neutral).on_press(move |_: &mut App| work(Job { tools: vec![tool], tell: false, run })) };
         b.build(k).key(key.to_string())
     };
     let mut rows = Vec::new();
