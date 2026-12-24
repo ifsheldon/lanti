@@ -1,6 +1,6 @@
 //! `lib rename`: an item's citation key.
 
-use super::common::{bad_links, fail, note_bad_links, path_str, project, read_all};
+use super::common::{BadLinkDoc, bad_links, fail, note_bad_links, path_str, project, read_all};
 use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
@@ -42,14 +42,19 @@ pub struct LibRenameDoc {
     /// Files in the folder rewritten (ref.bib always).
     writes: Vec<String>,
     dry_run: bool,
+    /// Links to the item that couldn't be made right after it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    bad_links: Vec<BadLinkDoc>,
 }
 
 pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let lib = read_all(&p);
     let mut plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
+    let mut bad = Vec::new();
     if !a.dry_run {
-        note_bad_links(&bad_links(&p.root, &plan.apply().map_err(fail)?));
+        bad = bad_links(&p.root, &plan.apply().map_err(fail)?);
+        note_bad_links(&bad);
         // What the app's state store keeps of the item follows its key (spec 8).
         crate::library_state::Remember::default().renamed(&p.root, &plan.old, &plan.new);
     }
@@ -62,6 +67,7 @@ pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result
         moves: plan.moves.iter().map(|(f, t)| MoveDoc { from: f.clone(), to: t.clone() }).collect(),
         writes: plan.writes.iter().map(|(f, _)| f.clone()).collect(),
         dry_run: a.dry_run,
+        bad_links: bad,
     };
     if g.json {
         return print_json(&doc);
