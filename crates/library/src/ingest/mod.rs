@@ -141,7 +141,7 @@ pub struct Added {
     /// the folder again. `None` for a dry run and for a PDF put into an existing item.
     pub item: Option<Item>,
     /// For [`Action::Replaced`]: what became of its annotations, or why they couldn't be looked
-    /// for. The PDF is in either way. `None` in a dry run.
+    /// for. The PDF is in either way. `None` in a dry run, which looks for none.
     pub relocated: Option<Result<Relocated>>,
 }
 

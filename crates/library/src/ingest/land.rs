@@ -162,6 +162,7 @@ impl Ingest<'_> {
     pub(super) fn land(&mut self, ready: Vec<(std::result::Result<Ready, AddError>, &AddOptions)>) -> Vec<Outcome> {
         let mut out: Vec<Option<Outcome>> = Vec::with_capacity(ready.len());
         let mut left: Vec<(usize, NewItem, &AddOptions)> = Vec::new();
+        let dry: Vec<bool> = ready.iter().map(|(_, o)| o.dry_run).collect();
         for (at, (r, opts)) in ready.into_iter().enumerate() {
             out.push(match r {
                 Ok(Ready::New(new)) => {
@@ -188,12 +189,12 @@ impl Ingest<'_> {
         }
         // Another file may set the text elsewhere: the annotations follow it (spec 5), whoever
         // replaced it. Reading the PDF takes its time, so the project isn't held any more.
-        let mut out: Vec<Outcome> = out.into_iter().flatten().collect();
-        for a in out.iter_mut().filter_map(|r| r.as_mut().ok()).filter(|a| a.action == Action::Replaced && a.attachment.as_ref().is_some_and(|e| e.hash.is_some())) {
+        let replaced = out.iter_mut().zip(dry).filter_map(|(r, dry)| r.as_mut()?.as_mut().ok().filter(|a| a.action == Action::Replaced && !dry));
+        for a in replaced {
             let marked = self.lib.items.iter().any(|i| i.dir == a.dir && i.has_annotations);
             a.relocated = Some(if marked { self.services.pdf.relocate(&a.dir) } else { Ok(Relocated::default()) });
         }
-        out
+        out.into_iter().flatten().collect()
     }
 
     /// Name `news` and write them side by side. Given back are those taken for the same paper as

@@ -806,6 +806,10 @@ fn an_arxiv_pdf_says_its_version_in_its_stamp() {
     // annotations looked for again.
     let o = Command::new(crate::common::bin()).args(["annotate", &format!("@{key}"), "--quote", "five"]).current_dir(&e.p).env("RUNE_DIRS_ROOT", &e.root).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let before = snapshot(&e.p);
+    let r = e.added(&[v7.to_str().unwrap(), "--new-version", "replace", "--dry-run"]);
+    assert_eq!((r["status"].as_str(), &r["relocated"]), (Some("replaced"), &Value::Null));
+    assert_eq!(snapshot(&e.p), before);
     let r = e.added(&[v7.to_str().unwrap(), "--new-version", "replace"]);
     assert_eq!((r["status"].as_str(), r["key"].as_str()), (Some("replaced"), Some(key)));
     assert_eq!(r["relocated"], json!({"checked": 1, "moved": 0, "unlocated": 1}));
