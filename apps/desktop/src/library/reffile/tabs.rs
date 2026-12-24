@@ -252,8 +252,9 @@ pub(super) fn add(s: &mut App, path: PathBuf) -> u64 {
 pub(super) fn load(s: &mut App, id: u64) {
     let tx = s.library.files.lane.tx.clone();
     let Some(d) = find(s, id) else { return };
-    let path = d.path.clone();
-    run(tx, move || News::Read(id, read(&path).map(Box::new)), move |why| Some(News::Read(id, Err(Unreadable { why, other: false }))));
+    d.look = false;
+    let (path, of) = (d.path.clone(), d.version);
+    run(tx, move || News::Read(id, of, read(&path).map(Box::new)), move |why| Some(News::Read(id, of, Err(Unreadable { why, other: false }))));
 }
 
 /// Its changes let go of: what is on the disk instead, then `closing`.
@@ -261,8 +262,8 @@ pub(super) fn load_over(s: &mut App, id: u64, closing: Option<Closing>) {
     let tx = s.library.files.lane.tx.clone();
     let Some(d) = find(s, id) else { return };
     d.busy = true;
-    let path = d.path.clone();
-    run(tx, move || News::Again(id, closing, read(&path).map(Box::new)), move |why| Some(News::Again(id, closing, Err(Unreadable { why, other: false }))));
+    let (path, of) = (d.path.clone(), d.version);
+    run(tx, move || News::Again(id, of, closing, read(&path).map(Box::new)), move |why| Some(News::Again(id, of, closing, Err(Unreadable { why, other: false }))));
 }
 
 /// On a thread, which always answers: when there can be none, or `work` panicked, with what

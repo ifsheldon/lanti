@@ -117,7 +117,7 @@ pub fn set_field(text: &str, entry: &Placed, name: &str, value: &str) -> Option<
     let (at, indent, equals) = match entry.fields.last() {
         Some(last) => {
             let before = text.get(..last.field.0)?;
-            let indent = before.rsplit('\n').next().filter(|l| l.trim().is_empty()).map(str::to_string);
+            let indent = before.rsplit(['\n', '\r']).next().filter(|l| l.trim().is_empty()).map(str::to_string);
             // `name     = ` lined up with the others, when they are.
             let label = text.get(last.field.0..last.value.0)?;
             let equals = match label.split_once('=') {

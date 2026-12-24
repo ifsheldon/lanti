@@ -11,6 +11,7 @@
 
 use super::schema::ITEM_TYPES;
 use regex::Regex;
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::OnceLock;
 
@@ -449,29 +450,53 @@ pub fn to_isbn13(isbn: &str) -> String {
     format!("{body}{}", (10 - sum % 10) % 10)
 }
 
-/// The elements whose tags are markup in a record's text: HTML's that text is written with, and
-/// MathML's.
-const ELEMENTS: &[&str] = &[
-    "a", "abbr", "address", "article", "aside", "b", "bdi", "bdo", "big", "blockquote", "body", "br", "center", "cite", "code", "col", "colgroup", "dd", "del", "details", "dfn", "div", "dl", "dt", "em", "figcaption", "figure", "font", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "head",
-    "header", "hr", "html", "i", "img", "ins", "italic", "kbd", "li", "link", "main", "mark", "meta", "nav", "ol", "p", "pre", "q", "s", "samp", "sc", "script", "section", "small", "span", "strike", "strong", "style", "sub", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "time", "title",
-    "tr", "tt", "u", "ul", "var", "wbr", "math", "mi", "mn", "mo", "mrow", "ms", "mspace", "mstyle", "msub", "msubsup", "msup", "mtext", "mfrac", "mover", "munder", "munderover", "msqrt", "mroot", "mfenced", "semantics", "annotation",
-];
+/// A tag in a text: where its `<` is and where it ends (bytes), and its name in lowercase.
+struct Tag {
+    at: (usize, usize),
+    name: String,
+    end: bool,
+    /// It is one whatever else is there: an end, one that closes itself (`<br/>`), one with an
+    /// attribute (`<a href="…">`), or one that HTML has without an end.
+    alone: bool,
+}
 
-/// The tag that follows a `<`: its name in lowercase (`/p` for an end), and what comes after its
-/// `>`. None when the `<` is only a character: `p<0.05 and q>3`, `17:15<1661::AID-SIM968>3.0`,
-/// `Vec<T>`. Zotero's (a `<[^>]+>`) takes all of those for tags, and a DOI that goes through it
-/// is another's.
-fn tag(after: &str) -> Option<(String, &str)> {
-    // One tag doesn't start inside another, so each character is looked at once.
-    let end = after.find(['<', '>'])?;
-    let (inside, next) = (after.get(..end)?, after.get(end..)?.strip_prefix('>')?);
-    let (slash, body) = inside.strip_prefix('/').map_or(("", inside), |b| ("/", b));
-    let (name, rest) = body.split_at(body.find(|c: char| c.is_whitespace() || c == '/').unwrap_or(body.len()));
-    let name = name.to_ascii_lowercase();
-    let known = ELEMENTS.contains(&name.as_str()) || name.starts_with("jats:") || name.starts_with("mml:");
-    // After the name come attributes, or nothing (`<b and c>`).
-    let rest = rest.trim().trim_end_matches('/');
-    (known && (rest.is_empty() || rest.contains('='))).then(|| (format!("{slash}{name}"), next))
+/// The markup in `s`. Zotero's (`<[^>]+>`) takes `p<0.05 and q>3`, `17:15<1661::AID-SIM968>3.0` and
+/// `Vec<T>` for tags too, and a DOI that goes through it is another's. No list says which names are
+/// tags, as every publisher has its own (`<inf>`, `<ce:italic>`, `<mml:mi>`): one that starts is a
+/// tag when its end comes after it.
+fn tags(s: &str) -> Vec<Tag> {
+    /// HTML's that are written without an end.
+    const ALONE: [&str; 12] = ["br", "hr", "img", "wbr", "p", "li", "dt", "dd", "tr", "td", "th", "jats:p"];
+    let mut found: Vec<Tag> = s.match_indices('<').filter_map(|(at, _)| {
+        let after = s.get(at + 1..)?;
+        // One tag doesn't start inside another, so each character is looked at once.
+        let len = after.find(['<', '>']).filter(|n| after.get(*n..).is_some_and(|r| r.starts_with('>')))?;
+        let inside = after.get(..len)?;
+        let (end, body) = inside.strip_prefix('/').map_or((false, inside), |b| (true, b));
+        let (name, rest) = body.split_at(body.find(|c: char| c.is_whitespace() || c == '/').unwrap_or(body.len()));
+        if !name.starts_with(|c: char| c.is_ascii_alphabetic()) || !name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-' | b'_' | b'.')) {
+            return None;
+        }
+        // After the name come attributes, or nothing (`<b and c>`).
+        let attributes = rest.trim().trim_end_matches('/');
+        if !attributes.is_empty() && !attributes.contains('=') {
+            return None;
+        }
+        let name = name.to_ascii_lowercase();
+        let alone = end || rest.ends_with('/') || attributes.contains(['"', '\'']) || ALONE.contains(&name.as_str());
+        Some(Tag { at: (at, at + 1 + len + 1), name, end, alone })
+    }).collect();
+    // From the last back, how many ends of each name still have no start.
+    let mut ends: HashMap<String, usize> = HashMap::new();
+    let mut is = Vec::with_capacity(found.len());
+    for t in found.iter().rev() {
+        let open = ends.entry(t.name.clone()).or_default();
+        let paired = !t.end && *open > 0;
+        *open = if t.end { *open + 1 } else { open.saturating_sub(1) };
+        is.push(paired || t.alone);
+    }
+    found.retain(|_| is.pop().unwrap_or_default());
+    found
 }
 
 /// `Zotero.Utilities.unescapeHTML`: HTML as plain text. Tags go (a `<br>` or the end of a `<p>`
@@ -483,13 +508,17 @@ pub fn unescape_html(s: &str) -> String {
     }
     let mut text = String::with_capacity(s.len());
     let (mut rest, mut comments) = (s, true);
+    let mut tags = tags(s).into_iter().peekable();
     while let Some((before, after)) = rest.split_once('<') {
         text.push_str(before);
-        rest = if let Some((name, next)) = tag(after) {
-            if matches!(name.as_str(), "br" | "/br" | "/p") {
+        let at = s.len() - after.len() - 1;
+        // Those in a comment went with it.
+        while tags.next_if(|t| t.at.0 < at).is_some() {}
+        rest = if let Some(tag) = tags.next_if(|t| t.at.0 == at) {
+            if tag.name == "br" || (tag.name == "p" && tag.end) {
                 text.push('\n');
             }
-            next
+            s.get(tag.at.1..).unwrap_or_default()
         } else if let Some((_, next)) = after.strip_prefix("!--").filter(|_| comments).and_then(|c| c.split_once("-->")) {
             next
         } else {
@@ -504,7 +533,9 @@ pub fn unescape_html(s: &str) -> String {
     let mut rest = text.as_str();
     while let Some((before, after)) = rest.split_once('&') {
         out.push_str(before);
-        let decoded = after.split_once(';').filter(|(e, _)| e.len() <= 10).and_then(|(e, next)| entity(e).map(|c| (c, next)));
+        // Only as far as an entity goes: to the end of the text for each `&` is quadratic.
+        let end = after.bytes().take(11).position(|b| b == b';');
+        let decoded = end.and_then(|n| Some((entity(after.get(..n)?)?, after.get(n + 1..)?)));
         match decoded {
             Some((c, next)) => {
                 out.push(c);
@@ -529,7 +560,7 @@ pub fn unescape_html(s: &str) -> String {
 
 /// A note's text as Zotero's HTML; one that has tags is HTML already.
 pub(crate) fn note_html(s: String) -> String {
-    if s.split('<').skip(1).any(|after| tag(after).is_some()) {
+    if !tags(&s).is_empty() {
         return s;
     }
     format!("<p>{}</p>", s.replace("\n\n", "</p><p>").replace('\n', "<br/>").replace('\t', "&nbsp;&nbsp;&nbsp;&nbsp;").replace("  ", "&nbsp;&nbsp;"))
@@ -751,7 +782,8 @@ impl Date {
     /// clock's time are nothing more.
     pub fn says_all(&self, date: &str) -> bool {
         static CLOCK: OnceLock<Regex> = OnceLock::new();
-        let date = crate::pattern::re(&CLOCK, r"[T ]\d{1,2}:\d{2}[^ ]*").replace(date, "");
+        let date = run_together(date).unwrap_or_else(|| date.to_string());
+        let date = crate::pattern::re(&CLOCK, r"[T ]\d{1,2}:\d{2}[^ ]*").replace(&date, "");
         let mut left = [self.year.clone(), self.month.map(|m| (m + 1).to_string()), self.day.map(|n| n.to_string())];
         let mut month_named = false;
         date.split(|c: char| !c.is_alphanumeric()).flat_map(|w| w.split(['年', '月', '日'])).filter(|w| !w.is_empty()).all(|w| {
@@ -773,6 +805,14 @@ pub(crate) const MONTHS: [&str; 12] = ["January", "February", "March", "April", 
 /// BibTeX's names for them, and how a date's words are known for a month's.
 pub(crate) const MONTHS_SHORT: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
+/// A date without anything between its parts (`20050315`), which Zotero finds no year in, as
+/// `2005-03-15`.
+pub(crate) fn run_together(s: &str) -> Option<String> {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let c = crate::pattern::re(&R, r"^([0-9]{4})(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$").captures(s)?;
+    Some(format!("{}-{}-{}", &c[1], &c[2], &c[3]))
+}
+
 /// `Zotero.Date.strToDate`: first a numeric `y-m-d`, `m/y` or `m/d/y` reading of the whole string;
 /// failing that a year, an English month name and a day found anywhere in it.
 pub fn str_to_date(s: &str) -> Date {
@@ -790,6 +830,7 @@ pub fn str_to_date(s: &str) -> Date {
     if s.is_empty() {
         return date;
     }
+    let s = run_together(&s).unwrap_or(s);
     let mut parts: Vec<String> = Vec::new();
     let m = slash.captures(&s);
     let g = |m: &regex::Captures, i: usize| m.get(i).map(|x| x.as_str().to_string());

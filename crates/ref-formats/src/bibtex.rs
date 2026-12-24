@@ -32,6 +32,10 @@ pub const ORDER: &[&str] = &[
 /// Fields whose text is an identifier or a path, never LaTeX.
 const VERBATIM: &[&str] = &["url", "doi", "file", "eprint"];
 
+/// How long macros put together may get, in bytes: 30 `@string`s each twice the last would be a
+/// gigabyte, and 400 KB of `title = s # s # …` took 2 GB.
+const LONGEST: usize = 4096;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Part {
     /// `{...}`, its content without the outer braces.
@@ -73,14 +77,24 @@ impl Value {
         latex::clean(&self.latex())
     }
 
-    /// Write the macros `strings` defines in place of their names.
+    /// Write the macros `strings` defines in place of their names. Where several are put together
+    /// they are together no longer than [`LONGEST`], or the value stays as it is.
     fn expand(&mut self, strings: &[(String, Value)]) {
-        for p in &mut self.parts {
+        let (mut found, mut len) = (Vec::new(), 0);
+        for (i, p) in self.parts.iter().enumerate() {
             if let Part::Macro(m) = p
                 && let Some((_, v)) = strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m))
             {
-                *p = Part::Braced(v.latex().into_owned());
+                let text = v.latex();
+                len += text.len();
+                if len > LONGEST && self.parts.len() > 1 {
+                    return;
+                }
+                found.push((i, text.into_owned()));
             }
+        }
+        for (i, text) in found {
+            self.parts[i] = Part::Braced(text);
         }
     }
 }
@@ -261,9 +275,11 @@ struct Stop {
 }
 
 /// Whether `k` can be an entry's key: BibTeX reads one up to a comma, a closing brace or white
-/// space, so `Smith(2010)` and a DOI are keys to it. (What a project takes is narrower.)
+/// space, so `Smith(2010)` and a DOI are keys to it. (What a project takes is narrower.) Not what
+/// is a field, though: `@book{title="Foo", year=2020}` has no key.
 pub fn is_key(k: &str) -> bool {
-    !k.is_empty() && !k.contains(|c: char| c.is_whitespace() || matches!(c, ',' | '{' | '}'))
+    let field = k.split_once('=').is_some_and(|(name, value)| value.starts_with('"') || ORDER.contains(&name.to_ascii_lowercase().as_str()));
+    !k.is_empty() && !field && !k.contains(|c: char| c.is_whitespace() || matches!(c, ',' | '{' | '}'))
 }
 
 fn is_name_byte(c: u8) -> bool {
@@ -295,7 +311,7 @@ impl<'a> Parser<'a> {
     fn gap(&mut self) {
         self.ws();
         while self.percent && self.peek() == Some(b'%') {
-            let line = self.rest().split('\n').next().unwrap_or_default();
+            let line = self.rest().split(['\n', '\r']).next().unwrap_or_default();
             self.notes.push(line);
             self.i += line.len();
             self.ws();
@@ -489,9 +505,7 @@ impl<'a> Parser<'a> {
                 }
                 self.expect(b'=', "= in @string")?;
                 let mut v = self.value()?;
-                // One made of others is their text, as BibTeX has it; up to a length, or 30 of
-                // them each twice the last would be a gigabyte.
-                const LONGEST: usize = 4096;
+                // One made of others is their text, as BibTeX has it.
                 let mut whole = v.clone();
                 whole.expand(strings);
                 if whole.latex().len() <= LONGEST {
@@ -514,13 +528,15 @@ impl<'a> Parser<'a> {
     /// file with it.
     fn loose(&mut self) -> Loose {
         let mut out = Loose::default();
+        // A lone `\r` ends the lines of files from old Macs.
+        let end = if self.s.contains('\n') { '\n' } else { '\r' };
         // Counted on from the last `@`: from the start each time is quadratic.
         let (mut line, mut line_start, mut counted) = (1, 0, 0);
         // Where the text outside blocks starts.
         let mut outside = self.i;
         let comment = |out: &mut Loose, text: &str| {
             // The `%` people start such lines with isn't part of what they say.
-            let text = text.lines().map(|l| l.trim_start().strip_prefix('%').map_or(l, |r| r.trim_start_matches('%').trim_start())).collect::<Vec<_>>().join("\n");
+            let text = text.split(end).map(|l| l.trim_suffix('\r')).map(|l| l.trim_start().strip_prefix('%').map_or(l, |r| r.trim_start_matches('%').trim_start())).collect::<Vec<_>>().join("\n");
             let text = text.trim();
             // A bracket left over isn't one.
             if text.contains(char::is_alphanumeric) {
@@ -530,8 +546,8 @@ impl<'a> Parser<'a> {
         while let Some(at) = self.rest().find('@').map(|n| n + self.i) {
             self.i = at + 1;
             let since = self.span(counted, at);
-            line += since.matches('\n').count();
-            line_start = since.rfind('\n').map_or(line_start, |n| counted + n + 1);
+            line += since.matches(end).count();
+            line_start = since.rfind(end).map_or(line_start, |n| counted + n + 1);
             counted = at;
             let starts_line = self.span(line_start, at).trim_start().is_empty();
             let head = self.head();
@@ -577,7 +593,7 @@ impl<'a> Parser<'a> {
         }
         let key_span = (start, self.i);
         let key = self.span(start, self.i).to_string();
-        if key.is_empty() {
+        if !is_key(&key) {
             return self.err("expected the entry's key");
         }
         let mut fields: Vec<Field> = Vec::new();
@@ -636,10 +652,10 @@ pub fn parse_loose(src: &str) -> Loose {
 /// when none does.
 fn next_block(s: &str, from: usize) -> usize {
     let mut at = from;
-    while let Some(n) = s.get(at..).and_then(|r| r.find('\n')) {
+    while let Some(n) = s.get(at..).and_then(|r| r.find(['\n', '\r'])) {
         at += n + 1;
         let line = s.get(at..).unwrap_or_default();
-        let line = line.split('\n').next().unwrap_or_default();
+        let line = line.split(['\n', '\r']).next().unwrap_or_default();
         if crate::opens_entry(line.trim_start()) {
             return at + (line.len() - line.trim_start().len());
         }

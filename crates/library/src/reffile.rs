@@ -60,8 +60,8 @@ pub struct RefFile {
     body: Body,
 }
 
-/// The entries of a `.bib` as they are shown and added: macros written out, the file's `\r\n` as
-/// `\n`.
+/// The entries of a `.bib` as they are shown and added: macros written out, the file's `\r\n` or
+/// `\r` as `\n`.
 fn shown(loose: &Loose, carriage: bool) -> Vec<Entry> {
     loose
         .entries
@@ -74,7 +74,7 @@ fn shown(loose: &Loose, carriage: bool) -> Vec<Entry> {
                     if let Part::Braced(t) | Part::Quoted(t) = part
                         && t.contains('\r')
                     {
-                        *t = t.replace("\r\n", "\n");
+                        *t = t.replace("\r\n", "\n").replace('\r', "\n");
                     }
                 }
             }

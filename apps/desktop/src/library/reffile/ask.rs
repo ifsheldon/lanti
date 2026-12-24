@@ -97,6 +97,11 @@ const VALUES: usize = 50;
 
 // ---- Asking ----
 
+/// Whether what is asked now is about entries, which it knows by their places in the file.
+pub fn of_entries(s: &App) -> bool {
+    matches!(s.library.files.ask, Some(Ask::Rekey(_) | Ask::Named(..) | Ask::Twins(_)))
+}
+
 /// Something a thread found that is to be asked: once what is asked now is answered.
 pub fn later(s: &mut App, a: Ask) {
     let st = &mut s.library.files;
@@ -176,7 +181,7 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) -> bool {
         None => return false,
         Some(Ask::Closing(id, _)) => closing(&name(*id), k, layer),
         Some(Ask::Changed(id, _)) => changed(&name(*id), k, layer),
-        Some(Ask::Lossy(w, open)) => lossy(s, w, open, k, layer),
+        Some(Ask::Lossy(w, open)) => lossy(w, open, k, layer),
         Some(Ask::Rekey(r)) => rekey(r, k, layer),
         Some(Ask::Named(_, by)) => named(by, k, layer),
         Some(Ask::Twins(t)) => twins(s, t, k, layer),
@@ -250,9 +255,9 @@ fn lost_name(field: &str) -> String {
     }
 }
 
-fn lossy(s: &App, w: &Writing, open: &[String], k: &Kit, layer: &mut Vec<El>) {
+fn lossy(w: &Writing, open: &[String], k: &Kit, layer: &mut Vec<El>) {
     let c = &k.c;
-    let keys = |record: Option<usize>| record.and_then(|i| s.library.files.open.iter().find(|d| d.id == w.id)?.file()?.entries.get(i)).map(|e| e.key.clone()).unwrap_or_default();
+    let keys = |record: Option<usize>| record.and_then(|i| w.file.entries.get(i)).map(|e| e.key.clone()).unwrap_or_default();
     let kinds = by_kind(&w.made.lost).into_iter().enumerate().map(|(i, (field, count))| {
         let shown = open.iter().any(|o| o == field);
         let sign = if shown { &ic::CHEVRON_DOWN } else { &ic::CHEVRON_RIGHT };

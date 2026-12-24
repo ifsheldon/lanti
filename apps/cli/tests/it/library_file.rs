@@ -82,6 +82,14 @@ fn keys_with_parentheses_read() {
     assert_eq!((v["unread"].as_array().map(Vec::len), code), (Some(0), 0), "{v}");
 }
 
+/// An entry without a key isn't one whose key is its first field.
+#[test]
+fn an_entry_without_a_key_is_told() {
+    let (d, ..) = folder("no-key", &[("a.bib", "@book{title=\"Foo\", year=2020}\n@book{a, title = {A}}\n")]);
+    let (v, _) = json(&d, &["show", "a.bib"]);
+    assert_eq!((v["unread"][0]["line"].as_u64(), v["unread"].as_array().map(Vec::len)), (Some(1), Some(1)), "{v}");
+}
+
 /// A record that says its DOI in two places is one entry.
 #[test]
 fn an_identifier_given_twice_converts() {
@@ -134,15 +142,16 @@ fn an_edit_keeps_line_ends_and_links() {
     }
 }
 
-/// `<` is a character of a DOI and of a formula, not only a tag's start.
+/// `<` is a character of a DOI and of a formula, not only a tag's start; and a tag is one whatever
+/// its name.
 #[test]
 fn what_is_between_angle_brackets_stays() {
     let doi = "10.1002/(SICI)1097-0258(19980815)17:15<1661::AID-SIM968>3.0.CO;2-2";
-    let ris = format!("TY  - JOUR\r\nTI  - A <i>model</i> for p<0.05 and q>3\r\nPY  - 1998\r\nDO  - {doi}\r\nER  - \r\n");
+    let ris = format!("TY  - JOUR\r\nTI  - A <inf>model</inf> for p<0.05 and q>3, a<b>c\r\nPY  - 1998\r\nDO  - {doi}\r\nER  - \r\n");
     let (d, ..) = folder("angle", &[("a.ris", &ris)]);
     let (v, _) = json(&d, &["convert", "a.ris", "--to", "csl-json", "--strict"]);
     let items: Value = serde_json::from_str(v["text"].as_str().unwrap()).unwrap();
-    assert_eq!((&items[0]["DOI"], &items[0]["title"]), (&json!(doi), &json!("A model for p<0.05 and q>3")), "{v}");
+    assert_eq!((&items[0]["DOI"], &items[0]["title"]), (&json!(doi), &json!("A model for p<0.05 and q>3, a<b>c")), "{v}");
 }
 
 /// A rule of dashes in a comment made a file no XML reader takes; a date with no year, the year 0.
@@ -156,6 +165,10 @@ fn what_is_written_reads_back() {
     assert!(text.contains("Books") && text.contains("title = {A}"), "{v}");
     let (v, _) = json(&d, &["convert", "b.ris", "--strict"]);
     assert!(v["text"].as_str().unwrap().contains("year = {in press}"), "{v}");
+    // Nor is the 19 of `[19--?]` a year.
+    std::fs::write(d.join("d.xml"), r#"<collection xmlns="http://www.loc.gov/MARC21/slim"><record><leader>01142cam a2200301 a 4500</leader><datafield tag="245" ind1="1" ind2="0"><subfield code="a">T</subfield></datafield><datafield tag="260" ind1=" " ind2=" "><subfield code="c">[19--?]</subfield></datafield></record></collection>"#).unwrap();
+    let (v, code) = json(&d, &["convert", "d.xml", "--strict"]);
+    assert_eq!((&v["lost"][0]["field"], code), (&json!("date"), 1), "{v}");
     // A season has no place in BibTeX, and it is said.
     std::fs::write(d.join("c.json"), r#"[{"type": "book", "id": "c", "title": "C", "issued": {"raw": "Spring 2020"}}]"#).unwrap();
     let (v, code) = json(&d, &["convert", "c.json", "--strict"]);

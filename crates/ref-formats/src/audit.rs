@@ -8,7 +8,7 @@
 //!   words the item hasn't got was lost.
 //! - Writing: what was written is read back by this crate's own reader, and compared.
 
-use crate::item::{Creator, Item, MONTHS, MONTHS_SHORT, base_field, str_to_date, unescape_html};
+use crate::item::{Creator, Item, MONTHS, MONTHS_SHORT, base_field, run_together, str_to_date, unescape_html};
 use std::collections::{HashMap, HashSet};
 
 /// Something a conversion doesn't keep.
@@ -46,6 +46,9 @@ fn words(s: &str) -> Vec<String> {
             // `c2003` is the year.
             let w = w.strip_prefix(['c', 'p']).filter(|y| y.len() == 4 && y.bytes().all(|b| b.is_ascii_digit())).unwrap_or(w);
             if w.bytes().all(|b| b.is_ascii_digit()) {
+                if let Some(d) = run_together(w) {
+                    return d.split('-').map(|p| p.trim_start_matches('0')).collect();
+                }
                 let n = w.trim_start_matches('0');
                 return if n.is_empty() { "0".to_string() } else { n.to_string() };
             }
@@ -65,11 +68,9 @@ struct Said {
     words: HashSet<String>,
     /// The letters a word starts with, for initials.
     starts: HashSet<char>,
-    /// Each value on its own.
-    values: Vec<String>,
-    /// The people, either name first: looked up before every value is searched, which with a
-    /// collaboration's 3,000 authors is 9 million searches.
-    names: HashSet<String>,
+    /// Each value on its own, run together, the people with either name first. One that is there
+    /// is looked up before each is searched: 50,000 keywords took 5.7 s.
+    values: HashSet<String>,
 }
 
 impl Said {
@@ -77,10 +78,10 @@ impl Said {
         let names = item.creators.iter().map(|c| format!("{} {}", c.first.as_deref().unwrap_or_default(), c.last.as_deref().unwrap_or_default()));
         let last_first = item.creators.iter().map(|c| squashed(&name_of(c)));
         let all = item.fields().map(|(_, v)| v.to_string()).chain(names).chain(item.tags.iter().cloned()).chain(item.notes.iter().cloned()).chain(item.attachments.iter().flat_map(|a| [a.path.clone(), a.title.clone(), a.mime_type.clone().unwrap_or_default()]));
-        let mut said = Said { words: HashSet::new(), starts: HashSet::new(), values: Vec::new(), names: last_first.collect() };
+        let mut said = Said { words: HashSet::new(), starts: HashSet::new(), values: last_first.collect() };
         for v in all {
             let w = words(&v);
-            said.values.push(w.concat());
+            said.values.insert(w.concat());
             said.words.extend(w);
         }
         said.starts = said.words.iter().filter_map(|w| w.chars().next()).collect();
@@ -94,7 +95,7 @@ impl Said {
     fn has(&self, value: &str) -> bool {
         let w = words(value);
         let whole = w.concat();
-        if whole.is_empty() || self.names.contains(&whole) || (whole.len() >= 5 && self.values.iter().any(|v| v.contains(&whole))) {
+        if whole.is_empty() || self.values.contains(&whole) || (whole.len() >= 5 && self.values.iter().any(|v| v.contains(&whole))) {
             return true;
         }
         let (mut all, mut missing) = (0, 0);
