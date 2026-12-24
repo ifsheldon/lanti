@@ -11,7 +11,7 @@ use lanti_library::columns::Column;
 use lanti_library::convert::Target;
 use reader_i18n::t;
 use rune::{El, Icon, ScrollSpec, Tx, col, el, icon, row, text, text_input};
-use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, Table, TableStyle};
+use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, Table};
 use rune_theme_opencode::icons as ic;
 
 /// A page with its lines hanging, as a bibliography's.
@@ -246,22 +246,7 @@ fn step(s: &mut App, by: isize, tx: &mut Tx) {
 
 fn table(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
     let tk = tokens::tokens(dark);
-    let style = TableStyle {
-        row_height: library::ROW_H,
-        header_height: library::HEADER_H,
-        cell_pad: library::CELL_PAD,
-        font: k.ty.ui.features(crate::chrome::TNUM),
-        mono: k.ty.mono.features(crate::chrome::TNUM),
-        header_font: k.ty.small_medium,
-        text: tk.text,
-        muted: tk.text_muted,
-        header_text: tk.text_muted,
-        rule: tk.border_weak,
-        selected: tokens::selected(dark),
-        stripe: rune::Color::TRANSPARENT,
-    };
-    let mut tkit = k.clone();
-    tkit.c.bg_base = tk.bg_surface;
+    let (style, tkit) = library::table_look(k);
     let (hover, sel) = (tk.hover(), tokens::selected(dark));
     let (muted, strong) = (tk.text_muted, tk.text_strong);
     let (title_font, key_font) = (library::title_font(k), style.mono);

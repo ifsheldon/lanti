@@ -473,8 +473,10 @@ pub(super) fn strip(key: &'static str, mark: El, words: El, k: &Kit) -> El {
         .child(words.grow(1.0).shrink().min_w(0.0))
 }
 
-fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
-    let tk = tokens::tokens(dark);
+/// How the library's tables look, and the kit that draws them: the header and the rows sit on the
+/// table's own colour, the surface (the kit fills them with its base).
+pub(super) fn table_look(k: &Kit) -> (TableStyle, Kit) {
+    let tk = tokens::tokens(k.dark);
     let style = TableStyle {
         row_height: ROW_H,
         header_height: HEADER_H,
@@ -486,13 +488,17 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
         muted: tk.text_muted,
         header_text: tk.text_muted,
         rule: tk.border_weak,
-        selected: tokens::selected(dark),
+        selected: tokens::selected(k.dark),
         stripe: rune::Color::TRANSPARENT,
     };
-    // The header and the rows sit on the table's own colour, the surface (the kit fills them with
-    // its base).
-    let mut tkit = k.clone();
-    tkit.c.bg_base = tk.bg_surface;
+    let mut kit = k.clone();
+    kit.c.bg_base = tk.bg_surface;
+    (style, kit)
+}
+
+fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
+    let tk = tokens::tokens(dark);
+    let (style, tkit) = table_look(k);
     let hover = tk.hover();
     let sel = tokens::selected(dark);
     let faint = tk.text_faint;
