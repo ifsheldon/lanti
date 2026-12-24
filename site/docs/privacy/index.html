@@ -97,7 +97,15 @@
 <h2 id="cli"><a href="#cli">The command line</a></h2>
 <p>These switches don’t apply to <code>lanti</code> commands that you or an agent run. The ones that go online are mainly <code>lib add</code>, <code>lib complete</code>, <code>lib fetch</code> and <code>update</code>.</p>
 <h2 id="extension"><a href="#extension">The browser extension</a></h2>
-<p>When you click its button, the extension reads the page and hands the result to Lanti on the same computer. It visits doi.org, arXiv or library catalogues to look up the paper. It saves nothing to Zotero’s servers.</p>
+<p>The extension sends nothing to us. It has no account, no statistics and no ads, and it saves nothing to Zotero’s servers.</p>
+<ul>
+<li><b>On the pages you open</b>, it checks inside the browser whether there is a paper to save, so that its button can say so. What it finds stays in the browser.</li>
+<li><b>When you click its button</b>, it reads that page: the paper’s details, the page’s address and title, and the PDF. It hands them to Lanti on the same computer, and to nobody else.</li>
+<li><b>To look up a paper</b>, it visits the site itself, doi.org, arXiv or library catalogues.</li>
+<li><b>Cookies</b> are used only to fetch the PDF from the site you are signed in to, as the browser would. They are not stored or handed to Lanti.</li>
+<li><b>If you read through your library’s proxy</b>, it remembers the proxy’s address and the sites you open through it. This stays in the browser; you can change it or turn it off in the extension’s preferences.</li>
+</ul>
+<p>We don’t sell this data, pass it on, or use it for anything but saving the papers you choose. The extension’s use of data follows the Chrome Web Store User Data Policy, including the Limited Use requirements.</p>
 <p>Only programs on your computer can reach the port Lanti listens on. Web pages can’t use it.</p>
 <h2 id="agents"><a href="#agents">Agents</a></h2>
 <p>Lanti calls no AI models. If you have an agent read a paper, whether its contents go to the agent’s provider depends on that agent.</p>
