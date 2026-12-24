@@ -9,6 +9,7 @@
 //! Everything here is off the main thread: what a terminal finds is asked of the person's shell,
 //! which reads its settings first (0.05 to 1 s).
 
+use super::jobs::guarded;
 use super::notice::{self, Action};
 use crate::app::App;
 use lanti_library::skill;
@@ -93,13 +94,14 @@ fn work(job: Job) {
             return;
         }
     }
-    let spawned = std::thread::Builder::new().name("tools".into()).spawn(|| {
+    let spawned = crate::background::spawn("library-tools", || {
         while let Some(job) = next() {
-            let failed: Vec<(Tool, String)> = job.tools.iter().filter_map(|t| (job.run)(*t).err().map(|e| (*t, e))).collect();
+            let failed: Vec<(Tool, String)> = job.tools.iter().filter_map(|t| guarded(|| (job.run)(*t)).unwrap_or_else(|e| Err(super::why::why(&e))).err().map(|e| (*t, e))).collect();
             for (tool, why) in &failed {
                 tracing::warn!("couldn't change the {tool:?}: {why}");
             }
-            let found = look();
+            // Nothing to offer, rather than a look again on every frame.
+            let found = guarded(look).unwrap_or_default();
             let mut sh = shared();
             sh.found = Some(found);
             sh.changing.drain(..job.tools.len());
@@ -170,7 +172,7 @@ pub fn start() {
     if option_env!("READER_RELEASE_BUILD").is_none() || !super::ON_DISK {
         return;
     }
-    let spawned = std::thread::Builder::new().name("tools".into()).spawn(|| {
+    let spawned = crate::background::spawn("library-tools", || {
         if let Err(e) = skill::refresh(&skill::folders()) {
             tracing::warn!("couldn't update the skill: {e}");
         }
