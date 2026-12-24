@@ -1,7 +1,7 @@
 # Checks a built Windows setup as a user's machine would see it: installs it silently into a folder
 # of its own (--dir), checks what it put there (the app, which carries DXC, the CLI at this
-# version, the uninstaller, the Apps & features entry), uninstalls it with the entry's own quiet
-# command and checks it's gone. scripts/release-windows.sh runs it in CI (CI=true, a runner's
+# version, the uninstaller, the Apps & features entry), opens the app and sees that it stays open,
+# uninstalls it with the entry's own quiet command and checks it's gone. scripts/release-windows.sh runs it in CI (CI=true, a runner's
 # profile) or when READER_VERIFY_INSTALL=1 asks.
 #
 #   scripts/verify-windows-release.ps1 -Setup <cli>-setup-<v>-windows-x64.exe -Version 0.1.0 -Name <Name> -Id <BUNDLE_ID> -CliName <cli>
@@ -34,6 +34,14 @@ try {
     if ($entry.DisplayVersion -ne $Version) { throw "Apps & features says version $($entry.DisplayVersion), not $Version." }
     if (Test-Path (Join-Path $dir 'ocr-models')) { throw 'The models came without being asked for.' }
     "installed: $v, the app, the uninstaller, the Apps & features entry"
+    # A real window, with folders of its own: a crash at the start shows in no build and no snapshot.
+    $env:RUNE_DIRS_ROOT = "$dir-dirs"; $env:READER_DISABLE_UPDATES = '1'
+    $run = Start-Process -FilePath $app -PassThru
+    if ($run.WaitForExit(10000)) { throw ('The app ended by itself within 10 s, with 0x{0:X8}.' -f $run.ExitCode) }
+    Stop-Process -InputObject $run -Force
+    $run.WaitForExit()
+    Remove-Item -Recurse -Force "$dir-dirs" -ErrorAction SilentlyContinue
+    'the app opened and stayed open'
 } finally {
     $quiet = (Get-ItemProperty $entryKey -ErrorAction SilentlyContinue).QuietUninstallString
     if ($quiet) { Start-Process -FilePath cmd.exe -ArgumentList '/d', '/s', '/c', "`"$quiet`"" -Wait -WindowStyle Hidden | Out-Null }
