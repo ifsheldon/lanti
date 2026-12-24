@@ -9,7 +9,7 @@
 //! key as `ID`, `extra` as `M2`, an editor of a type RIS gives none as `ED`.
 
 use crate::fieldmap::{self, Map, by, by_default};
-use crate::item::{Attachment, Creator, Item, clean_doi, js_trim, note_html, percent_decode, str_to_date, unescape_html};
+use crate::item::{Attachment, Creator, Item, clean_doi, js_trim, note_html, percent_decode, run_together, str_to_date, unescape_html};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar};
 use crate::{Format, Reader, Source};
@@ -850,6 +850,8 @@ fn date(ris: &str, field: &str) -> String {
     static COPYRIGHT: OnceLock<Regex> = OnceLock::new();
     let mut parts: Vec<String> = Vec::new();
     let mut time_check = None;
+    let spaced = run_together(ris).map(|d| d.replace('-', "/"));
+    let ris = spaced.as_deref().unwrap_or(ris);
     if let Some(c) = re(&FULL, r"^(\d+)(?:/(\d{0,2})(?:/(\d{0,2})(?:(?:/|\s)([^/]*))?)?)?$").captures(ris) {
         for g in 1..=3 {
             match c.get(g) {

@@ -324,9 +324,11 @@ pub fn bibtex(item: &Item) -> Entry {
                 field(&mut out, "year", &y, How::Text);
             }
             // `in press`, `n.d.`: what is said in the year's place (the translator leaves it out).
-            None => {
+            // Digits there would be read as a year, and `19` (of `[19--?]`) isn't one.
+            None if d.contains(char::is_alphabetic) => {
                 field(&mut out, "year", d, How::Text);
             }
+            None => {}
         }
     }
     if let Some(extra) = item.get("extra") {

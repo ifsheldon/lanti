@@ -782,7 +782,8 @@ impl Date {
     /// clock's time are nothing more.
     pub fn says_all(&self, date: &str) -> bool {
         static CLOCK: OnceLock<Regex> = OnceLock::new();
-        let date = crate::pattern::re(&CLOCK, r"[T ]\d{1,2}:\d{2}[^ ]*").replace(date, "");
+        let date = run_together(date).unwrap_or_else(|| date.to_string());
+        let date = crate::pattern::re(&CLOCK, r"[T ]\d{1,2}:\d{2}[^ ]*").replace(&date, "");
         let mut left = [self.year.clone(), self.month.map(|m| (m + 1).to_string()), self.day.map(|n| n.to_string())];
         let mut month_named = false;
         date.split(|c: char| !c.is_alphanumeric()).flat_map(|w| w.split(['年', '月', '日'])).filter(|w| !w.is_empty()).all(|w| {
@@ -804,6 +805,14 @@ pub(crate) const MONTHS: [&str; 12] = ["January", "February", "March", "April", 
 /// BibTeX's names for them, and how a date's words are known for a month's.
 pub(crate) const MONTHS_SHORT: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
+/// A date without anything between its parts (`20050315`), which Zotero finds no year in, as
+/// `2005-03-15`.
+pub(crate) fn run_together(s: &str) -> Option<String> {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let c = crate::pattern::re(&R, r"^([0-9]{4})(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$").captures(s)?;
+    Some(format!("{}-{}-{}", &c[1], &c[2], &c[3]))
+}
+
 /// `Zotero.Date.strToDate`: first a numeric `y-m-d`, `m/y` or `m/d/y` reading of the whole string;
 /// failing that a year, an English month name and a day found anywhere in it.
 pub fn str_to_date(s: &str) -> Date {
@@ -821,6 +830,7 @@ pub fn str_to_date(s: &str) -> Date {
     if s.is_empty() {
         return date;
     }
+    let s = run_together(&s).unwrap_or(s);
     let mut parts: Vec<String> = Vec::new();
     let m = slash.captures(&s);
     let g = |m: &regex::Captures, i: usize| m.get(i).map(|x| x.as_str().to_string());

@@ -8,7 +8,7 @@
 //!   words the item hasn't got was lost.
 //! - Writing: what was written is read back by this crate's own reader, and compared.
 
-use crate::item::{Creator, Item, MONTHS, MONTHS_SHORT, base_field, str_to_date, unescape_html};
+use crate::item::{Creator, Item, MONTHS, MONTHS_SHORT, base_field, run_together, str_to_date, unescape_html};
 use std::collections::{HashMap, HashSet};
 
 /// Something a conversion doesn't keep.
@@ -46,6 +46,9 @@ fn words(s: &str) -> Vec<String> {
             // `c2003` is the year.
             let w = w.strip_prefix(['c', 'p']).filter(|y| y.len() == 4 && y.bytes().all(|b| b.is_ascii_digit())).unwrap_or(w);
             if w.bytes().all(|b| b.is_ascii_digit()) {
+                if let Some(d) = run_together(w) {
+                    return d.split('-').map(|p| p.trim_start_matches('0')).collect();
+                }
                 let n = w.trim_start_matches('0');
                 return if n.is_empty() { "0".to_string() } else { n.to_string() };
             }
