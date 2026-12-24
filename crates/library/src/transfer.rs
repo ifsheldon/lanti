@@ -190,7 +190,7 @@ fn find_collection(lib: &Library, parts: &[String]) -> Result<Source> {
         }
     }
     if roots.is_empty() {
-        return Err(Error::new("no_such_collection", format!("no collection {rel} in the project at {}", lib.project.root.display())));
+        return Err(collection::missing(&lib.project, parts));
     }
     Ok(Source { parts: parts.to_vec(), roots })
 }

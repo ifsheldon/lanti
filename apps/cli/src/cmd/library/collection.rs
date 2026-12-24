@@ -1,7 +1,7 @@
 //! `lib collection`: a collection as a whole. Making one is making a folder, and `lib move` puts
 //! one into another; what is here changes files elsewhere too (the links into it and out of it).
 
-use super::common::{BadLinkDoc, bad_links, fail, no_such_collection, note_bad_links, project, project_doc, read_all};
+use super::common::{BadLinkDoc, bad_links, fail, note_bad_links, project, project_doc, read_all};
 use super::{ProjectArgs, ProjectDoc, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, line, print_json};
@@ -63,7 +63,7 @@ fn rename(a: &CollectionRenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), 
     };
     let lib = read_all(&p);
     if !lib.collections.contains(&parts) {
-        return Err(no_such_collection(&p, &parts));
+        return Err(fail(collection::missing(&p, &parts)));
     }
     if a.name.contains('/') {
         return Err(Fail::usage(format!("{:?} is a path: give the new name alone", a.name)).hint(format!("`{BIN} lib move {}/ --collection PATH` puts it into another collection", parts.join("/"))));

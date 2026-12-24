@@ -1,6 +1,6 @@
 //! `lib list`, `lib shelf` and `lib search`: the items of a project, or of every one.
 
-use super::common::{ItemSummary, ProjectDoc, fail, item_line, no_such_collection, path_str, project, project_doc, read_all, registry, summary};
+use super::common::{ItemSummary, ProjectDoc, fail, item_line, path_str, project, project_doc, read_all, registry, summary};
 use super::{ProjectArgs, schema};
 use crate::out::{Fail, emit, note, print_json};
 use crate::{Global, brand};
@@ -89,7 +89,7 @@ pub(super) fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     if let Some(c) = &a.collection {
         let parts = transfer::parse_collection(c).map_err(fail)?;
         if !parts.is_empty() && !lib.collections.contains(&parts) {
-            return Err(no_such_collection(&p, &parts));
+            return Err(fail(lanti_library::collection::missing(&p, &parts)));
         }
     }
     // The reading status, when the app's state store is there: wanted by --unread, else only
