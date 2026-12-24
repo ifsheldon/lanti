@@ -18,8 +18,10 @@ static TEMP: AtomicU64 = AtomicU64::new(0);
 static SWEPT: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 
 /// What a hidden name of ours starts with, for what is only ever a copy or half a download.
-/// `.moving-` (`transfer`) isn't among them: it may be the only copy.
-const OURS: &[&str] = &[".adding-", ".attach-", ".fetch-", ".copying-"];
+/// `.moving-` (`transfer`) isn't among them: it may be the only copy. Each is a folder made for it,
+/// so its time says when: on macOS and Windows a file's copy has the file's own, and one just
+/// copied would look years old.
+const OURS: &[&str] = &[".adding-", ".copying-"];
 
 /// Take away what a killed program left in `dir` more than a day ago: nobody comes back for it, and
 /// a staging folder can hold a whole PDF. Once for each folder in a run.
