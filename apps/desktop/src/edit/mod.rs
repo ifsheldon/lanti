@@ -1309,7 +1309,8 @@ pub(crate) fn has_uncommitted_in(s: &App, tab_id: u64) -> bool {
 /// document (a library attachment's comment, into its file) before a save or close. Returns false if any active editor refused to commit (e.g. an
 /// overflowing paragraph, a form script refusal, or unrepresentable text-box characters).
 pub(crate) fn commit_typing(s: &mut App) -> bool {
-    let ok = forms::commit(s) & text_edit::commit(s) & text_box::commit(s) & crate::library::annotation_list::leave_all(s);
+    let ok = forms::commit(s) & text_edit::commit(s) & text_box::commit(s);
+    crate::library::annotation_list::commit_all(s);
     markup::close_note(s);
     notes::commit_edit(s);
     ok
@@ -1331,7 +1332,7 @@ pub fn save_over(s: &mut App, i: usize) -> bool {
 }
 
 fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
-    if i == s.active && !commit_typing(s) {
+    if i == s.active && !commit_typing(s) || to.is_some() && !crate::library::annotation_list::leave(s, i) {
         return false;
     }
     crate::documents::adopt(s, i);
@@ -1743,7 +1744,7 @@ pub fn on_close_request(s: &mut App, _tx: &mut Tx) -> rune::CloseResponse {
     if s.edit.closing.is_none() {
         s.edit.discarding.clear();
     }
-    if !commit_typing(s) || defer_for_signing(s, Closing::Window) {
+    if !commit_typing(s) || !crate::library::annotation_list::leave_all(s) || defer_for_signing(s, Closing::Window) {
         return rune::CloseResponse::Defer;
     }
     match next_unsaved(s, Closing::Window) {
@@ -1771,7 +1772,7 @@ pub fn on_quit_request(s: &mut App, _tx: &mut Tx) -> rune::QuitResponse {
     if s.edit.closing.is_none() && !ready {
         s.edit.discarding.clear();
     }
-    if !commit_typing(s) {
+    if !commit_typing(s) || !crate::library::annotation_list::leave_all(s) {
         call_off_quit(s);
         return asks_first(s);
     }
