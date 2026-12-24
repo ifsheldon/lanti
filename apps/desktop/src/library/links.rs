@@ -87,11 +87,7 @@ pub(super) fn collections(s: &App, item: &Item, k: &Kit) -> El {
 fn show_in(s: &mut App, path: &str, tx: &mut Tx) {
     let st = &mut s.library;
     st.panes.side_open = true;
-    let mut at = path;
-    while let Some((up, _)) = at.rsplit_once('/') {
-        st.folded.remove(up);
-        at = up;
-    }
+    st.unfold_to(path);
     super::pick(s, Pick::Collection(path.to_string()), tx);
     if let Some(id) = s.library.selected_id().map(str::to_string) {
         s.library.table.reveal(id, tx);
@@ -107,7 +103,7 @@ pub(super) fn add_to(s: &App, items: &[&Item]) -> Option<MenuItem> {
     let trash = s.library.back.trash.borrow();
     let mut rows = Rows::new();
     for n in &d.tree {
-        let parts: Vec<String> = n.path.split('/').map(str::to_string).collect();
+        let parts = super::collections::parts(&n.path);
         if trash.hides_collection(&d.lib.project.root, &n.path) || items.iter().all(|i| i.collections().any(|c| c == parts)) {
             continue;
         }
@@ -121,7 +117,7 @@ pub(super) fn add_to(s: &App, items: &[&Item]) -> Option<MenuItem> {
 pub(super) fn link_to(s: &mut App, path: &str) {
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let what = super::targets(s).into_iter().map(|i| What::Item(i.key.clone())).collect();
-    let collection = path.split('/').map(str::to_string).collect();
+    let collection = super::collections::parts(path);
     moves::run(s, Todo::Carry(Carry { mode: Mode::Link, from: root.clone(), to: root, what, out_of: None, collection, paste: false }));
 }
 

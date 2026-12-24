@@ -56,10 +56,27 @@ fn problem_words(p: NameProblem) -> String {
     .to_string()
 }
 
+// A collection's path as the sidebar has it: `a/b`; empty: the top.
+
+/// The folders `path` goes through.
+pub(super) fn parts(path: &str) -> Vec<String> {
+    path.split('/').filter(|p| !p.is_empty()).map(str::to_string).collect()
+}
+
+/// The collection's own name.
+pub(super) fn name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// The collection it is in; none: the top.
+pub(super) fn parent(path: &str) -> Option<&str> {
+    path.rsplit_once('/').map(|(up, _)| up)
+}
+
 /// The items under the collection `path` (it and below), by themselves or by a link.
 pub(super) fn items_under<'a>(s: &'a App, path: &str) -> Vec<&'a lanti_library::Item> {
     let Some(d) = &s.library.data else { return Vec::new() };
-    let parts: Vec<String> = path.split('/').map(str::to_string).collect();
+    let parts = parts(path);
     d.lib.items.iter().filter(|i| i.place_in(&parts).is_some() && !super::trash::hides(s, &i.dir)).collect()
 }
 
@@ -78,6 +95,15 @@ pub fn new_command(s: &mut App, tx: &mut Tx) {
     start_new(s, tx, parent.unwrap_or_default());
 }
 
+impl State {
+    /// The collections above `path` unfolded, so its row shows.
+    pub(super) fn unfold_to(&mut self, path: &str) {
+        for up in std::iter::successors(parent(path), |up| parent(up)) {
+            self.folded.remove(up);
+        }
+    }
+}
+
 fn start_new(s: &mut App, tx: &mut Tx, parent: String) {
     if !can_create(s) {
         return;
@@ -85,14 +111,8 @@ fn start_new(s: &mut App, tx: &mut Tx, parent: String) {
     let st = &mut s.library;
     st.panes.side_open = true;
     // Its parent unfolds, so the field shows where the collection will be.
-    let mut at = parent.as_str();
-    loop {
-        st.folded.remove(at);
-        match at.rsplit_once('/') {
-            Some((up, _)) => at = up,
-            None => break,
-        }
-    }
+    st.folded.remove(&parent);
+    st.unfold_to(&parent);
     st.collections.naming = Some(Naming { parent, old: None, edit: TextEdit::new(""), error: None });
     tx.focus_when_shown(FIELD, false);
 }
@@ -101,10 +121,10 @@ fn start_rename(s: &mut App, tx: &mut Tx, path: String) {
     if !can_create(s) {
         return;
     }
-    let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-    let mut edit = TextEdit::new(&name);
+    let name = name(&path);
+    let mut edit = TextEdit::new(name);
     edit.set_selection(0, name.len());
-    let parent = path.rsplit_once('/').map_or_default(|(p, _)| p.to_string());
+    let parent = parent(&path).unwrap_or_default().to_string();
     s.library.collections.naming = Some(Naming { parent, old: Some(path), edit, error: None });
     tx.focus_when_shown(FIELD, false);
 }
@@ -113,10 +133,7 @@ pub fn cancel(s: &mut App, _tx: &mut Tx) {
     s.library.collections.naming = None;
 }
 
-/// A collection's path as the sidebar has it (`a/b`; empty: the top), in its parts.
-pub(super) fn parts(path: &str) -> Vec<String> {
-    if path.is_empty() { Vec::new() } else { path.split('/').map(str::to_string).collect() }
-}
+
 
 /// Return in the field: the collection made or renamed (`moves`, on a thread: it may have to wait
 /// for another writer), or why not, under the field.

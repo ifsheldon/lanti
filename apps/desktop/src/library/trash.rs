@@ -335,7 +335,7 @@ pub(super) fn step_past(st: &mut super::State, going: &HashSet<PathBuf>) {
 pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
     let Some(d) = s.library.data.as_ref().filter(|_| !s.library.stale()) else { return };
     let root = d.lib.project.root.clone();
-    let name = path.rsplit('/').next().unwrap_or(path);
+    let name = super::collections::name(path);
     let mut plan = match delete::collection(&d.lib, &super::collections::parts(path)) {
         Ok(plan) => plan,
         // Gone from the disk already.
@@ -390,7 +390,7 @@ impl super::State {
             while let super::Pick::Collection(c) = &self.pick
                 && p.hides_collection(&d.lib.project.root, c)
             {
-                self.pick = c.rsplit_once('/').map_or(super::Pick::All, |(parent, _)| super::Pick::Collection(parent.to_string()));
+                self.pick = super::collections::parent(c).map_or(super::Pick::All, |up| super::Pick::Collection(up.to_string()));
             }
         }
         self.refilter();
@@ -628,7 +628,7 @@ impl Back {
         if !refused.is_empty() {
             let why = refused.join("\n");
             tracing::warn!("couldn't move a collection to the trash: {why}");
-            let name = path.rsplit('/').next().unwrap_or(path);
+            let name = super::collections::name(path);
             self.tell(g.window, News::Failed(Failed { title: t::library_couldnt_trash(name), details: Some(why), shown: false }));
         }
         self.rescan(&g.root);

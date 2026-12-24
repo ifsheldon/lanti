@@ -184,7 +184,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     .build(k)
                     .key(key.clone());
                 let r = super::collections::row_events(r, &n.path);
-                let r = super::row_drag::target(r, super::row_drag::Target { collection: n.path.split('/').map(str::to_string).collect(), key: key.clone() });
+                let r = super::row_drag::target(r, super::row_drag::Target { collection: super::collections::parts(&n.path), key: key.clone() });
                 side = side.child(drop_target(r, key, move |s, files| super::ingest::drop_files(s, files, Some(into.clone()))));
                 // A new collection inside this one: its field right under it.
                 if naming.is_some_and(|m| m.old.is_none() && m.parent == n.path)

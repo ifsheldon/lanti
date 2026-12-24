@@ -274,7 +274,7 @@ fn add_to(project: &str, collection: &str) -> String {
     if collection.is_empty() {
         return t::library_drop_add(project);
     }
-    t::library_drop_add_in(project, collection.split('/').collect::<Vec<_>>().join(" › "))
+    t::library_drop_add_in(project, super::links::shown(&super::collections::parts(collection)))
 }
 
 /// Whether a drop on `item`'s row makes the file its attachment: one PDF, on an item that has

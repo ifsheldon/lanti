@@ -118,9 +118,9 @@ fn take(s: &mut App, tx: &mut Tx, mode: Mode, coll: Option<String>) {
     let (what, from, items, words) = match coll {
         Some(path) => {
             let items = super::collections::items_under(s, &path);
-            let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-            let words = if mode == Mode::Move { t::library_cut_collection(&name) } else { t::library_copied_collection(&name) };
-            let parts: Vec<String> = path.split('/').map(str::to_string).collect();
+            let name = super::collections::name(&path);
+            let words = if mode == Mode::Move { t::library_cut_collection(name) } else { t::library_copied_collection(name) };
+            let parts = super::collections::parts(&path);
             (vec![What::Collection(parts.clone())], Some(parts), items, words)
         }
         None => {

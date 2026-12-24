@@ -246,7 +246,7 @@ impl Pick {
     /// The collection picked, as its folders' names.
     pub fn parts(&self) -> Option<Vec<String>> {
         match self {
-            Pick::Collection(c) => Some(c.split('/').map(str::to_string).collect()),
+            Pick::Collection(c) => Some(collections::parts(c)),
             _ => None,
         }
     }
