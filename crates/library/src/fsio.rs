@@ -159,6 +159,6 @@ pub fn sync(path: &Path) -> std::io::Result<()> {
 /// Whether `name` is safe to join to a folder: relative, `/`-separated, no `..`, `.` or empty
 /// parts, no backslash or drive. Names come from files others write (lock.toml, the
 /// annotation file) and later commands write where they point.
-pub(crate) fn is_safe_relative(name: &str) -> bool {
+pub fn is_safe_relative(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('/') && !name.contains('\\') && !name.contains(':') && name.split('/').all(|p| !p.is_empty() && p != "." && p != "..")
 }

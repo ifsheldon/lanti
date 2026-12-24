@@ -399,7 +399,7 @@ impl Item {
     }
 
     /// The annotation file, read now (`None` when there is none).
-    pub(crate) fn read_annotations(&self) -> Result<Option<AnnotationFile>> {
+    pub fn read_annotations(&self) -> Result<Option<AnnotationFile>> {
         read_annotations(&self.dir)
     }
 
