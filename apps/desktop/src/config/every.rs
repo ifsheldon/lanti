@@ -202,7 +202,12 @@ fn fill_shortcuts(doc: &mut DocumentMut, all: &[(&'static str, String)]) -> bool
     let mut changed = false;
     for (id, keys) in missing {
         if !t.contains_key(id) {
-            t.insert(id, toml_edit::value(keys));
+            let mut v = Value::from(keys);
+            // "none" alone would say that nothing quits the app.
+            if let Some(k) = commands::by_id(id).map(|c| c.system_keys().on(KeyPlatform::current())).filter(|k| !k.is_empty()) {
+                v.decor_mut().set_suffix(format!("  # {k} is the system's own, and always works."));
+            }
+            t.insert(id, Item::Value(v));
             changed = true;
         }
     }
