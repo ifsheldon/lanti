@@ -651,19 +651,6 @@ fn id_of(s: &App, i: usize, r: Ref) -> Option<Rc<str>> {
     mode(s, i)?.shown.refs.iter().find(|(x, _, _)| *x == r).map(|(_, id, _)| Rc::clone(id))
 }
 
-/// Change annotation `id` in the file with `f`, from the record as it is there now.
-fn amend(s: &mut App, i: usize, id: &str, f: impl FnOnce(&mut Annotation)) -> Option<Redraw> {
-    let write = |dir: &Path| {
-        let mut before = None;
-        let done = annotate::modify(dir, id, &lanti_library::time::now_utc(), |a| {
-            before = Some(a.clone());
-            f(a);
-        })?;
-        Ok((before, done.annotation))
-    };
-    change(s, i, write, |(before, after)| Step::of(id, before, Some(after)))
-}
-
 fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: String) -> Option<OpResult> {
     if refused(s, i) {
         return None;
@@ -671,21 +658,14 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     let id = id_of(s, i, annot)?;
     let before = mode(s, i)?.shown.list.iter().find(|a| a.id() == Some(&*id))?.clone();
     let space = space_of(&crate::edit::editor_at(s, i)?.doc, page)?;
-    let mut a = before.clone();
-    records::update(&mut a, &markup, &space);
-    if a == before {
+    let mut after = before.clone();
+    records::update(&mut after, &markup, &space);
+    if after == before {
         return Some(OpResult::None);
     }
-    // Only what this edit changed goes onto the record as the file has it now: the list may be
-    // up to a watcher's poll (250 ms) behind a change the command line just made to another key.
-    let set: Vec<(String, Json)> = a.fields.iter().filter(|(k, v)| before.get(k) != Some(v)).cloned().collect();
-    let gone: Vec<String> = before.fields.iter().filter(|(k, _)| a.get(k).is_none()).map(|(k, _)| k.clone()).collect();
-    let redraw = amend(s, i, &id, |x| {
-        x.fields.retain(|(k, _)| !gone.contains(k));
-        for (k, v) in set {
-            x.set(&k, v);
-        }
-    })?;
+    // The list may be up to a watcher's poll (250 ms) behind another key's change, which stays.
+    let write = |dir: &Path| annotate::merge(dir, &id, &before, &after, &lanti_library::time::now_utc());
+    let redraw = change(s, i, write, |_| Step::of(&id, Some(before.clone()), Some(after.clone())))?;
     if redraw == Redraw::All {
         draw(s, i);
         return Some(OpResult::None);
@@ -699,10 +679,18 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
 /// why said.
 pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) -> bool {
     let comment = comment.trim();
-    let done = amend(s, i, id, |a| match comment {
-        "" => a.unset("comment"),
-        c => a.set("comment", Json::Str(c.to_string())),
-    });
+    let write = |dir: &Path| {
+        let mut before = None;
+        let done = annotate::modify(dir, id, &lanti_library::time::now_utc(), |a| {
+            before = Some(a.clone());
+            match comment {
+                "" => a.unset("comment"),
+                c => a.set("comment", Json::Str(c.to_string())),
+            }
+        })?;
+        Ok((before, done.annotation))
+    };
+    let done = change(s, i, write, |(before, after)| Step::of(id, before, Some(after)));
     if done.is_some() {
         // The words show on the page too (its marker, its card).
         draw(s, i);
