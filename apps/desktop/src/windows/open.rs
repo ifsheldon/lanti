@@ -160,6 +160,9 @@ fn beside(s: &App) -> App {
     w.sidebar = s.sidebar;
     crate::edit::restore_panel(&mut w, s.edit.preferred_panel.as_pref_str());
     (w.tab_layout, w.scale, w.last_view) = (s.tab_layout, s.scale, s.current_last_view());
+    // The system's, the same for every window: a tab that moves there is zoomed for it already.
+    w.text_scale = s.text_scale;
+    w.observed_text_scale.set(s.text_scale);
     if let Some(p) = s.library.current.clone().filter(|p| w.library.current.as_ref() != Some(p)) {
         w.library.open(p);
     }

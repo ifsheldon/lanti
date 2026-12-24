@@ -94,7 +94,7 @@ fn fly(s: &mut App, id: u64, screen: Option<(i32, i32)>) {
         if shows && let (Some((x, y)), Some(place)) = (screen, under(s, screen)) {
             if cfg!(target_os = "macos") {
                 // In points, which don't depend on the display it crosses to.
-                let (scale, hold) = (f64::from(s.scale), hold(s));
+                let (scale, hold) = (f64::from(s.display_scale()), hold(s));
                 f.window.set_logical_position((f64::from(x) / scale - hold[0], f64::from(y) / scale - hold[1]));
             } else {
                 f.window.set_position(place.position);
@@ -154,14 +154,16 @@ fn forget_view(s: &mut App, view: u64) {
     }
 }
 
+/// In the window's own points, which the system's text size makes larger than the view's.
 fn hold(s: &App) -> [f64; 2] {
-    if s.tab_layout.vertical { HOLD_SIDE } else { HOLD }
+    let k = f64::from(crate::app::sanitize_text_scale(s.text_scale));
+    if s.tab_layout.vertical { HOLD_SIDE } else { HOLD }.map(|v| v * k)
 }
 
 /// Which window the pointer is over, told where; and what letting go there does.
 fn target(s: &App, screen: Option<(i32, i32)>) -> Out {
     let follower = s.shared.exchange.flight.borrow().as_ref().map(|f| f.to);
-    let under = screen.and_then(|p| s.shared.windows.all().into_iter().filter(|w| *w != s.id && Some(*w) != follower).find_map(|w| Some((w, within(&s.shared.exchange.place(w)?, p, s.scale)?))));
+    let under = screen.and_then(|p| s.shared.windows.all().into_iter().filter(|w| *w != s.id && Some(*w) != follower).find_map(|w| Some((w, within(&s.shared.exchange.place(w)?, p, s.display_scale())?))));
     let was = s.shared.exchange.over.get();
     let taken = under.is_some_and(|(w, _)| was.is_some_and(|o| o.to == w && o.taken));
     tell(s, under.map(|(to, at)| Over { to, at, taken }));
@@ -237,7 +239,7 @@ fn under(s: &App, screen: Option<(i32, i32)>) -> Option<WindowPlacement> {
     let hold = hold(s);
     // Points are pixels of the display it lands on, but on macOS (`within`).
     let on = rune::displays().into_iter().find(|d| (d.position.0..d.position.0 + d.size.0 as i32).contains(&x) && (d.position.1..d.position.1 + d.size.1 as i32).contains(&y));
-    let scale = on.filter(|_| !cfg!(target_os = "macos")).map_or(f64::from(s.scale), |d| d.scale);
+    let scale = on.filter(|_| !cfg!(target_os = "macos")).map_or(f64::from(s.display_scale()), |d| d.scale);
     let (w, h) = from.size_points();
     let px = |v: f64| (v * scale) as i32;
     Some(WindowPlacement { position: (x - px(hold[0]), y - px(hold[1])), content_size: (px(f64::from(w)) as u32, px(f64::from(h)) as u32), scale, ..Default::default() })
@@ -268,10 +270,13 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let Some(o) = mine else {
         return s.incoming.take().is_some();
     };
-    if s.incoming.as_ref().is_some_and(|i| i.at == o.at) {
+    // From the window's points to the view's, which the tabs are laid out in.
+    let k = crate::app::sanitize_text_scale(s.text_scale);
+    let at = o.at.map(|v| v / k);
+    if s.incoming.as_ref().is_some_and(|i| i.at == at) {
         return false;
     }
-    s.incoming.get_or_insert_default().at = o.at;
+    s.incoming.get_or_insert_default().at = at;
     for id in s.tabs.iter().map(|t| t.id) {
         tx.read_layout(format!("t-{id}"), move |s: &mut App, rect: Option<[f32; 4]>, _: &mut Tx| {
             if let (Some(i), Some(r)) = (&mut s.incoming, rect) {
@@ -283,7 +288,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         if let Some(i) = &mut s.incoming {
             i.end = rect;
         }
-        let taken = on_tabs(s, o.at);
+        let taken = on_tabs(s, at);
         let x = &s.shared.exchange;
         if x.over.get().is_some_and(|now| now.to == s.id && now.taken != taken) {
             x.over.set(x.over.get().map(|now| Over { taken, ..now }));
@@ -293,11 +298,16 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     true
 }
 
-/// Whether point `at` is on the window's tabs: the band across its top or foot, or the rail.
+/// Whether point `at` of the view is on the window's tabs: the band across its top or foot, or the
+/// rail.
 fn on_tabs(s: &App, at: [f32; 2]) -> bool {
-    let (w, h) = s.window.map_or((at[0] + 1.0, at[1] + 1.0), |w| w.size_points());
+    let k = crate::app::sanitize_text_scale(s.text_scale);
+    let (w, h) = s.window.map_or((at[0] + 1.0, at[1] + 1.0), |w| {
+        let (w, h) = w.size_points();
+        (w / k, h / k)
+    });
     match crate::rail::place(s.tab_layout) {
-        Place::Top => at[1] < crate::chrome::TITLEBAR_H,
+        Place::Top => at[1] < crate::chrome::titlebar_h(s.text_scale),
         Place::Bottom => at[1] > h - crate::rail::FOOT,
         Place::Left => at[0] < crate::rail::reserved(s.tab_layout, w),
         Place::Right => at[0] > w - crate::rail::reserved(s.tab_layout, w),

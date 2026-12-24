@@ -15,7 +15,7 @@ use crate::commands::{self, Command};
 use crate::library::edit_mode;
 use crate::plugins::{self, Hook};
 use rune::{Drag, El, Icon, Live, Phase, PointerPress, Tx, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Placement};
+use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Placement, ScrollBar};
 use rune_theme_opencode::icons as ic;
 
 /// The group by default: the most-used marks, changing the page's own text beside adding a text
@@ -127,8 +127,8 @@ fn arrow_w(k: &Kit) -> f32 {
 
 /// The toolbar's ends and a tool's button with and without its words, as wide as they draw (each
 /// icon button plus its 2 pt gap; a labelled one its words in its type, its padding and icon):
-/// what fits is worked out from these without reading the layout back. The group sits in the
-/// middle, so it has what's left of twice the wider end.
+/// what fits is worked out from these without reading the layout back. The group sits centered in
+/// the open space between the two ends (`chrome::toolbar`).
 pub(crate) fn tool_w(k: &Kit, e: &Command, labels: bool) -> f32 {
     let bm = btn_metrics(k);
     // Highlight, Draw, Add text, Sign and Stamp have a ▾ beside them, their words 4 from it rather
@@ -153,7 +153,7 @@ pub(crate) fn button_w(k: &Kit, words: &str, icon: bool) -> f32 {
 /// The toolbar's ends with the group's words or without. The left holds the sidebar, page,
 /// signatures, Read, Undo and Redo. The right holds page layout, zoom, Find, Notes and ⋯.
 fn ends(s: &App, k: &Kit, labels: bool) -> (f32, f32) {
-    let zoom = s.tab().map_or(1.0, |t| t.view.zoom());
+    let zoom = s.tab().map_or(1.0, |t| t.view.user_zoom());
     let (lead, trail) = ends_as(s, k, labels, crate::chrome::narrow_frame(s), zoom);
     (lead, trail + if view_words(s, k) { view_words_w(k) } else { 0.0 })
 }
@@ -171,11 +171,11 @@ pub fn view_words(s: &App, k: &Kit) -> bool {
 }
 
 /// The width the toolbar needs for zoom − and +, Reading mode's button and Notes: both ends whole
-/// (the group's tools go into ⋯ first), its padding and the gaps around the group, where the ends
-/// share what the group leaves (chrome::toolbar). At 100%, so zooming doesn't move the line.
+/// (the group's tools go into ⋯ first) plus the minimum 8 pt gaps around the tool group
+/// (`chrome::toolbar`). At 100%, so zooming doesn't move the line.
 pub fn wide_w(s: &App, k: &Kit) -> f32 {
     let (lead, trail) = ends_as(s, k, false, false, 1.0);
-    8.0 + 16.0 + (lead + trail).max(2.0 * lead)
+    16.0 + lead + trail
 }
 
 fn ends_as(s: &App, k: &Kit, labels: bool, narrow: bool, zoom: f32) -> (f32, f32) {
@@ -204,16 +204,6 @@ fn ends_as(s: &App, k: &Kit, labels: bool, narrow: bool, zoom: f32) -> (f32, f32
     (lead, trail)
 }
 
-/// The trailing end's width: it keeps it, so the leading end gives way before it does.
-pub fn trail_w(s: &App, k: &Kit) -> f32 {
-    ends(s, k, false).1
-}
-
-fn end_w(s: &App, k: &Kit, labels: bool) -> f32 {
-    let (lead, trail) = ends(s, k, labels);
-    lead.max(trail)
-}
-
 fn label(e: &Command) -> &'static str {
     e.title().trim_end_matches('…').trim_end()
 }
@@ -225,7 +215,10 @@ fn fit(s: &App, k: &Kit, tools: &[&'static Command]) -> (bool, usize) {
     if s.canvas[0] <= 0.0 {
         return (!s.hide_labels, tools.len());
     }
-    let room = |labels: bool| s.canvas[0] - 2.0 * end_w(s, k, labels) - 16.0 - edit_mode::button_w(s, k, labels);
+    let room = |labels: bool| {
+        let (lead, trail) = ends(s, k, labels);
+        s.canvas[0] - lead - trail - 16.0 - edit_mode::button_w(s, k, labels)
+    };
     let all = |labels: bool| tools.iter().map(|e| tool_w(k, e, labels)).sum::<f32>();
     if !s.hide_labels {
         if all(true) <= room(true) {
@@ -932,6 +925,7 @@ pub fn grid_el(s: &App, k: &Kit) -> Option<El> {
         .w_full()
         .gap(8.0)
         .center_y()
+        .flex_wrap()
         .child(text(t::tools_customize_note()).font(k.ty.ui).color(c.text_muted).grow(1.0).truncate())
         .child(Checkbox::new(!s.hide_labels).label(t::show_tool_labels()).on_toggle(|s: &mut App| {
             s.hide_labels = !s.hide_labels;
@@ -947,7 +941,15 @@ pub fn grid_el(s: &App, k: &Kit) -> Option<El> {
             edit_mode::reset(s);
         }).build(k).key("tools-reset").preserve_focus_on_press(true)))
         .child(Button::new(t::done()).variant(ButtonVariant::Submit).on_press(close).build(k).key("tools-done").preserve_focus_on_press(true));
-    let panel = col()
+    let grid_scroll = col()
+        .key("tools-grid-scroll")
+        .w_full()
+        .min_h(0.0)
+        .shrink()
+        .scroll(rune::ScrollSpec { stick_bottom: false })
+        .child(grid)
+        .scroll_bar(k);
+    let mut panel = col()
         .key("tools-grid")
         // Beside the toolbar its tools are dragged to.
         .pin(Some(crate::chrome::INSET), (!s.toolbar_bottom).then_some(crate::chrome::INSET), Some(crate::chrome::INSET), s.toolbar_bottom.then_some(crate::chrome::INSET))
@@ -963,7 +965,10 @@ pub fn grid_el(s: &App, k: &Kit) -> Option<El> {
             tx.live_only();
         })
         .child(head)
-        .child(grid);
+        .child(grid_scroll);
+    if s.canvas[1] > 0.0 {
+        panel = panel.max_h((s.canvas[1] - 2.0 * crate::chrome::INSET).max(0.0));
+    }
     Some(k.elevate(panel, &k.elevation.floating))
 }
 

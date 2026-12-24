@@ -255,9 +255,9 @@ if [ "$IDENTITY" = - ]; then
   [ -z "$APPEX" ] || codesign --force --sign - --entitlements apps/safari/entitlements.plist "$APPEX" >&2
   codesign --force --sign - "$APP" >&2
 else
-  codesign --force --timestamp --options runtime --sign "$IDENTITY" --identifier "$ID.cli" "$APP/Contents/Helpers/$CLI" >&2
+  codesign --force --timestamp --options runtime --entitlements .github/release/macos-entitlements.plist --sign "$IDENTITY" --identifier "$ID.cli" "$APP/Contents/Helpers/$CLI" >&2
   [ -z "$APPEX" ] || codesign --force --timestamp --options runtime --sign "$IDENTITY" --entitlements apps/safari/entitlements.plist "$APPEX" >&2
-  codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP" >&2
+  codesign --force --timestamp --options runtime --entitlements .github/release/macos-entitlements.plist --sign "$IDENTITY" "$APP" >&2
 fi
 codesign --verify --deep --strict "$APP" >&2
 echo "$APP"

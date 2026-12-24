@@ -527,7 +527,9 @@ fn camera(s: &App, t: &Tab) -> Option<Camera> {
         (p, ((v.scroll[1] - (v.layout.tops[p] - GAP)) / h).clamp(0.0, 1.0))
     };
     let (zoom, fit) = v.back.filter(|_| grid).map_or((v.layout.zoom, v.fit), |b| (b.1, b.2));
-    let zoom = if zoom.is_finite() && zoom > 0.0 { zoom } else { 1.0 };
+    // As the person reads it (`View::user_zoom`), not of the view's points, which the system's text
+    // size changes: what `Restore` takes.
+    let zoom = if zoom.is_finite() && zoom > 0.0 { zoom * crate::tab::sanitize_ui_scale(v.ui_scale) } else { 1.0 };
     Some((u32::try_from(page).unwrap_or(u32::MAX), offset, fit, zoom))
 }
 

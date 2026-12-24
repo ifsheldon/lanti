@@ -2033,6 +2033,7 @@ pub fn pressed(s: &App, id: &str) -> bool {
         "redact" => t == Tool::Redact,
         "edit-text" => t == Tool::Text,
         "sign" => super::sign::placing(s),
+        "stamps" => super::stamping::placing(s),
         _ => false,
     }
 }

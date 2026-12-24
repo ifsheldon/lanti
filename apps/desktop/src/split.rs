@@ -211,6 +211,10 @@ pub fn pane_viewport(s: &App, focused: bool) -> Option<[f32; 2]> {
 /// Give each view the size of its pane and fit it there: after the split starts, ends,
 /// changes or the window resizes.
 pub fn arrange(s: &mut App) {
+    arrange_with_scale(s, None);
+}
+
+pub fn arrange_with_scale(s: &mut App, tx_scale: Option<f32>) {
     let canvas = s.canvas;
     if canvas[0] <= 0.0 {
         return;
@@ -222,13 +226,12 @@ pub fn arrange(s: &mut App) {
         _ if shown => [canvas[0], canvas[1] - HEADER],
         _ => canvas,
     };
-    if let Some((focus, sizes)) = sizes.filter(|_| two)
-        && let Some(v) = other_view_mut(s)
-    {
-        v.viewport = sizes[1 - focus];
+    let other_vp = sizes.filter(|_| two).map(|(focus, sizes)| sizes[1 - focus]);
+    let synced = tx_scale.is_some_and(|scale| s.sync_scale_with_other(scale, other_vp));
+    if !synced {
+        s.refit_views_with_zoom_ratio(1.0, other_vp);
+        crate::tiles::sync(s);
     }
-    s.refit_views();
-    crate::tiles::sync(s);
 }
 
 /// Focus the other pane, and nothing else: its tab becomes the active one (or, for one
@@ -278,12 +281,12 @@ pub fn route<R: Default>(s: &mut App, side: Option<usize>, f: impl FnOnce(&mut A
 /// A click in the pane on `side`: it takes the focus, and the click still acts. In the left
 /// pane while the chooser is up, it cancels the split.
 pub fn pressed(s: &mut App, side: Option<usize>) {
-    // A press ends a wheel's glide where it is, in either pane.
+    // A press ends a wheel's glide or touchpad coast where it is, in either pane.
     if let Some(t) = s.tab_mut() {
-        t.view.stop_notch();
+        t.view.stop_scroll_motion();
     }
     if let Some(v) = other_view_mut(s) {
-        v.stop_notch();
+        v.stop_scroll_motion();
     }
     let Some(side) = side else { return };
     if choosing(s) && side == 0 {
@@ -487,6 +490,7 @@ pub fn pick_this(s: &mut App) {
     let w = &tab.view;
     let mut v = crate::tab::new_view(w.page_theme);
     (v.layout, v.fit, v.scroll, v.cover, v.r2l, v.current, v.placed, v.viewport) = (w.layout.clone(), w.fit, w.scroll, w.cover, w.r2l, w.current, w.placed, w.viewport);
+    v.ui_scale = w.ui_scale;
     v.apply_scroll(v.viewport, scale);
     tab.second = Some(v);
     let id = tab.id;
@@ -741,6 +745,10 @@ fn follow_moved(s: &mut App) -> bool {
         sp.adjusted = true;
         return false;
     }
+    // Stop any stale touchpad coast on the follower before either compare-mode or offset sync.
+    if let Some(v) = other_view_mut(s) {
+        v.stop_coast();
+    }
     // Comparing, once aligned: by matched content, not an offset.
     if let Some(followed) = crate::compare::follow(s) {
         return followed;
@@ -755,6 +763,7 @@ fn follow_moved(s: &mut App) -> bool {
     }
     let vp = v.viewport;
     let to = follow(lead, lock, side);
+    v.stop_coast();
     v.scroll = scroll_for(&v.layout, to, vp);
     v.over = [0.0, 0.0];
     v.apply_scroll(vp, scale);
@@ -965,8 +974,8 @@ pub fn view(s: &App, k: &Kit, dark: bool) -> El {
         s.canvas_at = [r[0], r[1]];
         if (r[2] - s.canvas[0]).abs() > 0.5 || (r[3] - s.canvas[1]).abs() > 0.5 {
             s.canvas = [r[2], r[3]];
-            arrange(s);
-        } else if !moved {
+            arrange_with_scale(s, Some(tx.scale()));
+        } else if !s.sync_scale(tx.scale()) && !moved {
             tx.live_only();
         }
     });

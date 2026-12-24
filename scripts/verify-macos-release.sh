@@ -37,6 +37,17 @@ developer_id() {
   codesign -dv --verbose=2 "$1" 2>&1 | grep '^Authority=Developer ID Application:' > /dev/null
 }
 
+check_entitlements() {
+  local target=$1
+  shift
+  local xml="$check/entitlements.plist"
+  rm -f "$xml"
+  codesign -d --entitlements - --xml "$@" "$target" 2>/dev/null > "$xml" ||
+    die "Could not read entitlements from $target${*:+ ($*)}."
+  [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.cs.disable-library-validation' "$xml" 2>/dev/null || true)" = "true" ] ||
+    die "$target${*:+ ($*)} is missing com.apple.security.cs.disable-library-validation."
+}
+
 check_app() {
   local app=$1 plist="$1/Contents/Info.plist"
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = "$ID" ] || die "$app has the wrong identifier."
@@ -57,6 +68,8 @@ check_app() {
   codesign --verify --deep --strict --verbose=2 "$app"
   if developer_id "$app"; then
     codesign -dv --verbose=2 "$app" 2>&1 | grep -xF "TeamIdentifier=$team" > /dev/null || die "$app isn't signed by the team the updaters take updates from (TEAM, crates/release/src/cli/macos.rs)."
+    check_entitlements "$app"
+    check_entitlements "$app/Contents/Helpers/$CLI"
     xcrun stapler validate "$app"
     spctl --assess --type execute --verbose=2 "$app"
   elif $signed; then

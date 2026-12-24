@@ -32,6 +32,21 @@ else
 fi
 
 sign() { codesign "${signing[@]}" --options runtime "$@"; }
+
+# Library validation, part of the hardened runtime, would keep out the PKCS#11 modules that a person's
+# own signing token comes with. For the app and the CLI; the Safari extension has its own.
+entitlements="$(cd "$(dirname "$0")" && pwd)/macos-entitlements.plist"
+{ [ -f "$entitlements" ] && [ ! -L "$entitlements" ]; } || die "Missing $entitlements."
+check_entitlements() {
+  local target=$1
+  shift
+  local xml="$work/entitlements.plist"
+  rm -f "$xml"
+  codesign -d --entitlements - --xml "$@" "$target" 2>/dev/null > "$xml" ||
+    die "Could not read entitlements from $target${*:+ ($*)}."
+  [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.cs.disable-library-validation' "$xml" 2>/dev/null || true)" = "true" ] ||
+    die "$target${*:+ ($*)} is missing com.apple.security.cs.disable-library-validation."
+}
 notarize() {
   local result="$work/notary.json" id
   xcrun notarytool submit "$1" "${notary[@]}" --wait --timeout 45m --output-format json > "$result" || true
@@ -74,10 +89,12 @@ cmp "$work/cli/$CLI" "$app/Contents/Helpers/$CLI" || die "The CLI's tarball and 
 
 # ---- The app, from the inside out -------------------------------------------
 
-sign --identifier "$ID.cli" "$app/Contents/Helpers/$CLI"
+sign --entitlements "$entitlements" --identifier "$ID.cli" "$app/Contents/Helpers/$CLI"
 sign --entitlements "$release_root/apps/safari/entitlements.plist" "$shell"
-sign "$app"
+sign --entitlements "$entitlements" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
+check_entitlements "$app"
+check_entitlements "$app/Contents/Helpers/$CLI"
 
 # The notary makes a ticket for each piece of code in what it's given, so the CLI's tarball needs
 # no visit of its own. The app goes first, to have its ticket inside both the zip and the DMG.

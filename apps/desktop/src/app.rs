@@ -199,6 +199,10 @@ pub struct App {
     /// The viewer's size in points, and the display's pixels per point.
     pub viewport: [f32; 2],
     pub scale: f32,
+    /// The system text scale the interface is zoomed by.
+    pub text_scale: f32,
+    /// The system text scale the last view saw.
+    pub observed_text_scale: std::cell::Cell<f32>,
     pub waker: Option<Waker>,
     /// The library tab (`library`): the first tab, over the documents' while it shows.
     pub library: crate::library::State,
@@ -514,6 +518,8 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         staged: HashMap::new(),
         viewport: [0.0, 0.0],
         scale: 2.0,
+        text_scale: 1.0,
+        observed_text_scale: std::cell::Cell::new(1.0),
         waker: None,
         library: crate::library::State::new(Rc::clone(&shared.library), id),
         shared,
@@ -757,10 +763,11 @@ pub fn restore_session(app: &mut App, sess: &Session) {
 /// short pause. True when the view changed.
 pub fn settle(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = false;
-    // A mouse wheel's notch gliding: a frame at a time until it lands.
+    // A mouse wheel's notch gliding or Linux/BSD touchpad coasting: a frame at a time until it lands.
     if let Some(tab) = s.tabs.get_mut(s.active) {
-        let moved = tab.view.step_notch(tx.clock(), s.viewport, s.scale);
-        if tab.view.notching() {
+        let mut moved = tab.view.step_notch(tx.clock(), s.viewport, s.scale);
+        moved |= tab.view.step_coast(tx.clock(), s.viewport, s.scale, !s.reduced_motion.get());
+        if tab.view.notching() || tab.view.coasting() {
             tx.wake_after(Duration::ZERO);
         }
         if moved {
@@ -897,10 +904,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     } else if !s.released {
         tx.wake_after(Duration::from_millis(50));
     }
-    let scale = tx.scale();
-    if scale > 0.0 && (scale - s.scale).abs() > 1e-3 {
-        s.scale = scale;
-        s.relayout();
+    if s.sync_scale(tx.scale()) {
         changed = true;
     }
     changed |= crate::edit::poll(s, tx);
@@ -1059,7 +1063,58 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     changed
 }
 
+pub fn sanitize_text_scale(scale: f32) -> f32 {
+    crate::tab::sanitize_ui_scale(scale)
+}
+
 impl App {
+    pub fn display_scale(&self) -> f32 {
+        (self.scale / sanitize_text_scale(self.text_scale)).max(0.1)
+    }
+
+    /// Sync the display and system text scales. True when either changed.
+    pub fn sync_scale(&mut self, tx_scale: f32) -> bool {
+        self.sync_scale_with_other(tx_scale, None)
+    }
+
+    pub fn sync_scale_with_other(&mut self, tx_scale: f32, other_vp: Option<[f32; 2]>) -> bool {
+        let new_k = sanitize_text_scale(self.observed_text_scale.get());
+        let old_k = sanitize_text_scale(self.text_scale);
+        let text_changed = (new_k - old_k).abs() > 1e-4;
+        let scale_changed = tx_scale > 0.0 && (tx_scale - self.scale).abs() > 1e-3;
+        if !text_changed && !scale_changed {
+            return false;
+        }
+        self.text_scale = new_k;
+        if tx_scale > 0.0 {
+            self.scale = tx_scale;
+        }
+        if text_changed {
+            let ratio = old_k / new_k;
+            for tab in &mut self.tabs {
+                let fix = |v: &mut crate::tab::View| {
+                    v.ui_scale = new_k;
+                    v.zoomed_from = None;
+                    if let Some(b) = &mut v.back {
+                        b.1 *= ratio;
+                    }
+                };
+                fix(&mut tab.view);
+                if let Some(v) = &mut tab.second {
+                    fix(v);
+                }
+            }
+            if self.viewport[0] > 0.0 {
+                self.refit_views_with_zoom_ratio(ratio, other_vp);
+                tiles::sync(self);
+            }
+        } else if scale_changed && self.viewport[0] > 0.0 {
+            self.refit_views_with_zoom_ratio(1.0, other_vp);
+            tiles::sync(self);
+        }
+        true
+    }
+
     /// A headless snapshot without `--settle` (nor `READER_BENCH`) waits for its renders on the UI
     /// thread, so the one frame it captures shows finished pages.
     pub fn snapshot_blocks(&self) -> bool {
@@ -1208,6 +1263,9 @@ impl App {
         // Opened from the split's chooser: into its pane.
         if start.is_none() && !crate::split::into_chooser(self, i) {
             self.prev_tab = self.tab().map(|t| t.id);
+            if let Some(t) = self.tabs.get_mut(self.active) {
+                t.view.stop_scroll_motion();
+            }
             self.active = i;
             crate::split::left(self);
         }
@@ -1277,6 +1335,7 @@ impl App {
 
     pub(crate) fn on_opened(&mut self, o: Opened) {
         let (viewport, scale, trace) = (self.viewport, self.scale, self.trace);
+        let text_scale = sanitize_text_scale(self.text_scale);
         let (id, result, ms) = match o {
             Opened::Outline { tab, rows } => {
                 // An edit or a reload since the open has already put the current outline in.
@@ -1357,15 +1416,17 @@ impl App {
                 tab.reading.resume = !tab.reading.on && self.reading_docs.contains(&tab.path);
                 crate::repair::check(tab);
                 crate::js::opened(tab);
-                tab.view.layout = Layout::new(sizes.clone(), 1.0, [viewport[0].max(1.0), viewport[1]], scale);
+                tab.view.layout = Layout::new(sizes.clone(), 1.0 / text_scale, [viewport[0].max(1.0), viewport[1]], scale);
+                tab.view.ui_scale = text_scale;
                 if viewport[0] > 0.0 {
-                    Self::place(tab, viewport, scale);
+                    Self::place(tab, viewport, scale, text_scale);
                 }
                 // A document split against itself in the saved session: its second view too.
                 if let Some(v) = tab.second.as_mut().filter(|v| !v.placed) {
                     let vp = other.flatten().unwrap_or(viewport);
-                    v.layout = Layout::new(sizes, 1.0, [vp[0].max(1.0), vp[1]], scale);
-                    Self::place_second(tab, vp, scale);
+                    v.layout = Layout::new(sizes, 1.0 / text_scale, [vp[0].max(1.0), vp[1]], scale);
+                    v.ui_scale = text_scale;
+                    Self::place_second(tab, vp, scale, text_scale);
                 }
             }
         }
@@ -1380,15 +1441,16 @@ impl App {
     }
 
     /// First placement once both the document and the viewport size are known.
-    fn place(tab: &mut Tab, viewport: [f32; 2], scale: f32) {
+    fn place(tab: &mut Tab, viewport: [f32; 2], scale: f32, text_scale: f32) {
         // The size it's laid out for is its pane's (a split swaps the app's viewport with it).
         tab.view.viewport = viewport;
+        tab.view.ui_scale = text_scale;
         let restore = tab.view.restore.take();
         if let Some(r) = restore {
             (tab.view.cover, tab.view.r2l) = (tab.view.cover.or(r.cover), tab.view.r2l.or(r.r2l));
         }
         let arrange = tab.arrangement(restore.map_or(1, |r| r.per_row));
-        let (layout, scroll) = crate::tab::initial_view(tab.view.layout.sizes.clone(), tab.view.fit, restore, arrange, viewport, scale);
+        let (layout, scroll) = crate::tab::initial_view_scaled(tab.view.layout.sizes.clone(), tab.view.fit, restore, arrange, viewport, scale, text_scale);
         tab.view.layout = layout;
         tab.view.scroll = scroll;
         // Auto unless the reader had locked the count when it was saved.
@@ -1396,7 +1458,7 @@ impl App {
         // A restored grid rings its page and goes back to the column it was saved with.
         if let Some(r) = restore.filter(|_| arrange.grid()) {
             tab.view.current = Some(r.page);
-            tab.view.back = Some((crate::layout::Arrange::default(), r.zoom, tab.view.fit, false));
+            tab.view.back = Some((crate::layout::Arrange::default(), r.zoom / text_scale, tab.view.fit, false));
             tab.view.fit = Fit::None;
         }
         tab.view.placed = true;
@@ -1410,14 +1472,14 @@ impl App {
     }
 
     /// `place` for the second view of a document split against itself (split.rs).
-    fn place_second(tab: &mut Tab, viewport: [f32; 2], scale: f32) {
+    fn place_second(tab: &mut Tab, viewport: [f32; 2], scale: f32, text_scale: f32) {
         let Some(v) = tab.second.as_mut() else { return };
         v.viewport = viewport;
         if viewport[0] <= 0.0 || v.layout.is_empty() {
             return;
         }
         std::mem::swap(&mut tab.view, v);
-        Self::place(tab, viewport, scale);
+        Self::place(tab, viewport, scale, text_scale);
         if let Some(v) = tab.second.as_mut() {
             std::mem::swap(&mut tab.view, v);
         }
@@ -1449,37 +1511,57 @@ impl App {
     /// Every view fitted to its pane: the other pane's (split.rs) to its own size, the rest to
     /// the focused one's.
     pub fn refit_views(&mut self) {
+        self.refit_views_with_zoom_ratio(1.0, None);
+    }
+
+    pub fn refit_views_with_zoom_ratio(&mut self, ratio: f32, other_vp: Option<[f32; 2]>) {
         let (viewport, scale) = (self.viewport, self.scale);
         if viewport[0] <= 0.0 {
             return;
         }
+        let text_scale = sanitize_text_scale(self.text_scale);
         let other = crate::split::other(self).filter(|_| crate::split::two(self));
         let refit = |v: &mut crate::tab::View, vp: [f32; 2]| {
+            let old_vp = if v.viewport[0] > 0.0 { v.viewport } else { vp };
             v.viewport = vp;
-            let zoom = v.fit_zoom(v.fit, vp).unwrap_or(v.layout.zoom);
-            v.zoom_to(zoom, [vp[0] * 0.5, 0.0], vp, scale);
-            if v.fit != Fit::None {
-                v.centre_across(vp);
+            let (min_z, max_z) = v.zoom_bounds();
+            let zoom = v.fit_zoom(v.fit, vp).unwrap_or(v.layout.zoom * ratio).clamp(min_z, max_z);
+            if (ratio - 1.0).abs() > 1e-4 && !v.layout.is_empty() {
+                let anchor = [old_vp[0] * 0.5, 0.0];
+                let w = reader_core::Point::new(v.scroll[0] + anchor[0], v.scroll[1] + anchor[1]);
+                let (page, pt) = v.layout.to_page(w);
+                v.layout = Layout::arranged(v.layout.sizes.clone(), zoom, vp, scale, v.layout.arrange);
+                let nw = v.layout.to_view(page, pt);
+                v.scroll = [nw.x - vp[0] * 0.5, nw.y];
+                if v.fit != Fit::None {
+                    v.centre_across(vp);
+                }
                 v.apply_scroll(vp, scale);
+            } else {
+                v.zoom_to(zoom, [vp[0] * 0.5, 0.0], vp, scale);
+                if v.fit != Fit::None {
+                    v.centre_across(vp);
+                    v.apply_scroll(vp, scale);
+                }
             }
         };
         for (i, tab) in self.tabs.iter_mut().enumerate() {
             if tab.doc.is_none() {
                 continue;
             }
-            let vp = if other == Some((i, false)) { tab.view.viewport } else { viewport };
+            let vp = if other == Some((i, false)) { other_vp.unwrap_or(tab.view.viewport) } else { viewport };
             if !tab.view.placed {
                 tab.view.viewport = vp;
-                Self::place(tab, vp, scale);
+                Self::place(tab, vp, scale, text_scale);
             } else {
                 refit(&mut tab.view, vp);
             }
             if let Some(v) = tab.second.as_mut() {
-                let vp = if other == Some((i, true)) { v.viewport } else { viewport };
+                let vp = if other == Some((i, true)) { other_vp.unwrap_or(v.viewport) } else { viewport };
                 if v.placed {
                     refit(v, vp);
                 } else {
-                    Self::place_second(tab, vp, scale);
+                    Self::place_second(tab, vp, scale, text_scale);
                 }
             }
         }
@@ -1499,7 +1581,7 @@ impl App {
             let vp = self.viewport;
             if let Some(t) = self.tabs.get_mut(self.active) {
                 t.view.clear_bar(vp);
-                t.view.stop_notch();
+                t.view.stop_scroll_motion();
                 if let Some(doc) = t.doc.as_ref().map(|d| d.id()) {
                     crate::media::hidden(&mut self.media, doc);
                 }
@@ -1713,6 +1795,7 @@ impl App {
         };
         // The grid keeps the zoom and fit it goes back to.
         let (zoom, fit) = v.back.filter(|_| v.layout.arrange.grid()).map_or((v.layout.zoom, v.fit), |b| (b.1, b.2));
+        let zoom = if zoom > 0.0 { zoom * crate::tab::sanitize_ui_scale(v.ui_scale) } else { 1.0 };
         let (per_row, cover, r2l) = match (v.layout.len(), v.restore) {
             (0, Some(r)) => (r.per_row, r.cover, r.r2l),
             _ => (v.layout.arrange.per_row, v.cover, v.r2l),
@@ -1721,7 +1804,7 @@ impl App {
             (0, Some(r)) => r.per_row_locked,
             _ => v.per_row_locked,
         };
-        SavedTab { path: path.to_path_buf(), page, page_offset, zoom: if zoom > 0.0 { zoom } else { 1.0 }, fit: fit.as_str().into(), per_row, per_row_locked, cover, r2l, group: None, second: None }
+        SavedTab { path: path.to_path_buf(), page, page_offset, zoom, fit: fit.as_str().into(), per_row, per_row_locked, cover, r2l, group: None, second: None }
     }
 
     pub fn session(&self) -> Session {
@@ -1774,7 +1857,8 @@ impl App {
         if v.layout.is_empty() || v.layout.arrange.grid() {
             return None;
         }
-        let zoom = if v.layout.zoom.is_finite() && v.layout.zoom > 0.0 { v.layout.zoom } else { 1.0 };
+        let uz = v.user_zoom();
+        let zoom = if uz.is_finite() && uz > 0.0 { uz } else { 1.0 };
         Some(session::LastView { fit: v.fit.as_str().into(), zoom, per_row: v.layout.arrange.per_row, per_row_locked: v.per_row_locked, cover: v.cover })
     }
 
@@ -1830,7 +1914,7 @@ impl App {
     pub fn pan(&mut self, dx: f32, dy: f32) -> bool {
         let (viewport, scale) = (self.viewport, self.scale);
         let Some(tab) = self.tab_mut() else { return false };
-        tab.view.stop_notch();
+        tab.view.stop_scroll_motion();
         tab.view.pan([dx, dy], false, viewport, scale);
         self.panned()
     }
@@ -1844,12 +1928,13 @@ impl App {
         self.panned()
     }
 
-    /// A trackpad's scroll by (dx, dy) content points, as `Tab::wheel` takes it; true as for
-    /// `pan`.
-    pub fn wheel(&mut self, e: &rune::WheelEvent, dx: f32, dy: f32) -> bool {
+    /// A trackpad's scroll by (dx, dy) content points at frame clock `now`, as `View::wheel_at`
+    /// takes it; true as for `pan`.
+    pub fn wheel(&mut self, e: &rune::WheelEvent, dx: f32, dy: f32, now: f64) -> bool {
         let (viewport, scale) = (self.viewport, self.scale);
+        let coast = crate::tab::View::synth_trackpad_momentum() && !self.reduced_motion.get();
         let Some(tab) = self.tab_mut() else { return false };
-        tab.view.wheel(e, [dx, dy], viewport, scale);
+        tab.view.wheel_at(e, [dx, dy], viewport, scale, now, coast);
         self.panned()
     }
 
@@ -1889,11 +1974,13 @@ impl App {
         if crate::arrange::grid(self) {
             crate::arrange::leave_grid(self);
         }
+        let text_scale = sanitize_text_scale(self.text_scale);
         let Some(tab) = self.tab_mut() else { return };
         tab.view.fit = Fit::None;
+        tab.view.ui_scale = text_scale;
         let a = anchor.unwrap_or([viewport[0] * 0.5, viewport[1] * 0.5]);
         let was = tab.view.layout.zoom;
-        tab.view.zoom_to(zoom, a, viewport, scale);
+        tab.view.zoom_to(zoom / tab.view.ui_scale, a, viewport, scale);
         let factor = tab.view.layout.zoom / was.max(1e-4);
         crate::split::zoomed(self, factor);
         tiles::sync(self);
@@ -1906,7 +1993,7 @@ impl App {
             if up { crate::reading::bigger(self) } else { crate::reading::smaller(self) }
             return;
         }
-        let Some((z, before)) = self.tab().map(|t| (t.view.zoom(), t.view.place())) else { return };
+        let Some((z, before)) = self.tab().map(|t| (t.view.user_zoom(), t.view.place())) else { return };
         if crate::arrange::zoom_step(self, up) {
             crate::arrange::zoomed(self, before, !up);
             return;
@@ -1915,7 +2002,7 @@ impl App {
         let next = if up { STEPS.iter().copied().find(|s| *s > z * 1.01) } else { STEPS.iter().rev().copied().find(|s| *s < z * 0.99) };
         // Out, it stops at fit page; the next ⌘− goes on to the next layout. A count the reader
         // locked has no floor: it zooms to the bottom of the ladder and stays there.
-        let floor = crate::arrange::floor(self);
+        let floor = crate::arrange::floor(self).map(|f| f * sanitize_text_scale(self.text_scale));
         match next {
             Some(n) if !up && floor.is_some_and(|f| n < f) => self.fit(Fit::Page),
             Some(n) => self.set_zoom(n, None),
@@ -1955,6 +2042,7 @@ impl App {
         if tab.view.layout.is_empty() {
             return;
         }
+        tab.view.stop_scroll_motion();
         // A locked count keeps the pinch to its own zoom; the grid's count is fixed.
         if tab.view.per_row_locked && tab.view.layout.arrange.grid() {
             return;
@@ -1963,8 +2051,9 @@ impl App {
         let f0 = tab.view.pinch;
         // The grid scales freely (it lands on a count when the fingers lift).
         let grid = tab.view.layout.arrange.grid();
-        let low = if grid { 0.5 } else { crate::layout::MIN_ZOOM / z };
-        let f1 = (f0 * (1.0 + delta)).clamp(low, crate::layout::MAX_ZOOM / z);
+        let (min_z, max_z) = tab.view.zoom_bounds();
+        let low = if grid { 0.5 } else { min_z / z };
+        let f1 = (f0 * (1.0 + delta)).clamp(low, max_z / z);
         let off = tab.view.offset.get();
         let w = [(p[0] - off[0]) / f0, (p[1] - off[1]) / f0];
         tab.view.pinch = f1;
@@ -2004,7 +2093,7 @@ impl App {
         tab.view.fit = Fit::None;
         tab.view.apply_scroll(viewport, scale);
         if self.trace {
-            eprintln!("trace: {:>7.1} ms zoom committed at {:.0}%", process_ms(), z * 100.0);
+            eprintln!("trace: {:>7.1} ms zoom committed at {:.0}%", process_ms(), z * sanitize_text_scale(self.text_scale) * 100.0);
         }
         crate::split::zoomed(self, z / was.max(1e-4));
         tiles::sync(self);
