@@ -17,7 +17,7 @@ pub mod web;
 
 pub use complete::Completed;
 pub use request::{Input, Request, as_is, blank, classify, entry_of, from_bib_text, from_text, is_blank, losses, named_in, not_references, unsure};
-pub use staged::{Staged, copy_hashing, looks_like_pdf, refuse_symlinks};
+pub use staged::{Staged, copy_hashing, hidden, looks_like_pdf, refuse_symlinks};
 pub use version::{Relocated, Slot};
 
 use crate::bibtex::{self, Entry};

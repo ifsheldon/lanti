@@ -22,7 +22,9 @@
 //!   importing the same library again passes it over.
 //! - `zotero-left`: what that import couldn't bring, a table of Zotero's key of each file and the
 //!   path it is to have here (`<key>.pdf` for the item's own PDF, whatever its key is by then).
-//!   Importing again brings those that can be had by then, and nothing else.
+//!   One of the files beside a saved page's has its path there after the key (`ABCD2345/a.png`).
+//!   Importing again brings those that can be had by then, and nothing else; the table goes with
+//!   the last of them.
 //!
 //! Edits go through `toml_edit`: comments, order and keys this version doesn't know stay.
 
@@ -197,13 +199,16 @@ impl Metadata {
     }
 
     /// The files its import from Zotero is still to bring: Zotero's key of each, and its path here.
-    /// `None` when nothing is said of them.
-    pub fn zotero_left(&self) -> Option<BTreeMap<String, String>> {
-        let t = self.doc.get("zotero-left")?.as_table_like()?;
-        Some(t.iter().filter_map(|(k, v)| Some((k.to_string(), v.as_str()?.to_string()))).collect())
+    pub fn zotero_left(&self) -> BTreeMap<String, String> {
+        let t = self.doc.get("zotero-left").and_then(Item::as_table_like);
+        t.map_or_default(|t| t.iter().filter_map(|(k, v)| Some((k.to_string(), v.as_str()?.to_string()))).collect())
     }
 
     pub fn set_zotero_left(&mut self, left: &BTreeMap<String, String>) {
+        if left.is_empty() {
+            self.doc.remove("zotero-left");
+            return;
+        }
         let table: InlineTable = left.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         self.doc.insert("zotero-left", toml_edit::value(table));
     }

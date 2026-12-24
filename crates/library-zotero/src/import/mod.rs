@@ -29,7 +29,7 @@ pub struct Progress {
 #[derive(Clone, Debug)]
 pub enum Status {
     Imported,
-    /// An earlier import made it, and this one brought what that one missed.
+    /// An earlier import made it, and this one brought files that one couldn't.
     Completed,
     /// An earlier import made it.
     Already,
@@ -149,9 +149,7 @@ fn make<'a>(run: &Run, at: usize, job: &'a ItemJob, out: &mut Outcome) -> Result
         if let Some(e) = c.listed() {
             lock.upsert(&e);
         }
-        if c.short {
-            c.leave(&mut left);
-        }
+        left.extend(c.left.clone());
         run.marks(&mut annotations, c.job, c.hash.as_ref().map(|_| stage.join(&c.job.name)).as_deref(), out);
     }
     for t in &job.texts {
@@ -175,9 +173,7 @@ fn make<'a>(run: &Run, at: usize, job: &'a ItemJob, out: &mut Outcome) -> Result
         meta.set_provisional_key(true);
     }
     meta.set_zotero(&job.link);
-    if job.tells || !left.is_empty() {
-        meta.set_zotero_left(&left);
-    }
+    meta.set_zotero_left(&left);
     item::write_metadata(stage, &meta)?;
     let lock = Some(lock).filter(|l| !l.entries().is_empty());
     if let Some(l) = &lock {
@@ -311,15 +307,10 @@ fn weight(files: &[FileJob]) -> (usize, u64) {
     all.fold((0, 0), |(n, bytes), from| (n + 1, bytes + std::fs::metadata(from).map_or(0, |m| m.len())))
 }
 
-/// How many annotations `files` and `texts` bring.
-fn annotations(plan: &Plan, files: &[FileJob], texts: &[crate::plan::TextJob]) -> usize {
-    let on = |i: &usize| plan.marks.get(i).map_or(0, Vec::len);
-    files.iter().filter(|f| f.marks).map(|f| on(&f.attachment)).sum::<usize>() + texts.iter().map(|t| on(&t.attachment)).sum::<usize>()
-}
-
 /// What a planned item would be, for a dry run.
 pub fn planned(job: &ItemJob, plan: &Plan) -> Outcome {
     let (files, bytes) = weight(&job.files);
+    let marked = job.files.iter().filter(|f| f.marks).map(|f| f.attachment).chain(job.texts.iter().map(|t| t.attachment));
     Outcome {
         dir: Some(job.parent.join(&job.key)),
         old_key: job.old_key.clone(),
@@ -327,23 +318,21 @@ pub fn planned(job: &ItemJob, plan: &Plan) -> Outcome {
         files,
         bytes,
         notes: job.notes.len(),
-        annotations: annotations(plan, &job.files, &job.texts),
+        annotations: marked.map(|i| plan.marks.get(&i).map_or(0, Vec::len)).sum(),
         links: job.also.len(),
         ..outcome(&job.link, &job.title, Status::Imported, &job.key)
     }
 }
 
 /// What an earlier import's item would get, for a dry run.
-pub fn planned_more(job: &MoreJob, plan: &Plan) -> Outcome {
+pub fn planned_more(job: &MoreJob) -> Outcome {
     let (files, bytes) = weight(&job.files);
     Outcome {
         dir: Some(job.dir.clone()),
         problems: job.problems.clone(),
         files,
         bytes,
-        notes: job.notes.len(),
-        annotations: annotations(plan, &job.files, &job.texts),
-        ..outcome(&job.link, &job.title, if job.brings() { Status::Completed } else { Status::Already }, &job.key)
+        ..outcome(&job.link, &job.title, if files > 0 { Status::Completed } else { Status::Already }, &job.key)
     }
 }
 
@@ -443,7 +432,7 @@ fn items(run: &Run, lib: &mut Library, stop: &AtomicBool, told: &dyn Fn(usize)) 
     (done.into_iter().map(|(_, o)| o).collect(), error)
 }
 
-/// Bring what earlier imports missed; `None` for those it was stopped before.
+/// Bring what earlier imports couldn't; `None` for those it was stopped before.
 fn more(run: &Run, stop: &AtomicBool, told: &(dyn Fn() + Sync)) -> Vec<Option<Outcome>> {
     at_once(&run.plan.more, |job| {
         if stop.load(Ordering::Relaxed) || run.full.load(Ordering::Relaxed) {
