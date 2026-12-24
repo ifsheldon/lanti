@@ -8,7 +8,8 @@
 //! is ignored (`RIS.import.keepID`). Written a little fuller than the translator does: the citation
 //! key as `ID`, `extra` as `M2`, an editor of a type RIS gives none as `ED`.
 
-use crate::item::{Attachment, Creator, Item, clean_doi, js_trim, str_to_date, unescape_html};
+use crate::fieldmap::{self, Map, by, by_default};
+use crate::item::{Attachment, Creator, Item, clean_doi, js_trim, note_html, percent_decode, str_to_date, unescape_html};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar};
 use crate::{Format, Reader, Source};
@@ -70,26 +71,7 @@ fn join(f: &mut Field, line: &str, ctx: Context) {
 
 const GRAMMAR: Grammar = Grammar { split, start: &["TY"], end: &["ER"], blank_ends: false, trim_start: false, join, clean };
 
-/// A tag's mapping: one field for every type, or by type.
-enum Map {
-    All(&'static str),
-    ByType {
-        /// The field for types not listed, unless excluded.
-        default: Option<&'static str>,
-        exclude: &'static [&'static str],
-        /// Field → the types it is for, in the translator's order.
-        types: &'static [(&'static str, &'static [&'static str])],
-    },
-}
 use Map::{All, ByType};
-
-const fn by(types: &'static [(&'static str, &'static [&'static str])]) -> Map {
-    ByType { default: None, exclude: &[], types }
-}
-
-const fn by_default(default: &'static str, types: &'static [(&'static str, &'static [&'static str])]) -> Map {
-    ByType { default: Some(default), exclude: &[], types }
-}
 
 const TI: Map = by_default("title", &[("subject", &["email"]), ("caseName", &["case"]), ("nameOfAct", &["statute"])]);
 const DA: Map = by_default("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])]);
@@ -340,17 +322,7 @@ const TYPES: &[(&str, &str)] = &[
 /// `TagMapper.getField`: the Zotero field (or `creators/…`, `attachments/…`, `unsupported/…`,
 /// `__ignore`) for a tag on this type.
 fn field_for(ty: &str, tag: &str) -> Option<&'static str> {
-    for map in MAPS {
-        let found = match map.iter().find(|(t, _)| *t == tag).map(|(_, m)| m) {
-            None => None,
-            Some(All(f)) => Some(*f),
-            Some(ByType { default, exclude, types }) => types.iter().find(|(_, list)| list.contains(&ty)).map(|(f, _)| *f).or_else(|| default.filter(|_| !exclude.contains(&ty))),
-        };
-        if found.is_some() {
-            return found;
-        }
-    }
-    None
+    MAPS.iter().find_map(|map| fieldmap::field(map, ty, tag))
 }
 
 /// `TagMapper.reverseLookup`: the tag that maps to `field` on this type.
@@ -744,8 +716,8 @@ fn process(item: &mut Item, b: &mut Backups, f: &Field, deprecated_too: bool) ->
             if item.get("title") == Some(value.as_str()) {
                 held = true;
                 process_fields = false;
-            } else if !has_html_tag(&value) {
-                value = format!("<p>{}</p>", value.replace("\n\n", "</p><p>").replace('\n', "<br/>").replace('\t', "&nbsp;&nbsp;&nbsp;&nbsp;").replace("  ", "&nbsp;&nbsp;"));
+            } else {
+                value = note_html(value);
             }
         }
         "EP" => {
@@ -828,10 +800,6 @@ fn process(item: &mut Item, b: &mut Backups, f: &Field, deprecated_too: bool) ->
     true
 }
 
-fn has_html_tag(s: &str) -> bool {
-    s.split_once('<').is_some_and(|(_, after)| after.split_once('>').is_some_and(|(inside, _)| !inside.is_empty()))
-}
-
 /// RIS's file links as the item's attachments (EndNote's `internal-pdf://` as `PDF/`).
 fn attach(item: &mut Item, value: &str, kind: &str) {
     static TITLE: OnceLock<Regex> = OnceLock::new();
@@ -841,7 +809,7 @@ fn attach(item: &mut Item, value: &str, kind: &str) {
         if url.is_empty() {
             continue;
         }
-        let mut title = re(&TITLE, r"([^/\\]+)(?:\.\w{1,8})$").captures(&url).and_then(|c| c.get(1)).map_or_else(|| "Attachment".to_string(), |m| decode_uri_component(m.as_str()).unwrap_or_else(|| m.as_str().to_string()));
+        let mut title = re(&TITLE, r"([^/\\]+)(?:\.\w{1,8})$").captures(&url).and_then(|c| c.get(1)).map_or_else(|| "Attachment".to_string(), |m| percent_decode(m.as_str()).unwrap_or_else(|| m.as_str().to_string()));
         let mut mime_type = None;
         if kind == "HTML" {
             title = "Full Text (HTML)".into();
@@ -849,24 +817,6 @@ fn attach(item: &mut Item, value: &str, kind: &str) {
         }
         item.attachments.push(Attachment { title, path: url, mime_type });
     }
-}
-
-/// JavaScript's `decodeURIComponent`; `None` where it would throw.
-fn decode_uri_component(s: &str) -> Option<String> {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' {
-            let hex = s.get(i + 1..i + 3).filter(|h| h.bytes().all(|c| c.is_ascii_hexdigit()))?;
-            out.push(u8::from_str_radix(hex, 16).ok()?);
-            i += 3;
-        } else {
-            out.push(b[i]);
-            i += 1;
-        }
-    }
-    String::from_utf8(out).ok()
 }
 
 /// `applyValue`, with the translator's default of dropping what has no field.

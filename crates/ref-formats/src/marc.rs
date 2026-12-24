@@ -9,16 +9,13 @@
 //! indicators, subfields separated by U+001F and split when they are read, so that a code that
 //! repeats, a field without subfields and a code with no text read as they do in Zotero.
 
+pub use crate::iso2709::SUBFIELD as SUBFIELD_DELIMITER;
+use crate::iso2709::{self, FIELD_END, RECORD_END, SUBFIELD};
 use crate::item::{Creator, Item, clean_author, first_ws_to_space, trim_internal};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
-
-/// The subfield delimiter, in binary records and in the fields the translators build.
-pub const SUBFIELD_DELIMITER: char = '\u{1f}';
-const FIELD_TERMINATOR: u8 = 0x1e;
-const RECORD_TERMINATOR: u8 = 0x1d;
 
 /// Binary MARC (ISO 2709), as catalogues export it (`.mrc`).
 pub const FORMAT: Format = Format { id: "marc", name: "MARC", extensions: &["mrc", "marc"], detect, reader: Reader::Bytes(read) };
@@ -32,21 +29,14 @@ fn detect(src: &Source) -> u8 {
     let leader = head.iter().take(5).all(u8::is_ascii_digit) && head.iter().skip(5).all(|c| c.is_ascii_lowercase() || *c == b' ');
     match leader {
         false => 0,
-        true if b.contains(&FIELD_TERMINATOR) && b.contains(&RECORD_TERMINATOR) => 95,
+        true if b.contains(&FIELD_END) && b.contains(&RECORD_END) => 95,
         true => 50,
     }
 }
 
-/// `doImport`: every record, split at the record terminators. Ours on top: blank lines between
-/// records are skipped (the translator would read the line break as the leader's first byte),
-/// and a last record without its terminator is read (the translator drops it without a word).
+/// `doImport`: every record.
 pub fn read(bytes: &[u8]) -> Vec<Result<Item, String>> {
-    bytes
-        .split(|b| *b == RECORD_TERMINATOR)
-        .map(<[u8]>::trim_ascii_start)
-        .filter(|r| !r.is_empty())
-        .map(|r| Record::from_binary(r).and_then(|rec| rec.translate()))
-        .collect()
+    iso2709::records(bytes).map(|r| Record::from_binary(r).and_then(|rec| rec.translate())).collect()
 }
 
 /// A field's subfields by code (`?` for a field without subfields: its whole text), a repeated
@@ -72,12 +62,6 @@ pub struct Record {
     fields: Vec<(u32, String)>,
 }
 
-/// `parseInt` of a tag: its leading digits; none, no tag.
-fn tag_number(tag: &str) -> Option<u32> {
-    let digits: String = tag.trim_start().chars().take_while(char::is_ascii_digit).collect();
-    digits.parse().ok()
-}
-
 impl Record {
     /// An empty record with this leader, for fields built by hand ([`Record::add_field`]).
     pub fn new(leader: &str) -> Self {
@@ -85,22 +69,20 @@ impl Record {
     }
 
     /// `addField`: a field by its tag (`245`, as text) and its text after the indicators, the
-    /// subfields each opened by [`SUBFIELD_DELIMITER`] and its code. A tag that isn't a number
+    /// subfields each opened by [`SUBFIELD`] and its code. A tag that isn't a number
     /// is no field the translation reads, and is dropped.
     pub fn add_field(&mut self, tag: &str, value: &str) {
-        if let Some(t) = tag_number(tag) {
+        if let Some(t) = iso2709::number(tag.as_bytes()) {
             self.fields.push((t, value.to_string()));
         }
     }
 
     /// `importBinary`: one ISO 2709 record (without its record terminator), read as UTF-8 the
-    /// way Zotero reads the file. The directory's lengths and positions count bytes, so a field
-    /// is cut from the bytes and then decoded (Zotero pads multi-byte characters with NULs to the
+    /// way Zotero reads the file: a field is cut from the bytes and then decoded (Zotero pads multi-byte characters with NULs to the
     /// same end). `Err` for a record whose text is MARC-8 rather than UTF-8: Zotero has no MARC-8
     /// decoder and reads such a record's accents and scripts as garbage, so it is refused instead.
     pub fn from_binary(rec: &[u8]) -> Result<Record, String> {
-        let leader_bytes = rec.get(..24).ok_or("the record is shorter than its 24-byte leader")?;
-        let leader = String::from_utf8_lossy(leader_bytes).into_owned();
+        let cut = iso2709::Record::parse(rec)?;
         // Leader position 9: `a` is UCS/Unicode, blank MARC-8. MARC-8's own characters are
         // bytes above 0x7F or escape sequences (ESC, then ASCII bytes for CJK and other
         // scripts), so a MARC-8 record without either is plain ASCII and reads the same. A
@@ -108,32 +90,14 @@ impl Record {
         // and mislabelled (UNIMARC doesn't use position 9 for this at all), and is read.
         let utf8 = std::str::from_utf8(rec).is_ok();
         let escapes = rec.contains(&0x1b);
-        if leader_bytes.get(9) != Some(&b'a') && (escapes || !utf8) {
+        if cut.leader.get(9) != Some(&b'a') && (escapes || !utf8) {
             return Err("the record is in MARC-8, which isn't read (Zotero reads it as garbage): export it as MARC with UTF-8 (Unicode) and add it again".into());
         }
         if !utf8 {
             return Err("the record says it is UTF-8 but its text isn't".into());
         }
-        let digit = |i: usize| leader_bytes.get(i).and_then(|b| char::from(*b).to_digit(10)).and_then(|d| usize::try_from(d).ok());
-        let indicator_len = digit(10).unwrap_or(2);
-        let code_len = digit(11).unwrap_or(2);
-        let base: usize = leader.get(12..17).and_then(|b| b.trim().parse().ok()).ok_or("the record's leader has no base address of data")?;
-        let directory_end = rec.iter().position(|b| *b == FIELD_TERMINATOR).unwrap_or(rec.len());
-        let directory = rec.get(24..directory_end).unwrap_or_default();
-        let content = rec.get(base..).unwrap_or_default();
-        let mut out = Record { leader, code_len, fields: Vec::new() };
-        for entry in directory.chunks(12) {
-            let text = |a: usize, b: usize| entry.get(a..b).and_then(|s| std::str::from_utf8(s).ok()).unwrap_or_default();
-            let Some(tag) = tag_number(text(0, 3)) else { continue };
-            let (Ok(len), Ok(pos)) = (text(3, 7).trim().parse::<usize>(), text(7, 12).trim().parse::<usize>()) else { continue };
-            // The field's text: after the indicators, without its terminator; cut short where
-            // the record is (`substr` doesn't fail past the end).
-            let start = pos.saturating_add(indicator_len).min(content.len());
-            let end = pos.saturating_add(len).saturating_sub(1).clamp(start, content.len());
-            let bytes = content.get(start..end).unwrap_or_default();
-            out.fields.push((tag, String::from_utf8_lossy(bytes).replace('\0', "")));
-        }
-        Ok(out)
+        let fields = cut.fields.into_iter().map(|(tag, b)| (tag, String::from_utf8_lossy(b).replace('\0', ""))).collect();
+        Ok(Record { leader: String::from_utf8_lossy(cut.leader).into_owned(), code_len: cut.code_len, fields })
     }
 
     fn field(&self, tag: u32) -> impl Iterator<Item = &str> {
@@ -143,12 +107,12 @@ impl Record {
     /// `extractSubfields`.
     fn split(&self, s: &str) -> Subfields {
         let mut out = BTreeMap::new();
-        if !s.contains(SUBFIELD_DELIMITER) {
+        if !s.contains(SUBFIELD) {
             out.insert("?".to_string(), s.to_string());
             return Subfields(out);
         }
         let n = self.code_len.saturating_sub(1);
-        for part in s.split(SUBFIELD_DELIMITER).filter(|p| !p.is_empty()) {
+        for part in s.split(SUBFIELD).filter(|p| !p.is_empty()) {
             let cut = part.char_indices().nth(n).map_or(part.len(), |(i, _)| i);
             let (code, value) = part.split_at_checked(cut).unwrap_or((part, ""));
             match out.get_mut(code) {
@@ -355,7 +319,7 @@ impl Record {
     fn source(&self) -> Vec<(String, String)> {
         let mut out = Vec::new();
         for (tag, text) in self.fields.iter().filter(|(t, _)| matches!(t, 10 | 20 | 22 | 24 | 50..900)) {
-            for part in text.split(SUBFIELD_DELIMITER).skip(1) {
+            for part in text.split(SUBFIELD).skip(1) {
                 let mut chars = part.chars();
                 if let Some(code) = chars.next().filter(|c| !c.is_ascii_digit()) {
                     out.push((format!("{tag:03}${code}"), chars.as_str().to_string()));

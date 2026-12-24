@@ -6,7 +6,8 @@
 //! later. The records are translated by [`crate::marc`], the port of its MARC translator.
 
 use crate::item::Item;
-use crate::marc::{Record, SUBFIELD_DELIMITER};
+use crate::iso2709::SUBFIELD;
+use crate::marc::Record;
 use crate::xml::{self, children};
 use crate::{Format, Reader, Source};
 use roxmltree::Node;
@@ -70,7 +71,7 @@ fn records_in(n: Node, ns: &str) -> Vec<Record> {
                 }
                 // The catalogues' non-sorting marks (C1 controls) removed:
                 // `&#152;Das&#156; Adam-Smith-Projekt`.
-                content.push(SUBFIELD_DELIMITER);
+                content.push(SUBFIELD);
                 content.push_str(code);
                 content.extend(text.chars().filter(|c| !('\u{80}'..='\u{9f}').contains(c)));
             }

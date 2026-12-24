@@ -4,11 +4,10 @@
 //!
 //! A port of Zotero's "METS" import translator (`METS.js`), Copyright © 2021 Abe Jellinek.
 //! Licensed under the GNU Affero General Public License, version 3 or later. Each MODS section
-//! is read by [`crate::mods`]; a MARC section is an error of its own until the MARC readers
-//! are in this crate (the translator hands it to MARCXML, MARC or MAB2); `OTHER` sections are
-//! skipped, as in the translator, and any other type is an error for that section (the
-//! translator stops the whole file). The object's files are links on every item, as URLs:
-//! nothing is fetched.
+//! is read by [`crate::mods`]; a MARC section by [`crate::marcxml`], else [`crate::marc`] (the
+//! translator tries MAB2 too); `OTHER` sections are skipped, as in the translator, and any other
+//! type is an error for that section (the translator stops the whole file). The object's files are
+//! links on every item, as URLs: nothing is fetched.
 
 use crate::item::{Attachment, Item};
 use crate::xml::{self, N};

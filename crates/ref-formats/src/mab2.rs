@@ -7,14 +7,11 @@
 //! License, version 3 or later. Only UTF-8 records are read (the translator reads every file as
 //! UTF-8; older MAB2 files in the MAB character set are refused rather than guessed at).
 
+use crate::iso2709::{self, FIELD_END, RECORD_END, Record, SUBFIELD};
 use crate::item::{Creator, Item, clean_author};
 use crate::{Format, Reader, Source};
 
 pub const FORMAT: Format = Format { id: "mab2", name: "MAB2", extensions: &["mab2", "mab"], detect, reader: Reader::Bytes(read) };
-
-const FIELD_END: u8 = 0x1e;
-const RECORD_END: u8 = 0x1d;
-const SUBFIELD: char = '\u{1f}';
 
 /// `detectImport` reads the first 8 bytes against `^[0-9]{3}[a-z ]{2}[a-z ]{3}$`. A MAB2 leader
 /// as the standard writes it (`01234nM2.01200024      h`: the length, the status, `M2.0`, the
@@ -42,75 +39,35 @@ fn detect(src: &Source) -> u8 {
     }
 }
 
-/// JavaScript's `parseInt` of digits at the start: `None` for none.
-fn number(b: &[u8]) -> Option<usize> {
-    let end = b.iter().position(|c| !c.is_ascii_digit()).unwrap_or(b.len());
-    std::str::from_utf8(b.get(..end)?).ok()?.parse().ok()
-}
+/// One record's fields, as the translator asks for them.
+struct Fields<'a>(Record<'a>);
 
-/// One record: its leader, its fields by tag (in the directory's order), and the lengths the
-/// leader gives.
-struct Record<'a> {
-    leader: &'a [u8],
-    content: &'a [u8],
-    directory: Vec<(usize, usize, usize)>,
-    indicator: usize,
-    code: usize,
-}
-
-impl<'a> Record<'a> {
-    /// `importBinary`: the leader and directory up to the first field terminator; positions and
-    /// lengths are in bytes from the base address.
-    fn parse(record: &'a [u8]) -> Option<Self> {
-        let head = record.get(..record.iter().position(|&c| c == FIELD_END)?)?;
-        let leader = head.get(..24)?;
-        let indicator = number(leader.get(10..11)?)?;
-        let code = number(leader.get(11..12)?)?;
-        let base = number(leader.get(12..17)?)?;
-        let content = record.get(base..).unwrap_or_default();
-        let directory = head.get(24..).unwrap_or_default().chunks(12).filter_map(|e| Some((number(e.get(..3)?)?, number(e.get(3..7)?)?, number(e.get(7..12)?)?))).collect();
-        Some(Record { leader, content, directory, indicator, code })
-    }
-
-    /// `getFieldSubfields`: each occurrence of the field as its subfields, the first of a code
-    /// winning; a field without subfields is one subfield coded `?`.
-    fn subfields(&self, tag: usize) -> Vec<Vec<(String, String)>> {
-        self.directory
-            .iter()
-            .filter(|(t, _, _)| *t == tag)
-            .map(|&(_, len, pos)| {
-                let start = pos + self.indicator;
-                let end = (pos + len).saturating_sub(1).max(start);
-                let value = String::from_utf8_lossy(self.content.get(start..end.min(self.content.len())).unwrap_or_default()).into_owned();
-                let parts: Vec<&str> = value.split(SUBFIELD).collect();
-                if parts.len() == 1 {
-                    return vec![("?".to_string(), value)];
-                }
-                let mut out: Vec<(String, String)> = Vec::new();
-                for p in parts.into_iter().filter(|p| !p.is_empty()) {
-                    let n = self.code.saturating_sub(1);
-                    let code: String = p.chars().take(n).collect();
-                    let rest: String = p.chars().skip(n).collect();
-                    if !out.iter().any(|(c, _)| *c == code) {
-                        out.push((code, rest));
-                    }
-                }
-                out
-            })
-            .collect()
+impl Fields<'_> {
+    /// `getFieldSubfields`: each occurrence of the field as its subfields, in their order; a field
+    /// without subfields is one subfield coded `?`.
+    fn subfields(&self, tag: u32) -> Vec<Vec<(String, String)>> {
+        let of = |bytes: &[u8]| -> Vec<(String, String)> {
+            let value = String::from_utf8_lossy(bytes).into_owned();
+            if !value.contains(SUBFIELD) {
+                return vec![("?".to_string(), value)];
+            }
+            let n = self.0.code_len.saturating_sub(1);
+            value.split(SUBFIELD).filter(|p| !p.is_empty()).map(|p| (p.chars().take(n).collect(), p.chars().skip(n).collect())).collect()
+        };
+        self.0.fields.iter().filter(|(t, _)| *t == tag).map(|(_, b)| of(b)).collect()
     }
 
     /// The record's fields as they are, for [`crate::audit`]; those under 10 are its own numbers
     /// and dates.
     fn source(&self) -> Vec<(String, String)> {
-        let mut tags: Vec<usize> = self.directory.iter().map(|d| d.0).filter(|t| *t >= 10).collect();
+        let mut tags: Vec<u32> = self.0.fields.iter().map(|d| d.0).filter(|t| *t >= 10).collect();
         tags.dedup();
         tags.into_iter().flat_map(|t| self.subfields(t).into_iter().flatten().map(move |(code, v)| (format!("{t:03}{code}"), v))).collect()
     }
 
     /// The value `_associateDBField` makes of each occurrence: the subfields `codes` names, in
-    /// that order, a space between, cleaned; `None` for an occurrence that has none of them.
-    fn values(&self, tag: usize, codes: &str) -> Vec<String> {
+    /// that order (the first of a code), a space between, cleaned; `None` for an occurrence that has none of them.
+    fn values(&self, tag: u32, codes: &str) -> Vec<String> {
         self.subfields(tag)
             .iter()
             .filter_map(|f| {
@@ -121,7 +78,7 @@ impl<'a> Record<'a> {
     }
 
     /// `_associateDBField` for a field: the first occurrence that has a value.
-    fn first(&self, tag: usize, codes: &str) -> Option<String> {
+    fn first(&self, tag: u32, codes: &str) -> Option<String> {
         self.values(tag, codes).into_iter().next()
     }
 }
@@ -166,8 +123,8 @@ fn pull_isbn(s: &str) -> Option<String> {
 }
 
 /// `translate`.
-fn translate(rec: &Record) -> Item {
-    let ty = match rec.leader.get(6) {
+fn translate(rec: &Fields) -> Item {
+    let ty = match rec.0.leader.get(6) {
         Some(b'g') => "film",
         Some(b'k' | b'e' | b'f') => "artwork",
         Some(b't') => "manuscript",
@@ -187,7 +144,7 @@ fn translate(rec: &Record) -> Item {
             item.creators.push(clean_author(&name, &kind, true));
         }
     }
-    let set_first = |item: &mut Item, field: &str, tag: usize, codes: &str, pull: Option<fn(&str) -> Option<String>>| {
+    let set_first = |item: &mut Item, field: &str, tag: u32, codes: &str, pull: Option<fn(&str) -> Option<String>>| {
         if let Some(v) = rec.first(tag, codes) {
             let v = match pull {
                 Some(p) => p(&v),
@@ -261,8 +218,5 @@ fn translate(rec: &Record) -> Item {
 
 /// Every record ended by U+001D (what follows the last one isn't read, as in the translator).
 pub fn read(bytes: &[u8]) -> Vec<Result<Item, String>> {
-    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let mut records: Vec<&[u8]> = bytes.split(|&c| c == RECORD_END).collect();
-    records.pop();
-    records.into_iter().map(|r| Record::parse(r).map(|rec| translate(&rec)).ok_or_else(|| "the record's leader or directory can't be read".to_string())).collect()
+    iso2709::records(bytes).map(|r| Record::parse(r).map(|rec| translate(&Fields(rec)))).collect()
 }

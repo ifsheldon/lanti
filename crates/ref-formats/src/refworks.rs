@@ -9,7 +9,8 @@
 //! corresponding Zotero field"), and a second value for a field already set is kept in a note of
 //! its own.
 
-use crate::item::{Attachment, Creator, Item, clean_doi, field_valid, unescape_html};
+use crate::fieldmap::{self, Map, by, by_default};
+use crate::item::{Attachment, Creator, Item, clean_doi, field_valid, note_html, unescape_html};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar};
 use crate::utilities::format_date;
@@ -101,18 +102,6 @@ const TYPES: &[(&str, &str)] = &[
     ("Video", "videoRecording"),
 ];
 
-/// A tag's mapping: one field for every type, or by type (`__default`, `__exclude`, and the
-/// types each field is for; when a type is listed twice the later field wins, as in the
-/// translator's loop).
-enum Map {
-    All(&'static str),
-    By { default: Option<&'static str>, exclude: &'static [&'static str], types: &'static [(&'static str, &'static [&'static str])] },
-}
-
-const fn by(default: Option<&'static str>, types: &'static [(&'static str, &'static [&'static str])]) -> Map {
-    Map::By { default, exclude: &[], types }
-}
-
 /// `fieldMap`.
 const FIELDS: &[(&str, Map)] = &[
     ("AB", Map::All("abstractNote")),
@@ -128,12 +117,10 @@ const FIELDS: &[(&str, Map)] = &[
     ("ST", Map::All("shortTitle")),
     ("RD", Map::All("accessDate")),
     ("UL", Map::All("url")),
-    ("T1", by(Some("title"), &[("subject", &["email"]), ("caseName", &["case"]), ("nameOfAct", &["statute"])])),
+    ("T1", by_default("title", &[("subject", &["email"]), ("caseName", &["case"]), ("nameOfAct", &["statute"])])),
     (
         "T2",
-        by(
-            None,
-            &[
+        by(&[
                 ("code", &["bill", "statute"]),
                 ("bookTitle", &["bookSection"]),
                 ("blogTitle", &["blogPost"]),
@@ -151,11 +138,11 @@ const FIELDS: &[(&str, Map)] = &[
             ],
         ),
     ),
-    ("T3", by(None, &[("legislativeBody", &["hearing", "bill"]), ("series", &["bookSection", "conferencePaper"]), ("seriesTitle", &["audioRecording"])])),
+    ("T3", by(&[("legislativeBody", &["hearing", "bill"]), ("series", &["bookSection", "conferencePaper"]), ("seriesTitle", &["audioRecording"])])),
     (
         "A1",
-        by(
-            Some("creators/author"),
+        by_default(
+            "creators/author",
             &[
                 ("creators/artist", &["artwork"]),
                 ("creators/cartographer", &["map"]),
@@ -170,9 +157,7 @@ const FIELDS: &[(&str, Map)] = &[
     ),
     (
         "A2",
-        by(
-            None,
-            &[
+        by(&[
                 ("creators/sponsor", &["bill"]),
                 ("creators/performer", &["audioRecording"]),
                 ("creators/presenter", &["presentation"]),
@@ -187,9 +172,7 @@ const FIELDS: &[(&str, Map)] = &[
     ),
     (
         "A3",
-        by(
-            None,
-            &[
+        by(&[
                 ("creators/cosponsor", &["bill"]),
                 ("creators/producer", &["film", "tvBroadcast", "videoRecording", "radioBroadcast"]),
                 ("creators/editor", &["book"]),
@@ -197,28 +180,26 @@ const FIELDS: &[(&str, Map)] = &[
             ],
         ),
     ),
-    ("A4", by(Some("creators/translator"), &[("creators/counsel", &["case"]), ("creators/contributor", &["conferencePaper", "film"])])),
-    ("U1", by(None, &[("filingDate", &["patent"]), ("creators/castMember", &["radioBroadcast", "tvBroadcast", "videoRecording"]), ("scale", &["map"]), ("place", &["conferencePaper"])])),
-    ("U2", by(None, &[("issueDate", &["patent"]), ("creators/bookAuthor", &["bookSection"]), ("creators/commenter", &["blogPost"])])),
-    ("U3", by(None, &[("artworkSize", &["artwork"]), ("proceedingsTitle", &["conferencePaper"]), ("country", &["patent"])])),
-    ("U4", by(None, &[("creators/wordsBy", &["audioRecording"]), ("creators/attorneyAgent", &["patent"]), ("genre", &["film"])])),
-    ("U5", by(None, &[("references", &["patent"]), ("audioRecordingFormat", &["audioRecording", "radioBroadcast"]), ("videoRecordingFormat", &["film", "tvBroadcast", "videoRecording"])])),
-    ("U6", by(None, &[("legalStatus", &["patent"])])),
-    ("PP", Map::By { default: Some("place"), exclude: &["conferencePaper"], types: &[] }),
-    ("FD", by(Some("date"), &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
-    ("ED", by(Some("edition"), &[("session", &["bill", "hearing", "statute"]), ("version", &["computerProgram"])])),
-    ("LA", by(Some("language"), &[("programmingLanguage", &["computerProgram"])])),
+    ("A4", by_default("creators/translator", &[("creators/counsel", &["case"]), ("creators/contributor", &["conferencePaper", "film"])])),
+    ("U1", by(&[("filingDate", &["patent"]), ("creators/castMember", &["radioBroadcast", "tvBroadcast", "videoRecording"]), ("scale", &["map"]), ("place", &["conferencePaper"])])),
+    ("U2", by(&[("issueDate", &["patent"]), ("creators/bookAuthor", &["bookSection"]), ("creators/commenter", &["blogPost"])])),
+    ("U3", by(&[("artworkSize", &["artwork"]), ("proceedingsTitle", &["conferencePaper"]), ("country", &["patent"])])),
+    ("U4", by(&[("creators/wordsBy", &["audioRecording"]), ("creators/attorneyAgent", &["patent"]), ("genre", &["film"])])),
+    ("U5", by(&[("references", &["patent"]), ("audioRecordingFormat", &["audioRecording", "radioBroadcast"]), ("videoRecordingFormat", &["film", "tvBroadcast", "videoRecording"])])),
+    ("U6", by(&[("legalStatus", &["patent"])])),
+    ("PP", Map::ByType { default: Some("place"), exclude: &["conferencePaper"], types: &[] }),
+    ("FD", by_default("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
+    ("ED", by_default("edition", &[("session", &["bill", "hearing", "statute"]), ("version", &["computerProgram"])])),
+    ("LA", by_default("language", &[("programmingLanguage", &["computerProgram"])])),
     (
         "CL",
-        by(
-            None,
-            &[
+        by(&[
                 ("billNumber", &["bill"]),
                 ("system", &["computerProgram"]),
                 ("documentNumber", &["hearing"]),
                 ("applicationNumber", &["patent"]),
                 ("publicLawNumber", &["statute"]),
-                ("episodeNumber", &["podcast", "radioBroadcast", "tvBroadcast"]),
+                ("episodeNumber", &["radioBroadcast", "tvBroadcast"]),
                 ("manuscriptType", &["manuscript"]),
                 ("mapType", &["map"]),
                 ("reportType", &["report"]),
@@ -235,8 +216,8 @@ const FIELDS: &[(&str, Map)] = &[
     ),
     (
         "PB",
-        by(
-            Some("publisher"),
+        by_default(
+            "publisher",
             &[
                 ("label", &["audioRecording"]),
                 ("court", &["case"]),
@@ -250,30 +231,24 @@ const FIELDS: &[(&str, Map)] = &[
             ],
         ),
     ),
-    ("YR", by(Some("date"), &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
-    ("SN", by(Some("ISBN"), &[("ISSN", &["journalArticle", "magazineArticle", "newspaperArticle"]), ("patentNumber", &["patent"]), ("reportNumber", &["report"])])),
-    ("SP", by(Some("pages"), &[("codePages", &["bill"]), ("numPages", &["book", "thesis", "manuscript"]), ("firstPage", &["case"]), ("runningTime", &["film"])])),
-    ("VO", Map::By { default: Some("volume"), exclude: &["patent"], types: &[("codeNumber", &["statute"]), ("codeVolume", &["bill"]), ("reporterVolume", &["case"])] }),
+    ("YR", by_default("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
+    ("SN", by_default("ISBN", &[("ISSN", &["journalArticle", "magazineArticle", "newspaperArticle"]), ("patentNumber", &["patent"]), ("reportNumber", &["report"])])),
+    ("SP", by_default("pages", &[("codePages", &["bill"]), ("numPages", &["book", "thesis", "manuscript"]), ("firstPage", &["case"]), ("runningTime", &["film"])])),
+    ("VO", Map::ByType { default: Some("volume"), exclude: &["patent"], types: &[("codeNumber", &["statute"]), ("codeVolume", &["bill"]), ("reporterVolume", &["case"])] }),
 ];
 
 /// `degenerateImportFieldMap`: looked at only when `fieldMap` has nothing for the tag and type.
 const FALLBACK: &[(&str, Map)] = &[
     ("OP", Map::All("pages")),
     ("JF", Map::All("publicationTitle")),
-    ("JO", by(Some("journalAbbreviation"), &[("conferenceName", &["conferencePaper"])])),
+    ("JO", by_default("journalAbbreviation", &[("conferenceName", &["conferencePaper"])])),
     ("T2", Map::All("backupPublicationTitle")),
-    ("T3", by(None, &[("series", &["book"])])),
+    ("T3", by(&[("series", &["book"])])),
 ];
 
 /// `TagMapper.getFields(itemType, tag)[0]`.
 fn field_for(ty: &str, tag: &str) -> Option<&'static str> {
-    let one = |table: &'static [(&'static str, Map)]| -> Option<&'static str> {
-        match &table.iter().find(|(t, _)| *t == tag)?.1 {
-            Map::All(f) => Some(f),
-            Map::By { default, exclude, types } => types.iter().rev().find(|(_, ts)| ts.contains(&ty)).map(|(f, _)| *f).or_else(|| default.filter(|_| !exclude.contains(&ty))),
-        }
-    };
-    one(FIELDS).or_else(|| one(FALLBACK))
+    [FIELDS, FALLBACK].iter().find_map(|map| fieldmap::field(map, ty, tag))
 }
 
 /// What the translator keeps on the item only until it is finished.
@@ -347,10 +322,7 @@ fn process(item: &mut Item, held: &mut Held, f: &Field) {
             if item.get("title") == Some(value.as_str()) {
                 return;
             }
-            static TAG: OnceLock<Regex> = OnceLock::new();
-            if !re(&TAG, r"<[^>]+>").is_match(&value) {
-                value = format!("<p>{}</p>", value.replace("\n\n", "</p><p>").replace('\n', "<br/>").replace('\t', "&nbsp;&nbsp;&nbsp;&nbsp;").replace("  ", "&nbsp;&nbsp;"));
-            }
+            value = note_html(value);
         }
         "OP" => {
             match item.get("pages").map(str::to_string) {

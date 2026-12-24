@@ -305,11 +305,11 @@ fn short_title(title: &str) -> Option<String> {
     Some(t)
 }
 
-fn is_dash(c: char) -> bool {
+pub(crate) fn is_dash(c: char) -> bool {
     matches!(c, '-' | '\u{AD}' | '\u{2010}'..='\u{2015}' | '\u{2043}' | '\u{2212}')
 }
 
-fn is_ascii_word(c: char) -> bool {
+pub(crate) fn is_ascii_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
@@ -516,6 +516,14 @@ pub fn unescape_html(s: &str) -> String {
         collapsed.push(c);
     }
     collapsed.trim_end_matches('\n').to_string()
+}
+
+/// A note's text as Zotero's HTML; one that has tags is HTML already.
+pub(crate) fn note_html(s: String) -> String {
+    if s.split('<').skip(1).any(|after| tag(after).is_some()) {
+        return s;
+    }
+    format!("<p>{}</p>", s.replace("\n\n", "</p><p>").replace('\n', "<br/>").replace('\t', "&nbsp;&nbsp;&nbsp;&nbsp;").replace("  ", "&nbsp;&nbsp;"))
 }
 
 /// An HTML entity's character: the common names and any number.
@@ -931,7 +939,8 @@ pub fn clean_doi(s: &str) -> Option<String> {
     None
 }
 
-/// `%XX` escapes decoded; `None` when they aren't valid UTF-8 or are malformed.
+/// `%XX` escapes decoded, as JavaScript's `decodeURIComponent`; `None` when they aren't valid UTF-8
+/// or are malformed.
 pub fn percent_decode(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());

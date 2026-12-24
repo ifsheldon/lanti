@@ -8,19 +8,10 @@
 //! 2014-15 Sebastian Karcher). Licensed under the GNU Affero General Public License, version 3
 //! or later.
 
-use crate::item::MONTHS;
-use crate::item::trim_internal;
+use crate::item::{MONTHS, is_ascii_word, is_dash, trim_internal};
 use crate::pattern::re;
 use regex::Regex;
 use std::sync::OnceLock;
-
-fn is_dash(c: char) -> bool {
-    matches!(c, '-' | '\u{AD}' | '\u{2010}'..='\u{2015}' | '\u{2043}' | '\u{2212}')
-}
-
-fn is_ascii_word(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_'
-}
 
 /// `ZU.cleanISSN`: the first ISSN in the string (dashes ignored, spaces allowed between the
 /// digits) whose check digit is right, as `1234-567X`.

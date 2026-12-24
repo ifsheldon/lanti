@@ -48,6 +48,8 @@ pub mod marcxml;
 pub mod crossref;
 pub mod xml;
 mod endnote_xml;
+mod fieldmap;
+mod iso2709;
 mod pubmed;
 mod mods;
 mod mets;

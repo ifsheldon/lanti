@@ -9,6 +9,7 @@
 //! record went into that note.
 
 use crate::bibtex;
+use crate::fieldmap::{self, Map, by, by_default};
 use crate::item::{Attachment, Item, clean_author, field_valid, trim_internal};
 use crate::pattern::re;
 use crate::xml::{self, N};
@@ -135,21 +136,6 @@ const TYPE_NUMBERS: &[(&str, &str)] = &[
     ("61", "audioRecording"),
 ];
 
-/// One entry of `fieldMap`: a field for every type, or a field per type list with an optional
-/// default and types the default skips (`__exclude`).
-enum Map {
-    All(&'static str),
-    ByType { default: Option<&'static str>, exclude: &'static [&'static str], by_type: &'static [(&'static str, &'static [&'static str])] },
-}
-
-const fn by(by_type: &'static [(&'static str, &'static [&'static str])]) -> Map {
-    Map::ByType { default: None, exclude: &[], by_type }
-}
-
-const fn by_or(default: &'static str, by_type: &'static [(&'static str, &'static [&'static str])]) -> Map {
-    Map::ByType { default: Some(default), exclude: &[], by_type }
-}
-
 /// `fieldMap`, in its order (the first type list holding the type wins).
 const FIELD_MAP: &[(&str, Map)] = &[
     ("abstract", Map::All("abstractNote")),
@@ -161,7 +147,7 @@ const FIELD_MAP: &[(&str, Map)] = &[
     ("full-title", Map::All("publicationTitle")),
     ("language", Map::All("language")),
     ("access-date", Map::All("accessDate")),
-    ("title", by_or("title", &[("subject", &["email"]), ("caseName", &["case"]), ("nameOfAct", &["statute"])])),
+    ("title", by_default("title", &[("subject", &["email"]), ("caseName", &["case"]), ("nameOfAct", &["statute"])])),
     (
         "secondary-title",
         by(&[
@@ -185,7 +171,7 @@ const FIELD_MAP: &[(&str, Map)] = &[
     ("tertiary-title", by(&[("legislativeBody", &["hearing", "bill"]), ("series", &["bookSection", "conferencePaper"]), ("seriesTitle", &["audioRecording"])])),
     (
         "authors",
-        by_or(
+        by_default(
             "author",
             &[
                 ("artist", &["artwork"]),
@@ -221,7 +207,7 @@ const FIELD_MAP: &[(&str, Map)] = &[
             ("seriesEditor", &["bookSection", "conferencePaper", "dictionaryEntry", "encyclopediaArticle", "map"]),
         ]),
     ),
-    ("subsidiary-authors", by_or("translator", &[("counsel", &["case"]), ("castMember", &["radioBroadcast", "tvBroadcast", "videoRecording"]), ("contributor", &["conferencePaper", "film"])])),
+    ("subsidiary-authors", by_default("translator", &[("counsel", &["case"]), ("castMember", &["radioBroadcast", "tvBroadcast", "videoRecording"]), ("contributor", &["conferencePaper", "film"])])),
     (
         "work-type",
         by(&[
@@ -242,10 +228,10 @@ const FIELD_MAP: &[(&str, Map)] = &[
     ("custom4", by(&[("creators/attorneyAgent", &["patent"]), ("genre", &["film"])])),
     ("custom5", by(&[("references", &["patent"]), ("audioRecordingFormat", &["audioRecording", "radioBroadcast"]), ("videoRecordingFormat", &["film", "tvBroadcast", "videoRecording"])])),
     ("custom6", by(&[("legalStatus", &["patent"])])),
-    ("pub-location", Map::ByType { default: Some("place"), exclude: &["conferencePaper"], by_type: &[] }),
-    ("pub-dates", by_or("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
-    ("edition", by_or("edition", &[("session", &["bill", "hearing", "statute"]), ("version", &["computerProgram"])])),
-    ("issue", by_or("issue", &[("numberOfVolumes", &["bookSection"])])),
+    ("pub-location", Map::ByType { default: Some("place"), exclude: &["conferencePaper"], types: &[] }),
+    ("pub-dates", by_default("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
+    ("edition", by_default("edition", &[("session", &["bill", "hearing", "statute"]), ("version", &["computerProgram"])])),
+    ("issue", by_default("issue", &[("numberOfVolumes", &["bookSection"])])),
     (
         "misc1",
         by(&[
@@ -274,11 +260,11 @@ const FIELD_MAP: &[(&str, Map)] = &[
             ("audioFileType", &["podcast"]),
         ]),
     ),
-    ("num-vols", Map::ByType { default: Some("numberOfVolumes"), exclude: &["bookSection"], by_type: &[] }),
+    ("num-vols", Map::ByType { default: Some("numberOfVolumes"), exclude: &["bookSection"], types: &[] }),
     ("orig-pub", by(&[("history", &["hearing", "statute", "bill", "case"]), ("priorityNumbers", &["patent"])])),
     (
         "publisher",
-        by_or(
+        by_default(
             "publisher",
             &[
                 ("label", &["audioRecording"]),
@@ -293,21 +279,17 @@ const FIELD_MAP: &[(&str, Map)] = &[
             ],
         ),
     ),
-    ("year", by_or("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
-    ("section", Map::ByType { default: Some("section"), exclude: &["case"], by_type: &[] }),
-    ("isbn", by_or("ISBN", &[("ISSN", &["journalArticle", "magazineArticle", "newspaperArticle"]), ("patentNumber", &["patent"]), ("reportNumber", &["report"])])),
-    ("pages", by_or("pages", &[("codePages", &["bill"]), ("numPages", &["book", "thesis", "manuscript"]), ("firstPage", &["case"]), ("runningTime", &["film"])])),
+    ("year", by_default("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
+    ("section", Map::ByType { default: Some("section"), exclude: &["case"], types: &[] }),
+    ("isbn", by_default("ISBN", &[("ISSN", &["journalArticle", "magazineArticle", "newspaperArticle"]), ("patentNumber", &["patent"]), ("reportNumber", &["report"])])),
+    ("pages", by_default("pages", &[("codePages", &["bill"]), ("numPages", &["book", "thesis", "manuscript"]), ("firstPage", &["case"]), ("runningTime", &["film"])])),
     ("number", by(&[("seriesNumber", &["bookSection", "book"]), ("issue", &["journalArticle", "magazineArticle"]), ("docketNumber", &["case"]), ("artworkSize", &["artwork"])])),
-    ("volume", Map::ByType { default: Some("volume"), exclude: &["patent", "webpage"], by_type: &[("codeNumber", &["statute"]), ("codeVolume", &["bill"]), ("reporterVolume", &["case"])] }),
+    ("volume", Map::ByType { default: Some("volume"), exclude: &["patent", "webpage"], types: &[("codeNumber", &["statute"]), ("codeVolume", &["bill"]), ("reporterVolume", &["case"])] }),
 ];
 
 /// `getField`: the Zotero field (or `creators/<type>`) an EndNote element goes to for a type.
 fn get_field(field: &str, ty: &str) -> Option<&'static str> {
-    let (_, map) = FIELD_MAP.iter().find(|(f, _)| *f == field)?;
-    match map {
-        Map::All(z) => Some(z),
-        Map::ByType { default, exclude, by_type } => by_type.iter().find(|(_, types)| types.contains(&ty)).map(|(z, _)| *z).or_else(|| if exclude.contains(&ty) { None } else { *default }),
-    }
+    fieldmap::field(FIELD_MAP, ty, field)
 }
 
 /// `htmlify`: the text of an element, its `<style face="italic">` children as Zotero's rich
