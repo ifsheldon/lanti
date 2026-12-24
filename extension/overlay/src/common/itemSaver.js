@@ -33,35 +33,11 @@
  *         <li>sessionID - A sessionID for the save session to allow changes later</li>
  */
 let ItemSaver = function(options) {
-	this.newItems = [];
 	this._sessionID = options.sessionID;
 	this._proxy = options.proxy;
 	this._baseURI = options.baseURI;
-	this._itemType = options.itemType;
 	this._items = [];
-	
-	// Add listener for callbacks, but only for Safari or the bookmarklet. In Chrome, we
-	// (have to) save attachments from the inject page.
-	if(Zotero.Messaging && !ItemSaver._attachmentCallbackListenerAdded
-			&& Zotero.isSafari) {
-		Zotero.Messaging.addMessageListener("attachmentCallback", function(data) {
-			var id = data[0],
-				status = data[1];
-			var callback = ItemSaver._attachmentCallbacks[id];
-			if(callback) {
-				if(status === false || status === 100) {
-					delete ItemSaver._attachmentCallbacks[id];
-				} else {
-					data[1] = 50+data[1]/2;
-				}
-				callback(data[1], data[2]);
-			}
-		});
-		ItemSaver._attachmentCallbackListenerAdded = true;
-	}
 }
-ItemSaver._attachmentCallbackListenerAdded = false;
-ItemSaver._attachmentCallbacks = {};
 
 ItemSaver.prototype = {
 	/**
@@ -74,10 +50,6 @@ ItemSaver.prototype = {
 	 */
 	saveItems: async function (items, attachmentCallback, itemsDoneCallback=()=>0) {
 		Zotero.debug(`ItemSaver.saveItems: Saving ${items.length} items`);
-		return this._saveToZotero(items, attachmentCallback, itemsDoneCallback);
-	},
-	
-	_saveToZotero: async function (items, attachmentCallback, itemsDoneCallback=()=>0) {
 		this._items = items;
 		var payload = {
 			sessionID: this._sessionID,
@@ -182,48 +154,6 @@ ItemSaver.prototype = {
 				}
 			}
 		}
-	},
-
-	/**
-	 * Return true if the attachment URL fuzzy matches the window location
-	 *
-	 * @param {String} attachmentURL
-	 * @return {Boolean}
-	 */
-	_urlMatchesLocation: function(attachmentURL) {
-		// Complete match
-		if (attachmentURL === this._baseURI) {
-			return true;
-		}
-		// Translators control the attachment URL and historically that URL was passed to
-		// the client to save a snapshot. Here we are trying to detect if the attachment URL
-		// has query params that are a subset of the current URL. So for example:
-		// 
-		// Attachment URL: /records?id=1234 would match the following:
-		// 
-		// Current URL: /records?id=1234#abstract
-		// Current URL: /records?id=1234&utm_source=search
-		// Current URL: /records?utm_source=search&id=1234
-		//
-		// But not match:
-		//
-		// Current URL: /records
-		// Current URL: /records?utm_source=search
-		// Current URL: /records?id=5678
-		const url = new URL(attachmentURL);
-		const targetUrl = new URL(this._baseURI);
-		if (url.protocol + url.host + url.pathname === targetUrl.protocol + targetUrl.host
-				+ targetUrl.pathname) {
-			for (const [param, value] of url.searchParams) {
-				if (targetUrl.searchParams.get(param) !== value) {
-					return false;
-				}
-			}
-
-			return true;
-		}
-
-		return false;
 	},
 
 	_setAttachmentReferer(attachment) {
