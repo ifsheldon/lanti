@@ -1,7 +1,8 @@
 //! Writing the files: Save, Save As, Convert.
 
-use super::doc::read;
-use super::{Doc, News, ask, commit, doc, doc_mut, drop_doc, failed, find, follow, run, shown_id};
+use super::ask::Writing;
+use super::doc::{Content, Saving, read};
+use super::{Doc, News, ask, close, commit, doc, drop_doc, failed, find, follow, prepare, run, shown_id};
 use crate::app::App;
 use crate::edit::Closing;
 use crate::library::notice;
@@ -10,6 +11,7 @@ use lanti_library::reffile as files;
 use reader_i18n::t;
 use rune::Tx;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub fn can_save(s: &App) -> bool {
     doc(s).is_some_and(|d| d.content.is_some())
@@ -36,36 +38,76 @@ pub fn save_as_command(s: &mut App, tx: &mut Tx) {
 
 /// Save tab `id`'s file, then go on `closing`. `over`: whatever another app wrote there since.
 pub(super) fn save(s: &mut App, id: u64, closing: Option<Closing>, over: bool, tx: &mut Tx) {
+    let lane = s.library.files.lane.tx.clone();
     let Some(d) = find(s, id) else { return };
+    if let Some(w) = &mut d.saving {
+        // Once that is written.
+        w.again = true;
+        w.closing = closing.or(w.closing);
+        return;
+    }
     if d.origin.is_some() {
         return save_as(s, id, closing, tx);
     }
     if !d.dirty() {
         return go_on(s, id, closing, tx);
     }
-    let path = d.path.clone();
     let Some(c) = &d.content else { return };
-    // Gone is no one's change: it is written again.
-    if !over && std::fs::read(&path).is_ok_and(|now| now != c.disk) {
-        s.library.files.ask = Some(ask::Ask::Changed(id, closing));
-        return;
-    }
-    let Some(bytes) = c.file.bytes() else { return };
-    match write(&path, &bytes) {
-        Ok(()) => {
-            if let Some(d) = find(s, id) {
-                d.saved = Some(d.undo.len());
-                if let Some(c) = &mut d.content {
-                    c.disk = bytes;
-                }
-            }
+    let (path, file, disk) = (d.path.clone(), Arc::clone(&c.now.file), Arc::clone(&c.disk));
+    d.saving = Some(Saving { file: Arc::clone(&file), again: false, closing });
+    run(lane, move || {
+        // Gone is no one's change: it is written again.
+        if !over && std::fs::read(&path).is_ok_and(|now| now != *disk) {
+            return News::Saved(id, Ok(None));
+        }
+        let bytes = file.bytes().unwrap_or_default();
+        News::Saved(id, write(&path, &bytes).map(|()| Some(bytes.into())))
+    });
+}
+
+/// A save is over: what was written, `None` when another app had written the file since, or why
+/// it couldn't be.
+pub(super) fn saved_to(s: &mut App, id: u64, done: Result<Option<Arc<[u8]>>, String>, tx: &mut Tx) {
+    let Some(d) = find(s, id) else { return };
+    match done {
+        Ok(Some(bytes)) => {
+            wrote(d, bytes);
             s.mark_dirty();
-            go_on(s, id, closing, tx);
+            after(s, id, tx);
+        }
+        Ok(None) => {
+            let closing = d.saving.take().and_then(|w| w.closing);
+            ask::later(s, ask::Ask::Changed(id, closing));
         }
         Err(why) => {
+            let (name, closing) = (d.name(), d.saving.take().and_then(|w| w.closing));
+            failed(s, t::library_file_couldnt_save(name), why);
             crate::edit::call_off(s, closing);
-            failed(s, t::library_file_couldnt_save(name_of(&path)), why);
         }
+    }
+}
+
+/// `bytes` are on the disk: its changes are saved, but for those made since.
+fn wrote(d: &mut Doc, bytes: Arc<[u8]>) {
+    let as_written = d.saving.as_ref().is_some_and(|w| d.is_at(&w.file));
+    d.saved = as_written.then_some(d.undo.len());
+    if let Some(c) = &mut d.content {
+        c.disk = bytes;
+    }
+}
+
+/// Tab `id`'s file is written: what waited for that goes on.
+fn after(s: &mut App, id: u64, tx: &mut Tx) {
+    let Some(d) = find(s, id) else { return };
+    let Some(w) = d.saving.take() else { return };
+    if w.again && d.dirty() {
+        return save(s, id, w.closing, false, tx);
+    }
+    match w.closing {
+        None => {}
+        // Changed since: it asks.
+        Some(Closing::Tab(_)) => close(s, id),
+        Some(how) => crate::edit::go_on(s, how, tx),
     }
 }
 
@@ -79,7 +121,7 @@ pub(super) fn name_of(path: &Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
-/// Once tab `id` is saved or let go of: the closing that waited for it.
+/// Tab `id` has nothing to save, or was let go of: the closing that asked.
 pub(super) fn go_on(s: &mut App, id: u64, closing: Option<Closing>, tx: &mut Tx) {
     match closing {
         None => {}
@@ -88,9 +130,10 @@ pub(super) fn go_on(s: &mut App, id: u64, closing: Option<Closing>, tx: &mut Tx)
     }
 }
 
-/// The system's dialog for a new file in `target`, or in any format that can be written;
-/// `closing` is called off when it is cancelled.
-pub(super) fn ask_where(d: &Doc, target: Option<Target>, closing: Option<Closing>, tx: &mut Tx, then: impl FnOnce(&mut App, Target, PathBuf, &mut Tx) + 'static) {
+/// The system's dialog for a new file made of tab `id`'s, in `target` or in any format that can be
+/// written. `closing` waits for it, and is called off with it.
+pub(super) fn ask_where(s: &mut App, id: u64, target: Option<Target>, closing: Option<Closing>, tx: &mut Tx, then: impl FnOnce(&mut App, Target, PathBuf, &mut Tx) + 'static) {
+    let Some(d) = find(s, id) else { return };
     let first = target.unwrap_or(Target::Bibtex);
     let to = files::beside(&d.path, first);
     let mut options = rune::FileDialogOptions { title: t::save_as_title().into(), directory: to.parent().map(Path::to_path_buf), file_name: to.file_name().map(|n| n.to_string_lossy().into_owned()), ..Default::default() };
@@ -114,56 +157,92 @@ pub(super) fn extensions(f: Target) -> &'static [&'static str] {
 }
 
 pub(super) fn save_as(s: &mut App, id: u64, closing: Option<Closing>, tx: &mut Tx) {
-    let Some(d) = find(s, id) else { return };
-    ask_where(d, None, closing, tx, move |s, target, to, tx| {
-        let Some(d) = find(s, id) else { return };
-        let Some(file) = d.file() else { return };
-        let mut made = file.convert(target, None);
-        if let Some((_, lost)) = &d.origin {
-            // What the changes began without, before what this format has no place for.
-            made.lost.splice(0..0, lost.iter().cloned());
-        }
-        ask::before_writing(s, ask::Writing { id, target, made, to: Some(to), becomes: true, closing }, tx);
-    });
+    ask_where(s, id, None, closing, tx, move |s, target, to, _| make(s, id, target, Some(to), closing));
 }
 
 /// The file in another format, written as a new file.
 pub(super) fn convert(s: &mut App, target: Target) {
-    let tx = s.library.files.lane.tx.clone();
-    let Some(d) = doc_mut(s) else { return };
+    if let Some(id) = shown_id(s) {
+        make(s, id, target, None, None);
+    }
+}
+
+/// Tab `id`'s file made another, on a thread; then what that loses is told, and it is written:
+/// `to` where was asked first (Save As), and the tab goes on as it.
+fn make(s: &mut App, id: u64, target: Target, to: Option<PathBuf>, closing: Option<Closing>) {
+    let lane = s.library.files.lane.tx.clone();
+    let Some(d) = find(s, id) else { return };
     let Some(file) = d.file().cloned() else { return };
-    d.converting = true;
-    let id = d.id;
-    run(tx, move || News::Converted(id, target, Box::new(file.convert(target, None))));
+    // What the changes began without, before what this format has no place for.
+    let mut lost = d.origin.as_ref().filter(|_| to.is_some()).map(|o| o.lost.clone()).unwrap_or_default();
+    d.busy = true;
+    run(lane, move || {
+        let mut made = file.convert(target, None);
+        lost.append(&mut made.lost);
+        made.lost = lost;
+        News::Converted(Box::new(Writing { id, target, file, made, to, closing }))
+    });
+}
+
+/// The conversion is done.
+pub(super) fn converted(s: &mut App, w: Box<Writing>) {
+    let Some(d) = find(s, w.id) else { return };
+    d.busy = false;
+    if w.to.is_some() && !d.is_at(&w.file) {
+        // Changed meanwhile: the tab can't go on as what it no longer is.
+        return make(s, w.id, w.target, w.to, w.closing);
+    }
+    ask::later(s, ask::Ask::Lossy(w, Vec::new()));
+}
+
+/// Write what was made, once what it loses was agreed to.
+pub(super) fn write_made(s: &mut App, w: Box<Writing>, tx: &mut Tx) {
+    if let Some(to) = w.to.clone() {
+        return write_to(s, w, to);
+    }
+    ask_where(s, w.id, Some(w.target), None, tx, move |s, _, to, _| write_to(s, w, to));
+}
+
+fn write_to(s: &mut App, w: Box<Writing>, to: PathBuf) {
+    let lane = s.library.files.lane.tx.clone();
+    let Some(d) = find(s, w.id) else { return };
+    d.saving = Some(Saving { file: Arc::clone(&w.file), again: false, closing: w.closing });
+    run(lane, move || {
+        let done = write(&to, w.made.text.as_bytes()).map(|()| {
+            let path = std::fs::canonicalize(&to).unwrap_or_else(|_| to.clone());
+            let content = if w.stays_itself() { None } else { read(&path).ok() };
+            (path, content.map(Box::new))
+        });
+        News::Written(w, to, done)
+    });
 }
 
 /// A file written: the tab goes on as it (Save As), or stays (Convert), and it is said.
-pub(super) fn written(s: &mut App, w: ask::Writing, to: &Path, tx: &mut Tx) {
-    let bytes = w.made.text.into_bytes();
-    if let Err(why) = write(to, &bytes) {
-        crate::edit::call_off(s, w.closing);
-        return failed(s, t::library_file_couldnt_save(name_of(to)), why);
-    }
-    if w.becomes
-        && let Some(d) = find(s, w.id)
-    {
-        d.path = std::fs::canonicalize(to).unwrap_or_else(|_| to.to_path_buf());
-        if w.target == Target::Bibtex && d.file().is_some_and(|f| f.is_bib()) {
-            // The same text: what was done stays to be undone.
-            d.origin = None;
-            d.saved = Some(d.undo.len());
-            if let Some(c) = &mut d.content {
-                c.disk = bytes;
-            }
-        } else {
-            let read = read(&d.path);
-            if let Ok(c) = read {
-                d.take(c);
-            }
+pub(super) fn written(s: &mut App, w: Writing, to: &Path, done: Result<(PathBuf, Option<Box<Content>>), String>, tx: &mut Tx) {
+    let Some(d) = find(s, w.id) else { return };
+    let (path, content) = match done {
+        Ok(done) => done,
+        Err(why) => {
+            let closing = d.saving.take().and_then(|w| w.closing);
+            failed(s, t::library_file_couldnt_save(name_of(to)), why);
+            return crate::edit::call_off(s, closing);
         }
+    };
+    // Changed since it was made: the tab stays the file it was, those changes with it.
+    if w.to.is_some() && d.is_at(&w.file) {
+        if w.stays_itself() {
+            // The same text: what was done stays to be undone.
+            d.path = path;
+            (d.origin, d.ahead) = (None, None);
+            wrote(d, w.made.text.into_bytes().into());
+        } else if let Some(c) = content {
+            d.path = path;
+            d.take(*c);
+        }
+        prepare(s, w.id);
         follow(s);
         s.mark_dirty();
     }
     notice::show(s, t::library_file_saved(name_of(to)), None);
-    go_on(s, w.id, w.closing, tx);
+    after(s, w.id, tx);
 }

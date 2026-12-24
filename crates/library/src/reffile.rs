@@ -383,9 +383,9 @@ impl RefFile {
         RefFile::from_bib_text(new, coding)
     }
 
-    /// Its records as a list shows them: items that are in no project.
-    pub fn listed(&self) -> Vec<crate::Item> {
-        self.whole().iter().map(|e| crate::Item { key: e.key.clone(), bib: Some(e.clone()), ..crate::Item::default() }).collect()
+    /// Its records as a list shows them, those at `which`: items that are in no project.
+    pub fn listed(&self, which: std::ops::Range<usize>) -> Vec<crate::Item> {
+        self.whole().get(which).unwrap_or_default().iter().map(|e| crate::Item { key: e.key.clone(), bib: Some(e.clone()), ..crate::Item::default() }).collect()
     }
 
     /// For each record, the item of a project that is the same paper, which adding it would stop

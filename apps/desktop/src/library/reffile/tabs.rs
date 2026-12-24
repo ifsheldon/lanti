@@ -4,7 +4,6 @@ use super::doc::read;
 use super::{Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, commit, doc, find, shown_id, view};
 use crate::app::App;
 use crate::edit::Closing;
-use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
 use std::cell::RefCell;
@@ -121,7 +120,11 @@ pub fn close_shown(s: &mut App) -> bool {
 }
 
 pub(super) fn close(s: &mut App, id: u64) {
-    if s.library.files.open.iter().any(|d| d.id == id && d.dirty()) {
+    let Some(d) = find(s, id) else { return };
+    if d.wait(Closing::Tab(id)) {
+        return;
+    }
+    if d.dirty() {
         show(s, id);
         s.library.files.ask = Some(ask::Ask::Closing(id, Closing::Tab(id)));
     } else {
@@ -185,7 +188,8 @@ pub fn openable(options: rune::FileDialogOptions) -> rune::FileDialogOptions {
 }
 
 /// Whether the file at `path` is one to open here: by its name, or for a name that says nothing,
-/// by what is in it.
+/// for all that can be told without reading it whole. What is in it is told once it is read, on a
+/// thread, and it goes on to the reader then (`landed`).
 pub fn is(path: &Path) -> bool {
     if !crate::library::ON_DISK {
         return false;
@@ -197,14 +201,13 @@ pub fn is(path: &Path) -> bool {
     if !maybe || std::fs::metadata(path).map_or(true, |m| !m.is_file() || m.len() > SNIFF) {
         return false;
     }
-    let ext = path.extension().map(|e| e.to_string_lossy());
-    std::fs::read(path).is_ok_and(|b| !crate::files::has_pdf_header(&b) && RefFile::read(&b, ext.as_deref()).is_ok())
+    matches!(crate::files::probe(path), crate::files::Probe::NotPdf)
 }
 
 /// The file at `path` opened in a tab, or the tab it is in shown. False when it isn't one to
 /// open here (`App::open_path`, which every way of opening a file goes through, then goes on).
 pub fn open(s: &mut App, path: &Path) -> bool {
-    if !is(path) {
+    if s.library.files.refused.take_if(|p| p == path).is_some() || !is(path) {
         return false;
     }
     let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -246,6 +249,15 @@ pub(super) fn load(s: &mut App, id: u64) {
     let Some(d) = find(s, id) else { return };
     let path = d.path.clone();
     run(tx, move || News::Read(id, read(&path).map(Box::new)));
+}
+
+/// Its changes let go of: what is on the disk instead, then `closing`.
+pub(super) fn load_over(s: &mut App, id: u64, closing: Option<Closing>) {
+    let tx = s.library.files.lane.tx.clone();
+    let Some(d) = find(s, id) else { return };
+    d.busy = true;
+    let path = d.path.clone();
+    run(tx, move || News::Again(id, closing, read(&path).map(Box::new)));
 }
 
 /// On a thread; here, where there can be none.

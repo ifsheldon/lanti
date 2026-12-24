@@ -4,17 +4,18 @@
 //! another app wrote the file.
 
 use super::detail::{KEY, code, field_label};
-use super::{Doc, change, delete, doc, doc_mut, failed, find, go_on, save, show, written};
+use super::{Doc, change, delete, doc, doc_mut, failed, find, go_on, load, load_over, save, show, write_made};
 use crate::app::App;
 use crate::edit::Closing;
 use lanti_library::edit::field_source;
-use lanti_library::reffile::{Converted, by_kind};
 use lanti_library::convert::Target;
+use lanti_library::reffile::{Converted, RefFile, by_kind};
 use reader_i18n::t;
 use rune::{El, GrowthSpec, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Dialog, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 pub enum Ask {
     /// Tab's changes, on closing.
@@ -35,12 +36,19 @@ pub enum Ask {
 pub struct Writing {
     pub id: u64,
     pub target: Target,
+    /// What it was made of.
+    pub file: Arc<RefFile>,
     pub made: Converted,
-    /// Where, when that was asked first (Save As).
+    /// Where, when that was asked first: Save As, and the tab goes on as this file.
     pub to: Option<PathBuf>,
-    /// The tab goes on as this file.
-    pub becomes: bool,
     pub closing: Option<Closing>,
+}
+
+impl Writing {
+    /// The text it was made of is the text written.
+    pub fn stays_itself(&self) -> bool {
+        self.target == Target::Bibtex && self.file.is_bib()
+    }
 }
 
 pub struct Rename {
@@ -89,34 +97,33 @@ const VALUES: usize = 50;
 
 // ---- Asking ----
 
-/// A conversion is done: what it loses is said, then where it goes is asked.
-pub fn converted(s: &mut App, id: u64, target: Target, made: Converted) {
-    let w = Writing { id, target, made, to: None, becomes: false, closing: None };
-    s.library.files.ask = Some(Ask::Lossy(Box::new(w), Vec::new()));
-}
-
-/// Write `w`, once what it loses was agreed to.
-pub fn before_writing(s: &mut App, w: Writing, tx: &mut Tx) {
-    if w.made.lost.is_empty() {
-        write(s, w, tx);
-    } else {
-        s.library.files.ask = Some(Ask::Lossy(Box::new(w), Vec::new()));
+/// Something a thread found that is to be asked: once what is asked now is answered.
+pub fn later(s: &mut App, a: Ask) {
+    let st = &mut s.library.files;
+    // The same file changing again is the same question.
+    let again = |b: &Ask| matches!((&a, b), (Ask::Changed(id, None), Ask::Changed(b, _)) if id == b);
+    if !st.ask.iter().chain(&st.waiting).any(again) {
+        st.waiting.push(a);
     }
 }
 
-/// A conversion that loses nothing has nothing to ask: true when one was waiting to go on.
-pub fn go_ahead(s: &mut App, tx: &mut Tx) -> bool {
-    let Some(Ask::Lossy(w, _)) = s.library.files.ask.take_if(|a| matches!(a, Ask::Lossy(w, _) if w.made.lost.is_empty())) else { return false };
-    write(s, *w, tx);
-    true
-}
-
-fn write(s: &mut App, w: Writing, tx: &mut Tx) {
-    if let Some(to) = w.to.clone() {
-        return written(s, w, &to, tx);
+/// Once a frame: the next of what waits to be asked, when nothing is. What no longer needs an
+/// answer goes on without one.
+pub fn next(s: &mut App, tx: &mut Tx) -> bool {
+    let mut any = false;
+    while s.library.files.ask.is_none() && !s.library.files.waiting.is_empty() {
+        any = true;
+        match s.library.files.waiting.remove(0) {
+            Ask::Lossy(w, _) if w.made.lost.is_empty() => write_made(s, w, tx),
+            Ask::Changed(id, how) if !find(s, id).is_some_and(|d| d.dirty()) => {
+                // Taken back meanwhile.
+                load(s, id);
+                go_on(s, id, how, tx);
+            }
+            a => s.library.files.ask = Some(a),
+        }
     }
-    let Some(d) = find(s, w.id) else { return };
-    super::ask_where(d, Some(w.target), w.closing, tx, move |s, _, to, tx| written(s, w, &to, tx));
+    any
 }
 
 /// Whether closing waits for a question about an unsaved file: the first of them, shown with it.
@@ -126,6 +133,10 @@ pub fn holds(s: &mut App, how: Closing) -> bool {
     if !super::commit(s) {
         crate::settings::close(s);
         crate::edit::call_off(s, Some(how));
+        return true;
+    }
+    // Being written: it goes on after that.
+    if s.library.files.open.iter_mut().any(|d| d.wait(how)) {
         return true;
     }
     let next = s.library.files.open.iter().find(|d| d.dirty() && !super::let_go(s, d.id)).map(|d| d.id);
@@ -165,8 +176,6 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) -> bool {
         None => return false,
         Some(Ask::Closing(id, _)) => closing(&name(*id), k, layer),
         Some(Ask::Changed(id, _)) => changed(&name(*id), k, layer),
-        // One that loses nothing is about to go on by itself.
-        Some(Ask::Lossy(w, _)) if w.made.lost.is_empty() => {}
         Some(Ask::Lossy(w, open)) => lossy(s, w, open, k, layer),
         Some(Ask::Rekey(r)) => rekey(r, k, layer),
         Some(Ask::Named(_, by)) => named(by, k, layer),
@@ -217,21 +226,9 @@ fn changed(name: &str, k: &Kit, layer: &mut Vec<El>) {
             if copy { super::save_as(s, id, how, tx) } else { save(s, id, how, true, tx) }
         }
     };
-    let drop = |s: &mut App, tx: &mut Tx| {
+    let drop = |s: &mut App, _: &mut Tx| {
         let Some(Ask::Changed(id, how)) = s.library.files.ask.take() else { return };
-        let Some(path) = find(s, id).map(|d| d.path.clone()) else { return };
-        match super::doc::read(&path) {
-            Ok(c) => {
-                if let Some(d) = find(s, id) {
-                    d.take(c);
-                }
-                go_on(s, id, how, tx);
-            }
-            Err(why) => {
-                crate::edit::call_off(s, how);
-                failed(s, t::library_file_couldnt_open(super::name_of(&path)), why);
-            }
-        }
+        load_over(s, id, how);
     };
     let body = buttons()
         .child(Button::new(t::discard_changes()).variant(ButtonVariant::Danger).on_press(drop).build(k).key("file-ask-drop"))
@@ -303,7 +300,7 @@ fn lossy(s: &App, w: &Writing, open: &[String], k: &Kit, layer: &mut Vec<El>) {
     let list = col().key("file-lost").w_full().max_h(LIST_H).scroll(ScrollSpec::default()).child(col().w_full().px(10.0).children(kinds)).scroll_bar(k);
     let go = |s: &mut App, tx: &mut Tx| {
         if let Some(Ask::Lossy(w, _)) = s.library.files.ask.take() {
-            write(s, *w, tx);
+            write_made(s, w, tx);
         }
     };
     let body = col().w_full().child(list).child(buttons().child(el().grow(1.0)).child(cancel(k)).child(submit(t::save_anyway().to_string(), go, k).autofocus()));

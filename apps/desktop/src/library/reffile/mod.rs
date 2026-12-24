@@ -29,15 +29,17 @@ pub use view::body;
 
 use super::FieldEdit;
 use crate::app::App;
-use doc::Content;
+use crate::edit::Closing;
+use ask::Writing;
+use doc::{Content, Form, Unreadable};
 use lanti_library::columns::Column;
 use lanti_library::ingest::dup;
-use lanti_library::reffile::{Converted, RefFile};
-use lanti_library::convert::Target;
+use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
 use rune_kit::SortDir;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 /// The extensions that are only ever reference files.
@@ -64,8 +66,12 @@ pub struct State {
     pub on: Option<u64>,
     /// How many there have been, for their ids ([`FIRST`]).
     opened: u64,
-    /// The question over the window.
+    /// The question over the window, and those that came up while it was.
     ask: Option<ask::Ask>,
+    waiting: Vec<ask::Ask>,
+    /// A file that was read here and holds no references: on its way to the reader, which says
+    /// what is wrong with it.
+    refused: Option<PathBuf>,
     /// The shown project's items by what makes two the same paper, and which project's as of when.
     index: Option<(PathBuf, u64, dup::Index)>,
     lane: Lane,
@@ -86,9 +92,17 @@ impl Default for Lane {
 }
 
 enum News {
-    /// A file read: its place in the tabs, its bytes and what they hold.
-    Read(u64, Result<Box<Content>, String>),
-    Converted(u64, Target, Box<Converted>),
+    /// A tab's file, read.
+    Read(u64, Result<Box<Content>, Unreadable>),
+    /// Read in place of its changes, for a closing.
+    Again(u64, Option<Closing>, Result<Box<Content>, Unreadable>),
+    /// The `.bib` for the changes to this file, should there be any.
+    Ahead(u64, Arc<RefFile>, Box<Form>),
+    Converted(Box<Writing>),
+    /// Written where it is: its bytes, or `None` when another app had changed it.
+    Saved(u64, Result<Option<Arc<[u8]>>, String>),
+    /// Written to a new file: where that is, and what it holds when the tab goes on as it.
+    Written(Box<Writing>, PathBuf, Result<(PathBuf, Option<Box<Content>>), String>),
 }
 
 fn shown_id(s: &App) -> Option<u64> {
@@ -120,27 +134,30 @@ fn find(s: &mut App, id: u64) -> Option<&mut Doc> {
     s.library.files.open.iter_mut().find(|d| d.id == id)
 }
 
-/// A file is being read (`--settle` waits for it).
+/// A file is being read, made another or written (`--settle` waits for it).
 pub fn loading(s: &App) -> bool {
-    s.library.files.open.iter().any(|d| d.content.is_none() && d.broken.is_none() || d.converting)
+    s.library.files.open.iter().any(|d| d.content.is_none() && d.broken.is_none() || d.busy || d.saving.is_some())
 }
 
 /// Once a frame: what the threads and the watcher have, and which entries the project has.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    let mut changed = ask::go_ahead(s, tx);
+    let mut changed = false;
     while let Ok(n) = s.library.files.lane.rx.try_recv() {
         changed = true;
         match n {
             News::Read(id, read) => landed(s, id, read),
-            News::Converted(id, target, c) => {
-                if let Some(d) = find(s, id) {
-                    d.converting = false;
+            News::Again(id, how, read) => landed_over(s, id, how, read, tx),
+            News::Ahead(id, of, bib) => {
+                if let Some(d) = find(s, id).filter(|d| d.is_at(&of)) {
+                    d.ahead = Some(*bib);
                 }
-                ask::converted(s, id, target, *c);
-                ask::go_ahead(s, tx);
             }
+            News::Converted(w) => converted(s, w),
+            News::Saved(id, done) => saved_to(s, id, done, tx),
+            News::Written(w, to, done) => written(s, *w, &to, done, tx),
         }
     }
+    changed |= ask::next(s, tx);
     for id in s.library.files.watch.changed() {
         load(s, id);
     }
@@ -148,22 +165,61 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
 }
 
 /// A file read: for the first time, or because it changed on disk.
-fn landed(s: &mut App, id: u64, read: Result<Box<Content>, String>) {
+fn landed(s: &mut App, id: u64, read: Result<Box<Content>, Unreadable>) {
     let Some(d) = find(s, id) else { return };
     match read {
+        // From before what is being written now is: the write looks for others' changes itself.
+        _ if d.saving.is_some() => {}
         // The app's own save, or a change back.
         Ok(c) if d.content.as_ref().is_some_and(|have| have.disk == c.disk) => {}
-        Ok(_) if d.dirty() => s.library.files.ask = Some(ask::Ask::Changed(id, None)),
+        Ok(_) if d.dirty() => ask::later(s, ask::Ask::Changed(id, None)),
         Ok(c) => {
             d.take(*c);
             if let Some(first) = d.visible.first().filter(|_| d.table.cursor().is_none()) {
                 d.table.select(Doc::row_id(*first));
             }
+            prepare(s, id);
+        }
+        Err(e) if d.content.is_none() => {
+            d.broken = Some(e.why);
+            if e.other && d.guess {
+                let path = d.path.clone();
+                drop_doc(s, id);
+                s.library.files.refused = Some(path.clone());
+                s.open_path(path);
+            }
         }
         // Gone or unreadable now: what was read stays, to be saved again.
-        Err(why) if d.content.is_none() => d.broken = Some(why),
-        Err(why) => tracing::debug!("{} doesn't read now: {why}", d.path.display()),
+        Err(e) => tracing::debug!("{} doesn't read now: {}", d.path.display(), e.why),
     }
+}
+
+/// A file read in place of its changes, which were let go of for `closing`.
+fn landed_over(s: &mut App, id: u64, closing: Option<Closing>, read: Result<Box<Content>, Unreadable>, tx: &mut Tx) {
+    let Some(d) = find(s, id) else { return };
+    d.busy = false;
+    match read {
+        Ok(c) => {
+            d.take(*c);
+            prepare(s, id);
+            go_on(s, id, closing, tx);
+        }
+        Err(e) => {
+            let name = d.name();
+            failed(s, t::library_file_couldnt_open(name), e.why);
+            crate::edit::call_off(s, closing);
+        }
+    }
+}
+
+/// The `.bib` that changes to a file of another format go into, made before there are any.
+fn prepare(s: &mut App, id: u64) {
+    let lane = s.library.files.lane.tx.clone();
+    let Some(file) = find(s, id).and_then(|d| d.file()).filter(|f| !f.is_bib()).cloned() else { return };
+    run(lane, move || {
+        let bib = Form::bib_of(&file);
+        News::Ahead(id, file, Box::new(bib))
+    });
 }
 
 /// Which entries the project shown has, worked out when either changed and nothing is being added.
@@ -185,7 +241,7 @@ fn mark(s: &mut App) -> bool {
     let Some((_, _, ix)) = &files.index else { return false };
     let Some(d) = files.open.iter_mut().find(|d| d.id == id && d.stale) else { return false };
     let Some(c) = &d.content else { return false };
-    d.here = c.file.already_in(ix).into_iter().map(|at| at.and_then(|i| data.lib.items.get(i)).map(|i| i.dir.clone())).collect();
+    d.here = c.now.file.already_in(ix).into_iter().map(|at| at.and_then(|i| data.lib.items.get(i)).map(|i| i.dir.clone())).collect();
     d.stale = false;
     true
 }

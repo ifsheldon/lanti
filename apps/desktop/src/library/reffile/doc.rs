@@ -2,36 +2,95 @@
 //! shows of it.
 
 use super::{FieldEdit, TABLE, view};
+use crate::edit::Closing;
 use lanti_library::columns::Column;
 use lanti_library::listing::{self, Listing};
 use lanti_library::reffile::{Lost, RefFile};
-use lanti_library::{Item, search};
+use lanti_library::{Entry, Item, search};
 use rune::TextEdit;
 use rune_kit::TableState;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// A file as it is now, and what the table shows of it.
-pub(super) struct Content {
+/// What a file holds, and its entries as the table shows them.
+pub(super) struct Shown {
     pub(super) file: Arc<RefFile>,
-    /// The file's bytes as last read or written: another app's change is seen by them.
-    pub(super) disk: Vec<u8>,
     pub(super) items: Vec<Item>,
     pub(super) rows: Vec<Listing>,
 }
 
-pub(super) fn listed(file: &RefFile) -> (Vec<Item>, Vec<Listing>) {
-    let items = file.listed();
-    let rows = items.iter().map(listing::listing).collect();
-    (items, rows)
+impl Shown {
+    pub(super) fn of(file: RefFile) -> Shown {
+        let mut shown = Shown { file: Arc::new(file), items: Vec::new(), rows: Vec::new() };
+        shown.list(0, 0);
+        shown
+    }
+
+    /// The file with a change made. The rows of the entries before and after it stay: of the
+    /// 120 ms an undo took in a file of 20,000, 45 were for listing them all again.
+    pub(super) fn put(&mut self, file: RefFile) {
+        self.file = Arc::new(file);
+        let same = |(i, e): &(&Item, &Entry)| i.bib.as_ref().is_some_and(|b| b.kind == e.kind && b.key == e.key && b.fields == e.fields);
+        let now = self.file.whole();
+        let head = self.items.iter().zip(now).take_while(same).count();
+        let rest = self.items.len().min(now.len()) - head;
+        let tail = self.items.iter().rev().zip(now.iter().rev()).take(rest).take_while(same).count();
+        self.list(head, tail);
+    }
+
+    /// List the entries again, but for the first `head` and the last `tail`.
+    fn list(&mut self, head: usize, tail: usize) {
+        let new = self.file.listed(head..self.file.whole().len() - tail);
+        let was = head..self.items.len() - tail;
+        self.rows.splice(was.clone(), new.iter().map(listing::listing));
+        self.items.splice(was, new);
+    }
 }
 
-pub(super) fn read(path: &Path) -> Result<Content, String> {
-    let disk = std::fs::read(path).map_err(|e| crate::library::why::why_io(path, e))?;
+/// A file as it is now.
+pub(super) struct Content {
+    pub(super) now: Shown,
+    /// The file's bytes as last read or written: another app's change is seen by them.
+    pub(super) disk: Arc<[u8]>,
+}
+
+/// Why a file doesn't show.
+pub(super) struct Unreadable {
+    pub(super) why: String,
+    /// It was read, and holds no references.
+    pub(super) other: bool,
+}
+
+pub(super) fn read(path: &Path) -> Result<Content, Unreadable> {
+    let disk = std::fs::read(path).map_err(|e| Unreadable { why: crate::library::why::why_io(path, e), other: false })?;
     let ext = path.extension().map(|e| e.to_string_lossy());
-    let file = RefFile::read(&disk, ext.as_deref()).map_err(|e| crate::library::why::why(&e))?;
-    let (items, rows) = listed(&file);
-    Ok(Content { file: Arc::new(file), disk, items, rows })
+    let file = RefFile::read(&disk, ext.as_deref()).map_err(|e| Unreadable { why: crate::library::why::why(&e), other: true })?;
+    Ok(Content { now: Shown::of(file), disk: disk.into() })
+}
+
+/// A file of a format that isn't changed where it is has two forms: as it was opened, and the
+/// `.bib` its changes go into. This is the one that doesn't show.
+pub(super) struct Form {
+    pub(super) shown: Shown,
+    /// What the `.bib` hasn't got of the other.
+    pub(super) lost: Vec<Lost>,
+}
+
+impl Form {
+    pub(super) fn bib_of(file: &RefFile) -> Form {
+        let (bib, lost) = file.as_bib();
+        Form { shown: Shown::of(bib), lost }
+    }
+}
+
+/// A file being written, on a thread.
+pub(super) struct Saving {
+    /// What is written: what was changed since isn't in it.
+    pub(super) file: Arc<RefFile>,
+    /// Save was asked for again meanwhile.
+    pub(super) again: bool,
+    /// The closing that waits for it.
+    pub(super) closing: Option<Closing>,
 }
 
 /// One change of the text: what was at `at`, and what is there now. The texts themselves would
@@ -73,9 +132,13 @@ pub struct Doc {
     /// `None` while it is read, and when it can't be (`broken`).
     pub(super) content: Option<Content>,
     pub(super) broken: Option<String>,
+    /// Its name doesn't say that it holds references: what is in it will.
+    pub(super) guess: bool,
     /// The file as it was opened, of a format that isn't changed where it is, once there are
-    /// changes; and what the `.bib` made of it hasn't got.
-    pub(super) origin: Option<(Arc<RefFile>, Vec<Lost>)>,
+    /// changes.
+    pub(super) origin: Option<Form>,
+    /// Before there are: the `.bib` for them, made ahead on a thread, as it can take a second.
+    pub(super) ahead: Option<Form>,
     pub(super) undo: Vec<Step>,
     pub(super) redo: Vec<Step>,
     /// How many changes the file on disk has; `None`: it is at none of these states.
@@ -94,15 +157,16 @@ pub struct Doc {
     pub(super) field: Option<FieldEdit>,
     /// The name of a field being added.
     pub(super) adding: Option<FieldEdit>,
-    /// A conversion under way.
-    pub(super) converting: bool,
+    /// It is converted, or read again, on a thread.
+    pub(super) busy: bool,
+    pub(super) saving: Option<Saving>,
 }
 
 impl Doc {
     pub(super) fn new(id: u64, path: PathBuf) -> Doc {
         let mut table = TableState::new().key(TABLE).multi_select(true);
         view::put_columns(&mut table);
-        Doc { id, path, content: None, broken: None, origin: None, undo: Vec::new(), redo: Vec::new(), saved: Some(0), here: Vec::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, converting: false }
+        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), saved: Some(0), here: Vec::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, busy: false, saving: None }
     }
 
     /// The tab's id in the strip (a document's is a number alone).
@@ -119,7 +183,7 @@ impl Doc {
     }
 
     pub(super) fn file(&self) -> Option<&Arc<RefFile>> {
-        self.content.as_ref().map(|c| &c.file)
+        self.content.as_ref().map(|c| &c.now.file)
     }
 
     pub(super) fn row(id: &str) -> Option<usize> {
@@ -153,6 +217,7 @@ impl Doc {
             self.visible.clear();
             return;
         };
+        let c = &c.now;
         let words = search::query_words(&self.search.text);
         let order = match self.sort {
             Some((column, down)) => listing::sorted(&c.items, &c.rows, column, down, |_| None),
@@ -164,37 +229,54 @@ impl Doc {
     /// What the file holds now is `file`.
     pub(super) fn put(&mut self, file: RefFile) {
         let Some(c) = &mut self.content else { return };
-        (c.items, c.rows) = listed(&file);
-        c.file = Arc::new(file);
+        c.now.put(file);
         self.stale = true;
         self.refilter();
     }
 
+    /// Whether `file` is what it holds now.
+    pub(super) fn is_at(&self, file: &Arc<RefFile>) -> bool {
+        self.file().is_some_and(|f| Arc::ptr_eq(f, file))
+    }
+
+    /// `how` goes on once what is being written is: false when nothing is.
+    pub(super) fn wait(&mut self, how: Closing) -> bool {
+        self.saving.as_mut().map(|w| w.closing = Some(how)).is_some()
+    }
+
     /// Read again or for the first time: the entry selected stays, by its key.
     pub(super) fn take(&mut self, content: Content) {
-        let was = self.selected().and_then(|i| Some(self.content.as_ref()?.items.get(i)?.key.clone()));
+        let was = self.selected().and_then(|i| Some(self.content.as_ref()?.now.items.get(i)?.key.clone()));
         self.content = Some(content);
-        (self.broken, self.origin) = (None, None);
+        self.broken = None;
+        (self.origin, self.ahead) = (None, None);
         (self.undo, self.redo, self.saved) = (Vec::new(), Vec::new(), Some(0));
         (self.field, self.adding) = (None, None);
         self.stale = true;
         self.refilter();
         self.table.reset_selection();
-        if let Some(i) = was.and_then(|k| self.content.as_ref()?.items.iter().position(|i| i.key == k)) {
+        if let Some(i) = was.and_then(|k| self.content.as_ref()?.now.items.iter().position(|i| i.key == k)) {
             self.table.select(Doc::row_id(i));
         }
     }
 
-    /// The `.bib` its changes go into: itself, or one made of it at the first of them.
+    /// The `.bib` its changes go into: itself, or the one made of it.
     pub(super) fn bib(&mut self) -> Option<Arc<RefFile>> {
         let file = Arc::clone(self.file()?);
         if file.is_bib() {
             return Some(file);
         }
-        let (bib, lost) = file.as_bib();
-        self.origin = Some((file, lost));
-        self.put(bib);
+        let bib = self.ahead.take().unwrap_or_else(|| Form::bib_of(&file));
+        self.origin = self.turn(bib);
         self.file().cloned()
+    }
+
+    /// `form` shows, and the one that did is what is left.
+    fn turn(&mut self, mut form: Form) -> Option<Form> {
+        std::mem::swap(&mut form.shown, &mut self.content.as_mut()?.now);
+        self.stale = true;
+        self.refilter();
+        Some(form)
     }
 
     pub(super) fn change(&mut self, make: impl FnOnce(&RefFile) -> lanti_library::Result<String>) -> lanti_library::Result<bool> {
@@ -222,13 +304,9 @@ impl Doc {
 
     pub(super) fn back_to_origin(&mut self) {
         if self.undo.is_empty()
-            && let Some((file, _)) = self.origin.take()
-            && let Some(c) = &mut self.content
+            && let Some(was) = self.origin.take()
         {
-            (c.items, c.rows) = listed(&file);
-            c.file = file;
-            self.stale = true;
-            self.refilter();
+            self.ahead = self.turn(was);
         }
     }
 

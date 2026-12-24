@@ -37,13 +37,13 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let main = match (&d.content, &d.broken) {
         (None, Some(why)) => library::empty(&t::library_file_couldnt_open(d.name()), why, None, k),
         (None, None) => col().key("file-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k)),
-        (Some(c), _) if c.rows.is_empty() => library::empty(t::library_file_empty(), t::library_file_empty_about(), None, k),
+        (Some(c), _) if c.now.rows.is_empty() => library::empty(t::library_file_empty(), t::library_file_empty_about(), None, k),
         (Some(_), _) if d.visible.is_empty() => library::empty(t::library_no_match_title(), &t::library_no_match(d.search.text.trim()), None, k),
         (Some(_), _) => table(s, d, k, dark, table_w),
     };
     let list = col().key("file-list").grow(1.0).h_full().min_w(0.0).children(unread(d, k)).children(becomes(d, k)).child(main);
     let mut middle = row().key("file-main").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).child(list);
-    let entries = d.content.as_ref().is_some_and(|c| !c.rows.is_empty());
+    let entries = d.content.as_ref().is_some_and(|c| !c.now.rows.is_empty());
     if detail && entries {
         middle = middle.child(detail::panel(s, d, k, dark).child(library::handle("file-detail-handle", true)));
     }
@@ -107,9 +107,9 @@ fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
         .border(1.0, c.border_base)
         .child(icon(&ic::MAGNIFYING_GLASS, 14.0).color(c.icon_muted))
         .child(field);
-    let entries = d.content.as_ref().map(|c| c.rows.len()).filter(|n| *n > 0);
+    let entries = d.content.as_ref().map(|c| c.now.rows.len()).filter(|n| *n > 0);
     let count = entries.map(|n| if d.visible.len() == n { t::library_items(n as u64) } else { t::library_items_of(d.visible.len() as u64, n as u64) });
-    let busy = d.converting.then(|| rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k));
+    let busy = d.busy.then(|| rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k));
     let convert = entries.map(|_| {
         Button::new(t::library_file_convert())
             .variant(ButtonVariant::GhostMuted)
@@ -223,7 +223,7 @@ fn unread(d: &Doc, k: &Kit) -> Option<El> {
 /// A file of a format that isn't changed where it is, changed: where the changes go.
 fn becomes(d: &Doc, k: &Kit) -> Option<El> {
     let c = &k.c;
-    let (was, _) = d.origin.as_ref()?;
+    let was = &d.origin.as_ref()?.shown.file;
     let words = text(t::library_file_becomes(was.format.name)).font(k.ty.small).color(c.text_muted).wrap().grow(1.0).shrink().min_w(0.0);
     Some(row().key("file-becomes").role("status").w_full().gap(8.0).px(12.0).py(6.0).center_y().border_sides([0.0, 0.0, 1.0, 0.0], c.border_weak).child(icon(&ic::INFO, 16.0).color(c.icon_muted)).child(words))
 }
@@ -291,7 +291,7 @@ fn table(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
     tb.cell(move |s: &App, n, col| {
         let Some(d) = of(s).map(|i| &s.library.files.open[i]) else { return Cell::text("") };
         let (Some(at), Some(c)) = (entry(s, n), &d.content) else { return Cell::text("") };
-        let (Some(r), Some(item)) = (c.rows.get(at), c.items.get(at)) else { return Cell::text("") };
+        let (Some(r), Some(item)) = (c.now.rows.get(at), c.now.items.get(at)) else { return Cell::text("") };
         match Column::from_id(col) {
             Some(Column::Title) => {
                 // Room for the mark only where some entry has it.
