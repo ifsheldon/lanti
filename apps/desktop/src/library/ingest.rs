@@ -856,15 +856,16 @@ pub(super) fn settle(s: &mut App, tx: &mut Tx) {
         report_away(s, &root);
     }
     let Some(root) = current else { return };
-    let done = !s.library.back.ingest.borrow().has(&root, me);
-    if done && let [one] = s.library.ingest.added.as_slice() {
-        let dir = one.clone();
+    if s.library.back.ingest.borrow().has(&root, me) {
+        return;
+    }
+    // Taken, not looked at: this runs after every news there is, and a batch is over once. Left
+    // there, whatever landed later (a Delete, a paste) selected its one item again.
+    if let [one] = std::mem::take(&mut s.library.ingest.added).as_slice() {
         let ready = shown_root(s).as_ref() == Some(&root);
-        reveal_when_read(s, &root, &dir, ready, tx);
+        reveal_when_read(s, &root, one, ready, tx);
     }
-    if done {
-        super::blank::begin(s, tx);
-    }
+    super::blank::begin(s, tx);
 }
 
 /// The tally of adds into another project at `root`, started when there's none.
