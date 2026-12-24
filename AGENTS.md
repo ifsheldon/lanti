@@ -91,7 +91,7 @@ and the work a release waits for are GitHub issues. Each thing is written down i
 ## Branches and commits
 
 - `darkline` only mirrors upstream's `dev`. Our work is on `lanti`. Upstream's `dev` is merged into `lanti`
-  about once a week, and before starting a large feature.
+  once a day, and before starting a large feature.
 - Commits are focused: one change each, with a summary line that says what it does.
 - `scripts/left-out.txt` lists what upstream has and we leave out: the phone apps, its own test
   suite, its website, its plans. When a merge stops on one of those files as "deleted by us",
