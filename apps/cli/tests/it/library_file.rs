@@ -165,6 +165,10 @@ fn what_is_written_reads_back() {
     assert!(text.contains("Books") && text.contains("title = {A}"), "{v}");
     let (v, _) = json(&d, &["convert", "b.ris", "--strict"]);
     assert!(v["text"].as_str().unwrap().contains("year = {in press}"), "{v}");
+    // RIS has a tag for the day a web page was read; it isn't the page's volume.
+    std::fs::write(d.join("e.bib"), "@online{e, title = {E}, url = {https://a.b}, urldate = {2020-01-02}}\n").unwrap();
+    let (v, _) = json(&d, &["convert", "e.bib", "--to", "ris", "--strict"]);
+    assert!(v["text"].as_str().is_some_and(|t| t.contains("Y2  - 2020/01/02/") && !t.contains("VL  - ")), "{v}");
     // Nor is the 19 of `[19--?]` a year.
     std::fs::write(d.join("d.xml"), r#"<collection xmlns="http://www.loc.gov/MARC21/slim"><record><leader>01142cam a2200301 a 4500</leader><datafield tag="245" ind1="1" ind2="0"><subfield code="a">T</subfield></datafield><datafield tag="260" ind1=" " ind2=" "><subfield code="c">[19--?]</subfield></datafield></record></collection>"#).unwrap();
     let (v, code) = json(&d, &["convert", "d.xml", "--strict"]);

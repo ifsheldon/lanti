@@ -1013,8 +1013,7 @@ const DEGENERATE_TYPES: &[(&str, &str)] = &[("interview", "PCOMM"), ("instantMes
 
 /// The field a tag is written from: `fieldMap` alone, as the translator exports.
 fn field_to_write(ty: &str, tag: &str) -> Option<&'static str> {
-    FIELD_MAP.iter().find(|(t, _)| *t == tag)?;
-    field_for(ty, tag).filter(|f| !DEGENERATE.iter().any(|(t, m)| *t == tag && matches!(m, All(d) if d == f)) || matches!(tag, "CY" | "NV"))
+    fieldmap::field(FIELD_MAP, ty, tag)
 }
 
 /// One tag line; a value's further lines follow it, none of them able to pass for a tag.
