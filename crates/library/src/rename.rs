@@ -234,7 +234,7 @@ impl RenamePlan {
             return Err(taken(&self.new));
         }
         {
-            let _item = guard::item(&self.from);
+            let _item = guard::item(&self.from)?;
             (self.moves, self.writes) = changes(&self.from, &self.to, &self.old, &self.new)?;
             rename_item(&self.from, &self.to, &self.moves, &self.writes)?;
         }

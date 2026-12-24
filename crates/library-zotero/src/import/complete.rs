@@ -60,7 +60,7 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
     // Counted as they go in: one can be there already.
     (out.files, out.bytes) = (0, 0);
 
-    let _held = guard::item(dir);
+    let _held = guard::item(dir)?;
     // Read under the lock: the plan's view of it may be minutes old.
     let mut meta = item::read_metadata(dir)?;
     if meta.zotero() != Some(job.link.as_str()) {

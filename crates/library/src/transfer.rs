@@ -387,7 +387,7 @@ fn rename_to(src: &Path, fin: &Path, old: &str) -> Result<()> {
         return Err(Error::new("key_exists", format!("{} exists", fin.display())).at(fin));
     }
     // An annotation or a field being written is waited for, and the next one finds it moved.
-    let _item = guard::item(src);
+    let _item = guard::item(src)?;
     let (moves, writes) = if key::same(old, &new) { (Vec::new(), Vec::new()) } else { rename::rewrites(src, old, &new)? };
     std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
     let stage = temp_in(parent, &format!("{}{new}", MOVING.trim_prefix('.')));
@@ -404,7 +404,7 @@ pub(crate) fn move_item(from: &Path, to: &Path) -> Result<()> {
     let k = to.file_name().map_or_default(|n| n.to_string_lossy());
     match rename_to(from, to, &k) {
         Err(e) if e.code == OTHER_DISK => {
-            let _item = guard::item(from);
+            let _item = guard::item(from)?;
             put_in_place(copy_to_stage(from, to.parent().unwrap_or(to), &k, true)?.0, to, &k)?;
             remove_original(from, to)
         }
@@ -740,7 +740,7 @@ impl<'a> Run<'a> {
             }
             let mode = if was.is_some() { Mode::Move } else { Mode::Copy };
             let fin = self.place(item, &parent, line, mode).and_then(|(fin, there)| {
-                let _item = was.is_some().then(|| guard::item(&item.dir));
+                let _item = was.is_some().then(|| guard::item(&item.dir)).transpose()?;
                 // Written to since it was copied (an annotation): copied again, now that no one can.
                 let stage = match stage.filter(|_| was.is_none() || was == stamps(&item.dir).ok()) {
                     Some(stage) => stage,

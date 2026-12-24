@@ -164,7 +164,7 @@ impl Ingest<'_> {
         };
         self.same_file(pdf.hash.as_deref(), &dir, &name, opts)?;
         // The item as it is now, and nobody moves it or writes in it meanwhile.
-        let held = if opts.dry_run { None } else { Some((guard::projects([self.lib.project.root.as_path()])?, guard::item(&dir))) };
+        let held = if opts.dry_run { None } else { Some((guard::projects([self.lib.project.root.as_path()])?, guard::item(&dir)?)) };
         let mut lock = item::read_lock(&dir)?;
         let listed = lock.entries().into_iter().find(|e| e.name == name);
         let replaced = replace && (listed.is_some() || target.exists());

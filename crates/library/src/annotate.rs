@@ -180,15 +180,15 @@ pub(crate) fn check_numbers(a: &Annotation) -> Result<()> {
 /// Read the item's annotation file under the folder's lock ([`crate::guard::item`]), let `f` change it,
 /// and write it back when it changed (and `write` is set; a dry run reads under the lock and
 /// writes nothing), all before the lock is let go: the one way this crate changes the file, so
-/// that concurrent writers each see the others' changes. Blocks while another writer holds the
-/// lock (a write takes milliseconds). Nothing is written when `f` fails or leaves a number
-/// that isn't finite.
+/// that concurrent writers each see the others' changes. Waits while another writer holds the
+/// lock (a write takes milliseconds), `project_busy` when it doesn't let go. Nothing is written
+/// when `f` fails or leaves a number that isn't finite.
 pub fn locked<T>(item_dir: &Path, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
     with_file(item_dir, true, f)
 }
 
 pub(crate) fn with_file<T>(item_dir: &Path, write: bool, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
-    let _lock = crate::guard::item(item_dir);
+    let _lock = crate::guard::item(item_dir)?;
     let existing = crate::item::read_annotations(item_dir)?;
     let before = existing.as_ref().map(AnnotationFile::to_string);
     let mut file = existing.unwrap_or_default();

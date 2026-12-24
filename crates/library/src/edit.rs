@@ -12,14 +12,14 @@ use std::path::Path;
 
 /// Change `metadata.toml` with `f`, which says whether there is something to write.
 fn metadata(dir: &Path, f: impl FnOnce(&mut Metadata) -> bool) -> Result<()> {
-    let _lock = guard::item(dir);
+    let _lock = guard::item(dir)?;
     let mut m = read_metadata(dir)?;
     if f(&mut m) { write_metadata(dir, &m) } else { Ok(()) }
 }
 
 /// Change `ref.bib`'s entry with `f`, which says whether there is something to write.
 fn entry(dir: &Path, f: impl FnOnce(&mut Entry) -> Result<bool>) -> Result<()> {
-    let _lock = guard::item(dir);
+    let _lock = guard::item(dir)?;
     let mut e = read_bib(dir)?.1;
     if f(&mut e)? { write_bib(dir, &e) } else { Ok(()) }
 }
