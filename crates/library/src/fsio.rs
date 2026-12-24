@@ -61,9 +61,51 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 }
 
 /// Write a file of the person's own (one they named, the project list), as [`write_atomic`] does
-/// but through a link to whatever file it leads to.
+/// but through a link to whatever file it leads to, and into a file with other names (hard links)
+/// itself: one renamed over this name would leave them the old text.
 pub fn save(path: &Path, bytes: &[u8]) -> Result<()> {
-    write(path, bytes, true)
+    match std::fs::metadata(path) {
+        Ok(m) if has_other_names(&m) => write_in_place(&target(path, true)?.0, bytes),
+        _ => write(path, bytes, true),
+    }
+}
+
+/// Where a link leads whose file isn't there (yet): it is made there, not in the link's place.
+fn led_to(path: &Path) -> PathBuf {
+    let mut at = path.to_path_buf();
+    // As many as a system follows.
+    for _ in 0..40 {
+        let Ok(to) = std::fs::read_link(&at) else { break };
+        // An absolute one replaces the folder.
+        at = at.with_file_name("").join(to);
+    }
+    at
+}
+
+#[cfg(unix)]
+fn has_other_names(m: &Metadata) -> bool {
+    std::os::unix::fs::MetadataExt::nlink(m) > 1
+}
+
+/// The standard library doesn't say, on Windows.
+#[cfg(not(unix))]
+fn has_other_names(_: &Metadata) -> bool {
+    false
+}
+
+/// Write over the file itself. What it had is beside it until the new text is on disk, so a stop
+/// halfway loses nothing.
+fn write_in_place(path: &Path, bytes: &[u8]) -> Result<()> {
+    let name = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
+    let kept = path.with_file_name(format!(".{name}.{}.before", std::process::id()));
+    // A copy is readable by whom the file is.
+    std::fs::copy(path, &kept).and_then(|_| sync(&kept)).map_err(|e| Error::io(path, e))?;
+    let written = std::fs::OpenOptions::new().write(true).truncate(true).open(path).and_then(|mut f| {
+        f.write_all(bytes)?;
+        f.sync_all()
+    });
+    written.map_err(|e| Error::io(path, e).also(format!("what it had is in {}", kept.display())))?;
+    std::fs::remove_file(&kept).map_err(|e| Error::io(&kept, e))
 }
 
 /// The file to write for `path`, links followed, and its permissions when it is there.
@@ -73,7 +115,9 @@ fn target(path: &Path, any_link: bool) -> Result<(PathBuf, Option<Permissions>)>
     let Ok(mut meta) = std::fs::symlink_metadata(path) else { return Ok((path.to_path_buf(), None)) };
     let mut real = path.to_path_buf();
     if meta.is_symlink() {
-        let (Ok(led), Ok(there)) = (std::fs::canonicalize(path), std::fs::metadata(path)) else { return Ok((real, None)) };
+        let (Ok(led), Ok(there)) = (std::fs::canonicalize(path), std::fs::metadata(path)) else {
+            return Ok((if any_link { led_to(path) } else { real }, None));
+        };
         if !any_link && led.file_name() != path.file_name() {
             return Err(Error::new("io", format!("is a link to a file of another name ({}), and isn't written through", led.display())).at(path));
         }

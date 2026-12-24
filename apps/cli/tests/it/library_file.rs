@@ -91,6 +91,49 @@ fn an_identifier_given_twice_converts() {
     assert!(code == 0 && bib.contains("doi = {10.1234/x}") && bib.contains("note = {DOI: 10.9/other}"), "{v}");
 }
 
+/// What an entry's `crossref` names is one thing however it is looked for: without case, and the
+/// first of two.
+#[test]
+fn crossref_finds_one_entry_everywhere() {
+    let bib = "@inproceedings{a, title = {T}, crossref = {Proc2020}}\n@proceedings{proc2020, title = {P}, year = 2001}\n";
+    let (d, ..) = folder("crossref", &[("a.bib", bib), ("two.bib", &format!("{bib}@proceedings{{PROC2020, title = {{Q}}, year = 2002}}\n"))]);
+    assert_eq!(run(&d, &["edit", "a.bib", "--delete", "proc2020"]).status.code(), Some(2));
+    assert!(run(&d, &["rekey", "a.bib", "--key", "proc2020=newkey"]).status.success());
+    assert_eq!(read(&d, "a.bib"), bib.replace("Proc2020", "newkey").replace("proc2020", "newkey"));
+    let (v, _) = json(&d, &["convert", "two.bib", "--to", "csl-json"]);
+    let items: Value = serde_json::from_str(v["text"].as_str().unwrap()).unwrap();
+    assert_eq!((&items[0]["container-title"], &items[0]["issued"]["date-parts"][0][0]), (&json!("P"), &json!(2001)), "{v}");
+}
+
+/// A macro made of another is their text, and a name's accent isn't a particle.
+#[test]
+fn macros_and_accents_read() {
+    let bib = "@string{a = \"Proceedings\"}\n@string{b = a # \" of Y\"}\n@inproceedings{k1, title = {T}, booktitle = b, year = 2001, author = {\\v{S}tefan Novak}}\n";
+    let (d, p, root) = folder("macros", &[("a.bib", bib)]);
+    let (v, _) = json(&d, &["convert", "a.bib", "--to", "ris", "--strict"]);
+    let ris = v["text"].as_str().unwrap();
+    assert!(ris.contains("  - Proceedings of Y\r\n") && ris.contains("AU  - Novak, Štefan\r\n"), "{v}");
+    let o = Command::new(crate::common::bin()).args(["lib", "add"]).arg(d.join("a.bib")).current_dir(&p).env("RUNE_DIRS_ROOT", &root).env("LANTI_NET_FAKE", &d).output().unwrap();
+    assert!(o.status.success() && read(&p, "refs/k1/ref.bib").contains("booktitle = {Proceedings of Y}"));
+}
+
+/// The bytes that change are those of the field: a CRLF file stays one, and the file its links'.
+#[test]
+fn an_edit_keeps_line_ends_and_links() {
+    let (d, ..) = folder("bytes", &[("a.bib", "@book{a,\r\n  title = {A},\r\n}\r\n")]);
+    std::fs::hard_link(d.join("a.bib"), d.join("same.bib")).unwrap();
+    assert!(run(&d, &["edit", "a.bib", "a", "--set", "note=one\ntwo"]).status.success());
+    let text = "@book{a,\r\n  title = {A},\r\n  note = {one\r\ntwo},\r\n}\r\n";
+    assert_eq!(read(&d, "a.bib"), text);
+    #[cfg(unix)]
+    {
+        assert_eq!(read(&d, "same.bib"), text);
+        std::os::unix::fs::symlink("later.ris", d.join("link.ris")).unwrap();
+        assert!(run(&d, &["convert", "a.bib", "-o", "link.ris", "--force"]).status.success());
+        assert!(d.join("later.ris").is_file() && d.join("link.ris").is_symlink());
+    }
+}
+
 /// `<` is a character of a DOI and of a formula, not only a tag's start.
 #[test]
 fn what_is_between_angle_brackets_stays() {

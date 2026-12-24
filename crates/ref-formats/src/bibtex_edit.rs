@@ -6,7 +6,8 @@
 //! Every function takes the text and what [`parse_loose`](crate::bibtex::parse_loose) read from
 //! it, and gives the new text.
 
-use crate::bibtex::{Loose, Part, Placed};
+use crate::bibtex::{Keys, Loose, Part, Placed};
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 /// The fields whose values name other entries of the file, one key or several with commas.
@@ -28,71 +29,62 @@ fn replace(text: &str, mut changes: Vec<((usize, usize), String)>) -> String {
     out
 }
 
-/// The entries that name `key` in another's stead: which entry, in which field.
-pub fn referring<'a>(file: &'a Loose, key: &'a str) -> impl Iterator<Item = (&'a Placed, &'static str)> + 'a {
-    file.entries.iter().flat_map(move |p| {
-        REFERRING.iter().copied().filter(move |f| {
-            let Some(v) = p.entry.get(f) else { return false };
-            matches!(v.parts.as_slice(), [Part::Braced(_) | Part::Quoted(_)]) && v.latex().split(',').any(|k| k.trim() == key)
-        }).map(move |f| (p, f))
+fn keys(file: &Loose) -> Keys<'_> {
+    Keys::new(file.entries.iter().map(|p| p.entry.key.as_str()).enumerate())
+}
+
+/// Every place where a field names an entry: which entry the field is of, the field, and the name
+/// with where it is in `text`.
+fn named<'a>(text: &'a str, file: &'a Loose) -> impl Iterator<Item = (usize, &'a str, (usize, &'a str))> {
+    let fields = file.entries.iter().enumerate().flat_map(|(i, p)| p.entry.fields.iter().zip(&p.fields).map(move |(f, span)| (i, f, span)));
+    fields.filter(|(_, f, _)| REFERRING.contains(&f.name.as_str()) && matches!(f.value.parts.as_slice(), [Part::Braced(_) | Part::Quoted(_)])).flat_map(move |(i, f, span)| {
+        // Between the delimiters.
+        let mut at = span.value.0 + 1;
+        text.get(at..span.value.1.saturating_sub(1)).unwrap_or_default().split(',').map(move |one| {
+            let from = at + (one.len() - one.trim_start().len());
+            at += one.len() + 1;
+            (i, f.name.as_str(), (from, one.trim()))
+        })
     })
+}
+
+/// The entries that would name none once those at `gone` are taken out: which, and in which field.
+/// Where another has the key too, that one is named then.
+pub fn left_dangling<'a>(text: &'a str, file: &'a Loose, gone: &[usize]) -> Vec<(usize, &'a str)> {
+    let gone: HashSet<usize> = gone.iter().copied().collect();
+    let all = keys(file);
+    let staying = Keys::new(file.entries.iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|(i, p)| (i, p.entry.key.as_str())));
+    named(text, file).filter(|(i, _, (_, k))| !gone.contains(i) && all.find(k).is_some() && staying.find(k).is_none()).map(|(i, field, _)| (i, field)).collect()
 }
 
 /// Give entries new keys, by their place in `file.entries`, and the fields that name them the new
 /// ones too. A key two entries share is the first one's, as BibTeX has it: the fields follow that
 /// one.
-pub fn rekey(text: &str, file: &Loose, keys: &[(usize, String)]) -> String {
-    let mut changes: Vec<((usize, usize), String)> = Vec::new();
-    // Old key → new key, for the first entry that has it.
-    let mut renamed: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
-    let new: std::collections::HashMap<usize, &str> = keys.iter().map(|(i, k)| (*i, k.as_str())).collect();
-    let mut seen = std::collections::HashSet::new();
-    for (i, p) in file.entries.iter().enumerate() {
-        let first = seen.insert(p.entry.key.as_str());
-        let Some(k) = new.get(&i).filter(|k| **k != p.entry.key) else { continue };
-        changes.push((p.key, (*k).to_string()));
-        if first {
-            renamed.insert(&p.entry.key, k);
-        }
-    }
-    changes.extend(naming(text, file, &renamed));
+pub fn rekey(text: &str, file: &Loose, new: &[(usize, String)]) -> String {
+    let new: HashMap<usize, &str> = new.iter().filter(|(i, k)| file.entries.get(*i).is_some_and(|p| p.entry.key != *k)).map(|(i, k)| (*i, k.as_str())).collect();
+    let mut changes: Vec<((usize, usize), String)> = new.iter().filter_map(|(i, k)| Some((file.entries.get(*i)?.key, (*k).to_string()))).collect();
+    changes.extend(renaming(text, file, &new));
     replace(text, changes)
 }
 
 /// Take the entries at `gone` out, whatever named one of them naming the one at `kept` instead.
 pub fn merge(text: &str, file: &Loose, kept: usize, gone: &[usize]) -> String {
     let Some(kept) = file.entries.get(kept).map(|p| p.entry.key.as_str()) else { return text.to_string() };
-    let renamed: std::collections::HashMap<&str, &str> = gone.iter().filter_map(|i| file.entries.get(*i)).map(|p| (p.entry.key.as_str(), kept)).filter(|(a, b)| a != b).collect();
-    let text = replace(text, naming(text, file, &renamed));
+    let text = replace(text, renaming(text, file, &gone.iter().map(|i| (*i, kept)).collect()));
     // The same entries, further on where a longer key was written.
     remove_entries(&text, &crate::bibtex::parse_loose(&text), gone)
 }
 
-/// The changes that make the fields naming a key of `renamed` name its new one.
-fn naming(text: &str, file: &Loose, renamed: &std::collections::HashMap<&str, &str>) -> Vec<((usize, usize), String)> {
-    let mut changes = Vec::new();
-    for p in &file.entries {
-        for (field, span) in p.entry.fields.iter().zip(&p.fields) {
-            if !REFERRING.contains(&field.name.as_str()) || !matches!(field.value.parts.as_slice(), [Part::Braced(_) | Part::Quoted(_)]) {
-                continue;
-            }
-            // Between the delimiters.
-            let mut at = span.value.0 + 1;
-            for one in text.get(at..span.value.1.saturating_sub(1)).unwrap_or_default().split(',') {
-                if let Some(k) = renamed.get(one.trim()) {
-                    let from = at + (one.len() - one.trim_start().len());
-                    changes.push(((from, from + one.trim().len()), (*k).to_string()));
-                }
-                at += one.len() + 1;
-            }
-        }
-    }
-    changes
+/// The changes that make the fields naming an entry of `new` name it by its new key.
+fn renaming(text: &str, file: &Loose, new: &HashMap<usize, &str>) -> Vec<((usize, usize), String)> {
+    let keys = keys(file);
+    let changed = named(text, file).filter_map(|(_, _, (at, k))| Some((at, k, *new.get(&keys.find(k)?)?)));
+    changed.filter(|(_, was, k)| was != k).map(|(at, was, k)| ((at, at + was.len()), k.to_string())).collect()
 }
 
-/// A value as it is written: in braces, or in the quotes the old one had. `None` when its braces
-/// don't pair: it would end the entry early.
-fn written(value: &str, quoted: bool) -> Option<String> {
+/// A value as it is written: in braces, or in the quotes the old one had, its lines ending as the
+/// text's do. `None` when its braces don't pair: it would end the entry early.
+fn written(value: &str, quoted: bool, end: &str) -> Option<String> {
     let mut depth = 0usize;
     for b in value.bytes() {
         match b {
@@ -101,22 +93,27 @@ fn written(value: &str, quoted: bool) -> Option<String> {
             _ => {}
         }
     }
+    let value = value.replace("\r\n", "\n").replace('\r', "\n").replace('\n', end);
     (depth == 0).then(|| if quoted && !value.contains('"') { format!("\"{value}\"") } else { format!("{{{value}}}") })
 }
 
 /// The line end the text uses.
 fn line_end(text: &str) -> &'static str {
-    if text.split_once('\n').is_some_and(|(l, _)| l.ends_with('\r')) { "\r\n" } else { "\n" }
+    match text.split_once('\n') {
+        Some((l, _)) if l.ends_with('\r') => "\r\n",
+        None if text.contains('\r') => "\r",
+        _ => "\n",
+    }
 }
 
 /// Set one field of an entry to LaTeX text, adding it after the others when it isn't there, laid
 /// out as the last one is. `None` when the value's braces don't pair.
 pub fn set_field(text: &str, entry: &Placed, name: &str, value: &str) -> Option<String> {
+    let end = line_end(text);
     if let Some(i) = entry.entry.fields.iter().position(|f| f.name.eq_ignore_ascii_case(name)) {
         let quoted = matches!(entry.entry.fields[i].value.parts.as_slice(), [Part::Quoted(_)]);
-        return Some(replace(text, vec![(entry.fields[i].value, written(value, quoted)?)]));
+        return Some(replace(text, vec![(entry.fields[i].value, written(value, quoted, end)?)]));
     }
-    let end = line_end(text);
     let (at, indent, equals) = match entry.fields.last() {
         Some(last) => {
             let before = text.get(..last.field.0)?;
@@ -139,7 +136,7 @@ pub fn set_field(text: &str, entry: &Placed, name: &str, value: &str) -> Option<
         None => new.push(' '),
     }
     new.push_str(&equals);
-    new.push_str(&written(value, false)?);
+    new.push_str(&written(value, false, end)?);
     // An entry of its key alone closes on a line of its own.
     if entry.fields.is_empty() && !text.get(at..entry.span.1)?.contains('\n') {
         new.push_str(end);
@@ -180,6 +177,7 @@ pub fn remove_field(text: &str, entry: &Placed, name: &str) -> Option<String> {
 
 /// Take entries out, by their place in `file.entries`, each with the blank lines after it.
 pub fn remove_entries(text: &str, file: &Loose, which: &[usize]) -> String {
+    let which: HashSet<usize> = which.iter().copied().collect();
     let changes = file
         .entries
         .iter()

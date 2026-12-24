@@ -155,7 +155,7 @@ impl<'a, 'i> Doc<'a, 'i> {
 
 fn add_extra(item: &mut Item, prefix: &str, text: Option<String>) {
     if let Some(t) = text.filter(|s| !s.is_empty()) {
-        item.add_extra(&format!("{prefix}: {t}"));
+        item.add_extra_named(prefix, &t);
     }
 }
 

@@ -8,7 +8,7 @@
 //! with an arXiv number is a preprint; and BibLaTeX's `date`, `eventdate`, `eprint` and the like
 //! are read here instead of by its sister translator.
 
-use crate::bibtex::{Entry, Part, Value};
+use crate::bibtex::Entry;
 use crate::item::{Attachment, Creator, Item, clean_doi, field_valid, str_to_iso};
 use crate::pattern::re;
 use crate::{latex, names};
@@ -108,17 +108,6 @@ fn markup(tex: &str) -> String {
     re(&SUB, r"\$([^{}$]*)_\{(?:\\textrm\{)?([^{}$]+)\}?\}\$").replace_all(&s, "$1<sub>$2</sub>").into_owned()
 }
 
-/// A value's text, each macro the file defines written out.
-pub fn expand(v: &Value, strings: &[(String, Value)]) -> String {
-    v.parts
-        .iter()
-        .map(|p| match p {
-            Part::Macro(m) => strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m)).map_or_else(|| m.clone(), |(_, v)| v.latex().into_owned()),
-            Part::Braced(t) | Part::Quoted(t) | Part::Number(t) => t.clone(),
-        })
-        .collect()
-}
-
 fn creators(item: &mut Item, tex: &str, kind: &str) {
     for p in names::parse(tex) {
         let last = if p.von.is_empty() { p.family } else { format!("{} {}", p.von, p.family) };
@@ -169,9 +158,9 @@ fn files(item: &mut Item, raw: &str) {
 }
 
 
-/// The entry as an item; `strings` are the file's macros.
-pub fn from_entry(e: &Entry, strings: &[(String, Value)]) -> Item {
-    let field = |name: &str| e.get(name).map(|v| expand(v, strings));
+/// The entry as an item; the macros its file defines are written out already.
+pub fn from_entry(e: &Entry) -> Item {
+    let field = |name: &str| e.get(name).map(|v| v.latex().into_owned());
     let text = |name: &str| field(name).map(|t| latex::clean(&t)).filter(|t| !t.is_empty());
     let arxiv = ["archiveprefix", "eprinttype"].iter().any(|f| text(f).is_some_and(|t| t.eq_ignore_ascii_case("arxiv")));
     let ty = TYPES.iter().find(|(b, _)| *b == e.kind).map_or(if arxiv { "preprint" } else { "document" }, |(_, z)| z);
@@ -186,7 +175,7 @@ pub fn from_entry(e: &Entry, strings: &[(String, Value)]) -> Item {
     }
     let (mut publisher, mut place) = (None, None);
     for f in &e.fields {
-        let raw = expand(&f.value, strings);
+        let raw = f.value.latex().into_owned();
         let value = latex::clean(&markup(&raw));
         if value.is_empty() {
             continue;
@@ -194,7 +183,7 @@ pub fn from_entry(e: &Entry, strings: &[(String, Value)]) -> Item {
         item.source.push((f.name.clone(), value.clone()));
         if let Some((_, z)) = FIELDS.iter().find(|(b, _)| *b == f.name) {
             if *z == "DOI" && !field_valid("DOI", ty) {
-                item.add_extra(&format!("DOI: {}", clean_doi(&raw).unwrap_or(value)));
+                item.add_extra_named("DOI", &clean_doi(&raw).unwrap_or(value));
             } else if *z == "DOI" {
                 item.set("DOI", Some(clean_doi(&raw).unwrap_or(value)));
             } else {
@@ -247,7 +236,7 @@ pub fn from_entry(e: &Entry, strings: &[(String, Value)]) -> Item {
                 item.set(of, Some(value.replace('–', "-")));
             }
             "note" | "addendum" | "howpublished" if ["http://", "https://"].iter().any(|p| value.starts_with(p)) && !item.has("url") => item.set("url", Some(value)),
-            "howpublished" => item.add_extra(&format!("Published: {value}")),
+            "howpublished" => item.add_extra_named("Published", &value),
             // `extra` is what the export writes `note` from, so it goes back there. The
             // translator makes it a note of the item's, which CSL JSON has no place for.
             "note" | "addendum" => item.add_extra(&value),
@@ -263,13 +252,13 @@ pub fn from_entry(e: &Entry, strings: &[(String, Value)]) -> Item {
                         item.set("archiveID", Some(format!("arXiv:{value}")));
                         item.set("repository", Some("arXiv"));
                     } else {
-                        item.add_extra(&format!("{label}: {value}"));
+                        item.add_extra_named(label, &value);
                     }
                 }
             }
             name => {
                 if let Some((_, label)) = EXTRA_IDS.iter().find(|(b, _)| *b == name) {
-                    item.add_extra(&format!("{label}: {value}"));
+                    item.add_extra_named(label, &value);
                 }
             }
         }

@@ -68,7 +68,7 @@ fn shown(loose: &Loose, carriage: bool) -> Vec<Entry> {
         .iter()
         .map(|p| {
             let mut e = p.entry.clone();
-            ingest::expand_macros(&mut e, &loose.strings);
+            e.expand(&loose.strings);
             if carriage {
                 for part in e.fields.iter_mut().flat_map(|f| &mut f.value.parts) {
                     if let Part::Braced(t) | Part::Quoted(t) = part
@@ -107,7 +107,8 @@ impl RefFile {
             Records::Items(r) => r,
         };
         let (mut items, mut entries, mut unread) = (Vec::new(), Vec::new(), Vec::new());
-        let count = records.len();
+        // How many of those before each record read: the place it has among them.
+        let mut place = vec![0];
         for (n, r) in records.into_iter().enumerate() {
             match r {
                 Ok(i) => {
@@ -118,8 +119,12 @@ impl RefFile {
                 }
                 Err(message) => unread.push(Unread { line: None, record: Some(n + 1), message }),
             }
+            place.push(items.len());
         }
-        let comments = lanti_ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| convert::xml_comments(&t, count));
+        let mut comments = lanti_ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| convert::xml_comments(&t, place.len() - 1));
+        for c in &mut comments {
+            c.entry = place.get(c.entry).copied().unwrap_or(items.len());
+        }
         Ok(RefFile { format: parsed.format, entries, unread, whole: None, body: Body::Items { items, comments } })
     }
 
@@ -194,7 +199,7 @@ impl RefFile {
     /// Records as an item each.
     fn items(&self) -> Vec<Item> {
         match &self.body {
-            Body::Bib { loose, .. } => self.whole().iter().map(|e| lanti_ref_formats::from_bibtex(e, &loose.strings)).collect(),
+            Body::Bib { .. } => self.whole().iter().map(lanti_ref_formats::from_bibtex).collect(),
             Body::Items { items, .. } => items.clone(),
         }
     }
@@ -286,15 +291,13 @@ impl RefFile {
         dup::repeated(self.whole().iter())
     }
 
-    /// The records whose `crossref` or the like names this one: which, and in which field.
-    pub fn referring(&self, record: usize) -> Vec<(usize, &'static str)> {
-        let Body::Bib { loose, .. } = &self.body else { return Vec::new() };
-        let Some(e) = loose.entries.get(record) else { return Vec::new() };
-        // Another entry of the same key: they still name one.
-        if loose.entries.iter().filter(|p| p.entry.key == e.entry.key).count() > 1 {
-            return Vec::new();
+    /// The records whose `crossref` or the like would name none with those at `gone` taken out:
+    /// which, and in which field.
+    pub fn left_dangling(&self, gone: &[usize]) -> Vec<(usize, &str)> {
+        match &self.body {
+            Body::Bib { text, loose, .. } => bibtex_edit::left_dangling(text, loose, gone),
+            Body::Items { .. } => Vec::new(),
         }
-        bibtex_edit::referring(loose, &e.entry.key).filter_map(|(p, f)| loose.entries.iter().position(|q| std::ptr::eq(p, q)).map(|i| (i, f))).collect()
     }
 
     fn bib(&self) -> Result<(&str, &Loose)> {
@@ -404,13 +407,18 @@ impl RefFile {
 /// those before it.
 fn name_all<'a>(entries: &'a [Entry], own: impl Fn(&'a Entry) -> Option<&'a str>) -> Vec<String> {
     let mut taken: std::collections::HashSet<String> = std::collections::HashSet::new();
+    // How far the suffixes of a base, and the numbers of those with nothing to go by, have come:
+    // tried from the start each time, 5,000 entries of one key took a second.
+    let (mut suffixes, mut unnamed) = (std::collections::HashMap::<String, usize>::new(), 0);
     let mut out = Vec::with_capacity(entries.len());
     for e in entries {
         let is_taken = |k: &str| taken.contains(&k.to_ascii_lowercase());
         let k = match own(e).filter(|k| !is_taken(k)) {
             Some(k) => k.to_string(),
-            None if key::of_entry(e).is_none() => key::temporary(is_taken),
-            None => key::generate(Some(e), None, is_taken),
+            None => match key::of_entry(e) {
+                Some(base) => key::with_suffix_from(&base, suffixes.entry(base.clone()).or_default(), is_taken),
+                None => key::temporary_from(&mut unnamed, is_taken),
+            },
         };
         taken.insert(k.to_ascii_lowercase());
         out.push(k);

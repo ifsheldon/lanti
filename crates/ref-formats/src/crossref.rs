@@ -305,7 +305,7 @@ fn from_records(records: &[N]) -> Result<Item, String> {
     if let Some(doi) = item.get("DOI").map(str::to_string)
         && !field_valid("DOI", &item.item_type)
     {
-        item.add_extra(&format!("DOI: {doi}"));
+        item.add_extra_named("DOI", &doi);
     }
     item.set("rights", xpath_text(&ref_xml, "program/license_ref[1]"));
     item.set("url", xpath_text(&ref_xml, "doi_data/resource"));

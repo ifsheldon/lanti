@@ -492,11 +492,9 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
     }
     if !a.delete.is_empty() {
         let gone: Vec<usize> = a.delete.iter().map(|k| place(&f, k)).collect::<Result<_, _>>()?;
-        for i in &gone {
-            let named: Vec<String> = f.referring(*i).into_iter().filter(|(j, _)| !gone.contains(j)).filter_map(|(j, field)| Some(format!("{}'s {field}", f.entries.get(j)?.key))).collect();
-            if !named.is_empty() && !a.force {
-                return Err(Fail::new("invalid_argument", 2, format!("{} is named by {}", f.entries.get(*i).map_or("it", |e| e.key.as_str()), named.join(", "))).hint("--force deletes it all the same"));
-            }
+        let named: Vec<String> = f.left_dangling(&gone).into_iter().filter_map(|(i, field)| Some(format!("{}'s {field}", f.entries.get(i)?.key))).collect();
+        if !named.is_empty() && !a.force {
+            return Err(Fail::new("invalid_argument", 2, format!("{} would name no entry", named.join(", "))).hint("--force deletes it all the same"));
         }
         let new = f.without(&gone).map_err(fail)?;
         f = f.with_text(new);

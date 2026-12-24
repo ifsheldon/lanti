@@ -128,11 +128,11 @@ fn process(item: &mut Item, held: &mut Held, f: &Field) {
         "OID" => {
             static ERIC: OnceLock<Regex> = OnceLock::new();
             if re(&ERIC, r"E[JD][0-9]+").is_match(value) {
-                item.add_extra(&format!("ERIC Number: {value}"));
+                item.add_extra_named("ERIC Number", value);
             }
         }
-        "PMID" => item.add_extra(&format!("PMID: {value}")),
-        "PMC" => item.add_extra(&format!("PMCID: {value}")),
+        "PMID" => item.add_extra_named("PMID", value),
+        "PMC" => item.add_extra_named("PMCID", value),
         "IS" => {
             if let Some(issn) = clean_issn(value) {
                 add_spaced(item, "ISSN", &issn);

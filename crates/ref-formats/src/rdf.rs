@@ -697,7 +697,7 @@ impl<'g> Rdf<'g> {
             if is_zotero_rdf {
                 item.set("extra", self.str_of(node, &[(DC, "description")]));
                 if let Some(u) = &unknown_type {
-                    item.add_extra(&format!("Type: {u}"));
+                    item.add_extra_named("Type", u);
                 }
             } else if !item.has("abstractNote") {
                 item.set("abstractNote", self.str_of(node, &[(DC, "description"), (DCTERMS, "description")]));

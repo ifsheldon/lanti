@@ -189,15 +189,24 @@ impl Item {
         out
     }
 
-    /// Add a line to `extra`, where Zotero keeps what an item has no field for; one that is there
-    /// already isn't said twice.
+    /// Add a line to `extra`.
     pub(crate) fn add_extra(&mut self, line: &str) {
-        let have = self.get("extra").unwrap_or_default().trim_end();
-        if line.trim().is_empty() || have.lines().any(|l| l.trim() == line.trim()) {
-            return;
+        match self.fields.iter_mut().find(|(k, v)| k == "extra" && !v.is_empty()) {
+            Some((_, v)) => {
+                v.push('\n');
+                v.push_str(line);
+            }
+            None => self.set("extra", Some(line)),
         }
-        let joined = if have.is_empty() { line.to_string() } else { format!("{have}\n{line}") };
-        self.set("extra", Some(joined));
+    }
+
+    /// Add `Name: value` to `extra`, where Zotero keeps what an item has no field for; not when it
+    /// is there already.
+    pub(crate) fn add_extra_named(&mut self, name: &str, value: &str) {
+        let line = format!("{name}: {value}");
+        if !self.get("extra").is_some_and(|e| e.lines().any(|l| l == line)) {
+            self.add_extra(&line);
+        }
     }
 
     /// The value of `extra`'s first line for `name` (`PMID: 123`).

@@ -324,13 +324,17 @@ pub fn base(entry: Option<&Entry>, file_name: Option<&str>) -> String {
 /// A name to go by until there is something to make a key of: `new-item-1`, `new-item-2`…, the
 /// first one `taken` says is free.
 pub fn temporary(taken: impl Fn(&str) -> bool) -> String {
-    let mut n = 1u64;
+    temporary_from(&mut 0, taken)
+}
+
+/// The same for many: `n` is the last number tried, whose name is taken.
+pub(crate) fn temporary_from(n: &mut usize, taken: impl Fn(&str) -> bool) -> String {
     loop {
+        *n += 1;
         let key = format!("new-item-{n}");
         if !taken(&key) {
             return key;
         }
-        n += 1;
     }
 }
 
@@ -338,16 +342,21 @@ pub fn temporary(taken: impl Fn(&str) -> bool) -> String {
 /// `taken` says is free. A name Windows reserves ([`is_reserved`]) counts as taken. Each
 /// candidate is cut to fit [`MAX_LEN`] with its suffix, the base giving way.
 pub fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
+    with_suffix_from(base, &mut 0, taken)
+}
+
+/// The same for many keys of one base: `n` says how many suffixes were tried for those before,
+/// which are all taken.
+pub(crate) fn with_suffix_from(base: &str, n: &mut usize, taken: impl Fn(&str) -> bool) -> String {
     let taken = |k: &str| is_reserved(k) || taken(k);
     let base = cut(base, MAX_LEN);
     if !taken(base) {
         return base.to_string();
     }
-    let mut n: usize = 0;
     loop {
         // Bijective base 26: 0 → a, 25 → z, 26 → aa.
         let mut suffix = Vec::new();
-        let mut k = n + 1;
+        let mut k = *n + 1;
         while k > 0 {
             k -= 1;
             suffix.push(b"abcdefghijklmnopqrstuvwxyz"[k % 26]);
@@ -355,10 +364,10 @@ pub fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
         }
         suffix.reverse();
         let candidate = format!("{}{}", cut(base, MAX_LEN - suffix.len()), String::from_utf8(suffix).unwrap_or_default());
+        *n += 1;
         if !taken(&candidate) {
             return candidate;
         }
-        n += 1;
     }
 }
 

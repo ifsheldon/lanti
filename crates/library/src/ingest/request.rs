@@ -2,7 +2,7 @@
 //! reference files.
 
 use super::staged::looks_like_pdf;
-use crate::bibtex::{self, Entry, Part};
+use crate::bibtex::{self, Entry};
 use crate::ids::{self, Identifier};
 use crate::{Error, Result};
 use lanti_ref_formats::audit::{self, Loss};
@@ -187,17 +187,6 @@ pub fn losses(item: &lanti_ref_formats::Item) -> Vec<Loss> {
     lost
 }
 
-/// Write the macros the file defines into the fields that use them.
-pub fn expand_macros(e: &mut Entry, strings: &[(String, bibtex::Value)]) {
-    for p in e.fields.iter_mut().flat_map(|f| &mut f.value.parts) {
-        if let Part::Macro(m) = p
-            && let Some((_, v)) = strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m))
-        {
-            *p = Part::Braced(v.latex().into_owned());
-        }
-    }
-}
-
 /// Every entry of a `.bib` text (`@string` macros written into the fields that use them; a
 /// `ref.bib` can't hold them). `label` names the source in reports.
 pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
@@ -212,7 +201,7 @@ pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
     // Added alone or into a file sorted by key, an entry can't lean on another.
     let entries = bibtex::inherit(&f.entries).unwrap_or(f.entries);
     for (n, mut e) in entries.into_iter().enumerate() {
-        expand_macros(&mut e, &f.strings);
+        e.expand(&f.strings);
         out.push(Request { label: format!("{label}#{}", e.key), input: Input::Bib(e), lost: comments.iter().filter(|c| c.entry.min(last) == n).map(|c| Loss { field: "comment".into(), value: c.text.clone(), became: None }).collect() });
     }
     Ok(out)

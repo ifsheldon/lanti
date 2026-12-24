@@ -22,6 +22,7 @@
 use crate::latex;
 use crate::names::{self, Person};
 use std::borrow::Cow;
+use std::collections::HashMap;
 
 /// The canonical order of the fields people know; others follow alphabetically.
 pub const ORDER: &[&str] = &[
@@ -71,6 +72,17 @@ impl Value {
     pub fn clean(&self) -> String {
         latex::clean(&self.latex())
     }
+
+    /// Write the macros `strings` defines in place of their names.
+    fn expand(&mut self, strings: &[(String, Value)]) {
+        for p in &mut self.parts {
+            if let Part::Macro(m) = p
+                && let Some((_, v)) = strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m))
+            {
+                *p = Part::Braced(v.latex().into_owned());
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -91,6 +103,29 @@ pub struct Entry {
     key_span: (usize, usize),
 }
 
+/// The entries of a file by their keys, for the fields that name one (`crossref`): the one with
+/// that very key, else one with it in another case, and the first of several, as BibTeX finds it.
+pub struct Keys<'a> {
+    exact: HashMap<&'a str, usize>,
+    folded: HashMap<String, usize>,
+}
+
+impl<'a> Keys<'a> {
+    /// Of the keys and their entries' places.
+    pub fn new(keys: impl Iterator<Item = (usize, &'a str)>) -> Self {
+        let mut all = Keys { exact: HashMap::new(), folded: HashMap::new() };
+        for (i, k) in keys {
+            all.exact.entry(k).or_insert(i);
+            all.folded.entry(k.to_ascii_lowercase()).or_insert(i);
+        }
+        all
+    }
+
+    pub fn find(&self, key: &str) -> Option<usize> {
+        self.exact.get(key).or_else(|| self.folded.get(&key.to_ascii_lowercase())).copied()
+    }
+}
+
 /// What an entry has from the one its `crossref` names when it hasn't got it itself, as BibTeX and
 /// biber fill it in: what is said of the volume, not what is the parent's alone (its DOI, its
 /// abstract).
@@ -104,9 +139,9 @@ const INHERITED: &[&str] = &[
 pub fn inherit(entries: &[Entry]) -> Option<Vec<Entry>> {
     let named = |e: &Entry| e.clean("crossref").filter(|k| !k.is_empty());
     entries.iter().any(|e| e.get("crossref").is_some()).then(|| {
-        let by_key: std::collections::HashMap<String, &Entry> = entries.iter().map(|e| (e.key.to_ascii_lowercase(), e)).collect();
+        let keys = Keys::new(entries.iter().map(|e| e.key.as_str()).enumerate());
         let whole = |e: &Entry| {
-            let Some(parent) = named(e).and_then(|k| by_key.get(&k.to_ascii_lowercase()).copied()).filter(|p| !std::ptr::eq(*p, e)) else { return e.clone() };
+            let Some(parent) = named(e).and_then(|k| entries.get(keys.find(&k)?)).filter(|p| !std::ptr::eq(*p, e)) else { return e.clone() };
             let mut out = e.clone();
             out.fields.retain(|f| f.name != "crossref");
             let mut take = |name: &str, from: &str| {
@@ -132,7 +167,7 @@ pub fn inherit(entries: &[Entry]) -> Option<Vec<Entry>> {
 #[derive(Clone, Debug, Default)]
 pub struct BibFile {
     pub entries: Vec<Entry>,
-    /// `@string` definitions.
+    /// `@string` definitions, those made of others written out.
     pub strings: Vec<(String, Value)>,
     pub preambles: usize,
     /// Text outside any entry (BibTeX reads it as a comment).
@@ -209,9 +244,20 @@ struct Parser<'a> {
     /// Whether an entry may hold `%` lines ([`parse_loose`]; `ref.bib` and what is added to a
     /// project may not, since writing them canonically would drop the lines).
     percent: bool,
+    /// The `{` that never close, in order, worked out when the first is met: looking for the end
+    /// of each took 15 s in a file of 40,000 of them.
+    unclosed: Option<Vec<usize>>,
+    /// Whether there is no `)` from here on.
+    no_paren: bool,
     /// The last entry's fields' places, and its `%` lines.
     spans: Vec<FieldSpan>,
     notes: Vec<&'a str>,
+}
+
+/// What stopped a read, and where (bytes).
+struct Stop {
+    message: String,
+    at: usize,
 }
 
 /// Whether `k` can be an entry's key: BibTeX reads one up to a comma, a closing brace or white
@@ -235,12 +281,8 @@ impl<'a> Parser<'a> {
         self.s.get(self.i..).unwrap_or_default()
     }
 
-    fn line(&self) -> usize {
-        self.b[..self.i.min(self.b.len())].split(|&c| c == b'\n').count()
-    }
-
-    fn err<T>(&self, msg: impl Into<String>) -> Result<T, ParseError> {
-        Err(ParseError { message: msg.into(), line: self.line() })
+    fn err<T>(&self, msg: impl Into<String>) -> Result<T, Stop> {
+        Err(Stop { message: msg.into(), at: self.i })
     }
 
     fn ws(&mut self) {
@@ -272,7 +314,7 @@ impl<'a> Parser<'a> {
         self.span(start, self.i)
     }
 
-    fn expect(&mut self, c: u8, what: impl std::fmt::Display) -> Result<(), ParseError> {
+    fn expect(&mut self, c: u8, what: impl std::fmt::Display) -> Result<(), Stop> {
         self.ws();
         if self.peek() == Some(c) {
             self.i += 1;
@@ -283,8 +325,11 @@ impl<'a> Parser<'a> {
     }
 
     /// From just after an opening brace to just after its closing one; the content.
-    fn braced(&mut self) -> Result<&'a str, ParseError> {
+    fn braced(&mut self) -> Result<&'a str, Stop> {
         let start = self.i;
+        if self.never_closes(start.saturating_sub(1)) {
+            return self.err("unbalanced braces");
+        }
         let mut depth = 1;
         while self.i < self.b.len() {
             match self.b[self.i] {
@@ -301,14 +346,36 @@ impl<'a> Parser<'a> {
             self.i += 1;
         }
         self.i = start;
+        self.find_unclosed();
         self.err("unbalanced braces")
     }
 
-    fn quoted(&mut self) -> Result<&'a str, ParseError> {
+    fn never_closes(&self, brace: usize) -> bool {
+        self.unclosed.as_ref().is_some_and(|u| u.binary_search(&brace).is_ok())
+    }
+
+    fn find_unclosed(&mut self) {
+        let b = self.b;
+        self.unclosed.get_or_insert_with(|| {
+            let mut open = Vec::new();
+            for (i, c) in b.iter().enumerate() {
+                match c {
+                    b'{' => open.push(i),
+                    // One that closes nothing changes nothing for the others.
+                    b'}' => drop(open.pop()),
+                    _ => {}
+                }
+            }
+            open
+        });
+    }
+
+    fn quoted(&mut self) -> Result<&'a str, Stop> {
         let start = self.i;
         let mut depth = 0;
         while self.i < self.b.len() {
             match self.b[self.i] {
+                b'{' if self.never_closes(self.i) => break,
                 b'{' => depth += 1,
                 b'}' if depth > 0 => depth -= 1,
                 b'}' => return self.err("unbalanced braces in a quoted value"),
@@ -321,10 +388,11 @@ impl<'a> Parser<'a> {
             self.i += 1;
         }
         self.i = start;
+        self.find_unclosed();
         self.err("a quoted value never closes")
     }
 
-    fn value(&mut self) -> Result<Value, ParseError> {
+    fn value(&mut self) -> Result<Value, Stop> {
         let mut parts = Vec::new();
         loop {
             self.ws();
@@ -357,7 +425,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn file(&mut self) -> Result<BibFile, ParseError> {
+    fn file(&mut self) -> Result<BibFile, Stop> {
         let mut f = BibFile::default();
         loop {
             let Some((before, _)) = self.rest().split_once('@') else {
@@ -375,7 +443,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Just after an `@`: the block's type, in lowercase, and the byte that closes it.
-    fn head(&mut self) -> Result<(String, u8), ParseError> {
+    fn head(&mut self) -> Result<(String, u8), Stop> {
         self.ws();
         let kind = self.name().to_ascii_lowercase();
         if kind.is_empty() {
@@ -393,16 +461,19 @@ impl<'a> Parser<'a> {
 
     /// The rest of the block `head` opened: an entry, or `None` for a comment, a preamble or a
     /// string (kept in `strings`).
-    fn block(&mut self, (kind, close): (String, u8), strings: &mut Vec<(String, Value)>, preambles: &mut usize) -> Result<Option<Entry>, ParseError> {
+    fn block(&mut self, (kind, close): (String, u8), strings: &mut Vec<(String, Value)>, preambles: &mut usize) -> Result<Option<Entry>, Stop> {
         match kind.as_str() {
             "comment" => {
                 if close == b'}' {
                     self.braced()?;
                 } else {
-                    match self.rest().find(')') {
-                        Some(n) => self.i += n + 1,
-                        None => return self.err("@comment never closes"),
-                    }
+                    // Looked for once when there is none.
+                    let end = if self.no_paren { None } else { self.rest().find(')') };
+                    let Some(n) = end else {
+                        self.no_paren = true;
+                        return self.err("@comment never closes");
+                    };
+                    self.i += n + 1;
                 }
             }
             "preamble" => {
@@ -417,7 +488,15 @@ impl<'a> Parser<'a> {
                     return self.err("expected a name in @string");
                 }
                 self.expect(b'=', "= in @string")?;
-                let v = self.value()?;
+                let mut v = self.value()?;
+                // One made of others is their text, as BibTeX has it; up to a length, or 30 of
+                // them each twice the last would be a gigabyte.
+                const LONGEST: usize = 4096;
+                let mut whole = v.clone();
+                whole.expand(strings);
+                if whole.latex().len() <= LONGEST {
+                    v = whole;
+                }
                 self.ws();
                 if self.peek() == Some(b',') {
                     self.i += 1;
@@ -435,7 +514,8 @@ impl<'a> Parser<'a> {
     /// file with it.
     fn loose(&mut self) -> Loose {
         let mut out = Loose::default();
-        let (mut line, mut counted) = (1, 0);
+        // Counted on from the last `@`: from the start each time is quadratic.
+        let (mut line, mut line_start, mut counted) = (1, 0, 0);
         // Where the text outside blocks starts.
         let mut outside = self.i;
         let comment = |out: &mut Loose, text: &str| {
@@ -449,7 +529,11 @@ impl<'a> Parser<'a> {
         };
         while let Some(at) = self.rest().find('@').map(|n| n + self.i) {
             self.i = at + 1;
-            let starts_line = self.span(0, at).rsplit('\n').next().is_none_or(|l| l.trim().is_empty());
+            let since = self.span(counted, at);
+            line += since.matches('\n').count();
+            line_start = since.rfind('\n').map_or(line_start, |n| counted + n + 1);
+            counted = at;
+            let starts_line = self.span(line_start, at).trim_start().is_empty();
             let head = self.head();
             // An `@` inside a line of text is an address or the like.
             if head.is_err() && !starts_line {
@@ -460,9 +544,6 @@ impl<'a> Parser<'a> {
             self.spans.clear();
             self.notes.clear();
             let after_head = self.i;
-            // Counted on from the last one: from the start each time is quadratic.
-            line += self.span(counted, at).matches('\n').count();
-            counted = at;
             let read = head.and_then(|h| {
                 let kind = h.0.clone();
                 self.block(h, &mut out.strings, &mut out.preambles).map(|e| (kind, e))
@@ -487,7 +568,7 @@ impl<'a> Parser<'a> {
         out
     }
 
-    fn entry(&mut self, kind: String, close: u8) -> Result<Entry, ParseError> {
+    fn entry(&mut self, kind: String, close: u8) -> Result<Entry, Stop> {
         self.ws();
         let start = self.i;
         // What [`is_key`] says; in an `@article(…)` its `)` ends the key too.
@@ -537,11 +618,11 @@ impl<'a> Parser<'a> {
 
 /// Every entry, string and preamble of a `.bib` file.
 pub fn parse_file(src: &str) -> Result<BibFile, ParseError> {
-    parser(src, false).file()
+    parser(src, false).file().map_err(|e| ParseError { message: e.message, line: src.as_bytes().iter().take(e.at).filter(|b| **b == b'\n').count() + 1 })
 }
 
 fn parser(src: &str, percent: bool) -> Parser<'_> {
-    Parser { s: src, b: src.as_bytes(), i: 0, percent, spans: Vec::new(), notes: Vec::new() }
+    Parser { s: src, b: src.as_bytes(), i: 0, percent, unclosed: None, no_paren: false, spans: Vec::new(), notes: Vec::new() }
 }
 
 /// Every entry of a `.bib` file that reads, each with its place in the text, and what doesn't:
@@ -625,6 +706,13 @@ impl Entry {
     pub fn remove(&mut self, name: &str) -> Option<Value> {
         let i = self.fields.iter().position(|f| f.name.eq_ignore_ascii_case(name))?;
         Some(self.fields.remove(i).value)
+    }
+
+    /// Write the macros the file defines into the fields that use them.
+    pub fn expand(&mut self, strings: &[(String, Value)]) {
+        for f in &mut self.fields {
+            f.value.expand(strings);
+        }
     }
 
     pub fn title(&self) -> Option<String> {

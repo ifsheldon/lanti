@@ -929,8 +929,7 @@ pub fn delete_command(s: &mut App, _tx: &mut Tx) {
 
 /// The keys of the entries that name one of `gone` and stay.
 fn named_by(file: &RefFile, gone: &[usize]) -> Vec<String> {
-    let mut by: Vec<usize> = gone.iter().flat_map(|&g| file.referring(g)).map(|(i, _)| i).filter(|i| !gone.contains(i)).collect();
-    by.sort_unstable();
+    let mut by: Vec<usize> = file.left_dangling(gone).into_iter().map(|(i, _)| i).collect();
     by.dedup();
     by.into_iter().filter_map(|i| file.entries.get(i)).map(|e| e.key.clone()).collect()
 }

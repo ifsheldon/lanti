@@ -315,9 +315,10 @@ fn checked(records: Vec<Result<Item, String>>) -> Vec<Result<Item, String>> {
     records.into_iter().map(|r| r.and_then(|i| if i.fields().next().is_none() && i.creators.is_empty() { Err("the record has nothing in it but its type".to_string()) } else { Ok(i) })).collect()
 }
 
-/// A BibTeX entry as an item; `strings` are its file's macros.
-pub fn from_bibtex(entry: &bibtex::Entry, strings: &[(String, bibtex::Value)]) -> Item {
-    bibtex_item::from_entry(entry, strings)
+/// A BibTeX entry as an item; the macros its file defines are written out first
+/// ([`bibtex::Entry::expand`]).
+pub fn from_bibtex(entry: &bibtex::Entry) -> Item {
+    bibtex_item::from_entry(entry)
 }
 
 /// The item as one BibTeX entry, the way Zotero's BibTeX export writes it after an import:

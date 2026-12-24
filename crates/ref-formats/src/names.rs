@@ -79,15 +79,19 @@ fn split_depth0(s: &str, mut at: impl FnMut(&str, usize) -> Option<usize>) -> Ve
 
 /// The names of an `author` or `editor` value (LaTeX, as in the file). "and others" is dropped.
 pub fn parse(latex_text: &str) -> Vec<Person> {
+    // Where the white space looked at last ends: once for all of it, or 40 KB of blanks are looked
+    // through from each of them.
+    let mut looked = 0;
     let names = split_depth0(latex_text, |s, i| {
         let b = s.as_bytes();
         // " and " with any white space around, any case.
-        if !b[i].is_ascii_whitespace() {
+        if i < looked || !b[i].is_ascii_whitespace() {
             return None;
         }
         let rest = s.get(i..)?;
         let trimmed = rest.trim_start();
         let lead = rest.len() - trimmed.len();
+        looked = i + lead;
         // Compared as bytes: `trimmed` is the author's text, and byte 3 may fall inside a
         // character (`Šť`), where a `str` slice would panic.
         let t = trimmed.as_bytes();
@@ -110,6 +114,10 @@ fn is_word_break(b: u8) -> bool {
 fn is_lower_word(w: &str) -> bool {
     if w.starts_with('{') {
         return false;
+    }
+    // `\v{S}tefan`: the command's name isn't the word's.
+    if w.starts_with('\\') {
+        return latex::clean(w).chars().find(|c| c.is_alphabetic()).is_some_and(char::is_lowercase);
     }
     w.chars().find(|c| c.is_alphabetic()).is_some_and(char::is_lowercase)
 }
