@@ -76,30 +76,50 @@ fn match_doc(m: &QuoteMatch) -> MatchDoc {
 /// `lanti.lib-annotate/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibAnnotateDoc {
-    pub(crate) schema: String,
+    schema: String,
     /// `add`, `edit`, `move` or `delete`: what was done to the item's annotation file.
-    pub(crate) action: &'static str,
-    pub(crate) key: String,
+    action: &'static str,
+    key: String,
     /// The attachment annotated (its file name in the item folder).
-    pub(crate) file: String,
+    file: String,
     /// The annotation file.
-    pub(crate) annotation_file: String,
-    pub(crate) dry_run: bool,
+    annotation_file: String,
+    dry_run: bool,
     /// The annotation file was written.
-    pub(crate) written: bool,
+    written: bool,
     /// The annotation as written (as it was, for `delete`); none when a quote didn't match
     /// exactly one place.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) annotation: Option<serde_json::Value>,
+    annotation: Option<serde_json::Value>,
     /// Its line in the file.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) line: Option<String>,
+    line: Option<String>,
     /// The ids removed (`delete`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) deleted: Vec<String>,
+    deleted: Vec<String>,
     /// Every place a quote matched (`--quote`: one when it was added).
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) matches: Vec<MatchDoc>,
+    matches: Vec<MatchDoc>,
+}
+
+impl LibAnnotateDoc {
+    /// What `action` did to the annotations `done` of `r`.
+    pub(crate) fn of(r: &ItemRef, action: &'static str, done: &[Annotation], dry_run: bool) -> Self {
+        let one = if let [a] = done { Some(a) } else { None };
+        LibAnnotateDoc {
+            schema: schema("lib-annotate"),
+            action,
+            key: r.item.key.clone(),
+            file: r.file.clone(),
+            annotation_file: r.item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(),
+            dry_run,
+            written: !dry_run,
+            annotation: one.map(annotation_value),
+            line: one.map(Annotation::line),
+            deleted: if action == "delete" { done.iter().filter_map(|a| a.id().map(str::to_string)).collect() } else { Vec::new() },
+            matches: Vec::new(),
+        }
+    }
 }
 
 /// An annotation file value as JSON.
@@ -161,23 +181,11 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         None => None,
     };
     let found = quote::find(doc, quote_text, pages).map_err(Fail::usage)?;
-    let mut d = LibAnnotateDoc {
-        schema: schema("lib-annotate"),
-        action: "add",
-        key: r.item.key.clone(),
-        file: r.file.clone(),
-        annotation_file: r.item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(),
-        dry_run: a.dry_run,
-        written: false,
-        annotation: None,
-        line: None,
-        deleted: Vec::new(),
-        matches: found.iter().map(match_doc).collect(),
-    };
+    let doc_of = |added: &[Annotation]| LibAnnotateDoc { matches: found.iter().map(match_doc).collect(), ..LibAnnotateDoc::of(&r, "add", added, a.dry_run) };
     let where_ = a.page.map_or_else(|| "in the document".to_string(), |p| format!("on page {p}"));
     if found.len() != 1 {
         if g.json {
-            print_json(&d)?;
+            print_json(&LibAnnotateDoc { written: false, ..doc_of(&[]) })?;
         }
         if found.is_empty() {
             return Err(Fail::new("quote_not_found", 2, format!("the quote isn't {where_}")).hint(format!(
@@ -203,11 +211,8 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         created: time::now_utc(),
     };
     let added = annotate::add(&r.item.dir, &t, a.dry_run).map_err(fail)?;
-    d.written = !a.dry_run;
-    d.annotation = Some(annotation_value(&added));
-    d.line = Some(added.line());
     if g.json {
-        return print_json(&d);
+        return print_json(&doc_of(&[added]));
     }
     let rel = rel_file(&r);
     line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, added.id().unwrap_or(""), rel.display(), t.page, t.kind, t.quote))

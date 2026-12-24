@@ -18,11 +18,10 @@
 use crate::cmd::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, dash_of, font_spec, parse_xy, shape_of};
 use crate::cmd::edit::EditFiles;
 use crate::cmd::library::fail;
-use crate::cmd::library_annotate::{LibAnnotateDoc, annotation_value, rel_file};
+use crate::cmd::library_annotate::{LibAnnotateDoc, rel_file};
 use crate::Global;
 use crate::input::Input;
 use crate::library_ref::{self, ItemRef};
-use super::schema;
 use crate::out::{BIN, Fail, line, print_json};
 use reader_core::Document;
 use lanti_library::annotate;
@@ -69,19 +68,7 @@ fn page_index(doc: &Document, page: usize) -> Result<usize, Fail> {
 
 fn report(r: &ItemRef, action: &'static str, a: &Annotation, dry_run: bool, g: &Global) -> Result<(), Fail> {
     if g.json {
-        return print_json(&LibAnnotateDoc {
-            schema: schema("lib-annotate"),
-            action,
-            key: r.item.key.clone(),
-            file: r.file.clone(),
-            annotation_file: r.item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(),
-            dry_run,
-            written: !dry_run,
-            annotation: Some(annotation_value(a)),
-            line: Some(a.line()),
-            deleted: if action == "delete" { a.id().map(str::to_string).into_iter().collect() } else { Vec::new() },
-            matches: Vec::new(),
-        });
+        return print_json(&LibAnnotateDoc::of(r, action, std::slice::from_ref(a), dry_run));
     }
     let verb = match (action, dry_run) {
         ("add", false) => "added",
@@ -335,19 +322,7 @@ fn delete_in(r: &ItemRef, a: &AnnotateDeleteArgs, g: &Global) -> Result<(), Fail
     let ids: Vec<&str> = a.ids.iter().map(|i| i.trim()).collect();
     let done = annotate::remove_many(&r.item.dir, &ids, dry).map_err(fail)?;
     if g.json {
-        return print_json(&LibAnnotateDoc {
-            schema: schema("lib-annotate"),
-            action: "delete",
-            key: r.item.key.clone(),
-            file: r.file.clone(),
-            annotation_file: r.item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(),
-            dry_run: dry,
-            written: !dry,
-            annotation: (done.len() == 1).then(|| annotation_value(&done[0])),
-            line: (done.len() == 1).then(|| done[0].line()),
-            deleted: done.iter().filter_map(|d| d.id().map(str::to_string)).collect(),
-            matches: Vec::new(),
-        });
+        return print_json(&LibAnnotateDoc::of(r, "delete", &done, dry));
     }
     for d in &done {
         report(r, "delete", d, dry, g)?;
