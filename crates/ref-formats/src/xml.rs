@@ -141,19 +141,25 @@ pub fn parse(s: &str) -> Result<roxmltree::Document<'_>, String> {
 
 /// Parse a reference file's XML, as [`parse`] does a service's (a DOCTYPE ignored, entity
 /// declarations refused, nothing fetched: roxmltree has no resolver for external entities unless
-/// it is given one), after its declared encoding is checked: the text is UTF-8 by now
+/// it is given one), after its declared encoding is checked ([`check_encoding`]).
+pub fn parse_file(s: &str) -> Result<roxmltree::Document<'_>, String> {
+    check_encoding(s)?;
+    parse_as(s, "the file")
+}
+
+/// Whether a file's text can be what its XML declaration says: the text is UTF-8 by now
 /// ([`crate::decode`]: UTF-8, or UTF-16 with a byte-order mark), which is what a declaration of
 /// UTF-8 or UTF-16 means. A file declaring another encoding (ISO-8859-1, GB2312) is refused
 /// unless it is all ASCII, which reads the same in every one of them: its other characters would
 /// otherwise be read as the wrong ones.
-pub fn parse_file(s: &str) -> Result<roxmltree::Document<'_>, String> {
+pub fn check_encoding(s: &str) -> Result<(), String> {
     if let Some(enc) = declared_encoding(s)
         && !matches!(enc.to_ascii_lowercase().as_str(), "utf-8" | "utf8" | "utf-16" | "utf-16le" | "utf-16be" | "us-ascii" | "ascii")
         && !s.is_ascii()
     {
         return Err(format!("the file says it is in {enc}, which isn't read: save it as UTF-8 and add it again"));
     }
-    parse_as(s, "the file")
+    Ok(())
 }
 
 fn parse_as<'i>(s: &'i str, what: &str) -> Result<roxmltree::Document<'i>, String> {

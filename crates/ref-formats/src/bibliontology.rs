@@ -17,7 +17,7 @@
 use crate::item::{Creator, Item};
 use crate::rdf::creators_for_type;
 use crate::rdf_xml::{self, Graph, Node, Object, RDF};
-use crate::{Format, Reader, Source};
+use crate::{Format, Reader, Source, xml};
 
 const BIBO: &str = "http://purl.org/ontology/bibo/";
 const CTAG: &str = "http://commontag.org/ns#";
@@ -43,7 +43,7 @@ pub const FORMAT: Format = Format { id: "bibliontology-rdf", name: "Bibliontolog
 /// translator reads it whole. Only RDF/XML that names BIBO's namespace is parsed to look.
 fn detect(src: &Source) -> u8 {
     let Some(text) = src.text else { return 0 };
-    if rdf_xml::root_namespace(text) != Some(RDF) || !text.contains(BIBO) {
+    if xml::root(text).is_none_or(|r| r.namespace != Some(RDF)) || !text.contains(BIBO) {
         return 0;
     }
     if read(text).iter().any(|r| r.as_ref().is_ok_and(|i| i.has("title"))) { 92 } else { 0 }

@@ -24,7 +24,7 @@
 use crate::item::{Attachment, Creator, Item, clean_author, clean_doi, clean_isbn, item_type};
 use crate::rdf_xml::{self, Graph, Node, Object, RDF};
 use crate::utilities::clean_issn;
-use crate::{Format, Reader, Source};
+use crate::{Format, Reader, Source, xml};
 
 const BIB: &str = "http://purl.org/net/biblio#";
 const BIBO: &str = "http://purl.org/ontology/bibo/";
@@ -59,7 +59,7 @@ pub const FORMAT: Format = Format { id: "rdf", name: "RDF", extensions: &["rdf",
 /// files, so that is left to them. The triples aren't made here: the namespace says enough.
 fn detect(src: &Source) -> u8 {
     let Some(text) = src.text else { return 0 };
-    if rdf_xml::root_namespace(text) == Some(RDF) { 90 } else { 0 }
+    if xml::root(text).is_some_and(|r| r.namespace == Some(RDF)) { 90 } else { 0 }
 }
 
 /// Every item of an RDF/XML file (`doImport`), or why the file can't be read.

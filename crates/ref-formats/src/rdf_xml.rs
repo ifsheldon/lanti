@@ -16,6 +16,7 @@
 //! has already been read as UTF-8 ([`crate::decode`]). Nothing is fetched.
 
 use crate::item::Item;
+use crate::xml;
 use std::collections::{HashMap, HashSet};
 
 pub const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -179,67 +180,9 @@ pub fn is(predicate: &str, ns: &str, local: &str) -> bool {
     predicate.strip_prefix(ns) == Some(local)
 }
 
-/// The text's encoding declaration, when it names one other than UTF-8 or UTF-16: the reason the
-/// file is refused.
-pub fn foreign_encoding(text: &str) -> Option<String> {
-    let decl = text.trim_start().strip_prefix("<?xml")?.split_once("?>")?.0;
-    let (_, after) = decl.split_once("encoding")?;
-    let after = after.trim_start().strip_prefix('=')?.trim_start();
-    let quote = after.chars().next().filter(|c| *c == '"' || *c == '\'')?;
-    let name = after.get(1..)?.split(quote).next()?;
-    let known = ["utf-8", "utf8", "utf-16", "utf-16le", "utf-16be"];
-    (!known.contains(&name.to_ascii_lowercase().as_str())).then(|| format!("it declares the encoding {name}, and only UTF-8 and UTF-16 are read: save it as UTF-8 and add it again"))
-}
-
-/// The namespace of the document's root element, without parsing the document: the root's
-/// prefix (or none) looked up in its own `xmlns` attributes. `None` when the text doesn't start
-/// like XML or the root's namespace is declared further up than the root can (it can't).
-pub fn root_namespace(text: &str) -> Option<&str> {
-    let mut rest = text.trim_start();
-    // Skip the declaration, comments, processing instructions and a DOCTYPE (which [`parse`]
-    // then refuses, saying so).
-    loop {
-        if let Some(r) = rest.strip_prefix("<?") {
-            rest = r.split_once("?>")?.1.trim_start();
-        } else if let Some(r) = rest.strip_prefix("<!--") {
-            rest = r.split_once("-->")?.1.trim_start();
-        } else if let Some(r) = rest.strip_prefix("<!DOCTYPE") {
-            let subset = r.find('[').filter(|&i| r.find('>').is_none_or(|j| i < j));
-            rest = match subset {
-                Some(_) => r.split_once(']')?.1.split_once('>')?.1,
-                None => r.split_once('>')?.1,
-            }
-            .trim_start();
-        } else {
-            break;
-        }
-    }
-    let tag = rest.strip_prefix('<')?;
-    let end = tag.find('>')?;
-    let tag = tag.get(..end)?;
-    let name = tag.split(|c: char| c.is_whitespace() || c == '/').next()?;
-    let attr = match name.split_once(':') {
-        Some((prefix, _)) => format!("xmlns:{prefix}"),
-        None => "xmlns".to_string(),
-    };
-    let mut s = tag.get(name.len()..)?;
-    while let Some(i) = s.find(attr.as_str()) {
-        let after = s.get(i + attr.len()..)?.trim_start();
-        if let Some(v) = after.strip_prefix('=') {
-            let v = v.trim_start();
-            let quote = v.chars().next().filter(|c| *c == '"' || *c == '\'')?;
-            return v.get(1..)?.split(quote).next();
-        }
-        s = s.get(i + attr.len()..)?;
-    }
-    None
-}
-
 /// The triples of an RDF/XML text, or why it can't be read.
 pub fn parse(text: &str) -> Result<Graph, String> {
-    if let Some(why) = foreign_encoding(text) {
-        return Err(why);
-    }
+    xml::check_encoding(text)?;
     let doc = roxmltree::Document::parse(text).map_err(|e| match e {
         roxmltree::Error::DtdDetected => "it has a DOCTYPE, which isn't read (nothing in it is expanded or fetched)".to_string(),
         e => format!("it isn't well-formed XML: {e}"),
