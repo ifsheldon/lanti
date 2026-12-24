@@ -23,6 +23,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -36,8 +37,29 @@
 </nav></header>
 <main class="wrap"><div class="page">
 <h1>下载</h1>
-<p class="line">第一个版本正在准备，会有 macOS、Windows 和 Linux 三个平台的安装包，都是免费的。</p>
-<p>现在可以先到 <a href="https://github.com/ifsheldon/lanti">GitHub</a> 看代码和进展。</p>
+<p class="line">版本 0.1.0-alpha.2。这是早期版本，请给文献库留一份备份。</p>
+
+<h2>macOS</h2>
+<p>需要 Apple 芯片的 Mac，macOS 13 或更新。应用里带着 Safari 扩展，打开一次兰亭，再到 Safari 的设置里勾上。</p>
+<p><a class="button" href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/Lanti-0.1.0-alpha.2-macos-arm64.dmg">下载 macOS 版</a></p>
+
+<h2>Windows</h2>
+<p>目前只在虚拟机里试过。安装程序还没有签名，Windows 会弹出警告：点“更多信息”，再点“仍要运行”。</p>
+<p><a class="button" href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-setup-0.1.0-alpha.2-windows-x64.exe">下载 Windows 版</a> <a class="other" href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-setup-0.1.0-alpha.2-windows-arm64.exe">Arm 电脑用这个</a></p>
+
+<h2>Linux</h2>
+<p>需要 Ubuntu 22.04、Debian 12、Fedora 35 或更新。一条命令就能装好，以后自动更新：</p>
+<pre class="run"><code>curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh</code></pre>
+<p>也可以下载安装包：</p>
+<div class="table"><table>
+<tbody>
+<tr><td>.deb</td><td>Ubuntu、Debian</td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-x64.deb">x64</a></td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-arm64.deb">arm64</a></td></tr>
+<tr><td>.rpm</td><td>Fedora</td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-x64.rpm">x64</a></td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-arm64.rpm">arm64</a></td></tr>
+<tr><td>.AppImage</td><td>不用安装，直接运行</td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-x64.AppImage">x64</a></td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-arm64.AppImage">arm64</a></td></tr>
+</tbody>
+</table></div>
+
+<p class="more"><a href="/zh/docs/#install">怎么安装，以及只装命令行</a> <a href="https://github.com/ifsheldon/lanti/releases/tag/v0.1.0-alpha.2">全部文件和更新说明</a> <a href="/try/">先在浏览器里试试</a></p>
 </div></main>
 <footer class="foot">
 <nav class="wrap" aria-label="更多">

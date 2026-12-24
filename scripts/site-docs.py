@@ -102,7 +102,9 @@ def body(name, text):
             i += 1
         elif line.startswith("```"):
             end = lines.index("```", i + 1)
-            out.append("<pre><code>" + html.escape("\n".join(lines[i + 1 : end]), False) + "</code></pre>")
+            # The commands to run have a button that copies them (copy.js)
+            run = ' class="run"' if line == "```sh" else ""
+            out.append(f"<pre{run}><code>" + html.escape("\n".join(lines[i + 1 : end]), False) + "</code></pre>")
             i = end + 1
         elif m := re.fullmatch(r"## (.+) \{#([a-z0-9-]+)\}", line):
             sections.append((m[2], m[1]))

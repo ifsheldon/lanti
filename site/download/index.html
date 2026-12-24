@@ -23,6 +23,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -36,8 +37,29 @@
 </nav></header>
 <main class="wrap"><div class="page">
 <h1>Download</h1>
-<p class="line">The first version is on its way, with installers for macOS, Windows and Linux. All of them free.</p>
-<p>Until then, the code and its progress are on <a href="https://github.com/ifsheldon/lanti">GitHub</a>.</p>
+<p class="line">Version 0.1.0-alpha.2. It’s an early version, so keep a copy of your library.</p>
+
+<h2>macOS</h2>
+<p>For Macs with Apple silicon, macOS 13 or later. It comes with an extension for Safari: open Lanti once, then turn it on in Safari’s settings.</p>
+<p><a class="button" href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/Lanti-0.1.0-alpha.2-macos-arm64.dmg">Download for macOS</a></p>
+
+<h2>Windows</h2>
+<p>So far we’ve only tried it in a virtual machine. It isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”.</p>
+<p><a class="button" href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-setup-0.1.0-alpha.2-windows-x64.exe">Download for Windows</a> <a class="other" href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-setup-0.1.0-alpha.2-windows-arm64.exe">For Arm computers</a></p>
+
+<h2>Linux</h2>
+<p>For Ubuntu 22.04, Debian 12, Fedora 35 or later. One command installs it, and it updates itself from then on:</p>
+<pre class="run"><code>curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh</code></pre>
+<p>Or download a package:</p>
+<div class="table"><table>
+<tbody>
+<tr><td>.deb</td><td>Ubuntu, Debian</td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-x64.deb">x64</a></td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-arm64.deb">arm64</a></td></tr>
+<tr><td>.rpm</td><td>Fedora</td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-x64.rpm">x64</a></td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-arm64.rpm">arm64</a></td></tr>
+<tr><td>.AppImage</td><td>Runs without installing</td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-x64.AppImage">x64</a></td><td><a href="https://github.com/ifsheldon/lanti/releases/download/v0.1.0-alpha.2/lanti-0.1.0-alpha.2-linux-arm64.AppImage">arm64</a></td></tr>
+</tbody>
+</table></div>
+
+<p class="more"><a href="/docs/#install">How to install, and the command line on its own</a> <a href="https://github.com/ifsheldon/lanti/releases/tag/v0.1.0-alpha.2">All files and what’s new</a> <a href="/try/">Try it in your browser first</a></p>
 </div></main>
 <footer class="foot">
 <nav class="wrap" aria-label="More">
