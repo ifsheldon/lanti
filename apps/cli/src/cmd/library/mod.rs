@@ -556,24 +556,22 @@ fn init(a: &InitArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     };
     let plan = plan_init(&root, brand::PROJECT_FILE, &InitOptions { name: a.name.clone(), gitignore: a.gitignore }).map_err(fail)?;
     // The registry is read before anything is written, so a broken one changes nothing.
-    let reg = match registry_path() {
-        Some(p) => Some(Registry::load(&p).map_err(fail)?),
-        None => {
-            note("the app's config folder is unknown (HOME isn't set): the project isn't added to the known projects");
-            None
-        }
-    };
+    let reg = registry_path();
+    match &reg {
+        Some(p) => drop(Registry::load(p).map_err(fail)?),
+        None => note("the app's config folder is unknown (HOME isn't set): the project isn't added to the known projects"),
+    }
     if a.set_global && reg.is_none() {
         return Err(Fail::io("can't set the global project: the app's config folder is unknown (HOME isn't set)"));
     }
     if !a.dry_run {
         plan.apply().map_err(fail)?;
-        if let Some(mut r) = reg.clone() {
-            r.add(&plan.root, a.name.as_deref()).map_err(fail)?;
-            if a.set_global {
-                r.set_global(&plan.root).map_err(fail)?;
-            }
-            r.save().map_err(fail)?;
+        if let Some(p) = &reg {
+            Registry::change(p, |r| {
+                r.add(&plan.root, a.name.as_deref())?;
+                if a.set_global { r.set_global(&plan.root) } else { Ok(()) }
+            })
+            .map_err(fail)?;
         }
     }
     let doc = LibInitDoc {
@@ -583,7 +581,7 @@ fn init(a: &InitArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         refs: vec![lanti_library::project::DEFAULT_REFS.to_string()],
         created: plan.create_dirs.iter().map(|d| path_str(d)).collect(),
         gitignore: plan.gitignore.as_ref().map(|c| GitignoreDoc { path: path_str(&c.path), rule: c.rule.clone(), added: !c.present }),
-        registry: reg.as_ref().map(|r| path_str(r.path())),
+        registry: reg.as_deref().map(path_str),
         global: a.set_global,
         dry_run: a.dry_run,
     };

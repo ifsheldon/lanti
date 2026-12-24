@@ -13,15 +13,17 @@
 //! ```
 //! The order of the `[[project]]` tables is the order the app shows them in. Edits go through
 //! `toml_edit`, keeping comments and keys this version doesn't know.
+//!
+//! The app and every command write the one file, so it is only changed by [`Registry::change`],
+//! which reads it again under a lock.
 
 use crate::fsio::{read_opt, write_atomic};
-use crate::{Error, Result};
+use crate::{Error, Result, guard};
 use std::path::{Path, PathBuf};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
 
 #[derive(Clone, Debug)]
 pub struct Registry {
-    path: PathBuf,
     doc: DocumentMut,
 }
 
@@ -41,11 +43,23 @@ impl Registry {
         if doc.get("project").is_some_and(|p| p.as_array_of_tables().is_none()) || doc.get("global").is_some_and(|g| g.as_str().is_none()) {
             return Err(Error::new("invalid_registry", "expected global = \"PATH\" and [[project]] tables").at(path));
         }
-        Ok(Registry { path: path.to_path_buf(), doc })
+        Ok(Registry { doc })
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
+    /// The only way to change the file at `path`: it is read again, changed by `f` and written
+    /// back while no one else can ([`guard::beside`]). What `f` returns; its error, or a file
+    /// that doesn't read, leaves the file as it was. A copy read before and written after lost
+    /// what others added meanwhile (12 `lib init` at once, one project listed).
+    pub fn change<T>(path: &Path, f: impl FnOnce(&mut Registry) -> Result<T>) -> Result<T> {
+        let _held = guard::beside(path)?;
+        let mut r = Registry::load(path)?;
+        let before = r.doc.to_string();
+        let out = f(&mut r)?;
+        let after = r.doc.to_string();
+        if after != before {
+            write_atomic(path, after.as_bytes())?;
+        }
+        Ok(out)
     }
 
     pub fn projects(&self) -> Vec<KnownProject> {
@@ -84,18 +98,6 @@ impl Registry {
         Ok(true)
     }
 
-    /// Forget a project (and that it was the global one); `false` when it wasn't known.
-    pub fn remove(&mut self, path: &Path) -> bool {
-        let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-        if self.global().as_deref() == Some(path.as_path()) {
-            self.doc.remove("global");
-        }
-        let Some(a) = self.doc.get_mut("project").and_then(Item::as_array_of_tables_mut) else { return false };
-        let before = a.len();
-        a.retain(|t| t.get("path").and_then(Item::as_str).map(Path::new) != Some(path.as_path()));
-        a.len() != before
-    }
-
     /// Make a project the global one, adding it when it isn't known.
     pub fn set_global(&mut self, path: &Path) -> Result<()> {
         let path = std::path::absolute(path).map_err(|e| Error::io(path, e))?;
@@ -113,12 +115,5 @@ impl Registry {
             self.doc = fresh;
         }
         Ok(())
-    }
-
-    pub fn save(&self) -> Result<()> {
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-        }
-        write_atomic(&self.path, self.doc.to_string().as_bytes())
     }
 }

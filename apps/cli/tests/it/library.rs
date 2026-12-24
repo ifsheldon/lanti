@@ -152,6 +152,24 @@ fn init_makes_a_project_and_registers_it() {
     assert_eq!(err_in(&parent, &empty_root, &["list", "--global"]), ("no_global_project".into(), 2));
 }
 
+#[test]
+fn projects_made_at_once_are_all_registered() {
+    let (p, root) = dirs("init-many");
+    let parent = p.parent().unwrap();
+    std::fs::create_dir_all(parent).unwrap();
+    let made: Vec<PathBuf> = (0..8).map(|n| p.join(n.to_string())).collect();
+    std::thread::scope(|s| {
+        for m in &made {
+            s.spawn(|| ok_in(parent, &root, &["init", m.to_str().unwrap()]));
+        }
+    });
+    let doc = json_in(parent, &root, &["init", p.join("last").to_str().unwrap()]);
+    let reg = std::fs::read_to_string(doc["registry"].as_str().unwrap()).unwrap();
+    for m in &made {
+        assert!(reg.contains(&format!("path = {}", quoted(m))), "{reg}");
+    }
+}
+
 /// Three items: in collections, with tags, LaTeX, a von particle and diacritics.
 fn three(p: &Path) {
     put(p, "refs/nlp/transformers/vaswani2017attention", &[

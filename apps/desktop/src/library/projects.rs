@@ -132,16 +132,11 @@ pub(crate) fn use_folder(dir: &Path, global: bool) -> lanti_library::Result<()> 
     let marker = crate::brand::PROJECT_FILE;
     // The registry first: one that can't be read leaves the folder as it was.
     let path = registry_path().ok_or_else(|| lanti_library::Error::new("io", "no config folder"))?;
-    let mut reg = Registry::load(&path)?;
+    Registry::load(&path)?;
     if dir.join(marker).is_file() {
         lanti_library::project::Project::open(dir, marker)?;
     } else {
         lanti_library::project::plan_init(dir, marker, &lanti_library::project::InitOptions::default())?.apply()?;
     }
-    if global || reg.global().is_none() {
-        reg.set_global(dir)?;
-    } else {
-        reg.add(dir, None)?;
-    }
-    reg.save()
+    Registry::change(&path, |reg| if global || reg.global().is_none() { reg.set_global(dir) } else { reg.add(dir, None).map(drop) })
 }
