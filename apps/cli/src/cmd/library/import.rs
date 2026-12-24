@@ -156,7 +156,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let plan = zotero::plan(&data, &place, &p, &lib, &options).map_err(fail)?;
     if place.linked_base.is_none() && data.attachments.iter().any(|f| f.held == zotero::source::Held::Linked && f.path.starts_with("attachments:")) {
         // Said before the work: it is a long one to do twice.
-        note("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, best before importing");
+        note("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, now or when importing again");
     }
     let report = if a.dry_run { dry(&plan) } else { carry_out(&plan, &data, &mut lib, a.by.as_deref()) };
     let doc = document(&p, &place, &data, &plan, &report, a.dry_run);
