@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the browser extension: Zotero's connector at the commit in zotero-pins/, with our changes
-# laid over it. Needs the pins (git submodule update --init zotero-pins/zotero-connectors
-# zotero-pins/zotero zotero-pins/translators), node and npm, jq, rsync and rsvg-convert.
+# laid over it. Needs the pins (it says how to get those that are missing), node and npm, jq, rsync
+# and rsvg-convert, and zip to pack.
 #
 #   extension/build.sh            from the pins, into target/extension/{chrome,firefox,safari}
 #   extension/build.sh again      the same from target/extension/source as it is now: to work on it
@@ -31,6 +31,9 @@ fail() { echo "$1" >&2; exit 1; }
 sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
 [ -f "$upstream/gulpfile.js" ] || fail "No pins in $pins: git submodule update --init zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators"
+for part in translate utilities zotero-schema; do
+	[ -n "$(ls -A "$upstream/src/$part" 2>/dev/null)" ] || fail "No src/$part in $upstream: git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema"
+done
 
 # Nothing of these is looked at when changes are saved
 left_out=(--exclude=.git --exclude=/node_modules --exclude=/build --exclude=/dist --exclude=/test

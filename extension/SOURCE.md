@@ -8,7 +8,7 @@ it. Zotero's sources are in `zotero-pins/`, unchanged; our changes are in `exten
 `overlay/`, smaller changes in `patches/`, the words in `strings/`. The same is public at
 https://github.com/ifsheldon/lanti.
 
-On Ubuntu 24.04 with Node 24 and npm 11 (macOS works too):
+On Linux or macOS with Node and npm (tried with Node 26 and npm 11):
 
 ```sh
 sudo apt-get install -y jq rsync librsvg2-bin patch
