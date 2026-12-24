@@ -79,11 +79,20 @@ if [ "$os" = linux ]; then
   esac
 fi
 
-dir="${READER_INSTALL:-$HOME/.local/bin}"
+# absolute <path>: a relative one, from this folder: the launcher entry, the receipt and the link
+# to the CLI are read from other folders.
+absolute() {
+  case "$1" in
+    /*) printf '%s\n' "$1" ;;
+    *) printf '%s\n' "$(pwd)/${1#./}" ;;
+  esac
+}
+
+dir="$(absolute "${READER_INSTALL:-$HOME/.local/bin}")"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 desktop="$data/applications/$id.desktop"
 if [ -n "${READER_APPLICATIONS:-}" ]; then
-  applications="$READER_APPLICATIONS"
+  applications="$(absolute "$READER_APPLICATIONS")"
 elif [ -w /Applications ]; then
   applications="/Applications"
 else
