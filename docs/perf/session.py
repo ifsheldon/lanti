@@ -99,6 +99,18 @@ def mem(pid):
         try: t+=next(int(l.split()[1]) for l in open(f'/proc/{q}/smaps_rollup') if l.startswith('Pss:'))
         except (OSError,StopIteration): pass
     return t/1024
+DRIVER=re.compile(r'nvidia|libcuda|/(libGL|libEGL|libOpenGL|libgbm|libdrm|libvulkan|libgallium|libLLVM|dri/)',re.I)
+def driver(pid):
+    """The part of mem() that is the graphics driver's files: NVIDIA's, and the system's own that come with them (Mesa, LLVM). What the driver allocates besides can't be told from the app's."""
+    t=0
+    for q in tree(pid):
+        ours=False
+        try:
+            for l in open(f'/proc/{q}/smaps'):
+                if re.match(r'[0-9a-f]+-[0-9a-f]+ ',l): ours=bool(DRIVER.search(l.split(None,5)[5] if len(l.split(None,5))>5 else ''))
+                elif ours and l.startswith('Pss:'): t+=int(l.split()[1])
+        except OSError: pass
+    return t/1024
 def cpu(pid):
     t=0
     for q in tree(pid):

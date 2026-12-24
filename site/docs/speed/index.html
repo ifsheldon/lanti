@@ -72,26 +72,27 @@
 </nav></div>
 <article>
 <h1>Benchmarks</h1>
-<p class="line">Lanti starts 10 times as fast as Zotero, searches nearly twice as fast, and uses a quarter of the memory with ten papers open.</p>
+<p class="line">Lanti starts 7 times as fast as Zotero, searches more than twice as fast, and uses a quarter of the memory with ten papers open.</p>
 <h2 id="results"><a href="#results">Results</a></h2>
 <div class="table"><table>
 <thead><tr><th></th><th class="n">Lanti</th><th class="n">Zotero 11.0</th></tr></thead>
 <tbody>
-<tr><td>Start, 500 references</td><td class="n">86 ms</td><td class="n">876 ms</td></tr>
-<tr><td>Start, 5000 references</td><td class="n">159 ms</td><td class="n">1052 ms</td></tr>
-<tr><td>Search, 500 references</td><td class="n">41 ms</td><td class="n">79 ms</td></tr>
-<tr><td>Search, 5000 references</td><td class="n">42 ms</td><td class="n">106 ms</td></tr>
-<tr><td>Memory, library only, 500 references</td><td class="n">172 MB</td><td class="n">382 MB</td></tr>
-<tr><td>Memory, library only, 5000 references</td><td class="n">187 MB</td><td class="n">430 MB</td></tr>
-<tr><td>Memory, with ten PDFs open</td><td class="n">372 MB</td><td class="n">1536 MB</td></tr>
+<tr><td>Start, 500 references</td><td class="n">115 ms</td><td class="n">841 ms</td></tr>
+<tr><td>Start, 5000 references</td><td class="n">175 ms</td><td class="n">1058 ms</td></tr>
+<tr><td>Search, 500 references</td><td class="n">33 ms</td><td class="n">79 ms</td></tr>
+<tr><td>Search, 5000 references</td><td class="n">39 ms</td><td class="n">126 ms</td></tr>
+<tr><td>Memory, library only, 500 references</td><td class="n">161 MB</td><td class="n">379 MB</td></tr>
+<tr><td>Memory, library only, 5000 references</td><td class="n">178 MB</td><td class="n">426 MB</td></tr>
+<tr><td>Memory, with ten PDFs open</td><td class="n">367 MB</td><td class="n">1566 MB</td></tr>
+<tr><td>Of that, the graphics driver</td><td class="n">72 MB</td><td class="n">101 MB</td></tr>
 </tbody></table></div>
-<p>Measured on 22 December 2026. Each number is a median: of ten runs for startup and search, of five for memory.</p>
+<p>Measured on 24 December 2026. Each number is a median: of ten runs for startup and search, of five for memory.</p>
 <h2 id="method"><a href="#method">How we measured</a></h2>
 <p>A development version of Lanti and Zotero 11.0 ran on the same Linux computer with an NVIDIA graphics card, in windows of 1920×1080, with the same references and PDFs, both drawing with the graphics card.</p>
 <ul>
 <li><b>Start:</b> from opening the app to the first reference on screen.</li>
 <li><b>Search:</b> the search itself, to the results on screen. Zotero first waits half a second after you stop typing. We pressed Return, which makes it search at once, so that wait isn’t counted.</li>
-<li><b>Memory:</b> everything the app uses, not counting memory on the graphics card.</li>
+<li><b>Memory:</b> everything the app uses, not counting memory on the graphics card. The graphics driver’s part is the driver’s own files, which every app that draws with the card loads.</li>
 </ul>
 <h2 id="caveats"><a href="#caveats">Keep in mind</a></h2>
 <ul>

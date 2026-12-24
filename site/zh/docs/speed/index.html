@@ -72,26 +72,27 @@
 </nav></div>
 <article>
 <h1>性能测试</h1>
-<p class="line">兰亭启动比 Zotero 快 10 倍，搜索快将近 1 倍，同时开着 10 篇论文时只用四分之一的内存。</p>
+<p class="line">兰亭的启动速度是 Zotero 的 7 倍，搜索超过 2 倍，同时开着 10 篇论文时只用四分之一的内存。</p>
 <h2 id="results"><a href="#results">结果</a></h2>
 <div class="table"><table>
 <thead><tr><th></th><th class="n">兰亭</th><th class="n">Zotero 11.0</th></tr></thead>
 <tbody>
-<tr><td>启动，500 条文献</td><td class="n">86 毫秒</td><td class="n">876 毫秒</td></tr>
-<tr><td>启动，5000 条文献</td><td class="n">159 毫秒</td><td class="n">1052 毫秒</td></tr>
-<tr><td>搜索，500 条文献</td><td class="n">41 毫秒</td><td class="n">79 毫秒</td></tr>
-<tr><td>搜索，5000 条文献</td><td class="n">42 毫秒</td><td class="n">106 毫秒</td></tr>
-<tr><td>内存，只开文献库，500 条</td><td class="n">172 MB</td><td class="n">382 MB</td></tr>
-<tr><td>内存，只开文献库，5000 条</td><td class="n">187 MB</td><td class="n">430 MB</td></tr>
-<tr><td>内存，同时开着 10 篇 PDF</td><td class="n">372 MB</td><td class="n">1536 MB</td></tr>
+<tr><td>启动，500 条文献</td><td class="n">115 毫秒</td><td class="n">841 毫秒</td></tr>
+<tr><td>启动，5000 条文献</td><td class="n">175 毫秒</td><td class="n">1058 毫秒</td></tr>
+<tr><td>搜索，500 条文献</td><td class="n">33 毫秒</td><td class="n">79 毫秒</td></tr>
+<tr><td>搜索，5000 条文献</td><td class="n">39 毫秒</td><td class="n">126 毫秒</td></tr>
+<tr><td>内存，只开文献库，500 条</td><td class="n">161 MB</td><td class="n">379 MB</td></tr>
+<tr><td>内存，只开文献库，5000 条</td><td class="n">178 MB</td><td class="n">426 MB</td></tr>
+<tr><td>内存，同时开着 10 篇 PDF</td><td class="n">367 MB</td><td class="n">1566 MB</td></tr>
+<tr><td>其中显卡驱动</td><td class="n">72 MB</td><td class="n">101 MB</td></tr>
 </tbody></table></div>
-<p>2026 年 12 月 22 日测的。启动和搜索各测十次，内存测五次，取中间值。</p>
+<p>2026 年 12 月 24 日测的。启动和搜索各测十次，内存测五次，取中间值。</p>
 <h2 id="method"><a href="#method">怎么测的</a></h2>
 <p>兰亭的开发版和 Zotero 11.0 装在同一台带 NVIDIA 显卡的 Linux 电脑上，窗口都是 1920×1080，放的是同样的文献和 PDF，画面都用显卡来画。</p>
 <ul>
 <li><b>启动：</b>从打开应用，到第一条文献显示出来。</li>
 <li><b>搜索：</b>只算搜索本身，到结果显示出来为止。Zotero 在你停止输入后会先等半秒再搜，我们按回车让它立即搜，所以这半秒没有算进去。</li>
-<li><b>内存：</b>应用占用的总量，不含显存。</li>
+<li><b>内存：</b>应用占用的总量，不含显存。其中显卡驱动那部分，是驱动自己的文件，用显卡来画的应用都要加载。</li>
 </ul>
 <h2 id="caveats"><a href="#caveats">要注意的</a></h2>
 <ul>

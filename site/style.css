@@ -112,17 +112,24 @@ section.part { padding: 140px 0; }
 .speed { display: grid; grid-template-columns: 5fr 7fr; gap: 72px; align-items: center; }
 .speed .line { margin-top: 20px; max-width: 22em; }
 .speed .how { display: inline-block; margin-top: 20px; font-size: 16px; }
-.chart { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+.chart { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
 .chart dt { margin-top: 20px; font-size: 20px; font-weight: 600; color: var(--strong); text-align: center; }
 .chart dt small { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: .3em; }
-.chart dl { display: flex; flex-direction: column-reverse; }
+.chart dl { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: 380px; align-items: end; }
 .col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; font-size: 15px; color: var(--muted); }
 .col b { font-size: 22px; line-height: 1.5; font-weight: 600; color: var(--strong); font-variant-numeric: tabular-nums; }
 /* The tallest column takes what the two labels leave; the others are their true share of it. */
 .col div { height: calc((380px - 70px) * var(--share)); overflow: hidden; }
-.col i { display: block; height: 100%; border-radius: 4px 4px 0 0; background: var(--bar); }
-.col.us i { background: var(--accent); }
+.col i { --fill: var(--bar); display: block; height: 100%; border-radius: 4px 4px 0 0; background: var(--fill); }
+.col.us i { --fill: var(--accent); }
+/* Two parts: the app's own below, the graphics driver's (`--driver`, its share of the column) striped above. */
+.col.split i { display: flex; flex-direction: column; gap: 2px; background: none; }
+.col.split i::before { content: ""; height: calc(100% * var(--driver)); border-radius: 4px 4px 0 0; }
+.col.split i::after { content: ""; flex: 1; background: var(--fill); }
+.col.split i::before, .chart .key::before { background: repeating-linear-gradient(135deg, var(--fill) 0 2px, transparent 2px 5px) color-mix(in srgb, var(--fill) 22%, transparent); }
+.chart .key { --fill: var(--muted); order: -1; display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.chart .key::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--fill); }
 .col.us { color: var(--strong); font-weight: 600; }
 .col span { height: 34px; padding-top: 8px; border-top: 1px solid var(--line-strong); margin-inline: -5px; line-height: 1.5; }
 /* Each column slides up from behind its base line, the taller the longer: Lanti's are there while
@@ -322,6 +329,7 @@ section.part { padding: 140px 0; }
   .agent .stack { aspect-ratio: 1 / 1.05; }
   .agent .stack picture img { position: absolute; max-width: none; width: 142%; height: auto; inset: auto auto 0 -20%; }
   .chart { gap: 18px; }
+  .chart .key { gap: 6px; margin-inline: -16px; font-size: 13px; }
   .cols { height: 300px; gap: 4px; }
   .col div { height: calc((300px - 64px) * var(--share)); }
   .col { font-size: 13px; }

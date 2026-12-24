@@ -14,4 +14,6 @@ r=[q for q in R if 'ten' in q]
 if r:
     print('ten PDFs')
     for k,name in (('library','library alone'),('one','one open'),('ten','ten open'),('late','ten open, 15 s later')): line(name,'MB',lambda q:q[k][0],r)
+    r1=[q for q in r if 'driver' in q]
+    if r1: line('ten open, driver files','MB',lambda q:q['driver'],r1); line('ten open, the rest','MB',lambda q:q['ten'][0]-q['driver'],r1)
     line('ten open, GPU memory','MB',lambda q:q['ten'][1],r); line('idle CPU','%',lambda q:q['idle_cpu'],r)
