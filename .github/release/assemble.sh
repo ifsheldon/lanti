@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # assemble.sh <in> <dist>: gathers the release files from the verified artifacts in <in>/<name>/
 # into <dist>, refusing any file that is not a release file of RELEASE_VERSION or that two
-# artifacts both hold, and requiring every one. Then it writes install.sh and install.ps1
+# artifacts both hold, and requiring every one. Then it signs the .rpm files (sign-rpm.sh, with
+# RPM_SIGNING_KEY) and writes install.sh and install.ps1
 # (render-install.sh), <dist>/SHA256SUMS over everything, its signatures (sign-checksums.sh, with
 # RELEASE_SIGNING_KEY) and the manifests the app's updater and the CLI's `update` read (release-manifest.sh, with
 # RELEASE_SEQUENCE). The build artifacts' own SHA256SUMS are skipped.
@@ -31,6 +32,7 @@ done
 for release in "${files[@]}"; do
   [ -f "$dist/$release" ] || die "The release lacks $release."
 done
+bash "$here/sign-rpm.sh" "$dist"
 bash "$here/render-install.sh" "$dist/install.sh"
 bash "$here/render-install.sh" "$dist/install.ps1"
 sums=$(mktemp)

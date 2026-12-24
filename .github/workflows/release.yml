@@ -7,7 +7,7 @@ name: Release
 #
 # - build-* run the repository's code, read-only, with no environment and no secret.
 # - sign-macos and draft run in the `release` environment, which holds the keys: Apple's for the
-#   one, RELEASE_SIGNING_KEY for the other. They check out only the release scripts and the files
+#   one, RELEASE_SIGNING_KEY and RPM_SIGNING_KEY for the other. They check out only the release scripts and the files
 #   that name the product, check every artifact against the digest its build reported, and run none
 #   of them.
 # - verify-macos then runs what was signed, again with no environment and no secret.
@@ -325,9 +325,14 @@ jobs:
             signed-macos=${{ needs.sign-macos.outputs.digest }}
             windows-x64=${{ needs.build-windows-x64.outputs.digest }}
             windows-arm64=${{ needs.build-windows-arm64.outputs.digest }}
+      - name: Get rpm's tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm
       - name: Gather and sign
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          RPM_SIGNING_KEY: ${{ secrets.RPM_SIGNING_KEY }}
         run: bash .github/release/assemble.sh "$RUNNER_TEMP/in" "$RUNNER_TEMP/dist"
       - name: Draft the release
         env:

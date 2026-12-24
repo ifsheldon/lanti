@@ -71,7 +71,10 @@
 ## 4. 发布之前
 
 - [ ] 用 0.1.0-alpha.2 重新跑一遍发布流程。2026-12-23 的 alpha.1 草稿不公开：它的 `install.sh` 以 root 运行时，装上的程序归编号 1001 的用户，他能改 root 运行的程序；Windows 上应用开着时卸不掉。
-- [ ] `.rpm` 没有签名，所有者决定签不签。在 Fedora 45 上试过：`dnf install ./<文件>.rpm` 能装，只提醒一句跳过了签名检查；`rpm -i` 拒绝没有签名的包。不签的话，下载页写 `dnf install`。
+- [ ] 给 `.rpm` 签名。脚本写好了（`.github/release/sign-rpm.sh`、`new-rpm-key.sh`），2026-12-24 用临时密钥在 Ubuntu 24.04 上签、在 Fedora 45 上装过：导入公钥后 `rpm -i` 能装，没签的和改过的都拒绝。没有密钥时流程照常走，`.rpm` 不签。所有者要做的：
+  - [ ] 运行 `.github/release/new-rpm-key.sh <私钥文件>`，把生成的公钥 `.github/release/rpm-signing.asc` 提交进来。
+  - [ ] 把私钥存进 `release` 环境，名字是 `RPM_SIGNING_KEY`，另外备份一份：换一把的话，导入过旧公钥的人都要重新导入。
+  - [ ] 下载页和 `.github/release/notes.md` 写上 `dnf install ./<文件>.rpm`，和用 `rpm -i` 的人先要导入的公钥。
 - [ ] 公开以后改这几处，中英文都改，官网的改完运行 `scripts/site-docs.py`：
   - 还写着“正在准备”或没有安装包的：README 的现状、官网的下载页、开始使用、常见问题。
   - 还没提到 Safari 的：README、官网的从浏览器保存、`llms.txt` 里它的那一句。macOS 应用带着 Safari 的扩展。
