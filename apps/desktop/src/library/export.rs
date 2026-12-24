@@ -70,10 +70,8 @@ pub fn poll(s: &mut App) -> bool {
                 notice::show(s, done, None);
             } else {
                 // Not a plain success: it stays until closed, and names what's missing.
-                let shown: Vec<&str> = left.iter().take(2).map(|(k, _)| k.as_str()).collect();
-                let more = left.len() - shown.len();
-                let keys = if more == 0 { shown.join(", ") } else { t::library_keys_and_more(shown.join(", "), more) };
-                let title = format!("{done} {}", t::library_bib_left_out(left.len() as u64, keys));
+                let keys: Vec<String> = left.iter().map(|(k, _)| k.clone()).collect();
+                let title = format!("{done} {}", t::library_bib_left_out(left.len() as u64, notice::some_of(&keys)));
                 let details = left.iter().map(|(_, why)| why.as_str()).collect::<Vec<_>>().join("\n");
                 tracing::warn!("exported the BibTeX without {}", left.len());
                 s.library.failed = Some(Failed { title, details: Some(details), shown: false });

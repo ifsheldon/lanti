@@ -31,7 +31,8 @@ use crate::app::App;
 use crate::windows::Id;
 use crate::chrome::Countdown;
 use lanti_library::link::{self, Unlinked};
-use lanti_library::{Item, Project, listing, scan};
+use lanti_library::scan::{self, Library};
+use lanti_library::{Error, Item, Project, listing};
 use reader_i18n::t;
 use rune::Tx;
 use std::collections::{HashMap, HashSet};
@@ -214,11 +215,22 @@ impl Pending {
         self.batches.push(b);
     }
 
+    /// `b`, taken back, in view again.
+    fn show(&mut self, b: &Batch) {
+        for dir in b.items.iter().map(|(dir, _)| dir).chain(&b.outside) {
+            self.hidden.remove(dir);
+        }
+        if let Some((path, _)) = &b.collection {
+            self.hidden_collections.remove(&(b.root.clone(), path.clone()));
+        }
+        self.changed();
+    }
+
     /// Hand `b` to the trash, on a thread.
     fn send(&mut self, b: Batch) {
         let folders = b.collection.as_ref().map_or_default(|(_, f)| f.clone());
         let (root, items) = (b.root.clone(), b.items.clone());
-        let job = Job::spawn("library-trash", move || trash(&root, items, folders));
+        let job = Job::spawn("library-trash", move || trash(&read(&root), items, folders));
         self.going.push(Going { window: b.window, root: b.root, items: b.items, outside: b.outside, collection: b.collection, job });
     }
 }
@@ -296,14 +308,11 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
     others.sort_unstable();
     others.dedup();
     let others: Vec<String> = others.into_iter().map(super::links::shown).collect();
-    let mut words = match items.as_slice() {
-        [one] => t::library_moved_to_trash(&one.key),
-        _ => t::library_moved_many_to_trash(items.len() as u64),
-    };
-    if !others.is_empty() {
-        words = format!("{words} {}", t::library_also_out_of(super::links::some_of(&others)));
-    }
     let items: Vec<(PathBuf, String)> = items.into_iter().map(|i| (i.dir.clone(), i.key.clone())).collect();
+    let mut words = moved_words(&items);
+    if !others.is_empty() {
+        words = format!("{words} {}", t::library_also_out_of(notice::some_of(&others)));
+    }
     step_past(&mut s.library, &dirs);
     if !items.is_empty() {
         s.library.put_out(root.clone(), Out { items, ..Out::default() }, words, tx);
@@ -422,13 +431,7 @@ pub fn undo(s: &mut App, tx: &mut Tx) {
         let mut p = st.back.trash.borrow_mut();
         let Some(at) = p.batches.iter().rposition(|b| b.window == st.me) else { return };
         let b = p.batches.remove(at);
-        for dir in b.items.iter().map(|(dir, _)| dir).chain(&b.outside) {
-            p.hidden.remove(dir);
-        }
-        if let Some((path, _)) = &b.collection {
-            p.hidden_collections.remove(&(b.root.clone(), path.clone()));
-        }
-        p.changed();
+        p.show(&b);
         // The pill moves to the batch before, if any: it runs on from what it had left.
         if let Some(prev) = p.latest_mut(st.me) {
             prev.countdown.hover(false, tx);
@@ -450,6 +453,49 @@ pub fn undo(s: &mut App, tx: &mut Tx) {
     }
 }
 
+/// Where a paper that is being added again was.
+#[derive(PartialEq, Eq)]
+pub(super) enum Was {
+    /// In view, or within its Undo's time and in view again.
+    Here,
+    /// On its way to the trash: what's asked for has to wait for the answer.
+    Going,
+}
+
+/// The item in `dir` is wanted after all (the same paper is being added): its Delete, when it is
+/// still within its Undo's time, is taken back for it; a collection's, whole.
+pub(super) fn take_back(s: &mut App, dir: &Path) -> Was {
+    let st = &mut s.library;
+    {
+        let mut p = st.back.trash.borrow_mut();
+        if !p.hides(dir) {
+            return Was::Here;
+        }
+        let Some(at) = p.batches.iter().position(|b| b.items.iter().any(|(d, _)| d == dir) || b.outside.iter().any(|d| d == dir)) else { return Was::Going };
+        let b = &mut p.batches[at];
+        if b.collection.is_none() && b.items.len() > 1 {
+            b.items.retain(|(d, _)| d != dir);
+            b.words = moved_words(&b.items);
+            p.hidden.remove(dir);
+            p.changed();
+        } else {
+            let b = p.batches.remove(at);
+            p.show(&b);
+        }
+    }
+    st.back.redraw();
+    st.hidden_changed();
+    Was::Here
+}
+
+/// What the pill says of `items` deleted.
+fn moved_words(items: &[(PathBuf, String)]) -> String {
+    match items {
+        [(_, key)] => t::library_moved_to_trash(key),
+        _ => t::library_moved_many_to_trash(items.len() as u64),
+    }
+}
+
 /// Ctrl/Cmd+Z in the library: there's a Delete to take back.
 pub fn can_undo(s: &App) -> bool {
     super::shown(s) && s.library.back.trash.borrow().latest(s.library.me).is_some()
@@ -460,17 +506,21 @@ fn refused(items: Vec<(PathBuf, String)>, folders: Vec<PathBuf>, why: &str) -> W
     Went { items: items.into_iter().map(|(dir, key)| (dir, key, Err(why.to_string()))).collect(), folders: folders.into_iter().map(|f| (f, Err(why.to_string()))).collect(), ..Went::default() }
 }
 
+/// The project at `root`, for its links as they are now.
+fn read(root: &Path) -> Result<Library, Error> {
+    Project::open(root, crate::brand::PROJECT_FILE).map(|p| scan::scan(&p))
+}
+
 /// Item folders to the trash, each one's links removed once it's there; or a collection's
-/// folders, each item then as its folder went. The project at `root` is read again for its links
-/// as they are now: before a collection goes, the papers in it that are in another one too are
-/// moved there, and when one can't be, the collection stays.
-fn trash(root: &Path, items: Vec<(PathBuf, String)>, folders: Vec<PathBuf>) -> Went {
-    let lib = Project::open(root, crate::brand::PROJECT_FILE).map(|p| scan::scan(&p));
+/// folders, each item then as its folder went. `lib` is the project just read: before a
+/// collection goes, the papers in it that are in another one too are moved there, and when one
+/// can't be, the collection stays.
+fn trash(lib: &Result<Library, Error>, items: Vec<(PathBuf, String)>, folders: Vec<PathBuf>) -> Went {
     let mut w = Went::default();
     if folders.is_empty() {
         for (dir, key) in items {
             let r = super::platform::to_trash(&dir);
-            if let (Ok(()), Ok(lib)) = (&r, &lib) {
+            if let (Ok(()), Ok(lib)) = (&r, lib) {
                 let links = lib.items.iter().find(|i| i.dir == dir).into_iter().flat_map(|i| lib.links_to(i));
                 w.unlinked.extend(links.filter_map(|l| link::remove(&l.dir).err().map(|e| (l.dir.clone(), e))));
             }
@@ -480,9 +530,9 @@ fn trash(root: &Path, items: Vec<(PathBuf, String)>, folders: Vec<PathBuf>) -> W
     }
     let lib = match lib {
         Ok(lib) => lib,
-        Err(e) => return refused(items, folders, &super::why::why(&e)),
+        Err(e) => return refused(items, folders, &super::why::why(e)),
     };
-    let r = link::rescue(&lib, &folders);
+    let r = link::rescue(lib, &folders);
     if let Some(e) = &r.stopped {
         w = refused(items, folders, &super::why::why(e));
     } else {
@@ -516,9 +566,16 @@ pub(super) fn on_quit(back: &Back) {
         (std::mem::take(&mut p.batches), std::mem::take(&mut p.going))
     };
     let mut gone: Vec<(PathBuf, String)> = Vec::new();
+    // Each project is read once, not once per Delete; again after a collection's, which moves
+    // the papers that are in another one too.
+    let mut lib: Option<(PathBuf, Result<Library, Error>)> = None;
     for b in batches {
         let folders = b.collection.map(|(_, f)| f).unwrap_or_default();
-        let went = trash(&b.root, b.items, folders);
+        let whole = !folders.is_empty();
+        lib.take_if(|(root, _)| *root != b.root);
+        let (_, project) = lib.get_or_insert_with(|| (b.root.clone(), read(&b.root)));
+        let went = trash(project, b.items, folders);
+        lib.take_if(|_| whole);
         for (dir, key, r) in went.items {
             match r {
                 Ok(()) => gone.push((b.root.clone(), key)),
@@ -615,6 +672,7 @@ impl Back {
             self.tell(g.window, News::Failed(Failed { title: t::library_couldnt_trash(key), details: Some(why), shown: false }));
         }
         self.reload(&g.root, &dirs);
+        self.after_trash(&dirs);
         self.redraw();
     }
 

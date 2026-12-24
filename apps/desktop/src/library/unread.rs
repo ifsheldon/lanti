@@ -12,9 +12,6 @@ use rune::{Align, El, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 use rune_theme_opencode::icons as ic;
 
-/// How many folders are named before "and n more".
-const NAMED: usize = 3;
-
 struct Unread {
     title: String,
     about: String,
@@ -30,9 +27,8 @@ fn unread(s: &App) -> Option<Unread> {
     let made = |p: &ScanProblem| p.made_by_adding && lib.items.iter().any(|i| i.dir.starts_with(&p.path));
     let hidden: Vec<&ScanProblem> = lib.problems.iter().filter(|p| p.hides_items() && !made(p)).collect();
     let first = hidden.first()?;
-    let names: Vec<String> = hidden.iter().take(NAMED).map(|p| p.path.strip_prefix(&lib.project.root).unwrap_or(&p.path).display().to_string()).collect();
-    let names = names.join(", ");
-    let names = if hidden.len() > NAMED { t::library_keys_and_more(names, hidden.len() - NAMED) } else { names };
+    let names: Vec<String> = hidden.iter().map(|p| p.path.strip_prefix(&lib.project.root).unwrap_or(&p.path).display().to_string()).collect();
+    let names = super::notice::some_of(&names);
     if hidden.iter().all(|p| p.made_by_adding) {
         return Some(Unread { title: t::library_no_refs(names), about: t::library_no_refs_about(t::library_empty()), settings: false, fresh: true });
     }

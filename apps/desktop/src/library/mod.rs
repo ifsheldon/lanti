@@ -778,6 +778,8 @@ fn heard(s: &mut App, tx: &mut Tx) -> bool {
             News::Failed(f) => s.library.failed = Some(f),
             News::Notice(words, action) => notice::show(s, words, action),
             News::Added(d) => ingest::landed(s, *d, tx),
+            News::Left(l) => ingest::left_out(s, *l),
+            News::Again(job) => ingest::after_trash(s, *job),
             News::Go(todo) => moves::start(s, *todo),
             News::Keyed(k, r) => fields::keyed(s, &k, r, tx),
             News::Named(n, r) => collections::named(s, &n, r, tx),

@@ -20,7 +20,7 @@
 //! window that added it ([`Adds`]).
 
 use super::back::{Back, News};
-use super::jobs::guarded;
+use super::jobs::{self, guarded};
 use super::{Failed, Pick, State, network, notice, platform};
 use crate::app::App;
 use crate::edit::Closing;
@@ -32,6 +32,11 @@ use rune::{TextEdit, Tx};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// How often what the worker finished is taken in, while more is coming: each time the table is
+/// sorted and filtered again, which for every paper of a long file was all the app did.
+const TAKEN_IN: Duration = Duration::from_millis(100);
 
 /// The Add… field's key.
 pub const FIELD: &str = "library-add-field";
@@ -84,11 +89,60 @@ pub struct Unsure {
     root: PathBuf,
 }
 
+/// Files dropped or pasted, being read on a thread to see what each is: a reference file of
+/// thousands of records, or files on a slow disk, take a while. Until then each has a row.
+struct Sorting {
+    job: jobs::Job<Sorted>,
+    rows: Vec<u64>,
+    files: Vec<PathBuf>,
+    root: PathBuf,
+    collection: String,
+    window: Id,
+}
+
+/// What dropped files are.
+struct Sorted {
+    /// What to add.
+    reqs: Vec<Request>,
+    /// Those nothing recognises.
+    unsure: Vec<PathBuf>,
+    /// Those that can't be read, and why.
+    unread: Vec<(PathBuf, String)>,
+}
+
+/// What of a window's dropped files isn't being added: it says so, or asks.
+pub struct Left {
+    root: PathBuf,
+    collection: String,
+    unsure: Vec<PathBuf>,
+    unread: Vec<(PathBuf, String)>,
+}
+
+/// Something that couldn't be added, and why.
+struct Failure {
+    label: String,
+    why: String,
+    tried: Tried,
+}
+
+enum Tried {
+    Job(Box<Job>),
+    /// A dropped file that couldn't be read, and the collection it was dropped on.
+    File(PathBuf, String),
+}
+
+impl Failure {
+    fn file(path: PathBuf, why: String, collection: String) -> Failure {
+        Failure { label: name_of(&path), why, tried: Tried::File(path, collection) }
+    }
+}
+
 /// What every window adds goes through here: one input at a time, whatever project it's for.
 #[derive(Default)]
 pub struct Queue {
-    /// Inputs waiting or under way, in order, of every project.
-    rows: Vec<Row>,
+    /// Inputs waiting or under way, in order, of every project. Shared with the windows, which
+    /// take them each time they change.
+    rows: Vec<Arc<Row>>,
     /// Bumped whenever `rows` changes.
     rev: u64,
     next: u64,
@@ -96,6 +150,12 @@ pub struct Queue {
     batches: BTreeMap<PathBuf, (usize, usize)>,
     /// The person quits without waiting for what's left: in which quit (`windows::Shared::quits`).
     quit_now: Option<u64>,
+    /// In the order they were dropped.
+    sorting: VecDeque<Sorting>,
+    /// Inputs that are a paper on its way to the trash, by its folder: added once it's gone.
+    after_trash: Vec<(PathBuf, Job)>,
+    /// When results were last taken in.
+    taken: Option<rune::time::Instant>,
     shared: Arc<Mutex<Shared>>,
 }
 
@@ -103,15 +163,15 @@ pub struct Queue {
 #[derive(Default)]
 pub struct Adds {
     /// The shown project's inputs waiting or under way (`Queue::rows`, as last looked).
-    pub rows: Vec<Row>,
+    pub rows: Vec<Arc<Row>>,
     /// The project and the queue's `rev` they were taken at.
     at: Option<(PathBuf, u64)>,
     /// How many of how many, when it's several (for "3 of 12").
     pub progress: Option<(usize, usize)>,
     /// The items this window's batch added into the project shown.
     added: Vec<PathBuf>,
-    /// This batch's inputs that failed, and why: the error pill, and Try again.
-    failures: Vec<(Job, String)>,
+    /// This batch's inputs that failed: the error pill, and Try again.
+    failures: Vec<Failure>,
     /// Questions waiting for an answer, the first one asked.
     pub questions: VecDeque<Question>,
     /// What came in that nothing recognises, waiting to hear whether to add it all the same.
@@ -138,7 +198,7 @@ pub struct Away {
     there: Vec<(String, PathBuf)>,
     /// Another arXiv version of an item there: asked when the person goes to that project.
     versions: Vec<(String, Job)>,
-    failed: Vec<(Job, String)>,
+    failed: Vec<Failure>,
 }
 
 /// A job finished: what came of it, and why its annotations couldn't follow a replaced PDF.
@@ -169,16 +229,65 @@ impl Queue {
 
     /// Queue `reqs` for `project`.
     fn add(&mut self, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions) {
-        let mut jobs = Vec::new();
-        for req in reqs {
-            self.next += 1;
-            let label = label(&req);
-            self.rows.push(Row { id: self.next, label: label.clone(), root: project.to_path_buf(), window: me });
-            jobs.push(Job { id: self.next, label, req, opts: opts.clone(), root: project.to_path_buf(), window: me });
-        }
-        self.batches.entry(project.to_path_buf()).or_default().0 += jobs.len();
-        self.rev += 1;
+        self.add_at(self.rows.len(), me, project, reqs, opts);
+    }
+
+    /// Queue `reqs`, their rows from the one at `at` on.
+    fn add_at(&mut self, at: usize, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions) {
+        let labels: Vec<String> = reqs.iter().map(label).collect();
+        let first = self.row(at, me, project, labels.clone());
+        let jobs = (first..).zip(reqs.into_iter().zip(labels)).map(|(id, (req, label))| Job { id, label, req, opts: opts.clone(), root: project.to_path_buf(), window: me }).collect();
         self.push(jobs);
+    }
+
+    /// Rows for `labels` from the one at `at` on, numbered from the number given.
+    fn row(&mut self, at: usize, me: Id, project: &Path, labels: Vec<String>) -> u64 {
+        let (first, n) = (self.next, labels.len());
+        self.rows.splice(at..at, (first..).zip(labels).map(|(id, label)| Arc::new(Row { id, label, root: project.to_path_buf(), window: me })));
+        self.next += n as u64;
+        self.batches.entry(project.to_path_buf()).or_default().0 += n;
+        self.rev += 1;
+        first
+    }
+
+    /// Queue what `files` turn out to be ([`Queue::take_sorted`]) for `project`, in `collection`.
+    fn sort(&mut self, me: Id, project: &Path, files: Vec<PathBuf>, collection: String) {
+        let first = self.row(self.rows.len(), me, project, files.iter().map(|f| name_of(f)).collect());
+        let todo = files.clone();
+        let job = jobs::Job::spawn("library-sort", move || sort(todo));
+        self.sorting.push_back(Sorting { job, rows: (first..self.next).collect(), files, root: project.to_path_buf(), collection, window: me });
+    }
+
+    /// Dropped files a thread has looked at: what they are queued in place of their rows, and
+    /// what isn't to be added given back for the window they were dropped in.
+    fn take_sorted(&mut self) -> Vec<(Id, Left)> {
+        let mut out = Vec::new();
+        while let Some(r) = self.sorting.front().and_then(|s| s.job.poll())
+            && let Some(s) = self.sorting.pop_front()
+        {
+            let r = r.unwrap_or_else(|e| Sorted { reqs: Vec::new(), unsure: Vec::new(), unread: s.files.into_iter().map(|f| (f, super::why::why(&e))).collect() });
+            let at = self.rows.iter().position(|r| s.rows.contains(&r.id)).unwrap_or(self.rows.len());
+            self.drop_rows(&s.root, &s.rows);
+            self.add_at(at, s.window, &s.root, r.reqs, &AddOptions { collection: s.collection.clone(), ..AddOptions::default() });
+            self.settle();
+            out.push((s.window, Left { root: s.root, collection: s.collection, unsure: r.unsure, unread: r.unread }));
+        }
+        out
+    }
+
+    /// The rows `ids`, of the project at `root`, go without having been done.
+    fn drop_rows(&mut self, root: &Path, ids: &[u64]) {
+        let ids: std::collections::HashSet<u64> = ids.iter().copied().collect();
+        self.rows.retain(|r| !ids.contains(&r.id));
+        self.rev += 1;
+        if let Some(b) = self.batches.get_mut(root) {
+            b.0 = b.0.saturating_sub(ids.len());
+        }
+    }
+
+    /// `job` is the paper in `dir`, on its way to the trash: added once it's gone.
+    fn wait_for_trash(&mut self, dir: PathBuf, job: Job) {
+        self.after_trash.push((dir, job));
     }
 
     /// Hand `jobs` to the worker, starting it if it's stopped.
@@ -219,25 +328,30 @@ impl Queue {
 
     /// What hasn't started of the project at `root` is dropped; the one under way finishes.
     fn cancel(&mut self, root: &Path) {
-        let dropped: Vec<u64> = {
+        let mut dropped: Vec<u64> = {
             let mut sh = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let (gone, kept): (VecDeque<Job>, VecDeque<Job>) = std::mem::take(&mut sh.jobs).into_iter().partition(|j| j.root == root);
             sh.jobs = kept;
             drop(sh);
             gone.into_iter().map(|j| j.id).collect()
         };
-        self.rows.retain(|r| !dropped.contains(&r.id));
-        self.rev += 1;
-        if let Some(b) = self.batches.get_mut(root) {
-            b.0 = b.0.saturating_sub(dropped.len());
-        }
+        let (gone, kept): (VecDeque<Sorting>, VecDeque<Sorting>) = std::mem::take(&mut self.sorting).into_iter().partition(|s| s.root == root);
+        self.sorting = kept;
+        dropped.extend(gone.into_iter().flat_map(|s| s.rows));
+        self.drop_rows(root, &dropped);
         self.settle();
     }
 
     /// Window `from` closed: what it added is `to`'s to say from here.
     pub(super) fn hand_over(&mut self, from: Id, to: Id) {
         for r in self.rows.iter_mut().filter(|r| r.window == from) {
-            r.window = to;
+            Arc::make_mut(r).window = to;
+        }
+        for s in self.sorting.iter_mut().filter(|s| s.window == from) {
+            s.window = to;
+        }
+        for (_, j) in self.after_trash.iter_mut().filter(|(_, j)| j.window == from) {
+            j.window = to;
         }
         let mut sh = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         for j in sh.jobs.iter_mut().filter(|j| j.window == from) {
@@ -273,18 +387,23 @@ fn enqueue(s: &mut App, reqs: Vec<Request>, opts: AddOptions) {
     enqueue_to(s, project, reqs, opts);
 }
 
-/// Queue `reqs` for the project at `project`. Into the current one (the one shown, or being
+/// Queue `reqs` for the project at `project`.
+fn enqueue_to(s: &mut App, project: PathBuf, reqs: Vec<Request>, opts: AddOptions) {
+    queue(s, &project, |q, me| q.add(me, &project, reqs, &opts));
+}
+
+/// `add` to the queue, something for the project at `project`. Into the current one (the one shown, or being
 /// switched to) each shows as a row "recognising…" and counts in "3 of 12"; into another the
 /// add runs unseen and says what came of it when that project's last one is in (`report_away`).
-fn enqueue_to(s: &mut App, project: PathBuf, reqs: Vec<Request>, opts: AddOptions) {
+fn queue(s: &mut App, project: &Path, add: impl FnOnce(&mut Queue, Id)) {
     let st = &mut s.library;
-    let here = st.current.as_ref() == Some(&project);
-    if here && !st.back.ingest.borrow().has(&project, st.me) {
+    let here = st.current.as_deref() == Some(project);
+    if here && !st.back.ingest.borrow().has(project, st.me) {
         st.ingest.added.clear();
         st.ingest.failures.clear();
         st.failed = None;
     }
-    st.back.ingest.borrow_mut().add(st.me, &project, reqs, &opts);
+    add(&mut st.back.ingest.borrow_mut(), st.me);
     st.back.redraw();
     st.take_rows();
 }
@@ -310,10 +429,7 @@ fn work(shared: Arc<Mutex<Shared>>) {
             lib = match Project::open(&project, crate::brand::PROJECT_FILE) {
                 Ok(p) => Some((project.clone(), scan::scan(&p))),
                 Err(e) => {
-                    let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                    sh.results.push(Done { job, result: Err(AddError::Failed(e)), moved: None });
-                    drop(sh);
-                    super::wake();
+                    finish(&shared, Done { job, result: Err(AddError::Failed(e)), moved: None });
                     continue;
                 }
             };
@@ -328,9 +444,42 @@ fn work(shared: Arc<Mutex<Shared>>) {
         let r = r.unwrap_or_else(|e| Err(AddError::Failed(e)));
         // Why a replaced PDF's annotations couldn't be found again in the new one.
         let moved = r.as_ref().ok().and_then(|a| a.relocated.as_ref()?.as_ref().err()).map(ToString::to_string);
-        shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).results.push(Done { job, result: r, moved });
+        finish(&shared, Done { job, result: r, moved });
+    }
+}
+
+/// The worker has something for the windows: they are woken for the first of what waits, and take
+/// the rest with it (`Back::pump_ingest`).
+fn finish(shared: &Mutex<Shared>, d: Done) {
+    let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let first = sh.results.is_empty();
+    sh.results.push(d);
+    drop(sh);
+    if first {
         super::wake();
     }
+}
+
+/// What each of `files` is.
+fn sort(files: Vec<PathBuf>) -> Sorted {
+    let mut out = Sorted { reqs: Vec::new(), unsure: Vec::new(), unread: Vec::new() };
+    for f in files {
+        match ingest::classify(&f.to_string_lossy()) {
+            Ok(rs) if rs.iter().any(ingest::unsure) => out.unsure.push(f),
+            Ok(rs) => out.reqs.extend(rs),
+            // A reference file that doesn't read, say.
+            Err(e) if f.is_file() && e.os_error.is_none() => {
+                tracing::debug!("{}: {}", f.display(), e.message);
+                out.unsure.push(f);
+            }
+            Err(e) => out.unread.push((f, super::why::why(&e))),
+        }
+    }
+    out
+}
+
+fn name_of(file: &Path) -> String {
+    file.file_name().map_or_else(|| file.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
 /// What a row says for a request.
@@ -375,50 +524,64 @@ pub(super) fn add_sample(s: &mut App) {
     }
 }
 
-/// Files dropped on the library: PDFs and `.bib` files, into `collection` (none: the one picked).
-/// Files of another kind are asked about (`Unsure`).
+/// Files dropped on the library, into `collection` (none: the one picked).
 pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<String>) {
-    // Annotations are some paper's: beside one, nothing to add them to.
-    if super::exchange::all_xfdf(files) {
-        notice::show(s, t::library_drop_annotations_where().to_string(), None);
+    if only_annotations(s, files) {
         return;
     }
+    let Some(root) = shown_root(s) else { return };
     let collection = collection.unwrap_or_else(|| picked_collection(s));
-    let mut reqs = Vec::new();
-    let mut unread = Vec::new();
-    let mut unsure = Vec::new();
-    for f in files {
-        match ingest::classify(&f.to_string_lossy()) {
-            Ok(rs) if rs.iter().any(ingest::unsure) => unsure.push(f.clone()),
-            Ok(rs) => reqs.extend(rs),
-            // A reference file that doesn't read, say.
-            Err(e) if f.is_file() && e.os_error.is_none() => {
-                tracing::debug!("{}: {}", f.display(), e.message);
-                unsure.push(f.clone());
-            }
-            Err(e) => unread.push((f.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), super::why::why(&e))),
-        }
+    add_files(s, files, root, collection);
+}
+
+/// Files dropped or pasted, into `collection` of the project at `root`: PDFs and reference files
+/// are added, files of another kind asked about ([`Unsure`]), once a thread has seen which they
+/// are.
+fn add_files(s: &mut App, files: &[PathBuf], root: PathBuf, collection: String) {
+    queue(s, &root, |q, me| q.sort(me, &root, files.to_vec(), collection));
+}
+
+/// Annotations are some paper's: dropped beside one, there is nothing to add them to.
+fn only_annotations(s: &mut App, files: &[PathBuf]) -> bool {
+    let only = super::exchange::all_xfdf(files);
+    if only {
+        notice::show(s, t::library_drop_annotations_where().to_string(), None);
     }
-    report_unread(s, unread);
-    if !reqs.is_empty() {
-        enqueue(s, reqs, AddOptions { collection: collection.clone(), ..AddOptions::default() });
+    only
+}
+
+/// What of the files this window was given isn't being added (`News::Left`).
+pub(super) fn left_out(s: &mut App, l: Left) {
+    let here = is_here(s, &l.root);
+    let failed: Vec<Failure> = l.unread.into_iter().map(|(f, why)| Failure::file(f, why, l.collection.clone())).collect();
+    if here {
+        s.library.ingest.failures.extend(failed);
+        say_failures(s);
+    } else if !failed.is_empty() {
+        away(&mut s.library.ingest, &l.root).failed.extend(failed);
     }
-    if !unsure.is_empty() {
-        ask(s, What::Files(unsure), collection);
+    if !l.unsure.is_empty() {
+        ask(s, What::Files(l.unsure), l.root, l.collection);
     }
 }
 
+/// Whether what comes of adds into the project at `root` is said as it comes: it shows. Else
+/// (dropped on it from another, or switched away from) it is said together once its last one is
+/// in, in a notice with Show, failures in the error pill. So are those added from a reference
+/// file, whose tab shows and not the project.
+fn is_here(s: &App, root: &Path) -> bool {
+    s.library.current.as_deref() == Some(root) && !super::reffile::shown(s)
+}
+
 /// Ask whether to add `what` all the same.
-fn ask(s: &mut App, what: What, collection: String) {
-    if let Some(root) = shown_root(s) {
-        s.library.ingest.unsure.push_back(Unsure { what, collection, root });
-    }
+fn ask(s: &mut App, what: What, root: PathBuf, collection: String) {
+    s.library.ingest.unsure.push_back(Unsure { what, collection, root });
 }
 
 /// The answer: added as items to complete by hand (`ingest::as_is`), or not.
 pub fn answer_unsure(s: &mut App, add: bool) {
     let Some(u) = s.library.ingest.unsure.pop_front() else { return };
-    if !add || shown_root(s).as_ref() != Some(&u.root) {
+    if !add {
         return;
     }
     let reqs = match u.what {
@@ -432,7 +595,7 @@ pub fn answer_unsure(s: &mut App, add: bool) {
             }
         },
     };
-    enqueue(s, reqs, AddOptions { collection: u.collection, ..AddOptions::default() });
+    enqueue_to(s, u.root, reqs, AddOptions { collection: u.collection, ..AddOptions::default() });
 }
 
 /// The clipboard's picture as a file for ingest to copy, named what its item's title will be, in
@@ -479,27 +642,15 @@ pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
 /// are added there unseen and a notice says what came of them (`report_away`). The CLI's
 /// `lib add <file> --project <dir>` is the same add; staying or going is the app's preference.
 pub fn drop_on_project(s: &mut App, files: &[PathBuf], project: PathBuf) {
-    if super::exchange::all_xfdf(files) {
-        notice::show(s, t::library_drop_annotations_where().to_string(), None);
+    if only_annotations(s, files) {
         return;
     }
-    let mut reqs = Vec::new();
-    let mut unread = Vec::new();
-    for f in files {
-        match ingest::classify(&f.to_string_lossy()) {
-            Ok(rs) => reqs.extend(rs),
-            Err(e) => unread.push((f.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), super::why::why(&e))),
-        }
-    }
     if super::first_run::drop_switches() {
-        // Switched first: the requests are bound to the project they're for, so they land there
-        // however long it takes to read (`Job::root`), and switching clears the old one's errors.
+        // Switched first: they are bound to the project they're for, so they land there however
+        // long it takes to read (`Job::root`), and switching clears the old one's errors.
         super::switch(s, project.clone());
     }
-    report_unread(s, unread);
-    if !reqs.is_empty() {
-        enqueue_to(s, project, reqs, AddOptions::default());
-    }
+    add_files(s, files, project, String::new());
 }
 
 /// Whether a drag carries something the library takes: a PDF or a `.bib` (by name; a PDF without
@@ -553,10 +704,11 @@ pub fn import(s: &mut App, content: &rune::ClipboardContent) {
     match requests_in(text) {
         Ok(reqs) => enqueue(s, reqs, AddOptions { collection: picked_collection(s), ..AddOptions::default() }),
         Err(why) => {
+            let Some(root) = shown_root(s) else { return };
             let collection = picked_collection(s);
             match content.image() {
-                _ if !text.trim().is_empty() => ask(s, What::Text(text.trim().to_string(), why), collection),
-                Some(picture) => ask(s, What::Picture(Arc::from(picture.png())), collection),
+                _ if !text.trim().is_empty() => ask(s, What::Text(text.trim().to_string(), why), root, collection),
+                Some(picture) => ask(s, What::Picture(Arc::from(picture.png())), root, collection),
                 None => s.library.failed = Some(Failed { title: t::library_couldnt_add_pasted().to_string(), details: Some(why.to_string()), shown: true }),
             }
         }
@@ -587,13 +739,19 @@ pub fn open_field(s: &mut App, tx: &mut Tx) {
     tx.focus_when_shown(FIELD, false);
 }
 
-/// Files that aren't anything ingest takes, said once in the error pill.
-fn report_unread(s: &mut App, unread: Vec<(String, String)>) {
-    if let Some((name, _)) = unread.first() {
-        let title = if unread.len() == 1 { t::library_couldnt_add(name) } else { t::library_couldnt_add_n(unread.len() as u64) };
-        let why = unread.iter().map(|(n, e)| format!("{n}: {e}")).collect::<Vec<_>>().join("\n");
-        s.library.failed = Some(Failed { title, details: Some(why), shown: false });
-    }
+/// Things that couldn't be added, in one error pill; into the project named `to`, when it isn't
+/// the one that shows.
+fn couldnt_add(failures: &[Failure], to: Option<&str>) -> Option<Failed> {
+    let first = failures.first()?;
+    let n = failures.len() as u64;
+    let title = match to {
+        None if n == 1 => t::library_couldnt_add(&first.label),
+        None => t::library_couldnt_add_n(n),
+        Some(name) if n == 1 => t::library_couldnt_add_to(&first.label, name),
+        Some(name) => t::library_couldnt_add_n_to(n, name),
+    };
+    let why = failures.iter().map(|f| format!("{}: {}", f.label, f.why)).collect::<Vec<_>>().join("\n");
+    Some(Failed { title, details: Some(why), shown: false })
 }
 
 /// Stop: what hasn't started is dropped; the one under way finishes. Only the current project's:
@@ -615,7 +773,7 @@ pub fn switched(s: &mut App) {
     let a = &mut st.ingest;
     let (added, failed) = (std::mem::take(&mut a.added), std::mem::take(&mut a.failures));
     let questions = std::mem::take(&mut a.questions);
-    a.unsure.clear();
+    a.unsure.retain(|u| Some(&u.root) != st.current.as_ref());
     if !failed.is_empty() {
         st.failed = None;
     }
@@ -688,6 +846,11 @@ pub fn again(s: &mut App, mut job: Job, _tx: &mut Tx) {
     enqueue(s, vec![req], job.opts);
 }
 
+/// The same input again, now that the paper it was is gone (`News::Again`).
+pub(super) fn after_trash(s: &mut App, job: Job) {
+    enqueue_to(s, job.root, vec![job.req], job.opts);
+}
+
 /// The other-version question's answer: replace, keep both (`None`: cancel).
 pub fn answer(s: &mut App, how: Option<NewVersion>) {
     let Some(q) = s.library.ingest.questions.pop_front() else { return };
@@ -705,20 +868,46 @@ pub fn answer(s: &mut App, how: Option<NewVersion>) {
 pub fn retry(s: &mut App, _tx: &mut Tx) {
     let failed = std::mem::take(&mut s.library.ingest.failures);
     s.library.failed = None;
-    let root = shown_root(s);
-    for (job, _) in failed.into_iter().filter(|(j, _)| Some(&j.root) == root.as_ref()) {
-        enqueue(s, vec![job.req], job.opts);
+    let Some(root) = shown_root(s) else { return };
+    let mut files: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+    for f in failed {
+        match f.tried {
+            Tried::Job(job) if job.root == root => enqueue(s, vec![job.req], job.opts),
+            Tried::Job(_) => {}
+            Tried::File(path, collection) => files.entry(collection).or_default().push(path),
+        }
+    }
+    for (collection, files) in files {
+        add_files(s, &files, root.clone(), collection);
     }
 }
 
 impl Back {
     /// What the worker finished: rows replaced by items, and what came of each on its way to the
-    /// window that added it.
-    pub(super) fn pump_ingest(&self) {
-        let results = std::mem::take(&mut self.ingest.borrow().shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).results);
-        if results.is_empty() {
-            return;
+    /// window that added it. How long until the next are taken in, when some wait.
+    pub(super) fn pump_ingest(&self) -> Option<Duration> {
+        let sorted = self.ingest.borrow_mut().take_sorted();
+        if !sorted.is_empty() {
+            self.redraw();
         }
+        for (window, left) in sorted {
+            self.tell(window, News::Left(Box::new(left)));
+        }
+        let results = {
+            let mut q = self.ingest.borrow_mut();
+            let mut sh = q.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if sh.results.is_empty() {
+                return None;
+            }
+            // The last of them are taken in at once.
+            if let Some(due) = q.taken.and_then(|at| TAKEN_IN.checked_sub(at.elapsed())).filter(|d| !d.is_zero() && sh.results.len() < q.rows.len()) {
+                return Some(due);
+            }
+            let results = std::mem::take(&mut sh.results);
+            drop(sh);
+            q.taken = Some(rune::time::Instant::now());
+            results
+        };
         // Items added, put into their tables together after the loop: one collection tree for
         // what came in this frame, not one each. A new item comes as ingest wrote it.
         let mut fresh: BTreeMap<PathBuf, Vec<(PathBuf, Option<lanti_library::Item>)>> = BTreeMap::new();
@@ -741,6 +930,16 @@ impl Back {
             self.tell(d.job.window, News::Added(Box::new(d)));
         }
         self.redraw();
+        None
+    }
+
+    /// The items in `dirs` have gone to the trash, or couldn't: what was added again meanwhile is
+    /// now.
+    pub(super) fn after_trash(&self, dirs: &[PathBuf]) {
+        let jobs: Vec<Job> = self.ingest.borrow_mut().after_trash.extract_if(.., |(dir, _)| dirs.contains(dir)).map(|(_, j)| j).collect();
+        for j in jobs {
+            self.tell(j.window, News::Again(Box::new(j)));
+        }
     }
 
     /// Items added, into the table of their project where it shows: a new one's row made from the
@@ -774,6 +973,16 @@ impl Back {
 /// What came of an input this window added (`News::Added`), said or asked here.
 pub(super) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
     let Done { job, result, moved } = d;
+    // The same paper as one deleted here, still within its Undo or on its way: it is wanted.
+    let result = match result {
+        Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if super::trash::take_back(s, &dir) == super::trash::Was::Going => {
+            s.library.back.ingest.borrow_mut().wait_for_trash(dir, job);
+            return;
+        }
+        // Gone since the worker saw it there: the trash was that much faster.
+        Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if !dir.is_dir() => return after_trash(s, job),
+        r => r,
+    };
     let current = s.library.current.clone();
     // The current project may still be being read (switched to by a drop on it): what is to be
     // selected in it is once it's in.
@@ -783,10 +992,7 @@ pub(super) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
         tracing::warn!("couldn't place {}'s annotations on the new PDF: {why}", a.key);
         s.library.failed = Some(Failed { title: t::library_couldnt_relocate(&a.key), details: Some(why.clone()), shown: false });
     }
-    // Another project's (dropped on it from here, or switched away from): said together once its
-    // last one is in, in a notice with Show, failures in the error pill. So are those added from a
-    // reference file, whose tab shows and not the project.
-    if current.as_ref() != Some(&job.root) || super::reffile::shown(s) {
+    if !is_here(s, &job.root) {
         let a = away(&mut s.library.ingest, &job.root);
         match result {
             Ok(added) => {
@@ -799,7 +1005,7 @@ pub(super) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
             Err(AddError::OtherVersion { key, .. }) => a.versions.push((key, job)),
             Err(AddError::Failed(e)) => {
                 tracing::warn!("couldn't add {} to {}: {e}", job.label, job.root.display());
-                a.failed.push((job, super::why::why(&e)));
+                a.failed.push(Failure { label: job.label.clone(), why: super::why::why(&e), tried: Tried::Job(Box::new(job)) });
             }
         }
         return;
@@ -828,11 +1034,11 @@ pub(super) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
         // A web page, not a PDF: it may still be worth an item with its address.
         Err(AddError::Failed(e)) if e.code == "not_a_pdf" && matches!(job.req.input, Input::PdfUrl(_)) => {
             let Input::PdfUrl(url) = job.req.input else { return };
-            ask(s, What::Text(url, t::library_unsure_not_pdf()), job.opts.collection);
+            ask(s, What::Text(url, t::library_unsure_not_pdf()), job.root, job.opts.collection);
         }
         Err(AddError::Failed(e)) => {
             tracing::warn!("couldn't add {}: {e}", job.label);
-            s.library.ingest.failures.push((job, super::why::why(&e)));
+            s.library.ingest.failures.push(Failure { label: job.label.clone(), why: super::why::why(&e), tried: Tried::Job(Box::new(job)) });
             say_failures(s);
         }
     }
@@ -840,13 +1046,9 @@ pub(super) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
 
 /// This batch's failures so far, in one error pill.
 fn say_failures(s: &mut App) {
-    let title = match s.library.ingest.failures.as_slice() {
-        [] => return,
-        [(j, _)] => t::library_couldnt_add(&j.label),
-        f => t::library_couldnt_add_n(f.len() as u64),
-    };
-    let why = s.library.ingest.failures.iter().map(|(j, m)| format!("{}: {m}", j.label)).collect::<Vec<_>>().join("\n");
-    s.library.failed = Some(Failed { title, details: Some(why), shown: false });
+    if let Some(f) = couldnt_add(&s.library.ingest.failures, None) {
+        s.library.failed = Some(f);
+    }
 }
 
 /// After what came in this frame ([`landed`]): a batch that is done says the rest. The one item
@@ -894,10 +1096,8 @@ fn report_away(s: &mut App, root: &Path) {
     let Some(at) = q.away.iter().position(|a| a.root == root) else { return };
     let a = q.away.remove(at);
     let name = s.library.back.name_of(root);
-    if let Some((first, _)) = a.failed.first() {
-        let title = if a.failed.len() == 1 { t::library_couldnt_add_to(&first.label, &name) } else { t::library_couldnt_add_n_to(a.failed.len() as u64, &name) };
-        let why = a.failed.iter().map(|(j, m)| format!("{}: {m}", j.label)).collect::<Vec<_>>().join("\n");
-        s.library.failed = Some(Failed { title, details: Some(why), shown: false });
+    if let Some(f) = couldnt_add(&a.failed, Some(&name)) {
+        s.library.failed = Some(f);
     }
     let mut words: Vec<String> = Vec::new();
     if !a.added.is_empty() {
@@ -906,11 +1106,8 @@ fn report_away(s: &mut App, root: &Path) {
     words.extend(a.maybe.iter().map(|(key, other)| t::library_may_be_same(key, other)));
     if !a.there.is_empty() {
         // Half of a long file may be there: a few by their keys, and how many more.
-        let mut keys: Vec<String> = a.there.iter().take(3).map(|(key, _)| key.clone()).collect();
-        if let Some(more) = a.there.len().checked_sub(3).filter(|n| *n > 0) {
-            keys.push(t::library_more_tags(more as u64));
-        }
-        words.push(t::library_already_in(&name, keys.join(", ")));
+        let keys: Vec<String> = a.there.iter().map(|(key, _)| key.clone()).collect();
+        words.push(t::library_already_in(&name, notice::some_of(&keys)));
     }
     words.extend(a.versions.iter().map(|(key, _)| t::library_other_version_in(key, &name)));
     if words.is_empty() {

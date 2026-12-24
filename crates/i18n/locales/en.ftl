@@ -5461,7 +5461,7 @@ library-exported-bib = { $count ->
     [one] Exported { $count } entry to { $file }.
    *[other] Exported { $count } entries to { $file }.
 }
-# Library view: after “Exported N entries to FILE.” in a pill that stays until closed, when items were left out of the export: which (keys: the first one or two citation keys, or library-keys-and-more) and why. Details lists every one.
+# Library view: after “Exported N entries to FILE.” in a pill that stays until closed, when items were left out of the export: which (keys: the first few citation keys, or library-keys-and-more) and why. Details lists every one.
 library-bib-left-out = { $count ->
     [one] Left out { $keys }: its ref.bib can’t be read. Select it to see why.
    *[other] Left out { $count } items ({ $keys }): their ref.bib files can’t be read. Select one to see why.

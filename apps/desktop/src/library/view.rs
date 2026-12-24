@@ -202,7 +202,7 @@ pub(super) fn failed_pill(s: &App, k: &Kit) -> Option<El> {
 
 /// The rows "recognising…" the table shows: none while the project shown is the one before a
 /// switch, kept in view for a moment (`State::stale`), as they're the next one's.
-fn pending_rows(s: &App) -> &[ingest::Row] {
+fn pending_rows(s: &App) -> &[std::sync::Arc<ingest::Row>] {
     if s.library.stale() { &[] } else { &s.library.ingest.rows }
 }
 

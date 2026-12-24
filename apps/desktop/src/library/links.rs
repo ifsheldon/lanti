@@ -20,18 +20,9 @@ use rune_theme_opencode::icons as ic;
 const EXPLAIN_COPIES: &str = "library.explain-copies";
 const EXPLAIN_LINKS: &str = "library.explain-links";
 
-/// How many broken links are named before "and n more", and collections in a notice.
-const NAMED: usize = 3;
-
 /// A collection as it is shown: `courses › deep-learning`.
 pub(super) fn shown(collection: &[String]) -> String {
     collection.join(" › ")
-}
-
-/// `names`, the first few of them and how many more.
-pub(super) fn some_of(names: &[String]) -> String {
-    let first = names.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", ");
-    if names.len() > NAMED { t::library_keys_and_more(first, names.len() - NAMED) } else { first }
 }
 
 /// The folders of links and why each couldn't be written, for an error pill's Details.
@@ -178,7 +169,7 @@ pub(super) fn strip(s: &App, k: &Kit) -> Option<El> {
         .grow(1.0)
         .shrink()
         .min_w(0.0)
-        .child(text(t::library_broken_links(some_of(&keys))).font(k.ty.small_medium).color(c.text_base).wrap_anywhere())
+        .child(text(t::library_broken_links(super::notice::some_of(&keys))).font(k.ty.small_medium).color(c.text_base).wrap_anywhere())
         .child(text(t::library_broken_links_about()).font(k.ty.small).color(c.text_muted).wrap());
     let remove = Button::new(t::library_remove_links()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _tx: &mut Tx| remove_broken(s)).build(k).key("library-remove-links");
     let folders = links.iter().map(|l| l.rel_dir()).collect::<Vec<_>>().join("\n");

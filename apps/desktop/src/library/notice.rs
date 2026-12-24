@@ -6,6 +6,7 @@
 
 use crate::app::App;
 use crate::chrome::{self, Countdown};
+use reader_i18n::t;
 use rune::{El, Tx, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use rune::time::Instant;
@@ -132,4 +133,13 @@ pub(super) fn hint(key: &'static str, words: &str, button: Option<(&str, Press)>
         .child(countdown.line(&format!("{key}-time"), w, 14.0, k))
         .on_hover_change(hover);
     chrome::lifted(p, k)
+}
+
+/// How many names a line of words has before "and n more".
+const NAMED: usize = 3;
+
+/// `names`, the first few of them and how many more.
+pub(super) fn some_of(names: &[String]) -> String {
+    let first = names.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", ");
+    if names.len() > NAMED { t::library_keys_and_more(first, names.len() - NAMED) } else { first }
 }

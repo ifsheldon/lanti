@@ -30,6 +30,10 @@ pub enum News {
     Notice(String, Option<notice::Action>),
     /// An input this window added is in, or why it isn't.
     Added(Box<ingest::Done>),
+    /// Files this window was given that aren't being added.
+    Left(Box<ingest::Left>),
+    /// An input this window added, the same as a paper that was on its way to the trash: again.
+    Again(Box<ingest::Job>),
     /// What this window asked for while another move ran: its turn.
     Go(Box<moves::Todo>),
     /// The key this window gave an item is its own now, at this folder; or why not.
@@ -184,7 +188,7 @@ impl Back {
         let left = self.news.borrow_mut().remove(&id).unwrap_or_default();
         for n in left {
             // The rest was about its own tabs.
-            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Go(_) | News::Keyed(..) | News::Named(..)) {
+            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Left(_) | News::Again(_) | News::Go(_) | News::Keyed(..) | News::Named(..)) {
                 self.tell(to, n);
             }
         }
@@ -357,12 +361,12 @@ impl Back {
         let watch = self.pump_watch();
         self.pump_remember();
         self.pump_complete();
-        self.pump_ingest();
+        let ingest = self.pump_ingest();
         let trash = self.pump_trash();
         self.pump_moves();
         self.pump_shelf();
         let import = self.pump_import();
-        watch.into_iter().chain(trash).chain(import).min()
+        watch.into_iter().chain(ingest).chain(trash).chain(import).min()
     }
 
     /// Projects read on their threads.
