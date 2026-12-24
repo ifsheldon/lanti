@@ -370,8 +370,7 @@ pub fn run_captured(argv: &[String], defaults: &Global) -> (u8, out::Captured) {
                 if code == 0 {
                     let _ = out::emit(e.to_string().as_bytes());
                 } else {
-                    let f = Fail::usage(e.to_string().trim().to_string()).hint(format!("`{} commands --json` lists every command and flag", out::BIN));
-                    f.report_code(true);
+                    unparsed(&e).report_code(true);
                 }
                 code
             }
@@ -379,6 +378,11 @@ pub fn run_captured(argv: &[String], defaults: &Global) -> (u8, out::Captured) {
     });
     cap.stderr.truncate(1 << 20);
     (code, cap)
+}
+
+/// Arguments clap refused, as an error document: its own words, usage line and all.
+fn unparsed(e: &clap::Error) -> Fail {
+    Fail::usage(e.to_string().trim().trim_prefix("error: ")).hint(format!("`{} commands --json` lists every command and flag", out::BIN))
 }
 
 fn main() -> ExitCode {
@@ -403,7 +407,12 @@ fn main() -> ExitCode {
     {
         reader_release::cli::remove_aside(&exe);
     }
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(c) => c,
+        // Refused before `--json` was read as a flag, and a script that gave it reads JSON.
+        Err(e) if e.use_stderr() && std::env::args_os().take_while(|a| a != "--").any(|a| a == "--json") => return unparsed(&e).report(true),
+        Err(e) => e.exit(),
+    };
     out::set_quiet(cli.global.quiet);
     // --threads for work that takes no count of its own (Reduce File Size's image step).
     reader_ops::set_default_threads(cli.global.threads);
