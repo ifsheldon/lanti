@@ -204,6 +204,7 @@ if [ -n "$signing_key" ]; then
   if command -v openssl >/dev/null 2>&1 && openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
     fetch SHA256SUMS.sig || fail "the release at $base is not signed (no SHA256SUMS.sig)"
     printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$signing_key" > "$tmp/release.pub"
+command -v curl >/dev/null 2>&1 || fail "curl is required to download the release"
     openssl pkeyutl -verify -pubin -inkey "$tmp/release.pub" -rawin -in "$tmp/SHA256SUMS" -sigfile "$tmp/SHA256SUMS.sig" >/dev/null 2>&1 ||
       fail "SHA256SUMS does not carry the release key's signature; refusing to install"
     verified="OpenSSL"
@@ -239,11 +240,11 @@ get() {
 
 platform="$os-$arch$libc"
 if [ "$os" = darwin ]; then
-  file="$(release_file "^$name-.+-macos-$arch\\.zip\$")"
+  file="$(release_file "^$name-.+-macos-$arch[.]zip\$")"
   version="${file#"$name-"}"
   version="${version%"-macos-$arch.zip"}"
 else
-  file="$(release_file "^$cli-.+-$platform\\.tar\\.gz\$")"
+  file="$(release_file "^$cli-.+-$platform[.]tar[.]gz\$")"
   version="${file#"$cli-"}"
   version="${version%"-$platform.tar.gz"}"
 fi
