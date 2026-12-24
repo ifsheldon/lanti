@@ -5,7 +5,7 @@
 
 use super::Services;
 use super::staged::{home, remove_path, reserve, sweep, temp_in};
-use super::version::is_there;
+use super::version::{is_there, pinned};
 use crate::lock::LockEntry;
 use crate::net::DownloadOptions;
 use crate::{Error, Item, Project, Result, guard, item};
@@ -90,7 +90,9 @@ pub fn fetch(project: &Project, m: &Missing, services: &Services<'_>) -> Result<
             return Err(Error::new("not_a_pdf", format!("{url} didn't give a PDF")).at(&target));
         }
         None => {
-            l.upsert(&LockEntry { hash: Some(hash.clone()), ..m.entry.clone() });
+            // An arXiv address without a version gives other bytes once there is a newer one.
+            let url = pinned(services.pdf, url.to_string(), &tmp, got.file_name.as_deref());
+            l.upsert(&LockEntry { hash: Some(hash.clone()), url: Some(url), ..m.entry.clone() });
             hash_recorded = true;
         }
     }

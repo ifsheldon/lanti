@@ -662,9 +662,12 @@ fn fetch_restores_missing_files_and_refuses_wrong_bytes() {
     assert_eq!((code, v["files"][0]["error"]["code"].as_str()), (4, Some("not_a_pdf")), "{v}");
     assert_eq!(snapshot(&e.p), before);
     e.can("download/arxiv.org/pdf/1706.03762", &pdf);
+    e.can("download/arxiv.org/pdf/1706.03762.filename", b"1706.03762v7.pdf");
     let (v, _) = e.json(&["fetch", "vaswani2017attention"], None);
     assert_eq!(v["files"][0]["hash_recorded"], true);
-    assert!(e.read("refs/vaswani2017attention/lock.toml").contains(&hash(&pdf)));
+    // The version it is of, too: without it a newer one's bytes would be fetched another time.
+    let lock = e.read("refs/vaswani2017attention/lock.toml");
+    assert!(lock.contains(&format!("hash = \"{}\"", hash(&pdf))) && lock.contains("url = \"https://arxiv.org/pdf/1706.03762v7\""), "{lock}");
     assert_eq!(e.run(&["fetch", "nosuchkey"], None).status.code(), Some(2));
 }
 
