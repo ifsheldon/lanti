@@ -152,17 +152,19 @@ pub fn close(roots: &[PathBuf], grace: Duration, background: Option<&Path>) -> b
     if pids.is_empty() {
         return true;
     }
-    // The one that stays in the background without a window goes when its mark does
-    // (`library/resident.rs`, in the state folder as Rune's `AppDirs` has it).
-    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        let _ = std::fs::remove_file(PathBuf::from(local).join(crate::install::ID).join("staying"));
-    }
     let closing = windows_of(&pids);
     for &(_, hwnd) in &closing {
         // SAFETY: posts a message to a window; a window that went meanwhile just fails the call.
         let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
     }
+    // The one that stays in the background without a window goes when its mark does
+    // (`library/resident.rs`, in the state folder as Rune's `AppDirs` has it). Looked at each time:
+    // closing the app's last window may have started it only now.
+    let mark = std::env::var_os("LOCALAPPDATA").map(|local| PathBuf::from(local).join(crate::install::ID).join("staying"));
     let ready = || {
+        if let Some(mark) = &mark {
+            let _ = std::fs::remove_file(mark);
+        }
         let pids = under(roots);
         pids.is_empty() || background.is_some_and(|exe| closing.iter().all(|(pid, _)| !pids.contains(pid)) && windowless(&pids, exe))
     };
