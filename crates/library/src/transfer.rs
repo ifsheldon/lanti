@@ -830,7 +830,8 @@ impl<'a> Run<'a> {
     /// collection it is in, was there before.
     fn room(&mut self, dir: &Path) -> Result<()> {
         if !dir.is_dir() {
-            if let Some(was) = dir.ancestors().find(|d| self.there.contains(*d) && !d.is_dir()) {
+            // The outermost of them: those in it went with it.
+            if let Some(was) = dir.ancestors().filter(|d| self.there.contains(*d) && !d.is_dir()).last() {
                 return Err(Error::new("no_such_collection", format!("the collection {} was renamed or removed meanwhile", was.file_name().unwrap_or_default().display())).at(was));
             }
             self.hold()?;
