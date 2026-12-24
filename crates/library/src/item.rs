@@ -5,6 +5,8 @@ use crate::bibtex::{self, Entry};
 use crate::fsio::{read_opt, read_with_time, write_atomic};
 use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
+use crate::project::Project;
+use crate::scan::{Changed, Places};
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
 
@@ -58,7 +60,9 @@ pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
 
 /// Whether `path` is one of the files the library itself keeps, there yet or not: an item's own
 /// ([`is_item_file`]), in a folder that is an item by [`attachment_of`]'s rules, or a link's
-/// `link.toml`; or a project's marker file. What a command's `-o` never writes over.
+/// `link.toml`; or a project's marker file. So is a `ref.bib` or a `link.toml` in a collection's
+/// folder: it would make an item or a link of that, and all in it would be gone from the
+/// library. What a command's `-o` never writes.
 pub fn is_own_file(path: &Path, marker: &str) -> bool {
     let real = path.canonicalize().ok().or_else(|| {
         let given = std::path::absolute(path).ok()?;
@@ -68,23 +72,31 @@ pub fn is_own_file(path: &Path, marker: &str) -> bool {
     if name == marker {
         return dir.join(marker).is_file();
     }
-    let kept = if name == crate::link::LINK_FILE { crate::link::is_leaf(dir) } else { is_item_file(&name) && dir.join(BIB_FILE).is_file() };
-    kept && in_library(path, dir, marker)
+    let link = name == crate::link::LINK_FILE;
+    if if link { crate::link::is_leaf(dir) } else { is_item_file(&name) && dir.join(BIB_FILE).is_file() } {
+        return in_library(path, dir, marker);
+    }
+    (link || name == BIB_FILE) && spellings(path, dir).iter().any(|d| project_above(d, marker).is_some_and(|p| Places::new(&p).changed(d, |_| false) == Changed::Collection))
+}
+
+/// The folder `dir`, which `path` leads into, by its real path and as given.
+fn spellings(path: &Path, dir: &Path) -> Vec<PathBuf> {
+    let given = std::path::absolute(path).ok().and_then(|g| Some(g.parent()?.to_path_buf())).filter(|g| g != dir);
+    std::iter::once(dir.to_path_buf()).chain(given).collect()
+}
+
+/// The project the folder `dir` is in.
+fn project_above(dir: &Path, marker: &str) -> Option<Project> {
+    Project::open(dir.ancestors().skip(1).find(|a| a.join(marker).is_file())?, marker).ok()
 }
 
 /// Whether the item folder `dir`, which `path` leads into, is one of the library's
 /// ([`attachment_of`]).
 fn in_library(path: &Path, dir: &Path, marker: &str) -> bool {
-    let given = std::path::absolute(path).ok();
-    let given_dir = given.as_deref().and_then(Path::parent).filter(|g| *g != dir);
-    let dirs: Vec<&Path> = std::iter::once(dir).chain(given_dir).collect();
-    let below = |d: &Path| dirs.iter().any(|x| *x != d && x.starts_with(d));
-    let in_refs = |from: &Path| {
-        let Some(root) = from.ancestors().skip(1).find(|a| a.join(marker).is_file()) else { return false };
-        let Ok(p) = crate::project::Project::open(root, marker) else { return false };
-        p.refs_dirs().iter().any(|(_, d)| below(d) || d.canonicalize().is_ok_and(|c| below(&c)))
-    };
-    dirs.iter().any(|d| in_refs(d)) || dir.join(METADATA_FILE).is_file()
+    let dirs = spellings(path, dir);
+    let below = |d: &Path| dirs.iter().any(|x| x != d && x.starts_with(d));
+    let in_refs = |p: Project| p.refs_dirs().iter().any(|(_, d)| below(d) || d.canonicalize().is_ok_and(|c| below(&c)));
+    dirs.iter().any(|d| project_above(d, marker).is_some_and(in_refs)) || dir.join(METADATA_FILE).is_file()
 }
 
 /// A file that wouldn't read: which, and why.

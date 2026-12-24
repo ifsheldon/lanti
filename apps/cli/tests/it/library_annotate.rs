@@ -138,7 +138,8 @@ fn a_library_attachment_is_never_written() {
 fn an_output_never_replaces_what_the_library_keeps() {
     let (p, root, dir) = item("write-own");
     json_in(&p, &root, &["lib", "link", "k", "--collection", "c"]);
-    let own = ["refs/k/ref.bib", "refs/k/metadata.toml", "refs/k/lock.toml", "refs/k/annotation.jsonc", "refs/c/k/link.toml", "lanti.toml"];
+    // The last two would make an item or a link of the collection, and what is in it would be gone.
+    let own = ["refs/k/ref.bib", "refs/k/metadata.toml", "refs/k/lock.toml", "refs/k/annotation.jsonc", "refs/c/k/link.toml", "lanti.toml", "refs/c/ref.bib", "refs/c/link.toml"];
     let read = || own.map(|f| std::fs::read(p.join(f)).ok());
     let before = read();
     let pdf = dir.join("k.pdf");
