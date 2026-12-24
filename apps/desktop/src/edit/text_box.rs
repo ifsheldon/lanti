@@ -369,6 +369,11 @@ pub(super) fn has_uncommitted_in(s: &App, tab_id: u64) -> bool {
 /// The box stays picked. False when it can't be kept (a character no font has, a library's file
 /// that can't be written): it stays open with what was typed, saying why.
 pub fn commit(s: &mut App) -> bool {
+    if s.edit.tb.open.is_some() {
+        // While the box is still where its number is put right, should another view's change give
+        // it another: one that can't be written goes back with the number it has here.
+        crate::documents::adopt(s, s.active);
+    }
     let Some(o) = s.edit.tb.open.take() else { return true };
     if s.tab().is_none_or(|t| t.id != o.tab) {
         return true;
