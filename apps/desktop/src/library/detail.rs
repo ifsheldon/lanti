@@ -81,7 +81,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
     let title = entry.and_then(lanti_library::Entry::title).unwrap_or_else(|| item.key.clone());
     let title_style = rune::TextStyle::new(17.0, 600.0).lh(24.0);
     out = out.child(match entry {
-        Some(_) => editable(s, item, "title", t::library_col_title(), title, title_style, tk.text_strong, k, dark),
+        Some(_) => editable(s, item, "title", t::library_col_title(), title, title_style, tk.text_strong, k),
         None => text(title).font(title_style).color(tk.text_strong).wrap().w_full(),
     });
     if item.incomplete {
@@ -132,12 +132,12 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             // A book's publisher or a thesis's school stands there too, by its own name.
             let own = at == detail_fields::VENUE && !matches!(field, "journal" | "journaltitle" | "booktitle");
             let label = detail_fields::name(if own { field } else { at });
-            grid = grid.child(pair(at, &label, editable(s, item, field, &label, value, font, tk.text, k, dark), k));
+            grid = grid.child(pair(at, &label, editable(s, item, field, &label, value, font, tk.text, k), k));
         }
         // The rest of the entry, edited in place too: data, so the names are BibTeX's own.
         for field in f.others(item, by_hand) {
             let label = detail_fields::name(field);
-            grid = grid.child(pair(field, &label, editable(s, item, field, &label, e.clean(field).unwrap_or_default(), k.ty.ui, tk.text, k, dark), k));
+            grid = grid.child(pair(field, &label, editable(s, item, field, &label, e.clean(field).unwrap_or_default(), k.ty.ui, tk.text, k), k));
         }
         // The citation key: monospace, with its copy button.
         if f.shows(detail_fields::KEY, true) {
@@ -310,33 +310,18 @@ fn key_field(s: &App, item: &Item, copy: El, k: &Kit, dark: bool) -> El {
             .py(3.0)
             .radius(k.radius.md)
             .on_submit(move |s: &mut App, tx: &mut Tx| fields::commit_key(s, &submit, tx));
-        let mut e = col().w_full().gap(4.0).ml(-6.0).child(input);
-        if let Some(err) = &f.error {
-            e = e.child(crate::chrome::inline_error("library-key-error", err.clone(), k));
-        }
-        return e;
+        return with_error(input, "library-key-error", f.error.as_ref(), k).ml(-6.0);
     }
     // Another project's is renamed there: here only links to it would follow.
     if !super::ON_DISK || item.outside {
         return row().w_full().min_h(28.0).gap(4.0).center_y().child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0)).child(copy);
     }
     let dir = item.dir.clone();
-    let key = row()
-        .key("library-v-key")
-        .role("button")
-        .label(t::library_rename_key())
-        .description(item.key.clone())
-        .focusable(true)
-        .grow(1.0)
+    let words = text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0);
+    let key = value_cell("library-v-key", t::library_rename_key(), item.key.clone(), words, k.ty.mono, k)
         .shrink()
         .min_w(0.0)
-        .min_h(28.0)
-        .px(6.0)
-        .ml(-6.0)
-        .py(4.0)
-        .radius(k.radius.md)
         .help(t::library_rename_key())
-        .child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0))
         .on_press(move |s: &mut App, tx: &mut Tx| {
             let Some(key) = item_in(s, &dir).map(|i| i.key.clone()) else { return };
             let mut edit = TextEdit::new(&key);
@@ -344,7 +329,7 @@ fn key_field(s: &App, item: &Item, copy: El, k: &Kit, dark: bool) -> El {
             s.library.edits.open(Editing::new(&dir, What::Key, edit, key));
             tx.focus_when_shown(KEY_FIELD, false);
         });
-    row().w_full().gap(4.0).center_y().child(editable_look(key, k.ty.mono, dark)).child(copy)
+    row().w_full().gap(4.0).center_y().child(key).child(copy)
 }
 
 fn item_in<'a>(s: &'a App, dir: &Path) -> Option<&'a Item> {
@@ -395,7 +380,7 @@ fn editor(input: El, e: &Editing, k: &Kit) -> El {
 /// characters), Return or leaving it writes it, Esc goes back. A write that fails keeps the
 /// editor open with what was typed and says why under it (interaction.md: errors).
 #[expect(clippy::too_many_arguments, reason = "a view builder: each argument is a part of the field as drawn, and a struct for them would be built at one call")]
-fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit, dark: bool) -> El {
+fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit) -> El {
     let c = &k.c;
     let what = What::Field(field.to_string());
     if let Some(f) = s.library.edits.get(&item.dir, &what) {
@@ -411,14 +396,10 @@ fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font:
             .py(3.0)
             .radius(k.radius.md)
             .on_submit(move |s: &mut App, tx: &mut Tx| fields::submit_field(s, &submit, &what, tx));
-        let mut e = col().w_full().gap(4.0).ml(-6.0).child(input);
-        if let Some(err) = &f.error {
-            e = e.child(crate::chrome::inline_error(&format!("library-field-error-{field}"), err.clone(), k));
-        }
-        return e;
+        return with_error(input, &format!("library-field-error-{field}"), f.error.as_ref(), k).ml(-6.0);
     }
     // An empty field is blank space, not a dash: the outline and pencil on hover and focus say
-    // it can be filled (`editable_look`), and a screen reader hears "Empty".
+    // it can be filled (`value_cell`), and a screen reader hears "Empty".
     let spoken = if shown.is_empty() { t::library_field_empty().to_string() } else { shown.clone() };
     let value = match () {
         _ if shown.is_empty() => el().grow(1.0),
@@ -430,8 +411,24 @@ fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font:
         return row().w_full().min_h(28.0).py(4.0).items_start().child(value.selectable(true));
     }
     let (dir, name) = (item.dir.clone(), field.to_string());
-    let cell = row()
-        .key(format!("library-v-{field}"))
+    value_cell(format!("library-v-{field}"), label, spoken, value, font, k).on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &dir, &name, tx))
+}
+
+/// A value that edits in place: `value`, in `font`, which a screen reader hears as `spoken`. What
+/// says so is the same on every editable field, empty or not: under the pointer, a hairline outline
+/// in a field's own outline colour (`border-strong`), so the cell reads as the field it turns into;
+/// under keyboard focus, the kit's focus ring in its place, as every control here has. Either way a
+/// pencil shows at the cell's right end. No hover fill with the outline: the two together read as a
+/// greyed-out field. The pencil's room is kept at rest too, so a long DOI or title never reflows
+/// when it shows (an overlay would cover the value's last characters instead). All of it lands at
+/// once (interaction.md: hover).
+pub(super) fn value_cell(key: impl Into<String>, label: &str, spoken: String, value: El, font: rune::TextStyle, k: &Kit) -> El {
+    let tk = tokens::tokens(k.dark);
+    let lh = if font.line_height > 0.0 { font.line_height } else { font.size * 1.25 };
+    // On the first line, centred on it, however many lines the value wraps to.
+    let pencil = icon(&ic::PENCIL_LINE, 14.0).color(tk.text_faint).mt((lh - 14.0) / 2.0).group_opacity(0.0, 1.0);
+    row()
+        .key(key.into())
         .role("button")
         .label(label.to_string())
         .description(spoken)
@@ -442,24 +439,18 @@ fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font:
         .ml(-6.0)
         .py(4.0)
         .radius(k.radius.md)
+        .items_start()
+        .gap(4.0)
+        .border(1.0, rune::Color::TRANSPARENT)
+        .hover_border(tk.border_strong)
+        .hover_group()
         .child(value)
-        .on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &dir, &name, tx));
-    editable_look(cell, font, dark)
+        .child(pencil)
 }
 
-/// What says a value edits in place, the same on every editable field, empty or not: under the
-/// pointer, a hairline outline in a field's own outline colour (`border-strong`), so the cell
-/// reads as the field it turns into; under keyboard focus, the kit's focus ring in its place, as
-/// every control here has. Either way a pencil shows at the cell's right end. No hover fill
-/// with the outline: the two together read as a greyed-out field. The pencil's room is kept at
-/// rest too, so a long DOI or title never reflows when it shows (an overlay would cover the
-/// value's last characters instead). All of it lands at once (interaction.md: hover).
-pub(super) fn editable_look(cell: El, font: rune::TextStyle, dark: bool) -> El {
-    let tk = tokens::tokens(dark);
-    let lh = if font.line_height > 0.0 { font.line_height } else { font.size * 1.25 };
-    // On the first line, centred on it, however many lines the value wraps to.
-    let pencil = icon(&ic::PENCIL_LINE, 14.0).color(tk.text_faint).mt((lh - 14.0) / 2.0).group_opacity(0.0, 1.0);
-    cell.items_start().gap(4.0).border(1.0, rune::Color::TRANSPARENT).hover_border(tk.border_strong).hover_group().child(pencil)
+/// An editor, and under it why what was typed can't be had.
+pub(super) fn with_error(input: El, key: &str, error: Option<&String>, k: &Kit) -> El {
+    col().w_full().gap(4.0).child(input).children(error.map(|e| crate::chrome::inline_error(key, e.clone(), k)))
 }
 
 pub(super) fn start_edit(s: &mut App, item: &Path, field: &str, tx: &mut Tx) {
@@ -508,21 +499,8 @@ fn kind_field(kind: &str, k: &Kit, dark: bool) -> El {
     if !super::ON_DISK {
         return row().w_full().min_h(28.0).py(4.0).child(text(words).font(k.ty.ui).color(tk.text).wrap());
     }
-    let cell = row()
-        .key(KIND)
-        .role("button")
-        .label(t::library_col_item_type())
-        .description(words.clone())
-        .focusable(true)
-        .w_full()
-        .min_h(28.0)
-        .px(6.0)
-        .ml(-6.0)
-        .py(4.0)
-        .radius(k.radius.md)
-        .child(text(words).font(k.ty.ui).color(tk.text).wrap().grow(1.0).shrink().min_w(0.0))
-        .on_press(|s: &mut App| blank::kind_menu(s, KIND));
-    editable_look(cell, k.ty.ui, dark)
+    let value = text(words.clone()).font(k.ty.ui).color(tk.text).wrap().grow(1.0).shrink().min_w(0.0);
+    value_cell(KIND, t::library_col_item_type(), words, value, k.ty.ui, k).on_press(|s: &mut App| blank::kind_menu(s, KIND))
 }
 
 /// The tags as chips, each with its ×, and Add tag.
@@ -562,12 +540,7 @@ fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
                 .py(4.0)
                 .radius(4.0)
                 .on_submit(move |s: &mut App, tx: &mut Tx| fields::commit_tag(s, &dir, tx));
-            wrap = wrap.child(input);
-            let mut out = col().w_full().gap(4.0).child(wrap);
-            if let Some(err) = &e.error {
-                out = out.child(crate::chrome::inline_error("library-tag-error", err.clone(), k));
-            }
-            out
+            with_error(wrap.child(input), "library-tag-error", e.error.as_ref(), k)
         }
         None => {
             let add = row()

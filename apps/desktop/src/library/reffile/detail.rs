@@ -3,7 +3,7 @@
 //! the file as it is in memory, Esc puts it back; Save writes the file. A blank value takes the
 //! field out.
 
-use super::super::detail::{LABEL_W, editable_look};
+use super::super::detail::{LABEL_W, value_cell, with_error};
 use super::super::{FieldEdit, blank, detail_fields};
 use super::{Doc, TABLE, change, doc, doc_mut};
 use crate::app::App;
@@ -55,7 +55,7 @@ pub fn panel(s: &App, d: &Doc, k: &Kit, dark: bool) -> El {
         let words = if many > 1 { t::library_items(many as u64) } else { t::library_select_item().to_string() };
         return pane.child(col().w_full().grow(1.0).center().px(24.0).child(text(words).font(k.ty.ui).color(c.text_faint).wrap().align(rune::Align::Center)));
     };
-    let body = col().key(format!("file-entry-{at}")).w_full().px(16.0).py(16.0).gap(16.0).children(here(d, at, k)).child(col().key("file-values").w_full().gap(4.0).child(fields(d, e, k, dark)).children(pending(d, k))).child(add(d, k));
+    let body = col().key(format!("file-entry-{at}")).w_full().px(16.0).py(16.0).gap(16.0).children(here(d, at, k)).child(col().key("file-values").w_full().gap(4.0).child(fields(d, e, k)).children(pending(d, k))).child(add(d, k));
     pane.child(col().key("file-detail-scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(body).scroll_bar(k))
 }
 
@@ -74,29 +74,18 @@ fn pair(field: Option<&str>, label: String, value: El, k: &Kit) -> El {
     line.key(format!("file-row-{name}")).on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| field_menu(s, name.clone(), p.into()))
 }
 
-fn fields(d: &Doc, e: &Entry, k: &Kit, dark: bool) -> El {
-    let kind = pair(None, t::library_col_item_type().to_string(), kind(e, k, dark), k);
-    let key = pair(None, t::library_citation_key().to_string(), value(d, KEY, t::library_citation_key().to_string(), source(e, KEY), k, dark), k);
-    let rest = e.fields.iter().map(|f| pair(Some(&f.name), field_label(&f.name), value(d, &f.name, field_label(&f.name), source(e, &f.name), k, dark), k));
+fn fields(d: &Doc, e: &Entry, k: &Kit) -> El {
+    let kind = pair(None, t::library_col_item_type().to_string(), kind(e, k), k);
+    let key = pair(None, t::library_citation_key().to_string(), value(d, KEY, t::library_citation_key().to_string(), source(e, KEY), k), k);
+    let rest = e.fields.iter().map(|f| pair(Some(&f.name), field_label(&f.name), value(d, &f.name, field_label(&f.name), source(e, &f.name), k), k));
     col().key("file-fields").w_full().gap(4.0).child(key).child(kind).children(rest)
 }
 
-fn kind(e: &Entry, k: &Kit, dark: bool) -> El {
+fn kind(e: &Entry, k: &Kit) -> El {
     let words = blank::name(&e.kind).into_owned();
     let now = e.kind.clone();
-    let cell = row()
-        .key(KIND)
-        .role("button")
-        .label(t::library_col_item_type())
-        .description(words.clone())
-        .focusable(true)
-        .w_full()
-        .min_h(28.0)
-        .px(6.0)
-        .ml(-6.0)
-        .py(4.0)
-        .radius(k.radius.md)
-        .child(text(words).font(k.ty.ui).color(k.c.text_base).wrap().grow(1.0).shrink().min_w(0.0))
+    let value = text(words.clone()).font(k.ty.ui).color(k.c.text_base).wrap().grow(1.0).shrink().min_w(0.0);
+    value_cell(KIND, t::library_col_item_type(), words, value, k.ty.ui, k)
         .on_press(move |s: &mut App| {
             if !commit(s) {
                 return;
@@ -107,12 +96,11 @@ fn kind(e: &Entry, k: &Kit, dark: bool) -> El {
                     super::failed(s, t::library_couldnt_save().to_string(), why);
                 }
             });
-        });
-    editable_look(cell, k.ty.ui, dark)
+        })
 }
 
 /// A field's value, and its editor once pressed.
-fn value(d: &Doc, field: &str, label: String, shown: String, k: &Kit, dark: bool) -> El {
+fn value(d: &Doc, field: &str, label: String, shown: String, k: &Kit) -> El {
     let c = &k.c;
     let font = if matches!(field, KEY | "doi" | "url") { k.ty.mono } else { k.ty.ui };
     if let Some(f) = d.field.as_ref().filter(|f| f.field == field && Doc::row(&f.item) == d.selected()) {
@@ -143,26 +131,12 @@ fn value(d: &Doc, field: &str, label: String, shown: String, k: &Kit, dark: bool
                 commit(s);
             }
         });
-        return col().w_full().gap(4.0).ml(-6.0).child(input).children(f.error.as_ref().map(|e| crate::chrome::inline_error("file-field-error", e.clone(), k)));
+        return with_error(input, "file-field-error", f.error.as_ref(), k).ml(-6.0);
     }
     let spoken = if shown.is_empty() { t::library_field_empty().to_string() } else { shown.clone() };
     let words = code(field, text(shown).font(font).color(c.text_base).wrap_anywhere()).grow(1.0).shrink().min_w(0.0);
     let name = field.to_string();
-    let cell = row()
-        .key(format!("file-v-{field}"))
-        .role("button")
-        .label(label)
-        .description(spoken)
-        .focusable(true)
-        .w_full()
-        .min_h(28.0)
-        .px(6.0)
-        .ml(-6.0)
-        .py(4.0)
-        .radius(k.radius.md)
-        .child(words)
-        .on_press(move |s: &mut App, tx: &mut Tx| start(s, &name, tx));
-    editable_look(cell, font, dark)
+    value_cell(format!("file-v-{field}"), &label, spoken, words, font, k).on_press(move |s: &mut App, tx: &mut Tx| start(s, &name, tx))
 }
 
 fn editor(input: El, wrong: bool, k: &Kit) -> El {
@@ -282,14 +256,14 @@ fn add(d: &Doc, k: &Kit) -> El {
             tx.focus(TABLE, false);
             true
         });
-    col().w_full().gap(4.0).child(input).children(f.error.as_ref().map(|e| crate::chrome::inline_error("file-field-error", e.clone(), k)))
+    with_error(input, "file-field-error", f.error.as_ref(), k)
 }
 
 /// The field just named, before it has a value: it is in the file once something is typed.
 fn pending(d: &Doc, k: &Kit) -> Option<El> {
     let (f, e) = (d.field.as_ref()?, d.selected().and_then(|i| d.file()?.entries.get(i))?);
     let new = f.field != KEY && e.get(&f.field).is_none();
-    new.then(|| pair(None, field_label(&f.field), value(d, &f.field, field_label(&f.field), String::new(), k, k.dark), k))
+    new.then(|| pair(None, field_label(&f.field), value(d, &f.field, field_label(&f.field), String::new(), k), k))
 }
 
 fn add_menu(s: &mut App) {
