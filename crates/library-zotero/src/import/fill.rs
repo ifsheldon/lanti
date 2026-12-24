@@ -4,7 +4,7 @@
 use super::{Outcome, ReadAt};
 use crate::marks;
 use crate::note::{Names, to_markdown};
-use crate::plan::{FileJob, MAIN, NoteJob, Plan, Problem, TextJob, cited};
+use crate::plan::{FileJob, NoteJob, Plan, Problem, TextJob, cited};
 use crate::source::{Annotation as Mark, Attachment, Data};
 use lanti_library::annotate::id_seed;
 use lanti_library::clone::copy_file;
@@ -47,17 +47,12 @@ pub(super) struct Came<'a> {
     pub(super) of: &'a Attachment,
     /// Its content hash; `None` when it didn't come.
     pub(super) hash: Option<String>,
-    /// Whether anything of it is still to come: the file, or one of those beside it.
-    pub(super) short: bool,
+    /// What of it is still to come, as [`FileJob::places`] has it: the file, or some of those
+    /// beside it.
+    pub(super) left: BTreeMap<String, String>,
 }
 
 impl Came<'_> {
-    /// What the table of what is still to come calls it (`Metadata::zotero_left`).
-    pub(super) fn leave(&self, left: &mut BTreeMap<String, String>) {
-        let name = if self.job.main { MAIN.to_string() } else { self.job.name.clone() };
-        left.insert(self.of.object.key.clone(), name);
-    }
-
     /// How `lock.toml` lists it, when it does.
     pub(super) fn listed(&self) -> Option<LockEntry> {
         self.job.is_listed(self.hash.is_some()).then(|| LockEntry { name: self.job.name.clone(), hash: self.hash.clone(), url: self.job.url.clone() })
@@ -107,29 +102,28 @@ impl Run<'_> {
         let mut all = Vec::with_capacity(files.len());
         for job in files {
             let Some(of) = self.data.attachments.get(job.attachment) else { continue };
-            let mut came = Came { job, of, hash: None, short: true };
+            let mut came = Came { job, of, hash: None, left: job.places().collect() };
             if let Some(from) = &job.from {
                 let to = dir.join(&job.name);
                 parent_made(&to)?;
                 came.hash = self.or_problem(copy_hashing(from, &to), from, &mut out.problems)?;
-                came.short = came.hash.is_none();
-                if came.short {
+                if came.hash.is_none() {
                     // Copied but not synced or read back: not to be trusted. Mostly it isn't there.
                     std::fs::remove_file(&to).unwrap_or_default();
                 } else {
+                    came.left.remove(&job.key);
                     out.files += 1;
                     out.bytes += std::fs::metadata(&to).map_or(0, |m| m.len());
                 }
             }
             let folder = job.from.as_deref().and_then(Path::parent).filter(|_| came.hash.is_some());
-            for (rel, from) in job.rest.iter().filter_map(|r| Some((r, folder?.join(r)))) {
-                let to = dir.join(&job.rest_dir).join(rel);
+            for ((key, name), from) in job.places().skip(1).zip(&job.rest).filter_map(|(p, r)| Some((p, folder?.join(r)))) {
+                let to = dir.join(name);
                 parent_made(&to)?;
                 if let Some(n) = self.or_problem(copy_file(&from, &to), &from, &mut out.problems)? {
                     out.files += 1;
                     out.bytes += n;
-                } else {
-                    came.short = true;
+                    came.left.remove(&key);
                 }
             }
             all.push(came);
@@ -140,7 +134,7 @@ impl Run<'_> {
     /// Where the files that came were last read at.
     pub(super) fn pages(came: &[Came], added: &str) -> Vec<ReadAt> {
         let added = lanti_library::time::parse_utc(added);
-        came.iter().filter_map(|c| Some(ReadAt { hash: c.hash.clone()?, page: c.of.page?, added })).collect()
+        came.iter().filter(|c| c.job.key == c.of.object.key).filter_map(|c| Some(ReadAt { hash: c.hash.clone()?, page: c.of.page?, added })).collect()
     }
 
     /// The marks on `f`, whose file is at `path`, as records in `file`.

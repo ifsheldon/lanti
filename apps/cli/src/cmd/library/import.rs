@@ -24,7 +24,7 @@ pub struct ImportArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum ImportFrom {
-    /// Bring a Zotero library in, once and one way: items, collections, tags, files, notes, annotations. Zotero's own data isn't changed. Importing again leaves what is in already as it is, but for files, notes and annotations an earlier import missed; a stopped import goes on.
+    /// Bring a Zotero library in, once and one way: items, collections, tags, files, notes, annotations. Zotero's own data isn't changed. Importing again leaves what is in already as it is, but for files an earlier import couldn't find or read; a stopped import goes on.
     Zotero(ZoteroArgs),
 }
 
@@ -78,8 +78,8 @@ pub struct ImportResultDoc {
     /// Zotero's link to the item.
     zotero: String,
     title: String,
-    /// `imported`, `completed` (an earlier import made it, and this one brought what that one
-    /// missed), `already` (an earlier import made it), `duplicate` or `failed`.
+    /// `imported`, `completed` (an earlier import made it, and this one brought files that
+    /// one couldn't), `already` (an earlier import made it), `duplicate` or `failed`.
     status: String,
     /// Its citation key here; a duplicate's is the project's own item.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -206,12 +206,12 @@ fn is_zero(n: &usize) -> bool {
 fn dry(plan: &zotero::Plan) -> zotero::Report {
     let mut items = zotero::import::left(plan);
     items.extend(plan.items.iter().map(|j| zotero::import::planned(j, plan)));
-    items.extend(plan.more.iter().map(|j| zotero::import::planned_more(j, plan)));
+    items.extend(plan.more.iter().map(zotero::import::planned_more));
     zotero::Report {
         items,
         notes: plan.notes.iter().map(|n| n.parent.join(&n.note.name)).collect(),
         note_problems: plan.notes.iter().flat_map(|n| n.note.problems().into_iter().map(|p| (n.title.clone(), p))).collect(),
-        pictures: plan.pictures.len(),
+        pictures: plan.pictures.iter().filter(|p| p.from.is_some()).count(),
         collections: plan.folders.iter().filter(|f| !f.is_dir()).count(),
         ..zotero::Report::default()
     }

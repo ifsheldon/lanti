@@ -115,6 +115,16 @@ fn taken(dir: &Path) -> Error {
     Error::new("key_exists", format!("{} exists", dir.display())).at(dir)
 }
 
+/// A new hidden folder in `there` for files on their way in, taken away again when this is dropped.
+pub fn hidden(there: &Path) -> Result<DropGuard<PathBuf, fn(PathBuf)>> {
+    sweep(there);
+    let stage = temp_in(there, "adding");
+    // Not create_dir_all: a folder already there is someone else's to keep.
+    #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
+    std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
+    Ok(DropGuard::new(stage, remove_path))
+}
+
 /// A new item's folder while its files are put into it: hidden, on the disk it goes to, and taken
 /// away again unless it is put in place, so an item is there whole or not at all.
 pub struct Staged {
@@ -143,12 +153,7 @@ impl Staged {
     }
 
     fn made_in(there: &Path, dir: PathBuf) -> Result<Staged> {
-        sweep(there);
-        let stage = temp_in(there, "adding");
-        // Not create_dir_all: a folder already there is someone else's to keep.
-        #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
-        std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
-        Ok(Staged { stage: DropGuard::new(stage, remove_path), dir })
+        Ok(Staged { stage: hidden(there)?, dir })
     }
 
     /// Where the files go for now.

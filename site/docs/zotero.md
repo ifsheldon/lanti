@@ -46,4 +46,4 @@ lanti lib import zotero
 
 Import again. What came over before stays as you have it in Lanti. Changes you make in Zotero to items already imported don’t come over.
 
-Files that couldn’t be found the last time are added if they are there now, with their annotations and notes. If you see a missing file in the result, put it back in Zotero and import again.
+Files that couldn’t be found the last time are added if they are there now. Their annotations and notes are in Lanti already. If you see a missing file in the result, put it back in Zotero and import again.

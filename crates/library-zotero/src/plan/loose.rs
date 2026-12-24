@@ -20,14 +20,22 @@ pub struct LooseNote {
 /// A picture of one, which wasn't on this computer when the note came in.
 #[derive(Clone, Debug)]
 pub struct LoosePicture {
-    pub from: PathBuf,
+    /// `None` when something has its name already: only the note's word of it goes.
+    pub from: Option<PathBuf>,
     pub to: PathBuf,
+    /// The note's file, and the line in it that says the picture is still to come.
+    pub note: PathBuf,
+    pub line: String,
 }
 
-/// How a note ends: its own link, and a line for each picture that is still to come, with its key
-/// and the name the note calls it by.
+/// How a note says that a picture is still to come: its key, and the name the note calls it by.
+fn awaited(key: &str, name: &str) -> String {
+    format!("<!-- zotero-left {key} {name} -->")
+}
+
+/// How a note ends: its own link, and a line for each picture that is still to come.
 pub fn ending(n: &LooseNote) -> String {
-    let left = n.note.pictures.iter().filter(|p| p.from.is_none()).map(|p| format!("<!-- zotero-left {} {} -->\n", p.key, p.name));
+    let left = n.note.pictures.iter().filter(|p| p.from.is_none()).map(|p| format!("{}\n", awaited(&p.key, &p.name)));
     format!("\n<!-- {} -->\n{}", n.link, left.collect::<String>())
 }
 
@@ -36,8 +44,8 @@ pub fn ending(n: &LooseNote) -> String {
 struct Written {
     /// The file of each note, by its link.
     notes: HashMap<String, PathBuf>,
-    /// Pictures still to come: their keys, and where each goes.
-    pictures: Vec<(String, PathBuf)>,
+    /// Pictures still to come: the key and the name of each, and the note it is in.
+    pictures: Vec<(String, String, PathBuf)>,
 }
 
 fn written(here: &Here) -> Written {
@@ -59,7 +67,7 @@ fn written(here: &Here) -> Written {
                     && !name.contains(['/', '\\', ':'])
                     && !name.starts_with('.')
                 {
-                    out.pictures.push((key.to_string(), dir.join(name)));
+                    out.pictures.push((key.to_string(), name.to_string(), path.clone()));
                 }
             }
         }
@@ -67,13 +75,16 @@ fn written(here: &Here) -> Written {
     out
 }
 
-/// The pictures of `there` that are on this computer now and not beside their notes yet.
-fn pictures(p: &Planner, data: &Data, there: Vec<(String, PathBuf)>) -> Vec<LoosePicture> {
+/// The pictures of `there` that are on this computer now, or beside their notes already.
+fn pictures(p: &Planner, data: &Data, there: Vec<(String, String, PathBuf)>) -> Vec<LoosePicture> {
     let mut out = Vec::new();
-    for (key, to) in there.into_iter().filter(|(_, to)| std::fs::symlink_metadata(to).is_err()) {
-        let a = data.attachments.iter().find(|a| a.object.key == key && a.held == crate::source::Held::Embedded);
-        if let Some(from) = a.and_then(|a| find(a, p.at).from) {
-            out.push(LoosePicture { from, to });
+    for (key, name, note) in there {
+        let to = note.with_file_name(&name);
+        let is_there = std::fs::symlink_metadata(&to).is_ok();
+        let a = data.attachments.iter().find(|a| !is_there && a.object.key == key && a.held == crate::source::Held::Embedded);
+        let from = a.and_then(|a| find(a, p.at).from);
+        if is_there || from.is_some() {
+            out.push(LoosePicture { from, to, note, line: awaited(&key, &name) });
         }
     }
     out

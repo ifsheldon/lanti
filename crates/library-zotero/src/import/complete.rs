@@ -1,4 +1,4 @@
-//! Adding what an earlier import missed to an item it made. Everything is copied beside the
+//! Adding what an earlier import couldn't bring to an item it made. Everything is copied beside the
 //! item's files first; then, with the item held, moved in. Nothing there is replaced: a name that
 //! is another file's by now stays that file's.
 
@@ -6,24 +6,11 @@ use super::fill::Run;
 use super::{Outcome, Status};
 use crate::marks;
 use crate::plan::MoreJob;
-use lanti_library::fsio::read_opt;
-use lanti_library::ingest::refuse_symlinks;
-use lanti_library::item::{self, ASSETS_DIR, BIB_FILE};
+use lanti_library::ingest::{hidden, refuse_symlinks};
+use lanti_library::item::{self, ASSETS_DIR};
 use lanti_library::{Error, Result, annotate, guard, lock};
 use reader_core::Document;
-use std::mem::DropGuard;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-
-/// A hidden folder in `dir`, taken away again when this is dropped.
-fn hidden(dir: &Path) -> Result<DropGuard<PathBuf, fn(PathBuf)>> {
-    static N: AtomicU64 = AtomicU64::new(0);
-    let path = dir.join(format!(".completing-{}-{}.tmp", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
-    #[expect(clippy::create_dir, reason = "one folder, made fresh, in one that must be there")]
-    std::fs::create_dir(&path).map_err(|e| Error::io(&path, e))?;
-    // Left behind, it is hidden: no listing shows it.
-    Ok(DropGuard::new(path, |p| std::fs::remove_dir_all(p).unwrap_or_default()))
-}
+use std::path::Path;
 
 fn is_there(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
@@ -46,13 +33,6 @@ fn move_in(from: &Path, to: &Path, rel: &str, out: &mut Outcome) -> Result<bool>
     Ok(true)
 }
 
-/// `name` in `dir`, or with a number when that is taken since the plan was made.
-fn free(dir: &Path, name: &str) -> String {
-    let (stem, ext) = crate::names::split(name);
-    let numbered = (2..).map(|n| format!("{stem} {n}.{ext}"));
-    std::iter::once(name.to_string()).chain(numbered).find(|n| !is_there(&dir.join(n))).unwrap_or_else(|| name.to_string())
-}
-
 pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()> {
     let dir = &job.dir;
     let stage = hidden(dir)?;
@@ -66,73 +46,64 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
     if meta.zotero() != Some(job.link.as_str()) {
         return Err(Error::new("no_such_item", "the item was moved or deleted meanwhile: importing again looks for it anew").at(dir));
     }
-    let mut left = meta.zotero_left().unwrap_or_default();
+    let mut left = meta.zotero_left();
+    // Another import may have brought one since.
+    came.retain(|c| c.hash.is_some() && left.contains_key(&c.job.key));
     let mut lock = item::read_lock(dir)?;
-    let was = lock.to_string();
     let mut track = meta.track();
+    for c in &came {
+        if let Some(old) = left.get(&c.job.key).filter(|n| !c.job.main && **n != c.job.name) {
+            // A page that has a folder now: it isn't what was listed.
+            if lock.remove(old) {
+                item::write_lock(dir, &lock)?;
+            }
+            track.retain(|t| old.strip_prefix(ASSETS_DIR).and_then(|n| n.strip_prefix('/')) != Some(t.as_str()));
+            meta.set_track(&track);
+        }
+        left.extend(c.job.places());
+    }
+    if !came.is_empty() {
+        // Before any is moved in: stopped on the way, the next import gives each the same place.
+        meta.set_zotero_left(&left);
+        item::write_metadata(dir, &meta)?;
+    }
+    let was = lock.to_string();
     for c in &mut came {
         let name = &c.job.name;
-        if let Some(h) = &c.hash
-            && !move_in(&stage, dir, name, out)?
-            && lock::hash_file(&dir.join(name)).ok().as_ref() != Some(h)
-        {
+        if !move_in(&stage, dir, name, out)? && lock::hash_file(&dir.join(name)).ok() != c.hash {
             // Put there by the person since, who has the file they want.
-            (c.hash, c.short) = (None, false);
-        }
-        if c.hash.is_some() {
-            for rel in &c.job.rest {
-                let rel = format!("{}/{}", c.job.rest_dir, rel.to_string_lossy().replace('\\', "/"));
-                // One that didn't copy is said already.
-                if is_there(&stage.join(&rel)) {
-                    move_in(&stage, dir, &rel, out)?;
-                }
+            c.hash = None;
+            c.left.clear();
+        } else {
+            for (_, rel) in c.job.places().skip(1).filter(|(key, _)| !c.left.contains_key(key)) {
+                move_in(&stage, dir, &rel, out)?;
             }
+            if let Some(mut e) = c.listed() {
+                e.url = lock.get(name).and_then(|l| l.url).or(e.url);
+                lock.upsert(&e);
+            }
+            track.extend(c.tracked().filter(|t| !track.contains(t)));
         }
-        if let Some(mut e) = c.listed() {
-            // What is listed of it stays, but for what is known now.
-            let listed = lock.get(name);
-            e.hash = e.hash.or_else(|| listed.as_ref()?.hash.clone());
-            e.url = listed.and_then(|l| l.url).or(e.url);
-            lock.upsert(&e);
+        for (key, _) in c.job.places().filter(|(key, _)| !c.left.contains_key(key)) {
+            left.remove(&key);
         }
-        track.extend(c.tracked().filter(|t| !track.contains(t)));
-        if c.short { c.leave(&mut left) } else { drop(left.remove(&c.of.object.key)) }
     }
-    for name in &job.replaced {
-        lock.remove(name);
-        track.retain(|t| name.strip_prefix(ASSETS_DIR).and_then(|n| n.strip_prefix('/')) != Some(t.as_str()));
+    for key in &job.settled {
+        left.remove(key);
     }
 
     let mut file = annotate::read(dir)?;
     let before = file.to_string();
-    for c in &came {
-        let path = c.hash.as_ref().map(|_| dir.join(&c.job.name));
-        if c.job.marks {
-            run.marks(&mut file, c.job, path.as_deref(), out);
-        } else if let Some(doc) = path.filter(|_| c.job.has_places()).and_then(|p| Document::open(p).ok()) {
+    for c in came.iter().filter(|c| c.hash.is_some() && c.job.has_places()) {
+        if let Ok(doc) = Document::open(dir.join(&c.job.name)) {
             marks::anchor(&mut file, &c.job.name, &doc);
         }
-    }
-    let assets = dir.join(ASSETS_DIR);
-    for t in &job.texts {
-        run.text(&assets, &free(&assets, &t.name), t, out)?;
-    }
-    for n in &job.notes {
-        left.extend(run.note(&assets, &free(&assets, &n.name), n, "", &mut out.problems)?);
-        out.notes += 1;
     }
     if file.to_string() != before {
         item::write_annotations(dir, &file)?;
     }
     if lock.to_string() != was {
         item::write_lock(dir, &lock)?;
-    }
-    let mut filled = false;
-    if let Some((there, made)) = &job.entry
-        && read_opt(&dir.join(BIB_FILE))?.is_some_and(|t| t == there.to_canonical())
-    {
-        item::write_bib(dir, made)?;
-        filled = true;
     }
     // Last: stopped before it, the next import does this again and finds the files there.
     if track != meta.track() {
@@ -141,6 +112,8 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
     meta.set_zotero_left(&left);
     item::write_metadata(dir, &meta)?;
     out.pages = Run::pages(&came, &meta.added().unwrap_or_default());
-    out.status = if filled || out.files + out.notes + out.annotations > 0 { Status::Completed } else { Status::Already };
+    if out.files == 0 {
+        out.status = Status::Already;
+    }
     Ok(())
 }

@@ -63,6 +63,9 @@ impl Problem {
 pub struct FileJob {
     /// The attachment's place in [`Data::attachments`].
     pub attachment: usize,
+    /// What the table of what is still to come calls it (`Metadata::zotero_left`): Zotero's key,
+    /// and for a file beside an attachment's own its path there, too.
+    pub key: String,
     /// Where it is; `None` when it isn't on this disk.
     pub from: Option<PathBuf>,
     /// Its path in the item's folder.
@@ -81,6 +84,16 @@ pub struct FileJob {
 impl FileJob {
     pub fn is_asset(&self) -> bool {
         lanti_library::lock::is_asset(&self.name)
+    }
+
+    /// It and each of the files beside it: what the table of what is still to come calls it, and
+    /// where that says it goes.
+    pub fn places(&self) -> impl Iterator<Item = (String, String)> {
+        let own = (self.key.clone(), if self.main { MAIN.to_string() } else { self.name.clone() });
+        std::iter::once(own).chain(self.rest.iter().map(|r| {
+            let rel = r.iter().map(std::ffi::OsStr::to_string_lossy).collect::<Vec<_>>().join("/");
+            (format!("{}/{rel}", self.key), format!("{}/{rel}", self.rest_dir))
+        }))
     }
 
     /// Whether the annotation file has places for what is marked on it.
@@ -156,8 +169,6 @@ pub struct ItemJob {
     pub links: Vec<(String, String)>,
     /// Related items, as Zotero's paths.
     pub related: Vec<String>,
-    /// It says what of it is still to come even when nothing is ([`again::doubtful`]).
-    pub tells: bool,
     pub problems: Vec<Problem>,
 }
 
@@ -176,7 +187,7 @@ pub struct LeftOut {
     pub link: String,
     pub title: String,
     pub why: Left,
-    /// What an earlier import missed of it and this one can't bring either.
+    /// What an earlier import couldn't bring of it, and this one can't either.
     pub problems: Vec<Problem>,
 }
 
@@ -185,7 +196,7 @@ pub struct Plan {
     /// Folders for collections, parents first.
     pub folders: Vec<PathBuf>,
     pub items: Vec<ItemJob>,
-    /// Items an earlier import made, for what it missed.
+    /// Items an earlier import made, for what it couldn't bring.
     pub more: Vec<MoreJob>,
     pub notes: Vec<LooseNote>,
     /// Pictures an earlier import missed of notes that belong to no item.
@@ -363,7 +374,7 @@ impl Planner<'_> {
         let name = main.map_or_else(|| names::file(&if ext.is_empty() { say.to_string() } else { format!("{say}.{ext}") }), |k| format!("{k}.pdf"));
         let name = if main.is_none() && !asset && is_item_file(&name) { format!("file-{name}") } else { name };
         let folder = asset && is_html(a, &f.name) && !f.rest.is_empty();
-        let mut job = FileJob { attachment: i, from: f.from, name: String::new(), main: main.is_some(), url: web(&a.url), rest: f.rest, rest_dir: String::new(), marks: false };
+        let mut job = FileJob { attachment: i, key: a.object.key.clone(), from: f.from, name: String::new(), main: main.is_some(), url: web(&a.url), rest: f.rest, rest_dir: String::new(), marks: false };
         if folder {
             // A saved page and what it shows keep their names: it links to them.
             let dir = taken.free(names::split(&name).0);
@@ -417,13 +428,13 @@ impl Planner<'_> {
             out.files.push(job);
         }
         out.texts = out.files.iter().filter_map(|f| self.text(f, &mut taken)).collect();
-        out.notes = self.notes(one.words(self.data), true, &mut taken, &mut out.problems);
+        out.notes = self.notes(one.words(self.data), &mut taken, &mut out.problems);
         out
     }
 
-    /// Notes as files in a folder whose names are `taken`; `alone`, a single one is `notes.md`.
-    fn notes(&self, words: Vec<Words>, alone: bool, taken: &mut Taken, problems: &mut Vec<Problem>) -> Vec<NoteJob> {
-        let single = alone && words.len() == 1;
+    /// Notes as files in a folder whose names are `taken`; a single one is `notes.md`.
+    fn notes(&self, words: Vec<Words>, taken: &mut Taken, problems: &mut Vec<Problem>) -> Vec<NoteJob> {
+        let single = words.len() == 1;
         let mut out = Vec::new();
         for w in words {
             let name = if single { "notes.md".to_string() } else { names::file(&format!("{}.md", if w.title.trim().is_empty() { "note" } else { w.title.trim() })) };
@@ -478,7 +489,6 @@ impl Planner<'_> {
             tags: tags.into_iter().filter(|(_, auto)| !auto).map(|(t, _)| t).collect(),
             added: item.object.added.clone(),
             incomplete: one.file.is_some(),
-            tells: self.doubtful(one),
             files: c.files,
             texts: c.texts,
             notes: c.notes,
@@ -573,13 +583,10 @@ pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::
             files: own.unwrap_or_else(|| files.get(&item.object.id).map_or(&[], Vec::as_slice)),
             notes: notes.get(&item.object.id).map_or(&[], Vec::as_slice),
         };
-        if let Some(b) = before.get(&one.link) {
+        if let Some(there) = before.get(&one.link) {
             again.insert(l.id);
-            out.keys.insert(one.path.clone(), b.item.key.clone());
-            match p.more(&one, b) {
-                Ok(m) => out.more.push(m),
-                Err(problems) => out.left.push(LeftOut { link: one.link, title: one.title, why: Left::Already { key: b.item.key.clone() }, problems }),
-            }
+            out.keys.extend(there.first().map(|b| (one.path.clone(), b.item.key.clone())));
+            p.again(&one, there, &mut out);
             continue;
         }
         match p.item(&one, lib, options.force) {
