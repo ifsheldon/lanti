@@ -63,6 +63,36 @@ CREATE TABLE project (
 ) STRICT;
 ";
 
+/// A table's name and its rows.
+pub(crate) type Rows = (&'static str, Vec<Vec<Val>>);
+
+/// What still reads of a damaged store. Each table from its first row on and from its last back,
+/// each as far as it goes, so a damaged page costs the rows on it and not those after.
+pub(crate) fn readable(db: &Db) -> Vec<Rows> {
+    let mut out = Vec::new();
+    for table in ["attachment", "item", "task", "search", "project"] {
+        for order in ["rowid", "rowid DESC"] {
+            out.push((table, db.rows_readable(&format!("SELECT * FROM {table} ORDER BY {order}"))));
+        }
+    }
+    out
+}
+
+/// Put what [`readable`] found into a new store.
+pub(crate) fn put(db: &Db, kept: &[Rows]) -> Result<()> {
+    db.tx(|db| {
+        for (table, rows) in kept {
+            for row in rows {
+                let places = vec!["?"; row.len()].join(", ");
+                // A row that is there already, or one the damage left with a value its column
+                // can't hold: passed over.
+                db.exec(&format!("INSERT OR IGNORE INTO {table} VALUES ({places})"), row.clone()).unwrap_or_default();
+            }
+        }
+        Ok(())
+    })
+}
+
 /// The file's version, read before anything is written to it: a newer one is `newer_schema`, a
 /// database that isn't this store's is `corrupt` (and a file that isn't a database at all is
 /// `corrupt` from the engine, on this first read), and none of them is changed. Reading takes

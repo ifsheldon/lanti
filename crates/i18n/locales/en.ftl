@@ -5415,6 +5415,8 @@ library-hide-details = Hide details
 library-show-details = Show details
 # Library view: a neutral notice, said once, when the app can't use its store of reading places (another copy of the app has it open, or a newer version made it): nothing is lost, it just isn't remembered.
 library-not-remembering = Reading places and recent searches won’t be remembered this session.
+# Library view: a neutral notice, when the app's store of reading places didn't read and a new one was made with what could still be read of it.
+library-remembering-anew = Reading places and recent searches were damaged on disk. Some may be missing.
 # Library view: the details pane's and a row menu's action that marks the item's paper as read.
 library-mark-read = Mark as read
 # Library view: the same action once the paper is marked read: it becomes unread again.

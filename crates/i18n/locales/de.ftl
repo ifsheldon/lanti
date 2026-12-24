@@ -3445,6 +3445,7 @@ library-show-sidebar = Seitenleiste einblenden
 library-hide-details = Details ausblenden
 library-show-details = Details einblenden
 library-not-remembering = Lesestellen und letzte Suchen werden in dieser Sitzung nicht gespeichert.
+library-remembering-anew = Die gespeicherten Lesestellen und letzten Suchen waren beschädigt. Einige fehlen möglicherweise.
 library-mark-read = Als gelesen markieren
 library-mark-unread = Als ungelesen markieren
 library-unread = Ungelesen

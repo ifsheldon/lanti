@@ -152,7 +152,7 @@ fn open_known(kp: &KnownProject) -> lanti_library::Result<Project> {
 
 /// The app's reading shelf, by the library's own rule (`lanti_library::shelf`).
 pub(super) fn shelf(a: &ShelfArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
-    use lanti_library::shelf::{Paper, Stage};
+    use lanti_library::shelf::Paper;
     use lanti_state::ReadingStatus;
     let projects = if a.all_projects {
         // One that can't be read has no row, as in the app.
@@ -167,11 +167,7 @@ pub(super) fn shelf(a: &ShelfArgs, at: &ProjectArgs, g: &Global) -> Result<(), F
         kept.look_at(&p.root);
         let papers = lanti_library::shelf::on_disk(&lib.items).map(|(index, i)| Paper {
             index,
-            stage: kept.of(i).map(|s| match s {
-                ReadingStatus::Unread => Stage::Unread,
-                ReadingStatus::Reading => Stage::Reading,
-                ReadingStatus::Read => Stage::Read,
-            }),
+            status: kept.of(i),
             last_read: kept.last_read(i),
             added: i.added.as_deref(),
         });

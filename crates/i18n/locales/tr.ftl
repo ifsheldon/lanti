@@ -3407,6 +3407,7 @@ library-show-sidebar = Kenar çubuğunu göster
 library-hide-details = Ayrıntıları gizle
 library-show-details = Ayrıntıları göster
 library-not-remembering = Bu oturumda okuma yerleri ve son aramalar hatırlanmayacak.
+library-remembering-anew = Kaydedilen okuma yerleri ve son aramalar hasar görmüştü. Bazıları eksik olabilir.
 library-mark-read = Okundu olarak işaretle
 library-mark-unread = Okunmadı olarak işaretle
 library-unread = Okunmadı

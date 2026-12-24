@@ -3416,6 +3416,7 @@ library-show-sidebar = साइडबार दिखाएँ
 library-hide-details = विवरण छिपाएँ
 library-show-details = विवरण दिखाएँ
 library-not-remembering = इस सत्र में पढ़ने की जगहें और हाल की खोजें याद नहीं रखी जाएँगी।
+library-remembering-anew = सहेजी गई पढ़ने की जगहें और हाल की खोजें खराब हो गई थीं। कुछ गायब हो सकती हैं।
 library-mark-read = पढ़ा हुआ चिह्नित करें
 library-mark-unread = बिना पढ़ा चिह्नित करें
 library-unread = बिना पढ़ा

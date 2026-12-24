@@ -50,35 +50,12 @@ impl Remember {
     /// An item was copied or moved into another project (`lib copy`, `lib move`): its fetched
     /// BibTeX goes with it, under its key there; a move leaves no row behind.
     pub fn carried(&self, from: &Path, old: &str, to: &Path, new: &str, moved: bool) {
-        self.keep("a copied item's fetched BibTeX", |s| {
-            if let Some(f) = s.item(from, old)?.and_then(|st| st.fetched) {
-                s.set_fetched(to, new, &f)?;
-            }
-            if moved {
-                s.forget_item(from, old)?;
-            }
-            Ok(())
-        });
+        self.keep("a copied item's fetched BibTeX", |s| s.carry_item(from, old, to, new, moved));
     }
 
-    /// Where files were last read at in Zotero, their items now in `project`: kept for those the
-    /// app has no place for yet. One it has nothing of is no longer unread either: being read, or
-    /// read when its item is older than the project here (`lanti_state::reading_status`).
+    /// Where files were last read at in Zotero, their items now in `project` (`Store::read_to`).
     pub fn read_to(&self, project: &Path, pages: &[&lanti_library_zotero::ReadAt]) {
-        self.keep("where files were read to", |s| {
-            let seen = s.seen_at(project)?.unwrap_or(i64::MAX);
-            for r in pages {
-                let kept = s.attachment(&r.hash)?;
-                if kept.is_none() {
-                    let old = lanti_state::reading_status(None, r.added, seen) == lanti_state::ReadingStatus::Read;
-                    s.set_status(&r.hash, if old { lanti_state::ReadingStatus::Read } else { lanti_state::ReadingStatus::Reading })?;
-                }
-                if kept.is_none_or(|a| a.position.is_none()) {
-                    s.set_position(&r.hash, lanti_state::Position { page: r.page, offset: 0.0 })?;
-                }
-            }
-            Ok(())
-        });
+        self.keep("where files were read to", |s| pages.iter().try_for_each(|r| s.read_to(project, &r.hash, r.page, r.added)));
     }
 
     /// The item's key changed: its row follows.
@@ -130,26 +107,20 @@ impl Statuses {
     /// The item's status, by its main attachment's hash in `lock.toml`; `None` when it has none
     /// (no PDF, or one `lock.toml` doesn't hash), as the app then shows none.
     pub fn of(&self, item: &Item) -> Option<ReadingStatus> {
-        let hash = main_hash(item)?;
+        let hash = item.main_hash()?;
         let added = item.added.as_deref().and_then(lanti_library::time::parse_utc);
         Some(lanti_state::reading_status(self.kept.get(hash).map(|k| k.status), added, self.at))
     }
 
     /// When the item's main attachment was last opened (Unix seconds).
     pub fn last_read(&self, item: &Item) -> Option<i64> {
-        self.kept.get(main_hash(item)?)?.opened_at
+        self.kept.get(item.main_hash()?)?.opened_at
     }
 
     /// The page (from 1) the item's main attachment was left at.
     pub fn page(&self, item: &Item) -> Option<u32> {
-        self.kept.get(main_hash(item)?)?.position.map(|p| p.page + 1)
+        self.kept.get(item.main_hash()?)?.position.map(|p| p.page + 1)
     }
-}
-
-/// The main attachment's hash in `lock.toml`: what the app's state is kept under.
-fn main_hash(item: &Item) -> Option<&str> {
-    let main = item.main_attachment()?;
-    item.lock.iter().find(|e| e.name == main)?.hash.as_deref()
 }
 
 /// Say `words` on stderr the first time the command line does `what` on this computer: what a

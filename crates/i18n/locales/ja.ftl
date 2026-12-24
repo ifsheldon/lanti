@@ -3215,6 +3215,7 @@ library-show-sidebar = サイドバーを表示
 library-hide-details = 詳細を隠す
 library-show-details = 詳細を表示
 library-not-remembering = このセッションでは、読んでいた位置と最近の検索は記憶されません。
+library-remembering-anew = 読んでいた位置と最近の検索を保存したファイルが壊れていました。一部が失われた可能性があります。
 library-mark-read = 既読にする
 library-mark-unread = 未読にする
 library-unread = 未読

@@ -3769,6 +3769,7 @@ library-show-sidebar = إظهار الشريط الجانبي
 library-hide-details = إخفاء التفاصيل
 library-show-details = إظهار التفاصيل
 library-not-remembering = لن تُحفظ مواضع القراءة وعمليات البحث الأخيرة في هذه الجلسة.
+library-remembering-anew = كانت مواضع القراءة وعمليات البحث الأخيرة المحفوظة تالفة. قد يكون بعضها مفقودًا.
 library-mark-read = تعليم كمقروء
 library-mark-unread = تعليم كغير مقروء
 library-unread = غير مقروء

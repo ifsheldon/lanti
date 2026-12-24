@@ -41,6 +41,7 @@ pub mod metadata;
 pub mod net;
 mod pattern;
 pub mod project;
+pub mod reading;
 pub mod reffile;
 pub mod registry;
 pub mod rename;

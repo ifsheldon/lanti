@@ -186,6 +186,24 @@ fn a_corrupt_file_is_moved_aside() {
     assert!(ok(&db, &p, &["reset"])["moved_to"].is_null());
 }
 
+/// A bug found: damage past the first pages didn't show when the store was opened, so it was never
+/// replaced, and every start of the app was without its reading places. What still reads is kept.
+#[test]
+fn damage_further_in_is_found_and_the_rest_kept() {
+    let (db, p) = setup("damage");
+    ok(&db, &p, &["position", H, "7", "0"]);
+    std::fs::write(p.join("long.bib"), "x".repeat(60_000)).unwrap();
+    ok(&db, &p, &["fetched", "k", "long.bib"]);
+    let mut b = std::fs::read(&db).unwrap();
+    let from = b.len() - 30_000;
+    b[from..from + 8192].fill(0xaa);
+    std::fs::write(&db, b).unwrap();
+    assert_eq!(err(&db, &p, &["item", "k"]), ("corrupt".to_string(), 4));
+    assert!(ok(&db, &p, &["reset"])["moved_to"].is_string());
+    assert!(ok(&db, &p, &["item", "k"])["item"].is_null());
+    assert_eq!(ok(&db, &p, &["get", H])["attachment"]["position"]["page"], 7);
+}
+
 /// What the library's commands keep in the store (spec 8): the BibTeX `lib add` fetched, under
 /// the item's key, moved by `lib rename`; a dry run keeps nothing. The app's store, under
 /// `RUNE_DIRS_ROOT` as the app finds it; the network is the fake's canned reply.

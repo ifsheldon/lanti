@@ -3188,6 +3188,7 @@ library-show-sidebar = 显示边栏
 library-hide-details = 隐藏详情
 library-show-details = 显示详情
 library-not-remembering = 本次运行不会记住阅读位置和最近的搜索。
+library-remembering-anew = 保存阅读位置和最近搜索的文件损坏了，有些可能已丢失。
 library-mark-read = 标为已读
 library-mark-unread = 标为未读
 library-unread = 未读

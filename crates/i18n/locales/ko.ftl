@@ -3206,6 +3206,7 @@ library-show-sidebar = 사이드바 보기
 library-hide-details = 세부 정보 숨기기
 library-show-details = 세부 정보 보기
 library-not-remembering = 이번 세션에서는 읽던 위치와 최근 검색이 기억되지 않습니다.
+library-remembering-anew = 읽던 위치와 최근 검색을 저장한 파일이 손상되었습니다. 일부가 사라졌을 수 있습니다.
 library-mark-read = 읽음으로 표시
 library-mark-unread = 읽지 않음으로 표시
 library-unread = 읽지 않음

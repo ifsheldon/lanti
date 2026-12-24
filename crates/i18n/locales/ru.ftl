@@ -3626,6 +3626,7 @@ library-show-sidebar = Показать боковую панель
 library-hide-details = Скрыть сведения
 library-show-details = Показать сведения
 library-not-remembering = В этом сеансе места чтения и недавние поиски не будут запоминаться.
+library-remembering-anew = Сохранённые места чтения и недавние поиски были повреждены. Некоторые могли потеряться.
 library-mark-read = Отметить как прочитанное
 library-mark-unread = Отметить как непрочитанное
 library-unread = Не прочитано

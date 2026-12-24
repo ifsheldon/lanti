@@ -4,8 +4,9 @@
 //! last checked; per project when it was first seen; network tasks still to do; recent searches.
 //!
 //! Losing this file loses convenience, never data: nothing here can't be rebuilt or done without.
-//! So a file that doesn't read is reported as `corrupt`, for the caller to [`move_aside`] and
-//! start again ([`Store::open_or_reset`] does both).
+//! So a file that doesn't read is reported as `corrupt`, and replaced by a new one: when it is
+//! opened, by [`Store::open_or_reset`]; by [`Store::reset`] when the damage is further in and shows
+//! only once a statement comes upon it.
 //!
 //! The API is synchronous and the engine (SQLite, compiled in) stays behind it: nothing of it is
 //! public. More than one process may have the store open at once (the app, and a CLI command
@@ -18,10 +19,14 @@ mod schema;
 pub use dirs::{FILE_NAME, app_state_dir, default_path};
 pub use schema::VERSION as SCHEMA_VERSION;
 
+pub use lanti_library::reading::{RECENT_SEARCHES, ReadingStatus, reading_status};
+
 use engine::{Db, Val};
+use lanti_library::reading::read_elsewhere;
+use lanti_library::time::now;
 use std::fmt;
+use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 /// A failed store operation: a stable plain-word `code`, a message for people, and the file.
 #[derive(Debug, Clone)]
@@ -66,16 +71,10 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Now, in Unix seconds.
-fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
-}
-
 /// The hash must be the library's form (`blake3:` and 64 lowercase hex digits): one attachment,
 /// one row, however its hash was spelled.
 fn check_hash(hash: &str) -> Result<()> {
-    let ok = hash.strip_prefix("blake3:").is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
-    ok.ok_or_else(|| Error::new("invalid_argument", format!("{hash:?} is not a content hash (blake3:<64 hex digits>)")))
+    lanti_library::lock::is_hash(hash).ok_or_else(|| Error::new("invalid_argument", format!("{hash:?} is not a content hash (blake3:<64 hex digits>)")))
 }
 
 /// A project's root as the key of its rows: canonical where it exists, so the app (which knows
@@ -126,57 +125,6 @@ impl Fit {
 pub struct Zoom {
     pub fit: Fit,
     pub factor: f32,
-}
-
-/// Spec 8's reading status.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ReadingStatus {
-    #[default]
-    Unread,
-    Reading,
-    Read,
-}
-
-impl ReadingStatus {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            ReadingStatus::Unread => "unread",
-            ReadingStatus::Reading => "reading",
-            ReadingStatus::Read => "read",
-        }
-    }
-    pub fn parse(s: &str) -> Option<ReadingStatus> {
-        Some(match s {
-            "unread" => ReadingStatus::Unread,
-            "reading" => ReadingStatus::Reading,
-            "read" => ReadingStatus::Read,
-            _ => return None,
-        })
-    }
-}
-
-/// The reading status an item shows (spec 8), by its main attachment: `kept`, the store's row
-/// for that attachment's hash, decides when there is one (opened here, or marked by hand).
-/// Without one the attachment was never opened here, or was in the project before the store first
-/// saw it (`first_seen`, Unix seconds: a library brought from another machine, or built with the
-/// command line), and only the first is unread: unread only when the item's `added` (Unix
-/// seconds) is later than `first_seen`.
-///
-/// The same second counts as before: `added` and `first_seen` are both whole seconds, and an item
-/// there when the project was first seen can share that second with it (a script adding items,
-/// then opening the app), while one added afterwards comes after the project is on screen and the
-/// person has pasted, dropped or waited for a lookup, so a second later at least. No `added` (or
-/// one with no offset, so no known instant): read, as a library brought in.
-///
-/// A project the store has never seen would get a first-seen time of now or later
-/// ([`Store::first_seen`]), after every item already in it: pass `i64::MAX` to ask about one
-/// without recording it.
-pub fn reading_status(kept: Option<ReadingStatus>, added: Option<i64>, first_seen: i64) -> ReadingStatus {
-    match kept {
-        Some(s) => s,
-        None if added.is_some_and(|a| a > first_seen) => ReadingStatus::Unread,
-        None => ReadingStatus::Read,
-    }
 }
 
 /// What the store knows of one attachment. Fields never set are `None` (status: `Unread`).
@@ -249,9 +197,6 @@ pub struct Task {
     pub updated_at: i64,
 }
 
-/// How many recent searches a project keeps.
-pub const RECENT_SEARCHES: usize = 20;
-
 /// The open store.
 pub struct Store {
     db: Db,
@@ -264,14 +209,16 @@ impl Store {
     /// Other processes may have it open at the same time and read and write meanwhile: a write
     /// waits for another's to finish (they take microseconds), up to about two seconds.
     ///
-    /// Errors: `corrupt` (move it aside: [`move_aside`]); `newer_schema`; `locked` (another
+    /// Errors: `corrupt` ([`open_or_reset`](Store::open_or_reset) starts a new one); `newer_schema`; `locked` (another
     /// process held a write for longer than that). A file refused as `corrupt` or `newer_schema`
     /// is left byte for byte as it was. Opening an existing store takes well under a millisecond
     /// (0.3 ms) and making one about 13 ms; the `Store` can be moved to another thread.
     pub fn open(path: &Path) -> Result<Store> {
-        if let Some(dir) = path.parent().filter(|d| !d.is_empty()) {
-            std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-        }
+        let _lock = lock(path)?;
+        Store::open_locked(path)
+    }
+
+    fn open_locked(path: &Path) -> Result<Store> {
         if path.is_dir() {
             return Err(Error::new("io", "is a folder, not the store").at(path));
         }
@@ -294,12 +241,26 @@ impl Store {
     /// The second value is where the old file went. A `newer_schema` file is never replaced.
     pub fn open_or_reset(path: &Path) -> Result<(Store, Option<PathBuf>)> {
         match Store::open(path) {
-            Err(e) if e.code == "corrupt" => {
-                let moved = move_aside(path)?;
-                Ok((Store::open(path)?, Some(moved)))
-            }
+            Err(e) if e.code == "corrupt" => replace(path, &[]),
             r => r.map(|s| (s, None)),
         }
+    }
+
+    /// A statement came upon damage (`corrupt`): move the file aside and start a new one, with
+    /// what still reads of the old. The second value is where the old file went; `None` when
+    /// another process had replaced it already.
+    pub fn reset(self) -> Result<(Store, Option<PathBuf>)> {
+        let (kept, path) = (schema::readable(&self.db), self.path.clone());
+        drop(self);
+        replace(&path, &kept)
+    }
+
+    /// Read the whole file for damage: `corrupt` when there is any. Opening looks only at the first
+    /// pages, and what a statement doesn't touch it says nothing of.
+    pub fn check(&self) -> Result<()> {
+        let said = self.db.row("PRAGMA quick_check(1)", vec![])?.and_then(|r| r.into_iter().next());
+        let said = said.as_ref().and_then(Val::text).unwrap_or_default();
+        (said == "ok").ok_or_else(|| Error::new("corrupt", said).at(&self.path))
     }
 
     pub fn path(&self) -> &Path {
@@ -357,6 +318,20 @@ impl Store {
             "INSERT INTO attachment (hash, fit, zoom) VALUES (?1, ?2, ?3) ON CONFLICT (hash) DO UPDATE SET fit = excluded.fit, zoom = excluded.zoom",
             vec![hash.into(), z.fit.as_str().into(), f64::from(z.factor).into()],
         )?;
+        Ok(())
+    }
+
+    /// The attachment, of an item of `project` added at `added` (Unix seconds), was last read at
+    /// `page` in another program: kept unless there is a place for it already. One the store has
+    /// nothing of gets [`read_elsewhere`]'s status too.
+    pub fn read_to(&self, project: &Path, hash: &str, page: u32, added: Option<i64>) -> Result<()> {
+        let kept = self.attachment(hash)?;
+        if kept.is_none() {
+            self.set_status(hash, read_elsewhere(added, self.seen_at(project)?.unwrap_or(i64::MAX)))?;
+        }
+        if kept.is_none_or(|a| a.position.is_none()) {
+            self.set_position(hash, Position { page, offset: 0.0 })?;
+        }
         Ok(())
     }
 
@@ -430,12 +405,30 @@ impl Store {
         })
     }
 
+    /// The item `old` of the project `from` was copied or moved (`moved`) into the project `to`, as
+    /// `new`: its fetched BibTeX goes with it, and a move leaves no row behind.
+    pub fn carry_item(&self, from: &Path, old: &str, to: &Path, new: &str, moved: bool) -> Result<()> {
+        if let Some(bibtex) = self.item(from, old)?.and_then(|i| i.fetched) {
+            self.set_fetched(to, new, &bibtex)?;
+        }
+        if moved {
+            self.forget_item(from, old)?;
+        }
+        Ok(())
+    }
+
     /// Drop the item's row (the item was deleted). Whether there was one.
     pub fn forget_item(&self, project: &Path, key: &str) -> Result<bool> {
         Ok(self.db.exec("DELETE FROM item WHERE project = ?1 AND key = ?2", vec![project_key(project).into(), key.into()])? > 0)
     }
 
     // Projects
+
+    /// When this store first saw the project, without recording it if it never has (`None`).
+    pub fn seen_at(&self, project: &Path) -> Result<Option<i64>> {
+        let p = project_key(project);
+        Ok(self.db.row("SELECT first_seen FROM project WHERE path = ?1", vec![p.as_str().into()])?.and_then(|r| r.first().and_then(Val::int)))
+    }
 
     /// When this store first saw the project (Unix seconds). When it never had, that is now, or
     /// `latest` if later: the caller's latest time stamped on something already in the project,
@@ -444,12 +437,6 @@ impl Store {
     /// added after it are unread. Kept here and not beside the project list (a text file) for
     /// what losing it costs: a lost store sees every project for the first time again, so nothing
     /// is unread, which loses only convenience, as everything here may (spec 8).
-    /// When this store first saw the project, without recording it if it never has (`None`).
-    pub fn seen_at(&self, project: &Path) -> Result<Option<i64>> {
-        let p = project_key(project);
-        Ok(self.db.row("SELECT first_seen FROM project WHERE path = ?1", vec![p.as_str().into()])?.and_then(|r| r.first().and_then(Val::int)))
-    }
-
     pub fn first_seen(&self, project: &Path, latest: i64) -> Result<i64> {
         let p = project_key(project);
         self.db.tx(|db| {
@@ -589,10 +576,41 @@ fn task_from(r: &[Val]) -> Task {
     }
 }
 
+/// Held while the store at `path` is opened or replaced, by a file beside it (whose folder is made
+/// when it isn't there). Opening too, for the file moves aside with the engine's two others one
+/// after another: a process opening it in between has the old file and the new one's log (24
+/// processes on a damaged store: "disk I/O error" for one of them once in 40 times). Not
+/// `lanti_library::guard`, whose lock is the folder's, and the project list's on macOS as well.
+fn lock(path: &Path) -> Result<Option<File>> {
+    if let Some(dir) = path.parent().filter(|d| !d.is_empty()) {
+        std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+    }
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".lock");
+    // Where there are no locks (some network file systems), it goes on without.
+    Ok(File::options().write(true).create(true).truncate(false).open(name).ok().filter(|f| f.lock().is_ok()))
+}
+
+/// A new store at `path` in the damaged one's place, holding `kept`. Under a lock, and the file
+/// looked at again: of several processes that find the damage at once, one replaces the file, and
+/// the others would have moved its new one aside.
+fn replace(path: &Path, kept: &[schema::Rows]) -> Result<(Store, Option<PathBuf>)> {
+    let _lock = lock(path)?;
+    match Store::open_locked(path).and_then(|s| s.check().map(|()| s)) {
+        Ok(s) => return Ok((s, None)),
+        Err(e) if e.code == "corrupt" => {}
+        Err(e) => return Err(e),
+    }
+    let moved = move_aside(path)?;
+    let s = Store::open_locked(path)?;
+    schema::put(&s.db, kept)?;
+    Ok((s, Some(moved)))
+}
+
 /// Move the store's file (and the engine's files beside it: `-wal`, `-shm`) out of the
 /// way, to `<name>.broken-<unix seconds>` in the same folder, so [`Store::open`] starts a new
-/// one. Where the main file went. The store must not be open.
-pub fn move_aside(path: &Path) -> Result<PathBuf> {
+/// one. Where the main file went. The store must not be open here.
+fn move_aside(path: &Path) -> Result<PathBuf> {
     let name = path.file_name().ok_or_else(|| Error::new("invalid_argument", "the store's path has no file name").at(path))?;
     let mut stamp = now();
     let target = |stamp: i64, suffix: &str| {

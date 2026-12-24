@@ -16,7 +16,7 @@ use crate::own_menu::{At, Item as MenuItem, Rows};
 use crate::tokens::{self, Tokens};
 use crate::windows::Id;
 use lanti_library::listing;
-use lanti_library::shelf::{Paper as Known, Shelf, Stage};
+use lanti_library::shelf::{Paper as Known, Shelf};
 use reader_core::Document;
 use reader_i18n::t;
 use rune::{Align, Color, Cursor, El, Icon, Pixels, PointerPress, SurfaceFit, TextStyle, Tx, col, el, icon, row, text};
@@ -345,13 +345,8 @@ fn read_project(root: PathBuf) -> Option<Project> {
     let project = lanti_library::Project::open(&root, crate::brand::PROJECT_FILE).inspect_err(|e| tracing::debug!("no shelf row for {}: {e}", root.display())).ok()?;
     let items = lanti_library::scan::scan(&project).items;
     let on_disk: Vec<&lanti_library::Item> = lanti_library::shelf::on_disk(&items).map(|(_, it)| it).collect();
-    let papers = lanti_library::scan::par_map(&on_disk, |it| paper_of(it, &listing::listing(it), lock_hash(it))).into_iter().flatten().collect();
+    let papers = lanti_library::scan::par_map(&on_disk, |it| paper_of(it, &listing::listing(it), it.main_hash().map(str::to_string))).into_iter().flatten().collect();
     Some(Project { root, papers })
-}
-
-fn lock_hash(item: &lanti_library::Item) -> Option<String> {
-    let main = item.main_attachment()?;
-    item.lock.iter().find(|e| e.name == main)?.hash.clone()
 }
 
 fn paper_of(item: &lanti_library::Item, r: &listing::Listing, hash: Option<String>) -> Option<Paper> {
@@ -361,11 +356,6 @@ fn paper_of(item: &lanti_library::Item, r: &listing::Listing, hash: Option<Strin
 /// The rows again, from the open project's items and the others' as last read.
 fn refresh(s: &mut App) {
     s.library.shelf.stale = false;
-    let stage = |st: Status| match st {
-        Status::Unread => Stage::Unread,
-        Status::Reading => Stage::Reading,
-        Status::Read => Stage::Read,
-    };
     let back = std::rc::Rc::clone(&s.library.back);
     // A project some window has open, as it is now; the others as last read.
     let open: HashMap<&Path, std::rc::Rc<super::Data>> = s.library.projects.iter().filter_map(|k| Some((k.path.as_path(), back.data(&k.path)?))).collect();
@@ -373,7 +363,7 @@ fn refresh(s: &mut App) {
     let rows: Vec<Row> = {
         // When the store first saw each of the others decides what is unread there.
         for p in s.library.projects.iter().filter(|k| !open.contains_key(k.path.as_path())).filter_map(|k| sh.elsewhere.get(&k.path)) {
-            back.remember.borrow_mut().first_seen(&p.root, || p.papers.iter().filter_map(|p| lanti_library::time::parse_utc(p.added.as_deref()?)).max().unwrap_or(0));
+            back.remember.borrow_mut().first_seen(&p.root, || lanti_library::reading::latest_added(p.papers.iter().map(|p| p.added.as_deref())));
         }
         let (r, trash) = (back.remember.borrow(), back.trash.borrow());
         let known: Vec<(PathBuf, String)> = s.library.projects.iter().map(|p| (p.path.clone(), super::project_name(p))).collect();
@@ -382,7 +372,7 @@ fn refresh(s: &mut App) {
             let made = if let Some(d) = open.get(root.as_path()) {
                 let known = lanti_library::shelf::on_disk(&d.lib.items).filter(|(_, it)| !trash.hides(&it.dir)).map(|(index, it)| Known {
                     index,
-                    stage: r.hash_of(it).and_then(|h| r.status(&root, h, it.added.as_deref())).map(stage),
+                    status: r.hash_of(it).and_then(|h| r.status(&root, h, it.added.as_deref())),
                     last_read: r.last_read(it),
                     added: it.added.as_deref(),
                 });
@@ -390,7 +380,7 @@ fn refresh(s: &mut App) {
             } else if let Some(p) = sh.elsewhere.get(&root) {
                 let known = p.papers.iter().enumerate().map(|(index, p)| {
                     let hash = p.hash.as_deref();
-                    Known { index, stage: hash.and_then(|h| r.status(&root, h, p.added.as_deref())).map(stage), last_read: hash.and_then(|h| r.opened_at(h)), added: p.added.as_deref() }
+                    Known { index, status: hash.and_then(|h| r.status(&root, h, p.added.as_deref())), last_read: hash.and_then(|h| r.opened_at(h)), added: p.added.as_deref() }
                 });
                 lanti_library::shelf::shelf(known)
             } else {

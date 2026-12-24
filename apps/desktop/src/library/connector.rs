@@ -142,7 +142,7 @@ pub fn start(first: fn()) {
             Ok(v) => v.parse().unwrap_or(lanti_connector::PORT),
             Err(_) => lanti_connector::PORT,
         };
-        let host: Arc<dyn Host> = Arc::new(Desk { net: platform::net(), store: Mutex::default() });
+        let host: Arc<dyn Host> = Arc::new(Desk { net: platform::net() });
         loop {
             let status = match lanti_connector::serve(port, Arc::clone(&host)) {
                 Ok(running) => {
@@ -179,22 +179,14 @@ fn set(status: Status) {
 /// The app, as the service sees it.
 struct Desk {
     net: Net,
-    /// Opened when there is something to keep. Not the window's own connection: there may be no
-    /// window.
-    store: Mutex<Option<Store>>,
 }
 
 impl Desk {
+    /// Opened for each thing kept, and not the window's own connection: there may be no window,
+    /// and one held open would go on with a damaged store after the window's thread replaced it.
     fn keep(&self, f: impl FnOnce(&Store) -> lanti_state::Result<()>) {
-        let mut store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
-        if store.is_none() {
-            let path = lanti_state::default_path(crate::brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no state folder"));
-            match path.and_then(|p| Store::open(&p)) {
-                Ok(s) => *store = Some(s),
-                Err(e) => tracing::warn!("couldn't open the state store for a paper from the browser: {e}"),
-            }
-        }
-        if let Some(Err(e)) = store.as_ref().map(f) {
+        let path = lanti_state::default_path(crate::brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no state folder"));
+        if let Err(e) = path.and_then(|p| Store::open(&p)).and_then(|s| f(&s)) {
             tracing::warn!("couldn't keep what was fetched for a paper from the browser: {e}");
         }
     }
@@ -242,12 +234,7 @@ impl Host for Desk {
     }
 
     fn carried(&self, from: &Path, old: &str, to: &Path, new: &str) {
-        self.keep(|s| {
-            if let Some(f) = s.item(from, old)?.and_then(|st| st.fetched) {
-                s.set_fetched(to, new, &f)?;
-            }
-            s.forget_item(from, old).map(drop)
-        });
+        self.keep(|s| s.carry_item(from, old, to, new, true));
     }
 
     fn relocate(&self, dir: &Path) -> Result<(), String> {

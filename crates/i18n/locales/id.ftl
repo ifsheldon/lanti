@@ -3214,6 +3214,7 @@ library-show-sidebar = Tampilkan bilah samping
 library-hide-details = Sembunyikan detail
 library-show-details = Tampilkan detail
 library-not-remembering = Posisi baca dan pencarian terbaru tidak akan diingat pada sesi ini.
+library-remembering-anew = Posisi baca dan pencarian terbaru yang tersimpan rusak. Beberapa mungkin hilang.
 library-mark-read = Tandai sudah dibaca
 library-mark-unread = Tandai belum dibaca
 library-unread = Belum dibaca
