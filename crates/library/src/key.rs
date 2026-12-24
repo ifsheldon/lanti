@@ -296,11 +296,7 @@ fn from_file_name(name: &str) -> String {
 /// The key an entry's own data gives, before collisions: none when it says nothing to make one
 /// of (no names and no title, or none that spell anything in ASCII).
 pub fn of_entry(e: &Entry) -> Option<String> {
-    let people = {
-        let a = e.authors();
-        if a.is_empty() { e.editors() } else { a }
-    };
-    let family = people.first().map_or_default(|p| if p.family.chars().any(is_han) { surname_pinyin(&p.family) } else { fold_ascii(&p.family) });
+    let family = e.people().first().map_or_default(|p| if p.family.chars().any(is_han) { surname_pinyin(&p.family) } else { fold_ascii(&p.family) });
     let year = e.year().unwrap_or_default();
     let words = e.title().map_or_default(|t| content_words(&t));
     let key = if !family.is_empty() {

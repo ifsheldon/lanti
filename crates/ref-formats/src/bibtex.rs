@@ -29,6 +29,10 @@ pub const ORDER: &[&str] = &[
     "author", "editor", "title", "booktitle", "journal", "series", "edition", "volume", "number", "chapter", "pages", "year", "month", "publisher", "organization", "institution", "school", "address", "howpublished", "type", "isbn", "issn", "doi", "eprint", "archiveprefix", "primaryclass", "url", "urldate", "language", "keywords", "note", "abstract",
 ];
 
+/// The fields that say where a work appeared, the one that counts first: the journal, else the
+/// proceedings, else who published it.
+pub const VENUES: [&str; 7] = ["journal", "journaltitle", "booktitle", "howpublished", "publisher", "school", "institution"];
+
 /// Fields whose text is an identifier or a path, never LaTeX.
 const VERBATIM: &[&str] = &["url", "doi", "file", "eprint"];
 
@@ -752,9 +756,15 @@ impl Entry {
         self.get("editor").map_or_default(|v| names::parse(&v.latex()))
     }
 
-    /// Where it appeared: the journal, else the proceedings, else who published it.
+    /// Whose work it is: its authors, else its editors.
+    pub fn people(&self) -> Vec<Person> {
+        let authors = self.authors();
+        if authors.is_empty() { self.editors() } else { authors }
+    }
+
+    /// Where it appeared ([`VENUES`]).
     pub fn venue(&self) -> Option<String> {
-        ["journal", "journaltitle", "booktitle", "howpublished", "publisher", "school", "institution"].iter().find_map(|f| self.clean(f))
+        VENUES.iter().find_map(|f| self.clean(f))
     }
 
     /// The source with this entry's key replaced, everything else byte for byte as it was: a

@@ -312,10 +312,6 @@ fn hint_key(e: &Entry) -> Option<(String, String, String)> {
     if title.is_empty() {
         return None;
     }
-    let people = {
-        let a = e.authors();
-        if a.is_empty() { e.editors() } else { a }
-    };
-    let family = people.first().map_or_default(|p| letters(&p.family));
+    let family = e.people().first().map_or_default(|p| letters(&p.family));
     Some((title, family, e.year().unwrap_or_default()))
 }

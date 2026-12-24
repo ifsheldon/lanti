@@ -6,6 +6,7 @@ use super::{fail, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, emit, line, note, print_json};
 use clap::{Args, Subcommand, ValueEnum};
+use lanti_library::listing::short_people;
 use lanti_library::reffile::{self, Lost, RefFile};
 use lanti_library::{Entry, Error, fsio, key};
 use lanti_ref_formats::convert::Target;
@@ -333,13 +334,7 @@ fn show(a: &FileShowArgs, g: &Global) -> Result<(), Fail> {
     note_unread(&a.file, &f, "left out");
     line(format!("{}, {} {}", f.format.name, records.len(), if records.len() == 1 { "record" } else { "records" }))?;
     for (e, r) in f.entries.iter().zip(&records) {
-        let who = e.authors();
-        let who = match who.as_slice() {
-            [] => String::new(),
-            [one] => one.family.clone(),
-            [one, two] => format!("{} and {}", one.family, two.family),
-            [one, ..] => format!("{} et al.", one.family),
-        };
+        let who = short_people(e);
         let parts: Vec<&str> = [who.as_str(), r.year.as_deref().unwrap_or_default(), r.title.as_deref().unwrap_or_default()].into_iter().filter(|p| !p.is_empty()).collect();
         line(format!("{}\t{}", r.key.as_deref().unwrap_or("-"), parts.join(", ")))?;
     }

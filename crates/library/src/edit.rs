@@ -4,7 +4,7 @@
 //! scan) and writes it back atomically, in the canonical form (spec 4.4, 4.5); an edit that changes
 //! nothing writes nothing.
 
-use crate::bibtex::Entry;
+use crate::bibtex::{Entry, VENUES};
 use crate::item::{read_bib, read_metadata, write_bib, write_metadata};
 use crate::metadata::Metadata;
 use crate::{Error, Result, guard, kind, latex};
@@ -69,7 +69,7 @@ pub fn set_provisional_key(dir: &Path, on: bool) -> Result<()> {
 /// The field the venue is kept in for this entry: the one [`Entry::venue`] reads it from, else
 /// its kind's ([`kind::venue`]).
 pub fn venue_field(e: &Entry) -> &'static str {
-    ["journal", "journaltitle", "booktitle", "howpublished", "publisher", "school", "institution"].into_iter().find(|f| e.clean(f).is_some()).unwrap_or_else(|| kind::venue(&e.kind))
+    VENUES.into_iter().find(|f| e.clean(f).is_some()).unwrap_or_else(|| kind::venue(&e.kind))
 }
 
 /// Make the item in `dir` a work of another kind (`article`, `book`…). Its fields stay, but for

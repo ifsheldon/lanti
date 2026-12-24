@@ -5,6 +5,7 @@
 //! would not fit in a frame. The columns shown only when picked aren't kept here
 //! ([`Column::text`]).
 
+use crate::bibtex::{Entry, VENUES};
 pub use crate::columns::Column;
 use crate::item::Item;
 use crate::key::fold_search;
@@ -51,7 +52,7 @@ pub struct Listing {
 }
 
 /// How a list names a person: a Chinese name whole (张三), any other by its family name.
-pub(crate) fn short_name(p: &Person) -> String {
+fn short_name(p: &Person) -> String {
     if p.family.is_empty() || p.family.chars().next().is_some_and(is_han) {
         p.display()
     } else if p.von.is_empty() {
@@ -61,25 +62,36 @@ pub(crate) fn short_name(p: &Person) -> String {
     }
 }
 
+/// Whose work an entry is, as a line of text names it: "Vaswani", "Hinton and Salakhutdinov",
+/// "Vaswani et al.".
+pub fn short_people(e: &Entry) -> String {
+    match e.people().as_slice() {
+        [] => String::new(),
+        [one] => short_name(one),
+        [one, two] => format!("{} and {}", short_name(one), short_name(two)),
+        [one, ..] => format!("{} et al.", short_name(one)),
+    }
+}
+
 pub fn listing(item: &Item) -> Listing {
     let e = item.bib.as_ref();
     // Each name list parsed and the title cleaned once, for the columns and the haystack alike.
     let (authors_all, editors) = e.map_or_default(|e| (e.authors(), e.editors()));
     let people = if authors_all.is_empty() { &editors } else { &authors_all };
-    let clean_title = e.and_then(super::bibtex::Entry::title);
+    let clean_title = e.and_then(Entry::title);
     let mut fields = e.map_or_default(search::hay_fields);
     let hay = search::haystack_of(item, clean_title.as_deref(), &fields, &authors_all, &editors);
     // `Entry::venue`'s order, from the fields cleaned for the haystack (taken: they aren't
     // used again).
     let mut field = |name: &str| search::HAY_FIELDS.iter().position(|f| *f == name).and_then(|i| fields.get_mut(i)?.take());
-    let venue = ["journal", "journaltitle", "booktitle", "howpublished", "publisher", "school", "institution"].into_iter().find_map(&mut field).unwrap_or_default();
+    let venue = VENUES.into_iter().find_map(&mut field).unwrap_or_default();
     let mut authors: Vec<String> = people.iter().take(6).map(short_name).collect();
     if people.len() > 6 {
         authors.push("…".into());
     }
     let authors = authors.join(", ");
     let title = clean_title.unwrap_or_else(|| item.key.clone());
-    let year = e.and_then(super::bibtex::Entry::year).unwrap_or_default();
+    let year = e.and_then(Entry::year).unwrap_or_default();
     let tags = item.tags.join(", ");
     let added = item.added.as_deref().map_or_default(|a| a.split(['T', ' ']).next().unwrap_or(a).to_string());
     // What `item.attachments()` would say, without building it: every file on disk is an

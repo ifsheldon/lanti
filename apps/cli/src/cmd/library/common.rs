@@ -7,6 +7,7 @@ use crate::out::{BIN, Fail, note};
 use lanti_library::columns::{Column, Date};
 pub(super) use lanti_library::project::rel;
 use lanti_library::link::Unlinked;
+use lanti_library::listing::short_people;
 use lanti_library::{Entry, Item, Library, Person, Project, Registry, dirs, scan};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -202,21 +203,9 @@ pub(super) fn note_bad_links(bad: &[BadLinkDoc]) {
     }
 }
 
-fn short_authors(i: &Item) -> String {
-    let a = i.bib.as_ref().map_or_default(Entry::authors);
-    // A Chinese name reads whole (张三); a Western one by its family name.
-    let n = |p: &Person| if p.family.chars().next().is_some_and(lanti_library::names::is_han) { p.display() } else { p.family.clone() };
-    match a.len() {
-        0 => String::new(),
-        1 => n(&a[0]),
-        2 => format!("{} and {}", n(&a[0]), n(&a[1])),
-        _ => format!("{} et al.", n(&a[0])),
-    }
-}
-
 pub(super) fn item_line(i: &Item, width: usize) -> String {
     let e = i.bib.as_ref();
-    format!("{:<width$}  {:<4}  {}  {}", i.key, e.and_then(Entry::year).unwrap_or_default(), short_authors(i), e.and_then(Entry::title).unwrap_or_default())
+    format!("{:<width$}  {:<4}  {}  {}", i.key, e.and_then(Entry::year).unwrap_or_default(), e.map_or_default(short_people), e.and_then(Entry::title).unwrap_or_default())
 }
 
 /// The whole project read, with a note for each folder whose items it can't list: an empty or a
