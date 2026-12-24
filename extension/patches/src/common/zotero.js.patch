@@ -56,7 +56,18 @@
  		Zotero.Prefs.set('lastVersion', Zotero.version);
  	};
  
-@@ -207,26 +160,15 @@
+@@ -196,37 +149,21 @@
+ 		Zotero.Messaging.init();
+ 		Zotero.Connector_Types.init();
+ 		await Zotero.Prefs.init();
+-		// The Safari extension is bundled with the Zotero app, so the generic first-use prompt
+-		// telling users to install Zotero is unnecessary.
+-		if (Zotero.isSafari) {
+-			Zotero.Prefs.set('firstUse', false);
+-		}
+ 		
+ 		Zotero.Debug.init();
+ 		let storingDebugOnRestart = Zotero.Prefs.get('debug.store');
  		if (storingDebugOnRestart) Zotero.Debug.setStore(storingDebugOnRestart);
  		Zotero.Prefs.set('debug.store', false);
  		Zotero.WebRequestIntercept.init();
@@ -83,7 +94,7 @@
  	};
  	
  	/**
-@@ -239,7 +181,6 @@
+@@ -239,7 +176,6 @@
  		if (Zotero.isSafari) {
  			await Zotero.i18n.init();
  		}
@@ -91,7 +102,7 @@
  		Zotero.Connector_Types.init();
  		Zotero.Schema.init();
  		await this._initDateFormatsJSON();
-@@ -335,20 +276,15 @@
+@@ -335,20 +271,14 @@
  		"debug.time": false,
  		"lastVersion": "",
  		"downloadAssociatedFiles": true,
@@ -108,7 +119,6 @@
 -		"allowedInterceptHosts": [],
 -		"firstUse": true,
 -		"firstSaveToServer": true,
-+		"firstUse": false,
  		"suppressAllHostsRecommendation": false,
 -		"reportTranslationFailure": true,
 -		"singleFileConfig": {},
@@ -116,7 +126,7 @@
  		"translatorMetadata": [],
  		
  		"proxies.transparent": true,
-@@ -359,15 +295,7 @@
+@@ -359,15 +289,7 @@
  		"proxies.proxies": [],
  		"proxies.loopPreventionTimestamp": 0,
  		

@@ -81,18 +81,18 @@
  			id,
  			name: response.name,
  			filesEditable: response.filesEditable
-@@ -184,11 +186,6 @@
- 		if (frame) {
+@@ -185,11 +187,6 @@
  			frame.style.display = 'none';
  			addEvent("hidden");
--		}
+ 		}
 -		
 -		// Stop delaying syncs when the frame closes
 -		if (syncDelayIntervalID) {
 -			clearInterval(syncDelayIntervalID);
- 		}
+-		}
  	}
  	
+ 	function resetFrame() {
 @@ -225,7 +222,7 @@
  	function startCloseTimer(delay) {
  		// Don't start the timer if the mouse is over the popup or the tags box has focus
@@ -122,7 +122,7 @@
  			zIndex: 2147483647,
  			display: 'none',
  			// frame becomes scrollable if the user zooms in (wcag 1.4.10), or half of it will be inaccessible
-@@ -295,69 +292,19 @@
+@@ -295,68 +292,18 @@
  			iframe.style.height = (data.height + 33) + "px";
  		});
  		
@@ -188,20 +188,19 @@
 -				handleUpdated(data)
 -			}
 +			return tellPage(action, data);
- 		});
++		});
 +
 +		addMessageListener('progressWindowIframe.hold', function (value) {
 +			held = value;
 +			if (held) stopCloseTimer();
 +			else if (closeOnLeave) startCloseTimer(closeOnLeave);
-+		});
- 		
+ 		});
+-		
 -		// Sent by the progress window when changes are made in the target selector
 -		addMessageListener('progressWindowIframe.updated', handleUpdated);
--		
+ 		
  		// Keep track of when the mouse is over the popup, for various purposes
  		addMessageListener('progressWindowIframe.mouseenter', handleMouseEnter);
- 		addMessageListener('progressWindowIframe.mouseleave', handleMouseLeave);
 @@ -367,11 +314,14 @@
  		
  		addMessageListener('progressWindowIframe.blurred', async function() {
@@ -274,25 +273,33 @@
  		}
  		
  		return true;
-@@ -501,11 +445,8 @@
+@@ -499,13 +443,13 @@
+ 			// iframe mouseLeave event is automatically fired, and either way we don't want the progress window
+ 			// to be displayed forever.
  			closeOnLeave = 8000;
- 			return;
+-			return;
++			// A failure is said all the same, for when they do
++			if (returnValue[0]) return;
  		}
-+		asking = false;
- 		closeOnLeave = 2500;
+-		closeOnLeave = 2500;
 -		if (document.location.href.startsWith(Zotero.getExtensionURL('confirm/confirm.html'))) {
 -			// Handled in contentTypeHandler
 -			return;
--		}
++		else {
++			closeOnLeave = 2500;
+ 		}
++		asking = false;
  		if (returnValue[0]) {
  			startCloseTimer(3000);
  			addEvent("willHide");
-@@ -515,6 +456,8 @@
+@@ -515,7 +459,9 @@
  				returnValue.push('translationError');
  			}
  			addError(returnValue[1], ...returnValue.slice(2));
+-			startCloseTimer(8000);
 +			// It offers to save the page's address instead, and that goes somewhere too
 +			if (!lastSuccessfulTarget) updateFromClient();
- 			startCloseTimer(8000);
++			if (isTabFocused) startCloseTimer(8000);
  		}
  	});
+ 	

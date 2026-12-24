@@ -131,7 +131,7 @@ ItemSaver.prototype = {
 		
 		let report;
 		try {
-			// Looking a paper up can take a while, and a list of them longer
+			// Nothing is looked up for it, but the disk may be slow and the list long
 			report = await Zotero.Connector.callMethod({ method: "saveItems", timeout: 300e3 }, payload);
 		}
 		catch (e) {
