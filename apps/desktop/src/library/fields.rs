@@ -202,7 +202,11 @@ pub(super) fn write(s: &mut App, item: &Path, what: &What) -> bool {
         s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(format!("{gone}\n{typed}")), shown: true });
         return true;
     }
-    let words = if e.code == "invalid_argument" { t::library_braces().to_string() } else { t::library_couldnt_save().to_string() };
+    let words = match e.code {
+        "invalid_argument" => t::library_braces().to_string(),
+        "project_busy" => super::why::why(&e),
+        _ => t::library_couldnt_save().to_string(),
+    };
     if let Some(f) = s.library.edits.get_mut(item, what) {
         f.error = Some(words);
     }

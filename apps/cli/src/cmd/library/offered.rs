@@ -1,7 +1,7 @@
 //! Which of upstream's commands Lanti offers, and which of them take one file only. Applied where
 //! the clap command tree is built (`Cli`'s `mut_subcommands`), so parsing (the command line and
 //! `batch`), help, "did you mean", `commands` and `schema` all go by the same list, and upstream's
-//! command definitions stay as they are: a weekly merge doesn't conflict here, and offering a
+//! command definitions stay as they are: merging upstream doesn't conflict here, and offering a
 //! command again is one line below.
 
 use clap::builder::{StringValueParser, TypedValueParser};

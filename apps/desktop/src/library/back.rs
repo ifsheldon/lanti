@@ -113,6 +113,8 @@ pub struct Back {
 
 impl Back {
     pub fn new(windows: Rc<Windows>) -> Back {
+        // This is the thread that draws.
+        lanti_library::guard::hurry();
         let b = Back {
             windows,
             trace: std::env::var_os(crate::brand::env_var("TRACE")).is_some(),

@@ -406,28 +406,26 @@ pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack>
 /// What [`rescue`] did: the folders that moved (from, to), the links that couldn't be made right
 /// after, and the error that stopped it, if one did. The folders are then not to be deleted.
 #[derive(Debug, Default)]
-pub struct Rescued {
+pub(crate) struct Rescued {
     pub moved: Vec<(PathBuf, PathBuf)>,
     pub unlinked: Vec<Unlinked>,
     pub stopped: Option<Error>,
 }
 
-/// Before the collection folders `folders` are deleted: the items in them that are in another
-/// collection too, by a link outside `folders`, moved there, so deleting a collection never
-/// takes a paper out of another. For a caller that holds the project ([`guard::projects`]), `lib`
-/// read or brought up to date since.
-pub fn rescue(lib: &Library, folders: &[PathBuf]) -> Rescued {
-    rescue_from(lib.items.iter().filter(|i| !i.outside).map(|i| i.dir.as_path()), &lib.links, folders)
-}
-
-/// [`rescue`] with the project's item folders and links as they are now.
-pub(crate) fn rescue_from<'a>(items: impl Iterator<Item = &'a Path>, links: &[Link], folders: &[PathBuf]) -> Rescued {
+/// Of `items`, those in the collection folders `folders` that are in another collection too, by a
+/// link outside them: each with that link and the folder it would have in its place.
+pub(crate) fn elsewhere<'a>(items: impl Iterator<Item = &'a Path>, links: &'a [Link], folders: &[PathBuf]) -> Vec<(&'a Path, &'a Link, PathBuf)> {
     let within = |p: &Path| folders.iter().any(|f| p.starts_with(f));
     let by = by_item(links);
+    items.filter(|d| within(d)).filter_map(|d| by.get(d)?.iter().find(|l| !within(&l.dir)).map(|l| (d, *l, l.dir.with_file_name(d.file_name().unwrap_or_default())))).collect()
+}
+
+/// Before the collection folders `folders` are deleted: those of `items` that are [`elsewhere`]
+/// too moved there, so deleting a collection never takes a paper out of another. For a caller
+/// that holds the project ([`guard::projects`]), with its items and links as they are now.
+pub(crate) fn rescue<'a>(items: impl Iterator<Item = &'a Path>, links: &'a [Link], folders: &[PathBuf]) -> Rescued {
     let mut r = Rescued::default();
-    for dir in items.filter(|d| within(d)) {
-        let Some(l) = by.get(dir).and_then(|ls| ls.iter().find(|l| !within(&l.dir))) else { continue };
-        let to = l.dir.with_file_name(dir.file_name().unwrap_or_default());
+    for (dir, l, to) in elsewhere(items, links, folders) {
         if let Err(e) = in_place_of(Some(&l.dir), || crate::transfer::move_item(dir, &to)) {
             r.stopped = Some(e);
             break;
@@ -435,6 +433,6 @@ pub(crate) fn rescue_from<'a>(items: impl Iterator<Item = &'a Path>, links: &[Li
         r.moved.push((dir.to_path_buf(), to));
     }
     // Those inside too when it stopped: they stay, and what they lead to may have moved.
-    r.unlinked = relink(links.iter().filter(|l| r.stopped.is_some() || !within(&l.dir)), &r.moved);
+    r.unlinked = relink(links.iter().filter(|l| r.stopped.is_some() || !folders.iter().any(|f| l.dir.starts_with(f))), &r.moved);
     r
 }

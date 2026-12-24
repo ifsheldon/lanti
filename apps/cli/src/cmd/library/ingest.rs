@@ -3,6 +3,7 @@
 //! A command line never asks: what the app would ask about (the same arXiv paper in another
 //! version) is an error naming the choices, each an option.
 
+use crate::cmd::library::common::rel;
 use crate::cmd::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
 use crate::Global;
 use super::schema;
@@ -11,7 +12,6 @@ use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch;
 use lanti_library::ingest::{self, Action, AddError, AddOptions, Added, Ingest, NewVersion, Request, Services};
 use lanti_library::net::Net;
-use lanti_library::Project;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::VecDeque;
@@ -189,10 +189,6 @@ pub struct LibAddDoc {
     results: Vec<AddResultDoc>,
 }
 
-pub(super) fn rel(p: &Project, dir: &Path) -> String {
-    dir.trim_prefix(&p.root).to_string_lossy().replace('\\', "/")
-}
-
 fn result_doc(label: &str, status: &str) -> AddResultDoc {
     AddResultDoc { input: label.to_string(), status: status.into(), key: None, path: None, incomplete: None, resolved: None, attachment: None, download_failed: None, possible_duplicates: Vec::new(), lost: Vec::new(), existing: None, error: None, relocated: None }
 }
@@ -288,7 +284,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 };
                 let mut d = result_doc(&label, status);
                 d.key = Some(added.key.clone());
-                d.path = Some(rel(&p, &added.dir));
+                d.path = Some(rel(&p.root, &added.dir));
                 d.incomplete = added.incomplete.map(|i| IncompleteDoc { reason: i.reason.into(), message: i.message });
                 d.resolved = added.resolved.map(|i| IdDoc { kind: i.kind().into(), value: i.value().into() });
                 d.attachment = added.attachment.map(|e| LockEntryDoc { name: e.name, hash: e.hash, url: e.url });
@@ -306,7 +302,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 first_exit.get_or_insert(1);
                 let mut d = result_doc(&label, "duplicate");
                 d.error = Some(ErrorDoc { code: "duplicate".into(), message: format!("the project has it already: {key} ({})", rule.describe()), hint: Some("--force adds it anyway".into()) });
-                d.existing = Some(ExistingDoc { key, path: rel(&p, &dir), rule: Some(rule.code().into()), have: None, new: None });
+                d.existing = Some(ExistingDoc { key, path: rel(&p.root, &dir), rule: Some(rule.code().into()), have: None, new: None });
                 d
             }
             Err(AddError::OtherVersion { key, dir, have, new }) => {
@@ -317,7 +313,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                     message: format!("the project has this arXiv paper as {key} in version {have}; this is version {new}"),
                     hint: Some("--new-version replace puts this PDF in place of the item's; --new-version attach adds it beside it".into()),
                 });
-                d.existing = Some(ExistingDoc { key, path: rel(&p, &dir), rule: Some("arxiv".into()), have: Some(have), new: Some(new) });
+                d.existing = Some(ExistingDoc { key, path: rel(&p.root, &dir), rule: Some("arxiv".into()), have: Some(have), new: Some(new) });
                 d
             }
             Err(AddError::Failed(e)) => {
@@ -415,7 +411,7 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
     let done = match ing.complete(&a.key, a.dry_run) {
         Ok(d) => d,
         Err(AddError::Duplicate { rule, key, dir }) => {
-            return Err(Fail::new("duplicate", 1, format!("{} turns out to be {key}, which the project has already ({})", a.key, rule.describe())).file(&rel(&p, &dir)).hint(format!("keep one of them: move the other to the trash, or `{BIN} lib show {key}`")));
+            return Err(Fail::new("duplicate", 1, format!("{} turns out to be {key}, which the project has already ({})", a.key, rule.describe())).file(&rel(&p.root, &dir)).hint(format!("keep one of them: move the other to the trash, or `{BIN} lib show {key}`")));
         }
         Err(AddError::OtherVersion { key, .. }) => return Err(Fail::new("duplicate", 1, format!("{} turns out to be {key}, which the project has already", a.key))),
         Err(AddError::Failed(e)) => return Err(fail(e)),
@@ -428,7 +424,7 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
         project: project_doc(&p),
         dry_run: a.dry_run,
         key: done.key.clone(),
-        path: rel(&p, &done.dir),
+        path: rel(&p.root, &done.dir),
         resolved: done.resolved.map(|i| IdDoc { kind: i.kind().into(), value: i.value().into() }),
         suggested_key: done.suggested_key,
         possible_duplicates: done.possible_duplicates,
@@ -493,7 +489,7 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let mut files = Vec::new();
     let mut first_exit = None;
     for m in &missing {
-        let mut d = FetchFileDoc { key: m.key.clone(), name: m.entry.name.clone(), path: rel(&p, &m.path()), url: m.entry.url.clone(), status: "would_fetch".into(), bytes: None, hash_recorded: false, error: None };
+        let mut d = FetchFileDoc { key: m.key.clone(), name: m.entry.name.clone(), path: rel(&p.root, &m.path()), url: m.entry.url.clone(), status: "would_fetch".into(), bytes: None, hash_recorded: false, error: None };
         if a.dry_run && m.entry.url.is_some() {
             files.push(d);
             continue;

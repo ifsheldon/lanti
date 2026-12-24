@@ -165,7 +165,7 @@ fn check_link(l: &Link, project: &crate::Project) -> Option<Problem> {
 /// Every problem, by path then code.
 pub fn check(lib: &Library, opts: CheckOptions) -> Vec<Problem> {
     let mut out: Vec<Problem> = par_map(&lib.items, |i| if i.outside { Vec::new() } else { check_item(i, opts) }).into_iter().flatten().collect();
-    let rel = |p: &std::path::Path| p.trim_prefix(&lib.project.root).to_string_lossy().replace('\\', "/");
+    let rel = |p: &std::path::Path| crate::project::rel(&lib.project.root, p);
     out.extend(lib.links.iter().filter_map(|l| check_link(l, &lib.project)));
     out.extend(lib.left_half_way().iter().map(|p| Problem { code: "left_half_way", severity: Severity::Error, key: None, path: rel(p), message: "a move or a rename stopped half way left this, hidden: look at what is in it and give it its name back".into() }));
     for p in &lib.problems {

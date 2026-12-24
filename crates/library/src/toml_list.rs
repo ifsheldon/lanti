@@ -91,6 +91,11 @@ pub(crate) fn changed(old: &Array, items: &[String]) -> Option<Array> {
         _ => end,
     };
 
+    // A comment that is last now, its line's break gone with the values after it.
+    if !starts_line(&end) && kept.last().is_some_and(|(_, e)| e.tail.contains('#')) {
+        end.insert(0, '\n');
+    }
+
     let indent = kept.iter().find_map(|(_, e)| e.lead.rsplit_once('\n').map(|(_, i)| i.to_string())).unwrap_or_else(|| "    ".into());
     let line = format!("\n{indent}");
     for (at, text) in items.iter().enumerate() {

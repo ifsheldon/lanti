@@ -4,7 +4,7 @@
 
 use crate::{Error, Result};
 use std::fs::{File, Metadata, Permissions};
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -20,12 +20,18 @@ const MAX_TEXT: u64 = 256 << 20;
 /// The file at `path`, opened to be read, with what `fstat` says of it. Only a regular file: a
 /// project can be someone else's, and in it a link to `/dev/zero` has no end.
 pub(crate) fn open(path: &Path) -> std::io::Result<(File, Metadata)> {
+    let plain = |meta: Metadata| {
+        // Not `is_dir`: devices, pipes and sockets are what this is for.
+        #[expect(clippy::filetype_is_file, reason = "whatever isn't a plain file is refused, links having been followed")]
+        let is = meta.file_type().is_file();
+        is.ok_or_else(|| std::io::Error::new(ErrorKind::InvalidInput, "isn't a regular file")).map(|()| meta)
+    };
+    // Before it is opened too: opening a pipe waits until someone writes to it.
+    #[cfg(unix)]
+    plain(std::fs::metadata(path)?)?;
     let f = File::open(path)?;
-    let meta = f.metadata()?;
-    // Not `is_dir`: devices, pipes and sockets are what this is for.
-    #[expect(clippy::filetype_is_file, reason = "whatever isn't a plain file is refused, links having been followed")]
-    let plain = meta.file_type().is_file();
-    if plain { Ok((f, meta)) } else { Err(std::io::Error::new(ErrorKind::InvalidInput, "isn't a regular file")) }
+    let meta = plain(f.metadata()?)?;
+    Ok((f, meta))
 }
 
 /// The file's text and when it last changed (Unix seconds), `None` when it doesn't exist. The
@@ -94,18 +100,60 @@ fn has_other_names(_: &Metadata) -> bool {
 }
 
 /// Write over the file itself. What it had is beside it until the new text is on disk, so a stop
-/// halfway loses nothing.
+/// halfway loses nothing; when the new text doesn't go in whole (a full disk) it is put back.
 fn write_in_place(path: &Path, bytes: &[u8]) -> Result<()> {
-    let name = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-    let kept = path.with_file_name(format!(".{name}.{}.before", std::process::id()));
-    // A copy is readable by whom the file is.
-    std::fs::copy(path, &kept).and_then(|_| sync(&kept)).map_err(|e| Error::io(path, e))?;
-    let written = std::fs::OpenOptions::new().write(true).truncate(true).open(path).and_then(|mut f| {
+    // Opened first: a file that can't be written to is left alone, and nothing beside it.
+    let mut f = std::fs::OpenOptions::new().write(true).open(path).map_err(|e| Error::io(path, e))?;
+    let old = std::fs::read(path).map_err(|e| Error::io(path, e))?;
+    let permissions = f.metadata().map_err(|e| Error::io(path, e))?.permissions();
+    // Its bytes written out, not a clone: on a full disk this fails, before anything is lost, and
+    // once it is there the old text fits where it was.
+    let kept = beside(path, "before", Some(permissions), &old).map_err(|e| e.at(path))?;
+    let mut put = |bytes: &[u8]| {
+        f.set_len(0)?;
+        f.rewind()?;
         f.write_all(bytes)?;
         f.sync_all()
-    });
-    written.map_err(|e| Error::io(path, e).also(format!("what it had is in {}", kept.display())))?;
-    std::fs::remove_file(&kept).map_err(|e| Error::io(&kept, e))
+    };
+    let written = put(bytes).map_err(|e| Error::io(path, e));
+    if written.is_err()
+        && let Err(back) = put(&old)
+    {
+        return written.map_err(|e| e.also(format!("it couldn't be put back as it was ({back}): what it had is in {}", kept.display())));
+    }
+    // One left behind is hidden, and no reason to call a file that was written not written.
+    std::fs::remove_file(&kept).unwrap_or_default();
+    written
+}
+
+/// A new file beside `path`, on disk with `bytes` in it: hidden, so a scan running meanwhile never
+/// takes it for an item's, and under a name no other has, so it never takes the place of one a
+/// stop left behind.
+fn beside(path: &Path, ending: &str, permissions: Option<Permissions>, bytes: &[u8]) -> Result<PathBuf> {
+    static N: AtomicU64 = AtomicU64::new(0);
+    let name = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
+    let new = path.with_file_name(format!(".{name}.{}-{}.{ending}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&new).map_err(|e| Error::io(&new, e))?;
+    let written = (|| {
+        // Before the bytes: a file only its owner may read is never there for others.
+        if let Some(p) = permissions {
+            f.set_permissions(p)?;
+        }
+        f.write_all(bytes)?;
+        f.sync_all()
+    })();
+    drop(f);
+    written.map_err(|e| drop_beside(&new, Error::io(&new, e)))?;
+    Ok(new)
+}
+
+/// `e`, which made `new` of no use, with the file gone; one left behind is hidden (a dot name) and
+/// skipped by every listing.
+fn drop_beside(new: &Path, e: Error) -> Error {
+    match std::fs::remove_file(new) {
+        Err(rm) if rm.kind() != ErrorKind::NotFound => e.also(format!("and {} was left behind ({rm})", new.display())),
+        _ => e,
+    }
 }
 
 /// The file to write for `path`, links followed, and its permissions when it is there.
@@ -130,31 +178,9 @@ fn target(path: &Path, any_link: bool) -> Result<(PathBuf, Option<Permissions>)>
 }
 
 fn write(path: &Path, bytes: &[u8], any_link: bool) -> Result<()> {
-    static N: AtomicU64 = AtomicU64::new(0);
     let (real, permissions) = target(path, any_link)?;
-    let dir = real.parent().filter(|p| !p.is_empty()).unwrap_or_else(|| Path::new("."));
-    let name = real.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-    // Hidden, so a scan running meanwhile never takes it for an item's file.
-    let tmp = dir.join(format!(".{name}.{}-{}.tmp", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
-    let result = (|| {
-        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
-        // Before the bytes: a file only its owner may read is never there for others.
-        if let Some(p) = permissions {
-            f.set_permissions(p)?;
-        }
-        f.write_all(bytes)?;
-        f.sync_all()?;
-        drop(f);
-        std::fs::rename(&tmp, &real)
-    })();
-    result.map_err(|e| {
-        // The write's own error is the one to report; a temporary file left behind is hidden
-        // (a dot name) and skipped by every listing.
-        match std::fs::remove_file(&tmp) {
-            Err(rm) if rm.kind() != ErrorKind::NotFound => Error::io(path, e).also(format!("and {} was left behind ({rm})", tmp.display())),
-            _ => Error::io(path, e),
-        }
-    })
+    let made = beside(&real, "tmp", permissions, bytes);
+    made.and_then(|tmp| std::fs::rename(&tmp, &real).map_err(|e| drop_beside(&tmp, Error::io(&real, e)))).map_err(|e| e.at(path))
 }
 
 /// How many files are written at once. A write is a wait for the disk to say it has it, not work
@@ -166,14 +192,6 @@ const AT_ONCE: usize = 16;
 /// disk (each writes and syncs files of its own). For work that computes, `scan::par_map`.
 pub fn at_once<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     crate::scan::spread(items, AT_ONCE.min(items.len()), 1, f)
-}
-
-/// Write each of `files` (a path and its bytes) as [`write_atomic`] does, several at a time. All
-/// are tried; the error is the first in their order. Each file is whole or as it was, but the
-/// files together aren't: what must appear as one goes into a folder of its own that is renamed
-/// into place after.
-pub fn write_all<P: AsRef<Path> + Sync, B: AsRef<[u8]> + Sync>(files: &[(P, B)]) -> Result<()> {
-    at_once(files, |(path, bytes)| write_atomic(path.as_ref(), bytes.as_ref())).into_iter().collect()
 }
 
 /// Sync a file that is already written to disk.

@@ -122,6 +122,18 @@ pub struct TransferResultDoc {
     error: Option<ErrorDoc>,
 }
 
+/// A collection named, one for each reference directory it is in.
+#[derive(Serialize, JsonSchema)]
+pub struct TransferCollectionDoc {
+    status: TransferStatus,
+    /// Its folder, relative to the source project's root.
+    from: String,
+    /// Its folder at the target, relative to the target project's root.
+    to: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<ErrorDoc>,
+}
+
 /// `lanti.lib-copy/1`, `lanti.lib-move/1` and `lanti.lib-link/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibTransferDoc {
@@ -135,6 +147,9 @@ pub struct LibTransferDoc {
     done: usize,
     failed: usize,
     results: Vec<TransferResultDoc>,
+    /// The collections named; one something stayed in is in `left` alone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    named: Vec<TransferCollectionDoc>,
     /// Collection folders made at the target, relative to its root.
     collections: Vec<String>,
     /// After a move: source collection folders removed, and those left because something stayed in them.
@@ -231,6 +246,7 @@ fn run(a: &TransferArgs, from: Option<Vec<String>>, at: &ProjectArgs, g: &Global
         };
         d.status = match &r.status {
             Status::Done => {
+                let mode = if r.copied { Mode::Copy } else { mode };
                 if !a.dry_run && !r.link && mode != Mode::Link && (mode == Mode::Copy || !report.same_project) {
                     remember.carried(&src_p.root, &r.key, &to_p.root, &r.new_key, mode == Mode::Move);
                 }
@@ -252,6 +268,19 @@ fn run(a: &TransferArgs, from: Option<Vec<String>>, at: &ProjectArgs, g: &Global
         };
         results.push(d);
     }
+    let mut named = Vec::new();
+    for (from, to, status) in &report.named {
+        let (status, error) = match status {
+            Status::Done => (done_status(mode), None),
+            Status::Failed(e) => {
+                let f = fail(e.clone());
+                first_exit.get_or_insert(f.exit);
+                (TransferStatus::Failed, Some(ErrorDoc::new(f.code, f.message.clone(), f.hint)))
+            }
+            Status::Unchanged | Status::Duplicate { .. } => (TransferStatus::Unchanged, None),
+        };
+        named.push(TransferCollectionDoc { status, from: rel(&src_p.root, from), to: rel(&to_p.root, to), error });
+    }
     let done = report.done();
     let doc = LibTransferDoc {
         schema: schema(match mode {
@@ -266,6 +295,7 @@ fn run(a: &TransferArgs, from: Option<Vec<String>>, at: &ProjectArgs, g: &Global
         done,
         failed: results.iter().filter(|r| matches!(r.status, TransferStatus::Duplicate | TransferStatus::Failed)).count(),
         results,
+        named,
         collections: report.collections.iter().map(|c| rel(&to_p.root, c)).collect(),
         removed: report.removed.iter().map(|c| rel(&src_p.root, c)).collect(),
         left: report.left.iter().map(|c| rel(&src_p.root, c)).collect(),
@@ -275,7 +305,7 @@ fn run(a: &TransferArgs, from: Option<Vec<String>>, at: &ProjectArgs, g: &Global
     if g.json {
         print_json(&doc)?;
     } else {
-        print_doc(&doc, mode)?;
+        print_doc(&doc)?;
     }
     if doc.results.iter().any(|r| r.outside && r.status == TransferStatus::Linked) {
         note(format!("warning: the project at {} links into another one now: shared on its own, it won't have those items", to_p.root.display()));
@@ -298,22 +328,30 @@ fn run(a: &TransferArgs, from: Option<Vec<String>>, at: &ProjectArgs, g: &Global
     }
 }
 
-fn print_doc(doc: &LibTransferDoc, mode: Mode) -> Result<(), Fail> {
-    let verb = match (mode, doc.dry_run) {
-        (Mode::Copy, false) => "copied",
-        (Mode::Copy, true) => "would copy",
-        (Mode::Move, false) => "moved",
-        (Mode::Move, true) => "would move",
-        (Mode::Link, false) => "linked",
-        (Mode::Link, true) => "would link",
+fn print_doc(doc: &LibTransferDoc) -> Result<(), Fail> {
+    let verb = |s: TransferStatus| match (s, doc.dry_run) {
+        (TransferStatus::Copied, false) => "copied",
+        (TransferStatus::Copied, true) => "would copy",
+        (TransferStatus::Moved, false) => "moved",
+        (TransferStatus::Moved, true) => "would move",
+        (TransferStatus::Linked, false) => "linked",
+        (TransferStatus::Linked, true) => "would link",
+        (TransferStatus::Unchanged | TransferStatus::Duplicate | TransferStatus::Failed, _) => "",
     };
+    for c in &doc.named {
+        match (&c.error, c.status) {
+            (Some(e), _) => note(format!("error[{}]: collection  {}: {}", e.code, c.from, e.message)),
+            (None, TransferStatus::Unchanged) => line(format!("collection is there already  {}", c.to))?,
+            _ => line(format!("{} collection  {} -> {}", verb(c.status), c.from, c.to))?,
+        }
+    }
     for r in &doc.results {
         match r.status {
             TransferStatus::Copied | TransferStatus::Moved | TransferStatus::Linked => {
                 let why = if doc.from.root == doc.to.root { "" } else { " (its key is taken there)" };
                 let renamed = r.new_key.as_deref().map_or_default(|k| format!(" as {k}{why}"));
                 let what = if r.link { "the link to " } else { "" };
-                line(format!("{verb} {what}{}{renamed}  {} -> {}", r.key, r.from, r.to))?;
+                line(format!("{} {what}{}{renamed}  {} -> {}", verb(r.status), r.key, r.from, r.to))?;
                 if !r.possible_duplicates.is_empty() {
                     line(format!("  possibly the same paper as {} there (same title, first author and year)", r.possible_duplicates.join(", ")))?;
                 }

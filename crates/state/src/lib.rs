@@ -237,11 +237,11 @@ impl Store {
         Ok(Store { db, path: path.to_path_buf() })
     }
 
-    /// [`open`](Store::open), and when the file is `corrupt`, move it aside and start a new one.
-    /// The second value is where the old file went. A `newer_schema` file is never replaced.
+    /// [`open`](Store::open), and when the file is `corrupt`, move it aside and start a new one,
+    /// with what still reads of the old. The second value is where the old file went. A `newer_schema` file is never replaced.
     pub fn open_or_reset(path: &Path) -> Result<(Store, Option<PathBuf>)> {
         match Store::open(path) {
-            Err(e) if e.code == "corrupt" => replace(path, &[]),
+            Err(e) if e.code == "corrupt" => replace(path),
             r => r.map(|s| (s, None)),
         }
     }
@@ -250,9 +250,9 @@ impl Store {
     /// what still reads of the old. The second value is where the old file went; `None` when
     /// another process had replaced it already.
     pub fn reset(self) -> Result<(Store, Option<PathBuf>)> {
-        let (kept, path) = (schema::readable(&self.db), self.path.clone());
+        let path = self.path.clone();
         drop(self);
-        replace(&path, &kept)
+        replace(&path)
     }
 
     /// Read the whole file for damage: `corrupt` when there is any. Opening looks only at the first
@@ -591,19 +591,21 @@ fn lock(path: &Path) -> Result<Option<File>> {
     Ok(File::options().write(true).create(true).truncate(false).open(name).ok().filter(|f| f.lock().is_ok()))
 }
 
-/// A new store at `path` in the damaged one's place, holding `kept`. Under a lock, and the file
-/// looked at again: of several processes that find the damage at once, one replaces the file, and
-/// the others would have moved its new one aside.
-fn replace(path: &Path, kept: &[schema::Rows]) -> Result<(Store, Option<PathBuf>)> {
+/// A new store at `path` in the damaged one's place, with what still reads of that one. Under a
+/// lock, and the file looked at again: of several processes that find the damage at once, one
+/// replaces the file, and the others would have moved its new one aside.
+fn replace(path: &Path) -> Result<(Store, Option<PathBuf>)> {
     let _lock = lock(path)?;
     match Store::open_locked(path).and_then(|s| s.check().map(|()| s)) {
         Ok(s) => return Ok((s, None)),
         Err(e) if e.code == "corrupt" => {}
         Err(e) => return Err(e),
     }
+    // The file closed again before it moves.
+    let kept = Db::open(path).map_or_default(|db| schema::readable(&db));
     let moved = move_aside(path)?;
     let s = Store::open_locked(path)?;
-    schema::put(&s.db, kept)?;
+    schema::put(&s.db, &kept)?;
     Ok((s, Some(moved)))
 }
 

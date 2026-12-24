@@ -146,7 +146,7 @@ pub fn guard_write(path: &str) -> Result<(), Fail> {
     } else if let Some((dir, name)) = attachment_of(Path::new(path)) {
         (dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), name)
     } else if item::is_own_file(Path::new(path), brand::PROJECT_FILE) {
-        return Err(Fail::new("library_file", 2, "the library keeps this file itself, and an output would replace what is in it").file(path).hint("choose another file for the output"));
+        return Err(Fail::new("library_file", 2, "the library keeps this file itself, and an output would replace what is in it or make another thing of its folder").file(path).hint("choose another file for the output"));
     } else {
         return Ok(());
     };

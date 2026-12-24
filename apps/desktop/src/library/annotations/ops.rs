@@ -7,7 +7,7 @@ use lanti_library::{Json, annotate};
 use lanti_library_pdf::markup::{self as records, PageMap, space_of};
 use lanti_library_pdf::quote::context;
 use reader_i18n::t;
-use reader_ops::edit::annots::Markup;
+use reader_ops::edit::annots::{Markup, Shape};
 use reader_ops::edit::{EditDoc, Op, OpResult};
 use reader_ops::pdf::Ref;
 use std::path::Path;
@@ -196,7 +196,15 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     }
     // The list may be up to a watcher's poll (250 ms) behind another key's change, which stays.
     let write = |dir: &Path| annotate::merge(dir, &id, &before, &after, &lanti_library::time::now_utc());
-    let redraw = change(s, i, write, |_| Step::of(&id, Some(before.clone()), Some(after.clone())))?;
+    let Some(redraw) = change(s, i, write, |_| Step::of(&id, Some(before.clone()), Some(after.clone()))) else {
+        // A note's bubble is closed by now: the words typed in it are given back with why. (A text
+        // box stays open.)
+        if let (Some(e), Some(words)) = (&mut s.edit.error, markup.contents.filter(|_| before.get("comment") != after.get("comment") && !matches!(markup.shape, Shape::FreeText { .. }))) {
+            e.push('\n');
+            e.push_str(&words);
+        }
+        return None;
+    };
     if redraw == Redraw::All {
         draw(s, i);
         return Some(OpResult::None);

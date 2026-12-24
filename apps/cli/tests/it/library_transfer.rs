@@ -310,20 +310,24 @@ fn delete_puts_items_and_collections_in_the_trash_and_keeps_what_is_elsewhere_to
     paper(&p, "refs", "c2020three", "10.1234/c");
     ok(&p, &root, &["link", "b2020two", "--collection", "keep"]);
     ok(&p, &root, &["link", "c2020three", "--collection", "keep"]);
+    // In two collections that both go: it goes.
+    paper(&p, "refs/ml", "d2020four", "10.1234/d");
+    ok(&p, &root, &["link", "d2020four", "--collection", "gone"]);
     let trash = p.parent().unwrap().join("trash-home");
     let run = |args: &[&str]| Command::new(bin()).arg("lib").args(args).arg("--json").current_dir(&p).env("RUNE_DIRS_ROOT", &root).env("XDG_DATA_HOME", &trash).output().unwrap();
     let before = snapshot(&p);
     // A name that isn't there: nothing goes.
     assert_eq!(run(&["delete", "c2020three", "nothere"]).status.code(), Some(2));
-    assert!(run(&["delete", "c2020three", "ml", "--dry-run"]).status.success());
+    let planned: serde_json::Value = serde_json::from_slice(&run(&["delete", "c2020three", "ml", "gone", "--dry-run"]).stdout).unwrap();
     assert_eq!(snapshot(&p), before);
 
-    let o = run(&["delete", "c2020three", "ml"]);
+    let o = run(&["delete", "c2020three", "ml", "gone"]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let doc: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
     assert_eq!(doc["schema"], "lanti.lib-delete/1");
     let of = |key: &str| doc["results"].as_array().unwrap().iter().find(|r| r["key"] == key).unwrap()["status"].clone();
-    assert_eq!((of("a2020one"), of("b2020two"), of("c2020three")), ("deleted".into(), "kept".into(), "deleted".into()));
+    assert_eq!(doc["results"], planned["results"], "the dry run said so");
+    assert_eq!((of("a2020one"), of("b2020two"), of("c2020three"), of("d2020four")), ("deleted".into(), "kept".into(), "deleted".into(), "deleted".into()));
     assert!(!p.join("refs/ml").exists() && !p.join("refs/c2020three").exists() && !p.join("refs/keep/c2020three").exists());
     assert_eq!(std::fs::read_to_string(p.join("refs/keep/b2020two/b2020two.pdf")).unwrap(), "hello");
     assert_eq!(std::fs::read_to_string(trash.join("Trash/files/ml/a2020one/a2020one.pdf")).unwrap(), "hello");

@@ -2,6 +2,7 @@
 //! run for one project until it is stopped. What it did is reported as it happens: a line each,
 //! or with `--json` a `lanti.lib-connector/1` document each (JSON Lines).
 
+use super::common::rel;
 use super::{ProjectArgs, project, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, line, note, print_json};
@@ -9,7 +10,7 @@ use clap::Args;
 use lanti_connector::{Event, Host, Place, What};
 use lanti_library::ingest::Services;
 use lanti_library::net::Net;
-use lanti_library::{Project, transfer};
+use lanti_library::{Project, collection, transfer};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -95,7 +96,7 @@ impl Host for Cli {
     }
 
     fn event(&self, e: &Event) {
-        let path = Some(super::ingest::rel(&self.project, &e.dir)).filter(|p| !p.is_empty() && !e.key.is_empty());
+        let path = Some(rel(&self.project.root, &e.dir)).filter(|p| !p.is_empty() && !e.key.is_empty());
         let said = if self.json {
             print_json(&LibConnectorDoc {
                 schema: schema("lib-connector"),
@@ -132,6 +133,8 @@ impl Host for Cli {
 pub fn run(a: &ConnectorArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let project = project(at)?;
     let collection = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(super::fail)?;
+    // Before it listens: one that can't be made would fail every save.
+    collection::target(&project, &collection).map_err(super::fail)?;
     let root = project.root.to_string_lossy().into_owned();
     let host = Cli { project, collection, dry_run: a.dry_run, json: g.json, net: Net::from_env(), remember: Mutex::default() };
     let running = lanti_connector::serve(a.port, Arc::new(host)).map_err(|e| {

@@ -79,7 +79,7 @@ pub fn fetch(m: &Missing, d: &dyn Downloader) -> Result<Fetched> {
         let got = d.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, https_only: true }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
         let hash = got.hash;
         // As the file is now: the download took its time.
-        let _item = guard::item(&m.dir);
+        let _item = guard::item(&m.dir)?;
         let mut l = item::read_lock(&m.dir)?;
         let listed = l.entries().into_iter().find(|e| e.name == m.entry.name);
         let mut hash_recorded = false;

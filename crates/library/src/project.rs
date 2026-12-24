@@ -75,6 +75,11 @@ fn absolute(p: &Path) -> Result<PathBuf> {
     Ok(if up { abs.canonicalize().unwrap_or(abs) } else { abs })
 }
 
+/// `p` below `root` as documents and messages say it: `/` between folders on every system.
+pub fn rel(root: &Path, p: &Path) -> String {
+    p.trim_prefix(root).to_string_lossy().replace('\\', "/")
+}
+
 impl Project {
     /// The project whose root is `root`.
     pub fn open(root: &Path, marker: &str) -> Result<Project> {

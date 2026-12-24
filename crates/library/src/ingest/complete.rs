@@ -106,7 +106,7 @@ impl Ingest<'_> {
         } else {
             let project = guard::projects([self.lib.project.root.as_path()])?;
             self.catch_up();
-            Some((project, guard::item(&dir)))
+            Some((project, guard::item(&dir)?))
         };
         let pos = self.lib.items.iter().position(|i| i.dir == dir).ok_or_else(|| Error::new("no_such_item", format!("{key} isn't there any more")).at(&dir))?;
         // Another item that is this paper: say so, change nothing (the person keeps one).

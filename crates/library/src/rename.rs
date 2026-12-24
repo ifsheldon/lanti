@@ -128,6 +128,10 @@ pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
     {
         writes.push((ANNOTATION_FILE.to_string(), a.to_string()));
     }
+    // Written through the link, it would take this key in the other item it is of, too.
+    if let Some((name, _)) = writes.iter().find(|(name, _)| dir.join(name).is_symlink()) {
+        return Err(Error::new("invalid_argument", format!("{name} is a link to a file another item may use, whose key would change too; put a copy in its place first")).at(dir.join(name)));
+    }
     Ok((moves, writes))
 }
 
@@ -234,7 +238,7 @@ impl RenamePlan {
             return Err(taken(&self.new));
         }
         {
-            let _item = guard::item(&self.from);
+            let _item = guard::item(&self.from)?;
             (self.moves, self.writes) = changes(&self.from, &self.to, &self.old, &self.new)?;
             rename_item(&self.from, &self.to, &self.moves, &self.writes)?;
         }

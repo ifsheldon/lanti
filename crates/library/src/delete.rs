@@ -2,19 +2,19 @@
 //! the person can take them back. The trash itself is the caller's ([`Trash`]).
 //!
 //! In two steps, so that a caller can show what goes, and offer to take it back for a while,
-//! before anything does: [`items`] or [`collection`] makes a [`Plan`] and changes nothing,
+//! before anything does: [`plan`] makes a [`Plan`] of all that is named and changes nothing,
 //! [`Plan::apply`] does it, on the project as it is by then. A plan dropped is a delete undone.
 //!
 //! - An item takes its links with it. Another project's item, here by a link, is never deleted
 //!   from here: its link is ([`links`]).
 //! - A collection goes whole, its folder in every reference directory that has one, so the trash
-//!   puts it back as it was. An item in it that is in another collection too is moved there first
-//!   ([`crate::link::rescue`]); when one can't be, the collection stays.
+//!   puts it back as it was. An item in it that is in another collection too, which isn't being
+//!   deleted, is moved there first unless it is named itself; when one can't be, no collection goes.
 
 use crate::link::{self, Unlinked};
 use crate::project::Project;
 use crate::scan::{self, Library};
-use crate::{Error, Item, Result, guard};
+use crate::{Error, Item, Result, collection, guard};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -28,35 +28,39 @@ pub trait Trash {
 #[derive(Clone, Debug)]
 pub struct Plan {
     project: Project,
-    /// The items that go: folder and key.
+    /// The items named themselves, folder and key: they go wherever else they are.
+    named: Vec<(PathBuf, String)>,
+    /// The items that go, those in the collections among them: folder and key.
     pub items: Vec<(PathBuf, String)>,
-    /// Those in the collection that stay, as they are in another one too: folder and key.
+    /// Those in the collections, themselves or by a link, that stay, as they are in another one
+    /// too: folder and key.
     pub staying: Vec<(PathBuf, String)>,
-    /// Other projects' items that leave this one with the collection, their only links here
-    /// being in it: their folders, which stay.
+    /// Those of them whose own folder is in a collection that goes: it moves (from, to).
+    moving: Vec<(PathBuf, PathBuf)>,
+    /// Other projects' items that leave this one with the collections, their only links here
+    /// being in them: their folders, which stay.
     pub outside: Vec<PathBuf>,
-    /// The other collections the items leave: they are there by links.
-    pub leaves: Vec<Vec<String>>,
-    /// A collection's folders, which go in place of its items' own.
+    /// The collections' folders, each with all in it.
     pub folders: Vec<PathBuf>,
 }
 
 /// What [`Plan::apply`] did.
 #[derive(Debug, Default)]
 pub struct Deleted {
-    /// Each item: its folder, its key, and whether it went. For a collection, those in it by then.
+    /// Each item: its folder, its key, and whether it went. Of a collection, those in it by then.
     pub items: Vec<(PathBuf, String, Result<()>)>,
-    /// Each of a collection's folders, and whether it went.
+    /// Each of the collections' folders, and whether it went.
     pub folders: Vec<(PathBuf, Result<()>)>,
-    /// Items moved out of the collection before it went (from, to).
+    /// Items moved out of the collections before they went (from, to).
     pub rescued: Vec<(PathBuf, PathBuf)>,
     /// Links that lead nowhere now: to an item that went or moved.
     pub unlinked: Vec<Unlinked>,
 }
 
-/// To delete the items in the folders `dirs` (a key may be two folders' by mistake).
-/// `no_such_item` when one isn't an item of the project, `outside_project` for another's.
-pub fn items(lib: &Library, dirs: &[PathBuf]) -> Result<Plan> {
+/// To delete the items in the folders `dirs` (a key may be two folders' by mistake) and the
+/// `collections` with all in them, as one: what is in two of them goes. `no_such_item` when a
+/// folder isn't an item of the project, `outside_project` for another's, `no_such_collection`.
+pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Vec<String>]) -> Result<Plan> {
     let wanted: HashSet<&Path> = dirs.iter().map(PathBuf::as_path).collect();
     let found: Vec<&Item> = lib.items.iter().filter(|i| wanted.contains(i.dir.as_path())).collect();
     if let Some(i) = found.iter().find(|i| i.outside) {
@@ -66,36 +70,46 @@ pub fn items(lib: &Library, dirs: &[PathBuf]) -> Result<Plan> {
         let not = dirs.iter().find(|d| !found.iter().any(|i| i.dir == **d));
         return Err(Error::new("no_such_item", format!("no item is in {}", not.map_or_default(|d| d.display().to_string()))));
     }
-    let mut leaves: Vec<Vec<String>> = found.iter().flat_map(|i| i.links.iter().cloned()).collect();
-    leaves.sort();
-    leaves.dedup();
-    Ok(Plan { project: lib.project.clone(), items: found.into_iter().map(named).collect(), staying: Vec::new(), outside: Vec::new(), leaves, folders: Vec::new() })
-}
-
-fn named(i: &Item) -> (PathBuf, String) {
-    (i.dir.clone(), i.key.clone())
-}
-
-/// To delete the collection `parts` and all in it. `no_such_collection` when it isn't there.
-pub fn collection(lib: &Library, parts: &[String]) -> Result<Plan> {
-    let folders = crate::collection::folders(&lib.project, parts);
-    if parts.is_empty() || folders.is_empty() {
-        return Err(Error::new("no_such_collection", format!("no collection {} in the project", parts.join("/"))));
+    let mut folders = Vec::new();
+    for c in collections {
+        let of = collection::folders(&lib.project, c);
+        if c.is_empty() || of.is_empty() {
+            return Err(collection::missing(&lib.project, c));
+        }
+        folders.extend(of);
     }
-    let mut plan = Plan { project: lib.project.clone(), items: Vec::new(), staying: Vec::new(), outside: Vec::new(), leaves: Vec::new(), folders };
-    for i in lib.items.iter().filter(|i| i.collections().any(|c| c.starts_with(parts))) {
-        if !i.collections().all(|c| c.starts_with(parts)) {
-            plan.staying.push(named(i));
-        } else if i.outside {
-            plan.outside.push(i.dir.clone());
-        } else {
+    // One inside another goes with that one, which sorts right before what is in it.
+    folders.sort();
+    folders.dedup_by(|f, before| f.starts_with(before));
+    let named = |i: &Item| (i.dir.clone(), i.key.clone());
+    let goes = |c: &[String]| collections.iter().any(|o| c.starts_with(o));
+    let mut plan = Plan { project: lib.project.clone(), named: found.into_iter().map(named).collect(), items: Vec::new(), staying: Vec::new(), moving: Vec::new(), outside: Vec::new(), folders };
+    for i in &lib.items {
+        let all = i.collections().all(goes);
+        if wanted.contains(i.dir.as_path()) || (all && !i.outside) {
             plan.items.push(named(i));
+        } else if all {
+            plan.outside.push(i.dir.clone());
+        } else if i.collections().any(goes) {
+            plan.staying.push(named(i));
         }
     }
+    let may_stay = lib.items.iter().map(|i| i.dir.as_path()).filter(|d| !wanted.contains(d));
+    plan.moving = link::elsewhere(may_stay, &lib.links, &plan.folders).into_iter().map(|(dir, _, to)| (dir.to_path_buf(), to)).collect();
     Ok(plan)
 }
 
 impl Plan {
+    /// What [`Plan::apply`] will have done when all of it can be: for a dry run.
+    pub fn done(&self) -> Deleted {
+        Deleted {
+            items: self.items.iter().map(|(dir, key)| (dir.clone(), key.clone(), Ok(()))).collect(),
+            folders: self.folders.iter().map(|f| (f.clone(), Ok(()))).collect(),
+            rescued: self.moving.clone(),
+            unlinked: Vec::new(),
+        }
+    }
+
     /// Do it. An error when none of it was done, the project being held by someone else for too
     /// long (`project_busy`); after that each item and folder has its own outcome.
     pub fn apply(&self, trash: &impl Trash) -> Result<Deleted> {
@@ -104,23 +118,12 @@ impl Plan {
         let now = scan::folders(&self.project);
         let put = |dir: &Path| {
             // One being written is waited for, and goes with what was written.
-            let _item = guard::item(dir);
+            let _item = guard::item(dir)?;
             trash.put(dir)
         };
+        let named: HashSet<&Path> = self.named.iter().map(|(dir, _)| dir.as_path()).collect();
+        let r = link::rescue(now.items.iter().map(PathBuf::as_path).filter(|d| !named.contains(d)), &now.links, &self.folders);
         let mut out = Deleted::default();
-        if self.folders.is_empty() {
-            let there: HashSet<&Path> = now.items.iter().map(PathBuf::as_path).collect();
-            let links = link::by_item(&now.links);
-            for (dir, key) in &self.items {
-                let went = if there.contains(dir.as_path()) { put(dir) } else { Err(Error::new("no_such_item", format!("{key} moved or was removed meanwhile")).at(dir)) };
-                if went.is_ok() {
-                    out.unlinked.extend(links.get(dir.as_path()).into_iter().flatten().filter_map(|l| Some((l.dir.clone(), link::remove(&l.dir).err()?))));
-                }
-                out.items.push((dir.clone(), key.clone(), went));
-            }
-            return Ok(out);
-        }
-        let r = link::rescue_from(now.items.iter().map(PathBuf::as_path), &now.links, &self.folders);
         for f in &self.folders {
             out.folders.push((f.clone(), r.stopped.clone().map_or_else(|| put(f), Err)));
         }
@@ -130,7 +133,19 @@ impl Plan {
                 out.items.push((dir.clone(), dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), went.clone()));
             }
         }
+        let there: HashSet<&Path> = now.items.iter().map(PathBuf::as_path).collect();
+        for (dir, key) in &self.named {
+            if !there.contains(dir.as_path()) {
+                out.items.push((dir.clone(), key.clone(), Err(Error::new("no_such_item", format!("{key} moved or was removed meanwhile")).at(dir))));
+            } else if !self.folders.iter().any(|f| dir.starts_with(f)) {
+                out.items.push((dir.clone(), key.clone(), put(dir)));
+            }
+        }
         (out.rescued, out.unlinked) = (r.moved, r.unlinked);
+        // The links that led to what went, but for those that went with a collection.
+        let links = link::by_item(&now.links);
+        let gone = out.items.iter().filter(|(_, _, went)| went.is_ok()).filter_map(|(dir, ..)| links.get(dir.as_path()));
+        out.unlinked.extend(gone.flatten().filter(|l| link::is_link(&l.dir)).filter_map(|l| Some((l.dir.clone(), link::remove(&l.dir).err()?))));
         Ok(out)
     }
 }

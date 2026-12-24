@@ -14,16 +14,20 @@
 //! than not at all.
 
 use crate::{Error, Result};
-use std::cell::RefCell;
-use std::fs::File;
+use std::cell::{Cell, RefCell};
+use std::fs::{File, TryLockError};
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// How long [`projects`] waits for another writer. Each holds a project for the folder work of
-/// one batch, well under a second; past this something is stuck, and saying so is better than
-/// hanging.
+/// How long another writer is waited for. Each holds a project for the folder work of one batch
+/// and an item for one write, well under a second, but an item moved to another disk is held
+/// while it is copied. Past this something is stuck, and saying so is better than hanging.
 const PATIENCE: Duration = Duration::from_secs(20);
+
+/// How long a thread that can't wait ([`hurry`]) waits for an item. A write takes milliseconds,
+/// the longest seen (200 quotes found again in a 10 MB PDF) 70.
+const HURRIED: Duration = Duration::from_millis(500);
 
 /// A lock held until this is dropped (closing the file lets it go).
 #[derive(Debug)]
@@ -45,6 +49,13 @@ pub struct Projects {
 
 thread_local! {
     static HELD: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+    static ITEM_PATIENCE: Cell<Duration> = const { Cell::new(PATIENCE) };
+}
+
+/// From here on this thread waits for an item half a second at most: said once by the thread that
+/// draws a window, which writes a field, a tag or an annotation at once and stands still meanwhile.
+pub fn hurry() {
+    ITEM_PATIENCE.set(HURRIED);
 }
 
 impl Drop for Projects {
@@ -75,17 +86,33 @@ fn open(dir: &Path, what: &str, digits: usize) -> Option<File> {
     std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(locks.join(name)).ok()
 }
 
-/// The item folder `dir`, for as long as the guard is held. Waits for another writer (a write
-/// takes milliseconds). Never held twice by one thread.
-pub fn item(dir: &Path) -> Guard {
-    Guard { _file: open(dir, "", 2).filter(|f| f.lock().is_ok()) }
+/// `f`, opened for `at`, locked: once another writer lets go, or `project_busy` when it doesn't
+/// within `patience`. `None` where there are no locks (some network file systems).
+fn wait(f: Option<File>, at: &Path, patience: Duration) -> Result<Option<File>> {
+    let Some(f) = f else { return Ok(None) };
+    // Asked only once there is something to wait for: a browser has no locks, and no such clock.
+    let mut since = None;
+    loop {
+        match f.try_lock() {
+            Ok(()) => return Ok(Some(f)),
+            Err(TryLockError::WouldBlock) if since.get_or_insert_with(Instant::now).elapsed() < patience => std::thread::sleep(Duration::from_millis(3)),
+            Err(TryLockError::WouldBlock) => return Err(Error::new("project_busy", "another program is changing this; try again in a moment").at(at)),
+            Err(TryLockError::Error(_)) => return Ok(None),
+        }
+    }
+}
+
+/// The item folder `dir`, for as long as the guard is held. Never held twice by one thread.
+/// `project_busy` when another writer doesn't let go in time ([`hurry`]).
+pub fn item(dir: &Path) -> Result<Guard> {
+    Ok(Guard { _file: wait(open(dir, "", 2), dir, ITEM_PATIENCE.get())? })
 }
 
 /// The file at `path`, by the folder it is in, which is made when it isn't there.
 pub fn beside(path: &Path) -> Result<Guard> {
     let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) else { return Ok(Guard { _file: None }) };
     std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-    Ok(Guard { _file: open(dir, "f", 16).filter(|f| f.lock().is_ok()) })
+    Ok(Guard { _file: wait(open(dir, "f", 16), path, PATIENCE)? })
 }
 
 /// The projects at `roots`, for making, moving, renaming or removing folders in them. In one
@@ -98,21 +125,8 @@ pub fn projects<'a>(roots: impl IntoIterator<Item = &'a Path>) -> Result<Project
     wanted.dedup();
     wanted.retain(|r| HELD.with_borrow(|h| !h.contains(r)));
     let mut files = Vec::with_capacity(wanted.len());
-    let since = Instant::now();
     for root in &wanted {
-        let Some(f) = open(root, "p", 32) else { continue };
-        loop {
-            match f.try_lock() {
-                Ok(()) => {
-                    files.push(f);
-                    break;
-                }
-                Err(std::fs::TryLockError::WouldBlock) if since.elapsed() < PATIENCE => std::thread::sleep(Duration::from_millis(3)),
-                Err(std::fs::TryLockError::WouldBlock) => return Err(Error::new("project_busy", "another program is changing this project; try again in a moment").at(root)),
-                // No locks here (some network file systems).
-                Err(std::fs::TryLockError::Error(_)) => break,
-            }
-        }
+        files.extend(wait(open(root, "p", 32), root, PATIENCE)?);
     }
     HELD.with_borrow_mut(|h| h.extend(wanted.iter().cloned()));
     Ok(Projects { mine: wanted, _files: files, _here: PhantomData })

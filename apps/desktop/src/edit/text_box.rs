@@ -366,8 +366,8 @@ pub(super) fn has_uncommitted_in(s: &App, tab_id: u64) -> bool {
 }
 
 /// Keep what was typed: the new box made, the box changed, or (left empty) taken away; one edit.
-/// The box stays picked. False when it can't be kept (a character no font has): it stays open
-/// with what was typed, saying why.
+/// The box stays picked. False when it can't be kept (a character no font has, a library's file
+/// that can't be written): it stays open with what was typed, saying why.
 pub fn commit(s: &mut App) -> bool {
     let Some(o) = s.edit.tb.open.take() else { return true };
     if s.tab().is_none_or(|t| t.id != o.tab) {
@@ -423,7 +423,10 @@ pub fn commit(s: &mut App) -> bool {
             super::apply(s, Op::EditMarkup { page: o.page, annot: r, markup: m, date }).map(|_| r)
         }
     };
-    let Some(r) = kept else { return true };
+    let Some(r) = kept else {
+        s.edit.tb.open = Some(o);
+        return false;
+    };
     s.edit.mk.picked = Some((o.page, r));
     // The page's old pixels stay up until its new ones land: the box as typed stays over them.
     let doc = s.tab().and_then(|t| t.doc.as_ref()).map(|d| d.id());

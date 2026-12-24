@@ -149,6 +149,11 @@ pub fn create(project: &Project, parent: &[String], name: &str) -> Result<PathBu
     Ok(new)
 }
 
+/// There is no collection `parts` (`no_such_collection`).
+pub fn missing(project: &Project, parts: &[String]) -> Error {
+    Error::new("no_such_collection", format!("no collection {} in the project at {}", parts.join("/"), project.root.display()))
+}
+
 /// The folders of the collection `parts`, one per reference directory that has it.
 pub(crate) fn folders(project: &Project, parts: &[String]) -> Vec<PathBuf> {
     let rel = parts.join("/");
@@ -182,7 +187,7 @@ pub fn rename(project: &Project, parts: &[String], name: &str) -> Result<(Vec<St
     check_rename(project, parts, name).map_err(|p| p.error(name))?;
     let found = folders(project, parts);
     if found.is_empty() {
-        return Err(Error::new("no_such_collection", format!("no collection {} in the project", parts.join("/"))));
+        return Err(missing(project, parts));
     }
     let mut done: Vec<(PathBuf, PathBuf)> = Vec::new();
     for from in found {
