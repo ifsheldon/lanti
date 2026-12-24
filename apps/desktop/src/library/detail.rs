@@ -115,20 +115,18 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         if by_hand && f.shows(TYPE, true) {
             grid = grid.child(pair(TYPE, &detail_fields::name(TYPE), kind_field(&e.kind, k, dark), k));
         }
-        let authors = {
-            let a = e.authors();
-            let a = if a.is_empty() { e.editors() } else { a };
-            a.iter().map(lanti_library::Person::display).collect::<Vec<_>>().join("; ")
-        };
-        let usual: [(&str, &str, String, bool); 5] = [
-            ("author", "author", authors, false),
-            ("year", "year", e.year().unwrap_or_default(), false),
-            (detail_fields::VENUE, lanti_library::edit::venue_field(e), e.venue().unwrap_or_default(), false),
-            ("doi", "doi", e.clean("doi").unwrap_or_default(), true),
-            ("url", "url", e.clean("url").unwrap_or_default(), true),
-        ];
-        for (at, field, value, mono) in usual.into_iter().filter(|(at, ..)| f.shows(at, true)) {
-            let font = if mono { k.ty.mono } else { k.ty.ui };
+        for (at, field) in usual(e).into_iter().filter(|(at, _)| f.shows(at, true)) {
+            let value = match at {
+                "author" => {
+                    let a = e.authors();
+                    let a = if a.is_empty() { e.editors() } else { a };
+                    a.iter().map(lanti_library::Person::display).collect::<Vec<_>>().join("; ")
+                }
+                "year" => e.year().unwrap_or_default(),
+                detail_fields::VENUE => e.venue().unwrap_or_default(),
+                _ => e.clean(field).unwrap_or_default(),
+            };
+            let font = if matches!(at, "doi" | "url") { k.ty.mono } else { k.ty.ui };
             // A book's publisher or a thesis's school stands there too, by its own name.
             let own = at == detail_fields::VENUE && !matches!(field, "journal" | "journaltitle" | "booktitle");
             let label = detail_fields::name(if own { field } else { at });
@@ -216,6 +214,12 @@ fn section(id: &str, body: El, k: &Kit) -> El {
 fn field_menu(label: El, id: &str) -> El {
     let id = id.to_string();
     label.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| detail_fields::menu(s, Some(&id), p.into()))
+}
+
+/// The fields every item has here, in order: each by its name in the choice of fields, and the
+/// entry's field it is.
+fn usual(e: &lanti_library::Entry) -> [(&'static str, &'static str); 5] {
+    [("author", "author"), ("year", "year"), (detail_fields::VENUE, lanti_library::edit::venue_field(e)), ("doi", "doi"), ("url", "url")]
 }
 
 /// Several items selected: their count, then Copy BibTeX, Copy citation keys, the reading
@@ -474,9 +478,8 @@ fn next_field(s: &mut App, item: &Path, now: &str, back: bool, tx: &mut Tx) -> b
         let Some(item) = item_in(s, item) else { return false };
         let Some(e) = item.bib.as_ref() else { return false };
         let f = &s.library.fields;
-        let usual = [("author", "author"), ("year", "year"), (detail_fields::VENUE, lanti_library::edit::venue_field(e)), ("doi", "doi"), ("url", "url")];
         let mut all = vec!["title"];
-        all.extend(usual.into_iter().filter(|(at, _)| f.shows(at, true)).map(|(_, field)| field));
+        all.extend(usual(e).into_iter().filter(|(at, _)| f.shows(at, true)).map(|(_, field)| field));
         all.extend(f.others(item, blank::by_hand(s, item)));
         let Some(at) = all.iter().position(|n| *n == now) else { return false };
         let to = if back { at.checked_sub(1) } else { Some(at + 1) };
