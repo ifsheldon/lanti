@@ -15,7 +15,7 @@ use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "mods", name: "MODS", extensions: &["xml", "mods"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "mods", name: "MODS", extensions: &["xml", "mods"], detect, reader: Reader::Xml(read) };
 
 /// MODS's namespace: the translator's paths match only elements in it.
 pub(crate) const NS: &str = "http://www.loc.gov/mods/v3";
@@ -709,10 +709,6 @@ pub(crate) fn records<'a, 'i>(root: N<'a, 'i>) -> Vec<N<'a, 'i>> {
 }
 
 /// Every record of a MODS file.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    let doc = match xml::parse_file(text) {
-        Ok(d) => d,
-        Err(e) => return vec![Err(e)],
-    };
+pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
     records(doc.root_element()).into_iter().map(|m| Ok(item(m, doc.root()))).collect()
 }

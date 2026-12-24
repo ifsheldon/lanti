@@ -16,7 +16,7 @@ use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "pubmed-xml", name: "PubMed XML", extensions: &["xml"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "pubmed-xml", name: "PubMed XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
 
 /// `detectImport`: `<PubmedArticleSet>` in the first 1,000 characters. The root of that name
 /// is the signature.
@@ -25,8 +25,7 @@ fn detect(src: &Source) -> u8 {
     if xml::root(text).is_some_and(|r| r.name == "PubmedArticleSet") {
         return 95;
     }
-    let head = text.get(..text.floor_char_boundary(1000)).unwrap_or_default();
-    if head.contains("<PubmedArticleSet>") { 90 } else { 0 }
+    if xml::head(text).contains("<PubmedArticleSet>") { 90 } else { 0 }
 }
 
 /// The child elements of `n` named `name` whose attribute `attr` is `value`, their text joined
@@ -242,11 +241,7 @@ fn book(b: N) -> Result<Item, String> {
 }
 
 /// Every article of the file, then every book, as the translator reads them.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    let doc = match xml::parse_file(text) {
-        Ok(d) => d,
-        Err(e) => return vec![Err(e)],
-    };
+pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
     let set = doc.root_element();
     if set.tag_name().name() != "PubmedArticleSet" {
         return vec![Err("the file's root isn't PubmedArticleSet".into())];

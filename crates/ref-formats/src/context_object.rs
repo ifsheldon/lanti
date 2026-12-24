@@ -14,7 +14,7 @@ use crate::item::{Creator, Item, clean_author, item_type};
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 
-pub const FORMAT: Format = Format { id: "context-object", name: "OpenURL ContextObject XML", extensions: &["xml"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "context-object", name: "OpenURL ContextObject XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
 
 const CTX: &str = "info:ofi/fmt:xml:xsd:ctx";
 
@@ -209,11 +209,7 @@ fn parse(pairs: &[(String, String)]) -> Option<Item> {
 }
 
 /// Every ContextObject of the file with a type, as an item.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    let doc = match xml::parse_file(text) {
-        Ok(d) => d,
-        Err(e) => return vec![Err(e)],
-    };
+pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
     doc.root()
         .descendants()
         .filter(|n| is_ctx(n, "context-object"))

@@ -201,6 +201,11 @@ pub fn attr<'a>(n: N<'a, '_>, name: &str) -> Option<&'a str> {
     n.attributes().find(|a| a.name() == name).map(|a| a.value())
 }
 
+/// The start of a text, 1,000 bytes: about how far the translators' detectors look.
+pub fn head(text: &str) -> &str {
+    text.get(..text.floor_char_boundary(1000)).unwrap_or_default()
+}
+
 /// The root element of an XML text as its start tag reads, without parsing the document: what
 /// the detectors look at, since a root element and its namespace are a format's signature.
 #[derive(Clone, Copy, Debug)]

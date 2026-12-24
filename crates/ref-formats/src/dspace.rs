@@ -11,7 +11,7 @@ use crate::item::{Attachment, Item, clean_author, trim_internal};
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 
-pub const FORMAT: Format = Format { id: "dspace-dim", name: "DSpace Intermediate Metadata", extensions: &["xml"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "dspace-dim", name: "DSpace Intermediate Metadata", extensions: &["xml"], detect, reader: Reader::Xml(read) };
 
 const DIM: &str = "http://www.dspace.org/xmlns/dspace/dim";
 const METS: &str = "http://www.loc.gov/METS/";
@@ -20,8 +20,7 @@ const METS: &str = "http://www.loc.gov/METS/";
 /// in a METS wrapper (the METS reader skips DIM sections), so it outranks the METS root.
 fn detect(src: &Source) -> u8 {
     let Some(text) = src.text else { return 0 };
-    let head = text.get(..text.floor_char_boundary(1000)).unwrap_or_default();
-    if head.contains(DIM) { 96 } else { 0 }
+    if xml::head(text).contains(DIM) { 96 } else { 0 }
 }
 
 /// `getType`.
@@ -117,11 +116,7 @@ fn record(scope: N, files: Option<N>) -> Item {
 }
 
 /// Every `dim` record of the file (the whole file when there is one or none).
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    let doc = match xml::parse_file(text) {
-        Ok(d) => d,
-        Err(e) => return vec![Err(e)],
-    };
+pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
     let dims: Vec<N> = doc.root().descendants().filter(|n| n.is_element() && n.tag_name().namespace() == Some(DIM) && n.tag_name().name() == "dim").collect();
     if dims.len() <= 1 {
         return vec![Ok(record(doc.root(), Some(doc.root())))];

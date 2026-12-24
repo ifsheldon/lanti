@@ -12,7 +12,7 @@ use crate::xml::{self, children};
 use crate::{Format, Reader, Source};
 use roxmltree::Node;
 
-pub const FORMAT: Format = Format { id: "marcxml", name: "MARCXML", extensions: &["xml", "marcxml"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "marcxml", name: "MARCXML", extensions: &["xml", "marcxml"], detect, reader: Reader::Xml(read) };
 
 /// `detectImport`: one of the first seven lines with something on them declares MARCXML's
 /// namespace (`xmlns` or `xmlns:marc`). Ours also takes the declaration in single quotes, as
@@ -23,12 +23,9 @@ fn detect(src: &Source) -> u8 {
     if text.split('\n').filter(|l| !l.is_empty()).take(7).any(declares) { 90 } else { 0 }
 }
 
-/// Every record with data fields; a file that isn't XML is one error.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    match xml::parse_file(text) {
-        Ok(doc) => items_in(doc.root()),
-        Err(e) => vec![Err(e)],
-    }
+/// Every record with data fields.
+pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
+    items_in(doc.root())
 }
 
 /// The MARCXML records at or below `n`, each as an item: a file's, or a METS section's.

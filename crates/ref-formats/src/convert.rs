@@ -59,12 +59,12 @@ impl Target {
 /// What writing this item as `target` would lose: it is written, read back and compared.
 pub fn loses(item: &Item, target: Target) -> Vec<Loss> {
     let before = item.to_write();
-    let read = |read: fn(&str) -> Vec<Result<Item, String>>, text: &str| read(text).into_iter().next().and_then(Result::ok);
+    let first = |read: Vec<Result<Item, String>>| read.into_iter().next().and_then(Result::ok);
     let after = match target {
         Target::Bibtex => Some(bibtex_item::from_entry(&crate::to_bibtex(item))),
-        Target::Ris => read(ris::read, &ris::write(&before).replace("\r\n", "\n")),
-        Target::CslJson => read(csl::read, &csl::write(&before).to_string()),
-        Target::EndnoteXml => read(endnote_xml::read, &format!("<xml><records>{}</records></xml>", endnote_xml::write(&before))),
+        Target::Ris => first(ris::read(&ris::write(&before).replace("\r\n", "\n"))),
+        Target::CslJson => first(csl::read(&csl::write(&before).to_string())),
+        Target::EndnoteXml => xml::parse_file(&format!("<xml><records>{}</records></xml>", endnote_xml::write(&before))).ok().and_then(|doc| first(endnote_xml::read(&doc))),
     };
     let mut after = after.unwrap_or_default();
     after.base_done();

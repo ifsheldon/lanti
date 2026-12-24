@@ -17,7 +17,7 @@ use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "endnote-xml", name: "EndNote XML", extensions: &["xml"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "endnote-xml", name: "EndNote XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
 
 /// `detectImport`: any XML with a `record` holding a `ref-type`. Ours looks for the `ref-type`
 /// tag in the first 64 KB instead of parsing the file; the root `xml` that EndNote writes with
@@ -505,11 +505,7 @@ fn record(record: N) -> Item {
 }
 
 /// Every `record` in the file.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    let doc = match xml::parse_file(text) {
-        Ok(d) => d,
-        Err(e) => return vec![Err(e)],
-    };
+pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
     xml::descendants(doc.root(), "record").map(|r| Ok(record(r))).collect()
 }
 

@@ -81,7 +81,7 @@ fn title_text(n: N) -> String {
     trim_internal(&remove_unsupported_markup(&xml::inner_xml(n).replace('\n', "")))
 }
 
-pub const FORMAT: Format = Format { id: "crossref-unixref", name: "Crossref UNIXREF XML", extensions: &["xml"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "crossref-unixref", name: "Crossref UNIXREF XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
 
 /// `detectImport`: `<crossref>` on one of the first lines with something on them (it gives up
 /// after the ninth). The root `doi_records` is the signature.
@@ -94,12 +94,8 @@ fn detect(src: &Source) -> u8 {
 }
 
 /// Every `doi_record` of a file, each an item, or Crossref's error text for that record.
-fn read(text: &str) -> Vec<Result<Item, String>> {
-    let doc = match xml::parse_file(text) {
-        Ok(d) => d,
-        Err(e) => return vec![Err(e)],
-    };
-    let records = records(&doc);
+fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
+    let records = records(doc);
     if records.is_empty() {
         return vec![Err("the file has no Crossref record (doi_record) in it".into())];
     }

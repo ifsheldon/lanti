@@ -82,6 +82,8 @@ pub enum Reader {
     /// From the text ([`decode`]d: no byte-order mark, `\n` line ends): every record, or why
     /// that record can't be read (its place in the list says which it is).
     Text(fn(&str) -> Vec<Result<Item, String>>),
+    /// From the text as an XML document ([`xml::parse_file`]); one that doesn't parse is one error.
+    Xml(fn(&roxmltree::Document) -> Vec<Result<Item, String>>),
     /// From the bytes, for a binary format.
     Bytes(fn(&[u8]) -> Vec<Result<Item, String>>),
     /// BibTeX: the text is given back ([`Records::Bibtex`]) for [`bibtex::parse_file`], which
@@ -302,6 +304,7 @@ pub fn read(bytes: &[u8], extension: Option<&str>) -> Result<Parsed, ReadError> 
     let records = match (format.reader, text) {
         (Reader::Bytes(read), _) => Records::Items(checked(read(bytes))),
         (Reader::Text(read), Some(t)) => Records::Items(checked(read(&t))),
+        (Reader::Xml(read), Some(t)) => Records::Items(checked(xml::parse_file(&t).map_or_else(|e| vec![Err(e)], |doc| read(&doc)))),
         (Reader::Bibtex, Some(t)) => Records::Bibtex(t.into_owned()),
         // A text format's detector claimed bytes that aren't text: it can't, by its own rule.
         (_, None) => return Err(ReadError::NotUtf8 { looks_like: Some(format.name), expected: expected() }),

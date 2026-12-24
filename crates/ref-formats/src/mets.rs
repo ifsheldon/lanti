@@ -13,7 +13,7 @@ use crate::item::{Attachment, Item};
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 
-pub const FORMAT: Format = Format { id: "mets", name: "METS", extensions: &["xml", "mets"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "mets", name: "METS", extensions: &["xml", "mets"], detect, reader: Reader::Xml(read) };
 
 const NS: &str = "http://www.loc.gov/METS/";
 
@@ -165,11 +165,7 @@ fn section(dmd: N, files: &[Attachment], out: &mut Vec<Result<Item, String>>) {
 }
 
 /// Every `mets` of the file, each of its MODS sections an item.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    let doc = match xml::parse_file(text) {
-        Ok(d) => d,
-        Err(e) => return vec![Err(e)],
-    };
+pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
     let mut out = Vec::new();
     for mets in doc.root().descendants().filter(|n| n.is_element() && n.tag_name().name() == "mets") {
         let files = attachments(mets);

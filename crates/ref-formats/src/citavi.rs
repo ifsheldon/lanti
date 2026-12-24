@@ -18,7 +18,7 @@ use regex::Regex;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "citavi-xml", name: "Citavi XML", extensions: &["xml", "ctv5", "ctv6"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "citavi-xml", name: "Citavi XML", extensions: &["xml", "ctv5", "ctv6"], detect, reader: Reader::Xml(read) };
 
 /// `detectImport`: `<CitaviExchangeData` in the first 1,000 characters; the root of that name
 /// is the signature.
@@ -27,8 +27,7 @@ fn detect(src: &Source) -> u8 {
     if xml::root(text).is_some_and(|r| r.name == "CitaviExchangeData") {
         return 95;
     }
-    let head = text.get(..text.floor_char_boundary(1000)).unwrap_or_default();
-    if head.contains("<CitaviExchangeData") { 90 } else { 0 }
+    if xml::head(text).contains("<CitaviExchangeData") { 90 } else { 0 }
 }
 
 /// `typeMapping`: Citavi's reference types.
@@ -296,14 +295,10 @@ fn reference(r: N, doc: &Doc, version: &str, tags: &HashMap<String, Vec<String>>
 
 /// Every reference of a Citavi project, contributions (chapters) last with their book's
 /// details, as the translator completes them.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    let parsed = match xml::parse_file(text) {
-        Ok(d) => d,
-        Err(e) => return vec![Err(e)],
-    };
-    let root = parsed.root();
+pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
+    let root = doc.root();
     let doc = Doc::new(root);
-    let version = xml::descendants(root, "CitaviExchangeData").chain(std::iter::once(parsed.root_element())).find(|n| n.tag_name().name() == "CitaviExchangeData").and_then(|n| n.attribute("Version")).unwrap_or_default();
+    let version = xml::descendants(root, "CitaviExchangeData").next().and_then(|n| n.attribute("Version")).unwrap_or_default();
     // Groups become tags on the references and knowledge items they hold.
     let mut tags: HashMap<String, Vec<String>> = HashMap::new();
     for group in xml::descendants(root, "Groups").flat_map(|g| xml::children(g, "Group")) {

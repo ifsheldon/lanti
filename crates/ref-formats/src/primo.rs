@@ -17,7 +17,7 @@ use regex::Regex;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "primo-pnx", name: "Primo Normalized XML", extensions: &["xml", "pnx"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "primo-pnx", name: "Primo Normalized XML", extensions: &["xml", "pnx"], detect, reader: Reader::Xml(read) };
 
 const NS: &str = "http://www.exlibrisgroup.com/xsd/primo/primo_nm_bib";
 
@@ -28,8 +28,7 @@ fn detect(src: &Source) -> u8 {
     if xml::root(text).is_some_and(|r| r.namespace == Some(NS)) {
         return 95;
     }
-    let head = text.get(..text.floor_char_boundary(1000)).unwrap_or_default();
-    if head.contains(NS) { 90 } else { 0 }
+    if xml::head(text).contains(NS) { 90 } else { 0 }
 }
 
 fn is_p(n: &N, name: &str) -> bool {
@@ -306,11 +305,7 @@ fn record(scope: N) -> Result<Item, String> {
 }
 
 /// Every PNX `record` of the file (outermost ones), else the file as one record.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    let doc = match xml::parse_file(text) {
-        Ok(d) => d,
-        Err(e) => return vec![Err(e)],
-    };
+pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
     let records: Vec<N> = doc.root().descendants().filter(|n| is_p(n, "record") && !n.ancestors().skip(1).any(|a| is_p(&a, "record"))).collect();
     if records.is_empty() {
         return vec![record(doc.root())];
