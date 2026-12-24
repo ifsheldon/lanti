@@ -6,7 +6,7 @@ use super::{ProjectArgs, ProjectDoc, exit_for, fail, project, project_doc, schem
 use crate::Global;
 use crate::cmd::library_ingest::ErrorDoc;
 use crate::library_state::Remember;
-use crate::out::{Fail, line, note, print_json};
+use crate::out::{Fail, err_line, line, note, print_json};
 use clap::{Args, Subcommand};
 use lanti_library_zotero as zotero;
 use schemars::JsonSchema;
@@ -170,7 +170,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     }
     if doc.failed > 0 || !report.failed_notes.is_empty() {
         for (title, e) in &report.failed_notes {
-            note(format!("error[{}]: the note {title}: {}", e.code, e.message));
+            err_line(&format!("error[{}]: the note {title}: {}", e.code, e.message));
         }
         return Err(Fail { reported: true, ..Fail::new("import_failed", 3, "") });
     }
@@ -292,7 +292,9 @@ fn print_doc(doc: &LibImportDoc) -> Result<(), Fail> {
             note(format!("{}: {}", r.key, x.message));
         }
         if let Some(e) = &r.error {
-            note(format!("{}: {}", if r.title.is_empty() { &r.zotero } else { &r.title }, e.message));
+            let name = if r.title.is_empty() { &r.zotero } else { &r.title };
+            // One the project has already is nothing gone wrong.
+            if r.status == "failed" { err_line(&format!("error[{}]: {name}: {}", e.code, e.message)) } else { note(format!("{name}: {}", e.message)) }
         }
     }
     for x in &doc.note_problems {

@@ -6,7 +6,7 @@ use super::transfer::classify;
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
 use crate::cmd::library_ingest::ErrorDoc;
-use crate::out::{Fail, line, note, print_json};
+use crate::out::{Fail, err_line, line, print_json};
 use clap::Args;
 use lanti_library::delete::{self, Deleted};
 use lanti_library::transfer::{self, What};
@@ -138,7 +138,7 @@ fn print_doc(doc: &LibDeleteDoc) -> Result<(), Fail> {
     for r in &doc.results {
         let name = r.key.as_deref().unwrap_or("collection");
         match (&r.error, r.status.as_str()) {
-            (Some(e), _) => note(format!("error[{}]: {name}  {}: {}", e.code, r.path, e.message)),
+            (Some(e), _) => err_line(&format!("error[{}]: {name}  {}: {}", e.code, r.path, e.message)),
             (None, "kept") => {
                 let now = r.to.as_deref().map_or_default(|t| format!(" -> {t}"));
                 line(format!("{kept} {name}, in another collection too  {}{now}", r.path))?;

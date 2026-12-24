@@ -9,7 +9,7 @@ use super::common::{BadLinkDoc, bad_links, global_project, note_bad_links, rel};
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
 use crate::cmd::library_ingest::{ErrorDoc, ExistingDoc};
-use crate::out::{Fail, line, note, print_json};
+use crate::out::{Fail, err_line, line, note, print_json};
 use clap::Args;
 use lanti_library::link::{self, Taken};
 use lanti_library::transfer::{self, Mode, Options, Status, What};
@@ -341,7 +341,7 @@ fn print_doc(doc: &LibTransferDoc) -> Result<(), Fail> {
     };
     for c in &doc.named {
         match (&c.error, c.status) {
-            (Some(e), _) => note(format!("error[{}]: collection  {}: {}", e.code, c.from, e.message)),
+            (Some(e), _) => err_line(&format!("error[{}]: collection  {}: {}", e.code, c.from, e.message)),
             (None, TransferStatus::Unchanged) => line(format!("collection is there already  {}", c.to))?,
             _ => line(format!("{} collection  {} -> {}", verb(c.status), c.from, c.to))?,
         }
@@ -363,7 +363,7 @@ fn print_doc(doc: &LibTransferDoc) -> Result<(), Fail> {
             TransferStatus::Unchanged => line(format!("{} is there already  {}", r.key, r.to))?,
             TransferStatus::Duplicate | TransferStatus::Failed => {
                 if let Some(e) = &r.error {
-                    note(format!("error[{}]: {}: {}", e.code, r.key, e.message));
+                    err_line(&format!("error[{}]: {}: {}", e.code, r.key, e.message));
                 }
             }
         }
@@ -429,7 +429,7 @@ pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
         let would = if a.dry_run { "would be " } else { "" };
         for r in &doc.results {
             match (&r.error, &r.from, &r.to) {
-                (Some(e), _, _) => note(format!("error[{}]: {}: {}", e.code, r.key, e.message)),
+                (Some(e), _, _) => err_line(&format!("error[{}]: {}: {}", e.code, r.key, e.message)),
                 (None, Some(from), Some(to)) => line(format!("{} {would}moved out of {}  {from} -> {to}", r.key, doc.collection))?,
                 _ => line(format!("{} {would}taken out of {}", r.key, doc.collection))?,
             }
