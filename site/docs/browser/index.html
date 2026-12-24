@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Saving from the browser · Lanti</title>
-<meta name="description" content="The Chrome and Firefox extension that puts the paper you are looking at in your library">
+<meta name="description" content="The Safari, Chrome and Firefox extension that puts the paper you are looking at in your library">
 <link rel="alternate" hreflang="zh-Hans" href="/zh/docs/browser/">
 <link rel="alternate" type="text/markdown" href="/docs/browser.md">
 <link rel="describedby" href="/llms.txt" type="text/plain">
@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Saving from the browser">
-<meta property="og:description" content="The Chrome and Firefox extension that puts the paper you are looking at in your library">
+<meta property="og:description" content="The Safari, Chrome and Firefox extension that puts the paper you are looking at in your library">
 <meta property="og:url" content="https://lanti.reify.ing/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -71,10 +72,11 @@
 </nav></div>
 <article>
 <h1>Saving from the browser</h1>
-<p class="line">Open a paper’s page in Chrome or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.</p>
+<p class="line">Open a paper’s page in Safari, Chrome or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.</p>
 <h2 id="install"><a href="#install">Install the extension</a></h2>
-<p>The extension isn’t in the stores yet. For now, build it from the <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">source</a>. You need Node.js, <code>jq</code>, <code>rsync</code> and <code>rsvg-convert</code>:</p>
-<pre><code>git clone https://github.com/ifsheldon/lanti.git
+<p><b>Safari:</b> it comes with Lanti for macOS. Open Lanti once, then tick it in Safari’s settings, under Extensions. You need Safari 18.4 or later.</p>
+<p><b>Chrome and Firefox:</b> the extension isn’t in the stores yet. For now, build it from the <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">source</a>. You need Node.js, <code>jq</code>, <code>rsync</code> and <code>rsvg-convert</code>:</p>
+<pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 extension/build.sh</code></pre>

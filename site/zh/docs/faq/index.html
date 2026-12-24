@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>常见问题 · 兰亭</title>
-<meta name="description" content="打不开、认不出、找不到文件时怎么办，以及兰亭不做什么">
+<meta name="description" content="认不出、找不到文件时怎么办，以及兰亭不做什么">
 <link rel="alternate" hreflang="en" href="/docs/faq/">
 <link rel="alternate" type="text/markdown" href="/zh/docs/faq.md">
 <link rel="describedby" href="/zh/llms.txt" type="text/plain">
@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="兰亭">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="常见问题">
-<meta property="og:description" content="打不开、认不出、找不到文件时怎么办，以及兰亭不做什么">
+<meta property="og:description" content="认不出、找不到文件时怎么办，以及兰亭不做什么">
 <meta property="og:url" content="https://lanti.reify.ing/zh/docs/faq/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-zh.png">
 <meta property="og:image:width" content="1200">
@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -72,13 +73,13 @@
 <article>
 <h1>常见问题</h1>
 <h2 id="download"><a href="#download">有没有安装包？</a></h2>
-<p>第一个版本正在准备，做好后放在<a href="/zh/download/">下载页</a>。现在可以<a href="/zh/docs/#install">自己编译</a>。</p>
+<p>有，macOS、Windows 和 Linux 版都在<a href="/zh/download/">下载页</a>。安装方法见<a href="/zh/docs/#install">开始使用</a>。</p>
 <h2 id="free"><a href="#free">要钱吗？</a></h2>
 <p>不要。兰亭以 AGPL-3.0 许可开源，所有功能都免费。</p>
 <h2 id="not-recognised"><a href="#not-recognised">论文没认出来怎么办？</a></h2>
 <p>条目会标成“待补全”。最快的办法是找到这篇论文的 DOI 或 arXiv 号，粘贴进来，再把 PDF 拖到新的条目上，然后删掉没认出来的那条。也可以在详细信息里自己填。</p>
 <h2 id="unlocated"><a href="#unlocated">标注显示“未定位”是什么意思？</a></h2>
-<p>换了 PDF 以后，兰亭会按标出的原文重新找位置。原文不在了，或者有好几处一样的，它不会乱猜，就标成“未定位”。这样的标注不会画在页面上，但是还在侧边栏的列表里。</p>
+<p>换了 PDF 以后，兰亭会按标出的原文重新找位置。原文不在了，或者有好几处一样的，它不会乱猜，就标成“未定位”。这样的标注不会画在页面上，但是还在标注的列表里。</p>
 <h2 id="missing"><a href="#missing">显示附件不在这台电脑上？</a></h2>
 <p>书目信息和标注同步过来了，PDF 没有，通常是因为 PDF 没放进 Git。从网上下载的，运行 <code>lanti lib fetch</code> 取回来。自己拖进来的，要从原来的电脑复制。</p>
 <h2 id="move"><a href="#move">能直接在文件管理器里移动或改名吗？</a></h2>
@@ -94,7 +95,7 @@
 <h2 id="leave"><a href="#leave">以后不想用了，东西怎么带走？</a></h2>
 <p>不用导出，论文和书目信息本来就是你文件夹里的 PDF 和 BibTeX。要给别的文献管理软件用，导出一个 <code>.bib</code>。</p>
 <h2 id="report"><a href="#report">在哪里报告问题？</a></h2>
-<p>在 <a href="https://github.com/ifsheldon/lanti/issues">GitHub 上</a>。</p>
+<p>在 <a href="https://github.com/ifsheldon/lanti/issues">GitHub 上</a>。日志里往往能看出哪里出了错，“设置 › 故障排除”里写着文件在哪里。里面可能有文件名，发出去之前先看一眼。日志只留最近 3 天，也在那里改。</p>
 <div class="steps"><a class="previous" href="/zh/docs/speed/"><small>上一页</small>性能测试</a></div>
 </article>
 <aside><nav aria-label="本页内容"><p>本页内容</p>

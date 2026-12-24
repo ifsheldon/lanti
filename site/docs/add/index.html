@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -83,7 +84,7 @@
 </ul>
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp"><img src="/pics/en-drag-light.webp" alt="Dragging a PDF: the window shows where it will be added" width="2560" height="1600" loading="lazy"></picture>
 <p>Lanti copies the PDF and leaves your original where it is.</p>
-<p>It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can <a href="/docs/privacy/">turn that off</a>. If you drop many PDFs at once, they’re done one after another.</p>
+<p>It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can <a href="/docs/privacy/">turn that off</a>. If you drop many PDFs at once, they’re done one after another. If you quit before they’re done, Lanti asks first, and can quit by itself once they are.</p>
 <h2 id="identifiers"><a href="#identifiers">Paste an identifier or address</a></h2>
 <p>Paste it in the library, or click “Add…” and type it in. Lanti understands:</p>
 <ul>
@@ -114,11 +115,12 @@
 <h2 id="blank"><a href="#blank">Start from an empty item</a></h2>
 <p>Choose a kind under “File › New item”, such as journal article, book or PhD thesis, and fill in the details on the right. Tab takes you to the next field. Once there’s a title or an author, Lanti offers a proper citation key.</p>
 <h2 id="incomplete"><a href="#incomplete">Items to be completed</a></h2>
-<p>If a paper isn’t recognised, or you’re offline, the item is made all the same and marked “To be completed”. Select it, then:</p>
+<p>If a PDF isn’t recognised, or you’re offline when you add it, it’s added all the same and marked “To be completed”. Select it, then:</p>
 <ul>
 <li>click “Try again” to look it up once more, or</li>
 <li>fill in the details yourself.</li>
 </ul>
+<p>A DOI, arXiv ID or ISBN needs the network. If you’re offline, nothing is added, and you can click “Try again” later.</p>
 <p>The citation key doesn’t change by itself afterwards. Lanti asks whether you want the new one.</p>
 <h2 id="duplicates"><a href="#duplicates">Papers you already have</a></h2>
 <ul>

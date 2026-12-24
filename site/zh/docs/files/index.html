@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -96,12 +97,13 @@
 <tr><td><code>ref.bib</code></td><td>一个 BibTeX 条目</td><td>可以</td></tr>
 <tr><td><code>metadata.toml</code></td><td>标签和加入时间</td><td>可以</td></tr>
 <tr><td><code>annotation.jsonc</code></td><td>标注</td><td>可以</td></tr>
+<tr><td><code>引用键.pdf.ocr.json</code></td><td><code>lanti ocr</code> 从扫描件里认出的文字</td><td>由兰亭写</td></tr>
 <tr><td><code>assets/</code></td><td>任何相关的文件</td><td>可以，随便放</td></tr>
 <tr><td><code>lock.toml</code></td><td>每个 PDF 的下载地址和校验值</td><td>由兰亭写</td></tr>
 <tr><td><code>link.toml</code></td><td>指向另一个集合里的条目</td><td>由兰亭写</td></tr>
 </tbody></table></div>
 <p>改完以后可以检查一遍有没有写错：</p>
-<pre><code>lanti lib check</code></pre>
+<pre class="run"><code>lanti lib check</code></pre>
 <p>给论文改名（引用键）要在应用里改，或者用 <code>lanti lib rename</code>，不要直接改文件夹的名字，因为有几个文件里都写着这个键。</p>
 <h2 id="bib"><a href="#bib">书目信息</a></h2>
 <pre><code>@misc{vaswani2017attention,
@@ -130,17 +132,20 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <li>可以用 <code>//</code> 写注释，独占一行的会保留。</li>
 </ul>
 <p>每种文件的完整格式可以用命令查看，比如：</p>
-<pre><code>lanti schema annotation.jsonc</code></pre>
+<pre class="run"><code>lanti schema annotation.jsonc</code></pre>
 <h2 id="outside"><a href="#outside">不在项目里的</a></h2>
-<p>读到第几页、已读还是未读、窗口和列表的布局，只记在这台电脑上，不会进项目文件夹：</p>
+<p>读到第几页、已读还是未读、窗口和列表的布局，还有你的设置，只记在这台电脑上，不会进项目文件夹。这些丢了，论文和标注都还在。</p>
 <div class="table"><table>
-<thead><tr><th>系统</th><th>位置</th></tr></thead>
+<thead><tr><th>系统</th><th>设置</th><th>其他</th><th>日志</th></tr></thead>
 <tbody>
-<tr><td>macOS</td><td><code>~/Library/Application Support/reifying.lanti</code></td></tr>
-<tr><td>Linux</td><td><code>~/.local/state/reifying.lanti</code>，设置在 <code>~/.config/reifying.lanti</code></td></tr>
-<tr><td>Windows</td><td><code>%LOCALAPPDATA%\reifying.lanti</code>，设置在 <code>%APPDATA%\reifying.lanti</code></td></tr>
+<tr><td>macOS</td><td><code>~/Library/Application Support/reifying.lanti</code></td><td>同一个文件夹</td><td><code>~/Library/Logs/reifying.lanti</code></td></tr>
+<tr><td>Windows</td><td><code>%APPDATA%\reifying.lanti</code></td><td><code>%LOCALAPPDATA%\reifying.lanti</code></td><td>前一个文件夹里的 <code>Logs</code></td></tr>
+<tr><td>Linux</td><td><code>~/.config/reifying.lanti</code></td><td><code>~/.local/state/reifying.lanti</code></td><td>前一个文件夹里的 <code>logs</code></td></tr>
 </tbody></table></div>
-<p>这些丢了，论文和标注都还在。</p>
+<ul>
+<li><b>设置</b>在 <code>settings.toml</code> 里。每一项都列出来了，写着默认值和说明，也包括设置窗口里没有显示的几项。改完以后回到兰亭的窗口，就会生效。</li>
+<li><b>日志</b>只留最近 3 天，可以在“设置 › 故障排除”里改。</li>
+</ul>
 <div class="steps"><a class="previous" href="/zh/docs/cite/"><small>上一页</small>引用</a><a class="next" href="/zh/docs/sync/"><small>下一页</small>同步和备份</a></div>
 </article>
 <aside><nav aria-label="本页内容"><p>本页内容</p>

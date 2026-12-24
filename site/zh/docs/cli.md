@@ -30,7 +30,7 @@ lanti lib init --gitignore
 | `lanti lib copy 键… --collection 集合` | 拷贝成另一个条目 |
 | `lanti lib link 键… --collection 集合` | 在另一个集合里加链接 |
 | `lanti lib unlink 键… --collection 集合` | 从一个集合里移出，不删除 |
-| `lanti lib delete 键…` | 把文献或集合移到回收站 |
+| `lanti lib delete 键…` | 把文献或集合移到废纸篓 |
 | `lanti lib collection rename 集合 新名字` | 给集合改名，指向里面的链接跟着改 |
 | `lanti lib relocate 键` | 换了 PDF 以后，重新找标注的位置 |
 | `lanti lib export 键 --pdf -o 文件` | 导出带标注的 PDF |
@@ -79,7 +79,7 @@ lanti lib bib -o references.bib
 | `lanti annotations @键` | 列出标注 |
 | `lanti annotate export @键 -o 文件.xfdf` | 导出标注 |
 | `lanti annotate import 文件 --to @键` | 导入标注 |
-| `lanti ocr @键` | 识别扫描件 |
+| `lanti ocr @键` | 识别扫描件。Windows 和 Linux 上，要先在应用里打开过一次扫描件，把模型下载好 |
 
 另外还有几十个处理普通 PDF 的命令：合并、拆分、旋转、压缩、加密、签名、填表单、比较两个版本等，见 `lanti --help`。它们不会改文献库里的 PDF，也不会盖掉兰亭放在旁边的文件，要用 `-o` 写到别的文件。
 
@@ -91,14 +91,14 @@ lanti lib bib -o references.bib
 
 - 加上 `--json`，输出就是 JSON。出错时（包括参数写错），标准错误里也是 JSON，带有错误代号，多半还有提示。
 - 会改文献库的命令都可以加 `--dry-run`，只说会怎样，不真的改。
-- `lanti schema 命令名` 给出输出的格式，`lanti commands --json` 列出所有命令和选项，还有所有错误代号。
+- `lanti schema lib-list` 给出 `lanti lib list` 的输出格式，别的命令也这样写，`lanti commands --json` 列出所有命令和选项，还有所有错误代号。
 - `lanti batch` 从标准输入读很多个任务，同时执行。
 - 命令不会停下来提问。
 
 | 退出码 | 意思 |
 |---|---|
 | 0 | 成功 |
-| 1 | 跑完了，但结果是“不行”：已经有这篇、没找到、检查出错误，或者转换会丢内容 |
+| 1 | 跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、`grep` 没找到、`lib check` 查出错误，或者加了 `--strict` 的转换会丢内容 |
 | 2 | 参数不对，或者找不到项目、条目或集合 |
 | 3 | 读写文件失败，或者一直有别的程序在改这个项目 |
 | 4 | 文件读不懂或损坏 |

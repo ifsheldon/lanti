@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -80,7 +81,7 @@
 <li><b>给智能体用的 skill。</b>一份说明，告诉智能体怎么用兰亭。放在 <code>~/.claude/skills</code>（Claude Code）和 <code>~/.agents/skills</code>（Codex 和其他智能体）里，跟着应用更新。</li>
 </ul>
 <p>第一次打开兰亭时也会问你要不要装。用命令装 skill 是：</p>
-<pre><code>lanti skill install</code></pre>
+<pre class="run"><code>lanti skill install</code></pre>
 <p>不支持 skill 的智能体，让它运行 <code>lanti --help</code> 就行。</p>
 <h2 id="try"><a href="#try">试一试</a></h2>
 <p>在项目文件夹里打开你的智能体，然后用平常的话说：</p>
@@ -92,7 +93,7 @@
 <li>“把还没读的论文按主题分到集合里。”</li>
 </ul>
 <h2 id="annotate"><a href="#annotate">标出一句话</a></h2>
-<pre><code>lanti annotate @vaswani2017attention --page 2 \
+<pre class="run"><code>lanti annotate @vaswani2017attention --page 2 \
   --quote "the Transformer, a model architecture" \
   --comment "核心观点" --by Claude</code></pre>
 <ul>
@@ -100,10 +101,10 @@
 <li><code>--quote</code> 是论文里的原文。兰亭自己找到位置；找不到，或者有好几处一样的，就报错，什么都不写。</li>
 <li><code>--page</code> 可以不写，不写就在全文里找。</li>
 <li><code>--by</code> 写上智能体的名字，之后能把它加的和你加的分开。</li>
-<li><code>--kind</code> 可以换成 <code>underline</code>、<code>squiggly</code>、<code>strikeout</code> 或 <code>note</code>，<code>--color</code> 可以换颜色。</li>
+<li><code>--kind</code> 可以换成 <code>underline</code>、<code>squiggly</code>、<code>strikeout</code> 或 <code>note</code>（要带上 <code>--comment</code>），<code>--color</code> 可以换颜色。</li>
 </ul>
 <p>列出一篇论文的所有标注：</p>
-<pre><code>lanti annotations @vaswani2017attention</code></pre>
+<pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
 <h2 id="files"><a href="#files">直接读写文件</a></h2>
 <p>改标签、改书目信息、写笔记，不需要专门的命令，智能体直接改<a href="/zh/docs/files/">项目文件夹</a>里的文件就行。改完用 <code>lanti lib check</code> 检查一遍。</p>
 <h2 id="safety"><a href="#safety">不会弄坏的</a></h2>

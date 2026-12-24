@@ -4,9 +4,31 @@ Lanti helps you collect, read and cite papers. This page takes you through insta
 
 ## Install {#install}
 
-Installers for the first version are on their way, for macOS (Apple silicon), Windows and Linux. They will be on the [download page](/download/).
+Get it from the [download page](/download/).
 
-To use Lanti today, build it yourself. Install Rust with [rustup](https://rustup.rs), then run:
+- **macOS:** open the `.dmg` and drag Lanti to Applications. You need a Mac with Apple silicon and macOS 13 or later.
+- **Windows:** run the installer. It isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”. So far it has only been tried in a virtual machine.
+- **Linux:** run the command below, or download a package and install it with `sudo apt install ./FILE.deb` or `sudo dnf install ./FILE.rpm`. You need Ubuntu 22.04, Debian 12, Fedora 35 or later.
+
+```sh
+curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh
+```
+
+On macOS, on Windows and with this command, Lanti updates itself. With a Linux package, it tells you about a new version and you download it.
+
+To have a look first, [try it in your browser](/try/), with nothing to install. The trial has one paper in it, you can’t add your own, and your browser needs WebGPU.
+
+## The command line alone {#cli-only}
+
+The app comes with the `lanti` command. For a server, download the command by itself from the [releases on GitHub](https://github.com/ifsheldon/lanti/releases):
+
+- **Linux:** the one ending in `-musl.tar.gz`, which runs on any distribution
+- **macOS:** the one ending in `darwin-arm64.tar.gz`
+- **Windows:** `lanti-VERSION-windows-x64.exe`, or `arm64`
+
+## Build it yourself {#build}
+
+Install Rust with [rustup](https://rustup.rs), and on Linux also `libxkbcommon-dev`. Then run:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -15,9 +37,7 @@ cargo build --release
 target/release/lanti-desktop
 ```
 
-The last line opens the app. The command-line program is `lanti` in the same folder. On Linux, install `libxkbcommon-dev` before you build.
-
-To have a look first, [try it in your browser](/try/), with nothing to install. The trial has one paper in it, you can’t add your own, and your browser needs WebGPU.
+The last line opens the app. The command is `lanti` in the same folder.
 
 ## The first time you open it {#first-launch}
 
@@ -25,7 +45,7 @@ Lanti asks a few things. You can press Return all the way through and change any
 
 1. **What to call you.** Your name goes on the annotations you add, to tell them from those an agent adds. You can leave it empty.
 2. **How it looks.** Language, light or dark, and a colour.
-3. **Where your library goes.** A `Lanti` folder in Documents, unless you choose another. If the folder you choose has a library in it already, Lanti uses that one.
+3. **Where your library goes.** A `Lanti` folder in Documents, unless you choose another. If the folder you choose has a library in it already, Lanti uses that one. It also asks whether to recognise PDFs automatically, which [sends their first pages to Zotero’s service](/docs/privacy/).
 4. **How it fits into your computer.** Whether to open PDFs, and `.bib` and `.ris` files, with Lanti, install the `lanti` command and the instructions for agents, and, on macOS, stay in the background.
 
 ## Add your first paper {#first-paper}

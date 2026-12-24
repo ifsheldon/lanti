@@ -23,6 +23,8 @@ There are four switches under “Settings › General”, in “Network”:
 - **Download papers’ PDFs.** When it’s off, you drag in the PDFs yourself. If you paste a PDF’s address, it’s still downloaded.
 - **Check for updates automatically.** When it’s off, only when you choose “Check for updates”.
 
+A new version is downloaded by itself and installed when you quit. To be asked first, turn off “Download updates automatically” under “Updates”.
+
 A version you built yourself doesn’t look for updates and doesn’t have the last one.
 
 ## The command line {#cli}

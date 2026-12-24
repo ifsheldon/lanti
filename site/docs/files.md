@@ -31,6 +31,7 @@ Your manuscript and code can be in the project folder too. Lanti only looks afte
 | `ref.bib` | One BibTeX entry | Yes |
 | `metadata.toml` | Tags and when it was added | Yes |
 | `annotation.jsonc` | Annotations | Yes |
+| `KEY.pdf.ocr.json` | Text recognised in a scan by `lanti ocr` | Written by Lanti |
 | `assets/` | Anything else about the paper | Yes, put in what you like |
 | `lock.toml` | Each PDF’s download address and checksum | Written by Lanti |
 | `link.toml` | Points to an item in another collection | Written by Lanti |
@@ -91,12 +92,13 @@ lanti schema annotation.jsonc
 
 ## What isn’t in the project {#outside}
 
-The page you’re on, what you’ve read, and how windows and lists are laid out are kept on this computer only, outside the project:
+The page you’re on, what you’ve read, how windows and lists are laid out, and your settings are kept on this computer only, outside the project. If these are lost, your papers and annotations are still there.
 
-| System | Where |
-|---|---|
-| macOS | `~/Library/Application Support/reifying.lanti` |
-| Linux | `~/.local/state/reifying.lanti`, settings in `~/.config/reifying.lanti` |
-| Windows | `%LOCALAPPDATA%\reifying.lanti`, settings in `%APPDATA%\reifying.lanti` |
+| System | Settings | The rest | Log |
+|---|---|---|---|
+| macOS | `~/Library/Application Support/reifying.lanti` | the same folder | `~/Library/Logs/reifying.lanti` |
+| Windows | `%APPDATA%\reifying.lanti` | `%LOCALAPPDATA%\reifying.lanti` | `Logs` in the folder before |
+| Linux | `~/.config/reifying.lanti` | `~/.local/state/reifying.lanti` | `logs` in the folder before |
 
-If these are lost, your papers and annotations are still there.
+- **Settings** are in `settings.toml`. It lists every one with its default and a comment, including a few that the Settings window leaves out. Edit it, and the change shows when you come back to Lanti’s window.
+- **The log** keeps the last 3 days. You can change that under “Settings › Troubleshooting”.

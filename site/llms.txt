@@ -14,7 +14,7 @@ All the documentation in one file: [llms-full.txt](https://lanti.reify.ing/llms-
 ## Using Lanti
 
 - [Adding papers](https://lanti.reify.ing/docs/add.md): from PDFs, DOIs, arXiv IDs, ISBNs and reference files, and what happens with unrecognised papers and duplicates
-- [Saving from the browser](https://lanti.reify.ing/docs/browser.md): the Chrome and Firefox extension that puts the paper you are looking at in your library
+- [Saving from the browser](https://lanti.reify.ing/docs/browser.md): the Safari, Chrome and Firefox extension that puts the paper you are looking at in your library
 - [Organising your library](https://lanti.reify.ing/docs/library.md): collections, tags, search, columns, several projects, and how a link differs from a copy
 - [Reading and annotating](https://lanti.reify.ing/docs/read.md): the reading shelf, highlights and notes, split view and windows, page colours, exchanging annotations with other PDF software
 - [Citing](https://lanti.reify.ing/docs/cite.md): citation keys, BibTeX, and citing in LaTeX, Typst and Markdown

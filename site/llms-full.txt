@@ -10,9 +10,31 @@ Lanti helps you collect, read and cite papers. This page takes you through insta
 
 ### Install
 
-Installers for the first version are on their way, for macOS (Apple silicon), Windows and Linux. They will be on the [download page](https://lanti.reify.ing/download/).
+Get it from the [download page](https://lanti.reify.ing/download/).
 
-To use Lanti today, build it yourself. Install Rust with [rustup](https://rustup.rs), then run:
+- **macOS:** open the `.dmg` and drag Lanti to Applications. You need a Mac with Apple silicon and macOS 13 or later.
+- **Windows:** run the installer. It isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”. So far it has only been tried in a virtual machine.
+- **Linux:** run the command below, or download a package and install it with `sudo apt install ./FILE.deb` or `sudo dnf install ./FILE.rpm`. You need Ubuntu 22.04, Debian 12, Fedora 35 or later.
+
+```sh
+curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh
+```
+
+On macOS, on Windows and with this command, Lanti updates itself. With a Linux package, it tells you about a new version and you download it.
+
+To have a look first, [try it in your browser](https://lanti.reify.ing/try/), with nothing to install. The trial has one paper in it, you can’t add your own, and your browser needs WebGPU.
+
+### The command line alone
+
+The app comes with the `lanti` command. For a server, download the command by itself from the [releases on GitHub](https://github.com/ifsheldon/lanti/releases):
+
+- **Linux:** the one ending in `-musl.tar.gz`, which runs on any distribution
+- **macOS:** the one ending in `darwin-arm64.tar.gz`
+- **Windows:** `lanti-VERSION-windows-x64.exe`, or `arm64`
+
+### Build it yourself
+
+Install Rust with [rustup](https://rustup.rs), and on Linux also `libxkbcommon-dev`. Then run:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -21,9 +43,7 @@ cargo build --release
 target/release/lanti-desktop
 ```
 
-The last line opens the app. The command-line program is `lanti` in the same folder. On Linux, install `libxkbcommon-dev` before you build.
-
-To have a look first, [try it in your browser](https://lanti.reify.ing/try/), with nothing to install. The trial has one paper in it, you can’t add your own, and your browser needs WebGPU.
+The last line opens the app. The command is `lanti` in the same folder.
 
 ### The first time you open it
 
@@ -31,7 +51,7 @@ Lanti asks a few things. You can press Return all the way through and change any
 
 1. **What to call you.** Your name goes on the annotations you add, to tell them from those an agent adds. You can leave it empty.
 2. **How it looks.** Language, light or dark, and a colour.
-3. **Where your library goes.** A `Lanti` folder in Documents, unless you choose another. If the folder you choose has a library in it already, Lanti uses that one.
+3. **Where your library goes.** A `Lanti` folder in Documents, unless you choose another. If the folder you choose has a library in it already, Lanti uses that one. It also asks whether to recognise PDFs automatically, which [sends their first pages to Zotero’s service](https://lanti.reify.ing/docs/privacy/).
 4. **How it fits into your computer.** Whether to open PDFs, and `.bib` and `.ris` files, with Lanti, install the `lanti` command and the instructions for agents, and, on macOS, stay in the background.
 
 ### Add your first paper
@@ -129,7 +149,7 @@ Drag one or more PDFs over the window. Before you let go, it shows where they’
 
 Lanti copies the PDF and leaves your original where it is.
 
-It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can [turn that off](https://lanti.reify.ing/docs/privacy/). If you drop many PDFs at once, they’re done one after another.
+It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can [turn that off](https://lanti.reify.ing/docs/privacy/). If you drop many PDFs at once, they’re done one after another. If you quit before they’re done, Lanti asks first, and can quit by itself once they are.
 
 ### Paste an identifier or address
 
@@ -170,10 +190,12 @@ Choose a kind under “File › New item”, such as journal article, book or Ph
 
 ### Items to be completed
 
-If a paper isn’t recognised, or you’re offline, the item is made all the same and marked “To be completed”. Select it, then:
+If a PDF isn’t recognised, or you’re offline when you add it, it’s added all the same and marked “To be completed”. Select it, then:
 
 - click “Try again” to look it up once more, or
 - fill in the details yourself.
+
+A DOI, arXiv ID or ISBN needs the network. If you’re offline, nothing is added, and you can click “Try again” later.
 
 The citation key doesn’t change by itself afterwards. Lanti asks whether you want the new one.
 
@@ -185,11 +207,13 @@ The citation key doesn’t change by itself afterwards. Lanti asks whether you w
 
 ## Saving from the browser
 
-Open a paper’s page in Chrome or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.
+Open a paper’s page in Safari, Chrome or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.
 
 ### Install the extension
 
-The extension isn’t in the stores yet. For now, build it from the [source](https://github.com/ifsheldon/lanti/tree/lanti/extension). You need Node.js, `jq`, `rsync` and `rsvg-convert`:
+**Safari:** it comes with Lanti for macOS. Open Lanti once, then tick it in Safari’s settings, under Extensions. You need Safari 18.4 or later.
+
+**Chrome and Firefox:** the extension isn’t in the stores yet. For now, build it from the [source](https://github.com/ifsheldon/lanti/tree/lanti/extension). You need Node.js, `jq`, `rsync` and `rsvg-convert`:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -294,13 +318,15 @@ A project is a folder with its own papers and collections. You might keep your g
 
 - **Add one:** choose “Add a project…” in the project menu at the top left, then any folder. If it’s a project already, Lanti uses it. If not, a `refs` folder and a project file are made in it, and your other files are left alone.
 - **Switch:** in the same menu.
-- **Move or copy papers:** cut or copy them, switch to the other project and paste. Their details, PDFs and annotations go along.
+- **Move or copy papers:** cut or copy them, switch to the other project and paste. Their details, PDFs and annotations go along. A paper the other project has already isn’t added again.
 
 A link can lead to a paper in another project too. If you then share this project on its own, that paper isn’t in it, and Lanti reminds you.
 
 ### Delete
 
-Press Delete and the paper leaves the list. You have 6 seconds to undo. After that its whole folder goes to the Trash (the Recycle Bin on Windows), where you can still get it back.
+Press Delete and the paper leaves the list. You have 6 seconds to undo. After that its whole folder goes to the Trash (the Recycle Bin on Windows), where you can still get it back. If you quit or switch projects, it goes there at once.
+
+Deleting a collection deletes the papers in it too, except those that are also linked in another collection.
 
 ## Reading and annotating
 
@@ -321,7 +347,7 @@ Select some text and click “Highlight” in the toolbar. Or pick the tool firs
 
 Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. ⌘Z (Ctrl+Z) undoes.
 
-Notes in the sidebar lists every annotation by page, including those agents added. When more than one name is on them, you can show just one.
+“View › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.
 
 Annotations are kept beside the paper in `annotation.jsonc`. Its format is described in [The project folder](https://lanti.reify.ing/docs/files/#annotations).
 
@@ -341,7 +367,7 @@ Annotations you have already are passed by, never doubled, and your own changes 
 
 - Drag a tab to the left or right side of the page to see two papers side by side.
 - To see one paper on both sides, press ⌥⌘N (Shift+Alt+N) and choose “This document”. Right-click a citation or a link to a figure and choose “Open in split view” to see it on the other side.
-- Drag a tab out of the window to give it a window of its own. A paper open in two windows shows the same annotations in both. On a Wayland desktop you can also right-click the tab and choose “Move to new window”.
+- Drag a tab out of the window to give it a window of its own. A paper open in two windows shows the same annotations in both. You can also right-click the tab and choose “Move to new window”.
 - Tabs can be at the top, bottom, left or right, and the toolbar above or below the page. Right-click an empty part of either to choose.
 - With many tabs open, press ⇧⌘A (Ctrl+Shift+O) to search them.
 
@@ -467,6 +493,7 @@ Your manuscript and code can be in the project folder too. Lanti only looks afte
 | `ref.bib` | One BibTeX entry | Yes |
 | `metadata.toml` | Tags and when it was added | Yes |
 | `annotation.jsonc` | Annotations | Yes |
+| `KEY.pdf.ocr.json` | Text recognised in a scan by `lanti ocr` | Written by Lanti |
 | `assets/` | Anything else about the paper | Yes, put in what you like |
 | `lock.toml` | Each PDF’s download address and checksum | Written by Lanti |
 | `link.toml` | Points to an item in another collection | Written by Lanti |
@@ -527,15 +554,16 @@ lanti schema annotation.jsonc
 
 ### What isn’t in the project
 
-The page you’re on, what you’ve read, and how windows and lists are laid out are kept on this computer only, outside the project:
+The page you’re on, what you’ve read, how windows and lists are laid out, and your settings are kept on this computer only, outside the project. If these are lost, your papers and annotations are still there.
 
-| System | Where |
-|---|---|
-| macOS | `~/Library/Application Support/reifying.lanti` |
-| Linux | `~/.local/state/reifying.lanti`, settings in `~/.config/reifying.lanti` |
-| Windows | `%LOCALAPPDATA%\reifying.lanti`, settings in `%APPDATA%\reifying.lanti` |
+| System | Settings | The rest | Log |
+|---|---|---|---|
+| macOS | `~/Library/Application Support/reifying.lanti` | the same folder | `~/Library/Logs/reifying.lanti` |
+| Windows | `%APPDATA%\reifying.lanti` | `%LOCALAPPDATA%\reifying.lanti` | `Logs` in the folder before |
+| Linux | `~/.config/reifying.lanti` | `~/.local/state/reifying.lanti` | `logs` in the folder before |
 
-If these are lost, your papers and annotations are still there.
+- **Settings** are in `settings.toml`. It lists every one with its default and a comment, including a few that the Settings window leaves out. Edit it, and the change shows when you come back to Lanti’s window.
+- **The log** keeps the last 3 days. You can change that under “Settings › Troubleshooting”.
 
 ## Sync and backup
 
@@ -626,7 +654,7 @@ lanti annotate @vaswani2017attention --page 2 \
 - `--quote` is text from the paper. Lanti finds where it is. If it isn’t there, or is there more than once, you get an error and nothing is written.
 - `--page` is optional. Without it, the whole paper is searched.
 - `--by` is the agent’s name, so that you can tell its annotations from yours.
-- `--kind` can also be `underline`, `squiggly`, `strikeout` or `note`, and `--color` changes the colour.
+- `--kind` can also be `underline`, `squiggly`, `strikeout` or `note` (which needs `--comment`), and `--color` changes the colour.
 
 List all annotations on a paper:
 
@@ -725,7 +753,7 @@ Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s
 | `lanti annotations @KEY` | List annotations |
 | `lanti annotate export @KEY -o FILE.xfdf` | Export annotations |
 | `lanti annotate import FILE --to @KEY` | Import annotations |
-| `lanti ocr @KEY` | Recognise the text in a scan |
+| `lanti ocr @KEY` | Recognise the text in a scan. On Windows and Linux, open a scan in the app once first, to download the models |
 
 There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See `lanti --help`. They never change a PDF in your library, nor write over the files Lanti keeps with it: use `-o` to write another file.
 
@@ -737,14 +765,14 @@ The command that came with the app is updated with the app. If you installed the
 
 - `--json` gives you JSON. Errors, wrong options included, then come as JSON on standard error, with a code and often a hint.
 - Commands that change your library take `--dry-run`, which says what would happen and changes nothing.
-- `lanti schema NAME` describes a command’s output, and `lanti commands --json` lists every command and option, and every error code.
+- `lanti schema lib-list` describes the output of `lanti lib list`, and so on for the others, and `lanti commands --json` lists every command and option, and every error code.
 - `lanti batch` reads many tasks from standard input and runs them at the same time.
 - Commands never stop to ask a question.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | It worked |
-| 1 | It ran, and the answer is no: a duplicate, nothing found, problems in the project, or details a conversion would lose |
+| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` found nothing, `lib check` found errors, or a conversion with `--strict` would lose details |
 | 2 | Wrong options, or no such project, item or collection |
 | 3 | A file couldn’t be read or written, or another program kept changing the project |
 | 4 | A file is damaged or makes no sense |
@@ -792,6 +820,7 @@ Press ⇧⌘P (Ctrl+Shift+P) for “All commands” and type a name to find anyt
 | Note | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Draw | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Text box | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| List of annotations | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
 | Undo | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Redo | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 
@@ -833,6 +862,8 @@ There are four switches under “Settings › General”, in “Network”:
 - **Look up bibliographic data.** When it’s off, a paper added by its identifier has just that.
 - **Download papers’ PDFs.** When it’s off, you drag in the PDFs yourself. If you paste a PDF’s address, it’s still downloaded.
 - **Check for updates automatically.** When it’s off, only when you choose “Check for updates”.
+
+A new version is downloaded by itself and installed when you quit. To be asked first, turn off “Download updates automatically” under “Updates”.
 
 A version you built yourself doesn’t look for updates and doesn’t have the last one.
 
@@ -892,7 +923,7 @@ The scripts and the full method are public, [in docs/perf in the source](https:/
 
 ### Is there an installer?
 
-The first version is on its way and will be on the [download page](https://lanti.reify.ing/download/). Until then you can [build it yourself](https://lanti.reify.ing/docs/#install).
+Yes, for macOS, Windows and Linux, on the [download page](https://lanti.reify.ing/download/). [Get started](https://lanti.reify.ing/docs/#install) says how to install it.
 
 ### Does it cost anything?
 
@@ -904,7 +935,7 @@ It’s marked “To be completed”. The quickest way is to find the paper’s D
 
 ### What does “Unlocated” mean on an annotation?
 
-After a PDF is replaced, Lanti looks for the marked text again. If the text is gone, or is there more than once, it doesn’t guess and marks the annotation “Unlocated”. It’s no longer drawn on the page, but it’s still in the sidebar’s list.
+After a PDF is replaced, Lanti looks for the marked text again. If the text is gone, or is there more than once, it doesn’t guess and marks the annotation “Unlocated”. It’s no longer drawn on the page, but it’s still in the list of annotations.
 
 ### Why does it say the attachment isn’t on this computer?
 
@@ -936,4 +967,4 @@ There’s nothing to get out: your papers and their details are already PDFs and
 
 ### Where do I report a problem?
 
-[On GitHub](https://github.com/ifsheldon/lanti/issues).
+[On GitHub](https://github.com/ifsheldon/lanti/issues). The log often shows what went wrong: “Settings › Troubleshooting” says where the file is. Look through it before you share it, since it can contain file names. It keeps the last 3 days, which you can change there.

@@ -21,7 +21,7 @@ Click an annotation to change its colour, write a comment or delete it. “Other
 
 ![A paper open for reading, with a few highlights](/pics/en-read1-light.webp)
 
-Notes in the sidebar lists every annotation by page, including those agents added. When more than one name is on them, you can show just one.
+“View › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.
 
 Annotations are kept beside the paper in `annotation.jsonc`. Its format is described in [The project folder](/docs/files/#annotations).
 
@@ -41,7 +41,7 @@ Annotations you have already are passed by, never doubled, and your own changes 
 
 - Drag a tab to the left or right side of the page to see two papers side by side.
 - To see one paper on both sides, press ⌥⌘N (Shift+Alt+N) and choose “This document”. Right-click a citation or a link to a figure and choose “Open in split view” to see it on the other side.
-- Drag a tab out of the window to give it a window of its own. A paper open in two windows shows the same annotations in both. On a Wayland desktop you can also right-click the tab and choose “Move to new window”.
+- Drag a tab out of the window to give it a window of its own. A paper open in two windows shows the same annotations in both. You can also right-click the tab and choose “Move to new window”.
 - Tabs can be at the top, bottom, left or right, and the toolbar above or below the page. Right-click an empty part of either to choose.
 - With many tabs open, press ⇧⌘A (Ctrl+Shift+O) to search them.
 

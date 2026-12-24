@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -78,11 +79,11 @@
 <h2 id="git"><a href="#git">With Git</a></h2>
 <p>Apart from the PDFs and files you add yourself, everything Lanti writes is text. With a line for each annotation and each BibTeX field, you can see at a glance what changed, and merges seldom conflict.</p>
 <p>PDFs of papers usually don’t belong in a public repository. Have Git ignore them when you make a project:</p>
-<pre><code>lanti lib init --gitignore</code></pre>
+<pre class="run"><code>lanti lib init --gitignore</code></pre>
 <p>If you have a project already, add this line to <code>.gitignore</code>:</p>
 <pre><code>/refs/**/*.pdf</code></pre>
 <p>Whoever gets the repository can then run the command below. PDFs that came from the web are downloaded again from the same address and checked to be the same files:</p>
-<pre><code>lanti lib fetch</code></pre>
+<pre class="run"><code>lanti lib fetch</code></pre>
 <p>PDFs you dragged in yourself have no address, so send those another way.</p>
 <h2 id="share"><a href="#share">Share with others</a></h2>
 <p>Share the folder or the Git repository. Every annotation says who added it, using the name in “Settings › General”. Lanti has no other features for working together.</p>

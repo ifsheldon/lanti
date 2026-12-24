@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -77,7 +78,7 @@
 <h2 id="export"><a href="#export">导出整个项目</a></h2>
 <p>“文件 › 导出 BibTeX…”把整个项目导出成一个 <code>.bib</code> 文件。它总是包括所有论文，不管你当时在看哪个集合。</p>
 <p>用命令行也一样，可以写进编译论文的脚本里：</p>
-<pre><code>lanti lib bib -o references.bib</code></pre>
+<pre class="run"><code>lanti lib bib -o references.bib</code></pre>
 <h2 id="write"><a href="#write">在文章里用</a></h2>
 <p><b>LaTeX</b></p>
 <pre><code>Transformer 只用注意力机制~\cite{vaswani2017attention}。
@@ -97,7 +98,7 @@
 <li><b>从 PDF 跳到源码：</b>按住 ⇧⌘（Ctrl+Shift）点一下，或者右键选“跳转到 TeX 源码”。先在“设置 › 阅读器”里选好编辑器：VS Code、Cursor、Zed、Sublime Text、Emacs、VimTeX，或者别的程序。</li>
 <li><b>从源码跳到 PDF：</b>让编辑器运行这条命令，文件和行号换成它自己的写法：</li>
 </ul>
-<pre><code>lanti synctex forward --open --source main.tex --line 42 main.pdf</code></pre>
+<pre class="run"><code>lanti synctex forward --open --source main.tex --line 42 main.pdf</code></pre>
 <h2 id="keys"><a href="#keys">引用键</a></h2>
 <p>添加论文时自动起：第一作者的姓、年份、标题里第一个有实际意义的词。中文用拼音，比如张三 2020 年的《深度学习综述》是 <code>zhang2020shendu</code>。重名时后面加 <code>a</code>、<code>b</code>。</p>
 <p>起好以后不会自己变，因为你可能已经写进文章里了。</p>

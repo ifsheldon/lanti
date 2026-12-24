@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -111,11 +112,12 @@
 <ul>
 <li><b>Add one:</b> choose “Add a project…” in the project menu at the top left, then any folder. If it’s a project already, Lanti uses it. If not, a <code>refs</code> folder and a project file are made in it, and your other files are left alone.</li>
 <li><b>Switch:</b> in the same menu.</li>
-<li><b>Move or copy papers:</b> cut or copy them, switch to the other project and paste. Their details, PDFs and annotations go along.</li>
+<li><b>Move or copy papers:</b> cut or copy them, switch to the other project and paste. Their details, PDFs and annotations go along. A paper the other project has already isn’t added again.</li>
 </ul>
 <p>A link can lead to a paper in another project too. If you then share this project on its own, that paper isn’t in it, and Lanti reminds you.</p>
 <h2 id="delete"><a href="#delete">Delete</a></h2>
-<p>Press Delete and the paper leaves the list. You have 6 seconds to undo. After that its whole folder goes to the Trash (the Recycle Bin on Windows), where you can still get it back.</p>
+<p>Press Delete and the paper leaves the list. You have 6 seconds to undo. After that its whole folder goes to the Trash (the Recycle Bin on Windows), where you can still get it back. If you quit or switch projects, it goes there at once.</p>
+<p>Deleting a collection deletes the papers in it too, except those that are also linked in another collection.</p>
 <div class="steps"><a class="previous" href="/docs/browser/"><small>Previous</small>Saving from the browser</a><a class="next" href="/docs/read/"><small>Next</small>Reading and annotating</a></div>
 </article>
 <aside><nav aria-label="On this page"><p>On this page</p>

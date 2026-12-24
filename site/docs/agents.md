@@ -41,7 +41,7 @@ lanti annotate @vaswani2017attention --page 2 \
 - `--quote` is text from the paper. Lanti finds where it is. If it isn’t there, or is there more than once, you get an error and nothing is written.
 - `--page` is optional. Without it, the whole paper is searched.
 - `--by` is the agent’s name, so that you can tell its annotations from yours.
-- `--kind` can also be `underline`, `squiggly`, `strikeout` or `note`, and `--color` changes the colour.
+- `--kind` can also be `underline`, `squiggly`, `strikeout` or `note` (which needs `--comment`), and `--color` changes the colour.
 
 List all annotations on a paper:
 

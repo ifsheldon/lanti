@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -74,7 +75,7 @@
 <p class="line">Nearly everything the app does with your library, the <code>lanti</code> command can do without opening a window. To install it, see <a href="/docs/agents/#setup">Working with agents</a>.</p>
 <p>Every command explains itself, as in <code>lanti lib add --help</code>. <code>lanti --help</code> lists them all.</p>
 <h2 id="init"><a href="#init">Make a project</a></h2>
-<pre><code>cd my-research
+<pre class="run"><code>cd my-research
 lanti lib init --gitignore</code></pre>
 <p>Commands you run in this folder, or anywhere below it, now use this project, much as with Git. From elsewhere, name it with <code>--project FOLDER</code>. <code>--global</code> means your main library.</p>
 <h2 id="library"><a href="#library">Your library</a></h2>
@@ -105,7 +106,7 @@ lanti lib init --gitignore</code></pre>
 <p>With <code>lib search</code>, give several words without quotes: <code>lanti lib search attention vaswani</code>.</p>
 <p>A citation key can be written <code>KEY</code> or <code>@KEY</code>.</p>
 <p>Some examples:</p>
-<pre><code>lanti lib add arXiv:1706.03762v7 --collection transformers --tag nlp
+<pre class="run"><code>lanti lib add arXiv:1706.03762v7 --collection transformers --tag nlp
 lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
 lanti lib list --collection transformers --year 2017- --unread
 lanti lib bib -o references.bib</code></pre>
@@ -135,7 +136,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti annotations @KEY</code></td><td>List annotations</td></tr>
 <tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>Export annotations</td></tr>
 <tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>Import annotations</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>Recognise the text in a scan</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>Recognise the text in a scan. On Windows and Linux, open a scan in the app once first, to download the models</td></tr>
 </tbody></table></div>
 <p>There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See <code>lanti --help</code>. They never change a PDF in your library, nor write over the files Lanti keeps with it: use <code>-o</code> to write another file.</p>
 <h2 id="update"><a href="#update">Update</a></h2>
@@ -144,7 +145,7 @@ lanti lib bib -o references.bib</code></pre>
 <ul>
 <li><code>--json</code> gives you JSON. Errors, wrong options included, then come as JSON on standard error, with a code and often a hint.</li>
 <li>Commands that change your library take <code>--dry-run</code>, which says what would happen and changes nothing.</li>
-<li><code>lanti schema NAME</code> describes a command’s output, and <code>lanti commands --json</code> lists every command and option, and every error code.</li>
+<li><code>lanti schema lib-list</code> describes the output of <code>lanti lib list</code>, and so on for the others, and <code>lanti commands --json</code> lists every command and option, and every error code.</li>
 <li><code>lanti batch</code> reads many tasks from standard input and runs them at the same time.</li>
 <li>Commands never stop to ask a question.</li>
 </ul>
@@ -152,7 +153,7 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>It worked</td></tr>
-<tr><td>1</td><td>It ran, and the answer is no: a duplicate, nothing found, problems in the project, or details a conversion would lose</td></tr>
+<tr><td>1</td><td>It ran, and the answer is no: the paper is there already or can’t be identified, <code>grep</code> found nothing, <code>lib check</code> found errors, or a conversion with <code>--strict</code> would lose details</td></tr>
 <tr><td>2</td><td>Wrong options, or no such project, item or collection</td></tr>
 <tr><td>3</td><td>A file couldn’t be read or written, or another program kept changing the project</td></tr>
 <tr><td>4</td><td>A file is damaged or makes no sense</td></tr>

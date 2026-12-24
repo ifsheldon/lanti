@@ -16,7 +16,7 @@ Drag one or more PDFs over the window. Before you let go, it shows where they’
 
 Lanti copies the PDF and leaves your original where it is.
 
-It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can [turn that off](/docs/privacy/). If you drop many PDFs at once, they’re done one after another.
+It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can [turn that off](/docs/privacy/). If you drop many PDFs at once, they’re done one after another. If you quit before they’re done, Lanti asks first, and can quit by itself once they are.
 
 ## Paste an identifier or address {#identifiers}
 
@@ -57,10 +57,12 @@ Choose a kind under “File › New item”, such as journal article, book or Ph
 
 ## Items to be completed {#incomplete}
 
-If a paper isn’t recognised, or you’re offline, the item is made all the same and marked “To be completed”. Select it, then:
+If a PDF isn’t recognised, or you’re offline when you add it, it’s added all the same and marked “To be completed”. Select it, then:
 
 - click “Try again” to look it up once more, or
 - fill in the details yourself.
+
+A DOI, arXiv ID or ISBN needs the network. If you’re offline, nothing is added, and you can click “Try again” later.
 
 The citation key doesn’t change by itself afterwards. Lanti asks whether you want the new one.
 

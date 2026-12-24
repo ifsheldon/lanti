@@ -4,9 +4,31 @@
 
 ## 安装 {#install}
 
-第一个版本的安装包还在准备，会有 macOS（Apple 芯片）、Windows 和 Linux 版，做好后放在[下载页](/zh/download/)。
+在[下载页](/zh/download/)下载。
 
-现在想用，可以自己编译。先装好 Rust 的 [rustup](https://rustup.rs)，然后运行：
+- **macOS：** 打开 `.dmg`，把兰亭拖进“应用程序”。需要 Apple 芯片的 Mac，macOS 13 或更新。
+- **Windows：** 运行安装程序。它还没有签名，Windows 会弹出警告：点“更多信息”，再点“仍要运行”。目前只在虚拟机里试过。
+- **Linux：** 运行下面的命令。也可以下载安装包，用 `sudo apt install ./文件名.deb` 或 `sudo dnf install ./文件名.rpm` 安装。需要 Ubuntu 22.04、Debian 12、Fedora 35 或更新。
+
+```sh
+curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh
+```
+
+macOS 版、Windows 版和用这条命令装的，都会自动更新。用 Linux 安装包装的，有新版本时会告诉你，要自己下载。
+
+只想先看看样子，可以[在线试用](/try/)，不用安装。在线试用里只有一篇论文，不能添加自己的论文，浏览器要支持 WebGPU。
+
+## 只装命令行 {#cli-only}
+
+应用里带着 `lanti` 命令。要在服务器上用，可以从 [GitHub 的发布页](https://github.com/ifsheldon/lanti/releases)单独下载：
+
+- **Linux：** 以 `-musl.tar.gz` 结尾的，什么发行版都能用
+- **macOS：** 以 `darwin-arm64.tar.gz` 结尾的
+- **Windows：** `lanti-版本号-windows-x64.exe`，或者 `arm64` 的
+
+## 自己编译 {#build}
+
+先装好 Rust 的 [rustup](https://rustup.rs)，Linux 上还要装 `libxkbcommon-dev`。然后运行：
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -15,9 +37,7 @@ cargo build --release
 target/release/lanti-desktop
 ```
 
-最后一行打开应用。命令行程序是同一个文件夹里的 `lanti`。Linux 上编译前要先装 `libxkbcommon-dev`。
-
-只想先看看样子，可以[在线试用](/try/)，不用安装。在线试用里只有一篇论文，不能添加自己的论文，浏览器要支持 WebGPU。
+最后一行打开应用。命令是同一个文件夹里的 `lanti`。
 
 ## 第一次打开 {#first-launch}
 
@@ -25,7 +45,7 @@ target/release/lanti-desktop
 
 1. **怎么称呼你。** 名字会写在你加的标注上，用来和智能体加的分开。可以不填。
 2. **样子。** 语言、浅色或深色、主题色。
-3. **文献库放在哪里。** 默认是“文稿”文件夹里的 `Lanti`。如果选的文件夹里已经有一个文献库，兰亭会直接用它。
+3. **文献库放在哪里。** 默认是“文稿”文件夹里的 `Lanti`。如果选的文件夹里已经有一个文献库，兰亭会直接用它。这里还会问要不要自动识别 PDF，识别时[前几页会发给 Zotero 的服务](/zh/docs/privacy/)。
 4. **和系统接上。** 要不要用兰亭打开 PDF，要不要用它打开 `.bib` 和 `.ris` 文件，要不要装 `lanti` 命令和给智能体用的说明，在 macOS 上还有要不要常驻后台。
 
 ## 加进第一篇论文 {#first-paper}

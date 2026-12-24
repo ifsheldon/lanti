@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -111,11 +112,12 @@
 <ul>
 <li><b>添加：</b>在左上角的项目菜单里选“添加项目…”，选一个文件夹。里面已经有项目就直接用，没有就在里面建一个 <code>refs</code> 文件夹和项目文件，别的文件不动。</li>
 <li><b>切换：</b>也在那个菜单里。</li>
-<li><b>搬动或拷贝论文：</b>剪切或拷贝，切到另一个项目，再粘贴。书目信息、PDF 和标注都会一起过去。</li>
+<li><b>搬动或拷贝论文：</b>剪切或拷贝，切到另一个项目，再粘贴。书目信息、PDF 和标注都会一起过去。那个项目里已经有的不会再加一份。</li>
 </ul>
 <p>链接也可以指向另一个项目的论文。但是单独分享这个项目时，对方那里不会有那篇，兰亭会提醒你。</p>
 <h2 id="delete"><a href="#delete">删除</a></h2>
-<p>按删除键，论文会从列表里消失，6 秒内可以撤销。之后它的整个文件夹会移到系统的废纸篓（Windows 上是回收站），还能从那里找回来。</p>
+<p>按删除键，论文会从列表里消失，6 秒内可以撤销。之后它的整个文件夹会移到系统的废纸篓（Windows 上是回收站），还能从那里找回来。退出或切换项目时，不再等这 6 秒。</p>
+<p>删除集合时，里面的论文会一起删掉，在别的集合里也有链接的会留下。</p>
 <div class="steps"><a class="previous" href="/zh/docs/browser/"><small>上一页</small>从浏览器保存</a><a class="next" href="/zh/docs/read/"><small>下一页</small>阅读和标注</a></div>
 </article>
 <aside><nav aria-label="本页内容"><p>本页内容</p>

@@ -2,7 +2,7 @@
 
 ## Is there an installer? {#download}
 
-The first version is on its way and will be on the [download page](/download/). Until then you can [build it yourself](/docs/#install).
+Yes, for macOS, Windows and Linux, on the [download page](/download/). [Get started](/docs/#install) says how to install it.
 
 ## Does it cost anything? {#free}
 
@@ -14,7 +14,7 @@ It’s marked “To be completed”. The quickest way is to find the paper’s D
 
 ## What does “Unlocated” mean on an annotation? {#unlocated}
 
-After a PDF is replaced, Lanti looks for the marked text again. If the text is gone, or is there more than once, it doesn’t guess and marks the annotation “Unlocated”. It’s no longer drawn on the page, but it’s still in the sidebar’s list.
+After a PDF is replaced, Lanti looks for the marked text again. If the text is gone, or is there more than once, it doesn’t guess and marks the annotation “Unlocated”. It’s no longer drawn on the page, but it’s still in the list of annotations.
 
 ## Why does it say the attachment isn’t on this computer? {#missing}
 
@@ -46,4 +46,4 @@ There’s nothing to get out: your papers and their details are already PDFs and
 
 ## Where do I report a problem? {#report}
 
-[On GitHub](https://github.com/ifsheldon/lanti/issues).
+[On GitHub](https://github.com/ifsheldon/lanti/issues). The log often shows what went wrong: “Settings › Troubleshooting” says where the file is. Look through it before you share it, since it can contain file names. It keeps the last 3 days, which you can change there.

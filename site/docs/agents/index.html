@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -80,7 +81,7 @@
 <li><b>The skill for agents.</b> Instructions that tell an agent how to use Lanti. They go in <code>~/.claude/skills</code> (Claude Code) and <code>~/.agents/skills</code> (Codex and others), and are updated with the app.</li>
 </ul>
 <p>Lanti also asks about them the first time you open it. To install the skill from the command line:</p>
-<pre><code>lanti skill install</code></pre>
+<pre class="run"><code>lanti skill install</code></pre>
 <p>If your agent doesn’t support skills, have it run <code>lanti --help</code>.</p>
 <h2 id="try"><a href="#try">Try it</a></h2>
 <p>Open your agent in the project folder and ask in plain words:</p>
@@ -92,7 +93,7 @@
 <li>“Sort the papers I haven’t read into collections by topic.”</li>
 </ul>
 <h2 id="annotate"><a href="#annotate">Highlight a sentence</a></h2>
-<pre><code>lanti annotate @vaswani2017attention --page 2 \
+<pre class="run"><code>lanti annotate @vaswani2017attention --page 2 \
   --quote "the Transformer, a model architecture" \
   --comment "core claim" --by Claude</code></pre>
 <ul>
@@ -100,10 +101,10 @@
 <li><code>--quote</code> is text from the paper. Lanti finds where it is. If it isn’t there, or is there more than once, you get an error and nothing is written.</li>
 <li><code>--page</code> is optional. Without it, the whole paper is searched.</li>
 <li><code>--by</code> is the agent’s name, so that you can tell its annotations from yours.</li>
-<li><code>--kind</code> can also be <code>underline</code>, <code>squiggly</code>, <code>strikeout</code> or <code>note</code>, and <code>--color</code> changes the colour.</li>
+<li><code>--kind</code> can also be <code>underline</code>, <code>squiggly</code>, <code>strikeout</code> or <code>note</code> (which needs <code>--comment</code>), and <code>--color</code> changes the colour.</li>
 </ul>
 <p>List all annotations on a paper:</p>
-<pre><code>lanti annotations @vaswani2017attention</code></pre>
+<pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
 <h2 id="files"><a href="#files">Read and write the files</a></h2>
 <p>There are no commands for changing tags or details or for writing notes. Agents edit the files in the <a href="/docs/files/">project folder</a> directly, then run <code>lanti lib check</code> to make sure all is well.</p>
 <h2 id="safety"><a href="#safety">What agents can’t break</a></h2>

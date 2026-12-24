@@ -10,9 +10,31 @@
 
 ### 安装
 
-第一个版本的安装包还在准备，会有 macOS（Apple 芯片）、Windows 和 Linux 版，做好后放在[下载页](https://lanti.reify.ing/zh/download/)。
+在[下载页](https://lanti.reify.ing/zh/download/)下载。
 
-现在想用，可以自己编译。先装好 Rust 的 [rustup](https://rustup.rs)，然后运行：
+- **macOS：** 打开 `.dmg`，把兰亭拖进“应用程序”。需要 Apple 芯片的 Mac，macOS 13 或更新。
+- **Windows：** 运行安装程序。它还没有签名，Windows 会弹出警告：点“更多信息”，再点“仍要运行”。目前只在虚拟机里试过。
+- **Linux：** 运行下面的命令。也可以下载安装包，用 `sudo apt install ./文件名.deb` 或 `sudo dnf install ./文件名.rpm` 安装。需要 Ubuntu 22.04、Debian 12、Fedora 35 或更新。
+
+```sh
+curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh
+```
+
+macOS 版、Windows 版和用这条命令装的，都会自动更新。用 Linux 安装包装的，有新版本时会告诉你，要自己下载。
+
+只想先看看样子，可以[在线试用](https://lanti.reify.ing/try/)，不用安装。在线试用里只有一篇论文，不能添加自己的论文，浏览器要支持 WebGPU。
+
+### 只装命令行
+
+应用里带着 `lanti` 命令。要在服务器上用，可以从 [GitHub 的发布页](https://github.com/ifsheldon/lanti/releases)单独下载：
+
+- **Linux：** 以 `-musl.tar.gz` 结尾的，什么发行版都能用
+- **macOS：** 以 `darwin-arm64.tar.gz` 结尾的
+- **Windows：** `lanti-版本号-windows-x64.exe`，或者 `arm64` 的
+
+### 自己编译
+
+先装好 Rust 的 [rustup](https://rustup.rs)，Linux 上还要装 `libxkbcommon-dev`。然后运行：
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -21,9 +43,7 @@ cargo build --release
 target/release/lanti-desktop
 ```
 
-最后一行打开应用。命令行程序是同一个文件夹里的 `lanti`。Linux 上编译前要先装 `libxkbcommon-dev`。
-
-只想先看看样子，可以[在线试用](https://lanti.reify.ing/try/)，不用安装。在线试用里只有一篇论文，不能添加自己的论文，浏览器要支持 WebGPU。
+最后一行打开应用。命令是同一个文件夹里的 `lanti`。
 
 ### 第一次打开
 
@@ -31,7 +51,7 @@ target/release/lanti-desktop
 
 1. **怎么称呼你。** 名字会写在你加的标注上，用来和智能体加的分开。可以不填。
 2. **样子。** 语言、浅色或深色、主题色。
-3. **文献库放在哪里。** 默认是“文稿”文件夹里的 `Lanti`。如果选的文件夹里已经有一个文献库，兰亭会直接用它。
+3. **文献库放在哪里。** 默认是“文稿”文件夹里的 `Lanti`。如果选的文件夹里已经有一个文献库，兰亭会直接用它。这里还会问要不要自动识别 PDF，识别时[前几页会发给 Zotero 的服务](https://lanti.reify.ing/zh/docs/privacy/)。
 4. **和系统接上。** 要不要用兰亭打开 PDF，要不要用它打开 `.bib` 和 `.ris` 文件，要不要装 `lanti` 命令和给智能体用的说明，在 macOS 上还有要不要常驻后台。
 
 ### 加进第一篇论文
@@ -129,7 +149,7 @@ lanti lib import zotero
 
 PDF 是复制进来的，原来的文件不动。
 
-兰亭会认出这是哪篇论文，再查它的书目信息。arXiv 的 PDF 第一页印着编号，直接按编号查。其他 PDF 由 Zotero 的识别服务来认，要发送前 5 页的内容，不想发可以[关掉](https://lanti.reify.ing/zh/docs/privacy/)。一次拖进很多 PDF 时，会一个一个来。
+兰亭会认出这是哪篇论文，再查它的书目信息。arXiv 的 PDF 第一页印着编号，直接按编号查。其他 PDF 由 Zotero 的识别服务来认，要发送前 5 页的内容，不想发可以[关掉](https://lanti.reify.ing/zh/docs/privacy/)。一次拖进很多 PDF 时，会一个一个来。没加完就退出时，兰亭会先问一句，也可以让它加完自己退出。
 
 ### 粘贴编号或网址
 
@@ -170,10 +190,12 @@ BibTeX 里原来的引用键只要能用就保留。文件要是 UTF-8 编码。
 
 ### 待补全的条目
 
-没认出来，或者当时没有网，条目也会建好，标成“待补全”。选中它，可以：
+PDF 没认出来，或者添加时没有网，条目也会建好，标成“待补全”。选中它，可以：
 
 - 点“重试”，再查一次。
 - 自己在详细信息里填。
+
+用 DOI、arXiv 号或 ISBN 添加要联网。没有网时不会添加，之后点“重试”就行。
 
 查到以后引用键不会自动变，旁边会问你要不要改成新的。
 
@@ -185,11 +207,13 @@ BibTeX 里原来的引用键只要能用就保留。文件要是 UTF-8 编码。
 
 ## 从浏览器保存
 
-在 Chrome 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。
+在 Safari、Chrome 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。
 
 ### 安装扩展
 
-扩展还没有上架。现在要从[源代码](https://github.com/ifsheldon/lanti/tree/lanti/extension)构建，需要 Node.js、`jq`、`rsync` 和 `rsvg-convert`：
+**Safari：** macOS 版的兰亭里带着扩展。先打开一次兰亭，再到 Safari 设置的“扩展”里勾上它。需要 Safari 18.4 或更新。
+
+**Chrome 和 Firefox：** 扩展还没有上架，现在要从[源代码](https://github.com/ifsheldon/lanti/tree/lanti/extension)构建，需要 Node.js、`jq`、`rsync` 和 `rsvg-convert`：
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -294,13 +318,15 @@ extension/build.sh
 
 - **添加：** 在左上角的项目菜单里选“添加项目…”，选一个文件夹。里面已经有项目就直接用，没有就在里面建一个 `refs` 文件夹和项目文件，别的文件不动。
 - **切换：** 也在那个菜单里。
-- **搬动或拷贝论文：** 剪切或拷贝，切到另一个项目，再粘贴。书目信息、PDF 和标注都会一起过去。
+- **搬动或拷贝论文：** 剪切或拷贝，切到另一个项目，再粘贴。书目信息、PDF 和标注都会一起过去。那个项目里已经有的不会再加一份。
 
 链接也可以指向另一个项目的论文。但是单独分享这个项目时，对方那里不会有那篇，兰亭会提醒你。
 
 ### 删除
 
-按删除键，论文会从列表里消失，6 秒内可以撤销。之后它的整个文件夹会移到系统的废纸篓（Windows 上是回收站），还能从那里找回来。
+按删除键，论文会从列表里消失，6 秒内可以撤销。之后它的整个文件夹会移到系统的废纸篓（Windows 上是回收站），还能从那里找回来。退出或切换项目时，不再等这 6 秒。
+
+删除集合时，里面的论文会一起删掉，在别的集合里也有链接的会留下。
 
 ## 阅读和标注
 
@@ -321,7 +347,7 @@ extension/build.sh
 
 点一条标注，可以改颜色、写备注或者删掉。除了现成的颜色，“其他颜色…”里可以自己调。改错了按 ⌘Z（Ctrl+Z）撤销。
 
-侧边栏的备注那一栏按页列出所有标注，也包括智能体加的。有不止一个人加过标注时，可以按名字筛选。
+“显示 › 备注”会在右边打开一个列表，按页列出所有标注，也包括智能体加的。有不止一个人加过标注时，可以按名字筛选。
 
 标注存在论文旁边的 `annotation.jsonc` 里，格式见[项目文件夹](https://lanti.reify.ing/zh/docs/files/#annotations)。
 
@@ -340,8 +366,8 @@ extension/build.sh
 ### 分屏和多窗口
 
 - 把标签页拖到页面的左边或右边，就是分屏，可以对照着看。
-- 想把同一篇论文分成左右两边，按 ⌥⌘N（⇧Alt+N），再选“此文稿”。在正文里的引用或图表链接上点右键，选“在分屏视图中打开”，另一边就翻到那里。
-- 把标签页拖到窗口外面，就是一个新窗口。同一篇论文开在两个窗口里，标注两边同步。在 Wayland 桌面上，也可以在标签页的右键菜单里选“移到新窗口”。
+- 想把同一篇论文分成左右两边，按 ⌥⌘N（Shift+Alt+N），再选“此文稿”。在正文里的引用或图表链接上点右键，选“在分屏视图中打开”，另一边就翻到那里。
+- 把标签页拖到窗口外面，就是一个新窗口。同一篇论文开在两个窗口里，标注两边同步。也可以在标签页的右键菜单里选“移到新窗口”。
 - 标签栏可以放在上、下、左、右，工具栏可以放在上面或下面。在它们的空白处点右键选。
 - 打开的标签页多了，按 ⇧⌘A（Ctrl+Shift+O）搜索。
 
@@ -467,6 +493,7 @@ my-research/
 | `ref.bib` | 一个 BibTeX 条目 | 可以 |
 | `metadata.toml` | 标签和加入时间 | 可以 |
 | `annotation.jsonc` | 标注 | 可以 |
+| `引用键.pdf.ocr.json` | `lanti ocr` 从扫描件里认出的文字 | 由兰亭写 |
 | `assets/` | 任何相关的文件 | 可以，随便放 |
 | `lock.toml` | 每个 PDF 的下载地址和校验值 | 由兰亭写 |
 | `link.toml` | 指向另一个集合里的条目 | 由兰亭写 |
@@ -527,15 +554,16 @@ lanti schema annotation.jsonc
 
 ### 不在项目里的
 
-读到第几页、已读还是未读、窗口和列表的布局，只记在这台电脑上，不会进项目文件夹：
+读到第几页、已读还是未读、窗口和列表的布局，还有你的设置，只记在这台电脑上，不会进项目文件夹。这些丢了，论文和标注都还在。
 
-| 系统 | 位置 |
-|---|---|
-| macOS | `~/Library/Application Support/reifying.lanti` |
-| Linux | `~/.local/state/reifying.lanti`，设置在 `~/.config/reifying.lanti` |
-| Windows | `%LOCALAPPDATA%\reifying.lanti`，设置在 `%APPDATA%\reifying.lanti` |
+| 系统 | 设置 | 其他 | 日志 |
+|---|---|---|---|
+| macOS | `~/Library/Application Support/reifying.lanti` | 同一个文件夹 | `~/Library/Logs/reifying.lanti` |
+| Windows | `%APPDATA%\reifying.lanti` | `%LOCALAPPDATA%\reifying.lanti` | 前一个文件夹里的 `Logs` |
+| Linux | `~/.config/reifying.lanti` | `~/.local/state/reifying.lanti` | 前一个文件夹里的 `logs` |
 
-这些丢了，论文和标注都还在。
+- **设置**在 `settings.toml` 里。每一项都列出来了，写着默认值和说明，也包括设置窗口里没有显示的几项。改完以后回到兰亭的窗口，就会生效。
+- **日志**只留最近 3 天，可以在“设置 › 故障排除”里改。
 
 ## 同步和备份
 
@@ -626,7 +654,7 @@ lanti annotate @vaswani2017attention --page 2 \
 - `--quote` 是论文里的原文。兰亭自己找到位置；找不到，或者有好几处一样的，就报错，什么都不写。
 - `--page` 可以不写，不写就在全文里找。
 - `--by` 写上智能体的名字，之后能把它加的和你加的分开。
-- `--kind` 可以换成 `underline`、`squiggly`、`strikeout` 或 `note`，`--color` 可以换颜色。
+- `--kind` 可以换成 `underline`、`squiggly`、`strikeout` 或 `note`（要带上 `--comment`），`--color` 可以换颜色。
 
 列出一篇论文的所有标注：
 
@@ -676,7 +704,7 @@ lanti lib init --gitignore
 | `lanti lib copy 键… --collection 集合` | 拷贝成另一个条目 |
 | `lanti lib link 键… --collection 集合` | 在另一个集合里加链接 |
 | `lanti lib unlink 键… --collection 集合` | 从一个集合里移出，不删除 |
-| `lanti lib delete 键…` | 把文献或集合移到回收站 |
+| `lanti lib delete 键…` | 把文献或集合移到废纸篓 |
 | `lanti lib collection rename 集合 新名字` | 给集合改名，指向里面的链接跟着改 |
 | `lanti lib relocate 键` | 换了 PDF 以后，重新找标注的位置 |
 | `lanti lib export 键 --pdf -o 文件` | 导出带标注的 PDF |
@@ -725,7 +753,7 @@ lanti lib bib -o references.bib
 | `lanti annotations @键` | 列出标注 |
 | `lanti annotate export @键 -o 文件.xfdf` | 导出标注 |
 | `lanti annotate import 文件 --to @键` | 导入标注 |
-| `lanti ocr @键` | 识别扫描件 |
+| `lanti ocr @键` | 识别扫描件。Windows 和 Linux 上，要先在应用里打开过一次扫描件，把模型下载好 |
 
 另外还有几十个处理普通 PDF 的命令：合并、拆分、旋转、压缩、加密、签名、填表单、比较两个版本等，见 `lanti --help`。它们不会改文献库里的 PDF，也不会盖掉兰亭放在旁边的文件，要用 `-o` 写到别的文件。
 
@@ -737,14 +765,14 @@ lanti lib bib -o references.bib
 
 - 加上 `--json`，输出就是 JSON。出错时（包括参数写错），标准错误里也是 JSON，带有错误代号，多半还有提示。
 - 会改文献库的命令都可以加 `--dry-run`，只说会怎样，不真的改。
-- `lanti schema 命令名` 给出输出的格式，`lanti commands --json` 列出所有命令和选项，还有所有错误代号。
+- `lanti schema lib-list` 给出 `lanti lib list` 的输出格式，别的命令也这样写，`lanti commands --json` 列出所有命令和选项，还有所有错误代号。
 - `lanti batch` 从标准输入读很多个任务，同时执行。
 - 命令不会停下来提问。
 
 | 退出码 | 意思 |
 |---|---|
 | 0 | 成功 |
-| 1 | 跑完了，但结果是“不行”：已经有这篇、没找到、检查出错误，或者转换会丢内容 |
+| 1 | 跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、`grep` 没找到、`lib check` 查出错误，或者加了 `--strict` 的转换会丢内容 |
 | 2 | 参数不对，或者找不到项目、条目或集合 |
 | 3 | 读写文件失败，或者一直有别的程序在改这个项目 |
 | 4 | 文件读不懂或损坏 |
@@ -781,7 +809,7 @@ lanti lib bib -o references.bib
 | 放大、缩小 | ⌘+、⌘- | Ctrl++、Ctrl+- | Ctrl++、Ctrl+- |
 | 适合宽度 | ⌘0 | Ctrl+2 | Ctrl+0 |
 | 阅读模式 | ⌥⌘R | Ctrl+H | Ctrl+H |
-| 显示或隐藏侧边栏 | ⌥⌘1 | F4 | F9 |
+| 显示或隐藏边栏 | ⌥⌘1 | F4 | F9 |
 
 ### 标注
 
@@ -792,6 +820,7 @@ lanti lib bib -o references.bib
 | 备注 | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | 手绘 | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | 文本框 | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| 标注列表 | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
 | 撤销 | ⌘Z | Ctrl+Z | Ctrl+Z |
 | 重做 | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 
@@ -833,6 +862,8 @@ arXiv 的 PDF 第一页印着编号，直接用编号查，内容不会发出去
 - **查询书目信息。** 关掉后，用编号添加的论文只记下编号。
 - **下载论文的 PDF。** 关掉后，PDF 由你自己拖进来。直接粘贴一个 PDF 的网址，仍然会下载。
 - **自动检查更新。** 关掉后，只在你选“检查更新”时才查。
+
+有新版本时会自动下载，退出时安装。想先问你，在“更新”里关掉“自动下载更新”。
 
 自己编译的版本不检查更新，没有最后这一项。
 
@@ -892,7 +923,7 @@ arXiv 的 PDF 第一页印着编号，直接用编号查，内容不会发出去
 
 ### 有没有安装包？
 
-第一个版本正在准备，做好后放在[下载页](https://lanti.reify.ing/zh/download/)。现在可以[自己编译](https://lanti.reify.ing/zh/docs/#install)。
+有，macOS、Windows 和 Linux 版都在[下载页](https://lanti.reify.ing/zh/download/)。安装方法见[开始使用](https://lanti.reify.ing/zh/docs/#install)。
 
 ### 要钱吗？
 
@@ -904,7 +935,7 @@ arXiv 的 PDF 第一页印着编号，直接用编号查，内容不会发出去
 
 ### 标注显示“未定位”是什么意思？
 
-换了 PDF 以后，兰亭会按标出的原文重新找位置。原文不在了，或者有好几处一样的，它不会乱猜，就标成“未定位”。这样的标注不会画在页面上，但是还在侧边栏的列表里。
+换了 PDF 以后，兰亭会按标出的原文重新找位置。原文不在了，或者有好几处一样的，它不会乱猜，就标成“未定位”。这样的标注不会画在页面上，但是还在标注的列表里。
 
 ### 显示附件不在这台电脑上？
 
@@ -936,4 +967,4 @@ arXiv 的 PDF 第一页印着编号，直接用编号查，内容不会发出去
 
 ### 在哪里报告问题？
 
-在 [GitHub 上](https://github.com/ifsheldon/lanti/issues)。
+在 [GitHub 上](https://github.com/ifsheldon/lanti/issues)。日志里往往能看出哪里出了错，“设置 › 故障排除”里写着文件在哪里。里面可能有文件名，发出去之前先看一眼。日志只留最近 3 天，也在那里改。

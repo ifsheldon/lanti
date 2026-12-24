@@ -31,6 +31,7 @@ my-research/
 | `ref.bib` | 一个 BibTeX 条目 | 可以 |
 | `metadata.toml` | 标签和加入时间 | 可以 |
 | `annotation.jsonc` | 标注 | 可以 |
+| `引用键.pdf.ocr.json` | `lanti ocr` 从扫描件里认出的文字 | 由兰亭写 |
 | `assets/` | 任何相关的文件 | 可以，随便放 |
 | `lock.toml` | 每个 PDF 的下载地址和校验值 | 由兰亭写 |
 | `link.toml` | 指向另一个集合里的条目 | 由兰亭写 |
@@ -91,12 +92,13 @@ lanti schema annotation.jsonc
 
 ## 不在项目里的 {#outside}
 
-读到第几页、已读还是未读、窗口和列表的布局，只记在这台电脑上，不会进项目文件夹：
+读到第几页、已读还是未读、窗口和列表的布局，还有你的设置，只记在这台电脑上，不会进项目文件夹。这些丢了，论文和标注都还在。
 
-| 系统 | 位置 |
-|---|---|
-| macOS | `~/Library/Application Support/reifying.lanti` |
-| Linux | `~/.local/state/reifying.lanti`，设置在 `~/.config/reifying.lanti` |
-| Windows | `%LOCALAPPDATA%\reifying.lanti`，设置在 `%APPDATA%\reifying.lanti` |
+| 系统 | 设置 | 其他 | 日志 |
+|---|---|---|---|
+| macOS | `~/Library/Application Support/reifying.lanti` | 同一个文件夹 | `~/Library/Logs/reifying.lanti` |
+| Windows | `%APPDATA%\reifying.lanti` | `%LOCALAPPDATA%\reifying.lanti` | 前一个文件夹里的 `Logs` |
+| Linux | `~/.config/reifying.lanti` | `~/.local/state/reifying.lanti` | 前一个文件夹里的 `logs` |
 
-这些丢了，论文和标注都还在。
+- **设置**在 `settings.toml` 里。每一项都列出来了，写着默认值和说明，也包括设置窗口里没有显示的几项。改完以后回到兰亭的窗口，就会生效。
+- **日志**只留最近 3 天，可以在“设置 › 故障排除”里改。

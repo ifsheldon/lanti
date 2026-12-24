@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -84,7 +85,7 @@
 </ul>
 <p>点一条标注，可以改颜色、写备注或者删掉。除了现成的颜色，“其他颜色…”里可以自己调。改错了按 ⌘Z（Ctrl+Z）撤销。</p>
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/zh-read1-dark.webp"><img src="/pics/zh-read1-light.webp" alt="一篇打开的论文，上面有几处高亮" width="2080" height="1640" loading="lazy"></picture>
-<p>侧边栏的备注那一栏按页列出所有标注，也包括智能体加的。有不止一个人加过标注时，可以按名字筛选。</p>
+<p>“显示 › 备注”会在右边打开一个列表，按页列出所有标注，也包括智能体加的。有不止一个人加过标注时，可以按名字筛选。</p>
 <p>标注存在论文旁边的 <code>annotation.jsonc</code> 里，格式见<a href="/zh/docs/files/#annotations">项目文件夹</a>。</p>
 <h2 id="own"><a href="#own">PDF 自带的标注</a></h2>
 <p>别人在 PDF 里加的标注会照常显示，但是不能改。想接着改，按 ⇧⌘P（Ctrl+Shift+P）打开“所有命令”，运行“把 PDF 自带的标注复制到文献库”。</p>
@@ -98,8 +99,8 @@
 <h2 id="windows"><a href="#windows">分屏和多窗口</a></h2>
 <ul>
 <li>把标签页拖到页面的左边或右边，就是分屏，可以对照着看。</li>
-<li>想把同一篇论文分成左右两边，按 ⌥⌘N（⇧Alt+N），再选“此文稿”。在正文里的引用或图表链接上点右键，选“在分屏视图中打开”，另一边就翻到那里。</li>
-<li>把标签页拖到窗口外面，就是一个新窗口。同一篇论文开在两个窗口里，标注两边同步。在 Wayland 桌面上，也可以在标签页的右键菜单里选“移到新窗口”。</li>
+<li>想把同一篇论文分成左右两边，按 ⌥⌘N（Shift+Alt+N），再选“此文稿”。在正文里的引用或图表链接上点右键，选“在分屏视图中打开”，另一边就翻到那里。</li>
+<li>把标签页拖到窗口外面，就是一个新窗口。同一篇论文开在两个窗口里，标注两边同步。也可以在标签页的右键菜单里选“移到新窗口”。</li>
 <li>标签栏可以放在上、下、左、右，工具栏可以放在上面或下面。在它们的空白处点右键选。</li>
 <li>打开的标签页多了，按 ⇧⌘A（Ctrl+Shift+O）搜索。</li>
 </ul>

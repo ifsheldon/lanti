@@ -1,10 +1,12 @@
 # Saving from the browser
 
-Open a paper’s page in Chrome or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.
+Open a paper’s page in Safari, Chrome or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.
 
 ## Install the extension {#install}
 
-The extension isn’t in the stores yet. For now, build it from the [source](https://github.com/ifsheldon/lanti/tree/lanti/extension). You need Node.js, `jq`, `rsync` and `rsvg-convert`:
+**Safari:** it comes with Lanti for macOS. Open Lanti once, then tick it in Safari’s settings, under Extensions. You need Safari 18.4 or later.
+
+**Chrome and Firefox:** the extension isn’t in the stores yet. For now, build it from the [source](https://github.com/ifsheldon/lanti/tree/lanti/extension). You need Node.js, `jq`, `rsync` and `rsvg-convert`:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git

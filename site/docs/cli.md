@@ -79,7 +79,7 @@ Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s
 | `lanti annotations @KEY` | List annotations |
 | `lanti annotate export @KEY -o FILE.xfdf` | Export annotations |
 | `lanti annotate import FILE --to @KEY` | Import annotations |
-| `lanti ocr @KEY` | Recognise the text in a scan |
+| `lanti ocr @KEY` | Recognise the text in a scan. On Windows and Linux, open a scan in the app once first, to download the models |
 
 There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See `lanti --help`. They never change a PDF in your library, nor write over the files Lanti keeps with it: use `-o` to write another file.
 
@@ -91,14 +91,14 @@ The command that came with the app is updated with the app. If you installed the
 
 - `--json` gives you JSON. Errors, wrong options included, then come as JSON on standard error, with a code and often a hint.
 - Commands that change your library take `--dry-run`, which says what would happen and changes nothing.
-- `lanti schema NAME` describes a command’s output, and `lanti commands --json` lists every command and option, and every error code.
+- `lanti schema lib-list` describes the output of `lanti lib list`, and so on for the others, and `lanti commands --json` lists every command and option, and every error code.
 - `lanti batch` reads many tasks from standard input and runs them at the same time.
 - Commands never stop to ask a question.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | It worked |
-| 1 | It ran, and the answer is no: a duplicate, nothing found, problems in the project, or details a conversion would lose |
+| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` found nothing, `lib check` found errors, or a conversion with `--strict` would lose details |
 | 2 | Wrong options, or no such project, item or collection |
 | 3 | A file couldn’t be read or written, or another program kept changing the project |
 | 4 | A file is damaged or makes no sense |

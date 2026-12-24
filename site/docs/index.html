@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -73,20 +74,35 @@
 <h1>Get started</h1>
 <p class="line">Lanti helps you collect, read and cite papers. This page takes you through installing it, adding a first paper, highlighting a sentence and citing the paper in your own writing.</p>
 <h2 id="install"><a href="#install">Install</a></h2>
-<p>Installers for the first version are on their way, for macOS (Apple silicon), Windows and Linux. They will be on the <a href="/download/">download page</a>.</p>
-<p>To use Lanti today, build it yourself. Install Rust with <a href="https://rustup.rs">rustup</a>, then run:</p>
-<pre><code>git clone https://github.com/ifsheldon/lanti.git
+<p>Get it from the <a href="/download/">download page</a>.</p>
+<ul>
+<li><b>macOS:</b> open the <code>.dmg</code> and drag Lanti to Applications. You need a Mac with Apple silicon and macOS 13 or later.</li>
+<li><b>Windows:</b> run the installer. It isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”. So far it has only been tried in a virtual machine.</li>
+<li><b>Linux:</b> run the command below, or download a package and install it with <code>sudo apt install ./FILE.deb</code> or <code>sudo dnf install ./FILE.rpm</code>. You need Ubuntu 22.04, Debian 12, Fedora 35 or later.</li>
+</ul>
+<pre class="run"><code>curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh</code></pre>
+<p>On macOS, on Windows and with this command, Lanti updates itself. With a Linux package, it tells you about a new version and you download it.</p>
+<p>To have a look first, <a href="/try/">try it in your browser</a>, with nothing to install. The trial has one paper in it, you can’t add your own, and your browser needs WebGPU.</p>
+<h2 id="cli-only"><a href="#cli-only">The command line alone</a></h2>
+<p>The app comes with the <code>lanti</code> command. For a server, download the command by itself from the <a href="https://github.com/ifsheldon/lanti/releases">releases on GitHub</a>:</p>
+<ul>
+<li><b>Linux:</b> the one ending in <code>-musl.tar.gz</code>, which runs on any distribution</li>
+<li><b>macOS:</b> the one ending in <code>darwin-arm64.tar.gz</code></li>
+<li><b>Windows:</b> <code>lanti-VERSION-windows-x64.exe</code>, or <code>arm64</code></li>
+</ul>
+<h2 id="build"><a href="#build">Build it yourself</a></h2>
+<p>Install Rust with <a href="https://rustup.rs">rustup</a>, and on Linux also <code>libxkbcommon-dev</code>. Then run:</p>
+<pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 cargo build --release
 target/release/lanti-desktop</code></pre>
-<p>The last line opens the app. The command-line program is <code>lanti</code> in the same folder. On Linux, install <code>libxkbcommon-dev</code> before you build.</p>
-<p>To have a look first, <a href="/try/">try it in your browser</a>, with nothing to install. The trial has one paper in it, you can’t add your own, and your browser needs WebGPU.</p>
+<p>The last line opens the app. The command is <code>lanti</code> in the same folder.</p>
 <h2 id="first-launch"><a href="#first-launch">The first time you open it</a></h2>
 <p>Lanti asks a few things. You can press Return all the way through and change any of it later in Settings:</p>
 <ol>
 <li><b>What to call you.</b> Your name goes on the annotations you add, to tell them from those an agent adds. You can leave it empty.</li>
 <li><b>How it looks.</b> Language, light or dark, and a colour.</li>
-<li><b>Where your library goes.</b> A <code>Lanti</code> folder in Documents, unless you choose another. If the folder you choose has a library in it already, Lanti uses that one.</li>
+<li><b>Where your library goes.</b> A <code>Lanti</code> folder in Documents, unless you choose another. If the folder you choose has a library in it already, Lanti uses that one. It also asks whether to recognise PDFs automatically, which <a href="/docs/privacy/">sends their first pages to Zotero’s service</a>.</li>
 <li><b>How it fits into your computer.</b> Whether to open PDFs, and <code>.bib</code> and <code>.ris</code> files, with Lanti, install the <code>lanti</code> command and the instructions for agents, and, on macOS, stay in the background.</li>
 </ol>
 <h2 id="first-paper"><a href="#first-paper">Add your first paper</a></h2>
@@ -116,6 +132,8 @@ target/release/lanti-desktop</code></pre>
 <aside><nav aria-label="On this page"><p>On this page</p>
 <ul>
 <li><a href="#install">Install</a></li>
+<li><a href="#cli-only">The command line alone</a></li>
+<li><a href="#build">Build it yourself</a></li>
 <li><a href="#first-launch">The first time you open it</a></li>
 <li><a href="#first-paper">Add your first paper</a></li>
 <li><a href="#read">Read and highlight</a></li>

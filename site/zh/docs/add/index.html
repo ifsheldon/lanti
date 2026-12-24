@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -83,7 +84,7 @@
 </ul>
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/zh-drag-dark.webp"><img src="/pics/zh-drag-light.webp" alt="拖着一个 PDF 时，窗口里显示松手后会加到哪里" width="2560" height="1600" loading="lazy"></picture>
 <p>PDF 是复制进来的，原来的文件不动。</p>
-<p>兰亭会认出这是哪篇论文，再查它的书目信息。arXiv 的 PDF 第一页印着编号，直接按编号查。其他 PDF 由 Zotero 的识别服务来认，要发送前 5 页的内容，不想发可以<a href="/zh/docs/privacy/">关掉</a>。一次拖进很多 PDF 时，会一个一个来。</p>
+<p>兰亭会认出这是哪篇论文，再查它的书目信息。arXiv 的 PDF 第一页印着编号，直接按编号查。其他 PDF 由 Zotero 的识别服务来认，要发送前 5 页的内容，不想发可以<a href="/zh/docs/privacy/">关掉</a>。一次拖进很多 PDF 时，会一个一个来。没加完就退出时，兰亭会先问一句，也可以让它加完自己退出。</p>
 <h2 id="identifiers"><a href="#identifiers">粘贴编号或网址</a></h2>
 <p>在文献库里直接粘贴，或者点“添加…”填进去。认得这些：</p>
 <ul>
@@ -114,11 +115,12 @@
 <h2 id="blank"><a href="#blank">手工新建</a></h2>
 <p>“文件 › 新建条目”里选一种类型，比如期刊论文、图书、博士论文，然后在右边的详细信息里填。按 Tab 接着填下一个。填了标题或作者以后，兰亭会提出换一个合适的引用键。</p>
 <h2 id="incomplete"><a href="#incomplete">待补全的条目</a></h2>
-<p>没认出来，或者当时没有网，条目也会建好，标成“待补全”。选中它，可以：</p>
+<p>PDF 没认出来，或者添加时没有网，条目也会建好，标成“待补全”。选中它，可以：</p>
 <ul>
 <li>点“重试”，再查一次。</li>
 <li>自己在详细信息里填。</li>
 </ul>
+<p>用 DOI、arXiv 号或 ISBN 添加要联网。没有网时不会添加，之后点“重试”就行。</p>
 <p>查到以后引用键不会自动变，旁边会问你要不要改成新的。</p>
 <h2 id="duplicates"><a href="#duplicates">已经在库里的论文</a></h2>
 <ul>

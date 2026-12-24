@@ -14,7 +14,7 @@
 ## 日常使用
 
 - [添加论文](https://lanti.reify.ing/zh/docs/add.md): 用 PDF、DOI、arXiv 号、ISBN 或文献文件添加论文，以及认不出、重复时怎么办
-- [从浏览器保存](https://lanti.reify.ing/zh/docs/browser.md): 用 Chrome 或 Firefox 的扩展，把正在看的论文存进文献库
+- [从浏览器保存](https://lanti.reify.ing/zh/docs/browser.md): 用 Safari、Chrome 或 Firefox 的扩展，把正在看的论文存进文献库
 - [整理文献库](https://lanti.reify.ing/zh/docs/library.md): 集合、标签、搜索、表格的列、多个项目，以及拷贝和链接的区别
 - [阅读和标注](https://lanti.reify.ing/zh/docs/read.md): 阅读架、高亮和备注、分屏和多窗口、页面颜色、和别的 PDF 软件交换标注
 - [引用](https://lanti.reify.ing/zh/docs/cite.md): 引用键、BibTeX，以及在 LaTeX、Typst 和 Markdown 里引用
@@ -34,4 +34,4 @@
 - [键盘快捷键](https://lanti.reify.ing/zh/docs/keys.md): macOS、Windows 和 Linux 上的常用快捷键
 - [隐私和联网](https://lanti.reify.ing/zh/docs/privacy.md): 什么时候联网，发出去什么，怎么关
 - [性能测试](https://lanti.reify.ing/zh/docs/speed.md): 和 Zotero 11.0 比较的结果，以及怎么测的
-- [常见问题](https://lanti.reify.ing/zh/docs/faq.md): 打不开、认不出、找不到文件时怎么办，以及兰亭不做什么
+- [常见问题](https://lanti.reify.ing/zh/docs/faq.md): 认不出、找不到文件时怎么办，以及兰亭不做什么

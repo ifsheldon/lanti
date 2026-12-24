@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -72,13 +73,13 @@
 <article>
 <h1>Questions</h1>
 <h2 id="download"><a href="#download">Is there an installer?</a></h2>
-<p>The first version is on its way and will be on the <a href="/download/">download page</a>. Until then you can <a href="/docs/#install">build it yourself</a>.</p>
+<p>Yes, for macOS, Windows and Linux, on the <a href="/download/">download page</a>. <a href="/docs/#install">Get started</a> says how to install it.</p>
 <h2 id="free"><a href="#free">Does it cost anything?</a></h2>
 <p>No. Lanti is open source under AGPL-3.0, and every feature is free.</p>
 <h2 id="not-recognised"><a href="#not-recognised">A paper wasn’t recognised. What now?</a></h2>
 <p>It’s marked “To be completed”. The quickest way is to find the paper’s DOI or arXiv ID and paste it in, drag the PDF onto the new item, then delete the unrecognised one. You can also fill in the details yourself.</p>
 <h2 id="unlocated"><a href="#unlocated">What does “Unlocated” mean on an annotation?</a></h2>
-<p>After a PDF is replaced, Lanti looks for the marked text again. If the text is gone, or is there more than once, it doesn’t guess and marks the annotation “Unlocated”. It’s no longer drawn on the page, but it’s still in the sidebar’s list.</p>
+<p>After a PDF is replaced, Lanti looks for the marked text again. If the text is gone, or is there more than once, it doesn’t guess and marks the annotation “Unlocated”. It’s no longer drawn on the page, but it’s still in the list of annotations.</p>
 <h2 id="missing"><a href="#missing">Why does it say the attachment isn’t on this computer?</a></h2>
 <p>The details and annotations came over and the PDF didn’t, usually because PDFs aren’t in Git. Those from the web come back with <code>lanti lib fetch</code>. Copy those you dragged in yourself from the other computer.</p>
 <h2 id="move"><a href="#move">Can I move or rename things in the file manager?</a></h2>
@@ -94,7 +95,7 @@
 <h2 id="leave"><a href="#leave">What if I want to leave?</a></h2>
 <p>There’s nothing to get out: your papers and their details are already PDFs and BibTeX in your own folder. For another reference manager, export one <code>.bib</code>.</p>
 <h2 id="report"><a href="#report">Where do I report a problem?</a></h2>
-<p><a href="https://github.com/ifsheldon/lanti/issues">On GitHub</a>.</p>
+<p><a href="https://github.com/ifsheldon/lanti/issues">On GitHub</a>. The log often shows what went wrong: “Settings › Troubleshooting” says where the file is. Look through it before you share it, since it can contain file names. It keeps the last 3 days, which you can change there.</p>
 <div class="steps"><a class="previous" href="/docs/speed/"><small>Previous</small>Benchmarks</a></div>
 </article>
 <aside><nav aria-label="On this page"><p>On this page</p>

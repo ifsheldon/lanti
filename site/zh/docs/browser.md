@@ -1,10 +1,12 @@
 # 从浏览器保存
 
-在 Chrome 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。
+在 Safari、Chrome 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。
 
 ## 安装扩展 {#install}
 
-扩展还没有上架。现在要从[源代码](https://github.com/ifsheldon/lanti/tree/lanti/extension)构建，需要 Node.js、`jq`、`rsync` 和 `rsvg-convert`：
+**Safari：** macOS 版的兰亭里带着扩展。先打开一次兰亭，再到 Safari 设置的“扩展”里勾上它。需要 Safari 18.4 或更新。
+
+**Chrome 和 Firefox：** 扩展还没有上架，现在要从[源代码](https://github.com/ifsheldon/lanti/tree/lanti/extension)构建，需要 Node.js、`jq`、`rsync` 和 `rsvg-convert`：
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>从浏览器保存 · 兰亭</title>
-<meta name="description" content="用 Chrome 或 Firefox 的扩展，把正在看的论文存进文献库">
+<meta name="description" content="用 Safari、Chrome 或 Firefox 的扩展，把正在看的论文存进文献库">
 <link rel="alternate" hreflang="en" href="/docs/browser/">
 <link rel="alternate" type="text/markdown" href="/zh/docs/browser.md">
 <link rel="describedby" href="/zh/llms.txt" type="text/plain">
@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="兰亭">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="从浏览器保存">
-<meta property="og:description" content="用 Chrome 或 Firefox 的扩展，把正在看的论文存进文献库">
+<meta property="og:description" content="用 Safari、Chrome 或 Firefox 的扩展，把正在看的论文存进文献库">
 <meta property="og:url" content="https://lanti.reify.ing/zh/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-zh.png">
 <meta property="og:image:width" content="1200">
@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -71,10 +72,11 @@
 </nav></div>
 <article>
 <h1>从浏览器保存</h1>
-<p class="line">在 Chrome 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。</p>
+<p class="line">在 Safari、Chrome 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。</p>
 <h2 id="install"><a href="#install">安装扩展</a></h2>
-<p>扩展还没有上架。现在要从<a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">源代码</a>构建，需要 Node.js、<code>jq</code>、<code>rsync</code> 和 <code>rsvg-convert</code>：</p>
-<pre><code>git clone https://github.com/ifsheldon/lanti.git
+<p><b>Safari：</b>macOS 版的兰亭里带着扩展。先打开一次兰亭，再到 Safari 设置的“扩展”里勾上它。需要 Safari 18.4 或更新。</p>
+<p><b>Chrome 和 Firefox：</b>扩展还没有上架，现在要从<a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">源代码</a>构建，需要 Node.js、<code>jq</code>、<code>rsync</code> 和 <code>rsvg-convert</code>：</p>
+<pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 extension/build.sh</code></pre>

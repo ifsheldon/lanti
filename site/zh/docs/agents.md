@@ -41,7 +41,7 @@ lanti annotate @vaswani2017attention --page 2 \
 - `--quote` 是论文里的原文。兰亭自己找到位置；找不到，或者有好几处一样的，就报错，什么都不写。
 - `--page` 可以不写，不写就在全文里找。
 - `--by` 写上智能体的名字，之后能把它加的和你加的分开。
-- `--kind` 可以换成 `underline`、`squiggly`、`strikeout` 或 `note`，`--color` 可以换颜色。
+- `--kind` 可以换成 `underline`、`squiggly`、`strikeout` 或 `note`（要带上 `--comment`），`--color` 可以换颜色。
 
 列出一篇论文的所有标注：
 

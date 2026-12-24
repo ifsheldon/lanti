@@ -37,6 +37,7 @@ Press ⇧⌘P (Ctrl+Shift+P) for “All commands” and type a name to find anyt
 | Note | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Draw | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Text box | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| List of annotations | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
 | Undo | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Redo | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

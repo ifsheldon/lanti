@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<script src="/copy.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -96,12 +97,13 @@
 <tr><td><code>ref.bib</code></td><td>One BibTeX entry</td><td>Yes</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Tags and when it was added</td><td>Yes</td></tr>
 <tr><td><code>annotation.jsonc</code></td><td>Annotations</td><td>Yes</td></tr>
+<tr><td><code>KEY.pdf.ocr.json</code></td><td>Text recognised in a scan by <code>lanti ocr</code></td><td>Written by Lanti</td></tr>
 <tr><td><code>assets/</code></td><td>Anything else about the paper</td><td>Yes, put in what you like</td></tr>
 <tr><td><code>lock.toml</code></td><td>Each PDF’s download address and checksum</td><td>Written by Lanti</td></tr>
 <tr><td><code>link.toml</code></td><td>Points to an item in another collection</td><td>Written by Lanti</td></tr>
 </tbody></table></div>
 <p>After editing, check that everything still reads:</p>
-<pre><code>lanti lib check</code></pre>
+<pre class="run"><code>lanti lib check</code></pre>
 <p>Change a citation key in the app or with <code>lanti lib rename</code>, not by renaming the folder: the key is written in several of the files.</p>
 <h2 id="bib"><a href="#bib">Details</a></h2>
 <pre><code>@misc{vaswani2017attention,
@@ -130,17 +132,20 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <li>You can write <code>//</code> comments. Those on a line of their own are kept.</li>
 </ul>
 <p>To see the full format of any of these files, run for example:</p>
-<pre><code>lanti schema annotation.jsonc</code></pre>
+<pre class="run"><code>lanti schema annotation.jsonc</code></pre>
 <h2 id="outside"><a href="#outside">What isn’t in the project</a></h2>
-<p>The page you’re on, what you’ve read, and how windows and lists are laid out are kept on this computer only, outside the project:</p>
+<p>The page you’re on, what you’ve read, how windows and lists are laid out, and your settings are kept on this computer only, outside the project. If these are lost, your papers and annotations are still there.</p>
 <div class="table"><table>
-<thead><tr><th>System</th><th>Where</th></tr></thead>
+<thead><tr><th>System</th><th>Settings</th><th>The rest</th><th>Log</th></tr></thead>
 <tbody>
-<tr><td>macOS</td><td><code>~/Library/Application Support/reifying.lanti</code></td></tr>
-<tr><td>Linux</td><td><code>~/.local/state/reifying.lanti</code>, settings in <code>~/.config/reifying.lanti</code></td></tr>
-<tr><td>Windows</td><td><code>%LOCALAPPDATA%\reifying.lanti</code>, settings in <code>%APPDATA%\reifying.lanti</code></td></tr>
+<tr><td>macOS</td><td><code>~/Library/Application Support/reifying.lanti</code></td><td>the same folder</td><td><code>~/Library/Logs/reifying.lanti</code></td></tr>
+<tr><td>Windows</td><td><code>%APPDATA%\reifying.lanti</code></td><td><code>%LOCALAPPDATA%\reifying.lanti</code></td><td><code>Logs</code> in the folder before</td></tr>
+<tr><td>Linux</td><td><code>~/.config/reifying.lanti</code></td><td><code>~/.local/state/reifying.lanti</code></td><td><code>logs</code> in the folder before</td></tr>
 </tbody></table></div>
-<p>If these are lost, your papers and annotations are still there.</p>
+<ul>
+<li><b>Settings</b> are in <code>settings.toml</code>. It lists every one with its default and a comment, including a few that the Settings window leaves out. Edit it, and the change shows when you come back to Lanti’s window.</li>
+<li><b>The log</b> keeps the last 3 days. You can change that under “Settings › Troubleshooting”.</li>
+</ul>
 <div class="steps"><a class="previous" href="/docs/cite/"><small>Previous</small>Citing</a><a class="next" href="/docs/sync/"><small>Next</small>Sync and backup</a></div>
 </article>
 <aside><nav aria-label="On this page"><p>On this page</p>

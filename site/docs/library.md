@@ -59,10 +59,12 @@ A project is a folder with its own papers and collections. You might keep your g
 
 - **Add one:** choose “Add a project…” in the project menu at the top left, then any folder. If it’s a project already, Lanti uses it. If not, a `refs` folder and a project file are made in it, and your other files are left alone.
 - **Switch:** in the same menu.
-- **Move or copy papers:** cut or copy them, switch to the other project and paste. Their details, PDFs and annotations go along.
+- **Move or copy papers:** cut or copy them, switch to the other project and paste. Their details, PDFs and annotations go along. A paper the other project has already isn’t added again.
 
 A link can lead to a paper in another project too. If you then share this project on its own, that paper isn’t in it, and Lanti reminds you.
 
 ## Delete {#delete}
 
-Press Delete and the paper leaves the list. You have 6 seconds to undo. After that its whole folder goes to the Trash (the Recycle Bin on Windows), where you can still get it back.
+Press Delete and the paper leaves the list. You have 6 seconds to undo. After that its whole folder goes to the Trash (the Recycle Bin on Windows), where you can still get it back. If you quit or switch projects, it goes there at once.
+
+Deleting a collection deletes the papers in it too, except those that are also linked in another collection.

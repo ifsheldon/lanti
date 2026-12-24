@@ -26,7 +26,7 @@
 | 放大、缩小 | ⌘+、⌘- | Ctrl++、Ctrl+- | Ctrl++、Ctrl+- |
 | 适合宽度 | ⌘0 | Ctrl+2 | Ctrl+0 |
 | 阅读模式 | ⌥⌘R | Ctrl+H | Ctrl+H |
-| 显示或隐藏侧边栏 | ⌥⌘1 | F4 | F9 |
+| 显示或隐藏边栏 | ⌥⌘1 | F4 | F9 |
 
 ## 标注 {#annotate}
 
@@ -37,6 +37,7 @@
 | 备注 | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | 手绘 | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | 文本框 | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| 标注列表 | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
 | 撤销 | ⌘Z | Ctrl+Z | Ctrl+Z |
 | 重做 | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 
