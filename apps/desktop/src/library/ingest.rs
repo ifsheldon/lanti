@@ -408,49 +408,91 @@ fn queue(s: &mut App, project: &Path, add: impl FnOnce(&mut Queue, Id)) {
     st.take_rows();
 }
 
-/// The worker: one input at a time until the queue is empty. Each job's project is read once
-/// while the jobs keep to it, and each add sees the items the ones before it made (`Ingest`
-/// keeps them).
+/// How many records that need nothing looked up are given to the library at a time: what it
+/// writes side by side.
+const TOGETHER: usize = 64;
+
+/// The project the worker adds to, and what its duplicate checks know of it.
+struct Open {
+    root: PathBuf,
+    lib: lanti_library::Library,
+    index: ingest::dup::Index,
+}
+
+impl Open {
+    fn read(root: &Path) -> Result<Open, lanti_library::Error> {
+        let p = Project::open(root, crate::brand::PROJECT_FILE)?;
+        Ok(Open { root: root.to_path_buf(), lib: scan::scan(&p), index: ingest::dup::Index::default() })
+    }
+}
+
+/// The worker, until the queue is empty. Each job's project is read once while the jobs keep to
+/// it: the library sees to what others change in it meanwhile (`Ingest`).
 fn work(shared: Arc<Mutex<Shared>>) {
     let net = platform::net();
-    let mut lib: Option<(PathBuf, lanti_library::Library)> = None;
+    let mut open: Option<Open> = None;
     loop {
-        let job = {
+        let jobs = {
             let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            let Some(j) = sh.jobs.pop_front() else {
-                sh.running = false;
-                return;
-            };
-            drop(sh);
-            j
+            let jobs = next(&mut sh.jobs);
+            sh.running = !jobs.is_empty();
+            jobs
         };
-        let project = job.root.clone();
-        if lib.as_ref().is_none_or(|(p, _)| *p != project) {
-            lib = match Project::open(&project, crate::brand::PROJECT_FILE) {
-                Ok(p) => Some((project.clone(), scan::scan(&p))),
-                Err(e) => {
-                    finish(&shared, Done { job, result: Err(AddError::Failed(e)), moved: None });
-                    continue;
-                }
-            };
+        if jobs.is_empty() {
+            return;
         }
-        let Some((_, l)) = lib.as_mut() else { continue };
-        // A paper that brings the reader of it down fails alone; the ones after it go on, with the
-        // project read again.
-        let r = guarded(|| Ingest::new(l, network::services(&net, Some(&job.req))).add(&job.req, &job.opts));
-        if r.is_err() {
-            lib = None;
+        add(&shared, &net, &mut open, &jobs);
+    }
+}
+
+/// The next input, or the next few when they are a reference file's records.
+fn next(jobs: &mut VecDeque<Job>) -> Vec<Job> {
+    let record = |j: &Job| j.opts.to.is_none() && matches!(j.req.input, Input::Bib(_) | Input::Unreadable(_));
+    let first = jobs.front();
+    let n = first.filter(|j| record(j)).map_or(1, |f| jobs.iter().take(TOGETHER).take_while(|j| record(j) && j.root == f.root).count());
+    jobs.drain(..n.min(jobs.len())).collect()
+}
+
+/// Add `jobs`, of one project, each told of as soon as it is done.
+fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<Open>, jobs: &[Job]) {
+    let Some(first) = jobs.first() else { return };
+    open.take_if(|o| o.root != first.root);
+    let project = match open.take().map_or_else(|| Open::read(&first.root), Ok) {
+        Ok(o) => open.insert(o),
+        Err(e) => {
+            jobs.iter().for_each(|j| finish(shared, j, Err(AddError::Failed(e.clone()))));
+            return;
         }
-        let r = r.unwrap_or_else(|e| Err(AddError::Failed(e)));
-        // Why a replaced PDF's annotations couldn't be found again in the new one.
-        let moved = r.as_ref().ok().and_then(|a| a.relocated.as_ref()?.as_ref().err()).map(ToString::to_string);
-        finish(&shared, Done { job, result: r, moved });
+    };
+    let reqs: Vec<(&Request, &AddOptions)> = jobs.iter().map(|j| (&j.req, &j.opts)).collect();
+    let mut left = jobs.iter();
+    let r = guarded(|| {
+        let mut ing = Ingest::with_index(&mut project.lib, std::mem::take(&mut project.index), network::services(net, Some(&first.req)));
+        ing.add_all(&reqs, |r| {
+            if let Some(j) = left.next() {
+                finish(shared, j, r);
+            }
+        });
+        project.index = ing.into_index();
+    });
+    // A paper that brings the reader of it down fails alone; the others are added, one by one,
+    // with the project read again.
+    if let Err(e) = r {
+        *open = None;
+        match left.as_slice() {
+            [] => {}
+            [one] => finish(shared, one, Err(AddError::Failed(e))),
+            rest => rest.iter().for_each(|j| add(shared, net, open, std::slice::from_ref(j))),
+        }
     }
 }
 
 /// The worker has something for the windows: they are woken for the first of what waits, and take
 /// the rest with it (`Back::pump_ingest`).
-fn finish(shared: &Mutex<Shared>, d: Done) {
+fn finish(shared: &Mutex<Shared>, job: &Job, result: Result<Added, AddError>) {
+    // Why a replaced PDF's annotations couldn't be found again in the new one.
+    let moved = result.as_ref().ok().and_then(|a| a.relocated.as_ref()?.as_ref().err()).map(ToString::to_string);
+    let d = Done { job: job.clone(), result, moved };
     let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let first = sh.results.is_empty();
     sh.results.push(d);
