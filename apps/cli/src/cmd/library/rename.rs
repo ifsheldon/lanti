@@ -12,8 +12,10 @@ use serde::Serialize;
 #[derive(Args, Debug)]
 pub struct RenameArgs {
     /// The current key.
+    #[arg(value_parser = super::item_ref::key_arg)]
     pub old: String,
     /// The new key.
+    #[arg(value_parser = super::item_ref::key_arg)]
     pub new: String,
     /// Check and report every change, but make none.
     #[arg(long)]

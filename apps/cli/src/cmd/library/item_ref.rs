@@ -48,12 +48,20 @@ pub fn parse(arg: &str) -> Option<(&str, Option<&str>)> {
     })
 }
 
+/// An argument that is an item, not one of its files, for clap: `KEY`, or `@KEY` as the PDF
+/// commands take it (a key never starts with `@`).
+pub fn key_arg(arg: &str) -> Result<String, String> {
+    match parse(arg) {
+        None => Ok(arg.to_string()),
+        Some((key, None)) if !key.is_empty() => Ok(key.to_string()),
+        Some(_) => Err("this takes an item: KEY or @KEY".to_string()),
+    }
+}
+
 /// The item `key` in the current project, read now.
 pub fn item(key: &str) -> Result<(Project, Item), Fail> {
     let p = PROJECT.with_borrow(project)?;
-    let item = load(&p, key).map_err(|f| {
-        if f.code == "no_such_item" { f.hint(format!("`{BIN} lib list` lists the keys; --project DIR or --global picks another project; a file whose name starts with @ is ./@{key}")) } else { f }
-    })?;
+    let item = load(&p, key)?;
     Ok((p, item))
 }
 
@@ -70,7 +78,9 @@ pub fn lookup(arg: &str) -> Result<ItemRef, Fail> {
     if key.is_empty() {
         return Err(Fail::usage(format!("`{arg}`: name an item, @KEY (a file whose name starts with @ is ./{arg})")));
     }
-    let (project, item) = item(key)?;
+    let (project, item) = item(key).map_err(|f| {
+        if f.code == "no_such_item" { f.hint(format!("`{BIN} lib list` lists the keys; --project DIR or --global picks another project; a file whose name starts with @ is ./{arg}")) } else { f }
+    })?;
     let name = match file {
         Some(f) if f.is_empty() || f.contains(['/', '\\']) || f.starts_with('.') || is_item_file(f) => {
             return Err(Fail::usage(format!("`{arg}`: {f:?} isn't an attachment's file name")).hint(format!("`{BIN} lib show {key}` lists its attachments")));

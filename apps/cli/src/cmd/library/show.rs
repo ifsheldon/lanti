@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 #[derive(Args, Debug)]
 pub struct ShowArgs {
     /// The item's citation key.
+    #[arg(value_parser = super::item_ref::key_arg)]
     pub key: String,
 }
 

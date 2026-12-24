@@ -47,7 +47,7 @@ pub struct AddArgs {
     #[arg(long)]
     pub dry_run: bool,
     /// Give the PDF (a file or a PDF's URL) to this existing item as its attachment, `KEY.pdf`, instead of adding a new item; refused when it has one.
-    #[arg(long, value_name = "KEY", conflicts_with_all = ["collection", "tags", "new_version", "as_is"])]
+    #[arg(long, value_name = "KEY", value_parser = super::item_ref::key_arg, conflicts_with_all = ["collection", "tags", "new_version", "as_is"])]
     pub to: Option<String>,
 }
 
@@ -60,6 +60,7 @@ pub enum NewVersionArg {
 #[derive(Args, Debug)]
 pub struct CompleteArgs {
     /// The item's citation key.
+    #[arg(value_parser = super::item_ref::key_arg)]
     pub key: String,
     /// Look it up and report what would be written, but write nothing.
     #[arg(long)]
@@ -69,7 +70,7 @@ pub struct CompleteArgs {
 #[derive(Args, Debug)]
 pub struct FetchArgs {
     /// Only these items (all of them by default).
-    #[arg(value_name = "KEY")]
+    #[arg(value_name = "KEY", value_parser = super::item_ref::key_arg)]
     pub keys: Vec<String>,
     /// Report what would be downloaded, but download nothing.
     #[arg(long)]
