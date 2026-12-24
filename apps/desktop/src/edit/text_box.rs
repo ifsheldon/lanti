@@ -31,7 +31,7 @@ const PAD: f64 = 2.0;
 
 /// The box being typed in.
 pub struct Open {
-    tab: u64,
+    pub tab: u64,
     pub page: usize,
     /// The annotation it is; none for a new one, made when it's kept.
     pub annot: Option<Ref>,
@@ -385,7 +385,8 @@ pub fn commit(s: &mut App) -> bool {
     let under = o.annot.zip(o.was.as_ref()).and_then(|(r, w)| under(s, o.page, r, w.1, z));
     let date = annots::stamp().1;
     let kept = match o.annot {
-        None if empty => return true,
+        // Left as it was, and deleted from outside meanwhile: it isn't made again.
+        None if empty || o.was.as_ref().is_some_and(|w| w.0 == text) => return true,
         None => {
             let (id, date) = annots::stamp();
             let m = Markup {
@@ -420,7 +421,7 @@ pub fn commit(s: &mut App) -> bool {
                 _ => (None, None, None),
             };
             let m = Markup { shape: Shape::FreeText { rect, size: o.size, align, border_color, fill_color, font: o.font.clone(), fit: o.fit }, color: o.color, contents: Some(text), ..m };
-            super::apply(s, Op::EditMarkup { page: o.page, annot: r, markup: m, date }).map(|_| r)
+            super::apply(s, Op::EditMarkup { page: o.page, annot: r, markup: m, date }).map(|d| if let reader_ops::edit::OpResult::Annot(now) = d { now } else { r })
         }
     };
     let Some(r) = kept else {

@@ -23,6 +23,7 @@ use lanti_library::{Error, Project, collection, delete};
 use reader_i18n::t;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use rune::time::Instant;
 use std::time::Duration;
 
 /// Items or collections moved, copied or linked into a collection.
@@ -165,6 +166,18 @@ impl Moves {
         self.all().any(|t| matches!(t, Todo::Name(_)))
     }
 
+    fn start(&mut self, window: Id, todo: Todo) {
+        if self.going.is_some() {
+            // A Paste held down is one paste more, not thirty.
+            if !self.waiting.iter().any(|(_, t)| t.same_paste(&todo)) {
+                self.waiting.push_back((window, todo));
+            }
+            return;
+        }
+        let work = todo.clone();
+        self.going = Some(Going { window, todo, job: Job::spawn("library-move", move || work.run()) });
+    }
+
     /// Window `from` closed: what it asked for is said in `to`.
     pub(super) fn hand_over(&mut self, from: Id, to: Id) {
         let theirs = self.going.iter_mut().map(|g| &mut g.window).chain(self.waiting.iter_mut().map(|(w, _)| w));
@@ -187,16 +200,7 @@ pub(super) fn run(s: &mut App, todo: Todo) {
 
 /// Do `todo` now, or once what is under way has landed.
 pub(super) fn start(s: &App, todo: Todo) {
-    let mut m = s.library.back.moves.borrow_mut();
-    if m.going.is_some() {
-        // A Paste held down is one paste more, not thirty.
-        if !m.waiting.iter().any(|(_, t)| t.same_paste(&todo)) {
-            m.waiting.push_back((s.library.me, todo));
-        }
-        return;
-    }
-    let work = todo.clone();
-    m.going = Some(Going { window: s.library.me, todo, job: Job::spawn("library-move", move || work.run()) });
+    s.library.back.moves.borrow_mut().start(s.library.me, todo);
 }
 
 fn read(root: &Path) -> Result<Library, Error> {
@@ -299,19 +303,27 @@ impl Back {
         self.land(Duration::ZERO);
     }
 
-    /// Quitting: one under way is waited for, 2 s at most (a trash is too). Ended between moving
-    /// an item and putting its links right, it would leave them leading nowhere.
-    pub(super) fn quit_moves(&self) {
-        self.land(Duration::from_secs(2));
+    /// Quitting without waiting any longer: until `until` for the one under way and those after
+    /// it. Ended between moving an item and putting its links right, it would leave them leading
+    /// nowhere. What isn't done by then isn't done.
+    pub(super) fn quit_moves(&self, until: Instant) {
+        while self.land(until.saturating_duration_since(Instant::now())) {}
+        if std::mem::take(&mut *self.moves.borrow_mut()).busy() {
+            tracing::warn!("quitting before the items on their way were moved");
+        }
     }
 
-    fn land(&self, wait: Duration) {
-        let (g, outcome, next) = {
+    /// The one under way taken in when it's done, within `wait`: true when it was.
+    fn land(&self, wait: Duration) -> bool {
+        let (g, outcome) = {
             let mut m = self.moves.borrow_mut();
-            let Some(o) = m.going.as_ref().and_then(|g| g.job.wait(wait)) else { return };
-            let Some(g) = m.going.take() else { return };
+            let Some(o) = m.going.as_ref().and_then(|g| g.job.wait(wait)) else { return false };
+            let Some(g) = m.going.take() else { return false };
             let o = o.unwrap_or_else(|e| g.todo.refused(&e));
-            (g, o, m.waiting.pop_front())
+            if let Some((window, todo)) = m.waiting.pop_front() {
+                m.start(window, todo);
+            }
+            (g, o)
         };
         match (&g.todo, outcome) {
             (Todo::Carry(c), Outcome::Carried(r)) => self.carried(g.window, c, r),
@@ -343,15 +355,15 @@ impl Back {
         for root in g.todo.roots() {
             self.rescan(root);
         }
-        if let Some((w, todo)) = next {
-            self.tell(w, News::Go(Box::new(todo)));
-        }
         self.redraw();
+        true
     }
 
     fn keyed(&self, to: Id, k: &NewKey, r: Result<(RenamePlan, Vec<Unlinked>), Error>) {
         let done = r.map(|(p, bad)| {
             super::remember::renamed(self, &k.root, &k.old, &k.new);
+            self.trash.borrow_mut().went(&[(p.from.clone(), p.to.clone())]);
+            self.ingest.borrow_mut().went((&k.root, &What::Item(k.old.clone())), (&k.root, &What::Item(k.new.clone())));
             self.own([p.from.clone(), p.to.clone()]);
             self.tell_others(None, || News::Renamed(p.from.clone(), p.to.clone(), p.moves.clone()));
             self.reload(&k.root, &[p.from, p.to.clone()]);
@@ -369,7 +381,11 @@ impl Back {
                 // does beside it in the next seconds, a link made there, for ours too.
                 let at = |refs: &Path, parts: &[String]| parts.iter().fold(refs.to_path_buf(), |p, x| p.join(x));
                 let moves: Vec<(PathBuf, PathBuf)> = d.lib.project.refs_dirs().iter().map(|(_, refs)| (at(refs, old), at(refs, &n.parent).join(&n.name))).collect();
+                self.trash.borrow_mut().went(&moves);
                 self.tell_others(None, || News::Moved(moves.clone()));
+            }
+            if let Some(old) = &n.old {
+                self.collection_went(&n.root, old, &n.root, n.parent.iter().chain([&n.name]).cloned().collect());
             }
             self.unlinked(to, &bad);
         });
@@ -395,7 +411,17 @@ impl Back {
             return;
         }
         self.own(moves.iter().flat_map(|(from, to)| [from.clone(), to.clone()]));
+        self.trash.borrow_mut().went(&moves);
         self.tell_others(None, || News::Moved(moves.clone()));
+    }
+
+    /// The collection `from` of the project at `root` is `into` of the one at `there` now: Deletes
+    /// waiting in it and papers still coming in for it go on there.
+    fn collection_went(&self, root: &Path, from: &[String], there: &Path, into: Vec<String>) {
+        if root == there {
+            self.trash.borrow_mut().collection_went(root, &from.join("/"), &into.join("/"));
+        }
+        self.ingest.borrow_mut().went((root, &What::Collection(from.to_vec())), (there, &What::Collection(into)));
     }
 
     /// The name of a place items went: the collection's, or the project's for its top.
@@ -435,6 +461,24 @@ impl Back {
         }
         self.moved(went.iter().map(|r| (r.from.clone(), r.to.clone())).collect());
         self.own(copied.iter().map(|r| r.to.clone()));
+        for r in &went {
+            self.ingest.borrow_mut().went((&c.from, &What::Item(r.key.clone())), (&c.to, &What::Item(r.new_key.clone())));
+        }
+        for w in c.what.iter().filter(|_| c.mode == Mode::Move) {
+            // One that something stayed in is still there.
+            let of = |dirs: &[PathBuf], parts: &[String]| dirs.iter().find(|d| d.ends_with(parts.iter().collect::<PathBuf>())).cloned();
+            if let What::Collection(parts) = w
+                && let Some(name) = parts.last()
+                && let Some(was) = of(&report.removed, parts)
+                && of(&report.left, parts).is_none()
+            {
+                let into: Vec<String> = report.into.iter().chain([name]).cloned().collect();
+                if let Some(now) = of(&report.collections, &into).filter(|_| report.same_project) {
+                    self.trash.borrow_mut().went(&[(was, now)]);
+                }
+                self.collection_went(&c.from, parts, &c.to, into);
+            }
+        }
 
         let (here, there, place) = (self.name_of(&c.from), self.name_of(&c.to), self.place(&c.to, &c.collection));
         let mut words = Vec::new();

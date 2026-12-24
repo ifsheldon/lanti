@@ -3176,6 +3176,8 @@ library-quit-adding-title = { $count ->
    *[other] 還在新增 { $count } 項
 }
 library-quit-adding-about = 全部加完後，{ $app }會自動結束。現在就結束的話，沒加完的不會加進來。
+library-quit-changing-title = 還在更動文獻庫
+library-quit-changing-about = 移動、拷貝、改名和刪除都做完後，{ $app }會自動結束。現在就結束的話，沒做完的就不做了。
 library-quit-now = 現在結束
 library-nothing-to-add = 這裡面沒有 DOI、arXiv 編號、網址或文獻條目（BibTeX、RIS 等）。
 library-bibtex-unreadable = 這段 BibTeX 無法讀取。

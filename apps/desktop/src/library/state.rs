@@ -296,13 +296,17 @@ impl State {
 
     /// The row selected was the item in `from`, `to` now: its new row is.
     pub(super) fn follow_row(&mut self, from: &Path, to: &Path) {
-        let Some(d) = &self.data else { return };
-        let row = |dir: &Path| dir.strip_prefix(&d.lib.project.root).ok().map(|r| r.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("/"));
-        let (Some(old), Some(new)) = (row(from), row(to)) else { return };
+        let (Some(old), Some(new)) = (self.row_at(from), self.row_at(to)) else { return };
         if self.table.selected_len() < 2 && self.table.cursor() == Some(old.as_str()) {
             self.table.reset_selection();
             self.table.select(new);
         }
+    }
+
+    /// The table's row id of an item of the shown project in the folder `dir`, there or not.
+    pub(super) fn row_at(&self, dir: &Path) -> Option<String> {
+        let rel = dir.strip_prefix(&self.data.as_ref()?.lib.project.root).ok()?;
+        Some(rel.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("/"))
     }
 
     /// Lets go of the items shown, so that a change to them is made in place when no other

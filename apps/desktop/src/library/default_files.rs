@@ -6,6 +6,7 @@
 //! Everything asked of the system is asked off the main thread, one thing at a time: `xdg-mime` is a
 //! script, and macOS asks the person, whose answer can take minutes.
 
+use super::jobs::guarded;
 use crate::app::App;
 use crate::brand;
 use crate::windows::{News, wake};
@@ -52,7 +53,7 @@ pub fn news() -> bool {
 }
 
 fn spawn(f: impl FnOnce() + Send + 'static) {
-    let spawned = std::thread::Builder::new().name("default-files".into()).spawn(move || {
+    let spawned = crate::background::spawn("default-files", move || {
         f();
         NEWS.tell();
         wake();
@@ -64,8 +65,10 @@ fn spawn(f: impl FnOnce() + Send + 'static) {
     }
 }
 
+/// One that can't be asked about, not even with an error, counts as nobody's: asked again on every
+/// frame otherwise.
 fn look() -> Vec<Status> {
-    REFERENCES.iter().map(|k| lanti_default_app::status(APP, k)).collect()
+    REFERENCES.iter().map(|k| guarded(|| lanti_default_app::status(APP, k)).unwrap_or(Status::Nothing)).collect()
 }
 
 /// Looks again: the person may have chosen in the system since.
@@ -109,8 +112,8 @@ fn change(kinds: Vec<&'static Kind>, on: bool) {
     }
     spawn(move || {
         let note = kinds.into_iter().find_map(|k| {
-            let done = kept().and_then(|kept| if on { kept.take(APP, k).map(|()| true) } else { kept.give_back(APP, k) });
-            match done {
+            let done = guarded(|| kept().and_then(|kept| if on { kept.take(APP, k).map(|()| true) } else { kept.give_back(APP, k) }));
+            match done.unwrap_or_else(|e| Err(super::why::why(&e))) {
                 Ok(true) => None,
                 // Windows: its settings are open, for the person to choose there.
                 Ok(false) => (!CHOOSES).then_some(Note::Orphan(k.ext)),

@@ -790,7 +790,7 @@ fn unsure(u: &ingest::Unsure, k: &Kit, layer: &mut Vec<El>) {
         .build(k, layer);
 }
 
-/// Quit while things are still being added: it waits for them, or doesn't.
+/// Quit while things are still being added, moved or deleted: it waits for them, or doesn't.
 fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let buttons = row()
         .w_full()
@@ -799,9 +799,14 @@ fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, _: &mut Tx| ingest::stay(s)).build(k).key("library-quit-cancel"))
         .child(el().grow(1.0))
         .child(Button::new(t::library_quit_now()).variant(ButtonVariant::Neutral).on_press(ingest::quit_now).build(k).key("library-quit-now"));
-    rune_kit::Dialog::new("library-quit", t::library_quit_adding_title(ingest::left(&s.library.back) as u64))
+    let app = crate::i18n::display_name();
+    let (title, about) = match ingest::left(&s.library.back) {
+        0 => (t::library_quit_changing_title().to_string(), t::library_quit_changing_about(app)),
+        n => (t::library_quit_adding_title(n as u64), t::library_quit_adding_about(app)),
+    };
+    rune_kit::Dialog::new("library-quit", title)
         .close_button(false)
-        .description(t::library_quit_adding_about(crate::i18n::display_name()))
+        .description(about)
         .width(480.0)
         .fit()
         .open(true)
@@ -818,7 +823,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if super::reffile::dialogs(s, k, layer) {
         return;
     }
-    if s.library.ingest.leaving.is_some() {
+    if ingest::asks(s) {
         return quitting(s, k, layer);
     }
     layer.extend(super::row_drag::label(s, k));

@@ -188,6 +188,9 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     }
     let id = id_of(s, i, annot)?;
     let before = mode(s, i)?.shown.list.iter().find(|a| a.id() == Some(&*id))?.clone();
+    // Another view may have changed something since: it can be another object now, on another page.
+    crate::documents::adopt(s, i);
+    let (page, annot) = drawn_as(s, i, &id).unwrap_or((page, annot));
     let space = space_of(&crate::edit::editor_at(s, i)?.doc, page)?;
     let mut after = before.clone();
     records::update(&mut after, &markup, &space);
@@ -207,9 +210,10 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     };
     if redraw == Redraw::All {
         draw(s, i);
-        return Some(OpResult::None);
+    } else {
+        push(s, i, Op::EditMarkup { page, annot, markup, date }, |_, _| {})?;
     }
-    push(s, i, Op::EditMarkup { page, annot, markup, date }, |_, _| {})
+    Some(drawn_as(s, i, &id).map_or(OpResult::None, |(_, r)| OpResult::Annot(r)))
 }
 
 // ---- From the list ----
@@ -239,6 +243,7 @@ pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) -> bool {
 
 /// Delete an annotation: one not drawn (unlocated) too.
 pub fn remove(s: &mut App, i: usize, id: &str) {
+    crate::documents::adopt(s, i);
     let at = drawn_as(s, i, id);
     let Some(redraw) = change(s, i, |dir| annotate::remove(dir, id, false), |done| Step::of(id, Some(done.annotation), None)) else { return };
     if i == s.active && at.is_some() && s.edit.mk.picked == at {

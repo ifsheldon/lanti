@@ -73,6 +73,11 @@ pub(super) fn parent(path: &str) -> Option<&str> {
     path.rsplit_once('/').map(|(up, _)| up)
 }
 
+/// Where the collection `path` is once `from`, itself or one above it, is `to`.
+pub(super) fn moved_to(path: &str, from: &str, to: &str) -> Option<String> {
+    path.strip_prefix(from).filter(|r| r.is_empty() || r.starts_with('/')).map(|r| format!("{to}{r}"))
+}
+
 /// The items under the collection `path` (it and below), by themselves or by a link.
 pub(super) fn items_under<'a>(s: &'a App, path: &str) -> Vec<&'a lanti_library::Item> {
     let Some(d) = &s.library.data else { return Vec::new() };
@@ -165,7 +170,8 @@ pub fn commit(s: &mut App, _tx: &mut Tx) {
     moves::start(s, Todo::Name(NewName { root, parent, old, name }));
 }
 
-/// The collection is there under its name, and picked; or why not.
+/// The collection is there under its name, and picked if the keyboard is still in its field; or
+/// why not.
 pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx) {
     // Esc closed the field meanwhile, or another project shows: what is done is done, but it isn't
     // gone to.
@@ -186,7 +192,7 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
     let new_path = n.parent.iter().chain([&n.name]).map(String::as_str).collect::<Vec<_>>().join("/");
     if let Some(old) = n.old.as_ref().map(|o| o.join("/")) {
         // What was folded under the old name stays folded under the new.
-        let under = |f: &str| f.strip_prefix(old.as_str()).filter(|r| r.is_empty() || r.starts_with('/')).map(|r| format!("{new_path}{r}"));
+        let under = |f: &str| moved_to(f, &old, &new_path);
         st.folded = std::mem::take(&mut st.folded).into_iter().map(|f| under(&f).unwrap_or(f)).collect();
         if let Pick::Collection(c) = &mut st.pick
             && let Some(to) = under(c)
@@ -196,8 +202,11 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
     }
     if open {
         st.collections.naming = None;
-        st.pick = Pick::Collection(new_path.clone());
-        tx.focus_when_shown(super::sidebar::row_key(&new_path), false);
+        // It may have waited for a long copy: whoever went on elsewhere meanwhile stays there.
+        if tx.focused() == Some(FIELD) {
+            st.pick = Pick::Collection(new_path.clone());
+            tx.focus_when_shown(super::sidebar::row_key(&new_path), false);
+        }
     }
     // The project is being read again, which shows it (an empty collection is no item's, so only a
     // scan knows of it).

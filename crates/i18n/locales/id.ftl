@@ -3186,6 +3186,8 @@ library-quit-adding-title = { $count ->
    *[other] Masih menambahkan { $count } item
 }
 library-quit-adding-about = { $app } akan keluar sendiri setelah semuanya ditambahkan. Jika Anda keluar sekarang, sisanya tidak ditambahkan.
+library-quit-changing-title = Masih mengubah pustaka
+library-quit-changing-about = { $app } akan keluar sendiri setelah semuanya dipindahkan, disalin, diganti namanya, atau dihapus. Jika Anda keluar sekarang, sisanya tidak dilakukan.
 library-quit-now = Keluar sekarang
 library-nothing-to-add = Tidak ada DOI, id arXiv, URL, atau referensi (BibTeX, RIS, dan lainnya) di sini.
 library-bibtex-unreadable = BibTeX ini tidak dapat dibaca.

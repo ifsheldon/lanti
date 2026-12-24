@@ -3411,6 +3411,8 @@ library-quit-adding-title = { $count ->
    *[other] { $count } Einträge werden noch hinzugefügt
 }
 library-quit-adding-about = { $app } wird automatisch beendet, sobald alles hinzugefügt ist. Beim sofortigen Beenden wird der Rest nicht hinzugefügt.
+library-quit-changing-title = Die Bibliothek wird noch geändert
+library-quit-changing-about = { $app } wird automatisch beendet, sobald alles verschoben, kopiert, umbenannt oder gelöscht ist. Beim sofortigen Beenden wird der Rest nicht ausgeführt.
 library-quit-now = Jetzt beenden
 library-nothing-to-add = Darin ist keine DOI, arXiv-ID, URL und keine Literaturangabe (BibTeX, RIS und andere).
 library-bibtex-unreadable = Dieses BibTeX kann nicht gelesen werden.

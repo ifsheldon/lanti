@@ -34,11 +34,10 @@ pub(super) use outcome::show_item;
 pub(super) use outcome::{after_trash, landed, pick_out, reveal, settle};
 pub use queue::{Done, Job, Left, Queue, Row};
 pub use quit::{holds_quit, quit_now, stay};
-pub(super) use quit::{leave, left};
+pub(super) use quit::{asks, leave, left};
 
 use super::State;
 use crate::app::App;
-use crate::edit::Closing;
 use rune::TextEdit;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -93,9 +92,8 @@ pub struct Adds {
     /// What came of adds into projects other than the one shown, per project, until its last
     /// one is in: said together in one notice (`report_away`).
     away: Vec<Away>,
-    /// The app is to quit once everything is in, and how it was asked to: the question whether to
-    /// wait shows.
-    pub leaving: Option<Closing>,
+    /// The app is to quit once everything is done.
+    pub(super) leaving: Option<quit::Leaving>,
 }
 
 impl State {

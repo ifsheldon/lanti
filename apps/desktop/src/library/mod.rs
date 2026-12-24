@@ -133,6 +133,7 @@ pub use actions::{add_command, can_add, can_delete, can_undo_delete, copy_bibtex
 pub use first_run::user_name;
 pub use narrow::{came_forward, focus_search, pick, save_prefs, search_changed, searchable, selected, sort_by};
 pub use poll::{loading, poll, reload_items};
+pub(crate) use poll::catch_up;
 pub(crate) use projects::use_folder;
 pub use projects::{choose_folder, project_menu, project_name, switch, switch_project};
 pub use state::{Failed, Load, Pick, State};
@@ -186,17 +187,21 @@ pub fn holds(s: &mut App, how: crate::edit::Closing) -> bool {
 /// The app quitting: what is being typed written, the places of library attachments kept; Deletes still waiting on their Undo
 /// go to the trash now.
 pub fn on_quit(s: &mut App) {
+    catch_up(s);
     fields::settle_all(s);
-    // Items on their way first: what is deleted next may be in the folders they are moving to.
-    s.library.back.quit_moves();
-    // The trash before the rest: what it forgets goes out with the remembered state's last flush.
-    trash::on_quit(&s.library.back);
+    // What is still under way: the quit waited for it (`ingest::holds_quit`), but for one told
+    // not to. The first window's to do; the others find nothing left. The trash before the rest:
+    // what it forgets goes out with the remembered state's last flush.
+    let until = rune::time::Instant::now() + std::time::Duration::from_secs(2);
+    s.library.back.quit_moves(until);
+    s.library.back.quit_trash(until);
     import::on_quit(&s.library.back);
     remember::quit(s);
 }
 
 /// The window closed: what is being typed in it written, the places of its library attachments kept.
 pub fn on_close(s: &mut App) {
+    catch_up(s);
     fields::settle_all(s);
     remember::quit(s);
     annotations::window_closed(s.id);

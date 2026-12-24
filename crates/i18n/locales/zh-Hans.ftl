@@ -3160,6 +3160,8 @@ library-quit-adding-title = { $count ->
    *[other] 还在添加 { $count } 项
 }
 library-quit-adding-about = 全部加完后，{ $app }会自动退出。现在就退出的话，没加完的不会加进来。
+library-quit-changing-title = 还在改动文献库
+library-quit-changing-about = 移动、复制、改名和删除都做完后，{ $app }会自动退出。现在就退出的话，没做完的就不做了。
 library-quit-now = 现在退出
 library-nothing-to-add = 这里面没有 DOI、arXiv 编号、网址或文献条目（BibTeX、RIS 等）。
 library-bibtex-unreadable = 这段 BibTeX 读不出来。

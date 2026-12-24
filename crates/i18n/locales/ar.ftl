@@ -3735,6 +3735,8 @@ library-quit-adding-title = { $count ->
    *[other] ما زالت إضافة { $count } عناصر جارية
 }
 library-quit-adding-about = سيُنهى { $app } تلقائيًا بعد اكتمال الإضافة. إذا أنهيته الآن فلن يُضاف ما تبقّى.
+library-quit-changing-title = ما زال تغيير المكتبة جاريًا
+library-quit-changing-about = سيُنهى { $app } تلقائيًا بعد اكتمال النقل أو النسخ أو إعادة التسمية أو الحذف. إذا أنهيته الآن فلن يُنفَّذ ما تبقّى.
 library-quit-now = إنهاء الآن
 library-nothing-to-add = لا يوجد هنا DOI أو معرّف arXiv أو رابط أو مرجع (BibTeX وRIS وغيرهما).
 library-bibtex-unreadable = تعذّرت قراءة BibTeX هذا.

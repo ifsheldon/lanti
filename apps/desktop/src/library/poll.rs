@@ -52,6 +52,32 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed
 }
 
+/// Items' folders are elsewhere now: what shows them, and what is typed in them, goes on there.
+fn went(s: &mut App, n: back::News) {
+    match n {
+        back::News::Renamed(from, to, moves) => {
+            s.library.moved(&from, &to);
+            s.library.follow_row(&from, &to);
+            annotations::moved(s, &from, &to, &moves);
+        }
+        back::News::Moved(moves) => {
+            for (from, to) in &moves {
+                s.library.moved(from, to);
+            }
+            annotations::follow(s, &moves);
+        }
+        _ => {}
+    }
+}
+
+/// Before what is typed is written on the way out: folders that moved since this window's last
+/// frame, as on its next, which may not come.
+pub(crate) fn catch_up(s: &mut App) {
+    for n in s.library.back.went(s.library.me) {
+        went(s, n);
+    }
+}
+
 /// What the back end has for this window, said or done.
 fn heard(s: &mut App, tx: &mut Tx) -> bool {
     use back::News;
@@ -66,20 +92,9 @@ fn heard(s: &mut App, tx: &mut Tx) -> bool {
             News::Added(d) => ingest::landed(s, *d, tx),
             News::Left(l) => ingest::left_out(s, *l),
             News::Again(job) => ingest::after_trash(s, *job),
-            News::Go(todo) => moves::start(s, *todo),
             News::Keyed(k, r) => fields::keyed(s, &k, r, tx),
             News::Named(n, r) => collections::named(s, &n, r, tx),
-            News::Renamed(from, to, moves) => {
-                s.library.moved(&from, &to);
-                s.library.follow_row(&from, &to);
-                annotations::moved(s, &from, &to, &moves);
-            }
-            News::Moved(moves) => {
-                for (from, to) in &moves {
-                    s.library.moved(from, to);
-                }
-                annotations::follow(s, &moves);
-            }
+            n @ (News::Renamed(..) | News::Moved(_)) => went(s, n),
             News::Trashed(dirs) => {
                 s.library.edits.trashed(&dirs);
                 annotations::trashed(s, &dirs);

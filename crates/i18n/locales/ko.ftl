@@ -3178,6 +3178,8 @@ library-quit-adding-title = { $count ->
    *[other] { $count }개 항목을 추가하는 중
 }
 library-quit-adding-about = 모두 추가되면 { $app }이(가) 자동으로 종료됩니다. 지금 종료하면 남은 항목은 추가되지 않습니다.
+library-quit-changing-title = 라이브러리를 변경하는 중
+library-quit-changing-about = 이동, 복사, 이름 변경, 삭제가 모두 끝나면 { $app }이(가) 자동으로 종료됩니다. 지금 종료하면 남은 작업은 실행되지 않습니다.
 library-quit-now = 지금 종료
 library-nothing-to-add = DOI, arXiv ID, URL, 참고문헌(BibTeX, RIS 등)이 들어 있지 않습니다.
 library-bibtex-unreadable = 이 BibTeX를 읽을 수 없습니다.

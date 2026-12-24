@@ -239,7 +239,8 @@ pub fn drawn(s: &App, i: usize) -> Option<Drawn> {
 
 pub fn take(s: &mut App, i: usize, drawn: Option<Drawn>) {
     if let (Some(d), Some(m)) = (drawn, mode_mut(s, i)) {
-        m.shown = d;
+        let old = std::mem::replace(&mut m.shown, d).refs;
+        renumbered(s, i, &old);
     }
 }
 
@@ -343,19 +344,39 @@ fn draw(s: &mut App, i: usize) {
         _ => None,
     }).collect();
     let Some(m) = mode_mut(s, i) else { return };
-    let old = std::mem::replace(&mut m.shown.refs, Rc::clone(&refs));
+    let old = std::mem::replace(&mut m.shown.refs, refs);
     (m.shown.layer, m.shown.pages) = (n > 0, Some(map));
-    // The picked annotation by its id: objects are numbered by their place in the file.
+    renumbered(s, i, &old);
+    crate::edit::show(s, i);
+    if s.trace {
+        super::trace(format_args!("{:>7.1} ms library annotations drawn: {n} in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0));
+    }
+}
+
+/// Tab `i`'s annotations are drawn as other objects than `old`: a layer's are numbered by their
+/// place in the file. What this window holds of them goes on with the same annotation, by its id:
+/// the one picked, and the text box being typed in. One that is gone isn't picked any more, and
+/// what was typed in it is kept as a new box.
+fn renumbered(s: &mut App, i: usize, old: &[Known]) {
+    let Some(refs) = mode(s, i).map(|m| Rc::clone(&m.shown.refs)) else { return };
+    let now = |page: usize, r: Ref| {
+        let id = old.iter().find(|(x, ..)| *x == r).map(|(_, id, _)| id)?;
+        let of = |on: Option<usize>| refs.iter().find(|(_, x, p)| x == id && on.is_none_or(|on| on == *p));
+        of(Some(page)).or_else(|| of(None)).map(|(r, _, p)| (*p, *r))
+    };
     if i == s.active
         && let Some((page, r)) = s.edit.mk.picked
         && EditDoc::in_layer(r)
     {
-        let id = old.iter().find(|(x, ..)| *x == r).map(|(_, id, _)| id);
-        s.edit.mk.picked = id.and_then(|id| refs.iter().find(|(_, x, p)| x == id && *p == page).or_else(|| refs.iter().find(|(_, x, _)| x == id))).map(|(r, _, p)| (*p, *r));
+        s.edit.mk.picked = now(page, r);
     }
-    crate::edit::show(s, i);
-    if s.trace {
-        super::trace(format_args!("{:>7.1} ms library annotations drawn: {n} in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0));
+    let tab = s.tabs[i].id;
+    if let Some(o) = s.edit.tb.open.as_mut().filter(|o| o.tab == tab)
+        && let Some(r) = o.annot.filter(|r| EditDoc::in_layer(*r))
+    {
+        let at = now(o.page, r);
+        o.page = at.map_or(o.page, |(p, _)| p);
+        o.annot = at.map(|(_, r)| r);
     }
 }
 

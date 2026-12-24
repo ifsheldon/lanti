@@ -217,7 +217,8 @@ impl Typing {
 
 fn start_edit(s: &mut App, id: String, words: String) {
     commit(s, s.active);
-    if let Some(m) = tab_mode(s) {
+    // One that couldn't be written keeps its field, with its words.
+    if let Some(m) = tab_mode(s).filter(|m| m.typing.is_none()) {
         m.typing = Some(Typing { id, text: TextEdit::new(words.clone()), was: words, tried: None, held: None });
     }
     notes::focus_field(s);
@@ -247,7 +248,7 @@ fn commit(s: &mut App, i: usize) -> bool {
     false
 }
 
-/// [`commit`], before tab `i` closes: false to stay. Words that couldn't be written keep it open
+/// [`commit`], before tab `i` closes or goes on as a copy: false to stay. Words that couldn't be written keep it open
 /// once, for the person to see why and copy them; asked again with the same words, it goes.
 pub fn leave(s: &mut App, i: usize) -> bool {
     if commit(s, i) {
@@ -262,7 +263,15 @@ pub fn leave(s: &mut App, i: usize) -> bool {
     false
 }
 
-/// [`leave`] for every tab.
+/// What is typed in every tab, written. What can't be stays in its field, which stays with its tab.
+pub fn commit_all(s: &mut App) {
+    super::catch_up(s);
+    for i in 0..s.tabs.len() {
+        commit(s, i);
+    }
+}
+
+/// [`leave`] for every tab, before the window closes.
 pub fn leave_all(s: &mut App) -> bool {
     (0..s.tabs.len()).all(|i| leave(s, i))
 }
