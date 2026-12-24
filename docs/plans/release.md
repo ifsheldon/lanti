@@ -65,7 +65,7 @@
 - [x] 所有者在自己的 Mac 上装了签好的应用（2026-12-23）：第一次打开什么都没问，平常的功能正常，Safari 里有扩展。
 - [x] 在 GitHub 上勾 `draft` 跑一次，签名、公证和校验都通过（2026-12-23）。
 
-签名在 GitHub 的 Intel Mac 上做：Apple 的工具在哪种 Mac 上签都一样，缺的是 Apple 芯片的。
+签名在 GitHub 的 Apple 芯片 Mac 上做，不用 Intel 的：Apple 明年就弃用 Intel 了。排不到机器时，`scripts/release-on-this-mac.sh` 会让签名重新排队，最多 6 次。
 
 **Windows：** 第一版不签。发布后向 [SignPath](https://signpath.org/terms) 申请给开源项目的免费签名，要先确认带着的 `dxcompiler.dll` 符合它的条件。
 

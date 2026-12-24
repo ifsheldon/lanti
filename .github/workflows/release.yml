@@ -228,8 +228,7 @@ jobs:
     name: Sign macOS
     needs: [plan, build-macos]
     if: ${{ inputs.draft && github.ref == 'refs/heads/lanti' }}
-    # An Intel one: Apple's tools sign for either, and it's the arm64 ones GitHub is short of.
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 120
     environment: release
     outputs:
