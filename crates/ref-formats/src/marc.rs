@@ -144,7 +144,7 @@ impl Record {
     /// `_associateDBField`: the named subfields of each such field joined with spaces and
     /// cleaned (then `f`); the first non-empty one sets `field`, except for ISBNs (every one,
     /// space-separated) and creators (every one added).
-    fn associate(&self, item: &mut Item, tag: u32, part: &str, field: &str, f: Option<fn(&str) -> String>) {
+    fn associate(&self, item: &mut Item, tag: u32, part: &str, field: &str, f: Option<Pull>) {
         for sub in self.subfields(tag) {
             let value: Vec<&str> = part.chars().filter_map(|c| sub.get(c.encode_utf8(&mut [0; 4]))).collect();
             if value.is_empty() {
@@ -193,6 +193,15 @@ impl Record {
         }
     }
 
+    /// Fields the record had nowhere else, each from the first of its places here that has it.
+    fn fill(&self, item: &mut Item, from: &[(u32, &str, &str, Option<Pull>)]) {
+        for (tag, part, field, pull) in from {
+            if !item.has(field) {
+                self.associate(item, *tag, part, field, *pull);
+            }
+        }
+    }
+
     /// `_associateTags`.
     fn tags(&self, item: &mut Item, tag: u32, part: &str) {
         for sub in self.subfields(tag) {
@@ -222,11 +231,16 @@ fn clean(v: &str) -> String {
     }
 }
 
-fn pull_number(t: &str) -> String {
+/// What a field takes of a subfield.
+pub(crate) type Pull = fn(&str) -> String;
+
+/// `pullNumber`: the first run of digits.
+pub(crate) fn pull_number(t: &str) -> String {
     t.split(|c: char| !c.is_ascii_digit()).find(|s| !s.is_empty()).unwrap_or_default().to_string()
 }
 
-fn pull_isbn(t: &str) -> String {
+/// `pullISBN`: the first run of digits, `X` and `-`.
+pub(crate) fn pull_isbn(t: &str) -> String {
     t.split(|c: char| !(c.is_ascii_digit() || c == 'X' || c == '-')).find(|s| !s.is_empty()).unwrap_or_default().to_string()
 }
 
@@ -310,9 +324,6 @@ fn relator_term(term: &str) -> Option<&'static str> {
 }
 
 impl Record {
-    /// `record.prototype.translate`: UNIMARC when the record has a 200 (UNIMARC's title) and no
-    /// 245 (MARC 21's), else MARC 21. `Err` for a MARC 21 record without a 245, on which the
-    /// translator fails.
     /// The record's fields as they are, `245$a` and its text, for [`crate::audit`]. Left out is
     /// what the catalogue says of its own record: the numbers and codes under 50 (but the ISBN and
     /// its like), those over 900, and subfields with a number, which name authority files.
@@ -329,6 +340,9 @@ impl Record {
         out
     }
 
+    /// `record.prototype.translate`: UNIMARC when the record has a 200 (UNIMARC's title) and no
+    /// 245 (MARC 21's), else MARC 21. `Err` for a MARC 21 record without a 245, on which the
+    /// translator fails.
     pub fn translate(&self) -> Result<Item, String> {
         let ty = match self.leader.chars().nth(6) {
             Some('g') => "film",
@@ -497,51 +511,24 @@ impl Record {
         if matches!(item.get("medium"), Some("electronic resource" | "Elektronische Ressource")) {
             self.associate(item, 856, "u", "url", None);
         }
-        // 264 instead of 260.
-        if !item.has("place") {
-            self.associate(item, 264, "a", "place", None);
-        }
-        if !item.has("publisher") {
-            self.associate(item, 264, "b", "publisher", None);
-        }
-        if !item.has("date") {
-            self.associate(item, 264, "c", "date", Some(pull_number));
-        }
-        // German (MAB-like) fields.
-        if !item.has("place") {
-            self.associate(item, 410, "a", "place", None);
-        }
-        if !item.has("publisher") {
-            self.associate(item, 412, "a", "publisher", None);
-        }
-        if !item.has("title") {
-            self.associate(item, 331, "a", "title", None);
-        }
-        if !item.has("title") {
-            self.associate(item, 1300, "a", "title", None);
-        }
-        if !item.has("date") {
-            self.associate(item, 425, "a", "date", Some(pull_number));
-        }
-        if !item.has("date") {
-            self.associate(item, 595, "a", "date", Some(pull_number));
-        }
+        self.fill(item, &[
+            // 264 instead of 260.
+            (264, "a", "place", None),
+            (264, "b", "publisher", None),
+            (264, "c", "date", Some(pull_number)),
+            // German (MAB-like) fields.
+            (410, "a", "place", None),
+            (412, "a", "publisher", None),
+            (331, "a", "title", None),
+            (1300, "a", "title", None),
+            (425, "a", "date", Some(pull_number)),
+            (595, "a", "date", Some(pull_number)),
+        ]);
         self.associate_authors(item, 104);
         self.associate_authors(item, 800);
         // Spanish. (The translator's 700–702 fallback after these runs only when `creators` is
         // falsy, which an array never is, so it is left out.)
-        if !item.has("title") {
-            self.associate(item, 200, "a", "title", None);
-        }
-        if !item.has("place") {
-            self.associate(item, 210, "a", "place", None);
-        }
-        if !item.has("publisher") {
-            self.associate(item, 210, "c", "publisher", None);
-        }
-        if !item.has("date") {
-            self.associate(item, 210, "d", "date", None);
-        }
+        self.fill(item, &[(200, "a", "title", None), (210, "a", "place", None), (210, "c", "publisher", None), (210, "d", "date", None)]);
         // `capitalizeTitle` with Zotero's default (no title case): white space and " : ".
         if let Some(t) = item.get("title") {
             let t = trim_internal(t).replace(" : ", ": ");

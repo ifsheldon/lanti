@@ -9,6 +9,7 @@
 
 use crate::iso2709::{self, FIELD_END, RECORD_END, Record, SUBFIELD};
 use crate::item::{Creator, Item, clean_author};
+use crate::marc::{Pull, pull_isbn, pull_number};
 use crate::{Format, Reader, Source};
 
 pub const FORMAT: Format = Format { id: "mab2", name: "MAB2", extensions: &["mab2", "mab"], detect, reader: Reader::Bytes(read) };
@@ -108,20 +109,6 @@ fn clean(v: &str) -> String {
     }
 }
 
-/// `pullNumber`: the first run of digits.
-fn pull_number(s: &str) -> Option<String> {
-    let start = s.find(|c: char| c.is_ascii_digit())?;
-    let run = s.get(start..)?;
-    Some(run.chars().take_while(char::is_ascii_digit).collect())
-}
-
-/// `pullISBN`: the first run of digits, `X` and `-`.
-fn pull_isbn(s: &str) -> Option<String> {
-    let start = s.find(|c: char| c.is_ascii_digit() || c == 'X' || c == '-')?;
-    let run = s.get(start..)?;
-    Some(run.chars().take_while(|&c| c.is_ascii_digit() || c == 'X' || c == '-').collect())
-}
-
 /// `translate`.
 fn translate(rec: &Fields) -> Item {
     let ty = match rec.0.leader.get(6) {
@@ -144,13 +131,12 @@ fn translate(rec: &Fields) -> Item {
             item.creators.push(clean_author(&name, &kind, true));
         }
     }
-    let set_first = |item: &mut Item, field: &str, tag: u32, codes: &str, pull: Option<fn(&str) -> Option<String>>| {
+    let set_first = |item: &mut Item, field: &str, tag: u32, codes: &str, pull: Option<Pull>| {
         if let Some(v) = rec.first(tag, codes) {
-            let v = match pull {
+            item.set(field, Some(match pull {
                 Some(p) => p(&v),
-                None => Some(v),
-            };
-            item.set(field, v);
+                None => v,
+            }));
         }
     };
     set_first(&mut item, "language", 37, "a", None);
@@ -168,40 +154,19 @@ fn translate(rec: &Fields) -> Item {
         };
         item.set("title", Some(title));
     }
-    let unset = |item: &Item, f: &str| !item.has(f);
-    if unset(&item, "edition") {
-        set_first(&mut item, "edition", 403, "a", None);
-    }
-    if unset(&item, "place") {
-        set_first(&mut item, "place", 410, "a", None);
-    }
-    if unset(&item, "publisher") {
-        set_first(&mut item, "publisher", 412, "a", None);
-    }
-    if unset(&item, "date") {
-        set_first(&mut item, "date", 425, "a", Some(pull_number));
-    }
-    if unset(&item, "pages") {
-        set_first(&mut item, "pages", 433, "a", Some(pull_number));
-    }
-    if unset(&item, "series") {
-        set_first(&mut item, "series", 451, "a", None);
-    }
+    // Each field from the first of its places that has it.
+    let fill = |item: &mut Item, from: &[(&str, u32, &str, Option<Pull>)]| {
+        for (field, tag, code, pull) in from {
+            if !item.has(field) {
+                set_first(item, field, *tag, code, *pull);
+            }
+        }
+    };
+    fill(&mut item, &[("edition", 403, "a", None), ("place", 410, "a", None), ("publisher", 412, "a", None), ("date", 425, "a", Some(pull_number)), ("pages", 433, "a", Some(pull_number)), ("series", 451, "a", None)]);
     // Each one replaces the last, as in the translator.
     set_first(&mut item, "extra", 501, "a", None);
     set_first(&mut item, "extra", 519, "a", None);
-    if unset(&item, "edition") {
-        set_first(&mut item, "edition", 523, "a", None);
-    }
-    if unset(&item, "ISBN") {
-        set_first(&mut item, "ISBN", 540, "a", Some(pull_isbn));
-    }
-    if unset(&item, "date") {
-        set_first(&mut item, "date", 595, "a", Some(pull_number));
-    }
-    if unset(&item, "url") {
-        set_first(&mut item, "url", 655, "u", None);
-    }
+    fill(&mut item, &[("edition", 523, "a", None), ("ISBN", 540, "a", Some(pull_isbn)), ("date", 595, "a", Some(pull_number)), ("url", 655, "u", None)]);
     // German subject headings (RSWK), the authority number after `|` dropped. The translator
     // also drops the last character of a heading without one (`slice(0, -1)`); not here.
     for tag in [902, 907, 912, 917, 922, 927, 932, 937, 942] {
