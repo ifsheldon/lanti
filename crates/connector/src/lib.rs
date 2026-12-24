@@ -5,12 +5,16 @@
 //!
 //! - [`http`]: one request a connection, and what is let in at all;
 //! - `session`: one press of the extension's button, and what became of its items;
+//! - `places`: where a save goes, as the extension knows it;
+//! - `received`: what comes with a request: a PDF, and what its headers say;
 //! - `service`: the requests, answered.
 //!
 //! The extension's own names for things stay (`sessionID`, `saveItems`): Zotero's unmodified
 //! extension works against this too. What is ours is added beside them, in `items` and `lanti`.
 
 mod http;
+mod places;
+mod received;
 mod service;
 mod session;
 

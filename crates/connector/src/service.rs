@@ -6,36 +6,32 @@
 //! nothing here keeps a copy that could be stale.
 
 use crate::http::{Body, Head, Reply};
-use crate::session::{Held, Saved, Session, Sessions, Takes, lock};
+use crate::received::{self, Chosen};
+use crate::session::{Saved, Session, Sessions, Takes, lock};
 use crate::{API_VERSION, Event, Host, OURS, Place, What};
 use lanti_library::ingest::dup::Index;
 use lanti_library::ingest::{Added, AddError, AddOptions, Incomplete, Ingest, Slot, web};
-use lanti_library::lock::HASH_PREFIX;
 use lanti_library::transfer::{self, Mode, Status};
 use lanti_library::{Error, Item, Library, Project, edit, guard, ids, key, scan, time};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::io::{Read, Write};
-use std::mem::DropGuard;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::collections::{BTreeMap, HashMap};
+use std::io::Read;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 /// The largest JSON body: a page's records. A search page of 200 papers is about 1 MB.
 const MAX_JSON: u64 = 16 << 20;
 /// Records in one save.
 const MAX_ITEMS: usize = 1000;
-/// Places kept as "recent" for the popup.
-const RECENT: usize = 5;
 
-type Answered = Result<Reply, Reply>;
+pub(super) type Answered = Result<Reply, Reply>;
 
 pub struct Service {
-    host: Arc<dyn Host>,
-    sessions: Sessions,
+    pub(super) host: Arc<dyn Host>,
+    pub(super) sessions: Sessions,
     /// Places by the number the extension gets for them: it never sees or sends a path.
-    places: Mutex<HashMap<u64, Place>>,
-    recent: Mutex<Vec<Place>>,
+    pub(super) places: Mutex<HashMap<u64, Place>>,
+    pub(super) recent: Mutex<Vec<Place>>,
 }
 
 fn bad(message: &str) -> Reply {
@@ -59,27 +55,6 @@ fn today() -> String {
     time::now_utc().chars().take(10).collect()
 }
 
-/// What the person chose in the popup before saving. The official extension asks nothing first, and
-/// sends neither.
-struct Chosen {
-    to: Option<String>,
-    tags: Vec<String>,
-}
-
-fn chosen(v: &Value) -> Chosen {
-    Chosen { to: v.get("target").and_then(Value::as_str).map(str::to_string), tags: tags(v) }
-}
-
-fn tags(v: &Value) -> Vec<String> {
-    let all: Vec<&str> = match v.get("tags") {
-        // Older extensions send one string.
-        Some(Value::String(s)) => s.split(',').collect(),
-        Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).collect(),
-        _ => Vec::new(),
-    };
-    all.into_iter().map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect::<BTreeSet<_>>().into_iter().collect()
-}
-
 /// The Zotero type an entry is shown as in the popup (its icon).
 fn icon(kind: &str) -> &'static str {
     match kind.to_ascii_lowercase().as_str() {
@@ -91,67 +66,6 @@ fn icon(kind: &str) -> &'static str {
         "techreport" => "report",
         _ => "preprint",
     }
-}
-
-/// `=?UTF-8?Q?…?=`, as the extension writes a title that isn't ASCII; anything else as it is.
-fn rfc2047(s: &str) -> String {
-    let Some(q) = s.strip_circumfix("=?UTF-8?Q?", "?=") else { return s.to_string() };
-    let mut out = Vec::with_capacity(q.len());
-    let mut b = q.bytes();
-    while let Some(c) = b.next() {
-        match c {
-            b'_' => out.push(b' '),
-            b'=' => {
-                let hex = |c: Option<u8>| c.and_then(|c| char::from(c).to_digit(16)).and_then(|d| u8::try_from(d).ok());
-                if let (Some(h), Some(l)) = (hex(b.next()), hex(b.next())) {
-                    out.push(h << 4 | l);
-                }
-            }
-            c => out.push(c),
-        }
-    }
-    String::from_utf8_lossy_owned(out)
-}
-
-static TEMP: AtomicU64 = AtomicU64::new(0);
-
-/// A new file only this user can read, in the system's temporary folder: what the browser sends
-/// is whole and looked at before anything is written into a project.
-fn temporary() -> std::io::Result<(std::fs::File, PathBuf)> {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
-    let path = std::env::temp_dir().join(format!("lanti-connector-{}-{nanos}-{}.pdf", std::process::id(), TEMP.fetch_add(1, Ordering::Relaxed)));
-    let mut o = std::fs::OpenOptions::new();
-    o.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    Ok((o.open(&path)?, path))
-}
-
-fn remove(p: PathBuf) {
-    // A copy of ours that nothing needs; the system clears the folder too.
-    std::fs::remove_file(p).unwrap_or_default();
-}
-
-/// What the headers say about the file in the body.
-struct Meta {
-    id: String,
-    parent: String,
-    title: String,
-    url: String,
-    chosen: Chosen,
-}
-
-fn meta(h: &Head) -> Result<Meta, Reply> {
-    let v: Value = h.header("x-metadata").and_then(|m| serde_json::from_str(m).ok()).ok_or_else(|| Reply::error(400, "METADATA_NOT_PROVIDED", "X-Metadata is missing or doesn't read"))?;
-    let get = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
-    Ok(Meta { id: get("id"), parent: get("parentItemID"), title: rfc2047(&get("title")), url: get("url"), chosen: chosen(&v) })
-}
-
-/// What a file sent under this address is called: the address's last part when it names a PDF,
-/// else the title.
-fn file_name(m: &Meta) -> String {
-    let last = web::file_name(&m.url);
-    if last.to_ascii_lowercase().ends_with(".pdf") { last } else { m.title.clone() }
 }
 
 impl Service {
@@ -201,128 +115,8 @@ impl Service {
         )
     }
 
-    // Places.
-
-    /// The same whenever this runs: the popup stays open until the person has chosen, and
-    /// meanwhile the app can take over from the background or be started again. Numbers given in
-    /// turn would then name another collection. 48 bits, which JavaScript holds exactly.
-    fn number(&self, p: &Place) -> u64 {
-        let mut h = blake3::Hasher::new();
-        h.update(p.root.as_os_str().as_encoded_bytes());
-        for c in &p.collection {
-            h.update(b"\0").update(c.as_bytes());
-        }
-        let n = h.finalize().as_bytes().iter().take(6).fold(0, |n, b| n << 8 | u64::from(*b));
-        lock(&self.places).entry(n).or_insert_with(|| p.clone());
-        n
-    }
-
-    /// The extension's id for a place: `L` and a number for a project, `C` for a collection.
-    fn id(&self, p: &Place) -> String {
-        format!("{}{}", if p.collection.is_empty() { 'L' } else { 'C' }, self.number(p))
-    }
-
-    /// The place an id stands for, when saves may go there now.
-    fn place(&self, id: &str) -> Result<Place, Reply> {
-        let n: u64 = id.strip_prefix(['L', 'C']).and_then(|n| n.parse().ok()).ok_or_else(gone)?;
-        let named = || lock(&self.places).get(&n).cloned();
-        let p = named().or_else(|| {
-            // Named by the one that ran before this.
-            for root in self.host.projects() {
-                let Ok(p) = Project::open(&root, self.host.marker()) else { continue };
-                for collection in std::iter::once(Vec::new()).chain(scan::scan(&p).collections) {
-                    self.number(&Place { root: root.clone(), collection });
-                }
-            }
-            named()
-        });
-        let p = p.filter(|p| self.host.projects().contains(&p.root)).ok_or_else(gone)?;
-        self.still(&p)?;
-        Ok(p)
-    }
-
-    /// Adding would make the collection's folder again: one the person deleted since they were
-    /// shown it isn't made anew by a save. The one the host itself names may be yet to be made
-    /// (`lib connector --collection`).
-    fn still(&self, p: &Place) -> Result<(), Reply> {
-        let there = !self.host.deleted(p) && p.on_disk(self.host.marker());
-        if there || self.host.target().as_ref() == Some(p) { Ok(()) } else { Err(gone()) }
-    }
-
-    fn used(&self, p: &Place) {
-        let mut r = lock(&self.recent);
-        r.retain(|x| x != p);
-        r.insert(0, p.clone());
-        r.truncate(RECENT);
-    }
-
-    fn target(&self) -> Result<Place, Reply> {
-        self.host.target().ok_or_else(|| Reply::json(500, &json!({ "error": "no_project", "message": "there is no library yet: open Lanti and make one", "libraryEditable": false })))
-    }
-
-    fn open(&self, root: &Path) -> Result<Project, Reply> {
-        Project::open(root, self.host.marker()).map_err(|e| Reply::json(500, &json!({ "error": e.code, "message": e.message, "libraryEditable": false })))
-    }
-
-    fn selected(&self, v: &Value) -> Answered {
-        // Ours sends its session, so the popup names where the save went even when the person
-        // has looked at another project since.
-        let of_session = v.get("sessionID").and_then(Value::as_str).and_then(|id| self.sessions.get(id)).and_then(|s| lock(&s).place.clone());
-        let at = of_session.map_or_else(|| self.target(), Ok)?;
-        let here = self.open(&at.root)?;
-        let top = Place { root: at.root.clone(), collection: Vec::new() };
-        let recent = lock(&self.recent).clone();
-        let mut roots = self.host.projects();
-        // The one saved to first, the rest as the host orders them.
-        roots.retain(|r| *r != at.root);
-        roots.insert(0, at.root.clone());
-        let (mut targets, mut tags) = (Vec::new(), serde_json::Map::new());
-        for root in roots {
-            // A project that can't be read now (a disk not mounted) can't be saved to.
-            let Ok(p) = Project::open(&root, self.host.marker()) else { continue };
-            let lib = scan::scan(&p);
-            let mut row = |collection: Vec<String>, name: String| {
-                let (level, place) = (collection.len(), Place { root: root.clone(), collection });
-                let mut t = json!({ "id": self.id(&place), "name": name, "level": level, "filesEditable": true });
-                if recent.contains(&place) {
-                    t["recent"] = json!(true);
-                }
-                targets.push(t);
-                self.id(&place)
-            };
-            let id = row(Vec::new(), p.display_name());
-            for c in lib.collections.iter().filter(|c| !self.host.deleted(&Place { root: root.clone(), collection: (*c).clone() })) {
-                row(c.clone(), c.last().cloned().unwrap_or_default());
-            }
-            let all: BTreeSet<&str> = lib.items.iter().flat_map(|i| i.tags.iter().map(String::as_str)).collect();
-            tags.insert(id, all.into_iter().map(|t| json!({ "tag": t })).collect());
-        }
-        let library = self.number(&top);
-        Ok(Reply::json(
-            200,
-            &json!({
-                "libraryID": library,
-                "libraryName": here.display_name(),
-                "libraryEditable": true,
-                "filesEditable": true,
-                "editable": true,
-                "id": if at.collection.is_empty() { Value::Null } else { json!(self.id(&at)) },
-                "name": at.collection.last().cloned().unwrap_or_else(|| here.display_name()),
-                "targets": targets,
-                "tags": tags,
-            }),
-        ))
-    }
-
-    // Writing.
-
     fn tell(&self, what: What, root: &Path, key: &str, dir: &Path, message: Option<String>) {
         self.host.event(&Event { what, root: root.to_path_buf(), key: key.to_string(), dir: dir.to_path_buf(), message });
-    }
-
-    /// Where the person said, else where the app is.
-    fn wanted(&self, to: Option<&str>) -> Result<Place, Reply> {
-        to.map_or_else(|| self.target(), |id| self.place(id))
     }
 
     fn options(&self, collection: &[String], tags: &[String], force: bool) -> AddOptions {
@@ -414,7 +208,7 @@ impl Service {
             return Err(bad(&format!("a save is of 1 to {MAX_ITEMS} items")));
         }
         let made: Vec<_> = items.iter().map(|i| (i.get("id").and_then(Value::as_str).unwrap_or_default(), i.get("title").and_then(Value::as_str).unwrap_or_default(), web::entry(i, &today()))).collect();
-        self.begin(id, &lanti_library::lock::hash_bytes(v["items"].to_string().as_bytes()), chosen(v), |s, p| self.save_entries(s, p, made))
+        self.begin(id, &lanti_library::lock::hash_bytes(v["items"].to_string().as_bytes()), received::chosen(v), |s, p| self.save_entries(s, p, made))
     }
 
     fn save_page(&self, v: &Value) -> Answered {
@@ -423,7 +217,7 @@ impl Service {
             return Err(Reply::error(501, "unsupported", "a PDF is sent as a file"));
         }
         let title = v.get("title").and_then(Value::as_str).unwrap_or_default();
-        self.begin(id, &format!("page {url}"), chosen(v), |s, p| self.save_entries(s, p, vec![(url, title, web::page(title, url, &today()))]))
+        self.begin(id, &format!("page {url}"), received::chosen(v), |s, p| self.save_entries(s, p, vec![(url, title, web::page(title, url, &today()))]))
     }
 
     fn save_entries(&self, s: &mut Session, p: &Place, records: Vec<(&str, &str, lanti_library::Result<web::Record>)>) -> Answered {
@@ -463,30 +257,8 @@ impl Service {
         self.sessions.get(id).ok_or_else(|| Reply::error(400, "SESSION_NOT_FOUND", "this save isn't known any more: save the page again"))
     }
 
-    /// The body into a file of ours: a whole PDF, or an error and no file.
-    fn receive(h: &Head, body: &mut Body) -> Result<(Held, String), Reply> {
-        if h.length > lanti_library::ingest::MAX_PDF_BYTES {
-            return Err(Reply::error(413, "too_large", "the PDF is larger than 512 MiB"));
-        }
-        let io = |e: std::io::Error| Reply::error(500, "io", &format!("the PDF couldn't be received: {e}"));
-        let (mut f, path) = temporary().map_err(io)?;
-        let held: Held = DropGuard::new(path, remove);
-        let (mut hash, mut got, mut buf) = (blake3::Hasher::new(), 0u64, vec![0u8; 256 << 10]);
-        loop {
-            let n = body.read(&mut buf).map_err(io)?;
-            let Some(b) = buf.get(..n).filter(|b| !b.is_empty()) else { break };
-            hash.update(b);
-            f.write_all(b).map_err(io)?;
-            got += b.len() as u64;
-        }
-        if got != h.length || got == 0 {
-            return Err(Reply::error(400, "truncated", "the PDF didn't arrive whole"));
-        }
-        Ok((held, format!("{HASH_PREFIX}{}", hash.finalize().to_hex())))
-    }
-
     fn save_attachment(&self, h: &Head, body: &mut Body) -> Answered {
-        let m = meta(h)?;
+        let m = received::meta(h)?;
         let session = self.session(h.query("sessionID"))?;
         if !matches!(h.content_type(), "application/pdf" | "application/octet-stream" | "application/x-pdf") {
             return Err(Reply::error(415, "unsupported", "only PDFs are kept"));
@@ -506,7 +278,7 @@ impl Service {
         if let Some(r) = early {
             return Err(r);
         }
-        let (file, hash) = Self::receive(h, body)?;
+        let (file, hash) = received::receive(h, body)?;
         let mut s = lock(&session);
         let at = find(&s)?;
         let i = &mut s.items[at];
@@ -518,7 +290,7 @@ impl Service {
         if let Some(r) = refused(i) {
             return Err(r);
         }
-        let got = web::Received { url: web::public_url(&m.url), path: file.to_path_buf(), hash: hash.clone(), file_name: file_name(&m) };
+        let got = web::Received { url: web::public_url(&m.url), path: file.to_path_buf(), hash: hash.clone(), file_name: received::file_name(&m) };
         self.give(i, &got)?;
         let v = i.to_json();
         i.sent.insert(m.id, (hash, v.clone()));
@@ -565,12 +337,12 @@ impl Service {
     /// A PDF on its own: added as `lib add` adds a file. Answered when that is done, the
     /// recogniser's and the lookup's few seconds included: only then is it known to be saved.
     fn save_pdf(&self, h: &Head, body: &mut Body) -> Answered {
-        let m = meta(h)?;
+        let m = received::meta(h)?;
         let id = h.query("sessionID").ok_or_else(|| Reply::error(400, "SESSION_ID_NOT_PROVIDED", "sessionID is missing"))?;
         // Known before the bytes are read.
         self.wanted(m.chosen.to.as_deref())?;
-        let (file, hash) = Self::receive(h, body)?;
-        let (attachment, title, url, file_name) = (m.id.clone(), m.title.clone(), web::public_url(&m.url), file_name(&m));
+        let (file, hash) = received::receive(h, body)?;
+        let (attachment, title, url, file_name) = (m.id.clone(), m.title.clone(), web::public_url(&m.url), received::file_name(&m));
         self.begin(id, &format!("pdf {hash}"), m.chosen, |s, p| {
             let project = self.open(&p.root)?;
             let mut saved = new_saved(&attachment, &title, p, &s.tags);
@@ -731,7 +503,7 @@ impl Service {
     fn update(&self, v: &Value) -> Answered {
         let session = self.session(v.get("sessionID").and_then(Value::as_str))?;
         let to = self.place(text(v, "target")?)?;
-        let tags = tags(v);
+        let tags = received::tags(v);
         let mut s = lock(&session);
         if !s.items.iter().any(Saved::made) {
             return Err(Reply::error(409, "duplicate", "nothing new was saved: what the library has already stays as it is"));
@@ -799,10 +571,6 @@ impl Service {
         self.tell(What::Tagged, &i.root, &i.key, &dir, None);
         Ok(())
     }
-}
-
-fn gone() -> Reply {
-    Reply::error(400, "COLLECTION_NOT_FOUND", "there is no such project or collection any more")
 }
 
 /// The session's item in the project, if it is still that one: renamed or deleted meanwhile, or
