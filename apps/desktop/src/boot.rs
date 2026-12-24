@@ -196,7 +196,7 @@ pub fn start(session_on: bool) {
     if let Some(t) = tabs.get_mut(active) {
         t.started = true;
         // In a split, the first page renders for its pane.
-        let guess = viewport_guess(sidebar, sess.as_ref().map(|s| s.tab_layout).unwrap_or_default());
+        let guess = viewport_guess(sidebar, crate::rail::placed(sess.as_ref().map(|s| s.tab_layout).unwrap_or_default()));
         let viewport = split.as_ref().filter(|sp| sp.tabs[sp.focus.min(1)] == active).map_or(guess, |sp| crate::split::guess(guess, sp));
         open(t.id, t.path.clone(), Some((t.fit, t.restore, viewport, scale_guess(), crate::tab::default_page_theme())), renderer.clone(), tx.clone());
     }

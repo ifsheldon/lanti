@@ -51,6 +51,16 @@ impl Place {
         }
     }
 
+    /// The setting's value.
+    fn name(self) -> &'static str {
+        match self {
+            Place::Top => "top",
+            Place::Bottom => "bottom",
+            Place::Left => "left",
+            Place::Right => "right",
+        }
+    }
+
     fn id(self) -> &'static str {
         match self {
             Place::Top => "tabs-top",
@@ -71,6 +81,37 @@ pub fn place(l: TabLayout) -> Place {
     }
 }
 
+/// Where the tabs are, in the settings file. The session has it too, with the rail's width and fold.
+const POSITION: &str = "tabs.position";
+
+/// `l` with the tabs where the settings file has them, if it says.
+pub fn placed(mut l: TabLayout) -> TabLayout {
+    let to = crate::config::string(POSITION).and_then(|v| Place::ALL.into_iter().find(|p| p.name() == v));
+    if let Some(to) = to.filter(|to| *to != place(l)) {
+        l.vertical = matches!(to, Place::Left | Place::Right);
+        if l.vertical {
+            l.end = (to == Place::Right) != rtl();
+        } else {
+            l.bottom = to == Place::Bottom;
+        }
+    }
+    l
+}
+
+/// The settings file, or the way the language reads, changed: the tabs where the file has them.
+pub fn follow(s: &mut App) {
+    let l = placed(s.tab_layout);
+    if l != s.tab_layout {
+        s.tab_layout = l;
+        s.relayout();
+    }
+}
+
+/// The person moved the tabs: into the settings file.
+pub fn keep(s: &App) {
+    crate::config::set(POSITION, Some(place(s.tab_layout).name()));
+}
+
 pub fn put(s: &mut App, to: Place, tx: &mut Tx) {
     if place(s.tab_layout) == to {
         return;
@@ -89,6 +130,7 @@ pub fn put(s: &mut App, to: Place, tx: &mut Tx) {
     s.rail.peek = false;
     s.tab_drag = Default::default();
     s.mark_tabs_changed();
+    keep(s);
 }
 
 /// The menu rows that put the tabs in a place, and fold the rail: `under` a row that names them,

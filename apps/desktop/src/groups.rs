@@ -68,6 +68,7 @@ pub fn toggle_vertical(s: &mut App, tx: &mut Tx) {
     s.reveal_tab = true;
     s.tab_layout.vertical = !s.tab_layout.vertical;
     s.mark_tabs_changed();
+    crate::rail::keep(s);
 }
 
 /// Pin the vertical tab bar open or let it collapse.

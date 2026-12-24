@@ -1,8 +1,10 @@
 //! The person's preferences, in one file they can read, edit, back up and copy to another
 //! computer: `settings.toml` in the config folder (`AppDirs::config`: `~/Library/Application
-//! Support/<id>`, `%APPDATA%\<id>`, `$XDG_CONFIG_HOME/<id>`). Only what differs from the
-//! defaults is written, so a copied file works on another machine and picks up new defaults.
-//! Machine state (offers shown, debug logs, scanners, the session) stays out of it: `state`.
+//! Support/<id>`, `%APPDATA%\<id>`, `$XDG_CONFIG_HOME/<id>`). Every setting is in it, at its
+//! default until it's changed, with a comment on what it takes (`every.rs`): the file is written
+//! once the first launch is over, and what it lacks is added with the next change. What Settings
+//! shows is here, and what it leaves out. Machine state (offers shown, scanners, the session) isn't:
+//! `state`.
 //!
 //! Read once, the first time a setting is asked for (a few hundred bytes: microseconds, written
 //! to stderr with `READER_TRACE`), and again when the window comes back if the file changed meanwhile (`reload`, one
@@ -16,12 +18,16 @@
 //! version = 1
 //! language = "de"
 //! theme-color = "rose"
+//! ...
 //!
 //! [reading]
 //! size = 2
+//! ...
 //!
 //! [shortcuts]          # every platform: "mod" is ⌘ on macOS, Ctrl elsewhere
 //! go-to-page = "mod+alt+g"
+//! print = "default" # mod+p
+//! ...
 //!
 //! [shortcuts.macos]    # one platform, over [shortcuts]
 //! print = "none"
@@ -31,6 +37,10 @@ use reader_i18n::t;
 use std::path::PathBuf;
 use std::sync::{OnceLock, RwLock};
 use toml_edit::{DocumentMut, Item, Table, Value};
+
+mod every;
+
+pub use every::DEFAULT;
 
 pub const FILE: &str = "settings.toml";
 const VERSION: i64 = 1;
@@ -69,6 +79,8 @@ const KNOWN: &[(&str, Kind)] = &[
     ("toolbar.large-icons", Kind::Switch),
     // `bottom`: under the pages (src/tools.rs).
     ("toolbar.position", Kind::Text),
+    // Which side of the window they are along (src/rail.rs).
+    ("tabs.position", Kind::Text),
     // `key` or `file`: a paper's tab goes by that and not its title (src/library/titles.rs).
     ("tabs.title", Kind::Text),
     ("agents.opencode", Kind::Switch),
@@ -85,6 +97,8 @@ const KNOWN: &[(&str, Kind)] = &[
     // The name annotations made here are signed with, and whether dropped PDFs go to the
     // recogniser (on unless false): the welcome's (src/library/first_run.rs).
     ("annotation-name", Kind::Text),
+    // The name standard stamps carry (src/edit/stamping.rs).
+    ("stamp-name", Kind::Text),
     ("library.recognize-pdfs", Kind::Switch),
     // What else the library may use the network for, on unless false (src/library/network.rs).
     ("library.look-up", Kind::Switch),
@@ -108,6 +122,7 @@ enum Kind {
     Integer,
     Text,
     Switch,
+    /// Texts, or `DEFAULT` for the app's own.
     List,
 }
 
@@ -224,24 +239,28 @@ pub fn list(key: &str) -> Option<Vec<String>> {
     value(key, |v| v.as_array()?.iter().map(|x| x.as_str().map(str::to_owned)).collect())
 }
 
-/// A table's text entries, in the file's order (the others are the keymap's `problems`).
+/// A table's text entries, in the file's order (the others are the keymap's `problems`), but for
+/// those left at `DEFAULT`.
 pub fn entries(key: &str) -> Vec<(String, String)> {
-    with(|c| item(&c.doc, key).and_then(Item::as_table_like).map_or_else(Vec::new, |t| t.iter().filter_map(|(k, v)| Some((k.to_string(), v.as_str()?.to_string()))).collect()))
+    with(|c| item(&c.doc, key).and_then(Item::as_table_like).map_or_else(Vec::new, |t| t.iter().filter_map(|(k, v)| Some((k.to_string(), v.as_str().filter(|v| *v != DEFAULT)?.to_string()))).collect()))
 }
 
-/// Sets `key` (`None` removes it, and a table it leaves empty), and saves the file.
+/// Sets `key` (`None` puts it back to its default), and saves the file.
 pub fn set(key: &str, v: Option<impl Into<Value>>) {
     #[cfg(test)]
     if TEST_CONFIG.with(|cell| cell.borrow().is_some()) {
         TEST_CONFIG.with(|cell| {
             if let Some(c) = cell.borrow_mut().as_mut() {
-                apply_set(&mut c.doc, key, v.map(Into::into));
+                apply_set(&mut c.doc, key, v.map(Into::into).or_else(|| every::default(key)));
             }
         });
         return;
     }
+    let shortcuts = every::shortcuts();
     let Ok(mut c) = config().write() else { return };
-    apply_set(&mut c.doc, key, v.map(Into::into));
+    // First, so that the setting has its place and its comment.
+    every::fill(&mut c.doc, &shortcuts);
+    apply_set(&mut c.doc, key, v.map(Into::into).or_else(|| every::default(key)));
     save(&mut c);
 }
 
@@ -266,7 +285,17 @@ fn apply_set(doc: &mut DocumentMut, key: &str, v: Option<Value>) {
                 };
                 at = t;
             }
-            at.insert(leaf, Item::Value(v));
+            // In its place, with what's written over it and beside it.
+            match at.get_mut(leaf) {
+                Some(Item::Value(old)) => {
+                    let decor = old.decor().clone();
+                    *old = v;
+                    *old.decor_mut() = decor;
+                }
+                _ => {
+                    at.insert(leaf, Item::Value(v));
+                }
+            }
         }
         None => remove(doc.as_table_mut(), &parts),
     }
@@ -340,30 +369,46 @@ pub fn reload() -> bool {
 
 /// The file `from` in place of this one, if it reads (why not, else). The app applies it next.
 pub fn import(text: &str) -> Result<(), String> {
-    let doc = parse(text)?;
-    let stamp = crate::store::config_import(text)?;
+    let mut doc = parse(text)?;
+    every::fill(&mut doc, &every::shortcuts());
+    let stamp = crate::store::config_import(&doc.to_string())?;
     *config().write().unwrap_or_else(|e| e.into_inner()) = Config { doc, broken: None, stamp };
     changed();
     Ok(())
 }
 
-/// The file as it is now, `version` alone while everything is the default.
-fn contents(c: &Config) -> String {
-    if c.doc.is_empty() { format!("version = {VERSION}\n") } else { c.doc.to_string() }
-}
-
-/// The file as it is now, for a copy of it.
+/// Every setting, those not in the file at their defaults, for a copy of it.
 pub fn export() -> String {
-    with(contents)
+    let mut doc = with(|c| c.doc.clone());
+    every::fill(&mut doc, &every::shortcuts());
+    doc.to_string()
 }
 
-/// The file, written (`version` alone) if nothing has been set yet, to show it to the person.
+/// The file with every setting in it, written if it lacks any (once a launch, after its first
+/// frame, and before the file is shown).
+pub fn complete() {
+    let shortcuts = every::shortcuts();
+    let Ok(mut c) = config().write() else { return };
+    if c.broken.is_none() && every::fill(&mut c.doc, &shortcuts) {
+        c.stamp = crate::store::config_save(&c.doc.to_string()).or(c.stamp);
+    }
+}
+
+/// `complete`, the first time it's called, on its own thread.
+#[cfg(feature = "fs")]
+pub fn complete_once() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        if let Err(e) = std::thread::Builder::new().name("settings".into()).spawn(complete) {
+            tracing::warn!("can't write {FILE} whole: {e}");
+        }
+    });
+}
+
+/// The file, complete, to show it to the person.
 pub fn ensure() -> Option<PathBuf> {
     let path = path()?;
-    if !path.exists() && with(|c| c.broken.is_none()) {
-        let text = with(contents);
-        let _ = crate::store::config_save(&text);
-    }
+    complete();
     Some(path)
 }
 
@@ -394,7 +439,7 @@ pub fn problems() -> Vec<String> {
                 Kind::Integer => v.is_some_and(Value::is_integer),
                 Kind::Text => v.is_some_and(Value::is_str),
                 Kind::Switch => v.is_some_and(Value::is_bool),
-                Kind::List => v.and_then(Value::as_array).is_some_and(|a| a.iter().all(Value::is_str)),
+                Kind::List => v.is_some_and(|v| v.as_str() == Some(DEFAULT) || v.as_array().is_some_and(|a| a.iter().all(Value::is_str))),
             };
             if !fits {
                 out.push(match kind {

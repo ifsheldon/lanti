@@ -456,6 +456,8 @@ pub fn follow_config(s: &mut App) {
     crate::scene3d::reread(s);
     crate::recents::reread(s);
     crate::tools::load(s);
+    crate::rail::follow(s);
+    crate::edit::stamping::reread(s);
 }
 
 pub fn init() -> App {
@@ -508,7 +510,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         active: 0,
         page_color: crate::page_color::State::read(),
         mark_color: crate::mark_color::State::read(),
-        tab_layout: TabLayout::default(),
+        tab_layout: crate::rail::placed(TabLayout::default()),
         tab_groups: Vec::new(),
         // No two windows give a tab the same number: the documents know their views by it.
         next_id: (id - 1) * 1_000_000 + 1,
@@ -645,10 +647,10 @@ fn restore(app: &mut App, boot: Option<&'static crate::boot::Boot>) {
         app.folds = b.folds.clone();
         app.reading_docs = b.reading.clone();
         (app.window, app.last_view) = (b.window, b.view.clone());
-        app.viewport = crate::boot::viewport_guess(b.sidebar, b.tab_layout);
+        app.viewport = crate::boot::viewport_guess(b.sidebar, crate::rail::placed(b.tab_layout));
         app.canvas = app.viewport;
         app.scale = crate::boot::scale_guess();
-        app.tab_layout = b.tab_layout;
+        app.tab_layout = crate::rail::placed(b.tab_layout);
         app.tab_groups = b.tab_groups.clone();
         for t in b.tabs.lock().unwrap().drain(..) {
             let mut tab = Tab::new(t.id, t.path.clone());
@@ -705,7 +707,7 @@ fn restore(app: &mut App, boot: Option<&'static crate::boot::Boot>) {
 pub fn restore_session(app: &mut App, sess: &Session) {
     app.sidebar = sess.sidebar;
     crate::edit::restore_panel(app, &sess.sidebar_panel);
-    app.tab_layout = sess.tab_layout;
+    app.tab_layout = crate::rail::placed(sess.tab_layout);
     app.tab_groups = sess.tab_groups.clone();
     app.recent = sess.recent.clone();
     crate::recents::restore(app, &sess.recent_meta);
@@ -980,6 +982,10 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     // After the first frame: prepare Vision in the background (once; see ocr::warm_up).
     if crate::launch::page_shown() {
         s.ocr.warm_up(s.headless);
+    }
+    #[cfg(feature = "fs")]
+    if crate::launch::first_frame() {
+        crate::config::complete_once();
     }
     // A Start tab is called New tab in the language now (one picked in Settings since it opened).
     for t in s.tabs.iter_mut().filter(|t| t.start && t.title != reader_i18n::t::mobile_new_tab()) {

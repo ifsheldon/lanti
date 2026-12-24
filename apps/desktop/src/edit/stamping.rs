@@ -136,7 +136,8 @@ pub fn sync_store(s: &mut App) {
     let rev = crate::store::blobs_generation();
     if s.edit.sp.lib.is_some() && s.edit.sp.loaded_gen != rev {
         let prev_name = s.edit.sp.lib.as_ref().map(|l| l.name.clone()).unwrap_or_default();
-        if let Some(l) = crate::store::stamps_open(s.dirs.as_ref()) {
+        if let Some(mut l) = crate::store::stamps_open(s.dirs.as_ref()) {
+            l.name = own_name();
             if s.edit.sp.name.text == prev_name {
                 s.edit.sp.name = TextEdit::new(&l.name);
             }
@@ -154,7 +155,8 @@ fn lib(s: &mut App) -> Option<&mut Library> {
     let rev = crate::store::blobs_generation();
     if s.edit.sp.lib.is_none() || s.edit.sp.loaded_gen != rev {
         let prev_name = s.edit.sp.lib.as_ref().map(|l| l.name.clone());
-        let l = crate::store::stamps_open(s.dirs.as_ref())?;
+        let mut l = crate::store::stamps_open(s.dirs.as_ref())?;
+        l.name = own_name();
         if prev_name.as_deref().is_none_or(|p| s.edit.sp.name.text == p) {
             s.edit.sp.name = TextEdit::new(&l.name);
         }
@@ -163,6 +165,23 @@ fn lib(s: &mut App) -> Option<&mut Library> {
         s.edit.sp.cells = None;
     }
     s.edit.sp.lib.as_mut()
+}
+
+/// The name standard stamps carry, in the settings file; the library's own is a copy of it.
+const NAME: &str = "stamp-name";
+
+fn own_name() -> String {
+    crate::config::string(NAME).unwrap_or_default().trim().to_string()
+}
+
+/// The settings file changed: its name on the stamps, and in Settings' field.
+pub fn reread(s: &mut App) {
+    let n = own_name();
+    if let Some(l) = s.edit.sp.lib.as_mut().filter(|l| l.name != n) {
+        l.name.clone_from(&n);
+        s.edit.sp.name = TextEdit::new(&n);
+        s.edit.sp.cells = None;
+    }
 }
 
 /// The name standard stamps carry.
@@ -1026,6 +1045,7 @@ pub fn settings_opened(s: &mut App) {
 
 fn set_name(s: &mut App) {
     let n = s.edit.sp.name.text.trim().to_string();
+    crate::config::set(NAME, Some(n.as_str()));
     if let Some(Err(e)) = lib(s).map(|l| l.set_name(&n)) {
         s.edit.sp.file_note = Some(t::stamps_cant_file(e));
     }

@@ -30,7 +30,7 @@ fn each_job_starts_fresh_and_the_last_dialog_wins() {
         assert_eq!(Orientation::configured(), Portrait);
         Orientation::set_auto(true);
         assert_eq!(Orientation::configured(), Auto);
-        assert!(!crate::config::export().contains("auto-orientation"));
+        assert_eq!(crate::config::switch("print.auto-orientation"), Some(true));
     });
 }
 

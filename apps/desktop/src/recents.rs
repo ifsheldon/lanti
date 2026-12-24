@@ -334,10 +334,10 @@ mod tests {
             close(&mut s, "/c.pdf");
             assert!(s.recent.is_empty(), "a file closed while the list is off is kept");
 
-            // Back on: the defaults again, nothing left in the file.
+            // Back on: the defaults again, written in the file.
             super::set_enabled(&mut s, true);
             crate::session::set_reopens(&mut s, true);
-            assert_eq!(crate::config::export(), "version = 1\n");
+            assert_eq!((crate::config::switch("recent-files"), crate::config::switch("reopen-documents")), (Some(true), Some(true)));
             open(&mut s, "/d.pdf");
             assert_eq!(s.session().tabs.len(), 1);
             close(&mut s, "/d.pdf");

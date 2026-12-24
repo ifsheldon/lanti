@@ -186,9 +186,13 @@ pub fn menu(s: &mut App, _tx: &mut Tx) {
     for l in Language::all() {
         rows = rows.item(Item::new(l.tag(), l.name()).checked(chosen == Some(l)));
     }
-    crate::own_menu::open(s, t::language_system(), rows.done(), At::Under("language".into()), |_, picked, _| match picked {
-        "system" => choose(None),
-        tag => choose(Language::from_tag(tag)),
+    crate::own_menu::open(s, t::language_system(), rows.done(), At::Under("language".into()), |s, picked, _| {
+        match picked {
+            "system" => choose(None),
+            tag => choose(Language::from_tag(tag)),
+        }
+        // One that reads the other way: the tabs stay on their side.
+        crate::rail::follow(s);
     });
 }
 

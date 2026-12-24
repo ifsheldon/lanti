@@ -2231,7 +2231,7 @@ mod tests {
             let (cx, cy) = rt.find("tools-large-icons").expect("customizer large-icons checkbox");
             click(&mut rt, cx, cy);
             assert!(!rt.state.large_icons);
-            assert_eq!(crate::config::switch("toolbar.large-icons"), None);
+            assert_eq!(crate::config::switch("toolbar.large-icons"), Some(false));
             assert_eq!(rect(&rt, "toolbar")[3], TOOLBAR_H);
             let restored = rect(&rt, "sidebar");
             assert_eq!((restored[2], restored[3]), (28.0, 28.0));
