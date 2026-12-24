@@ -145,7 +145,11 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     if g.json {
         return print_json(&doc);
     }
-    let names = |ps: &[PersonDoc]| ps.iter().map(|p| if p.given.is_empty() { p.family.clone() } else { format!("{}, {}", p.family, p.given) }).collect::<Vec<_>>().join("; ");
+    let name = |p: &PersonDoc| {
+        let family = if p.von.is_empty() { p.family.clone() } else { format!("{} {}", p.von, p.family) };
+        if p.given.is_empty() { family } else { format!("{family}, {}", p.given) }
+    };
+    let names = |ps: &[PersonDoc]| ps.iter().map(name).collect::<Vec<_>>().join("; ");
     let mut out = vec![format!("{}  ({})", doc.key, doc.path)];
     let mut field = |k: &str, v: Option<String>| {
         if let Some(v) = v.filter(|v| !v.is_empty()) {
