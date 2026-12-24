@@ -211,7 +211,7 @@ fn dry(plan: &zotero::Plan) -> zotero::Report {
         items,
         notes: plan.notes.iter().map(|n| n.parent.join(&n.note.name)).collect(),
         note_problems: plan.notes.iter().flat_map(|n| n.note.problems().into_iter().map(|p| (n.title.clone(), p))).collect(),
-        pictures: plan.pictures.len(),
+        pictures: plan.pictures.iter().filter(|p| p.from.is_some()).count(),
         collections: plan.folders.iter().filter(|f| !f.is_dir()).count(),
         ..zotero::Report::default()
     }

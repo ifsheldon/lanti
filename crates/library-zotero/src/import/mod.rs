@@ -5,7 +5,7 @@
 mod complete;
 mod fill;
 
-use crate::plan::{FileJob, ItemJob, Left, MoreJob, Plan, Problem};
+use crate::plan::{FileJob, ItemJob, Left, LoosePicture, MoreJob, Plan, Problem};
 use crate::source::Data;
 use fill::{Came, Run};
 use lanti_library::fsio::{self, at_once, write_atomic};
@@ -469,12 +469,27 @@ fn loose(run: &Run, report: &mut Report) {
         report.note_problems.extend(problems.into_iter().map(|p| (n.title.clone(), p)));
     }
     // A failure here is tried again by the next import, as the picture is still not there.
-    let copied = at_once(&run.plan.pictures, |p| clone::copy_file(&p.from, &p.to).and_then(|_| fsio::sync(&p.to)));
-    report.pictures = copied.iter().filter(|r| r.is_ok()).count();
-    for (p, e) in run.plan.pictures.iter().zip(copied).filter_map(|(p, r)| Some((p, r.err()?))) {
-        let name = p.to.file_name().unwrap_or_default().to_string_lossy();
-        report.note_problems.push((String::new(), Problem::of_file("unreadable_file", &name, format!("{}: {e}", p.from.display()))));
+    for p in &run.plan.pictures {
+        match picture(p) {
+            Ok(()) => report.pictures += usize::from(p.from.is_some()),
+            Err(e) => {
+                let name = p.to.file_name().unwrap_or_default().to_string_lossy();
+                let at = e.path.as_deref().unwrap_or(&p.to).display();
+                report.note_problems.push((String::new(), Problem::of_file("unreadable_file", &name, format!("{at}: {}", e.message))));
+            }
+        }
     }
+}
+
+/// Put a picture beside its note, which then no longer says it is to come: deleted here, it stays
+/// deleted.
+fn picture(p: &LoosePicture) -> Result<()> {
+    if let Some(from) = &p.from {
+        clone::copy_file(from, &p.to).and_then(|_| fsio::sync(&p.to)).map_err(|e| Error::io(from, e))?;
+    }
+    let text = fsio::read_opt(&p.note)?.unwrap_or_default();
+    let rest: String = text.split_inclusive('\n').filter(|l| l.trim() != p.line).collect();
+    if rest == text { Ok(()) } else { write_atomic(&p.note, rest.as_bytes()) }
 }
 
 /// Carry out `plan` in the project `lib` was read from. `progress` is called as
