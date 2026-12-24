@@ -750,6 +750,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= stale(s, tx);
     changed |= remember::poll(s, tx);
     changed |= shelf::poll(s, tx);
+    changed |= clip::poll(s, tx);
     changed |= export::poll(s);
     changed |= exchange::poll(s);
     changed |= reffile::poll(s, tx);
@@ -1070,33 +1071,7 @@ pub fn copy_key(s: &mut App, tx: &mut Tx) {
 
 /// The selected items' `ref.bib` as they are on disk, a blank line between.
 pub fn copy_bibtex(s: &mut App, tx: &mut Tx) {
-    let read: Result<Vec<String>, String> = targets(s).iter().map(|i| bib_text(i).map_err(|e| format!("{}: {e}", i.key))).collect();
-    match read {
-        Ok(texts) if !texts.is_empty() => {
-            let mut text = texts.join("\n\n");
-            text.push('\n');
-            tx.copy(text);
-            s.library.copied = Some("bib");
-            let words = reader_i18n::t::library_copied_bibtex(texts.len() as u64);
-            let words = match tour::copied() {
-                // No space after Chinese's and Japanese's full stop, which is as wide as one.
-                Some(last) => format!("{words}{}{last}", if words.ends_with('。') { "" } else { " " }),
-                None => words,
-            };
-            notice::show(s, words, None);
-        }
-        Ok(_) => {}
-        Err(e) => s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_copy_bibtex().to_string(), details: Some(e), shown: false }),
-    }
-}
-
-/// The item's `ref.bib` as it is on disk, or its entry written out where there's no disk.
-fn bib_text(item: &Item) -> lanti_library::Result<String> {
-    let text = match &item.bib {
-        Some(e) if !ON_DISK => e.to_canonical(),
-        _ => item.read_bib()?.0,
-    };
-    Ok(text.trim_end().to_string())
+    clip::copy_text(s, tx);
 }
 
 /// Export BibTeX…: the project's `.bib`, where the person chooses (`lib bib -o`).

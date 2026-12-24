@@ -22,9 +22,11 @@
 //! another, as the clipboard is every window's. A cut pastes once; a copy can be pasted
 //! again (the second time the paper is in that project already, and says so).
 
+use super::jobs::Job;
 use super::moves::{self, Carry, Todo};
 use super::{Failed, notice};
 use crate::app::App;
+use crate::windows::Id;
 use lanti_library::Item;
 use lanti_library::transfer::{Mode, What};
 use reader_i18n::t;
@@ -43,13 +45,38 @@ pub struct Held {
     from: Option<Vec<String>>,
     /// The items' folders: dimmed while cut.
     dirs: HashSet<PathBuf>,
-    /// The text put on the system clipboard: a paste of exactly this is ours.
-    text: String,
+    /// The text put on the system clipboard: a paste of exactly this is ours. None while it is
+    /// being read, for what the clipboard holds then is still what it was.
+    text: Option<String>,
+}
+
+/// More items than this have their BibTeX read on a thread: thousands of files take a while, and
+/// a few are on the clipboard before the key is up.
+const AT_ONCE: usize = 50;
+
+/// What reading them came to: each one's text, or why one can't be read.
+type Read = Result<Vec<String>, String>;
+
+/// Items' BibTeX being read for the clipboard.
+struct Reading {
+    window: Id,
+    job: Job<Read>,
+    then: Then,
+}
+
+/// What the text is for.
+enum Then {
+    /// Copy or Cut (`Clip::held`), and what is said of it; for an empty collection, its path.
+    Held { words: String, empty: String },
+    /// Copy BibTeX.
+    Bib,
 }
 
 #[derive(Default)]
 pub struct Clip {
     held: Option<Held>,
+    /// The last one asked for: one before it no longer goes on the clipboard.
+    reading: Option<Reading>,
 }
 
 /// Cut and Copy can run: the library shows a project and nothing is being typed in.
@@ -106,27 +133,119 @@ fn take(s: &mut App, tx: &mut Tx, mode: Mode, coll: Option<String>) {
             (items.iter().map(|i| What::Item(i.key.clone())).collect(), s.library.pick.parts(), items, words)
         }
     };
-    let read: Result<Vec<String>, String> = items.iter().map(|i| i.read_bib().map(|(text, _)| text.trim_end().to_string()).map_err(|e| format!("{}: {}", i.key, super::why::why_at(&e)))).collect();
+    // An empty collection has no BibTeX: its path, so the clipboard still holds something that
+    // is ours to recognise.
+    let empty = match what.first() {
+        Some(What::Collection(p)) => p.join("/"),
+        _ => String::new(),
+    };
     let dirs: HashSet<PathBuf> = items.iter().map(|i| i.dir.clone()).collect();
-    let mut text = match read {
-        Ok(texts) => texts.join("\n\n"),
+    let texts = texts(&items);
+    s.library.back.clip.borrow_mut().held = Some(Held { mode, root, what, from, dirs, text: None });
+    s.library.back.redraw();
+    read(s, texts, Then::Held { words, empty }, tx);
+}
+
+/// Copy BibTeX: the selected items' alone.
+pub(super) fn copy_text(s: &mut App, tx: &mut Tx) {
+    let items = super::targets(s);
+    if !items.is_empty() {
+        let texts = texts(&items);
+        read(s, texts, Then::Bib, tx);
+    }
+}
+
+/// Where the BibTeX of one item comes from: its file as it is on disk, or its entry written out
+/// where there's no disk.
+type Text = (String, Result<PathBuf, String>);
+
+fn texts(items: &[&Item]) -> Vec<Text> {
+    items
+        .iter()
+        .map(|i| {
+            let entry = i.bib.as_ref().filter(|_| !super::ON_DISK).map(lanti_library::bibtex::Entry::to_canonical);
+            (i.key.clone(), entry.map_or_else(|| Ok(i.dir.clone()), Err))
+        })
+        .collect()
+}
+
+fn read(s: &mut App, texts: Vec<Text>, then: Then, tx: &mut Tx) {
+    if matches!(then, Then::Bib) {
+        // What was being copied before never reaches the clipboard, to be pasted from there.
+        s.library.back.clip.borrow_mut().held.take_if(|h| h.text.is_none());
+    }
+    let few = texts.len() <= AT_ONCE || !super::ON_DISK;
+    let work = move || {
+        let one = |(key, from): (String, Result<PathBuf, String>)| {
+            let text = match from {
+                Ok(dir) => lanti_library::item::read_bib(&dir).map_err(|e| format!("{key}: {}", super::why::why_at(&e)))?.0,
+                Err(text) => text,
+            };
+            Ok(text.trim_end().to_string())
+        };
+        texts.into_iter().map(one).collect::<Read>()
+    };
+    if few {
+        s.library.back.clip.borrow_mut().reading = None;
+        landed(s, work(), then, tx);
+    } else {
+        let reading = Reading { window: s.library.me, job: Job::spawn("library-copy", work), then };
+        s.library.back.clip.borrow_mut().reading = Some(reading);
+    }
+}
+
+/// Once a frame: the text read on a thread, onto the clipboard.
+pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
+    let done = {
+        let back = &s.library.back;
+        let mut c = back.clip.borrow_mut();
+        // The window that asked says so, or any when it has closed.
+        let Some(r) = c.reading.as_ref().filter(|r| r.window == s.library.me || !back.windows.is_open(r.window)).and_then(|r| r.job.poll()) else { return false };
+        c.reading.take().map(|x| (r, x.then))
+    };
+    if let Some((r, then)) = done {
+        landed(s, r.unwrap_or_else(|e| Err(super::why::why(&e))), then, tx);
+    }
+    true
+}
+
+fn landed(s: &mut App, r: Read, then: Then, tx: &mut Tx) {
+    let texts = match r {
+        Ok(texts) => texts,
         Err(e) => {
+            // Nothing is on the clipboard, so nothing is there to paste.
+            s.library.back.clip.borrow_mut().held.take_if(|h| h.text.is_none());
+            s.library.back.redraw();
             s.library.failed = Some(Failed { title: t::library_couldnt_copy_bibtex().to_string(), details: Some(e), shown: false });
             return;
         }
     };
-    // An empty collection has no BibTeX: its path, so the clipboard still holds something that
-    // is ours to recognise.
-    if text.is_empty() {
-        if let Some(What::Collection(p)) = what.first() {
-            text = p.join("/");
-        }
-    } else {
+    let n = texts.len() as u64;
+    let mut text = texts.join("\n\n");
+    if !text.is_empty() {
         text.push('\n');
     }
-    tx.copy(text.clone());
-    s.library.back.clip.borrow_mut().held = Some(Held { mode, root, what, from, dirs, text });
-    s.library.back.redraw();
+    let words = match then {
+        Then::Held { words, empty } => {
+            if text.is_empty() {
+                text = empty;
+            }
+            if let Some(h) = &mut s.library.back.clip.borrow_mut().held {
+                h.text = Some(text.clone());
+            }
+            words
+        }
+        Then::Bib => {
+            s.library.copied = Some("bib");
+            let words = t::library_copied_bibtex(n);
+            match super::tour::copied() {
+                // No space after Chinese's and Japanese's full stop, which is as wide as one.
+                Some(last) => format!("{words}{}{last}", if words.ends_with('。') { "" } else { " " }),
+                None => words,
+            }
+        }
+    };
+    tx.copy(text);
     notice::show(s, words, None);
 }
 
@@ -199,7 +318,7 @@ pub fn paste_link_command(_s: &mut App, tx: &mut Tx) {
 fn ours(s: &App, content: &rune::ClipboardContent) -> bool {
     let mut c = s.library.back.clip.borrow_mut();
     let Some(h) = &c.held else { return false };
-    if content.files().is_empty() && content.text() == h.text {
+    if h.text.as_deref().is_none_or(|t| content.files().is_empty() && content.text() == t) {
         return true;
     }
     c.held = None;
