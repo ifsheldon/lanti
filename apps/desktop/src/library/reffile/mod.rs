@@ -48,6 +48,8 @@ pub const EXTENSIONS: [&str; 5] = ["bib", "ris", "nbib", "enw", "ciw"];
 const MAYBE: [&str; 6] = ["xml", "json", "txt", "rdf", "mrc", "marc"];
 /// The most a file of no telling name is read to see what it is.
 const SNIFF: u64 = 64 * 1024 * 1024;
+/// And the most that is read as it is opened, which takes a millisecond.
+const AT_ONCE: u64 = 64 * 1024;
 /// The columns shown at first: a file's entries go by their keys.
 const COLUMNS: [Column; 4] = [Column::CitationKey, Column::Authors, Column::Year, Column::Venue];
 

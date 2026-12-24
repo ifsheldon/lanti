@@ -1,9 +1,10 @@
 //! The files' tabs: opened, closed, moved, and kept for the next start.
 
 use super::doc::read;
-use super::{Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, commit, doc, find, shown_id, view};
+use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, commit, doc, find, shown_id, view};
 use crate::app::App;
 use crate::edit::Closing;
+use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
 use std::cell::RefCell;
@@ -188,8 +189,8 @@ pub fn openable(options: rune::FileDialogOptions) -> rune::FileDialogOptions {
 }
 
 /// Whether the file at `path` is one to open here: by its name, or for a name that says nothing,
-/// for all that can be told without reading it whole. What is in it is told once it is read, on a
-/// thread, and it goes on to the reader then (`landed`).
+/// by what is in it. A large one is taken for one until it is read, on a thread, and goes on to
+/// the reader when it isn't (`landed`).
 pub fn is(path: &Path) -> bool {
     if !crate::library::ON_DISK {
         return false;
@@ -198,10 +199,12 @@ pub fn is(path: &Path) -> bool {
         return !path.is_dir();
     }
     let maybe = path.extension().is_none_or(|e| MAYBE.iter().any(|x| e.eq_ignore_ascii_case(x)));
-    if !maybe || std::fs::metadata(path).map_or(true, |m| !m.is_file() || m.len() > SNIFF) {
+    let Some(len) = std::fs::metadata(path).ok().filter(|m| maybe && m.is_file() && m.len() <= SNIFF).map(|m| m.len()) else { return false };
+    if !matches!(crate::files::probe(path), crate::files::Probe::NotPdf) {
         return false;
     }
-    matches!(crate::files::probe(path), crate::files::Probe::NotPdf)
+    let ext = path.extension().map(|e| e.to_string_lossy());
+    len > AT_ONCE || std::fs::read(path).is_ok_and(|b| RefFile::read(&b, ext.as_deref()).is_ok())
 }
 
 /// The file at `path` opened in a tab, or the tab it is in shown. False when it isn't one to
