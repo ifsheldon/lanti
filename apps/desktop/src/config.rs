@@ -393,7 +393,9 @@ pub fn complete() {
     let shortcuts = every::shortcuts();
     let Ok(mut c) = config().write() else { return };
     if c.broken.is_none() && every::fill(&mut c.doc, &shortcuts) {
-        c.stamp = crate::store::config_save(&c.doc.to_string()).or(c.stamp);
+        if let Some(stamp) = crate::store::config_save(&c.doc.to_string()) {
+            c.stamp = Some(stamp);
+        }
     }
 }
 
