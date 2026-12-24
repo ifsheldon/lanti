@@ -30,6 +30,32 @@ Zotero.Lanti = new function() {
 		return { state: answer.lanti.ready ? 'ready' : 'empty', shows: !!answer.lanti.shows };
 	};
 
+	/** What each window of ours is given, by its address */
+	const given = new Map();
+
+	/**
+	 * Open a window of ours for `tab`. What it is about isn't in its address: a browser keeps the
+	 * addresses of closed windows on disk, and for one opened from a private window too.
+	 *
+	 * @param {String} path - the page to show; it asks for `data` with Zotero.Lanti.given()
+	 */
+	this.openWindow = async function (path, data, options, tab) {
+		const url = `${browser.runtime.getURL(path)}?${tab.id}`;
+		// As text, which keeps the order of a list
+		const text = JSON.stringify(data);
+		given.set(url, text);
+		return Zotero.Connector_Browser.openWindow(url, {
+			...options,
+			onClose() {
+				if (given.get(url) === text) given.delete(url);
+				options.onClose?.();
+			}
+		}, tab);
+	};
+
+	/** @returns {Promise<String>} what the window of ours at `url` was given; nothing after it closed */
+	this.given = async url => given.get(url);
+
 	/** The tabs a window of our own is being opened for */
 	const opening = new Set();
 
@@ -37,22 +63,21 @@ Zotero.Lanti = new function() {
 	 * Save a page that can't show our panel from a window of our own (saveWindow/), or bring up the
 	 * one that is open for it already.
 	 *
-	 * @param {Object} page - what the window has of the page: `url`, `title`, `contentType`
+	 * @param {Object} about - what the window has of the page: `url`, `title`, `contentType`
 	 */
-	this.saveInWindow = async function (tab, page) {
+	this.saveInWindow = async function (tab, about) {
 		if (opening.has(tab.id)) return;
 		opening.add(tab.id);
 		try {
-			const address = browser.runtime.getURL('saveWindow/saveWindow.html') + `?${tab.id}#`;
-			const there = (await browser.tabs.query({})).find(({ url }) => url?.startsWith(address));
+			const page = 'saveWindow/saveWindow.html';
+			const address = `${browser.runtime.getURL(page)}?${tab.id}`;
+			const there = (await browser.tabs.query({})).find(({ url }) => url == address);
 			if (there) {
 				await browser.windows.update(there.windowId, { focused: true });
 				await Zotero.Messaging.sendMessage('saveWindow.pressed', null, there);
 				return;
 			}
-			await Zotero.Connector_Browser.openWindow(
-				address + encodeURIComponent(JSON.stringify({ ...page, tabID: tab.id })),
-				{ width: 400, height: 200 }, tab);
+			await this.openWindow(page, { ...about, tabID: tab.id }, { width: 400, height: 200 }, tab);
 		}
 		finally {
 			opening.delete(tab.id);

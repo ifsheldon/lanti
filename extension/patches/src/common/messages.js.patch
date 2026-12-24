@@ -44,7 +44,7 @@
  		openTab: false,
  		openConfigEditor: false,
  		openPreferences: false,
-@@ -222,32 +201,12 @@
+@@ -222,31 +201,12 @@
  	ItemSaver: {
  		saveAttachmentToZotero: true,
  		saveStandaloneAttachmentToZotero: true,
@@ -73,16 +73,16 @@
 -				}
 -			}
 -		}
- 	},
++	},
 +	// What the app is doing, and bringing it up: see lanti.js.
 +	Lanti: {
 +		status: true,
++		given: true,
 +		open: true
-+	},
+ 	},
  	Errors: {
  		log: false,
- 		getErrors: true,
-@@ -280,41 +239,11 @@
+@@ -280,41 +240,11 @@
  		},
  		receiveChunk: true
  	},
@@ -124,7 +124,7 @@
  		clear: false
  	},
  	Proxies: {
-@@ -326,12 +255,6 @@
+@@ -326,12 +256,6 @@
  	},
  	WebRequestIntercept: {
  		replaceUserAgent: true,

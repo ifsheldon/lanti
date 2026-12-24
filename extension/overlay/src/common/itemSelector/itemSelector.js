@@ -21,8 +21,10 @@ async function load() {
 	Zotero.i18n.translateFragment(document);
 	const $ = (id) => document.getElementById(id);
 
+	const given = await Zotero.Lanti.given(window.location.href);
+	if (!given) return window.close();
 	let offered;
-	[tabID, offered] = JSON.parse(decodeURIComponent(window.location.hash.slice(1)));
+	[tabID, offered] = JSON.parse(given);
 	const rows = Object.entries(offered).map(([link, item]) => {
 		// Most scripts give a title, some an object that says it is ticked to begin with
 		const title = item?.title ?? item;

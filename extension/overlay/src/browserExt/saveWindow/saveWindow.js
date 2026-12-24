@@ -64,9 +64,11 @@ async function close() {
 
 async function load() {
 	document.body.classList.toggle('firefox', Zotero.isFirefox);
-	const page = JSON.parse(decodeURIComponent(window.location.hash.slice(1)));
-	Zotero.savedPage = { ...page, fit, close };
 	Zotero.Messaging.init();
+	const given = await Zotero.Lanti.given(window.location.href);
+	if (!given) return close();
+	const page = JSON.parse(given);
+	Zotero.savedPage = { ...page, fit, close };
 	await Zotero.i18n.init();
 	Zotero.i18n.translateFragment(document);
 	Zotero.Connector_Types.init();

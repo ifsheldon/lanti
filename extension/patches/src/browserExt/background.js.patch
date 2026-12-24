@@ -9,7 +9,7 @@
  		});
  	}
  	
-@@ -340,16 +340,17 @@
+@@ -340,16 +340,15 @@
  	 * Called to display select items dialog
  	 */
  	this.onSelect = async function(items, tab) {
@@ -24,16 +24,14 @@
 +			return await new Promise((resolve, reject) => {
  				let tabInfo = this.getTabInfo(tab.id);
  				tabInfo.selectCallback = resolve;
-+				Zotero.Connector_Browser.openWindow(
-+					browser.runtime.getURL("itemSelector/itemSelector.html")
-+						+ "#" + encodeURIComponent(JSON.stringify([tab.id, items])),
++				Zotero.Lanti.openWindow("itemSelector/itemSelector.html", [tab.id, items],
 +					// Closing the window is saying no: a choice made there has arrived before it closes
 +					{width: 640, height: 480, onClose: () => resolve(false)}, tab
 +				).catch(reject);
  			});
  		}
  		finally {
-@@ -369,13 +370,8 @@
+@@ -369,13 +368,8 @@
  	 * @param [String|Boolean] version - either `false` or version string from X-Zotero-Version header
  	 */
  	this.onStateChange = function(version) {
@@ -49,10 +47,11 @@
  	}
  	
  	this.onTabActivated = function(tab) {
-@@ -400,22 +396,6 @@
+@@ -399,22 +393,6 @@
+ 		return _browserAction(tab);
  	}
  	
- 	/**
+-	/**
 -	 * Called if Zotero version is determined to be incompatible with Standalone
 -	 */
 -	this.newerVersionRequiredPrompt = function() {
@@ -68,11 +67,10 @@
 -		});
 -	}
 -
--	/**
+ 	/**
  	 * Checks whether a given frame has any matching translators. Injects translation code
  	 * into the first frame on the page or if translators are found.
- 	 * 
-@@ -616,14 +596,6 @@
+@@ -616,14 +594,6 @@
  		}
  	};
  
@@ -87,8 +85,14 @@
  	this.openWindow = async function(url, options={}, tab=null) {
  		if (!tab) {
  			tab = await getCurrentTab();
-@@ -646,6 +618,13 @@
- 			top: options.top
+@@ -643,9 +613,18 @@
+ 			width: options.width,
+ 			height: options.height,
+ 			left: options.left,
+-			top: options.top
++			top: options.top,
++			// A private window's is private too. Elsewhere pages of an extension don't open in one.
++			...(Zotero.isFirefox && { incognito: tab.incognito })
  		});
  		
 +		if (typeof options.onClose == 'function') {
@@ -101,9 +105,14 @@
  		// Fix positioning in Chrome when window is on second monitor
  		// https://bugs.chromium.org/p/chromium/issues/detail?id=137681
  		if (win.left < options.left) {
-@@ -658,12 +637,6 @@
+@@ -656,14 +635,10 @@
+ 		// this one might actually get fixed, unlike the one above
+ 		if (Zotero.isFirefox) {
  			await Zotero.Promise.delay(1000);
- 			browser.windows.update(win.id, {width: win.width+1});
+-			browser.windows.update(win.id, {width: win.width+1});
++			// The width it has by now, which may not be the first one (saveWindow/). It may have closed.
++			browser.windows.get(win.id).then(({ width }) => browser.windows.update(win.id, { width: width + 1 }))
++				.catch(Zotero.logError);
  		}
 -		if (typeof options.onClose == 'function') {
 -			browser.windows.onRemoved.addListener(function onClose(id) {
@@ -114,7 +123,7 @@
  		return win;
  	};
  	
-@@ -765,7 +738,7 @@
+@@ -765,7 +740,7 @@
  		if (!tab) {
  			tab = await getCurrentTab();
  		}
@@ -123,7 +132,7 @@
  		if (!tab.active || tab.id < 0) return;
  		let url = tab.url || tab.pendingUrl;
  		if (!url) {
-@@ -819,7 +792,6 @@
+@@ -819,7 +794,6 @@
  		if (translators && translators.length) {
  			_showTranslatorIcon(tab, translators[0]);
  			_showTranslatorContextMenuItem(translators, saveMenuID);
@@ -131,7 +140,7 @@
  		} else if (isPDF) {
  			Zotero.Connector_Browser._showPDFIcon(tab);
  		} else {
-@@ -849,18 +821,6 @@
+@@ -849,18 +823,6 @@
  	// context menu item onclick event not supported in event pages (i.e. MV3),
  	// so we handle all clicks in a single handler
  	const _contextMenuHandlers = {
@@ -150,7 +159,7 @@
  		"zotero-context-menu-webpage-withoutSnapshot-save": function (info, tab) {
  			Zotero.Connector_Browser.saveAsWebpage(tab, 0);
  		},
-@@ -932,16 +892,16 @@
+@@ -932,16 +894,16 @@
  		Zotero.Connector.checkIsOnline().then(function(isOnline) {
  			var icon, title;
  			if (isOnline) {
@@ -170,7 +179,7 @@
  				title = Zotero.getString('browserAction_status_offline', ZOTERO_CONFIG.CLIENT_NAME);
  			}
  			if (typeof message === 'string') {
-@@ -1003,11 +963,7 @@
+@@ -1003,11 +965,7 @@
  			tabId: tab.id,
  			path: getToolbarIconPaths(Zotero.ItemTypes.getImageSrc("webpage-gray"))
  		});
@@ -183,7 +192,7 @@
  		browser.action.setTitle({tabId: tab.id, title});
  	}
  
-@@ -1033,37 +989,13 @@
+@@ -1033,37 +991,13 @@
  		}
  	}
  
@@ -224,7 +233,7 @@
  	}
  
  	function _showPDFContextMenuItem(parentID) {
-@@ -1141,7 +1073,7 @@
+@@ -1141,7 +1075,7 @@
  	function _showMessageButton(tab) {
  		browser.action.setIcon({
  			tabId: tab.id,
@@ -233,7 +242,7 @@
  		});
  		browser.action.setTitle({
  			tabId: tab.id,
-@@ -1235,13 +1167,6 @@
+@@ -1235,13 +1169,6 @@
  		if (_isBetaBuildBeyondExpiration) {
  			Zotero.Messaging.sendMessage('expiredBetaBuild')
  		}
@@ -247,7 +256,7 @@
  		else if(tabInfo.translators && tabInfo.translators.length) {
  			Zotero.Connector_Browser.saveWithTranslator(tab, 0, {fallbackOnFailure: true});
  		}
-@@ -1255,9 +1180,7 @@
+@@ -1255,9 +1182,7 @@
  					}
  				);
  			} else {
