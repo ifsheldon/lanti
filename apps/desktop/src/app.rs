@@ -444,6 +444,7 @@ pub fn apply_config(s: &mut App, agents: [bool; 2]) {
 /// What this window keeps a copy of from the settings, as they are now.
 pub fn follow_config(s: &mut App) {
     crate::page_color::reread(s);
+    crate::mark_color::reread(s);
     s.apply_page_theme_default();
     crate::reading::reread(s);
     crate::js::reread(s);
@@ -502,7 +503,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         tabs: Vec::new(),
         active: 0,
         page_color: crate::page_color::State::read(),
-        mark_color: crate::mark_color::State::default(),
+        mark_color: crate::mark_color::State::read(),
         tab_layout: TabLayout::default(),
         tab_groups: Vec::new(),
         // No two windows give a tab the same number: the documents know their views by it.

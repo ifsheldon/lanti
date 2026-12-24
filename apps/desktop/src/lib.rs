@@ -79,6 +79,7 @@ pub mod ocr_view;
 #[cfg(all(any(windows, target_os = "linux"), feature = "ocr-native"))]
 pub mod ocr_models;
 pub mod outline;
+pub mod own_colors;
 pub mod own_menu;
 pub mod palette;
 pub mod tab_search;

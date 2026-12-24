@@ -11,10 +11,9 @@ use crate::edit::markup::COLORS;
 use lanti_library::color::{ORANGE, PINK, hex, parse};
 use reader_i18n::t;
 use rune::{Color, El, TextEdit, Tx, row};
-use rune_kit::{Button, ButtonVariant, ColorPicker, ColorPickerLabel, Dialog, Hsv, Kit};
+use rune_kit::{Button, ButtonVariant, ColorPicker, Dialog, Hsv, Kit};
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::Mutex;
 
 pub const KEY: &str = "mark-colors";
 /// How many of one's own there can be: with the six, what a menu shows without scrolling.
@@ -74,8 +73,10 @@ fn bytes(rgb: [f64; 3]) -> Rgb {
 }
 
 fn listed(rgb: [f64; 3], light: bool) -> Option<usize> {
-    let near = |c: Color| [c.r, c.g, c.b].iter().zip(rgb).all(|(a, b)| (f64::from(*a) - b).abs() < 1.5 / 255.0);
-    (0..NAMED + own().len()).find(|i| near(crate::edit::markup::color(*i, light)))
+    let near = |c: [f64; 3]| c.iter().zip(rgb).all(|(a, b)| (a - b).abs() < 1.5 / 255.0);
+    let named = |i: usize| crate::edit::markup::color(i, light);
+    let mine = || own().iter().position(|c| near(c.map(|v| f64::from(v) / 255.0)));
+    (0..NAMED).find(|i| near([named(*i).r, named(*i).g, named(*i).b].map(f64::from))).or_else(|| mine().map(|n| NAMED + n))
 }
 
 /// The number of the picked mark's colour, the list lengthened by it if it isn't there.
@@ -91,20 +92,8 @@ pub fn label(i: usize) -> &'static str {
         None => COLORS[i % NAMED].0.text(),
         Some(ORANGE) => t::colour_orange(),
         Some(PINK) => t::colour_pink(),
-        Some(c) => lasting(hex(c).to_uppercase()),
+        Some(c) => crate::own_colors::lasting(hex(c).to_uppercase()),
     }
-}
-
-/// A label lasts as long as the app: one is made for each colour named.
-fn lasting(words: String) -> &'static str {
-    static MADE: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
-    let mut made = MADE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(w) = made.iter().find(|w| **w == words) {
-        return w;
-    }
-    let words: &'static str = words.leak();
-    made.push(words);
-    words
 }
 
 /// The colours as a menu's rows, `now` checked, and under them the picker's.
@@ -122,10 +111,36 @@ type Use = Rc<dyn Fn(&mut App, usize)>;
 
 #[derive(Default)]
 pub struct State {
+    /// The colours of one's own the tools' numbers were given for (`reread`).
+    own: Vec<Rgb>,
     then: Option<Use>,
     light: bool,
     hsv: Hsv,
     hex: TextEdit,
+}
+
+impl State {
+    pub fn read() -> State {
+        State { own: own(), ..State::default() }
+    }
+}
+
+/// The settings changed, here or in another window: the tools go on in the colours they had, under
+/// the numbers those have now, and in the first when theirs is gone.
+pub fn reread(s: &mut App) {
+    let now = own();
+    let was = std::mem::replace(&mut s.mark_color.own, now.clone());
+    if was == now {
+        return;
+    }
+    let moved = |i: usize| match i.checked_sub(NAMED) {
+        None => i,
+        Some(n) => was.get(n).and_then(|c| now.iter().position(|o| o == c)).map_or(0, |n| NAMED + n),
+    };
+    let mk = &mut s.edit.mk;
+    (mk.color, mk.ink) = (moved(mk.color), moved(mk.ink));
+    // White comes before the colours.
+    mk.fill = mk.fill.map(|f| f.checked_sub(1).map_or(0, |i| moved(i) + 1));
 }
 
 /// The picker, starting from colour `now`; `then` uses the one picked.
@@ -149,8 +164,8 @@ fn close(s: &mut App) {
     s.mark_color.then = None;
 }
 
-/// The colour in the picker added to one's own, unless the list has it, and used. The oldest makes
-/// room when there are as many as there can be.
+/// The colour in the picker added to one's own, unless the list has it, and used. The oldest that
+/// no tool draws with makes room when there are as many as there can be.
 fn take(s: &mut App) {
     let Some(then) = s.mark_color.then.take() else { return };
     let c = s.mark_color.hsv.to_srgb8();
@@ -160,10 +175,13 @@ fn take(s: &mut App) {
     }
     let mut all = own();
     if all.len() >= MOST {
-        all.remove(0);
+        let mk = &s.edit.mk;
+        let used = [Some(mk.color), Some(mk.ink), mk.fill.and_then(|f| f.checked_sub(1))];
+        all.remove((0..all.len()).find(|n| !used.contains(&Some(NAMED + n))).unwrap_or(0));
     }
     all.push(c);
     keep(&all);
+    reread(s);
     then(s, NAMED + all.len() - 1);
 }
 
@@ -173,15 +191,7 @@ fn delete(s: &mut App) {
     let Some(n) = all.iter().position(|o| *o == c) else { return };
     all.remove(n);
     keep(&all);
-    // The tools go on in a colour that is there.
-    let mk = &mut s.edit.mk;
-    for i in [&mut mk.color, &mut mk.ink] {
-        if *i == NAMED + n {
-            *i = 0;
-        } else if *i > NAMED + n {
-            *i -= 1;
-        }
-    }
+    reread(s);
     if let Some(next) = all.get(n).or(all.last()) {
         put(s, *next);
     }
@@ -195,13 +205,7 @@ pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let now = st.hsv.to_srgb8();
     let picker = ColorPicker::new(st.hsv)
         .size(300.0, 160.0)
-        .labels(|l| match l {
-            ColorPickerLabel::Square => Some(t::page_colour_shade().into()),
-            ColorPickerLabel::SquareValue { saturation, brightness } => Some(format!("{saturation}%, {brightness}%")),
-            ColorPickerLabel::Hue => Some(t::page_colour_hue().into()),
-            ColorPickerLabel::Hex => Some(t::page_colour_code().into()),
-            _ => None,
-        })
+        .labels(crate::own_colors::picker_label)
         .on_change(|s: &mut App, hsv, _: &mut Tx| s.mark_color.hsv = hsv)
         .hex_field(&st.hex, |s: &mut App| &mut s.mark_color.hex)
         .build(k);

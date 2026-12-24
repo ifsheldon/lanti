@@ -13,8 +13,7 @@ use reader_core::PageTheme;
 use reader_i18n::t;
 use rune::{Color, El, TextEdit, Tx, col, row, text};
 use reader_view_core::tiles::solid_color;
-use rune_kit::{Button, ButtonVariant, ColorPicker, ColorPickerLabel, ControlSize, Hsv, Kit};
-use std::sync::Mutex;
+use rune_kit::{Button, ButtonVariant, ColorPicker, ControlSize, Hsv, Kit};
 
 pub const KEY: &str = "page-color";
 pub const OWN_KEY: &str = "page-colors";
@@ -139,21 +138,8 @@ pub fn name(n: usize) -> &'static str {
         Some("black") => t::page_colour_black(),
         Some("snow") => t::page_colour_snow(),
         Some("sepia") => t::reading_theme_sepia(),
-        _ => lasting(t::page_colour_custom(n + 1 - OWN)),
+        _ => crate::own_colors::lasting(t::page_colour_custom(n + 1 - OWN)),
     }
-}
-
-/// A command's title lasts as long as the app; one with a number in it is made once for each
-/// number and language.
-fn lasting(words: String) -> &'static str {
-    static MADE: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
-    let mut made = MADE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(w) = made.iter().find(|w| **w == words) {
-        return w;
-    }
-    let words: &'static str = words.leak();
-    made.push(words);
-    words
 }
 
 /// The settings changed: the chosen one's colours as they hold them.
@@ -286,13 +272,7 @@ fn pickers(s: &App, k: &Kit, w: f32, gap: f32) -> El {
         ColorPicker::new(p.hsv)
             .label(label)
             .size(w, (w * 0.5).max(80.0))
-            .labels(|l| match l {
-                ColorPickerLabel::Square => Some(t::page_colour_shade().into()),
-                ColorPickerLabel::SquareValue { saturation, brightness } => Some(format!("{saturation}%, {brightness}%")),
-                ColorPickerLabel::Hue => Some(t::page_colour_hue().into()),
-                ColorPickerLabel::Hex => Some(t::page_colour_code().into()),
-                _ => None,
-            })
+            .labels(crate::own_colors::picker_label)
             .on_change(move |s: &mut App, hsv, _: &mut Tx| which(&mut s.page_color).hsv = hsv)
             .on_commit(|s: &mut App, _, _: &mut Tx| change(s))
             .hex_field(&p.hex, move |s: &mut App| &mut which(&mut s.page_color).hex)
