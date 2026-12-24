@@ -20,12 +20,18 @@ const MAX_TEXT: u64 = 256 << 20;
 /// The file at `path`, opened to be read, with what `fstat` says of it. Only a regular file: a
 /// project can be someone else's, and in it a link to `/dev/zero` has no end.
 pub(crate) fn open(path: &Path) -> std::io::Result<(File, Metadata)> {
+    let plain = |meta: Metadata| {
+        // Not `is_dir`: devices, pipes and sockets are what this is for.
+        #[expect(clippy::filetype_is_file, reason = "whatever isn't a plain file is refused, links having been followed")]
+        let is = meta.file_type().is_file();
+        is.ok_or_else(|| std::io::Error::new(ErrorKind::InvalidInput, "isn't a regular file")).map(|()| meta)
+    };
+    // Before it is opened too: opening a pipe waits until someone writes to it.
+    #[cfg(unix)]
+    plain(std::fs::metadata(path)?)?;
     let f = File::open(path)?;
-    let meta = f.metadata()?;
-    // Not `is_dir`: devices, pipes and sockets are what this is for.
-    #[expect(clippy::filetype_is_file, reason = "whatever isn't a plain file is refused, links having been followed")]
-    let plain = meta.file_type().is_file();
-    if plain { Ok((f, meta)) } else { Err(std::io::Error::new(ErrorKind::InvalidInput, "isn't a regular file")) }
+    let meta = plain(f.metadata()?)?;
+    Ok((f, meta))
 }
 
 /// The file's text and when it last changed (Unix seconds), `None` when it doesn't exist. The
