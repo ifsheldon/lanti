@@ -34,6 +34,21 @@ Zotero.Lanti = new function() {
 	 * The address only opens the app: it carries nothing, and the app takes nothing from it.
 	 */
 	this.open = async function (tab) {
+		if (Zotero.isFirefox) {
+			// Where no program takes the address, Firefox puts an error page in the paper's place,
+			// but not when a script in the page asks for it.
+			try {
+				await browser.scripting.executeScript({
+					target: { tabId: tab.id },
+					func: () => { document.location.href = 'lanti://open'; }
+				});
+				return;
+			}
+			catch (e) {
+				// A page that takes no scripts, such as a PDF
+				Zotero.debug(`Lanti.open: ${e}`);
+			}
+		}
 		await browser.tabs.update(tab.id, { url: 'lanti://open' });
 	};
 };

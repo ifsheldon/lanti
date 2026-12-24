@@ -129,30 +129,34 @@ ItemSaver.prototype = {
 	},
 
 	/**
-	 * Fetch the items' PDFs (in the background page) and give them to the app, one after another:
-	 * a site that sees many asked for at once stops answering.
+	 * Fetch the items' PDFs (in the background page) and give them to the app. All are asked for at
+	 * once, and the background page takes them one after another: what is still waiting there comes
+	 * even when this page is left.
 	 */
 	async savePDFs(items, attachmentCallback) {
-		for (let item of items) {
-			for (let attachment of item.attachments) attachmentCallback(attachment, 0);
-		}
-		for (let item of items) {
-			for (let attachment of item.attachments) {
-				try {
-					Zotero.debug(`ItemSaver.savePDFs: Saving attachment ${attachment.url}`);
-					attachmentCallback(attachment, 0);
-					// Safari background page fetch doesn't send user's cookies, so we try to
-					// fetch the attachment in the content script
-					await ItemSaver.fetchAttachmentSafari(attachment);
-					item.report = await Zotero.ItemSaver.saveAttachmentToZotero(attachment, this._sessionID);
-					attachmentCallback(attachment, 100);
-				}
-				catch (e) {
-					Zotero.debug(`ItemSaver.savePDFs: Failed to save attachment ${attachment.url}: ${e}`);
-					Zotero.logError(e);
-					attachmentCallback(attachment, false, e);
-				}
+		let all = items.flatMap(item => item.attachments.map(attachment => ({ item, attachment })));
+		for (let { attachment } of all) attachmentCallback(attachment, 0);
+		const save = async ({ item, attachment }) => {
+			try {
+				Zotero.debug(`ItemSaver.savePDFs: Saving attachment ${attachment.url}`);
+				// Safari background page fetch doesn't send user's cookies, so we try to
+				// fetch the attachment in the content script
+				await ItemSaver.fetchAttachmentSafari(attachment);
+				item.report = await Zotero.ItemSaver.saveAttachmentToZotero(attachment, this._sessionID);
+				attachmentCallback(attachment, 100);
 			}
+			catch (e) {
+				Zotero.debug(`ItemSaver.savePDFs: Failed to save attachment ${attachment.url}: ${e}`);
+				Zotero.logError(e);
+				attachmentCallback(attachment, false, e);
+			}
+		};
+		if (Zotero.isSafari) {
+			// Fetched here, in the page: a site that sees many asked for at once stops answering
+			for (let one of all) await save(one);
+		}
+		else {
+			await Promise.all(all.map(save));
 		}
 	},
 

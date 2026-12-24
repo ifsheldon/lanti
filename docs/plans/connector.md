@@ -109,7 +109,7 @@ extension/build.sh
 
 ### 还缺环境的
 
-- [ ] Firefox：构建出来了（`target/extension/firefox`），没有在 Firefox 里跑过。装了 Firefox 之后，在 `about:debugging` 的“此 Firefox”里临时载入它的 `manifest.json`，把上面几条再走一遍。
+- [ ] Firefox：2026-12-24 在 Linux 的 Firefox 162 里走过一遍，存单篇、存多篇、重复、普通网页、PLOS 都行（收的一方是 `lib connector`）。还没试的：从链接打开真的应用；没有程序接 `lanti:` 时留在原页（之后才改的）；在 macOS 和 Windows 上。
 - [ ] Windows 和 Linux：存一篇，从扩展打开应用，常驻后台。有的 Linux 桌面不显示托盘图标，这时要另有办法退出。
 
 ## 用官方扩展试用
@@ -160,11 +160,9 @@ extension/build.sh
 提交之前（要填的内容在 [connector-stores.md](connector-stores.md)）：
 
 - [x] Mozilla、Chrome 和 Edge 的开发者账号，由所有者来开（2026-12-24）。
-- [ ] 在 Firefox 里跑一遍（见“还缺环境的”）：构建出来以后还没有在 Firefox 里打开过。
 - [ ] 先公开发布应用、更新官网。没有应用，审核员试不了扩展；隐私页的新文字也要在官网上。
 - [ ] 扩展自己的版本号。现在取应用的版本，去掉了 `-alpha.2` 这样的后缀，所以两个 alpha 版的扩展都是 0.1.0；商店不收版本号没变的包。
 - [ ] 界面里说清楚扩展读取用户点按钮时的那一页，照 Chrome 的要求让用户同意。
-- [ ] 在 Linux 上从源码包构建一次，和这里的比。同一台 Mac 上从源码包构建，结果逐字节相同；Mozilla 的审核员用 Ubuntu。
 
 上架之后：
 
