@@ -39,7 +39,7 @@
 
 use crate::fsio::{is_safe_relative, write_atomic};
 use crate::ingest::dup::{self, Rule};
-use crate::ingest::{refuse_symlinks, remove_path, sweep, temp_in};
+use crate::ingest::{Hidden, hidden, into_place, refuse_symlinks, temp_in};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
 use crate::link::{self, Link, State, Unlinked};
 use crate::rename;
@@ -48,7 +48,6 @@ use crate::{Error, Result, collection, guard, key, lock};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io::ErrorKind;
-use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -292,22 +291,21 @@ fn rekey_in(dir: &Path, old: &str, new: &str) -> Result<()> {
     Ok(())
 }
 
-/// An item folder's copy under a hidden name, removed unless it is put in place.
-type Stage = DropGuard<PathBuf, fn(PathBuf)>;
+/// The folder `src` copied into the new folder `dst`, checked byte for byte: what is there of `src`
+/// goes next.
+pub(crate) fn copy_checked(src: &Path, dst: &Path) -> Result<()> {
+    copy_tree(src, dst, "", true, &mut Vec::new())?;
+    verify_tree(src, dst)
+}
 
-/// The item folder `src` copied under a hidden name in `there`, which is there. With `moving`,
-/// checked byte for byte (the original is removed next). And the links not copied.
-fn copy_to_stage(src: &Path, there: &Path, key: &str, moving: bool) -> Result<(Stage, Vec<String>)> {
-    sweep(there);
-    let stage = temp_in(there, &format!("copying-{key}"));
-    #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
-    std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
-    let stage: Stage = DropGuard::new(stage, remove_path);
+/// The item folder `src` copied into the hidden folder `stage`, and the links not copied. With
+/// `moving`, checked (the original is removed next).
+fn copy_to_stage(src: &Path, stage: Hidden, moving: bool) -> Result<(Hidden, Vec<String>)> {
     let mut skipped = Vec::new();
-    copy_tree(src, &stage, "", moving, &mut skipped)?;
     if moving {
-        verify_tree(src, &stage)?;
+        copy_checked(src, &stage)?;
     } else {
+        copy_tree(src, &stage, "", false, &mut skipped)?;
         for name in [BIB_FILE, METADATA_FILE, LOCK_FILE, ANNOTATION_FILE] {
             let file = stage.join(name);
             make_writable(&file).map_err(|e| Error::io(&file, e))?;
@@ -338,17 +336,15 @@ fn make_writable(file: &Path) -> std::io::Result<()> {
 
 /// The copy in `stage` to its place `fin`, its key changed from `old` on the way. Whole or not at
 /// all: the folder appears with every file in it.
-fn put_in_place(stage: Stage, fin: &Path, old: &str) -> Result<()> {
+fn put_in_place(stage: &Hidden, fin: &Path, old: &str) -> Result<()> {
     let new = fin.file_name().map_or_default(|n| n.to_string_lossy());
     if !key::same(old, &new) {
-        rekey_in(&stage, old, &new)?;
+        rekey_in(stage, old, &new)?;
     }
     if fin.exists() {
         return Err(Error::new("key_exists", format!("{} exists", fin.display())).at(fin));
     }
-    std::fs::rename(&*stage, fin).map_err(|e| Error::io(fin, e))?;
-    DropGuard::dismiss(stage);
-    Ok(())
+    into_place(stage, fin)
 }
 
 /// Every file and folder in the tree `dir`, with its size and time: whether a copy of it is still
@@ -409,7 +405,8 @@ pub(crate) fn move_item(from: &Path, to: &Path) -> Result<()> {
     match rename_to(from, to, &k) {
         Err(e) if e.code == OTHER_DISK => {
             let _item = guard::item(from)?;
-            put_in_place(copy_to_stage(from, to.parent().unwrap_or(to), &k, true)?.0, to, &k)?;
+            let beside = to.parent().unwrap_or(to);
+            put_in_place(&copy_to_stage(from, hidden(beside, beside)?, true)?.0, to, &k)?;
             remove_original(from, to)
         }
         r => r,
@@ -430,7 +427,7 @@ struct Copied<'a> {
     coll: Vec<String>,
     /// `None` when the original was written to while it was being copied, for a move: it is
     /// copied again once no one can.
-    stage: Option<Stage>,
+    stage: Option<Hidden>,
     /// For a move to another file system: the original as it was before it was copied.
     was: Option<Vec<(PathBuf, u64, Option<SystemTime>)>>,
     /// Its line in the report.
@@ -720,7 +717,7 @@ impl<'a> Run<'a> {
             (self.held, self.stale) = (None, true);
             self.since.get_or_insert_with(Instant::now);
             let was = if moving { Some(stamps(&item.dir).map_err(|e| Error::io(&item.dir, e))?) } else { None };
-            Ok(match copy_to_stage(&item.dir, &self.waits, &item.key, moving) {
+            Ok(match copy_to_stage(&item.dir, hidden(&self.waits, parent)?, moving) {
                 Ok((stage, skipped)) => (was, Some(stage), skipped),
                 Err(_) if was.is_some() && was != stamps(&item.dir).ok() => (was, None, Vec::new()),
                 Err(e) => return Err(e),
@@ -757,12 +754,12 @@ impl<'a> Run<'a> {
                 // Written to since it was copied (an annotation): copied again, now that no one can.
                 let stage = match stage.filter(|_| was.is_none() || was == stamps(&item.dir).ok()) {
                     Some(stage) => stage,
-                    None => copy_to_stage(&item.dir, &self.waits, &item.key, true)?.0,
+                    None => copy_to_stage(&item.dir, hidden(&self.waits, &parent)?, true)?.0,
                 };
                 if was.is_none() {
-                    return put_in_place(stage, &fin, &item.key).map(|()| fin);
+                    return put_in_place(&stage, &fin, &item.key).map(|()| fin);
                 }
-                link::in_place_of(there.as_deref(), || put_in_place(stage, &fin, &item.key))?;
+                link::in_place_of(there.as_deref(), || put_in_place(&stage, &fin, &item.key))?;
                 remove_original(&item.dir, &fin).map(|()| fin)
             });
             self.done(item, fin, &refs, &coll, line, mode);

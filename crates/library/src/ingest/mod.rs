@@ -17,7 +17,7 @@ pub mod web;
 
 pub use complete::Completed;
 pub use request::{Input, Request, as_is, blank, classify, entry_of, from_bib_text, from_text, is_blank, losses, named_in, not_references, unsure};
-pub use staged::{Staged, copy_hashing, hidden, looks_like_pdf, refuse_symlinks};
+pub use staged::{Hidden, Staged, copy_hashing, hidden, into_place, looks_like_pdf, refuse_symlinks};
 pub use version::{Relocated, Slot};
 
 use crate::bibtex::{self, Entry};
@@ -29,7 +29,7 @@ use crate::scan::Library;
 use crate::{Error, Result, collection};
 use dup::Rule;
 use land::{BATCH, NewItem, PdfFile, Ready};
-pub(crate) use staged::{remove_path, sweep, temp_in};
+pub(crate) use staged::{remove_path, temp_in};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use version::{Source, ToDownload};
@@ -376,7 +376,12 @@ impl<'a> Ingest<'a> {
     /// A hidden folder for an item whose PDF comes before its key; a dry run's is in the system's
     /// temporary folder, for it writes nothing into the project.
     fn stage(&mut self, opts: &AddOptions) -> Result<Staged> {
-        if opts.dry_run { Staged::within(&std::env::temp_dir()) } else { Staged::within(self.target(&opts.collection)?.root()) }
+        if opts.dry_run {
+            let temp = std::env::temp_dir();
+            return Staged::within(&temp, &temp);
+        }
+        let to = self.target(&opts.collection)?;
+        Staged::within(to.root(), &to.dir)
     }
 
     fn duplicate_by_ids(&self, ids: &EntryIds, opts: &AddOptions) -> std::result::Result<(), AddError> {

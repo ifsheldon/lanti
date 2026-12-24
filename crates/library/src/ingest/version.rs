@@ -2,7 +2,7 @@
 //! its arXiv paper.
 
 use super::land::PdfFile;
-use super::staged::{hidden, home, reserve};
+use super::staged::{hidden, home, into_place, reserve};
 use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, remove_path, temp_in, web};
 use crate::bibtex::Entry;
 use crate::ids::{self, EntryIds};
@@ -183,8 +183,8 @@ impl Ingest<'_> {
         if let Source::File(p) = &from {
             self.same_file(p.hash.as_deref(), &item.dir, &name, opts)?;
         }
-        // The PDF first, in a hidden folder on the disk it goes to.
-        let wait = if opts.dry_run { None } else { Some(hidden(&home(&self.lib.project, &item.dir).refs)?) };
+        // The PDF first, in a hidden folder.
+        let wait = if opts.dry_run { None } else { Some(hidden(&home(&self.lib.project, &item.dir).refs, &item.dir)?) };
         let mut pdf = match (from, &wait) {
             (Source::File(p), None) => p,
             (Source::File(p), Some(w)) => p.copied_into(w)?,
@@ -217,7 +217,7 @@ impl Ingest<'_> {
         let attachment = LockEntry { name, hash: pdf.hash.clone(), url: pdf.url.clone() };
         if let Some(from) = pdf.path().filter(|_| !opts.dry_run) {
             lock.upsert(&attachment);
-            std::fs::rename(from, &target).map_err(|e| Error::io(&target, e))?;
+            into_place(from, &target)?;
             item::write_lock(&dir, &lock)?;
             self.read_again(pos);
         }

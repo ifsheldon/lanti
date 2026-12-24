@@ -25,7 +25,7 @@ const OURS: &[&str] = &[".adding-", ".copying-"];
 
 /// Take away what a killed program left in `dir` more than a day ago: nobody comes back for it, and
 /// a staging folder can hold a whole PDF. Once for each folder in a run.
-pub(crate) fn sweep(dir: &Path) {
+fn sweep(dir: &Path) {
     if !SWEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(dir.to_path_buf()) {
         return;
     }
@@ -87,7 +87,7 @@ pub fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
 }
 
 /// Remove a file or folder: what a [`DropGuard`] over a staging folder or a temporary file runs
-/// on every way out of an add, unless the add kept it (`DropGuard::dismiss`).
+/// on every way out of an add, unless the add kept it (it isn't there any more then).
 pub(crate) fn remove_path(p: PathBuf) {
     // Undoing an add that failed, whose error is what's reported. What a failure here leaves is
     // a staging folder or a partial file that `sweep` takes away another day; this crate has no
@@ -117,27 +117,55 @@ fn taken(dir: &Path) -> Error {
     Error::new("key_exists", format!("{} exists", dir.display())).at(dir)
 }
 
-/// A new hidden folder in `there` for files on their way in, taken away again when this is dropped.
-pub fn hidden(there: &Path) -> Result<DropGuard<PathBuf, fn(PathBuf)>> {
-    sweep(there);
-    let stage = temp_in(there, "adding");
-    // Not create_dir_all: a folder already there is someone else's to keep.
-    #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
-    std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
-    Ok(DropGuard::new(stage, remove_path))
+/// A hidden folder, taken away again when this is dropped.
+pub type Hidden = DropGuard<PathBuf, fn(PathBuf)>;
+
+/// A new hidden folder for files on their way to `to`, a collection's folder or an item's, below
+/// the reference directory `refs`: in `refs` itself, which no one renames while files are copied or
+/// downloaded, as they may the others. Where nothing can be made there (it is read-only, and the
+/// collection isn't), in `to`. While either isn't there yet, in the nearest folder that is.
+/// [`into_place`] takes what was put in it from there.
+pub fn hidden(refs: &Path, to: &Path) -> Result<Hidden> {
+    let made = |dir: &Path| {
+        let there = dir.ancestors().find(|d| d.is_dir()).ok_or_else(|| Error::new("io", format!("no folder to make {} in", dir.display())).at(dir))?;
+        sweep(there);
+        let stage = temp_in(there, "adding");
+        // Not create_dir_all: a folder already there is someone else's to keep.
+        #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
+        std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;
+        Ok(DropGuard::new(stage, remove_path as fn(PathBuf)))
+    };
+    made(refs).or_else(|e| made(to).or(Err(e)))
+}
+
+/// The file or folder `from`, in a [`hidden`] folder or one itself, to its place `to`, whose folder
+/// is there: whole or not at all. On another file system than the reference directory (a collection
+/// can be a disk of its own) it is copied once more, beside its place, and `from` stays for its
+/// folder to take away. For a caller that holds the project, so nothing is renamed meanwhile.
+pub fn into_place(from: &Path, to: &Path) -> Result<()> {
+    let io = |e| Error::io(to, e);
+    match std::fs::rename(from, to) {
+        Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices => {}
+        r => return r.map_err(io),
+    }
+    let parent = to.parent().unwrap_or(to);
+    let near = hidden(parent, parent)?;
+    if from.is_dir() {
+        crate::transfer::copy_checked(from, &near)?;
+        return std::fs::rename(&*near, to).map_err(io);
+    }
+    let copy = near.join("copy");
+    crate::clone::copy_file(from, &copy).and_then(|_| crate::fsio::sync(&copy)).and_then(|()| std::fs::rename(&copy, to)).map_err(io)
 }
 
 /// A new item's folder while its files are put into it: hidden, on the disk it goes to, and taken
 /// away again unless it is put in place, so an item is there whole or not at all.
-pub struct Staged(DropGuard<PathBuf, fn(PathBuf)>);
+pub struct Staged(Hidden);
 
 impl Staged {
-    /// For an item that goes somewhere below the reference directory `refs` ([`Staged::place_as`]
-    /// says where): in `refs` itself, which no one renames while files are copied or downloaded, as
-    /// they may the collection. While it isn't there yet, in the nearest folder that is.
-    pub fn within(refs: &Path) -> Result<Staged> {
-        let there = refs.ancestors().find(|d| d.is_dir()).ok_or_else(|| Error::new("io", format!("no folder to make {} in", refs.display())).at(refs))?;
-        hidden(there).map(Staged)
+    /// For an item that goes into `collection`, below the reference directory `refs` ([`hidden`]).
+    pub fn within(refs: &Path, collection: &Path) -> Result<Staged> {
+        hidden(refs, collection).map(Staged)
     }
 
     /// Where the files go for now.
@@ -154,8 +182,6 @@ impl Staged {
         if let Some(parent) = dir.parent() {
             std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
         }
-        std::fs::rename(&*self.0, dir).map_err(|e| Error::io(dir, e))?;
-        DropGuard::dismiss(self.0);
-        Ok(())
+        into_place(&self.0, dir)
     }
 }

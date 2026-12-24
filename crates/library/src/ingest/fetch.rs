@@ -4,7 +4,7 @@
 //! only `https://` is followed.
 
 use super::Services;
-use super::staged::{hidden, home};
+use super::staged::{hidden, home, into_place};
 use super::version::{is_there, pinned};
 use crate::lock::LockEntry;
 use crate::net::DownloadOptions;
@@ -65,7 +65,7 @@ pub fn fetch(project: &Project, m: &Missing, services: &Services<'_>) -> Result<
     // The lock and the folders come from other people: `assets -> /elsewhere` would take the
     // folders made and the file out of the project.
     super::refuse_symlinks(&m.dir, &m.entry.name)?;
-    let wait = hidden(&home(project, &m.dir).refs)?;
+    let wait = hidden(&home(project, &m.dir).refs, &m.dir)?;
     let tmp = wait.join("fetch");
     let got = services.downloader.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, https_only: true }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
     let hash = got.hash;
@@ -102,7 +102,7 @@ pub fn fetch(project: &Project, m: &Missing, services: &Services<'_>) -> Result<
     if !matches!((parent.canonicalize(), m.dir.canonicalize()), (Ok(p), Ok(d)) if p.starts_with(&d)) {
         return Err(Error::new("invalid_argument", format!("{} isn't inside its item's folder (a symlink?)", m.entry.name)).at(&target));
     }
-    std::fs::rename(&tmp, &target).map_err(|e| Error::io(&target, e))?;
+    into_place(&tmp, &target)?;
     if hash_recorded {
         item::write_lock(&m.dir, &l)?;
     }

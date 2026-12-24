@@ -311,7 +311,7 @@ impl Ingest<'_> {
 /// A new item's files written into a hidden folder (made here and given back, unless its PDF is
 /// in one already), and the item they make.
 fn write(n: &Named) -> Result<(Option<Staged>, Item)> {
-    let made = if n.new.stage.is_none() { Some(Staged::within(n.to.root())?) } else { None };
+    let made = if n.new.stage.is_none() { Some(Staged::within(n.to.root(), &n.to.dir)?) } else { None };
     let Some(stage) = n.new.stage.as_ref().or(made.as_ref()).map(Staged::path) else { return Err(Error::new("io", "no folder to write in")) };
     let attachment = n.attachment();
     let mut files = Vec::new();

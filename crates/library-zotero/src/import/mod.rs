@@ -153,7 +153,7 @@ fn has_place(job: &ItemJob) -> Result<()> {
 fn make<'a>(run: &Run, at: usize, job: &'a ItemJob, out: &mut Outcome) -> Result<Made<'a>> {
     // Looked at again when it is put there; nothing is copied for one that can't be.
     has_place(job)?;
-    let staged = Staged::within(&run.waits(&job.parent))?;
+    let staged = Staged::within(&run.waits(&job.parent), &job.parent)?;
     let stage = staged.path();
     let assets = stage.join(ASSETS_DIR);
     let came = run.files(stage, &job.files, out)?;
