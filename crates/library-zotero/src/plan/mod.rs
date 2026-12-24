@@ -270,7 +270,7 @@ impl One<'_> {
         let mut out: Vec<Words> = self.notes.iter().filter(|n| is_written(&n.html)).map(|n| Words { of: n.object.id, title: n.title.clone(), html: &n.html }).collect();
         out.extend(self.attachments(data).filter(|(_, a)| is_written(&a.note)).map(|(_, a)| {
             let title = a.title.trim();
-            let name = last_part(&a.path).trim_prefix("storage:").trim_prefix("attachments:");
+            let name = a.file_name();
             let called = if name.is_empty() || !(title.is_empty() || PLAIN_TITLES.contains(&title.to_lowercase().as_str())) { title } else { name };
             Words { of: a.object.id, title: format!("{} notes", names::split(called).0), html: &a.note }
         }));
@@ -471,7 +471,7 @@ impl Planner<'_> {
         let (home, others) = self.folders.choose(&item.collections, one.library);
         let parent = self.folders.dir(&home);
         let also: Vec<PathBuf> = others.iter().map(|o| self.folders.dir(o)).collect();
-        let file_name = one.file.and_then(|f| self.data.attachments.get(f)).map(|a| last_part(a.path.trim_start_matches("storage:")).to_string());
+        let file_name = one.file.and_then(|f| self.data.attachments.get(f)).map(|a| a.file_name().to_string());
         let (k, old_key) = self.key(&mut e, item, old, file_name.as_deref(), &also.iter().chain([&parent]).collect::<Vec<_>>());
         let mut c = self.contents(one, &k);
         if let Some(o) = &old_key {
@@ -508,9 +508,8 @@ fn missing(a: &Attachment, f: &Found) -> Problem {
 fn alone(data: &Data) -> Vec<(usize, Item)> {
     let own = data.attachments.iter().enumerate().filter(|(_, a)| a.parent.is_none() && a.held != Held::Embedded);
     own.map(|(i, a)| {
-        let name = last_part(&a.path);
-        let title = if a.title.trim().is_empty() { name } else { a.title.trim() };
-        let stem = names::split(title.trim_start_matches("storage:")).0;
+        let title = if a.title.trim().is_empty() { a.file_name() } else { a.title.trim() };
+        let stem = names::split(title).0;
         let mut fields = vec![("title".to_string(), stem.to_string())];
         fields.extend(web(&a.url).map(|u| ("url".to_string(), u)));
         (i, Item { object: a.object.clone(), kind: if a.held == Held::Url { "webpage" } else { "document" }.to_string(), fields, creators: Vec::new(), collections: a.collections.clone(), related: Vec::new() })

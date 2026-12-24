@@ -63,6 +63,12 @@ pub struct Outcome {
     pub pages: Vec<ReadAt>,
 }
 
+impl Outcome {
+    fn error(&self) -> Option<Error> {
+        if let Status::Failed(e) = &self.status { Some(e.clone()) } else { None }
+    }
+}
+
 /// A file Zotero's reader had open, for the caller to keep where it keeps such things.
 #[derive(Clone, Debug)]
 pub struct ReadAt {
@@ -446,7 +452,7 @@ fn items(run: &Run, lib: &mut Library, stop: &AtomicBool, told: &dyn Fn(usize)) 
     });
     done.sort_by_key(|(at, _)| *at);
     let full = run.full.load(Ordering::Relaxed);
-    let error = error.or_else(|| done.iter().filter(|_| full).find_map(|(_, o)| if let Status::Failed(e) = &o.status { Some(e.clone()) } else { None }));
+    let error = error.or_else(|| done.iter().filter(|_| full).find_map(|(_, o)| o.error()));
     (done.into_iter().map(|(_, o)| o).collect(), error)
 }
 
@@ -541,7 +547,7 @@ pub fn run(plan: &Plan, data: &Data, lib: &mut Library, by: Option<&str>, stop: 
     let more = more(&run, stop, &|| progress(Progress { done: done.fetch_add(1, Ordering::Relaxed) + 1, total }));
     report.stopped = more.iter().any(Option::is_none) || run.full.load(Ordering::Relaxed);
     if run.full.load(Ordering::Relaxed) {
-        report.error = more.iter().flatten().find_map(|o| if let Status::Failed(e) = &o.status { Some(e.clone()) } else { None });
+        report.error = more.iter().flatten().find_map(Outcome::error);
     }
     report.items.extend(more.into_iter().flatten());
     if !report.stopped {

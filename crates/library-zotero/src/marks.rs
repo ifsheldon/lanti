@@ -147,28 +147,24 @@ impl Writer<'_> {
     pub fn records(&self, m: &Mark) -> Vec<Annotation> {
         let Ok(position) = serde_json::from_str::<Value>(&m.position) else { return Vec::new() };
         let Some(page) = position.get("pageIndex").and_then(Value::as_u64) else { return Vec::new() };
-        let area = || rects(position.get("rects")).first().copied();
         let mut comment = comment_of(m);
         let mut out = match m.kind {
             1 => self.on_text(m, page, &position, "highlight"),
             5 => self.on_text(m, page, &position, "underline"),
-            2 => area().and_then(|r| {
-                let mut a = self.base(m, page, "note")?;
+            2 | 3 | 6 => {
+                let Some(r) = rects(position.get("rects")).first().copied() else { return Vec::new() };
+                let (kind, own) = match m.kind {
+                    2 => ("note", None),
+                    3 => ("square", Some(("width", AREA_WIDTH))),
+                    _ => ("freetext", Some(("size", position.get("fontSize").and_then(Value::as_f64).filter(|s| *s > 0.0).unwrap_or(TEXT_SIZE)))),
+                };
+                let Some(mut a) = self.base(m, page, kind) else { return Vec::new() };
                 a.set("rect", rect_json(r));
-                Some(a)
-            }).into_iter().collect(),
-            3 => area().and_then(|r| {
-                let mut a = self.base(m, page, "square")?;
-                a.set("rect", rect_json(r));
-                a.set("width", num(AREA_WIDTH));
-                Some(a)
-            }).into_iter().collect(),
-            6 => area().and_then(|r| {
-                let mut a = self.base(m, page, "freetext")?;
-                a.set("rect", rect_json(r));
-                a.set("size", num(position.get("fontSize").and_then(Value::as_f64).filter(|s| *s > 0.0).unwrap_or(TEXT_SIZE)));
-                Some(a)
-            }).into_iter().collect(),
+                if let Some((field, v)) = own {
+                    a.set(field, num(v));
+                }
+                vec![a]
+            }
             4 => {
                 let strokes: Vec<Json> = position.get("paths").and_then(Value::as_array).into_iter().flatten().map(numbers).filter(|p| p.len() >= 2).map(|p| Json::Arr(p.as_chunks::<2>().0.iter().flatten().map(|v| num(*v)).collect())).collect();
                 if strokes.is_empty() {

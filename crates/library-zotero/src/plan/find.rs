@@ -33,6 +33,13 @@ pub(super) fn last_part(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
+impl Attachment {
+    /// Its file's name, of a path as Zotero has it.
+    pub(super) fn file_name(&self) -> &str {
+        last_part(self.path.trim_prefix("storage:").trim_prefix("attachments:"))
+    }
+}
+
 /// Every file under `dir` by relative path but the hidden ones (Zotero's own notes on the file:
 /// `.zotero-ft-cache`) and anything reached through a link.
 fn files_in(dir: &Path, prefix: &Path, depth: usize, out: &mut Vec<PathBuf>) {
@@ -69,7 +76,7 @@ impl Found {
 }
 
 pub(super) fn find(a: &Attachment, at: &Location) -> Found {
-    let name = last_part(a.path.trim_prefix("storage:").trim_prefix("attachments:"));
+    let name = a.file_name();
     let called = if name.is_empty() { a.title.trim() } else { name };
     let gone = || Found::missing(name, format!("{called} isn't on this computer"));
     if a.held == Held::Linked {

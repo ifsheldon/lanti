@@ -110,7 +110,7 @@ impl Folders {
         paths.sort_by_key(|p| (Reverse(p.len()), p.join("/").to_lowercase()));
         paths.dedup();
         let Some((home, others)) = paths.split_first() else { return (self.tops.get(&library).cloned().unwrap_or_default(), Vec::new()) };
-        let links = others.iter().filter(|o| !paths.iter().any(|p| p != *o && is_prefix(o, p))).map(|o| (*o).clone()).collect();
+        let links = others.iter().filter(|o| !paths.iter().any(|p| p != *o && p.starts_with(o))).map(|o| (*o).clone()).collect();
         ((*home).clone(), links)
     }
 
@@ -121,8 +121,4 @@ impl Folders {
         let used: HashSet<&Path> = used.iter().flat_map(|u| u.ancestors()).collect();
         self.made.into_iter().filter(|(l, d)| !before.contains(l) || used.contains(d.as_path())).map(|(_, d)| d).collect()
     }
-}
-
-fn is_prefix(a: &[String], b: &[String]) -> bool {
-    a.len() <= b.len() && a.iter().zip(b).all(|(x, y)| x == y)
 }
