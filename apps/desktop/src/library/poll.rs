@@ -3,8 +3,10 @@
 use super::state::{KEEP_SHOWN, Load, Pick, Picked};
 use super::*;
 use crate::app::App;
+use lanti_library::whereabouts;
 use rune::Tx;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 /// A scan is under way (for `--settle`, which waits for the table to fill).
 pub fn loading(s: &App) -> bool {
@@ -111,7 +113,7 @@ fn stale(s: &mut App, tx: &mut Tx) -> bool {
 /// The shown project's items as they are now, when they aren't the ones shown: read for the first
 /// time, read again, changed here or in another window. What's selected and the scroll stay: rows
 /// are keyed by their folder. `picked`: what [`State::let_go`] gave.
-fn take_in(s: &mut App, picked: Option<Picked>) -> bool {
+fn take_in(s: &mut App, picked: Option<Rc<Picked>>) -> bool {
     let st = &mut s.library;
     let Some((data, load, rev)) = st.current.as_ref().and_then(|root| st.back.shown(root)) else { return false };
     let first = matches!(st.load, Load::Loading(_));
@@ -122,7 +124,8 @@ fn take_in(s: &mut App, picked: Option<Picked>) -> bool {
     (st.data, st.load, st.data_rev) = (data, load, rev);
     if let Some(d) = st.data.clone() {
         if let Some(old) = picked.filter(|p| !first && !d.by_id.contains_key(&p.id))
-            && let Some(i) = old.hashes.iter().find_map(|h| d.attachment_by_hash(h)).map(|(i, _)| i)
+            && let Some(at) = old.hashes.iter().find_map(|(h, before)| whereabouts::went(&d.lib, h, before)).map(|p| d.lib.project.root.join(p))
+            && let Some(i) = d.lib.items.iter().position(|it| at.starts_with(&it.dir))
         {
             st.moved(&old.dir, &d.lib.items[i].dir);
             st.table.select(d.ids[i].clone());

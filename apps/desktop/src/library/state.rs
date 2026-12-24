@@ -3,7 +3,7 @@
 
 use super::{Data, TABLE, annotations, back, blank, collections, column_drag, columns, detail, detail_fields, drop_layer, exchange, export, fields, first_run, ingest, links, notice, prefs, reffile, remember, row_drag, shelf, tour, trace, trash};
 use crate::windows;
-use lanti_library::Item;
+use lanti_library::{Item, whereabouts};
 use lanti_library::columns::Column;
 use lanti_library::listing;
 use lanti_library::registry::KnownProject;
@@ -144,6 +144,8 @@ pub struct State {
     /// The revision of the items shown: another whenever they change (a scan lands, items read
     /// again), for what's worked out from them once per change.
     pub(super) data_rev: u64,
+    /// The row [`State::picked`] last gave, and the revision it was of.
+    known: Option<(u64, Rc<Picked>)>,
     /// `Back::drawn` as last drawn.
     pub(super) drawn: u64,
     /// The selected item's assets, as the details pane lists them.
@@ -153,12 +155,12 @@ pub struct State {
 /// How long the project shown before stays in view while the next one is read.
 pub(crate) const KEEP_SHOWN: std::time::Duration = std::time::Duration::from_millis(150);
 
-/// The row the details pane shows ([`State::picked`]): its id, its item's folder and the hashes
-/// of its attachments.
+/// The row the details pane shows ([`State::picked`]): its id, its item's folder, and the hash of
+/// each of its attachments with every place in the project that has those bytes.
 pub(super) struct Picked {
     pub(super) id: String,
     pub(super) dir: PathBuf,
-    pub(super) hashes: Vec<String>,
+    pub(super) hashes: Vec<(String, Vec<PathBuf>)>,
 }
 
 impl State {
@@ -221,6 +223,7 @@ impl State {
             reveal_after: None,
             asked: None,
             data_rev: 0,
+            known: None,
             drawn: 0,
             assets: detail::Assets::default(),
         };
@@ -265,13 +268,24 @@ impl State {
         true
     }
 
-    /// The row the details pane shows, picked alone, and its attachments' hashes: if its folder
-    /// goes (renamed outside, `lib rename`), the item that has one of them now is the same one.
-    pub(super) fn picked(&self) -> Option<Picked> {
+    /// The row the details pane shows, picked alone, and where its attachments' bytes are: if its
+    /// folder goes (renamed outside, `lib rename`), the one new place that has them is where it
+    /// went, as for a tab (`whereabouts`). Asked every frame: worked out when the row or the items
+    /// are others.
+    fn picked(&mut self) -> Option<Rc<Picked>> {
         let d = self.data.as_ref()?;
         let id = self.table.cursor().filter(|_| self.table.selected_len() <= 1)?;
+        if let Some((rev, p)) = &self.known
+            && *rev == self.data_rev
+            && p.id == id
+        {
+            return Some(Rc::clone(p));
+        }
         let it = &d.lib.items[*d.by_id.get(id)?];
-        Some(Picked { id: id.to_string(), dir: it.dir.clone(), hashes: it.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect() })
+        let hashes = it.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.as_ref()).map(|h| (h.clone(), whereabouts::copies(&d.lib, h))).collect();
+        let p = Rc::new(Picked { id: id.to_string(), dir: it.dir.clone(), hashes });
+        self.known = Some((self.data_rev, Rc::clone(&p)));
+        Some(p)
     }
 
     /// An item's folder `from` is `to` now: what is being typed in it goes on there.
@@ -293,7 +307,7 @@ impl State {
 
     /// Lets go of the items shown, so that a change to them is made in place when no other
     /// window shows them (a copy of 5,000 is a few ms); [`take_in`] takes them again.
-    pub(super) fn let_go(&mut self) -> Option<Picked> {
+    pub(super) fn let_go(&mut self) -> Option<Rc<Picked>> {
         let picked = self.picked();
         if self.current.as_ref().is_some_and(|root| self.back.rev_of(root) == Some(self.data_rev)) {
             self.data = None;

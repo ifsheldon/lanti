@@ -49,14 +49,6 @@ impl Index {
         Index { lib, rows, ids, by_id, tree, tags }
     }
 
-    /// The item holding an attachment of these bytes (`hash`, as `lock.toml` records it), and
-    /// the file's path, when it is on disk. How an item is known again after its folder was
-    /// renamed outside the app (spec 10): a tab on its file follows it there, and so does the
-    /// table's selection.
-    pub fn attachment_by_hash(&self, hash: &str) -> Option<(usize, PathBuf)> {
-        self.lib.items.iter().enumerate().find_map(|(i, it)| it.lock.iter().find(|e| !e.is_asset() && e.hash.as_deref() == Some(hash)).map(|e| (i, it.dir.join(&e.name))).filter(|(_, p)| p.is_file()))
-    }
-
     /// Whether only a scan shows what changed in the item folders `dirs`: one is another
     /// project's (read by a link, its folder outside this one), or an item with links went or
     /// moved, and they with it.

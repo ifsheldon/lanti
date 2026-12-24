@@ -6,7 +6,8 @@
 //! read and written on a thread, and what came of it is said in the library's notice (or its error
 //! pill), over the paper too when it was asked for there.
 
-use super::{Failed, annotations, notice};
+use super::jobs::guarded;
+use super::{Failed, annotations, notice, why};
 use crate::app::App;
 use lanti_library::{annotate, fsio, xfdf};
 use lanti_library_pdf::own::{self, Differs, Source};
@@ -93,7 +94,7 @@ fn run(s: &mut App, title: &'static str, f: impl FnOnce(&Sender<News>) -> Result
     s.library.exchange.reading = !super::shown(s);
     let spare = tx.clone();
     let spawned = crate::background::spawn("library-exchange", move || {
-        if let Err(why) = f(&tx) {
+        if let Err(why) = guarded(|| f(&tx)).unwrap_or_else(|e| Err(why::why(&e))) {
             drop(tx.send(News::Failed { title, why }));
         }
         super::wake();
