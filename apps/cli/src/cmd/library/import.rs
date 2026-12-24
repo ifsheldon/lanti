@@ -225,7 +225,7 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
             name: l.group.as_ref().map_or_else(|| "My Library".to_string(), |(_, n)| n.clone()),
             group: l.group.is_some(),
             items: data.items_in(l.id),
-            trashed: data.trashed.get(&l.id).map_or(0, |t| t.items),
+            trashed: data.trashed.get(&l.id).copied().unwrap_or_default(),
             chosen: plan.libraries.iter().any(|c| c.id == l.id),
         })
         .collect();

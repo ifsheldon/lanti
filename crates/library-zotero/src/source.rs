@@ -371,15 +371,6 @@ pub struct Annotation {
     pub position: String,
 }
 
-/// How much of the library is left where it is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Trashed {
-    pub items: usize,
-    pub notes: usize,
-    pub attachments: usize,
-    pub collections: usize,
-}
-
 /// A Zotero database's contents: every library but the feeds, without what is in the trash.
 #[derive(Clone, Debug, Default)]
 pub struct Data {
@@ -389,8 +380,8 @@ pub struct Data {
     pub attachments: Vec<Attachment>,
     pub notes: Vec<Note>,
     pub annotations: Vec<Annotation>,
-    /// By library.
-    pub trashed: HashMap<i64, Trashed>,
+    /// How many items are in each library's trash, and stay there.
+    pub trashed: HashMap<i64, usize>,
     /// Better BibTeX's keys by library and item key.
     pub bbt_keys: HashMap<(i64, String), String>,
 }
@@ -451,8 +442,8 @@ fn libraries(db: &Db) -> Result<Vec<Library>> {
     Ok(out)
 }
 
-/// The collections of the `known` libraries that aren't in the trash; those that are, counted.
-fn collections(db: &Db, known: &HashSet<i64>, trashed: &mut HashMap<i64, Trashed>) -> Result<Vec<Collection>> {
+/// The collections of the `known` libraries that aren't in the trash.
+fn collections(db: &Db, known: &HashSet<i64>) -> Result<Vec<Collection>> {
     let gone_collections: HashSet<i64> = db.rows_if("deletedCollections", &["collectionID"], "SELECT collectionID FROM deletedCollections")?.iter().map(|r| r.int(0)).collect();
     let mut collections = Vec::new();
     for r in db.rows("SELECT collectionID, libraryID, parentCollectionID, collectionName FROM collections ORDER BY collectionID")? {
@@ -466,7 +457,6 @@ fn collections(db: &Db, known: &HashSet<i64>, trashed: &mut HashMap<i64, Trashed
         while let Some(id) = at {
             steps += 1;
             if gone_collections.contains(&id) || steps > 1000 {
-                trashed.entry(c.library).or_default().collections += 1;
                 return false;
             }
             at = parents.get(&id).copied().flatten();
@@ -514,7 +504,7 @@ pub fn read(at: &Location) -> Result<Data> {
     let known: HashSet<i64> = data.libraries.iter().map(|l| l.id).collect();
 
     let gone: HashSet<i64> = db.rows("SELECT itemID FROM deletedItems")?.iter().map(|r| r.int(0)).collect();
-    data.collections = collections(&db, &known, &mut data.trashed)?;
+    data.collections = collections(&db, &known)?;
 
     let mut tags: HashMap<i64, Vec<(String, bool)>> = HashMap::new();
     for r in db.rows("SELECT it.itemID, t.name, it.type FROM itemTags it JOIN tags t USING (tagID) ORDER BY t.name")? {
@@ -546,12 +536,8 @@ pub fn read(at: &Location) -> Result<Data> {
         }
         let kind = r.text(5);
         if gone.contains(&id) {
-            let t = data.trashed.entry(library).or_default();
-            match kind.as_str() {
-                "note" => t.notes += 1,
-                "attachment" => t.attachments += 1,
-                "annotation" => {}
-                _ => t.items += 1,
+            if !matches!(kind.as_str(), "note" | "attachment" | "annotation") {
+                *data.trashed.entry(library).or_default() += 1;
             }
             continue;
         }
