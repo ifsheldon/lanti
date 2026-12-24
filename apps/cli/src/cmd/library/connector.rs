@@ -4,7 +4,7 @@
 
 use super::{ProjectArgs, project, schema};
 use crate::Global;
-use crate::out::{BIN, Fail, line, note, print_json};
+use crate::out::{BIN, Fail, err_line, line, note, print_json};
 use clap::Args;
 use lanti_connector::{Event, Host, Place, What};
 use lanti_library::ingest::Services;
@@ -119,7 +119,8 @@ impl Host for Cli {
                 What::Tagged => line(format!("tagged {key}")),
                 What::Duplicate => line(format!("{key} is there already: nothing changed")),
                 What::Failed | What::Warning => {
-                    note(format!("{}: {why}", if key.is_empty() { e.what.code() } else { key }));
+                    let said = format!("{}: {why}", if key.is_empty() { e.what.code() } else { key });
+                    if e.what == What::Failed { err_line(&said) } else { note(said) }
                     Ok(())
                 }
             }
