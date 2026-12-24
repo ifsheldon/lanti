@@ -616,3 +616,23 @@ fn annotation_escapes_take_hex_digits_and_real_pairs_only() {
     let got: Vec<(&str, &str)> = doc["problems"].as_array().unwrap().iter().map(|p| (p["code"].as_str().unwrap(), p["path"].as_str().unwrap())).collect();
     assert!(got.contains(&("unparseable", "refs/sign/annotation.jsonc")), "{doc}");
 }
+
+/// A project can be someone else's, links and all: one to a device is an error of that file, not
+/// read until the memory is gone, and one to a file of another name isn't written through.
+#[cfg(unix)]
+#[test]
+fn links_out_of_an_item_do_no_harm() {
+    let (p, root) = project("links-out");
+    let d = put(&p, "refs/smith2020deep", &[("ref.bib", &bib("smith2020deep", ""))]);
+    std::os::unix::fs::symlink("/dev/zero", d.join("metadata.toml")).unwrap();
+    let doc: serde_json::Value = serde_json::from_slice(&lib_in(&p, &root, &["check", "--json"]).stdout).unwrap();
+    assert!(doc["problems"].as_array().unwrap().iter().any(|x| x["code"] == "unparseable" && x["path"] == "refs/smith2020deep/metadata.toml"), "{doc}");
+
+    let config = p.join("config.toml");
+    std::fs::write(&config, "[tool]\nx = 1\n").unwrap();
+    std::fs::remove_file(d.join("metadata.toml")).unwrap();
+    std::os::unix::fs::symlink(&config, d.join("lock.toml")).unwrap();
+    assert!(!lib_in(&p, &root, &["diag", "roundtrip", d.to_str().unwrap(), "--write"]).status.success());
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "[tool]\nx = 1\n");
+    assert!(d.join("lock.toml").is_symlink());
+}
