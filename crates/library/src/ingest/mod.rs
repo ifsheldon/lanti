@@ -218,8 +218,7 @@ fn ids_of(list: &[Identifier]) -> EntryIds {
             }
             Identifier::Arxiv(a) => {
                 if ids.arxiv.is_none() {
-                    let (b, v) = ids::arxiv_split(a);
-                    ids.arxiv = Some((b.to_string(), v));
+                    ids.arxiv = Some(ids::arxiv_key(a));
                 }
             }
             Identifier::Isbn(i) => ids.isbns.push(ids::isbn_key(i)),

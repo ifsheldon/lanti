@@ -3,6 +3,7 @@
 //! spellings of one paper compare equal (spec 7.2).
 
 use crate::bibtex::Entry;
+use lanti_ref_formats::item::{clean_doi, percent_decode};
 use regex::Regex;
 use std::sync::OnceLock;
 
@@ -89,17 +90,26 @@ fn url_path<'a>(t: &'a str, hosts: &[&str]) -> Option<&'a str> {
 }
 
 /// A DOI typed or pasted, without its `doi:` prefix or doi.org URL (`doi.org`, `dx.doi.org`,
-/// `www.doi.org`, any case; the URL's query and fragment dropped); `None` when it isn't one. A
-/// DOI typed bare or after `doi:` is kept whole.
+/// `www.doi.org`, any case; the URL's query and fragment dropped, its percent escapes decoded);
+/// `None` when it isn't one. The form is `clean_doi`'s, as for a record of a reference file, so
+/// the two compare equal: a full stop or a comma after it is the sentence's.
 pub fn parse_doi(s: &str) -> Option<String> {
-    let mut t = s.trim();
-    if let Some(rest) = strip_prefix_ci(t, "doi:") {
-        t = rest.trim_start();
-    } else if let Some(rest) = url_path(t, &["doi.org", "dx.doi.org", "www.doi.org"]) {
-        t = rest;
+    let t = s.trim();
+    let url = url_path(t, &["doi.org", "dx.doi.org", "www.doi.org"]);
+    let t = url.or_else(|| strip_prefix_ci(t, "doi:").map(str::trim_start)).unwrap_or(t).replace("%2F", "/").replace("%2f", "/");
+    if !doi_re().is_match(&t) {
+        return None;
     }
-    let t = t.replace("%2F", "/").replace("%2f", "/");
-    doi_re().is_match(&t).then_some(t)
+    // It decodes what says it is an address.
+    let doi = if url.is_some() { clean_doi(&format!("https://doi.org/{t}")) } else { clean_doi(&t) };
+    doi.filter(|d| doi_re().is_match(d))
+}
+
+/// A DOI as LaTeX writes it, plain: DBLP's `10.1007/978-3-030-58452-8\_24`, a braced `{<}`, Zotero's
+/// `{\textless}`. Not `latex::clean`, which is for prose and makes a dash of `--`.
+fn doi_text(latex: &str) -> String {
+    let t = latex.replace("\\textless", "<").replace("\\textgreater", ">").replace("\\textunderscore", "_");
+    t.chars().filter(|c| !matches!(c, '\\' | '{' | '}' | '$')).collect()
 }
 
 /// The form DOIs are compared in: lowercase (DOIs are case-insensitive).
@@ -145,6 +155,17 @@ pub fn arxiv_split(id: &str) -> (&str, Option<u32>) {
     (id, None)
 }
 
+/// The form arXiv ids are compared in, and the version when one is written. An old-style id is its
+/// archive's and number alone: `math.GT/0309136` is `math/0309136`, and arXiv answers to both.
+pub fn arxiv_key(id: &str) -> (String, Option<u32>) {
+    let (id, v) = arxiv_split(id);
+    let key = match id.split_once('/') {
+        Some((archive, n)) => format!("{}/{n}", archive.split('.').next().unwrap_or(archive).to_ascii_lowercase()),
+        None => id.to_string(),
+    };
+    (key, v)
+}
+
 /// An ISBN typed or pasted (`ISBN 978-0-262-03561-3`, `0262035618`): its digits when the check
 /// digit is right.
 pub fn parse_isbn(s: &str) -> Option<String> {
@@ -187,7 +208,7 @@ pub fn isbn_key(isbn: &str) -> String {
 pub struct EntryIds {
     /// Lowercase.
     pub doi: Option<String>,
-    /// The id without its version, and the version when one is written.
+    /// [`arxiv_key`]'s, and the version when one is written.
     pub arxiv: Option<(String, Option<u32>)>,
     /// ISBN-13 each.
     pub isbns: Vec<String>,
@@ -206,9 +227,9 @@ impl EntryIds {
 pub fn of_entry(e: &Entry) -> EntryIds {
     let mut ids = EntryIds::default();
     let raw = |n: &str| e.get(n).map(super::bibtex::Value::latex).filter(|s| !s.trim().is_empty());
-    if let Some(d) = raw("doi").and_then(|d| parse_doi(&d)) {
+    if let Some(d) = raw("doi").and_then(|d| parse_doi(&doi_text(&d))) {
         if let Some(a) = arxiv_of_doi(&d) {
-            ids.arxiv = Some(split_owned(&a));
+            ids.arxiv = Some(arxiv_key(&a));
         }
         ids.doi = Some(doi_key(&d));
     }
@@ -217,7 +238,7 @@ pub fn of_entry(e: &Entry) -> EntryIds {
     {
         let prefix = raw("archiveprefix").or_else(|| raw("eprinttype")).unwrap_or_default();
         if let Some(a) = parse_arxiv(&ep).filter(|a| prefix.eq_ignore_ascii_case("arxiv") || a.contains('.')) {
-            ids.arxiv = Some(split_owned(&a));
+            ids.arxiv = Some(arxiv_key(&a));
         }
     }
     if ids.arxiv.is_none() {
@@ -225,7 +246,7 @@ pub fn of_entry(e: &Entry) -> EntryIds {
             if let Some(t) = raw(f)
                 && let Some(c) = arxiv_in_text_re().captures(&t)
             {
-                ids.arxiv = Some(split_owned(&c[1]));
+                ids.arxiv = Some(arxiv_key(&c[1]));
                 break;
             }
         }
@@ -249,15 +270,10 @@ pub fn of_entry(e: &Entry) -> EntryIds {
     ids
 }
 
-fn split_owned(id: &str) -> (String, Option<u32>) {
-    let (a, v) = arxiv_split(id);
-    (a.to_string(), v)
-}
-
 /// The arXiv id in a PDF URL (`https://arxiv.org/pdf/1706.03762v7`), with its version.
 pub fn arxiv_of_url(url: &str) -> Option<(String, Option<u32>)> {
     let c = arxiv_in_text_re().captures(url)?;
-    Some(split_owned(&c[1]))
+    Some(arxiv_key(&c[1]))
 }
 
 /// The paper a link in a list of results leads to, when the address says: an arXiv page, doi.org, or
@@ -265,8 +281,9 @@ pub fn arxiv_of_url(url: &str) -> Option<(String, Option<u32>)> {
 /// a DOI there (`/full`) can't be told from the DOI, so such a link names none that exists.
 pub fn of_link(link: &str) -> EntryIds {
     let path = link.split(['?', '#']).next().unwrap_or_default();
+    let path = &percent_decode(path).unwrap_or_else(|| path.to_string());
     let doi = parse_doi(link).or_else(|| path.match_indices("/10.").find_map(|(at, _)| parse_doi(path.get(at + 1..)?)));
-    let arxiv = parse_arxiv(link).or_else(|| doi.as_deref().and_then(arxiv_of_doi)).map(|a| split_owned(&a)).or_else(|| arxiv_of_url(path));
+    let arxiv = parse_arxiv(link).or_else(|| doi.as_deref().and_then(arxiv_of_doi)).map(|a| arxiv_key(&a)).or_else(|| arxiv_of_url(path));
     EntryIds { doi: doi.as_deref().map(doi_key), arxiv, isbns: Vec::new() }
 }
 
