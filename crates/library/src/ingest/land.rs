@@ -125,11 +125,21 @@ struct Named {
     dir: PathBuf,
     /// Its place in the library, held for it.
     pos: usize,
-    /// The reference directory and the collection it is in.
-    refs: String,
-    collection: Vec<String>,
+    /// The collection it goes to.
+    to: collection::Target,
     meta: Metadata,
     possible: Vec<String>,
+}
+
+/// A PDF that turned out to be another version for the item in `dir`.
+struct Version {
+    /// Its place among what is added together.
+    at: usize,
+    pdf: PdfFile,
+    dir: PathBuf,
+    ids: EntryIds,
+    /// The folder the PDF may be in until then.
+    _stage: Option<Staged>,
 }
 
 /// Text without the control characters a page or a file may carry: a terminal would obey them,
@@ -162,6 +172,8 @@ impl Ingest<'_> {
     pub(super) fn land(&mut self, ready: Vec<(std::result::Result<Ready, AddError>, &AddOptions)>) -> Vec<Outcome> {
         let mut out: Vec<Option<Outcome>> = Vec::with_capacity(ready.len());
         let mut left: Vec<(usize, NewItem, &AddOptions)> = Vec::new();
+        let mut versions = Vec::new();
+        let dry: Vec<bool> = ready.iter().map(|(_, o)| o.dry_run).collect();
         for (at, (r, opts)) in ready.into_iter().enumerate() {
             out.push(match r {
                 Ok(Ready::New(new)) => {
@@ -178,34 +190,39 @@ impl Ingest<'_> {
                 Ok(_held) => {
                     while !left.is_empty() {
                         self.catch_up();
-                        left = self.land_some(left, &mut out);
+                        left = self.land_some(left, &mut out, &mut versions);
                     }
                 }
                 Err(e) => left.into_iter().for_each(|(at, _, _)| out[at] = Some(Err(e.clone().into()))),
             }
         } else {
-            self.land_some(left, &mut out);
+            self.land_some(left, &mut out, &mut versions);
+        }
+        // An item there already may be another project's, by a link: that one is to be held.
+        for (Version { at, pdf, dir, ids, _stage }, opts) in versions {
+            out[at] = Some(self.add_version(&dir, Source::File(pdf), &ids, opts));
         }
         // Another file may set the text elsewhere: the annotations follow it (spec 5), whoever
         // replaced it. Reading the PDF takes its time, so the project isn't held any more.
-        let mut out: Vec<Outcome> = out.into_iter().flatten().collect();
-        for a in out.iter_mut().filter_map(|r| r.as_mut().ok()).filter(|a| a.action == Action::Replaced && a.attachment.as_ref().is_some_and(|e| e.hash.is_some())) {
+        let replaced = out.iter_mut().zip(dry).filter_map(|(r, dry)| r.as_mut()?.as_mut().ok().filter(|a| a.action == Action::Replaced && !dry));
+        for a in replaced {
             let marked = self.lib.items.iter().any(|i| i.dir == a.dir && i.has_annotations);
             a.relocated = Some(if marked { self.services.pdf.relocate(&a.dir) } else { Ok(Relocated::default()) });
         }
-        out
+        out.into_iter().flatten().collect()
     }
 
-    /// Name `news` and write them side by side. Given back are those taken for the same paper as
-    /// one that then couldn't be written: they are to be tried without it.
-    fn land_some<'o>(&mut self, news: Vec<(usize, NewItem, &'o AddOptions)>, out: &mut [Option<Outcome>]) -> Vec<(usize, NewItem, &'o AddOptions)> {
+    /// Name `news` and write them side by side; those that are another version for an item there
+    /// go to `versions`. Given back are those taken for the same paper as one that then couldn't
+    /// be written: they are to be tried without it.
+    fn land_some<'o>(&mut self, news: Vec<(usize, NewItem, &'o AddOptions)>, out: &mut [Option<Outcome>], versions: &mut Vec<(Version, &'o AddOptions)>) -> Vec<(usize, NewItem, &'o AddOptions)> {
         let mut named = Vec::with_capacity(news.len());
         let mut twice = Vec::new();
         for (at, mut new, opts) in news {
             if let Some(dir) = self.version_target(&new.ids, opts)
                 && let Some(pdf) = new.pdf.take_if(|p| p.path().is_some())
             {
-                out[at] = Some(self.add_version(&dir, Source::File(pdf), &new.ids, opts));
+                versions.push((Version { at, pdf, dir, ids: new.ids, _stage: new.stage }, opts));
                 continue;
             }
             let hash = new.pdf.as_ref().and_then(|p| p.hash.clone());
@@ -220,7 +237,7 @@ impl Ingest<'_> {
         }
         let written = crate::fsio::at_once(&named, |(_, n, opts)| if opts.dry_run { Ok(None) } else { write(n).map(Some) });
         let mut failed: Vec<PathBuf> = Vec::new();
-        for ((at, mut n, _), written) in named.into_iter().zip(written) {
+        for ((at, mut n, opts), written) in named.into_iter().zip(written) {
             let own = n.new.stage.take();
             let made = written.and_then(|w| w.map(|(stage, item)| stage.or(own).map_or(Ok(()), |s| s.place_as(&n.dir)).map(|()| item)).transpose());
             out[at] = Some(match made {
@@ -228,6 +245,7 @@ impl Ingest<'_> {
                     if let Some(i) = &item {
                         self.lib.items[n.pos] = i.clone();
                         self.reindex(n.pos);
+                        self.there.insert(opts.collection.clone());
                     }
                     Ok(n.added(item))
                 }
@@ -256,11 +274,11 @@ impl Ingest<'_> {
     /// see it.
     fn name(&mut self, mut new: NewItem, opts: &AddOptions) -> Result<Named> {
         clean(&mut new.entry);
-        let collection::Target { dir: parent, refs, parts } = self.target(&opts.collection)?;
+        let to = self.target(&opts.collection)?;
         let possible = self.index.possible(&new.entry).iter().map(|&p| self.lib.items[p].key.clone()).collect();
         // A folder that isn't an item (a collection) holds its name too, and a name Windows
         // reserves (`aux`) can't be a folder there: the person's key is then made anew, as a taken one.
-        let taken = |k: &str| self.index.is_taken(k) || parent.join(k).exists();
+        let taken = |k: &str| self.index.is_taken(k) || to.dir.join(k).exists();
         let kept = new.keep_key && key::is_valid(&new.entry.key) && !key::is_reserved(&new.entry.key) && !taken(&new.entry.key);
         // Nothing to make one of (an item made by hand, empty): a name for now, and one is
         // offered once there is.
@@ -273,7 +291,7 @@ impl Ingest<'_> {
             key::generate(Some(&new.entry), new.file_name.as_deref(), taken)
         };
         new.entry.key.clone_from(&key);
-        let dir = parent.join(&key);
+        let dir = to.dir.join(&key);
         let pos = self.lib.items.len();
         let mut meta = Metadata::for_new_item(&crate::time::now_utc());
         meta.set_tags(&opts.tags);
@@ -283,8 +301,8 @@ impl Ingest<'_> {
         if temporary {
             meta.set_provisional_key(true);
         }
-        let n = Named { new, key, dir, pos, refs, collection: parts, meta, possible };
-        self.lib.items.push(Item::in_memory(n.dir.clone(), &n.refs, n.collection.clone(), n.new.entry.clone(), n.attachment().into_iter().collect(), n.meta.tags()));
+        let n = Named { new, key, dir, pos, to, meta, possible };
+        self.lib.items.push(Item::in_memory(n.dir.clone(), &n.to.refs, n.to.parts.clone(), n.new.entry.clone(), n.attachment().into_iter().collect(), n.meta.tags()));
         self.reindex(pos);
         Ok(n)
     }
@@ -293,7 +311,7 @@ impl Ingest<'_> {
 /// A new item's files written into a hidden folder (made here and given back, unless its PDF is
 /// in one already), and the item they make.
 fn write(n: &Named) -> Result<(Option<Staged>, Item)> {
-    let made = if n.new.stage.is_none() { Some(Staged::near(&n.dir)?) } else { None };
+    let made = if n.new.stage.is_none() { Some(Staged::within(n.to.root())?) } else { None };
     let Some(stage) = n.new.stage.as_ref().or(made.as_ref()).map(Staged::path) else { return Err(Error::new("io", "no folder to write in")) };
     let attachment = n.attachment();
     let mut files = Vec::new();
@@ -314,7 +332,7 @@ fn write(n: &Named) -> Result<(Option<Staged>, Item)> {
     }
     // Made from what was just written, not read back from the folder (`Item::load` there
     // was 13-73 us an add, and the app read the folder a second time for its row).
-    let item = Item::written(n.dir.clone(), &n.refs, n.collection.clone(), &bib, &n.meta, lock.as_ref(), files);
+    let item = Item::written(n.dir.clone(), &n.to.refs, n.to.parts.clone(), &bib, &n.meta, lock.as_ref(), files);
     Ok((made, item))
 }
 

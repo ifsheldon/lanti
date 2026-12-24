@@ -7,9 +7,9 @@
 use super::{AddError, FirstLook, Ingest, dup, add_id_fields, fill_from_recognized, ids_of, merge_ids, net_failed};
 use crate::bibtex::Entry;
 use crate::ids::{self, Identifier};
-use crate::item::{self, Item};
+use crate::item;
 use crate::net::{NetError, NetErrorKind, Recognized};
-use crate::{Error, guard, key};
+use crate::{Error, key};
 use std::path::PathBuf;
 
 /// What completing an item did (in a dry run: would do).
@@ -50,8 +50,8 @@ impl Ingest<'_> {
     /// to be is another item already. Nothing is written on an error.
     pub fn complete(&mut self, key: &str, dry_run: bool) -> std::result::Result<Completed, AddError> {
         let pos = self.position(key)?;
-        let item = &self.lib.items[pos];
-        let (dir, key) = (item.dir.clone(), item.key.clone());
+        let item = self.lib.items[pos].clone();
+        let (mut dir, key) = (item.dir.clone(), item.key.clone());
         if !item.incomplete {
             return Err(Error::new("not_incomplete", format!("{key} isn't marked to be completed")).at(&dir).into());
         }
@@ -101,14 +101,8 @@ impl Ingest<'_> {
         entry.key.clone_from(&key);
         // Looking it up took its time: from here on the project and the item are held, and are
         // what they are now.
-        let held = if dry_run {
-            None
-        } else {
-            let project = guard::projects([self.lib.project.root.as_path()])?;
-            self.catch_up();
-            Some((project, guard::item(&dir)?))
-        };
-        let pos = self.lib.items.iter().position(|i| i.dir == dir).ok_or_else(|| Error::new("no_such_item", format!("{key} isn't there any more")).at(&dir))?;
+        let (pos, held) = if dry_run { (pos, None) } else { self.hold(&item).map(|(pos, held)| (pos, Some(held)))? };
+        dir.clone_from(&self.lib.items[pos].dir);
         // Another item that is this paper: say so, change nothing (the person keeps one).
         if let Some((rule, other)) = self.index.by_ids(&ids, Some(pos)).map(|(r, p)| (r, &self.lib.items[p])) {
             return Err(AddError::Duplicate { rule, key: other.key.clone(), dir: other.dir.clone() });
@@ -140,9 +134,7 @@ impl Ingest<'_> {
             // item is renamed or the offer dismissed (spec 4.1: never applied by itself).
             meta.set_provisional_key(!key::same(&suggested, &key));
             item::write_metadata(&dir, &meta)?;
-            let item = &self.lib.items[pos];
-            self.lib.items[pos] = Item::load(&dir, &item.refs, item.collection.clone());
-            self.reindex(pos);
+            self.read_again(pos);
         }
         drop(held);
         Ok(Completed { suggested_key: (!key::same(&suggested, &key)).then_some(suggested), key, dir, entry, fetched, resolved, recognized, possible_duplicates: possible })

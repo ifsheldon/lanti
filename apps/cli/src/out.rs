@@ -108,7 +108,8 @@ pub fn note(s: impl AsRef<str>) {
     err_line(s.as_ref());
 }
 
-fn err_line(s: &str) {
+/// A line on stderr, `--quiet` or not: an error of a command that goes on after it.
+pub fn err_line(s: &str) {
     let captured = CAPTURE.with(|c| {
         if let Some(c) = c.borrow_mut().as_mut() {
             c.stderr.extend_from_slice(s.as_bytes());

@@ -2,13 +2,14 @@
 //! its arXiv paper.
 
 use super::land::PdfFile;
-use super::staged::{reserve, sweep};
-use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, Request, Rule, dup, looks_like_pdf, pdf_hash, remove_path, temp_in, web};
+use super::staged::{home, reserve, sweep};
+use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, remove_path, temp_in, web};
 use crate::bibtex::Entry;
 use crate::ids::{self, EntryIds};
-use crate::item::{self, Item};
+use crate::item::{self, BIB_FILE, Item};
 use crate::lock::LockEntry;
 use crate::net::DownloadOptions;
+use crate::scan::Library;
 use crate::{Error, Result, guard, key};
 use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
@@ -36,7 +37,7 @@ pub(super) enum Source {
 /// Where a PDF goes in an item that is there already.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
-    /// The main attachment of an item that has none; refused when it has one.
+    /// The main attachment of an item that has none; refused when it has one, whatever it is called.
     Main,
     /// In place of the main attachment, whatever it is called, or as it when there is none.
     Replace,
@@ -55,6 +56,26 @@ pub struct Relocated {
     pub missing: Vec<String>,
 }
 
+/// Whether the folder `dir` is an item now.
+pub(super) fn is_there(dir: &Path) -> bool {
+    dir.join(BIB_FILE).is_file()
+}
+
+/// What a PDF put into `item` is called there; `key_exists` when there is no room for one.
+fn name_in(item: &Item, slot: Slot) -> Result<String> {
+    let key = &item.key;
+    let name = match slot {
+        Slot::Main => format!("{key}.pdf"),
+        // The one the app opens for this item.
+        Slot::Replace => return Ok(item.main_attachment().map_or_else(|| format!("{key}.pdf"), str::to_string)),
+        Slot::Version(v) => format!("{key}-v{v}.pdf"),
+    };
+    // Its main PDF under another name; one only listed, with an address, was never here.
+    let main = |a: &item::Attachment| slot == Slot::Main && a.primary && a.name != name && (a.on_disk || a.hash.is_some());
+    let there = if item.files.contains(&name) || item.dir.join(&name).exists() { Some(name.clone()) } else { item.attachments().into_iter().find(main).map(|a| a.name) };
+    there.map_or(Ok(name), |n| Err(Error::new("key_exists", format!("{key} has {n} already")).at(item.dir.join(n))))
+}
+
 impl Ingest<'_> {
     /// With `--new-version`, the folder of the item an arXiv paper in another version goes to.
     pub(super) fn version_target(&self, ids: &EntryIds, opts: &AddOptions) -> Option<PathBuf> {
@@ -64,9 +85,37 @@ impl Ingest<'_> {
         dup::other_version(item, ids).map(|_| item.dir.clone())
     }
 
-    /// Where the item `key` is in the library.
-    pub(super) fn position(&self, key: &str) -> Result<usize> {
-        self.lib.items.iter().position(|i| key::same(&i.key, key)).ok_or_else(|| Error::new("no_such_item", format!("no item {key} in the project")))
+    /// Where the item `key` is in the library, which is brought in step first when the item isn't
+    /// where it was.
+    pub(super) fn position(&mut self, key: &str) -> Result<usize> {
+        let find = |lib: &Library| lib.items.iter().position(|i| key::same(&i.key, key));
+        if let Some(pos) = find(self.lib).filter(|&p| is_there(&self.lib.items[p].dir)) {
+            return Ok(pos);
+        }
+        self.catch_up();
+        find(self.lib).ok_or_else(|| Error::new("no_such_item", format!("no item {key} in the project")))
+    }
+
+    /// `item` held to be written to, with the project its folder is in; and its place in the
+    /// library, which is in step with the disk again, the item read anew. One that moved to
+    /// another collection meanwhile is found there.
+    pub(super) fn hold(&mut self, item: &Item) -> Result<(usize, (guard::Projects, guard::Guard))> {
+        let project = guard::projects([home(&self.lib.project, &item.dir).root.as_path()])?;
+        self.catch_up();
+        let same = |i: &Item| i.outside == item.outside && key::same(&i.key, &item.key) && i.added == item.added && is_there(&i.dir);
+        let items = &self.lib.items;
+        let pos = items.iter().position(|i| i.dir == item.dir && same(i)).or_else(|| items.iter().position(same));
+        let pos = pos.ok_or_else(|| Error::new("no_such_item", format!("{} was renamed or removed meanwhile", item.key)).at(&item.dir))?;
+        let held = (project, guard::item(&items[pos].dir)?);
+        self.read_again(pos);
+        Ok((pos, held))
+    }
+
+    /// The item at `pos` as its files are now.
+    pub(super) fn read_again(&mut self, pos: usize) {
+        let i = &mut self.lib.items[pos];
+        *i = Item { links: std::mem::take(&mut i.links), outside: i.outside, ..Item::load(&i.dir, &i.refs, i.collection.clone()) };
+        self.reindex(pos);
     }
 
     /// A PDF (a file, or what a PDF's URL gives) as an existing item's main attachment,
@@ -104,19 +153,8 @@ impl Ingest<'_> {
         if !looks_like_pdf(&to) {
             return Err(Error::new("not_a_pdf", format!("{} didn't give a PDF", d.url)));
         }
-        let url = web::public_url(&d.url).map(|u| self.pinned(u, &to, got.file_name.as_deref()));
+        let url = web::public_url(&d.url).map(|u| pinned(self.services.pdf, u, &to, got.file_name.as_deref()));
         Ok(Got { pdf: PdfFile::downloaded(to, got.hash, url), file_name: got.file_name })
-    }
-
-    /// The address of an arXiv PDF with its version, when `url` leaves it out: the server's name
-    /// for the file says it (`1706.03762v7.pdf`), else the stamp on its first page.
-    pub(super) fn pinned(&self, url: String, pdf: &Path, name: Option<&str>) -> String {
-        let Some(id) = ids::is_arxiv_pdf_url(&url).then(|| ids::parse_arxiv(&url)).flatten().filter(|i| ids::arxiv_split(i).1.is_none()) else { return url };
-        let stamped = || match self.services.pdf.first_look(pdf, "") {
-            Ok(FirstLook::Stamp(s)) if ids::arxiv_key(&s.id).0 == ids::arxiv_key(&id).0 => Some(s.version),
-            _ => None,
-        };
-        name.and_then(|n| served_version(&id, n)).or_else(stamped).map_or(url, |v| ids::arxiv_pdf_url(&format!("{id}v{v}")))
     }
 
     /// Refuse bytes the project has already, other than as `name` in `dir` itself.
@@ -135,40 +173,42 @@ impl Ingest<'_> {
     /// lists with another file's hash (then it's that file that is missing, for `lib fetch`); one
     /// it lists with this hash, or with none, is filled in and keeps its URL. The same bytes as
     /// any other attachment in the project are a duplicate, unless forced.
-    pub(super) fn place(&mut self, pos: usize, slot: Slot, from: Source, opts: &AddOptions) -> std::result::Result<Added, AddError> {
-        let item = &self.lib.items[pos];
-        let (dir, key) = (item.dir.clone(), item.key.clone());
-        let name = match slot {
-            Slot::Main => format!("{key}.pdf"),
-            // The one the app opens for this item.
-            Slot::Replace => item.main_attachment().map_or_else(|| format!("{key}.pdf"), str::to_string),
-            Slot::Version(v) => format!("{key}-v{v}.pdf"),
-        };
-        let replace = slot == Slot::Replace;
-        let target = dir.join(&name);
-        let there = || Err(Error::new("key_exists", format!("{key} has {name} already")).at(&target));
-        if !replace && item.files.contains(&name) {
-            there()?;
+    pub(super) fn place(&mut self, mut pos: usize, slot: Slot, from: Source, opts: &AddOptions) -> std::result::Result<Added, AddError> {
+        // Gone from there, it may have moved: `hold` looks for it.
+        if !opts.dry_run && is_there(&self.lib.items[pos].dir) {
+            self.read_again(pos);
         }
-        // The PDF first, in a hidden file beside where it goes.
+        let item = self.lib.items[pos].clone();
+        let mut name = name_in(&item, slot)?;
+        let wait = home(&self.lib.project, &item.dir).refs;
+        // The PDF first, in a hidden file on the disk it goes to.
         let mut pdf = match from {
             Source::File(p) => {
-                self.same_file(p.hash.as_deref(), &dir, &name, opts)?;
-                if opts.dry_run { p } else { p.copied_into(&dir)? }
+                self.same_file(p.hash.as_deref(), &item.dir, &name, opts)?;
+                if opts.dry_run { p } else { p.copied_into(&wait)? }
             }
             Source::Url(d) if opts.dry_run => PdfFile::to_fetch(d.url),
             Source::Url(d) => {
-                sweep(&dir);
-                self.download(&d, &dir)?.pdf
+                sweep(&wait);
+                self.download(&d, &wait)?.pdf
             }
         };
-        self.same_file(pdf.hash.as_deref(), &dir, &name, opts)?;
         // The item as it is now, and nobody moves it or writes in it meanwhile.
-        let held = if opts.dry_run { None } else { Some((guard::projects([self.lib.project.root.as_path()])?, guard::item(&dir)?)) };
+        let held = if opts.dry_run {
+            None
+        } else {
+            let (now, held) = self.hold(&item)?;
+            pos = now;
+            name = name_in(&self.lib.items[pos], slot)?;
+            Some(held)
+        };
+        let (dir, key) = (self.lib.items[pos].dir.clone(), item.key);
+        self.same_file(pdf.hash.as_deref(), &dir, &name, opts)?;
+        let target = dir.join(&name);
         let mut lock = item::read_lock(&dir)?;
-        let listed = lock.entries().into_iter().find(|e| e.name == name);
-        let replaced = replace && (listed.is_some() || target.exists());
-        if let Some(listed) = listed.filter(|_| !replace) {
+        let listed = lock.get(&name);
+        let replaced = slot == Slot::Replace && (listed.is_some() || target.exists());
+        if let Some(listed) = listed.filter(|_| slot != Slot::Replace) {
             if let (Some(want), Some(got)) = (&listed.hash, &pdf.hash)
                 && want != got
             {
@@ -176,17 +216,12 @@ impl Ingest<'_> {
             }
             pdf.url = pdf.url.or(listed.url);
         }
-        if !replace && target.exists() {
-            there()?;
-        }
         let attachment = LockEntry { name, hash: pdf.hash.clone(), url: pdf.url.clone() };
         if let Some(from) = pdf.path().filter(|_| !opts.dry_run) {
             lock.upsert(&attachment);
             std::fs::rename(from, &target).map_err(|e| Error::io(&target, e))?;
             item::write_lock(&dir, &lock)?;
-            let item = &self.lib.items[pos];
-            self.lib.items[pos] = Item::load(&dir, &item.refs, item.collection.clone());
-            self.reindex(pos);
+            self.read_again(pos);
         }
         drop(held);
         let item = &self.lib.items[pos];
@@ -206,6 +241,17 @@ impl Ingest<'_> {
             relocated: None,
         })
     }
+}
+
+/// The address of an arXiv PDF with its version, when `url` leaves it out: the server's name
+/// for the file says it (`1706.03762v7.pdf`), else the stamp on its first page.
+pub(super) fn pinned(reader: &dyn PdfReader, url: String, pdf: &Path, name: Option<&str>) -> String {
+    let Some(id) = ids::is_arxiv_pdf_url(&url).then(|| ids::parse_arxiv(&url)).flatten().filter(|i| ids::arxiv_split(i).1.is_none()) else { return url };
+    let stamped = || match reader.first_look(pdf, "") {
+        Ok(FirstLook::Stamp(s)) if ids::arxiv_key(&s.id).0 == ids::arxiv_key(&id).0 => Some(s.version),
+        _ => None,
+    };
+    name.and_then(|n| served_version(&id, n)).or_else(stamped).map_or(url, |v| ids::arxiv_pdf_url(&format!("{id}v{v}")))
 }
 
 /// The version in the file name arXiv serves a paper's PDF under, `id` given without one:

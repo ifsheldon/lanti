@@ -38,7 +38,7 @@
 
 use crate::fsio::{is_safe_relative, write_atomic};
 use crate::ingest::dup::{self, Rule};
-use crate::ingest::{refuse_symlinks, remove_path, temp_in};
+use crate::ingest::{refuse_symlinks, remove_path, sweep, temp_in};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
 use crate::link::{self, Link, State, Unlinked};
 use crate::rename;
@@ -300,6 +300,7 @@ type Stage = DropGuard<PathBuf, fn(PathBuf)>;
 /// The item folder `src` copied under a hidden name in `parent`, which is there. With `moving`,
 /// checked byte for byte (the original is removed next). And the links not copied.
 fn copy_to_stage(src: &Path, parent: &Path, key: &str, moving: bool) -> Result<(Stage, Vec<String>)> {
+    sweep(parent);
     let stage = temp_in(parent, &format!("copying-{key}"));
     #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
     std::fs::create_dir(&stage).map_err(|e| Error::io(&stage, e))?;

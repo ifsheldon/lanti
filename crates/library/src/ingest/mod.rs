@@ -1,6 +1,6 @@
 //! Ingest (spec 7): getting papers into a project. Each input — a PDF, a PDF's URL, an
-//! identifier, a BibTeX entry or a record of another reference file — becomes an item folder, built in a hidden folder beside where it
-//! goes and renamed into place, so a failure never leaves half an item, and the person's PDF is
+//! identifier, a BibTeX entry or a record of another reference file — becomes an item folder, built in a hidden folder of the
+//! reference directory and renamed into place, so a failure never leaves half an item, and the person's PDF is
 //! copied, never moved. Citation keys are made here and nowhere else.
 //!
 //! The network is reached only through [`crate::net`]'s traits, and the PDF's text only through
@@ -29,7 +29,8 @@ use crate::scan::Library;
 use crate::{Error, Result, collection};
 use dup::Rule;
 use land::{BATCH, NewItem, PdfFile, Ready};
-pub(crate) use staged::{remove_path, temp_in};
+pub(crate) use staged::{remove_path, sweep, temp_in};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use version::{Source, ToDownload};
 
@@ -141,7 +142,7 @@ pub struct Added {
     /// the folder again. `None` for a dry run and for a PDF put into an existing item.
     pub item: Option<Item>,
     /// For [`Action::Replaced`]: what became of its annotations, or why they couldn't be looked
-    /// for. The PDF is in either way. `None` in a dry run.
+    /// for. The PDF is in either way. `None` in a dry run, which looks for none.
     pub relocated: Option<Result<Relocated>>,
 }
 
@@ -167,7 +168,7 @@ fn net_failed(e: NetError) -> AddError {
 /// Adds inputs to one project; each sees the items the ones before it added, and what other programs
 /// did meanwhile.
 ///
-/// Whatever takes time comes first: lookups, downloads, a PDF copied beside where it goes. Only
+/// Whatever takes time comes first: lookups, downloads, a PDF copied to the disk it goes to. Only
 /// then is the project held ([`crate::guard::projects`]), caught up with, looked through for the
 /// same paper once more, and the item named and put in place (`land`).
 pub struct Ingest<'a> {
@@ -175,6 +176,9 @@ pub struct Ingest<'a> {
     pub services: Services<'a>,
     /// The duplicate checks' index of `lib`, kept up to date with it.
     index: dup::Index,
+    /// The collections things went to, as they were named, that are there or were: one renamed or
+    /// deleted while a paper is looked up isn't made again.
+    there: HashSet<String>,
 }
 
 /// What identifiers given or recognised are compared by. An ISBN beside a DOI or an arXiv id is
@@ -262,7 +266,7 @@ impl<'a> Ingest<'a> {
     /// reads every entry's identifiers, 18 ms for 5,000 items. A default one is made whole here.
     pub fn with_index(lib: &'a mut Library, mut index: dup::Index, services: Services<'a>) -> Self {
         index.follow(lib);
-        Ingest { lib, services, index }
+        Ingest { lib, services, index, there: HashSet::new() }
     }
 
     /// The index, for the next one on the same library.
@@ -317,6 +321,18 @@ impl<'a> Ingest<'a> {
     /// or downloaded. A duplicate is refused here already when it shows, so that nothing is
     /// looked up or downloaded for one.
     fn ready(&mut self, req: &Request, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
+        match self.look_up(req, opts) {
+            // Of an item that has moved or gone since the library was read. (A dry run's own
+            // aren't on disk.)
+            Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if !opts.dry_run && !version::is_there(&dir) => {
+                self.catch_up();
+                self.look_up(req, opts)
+            }
+            r => r,
+        }
+    }
+
+    fn look_up(&mut self, req: &Request, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
         if let Some(key) = &opts.to {
             return self.attach(key, req, opts).map(Ready::Done);
         }
@@ -342,15 +358,25 @@ impl<'a> Ingest<'a> {
         self.index.set(pos, &self.lib.items[pos]);
     }
 
-    /// Where new items go: the collection ([`collection::target`]).
-    fn target(&self, collection: &str) -> Result<collection::Target> {
-        collection::target(&self.lib.project, &crate::transfer::parse_collection(collection)?)
+    /// Where new items go: the collection ([`collection::target`]), perhaps still to be made.
+    /// `no_such_collection` when it was there and isn't any more.
+    fn target(&mut self, collection: &str) -> Result<collection::Target> {
+        let t = collection::target(&self.lib.project, &crate::transfer::parse_collection(collection)?)?;
+        if t.parts.is_empty() {
+            return Ok(t);
+        }
+        if t.dir.is_dir() {
+            self.there.insert(collection.to_string());
+        } else if self.there.contains(collection) {
+            return Err(Error::new("no_such_collection", format!("the collection {collection} was renamed or removed meanwhile")).at(&t.dir));
+        }
+        Ok(t)
     }
 
     /// A hidden folder for an item whose PDF comes before its key; a dry run's is in the system's
     /// temporary folder, for it writes nothing into the project.
-    fn stage(&self, opts: &AddOptions) -> Result<Staged> {
-        Staged::near(&if opts.dry_run { std::env::temp_dir() } else { self.target(&opts.collection)?.dir }.join("new"))
+    fn stage(&mut self, opts: &AddOptions) -> Result<Staged> {
+        if opts.dry_run { Staged::within(&std::env::temp_dir()) } else { Staged::within(self.target(&opts.collection)?.root()) }
     }
 
     fn duplicate_by_ids(&self, ids: &EntryIds, opts: &AddOptions) -> std::result::Result<(), AddError> {
@@ -464,8 +490,8 @@ impl<'a> Ingest<'a> {
         self.with_file(new, pdf, stage, opts)
     }
 
-    /// `new` with its attachment, copied beside where the item goes unless it is there already.
-    fn with_file(&self, mut new: NewItem, mut pdf: PdfFile, stage: Option<Staged>, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
+    /// `new` with its attachment, copied to the disk the item goes to unless it is there already.
+    fn with_file(&mut self, mut new: NewItem, mut pdf: PdfFile, stage: Option<Staged>, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
         if stage.is_none() && !opts.dry_run {
             // One that is there by now isn't copied for nothing.
             if self.version_target(&new.ids, opts).is_none() {
@@ -524,7 +550,7 @@ impl<'a> Ingest<'a> {
     }
 
     /// A file that is neither a PDF nor references: a copy of it, named by its title.
-    fn ready_any_file(&self, path: &Path, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
+    fn ready_any_file(&mut self, path: &Path, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
         if !path.is_file() {
             return Err(Error::new("invalid_argument", format!("{} isn't a file", path.display())).at(path).into());
         }

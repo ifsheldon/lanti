@@ -248,6 +248,13 @@ fn a_pdf_given_to_an_item_without_one() {
     let (r, code) = e.refused(&[b.to_str().unwrap(), "--to", "lecun2015deep"]);
     assert_eq!((r["error"]["code"].as_str(), code), (Some("key_exists"), 2));
     assert_eq!(snapshot(&e.p), before);
+    // Whatever it is called.
+    let dir = e.p.join("refs/lecun2015deep");
+    std::fs::rename(dir.join("lecun2015deep.pdf"), dir.join("paper.pdf")).unwrap();
+    std::fs::remove_file(dir.join("lock.toml")).unwrap();
+    let (r, _) = e.refused(&[b.to_str().unwrap(), "--to", "lecun2015deep"]);
+    assert_eq!(r["error"]["code"], "key_exists");
+    assert_eq!(e.files("refs/lecun2015deep"), ["metadata.toml", "paper.pdf", "ref.bib"]);
 }
 
 #[test]
@@ -662,9 +669,12 @@ fn fetch_restores_missing_files_and_refuses_wrong_bytes() {
     assert_eq!((code, v["files"][0]["error"]["code"].as_str()), (4, Some("not_a_pdf")), "{v}");
     assert_eq!(snapshot(&e.p), before);
     e.can("download/arxiv.org/pdf/1706.03762", &pdf);
+    e.can("download/arxiv.org/pdf/1706.03762.filename", b"1706.03762v7.pdf");
     let (v, _) = e.json(&["fetch", "vaswani2017attention"], None);
     assert_eq!(v["files"][0]["hash_recorded"], true);
-    assert!(e.read("refs/vaswani2017attention/lock.toml").contains(&hash(&pdf)));
+    // The version it is of, too: without it a newer one's bytes would be fetched another time.
+    let lock = e.read("refs/vaswani2017attention/lock.toml");
+    assert!(lock.contains(&format!("hash = \"{}\"", hash(&pdf))) && lock.contains("url = \"https://arxiv.org/pdf/1706.03762v7\""), "{lock}");
     assert_eq!(e.run(&["fetch", "nosuchkey"], None).status.code(), Some(2));
 }
 
@@ -806,6 +816,10 @@ fn an_arxiv_pdf_says_its_version_in_its_stamp() {
     // annotations looked for again.
     let o = Command::new(crate::common::bin()).args(["annotate", &format!("@{key}"), "--quote", "five"]).current_dir(&e.p).env("RUNE_DIRS_ROOT", &e.root).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let before = snapshot(&e.p);
+    let r = e.added(&[v7.to_str().unwrap(), "--new-version", "replace", "--dry-run"]);
+    assert_eq!((r["status"].as_str(), &r["relocated"]), (Some("replaced"), &Value::Null));
+    assert_eq!(snapshot(&e.p), before);
     let r = e.added(&[v7.to_str().unwrap(), "--new-version", "replace"]);
     assert_eq!((r["status"].as_str(), r["key"].as_str()), (Some("replaced"), Some(key)));
     assert_eq!(r["relocated"], json!({"checked": 1, "moved": 0, "unlocated": 1}));

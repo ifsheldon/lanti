@@ -5,7 +5,7 @@ use crate::Place;
 use crate::http::Reply;
 use crate::service::{Answered, Service};
 use crate::session::lock;
-use lanti_library::{Project, scan};
+use lanti_library::{Error, Project, scan};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -56,8 +56,16 @@ impl Service {
     /// shown it isn't made anew by a save. The one the host itself names may be yet to be made
     /// (`lib connector --collection`).
     pub(super) fn still(&self, p: &Place) -> Result<(), Reply> {
-        let there = !self.host.deleted(p) && p.on_disk(self.host.marker());
-        if there || self.host.target().as_ref() == Some(p) { Ok(()) } else { Err(gone()) }
+        self.takes(p).ok_or_else(gone)
+    }
+
+    /// [`Service::still`], for the library to ask once a paper is looked up: that takes seconds.
+    pub(super) fn still_then(&self, p: &Place) -> Result<(), Error> {
+        self.takes(p).ok_or_else(|| Error::new("no_such_collection", GONE))
+    }
+
+    fn takes(&self, p: &Place) -> bool {
+        (!self.host.deleted(p) && p.on_disk(self.host.marker())) || self.host.target().as_ref() == Some(p)
     }
 
     pub(super) fn used(&self, p: &Place) {
@@ -131,6 +139,8 @@ impl Service {
     }
 }
 
+const GONE: &str = "there is no such project or collection any more";
+
 fn gone() -> Reply {
-    Reply::error(400, "COLLECTION_NOT_FOUND", "there is no such project or collection any more")
+    Reply::error(400, "COLLECTION_NOT_FOUND", GONE)
 }

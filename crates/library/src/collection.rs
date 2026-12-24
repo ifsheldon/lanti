@@ -92,6 +92,13 @@ pub struct Target {
     pub parts: Vec<String>,
 }
 
+impl Target {
+    /// The reference directory's folder.
+    pub(crate) fn root(&self) -> &Path {
+        self.dir.ancestors().nth(self.parts.len()).unwrap_or(&self.dir)
+    }
+}
+
 /// Where what goes into the collection `parts` (empty: the top) is put, whoever puts it there:
 /// in the first reference directory that has the collection, else in the first one. A name that
 /// is there in another case, or with its accents written another way, is that collection: the

@@ -7,7 +7,7 @@ use crate::cmd::library::common::rel;
 use crate::cmd::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
 use crate::Global;
 use super::schema;
-use crate::out::{BIN, Fail, line, note, print_json};
+use crate::out::{BIN, Fail, err_line, line, note, print_json};
 use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch;
 use lanti_library::ingest::{self, Action, AddError, AddOptions, Added, Ingest, NewVersion, Request, Services};
@@ -311,7 +311,8 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 d.error = Some(ErrorDoc {
                     code: "other_version".into(),
                     message: format!("the project has this arXiv paper as {key} in version {have}; this is version {new}"),
-                    hint: Some("--new-version replace puts this PDF in place of the item's; --new-version attach adds it beside it".into()),
+                    // Given already: what was added brought no PDF, only its data.
+                    hint: Some(if a.new_version.is_some() { "there's no PDF here to put into the item; --force adds this as an item of its own" } else { "--new-version replace puts this PDF in place of the item's; --new-version attach adds it beside it" }.into()),
                 });
                 d.existing = Some(ExistingDoc { key, path: rel(&p.root, &dir), rule: Some("arxiv".into()), have: Some(have), new: Some(new) });
                 d
@@ -372,9 +373,9 @@ fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
             }
             _ => {
                 if let Some(e) = &r.error {
-                    note(format!("error[{}]: {}: {}", e.code, r.input, e.message));
+                    err_line(&format!("error[{}]: {}: {}", e.code, r.input, e.message));
                     if let Some(h) = &e.hint {
-                        note(format!("  hint: {h}"));
+                        err_line(&format!("  hint: {h}"));
                     }
                 }
             }
@@ -494,7 +495,7 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             files.push(d);
             continue;
         }
-        let r = if m.entry.url.is_none() { Err(lanti_library::Error::new("no_url", format!("lock.toml gives no URL for {}", m.entry.name))) } else { fetch::fetch(m, net.downloader.as_ref()) };
+        let r = if m.entry.url.is_none() { Err(lanti_library::Error::new("no_url", format!("lock.toml gives no URL for {}", m.entry.name))) } else { fetch::fetch(&p, m, &services(&net)) };
         match r {
             Ok(f) => {
                 d.status = "fetched".into();
@@ -522,7 +523,7 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 "would_fetch" => line(format!("would fetch {}  from {}", f.path, f.url.as_deref().unwrap_or("")))?,
                 _ => {
                     if let Some(e) = &f.error {
-                        note(format!("error[{}]: {}: {}", e.code, f.path, e.message));
+                        err_line(&format!("error[{}]: {}: {}", e.code, f.path, e.message));
                     }
                 }
             }

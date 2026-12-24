@@ -6,7 +6,7 @@
 //! never followed, and an address that carries the person's session isn't written down.
 
 use super::land::{BATCH, NewItem, PdfFile, Ready, clean};
-use super::version::{Slot, Source};
+use super::version::{Slot, Source, pinned};
 use super::{AddError, AddOptions, Added, Ingest, dup, looks_like_pdf};
 use crate::bibtex::Entry;
 use crate::{Error, Result, ids};
@@ -186,7 +186,7 @@ impl Received {
         if !looks_like_pdf(&self.path) {
             return Err(Error::new("not_a_pdf", format!("{} isn't a PDF: the site answered with something else (a page to sign in?)", self.file_name)));
         }
-        let url = self.url.clone().map(|u| ing.pinned(u, &self.path, None));
+        let url = self.url.clone().map(|u| pinned(ing.services.pdf, u, &self.path, None));
         Ok(PdfFile::at(self.path.clone(), self.hash.clone(), url))
     }
 }
@@ -210,10 +210,14 @@ impl Ingest<'_> {
     }
 
     /// Add a PDF the browser showed on its own, as `lib add` adds a file: its stamp or the
-    /// recogniser says what it is.
-    pub fn add_received(&mut self, r: &Received, opts: &AddOptions) -> std::result::Result<Added, AddError> {
-        let ready = r.file(self).map_err(AddError::from).and_then(|pdf| self.ready_pdf(pdf, None, r.file_name.clone(), opts));
-        self.land_one(ready, opts)
+    /// recogniser says what it is. That takes its time: `still` is asked after it whether the PDF
+    /// is to go there yet.
+    pub fn add_received(&mut self, r: &Received, opts: &AddOptions, still: impl FnOnce() -> Result<()>) -> std::result::Result<Added, AddError> {
+        self.target(&opts.collection)?;
+        let pdf = r.file(self)?;
+        let ready = self.ready_pdf(pdf, None, r.file_name.clone(), opts)?;
+        still()?;
+        self.land_one(Ok(ready), opts)
     }
 
     /// Put a PDF the browser fetched into the item `key`, whose entry stays as it is.
