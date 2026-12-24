@@ -3386,6 +3386,7 @@ library-why-denied = { $app } no tiene permiso para usar «{ $name }».
 library-why-privacy = { $app } no tiene permiso para usar «{ $name }». Permite el acceso en Ajustes del Sistema.
 library-why-full = El disco está lleno.
 library-why-read-only = El disco es de solo lectura.
+library-why-read-only-file = «{ $name }» es de solo lectura.
 library-why-gone = «{ $name }» ya no está.
 library-why-broke = Se ha producido un error en { $app }.
 library-why-busy = Otro programa está modificando este proyecto. Vuelve a intentarlo en un momento.

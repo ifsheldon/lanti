@@ -3347,6 +3347,7 @@ library-why-denied = { $app } uygulamasının “{ $name }” öğesini kullanma
 library-why-privacy = { $app } uygulamasının “{ $name }” öğesini kullanma izni yok. Sistem Ayarları’nda izin verin.
 library-why-full = Disk dolu.
 library-why-read-only = Disk salt okunur.
+library-why-read-only-file = “{ $name }” salt okunur.
 library-why-gone = “{ $name }” artık yerinde değil.
 library-why-broke = { $app } içinde bir sorun oluştu.
 library-why-busy = Başka bir program bu projeyi değiştiriyor. Birazdan yeniden deneyin.

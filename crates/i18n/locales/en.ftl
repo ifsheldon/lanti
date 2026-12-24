@@ -5299,6 +5299,8 @@ library-why-privacy = { $app } isn’t allowed to use “{ $name }”. Allow it 
 library-why-full = The disk is full.
 # Library: why something failed: the disk can't be written to.
 library-why-read-only = The disk is read-only.
+# Why something failed: the file itself is marked read-only. $name is its name. A sentence of its own.
+library-why-read-only-file = “{ $name }” is read-only.
 # Library: why something failed: the file or folder $name isn't there any more.
 library-why-gone = “{ $name }” isn’t there any more.
 # Why something failed: a fault of the app's own. A sentence of its own.

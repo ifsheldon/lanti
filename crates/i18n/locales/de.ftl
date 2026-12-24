@@ -3379,6 +3379,7 @@ library-why-denied = { $app } darf „{ $name }“ nicht verwenden.
 library-why-privacy = { $app } darf „{ $name }“ nicht verwenden. Erlaube den Zugriff in den Systemeinstellungen.
 library-why-full = Das Volume ist voll.
 library-why-read-only = Das Volume ist schreibgeschützt.
+library-why-read-only-file = „{ $name }“ ist schreibgeschützt.
 library-why-gone = „{ $name }“ ist nicht mehr vorhanden.
 library-why-broke = In { $app } ist ein Fehler aufgetreten.
 library-why-busy = Ein anderes Programm ändert dieses Projekt gerade. Versuche es gleich noch einmal.
@@ -3750,8 +3751,8 @@ library-zotero-done = { $count ->
    *[other] { $count } Einträge importiert
 }
 library-zotero-completed = { $count ->
-    [one] { $count } Eintrag wurde um früher Fehlendes ergänzt
-   *[other] { $count } Einträge wurden um früher Fehlendes ergänzt
+    [one] Bei { $count } Eintrag wurde ergänzt, was einem früheren Import fehlte
+   *[other] Bei { $count } Einträgen wurde ergänzt, was einem früheren Import fehlte
 }
 library-zotero-already = { $count ->
     [one] { $count } Eintrag wurde schon früher importiert
@@ -3991,7 +3992,7 @@ library-file-save-as = Literaturdatei speichern unter …
 library-file-delete = Einträge löschen
 library-file-couldnt-open = „{ $name }“ konnte nicht geöffnet werden
 library-file-couldnt-save = „{ $name }“ konnte nicht gespeichert werden
-library-file-open-elsewhere = Sie ist in einem anderen Tab geöffnet. Schließen Sie ihn zuerst, oder speichern Sie unter einem anderen Namen.
+library-file-open-elsewhere = Sie ist in einem anderen Tab geöffnet. Schließe ihn zuerst oder speichere unter einem anderen Namen.
 library-file-saved = „{ $name }“ gespeichert.
 library-file-key-taken = Ein anderer Eintrag in dieser Datei hat diesen Schlüssel.
 library-file-keys-fine = Die Zitierschlüssel folgen bereits der Konvention.

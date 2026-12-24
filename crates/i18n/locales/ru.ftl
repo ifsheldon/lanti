@@ -3557,6 +3557,7 @@ library-why-denied = У { $app } нет разрешения на использ
 library-why-privacy = У { $app } нет разрешения на использование «{ $name }». Разрешите доступ в Системных настройках.
 library-why-full = Диск заполнен.
 library-why-read-only = Диск доступен только для чтения.
+library-why-read-only-file = «{ $name }» доступен только для чтения.
 library-why-gone = «{ $name }» больше нет на месте.
 library-why-broke = Внутри { $app } произошла ошибка.
 library-why-busy = Другая программа сейчас изменяет этот проект. Повторите попытку чуть позже.

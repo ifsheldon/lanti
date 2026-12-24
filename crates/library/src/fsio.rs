@@ -172,7 +172,7 @@ fn target(path: &Path, any_link: bool) -> Result<(PathBuf, Option<Permissions>)>
         (real, meta) = (led, there);
     }
     if meta.permissions().readonly() {
-        return Err(Error::new("io", "the file is read-only").at(path));
+        return Err(Error::new("read_only_file", "the file is read-only").at(path));
     }
     Ok((real, Some(meta.permissions())))
 }

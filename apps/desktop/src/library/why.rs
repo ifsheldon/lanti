@@ -27,6 +27,7 @@ fn known(e: &Error) -> Option<String> {
     match e.code {
         super::jobs::PANICKED => return Some(t::library_why_broke(crate::i18n::display_name())),
         "project_busy" => return Some(t::library_why_busy().to_string()),
+        "read_only_file" => return e.path.as_deref().map(|p| t::library_why_read_only_file(name(p))),
         "no_such_item" | "no_such_collection" => return e.path.as_deref().map(|p| t::library_why_gone(name(p))),
         _ => {}
     }

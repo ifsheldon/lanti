@@ -3155,6 +3155,7 @@ library-why-denied = { $app } tidak diizinkan memakai “{ $name }”.
 library-why-privacy = { $app } tidak diizinkan memakai “{ $name }”. Izinkan di Pengaturan Sistem.
 library-why-full = Disk penuh.
 library-why-read-only = Disk hanya bisa dibaca.
+library-why-read-only-file = “{ $name }” hanya bisa dibaca.
 library-why-gone = “{ $name }” sudah tidak ada.
 library-why-broke = Terjadi kesalahan di dalam { $app }.
 library-why-busy = Program lain sedang mengubah proyek ini. Coba lagi sebentar lagi.

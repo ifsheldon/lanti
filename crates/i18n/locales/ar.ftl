@@ -3703,6 +3703,7 @@ library-why-denied = لا يملك { $app } إذنًا لاستخدام «{ $nam
 library-why-privacy = لا يملك { $app } إذنًا لاستخدام «{ $name }». اسمح به في «إعدادات النظام».
 library-why-full = القرص ممتلئ.
 library-why-read-only = القرص للقراءة فقط.
+library-why-read-only-file = «{ $name }» للقراءة فقط.
 library-why-gone = لم يعد «{ $name }» موجودًا.
 library-why-broke = حدث خطأ داخل { $app }.
 library-why-busy = يغيّر برنامج آخر هذا المشروع الآن. أعد المحاولة بعد لحظات.

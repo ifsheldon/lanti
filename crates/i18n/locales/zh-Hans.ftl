@@ -3129,6 +3129,7 @@ library-why-denied = { $app }没有权限使用“{ $name }”。
 library-why-privacy = { $app }没有权限使用“{ $name }”。请在“系统设置”里允许。
 library-why-full = 磁盘已满。
 library-why-read-only = 磁盘是只读的。
+library-why-read-only-file = “{ $name }”是只读的。
 library-why-gone = “{ $name }”已经不在了。
 library-why-broke = { $app }内部出错了。
 library-why-busy = 另一个程序正在改这个项目，请稍后再试。
@@ -3161,7 +3162,7 @@ library-quit-adding-title = { $count ->
 }
 library-quit-adding-about = 全部加完后，{ $app }会自动退出。现在就退出的话，没加完的不会加进来。
 library-quit-changing-title = 还在改动文献库
-library-quit-changing-about = 移动、复制、改名和删除都做完后，{ $app }会自动退出。现在就退出的话，没做完的就不做了。
+library-quit-changing-about = 移动、拷贝、改名和删除都做完后，{ $app }会自动退出。现在就退出的话，没做完的就不做了。
 library-quit-now = 现在退出
 library-nothing-to-add = 这里面没有 DOI、arXiv 编号、网址或文献条目（BibTeX、RIS 等）。
 library-bibtex-unreadable = 这段 BibTeX 读不出来。

@@ -3356,6 +3356,7 @@ library-why-denied = { $app } को “{ $name }” इस्तेमाल �
 library-why-privacy = { $app } को “{ $name }” इस्तेमाल करने की अनुमति नहीं है। सिस्टम सेटिंग में अनुमति दें।
 library-why-full = डिस्क भर गई है।
 library-why-read-only = डिस्क केवल पढ़ने के लिए है।
+library-why-read-only-file = “{ $name }” केवल पढ़ने के लिए है।
 library-why-gone = “{ $name }” अब मौजूद नहीं है।
 library-why-broke = { $app } में कोई गड़बड़ी हुई।
 library-why-busy = कोई दूसरा प्रोग्राम इस प्रोजेक्ट को बदल रहा है। थोड़ी देर में फिर कोशिश करें।

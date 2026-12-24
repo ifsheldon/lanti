@@ -3156,6 +3156,7 @@ library-why-denied = { $app } には“{ $name }”を使用する権限があ�
 library-why-privacy = { $app } には“{ $name }”を使用する権限がありません。“システム設定”で許可してください。
 library-why-full = ディスクに空き領域がありません。
 library-why-read-only = ディスクは読み出し専用です。
+library-why-read-only-file = “{ $name }”は読み出し専用です。
 library-why-gone = “{ $name }”はもうありません。
 library-why-broke = { $app }の内部で問題が起きました。
 library-why-busy = ほかのプログラムがこのプロジェクトを変更しています。しばらくしてからもう一度お試しください。
