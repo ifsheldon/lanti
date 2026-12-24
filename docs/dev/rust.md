@@ -159,7 +159,8 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 - `crates/library`、`crates/library-pdf`、`crates/library-zotero`、`crates/state`、`crates/connector`、`crates/ref-formats`、`crates/default-app` 七个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`，`default-app` 是 `deny`，见下）、`[lints.clippy]` 和 `[lints.cargo]`（`unused_dependencies = "deny"`）。
 - 桌面应用和 CLI 是和上游共用的 crate，不能整个 crate 开，否则上游的模块也会被管到，每次合并上游都要改它们的代码。所以只在我们自己模块的根上用内部属性开同一张表：`apps/desktop/src/library/mod.rs` 和 `apps/cli/src/cmd/library/mod.rs` 开头的 `#![forbid(unsafe_code)]` 和 `#![warn(clippy::…)]`。子模块继承这个级别。
 - 九处的列表要一致（七个 crate 和两个应用里的 `library` 模块）。差别只有两处：CLI 那张不开 `print_stdout`（CLI 的输出就是写 stdout）；应用那张多开 `print_stderr`（应用里写 stderr 的只有 `READER_TRACE` 的那一个函数）。`[lints.cargo]` 管的是整个 crate 的依赖表，只能写在我们自己的七个 crate 里。
-- 加一条或去一条，九处一起改，再在这里写一句为什么。
+- 加一条或去一条，九处一起改，再在这里写一句为什么。漏改一处，`scripts/guardrails.sh` 会指出来。
+- 不放进 `[workspace.lints]`：试过，工作区里一有这张表，Cargo 就对每个没写 `[lints]` 的 crate 报一条 `missing_lints_inheritance`，编一次 CLI 就有 29 条，几乎全是上游的 crate。
 
 ### 开了哪些，各防什么
 
