@@ -74,11 +74,10 @@
 
 - [ ] 用 0.1.0 重新跑一遍发布流程，做出要公开的草稿。2026-12-24 的 alpha.2 草稿不公开：它的 `install.sh` 装上的应用，在没有完整桌面环境的 Linux 上，`xdg-open` 打不开文件和链接。alpha.1 的草稿已经删了：它的 `install.sh` 以 root 运行时，装上的程序归编号 1001 的用户，他能改 root 运行的程序；Windows 上应用开着时卸不掉。
 - [x] 给 `.rpm` 签名：密钥是所有者 2026-12-24 建的，公钥在 `.github/release/rpm-signing.asc`，私钥在 `release` 环境的 `RPM_SIGNING_KEY` 里。脚本用临时密钥在 Ubuntu 24.04 上签、在 Fedora 45 上装过。真的密钥在 alpha.2 的草稿里用上了，导入公钥后 Fedora 45 验证通过；私钥要另外备份一份，换一把的话，导入过旧公钥的人都要重新导入。
-- [ ] 公开以后改这几处，中英文都改，官网的改完运行 `scripts/site-docs.py`：
-  - 还写着“正在准备”或没有安装包的：README 的现状、官网的下载页、开始使用、常见问题。下载页写上 Fedora 用 `sudo dnf install ./<文件>.rpm`，用 `rpm -i` 的人先要导入公钥（说法照 `.github/release/notes.md`）。
-  - 还没提到 Safari 的：README、官网的从浏览器保存、`llms.txt` 里它的那一句。macOS 应用带着 Safari 的扩展。
-  - 扩展在 Chrome 和 Firefox 上架后，再改从浏览器保存。
-- [ ] 用真正的发布演练更新：发布 0.1.0，再发布下一个版本，macOS 和 Linux 的应用、单独装的命令行各更新一遍。Windows 只能确认构建通过。
+- [x] 用 alpha.2 的草稿把安装包试一遍（2026-12-24）：macOS 上能打开、能读论文；Windows 11 ARM 和 Ubuntu 24.04 arm64 上装上能用，也卸得掉；`.deb`、`.rpm` 和 Alpine 上的命令行在容器里试的。没有 x64 的机器，Windows 的 x64 只在 ARM 上模拟运行过，Linux 的 x64 没有运行过。
+- [x] README、官网的下载页、开始使用、常见问题和 `llms.txt` 写上安装包和 Safari 的扩展，中英文都有。
+- [ ] 扩展在 Chrome 和 Firefox 上架后，README 和官网的“从浏览器保存”换成商店的链接。
+- [ ] 用真正的发布演练更新：发布 0.1.0，再发布下一个版本，macOS 和 Linux 的应用、单独装的命令行各更新一遍；Windows 在 ARM 的虚拟机上试。
 - [ ] 下载页换成核对过的链接后，手动发布官网。
 - [ ] 所有者把 `site/pics/share-en.png` 传到 GitHub 仓库设置的 Social preview。
 - [x] 所有者在 GitHub 的仓库设置里打开“Private vulnerability reporting”，`SECURITY.md` 让人从那里报安全问题（2026-12-23）。

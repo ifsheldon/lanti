@@ -11,7 +11,8 @@ Open a paper’s page in Safari, Chrome or Firefox, click the extension and conf
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
 cd lanti
-git submodule update --init zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh
 ```
 
@@ -29,6 +30,8 @@ The result is in `target/extension/chrome` and `target/extension/firefox`.
 Nothing is written until you save. Esc cancels.
 
 The paper goes to the project and collection you last used in Lanti. If Lanti isn’t open, the extension asks whether to open it.
+
+In Firefox, a PDF opened by itself is the exception: one click saves it straight away to that project and collection.
 
 ## Save several at once {#several}
 

@@ -112,7 +112,7 @@ extension/build.sh
 - [ ] Firefox：2026-12-24 在 Linux 的 Firefox 162 里走过两遍，存单篇、存多篇、重复、普通网页、PLOS、没开着时打开真的应用，都行。macOS 和 Windows 上的 Firefox 还没试。
 - [ ] Firefox 的 PDF 标签页里放不进浮窗：点一下就存到应用当前的位置，不能先选位置和标签。兰亭没开着时会另开小窗口问。
 - [ ] 给读屏软件的文字里，浮窗重新问或者 PDF 被拒绝时，还留着“窗口即将关闭”那一句。看不见，没有用读屏软件听过。
-- [ ] Windows 和 Linux：存一篇，从扩展打开应用，常驻后台。有的 Linux 桌面不显示托盘图标，这时要另有办法退出。
+- [ ] Windows：存一篇，从扩展打开应用，常驻后台。Linux 上前两样在 Firefox 里试过了（见上），常驻后台还没有。有的 Linux 桌面不显示托盘图标，这时要另有办法退出。
 
 ## 用官方扩展试用
 
@@ -133,7 +133,7 @@ extension/build.sh
 - [x] 用 Developer ID 签名的应用，确认 Safari 的设置里直接有兰亭的扩展，退出 Safari 再打开还在。（2026-12-23）
 - [x] 从 arXiv 的摘要页存一篇，连得上 `127.0.0.1`。（2026-12-23）
 - [ ] 实测 Safari 的差别：后台页的请求不带用户的 Cookie，上游为此另有取附件的办法，要在登录后才能看的网站上试。
-- [ ] 许可照 Chrome 和 Firefox 的包（`NOTICE`、`translators/LICENSES.txt`）。按 [Connector 许可证](https://github.com/zotero/zotero-connectors/blob/5.0.219/COPYING)保留声明、标明修改及日期、提供对应源码和构建脚本，遵守[商标政策](https://www.zotero.org/support/terms/trademark)。
+- [x] Safari 的包带着和 Chrome、Firefox 一样的许可文件（`NOTICE`、`translators/LICENSES.txt`）。按 [Connector 许可证](https://github.com/zotero/zotero-connectors/blob/5.0.219/COPYING)保留声明、标明修改及日期、提供对应源码和构建脚本，遵守[商标政策](https://www.zotero.org/support/terms/trademark)。
 - [ ] 每次跟进上游后，重新走一遍单篇、批量、权限拒绝和断线重试。自动检查沿用规格第 16 节的离线 CLI 关键路径，浏览器交互在实际应用里验收。
 
 **验收。** 用全新的 Safari 用户配置启用扩展，在未安装 Zotero、未登录账号、无法连接脚本服务器的情况下完成单篇和批量入库。

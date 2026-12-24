@@ -30,7 +30,7 @@ work="$out/work"
 fail() { echo "$1" >&2; exit 1; }
 sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
-[ -f "$upstream/gulpfile.js" ] || fail "No pins in $pins: git submodule update --init zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators"
+[ -f "$upstream/gulpfile.js" ] || fail "No pins in $pins: git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators"
 for part in translate utilities zotero-schema; do
 	[ -n "$(ls -A "$upstream/src/$part" 2>/dev/null)" ] || fail "No src/$part in $upstream: git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema"
 done

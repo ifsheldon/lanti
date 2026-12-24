@@ -78,7 +78,8 @@
 <p><b>Chrome 和 Firefox：</b>扩展还没有上架，现在要从<a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">源代码</a>构建，需要 Node.js、<code>jq</code>、<code>rsync</code> 和 <code>rsvg-convert</code>：</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
-git submodule update --init zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
 <p>构建好的扩展在 <code>target/extension/chrome</code> 和 <code>target/extension/firefox</code> 里。</p>
 <ul>
@@ -93,6 +94,7 @@ extension/build.sh</code></pre>
 </ol>
 <p>点“保存”之前什么都不会写。按 Esc 就取消。</p>
 <p>默认存到你在兰亭里最后用过的项目和集合。兰亭没有打开时，扩展会问要不要打开它。</p>
+<p>只有一个例外：在 Firefox 里直接打开的 PDF，点一下就直接存到这个项目和集合，不能先选。</p>
 <h2 id="several"><a href="#several">一次存几篇</a></h2>
 <p>在检索结果、期刊目录这样的页面上点按钮，会列出页面上的论文，勾选要存的就行。已经在文献库里的会标出来。</p>
 <h2 id="duplicates"><a href="#duplicates">已经在库里的论文</a></h2>

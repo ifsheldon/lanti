@@ -35,7 +35,7 @@
 
 - **`bool::ok_or_else`、`bool::ok_or`（1.98）。** 条件成立就是 `Ok(())`，不成立就是这个错误。用在函数最后一步是一个检查的地方：状态库的 `check_hash`、`finish_task`、`fail_task`，假网络的 `offline` 检查，应用里“附件是只读的”那个守卫。原来是 `if ok { Ok(()) } else { Err(…) }`，或者 `if !ok { return Err(…); } Ok(())`。检查在函数中间、后面还有别的语句时，不用它，照旧提前返回。
 
-- **`Option::take_if`（1.80）、`Result::inspect_err`（1.76）、`Option::transpose`。** 分别代替“先看一眼再 `take`”、“`map_err` 的闭包只为了记一行日志”、“`match` 里把 `Option` 拆开又原样包回去”。比如：表格光标移走时收起正在编辑的字段，阅读架上打不开的论文记一行，`lib copy --from` 的参数。
+- **`Option::take_if`（1.80）、`Result::inspect_err`（1.76）、`Option::transpose`。** 分别代替“先看一眼再 `take`”、“`map_err` 的闭包只为了记一行日志”、“`match` 里把 `Option` 拆开又原样包回去”。比如：剪切的条目粘贴过一次，剪贴板里的那一份就去掉；阅读架上打不开的论文记一行，`lib copy --from` 的参数。
 
 ### 字符串去头去尾
 
@@ -58,7 +58,7 @@
 
 - **`std::mem::DropGuard`（1.100）。** 把一个值和一个闭包包在一起，离开作用域时不管走哪条路（正常返回、`?`、panic）都会运行闭包；事情做成了就 `DropGuard::dismiss(guard)`，闭包不再运行。原来每个这样的地方都要自己写一个结构体和一个 `Drop`。最早的两处：
 
-  - 添加条目（`ingest`）：下载到临时文件、在暂存文件夹里把条目拼好，中间任何一步失败都要把它们删掉。原来的 `Cleanup` 结构体（带一个 `keep()`）没有了，现在是 `DropGuard::new(stage.clone(), remove_path)`，三处。
+  - 添加条目（`ingest`）：下载到临时文件、在暂存文件夹里把条目拼好，中间任何一步失败都要把它们删掉。原来的 `Cleanup` 结构体（带一个 `keep()`）没有了，现在是 `ingest/staged.rs` 的 `hidden_file()` 和 `hidden()`，返回 `Hidden`（`DropGuard<PathBuf, fn(PathBuf)>`），离开作用域就删掉。
   - 状态库的事务（`engine.rs` 的 `tx`）：
 
     ```rust
@@ -86,7 +86,7 @@
 
   以后凡是“失败了要撤销”的地方都用它，不再手写 `Drop`。
 
-- **`File::lock`（1.89）：文件关了锁就放了。** 标注文件的写入要先锁住条目文件夹。原来有一个 `DirLock` 结构体，`Drop` 里调 `unlock`。其实不需要：锁跟着打开的文件走，文件一关锁就没了。现在 `lock_dir` 直接返回 `Option<File>`，调用处 `let _lock = lock_dir(dir);` 拿着它就是拿着锁。
+- **`File::lock`（1.89）：文件关了锁就放了。** 标注文件的写入要先锁住条目文件夹。原来有一个 `DirLock` 结构体，`Drop` 里调 `unlock`。其实不需要：锁跟着打开的文件走，文件一关锁就没了。现在锁都在 `crates/library/src/guard.rs`：`guard::item(dir)` 返回 `Guard`，里面就是打开的 `File`，没有 `Drop`；调用处 `let _lock = guard::item(dir)?;` 拿着它就是拿着锁。别的程序占着时会等，等太久就报 `project_busy`。
 
 ### 集合
 
@@ -143,7 +143,7 @@
 
 - **`{:?}` 打印字符串时转义的字符变多了（1.98、1.100）。** 我们用 `{:?}` 打印字符串的地方几乎都在给人看的错误信息里（`"{name:?} isn't a path inside the item folder"`），没有一处写进文件或 JSON 的字段。规矩：`{:?}` 的输出会随版本变，不能用它生成任何要存盘或者要被程序读的内容。
 - **标准库换成了 Unicode 18（1.100）。** `char::is_alphanumeric`、`to_lowercase` 的结果对新收的字符会变。搜索用的折叠文本和查重索引都用到它们，但都是每次运行现算的，不存盘；引用键只在生成时算一次，之后就是文件夹的名字，不会重算。规矩：依赖 Unicode 表算出来的东西，不存下来留着以后和新算的比。
-- **`ENOTSUP` 现在是 `ErrorKind::Unsupported`（1.100）。** 条目文件夹的锁（`lock_dir`）不看错误的种类：锁不上（不支持锁的网络盘）就不加锁照常写。不受影响。
+- **`ENOTSUP` 现在是 `ErrorKind::Unsupported`（1.100）。** 文件夹的锁（`guard.rs` 的 `wait`）只分“别人占着”和别的错误：占着就等，别的错误（不支持锁的网络盘）就不加锁照常写。不受影响。
 - **Cargo 的构建目录布局（1.100）。** 见上一节：测试从自己的位置一层层往上找可执行文件，不假定层数。
 - **Cargo 默认报没用到的依赖（1.100，`cargo::unused_dependencies`）。** 见“非默认 lint”。
 - **链接器的输出默认显示了（1.97，`linker_messages`）。** 有的链接器每次链接都会多一条 `linker stdout` 的警告。它不在 `warnings` 组里，`-D warnings` 不会因此失败。不要为了它去改上游的 `Cargo.toml`。
@@ -216,12 +216,12 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 ### 有意不开的
 
-下面这些常被推荐，但在这份代码里不开。数字是在当前代码上打开后的命中数。
+下面这些常被推荐，但在这份代码里不开。数字是 2026-12-24 打开后的命中数，算的是八个 crate 和两个应用里的 `library` 模块。
 
-- `indexing_slicing`（253）：用 `[]` 取下标。这份代码里的下标大多来自刚做过的边界检查（`position`、`len()` 之后），全换成 `get` 只是多了一层 `Option`，读起来更难，错误也不会更少。真正危险的是按字节切字符串，那一条 `string_slice` 已经管了。
-- `arithmetic_side_effects`（282）：每个 `+`、`-` 都要换成 `checked_` 或 `saturating_`。release 下溢出是回绕，不 panic；会溢出的地方（时间、来自文件的计数）已经单独用了 `saturating_`。全开代价太大，收益很少。
-- `needless_pass_by_value`（18）：命中的多数是给 `map_err` 用的错误转换函数（`Error::io(path, e)` 这种按值拿错误是惯用写法），以及参数本来就是调用方临时构造的值。改成借用只会让调用处多一个 `&`，省不下一次复制。
-- `dead_code_pub_in_binary`（rustc 1.97，默认不开）：报可执行程序里没人用的 `pub` 项。它只能在 crate 根上开，写在模块上会被忽略；CLI 的 crate 根是上游的 `main.rs`。而且 CLI 里我们的模块挂在私有的 `mod cmd` 下面，没人用的 `pub fn` 本来就会被 `dead_code` 报出来（试过）。在三个库 crate 上开则全是误报：`--all-targets` 会把库编译成测试程序，库里每个 `pub` 项在那里都“没人用”（`lanti-library` 一个 crate 251 条）。
-- 这几版 clippy 新加的或新挪出默认的、在我们的代码上试过的：`nonminimal_bool`（0）、`collapsible_else_if`（0）、`manual_assert_eq`（0）、`with_capacity_zero`（0）、`duration_suboptimal_units`（0）、`assert_is_empty`（7）、`rest_pattern_accessible_field`（13）。前五条没有命中，防的也只是写法；`assert_is_empty` 的 7 处都在测试里，它建议的 `assert_eq!(x, [] as [String; 0])` 比 `assert!(x.is_empty())` 难读；`rest_pattern_accessible_field` 要求把解构里的 `..` 换成逐个写 `字段: _`，而那些 `..` 正是“其余的不关心”的意思。
+- `indexing_slicing`（399）：用 `[]` 取下标。这份代码里的下标大多来自刚做过的边界检查（`position`、`len()` 之后），全换成 `get` 只是多了一层 `Option`，读起来更难，错误也不会更少。真正危险的是按字节切字符串，那一条 `string_slice` 已经管了。
+- `arithmetic_side_effects`（518）：每个 `+`、`-` 都要换成 `checked_` 或 `saturating_`。release 下溢出是回绕，不 panic；会溢出的地方（时间、来自文件的计数）已经单独用了 `saturating_`。全开代价太大，收益很少。
+- `needless_pass_by_value`（23）：命中的是给 `map_err` 用的错误转换函数（`Error::io(path, e)` 这种按值拿错误是惯用写法），以及参数本来就是调用方临时构造的值。改成借用只会让调用处多一个 `&`，省不下一次复制。
+- `dead_code_pub_in_binary`（rustc 1.97，默认不开）：报可执行程序里没人用的 `pub` 项。它只能在 crate 根上开，写在模块上会被忽略；CLI 的 crate 根是上游的 `main.rs`。而且 CLI 里我们的模块挂在私有的 `mod cmd` 下面，没人用的 `pub fn` 本来就会被 `dead_code` 报出来（试过）。在三个库 crate 上开则全是误报：`--all-targets` 会把库编译成测试程序，库里每个 `pub` 项在那里都“没人用”（`lanti-library` 一个 crate 612 条）。
+- 这几版 clippy 新加的或新挪出默认的、在我们的代码上试过的：`nonminimal_bool`（2）、`collapsible_else_if`（0）、`manual_assert_eq`（0）、`with_capacity_zero`（0）、`duration_suboptimal_units`（1）、`assert_is_empty`（10）、`rest_pattern_accessible_field`（97）。前五条几乎没有命中，防的也只是写法；`assert_is_empty` 的 10 处都在 CLI 的文献库测试里，它建议的 `assert_eq!(x, [] as [String; 0])` 比 `assert!(x.is_empty())` 难读；`rest_pattern_accessible_field` 要求把解构里的 `..` 换成逐个写 `字段: _`，而那些 `..` 正是“其余的不关心”的意思。
 - 新版 clippy 默认就开的那些（`manual_take`、`manual_pop_if`、`some_filter`、`map_or_identity`、`manual_option_zip`、`useless_borrows_in_formatting` 等）不用列进来：它们随 `-D warnings` 已经生效，我们的代码没有命中。
-- 只关乎风格的：`absolute_paths`（493）、`str_to_string`（252）、`shadow_unrelated`（172）、`must_use_candidate`（161）、`use_self`（155）、`missing_errors_doc`（97）、`as_conversions`（42，真正有害的转换已由上面的 `cast_*` 管住）、`missing_const_for_fn`（40）、`wildcard_enum_match_arm`（33）、`option_if_let_else`（22）、`many_single_char_names`（21）、`doc_markdown`（21）、`module_name_repetitions`（15）、`too_many_lines`（8）。它们不防 bug，也不影响速度，只会让 diff 变大、和上游的写法分岔。
+- 只关乎风格的：`absolute_paths`（1236）、`str_to_string`（754）、`use_self`（514）、`shadow_unrelated`（438）、`must_use_candidate`（371）、`many_single_char_names`（200）、`missing_errors_doc`（163）、`doc_markdown`（123）、`as_conversions`（104，真正有害的转换已由上面的 `cast_*` 管住）、`missing_const_for_fn`（85）、`wildcard_enum_match_arm`（69）、`module_name_repetitions`（54）、`option_if_let_else`（50）、`too_many_lines`（23）。它们不防 bug，也不影响速度，只会让 diff 变大、和上游的写法分岔。
