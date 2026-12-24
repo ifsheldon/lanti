@@ -4,10 +4,10 @@ use crate::entry;
 use crate::names::{self, Taken};
 use crate::source::{Annotation, Attachment, Data, Held, Item, Library, Location, Note, Object, uri_path};
 use lanti_library::bibtex::Entry;
-use lanti_library::ingest::dup::{Index, Rule};
+use lanti_library::ingest::dup::{self, Index, Rule};
 use lanti_library::ingest::refuse_symlinks;
 use lanti_library::item::{ASSETS_DIR, BIB_FILE, is_item_file};
-use lanti_library::{Error, Project, Result, ids, key, transfer};
+use lanti_library::{Error, Project, Result, key, transfer};
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -565,12 +565,7 @@ pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::
         let (mut e, old) = entry::of(item, keywords);
         let old = old.or_else(|| data.bbt_keys.get(&(l.id, item.object.key.clone())).cloned());
         if !options.force {
-            let mut new = ids::of_entry(&e);
-            // A chapter has its book's ISBN.
-            if item.kind != "book" {
-                new.isbns.clear();
-            }
-            if let Some((rule, at)) = p.index.by_ids(&new, None)
+            if let Some((rule, at)) = p.index.by_ids(&dup::entry_ids(&e), None)
                 && let Some(there) = lib.items.get(at)
             {
                 out.keys.insert(path, there.key.clone());

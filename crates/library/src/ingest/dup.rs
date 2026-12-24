@@ -1,5 +1,5 @@
 //! Duplicates (spec 7.2), within one project, in order: the same content hash, DOI, arXiv id
-//! (without its version), ISBN — the same paper, not added again; then the same normalised
+//! (without its version), a book's ISBN — the same paper, not added again; then the same normalised
 //! title, first author's family name and year — possibly the same, said but not stopped.
 
 use crate::bibtex::Entry;
@@ -38,10 +38,27 @@ impl Rule {
     }
 }
 
-/// An item's identifiers: its `ref.bib`'s, and an arXiv id (with version) from an attachment's
-/// URL in `lock.toml` when the entry has none or names no version.
+/// Whether an entry is a whole book, which alone its ISBN names.
+pub(super) fn is_book(e: &Entry) -> bool {
+    e.kind.eq_ignore_ascii_case("book")
+}
+
+/// What an entry is compared by: its identifiers, the ISBN only when it is a book. A chapter and
+/// a paper of a proceedings carry their volume's ISBN, as every other in it does: by that, the
+/// second paper of a volume was refused as the first.
+pub fn entry_ids(e: &Entry) -> EntryIds {
+    let mut ids = ids::of_entry(e);
+    if !is_book(e) {
+        ids.isbns.clear();
+    }
+    ids
+}
+
+/// An item's identifiers: its `ref.bib`'s ([`entry_ids`]), and an arXiv id (with version) from an
+/// attachment's URL in `lock.toml` when the entry has none or names no version. An item left to be
+/// completed is the book its ISBN names: the ISBN is all that is known of it.
 pub fn item_ids(i: &Item) -> EntryIds {
-    let mut ids = i.bib.as_ref().map_or_default(ids::of_entry);
+    let mut ids = i.bib.as_ref().map_or_default(|e| if i.incomplete { ids::of_entry(e) } else { entry_ids(e) });
     for e in i.lock.iter().filter(|e| !e.is_asset()) {
         if let Some((a, v)) = e.url.as_deref().and_then(ids::arxiv_of_url) {
             match &mut ids.arxiv {
@@ -219,7 +236,7 @@ pub fn repeated<'a>(entries: impl Iterator<Item = &'a Entry>) -> Vec<Same> {
     // Which of `out` an entry is in.
     let mut group: Vec<Option<usize>> = Vec::new();
     for (pos, e) in entries.enumerate() {
-        let ids = ids::of_entry(e);
+        let ids = entry_ids(e);
         let found = ix.by_ids(&ids, None).map(|(rule, p)| (Some(rule), p)).or_else(|| ix.possible(e).first().map(|&p| (None, p)));
         ix.put(pos, Keys { doi: ids.doi, arxiv: ids.arxiv.map(|(a, _)| a), isbns: ids.isbns, hint: hint_key(e), hashes: Vec::new(), key: String::new() });
         group.push(None);

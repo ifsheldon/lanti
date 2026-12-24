@@ -4,7 +4,7 @@
 //! is cleared. The citation key never changes here (spec 4.1: it may be cited already): the key
 //! the new data would give is reported, for the caller to offer as a rename.
 
-use super::{AddError, FirstLook, Ingest, add_id_fields, fill_from_recognized, ids_of, merge_ids, net_failed};
+use super::{AddError, FirstLook, Ingest, dup, add_id_fields, fill_from_recognized, ids_of, merge_ids, net_failed};
 use crate::bibtex::Entry;
 use crate::ids::{self, Identifier};
 use crate::item::{self, Item};
@@ -98,7 +98,7 @@ impl Ingest<'_> {
             add_id_fields(&mut entry, &r.identifiers());
         }
         // Another item that is this paper: say so, change nothing (the person keeps one).
-        let ids = merge_ids(ids::of_entry(&entry), &recognized.as_ref().map_or_default(|r| ids_of(&r.identifiers())));
+        let ids = merge_ids(dup::entry_ids(&entry), &ids_of(&list));
         if let Some((rule, other)) = self.index.by_ids(&ids, Some(pos)).map(|(r, p)| (r, &self.lib.items[p])) {
             return Err(AddError::Duplicate { rule, key: other.key.clone(), dir: other.dir.clone() });
         }

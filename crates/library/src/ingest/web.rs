@@ -5,7 +5,7 @@
 //! All of it is a web page's word: only the fields Zotero's schema knows are taken, a path is
 //! never followed, and an address that carries the person's session isn't written down.
 
-use super::{AddError, AddOptions, Added, Action, Ingest, NewItem, PDF, PdfFile, looks_like_pdf};
+use super::{AddError, AddOptions, Added, Action, Ingest, NewItem, PDF, PdfFile, dup, looks_like_pdf};
 use crate::bibtex::Entry;
 use crate::{Error, Result, ids, key, lock};
 use lanti_ref_formats::item::{Creator, Item, clean_author, item_type};
@@ -190,7 +190,7 @@ impl Ingest<'_> {
     /// Add what a page gave, as BibTeX is added, but under a key of the library's own.
     pub fn add_record(&mut self, r: &Record, opts: &AddOptions) -> std::result::Result<Added, AddError> {
         let parent = self.parent(&opts.collection)?;
-        let mut ids = ids::of_entry(&r.entry);
+        let mut ids = dup::entry_ids(&r.entry);
         if let Some((_, v)) = &mut ids.arxiv {
             *v = v.or(r.version);
         }

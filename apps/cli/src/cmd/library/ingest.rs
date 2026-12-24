@@ -28,7 +28,7 @@ pub struct AddArgs {
     /// Tag new items (repeat for more).
     #[arg(long = "tag", value_name = "TAG")]
     pub tags: Vec<String>,
-    /// Add it even when the project has the paper already (the same file, DOI, arXiv id or ISBN).
+    /// Add it even when the project has the paper already (the same file, DOI or arXiv id, or a book's ISBN).
     #[arg(long)]
     pub force: bool,
     /// The project has the same arXiv paper in another version: `replace` its PDF with this one, or `attach` this one beside it.

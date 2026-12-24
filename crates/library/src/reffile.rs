@@ -387,7 +387,7 @@ impl RefFile {
     /// For each record, the item of a project that is the same paper, which adding it would stop
     /// at (spec 7.2): its place in the library `ix` was made of.
     pub fn already_in(&self, ix: &dup::Index) -> Vec<Option<usize>> {
-        self.entries.iter().map(|e| ix.by_ids(&crate::ids::of_entry(e), None).map(|(_, at)| at)).collect()
+        self.entries.iter().map(|e| ix.by_ids(&dup::entry_ids(e), None).map(|(_, at)| at)).collect()
     }
 
     /// Its bytes, as its file has them.

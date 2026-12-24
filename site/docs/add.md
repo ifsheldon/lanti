@@ -66,6 +66,6 @@ The citation key doesn’t change by itself afterwards. Lanti asks whether you w
 
 ## Papers you already have {#duplicates}
 
-- **The same paper.** With the same file, DOI, arXiv ID or ISBN, it isn’t added again and you’re taken to the one you have. If you do want two, click “Add anyway”.
+- **The same paper.** With the same file, DOI or arXiv ID, or for a book the same ISBN, it isn’t added again and you’re taken to the one you have. If you do want two, click “Add anyway”.
 - **Perhaps the same paper.** With the same title, first author and year, it’s added, and Lanti tells you which one it looks like.
 - **Another version of an arXiv paper.** Lanti asks whether to replace the PDF or keep both. When you replace it, your annotations move to where their text is now. Any whose text can’t be found are marked “Unlocated”.

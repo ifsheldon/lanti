@@ -531,6 +531,12 @@ fn duplicates_are_refused_and_force_adds() {
     let (r, _) = e.refused(&["0262035618"]);
     assert_eq!(r["existing"], json!({"key": "doe2019art", "path": "refs/doe2019art", "rule": "isbn"}));
 
+    // A paper of a proceedings carries the volume's ISBN, which names the volume: every paper of
+    // it is added, beside the book itself.
+    let volume = |n: u8, kind: &str| format!("@{kind}{{p{n}, title = {{Paper {n}}}, booktitle = {{ECCV}}, isbn = {{978-0-262-03561-3}}, doi = {{10.1007/x_{n}}}}}\n");
+    let (v, code) = e.json(&["add", "-"], Some(format!("{}{}{}", volume(1, "inproceedings"), volume(2, "inproceedings"), volume(3, "incollection")).as_bytes()));
+    assert_eq!((statuses(&v), code), (vec!["added"; 3], 0), "{v}");
+
     // Several inputs: each reported, one failure doesn't stop the rest, the exit says so.
     e.can("resolve/doi/10.5555/fresh.bib", b"@article{k, author = {Fresh, Fiona}, title = {Fresh results}, year = {2024}}");
     let (v, code) = e.json(&["add", "10.1038/nature14539", "10.5555/fresh", "not-an-identifier"], None);

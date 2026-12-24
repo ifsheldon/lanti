@@ -205,6 +205,8 @@ pub struct Ingest<'a> {
     index: dup::Index,
 }
 
+/// What identifiers given or recognised are compared by. An ISBN beside a DOI or an arXiv id is
+/// that of the volume the paper is in; alone, it names a book.
 fn ids_of(list: &[Identifier]) -> EntryIds {
     let mut ids = EntryIds::default();
     for id in list {
@@ -222,6 +224,9 @@ fn ids_of(list: &[Identifier]) -> EntryIds {
             }
             Identifier::Isbn(i) => ids.isbns.push(ids::isbn_key(i)),
         }
+    }
+    if ids.doi.is_some() || ids.arxiv.is_some() {
+        ids.isbns.clear();
     }
     ids
 }
@@ -466,7 +471,7 @@ impl<'a> Ingest<'a> {
                     new.incomplete = incomplete(offline_or(&e, "unresolved"), format!("arxiv {} couldn't be resolved: {e}", id.value()));
                 }
             }
-            let ids = merge_ids(stamped, &ids::of_entry(&new.entry));
+            let ids = merge_ids(stamped, &dup::entry_ids(&new.entry));
             if let Some((key, dir, _, _)) = self.version_target(&ids, opts) {
                 return self.add_version(&key, &dir, Some(pdf), None, &ids, opts);
             }
@@ -501,7 +506,7 @@ impl<'a> Ingest<'a> {
             }
         }
         // The entry's own identifiers (and those recognised): checked again now they're known.
-        let ids = merge_ids(ids::of_entry(&new.entry), &new.recognized.as_ref().map_or_default(|r| ids_of(&r.identifiers())));
+        let ids = merge_ids(dup::entry_ids(&new.entry), &new.recognized.as_ref().map_or_default(|r| ids_of(&r.identifiers())));
         if let Some((key, dir, _, _)) = self.version_target(&ids, opts) {
             return self.add_version(&key, &dir, Some(pdf), None, &ids, opts);
         }
@@ -528,7 +533,7 @@ impl<'a> Ingest<'a> {
             }
             Err(e) => return Err(net_failed(e)),
         };
-        let ids = merge_ids(given, &ids::of_entry(&entry));
+        let ids = merge_ids(given, &dup::entry_ids(&entry));
         self.duplicate_by_ids(&ids, opts)?;
         // Only arXiv's PDFs are known to be free to fetch; for a DOI the item has no attachment.
         let download = match id {
@@ -540,7 +545,7 @@ impl<'a> Ingest<'a> {
     }
 
     fn add_bib(&mut self, e: &Entry, parent: &(PathBuf, String, Vec<String>), opts: &AddOptions) -> std::result::Result<Added, AddError> {
-        self.duplicate_by_ids(&ids::of_entry(e), opts)?;
+        self.duplicate_by_ids(&dup::entry_ids(e), opts)?;
         let new = NewItem { entry: e.clone(), pdf: None, download: None, file_name: None, keep_key: true, incomplete: None, fetched: None, resolved: None, recognized: None, possible: Vec::new() };
         self.create(new, parent, opts)
     }
