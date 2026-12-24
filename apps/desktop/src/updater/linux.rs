@@ -7,9 +7,10 @@
 //!
 //! Linux has no OS code signature: the release key's (`signed.rs`) is the check. Staged, it waits
 //! unpacked beside the download; installing (at a quit, or Restart to update) renames its executables over
-//! the installed ones, the app last, and Restart to update starts it once this process has gone.
-//! The CLI beside it is left as it is when it's newer than the update (`update` took it ahead of
-//! the app) or changed since the update was staged.
+//! the installed ones, the app last, then renews what the installer put beside them (`launcher.rs`), and Restart
+//! to update starts it once this process has gone. The CLI beside it is left as it is when it's
+//! newer than the update (`update` took it ahead of the app), changed since the update was staged,
+//! or isn't ours: a link, or another program of the same name.
 
 use std::fs;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
@@ -111,8 +112,12 @@ pub fn stage(archive: &Path, version: &str) -> Result<Staged, String> {
         return Err(format!("can't unpack the update ({status}), or it has no {}", app.to_string_lossy()));
     }
     let installed = root.join(super::app());
-    let newer = cli::version_of(&installed).is_some_and(|current| cli::older(version, &current));
-    let cli = (!newer).then(|| cli::Identity::of(&installed));
+    let current = cli::Identity::of(&installed);
+    let ours = match &current {
+        Some(_) => cli::version_of(&installed, &super::app()).is_some_and(|v| !cli::older(version, &v)),
+        None => installed.symlink_metadata().is_err(),
+    };
+    let cli = ours.then_some(current);
     Ok(Staged { unpacked, root, app, cli })
 }
 
@@ -129,7 +134,7 @@ fn activate(staged: &Staged) -> Result<(), String> {
     files.sort_by_key(|f| *f == staged.app);
     for name in files {
         if name == cli && staged.cli.as_ref() != Some(&cli::Identity::of(&staged.root.join(&name))) {
-            tracing::info!("the CLI is newer than the update, or changed since it was staged (updated on its own): left as it is");
+            tracing::info!("the CLI is newer than the update, changed since it was staged (updated on its own), or isn't ours: left as it is");
             continue;
         }
         let partial = staged.root.join(format!(".{}.partial", name.to_string_lossy()));
@@ -156,6 +161,9 @@ pub fn discard(_: &Staged) {}
 /// At quit: installs the update, and with `relaunch` starts it once this process has gone.
 pub fn install(staged: &Staged, relaunch: bool) -> Result<(), String> {
     activate(staged)?;
+    if let Some(data) = crate::app::app_dirs().and_then(|d| d.data().parent().map(Path::to_path_buf)) {
+        super::launcher::renew(&staged.unpacked, &staged.root, &data);
+    }
     if !relaunch {
         return Ok(());
     }

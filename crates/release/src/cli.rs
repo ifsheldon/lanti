@@ -172,12 +172,13 @@ fn key(v: &str) -> Option<(Kind, ([u64; 3], Suffix))> {
     parts.next().is_none().then_some((Kind::Stable, (key, suffix)))
 }
 
-/// The version an installed CLI says it is (`<cli> --version` prints `<cli> <version>`), when it
-/// runs and says one: the app's update leaves a CLI newer than its own alone.
-pub fn version_of(path: &Path) -> Option<String> {
+/// The version the CLI installed at `path` says it is (`<cli> --version` prints `<cli> <version>`),
+/// when it runs and says one: the app's update leaves a CLI newer than its own alone, and another
+/// program of the same name.
+pub fn version_of(path: &Path, cli: &str) -> Option<String> {
     let out = std::process::Command::new(path).arg("--version").stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().ok()?;
     let text = String::from_utf8(out.stdout).ok()?;
-    let version = text.lines().next()?.split_whitespace().nth(1)?;
+    let version = text.lines().next()?.strip_prefix(cli)?.strip_prefix(' ')?.split_whitespace().next()?;
     (out.status.success() && protocol::is_version_name(version)).then(|| version.to_owned())
 }
 

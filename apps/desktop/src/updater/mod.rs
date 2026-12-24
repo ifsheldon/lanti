@@ -19,6 +19,8 @@
 //! repository). Source builds (no `READER_VERSION` stamp), `READER_DISABLE_UPDATES=1`
 //! and installs whose administrator set `DisableUpdates` never check.
 
+#[cfg(all(unix, not(target_os = "macos")))]
+mod launcher;
 mod signed;
 mod state;
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
