@@ -58,6 +58,11 @@ impl Remember {
         self.keep("where files were read to", |s| pages.iter().try_for_each(|r| s.read_to(project, &r.hash, r.page, r.added)));
     }
 
+    /// The item was deleted: nothing of it is kept.
+    pub fn forget(&self, project: &Path, key: &str) {
+        self.keep("a deleted item", |s| s.forget_item(project, key).map(drop));
+    }
+
     /// The item's key changed: its row follows.
     pub fn renamed(&self, project: &Path, old: &str, new: &str) {
         self.keep("a renamed key", |s| s.rename_item(project, old, new).map(drop));

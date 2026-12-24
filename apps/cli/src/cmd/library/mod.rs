@@ -66,6 +66,7 @@ pub mod collection;
 mod common;
 pub mod connector;
 pub mod default_app;
+pub mod delete;
 mod diag;
 pub mod edit;
 pub mod exchange;
@@ -161,6 +162,8 @@ pub enum LibCommand {
     Link(transfer::LinkArgs),
     /// Take items out of a collection without deleting them: a link goes; the item itself, if it is there, moves to where one of its links is, or to the top.
     Unlink(transfer::UnlinkArgs),
+    /// Delete items and collections: their folders go to the system's trash, where they can be taken back from. An item's links go with it; an item of the collection that is in another one too stays, there.
+    Delete(delete::DeleteArgs),
     /// Rename a collection, with everything in it.
     Collection(collection::CollectionArgs),
     /// Bring another reference manager's library into the project.
@@ -196,6 +199,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Connector(x) => connector::run(x, at, g),
         LibCommand::Link(x) => transfer::link(x, at, g),
         LibCommand::Unlink(x) => transfer::unlink(x, at, g),
+        LibCommand::Delete(x) => delete::run(x, at, g),
         LibCommand::Collection(x) => collection::run(x, at, g),
         LibCommand::Import(x) => import::run(x, at, g),
         LibCommand::File(x) => file::run(x, g),

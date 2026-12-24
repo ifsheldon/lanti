@@ -51,6 +51,8 @@ lanti-connector = { path = "../../crates/connector" }
 # `lib import zotero`.
 lanti-library-zotero = { path = "../../crates/library-zotero" }
 lanti-state = { path = "../../crates/state" }
+# `lib delete`.
+lanti-trash = { path = "../../crates/trash" }
 # `default-app`.
 lanti-default-app = { path = "../../crates/default-app" }
 

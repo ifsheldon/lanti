@@ -3,7 +3,7 @@
 This repository is a reference manager built on top of a native PDF reader. The reader's workspace
 (`reader-*` crates, the desktop app, the CLI) is upstream's and is merged in regularly; the
 reference library (`crates/library`, `crates/library-pdf`, `crates/library-zotero`, `crates/ref-formats`, `crates/state`, `crates/connector`,
-`crates/default-app`, the `library` folders in both apps), the browser extension (`extension/`, and `apps/safari`, its shell in the macOS app) and the website (`site/`) are ours. `zotero-pins/` holds submodules
+`crates/default-app`, `crates/trash`, the `library` folders in both apps), the browser extension (`extension/`, and `apps/safari`, its shell in the macOS app) and the website (`site/`) are ours. `zotero-pins/` holds submodules
 of Zotero's repositories at the commits our browser connector is measured against
 (`docs/plans/connector.md`): never edited. Only the extension's build needs them (`extension/build.sh`); the app's and the CLI's don't, but
 a macOS release does, for it carries the extension.
@@ -123,7 +123,7 @@ types say what they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas a
 
 The library is ours and carries the name:
 
-- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-library-zotero`, `lanti-state`, `lanti-connector`, `lanti-ref-formats`, `lanti-default-app`); their folders
+- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-library-zotero`, `lanti-state`, `lanti-connector`, `lanti-ref-formats`, `lanti-default-app`, `lanti-trash`); their folders
   stay unprefixed (`crates/library`), as upstream's are;
 - the JSON schemas of its own documents are `lanti.<name>/<n>` (`lanti.lib-list/1`);
 - its own environment variables start with `LANTI_` (`LANTI_NET_FAKE`).

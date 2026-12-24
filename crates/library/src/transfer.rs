@@ -197,7 +197,7 @@ fn find_collection(lib: &Library, parts: &[String]) -> Result<Source> {
 
 /// The item `k` names (case ignored): one, else `no_such_item`, or `duplicate_key` when two
 /// folders hold it.
-pub(crate) fn find_item<'a>(lib: &'a Library, k: &str) -> Result<&'a Item> {
+pub fn find_item<'a>(lib: &'a Library, k: &str) -> Result<&'a Item> {
     let mut found = lib.items.iter().filter(|i| key::same(&i.key, k));
     let first = found.next().ok_or_else(|| Error::new("no_such_item", format!("no item {k} in the project at {}", lib.project.root.display())))?;
     if found.next().is_some() {

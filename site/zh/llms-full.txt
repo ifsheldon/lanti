@@ -676,6 +676,7 @@ lanti lib init --gitignore
 | `lanti lib copy 键… --collection 集合` | 拷贝成另一个条目 |
 | `lanti lib link 键… --collection 集合` | 在另一个集合里加链接 |
 | `lanti lib unlink 键… --collection 集合` | 从一个集合里移出，不删除 |
+| `lanti lib delete 键…` | 把文献或集合移到回收站 |
 | `lanti lib collection rename 集合 新名字` | 给集合改名，指向里面的链接跟着改 |
 | `lanti lib relocate 键` | 换了 PDF 以后，重新找标注的位置 |
 | `lanti lib export 键 --pdf -o 文件` | 导出带标注的 PDF |

@@ -210,7 +210,7 @@ impl Pending {
     /// Hand `b` to the trash, on a thread.
     fn send(&mut self, b: Batch) {
         let plan = b.plan.clone();
-        let job = Job::spawn("library-trash", move || plan.apply(&super::platform::Trash));
+        let job = Job::spawn("library-trash", move || plan.apply(&lanti_trash::Trash));
         self.going.push(Going { window: b.window, root: b.root, collection: b.collection, plan: b.plan, job });
     }
 }
@@ -515,7 +515,7 @@ pub(super) fn on_quit(back: &Back) {
     };
     let mut gone: Vec<(PathBuf, String)> = Vec::new();
     for b in batches {
-        let went = b.plan.apply(&super::platform::Trash).unwrap_or_else(|e| refused(&b.plan, &e));
+        let went = b.plan.apply(&lanti_trash::Trash).unwrap_or_else(|e| refused(&b.plan, &e));
         for (dir, key, r) in went.items {
             match r {
                 Ok(()) => gone.push((b.root.clone(), key)),

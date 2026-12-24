@@ -119,6 +119,8 @@ reader-ops = { path = "../../crates/ops", default-features = false, features = [
 # The library tab (src/library/platform.rs): the network ingest goes through, and
 # a watcher on the project's folders (Rune's own: inotify, FSEvents and ReadDirectoryChangesW).
 lanti-library = { path = "../../crates/library", features = ["net"] }
+# The system's trash, for Delete.
+lanti-trash = { path = "../../crates/trash" }
 # Papers saved from the browser (src/library/connector.rs).
 lanti-connector = { path = "../../crates/connector" }
 rune-fs-watch = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868f1ff94fcc1f7cd89a0034f00f3ae" }
@@ -158,11 +160,6 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868f1ff94fcc
 # The document's own bytes as one Blob the element streams from (media/web_source.rs), and the
 # object URL that owns them until a frame after the clip leaves the tree.
 web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag", "Url", "Window", "Headers", "Request", "RequestInit", "RequestMode", "RequestCredentials", "RequestRedirect", "Response"] }
-
-# The system's trash for Delete (src/library/platform.rs; `jiff`: the deletion date a Linux trash
-# record needs to be sorted and restored). macOS's is called there directly.
-[target.'cfg(not(any(target_arch = "wasm32", target_os = "macos")))'.dependencies]
-trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop", "jiff"] }
 
 # Windows system calls, local time for the "Saved 14:32" receipt
 # (src/recovery.rs), whether a process runs (src/print), and agents' same-user checks and pipe

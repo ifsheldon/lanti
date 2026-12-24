@@ -285,7 +285,7 @@ unlicensed=$(cargo tree -q -p "$LOWER-desktop" -p "$LOWER-cli" -p "$LOWER-safari
   awk -F '\t' 'NF && $2 == "" { sub(/ \(\*\)$/, "", $1); print $1 }' | sort -u)
 [ -z "$unlicensed" ] || fail "crates without a licence expression (THIRD-PARTY-NOTICES.txt needs one)" "$unlicensed"
 
-# 16. The library's lints are one list in nine places (docs/dev/rust.md): our crates' Cargo.toml and
+# 16. The library's lints are one list in ten places (docs/dev/rust.md): our crates' Cargo.toml and
 # the two apps' library modules. Not `[workspace.lints]`: Cargo then warns about every crate
 # without a `[lints]` of its own, upstream's nearly all: 29 warnings building the CLI.
 lints() { # <file>: the clippy lints it turns on
@@ -294,12 +294,12 @@ lints() { # <file>: the clippy lints it turns on
     *) awk '/^#!\[warn\(/{on = 1} /^\)\]/{on = 0} on' "$1" | sed -n 's/^ *clippy::\([a-z_]*\),*$/\1/p' ;;
   esac | LC_ALL=C sort
 }
-uneven=$(for f in crates/{library-pdf,library-zotero,ref-formats,state,connector,default-app}/Cargo.toml apps/{cli/src/cmd,desktop/src}/library/mod.rs; do
+uneven=$(for f in crates/{library-pdf,library-zotero,ref-formats,state,connector,default-app,trash}/Cargo.toml apps/{cli/src/cmd,desktop/src}/library/mod.rs; do
   # What may differ: the CLI prints, and the app's module also keeps stderr quiet.
   case "$f" in apps/cli/*) but='^. *print_stdout$' ;; apps/desktop/*) but='^. *print_stderr$' ;; *) but='^$' ;; esac
   diff <(lints crates/library/Cargo.toml) <(lints "$f") | grep '^[<>]' | grep -v "$but" | sed "s|^<|$f lacks|; s|^>|$f alone has|"
 done)
-[ -z "$uneven" ] || fail "the library's lints differ (docs/dev/rust.md: change all nine)" "$uneven"
+[ -z "$uneven" ] || fail "the library's lints differ (docs/dev/rust.md: change all ten)" "$uneven"
 
 # 17. Only a warning: what we leave out of upstream's tree (scripts/left-out.txt) and a merge brought
 # back, and upstream's release notes, which the app would show as its own: any version past ours.

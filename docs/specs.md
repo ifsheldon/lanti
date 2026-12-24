@@ -1359,6 +1359,11 @@ XFDF（ISO 19444-1）是把 PDF 标注单独存成一个 XML 文件的标准格�
   - 没有这个集合（`no_such_collection`）、名字不能用（`invalid_argument`）、旁边已经有这个名字（`key_exists`）：退出码 2，什么都不改。
   - 理由：直接改文件夹的名字，指向里面的链接会断。
 - `lib unlink 键… --collection 路径`：把条目从这个集合里移出（3.1），不删条目。不在那里时报 `not_in_collection`，退出码 2。输出是 `lanti.lib-unlink/1`。
+- `lib delete`：给引用键或集合路径，可以给多个，写法和 `lib move` 一样。文件夹移进系统的回收站，规则和应用里的删除相同（第 10 节），只是没有那 6 秒的撤销：要拿回来就从回收站还原。不问“确定吗”。
+  - 先把给的名字全部找到再动手，有一个不对就什么都不删。
+  - 条目的链接跟着删。集合里的条目如果别的集合也有，先挪过去，留下。
+  - 状态库里取回的 BibTeX 那一行去掉。
+  - 输出是 `lanti.lib-delete/1`，每个文件夹一个结果（`deleted`、`kept`、`failed`）。回收站不收的报 `trash`，退出码 3。
 - `lib list`、`lib show` 的 JSON 里，`collection` 是条目自己的集合，`linked_in` 是它的链接所在的集合，`outside` 是另一个项目的条目的文件夹。
 - `lib import zotero`：规则在 7.4。
   - `--from 目录` 指定 Zotero 的数据文件夹；`--linked-files 目录` 指定链接文件的根目录；`--library 名字` 选文库，可以给多个；`--collection 路径` 全部放进一个集合；`--by 名字`；`--force`；`--dry-run`。
@@ -1454,7 +1459,7 @@ git 切分支、agent 直接改文件、同步盘，都会在应用开着的时�
 - 写文件时保留原来的权限；只读的文件不写，报错。
 - 项目里的文件是符号链接时，写到它指向的文件，但只在那个文件同名时；不同名就报错。用户自己指定的输出文件和项目列表，指向哪里都写过去。
   - 理由：几个项目可以共用一份 `ref.bib`；而别人给的项目里，`metadata.toml` 可以指向用户的某个配置文件。
-- 在界面里删一个条目，是把它的文件夹移到系统的回收站，不是直接删掉。
+- 删一个条目，在界面里还是用 `lib delete`，都是把它的文件夹移到系统的回收站，不是直接删掉。应用和命令行共用 `lanti-trash`。
   - 理由：一个条目文件夹里有 PDF、标注和笔记。
 
 ## 13. 名字和工程
@@ -1478,7 +1483,7 @@ git 切分支、agent 直接改文件、同步盘，都会在应用开着的时�
   - 制作者还没有标志，页脚先用文字。
   - “基于……”那一句先说 Darkline，再说 hayro、vello、Rune 和其他开源库。理由：阅读器是它的代码，兰亭用得最多的就是它。
 - 文献库是兰亭自己的，名字带产品名；阅读器是上游的，保持上游的名字。
-  - 我们自己的 crate 叫 `lanti-*`（`lanti-library`、`lanti-library-pdf`、`lanti-library-zotero`、`lanti-state`、`lanti-connector`、`lanti-ref-formats`、`lanti-default-app`），上游的仍是 `reader-*`。文件夹不带前缀（`crates/library`）。
+  - 我们自己的 crate 叫 `lanti-*`（`lanti-library`、`lanti-library-pdf`、`lanti-library-zotero`、`lanti-state`、`lanti-connector`、`lanti-ref-formats`、`lanti-default-app`、`lanti-trash`），上游的仍是 `reader-*`。文件夹不带前缀（`crates/library`）。
   - 几个程序也带产品名：桌面应用的包和程序都叫 `lanti-desktop`；命令行工具的包叫 `lanti-cli`，命令仍是 `lanti`；Windows 安装程序叫 `lanti-setup`；把扩展交给 Safari 的那个小程序叫 `lanti-safari`。
     - 理由：它们是用户直接编译和运行的东西，不是给别的代码用的库。
   - `lib` 命令自己的输出，JSON schema 叫 `lanti.<名字>/<版本>`（`lanti.lib-list/1`）。和上游共用的格式保持上游的名字：错误 `reader.error/1`、PDF 自带的批注 `reader.annotations/1`、OCR 的每一行 `reader.ocr/1`。
@@ -1647,6 +1652,7 @@ Linux（glibc）下应用和命令行启动时把 malloc 的 mmap 阈值固定�
 - `lib rename`：文件夹、以引用键命名的文件、BibTeX 的键一起变；撞名时报错且什么都不改。
 - `lib copy`、`lib move`：复制到另一个项目带上所有文件、原处不变；目标处已有同一篇时拒绝；项目内挪动键不变；挪集合时合并进同名的；项目内复制换新的键；集合不能进自己。
 - `lib link`、`lib unlink`：一个条目只列一次；改键、挪动集合、挪动条目和链接之后链接都对；从自己的集合移出时搬到链接处；手工弄断的只报告、不改文件，绕圈的不会卡死；指向另一个项目的有警告，那个项目的文件不变；集合拿到另一个项目时带上它看得到的论文。
+- `lib delete`：名字有一个不对就什么都不删；条目和集合进回收站，链接跟着走，别处也有的留下（只在 Linux 上真删，回收站是测试自己的）。
 - `lib import zotero`：测试自己造一个小的 Zotero 数据库，条目、集合、标签、字段、视频和音频、笔记、标注都进来，被锁着也能读，Zotero 的数据不变，再导入一次什么都不变；上次没能带过来的（没找到的文件、不知道文件夹的链接文件和它的标注、网址上的笔记、同名快照的标注）下次补上，改过、删掉的不动；名字里带路径的不会读到或写到外面；恶意的笔记不会让它卡死，字段写不坏 `ref.bib`。
 - `lib file`：改键和改字段之后，除了说到的那几处，字节和原来一样，包括换行和链接；转换列出会丢的内容，`--strict` 时不写；四种格式两两转过去再转回来，除了清单上的都一样；同一个标识符给了两次、带括号的键、尖括号里的文字、没有年份的日期、注释里连着的 `-`、`crossref` 的大小写、拼成的 `@string` 都不丢东西。
 - `lib fetch`：缺的附件取回并校验；哈希不符时报错。

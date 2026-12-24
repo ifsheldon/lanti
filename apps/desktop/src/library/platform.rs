@@ -1,9 +1,7 @@
 //! What the library tab needs from the machine, in one place: the PDF engine and the network
-//! ingest works through, the system's trash, and a watcher on folders. The browser build has no
-//! trash or watcher (no paths, no threads to watch with): nothing is watched there, and Delete
-//! says it couldn't.
+//! ingest works through, and a watcher on folders. The browser build has no watcher (no paths, no
+//! threads to watch with): nothing is watched there.
 
-use lanti_library::Error;
 use lanti_library::ingest::PdfReader;
 use lanti_library::net::Net;
 use std::path::{Path, PathBuf};
@@ -16,67 +14,6 @@ pub fn net() -> Net {
 /// What the recogniser is sent, read with the PDF engine (`lanti-library-pdf`).
 pub fn pdf() -> &'static dyn PdfReader {
     &lanti_library_pdf::PdfEngine
-}
-
-/// Move a file or folder to the system's trash (the Recycle Bin, the freedesktop trash), where
-/// the person can take it back: `trash` uses each system's own call (IFileOperation, the
-/// freedesktop.org trash spec).
-#[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
-fn to_trash(path: &Path) -> Result<(), Error> {
-    trash::TrashContext::new().delete(path).map_err(|e| match e {
-        #[cfg(unix)]
-        trash::Error::FileSystem { path, source } => Error::io(&path, source),
-        e => Error::new("trash", e.to_string()).at(path),
-    })
-}
-
-/// The system's trash, for `lanti_library::delete`.
-pub struct Trash;
-
-impl lanti_library::delete::Trash for Trash {
-    fn put(&self, dir: &Path) -> Result<(), Error> {
-        to_trash(dir)
-    }
-}
-
-/// The Trash, through NSFileManager: `trash` calls the same, but keeps only the text of its
-/// error, and the number under it is what says why in the person's words. (The crate's default,
-/// asking Finder through `osascript`, needs the person's leave to control Finder, plays its
-/// sound, and took 6 s for one small folder.)
-#[cfg(target_os = "macos")]
-fn to_trash(path: &Path) -> Result<(), Error> {
-    use objc2_foundation::{NSError, NSFileManager, NSURL};
-    // A symlink to a folder is a file here: it goes, not what it points to.
-    let is_dir = path.symlink_metadata().map_err(|e| Error::io(path, e))?.is_dir();
-    let url = if is_dir { NSURL::from_directory_path(path) } else { NSURL::from_file_path(path) };
-    // Only when the URL names this very file: a name that isn't UTF-8 may come out as another.
-    let url = url.filter(|u| u.to_file_path().is_some_and(|p| p == path)).ok_or_else(|| Error::new("trash", format!("no file URL for {}", path.display())).at(path))?;
-    /// The system's number for `e`, which Foundation wraps in errors of its own.
-    fn os_error(e: &NSError) -> Option<i32> {
-        // The text of `NSPOSIXErrorDomain`, itself an extern static that takes `unsafe` to read.
-        if e.domain().to_string() == "NSPOSIXErrorDomain" {
-            return i32::try_from(e.code()).ok();
-        }
-        if let Some(n) = e.underlyingErrors().iter().find_map(|u| os_error(&u)) {
-            return Some(n);
-        }
-        // Refused, it often gives only Cocoa's own number (NSFileWriteNoPermissionError…).
-        match (e.domain().to_string().as_str(), e.code()) {
-            ("NSCocoaErrorDomain", 513) => Some(libc::EACCES),
-            ("NSCocoaErrorDomain", 640) => Some(libc::ENOSPC),
-            ("NSCocoaErrorDomain", 642) => Some(libc::EROFS),
-            ("NSCocoaErrorDomain", 4) => Some(libc::ENOENT),
-            _ => None,
-        }
-    }
-    NSFileManager::defaultManager()
-        .trashItemAtURL_resultingItemURL_error(&url, None)
-        .map_err(|e| os_error(&e).map_or_else(|| Error::new("trash", e.localizedDescription().to_string()).at(path), |n| Error::io(path, std::io::Error::from_raw_os_error(n))))
-}
-
-#[cfg(target_arch = "wasm32")]
-fn to_trash(_: &Path) -> Result<(), Error> {
-    Err(Error::new("trash", "no trash here"))
 }
 
 /// A watcher on `dirs` (recursively; one that isn't there, on it appearing), calling `changed` with the paths each change touched, or

@@ -152,7 +152,7 @@ pub struct LibTransferDoc {
 
 /// An argument as an item or a collection: with a `/` it is a collection; else the item of that
 /// key (case ignored; `@KEY` too), or the top-level collection of that name; both is ambiguous.
-fn classify(lib: &Library, arg: &str) -> Result<What, Fail> {
+pub(super) fn classify(lib: &Library, arg: &str) -> Result<What, Fail> {
     if arg.contains('/') {
         let parts = transfer::parse_collection(arg).map_err(fail)?;
         if parts.is_empty() {
