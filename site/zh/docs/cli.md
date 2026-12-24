@@ -83,6 +83,15 @@ lanti lib bib -o references.bib
 
 另外还有几十个处理普通 PDF 的命令：合并、拆分、旋转、压缩、加密、签名、填表单、比较两个版本等，见 `lanti --help`。它们不会改文献库里的 PDF，也不会盖掉兰亭放在旁边的文件，要用 `-o` 写到别的文件。
 
+## 设置和日志 {#paths}
+
+`lanti paths` 列出设置文件、日志、项目列表各在哪里，以及当前文件夹属于哪个项目。加上名字就只输出那一个路径，方便在脚本里用：
+
+```sh
+cat "$(lanti paths settings)"
+tail "$(lanti paths app-log)"
+```
+
 ## 更新 {#update}
 
 随应用一起装的命令，跟着应用更新。单独装的，用 `lanti update` 换成最新版；`lanti update --check` 只看有没有新版本。

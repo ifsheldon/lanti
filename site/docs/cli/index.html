@@ -139,6 +139,10 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti ocr @KEY</code></td><td>Recognise the text in a scan. On Windows and Linux, open a scan in the app once first, to download the models</td></tr>
 </tbody></table></div>
 <p>There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See <code>lanti --help</code>. They never change a PDF in your library, nor write over the files Lanti keeps with it: use <code>-o</code> to write another file.</p>
+<h2 id="paths"><a href="#paths">Settings and logs</a></h2>
+<p><code>lanti paths</code> prints where the settings file, the logs and the list of your projects are, and which project the current folder is in. Add a name to print one path, for a script:</p>
+<pre class="run"><code>cat "$(lanti paths settings)"
+tail "$(lanti paths app-log)"</code></pre>
 <h2 id="update"><a href="#update">Update</a></h2>
 <p>The command that came with the app is updated with the app. If you installed the command alone, <code>lanti update</code> replaces it with the newest release, and <code>lanti update --check</code> only tells you whether there is one.</p>
 <h2 id="scripts"><a href="#scripts">In scripts</a></h2>
@@ -170,6 +174,7 @@ lanti lib bib -o references.bib</code></pre>
 <li><a href="#library">Your library</a></li>
 <li><a href="#ref-files">Reference files</a></li>
 <li><a href="#pdf">Inside a paper</a></li>
+<li><a href="#paths">Settings and logs</a></li>
 <li><a href="#update">Update</a></li>
 <li><a href="#scripts">In scripts</a></li>
 </ul>

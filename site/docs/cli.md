@@ -83,6 +83,15 @@ Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s
 
 There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See `lanti --help`. They never change a PDF in your library, nor write over the files Lanti keeps with it: use `-o` to write another file.
 
+## Settings and logs {#paths}
+
+`lanti paths` prints where the settings file, the logs and the list of your projects are, and which project the current folder is in. Add a name to print one path, for a script:
+
+```sh
+cat "$(lanti paths settings)"
+tail "$(lanti paths app-log)"
+```
+
 ## Update {#update}
 
 The command that came with the app is updated with the app. If you installed the command alone, `lanti update` replaces it with the newest release, and `lanti update --check` only tells you whether there is one.

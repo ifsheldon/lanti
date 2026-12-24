@@ -79,6 +79,7 @@ pub mod item_ref;
 pub mod list;
 pub mod ocr;
 pub mod offered;
+pub mod paths;
 pub mod rename;
 pub mod show;
 pub mod skill;

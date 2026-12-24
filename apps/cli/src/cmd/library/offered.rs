@@ -25,7 +25,7 @@ const OFFERED: &[&str] = &[
     // shaders; they reach no network and call no model)
     "plugin",
     // The library
-    "lib", "skill", "default-app",
+    "lib", "skill", "default-app", "paths",
     // Self-description and many commands in one process
     "commands", "schema", "batch",
     // The newest release of ours, in this CLI's place

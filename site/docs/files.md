@@ -100,5 +100,11 @@ The page you’re on, what you’ve read, how windows and lists are laid out, an
 | Windows | `%APPDATA%\reifying.lanti` | `%LOCALAPPDATA%\reifying.lanti` | `Logs` in the folder before |
 | Linux | `~/.config/reifying.lanti` | `~/.local/state/reifying.lanti` | `logs` in the folder before |
 
+To print where they are on your computer, run:
+
+```sh
+lanti paths
+```
+
 - **Settings** are in `settings.toml`. It lists every one with its default and a comment, including a few that the Settings window leaves out. Edit it, and the change shows when you come back to Lanti’s window.
 - **The log** keeps the last 3 days. You can change that under “Settings › Troubleshooting”.

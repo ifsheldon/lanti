@@ -1,8 +1,6 @@
 //! How long the log keeps its lines: the app's setting (`logs.keep-days` in its settings file), for
 //! `cli.log` lies beside the app's own.
 
-use crate::brand;
-
 /// The most days that can be set.
 const MOST: u32 = 3650;
 
@@ -10,8 +8,7 @@ const MOST: u32 = 3650;
 /// the file or the setting the default holds. A file that doesn't read keeps the most, as in the app:
 /// lines taken out by mistake don't come back.
 pub fn keep_days() -> Option<u32> {
-    let file = lanti_library::dirs::app_config_dir(brand::BUNDLE_ID)?.join("settings.toml");
-    let text = match std::fs::read_to_string(file) {
+    let text = match std::fs::read_to_string(crate::cmd::library::paths::settings()?) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
         Err(_) => return Some(MOST),

@@ -100,5 +100,11 @@ lanti schema annotation.jsonc
 | Windows | `%APPDATA%\reifying.lanti` | `%LOCALAPPDATA%\reifying.lanti` | 前一个文件夹里的 `Logs` |
 | Linux | `~/.config/reifying.lanti` | `~/.local/state/reifying.lanti` | 前一个文件夹里的 `logs` |
 
+想知道它们在你电脑上的什么位置，运行：
+
+```sh
+lanti paths
+```
+
 - **设置**在 `settings.toml` 里。每一项都列出来了，写着默认值和说明，也包括设置窗口里没有显示的几项。改完以后回到兰亭的窗口，就会生效。
 - **日志**只留最近 3 天，可以在“设置 › 故障排除”里改。

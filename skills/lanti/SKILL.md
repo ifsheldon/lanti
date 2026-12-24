@@ -59,6 +59,7 @@ With `--json`, an error is a JSON document on stderr with a `code`, a `message` 
 - `attachment_missing`: the PDF isn't on this computer. Offer `lanti lib fetch KEY`.
 - `network`, `unavailable` (exit 8): the network or an online service failed. Try again later, not in a loop.
 - A file made by a newer version is refused, not changed: ask the user to update Lanti.
+- `lanti paths --json` says where the settings, the logs and the list of projects are, and which project this folder is in. `lanti paths app-log` and `lanti paths cli-log` print one path each: read the log when an error doesn't explain itself. Change the settings file only if asked; its comments say what each setting takes. Never edit the state database.
 
 # Hand back the result
 

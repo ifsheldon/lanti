@@ -224,6 +224,8 @@ pub enum Command {
     Skill(cmd::library::skill::SkillArgs),
     /// Which app the system opens PDF, .bib, .ris, .nbib, .enw and .ciw files with; make it this one, or give a kind back to the app that had it.
     DefaultApp(cmd::library::default_app::DefaultAppArgs),
+    /// Where the settings, the logs, the list of projects and the state database are, and the project the current folder is in; with a name, that path alone.
+    Paths(cmd::library::paths::PathsArgs),
     // Agent
     /// Every command with its flags and output schemas, for tool discovery.
     Commands(meta::CommandsArgs),
@@ -323,6 +325,7 @@ pub fn dispatch(c: &Command, g: &Global) -> Result<(), Fail> {
         Command::Lib(a) => cmd::library::run(a, g),
         Command::Skill(a) => cmd::library::skill::run(a, g),
         Command::DefaultApp(a) => cmd::library::default_app::run(a, g),
+        Command::Paths(a) => cmd::library::paths::run(a, g),
         Command::Plugin(a) => cmd::plugin::run(a, g),
         Command::Commands(a) => meta::commands(a, g),
         Command::Schema(a) => meta::schema(a, g),

@@ -563,6 +563,12 @@ The page you’re on, what you’ve read, how windows and lists are laid out, an
 | Windows | `%APPDATA%\reifying.lanti` | `%LOCALAPPDATA%\reifying.lanti` | `Logs` in the folder before |
 | Linux | `~/.config/reifying.lanti` | `~/.local/state/reifying.lanti` | `logs` in the folder before |
 
+To print where they are on your computer, run:
+
+```sh
+lanti paths
+```
+
 - **Settings** are in `settings.toml`. It lists every one with its default and a comment, including a few that the Settings window leaves out. Edit it, and the change shows when you come back to Lanti’s window.
 - **The log** keeps the last 3 days. You can change that under “Settings › Troubleshooting”.
 
@@ -757,6 +763,15 @@ Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s
 | `lanti ocr @KEY` | Recognise the text in a scan. On Windows and Linux, open a scan in the app once first, to download the models |
 
 There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See `lanti --help`. They never change a PDF in your library, nor write over the files Lanti keeps with it: use `-o` to write another file.
+
+### Settings and logs
+
+`lanti paths` prints where the settings file, the logs and the list of your projects are, and which project the current folder is in. Add a name to print one path, for a script:
+
+```sh
+cat "$(lanti paths settings)"
+tail "$(lanti paths app-log)"
+```
 
 ### Update
 
