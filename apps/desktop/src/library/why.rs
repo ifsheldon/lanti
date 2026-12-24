@@ -23,7 +23,9 @@ pub fn why_io(path: &Path, e: std::io::Error) -> String {
     why(&Error::io(path, e))
 }
 
-fn known(e: &Error) -> Option<String> {
+/// `e` in words, when it is one of those said here: for where the library's own words (English, a
+/// path) have no place, such as under a field.
+pub fn known(e: &Error) -> Option<String> {
     match e.code {
         super::jobs::PANICKED => return Some(t::library_why_broke(crate::i18n::display_name())),
         "project_busy" => return Some(t::library_why_busy().to_string()),

@@ -204,8 +204,7 @@ pub(super) fn write(s: &mut App, item: &Path, what: &What) -> bool {
     }
     let words = match e.code {
         "invalid_argument" => t::library_braces().to_string(),
-        "project_busy" => super::why::why(&e),
-        _ => t::library_couldnt_save().to_string(),
+        _ => super::why::known(&e).unwrap_or_else(|| t::library_couldnt_save().to_string()),
     };
     if let Some(f) = s.library.edits.get_mut(item, what) {
         f.error = Some(words);
@@ -270,10 +269,8 @@ pub(super) fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut
             let words = match e.code {
                 "invalid_key" => t::library_key_invalid().to_string(),
                 "key_exists" => t::library_key_taken(&k.new),
-                // Nor the app's own fault, or another writer that never lets go.
-                super::jobs::PANICKED | "project_busy" => super::why::why(&e),
                 // The library's own words (English, a path) go to the log above, not under the field.
-                _ => t::library_couldnt_rename().to_string(),
+                _ => super::why::known(&e).unwrap_or_else(|| t::library_couldnt_rename().to_string()),
             };
             match s.library.edits.get_mut(&k.item, &What::Key) {
                 Some(f) => f.error = Some(words),
