@@ -308,8 +308,7 @@ fn look() {
 }
 
 pub fn set_enabled(on: bool) {
-    // Only what differs from the default is written.
-    crate::config::set(KEY, on.then_some(true));
+    crate::config::set(KEY, Some(on));
     off_ui("login-item", register);
 }
 

@@ -15,8 +15,7 @@ use rune::{El, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, Kit};
 use rune_theme_opencode::icons as ic;
 
-/// The settings file's keys: whether copies and links are explained before one is made. Only
-/// "no" is written.
+/// The settings file's keys: whether copies and links are explained before one is made.
 const EXPLAIN_COPIES: &str = "library.explain-copies";
 const EXPLAIN_LINKS: &str = "library.explain-links";
 
@@ -206,7 +205,7 @@ pub(super) fn explains(mode: Mode) -> bool {
 
 pub(super) fn set_explains(mode: Mode, on: bool) {
     if let Some(key) = key_of(mode) {
-        crate::config::set(key, (!on).then_some(false));
+        crate::config::set(key, Some(on));
     }
 }
 

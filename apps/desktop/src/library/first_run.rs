@@ -42,8 +42,7 @@ pub fn drop_switches() -> bool {
 }
 
 fn set_drop_switches(on: bool) {
-    // Only what differs from the default is written.
-    crate::config::set(DROP_KEY, (!on).then(|| "stay".to_string()));
+    crate::config::set(DROP_KEY, Some(if on { "switch" } else { "stay" }));
 }
 
 pub(super) fn set_name(name: &str) {

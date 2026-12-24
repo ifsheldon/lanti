@@ -68,13 +68,13 @@ pub fn large_icons_configured() -> bool {
     crate::config::switch("toolbar.large-icons") == Some(true)
 }
 
-/// Where the toolbar is, in the settings file (`[toolbar] position`): only `bottom` is written.
+/// Where the toolbar is, in the settings file (`[toolbar] position`).
 const POSITION: &str = "toolbar.position";
 
 /// The toolbar over the pages, or under them.
 pub fn set_bottom(s: &mut App, bottom: bool, tx: &mut Tx) {
     s.toolbar_bottom = bottom;
-    crate::config::set(POSITION, bottom.then_some("bottom"));
+    crate::config::set(POSITION, Some(if bottom { "bottom" } else { "top" }));
     // The pages move by its height: at once (DESIGN.md).
     tx.instant();
 }

@@ -34,7 +34,7 @@ impl By {
     }
 
     pub fn set(self) {
-        crate::config::set(SETTING, (self != By::default()).then_some(self.id()));
+        crate::config::set(SETTING, Some(self.id()));
     }
 }
 

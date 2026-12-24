@@ -46,8 +46,7 @@ impl Use {
     }
 
     pub fn set(self, on: bool) {
-        // Only what differs from the default is written.
-        crate::config::set(self.key(), (!on).then_some(false));
+        crate::config::set(self.key(), Some(on));
     }
 
     /// Its switch, `id` in the tree.
