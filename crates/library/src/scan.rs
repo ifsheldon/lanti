@@ -328,6 +328,11 @@ fn read(project: &Project, found: Found, links: Vec<Link>, problems: Vec<ScanPro
 }
 
 impl Library {
+    /// `project` with nothing of it read yet: [`Library::catch_up`] reads it.
+    pub fn unread(project: Project) -> Library {
+        Library { project, items: Vec::new(), problems: Vec::new(), collections: Vec::new(), links: Vec::new() }
+    }
+
     /// In step with the folders on disk: items, links and collections others made, moved or took
     /// away since this was read. For a writer that holds the project ([`crate::guard::projects`]),
     /// before it picks a key or looks for a paper that is there already. Only folders are listed

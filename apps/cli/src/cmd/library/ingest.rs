@@ -12,6 +12,7 @@ use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch;
 use lanti_library::ingest::{self, Action, AddError, AddOptions, Added, Ingest, NewVersion, Request, Services};
 use lanti_library::net::Net;
+use lanti_library::Library;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::VecDeque;
@@ -487,17 +488,20 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     items.dedup_by(|a, b| a.dir == b.dir);
     let missing = fetch::missing(&items);
     let net = Net::from_env();
+    // Read once a file has come, for its item may have moved meanwhile.
+    let mut lib = Library::unread(p.clone());
+    let mut ing = Ingest::new(&mut lib, services(&net));
     let mut files = Vec::new();
     let mut first_exit = None;
     for m in &missing {
-        let mut d = FetchFileDoc { key: m.key.clone(), name: m.entry.name.clone(), path: rel(&p.root, &m.path()), url: m.entry.url.clone(), status: "would_fetch".into(), bytes: None, hash_recorded: false, error: None };
+        let mut d = FetchFileDoc { key: m.item.key.clone(), name: m.entry.name.clone(), path: rel(&p.root, &m.path()), url: m.entry.url.clone(), status: "would_fetch".into(), bytes: None, hash_recorded: false, error: None };
         if a.dry_run && m.entry.url.is_some() {
             files.push(d);
             continue;
         }
-        let r = if m.entry.url.is_none() { Err(lanti_library::Error::new("no_url", format!("lock.toml gives no URL for {}", m.entry.name))) } else { fetch::fetch(&p, m, &services(&net)) };
-        match r {
+        match ing.fetch(m) {
             Ok(f) => {
+                d.path = rel(&p.root, &f.path);
                 d.status = "fetched".into();
                 d.bytes = Some(f.bytes);
                 d.hash_recorded = f.hash_recorded;
