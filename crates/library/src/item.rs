@@ -1,7 +1,7 @@
 //! One item: a folder holding `ref.bib`, named by its citation key (spec 4.1, 4.2).
 
 use crate::annotation::AnnotationFile;
-use crate::bibtex::Entry;
+use crate::bibtex::{self, Entry};
 use crate::fsio::{read_opt, read_with_time, write_atomic};
 use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
@@ -476,9 +476,19 @@ pub fn read_bib(dir: &Path) -> Result<(String, Entry)> {
     read_parsed(dir, BIB_FILE, |s| Entry::parse_one(s).map(|e| (s.to_string(), e)).map_err(|e| e.to_string()))?.ok_or_else(|| Error::new("unparseable", "missing").at(dir.join(BIB_FILE)))
 }
 
-/// Write an item's `ref.bib` in the canonical form.
+/// Write an item's `ref.bib`: the entry in the canonical form, and whatever the file has around it
+/// (comments: spec 4.4) where it was.
 pub fn write_bib(dir: &Path, entry: &Entry) -> Result<()> {
-    write_atomic(&dir.join(BIB_FILE), entry.to_canonical().as_bytes())
+    let path = dir.join(BIB_FILE);
+    let mut text = entry.to_canonical();
+    if let Some(now) = read_opt(&path)?
+        && let [e] = bibtex::parse_loose(&now).entries.as_slice()
+        && let (Some(before), Some(after)) = (now.get(..e.span.0), now.get(e.span.1..))
+        && !(before.trim().is_empty() && after.trim().is_empty())
+    {
+        text = format!("{before}{}{after}", text.trim_end());
+    }
+    write_atomic(&path, text.as_bytes())
 }
 
 pub fn write_metadata(dir: &Path, m: &Metadata) -> Result<()> {
