@@ -210,10 +210,14 @@ impl Ingest<'_> {
     }
 
     /// Add a PDF the browser showed on its own, as `lib add` adds a file: its stamp or the
-    /// recogniser says what it is.
-    pub fn add_received(&mut self, r: &Received, opts: &AddOptions) -> std::result::Result<Added, AddError> {
-        let ready = r.file(self).map_err(AddError::from).and_then(|pdf| self.ready_pdf(pdf, None, r.file_name.clone(), opts));
-        self.land_one(ready, opts)
+    /// recogniser says what it is. That takes its time: `still` is asked after it whether the PDF
+    /// is to go there yet.
+    pub fn add_received(&mut self, r: &Received, opts: &AddOptions, still: impl FnOnce() -> Result<()>) -> std::result::Result<Added, AddError> {
+        self.target(&opts.collection)?;
+        let pdf = r.file(self)?;
+        let ready = self.ready_pdf(pdf, None, r.file_name.clone(), opts)?;
+        still()?;
+        self.land_one(Ok(ready), opts)
     }
 
     /// Put a PDF the browser fetched into the item `key`, whose entry stays as it is.

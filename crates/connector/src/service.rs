@@ -349,7 +349,7 @@ impl Service {
             let mut saved = new_saved(&attachment, &title, p, &s.tags);
             let got = web::Received { url, path: file.to_path_buf(), hash, file_name };
             let mut lib = scan::scan(&project);
-            let r = Ingest::new(&mut lib, self.host.services()).add_received(&got, &self.options(&p.collection, &s.tags, false));
+            let r = Ingest::new(&mut lib, self.host.services()).add_received(&got, &self.options(&p.collection, &s.tags, false), || self.still_then(p));
             saved.file = Some((file, got));
             self.went(&mut saved, &lib, r);
             if saved.takes == Takes::Undecided {
@@ -361,7 +361,7 @@ impl Service {
             s.items.push(saved);
             let mut v = self.report(s);
             if let Some((code, message)) = failed {
-                return Err(Reply::json(if code == "not_a_pdf" { 400 } else { 500 }, &json!({ "error": code, "message": message })));
+                return Err(Reply::json(if matches!(code.as_str(), "not_a_pdf" | "no_such_collection") { 400 } else { 500 }, &json!({ "error": code, "message": message })));
             }
             self.used(p);
             v["canRecognize"] = json!(true);
@@ -484,7 +484,7 @@ impl Service {
         let r = {
             let mut ing = Ingest::new(&mut lib, self.host.services());
             match (&i.file, &i.record) {
-                (Some((_, got)), _) => Some(ing.add_received(got, &opts)),
+                (Some((_, got)), _) => Some(ing.add_received(got, &opts, || self.still_then(p))),
                 (None, Some(e)) => ing.add_records(std::slice::from_ref(e), &opts).pop(),
                 (None, None) => None,
             }
