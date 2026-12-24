@@ -218,13 +218,13 @@ END
     // (per-monitor DPI, the segment heap and asInvoker).
     embed_resource::compile(&resource, embed_resource::NONE).manifest_required().expect("compile the Windows resources");
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
-        // OpenGL (wgpu's fallback) and Winsock are imported but not called opening a PDF on
-        // Direct3D 12: they load when first called. And DLLs only from System32, not the app's
-        // folder or the current one.
+        // OpenGL (wgpu's fallback) is imported but not called opening a PDF on Direct3D 12: it
+        // loads when first called. Not Winsock: the browser connector calls it at every start, and
+        // with its two import libraries (std's and the windows crates') the linker's delayed table
+        // can come out wrong, which crashed the app there. And DLLs only from System32, not the
+        // app's folder or the current one.
         println!("cargo:rustc-link-lib=delayimp");
-        for dll in ["opengl32.dll", "ws2_32.dll"] {
-            println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}");
-        }
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:opengl32.dll");
         println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
     }
 }
