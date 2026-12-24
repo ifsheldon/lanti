@@ -22,7 +22,8 @@
 use crate::item::BIB_FILE;
 use crate::project::Project;
 use crate::scan::Library;
-use crate::{Error, Result, fsio};
+use crate::{Error, Item, Result, fsio, guard};
+use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use toml_edit::{DocumentMut, value};
 
@@ -106,30 +107,32 @@ pub(crate) fn same_dir(a: &Path, b: &Path) -> bool {
 /// The path a link in `dir` to `to` is written with. By the folders' names as the project is
 /// opened, unless that would lead elsewhere when it is opened by its real path (a project
 /// reached through a symbolic link, linking out): then between the real paths.
-fn path_to(dir: &Path, to: &Path) -> Option<String> {
+fn path_to(dir: &Path, to: &Path) -> Result<String> {
     let named = relative(dir, to);
     let (Some(d), Some(t)) = (real(dir), real(to)) else { return named };
-    if named.as_deref().and_then(|p| resolve(&d, p)).is_some_and(|r| r == t || same_dir(&r, &t)) {
+    if named.as_deref().ok().and_then(|p| resolve(&d, p)).is_some_and(|r| r == t || same_dir(&r, &t)) {
         return named;
     }
     relative(&d, &t).or(named)
 }
 
-/// The path from the folder `dir` to `to`, both absolute; `None` when there is none (two
-/// Windows drives) or a name in it isn't one a link can hold.
-fn relative(dir: &Path, to: &Path) -> Option<String> {
+/// The path from the folder `dir` to `to`, both absolute. An error when there is none (two
+/// Windows drives) or a folder on the way has a name a link can't hold.
+fn relative(dir: &Path, to: &Path) -> Result<String> {
+    let no = |why: String| Error::new("invalid_argument", format!("{} can't be linked from {}: {why}", to.display(), dir.display())).at(dir);
     let (dir, to) = (plain(dir), plain(to));
     let (a, b): (Vec<Component<'_>>, Vec<Component<'_>>) = (dir.components().collect(), to.components().collect());
     let same = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
     if same == 0 {
-        return None;
+        return Err(no("a link can't go to another drive".into()));
     }
     let mut parts = vec!["..".to_string(); a.len() - same];
     for c in b.iter().skip(same) {
-        parts.push(c.as_os_str().to_str()?.to_string());
+        let name = c.as_os_str().to_str().filter(|n| !n.contains(['\\', ':']));
+        parts.push(name.ok_or_else(|| no(format!("a link can't go through a folder called {} (\\, : or a name that isn't text)", c.as_os_str().display())))?.to_string());
     }
     let path = parts.join("/");
-    (resolve(&dir, &path)? == to).then_some(path)
+    if resolve(&dir, &path).is_some_and(|p| p == to) { Ok(path) } else { Err(no(format!("{path} doesn't lead there"))) }
 }
 
 impl Link {
@@ -168,7 +171,7 @@ impl Link {
 
 /// `link.toml` in `dir` made to lead to the item folder `to`; what else is in it stays.
 fn write(dir: &Path, to: &Path) -> Result<()> {
-    let path = path_to(dir, to).ok_or_else(|| Error::new("invalid_argument", format!("no relative path leads from {} to {}: a link can't go to another drive", dir.display(), to.display())).at(dir))?;
+    let path = path_to(dir, to)?;
     let file = dir.join(LINK_FILE);
     let mut doc: DocumentMut = fsio::read_opt(&file)?.and_then(|t| t.parse().ok()).unwrap_or_default();
     doc["item"] = value(to.file_name().map_or_default(|n| n.to_string_lossy().into_owned()));
@@ -176,7 +179,8 @@ fn write(dir: &Path, to: &Path) -> Result<()> {
     fsio::write_atomic(&file, doc.to_string().as_bytes())
 }
 
-/// Make the folder `dir` a link to the item folder `to`. Nothing may be at `dir`.
+/// Make the folder `dir` a link to the item folder `to`. Nothing may be at `dir`. For a caller that
+/// holds the project ([`guard::projects`]).
 pub fn create(dir: &Path, to: &Path) -> Result<()> {
     if let Some(parent) = dir.parent() {
         std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
@@ -186,7 +190,8 @@ pub fn create(dir: &Path, to: &Path) -> Result<()> {
     write(dir, to).inspect_err(|_| std::fs::remove_dir(dir).unwrap_or_default())
 }
 
-/// Take the link in `dir` away: its file, and its folder when nothing else is in it.
+/// Take the link in `dir` away: its file, and its folder when nothing else is in it. For a caller
+/// that holds the project ([`guard::projects`]).
 pub fn remove(dir: &Path) -> Result<()> {
     let file = dir.join(LINK_FILE);
     std::fs::remove_file(&file).map_err(|e| Error::io(&file, e))?;
@@ -197,12 +202,14 @@ pub fn remove(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Where `path` is now that the folders `moved` (from, to) moved.
-fn moved_to(path: &Path, moved: &[(PathBuf, PathBuf)]) -> PathBuf {
-    let from = moved.iter().filter_map(|(from, to)| Some((from.components().count(), to, path.strip_prefix(from).ok()?))).max_by_key(|(n, _, _)| *n);
-    match from {
-        Some((_, to, rest)) if rest.is_empty() => to.clone(),
-        Some((_, to, rest)) => to.join(rest),
+/// Folders that moved: from where to where.
+type Moved<'a> = HashMap<&'a Path, &'a Path>;
+
+/// Where `path` is now that the folders `moved` did: the innermost of them it is in says.
+fn moved_to(path: &Path, moved: &Moved<'_>) -> PathBuf {
+    match path.ancestors().find_map(|a| Some((moved.get(a)?, path.strip_prefix(a).ok()?))) {
+        Some((to, rest)) if rest.is_empty() => to.to_path_buf(),
+        Some((to, rest)) => to.join(rest),
         None => path.to_path_buf(),
     }
 }
@@ -214,12 +221,16 @@ pub type Unlinked = (PathBuf, Error);
 /// as they were read before are made right: those to an item that moved, and those that moved
 /// themselves. A link's folder follows its item's new key.
 pub fn relink<'a>(links: impl IntoIterator<Item = &'a Link>, moved: &[(PathBuf, PathBuf)]) -> Vec<Unlinked> {
+    if moved.is_empty() {
+        return Vec::new();
+    }
     let links: Vec<&Link> = links.into_iter().collect();
+    let moved: Moved<'_> = moved.iter().map(|(from, to)| (from.as_path(), to.as_path())).collect();
     // Several at a time: each is one small file synced, 4 s for 1000 links one after another.
-    crate::scan::par_map(&links, |l| relink_one(l, moved).err()).into_iter().flatten().collect()
+    crate::scan::par_map(&links, |l| relink_one(l, &moved).err()).into_iter().flatten().collect()
 }
 
-fn relink_one(l: &Link, moved: &[(PathBuf, PathBuf)]) -> std::result::Result<(), Unlinked> {
+fn relink_one(l: &Link, moved: &Moved<'_>) -> std::result::Result<(), Unlinked> {
     let Some(target) = &l.target else { return Ok(()) };
     let (mut dir, to) = (moved_to(&l.dir, moved), moved_to(target, moved));
     if (dir == l.dir && to == *target) || !dir.join(LINK_FILE).is_file() {
@@ -234,7 +245,7 @@ fn relink_one(l: &Link, moved: &[(PathBuf, PathBuf)]) -> std::result::Result<(),
         }
     }
     // One that moved with its item says the same as before.
-    if path_to(&dir, &to).as_ref() == Some(&l.path) && to.file_name() == target.file_name() {
+    if path_to(&dir, &to).is_ok_and(|p| p == l.path) && to.file_name() == target.file_name() {
         return Ok(());
     }
     write(&dir, &to).map_err(|e| (dir, e))
@@ -251,72 +262,134 @@ pub enum Taken {
     ToTop { from: PathBuf, to: PathBuf },
 }
 
-/// Take the item `k` out of the collection `parts` (exactly that one), without deleting it: its
-/// link there is removed; the item itself moves to the place of its first link, or to the top
-/// when it has none. The links that couldn't be made right after a move.
-pub fn take_out(lib: &Library, k: &str, parts: &[String], dry_run: bool) -> Result<(Taken, Vec<Unlinked>)> {
-    let item = crate::transfer::find_item(lib, k)?;
-    let not_there = || Error::new("not_in_collection", format!("{} isn't in the collection {}", item.key, parts.join("/")));
+/// What [`take_out`] did.
+#[derive(Debug, Default)]
+pub struct TookOut {
+    /// Each item, by the key it was asked for with: its folder as it was, and how it was taken
+    /// out; or why it wasn't.
+    pub results: Vec<(String, Result<(PathBuf, Taken)>)>,
+    /// The links that couldn't be made right after.
+    pub unlinked: Vec<Unlinked>,
+}
+
+/// Take the items `keys` out of the collection `parts` (exactly that one), without deleting any:
+/// an item's link there is removed; the item itself moves to the place of its first link, or to
+/// the top when it has none. One named twice is taken out once. `lib` is brought up to date first.
+pub fn take_out(lib: &mut Library, keys: &[String], parts: &[String], dry_run: bool) -> Result<TookOut> {
     if parts.is_empty() {
         return Err(Error::new("invalid_argument", "every item is in the project: name a collection to take it out of"));
     }
-    let mine = || lib.links_to(item);
+    let _held = if dry_run { None } else { Some(guard::projects([lib.project.root.as_path()])?) };
+    if !dry_run {
+        lib.catch_up();
+    }
+    let lib = &*lib;
+    let links = lib.links_by_item();
+    let mut out = TookOut::default();
+    let (mut seen, mut gone, mut moved) = (HashSet::new(), HashSet::new(), Vec::new());
+    for k in keys {
+        let item = match crate::transfer::find_item(lib, k) {
+            Ok(i) if !seen.insert(&i.dir) => continue,
+            Ok(i) => i,
+            Err(e) => {
+                out.results.push((k.clone(), Err(e)));
+                continue;
+            }
+        };
+        let mine = links.get(item.dir.as_path()).map_or(&[][..], Vec::as_slice);
+        let r = take_one(lib, item, mine, parts, dry_run);
+        if let Ok(Taken::ToLink { from, to, .. } | Taken::ToTop { from, to }) = &r {
+            moved.push((from.clone(), to.clone()));
+            // The link whose place it took.
+            gone.extend(mine.first().map(|l| &l.dir));
+        }
+        out.results.push((k.clone(), r.map(|t| (item.dir.clone(), t))));
+    }
+    if !dry_run {
+        out.unlinked = relink(lib.links.iter().filter(|l| !gone.contains(&l.dir)), &moved);
+    }
+    Ok(out)
+}
+
+/// `item` out of the collection `parts`; `mine` are its links.
+fn take_one(lib: &Library, item: &Item, mine: &[&Link], parts: &[String], dry_run: bool) -> Result<Taken> {
+    let not_there = || Error::new("not_in_collection", format!("{} isn't in the collection {}", item.key, parts.join("/")));
     if item.outside || item.collection != parts {
-        let l = mine().find(|l| l.collection == parts).ok_or_else(not_there)?;
+        let l = mine.iter().find(|l| l.collection == parts).ok_or_else(not_there)?;
         if !dry_run {
             remove(&l.dir)?;
         }
-        return Ok((Taken::Link(l.dir.clone()), Vec::new()));
+        return Ok(Taken::Link(l.dir.clone()));
     }
     let from = item.dir.clone();
     let name = from.file_name().unwrap_or_default();
-    let next = mine().next();
+    let next = mine.first();
     let to = match next {
         Some(l) => l.dir.with_file_name(name),
         None => lib.project.refs_dirs().into_iter().find(|(n, _)| *n == item.refs).map(|(_, r)| r.join(name)).ok_or_else(not_there)?,
     };
-    let mut failed = Vec::new();
     if !dry_run {
-        move_onto(&from, &to, next)?;
-        failed = relink(lib.links.iter().filter(|l| Some(&l.dir) != next.map(|n| &n.dir)), &[(from.clone(), to.clone())]);
+        in_place_of(next.map(|l| l.dir.as_path()), || crate::transfer::move_item(&from, &to))?;
     }
-    Ok((match next {
+    Ok(match next {
         Some(l) => Taken::ToLink { from, to, collection: l.collection.clone() },
         None => Taken::ToTop { from, to },
-    }, failed))
+    })
 }
 
-/// Move the item folder `from` to `to`, in the place of its link `there`. When it can't be, the
-/// link is there again as it was.
-fn move_onto(from: &Path, to: &Path, there: Option<&Link>) -> Result<()> {
-    let Some(l) = there else { return crate::transfer::move_item(from, to) };
-    let file = l.dir.join(LINK_FILE);
-    let kept = fsio::read_opt(&file)?;
-    remove(&l.dir)?;
-    crate::transfer::move_item(from, to).inspect_err(|_| {
-        // The move's error is the one to report. Its folder is still there where the collection
-        // can't be written to, which is what stopped the move.
-        if std::fs::create_dir_all(&l.dir).is_ok() {
-            fsio::write_atomic(&file, kept.unwrap_or_default().as_bytes()).unwrap_or_default();
+/// `f`, which puts an item where the link in `there` is, with that link out of the way. When `f`
+/// fails the link is there again, byte for byte.
+pub(crate) fn in_place_of<T>(there: Option<&Path>, f: impl FnOnce() -> Result<T>) -> Result<T> {
+    let Some(dir) = there else { return f() };
+    let file = dir.join(LINK_FILE);
+    let kept = std::fs::read(&file).map_err(|e| Error::io(&file, e))?;
+    remove(dir)?;
+    f().map_err(|e| {
+        // The folder is still there where the collection can't be written to, which is what
+        // stopped `f`, or where the person put a file beside the link.
+        let back = std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e)).and_then(|()| fsio::write_atomic(&file, &kept));
+        match back {
+            Ok(()) => e,
+            Err(b) => e.also(format!("and the link {} couldn't be put back ({})", dir.display(), b.message)),
         }
     })
 }
 
-/// Undo [`take_out`] of the item now in the folder `item`: the link made again, or the item moved
-/// back where it was, its link again where it is now. `lib` as it is now, after the taking out.
-/// The links that couldn't be made right.
-pub fn put_back(lib: &Library, item: &Path, taken: &Taken) -> Result<Vec<Unlinked>> {
-    let (from, to, linked) = match taken {
-        Taken::Link(dir) => return create(dir, item).map(|()| Vec::new()),
-        Taken::ToLink { from, to, .. } => (from, to, true),
-        Taken::ToTop { from, to } => (from, to, false),
-    };
-    crate::transfer::move_item(to, from)?;
-    let mut failed = relink(&lib.links, &[(to.clone(), from.clone())]);
-    if linked && let Err(e) = create(to, from) {
-        failed.push((to.clone(), e));
+/// What [`put_back`] did.
+#[derive(Debug, Default)]
+pub struct PutBack {
+    /// Item folders that moved back (from, to).
+    pub moved: Vec<(PathBuf, PathBuf)>,
+    pub failed: Vec<Error>,
+    /// The links that couldn't be made right after.
+    pub unlinked: Vec<Unlinked>,
+}
+
+/// Undo [`take_out`]: each item's folder as it was then, and how it was taken out. The link is
+/// made again, or the item moved back where it was, its link again where it is now. `lib` is
+/// brought up to date first.
+pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack> {
+    let _held = guard::projects([lib.project.root.as_path()])?;
+    lib.catch_up();
+    let mut out = PutBack::default();
+    let mut again = Vec::new();
+    for (item, t) in took {
+        match t {
+            Taken::Link(dir) => out.failed.extend(create(dir, item).err()),
+            Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => match crate::transfer::move_item(to, from) {
+                Ok(()) => {
+                    out.moved.push((to.clone(), from.clone()));
+                    if matches!(t, Taken::ToLink { .. }) {
+                        again.push((to, from));
+                    }
+                }
+                Err(e) => out.failed.push(e),
+            },
+        }
     }
-    Ok(failed)
+    out.unlinked = relink(&lib.links, &out.moved);
+    out.unlinked.extend(again.into_iter().filter_map(|(link, item)| Some((link.clone(), create(link, item).err()?))));
+    Ok(out)
 }
 
 /// What [`rescue`] did: the folders that moved (from, to), the links that couldn't be made right
@@ -330,14 +403,16 @@ pub struct Rescued {
 
 /// Before the collection folders `folders` are deleted: the items in them that are in another
 /// collection too, by a link outside `folders`, moved there, so deleting a collection never
-/// takes a paper out of another.
+/// takes a paper out of another. For a caller that holds the project ([`guard::projects`]), `lib`
+/// read or brought up to date since.
 pub fn rescue(lib: &Library, folders: &[PathBuf]) -> Rescued {
     let within = |p: &Path| folders.iter().any(|f| p.starts_with(f));
+    let links = lib.links_by_item();
     let mut r = Rescued::default();
     for i in lib.items.iter().filter(|i| !i.outside && within(&i.dir)) {
-        let Some(l) = lib.links_to(i).find(|l| !within(&l.dir)) else { continue };
+        let Some(l) = links.get(i.dir.as_path()).and_then(|ls| ls.iter().find(|l| !within(&l.dir))) else { continue };
         let to = l.dir.with_file_name(i.dir.file_name().unwrap_or_default());
-        if let Err(e) = move_onto(&i.dir, &to, Some(l)) {
+        if let Err(e) = in_place_of(Some(&l.dir), || crate::transfer::move_item(&i.dir, &to)) {
             r.stopped = Some(e);
             break;
         }

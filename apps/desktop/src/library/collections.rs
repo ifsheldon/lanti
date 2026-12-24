@@ -142,7 +142,7 @@ pub fn commit(s: &mut App, tx: &mut Tx) {
     let new_path = if n.parent.is_empty() { name.clone() } else { format!("{}/{name}", n.parent) };
     let r = match &done {
         None => collection::create(project, &parent, &name).map(|_| Vec::new()),
-        Some(old) => collection::rename(project, &d.lib.links, &parts(old), &name).map(|(_, bad)| bad),
+        Some(old) => collection::rename(project, &parts(old), &name).map(|(_, bad)| bad),
     };
     match r {
         Ok(bad) => s.library.back.unlinked(s.library.me, &bad),

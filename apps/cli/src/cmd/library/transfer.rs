@@ -207,11 +207,11 @@ fn run(a: &TransferArgs, from: Option<Vec<String>>, at: &ProjectArgs, g: &Global
     } else {
         None
     };
-    let src = super::read_all(&src_p);
+    let mut src = super::read_all(&src_p);
     let what = a.what.iter().map(|w| if mode == Mode::Link { Ok(What::Item(w.clone())) } else { classify(&src, w) }).collect::<Result<Vec<_>, _>>()?;
     let collection = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(fail)?;
     let mut dst = dst_p.as_ref().map(super::read_to_add);
-    let report = transfer::transfer(&src, dst.as_mut(), &what, mode, &Options { collection, from, dry_run: a.dry_run }).map_err(fail)?;
+    let report = transfer::transfer(&mut src, dst.as_mut(), &what, mode, &Options { collection, from, dry_run: a.dry_run }).map_err(fail)?;
     let to_p = if report.same_project { &src_p } else { dst_p.as_ref().unwrap_or(&src_p) };
     let remember = crate::library_state::Remember::default();
     let mut first_exit = None;
@@ -368,27 +368,22 @@ pub struct LibUnlinkDoc {
 
 pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let lib = super::read_all(&p);
+    let mut lib = super::read_all(&p);
     let parts = transfer::parse_collection(&a.collection).map_err(fail)?;
-    let mut doc = LibUnlinkDoc { schema: schema("lib-unlink"), project: project_doc(&p), collection: parts.join("/"), dry_run: a.dry_run, results: Vec::new(), bad_links: Vec::new() };
+    let out = link::take_out(&mut lib, &a.keys, &parts, a.dry_run).map_err(fail)?;
+    let mut doc = LibUnlinkDoc { schema: schema("lib-unlink"), project: project_doc(&p), collection: parts.join("/"), dry_run: a.dry_run, results: Vec::new(), bad_links: bad_links(&p.root, &out.unlinked) };
     let mut first_exit = None;
-    for k in &a.keys {
-        // Each item's links are its own, so one taken out changes nothing read for the next.
-        let (status, from, to, error) = match link::take_out(&lib, k, &parts, a.dry_run) {
-            Ok((t, bad)) => {
-                doc.bad_links.extend(bad_links(&p.root, &bad));
-                match t {
-                    Taken::Link(dir) => ("unlinked", Some(rel(&p.root, &dir)), None, None),
-                    Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => ("moved", Some(rel(&p.root, &from)), Some(rel(&p.root, &to)), None),
-                }
-            }
+    for (key, r) in out.results {
+        let (status, from, to, error) = match r {
+            Ok((_, Taken::Link(dir))) => ("unlinked", Some(rel(&p.root, &dir)), None, None),
+            Ok((_, Taken::ToLink { from, to, .. } | Taken::ToTop { from, to })) => ("moved", Some(rel(&p.root, &from)), Some(rel(&p.root, &to)), None),
             Err(e) => {
                 let f = fail(e);
                 first_exit.get_or_insert(f.exit);
                 ("failed", None, None, Some(ErrorDoc::new(f.code, f.message.clone(), f.hint)))
             }
         };
-        doc.results.push(UnlinkResultDoc { key: k.clone(), status: status.into(), from, to, error });
+        doc.results.push(UnlinkResultDoc { key, status: status.into(), from, to, error });
     }
     if g.json {
         print_json(&doc)?;

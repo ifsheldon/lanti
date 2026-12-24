@@ -16,7 +16,7 @@ use crate::windows::Id;
 use lanti_library::link::{self, Taken, Unlinked};
 use lanti_library::scan::Library;
 use lanti_library::transfer::{self, ItemResult, Mode, Options, Report, Status, What};
-use lanti_library::{Error, Project};
+use lanti_library::{Error, Project, guard};
 use reader_i18n::t;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -174,29 +174,28 @@ impl Todo {
     fn run(self) -> Outcome {
         match &self {
             Todo::Carry(c) => Outcome::Carried((|| {
-                let src = read(&c.from)?;
+                let mut src = read(&c.from)?;
                 let mut dst = if c.from == c.to { None } else { Some(read(&c.to)?) };
-                transfer::transfer(&src, dst.as_mut(), &c.what, c.mode, &Options { collection: c.collection.clone(), from: c.out_of.clone(), dry_run: false })
+                transfer::transfer(&mut src, dst.as_mut(), &c.what, c.mode, &Options { collection: c.collection.clone(), from: c.out_of.clone(), dry_run: false })
             })()),
-            Todo::TakeOut(TakeOut { root, what: Out::Of(keys, collection), .. }) => {
-                let lib = match read(root) {
-                    Ok(lib) => lib,
+            Todo::TakeOut(TakeOut { root, what: Out::Of(keys, collection), .. }) => match read(root).and_then(|mut lib| link::take_out(&mut lib, keys, collection, false)) {
+                Ok(out) => {
+                    let (mut took, mut failed) = (Vec::new(), Vec::new());
+                    for (k, r) in out.results {
+                        match r {
+                            Ok(t) => took.push(t),
+                            Err(e) => failed.push((k, e)),
+                        }
+                    }
+                    Outcome::Took { took, unlinked: out.unlinked, failed }
+                }
+                Err(e) => self.refused(&e),
+            },
+            Todo::TakeOut(TakeOut { root, what: Out::Links(links), .. }) => {
+                let _held = match guard::projects([root.as_path()]) {
+                    Ok(h) => h,
                     Err(e) => return self.refused(&e),
                 };
-                let (mut took, mut unlinked, mut failed) = (Vec::new(), Vec::new(), Vec::new());
-                for k in keys {
-                    match link::take_out(&lib, k, collection, false) {
-                        Ok((t, bad)) => {
-                            let item = lib.get(k).map_or_default(|i| i.dir.clone());
-                            took.push((item, t));
-                            unlinked.extend(bad);
-                        }
-                        Err(e) => failed.push((k.clone(), e)),
-                    }
-                }
-                Outcome::Took { took, unlinked, failed }
-            }
-            Todo::TakeOut(TakeOut { what: Out::Links(links), .. }) => {
                 let (mut took, mut failed) = (Vec::new(), Vec::new());
                 for (key, item, dir) in links {
                     match link::remove(dir) {
@@ -206,24 +205,14 @@ impl Todo {
                 }
                 Outcome::Took { took, unlinked: Vec::new(), failed }
             }
-            Todo::PutBack(p) => {
-                let lib = match read(&p.root) {
-                    Ok(lib) => lib,
-                    Err(e) => return self.refused(&e),
-                };
-                let (mut moved, mut unlinked, mut failed) = (Vec::new(), Vec::new(), Vec::new());
-                for (item, t) in &p.took {
-                    match link::put_back(&lib, item, t) {
-                        Ok(bad) => {
-                            moved.extend(moved_by(t).map(|(from, to)| (to, from)));
-                            unlinked.extend(bad);
-                        }
-                        Err(e) => failed.push(e),
-                    }
-                }
-                Outcome::PutBack { moved, unlinked, failed }
-            }
-            Todo::Clear(_, links) => Outcome::Cleared(links.iter().filter_map(|l| link::remove(l).err().map(|e| (l.clone(), e))).collect()),
+            Todo::PutBack(p) => match read(&p.root).and_then(|mut lib| link::put_back(&mut lib, &p.took)) {
+                Ok(link::PutBack { moved, failed, unlinked }) => Outcome::PutBack { moved, unlinked, failed },
+                Err(e) => self.refused(&e),
+            },
+            Todo::Clear(root, links) => match guard::projects([root.as_path()]) {
+                Ok(_held) => Outcome::Cleared(links.iter().filter_map(|l| link::remove(l).err().map(|e| (l.clone(), e))).collect()),
+                Err(e) => self.refused(&e),
+            },
         }
     }
 

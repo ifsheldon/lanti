@@ -152,7 +152,8 @@ fn a_linked_item_is_one_item_and_its_links_follow_it() {
     ok(&a, &root, &["move", "smith2020new", "--collection", "done"]);
     assert_eq!(collections(&a, &root, "smith2020new"), ("done".into(), serde_json::json!(["archive/ml/vision"])));
     // Out of the collection it is in itself: it goes where its link was, and nothing is lost.
-    ok(&a, &root, &["unlink", "smith2020new", "--collection", "done"]);
+    let out = ok(&a, &root, &["unlink", "smith2020new", "SMITH2020NEW", "--collection", "done"]);
+    assert_eq!(out["results"].as_array().unwrap().len(), 1, "named twice, taken out once");
     assert_eq!(collections(&a, &root, "smith2020new"), ("archive/ml/vision".into(), serde_json::Value::Null));
     assert_eq!(std::fs::read_to_string(a.join("refs/archive/ml/vision/smith2020new/smith2020new.pdf")).unwrap(), "hello");
     ok(&a, &root, &["unlink", "smith2020new", "--collection", "archive/ml/vision"]);
@@ -238,4 +239,62 @@ fn a_collection_is_one_folder_on_every_system() {
     assert_eq!(doc["collection"], "Caf\u{e9}/New");
     assert!(a.join("refs/Caf\u{e9}/New/two2020b/ref.bib").is_file());
     assert_eq!(std::fs::read_dir(a.join("refs")).unwrap().count(), 1);
+}
+
+#[test]
+fn copies_made_at_once_have_keys_of_their_own() {
+    let (a, root) = project("copy-many");
+    let (b, _) = project("copy-many-to");
+    paper(&a, "refs", "one2020a", "10.1234/1");
+    std::thread::scope(|s| {
+        for n in 0..8 {
+            let (a, b, root) = (&a, &b, &root);
+            s.spawn(move || ok(a, root, &["copy", "one2020a", "--collection", &format!("c{n}")]));
+            // The same paper into another project: one of them brings it, the rest are told so.
+            s.spawn(move || lib(a, root, &["copy", "one2020a", "--to-project", b.to_str().unwrap(), "--collection", &format!("c{n}")]));
+        }
+    });
+    let keys = |p: &Path| {
+        let mut k: Vec<String> = ok(p, &root, &["list"])["items"].as_array().unwrap().iter().map(|i| i["key"].as_str().unwrap().to_string()).collect();
+        k.dedup();
+        k.len()
+    };
+    assert_eq!((keys(&a), keys(&b)), (9, 1));
+    ok(&a, &root, &["bib"]);
+}
+
+#[test]
+fn a_copy_of_a_read_only_item_is_the_persons_own() {
+    let (a, root) = project("copy-readonly");
+    paper(&a, "refs", "one2020a", "10.1234/1");
+    let writable = |f: &str, yes: Option<bool>| {
+        let f = a.join(f);
+        let mut p = std::fs::metadata(&f).unwrap().permissions();
+        if let Some(yes) = yes {
+            p.set_readonly(!yes);
+            std::fs::set_permissions(&f, p.clone()).unwrap();
+        }
+        !p.readonly()
+    };
+    for f in ["ref.bib", "lock.toml", "annotation.jsonc", "one2020a.pdf"] {
+        writable(&format!("refs/one2020a/{f}"), Some(false));
+    }
+    // Its key changes, which rewrites its files.
+    ok(&a, &root, &["copy", "one2020a", "--collection", "mine"]);
+    for (f, yes) in [("ref.bib", true), ("lock.toml", true), ("annotation.jsonc", true), ("one2020aa.pdf", false)] {
+        assert_eq!(writable(&format!("refs/mine/one2020aa/{f}"), None), yes, "{f}");
+    }
+}
+
+#[test]
+fn a_move_that_fails_leaves_the_link_there() {
+    let (a, root) = project("move-link");
+    paper(&a, "refs", "one2020a", "10.1234/1");
+    ok(&a, &root, &["link", "one2020a", "--collection", "y"]);
+    // The person's own file beside the link: the folder can't become the item's.
+    put(&a, "refs/y/one2020a", &[("note.txt", "mine")]);
+    let before = snapshot(&a);
+    let o = lib(&a, &root, &["move", "one2020a", "--collection", "y"]);
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&o.stdout).unwrap()["results"][0]["error"]["code"], "key_exists");
+    assert_eq!(snapshot(&a), before);
 }

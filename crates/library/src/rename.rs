@@ -6,14 +6,17 @@
 //! several files in one step, so the changes are made in an order that keeps the item readable
 //! (the folder first, then the files in it) and undone in reverse if one fails.
 //! `ref.bib` keeps every byte but the key's; `lock.toml` keeps its formatting (`toml_edit`).
+//! Others write to the item meanwhile (a note, an edit by hand), so the plan is a preview:
+//! [`RenamePlan::apply`] works it out again under the locks.
 //! The links to the item follow it ([`crate::link::relink`]).
 //! A rename is the person choosing the key, so `metadata.toml`'s `provisional-key` goes with it.
 
 use crate::collection::folded;
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
-use crate::link::{self, Link};
-use crate::scan::Library;
-use crate::{Error, Result, fsio, key};
+use crate::link;
+use crate::project::Project;
+use crate::scan::{self, Library};
+use crate::{Error, Result, fsio, guard, key};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -26,8 +29,7 @@ pub struct RenamePlan {
     pub moves: Vec<(String, String)>,
     /// Files in the folder rewritten: (name, new text).
     pub writes: Vec<(String, String)>,
-    /// The links to it, made right after.
-    pub links: Vec<Link>,
+    project: Project,
 }
 
 /// The new name of a file named after `old` (`old.pdf` → `new.pdf`), and of another arXiv
@@ -86,6 +88,10 @@ pub(crate) fn rename_fresh(from: &Path, to: &Path) -> Result<()> {
     })
 }
 
+fn fix_first(e: Error) -> Error {
+    Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e }
+}
+
 /// Files to rename (old name, new name) and to rewrite (name, new text).
 pub(crate) type Rewrites = (Vec<(String, String)>, Vec<(String, String)>);
 
@@ -95,7 +101,6 @@ pub(crate) type Rewrites = (Vec<(String, String)>, Vec<(String, String)>);
 /// project (`transfer`), both work from it.
 pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
     // Read again: the files as they are now, not as the scan saw them.
-    let fix_first = |e: Error| Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e };
     let (src, entry) = crate::item::read_bib(dir).map_err(fix_first)?;
     let bib = entry.replace_key_in(&src, new).ok_or_else(|| Error::new("unparseable", "its key couldn't be found in it to replace").at(dir.join(BIB_FILE)))?;
     let mut writes = vec![(BIB_FILE.to_string(), bib)];
@@ -142,25 +147,33 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     if item.outside {
         return Err(Error::new("outside_project", format!("{old} is another project's, here by a link: rename it in its own ({})", item.dir.display())).at(&item.dir));
     }
-    let case_only = key::same(old, new);
-    if !case_only && lib.is_taken(new) {
-        return Err(Error::new("key_exists", format!("the project has an item {new} already")));
+    if !key::same(old, new) && lib.is_taken(new) {
+        return Err(taken(new));
     }
-    let parent = item.dir.parent().unwrap_or(&item.dir).to_path_buf();
-    let to = parent.join(new);
-    if if case_only { listed(&to) } else { to.exists() } {
-        return Err(Error::new("key_exists", format!("{} exists", to.display())).at(&to));
+    let to = item.dir.with_file_name(new);
+    let (moves, writes) = changes(&item.dir, &to, old, new)?;
+    Ok(RenamePlan { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, writes, project: lib.project.clone() })
+}
+
+fn taken(new: &str) -> Error {
+    Error::new("key_exists", format!("the project has an item {new} already"))
+}
+
+/// What the item in `from` going to `to` changes in it, from its files as they are now.
+/// Something at `to` already is an error.
+fn changes(from: &Path, to: &Path, old: &str, new: &str) -> Result<Rewrites> {
+    if if key::same(old, new) { listed(to) } else { to.exists() } {
+        return Err(Error::new("key_exists", format!("{} exists", to.display())).at(to));
     }
-    let (moves, mut writes) = rewrites(&item.dir, old, new)?;
-    if item.has_metadata {
-        let fix_first = |e: Error| Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e };
-        let mut m = item.read_metadata().map_err(fix_first)?;
+    let (moves, mut writes) = rewrites(from, old, new)?;
+    if from.join(METADATA_FILE).is_file() {
+        let mut m = crate::item::read_metadata(from).map_err(fix_first)?;
         if m.provisional_key() {
             m.set_provisional_key(false);
             writes.push((METADATA_FILE.to_string(), m.to_string()));
         }
     }
-    Ok(RenamePlan { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, writes, links: lib.links_to(item).cloned().collect() })
+    Ok((moves, writes))
 }
 
 /// The key to offer an item whose key was made before its data was known (`provisional-key`):
@@ -207,32 +220,52 @@ fn undo(done: Vec<Done>) -> Vec<String> {
 }
 
 impl RenamePlan {
-    /// The links to it that couldn't be made right after, with why: the rename itself is done.
-    pub fn apply(&self) -> Result<Vec<link::Unlinked>> {
-        let mut done = Vec::new();
-        self.apply_logged(&mut done).map_err(|e| {
-            let failed = undo(done);
-            if failed.is_empty() { e } else { e.also(format!("putting it back failed too: {}; `lib check` shows what is where", failed.join("; "))) }
-        })?;
-        Ok(link::relink(&self.links, &[(self.from.clone(), self.to.clone())]))
+    /// Do it, on the project as it is now: others may have written since the plan was made (a
+    /// note on the item, another item with the key), so what changes is worked out again while
+    /// no one else can, and `moves` and `writes` are then what was done. The links to the item
+    /// that couldn't be made right after, with why: the rename itself is done.
+    pub fn apply(&mut self) -> Result<Vec<link::Unlinked>> {
+        let _project = guard::projects([self.project.root.as_path()])?;
+        let now = scan::folders(&self.project);
+        if !now.items.contains(&self.from) {
+            return Err(Error::new("no_such_item", format!("{} moved or was renamed meanwhile", self.old)).at(&self.from));
+        }
+        if !key::same(&self.old, &self.new) && now.keys().any(|k| key::same(&k, &self.new)) {
+            return Err(taken(&self.new));
+        }
+        {
+            let _item = guard::item(&self.from);
+            (self.moves, self.writes) = changes(&self.from, &self.to, &self.old, &self.new)?;
+            rename_item(&self.from, &self.to, &self.moves, &self.writes)?;
+        }
+        Ok(link::relink(&now.links, &[(self.from.clone(), self.to.clone())]))
     }
+}
 
-    fn apply_logged(&self, done: &mut Vec<Done>) -> Result<()> {
+/// The item folder `from` renamed to `to`, then its files as [`rewrites`] says; all put back when
+/// one step fails. For a caller that holds the project and the item.
+pub(crate) fn rename_item(from: &Path, to: &Path, moves: &[(String, String)], writes: &[(String, String)]) -> Result<()> {
+    let mut done = Vec::new();
+    let mut all = || -> Result<()> {
         let mut step = |a: PathBuf, b: PathBuf| -> Result<()> {
             rename_fresh(&a, &b)?;
             done.push(Done::Moved(a, b));
             Ok(())
         };
-        step(self.from.clone(), self.to.clone())?;
-        for (a, b) in &self.moves {
-            step(self.to.join(a), self.to.join(b))?;
+        step(from.to_path_buf(), to.to_path_buf())?;
+        for (a, b) in moves {
+            step(to.join(a), to.join(b))?;
         }
-        for (name, text) in &self.writes {
-            let p = self.to.join(name);
+        for (name, text) in writes {
+            let p = to.join(name);
             let old = std::fs::read(&p).map_err(|e| Error::io(&p, e))?;
             fsio::write_atomic(&p, text.as_bytes())?;
             done.push(Done::Wrote(p, old));
         }
         Ok(())
-    }
+    };
+    all().map_err(|e| {
+        let failed = undo(done);
+        if failed.is_empty() { e } else { e.also(format!("putting it back failed too: {}; `lib check` shows what is where", failed.join("; "))) }
+    })
 }

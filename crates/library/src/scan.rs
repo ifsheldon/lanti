@@ -256,8 +256,7 @@ fn tell_links(items: &mut [Item], links: &[Link]) {
 /// holds the key without case (`lib check`'s duplicates), so a command never picks one of them
 /// silently.
 pub fn find_item(project: &Project, k: &str) -> crate::Result<Item> {
-    let mut problems = Vec::new();
-    let found = find_all(project, &mut problems);
+    let found = find_all(project, &mut Vec::new());
     let named = |d: &Path| d.file_name().is_some_and(|n| key::same(&n.to_string_lossy(), k));
     let here: HashSet<&Path> = found.items.iter().map(|(_, _, d)| d.as_path()).collect();
     let links = read_links(project, &found.links, |t| here.contains(t));
@@ -272,41 +271,83 @@ pub fn find_item(project: &Project, k: &str) -> crate::Result<Item> {
     items.pop().ok_or_else(|| crate::Error::new("no_such_item", format!("no item {k} in the project at {}", project.root.display())))
 }
 
-/// Read the whole project.
-pub fn scan(project: &Project) -> Library {
-    read(project, HashMap::new())
+/// A project's item folders and links as they are now, no item read: what a writer that holds
+/// the project looks at when it has no [`Library`] of its own to bring up to date.
+pub(crate) struct Folders {
+    pub items: Vec<PathBuf>,
+    pub links: Vec<Link>,
 }
 
-/// The project as it is on disk, each item folder in `known` taken as it was read before.
-fn read(project: &Project, mut known: HashMap<PathBuf, Item>) -> Library {
+pub(crate) fn folders(project: &Project) -> Folders {
+    let found = find_all(project, &mut Vec::new());
+    let links = found.read_links(project);
+    Folders { items: found.items.into_iter().map(|(_, _, d)| d).collect(), links }
+}
+
+impl Folders {
+    /// The keys taken in the project: its items', and those of the other projects' items its
+    /// links lead to.
+    pub fn keys(&self) -> impl Iterator<Item = std::borrow::Cow<'_, str>> {
+        let outside = self.links.iter().filter(|l| l.state == State::Outside).filter_map(|l| l.target.as_deref());
+        self.items.iter().map(PathBuf::as_path).chain(outside).filter_map(Path::file_name).map(OsStr::to_string_lossy)
+    }
+}
+
+impl Found {
+    fn read_links(&self, project: &Project) -> Vec<Link> {
+        if self.links.is_empty() {
+            return Vec::new();
+        }
+        let here: HashSet<&Path> = self.items.iter().map(|(_, _, d)| d.as_path()).collect();
+        read_links(project, &self.links, |t| here.contains(t))
+    }
+}
+
+/// Read the whole project.
+pub fn scan(project: &Project) -> Library {
     let mut problems = Vec::new();
-    let Found { items: found, links, collections } = find_all(project, &mut problems);
+    let found = find_all(project, &mut problems);
+    let links = found.read_links(project);
+    read(project, found, links, problems, HashMap::new())
+}
+
+/// The library of what was `found`, each item folder in `known` taken as it was read before.
+fn read(project: &Project, found: Found, links: Vec<Link>, problems: Vec<ScanProblem>, mut known: HashMap<PathBuf, Item>) -> Library {
+    let Found { items: found, collections, .. } = found;
     let (old, new): (Vec<_>, Vec<_>) = found.iter().partition(|(_, _, dir)| known.contains_key(dir));
     let mut items = par_map(&new, |(refs, coll, dir)| Item::load(dir, refs, coll.clone()));
     items.extend(old.into_iter().filter_map(|(_, _, dir)| known.remove(dir)));
-    let mut read = Vec::new();
     if !links.is_empty() {
-        let here: HashSet<&Path> = found.iter().map(|(_, _, d)| d.as_path()).collect();
-        read = read_links(project, &links, |t| here.contains(t));
-        items.extend(outside_items(&read));
-        tell_links(&mut items, &read);
+        items.extend(outside_items(&links));
+        tell_links(&mut items, &links);
     }
     items.sort_by(|a, b| a.key.cmp(&b.key).then_with(|| a.dir.cmp(&b.dir)));
-    Library { project: project.clone(), items, problems, collections, links: read }
+    Library { project: project.clone(), items, problems, collections, links }
 }
 
 impl Library {
     /// In step with the folders on disk: items, links and collections others made, moved or took
     /// away since this was read. For a writer that holds the project ([`crate::guard::projects`]),
     /// before it picks a key or looks for a paper that is there already. Only folders are listed
-    /// and only new items read; an item changed in place stays as it was read.
-    pub fn catch_up(&mut self) {
+    /// and only new items read; an item changed in place stays as it was read. Whether an item or
+    /// a link came or went: when none did, `items` is in the order it was, and what was made of it
+    /// (a duplicate index) still holds.
+    pub fn catch_up(&mut self) -> bool {
         let project = self.project.clone();
+        let mut problems = Vec::new();
+        let found = find_all(&project, &mut problems);
+        let links = found.read_links(&project);
+        let had: HashSet<&Path> = self.items.iter().filter(|i| !i.outside).map(|i| i.dir.as_path()).collect();
+        if found.items.len() == had.len() && links == self.links && found.items.iter().all(|(_, _, d)| had.contains(d.as_path())) {
+            (self.collections, self.problems) = (found.collections, problems);
+            return false;
+        }
         let known = std::mem::take(&mut self.items).into_iter().filter(|i| !i.outside).map(|mut i| {
             i.links.clear();
             (i.dir.clone(), i)
         });
-        *self = read(&project, known.collect());
+        *self = read(&project, found, links, problems, known.collect());
+        true
     }
 
     /// The item with this key, without case ([`key::same`]): no two items may differ only in
@@ -334,6 +375,17 @@ impl Library {
     /// The links to `item`, by folder.
     pub fn links_to<'a>(&'a self, item: &'a Item) -> impl Iterator<Item = &'a Link> {
         self.links.iter().filter(|l| l.state != State::Broken && l.target.as_ref() == Some(&item.dir))
+    }
+
+    /// The links to each item, by its folder, in one pass over them: for work on many items.
+    pub(crate) fn links_by_item(&self) -> HashMap<&Path, Vec<&Link>> {
+        let mut by: HashMap<&Path, Vec<&Link>> = HashMap::new();
+        for l in self.links.iter().filter(|l| l.state != State::Broken) {
+            if let Some(t) = &l.target {
+                by.entry(t).or_default().push(l);
+            }
+        }
+        by
     }
 
     /// The links that lead nowhere.

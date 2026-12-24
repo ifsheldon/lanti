@@ -3,10 +3,10 @@
 //! what a file operation does isn't made a command); the app's sidebar calls these, which check
 //! the name as every system the project may be opened on would take it.
 
-use crate::link::{self, Link};
+use crate::link;
 use crate::project::Project;
 use crate::rename::rename_fresh;
-use crate::{Error, Result, key};
+use crate::{Error, Result, guard, key, scan};
 use std::path::{Path, PathBuf};
 use unicode_normalization::UnicodeNormalization;
 
@@ -136,6 +136,7 @@ pub fn check_new(project: &Project, parent: &[String], name: &str) -> std::resul
 /// Make the collection `name` in the collection `parent`: its folder.
 pub fn create(project: &Project, parent: &[String], name: &str) -> Result<PathBuf> {
     check_name(name).map_err(|p| p.error(name))?;
+    let _held = guard::projects([project.root.as_path()])?;
     let dir = target(project, parent)?.dir;
     if spelled(&dir, name).is_some() {
         return Err(NameProblem::Taken.error(name));
@@ -169,9 +170,11 @@ pub fn check_rename(project: &Project, parts: &[String], name: &str) -> std::res
 
 /// Rename the collection `parts` to `name` (its folder in every reference directory that has
 /// it): the new collection path. Items keep their keys; their folders move with it, and the
-/// links among `links` (the project's) into it and out of it are made right; those that couldn't
-/// be, with why.
-pub fn rename(project: &Project, links: &[Link], parts: &[String], name: &str) -> Result<(Vec<String>, Vec<link::Unlinked>)> {
+/// project's links into it and out of it are made right; those that couldn't be, with why.
+pub fn rename(project: &Project, parts: &[String], name: &str) -> Result<(Vec<String>, Vec<link::Unlinked>)> {
+    let _held = guard::projects([project.root.as_path()])?;
+    // As they are now, not as the caller last read the project.
+    let links = scan::folders(project).links;
     check_rename(project, parts, name).map_err(|p| p.error(name))?;
     let found = folders(project, parts);
     if found.is_empty() {
@@ -191,5 +194,5 @@ pub fn rename(project: &Project, links: &[Link], parts: &[String], name: &str) -
     if let Some(last) = out.last_mut() {
         *last = name.to_string();
     }
-    Ok((out, link::relink(links, &done)))
+    Ok((out, link::relink(&links, &done)))
 }

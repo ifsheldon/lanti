@@ -789,11 +789,11 @@ impl Service {
         }
         let held = self.writing(&[&i.root, &to.root]);
         let _writing: Vec<_> = held.iter().map(|m| lock(m)).collect();
-        let src = scan::scan(&Project::open(&i.root, self.host.marker())?);
+        let mut src = scan::scan(&Project::open(&i.root, self.host.marker())?);
         meant(&src, i)?;
         let mut dst = if to.root == i.root { None } else { Some(scan::scan(&Project::open(&to.root, self.host.marker())?)) };
         let opts = transfer::Options { collection: to.collection.clone(), from: None, dry_run: false };
-        let report = transfer::transfer(&src, dst.as_mut(), &[transfer::What::Item(i.key.clone())], Mode::Move, &opts)?;
+        let report = transfer::transfer(&mut src, dst.as_mut(), &[transfer::What::Item(i.key.clone())], Mode::Move, &opts)?;
         let Some(r) = report.items.into_iter().next() else { return Err(Error::new("no_such_item", format!("no item {}", i.key))) };
         match r.status {
             Status::Done | Status::Unchanged => {}

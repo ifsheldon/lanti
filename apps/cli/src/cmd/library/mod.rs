@@ -1127,7 +1127,7 @@ pub struct LibRenameDoc {
 fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let lib = read_all(&p);
-    let plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
+    let mut plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
     if !a.dry_run {
         for (dir, e) in plan.apply().map_err(fail)? {
             note(format!("warning: the link {} isn't right: {}", dir.display(), e.message));
