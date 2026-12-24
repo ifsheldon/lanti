@@ -21,7 +21,7 @@ pub fn init() {
             reader_log::COMMIT,
             if rune::is_headless() { ", headless" } else { "" }
         ),
-        targets: vec!["reader"],
+        targets: vec!["reader", env!("CARGO_CRATE_NAME")],
         env: brand::env_var("LOG"),
         // The browser has no stderr (what's written there is dropped), and a line written there
         // reads the system clock, which panics there: its lines go to its console (`sink`).
