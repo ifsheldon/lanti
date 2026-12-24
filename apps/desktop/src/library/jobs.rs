@@ -41,7 +41,8 @@ impl<T: Send + 'static> Job<T> {
 
     /// The answer, waited for: on the way out only.
     pub fn wait(&self, at_most: Duration) -> Option<Result<T, Error>> {
-        self.0.recv_timeout(at_most).ok()
+        // Zero is a look: a page in the browser has no clock to wait by.
+        if at_most.is_zero() { self.poll() } else { self.0.recv_timeout(at_most).ok() }
     }
 }
 

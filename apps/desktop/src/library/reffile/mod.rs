@@ -101,10 +101,14 @@ enum News {
     /// The `.bib` for the changes to this file, should there be any.
     Ahead(u64, Arc<RefFile>, Box<Form>),
     Converted(Box<Writing>),
+    /// It couldn't be, for a closing perhaps, and why.
+    Unconverted(u64, Option<Closing>, String),
     /// Written where it is: its bytes, or `None` when another app had changed it.
     Saved(u64, Result<Option<Arc<[u8]>>, String>),
     /// Written to a new file: where that is, and what it holds when the tab goes on as it.
-    Written(Box<Writing>, PathBuf, Result<(PathBuf, Option<Box<Content>>), String>),
+    Written(Box<Writing>, PathBuf, Option<Box<Content>>),
+    /// The new file couldn't be written, and why.
+    Unwritten(u64, PathBuf, String),
 }
 
 fn shown_id(s: &App) -> Option<u64> {
@@ -156,7 +160,9 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             }
             News::Converted(w) => converted(s, w),
             News::Saved(id, done) => saved_to(s, id, done, tx),
-            News::Written(w, to, done) => written(s, *w, &to, done, tx),
+            News::Unconverted(id, how, why) => unconverted(s, id, how, why),
+            News::Written(w, to, content) => written(s, *w, to, content, tx),
+            News::Unwritten(id, to, why) => unwritten(s, id, &to, why),
         }
     }
     changed |= ask::next(s, tx);
@@ -221,7 +227,8 @@ fn prepare(s: &mut App, id: u64) {
     run(lane, move || {
         let bib = Form::bib_of(&file);
         News::Ahead(id, file, Box::new(bib))
-    });
+        // Without it the first change makes its own.
+    }, |_| None);
 }
 
 /// Which entries the project shown has, worked out when either changed and nothing is being added.

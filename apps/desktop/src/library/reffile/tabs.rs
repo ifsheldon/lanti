@@ -1,9 +1,11 @@
 //! The files' tabs: opened, closed, moved, and kept for the next start.
 
-use super::doc::read;
+use super::doc::{Unreadable, read};
 use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, commit, doc, find, shown_id, view};
 use crate::app::App;
 use crate::edit::Closing;
+use crate::library::jobs::guarded;
+use crate::library::why;
 use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
@@ -251,7 +253,7 @@ pub(super) fn load(s: &mut App, id: u64) {
     let tx = s.library.files.lane.tx.clone();
     let Some(d) = find(s, id) else { return };
     let path = d.path.clone();
-    run(tx, move || News::Read(id, read(&path).map(Box::new)));
+    run(tx, move || News::Read(id, read(&path).map(Box::new)), move |why| Some(News::Read(id, Err(Unreadable { why, other: false }))));
 }
 
 /// Its changes let go of: what is on the disk instead, then `closing`.
@@ -260,19 +262,23 @@ pub(super) fn load_over(s: &mut App, id: u64, closing: Option<Closing>) {
     let Some(d) = find(s, id) else { return };
     d.busy = true;
     let path = d.path.clone();
-    run(tx, move || News::Again(id, closing, read(&path).map(Box::new)));
+    run(tx, move || News::Again(id, closing, read(&path).map(Box::new)), move |why| Some(News::Again(id, closing, Err(Unreadable { why, other: false }))));
 }
 
-/// On a thread; here, where there can be none.
-pub(super) fn run(tx: Sender<News>, work: impl FnOnce() -> News + Send + 'static) {
-    let spawned = crate::background::spawn("reference-file", move || {
+/// On a thread, which always answers: when there can be none, or `work` panicked, with what
+/// `failed` makes of why. A file "being written" for good couldn't be closed.
+pub(super) fn run(tx: Sender<News>, work: impl FnOnce() -> News + Send + 'static, failed: impl Fn(String) -> Option<News> + Clone + Send + 'static) {
+    let tell = move |n: Option<News>| {
         // Not sent: the window closed.
-        if tx.send(work()).is_ok() {
+        if n.is_some_and(|n| tx.send(n).is_ok()) {
             crate::library::wake();
         }
-    });
+    };
+    let (here, none) = (tell.clone(), failed.clone());
+    let spawned = crate::background::spawn("reference-file", move || tell(guarded(work).map_or_else(|e| failed(why::why(&e)), Some)));
     if let Err(e) = spawned {
         tracing::warn!("couldn't start a thread for a reference file: {e}");
+        here(none(e.to_string()));
     }
 }
 

@@ -62,7 +62,7 @@ pub(super) fn save(s: &mut App, id: u64, closing: Option<Closing>, over: bool, t
         }
         let bytes = file.bytes().unwrap_or_default();
         News::Saved(id, write(&path, &bytes).map(|()| Some(bytes.into())))
-    });
+    }, move |why| Some(News::Saved(id, Err(why))));
 }
 
 /// A save is over: what was written, `None` when another app had written the file since, or why
@@ -192,7 +192,15 @@ fn make(s: &mut App, id: u64, target: Target, to: Option<PathBuf>, closing: Opti
         lost.append(&mut made.lost);
         made.lost = lost;
         News::Converted(Box::new(Writing { id, target, file, made, to, closing }))
-    });
+    }, move |why| Some(News::Unconverted(id, closing, why)));
+}
+
+pub(super) fn unconverted(s: &mut App, id: u64, closing: Option<Closing>, why: String) {
+    let Some(d) = find(s, id) else { return };
+    d.busy = false;
+    let name = d.name();
+    failed(s, t::library_file_couldnt_save(name), why);
+    crate::edit::call_off(s, closing);
 }
 
 /// The conversion is done.
@@ -216,29 +224,31 @@ pub(super) fn write_made(s: &mut App, w: Box<Writing>, tx: &mut Tx) {
 
 fn write_to(s: &mut App, w: Box<Writing>, to: PathBuf) {
     let lane = s.library.files.lane.tx.clone();
-    let Some(d) = find(s, w.id) else { return };
+    let id = w.id;
+    let Some(d) = find(s, id) else { return };
     d.saving = Some(Saving { file: Arc::clone(&w.file), again: false, closing: w.closing });
+    let place = to.clone();
     run(lane, move || {
-        let done = write(&to, w.made.text.as_bytes()).map(|()| {
-            let path = std::fs::canonicalize(&to).unwrap_or_else(|_| to.clone());
-            let content = if w.stays_itself() { None } else { read(&path).ok() };
-            (path, content.map(Box::new))
-        });
-        News::Written(w, to, done)
-    });
+        if let Err(why) = write(&to, w.made.text.as_bytes()) {
+            return News::Unwritten(id, to, why);
+        }
+        let path = std::fs::canonicalize(&to).unwrap_or(to);
+        let content = if w.stays_itself() { None } else { read(&path).ok() };
+        News::Written(w, path, content.map(Box::new))
+    }, move |why| Some(News::Unwritten(id, place.clone(), why)));
+}
+
+pub(super) fn unwritten(s: &mut App, id: u64, to: &Path, why: String) {
+    let Some(d) = find(s, id) else { return };
+    let closing = d.saving.take().and_then(|w| w.closing);
+    failed(s, t::library_file_couldnt_save(name_of(to)), why);
+    crate::edit::call_off(s, closing);
 }
 
 /// A file written: the tab goes on as it (Save As), or stays (Convert), and it is said.
-pub(super) fn written(s: &mut App, w: Writing, to: &Path, done: Result<(PathBuf, Option<Box<Content>>), String>, tx: &mut Tx) {
+pub(super) fn written(s: &mut App, w: Writing, path: PathBuf, content: Option<Box<Content>>, tx: &mut Tx) {
     let Some(d) = find(s, w.id) else { return };
-    let (path, content) = match done {
-        Ok(done) => done,
-        Err(why) => {
-            let closing = d.saving.take().and_then(|w| w.closing);
-            failed(s, t::library_file_couldnt_save(name_of(to)), why);
-            return crate::edit::call_off(s, closing);
-        }
-    };
+    let name = name_of(&path);
     // Changed since it was made: the tab stays the file it was, those changes with it.
     if w.to.is_some() && d.is_at(&w.file) {
         if w.stays_itself() {
@@ -254,6 +264,6 @@ pub(super) fn written(s: &mut App, w: Writing, to: &Path, done: Result<(PathBuf,
         follow(s);
         s.mark_dirty();
     }
-    notice::show(s, t::library_file_saved(name_of(to)), None);
+    notice::show(s, t::library_file_saved(name), None);
     after(s, w.id, tx);
 }
