@@ -204,6 +204,8 @@ fn ocg_name(d: &EditDoc, g: &Dict) -> String {
     text_value(d, g, b"Name").unwrap_or_default()
 }
 
+// Clippy 1.101 calls `as_slice` needless on a `Vec`; upstream's line is left as it is.
+#[allow(clippy::unnecessary_as_slice)]
 fn ocg_usage_watermark(d: &EditDoc, g: &Dict) -> bool {
     d.dget(g, b"Usage")
         .and_then(|o| o.as_dict().cloned())

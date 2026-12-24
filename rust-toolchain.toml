@@ -1,5 +1,5 @@
 [toolchain]
-channel = "1.100.1"
+channel = "1.101.0"
 components = ["clippy", "rustfmt"]
 # Every target a release or a check builds; each machine's own is added by rustup.
 targets = [

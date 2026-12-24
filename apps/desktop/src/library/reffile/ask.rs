@@ -119,9 +119,11 @@ pub fn later(s: &mut App, a: Ask) {
 /// answer goes on without one.
 pub fn next(s: &mut App, tx: &mut Tx) -> bool {
     let mut any = false;
-    while s.library.files.ask.is_none() && !s.library.files.waiting.is_empty() {
+    while s.library.files.ask.is_none()
+        && let Some(next) = s.library.files.waiting.try_remove(0)
+    {
         any = true;
-        match s.library.files.waiting.remove(0) {
+        match next {
             Ask::Lossy(w, _) if w.made.lost.is_empty() => write_made(s, w, tx),
             Ask::Changed(id, how) if !find(s, id).is_some_and(|d| d.dirty()) => {
                 // Taken back meanwhile.

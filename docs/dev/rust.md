@@ -4,7 +4,7 @@
 
 ## 工具链
 
-- Rust 的版本钉在 `rust-toolchain.toml`，工作区的 `rust-version` 和它一致。现在是 1.100.1。
+- Rust 的版本钉在 `rust-toolchain.toml`，工作区的 `rust-version` 和它一致。现在是 1.101.0。
 - 上游把版本钉在 Rune 用的那一版。兰亭可以比它新：新版本的语言特性、标准库 API 和 lint 对文献库的代码有用（见下一节），而 Rune 和上游的代码在更新的编译器上照样能编。不能比上游旧。
 - 合并上游时这两处如果冲突，取版本高的那个。
 - 升版本时要重新过一遍的东西：
@@ -13,7 +13,8 @@
   - `specs.md` 13.1 的几个速度数字，用显卡测。
   - 新旧两版 clippy 各跑一次 `clippy-driver -W help`，比较每条 lint 的默认级别。clippy 会把默认开的 lint 挪进 pedantic 或 nursery，挪走以后它就不再报了，升级时没有任何提示（见“非默认 lint”里的 `overly_complex_bool_expr` 和 `search_is_some`）。
   - 发布说明里的“Compatibility Notes”，对照下一节“这几版改了的行为”逐条看。
-- 钉版本时取那个小版本的最后一个补丁版。1.96.1、1.97.1、1.98.1、1.99.1 修的都是编译器生成错误代码的问题。
+  - 发布说明里写着“已稳定”的 API，用之前让编译器认一次：临到发布又撤回的，说明里不一定删掉（1.101 的 `Result::into_ok`、`into_err`）。clippy 的 changelog 常常比发布晚，那时看两版 `-W help` 的差别和它合并的 PR。
+- 钉版本时取那个小版本的最后一个补丁版。1.96.1、1.97.1、1.98.1、1.99.1 修的都是编译器生成错误代码的问题，1.100.1 修的是有些类型没被认出实现了 `Iterator`。1.101 到 2026-12-25 还没有补丁版，出了就跟上。
 - 用 rustup 的 `cargo`（`~/.cargo/bin/cargo`）。系统自带的 `cargo` 不看这个文件。
 
 ## 语言特性和 API
@@ -54,6 +55,8 @@
 
 - **`str::floor_char_boundary`（1.91）、带谓词的 `split_once`。** 键太长要截断时，`s.get(..s.floor_char_boundary(max))` 截在字符边界上，不用自己往回找。`split_once(char::is_whitespace)` 代替“找到第一个空白的位置，再按位置切两半”。两者都不会切在多字节字符中间，和 `string_slice` 那条 lint 的要求一致。
 
+- **切片的 `split_once`、`rsplit_once`（1.101）。** 和字符串的同名方法一样，在第一个（最后一个）满足条件的元素处切成两半，那个元素不在任何一半里，没有就是 `None`。代替“`position` 找到下标，再 `get(..i)`”。用在 Windows 上读程序名：系统填好的 UTF-16 缓冲区，取第一个 0 之前的部分（`crates/default-app`）。只要前一半、而且没有分隔符时要整个切片的地方，仍然用 `split(…).next()`，如 ISO 2709 记录的目录。
+
 ### 出错时把做了一半的事收拾掉
 
 - **`std::mem::DropGuard`（1.100）。** 把一个值和一个闭包包在一起，离开作用域时不管走哪条路（正常返回、`?`、panic）都会运行闭包；事情做成了就 `DropGuard::dismiss(guard)`，闭包不再运行。原来每个这样的地方都要自己写一个结构体和一个 `Drop`。最早的两处：
@@ -84,7 +87,7 @@
     Ok(v)
     ```
 
-  以后凡是“失败了要撤销”的地方都用它，不再手写 `Drop`。
+  以后凡是“失败了要撤销”的地方都用它，不再手写 `Drop`。拿着它的变量要有名字（`_count` 也行），不能是 `_`：`let _ = DropGuard::new(…)` 当场就运行闭包。从 1.101 起 rustc 会拦下这种写法（`let_underscore_drop_guard`，默认 `deny`）。
 
 - **`File::lock`（1.89）：文件关了锁就放了。** 标注文件的写入要先锁住条目文件夹。原来有一个 `DirLock` 结构体，`Drop` 里调 `unlock`。其实不需要：锁跟着打开的文件走，文件一关锁就没了。现在锁都在 `crates/library/src/guard.rs`：`guard::item(dir)` 返回 `Guard`，里面就是打开的 `File`，没有 `Drop`；调用处 `let _lock = guard::item(dir)?;` 拿着它就是拿着锁。别的程序占着时会等，等太久就报 `project_busy`。
 
@@ -92,6 +95,19 @@
 
 - **`Vec::from_fn`（1.100）。** 按下标造一个 `Vec`，代替 `(0..n).map(f).collect()`。用在识别器读前几页的文字，和扫描时并行结果的占位。
 - **`Vec::extract_if`（1.87）。** 把满足条件的元素取出来，其余留下。废纸篓的倒计时原来是 `while i < len` 加 `remove(i)`，自己管下标，20 行；现在取出到期的那几批，剩下的里面求最近的一个时间，9 行。
+- **`Vec::try_remove`（1.101）。** 下标在范围里就取出那个元素，不在就是 `None`，不 panic。代替“先看是不是空的（下标够不够），再 `remove`”：检查和取出是同一步，不会只改了其中一处。
+
+  ```rust
+  // 原来
+  if was.next.is_empty() {
+      return Some(was);
+  }
+  let (w, to) = was.next.remove(0);
+  // 现在
+  let Some((w, to)) = was.next.try_remove(0) else { return Some(was) };
+  ```
+
+  用在应用里排着队的保存和提问、拖动文件标签，和 CSL-JSON 回复的第一条。下标刚由 `position` 找到的，照旧用 `remove`。
 - **`slice::chunk_by`（1.77）。** 按相邻元素的关系分段。识别器把一行字在标点处切成词，原来每段攒一个 `Vec`。
 - **`retain`（`HashMap`、`String`）、`rotate_left`。** 代替“筛一遍收集成新的再赋回去”和“取出第一个再推到最后”。
 
@@ -133,13 +149,19 @@
 - **`assert_matches!`（1.96）**：测试几乎全是跑一遍命令行再比较输出的 JSON 和文字，没有对着枚举做模式匹配的断言。
 - **`!` 类型和 `Infallible = !`（1.100）**：我们没有“不会失败的 `Result`”，也没有不返回的函数。
 - **`Allocator` API、`conjure_zst`、C 可变参数、浮点的 `algebraic_*`（1.98 到 1.100）**：前三个要 `unsafe` 或者是 FFI，这几个 crate 禁了 `unsafe`。`algebraic_*` 允许编译器改变浮点运算的结果，而标注的坐标是要写进文件的，同样的输入必须写出同样的数。
+- **`String::into_chars`（1.101）**：拿走 `String` 的字符迭代器。我们的 `chars()` 都是在还活着的字符串上当场用完，没有要把迭代器带出函数的地方，换了也不少分配。
+- **`#[optimize(size)]`、`#[optimize(speed)]`（1.101）**：给单个函数定优化的方向，只是提示。应用和 CLI 本来就按速度优化，没有量出哪个函数需要它。
+- **`SyncView`（1.101）**：让不是 `Sync` 的值能放进要求 `Sync` 的结构里，代价是只能用 `&mut` 碰它。我们的 `Mutex` 都是几个线程真的在共用，换不掉。
+- **`fmt` 各个 `Debug` 辅助类型的 `field_with`、`entry_with` 等，`CStr::display`，`NonZero` 的引用和数组转换，`funnel_shl`，指针的 `cast_slice`、`try_cast_aligned`（1.101）**：没有手写的 `Debug`，没有 `CStr`，也没有对应的运算；指针那几个是给 `unsafe` 用的。
+- **`Result::into_ok`、`into_err`**：1.101 的发布说明里有，但发布前两天撤回了，仍然不稳定。
+- **Cargo 的 `build.profile`、`install.profile`（1.101）**：改默认用哪个 profile。脚本和 CI 都明写 `--profile`、`--release` 或者就要 dev，不改默认。
 - **`fs::set_times`（1.99）、`VecDeque::retain_back`、`Arc::map`、`Box::map`（1.100）、`bit_width`（1.97）**：没有对应的用处。我们不改文件时间。
 - **Cargo 的 `build.warnings`（1.97）**：可以代替 `-D warnings`。CI 的命令和上游共用，不单独改。
 - **Cargo 的 `min-publish-age`（1.100）**：新发布的依赖版本先放几天再用。这是整个工作区的设置，要和上游一起定，不在文献库这里定。
 
 ### 这几版改了的行为
 
-1.96 到 1.100 的发布说明里和我们的代码有关的行为变化，以及由此定下的规矩。
+1.96 到 1.101 的发布说明里和我们的代码有关的行为变化，以及由此定下的规矩。
 
 - **`{:?}` 打印字符串时转义的字符变多了（1.98、1.100）。** 我们用 `{:?}` 打印字符串的地方几乎都在给人看的错误信息里（`"{name:?} isn't a path inside the item folder"`），没有一处写进文件或 JSON 的字段。规矩：`{:?}` 的输出会随版本变，不能用它生成任何要存盘或者要被程序读的内容。
 - **标准库换成了 Unicode 18（1.100）。** `char::is_alphanumeric`、`to_lowercase` 的结果对新收的字符会变。搜索用的折叠文本和查重索引都用到它们，但都是每次运行现算的，不存盘；引用键只在生成时算一次，之后就是文件夹的名字，不会重算。规矩：依赖 Unicode 表算出来的东西，不存下来留着以后和新算的比。
@@ -148,6 +170,10 @@
 - **Cargo 默认报没用到的依赖（1.100，`cargo::unused_dependencies`）。** 见“非默认 lint”。
 - **链接器的输出默认显示了（1.97，`linker_messages`）。** 有的链接器每次链接都会多一条 `linker stdout` 的警告。它不在 `warnings` 组里，`-D warnings` 不会因此失败。不要为了它去改上游的 `Cargo.toml`。
 - **符号名改用 v0 方案（1.97）。** 回溯和性能分析工具里的函数名写法变了，代码不依赖它。
+- **Cargo 抓 git 依赖默认用 `git` 命令（1.101）。** Rune 等 64 个包来自 git。没装 `git` 时 Cargo 退回内置的实现，给一条警告；以后的版本可能不再退回。`scripts/release-linux.sh` 里编静态 CLI 的 `debian:12` 容器没有装 `git`：在那里看到这条警告不用管，等 Cargo 真的去掉内置实现，要给它装上。
+- **表达式上的 `#[cfg]`，去掉它会使语法不成立的，现在在哪个平台上都报错（1.101）。** 原来条件成立的平台能编，别的平台才报错。我们的代码里没有这种写法。
+- **Nix 的包和 shell 用 nixpkgs 的 Rust**，比 `rust-version` 旧时 Cargo 会报错停下。升版本后要等 nixpkgs 也有了，再 `nix flake update`。2026-12-25 锁着的是 1.100.0，nixpkgs 还没有 1.101。
+- **`cargo run` 不再把 `OUT_DIR` 传给运行的程序（1.101）。** 只有各个 `build.rs` 读它，不受影响。
 - **和 `Ord` 有关的几处（`BTreeMap::append` 1.96、`derive(PartialOrd)` 1.98、`Iterator::min`/`max` 1.100）** 只影响 `Ord` 和 `PartialOrd` 写得不一致的类型。我们的代码里没有手写的 `Ord`，全是派生的。
 
 ## 非默认 lint
@@ -216,12 +242,14 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 ### 有意不开的
 
-下面这些常被推荐，但在这份代码里不开。数字是 2026-12-24 打开后的命中数，算的是八个 crate 和两个应用里的 `library` 模块。
+下面这些常被推荐，但在这份代码里不开。数字是 2026-12-25 用 1.101.0 打开后的命中数，算的是八个 crate 和两个应用里的 `library` 模块。
 
 - `indexing_slicing`（399）：用 `[]` 取下标。这份代码里的下标大多来自刚做过的边界检查（`position`、`len()` 之后），全换成 `get` 只是多了一层 `Option`，读起来更难，错误也不会更少。真正危险的是按字节切字符串，那一条 `string_slice` 已经管了。
 - `arithmetic_side_effects`（518）：每个 `+`、`-` 都要换成 `checked_` 或 `saturating_`。release 下溢出是回绕，不 panic；会溢出的地方（时间、来自文件的计数）已经单独用了 `saturating_`。全开代价太大，收益很少。
 - `needless_pass_by_value`（23）：命中的是给 `map_err` 用的错误转换函数（`Error::io(path, e)` 这种按值拿错误是惯用写法），以及参数本来就是调用方临时构造的值。改成借用只会让调用处多一个 `&`，省不下一次复制。
-- `dead_code_pub_in_binary`（rustc 1.97，默认不开）：报可执行程序里没人用的 `pub` 项。它只能在 crate 根上开，写在模块上会被忽略；CLI 的 crate 根是上游的 `main.rs`。而且 CLI 里我们的模块挂在私有的 `mod cmd` 下面，没人用的 `pub fn` 本来就会被 `dead_code` 报出来（试过）。在三个库 crate 上开则全是误报：`--all-targets` 会把库编译成测试程序，库里每个 `pub` 项在那里都“没人用”（`lanti-library` 一个 crate 612 条）。
+- `dead_code_pub_in_binary`（rustc 1.97，默认不开）：报可执行程序里没人用的 `pub` 项。它只能在 crate 根上开，写在模块上会被忽略；CLI 的 crate 根是上游的 `main.rs`。而且 CLI 里我们的模块挂在私有的 `mod cmd` 下面，没人用的 `pub fn` 本来就会被 `dead_code` 报出来（试过）。在库 crate 上开也没有用：库里的 `pub` 项都算有人用，它什么都报不出来。Cargo 1.101 以前，`--all-targets` 把库编译成测试程序时还会全部误报（`lanti-library` 一个 crate 612 条），现在 Cargo 在那里替我们关掉了它。
 - 这几版 clippy 新加的或新挪出默认的、在我们的代码上试过的：`nonminimal_bool`（2）、`collapsible_else_if`（0）、`manual_assert_eq`（0）、`with_capacity_zero`（0）、`duration_suboptimal_units`（1）、`assert_is_empty`（10）、`rest_pattern_accessible_field`（97）。前五条几乎没有命中，防的也只是写法；`assert_is_empty` 的 10 处都在 CLI 的文献库测试里，它建议的 `assert_eq!(x, [] as [String; 0])` 比 `assert!(x.is_empty())` 难读；`rest_pattern_accessible_field` 要求把解构里的 `..` 换成逐个写 `字段: _`，而那些 `..` 正是“其余的不关心”的意思。
+- 1.101 新加的、默认不开的：`new_instead_of_clear`（0，nursery）、`ifs_as_logical_ops`（0）、`bufreader_stdin`（0）、`must_use_without_reason`（1）、`deprecated_attributes_without_since` 和 `deprecated_attributes_without_note`（0，我们不用 `#[deprecated]`）。第一条防的是该 `clear()` 时造一个新集合，和“没用的复制和分配”那一组同类，但还在 nursery，也没有命中，等它稳定了再看；其余只关乎写法。
+- 1.101 没有一条 lint 改了默认级别。默认就开的里面，新的 `unnecessary_as_slice` 和管得更宽的 `unnecessary_lazy_evaluations`（现在也查 `map_or_else`，和只做算术的 `then(|| …)`）各报到过上游一处，后一条还报到我们两处，已改成 `map_or`、`then_some`。
 - 新版 clippy 默认就开的那些（`manual_take`、`manual_pop_if`、`some_filter`、`map_or_identity`、`manual_option_zip`、`useless_borrows_in_formatting` 等）不用列进来：它们随 `-D warnings` 已经生效，我们的代码没有命中。
-- 只关乎风格的：`absolute_paths`（1236）、`str_to_string`（754）、`use_self`（514）、`shadow_unrelated`（438）、`must_use_candidate`（371）、`many_single_char_names`（200）、`missing_errors_doc`（163）、`doc_markdown`（123）、`as_conversions`（104，真正有害的转换已由上面的 `cast_*` 管住）、`missing_const_for_fn`（85）、`wildcard_enum_match_arm`（69）、`module_name_repetitions`（54）、`option_if_let_else`（50）、`too_many_lines`（23）。它们不防 bug，也不影响速度，只会让 diff 变大、和上游的写法分岔。
+- 只关乎风格的：`absolute_paths`（1236）、`str_to_string`（754）、`use_self`（514）、`shadow_unrelated`（438）、`must_use_candidate`（371）、`many_single_char_names`（200）、`missing_errors_doc`（163）、`doc_markdown`（123）、`as_conversions`（104，真正有害的转换已由上面的 `cast_*` 管住）、`missing_const_for_fn`（86）、`wildcard_enum_match_arm`（69）、`module_name_repetitions`（54）、`option_if_let_else`（50）、`too_many_lines`（23）。它们不防 bug，也不影响速度，只会让 diff 变大、和上游的写法分岔。

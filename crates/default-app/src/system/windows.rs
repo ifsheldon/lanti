@@ -41,8 +41,8 @@ fn name(kind: &Kind) -> Option<String> {
     // SAFETY: the extension outlives the call, and the length is the buffer's.
     let found = unsafe { AssocQueryStringW(ASSOCF_NOTRUNCATE | ASSOCF_VERIFY, ASSOCSTR_FRIENDLYAPPNAME, &ext, PCWSTR::null(), Some(PWSTR(said.as_mut_ptr())), &raw mut len) };
     found.ok().ok()?;
-    let end = said.iter().position(|c| *c == 0)?;
-    said.get(..end).map(String::from_utf16_lossy).filter(|n| !n.is_empty())
+    let (name, _) = said.split_once(|c| *c == 0)?;
+    Some(String::from_utf16_lossy(name)).filter(|n| !n.is_empty())
 }
 
 pub fn set(_: &Kind, _: &str, _: &str) -> Result<(), String> {

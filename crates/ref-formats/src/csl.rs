@@ -163,7 +163,7 @@ pub fn from_csl(c: &Value) -> Item {
 pub fn import(text: &str) -> Option<Item> {
     let v: Value = serde_json::from_str(text).ok()?;
     let mut first = match v {
-        Value::Array(mut a) if !a.is_empty() => a.remove(0),
+        Value::Array(mut a) => a.try_remove(0)?,
         o @ Value::Object(_) => o,
         _ => return None,
     };

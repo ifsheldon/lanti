@@ -126,7 +126,7 @@ fn apply(m: &[f64; 6], x: f64, y: f64) -> (f64, f64) {
 fn invert(m: [f64; 6]) -> Option<[f64; 6]> {
     let [a, b, c, d, e, f] = m;
     let det = a * d - b * c;
-    (det.abs() >= 1e-12).then(|| [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det])
+    (det.abs() >= 1e-12).then_some([d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det])
 }
 
 impl PageSpace {

@@ -7,7 +7,7 @@ exclude = ["vendor"]
 edition = "2024"
 # The toolchain rust-toolchain.toml pins: a cargo that isn't rustup's (Homebrew's, a distro's)
 # ignores that file, and this makes an older one stop with an error instead.
-rust-version = "1.100.1"
+rust-version = "1.101.0"
 license = "MIT OR Apache-2.0"
 
 [profile.release]

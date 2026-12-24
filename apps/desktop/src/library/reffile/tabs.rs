@@ -97,8 +97,7 @@ pub fn shown_at(s: &App) -> Option<usize> {
 /// Moved among the files' own tabs.
 pub fn move_tab(s: &mut App, from: usize, to: usize) {
     let open = &mut s.library.files.open;
-    if from < open.len() {
-        let d = open.remove(from);
+    if let Some(d) = open.try_remove(from) {
         open.insert(to.min(open.len()), d);
         s.mark_dirty();
     }

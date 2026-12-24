@@ -102,10 +102,7 @@ fn wrote(d: &mut Doc, bytes: Arc<[u8]>) {
 /// `None` then.
 fn over(s: &mut App, id: u64) -> Option<Saving> {
     let mut was = find(s, id)?.saving.take()?;
-    if was.next.is_empty() {
-        return Some(was);
-    }
-    let (w, to) = was.next.remove(0);
+    let Some((w, to)) = was.next.try_remove(0) else { return Some(was) };
     write_to(s, w, to);
     if let Some(now) = &mut find(s, id)?.saving {
         (now.again, now.closing, now.next) = (was.again, was.closing.or(now.closing), was.next);

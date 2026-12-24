@@ -341,7 +341,7 @@ impl RefFile {
         }
         let new = bibtex_edit::set_field(text, e, name, value).filter(|new| {
             // Read again: whatever the value has in it, the entries are the same ones.
-            let (_, was) = self.bib().map_or_else(|_| ("", None), |(t, l)| (t, Some(l)));
+            let (_, was) = self.bib().map_or(("", None), |(t, l)| (t, Some(l)));
             let now = bibtex::parse_loose(new);
             was.is_some_and(|w| w.entries.len() == now.entries.len() && w.broken.len() == now.broken.len())
         });

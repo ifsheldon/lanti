@@ -144,6 +144,9 @@ pub fn detect_thumb_over_text(rgb: &[u8], w: usize, h: usize) -> bool {
 }
 
 /// Fast O(N) sensor-clipped specular glare detection on an RGB8 buffer (`w` × `h`).
+// Clippy 1.101 asks for `then_some` where the value is only arithmetic; upstream's line is left as
+// it is.
+#[allow(clippy::unnecessary_lazy_evaluations)]
 pub fn glare_stats(rgb: &[u8], w: usize, h: usize) -> GlareStats {
     if w == 0 || h == 0 || rgb.len() < w * h * 3 {
         return GlareStats::default();
