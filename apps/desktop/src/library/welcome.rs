@@ -18,9 +18,10 @@ use crate::default_app;
 use crate::privacy::{self, Pane};
 use crate::tokens;
 use reader_i18n::t;
-use rune::{Color, El, TextEdit, TextStyle, Tx, col, el, row, text};
+use rune::{Color, El, Icon, TextEdit, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit};
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The machine's state (`config::state`): where the welcome and the tips are.
@@ -286,13 +287,29 @@ fn hello(s: &App, k: &Kit, dark: bool) -> Vec<El> {
         _ if app != crate::brand::NAME => app,
         _ => "Lanting",
     };
-    let story = col().w_full().gap(8.0).child(line(&t::welcome_story(place), tk.text)).child(line(t::welcome_wish(), tk.text)).child(line(concat!("— ", "Reifying"), tk.text_muted));
+    let story = col().w_full().gap(8.0).child(line(&t::welcome_story(place), tk.text)).child(line(t::welcome_wish(), tk.text)).child(signature(tk.text_muted).mt(6.0));
     let name = field(&s.library.first.name, "welcome-name", t::welcome_name(), false, k).w_full().on_edit(|s: &mut App| &mut s.library.first.name).on_submit(on);
     vec![
         crate::about::mark(96.0),
         col().w_full().gap(12.0).child(title(t::welcome_hello(crate::i18n::display_name()), dark)).child(story),
         col().w_full().gap(8.0).child(label(t::welcome_name(), k)).child(name).child(about(t::welcome_name_about(), k)),
     ]
+}
+
+/// The signature under the greeting: outlines from Crimson, as the website's foot has it, so no
+/// font is carried for one word.
+fn signature(color: Color) -> El {
+    static ICON: OnceLock<Icon> = OnceLock::new();
+    /// Its view (`assets/signature.svg`; Rune draws none over 4096), and how wide it's drawn: letters of 22 px.
+    const VIEW: (f32, f32) = (2065.0, 463.0);
+    const WIDE: f32 = 91.0;
+    let art = ICON.get_or_init(|| {
+        // From its path on: a comment is an element never closed to Rune's icons, and hides the rest.
+        let file = include_str!("../../assets/signature.svg");
+        let body = file.find("<path").zip(file.rfind("</svg>")).and_then(|(from, to)| file.get(from..to)).unwrap_or("");
+        Icon { name: "signature", view: VIEW.0, body }
+    });
+    el().key("signature").size(WIDE, (WIDE * VIEW.1 / VIEW.0).ceil()).role("img").label(crate::brand::MAKER).child(icon(art, WIDE).color(color).absolute(0.0, 0.0).a11y_hidden())
 }
 
 fn look(_: &App, k: &Kit, dark: bool) -> Vec<El> {
