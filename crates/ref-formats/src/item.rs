@@ -504,7 +504,9 @@ pub fn unescape_html(s: &str) -> String {
     let mut rest = text.as_str();
     while let Some((before, after)) = rest.split_once('&') {
         out.push_str(before);
-        let decoded = after.split_once(';').filter(|(e, _)| e.len() <= 10).and_then(|(e, next)| entity(e).map(|c| (c, next)));
+        // Only as far as an entity goes: to the end of the text for each `&` is quadratic.
+        let end = after.bytes().take(11).position(|b| b == b';');
+        let decoded = end.and_then(|n| Some((entity(after.get(..n)?)?, after.get(n + 1..)?)));
         match decoded {
             Some((c, next)) => {
                 out.push(c);
