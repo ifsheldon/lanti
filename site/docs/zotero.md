@@ -44,6 +44,6 @@ lanti lib import zotero
 
 ## When you add more papers in Zotero {#again}
 
-Import again. What came over before stays as you have it in Lanti. Changes you make in Zotero to items already imported don’t come over.
+Import again. What came over before stays as you have it in Lanti. Changes you make in Zotero to items already imported don’t come over. An item you deleted in Lanti does come back if it is still in Zotero, so delete it there too.
 
 Files that couldn’t be found the last time are added if they are there now. Their annotations and notes are in Lanti already. If you see a missing file in the result, put it back in Zotero and import again.
