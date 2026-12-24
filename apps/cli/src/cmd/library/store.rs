@@ -11,7 +11,7 @@
 //! doesn't replace a file the app may have open. A dry run writes nothing, here as in the project.
 
 use crate::brand;
-use crate::out::{Fail, note};
+use crate::out::{Fail, note, quiet};
 use lanti_library::Item;
 use lanti_state::{ReadingStatus, Store};
 use std::cell::OnceCell;
@@ -154,8 +154,12 @@ fn main_hash(item: &Item) -> Option<&str> {
 
 /// Say `words` on stderr the first time the command line does `what` on this computer: what a
 /// copy or a link is, for someone (or an agent) who has made none yet. Kept in a small file
-/// beside the state store; one that can't be written means it is said again.
-pub fn tell_once(what: &str, words: &str) {
+/// beside the state store; one that can't be written means it is said again. Not for a dry run,
+/// nor with `--quiet`: neither is the first time, and nobody would have read it.
+pub fn tell_once(dry_run: bool, what: &str, words: &str) {
+    if dry_run || quiet() {
+        return;
+    }
     let Some(file) = lanti_state::default_path(brand::BUNDLE_ID).and_then(|p| Some(p.parent()?.join("cli-told"))) else { return };
     let told = std::fs::read_to_string(&file).unwrap_or_default();
     if told.lines().any(|l| l == what) {

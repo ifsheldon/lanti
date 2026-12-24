@@ -139,7 +139,7 @@ pub fn item_ref(arg: &str) -> Option<Result<ItemRef, Fail>> {
 pub fn guard_write(path: &str) -> Result<(), Fail> {
     let (key, name) = if let Some((key, file)) = parse(path) {
         let i = item(key).ok().map(|(_, i)| i);
-        match i.as_ref().and_then(|i| Some((i, file.or(i.main_attachment())?))) {
+        match i.as_ref().and_then(|i| Some((i, file.or_else(|| i.main_attachment())?))) {
             Some((i, name)) if i.has_attachment(name) => (i.key.clone(), name.to_string()),
             _ => return Err(Fail::usage(format!("`{path}` names a library item, not a file to write")).hint(format!("a file whose name starts with @ is ./{path}"))),
         }

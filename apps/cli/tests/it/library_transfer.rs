@@ -137,7 +137,7 @@ fn a_linked_item_is_one_item_and_its_links_follow_it() {
     ok(&a, &root, &["link", "smith2020deep", "--collection", "ml/vision"]);
     assert_eq!(std::fs::read_to_string(a.join("refs/read/smith2020deep/link.toml")).unwrap(), "item = \"smith2020deep\"\npath = \"../../ml/nlp/smith2020deep\"\n");
     // One item, in each collection's list, once in the one above two of them and in the .bib.
-    for (args, n) in [(&["list"][..], 1), (&["list", "--collection", "read"], 1), (&["list", "--collection", "ml"], 1), (&["list", "--collection", "other"], 0)] {
+    for (args, n) in [(&["list"][..], 1), (&["list", "--collection", "read"], 1), (&["list", "--collection", "ml"], 1)] {
         assert_eq!(ok(&a, &root, args)["count"], n, "{args:?}");
     }
     assert_eq!(ok(&a, &root, &["bib"])["entries"], 1);

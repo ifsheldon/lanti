@@ -1,13 +1,13 @@
 //! `lib list`, `lib shelf` and `lib search`: the items of a project, or of every one.
 
-use super::common::{ItemSummary, ProjectDoc, item_line, path_str, project, project_doc, read_all, registry, summary};
+use super::common::{ItemSummary, ProjectDoc, fail, item_line, no_such_collection, path_str, project, project_doc, read_all, registry, summary};
 use super::{ProjectArgs, schema};
 use crate::out::{Fail, emit, note, print_json};
 use crate::{Global, brand};
 use clap::Args;
 use lanti_library::columns::{Column, DateRange};
 use lanti_library::search::Filter;
-use lanti_library::{Item, Library, Project, search};
+use lanti_library::{Item, Library, Project, search, transfer};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -85,6 +85,12 @@ pub(super) fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     let filter = Filter { collection: a.collection.clone(), tags: a.tags.clone(), author: a.author.clone(), dates };
     let p = project(at)?;
     let lib = read_all(&p);
+    if let Some(c) = &a.collection {
+        let parts = transfer::parse_collection(c).map_err(fail)?;
+        if !parts.is_empty() && !lib.collections.contains(&parts) {
+            return Err(no_such_collection(&p, &parts));
+        }
+    }
     // The reading status, when the app's state store is there: wanted by --unread, else only
     // reported (without it the items list all the same).
     let statuses = match crate::library_state::Statuses::read(&[&p.root]) {

@@ -41,6 +41,10 @@ pub(crate) fn fail(e: lanti_library::Error) -> Fail {
     f
 }
 
+pub(super) fn no_such_collection(p: &Project, parts: &[String]) -> Fail {
+    fail(lanti_library::Error::new("no_such_collection", format!("no collection {} in the project at {}", parts.join("/"), p.root.display())))
+}
+
 pub(super) fn registry_path() -> Option<PathBuf> {
     dirs::app_config_dir(brand::BUNDLE_ID).map(|d| d.join("projects.toml"))
 }

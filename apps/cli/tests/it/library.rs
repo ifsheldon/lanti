@@ -186,7 +186,7 @@ fn list_filters_and_fields() {
     let list = |args: &[&str]| keys(&json_in(&p, &root, &[&["list"], args].concat()));
     assert_eq!(list(&["--collection", "nlp"]), ["muller2019uber", "vaswani2017attention"]);
     assert_eq!(list(&["--collection", "nlp/transformers"]), ["vaswani2017attention"]);
-    assert!(list(&["--collection", "nl"]).is_empty());
+    assert_eq!(err_in(&p, &root, &["list", "--collection", "nl"]), ("no_such_collection".into(), 2));
     assert_eq!(list(&["--tag", "nlp"]), ["muller2019uber", "vaswani2017attention"]);
     assert_eq!(list(&["--tag", "nlp", "--tag", "attention"]), ["vaswani2017attention"]);
     assert_eq!(list(&["--author", "muller"]), ["muller2019uber"]);
