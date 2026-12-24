@@ -134,15 +134,16 @@ fn an_edit_keeps_line_ends_and_links() {
     }
 }
 
-/// `<` is a character of a DOI and of a formula, not only a tag's start.
+/// `<` is a character of a DOI and of a formula, not only a tag's start; and a tag is one whatever
+/// its name.
 #[test]
 fn what_is_between_angle_brackets_stays() {
     let doi = "10.1002/(SICI)1097-0258(19980815)17:15<1661::AID-SIM968>3.0.CO;2-2";
-    let ris = format!("TY  - JOUR\r\nTI  - A <i>model</i> for p<0.05 and q>3\r\nPY  - 1998\r\nDO  - {doi}\r\nER  - \r\n");
+    let ris = format!("TY  - JOUR\r\nTI  - A <inf>model</inf> for p<0.05 and q>3, a<b>c\r\nPY  - 1998\r\nDO  - {doi}\r\nER  - \r\n");
     let (d, ..) = folder("angle", &[("a.ris", &ris)]);
     let (v, _) = json(&d, &["convert", "a.ris", "--to", "csl-json", "--strict"]);
     let items: Value = serde_json::from_str(v["text"].as_str().unwrap()).unwrap();
-    assert_eq!((&items[0]["DOI"], &items[0]["title"]), (&json!(doi), &json!("A model for p<0.05 and q>3")), "{v}");
+    assert_eq!((&items[0]["DOI"], &items[0]["title"]), (&json!(doi), &json!("A model for p<0.05 and q>3, a<b>c")), "{v}");
 }
 
 /// A rule of dashes in a comment made a file no XML reader takes; a date with no year, the year 0.
