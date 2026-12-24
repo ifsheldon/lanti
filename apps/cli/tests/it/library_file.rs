@@ -113,6 +113,10 @@ fn what_is_written_reads_back() {
     assert!(text.contains("Books") && text.contains("title = {A}"), "{v}");
     let (v, _) = json(&d, &["convert", "b.ris", "--strict"]);
     assert!(v["text"].as_str().unwrap().contains("year = {in press}"), "{v}");
+    // A season has no place in BibTeX, and it is said.
+    std::fs::write(d.join("c.json"), r#"[{"type": "book", "id": "c", "title": "C", "issued": {"raw": "Spring 2020"}}]"#).unwrap();
+    let (v, code) = json(&d, &["convert", "c.json", "--strict"]);
+    assert_eq!((&v["lost"][0]["value"], &v["lost"][0]["became"], code), (&json!("Spring 2020"), &json!("2020"), 1), "{v}");
 }
 
 #[test]

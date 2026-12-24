@@ -728,7 +728,33 @@ pub struct Date {
     pub day: Option<u32>,
 }
 
-const MONTHS: [&str; 24] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+impl Date {
+    /// Whether the year, the month and the day say all of `date`, the text they were read from:
+    /// `2019/2020`, `Spring 2020` and `c. 1999` have more. An empty part (`2020-00-00`) and a
+    /// clock's time are nothing more.
+    pub fn says_all(&self, date: &str) -> bool {
+        static CLOCK: OnceLock<Regex> = OnceLock::new();
+        let date = crate::pattern::re(&CLOCK, r"[T ]\d{1,2}:\d{2}[^ ]*").replace(date, "");
+        let mut left = [self.year.clone(), self.month.map(|m| (m + 1).to_string()), self.day.map(|n| n.to_string())];
+        let mut month_named = false;
+        date.split(|c: char| !c.is_alphanumeric()).flat_map(|w| w.split(['年', '月', '日'])).filter(|w| !w.is_empty()).all(|w| {
+            let bare = w.trim_start_matches('0');
+            if let Some(slot) = left.iter_mut().find(|p| p.as_deref().is_some_and(|p| p == w || p == bare)) {
+                *slot = None;
+                return true;
+            }
+            let word = w.to_lowercase();
+            let is_month = !month_named && self.month.and_then(|m| MONTHS_SHORT.get(usize::try_from(m).ok()?)).is_some_and(|m| word.starts_with(m));
+            month_named |= is_month;
+            is_month || bare.is_empty() || matches!(word.as_str(), "st" | "nd" | "rd" | "th")
+        })
+    }
+}
+
+pub(crate) const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/// BibTeX's names for them, and how a date's words are known for a month's.
+pub(crate) const MONTHS_SHORT: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 /// `Zotero.Date.strToDate`: first a numeric `y-m-d`, `m/y` or `m/d/y` reading of the whole string;
 /// failing that a year, an English month name and a day found anywhere in it.
@@ -740,7 +766,7 @@ pub fn str_to_date(s: &str) -> Date {
     let slash = crate::pattern::re(&SLASH, r"^(.*?)(?-u:\b)([0-9]{1,4})(?:([\-/.年])([0-9]{1,2}))?(?:([\-/.月])([0-9]{1,4}))?((?:(?-u:\b)|[^0-9]).*?)$");
     let year_re = crate::pattern::re(&YEAR, r"(?i)^(.*?)(?-u:\b)((?:circa |around |about |c\.? ?)?[0-9]{1,4}(?: ?B\.? ?C\.?(?: ?E\.?)?| ?C\.? ?E\.?| ?A\.? ?D\.?)|[0-9]{3,4})(?-u:\b)(.*?)$");
     // Put together only when it is compiled: once, not for every date read.
-    let month_re = MONTH.get_or_init(|| crate::pattern::compile(&format!(r"(?i)(.*)(?:^|[^\p{{L}}])({})[^ ]*(?: (.*)$|$)", MONTHS.join("|"))));
+    let month_re = MONTH.get_or_init(|| crate::pattern::compile(&format!(r"(?i)(.*)(?:^|[^\p{{L}}])({})[^ ]*(?: (.*)$|$)", MONTHS_SHORT.join("|"))));
     let day_re = crate::pattern::re(&DAY, r"(?i)(?-u:\b)([0-9]{1,2})(?-u:\b)(.*)");
     let s = trim_internal(s);
     let mut date = Date::default();
@@ -813,7 +839,7 @@ pub fn str_to_date(s: &str) -> Date {
         for i in 0..parts.len() {
             if let Some(m) = month_re.captures(&parts[i]) {
                 let name = g(&m, 2).unwrap_or_default().to_lowercase();
-                date.month = MONTHS.iter().position(|x| *x == name).and_then(|p| u32::try_from(p % 12).ok());
+                date.month = MONTHS_SHORT.iter().position(|x| *x == name).and_then(|p| u32::try_from(p).ok());
                 let (a, b) = (g(&m, 1).unwrap_or_default(), g(&m, 3).unwrap_or_default());
                 parts.splice(i..=i, [a, b]);
                 break;

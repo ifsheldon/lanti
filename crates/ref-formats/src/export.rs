@@ -7,7 +7,7 @@
 //! placeholder: ingest gives every item its own (spec 4.1).
 
 use super::bibtex::{Entry, Field, Part, Value, is_key};
-use super::item::{Item, clean_doi, primary_creator, str_to_date};
+use super::item::{Item, MONTHS_SHORT, clean_doi, primary_creator, str_to_date};
 use regex::Regex;
 use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;
@@ -56,8 +56,6 @@ const CASE_PROTECTED: &[&str] = &["title", "type", "shorttitle", "booktitle", "s
 
 /// `Extra` lines that are identifiers BibTeX has fields for.
 const EXTRA_IDS: &[(&str, &str)] = &[("DOI", "doi"), ("LCCN", "lccn"), ("MR", "mrnumber"), ("Zbl", "zmnumber"), ("PMID", "pmid"), ("PMCID", "pmcid")];
-
-const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 use crate::pattern::re;
 
@@ -321,7 +319,7 @@ pub fn bibtex(item: &Item) -> Entry {
         match date.year {
             Some(y) => {
                 if let Some(m) = date.month {
-                    out.fields.push(Field { name: "month".into(), value: Value { parts: vec![Part::Macro(MONTHS[m as usize % 12].into())] } });
+                    out.fields.push(Field { name: "month".into(), value: Value { parts: vec![Part::Macro(MONTHS_SHORT[m as usize % 12].into())] } });
                 }
                 field(&mut out, "year", &y, How::Text);
             }

@@ -8,6 +8,7 @@
 //! 2014-15 Sebastian Karcher). Licensed under the GNU Affero General Public License, version 3
 //! or later.
 
+use crate::item::MONTHS;
 use crate::item::trim_internal;
 use crate::pattern::re;
 use regex::Regex;
@@ -134,8 +135,6 @@ pub fn capitalize_title(s: &str, force: bool) -> String {
     }
     out
 }
-
-const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /// `Zotero.Date.formatDate` (long form, en-US): `part Month day, year`, each part only when it
 /// is there.

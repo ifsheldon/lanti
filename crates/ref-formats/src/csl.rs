@@ -7,7 +7,7 @@
 //! Copyright © 2021 Corporation for Digital Scholarship. Licensed under the GNU Affero General
 //! Public License, version 3 or later.
 
-use super::item::{Creator, Item, creator_valid_for, field_valid, item_type, primary_creator, str_to_date, unescape_html};
+use super::item::{Creator, Item, MONTHS, creator_valid_for, field_valid, item_type, primary_creator, str_to_date, unescape_html};
 use super::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES};
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -71,7 +71,6 @@ fn date(d: &Value) -> Option<String> {
         return Some(s);
     }
     let year = start.first().copied().filter(|&y| y != 0)?;
-    const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     let mut s = String::new();
     if let Some(name) = start.get(1).and_then(|&m| usize::try_from(m).ok()?.checked_sub(1)).and_then(|m| MONTHS.get(m)) {
         s.push_str(name);

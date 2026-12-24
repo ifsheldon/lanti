@@ -65,25 +65,6 @@ fn person(c: &Creator) -> String {
     }
 }
 
-/// Whether the year, the month and the day say all of `date`: `2019/2020`, `Spring 2020` and
-/// `c. 1999` have more.
-fn says_all(date: &str, d: &zotero::Date) -> bool {
-    const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-    let mut left = [d.year.clone(), d.month.map(|m| (m + 1).to_string()), d.day.map(|n| n.to_string())];
-    let mut month_named = false;
-    date.split(|c: char| !c.is_alphanumeric()).flat_map(|w| w.split(['年', '月', '日'])).filter(|w| !w.is_empty()).all(|w| {
-        let bare = w.trim_start_matches('0');
-        if let Some(slot) = left.iter_mut().find(|p| p.as_deref().is_some_and(|p| p == w || p == bare)) {
-            *slot = None;
-            return true;
-        }
-        let word = w.to_lowercase();
-        let is_month = !month_named && d.month.and_then(|m| MONTHS.get(usize::try_from(m).ok()?)).is_some_and(|m| word.starts_with(m));
-        month_named |= is_month;
-        is_month || matches!(word.as_str(), "st" | "nd" | "rd" | "th")
-    })
-}
-
 /// Zotero's rich text as its BibTeX export reads it: the export writes small capitals only for a
 /// tag the editor doesn't make, and puts every `<span>` it doesn't know into the title as text.
 /// `nocase` can go: the export braces what must keep its capitals.
@@ -158,7 +139,7 @@ fn complete(e: &mut Entry, item: &Item) {
             if let Some(year) = d.year.as_deref().filter(|_| value.starts_with('-')) {
                 // Before the common era: the export drops the sign.
                 e.set("year", format!("-{}", year.trim_start_matches('-')));
-            } else if d.year.is_some() && !says_all(value, &d) {
+            } else if d.year.is_some() && !d.says_all(value) {
                 e.set("datetext", escape(value));
             }
             continue;

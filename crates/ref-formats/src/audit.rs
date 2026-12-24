@@ -8,8 +8,8 @@
 //!   words the item hasn't got was lost.
 //! - Writing: what was written is read back by this crate's own reader, and compared.
 
-use crate::item::{Creator, Item, base_field, str_to_date, unescape_html};
-use std::collections::HashSet;
+use crate::item::{Creator, Item, MONTHS, MONTHS_SHORT, base_field, str_to_date, unescape_html};
+use std::collections::{HashMap, HashSet};
 
 /// Something a conversion doesn't keep.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,8 +33,6 @@ impl Loss {
 /// Fields that say how a record is stored or what its type is, not what the work is.
 const HOUSEKEEPING: &[&str] = &["TY", "ER", "RT", "VR", "FN", "PT", "DT", "0", "database", "source-app", "rec-number", "ref-type", "key", "db-id", "ID", "clientId", "providerId", "schemaVersion", "state", "agency", "lang", "type", "entrysubtype"];
 
-const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-
 /// The text's words as they are compared: lowercase, without marks, numbers without zeros at
 /// their start (`c2003` is one), and a month's name as its number.
 fn words(s: &str) -> Vec<String> {
@@ -51,7 +49,7 @@ fn words(s: &str) -> Vec<String> {
                 let n = w.trim_start_matches('0');
                 return if n.is_empty() { "0".to_string() } else { n.to_string() };
             }
-            let month = MONTHS.iter().position(|m| w.starts_with(m) && (w.len() == 3 || ["january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december"].contains(&w)));
+            let month = MONTHS_SHORT.iter().zip(MONTHS).position(|(short, name)| w.starts_with(short) && (w.len() == 3 || name.eq_ignore_ascii_case(w)));
             month.map_or_else(|| w.to_string(), |m| (m + 1).to_string())
         })
         .collect()
@@ -65,20 +63,27 @@ fn squashed(s: &str) -> String {
 /// Everything an item says, for looking things up in.
 struct Said {
     words: HashSet<String>,
+    /// The letters a word starts with, for initials.
+    starts: HashSet<char>,
     /// Each value on its own.
     values: Vec<String>,
+    /// The people, either name first: looked up before every value is searched, which with a
+    /// collaboration's 3,000 authors is 9 million searches.
+    names: HashSet<String>,
 }
 
 impl Said {
     fn of(item: &Item) -> Said {
         let names = item.creators.iter().map(|c| format!("{} {}", c.first.as_deref().unwrap_or_default(), c.last.as_deref().unwrap_or_default()));
+        let last_first = item.creators.iter().map(|c| squashed(&name_of(c)));
         let all = item.fields().map(|(_, v)| v.to_string()).chain(names).chain(item.tags.iter().cloned()).chain(item.notes.iter().cloned()).chain(item.attachments.iter().flat_map(|a| [a.path.clone(), a.title.clone(), a.mime_type.clone().unwrap_or_default()]));
-        let mut said = Said { words: HashSet::new(), values: Vec::new() };
+        let mut said = Said { words: HashSet::new(), starts: HashSet::new(), values: Vec::new(), names: last_first.collect() };
         for v in all {
             let w = words(&v);
             said.values.push(w.concat());
             said.words.extend(w);
         }
+        said.starts = said.words.iter().filter_map(|w| w.chars().next()).collect();
         said
     }
 
@@ -89,13 +94,15 @@ impl Said {
     fn has(&self, value: &str) -> bool {
         let w = words(value);
         let whole = w.concat();
-        if whole.is_empty() || (whole.len() >= 5 && self.values.iter().any(|v| v.contains(&whole))) {
+        if whole.is_empty() || self.names.contains(&whole) || (whole.len() >= 5 && self.values.iter().any(|v| v.contains(&whole))) {
             return true;
         }
         let (mut all, mut missing) = (0, 0);
         for x in &w {
             // An initial stands for a name that is there in full.
-            let there = self.words.contains(x) || (w.len() > 1 && x.chars().count() == 1 && x.chars().all(char::is_alphabetic) && self.words.iter().any(|y| y.starts_with(x.as_str())));
+            let mut letters = x.chars();
+            let initial = letters.next().filter(|c| w.len() > 1 && c.is_alphabetic() && letters.next().is_none());
+            let there = self.words.contains(x) || initial.is_some_and(|c| self.starts.contains(&c));
             all += x.chars().count();
             if !there {
                 missing += x.chars().count();
@@ -180,10 +187,10 @@ pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
         }
         if field.to_lowercase().ends_with("date") || base == "date" {
             let (was, is) = (str_to_date(value), there.map_or_default(str_to_date));
-            if was.year.is_some() && was == is {
+            if was.year.is_some() && was == is && was.says_all(value) {
                 continue;
             }
-            // A day or a month gone, though the year is there.
+            // A day or a month gone, though the year is there; or a word (`Spring 2020`).
             out.push(Loss::new(field, value, there));
             continue;
         }
@@ -194,18 +201,26 @@ pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
         }
         out.push(Loss::new(field, value, there));
     }
+    // `KC` may be `K. C.` now, and `III` have moved: a name is known by its letters run together
+    // and by its words in order.
+    let known = |c: &Creator| {
+        let mut w = words(&name_of(c));
+        let whole = w.concat();
+        w.sort();
+        [whole, w.join(" ")]
+    };
+    let mut people: HashMap<String, Vec<&Creator>> = HashMap::new();
+    for c in &after.creators {
+        for k in known(c) {
+            people.entry(k).or_default().push(c);
+        }
+    }
     for c in &before.creators {
         let name = name_of(c);
         if name.is_empty() {
             continue;
         }
-        // `KC` may be `K. C.` now, and `III` have moved.
-        let sorted = |n: &str| {
-            let mut w = words(n);
-            w.sort();
-            w
-        };
-        let same: Vec<&Creator> = after.creators.iter().filter(|a| squashed(&name_of(a)) == squashed(&name) || sorted(&name_of(a)) == sorted(&name)).collect();
+        let same: Vec<&Creator> = known(c).iter().filter_map(|k| people.get(k)).flatten().copied().collect();
         if same.is_empty() {
             out.push(Loss::new("creator", &format!("{name} ({})", c.kind), None));
         } else if !same.iter().any(|a| a.kind == c.kind) && !(before.item_type != after.item_type && c.kind == crate::item::primary_creator(&before.item_type) && same.iter().any(|a| a.kind == crate::item::primary_creator(&after.item_type))) {
