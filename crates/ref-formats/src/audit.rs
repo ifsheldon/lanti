@@ -76,7 +76,7 @@ struct Said {
 impl Said {
     fn of(item: &Item) -> Said {
         let names = item.creators.iter().map(|c| format!("{} {}", c.first.as_deref().unwrap_or_default(), c.last.as_deref().unwrap_or_default()));
-        let last_first = item.creators.iter().map(|c| squashed(&name_of(c)));
+        let last_first = item.creators.iter().map(|c| squashed(&c.name()));
         let all = item.fields().map(|(_, v)| v.to_string()).chain(names).chain(item.tags.iter().cloned()).chain(item.notes.iter().cloned()).chain(item.attachments.iter().flat_map(|a| [a.path.clone(), a.title.clone(), a.mime_type.clone().unwrap_or_default()]));
         let mut said = Said { words: HashSet::new(), starts: HashSet::new(), values: last_first.collect() };
         for v in all {
@@ -160,14 +160,6 @@ pub fn read(item: &Item) -> Vec<Loss> {
     out
 }
 
-fn name_of(c: &Creator) -> String {
-    match (c.first.as_deref().filter(|f| !f.is_empty()), c.last.as_deref()) {
-        (Some(f), Some(l)) if !l.is_empty() => format!("{l}, {f}"),
-        (Some(f), _) => f.to_string(),
-        (None, l) => l.unwrap_or_default().to_string(),
-    }
-}
-
 /// What `after`, read back from what was written for `before`, hasn't got. `named` says the
 /// record's key was written where the reader doesn't look for one (RIS's `ID`).
 pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
@@ -205,7 +197,7 @@ pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
     // `KC` may be `K. C.` now, and `III` have moved: a name is known by its letters run together
     // and by its words in order.
     let known = |c: &Creator| {
-        let mut w = words(&name_of(c));
+        let mut w = words(&c.name());
         let whole = w.concat();
         w.sort();
         [whole, w.join(" ")]
@@ -217,7 +209,7 @@ pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
         }
     }
     for c in &before.creators {
-        let name = name_of(c);
+        let name = c.name();
         if name.is_empty() {
             continue;
         }

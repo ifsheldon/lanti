@@ -631,7 +631,7 @@ pub fn write(item: &Item) -> String {
     let mut value = |element: &str| -> Option<String> {
         for z in [get_field(element, ty), get_field(element, read_as)].into_iter().flatten() {
             if !done.contains(&z)
-                && let Some(v) = item.get(z).or_else(|| item.legacy(z))
+                && let Some(v) = item.legacy(z)
             {
                 done.push(z);
                 return Some(v.to_string());
@@ -646,8 +646,7 @@ pub fn write(item: &Item) -> String {
         let mut people = String::new();
         for kind in [get_field(group, ty), get_field(group, read_as)].into_iter().flatten() {
             for (c, w) in item.creators.iter().zip(&mut written).filter(|(c, w)| c.kind == kind && !**w) {
-                let who = [c.last.as_deref(), c.first.as_deref()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-                element(&mut people, "author", &escaped(&who));
+                element(&mut people, "author", &escaped(&c.name()));
                 *w = true;
             }
             if !people.is_empty() {

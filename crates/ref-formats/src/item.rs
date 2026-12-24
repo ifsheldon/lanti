@@ -33,6 +33,11 @@ impl Creator {
     pub fn institution(name: Option<String>, kind: &str) -> Self {
         Creator { first: None, last: name, kind: kind.into(), single: true }
     }
+
+    /// `Last, First`, or the one of them there is.
+    pub(crate) fn name(&self) -> String {
+        [&self.last, &self.first].into_iter().flatten().filter(|s| !s.is_empty()).map(String::as_str).collect::<Vec<_>>().join(", ")
+    }
 }
 
 /// A file an item links to, as an import translator records it (RIS `L1`, a `file` field): a
@@ -248,7 +253,7 @@ impl Item {
         }
         let mut out = item.to_saved();
         for (field, v) in item.fields() {
-            if specific_for_base(&out.item_type, field).is_none() && !field_valid(field, &out.item_type) {
+            if !field_or_base_valid(field, &out.item_type) {
                 out.set(field, Some(v));
             }
         }
@@ -1025,6 +1030,11 @@ fn type_fields(ty: &str) -> impl Iterator<Item = (&'static str, Option<&'static 
 /// `Zotero.ItemFields.isValidForType`: the type has this field under this name.
 pub fn field_valid(field: &str, ty: &str) -> bool {
     type_fields(ty).any(|(f, _)| f == field)
+}
+
+/// The type has this field, or one of its own that stands for it as a base field.
+pub(crate) fn field_or_base_valid(field: &str, ty: &str) -> bool {
+    field_valid(field, ty) || specific_for_base(ty, field).is_some()
 }
 
 /// `getFieldIDFromTypeAndBase`: the type's own field standing for base field `base`.

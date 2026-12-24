@@ -948,8 +948,7 @@ pub fn write(item: &Item) -> String {
             if let Some(kind) = field.strip_prefix("creators/") {
                 let mut any = false;
                 for (c, w) in item.creators.iter().zip(&mut written).filter(|(c, w)| c.kind == kind && !**w) {
-                    let name = [c.last.as_deref(), c.first.as_deref()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-                    tag_line(&mut out, tag, &one_line(&name));
+                    tag_line(&mut out, tag, &one_line(&c.name()));
                     (*w, any) = (true, true);
                 }
                 if any {
@@ -961,7 +960,7 @@ pub fn write(item: &Item) -> String {
             if field == "extra" || (done.contains(&field) && *tag != "PY") {
                 continue;
             }
-            let Some(v) = item.get(field).or_else(|| item.legacy(field)) else { continue };
+            let Some(v) = item.legacy(field) else { continue };
             done.push(field);
             let d = str_to_date(v);
             match (*tag, d.year) {
@@ -984,8 +983,7 @@ pub fn write(item: &Item) -> String {
         }
     }
     for (c, _) in item.creators.iter().zip(&written).filter(|(c, w)| c.kind == "editor" && !**w) {
-        let name = [c.last.as_deref(), c.first.as_deref()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-        tag_line(&mut out, "ED", &one_line(&name));
+        tag_line(&mut out, "ED", &one_line(&c.name()));
     }
     for a in &item.attachments {
         let tag = match a.mime_type.as_deref() {

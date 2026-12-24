@@ -7,7 +7,7 @@
 //! Copyright © 2021 Corporation for Digital Scholarship. Licensed under the GNU Affero General
 //! Public License, version 3 or later.
 
-use super::item::{Creator, Item, MONTHS, creator_valid_for, field_valid, item_type, primary_creator, str_to_date, unescape_html};
+use super::item::{Creator, Item, MONTHS, creator_valid_for, field_or_base_valid, item_type, primary_creator, str_to_date, unescape_html};
 use super::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES};
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -125,8 +125,7 @@ pub fn from_csl(c: &Value) -> Item {
         for field in fields.split(' ') {
             // A base field counts as valid when the type has a field standing for it; it is
             // still stored under the base name, as Zotero does here.
-            let valid = field_valid(field, ty) || item_type(ty).is_some_and(|t| t.1.split(' ').any(|f| f.split_once('>').is_some_and(|(_, b)| b == field)));
-            if valid {
+            if field_or_base_valid(field, ty) {
                 item.set(field, json_text(v));
                 break;
             }
@@ -152,8 +151,7 @@ pub fn from_csl(c: &Value) -> Item {
     }
     for (var, field) in CSL_DATES {
         let Some(d) = c.get(*var) else { continue };
-        let valid = field_valid(field, ty) || item_type(ty).is_some_and(|t| t.1.split(' ').any(|f| f.split_once('>').is_some_and(|(_, b)| b == *field)));
-        if valid && *var != "accessed" {
+        if field_or_base_valid(field, ty) && *var != "accessed" {
             item.set(field, date(d));
         }
     }
@@ -250,7 +248,7 @@ pub fn write(item: &Item) -> Value {
     out.insert("id".into(), item.get("citationKey").unwrap_or_default().into());
     out.insert("type".into(), CSL_TYPES.iter().find(|(_, z)| z.split(' ').any(|z| z == ty)).map_or("document", |(c, _)| c).into());
     for (var, fields) in CSL_TEXT.iter().filter(|(v, _)| *v != "shortTitle") {
-        if let Some(v) = fields.split(' ').find_map(|f| item.get(f).or_else(|| item.legacy(f))) {
+        if let Some(v) = fields.split(' ').find_map(|f| item.legacy(f)) {
             out.insert((*var).to_string(), v.into());
         }
     }
@@ -264,7 +262,7 @@ pub fn write(item: &Item) -> Value {
         }
     }
     for (var, field) in CSL_DATES {
-        if let Some(d) = item.get(field).or_else(|| item.legacy(field)) {
+        if let Some(d) = item.legacy(field) {
             out.insert((*var).to_string(), write_date(d));
         }
     }
