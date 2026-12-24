@@ -189,7 +189,7 @@ fn commit(s: &mut App, i: usize) -> bool {
     t.tried = Some(t.text.text.clone());
     if let Some(m) = s.tabs.get_mut(i).and_then(|t| t.edit.library.as_mut()) {
         // Deleted by someone else meanwhile: there is nothing left for the words to belong to.
-        if m.error.is_some() || m.list.iter().any(|a| a.id() == Some(t.id.as_str())) {
+        if m.shown.error.is_some() || m.shown.list.iter().any(|a| a.id() == Some(t.id.as_str())) {
             m.typing = Some(t);
         }
     }
@@ -360,10 +360,10 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
     let i = s.active;
     let m = annotations::mode(s, i)?;
     let own = annotations::own(s, i).unwrap_or_default();
-    let all = names(&m.list, &own);
+    let all = names(&m.shown.list, &own);
     let filter = m.filter.as_deref().filter(|f| all.contains(f));
-    let shown = rows(s, &m.list, &own, filter);
-    let count = m.list.len() + own.len();
+    let shown = rows(s, &m.shown.list, &own, filter);
+    let count = m.shown.list.len() + own.len();
     let close = IconButton::new(&ic::SIDEBAR).variant(IconButtonVariant::GhostMuted).help(t::close()).shortcut(crate::keymap::label("notes")).on_press(notes::toggle).build(k).key("notes-close");
     let head = row()
         .key("notes-head")
@@ -379,8 +379,8 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
         .child(close);
     let mut side = col().key("notes").role("complementary").label(t::library_annotation_list()).w(crate::chrome::SIDEBAR_W).h_full().min_h(0.0).child(head);
     // The file couldn't be read: said where its annotations would be, and nothing is written.
-    if let Some(e) = &m.error {
-        let words = if m.gone { e.clone() } else { t::library_couldnt_read_annotations(e) };
+    if let Some(e) = &m.shown.error {
+        let words = if m.shown.gone { e.clone() } else { t::library_couldnt_read_annotations(e) };
         side = side.child(text(words).font(k.ty.small).color(c.danger.fg).wrap().px(12.0).pb(8.0));
     }
     if count > 0 {
@@ -422,7 +422,7 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
     }
     let empty = |words: String, button: El| col().key("notes-empty").w_full().grow(1.0).center().gap(10.0).px(16.0).child(text(words).font(k.ty.ui).color(c.text_muted).wrap().align(rune::Align::Center)).child(button);
     // The file can't be read: its error is all there is to say (adding would be refused).
-    if count == 0 && m.error.is_some() {
+    if count == 0 && m.shown.error.is_some() {
         return Some(side);
     }
     if count == 0 {
@@ -457,5 +457,5 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
 pub fn count(s: &App) -> Option<usize> {
     let i = s.active;
     let m = annotations::mode(s, i)?;
-    Some(m.list.len() + annotations::own(s, i).map_or(0, |o| o.len()))
+    Some(m.shown.list.len() + annotations::own(s, i).map_or(0, |o| o.len()))
 }

@@ -74,7 +74,7 @@ fn paper(s: &App) -> Option<Paper> {
         let [one] = super::targets(s)[..] else { return None };
         return Paper::of(one);
     }
-    let m = annotations::mode(s, s.active).filter(|m| !m.gone)?;
+    let m = annotations::mode(s, s.active).filter(|m| !m.shown.gone)?;
     Some(Paper { dir: m.dir.clone(), key: m.key.clone(), file: m.file.clone() })
 }
 

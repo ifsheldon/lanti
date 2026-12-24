@@ -43,27 +43,7 @@ pub struct Mode {
     pub dir: PathBuf,
     pub key: String,
     pub file: String,
-    /// This attachment's annotations as the file has them now (the file's order: by page, then
-    /// top to bottom), and the file's text they were read from.
-    pub list: Rc<[Annotation]>,
-    /// The PDF's own annotations that aren't shown, by the names the file has for them: they were
-    /// brought into it (`AnnotationFile::hidden`).
-    hidden: Rc<[String]>,
-    text: Option<String>,
-    /// Why the file can't be read (it doesn't parse, or is a newer version), or that the item's
-    /// folder is gone: nothing is written to it then, and the list says so.
-    pub error: Option<String>,
-    /// The attachment isn't where the tab opened it (its folder renamed, moved or deleted from
-    /// outside): looked for again, by its content hash, each time the library reads items.
-    pub gone: bool,
-    /// The layer's annotations: the object each was drawn as, its id and the page of the edited
-    /// document it is on.
-    refs: Rc<[(Ref, String, usize)]>,
-    /// Where the attachment's pages are in the edited document when the layer was last drawn,
-    /// and the editor's revision then: deleting, inserting or moving pages draws it again.
-    pages: Option<(u64, PageMap)>,
-    /// How many of `list` are drawn (an editor whose layer is empty is drawn again).
-    drawn: usize,
+    pub shown: Drawn,
     undo: Vec<Step>,
     redo: Vec<Step>,
     /// The PDF's own annotations, read once (the attachment never changes).
@@ -80,17 +60,35 @@ pub struct Mode {
     pub areas: super::areas::Areas,
 }
 
-impl Mode {
-    /// What the file as read now says of the PDF's own annotations.
-    fn has(&mut self, f: &AnnotationFile) {
-        let hidden = f.hidden(&self.file);
-        if hidden.len() != self.hidden.len() || hidden.iter().zip(&*self.hidden).any(|(a, b)| a != b) {
-            self.hidden = hidden.into_iter().map(str::to_string).collect();
-            self.own = None;
-            self.any_own = None;
-        }
-    }
+/// What a tab shows of its annotations, for another view of the document to show the same
+/// (documents.rs): the layer they are drawn as goes with the editor. What each view can undo stays
+/// its own.
+#[derive(Clone, Default)]
+pub struct Drawn {
+    /// This attachment's annotations as the file has them now (the file's order: by page, then
+    /// top to bottom), and the file's text they were read from.
+    pub list: Rc<[Annotation]>,
+    text: Option<Rc<str>>,
+    /// The PDF's own annotations that aren't shown, by the names the file has for them: they were
+    /// brought into it (`AnnotationFile::hidden`).
+    hidden: Rc<[String]>,
+    /// Why the file can't be read (it doesn't parse, or is a newer version), or that the item's
+    /// folder is gone: nothing is written to it then, and the list says so.
+    pub error: Option<String>,
+    /// The attachment isn't where the tab opened it (its folder renamed, moved or deleted from
+    /// outside): looked for again, by its content hash, each time the library reads items.
+    pub gone: bool,
+    /// The layer's annotations.
+    refs: Rc<[Known]>,
+    /// Where the attachment's pages are in the edited document when the layer was last drawn,
+    /// and the editor's revision then: deleting, inserting or moving pages draws it again.
+    pages: Option<(u64, PageMap)>,
+    /// There is a layer (one lost with its editor is drawn again).
+    layer: bool,
 }
+
+/// The object an annotation is drawn as, its id and the page of the edited document it is on.
+type Known = (Ref, Rc<str>, usize);
 
 /// One change this tab made to the file: the annotation as it was and as it became, and the
 /// history's length then (undo takes the later of this and the history's last step first).
@@ -99,6 +97,12 @@ struct Step {
     before: Option<Annotation>,
     after: Option<Annotation>,
     at: usize,
+}
+
+impl Step {
+    fn of(id: &str, before: Option<Annotation>, after: Option<Annotation>) -> Step {
+        Step { id: id.to_string(), before, after, at: 0 }
+    }
 }
 
 /// One of the PDF's own annotations, as the list shows it (read-only).
@@ -156,14 +160,7 @@ pub fn opened(s: &mut App, id: u64) {
         dir: dir.clone(),
         key,
         file,
-        list: Rc::default(),
-        hidden: Rc::default(),
-        text: None,
-        error: None,
-        gone: false,
-        refs: Rc::default(),
-        pages: None,
-        drawn: 0,
+        shown: Drawn::default(),
         undo: Vec::new(),
         redo: Vec::new(),
         own: None,
@@ -182,7 +179,7 @@ pub fn opened(s: &mut App, id: u64) {
 /// the new one.
 pub fn reloaded(s: &mut App, i: usize) {
     let Some(m) = mode_mut(s, i) else { return };
-    (m.refs, m.drawn, m.pages) = (Rc::default(), 0, None);
+    (m.shown.refs, m.shown.layer, m.shown.pages) = (Rc::default(), false, None);
     // Another PDF, with annotations of its own.
     (m.own, m.any_own) = (None, None);
     // The document's own history starts again: what's left to undo here comes before all of it.
@@ -210,35 +207,21 @@ pub(super) fn written(s: &mut App, dir: &Path) {
 /// Writes to tab `i`'s annotation file are refused while it can't be read or its item is gone
 /// (spec 6): said in the reader's error, true when refused.
 fn refused(s: &mut App, i: usize) -> bool {
-    let Some(e) = mode(s, i).and_then(|m| m.error.clone()) else { return false };
+    let Some(e) = mode(s, i).and_then(|m| m.shown.error.clone()) else { return false };
     s.edit.error = Some(t::library_couldnt_save_annotation(&e));
     true
 }
 
 // ---- Several views of one attachment (documents.rs) ----
 
-/// What tab `i` shows of its annotations, for another view of the document to show the same: the
-/// layer they are drawn as goes with the editor. What each view can undo stays its own.
-#[derive(Clone)]
-pub struct Drawn {
-    list: Rc<[Annotation]>,
-    hidden: Rc<[String]>,
-    text: Option<String>,
-    error: Option<String>,
-    gone: bool,
-    refs: Rc<[(Ref, String, usize)]>,
-    pages: Option<(u64, PageMap)>,
-    drawn: usize,
-}
-
 pub fn drawn(s: &App, i: usize) -> Option<Drawn> {
-    let m = mode(s, i)?;
-    Some(Drawn { list: Rc::clone(&m.list), hidden: Rc::clone(&m.hidden), text: m.text.clone(), error: m.error.clone(), gone: m.gone, refs: Rc::clone(&m.refs), pages: m.pages.clone(), drawn: m.drawn })
+    Some(mode(s, i)?.shown.clone())
 }
 
 pub fn take(s: &mut App, i: usize, drawn: Option<Drawn>) {
-    let (Some(d), Some(m)) = (drawn, mode_mut(s, i)) else { return };
-    (m.list, m.hidden, m.text, m.error, m.gone, m.refs, m.pages, m.drawn) = (d.list, d.hidden, d.text, d.error, d.gone, d.refs, d.pages, d.drawn);
+    if let (Some(d), Some(m)) = (drawn, mode_mut(s, i)) {
+        m.shown = d;
+    }
 }
 
 /// Tab `i`'s document is at `path` now: its item moved, or it was saved as a copy.
@@ -282,9 +265,7 @@ fn retarget(s: &mut App, i: usize, path: PathBuf) {
         m.dir.clone_from(dir);
         m.key = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
         m.file.clone_from(file);
-        m.error = None;
-        m.gone = false;
-        m.text = None;
+        (m.shown.error, m.shown.gone, m.shown.text) = (None, false, None);
     } else if was {
         tab.edit.library = None;
     }
@@ -315,11 +296,11 @@ pub fn check_moved(s: &mut App) {
             Some(path) => retarget(s, i, path),
             None => {
                 let Some(m) = mode_mut(s, i) else { continue };
-                if !m.gone {
-                    m.gone = true;
-                    m.error = Some(t::library_item_gone().to_string());
-                    m.list = Rc::default();
-                    m.text = None;
+                if !m.shown.gone {
+                    m.shown.gone = true;
+                    m.shown.error = Some(t::library_item_gone().to_string());
+                    m.shown.list = Rc::default();
+                    m.shown.text = None;
                     draw(s, i);
                     s.mark_dirty();
                 }
@@ -357,40 +338,55 @@ pub fn trashed(s: &mut App, dirs: &[PathBuf]) {
 /// Read the file again; when it changed (or `force`), draw it again. A write of this tab's own
 /// reads back the text it left, so it draws nothing.
 fn reload(s: &mut App, i: usize, force: bool) {
-    let Some(m) = mode_mut(s, i) else { return };
-    if m.gone {
+    if mode(s, i).is_none_or(|m| m.shown.gone) {
         return;
     }
+    if read(s, i, None) || force {
+        draw(s, i);
+    }
+}
+
+/// The file as it is now, taken in: the one place that reads it. True when what is drawn isn't
+/// what it has any more, `own` aside: the annotation this tab just wrote, which the caller draws.
+/// (An agent may have added another since the last look, and the look that follows sees nothing
+/// new.)
+fn read(s: &mut App, i: usize, own: Option<&str>) -> bool {
+    let Some(m) = mode_mut(s, i) else { return false };
     let path = m.dir.join(ANNOTATION_FILE);
     let text = match std::fs::read_to_string(&path) {
         Ok(t) => Some(t),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => {
-            m.error = Some(super::why::why_io(&path, e));
-            return;
+            m.shown.error = Some(super::why::why_io(&path, e));
+            return false;
         }
     };
-    if !force && text == m.text && m.error.is_none() {
-        return;
+    if text.as_deref() == m.shown.text.as_deref() && m.shown.error.is_none() {
+        return false;
     }
-    let parsed = match &text {
-        Some(t) => AnnotationFile::parse(t),
-        None => Ok(AnnotationFile::new()),
-    };
-    m.text = text;
-    match parsed {
+    let parsed = text.as_deref().map_or_else(|| Ok(AnnotationFile::new()), AnnotationFile::parse);
+    m.shown.text = text.map(Rc::from);
+    let was = m.shown.error.take().is_some();
+    let mut rehidden = false;
+    let list = match parsed {
         Ok(f) => {
-            m.error = None;
-            m.has(&f);
-            m.list = f.annotations.into_iter().filter(|a| a.file() == Some(m.file.as_str())).collect();
+            let hidden = f.hidden(&m.file);
+            if !hidden.iter().eq(m.shown.hidden.iter()) {
+                rehidden = true;
+                m.shown.hidden = hidden.into_iter().map(str::to_string).collect();
+                (m.own, m.any_own) = (None, None);
+            }
+            f.annotations.into_iter().filter(|a| a.file() == Some(m.file.as_str())).collect()
         }
         // Spec 6: nothing is drawn and nothing written until it reads again; the list says so.
         Err(e) => {
-            m.error = Some(e);
-            m.list = Rc::default();
+            m.shown.error = Some(e);
+            Rc::default()
         }
-    }
-    draw(s, i);
+    };
+    let old = std::mem::replace(&mut m.shown.list, list);
+    let others = |a: &&Annotation| own.is_none() || a.id() != own;
+    was || rehidden || m.shown.error.is_some() || !old.iter().filter(others).eq(m.shown.list.iter().filter(others))
 }
 
 /// What tab `i` shows of its annotations, drawn again from `list`: the layer replaced, the
@@ -404,26 +400,15 @@ fn draw(s: &mut App, i: usize) {
     }
     let t0 = rune::time::now();
     let Some(m) = mode(s, i) else { return };
-    if m.list.is_empty() && m.hidden.is_empty() && s.tabs[i].edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty()) {
+    if m.shown.list.is_empty() && m.shown.hidden.is_empty() && s.tabs[i].edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty()) {
         if let Some(m) = mode_mut(s, i) {
-            (m.refs, m.drawn) = (Rc::default(), 0);
+            (m.shown.refs, m.shown.layer) = (Rc::default(), false);
         }
         return;
     }
-    let (file, hidden) = (m.file.clone(), Rc::clone(&m.hidden));
-    // The list is lent out rather than cloned while the editor is borrowed: a clone of 500
-    // records was 0.6 ms of the draw.
-    let Some(m) = mode_mut(s, i) else { return };
-    let (list, refs) = (std::mem::take(&mut m.list), std::mem::take(&mut m.refs));
-    let ops = crate::edit::editor_at(s, i).map(|ed| records::layer_ops(&ed.doc, &list, &file, &hidden.iter().map(String::as_str).collect::<Vec<_>>()));
-    let Some(m) = mode_mut(s, i) else { return };
-    m.list = list;
-    let Some(ops) = ops else {
-        m.refs = refs;
-        return;
-    };
-    let old: HashMap<Ref, String> = refs.iter().map(|(r, id, _)| (*r, id.clone())).collect();
+    let (file, list, hidden) = (m.file.clone(), Rc::clone(&m.shown.list), Rc::clone(&m.shown.hidden));
     let Some(ed) = crate::edit::editor_at(s, i) else { return };
+    let ops = records::layer_ops(&ed.doc, &list, &file, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
     let pages: Vec<usize> = ops.iter().map(|(_, op)| if let Op::AddMarkup { page, .. } = op { *page } else { 0 }).collect();
     let (ids, ops): (Vec<String>, Vec<Op>) = ops.into_iter().unzip();
     let n = ops.len();
@@ -435,19 +420,20 @@ fn draw(s: &mut App, i: usize) {
         }
     };
     let map = (ed.doc.revision(), PageMap::of(&ed.doc));
-    let refs: Vec<(Ref, String, usize)> = results.into_iter().zip(ids).zip(pages).filter_map(|((r, id), page)| match r {
-        Ok(OpResult::Annot(r)) => Some((r, id, page)),
+    let refs: Rc<[Known]> = results.into_iter().zip(ids).zip(pages).filter_map(|((r, id), page)| match r {
+        Ok(OpResult::Annot(r)) => Some((r, id.into(), page)),
         _ => None,
     }).collect();
+    let Some(m) = mode_mut(s, i) else { return };
+    let old = std::mem::replace(&mut m.shown.refs, Rc::clone(&refs));
+    (m.shown.layer, m.shown.pages) = (n > 0, Some(map));
     // The picked annotation by its id: objects are numbered by their place in the file.
     if i == s.active
         && let Some((page, r)) = s.edit.mk.picked
         && EditDoc::in_layer(r)
     {
-        s.edit.mk.picked = old.get(&r).and_then(|id| refs.iter().find(|(_, x, p)| x == id && *p == page).or_else(|| refs.iter().find(|(_, x, _)| x == id))).map(|(r, _, p)| (*p, *r));
-    }
-    if let Some(m) = mode_mut(s, i) {
-        (m.refs, m.drawn, m.pages) = (refs.into(), n, Some(map));
+        let id = old.iter().find(|(x, ..)| *x == r).map(|(_, id, _)| id);
+        s.edit.mk.picked = id.and_then(|id| refs.iter().find(|(_, x, p)| x == id && *p == page).or_else(|| refs.iter().find(|(_, x, _)| x == id))).map(|(r, _, p)| (*p, *r));
     }
     crate::edit::show(s, i);
     if s.trace {
@@ -461,14 +447,14 @@ fn draw(s: &mut App, i: usize) {
 fn pages_moved(s: &mut App, i: usize) -> bool {
     let Some(rev) = s.tabs[i].edit.editor.as_ref().map(|e| e.doc.revision()) else { return false };
     let Some(m) = mode(s, i) else { return false };
-    let Some((seen, map)) = &m.pages else { return false };
+    let Some((seen, map)) = &m.shown.pages else { return false };
     if *seen == rev {
         return false;
     }
     let now = s.tabs[i].edit.editor.as_ref().map(|e| PageMap::of(&e.doc));
     let moved = now.as_ref().is_some_and(|now| !now.same(map));
     if let (Some(m), Some(now)) = (mode_mut(s, i), now) {
-        m.pages = Some((rev, now));
+        m.shown.pages = Some((rev, now));
     }
     moved
 }
@@ -500,8 +486,10 @@ pub fn intercept(s: &mut App, i: usize, op: Op) -> Routed {
             if !theirs.is_empty() {
                 s.edit.error = Some(t::library_attachment_read_only().to_string());
             }
-            for (page, r) in ours {
-                delete(s, i, page, r);
+            for (_, r) in ours {
+                if let Some(id) = id_of(s, i, r) {
+                    remove(s, i, &id);
+                }
             }
             if rest.is_empty() { Routed::Done(None) } else { pass(s, i, Op::DeleteAnnots { items: rest }) }
         }
@@ -521,35 +509,60 @@ fn pass(s: &mut App, i: usize, op: Op) -> Routed {
     Routed::Pass(Box::new(op))
 }
 
-fn fail(s: &mut App, e: lanti_library::Error) {
-    s.edit.error = Some(t::library_couldnt_save_annotation(super::why::why(&e)));
-}
-
-/// A change made: undoable from here, ending what could be redone (here and in the history).
-fn record(s: &mut App, i: usize, id: String, before: Option<Annotation>, after: Option<Annotation>) {
+/// Writes a change to annotation `id` to tab `i`'s file and takes in the file as that left it: every
+/// change this tab makes to it comes through here. It can be undone from here, and ends what could
+/// be redone (here and in the history). `None` when it wasn't written, with why said.
+fn change<T>(s: &mut App, i: usize, write: impl FnOnce(&Path) -> lanti_library::Result<T>, step: impl FnOnce(T) -> Step) -> Option<Redraw> {
+    if refused(s, i) {
+        return None;
+    }
+    let done = match write(&mode(s, i)?.dir) {
+        Ok(d) => d,
+        Err(e) => {
+            s.edit.error = Some(t::library_couldnt_save_annotation(super::why::why(&e)));
+            return None;
+        }
+    };
+    s.edit.error = None;
     let at = s.tabs[i].edit.editor.as_mut().map_or(0, |e| {
         e.doc.forget_redo();
         e.doc.history().len()
     });
-    if let Some(m) = mode_mut(s, i) {
-        m.redo.clear();
-        m.undo.push(Step { id, before, after, at });
-    }
+    let step = Step { at, ..step(done) };
+    let others = read(s, i, Some(&step.id));
+    let m = mode_mut(s, i)?;
+    m.redo.clear();
+    m.undo.push(step);
+    Some(if others || rearranged(s, i) { Redraw::All } else { Redraw::One })
+}
+
+/// What of the layer a change leaves to be drawn.
+#[derive(PartialEq, Eq)]
+enum Redraw {
+    /// The annotation that was changed, on the page it's on.
+    One,
+    /// Everything: something else in the file changed too, or the annotation may show on more than
+    /// one page (they aren't the attachment's in its order).
+    All,
+}
+
+/// Tab `i`'s pages aren't the attachment's in its order.
+fn rearranged(s: &App, i: usize) -> bool {
+    s.tabs.get(i).and_then(|t| t.edit.editor.as_ref()).is_some_and(|e| !PageMap::of(&e.doc).identity())
 }
 
 /// The layer gets `op` too, and shows it: what the file now has, drawn without drawing the rest
-/// again.
-fn push(s: &mut App, i: usize, op: Op) -> Option<OpResult> {
-    let ed = crate::edit::editor_at(s, i)?;
-    let r = ed.doc.push_layer(op);
-    crate::edit::show(s, i);
-    match r {
-        Ok(r) => Some(r),
-        Err(e) => {
-            s.edit.error = Some(t::cant_show_edit(e));
-            None
-        }
+/// again. `known` puts right which object is which annotation, before the other views of the
+/// document are handed it (`edit::show`).
+fn push(s: &mut App, i: usize, op: Op, known: impl FnOnce(&mut Vec<Known>, &OpResult)) -> Option<OpResult> {
+    let r = crate::edit::editor_at(s, i)?.doc.push_layer(op);
+    if let (Ok(r), Some(m)) = (&r, mode_mut(s, i)) {
+        let mut refs = m.shown.refs.to_vec();
+        known(&mut refs, r);
+        (m.shown.refs, m.shown.layer) = (refs.into(), true);
     }
+    crate::edit::show(s, i);
+    r.inspect_err(|e| s.edit.error = Some(t::cant_show_edit(e))).ok()
 }
 
 /// The attachment's page shown as page `page` of tab `i`'s edited document.
@@ -564,11 +577,7 @@ fn original_page(s: &App, i: usize, page: usize) -> Option<usize> {
 /// page that is, placed by that page as it is shown now (its crop and rotation).
 fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResult> {
     let t0 = rune::time::now();
-    if refused(s, i) {
-        return None;
-    }
-    let m = mode(s, i)?;
-    let (dir, file) = (m.dir.clone(), m.file.clone());
+    let file = mode(s, i)?.file.clone();
     let ed = crate::edit::editor_at(s, i)?;
     let map = PageMap::of(&ed.doc);
     let (original, space) = (map.original(page)?, space_of(&ed.doc, page)?);
@@ -579,31 +588,25 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     let created = lanti_library::time::now_utc();
     markup.author = name;
     let a = records::record(&file, original, &markup, &space, quote, &created);
-    let done = match annotate::insert(&dir, a) {
-        Ok(d) => d,
-        Err(e) => {
-            fail(s, e);
-            return None;
-        }
-    };
-    let id = done.annotation.id().unwrap_or_default().to_string();
+    let mut id = String::new();
+    let redraw = change(s, i, |dir| annotate::insert(dir, a), |done| {
+        id = done.annotation.id().unwrap_or_default().to_string();
+        Step::of(&id, None, Some(done.annotation))
+    })?;
     if s.trace {
         super::trace(format_args!("{:>7.1} ms library annotation {id} written in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0));
     }
     super::tour::marked();
-    refresh(s, i);
-    record(s, i, id.clone(), None, Some(done.annotation));
-    if !map.identity() {
-        // The page may be shown more than once (duplicated): drawn on each.
+    if redraw == Redraw::All {
         draw(s, i);
         return drawn_as(s, i, &id).map(|(_, r)| OpResult::Annot(r));
     }
-    let r = push(s, i, records::add_op(page, markup, &id, created));
-    if let (Some(OpResult::Annot(r)), Some(m)) = (&r, mode_mut(s, i)) {
-        m.refs = m.refs.iter().cloned().chain([(*r, id, page)]).collect();
-        m.drawn += 1;
-    }
-    r
+    let op = records::add_op(page, markup, &id, created);
+    push(s, i, op, |refs, r| {
+        if let OpResult::Annot(r) = r {
+            refs.push((*r, id.into(), page));
+        }
+    })
 }
 
 /// The selected text on `page` of tab `i`, with its context: what a mark made from it quotes.
@@ -623,8 +626,21 @@ fn selected_text(s: &App, i: usize, page: usize) -> Option<(String, String, Stri
     Some(context(&tp, range))
 }
 
-fn id_of(s: &App, i: usize, r: Ref) -> Option<String> {
-    mode(s, i)?.refs.iter().find(|(x, _, _)| *x == r).map(|(_, id, _)| id.clone())
+fn id_of(s: &App, i: usize, r: Ref) -> Option<Rc<str>> {
+    mode(s, i)?.shown.refs.iter().find(|(x, _, _)| *x == r).map(|(_, id, _)| Rc::clone(id))
+}
+
+/// Change annotation `id` in the file with `f`, from the record as it is there now.
+fn amend(s: &mut App, i: usize, id: &str, f: impl FnOnce(&mut Annotation)) -> Option<Redraw> {
+    let write = |dir: &Path| {
+        let mut before = None;
+        let done = annotate::modify(dir, id, &lanti_library::time::now_utc(), |a| {
+            before = Some(a.clone());
+            f(a);
+        })?;
+        Ok((before, done.annotation))
+    };
+    change(s, i, write, |(before, after)| Step::of(id, before, Some(after)))
 }
 
 fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: String) -> Option<OpResult> {
@@ -632,9 +648,7 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
         return None;
     }
     let id = id_of(s, i, annot)?;
-    let m = mode(s, i)?;
-    let dir = m.dir.clone();
-    let before = m.list.iter().find(|a| a.id() == Some(id.as_str()))?.clone();
+    let before = mode(s, i)?.shown.list.iter().find(|a| a.id() == Some(&*id))?.clone();
     let space = space_of(&crate::edit::editor_at(s, i)?.doc, page)?;
     let mut a = before.clone();
     records::update(&mut a, &markup, &space);
@@ -645,64 +659,17 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     // up to a watcher's poll (250 ms) behind a change the command line just made to another key.
     let set: Vec<(String, Json)> = a.fields.iter().filter(|(k, v)| before.get(k) != Some(v)).cloned().collect();
     let gone: Vec<String> = before.fields.iter().filter(|(k, _)| a.get(k).is_none()).map(|(k, _)| k.clone()).collect();
-    let done = match annotate::modify(&dir, &id, &lanti_library::time::now_utc(), |x| {
+    let redraw = amend(s, i, &id, |x| {
         x.fields.retain(|(k, _)| !gone.contains(k));
         for (k, v) in set {
             x.set(&k, v);
         }
-    }) {
-        Ok(d) => d,
-        Err(e) => {
-            fail(s, e);
-            return None;
-        }
-    };
-    refresh(s, i);
-    record(s, i, id, Some(before), Some(done.annotation));
-    if rearranged(s, i) {
+    })?;
+    if redraw == Redraw::All {
         draw(s, i);
         return Some(OpResult::None);
     }
-    push(s, i, Op::EditMarkup { page, annot, markup, date })
-}
-
-/// Tab `i`'s pages aren't the attachment's in its order: a change to one annotation is drawn
-/// by drawing them all again, as it may show on more than one page.
-fn rearranged(s: &App, i: usize) -> bool {
-    s.tabs.get(i).and_then(|t| t.edit.editor.as_ref()).is_some_and(|e| !PageMap::of(&e.doc).identity())
-}
-
-fn delete(s: &mut App, i: usize, page: usize, r: Ref) {
-    if refused(s, i) {
-        return;
-    }
-    let Some(id) = id_of(s, i, r) else { return };
-    let Some(dir) = mode(s, i).map(|m| m.dir.clone()) else { return };
-    match annotate::remove(&dir, &id, false) {
-        Ok(done) => {
-            refresh(s, i);
-            record(s, i, id, Some(done.annotation), None);
-            if rearranged(s, i) {
-                draw(s, i);
-            } else {
-                push(s, i, Op::DeleteAnnots { items: vec![(page, r)] });
-            }
-        }
-        Err(e) => fail(s, e),
-    }
-}
-
-/// The file read back after this tab wrote it: the list as written, and its text, so the watcher
-/// sees nothing new.
-fn refresh(s: &mut App, i: usize) {
-    let Some(m) = mode_mut(s, i) else { return };
-    let Ok(text) = std::fs::read_to_string(m.dir.join(ANNOTATION_FILE)) else { return };
-    if let Ok(f) = AnnotationFile::parse(&text) {
-        m.has(&f);
-        m.list = f.annotations.into_iter().filter(|a| a.file() == Some(m.file.as_str())).collect();
-        m.error = None;
-    }
-    m.text = Some(text);
+    push(s, i, Op::EditMarkup { page, annot, markup, date }, |_, _| {})
 }
 
 // ---- From the list ----
@@ -710,62 +677,45 @@ fn refresh(s: &mut App, i: usize) {
 /// Set or clear an annotation's comment (the list's edit). False when it wasn't written, with
 /// why said.
 pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) -> bool {
-    if refused(s, i) {
-        return false;
-    }
-    let Some(m) = mode(s, i) else { return false };
     let comment = comment.trim();
-    let before = m.list.iter().find(|a| a.id() == Some(id)).cloned();
-    if before.as_ref().is_some_and(|b| b.get("comment").and_then(Json::as_str).unwrap_or("") == comment) {
-        return true;
-    }
-    let dir = m.dir.clone();
-    let res = annotate::modify(&dir, id, &lanti_library::time::now_utc(), |a| match comment {
-        "" => a.fields.retain(|(k, _)| k != "comment"),
+    let done = amend(s, i, id, |a| match comment {
+        "" => a.unset("comment"),
         c => a.set("comment", Json::Str(c.to_string())),
     });
-    match res {
-        Ok(done) => {
-            record(s, i, id.to_string(), before, Some(done.annotation));
-            reload(s, i, true);
-            true
-        }
-        Err(e) => {
-            fail(s, e);
-            false
-        }
+    if done.is_some() {
+        // The words show on the page too (its marker, its card).
+        draw(s, i);
     }
+    done.is_some()
 }
 
-/// Delete an annotation (the list's Delete): one not drawn (unlocated) too.
+/// Delete an annotation: one not drawn (unlocated) too.
 pub fn remove(s: &mut App, i: usize, id: &str) {
-    if refused(s, i) {
-        return;
-    }
-    let Some(dir) = mode(s, i).map(|m| m.dir.clone()) else { return };
-    if s.edit.mk.picked.is_some_and(|(_, r)| id_of(s, i, r).as_deref() == Some(id)) {
+    let at = drawn_as(s, i, id);
+    let Some(redraw) = change(s, i, |dir| annotate::remove(dir, id, false), |done| Step::of(id, Some(done.annotation), None)) else { return };
+    if i == s.active && at.is_some() && s.edit.mk.picked == at {
         s.edit.mk.picked = None;
     }
-    match annotate::remove(&dir, id, false) {
-        Ok(done) => {
-            record(s, i, id.to_string(), Some(done.annotation), None);
-            reload(s, i, true);
+    match at {
+        _ if redraw == Redraw::All => draw(s, i),
+        Some((page, r)) => {
+            push(s, i, Op::DeleteAnnots { items: vec![(page, r)] }, |refs, _| refs.retain(|(x, ..)| *x != r));
         }
-        Err(e) => fail(s, e),
+        None => s.mark_dirty(),
     }
 }
 
 /// The page and object an annotation is drawn as, when it is.
 pub fn drawn_as(s: &App, i: usize, id: &str) -> Option<(usize, Ref)> {
-    mode(s, i)?.refs.iter().find(|(_, x, _)| x == id).map(|(r, _, p)| (*p, *r))
+    mode(s, i)?.shown.refs.iter().find(|(_, x, _)| **x == *id).map(|(r, _, p)| (*p, *r))
 }
 
 /// [`drawn_as`] for every annotation drawn in tab `i` at once, by id (the first object drawn
 /// for each, as `drawn_as` finds): what a list of them all asks of each row.
 pub fn drawn_all(s: &App, i: usize) -> HashMap<&str, (usize, Ref)> {
     let mut out = HashMap::new();
-    for (r, id, p) in mode(s, i).map_or(&[][..], |m| &*m.refs) {
-        out.entry(id.as_str()).or_insert((*p, *r));
+    for (r, id, p) in mode(s, i).map_or(&[][..], |m| &*m.shown.refs) {
+        out.entry(&**id).or_insert((*p, *r));
     }
     out
 }
@@ -784,7 +734,7 @@ pub fn has_own(s: &App, i: usize) -> bool {
 fn base_of(s: &App, i: usize) -> Option<(reader_core::Document, Rc<[String]>)> {
     let tab = s.tabs.get(i)?;
     let base = tab.edit.editor.as_ref().map(|e| e.base.clone()).or_else(|| tab.doc.clone())?;
-    Some((base, mode(s, i).map_or_default(|m| Rc::clone(&m.hidden))))
+    Some((base, mode(s, i).map_or_default(|m| Rc::clone(&m.shown.hidden))))
 }
 
 /// Whether the list shows it: not a link, a form field, a reply or something that plays.
@@ -874,7 +824,7 @@ fn step(s: &mut App, back: bool) -> bool {
         }
         Err(e) => {
             if back { m.undo.push(st) } else { m.redo.push(st) }
-            fail(s, e);
+            s.edit.error = Some(t::library_couldnt_save_annotation(super::why::why(&e)));
         }
     }
     true
@@ -887,7 +837,7 @@ fn step(s: &mut App, back: bool) -> bool {
 pub fn copy_place(s: &App, i: usize) -> Option<(String, PathBuf)> {
     let m = mode(s, i)?;
     // A folder that's gone isn't made again by saving into it.
-    if m.gone {
+    if m.shown.gone {
         return None;
     }
     Some((format!("{}-edited.pdf", m.key), m.dir.join(ASSETS_DIR)))
@@ -1066,7 +1016,7 @@ pub fn poll(s: &mut App) -> bool {
         dirs.push(m.dir.join(ANNOTATION_FILE));
         dirs.push(m.path.clone());
         // Drawn again when the layer was dropped (the editor reopened) or the pages moved.
-        let dropped = m.drawn > 0 && tab.doc.is_some() && tab.edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty());
+        let dropped = m.shown.layer && tab.doc.is_some() && tab.edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty());
         if dropped || pages_moved(s, i) {
             draw(s, i);
             changed = true;
@@ -1106,7 +1056,7 @@ fn follow_areas(s: &mut App) -> bool {
     let density = s.scale.max(1.0);
     let Some(tab) = s.tabs.get_mut(s.active) else { return false };
     let Some(base) = tab.edit.editor.as_ref().map(|e| e.base.clone()).or_else(|| tab.doc.clone()) else { return false };
-    tab.edit.library.as_mut().is_some_and(|m| m.areas.follow(&m.list, &base, density))
+    tab.edit.library.as_mut().is_some_and(|m| m.areas.follow(&m.shown.list, &base, density))
 }
 
 /// Whether annotation `index` on page `page` of the tab in view is one of a library
