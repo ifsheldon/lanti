@@ -1,14 +1,16 @@
 //! What comes with a request: the PDF, into a file of ours, and what the headers say about it.
 
 use crate::http::{Body, Head, Reply};
-use crate::session::Held;
+use crate::session::{Held, lock};
 use lanti_library::ingest::web;
 use lanti_library::lock::HASH_PREFIX;
 use serde_json::Value;
 use std::collections::BTreeSet;
+use std::fs::File;
 use std::io::{Read, Write};
 use std::mem::DropGuard;
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// What the person chose in the popup before saving. The official extension asks nothing first, and
@@ -52,22 +54,67 @@ fn rfc2047(s: &str) -> String {
     String::from_utf8_lossy_owned(out)
 }
 
+/// What the folders of [`Inbox`] are called.
+const INBOX: &str = "lanti-connector-";
+/// In each: locked while the process that made it lives.
+const ALIVE: &str = "alive";
+
 static TEMP: AtomicU64 = AtomicU64::new(0);
 
-/// A new file only this user can read, in the system's temporary folder: what the browser sends
-/// is whole and looked at before anything is written into a project.
-fn temporary() -> std::io::Result<(std::fs::File, PathBuf)> {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
-    let path = std::env::temp_dir().join(format!("lanti-connector-{}-{nanos}-{}.pdf", std::process::id(), TEMP.fetch_add(1, Ordering::Relaxed)));
-    let mut o = std::fs::OpenOptions::new();
-    o.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    Ok((o.open(&path)?, path))
+/// A folder of this process in the system's temporary one, that only this user can read: what the
+/// browser sends is whole and looked at before anything is written into a project. A PDF the
+/// project has already waits here for an answer, so one could be left by a process that was killed:
+/// the next that starts takes its folder away.
+#[derive(Default)]
+pub(super) struct Inbox(Mutex<Option<(PathBuf, File)>>);
+
+impl Inbox {
+    pub(super) fn new() -> Self {
+        for e in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
+            let left = || File::open(e.path().join(ALIVE)).is_ok_and(|f| f.try_lock().is_ok());
+            if e.file_name().to_string_lossy().starts_with(INBOX) && e.file_type().is_ok_and(|t| t.is_dir()) && left() {
+                // Another start may be at it too; the system clears the folder as well.
+                std::fs::remove_dir_all(e.path()).unwrap_or_default();
+            }
+        }
+        Inbox::default()
+    }
+
+    /// A new file in it.
+    fn file(&self) -> std::io::Result<(File, PathBuf)> {
+        let nth = TEMP.fetch_add(1, Ordering::Relaxed);
+        let mut at = lock(&self.0);
+        if at.as_ref().is_none_or(|(d, _)| !d.is_dir()) {
+            let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
+            let dir = std::env::temp_dir().join(format!("{INBOX}{}-{nanos}", std::process::id()));
+            let mut b = std::fs::DirBuilder::new();
+            b.recursive(false);
+            #[cfg(unix)]
+            std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+            b.create(&dir)?;
+            let alive = File::create_new(dir.join(ALIVE))?;
+            alive.lock()?;
+            *at = Some((dir, alive));
+        }
+        let path = at.as_ref().map(|(d, _)| d.join(format!("{nth}.pdf"))).ok_or(std::io::ErrorKind::NotFound)?;
+        drop(at);
+        Ok((File::create_new(&path)?, path))
+    }
+}
+
+impl Drop for Inbox {
+    fn drop(&mut self) {
+        let made = lock(&self.0).take();
+        if let Some((dir, alive)) = made {
+            drop(alive);
+            // Files in it that are still held have nobody left to go to.
+            std::fs::remove_dir_all(dir).unwrap_or_default();
+        }
+    }
 }
 
 fn remove(p: PathBuf) {
-    // A copy of ours that nothing needs; the system clears the folder too.
+    // A copy of ours that nothing needs; the folder goes with the process.
     std::fs::remove_file(p).unwrap_or_default();
 }
 
@@ -94,12 +141,12 @@ pub(super) fn file_name(m: &Meta) -> String {
 }
 
 /// The body into a file of ours: a whole PDF, or an error and no file.
-pub(super) fn receive(h: &Head, body: &mut Body) -> Result<(Held, String), Reply> {
+pub(super) fn receive(inbox: &Inbox, h: &Head, body: &mut Body) -> Result<(Held, String), Reply> {
     if h.length > lanti_library::ingest::MAX_PDF_BYTES {
         return Err(Reply::error(413, "too_large", "the PDF is larger than 512 MiB"));
     }
     let io = |e: std::io::Error| Reply::error(500, "io", &format!("the PDF couldn't be received: {e}"));
-    let (mut f, path) = temporary().map_err(io)?;
+    let (mut f, path) = inbox.file().map_err(io)?;
     let held: Held = DropGuard::new(path, remove);
     let (mut hash, mut got, mut buf) = (blake3::Hasher::new(), 0u64, vec![0u8; 256 << 10]);
     loop {

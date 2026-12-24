@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::mem::DropGuard;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -112,17 +113,48 @@ struct Slot {
 }
 
 #[derive(Default)]
-pub struct Sessions(Mutex<HashMap<String, Slot>>);
+pub struct Sessions {
+    all: Mutex<HashMap<String, Slot>>,
+    /// A thread is there to prune them ([`Sessions::clear_later`]).
+    clearing: AtomicBool,
+}
 
 pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Sessions {
+    /// Forget the sessions nobody came back to. Whether any is left.
+    fn prune(&self) -> bool {
+        let mut all = lock(&self.all);
+        all.retain(|_, s| s.touched.elapsed() < KEPT || Arc::strong_count(&s.session) > 1);
+        !all.is_empty()
+    }
+
+    /// A PDF waits for an answer: forgotten in its time though no other request comes.
+    pub fn clear_later(this: &Arc<Self>) {
+        if this.clearing.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let all = Arc::downgrade(this);
+        let wait = move || {
+            loop {
+                std::thread::sleep(KEPT);
+                let Some(s) = all.upgrade() else { return };
+                if !s.prune() {
+                    s.clearing.store(false, Ordering::Release);
+                    return;
+                }
+            }
+        };
+        // Without a thread it goes with the next save.
+        std::thread::Builder::new().name("connector-sessions".into()).spawn(wait).map(drop).unwrap_or_default();
+    }
+
     /// The session `id`, made if it's new. `None` when it is there for another request.
     pub fn begin(&self, id: &str, request: &str) -> Option<Arc<Mutex<Session>>> {
-        let mut all = lock(&self.0);
-        all.retain(|_, s| s.touched.elapsed() < KEPT || Arc::strong_count(&s.session) > 1);
+        self.prune();
+        let mut all = lock(&self.all);
         let slot = all.entry(id.to_string()).or_insert_with(|| Slot { request: request.to_string(), touched: Instant::now(), session: Arc::default() });
         let found = (slot.request == request).then(|| Arc::clone(&slot.session));
         drop(all);
@@ -130,7 +162,7 @@ impl Sessions {
     }
 
     pub fn get(&self, id: &str) -> Option<Arc<Mutex<Session>>> {
-        let mut all = lock(&self.0);
+        let mut all = lock(&self.all);
         let slot = all.get_mut(id)?;
         slot.touched = Instant::now();
         let found = Arc::clone(&slot.session);
@@ -140,6 +172,6 @@ impl Sessions {
 
     /// Nothing came of it: the same id may try again.
     pub fn forget(&self, id: &str) {
-        lock(&self.0).remove(id);
+        lock(&self.all).remove(id);
     }
 }

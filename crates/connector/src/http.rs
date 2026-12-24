@@ -6,14 +6,37 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// A head's most bytes. `X-Metadata` carries a title and an address; nothing else is long.
 const MAX_HEAD: u64 = 64 << 10;
 /// The most read of a body nobody wants, only to throw it away.
 const MAX_DRAINED: u64 = 1 << 30;
-/// How long a peer may stay silent. A PDF comes from the browser's memory, at once.
+/// How long a request's head may take, all of it: the extension sends it at once. Were it only
+/// that no read may be silent for long, a few connections that say a byte now and then would keep
+/// the extension out for good.
+const HEAD: Duration = Duration::from_secs(5);
+/// How long a body may take beside a second for each MiB: a PDF comes from the browser's memory.
+const BODY: Duration = Duration::from_secs(30);
+/// How long the peer may leave an answer unread.
 const SILENCE: Duration = Duration::from_secs(30);
+
+/// A connection read from until a moment, however the bytes come.
+pub struct Timed {
+    s: TcpStream,
+    until: Instant,
+}
+
+impl Read for Timed {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        self.s.set_read_timeout(Some(left))?;
+        self.s.read(buf)
+    }
+}
 
 /// A request's line and headers.
 pub struct Head {
@@ -68,13 +91,12 @@ fn invalid(m: &str) -> std::io::Error {
 }
 
 /// The body, never read past its length.
-pub type Body = std::io::Take<BufReader<TcpStream>>;
+pub type Body = std::io::Take<BufReader<Timed>>;
 
 /// A request's head read from `s`, and the body still to be read.
 pub fn read(s: TcpStream) -> std::io::Result<(Head, Body)> {
-    s.set_read_timeout(Some(SILENCE))?;
     s.set_write_timeout(Some(SILENCE))?;
-    let mut r = BufReader::new(s).take(MAX_HEAD);
+    let mut r = BufReader::new(Timed { s, until: Instant::now() + HEAD }).take(MAX_HEAD);
     let mut line = || {
         let mut l = Vec::new();
         r.read_until(b'\n', &mut l)?;
@@ -106,7 +128,9 @@ pub fn read(s: TcpStream) -> std::io::Result<(Head, Body)> {
         return Err(invalid("a body of unknown length"));
     }
     let length = head.length;
-    Ok((head, r.into_inner().take(length)))
+    let mut r = r.into_inner();
+    r.get_mut().until = Instant::now() + BODY + Duration::from_secs(length.min(MAX_DRAINED) >> 20);
+    Ok((head, r.take(length)))
 }
 
 /// Why a request isn't let in, if it isn't (spec 7.5). Any web page
@@ -144,7 +168,7 @@ pub fn refused(h: &Head, port: u16) -> Option<Reply> {
 /// it, and the extension would see "nothing answers here" instead of the reply.
 pub fn answer(mut body: Body, r: &Reply) -> std::io::Result<()> {
     std::io::copy(&mut (&mut body).take(MAX_DRAINED), &mut std::io::sink())?;
-    let mut s = body.into_inner().into_inner();
+    let mut s = body.into_inner().into_inner().s;
     let reason = match r.status {
         200 => "OK",
         201 => "Created",

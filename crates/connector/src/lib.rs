@@ -41,8 +41,9 @@ pub(crate) const ZOTERO_VERSION: &str = "11.0";
 /// The version of what is ours in the answers (`lanti`), for our own extension.
 pub(crate) const OURS: u32 = 1;
 
-/// Connections answered at once; the extension opens a few.
-const MAX_CONNECTIONS: usize = 16;
+/// Connections answered at once; the extension opens a few. Each may be a thread that waits a few
+/// seconds for a head that never comes, so there is room for some of those.
+const MAX_CONNECTIONS: usize = 64;
 
 /// A project, and a collection in it (empty: the top).
 #[derive(Clone, Debug, PartialEq, Eq)]

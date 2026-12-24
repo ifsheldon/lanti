@@ -6,7 +6,7 @@
 //! nothing here keeps a copy that could be stale.
 
 use crate::http::{Body, Head, Reply};
-use crate::received::{self, Chosen};
+use crate::received::{self, Chosen, Inbox};
 use crate::session::{Saved, Session, Sessions, Takes, lock};
 use crate::{API_VERSION, Event, Host, OURS, Place, What};
 use lanti_library::ingest::dup::Index;
@@ -28,7 +28,8 @@ pub(super) type Answered = Result<Reply, Reply>;
 
 pub struct Service {
     pub(super) host: Arc<dyn Host>,
-    pub(super) sessions: Sessions,
+    pub(super) sessions: Arc<Sessions>,
+    inbox: Inbox,
     /// Places by the number the extension gets for them: it never sees or sends a path.
     pub(super) places: Mutex<HashMap<u64, Place>>,
     pub(super) recent: Mutex<Vec<Place>>,
@@ -70,7 +71,7 @@ fn icon(kind: &str) -> &'static str {
 
 impl Service {
     pub fn new(host: Arc<dyn Host>) -> Self {
-        Service { host, sessions: Sessions::default(), places: Mutex::default(), recent: Mutex::default() }
+        Service { host, sessions: Arc::default(), inbox: Inbox::new(), places: Mutex::default(), recent: Mutex::default() }
     }
 
     pub fn handle(&self, h: &Head, body: &mut Body) -> Reply {
@@ -278,7 +279,7 @@ impl Service {
         if let Some(r) = early {
             return Err(r);
         }
-        let (file, hash) = received::receive(h, body)?;
+        let (file, hash) = received::receive(&self.inbox, h, body)?;
         let mut s = lock(&session);
         let at = find(&s)?;
         let i = &mut s.items[at];
@@ -341,7 +342,7 @@ impl Service {
         let id = h.query("sessionID").ok_or_else(|| Reply::error(400, "SESSION_ID_NOT_PROVIDED", "sessionID is missing"))?;
         // Known before the bytes are read.
         self.wanted(m.chosen.to.as_deref())?;
-        let (file, hash) = received::receive(h, body)?;
+        let (file, hash) = received::receive(&self.inbox, h, body)?;
         let (attachment, title, url, file_name) = (m.id.clone(), m.title.clone(), web::public_url(&m.url), received::file_name(&m));
         self.begin(id, &format!("pdf {hash}"), m.chosen, |s, p| {
             let project = self.open(&p.root)?;
@@ -351,7 +352,9 @@ impl Service {
             let r = Ingest::new(&mut lib, self.host.services()).add_received(&got, &self.options(&p.collection, &s.tags, false));
             saved.file = Some((file, got));
             self.went(&mut saved, &lib, r);
-            if saved.takes != Takes::Undecided {
+            if saved.takes == Takes::Undecided {
+                Sessions::clear_later(&self.sessions);
+            } else {
                 saved.file = None;
             }
             let failed = saved.error.clone().filter(|_| saved.status == "failed");
