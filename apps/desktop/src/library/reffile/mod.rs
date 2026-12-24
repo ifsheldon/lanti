@@ -94,10 +94,10 @@ impl Default for Lane {
 }
 
 enum News {
-    /// A tab's file, read.
-    Read(u64, Result<Box<Content>, Unreadable>),
+    /// A tab's file, read when the tab was at this version.
+    Read(u64, u64, Result<Box<Content>, Unreadable>),
     /// Read in place of its changes, for a closing.
-    Again(u64, Option<Closing>, Result<Box<Content>, Unreadable>),
+    Again(u64, u64, Option<Closing>, Result<Box<Content>, Unreadable>),
     /// The `.bib` for the changes to this file, should there be any.
     Ahead(u64, Arc<RefFile>, Box<Form>),
     Converted(Box<Writing>),
@@ -151,8 +151,8 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     while let Ok(n) = s.library.files.lane.rx.try_recv() {
         changed = true;
         match n {
-            News::Read(id, read) => landed(s, id, read),
-            News::Again(id, how, read) => landed_over(s, id, how, read, tx),
+            News::Read(id, of, read) => landed(s, id, of, read),
+            News::Again(id, of, how, read) => landed_over(s, id, of, how, read, tx),
             News::Ahead(id, of, bib) => {
                 if let Some(d) = find(s, id).filter(|d| d.is_at(&of)) {
                     d.ahead = Some(*bib);
@@ -167,17 +167,25 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     }
     changed |= ask::next(s, tx);
     for id in s.library.files.watch.changed() {
+        if let Some(d) = find(s, id) {
+            d.look = true;
+        }
+    }
+    let asked = ask::of_entries(s);
+    let look: Vec<u64> = s.library.files.open.iter().filter(|d| d.look && !d.held(asked)).map(|d| d.id).collect();
+    for id in look {
         load(s, id);
     }
     changed | mark(s)
 }
 
-/// A file read: for the first time, or because it changed on disk.
-fn landed(s: &mut App, id: u64, read: Result<Box<Content>, Unreadable>) {
+/// A file read: for the first time, or because it changed on disk. One of a version (`of`) the tab
+/// isn't at any more, or that is in use now, is read again.
+fn landed(s: &mut App, id: u64, of: u64, read: Result<Box<Content>, Unreadable>) {
+    let asked = ask::of_entries(s);
     let Some(d) = find(s, id) else { return };
     match read {
-        // From before what is being written now is: the write looks for others' changes itself.
-        _ if d.saving.is_some() => {}
+        _ if d.version != of || d.held(asked) => d.look = true,
         // The app's own save, or a change back.
         Ok(c) if d.content.as_ref().is_some_and(|have| have.disk == c.disk) => {}
         Ok(_) if d.dirty() => ask::later(s, ask::Ask::Changed(id, None)),
@@ -203,10 +211,16 @@ fn landed(s: &mut App, id: u64, read: Result<Box<Content>, Unreadable>) {
 }
 
 /// A file read in place of its changes, which were let go of for `closing`.
-fn landed_over(s: &mut App, id: u64, closing: Option<Closing>, read: Result<Box<Content>, Unreadable>, tx: &mut Tx) {
+fn landed_over(s: &mut App, id: u64, of: u64, closing: Option<Closing>, read: Result<Box<Content>, Unreadable>, tx: &mut Tx) {
+    let asked = ask::of_entries(s);
     let Some(d) = find(s, id) else { return };
     d.busy = false;
     match read {
+        // Changed since: those changes weren't let go of.
+        _ if d.version != of || d.held(asked) => {
+            d.look = true;
+            crate::edit::call_off(s, closing);
+        }
         Ok(c) => {
             d.take(*c);
             prepare(s, id);

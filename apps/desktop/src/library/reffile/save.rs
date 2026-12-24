@@ -54,7 +54,7 @@ pub(super) fn save(s: &mut App, id: u64, closing: Option<Closing>, over: bool, t
     }
     let Some(c) = &d.content else { return };
     let (path, file, disk) = (d.path.clone(), Arc::clone(&c.now.file), Arc::clone(&c.disk));
-    d.saving = Some(Saving { file: Arc::clone(&file), again: false, closing });
+    d.saving = Some(Saving::new(&file, closing));
     run(lane, move || {
         // Gone is no one's change: it is written again.
         if !over && std::fs::read(&path).is_ok_and(|now| now != *disk) {
@@ -76,11 +76,12 @@ pub(super) fn saved_to(s: &mut App, id: u64, done: Result<Option<Arc<[u8]>>, Str
             after(s, id, tx);
         }
         Ok(None) => {
-            let closing = d.saving.take().and_then(|w| w.closing);
+            let closing = not_written(s, id);
             ask::later(s, ask::Ask::Changed(id, closing));
         }
         Err(why) => {
-            let (name, closing) = (d.name(), d.saving.take().and_then(|w| w.closing));
+            let name = d.name();
+            let closing = not_written(s, id);
             failed(s, t::library_file_couldnt_save(name), why);
             crate::edit::call_off(s, closing);
         }
@@ -91,15 +92,38 @@ pub(super) fn saved_to(s: &mut App, id: u64, done: Result<Option<Arc<[u8]>>, Str
 fn wrote(d: &mut Doc, bytes: Arc<[u8]>) {
     let as_written = d.saving.as_ref().is_some_and(|w| d.is_at(&w.file));
     d.saved = as_written.then_some(d.undo.len());
+    d.version += 1;
     if let Some(c) = &mut d.content {
         c.disk = bytes;
     }
 }
 
+/// A write of tab `id` is over. The next begins, if one waits, and has what waited for this one:
+/// `None` then.
+fn over(s: &mut App, id: u64) -> Option<Saving> {
+    let mut was = find(s, id)?.saving.take()?;
+    if was.next.is_empty() {
+        return Some(was);
+    }
+    let (w, to) = was.next.remove(0);
+    write_to(s, w, to);
+    if let Some(now) = &mut find(s, id)?.saving {
+        (now.again, now.closing, now.next) = (was.again, was.closing.or(now.closing), was.next);
+    }
+    None
+}
+
+/// It couldn't be written: the closing that waited for it, which doesn't go on.
+fn not_written(s: &mut App, id: u64) -> Option<Closing> {
+    let closing = find(s, id)?.saving.as_mut()?.closing.take();
+    over(s, id);
+    closing
+}
+
 /// Tab `id`'s file is written: what waited for that goes on.
 fn after(s: &mut App, id: u64, tx: &mut Tx) {
+    let Some(w) = over(s, id) else { return };
     let Some(d) = find(s, id) else { return };
-    let Some(w) = d.saving.take() else { return };
     if w.again && d.dirty() {
         return save(s, id, w.closing, false, tx);
     }
@@ -226,7 +250,10 @@ fn write_to(s: &mut App, w: Box<Writing>, to: PathBuf) {
     let lane = s.library.files.lane.tx.clone();
     let id = w.id;
     let Some(d) = find(s, id) else { return };
-    d.saving = Some(Saving { file: Arc::clone(&w.file), again: false, closing: w.closing });
+    if let Some(now) = &mut d.saving {
+        return now.next.push((w, to));
+    }
+    d.saving = Some(Saving::new(&w.file, w.closing));
     let place = to.clone();
     run(lane, move || {
         if let Err(why) = write(&to, w.made.text.as_bytes()) {
@@ -239,18 +266,19 @@ fn write_to(s: &mut App, w: Box<Writing>, to: PathBuf) {
 }
 
 pub(super) fn unwritten(s: &mut App, id: u64, to: &Path, why: String) {
-    let Some(d) = find(s, id) else { return };
-    let closing = d.saving.take().and_then(|w| w.closing);
+    let closing = not_written(s, id);
     failed(s, t::library_file_couldnt_save(name_of(to)), why);
     crate::edit::call_off(s, closing);
 }
 
 /// A file written: the tab goes on as it (Save As), or stays (Convert), and it is said.
 pub(super) fn written(s: &mut App, w: Writing, path: PathBuf, content: Option<Box<Content>>, tx: &mut Tx) {
+    let asked = ask::of_entries(s);
     let Some(d) = find(s, w.id) else { return };
     let name = name_of(&path);
-    // Changed since it was made: the tab stays the file it was, those changes with it.
-    if w.to.is_some() && d.is_at(&w.file) {
+    // Changed since it was made, or being changed: the tab stays the file it was, those changes
+    // with it.
+    if w.to.is_some() && d.is_at(&w.file) && (w.stays_itself() || !d.in_use(asked)) {
         if w.stays_itself() {
             // The same text: what was done stays to be undone.
             d.path = path;

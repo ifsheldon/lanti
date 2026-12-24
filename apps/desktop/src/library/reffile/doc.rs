@@ -1,6 +1,7 @@
 //! One open file as its tab has it: what it holds, the changes made to undo, and what the table
 //! shows of it.
 
+use super::ask::Writing;
 use super::{FieldEdit, TABLE, view};
 use crate::edit::Closing;
 use lanti_library::columns::Column;
@@ -91,6 +92,14 @@ pub(super) struct Saving {
     pub(super) again: bool,
     /// The closing that waits for it.
     pub(super) closing: Option<Closing>,
+    /// What is written after it, and where: two at once couldn't tell whose end it was.
+    pub(super) next: Vec<(Box<Writing>, PathBuf)>,
+}
+
+impl Saving {
+    pub(super) fn new(file: &Arc<RefFile>, closing: Option<Closing>) -> Saving {
+        Saving { file: Arc::clone(file), again: false, closing, next: Vec::new() }
+    }
 }
 
 /// One change of the text: what was at `at`, and what is there now. The texts themselves would
@@ -141,6 +150,11 @@ pub struct Doc {
     pub(super) ahead: Option<Form>,
     pub(super) undo: Vec<Step>,
     pub(super) redo: Vec<Step>,
+    /// Raised by every change of what it holds or of what is known to be on the disk: a reading
+    /// begun before one is of another state.
+    pub(super) version: u64,
+    /// The file on the disk is to be read again, once nothing holds it ([`Doc::held`]).
+    pub(super) look: bool,
     /// How many changes the file on disk has; `None`: it is at none of these states.
     pub(super) saved: Option<usize>,
     /// The entries that are in the project shown, by their items' folders.
@@ -166,7 +180,7 @@ impl Doc {
     pub(super) fn new(id: u64, path: PathBuf) -> Doc {
         let mut table = TableState::new().key(TABLE).multi_select(true);
         view::put_columns(&mut table);
-        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), saved: Some(0), here: Vec::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, busy: false, saving: None }
+        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), version: 0, look: false, saved: Some(0), here: Vec::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, busy: false, saving: None }
     }
 
     /// The tab's id in the strip (a document's is a number alone).
@@ -230,6 +244,7 @@ impl Doc {
     pub(super) fn put(&mut self, file: RefFile) {
         let Some(c) = &mut self.content else { return };
         c.now.put(file);
+        self.version += 1;
         self.stale = true;
         self.refilter();
     }
@@ -237,6 +252,18 @@ impl Doc {
     /// Whether `file` is what it holds now.
     pub(super) fn is_at(&self, file: &Arc<RefFile>) -> bool {
         self.file().is_some_and(|f| Arc::ptr_eq(f, file))
+    }
+
+    /// Whether someone is in the middle of something with what it holds: a field's text being
+    /// typed, or a question about its entries (`asked`: [`ask::of_entries`](super::ask::of_entries)).
+    pub(super) fn in_use(&self, asked: bool) -> bool {
+        self.content.is_some() && (asked || self.field.is_some() || self.adding.is_some())
+    }
+
+    /// Whether what is on the disk can't be looked at now: not while it is in use, nor while the
+    /// file is being written.
+    pub(super) fn held(&self, asked: bool) -> bool {
+        self.in_use(asked) || self.saving.is_some()
     }
 
     /// `how` goes on once what is being written is: false when nothing is.
@@ -248,6 +275,7 @@ impl Doc {
     pub(super) fn take(&mut self, content: Content) {
         let was = self.selected().and_then(|i| Some(self.content.as_ref()?.now.items.get(i)?.key.clone()));
         self.content = Some(content);
+        self.version += 1;
         self.broken = None;
         (self.origin, self.ahead) = (None, None);
         (self.undo, self.redo, self.saved) = (Vec::new(), Vec::new(), Some(0));
@@ -274,6 +302,7 @@ impl Doc {
     /// `form` shows, and the one that did is what is left.
     fn turn(&mut self, mut form: Form) -> Option<Form> {
         std::mem::swap(&mut form.shown, &mut self.content.as_mut()?.now);
+        self.version += 1;
         self.stale = true;
         self.refilter();
         Some(form)
