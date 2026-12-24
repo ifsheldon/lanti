@@ -5353,7 +5353,11 @@ library-quit-adding-title = { $count ->
 }
 # Library view: under it. $app is the app's name.
 library-quit-adding-about = { $app } quits by itself once everything is in. If you quit now, what’s left isn’t added.
-# Library view: the question's button: quits at once, what's left isn't added.
+# Library view: the same question when nothing is being added, but items are still being moved, copied, renamed or put in the trash.
+library-quit-changing-title = Still making changes to your library
+# Library view: under it. $app is the app's name.
+library-quit-changing-about = { $app } quits by itself once everything is moved, copied, renamed or deleted. If you quit now, what’s left isn’t done.
+# Library view: either question's button: quits at once, what's left isn't added or done.
 library-quit-now = Quit now
 # Library view: why text pasted or typed can't be added.
 library-nothing-to-add = There’s no DOI, arXiv id, URL or reference (BibTeX, RIS and others) in this.

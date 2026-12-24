@@ -34,8 +34,6 @@ pub enum News {
     Left(Box<ingest::Left>),
     /// An input this window added, the same as a paper that was on its way to the trash: again.
     Again(Box<ingest::Job>),
-    /// What this window asked for while another move ran: its turn.
-    Go(Box<moves::Todo>),
     /// The key this window gave an item is its own now, at this folder; or why not.
     Keyed(moves::NewKey, Result<PathBuf, Error>),
     /// The collection this window named is there; or why not.
@@ -95,6 +93,8 @@ pub struct Back {
     /// The project each window shows: one none does is dropped.
     viewing: RefCell<BTreeMap<Id, PathBuf>>,
     news: RefCell<BTreeMap<Id, VecDeque<News>>>,
+    /// How many times something asked for couldn't be done: a quit that waited for it stops.
+    refusals: Cell<u64>,
     rev: Cell<u64>,
     /// Bumped whenever something a window draws is another: it draws again.
     drawn: Cell<u64>,
@@ -121,6 +121,7 @@ impl Back {
             open: RefCell::default(),
             viewing: RefCell::default(),
             news: RefCell::default(),
+            refusals: Cell::new(0),
             rev: Cell::new(0),
             drawn: Cell::new(0),
             remember: RefCell::default(),
@@ -159,6 +160,9 @@ impl Back {
     /// For window `to`; when it has closed, for the one last used.
     pub(super) fn tell(&self, to: Id, n: News) {
         let to = if self.windows.is_open(to) { to } else { self.windows.last_used().unwrap_or(to) };
+        if matches!(n, News::Failed(_) | News::Keyed(_, Err(_)) | News::Named(_, Err(_))) {
+            self.refusals.set(self.refusals.get() + 1);
+        }
         self.news.borrow_mut().entry(to).or_default().push_back(n);
         self.redraw();
     }
@@ -172,6 +176,19 @@ impl Back {
 
     pub(super) fn news(&self, me: Id) -> VecDeque<News> {
         self.news.borrow_mut().remove(&me).unwrap_or_default()
+    }
+
+    /// Of the news for window `me`, that of folders that are elsewhere now.
+    pub(super) fn went(&self, me: Id) -> VecDeque<News> {
+        let mut news = self.news.borrow_mut();
+        let Some(all) = news.get_mut(&me) else { return VecDeque::new() };
+        let (went, rest): (VecDeque<News>, VecDeque<News>) = std::mem::take(all).into_iter().partition(|n| matches!(n, News::Renamed(..) | News::Moved(_)));
+        *all = rest;
+        went
+    }
+
+    pub(super) fn refusals(&self) -> u64 {
+        self.refusals.get()
     }
 
     /// Window `id` closed (after `Windows::closed`): what it was waiting for goes on for the one
@@ -188,7 +205,7 @@ impl Back {
         let left = self.news.borrow_mut().remove(&id).unwrap_or_default();
         for n in left {
             // The rest was about its own tabs.
-            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Left(_) | News::Again(_) | News::Go(_) | News::Keyed(..) | News::Named(..)) {
+            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Left(_) | News::Again(_) | News::Keyed(..) | News::Named(..)) {
                 self.tell(to, n);
             }
         }
@@ -362,8 +379,9 @@ impl Back {
         self.pump_remember();
         self.pump_complete();
         let ingest = self.pump_ingest();
-        let trash = self.pump_trash();
+        // The trash after the moves: a Delete waits for what is on its way.
         self.pump_moves();
+        let trash = self.pump_trash(Duration::ZERO);
         self.pump_shelf();
         let import = self.pump_import();
         watch.into_iter().chain(ingest).chain(trash).chain(import).min()

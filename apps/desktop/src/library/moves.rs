@@ -23,6 +23,7 @@ use lanti_library::{Error, Project, collection, delete};
 use reader_i18n::t;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use rune::time::Instant;
 use std::time::Duration;
 
 /// Items or collections moved, copied or linked into a collection.
@@ -165,6 +166,18 @@ impl Moves {
         self.all().any(|t| matches!(t, Todo::Name(_)))
     }
 
+    fn start(&mut self, window: Id, todo: Todo) {
+        if self.going.is_some() {
+            // A Paste held down is one paste more, not thirty.
+            if !self.waiting.iter().any(|(_, t)| t.same_paste(&todo)) {
+                self.waiting.push_back((window, todo));
+            }
+            return;
+        }
+        let work = todo.clone();
+        self.going = Some(Going { window, todo, job: Job::spawn("library-move", move || work.run()) });
+    }
+
     /// Window `from` closed: what it asked for is said in `to`.
     pub(super) fn hand_over(&mut self, from: Id, to: Id) {
         let theirs = self.going.iter_mut().map(|g| &mut g.window).chain(self.waiting.iter_mut().map(|(w, _)| w));
@@ -187,16 +200,7 @@ pub(super) fn run(s: &mut App, todo: Todo) {
 
 /// Do `todo` now, or once what is under way has landed.
 pub(super) fn start(s: &App, todo: Todo) {
-    let mut m = s.library.back.moves.borrow_mut();
-    if m.going.is_some() {
-        // A Paste held down is one paste more, not thirty.
-        if !m.waiting.iter().any(|(_, t)| t.same_paste(&todo)) {
-            m.waiting.push_back((s.library.me, todo));
-        }
-        return;
-    }
-    let work = todo.clone();
-    m.going = Some(Going { window: s.library.me, todo, job: Job::spawn("library-move", move || work.run()) });
+    s.library.back.moves.borrow_mut().start(s.library.me, todo);
 }
 
 fn read(root: &Path) -> Result<Library, Error> {
@@ -299,19 +303,27 @@ impl Back {
         self.land(Duration::ZERO);
     }
 
-    /// Quitting: one under way is waited for, 2 s at most (a trash is too). Ended between moving
-    /// an item and putting its links right, it would leave them leading nowhere.
-    pub(super) fn quit_moves(&self) {
-        self.land(Duration::from_secs(2));
+    /// Quitting without waiting any longer: until `until` for the one under way and those after
+    /// it. Ended between moving an item and putting its links right, it would leave them leading
+    /// nowhere. What isn't done by then isn't done.
+    pub(super) fn quit_moves(&self, until: Instant) {
+        while self.land(until.saturating_duration_since(Instant::now())) {}
+        if std::mem::take(&mut *self.moves.borrow_mut()).busy() {
+            tracing::warn!("quitting before the items on their way were moved");
+        }
     }
 
-    fn land(&self, wait: Duration) {
-        let (g, outcome, next) = {
+    /// The one under way taken in when it's done, within `wait`: true when it was.
+    fn land(&self, wait: Duration) -> bool {
+        let (g, outcome) = {
             let mut m = self.moves.borrow_mut();
-            let Some(o) = m.going.as_ref().and_then(|g| g.job.wait(wait)) else { return };
-            let Some(g) = m.going.take() else { return };
+            let Some(o) = m.going.as_ref().and_then(|g| g.job.wait(wait)) else { return false };
+            let Some(g) = m.going.take() else { return false };
             let o = o.unwrap_or_else(|e| g.todo.refused(&e));
-            (g, o, m.waiting.pop_front())
+            if let Some((window, todo)) = m.waiting.pop_front() {
+                m.start(window, todo);
+            }
+            (g, o)
         };
         match (&g.todo, outcome) {
             (Todo::Carry(c), Outcome::Carried(r)) => self.carried(g.window, c, r),
@@ -343,10 +355,8 @@ impl Back {
         for root in g.todo.roots() {
             self.rescan(root);
         }
-        if let Some((w, todo)) = next {
-            self.tell(w, News::Go(Box::new(todo)));
-        }
         self.redraw();
+        true
     }
 
     fn keyed(&self, to: Id, k: &NewKey, r: Result<(RenamePlan, Vec<Unlinked>), Error>) {

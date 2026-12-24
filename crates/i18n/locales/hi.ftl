@@ -3388,6 +3388,8 @@ library-quit-adding-title = { $count ->
    *[other] { $count } आइटम अभी जोड़े जा रहे हैं
 }
 library-quit-adding-about = सब कुछ जुड़ जाने पर { $app } अपने आप बंद हो जाएगा। अभी बाहर निकलने पर बाकी आइटम नहीं जोड़े जाएँगे।
+library-quit-changing-title = लाइब्रेरी में अभी बदलाव हो रहे हैं
+library-quit-changing-about = सब कुछ ले जाने, कॉपी करने, नाम बदलने या मिटाने के बाद { $app } अपने आप बंद हो जाएगा। अभी बाहर निकलने पर बाकी बदलाव नहीं होंगे।
 library-quit-now = अभी बाहर निकलें
 library-nothing-to-add = इसमें कोई DOI, arXiv id, URL या संदर्भ (BibTeX, RIS आदि) नहीं है।
 library-bibtex-unreadable = यह BibTeX पढ़ा नहीं जा सका।

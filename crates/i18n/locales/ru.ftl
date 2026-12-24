@@ -3590,6 +3590,8 @@ library-quit-adding-title = { $count ->
    *[other] Ещё добавляется { $count } записей
 }
 library-quit-adding-about = { $app } завершит работу сам, когда всё будет добавлено. Если завершить сейчас, оставшееся не добавится.
+library-quit-changing-title = Библиотека ещё изменяется
+library-quit-changing-about = { $app } завершит работу сам, когда всё будет перемещено, скопировано, переименовано или удалено. Если завершить сейчас, оставшееся не выполнится.
 library-quit-now = Завершить сейчас
 library-nothing-to-add = Здесь нет DOI, идентификатора arXiv, URL или библиографических записей (BibTeX, RIS и других).
 library-bibtex-unreadable = Не удаётся прочитать этот BibTeX.

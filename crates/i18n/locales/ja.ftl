@@ -3187,6 +3187,8 @@ library-quit-adding-title = { $count ->
    *[other] { $count } 件を追加中です
 }
 library-quit-adding-about = すべて追加し終えると、{ $app } は自動的に終了します。今すぐ終了すると、残りは追加されません。
+library-quit-changing-title = ライブラリを変更中です
+library-quit-changing-about = 移動、コピー、名前の変更、削除がすべて終わると、{ $app } は自動的に終了します。今すぐ終了すると、残りは実行されません。
 library-quit-now = 今すぐ終了
 library-nothing-to-add = DOI、arXiv ID、URL、文献データ（BibTeX、RIS など）のいずれも含まれていません。
 library-bibtex-unreadable = この BibTeX は読み取れません。

@@ -265,6 +265,7 @@ pub fn leave(s: &mut App, i: usize) -> bool {
 
 /// What is typed in every tab, written. What can't be stays in its field, which stays with its tab.
 pub fn commit_all(s: &mut App) {
+    super::catch_up(s);
     for i in 0..s.tabs.len() {
         commit(s, i);
     }

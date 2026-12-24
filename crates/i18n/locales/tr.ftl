@@ -3379,6 +3379,8 @@ library-quit-adding-title = { $count ->
    *[other] { $count } öğe hâlâ ekleniyor
 }
 library-quit-adding-about = Hepsi eklendiğinde { $app } kendiliğinden kapanır. Şimdi çıkarsanız kalanlar eklenmez.
+library-quit-changing-title = Kitaplıkta hâlâ değişiklik yapılıyor
+library-quit-changing-about = Her şey taşındığında, kopyalandığında, yeniden adlandırıldığında veya silindiğinde { $app } kendiliğinden kapanır. Şimdi çıkarsanız kalanlar yapılmaz.
 library-quit-now = Şimdi çık
 library-nothing-to-add = Burada DOI, arXiv kimliği, URL veya kaynakça kaydı (BibTeX, RIS ve diğerleri) yok.
 library-bibtex-unreadable = Bu BibTeX okunamıyor.

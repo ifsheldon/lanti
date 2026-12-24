@@ -207,6 +207,19 @@ impl Pending {
         self.changed();
     }
 
+    /// Deletes waiting for their Undo's time, or on their way.
+    pub(super) fn busy(&self) -> bool {
+        !self.batches.is_empty() || !self.going.is_empty()
+    }
+
+    /// The time is up for the Deletes of window `of`, or of every one.
+    pub(super) fn hurry(&mut self, of: Option<Id>) {
+        let now = Instant::now();
+        for b in self.batches.iter_mut().filter(|b| of.is_none_or(|w| w == b.window)) {
+            b.countdown.until = Some(now);
+        }
+    }
+
     /// Hand `b` to the trash, on a thread.
     fn send(&mut self, b: Batch) {
         let plan = b.plan.clone();
@@ -497,65 +510,26 @@ fn refused(plan: &Plan, e: &Error) -> Deleted {
 /// Every Delete of this window's still waiting goes to the trash now (it goes to another project):
 /// Undo can't be offered for a project no longer shown.
 pub fn flush(s: &App) {
-    let mut p = s.library.back.trash.borrow_mut();
-    let mine: Vec<Batch> = p.batches.extract_if(.., |b| b.window == s.library.me).collect();
-    for b in mine {
-        p.send(b);
-    }
-}
-
-/// Quitting: what's waiting goes to the trash now, before the process ends, and what was kept
-/// of each item that went is forgotten (as `pump_trash` does). Batches already handed to a thread
-/// (their time just up) are waited for, 2 s in all, so theirs are forgotten too. Runs before the
-/// remembered state's last flush (`super::on_quit`), so the forgetting is written.
-pub(super) fn on_quit(back: &Back) {
-    let (batches, going) = {
-        let mut p = back.trash.borrow_mut();
-        (std::mem::take(&mut p.batches), std::mem::take(&mut p.going))
-    };
-    let mut gone: Vec<(PathBuf, String)> = Vec::new();
-    for b in batches {
-        let went = b.plan.apply(&lanti_trash::Trash).unwrap_or_else(|e| refused(&b.plan, &e));
-        for (dir, key, r) in went.items {
-            match r {
-                Ok(()) => gone.push((b.root.clone(), key)),
-                Err(e) => tracing::warn!("couldn't move {} to the trash: {e}", dir.display()),
-            }
-        }
-        for (dir, e) in went.unlinked {
-            tracing::warn!("couldn't update the link {}: {e}", dir.display());
-        }
-        for (f, r) in went.folders {
-            if let Err(e) = r {
-                tracing::warn!("couldn't move {} to the trash: {e}", f.display());
-            }
-        }
-    }
-    let until = Instant::now() + Duration::from_secs(2);
-    for g in going {
-        if let Some(Ok(Ok(Deleted { items: done, .. }))) = g.job.wait(until.saturating_duration_since(Instant::now())) {
-            gone.extend(done.into_iter().filter(|(_, _, r)| r.is_ok()).map(|(_, key, _)| (g.root.clone(), key)));
-        }
-    }
-    for (root, key) in gone {
-        remember::forget(back, &root, &key);
-    }
+    s.library.back.trash.borrow_mut().hurry(Some(s.library.me));
+    super::wake();
 }
 
 impl Back {
     /// Batches whose time is up handed to the trash, and the trash's answers: the folders gone
-    /// dropped from the table, any it refused back in view with an error pill. How long until the
-    /// next one's time.
-    pub(super) fn pump_trash(&self) -> Option<Duration> {
+    /// dropped from the table, any it refused back in view with an error pill. The answers are
+    /// waited for, `wait` in all. How long until the next one's time.
+    pub(super) fn pump_trash(&self, wait: Duration) -> Option<Duration> {
         let now = Instant::now();
+        // What is on its way to somewhere else gets there first: a Delete is done where it is.
+        let moving = self.moves.borrow().busy();
         let (due, left, answers) = {
             let mut p = self.trash.borrow_mut();
-            let due: Vec<Batch> = p.batches.extract_if(.., |b| b.countdown.until.is_some_and(|until| until <= now)).collect();
+            let due: Vec<Batch> = p.batches.extract_if(.., |b| !moving && b.countdown.until.is_some_and(|until| until <= now)).collect();
             // A batch without a time is held under the pointer.
-            let left = p.batches.iter().filter_map(|b| b.countdown.until).map(|until| until.saturating_duration_since(now)).min();
+            let left = p.batches.iter().filter_map(|b| b.countdown.until).filter_map(|until| until.checked_duration_since(now)).filter(|d| !d.is_zero()).min();
             let mut answers: Vec<(Going, Deleted)> = Vec::new();
             for g in std::mem::take(&mut p.going) {
-                match g.job.poll() {
+                match g.job.wait((now + wait).saturating_duration_since(Instant::now())) {
                     Some(went) => {
                         // None of it: each is back in the table, said why.
                         let went = went.flatten().unwrap_or_else(|e| refused(&g.plan, &e));
@@ -584,6 +558,18 @@ impl Back {
             self.unlinked(g.window, &went.unlinked);
         }
         left
+    }
+
+    /// Quitting without waiting any longer: every Delete goes to the trash now, and is waited for
+    /// until `until`, so that what is kept of its items goes too. One that isn't done by then
+    /// isn't done.
+    pub(super) fn quit_trash(&self, until: Instant) {
+        self.trash.borrow_mut().hurry(None);
+        self.pump_trash(Duration::ZERO);
+        self.pump_trash(until.saturating_duration_since(Instant::now()));
+        if std::mem::take(&mut *self.trash.borrow_mut()).busy() {
+            tracing::warn!("quitting before what was deleted was in the trash");
+        }
     }
 
     /// One batch's answer from the trash.
