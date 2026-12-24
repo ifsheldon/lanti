@@ -29,7 +29,7 @@ use crate::scan::Library;
 use crate::{Error, Result, collection};
 use dup::Rule;
 use land::{BATCH, NewItem, PdfFile, Ready};
-pub(crate) use staged::{remove_path, temp_in};
+pub(crate) use staged::{remove_path, sweep, temp_in};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use version::{Source, ToDownload};

@@ -18,12 +18,12 @@ static TEMP: AtomicU64 = AtomicU64::new(0);
 static SWEPT: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 
 /// What a hidden name of ours starts with, for what is only ever a copy or half a download.
-/// `.moving-` and `.copying-` (`transfer`) aren't among them: a move may hold the only copy.
-const OURS: &[&str] = &[".adding-", ".attach-", ".fetch-"];
+/// `.moving-` (`transfer`) isn't among them: it may be the only copy.
+const OURS: &[&str] = &[".adding-", ".attach-", ".fetch-", ".copying-"];
 
 /// Take away what a killed program left in `dir` more than a day ago: nobody comes back for it, and
 /// a staging folder can hold a whole PDF. Once for each folder in a run.
-pub(super) fn sweep(dir: &Path) {
+pub(crate) fn sweep(dir: &Path) {
     if !SWEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(dir.to_path_buf()) {
         return;
     }
