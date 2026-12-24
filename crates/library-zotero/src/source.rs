@@ -435,27 +435,24 @@ pub fn uri_path(uri: &str) -> Option<String> {
     Some(format!("{lib}/items/{}", key.split(['?', '#', '/']).next()?))
 }
 
-/// Read the database at `at`.
-pub fn read(at: &Location) -> Result<Data> {
-    let path = at.db();
-    let db = open(&path)?;
-    if !db.has("libraries", &["libraryID", "type"]) || !db.has("items", &["itemID", "libraryID", "key", "dateAdded"]) || !db.has("itemAttachments", &["parentItemID", "linkMode"]) {
-        return Err(Error::new("unsupported_zotero", "this isn't a Zotero 5 or newer database: open it once with a current Zotero, which brings it up to date").at(&path));
-    }
-    let mut data = Data::default();
+/// The person's library, then their groups.
+fn libraries(db: &Db) -> Result<Vec<Library>> {
     let groups: HashMap<i64, (i64, String)> = db.rows_if("groups", &["groupID", "libraryID", "name"], "SELECT libraryID, groupID, name FROM groups")?.iter().map(|r| (r.int(0), (r.int(1), r.text(2)))).collect();
+    let mut out = Vec::new();
     for r in db.rows("SELECT libraryID, type FROM libraries ORDER BY type != 'user', libraryID")? {
         let id = r.int(0);
         match r.text(1).as_str() {
-            "user" => data.libraries.push(Library { id, group: None }),
-            "group" => data.libraries.push(Library { id, group: Some(groups.get(&id).cloned().unwrap_or_else(|| (id, format!("Group {id}")))) }),
+            "user" => out.push(Library { id, group: None }),
+            "group" => out.push(Library { id, group: Some(groups.get(&id).cloned().unwrap_or_else(|| (id, format!("Group {id}")))) }),
             // Feeds, and "My Publications" of old: copies of what is elsewhere.
             _ => {}
         }
     }
-    let known: HashSet<i64> = data.libraries.iter().map(|l| l.id).collect();
+    Ok(out)
+}
 
-    let gone: HashSet<i64> = db.rows("SELECT itemID FROM deletedItems")?.iter().map(|r| r.int(0)).collect();
+/// The collections of the `known` libraries that aren't in the trash; those that are, counted.
+fn collections(db: &Db, known: &HashSet<i64>, trashed: &mut HashMap<i64, Trashed>) -> Result<Vec<Collection>> {
     let gone_collections: HashSet<i64> = db.rows_if("deletedCollections", &["collectionID"], "SELECT collectionID FROM deletedCollections")?.iter().map(|r| r.int(0)).collect();
     let mut collections = Vec::new();
     for r in db.rows("SELECT collectionID, libraryID, parentCollectionID, collectionName FROM collections ORDER BY collectionID")? {
@@ -469,19 +466,18 @@ pub fn read(at: &Location) -> Result<Data> {
         while let Some(id) = at {
             steps += 1;
             if gone_collections.contains(&id) || steps > 1000 {
-                data.trashed.entry(c.library).or_default().collections += 1;
+                trashed.entry(c.library).or_default().collections += 1;
                 return false;
             }
             at = parents.get(&id).copied().flatten();
         }
         known.contains(&c.library)
     });
-    data.collections = collections;
+    Ok(collections)
+}
 
-    let mut tags: HashMap<i64, Vec<(String, bool)>> = HashMap::new();
-    for r in db.rows("SELECT it.itemID, t.name, it.type FROM itemTags it JOIN tags t USING (tagID) ORDER BY t.name")? {
-        tags.entry(r.int(0)).or_default().push((r.text(1), r.int(2) == 1));
-    }
+/// Each item's fields, in Zotero's order.
+fn fields(db: &Db) -> Result<HashMap<i64, Vec<(String, String)>>> {
     let mut fields: HashMap<i64, Vec<(String, String)>> = HashMap::new();
     let q = "SELECT d.itemID, f.fieldName, v.value FROM itemData d JOIN fieldsCombined f ON f.fieldID = d.fieldID JOIN itemDataValues v ON v.valueID = d.valueID ORDER BY d.itemID, d.fieldID";
     for r in db.rows(q)? {
@@ -490,6 +486,41 @@ pub fn read(at: &Location) -> Result<Data> {
         let value = if dated { date_text(&value).to_string() } else { value };
         fields.entry(r.int(0)).or_default().push((name, value));
     }
+    Ok(fields)
+}
+
+/// The page each PDF was left at, by library (`u`, `g123`) and key.
+fn pages(db: &Db) -> Result<HashMap<(String, String), u32>> {
+    let mut pages: HashMap<(String, String), u32> = HashMap::new();
+    for r in db.rows_if("syncedSettings", &["setting", "value"], "SELECT setting, value FROM syncedSettings WHERE setting LIKE 'lastPageIndex%'")? {
+        // `lastPageIndex_u_KEY`, `lastPageIndex_g123_KEY`; an EPUB's is a place, not a number.
+        let name = r.text(0);
+        let mut parts = name.split('_').skip(1);
+        if let (Some(lib), Some(key), Ok(p)) = (parts.next(), parts.next(), r.text(1).trim_matches('"').parse()) {
+            pages.insert((lib.to_string(), key.to_string()), p);
+        }
+    }
+    Ok(pages)
+}
+
+/// Read the database at `at`.
+pub fn read(at: &Location) -> Result<Data> {
+    let path = at.db();
+    let db = open(&path)?;
+    if !db.has("libraries", &["libraryID", "type"]) || !db.has("items", &["itemID", "libraryID", "key", "dateAdded"]) || !db.has("itemAttachments", &["parentItemID", "linkMode"]) {
+        return Err(Error::new("unsupported_zotero", "this isn't a Zotero 5 or newer database: open it once with a current Zotero, which brings it up to date").at(&path));
+    }
+    let mut data = Data { libraries: libraries(&db)?, ..Data::default() };
+    let known: HashSet<i64> = data.libraries.iter().map(|l| l.id).collect();
+
+    let gone: HashSet<i64> = db.rows("SELECT itemID FROM deletedItems")?.iter().map(|r| r.int(0)).collect();
+    data.collections = collections(&db, &known, &mut data.trashed)?;
+
+    let mut tags: HashMap<i64, Vec<(String, bool)>> = HashMap::new();
+    for r in db.rows("SELECT it.itemID, t.name, it.type FROM itemTags it JOIN tags t USING (tagID) ORDER BY t.name")? {
+        tags.entry(r.int(0)).or_default().push((r.text(1), r.int(2) == 1));
+    }
+    let mut fields = fields(&db)?;
     let mut creators: HashMap<i64, Vec<Creator>> = HashMap::new();
     let q = "SELECT ic.itemID, c.firstName, c.lastName, c.fieldMode, t.creatorType FROM itemCreators ic JOIN creators c USING (creatorID) JOIN creatorTypes t USING (creatorTypeID) ORDER BY ic.itemID, ic.orderIndex";
     for r in db.rows(q)? {
@@ -503,15 +534,7 @@ pub fn read(at: &Location) -> Result<Data> {
     for r in db.rows_if("itemRelations", &["object"], "SELECT r.itemID, r.object FROM itemRelations r JOIN relationPredicates p USING (predicateID) WHERE p.predicate = 'dc:relation' ORDER BY r.itemID, r.object")? {
         related.entry(r.int(0)).or_default().extend(uri_path(&r.text(1)));
     }
-    let mut pages: HashMap<(String, String), u32> = HashMap::new();
-    for r in db.rows_if("syncedSettings", &["setting", "value"], "SELECT setting, value FROM syncedSettings WHERE setting LIKE 'lastPageIndex%'")? {
-        // `lastPageIndex_u_KEY`, `lastPageIndex_g123_KEY`; an EPUB's is a place, not a number.
-        let name = r.text(0);
-        let mut parts = name.split('_').skip(1);
-        if let (Some(lib), Some(key), Ok(p)) = (parts.next(), parts.next(), r.text(1).trim_matches('"').parse()) {
-            pages.insert((lib.to_string(), key.to_string()), p);
-        }
-    }
+    let pages = pages(&db)?;
 
     let mut objects: HashMap<i64, (Object, String)> = HashMap::new();
     let mut order: Vec<i64> = Vec::new();
