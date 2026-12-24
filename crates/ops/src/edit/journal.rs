@@ -688,6 +688,10 @@ pub fn list(dir: &Path) -> Vec<PathBuf> {
 /// Delete the journal of the document at `path` (saved, or its changes discarded), and the
 /// bytes of the document as opened it may keep beside it (`base_of`, the same file).
 pub fn remove(dir: &Path, path: &Path) -> std::io::Result<()> {
+    // No folder yet: nothing was ever kept, and there is none to sync below.
+    if !dir.exists() {
+        return Ok(());
+    }
     let name = file_name(path);
     // The journal before its base, so none is left without the bytes its edits are on. A folder
     // that can't be written (chmod, a full disk) still lets its files be emptied: an empty journal
