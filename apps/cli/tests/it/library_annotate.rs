@@ -135,6 +135,27 @@ fn a_library_attachment_is_never_written() {
 }
 
 #[test]
+fn an_output_never_replaces_what_the_library_keeps() {
+    let (p, root, dir) = item("write-own");
+    json_in(&p, &root, &["lib", "link", "k", "--collection", "c"]);
+    let own = ["refs/k/ref.bib", "refs/k/metadata.toml", "refs/k/lock.toml", "refs/k/annotation.jsonc", "refs/c/k/link.toml", "lanti.toml"];
+    let read = || own.map(|f| std::fs::read(p.join(f)).ok());
+    let before = read();
+    let pdf = dir.join("k.pdf");
+    for f in own {
+        for args in [&["lib", "bib", "-o", f][..], &["annotate", "export", "@k", "-o", f], &["metadata", "set", pdf.to_str().unwrap(), "--title", "X", "-o", f]] {
+            let (e, code) = err_in(&p, &root, args);
+            assert_eq!((e["code"].as_str(), code), (Some("library_file"), 2), "{args:?}");
+        }
+    }
+    assert_eq!(read(), before);
+    // A paper's own folder has a `ref.bib` too, and that one is an output like any other.
+    std::fs::create_dir(p.join("paper")).unwrap();
+    std::fs::write(p.join("paper/ref.bib"), "").unwrap();
+    json_in(&p, &root, &["lib", "bib", "-o", "paper/ref.bib"]);
+}
+
+#[test]
 fn annotate_a_quote_writes_one_line_to_the_annotation_file() {
     let (p, root, dir) = item("quote");
     let pdf_before = std::fs::read(dir.join("k.pdf")).unwrap();

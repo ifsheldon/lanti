@@ -46,9 +46,8 @@ pub fn save(name: &str, records: Vec<Value>, dry_run: bool) -> Result<Option<Pat
         pages.insert(page, r);
     }
     if !dry_run && !pages.is_empty() {
-        // A new file beside the attachment (never the attachment: the guard in `confine::write`
-        // passes it as an item file), and for an agent's server inside its roots.
-        crate::confine::write(&path.to_string_lossy())?;
+        // The item's own file, which this command keeps; for an agent's server inside its roots.
+        crate::confine::within(&path.to_string_lossy())?;
         let mut out = String::new();
         for v in pages.values() {
             out.push_str(&v.to_string());

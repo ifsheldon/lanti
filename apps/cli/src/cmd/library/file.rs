@@ -414,7 +414,8 @@ fn place(f: &RefFile, key: &str) -> Result<usize, Fail> {
 fn put(file: &Path, f: &mut RefFile, new: String, output: Option<&str>, force: bool, dry_run: bool) -> Result<(Option<String>, Option<String>), Fail> {
     let to = match output {
         None => {
-            crate::confine::write(&file.to_string_lossy())?;
+            // An item's `ref.bib` too: one field changed is still the item's file.
+            crate::confine::within(&file.to_string_lossy())?;
             Some(file)
         }
         o => new_file(o, force)?,

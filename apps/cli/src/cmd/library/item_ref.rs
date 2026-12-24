@@ -5,9 +5,10 @@
 //!   its attachments. The project is the one `lib` would
 //!   use: `--project DIR`, `--global`, else the one the current folder is in. A file whose name
 //!   starts with `@` is still reachable as `./@name.pdf`.
-//! - A library attachment is never written: [`guard_write`], called from `confine::write`
-//!   (which every write a command makes for its caller passes through), refuses a target that is
-//!   one, named as `@KEY` or by its path.
+//! - A library attachment is never written, nor a file the library keeps itself (`ref.bib`,
+//!   the project file): [`guard_write`], called from `confine::write` (which every write a
+//!   command makes for its caller passes through), refuses a target that is one, named as
+//!   `@KEY` or by its path.
 
 use crate::brand;
 use crate::cmd::library::{ProjectArgs, project};
@@ -122,21 +123,26 @@ pub fn item_ref(arg: &str) -> Option<Result<ItemRef, Fail>> {
 }
 
 /// Refuse to write `path` when it is a library attachment (spec 4.6: never changed once
-/// added; 6: a page edit on one is saved as another file).
+/// added; 6: a page edit on one is saved as another file), or a file the library keeps itself
+/// (`item::is_own_file`): written over by a command's output, an item loses its bibliography or
+/// its annotations, and the project itself.
 pub fn guard_write(path: &str) -> Result<(), Fail> {
-    let found = if let Some((key, file)) = parse(path) {
-        Some((key.to_string(), file.map_or_else(|| format!("{key}.pdf"), str::to_string)))
-    } else {
-        attachment_of(Path::new(path)).map(|(dir, name)| (dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), name))
-    };
-    match found {
-        None => Ok(()),
-        Some((key, name)) => {
-            // As the item is named on its own: `annotate add` given it beside other files refuses it.
-            let at = if name == format!("{key}.pdf") { format!("@{key}") } else { format!("@{key}/{name}") };
-            Err(Fail::new("library_attachment", 2, format!("{key}'s attachment {name} is in the library, and a library attachment is never changed")).file(path).hint(format!(
-                "write the result to another file with -o (the item's assets/ folder keeps it with the item); annotations go in its annotation.jsonc when it is given on its own: `{BIN} annotate add {at} --page P --type highlight --box X,Y,W,H`, or `{BIN} annotate {at} --quote TEXT`"
-            )))
+    let (key, name) = if let Some((key, file)) = parse(path) {
+        let i = item(key).ok().map(|(_, i)| i);
+        match i.as_ref().and_then(|i| Some((i, file.or(i.main_attachment())?))) {
+            Some((i, name)) if i.has_attachment(name) => (i.key.clone(), name.to_string()),
+            _ => return Err(Fail::usage(format!("`{path}` names a library item, not a file to write")).hint(format!("a file whose name starts with @ is ./{path}"))),
         }
-    }
+    } else if let Some((dir, name)) = attachment_of(Path::new(path)) {
+        (dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), name)
+    } else if item::is_own_file(Path::new(path), brand::PROJECT_FILE) {
+        return Err(Fail::new("library_file", 2, "the library keeps this file itself, and an output would replace what is in it").file(path).hint("choose another file for the output"));
+    } else {
+        return Ok(());
+    };
+    // As the item is named on its own: `annotate add` given it beside other files refuses it.
+    let at = if name == format!("{key}.pdf") { format!("@{key}") } else { format!("@{key}/{name}") };
+    Err(Fail::new("library_attachment", 2, format!("{key}'s attachment {name} is in the library, and a library attachment is never changed")).file(path).hint(format!(
+        "write the result to another file with -o (the item's assets/ folder keeps it with the item); annotations go in its annotation.jsonc when it is given on its own: `{BIN} annotate add {at} --page P --type highlight --box X,Y,W,H`, or `{BIN} annotate {at} --quote TEXT`"
+    )))
 }

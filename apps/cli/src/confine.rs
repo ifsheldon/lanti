@@ -66,8 +66,13 @@ pub fn readable(path: &Path) -> bool {
 /// an agent's call captures) always. The part of the path that exists is resolved, symbolic links
 /// and all; the rest may not climb out with `..`.
 pub fn write(path: &str) -> Result<(), Fail> {
-    // Every writer passes here, so the one rule on library attachments is kept here too.
+    // Every writer passes here, so the one rule on the library's files is kept here too.
     crate::library_ref::guard_write(path)?;
+    within(path)
+}
+
+/// [`write`] for a file of the library's that a command keeps itself: inside the roots alone.
+pub fn within(path: &str) -> Result<(), Fail> {
     if !agent() || path == "-" {
         return Ok(());
     }

@@ -53,6 +53,28 @@ pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
     if name.starts_with('.') || is_item_file(&name) || !dir.join(BIB_FILE).is_file() {
         return None;
     }
+    in_library(path, dir, marker).then(|| (dir.to_path_buf(), name))
+}
+
+/// Whether `path` is one of the files the library itself keeps, there yet or not: an item's own
+/// ([`is_item_file`]), in a folder that is an item by [`attachment_of`]'s rules, or a link's
+/// `link.toml`; or a project's marker file. What a command's `-o` never writes over.
+pub fn is_own_file(path: &Path, marker: &str) -> bool {
+    let real = path.canonicalize().ok().or_else(|| {
+        let given = std::path::absolute(path).ok()?;
+        Some(given.parent()?.canonicalize().ok()?.join(given.file_name()?))
+    });
+    let Some((dir, name)) = real.as_deref().and_then(|r| Some((r.parent()?, r.file_name()?.to_string_lossy()))) else { return false };
+    if name == marker {
+        return dir.join(marker).is_file();
+    }
+    let kept = if name == crate::link::LINK_FILE { crate::link::is_leaf(dir) } else { is_item_file(&name) && dir.join(BIB_FILE).is_file() };
+    kept && in_library(path, dir, marker)
+}
+
+/// Whether the item folder `dir`, which `path` leads into, is one of the library's
+/// ([`attachment_of`]).
+fn in_library(path: &Path, dir: &Path, marker: &str) -> bool {
     let given = std::path::absolute(path).ok();
     let given_dir = given.as_deref().and_then(Path::parent).filter(|g| *g != dir);
     let dirs: Vec<&Path> = std::iter::once(dir).chain(given_dir).collect();
@@ -62,7 +84,7 @@ pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
         let Ok(p) = crate::project::Project::open(root, marker) else { return false };
         p.refs_dirs().iter().any(|(_, d)| below(d) || d.canonicalize().is_ok_and(|c| below(&c)))
     };
-    (dirs.iter().any(|d| in_refs(d)) || dir.join(METADATA_FILE).is_file()).then(|| (dir.to_path_buf(), name))
+    dirs.iter().any(|d| in_refs(d)) || dir.join(METADATA_FILE).is_file()
 }
 
 /// A file that wouldn't read: which, and why.
