@@ -11,9 +11,12 @@
 //! Citavi 6 address isn't JSON) the record is read without that part.
 
 use crate::item::{Attachment, Creator, Item, field_valid};
+use crate::pattern::re;
 use crate::xml::{self, N, xpath_text};
 use crate::{Format, Reader, Source};
+use regex::Regex;
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 pub const FORMAT: Format = Format { id: "citavi-xml", name: "Citavi XML", extensions: &["xml", "ctv5", "ctv6"], detect, reader: Reader::Text(read) };
 
@@ -67,55 +70,71 @@ const TYPES: &[(&str, &str)] = &[
     ("UnpublishedWork", "report"),
 ];
 
-/// The document's elements by their `id` (`getElementById`), and its one-to-many link lists
-/// (`ReferenceAuthors/OnetoN` and the like: `refid;id;id`), each read once.
+/// What a reference is put together from, each found once: a project has thousands of references,
+/// and looking through the whole file for each took seconds.
 struct Doc<'a, 'i> {
+    /// The elements by their `id` (`getElementById`).
     ids: HashMap<&'a str, N<'a, 'i>>,
-    links: HashMap<&'a str, Vec<String>>,
+    /// The lines of the one-to-many lists (`ReferenceAuthors/OnetoN` and the like:
+    /// `refid;id;id`), by the list and an id in the line, in the file's order.
+    links: HashMap<&'a str, HashMap<&'a str, Vec<&'a str>>>,
+    /// The quotations and summaries, and the locations, by the reference they are of.
+    knowledge: HashMap<String, Vec<N<'a, 'i>>>,
+    locations: HashMap<String, Vec<N<'a, 'i>>>,
 }
 
 impl<'a, 'i> Doc<'a, 'i> {
     fn new(root: N<'a, 'i>) -> Self {
-        let mut ids = HashMap::new();
-        let mut links: HashMap<&'a str, Vec<String>> = HashMap::new();
+        let mut doc = Doc { ids: HashMap::new(), links: HashMap::new(), knowledge: HashMap::new(), locations: HashMap::new() };
         for n in root.descendants().filter(roxmltree::Node::is_element) {
             if let Some(id) = n.attribute("id") {
-                ids.entry(id).or_insert(n);
+                doc.ids.entry(id).or_insert(n);
             }
-            if n.tag_name().name() == "OnetoN"
-                && let Some(list) = n.parent_element()
-            {
-                links.entry(list.tag_name().name()).or_default().push(first_text(n));
+            let parent = n.parent_element().map(|p| p.tag_name().name());
+            let of = match (n.tag_name().name(), parent) {
+                ("OnetoN", Some(list)) => {
+                    let line = n.children().find(roxmltree::Node::is_text).and_then(|t| t.text()).unwrap_or_default();
+                    for id in line.split(';') {
+                        let lines = doc.links.entry(list).or_default().entry(id).or_default();
+                        if lines.last() != Some(&line) {
+                            lines.push(line);
+                        }
+                    }
+                    continue;
+                }
+                ("KnowledgeItem", _) => &mut doc.knowledge,
+                ("Location", Some("Locations")) => &mut doc.locations,
+                _ => continue,
+            };
+            for id in xml::children(n, "ReferenceID") {
+                of.entry(xml::text(id)).or_default().push(n);
             }
         }
-        Doc { ids, links }
+        doc
     }
 
     fn by_id(&self, id: &str) -> Option<N<'a, 'i>> {
         self.ids.get(id).copied()
     }
 
-    /// `ZU.xpathText(doc, '//<list>/OnetoN[starts-with(text(), "<id>")]')`.
-    fn starting(&self, list: &str, id: &str) -> Option<String> {
-        let hits: Vec<&str> = self.links.get(list).map_or_default(|l| l.iter().filter(|t| t.starts_with(id)).map(String::as_str).collect());
-        (!hits.is_empty()).then(|| hits.join(", "))
+    /// The lines of `list` that name `id`.
+    fn lines(&self, list: &str, id: &str) -> &[&'a str] {
+        self.links.get(list).and_then(|l| l.get(id)).map_or_default(Vec::as_slice)
     }
 
-    /// The same with `contains(text(), "<id>")`, each hit whole.
-    fn containing(&self, list: &str, id: &str) -> Vec<&str> {
-        self.links.get(list).map_or_default(|l| l.iter().filter(|t| t.contains(id)).map(String::as_str).collect())
+    /// What `list` links the reference `id` to: the ids after it in its lines.
+    fn linked(&self, list: &str, id: &str) -> impl Iterator<Item = &'a str> {
+        self.lines(list, id).iter().filter(move |l| l.split(';').next() == Some(id)).flat_map(|l| l.split(';').skip(1))
     }
 
-    /// `Name` of each id after the first (`attachName`).
-    fn names(&self, ids: Option<String>) -> Vec<String> {
-        let Some(ids) = ids.filter(|s| !s.is_empty()) else { return Vec::new() };
-        ids.split(';').skip(1).map(|id| self.by_id(id).and_then(|n| xpath_text(&[n], "Name")).unwrap_or_default()).collect()
+    /// `Name` of each (`attachName`).
+    fn names(&self, list: &str, id: &str) -> Vec<String> {
+        self.linked(list, id).map(|id| self.by_id(id).and_then(|n| xpath_text(&[n], "Name")).unwrap_or_default()).collect()
     }
 
     /// `attachPersons`.
-    fn persons(&self, item: &mut Item, ids: Option<String>, kind: &str) {
-        let Some(ids) = ids.filter(|s| !s.is_empty()) else { return };
-        for id in ids.split(';').skip(1) {
+    fn persons(&self, item: &mut Item, list: &str, id: &str, kind: &str) {
+        for id in self.linked(list, id) {
             let Some(p) = self.by_id(id) else { continue };
             let get = |f: &str| xpath_text(&[p], f).filter(|s| !s.is_empty());
             let (last, first, middle) = (get("LastName"), get("FirstName"), get("MiddleName"));
@@ -134,11 +153,6 @@ impl<'a, 'i> Doc<'a, 'i> {
     }
 }
 
-/// XPath's `text()` in a string test: the element's first text node.
-fn first_text(n: N) -> String {
-    n.children().find(roxmltree::Node::is_text).and_then(|t| t.text()).unwrap_or_default().to_string()
-}
-
 fn add_extra(item: &mut Item, prefix: &str, text: Option<String>) {
     if let Some(t) = text.filter(|s| !s.is_empty()) {
         item.add_extra(&format!("{prefix}: {t}"));
@@ -152,11 +166,16 @@ fn pages(s: Option<String>) -> String {
 }
 
 /// One `Reference`.
-fn reference(r: N, doc: &Doc, root: N, version: &str, tags: &HashMap<String, Vec<String>>) -> (String, Item, bool) {
+fn reference(r: N, doc: &Doc, version: &str, tags: &HashMap<String, Vec<String>>) -> (String, Item, bool) {
     let get = |f: &str| xpath_text(&[r], f).filter(|s| !s.is_empty());
     let ty = get("ReferenceType");
     let mut item = Item::new(ty.as_deref().and_then(|t| TYPES.iter().find(|(c, _)| *c == t)).map_or("journalArticle", |(_, z)| z));
     item.source = xml::leaves(r);
+    for (_, v) in item.source.iter_mut().filter(|(n, _)| n.ends_with("PageRange") || n.ends_with("PageCount")) {
+        // Citavi's own tags around the numbers (`<sp>`, `<os>`), which aren't text.
+        static TAG: OnceLock<Regex> = OnceLock::new();
+        *v = re(&TAG, r"<[^<>]*>").replace_all(v, " ").into_owned();
+    }
     let id = r.attribute("id").unwrap_or_default().to_string();
     let mut title = xpath_text(&[r], "Title");
     if let Some(sub) = get("Subtitle") {
@@ -185,15 +204,15 @@ fn reference(r: N, doc: &Doc, root: N, version: &str, tags: &HashMap<String, Vec
         item.set("ISSN", pget("ISSN"));
         item.set("journalAbbreviation", pget("StandardAbbreviation").or_else(|| pget("UserAbbreviation1")).or_else(|| pget("UserAbbreviation2")));
     }
-    doc.persons(&mut item, doc.starting("ReferenceAuthors", &id), "author");
-    doc.persons(&mut item, doc.starting("ReferenceEditors", &id), "editor");
-    doc.persons(&mut item, doc.starting("ReferenceCollaborators", &id), "contributor");
-    doc.persons(&mut item, doc.starting("ReferenceOrganizations", &id), "contributor");
-    let publishers = doc.names(doc.starting("ReferencePublishers", &id));
+    doc.persons(&mut item, "ReferenceAuthors", &id, "author");
+    doc.persons(&mut item, "ReferenceEditors", &id, "editor");
+    doc.persons(&mut item, "ReferenceCollaborators", &id, "contributor");
+    doc.persons(&mut item, "ReferenceOrganizations", &id, "contributor");
+    let publishers = doc.names("ReferencePublishers", &id);
     if !publishers.is_empty() {
         item.set("publisher", Some(publishers.join("; ")));
     }
-    let keywords = doc.names(doc.starting("ReferenceKeywords", &id));
+    let keywords = doc.names("ReferenceKeywords", &id);
     if !keywords.is_empty() {
         item.tags = keywords;
     }
@@ -201,8 +220,8 @@ fn reference(r: N, doc: &Doc, root: N, version: &str, tags: &HashMap<String, Vec
         item.tags.extend(t.iter().cloned());
     }
     // Knowledge items (quotations, summaries) on this reference, each a note.
-    for k in xml::descendants(root, "KnowledgeItem").filter(|k| xml::children(*k, "ReferenceID").any(|c| xml::text(c) == id)) {
-        let kget = |f: &str| xpath_text(&[k], f).filter(|s| !s.is_empty());
+    for k in doc.knowledge.get(&id).into_iter().flatten() {
+        let kget = |f: &str| xpath_text(&[*k], f).filter(|s| !s.is_empty());
         let mut note = String::new();
         if let Some(t) = kget("CoreStatement") {
             note.push_str("<h1>");
@@ -226,8 +245,8 @@ fn reference(r: N, doc: &Doc, root: N, version: &str, tags: &HashMap<String, Vec
     }
     let mut only_library = Vec::new();
     let mut only_call_number = Vec::new();
-    for loc in xml::descendants(root, "Locations").flat_map(|l| xml::children(l, "Location")).filter(|l| xml::children(*l, "ReferenceID").any(|c| xml::text(c) == id)) {
-        let lget = |f: &str| xpath_text(&[loc], f).filter(|s| !s.is_empty());
+    for loc in doc.locations.get(&id).into_iter().flatten() {
+        let lget = |f: &str| xpath_text(&[*loc], f).filter(|s| !s.is_empty());
         let mut address = lget("Address");
         if !version.starts_with('5') {
             // Citavi 6 writes the address as JSON with the link in `UriString`.
@@ -290,19 +309,17 @@ pub fn read(text: &str) -> Vec<Result<Item, String>> {
     for group in xml::descendants(root, "Groups").flat_map(|g| xml::children(g, "Group")) {
         let id = group.attribute("id").unwrap_or_default();
         let name = xpath_text(&[group], "Name").unwrap_or_default();
-        for link in doc.containing("ReferenceGroups", id).into_iter().chain(doc.containing("KnowledgeItemGroups", id)) {
+        for link in doc.lines("ReferenceGroups", id).iter().chain(doc.lines("KnowledgeItemGroups", id)) {
             let refid = link.split(';').next().unwrap_or_default().to_string();
             tags.entry(refid).or_default().push(name.clone());
         }
     }
-    let refs: Vec<(String, Item, bool)> = xml::descendants(root, "References").flat_map(|r| xml::children(r, "Reference")).map(|r| reference(r, &doc, root, version, &tags)).collect();
+    let refs: Vec<(String, Item, bool)> = xml::descendants(root, "References").flat_map(|r| xml::children(r, "Reference")).map(|r| reference(r, &doc, version, &tags)).collect();
     let by_id: HashMap<&str, &Item> = refs.iter().map(|(id, item, _)| (id.as_str(), item)).collect();
     let mut out: Vec<Result<Item, String>> = refs.iter().filter(|(_, _, contribution)| !contribution).map(|(_, item, _)| Ok(item.clone())).collect();
     for (id, item, _) in refs.iter().filter(|(_, _, contribution)| *contribution) {
         let mut item = item.clone();
-        let container = doc.containing("ReferenceReferences", id).join(", ");
-        if !container.is_empty()
-            && let Some(book) = by_id.get(container.split(';').next().unwrap_or_default())
+        if let Some(book) = doc.lines("ReferenceReferences", id).first().and_then(|l| by_id.get(l.split(';').next()?))
         {
             if book.get("type") == Some("ConferenceProceedings") {
                 item.item_type = "conferencePaper".into();
