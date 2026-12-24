@@ -305,6 +305,12 @@ impl Found {
     }
 }
 
+/// How many items a scan of `project` finds, none of its own read.
+pub fn count(project: &Project) -> usize {
+    let found = find_all(project, &mut Vec::new(), &HashSet::new());
+    found.items.len() + outside_items(&found.read_links(project)).len()
+}
+
 /// Read the whole project.
 pub fn scan(project: &Project) -> Library {
     let mut problems = Vec::new();

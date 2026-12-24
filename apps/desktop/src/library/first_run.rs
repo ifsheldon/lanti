@@ -156,15 +156,6 @@ pub(super) fn complete(s: &mut App) -> bool {
     true
 }
 
-/// The item folders under `dir` (their `ref.bib`s), its collections looked into.
-fn papers_in(dir: &Path, depth: u8) -> usize {
-    let Ok(read) = std::fs::read_dir(dir) else { return 0 };
-    read.flatten()
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .map(|e| if e.path().join("ref.bib").is_file() { 1 } else if depth > 0 { papers_in(&e.path(), depth - 1) } else { 0 })
-        .sum()
-}
-
 pub(super) fn change(_s: &mut App, tx: &mut Tx) {
     let options = rune::FileDialogOptions { title: t::library_choose_folder_title().into(), ..Default::default() };
     tx.open_folder(options, |s: &mut App, result, _tx| {
@@ -173,7 +164,7 @@ pub(super) fn change(_s: &mut App, tx: &mut Tx) {
             s.library.first.error = None;
             // Only a folder picked is looked into: macOS asks about reading one that was typed, and
             // that question waits for Continue.
-            s.library.first.papers = is_project(&dir).then(|| lanti_library::Project::open(&dir, crate::brand::PROJECT_FILE).map_or(0, |p| p.refs_dirs().iter().map(|(_, d)| papers_in(d, 4)).sum()));
+            s.library.first.papers = is_project(&dir).then(|| lanti_library::Project::open(&dir, crate::brand::PROJECT_FILE).map_or(0, |p| lanti_library::scan::count(&p)));
         }
     });
 }
