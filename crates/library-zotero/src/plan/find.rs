@@ -1,0 +1,98 @@
+//! An attachment's file: where it is on this disk, what it is called, and what kind it is.
+
+use crate::names;
+use crate::source::{Attachment, Held, Location};
+use std::path::{Path, PathBuf};
+
+/// Kinds of file that go into `assets/` whatever Zotero says they are: media, what goes with
+/// them, and saved web pages. Papers and data stay attachments.
+pub(super) const ASSET_EXT: &[&str] = &[
+    "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "ogv", "3gp", "mp3", "m4a", "m4b", "aac", "wav", "flac", "ogg", "oga", "opus", "aiff", "aif", "wma", "srt", "vtt", "ass", "lrc", "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "heic", "avif", "tif", "tiff", "html", "htm", "xhtml",
+    "mhtml", "mht", "webarchive", "md",
+];
+
+/// Titles Zotero and its translators give a file, which say less than its name.
+pub(super) const PLAIN_TITLES: &[&str] = &["pdf", "epub", "full text", "full text pdf", "fulltext", "full-text pdf", "snapshot", "submitted version", "accepted version", "published version", "attachment", "video", "audio", "image", "preprint pdf", "arxiv.org snapshot", "arxiv fulltext pdf"];
+
+pub(super) fn is_pdf(a: &Attachment, name: &str) -> bool {
+    a.mime == "application/pdf" || names::split(name).1.eq_ignore_ascii_case("pdf")
+}
+
+pub(super) fn is_html(a: &Attachment, name: &str) -> bool {
+    a.mime == "text/html" || a.mime == "application/xhtml+xml" || matches!(names::split(name).1.to_ascii_lowercase().as_str(), "html" | "htm" | "xhtml")
+}
+
+pub(super) fn web(url: &str) -> Option<String> {
+    let u = url.trim();
+    let scheme = u.get(..8).unwrap_or(u).to_ascii_lowercase();
+    (scheme.starts_with("http://") || scheme.starts_with("https://")).then(|| u.to_string())
+}
+
+/// The last part of a path written on any system.
+pub(super) fn last_part(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// Every file under `dir` by relative path but the hidden ones (Zotero's own notes on the file:
+/// `.zotero-ft-cache`) and anything reached through a link.
+fn files_in(dir: &Path, prefix: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let name = e.file_name();
+        let Ok(t) = e.file_type() else { continue };
+        if name.as_encoded_bytes().starts_with(b".") {
+            continue;
+        }
+        let rel = prefix.join(&name);
+        if t.is_dir() && depth < 16 {
+            files_in(&e.path(), &rel, depth + 1, out);
+        } else if !t.is_dir() && !t.is_symlink() {
+            out.push(rel);
+        }
+    }
+}
+
+/// Where an attachment's file is, its name, and the others in its folder.
+pub(super) struct Found {
+    pub(super) from: Option<PathBuf>,
+    pub(super) name: String,
+    pub(super) rest: Vec<PathBuf>,
+}
+
+pub(super) fn find(a: &Attachment, at: &Location) -> std::result::Result<Found, String> {
+    if a.held == Held::Linked {
+        let path = match a.path.strip_prefix("attachments:") {
+            Some(rel) => match &at.linked_base {
+                Some(b) => b.join(rel.replace('\\', "/")),
+                None => return Err(format!("{rel} is a linked file, and Zotero has no folder set for those")),
+            },
+            None => PathBuf::from(&a.path),
+        };
+        let name = last_part(&a.path.replace("attachments:", "")).to_string();
+        // The person's own link to a file is followed; a folder or a device is no attachment.
+        let there = std::fs::metadata(&path).is_ok_and(|m| m.is_file());
+        return Ok(Found { from: there.then_some(path), name, rest: Vec::new() });
+    }
+    // A name only: one with a path in it (a shared library's database could hold one) must
+    // not reach outside the attachment's own folder.
+    let name = last_part(a.path.strip_prefix("storage:").unwrap_or(&a.path)).to_string();
+    let key_ok = !a.object.key.is_empty() && a.object.key.bytes().all(|b| b.is_ascii_alphanumeric());
+    if !key_ok || name == ".." || name == "." {
+        return Err(format!("{:?} isn't a stored file's name", a.path));
+    }
+    let dir = at.data.join("storage").join(&a.object.key);
+    let mut all = Vec::new();
+    files_in(&dir, Path::new(""), 0, &mut all);
+    all.sort();
+    let own = dir.join(&name);
+    if !name.is_empty() && std::fs::metadata(&own).is_ok_and(|m| m.is_file()) {
+        all.retain(|r| *r != Path::new(&name));
+        return Ok(Found { from: Some(own), name, rest: all });
+    }
+    // Zotero looks for the name in the other Unicode form too, and a file renamed by hand is
+    // still the only one there.
+    match all.as_slice() {
+        [one] => Ok(Found { from: Some(dir.join(one)), name: one.to_string_lossy().into_owned(), rest: Vec::new() }),
+        _ => Ok(Found { from: None, name, rest: Vec::new() }),
+    }
+}

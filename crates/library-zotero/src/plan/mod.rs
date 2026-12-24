@@ -1,16 +1,20 @@
 //! What an import will do, worked out before anything is written: a dry run is this and no more.
 
+mod find;
+mod folders;
+
 use crate::entry;
 use crate::names::{self, Taken};
 use crate::source::{Annotation, Attachment, Data, Held, Item, Library, Location, Note, Object, uri_path};
+use find::{ASSET_EXT, Found, PLAIN_TITLES, find, is_html, is_pdf, last_part, web};
+use folders::{Folders, choose};
 use lanti_library::bibtex::Entry;
 use lanti_library::ingest::dup::{self, Index, Rule};
 use lanti_library::ingest::refuse_symlinks;
 use lanti_library::item::{ASSETS_DIR, BIB_FILE, is_item_file};
 use lanti_library::{Error, Project, Result, key, transfer};
-use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Clone, Debug, Default)]
 pub struct Options {
@@ -144,158 +148,6 @@ pub struct Plan {
     pub keys: HashMap<String, String>,
     /// The libraries brought in.
     pub libraries: Vec<Library>,
-}
-
-/// Kinds of file that go into `assets/` whatever Zotero says they are: media, what goes with
-/// them, and saved web pages. Papers and data stay attachments.
-const ASSET_EXT: &[&str] = &[
-    "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "ogv", "3gp", "mp3", "m4a", "m4b", "aac", "wav", "flac", "ogg", "oga", "opus", "aiff", "aif", "wma", "srt", "vtt", "ass", "lrc", "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "heic", "avif", "tif", "tiff", "html", "htm", "xhtml",
-    "mhtml", "mht", "webarchive", "md",
-];
-
-/// Titles Zotero and its translators give a file, which say less than its name.
-const PLAIN_TITLES: &[&str] = &["pdf", "epub", "full text", "full text pdf", "fulltext", "full-text pdf", "snapshot", "submitted version", "accepted version", "published version", "attachment", "video", "audio", "image", "preprint pdf", "arxiv.org snapshot", "arxiv fulltext pdf"];
-
-fn is_pdf(a: &Attachment, name: &str) -> bool {
-    a.mime == "application/pdf" || names::split(name).1.eq_ignore_ascii_case("pdf")
-}
-
-fn is_html(a: &Attachment, name: &str) -> bool {
-    a.mime == "text/html" || a.mime == "application/xhtml+xml" || matches!(names::split(name).1.to_ascii_lowercase().as_str(), "html" | "htm" | "xhtml")
-}
-
-fn web(url: &str) -> Option<String> {
-    let u = url.trim();
-    let scheme = u.get(..8).unwrap_or(u).to_ascii_lowercase();
-    (scheme.starts_with("http://") || scheme.starts_with("https://")).then(|| u.to_string())
-}
-
-/// The last part of a path written on any system.
-fn last_part(path: &str) -> &str {
-    path.rsplit(['/', '\\']).next().unwrap_or(path)
-}
-
-/// Every file under `dir` by relative path but the hidden ones (Zotero's own notes on the file:
-/// `.zotero-ft-cache`) and anything reached through a link.
-fn files_in(dir: &Path, prefix: &Path, depth: usize, out: &mut Vec<PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
-    for e in rd.flatten() {
-        let name = e.file_name();
-        let Ok(t) = e.file_type() else { continue };
-        if name.as_encoded_bytes().starts_with(b".") {
-            continue;
-        }
-        let rel = prefix.join(&name);
-        if t.is_dir() && depth < 16 {
-            files_in(&e.path(), &rel, depth + 1, out);
-        } else if !t.is_dir() && !t.is_symlink() {
-            out.push(rel);
-        }
-    }
-}
-
-/// Where an attachment's file is, its name, and the others in its folder.
-struct Found {
-    from: Option<PathBuf>,
-    name: String,
-    rest: Vec<PathBuf>,
-}
-
-fn find(a: &Attachment, at: &Location) -> std::result::Result<Found, String> {
-    if a.held == Held::Linked {
-        let path = match a.path.strip_prefix("attachments:") {
-            Some(rel) => match &at.linked_base {
-                Some(b) => b.join(rel.replace('\\', "/")),
-                None => return Err(format!("{rel} is a linked file, and Zotero has no folder set for those")),
-            },
-            None => PathBuf::from(&a.path),
-        };
-        let name = last_part(&a.path.replace("attachments:", "")).to_string();
-        // The person's own link to a file is followed; a folder or a device is no attachment.
-        let there = std::fs::metadata(&path).is_ok_and(|m| m.is_file());
-        return Ok(Found { from: there.then_some(path), name, rest: Vec::new() });
-    }
-    // A name only: one with a path in it (a shared library's database could hold one) must
-    // not reach outside the attachment's own folder.
-    let name = last_part(a.path.strip_prefix("storage:").unwrap_or(&a.path)).to_string();
-    let key_ok = !a.object.key.is_empty() && a.object.key.bytes().all(|b| b.is_ascii_alphanumeric());
-    if !key_ok || name == ".." || name == "." {
-        return Err(format!("{:?} isn't a stored file's name", a.path));
-    }
-    let dir = at.data.join("storage").join(&a.object.key);
-    let mut all = Vec::new();
-    files_in(&dir, Path::new(""), 0, &mut all);
-    all.sort();
-    let own = dir.join(&name);
-    if !name.is_empty() && std::fs::metadata(&own).is_ok_and(|m| m.is_file()) {
-        all.retain(|r| *r != Path::new(&name));
-        return Ok(Found { from: Some(own), name, rest: all });
-    }
-    // Zotero looks for the name in the other Unicode form too, and a file renamed by hand is
-    // still the only one there.
-    match all.as_slice() {
-        [one] => Ok(Found { from: Some(dir.join(one)), name: one.to_string_lossy().into_owned(), rest: Vec::new() }),
-        _ => Ok(Found { from: None, name, rest: Vec::new() }),
-    }
-}
-
-/// The collections as folders: each one's path under the reference directory.
-struct Folders {
-    refs: PathBuf,
-    /// By library: where its top is.
-    tops: HashMap<i64, Vec<String>>,
-    of: HashMap<i64, Vec<String>>,
-    /// Names in each folder that are given out: collections, items, notes.
-    taken: HashMap<PathBuf, Taken>,
-    made: Vec<PathBuf>,
-}
-
-impl Folders {
-    fn dir(&self, path: &[String]) -> PathBuf {
-        path.iter().fold(self.refs.clone(), |d, p| d.join(p))
-    }
-
-    /// The folder for a collection `name` in `parent`: the one there by that name (case apart)
-    /// when it is a collection's and no sister of this one has it, else a new one.
-    fn place(&mut self, parent: &[String], name: &str) -> Vec<String> {
-        let dir = self.dir(parent);
-        let want = names::folder(name);
-        let on_disk: Vec<String> = std::fs::read_dir(&dir).map_or_default(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect());
-        let taken = self.taken.entry(dir.clone()).or_default();
-        let mut n = 1;
-        let name = loop {
-            let try_ = if n == 1 { want.clone() } else { format!("{want} {n}") };
-            n += 1;
-            if taken.has(&try_) {
-                continue;
-            }
-            match on_disk.iter().find(|d| d.to_lowercase() == try_.to_lowercase()) {
-                Some(d) if std::fs::symlink_metadata(dir.join(d)).is_ok_and(|m| m.is_dir()) && !dir.join(d).join(BIB_FILE).exists() => break d.clone(),
-                Some(_) => {}
-                None => break try_,
-            }
-        };
-        taken.add(&name);
-        let mut path = parent.to_vec();
-        path.push(name);
-        self.made.push(self.dir(&path));
-        path
-    }
-}
-
-fn is_prefix(a: &[String], b: &[String]) -> bool {
-    a.len() <= b.len() && a.iter().zip(b).all(|(x, y)| x == y)
-}
-
-/// The collection an item goes into, and the others, where it gets links: the deepest (it says
-/// the most), the first by name among those; it shows in one above any of them anyway.
-fn choose(within: &[i64], library: i64, folders: &Folders) -> (Vec<String>, Vec<Vec<String>>) {
-    let mut paths: Vec<&Vec<String>> = within.iter().filter_map(|c| folders.of.get(c)).collect();
-    paths.sort_by_key(|p| (Reverse(p.len()), p.join("/").to_lowercase()));
-    paths.dedup();
-    let Some((home, others)) = paths.split_first() else { return (folders.tops.get(&library).cloned().unwrap_or_default(), Vec::new()) };
-    let links = others.iter().filter(|o| !paths.iter().any(|p| p != *o && is_prefix(o, p))).map(|o| (*o).clone()).collect();
-    ((*home).clone(), links)
 }
 
 /// The libraries `wanted` names.
