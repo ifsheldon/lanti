@@ -194,6 +194,14 @@ debug-logs = Журналы отладки
 debug-logs-about = Подробнее в журнале — помогает найти проблему
 log-file = Файл журнала
 log-not-written = Не записывается: нет папки для журнала
+log-keep = Хранить записи журнала
+log-keep-about = Более старые записи удаляются из файла журнала.
+log-days = { $count ->
+    [one] { $count } день
+    [few] { $count } дня
+    [many] { $count } дней
+    *[other] { $count } дня
+}
 menu-file = Файл
 menu-edit = Правка
 menu-view = Вид

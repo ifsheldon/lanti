@@ -60,6 +60,8 @@ const EVERY: &[Setting] = &[
     Setting("updates.check", "true", "Look for a new version once a day."),
     Setting("updates.download", "true", "Download a new version by itself."),
     Setting("updates.install", "\"quit\"", "Install it when the app quits (\"quit\"), when you say so (\"ask\"), or at once (\"now\")."),
+    Setting("logs.debug", "true", "More detail in the log, to help find a problem."),
+    Setting("logs.keep-days", "3", "How many days the log keeps what it says. Older entries are taken out."),
 ];
 
 /// Settings the file isn't given: only stable is published, so the channel isn't read (`updater`).

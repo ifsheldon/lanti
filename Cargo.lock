@@ -2005,6 +2005,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "similar",
+ "toml_edit",
  "tracing",
  "windows-sys 0.61.2",
  "zeroize",

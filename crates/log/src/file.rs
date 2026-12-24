@@ -1,8 +1,10 @@
 //! The log file, written on its own thread (`log`): a log call hands its line to a bounded queue
 //! and returns, never waiting on the disk. When the queue is full (the disk stalled) lines are
 //! dropped and counted, not waited for. Past `MAX` bytes the file moves to `<name>.1.log`,
-//! replacing the one there, so a program's logs never take more than twice `MAX`.
+//! replacing the one there, so a program's logs never take more than twice `MAX`. Lines older than
+//! `set_keep_days` are taken out of the files (`old.rs`) as logging starts, and once each day after.
 
+use super::old;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -21,6 +23,8 @@ const QUEUE: usize = 8192;
 enum Msg {
     Line(Vec<u8>),
     Flush(SyncSender<()>),
+    /// The number of days kept changed.
+    Clear,
 }
 
 type Start = Box<dyn FnOnce() + Send>;
@@ -64,6 +68,13 @@ impl Sink {
         }
     }
 
+    /// Takes out the lines too old now, if logging has started (it does so itself as it starts).
+    pub fn clear(&self) {
+        if self.started.is_completed() {
+            let _ = self.tx.try_send(Msg::Clear);
+        }
+    }
+
     /// Waits until the lines sent so far are written, at most `timeout`.
     pub fn flush(&self, timeout: Duration) {
         if !self.started.is_completed() {
@@ -80,11 +91,19 @@ fn run(path: &Path, header: &str, first: Start, rx: &Receiver<Msg>, dropped: &At
     let mut out = Out::open(path);
     out.write(line("INFO", header).as_bytes());
     first();
+    out.clear();
     while let Ok(msg) = rx.recv() {
         let mut next = Some(msg);
         while let Some(msg) = next {
             match msg {
-                Msg::Line(b) => out.write(&b),
+                Msg::Line(b) => {
+                    out.write(&b);
+                    // Each line starts with its time: the first of another day.
+                    if b.get(..old::DAY).is_some_and(|d| d != out.cleared.as_bytes()) {
+                        out.clear();
+                    }
+                }
+                Msg::Clear => out.clear(),
                 Msg::Flush(done) => {
                     out.flush();
                     let _ = done.send(());
@@ -121,11 +140,13 @@ struct Out {
     path: PathBuf,
     file: Option<BufWriter<File>>,
     len: u64,
+    /// The day old lines were last taken out, as a line's time has it.
+    cleared: String,
 }
 
 impl Out {
     fn open(path: &Path) -> Out {
-        let mut out = Out { path: path.to_path_buf(), file: None, len: 0 };
+        let mut out = Out { path: path.to_path_buf(), file: None, len: 0, cleared: String::new() };
         if let Some(dir) = path.parent()
             && let Err(e) = private_dir(dir)
         {
@@ -164,6 +185,19 @@ impl Out {
             let _ = std::fs::rename(&self.path, previous(&self.path));
             self.reopen();
         }
+    }
+
+    /// Takes out what is too old, in every log in the folder: the CLI's too, which opens its own only
+    /// when it has something to say.
+    fn clear(&mut self) {
+        self.cleared = old::today();
+        self.flush();
+        // Closed meanwhile: a file with old lines is replaced.
+        self.file = None;
+        if let Some(dir) = self.path.parent() {
+            old::clear(dir, super::keep_days());
+        }
+        self.reopen();
     }
 
     fn flush(&mut self) {

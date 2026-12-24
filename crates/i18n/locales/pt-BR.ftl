@@ -200,6 +200,12 @@ debug-logs = Logs de depuração
 debug-logs-about = Mais detalhes no log, para ajudar a encontrar um problema
 log-file = Arquivo de log
 log-not-written = Não gravado: não há pasta de logs
+log-keep = Manter entradas do log
+log-keep-about = As entradas mais antigas são removidas do arquivo de log.
+log-days = { $count ->
+    [one] { $count } dia
+    *[other] { $count } dias
+}
 menu-file = Arquivo
 menu-edit = Editar
 menu-view = Visualizar

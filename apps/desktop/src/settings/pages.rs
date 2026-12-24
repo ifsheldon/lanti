@@ -303,9 +303,27 @@ fn troubleshooting(_: &App, k: &Kit) -> El {
     let mut rows = vec![setting(k, "debug-logs", t::debug_logs(), Some(t::debug_logs_about()), Some(switch))];
     // The browser has no log file: its log is the console (logs.rs).
     if cfg!(feature = "fs") {
+        let keep = Button::new(t::log_days(reader_log::keep_days().into())).variant(ButtonVariant::Neutral).control_size(ControlSize::Regular).on_press(keep_menu).build(k).key("log-keep");
+        rows.push(setting(k, "log-keep", t::log_keep(), Some(t::log_keep_about()), Some(keep)));
         rows.push(log);
     }
     section(k, "troubleshooting", None, rows)
+}
+
+/// How long the log keeps its lines: a few choices, and the settings file's own number if it is
+/// another.
+fn keep_menu(s: &mut App, _: &mut Tx) {
+    use crate::own_menu::{At, Item, Rows};
+    let now = reader_log::keep_days();
+    let mut days = vec![1, reader_log::KEEP_DAYS, 7, 30, now];
+    days.sort_unstable();
+    days.dedup();
+    let rows = days.iter().fold(Rows::new(), |r, n| r.item(Item::new(n.to_string(), t::log_days(u64::from(*n))).checked(*n == now))).done();
+    crate::own_menu::open(s, t::log_keep(), rows, At::Under("log-keep".into()), |_, picked, _| {
+        if let Ok(n) = picked.parse() {
+            crate::logs::set_keep_days(n);
+        }
+    });
 }
 
 fn text_recognition(_: &App, k: &Kit) -> El {

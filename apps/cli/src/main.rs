@@ -15,6 +15,7 @@ static HEAP: heap::mapped::Mapped = heap::mapped::Mapped;
 mod cmd;
 mod confine;
 mod input;
+mod logs;
 use cmd::library::{file_schema as library_schema, item_ref as library_ref, store as library_state};
 mod mcp;
 mod meta;
@@ -399,6 +400,7 @@ fn main() -> ExitCode {
         eager: false,
         debug: true,
         saved: None,
+        keep_days: Some(logs::keep_days),
         sink: None,
     });
     // Windows: the executable an update renamed aside, now that it no longer runs.

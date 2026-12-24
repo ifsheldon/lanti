@@ -8,12 +8,13 @@
 //! the line isn't, and a hot path has no use for one.
 
 mod file;
+mod old;
 mod system;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -53,6 +54,8 @@ pub struct Config {
     pub debug: bool,
     /// The saved switch, read on the log's thread so start-up never waits for it.
     pub saved: Option<fn() -> Option<bool>>,
+    /// How many days lines are kept, asked on the log's thread; `None`, or no answer: `KEEP_DAYS`.
+    pub keep_days: Option<fn() -> Option<u32>>,
     /// Where lines go when there's no log file (`dir` is `None`): the host's own, such as the
     /// browser's console. It gets each line the debug switch lets through, with its level and
     /// target, and nothing reads a clock for it (the browser build has none). `None` adds nothing.
@@ -75,6 +78,9 @@ struct State {
 static STATE: OnceLock<State> = OnceLock::new();
 static SINK: OnceLock<file::Sink> = OnceLock::new();
 static DEBUG: AtomicBool = AtomicBool::new(false);
+/// How many days lines are kept unless the person says otherwise.
+pub const KEEP_DAYS: u32 = 3;
+static KEEP: AtomicU32 = AtomicU32::new(KEEP_DAYS);
 
 /// Starts logging for this process: once, first thing in `main`. A second call does nothing.
 pub fn init(cfg: Config) {
@@ -95,7 +101,11 @@ pub fn init(cfg: Config) {
     // The debug switch's filter goes with the file, else with the host's sink.
     let to_log: Option<Box<dyn tracing_subscriber::Layer<Registry> + Send + Sync>> = match (&path, cfg.sink) {
         (Some(p), _) => {
+            let keep = cfg.keep_days;
             let first: Box<dyn FnOnce() + Send> = Box::new(move || {
+                if let Some(n) = keep.and_then(|f| f()) {
+                    KEEP.store(n.max(1), Ordering::Relaxed);
+                }
                 if let Some(on) = saved.and_then(|f| f()) {
                     set_debug(on);
                 }
@@ -167,6 +177,20 @@ pub fn set_debug(on: bool) {
         tracing::warn!("can't change the log level: {e}");
     }
     tracing::info!("debug logs {}", if on { "on" } else { "off" });
+}
+
+/// How many days lines are kept.
+pub fn keep_days() -> u32 {
+    KEEP.load(Ordering::Relaxed)
+}
+
+/// Keeps lines `n` days (at least one), older ones taken out at once (the caller saves the choice).
+pub fn set_keep_days(n: u32) {
+    if KEEP.swap(n.max(1), Ordering::Relaxed) != n.max(1)
+        && let Some(s) = SINK.get()
+    {
+        s.clear();
+    }
 }
 
 /// The log file, once logging has started with one.

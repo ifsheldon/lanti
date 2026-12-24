@@ -217,6 +217,15 @@ debug-logs = سجلات تصحيح الأخطاء
 debug-logs-about = مزيد من التفاصيل في السجل للمساعدة في تحديد مشكلة
 log-file = ملف السجل
 log-not-written = لم تتم الكتابة: لا يوجد مجلد للسجلات
+log-keep = الاحتفاظ بإدخالات السجل
+log-keep-about = تُزال الإدخالات الأقدم من ملف السجل.
+log-days = { $count ->
+    [one] يوم واحد
+    [two] يومان
+    [few] { $count } أيام
+    [many] { $count } يومًا
+    *[other] { $count } يوم
+}
 menu-file = ملف
 menu-edit = تحرير
 menu-view = عرض

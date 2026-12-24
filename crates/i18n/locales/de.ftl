@@ -192,6 +192,12 @@ debug-logs = Debug-Protokolle
 debug-logs-about = Mehr Details im Protokoll, um Probleme zu finden
 log-file = Protokolldatei
 log-not-written = Nicht geschrieben: Es gibt keinen Protokollordner
+log-keep = Protokolleinträge aufbewahren
+log-keep-about = Ältere Einträge werden aus der Protokolldatei entfernt.
+log-days = { $count ->
+    [one] { $count } Tag
+    *[other] { $count } Tage
+}
 menu-file = Datei
 menu-edit = Bearbeiten
 menu-view = Darstellung

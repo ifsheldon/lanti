@@ -200,6 +200,12 @@ debug-logs = Journaux de débogage
 debug-logs-about = Plus de détails dans le journal, pour aider à trouver un problème
 log-file = Fichier journal
 log-not-written = Non écrit : il n’y a pas de dossier de journaux
+log-keep = Conserver les entrées du journal
+log-keep-about = Les entrées plus anciennes sont supprimées du fichier journal.
+log-days = { $count ->
+    [one] { $count } jour
+    *[other] { $count } jours
+}
 menu-file = Fichier
 menu-edit = Édition
 menu-view = Présentation

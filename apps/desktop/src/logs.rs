@@ -1,10 +1,13 @@
 //! The app's log: started first thing in `main`, with the debug switch
-//! Settings shows (saved with the machine's state, `config::state`) and the file Settings reveals.
+//! and the days lines are kept, which Settings shows (`[logs]` in the settings file), and the file
+//! Settings reveals.
 
 use crate::brand;
 
-/// The debug switch's key in the machine's state.
-const DEBUG: &str = "debug_logs";
+/// The debug switch in the settings file; on until the owner says otherwise.
+const DEBUG: &str = "logs.debug";
+/// How many days the log keeps a line, there.
+const KEEP: &str = "logs.keep-days";
 
 /// The log file's name in the app's log folder (Rune's `AppDirs::logs`).
 pub const FILE: &str = "app.log";
@@ -27,9 +30,9 @@ pub fn init() {
         // reads the system clock, which panics there: its lines go to its console (`sink`).
         stderr: (!cfg!(target_arch = "wasm32")).then_some("warn"),
         eager: true,
-        // On until the owner says otherwise.
         debug: true,
-        saved: Some(|| crate::config::state().get(DEBUG)),
+        saved: Some(|| crate::config::switch(DEBUG)),
+        keep_days: Some(kept_days),
         sink: console::SINK,
     });
 }
@@ -72,7 +75,22 @@ mod console {
 /// Settings' switch: on or off at once, and saved for the next launch.
 pub fn set_debug(on: bool) {
     reader_log::set_debug(on);
-    if let Err(e) = crate::config::state().set(DEBUG, &on) {
-        tracing::warn!("can't save the debug logs switch: {e}");
-    }
+    crate::config::set(DEBUG, Some(on));
+}
+
+/// The days the settings file says; a number that makes no sense is the nearest that does.
+fn kept_days() -> Option<u32> {
+    crate::config::integer(KEEP).map(|n| n.clamp(1, 3650) as u32)
+}
+
+/// Settings' choice: older lines go at once.
+pub fn set_keep_days(n: u32) {
+    crate::config::set(KEEP, Some(i64::from(n)));
+    reader_log::set_keep_days(n);
+}
+
+/// The settings file changed: what it says of the log, in use.
+pub fn reread() {
+    reader_log::set_debug(crate::config::switch(DEBUG).unwrap_or(true));
+    reader_log::set_keep_days(kept_days().unwrap_or(reader_log::KEEP_DAYS));
 }

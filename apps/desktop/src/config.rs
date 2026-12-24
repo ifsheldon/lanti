@@ -115,6 +115,9 @@ const KNOWN: &[(&str, Kind)] = &[
     ("synctex.editor", Kind::Text),
     ("synctex.editor-program", Kind::Text),
     ("synctex.editor-args", Kind::List),
+    // The log (src/logs.rs).
+    ("logs.debug", Kind::Switch),
+    ("logs.keep-days", Kind::Integer),
 ];
 
 #[derive(Clone, Copy, PartialEq)]

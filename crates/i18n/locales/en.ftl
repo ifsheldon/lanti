@@ -318,6 +318,15 @@ debug-logs-about = More detail in the log, to help find a problem
 log-file = Log file
 # In place of the log file's path when there's nowhere to write it.
 log-not-written = Not written: there’s no log folder
+# A setting: how long the log keeps what is written in it; its value is the next but one.
+log-keep = Keep log entries for
+# Under "Keep log entries for".
+log-keep-about = Older entries are removed from the log file.
+# A choice of "Keep log entries for".
+log-days = { $count ->
+    [one] { $count } day
+    *[other] { $count } days
+}
 ## Menus: the macOS menu bar, the ≡ menu elsewhere. Their items also name the tools row's buttons (as tooltips, without the ellipsis).
 
 # The menu bar's menus.

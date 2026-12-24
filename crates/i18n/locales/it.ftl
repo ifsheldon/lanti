@@ -200,6 +200,12 @@ debug-logs = Log di debug
 debug-logs-about = Più dettagli nel log per individuare un problema
 log-file = File di log
 log-not-written = Non scritto: non c’è una cartella per i log
+log-keep = Conserva le voci del log
+log-keep-about = Le voci più vecchie vengono rimosse dal file di log.
+log-days = { $count ->
+    [one] { $count } giorno
+    *[other] { $count } giorni
+}
 menu-file = File
 menu-edit = Modifica
 menu-view = Vista

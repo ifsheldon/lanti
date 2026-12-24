@@ -433,6 +433,7 @@ pub fn apply_config(s: &mut App, agents: [bool; 2]) {
     crate::i18n::reread();
     crate::theme_color::reread();
     crate::appearance::reread();
+    crate::logs::reread();
     follow_config(s);
     crate::keymap::reread();
     crate::synctex::reread(s);
