@@ -165,7 +165,8 @@ pub fn commit(s: &mut App, _tx: &mut Tx) {
     moves::start(s, Todo::Name(NewName { root, parent, old, name }));
 }
 
-/// The collection is there under its name, and picked; or why not.
+/// The collection is there under its name, and picked if the keyboard is still in its field; or
+/// why not.
 pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx) {
     // Esc closed the field meanwhile, or another project shows: what is done is done, but it isn't
     // gone to.
@@ -196,8 +197,11 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
     }
     if open {
         st.collections.naming = None;
-        st.pick = Pick::Collection(new_path.clone());
-        tx.focus_when_shown(super::sidebar::row_key(&new_path), false);
+        // It may have waited for a long copy: whoever went on elsewhere meanwhile stays there.
+        if tx.focused() == Some(FIELD) {
+            st.pick = Pick::Collection(new_path.clone());
+            tx.focus_when_shown(super::sidebar::row_key(&new_path), false);
+        }
     }
     // The project is being read again, which shows it (an empty collection is no item's, so only a
     // scan knows of it).

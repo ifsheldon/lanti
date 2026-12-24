@@ -243,21 +243,23 @@ pub(super) fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut
     match r {
         Ok(to) => {
             // Still open, unless it was left or typed in since.
-            let open = s.library.edits.get(&to, &What::Key).is_some_and(|e| e.typed() == k.new);
-            if open {
-                s.library.edits.close(&to, &What::Key);
+            if s.library.edits.get(&to, &What::Key).is_none_or(|e| e.typed() != k.new) {
+                return;
+            }
+            s.library.edits.close(&to, &What::Key);
+            // It may have waited for a long copy: whoever is at another paper or field by now, or
+            // typing, is left alone.
+            let row = s.library.row_at(&to);
+            if !super::shown(s) || tx.focused() != Some(detail::KEY_FIELD) || row.is_none() || s.library.table.cursor() != row.as_deref() {
+                return;
             }
             if s.library.selected_item().is_some_and(|i| i.dir == to) {
-                if let Some(id) = s.library.selected_id().map(str::to_string) {
-                    s.library.table.reveal(id, tx);
-                }
-            } else if open && s.library.current.as_ref() == Some(&k.root) {
+                s.library.table.reveal(row.unwrap_or_default(), tx);
+            } else {
                 // Linked elsewhere: the whole project is being read again, and it's selected then.
                 s.library.reveal_after = Some((k.root.clone(), to));
             }
-            if open && super::shown(s) {
-                tx.focus(TABLE, false);
-            }
+            tx.focus(TABLE, false);
         }
         Err(e) => {
             tracing::warn!("couldn't rename {} to {}: {e}", k.old, k.new);
