@@ -5,6 +5,7 @@ use super::ProjectArgs;
 use crate::brand;
 use crate::out::{BIN, Fail, note};
 use lanti_library::columns::{Column, Date};
+pub(super) use lanti_library::project::rel;
 use lanti_library::link::Unlinked;
 use lanti_library::{Entry, Item, Library, Person, Project, Registry, dirs, scan};
 use schemars::JsonSchema;
@@ -65,11 +66,6 @@ pub(crate) fn project(at: &ProjectArgs) -> Result<Project, Fail> {
 pub(super) fn global_project() -> Result<Project, Fail> {
     let g = registry()?.global().ok_or_else(|| Fail::new("no_global_project", 2, "no global project is set").hint(format!("`{BIN} lib init DIR --set-global` makes one")))?;
     Project::open(&g, brand::PROJECT_FILE).map_err(fail)
-}
-
-/// `p` relative to the project's root, `/`-separated on every system.
-pub(super) fn rel(root: &Path, p: &Path) -> String {
-    p.trim_prefix(root).to_string_lossy().replace('\\', "/")
 }
 
 pub(super) fn path_str(p: &Path) -> String {

@@ -3,7 +3,7 @@
 //! spellings of one paper compare equal (spec 7.2).
 
 use crate::bibtex::Entry;
-use lanti_ref_formats::item::{clean_doi, percent_decode};
+use lanti_ref_formats::item::{clean_doi, clean_isbn, percent_decode, to_isbn13};
 use regex::Regex;
 use std::sync::OnceLock;
 
@@ -177,30 +177,7 @@ pub fn parse_isbn(s: &str) -> Option<String> {
         }
     }
     let d: String = t.chars().filter(|c| !matches!(c, ' ' | '-')).collect::<String>().to_ascii_uppercase();
-    valid_isbn(&d).then_some(d)
-}
-
-fn valid_isbn(d: &str) -> bool {
-    let b = d.as_bytes();
-    match b.len() {
-        10 if b[..9].iter().all(u8::is_ascii_digit) && (b[9].is_ascii_digit() || b[9] == b'X') => {
-            let sum: u32 = b.iter().zip((1..=10u32).rev()).map(|(&c, w)| (if c == b'X' { 10 } else { u32::from(c - b'0') }) * w).sum();
-            sum.is_multiple_of(11)
-        }
-        13 if b.iter().all(u8::is_ascii_digit) => {
-            let sum: u32 = b.iter().enumerate().map(|(i, &c)| u32::from(c - b'0') * if i % 2 == 1 { 3 } else { 1 }).sum();
-            sum.is_multiple_of(10)
-        }
-        _ => false,
-    }
-}
-
-/// The form ISBNs are compared in: ISBN-13 (an ISBN-10 is the same book as its 978 form).
-pub fn isbn_key(isbn: &str) -> String {
-    let Some(first9) = isbn.get(..9).filter(|_| isbn.len() == 10) else { return isbn.to_string() };
-    let body = format!("978{first9}");
-    let sum: u32 = body.bytes().enumerate().map(|(i, c)| u32::from(c - b'0') * if i % 2 == 1 { 3 } else { 1 }).sum();
-    format!("{body}{}", (10 - sum % 10) % 10)
+    clean_isbn(&d, false).filter(|i| *i == d)
 }
 
 /// The identifiers an entry carries, each in its compared form.
@@ -254,7 +231,7 @@ pub fn of_entry(e: &Entry) -> EntryIds {
     if let Some(i) = raw("isbn") {
         for part in i.split([',', ';', ' ']).filter(|p| !p.is_empty()) {
             if let Some(n) = parse_isbn(part) {
-                let k = isbn_key(&n);
+                let k = to_isbn13(&n);
                 if !ids.isbns.contains(&k) {
                     ids.isbns.push(k);
                 }
@@ -264,7 +241,7 @@ pub fn of_entry(e: &Entry) -> EntryIds {
         if ids.isbns.is_empty()
             && let Some(n) = parse_isbn(&i)
         {
-            ids.isbns.push(isbn_key(&n));
+            ids.isbns.push(to_isbn13(&n));
         }
     }
     ids

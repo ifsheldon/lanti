@@ -2,6 +2,7 @@
 //! run for one project until it is stopped. What it did is reported as it happens: a line each,
 //! or with `--json` a `lanti.lib-connector/1` document each (JSON Lines).
 
+use super::common::rel;
 use super::{ProjectArgs, project, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, line, note, print_json};
@@ -95,7 +96,7 @@ impl Host for Cli {
     }
 
     fn event(&self, e: &Event) {
-        let path = Some(super::ingest::rel(&self.project, &e.dir)).filter(|p| !p.is_empty() && !e.key.is_empty());
+        let path = Some(rel(&self.project.root, &e.dir)).filter(|p| !p.is_empty() && !e.key.is_empty());
         let said = if self.json {
             print_json(&LibConnectorDoc {
                 schema: schema("lib-connector"),
