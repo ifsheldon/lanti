@@ -105,7 +105,8 @@ enum Outcome {
     PutBack { moved: Vec<(PathBuf, PathBuf)>, unlinked: Vec<Unlinked>, failed: Vec<Error> },
     Cleared(Vec<Unlinked>),
     Keyed(Result<(RenamePlan, Vec<Unlinked>), Error>),
-    Named(Result<Vec<Unlinked>, Error>),
+    /// Nothing renamed for a new collection.
+    Named(Result<collection::Renamed, Error>),
 }
 
 struct Going {
@@ -258,8 +259,8 @@ impl Todo {
             Todo::Name(n) => Outcome::Named((|| {
                 let project = Project::open(&n.root, crate::brand::PROJECT_FILE)?;
                 match &n.old {
-                    None => collection::create(&project, &n.parent, &n.name).map(|_| Vec::new()),
-                    Some(old) => collection::rename(&project, old, &n.name).map(|(_, bad)| bad),
+                    None => collection::create(&project, &n.parent, &n.name).map(|_| collection::Renamed::default()),
+                    Some(old) => collection::rename(&project, old, &n.name),
                 }
             })()),
         }
@@ -374,20 +375,16 @@ impl Back {
         self.tell(to, News::Keyed(k.clone(), done));
     }
 
-    fn named(&self, to: Id, n: &NewName, r: Result<Vec<Unlinked>, Error>) {
-        let done = r.map(|bad| {
-            if let (Some(old), Some(d)) = (&n.old, self.data(&n.root)) {
+    fn named(&self, to: Id, n: &NewName, r: Result<collection::Renamed, Error>) {
+        let done = r.map(|done| {
+            if let Some(old) = &n.old {
                 // The watcher isn't told its folder is ours: it would take what the command line
                 // does beside it in the next seconds, a link made there, for ours too.
-                let at = |refs: &Path, parts: &[String]| parts.iter().fold(refs.to_path_buf(), |p, x| p.join(x));
-                let moves: Vec<(PathBuf, PathBuf)> = d.lib.project.refs_dirs().iter().map(|(_, refs)| (at(refs, old), at(refs, &n.parent).join(&n.name))).collect();
-                self.trash.borrow_mut().went(&moves);
-                self.tell_others(None, || News::Moved(moves.clone()));
-            }
-            if let Some(old) = &n.old {
+                self.trash.borrow_mut().went(&done.folders);
+                self.tell_others(None, || News::Moved(done.folders.clone()));
                 self.collection_went(&n.root, old, &n.root, n.parent.iter().chain([&n.name]).cloned().collect());
             }
-            self.unlinked(to, &bad);
+            self.unlinked(to, &done.unlinked);
         });
         self.tell(to, News::Named(n.clone(), done));
     }

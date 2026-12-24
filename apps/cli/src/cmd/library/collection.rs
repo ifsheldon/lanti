@@ -69,7 +69,7 @@ fn rename(a: &CollectionRenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), 
         return Err(Fail::usage(format!("{:?} is a path: give the new name alone", a.name)).hint(format!("`{BIN} lib move {}/ --collection PATH` puts it into another collection", parts.join("/"))));
     }
     collection::check_rename(&p, &parts, &a.name).map_err(|why| fail(why.error(&a.name)))?;
-    let bad = if a.dry_run { Vec::new() } else { collection::rename(&p, &parts, &a.name).map_err(fail)?.1 };
+    let bad = if a.dry_run { Vec::new() } else { collection::rename(&p, &parts, &a.name).map_err(fail)?.unlinked };
     let to = above.iter().map(String::as_str).chain([a.name.as_str()]).collect::<Vec<_>>().join("/");
     let doc = LibCollectionRenameDoc { schema: schema("lib-collection-rename"), project: project_doc(&p), from: parts.join("/"), to, dry_run: a.dry_run, bad_links: bad_links(&p.root, &bad) };
     if g.json {

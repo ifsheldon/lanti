@@ -181,10 +181,19 @@ pub fn check_rename(project: &Project, parts: &[String], name: &str) -> std::res
     if folders(project, parts).iter().any(|d| taken_beside(d, name)) { Err(NameProblem::Taken) } else { Ok(()) }
 }
 
+/// What [`rename`] did.
+#[derive(Debug, Default)]
+pub struct Renamed {
+    /// The collection's folders (from, to).
+    pub folders: Vec<(PathBuf, PathBuf)>,
+    /// The links that couldn't be made right, with why.
+    pub unlinked: Vec<link::Unlinked>,
+}
+
 /// Rename the collection `parts` to `name` (its folder in every reference directory that has
-/// it): the new collection path. Items keep their keys; their folders move with it, and the
-/// project's links into it and out of it are made right; those that couldn't be, with why.
-pub fn rename(project: &Project, parts: &[String], name: &str) -> Result<(Vec<String>, Vec<link::Unlinked>)> {
+/// it). Items keep their keys; their folders move with it, and the project's links into it and
+/// out of it are made right.
+pub fn rename(project: &Project, parts: &[String], name: &str) -> Result<Renamed> {
     let _held = guard::projects([project.root.as_path()])?;
     // As they are now, not as the caller last read the project.
     let links = scan::folders(project).links;
@@ -206,9 +215,6 @@ pub fn rename(project: &Project, parts: &[String], name: &str) -> Result<(Vec<St
         }
         done.push((from, to));
     }
-    let mut out = parts.to_vec();
-    if let Some(last) = out.last_mut() {
-        *last = name.to_string();
-    }
-    Ok((out, link::relink(&links, &done)))
+    let unlinked = link::relink(&links, &done);
+    Ok(Renamed { folders: done, unlinked })
 }
