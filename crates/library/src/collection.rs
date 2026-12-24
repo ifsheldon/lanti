@@ -7,6 +7,7 @@ use crate::link::{self, Link};
 use crate::project::Project;
 use crate::{Error, Result, key};
 use std::path::{Path, PathBuf};
+use unicode_normalization::UnicodeNormalization;
 
 /// Why a name can't be a collection's folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,34 +59,75 @@ pub fn check_name(name: &str) -> std::result::Result<(), NameProblem> {
     Ok(())
 }
 
-/// Whether a folder in `dir` is named `name`, case ignored.
-fn taken_in(dir: &Path, name: &str) -> bool {
-    std::fs::read_dir(dir).is_ok_and(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().to_lowercase() == name.to_lowercase()))
+/// `name` as macOS and Windows compare it: without case, an accent one character or two.
+fn folded(name: &str) -> String {
+    name.nfd().flat_map(char::to_lowercase).collect()
 }
 
-/// The folder of the collection `parts` (empty: a reference directory's top) where new things
-/// go: in the first reference directory that has it, else the first. Refused through a link or
-/// an item.
-fn parent_dir(project: &Project, parts: &[String]) -> Result<PathBuf> {
-    let dirs = project.refs_dirs();
-    let rel = parts.join("/");
-    let (_, refs) = dirs.iter().find(|(_, r)| !parts.is_empty() && r.join(&rel).is_dir()).or_else(|| dirs.first()).cloned().ok_or_else(|| Error::new("invalid_project", "the project has no reference directory"))?;
-    if parts.is_empty() {
-        return Ok(refs);
+/// What is in `dir` under `name`, spelled as it is there: `name` itself, else a name that is the
+/// same on macOS and Windows (another case, an accent written another way).
+pub(crate) fn spelled(dir: &Path, name: &str) -> Option<String> {
+    let path = dir.join(name);
+    match std::fs::symlink_metadata(&path) {
+        Ok(m) if m.is_symlink() => Some(name.to_string()),
+        // Those two find it under any spelling: the real path has the folder's own.
+        Ok(_) => Some(path.canonicalize().ok().and_then(|p| Some(p.file_name()?.to_string_lossy().into_owned())).unwrap_or_else(|| name.to_string())),
+        Err(_) => {
+            let want = folded(name);
+            std::fs::read_dir(dir).ok()?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).find(|n| folded(n) == want)
+        }
     }
-    crate::ingest::refuse_symlinks(&refs, &rel)?;
-    let dir = refs.join(&rel);
-    if link::is_leaf(&dir) {
-        return Err(Error::new("invalid_argument", format!("{} is an item, not a collection", dir.display())).at(&dir));
+}
+
+/// Where a collection is, or would be made ([`target`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Target {
+    /// Its folder, perhaps not there yet.
+    pub dir: PathBuf,
+    /// The reference directory it is in, as the project file names it.
+    pub refs: String,
+    /// The folders between the two, spelled as they are on disk.
+    pub parts: Vec<String>,
+}
+
+/// Where what goes into the collection `parts` (empty: the top) is put, whoever puts it there:
+/// in the first reference directory that has the collection, else in the first one. A name that
+/// is there in another case, or with its accents written another way, is that collection: the
+/// two would be one folder on macOS and Windows. One not there yet must be a name every system
+/// takes ([`check_name`]). Refused (`invalid_argument`) through a symbolic link, an item, a link
+/// to one or a file. Nothing is made.
+pub fn target(project: &Project, parts: &[String]) -> Result<Target> {
+    // Each reference directory, with as many of the folders as it has, spelled as they are.
+    let has = |root: &Path| {
+        let mut dir = root.to_path_buf();
+        parts.iter().map_while(|p| spelled(&dir, p).filter(|_| !p.starts_with('.')).inspect(|n| dir.push(n))).collect::<Vec<String>>()
+    };
+    let found: Vec<((String, PathBuf), Vec<String>)> = project.refs_dirs().into_iter().map(|d| (has(&d.1), d)).map(|(h, d)| (d, h)).collect();
+    let whole = found.iter().position(|(_, h)| h == parts).or_else(|| found.iter().position(|(_, h)| h.len() == parts.len()));
+    let ((refs, mut dir), mut has) = found.into_iter().nth(whole.unwrap_or(0)).ok_or_else(|| Error::new("invalid_project", "the project has no reference directory"))?;
+    for name in &has {
+        dir.push(name);
+        let no = |why: &str| Err(Error::new("invalid_argument", format!("{} {why}", dir.display())).at(&dir));
+        match std::fs::symlink_metadata(&dir) {
+            Ok(m) if m.is_symlink() => return no("is a symlink: nothing is written through one"),
+            Ok(m) if !m.is_dir() => return no("isn't a folder"),
+            _ if link::is_leaf(&dir) => return no("is an item, not a collection"),
+            _ => {}
+        }
     }
-    Ok(dir)
+    for name in parts.iter().skip(has.len()) {
+        check_name(name).map_err(|p| p.error(name))?;
+        dir.push(name);
+    }
+    has.extend(parts.iter().skip(has.len()).cloned());
+    Ok(Target { dir, refs, parts: has })
 }
 
 /// Check `name` for a new collection in the collection `parent` (empty: the top): its problem.
 pub fn check_new(project: &Project, parent: &[String], name: &str) -> std::result::Result<(), NameProblem> {
     check_name(name)?;
-    match parent_dir(project, parent) {
-        Ok(dir) if taken_in(&dir, name) => Err(NameProblem::Taken),
+    match target(project, parent) {
+        Ok(t) if spelled(&t.dir, name).is_some() => Err(NameProblem::Taken),
         _ => Ok(()),
     }
 }
@@ -93,8 +135,8 @@ pub fn check_new(project: &Project, parent: &[String], name: &str) -> std::resul
 /// Make the collection `name` in the collection `parent`: its folder.
 pub fn create(project: &Project, parent: &[String], name: &str) -> Result<PathBuf> {
     check_name(name).map_err(|p| p.error(name))?;
-    let dir = parent_dir(project, parent)?;
-    if taken_in(&dir, name) {
+    let dir = target(project, parent)?.dir;
+    if spelled(&dir, name).is_some() {
         return Err(NameProblem::Taken.error(name));
     }
     std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
@@ -110,15 +152,18 @@ fn folders(project: &Project, parts: &[String]) -> Vec<PathBuf> {
     project.refs_dirs().into_iter().map(|(_, r)| r.join(&rel)).filter(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()) && !link::is_leaf(d)).collect()
 }
 
+/// Whether something other than the folder `dir` itself is beside it under `name`.
+fn taken_beside(dir: &Path, name: &str) -> bool {
+    let want = folded(name);
+    let beside = dir.parent().and_then(|p| std::fs::read_dir(p).ok()).into_iter().flatten().flatten().map(|e| e.file_name());
+    beside.filter(|n| Some(n.as_os_str()) != dir.file_name()).any(|n| folded(&n.to_string_lossy()) == want)
+}
+
 /// Check `name` as the new name of the collection `parts`: its problem. The same name in
-/// another case is a rename (macOS and Windows show the change).
+/// another case is a rename (macOS and Windows show the change), unless another folder has it.
 pub fn check_rename(project: &Project, parts: &[String], name: &str) -> std::result::Result<(), NameProblem> {
     check_name(name)?;
-    let old = parts.last().map_or("", String::as_str);
-    if old.to_lowercase() == name.to_lowercase() {
-        return Ok(());
-    }
-    if folders(project, parts).iter().any(|d| d.parent().is_some_and(|p| taken_in(p, name))) { Err(NameProblem::Taken) } else { Ok(()) }
+    if folders(project, parts).iter().any(|d| taken_beside(d, name)) { Err(NameProblem::Taken) } else { Ok(()) }
 }
 
 /// Rename the collection `parts` to `name` (its folder in every reference directory that has

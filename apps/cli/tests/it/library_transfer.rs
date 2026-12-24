@@ -222,3 +222,20 @@ fn a_collection_isnt_moved_into_itself() {
     assert_eq!(err(&a, &root, &["move", "ml", "--collection", "ml/vision"]), ("into_itself".into(), 2));
     assert_eq!(snapshot(&a), before);
 }
+
+#[test]
+fn a_collection_is_one_folder_on_every_system() {
+    let (a, root) = project("coll-names");
+    paper(&a, "refs", "one2020a", "10.1234/1");
+    paper(&a, "refs", "two2020b", "10.1234/2");
+    // Names one of the three systems can't have.
+    for name in ["CON", "q?", "x ", "end.", "ok/aux", "nl\ny"] {
+        assert_eq!(err(&a, &root, &["move", "one2020a", "--collection", name]).0, "invalid_argument", "{name:?}");
+    }
+    // Another case, or the accent as a character of its own: the collection that is there.
+    ok(&a, &root, &["move", "one2020a", "--collection", "Caf\u{e9}"]);
+    let doc = ok(&a, &root, &["move", "two2020b", "--collection", "cafe\u{301}/New"]);
+    assert_eq!(doc["collection"], "Caf\u{e9}/New");
+    assert!(a.join("refs/Caf\u{e9}/New/two2020b/ref.bib").is_file());
+    assert_eq!(std::fs::read_dir(a.join("refs")).unwrap().count(), 1);
+}

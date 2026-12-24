@@ -38,8 +38,9 @@ use crate::item::{BIB_FILE, Item};
 use crate::link::{self, Link, State, Unlinked};
 use crate::rename::{self, RenamePlan};
 use crate::scan::Library;
-use crate::{Error, Result, key, lock};
+use crate::{Error, Result, collection, key, lock};
 use std::collections::{HashMap, HashSet};
+use std::ffi::{OsStr, OsString};
 use std::io::ErrorKind;
 use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
@@ -107,6 +108,8 @@ pub struct ItemResult {
 pub struct Report {
     /// Source and target are one project.
     pub same_project: bool,
+    /// The collection it all went into, spelled as its folders are ([`collection::target`]).
+    pub into: Vec<String>,
     pub items: Vec<ItemResult>,
     /// Collection folders made at the target.
     pub collections: Vec<PathBuf>,
@@ -197,30 +200,6 @@ pub(crate) fn find_item<'a>(lib: &'a Library, k: &str) -> Result<&'a Item> {
     Ok(first)
 }
 
-/// Where the target collection `parts` is in `lib`'s project: in the first reference directory
-/// that has it, else the first (where ingest puts new items); with that directory's name. Refused
-/// when a folder on the way is a link or an item.
-fn target_dir(lib: &Library, parts: &[String]) -> Result<(PathBuf, String)> {
-    let dirs = lib.project.refs_dirs();
-    let rel = parts.join("/");
-    let (name, refs) = dirs.iter().find(|(_, r)| !parts.is_empty() && r.join(&rel).is_dir()).or_else(|| dirs.first()).cloned().ok_or_else(|| Error::new("invalid_project", "the project has no reference directory"))?;
-    if parts.is_empty() {
-        return Ok((refs, name));
-    }
-    refuse_symlinks(&refs, &rel)?;
-    let mut dir = refs;
-    for p in parts {
-        dir.push(p);
-        if link::is_leaf(&dir) {
-            return Err(invalid(format!("{} is an item, not a collection", dir.display())).at(&dir));
-        }
-        if dir.exists() && !dir.is_dir() {
-            return Err(invalid(format!("{} isn't a folder", dir.display())).at(&dir));
-        }
-    }
-    Ok((dir, name))
-}
-
 /// Below a collection being copied or moved to `dst`: every folder that would be merged into
 /// one at the target is a real folder and not an item there. Checked before the first change.
 fn check_merge(src: &Path, dst: &Path) -> Result<()> {
@@ -236,9 +215,14 @@ fn check_merge(src: &Path, dst: &Path) -> Result<()> {
         if name.as_encoded_bytes().starts_with(b".") || !e.file_type().is_ok_and(|t| t.is_dir()) || link::is_leaf(&e.path()) {
             continue;
         }
-        check_merge(&e.path(), &dst.join(&name))?;
+        check_merge(&e.path(), &dst.join(spelled(dst, &name)))?;
     }
     Ok(())
+}
+
+/// The folder `name` of a collection as the target `dir` spells it, where it is there already.
+fn spelled(dir: &Path, name: &OsStr) -> OsString {
+    name.to_str().and_then(|n| collection::spelled(dir, n)).map_or_else(|| name.to_os_string(), OsString::from)
 }
 
 /// Copy the folder `src` into the new folder `dst` (made already), file by file
@@ -644,9 +628,10 @@ impl<'a> Run<'a> {
                         self.links.push((l, dst.to_path_buf(), refs.to_string(), coll.to_vec()));
                     }
                 } else {
+                    let name = spelled(dst, &name);
                     let mut c = coll.to_vec();
                     c.push(name.to_string_lossy().into_owned());
-                    self.collection(&from, &to, refs, &c);
+                    self.collection(&from, &dst.join(name), refs, &c);
                 }
             } else if regular(t) && std::fs::symlink_metadata(&to).is_err() && !self.dry {
                 // A loose file (a README beside the items): the collection's own, so it goes too.
@@ -723,7 +708,7 @@ pub fn transfer(src: &Library, dst: Option<&mut Library>, what: &[What], mode: M
         }
     }
     let target = dst.as_deref().unwrap_or(src);
-    let (tdir, refs) = target_dir(target, &opts.collection)?;
+    let collection::Target { dir: tdir, refs, parts: into } = collection::target(&target.project, &opts.collection)?;
     // Everything named, found and checked before the first change.
     enum Named<'a> {
         Item(&'a Item),
@@ -742,7 +727,7 @@ pub fn transfer(src: &Library, dst: Option<&mut Library>, what: &[What], mode: M
                     }
                     // A copy beside the original goes under a name of its own: nothing to merge.
                     if !(mode == Mode::Copy && root.parent() == Some(tdir.as_path())) {
-                        check_merge(root, &tdir.join(&name))?;
+                        check_merge(root, &tdir.join(spelled(&tdir, name.as_ref())))?;
                     }
                 }
                 named.push(Named::Collection(s));
@@ -762,17 +747,19 @@ pub fn transfer(src: &Library, dst: Option<&mut Library>, what: &[What], mode: M
         landed: HashMap::new(),
         emptied: Vec::new(),
         moved: Vec::new(),
-        report: Report { same_project: same, ..Report::default() },
+        report: Report { same_project: same, into: into.clone(), ..Report::default() },
     };
     for n in named {
         match n {
-            Named::Item(item) => run.item(item, &tdir, &refs, &opts.collection),
+            Named::Item(item) => run.item(item, &tdir, &refs, &into),
             Named::Collection(s) => {
                 let mut name = s.parts.last().cloned().unwrap_or_default();
                 if same && mode == Mode::Copy && s.roots.iter().any(|r| r.parent() == Some(tdir.as_path())) {
                     name = free_name(&s.roots, &name);
+                } else {
+                    name = spelled(&tdir, name.as_ref()).to_string_lossy().into_owned();
                 }
-                let mut coll = opts.collection.clone();
+                let mut coll = into.clone();
                 coll.push(name.clone());
                 let to = tdir.join(&name);
                 for root in &s.roots {

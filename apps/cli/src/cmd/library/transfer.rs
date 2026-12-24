@@ -211,7 +211,7 @@ fn run(a: &TransferArgs, from: Option<Vec<String>>, at: &ProjectArgs, g: &Global
     let what = a.what.iter().map(|w| if mode == Mode::Link { Ok(What::Item(w.clone())) } else { classify(&src, w) }).collect::<Result<Vec<_>, _>>()?;
     let collection = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(fail)?;
     let mut dst = dst_p.as_ref().map(super::read_to_add);
-    let report = transfer::transfer(&src, dst.as_mut(), &what, mode, &Options { collection: collection.clone(), from, dry_run: a.dry_run }).map_err(fail)?;
+    let report = transfer::transfer(&src, dst.as_mut(), &what, mode, &Options { collection, from, dry_run: a.dry_run }).map_err(fail)?;
     let to_p = if report.same_project { &src_p } else { dst_p.as_ref().unwrap_or(&src_p) };
     let remember = crate::library_state::Remember::default();
     let mut first_exit = None;
@@ -262,7 +262,7 @@ fn run(a: &TransferArgs, from: Option<Vec<String>>, at: &ProjectArgs, g: &Global
         }),
         from: project_doc(&src_p),
         to: project_doc(to_p),
-        collection: collection.join("/"),
+        collection: report.into.join("/"),
         dry_run: a.dry_run,
         done,
         failed: results.iter().filter(|r| matches!(r.status.as_str(), "duplicate" | "failed")).count(),
