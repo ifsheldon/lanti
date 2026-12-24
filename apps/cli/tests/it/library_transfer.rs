@@ -239,6 +239,15 @@ fn a_collection_is_one_folder_on_every_system() {
     assert_eq!(doc["collection"], "Caf\u{e9}/New");
     assert!(a.join("refs/Caf\u{e9}/New/two2020b/ref.bib").is_file());
     assert_eq!(std::fs::read_dir(a.join("refs")).unwrap().count(), 1);
+    // Named so it is that one too: an item in it that is in another collection stays, there, and
+    // the links to what moves follow.
+    ok(&a, &root, &["link", "one2020a", "--collection", "keep"]);
+    let doc = ok(&a, &root, &["delete", "CAFE\u{301}/", "--dry-run"]);
+    let said: Vec<_> = doc["results"].as_array().unwrap().iter().map(|r| (r["path"].as_str().unwrap(), r["status"].as_str().unwrap())).collect();
+    assert_eq!(said, [("refs/Caf\u{e9}", "deleted"), ("refs/Caf\u{e9}/New/two2020b", "deleted"), ("refs/Caf\u{e9}/one2020a", "kept")]);
+    ok(&a, &root, &["move", "CAFE\u{301}/", "--collection", "in"]);
+    let link = std::fs::read_to_string(a.join("refs/keep/one2020a/link.toml")).unwrap();
+    assert!(link.contains("../../in/Caf\u{e9}/one2020a"), "{link}");
 }
 
 #[test]

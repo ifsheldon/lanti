@@ -169,7 +169,7 @@ pub struct LibTransferDoc {
 /// key (case ignored; `@KEY` too), or the top-level collection of that name; both is ambiguous.
 pub(super) fn classify(lib: &Library, arg: &str) -> Result<What, Fail> {
     if arg.contains('/') {
-        let parts = transfer::parse_collection(arg).map_err(fail)?;
+        let parts = lib.collection(arg).map_err(fail)?;
         if parts.is_empty() {
             return Err(Fail::usage(format!("`{arg}` is the whole project: name the collections and items in it")));
         }
@@ -177,12 +177,13 @@ pub(super) fn classify(lib: &Library, arg: &str) -> Result<What, Fail> {
     }
     let k = arg.trim_prefix('@');
     let item = lib.items.iter().any(|i| key::same(&i.key, k));
-    let coll = lib.collections.iter().any(|c| c.len() == 1 && c[0] == arg);
+    // What can't be a collection's path isn't one.
+    let coll = lib.collection(arg).ok().filter(|c| lib.collections.contains(c));
     match (item, coll) {
-        (true, true) => Err(Fail::usage(format!("{arg} is both an item and a collection")).hint(format!("`{arg}/` names the collection"))),
-        (true, false) => Ok(What::Item(k.to_string())),
-        (false, true) => Ok(What::Collection(vec![arg.to_string()])),
-        (false, false) => Err(fail(lanti_library::Error::new("no_such_item", format!("no item or collection {arg} in the project at {}", lib.project.root.display())))),
+        (true, Some(_)) => Err(Fail::usage(format!("{arg} is both an item and a collection")).hint(format!("`{arg}/` names the collection"))),
+        (true, None) => Ok(What::Item(k.to_string())),
+        (false, Some(c)) => Ok(What::Collection(c)),
+        (false, None) => Err(fail(lanti_library::Error::new("no_such_item", format!("no item or collection {arg} in the project at {}", lib.project.root.display())))),
     }
 }
 
@@ -193,8 +194,7 @@ pub fn copy(a: &TransferArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
 }
 
 pub fn mv(a: &MoveArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
-    let from = a.from.as_deref().map(transfer::parse_collection).transpose().map_err(fail)?;
-    run(&a.to, from, at, g, Mode::Move)
+    run(&a.to, a.from.as_deref(), at, g, Mode::Move)
 }
 
 pub fn link(a: &LinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
@@ -212,7 +212,7 @@ fn done_status(mode: Mode) -> TransferStatus {
     }
 }
 
-fn run(a: &TransferArgs, from: Option<Vec<String>>, at: &ProjectArgs, g: &Global, mode: Mode) -> Result<(), Fail> {
+fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode: Mode) -> Result<(), Fail> {
     let src_p = project(at)?;
     let dst_p = if let Some(d) = &a.to_project {
         Some(Project::open(d, crate::brand::PROJECT_FILE).map_err(fail)?)
@@ -223,6 +223,7 @@ fn run(a: &TransferArgs, from: Option<Vec<String>>, at: &ProjectArgs, g: &Global
     };
     let mut src = super::read_all(&src_p);
     let what = a.what.iter().map(|w| if mode == Mode::Link { Ok(What::Item(w.clone())) } else { classify(&src, w) }).collect::<Result<Vec<_>, _>>()?;
+    let from = from.map(|c| src.collection(c)).transpose().map_err(fail)?;
     let collection = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(fail)?;
     let mut dst = dst_p.as_ref().map(super::read_to_add);
     let report = transfer::transfer(&mut src, dst.as_mut(), &what, mode, &Options { collection, from, dry_run: a.dry_run }).map_err(fail)?;
@@ -406,7 +407,7 @@ pub struct LibUnlinkDoc {
 pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let mut lib = super::read_all(&p);
-    let parts = transfer::parse_collection(&a.collection).map_err(fail)?;
+    let parts = lib.collection(&a.collection).map_err(fail)?;
     let out = link::take_out(&mut lib, &a.keys, &parts, a.dry_run).map_err(fail)?;
     let mut doc = LibUnlinkDoc { schema: schema("lib-unlink"), project: project_doc(&p), collection: parts.join("/"), dry_run: a.dry_run, results: Vec::new(), bad_links: bad_links(&p.root, &out.unlinked) };
     let mut first_exit = None;

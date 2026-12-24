@@ -54,7 +54,7 @@ pub(crate) const RENAMING: &str = ".renaming";
 
 /// Whether `path`'s folder lists that very name. Asked of the path itself, macOS and Windows say
 /// yes to the name in another case.
-fn listed(path: &Path) -> bool {
+pub(crate) fn listed(path: &Path) -> bool {
     path.parent().and_then(|d| std::fs::read_dir(d).ok()).is_some_and(|rd| rd.flatten().any(|e| Some(e.file_name().as_os_str()) == path.file_name()))
 }
 

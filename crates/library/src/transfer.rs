@@ -183,10 +183,7 @@ fn find_collection(lib: &Library, parts: &[String]) -> Result<Source> {
     let rel = parts.join("/");
     let mut roots = Vec::new();
     for (_, refs) in lib.project.refs_dirs() {
-        let dir = refs.join(&rel);
-        if !dir.exists() && std::fs::symlink_metadata(&dir).is_err() {
-            continue;
-        }
+        let Some(dir) = collection::at(&refs, parts) else { continue };
         refuse_symlinks(&refs, &rel)?;
         if link::is_leaf(&dir) {
             return Err(invalid(format!("{} is an item, not a collection", dir.display())).at(&dir));

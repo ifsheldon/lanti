@@ -8,7 +8,7 @@ use clap::Args;
 use lanti_library::columns::{Column, DateRange};
 use lanti_library::registry::KnownProject;
 use lanti_library::search::Filter;
-use lanti_library::{Item, Library, Project, search, transfer};
+use lanti_library::{Item, Library, Project, search};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -83,15 +83,13 @@ pub(super) fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
             dates.push((column, DateRange::parse(d).ok_or_else(|| Fail::usage(format!("--{name} {d}: give a date or a range (2017, 2017-06, 2017-06-12, 2017-06..2018, 2017-06.., ..2018)")))?));
         }
     }
-    let filter = Filter { collection: a.collection.clone(), tags: a.tags.clone(), author: a.author.clone(), dates };
     let p = project(at)?;
     let lib = read_all(&p);
-    if let Some(c) = &a.collection {
-        let parts = transfer::parse_collection(c).map_err(fail)?;
-        if !parts.is_empty() && !lib.collections.contains(&parts) {
-            return Err(fail(lanti_library::collection::missing(&p, &parts)));
-        }
+    let collection = a.collection.as_deref().map(|c| lib.collection(c)).transpose().map_err(fail)?;
+    if let Some(parts) = collection.as_ref().filter(|c| !c.is_empty() && !lib.collections.contains(c)) {
+        return Err(fail(lanti_library::collection::missing(&p, parts)));
     }
+    let filter = Filter { collection: collection.map(|c| c.join("/")), tags: a.tags.clone(), author: a.author.clone(), dates };
     // The reading status, when the app's state store is there: wanted by --unread, else only
     // reported (without it the items list all the same).
     let statuses = match crate::library_state::Statuses::read(&[&p.root]) {

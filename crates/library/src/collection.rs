@@ -5,7 +5,7 @@
 
 use crate::link;
 use crate::project::Project;
-use crate::rename::rename_fresh;
+use crate::rename::{listed, rename_fresh};
 use crate::{Error, Result, guard, key, scan};
 use std::path::{Path, PathBuf};
 use unicode_normalization::UnicodeNormalization;
@@ -161,10 +161,16 @@ pub fn missing(project: &Project, parts: &[String]) -> Error {
     Error::new("no_such_collection", format!("no collection {} in the project at {}", parts.join("/"), project.root.display()))
 }
 
+/// What is at `parts` below the reference directory `refs`, spelled just so. macOS and Windows
+/// find a folder under another case too, and a path that isn't the one a scan gives has nothing in
+/// it: the items there would be taken for no one's.
+pub(crate) fn at(refs: &Path, parts: &[String]) -> Option<PathBuf> {
+    parts.iter().try_fold(refs.to_path_buf(), |dir, p| Some(dir.join(p)).filter(|d| listed(d)))
+}
+
 /// The folders of the collection `parts`, one per reference directory that has it.
 pub(crate) fn folders(project: &Project, parts: &[String]) -> Vec<PathBuf> {
-    let rel = parts.join("/");
-    project.refs_dirs().into_iter().map(|(_, r)| r.join(&rel)).filter(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()) && !link::is_leaf(d)).collect()
+    project.refs_dirs().into_iter().filter_map(|(_, r)| at(&r, parts)).filter(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()) && !link::is_leaf(d)).collect()
 }
 
 /// Whether something other than the folder `dir` itself is beside it under `name`.

@@ -6,7 +6,7 @@ use super::{ProjectArgs, ProjectDoc, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, line, print_json};
 use clap::{Args, Subcommand};
-use lanti_library::{collection, transfer};
+use lanti_library::collection;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -57,11 +57,11 @@ pub fn run(a: &CollectionArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail>
 
 fn rename(a: &CollectionRenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let parts = transfer::parse_collection(&a.path).map_err(fail)?;
+    let lib = read_all(&p);
+    let parts = lib.collection(&a.path).map_err(fail)?;
     let Some((_, above)) = parts.split_last() else {
         return Err(Fail::usage(format!("`{}` is the whole project: name a collection in it", a.path)));
     };
-    let lib = read_all(&p);
     if !lib.collections.contains(&parts) {
         return Err(fail(collection::missing(&p, &parts)));
     }

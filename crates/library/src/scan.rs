@@ -400,6 +400,20 @@ impl Library {
         keys
     }
 
+    /// The collection the person names by `path` (`a/b`), spelled as its folders are: a name in
+    /// another case, or with its accents written another way, is that collection, as it is for what
+    /// is put into one ([`crate::collection::target`]). As given when there is none. Everything
+    /// that works on a collection there already takes it from here.
+    pub fn collection(&self, path: &str) -> crate::Result<Vec<String>> {
+        let given = crate::transfer::parse_collection(path)?;
+        if self.collections.contains(&given) {
+            return Ok(given);
+        }
+        let folded = |c: &[String]| c.iter().map(|p| crate::collection::folded(p)).collect::<Vec<_>>();
+        let want = folded(&given);
+        Ok(self.collections.iter().find(|c| c.len() == want.len() && folded(c) == want).cloned().unwrap_or(given))
+    }
+
     /// Whether a key is taken anywhere in the project, without case ([`key::same`]).
     pub fn is_taken(&self, k: &str) -> bool {
         self.items.iter().any(|i| key::same(&i.key, k))
