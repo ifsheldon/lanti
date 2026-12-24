@@ -3,8 +3,8 @@
 //! the app watching the folder sees the old file or the new one, never half of one.
 
 use crate::{Error, Result};
-use std::fs::Permissions;
-use std::io::{Read, Write};
+use std::fs::{File, Metadata, Permissions};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -13,22 +13,39 @@ pub fn read_opt(path: &Path) -> Result<Option<String>> {
     Ok(read_with_time(path)?.map(|(text, _)| text))
 }
 
+/// The most a text file is read of: far more than any reference file or annotation file comes to,
+/// and what a machine still holds.
+const MAX_TEXT: u64 = 256 << 20;
+
+/// The file at `path`, opened to be read, with what `fstat` says of it. Only a regular file: a
+/// project can be someone else's, and in it a link to `/dev/zero` has no end.
+pub fn open(path: &Path) -> std::io::Result<(File, Metadata)> {
+    let f = File::open(path)?;
+    let meta = f.metadata()?;
+    // Not `is_dir`: devices, pipes and sockets are what this is for.
+    #[expect(clippy::filetype_is_file, reason = "whatever isn't a plain file is refused, links having been followed")]
+    let plain = meta.file_type().is_file();
+    if plain { Ok((f, meta)) } else { Err(std::io::Error::new(ErrorKind::InvalidInput, "isn't a regular file")) }
+}
+
 /// The file's text and when it last changed (Unix seconds), `None` when it doesn't exist. The
 /// time is the open file's, from the one `fstat` `std::fs::read` makes for the size anyway: a
 /// scan gets it for nothing.
-#[expect(clippy::verbose_file_reads, reason = "the time must be the open file's own, and `fs::read` doesn't give it")]
 pub fn read_with_time(path: &Path) -> Result<Option<(String, Option<i64>)>> {
     let read = || -> std::io::Result<(Vec<u8>, Option<i64>)> {
-        let mut f = std::fs::File::open(path)?;
-        let meta = f.metadata()?;
+        let (f, meta) = open(path)?;
         let at = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).and_then(|d| i64::try_from(d.as_secs()).ok());
-        let mut b = Vec::with_capacity(usize::try_from(meta.len()).unwrap_or(0));
-        f.read_to_end(&mut b)?;
+        let mut b = Vec::with_capacity(usize::try_from(meta.len().min(MAX_TEXT)).unwrap_or(0));
+        // One past the most, to see that there is more.
+        if f.take(MAX_TEXT + 1).read_to_end(&mut b)? as u64 > MAX_TEXT {
+            return Err(std::io::Error::new(ErrorKind::FileTooLarge, format!("is larger than {} MB", MAX_TEXT >> 20)));
+        }
         Ok((b, at))
     };
     match read() {
         Ok((b, at)) => String::from_utf8(b).map(|s| Some((s, at))).map_err(|e| Error::new("unparseable", format!("not UTF-8 text (from byte {})", e.utf8_error().valid_up_to())).at(path)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) if matches!(e.kind(), ErrorKind::InvalidInput | ErrorKind::FileTooLarge) => Err(Error::new("unparseable", e.to_string()).at(path)),
         Err(e) => Err(Error::io(path, e)),
     }
 }
@@ -90,7 +107,7 @@ fn write(path: &Path, bytes: &[u8], any_link: bool) -> Result<()> {
         // The write's own error is the one to report; a temporary file left behind is hidden
         // (a dot name) and skipped by every listing.
         match std::fs::remove_file(&tmp) {
-            Err(rm) if rm.kind() != std::io::ErrorKind::NotFound => Error::io(path, e).also(format!("and {} was left behind ({rm})", tmp.display())),
+            Err(rm) if rm.kind() != ErrorKind::NotFound => Error::io(path, e).also(format!("and {} was left behind ({rm})", tmp.display())),
             _ => Error::io(path, e),
         }
     })
@@ -118,7 +135,7 @@ pub fn write_all<P: AsRef<Path> + Sync, B: AsRef<[u8]> + Sync>(files: &[(P, B)])
 /// Sync a file that is already written to disk.
 #[cfg(not(windows))]
 pub fn sync(path: &Path) -> std::io::Result<()> {
-    std::fs::File::open(path)?.sync_all()
+    File::open(path)?.sync_all()
 }
 
 /// Windows syncs only through a handle that may write ("Access is denied" otherwise), and a copy

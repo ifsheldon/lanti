@@ -184,7 +184,7 @@ impl std::fmt::Display for Lock {
 /// `blake3:<hex>` of a file's bytes, read in pieces (attachments can be large).
 pub fn hash_file(path: &Path) -> std::io::Result<String> {
     let mut h = blake3::Hasher::new();
-    h.update_reader(std::fs::File::open(path)?)?;
+    h.update_reader(crate::fsio::open(path)?.0)?;
     Ok(format!("{HASH_PREFIX}{}", h.finalize().to_hex()))
 }
 
