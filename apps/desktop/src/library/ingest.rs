@@ -975,9 +975,16 @@ pub fn reveal_waiting(s: &mut App, tx: &mut Tx) {
 
 /// Select the item in `dir` and scroll it into view.
 pub(super) fn reveal(s: &mut App, dir: &Path, tx: &mut Tx) {
+    if let Some(id) = pick_out(s, dir) {
+        s.library.table.reveal(id, tx);
+    }
+}
+
+/// Select the item in `dir`: its row's id.
+pub(super) fn pick_out(s: &mut App, dir: &Path) -> Option<String> {
     let st = &mut s.library;
-    let Some(d) = &st.data else { return };
-    let Some(i) = d.lib.items.iter().position(|it| it.dir == dir) else { return };
+    let d = st.data.as_ref()?;
+    let i = d.lib.items.iter().position(|it| it.dir == dir)?;
     let id = d.ids[i].clone();
     // A filter that hides it would leave the selection out of view: the whole library instead.
     if !st.visible.contains(&i) {
@@ -988,8 +995,8 @@ pub(super) fn reveal(s: &mut App, dir: &Path, tx: &mut Tx) {
     }
     st.table.reset_selection();
     st.table.select(id.clone());
-    st.table.reveal(id, tx);
     super::selected(s);
+    Some(id)
 }
 
 /// The failures' Try again, for the error pill (when the last failure is the ingest's).

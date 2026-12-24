@@ -91,9 +91,11 @@ pub fn add(s: &mut App, kind: &str) {
 pub fn begin(s: &mut App, tx: &mut Tx) {
     let Some(dir) = s.library.blank.fresh.take() else { return };
     ingest::reveal(s, &dir, tx);
-    let Some(id) = s.library.selected_item().filter(|i| i.dir == dir).and_then(|_| s.library.selected_id()).map(str::to_string) else { return };
+    if s.library.selected_item().is_none_or(|i| i.dir != dir) {
+        return;
+    }
     super::view::show_details(s);
-    super::detail::start_edit(s, &id, "title", tx);
+    super::detail::start_edit(s, &dir, "title", tx);
 }
 
 /// The type's menu in the details pane, under the element with this key.

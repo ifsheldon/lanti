@@ -4,7 +4,8 @@
 //! writes `ref.bib` at once (no Save), Esc puts it back. Tags are added and taken off here too.
 
 use super::detail_fields::{self, ABSTRACT, TYPE};
-use super::{FieldEdit, blank};
+use super::blank;
+use super::fields::{self, Editing, What};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -13,7 +14,7 @@ use rune::{El, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 use std::borrow::Cow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The citation key's editor.
 pub const KEY_FIELD: &str = "library-key-field";
@@ -67,12 +68,11 @@ pub fn panel(s: &App, k: &Kit, dark: bool) -> El {
         let c = &k.c;
         return pane.child(col().w_full().grow(1.0).center().px(24.0).child(text(t::library_select_item().to_string()).font(k.ty.ui).color(c.text_faint).wrap().align(rune::Align::Center)));
     };
-    let id = s.library.selected_id().unwrap_or_default().to_string();
-    let body = content(s, item, &id, k, dark);
+    let body = content(s, item, k, dark);
     pane.child(col().key("library-detail-scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(body).scroll_bar(k))
 }
 
-fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
+fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
     let c = &k.c;
     let tk = tokens::tokens(dark);
     let mut out = col().key("library-detail-body").w_full().px(16.0).py(16.0).gap(16.0);
@@ -81,7 +81,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
     let title = entry.and_then(lanti_library::Entry::title).unwrap_or_else(|| item.key.clone());
     let title_style = rune::TextStyle::new(17.0, 600.0).lh(24.0);
     out = out.child(match entry {
-        Some(_) => editable(s, id, "title", t::library_col_title(), title, title_style, tk.text_strong, k, dark),
+        Some(_) => editable(s, item, "title", t::library_col_title(), title, title_style, tk.text_strong, k, dark),
         None => text(title).font(title_style).color(tk.text_strong).wrap().w_full(),
     });
     if item.incomplete {
@@ -132,12 +132,12 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
             // A book's publisher or a thesis's school stands there too, by its own name.
             let own = at == detail_fields::VENUE && !matches!(field, "journal" | "journaltitle" | "booktitle");
             let label = detail_fields::name(if own { field } else { at });
-            grid = grid.child(pair(at, &label, editable(s, id, field, &label, value, font, tk.text, k, dark), k));
+            grid = grid.child(pair(at, &label, editable(s, item, field, &label, value, font, tk.text, k, dark), k));
         }
         // The rest of the entry, edited in place too: data, so the names are BibTeX's own.
         for field in f.others(item, by_hand) {
             let label = detail_fields::name(field);
-            grid = grid.child(pair(field, &label, editable(s, id, field, &label, e.clean(field).unwrap_or_default(), k.ty.ui, tk.text, k, dark), k));
+            grid = grid.child(pair(field, &label, editable(s, item, field, &label, e.clean(field).unwrap_or_default(), k.ty.ui, tk.text, k, dark), k));
         }
         // The citation key: monospace, with its copy button.
         if f.shows(detail_fields::KEY, true) {
@@ -149,7 +149,7 @@ fn content(s: &App, item: &Item, id: &str, k: &Kit, dark: bool) -> El {
                 .on_press(super::copy_key)
                 .build(k)
                 .key("library-copy-key");
-            grid = grid.child(pair(detail_fields::KEY, t::library_citation_key(), key_field(s, item, id, copy, k, dark), k));
+            grid = grid.child(pair(detail_fields::KEY, t::library_citation_key(), key_field(s, item, copy, k, dark), k));
         }
         // The collections it is in, its own first, then those it is linked in.
         if f.shows(detail_fields::COLLECTIONS, item.collections().any(|c| !c.is_empty())) {
@@ -298,47 +298,18 @@ pub(super) fn reveal_words() -> &'static str {
 /// The citation key, monospace with its copy button; a click renames it (spec 4.1: the folder,
 /// the files named after it, `ref.bib`, `lock.toml` and the annotations at once), Return does it,
 /// Esc goes back. A key that can't be had says why under the field.
-fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> El {
-    let c = &k.c;
+fn key_field(s: &App, item: &Item, copy: El, k: &Kit, dark: bool) -> El {
     let tk = tokens::tokens(dark);
-    if let Some(f) = s.library.key_edit.as_ref().filter(|f| f.item == id) {
-        let input = text_input(&f.edit, k.ty.mono)
+    if let Some(f) = s.library.edits.get(&item.dir, &What::Key) {
+        let submit = item.dir.clone();
+        let input = editor(text_input(&f.edit, k.ty.mono), f, k)
             .key(KEY_FIELD)
             .single_line()
             .label(t::library_rename_key())
             .w_full()
-            .px(6.0)
             .py(3.0)
             .radius(k.radius.md)
-            .fill(c.bg_base)
-            .border(1.0, if f.error.is_some() { c.danger.fg } else { c.border_focus })
-            .color(c.text_base)
-            .caret(c.text_base, k.selection())
-            .on_edit(|s: &mut App| match &mut s.library.key_edit {
-                Some(f) => &mut f.edit,
-                None => &mut s.library.search,
-            })
-            .on_input_change(|s: &mut App, _tx: &mut Tx| {
-                if let Some(f) = &mut s.library.key_edit {
-                    f.error = None;
-                }
-            })
-            .on_submit(super::commit_key)
-            .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
-                if ev.key == rune::Key::Escape {
-                    s.library.key_edit = None;
-                    tx.focus(super::TABLE, false);
-                    return true;
-                }
-                false
-            })
-            .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
-                // Leaving it unchanged closes it; a changed key waits for Return or Esc, since a
-                // rename moves the folder.
-                if !on && s.library.key_edit.as_ref().is_some_and(|f| f.error.is_none() && s.library.selected_item().is_some_and(|i| i.key == f.edit.text.trim())) {
-                    s.library.key_edit = None;
-                }
-            });
+            .on_submit(move |s: &mut App, tx: &mut Tx| fields::commit_key(s, &submit, tx));
         let mut e = col().w_full().gap(4.0).ml(-6.0).child(input);
         if let Some(err) = &f.error {
             e = e.child(crate::chrome::inline_error("library-key-error", err.clone(), k));
@@ -349,7 +320,7 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
     if !super::ON_DISK || item.outside {
         return row().w_full().min_h(28.0).gap(4.0).center_y().child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0)).child(copy);
     }
-    let item_id = id.to_string();
+    let dir = item.dir.clone();
     let key = row()
         .key("library-v-key")
         .role("button")
@@ -367,63 +338,82 @@ fn key_field(s: &App, item: &Item, id: &str, copy: El, k: &Kit, dark: bool) -> E
         .help(t::library_rename_key())
         .child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0))
         .on_press(move |s: &mut App, tx: &mut Tx| {
-            let Some(key) = s.library.data.as_ref().and_then(|d| d.by_id.get(&item_id).map(|&i| d.lib.items[i].key.clone())) else { return };
+            let Some(key) = item_in(s, &dir).map(|i| i.key.clone()) else { return };
             let mut edit = TextEdit::new(&key);
             edit.set_selection(0, key.len());
-            s.library.key_edit = Some(FieldEdit { item: item_id.clone(), field: "key".to_string(), edit, error: None });
+            s.library.edits.open(Editing::new(&dir, What::Key, edit, key));
             tx.focus_when_shown(KEY_FIELD, false);
         });
     row().w_full().gap(4.0).center_y().child(editable_look(key, k.ty.mono, dark)).child(copy)
+}
+
+fn item_in<'a>(s: &'a App, dir: &Path) -> Option<&'a Item> {
+    s.library.data.as_ref()?.lib.items.iter().find(|i| i.dir == dir)
+}
+
+/// What the editors of the pane have in common: how they look, that Esc puts back what was there,
+/// and that leaving one writes it (`fields::left`).
+fn editor(input: El, e: &Editing, k: &Kit) -> El {
+    let c = &k.c;
+    type Of = std::rc::Rc<(PathBuf, What)>;
+    let of: Of = std::rc::Rc::new((e.item.clone(), e.what.clone()));
+    let (typed, changed, key, focus) = (Of::clone(&of), Of::clone(&of), Of::clone(&of), of);
+    input
+        .px(6.0)
+        .fill(c.bg_base)
+        .border(1.0, if e.error.is_some() { c.danger.fg } else { c.border_focus })
+        .color(c.text_base)
+        .caret(c.text_base, k.selection())
+        .on_edit_opt(rune::edit_access_opt(move |s: &mut App| s.library.edits.get_mut(&typed.0, &typed.1).map(|e| &mut e.edit)))
+        .on_input_change(move |s: &mut App, _tx: &mut Tx| {
+            if let Some(e) = s.library.edits.get_mut(&changed.0, &changed.1) {
+                e.error = None;
+            }
+        })
+        .on_input_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
+            let (item, what) = &*key;
+            match (&ev.key, what) {
+                (rune::Key::Escape, _) => {
+                    s.library.edits.close(item, what);
+                    tx.focus(super::TABLE, false);
+                    true
+                }
+                (rune::Key::Tab, What::Field(f)) if !ev.mods.cmd && !ev.mods.alt && !ev.mods.ctrl => next_field(s, item, f, ev.mods.shift, tx),
+                _ => false,
+            }
+        })
+        .on_focus_change(move |s: &mut App, on: bool, _tx: &mut Tx| {
+            // A tag typed and not entered waits in its box while its item shows.
+            let waits = focus.1 == What::Tag && s.library.edits.get(&focus.0, &focus.1).is_some_and(|e| !e.edit.text.trim().is_empty());
+            if !on && !waits {
+                fields::left(s, &focus.0, &focus.1);
+            }
+        })
 }
 
 /// A field's value, which a click turns into its editor: the field's BibTeX text (accents as
 /// characters), Return or leaving it writes it, Esc goes back. A write that fails keeps the
 /// editor open with what was typed and says why under it (interaction.md: errors).
 #[expect(clippy::too_many_arguments, reason = "a view builder: each argument is a part of the field as drawn, and a struct for them would be built at one call")]
-fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit, dark: bool) -> El {
+fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit, dark: bool) -> El {
     let c = &k.c;
-    if let Some(f) = s.library.field.as_ref().filter(|f| f.item == id && f.field == field) {
-        let own = field.to_string();
+    let what = What::Field(field.to_string());
+    if let Some(f) = s.library.edits.get(&item.dir, &what) {
+        let submit = item.dir.clone();
         // Long fields wrap as they read (Return still writes them); short ones are one line.
-        let input = text_input(&f.edit, font).key(field_key(field));
+        let input = editor(text_input(&f.edit, font), f, k).key(field_key(field));
         let input = if matches!(field, "title" | "author" | "editor" | "journal" | "booktitle" | "keywords" | "note") { input } else { input.single_line() };
         // Without a title the item goes by its key, which the empty field still says.
         let input = if field == "title" { input.placeholder(shown, c.text_faint) } else { input };
         let input = input
             .label(label.to_string())
             .w_full()
-            .px(6.0)
             .py(3.0)
             .radius(k.radius.md)
-            .fill(c.bg_base)
-            .border(1.0, if f.error.is_some() { c.danger.fg } else { c.border_focus })
-            .color(c.text_base)
-            .caret(c.text_base, k.selection())
-            .on_edit(|s: &mut App| match &mut s.library.field {
-                Some(f) => &mut f.edit,
-                None => &mut s.library.search,
-            })
-            .on_submit(super::submit_field)
-            .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
-                if ev.key == rune::Key::Tab && !ev.mods.cmd && !ev.mods.alt && !ev.mods.ctrl {
-                    return next_field(s, ev.mods.shift, tx);
-                }
-                if ev.key == rune::Key::Escape {
-                    s.library.field = None;
-                    tx.focus(super::TABLE, false);
-                    return true;
-                }
-                false
-            })
-            .on_focus_change(move |s: &mut App, on: bool, _tx: &mut Tx| {
-                // Tab may have opened the next one already (`next_field`).
-                if !on && s.library.field.as_ref().is_some_and(|f| f.field == own) {
-                    let _ = super::commit_field(s);
-                }
-            });
+            .on_submit(move |s: &mut App, tx: &mut Tx| fields::submit_field(s, &submit, &what, tx));
         let mut e = col().w_full().gap(4.0).ml(-6.0).child(input);
         if let Some(err) = &f.error {
-            e = e.child(crate::chrome::inline_error("library-field-error", err.clone(), k));
+            e = e.child(crate::chrome::inline_error(&format!("library-field-error-{field}"), err.clone(), k));
         }
         return e;
     }
@@ -439,7 +429,7 @@ fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: ru
     if !super::ON_DISK {
         return row().w_full().min_h(28.0).py(4.0).items_start().child(value.selectable(true));
     }
-    let (item_id, name) = (id.to_string(), field.to_string());
+    let (dir, name) = (item.dir.clone(), field.to_string());
     let cell = row()
         .key(format!("library-v-{field}"))
         .role("button")
@@ -453,7 +443,7 @@ fn editable(s: &App, id: &str, field: &str, label: &str, shown: String, font: ru
         .py(4.0)
         .radius(k.radius.md)
         .child(value)
-        .on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &item_id, &name, tx));
+        .on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &dir, &name, tx));
     editable_look(cell, font, dark)
 }
 
@@ -472,12 +462,12 @@ pub(super) fn editable_look(cell: El, font: rune::TextStyle, dark: bool) -> El {
     cell.items_start().gap(4.0).border(1.0, rune::Color::TRANSPARENT).hover_border(tk.border_strong).hover_group().child(pencil)
 }
 
-pub(super) fn start_edit(s: &mut App, id: &str, field: &str, tx: &mut Tx) {
-    let Some(e) = s.library.data.as_ref().and_then(|d| d.by_id.get(id).map(|&i| &d.lib.items[i])).and_then(|i| i.bib.as_ref()) else { return };
+pub(super) fn start_edit(s: &mut App, item: &Path, field: &str, tx: &mut Tx) {
+    let Some(e) = item_in(s, item).and_then(|i| i.bib.as_ref()) else { return };
     let source = lanti_library::edit::field_source(e, field);
     let mut edit = TextEdit::new(&source);
     edit.set_selection(0, source.len());
-    s.library.field = Some(FieldEdit { item: id.to_string(), field: field.to_string(), edit, error: None });
+    s.library.edits.open(Editing::new(item, What::Field(field.to_string()), edit, source));
     tx.focus_when_shown(field_key(field), false);
 }
 
@@ -489,10 +479,9 @@ fn field_key(field: &str) -> String {
 /// Tab in a field: written, and the one after it (`back`: before it) opened in its place, so
 /// that an item is filled in without the pointer. False at either end, where Tab goes on to
 /// whatever control is next.
-fn next_field(s: &mut App, back: bool, tx: &mut Tx) -> bool {
-    let Some((id, now)) = s.library.field.as_ref().map(|f| (f.item.clone(), f.field.clone())) else { return false };
+fn next_field(s: &mut App, item: &Path, now: &str, back: bool, tx: &mut Tx) -> bool {
     let next = {
-        let Some(item) = s.library.selected_item() else { return false };
+        let Some(item) = item_in(s, item) else { return false };
         let Some(e) = item.bib.as_ref() else { return false };
         let f = &s.library.fields;
         let usual = [("author", "author"), ("year", "year"), (detail_fields::VENUE, lanti_library::edit::venue_field(e)), ("doi", "doi"), ("url", "url")];
@@ -505,8 +494,8 @@ fn next_field(s: &mut App, back: bool, tx: &mut Tx) -> bool {
     };
     let Some(next) = next else { return false };
     // A write that fails keeps the field, with why under it.
-    if super::commit_field(s) {
-        start_edit(s, &id, &next, tx);
+    if fields::write(s, item, &What::Field(now.to_string())) {
+        start_edit(s, item, &next, tx);
     }
     true
 }
@@ -554,49 +543,28 @@ fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             .focusable(true)
             .hover(tk.pressed())
             .child(icon(&ic::XMARK_SMALL, 12.0).color(c.icon_muted))
-            .on_press(move |s: &mut App, _tx: &mut Tx| super::remove_tag(s, &tg)));
+            .on_press(move |s: &mut App, _tx: &mut Tx| fields::remove_tag(s, &tg)));
         wrap = wrap.child(row().key(format!("tag-{tag}")).h(24.0).pl(8.0).pr(if remove.is_some() { 4.0 } else { 8.0 }).gap(2.0).center_y().radius(4.0).fill(tk.hover()).child(text(tag.clone()).font(chip_font).color(tk.text)).children(remove));
     }
     if !super::ON_DISK {
         return wrap;
     }
-    match &s.library.tag {
-        Some((edit, err)) => {
-            let input = text_input(edit, chip_font)
+    let dir = item.dir.clone();
+    match s.library.edits.get(&item.dir, &What::Tag) {
+        Some(e) => {
+            let input = editor(text_input(&e.edit, chip_font), e, k)
                 .key(TAG_FIELD)
                 .single_line()
                 .label(t::library_add_tag())
                 .placeholder(t::library_add_tag().to_string(), c.text_faint)
                 .w(120.0)
                 .h(24.0)
-                .px(6.0)
                 .py(4.0)
                 .radius(4.0)
-                .fill(c.bg_base)
-                .border(1.0, if err.is_some() { c.danger.fg } else { c.border_focus })
-                .color(c.text_base)
-                .caret(c.text_base, k.selection())
-                .on_edit(|s: &mut App| match &mut s.library.tag {
-                    Some((e, _)) => e,
-                    None => &mut s.library.search,
-                })
-                .on_submit(super::commit_tag)
-                .on_input_key(|s: &mut App, ev: &rune::KeyEvent, _tx: &mut Tx| {
-                    if ev.key == rune::Key::Escape {
-                        s.library.tag = None;
-                        return true;
-                    }
-                    false
-                })
-                .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
-                    // Leaving an empty field closes it; one with text keeps it for a second try.
-                    if !on && s.library.tag.as_ref().is_some_and(|(e, err)| e.text.trim().is_empty() && err.is_none()) {
-                        s.library.tag = None;
-                    }
-                });
+                .on_submit(move |s: &mut App, tx: &mut Tx| fields::commit_tag(s, &dir, tx));
             wrap = wrap.child(input);
             let mut out = col().w_full().gap(4.0).child(wrap);
-            if let Some(err) = err {
+            if let Some(err) = &e.error {
                 out = out.child(crate::chrome::inline_error("library-tag-error", err.clone(), k));
             }
             out
@@ -615,8 +583,8 @@ fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
                 .hover(tk.hover())
                 .child(icon(&ic::PLUS_SMALL, 12.0).color(c.icon_muted))
                 .child(text(t::library_add_tag().to_string()).font(chip_font).color(tk.text_muted))
-                .on_press(|s: &mut App, tx: &mut Tx| {
-                    s.library.tag = Some((TextEdit::new(""), None));
+                .on_press(move |s: &mut App, tx: &mut Tx| {
+                    s.library.edits.open(Editing::new(&dir, What::Tag, TextEdit::new(""), String::new()));
                     tx.focus_when_shown(TAG_FIELD, false);
                 });
             wrap.child(add)

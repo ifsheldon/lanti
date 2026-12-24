@@ -316,7 +316,7 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
 }
 
 /// The items in `going` are about to leave the table: the cursor to the row after the last of
-/// them (or before the first), so the keys go on from there, and what was being edited closed.
+/// them (or before the first), so the keys go on from there.
 pub(super) fn step_past(st: &mut super::State, going: &HashSet<PathBuf>) {
     let next = st.data.as_ref().and_then(|d| {
         let pos: Vec<usize> = st.visible.iter().enumerate().filter(|&(_, &i)| going.contains(&d.lib.items[i].dir)).map(|(p, _)| p).collect();
@@ -325,9 +325,6 @@ pub(super) fn step_past(st: &mut super::State, going: &HashSet<PathBuf>) {
         let after = st.visible.get(last + 1).or_else(|| first.checked_sub(1).and_then(|p| st.visible.get(p)));
         after.map(|&i| d.ids[i].clone())
     });
-    st.field = None;
-    st.tag = None;
-    st.key_edit = None;
     st.table.reset_selection();
     if let Some(id) = next {
         st.table.select(id);
@@ -356,11 +353,7 @@ pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
     if staying > 0 {
         words = format!("{words} {}", t::library_stay_elsewhere(staying));
     }
-    let st = &mut s.library;
-    st.field = None;
-    st.tag = None;
-    st.key_edit = None;
-    st.put_out(root, Out { items, outside, collection: Some((path.to_string(), folders)) }, words, tx);
+    s.library.put_out(root, Out { items, outside, collection: Some((path.to_string(), folders)) }, words, tx);
     tx.wake_after(notice::SHOWN);
 }
 

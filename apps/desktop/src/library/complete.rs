@@ -7,6 +7,7 @@
 //! restart. What fails says why in the error pill.
 
 use super::back::{Back, News};
+use super::fields::{Editing, What};
 use super::jobs::Job;
 use super::{Failed, network, platform};
 use crate::app::App;
@@ -122,11 +123,12 @@ pub fn suggested(s: &App) -> Option<String> {
 
 /// Take the key the new data gives (the details pane's Rename to …).
 pub fn rename(s: &mut App, tx: &mut Tx) {
-    let (Some(new), Some(id)) = (suggested(s), s.library.selected_id().map(str::to_string)) else { return };
+    let (Some(new), Some(item)) = (suggested(s), s.library.selected_item()) else { return };
+    let (dir, old) = (item.dir.clone(), item.key.clone());
     let mut edit = rune::TextEdit::new(&new);
     edit.set_selection(new.len(), new.len());
-    s.library.key_edit = Some(super::FieldEdit { item: id, field: "key".to_string(), edit, error: None });
-    super::commit_key(s, tx);
+    s.library.edits.open(Editing::new(&dir, What::Key, edit, old));
+    super::fields::commit_key(s, &dir, tx);
 }
 
 /// Keep the key: the offer goes, for good (the marker comes off `metadata.toml`).

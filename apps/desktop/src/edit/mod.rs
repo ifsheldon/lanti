@@ -1752,7 +1752,7 @@ pub fn on_close_request(s: &mut App, _tx: &mut Tx) -> rune::CloseResponse {
             s.activate(i);
             rune::CloseResponse::Defer
         }
-        None if crate::library::reffile::holds(s, Closing::Window) => rune::CloseResponse::Defer,
+        None if crate::library::holds(s, Closing::Window) => rune::CloseResponse::Defer,
         // Without its last window the app quits.
         None if s.shared.windows.count() < 2 && crate::library::ingest::holds_quit(s, Closing::Window) => rune::CloseResponse::Defer,
         None => {
@@ -1784,7 +1784,7 @@ pub fn on_quit_request(s: &mut App, _tx: &mut Tx) -> rune::QuitResponse {
             s.activate(i);
             asks_first(s)
         }
-        None if crate::library::reffile::holds(s, Closing::Quit) || crate::library::ingest::holds_quit(s, Closing::Quit) => asks_first(s),
+        None if crate::library::holds(s, Closing::Quit) || crate::library::ingest::holds_quit(s, Closing::Quit) => asks_first(s),
         // What was let go of stays until the app does quit (`App::on_quit`): another window may
         // yet call it off.
         None => rune::QuitResponse::Quit,
@@ -1876,7 +1876,7 @@ pub fn go_on(s: &mut App, closing: Closing, tx: &mut Tx) {
                 s.activate(next);
                 s.edit.closing = Some(Closing::Window);
             }
-            None if crate::library::reffile::holds(s, closing) => {}
+            None if crate::library::holds(s, closing) => {}
             None if s.shared.windows.count() < 2 && crate::library::ingest::holds_quit(s, closing) => {}
             None => {
                 finish_discards(s);
@@ -1888,7 +1888,7 @@ pub fn go_on(s: &mut App, closing: Closing, tx: &mut Tx) {
                 s.activate(next);
                 s.edit.closing = Some(Closing::Quit);
             }
-            None if crate::library::reffile::holds(s, closing) => {}
+            None if crate::library::holds(s, closing) => {}
             // In the browser, Update now's reload is the quit (updater/web.rs).
             #[cfg(target_arch = "wasm32")]
             None if s.shared.restarting.get() => {

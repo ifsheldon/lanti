@@ -123,7 +123,6 @@ mod watch;
 pub mod welcome;
 mod why;
 
-pub use fields::{commit_field, commit_key, commit_tag, remove_tag, submit_field};
 pub use first_run::user_name;
 pub(crate) use projects::use_folder;
 pub use projects::{choose_folder, project_menu, project_name, switch, switch_project};
@@ -139,7 +138,7 @@ use lanti_library::Item;
 use rune::{TextEdit, Tx};
 use rune_kit::{SortDir, TableState};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 /// The library tab's id in the tab strip (a document's is its number).
@@ -266,7 +265,8 @@ pub enum Load {
     Ready,
 }
 
-/// A field of the selected item being edited in place, and why the last write failed.
+/// A field of a reference file's entry being edited in place (`reffile`), and why the last write
+/// failed. An item's are [`fields::Editing`].
 pub struct FieldEdit {
     pub item: String,
     pub field: String,
@@ -322,9 +322,8 @@ pub struct State {
     pub ranges: Vec<columns::Range>,
     /// Collections folded in the sidebar, by path.
     pub folded: HashSet<String>,
-    pub field: Option<FieldEdit>,
-    /// The tag being typed, and why the last add failed.
-    pub tag: Option<(TextEdit, Option<String>)>,
+    /// What is being typed in the details pane.
+    pub edits: fields::Edits,
     pub failed: Option<Failed>,
     /// The citation key or BibTeX just copied: its button shows a check until the selection moves.
     pub copied: Option<&'static str>,
@@ -340,8 +339,6 @@ pub struct State {
     trash_seen: u64,
     /// The neutral hint pill: what was copied or exported, a duplicate (Add anyway).
     notice: Option<notice::Notice>,
-    /// The citation key being renamed in the details pane, and why the last try failed.
-    pub key_edit: Option<FieldEdit>,
     /// The sidebar's and the details pane's widths, and whether each shows.
     pub panes: prefs::Panes,
     /// This window's tabs on attachments, whose places are remembered, and its search.
@@ -389,9 +386,16 @@ pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {
     rune::col().w_full().gap(24.0).child(first_run::settings(s, k)).child(tools::settings(k)).child(network::settings(k))
 }
 
-/// The app quitting: the places of library attachments kept; Deletes still waiting on their Undo
+/// Closing the window or quitting (`how`) waits: for words in the details pane that can't be
+/// written, or a question about a reference file.
+pub fn holds(s: &mut App, how: crate::edit::Closing) -> bool {
+    fields::holds(s, how) || reffile::holds(s, how)
+}
+
+/// The app quitting: what is being typed written, the places of library attachments kept; Deletes still waiting on their Undo
 /// go to the trash now.
 pub fn on_quit(s: &mut App) {
+    fields::settle_all(s);
     // Items on their way first: what is deleted next may be in the folders they are moving to.
     s.library.back.quit_moves();
     // The trash before the rest: what it forgets goes out with the remembered state's last flush.
@@ -400,8 +404,9 @@ pub fn on_quit(s: &mut App) {
     remember::quit(s);
 }
 
-/// The window closed: the places of its library attachments kept.
+/// The window closed: what is being typed in it written, the places of its library attachments kept.
 pub fn on_close(s: &mut App) {
+    fields::settle_all(s);
     remember::quit(s);
     annotations::window_closed(s.id);
 }
@@ -414,6 +419,14 @@ pub fn opening(s: &mut App) {
 /// Tab `i` is closing: a library attachment's place kept.
 pub fn closing(s: &mut App, i: usize) {
     remember::closing(s, i);
+}
+
+/// The row the details pane shows ([`State::picked`]): its id, its item's folder and the hashes
+/// of its attachments.
+struct Picked {
+    id: String,
+    dir: PathBuf,
+    hashes: Vec<String>,
 }
 
 impl State {
@@ -454,8 +467,7 @@ impl State {
             files: reffile::State::default(),
             ranges: Vec::new(),
             folded: HashSet::new(),
-            field: None,
-            tag: None,
+            edits: fields::Edits::default(),
             failed: None,
             copied: None,
             ingest: ingest::Adds::default(),
@@ -464,7 +476,6 @@ impl State {
             trash_seen: 0,
             notice: None,
             blank: blank::Blank::default(),
-            key_edit: None,
             panes: p.panes,
             reading: remember::Reading::default(),
             exporting: export::Exporting::default(),
@@ -499,9 +510,6 @@ impl State {
         self.asked = Some(rune::time::Instant::now());
         self.pick = Pick::All;
         self.ranges.clear();
-        self.field = None;
-        self.tag = None;
-        self.key_edit = None;
         self.table.reset_selection();
         self.back.look(self.me, &path);
     }
@@ -527,16 +535,22 @@ impl State {
 
     /// The row the details pane shows, picked alone, and its attachments' hashes: if its folder
     /// goes (renamed outside, `lib rename`), the item that has one of them now is the same one.
-    fn picked(&self) -> Option<(String, Vec<String>)> {
+    fn picked(&self) -> Option<Picked> {
         let d = self.data.as_ref()?;
         let id = self.table.cursor().filter(|_| self.table.selected_len() <= 1)?;
         let it = &d.lib.items[*d.by_id.get(id)?];
-        Some((id.to_string(), it.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect()))
+        Some(Picked { id: id.to_string(), dir: it.dir.clone(), hashes: it.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.clone()).collect() })
+    }
+
+    /// An item's folder `from` is `to` now: what is being typed in it goes on there.
+    fn moved(&mut self, from: &Path, to: &Path) {
+        self.edits.moved(from, to);
+        self.blank.renamed(from, to);
     }
 
     /// Lets go of the items shown, so that a change to them is made in place when no other
     /// window shows them (a copy of 5,000 is a few ms); [`take_in`] takes them again.
-    fn let_go(&mut self) -> Option<(String, Vec<String>)> {
+    fn let_go(&mut self) -> Option<Picked> {
         let picked = self.picked();
         if self.current.as_ref().is_some_and(|root| self.back.rev_of(root) == Some(self.data_rev)) {
             self.data = None;
@@ -668,13 +682,6 @@ pub fn leave(s: &mut App) -> bool {
     }
     reffile::put_away(s);
     s.library.shown = false;
-    // What was typed in a field or the tag box is written, as leaving it for another row does;
-    // a write that fails keeps the editor and its words for when the library shows again.
-    let _ = commit_field(s);
-    fields::add_typed_tag(s);
-    if s.library.tag.as_ref().is_some_and(|(_, err)| err.is_none()) {
-        s.library.tag = None;
-    }
     s.reveal_tab = true;
     crate::tiles::sync(s);
     true
@@ -726,6 +733,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         ingest::reveal_waiting(s, tx);
     }
     changed |= heard(s, tx);
+    fields::settle_edits(s);
     changed |= ingest::leave(s, tx);
     changed |= stale(s, tx);
     changed |= remember::poll(s, tx);
@@ -759,9 +767,20 @@ fn heard(s: &mut App, tx: &mut Tx) -> bool {
             News::Notice(words, action) => notice::show(s, words, action),
             News::Added(d) => ingest::landed(s, *d, tx),
             News::Go(todo) => moves::start(s, *todo),
-            News::Renamed(from, to, moves) => annotations::moved(s, &from, &to, &moves),
-            News::Moved(moves) => annotations::follow(s, &moves),
-            News::Trashed(dirs) => annotations::trashed(s, &dirs),
+            News::Renamed(from, to, moves) => {
+                s.library.moved(&from, &to);
+                annotations::moved(s, &from, &to, &moves);
+            }
+            News::Moved(moves) => {
+                for (from, to) in &moves {
+                    s.library.moved(from, to);
+                }
+                annotations::follow(s, &moves);
+            }
+            News::Trashed(dirs) => {
+                s.library.edits.trashed(&dirs);
+                annotations::trashed(s, &dirs);
+            }
         }
     }
     ingest::settle(s, tx);
@@ -791,7 +810,7 @@ fn stale(s: &mut App, tx: &mut Tx) -> bool {
 /// The shown project's items as they are now, when they aren't the ones shown: read for the first
 /// time, read again, changed here or in another window. What's selected and the scroll stay: rows
 /// are keyed by their folder. `picked`: what [`State::let_go`] gave.
-fn take_in(s: &mut App, picked: Option<(String, Vec<String>)>) -> bool {
+fn take_in(s: &mut App, picked: Option<Picked>) -> bool {
     let st = &mut s.library;
     let Some((data, load, rev)) = st.current.as_ref().and_then(|root| st.back.shown(root)) else { return false };
     let first = matches!(st.load, Load::Loading(_));
@@ -801,14 +820,11 @@ fn take_in(s: &mut App, picked: Option<(String, Vec<String>)>) -> bool {
     }
     (st.data, st.load, st.data_rev) = (data, load, rev);
     if let Some(d) = st.data.clone() {
-        if let Some((old, hashes)) = picked.filter(|(old, _)| !first && !d.by_id.contains_key(old))
-            && let Some(i) = hashes.iter().find_map(|h| d.attachment_by_hash(h)).map(|(i, _)| i)
+        if let Some(old) = picked.filter(|p| !first && !d.by_id.contains_key(&p.id))
+            && let Some(i) = old.hashes.iter().find_map(|h| d.attachment_by_hash(h)).map(|(i, _)| i)
         {
-            let id = d.ids[i].clone();
-            if let Some(f) = st.field.as_mut().filter(|f| f.item == old) {
-                f.item.clone_from(&id);
-            }
-            st.table.select(id);
+            st.moved(&old.dir, &d.lib.items[i].dir);
+            st.table.select(d.ids[i].clone());
         }
         if let Pick::Tag(t) = &st.pick
             && !d.tags.iter().any(|(x, _)| x == t)
@@ -853,10 +869,8 @@ pub fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
 
 pub fn pick(s: &mut App, p: Pick, tx: &mut Tx) {
     if s.library.pick != p {
-        let was = s.library.selected();
         s.library.pick = p;
         s.library.refilter();
-        filtered(s, was);
         to_top(s, tx);
     }
 }
@@ -869,9 +883,7 @@ pub fn search_changed(s: &mut App, tx: &mut Tx) {
 /// The search or a range of dates changed: the list starts at the top of what is found. With
 /// neither left it is at the item that is selected, which was found that way, if there is one.
 fn narrowed(s: &mut App, tx: &mut Tx) {
-    let was = s.library.selected();
     s.library.refilter();
-    filtered(s, was);
     let st = &s.library;
     let all = st.search.text.trim().is_empty() && st.ranges.iter().all(|r| r.filter().is_none());
     match st.data.as_ref().zip(st.selected()).filter(|_| all) {
@@ -880,27 +892,11 @@ fn narrowed(s: &mut App, tx: &mut Tx) {
     }
 }
 
-/// The search or the sidebar's pick changed which rows show. When the item the details pane
-/// showed (`was`) is hidden now, what was typed in its field or tag box is written first, as
-/// moving to another row does, and the pane goes to its empty state.
-fn filtered(s: &mut App, was: Option<usize>) {
-    if was.is_none() || s.library.selected() == was {
-        return;
-    }
-    // A write that fails keeps the editor and its words for when the row shows again.
-    let _ = commit_field(s);
-    fields::add_typed_tag(s);
-    if s.library.tag.as_ref().is_some_and(|(_, err)| err.is_none()) {
-        s.library.tag = None;
-    }
-}
-
-/// The cursor moved to another item: what was being edited there goes, the copied mark too.
+/// The cursor moved to another item: the copied mark goes. (What was being typed in the one
+/// before is written as it goes out of view, `fields::settle_edits`.)
 pub fn selected(s: &mut App) {
     let st = &mut s.library;
     let cursor = st.table.cursor();
-    st.field.take_if(|f| cursor != Some(f.item.as_str()));
-    st.tag = None;
     st.copied = None;
     // An item picked from what the search found: the search was used.
     if cursor.is_some() && !st.search.text.trim().is_empty() {
@@ -982,7 +978,7 @@ pub fn has_selection(s: &App) -> bool {
 /// collection, and nothing being edited.
 pub fn can_delete(s: &App) -> bool {
     let st = &s.library;
-    ON_DISK && shown(s) && st.data.is_some() && !st.stale() && !s.settings.open && st.explaining.is_none() && st.field.is_none() && st.key_edit.is_none() && st.tag.is_none() && st.ingest.field.is_none() && st.collections.naming.is_none() && (st.table.selected_len() > 0 || st.selected().is_some() || st.collections.focused.is_some())
+    ON_DISK && shown(s) && st.data.is_some() && !st.stale() && !s.settings.open && st.explaining.is_none() && !fields::editing(s) && st.ingest.field.is_none() && st.collections.naming.is_none() && (st.table.selected_len() > 0 || st.selected().is_some() || st.collections.focused.is_some())
 }
 
 /// Add to library…: the library shows a project.
