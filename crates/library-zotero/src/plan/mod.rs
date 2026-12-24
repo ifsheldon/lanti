@@ -16,9 +16,8 @@ use folders::Folders;
 use lanti_library::bibtex::Entry;
 use lanti_library::ids::EntryIds;
 use lanti_library::ingest::dup::{self, Index, Rule};
-use lanti_library::ingest::refuse_symlinks;
-use lanti_library::item::{ASSETS_DIR, BIB_FILE, is_item_file};
-use lanti_library::{Error, Project, Result, key, transfer};
+use lanti_library::item::{ASSETS_DIR, is_item_file};
+use lanti_library::{Error, Project, Result, collection, key, transfer};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -515,15 +514,8 @@ fn title_of(item: &Item) -> String {
 
 /// The reference directory everything goes into, and the collection in it.
 fn place(project: &Project, collection: &str) -> Result<(PathBuf, Vec<String>)> {
-    let base = transfer::parse_collection(collection)?;
-    let (_, refs) = project.refs_dirs().into_iter().next().ok_or_else(|| Error::new("invalid_project", "the project has no reference directory"))?;
-    if !base.is_empty() {
-        refuse_symlinks(&refs, &base.join("/"))?;
-        if (1..=base.len()).any(|n| base.iter().take(n).fold(refs.clone(), |d, p| d.join(p)).join(BIB_FILE).exists()) {
-            return Err(Error::new("invalid_argument", format!("{} is an item, not a collection", base.join("/"))));
-        }
-    }
-    Ok((refs, base))
+    let to = collection::target(project, &transfer::parse_collection(collection)?)?;
+    Ok((project.root.join(to.refs), to.parts))
 }
 
 /// The annotations on each attachment, by its place in [`Data::attachments`].
