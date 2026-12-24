@@ -54,6 +54,7 @@ pub mod skill;
 pub mod time;
 mod toml_list;
 pub mod transfer;
+pub mod whereabouts;
 pub mod xfdf;
 
 // The reference formats' crate: BibTeX's parser and writer, its LaTeX and its names, as this

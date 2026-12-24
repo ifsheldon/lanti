@@ -287,6 +287,11 @@ impl Back {
         self.open.borrow().get(root)?.data.clone()
     }
 
+    /// The projects some window has open that are read, by their roots.
+    pub(super) fn projects(&self) -> Vec<(PathBuf, Rc<Index>)> {
+        self.open.borrow().iter().filter_map(|(root, o)| Some((root.clone(), Rc::clone(o.data.as_ref()?)))).collect()
+    }
+
     /// Another number whenever some open project's items are others.
     pub(super) fn revision(&self) -> u64 {
         self.rev.get()

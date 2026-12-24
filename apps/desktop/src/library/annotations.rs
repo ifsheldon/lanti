@@ -22,7 +22,7 @@ use crate::windows;
 use reader_i18n::t;
 use lanti_library::annotate;
 use lanti_library::item::{ANNOTATION_FILE, ASSETS_DIR};
-use lanti_library::{Annotation, AnnotationFile, Json};
+use lanti_library::{Annotation, AnnotationFile, Json, whereabouts};
 use lanti_library_pdf::markup::{self as records, PageMap, space_of};
 use lanti_library_pdf::own;
 use lanti_library_pdf::quote::context;
@@ -44,6 +44,10 @@ pub struct Mode {
     pub key: String,
     pub file: String,
     pub shown: Drawn,
+    /// The root of the project it is in, and the paths from there of the files with its bytes
+    /// while it was in place, once that project was read: how it is found again (`check_moved`).
+    root: Option<PathBuf>,
+    copies: Option<Vec<PathBuf>>,
     undo: Vec<Step>,
     redo: Vec<Step>,
     /// The PDF's own annotations, read once (the attachment never changes).
@@ -161,6 +165,8 @@ pub fn opened(s: &mut App, id: u64) {
         key,
         file,
         shown: Drawn::default(),
+        root: root_of(&dir),
+        copies: None,
         undo: Vec::new(),
         redo: Vec::new(),
         own: None,
@@ -170,8 +176,14 @@ pub fn opened(s: &mut App, id: u64) {
         tools: false,
         areas: super::areas::Areas::default(),
     });
-    watch(s, &dir, &tab_path(s, i));
     reload(s, i, true);
+    // What the project has now, should it move (`poll`).
+    s.library.tabs.rev = None;
+}
+
+/// The root of the project the item in `dir` is in, as its real path.
+fn root_of(dir: &Path) -> Option<PathBuf> {
+    lanti_library::Project::find(dir, crate::brand::PROJECT_FILE).ok()?.root.canonicalize().ok()
 }
 
 /// Tab `i`'s PDF was replaced from outside (another version added, a `git checkout`) and read
@@ -189,10 +201,6 @@ pub fn reloaded(s: &mut App, i: usize) {
     let id = s.tabs[i].id;
     super::remember::reloaded(s, id);
     reload(s, i, true);
-}
-
-fn tab_path(s: &App, i: usize) -> PathBuf {
-    s.tabs[i].path.clone()
 }
 
 /// The annotation file of the item in `dir` was written by something else in this app.
@@ -265,6 +273,7 @@ fn retarget(s: &mut App, i: usize, path: PathBuf) {
         m.dir.clone_from(dir);
         m.key = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
         m.file.clone_from(file);
+        (m.root, m.copies) = (root_of(dir), None);
         (m.shown.error, m.shown.gone, m.shown.text) = (None, false, None);
     } else if was {
         tab.edit.library = None;
@@ -273,44 +282,56 @@ fn retarget(s: &mut App, i: usize, path: PathBuf) {
     // What another app writes there now is what the tab follows.
     #[cfg(feature = "fs")]
     s.watcher.follow(&mut s.tabs[i], crate::files::watch::Stamp::read(&path));
-    if let Some((dir, _)) = place {
-        watch(s, &dir, &path);
+    if place.is_some() {
         reload(s, i, true);
+        s.library.tabs.rev = None;
     }
     s.mark_dirty();
 }
 
 /// Tabs whose attachment isn't where they opened it (its folder renamed or moved from outside,
-/// by `lib rename` or a file manager): found again among the library's items by its content
-/// hash and followed there; otherwise the tab says its item is gone and writes nothing. Runs
-/// when the library has read items again, and when the watcher sees a tab's files change.
-pub fn check_moved(s: &mut App) {
+/// by `lib rename` or a file manager): followed to where it went in its own project, known by its
+/// content hash (`whereabouts`); otherwise the tab says its item is gone and writes nothing, until
+/// it is back. Runs when an open project's items are read again, and when the watcher sees a tab's
+/// files change.
+fn check_moved(s: &mut App) {
+    // `Mode::root` is the real path; an open project's root may be spelled otherwise.
+    let projects: Vec<_> = s.library.back.projects().into_iter().filter_map(|(root, data)| Some((root.canonicalize().ok()?, data))).collect();
     for i in 0..s.tabs.len() {
         let Some(m) = mode(s, i) else { continue };
+        let hash = super::remember::tab_hash(s, s.tabs[i].id);
+        let known = m.root.as_ref().and_then(|r| projects.iter().find(|(root, _)| root == r)).zip(hash);
         if m.path.exists() {
+            let copies = known.map(|((_, data), hash)| whereabouts::copies(&data.lib, hash));
+            let back = m.shown.gone;
+            let Some(m) = mode_mut(s, i) else { continue };
+            if copies.is_some() {
+                m.copies = copies;
+            }
+            if back {
+                (m.shown.error, m.shown.gone, m.shown.text) = (None, false, None);
+                reload(s, i, true);
+                s.mark_dirty();
+            }
             continue;
         }
-        let id = s.tabs[i].id;
-        let found = super::remember::tab_hash(s, id).and_then(|h| s.library.data.as_ref()?.attachment_by_hash(h)).map(|(_, p)| p);
-        match found {
-            Some(path) => retarget(s, i, path),
-            None => {
-                let Some(m) = mode_mut(s, i) else { continue };
-                if !m.shown.gone {
-                    m.shown.gone = true;
-                    m.shown.error = Some(t::library_item_gone().to_string());
-                    m.shown.list = Rc::default();
-                    m.shown.text = None;
-                    draw(s, i);
-                    s.mark_dirty();
-                }
-            }
+        let went = known.zip(m.copies.as_ref()).and_then(|(((root, data), hash), before)| Some(root.join(whereabouts::went(&data.lib, hash, before)?)));
+        if let Some(path) = went {
+            retarget(s, i, path);
+            continue;
         }
+        let Some(m) = mode_mut(s, i).filter(|m| !m.shown.gone) else { continue };
+        m.shown.gone = true;
+        m.shown.error = Some(t::library_item_gone().to_string());
+        m.shown.list = Rc::default();
+        m.shown.text = None;
+        draw(s, i);
+        s.mark_dirty();
     }
 }
 
 /// Items moved by a paste (`clip`), (from, to) folders: the tabs on their files follow them, in
-/// another project too (`check_moved` looks only among the items of the project shown).
+/// another project too (`check_moved` looks only in the one they were in).
 pub fn follow(s: &mut App, moves: &[(PathBuf, PathBuf)]) {
     for i in 0..s.tabs.len() {
         let path = s.tabs[i].path.clone();
@@ -907,11 +928,16 @@ pub fn leaving(s: &App, i: usize, to: &Path) -> bool {
 
 // ---- Watching the file ----
 
-/// The annotation files open tabs show, as last seen (size and modified time), and which of them
-/// each window shows.
+/// A file's size and modified time; `None` when there is none.
+type Stamp = Option<(u64, SystemTime)>;
+
+/// The files open tabs show (each attachment and its item's annotation file), as last seen, and
+/// which of them each window shows.
 #[derive(Default)]
 struct Watched {
-    files: HashMap<PathBuf, Option<(u64, SystemTime)>>,
+    /// `None` until the watcher has looked since a tab began to show it: its first look counts as a
+    /// change, so nothing written between the tab reading the file and that look is missed.
+    files: HashMap<PathBuf, Option<Stamp>>,
     shown: HashMap<windows::Id, Vec<PathBuf>>,
     running: bool,
 }
@@ -925,19 +951,35 @@ static CHANGED: windows::Post<PathBuf> = windows::Post::new();
 /// few microseconds, so polling costs nothing measurable and needs no platform watcher.
 const EVERY: Duration = Duration::from_millis(250);
 
-fn stamp(path: &Path) -> Option<(u64, SystemTime)> {
+fn stamp(path: &Path) -> Stamp {
     std::fs::metadata(path).ok().map(|m| (m.len(), m.modified().unwrap_or(SystemTime::UNIX_EPOCH)))
 }
 
-/// Watch the item's annotation file and the attachment itself (its going, renamed or moved from
-/// outside, is a change too: `check_moved`).
-fn watch(s: &App, dir: &Path, attachment: &Path) {
-    let file = dir.join(ANNOTATION_FILE);
+/// What a window's tabs were last looked at for.
+#[derive(Default)]
+pub struct Followed {
+    /// The attachments they show.
+    attachments: Vec<PathBuf>,
+    /// The revision of the open projects' items (`Back::revision`) at the last `check_moved`.
+    rev: Option<u64>,
+}
+
+/// Window `id` shows these attachments: they and their annotation files are watched, and only what
+/// some window shows is. The attachment is for its going, renamed or moved from outside
+/// (`check_moved`).
+fn shows(id: windows::Id, attachments: &[PathBuf]) {
+    let files: Vec<PathBuf> = attachments.iter().flat_map(|a| [a.with_file_name(ANNOTATION_FILE), a.clone()]).collect();
     let mut w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    w.shown.entry(s.id).or_default().extend([file.clone(), attachment.to_path_buf()]);
-    w.files.entry(file.clone()).or_insert_with(|| stamp(&file));
-    w.files.entry(attachment.to_path_buf()).or_insert_with(|| stamp(attachment));
-    if std::mem::replace(&mut w.running, true) {
+    let Watched { files: all, shown, running } = &mut *w;
+    let before = shown.remove(&id).unwrap_or_default();
+    for f in files.iter().filter(|f| !before.contains(f)) {
+        all.insert(f.clone(), None);
+    }
+    if !files.is_empty() {
+        shown.insert(id, files);
+    }
+    all.retain(|f, _| shown.values().any(|of| of.contains(f)));
+    if all.is_empty() || std::mem::replace(running, true) {
         return;
     }
     drop(w);
@@ -948,15 +990,15 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
             std::thread::sleep(EVERY);
             // The files are stat'ed with the lock let go: the UI takes it every frame, and a
             // stat on a slow or network file system can take long.
-            let files: Vec<(PathBuf, Option<(u64, SystemTime)>)> = {
+            let files: Vec<(PathBuf, Option<Stamp>)> = {
                 let w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 let files = w.files.iter().map(|(f, seen)| (f.clone(), *seen)).collect();
                 drop(w);
                 files
             };
-            let now: Vec<(PathBuf, Option<(u64, SystemTime)>)> = files.into_iter().filter_map(|(f, seen)| {
+            let now: Vec<(PathBuf, Stamp)> = files.into_iter().filter_map(|(f, seen)| {
                 let now = stamp(&f);
-                (now != seen).then_some((f, now))
+                (seen != Some(now)).then_some((f, now))
             }).collect();
             if now.is_empty() {
                 continue;
@@ -965,7 +1007,7 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
             for (file, stamp) in now {
                 // Still watched (the tab may have closed meanwhile).
                 let Some(seen) = w.files.get_mut(&file) else { continue };
-                *seen = stamp;
+                *seen = Some(stamp);
                 if let Some(dir) = file.parent() {
                     CHANGED.send(dir.to_path_buf());
                 }
@@ -983,21 +1025,8 @@ fn watch(s: &App, dir: &Path, attachment: &Path) {
     }
 }
 
-/// Window `id` shows `files`: only those some window shows are watched.
-fn shows(id: windows::Id, files: Vec<PathBuf>) {
-    let mut w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Watched { files: all, shown, .. } = &mut *w;
-    if files.is_empty() {
-        shown.remove(&id);
-    } else {
-        shown.insert(id, files);
-    }
-    all.retain(|f, _| shown.values().any(|of| of.contains(f)));
-    drop(w);
-}
-
 pub fn window_closed(id: windows::Id) {
-    shows(id, Vec::new());
+    shows(id, &[]);
 }
 
 /// Once a frame: tabs that left library mode (saved as a copy) or lost their layer (the editor
@@ -1005,7 +1034,6 @@ pub fn window_closed(id: windows::Id) {
 pub fn poll(s: &mut App) -> bool {
     super::edit_mode::poll(s);
     let mut changed = super::annotation_list::poll(s);
-    let mut dirs: Vec<PathBuf> = Vec::new();
     for i in 0..s.tabs.len() {
         let tab = &mut s.tabs[i];
         if tab.edit.library.as_ref().is_some_and(|m| m.path != tab.path) {
@@ -1013,8 +1041,6 @@ pub fn poll(s: &mut App) -> bool {
             changed = true;
         }
         let Some(m) = &tab.edit.library else { continue };
-        dirs.push(m.dir.join(ANNOTATION_FILE));
-        dirs.push(m.path.clone());
         // Drawn again when the layer was dropped (the editor reopened) or the pages moved.
         let dropped = m.shown.layer && tab.doc.is_some() && tab.edit.editor.as_ref().is_none_or(|e| e.doc.layer().is_empty());
         if dropped || pages_moved(s, i) {
@@ -1032,10 +1058,17 @@ pub fn poll(s: &mut App) -> bool {
     if s.edit.nt.open && !s.library.shown {
         changed |= follow_areas(s);
     }
-    shows(s.id, dirs);
+    let shown = || s.tabs.iter().filter_map(|t| t.edit.library.as_ref()).map(|m| &m.path);
+    if !shown().map(|p| p.as_os_str()).eq(s.library.tabs.attachments.iter().map(|p| p.as_os_str())) {
+        let now: Vec<PathBuf> = shown().cloned().collect();
+        shows(s.id, &now);
+        s.library.tabs.attachments = now;
+    }
     let news = CHANGED.take();
-    if !news.is_empty() {
+    let rev = Some(s.library.back.revision());
+    if !news.is_empty() || s.library.tabs.rev != rev {
         check_moved(s);
+        s.library.tabs.rev = rev;
     }
     for dir in news {
         for i in 0..s.tabs.len() {

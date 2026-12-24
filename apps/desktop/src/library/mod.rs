@@ -311,6 +311,8 @@ pub struct State {
     pub sort: (Column, bool),
     /// The reading shelf, the tab beside this one.
     pub shelf: shelf::State,
+    /// What the tabs showing the library's PDFs were last looked at for.
+    tabs: annotations::Followed,
     pub files: reffile::State,
     /// Which fields the details pane shows.
     pub fields: detail_fields::Fields,
@@ -445,6 +447,7 @@ impl State {
             sort,
             fields: p.fields,
             shelf: shelf::State::default(),
+            tabs: annotations::Followed::default(),
             files: reffile::State::default(),
             ranges: Vec::new(),
             folded: HashSet::new(),
@@ -812,8 +815,6 @@ fn take_in(s: &mut App, picked: Option<(String, Vec<String>)>) -> bool {
     }
     st.shelf.stale = true;
     st.resort();
-    // A tab on an item whose folder went (renamed outside the app) follows it, or says so.
-    annotations::check_moved(s);
     true
 }
 
