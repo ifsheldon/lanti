@@ -2,7 +2,7 @@
 //! comes with the app's own update: on macOS it's inside the bundle, and Linux's tarball and Windows'
 //! setup hold both.
 //!
-//! A release's CLI is the cli manifest's target for this platform (`release-service.sh`). Before
+//! A release's CLI is the cli manifest's target for this platform (`release-manifest.sh`). Before
 //! it's used, `SHA256SUMS` must carry the release key's signature and name the file, for this
 //! version and platform, with the manifest's SHA-256 (`sums`), and the download must match it;
 //! then the platform's own check: an executable for this architecture, on macOS with a whole code
@@ -33,7 +33,7 @@ pub mod windows;
 /// The release service's name for the CLI's artifact.
 pub const ARTIFACT: &str = "cli";
 
-/// This build's CLI as the release names it (`release-service.sh`, `scripts/package-cli.sh`).
+/// This build's CLI as the release names it (`release-manifest.sh`, `scripts/package-cli.sh`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platform {
     /// The cli manifest's target.

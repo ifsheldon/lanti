@@ -106,7 +106,7 @@ pub fn auto_download() -> bool {
     crate::config::switch(DOWNLOAD_SETTING).unwrap_or(true)
 }
 
-/// The service's name for the app, as the Release workflow publishes it (`release-service.sh`).
+/// The service's name for the app, as the Release workflow publishes it (`release-manifest.sh`).
 fn app() -> String {
     crate::brand::NAME.to_lowercase()
 }
