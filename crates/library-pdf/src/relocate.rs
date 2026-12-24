@@ -122,9 +122,7 @@ pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> 
                 Some(m) => {
                     a.set("page", Json::num(m.page + 1));
                     set_place(a, &m.quads);
-                    a.set("quote", Json::Str(m.text.clone()));
-                    a.set("before", Json::Str(m.before.clone()));
-                    a.set("after", Json::Str(m.after.clone()));
+                    look::set_quote(a, (m.text.clone(), m.before.clone(), m.after.clone()));
                     r.outcome = Outcome::Moved;
                     r.new_page = m.page as u64 + 1;
                     r.changed = true;
@@ -138,7 +136,7 @@ pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> 
                 r.changed = true;
             }
         } else if was_unlocated {
-            a.fields.retain(|(k, _)| k != "unlocated");
+            a.unset("unlocated");
             r.changed = true;
         }
         out.push(r);

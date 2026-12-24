@@ -182,7 +182,7 @@ fn placed(r: &ItemRef, a: &Annotation, password: Option<&str>) -> Result<(PageSp
     let m = records::markup_of(a, &space).ok_or_else(|| Fail::usage(format!("annotation {} is of a kind this command doesn't know, or has no place", a.id().unwrap_or(""))))?;
     let mut b = annots::bounds(&m);
     if let Shape::Note(_) = m.shape
-        && let Some(r) = a.get("rect").and_then(Json::as_array).map(|v| v.iter().filter_map(Json::as_f64).collect::<Vec<_>>()).filter(|v| v.len() == 4)
+        && let Some(r) = lanti_library::look::rect(a)
     {
         // A note's own rectangle (the command line's span their quote), not its icon's.
         b = space.rect(&r);
@@ -251,12 +251,12 @@ fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
             x.set("color", Json::Str(records::hex(c)));
         }
         match a.text.as_deref().map(str::trim) {
-            Some("") => x.fields.retain(|(k, _)| k != "comment"),
+            Some("") => x.unset("comment"),
             Some(t) => x.set("comment", Json::Str(t.to_string())),
             None => {}
         }
         match a.author.as_deref().map(str::trim) {
-            Some("") => x.fields.retain(|(k, _)| k != "by"),
+            Some("") => x.unset("by"),
             Some(b) => x.set("by", Json::Str(b.to_string())),
             None => {}
         }

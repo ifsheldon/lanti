@@ -299,7 +299,7 @@ fn carry(now: &mut Annotation, from: &Annotation, to: &Annotation) {
         }
         match to.get(k) {
             Some(v) => now.set(k, v.clone()),
-            None => now.fields.retain(|(x, _)| x != k),
+            None => now.unset(k),
         }
     }
     if from.comments != to.comments {
