@@ -11,7 +11,9 @@ use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PR
 use windows::Win32::System::Threading::{
     GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW, WaitForSingleObject,
 };
-use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GW_OWNER, GetWindow, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GW_OWNER, GWL_EXSTYLE, GetWindow, GetWindowLongPtrW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE, WS_EX_TOOLWINDOW,
+};
 use windows::core::{BOOL, PWSTR};
 
 /// Owns a process handle so every early return closes it.
@@ -178,7 +180,9 @@ pub fn close(roots: &[PathBuf], grace: Duration, background: Option<&Path>) -> b
     ready()
 }
 
-/// The visible top-level windows of `pids` that no other window owns.
+/// The visible top-level windows of `pids` that no other window owns, as the taskbar shows them.
+/// Not tool windows: the event loop's own one counts as visible, and closing it before the app's
+/// window is done leaves the app deaf: it can't be woken to end, and no close button ends it.
 fn windows_of(pids: &[u32]) -> Vec<(u32, HWND)> {
     struct Walk<'a> {
         pids: &'a [u32],
@@ -191,7 +195,8 @@ fn windows_of(pids: &[u32]) -> Vec<(u32, HWND)> {
             let mut pid = 0;
             GetWindowThreadProcessId(hwnd, Some(&mut pid));
             let owned = GetWindow(hwnd, GW_OWNER).is_ok_and(|o| !o.is_invalid());
-            if walk.pids.contains(&pid) && IsWindowVisible(hwnd).as_bool() && !owned {
+            let tool = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0;
+            if walk.pids.contains(&pid) && IsWindowVisible(hwnd).as_bool() && !owned && !tool {
                 walk.found.push((pid, hwnd));
             }
             BOOL(1)
