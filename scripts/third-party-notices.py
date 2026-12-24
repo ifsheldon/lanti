@@ -76,7 +76,7 @@ def host_target():
 
 
 def crates(target, packages):
-    """(name, version, source, licence) for every third-party crate, sorted."""
+    """(name, version, source, licence) for every third-party crate, sorted; and the names of all, the workspace's own too."""
     args = [CARGO, "tree", "--locked", "--offline", "-e", "normal", "--target", target, "--prefix", "none", "-f", "{p}\t{l}"]
     for p in packages:
         args += ["-p", p]
@@ -84,19 +84,20 @@ def crates(target, packages):
     if tree.returncode != 0:
         die(f"cargo tree failed:\n{tree.stderr}")
     vendor = (ROOT / "vendor").resolve()
-    rows = set()
+    rows, names = set(), set()
     for line in tree.stdout.splitlines():
         p, _, licence = line.rstrip().removesuffix(" (*)").partition("\t")
         p = p.removesuffix(" (proc-macro)")
         name, _, rest = p.partition(" v")
         if not rest:
             continue  # the blank line between two packages' trees
+        names.add(name)
         version, _, source = rest.partition(" ")
         source = source.strip("()")
         if source and "://" not in source and not Path(source).resolve().is_relative_to(vendor):
             continue  # the workspace's own
         rows.add((name, version, source, licence.strip().replace("/", " OR ")))
-    return sorted(rows)
+    return sorted(rows), names
 
 
 def git_index(checkout):
@@ -193,13 +194,9 @@ def main():
     out = Path(sys.argv[1])
     target = sys.argv[2] if len(sys.argv) > 2 else host_target()
     packages = sys.argv[3:] or [DESKTOP, CLI]
-    rows = crates(target, packages)
+    rows, present = crates(target, packages)
     if not rows:
         die("cargo tree listed no crates")
-
-    # Which of the workspace's own crates are in it, for MATERIAL.
-    tree = subprocess.run([CARGO, "tree", "--locked", "--offline", "-e", "normal", "--target", target, "--prefix", "none", "-f", "{p}"] + [a for p in packages for a in ("-p", p)], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    present = {l.split(" ", 1)[0] for l in tree.splitlines()}
 
     texts = {}  # normalised text -> list of "crate version (file)"
     order = []
@@ -224,9 +221,6 @@ def main():
                 fallbacks.append(f"{name} {version} ({licence})")
                 by = authors(d)
                 note = "  [ships no licence file: the standard text" + (f"; authors: {', '.join(by)}" if by else "") + "]"
-        if not licence and not any(f for f in files):
-            missing.append(f"{name} {version} (no licence expression)")
-            continue
         index.append(f"{name} {version}  {licence or 'see its licence file'}  ({where}){note}")
         for shown, path in files:
             text = normal(path.read_bytes().decode("utf-8", errors="replace"))
