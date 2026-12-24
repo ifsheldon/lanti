@@ -116,7 +116,13 @@ impl Index {
         }
     }
 
-    /// The row of the item in the folder `dir`, by its row id ([`Item::rel_dir`]: the reference
+    /// The row of the item in the folder `dir`: the project's own, else another project's that a
+    /// link here leads to.
+    pub fn at(&self, dir: &Path) -> Option<usize> {
+        self.row_of(&self.lib.project.refs_dirs(), dir).or_else(|| self.lib.items.iter().position(|i| i.outside && i.dir == dir))
+    }
+
+    /// The row of the project's item in the folder `dir`, by its row id ([`Item::rel_dir`]: the reference
     /// directory as the project names it, then the folders below it), checked against the item's
     /// folder. Every reference directory `dir` is below is tried: one may hold another.
     fn row_of(&self, refs: &[(String, PathBuf)], dir: &Path) -> Option<usize> {

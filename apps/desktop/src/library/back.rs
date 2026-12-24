@@ -316,13 +316,9 @@ impl Back {
     /// `f` of the item in folder `dir` and its row, when its project is open and has it.
     pub fn paper<T>(&self, dir: &Path, f: impl FnOnce(&lanti_library::Item, &Listing) -> T) -> Option<T> {
         let open = self.open.borrow();
-        let inside = open.iter().find_map(|(root, o)| Some((dir.strip_prefix(root).ok()?, o.data.as_ref()?))).and_then(|(rel, d)| {
-            let id = rel.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("/");
-            Some((d, *d.by_id.get(&id)?))
-        });
-        // Else another project's, shown in one that is open by a link.
-        let linked = || open.values().filter_map(|o| o.data.as_ref()).find_map(|d| Some((d, d.lib.items.iter().position(|i| i.outside && i.dir == dir)?)));
-        let (d, i) = inside.or_else(linked)?;
+        let at = |o: &Open| o.data.as_ref().and_then(|d| Some((Rc::clone(d), d.at(dir)?)));
+        // In its own project first: in another it may be shown by a link.
+        let (d, i) = open.iter().filter(|(root, _)| dir.starts_with(root)).find_map(|(_, o)| at(o)).or_else(|| open.values().find_map(at))?;
         Some(f(&d.lib.items[i], &d.rows[i]))
     }
 

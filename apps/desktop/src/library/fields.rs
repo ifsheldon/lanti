@@ -231,7 +231,7 @@ pub(super) fn commit_key(s: &mut App, item: &Path, tx: &mut Tx) {
     }
     let new = f.typed().to_string();
     let Some(d) = &s.library.data else { return };
-    let Some(old) = d.lib.items.iter().find(|i| i.dir == item).map(|i| i.key.clone()) else { return };
+    let Some(old) = d.at(item).map(|i| d.lib.items[i].key.clone()) else { return };
     if s.library.back.moves.borrow().renaming(item) {
         return;
     }

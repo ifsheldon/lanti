@@ -630,7 +630,7 @@ fn nothing(tk: &Tokens, k: &Kit) -> El {
 /// as the project may have been read again since.
 fn item_at(s: &App, root: &Path, p: &Paper) -> Option<usize> {
     open_root(s).filter(|o| *o == root)?;
-    s.library.data.as_ref()?.lib.items.iter().position(|it| it.dir == p.dir)
+    s.library.data.as_ref()?.at(&p.dir)
 }
 
 fn open(s: &mut App, root: &Path, p: &Paper, tx: &mut Tx) {

@@ -333,7 +333,8 @@ fn key_field(s: &App, item: &Item, copy: El, k: &Kit, dark: bool) -> El {
 }
 
 fn item_in<'a>(s: &'a App, dir: &Path) -> Option<&'a Item> {
-    s.library.data.as_ref()?.lib.items.iter().find(|i| i.dir == dir)
+    let d = s.library.data.as_ref()?;
+    Some(&d.lib.items[d.at(dir)?])
 }
 
 /// What the editors of the pane have in common: how they look, that Esc puts back what was there,

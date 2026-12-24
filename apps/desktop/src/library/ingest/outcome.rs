@@ -323,7 +323,7 @@ fn reveal_when_read(s: &mut App, root: &Path, dir: &Path, ready: bool, tx: &mut 
 /// next if it isn't there yet (just written, or the project just opened).
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::library) fn show_item(s: &mut App, root: &Path, dir: &Path, tx: &mut Tx) {
-    let there = shown_root(s).as_deref() == Some(root) && s.library.data.as_ref().is_some_and(|d| d.lib.items.iter().any(|i| i.dir == dir));
+    let there = shown_root(s).as_deref() == Some(root) && s.library.data.as_ref().is_some_and(|d| d.at(dir).is_some());
     reveal_when_read(s, root, dir, there, tx);
 }
 
@@ -349,7 +349,7 @@ pub(in crate::library) fn reveal(s: &mut App, dir: &Path, tx: &mut Tx) {
 pub(in crate::library) fn pick_out(s: &mut App, dir: &Path) -> Option<String> {
     let st = &mut s.library;
     let d = st.data.as_ref()?;
-    let i = d.lib.items.iter().position(|it| it.dir == dir)?;
+    let i = d.at(dir)?;
     let id = d.ids[i].clone();
     // A filter that hides it would leave the selection out of view: the whole library instead.
     if !st.visible.contains(&i) {
