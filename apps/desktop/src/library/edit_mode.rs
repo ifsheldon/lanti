@@ -114,8 +114,13 @@ fn tools_of(s: &App) -> Vec<&'static Command> {
 
 /// The row until it's customised: `ROW`, then those the person put in their own toolbar.
 fn default_tools(s: &App) -> Vec<&'static Command> {
-    let own = s.tool_ids.iter().flatten().filter_map(|id| REST.iter().find(|r| *r == id));
-    ROW.iter().chain(own).filter_map(|id| commands::tool(id)).collect()
+    default_ids(s.tool_ids.iter().flatten().map(String::as_str)).filter_map(commands::tool).collect()
+}
+
+/// [`default_tools`]' ids, with `toolbar` the toolbar's own list.
+pub fn default_ids<'a>(toolbar: impl IntoIterator<Item = &'a str>) -> impl Iterator<Item = &'static str> {
+    let own = toolbar.into_iter().filter_map(|id| REST.iter().find(|r| **r == id));
+    ROW.iter().chain(own).copied()
 }
 
 fn ids_of(tools: Vec<&'static Command>) -> Vec<&'static str> {
@@ -131,10 +136,18 @@ pub fn ids(s: &App) -> Vec<&'static str> {
 const KEY: &str = "toolbar.edit-tools";
 
 pub fn load(s: &mut App) {
-    s.edit_tool_ids = crate::config::list(KEY);
+    let default = default_ids(s.tool_ids.iter().flatten().map(String::as_str));
+    s.edit_tool_ids = crate::config::list(KEY).filter(|ids| !default.eq(ids.iter().map(String::as_str)));
 }
 
-/// The row as customised, into the settings file: none while it's the default's.
+/// The toolbar's list changed: until it's customised, the row takes in what's there.
+pub fn follow(s: &App) {
+    if s.edit_tool_ids.is_none() {
+        crate::config::set(KEY, None::<bool>);
+    }
+}
+
+/// The row as customised, into the settings file (`None`: the default).
 pub fn save(s: &mut App, ids: Vec<&'static str>) {
     let own = ids != ids_of(default_tools(s));
     crate::config::set(KEY, own.then(|| crate::config::array(ids.iter().copied())));

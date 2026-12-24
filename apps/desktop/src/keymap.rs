@@ -588,19 +588,26 @@ struct State {
 
 const PLATFORMS: [&str; 3] = ["macos", "windows", "linux"];
 
-/// This platform's table in the settings file.
-fn table() -> String {
-    format!("shortcuts.{}", match KeyPlatform::current() {
+/// This platform's name in the settings file.
+pub fn platform() -> &'static str {
+    match KeyPlatform::current() {
         KeyPlatform::Mac => "macos",
         KeyPlatform::Windows => "windows",
         KeyPlatform::Linux => "linux",
-    })
+    }
+}
+
+/// This platform's table in the settings file, which has every command's keys (`config::every`).
+fn table() -> String {
+    format!("shortcuts.{}", platform())
 }
 
 fn read() -> State {
     let mut overrides: HashMap<String, String> = crate::config::entries("shortcuts").into_iter().filter(|(id, _)| !PLATFORMS.contains(&id.as_str())).collect();
     overrides.extend(crate::config::entries(&table()));
     let p = KeyPlatform::current();
+    // The file spells out the defaults too: only what differs is the person's.
+    overrides.retain(|id, k| commands::by_id(id).is_none_or(|c| parse(k).is_none_or(|k| k != defaults(c, p))));
     let current = commands::all()
         .iter()
         .map(|c| (c.id(), overrides.get(c.id()).and_then(|k| parse(k)).unwrap_or_else(|| defaults(c, p))))
@@ -695,18 +702,18 @@ pub fn any_changed() -> bool {
 }
 
 /// Gives command `id` the chords `to` (none: no chord) here, in the settings file and the menu
-/// bar. Its default again removes the override (or, where `[shortcuts]` changes it for every
-/// platform, writes the default for this one).
+/// bar.
 pub fn set(id: &str, to: &[Chord]) {
     let p = KeyPlatform::current();
     let Some(c) = commands::by_id(id) else { return };
-    let shared = crate::config::entries("shortcuts").into_iter().any(|(k, _)| k == id);
-    let write = |chords: &[Chord]| if chords.is_empty() { "none".to_string() } else { chords.iter().map(Chord::to_string).collect::<Vec<_>>().join(", ") };
-    let spec = match to == defaults(c, p).as_slice() {
-        true if !shared => None,
-        _ => Some(write(to)),
+    let spec = if to.is_empty() {
+        "none".to_string()
+    } else if to == defaults(c, p).as_slice() {
+        c.default_keys().on(p).to_string()
+    } else {
+        to.iter().map(Chord::to_string).collect::<Vec<_>>().join(", ")
     };
-    crate::config::set(&format!("{}.{id}", table()), spec.as_deref());
+    crate::config::set(&format!("{}.{id}", table()), Some(spec));
     reread();
 }
 
@@ -717,6 +724,7 @@ pub fn reset_all() {
         crate::config::set(&format!("shortcuts.{id}"), None::<&str>);
     }
     crate::config::set(&table(), None::<&str>);
+    crate::config::complete();
     reread();
 }
 

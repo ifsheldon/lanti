@@ -81,16 +81,17 @@ pub fn set_bottom(s: &mut App, bottom: bool, tx: &mut Tx) {
 
 /// The toolbar as the settings file has it (`[toolbar]`): its own tools, their words, and icon size.
 pub fn load(s: &mut App) {
-    s.tool_ids = crate::config::list("toolbar.tools");
+    s.tool_ids = crate::config::list("toolbar.tools").filter(|ids| !ids.iter().map(String::as_str).eq(DEFAULT.iter().copied()));
     edit_mode::load(s);
     s.hide_labels = crate::config::switch("toolbar.labels") == Some(false);
     s.large_icons = large_icons_configured();
     s.toolbar_bottom = crate::config::string(POSITION).as_deref() == Some("bottom");
 }
 
-/// The toolbar into the settings file: only what differs from the default.
+/// The toolbar into the settings file (`None`: the default).
 fn keep(s: &App) {
     crate::config::set("toolbar.tools", s.tool_ids.as_ref().map(|v| crate::config::array(v.iter().map(String::as_str))));
+    edit_mode::follow(s);
     crate::config::set("toolbar.labels", s.hide_labels.then_some(false));
     crate::config::set("toolbar.large-icons", s.large_icons.then_some(true));
 }

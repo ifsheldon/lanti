@@ -24,13 +24,12 @@
 //! size = 2
 //! ...
 //!
-//! [shortcuts]          # every platform: "mod" is ⌘ on macOS, Ctrl elsewhere
-//! go-to-page = "mod+alt+g"
-//! print = "default" # mod+p
+//! [shortcuts.macos]    # one platform's: "mod" is ⌘ on macOS, Ctrl elsewhere
+//! print = "mod+p"
 //! ...
 //!
-//! [shortcuts.macos]    # one platform, over [shortcuts]
-//! print = "none"
+//! [shortcuts]          # every platform's, under the platform's own
+//! go-to-page = "mod+alt+g"
 //! ```
 
 use reader_i18n::t;
@@ -39,8 +38,6 @@ use std::sync::{OnceLock, RwLock};
 use toml_edit::{DocumentMut, Item, Table, Value};
 
 mod every;
-
-pub use every::DEFAULT;
 
 pub const FILE: &str = "settings.toml";
 const VERSION: i64 = 1;
@@ -125,7 +122,7 @@ enum Kind {
     Integer,
     Text,
     Switch,
-    /// Texts, or `DEFAULT` for the app's own.
+    /// Texts.
     List,
 }
 
@@ -242,10 +239,9 @@ pub fn list(key: &str) -> Option<Vec<String>> {
     value(key, |v| v.as_array()?.iter().map(|x| x.as_str().map(str::to_owned)).collect())
 }
 
-/// A table's text entries, in the file's order (the others are the keymap's `problems`), but for
-/// those left at `DEFAULT`.
+/// A table's text entries, in the file's order.
 pub fn entries(key: &str) -> Vec<(String, String)> {
-    with(|c| item(&c.doc, key).and_then(Item::as_table_like).map_or_else(Vec::new, |t| t.iter().filter_map(|(k, v)| Some((k.to_string(), v.as_str().filter(|v| *v != DEFAULT)?.to_string()))).collect()))
+    with(|c| item(&c.doc, key).and_then(Item::as_table_like).map_or_else(Vec::new, |t| t.iter().filter_map(|(k, v)| Some((k.to_string(), v.as_str()?.to_string()))).collect()))
 }
 
 /// Sets `key` (`None` puts it back to its default), and saves the file.
@@ -254,7 +250,8 @@ pub fn set(key: &str, v: Option<impl Into<Value>>) {
     if TEST_CONFIG.with(|cell| cell.borrow().is_some()) {
         TEST_CONFIG.with(|cell| {
             if let Some(c) = cell.borrow_mut().as_mut() {
-                apply_set(&mut c.doc, key, v.map(Into::into).or_else(|| every::default(key)));
+                let v = v.map(Into::into).or_else(|| every::default(&c.doc, key));
+                apply_set(&mut c.doc, key, v);
             }
         });
         return;
@@ -263,7 +260,8 @@ pub fn set(key: &str, v: Option<impl Into<Value>>) {
     let Ok(mut c) = config().write() else { return };
     // First, so that the setting has its place and its comment.
     every::fill(&mut c.doc, &shortcuts);
-    apply_set(&mut c.doc, key, v.map(Into::into).or_else(|| every::default(key)));
+    let v = v.map(Into::into).or_else(|| every::default(&c.doc, key));
+    apply_set(&mut c.doc, key, v);
     save(&mut c);
 }
 
@@ -392,10 +390,11 @@ pub fn export() -> String {
 pub fn complete() {
     let shortcuts = every::shortcuts();
     let Ok(mut c) = config().write() else { return };
-    if c.broken.is_none() && every::fill(&mut c.doc, &shortcuts) {
-        if let Some(stamp) = crate::store::config_save(&c.doc.to_string()) {
-            c.stamp = Some(stamp);
-        }
+    if c.broken.is_none()
+        && every::fill(&mut c.doc, &shortcuts)
+        && let Some(stamp) = crate::store::config_save(&c.doc.to_string())
+    {
+        c.stamp = Some(stamp);
     }
 }
 
@@ -444,7 +443,7 @@ pub fn problems() -> Vec<String> {
                 Kind::Integer => v.is_some_and(Value::is_integer),
                 Kind::Text => v.is_some_and(Value::is_str),
                 Kind::Switch => v.is_some_and(Value::is_bool),
-                Kind::List => v.is_some_and(|v| v.as_str() == Some(DEFAULT) || v.as_array().is_some_and(|a| a.iter().all(Value::is_str))),
+                Kind::List => v.and_then(Value::as_array).is_some_and(|a| a.iter().all(Value::is_str)),
             };
             if !fits {
                 out.push(match kind {

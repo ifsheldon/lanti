@@ -5,14 +5,17 @@
 use super::KNOWN;
 use crate::commands;
 use crate::keymap;
+use crate::library::edit_mode;
+use crate::tools;
 use rune::KeyPlatform;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
 /// A setting's key, its default as the file writes it, and the comment over it.
 struct Setting(&'static str, &'static str, &'static str);
 
-/// In a list's or a shortcut's place: the app's own, which a new version may change.
-pub const DEFAULT: &str = "default";
+/// The two whose defaults are lists of tools kept with the tools (`default`).
+const TOOLS: &str = "toolbar.tools";
+const EDIT_TOOLS: &str = "toolbar.edit-tools";
 
 /// In the file's order: those with no table first, then a table at a time.
 const EVERY: &[Setting] = &[
@@ -42,8 +45,8 @@ const EVERY: &[Setting] = &[
     Setting("toolbar.position", "\"top\"", "\"top\" or \"bottom\"."),
     Setting("toolbar.labels", "true", "Words beside the tools' icons."),
     Setting("toolbar.large-icons", "false", "Larger icons."),
-    Setting("toolbar.tools", "\"default\"", "The tools in order, by name (Customize toolbar writes them), or \"default\"."),
-    Setting("toolbar.edit-tools", "\"default\"", "The same for the row of editing tools."),
+    Setting(TOOLS, "", "The tools in order, by name. Customize toolbar shows them all."),
+    Setting(EDIT_TOOLS, "", "The same for the row of editing tools."),
     Setting("library.recognize-pdfs", "true", "Recognize PDFs you add: sends the text of the first pages to Zotero's service."),
     Setting("library.look-up", "true", "Look up a paper's details online."),
     Setting("library.download-pdfs", "true", "Download the free PDF of a paper you add."),
@@ -67,7 +70,7 @@ const EVERY: &[Setting] = &[
 /// Settings the file isn't given: only stable is published, so the channel isn't read (`updater`).
 const UNLISTED: &[&str] = &["updates.channel"];
 
-const SHORTCUTS: &str = "Keyboard shortcuts on every platform. Each is \"default\" (its keys here are beside it), \"none\", or keys\nsuch as \"mod+shift+k\": \"mod\" is Cmd on macOS and Ctrl elsewhere, and \"a, b\" gives two. For one platform\nalone, use [shortcuts.macos], [shortcuts.windows] or [shortcuts.linux].";
+const SHORTCUTS: &str = "Keyboard shortcuts on this platform: keys such as \"mod+shift+k\", or \"none\". \"mod\" is Cmd on macOS and\nCtrl elsewhere, and \"a, b\" gives two. For the same keys on every platform, move the line to a\n[shortcuts] table.";
 
 // A setting added to one list and not the other doesn't build.
 const _: () = {
@@ -107,9 +110,17 @@ fn here(key: &str) -> bool {
     }
 }
 
-/// `key`'s default, for one put back to it.
-pub fn default(key: &str) -> Option<Value> {
-    EVERY.iter().find(|s| s.0 == key && here(key)).and_then(|s| s.1.parse().ok())
+/// `key`'s default, as the file writes it.
+pub fn default(doc: &DocumentMut, key: &str) -> Option<Value> {
+    match key {
+        TOOLS => Some(super::array(tools::DEFAULT.iter().copied()).into()),
+        // It takes in tools of the toolbar's own list.
+        EDIT_TOOLS => {
+            let own: Vec<&str> = super::item(doc, TOOLS).and_then(Item::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+            Some(super::array(edit_mode::default_ids(own)).into())
+        }
+        _ => EVERY.iter().find(|s| s.0 == key && here(key)).and_then(|s| s.1.parse().ok()),
+    }
 }
 
 /// The commands whose keys can be set, each with its own keys here ("none" for none).
@@ -149,17 +160,17 @@ fn table<'a>(doc: &'a mut DocumentMut, name: &str) -> Option<&'a mut Table> {
 /// person wrote is touched. True when it changed.
 pub fn fill(doc: &mut DocumentMut, shortcuts: &[(&'static str, String)]) -> bool {
     let mut changed = false;
-    for Setting(key, value, _) in EVERY.iter().filter(|s| here(s.0)) {
+    for Setting(key, ..) in EVERY.iter().filter(|s| here(s.0)) {
         let (at, leaf) = key.split_once('.').unwrap_or(("", key));
+        if super::item(doc, key).is_some() {
+            continue;
+        }
+        let Some(value) = default(doc, key) else { continue };
         let t = if at.is_empty() { Some(doc.as_table_mut()) } else { table(doc, at) };
         // `toolbar = { … }`, on one line: the person's own way, left at that.
         let Some(t) = t else { continue };
-        if !t.contains_key(leaf)
-            && let Ok(v) = value.parse::<Value>()
-        {
-            t.insert(leaf, Item::Value(v));
-            changed = true;
-        }
+        t.insert(leaf, Item::Value(value));
+        changed = true;
     }
     // With what it lacked, each gets its comment: also those a file from before this had. A comment
     // taken out of a whole file stays out.
@@ -175,24 +186,23 @@ pub fn fill(doc: &mut DocumentMut, shortcuts: &[(&'static str, String)]) -> bool
     fill_shortcuts(doc, shortcuts) || changed
 }
 
+/// This platform's keys go in its own table, as the defaults differ between platforms: the file
+/// copied to another gets that one's beside these. An entry for a command a new version drops is
+/// reported as unknown (`keymap::problems`), like a misspelt one.
 fn fill_shortcuts(doc: &mut DocumentMut, all: &[(&'static str, String)]) -> bool {
-    let Some(t) = table(doc, "shortcuts") else { return false };
+    let shared = doc.as_table_mut().entry("shortcuts").or_insert_with(|| {
+        let mut t = Table::new();
+        t.set_implicit(true);
+        Item::Table(t)
+    });
+    let Some(shared) = shared.as_table_mut() else { return false };
+    // Set for every platform: here it would be over that.
+    let missing: Vec<_> = all.iter().filter(|(id, _)| !shared.contains_key(id)).collect();
+    let Some(t) = shared.entry(keymap::platform()).or_insert_with(|| Item::Table(Table::new())).as_table_mut() else { return false };
     let mut changed = false;
-    // One a newer version no longer has.
-    let gone: Vec<String> = t.iter().filter(|(id, v)| v.as_str() == Some(DEFAULT) && commands::by_id(id).is_none()).map(|(id, _)| id.to_string()).collect();
-    for id in gone {
-        t.remove(&id);
-        changed = true;
-    }
-    for (id, keys) in all {
+    for (id, keys) in missing {
         if !t.contains_key(id) {
-            t.insert(id, toml_edit::value(DEFAULT));
-        }
-        let Some(v) = t.get_mut(id).and_then(Item::as_value_mut).filter(|v| v.as_str() == Some(DEFAULT)) else { continue };
-        // The keys beside it, unless the person has written something of their own there.
-        let beside = v.decor().suffix().and_then(|s| s.as_str()).unwrap_or_default().trim().trim_start_matches('#').trim();
-        if beside != keys && (beside.is_empty() || keymap::parse(beside).is_some()) {
-            v.decor_mut().set_suffix(format!(" # {keys}"));
+            t.insert(id, toml_edit::value(keys));
             changed = true;
         }
     }
