@@ -1,15 +1,16 @@
 //! Finding annotations again after their attachment changed (spec 5): an annotation on text
-//! that still sits on its quote stays; otherwise its quote is looked for with its context, then
+//! that still sits on its quote stays, however its place was drawn; otherwise its quote is looked for with its context, then
 //! alone, and moves only when exactly one place matches. None or several: it is marked
 //! `"unlocated": true` and keeps its old place, for a person to confirm, never a guess (the same
 //! words can appear more than once).
 
-use crate::quote::{self, QuoteMatch};
+use crate::markup::text_at;
+use crate::quote::{self, PageSpace, QuoteMatch};
 use reader_core::Document;
 use reader_core::search::fold_text;
 use lanti_library::annotate::{self, bounds, set_place};
 use lanti_library::ingest::Relocated;
-use lanti_library::{Annotation, AnnotationFile, Error, Json};
+use lanti_library::{Annotation, AnnotationFile, Error, Json, look};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -58,20 +59,31 @@ fn folded(s: &str) -> String {
     out
 }
 
+fn corners([x0, y0, x1, y1]: [f64; 4]) -> [f64; 8] {
+    [x0, y0, x1, y0, x0, y1, x1, y1]
+}
+
 fn stored_quads(a: &Annotation) -> Vec<[f64; 8]> {
-    let nums = |v: &Json| -> Vec<f64> { v.as_array().map_or_default(|a| a.iter().filter_map(Json::as_f64).collect()) };
-    if let Some(r) = a.get("rect").map(nums).filter(|r| r.len() == 4) {
-        return vec![[r[0], r[1], r[2], r[1], r[0], r[3], r[2], r[3]]];
-    }
-    a.get("quads").and_then(Json::as_array).unwrap_or_default().iter().map(nums).filter_map(|q| <[f64; 8]>::try_from(q).ok()).collect()
+    look::rect(a).map_or_else(|| look::lists(a, "quads").into_iter().filter_map(|q| q.try_into().ok()).collect(), |r| vec![corners(r)])
 }
 
 /// Whether a match covers the place the annotation records, to within a point (a hundredth is
 /// what the file keeps; another version's typesetting moves text by far more than a point).
 fn same_place(a: &Annotation, m: &QuoteMatch) -> bool {
     let had = stored_quads(a);
-    let got = if a.get("rect").is_some() { bounds(&m.quads).map_or_default(|r| vec![[r[0], r[1], r[2], r[1], r[0], r[3], r[2], r[3]]]) } else { m.quads.clone() };
+    let got = if a.get("rect").is_some() { bounds(&m.quads).map_or_default(|r| vec![corners(r)]) } else { m.quads.clone() };
     a.page() == Some(m.page as u64 + 1) && had.len() == got.len() && had.iter().zip(&got).all(|(h, g)| h.iter().zip(g).all(|(x, y)| (x - y).abs() <= 1.0))
+}
+
+/// Whether the text under the place the annotation records is still its quote. Another program's
+/// mark can be taller or shorter than the lines the search gives, or be on two passages apart,
+/// whose quote is nowhere as a whole; and what is said several times on a page tells no place.
+fn on_its_quote(doc: &Document, a: &Annotation, quote: &str) -> bool {
+    let under = || {
+        let page = usize::try_from(a.page()?.checked_sub(1)?).ok().filter(|p| *p < doc.page_count())?;
+        text_at(&*doc.text_page(page).ok()?, &PageSpace::of(doc, page), &look::areas(a))
+    };
+    under().is_some_and(|(text, _, _)| folded(&text) == folded(quote))
 }
 
 /// Check and re-anchor every annotation in `file` on `attachment` (its file name in the item)
@@ -98,7 +110,7 @@ pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> 
         let (before, after) = (folded(a.get("before").and_then(Json::as_str).unwrap_or("")), folded(a.get("after").and_then(Json::as_str).unwrap_or("")));
         let in_context: Vec<&QuoteMatch> = found.iter().filter(|m| folded(&m.before).ends_with(&before) && folded(&m.after).starts_with(&after)).collect();
         let mut r = Relocation { id, outcome: Outcome::Kept, page, new_page: page, matches: found.len(), context_matches: in_context.len(), changed: false };
-        if found.iter().any(|m| same_place(a, m)) {
+        if found.iter().any(|m| same_place(a, m)) || on_its_quote(doc, a, &q) {
             r.outcome = if was_unlocated { Outcome::Found } else { Outcome::Kept };
         } else {
             let one = match (in_context.len(), found.len()) {

@@ -241,6 +241,25 @@ fn relocate_moves_a_unique_quote_and_marks_an_ambiguous_one() {
     assert!(String::from_utf8_lossy(&check.stdout).contains("annotation_unlocated"));
 }
 
+/// A mark still on its words stays, though another program drew it taller than the line, the words
+/// are on every page, or it is on two passages apart: it was made unlocated in a PDF that hadn't
+/// changed, and so left the page and what is exported.
+#[test]
+fn relocate_leaves_a_mark_that_is_still_on_its_words() {
+    let (p, root, dir) = item("relocate-still");
+    pdf(&dir.join("k.pdf"), &[&["Running head", "alpha beta gamma", "delta", "epsilon zeta"], &["Running head"]], false);
+    let xfdf = p.join("m.xfdf");
+    let mark = |name: &str, page: u32, coords: &str| format!("<highlight page=\"{page}\" rect=\"0,0,1,1\" name=\"{name}\" coords=\"{coords}\"/>");
+    let marks = mark("a", 1, "70,716,200,716,70,692,200,692") + &mark("b", 0, "70,692,200,692,70,675,200,675,70,652,200,652,70,635,200,635");
+    std::fs::write(&xfdf, format!("<xfdf xmlns=\"http://ns.adobe.com/xfdf/\"><annots>{marks}</annots></xfdf>")).unwrap();
+    json_in(&p, &root, &["annotate", "import", "m.xfdf", "--to", "@k"]);
+    let made = annotations_text(&dir);
+    assert!(made.contains("\"quote\": \"Running head\"") && made.contains("\"quote\": \"alpha beta gamma epsilon zeta\""), "{made}");
+    let v = json_in(&p, &root, &["lib", "relocate", "k"]);
+    let outcomes: Vec<&str> = v["results"].as_array().unwrap().iter().map(|r| r["outcome"].as_str().unwrap()).collect();
+    assert_eq!((outcomes, annotations_text(&dir)), (vec!["kept", "kept"], made), "{v}");
+}
+
 /// A quote the search has nothing to look for in (a soft hyphen alone, which a box over a
 /// line-end hyphen recorded): `lib relocate` failed for the whole item with "the query is empty".
 /// It is passed over like an annotation without a quote, and the others are still checked. Such
