@@ -338,11 +338,17 @@ impl Library {
         let project = self.project.clone();
         let mut problems = Vec::new();
         let had: HashSet<&Path> = self.items.iter().filter(|i| !i.outside).map(|i| i.dir.as_path()).collect();
-        let found = find_all(&project, &mut problems, &had);
-        let links = found.read_links(&project);
+        let mut found = find_all(&project, &mut problems, &had);
+        let mut links = found.read_links(&project);
         if found.items.len() == had.len() && links == self.links && found.items.iter().all(|(_, _, d)| had.contains(d.as_path())) {
             (self.collections, self.problems) = (found.collections, problems);
             return false;
+        }
+        // An item that moved may have left a link where it was: now each folder is looked into.
+        if !had.is_empty() {
+            problems.clear();
+            found = find_all(&project, &mut problems, &HashSet::new());
+            links = found.read_links(&project);
         }
         let known = std::mem::take(&mut self.items).into_iter().filter(|i| !i.outside).map(|mut i| {
             i.links.clear();

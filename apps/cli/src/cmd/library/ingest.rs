@@ -499,7 +499,7 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             files.push(d);
             continue;
         }
-        let r = if m.entry.url.is_none() { Err(lanti_library::Error::new("no_url", format!("lock.toml gives no URL for {}", m.entry.name))) } else { fetch::fetch(m, net.downloader.as_ref()) };
+        let r = if m.entry.url.is_none() { Err(lanti_library::Error::new("no_url", format!("lock.toml gives no URL for {}", m.entry.name))) } else { fetch::fetch(&p, m, &services(&net)) };
         match r {
             Ok(f) => {
                 d.status = "fetched".into();
