@@ -1015,6 +1015,9 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
     let to = collection::target(&target.project, &opts.collection)?;
     let waits = to.root().to_path_buf();
     let collection::Target { dir: tdir, refs, parts: into } = to;
+    if let Some(c) = opts.from.as_ref().filter(|c| !c.is_empty() && !src.collections.contains(c)) {
+        return Err(collection::missing(&src.project, c));
+    }
     // Everything named, found and checked before the first change.
     enum Named<'a> {
         Item(&'a Item),
@@ -1025,7 +1028,13 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
     let inside = |parts: &[String]| what.iter().any(|w| matches!(w, What::Collection(p) if p.len() < parts.len() && parts.starts_with(p)));
     for w in what {
         match w {
-            What::Item(k) => named.push(Named::Item(find_item(src, k)?)),
+            What::Item(k) => {
+                let item = find_item(src, k)?;
+                if let Some(c) = opts.from.as_deref().filter(|c| item.place_in(c).is_none()) {
+                    return Err(link::not_in(item, c));
+                }
+                named.push(Named::Item(item));
+            }
             What::Collection(parts) if parts.is_empty() => return Err(invalid("the top of a project isn't a collection: name the items and collections in it".to_string())),
             What::Collection(parts) if inside(parts) => drop(find_collection(src, parts)?),
             What::Collection(parts) => {

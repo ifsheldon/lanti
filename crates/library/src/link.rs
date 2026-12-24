@@ -322,9 +322,13 @@ pub fn take_out(lib: &mut Library, keys: &[String], parts: &[String], dry_run: b
     Ok(out)
 }
 
+pub(crate) fn not_in(item: &Item, parts: &[String]) -> Error {
+    Error::new("not_in_collection", format!("{} isn't in the collection {}", item.key, parts.join("/")))
+}
+
 /// `item` out of the collection `parts`; `mine` are its links.
 fn take_one(lib: &Library, item: &Item, mine: &[&Link], parts: &[String], dry_run: bool) -> Result<Taken> {
-    let not_there = || Error::new("not_in_collection", format!("{} isn't in the collection {}", item.key, parts.join("/")));
+    let not_there = || not_in(item, parts);
     if item.outside || item.collection != parts {
         let l = mine.iter().find(|l| l.collection == parts).ok_or_else(not_there)?;
         if !dry_run {

@@ -149,6 +149,9 @@ fn a_linked_item_is_one_item_and_its_links_follow_it() {
     // Taken where it shows by a link, the link moves; where it is itself, the item does.
     ok(&a, &root, &["move", "smith2020new", "--from", "archive/read", "--collection", "done"]);
     assert_eq!(collections(&a, &root, "smith2020new"), ("archive/ml/nlp".into(), serde_json::json!(["archive/ml/vision", "done"])));
+    // From where it isn't, nothing moves.
+    assert_eq!(err(&a, &root, &["move", "smith2020new", "--from", "archive/read", "--collection", "x"]).0, "not_in_collection");
+    assert_eq!(err(&a, &root, &["move", "smith2020new", "--from", "gone", "--collection", "x"]).0, "no_such_collection");
     ok(&a, &root, &["move", "smith2020new", "--collection", "done"]);
     assert_eq!(collections(&a, &root, "smith2020new"), ("done".into(), serde_json::json!(["archive/ml/vision"])));
     // Out of the collection it is in itself: it goes where its link was, and nothing is lost.
