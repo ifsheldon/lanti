@@ -140,7 +140,19 @@
  Zotero.ItemSaver._fetchAttachment = async function(attachment, tab, attemptBotProtectionBypass=true) {
  	let options = { responseType: "arraybuffer", timeout: 60000, successCodes: false };
  	let cookies;
-@@ -317,139 +279,3 @@
+@@ -232,7 +194,11 @@
+ 	// There's a bug filed for this at https://issues.chromium.org/issues/458071621
+ 	// Also Firefox with FPI enabled will not send any cookies, but getAllCookies above will
+ 	// retrieve them with firstPartyDomain property.
++	// The background's own requests carry the cookies of ordinary tabs. For a tab with others (Firefox's
++	// containers, private windows) those stay out, and the tab's are all that is sent.
++	options.ownCookies = Zotero.isFirefox && !!tab?.cookieStoreId && tab.cookieStoreId != 'firefox-default';
+ 	cookies = cookies.filter(cookie => {
++		if (options.ownCookies) return true;
+ 		if (cookie.partitionKey) return true;
+ 		if (Zotero.isFirefox && cookie.firstPartyDomain) return true;
+ 	});
+@@ -317,139 +283,3 @@
  	}
  	return data;
  }

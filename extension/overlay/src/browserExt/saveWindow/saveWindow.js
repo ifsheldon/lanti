@@ -17,10 +17,26 @@
  */
 const $ = (id) => document.getElementById(id);
 
+// Firefox asks whether a link may open the app inside the window it is in, and its question doesn't
+// fit in ours as it is (about 500 by 190 in English): there is room for it while we ask to open the
+// app, before the link is followed (saveWindow.css has the height)
+const WIDE = 540;
+/** The width the window had, once it has been widened */
+let narrow = 0;
+
 /** As tall as what is in it. Where the system keeps the size a window has, it scrolls. */
 async function resize() {
 	const needed = Math.ceil(document.body.getBoundingClientRect().height);
-	if (!needed || needed == window.innerHeight) return;
+	if (!needed) return;
+	const change = {};
+	if (needed != window.innerHeight) change.height = needed + window.outerHeight - window.innerHeight;
+	if (Zotero.isFirefox && document.body.classList.contains('asking')) {
+		narrow ||= window.outerWidth;
+		if (window.innerWidth < WIDE) change.width = WIDE + window.outerWidth - window.innerWidth;
+	}
+	// openWindow makes it a pixel wider after a second
+	else if (narrow && window.outerWidth > narrow + 1) change.width = narrow;
+	if (!Object.keys(change).length) return;
 	const done = new Promise((resolve) => {
 		window.addEventListener('resize', resolve, { once: true });
 		// None comes while the window is covered, or when the system doesn't let it change
@@ -28,7 +44,7 @@ async function resize() {
 	});
 	try {
 		const { id } = await browser.windows.getCurrent();
-		await browser.windows.update(id, { height: needed + window.outerHeight - window.innerHeight });
+		await browser.windows.update(id, change);
 		await done;
 	}
 	catch (e) {
@@ -47,6 +63,7 @@ async function close() {
 }
 
 async function load() {
+	document.body.classList.toggle('firefox', Zotero.isFirefox);
 	const page = JSON.parse(decodeURIComponent(window.location.hash.slice(1)));
 	Zotero.savedPage = { ...page, fit, close };
 	Zotero.Messaging.init();
@@ -95,6 +112,7 @@ async function load() {
 			});
 			checking = false;
 			document.body.classList.remove('asking');
+			fit();
 			if (!go) close();
 			return go;
 		}

@@ -1,0 +1,48 @@
+--- a/src/common/http.js
++++ b/src/common/http.js
+@@ -75,6 +75,8 @@
+ 	 *         		[default 0]</li>
+ 	 *         <li>forceInject - force the request to be sent via the inject script, even if it's not a same-origin request
+ 	 *         		[default false]</li>
++	 *         <li>ownCookies - the Cookie header is all the cookies there are for this request: none of the
++	 *         		browser's are sent, nor are those in the answer kept. From the background only [default false]</li>
+ 	 *     </ul>
+ 	 * @return {Promise<XMLHttpRequest>} A promise resolved with the XMLHttpRequest object if the
+ 	 *     request succeeds, or rejected if the browser is offline or a non-2XX status response
+@@ -98,7 +100,8 @@
+ 		let originalOptions = Zotero.Utilities.deepCopy(options);
+ 		
+ 		try {
+-			if (Zotero.isManifestV3) {
++			// An XHR can't leave the browser's cookies out
++			if (Zotero.isManifestV3 || options.ownCookies) {
+ 				return await Zotero.HTTP._requestFetch(method, url, options);
+ 			}
+ 			else {
+@@ -279,7 +282,7 @@
+ 		}
+ 	}
+ 	
+-	// Only used by MV3 (Chromium)
++	// Used by MV3 (Chromium), and for a request with its own cookies
+ 	this._requestFetch = async function(method, url, options) {
+ 		if (Zotero.isInject) {
+ 			// Make a cross-origin request via the background page, parsing the responseText with
+@@ -354,7 +357,7 @@
+ 				options.headers['Referer'] = options.referrer;
+ 			}
+ 
+-			await this._augmentCfCookie(url, options);
++			if (!options.ownCookies) await this._augmentCfCookie(url, options);
+ 			let replaceHeaders = HEADERS_SPECIAL_HANDLING.filter(header => !!options.headers[header])
+ 				.map(header => {
+ 					const val = { name: header, value: options.headers[header] }
+@@ -369,7 +372,7 @@
+ 					method,
+ 					headers: options.headers,
+ 					body: options.body,
+-					credentials: Zotero.isInject ? 'same-origin' : 'include',
++					credentials: options.ownCookies ? 'omit' : Zotero.isInject ? 'same-origin' : 'include',
+ 				}
+ 				if (abortController) {
+ 					fetchOptions.signal = abortController.signal;

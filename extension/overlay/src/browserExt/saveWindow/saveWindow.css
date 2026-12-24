@@ -19,6 +19,8 @@ body {
 	padding: 20px;
 }
 .asking #ask { display: grid; }
+/* Room for Firefox's own question (saveWindow.js) */
+.firefox.asking #ask { box-sizing: border-box; min-height: 240px; }
 /* A panel that is there from the last press waits, as wide as it was */
 .asking > :not(#ask) { position: fixed; inset: 0; visibility: hidden; }
 img { width: 48px; height: 48px; }
