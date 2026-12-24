@@ -336,43 +336,6 @@ fn creators(ctx: N, item: &mut Item, default: &str) {
     }
 }
 
-/// A number as JavaScript holds it after the translator's arithmetic on running times, which
-/// mixes the strings a pattern captured with numbers (`"5" + 1.25` is `"51.25"`).
-#[derive(Clone)]
-enum Js {
-    Num(f64),
-    Str(String),
-}
-
-impl Js {
-    fn num(&self) -> f64 {
-        match self {
-            Js::Num(n) => *n,
-            Js::Str(s) => s.parse().unwrap_or(f64::NAN),
-        }
-    }
-
-    fn show(&self) -> String {
-        match self {
-            Js::Num(n) => format!("{n}"),
-            Js::Str(s) => s.clone(),
-        }
-    }
-
-    /// `a += b`.
-    fn add(&self, b: f64) -> Js {
-        match self {
-            Js::Num(n) => Js::Num(n + b),
-            Js::Str(s) => Js::Str(format!("{s}{b}")),
-        }
-    }
-
-    /// `if (a < 10) a = '0' + a`.
-    fn pad(self) -> Js {
-        if self.num() < 10.0 { Js::Str(format!("0{}", self.show())) } else { self }
-    }
-}
-
 /// The running time the translator reads from an extent like `ca. 46 min.`.
 fn running_time(s: &str) -> Option<String> {
     static DIGITS: OnceLock<Regex> = OnceLock::new();
@@ -381,35 +344,28 @@ fn running_time(s: &str) -> Option<String> {
     if let Some(c) = re(&DIGITS, r"(?-u:\b)(\d{2,3})(\d{2})(\d{2})(?-u:\b)").captures(s) {
         return Some(format!("{}:{}:{}", &c[1], &c[2], &c[3]));
     }
-    const UNIT: &str = r"((?:hours?|hrs?)|(?:minutes?|mins?)|(?:seconds?|secs?))";
-    let pat = format!(r"(?i)((\d+)\s*{UNIT}\.?\s+)?((\d+)\s*{UNIT}\.?\s+)?((\d+)\s*{UNIT}\.?)");
+    const UNIT: &str = r"(?:(?:hours?|hrs?)|(?:minutes?|mins?)|(?:seconds?|secs?))";
+    let pat = format!(r"(?i)(?:\d+\s*{UNIT}\.?\s+)?(?:(\d+)\s*({UNIT})\.?\s+)?\d+\s*{UNIT}\.?");
     if let Some(c) = re(&UNITS, &pat).captures(s) {
-        let (mut hrs, mut mins, mut secs) = (Js::Num(0.0), Js::Num(0.0), Js::Num(0.0));
-        // The translator's loop looks at groups 2, 4 and 6 as units and the group before each
-        // as its number; only group 6 is a unit, so only the middle pair is ever read.
-        for i in [2, 4, 6] {
-            let (Some(unit), Some(value)) = (c.get(i), c.get(i - 1)) else { continue };
-            let value = Js::Str(value.as_str().to_string());
-            match unit.as_str().chars().next().map(|c| c.to_ascii_lowercase()) {
-                Some('h') => hrs = value,
-                Some('m') => mins = value,
-                Some('s') => secs = value,
-                _ => {}
+        // The translator's loop miscounts its groups, and only the pair in the middle is ever
+        // read: `46 min.` alone is 00:00.
+        let (Some(value), Some(unit)) = (c.get(1), c.get(2)) else { return Some("00:00".into()) };
+        let n: f64 = value.as_str().parse().unwrap_or(f64::NAN);
+        // Its zero goes before the digits as they were captured (`05` is `005`).
+        let part = |n: f64, digits: String| {
+            let (n, digits) = if n > 59.0 { (n % 60.0, format!("{}", n % 60.0)) } else { (n, digits) };
+            if n < 10.0 { format!("0{digits}") } else { digits }
+        };
+        let digits = value.as_str().to_string();
+        return Some(match unit.as_str().get(..1) {
+            Some("h" | "H") if n > 0.0 => format!("{digits}:00:00"),
+            Some("m" | "M") => format!("{}:00", part(n, digits)),
+            Some("s" | "S") => {
+                let minutes = if n > 59.0 { n / 60.0 } else { 0.0 };
+                format!("{}:{}", part(minutes, format!("{minutes}")), part(n, digits))
             }
-        }
-        if secs.num() > 59.0 {
-            mins = mins.add(secs.num() / 60.0);
-            secs = Js::Num(secs.num() % 60.0);
-        }
-        secs = secs.pad();
-        if mins.num() > 59.0 {
-            hrs = hrs.add(hrs.num() / 60.0);
-            mins = Js::Num(mins.num() % 60.0);
-        }
-        mins = mins.pad();
-        let h = hrs.num();
-        let lead = if h != 0.0 && !h.is_nan() { format!("{}:", hrs.show()) } else { String::new() };
-        return Some(format!("{lead}{}:{}", mins.show(), secs.show()));
+            _ => "00:00".into(),
+        });
     }
     re(&CLOCK, r"(?-u:\b)(\d{0,3}:\d{1,2}:\d{2})(?-u:\b)").captures(s).map(|c| c[1].to_string())
 }
