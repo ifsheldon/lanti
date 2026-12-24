@@ -35,11 +35,13 @@ pub struct Editing {
     original: String,
     /// Why the last try to write it failed.
     pub error: Option<String>,
+    /// The words a closing already waited for.
+    held: Option<String>,
 }
 
 impl Editing {
     pub fn new(item: &Path, what: What, edit: TextEdit, original: String) -> Editing {
-        Editing { item: item.to_path_buf(), what, edit, original, error: None }
+        Editing { item: item.to_path_buf(), what, edit, original, error: None, held: None }
     }
 
     fn typed(&self) -> &str {
@@ -125,21 +127,25 @@ pub(super) fn settle_edits(s: &mut App) {
 }
 
 /// The window is closing, or the app quitting: everything typed is written, but for a key not
-/// decided on. True when some of it can't be.
-pub(super) fn settle_all(s: &mut App) -> bool {
+/// decided on.
+pub(super) fn settle_all(s: &mut App) {
     let all: Vec<(PathBuf, What)> = s.library.edits.0.iter().map(|e| (e.item.clone(), e.what.clone())).collect();
     for (item, what) in all {
         left(s, &item, &what);
     }
-    s.library.edits.0.iter().any(|e| e.what != What::Key)
 }
 
 /// Whether closing waits for words that can't be written: their item shows, with why under them.
+/// Once: asked again with the same words, it goes.
 pub(super) fn holds(s: &mut App, how: Closing) -> bool {
-    if !settle_all(s) {
-        return false;
+    settle_all(s);
+    let mut item = None;
+    for e in s.library.edits.0.iter_mut().filter(|e| e.what != What::Key) {
+        if e.held.replace(e.edit.text.clone()).as_ref() != Some(&e.edit.text) {
+            item.get_or_insert_with(|| e.item.clone());
+        }
     }
-    let Some(item) = s.library.edits.0.iter().find(|e| e.what != What::Key).map(|e| e.item.clone()) else { return false };
+    let Some(item) = item else { return false };
     crate::settings::close(s);
     super::show(s);
     let root = s.library.projects.iter().map(|p| &p.path).find(|p| item.starts_with(p)).cloned();
