@@ -92,6 +92,7 @@ pub mod exchange;
 mod export;
 mod fields;
 pub mod first_run;
+mod follow;
 #[cfg_attr(target_arch = "wasm32", path = "../off/library_import.rs")]
 mod import;
 pub mod ingest;
