@@ -174,7 +174,12 @@ if [ "$os" = linux ]; then
   n=$((n + 1))
   mkdir "$T/i$n"
   (cd "$T/i$n" && again READER_INSTALL=bin) && rc=0 || rc=$?
-  check "Linux: a relative folder gives the launcher an absolute path" '[ $rc = 0 ] && grep -Fq "Exec=\"$T/i$n/bin/$APP\"" "$T/i$n/share/applications/$ID.desktop"'
+  check "Linux: a relative folder gives the launcher an absolute path" '[ $rc = 0 ] && grep -Fxq "Exec=$T/i$n/bin/$APP %F" "$T/i$n/share/applications/$ID.desktop"'
+
+  n=$((n + 1))
+  mkdir -p "$T/i$n/a b"
+  (cd "$T/i$n/a b" && again READER_INSTALL=bin) && rc=0 || rc=$?
+  check "Linux: a folder with a space is quoted in the launcher" '[ $rc = 0 ] && grep -Fxq "Exec=\"$T/i$n/a b/bin/$APP\" %F" "$T/i$n/share/applications/$ID.desktop"'
 fi
 
 # alone [VAR=value...] [-- <argument>]: install-cli.sh, into the place `run` last used.

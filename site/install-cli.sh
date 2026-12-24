@@ -383,12 +383,17 @@ if [ -f "$dir/$app" ] && [ -f "$tmp/unpacked/$id.desktop" ]; then
       chmod 644 "$data/$file"
     done
     exec_path="$(printf '%s' "$dir/$app" | sed 's/[\\&|]/\\&/g')"
-    { sed "s|^Exec=[^ ]*|Exec=\"$exec_path\"|" "$tmp/unpacked/$id.desktop"; echo "$marker"; } > "$tmp/$id.desktop"
+    # Quoted only where the entry's format asks for it: with no desktop environment it knows,
+    # xdg-open takes the quotes for part of the program's name, and opens nothing.
+    case "$dir/$app" in
+      *[[:space:]\"\'\\\<\>~\|\&\;\$\*\?\#\(\)\`]*) exec_path="\"$exec_path\"" ;;
+    esac
+    { sed "s|^Exec=[^ ]*|Exec=$exec_path|" "$tmp/unpacked/$id.desktop"; echo "$marker"; } > "$tmp/$id.desktop"
     chmod 644 "$tmp/$id.desktop"
     mv -f "$tmp/$id.desktop" "$desktop"
     # The entry for the app's own links, which its browser extension opens it with.
     if [ -f "$tmp/unpacked/$id.link.desktop" ]; then
-      sed "s|^Exec=[^ ]*|Exec=\"$exec_path\"|" "$tmp/unpacked/$id.link.desktop" > "$tmp/$id.link.desktop"
+      sed "s|^Exec=[^ ]*|Exec=$exec_path|" "$tmp/unpacked/$id.link.desktop" > "$tmp/$id.link.desktop"
       chmod 644 "$tmp/$id.link.desktop"
       mv -f "$tmp/$id.link.desktop" "${desktop%.desktop}.link.desktop"
     fi
