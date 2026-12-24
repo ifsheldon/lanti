@@ -46,10 +46,12 @@ case "${1:-}" in
     exit 2
     ;;
 esac
-# CFBundleVersion must be numbers: a dev build's run number, else X.Y.Z as one number (Hex's).
+# CFBundleVersion must be numbers: a dev build's run number, else X.Y.Z as one number (Hex's), and
+# after it what puts a version's alphas, betas and candidates in order before it (100.1.2, 100.9):
+# with two copies on a Mac, the system takes the higher for the newer.
 case "$VERSION" in
   0.0.0-dev-[0-9]*) BUILD=${VERSION#0.0.0-dev-} ;;
-  *) BUILD=$(printf '%s\n' "${VERSION%%-*}" | awk -F. '{ print ($1 * 10000) + ($2 * 100) + $3 }') ;;
+  *) BUILD=$(printf '%s\n' "$VERSION" | awk -F'[-.]' '{ n = ($1 * 10000) + ($2 * 100) + $3; print n "." (NF > 3 ? index("abr", substr($4, 1, 1)) "." ($5 + 0) : 9) }') ;;
 esac
 APP="$OUT/$NAME.app"
 rm -rf "$APP"
