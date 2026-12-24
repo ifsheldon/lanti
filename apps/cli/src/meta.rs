@@ -5,7 +5,8 @@
 use crate::out::{Fail, line, print_json, schema as schema_name};
 use crate::{Cli, Global, cmd};
 use clap::{Args, CommandFactory};
-use schemars::{JsonSchema, Schema, schema_for};
+use schemars::generate::SchemaSettings;
+use schemars::{JsonSchema, Schema};
 use serde::Serialize;
 
 /// What each command is, beyond its flags.
@@ -54,7 +55,7 @@ pub const META: &[CmdMeta] = &[
     m("search", "text", false, false, &["search"]),
     m("find", "text", false, false, &["find"]),
     m("grep", "text", false, true, &["grep"]),
-    m("ocr", "text", false, true, &["ocr"]),
+    m("ocr", "text", true, true, &["ocr"]),
     m("render", "render", true, false, &["render"]),
     m("diff", "render", true, false, &["diff"]),
     m("textdiff", "text", false, false, &["textdiff"]),
@@ -101,13 +102,13 @@ pub const META: &[CmdMeta] = &[
     m("print", "render", true, false, &["write"]),
     m("scan", "transform", true, true, &["scan-event", "scan-devices", "scan-status"]),
     CmdMeta { name: "redact", category: "transform", writes: true, streams: false, experimental: true, outputs: &["write"] },
-    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-relocate", "lib-export", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates"]),
+    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-relocate", "lib-export", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-collection-rename", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates"]),
     m("skill", "library", true, false, &["lib-skill"]),
     m("default-app", "library", true, false, &["lib-default-app"]),
     m("plugin", "agent", true, false, &["plugin"]),
     m("commands", "agent", false, false, &["commands"]),
     m("schema", "agent", false, false, &[]),
-    m("batch", "agent", false, true, &["batch"]),
+    m("batch", "agent", true, true, &["batch"]),
     m("mcp", "agent", false, false, &[]),
     m("update", "maintenance", true, false, &["update"]),
 ];
@@ -135,8 +136,21 @@ pub fn schema_id(short: &str) -> String {
     }
 }
 
+/// `schemars::schema_for!`, but of what is written: that one describes what could be read back,
+/// where a field left out when it is empty is still required, and the outputs didn't validate.
+macro_rules! schema_for {
+    ($t:ty) => {
+        SchemaSettings::default().for_serialize().into_generator().into_root_schema_for::<$t>()
+    };
+}
+
 /// The JSON Schema of an output, by short name (`info`) or full name (`reader.info/1`).
 pub fn schema_of(name: &str) -> Option<Schema> {
+    // The library's file formats first, by file name too (`annotation.jsonc`): the project file's
+    // starts as our schemas' names do.
+    if let Some(s) = crate::library_schema::schema(name) {
+        return Some(s);
+    }
     let short = name.strip_prefix("reader.").or_else(|| name.strip_prefix(cmd::library::SCHEMA_PREFIX)).unwrap_or(name);
     let short = short.split('/').next().unwrap_or(short);
     Some(match short {
@@ -195,19 +209,20 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "scan-devices" => schema_for!(cmd::scan::DevicesDoc),
         "scan-status" => schema_for!(cmd::scan::StatusDoc),
         "update" => schema_for!(cmd::update::UpdateDoc),
-        "lib-init" => schema_for!(cmd::library::LibInitDoc),
-        "lib-list" => schema_for!(cmd::library::LibListDoc),
-        "lib-shelf" => schema_for!(cmd::library::LibShelfDoc),
-        "lib-show" => schema_for!(cmd::library::LibShowDoc),
-        "lib-search" => schema_for!(cmd::library::LibSearchDoc),
-        "lib-check" => schema_for!(cmd::library::LibCheckDoc),
-        "lib-bib" => schema_for!(cmd::library::LibBibDoc),
-        "lib-rename" => schema_for!(cmd::library::LibRenameDoc),
+        "lib-init" => schema_for!(cmd::library::init::LibInitDoc),
+        "lib-list" => schema_for!(cmd::library::list::LibListDoc),
+        "lib-shelf" => schema_for!(cmd::library::list::LibShelfDoc),
+        "lib-show" => schema_for!(cmd::library::show::LibShowDoc),
+        "lib-search" => schema_for!(cmd::library::list::LibSearchDoc),
+        "lib-check" => schema_for!(cmd::library::check::LibCheckDoc),
+        "lib-bib" => schema_for!(cmd::library::bib::LibBibDoc),
+        "lib-rename" => schema_for!(cmd::library::rename::LibRenameDoc),
         "lib-add" => schema_for!(cmd::library_ingest::LibAddDoc),
         "lib-fetch" => schema_for!(cmd::library_ingest::LibFetchDoc),
         "lib-complete" => schema_for!(cmd::library_ingest::LibCompleteDoc),
         "lib-copy" | "lib-move" | "lib-link" => schema_for!(cmd::library::transfer::LibTransferDoc),
         "lib-unlink" => schema_for!(cmd::library::transfer::LibUnlinkDoc),
+        "lib-collection-rename" => schema_for!(cmd::library::collection::LibCollectionRenameDoc),
         "lib-import" => schema_for!(cmd::library::import::LibImportDoc),
         "lib-connector" => schema_for!(cmd::library::connector::LibConnectorDoc),
         "lib-file-show" => schema_for!(cmd::library::file::LibFileShowDoc),
@@ -223,7 +238,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-skill" => schema_for!(cmd::library::skill::LibSkillDoc),
         "lib-default-app" => schema_for!(cmd::library::default_app::DefaultAppDoc),
         "lib-relocate" => schema_for!(cmd::library_annotate::LibRelocateDoc),
-        // The library's file formats, by schema name or file name (`annotation.jsonc`).
+        // By its full name (`lanti.lib-file-ref/1`).
         _ => return crate::library_schema::schema(short),
     })
 }
@@ -231,7 +246,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
     "info", "standards", "synctex", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
-    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-default-app", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
+    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-collection-rename", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-default-app", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
 ];
 
 /// `reader.error/1`, on stderr.
@@ -249,8 +264,10 @@ struct ErrorBody {
     code: String,
     message: String,
     /// What to do instead, when there is something to say.
+    #[serde(skip_serializing_if = "Option::is_none")]
     hint: Option<String>,
     /// The input the error is about, in a many-file run.
+    #[serde(skip_serializing_if = "Option::is_none")]
     file: Option<String>,
 }
 
@@ -296,6 +313,19 @@ struct CommandDoc {
     /// Schemas of what it prints with --json.
     outputs: Vec<String>,
     args: Vec<ArgDoc>,
+    /// The commands inside it (`lib add`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    actions: Vec<ActionDoc>,
+}
+
+/// A command inside another; the global flags work here too, and are listed with the outer one.
+#[derive(Serialize, JsonSchema)]
+struct ActionDoc {
+    name: String,
+    about: String,
+    args: Vec<ArgDoc>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    actions: Vec<ActionDoc>,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -336,6 +366,14 @@ fn arg_doc(a: &clap::Arg) -> ArgDoc {
     }
 }
 
+fn actions(c: &clap::Command) -> Vec<ActionDoc> {
+    let own = |a: &&clap::Arg| !a.is_global_set() && !a.is_hide_set() && !matches!(a.get_id().as_str(), "help" | "version");
+    c.get_subcommands()
+        .filter(|c| c.get_name() != "help" && !c.is_hide_set())
+        .map(|c| ActionDoc { name: c.get_name().to_string(), about: c.get_about().map(|s| s.to_string()).unwrap_or_default(), args: c.get_arguments().filter(own).map(arg_doc).collect(), actions: actions(c) })
+        .collect()
+}
+
 pub fn commands_doc() -> CommandsDoc {
     let mut root = Cli::command();
     root.build();
@@ -354,6 +392,7 @@ pub fn commands_doc() -> CommandsDoc {
                 aliases: c.get_visible_aliases().map(String::from).collect(),
                 outputs: me.map(|m| m.outputs.iter().map(|o| schema_id(o)).collect()).unwrap_or_default(),
                 args: c.get_arguments().filter(|a| !matches!(a.get_id().as_str(), "help" | "version") && !a.is_hide_set()).map(arg_doc).collect(),
+                actions: actions(c),
             }
         })
         .collect();
@@ -372,11 +411,11 @@ fn exit_codes() -> Vec<ExitDoc> {
     vec![
         ExitDoc { exit: 0, codes: vec![], meaning: "success (also when stdout's reader goes away, as with | head)" },
         ExitDoc { exit: 1, codes: vec!["no_match", "different", "validation_failed", "verification_failed", "problems_found", "duplicate", "other_version", "not_found", "unrecognized", "no_text", "no_url", "hash_mismatch", "skill_exists", "would_lose"], meaning: "grep found nothing; diff and textdiff found differences; a form's validation rejected a value; signature verification failed or unsupported; lib check found errors; lib add, complete and fetch: the project has the paper already (or another arXiv version of it), no source knows it, it isn't recognised, lock.toml gives no URL, or the bytes aren't the ones lock.toml lists; skill install: a skill of that name that isn't this one is there; lib file convert --strict: something would be lost" },
-        ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root", "certificate", "not_a_project", "project_exists", "inside_project", "no_such_item", "invalid_key", "key_exists", "no_global_project", "no_such_annotation", "not_incomplete", "library_attachment", "attachment_missing", "read_only", "not_in_annotation_file", "quote_not_found", "quote_ambiguous", "annotations_differ", "no_such_task", "no_such_collection", "not_in_collection", "outside_project", "into_itself", "no_zotero", "no_such_library"], meaning: "bad arguments or signing identity (and a library attachment, which is never written, nor its own annotations; what an annotation file has no place for; a quote that matches no place or several; a PDF whose XFDF and pages differ)" },
-        ExitDoc { exit: 3, codes: vec!["io", "locked", "port_in_use", "zotero_busy"], meaning: "reading or writing a file failed; lib connector's port is taken; the app-state store was kept busy by another process past the wait; Zotero kept writing to its library" },
+        ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root", "certificate", "not_a_project", "project_exists", "inside_project", "no_such_item", "invalid_key", "key_exists", "no_global_project", "no_such_annotation", "not_incomplete", "library_attachment", "attachment_missing", "read_only", "not_in_annotation_file", "library_file", "quote_not_found", "quote_ambiguous", "annotations_differ", "no_such_task", "no_such_collection", "not_in_collection", "outside_project", "into_itself", "no_zotero", "no_such_library", "password_file", "plugin_package", "no_session", "session_exists"], meaning: "bad arguments or signing identity (and a library attachment or a file the library keeps itself, which are never written, nor its own annotations; what an annotation file has no place for; a quote that matches no place or several; a PDF whose XFDF and pages differ)" },
+        ExitDoc { exit: 3, codes: vec!["io", "changed", "locked", "project_busy", "port_in_use", "zotero_busy"], meaning: "reading or writing a file failed, or it changed meanwhile; another program kept changing the project past the wait; lib connector's port is taken; the app-state store was kept busy by another process past the wait; Zotero kept writing to its library" },
         ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated", "unparseable", "invalid_project", "invalid_registry", "duplicate_key", "not_a_pdf", "unreadable", "corrupt", "newer_schema", "invalid_xfdf", "unsupported_zotero"], meaning: "not a PDF the engine can read, or one cut short before any of its pages; a library file that doesn't read, or a key two items hold; an app-state store that doesn't read or is a newer version's; an XFDF file that doesn't read; a Zotero library of a version this can't read" },
         ExitDoc { exit: 5, codes: vec!["encrypted"], meaning: "PDF password missing or wrong, or signing an encrypted PDF" },
-        ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "link_broken", "internal", "untrusted_release", "not_replaceable", "update_failed"], meaning: "the operation failed" },
+        ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "link_broken", "engine", "internal", "limit", "redaction_incomplete", "plugin_denied", "plugin_limit", "plugin_script", "plugin_shader", "plugin_protocol", "plugin_unavailable", "plugin_proposal", "no_proposal", "no_texture", "untrusted_release", "not_replaceable", "update_failed"], meaning: "the operation failed" },
         ExitDoc { exit: 7, codes: vec!["scanner_not_found", "scanner_busy", "scanner_offline", "no_paper", "paper_jam", "double_feed", "cover_open", "scanner_error", "no_pages"], meaning: "the scanner isn't there, is in use, or needs the person at it" },
         ExitDoc { exit: 8, codes: vec!["network", "unavailable", "rejected", "too_large"], meaning: "the network or an online service failed, refused the request, or sent more than the limit (lib add, complete, fetch; update): try again later" },
     ]

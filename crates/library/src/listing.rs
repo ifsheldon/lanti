@@ -51,7 +51,7 @@ pub struct Listing {
 }
 
 /// How a list names a person: a Chinese name whole (张三), any other by its family name.
-pub fn short_name(p: &Person) -> String {
+pub(crate) fn short_name(p: &Person) -> String {
     if p.family.is_empty() || p.family.chars().next().is_some_and(is_han) {
         p.display()
     } else if p.von.is_empty() {
@@ -182,7 +182,7 @@ pub fn sorted(items: &[Item], rows: &[Listing], column: Column, descending: bool
 }
 
 /// Every tag in the items and how many items carry it, by tag.
-pub fn tag_counts(items: &[Item]) -> Vec<(String, usize)> {
+pub(crate) fn tag_counts(items: &[Item]) -> Vec<(String, usize)> {
     let mut by: BTreeMap<&str, usize> = BTreeMap::new();
     for i in items {
         for t in &i.tags {
@@ -232,7 +232,7 @@ fn sort_key(parts: &[String]) -> Vec<String> {
 
 /// The collection tree, depth first, siblings by name (without case): every collection folder
 /// the scan found (`Library::collections`, empty ones too) and every item's.
-pub fn collection_tree(items: &[Item], folders: &[Vec<String>]) -> Vec<CollectionNode> {
+pub(crate) fn collection_tree(items: &[Item], folders: &[Vec<String>]) -> Vec<CollectionNode> {
     // Path parts to (count); a BTreeMap over the parts walks the tree depth first.
     let mut by: BTreeMap<Vec<String>, usize> = BTreeMap::new();
     for f in folders {

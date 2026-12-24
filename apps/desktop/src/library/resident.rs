@@ -105,9 +105,21 @@ pub fn window_closed(last: bool) {
     }
 }
 
+/// Whether the process that stays takes over from the app, which is quitting.
+pub fn takes_over(relaunching: bool) -> bool {
+    !relaunching && !rune::is_headless() && CLOSED.load(Ordering::Relaxed) && enabled()
+}
+
+/// The updater starts it, once the update is in place: started now, it would hold the files the
+/// setup replaces, and be asked to go.
+#[cfg(windows)]
+pub fn left_to_updater() {
+    CLOSED.store(false, Ordering::Relaxed);
+}
+
 /// The app is gone but for this call: the process that stays takes over, if it should.
 pub fn on_quit(relaunching: bool) {
-    if !relaunching && !rune::is_headless() && CLOSED.load(Ordering::Relaxed) && enabled() {
+    if takes_over(relaunching) {
         launch(&[ARG.into()], None);
     }
 }

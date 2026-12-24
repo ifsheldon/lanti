@@ -17,7 +17,7 @@
 //! The app and every command write the one file, so it is only changed by [`Registry::change`],
 //! which reads it again under a lock.
 
-use crate::fsio::{read_opt, write_atomic};
+use crate::fsio::{self, read_opt};
 use crate::{Error, Result, guard};
 use std::path::{Path, PathBuf};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
@@ -57,7 +57,7 @@ impl Registry {
         let out = f(&mut r)?;
         let after = r.doc.to_string();
         if after != before {
-            write_atomic(path, after.as_bytes())?;
+            fsio::save(path, after.as_bytes())?;
         }
         Ok(out)
     }

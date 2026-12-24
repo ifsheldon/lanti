@@ -24,7 +24,7 @@
 //! An annotation is marked unlocated (spec 5: its text wasn't found again in a new version of
 //! its file) with `"unlocated": true`.
 
-pub const FORMAT_VERSION: u64 = 1;
+pub(crate) const FORMAT_VERSION: u64 = 1;
 
 /// The keys an annotation line starts with, in this order.
 pub const KNOWN: &[&str] = &["id", "name", "file", "page", "kind", "color", "opacity", "width", "dash", "fill", "border", "size", "font", "align", "fit", "rect", "quads", "ink", "pressure", "line", "ends", "points", "quote", "before", "after", "comment", "by", "created", "modified", "unlocated"];
@@ -621,7 +621,10 @@ impl AnnotationFile {
         Self::default()
     }
 
+    /// A byte order mark at the start is passed over (some editors on Windows write one), and gone
+    /// when the file is next written.
     pub fn parse(src: &str) -> Result<Self, String> {
+        let src = src.strip_prefix('\u{feff}').unwrap_or(src);
         P { s: src, b: src.as_bytes(), i: 0, depth: 0 }.file()
     }
 
@@ -678,7 +681,7 @@ impl AnnotationFile {
     }
 
     /// Rename the attachment annotations point at (`lib rename`). How many lines changed.
-    pub fn rename_file(&mut self, f: impl Fn(&str) -> Option<String>) -> usize {
+    pub(crate) fn rename_file(&mut self, f: impl Fn(&str) -> Option<String>) -> usize {
         let mut n = 0;
         if let Some(Json::Obj(files)) = self.others.iter_mut().find(|m| m.key == HIDDEN).map(|m| &mut m.value) {
             for (k, _) in files.iter_mut() {

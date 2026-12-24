@@ -45,7 +45,8 @@ pub struct Lock {
     doc: DocumentMut,
 }
 
-fn valid_hash(h: &str) -> bool {
+/// Whether `h` is a content hash as this crate writes it: `blake3:` and 64 lowercase hex digits.
+pub fn is_hash(h: &str) -> bool {
     h.strip_prefix(HASH_PREFIX).is_some_and(|hex| hex.len() == 64 && hex.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)))
 }
 
@@ -77,7 +78,7 @@ impl Lock {
                     }
                     match t.get("hash") {
                         None => {}
-                        Some(h) if h.as_str().is_some_and(valid_hash) => {}
+                        Some(h) if h.as_str().is_some_and(is_hash) => {}
                         Some(_) => return Err(format!("{name}: hash must be {HASH_PREFIX}<64 hex digits>")),
                     }
                     if t.get("url").is_some_and(|u| u.as_str().is_none()) {
@@ -184,7 +185,7 @@ impl std::fmt::Display for Lock {
 /// `blake3:<hex>` of a file's bytes, read in pieces (attachments can be large).
 pub fn hash_file(path: &Path) -> std::io::Result<String> {
     let mut h = blake3::Hasher::new();
-    h.update_reader(std::fs::File::open(path)?)?;
+    h.update_reader(crate::fsio::open(path)?.0)?;
     Ok(format!("{HASH_PREFIX}{}", h.finalize().to_hex()))
 }
 

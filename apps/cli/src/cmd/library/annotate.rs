@@ -385,6 +385,7 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
 #[derive(Args, Debug)]
 pub struct RelocateArgs {
     /// The item whose annotations to find again.
+    #[arg(value_parser = super::item_ref::key_arg)]
     pub key: String,
     /// Report what would change, but write nothing.
     #[arg(long)]

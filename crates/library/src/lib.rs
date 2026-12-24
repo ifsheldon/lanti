@@ -42,6 +42,7 @@ pub mod metadata;
 pub mod net;
 mod pattern;
 pub mod project;
+pub mod reading;
 pub mod reffile;
 pub mod registry;
 pub mod rename;
@@ -50,6 +51,7 @@ pub mod search;
 pub mod shelf;
 pub mod skill;
 pub mod time;
+mod toml_list;
 pub mod transfer;
 pub mod xfdf;
 

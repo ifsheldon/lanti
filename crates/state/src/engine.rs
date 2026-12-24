@@ -191,17 +191,25 @@ impl Db {
 
     /// Every row a query returns.
     pub fn rows(&self, sql: &str, params: Vec<Val>) -> Result<Vec<Vec<Val>>> {
-        let run = || {
-            let mut st = self.conn.prepare_cached(sql)?;
-            let n = st.column_count();
-            let mut rows = st.query(params_from_iter(&params))?;
-            let mut out = Vec::new();
-            while let Some(r) = rows.next()? {
-                out.push((0..n).map(|i| r.get_ref(i).map(from_sql)).collect::<rusqlite::Result<Vec<_>>>()?);
-            }
-            Ok(out)
-        };
-        run().map_err(|e| map(e, &self.path))
+        let mut out = Vec::new();
+        self.each(sql, params, &mut out).map(|()| out).map_err(|e| map(e, &self.path))
+    }
+
+    /// The rows a query returns until it comes upon damage.
+    pub fn rows_readable(&self, sql: &str) -> Vec<Vec<Val>> {
+        let mut out = Vec::new();
+        self.each(sql, Vec::new(), &mut out).unwrap_or_default();
+        out
+    }
+
+    fn each(&self, sql: &str, params: Vec<Val>, out: &mut Vec<Vec<Val>>) -> rusqlite::Result<()> {
+        let mut st = self.conn.prepare_cached(sql)?;
+        let n = st.column_count();
+        let mut rows = st.query(params_from_iter(&params))?;
+        while let Some(r) = rows.next()? {
+            out.push((0..n).map(|i| r.get_ref(i).map(from_sql)).collect::<rusqlite::Result<Vec<_>>>()?);
+        }
+        Ok(())
     }
 
     pub fn row(&self, sql: &str, params: Vec<Val>) -> Result<Option<Vec<Val>>> {

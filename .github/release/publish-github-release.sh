@@ -22,9 +22,13 @@ trap 'rm -rf "${temporary:?}"' EXIT
   sed -e "s|@NAME@|$NAME|g" -e "s|@CLI@|$CLI|g" -e "s|@REPO@|$repo|g" -e "s|@VERSION@|$v|g" "$here/notes.md"
 } > "$temporary/notes.md"
 
-if gh release view "$tag" -R "$repo" --json isDraft > "$temporary/release.json" 2> /dev/null; then
+if gh release view "$tag" -R "$repo" --json isDraft > "$temporary/release.json" 2> "$temporary/error"; then
   [ "$(jq -r .isDraft "$temporary/release.json")" = true ] || die "$tag is published already."
   gh release delete "$tag" -R "$repo" --yes
+elif ! grep -qi 'release not found' "$temporary/error"; then
+  # GitHub couldn't be asked: going on could leave a second draft of the same tag.
+  cat "$temporary/error" >&2
+  die "Can't tell whether $tag has a draft already."
 fi
 gh release create "$tag" -R "$repo" --draft --target "$RELEASE_COMMIT" --title "$NAME $v" --notes-file "$temporary/notes.md" "$dist"/*
 mkdir "$temporary/mirror"

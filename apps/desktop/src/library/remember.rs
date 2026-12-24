@@ -12,8 +12,9 @@
 //! attachments and where they were last saved ([`Reading`]). A store
 //! kept busy by another process past the wait (`locked`) or written by a newer build
 //! (`newer_schema`) leaves the app without it: everything works, nothing is remembered, and the
-//! library says so once. A corrupt file is moved aside and a new one made
-//! (`Store::open_or_reset`).
+//! library says so once. A corrupt file is moved aside and a new one made with what still reads
+//! of it, whenever the damage shows: at the start, or when a statement comes upon it
+//! ([`Keeper::with`]). The library says so too.
 //!
 //! The hash comes from the item's `lock.toml`, so a renamed key, an item moved to another
 //! collection or copied into another project keeps its place. An attachment `lock.toml` doesn't
@@ -28,6 +29,8 @@
 use super::back::{Back, News};
 use crate::app::App;
 use crate::tab::{Fit, Restore, Tab};
+use lanti_library::reading;
+pub use lanti_library::reading::ReadingStatus as Status;
 use rune::Tx;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -41,15 +44,6 @@ const EVERY: Duration = Duration::from_secs(1);
 const STILL: Duration = Duration::from_secs(3);
 /// How long quitting waits for the store's thread to write what's left.
 const QUIT_WAIT: Duration = Duration::from_millis(500);
-
-/// Spec 8's reading status.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Status {
-    #[default]
-    Unread,
-    Reading,
-    Read,
-}
 
 /// What is kept of one attachment.
 #[derive(Clone, Copy, Debug, Default)]
@@ -101,6 +95,8 @@ enum Reply {
     Opened(Vec<(String, Kept)>),
     /// The store can't be had (its error code).
     Unavailable(&'static str),
+    /// It was damaged: a new one is in its place.
+    Renewed,
     Searches(PathBuf, Vec<String>),
     FirstSeen(PathBuf, i64),
     Hashed(PathBuf, Option<String>),
@@ -117,6 +113,8 @@ pub struct Remember {
     /// The store's thread went away after it opened (`send` found it gone).
     gone: std::sync::atomic::AtomicBool,
     said: bool,
+    /// The store was damaged and a new one made, not said yet.
+    renewed: bool,
     kept: HashMap<String, Kept>,
     searches: HashMap<PathBuf, Vec<String>>,
     asked: HashSet<PathBuf>,
@@ -162,7 +160,7 @@ impl Remember {
 
     /// The reading status of the attachment with this hash, its item in the project at `root`
     /// and added at `added` (as `metadata.toml` has it): the store's when it has a row, else
-    /// [`unkept`]'s. `None` until both are known, and always without the store.
+    /// the rule's ([`reading::reading_status`]). `None` until both are known, and always without the store.
     pub(super) fn status(&self, root: &Path, hash: &str, added: Option<&str>) -> Option<Status> {
         if !self.loaded {
             return None;
@@ -170,13 +168,12 @@ impl Remember {
         if let Some(k) = self.kept.get(hash) {
             return Some(k.status);
         }
-        Some(unkept(*self.first_seen.get(root)?, added.and_then(lanti_library::time::parse_utc)))
+        Some(reading::reading_status(None, added.and_then(lanti_library::time::parse_utc), *self.first_seen.get(root)?))
     }
 
     /// The hash of the item's main attachment: `lock.toml`'s, else the one worked out here.
     pub(super) fn hash_of<'a>(&'a self, item: &'a lanti_library::Item) -> Option<&'a str> {
-        let main = item.main_attachment()?;
-        item.lock.iter().find(|e| e.name == main).and_then(|e| e.hash.as_deref()).or_else(|| self.hashes.get(&item.dir.join(main)).map(String::as_str))
+        item.main_hash().or_else(|| self.hashes.get(&item.dir.join(item.main_attachment()?)).map(String::as_str))
     }
 
     /// When the item's paper was last opened (Unix seconds): the Last read column.
@@ -217,114 +214,122 @@ impl Remember {
     }
 }
 
-/// The status of an attachment the store has no row for, its item added at `added` (Unix seconds)
-/// to a project the store first saw at `seen`: the store's rule (`lanti_state::reading_status`).
-/// Only asked once the store is there, so never on the web, which has none.
-fn unkept(seen: i64, added: Option<i64>) -> Status {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        Status::from_store(lanti_state::reading_status(None, added, seen))
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (seen, added);
-        Status::Read
-    }
+/// The open store, on its thread.
+#[cfg(not(target_arch = "wasm32"))]
+struct Keeper {
+    /// `None` once it can't be had.
+    store: Option<lanti_state::Store>,
+    /// It was damaged and has been replaced in this run. Once: a new one damaged as well is the
+    /// disk's doing, and another wouldn't last either.
+    renewed: bool,
+    tx: Sender<Reply>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl Status {
-    fn from_store(s: lanti_state::ReadingStatus) -> Status {
-        match s {
-            lanti_state::ReadingStatus::Unread => Status::Unread,
-            lanti_state::ReadingStatus::Reading => Status::Reading,
-            lanti_state::ReadingStatus::Read => Status::Read,
+impl Keeper {
+    fn open(path: Option<PathBuf>, tx: Sender<Reply>) -> Keeper {
+        let mut k = Keeper { store: None, renewed: false, tx };
+        match path.ok_or_else(|| lanti_state::Error::new("io", "no state folder")).and_then(|p| lanti_state::Store::open_or_reset(&p)) {
+            Ok((s, moved)) => {
+                k.store = Some(s);
+                if let Some(m) = moved {
+                    k.renew(&m);
+                }
+            }
+            Err(e) => k.lost(&e),
         }
+        k
+    }
+
+    fn reply(&self, r: Reply) {
+        // Not sent: the window has closed its end (it is quitting).
+        if self.tx.send(r).is_ok() {
+            super::wake();
+        }
+    }
+
+    fn renew(&mut self, moved: &Path) {
+        tracing::warn!("the app's state store was damaged: moved aside to {}, starting a new one", moved.display());
+        self.renewed = true;
+        self.reply(Reply::Renewed);
+    }
+
+    fn lost(&mut self, e: &lanti_state::Error) {
+        tracing::warn!("running without the app's state store ({}): {e}", e.code);
+        self.store = None;
+        self.reply(Reply::Unavailable(if e.code == "locked" || e.code == "newer_schema" { e.code } else { "io" }));
+    }
+
+    /// `f` on the store: `None` without one, or when it fails, which the log says (`what`: what
+    /// it was about). When it comes upon damage the store is replaced, and `f` done on the new one.
+    fn with<T>(&mut self, what: &str, f: impl Fn(&lanti_state::Store) -> lanti_state::Result<T>) -> Option<T> {
+        let mut r = f(self.store.as_ref()?);
+        if let Err(e) = &r
+            && e.code == "corrupt"
+        {
+            tracing::warn!("{what} in the app's state store: {e}");
+            if self.renewed {
+                self.lost(e);
+                return None;
+            }
+            match self.store.take()?.reset() {
+                Ok((s, moved)) => {
+                    let path = moved.unwrap_or_else(|| s.path().to_path_buf());
+                    r = f(&s);
+                    self.store = Some(s);
+                    self.renew(&path);
+                }
+                Err(e) => {
+                    self.lost(&e);
+                    return None;
+                }
+            }
+        }
+        r.inspect_err(|e| tracing::warn!("{what} in the app's state store: {e}")).ok()
     }
 }
 
 /// The store's thread: open it, hand the UI every attachment's row, then write what it's sent.
+/// Without the store it goes on for the hashes, which still serve the table.
 #[cfg(not(target_arch = "wasm32"))]
 fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
-    use lanti_state::{Position, ReadingStatus, Store, Zoom};
+    use lanti_state::{Position, Store, Zoom};
     let fit = |f: Fit| lanti_state::Fit::parse(f.as_str()).unwrap_or(lanti_state::Fit::Width);
-    let status = |s: Status| match s {
-        Status::Unread => ReadingStatus::Unread,
-        Status::Reading => ReadingStatus::Reading,
-        Status::Read => ReadingStatus::Read,
-    };
-    let hash = |p: &Path| lanti_library::lock::hash_file(p).inspect_err(|e| tracing::warn!("couldn't hash {}: {e}", p.display())).ok();
-    // Not sent: the window has closed its end (it is quitting).
-    let reply = |r: Reply| {
-        if tx.send(r).is_ok() {
-            super::wake();
-        }
-    };
-    let store = match path.ok_or_else(|| lanti_state::Error::new("io", "no state folder")).and_then(|p| Store::open_or_reset(&p)) {
-        Ok((s, moved)) => {
-            if let Some(m) = moved {
-                tracing::warn!("the app's state store didn't read: moved aside to {}, starting a new one", m.display());
-            }
-            s
-        }
-        Err(e) => {
-            tracing::warn!("running without the app's state store ({}): {e}", e.code);
-            reply(Reply::Unavailable(if e.code == "locked" || e.code == "newer_schema" { e.code } else { "io" }));
-            // Without it, hashing still serves the reading status's place in the table.
-            while let Ok(c) = rx.recv() {
-                match c {
-                    Cmd::Hash(p) => reply(Reply::Hashed(p.clone(), hash(&p))),
-                    Cmd::Flush(done) => drop(done.send(())),
-                    _ => {}
-                }
-            }
-            return;
-        }
-    };
+    let mut k = Keeper::open(path, tx);
     let t0 = rune::time::Instant::now();
-    let all = store.attachments().unwrap_or_else(|e| {
-        tracing::warn!("couldn't read the app's state store: {e}");
-        Vec::new()
-    });
-    let kept = all
-        .into_iter()
-        .map(|a| {
-            let st = Status::from_store(a.status);
-            (a.hash, Kept { place: a.position.map(|p| (p.page, p.offset)), zoom: a.zoom.map(|z| (Fit::parse(z.fit.as_str()), z.factor)), status: st, opened: a.opened_at })
-        })
-        .collect::<Vec<_>>();
-    tracing::debug!("state store: {} attachments read in {:.1} ms", kept.len(), t0.elapsed().as_secs_f64() * 1000.0);
-    reply(Reply::Opened(kept));
-    let warn = |what: &str, r: lanti_state::Result<()>| {
-        if let Err(e) = r {
-            tracing::warn!("couldn't keep {what} in the app's state store: {e}");
-        }
-    };
+    if let Some(all) = k.with("reading places and statuses", Store::attachments) {
+        let kept: Vec<_> = all
+            .into_iter()
+            .map(|a| (a.hash, Kept { place: a.position.map(|p| (p.page, p.offset)), zoom: a.zoom.map(|z| (Fit::parse(z.fit.as_str()), z.factor)), status: a.status, opened: a.opened_at }))
+            .collect();
+        tracing::debug!("state store: {} attachments read in {:.1} ms", kept.len(), t0.elapsed().as_secs_f64() * 1000.0);
+        k.reply(Reply::Opened(kept));
+    } else if k.store.is_some() {
+        // It opened and doesn't read, though not for damage: nothing is known, and writing goes on.
+        k.reply(Reply::Opened(Vec::new()));
+    }
     while let Ok(c) = rx.recv() {
+        // What is written answers nothing: `with` has said what went wrong.
         match c {
-            Cmd::Place(h, page, offset) => warn("a reading position", store.set_position(&h, Position { page, offset })),
-            Cmd::Zoom(h, f, factor) => warn("a zoom", store.set_zoom(&h, Zoom { fit: fit(f), factor })),
-            Cmd::Status(h, s) => warn("a reading status", store.set_status(&h, status(s))),
-            Cmd::Opened(h) => warn("when an attachment was opened", store.mark_opened(&h)),
-            Cmd::Fetched(p, k, bib) => warn("the fetched BibTeX", store.set_fetched(&p, &k, &bib)),
-            Cmd::Renamed(p, old, new) => warn("a renamed key", store.rename_item(&p, &old, &new).map(drop)),
-            Cmd::Forget(p, k) => warn("a deleted item", store.forget_item(&p, &k).map(drop)),
-            Cmd::Carried(from, old, to, new, moved) => warn(
-                "a copied item's fetched BibTeX",
-                store.item(&from, &old).and_then(|st| st.and_then(|st| st.fetched).map_or(Ok(()), |f| store.set_fetched(&to, &new, &f))).and_then(|()| if moved { store.forget_item(&from, &old).map(drop) } else { Ok(()) }),
-            ),
-            Cmd::Search(p, q) => warn("a search", store.record_search(&p, &q)),
-            Cmd::Searches(p) => {
-                let list = store.recent_searches(&p).unwrap_or_default();
-                reply(Reply::Searches(p, list));
+            Cmd::Place(h, page, offset) => k.with("a reading position", |s| s.set_position(&h, Position { page, offset })),
+            Cmd::Zoom(h, f, factor) => k.with("a zoom", |s| s.set_zoom(&h, Zoom { fit: fit(f), factor })),
+            Cmd::Status(h, st) => k.with("a reading status", |s| s.set_status(&h, st)),
+            Cmd::Opened(h) => k.with("when an attachment was opened", |s| s.mark_opened(&h)),
+            Cmd::Fetched(p, key, bib) => k.with("the fetched BibTeX", |s| s.set_fetched(&p, &key, &bib)),
+            Cmd::Renamed(p, old, new) => k.with("a renamed key", |s| s.rename_item(&p, &old, &new).map(drop)),
+            Cmd::Forget(p, key) => k.with("a deleted item", |s| s.forget_item(&p, &key).map(drop)),
+            Cmd::Carried(from, old, to, new, moved) => k.with("a copied item's fetched BibTeX", |s| s.carry_item(&from, &old, &to, &new, moved)),
+            Cmd::Search(p, q) => k.with("a search", |s| s.record_search(&p, &q)),
+            Cmd::Searches(p) => k.with("the recent searches", |s| s.recent_searches(&p)).map(|list| k.reply(Reply::Searches(p, list))),
+            Cmd::Project(p, latest) => k.with("when a project was first seen", |s| s.first_seen(&p, latest)).map(|t| k.reply(Reply::FirstSeen(p, t))),
+            Cmd::Hash(p) => {
+                let hash = lanti_library::lock::hash_file(&p).inspect_err(|e| tracing::warn!("couldn't hash {}: {e}", p.display())).ok();
+                k.reply(Reply::Hashed(p, hash));
+                None
             }
-            Cmd::Project(p, latest) => match store.first_seen(&p, latest) {
-                Ok(t) => reply(Reply::FirstSeen(p, t)),
-                Err(e) => tracing::warn!("couldn't read when the app first saw {}: {e}", p.display()),
-            },
-            Cmd::Hash(p) => reply(Reply::Hashed(p.clone(), hash(&p))),
-            Cmd::Flush(done) => drop(done.send(())),
-        }
+            // Refused: quitting has waited long enough and gone.
+            Cmd::Flush(done) => done.send(()).ok(),
+        };
     }
 }
 
@@ -406,7 +411,7 @@ pub fn item_status(s: &App, item: &lanti_library::Item) -> Option<Status> {
     r.status(root, r.hash_of(item)?, item.added.as_deref())
 }
 
-/// What decides the status of an attachment the store has no row for ([`unkept`]): the root of
+/// What decides the status of an attachment the store has no row for ([`reading::reading_status`]): the root of
 /// its item's project, as rows are keyed (the open project's root when it's in it), and the
 /// item's `added` (Unix seconds), read from its `metadata.toml` now.
 fn origin(s: &App, path: &Path) -> Option<(PathBuf, Option<i64>)> {
@@ -459,14 +464,14 @@ fn opened(s: &mut App, id: u64, hash: &str) {
         return;
     }
     let Some(path) = s.library.reading.open.get(&id).filter(|o| !o.seen).map(|o| o.path.clone()) else { return };
-    // No row: its status is [`unkept`]'s, which may wait for when the store first saw the project
+    // No row: its status is the rule's, which may wait for when the store first saw the project
     // (this runs again when that lands). Unknowable (no project found): read, as with no `added`.
     let mut fresh = None;
     if available && !row {
         fresh = Some(match origin(s, &path) {
             // A project that isn't open: its items aren't at hand, so no latest `added`.
             Some((root, added)) => match store_mut(s).first_seen(&root, || 0) {
-                Some(seen) => unkept(seen, added),
+                Some(seen) => reading::reading_status(None, added, seen),
                 None => return,
             },
             None => Status::Read,
@@ -611,6 +616,7 @@ impl Back {
                     r.first_seen.insert(root, t);
                 }
                 Reply::Unavailable(code) => r.unavailable = Some(code),
+                Reply::Renewed => r.renewed = true,
                 Reply::Searches(p, list) => {
                     r.searches.insert(p, list);
                 }
@@ -626,12 +632,16 @@ impl Back {
         }
         // Said once, quietly: a neutral notice, no error (nothing is lost but convenience).
         let say = r.unavailable.is_some_and(|code| !std::mem::replace(&mut r.said, true) && code != "off");
+        let renewed = std::mem::take(&mut r.renewed);
         if some {
             r.rev += 1;
         }
         drop(r);
         if some {
             self.redraw();
+        }
+        if renewed && let Some(w) = self.windows.last_used() {
+            self.tell(w, News::Notice(reader_i18n::t::library_remembering_anew().to_string(), None));
         }
         if say && let Some(w) = self.windows.last_used() {
             self.tell(w, News::Notice(reader_i18n::t::library_not_remembering().to_string(), None));
@@ -688,7 +698,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     // An item stamped later than that by a clock ahead of this one was there too: the latest
     // `added` moves it on (5000 items: 0.56 ms, median of five, once a project).
     if let Some(d) = s.library.data.as_ref() {
-        let latest = || d.lib.items.iter().filter_map(|i| i.added.as_deref().and_then(lanti_library::time::parse_utc)).max().unwrap_or(0);
+        let latest = || reading::latest_added(d.lib.items.iter().map(|i| i.added.as_deref()));
         let mut r = store_mut(s);
         r.first_seen(&d.lib.project.root, latest);
         // The project's recent searches, asked for once.
@@ -733,20 +743,8 @@ pub fn record_search(s: &mut App) {
     let list = r.searches.entry(root.clone()).or_default();
     list.retain(|x| *x != q);
     list.insert(0, q.clone());
-    list.truncate(lanti_state_recent());
+    list.truncate(reading::RECENT_SEARCHES);
     r.send(Cmd::Search(root, q));
-}
-
-/// How many recent searches a project keeps (the store's number).
-fn lanti_state_recent() -> usize {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        lanti_state::RECENT_SEARCHES
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        20
-    }
 }
 
 /// Set an attachment's reading status (the details pane's and the row menu's Mark as read/unread).
@@ -777,7 +775,7 @@ pub(super) fn carried(b: &Back, from: &Path, old: &str, to: &Path, new: &str, mo
 
 /// Where an import's files were last read to in Zotero, their items now in the project at `root`:
 /// kept for those the store has no place for. One it has nothing of is no longer unread either:
-/// being read, or read when its item is older than the project here ([`unkept`]).
+/// [`reading::read_elsewhere`]. (`Store::read_to`, for a copy the UI reads too.)
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn read_to(b: &Back, root: &Path, report: &lanti_library_zotero::Report) {
     let mut r = b.remember.borrow_mut();
@@ -788,7 +786,7 @@ pub(super) fn read_to(b: &Back, root: &Path, report: &lanti_library_zotero::Repo
     let seen = r.first_seen.get(root).copied().unwrap_or(i64::MAX);
     for z in report.items.iter().flat_map(|i| &i.pages) {
         if !r.kept.contains_key(&z.hash) {
-            let status = if unkept(seen, z.added) == Status::Unread { Status::Reading } else { Status::Read };
+            let status = reading::read_elsewhere(z.added, seen);
             r.kept.insert(z.hash.clone(), Kept { status, ..Kept::default() });
             r.send(Cmd::Status(z.hash.clone(), status));
         }

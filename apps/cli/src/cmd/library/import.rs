@@ -1,6 +1,7 @@
 //! `lib import zotero`: a Zotero library into the project (`lanti_library_zotero` does the work
 //! and says the rules). Nothing is written to Zotero's data, and Zotero may be running.
 
+use super::common::rel;
 use super::{ProjectArgs, ProjectDoc, exit_for, fail, project, project_doc, schema};
 use crate::Global;
 use crate::cmd::library_ingest::ErrorDoc;
@@ -127,10 +128,6 @@ pub struct LibImportDoc {
     /// It ended before every item was in (a full disk): importing again goes on from there.
     stopped: bool,
     results: Vec<ImportResultDoc>,
-}
-
-fn rel(root: &Path, p: &Path) -> String {
-    p.trim_prefix(root).to_string_lossy().replace('\\', "/")
 }
 
 pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {

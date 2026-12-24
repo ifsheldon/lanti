@@ -144,6 +144,12 @@ fn a_paper_its_pdf_a_collection_and_tags() {
     // A tag taken off again in the popup.
     assert_eq!(e.post("updateSession", &json!({ "sessionID": "s1", "target": vision, "tags": ["nlp"], "note": "" })).0, 200);
     assert!(e.read("refs/vision/vaswani2023attention/metadata.toml").contains("tags = [\"nlp\"]"));
+    // A list the person laid out keeps its lines and comments (a bug found: any change to a tag
+    // wrote it on one line without them).
+    let meta = e.read("refs/vision/vaswani2023attention/metadata.toml");
+    std::fs::write(e.p.join("refs/vision/vaswani2023attention/metadata.toml"), meta.replace("[\"nlp\"]", "[\n  \"nlp\", # chapter 2\n  # ask Li\n  \"zoo\",\n]")).unwrap();
+    assert_eq!(e.post("updateSession", &json!({ "sessionID": "s1", "target": vision, "tags": ["nlp", "read"], "note": "" })).0, 200);
+    assert_eq!(e.read("refs/vision/vaswani2023attention/metadata.toml"), meta.replace("[\"nlp\"]", "[\n  \"nlp\", # chapter 2\n  \"read\",\n  # ask Li\n  \"zoo\",\n]"));
     e.checks();
 }
 

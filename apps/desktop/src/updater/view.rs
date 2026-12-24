@@ -134,8 +134,8 @@ pub fn menu_action(s: &mut App, tx: &mut Tx) {
 }
 
 /// Update now, wherever it's picked: downloads, checks and installs the update, and restarts into
-/// it; the quit asks about unsaved changes first. An install that can't update itself (Windows,
-/// until its builds are signed) opens the download, and its button says Download update.
+/// it; the quit asks about unsaved changes first. An install that can't update itself (a package's,
+/// the portable app) opens the download, and its button says Download update.
 pub fn update_now(_: &mut App, tx: &mut Tx) {
     match super::update_now() {
         UpdateNow::Restart => super::restart(),

@@ -88,7 +88,8 @@ xcrun stapler validate "$app"
 
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "$out/$zip"
 cp "$app/Contents/Helpers/$CLI" "$work/cli/$CLI"
-(cd "$work/cli" && COPYFILE_DISABLE=1 tar -czf "$out/$tarball" -- *)
+# Root's, by number (scripts/brand.sh's root_tar says why), with the system's own tar.
+(cd "$work/cli" && COPYFILE_DISABLE=1 /usr/bin/tar --uid 0 --gid 0 --numeric-owner -czf "$out/$tarball" -- *)
 
 bash "$(dirname "$0")/make-dmg.sh" "$app" "$out/$dmg"
 codesign "${signing[@]}" "$out/$dmg"

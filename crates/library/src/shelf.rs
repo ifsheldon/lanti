@@ -3,14 +3,7 @@
 //! nothing about reading is in the project).
 
 use crate::Item;
-
-/// How far a paper has been read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Stage {
-    Unread,
-    Reading,
-    Read,
-}
+use crate::reading::ReadingStatus;
 
 /// What the shelf goes by of one paper that is on disk (one that isn't can't be opened, and
 /// isn't given).
@@ -19,7 +12,7 @@ pub struct Paper<'a> {
     /// Which item it is: what the shelf answers with.
     pub index: usize,
     /// `None` when it can't be said: the paper is left out.
-    pub stage: Option<Stage>,
+    pub status: Option<ReadingStatus>,
     /// When it was last opened (Unix seconds).
     pub last_read: Option<i64>,
     /// `metadata.toml`'s `added`.
@@ -54,11 +47,11 @@ pub fn shelf<'a>(papers: impl Iterator<Item = Paper<'a>>) -> Shelf {
     let mut last = None;
     for p in papers {
         last = last.max(p.last_read);
-        match p.stage {
-            Some(Stage::Reading) => reading.push((p.last_read, p.index)),
+        match p.status {
+            Some(ReadingStatus::Reading) => reading.push((p.last_read, p.index)),
             // An RFC 3339 time sorts as text.
-            Some(Stage::Unread) => next.push((p.added, p.index)),
-            Some(Stage::Read) | None => {}
+            Some(ReadingStatus::Unread) => next.push((p.added, p.index)),
+            Some(ReadingStatus::Read) | None => {}
         }
     }
     Shelf { reading: latest(reading, READING), next: latest(next, NEXT), last_read: last }

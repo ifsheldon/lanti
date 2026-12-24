@@ -11,7 +11,7 @@
 //! doesn't replace a file the app may have open. A dry run writes nothing, here as in the project.
 
 use crate::brand;
-use crate::out::{Fail, note};
+use crate::out::{Fail, note, quiet};
 use lanti_library::Item;
 use lanti_state::{ReadingStatus, Store};
 use std::cell::OnceCell;
@@ -50,35 +50,12 @@ impl Remember {
     /// An item was copied or moved into another project (`lib copy`, `lib move`): its fetched
     /// BibTeX goes with it, under its key there; a move leaves no row behind.
     pub fn carried(&self, from: &Path, old: &str, to: &Path, new: &str, moved: bool) {
-        self.keep("a copied item's fetched BibTeX", |s| {
-            if let Some(f) = s.item(from, old)?.and_then(|st| st.fetched) {
-                s.set_fetched(to, new, &f)?;
-            }
-            if moved {
-                s.forget_item(from, old)?;
-            }
-            Ok(())
-        });
+        self.keep("a copied item's fetched BibTeX", |s| s.carry_item(from, old, to, new, moved));
     }
 
-    /// Where files were last read at in Zotero, their items now in `project`: kept for those the
-    /// app has no place for yet. One it has nothing of is no longer unread either: being read, or
-    /// read when its item is older than the project here (`lanti_state::reading_status`).
+    /// Where files were last read at in Zotero, their items now in `project` (`Store::read_to`).
     pub fn read_to(&self, project: &Path, pages: &[&lanti_library_zotero::ReadAt]) {
-        self.keep("where files were read to", |s| {
-            let seen = s.seen_at(project)?.unwrap_or(i64::MAX);
-            for r in pages {
-                let kept = s.attachment(&r.hash)?;
-                if kept.is_none() {
-                    let old = lanti_state::reading_status(None, r.added, seen) == lanti_state::ReadingStatus::Read;
-                    s.set_status(&r.hash, if old { lanti_state::ReadingStatus::Read } else { lanti_state::ReadingStatus::Reading })?;
-                }
-                if kept.is_none_or(|a| a.position.is_none()) {
-                    s.set_position(&r.hash, lanti_state::Position { page: r.page, offset: 0.0 })?;
-                }
-            }
-            Ok(())
-        });
+        self.keep("where files were read to", |s| pages.iter().try_for_each(|r| s.read_to(project, &r.hash, r.page, r.added)));
     }
 
     /// The item's key changed: its row follows.
@@ -130,32 +107,30 @@ impl Statuses {
     /// The item's status, by its main attachment's hash in `lock.toml`; `None` when it has none
     /// (no PDF, or one `lock.toml` doesn't hash), as the app then shows none.
     pub fn of(&self, item: &Item) -> Option<ReadingStatus> {
-        let hash = main_hash(item)?;
+        let hash = item.main_hash()?;
         let added = item.added.as_deref().and_then(lanti_library::time::parse_utc);
         Some(lanti_state::reading_status(self.kept.get(hash).map(|k| k.status), added, self.at))
     }
 
     /// When the item's main attachment was last opened (Unix seconds).
     pub fn last_read(&self, item: &Item) -> Option<i64> {
-        self.kept.get(main_hash(item)?)?.opened_at
+        self.kept.get(item.main_hash()?)?.opened_at
     }
 
     /// The page (from 1) the item's main attachment was left at.
     pub fn page(&self, item: &Item) -> Option<u32> {
-        self.kept.get(main_hash(item)?)?.position.map(|p| p.page + 1)
+        self.kept.get(item.main_hash()?)?.position.map(|p| p.page + 1)
     }
-}
-
-/// The main attachment's hash in `lock.toml`: what the app's state is kept under.
-fn main_hash(item: &Item) -> Option<&str> {
-    let main = item.main_attachment()?;
-    item.lock.iter().find(|e| e.name == main)?.hash.as_deref()
 }
 
 /// Say `words` on stderr the first time the command line does `what` on this computer: what a
 /// copy or a link is, for someone (or an agent) who has made none yet. Kept in a small file
-/// beside the state store; one that can't be written means it is said again.
-pub fn tell_once(what: &str, words: &str) {
+/// beside the state store; one that can't be written means it is said again. Not for a dry run,
+/// nor with `--quiet`: neither is the first time, and nobody would have read it.
+pub fn tell_once(dry_run: bool, what: &str, words: &str) {
+    if dry_run || quiet() {
+        return;
+    }
     let Some(file) = lanti_state::default_path(brand::BUNDLE_ID).and_then(|p| Some(p.parent()?.join("cli-told"))) else { return };
     let told = std::fs::read_to_string(&file).unwrap_or_default();
     if told.lines().any(|l| l == what) {

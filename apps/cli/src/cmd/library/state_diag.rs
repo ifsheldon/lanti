@@ -6,12 +6,13 @@
 use crate::Global;
 use crate::brand;
 use crate::cmd::library::ProjectArgs;
+use super::common::path_str;
 use super::schema;
 use crate::out::{Fail, line, print_json};
 use clap::{Args, Subcommand};
 use lanti_state::{AttachmentState, Fit, ItemState, Position, ReadingStatus, Store, Task, Zoom};
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Args, Debug)]
 pub struct StateArgs {
@@ -75,7 +76,8 @@ pub enum StateCommand {
     Searches,
     /// When the store first saw the project (Unix seconds), recorded as now if it never had.
     Seen,
-    /// Open the store, and if it is corrupt, move it aside and start a new one.
+    /// Read the whole store, and if any of it is corrupt, move it aside and start a new one with what
+    /// still reads.
     Reset,
 }
 
@@ -84,7 +86,7 @@ pub enum StateCommand {
 pub(crate) fn fail(e: lanti_state::Error) -> Fail {
     let exit = crate::cmd::library::exit_for(e.code);
     let hint = match e.code {
-        "corrupt" => Some("`lib state reset` moves it aside and starts a new one; it holds nothing that can't be rebuilt"),
+        "corrupt" => Some("`lib state reset` moves it aside and starts a new one with what still reads"),
         "locked" => Some("another process (the app, or another command) kept the store busy writing; try again"),
         "newer_schema" => Some("a newer version wrote this store; use that version"),
         _ => None,
@@ -155,7 +157,11 @@ fn out(g: &Global, name: &str, mut v: Value) -> Result<(), Fail> {
 pub fn run(a: &StateArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let path = store_path(a)?;
     if let StateCommand::Reset = a.command {
-        let (s, moved) = Store::open_or_reset(&path).map_err(fail)?;
+        let (mut s, mut moved) = Store::open_or_reset(&path).map_err(fail)?;
+        match s.check() {
+            Err(e) if e.code == "corrupt" => (s, moved) = s.reset().map_err(fail)?,
+            r => r.map_err(fail)?,
+        }
         return out(g, "reset", json!({"path": s.path().to_string_lossy(), "moved_to": moved.map(|m| m.to_string_lossy().into_owned())}));
     }
     let s = Store::open(&path).map_err(fail)?;
@@ -246,8 +252,4 @@ pub fn run(a: &StateArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         StateCommand::Searches => out(g, "searches", json!({"searches": s.recent_searches(&project(at)?).map_err(fail)?})),
         StateCommand::Seen => out(g, "seen", json!({"first_seen": s.first_seen(&project(at)?, 0).map_err(fail)?})),
     }
-}
-
-fn path_str(p: &Path) -> String {
-    p.to_string_lossy().into_owned()
 }

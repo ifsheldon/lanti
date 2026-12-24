@@ -11,7 +11,7 @@
 use crate::bibtex::{self, Comment, Entry, Loose, Part};
 use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
-use crate::{Error, Result, fsio, key};
+use crate::{Error, Result, key};
 use lanti_ref_formats::audit::{self, Loss};
 use lanti_ref_formats::convert::{self, Target};
 use lanti_ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, decode_as_is};
@@ -464,21 +464,6 @@ pub fn by_kind(lost: &[Lost]) -> Vec<(&str, usize)> {
         }
     }
     out
-}
-
-/// Write a file someone else made: through a link to the file it leads to, keeping who may read
-/// it.
-pub fn save(path: &Path, bytes: &[u8]) -> Result<()> {
-    let real = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let was = std::fs::metadata(&real).ok();
-    if was.as_ref().is_some_and(|m| m.permissions().readonly()) {
-        return Err(Error::new("io", "the file is read-only").at(path));
-    }
-    fsio::write_atomic(&real, bytes)?;
-    match was {
-        Some(m) => std::fs::set_permissions(&real, m.permissions()).map_err(|e| Error::io(path, e)),
-        None => Ok(()),
-    }
 }
 
 /// Where a conversion of `path` is saved unless another place is chosen: beside it, under its own

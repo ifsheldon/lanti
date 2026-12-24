@@ -102,7 +102,7 @@ impl TextAnnotation {
     }
 
     /// The annotation with this id (fields in any order: the file writes them in its own).
-    pub fn to_annotation(&self, id: &str) -> Annotation {
+    pub(crate) fn to_annotation(&self, id: &str) -> Annotation {
         let mut a = Annotation::default();
         a.set("id", Json::Str(id.to_string()));
         a.set("file", Json::Str(self.file.clone()));
@@ -173,7 +173,7 @@ fn numbers_ok(v: &Json) -> bool {
 }
 
 /// Refuse an annotation with a number that isn't finite, before anything is written.
-pub fn check_numbers(a: &Annotation) -> Result<()> {
+pub(crate) fn check_numbers(a: &Annotation) -> Result<()> {
     match a.fields.iter().find(|(_, v)| !numbers_ok(v)) {
         Some((k, _)) => Err(Error::new("invalid_argument", format!("{k}: a number isn't finite (NaN or infinity)"))),
         None => Ok(()),
@@ -256,31 +256,6 @@ pub fn remove_many(item_dir: &Path, ids: &[&str], dry_run: bool) -> Result<Vec<D
     })
 }
 
-/// A change to an annotation: each `Some` replaces that field; `comment: Some(None)` removes it.
-#[derive(Clone, Debug, Default)]
-pub struct Change {
-    pub comment: Option<Option<String>>,
-    pub color: Option<String>,
-}
-
-/// Change the annotation `id`, setting `modified` to `now` (UTC).
-pub fn edit(item_dir: &Path, id: &str, change: &Change, now: &str, dry_run: bool) -> Result<Done> {
-    with_file(item_dir, !dry_run, |file| {
-        let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
-        if let Some(c) = &change.color {
-            let c = color_of(c, a.kind())?;
-            a.set("color", Json::Str(c));
-        }
-        match &change.comment {
-            Some(Some(c)) => a.set("comment", Json::Str(c.clone())),
-            Some(None) => a.fields.retain(|(k, _)| k != "comment"),
-            None => {}
-        }
-        a.set("modified", Json::Str(now.to_string()));
-        Ok(Done { line: a.line(), annotation: a.clone() })
-    })
-}
-
 /// Add `a` (any kind, its place set by the caller) under a new id, which the result's
 /// annotation carries: the app's annotations, made on the page rather than from a quote.
 pub fn insert(item_dir: &Path, a: Annotation) -> Result<Done> {
@@ -296,11 +271,6 @@ pub fn insert_record(item_dir: &Path, mut a: Annotation, dry_run: bool) -> Resul
         file.insert(a.clone());
         Ok(Done { annotation: a, line })
     })
-}
-
-/// The annotation `id` as the file has it now.
-pub fn get(item_dir: &Path, id: &str) -> Result<Annotation> {
-    read(item_dir)?.get(id).cloned().ok_or_else(|| no_such(id))
 }
 
 /// Change the annotation `id` with `f` under the item's lock, from the file as it is now, setting
@@ -330,12 +300,35 @@ pub fn change<E>(item_dir: &Path, id: &str, now: &str, dry_run: bool, f: impl Fn
 
 /// Change the annotation `id` with `f`, setting `modified` to `now` (UTC).
 pub fn modify(item_dir: &Path, id: &str, now: &str, f: impl FnOnce(&mut Annotation)) -> Result<Done> {
-    locked(item_dir, |file| {
-        let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
+    let Ok(done) = change(item_dir, id, now, false, |a| {
         f(a);
-        a.set("modified", Json::Str(now.to_string()));
-        Ok(Done { line: a.line(), annotation: a.clone() })
-    })
+        Ok::<(), std::convert::Infallible>(())
+    })?;
+    Ok(done)
+}
+
+/// Make the annotation `id` in the file what an edit made of it: `before` is the record the edit
+/// started from, `after` what it came to. Only the fields that differ between the two are
+/// written, onto the record as the file has it now, so a change another process made to another
+/// field since `before` was read stays. Sets `modified` to `now` (UTC).
+pub fn merge(item_dir: &Path, id: &str, before: &Annotation, after: &Annotation, now: &str) -> Result<Done> {
+    modify(item_dir, id, now, |a| carry(a, before, after))
+}
+
+/// What differs between `from` and `to`, put onto `now`.
+fn carry(now: &mut Annotation, from: &Annotation, to: &Annotation) {
+    for (k, _) in from.fields.iter().chain(&to.fields) {
+        if from.get(k) == to.get(k) {
+            continue;
+        }
+        match to.get(k) {
+            Some(v) => now.set(k, v.clone()),
+            None => now.fields.retain(|(x, _)| x != k),
+        }
+    }
+    if from.comments != to.comments {
+        now.comments.clone_from(&to.comments);
+    }
 }
 
 /// Take the annotation `id` from `from` back to `to` (an undo, or a redo: `None` for not there),
@@ -350,21 +343,7 @@ pub fn put(item_dir: &Path, id: &str, from: Option<&Annotation>, to: Option<&Ann
             return Ok(());
         };
         match (file.get_mut(id), from) {
-            (Some(now), Some(from)) => {
-                let keys: Vec<&str> = from.fields.iter().chain(&to.fields).map(|(k, _)| k.as_str()).collect();
-                for k in keys {
-                    if from.get(k) == to.get(k) {
-                        continue;
-                    }
-                    match to.get(k) {
-                        Some(v) => now.set(k, v.clone()),
-                        None => now.fields.retain(|(x, _)| x != k),
-                    }
-                }
-                if from.comments != to.comments {
-                    now.comments.clone_from(&to.comments);
-                }
-            }
+            (Some(now), Some(from)) => carry(now, from, to),
             _ => {
                 file.remove(id);
                 file.insert(to.clone());

@@ -94,6 +94,7 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib copy KEY… --collection PATH</code></td><td>Make a separate copy</td></tr>
 <tr><td><code>lanti lib link KEY… --collection PATH</code></td><td>Add a link in another collection</td></tr>
 <tr><td><code>lanti lib unlink KEY… --collection PATH</code></td><td>Take out of a collection without deleting</td></tr>
+<tr><td><code>lanti lib collection rename PATH NAME</code></td><td>Rename a collection; links into it follow</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>Find annotations again after the PDF changed</td></tr>
 <tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>Export the PDF with its annotations</td></tr>
 <tr><td><code>lanti lib import zotero</code></td><td>Import from Zotero</td></tr>
@@ -101,6 +102,7 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib check</code></td><td>Check the project for problems</td></tr>
 </tbody></table></div>
 <p>With <code>lib search</code>, give several words without quotes: <code>lanti lib search attention vaswani</code>.</p>
+<p>A citation key can be written <code>KEY</code> or <code>@KEY</code>.</p>
 <p>Some examples:</p>
 <pre><code>lanti lib add arXiv:1706.03762v7 --collection transformers --tag nlp
 lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
@@ -134,13 +136,14 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>Import annotations</td></tr>
 <tr><td><code>lanti ocr @KEY</code></td><td>Recognise the text in a scan</td></tr>
 </tbody></table></div>
-<p>There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See <code>lanti --help</code>. They never change a PDF in your library: use <code>-o</code> to write another file.</p>
+<p>There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See <code>lanti --help</code>. They never change a PDF in your library, nor write over the files Lanti keeps with it: use <code>-o</code> to write another file.</p>
 <h2 id="update"><a href="#update">Update</a></h2>
 <p>The command that came with the app is updated with the app. If you installed the command alone, <code>lanti update</code> replaces it with the newest release, and <code>lanti update --check</code> only tells you whether there is one.</p>
 <h2 id="scripts"><a href="#scripts">In scripts</a></h2>
 <ul>
-<li><code>--json</code> gives you JSON. Errors then come as JSON on standard error, with a code and a hint.</li>
-<li><code>lanti schema NAME</code> describes a command’s output, and <code>lanti commands --json</code> lists every command and option.</li>
+<li><code>--json</code> gives you JSON. Errors, wrong options included, then come as JSON on standard error, with a code and often a hint.</li>
+<li>Commands that change your library take <code>--dry-run</code>, which says what would happen and changes nothing.</li>
+<li><code>lanti schema NAME</code> describes a command’s output, and <code>lanti commands --json</code> lists every command and option, and every error code.</li>
 <li><code>lanti batch</code> reads many tasks from standard input and runs them at the same time.</li>
 <li>Commands never stop to ask a question.</li>
 </ul>
@@ -148,9 +151,9 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>It worked</td></tr>
-<tr><td>1</td><td>It ran, and the answer is no: a duplicate, nothing found, problems in the project</td></tr>
-<tr><td>2</td><td>Wrong options, or no such project or item</td></tr>
-<tr><td>3</td><td>A file couldn’t be read or written</td></tr>
+<tr><td>1</td><td>It ran, and the answer is no: a duplicate, nothing found, problems in the project, or details a conversion would lose</td></tr>
+<tr><td>2</td><td>Wrong options, or no such project, item or collection</td></tr>
+<tr><td>3</td><td>A file couldn’t be read or written, or another program kept changing the project</td></tr>
 <tr><td>4</td><td>A file is damaged or makes no sense</td></tr>
 <tr><td>5</td><td>A password is needed</td></tr>
 <tr><td>6</td><td>Another failure</td></tr>

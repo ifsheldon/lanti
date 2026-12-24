@@ -224,7 +224,7 @@ pub fn export(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
     let to_file = a.output.as_deref().filter(|o| *o != "-");
     if let Some(o) = to_file {
         crate::confine::write(o)?;
-        fsio::write_atomic(Path::new(o), written.xml.as_bytes()).map_err(fail)?;
+        fsio::save(Path::new(o), written.xml.as_bytes()).map_err(fail)?;
     }
     if written.unlocated > 0 {
         note(format!("{} annotations left out: they weren't found again in the PDF as it is now", written.unlocated));

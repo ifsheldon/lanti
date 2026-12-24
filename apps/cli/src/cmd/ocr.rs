@@ -81,6 +81,9 @@ pub struct OcrArgs {
     /// Recognise every selected page, even pages with their own text and no large images.
     #[arg(long)]
     pub force: bool,
+    /// Print what is recognised, but keep nothing beside a library item's PDF.
+    #[arg(long)]
+    pub dry_run: bool,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -194,7 +197,7 @@ pub fn run(a: &OcrArgs, g: &Global) -> Result<(), Fail> {
             emit(s.as_bytes())?;
         }
         if keep {
-            crate::cmd::library_ocr::save(&input.name, kept, false)?;
+            crate::cmd::library_ocr::save(&input.name, kept, a.dry_run)?;
         }
         Ok(())
     })

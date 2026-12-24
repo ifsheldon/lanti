@@ -3496,6 +3496,7 @@ library-show-sidebar = Mostra barra laterale
 library-hide-details = Nascondi dettagli
 library-show-details = Mostra dettagli
 library-not-remembering = Le posizioni di lettura e le ricerche recenti non verranno ricordate in questa sessione.
+library-remembering-anew = Le posizioni di lettura e le ricerche recenti salvate erano danneggiate. Alcune potrebbero mancare.
 library-mark-read = Segna come letto
 library-mark-unread = Segna come non letto
 library-unread = Non letto

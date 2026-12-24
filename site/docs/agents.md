@@ -55,6 +55,6 @@ There are no commands for changing tags or details or for writing notes. Agents 
 
 ## What agents can’t break {#safety}
 
-- `lanti` commands never change a paper’s PDF. Edits go to a copy.
-- Most commands that change files take `--dry-run`, which only says what would happen.
+- `lanti` commands never change a paper’s PDF. Edits go to a copy, and an output can’t replace the files Lanti keeps with a paper.
+- Commands that change your library take `--dry-run`, which only says what would happen.
 - With the project in Git, you can see everything an agent changed, and go back.

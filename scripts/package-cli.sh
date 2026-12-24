@@ -56,5 +56,5 @@ files="$files LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt"
 mkdir -p "$out"
 tarball="$out/$CLI-$version-$platform.tar.gz"
 # shellcheck disable=SC2086 # $files is a list of plain names.
-COPYFILE_DISABLE=1 tar -czf "$tarball" -C "$stage" $files
+root_tar "$tarball" -C "$stage" $files
 echo "$tarball"

@@ -1,7 +1,7 @@
 //! Making and renaming a collection (spec 3: a collection is a folder below a reference
-//! directory). Plain folder operations, so the command line has no command for them (spec 11.1:
-//! what a file operation does isn't made a command); the app's sidebar calls these, which check
-//! the name as every system the project may be opened on would take it.
+//! directory), the name checked as every system the project may be opened on would take it. The
+//! command line makes one by putting something in it, and renames it (`lib collection rename`):
+//! the links into it and out of it follow, which a folder renamed by hand breaks.
 
 use crate::link;
 use crate::project::Project;
@@ -27,7 +27,8 @@ pub enum NameProblem {
 }
 
 impl NameProblem {
-    fn error(self, name: &str) -> Error {
+    /// Said of `name`, for a caller that only checks ([`check_rename`]).
+    pub fn error(self, name: &str) -> Error {
         let why = match self {
             NameProblem::Empty => "a collection needs a name",
             NameProblem::Character => "a folder name can't have / \\ : * ? \" < > | or control characters",

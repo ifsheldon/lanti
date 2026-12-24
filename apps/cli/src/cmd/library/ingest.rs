@@ -8,7 +8,7 @@ use crate::Global;
 use super::schema;
 use crate::out::{BIN, Fail, line, note, print_json};
 use clap::{Args, ValueEnum};
-use lanti_library::ingest::fetch::{self, Missing};
+use lanti_library::ingest::fetch;
 use lanti_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersion, Request, Services};
 use lanti_library::net::Net;
 use lanti_library::Project;
@@ -47,7 +47,7 @@ pub struct AddArgs {
     #[arg(long)]
     pub dry_run: bool,
     /// Give the PDF (a file or a PDF's URL) to this existing item as its attachment, `KEY.pdf`, instead of adding a new item; refused when it has one.
-    #[arg(long, value_name = "KEY", conflicts_with_all = ["collection", "tags", "new_version", "as_is"])]
+    #[arg(long, value_name = "KEY", value_parser = super::item_ref::key_arg, conflicts_with_all = ["collection", "tags", "new_version", "as_is"])]
     pub to: Option<String>,
 }
 
@@ -60,6 +60,7 @@ pub enum NewVersionArg {
 #[derive(Args, Debug)]
 pub struct CompleteArgs {
     /// The item's citation key.
+    #[arg(value_parser = super::item_ref::key_arg)]
     pub key: String,
     /// Look it up and report what would be written, but write nothing.
     #[arg(long)]
@@ -69,7 +70,7 @@ pub struct CompleteArgs {
 #[derive(Args, Debug)]
 pub struct FetchArgs {
     /// Only these items (all of them by default).
-    #[arg(value_name = "KEY")]
+    #[arg(value_name = "KEY", value_parser = super::item_ref::key_arg)]
     pub keys: Vec<String>,
     /// Report what would be downloaded, but download nothing.
     #[arg(long)]
@@ -471,8 +472,12 @@ pub struct LibFetchDoc {
 
 pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let lib = super::read_all(&p);
-    let missing: Vec<Missing> = fetch::missing(&lib, &a.keys).map_err(fail)?;
+    // Named, each is read alone (a 5000-item project is listed, not read); else all the
+    // project's own: another project's, here by a link, is fetched there or by its key.
+    let mut items = if a.keys.is_empty() { super::read_all(&p).items.into_iter().filter(|i| !i.outside).collect() } else { a.keys.iter().map(|k| super::item_ref::load(&p, k)).collect::<Result<Vec<_>, _>>()? };
+    items.sort_by(|a, b| a.key.cmp(&b.key));
+    items.dedup_by(|a, b| a.dir == b.dir);
+    let missing = fetch::missing(&items);
     let net = Net::from_env();
     let mut files = Vec::new();
     let mut first_exit = None;

@@ -19,6 +19,8 @@
 //! repository). Source builds (no `READER_VERSION` stamp), `READER_DISABLE_UPDATES=1`
 //! and installs whose administrator set `DisableUpdates` never check.
 
+#[cfg(all(unix, not(target_os = "macos")))]
+mod launcher;
 mod signed;
 mod state;
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
@@ -106,7 +108,7 @@ pub fn auto_download() -> bool {
     crate::config::switch(DOWNLOAD_SETTING).unwrap_or(true)
 }
 
-/// The service's name for the app, as the Release workflow publishes it (`release-service.sh`).
+/// The service's name for the app, as the Release workflow publishes it (`release-manifest.sh`).
 fn app() -> String {
     crate::brand::NAME.to_lowercase()
 }

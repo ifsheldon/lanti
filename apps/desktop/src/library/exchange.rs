@@ -145,7 +145,7 @@ pub fn export(s: &mut App, tx: &mut Tx) {
             annotations::guard(&to).map_err(|e| e.to_string())?;
             let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
             let out = xfdf::write(&f.annotations, &paper.file);
-            fsio::write_atomic(&to, out.xml.as_bytes()).map_err(|e| super::why::why(&e))?;
+            fsio::save(&to, out.xml.as_bytes()).map_err(|e| super::why::why(&e))?;
             drop(tx.send(News::Exported { count: out.count, left: out.unlocated + out.skipped.values().sum::<usize>(), to }));
             Ok(())
         });
