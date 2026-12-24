@@ -30,6 +30,41 @@ Zotero.Lanti = new function() {
 		return { state: answer.lanti.ready ? 'ready' : 'empty', shows: !!answer.lanti.shows };
 	};
 
+	/** The windows that ask to open the app, by the tab they ask for */
+	const asking = new Map();
+
+	/**
+	 * Before a save from a page that can't show our panel: when the app isn't there to take it, ask
+	 * to open it in a window of our own.
+	 *
+	 * @returns {Promise<Boolean>} whether to go on
+	 */
+	this.ready = async function (tab) {
+		if (asking.has(tab.id)) {
+			const win = await asking.get(tab.id);
+			if (win) await browser.windows.update(win.id, { focused: true });
+			return false;
+		}
+		let opened;
+		asking.set(tab.id, new Promise(resolve => opened = resolve));
+		Zotero.Connector_Browser.setKeepServiceWorkerAlive(true);
+		try {
+			if ((await this.status()).state == 'ready') return true;
+			return await new Promise((resolve, reject) => {
+				Zotero.Connector_Browser.getTabInfo(tab.id).selectCallback = resolve;
+				Zotero.Connector_Browser.openWindow(
+					browser.runtime.getURL('askToOpen/askToOpen.html') + '#' + tab.id,
+					{ width: 460, height: 240, onClose: () => resolve(false) }, tab
+				).then(opened, reject);
+			});
+		}
+		finally {
+			opened();
+			asking.delete(tab.id);
+			Zotero.Connector_Browser.setKeepServiceWorkerAlive(false);
+		}
+	};
+
 	/**
 	 * The address only opens the app: it carries nothing, and the app takes nothing from it.
 	 */

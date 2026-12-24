@@ -1,0 +1,66 @@
+/*
+	Part of the Lanti Connector, a modified version of the Zotero Connector.
+	Copyright © 2026 Reifying. Based on work copyright © Corporation for Digital Scholarship
+	and the Center for History and New Media, George Mason University.
+
+	This program is free software: you can redistribute it and/or modify it under the terms of the
+	GNU Affero General Public License as published by the Free Software Foundation, either version 3
+	of the License, or (at your option) any later version. It comes without any warranty. See the
+	COPYING file, or <https://www.gnu.org/licenses/>.
+*/
+
+/**
+ * Whether the app is there to take a paper. When it isn't, the person is asked to open it, and this
+ * goes on by itself once it answers. Asked in the page, or in a window of our own where a page takes
+ * nothing of ours (askToOpen/).
+ *
+ * @param {Function} ask - shows a question ({title, message, button1Text, button2Text}), and gives a
+ *     promise of the button that was pressed: 1, or anything else for no
+ * @param {Function} dismiss - takes the question away; its promise then resolves
+ * @param {Function} open - brings the app up
+ * @returns {Promise<Boolean>} whether to go on
+ */
+Zotero.askToOpen = async function ({ ask, dismiss, open }) {
+	const name = ZOTERO_CONFIG.CLIENT_NAME;
+	let { state } = await Zotero.Lanti.status();
+	while (state != 'ready') {
+		const button = await ask({
+			title: Zotero.getString({
+				offline: 'lanti_notOpen_title', other: 'lanti_other_title', empty: 'lanti_empty_title', silent: 'lanti_silent_title'
+			}[state], name),
+			message: Zotero.getString({
+				offline: 'lanti_notOpen_text', other: 'lanti_other_text', empty: 'lanti_empty_text', silent: 'lanti_silent_text'
+			}[state], name),
+			button1Text: state == 'other' ? Zotero.getString('general_tryAgain') : Zotero.getString('lanti_open', name),
+			button2Text: Zotero.getString('general_cancel')
+		});
+		if (button !== 1) return false;
+		if (state == 'other') {
+			({ state } = await Zotero.Lanti.status());
+			continue;
+		}
+
+		const before = state;
+		await open();
+		let left = false;
+		const waiting = ask({
+			title: Zotero.getString('lanti_opening_title', name),
+			message: Zotero.getString(before == 'empty' ? 'lanti_opening_empty' : 'lanti_opening_text', name),
+			button1Text: Zotero.getString('general_cancel'),
+			button2Text: ''
+		}).then(() => left = true);
+		// Making a first project takes a person longer than an app takes to start
+		const until = Date.now() + (before == 'empty' ? 10 : 1) * 60e3;
+		while (!left && Date.now() < until) {
+			await Zotero.Promise.delay(1000);
+			if (left) break;
+			({ state } = await Zotero.Lanti.status());
+			if (state == 'ready' || state == 'other' || state != before) break;
+		}
+		if (left) return false;
+		await dismiss();
+		await waiting;
+		if (state == 'offline') state = 'silent';
+	}
+	return true;
+};

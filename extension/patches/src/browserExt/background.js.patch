@@ -87,16 +87,33 @@
  	this.openWindow = async function(url, options={}, tab=null) {
  		if (!tab) {
  			tab = await getCurrentTab();
-@@ -660,7 +632,8 @@
- 		}
- 		if (typeof options.onClose == 'function') {
- 			browser.windows.onRemoved.addListener(function onClose(id) {
--				if (id == win.id) options.onClose();
+@@ -646,6 +618,13 @@
+ 			top: options.top
+ 		});
+ 		
++		if (typeof options.onClose == 'function') {
++			browser.windows.onRemoved.addListener(function onClose(id) {
 +				if (id != win.id) return;
 +				options.onClose();
- 				browser.windows.onRemoved.removeListener(onClose);
- 			});
++				browser.windows.onRemoved.removeListener(onClose);
++			});
++		}
+ 		// Fix positioning in Chrome when window is on second monitor
+ 		// https://bugs.chromium.org/p/chromium/issues/detail?id=137681
+ 		if (win.left < options.left) {
+@@ -658,12 +637,6 @@
+ 			await Zotero.Promise.delay(1000);
+ 			browser.windows.update(win.id, {width: win.width+1});
  		}
+-		if (typeof options.onClose == 'function') {
+-			browser.windows.onRemoved.addListener(function onClose(id) {
+-				if (id == win.id) options.onClose();
+-				browser.windows.onRemoved.removeListener(onClose);
+-			});
+-		}
+ 		return win;
+ 	};
+ 	
 @@ -765,7 +738,7 @@
  		if (!tab) {
  			tab = await getCurrentTab();

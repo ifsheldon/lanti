@@ -131,7 +131,7 @@
  	},
  
  	/**
-@@ -288,136 +230,73 @@
+@@ -288,136 +230,21 @@
  		});
  	},
  
@@ -163,11 +163,7 @@
  	/**
 -	 * @param {Boolean} localhostDenied - Zotero is unreachable because Safari denies the
 -	 *     Connector access to 127.0.0.1, rather than because Zotero isn't running
-+	 * Called before every save: whether the app is there to take it. When it isn't, the person is
-+	 * asked to open it, and the save goes on by itself once it answers.
-+	 *
-+	 * @returns {Promise<Boolean>} whether to go on
- 	 */
+-	 */
 -	async firstSaveToServerPrompt(localhostDenied=false) {
 -		var clientName = ZOTERO_CONFIG.CLIENT_NAME;
 -		
@@ -183,28 +179,7 @@
 -					'permissions_siteAccess_message_saveToServer',
 -					[Zotero.getString('appConnector', clientName), ZOTERO_CONFIG.DOMAIN_NAME]
 -				);
-+	async checkActionToServer() {
-+		let { state } = await Zotero.Lanti.status();
-+		while (state != 'ready') {
-+			const name = ZOTERO_CONFIG.CLIENT_NAME;
-+			let result = await this._ask({
-+				title: Zotero.getString({
-+					offline: 'lanti_notOpen_title', other: 'lanti_other_title', empty: 'lanti_empty_title', silent: 'lanti_silent_title'
-+				}[state], name),
-+				message: Zotero.getString({
-+					offline: 'lanti_notOpen_text', other: 'lanti_other_text', empty: 'lanti_empty_text', silent: 'lanti_silent_text'
-+				}[state], name),
-+				button1Text: state == 'other' ? Zotero.getString('general_tryAgain') : Zotero.getString('lanti_open', name),
-+				button2Text: Zotero.getString('general_cancel')
-+			});
-+			if (result?.button !== 1) return false;
-+			if (state == 'other') {
-+				({ state } = await Zotero.Lanti.status());
-+				continue;
-+			}
-+			state = await this._openAndWait(state);
-+			if (!state) return false;
- 		}
+-		}
 -		else {
 -			title = Zotero.getString('error_connection_isAppRunning', clientName);
 -			message = Zotero.getString(
@@ -236,8 +211,7 @@
 -			default:
 -				return 'cancel';
 -		}
-+		return true;
- 	},
+-	},
 -	
 -	getConnectionErrorTroubleshootingString() {
 -		var clientName = ZOTERO_CONFIG.CLIENT_NAME;
@@ -250,19 +224,17 @@
 -		);
 -	},
 -	
-+
- 	/**
+-	/**
 -	 * If Zotero is offline and attempting action fallback to zotero.org for first time: prompts about it
 -	 * Prompt only available on BrowserExt which supports programmatic injection
 -	 * Otherwise just resolves to true
-+	 * Bring the app up and wait until it can take a paper.
++	 * Called before every save: whether the app is there to take it. When it isn't, the person is
++	 * asked to open it, and the save goes on by itself once it answers.
  	 *
 -	 * @param {Boolean} permissionPromptShown - Skip the localhost permission explanation before
 -	 *     the status check, e.g., on a retry after it has already been displayed
 -	 * return {Promise<Boolean>} whether the action should proceed
-+	 * @param {String} before - the state it was in
-+	 * @returns {Promise<String|null>} the state it is in now (`silent` when a minute went by), or
-+	 *     null when the person gave up
++	 * @returns {Promise<Boolean>} whether to go on
  	 */
 -	async checkActionToServer(permissionPromptShown=false) {
 -		var [firstSaveToServer, zoteroIsOnline] = await Zotero.Promise.all([
@@ -271,24 +243,7 @@
 -		]);
 -		if (zoteroIsOnline) {
 -			return true;
-+	async _openAndWait(before) {
-+		await Zotero.Lanti.open();
-+		let left = false;
-+		let waiting = this._ask({
-+			title: Zotero.getString('lanti_opening_title', ZOTERO_CONFIG.CLIENT_NAME),
-+			message: Zotero.getString(before == 'empty' ? 'lanti_opening_empty' : 'lanti_opening_text', ZOTERO_CONFIG.CLIENT_NAME),
-+			button1Text: Zotero.getString('general_cancel'),
-+			button2Text: ''
-+		}).then(() => left = true);
-+		// Making a first project takes a person longer than an app takes to start
-+		const until = Date.now() + (before == 'empty' ? 10 : 1) * 60e3;
-+		let state = before;
-+		while (!left && Date.now() < until) {
-+			await Zotero.Promise.delay(1000);
-+			if (left) break;
-+			({ state } = await Zotero.Lanti.status());
-+			if (state == 'ready' || state == 'other' || state != before) break;
- 		}
+-		}
 -		// null means Safari blocked the localhost request, leaving Zotero's status unknown
 -		let localhostDenied = zoteroIsOnline === null;
 -		if (!localhostDenied && Zotero.isSafari) {
@@ -311,17 +266,15 @@
 -			return this.checkActionToServer(true);
 -		}
 -		return false;
-+		if (left) return null;
-+		await Zotero.Messaging.sendMessage('confirmDone', null);
-+		await waiting;
-+		return state == 'offline' ? 'silent' : state;
++	checkActionToServer() {
++		return Zotero.askToOpen({
++			// In the page's top frame: the frame that saves may be a small one inside it
++			ask: async props => (await Zotero.Messaging.sendMessage('confirm', props))?.button,
++			dismiss: () => Zotero.Messaging.sendMessage('confirmDone', null),
++			open: () => Zotero.Lanti.open()
++		});
  	},
 -	
-+
-+	/** Ask in the page's top frame: the frame that saves may be a small one inside it. */
-+	_ask(props) {
-+		return Zotero.Messaging.sendMessage('confirm', props);
-+	},
 +
  	addKeyboardShortcut(eventDescriptor, fn, elem) {
  		elem = elem || document;

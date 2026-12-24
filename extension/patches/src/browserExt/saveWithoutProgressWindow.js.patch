@@ -1,6 +1,14 @@
 --- a/src/browserExt/saveWithoutProgressWindow.js
 +++ b/src/browserExt/saveWithoutProgressWindow.js
-@@ -123,16 +123,12 @@
+@@ -113,6 +113,7 @@
+ 	else {
+ 		data.title = url;
+ 	}
++	if (!await Zotero.Lanti.ready(tab)) return;
+ 	try {
+ 		browser.action.setIcon({
+ 			tabId:tab.id,
+@@ -123,16 +124,10 @@
  			title: Zotero.getString('browserAction_saving')
  		});
  		
@@ -14,8 +22,6 @@
 -			data.linkMode = 'imported_url';
 -			await Zotero.ItemSaver.saveAttachmentToServer(data, tab);
 -		}
-+		// Check availability before fetching the attachment
-+		await Zotero.Connector.ping();
 +		let { items: [item] } = pdf
 +			? await Zotero.ItemSaver.saveStandaloneAttachmentToZotero(data, data.sessionID, tab)
 +			: await Zotero.Connector.callMethod({ method: 'saveSnapshot', timeout: 120e3 },
@@ -23,7 +29,7 @@
  		
  		browser.action.setIcon({
  			tabId: tab.id,
-@@ -140,7 +136,7 @@
+@@ -140,7 +135,7 @@
  		});
  		browser.action.setTitle({
  			tabId:tab.id,

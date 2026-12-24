@@ -1,14 +1,16 @@
 --- a/gulpfile.js
 +++ b/gulpfile.js
-@@ -63,7 +63,6 @@
+@@ -62,8 +62,8 @@
+ 	'translate/translator.js',
  	'inject/http.js',
  	'itemSaver.js',
++	'askToOpen.js',
  	'inject/pageSaving.js',
 -	'integration/connectorIntegration.js',
  	'cachedTypes.js',
  	'schema.js',
  	'messages.js',
-@@ -72,8 +71,7 @@
+@@ -72,8 +72,7 @@
  	'inject/progressWindow_inject.js',
  	'inject/modalPrompt_inject.js',
  	'messagingGeneric.js',
@@ -18,7 +20,7 @@
  ];
  var injectIncludeLast;
  if (argv.p) {
-@@ -116,10 +114,8 @@
+@@ -116,10 +115,8 @@
  	'prefs.js',
  	'api.js',
  	'http.js',
@@ -29,7 +31,7 @@
  	'repo.js',
  	'translate/debug.js',
  	'translate/tlds.js',
-@@ -129,7 +125,6 @@
+@@ -129,7 +126,6 @@
  	'translators.js',
  	'cachedTypes.js',
  	'errors_webkit.js',
@@ -37,7 +39,7 @@
  	'messages.js',
  	'messaging.js',
  ];
-@@ -143,9 +138,9 @@
+@@ -143,9 +139,9 @@
  	injectIncludeBrowserExt.push('test/testInject.js');
  }
  var backgroundIncludeBrowserExt = backgroundInclude.concat([
@@ -48,7 +50,7 @@
  	'saveWithoutProgressWindow.js',
  	'messagingGeneric.js',
  	'browserAttachmentMonitor/browserAttachmentMonitor.js',
-@@ -336,12 +331,12 @@
+@@ -336,12 +332,12 @@
  						if (basename == 'manifest.json' && browser == 'safari') {
  							// Safari runs content scripts only on sites where the user has granted
  							// access, so the pre-detection gray webpage icon can show indefinitely --
@@ -65,7 +67,7 @@
  							};
  							contents = JSON.stringify(manifest, null, '\t');
  						}
-@@ -427,7 +422,6 @@
+@@ -427,7 +423,6 @@
  		'./src/browserExt/background-worker.js',
  		'./src/browserExt/manifest.json',
  		'./src/browserExt/manifest-v3.json',
