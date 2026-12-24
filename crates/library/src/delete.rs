@@ -100,6 +100,34 @@ pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Vec<String>]) -> Res
 }
 
 impl Plan {
+    /// The item in `dir`, named among others, stays after all.
+    pub fn keep(&mut self, dir: &Path) {
+        for items in [&mut self.named, &mut self.items] {
+            items.retain(|(d, _)| d != dir);
+        }
+    }
+
+    /// Items' folders, or collections' whole, are elsewhere now (from, to): what goes goes from there.
+    pub fn follow(&mut self, moves: &[(PathBuf, PathBuf)]) {
+        let follow = |dir: &mut PathBuf| {
+            for (from, to) in moves {
+                if let Ok(rest) = dir.strip_prefix(from) {
+                    // Joined with nothing, a path gains a slash at its end.
+                    *dir = if rest.as_os_str().is_empty() { to.clone() } else { to.join(rest) };
+                }
+            }
+        };
+        for (dir, key) in self.named.iter_mut().chain(&mut self.items).chain(&mut self.staying) {
+            follow(dir);
+            *key = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
+        }
+        for (from, to) in &mut self.moving {
+            follow(from);
+            follow(to);
+        }
+        self.outside.iter_mut().chain(&mut self.folders).for_each(follow);
+    }
+
     /// What [`Plan::apply`] will have done when all of it can be: for a dry run.
     pub fn done(&self) -> Deleted {
         Deleted {

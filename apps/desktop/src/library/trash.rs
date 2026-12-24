@@ -210,19 +210,8 @@ impl Pending {
     /// Items' folders, or collections' whole, are elsewhere now (from, to): what waits goes from
     /// there. Where they were stays out of view as well, for the rows read before.
     pub(super) fn went(&mut self, moves: &[(PathBuf, PathBuf)]) {
-        let follow = |dir: &mut PathBuf| {
-            for (from, to) in moves {
-                if let Some(at) = super::fields::moved_to(dir, from, to) {
-                    *dir = at;
-                }
-            }
-        };
         for plan in self.batches.iter_mut().map(|b| &mut b.plan).chain(self.going.iter_mut().map(|g| &mut g.plan)) {
-            for (dir, key) in plan.items.iter_mut().chain(&mut plan.staying) {
-                follow(dir);
-                *key = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-            }
-            plan.outside.iter_mut().chain(&mut plan.folders).for_each(follow);
+            plan.follow(moves);
         }
         let now: Vec<PathBuf> = self.plans().flat_map(out_of_view).cloned().collect();
         self.hidden.extend(now);
@@ -509,7 +498,7 @@ pub(super) fn take_back(s: &mut App, dir: &Path) -> Was {
         let Some(at) = p.batches.iter().position(|b| out_of_view(&b.plan).any(|d| d == dir)) else { return Was::Going };
         let b = &mut p.batches[at];
         if b.collection.is_none() && b.plan.items.len() > 1 {
-            b.plan.items.retain(|(d, _)| d != dir);
+            b.plan.keep(dir);
             b.words = moved_words(&b.plan.items);
         } else {
             p.batches.remove(at);
