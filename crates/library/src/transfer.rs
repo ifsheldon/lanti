@@ -1002,7 +1002,7 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
         theirs,
         items: src.items.iter().map(|i| (i.dir.as_path(), i)).collect(),
         links_at: src.links.iter().map(|l| (l.dir.as_path(), l)).collect(),
-        links_to: src.links_by_item(),
+        links_to: link::by_item(&src.links),
         mode,
         dry: opts.dry_run,
         out_of: opts.from.clone(),

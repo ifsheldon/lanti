@@ -149,7 +149,7 @@ pub fn create(project: &Project, parent: &[String], name: &str) -> Result<PathBu
 }
 
 /// The folders of the collection `parts`, one per reference directory that has it.
-fn folders(project: &Project, parts: &[String]) -> Vec<PathBuf> {
+pub(crate) fn folders(project: &Project, parts: &[String]) -> Vec<PathBuf> {
     let rel = parts.join("/");
     project.refs_dirs().into_iter().map(|(_, r)| r.join(&rel)).filter(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()) && !link::is_leaf(d)).collect()
 }

@@ -23,6 +23,7 @@ pub mod clone;
 pub mod collection;
 pub mod color;
 pub mod columns;
+pub mod delete;
 pub mod dirs;
 pub mod edit;
 mod error;

@@ -202,6 +202,17 @@ pub fn remove(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The links to each item, by its folder, in one pass over them: for work on many items.
+pub(crate) fn by_item(links: &[Link]) -> HashMap<&Path, Vec<&Link>> {
+    let mut by: HashMap<&Path, Vec<&Link>> = HashMap::new();
+    for l in links.iter().filter(|l| l.state != State::Broken) {
+        if let Some(t) = &l.target {
+            by.entry(t).or_default().push(l);
+        }
+    }
+    by
+}
+
 /// Folders that moved: from where to where.
 type Moved<'a> = HashMap<&'a Path, &'a Path>;
 
@@ -284,7 +295,7 @@ pub fn take_out(lib: &mut Library, keys: &[String], parts: &[String], dry_run: b
         lib.catch_up();
     }
     let lib = &*lib;
-    let links = lib.links_by_item();
+    let links = by_item(&lib.links);
     let mut out = TookOut::default();
     let (mut seen, mut gone, mut moved) = (HashSet::new(), HashSet::new(), Vec::new());
     for k in keys {
@@ -406,19 +417,24 @@ pub struct Rescued {
 /// takes a paper out of another. For a caller that holds the project ([`guard::projects`]), `lib`
 /// read or brought up to date since.
 pub fn rescue(lib: &Library, folders: &[PathBuf]) -> Rescued {
+    rescue_from(lib.items.iter().filter(|i| !i.outside).map(|i| i.dir.as_path()), &lib.links, folders)
+}
+
+/// [`rescue`] with the project's item folders and links as they are now.
+pub(crate) fn rescue_from<'a>(items: impl Iterator<Item = &'a Path>, links: &[Link], folders: &[PathBuf]) -> Rescued {
     let within = |p: &Path| folders.iter().any(|f| p.starts_with(f));
-    let links = lib.links_by_item();
+    let by = by_item(links);
     let mut r = Rescued::default();
-    for i in lib.items.iter().filter(|i| !i.outside && within(&i.dir)) {
-        let Some(l) = links.get(i.dir.as_path()).and_then(|ls| ls.iter().find(|l| !within(&l.dir))) else { continue };
-        let to = l.dir.with_file_name(i.dir.file_name().unwrap_or_default());
-        if let Err(e) = in_place_of(Some(&l.dir), || crate::transfer::move_item(&i.dir, &to)) {
+    for dir in items.filter(|d| within(d)) {
+        let Some(l) = by.get(dir).and_then(|ls| ls.iter().find(|l| !within(&l.dir))) else { continue };
+        let to = l.dir.with_file_name(dir.file_name().unwrap_or_default());
+        if let Err(e) = in_place_of(Some(&l.dir), || crate::transfer::move_item(dir, &to)) {
             r.stopped = Some(e);
             break;
         }
-        r.moved.push((i.dir.clone(), to));
+        r.moved.push((dir.to_path_buf(), to));
     }
     // Those inside too when it stopped: they stay, and what they lead to may have moved.
-    r.unlinked = relink(lib.links.iter().filter(|l| r.stopped.is_some() || !within(&l.dir)), &r.moved);
+    r.unlinked = relink(links.iter().filter(|l| r.stopped.is_some() || !within(&l.dir)), &r.moved);
     r
 }

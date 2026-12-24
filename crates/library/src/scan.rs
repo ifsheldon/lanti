@@ -233,12 +233,7 @@ fn tell_links(items: &mut [Item], links: &[Link]) {
     if links.is_empty() {
         return;
     }
-    let mut by: HashMap<&Path, Vec<&Link>> = HashMap::new();
-    for l in links.iter().filter(|l| l.state != State::Broken) {
-        if let Some(t) = &l.target {
-            by.entry(t).or_default().push(l);
-        }
-    }
+    let by = link::by_item(links);
     for i in items {
         i.links.clear();
         if let Some(ls) = by.get(i.dir.as_path()) {
@@ -375,17 +370,6 @@ impl Library {
     /// The links to `item`, by folder.
     pub fn links_to<'a>(&'a self, item: &'a Item) -> impl Iterator<Item = &'a Link> {
         self.links.iter().filter(|l| l.state != State::Broken && l.target.as_ref() == Some(&item.dir))
-    }
-
-    /// The links to each item, by its folder, in one pass over them: for work on many items.
-    pub(crate) fn links_by_item(&self) -> HashMap<&Path, Vec<&Link>> {
-        let mut by: HashMap<&Path, Vec<&Link>> = HashMap::new();
-        for l in self.links.iter().filter(|l| l.state != State::Broken) {
-            if let Some(t) = &l.target {
-                by.entry(t).or_default().push(l);
-            }
-        }
-        by
     }
 
     /// The links that lead nowhere.
