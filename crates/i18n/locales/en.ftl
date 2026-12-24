@@ -5255,6 +5255,10 @@ welcome-step = Step { $step } of { $count }
 welcome-meet = Nice to meet you, { $name }.
 # The welcome: what the first screen of settings asks: the language, light or dark, the theme colour. Light-hearted.
 welcome-look = First, pick a look you like.
+# The welcome: the screen that offers to import from Zotero, under its title and before library-zotero-about. Shown only when a Zotero library was found.
+welcome-zotero-here = There’s a Zotero library on this computer.
+# The welcome: at the foot of that screen, which can be skipped. "File" is the menu's name (menu-file).
+welcome-zotero-later = You can also do this later, from the File menu.
 # The welcome: headline of the last screen: the default PDF app, the command line.
 welcome-system = Fit it into your computer
 # The welcome: a checkbox, off by default. $app is the app's name.

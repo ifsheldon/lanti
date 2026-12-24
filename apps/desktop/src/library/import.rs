@@ -20,7 +20,7 @@ use super::{KEEP_SHOWN, remember, trash};
 use crate::app::App;
 use crate::chrome::{self, TNUM};
 use crate::tokens;
-use crate::windows::Id;
+use crate::windows::{Id, News};
 use lanti_library::{Error, Project, scan};
 use lanti_library_zotero::{self as zotero, Data, Location, Options, Problem, Report, Status};
 use reader_i18n::t;
@@ -109,6 +109,8 @@ impl Far {
 
 /// What came of it, in words.
 struct Summary {
+    /// It got to its end: nothing to import again for.
+    whole: bool,
     title: String,
     lines: Vec<Line>,
     /// What didn't come in whole: the item's title, and what about it.
@@ -132,6 +134,17 @@ enum Tone {
 pub fn start(s: &mut App, _tx: &mut Tx) {
     let Some(root) = s.library.data.as_ref().filter(|_| !s.library.stale()).map(|d| d.lib.project.root.clone()) else { return };
     super::show(s);
+    open(s, root);
+}
+
+/// The welcome's: into the library it just made or shows over (`State::stale`).
+pub(super) fn from_welcome(s: &mut App) {
+    if let Some(root) = s.library.global.clone() {
+        open(s, root);
+    }
+}
+
+fn open(s: &mut App, root: PathBuf) {
     let back = &s.library.back;
     if back.left_to_import() == 0 {
         // Items on their way to the trash go now: still in their folders, they'd be taken for
@@ -143,6 +156,31 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
         i.window = s.id;
     }
     s.library.back.redraw();
+}
+
+/// Whether Zotero has a library on this computer, as far as [`find`] knows.
+static HERE: AtomicBool = AtomicBool::new(false);
+static NEWS: News = News::new();
+
+/// Looks whether Zotero is here, for the welcome to offer the import. On a thread: Zotero's folder
+/// may be on a drive that is slow to answer.
+pub(super) fn find() {
+    let spawned = crate::background::spawn("library-zotero", || {
+        HERE.store(!zotero::found().is_empty(), Ordering::Relaxed);
+        NEWS.tell();
+        super::wake();
+    });
+    if let Err(e) = spawned {
+        tracing::warn!("couldn't look for Zotero: {e}");
+    }
+}
+
+pub(super) fn here() -> bool {
+    HERE.load(Ordering::Relaxed)
+}
+
+pub(super) fn news() -> bool {
+    NEWS.take()
 }
 
 /// Read Zotero's library on a thread: the one at `from`, else the one found.
@@ -194,7 +232,10 @@ fn again(s: &mut App) {
 }
 
 fn close(s: &mut App) {
-    *s.library.back.import.borrow_mut() = None;
+    let was = s.library.back.import.borrow_mut().take();
+    if matches!(was, Some(Import { view: View::Done(d), .. }) if d.whole) {
+        super::welcome::imported(s);
+    }
 }
 
 /// Why Zotero's library can't be read, in the person's words.
@@ -418,7 +459,7 @@ fn summary(r: &Report) -> Summary {
     rows.extend(r.note_problems.iter().filter_map(|(title, p)| about(p, 1).map(|(at, words)| (at, title.clone(), words))));
     rows.extend(r.failed_notes.iter().map(|(title, e)| (1, title.clone(), why(e))));
     rows.sort_by_key(|(at, ..)| *at);
-    Summary { title: t::library_zotero_done(count(|s| matches!(s, Status::Imported))), lines, rows: rows.into_iter().map(|(_, a, b)| (a, b)).collect() }
+    Summary { whole: !r.stopped && r.error.is_none(), title: t::library_zotero_done(count(|s| matches!(s, Status::Imported))), lines, rows: rows.into_iter().map(|(_, a, b)| (a, b)).collect() }
 }
 
 /// A problem in words, `same` of its kind with one file, and its place in the list: the worst first.

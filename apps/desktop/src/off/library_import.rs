@@ -13,6 +13,14 @@ use std::time::Duration;
 pub struct Import;
 
 pub fn start(_s: &mut App, _tx: &mut Tx) {}
+pub(super) fn from_welcome(_s: &mut App) {}
+pub(super) fn find() {}
+pub(super) fn here() -> bool {
+    false
+}
+pub(super) fn news() -> bool {
+    false
+}
 pub(super) fn button(_k: &Kit) -> Option<El> {
     None
 }

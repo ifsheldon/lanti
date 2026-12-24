@@ -1,4 +1,5 @@
-//! The welcome (spec 10.1): a greeting, then three short screens of settings, in the library tab
+//! The welcome (spec 10.1): a greeting, then three short screens of settings (and one that
+//! offers to bring in Zotero's library, when there is one here), in the library tab
 //! while there is no global project, or asked for again from the menu. Never a dialog, and never
 //! in the way of a PDF the app was opened with. Return goes on, every choice has its default and
 //! applies as it's made, and what's left undone when the app quits goes on from the same screen.
@@ -12,7 +13,7 @@
 use super::first_run::{self, about, field, label};
 #[cfg(not(target_arch = "wasm32"))]
 use super::resident;
-use super::{Load, tour};
+use super::{Load, import, tour};
 use crate::app::App;
 use crate::default_app;
 use crate::privacy::{self, Pane};
@@ -37,6 +38,8 @@ pub enum Screen {
     Hello,
     Look,
     Folder,
+    /// Only when it has something to offer ([`offers_zotero`]).
+    Zotero,
     System,
 }
 
@@ -73,6 +76,9 @@ pub(super) fn start(f: &mut first_run::Form) {
     let st = stored();
     f.at = st.screen;
     f.fresh = st.fresh;
+    if f.at.is_some() {
+        import::find();
+    }
     if let Some(folder) = st.folder {
         f.folder = TextEdit::new(folder);
     }
@@ -94,6 +100,7 @@ pub fn again(s: &mut App, tx: &mut Tx) {
         crate::settings::leave(s, tx);
     }
     super::show(s);
+    import::find();
     let folder = s.library.global.clone();
     let f = &mut s.library.first;
     f.again = !matches!(s.library.load, Load::NoProject);
@@ -139,10 +146,12 @@ fn on(s: &mut App, tx: &mut Tx) {
             first_run::set_name(&s.library.first.name.text);
             s.library.first.settings_name = TextEdit::new(first_run::user_name().unwrap_or_default());
             tx.blur();
+            import::find();
             go(s, Screen::Look);
         }
         Some(Screen::Look) => go(s, Screen::Folder),
         Some(Screen::Folder) => folder(s, tx),
+        Some(Screen::Zotero) => import::from_welcome(s),
         Some(Screen::System) => {
             let f = &s.library.first;
             let (tools, pdf, files) = (f.tools, f.pdf, f.files);
@@ -176,12 +185,32 @@ fn folder(s: &mut App, tx: &mut Tx) {
             st.folder = Some(folder);
         });
     }
-    if short { finish(s) } else { go(s, Screen::System) }
+    if short {
+        finish(s);
+    } else {
+        let next = if offers_zotero(s) { Screen::Zotero } else { Screen::System };
+        go(s, next);
+    }
+}
+
+/// Whether the import from Zotero is offered: Zotero has a library on this computer, and the one
+/// here is new. One that was there already has had its import, or didn't want one.
+fn offers_zotero(s: &App) -> bool {
+    let f = &s.library.first;
+    import::here() && (f.again || f.fresh || !first_run::existing(s))
+}
+
+/// Everything came over from Zotero, and its summary is read.
+pub(super) fn imported(s: &mut App) {
+    if up(s) == Some(Screen::Zotero) {
+        go(s, Screen::System);
+    }
 }
 
 fn back(s: &mut App) {
     match up(s) {
-        Some(Screen::System) => go(s, Screen::Folder),
+        Some(Screen::System) if offers_zotero(s) => go(s, Screen::Zotero),
+        Some(Screen::System | Screen::Zotero) => go(s, Screen::Folder),
         Some(Screen::Folder) => go(s, Screen::Look),
         _ => go(s, Screen::Hello),
     }
@@ -222,12 +251,13 @@ fn language(k: &Kit) -> El {
     Button::new(crate::i18n::choice_name()).variant(ButtonVariant::Neutral).control_size(ControlSize::Regular).on_press(crate::i18n::menu).build(k).key("language")
 }
 
-/// Which of the three screens of settings this is.
-fn dots(at: Screen, k: &Kit) -> El {
-    const ALL: [Screen; 3] = [Screen::Look, Screen::Folder, Screen::System];
-    let n = ALL.iter().position(|s| *s == at).unwrap_or(0);
+/// Which of the screens after the greeting this is.
+fn dots(s: &App, at: Screen, k: &Kit) -> El {
+    let zotero = at == Screen::Zotero || offers_zotero(s);
+    let all: Vec<Screen> = [Screen::Look, Screen::Folder, Screen::Zotero, Screen::System].into_iter().filter(|s| zotero || *s != Screen::Zotero).collect();
+    let n = all.iter().position(|s| *s == at).unwrap_or(0);
     let dot = |i: usize| el().size(6.0, 6.0).radius(3.0).fill(if i == n { k.c.text_accent } else { k.c.border_base });
-    row().key("welcome-dots").role("img").label(t::welcome_step(n as u64 + 1, ALL.len() as u64)).gap(8.0).children((0..ALL.len()).map(dot))
+    row().key("welcome-dots").role("img").label(t::welcome_step(n as u64 + 1, all.len() as u64)).gap(8.0).children((0..all.len()).map(dot))
 }
 
 fn buttons(s: &App, at: Screen, k: &Kit) -> El {
@@ -235,6 +265,7 @@ fn buttons(s: &App, at: Screen, k: &Kit) -> El {
     let words = match at {
         Screen::Hello => t::welcome_begin(),
         Screen::Folder if first_run::existing(s) && !f.again => t::library_use_this(),
+        Screen::Zotero => t::library_import_zotero(),
         _ => t::welcome_continue(),
     };
     let ghost = |words: &str, key: &str, f: fn(&mut App)| Button::new(words.to_string()).variant(ButtonVariant::Ghost).on_press(f).build(k).key(key.to_string());
@@ -247,6 +278,8 @@ fn buttons(s: &App, at: Screen, k: &Kit) -> El {
         .children((at != Screen::Hello).then(|| ghost(t::back(), "welcome-back", back)))
         .child(el().grow(1.0))
         .children(away)
+        // Leaves out this alone: the screen after it is still asked.
+        .children((at == Screen::Zotero).then(|| ghost(t::welcome_skip(), "welcome-skip-zotero", |s| go(s, Screen::System))))
         .child(Button::new(words).variant(ButtonVariant::Submit).shortcut("↩").on_press(on).build(k).key("welcome-go").default_button())
 }
 
@@ -256,10 +289,11 @@ pub fn screen(s: &App, at: Screen, k: &Kit, dark: bool) -> El {
         Screen::Hello => hello(s, k, dark),
         Screen::Look => look(s, k, dark),
         Screen::Folder => place(s, k, dark),
+        Screen::Zotero => zotero(s, k, dark),
         Screen::System => system(s, k, dark),
     };
-    let head = (at != Screen::Hello).then(|| dots(at, k));
-    let foot = (at != Screen::Hello).then(|| about(t::welcome_later(), k));
+    let head = (at != Screen::Hello).then(|| dots(s, at, k));
+    let foot = (at != Screen::Hello).then(|| about(if at == Screen::Zotero { t::welcome_zotero_later() } else { t::welcome_later() }, k));
     let column = col().key(format!("welcome-{at:?}")).w_full().max_w(W).gap(24.0).children(head).children(body).children(foot).child(buttons(s, at, k));
     // The language where someone who can't read these words finds it.
     let corner = (at == Screen::Hello).then(|| row().key("welcome-corner").w_full().px(16.0).pt(16.0).child(el().grow(1.0)).child(language(k)));
@@ -393,6 +427,13 @@ fn place(s: &App, k: &Kit, dark: bool) -> Vec<El> {
         place,
         recog,
     ]
+}
+
+/// The import itself is the menu's own dialog, over this.
+fn zotero(s: &App, k: &Kit, dark: bool) -> Vec<El> {
+    let into = s.library.global.as_ref().map_or_else(|| crate::brand::NAME.to_string(), |root| s.library.back.name_of(root));
+    let line = |words: String| text(words).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
+    vec![col().w_full().gap(8.0).child(title(t::library_zotero_title().to_string(), dark)).child(line(t::welcome_zotero_here().to_string())).child(line(t::library_zotero_about(into)))]
 }
 
 /// Checkboxes: what's here waits for Continue.

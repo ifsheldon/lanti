@@ -46,7 +46,8 @@ Lanti asks a few things. You can press Return all the way through and change any
 1. **What to call you.** Your name goes on the annotations you add, to tell them from those an agent adds. You can leave it empty.
 2. **How it looks.** Language, light or dark, and a colour.
 3. **Where your library goes.** A `Lanti` folder in Documents, unless you choose another. If the folder you choose has a library in it already, Lanti uses that one. It also asks whether to recognise PDFs automatically, which [sends their first pages to Zotero’s service](/docs/privacy/).
-4. **How it fits into your computer.** Whether to open PDFs, and `.bib` and `.ris` files, with Lanti, install the `lanti` command and the instructions for agents, and, on macOS, stay in the background.
+4. **Your Zotero library**, if there is one on this computer: [copy it into Lanti](/docs/zotero/) now, or skip this and do it later from the File menu.
+5. **How it fits into your computer.** Whether to open PDFs, and `.bib` and `.ris` files, with Lanti, install the `lanti` command and the instructions for agents, and, on macOS, stay in the background.
 
 ## Add your first paper {#first-paper}
 

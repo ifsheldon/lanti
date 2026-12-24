@@ -42,6 +42,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= tour::poll(s);
     changed |= tools::poll(s);
     changed |= default_files::news();
+    changed |= super::import::news();
     changed |= notice::poll(s, tx);
     detail::poll(s);
     #[cfg(not(target_arch = "wasm32"))]

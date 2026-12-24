@@ -4,7 +4,7 @@ Lanti can copy your whole Zotero library: items, collections, tags, notes, files
 
 ## Import {#import}
 
-1. In an empty library, click “Import from Zotero…”, or choose it in the File menu.
+1. The first time you open Lanti, it offers this if you have Zotero. Later, choose “Import from Zotero…” in the File menu, or click it in an empty library.
 2. Lanti finds your Zotero library by itself. If it doesn’t, choose the folder with `zotero.sqlite` in it.
 3. Choose what to import. Besides My Library you can pick group libraries, and each goes into a collection of its own name.
 4. Click “Import”.
