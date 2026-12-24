@@ -1,6 +1,8 @@
 {
 	"lanti_name": "Lanti",
 	"lanti_extensionName": "Lanti Connector",
+	"extension_description": "Guarda artículos y referencias del navegador en Lanti, el gestor de referencias de tu ordenador",
+	"extension_defaultTitle": "Guardar en Lanti",
 	"lanti_saveWebpage": "Guardar en $1 (página web)",
 	"lanti_open": "Abrir $1",
 	"lanti_notOpen_title": "$1 no está abierto",

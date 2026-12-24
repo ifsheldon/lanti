@@ -1,6 +1,8 @@
 {
 	"lanti_name": "Lanti",
 	"lanti_extensionName": "Коннектор Lanti",
+	"extension_description": "Сохраняет статьи и ссылки из браузера в Lanti — менеджер литературы на вашем компьютере",
+	"extension_defaultTitle": "Сохранить в Lanti",
 	"lanti_saveWebpage": "Сохранить в $1 (веб-страница)",
 	"lanti_open": "Открыть $1",
 	"lanti_notOpen_title": "Приложение $1 не открыто",

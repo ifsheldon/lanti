@@ -152,23 +152,19 @@ extension/build.sh
 
 - **扩展要自带全部代码。** Chrome 的 [Manifest V3 规则](https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements)和 Firefox 的[附加组件政策](https://extensionworkshop.com/documentation/publish/add-on-policies/)都不许从外面取代码来执行。脚本随扩展打包正好符合。以后若改成由兰亭提供脚本，先弄清楚从本机应用取算不算：Chrome 只写明沙盒页面和 iframe 不受这条限制，两家都没有提到本机应用。
 - **名字要和 Zotero 明显不同**，不用它的商标和图标。
-- **隐私说明。** 读取用户打开的网页，在 Chrome 看来就是处理用户数据，只在本机处理也算：要有隐私政策，在界面里说清楚并让用户同意。Firefox 从 2025-11-03 起，新扩展必须在 manifest 里写 `data_collection_permissions`。传给本机的兰亭算不算“传输数据”，文档没写，提交前要问。
+- **隐私说明。** 读取用户打开的网页，在 Chrome 看来就是处理用户数据，只在本机处理也算：要有隐私政策，在界面里说清楚并让用户同意。Firefox 从 2025-11-03 起，新扩展必须在 manifest 里写 `data_collection_permissions`。Mozilla 的政策把交给浏览器以外的程序也算传输，没有给本机的程序开例外，所以照“传输”申报（规格 7.5）。
 - **能重现的构建。** 用了打包或压缩工具，就要把源码和构建步骤交给 Mozilla，他们构建出来的必须和提交的一模一样。
 
 三家商店都上架。所有者 2026-12-24 把三个开发者账号都注册好了，近期就提交；Safari 的随签名的应用。Chrome 审得最慢，材料齐了就先交它，Edge 用同一个包。
 
-提交之前：
+提交之前（要填的内容在 [connector-stores.md](connector-stores.md)）：
 
 - [x] Mozilla、Chrome 和 Edge 的开发者账号，由所有者来开（2026-12-24）。
 - [ ] 在 Firefox 里跑一遍（见“还缺环境的”）：构建出来以后还没有在 Firefox 里打开过。
-- [ ] Firefox 的清单里写 `data_collection_permissions`，新扩展没有它不能提交。先问清楚“只传给本机的兰亭”该填哪一种；填了以后最低版本可能要从 128 往上提。
+- [ ] 先公开发布应用、更新官网。没有应用，审核员试不了扩展；隐私页的新文字也要在官网上。
 - [ ] 扩展自己的版本号。现在取应用的版本，去掉了 `-alpha.2` 这样的后缀，所以两个 alpha 版的扩展都是 0.1.0；商店不收版本号没变的包。
-- [ ] 去掉用不上的权限，剩下的每一项写明理由，Chrome 逐项要。所有网站的访问权、`cookies`、`webRequest` 是审核最看重的；Firefox 的包还开着 `unsafe-eval`。
-- [ ] 隐私政策，放到官网。官网的隐私页已经有一节讲扩展，商店要的是单独能链接到的一份，写明读什么、传到哪里、不收集什么。
 - [ ] 界面里说清楚扩展读取用户点按钮时的那一页，照 Chrome 的要求让用户同意。
-- [ ] 商店的图标、截图、说明，至少中英文。名字和说明里不能让人以为是 Zotero 出的。
-- [ ] 构建可重现：依赖已锁定，同一台机器上构建两次结果相同；还没有在另一台机器上比过。交给 Mozilla 的源码包要能只靠里面的说明构建出来，包括 `zotero-pins/` 里的三个子模块。
-- [ ] 打包成商店要的 zip。现在的发布流程只为 Safari 构建扩展。
+- [ ] 在 Linux 上从源码包构建一次，和这里的比。同一台 Mac 上从源码包构建，结果逐字节相同；Mozilla 的审核员用 Ubuntu。
 
 上架之后：
 

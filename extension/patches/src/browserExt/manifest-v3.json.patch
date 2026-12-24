@@ -7,7 +7,7 @@
  	"manifest_version": 3,
  	"version": "AUTOFILLED",
  	"description": "__MSG_extension_description__",
-@@ -12,16 +12,9 @@
+@@ -12,17 +12,10 @@
  		},
  		"default_title": "__MSG_extension_defaultTitle__"
  	},
@@ -22,9 +22,11 @@
 -			"path": "styleInterceptRules.json"
 -		}]
 -	},
- 	"optional_permissions": ["management", "clipboardWrite"],
+-	"optional_permissions": ["management", "clipboardWrite"],
++	"optional_permissions": ["clipboardWrite"],
  	"background": {
  		"service_worker": "background-worker.js"
+ 	},
 @@ -31,23 +24,6 @@
  			"matches": ["http://*/*", "https://*/*"],
  			"run_at": "document_start",

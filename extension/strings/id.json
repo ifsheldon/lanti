@@ -1,6 +1,8 @@
 {
 	"lanti_name": "Lanti",
 	"lanti_extensionName": "Konektor Lanti",
+	"extension_description": "Simpan makalah dan referensi dari peramban ke Lanti, pengelola referensi di komputer Anda",
+	"extension_defaultTitle": "Simpan ke Lanti",
 	"lanti_saveWebpage": "Simpan ke $1 (halaman web)",
 	"lanti_open": "Buka $1",
 	"lanti_notOpen_title": "$1 tidak terbuka",

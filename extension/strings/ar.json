@@ -1,6 +1,8 @@
 {
 	"lanti_name": "Lanti",
 	"lanti_extensionName": "موصل Lanti",
+	"extension_description": "احفظ الأوراق البحثية والمراجع من المتصفح في Lanti، برنامج إدارة المراجع على حاسوبك",
+	"extension_defaultTitle": "حفظ في Lanti",
 	"lanti_saveWebpage": "حفظ في $1 (صفحة ويب)",
 	"lanti_open": "فتح $1",
 	"lanti_notOpen_title": "$1 غير مفتوح",

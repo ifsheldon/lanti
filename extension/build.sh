@@ -7,6 +7,9 @@
 #   extension/build.sh again      the same from target/extension/source as it is now: to work on it
 #   extension/build.sh save       write what was changed in target/extension/source back to
 #                                 overlay/, patches/ and removed.txt
+#   extension/build.sh pack       what the stores take, from what is built, into target/extension/stores:
+#                                 a zip for Chrome and Edge, one for Firefox, and the sources that
+#                                 Mozilla builds it from again (SOURCE.md)
 #
 # LANTI_PINS names another folder of pins.
 #
@@ -113,9 +116,50 @@ build() {
 	echo "$out/safari"
 }
 
+# zipped <zip> <folder>: the folder's files, in one order and with one date, so that the same files
+# make the same zip. Empty folders too: upstream's build stops without the ones it means to delete.
+zipped() {
+	find "$2" -exec touch -h -t 202601010000 {} +
+	rm -f "$1"
+	(cd "$2" && find . -type f -o -type d -empty | sed 's|^\./||' | LC_ALL=C sort | TZ=UTC zip -q -X "$1" -@)
+	echo "$1"
+}
+
+pack() {
+	local stores="$out/stores" version name stage
+	[ -f "$out/chrome/manifest.json" ] && [ -f "$out/firefox/manifest.json" ] || fail "Nothing to pack: build first"
+	version="$(jq -r .version "$out/firefox/manifest.json")"
+	[ "$version" = "$(jq -r .version "$out/chrome/manifest.json")" ] || fail "Chrome's and Firefox's differ in version: build again"
+	name="lanti-connector-$version"
+	rm -rf "$stores"
+	mkdir -p "$stores"
+	stage="$(mktemp -d)"
+	trap 'rm -rf "${stage:?}"' RETURN
+	export TZ=UTC
+	cp -R "$out/chrome" "$out/firefox" "$stage/"
+	find "$stage" -name .DS_Store -delete
+	zipped "$stores/$name-chrome.zip" "$stage/chrome"
+	zipped "$stores/$name-firefox.zip" "$stage/firefox"
+
+	# Of Zotero itself the build takes only the interface: words and icons
+	local source="$stage/source" pin
+	mkdir -p "$source/apps/desktop/assets/icon/png" "$source/zotero-pins/zotero"
+	cp "$here/SOURCE.md" "$source/README.md"
+	cp "$root/LICENSE" "$source/"
+	rsync -a --exclude=.DS_Store "$here" "$source/"
+	cp "$root/apps/desktop/Cargo.toml" "$source/apps/desktop/"
+	cp "$root"/apps/desktop/assets/icon/png/icon-{16,32,64,128}.png "$source/apps/desktop/assets/icon/png/"
+	for pin in zotero-connectors translators; do
+		rsync -a --no-links -q --exclude=.git --exclude=.DS_Store --exclude=node_modules "$pins/$pin" "$source/zotero-pins/"
+	done
+	rsync -a --no-links --exclude=.DS_Store "$pins/zotero/chrome" "$pins/zotero/COPYING" "$source/zotero-pins/zotero/"
+	zipped "$stores/$name-source.zip" "$source"
+}
+
 case "${1:-}" in
 	"") fresh_source; build ;;
 	again) [ -d "$source" ] || fresh_source; build ;;
 	save) save ;;
-	*) fail "build.sh [again|save]" ;;
+	pack) pack ;;
+	*) fail "build.sh [again|save|pack]" ;;
 esac

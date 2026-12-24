@@ -1,6 +1,8 @@
 {
 	"lanti_name": "Lanti",
 	"lanti_extensionName": "Lanti コネクタ",
+	"extension_description": "ブラウザで見ている論文や文献情報を、コンピュータ上の文献管理アプリ Lanti に保存します",
+	"extension_defaultTitle": "Lanti に保存",
 	"lanti_saveWebpage": "$1 に保存（ウェブページ）",
 	"lanti_open": "$1 を開く",
 	"lanti_notOpen_title": "$1 が開いていません",

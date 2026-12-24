@@ -1,6 +1,8 @@
 {
 	"lanti_name": "Lanti",
 	"lanti_extensionName": "Lanti Connector",
+	"extension_description": "Save papers and references from your browser to Lanti, the reference manager on your computer",
+	"extension_defaultTitle": "Save to Lanti",
 	"lanti_saveWebpage": "Save to $1 (web page)",
 	"lanti_open": "Open $1",
 	"lanti_notOpen_title": "$1 isn’t open",

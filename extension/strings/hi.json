@@ -1,6 +1,8 @@
 {
 	"lanti_name": "Lanti",
 	"lanti_extensionName": "Lanti कनेक्टर",
+	"extension_description": "ब्राउज़र से शोधपत्र और संदर्भ अपने कंप्यूटर के संदर्भ प्रबंधक Lanti में सहेजें",
+	"extension_defaultTitle": "Lanti में सहेजें",
 	"lanti_saveWebpage": "$1 में सहेजें (वेब पेज)",
 	"lanti_open": "$1 खोलें",
 	"lanti_notOpen_title": "$1 खुला नहीं है",

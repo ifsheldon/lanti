@@ -1,6 +1,8 @@
 {
 	"lanti_name": "Lanti",
 	"lanti_extensionName": "Lanti 커넥터",
+	"extension_description": "브라우저에서 보는 논문과 참고문헌을 컴퓨터의 문헌 관리 앱 Lanti에 저장합니다",
+	"extension_defaultTitle": "Lanti에 저장",
 	"lanti_saveWebpage": "$1에 저장(웹 페이지)",
 	"lanti_open": "$1 열기",
 	"lanti_notOpen_title": "$1이(가) 열려 있지 않습니다",

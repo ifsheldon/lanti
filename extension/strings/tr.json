@@ -1,6 +1,8 @@
 {
 	"lanti_name": "Lanti",
 	"lanti_extensionName": "Lanti Bağlayıcısı",
+	"extension_description": "Tarayıcınızdaki makaleleri ve kaynakları bilgisayarınızdaki kaynak yöneticisi Lanti’ye kaydeder",
+	"extension_defaultTitle": "Lanti’ye kaydet",
 	"lanti_saveWebpage": "$1 içine kaydet (web sayfası)",
 	"lanti_open": "$1 uygulamasını aç",
 	"lanti_notOpen_title": "$1 açık değil",
