@@ -280,7 +280,7 @@ impl Store {
 
     pub fn attachment(&self, hash: &str) -> Result<Option<AttachmentState>> {
         check_hash(hash)?;
-        let row = self.db.row("SELECT hash, page, offset, fit, zoom, status, opened_at FROM attachment WHERE hash = ?1", vec![hash.into()])?;
+        let row = self.db.row(&format!("{ATTACHMENTS} WHERE hash = ?1"), vec![hash.into()])?;
         Ok(row.map(|r| attachment_from(&r)))
     }
 
@@ -288,16 +288,13 @@ impl Store {
     /// row or an opening tab reads its state without asking the store: 5000 rows read in 1.8 ms
     /// (median of seven, release build, Linux on NVMe), about 150 bytes each in memory.
     pub fn attachments(&self) -> Result<Vec<AttachmentState>> {
-        let rows = self.db.rows("SELECT hash, page, offset, fit, zoom, status, opened_at FROM attachment", vec![])?;
+        let rows = self.db.rows(ATTACHMENTS, vec![])?;
         Ok(rows.iter().map(|r| attachment_from(r)).collect())
     }
 
     /// Attachments by when they were last opened, the latest first; never-opened ones aren't listed.
     pub fn recent_attachments(&self, limit: usize) -> Result<Vec<AttachmentState>> {
-        let rows = self.db.rows(
-            "SELECT hash, page, offset, fit, zoom, status, opened_at FROM attachment WHERE opened_seq IS NOT NULL ORDER BY opened_seq DESC LIMIT ?1",
-            vec![i64::try_from(limit).unwrap_or(i64::MAX).into()],
-        )?;
+        let rows = self.db.rows(&format!("{ATTACHMENTS} WHERE opened_seq IS NOT NULL ORDER BY opened_seq DESC LIMIT ?1"), vec![i64::try_from(limit).unwrap_or(i64::MAX).into()])?;
         Ok(rows.iter().map(|r| attachment_from(r)).collect())
     }
 
@@ -395,18 +392,8 @@ impl Store {
     /// The item's key changed from `old` to `new` (after `lib rename`): its row moves. A row
     /// already under `new` (left by an item that no longer exists) is replaced. Whether a row moved.
     pub fn rename_item(&self, project: &Path, old: &str, new: &str) -> Result<bool> {
-        if old == new {
-            return Ok(self.item(project, old)?.is_some());
-        }
-        let p = project_key(project);
-        self.db.tx(|db| {
-            if db.row("SELECT 1 FROM item WHERE project = ?1 AND key = ?2", vec![p.as_str().into(), old.into()])?.is_none() {
-                return Ok(false);
-            }
-            db.exec("DELETE FROM item WHERE project = ?1 AND key = ?2", vec![p.as_str().into(), new.into()])?;
-            db.exec("UPDATE item SET key = ?3 WHERE project = ?1 AND key = ?2", vec![p.as_str().into(), old.into(), new.into()])?;
-            Ok(true)
-        })
+        let sql = "UPDATE OR REPLACE item SET key = ?3 WHERE project = ?1 AND key = ?2";
+        Ok(self.db.exec(sql, vec![project_key(project).into(), old.into(), new.into()])? > 0)
     }
 
     /// The item `old` of the project `from` was copied or moved (`moved`) into the project `to`, as
@@ -551,6 +538,9 @@ fn u32_of(n: i64) -> u32 {
 fn f32_of(x: f64) -> f32 {
     x as f32
 }
+
+/// Attachments, in the columns [`attachment_from`] reads.
+const ATTACHMENTS: &str = "SELECT hash, page, offset, fit, zoom, status, opened_at FROM attachment";
 
 fn attachment_from(r: &[Val]) -> AttachmentState {
     let position = r[1].int().map(|page| Position { page: u32_of(page), offset: f32_of(r[2].real().unwrap_or(0.0)) });
