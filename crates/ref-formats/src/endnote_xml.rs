@@ -581,7 +581,7 @@ fn escaped(s: &str) -> String {
             '\r' if chars.peek() == Some(&'\n') => {}
             '\r' | '\n' => out.push_str("&#xD;"),
             '\t' => out.push(' '),
-            c if c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}') => {}
+            c if !xml::allowed(c) => {}
             c => out.push(c),
         }
     }

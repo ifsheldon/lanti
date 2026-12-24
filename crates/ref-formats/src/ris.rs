@@ -892,13 +892,12 @@ fn apply(item: &mut Item, field: &str, value: Value) {
 }
 
 /// `dateRIStoZotero`: `YYYY/MM/DD/other` (all but the year optional, zeros meaning unknown) as
-/// `YYYY-MM-DD`; an access date as an SQL date and time; anything else as it is, except a month
-/// and day without a year, which waits for `PY` behind `0000`.
+/// `YYYY-MM-DD`; an access date as an SQL date and time; `c2003` as its year; anything else as it
+/// is. (Zotero's puts `0000` before what has no year, for `PY` to replace, and keeps it when there
+/// is no `PY`: `in press` was the year 0000. Here [`complete`] looks for the year.)
 fn date(ris: &str, field: &str) -> String {
     static FULL: OnceLock<Regex> = OnceLock::new();
-    static YEAR: OnceLock<Regex> = OnceLock::new();
-    static DAY: OnceLock<Regex> = OnceLock::new();
-    static WORD: OnceLock<Regex> = OnceLock::new();
+    static COPYRIGHT: OnceLock<Regex> = OnceLock::new();
     let mut parts: Vec<String> = Vec::new();
     let mut time_check = None;
     if let Some(c) = re(&FULL, r"^(\d+)(?:/(\d{0,2})(?:/(\d{0,2})(?:(?:/|\s)([^/]*))?)?)?$").captures(ris) {
@@ -910,13 +909,8 @@ fn date(ris: &str, field: &str) -> String {
         }
         time_check = c.get(4).map(|m| m.as_str().to_string());
     } else {
-        let y = re(&YEAR, r"(?-u:\b)\d{4}(?-u:\b)").find(ris);
-        let d = re(&DAY, r"(?-u:\b)(?:[1-3]\d|[1-9])(?-u:\b)").find(ris);
-        let w = re(&WORD, r"[A-Za-z]+").find(ris);
-        if y.is_none()
-            && let Some(w) = w
-        {
-            return format!("0000 {}{}", w.as_str(), d.map_or_default(|d| format!(" {}", d.as_str())));
+        if let Some(y) = re(&COPYRIGHT, r"(?i)^[cp©℗]\s?(\d{4})$").captures(ris.trim()).and_then(|c| c.get(1)) {
+            return y.as_str().to_string();
         }
         if field != "accessDate" {
             return ris.to_string();
@@ -989,9 +983,11 @@ fn complete(item: &mut Item, b: Backups) {
         match item.get(field).map(str::to_string) {
             None => item.set(field, Some(v)),
             Some(have) => {
-                static ZEROS: OnceLock<Regex> = OnceLock::new();
-                let replaced = re(&ZEROS, r"(?-u:\b)0000(?-u:\b)").replace(&have, regex::NoExpand(&v)).into_owned();
-                item.set(field, Some(replaced));
+                // `Spring`, `Jan 5`: the year was in the other tag.
+                static YEAR: OnceLock<Regex> = OnceLock::new();
+                if !re(&YEAR, r"\d{4}").is_match(&have) && !have.contains(&v) {
+                    item.set(field, Some(format!("{v} {have}")));
+                }
             }
         }
     }

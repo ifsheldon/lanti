@@ -88,9 +88,16 @@ pub fn write(items: &[Item], comments: &[Comment], target: Target) -> String {
             let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xml><records>\n");
             let said = |out: &mut String, at: usize| {
                 for c in comments.iter().filter(|c| c.entry == at) {
-                    // `--` can't be in an XML comment.
                     out.push_str("<!-- ");
-                    out.push_str(&c.text.replace("--", "- -"));
+                    // `--` can't be in an XML comment: no reader takes the file.
+                    let mut dash = false;
+                    for c in c.text.chars().filter(|c| xml::allowed(*c)) {
+                        if dash && c == '-' {
+                            out.push(' ');
+                        }
+                        dash = c == '-';
+                        out.push(c);
+                    }
                     out.push_str(" -->\n");
                 }
             };

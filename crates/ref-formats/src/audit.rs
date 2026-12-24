@@ -36,7 +36,7 @@ const HOUSEKEEPING: &[&str] = &["TY", "ER", "RT", "VR", "FN", "PT", "DT", "0", "
 const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 /// The text's words as they are compared: lowercase, without marks, numbers without zeros at
-/// their start, and a month's name as its number.
+/// their start (`c2003` is one), and a month's name as its number.
 fn words(s: &str) -> Vec<String> {
     use unicode_normalization::UnicodeNormalization;
     let plain = unescape_html(s);
@@ -45,6 +45,8 @@ fn words(s: &str) -> Vec<String> {
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .map(|w| {
+            // `c2003` is the year.
+            let w = w.strip_prefix(['c', 'p']).filter(|y| y.len() == 4 && y.bytes().all(|b| b.is_ascii_digit())).unwrap_or(w);
             if w.bytes().all(|b| b.is_ascii_digit()) {
                 let n = w.trim_start_matches('0');
                 return if n.is_empty() { "0".to_string() } else { n.to_string() };
@@ -171,7 +173,7 @@ pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
             continue;
         }
         let base = base_field(&before.item_type, field);
-        let there = after.get(field).or_else(|| after.legacy(base)).or_else(|| after.in_extra(field));
+        let there = after.get(field).or_else(|| after.legacy(base)).or_else(|| after.in_extra(if field == "citationKey" { "Citation Key" } else { field }));
         let same = there.is_some_and(|t| squashed(t) == squashed(value));
         if same {
             continue;

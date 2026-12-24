@@ -91,6 +91,30 @@ fn an_identifier_given_twice_converts() {
     assert!(code == 0 && bib.contains("doi = {10.1234/x}") && bib.contains("note = {DOI: 10.9/other}"), "{v}");
 }
 
+/// `<` is a character of a DOI and of a formula, not only a tag's start.
+#[test]
+fn what_is_between_angle_brackets_stays() {
+    let doi = "10.1002/(SICI)1097-0258(19980815)17:15<1661::AID-SIM968>3.0.CO;2-2";
+    let ris = format!("TY  - JOUR\r\nTI  - A <i>model</i> for p<0.05 and q>3\r\nPY  - 1998\r\nDO  - {doi}\r\nER  - \r\n");
+    let (d, ..) = folder("angle", &[("a.ris", &ris)]);
+    let (v, _) = json(&d, &["convert", "a.ris", "--to", "csl-json", "--strict"]);
+    let items: Value = serde_json::from_str(v["text"].as_str().unwrap()).unwrap();
+    assert_eq!((&items[0]["DOI"], &items[0]["title"]), (&json!(doi), &json!("A model for p<0.05 and q>3")), "{v}");
+}
+
+/// A rule of dashes in a comment made a file no XML reader takes; a date with no year, the year 0.
+#[test]
+fn what_is_written_reads_back() {
+    let ris = "TY  - JOUR\r\nTI  - Forthcoming\r\nPY  - in press\r\nER  - \r\n";
+    let (d, ..) = folder("back", &[("a.bib", "%---- Books ---- \u{7}\n@book{a, title = {A}}\n"), ("b.ris", ris)]);
+    assert!(run(&d, &["convert", "a.bib", "-o", "a.xml", "--strict"]).status.success());
+    let (v, _) = json(&d, &["convert", "a.xml", "--to", "bibtex"]);
+    let text = v["text"].as_str().unwrap();
+    assert!(text.contains("Books") && text.contains("title = {A}"), "{v}");
+    let (v, _) = json(&d, &["convert", "b.ris", "--strict"]);
+    assert!(v["text"].as_str().unwrap().contains("year = {in press}"), "{v}");
+}
+
 #[test]
 fn convert_says_what_it_loses() {
     let ris = "TY  - JOUR\r\nAU  - Jumper, John\r\nTI  - Highly accurate protein structure prediction\r\nT2  - Nature\r\nPY  - 2021\r\nAD  - DeepMind, London\r\nCN  - QH505\r\nER  - \r\n";

@@ -8,6 +8,11 @@ use roxmltree::Node;
 
 pub type N<'a, 'i> = Node<'a, 'i>;
 
+/// Whether XML 1.0 can hold `c`, escaped or not: one it can't makes the file one no reader takes.
+pub(crate) fn allowed(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{fffd}' | '\u{10000}'..)
+}
+
 /// Element children of `n` named `name`.
 pub fn children<'a, 'i>(n: N<'a, 'i>, name: &'a str) -> impl Iterator<Item = N<'a, 'i>> + 'a {
     n.children().filter(move |c| c.is_element() && c.tag_name().name() == name)
