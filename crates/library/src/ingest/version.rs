@@ -2,8 +2,8 @@
 //! its arXiv paper.
 
 use super::land::PdfFile;
-use super::staged::{hidden, home, into_place, reserve};
-use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, remove_path, temp_in, web};
+use super::staged::{hidden, hidden_file, home, into_place, reserve};
+use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, web};
 use crate::bibtex::Entry;
 use crate::ids::{self, EntryIds};
 use crate::item::{self, BIB_FILE, Item};
@@ -11,7 +11,6 @@ use crate::lock::LockEntry;
 use crate::net::DownloadOptions;
 use crate::scan::Library;
 use crate::{Error, Result, guard, key};
-use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 
 /// A PDF still to be downloaded.
@@ -147,7 +146,7 @@ impl Ingest<'_> {
     /// ([`web::public_url`]), and for an arXiv paper the version's own, so `lib fetch` later gets
     /// these bytes, not a newer version's.
     pub(super) fn download(&self, d: &ToDownload, dir: &Path) -> Result<Got> {
-        let to: DropGuard<PathBuf, fn(PathBuf)> = DropGuard::new(temp_in(dir, "attach"), remove_path);
+        let to = hidden_file(dir);
         reserve(&to).map_err(|e| Error::io(&*to, e))?;
         let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, https_only: d.https_only }, &to).map_err(|e| Error::new(e.kind.code(), e.message))?;
         if !looks_like_pdf(&to) {

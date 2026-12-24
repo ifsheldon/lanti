@@ -18,9 +18,6 @@
 
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-static N: AtomicU64 = AtomicU64::new(0);
 
 /// Copy the file `src` to `dst`, which must not exist yet (an existing one is an error, not
 /// replaced), by a clone where the file system makes one. `src` is followed if it is a link (the
@@ -33,7 +30,7 @@ pub fn copy_file(src: &Path, dst: &Path) -> io::Result<u64> {
     let parent = dst.parent().filter(|p| !p.is_empty()).unwrap_or_else(|| Path::new("."));
     let name = dst.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, format!("{} has no file name", dst.display())))?;
     // Hidden, so a scan or the app's watcher running meanwhile never takes it for an item.
-    let fresh = parent.join(format!(".copying-{}-{}.tmp", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    let fresh = crate::ingest::temp_in(parent, "copying");
     #[expect(clippy::create_dir, reason = "a folder made fresh: one already there is someone else's, and must be an error")]
     std::fs::create_dir(&fresh)?;
     let inside = fresh.join(name);

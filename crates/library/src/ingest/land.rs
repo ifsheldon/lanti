@@ -1,7 +1,7 @@
 //! What is ready going into the project: named, checked against what is there by now, written and
 //! put in place, all while the project is held ([`crate::guard::projects`]).
 
-use super::staged::{Staged, copy_hashing, remove_path, temp_in};
+use super::staged::{Hidden, Staged, copy_hashing, hidden_file};
 use super::version::{Relocated, Source};
 use super::{Action, AddError, AddOptions, Added, Incomplete, Ingest, PDF};
 use crate::bibtex::{Entry, Part};
@@ -11,7 +11,6 @@ use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
 use crate::net::Recognized;
 use crate::{Error, Result, collection, guard, key};
-use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 
 /// How many items are written while the project is held once: enough that catching up with the
@@ -28,7 +27,7 @@ enum At {
     /// The person's own file: copied, never moved.
     Theirs(PathBuf),
     /// Ours, under a hidden name: moved, and removed when it isn't.
-    Ours(DropGuard<PathBuf, fn(PathBuf)>),
+    Ours(Hidden),
 }
 
 /// The PDF an item gets (or, for [`super::Input::File`], the file of another kind).
@@ -48,7 +47,7 @@ impl PdfFile {
     }
 
     /// One downloaded to `path`, a name of ours.
-    pub(super) fn downloaded(path: DropGuard<PathBuf, fn(PathBuf)>, hash: String, url: Option<String>) -> Self {
+    pub(super) fn downloaded(path: Hidden, hash: String, url: Option<String>) -> Self {
         PdfFile { at: At::Ours(path), hash: Some(hash), url, ext: PDF.to_string() }
     }
 
@@ -73,7 +72,7 @@ impl PdfFile {
             At::Theirs(p) => p,
             At::Ours(p) => &**p,
         };
-        let to: DropGuard<PathBuf, fn(PathBuf)> = DropGuard::new(temp_in(dir, "attach"), remove_path);
+        let to = hidden_file(dir);
         // Ours may be moved; on another file system it is copied after all.
         if !(matches!(self.at, At::Ours(_)) && std::fs::rename(from, &*to).is_ok()) {
             let got = copy_hashing(from, &to).map_err(|e| Error::io(from, e))?;

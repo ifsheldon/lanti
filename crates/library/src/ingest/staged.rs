@@ -88,7 +88,7 @@ pub fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
 
 /// Remove a file or folder: what a [`DropGuard`] over a staging folder or a temporary file runs
 /// on every way out of an add, unless the add kept it (it isn't there any more then).
-pub(crate) fn remove_path(p: PathBuf) {
+fn remove_path(p: PathBuf) {
     // Undoing an add that failed, whose error is what's reported. What a failure here leaves is
     // a staging folder or a partial file that `sweep` takes away another day; this crate has no
     // log to put it in.
@@ -117,8 +117,13 @@ fn taken(dir: &Path) -> Error {
     Error::new("key_exists", format!("{} exists", dir.display())).at(dir)
 }
 
-/// A hidden folder, taken away again when this is dropped.
+/// A hidden file or folder, taken away again when this is dropped.
 pub type Hidden = DropGuard<PathBuf, fn(PathBuf)>;
+
+/// A hidden name in `dir` for a file on its way into an item.
+pub(super) fn hidden_file(dir: &Path) -> Hidden {
+    DropGuard::new(temp_in(dir, "attach"), remove_path)
+}
 
 /// A new hidden folder for files on their way to `to`, a collection's folder or an item's, below
 /// the reference directory `refs`: in `refs` itself, which no one renames while files are copied or
