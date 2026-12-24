@@ -220,7 +220,7 @@ fn changed(name: &str, k: &Kit, layer: &mut Vec<El>) {
     let drop = |s: &mut App, tx: &mut Tx| {
         let Some(Ask::Changed(id, how)) = s.library.files.ask.take() else { return };
         let Some(path) = find(s, id).map(|d| d.path.clone()) else { return };
-        match super::read(&path) {
+        match super::doc::read(&path) {
             Ok(c) => {
                 if let Some(d) = find(s, id) {
                     d.take(c);

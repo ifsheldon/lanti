@@ -1,0 +1,286 @@
+//! The files' tabs: opened, closed, moved, and kept for the next start.
+
+use super::doc::read;
+use super::{Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, commit, doc, find, shown_id, view};
+use crate::app::App;
+use crate::edit::Closing;
+use lanti_library::reffile::RefFile;
+use reader_i18n::t;
+use rune::Tx;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
+
+/// How many tabs there are.
+pub fn count(s: &App) -> usize {
+    s.library.files.open.len()
+}
+
+/// The id of the one showing.
+pub fn tab_shown(s: &App) -> Option<String> {
+    doc(s).map(Doc::tab)
+}
+
+pub fn tab_name(s: &App) -> Option<String> {
+    doc(s).map(Doc::name)
+}
+
+/// The files' tabs: after the pinned two, each with its × and its dot while it has changes.
+pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> Vec<rune_kit::shell::TabItem<'a, App>> {
+    use rune_kit::shell::{TabItem, TabItemStatus};
+    let on = shown_id(s);
+    let st = &s.library.files;
+    st.open
+        .iter()
+        .map(|d| {
+            let status = match () {
+                () if d.broken.is_some() => Some(TabItemStatus::Failed),
+                () if d.content.is_none() => Some(TabItemStatus::Busy),
+                () if d.dirty() => Some(TabItemStatus::Unread),
+                () => None,
+            };
+            let name = d.name();
+            let item = TabItem::new(d.tab(), if vertical { String::new() } else { name.clone() }).icon(&view::ICON).status(status).allow_drop_onto(false).help(d.path.display().to_string());
+            if !vertical {
+                return item;
+            }
+            let color = if on == Some(d.id) { k.c.text_strong } else { k.c.text_base };
+            item.decorate(move |e, _| {
+                let e = e.label(name.clone());
+                if compact {
+                    return e;
+                }
+                let label = rune::text(name).font(k.ty.ui_compact).color(color).truncate_middle().w_full().a11y_hidden();
+                e.child(rune::row().pin(Some(32.0), Some(0.0), Some(26.0), Some(0.0)).center_y().child(label))
+            })
+        })
+        .collect()
+}
+
+/// A press on the tab `id`: true when it is one of these.
+pub fn select_tab(s: &mut App, id: &str) -> bool {
+    let Some(id) = s.library.files.open.iter().find(|d| d.tab() == id).map(|d| d.id) else { return false };
+    show(s, id);
+    crate::settings::close(s);
+    true
+}
+
+pub(super) fn show(s: &mut App, id: u64) {
+    if shown_id(s) != Some(id) {
+        commit(s);
+        crate::library::show(s);
+        s.library.files.on = Some(id);
+    }
+}
+
+/// Another tab shows: what was being typed is written, as on leaving a field.
+pub fn put_away(s: &mut App) {
+    commit(s);
+    s.library.files.on = None;
+}
+
+/// The tab `at` places after the library's and the shelf's.
+pub fn show_at(s: &mut App, at: usize) {
+    if let Some(id) = s.library.files.open.get(at).map(|d| d.id) {
+        show(s, id);
+    }
+}
+
+/// Which place the one showing has.
+pub fn shown_at(s: &App) -> Option<usize> {
+    let id = shown_id(s)?;
+    s.library.files.open.iter().position(|d| d.id == id)
+}
+
+/// Moved among the files' own tabs.
+pub fn move_tab(s: &mut App, from: usize, to: usize) {
+    let open = &mut s.library.files.open;
+    if from < open.len() {
+        let d = open.remove(from);
+        open.insert(to.min(open.len()), d);
+        s.mark_dirty();
+    }
+}
+
+/// A tab's ×: true when it is one of these.
+pub fn close_tab(s: &mut App, id: &str) -> bool {
+    let Some(id) = s.library.files.open.iter().find(|d| d.tab() == id).map(|d| d.id) else { return false };
+    if commit(s) {
+        close(s, id);
+    }
+    true
+}
+
+/// Close tab, on the one showing: true when one is.
+pub fn close_shown(s: &mut App) -> bool {
+    let Some(id) = shown_id(s) else { return false };
+    if commit(s) {
+        close(s, id);
+    }
+    true
+}
+
+pub(super) fn close(s: &mut App, id: u64) {
+    if s.library.files.open.iter().any(|d| d.id == id && d.dirty()) {
+        show(s, id);
+        s.library.files.ask = Some(ask::Ask::Closing(id, Closing::Tab(id)));
+    } else {
+        drop_doc(s, id);
+    }
+}
+
+/// The tab goes: the one after it shows, or the one before, or what is behind them all.
+pub(super) fn drop_doc(s: &mut App, id: u64) {
+    let was = shown_id(s) == Some(id);
+    let st = &mut s.library.files;
+    let Some(at) = st.open.iter().position(|d| d.id == id) else { return };
+    let d = st.open.remove(at);
+    if was {
+        st.on = None;
+        if let Some(next) = st.open.get(at).or_else(|| at.checked_sub(1).and_then(|i| st.open.get(i))).map(|d| d.id) {
+            st.on = Some(next);
+        } else if !s.tabs.is_empty() {
+            crate::library::leave(s);
+        }
+    }
+    follow(s);
+    if crate::recents::enabled() && d.broken.is_none() {
+        s.recent.retain(|p| *p != d.path);
+        s.recent.insert(0, d.path);
+        s.recent.truncate(crate::app::RECENT);
+    }
+    s.mark_dirty();
+}
+
+thread_local! {
+    /// Every window's open files: one file is in one tab, whichever window is asked for it.
+    static OPEN: RefCell<Vec<(crate::windows::Id, PathBuf)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The files open changed, or where they are: watched there.
+pub(super) fn follow(s: &mut App) {
+    let me = s.id;
+    let st = &mut s.library.files;
+    st.watch.follow(st.open.iter().map(|d| (d.id, d.path.clone())).collect());
+    OPEN.with_borrow_mut(|all| {
+        all.retain(|(w, _)| *w != me);
+        all.extend(st.open.iter().map(|d| (me, d.path.clone())));
+    });
+}
+
+/// The window with a tab of the file at `path`.
+pub fn window_with(s: &App, path: &Path) -> Option<crate::windows::Id> {
+    let there = s.shared.windows.all();
+    OPEN.with_borrow(|all| all.iter().find(|(w, p)| p == path && there.contains(w)).map(|(w, _)| *w))
+}
+
+/// Whether a file's name says it holds references (a `.json` may: what is in it says).
+pub fn named(path: &Path) -> bool {
+    path.extension().is_some_and(|e| EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+/// The Open dialog's options with these files offered beside PDFs.
+pub fn openable(options: rune::FileDialogOptions) -> rune::FileDialogOptions {
+    if crate::library::ON_DISK { options.filter(t::library_reference_files(), &EXTENSIONS) } else { options }
+}
+
+/// Whether the file at `path` is one to open here: by its name, or for a name that says nothing,
+/// by what is in it.
+pub fn is(path: &Path) -> bool {
+    if !crate::library::ON_DISK {
+        return false;
+    }
+    if named(path) {
+        return !path.is_dir();
+    }
+    let maybe = path.extension().is_none_or(|e| MAYBE.iter().any(|x| e.eq_ignore_ascii_case(x)));
+    if !maybe || std::fs::metadata(path).map_or(true, |m| !m.is_file() || m.len() > SNIFF) {
+        return false;
+    }
+    let ext = path.extension().map(|e| e.to_string_lossy());
+    std::fs::read(path).is_ok_and(|b| !crate::files::has_pdf_header(&b) && RefFile::read(&b, ext.as_deref()).is_ok())
+}
+
+/// The file at `path` opened in a tab, or the tab it is in shown. False when it isn't one to
+/// open here (`App::open_path`, which every way of opening a file goes through, then goes on).
+pub fn open(s: &mut App, path: &Path) -> bool {
+    if !is(path) {
+        return false;
+    }
+    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    if let Some(h) = window_with(s, &path).filter(|w| *w != s.id).and_then(crate::windows::handle) {
+        h.update(move |s: &mut App, _: &mut Tx| {
+            open(s, &path);
+        });
+        h.open();
+        return true;
+    }
+    let start = s.tab().filter(|t| t.start).map(|t| t.id);
+    let id = match s.library.files.open.iter().find(|d| d.path == path) {
+        Some(d) => d.id,
+        None => add(s, path),
+    };
+    show(s, id);
+    // From a Start tab, as a PDF takes its place.
+    if let Some(start) = start {
+        s.close_tab_id(start);
+        show(s, id);
+    }
+    s.mark_dirty();
+    true
+}
+
+pub(super) fn add(s: &mut App, path: PathBuf) -> u64 {
+    let st = &mut s.library.files;
+    let id = FIRST + st.opened;
+    st.opened += 1;
+    st.open.push(Doc::new(id, path));
+    follow(s);
+    load(s, id);
+    id
+}
+
+/// Read the file of tab `id` on a thread.
+pub(super) fn load(s: &mut App, id: u64) {
+    let tx = s.library.files.lane.tx.clone();
+    let Some(d) = find(s, id) else { return };
+    let path = d.path.clone();
+    run(tx, move || News::Read(id, read(&path).map(Box::new)));
+}
+
+/// On a thread; here, where there can be none.
+pub(super) fn run(tx: Sender<News>, work: impl FnOnce() -> News + Send + 'static) {
+    let spawned = crate::background::spawn("reference-file", move || {
+        // Not sent: the window closed.
+        if tx.send(work()).is_ok() {
+            crate::library::wake();
+        }
+    });
+    if let Err(e) = spawned {
+        tracing::warn!("couldn't start a thread for a reference file: {e}");
+    }
+}
+
+/// The files open, and the place of the one showing, for the session.
+pub fn saved(s: &App) -> (Vec<PathBuf>, Option<usize>) {
+    if !crate::session::reopens() {
+        return (Vec::new(), None);
+    }
+    let kept = |d: &&Doc| d.broken.is_none();
+    let open: Vec<PathBuf> = s.library.files.open.iter().filter(kept).map(|d| d.path.clone()).collect();
+    let at = shown_id(s).and_then(|id| s.library.files.open.iter().filter(kept).position(|d| d.id == id));
+    (open, at)
+}
+
+/// The session's files open again.
+pub fn restore(s: &mut App, files: &[PathBuf], shown: Option<usize>) {
+    if !crate::library::ON_DISK {
+        return;
+    }
+    for (i, path) in files.iter().enumerate().filter(|(_, p)| p.is_file()) {
+        let id = add(s, path.clone());
+        if shown == Some(i) {
+            show(s, id);
+        }
+    }
+}
