@@ -9,11 +9,12 @@ use super::schema;
 use crate::out::{BIN, Fail, line, note, print_json};
 use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch;
-use lanti_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersion, Request, Services};
+use lanti_library::ingest::{self, Action, AddError, AddOptions, Added, Ingest, NewVersion, Request, Services};
 use lanti_library::net::Net;
 use lanti_library::Project;
 use schemars::JsonSchema;
 use serde::Serialize;
+use std::collections::VecDeque;
 use std::path::Path;
 
 #[derive(Args, Debug)]
@@ -257,24 +258,29 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let mut ing = Ingest::new(&mut lib, services(&net));
     // Together, for references go in many at a time; reported in the order they were given.
     let readable: Vec<(&Request, &AddOptions)> = requests.iter().flatten().map(|r| (r, &opts)).collect();
-    let mut outcomes = ing.add_all(&readable).into_iter();
+    let remember = crate::library_state::Remember::default();
+    let mut outcomes = VecDeque::with_capacity(readable.len());
+    ing.add_all(&readable, |outcome| {
+        // The BibTeX as fetched, for the update check to come (spec 7.3, 8).
+        if let Ok(Added { fetched: Some(bib), key, .. }) = &outcome
+            && !a.dry_run
+        {
+            remember.fetched(&p.root, key, bib);
+        }
+        outcomes.push_back(outcome);
+    });
     let mut results = Vec::new();
     let mut first_exit = None;
-    let remember = crate::library_state::Remember::default();
     for r in requests {
         let (label, lost, outcome) = match r {
             Err((label, f)) => (label, Vec::new(), Err(AddError::Failed(lanti_library::Error::new(f.code, f.message.clone())))),
-            Ok(req) => match outcomes.next() {
+            Ok(req) => match outcomes.pop_front() {
                 Some(outcome) => (req.label, req.lost, outcome),
                 None => break,
             },
         };
         let doc = match outcome {
             Ok(added) => {
-                // The BibTeX as fetched, for the update check to come (spec 7.3, 8).
-                if let Some(bib) = added.fetched.as_deref().filter(|_| !a.dry_run) {
-                    remember.fetched(&p.root, &added.key, bib);
-                }
                 let status = match added.action {
                     Action::Created => "added",
                     Action::Replaced => "replaced",

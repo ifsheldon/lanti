@@ -300,19 +300,17 @@ impl<'a> Ingest<'a> {
         self.land_one(ready, opts)
     }
 
-    /// Add many, each with its options: what became of each, in order. Those that need nothing
-    /// looked up (a reference file's records) go in [`BATCH`] at a time, their files written side
+    /// Add many, each with its options; `done` is told what became of each, in order, as soon as it
+    /// is known. Those that need nothing looked up (a reference file's records) go in [`BATCH`] at a time, their files written side
     /// by side: 1,000 records one by one spent 7 s waiting for the disk.
-    pub fn add_all(&mut self, reqs: &[(&Request, &AddOptions)]) -> Vec<std::result::Result<Added, AddError>> {
+    pub fn add_all(&mut self, reqs: &[(&Request, &AddOptions)], mut done: impl FnMut(std::result::Result<Added, AddError>)) {
         let at_once = |(req, opts): &(&Request, &AddOptions)| opts.to.is_none() && matches!(req.input, Input::Bib(_) | Input::Unreadable(_) | Input::Text(_));
-        let mut out = Vec::with_capacity(reqs.len());
         for group in reqs.chunk_by(|a, b| at_once(a) && at_once(b)) {
             for some in group.chunks(BATCH) {
                 let ready = some.iter().map(|(req, opts)| (self.ready(req, opts), *opts)).collect();
-                out.extend(self.land(ready));
+                self.land(ready).into_iter().for_each(&mut done);
             }
         }
-        out
     }
 
     /// All of adding `req` that needs no hold on the project: what is known of it, its PDF copied
