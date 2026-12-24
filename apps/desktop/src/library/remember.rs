@@ -763,8 +763,8 @@ pub(super) fn fetched(b: &Back, project: &Path, key: &str, bibtex: &str) {
     b.remember.borrow().send(Cmd::Fetched(project.to_path_buf(), key.to_string(), bibtex.to_string()));
 }
 
-pub fn renamed(s: &App, project: &Path, old: &str, new: &str) {
-    store(s).send(Cmd::Renamed(project.to_path_buf(), old.to_string(), new.to_string()));
+pub(super) fn renamed(b: &Back, project: &Path, old: &str, new: &str) {
+    b.remember.borrow().send(Cmd::Renamed(project.to_path_buf(), old.to_string(), new.to_string()));
 }
 
 /// An item was copied or moved into another project (paste): its fetched BibTeX goes with it,

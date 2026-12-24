@@ -3157,6 +3157,7 @@ library-why-full = Disk penuh.
 library-why-read-only = Disk hanya bisa dibaca.
 library-why-gone = “{ $name }” sudah tidak ada.
 library-why-broke = Terjadi kesalahan di dalam { $app }.
+library-why-busy = Program lain sedang mengubah proyek ini. Coba lagi sebentar lagi.
 library-unread-folders = Tidak dapat membaca { $names }
 library-unread-folders-about = Makalah di dalamnya tidak ditampilkan. { $why }
 library-unread-missing = Foldernya tidak ada. Jika ada di drive, sambungkan drive lalu coba lagi.

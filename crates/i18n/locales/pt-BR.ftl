@@ -3432,6 +3432,7 @@ library-why-full = O disco está cheio.
 library-why-read-only = O disco é somente leitura.
 library-why-gone = “{ $name }” não está mais lá.
 library-why-broke = Algo deu errado no { $app }.
+library-why-busy = Outro programa está alterando este projeto. Tente novamente em instantes.
 library-unread-folders = Não foi possível ler { $names }
 library-unread-folders-about = Os artigos que estão ali não são mostrados. { $why }
 library-unread-missing = A pasta não está lá. Se estiver em uma unidade, conecte-a e tente de novo.

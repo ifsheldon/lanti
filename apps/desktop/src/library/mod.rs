@@ -549,6 +549,17 @@ impl State {
         self.blank.renamed(from, to);
     }
 
+    /// The row selected was the item in `from`, `to` now: its new row is.
+    fn follow_row(&mut self, from: &Path, to: &Path) {
+        let Some(d) = &self.data else { return };
+        let row = |dir: &Path| dir.strip_prefix(&d.lib.project.root).ok().map(|r| r.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("/"));
+        let (Some(old), Some(new)) = (row(from), row(to)) else { return };
+        if self.table.selected_len() < 2 && self.table.cursor() == Some(old.as_str()) {
+            self.table.reset_selection();
+            self.table.select(new);
+        }
+    }
+
     /// Lets go of the items shown, so that a change to them is made in place when no other
     /// window shows them (a copy of 5,000 is a few ms); [`take_in`] takes them again.
     fn let_go(&mut self) -> Option<Picked> {
@@ -768,8 +779,11 @@ fn heard(s: &mut App, tx: &mut Tx) -> bool {
             News::Notice(words, action) => notice::show(s, words, action),
             News::Added(d) => ingest::landed(s, *d, tx),
             News::Go(todo) => moves::start(s, *todo),
+            News::Keyed(k, r) => fields::keyed(s, &k, r, tx),
+            News::Named(n, r) => collections::named(s, &n, r, tx),
             News::Renamed(from, to, moves) => {
                 s.library.moved(&from, &to);
+                s.library.follow_row(&from, &to);
                 annotations::moved(s, &from, &to, &moves);
             }
             News::Moved(moves) => {

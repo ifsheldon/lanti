@@ -17,7 +17,7 @@ use super::{Failed, KnownProject, Load, clip, complete, import, ingest, moves, n
 use crate::windows::{Id, Windows};
 use lanti_library::index::{Index, ReadItem, read_items};
 use lanti_library::listing::Listing;
-use lanti_library::Project;
+use lanti_library::{Error, Project};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -32,7 +32,11 @@ pub enum News {
     Added(Box<ingest::Done>),
     /// What this window asked for while another move ran: its turn.
     Go(Box<moves::Todo>),
-    /// An item's key was renamed in another window: its folder (from, to) and its files' names.
+    /// The key this window gave an item is its own now, at this folder; or why not.
+    Keyed(moves::NewKey, Result<PathBuf, Error>),
+    /// The collection this window named is there; or why not.
+    Named(moves::NewName, Result<(), Error>),
+    /// An item's key was renamed: its folder (from, to) and its files' names.
     Renamed(PathBuf, PathBuf, Vec<(String, String)>),
     /// Item folders moved to another place (from, to).
     Moved(Vec<(PathBuf, PathBuf)>),
@@ -180,7 +184,7 @@ impl Back {
         let left = self.news.borrow_mut().remove(&id).unwrap_or_default();
         for n in left {
             // The rest was about its own tabs.
-            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Go(_)) {
+            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Go(_) | News::Keyed(..) | News::Named(..)) {
                 self.tell(to, n);
             }
         }

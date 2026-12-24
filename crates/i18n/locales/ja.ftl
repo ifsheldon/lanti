@@ -3158,6 +3158,7 @@ library-why-full = ディスクに空き領域がありません。
 library-why-read-only = ディスクは読み出し専用です。
 library-why-gone = “{ $name }”はもうありません。
 library-why-broke = { $app }の内部で問題が起きました。
+library-why-busy = ほかのプログラムがこのプロジェクトを変更しています。しばらくしてからもう一度お試しください。
 library-unread-folders = { $names } を読み込めません
 library-unread-folders-about = この中の論文は表示されていません。{ $why }
 library-unread-missing = フォルダが見つかりません。外付けドライブにある場合は、接続してからもう一度お試しください。

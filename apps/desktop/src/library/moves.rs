@@ -1,6 +1,7 @@
-//! What changes where items are, one at a time on a thread (`lanti_library::transfer` and
-//! `link` do the work): a paste (`clip`), rows dragged onto a collection (`row_drag`), a link
-//! added, items taken out of a collection and put back (`links`), broken links removed. One
+//! What changes where items are, one at a time on a thread (each waits for whoever else writes the
+//! project; `lanti_library::transfer`, `link`, `rename` and `collection` do the work): a paste (`clip`), rows dragged onto a collection (`row_drag`), a link
+//! added, items taken out of a collection and put back (`links`), broken links removed, a citation
+//! key or a collection renamed (`fields`, `collections`: what is typed stays until it's done). One
 //! asked for while another runs waits for it. What came of it is said in the window that asked,
 //! tabs follow the items that moved, and the projects are read again: links tie an item to
 //! folders all over the project, which no single folder read again shows.
@@ -15,16 +16,17 @@ use super::{Failed, links, why::why};
 use crate::app::App;
 use crate::windows::Id;
 use lanti_library::link::{self, Taken, Unlinked};
+use lanti_library::rename::{self, RenamePlan};
 use lanti_library::scan::Library;
 use lanti_library::transfer::{self, ItemResult, Mode, Options, Report, Status, What};
-use lanti_library::{Error, Project, delete};
+use lanti_library::{Error, Project, collection, delete};
 use reader_i18n::t;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Items or collections moved, copied or linked into a collection.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Carry {
     pub mode: Mode,
     /// The project they are in, and the one they go to.
@@ -71,6 +73,28 @@ pub enum Todo {
     PutBack(PutBack),
     /// Links that lead nowhere, removed.
     Clear(PathBuf, Vec<PathBuf>),
+    Key(NewKey),
+    Name(NewName),
+}
+
+/// An item's citation key, renamed.
+#[derive(Clone)]
+pub struct NewKey {
+    pub root: PathBuf,
+    /// The item's folder, as it was.
+    pub item: PathBuf,
+    pub old: String,
+    pub new: String,
+}
+
+/// A collection made, or renamed.
+#[derive(Clone)]
+pub struct NewName {
+    pub root: PathBuf,
+    pub parent: Vec<String>,
+    /// The one renamed; none: a new one.
+    pub old: Option<Vec<String>>,
+    pub name: String,
 }
 
 /// How it went.
@@ -79,6 +103,8 @@ enum Outcome {
     Took { took: Vec<(PathBuf, Taken)>, unlinked: Vec<Unlinked>, failed: Vec<(String, Error)> },
     PutBack { moved: Vec<(PathBuf, PathBuf)>, unlinked: Vec<Unlinked>, failed: Vec<Error> },
     Cleared(Vec<Unlinked>),
+    Keyed(Result<(RenamePlan, Vec<Unlinked>), Error>),
+    Named(Result<Vec<Unlinked>, Error>),
 }
 
 struct Going {
@@ -94,8 +120,9 @@ pub struct Moves {
 }
 
 impl Todo {
-    fn is_paste(&self) -> bool {
-        matches!(self, Todo::Carry(c) if c.paste)
+    /// The same paste as `other`, into the same place.
+    fn same_paste(&self, other: &Todo) -> bool {
+        matches!((self, other), (Todo::Carry(a), Todo::Carry(b)) if a.paste && a == b)
     }
 
     fn roots(&self) -> Vec<&PathBuf> {
@@ -105,6 +132,9 @@ impl Todo {
             Todo::TakeOut(t) => vec![&t.root],
             Todo::PutBack(p) => vec![&p.root],
             Todo::Clear(root, _) => vec![root],
+            Todo::Name(n) => vec![&n.root],
+            // The item alone is read again (`Back::keyed`).
+            Todo::Key(_) => Vec::new(),
         }
     }
 }
@@ -115,10 +145,24 @@ impl Moves {
         self.going.is_some() || !self.waiting.is_empty()
     }
 
-    /// What was cut is being pasted: pasting it once more does nothing.
-    pub fn pasting_cut(&self) -> bool {
-        let cut = |t: &Todo| matches!(t, Todo::Carry(c) if c.paste && c.mode == Mode::Move);
-        self.going.as_ref().is_some_and(|g| cut(&g.todo)) || self.waiting.iter().any(|(_, t)| cut(t))
+    fn all(&self) -> impl Iterator<Item = &Todo> {
+        self.going.iter().map(|g| &g.todo).chain(self.waiting.iter().map(|(_, t)| t))
+    }
+
+    /// What was cut, `what` of the project `from`, is being pasted: pasting it once more does
+    /// nothing. (Something else cut since is another paste.)
+    pub fn pasting_cut(&self, from: &Path, what: &[What]) -> bool {
+        self.all().any(|t| matches!(t, Todo::Carry(c) if c.paste && c.mode == Mode::Move && c.from == from && c.what == what))
+    }
+
+    /// The key of the item in `item` is being renamed.
+    pub fn renaming(&self, item: &Path) -> bool {
+        self.all().any(|t| matches!(t, Todo::Key(k) if k.item == item))
+    }
+
+    /// A collection is being made or renamed.
+    pub fn naming(&self) -> bool {
+        self.all().any(|t| matches!(t, Todo::Name(_)))
     }
 
     /// Window `from` closed: what it asked for is said in `to`.
@@ -146,7 +190,7 @@ pub(super) fn start(s: &App, todo: Todo) {
     let mut m = s.library.back.moves.borrow_mut();
     if m.going.is_some() {
         // A Paste held down is one paste more, not thirty.
-        if !(todo.is_paste() && m.waiting.iter().any(|(_, t)| t.is_paste())) {
+        if !m.waiting.iter().any(|(_, t)| t.same_paste(&todo)) {
             m.waiting.push_back((s.library.me, todo));
         }
         return;
@@ -202,6 +246,18 @@ impl Todo {
                 Ok(went) => Outcome::Cleared(went.into_iter().filter_map(|(l, r)| Some((l, r.err()?))).collect()),
                 Err(e) => self.refused(&e),
             },
+            Todo::Key(k) => Outcome::Keyed((|| {
+                let mut p = rename::plan(&read(&k.root)?, &k.old, &k.new)?;
+                let bad = p.apply()?;
+                Ok((p, bad))
+            })()),
+            Todo::Name(n) => Outcome::Named((|| {
+                let project = Project::open(&n.root, crate::brand::PROJECT_FILE)?;
+                match &n.old {
+                    None => collection::create(&project, &n.parent, &n.name).map(|_| Vec::new()),
+                    Some(old) => collection::rename(&project, old, &n.name).map(|(_, bad)| bad),
+                }
+            })()),
         }
     }
 
@@ -218,6 +274,8 @@ impl Todo {
             }
             Todo::PutBack(_) => Outcome::PutBack { moved: Vec::new(), unlinked: Vec::new(), failed: vec![e.clone()] },
             Todo::Clear(_, links) => Outcome::Cleared(links.iter().map(|l| (l.clone(), e.clone())).collect()),
+            Todo::Key(_) => Outcome::Keyed(Err(e.clone())),
+            Todo::Name(_) => Outcome::Named(Err(e.clone())),
         }
     }
 }
@@ -278,6 +336,8 @@ impl Back {
             (Todo::Clear(..), Outcome::Cleared(failed)) if !failed.is_empty() => {
                 self.fail(g.window, t::library_couldnt_remove_links(failed.len() as u64), links::unlinked_why(&failed));
             }
+            (Todo::Key(k), Outcome::Keyed(r)) => self.keyed(g.window, k, r),
+            (Todo::Name(n), Outcome::Named(r)) => self.named(g.window, n, r),
             _ => {}
         }
         for root in g.todo.roots() {
@@ -287,6 +347,33 @@ impl Back {
             self.tell(w, News::Go(Box::new(todo)));
         }
         self.redraw();
+    }
+
+    fn keyed(&self, to: Id, k: &NewKey, r: Result<(RenamePlan, Vec<Unlinked>), Error>) {
+        let done = r.map(|(p, bad)| {
+            super::remember::renamed(self, &k.root, &k.old, &k.new);
+            self.own([p.from.clone(), p.to.clone()]);
+            self.tell_others(None, || News::Renamed(p.from.clone(), p.to.clone(), p.moves.clone()));
+            self.reload(&k.root, &[p.from, p.to.clone()]);
+            // Links to it follow; those that couldn't are said.
+            self.unlinked(to, &bad);
+            p.to
+        });
+        self.tell(to, News::Keyed(k.clone(), done));
+    }
+
+    fn named(&self, to: Id, n: &NewName, r: Result<Vec<Unlinked>, Error>) {
+        let done = r.map(|bad| {
+            if let (Some(old), Some(d)) = (&n.old, self.data(&n.root)) {
+                // The watcher isn't told its folder is ours: it would take what the command line
+                // does beside it in the next seconds, a link made there, for ours too.
+                let at = |refs: &Path, parts: &[String]| parts.iter().fold(refs.to_path_buf(), |p, x| p.join(x));
+                let moves: Vec<(PathBuf, PathBuf)> = d.lib.project.refs_dirs().iter().map(|(_, refs)| (at(refs, old), at(refs, &n.parent).join(&n.name))).collect();
+                self.tell_others(None, || News::Moved(moves.clone()));
+            }
+            self.unlinked(to, &bad);
+        });
+        self.tell(to, News::Named(n.clone(), done));
     }
 
     fn fail(&self, to: Id, title: String, details: String) {
@@ -318,7 +405,7 @@ impl Back {
 
     fn carried(&self, to: Id, c: &Carry, r: Result<Report, Error>) {
         if c.paste && c.mode == Mode::Move {
-            self.clip.borrow_mut().pasted();
+            self.clip.borrow_mut().pasted(&c.from, &c.what);
         }
         let couldnt = |n: u64| match c.mode {
             Mode::Link => t::library_couldnt_link(n),

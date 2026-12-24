@@ -6,10 +6,11 @@
 //! it is written then ([`settle_edits`]). What can't be written keeps its words, and why, for
 //! when the item shows again. A new key waits for Return: a rename moves the folder.
 
-use super::{Failed, TABLE, detail, reload_items, remember, selected};
+use super::moves::{self, NewKey, Todo};
+use super::{Failed, TABLE, detail, reload_items};
 use crate::app::App;
 use crate::edit::Closing;
-use lanti_library::{Item, edit};
+use lanti_library::{Error, Item, edit};
 use reader_i18n::t;
 use rune::{TextEdit, Tx};
 use std::path::{Path, PathBuf};
@@ -77,10 +78,12 @@ impl Edits {
         self.0.iter().any(|e| e.item == item)
     }
 
-    /// The item's folder `from` is `to` now.
+    /// The folder `from`, an item's or a collection's, is `to` now.
     pub fn moved(&mut self, from: &Path, to: &Path) {
-        for e in self.0.iter_mut().filter(|e| e.item == from) {
-            e.item = to.to_path_buf();
+        for e in &mut self.0 {
+            if let Some(at) = moved_to(&e.item, from, to) {
+                e.item = at;
+            }
         }
     }
 
@@ -88,6 +91,13 @@ impl Edits {
     pub fn trashed(&mut self, dirs: &[PathBuf]) {
         self.0.retain(|e| !dirs.contains(&e.item));
     }
+}
+
+/// Where `item` is once the folder `from`, its own or one above it, is `to`; none: where it was.
+pub(super) fn moved_to(item: &Path, from: &Path, to: &Path) -> Option<PathBuf> {
+    let rest = item.strip_prefix(from).ok()?;
+    // Joined with nothing, a path gains a slash at its end.
+    Some(if rest.as_os_str().is_empty() { to.to_path_buf() } else { to.join(rest) })
 }
 
 /// The item whose details show: none when another tab does, nor with several selected.
@@ -201,56 +211,62 @@ pub(super) fn submit_field(s: &mut App, item: &Path, what: &What, tx: &mut Tx) {
     }
 }
 
-/// Rename the selected item's citation key to what's typed (`lanti_library::rename`), and keep
-/// it selected under its new name; a key that can't be had says why under the field.
+/// Return in the citation key: the item is renamed (`moves`, on a thread: it may have to wait for
+/// another writer). What was typed stays till then; a key that can't be had says why under it.
 pub(super) fn commit_key(s: &mut App, item: &Path, tx: &mut Tx) {
     let Some(f) = s.library.edits.get(item, &What::Key) else { return };
-    let Some(d) = &s.library.data else { return };
-    let Some(old) = d.lib.items.iter().find(|i| i.dir == item).map(|i| i.key.clone()) else { return };
-    let new = f.typed().to_string();
-    if new == old {
+    if !f.changed() {
         s.library.edits.close(item, &What::Key);
         tx.focus(TABLE, false);
         return;
     }
-    let r = lanti_library::rename::plan(&d.lib, &old, &new).and_then(|mut p| p.apply().map(|bad| (p, bad)));
+    let new = f.typed().to_string();
+    let Some(d) = &s.library.data else { return };
+    let Some(old) = d.lib.items.iter().find(|i| i.dir == item).map(|i| i.key.clone()) else { return };
+    if s.library.back.moves.borrow().renaming(item) {
+        return;
+    }
+    let to = item.with_file_name(&new);
+    s.library.back.own([item.to_path_buf(), to]);
+    let root = d.lib.project.root.clone();
+    moves::start(s, Todo::Key(NewKey { root, item: item.to_path_buf(), old, new }));
+}
+
+/// The key is the item's, whose folder is `Ok`'s now; or why not.
+pub(super) fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut Tx) {
     match r {
-        Ok((p, bad)) => {
-            s.library.edits.close(item, &What::Key);
-            // Links to it follow; those that couldn't are said.
-            s.library.back.unlinked(s.library.me, &bad);
-            if let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) {
-                remember::renamed(s, &root, &old, &new);
+        Ok(to) => {
+            // Still open, unless it was left or typed in since.
+            let open = s.library.edits.get(&to, &What::Key).is_some_and(|e| e.typed() == k.new);
+            if open {
+                s.library.edits.close(&to, &What::Key);
             }
-            // Tabs on its files go on there (spec 10), rather than stay on a path that's gone.
-            s.library.moved(&p.from, &p.to);
-            super::annotations::moved(s, &p.from, &p.to, &p.moves);
-            s.library.back.tell_others(Some(s.library.me), || super::back::News::Renamed(p.from.clone(), p.to.clone(), p.moves.clone()));
-            // Read here; the watcher seeing the old folder go is told it was ours.
-            s.library.back.own([p.from.clone(), p.to.clone()]);
-            reload_items(s, &[p.from.clone(), p.to.clone()]);
-            let st = &mut s.library;
-            if let Some(id) = st.data.as_ref().and_then(|d| d.lib.items.iter().position(|it| it.dir == p.to).map(|i| d.ids[i].clone())) {
-                st.table.reset_selection();
-                st.table.select(id.clone());
-                st.table.reveal(id, tx);
-            } else if let Some(root) = st.current.clone() {
+            if s.library.selected_item().is_some_and(|i| i.dir == to) {
+                if let Some(id) = s.library.selected_id().map(str::to_string) {
+                    s.library.table.reveal(id, tx);
+                }
+            } else if open && s.library.current.as_ref() == Some(&k.root) {
                 // Linked elsewhere: the whole project is being read again, and it's selected then.
-                st.reveal_after = Some((root, p.to.clone()));
+                s.library.reveal_after = Some((k.root.clone(), to));
             }
-            selected(s);
-            tx.focus(TABLE, false);
+            if open && super::shown(s) {
+                tx.focus(TABLE, false);
+            }
         }
         Err(e) => {
-            tracing::warn!("couldn't rename {old} to {new}: {e}");
+            tracing::warn!("couldn't rename {} to {}: {e}", k.old, k.new);
             let words = match e.code {
                 "invalid_key" => t::library_key_invalid().to_string(),
-                "key_exists" => t::library_key_taken(&new),
+                "key_exists" => t::library_key_taken(&k.new),
+                // Nor the app's own fault, or another writer that never lets go.
+                super::jobs::PANICKED | "project_busy" => super::why::why(&e),
                 // The library's own words (English, a path) go to the log above, not under the field.
                 _ => t::library_couldnt_rename().to_string(),
             };
-            if let Some(f) = s.library.edits.get_mut(item, &What::Key) {
-                f.error = Some(words);
+            match s.library.edits.get_mut(&k.item, &What::Key) {
+                Some(f) => f.error = Some(words),
+                // Esc closed it meanwhile.
+                None => s.library.failed = Some(Failed { title: words, details: None, shown: false }),
             }
         }
     }

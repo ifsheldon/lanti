@@ -3358,6 +3358,7 @@ library-why-full = डिस्क भर गई है।
 library-why-read-only = डिस्क केवल पढ़ने के लिए है।
 library-why-gone = “{ $name }” अब मौजूद नहीं है।
 library-why-broke = { $app } में कोई गड़बड़ी हुई।
+library-why-busy = कोई दूसरा प्रोग्राम इस प्रोजेक्ट को बदल रहा है। थोड़ी देर में फिर कोशिश करें।
 library-unread-folders = { $names } पढ़ा नहीं जा सका
 library-unread-folders-about = इसमें मौजूद पेपर नहीं दिखाए गए हैं। { $why }
 library-unread-missing = फ़ोल्डर मौजूद नहीं है। अगर यह किसी ड्राइव पर है, तो ड्राइव जोड़कर फिर कोशिश करें।

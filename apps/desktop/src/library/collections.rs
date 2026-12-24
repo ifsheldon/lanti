@@ -3,10 +3,12 @@
 //! have, or one beside it already, is refused there with why under it, and the field stays with
 //! what was typed (interaction.md: errors).
 
+use super::moves::{self, NewName, Todo};
 use super::{Pick, State};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::collection::{self, NameProblem};
+use lanti_library::Error;
 use lanti_library::transfer::Mode;
 use reader_i18n::t;
 use rune::{TextEdit, Tx};
@@ -115,61 +117,73 @@ fn parts(path: &str) -> Vec<String> {
     if path.is_empty() { Vec::new() } else { path.split('/').map(str::to_string).collect() }
 }
 
-/// Return in the field: the collection made or renamed, picked; or why not, under the field.
-pub fn commit(s: &mut App, tx: &mut Tx) {
+/// Return in the field: the collection made or renamed (`moves`, on a thread: it may have to wait
+/// for another writer), or why not, under the field.
+pub fn commit(s: &mut App, _tx: &mut Tx) {
     let Some(n) = &s.library.collections.naming else { return };
     let Some(d) = &s.library.data else { return };
-    let name = n.edit.text.trim().to_string();
     let project = &d.lib.project;
-    let parent = parts(&n.parent);
-    let (checked, done) = match &n.old {
-        None => (collection::check_new(project, &parent, &name), None),
-        Some(old) => {
-            // Unchanged: nothing to do.
-            if old.rsplit('/').next() == Some(name.as_str()) {
-                s.library.collections.naming = None;
-                return;
-            }
-            (collection::check_rename(project, &parts(old), &name), Some(old.clone()))
-        }
+    let (name, parent) = (n.edit.text.trim().to_string(), parts(&n.parent));
+    let old = n.old.as_deref().map(parts);
+    // Unchanged: nothing to do.
+    if old.as_ref().and_then(|o| o.last()) == Some(&name) {
+        s.library.collections.naming = None;
+        return;
+    }
+    if s.library.back.moves.borrow().naming() {
+        return;
+    }
+    let checked = match &old {
+        None => collection::check_new(project, &parent, &name),
+        Some(old) => collection::check_rename(project, old, &name),
     };
+    let root = project.root.clone();
     if let Err(p) = checked {
         if let Some(n) = &mut s.library.collections.naming {
             n.error = Some(problem_words(p));
         }
         return;
     }
-    let new_path = if n.parent.is_empty() { name.clone() } else { format!("{}/{name}", n.parent) };
-    let r = match &done {
-        None => collection::create(project, &parent, &name).map(|_| Vec::new()),
-        Some(old) => collection::rename(project, &parts(old), &name).map(|(_, bad)| bad),
-    };
-    match r {
-        Ok(bad) => s.library.back.unlinked(s.library.me, &bad),
-        Err(e) => {
-            if let Some(n) = &mut s.library.collections.naming {
-                n.error = Some(super::why::why(&e));
-            }
-            return;
+    moves::start(s, Todo::Name(NewName { root, parent, old, name }));
+}
+
+/// The collection is there under its name, and picked; or why not.
+pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx) {
+    // Esc closed the field meanwhile, or another project shows: what is done is done, but it isn't
+    // gone to.
+    let here = s.library.data.as_ref().is_some_and(|d| d.lib.project.root == n.root);
+    let open = here && s.library.collections.naming.as_ref().is_some_and(|x| parts(&x.parent) == n.parent && x.old.as_deref().map(parts) == n.old);
+    if let Err(e) = r {
+        let why = super::why::why(&e);
+        match &mut s.library.collections.naming {
+            Some(x) if open => x.error = Some(why),
+            _ => s.library.failed = Some(super::Failed { title: why, details: None, shown: false }),
         }
+        return;
     }
-    let st: &mut State = &mut s.library;
-    st.collections.naming = None;
-    if let Some(old) = &done {
+    if !here {
+        return;
+    }
+    let st = &mut s.library;
+    let new_path = n.parent.iter().chain([&n.name]).map(String::as_str).collect::<Vec<_>>().join("/");
+    if let Some(old) = n.old.as_ref().map(|o| o.join("/")) {
         // What was folded under the old name stays folded under the new.
-        let moved: Vec<String> = st.folded.iter().filter(|f| *f == old || f.starts_with(&format!("{old}/"))).cloned().collect();
-        for f in moved {
-            st.folded.remove(&f);
-            st.folded.insert(format!("{new_path}{}", f.strip_prefix(old.as_str()).unwrap_or_default()));
+        let under = |f: &str| f.strip_prefix(old.as_str()).filter(|r| r.is_empty() || r.starts_with('/')).map(|r| format!("{new_path}{r}"));
+        st.folded = std::mem::take(&mut st.folded).into_iter().map(|f| under(&f).unwrap_or(f)).collect();
+        if let Pick::Collection(c) = &mut st.pick
+            && let Some(to) = under(c)
+        {
+            *c = to;
         }
     }
-    // The project read again shows it (an empty collection is no item's, so only a scan knows of
-    // it). The watcher isn't told its folder is ours: it would take what the command line does
-    // beside it in the next seconds, a link made there, for ours too.
-    st.pick = Pick::Collection(new_path.clone());
+    if open {
+        st.collections.naming = None;
+        st.pick = Pick::Collection(new_path.clone());
+        tx.focus_when_shown(super::sidebar::row_key(&new_path), false);
+    }
+    // The project is being read again, which shows it (an empty collection is no item's, so only a
+    // scan knows of it).
     st.refilter();
-    st.rescan();
-    tx.focus_when_shown(super::sidebar::row_key(&new_path), false);
 }
 
 /// The menu of the sidebar's collection `path`: New collection inside it, Rename, Cut, Copy,

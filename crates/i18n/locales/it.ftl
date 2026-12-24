@@ -3432,6 +3432,7 @@ library-why-full = Il disco è pieno.
 library-why-read-only = Il disco è di sola lettura.
 library-why-gone = “{ $name }” non c’è più.
 library-why-broke = Si è verificato un errore in { $app }.
+library-why-busy = Un altro programma sta modificando questo progetto. Riprova tra un momento.
 library-unread-folders = Impossibile leggere { $names }
 library-unread-folders-about = Gli articoli che contiene non sono mostrati. { $why }
 library-unread-missing = La cartella non c’è. Se si trova su un’unità, collegala e riprova.

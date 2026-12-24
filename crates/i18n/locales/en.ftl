@@ -5303,6 +5303,8 @@ library-why-read-only = The disk is read-only.
 library-why-gone = “{ $name }” isn’t there any more.
 # Why something failed: a fault of the app's own. A sentence of its own.
 library-why-broke = Something went wrong inside { $app }.
+# Why something failed: another program or window is writing in the same project, for a long time. Sentences of their own.
+library-why-busy = Another program is changing this project. Try again in a moment.
 # Library view: a line over the table, or the headline in its place: folders of the library that can't be read. $names is one or more folder names.
 library-unread-folders = Can’t read { $names }
 # Library view: under that line. $why is the reason, a sentence of its own (library-unread-missing or library-why-…).

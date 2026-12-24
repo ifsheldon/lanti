@@ -30,7 +30,7 @@ use lanti_library::transfer::{Mode, What};
 use reader_i18n::t;
 use rune::Tx;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// What Copy or Cut took, until it's pasted or dropped.
 pub struct Held {
@@ -141,15 +141,20 @@ pub fn dims(s: &App, item: &Item) -> bool {
 }
 
 impl Clip {
-    /// What was cut has been pasted: a cut pastes once.
-    pub(super) fn pasted(&mut self) {
-        self.held.take_if(|h| h.mode == Mode::Move);
+    /// What was cut, `what` of the project `from`, has been pasted: a cut pastes once.
+    pub(super) fn pasted(&mut self, from: &Path, what: &[What]) {
+        self.held.take_if(|h| h.mode == Mode::Move && h.root == from && h.what == what);
     }
+}
+
+/// What was cut is on its way already.
+fn pasting(s: &App) -> bool {
+    s.library.back.clip.borrow().held.as_ref().is_some_and(|h| h.mode == Mode::Move && s.library.back.moves.borrow().pasting_cut(&h.root, &h.what))
 }
 
 /// Paste in a menu can run: something Copy or Cut took waits.
 pub fn can_paste(s: &App) -> bool {
-    super::can_add(s) && s.library.back.clip.borrow().held.is_some() && !s.library.back.moves.borrow().pasting_cut()
+    super::can_add(s) && s.library.back.clip.borrow().held.is_some() && !pasting(s)
 }
 
 /// Paste as link can run, into the collection picked: items were copied (not cut, and not a
@@ -210,8 +215,8 @@ pub fn paste(s: &mut App, content: &rune::ClipboardContent) -> bool {
         return false;
     }
     let mode = s.library.back.clip.borrow().held.as_ref().map(|h| h.mode);
-    // What was cut is on its way already: a second Paste of it is the same one.
-    if let Some(mode) = mode.filter(|_| !s.library.back.moves.borrow().pasting_cut()) {
+    // A second Paste of what was cut is the same one.
+    if let Some(mode) = mode.filter(|_| !pasting(s)) {
         start(s, mode);
     }
     true

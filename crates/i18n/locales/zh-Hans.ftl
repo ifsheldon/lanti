@@ -3131,6 +3131,7 @@ library-why-full = 磁盘已满。
 library-why-read-only = 磁盘是只读的。
 library-why-gone = “{ $name }”已经不在了。
 library-why-broke = { $app }内部出错了。
+library-why-busy = 另一个程序正在改这个项目，请稍后再试。
 library-unread-folders = 读不到 { $names }
 library-unread-folders-about = 里面的文献没有显示。{ $why }
 library-unread-missing = 文件夹不在了。如果在外接盘上，请接上后重试。

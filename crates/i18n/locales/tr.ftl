@@ -3349,6 +3349,7 @@ library-why-full = Disk dolu.
 library-why-read-only = Disk salt okunur.
 library-why-gone = “{ $name }” artık yerinde değil.
 library-why-broke = { $app } içinde bir sorun oluştu.
+library-why-busy = Başka bir program bu projeyi değiştiriyor. Birazdan yeniden deneyin.
 library-unread-folders = { $names } okunamıyor
 library-unread-folders-about = İçindeki makaleler gösterilmiyor. { $why }
 library-unread-missing = Klasör yerinde değil. Bir sürücüdeyse sürücüyü bağlayıp yeniden deneyin.

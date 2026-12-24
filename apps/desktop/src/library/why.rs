@@ -24,8 +24,10 @@ pub fn why_io(path: &Path, e: std::io::Error) -> String {
 }
 
 fn known(e: &Error) -> Option<String> {
-    if e.code == super::jobs::PANICKED {
-        return Some(t::library_why_broke(crate::i18n::display_name()));
+    match e.code {
+        super::jobs::PANICKED => return Some(t::library_why_broke(crate::i18n::display_name())),
+        "project_busy" => return Some(t::library_why_busy().to_string()),
+        _ => {}
     }
     let kind = std::io::Error::from_raw_os_error(e.os_error?).kind();
     let path = e.path.as_deref();

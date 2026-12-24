@@ -3559,6 +3559,7 @@ library-why-full = Диск заполнен.
 library-why-read-only = Диск доступен только для чтения.
 library-why-gone = «{ $name }» больше нет на месте.
 library-why-broke = Внутри { $app } произошла ошибка.
+library-why-busy = Другая программа сейчас изменяет этот проект. Повторите попытку чуть позже.
 library-unread-folders = Не удалось прочитать { $names }
 library-unread-folders-about = Статьи оттуда не показаны. { $why }
 library-unread-missing = Папки нет на месте. Если она на внешнем диске, подключите его и повторите попытку.
