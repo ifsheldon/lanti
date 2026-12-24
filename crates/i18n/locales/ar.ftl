@@ -3704,6 +3704,7 @@ library-why-privacy = لا يملك { $app } إذنًا لاستخدام «{ $na
 library-why-full = القرص ممتلئ.
 library-why-read-only = القرص للقراءة فقط.
 library-why-gone = لم يعد «{ $name }» موجودًا.
+library-why-broke = حدث خطأ داخل { $app }.
 library-unread-folders = تعذّرت قراءة { $names }
 library-unread-folders-about = الأوراق الموجودة فيه غير معروضة. { $why }
 library-unread-missing = المجلد غير موجود. إن كان على قرص، فوصّله وحاول مرة أخرى.

@@ -7,6 +7,7 @@
 //! restart. What fails says why in the error pill.
 
 use super::back::{Back, News};
+use super::jobs::Job;
 use super::{Failed, network, platform};
 use crate::app::App;
 use crate::windows::Id;
@@ -17,7 +18,6 @@ use lanti_library::{Project, scan};
 use rune::Tx;
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
 
 type Outcome = Result<Completed, AddError>;
 
@@ -32,7 +32,7 @@ struct Item {
 #[derive(Default)]
 pub struct Completing {
     /// The item being looked up again, and the answer to come.
-    running: Option<(Item, Receiver<Outcome>)>,
+    running: Option<(Item, Job<Outcome>)>,
     waiting: VecDeque<Item>,
 }
 
@@ -48,29 +48,18 @@ impl Completing {
             return;
         }
         let Some(item) = self.waiting.pop_front() else { return };
-        let (tx, rx) = channel();
         let (root, key) = (item.root.clone(), item.key.clone());
-        self.running = Some((item, rx));
-        let failed = tx.clone();
-        let spawned = crate::background::spawn("library-complete", move || {
+        let job = Job::spawn("library-complete", move || {
             let net = platform::net();
-            let r = match Project::open(&root, crate::brand::PROJECT_FILE) {
+            match Project::open(&root, crate::brand::PROJECT_FILE) {
                 Ok(p) => {
                     let mut lib = scan::scan(&p);
                     Ingest::new(&mut lib, network::services(&net, None)).complete(&key, false)
                 }
                 Err(e) => Err(AddError::Failed(e)),
-            };
-            // Not sent: the app stopped waiting (it never does before the answer, but the window may
-            // be closing).
-            if tx.send(r).is_ok() {
-                super::wake();
             }
         });
-        // No thread: said in the error pill, as any failure to complete.
-        if let Err(e) = spawned {
-            drop(failed.send(Err(AddError::Failed(lanti_library::Error::new("io", e.to_string())))));
-        }
+        self.running = Some((item, job));
     }
 }
 
@@ -95,11 +84,11 @@ impl Back {
     pub(super) fn pump_complete(&self) {
         let (Item { window, dir, key, root }, r) = {
             let mut c = self.completing.borrow_mut();
-            let Some(Ok(r)) = c.running.as_ref().map(|(_, rx)| rx.try_recv()) else { return };
+            let Some(r) = c.running.as_ref().and_then(|(_, job)| job.poll()) else { return };
             let Some((item, _)) = c.running.take() else { return };
             c.next();
             drop(c);
-            (item, r)
+            (item, r.unwrap_or_else(|e| Err(AddError::Failed(e))))
         };
         match r {
             Ok(done) => {

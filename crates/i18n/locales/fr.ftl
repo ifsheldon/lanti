@@ -3477,6 +3477,7 @@ library-why-privacy = { $app } n’est pas autorisé à utiliser « { $name } »
 library-why-full = Le disque est plein.
 library-why-read-only = Le disque est en lecture seule.
 library-why-gone = « { $name } » n’est plus là.
+library-why-broke = Une erreur s’est produite dans { $app }.
 library-unread-folders = Impossible de lire { $names }
 library-unread-folders-about = Les articles qui s’y trouvent ne sont pas affichés. { $why }
 library-unread-missing = Le dossier est introuvable. S’il se trouve sur un disque, connectez-le et réessayez.

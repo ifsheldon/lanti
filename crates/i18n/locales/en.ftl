@@ -5301,6 +5301,8 @@ library-why-full = The disk is full.
 library-why-read-only = The disk is read-only.
 # Library: why something failed: the file or folder $name isn't there any more.
 library-why-gone = “{ $name }” isn’t there any more.
+# Why something failed: a fault of the app's own. A sentence of its own.
+library-why-broke = Something went wrong inside { $app }.
 # Library view: a line over the table, or the headline in its place: folders of the library that can't be read. $names is one or more folder names.
 library-unread-folders = Can’t read { $names }
 # Library view: under that line. $why is the reason, a sentence of its own (library-unread-missing or library-why-…).

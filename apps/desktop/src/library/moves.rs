@@ -9,6 +9,7 @@
 //! it is, before anything is done (`links::explain`).
 
 use super::back::{Back, News};
+use super::jobs::Job;
 use super::notice::Action;
 use super::{Failed, links, why::why};
 use crate::app::App;
@@ -20,7 +21,6 @@ use lanti_library::{Error, Project, delete};
 use reader_i18n::t;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 /// Items or collections moved, copied or linked into a collection.
@@ -84,7 +84,7 @@ enum Outcome {
 struct Going {
     window: Id,
     todo: Todo,
-    rx: Receiver<Outcome>,
+    job: Job<Outcome>,
 }
 
 #[derive(Default)]
@@ -151,18 +151,8 @@ pub(super) fn start(s: &App, todo: Todo) {
         }
         return;
     }
-    let (send, rx) = channel();
-    let (failed, work) = (send.clone(), todo.clone());
-    let spawned = crate::background::spawn("library-move", move || {
-        if send.send(work.run()).is_ok() {
-            super::wake();
-        }
-    });
-    // No thread: said as it failing, never one that waits.
-    if let Err(e) = spawned {
-        drop(failed.send(todo.refused(&Error::new("io", e.to_string()))));
-    }
-    m.going = Some(Going { window: s.library.me, todo, rx });
+    let work = todo.clone();
+    m.going = Some(Going { window: s.library.me, todo, job: Job::spawn("library-move", move || work.run()) });
 }
 
 fn read(root: &Path) -> Result<Library, Error> {
@@ -260,8 +250,9 @@ impl Back {
     fn land(&self, wait: Duration) {
         let (g, outcome, next) = {
             let mut m = self.moves.borrow_mut();
-            let Some(Ok(o)) = m.going.as_ref().map(|g| g.rx.recv_timeout(wait)) else { return };
+            let Some(o) = m.going.as_ref().and_then(|g| g.job.wait(wait)) else { return };
             let Some(g) = m.going.take() else { return };
+            let o = o.unwrap_or_else(|e| g.todo.refused(&e));
             (g, o, m.waiting.pop_front())
         };
         match (&g.todo, outcome) {

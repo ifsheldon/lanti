@@ -3157,6 +3157,7 @@ library-why-privacy = { $app } には“{ $name }”を使用する権限があ�
 library-why-full = ディスクに空き領域がありません。
 library-why-read-only = ディスクは読み出し専用です。
 library-why-gone = “{ $name }”はもうありません。
+library-why-broke = { $app }の内部で問題が起きました。
 library-unread-folders = { $names } を読み込めません
 library-unread-folders-about = この中の論文は表示されていません。{ $why }
 library-unread-missing = フォルダが見つかりません。外付けドライブにある場合は、接続してからもう一度お試しください。

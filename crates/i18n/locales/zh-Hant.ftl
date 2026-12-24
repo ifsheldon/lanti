@@ -3146,6 +3146,7 @@ library-why-privacy = { $app }沒有權限使用「{ $name }」。請在「系�
 library-why-full = 磁碟已滿。
 library-why-read-only = 磁碟是唯讀的。
 library-why-gone = 「{ $name }」已經不在了。
+library-why-broke = { $app }內部出錯了。
 library-unread-folders = 讀不到 { $names }
 library-unread-folders-about = 裡面的文獻沒有顯示。{ $why }
 library-unread-missing = 資料夾不在了。如果在外接磁碟上，請接上後重試。

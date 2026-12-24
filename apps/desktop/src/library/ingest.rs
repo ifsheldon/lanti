@@ -20,6 +20,7 @@
 //! window that added it ([`Adds`]).
 
 use super::back::{Back, News};
+use super::jobs::guarded;
 use super::{Failed, Pick, State, network, notice, platform};
 use crate::app::App;
 use crate::edit::Closing;
@@ -318,8 +319,13 @@ fn work(shared: Arc<Mutex<Shared>>) {
             };
         }
         let Some((_, l)) = lib.as_mut() else { continue };
-        let mut ing = Ingest::new(l, network::services(&net, Some(&job.req)));
-        let r = ing.add(&job.req, &job.opts);
+        // A paper that brings the reader of it down fails alone; the ones after it go on, with the
+        // project read again.
+        let r = guarded(|| Ingest::new(l, network::services(&net, Some(&job.req))).add(&job.req, &job.opts));
+        if r.is_err() {
+            lib = None;
+        }
+        let r = r.unwrap_or_else(|e| Err(AddError::Failed(e)));
         // Why a replaced PDF's annotations couldn't be found again in the new one.
         let moved = r.as_ref().ok().and_then(|a| a.relocated.as_ref()?.as_ref().err()).map(ToString::to_string);
         shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).results.push(Done { job, result: r, moved });

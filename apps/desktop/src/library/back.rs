@@ -12,6 +12,7 @@
 //! All of it is on the UI thread, one change after another, so nothing here can race. Borrows
 //! are kept inside a function each: none is held while another part is asked.
 
+use super::jobs::Job;
 use super::{Failed, KnownProject, Load, clip, complete, import, ingest, moves, notice, projects, remember, shelf, trace, trash, watch, why};
 use crate::windows::{Id, Windows};
 use lanti_library::index::{Index, ReadItem, read_items};
@@ -21,7 +22,6 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 /// Something a window has to say, or to do with its tabs.
@@ -60,7 +60,7 @@ struct Open {
 }
 
 struct Scan {
-    rx: Receiver<Loaded>,
+    job: Job<Loaded>,
     /// Item folders written while it ran, which it may have read before they were.
     touched: Vec<PathBuf>,
 }
@@ -242,7 +242,12 @@ impl Back {
     }
 
     fn scan(&self, root: &Path) {
-        let (tx, rx) = channel();
+        let at = root.to_path_buf();
+        let job = Job::spawn("library-scan", move || {
+            let t0 = rune::time::now();
+            let result = read_project(&at);
+            Loaded { result, ms: t0.elapsed().as_secs_f64() * 1000.0 }
+        });
         {
             let mut open = self.open.borrow_mut();
             let o = open.entry(root.to_path_buf()).or_insert_with(|| Open { load: Load::Loading(root.to_path_buf()), data: None, rev: 0, scan: None, watch: watch::Watch::default() });
@@ -250,23 +255,7 @@ impl Back {
                 o.load = Load::Loading(root.to_path_buf());
             }
             // One under way before it has no one listening any more.
-            o.scan = Some(Scan { rx, touched: Vec::new() });
-        }
-        let (failed, at) = (tx.clone(), root.to_path_buf());
-        let spawned = crate::background::spawn("library-scan", move || {
-            let t0 = rune::time::now();
-            let result = read_project(&at);
-            let ms = t0.elapsed().as_secs_f64() * 1000.0;
-            // Not sent: a newer read took this one's place, or no window shows the project.
-            if tx.send(Loaded { result, ms }).is_ok() {
-                super::wake();
-            }
-        });
-        // No thread to read it on: said as the project not opening, never a table that waits.
-        if let Err(e) = spawned
-            && failed.send(Loaded { result: Err(Unread::Failed { why: e.to_string(), settings: false }), ms: 0.0 }).is_ok()
-        {
-            super::wake();
+            o.scan = Some(Scan { job, touched: Vec::new() });
         }
     }
 
@@ -377,7 +366,8 @@ impl Back {
         let ready: Vec<(PathBuf, Loaded, Vec<PathBuf>)> = {
             let mut open = self.open.borrow_mut();
             let done = |(root, o): (&PathBuf, &mut Open)| {
-                let l = o.scan.as_ref()?.rx.try_recv().ok()?;
+                // Not read at all: said as the project not opening, never a table that waits.
+                let l = o.scan.as_ref()?.job.poll()?.unwrap_or_else(|e| Loaded { result: Err(Unread::Failed { why: why::why(&e), settings: false }), ms: 0.0 });
                 Some((root.clone(), l, o.scan.take()?.touched))
             };
             open.iter_mut().filter_map(done).collect()

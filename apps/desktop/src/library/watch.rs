@@ -15,7 +15,8 @@
 //! collection removed: that was a rescan of the whole project (about 50 ms on a thread for 5,000
 //! items) after every key rename and Delete.
 
-use super::platform;
+use super::jobs::Job;
+use super::{platform, why};
 use lanti_library::index::{Index, ReadItem, read_items};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -35,7 +36,7 @@ pub struct Watch {
     /// What the watcher's thread gathered.
     changes: Arc<Mutex<Changes>>,
     /// A watcher being made on a thread (registering thousands of folders takes a while).
-    starting: Option<std::sync::mpsc::Receiver<Result<platform::Watcher, String>>>,
+    starting: Option<Job<Result<platform::Watcher, String>>>,
     /// The reference directories watched, for the project being shown, and whether each was
     /// there: one that wasn't is watched for (`platform::watch`), and in full once it is.
     dirs: Vec<(PathBuf, bool)>,
@@ -46,7 +47,7 @@ pub struct Watch {
 }
 
 struct Reading {
-    rx: std::sync::mpsc::Receiver<Vec<ReadItem>>,
+    job: Job<Vec<ReadItem>>,
     /// The items' revision when the read began: changed since (the app wrote, a rescan landed),
     /// what was read may be older than the table, so those folders are read again instead.
     rev: u64,
@@ -124,10 +125,7 @@ impl Watch {
             c.generation
         };
         let changes = Arc::clone(&self.changes);
-        let (tx, rx) = std::sync::mpsc::channel();
-        self.starting = Some(rx);
-        let failed = tx.clone();
-        let spawned = crate::background::spawn("library-watch", move || {
+        self.starting = Some(Job::spawn("library-watch", move || {
             let made = platform::watch(&dirs, move |paths| {
                 let mut c = changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 if c.generation != generation {
@@ -145,24 +143,16 @@ impl Watch {
             if let Err(e) = &made {
                 tracing::warn!("the library's folders can't be watched: {e}");
             }
-            if tx.send(made).is_ok() {
-                super::wake();
-            }
-        });
-        // No thread: the folders aren't watched, said as a watcher that couldn't start.
-        if let Err(e) = spawned {
-            drop(failed.send(Err(e.to_string())));
-        }
+            made
+        }));
     }
 
     /// A watcher made, and changes that have been quiet long enough handled. `d` and `rev`: the
     /// project's items now; `scanning`: it is being read again.
     pub(super) fn poll(&mut self, d: Option<&Index>, rev: u64, scanning: bool, trace: bool) -> Act {
-        if let Some(rx) = &self.starting
-            && let Ok(made) = rx.try_recv()
-        {
+        if let Some(made) = self.starting.as_ref().and_then(Job::poll) {
             self.starting = None;
-            match made {
+            match made.unwrap_or_else(|e| Err(why::why(&e))) {
                 Ok(m) => self.watcher = Some(m),
                 // The table no longer follows the disk: said (interaction.md: an error never only
                 // in the log), with what to do. A page has no disk to follow.
@@ -170,9 +160,11 @@ impl Watch {
                 Err(_) => {}
             }
         }
-        if let Some(items) = self.reading.as_ref().and_then(|r| r.rx.try_recv().ok())
+        if let Some(items) = self.reading.as_ref().and_then(|r| r.job.poll())
             && let Some(r) = self.reading.take()
         {
+            // These few couldn't be read: the whole project again, which says if it fails.
+            let Ok(items) = items else { return Act::Rescan };
             if rev == r.rev {
                 if trace {
                     let since = r.first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);
@@ -213,20 +205,10 @@ impl Watch {
             if dirs.is_empty() {
                 return Act::Nothing;
             }
-            let (tx, rx) = std::sync::mpsc::channel();
             let (project, todo) = (d.lib.project.clone(), dirs.clone());
-            let spawned = crate::background::spawn("library-reread", move || {
-                // Not sent: no window shows the project any more.
-                if tx.send(read_items(&project, &todo)).is_ok() {
-                    super::wake();
-                }
-            });
-            if spawned.is_ok() {
-                self.reading = Some(Reading { rx, rev, dirs, changes: paths.len(), first, began: Instant::now() });
-                return Act::Nothing;
-            }
-            // No thread for a few items: the whole project read again, which says if it fails.
-            return Act::Rescan;
+            let job = Job::spawn("library-reread", move || read_items(&project, &todo));
+            self.reading = Some(Reading { job, rev, dirs, changes: paths.len(), first, began: Instant::now() });
+            return Act::Nothing;
         }
         if trace {
             let since = first.map_or(0.0, |f| f.elapsed().as_secs_f64() * 1000.0);

@@ -95,6 +95,7 @@ pub mod first_run;
 #[cfg_attr(target_arch = "wasm32", path = "../off/library_import.rs")]
 mod import;
 pub mod ingest;
+mod jobs;
 mod links;
 mod menu;
 mod moves;

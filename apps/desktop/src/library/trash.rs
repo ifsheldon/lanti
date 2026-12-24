@@ -24,6 +24,7 @@
 //! is out of view in every one; the pill and its Undo are the window's that deleted it.
 
 use super::back::{Back, News};
+use super::jobs::Job;
 use super::moves::{self, TakeOut, Todo};
 use super::{Failed, notice, remember};
 use crate::app::App;
@@ -35,7 +36,6 @@ use reader_i18n::t;
 use rune::Tx;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Mutex, PoisonError};
 use rune::time::Instant;
 use std::time::Duration;
@@ -79,9 +79,10 @@ struct Went {
 struct Going {
     window: Id,
     root: PathBuf,
-    collection: Option<String>,
+    items: Vec<(PathBuf, String)>,
     outside: Vec<PathBuf>,
-    rx: Receiver<Went>,
+    collection: Option<(String, Vec<PathBuf>)>,
+    job: Job<Went>,
 }
 
 #[derive(Default)]
@@ -215,20 +216,10 @@ impl Pending {
 
     /// Hand `b` to the trash, on a thread.
     fn send(&mut self, b: Batch) {
-        let (tx, rx) = channel();
-        let (collection, folders) = b.collection.map_or((None, Vec::new()), |(c, f)| (Some(c), f));
-        self.going.push(Going { window: b.window, root: b.root.clone(), collection, outside: b.outside, rx });
-        let (root, items) = (b.root, b.items);
-        let (failed, again, folders_again) = (tx.clone(), items.clone(), folders.clone());
-        let spawned = crate::background::spawn("library-trash", move || {
-            if tx.send(trash(&root, items, folders)).is_ok() {
-                super::wake();
-            }
-        });
-        // No thread: each item fails to go as it would to the trash, back in the table, said why.
-        if let Err(e) = spawned {
-            drop(failed.send(refused(again, folders_again, &e.to_string())));
-        }
+        let folders = b.collection.as_ref().map_or_default(|(_, f)| f.clone());
+        let (root, items) = (b.root.clone(), b.items.clone());
+        let job = Job::spawn("library-trash", move || trash(&root, items, folders));
+        self.going.push(Going { window: b.window, root: b.root, items: b.items, outside: b.outside, collection: b.collection, job });
     }
 }
 
@@ -552,7 +543,7 @@ pub(super) fn on_quit(back: &Back) {
     }
     let until = Instant::now() + Duration::from_secs(2);
     for g in going {
-        if let Ok(Went { items: done, .. }) = g.rx.recv_timeout(until.saturating_duration_since(Instant::now())) {
+        if let Some(Ok(Went { items: done, .. })) = g.job.wait(until.saturating_duration_since(Instant::now())) {
             gone.extend(done.into_iter().filter(|(_, _, r)| r.is_ok()).map(|(_, key, _)| (g.root.clone(), key)));
         }
     }
@@ -574,11 +565,13 @@ impl Back {
             let left = p.batches.iter().filter_map(|b| b.countdown.until).map(|until| until.saturating_duration_since(now)).min();
             let mut answers: Vec<(Going, Went)> = Vec::new();
             for g in std::mem::take(&mut p.going) {
-                match g.rx.try_recv() {
-                    Ok(went) => answers.push((g, went)),
-                    Err(std::sync::mpsc::TryRecvError::Empty) => p.going.push(g),
-                    // The thread went without answering: what it had stays where it was.
-                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
+                match g.job.poll() {
+                    Some(went) => {
+                        // It didn't get to them: each is back in the table, said why.
+                        let went = went.unwrap_or_else(|e| refused(g.items.clone(), g.collection.as_ref().map_or_default(|(_, f)| f.clone()), &super::why::why(&e)));
+                        answers.push((g, went));
+                    }
+                    None => p.going.push(g),
                 }
             }
             (due, left, answers)
@@ -595,7 +588,7 @@ impl Back {
             // Before the folders are looked at again: the tabs on what moved go on there.
             self.moved(went.rescued);
             self.trashed(&g, went.items);
-            if let Some(c) = &g.collection {
+            if let Some((c, _)) = &g.collection {
                 self.collection_trashed(&g, c, went.folders);
             }
             self.unlinked(g.window, &went.unlinked);

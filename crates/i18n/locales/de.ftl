@@ -3380,6 +3380,7 @@ library-why-privacy = { $app } darf „{ $name }“ nicht verwenden. Erlaube den
 library-why-full = Das Volume ist voll.
 library-why-read-only = Das Volume ist schreibgeschützt.
 library-why-gone = „{ $name }“ ist nicht mehr vorhanden.
+library-why-broke = In { $app } ist ein Fehler aufgetreten.
 library-unread-folders = { $names } kann nicht gelesen werden
 library-unread-folders-about = Die Arbeiten darin werden nicht angezeigt. { $why }
 library-unread-missing = Der Ordner ist nicht vorhanden. Liegt er auf einem Laufwerk, schließe es an und versuche es erneut.
