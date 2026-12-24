@@ -32,6 +32,10 @@ pub const ORDER: &[&str] = &[
 /// Fields whose text is an identifier or a path, never LaTeX.
 const VERBATIM: &[&str] = &["url", "doi", "file", "eprint"];
 
+/// How long macros put together may get, in bytes: 30 `@string`s each twice the last would be a
+/// gigabyte, and 400 KB of `title = s # s # …` took 2 GB.
+const LONGEST: usize = 4096;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Part {
     /// `{...}`, its content without the outer braces.
@@ -73,14 +77,24 @@ impl Value {
         latex::clean(&self.latex())
     }
 
-    /// Write the macros `strings` defines in place of their names.
+    /// Write the macros `strings` defines in place of their names. Where several are put together
+    /// they are together no longer than [`LONGEST`], or the value stays as it is.
     fn expand(&mut self, strings: &[(String, Value)]) {
-        for p in &mut self.parts {
+        let (mut found, mut len) = (Vec::new(), 0);
+        for (i, p) in self.parts.iter().enumerate() {
             if let Part::Macro(m) = p
                 && let Some((_, v)) = strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m))
             {
-                *p = Part::Braced(v.latex().into_owned());
+                let text = v.latex();
+                len += text.len();
+                if len > LONGEST && self.parts.len() > 1 {
+                    return;
+                }
+                found.push((i, text.into_owned()));
             }
+        }
+        for (i, text) in found {
+            self.parts[i] = Part::Braced(text);
         }
     }
 }
@@ -491,9 +505,7 @@ impl<'a> Parser<'a> {
                 }
                 self.expect(b'=', "= in @string")?;
                 let mut v = self.value()?;
-                // One made of others is their text, as BibTeX has it; up to a length, or 30 of
-                // them each twice the last would be a gigabyte.
-                const LONGEST: usize = 4096;
+                // One made of others is their text, as BibTeX has it.
                 let mut whole = v.clone();
                 whole.expand(strings);
                 if whole.latex().len() <= LONGEST {
