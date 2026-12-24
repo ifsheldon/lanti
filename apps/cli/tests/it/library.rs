@@ -475,6 +475,11 @@ fn files_round_trip_byte_for_byte() {
     );
     let again = json_in(&p, &root, &["diag", "roundtrip", d.to_str().unwrap()]);
     assert_eq!(again["files"]["annotation.jsonc"]["identical"], true);
+
+    // An entry is tidied; the comments around it stay (a bug found: any edit dropped them).
+    std::fs::write(d.join("ref.bib"), "% from Li\n@Article{vaswani2017attention, title=\"Attention\"}\n\nread twice\n").unwrap();
+    ok_in(&p, &root, &["diag", "roundtrip", d.to_str().unwrap(), "--write"]);
+    assert_eq!(std::fs::read_to_string(d.join("ref.bib")).unwrap(), "% from Li\n@article{vaswani2017attention,\n  title = {Attention},\n}\n\nread twice\n");
 }
 
 #[test]
