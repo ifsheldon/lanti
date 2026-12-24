@@ -379,6 +379,10 @@ fn follow(_: &mut App, _: usize) {}
 
 /// Tab `i` changed its document: every other view takes it up.
 pub fn publish(s: &mut App, i: usize) {
+    // Changed since Don't Save was said to it: closing asks about it again.
+    if let Some(id) = s.tabs.get(i).map(|t| t.id) {
+        s.edit.discarding.retain(|t| *t != id);
+    }
     let docs = std::rc::Rc::clone(&s.shared.docs);
     let Some(l) = link(s, i).filter(|_| !docs.taking.get()) else { return };
     alone(s, i);
@@ -432,6 +436,7 @@ pub fn adopt(s: &mut App, i: usize) -> bool {
         (id, e.rev, e.now.clone())
     };
     let (id, rev, now) = found;
+    s.edit.discarding.retain(|t| *t != view.1);
     docs.taking.set(true);
     take(s, i, now);
     docs.taking.set(false);

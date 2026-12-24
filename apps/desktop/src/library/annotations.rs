@@ -852,31 +852,36 @@ pub fn copy_place(s: &App, i: usize) -> Option<(String, PathBuf)> {
     Some((format!("{}-edited.pdf", m.key), m.dir.join(ASSETS_DIR)))
 }
 
-/// Save As's dialog for tab `i`, then `then` with the place picked: for an attachment it starts
+/// Save As's dialog for tab `i`, then `then` with the place picked, or `cancelled`: for an attachment it starts
 /// in the item's `assets/`. A dialog can't start in a folder that isn't there, so a missing
 /// `assets/` is made for it, and taken away again when the dialog is cancelled or the copy went
 /// elsewhere and left it empty: the item gets the folder only with a copy in it.
 ///
 /// [`ask_copy`] is the same for a copy that has a name and a title of its own (a signed one).
 #[cfg(not(feature = "fs"))]
-pub fn ask_save(_: &App, _: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static) {
+pub fn ask_save(_: &App, _: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static, cancelled: impl FnOnce(&mut App) + 'static) {
     // No library on the web: there is no item folder to start in.
-    crate::files::ask_save(tx, o, then)
+    crate::files::ask_save_or(tx, o, then, cancelled);
 }
 
 #[cfg(feature = "fs")]
-pub fn ask_save(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static) {
+pub fn ask_save(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static, cancelled: impl FnOnce(&mut App) + 'static) {
     let o = match copy_place(s, i) {
         Some((name, _)) => rune::FileDialogOptions { title: t::library_save_edited_copy().into(), file_name: Some(name), ..o },
         None => o,
     };
-    ask_copy(s, i, tx, o, then);
+    ask_in_assets(s, i, tx, o, then, cancelled);
 }
 
 #[cfg(feature = "fs")]
 pub fn ask_copy(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static) {
+    ask_in_assets(s, i, tx, o, then, |_| {});
+}
+
+#[cfg(feature = "fs")]
+fn ask_in_assets(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static, cancelled: impl FnOnce(&mut App) + 'static) {
     let Some((_, dir)) = copy_place(s, i) else {
-        return crate::files::ask_save(tx, o, then);
+        return crate::files::ask_save_or(tx, o, then, cancelled);
     };
     let made = !dir.exists() && std::fs::create_dir_all(&dir).is_ok();
     let o = rune::FileDialogOptions { directory: Some(dir.clone()), ..o };
@@ -902,7 +907,10 @@ pub fn ask_copy(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions
                 then(s, path, tx);
                 tidy();
             }
-            _ => tidy(),
+            _ => {
+                tidy();
+                cancelled(s);
+            }
         }
     });
 }

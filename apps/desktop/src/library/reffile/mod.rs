@@ -793,7 +793,10 @@ fn save(s: &mut App, id: u64, closing: Option<Closing>, over: bool, tx: &mut Tx)
             s.mark_dirty();
             go_on(s, id, closing, tx);
         }
-        Err(why) => failed(s, t::library_file_couldnt_save(name_of(&path)), why),
+        Err(why) => {
+            crate::edit::call_off(s, closing);
+            failed(s, t::library_file_couldnt_save(name_of(&path)), why);
+        }
     }
 }
 
@@ -816,8 +819,9 @@ fn go_on(s: &mut App, id: u64, closing: Option<Closing>, tx: &mut Tx) {
     }
 }
 
-/// The system's dialog for a new file in `target`, or in any format that can be written.
-fn ask_where(d: &Doc, target: Option<Target>, tx: &mut Tx, then: impl FnOnce(&mut App, Target, PathBuf, &mut Tx) + 'static) {
+/// The system's dialog for a new file in `target`, or in any format that can be written;
+/// `closing` is called off when it is cancelled.
+fn ask_where(d: &Doc, target: Option<Target>, closing: Option<Closing>, tx: &mut Tx, then: impl FnOnce(&mut App, Target, PathBuf, &mut Tx) + 'static) {
     let first = target.unwrap_or(Target::Bibtex);
     let to = files::beside(&d.path, first);
     let mut options = rune::FileDialogOptions { title: t::save_as_title().into(), directory: to.parent().map(Path::to_path_buf), file_name: to.file_name().map(|n| n.to_string_lossy().into_owned()), ..Default::default() };
@@ -825,7 +829,7 @@ fn ask_where(d: &Doc, target: Option<Target>, tx: &mut Tx, then: impl FnOnce(&mu
         options = options.filter(f.name(), extensions(f));
     }
     tx.save_file(options, move |s: &mut App, result, tx| {
-        let Ok(Some(to)) = result else { return };
+        let Ok(Some(to)) = result else { return crate::edit::call_off(s, closing) };
         let ext = to.extension().map(|e| e.to_string_lossy().into_owned());
         then(s, target.or_else(|| Target::from_extension(ext.as_deref()?)).unwrap_or(first), to, tx);
     });
@@ -842,7 +846,7 @@ fn extensions(f: Target) -> &'static [&'static str] {
 
 fn save_as(s: &mut App, id: u64, closing: Option<Closing>, tx: &mut Tx) {
     let Some(d) = find(s, id) else { return };
-    ask_where(d, None, tx, move |s, target, to, tx| {
+    ask_where(d, None, closing, tx, move |s, target, to, tx| {
         let Some(d) = find(s, id) else { return };
         let Some(file) = d.file() else { return };
         let mut made = file.convert(target, None);
@@ -868,6 +872,7 @@ fn convert(s: &mut App, target: Target) {
 fn written(s: &mut App, w: ask::Writing, to: &Path, tx: &mut Tx) {
     let bytes = w.made.text.into_bytes();
     if let Err(why) = write(to, &bytes) {
+        crate::edit::call_off(s, w.closing);
         return failed(s, t::library_file_couldnt_save(name_of(to)), why);
     }
     if w.becomes

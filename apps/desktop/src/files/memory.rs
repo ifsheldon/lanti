@@ -355,10 +355,14 @@ pub fn path_of(target: &Target) -> PathBuf {
 
 /// The browser's save picker (a download where it has none); `then` with the handle.
 pub fn ask_save(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut App, Target, &mut Tx) + 'static) {
-    tx.pick_save_file(options, move |s: &mut App, result, tx| {
-        if let Ok(Some(h)) = result {
-            then(s, h, tx);
-        }
+    ask_save_or(tx, options, then, |_| {});
+}
+
+/// `ask_save`; `cancelled` when no place was chosen.
+pub fn ask_save_or(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut App, Target, &mut Tx) + 'static, cancelled: impl FnOnce(&mut App) + 'static) {
+    tx.pick_save_file(options, move |s: &mut App, result, tx| match result {
+        Ok(Some(h)) => then(s, h, tx),
+        _ => cancelled(s),
     });
 }
 

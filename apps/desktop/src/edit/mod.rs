@@ -280,9 +280,8 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     if sign_changed && !sign::saving(s) && let Some((closing, queue)) = s.edit.after_signing.take() {
         // Keep the document and the error on screen after a failed save.
         if signing == sign::Poll::SaveFailed {
-            s.edit.discarding.clear();
+            call_off(s, Some(closing));
             if closing == Closing::Quit {
-                call_off_quit(s);
                 tx.cancel_quit();
             }
         } else {
@@ -1591,7 +1590,7 @@ pub fn save_as_then(s: &mut App, tx: &mut Tx, then: fn(&mut App, &mut Tx)) {
         {
             then(s, tx);
         }
-    });
+    }, |_| {});
 }
 
 // ---- Unsaved changes ----
@@ -1654,10 +1653,19 @@ pub fn closing_dialog(s: &App, k: &rune_kit::Kit, layer: &mut Vec<rune::El>) {
 /// Cancel an in-progress close or quit sequence, preserving any tabs that were temporarily skipped
 /// via "Don't Save" so they remain dirty with their recovery journals intact.
 pub(crate) fn cancel_closing(s: &mut App) {
+    let closing = s.edit.closing.take();
+    call_off(s, closing);
+}
+
+/// The closing under way, if there was one, goes no further, however that came about (Cancel, Esc,
+/// a picker closed, a save that failed): the next one asks about every tab again, and a quit in
+/// every window.
+pub(crate) fn call_off(s: &mut App, closing: Option<Closing>) {
+    let Some(closing) = closing else { return };
     s.rail.closing.clear();
     s.edit.discarding.clear();
-    if matches!(s.edit.closing.take(), Some(Closing::Quit)) {
-        crate::updater::view::quit_cancelled(s);
+    if closing == Closing::Quit {
+        call_off_quit(s);
     }
 }
 
@@ -1802,19 +1810,12 @@ pub fn call_off_quit(s: &App) {
 /// cancel (`None`).
 pub fn settle(s: &mut App, save_first: Option<bool>, tx: &mut Tx) {
     let Some(closing) = s.edit.closing.take() else { return };
-    let Some(keep) = save_first else {
-        s.rail.closing.clear();
-        s.edit.discarding.clear();
-        if matches!(closing, Closing::Quit) {
-            call_off_quit(s);
-        }
-        return;
-    };
+    let Some(keep) = save_first else { return call_off(s, Some(closing)) };
     let Some(i) = asked(s, closing) else { return };
     if keep && (s.tabs[i].edit.untitled || !crate::files::has_place(&s.tabs[i].path)) {
-        // Where to, first; the closing goes on once it's saved (cancelling keeps the tab). A
-        // cancelled picker never calls back, so the rest of a closing group waits with the
-        // callback rather than in `rail.closing`, where a later close would pick it up.
+        // Where to, first; the closing goes on once it's saved (cancelling keeps the tab). The
+        // rest of a closing group waits with the callback rather than in `rail.closing`, where a
+        // later close would pick it up.
         let id = s.tabs[i].id;
         let queue = std::mem::take(&mut s.rail.closing);
         let options = FileDialogOptions { title: t::save_as_title().into(), file_name: Some(crate::files::pdf_file_name(&s.tabs[i].title)), ..Default::default() }.filter("PDF", &["pdf"]);
@@ -1827,7 +1828,7 @@ pub fn settle(s: &mut App, save_first: Option<bool>, tx: &mut Tx) {
                     s.edit.closing = Some(closing);
                 }
             }
-        });
+        }, move |s| call_off(s, Some(closing)));
         return;
     }
     if keep {

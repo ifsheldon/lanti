@@ -116,7 +116,7 @@ fn write(s: &mut App, w: Writing, tx: &mut Tx) {
         return written(s, w, &to, tx);
     }
     let Some(d) = find(s, w.id) else { return };
-    super::ask_where(d, Some(w.target), tx, move |s, _, to, tx| written(s, w, &to, tx));
+    super::ask_where(d, Some(w.target), w.closing, tx, move |s, _, to, tx| written(s, w, &to, tx));
 }
 
 /// Whether closing waits for a question about an unsaved file: the first of them, shown with it.
@@ -125,9 +125,7 @@ pub fn holds(s: &mut App, how: Closing) -> bool {
     // What was being typed can't be written: it shows, with why under it.
     if !super::commit(s) {
         crate::settings::close(s);
-        if matches!(how, Closing::Quit) {
-            crate::edit::call_off_quit(s);
-        }
+        crate::edit::call_off(s, Some(how));
         return true;
     }
     let next = s.library.files.open.iter().find(|d| d.dirty() && !super::let_go(s, d.id)).map(|d| d.id);
@@ -156,13 +154,7 @@ fn close(s: &mut App) {
         Some(Ask::Lossy(w, _)) => w.closing,
         _ => None,
     };
-    // A closing that was called off starts over next time, as `edit::settle`'s.
-    if let Some(how) = how {
-        s.edit.discarding.clear();
-        if matches!(how, Closing::Quit) {
-            crate::edit::call_off_quit(s);
-        }
-    }
+    crate::edit::call_off(s, how);
 }
 
 // ---- The dialogs ----
@@ -235,7 +227,10 @@ fn changed(name: &str, k: &Kit, layer: &mut Vec<El>) {
                 }
                 go_on(s, id, how, tx);
             }
-            Err(why) => failed(s, t::library_file_couldnt_open(super::name_of(&path)), why),
+            Err(why) => {
+                crate::edit::call_off(s, how);
+                failed(s, t::library_file_couldnt_open(super::name_of(&path)), why);
+            }
         }
     };
     let body = buttons()
