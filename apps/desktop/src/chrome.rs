@@ -1908,7 +1908,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, window: (f32, f32), body_y: f32, conte
     let edges = crate::viewer::edge_bars(s, window, body_y, right);
     let body = row().key("body").w_full().grow(1.0).min_h(0.0).pt(INSET).pb(INSET).instant_changes().children(side).child(frame(s, k, shown, right, content)).children(notes).children(edges).children(resize);
     // Under Settings: Tab doesn't walk into the toolbar and pages it covers.
-    if s.settings.open { body.inert() } else { body }
+    if s.settings.open { body.inert().a11y_hidden() } else { body }
 }
 
 /// Why a document couldn't be opened, as a person reads it: worked out once, when it failed

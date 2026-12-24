@@ -69,7 +69,7 @@ pub fn panes_shown(s: &App, width: f32) -> (bool, bool) {
 pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let body = content(s, k, dark, width);
     // Under Settings: neither Tab nor a screen reader finds what it covers, as with a document's.
-    if s.settings.open { body.inert() } else { body }
+    if s.settings.open { body.inert().a11y_hidden() } else { body }
 }
 
 fn content(s: &App, k: &Kit, dark: bool, width: f32) -> El {

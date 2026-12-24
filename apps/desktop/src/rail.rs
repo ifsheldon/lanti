@@ -336,7 +336,7 @@ pub fn body(s: &App, k: &Kit, window: (f32, f32), strip_w: Option<f32>, y: f32, 
         .children((!layout.end).then(|| el().w(reserved)))
         .child(col().grow(1.0).min_w(0.0).h_full().child(content))
         .children(layout.end.then(|| el().w(reserved)));
-    workspace.child(if s.settings.open { rail.inert() } else { rail })
+    workspace.child(if s.settings.open { rail.inert().a11y_hidden() } else { rail })
 }
 
 pub fn row_height() -> f32 { 32.0 }
