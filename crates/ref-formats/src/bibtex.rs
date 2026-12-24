@@ -261,9 +261,11 @@ struct Stop {
 }
 
 /// Whether `k` can be an entry's key: BibTeX reads one up to a comma, a closing brace or white
-/// space, so `Smith(2010)` and a DOI are keys to it. (What a project takes is narrower.)
+/// space, so `Smith(2010)` and a DOI are keys to it. (What a project takes is narrower.) Not what
+/// is a field, though: `@book{title="Foo", year=2020}` has no key.
 pub fn is_key(k: &str) -> bool {
-    !k.is_empty() && !k.contains(|c: char| c.is_whitespace() || matches!(c, ',' | '{' | '}'))
+    let field = k.split_once('=').is_some_and(|(name, value)| value.starts_with('"') || ORDER.contains(&name.to_ascii_lowercase().as_str()));
+    !k.is_empty() && !field && !k.contains(|c: char| c.is_whitespace() || matches!(c, ',' | '{' | '}'))
 }
 
 fn is_name_byte(c: u8) -> bool {
@@ -577,7 +579,7 @@ impl<'a> Parser<'a> {
         }
         let key_span = (start, self.i);
         let key = self.span(start, self.i).to_string();
-        if key.is_empty() {
+        if !is_key(&key) {
             return self.err("expected the entry's key");
         }
         let mut fields: Vec<Field> = Vec::new();

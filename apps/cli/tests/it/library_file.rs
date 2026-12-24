@@ -82,6 +82,14 @@ fn keys_with_parentheses_read() {
     assert_eq!((v["unread"].as_array().map(Vec::len), code), (Some(0), 0), "{v}");
 }
 
+/// An entry without a key isn't one whose key is its first field.
+#[test]
+fn an_entry_without_a_key_is_told() {
+    let (d, ..) = folder("no-key", &[("a.bib", "@book{title=\"Foo\", year=2020}\n@book{a, title = {A}}\n")]);
+    let (v, _) = json(&d, &["show", "a.bib"]);
+    assert_eq!((v["unread"][0]["line"].as_u64(), v["unread"].as_array().map(Vec::len)), (Some(1), Some(1)), "{v}");
+}
+
 /// A record that says its DOI in two places is one entry.
 #[test]
 fn an_identifier_given_twice_converts() {
