@@ -6,8 +6,7 @@
 use crate::item::LOCK_FILE;
 use crate::lock::{self, LockEntry};
 use crate::net::{DownloadOptions, Downloader};
-use crate::scan::Library;
-use crate::{Error, Result, item};
+use crate::{Error, Item, Result, item};
 use std::path::{Path, PathBuf};
 
 /// The largest tracked asset fetched (a talk's video); an attachment, a PDF, is capped at
@@ -28,23 +27,17 @@ impl Missing {
     }
 }
 
-/// The missing files of these items (all the project's own when `keys` is empty: another
-/// project's, here by a link, only when named), by key then name.
-pub fn missing(lib: &Library, keys: &[String]) -> Result<Vec<Missing>> {
-    for k in keys {
-        if lib.get(k).is_none() {
-            return Err(Error::new("no_such_item", format!("no item {k} in the project")));
-        }
-    }
+/// The missing files of these items, in their order then by name.
+pub fn missing<'a>(items: impl IntoIterator<Item = &'a Item>) -> Vec<Missing> {
     let mut out = Vec::new();
-    for i in lib.items.iter().filter(|i| (keys.is_empty() && !i.outside) || keys.iter().any(|k| crate::key::same(k, &i.key))) {
+    for i in items {
         for e in &i.lock {
             if !i.dir.join(&e.name).exists() {
                 out.push(Missing { key: i.key.clone(), dir: i.dir.clone(), entry: e.clone() });
             }
         }
     }
-    Ok(out)
+    out
 }
 
 /// What fetching one file did.
