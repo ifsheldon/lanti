@@ -248,6 +248,13 @@ fn a_pdf_given_to_an_item_without_one() {
     let (r, code) = e.refused(&[b.to_str().unwrap(), "--to", "lecun2015deep"]);
     assert_eq!((r["error"]["code"].as_str(), code), (Some("key_exists"), 2));
     assert_eq!(snapshot(&e.p), before);
+    // Whatever it is called.
+    let dir = e.p.join("refs/lecun2015deep");
+    std::fs::rename(dir.join("lecun2015deep.pdf"), dir.join("paper.pdf")).unwrap();
+    std::fs::remove_file(dir.join("lock.toml")).unwrap();
+    let (r, _) = e.refused(&[b.to_str().unwrap(), "--to", "lecun2015deep"]);
+    assert_eq!(r["error"]["code"], "key_exists");
+    assert_eq!(e.files("refs/lecun2015deep"), ["metadata.toml", "paper.pdf", "ref.bib"]);
 }
 
 #[test]

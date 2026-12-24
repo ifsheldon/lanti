@@ -37,7 +37,7 @@ pub(super) enum Source {
 /// Where a PDF goes in an item that is there already.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
-    /// The main attachment of an item that has none; refused when it has one.
+    /// The main attachment of an item that has none; refused when it has one, whatever it is called.
     Main,
     /// In place of the main attachment, whatever it is called, or as it when there is none.
     Replace,
@@ -70,10 +70,10 @@ fn name_in(item: &Item, slot: Slot) -> Result<String> {
         Slot::Replace => return Ok(item.main_attachment().map_or_else(|| format!("{key}.pdf"), str::to_string)),
         Slot::Version(v) => format!("{key}-v{v}.pdf"),
     };
-    if item.files.contains(&name) || item.dir.join(&name).exists() {
-        return Err(Error::new("key_exists", format!("{key} has {name} already")).at(item.dir.join(&name)));
-    }
-    Ok(name)
+    // Its main PDF under another name; one only listed, with an address, was never here.
+    let main = |a: &item::Attachment| slot == Slot::Main && a.primary && a.name != name && (a.on_disk || a.hash.is_some());
+    let there = if item.files.contains(&name) || item.dir.join(&name).exists() { Some(name.clone()) } else { item.attachments().into_iter().find(main).map(|a| a.name) };
+    there.map_or(Ok(name), |n| Err(Error::new("key_exists", format!("{key} has {n} already")).at(item.dir.join(n))))
 }
 
 impl Ingest<'_> {
