@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 
 /// The store's file name in the state folder.
-pub const FILE_NAME: &str = "state.db";
+const FILE_NAME: &str = "state.db";
 
 /// The app's state folder for `app_id` (the caller's bundle id).
 pub fn app_state_dir(app_id: &str) -> Option<PathBuf> {

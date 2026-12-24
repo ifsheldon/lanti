@@ -16,7 +16,7 @@ mod dirs;
 mod engine;
 mod schema;
 
-pub use dirs::{FILE_NAME, app_state_dir, default_path};
+pub use dirs::{app_state_dir, default_path};
 pub use schema::VERSION as SCHEMA_VERSION;
 
 pub use lanti_library::reading::{RECENT_SEARCHES, ReadingStatus, reading_status};

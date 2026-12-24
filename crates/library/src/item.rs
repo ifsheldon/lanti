@@ -400,7 +400,7 @@ impl Item {
     }
 
     /// The annotation file, read now (`None` when there is none).
-    pub fn read_annotations(&self) -> Result<Option<AnnotationFile>> {
+    pub(crate) fn read_annotations(&self) -> Result<Option<AnnotationFile>> {
         read_annotations(&self.dir)
     }
 
@@ -410,7 +410,7 @@ impl Item {
     }
 
     /// `lock.toml` read now, for an edit (an empty one when there is none).
-    pub fn read_lock(&self) -> Result<Lock> {
+    pub(crate) fn read_lock(&self) -> Result<Lock> {
         read_lock(&self.dir)
     }
 
@@ -457,7 +457,7 @@ fn read_parsed<T>(dir: &Path, name: &str, parse: impl FnOnce(&str) -> std::resul
 }
 
 /// The annotation file in the item folder `dir`, read now (`None` when there is none).
-pub fn read_annotations(dir: &Path) -> Result<Option<AnnotationFile>> {
+pub(crate) fn read_annotations(dir: &Path) -> Result<Option<AnnotationFile>> {
     read_parsed(dir, ANNOTATION_FILE, AnnotationFile::parse)
 }
 

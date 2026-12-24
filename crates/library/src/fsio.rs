@@ -19,7 +19,7 @@ const MAX_TEXT: u64 = 256 << 20;
 
 /// The file at `path`, opened to be read, with what `fstat` says of it. Only a regular file: a
 /// project can be someone else's, and in it a link to `/dev/zero` has no end.
-pub fn open(path: &Path) -> std::io::Result<(File, Metadata)> {
+pub(crate) fn open(path: &Path) -> std::io::Result<(File, Metadata)> {
     let f = File::open(path)?;
     let meta = f.metadata()?;
     // Not `is_dir`: devices, pipes and sockets are what this is for.
@@ -31,7 +31,7 @@ pub fn open(path: &Path) -> std::io::Result<(File, Metadata)> {
 /// The file's text and when it last changed (Unix seconds), `None` when it doesn't exist. The
 /// time is the open file's, from the one `fstat` `std::fs::read` makes for the size anyway: a
 /// scan gets it for nothing.
-pub fn read_with_time(path: &Path) -> Result<Option<(String, Option<i64>)>> {
+pub(crate) fn read_with_time(path: &Path) -> Result<Option<(String, Option<i64>)>> {
     let read = || -> std::io::Result<(Vec<u8>, Option<i64>)> {
         let (f, meta) = open(path)?;
         let at = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).and_then(|d| i64::try_from(d.as_secs()).ok());
@@ -159,6 +159,6 @@ pub fn sync(path: &Path) -> std::io::Result<()> {
 /// Whether `name` is safe to join to a folder: relative, `/`-separated, no `..`, `.` or empty
 /// parts, no backslash or drive. Names come from files others write (lock.toml, the
 /// annotation file) and later commands write where they point.
-pub fn is_safe_relative(name: &str) -> bool {
+pub(crate) fn is_safe_relative(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('/') && !name.contains('\\') && !name.contains(':') && name.split('/').all(|p| !p.is_empty() && p != "." && p != "..")
 }

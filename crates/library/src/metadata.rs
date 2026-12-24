@@ -145,7 +145,7 @@ impl Metadata {
     }
 
     /// Set `added` unless it is there already; whether it was set.
-    pub fn set_added_once(&mut self, utc: &str) -> bool {
+    pub(crate) fn set_added_once(&mut self, utc: &str) -> bool {
         if self.doc.contains_key("added") {
             return false;
         }

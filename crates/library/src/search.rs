@@ -96,7 +96,7 @@ impl Hay {
 
 /// What metadata search looks in: title, authors and editors, year, venue, tags and key, folded,
 /// and its Chinese as pinyin.
-pub fn haystack(item: &Item) -> Hay {
+pub(crate) fn haystack(item: &Item) -> Hay {
     let e = item.bib.as_ref();
     let title = e.and_then(super::bibtex::Entry::title);
     let (authors, editors) = e.map_or_default(|e| (e.authors(), e.editors()));

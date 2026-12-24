@@ -102,7 +102,7 @@ impl TextAnnotation {
     }
 
     /// The annotation with this id (fields in any order: the file writes them in its own).
-    pub fn to_annotation(&self, id: &str) -> Annotation {
+    pub(crate) fn to_annotation(&self, id: &str) -> Annotation {
         let mut a = Annotation::default();
         a.set("id", Json::Str(id.to_string()));
         a.set("file", Json::Str(self.file.clone()));
@@ -173,7 +173,7 @@ fn numbers_ok(v: &Json) -> bool {
 }
 
 /// Refuse an annotation with a number that isn't finite, before anything is written.
-pub fn check_numbers(a: &Annotation) -> Result<()> {
+pub(crate) fn check_numbers(a: &Annotation) -> Result<()> {
     match a.fields.iter().find(|(_, v)| !numbers_ok(v)) {
         Some((k, _)) => Err(Error::new("invalid_argument", format!("{k}: a number isn't finite (NaN or infinity)"))),
         None => Ok(()),
