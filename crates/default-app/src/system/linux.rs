@@ -23,15 +23,24 @@ pub fn exists(id: &str) -> bool {
     entry(&own(id)).is_some()
 }
 
-pub fn handler(kind: &Kind) -> Option<String> {
-    let out = Command::new("xdg-mime").args(["query", "default", kind.mimes.first()?]).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+/// What the desktop keeps an app for: each of the kind's types by itself.
+pub fn types(kind: &Kind) -> &[&'static str] {
+    kind.mimes
+}
+
+pub fn handler(_: &Kind, mime: &str) -> Option<String> {
+    let out = Command::new("xdg-mime").args(["query", "default", mime]).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|h| !h.is_empty())
 }
 
+/// Another app's when it has any of the types.
 pub fn status(app: App, kind: &Kind) -> Status {
-    match handler(kind) {
+    let all: Vec<Option<String>> = types(kind).iter().map(|of| handler(kind, of)).collect();
+    if all.iter().all(|h| h.as_deref() == Some(&*own(app.id))) {
+        return Status::Ours;
+    }
+    match all.into_iter().flatten().find(|h| *h != own(app.id)) {
         None => Status::Nothing,
-        Some(h) if h == own(app.id) => Status::Ours,
         Some(h) => {
             let text = entry(&h).and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
             let name = text.lines().find_map(|l| l.strip_prefix("Name="));
@@ -40,8 +49,8 @@ pub fn status(app: App, kind: &Kind) -> Status {
     }
 }
 
-pub fn set(kind: &Kind, id: &str) -> Result<(), String> {
-    let out = Command::new("xdg-mime").args(["default", &own(id)]).args(kind.mimes).stdin(Stdio::null()).output().map_err(|e| format!("xdg-mime: {e}"))?;
+pub fn set(_: &Kind, mime: &str, id: &str) -> Result<(), String> {
+    let out = Command::new("xdg-mime").args(["default", &own(id), mime]).stdin(Stdio::null()).output().map_err(|e| format!("xdg-mime: {e}"))?;
     if out.status.success() {
         return Ok(());
     }

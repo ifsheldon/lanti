@@ -85,10 +85,16 @@ pub fn choose(app: App) -> Result<(), String> {
     system::choose(app)
 }
 
-/// The apps that had the files before this one did, by extension, in a file of their own: the app
-/// and the command line both write it.
+/// The apps that had the files before this one did, in a file of their own: the app and the command
+/// line both write it. A system can go by more than the extension (Linux has two types for `.bib`,
+/// each with an app of its own), so they are kept by what it goes by (`system::types`).
 pub struct Kept {
     path: PathBuf,
+}
+
+/// Whether `handler`, the system's name for an app, is this one.
+fn ours(app: App, handler: &str) -> bool {
+    handler.strip_suffix(".desktop").unwrap_or(handler).eq_ignore_ascii_case(app.id)
 }
 
 impl Kept {
@@ -97,7 +103,7 @@ impl Kept {
         Kept { path: folder.join("default-app-before.tsv") }
     }
 
-    /// One a line: the extension, a tab, the system's name for the app.
+    /// One a line: the type, a tab, the system's name for the app.
     fn read(&self) -> BTreeMap<String, String> {
         std::fs::read_to_string(&self.path).unwrap_or_default().lines().filter_map(|l| l.split_once('\t')).map(|(e, a)| (e.to_string(), a.to_string())).collect()
     }
@@ -109,8 +115,8 @@ impl Kept {
         std::fs::write(&self.path, all.iter().map(|(e, a)| format!("{e}\t{a}\n")).collect::<String>())
     }
 
-    /// This app opens files of `kind` from now on. The one that did is kept first; when that can't
-    /// be written down nothing changes, for there would be no way back.
+    /// This app opens files of `kind` from now on. The ones that did are kept first; when that
+    /// can't be written down nothing changes, for there would be no way back.
     pub fn take(&self, app: App, kind: &Kind) -> Result<(), String> {
         if CHOOSES {
             return choose(app);
@@ -119,22 +125,32 @@ impl Kept {
             return Ok(());
         }
         let mut all = self.read();
-        match system::handler(kind) {
-            Some(before) => all.insert(kind.ext.to_string(), before),
-            None => all.remove(kind.ext),
-        };
+        for of in system::types(kind) {
+            match system::handler(kind, of) {
+                // Had already, with the other type someone else's: what was kept of it stays.
+                Some(before) if ours(app, &before) => {}
+                Some(before) => drop(all.insert((*of).to_string(), before)),
+                None => drop(all.remove(*of)),
+            }
+        }
         self.write(&all).map_err(|e| format!("{}: {e}", self.path.display()))?;
+        let set = system::types(kind).iter().try_for_each(|of| system::set(kind, of, app.id));
         // Some versions answer that it is done and go on as before.
-        let set = system::set(kind, app.id).and_then(|()| if status(app, kind) == Status::Ours { Ok(()) } else { Err("the system kept the app it had".into()) });
-        if set.is_err() && all.remove(kind.ext).is_some() {
-            // Nothing was taken, so nothing is to be given back; the reason above is what matters.
+        let set = set.and_then(|()| if status(app, kind) == Status::Ours { Ok(()) } else { Err("the system kept the app it had".into()) });
+        if set.is_err() {
+            // What wasn't taken isn't to be given back; the reason above is what matters.
+            for of in system::types(kind) {
+                if !system::handler(kind, of).is_some_and(|h| ours(app, &h)) {
+                    all.remove(*of);
+                }
+            }
             drop(self.write(&all));
         }
         set
     }
 
-    /// The app that had files of `kind` before opens them again. `false`: it isn't known, or is
-    /// gone, and another has to be chosen in the system's settings.
+    /// The apps that had files of `kind` before open them again. `false`: none is known, or they
+    /// are gone, and another has to be chosen in the system's settings.
     pub fn give_back(&self, app: App, kind: &Kind) -> Result<bool, String> {
         if CHOOSES {
             return choose(app).map(|()| false);
@@ -143,8 +159,12 @@ impl Kept {
             return Ok(true);
         }
         let mut all = self.read();
-        let Some(before) = all.remove(kind.ext).filter(|b| b != app.id && system::exists(b)) else { return Ok(false) };
-        system::set(kind, &before)?;
+        let before: Vec<Option<String>> = system::types(kind).iter().map(|of| all.remove(*of).filter(|b| system::exists(b))).collect();
+        // A type nothing is known of goes with the other: nothing takes an app away from one.
+        let Some(any) = before.iter().flatten().next() else { return Ok(false) };
+        for (of, before) in system::types(kind).iter().zip(&before) {
+            system::set(kind, of, before.as_ref().unwrap_or(any))?;
+        }
         self.write(&all).map_err(|e| format!("{}: {e}", self.path.display()))?;
         Ok(status(app, kind) != Status::Ours)
     }

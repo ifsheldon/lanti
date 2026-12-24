@@ -77,7 +77,12 @@ pub fn exists(id: &str) -> bool {
     places(id).next().is_some()
 }
 
-pub fn handler(kind: &Kind) -> Option<String> {
+/// It goes by one type for each extension.
+pub fn types(kind: &Kind) -> &[&'static str] {
+    std::slice::from_ref(&kind.ext)
+}
+
+pub fn handler(kind: &Kind, _: &str) -> Option<String> {
     let kind_of = ffi::preferred(kind.ext)?;
     let chosen = ffi::handler(&kind_of).map(|h| h.to_string());
     // None was chosen, and macOS picked one: it goes back to that one all the same.
@@ -94,7 +99,7 @@ pub fn status(app: App, kind: &Kind) -> Status {
 }
 
 /// Asks macOS, which asks the person; waits for the answer ([`ANSWER`]).
-pub fn set(kind: &Kind, id: &str) -> Result<(), String> {
+pub fn set(kind: &Kind, _: &str, id: &str) -> Result<(), String> {
     let app = places(id).next().ok_or("that app isn't installed")?;
     // An empty file of the kind, for macOS to take the type from.
     let folder = std::env::temp_dir().join(format!("default-app-{}", std::process::id()));
