@@ -7,8 +7,9 @@
 //! certificate (`SIGNER`). When the app quits (Restart to update, or any quit), a hidden PowerShell
 //! waits for it to exit and runs the setup silently over the install (`--silent --dir`: it puts
 //! the new files in place and registers the new version), then with Restart to update opens the
-//! updated app again. If setup fails the watcher shows why instead. Administrators turn checks off with the
-//! `DisableUpdates` policy value.
+//! updated app again, and after the last window closed starts the process that stays in the
+//! background, if one should (`library/resident.rs`). If setup fails the watcher shows why instead.
+//! Administrators turn checks off with the `DisableUpdates` policy value.
 
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -137,10 +138,10 @@ pub fn discard(staged: &Staged) {
 }
 
 /// At quit: starts the hidden PowerShell that installs the update once this process has gone, and
-/// with `relaunch` opens the app again. Its working folder is the temporary one: the setup renames
-/// the install folder, which a process working in it would hold (the Start menu's shortcut starts
-/// the app there). Paths reach the script only through the environment, so none is ever parsed
-/// as script.
+/// with `relaunch` opens the app again, or else what stays of it in the background, if it should.
+/// Its working folder is the temporary one: the setup renames the install folder, which a process
+/// working in it would hold (the Start menu's shortcut starts the app there). Paths reach the
+/// script only through the environment, so none is ever parsed as script.
 pub fn install(staged: &Staged, relaunch: bool) -> Result<(), String> {
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
@@ -155,21 +156,30 @@ pub fn install(staged: &Staged, relaunch: bool) -> Result<(), String> {
         .env("READER_UPDATE_TITLE", &title)
         .env("READER_UPDATE_BUSY", reader_i18n::t::setup_still_running(crate::brand::NAME))
         .env_remove("READER_UPDATE_OPEN")
+        .env_remove("READER_UPDATE_STAY")
         // A PowerShell 7 parent's module path breaks Windows PowerShell's own modules (Hex).
         .env_remove("PSModulePath")
         .current_dir(std::env::temp_dir())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    if relaunch {
+    let stay = crate::library::resident::takes_over(relaunch);
+    if relaunch || stay {
         c.env("READER_UPDATE_OPEN", std::env::current_exe().map_err(|e| e.to_string())?);
+    }
+    if stay {
+        c.env("READER_UPDATE_STAY", crate::library::resident::ARG);
     }
     // A console of its own that's never shown, not none: Windows PowerShell started without a
     // console (DETACHED_PROCESS, as Hex starts its watcher) exits 0 without running its command
     // (Windows 11 26100). Out of any job the app runs in, so the job's end doesn't take the watcher
     // with it; a job that forbids breaking away keeps it.
     let flags = CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW;
-    c.creation_flags(flags | CREATE_BREAKAWAY_FROM_JOB).spawn().or_else(|_| c.creation_flags(flags).spawn()).map(drop).map_err(|e| {
+    let started = c.creation_flags(flags | CREATE_BREAKAWAY_FROM_JOB).spawn().or_else(|_| c.creation_flags(flags).spawn());
+    if started.is_ok() && stay {
+        crate::library::resident::left_to_updater();
+    }
+    started.map(drop).map_err(|e| {
         use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
         use windows::core::HSTRING;
         // SAFETY: both strings live through the synchronous dialog; the app window is closing.
@@ -181,10 +191,15 @@ pub fn install(staged: &Staged, relaunch: bool) -> Result<(), String> {
 
 /// Waits on its own handle to the app's process, never looking its id up again after (Hex's
 /// `restart_script`: a lookup found the exited process its handle kept listed), at most 5
-/// minutes; then runs the setup, and opens the app in the home folder as its shortcut would.
+/// minutes; then runs the setup, and opens the app in the home folder as its shortcut would. What
+/// stays in the background starts even when the setup failed: it's then the version there was.
 fn watcher(pid: u32) -> String {
     format!(
-        "try {{ \
+        "$open = {{ \
+           $cwd = if ($env:USERPROFILE) {{ $env:USERPROFILE }} else {{ $env:READER_UPDATE_DIR }}; \
+           $with = if ($env:READER_UPDATE_STAY) {{ @{{ ArgumentList = $env:READER_UPDATE_STAY }} }} else {{ @{{}} }}; \
+           Start-Process -FilePath $env:READER_UPDATE_OPEN -WorkingDirectory $cwd @with }}; \
+         try {{ \
          $old = Get-Process -Id {pid} -ErrorAction SilentlyContinue; \
          if ($old -and -not $old.WaitForExit(300000)) {{ throw $env:READER_UPDATE_BUSY }}; \
          $quote = {{ param($p) '\"' + $p.TrimEnd('\\') + '\"' }}; \
@@ -195,12 +210,11 @@ fn watcher(pid: u32) -> String {
            throw $env:READER_UPDATE_LOG }} \
          }} catch {{ \
            $message = $_.Exception.Message; \
+           if ($env:READER_UPDATE_STAY) {{ & $open }}; \
            Add-Type -AssemblyName System.Windows.Forms; \
            [void][System.Windows.Forms.MessageBox]::Show($message, $env:READER_UPDATE_TITLE, 'OK', 'Error'); \
            exit 1 }}; \
-         if ($env:READER_UPDATE_OPEN) {{ \
-           $cwd = if ($env:USERPROFILE) {{ $env:USERPROFILE }} else {{ $env:READER_UPDATE_DIR }}; \
-           Start-Process -FilePath $env:READER_UPDATE_OPEN -WorkingDirectory $cwd }}; \
+         if ($env:READER_UPDATE_OPEN) {{ & $open }}; \
          exit $setup.ExitCode"
     )
 }
