@@ -7,6 +7,7 @@
 //! ([`refresh`], which the app calls when it starts); without it the file is the person's own,
 //! and is never written or removed unless they say so.
 
+use crate::dirs::{self, var};
 use crate::{Error, Result, fsio};
 use std::path::{Path, PathBuf};
 
@@ -55,14 +56,10 @@ fn kept(text: &str) -> bool {
     text.lines().any(|l| l.trim() == KEPT)
 }
 
-fn var(name: &str) -> Option<PathBuf> {
-    std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
-}
-
 /// The home folder things are installed in. `RUNE_DIRS_ROOT` (tests, scratch runs, the portable
 /// app) stands in for it: such a run leaves the person's own alone.
 pub fn home() -> Option<PathBuf> {
-    var("RUNE_DIRS_ROOT").or_else(|| if cfg!(windows) { var("USERPROFILE").or_else(|| var("HOME")) } else { var("HOME") })
+    var("RUNE_DIRS_ROOT").or_else(dirs::home)
 }
 
 /// The skills folders in the person's home. `CLAUDE_CONFIG_DIR` moves Claude Code's, as it does

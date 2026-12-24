@@ -12,13 +12,12 @@
 //! public. More than one process may have the store open at once (the app, and a CLI command
 //! meanwhile): see [`Store::open`].
 
-mod dirs;
 mod engine;
 mod schema;
 
-pub use dirs::{app_state_dir, default_path};
 pub use schema::VERSION as SCHEMA_VERSION;
 
+pub use lanti_library::dirs::app_state_dir;
 pub use lanti_library::reading::{RECENT_SEARCHES, ReadingStatus, reading_status};
 
 use engine::{Db, Val};
@@ -84,6 +83,11 @@ fn check_hash(hash: &str) -> Result<()> {
 /// accepted).
 fn project_key(project: &Path) -> String {
     std::fs::canonicalize(project).as_deref().unwrap_or(project).to_string_lossy().into_owned()
+}
+
+/// Where the store is for the app `app_id` (the caller's bundle id): in [`app_state_dir`].
+pub fn default_path(app_id: &str) -> Option<PathBuf> {
+    app_state_dir(app_id).map(|d| d.join("state.db"))
 }
 
 /// Where an attachment was read to: the page (0-based) at the top of the view and how far down

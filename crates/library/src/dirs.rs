@@ -1,24 +1,44 @@
-//! The app's config folder without Rune, for the CLI: where `rune::dirs::AppDirs::config` puts
-//! it for the same id, so the CLI and the app share the project registry.
-//! `~/Library/Application Support/<id>` on macOS, `%APPDATA%\<id>` on Windows,
-//! `$XDG_CONFIG_HOME/<id>` (`~/.config`) elsewhere, `<RUNE_DIRS_ROOT>/config/<id>` when that is
-//! set (tests and the portable app).
+//! The person's folders and the app's own without Rune, for the CLI: the app's are where
+//! `rune::dirs::AppDirs` puts them for the same id, so the CLI and the app share the project
+//! registry and the state store. `RUNE_DIRS_ROOT` (tests, scratch runs, the portable app) moves
+//! them all.
 
 use std::path::PathBuf;
 
-pub fn app_config_dir(app_id: &str) -> Option<PathBuf> {
-    let var = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
-    if let Some(root) = var("RUNE_DIRS_ROOT") {
-        return Some(root.join("config").join(app_id));
-    }
-    let home = if cfg!(windows) { var("USERPROFILE").or_else(|| var("HOME")) } else { var("HOME") };
-    Some(if cfg!(any(target_os = "macos", target_os = "ios")) {
-        home?.join("Library").join("Application Support").join(app_id)
+/// The folder an environment variable names: `None` when it is unset or empty.
+pub(crate) fn var(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+/// The person's home folder.
+pub(crate) fn home() -> Option<PathBuf> {
+    if cfg!(windows) { var("USERPROFILE").or_else(|| var("HOME")) } else { var("HOME") }
+}
+
+/// A folder of the app `app_id`: in `~/Library/Application Support` on macOS; in the one the
+/// variable `windows.0` names, else `~/AppData/<windows.1>`, on Windows; in the one `xdg.0`
+/// names, else `~/<xdg.1>`, elsewhere; in `<RUNE_DIRS_ROOT>/<kind>` when that is set.
+fn app_dir(app_id: &str, kind: &str, windows: (&str, &str), xdg: (&str, &str)) -> Option<PathBuf> {
+    let base = if let Some(root) = var("RUNE_DIRS_ROOT") {
+        root.join(kind)
+    } else if cfg!(any(target_os = "macos", target_os = "ios")) {
+        home()?.join("Library").join("Application Support")
     } else if cfg!(windows) {
-        var("APPDATA").or_else(|| home.map(|h| h.join("AppData").join("Roaming")))?.join(app_id)
+        var(windows.0).or_else(|| home().map(|h| h.join("AppData").join(windows.1)))?
     } else {
-        var("XDG_CONFIG_HOME").filter(|p| p.is_absolute()).or_else(|| home.map(|h| h.join(".config")))?.join(app_id)
-    })
+        var(xdg.0).filter(|p| p.is_absolute()).or_else(|| home().map(|h| h.join(xdg.1)))?
+    };
+    Some(base.join(app_id))
+}
+
+/// Where the app keeps its settings and the project registry.
+pub fn app_config_dir(app_id: &str) -> Option<PathBuf> {
+    app_dir(app_id, "config", ("APPDATA", "Roaming"), ("XDG_CONFIG_HOME", ".config"))
+}
+
+/// Where the app keeps its state (local, not roaming: spec 8, it doesn't travel between machines).
+pub fn app_state_dir(app_id: &str) -> Option<PathBuf> {
+    app_dir(app_id, "state", ("LOCALAPPDATA", "Local"), ("XDG_STATE_HOME", ".local/state"))
 }
 
 /// The person's documents folder, where the welcome offers to put the global project
@@ -27,11 +47,10 @@ pub fn app_config_dir(app_id: &str) -> Option<PathBuf> {
 /// `user-dirs.dirs` elsewhere (as `xdg-user-dir` reads it), else `~/Documents`;
 /// `<RUNE_DIRS_ROOT>/Documents` when that is set.
 pub fn documents_dir() -> Option<PathBuf> {
-    let var = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     if let Some(root) = var("RUNE_DIRS_ROOT") {
         return Some(root.join("Documents"));
     }
-    let home = if cfg!(windows) { var("USERPROFILE").or_else(|| var("HOME")) } else { var("HOME") }?;
+    let home = home()?;
     if cfg!(all(unix, not(any(target_os = "macos", target_os = "ios")))) {
         let config = var("XDG_CONFIG_HOME").filter(|p| p.is_absolute()).unwrap_or_else(|| home.join(".config"));
         if let Ok(text) = std::fs::read_to_string(config.join("user-dirs.dirs"))
