@@ -4067,6 +4067,10 @@ library-zotero-done = { $count ->
     [one] استُورد عنصر واحد
    *[other] استُوردت { $count } عناصر
 }
+library-zotero-completed = { $count ->
+    [one] أُضيف إلى عنصر واحد ما فات الاستيراد السابق
+   *[other] أُضيف إلى { $count } عناصر ما فات الاستيراد السابق
+}
 library-zotero-already = { $count ->
     [one] عنصر واحد استُورد من قبل
    *[other] { $count } عناصر استُوردت من قبل
@@ -4096,6 +4100,10 @@ library-zotero-marks-lost = { $count ->
     [one] تعذّر تحديد موضع تعليق توضيحي واحد
    *[other] تعذّر تحديد مواضع { $count } تعليقات توضيحية
 }
+library-zotero-unlinked = { $count ->
+    [one] تعذّر إنشاء رابط واحد إلى عنصر
+   *[other] تعذّر إنشاء { $count } روابط إلى عناصر
+}
 library-zotero-notes-failed = { $count ->
     [one] تعذّر استيراد ملاحظة واحدة
    *[other] تعذّر استيراد { $count } ملاحظات
@@ -4108,6 +4116,7 @@ library-zotero-file-marks = { $count ->
     [one] تعذّر تحديد موضع تعليق توضيحي واحد في «{ $name }»
    *[other] تعذّر تحديد مواضع { $count } تعليقات توضيحية في «{ $name }»
 }
+library-zotero-file-unlinked = تعذّر وضع رابط إليه في «{ $name }»
 library-zotero-problems = عناصر تحتاج إلى نظرة
 
 cert-command = التوقيع بشهادة…

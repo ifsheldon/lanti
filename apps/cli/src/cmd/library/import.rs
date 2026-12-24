@@ -24,7 +24,7 @@ pub struct ImportArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum ImportFrom {
-    /// Bring a Zotero library in, once and one way: items, collections, tags, files, notes, annotations. Zotero's own data isn't changed. Importing again passes over what is in already, so a stopped import goes on.
+    /// Bring a Zotero library in, once and one way: items, collections, tags, files, notes, annotations. Zotero's own data isn't changed. Importing again leaves what is in already as it is, but for files, notes and annotations an earlier import missed; a stopped import goes on.
     Zotero(ZoteroArgs),
 }
 
@@ -68,7 +68,7 @@ pub struct ImportLibraryDoc {
 
 #[derive(Serialize, JsonSchema)]
 pub struct ImportProblemDoc {
-    /// `missing_file`, `unreadable_file`, `key_changed` or `annotation_skipped`.
+    /// `missing_file`, `unreadable_file`, `key_changed`, `annotation_skipped` or `link_failed`.
     code: String,
     message: String,
 }
@@ -78,7 +78,8 @@ pub struct ImportResultDoc {
     /// Zotero's link to the item.
     zotero: String,
     title: String,
-    /// `imported`, `already` (an earlier import made it), `duplicate` or `failed`.
+    /// `imported`, `completed` (an earlier import made it, and this one brought what that one
+    /// missed), `already` (an earlier import made it), `duplicate` or `failed`.
     status: String,
     /// Its citation key here; a duplicate's is the project's own item.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -95,7 +96,7 @@ pub struct ImportResultDoc {
     /// The other collections it shows in, by links (`lib link`).
     #[serde(skip_serializing_if = "is_zero")]
     links: usize,
-    /// What it came in without.
+    /// What it came in without, or still is without.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     problems: Vec<ImportProblemDoc>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -112,6 +113,7 @@ pub struct LibImportDoc {
     dry_run: bool,
     libraries: Vec<ImportLibraryDoc>,
     imported: usize,
+    completed: usize,
     already: usize,
     duplicates: usize,
     failed: usize,
@@ -123,7 +125,10 @@ pub struct LibImportDoc {
     /// Notes of the items, and those that belong to none (files in their collection's folder).
     notes: usize,
     loose_notes: Vec<String>,
-    /// How many problems of each kind the items have.
+    /// What notes that belong to no item came in without.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    note_problems: Vec<ImportProblemDoc>,
+    /// How many problems of each kind the items and those notes have.
     problems: BTreeMap<String, usize>,
     /// It ended before every item was in (a full disk): importing again goes on from there.
     stopped: bool,
@@ -146,14 +151,14 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         // The usual hint is for this project's own files.
         if damaged { f.hint("this file is damaged or isn't Zotero's: a Zotero that opens it offers to repair it") } else { f }
     })?;
-    let lib = super::read_to_add(&p);
+    let mut lib = super::read_to_add(&p);
     let options = zotero::Options { libraries: (!a.libraries.is_empty()).then(|| a.libraries.clone()), collection: a.collection.clone().unwrap_or_default(), force: a.force, by: a.by.clone() };
     let plan = zotero::plan(&data, &place, &p, &lib, &options).map_err(fail)?;
     if place.linked_base.is_none() && data.attachments.iter().any(|f| f.held == zotero::source::Held::Linked && f.path.starts_with("attachments:")) {
-        // Said before the work: an item that is in is left alone by the next import.
+        // Said before the work: it is a long one to do twice.
         note("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, best before importing");
     }
-    let report = if a.dry_run { dry(&plan) } else { carry_out(&plan, &data, a.by.as_deref(), &p.root) };
+    let report = if a.dry_run { dry(&plan) } else { carry_out(&plan, &data, &mut lib, a.by.as_deref()) };
     let doc = document(&p, &place, &data, &plan, &report, a.dry_run);
     if g.json {
         print_json(&doc)?;
@@ -174,9 +179,9 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 
 /// The import itself, with a count on a terminal, and where each file was last read at kept in the
 /// app's state store unless the app knows better.
-fn carry_out(plan: &zotero::Plan, data: &zotero::Data, by: Option<&str>, root: &Path) -> zotero::Report {
+fn carry_out(plan: &zotero::Plan, data: &zotero::Data, lib: &mut lanti_library::Library, by: Option<&str>) -> zotero::Report {
     let shows = std::io::stderr().is_terminal();
-    let report = zotero::run(plan, data, by, &AtomicBool::new(false), &|p| {
+    let report = zotero::run(plan, data, lib, by, &AtomicBool::new(false), &|p| {
         if shows {
             // A count nobody sees is no reason to stop.
             write!(std::io::stderr().lock(), "\r{}/{}", p.done, p.total).unwrap_or_default();
@@ -187,7 +192,7 @@ fn carry_out(plan: &zotero::Plan, data: &zotero::Data, by: Option<&str>, root: &
     }
     let pages: Vec<&zotero::ReadAt> = report.items.iter().flat_map(|i| &i.pages).collect();
     if !pages.is_empty() {
-        Remember::default().read_to(root, &pages);
+        Remember::default().read_to(&lib.project.root, &pages);
     }
     report
 }
@@ -201,7 +206,15 @@ fn is_zero(n: &usize) -> bool {
 fn dry(plan: &zotero::Plan) -> zotero::Report {
     let mut items = zotero::import::left(plan);
     items.extend(plan.items.iter().map(|j| zotero::import::planned(j, plan)));
-    zotero::Report { items, notes: plan.notes.iter().map(|n| n.parent.join(&n.note.name)).collect(), collections: plan.folders.iter().filter(|f| !f.is_dir()).count(), ..zotero::Report::default() }
+    items.extend(plan.more.iter().map(|j| zotero::import::planned_more(j, plan)));
+    zotero::Report {
+        items,
+        notes: plan.notes.iter().map(|n| n.parent.join(&n.note.name)).collect(),
+        note_problems: plan.notes.iter().flat_map(|n| n.note.problems().into_iter().map(|p| (n.title.clone(), p))).collect(),
+        pictures: plan.pictures.len(),
+        collections: plan.folders.iter().filter(|f| !f.is_dir()).count(),
+        ..zotero::Report::default()
+    }
 }
 
 fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero::Data, plan: &zotero::Plan, report: &zotero::Report, dry_run: bool) -> LibImportDoc {
@@ -219,12 +232,14 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
     let mut problems: BTreeMap<String, usize> = BTreeMap::new();
     let mut results = Vec::with_capacity(report.items.len());
     let count = |f: fn(&zotero::Status) -> bool| report.items.iter().filter(|i| f(&i.status)).count();
+    let problem = |x: &zotero::Problem| ImportProblemDoc { code: x.code.to_string(), message: x.message.clone() };
+    for x in report.items.iter().flat_map(|i| &i.problems).chain(report.note_problems.iter().map(|(_, x)| x)) {
+        *problems.entry(x.code.to_string()).or_default() += 1;
+    }
     for i in &report.items {
-        for x in &i.problems {
-            *problems.entry(x.code.to_string()).or_default() += 1;
-        }
         let (status, error) = match &i.status {
             zotero::Status::Imported => ("imported", None),
+            zotero::Status::Completed => ("completed", None),
             zotero::Status::Already => ("already", None),
             zotero::Status::Duplicate(rule) => ("duplicate", Some(ErrorDoc::new("duplicate", format!("the project has it: {} ({})", i.key, rule.describe()), None))),
             zotero::Status::Failed(e) => {
@@ -243,7 +258,7 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
             notes: i.notes,
             annotations: i.annotations,
             links: i.links,
-            problems: i.problems.iter().map(|x| ImportProblemDoc { code: x.code.to_string(), message: x.message.clone() }).collect(),
+            problems: i.problems.iter().map(problem).collect(),
             error,
         });
     }
@@ -254,15 +269,17 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
         dry_run,
         libraries,
         imported: count(|s| matches!(s, zotero::Status::Imported)),
+        completed: count(|s| matches!(s, zotero::Status::Completed)),
         already: count(|s| matches!(s, zotero::Status::Already)),
         duplicates: count(|s| matches!(s, zotero::Status::Duplicate(_))),
         failed: count(|s| matches!(s, zotero::Status::Failed(_))),
         collections: report.collections,
-        files: report.items.iter().map(|i| i.files).sum(),
+        files: report.items.iter().map(|i| i.files).sum::<usize>() + report.pictures,
         bytes: report.items.iter().map(|i| i.bytes).sum(),
         annotations: report.items.iter().map(|i| i.annotations).sum(),
         notes: report.items.iter().map(|i| i.notes).sum(),
         loose_notes: report.notes.iter().map(|n| rel(&p.root, n)).collect(),
+        note_problems: report.note_problems.iter().map(|(_, x)| problem(x)).collect(),
         problems,
         stopped: report.stopped,
         results,
@@ -278,10 +295,13 @@ fn print_doc(doc: &LibImportDoc) -> Result<(), Fail> {
             note(format!("{}: {}", if r.title.is_empty() { &r.zotero } else { &r.title }, e.message));
         }
     }
+    for x in &doc.note_problems {
+        note(&x.message);
+    }
     let verb = if doc.dry_run { "would import" } else { "imported" };
     line(format!("{verb} {} items, {} files, {} annotations, {} notes from {}", doc.imported, doc.files, doc.annotations, doc.notes + doc.loose_notes.len(), doc.from))?;
     let mut rest = Vec::new();
-    for (n, what) in [(doc.already, "in already"), (doc.duplicates, "in the project from elsewhere"), (doc.failed, "failed")] {
+    for (n, what) in [(doc.completed, "completed with what an earlier import missed"), (doc.already, "in already"), (doc.duplicates, "in the project from elsewhere"), (doc.failed, "failed")] {
         if n > 0 {
             rest.push(format!("{n} {what}"));
         }

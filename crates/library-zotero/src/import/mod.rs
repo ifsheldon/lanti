@@ -1,0 +1,525 @@
+//! Carrying out a plan: the collections' folders, then the items. Several are put together at a
+//! time, each in a hidden folder, and they are renamed into place a batch at a time, with the
+//! project held for that alone: others go on writing it while an import runs.
+
+mod complete;
+mod fill;
+
+use crate::plan::{FileJob, ItemJob, Left, MoreJob, Plan, Problem};
+use crate::source::Data;
+use fill::{Came, Run};
+use lanti_library::fsio::{self, at_once, write_atomic};
+use lanti_library::ingest::Staged;
+use lanti_library::ingest::dup::{Index, Rule};
+use lanti_library::item::{self, ASSETS_DIR, BIB_FILE};
+use lanti_library::{AnnotationFile, Error, Item, Library, Lock, Metadata, Result, clone, guard};
+use std::collections::{BTreeMap, HashSet};
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, sync_channel};
+
+/// How far an import is, for the caller to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Progress {
+    pub done: usize,
+    pub total: usize,
+}
+
+#[derive(Clone, Debug)]
+pub enum Status {
+    Imported,
+    /// An earlier import made it, and this one brought what that one missed.
+    Completed,
+    /// An earlier import made it.
+    Already,
+    /// The project has the paper, from elsewhere.
+    Duplicate(Rule),
+    Failed(Error),
+}
+
+/// What became of one item.
+#[derive(Clone, Debug)]
+pub struct Outcome {
+    /// Zotero's link to it.
+    pub link: String,
+    pub title: String,
+    pub status: Status,
+    /// Its key here; for a duplicate, the key of the item the project has.
+    pub key: String,
+    /// Its folder.
+    pub dir: Option<PathBuf>,
+    /// The key it had in Zotero, when that one couldn't be kept.
+    pub old_key: Option<String>,
+    /// Files copied, their bytes, notes and annotations written.
+    pub files: usize,
+    pub bytes: u64,
+    pub notes: usize,
+    pub annotations: usize,
+    /// The other collections it shows in, by links.
+    pub links: usize,
+    pub problems: Vec<Problem>,
+    /// Where its files were last read at.
+    pub pages: Vec<ReadAt>,
+}
+
+/// A file Zotero's reader had open, for the caller to keep where it keeps such things.
+#[derive(Clone, Debug)]
+pub struct ReadAt {
+    /// The file's content hash.
+    pub hash: String,
+    /// 0-based.
+    pub page: u32,
+    /// When its item was added (Unix seconds): a paper read in Zotero is never unread here, and
+    /// this says whether it is one being read or one of an old library's.
+    pub added: Option<i64>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Report {
+    /// In the plan's order: the items left out first.
+    pub items: Vec<Outcome>,
+    /// Notes that belong to no item, as files in their collections: written, failed, and what
+    /// some came in without (by their titles).
+    pub notes: Vec<PathBuf>,
+    pub failed_notes: Vec<(String, Error)>,
+    pub note_problems: Vec<(String, Problem)>,
+    /// Pictures an earlier import missed of such notes.
+    pub pictures: usize,
+    /// Folders made for collections.
+    pub collections: usize,
+    /// Stopped before the end: by the caller, or by a full disk (then the error).
+    pub stopped: bool,
+    pub error: Option<Error>,
+}
+
+/// Web addresses and related items: neither has a place in the entry.
+fn links_file(job: &ItemJob, plan: &Plan) -> Option<String> {
+    let line = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").replace(['[', ']'], "");
+    let mut out = String::new();
+    if !job.links.is_empty() {
+        out.push_str("# Links\n\n");
+        for (title, url) in &job.links {
+            let title = if title.is_empty() { url } else { title };
+            writeln!(out, "- [{}](<{}>)", line(title), url.replace(['<', '>', '\n'], "")).unwrap_or_default();
+        }
+    }
+    let related: Vec<&String> = job.related.iter().filter_map(|r| plan.keys.get(r)).collect();
+    if !related.is_empty() {
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.push_str("# Related\n\n");
+        for k in related {
+            writeln!(out, "- [@{k}]").unwrap_or_default();
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// An item put together in its hidden folder, to be put in its place.
+struct Made<'a> {
+    /// Its place in the plan.
+    at: usize,
+    job: &'a ItemJob,
+    staged: Staged,
+    out: Outcome,
+    bib: String,
+    meta: Metadata,
+    lock: Option<Lock>,
+    /// The attachments in its folder.
+    files: Vec<String>,
+}
+
+/// A folder has the item's name, made since the plan: importing again gives the item another key.
+fn taken(job: &ItemJob) -> Error {
+    Error::new("key_exists", format!("something else got the name {} meanwhile: importing again brings this in", job.key)).at(job.parent.join(&job.key))
+}
+
+/// Put one item's folder together.
+fn make<'a>(run: &Run, at: usize, job: &'a ItemJob, out: &mut Outcome) -> Result<Made<'a>> {
+    let staged = Staged::new(&job.parent, &job.key).map_err(|e| if e.code == "key_exists" { taken(job) } else { e })?;
+    let stage = staged.path();
+    let assets = stage.join(ASSETS_DIR);
+    let came = run.files(stage, &job.files, out)?;
+    let mut lock = Lock::new();
+    let mut left = BTreeMap::new();
+    let mut annotations = AnnotationFile::default();
+    for c in &came {
+        if let Some(e) = c.listed() {
+            lock.upsert(&e);
+        }
+        if c.short {
+            c.leave(&mut left);
+        }
+        run.marks(&mut annotations, c.job, c.hash.as_ref().map(|_| stage.join(&c.job.name)).as_deref(), out);
+    }
+    for t in &job.texts {
+        run.text(&assets, &t.name, t, out)?;
+    }
+    for n in &job.notes {
+        left.extend(run.note(&assets, &n.name, n, "", &mut out.problems)?);
+        out.notes += 1;
+    }
+    if let Some(l) = links_file(job, run.plan) {
+        std::fs::create_dir_all(&assets).map_err(|e| Error::io(&assets, e))?;
+        write_atomic(&assets.join("links.md"), l.as_bytes())?;
+    }
+    let bib = job.entry.to_canonical();
+    write_atomic(&stage.join(BIB_FILE), bib.as_bytes())?;
+    let mut meta = Metadata::for_new_item(&job.added);
+    meta.set_tags(&job.tags);
+    meta.set_track(&came.iter().filter_map(Came::tracked).collect::<Vec<_>>());
+    if job.incomplete {
+        meta.set_incomplete(true);
+        meta.set_provisional_key(true);
+    }
+    meta.set_zotero(&job.link);
+    if job.tells || !left.is_empty() {
+        meta.set_zotero_left(&left);
+    }
+    item::write_metadata(stage, &meta)?;
+    let lock = Some(lock).filter(|l| !l.entries().is_empty());
+    if let Some(l) = &lock {
+        item::write_lock(stage, l)?;
+    }
+    if !annotations.annotations.is_empty() {
+        item::write_annotations(stage, &annotations)?;
+    }
+    out.pages = Run::pages(&came, &job.added);
+    let files = came.iter().filter(|c| c.hash.is_some() && !c.job.is_asset()).map(|c| c.job.name.clone()).collect();
+    Ok(Made { at, job, staged, out: out.clone(), bib, meta, lock, files })
+}
+
+/// The project as the import goes: what is in it, and what others put there meanwhile.
+struct Here<'a> {
+    lib: &'a mut Library,
+    /// The name of the reference directory, and where it is.
+    refs: (String, PathBuf),
+    /// Items there when the plan was made, and the import's own.
+    known: HashSet<PathBuf>,
+    /// The others, by what makes two items one.
+    theirs: Index,
+    others: Vec<(String, Option<String>)>,
+}
+
+impl<'a> Here<'a> {
+    fn new(lib: &'a mut Library) -> Self {
+        let refs = lib.project.refs_dirs().into_iter().next().unwrap_or_default();
+        Here { known: lib.items.iter().map(|i| i.dir.clone()).collect(), refs, theirs: Index::default(), others: Vec::new(), lib }
+    }
+
+    /// Read what others did to the folders since.
+    fn catch_up(&mut self) {
+        self.lib.catch_up();
+        for i in self.lib.items.iter().filter(|i| !i.outside) {
+            if self.known.insert(i.dir.clone()) {
+                self.theirs.set(self.others.len(), i);
+                self.others.push((i.key.clone(), i.read_metadata().ok().and_then(|m| m.zotero().map(str::to_string))));
+            }
+        }
+    }
+
+    /// What becomes of `job` when someone else was here first: another import that made it, or a
+    /// paper added that is the same, or that has its key.
+    fn before(&self, job: &ItemJob) -> Option<Outcome> {
+        let left = |status, key: &str| Some(outcome(&job.link, &job.title, status, key));
+        if let Some((key, _)) = self.others.iter().find(|(_, link)| link.as_ref() == Some(&job.link)) {
+            return left(Status::Already, key);
+        }
+        if let Some((rule, at)) = self.theirs.by_ids(&job.ids, None)
+            && let Some((key, _)) = self.others.get(at)
+        {
+            return left(Status::Duplicate(rule), key);
+        }
+        if self.theirs.is_taken(&job.key) { left(Status::Failed(taken(job)), &job.key) } else { None }
+    }
+
+    /// Put `batch` in its place, with links in the other collections. An error when the project
+    /// couldn't be had: then none of it is in.
+    fn place(&mut self, batch: Vec<Made>) -> (Vec<(usize, Outcome)>, Option<Error>) {
+        let failed = |job: &ItemJob, e: Error, problems| Outcome { problems, ..outcome(&job.link, &job.title, Status::Failed(e), &job.key) };
+        let root = self.lib.project.root.clone();
+        let _held = match guard::projects([root.as_path()]) {
+            Ok(g) => g,
+            Err(e) => {
+                let all = batch.into_iter().map(|m| (m.at, failed(m.job, e.clone(), Vec::new()))).collect();
+                return (all, Some(e));
+            }
+        };
+        self.catch_up();
+        let mut links = Vec::new();
+        let mut done = Vec::with_capacity(batch.len());
+        for m in batch {
+            let job = m.job;
+            if let Some(out) = self.before(job) {
+                done.push((m.at, out));
+                continue;
+            }
+            let dir = match m.staged.place() {
+                Ok(d) => d,
+                Err(e) => {
+                    done.push((m.at, failed(job, if e.code == "key_exists" { taken(job) } else { e }, m.out.problems)));
+                    continue;
+                }
+            };
+            links.extend(job.also.iter().map(|c| (done.len(), c.clone(), dir.clone())));
+            let collection = job.parent.strip_prefix(&self.refs.1).map_or_default(|p| p.iter().map(|c| c.to_string_lossy().into_owned()).collect());
+            self.lib.items.push(Item::written(dir.clone(), &self.refs.0, collection, &m.bib, &m.meta, m.lock.as_ref(), m.files));
+            self.known.insert(dir.clone());
+            done.push((m.at, Outcome { dir: Some(dir), ..m.out }));
+        }
+        // The items are in: a link that can't be made is a problem of its own.
+        let made = at_once(&links, |(_, c, dir)| dir.file_name().map_or(Ok(()), |k| lanti_library::link::create(&c.join(k), dir)));
+        for ((at, c, _), r) in links.iter().zip(made) {
+            let Some((_, out)) = done.get_mut(*at) else { continue };
+            match r {
+                Ok(()) => out.links += 1,
+                Err(e) => {
+                    let name = c.file_name().unwrap_or_default().to_string_lossy();
+                    out.problems.push(Problem::of_file("link_failed", &name, format!("it isn't linked in {} ({}): `lib link` does it", c.display(), e.message)));
+                }
+            }
+        }
+        (done, None)
+    }
+}
+
+fn outcome(link: &str, title: &str, status: Status, key: &str) -> Outcome {
+    Outcome { link: link.to_string(), title: title.to_string(), status, key: key.to_string(), dir: None, old_key: None, files: 0, bytes: 0, notes: 0, annotations: 0, links: 0, problems: Vec::new(), pages: Vec::new() }
+}
+
+/// What is left out, as a report has it: all a dry run needs beside the plan.
+pub fn left(plan: &Plan) -> Vec<Outcome> {
+    let of = |l: &Left| match l {
+        Left::Already { key } => (Status::Already, key.clone()),
+        Left::Duplicate { rule, key } => (Status::Duplicate(*rule), key.clone()),
+    };
+    let out = plan.left.iter().map(|l| {
+        let (status, key) = of(&l.why);
+        Outcome { problems: l.problems.clone(), ..outcome(&l.link, &l.title, status, &key) }
+    });
+    out.collect()
+}
+
+/// How many files `files` are, and their bytes.
+fn weight(files: &[FileJob]) -> (usize, u64) {
+    let all = files.iter().flat_map(|f| {
+        let folder = f.from.as_deref().and_then(Path::parent);
+        f.from.iter().cloned().chain(f.rest.iter().filter_map(move |r| folder.map(|d| d.join(r))))
+    });
+    all.fold((0, 0), |(n, bytes), from| (n + 1, bytes + std::fs::metadata(from).map_or(0, |m| m.len())))
+}
+
+/// How many annotations `files` and `texts` bring.
+fn annotations(plan: &Plan, files: &[FileJob], texts: &[crate::plan::TextJob]) -> usize {
+    let on = |i: &usize| plan.marks.get(i).map_or(0, Vec::len);
+    files.iter().filter(|f| f.marks).map(|f| on(&f.attachment)).sum::<usize>() + texts.iter().map(|t| on(&t.attachment)).sum::<usize>()
+}
+
+/// What a planned item would be, for a dry run.
+pub fn planned(job: &ItemJob, plan: &Plan) -> Outcome {
+    let (files, bytes) = weight(&job.files);
+    Outcome {
+        dir: Some(job.parent.join(&job.key)),
+        old_key: job.old_key.clone(),
+        problems: job.problems.clone(),
+        files,
+        bytes,
+        notes: job.notes.len(),
+        annotations: annotations(plan, &job.files, &job.texts),
+        links: job.also.len(),
+        ..outcome(&job.link, &job.title, Status::Imported, &job.key)
+    }
+}
+
+/// What an earlier import's item would get, for a dry run.
+pub fn planned_more(job: &MoreJob, plan: &Plan) -> Outcome {
+    let (files, bytes) = weight(&job.files);
+    Outcome {
+        dir: Some(job.dir.clone()),
+        problems: job.problems.clone(),
+        files,
+        bytes,
+        notes: job.notes.len(),
+        annotations: annotations(plan, &job.files, &job.texts),
+        ..outcome(&job.link, &job.title, if job.brings() { Status::Completed } else { Status::Already }, &job.key)
+    }
+}
+
+/// How many items are put together at once. Most of the time goes to the disk: small files
+/// synced one after another.
+const THREADS: usize = 16;
+
+/// How many items are put in place at a time, at least, and as a part of those in the project:
+/// before each batch the project's folders are listed again, which takes the longer the more there
+/// are.
+const BATCH: usize = 64;
+const BATCH_PART: usize = 16;
+
+/// Make `plan`'s folders for collections: how many weren't there.
+fn folders(plan: &Plan, root: &Path) -> Result<usize> {
+    let _held = guard::projects([root])?;
+    let mut made = 0;
+    for d in plan.folders.iter().filter(|d| !d.is_dir()) {
+        std::fs::create_dir_all(d).map_err(|e| Error::io(d, e))?;
+        made += 1;
+    }
+    Ok(made)
+}
+
+/// An item's folder on its way: whole and hidden, or why it isn't.
+type Ready<'a> = std::result::Result<Made<'a>, (usize, Outcome)>;
+
+/// Wait for the next batch of at least `n` items, or for the last of them.
+fn next<'a>(rx: &Receiver<Ready<'a>>, n: usize) -> Vec<Ready<'a>> {
+    rx.iter().take(n).collect()
+}
+
+/// Make the plan's items, in the plan's order in the end.
+fn items(run: &Run, lib: &mut Library, stop: &AtomicBool, told: &dyn Fn(usize)) -> (Vec<Outcome>, Option<Error>) {
+    let jobs = &run.plan.items;
+    let threads = THREADS.min(jobs.len());
+    let (next_job, busy) = (AtomicUsize::new(0), AtomicBool::new(false));
+    // As many wait to be placed as a batch has, so that one that is stopped by force leaves few.
+    let (tx, rx) = sync_channel::<Ready>(BATCH);
+    let mut done: Vec<(usize, Outcome)> = Vec::with_capacity(jobs.len());
+    let mut error = None;
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            let (tx, next_job, busy) = (tx.clone(), &next_job, &busy);
+            s.spawn(move || {
+                while !stop.load(Ordering::Relaxed) && !run.full.load(Ordering::Relaxed) && !busy.load(Ordering::Relaxed) {
+                    let at = next_job.fetch_add(1, Ordering::Relaxed);
+                    let Some(job) = jobs.get(at) else { break };
+                    let mut out = outcome(&job.link, &job.title, Status::Imported, &job.key);
+                    out.old_key.clone_from(&job.old_key);
+                    out.problems.clone_from(&job.problems);
+                    let ready = make(run, at, job, &mut out).map_err(|e| {
+                        run.ends(&e);
+                        // Nothing of it is there, so nothing of it counts.
+                        (at, Outcome { problems: out.problems, ..outcome(&job.link, &job.title, Status::Failed(e), &job.key) })
+                    });
+                    if tx.send(ready).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(tx);
+        let mut here = Here::new(lib);
+        loop {
+            let batch = next(&rx, BATCH.max(here.lib.items.len() / BATCH_PART));
+            if batch.is_empty() {
+                break;
+            }
+            let mut made = Vec::with_capacity(batch.len());
+            for r in batch {
+                match r {
+                    Ok(m) => made.push(m),
+                    Err(failed) => done.push(failed),
+                }
+            }
+            let (placed, e) = here.place(made);
+            done.extend(placed);
+            if let Some(e) = e {
+                busy.store(true, Ordering::Relaxed);
+                error.get_or_insert(e);
+            }
+            told(done.len());
+        }
+        // One whose name was taken before it was begun may be here by another import.
+        for (at, out) in &mut done {
+            if matches!(&out.status, Status::Failed(e) if e.code == "key_exists")
+                && let Some(there) = jobs.get(*at).and_then(|j| here.before(j))
+            {
+                *out = there;
+            }
+        }
+    });
+    done.sort_by_key(|(at, _)| *at);
+    let full = run.full.load(Ordering::Relaxed);
+    let error = error.or_else(|| done.iter().filter(|_| full).find_map(|(_, o)| if let Status::Failed(e) = &o.status { Some(e.clone()) } else { None }));
+    (done.into_iter().map(|(_, o)| o).collect(), error)
+}
+
+/// Bring what earlier imports missed; `None` for those it was stopped before.
+fn more(run: &Run, stop: &AtomicBool, told: &(dyn Fn() + Sync)) -> Vec<Option<Outcome>> {
+    at_once(&run.plan.more, |job| {
+        if stop.load(Ordering::Relaxed) || run.full.load(Ordering::Relaxed) {
+            return None;
+        }
+        let mut out = Outcome { dir: Some(job.dir.clone()), problems: job.problems.clone(), ..outcome(&job.link, &job.title, Status::Completed, &job.key) };
+        if let Err(e) = complete::complete(run, job, &mut out) {
+            run.ends(&e);
+            out.status = Status::Failed(e);
+        }
+        told();
+        Some(out)
+    })
+}
+
+/// Write the notes that belong to no item.
+fn loose(run: &Run, report: &mut Report) {
+    let taken = |p: &Path| Error::new("key_exists", format!("{} is there already: importing again brings this in", p.display())).at(p);
+    let written = at_once(&run.plan.notes, |n| {
+        let path = n.parent.join(&n.note.name);
+        let mut problems = n.note.problems();
+        if std::fs::symlink_metadata(&path).is_ok() {
+            return (Err(taken(&path)), problems);
+        }
+        let r = run.note(&n.parent, &n.note.name, &n.note, &crate::plan::ending(n), &mut problems);
+        (r.map(|_| path), problems)
+    });
+    for (n, (r, problems)) in run.plan.notes.iter().zip(written) {
+        match r {
+            Ok(path) => report.notes.push(path),
+            Err(e) => report.failed_notes.push((n.title.clone(), e)),
+        }
+        report.note_problems.extend(problems.into_iter().map(|p| (n.title.clone(), p)));
+    }
+    // A failure here is tried again by the next import, as the picture is still not there.
+    let copied = at_once(&run.plan.pictures, |p| clone::copy_file(&p.from, &p.to).and_then(|_| fsio::sync(&p.to)));
+    report.pictures = copied.iter().filter(|r| r.is_ok()).count();
+    for (p, e) in run.plan.pictures.iter().zip(copied).filter_map(|(p, r)| Some((p, r.err()?))) {
+        let name = p.to.file_name().unwrap_or_default().to_string_lossy();
+        report.note_problems.push((String::new(), Problem::of_file("unreadable_file", &name, format!("{}: {e}", p.from.display()))));
+    }
+}
+
+/// Carry out `plan` in the project `lib` was read from. `progress` is called as items are in;
+/// `stop` ends the import between two items, and what is in by then stays: importing again goes
+/// on from there.
+pub fn run(plan: &Plan, data: &Data, lib: &mut Library, by: Option<&str>, stop: &AtomicBool, progress: &(dyn Fn(Progress) + Sync)) -> Report {
+    let mut report = Report { items: left(plan), ..Report::default() };
+    let total = plan.items.len() + plan.more.len();
+    progress(Progress { done: 0, total });
+    let root = lib.project.root.clone();
+    match folders(plan, &root) {
+        Ok(n) => report.collections = n,
+        Err(e) => {
+            report.stopped = true;
+            report.error = Some(e);
+            return report;
+        }
+    }
+    let run = Run { plan, data, by, full: AtomicBool::new(false) };
+    let (made, error) = items(&run, lib, stop, &|done| progress(Progress { done, total }));
+    let done = AtomicUsize::new(made.len());
+    report.stopped = error.is_some() || made.len() < plan.items.len();
+    report.items.extend(made);
+    report.error = error;
+    if report.stopped {
+        return report;
+    }
+    let more = more(&run, stop, &|| progress(Progress { done: done.fetch_add(1, Ordering::Relaxed) + 1, total }));
+    report.stopped = more.iter().any(Option::is_none) || run.full.load(Ordering::Relaxed);
+    if run.full.load(Ordering::Relaxed) {
+        report.error = more.iter().flatten().find_map(|o| if let Status::Failed(e) = &o.status { Some(e.clone()) } else { None });
+    }
+    report.items.extend(more.into_iter().flatten());
+    if !report.stopped {
+        loose(&run, &mut report);
+    }
+    report
+}

@@ -20,12 +20,16 @@
 //!   is offered: a key may be cited already.
 //! - `zotero`: the link to the item this one was imported from (`zotero://select/…`), so that
 //!   importing the same library again passes it over.
+//! - `zotero-left`: what that import couldn't bring, a table of Zotero's key of each file and the
+//!   path it is to have here (`<key>.pdf` for the item's own PDF, whatever its key is by then).
+//!   Importing again brings those that can be had by then, and nothing else.
 //!
 //! Edits go through `toml_edit`: comments, order and keys this version doesn't know stay.
 
 use crate::toml_list;
 use regex::Regex;
-use toml_edit::{Array, DocumentMut, Item, Value};
+use std::collections::BTreeMap;
+use toml_edit::{Array, DocumentMut, InlineTable, Item, Value};
 
 #[derive(Clone, Debug)]
 pub struct Metadata {
@@ -190,6 +194,18 @@ impl Metadata {
 
     pub fn set_zotero(&mut self, link: &str) {
         self.doc.insert("zotero", toml_edit::value(link));
+    }
+
+    /// The files its import from Zotero is still to bring: Zotero's key of each, and its path here.
+    /// `None` when nothing is said of them.
+    pub fn zotero_left(&self) -> Option<BTreeMap<String, String>> {
+        let t = self.doc.get("zotero-left")?.as_table_like()?;
+        Some(t.iter().filter_map(|(k, v)| Some((k.to_string(), v.as_str()?.to_string()))).collect())
+    }
+
+    pub fn set_zotero_left(&mut self, left: &BTreeMap<String, String>) {
+        let table: InlineTable = left.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        self.doc.insert("zotero-left", toml_edit::value(table));
     }
 
     /// Whether `path` (inside `assets/`, `/`-separated) is tracked.

@@ -1,0 +1,110 @@
+//! Zotero's notes that belong to no item: Markdown files in their collections' folders. Each ends
+//! with a comment that has Zotero's link to it, by which a later import knows it, whatever it is
+//! called by then and wherever it is.
+
+use super::{NoteJob, Planner, find, is_written, link};
+use crate::names;
+use crate::source::{Data, Library};
+use lanti_library::Library as Here;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+#[derive(Clone, Debug)]
+pub struct LooseNote {
+    pub link: String,
+    pub title: String,
+    pub parent: PathBuf,
+    pub note: NoteJob,
+}
+
+/// A picture of one, which wasn't on this computer when the note came in.
+#[derive(Clone, Debug)]
+pub struct LoosePicture {
+    pub from: PathBuf,
+    pub to: PathBuf,
+}
+
+/// How a note ends: its own link, and a line for each picture that is still to come, with its key
+/// and the name the note calls it by.
+pub fn ending(n: &LooseNote) -> String {
+    let left = n.note.pictures.iter().filter(|p| p.from.is_none()).map(|p| format!("<!-- zotero-left {} {} -->\n", p.key, p.name));
+    format!("\n<!-- {} -->\n{}", n.link, left.collect::<String>())
+}
+
+/// What the Markdown files in the project's collections say at their ends.
+#[derive(Default)]
+struct Written {
+    /// The file of each note, by its link.
+    notes: HashMap<String, PathBuf>,
+    /// Pictures still to come: their keys, and where each goes.
+    pictures: Vec<(String, PathBuf)>,
+}
+
+fn written(here: &Here) -> Written {
+    let mut out = Written::default();
+    let tops = here.project.refs_dirs().into_iter().map(|(_, d)| d);
+    let dirs = tops.flat_map(|refs| std::iter::once(refs.clone()).chain(here.collections.iter().map(move |c| c.iter().fold(refs.clone(), |d, p| d.join(p)))));
+    for dir in dirs {
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = e.path();
+            if !e.file_type().is_ok_and(|t| !t.is_dir() && !t.is_symlink()) || !path.extension().is_some_and(|x| x.eq_ignore_ascii_case("md")) {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else { continue };
+            for said in text.lines().filter_map(|l| l.trim().strip_circumfix("<!-- ", " -->")) {
+                if said.starts_with("zotero://select/") {
+                    out.notes.insert(said.to_string(), path.clone());
+                } else if let Some((key, name)) = said.strip_prefix("zotero-left ").and_then(|s| s.split_once(' '))
+                    // A file anyone may have written: the picture goes beside it and nowhere else.
+                    && !name.contains(['/', '\\', ':'])
+                    && !name.starts_with('.')
+                {
+                    out.pictures.push((key.to_string(), dir.join(name)));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The pictures of `there` that are on this computer now and not beside their notes yet.
+fn pictures(p: &Planner, data: &Data, there: Vec<(String, PathBuf)>) -> Vec<LoosePicture> {
+    let mut out = Vec::new();
+    for (key, to) in there.into_iter().filter(|(_, to)| std::fs::symlink_metadata(to).is_err()) {
+        let a = data.attachments.iter().find(|a| a.object.key == key && a.held == crate::source::Held::Embedded);
+        if let Some(from) = a.and_then(|a| find(a, p.at).from) {
+            out.push(LoosePicture { from, to });
+        }
+    }
+    out
+}
+
+impl Planner<'_> {
+    /// The notes to write, and the pictures an earlier import missed.
+    pub(super) fn loose(&mut self, libraries: &[Library], here: &Here) -> (Vec<LooseNote>, Vec<LoosePicture>) {
+        let data = self.data;
+        let mut out = Vec::new();
+        let own: Vec<_> = data.notes.iter().filter(|n| n.parent.is_none() && is_written(&n.html)).filter_map(|n| Some((n, libraries.iter().find(|l| l.id == n.object.library)?))).collect();
+        if own.is_empty() {
+            return (out, Vec::new());
+        }
+        let there = written(here);
+        for (n, l) in own {
+            let link = link(l, &n.object);
+            // Not an item, so a note that is here already isn't among the items left out.
+            if there.notes.contains_key(&link) {
+                continue;
+            }
+            let (home, _) = self.folders.choose(&n.collections, l.id);
+            let parent = self.folders.dir(&home);
+            let title = if n.title.trim().is_empty() { "Note".to_string() } else { n.title.trim().to_string() };
+            let mut taken = std::mem::take(self.folders.names(&parent));
+            let name = taken.free(&names::file(&format!("{title}.md")));
+            let pictures = self.pictures(n.object.id, names::split(&name).0, &mut taken);
+            *self.folders.names(&parent) = taken;
+            out.push(LooseNote { link, title, parent, note: NoteJob { name, html: n.html.clone(), pictures } });
+        }
+        let pictures = pictures(self, data, there.pictures);
+        (out, pictures)
+    }
+}

@@ -3,7 +3,7 @@
 //! alike, and no two in one folder may differ in case only.
 
 use lanti_library::key;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use unicode_normalization::UnicodeNormalization;
 
 /// The longest name written, in bytes: file systems stop at 255, but Windows counts the whole
@@ -68,25 +68,32 @@ pub fn file(name: &str) -> String {
 
 /// The names one folder has, compared without case.
 #[derive(Clone, Debug, Default)]
-pub struct Taken(HashSet<String>);
+pub struct Taken {
+    names: HashSet<String>,
+    /// The last number given to a name: a thousand notes with one title don't each count from 2.
+    last: HashMap<String, usize>,
+}
 
 impl Taken {
     pub fn has(&self, name: &str) -> bool {
-        self.0.contains(&name.to_lowercase())
+        self.names.contains(&name.to_lowercase())
     }
 
     pub fn add(&mut self, name: &str) {
-        self.0.insert(name.to_lowercase());
+        self.names.insert(name.to_lowercase());
     }
 
     /// `name`, or `name 2`, `name 3`… (before the extension) when it is taken: taken from now on.
     pub fn free(&mut self, name: &str) -> String {
-        let (stem, ext) = split(name);
         let mut out = name.to_string();
-        let mut n = 2;
-        while self.has(&out) {
-            out = if ext.is_empty() { format!("{stem} {n}") } else { format!("{stem} {n}.{ext}") };
-            n += 1;
+        if self.has(name) {
+            let (stem, ext) = split(name);
+            let mut n = self.last.get(&name.to_lowercase()).copied().unwrap_or(1);
+            while self.has(&out) {
+                n += 1;
+                out = if ext.is_empty() { format!("{stem} {n}") } else { format!("{stem} {n}.{ext}") };
+            }
+            self.last.insert(name.to_lowercase(), n);
         }
         self.add(&out);
         out

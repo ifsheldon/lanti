@@ -53,46 +53,64 @@ fn files_in(dir: &Path, prefix: &Path, depth: usize, out: &mut Vec<PathBuf>) {
 }
 
 /// Where an attachment's file is, its name, and the others in its folder.
+#[derive(Default)]
 pub(super) struct Found {
+    /// `None` when it isn't on this disk, or is somewhere that isn't looked in: then `why`.
     pub(super) from: Option<PathBuf>,
     pub(super) name: String,
     pub(super) rest: Vec<PathBuf>,
+    pub(super) why: String,
 }
 
-pub(super) fn find(a: &Attachment, at: &Location) -> std::result::Result<Found, String> {
+impl Found {
+    fn missing(name: &str, why: impl Into<String>) -> Found {
+        Found { name: name.to_string(), why: why.into(), ..Found::default() }
+    }
+}
+
+pub(super) fn find(a: &Attachment, at: &Location) -> Found {
+    let name = last_part(a.path.trim_prefix("storage:").trim_prefix("attachments:"));
+    let called = if name.is_empty() { a.title.trim() } else { name };
+    let gone = || Found::missing(name, format!("{called} isn't on this computer"));
     if a.held == Held::Linked {
         let path = match a.path.strip_prefix("attachments:") {
             Some(rel) => match &at.linked_base {
                 Some(b) => b.join(rel.replace('\\', "/")),
-                None => return Err(format!("{rel} is a linked file, and Zotero has no folder set for those")),
+                None => return Found::missing(name, format!("{rel} is a linked file, and Zotero has no folder set for those")),
             },
             None => PathBuf::from(&a.path),
         };
-        let name = last_part(&a.path.replace("attachments:", "")).to_string();
         // The person's own link to a file is followed; a folder or a device is no attachment.
-        let there = std::fs::metadata(&path).is_ok_and(|m| m.is_file());
-        return Ok(Found { from: there.then_some(path), name, rest: Vec::new() });
+        if !std::fs::metadata(&path).is_ok_and(|m| m.is_file()) {
+            return gone();
+        }
+        return Found { from: Some(path), name: name.to_string(), ..Found::default() };
     }
     // A name only: one with a path in it (a shared library's database could hold one) must
     // not reach outside the attachment's own folder.
-    let name = last_part(a.path.strip_prefix("storage:").unwrap_or(&a.path)).to_string();
     let key_ok = !a.object.key.is_empty() && a.object.key.bytes().all(|b| b.is_ascii_alphanumeric());
     if !key_ok || name == ".." || name == "." {
-        return Err(format!("{:?} isn't a stored file's name", a.path));
+        return Found::missing("", format!("{:?} isn't a stored file's name", a.path));
     }
+    // `storage` itself can be a link of the person's, to a larger disk. Zotero makes none inside
+    // it, and one in a data folder someone else made could lead anywhere.
+    let linked = |p: &Path| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_symlink());
     let dir = at.data.join("storage").join(&a.object.key);
+    let own = dir.join(name);
+    if linked(&dir) || (!name.is_empty() && linked(&own)) {
+        return Found::missing(name, format!("{called} is a link to somewhere else in Zotero's storage folder, and isn't followed"));
+    }
     let mut all = Vec::new();
     files_in(&dir, Path::new(""), 0, &mut all);
     all.sort();
-    let own = dir.join(&name);
     if !name.is_empty() && std::fs::metadata(&own).is_ok_and(|m| m.is_file()) {
-        all.retain(|r| *r != Path::new(&name));
-        return Ok(Found { from: Some(own), name, rest: all });
+        all.retain(|r| *r != Path::new(name));
+        return Found { from: Some(own), name: name.to_string(), rest: all, ..Found::default() };
     }
     // Zotero looks for the name in the other Unicode form too, and a file renamed by hand is
     // still the only one there.
     match all.as_slice() {
-        [one] => Ok(Found { from: Some(dir.join(one)), name: one.to_string_lossy().into_owned(), rest: Vec::new() }),
-        _ => Ok(Found { from: None, name, rest: Vec::new() }),
+        [one] => Found { from: Some(dir.join(one)), name: one.to_string_lossy().into_owned(), ..Found::default() },
+        _ => gone(),
     }
 }

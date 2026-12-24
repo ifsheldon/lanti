@@ -1,0 +1,200 @@
+//! What goes into an item's folder besides its entry: files, notes, annotations, each written
+//! where the caller says. A file that can't be had is a problem of its own, and the rest goes on.
+
+use super::{Outcome, ReadAt};
+use crate::marks;
+use crate::note::{Names, to_markdown};
+use crate::plan::{FileJob, MAIN, NoteJob, Plan, Problem, TextJob, cited};
+use crate::source::{Annotation as Mark, Attachment, Data};
+use lanti_library::annotate::id_seed;
+use lanti_library::clone::copy_file;
+use lanti_library::fsio::write_atomic;
+use lanti_library::ingest::copy_hashing;
+use lanti_library::item::ASSETS_DIR;
+use lanti_library::{AnnotationFile, Error, LockEntry, Result};
+use reader_core::Document;
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// What every part of an import looks at.
+pub(super) struct Run<'a> {
+    pub(super) plan: &'a Plan,
+    pub(super) data: &'a Data,
+    /// Who made the annotations that don't say.
+    pub(super) by: Option<&'a str>,
+    /// The disk is full: nothing more is started.
+    pub(super) full: AtomicBool,
+}
+
+struct NoteNames<'a> {
+    plan: &'a Plan,
+    job: &'a NoteJob,
+}
+
+impl Names for NoteNames<'_> {
+    fn image(&self, key: &str) -> Option<String> {
+        self.job.pictures.iter().find(|p| p.key == key).map(|p| p.name.clone())
+    }
+    fn cited(&self, uri: &str) -> Option<String> {
+        cited(self.plan, uri)
+    }
+}
+
+/// One of an item's files, after it was to be copied.
+pub(super) struct Came<'a> {
+    pub(super) job: &'a FileJob,
+    pub(super) of: &'a Attachment,
+    /// Its content hash; `None` when it didn't come.
+    pub(super) hash: Option<String>,
+    /// Whether anything of it is still to come: the file, or one of those beside it.
+    pub(super) short: bool,
+}
+
+impl Came<'_> {
+    /// What the table of what is still to come calls it (`Metadata::zotero_left`).
+    pub(super) fn leave(&self, left: &mut BTreeMap<String, String>) {
+        let name = if self.job.main { MAIN.to_string() } else { self.job.name.clone() };
+        left.insert(self.of.object.key.clone(), name);
+    }
+
+    /// How `lock.toml` lists it, when it does.
+    pub(super) fn listed(&self) -> Option<LockEntry> {
+        self.job.is_listed(self.hash.is_some()).then(|| LockEntry { name: self.job.name.clone(), hash: self.hash.clone(), url: self.job.url.clone() })
+    }
+
+    /// Its path in `assets/`, when it is one that can be fetched again: those are tracked.
+    pub(super) fn tracked(&self) -> Option<String> {
+        self.listed().and_then(|e| Some(e.name.strip_prefix(ASSETS_DIR)?.strip_prefix('/')?.to_string()))
+    }
+}
+
+fn parent_made(path: &Path) -> Result<()> {
+    path.parent().map_or(Ok(()), |p| std::fs::create_dir_all(p).map_err(|e| Error::io(p, e)))
+}
+
+fn is_full(e: &std::io::Error) -> bool {
+    matches!(e.kind(), std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded)
+}
+
+impl Run<'_> {
+    /// Whether `e` is a full disk, which ends the import.
+    pub(super) fn ends(&self, e: &Error) -> bool {
+        let full = e.os_error.is_some_and(|n| is_full(&std::io::Error::from_raw_os_error(n)));
+        if full {
+            self.full.store(true, Ordering::Relaxed);
+        }
+        full
+    }
+
+    /// What a copy came to: a full disk ends the import, any other failure is this file's alone.
+    fn or_problem<T>(&self, r: std::io::Result<T>, from: &Path, problems: &mut Vec<Problem>) -> Result<Option<T>> {
+        match r {
+            Ok(v) => Ok(Some(v)),
+            Err(e) if is_full(&e) => {
+                self.full.store(true, Ordering::Relaxed);
+                Err(Error::io(from, e))
+            }
+            Err(e) => {
+                problems.push(Problem::of_file("unreadable_file", &from.file_name().unwrap_or_default().to_string_lossy(), format!("{}: {e}", from.display())));
+                Ok(None)
+            }
+        }
+    }
+
+    /// Copy `files` into `dir`, each with those of its folder in Zotero.
+    pub(super) fn files<'j>(&'j self, dir: &Path, files: &'j [FileJob], out: &mut Outcome) -> Result<Vec<Came<'j>>> {
+        let mut all = Vec::with_capacity(files.len());
+        for job in files {
+            let Some(of) = self.data.attachments.get(job.attachment) else { continue };
+            let mut came = Came { job, of, hash: None, short: true };
+            if let Some(from) = &job.from {
+                let to = dir.join(&job.name);
+                parent_made(&to)?;
+                came.hash = self.or_problem(copy_hashing(from, &to), from, &mut out.problems)?;
+                came.short = came.hash.is_none();
+                if came.short {
+                    // Copied but not synced or read back: not to be trusted. Mostly it isn't there.
+                    std::fs::remove_file(&to).unwrap_or_default();
+                } else {
+                    out.files += 1;
+                    out.bytes += std::fs::metadata(&to).map_or(0, |m| m.len());
+                }
+            }
+            let folder = job.from.as_deref().and_then(Path::parent).filter(|_| came.hash.is_some());
+            for (rel, from) in job.rest.iter().filter_map(|r| Some((r, folder?.join(r)))) {
+                let to = dir.join(&job.rest_dir).join(rel);
+                parent_made(&to)?;
+                if let Some(n) = self.or_problem(copy_file(&from, &to), &from, &mut out.problems)? {
+                    out.files += 1;
+                    out.bytes += n;
+                } else {
+                    came.short = true;
+                }
+            }
+            all.push(came);
+        }
+        Ok(all)
+    }
+
+    /// Where the files that came were last read at.
+    pub(super) fn pages(came: &[Came], added: &str) -> Vec<ReadAt> {
+        let added = lanti_library::time::parse_utc(added);
+        came.iter().filter_map(|c| Some(ReadAt { hash: c.hash.clone()?, page: c.of.page?, added })).collect()
+    }
+
+    /// The marks on `f`, whose file is at `path`, as records in `file`.
+    pub(super) fn marks(&self, file: &mut AnnotationFile, f: &FileJob, path: Option<&Path>, out: &mut Outcome) {
+        let Some(on) = self.plan.marks.get(&f.attachment).filter(|_| f.marks) else { return };
+        let doc = path.and_then(|p| Document::open(p).ok());
+        let writer = marks::Writer { file: &f.name, doc: doc.as_ref(), by: self.by };
+        let mut all = Vec::new();
+        for m in on {
+            let records = writer.records(m);
+            if records.is_empty() {
+                out.problems.push(Problem::of_file("annotation_skipped", &f.name, skipped(m, &f.name)));
+                continue;
+            }
+            out.annotations += 1;
+            all.extend(records);
+        }
+        marks::insert(file, all, id_seed());
+    }
+
+    /// The marks on a file the annotation file has no places for, as `name` in the folder `dir`.
+    pub(super) fn text(&self, dir: &Path, name: &str, t: &TextJob, out: &mut Outcome) -> Result<()> {
+        let on: Vec<&Mark> = self.plan.marks.get(&t.attachment).into_iter().flatten().filter(|m| marks::has_words(m)).collect();
+        std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+        write_atomic(&dir.join(name), marks::as_markdown(&t.of, &on).as_bytes())?;
+        out.annotations += on.len();
+        Ok(())
+    }
+
+    /// A note, as `name` in the folder `dir`, and its pictures; `end` goes after it. The pictures
+    /// that didn't come, by their keys.
+    pub(super) fn note(&self, dir: &Path, name: &str, job: &NoteJob, end: &str, problems: &mut Vec<Problem>) -> Result<BTreeMap<String, String>> {
+        std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+        let mut left = BTreeMap::new();
+        for p in &job.pictures {
+            let came = match &p.from {
+                Some(from) => self.or_problem(copy_file(from, &dir.join(&p.name)), from, problems)?,
+                None => None,
+            };
+            if came.is_none() {
+                left.insert(p.key.clone(), format!("{ASSETS_DIR}/{}", p.name));
+            }
+        }
+        let mut text = to_markdown(&job.html, &NoteNames { plan: self.plan, job });
+        text.push_str(end);
+        write_atomic(&dir.join(name), text.as_bytes())?;
+        Ok(left)
+    }
+}
+
+/// That a mark was left out, with its words: they are nowhere else here.
+fn skipped(m: &Mark, on: &str) -> String {
+    let comment = marks::comment_of(m);
+    let said = [m.text.trim(), comment.trim()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" — ");
+    let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
+    if said.is_empty() { format!("an annotation on {on} has no place this app reads") } else { format!("an annotation on {on} has no place this app reads: “{said}”") }
+}

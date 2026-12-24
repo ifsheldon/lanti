@@ -1,20 +1,29 @@
 //! What an import will do, worked out before anything is written: a dry run is this and no more.
+//! Every name a file gets is decided here, so no two of an item's can be the same.
 
+mod again;
 mod find;
 mod folders;
+mod loose;
 
 use crate::entry;
+use crate::marks::has_words;
 use crate::names::{self, Taken};
+use crate::note::plain;
 use crate::source::{Annotation, Attachment, Data, Held, Item, Library, Location, Note, Object, uri_path};
 use find::{ASSET_EXT, Found, PLAIN_TITLES, find, is_html, is_pdf, last_part, web};
-use folders::{Folders, choose};
+use folders::Folders;
 use lanti_library::bibtex::Entry;
+use lanti_library::ids::EntryIds;
 use lanti_library::ingest::dup::{self, Index, Rule};
 use lanti_library::ingest::refuse_symlinks;
 use lanti_library::item::{ASSETS_DIR, BIB_FILE, is_item_file};
 use lanti_library::{Error, Project, Result, key, transfer};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+
+pub use again::{MAIN, MoreJob};
+pub use loose::{LooseNote, LoosePicture, ending};
 
 #[derive(Clone, Debug, Default)]
 pub struct Options {
@@ -32,10 +41,10 @@ pub struct Options {
 /// Something that couldn't come in as it was, and the item came in without it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Problem {
-    /// `missing_file`, `unreadable_file`, `key_changed`, `annotation_skipped`.
+    /// `missing_file`, `unreadable_file`, `key_changed`, `annotation_skipped`, `link_failed`.
     pub code: &'static str,
     pub message: String,
-    /// The file it is about, as it is called: empty for a changed key.
+    /// The file it is about, as it is called; for a link, the collection. Empty for a changed key.
     pub file: String,
 }
 
@@ -59,24 +68,50 @@ pub struct FileJob {
     pub from: Option<PathBuf>,
     /// Its path in the item's folder.
     pub name: String,
+    /// The item's own PDF, called by its key.
+    pub main: bool,
     pub url: Option<String>,
     /// The other files of its folder in Zotero (a web page's pictures and styles), and the
     /// folder in the item they go into, by the same relative paths.
     pub rest: Vec<PathBuf>,
     pub rest_dir: String,
+    /// Its annotations go into the item's annotation file with it.
+    pub marks: bool,
 }
 
 impl FileJob {
     pub fn is_asset(&self) -> bool {
         lanti_library::lock::is_asset(&self.name)
     }
+
+    /// Whether the annotation file has places for what is marked on it.
+    pub fn has_places(&self) -> bool {
+        !self.is_asset() && self.name.to_ascii_lowercase().ends_with(".pdf")
+    }
+
+    /// Whether `lock.toml` lists it: every attachment that came or can be fetched, or has
+    /// annotations; of the assets, those that can be fetched again.
+    pub fn is_listed(&self, came: bool) -> bool {
+        if self.is_asset() { self.url.is_some() && self.rest.is_empty() } else { came || self.url.is_some() || self.marks }
+    }
 }
 
-/// A picture in a note: where it is, and its name beside the note.
+/// The annotations of a file the annotation file has no places for (an EPUB, a web page), as a
+/// Markdown file.
+#[derive(Clone, Debug)]
+pub struct TextJob {
+    pub attachment: usize,
+    /// Its file's name, in `assets/`.
+    pub name: String,
+    /// What the file they are on is called.
+    pub of: String,
+}
+
+/// A picture in a note: where it is, when it is on this disk, and its name beside the note.
 #[derive(Clone, Debug)]
 pub struct Picture {
     pub key: String,
-    pub from: PathBuf,
+    pub from: Option<PathBuf>,
     pub name: String,
 }
 
@@ -88,6 +123,13 @@ pub struct NoteJob {
     pub pictures: Vec<Picture>,
 }
 
+impl NoteJob {
+    /// The pictures it comes without.
+    pub fn problems(&self) -> Vec<Problem> {
+        self.pictures.iter().filter(|p| p.from.is_none()).map(|p| Problem::of_file("missing_file", &p.name, format!("{}, a picture in a note, isn't on this computer", p.name))).collect()
+    }
+}
+
 /// An item to make.
 #[derive(Clone, Debug)]
 pub struct ItemJob {
@@ -96,33 +138,28 @@ pub struct ItemJob {
     pub title: String,
     /// The collection's folder, and the item's in it.
     pub parent: PathBuf,
-    pub collection: Vec<String>,
     /// The folders of the other collections it is in: it gets a link in each.
     pub also: Vec<PathBuf>,
     pub key: String,
     /// The key it has in Zotero, when that one couldn't be kept.
     pub old_key: Option<String>,
     pub entry: Entry,
+    /// What says it is a paper the project has; nothing when it is to come in anyway.
+    pub ids: EntryIds,
     pub tags: Vec<String>,
     pub added: String,
     /// Made from a file alone: its bibliographic data is still to be found.
     pub incomplete: bool,
     pub files: Vec<FileJob>,
+    pub texts: Vec<TextJob>,
     pub notes: Vec<NoteJob>,
     /// Web addresses attached to it: title and address.
     pub links: Vec<(String, String)>,
     /// Related items, as Zotero's paths.
     pub related: Vec<String>,
+    /// It says what of it is still to come even when nothing is ([`again::doubtful`]).
+    pub tells: bool,
     pub problems: Vec<Problem>,
-}
-
-/// A note that belongs to no item: a Markdown file in its collection's folder.
-#[derive(Clone, Debug)]
-pub struct LooseNote {
-    pub link: String,
-    pub title: String,
-    pub parent: PathBuf,
-    pub note: NoteJob,
 }
 
 /// An item left out, and why.
@@ -135,13 +172,26 @@ pub enum Left {
 }
 
 #[derive(Clone, Debug)]
+pub struct LeftOut {
+    /// Zotero's link to it.
+    pub link: String,
+    pub title: String,
+    pub why: Left,
+    /// What an earlier import missed of it and this one can't bring either.
+    pub problems: Vec<Problem>,
+}
+
+#[derive(Clone, Debug)]
 pub struct Plan {
     /// Folders for collections, parents first.
     pub folders: Vec<PathBuf>,
     pub items: Vec<ItemJob>,
+    /// Items an earlier import made, for what it missed.
+    pub more: Vec<MoreJob>,
     pub notes: Vec<LooseNote>,
-    /// Link, title, why.
-    pub left: Vec<(String, String, Left)>,
+    /// Pictures an earlier import missed of notes that belong to no item.
+    pub pictures: Vec<LoosePicture>,
+    pub left: Vec<LeftOut>,
     /// The annotations on each attachment, by its place in [`Data::attachments`].
     pub marks: HashMap<usize, Vec<Annotation>>,
     /// Zotero's path of an item → its citation key here, for citations and related items.
@@ -170,12 +220,96 @@ fn pick(data: &Data, wanted: Option<&[String]>) -> Result<Vec<Library>> {
     Ok(out)
 }
 
+/// An item of Zotero's, or a file on its own, which becomes one too.
+struct One<'a> {
+    item: &'a Item,
+    /// The file it is made from, by its place in [`Data::attachments`].
+    file: Option<usize>,
+    /// Zotero's link to it, and its path in Zotero's own links.
+    link: String,
+    path: String,
+    title: String,
+    library: i64,
+    /// Its attachments, by their places in [`Data::attachments`], and its notes.
+    files: &'a [usize],
+    notes: &'a [&'a Note],
+}
+
+impl One<'_> {
+    fn attachments<'d>(&self, data: &'d Data) -> impl Iterator<Item = (usize, &'d Attachment)> {
+        self.files.iter().filter_map(|&i| Some((i, data.attachments.get(i)?)))
+    }
+
+    /// Its tags, those of its attachments and notes among them, each with whether Zotero added it
+    /// by itself.
+    fn tags(&self, data: &Data) -> Vec<(String, bool)> {
+        let mut tags = self.item.object.tags.clone();
+        if self.file.is_none() {
+            tags.extend(self.attachments(data).flat_map(|(_, a)| a.object.tags.iter().cloned()));
+        }
+        tags.extend(self.notes.iter().flat_map(|n| n.object.tags.iter().cloned()));
+        tags
+    }
+
+    /// The words written on it: the notes of its own, then those on its attachments, whatever
+    /// became of the files.
+    fn words<'d>(&self, data: &'d Data) -> Vec<Words<'d>>
+    where
+        Self: 'd,
+    {
+        let mut out: Vec<Words> = self.notes.iter().filter(|n| is_written(&n.html)).map(|n| Words { of: n.object.id, title: n.title.clone(), html: &n.html }).collect();
+        out.extend(self.attachments(data).filter(|(_, a)| is_written(&a.note)).map(|(_, a)| {
+            let title = a.title.trim();
+            let name = last_part(&a.path).trim_prefix("storage:").trim_prefix("attachments:");
+            let called = if name.is_empty() || !(title.is_empty() || PLAIN_TITLES.contains(&title.to_lowercase().as_str())) { title } else { name };
+            Words { of: a.object.id, title: format!("{} notes", names::split(called).0), html: &a.note }
+        }));
+        out
+    }
+}
+
+/// A note to write: Zotero's number for what has it, and what it is called.
+struct Words<'a> {
+    of: i64,
+    title: String,
+    html: &'a str,
+}
+
+/// Whether a note has anything in it: Zotero keeps the wrapper of an emptied one.
+fn is_written(html: &str) -> bool {
+    html.contains("<img") || !plain(html).is_empty()
+}
+
+fn link(l: &Library, o: &Object) -> String {
+    format!("zotero://select/{}/items/{}", l.path(), o.key)
+}
+
+/// What an item's folder gets besides its entry.
+#[derive(Default)]
+struct Contents {
+    files: Vec<FileJob>,
+    texts: Vec<TextJob>,
+    notes: Vec<NoteJob>,
+    links: Vec<(String, String)>,
+    problems: Vec<Problem>,
+}
+
+/// The names an item's files don't get: they are its own files'.
+fn own_names() -> Taken {
+    let mut taken = Taken::default();
+    for n in [ASSETS_DIR, "ref.bib", "metadata.toml", "lock.toml", "annotation.jsonc", "links.md"] {
+        taken.add(n);
+    }
+    taken
+}
+
 struct Planner<'a> {
     data: &'a Data,
     at: &'a Location,
     index: &'a Index,
     /// By the note they are in.
     pictures: HashMap<i64, Vec<usize>>,
+    marks: HashMap<usize, Vec<Annotation>>,
     folders: Folders,
     /// Keys given out, without case.
     keys: HashSet<String>,
@@ -185,10 +319,10 @@ impl Planner<'_> {
     fn pictures(&self, note: i64, stem: &str, taken: &mut Taken) -> Vec<Picture> {
         let mut out = Vec::new();
         for a in self.pictures.get(&note).into_iter().flatten().filter_map(|i| self.data.attachments.get(*i)) {
-            let Ok(Found { from: Some(from), name, .. }) = find(a, self.at) else { continue };
-            let ext = names::split(&name).1;
+            let f = find(a, self.at);
+            let ext = names::split(&f.name).1;
             let ext = if ext.is_empty() { "png" } else { ext };
-            out.push(Picture { key: a.object.key.clone(), from, name: taken.free(&format!("{stem} {}.{ext}", out.len() + 1)) });
+            out.push(Picture { key: a.object.key.clone(), from: f.from, name: taken.free(&format!("{stem} {}.{ext}", out.len() + 1)) });
         }
         out
     }
@@ -197,7 +331,7 @@ impl Planner<'_> {
     /// The old one when it couldn't be kept, which the entry keeps as another of its names.
     fn key(&mut self, entry: &mut Entry, item: &Item, old: Option<String>, file_name: Option<&str>, parents: &[&PathBuf]) -> (String, Option<String>) {
         // Free in every folder it gets one in: its own and its links'.
-        let taken = |k: &str| self.index.is_taken(k) || self.keys.contains(&k.to_ascii_lowercase()) || parents.iter().any(|p| self.folders.taken.get(*p).is_some_and(|t| t.has(k)) || p.join(k).exists());
+        let taken = |k: &str| self.is_taken(k) || parents.iter().any(|p| self.folders.has(p, k) || p.join(k).exists());
         let k = match &old {
             Some(k) if key::is_valid(k) && !key::is_reserved(k) && !taken(k) => k.clone(),
             _ => key::generate(Some(&entry::for_key(entry, item)), file_name, taken),
@@ -206,208 +340,107 @@ impl Planner<'_> {
         let changed = old.filter(|o| *o != k);
         // Biber finds an entry by `ids` too, so a text citing the old key still compiles; a key
         // two items share, or with a character BibTeX can't take, would break the file.
-        if let Some(o) = changed.as_ref().filter(|o| !o.contains(|c: char| c.is_whitespace() || ",{}()\"=#%\\~'".contains(c)) && !taken_by_other(&self.keys, self.index, o)) {
+        if let Some(o) = changed.as_ref().filter(|o| !o.contains(|c: char| c.is_whitespace() || ",{}()\"=#%\\~'".contains(c)) && !self.is_taken(o)) {
             entry.set("ids", o.as_str());
         }
         entry.key.clone_from(&k);
         (k, changed)
     }
 
-    #[expect(clippy::too_many_arguments, reason = "what one item's files are worked out from, and the three lists they add to")]
-    fn files(&self, children: &[usize], url: &str, k: &str, taken: &mut Taken, problems: &mut Vec<Problem>, links: &mut Vec<(String, String)>, marked: &HashMap<usize, Vec<Annotation>>) -> Vec<FileJob> {
+    fn is_taken(&self, k: &str) -> bool {
+        self.index.is_taken(k) || self.keys.contains(&k.to_ascii_lowercase())
+    }
+
+    /// What attachment `i` becomes in the folder of an item whose names are `taken`: `<main>.pdf`
+    /// when it is to be the item's own PDF.
+    fn file(&self, i: usize, a: &Attachment, f: Found, main: Option<&str>, taken: &mut Taken) -> FileJob {
+        let ext = names::split(&f.name).1.to_ascii_lowercase();
+        let ext = if ext.is_empty() && is_pdf(a, &f.name) { "pdf".to_string() } else { ext };
+        let asset = !is_pdf(a, &f.name) && (ASSET_EXT.contains(&ext.as_str()) || is_html(a, &f.name) || ["video/", "audio/", "image/"].iter().any(|p| a.mime.starts_with(p)));
+        let title = a.title.trim();
+        let stem = names::split(&f.name).0;
+        // A title the person wrote says more than `41586_2020_ESM.pdf`.
+        let say = if !title.is_empty() && web(title).is_none() && !PLAIN_TITLES.contains(&title.to_lowercase().as_str()) { names::split(title).0 } else { stem };
+        let name = main.map_or_else(|| names::file(&if ext.is_empty() { say.to_string() } else { format!("{say}.{ext}") }), |k| format!("{k}.pdf"));
+        let name = if main.is_none() && !asset && is_item_file(&name) { format!("file-{name}") } else { name };
+        let folder = asset && is_html(a, &f.name) && !f.rest.is_empty();
+        let mut job = FileJob { attachment: i, from: f.from, name: String::new(), main: main.is_some(), url: web(&a.url), rest: f.rest, rest_dir: String::new(), marks: false };
+        if folder {
+            // A saved page and what it shows keep their names: it links to them.
+            let dir = taken.free(names::split(&name).0);
+            job.rest_dir = format!("{ASSETS_DIR}/{dir}");
+            job.name = format!("{ASSETS_DIR}/{dir}/{}", names::file(&f.name));
+        } else if asset {
+            job.name = format!("{ASSETS_DIR}/{}", taken.free(&name));
+        } else {
+            job.name = taken.free(&name);
+        }
+        if !folder && !job.rest.is_empty() {
+            job.rest_dir = format!("{ASSETS_DIR}/{}", taken.free(&format!("{} files", names::split(&name).0)));
+        }
+        job.marks = job.has_places() && self.marks.contains_key(&i);
+        job
+    }
+
+    /// The file for the annotations on `f`, when they can't go into the annotation file.
+    fn text(&self, f: &FileJob, taken: &mut Taken) -> Option<TextJob> {
+        self.marks.get(&f.attachment).filter(|m| !f.has_places() && m.iter().any(has_words))?;
+        let of = last_part(&f.name).to_string();
+        // Of a page with files of its own, by its folder: every one of them is called `index`.
+        let by = if !f.rest_dir.is_empty() && f.name.starts_with(&f.rest_dir) { last_part(&f.rest_dir) } else { &of };
+        let name = taken.free(&format!("{by} annotations.md"));
+        Some(TextJob { attachment: f.attachment, name, of })
+    }
+
+    fn contents(&self, one: &One, k: &str) -> Contents {
+        let mut taken = own_names();
+        let mut out = Contents::default();
+        let url = one.item.field("url").unwrap_or("");
         let mut found: Vec<(usize, &Attachment, Found)> = Vec::new();
-        for &i in children {
-            let Some(a) = self.data.attachments.get(i) else { continue };
+        for (i, a) in one.attachments(self.data) {
             if a.held == Held::Url {
                 if let Some(u) = web(&a.url).filter(|u| u.trim_end_matches('/') != url.trim_end_matches('/')) {
-                    links.push((a.title.trim().to_string(), u));
+                    out.links.push((a.title.trim().to_string(), u));
                 }
-                continue;
-            }
-            match find(a, self.at) {
-                Ok(f) => found.push((i, a, f)),
-                Err(e) => problems.push(Problem::of_file("missing_file", last_part(a.path.trim_prefix("storage:").trim_prefix("attachments:")), e)),
+            } else {
+                found.push((i, a, find(a, self.at)));
             }
         }
         // Zotero's own order for the one it opens: PDFs, then the one from the item's address,
         // then the oldest; one that is on the disk before one that isn't.
         found.sort_by_key(|(_, a, f)| (!is_pdf(a, &f.name), f.from.is_none(), a.url.is_empty() || a.url != url, a.object.added.clone(), a.object.id));
-        let mut out: Vec<FileJob> = Vec::new();
         for (i, a, f) in found {
-            let main = out.is_empty() && is_pdf(a, &f.name);
-            let source = web(&a.url);
             if f.from.is_none() {
-                let what = if f.name.is_empty() { &a.title } else { &f.name };
-                problems.push(Problem::of_file("missing_file", what, format!("{what} isn't on this computer")));
-                // Listed, when it can be fetched or something is marked on it.
-                if source.is_none() && !marked.contains_key(&i) {
-                    continue;
-                }
+                out.problems.push(missing(a, &f));
             }
-            let ext = names::split(&f.name).1.to_ascii_lowercase();
-            let ext = if ext.is_empty() && is_pdf(a, &f.name) { "pdf".to_string() } else { ext };
-            let asset = !is_pdf(a, &f.name) && (ASSET_EXT.contains(&ext.as_str()) || is_html(a, &f.name) || ["video/", "audio/", "image/"].iter().any(|p| a.mime.starts_with(p)));
-            let title = a.title.trim();
-            let stem = names::split(&f.name).0;
-            // A title the person wrote says more than `41586_2020_ESM.pdf`.
-            let say = if !title.is_empty() && web(title).is_none() && !PLAIN_TITLES.contains(&title.to_lowercase().as_str()) { names::split(title).0 } else { stem };
-            let name = if main { format!("{k}.pdf") } else { names::file(&if ext.is_empty() { say.to_string() } else { format!("{say}.{ext}") }) };
-            let name = if !main && !asset && is_item_file(&name) { format!("file-{name}") } else { name };
-            let folder = asset && is_html(a, &f.name) && !f.rest.is_empty();
-            let mut job = FileJob { attachment: i, from: f.from, name: String::new(), url: source, rest: f.rest, rest_dir: String::new() };
-            if folder {
-                // A saved page and what it shows keep their names: it links to them.
-                let dir = taken.free(names::split(&name).0);
-                job.rest_dir = format!("{ASSETS_DIR}/{dir}");
-                job.name = format!("{ASSETS_DIR}/{dir}/{}", names::file(&f.name));
-            } else if asset {
-                job.name = format!("{ASSETS_DIR}/{}", taken.free(&name));
-            } else {
-                job.name = taken.free(&name);
-            }
-            if !folder && !job.rest.is_empty() {
-                job.rest_dir = format!("{ASSETS_DIR}/{}", taken.free(&format!("{} files", names::split(&name).0)));
-            }
+            let main = (out.files.is_empty() && is_pdf(a, &f.name)).then_some(k);
+            let job = self.file(i, a, f, main, &mut taken);
+            out.files.push(job);
+        }
+        out.texts = out.files.iter().filter_map(|f| self.text(f, &mut taken)).collect();
+        out.notes = self.notes(one.words(self.data), true, &mut taken, &mut out.problems);
+        out
+    }
+
+    /// Notes as files in a folder whose names are `taken`; `alone`, a single one is `notes.md`.
+    fn notes(&self, words: Vec<Words>, alone: bool, taken: &mut Taken, problems: &mut Vec<Problem>) -> Vec<NoteJob> {
+        let single = alone && words.len() == 1;
+        let mut out = Vec::new();
+        for w in words {
+            let name = if single { "notes.md".to_string() } else { names::file(&format!("{}.md", if w.title.trim().is_empty() { "note" } else { w.title.trim() })) };
+            let name = taken.free(&name);
+            let pictures = self.pictures(w.of, names::split(&name).0, taken);
+            let job = NoteJob { name, html: w.html.to_string(), pictures };
+            problems.extend(job.problems());
             out.push(job);
         }
         out
     }
 
-    fn notes(&self, notes: Vec<(i64, String, &str)>, taken: &mut Taken) -> Vec<NoteJob> {
-        let single = notes.len() == 1;
-        let mut out = Vec::new();
-        for (id, title, html) in notes {
-            let name = if single { "notes.md".to_string() } else { names::file(&format!("{}.md", if title.trim().is_empty() { "note" } else { title.trim() })) };
-            let name = taken.free(&name);
-            let pictures = self.pictures(id, names::split(&name).0, taken);
-            out.push(NoteJob { name, html: html.to_string(), pictures });
-        }
-        out
-    }
-}
-
-fn taken_by_other(keys: &HashSet<String>, index: &Index, k: &str) -> bool {
-    index.is_taken(k) || keys.contains(&k.to_ascii_lowercase())
-}
-
-/// Whether a note has anything in it: Zotero keeps the wrapper of an emptied one.
-fn has_words(html: &str) -> bool {
-    html.contains("<img") || !crate::note::plain(html).is_empty()
-}
-
-fn link(l: &Library, o: &Object) -> String {
-    format!("zotero://select/{}/items/{}", l.path(), o.key)
-}
-
-/// Work out the import of `data` (read at `at`) into `project`, whose items are `lib`.
-pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::Library, options: &Options) -> Result<Plan> {
-    let libraries = pick(data, options.libraries.as_deref())?;
-    let base = transfer::parse_collection(&options.collection)?;
-    let (_, refs) = project.refs_dirs().into_iter().next().ok_or_else(|| Error::new("invalid_project", "the project has no reference directory"))?;
-    if !base.is_empty() {
-        refuse_symlinks(&refs, &base.join("/"))?;
-        if (1..=base.len()).any(|n| base.iter().take(n).fold(refs.clone(), |d, p| d.join(p)).join(BIB_FILE).exists()) {
-            return Err(Error::new("invalid_argument", format!("{} is an item, not a collection", base.join("/"))));
-        }
-    }
-    let index = Index::new(lib);
-    // What an earlier import made, by the link it left.
-    let mut before: HashMap<String, String> = HashMap::new();
-    for item in lib.items.iter().filter(|i| i.has_metadata) {
-        if let Ok(m) = item.read_metadata()
-            && let Some(l) = m.zotero()
-        {
-            before.insert(l.to_string(), item.key.clone());
-        }
-    }
-
-    let mut folders = Folders { refs, tops: HashMap::new(), of: HashMap::new(), taken: HashMap::new(), made: Vec::new() };
-    for l in &libraries {
-        let top = match &l.group {
-            Some((_, name)) => folders.place(&base, name),
-            None => base.clone(),
-        };
-        folders.tops.insert(l.id, top.clone());
-        // Parents before children, whatever order Zotero has them in.
-        let mut left: Vec<_> = data.collections.iter().filter(|c| c.library == l.id).collect();
-        while !left.is_empty() {
-            let n = left.len();
-            left.retain(|c| {
-                let parent = match c.parent {
-                    None => Some(top.clone()),
-                    Some(p) => folders.of.get(&p).cloned(),
-                };
-                let Some(parent) = parent else { return true };
-                let path = folders.place(&parent, &c.name);
-                folders.of.insert(c.id, path);
-                false
-            });
-            if left.len() == n {
-                break;
-            }
-        }
-    }
-
-    let mut children: HashMap<i64, Vec<usize>> = HashMap::new();
-    let mut pictures: HashMap<i64, Vec<usize>> = HashMap::new();
-    for (i, a) in data.attachments.iter().enumerate() {
-        if let Some(p) = a.parent {
-            if a.held == Held::Embedded { &mut pictures } else { &mut children }.entry(p).or_default().push(i);
-        }
-    }
-    let mut noted: HashMap<i64, Vec<&Note>> = HashMap::new();
-    for n in &data.notes {
-        if let Some(p) = n.parent {
-            noted.entry(p).or_default().push(n);
-        }
-    }
-    let by_id: HashMap<i64, usize> = data.attachments.iter().enumerate().map(|(i, a)| (a.object.id, i)).collect();
-    let mut marks: HashMap<usize, Vec<Annotation>> = HashMap::new();
-    for m in &data.annotations {
-        if let Some(i) = by_id.get(&m.parent) {
-            marks.entry(*i).or_default().push(m.clone());
-        }
-    }
-
-    // A file on its own becomes an item too, to be completed; both by when they were added, so
-    // the earlier of two items with one key keeps it.
-    let alone: Vec<(usize, Item)> = data
-        .attachments
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| a.parent.is_none() && a.held != Held::Embedded)
-        .map(|(i, a)| {
-            let name = last_part(&a.path);
-            let title = if a.title.trim().is_empty() { name } else { a.title.trim() };
-            let stem = names::split(title.trim_start_matches("storage:")).0;
-            let mut fields = vec![("title".to_string(), stem.to_string())];
-            fields.extend(web(&a.url).map(|u| ("url".to_string(), u)));
-            (i, Item { object: a.object.clone(), kind: if a.held == Held::Url { "webpage" } else { "document" }.to_string(), fields, creators: Vec::new(), collections: a.collections.clone(), related: Vec::new() })
-        })
-        .collect();
-    let mut all: Vec<(&Item, Option<usize>)> = data.items.iter().map(|i| (i, None)).chain(alone.iter().map(|(n, i)| (i, Some(*n)))).collect();
-    all.sort_by(|(a, _), (b, _)| (&a.object.added, a.object.id).cmp(&(&b.object.added, b.object.id)));
-
-    let mut p = Planner { data, at, index: &index, pictures, folders, keys: HashSet::new() };
-    let mut out = Plan { folders: Vec::new(), items: Vec::new(), notes: Vec::new(), left: Vec::new(), marks, keys: HashMap::new(), libraries: libraries.clone() };
-    for (item, file) in all {
-        let Some(l) = libraries.iter().find(|l| l.id == item.object.library) else { continue };
-        let (path, link) = (format!("{}/items/{}", l.path(), item.object.key), link(l, &item.object));
-        let title = item.fields.iter().find(|(k, _)| k == "title").or_else(|| item.fields.iter().find(|(k, _)| lanti_ref_formats::item::base_field(&item.kind, k) == "title")).map_or_default(|(_, v)| crate::note::plain(v));
-        if let Some(k) = before.get(&link) {
-            out.keys.insert(path, k.clone());
-            out.left.push((link, title, Left::Already { key: k.clone() }));
-            continue;
-        }
-        let mine: Vec<usize> = file.map_or_else(|| children.get(&item.object.id).cloned().unwrap_or_default(), |f| vec![f]);
-        let mut tags = item.object.tags.clone();
-        for a in mine.iter().filter_map(|i| data.attachments.get(*i)).filter(|_| file.is_none()) {
-            tags.extend(a.object.tags.iter().cloned());
-        }
-        let own_notes = noted.get(&item.object.id).map_or(&[] as &[&Note], Vec::as_slice);
-        for n in own_notes {
-            tags.extend(n.object.tags.iter().cloned());
-        }
+    /// `one` as an item to make, or why it is left out.
+    fn item(&mut self, one: &One, lib: &lanti_library::Library, force: bool) -> std::result::Result<ItemJob, LeftOut> {
+        let item = one.item;
+        let tags = one.tags(self.data);
         let mut keywords: Vec<String> = Vec::new();
         for (t, auto) in &tags {
             if *auto && !keywords.contains(t) {
@@ -415,83 +448,165 @@ pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::
             }
         }
         let (mut e, old) = entry::of(item, keywords);
-        let old = old.or_else(|| data.bbt_keys.get(&(l.id, item.object.key.clone())).cloned());
-        if !options.force
-            && let Some((rule, at)) = p.index.by_ids(&dup::entry_ids(&e), None)
-            && let Some(there) = lib.items.get(at)
-        {
-            out.keys.insert(path, there.key.clone());
-            out.left.push((link, title, Left::Duplicate { rule, key: there.key.clone() }));
-            continue;
-        }
-        let (home, others) = choose(&item.collections, l.id, &p.folders);
-        let tags: Vec<String> = tags.into_iter().filter(|(_, auto)| !auto).map(|(t, _)| t).collect();
-        let parent = p.folders.dir(&home);
-        let also: Vec<PathBuf> = others.iter().map(|o| p.folders.dir(o)).collect();
-        let file_name = file.and_then(|f| data.attachments.get(f)).map(|a| last_part(a.path.trim_start_matches("storage:")).to_string());
-        let (k, old_key) = p.key(&mut e, item, old, file_name.as_deref(), &also.iter().chain([&parent]).collect::<Vec<_>>());
-        out.keys.insert(path, k.clone());
-        let mut problems = Vec::new();
-        if let Some(o) = &old_key {
-            problems.push(Problem::new("key_changed", format!("the citation key {o} is {k} here")));
-        }
-        let mut taken = Taken::default();
-        for n in [ASSETS_DIR, "ref.bib", "metadata.toml", "lock.toml", "annotation.jsonc", "links.md"] {
-            taken.add(n);
-        }
-        let mut links = Vec::new();
-        let url = item.field("url").unwrap_or("").to_string();
-        let files = p.files(&mine, &url, &k, &mut taken, &mut problems, &mut links, &out.marks);
-        let mut texts: Vec<(i64, String, &str)> = own_notes.iter().filter(|n| has_words(&n.html)).map(|n| (n.object.id, n.title.clone(), n.html.as_str())).collect();
-        for f in &files {
-            if let Some(a) = data.attachments.get(f.attachment).filter(|a| has_words(&a.note)) {
-                texts.push((a.object.id, format!("{} notes", names::split(last_part(&f.name)).0), a.note.as_str()));
+        let old = old.or_else(|| self.data.bbt_keys.get(&(one.library, item.object.key.clone())).cloned());
+        let mut ids = EntryIds::default();
+        if !force {
+            ids = dup::entry_ids(&e);
+            if let Some((rule, at)) = self.index.by_ids(&ids, None)
+                && let Some(there) = lib.items.get(at)
+            {
+                return Err(LeftOut { link: one.link.clone(), title: one.title.clone(), why: Left::Duplicate { rule, key: there.key.clone() }, problems: Vec::new() });
             }
         }
-        let notes = p.notes(texts, &mut taken);
-        out.items.push(ItemJob {
-            link,
-            title,
+        let (home, others) = self.folders.choose(&item.collections, one.library);
+        let parent = self.folders.dir(&home);
+        let also: Vec<PathBuf> = others.iter().map(|o| self.folders.dir(o)).collect();
+        let file_name = one.file.and_then(|f| self.data.attachments.get(f)).map(|a| last_part(a.path.trim_start_matches("storage:")).to_string());
+        let (k, old_key) = self.key(&mut e, item, old, file_name.as_deref(), &also.iter().chain([&parent]).collect::<Vec<_>>());
+        let mut c = self.contents(one, &k);
+        if let Some(o) = &old_key {
+            c.problems.insert(0, Problem::new("key_changed", format!("the citation key {o} is {k} here")));
+        }
+        Ok(ItemJob {
+            link: one.link.clone(),
+            title: one.title.clone(),
             parent,
-            collection: home,
             also,
             key: k,
             old_key,
             entry: e,
-            tags,
+            ids,
+            tags: tags.into_iter().filter(|(_, auto)| !auto).map(|(t, _)| t).collect(),
             added: item.object.added.clone(),
-            incomplete: file.is_some(),
-            files,
-            notes,
-            links,
+            incomplete: one.file.is_some(),
+            tells: self.doubtful(one),
+            files: c.files,
+            texts: c.texts,
+            notes: c.notes,
+            links: c.links,
             related: item.related.clone(),
-            problems,
-        });
+            problems: c.problems,
+        })
     }
+}
 
-    for n in data.notes.iter().filter(|n| n.parent.is_none() && has_words(&n.html)) {
-        let Some(l) = libraries.iter().find(|l| l.id == n.object.library) else { continue };
-        let (home, _) = choose(&n.collections, l.id, &p.folders);
-        let parent = p.folders.dir(&home);
-        let link = link(l, &n.object);
-        let title = if n.title.trim().is_empty() { "Note".to_string() } else { n.title.trim().to_string() };
-        let mut taken = p.folders.taken.remove(&parent).unwrap_or_default();
-        // One an earlier import wrote ends with its link.
-        let on_disk: Vec<String> = std::fs::read_dir(&parent).map_or_default(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect());
-        let stem = names::split(&names::file(&format!("{title}.md"))).0.to_lowercase();
-        let written = on_disk.iter().filter(|d| d.to_lowercase().starts_with(&stem) && d.to_lowercase().ends_with(".md")).any(|d| std::fs::read_to_string(parent.join(d)).is_ok_and(|t| t.contains(&format!("<!-- {link} -->"))));
-        // Not an item, so a note that is here already isn't among the items left out.
-        if !written {
-            for d in &on_disk {
-                taken.add(d);
-            }
-            let name = taken.free(&names::file(&format!("{title}.md")));
-            let pictures = p.pictures(n.object.id, names::split(&name).0, &mut taken);
-            out.notes.push(LooseNote { link, title, parent: parent.clone(), note: NoteJob { name, html: n.html.clone(), pictures } });
+/// That attachment `a` isn't there to copy.
+fn missing(a: &Attachment, f: &Found) -> Problem {
+    Problem::of_file("missing_file", if f.name.is_empty() { &a.title } else { &f.name }, f.why.clone())
+}
+
+/// The files that are in no item, as items to be completed.
+fn alone(data: &Data) -> Vec<(usize, Item)> {
+    let own = data.attachments.iter().enumerate().filter(|(_, a)| a.parent.is_none() && a.held != Held::Embedded);
+    own.map(|(i, a)| {
+        let name = last_part(&a.path);
+        let title = if a.title.trim().is_empty() { name } else { a.title.trim() };
+        let stem = names::split(title.trim_start_matches("storage:")).0;
+        let mut fields = vec![("title".to_string(), stem.to_string())];
+        fields.extend(web(&a.url).map(|u| ("url".to_string(), u)));
+        (i, Item { object: a.object.clone(), kind: if a.held == Held::Url { "webpage" } else { "document" }.to_string(), fields, creators: Vec::new(), collections: a.collections.clone(), related: Vec::new() })
+    })
+    .collect()
+}
+
+fn title_of(item: &Item) -> String {
+    item.fields.iter().find(|(k, _)| k == "title").or_else(|| item.fields.iter().find(|(k, _)| lanti_ref_formats::item::base_field(&item.kind, k) == "title")).map_or_default(|(_, v)| plain(v))
+}
+
+/// The reference directory everything goes into, and the collection in it.
+fn place(project: &Project, collection: &str) -> Result<(PathBuf, Vec<String>)> {
+    let base = transfer::parse_collection(collection)?;
+    let (_, refs) = project.refs_dirs().into_iter().next().ok_or_else(|| Error::new("invalid_project", "the project has no reference directory"))?;
+    if !base.is_empty() {
+        refuse_symlinks(&refs, &base.join("/"))?;
+        if (1..=base.len()).any(|n| base.iter().take(n).fold(refs.clone(), |d, p| d.join(p)).join(BIB_FILE).exists()) {
+            return Err(Error::new("invalid_argument", format!("{} is an item, not a collection", base.join("/"))));
         }
-        p.folders.taken.insert(parent, taken);
     }
-    out.folders = std::mem::take(&mut p.folders.made);
+    Ok((refs, base))
+}
+
+/// The annotations on each attachment, by its place in [`Data::attachments`].
+fn marks_of(data: &Data) -> HashMap<usize, Vec<Annotation>> {
+    let by_id: HashMap<i64, usize> = data.attachments.iter().enumerate().map(|(i, a)| (a.object.id, i)).collect();
+    let mut marks: HashMap<usize, Vec<Annotation>> = HashMap::new();
+    for m in &data.annotations {
+        if let Some(i) = by_id.get(&m.parent) {
+            marks.entry(*i).or_default().push(m.clone());
+        }
+    }
+    marks
+}
+
+/// Work out the import of `data` (read at `at`) into `project`, whose items are `lib`.
+pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::Library, options: &Options) -> Result<Plan> {
+    let libraries = pick(data, options.libraries.as_deref())?;
+    let (refs, base) = place(project, &options.collection)?;
+    let index = Index::new(lib);
+    let before = again::made_before(lib);
+
+    let mut files: HashMap<i64, Vec<usize>> = HashMap::new();
+    let mut pictures: HashMap<i64, Vec<usize>> = HashMap::new();
+    for (i, a) in data.attachments.iter().enumerate() {
+        if let Some(p) = a.parent {
+            if a.held == Held::Embedded { &mut pictures } else { &mut files }.entry(p).or_default().push(i);
+        }
+    }
+    let mut notes: HashMap<i64, Vec<&Note>> = HashMap::new();
+    for n in &data.notes {
+        if let Some(p) = n.parent {
+            notes.entry(p).or_default().push(n);
+        }
+    }
+    // A file on its own becomes an item too, to be completed; both by when they were added, so
+    // the earlier of two items with one key keeps it.
+    let alone = alone(data);
+    let mut all: Vec<(&Item, Option<usize>)> = data.items.iter().map(|i| (i, None)).chain(alone.iter().map(|(n, i)| (i, Some(*n)))).collect();
+    all.sort_by(|(a, _), (b, _)| (&a.object.added, a.object.id).cmp(&(&b.object.added, b.object.id)));
+
+    let folders = Folders::of(data, &libraries, refs, &base);
+    let mut p = Planner { data, at, index: &index, pictures, marks: marks_of(data), folders, keys: HashSet::new() };
+    let mut out = Plan { folders: Vec::new(), items: Vec::new(), more: Vec::new(), notes: Vec::new(), pictures: Vec::new(), left: Vec::new(), marks: HashMap::new(), keys: HashMap::new(), libraries: libraries.clone() };
+    let mut again: HashSet<i64> = HashSet::new();
+    for (item, file) in all {
+        let Some(l) = libraries.iter().find(|l| l.id == item.object.library) else { continue };
+        let own = file.as_ref().map(std::slice::from_ref);
+        let one = One {
+            item,
+            file,
+            link: link(l, &item.object),
+            path: format!("{}/items/{}", l.path(), item.object.key),
+            title: title_of(item),
+            library: l.id,
+            files: own.unwrap_or_else(|| files.get(&item.object.id).map_or(&[], Vec::as_slice)),
+            notes: notes.get(&item.object.id).map_or(&[], Vec::as_slice),
+        };
+        if let Some(b) = before.get(&one.link) {
+            again.insert(l.id);
+            out.keys.insert(one.path.clone(), b.item.key.clone());
+            match p.more(&one, b) {
+                Ok(m) => out.more.push(m),
+                Err(problems) => out.left.push(LeftOut { link: one.link, title: one.title, why: Left::Already { key: b.item.key.clone() }, problems }),
+            }
+            continue;
+        }
+        match p.item(&one, lib, options.force) {
+            Ok(j) => {
+                out.keys.insert(one.path, j.key.clone());
+                out.items.push(j);
+            }
+            Err(l) => {
+                if let Left::Duplicate { key, .. } = &l.why {
+                    out.keys.insert(one.path, key.clone());
+                }
+                out.left.push(l);
+            }
+        }
+    }
+    (out.notes, out.pictures) = p.loose(&libraries, lib);
+    let used: Vec<PathBuf> = out.items.iter().flat_map(|i| i.also.iter().chain([&i.parent])).chain(out.notes.iter().map(|n| &n.parent)).cloned().collect();
+    out.marks = std::mem::take(&mut p.marks);
+    out.folders = p.folders.missing(&again, &used);
     Ok(out)
 }
 

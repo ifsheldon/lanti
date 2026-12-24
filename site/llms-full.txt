@@ -104,12 +104,14 @@ lanti lib import zotero
 ### What stays behind
 
 - Items in Zotero’s trash, and feeds.
-- Files that can’t be found. The item still comes over, and the result says what is missing.
+- Files that can’t be found. The item still comes over, and the result says what is missing. You can [add them later](#again).
 - Papers your library has already, by DOI or arXiv ID, and for books by ISBN. On the command line, `--force` brings them in anyway.
 
 ### When you add more papers in Zotero
 
-Import again. What came over before is passed by, so your changes in Lanti are safe. Changes you make in Zotero to items already imported don’t come over.
+Import again. What came over before stays as you have it in Lanti. Changes you make in Zotero to items already imported don’t come over.
+
+Files that couldn’t be found the last time are added if they are there now, with their annotations and notes. If you see a missing file in the result, put it back in Zotero and import again.
 
 ## Adding papers
 

@@ -3689,6 +3689,7 @@ library-zotero-done = { $count ->
     [one] { $count } आइटम इंपोर्ट हुआ
    *[other] { $count } आइटम इंपोर्ट हुए
 }
+library-zotero-completed = { $count } आइटम में पिछले इंपोर्ट में छूटी चीज़ें जोड़ी गईं
 library-zotero-already = { $count ->
     [one] { $count } आइटम पहले ही इंपोर्ट हो चुका था
    *[other] { $count } आइटम पहले ही इंपोर्ट हो चुके थे
@@ -3718,6 +3719,10 @@ library-zotero-marks-lost = { $count ->
     [one] { $count } एनोटेशन की जगह नहीं मिली
    *[other] { $count } एनोटेशन की जगह नहीं मिली
 }
+library-zotero-unlinked = { $count ->
+    [one] { $count } लिंक नहीं बनाया जा सका
+   *[other] { $count } लिंक नहीं बनाए जा सके
+}
 library-zotero-notes-failed = { $count ->
     [one] { $count } नोट इंपोर्ट नहीं हो सका
    *[other] { $count } नोट इंपोर्ट नहीं हो सके
@@ -3727,6 +3732,7 @@ library-zotero-there = लाइब्रेरी में { $key } के र
 library-zotero-file-missing = “{ $name }” इस कंप्यूटर पर नहीं थी
 library-zotero-file-unread = “{ $name }” पढ़ी नहीं जा सकी
 library-zotero-file-marks = “{ $name }” में { $count } एनोटेशन की जगह नहीं मिली
+library-zotero-file-unlinked = “{ $name }” में लिंक नहीं बनाया जा सका
 library-zotero-problems = देखने लायक आइटम
 
 cert-command = प्रमाणपत्र से हस्ताक्षर करें…

@@ -3745,6 +3745,10 @@ library-zotero-done = { $count ->
     [one] { $count } Eintrag importiert
    *[other] { $count } Einträge importiert
 }
+library-zotero-completed = { $count ->
+    [one] { $count } Eintrag wurde um früher Fehlendes ergänzt
+   *[other] { $count } Einträge wurden um früher Fehlendes ergänzt
+}
 library-zotero-already = { $count ->
     [one] { $count } Eintrag wurde schon früher importiert
    *[other] { $count } Einträge wurden schon früher importiert
@@ -3774,6 +3778,10 @@ library-zotero-marks-lost = { $count ->
     [one] { $count } Anmerkung konnte nicht zugeordnet werden
    *[other] { $count } Anmerkungen konnten nicht zugeordnet werden
 }
+library-zotero-unlinked = { $count ->
+    [one] { $count } Verknüpfung konnte nicht angelegt werden
+   *[other] { $count } Verknüpfungen konnten nicht angelegt werden
+}
 library-zotero-notes-failed = { $count ->
     [one] { $count } Notiz konnte nicht importiert werden
    *[other] { $count } Notizen konnten nicht importiert werden
@@ -3786,6 +3794,7 @@ library-zotero-file-marks = { $count ->
     [one] { $count } Anmerkung in „{ $name }“ konnte nicht zugeordnet werden
    *[other] { $count } Anmerkungen in „{ $name }“ konnten nicht zugeordnet werden
 }
+library-zotero-file-unlinked = Konnte in „{ $name }“ nicht verknüpft werden
 library-zotero-problems = Einträge zum Prüfen
 
 cert-command = Mit Zertifikat signieren…

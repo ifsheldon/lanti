@@ -143,6 +143,70 @@ fn a_library_comes_in_whole_and_once() {
     assert_eq!(snapshot(&dir), made);
 }
 
+/// What an import couldn't bring it says, and the next one brings it when it can be had: the marks
+/// on a file linked from a folder that wasn't known, a note on a web address, the second of two
+/// saved pages' marks, a file that wasn't on this computer. All but the last were lost without a
+/// word, and for good.
+#[test]
+fn what_an_import_missed_comes_with_the_next() {
+    let (dir, root) = project("zotero-again");
+    let src = tmp("zotero-again-src");
+    let z = Zotero::new(&src);
+    let pdf = std::fs::read(fixture(&src)).unwrap();
+    z.item(1, "book", &[("title", "A book"), ("citationKey", "book")], None);
+    z.file(2, Some(1), "application/pdf", "attachments:sub/linked.pdf", None);
+    z.mark(3, 2, 1, ["Hello World", "mine", "#ffd400"], r#"{"pageIndex":0,"rects":[[72,695,210,722]]}"#);
+    z.file(4, Some(1), "text/html", "", None);
+    z.sql("UPDATE itemAttachments SET linkMode = 2 WHERE itemID = 2; UPDATE itemAttachments SET linkMode = 3, path = NULL WHERE itemID = 4; INSERT INTO itemNotes VALUES (4, NULL, '<p>on a link</p>', '')");
+    for (id, words) in [(5, "one page"), (7, "other page")] {
+        z.file(id, Some(1), "text/html", "storage:index.html", Some(b"<p>x</p>"));
+        std::fs::write(z.dir.join(format!("storage/KEY{id:05}/s.css")), "p {}").unwrap();
+        z.mark(id + 1, id, 1, [words, "", "#ffd400"], r#"{"type":"CssSelector","value":"p"}"#);
+    }
+    z.file(9, Some(1), "text/plain", "storage:data.csv", None);
+    let item = dir.join("refs/book");
+    let read = |n: &str| std::fs::read_to_string(item.join(n)).unwrap();
+
+    let doc = import(&dir, &root, &z, &[]);
+    assert_eq!((&doc["annotations"], &doc["notes"], &doc["problems"]["missing_file"]), (&3.into(), &1.into(), &2.into()), "{doc}");
+    assert!(read("annotation.jsonc").contains(r#""file": "book.pdf""#));
+    assert_eq!(read("assets/notes.md"), "on a link\n");
+    assert!(read("assets/index annotations.md").contains("one page") && read("assets/index 2 annotations.md").contains("other page"));
+
+    // Still not there: said again, and nothing changes.
+    let made = snapshot(&dir);
+    let doc = import(&dir, &root, &z, &[]);
+    assert_eq!((&doc["already"], &doc["problems"]["missing_file"]), (&1.into(), &2.into()), "{doc}");
+    assert_eq!(snapshot(&dir), made);
+
+    // Both can be had now. What the person wrote meanwhile stays.
+    std::fs::create_dir_all(src.join("files/sub")).unwrap();
+    std::fs::write(src.join("files/sub/linked.pdf"), &pdf).unwrap();
+    std::fs::create_dir_all(z.dir.join("storage/KEY00009")).unwrap();
+    std::fs::write(z.dir.join("storage/KEY00009/data.csv"), "1,2").unwrap();
+    std::fs::write(item.join("assets/notes.md"), "changed").unwrap();
+    std::fs::remove_file(item.join("assets/index annotations.md")).unwrap();
+    let base = src.join("files").to_str().unwrap().to_string();
+    let doc = import(&dir, &root, &z, &["--linked-files", &base]);
+    assert_eq!((&doc["completed"], &doc["files"], &doc["annotations"]), (&1.into(), &2.into(), &0.into()), "{doc}");
+    assert_eq!(std::fs::read(item.join("book.pdf")).unwrap(), pdf);
+    assert_eq!((read("data.csv"), read("assets/notes.md")), ("1,2".into(), "changed".into()));
+    let marks = read("annotation.jsonc");
+    assert!(marks.contains(r#""quote": "Hello World""#) && marks.contains(r#""before""#) && marks.contains(r#""comment": "mine""#), "{marks}");
+    assert!(!item.join("assets/index annotations.md").exists(), "deleted here, it doesn't come back");
+
+    // As the first version left it: no word of what is missing.
+    std::fs::write(item.join("metadata.toml"), read("metadata.toml").lines().filter(|l| !l.starts_with("zotero-left")).collect::<Vec<_>>().join("\n")).unwrap();
+    for n in ["annotation.jsonc", "assets/notes.md"] {
+        std::fs::remove_file(item.join(n)).unwrap();
+    }
+    let doc = import(&dir, &root, &z, &["--linked-files", &base]);
+    assert_eq!((&doc["completed"], &doc["files"], &doc["annotations"], &doc["notes"]), (&1.into(), &0.into(), &2.into(), &1.into()), "{doc}");
+    assert!(read("annotation.jsonc").contains(r#""quote": "Hello World""#));
+    let doc = import(&dir, &root, &z, &["--linked-files", &base]);
+    assert_eq!(doc["already"], 1, "{doc}");
+}
+
 /// A database can come from someone else (a shared folder, a copy sent along): a name in it with a
 /// path must neither read a file outside its attachment's folder nor write one outside the item's.
 #[test]

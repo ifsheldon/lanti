@@ -3752,6 +3752,10 @@ library-zotero-done = { $count ->
     [one] { $count } elemento importado
    *[other] { $count } elementos importados
 }
+library-zotero-completed = { $count ->
+    [one] { $count } elemento recibió lo que faltó en una importación anterior
+   *[other] { $count } elementos recibieron lo que faltó en una importación anterior
+}
 library-zotero-already = { $count ->
     [one] { $count } elemento ya se había importado
    *[other] { $count } elementos ya se habían importado
@@ -3781,6 +3785,10 @@ library-zotero-marks-lost = { $count ->
     [one] No se pudo situar { $count } anotación
    *[other] No se pudieron situar { $count } anotaciones
 }
+library-zotero-unlinked = { $count ->
+    [one] No se pudo crear { $count } enlace
+   *[other] No se pudieron crear { $count } enlaces
+}
 library-zotero-notes-failed = { $count ->
     [one] No se pudo importar { $count } nota
    *[other] No se pudieron importar { $count } notas
@@ -3793,6 +3801,7 @@ library-zotero-file-marks = { $count ->
     [one] No se pudo situar { $count } anotación de «{ $name }»
    *[other] No se pudieron situar { $count } anotaciones de «{ $name }»
 }
+library-zotero-file-unlinked = No se pudo enlazar en «{ $name }»
 library-zotero-problems = Elementos por revisar
 
 cert-command = Firmar con un certificado…

@@ -5928,6 +5928,11 @@ library-zotero-done = { $count ->
     [one] { $count } item imported
    *[other] { $count } items imported
 }
+# Import from Zotero: a line: items an earlier import brought in, with files, notes or annotations added that it had missed.
+library-zotero-completed = { $count ->
+    [one] { $count } item got what an earlier import missed
+   *[other] { $count } items got what an earlier import missed
+}
 # Import from Zotero: a line under that: items an earlier import brought in.
 library-zotero-already = { $count ->
     [one] { $count } item was imported before
@@ -5965,6 +5970,11 @@ library-zotero-marks-lost = { $count ->
     [one] { $count } annotation couldn’t be placed
    *[other] { $count } annotations couldn’t be placed
 }
+# Import from Zotero: a line: links to items in the other collections they are in, which couldn’t be made.
+library-zotero-unlinked = { $count ->
+    [one] { $count } link to an item couldn’t be made
+   *[other] { $count } links to items couldn’t be made
+}
 # Import from Zotero: a line: notes that belong to no item.
 library-zotero-notes-failed = { $count ->
     [one] { $count } note couldn’t be imported
@@ -5983,6 +5993,8 @@ library-zotero-file-marks = { $count ->
     [one] { $count } annotation in “{ $name }” couldn’t be placed
    *[other] { $count } annotations in “{ $name }” couldn’t be placed
 }
+# Import from Zotero: under an item’s title in the list. $name is the collection’s name.
+library-zotero-file-unlinked = Couldn’t be linked in “{ $name }”
 # Import from Zotero: what the screen reader calls the list of items that didn’t come in whole.
 library-zotero-problems = Items to look at
 

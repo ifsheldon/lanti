@@ -22,7 +22,7 @@ use crate::chrome::{self, TNUM};
 use crate::tokens;
 use crate::windows::Id;
 use lanti_library::{Error, Project, scan};
-use lanti_library_zotero::{self as zotero, Data, Location, Options, Report, Status};
+use lanti_library_zotero::{self as zotero, Data, Location, Options, Problem, Report, Status};
 use reader_i18n::t;
 use rune::time::Instant;
 use rune::{El, GrowthSpec, ScrollSpec, Tx, col, el, icon, row, text};
@@ -31,7 +31,7 @@ use rune_theme_opencode::icons as ic;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
 /// How long quitting waits for the items under way to be whole.
@@ -228,8 +228,12 @@ fn go(s: &mut App, _tx: &mut Tx) {
     let (tx, rx) = channel();
     let (failed, root, at, data, on) = (tx.clone(), i.root.clone(), found.at.clone(), Arc::clone(&found.data), Arc::clone(&far));
     let spawned = crate::background::spawn("library-import", move || {
-        let report = Project::open(&root, crate::brand::PROJECT_FILE).and_then(|p| zotero::plan(&data, &at, &p, &scan::scan(&p), &options)).map(|plan| {
-            zotero::run(&plan, &data, by.as_deref(), &on.stop, &|p| {
+        let planned = Project::open(&root, crate::brand::PROJECT_FILE).and_then(|p| {
+            let lib = scan::scan(&p);
+            Ok((zotero::plan(&data, &at, &p, &lib, &options)?, lib))
+        });
+        let report = planned.map(|(plan, mut lib)| {
+            zotero::run(&plan, &data, &mut lib, by.as_deref(), &on.stop, &|p| {
                 on.total.store(p.total, Ordering::Relaxed);
                 // From several threads: one that is behind doesn't take the count back.
                 on.done.fetch_max(p.done, Ordering::Relaxed);
@@ -301,7 +305,9 @@ impl Back {
         let i = b.as_mut()?;
         let mut due = None;
         if let Some(l) = &mut i.looking {
-            if let Ok(looked) = l.rx.try_recv() {
+            // The thread ended without a word: a bug, said rather than waited for.
+            let looked = l.rx.try_recv().or_else(|e| if e == TryRecvError::Disconnected { Ok(Looked::Failed(None, stopped())) } else { Err(e) });
+            if let Ok(looked) = looked {
                 i.looking = None;
                 looked_at(&mut i.view, looked);
                 self.redraw();
@@ -316,7 +322,8 @@ impl Back {
             }
         }
         let View::Running(r) = &mut i.view else { return due };
-        if let Ok(result) = r.rx.try_recv() {
+        let result = r.rx.try_recv().or_else(|e| if e == TryRecvError::Disconnected { Ok(Err(stopped())) } else { Err(e) });
+        if let Ok(result) = result {
             let root = i.root.clone();
             let View::Running(r) = std::mem::replace(&mut i.view, View::Asked) else { return due };
             let report = match result {
@@ -345,6 +352,11 @@ impl Back {
     }
 }
 
+/// That the import's thread ended without an answer.
+fn stopped() -> Error {
+    Error::new("io", "it stopped by itself")
+}
+
 /// What looking came to. A folder chosen that isn't Zotero's leaves what was found before.
 fn looked_at(view: &mut View, looked: Looked) {
     match (looked, view) {
@@ -361,7 +373,7 @@ fn looked_at(view: &mut View, looked: Looked) {
 /// The report in words: how many came in, a line for each thing worth knowing, and the items it
 /// is about.
 fn summary(r: &Report) -> Summary {
-    let problems = |code: &str| r.items.iter().map(|i| i.problems.iter().filter(|p| p.code == code).count() as u64).sum::<u64>();
+    let problems = |code: &str| r.items.iter().flat_map(|i| &i.problems).chain(r.note_problems.iter().map(|(_, p)| p)).filter(|p| p.code == code).count() as u64;
     let count = |f: fn(&Status) -> bool| r.items.iter().filter(|i| f(&i.status)).count() as u64;
     let mut lines = Vec::new();
     let mut say = |n: u64, tone: Tone, words: fn(u64) -> String| {
@@ -374,8 +386,10 @@ fn summary(r: &Report) -> Summary {
     say(problems("missing_file"), Tone::Warning, t::library_zotero_missing);
     say(problems("unreadable_file"), Tone::Warning, t::library_zotero_unread_files);
     say(problems("annotation_skipped"), Tone::Warning, t::library_zotero_marks_lost);
+    say(problems("link_failed"), Tone::Warning, t::library_zotero_unlinked);
     say(problems("key_changed"), Tone::Plain, t::library_zotero_keys_changed);
     say(count(|s| matches!(s, Status::Duplicate(_))), Tone::Plain, t::library_zotero_duplicates);
+    say(count(|s| matches!(s, Status::Completed)), Tone::Plain, t::library_zotero_completed);
     say(count(|s| matches!(s, Status::Already)), Tone::Plain, t::library_zotero_already);
     if r.stopped {
         lines.insert(0, Line { words: t::library_zotero_stopped().to_string(), tone: Tone::Warning });
@@ -389,28 +403,33 @@ fn summary(r: &Report) -> Summary {
         let title = || if i.title.trim().is_empty() { i.key.clone() } else { i.title.clone() };
         match &i.status {
             Status::Failed(e) => rows.push((0, title(), why(e))),
-            Status::Duplicate(_) => rows.push((6, title(), t::library_zotero_there(&i.key))),
-            Status::Imported | Status::Already => {}
+            Status::Duplicate(_) => rows.push((7, title(), t::library_zotero_there(&i.key))),
+            Status::Imported | Status::Completed | Status::Already => {}
         }
         // Files by name, to look for them; a file's annotations are one row, side by side as they
         // were met.
         for same in i.problems.chunk_by(|a, b| a.code == "annotation_skipped" && b.code == a.code && a.file == b.file) {
-            let Some(p) = same.first() else { continue };
-            let row = match p.code {
-                "missing_file" => (2, t::library_zotero_file_missing(&p.file)),
-                "unreadable_file" => (3, t::library_zotero_file_unread(&p.file)),
-                "annotation_skipped" => (4, t::library_zotero_file_marks(same.len() as u64, &p.file)),
-                _ => continue,
-            };
-            rows.push((row.0, title(), row.1));
+            rows.extend(same.first().and_then(|p| about(p, same.len())).map(|(at, words)| (at, title(), words)));
         }
         if let Some(old) = &i.old_key {
-            rows.push((5, title(), t::library_zotero_key_now(old, &i.key)));
+            rows.push((6, title(), t::library_zotero_key_now(old, &i.key)));
         }
     }
+    rows.extend(r.note_problems.iter().filter_map(|(title, p)| about(p, 1).map(|(at, words)| (at, title.clone(), words))));
     rows.extend(r.failed_notes.iter().map(|(title, e)| (1, title.clone(), why(e))));
     rows.sort_by_key(|(at, ..)| *at);
     Summary { title: t::library_zotero_done(count(|s| matches!(s, Status::Imported))), lines, rows: rows.into_iter().map(|(_, a, b)| (a, b)).collect() }
+}
+
+/// A problem in words, `same` of its kind with one file, and its place in the list: the worst first.
+fn about(p: &Problem, same: usize) -> Option<(u8, String)> {
+    Some(match p.code {
+        "missing_file" => (2, t::library_zotero_file_missing(&p.file)),
+        "unreadable_file" => (3, t::library_zotero_file_unread(&p.file)),
+        "annotation_skipped" => (4, t::library_zotero_file_marks(same as u64, &p.file)),
+        "link_failed" => (5, t::library_zotero_file_unlinked(&p.file)),
+        _ => return None,
+    })
 }
 
 /// The empty library's way in, and the one for a project without its references folder yet.

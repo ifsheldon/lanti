@@ -3942,6 +3942,11 @@ library-zotero-done = { $count ->
     [few] Импортированы { $count } записи
    *[other] Импортировано { $count } записей
 }
+library-zotero-completed = { $count ->
+    [one] { $count } запись дополнена тем, чего не хватало при прошлом импорте
+    [few] { $count } записи дополнены тем, чего не хватало при прошлом импорте
+   *[other] { $count } записей дополнено тем, чего не хватало при прошлом импорте
+}
 library-zotero-already = { $count ->
     [one] { $count } запись уже была импортирована раньше
     [few] { $count } записи уже были импортированы раньше
@@ -3978,6 +3983,11 @@ library-zotero-marks-lost = { $count ->
     [few] Не удалось разместить { $count } аннотации
    *[other] Не удалось разместить { $count } аннотаций
 }
+library-zotero-unlinked = { $count ->
+    [one] Не удалось создать { $count } ссылку
+    [few] Не удалось создать { $count } ссылки
+   *[other] Не удалось создать { $count } ссылок
+}
 library-zotero-notes-failed = { $count ->
     [one] Не удалось импортировать { $count } заметку
     [few] Не удалось импортировать { $count } заметки
@@ -3992,6 +4002,7 @@ library-zotero-file-marks = { $count ->
     [few] Не удалось разместить { $count } аннотации в «{ $name }»
    *[other] Не удалось разместить { $count } аннотаций в «{ $name }»
 }
+library-zotero-file-unlinked = Не удалось создать ссылку в «{ $name }»
 library-zotero-problems = Записи, на которые стоит взглянуть
 
 cert-command = Подписать сертификатом…

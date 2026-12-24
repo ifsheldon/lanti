@@ -50,6 +50,46 @@ pub fn comment_of(m: &Mark) -> String {
     c
 }
 
+/// Whether a mark says anything: text, or a comment on it.
+pub fn has_words(m: &Mark) -> bool {
+    !m.text.trim().is_empty() || !comment_of(m).is_empty()
+}
+
+/// The words of `doc` under user-space places on `page` (0-based), with those around them.
+fn words_at(doc: &Document, page: u64, places: &[&[f64]]) -> Option<(String, String, String)> {
+    let page = usize::try_from(page).ok().filter(|p| *p < doc.page_count())?;
+    let space = PageSpace::of(doc, page);
+    let on_page: Vec<[f64; 4]> = places.iter().map(|r| space.rect(r)).collect();
+    text_under(&*doc.text_page(page).ok()?, &on_page).filter(|(q, _, _)| searchable(q))
+}
+
+/// Give a mark the words under it. `text`: what Zotero has for them, kept when it says something
+/// else and is of this mark alone (`whole`), for the person can correct a mark's text there (a
+/// scan's bad reading).
+fn quote(a: &mut Annotation, (quote, before, after): (String, String, String), text: &str, whole: bool) {
+    if whole && !text.is_empty() && letters(text) != letters(&quote) {
+        a.set("original_text", Json::Str(text.to_string()));
+    }
+    a.set("quote", Json::Str(quote));
+    a.set("before", Json::Str(before));
+    a.set("after", Json::Str(after));
+}
+
+/// The marks on `name` that came in when it wasn't there, with Zotero's text alone or none, given
+/// the words `doc`, that file, has under them.
+pub fn anchor(file: &mut AnnotationFile, name: &str, doc: &Document) {
+    let made: Vec<(Option<u64>, Option<Json>)> = file.annotations.iter().map(|a| (a.page(), a.get("created").cloned())).collect();
+    for a in file.annotations.iter_mut().filter(|a| a.file() == Some(name) && a.get("before").is_none() && a.get("after").is_none()) {
+        let quads: Vec<Vec<f64>> = a.get("quads").and_then(Json::as_array).unwrap_or_default().iter().map(|q| q.as_array().map_or_default(|q| q.iter().filter_map(Json::as_f64).collect())).collect();
+        let Some(page) = a.page().and_then(|p| p.checked_sub(1)).filter(|_| !quads.is_empty()) else { continue };
+        let Some(words) = words_at(doc, page, &quads.iter().map(Vec::as_slice).collect::<Vec<_>>()) else { continue };
+        // One that goes on on the next page is two here, the text of both with the first.
+        let goes_on = made.iter().any(|(p, at)| *p == Some(page + 2) && at.is_some() && at.as_ref() == a.get("created"));
+        let text = a.get("quote").and_then(Json::as_str).unwrap_or_default().to_string();
+        quote(a, words, &text, !goes_on);
+    }
+}
+
 /// Writes the marks on one PDF into the item's annotation file.
 pub struct Writer<'a> {
     pub file: &'a str,
@@ -60,12 +100,17 @@ pub struct Writer<'a> {
 }
 
 impl Writer<'_> {
-    fn base(&self, m: &Mark, page: u64, kind: &str) -> Annotation {
+    /// `m`, on `page` (0-based), as a record without its place; none when the PDF has no such page.
+    fn base(&self, m: &Mark, page: u64, kind: &str) -> Option<Annotation> {
+        let number = page.checked_add(1)?;
+        if self.doc.is_some_and(|d| page >= d.page_count() as u64) {
+            return None;
+        }
         // As Zotero has it; one it doesn't say, or nobody can read, is the kind's yellow.
         let color = annotate::color_of(&m.color, kind).or_else(|_| annotate::color_of("yellow", kind)).unwrap_or_default();
         let mut a = Annotation::default();
         a.set("file", Json::Str(self.file.to_string()));
-        a.set("page", Json::num(page + 1));
+        a.set("page", Json::num(number));
         a.set("kind", Json::Str(kind.to_string()));
         a.set("color", Json::Str(color));
         if let Some(by) = Some(m.author.trim()).filter(|a| !a.is_empty()).or(self.by) {
@@ -75,39 +120,25 @@ impl Writer<'_> {
         if m.object.modified != m.object.added && !m.object.modified.is_empty() {
             a.set("modified", Json::Str(m.object.modified.clone()));
         }
-        a
+        Some(a)
     }
 
     /// The words under `rects` on `page` as the PDF has them, with those around them.
     fn words(&self, page: u64, rects: &[[f64; 4]]) -> Option<(String, String, String)> {
-        let (doc, page) = (self.doc?, usize::try_from(page).ok()?);
-        if page >= doc.page_count() {
-            return None;
-        }
-        let space = PageSpace::of(doc, page);
-        let on_page: Vec<[f64; 4]> = rects.iter().map(|r| space.rect(r)).collect();
-        text_under(&*doc.text_page(page).ok()?, &on_page).filter(|(q, _, _)| searchable(q))
+        words_at(self.doc?, page, &rects.iter().map(<[f64; 4]>::as_slice).collect::<Vec<_>>())
     }
 
     /// A mark on text: on its page, and the rest of it on the next when it goes on there.
     fn on_text(&self, m: &Mark, page: u64, position: &Value, kind: &str) -> Vec<Annotation> {
         let mut out = Vec::new();
-        let parts = [(page, rects(position.get("rects"))), (page + 1, rects(position.get("nextPageRects")))];
+        let parts = [(page, rects(position.get("rects"))), (page.saturating_add(1), rects(position.get("nextPageRects")))];
         let whole = parts.iter().filter(|(_, r)| !r.is_empty()).count() == 1;
         for (page, rects) in parts.iter().filter(|(_, r)| !r.is_empty()) {
-            let mut a = self.base(m, *page, kind);
+            let Some(mut a) = self.base(m, *page, kind) else { continue };
             a.set("quads", quads_json(&rects.iter().map(quad).collect::<Vec<_>>()));
             let text = m.text.split_whitespace().collect::<Vec<_>>().join(" ");
             match self.words(*page, rects) {
-                Some((quote, before, after)) => {
-                    // The person can correct a mark's text in Zotero (a scan's bad reading).
-                    if whole && !text.is_empty() && letters(&text) != letters(&quote) {
-                        a.set("original_text", Json::Str(text));
-                    }
-                    a.set("quote", Json::Str(quote));
-                    a.set("before", Json::Str(before));
-                    a.set("after", Json::Str(after));
-                }
+                Some(words) => quote(&mut a, words, &text, whole),
                 None if out.is_empty() && !text.is_empty() => a.set("quote", Json::Str(text)),
                 None => {}
             }
@@ -125,29 +156,29 @@ impl Writer<'_> {
         let mut out = match m.kind {
             1 => self.on_text(m, page, &position, "highlight"),
             5 => self.on_text(m, page, &position, "underline"),
-            2 => area().map_or_default(|r| {
-                let mut a = self.base(m, page, "note");
+            2 => area().and_then(|r| {
+                let mut a = self.base(m, page, "note")?;
                 a.set("rect", rect_json(r));
-                vec![a]
-            }),
-            3 => area().map_or_default(|r| {
-                let mut a = self.base(m, page, "square");
+                Some(a)
+            }).into_iter().collect(),
+            3 => area().and_then(|r| {
+                let mut a = self.base(m, page, "square")?;
                 a.set("rect", rect_json(r));
                 a.set("width", num(AREA_WIDTH));
-                vec![a]
-            }),
-            6 => area().map_or_default(|r| {
-                let mut a = self.base(m, page, "freetext");
+                Some(a)
+            }).into_iter().collect(),
+            6 => area().and_then(|r| {
+                let mut a = self.base(m, page, "freetext")?;
                 a.set("rect", rect_json(r));
                 a.set("size", num(position.get("fontSize").and_then(Value::as_f64).filter(|s| *s > 0.0).unwrap_or(TEXT_SIZE)));
-                vec![a]
-            }),
+                Some(a)
+            }).into_iter().collect(),
             4 => {
                 let strokes: Vec<Json> = position.get("paths").and_then(Value::as_array).into_iter().flatten().map(numbers).filter(|p| p.len() >= 2).map(|p| Json::Arr(p.as_chunks::<2>().0.iter().flatten().map(|v| num(*v)).collect())).collect();
                 if strokes.is_empty() {
                     return Vec::new();
                 }
-                let mut a = self.base(m, page, "ink");
+                let Some(mut a) = self.base(m, page, "ink") else { return Vec::new() };
                 a.set("ink", Json::Arr(strokes));
                 if let Some(w) = position.get("width").and_then(Value::as_f64) {
                     a.set("width", num(w));
