@@ -510,10 +510,10 @@ pub fn intercept(s: &mut App, i: usize, op: Op) -> Routed {
             if !theirs.is_empty() {
                 s.edit.error = Some(t::library_attachment_read_only().to_string());
             }
-            for (_, r) in ours {
-                if let Some(id) = id_of(s, i, r) {
-                    remove(s, i, &id);
-                }
+            // By their ids: deleting one may draw the rest again, as other objects.
+            let ids: Vec<Rc<str>> = ours.into_iter().filter_map(|(_, r)| id_of(s, i, r)).collect();
+            for id in ids {
+                remove(s, i, &id);
             }
             if rest.is_empty() { Routed::Done(None) } else { pass(s, i, Op::DeleteAnnots { items: rest }) }
         }
