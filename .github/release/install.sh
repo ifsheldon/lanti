@@ -274,12 +274,17 @@ if [ "$os" = darwin ]; then
   fi
 else
   mkdir "$tmp/unpacked"
-  tar -xzf "$tmp/$file" -C "$tmp/unpacked"
+  # As root, tar would give the files the owner the archive names: another account here, who
+  # could then change a program root runs. -o keeps them this user's, and so does the copy.
+  tar -xzof "$tmp/$file" -C "$tmp/unpacked"
   mkdir -p "$dir"
   for file in "$cli" "$app"; do
     if [ -f "$tmp/unpacked/$file" ]; then
-      mv -f "$tmp/unpacked/$file" "$dir/$file"
-      chmod 755 "$dir/$file"
+      # Renamed into place whole: a copy cut short is never what's installed.
+      rm -f "$dir/.$file.partial"
+      cp "$tmp/unpacked/$file" "$dir/.$file.partial"
+      chmod 755 "$dir/.$file.partial"
+      mv -f "$dir/.$file.partial" "$dir/$file"
     fi
   done
   mkdir -p "$shared"

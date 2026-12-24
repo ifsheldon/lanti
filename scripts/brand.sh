@@ -42,6 +42,18 @@ licences() {
   "${PYTHON:-python3}" "$ROOT/scripts/third-party-notices.py" "$licences_dir/THIRD-PARTY-NOTICES.txt" "$@" >&2
 }
 
+# root_tar <tarball> <arguments>: packs a release's tarball. Its files belong to root, by number, not
+# to whoever built it (1001 on GitHub's Linux, 501 on a Mac): unpacked by root they would go to that
+# account of the machine they land on, which could then change a program root runs.
+root_tar() {
+  root_tar_file=$1
+  shift
+  case "$(tar --version 2>/dev/null)" in
+    *GNU*) tar --owner=0 --group=0 --numeric-owner -czf "$root_tar_file" "$@" ;;
+    *) COPYFILE_DISABLE=1 tar --uid 0 --gid 0 --numeric-owner -czf "$root_tar_file" "$@" ;;
+  esac
+}
+
 # sha256_sums <dir>: writes <dir>/SHA256SUMS for the files in <dir> (not SHA256SUMS itself).
 sha256_sums() {
   (
