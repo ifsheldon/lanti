@@ -1,6 +1,6 @@
 # 第一版的发布
 
-目标：先在 GitHub Releases 上发布 0.1.0-alpha.1，把整个流程走通，再发布 0.1.0。之后的版本应用自己更新。规则在[规格](../specs.md)第 13.4 节。
+目标：先在 GitHub Releases 上发布 0.1.0-alpha.2，把整个流程走通，再发布 0.1.0。之后的版本应用自己更新。规则在[规格](../specs.md)第 13.4 节。
 
 ## 1. 更新器改用 GitHub
 
@@ -70,13 +70,13 @@
 
 ## 4. 发布之前
 
-- [ ] 重新跑一遍发布流程，换掉 2026-12-23 的草稿：那一份的 `install.sh` 以 root 运行时，装上的程序归编号 1001 的用户，他能改 root 运行的程序。
+- [ ] 用 0.1.0-alpha.2 重新跑一遍发布流程。2026-12-23 的 alpha.1 草稿不公开：它的 `install.sh` 以 root 运行时，装上的程序归编号 1001 的用户，他能改 root 运行的程序；Windows 上应用开着时卸不掉。
 - [ ] `.rpm` 没有签名，所有者决定签不签。在 Fedora 45 上试过：`dnf install ./<文件>.rpm` 能装，只提醒一句跳过了签名检查；`rpm -i` 拒绝没有签名的包。不签的话，下载页写 `dnf install`。
 - [ ] 公开以后改这几处，中英文都改，官网的改完运行 `scripts/site-docs.py`：
   - 还写着“正在准备”或没有安装包的：README 的现状、官网的下载页、开始使用、常见问题。
   - 还没提到 Safari 的：README、官网的从浏览器保存、`llms.txt` 里它的那一句。macOS 应用带着 Safari 的扩展。
   - 扩展在 Chrome 和 Firefox 上架后，再改从浏览器保存。
-- [ ] 用真正的发布演练更新：发布 alpha.1，再发布 alpha.2，macOS 和 Linux 的应用、单独装的命令行各更新一遍。Windows 只能确认构建通过。
+- [ ] 用真正的发布演练更新：发布 alpha.2，再发布 alpha.3，macOS 和 Linux 的应用、单独装的命令行各更新一遍。Windows 只能确认构建通过。
 - [ ] 下载页换成核对过的链接后，手动发布官网。
 - [ ] 所有者把 `site/pics/share-en.png` 传到 GitHub 仓库设置的 Social preview。
 - [x] 所有者在 GitHub 的仓库设置里打开“Private vulnerability reporting”，`SECURITY.md` 让人从那里报安全问题（2026-12-23）。
