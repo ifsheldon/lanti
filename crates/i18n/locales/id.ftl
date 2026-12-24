@@ -3075,6 +3075,7 @@ library-annotation-everyone = Semua
 library-annotation-from-pdf = Dari PDF
 library-annotation-unlocated = Tidak ditemukan letaknya
 library-attachment-read-only = Lampiran pustaka tidak pernah berubah: simpan salinan yang diedit untuk mengubahnya.
+library-attachment-changed-about = Perubahan Anda yang belum disimpan masih ada di sini. Simpan salinan untuk mempertahankan kedua versi.
 library-couldnt-save-annotation = Tidak dapat menyimpan anotasi: { $why }
 library-couldnt-read-annotations = Tidak dapat membaca file anotasi: { $why }
 library-item-gone = Folder item ini tidak lagi di tempatnya: diganti nama, dipindahkan, atau dihapus di luar aplikasi. Buka lagi dari pustaka.

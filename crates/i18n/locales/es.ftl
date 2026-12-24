@@ -3308,6 +3308,7 @@ library-annotation-everyone = Todos
 library-annotation-from-pdf = Del PDF
 library-annotation-unlocated = Sin ubicar
 library-attachment-read-only = Un adjunto de la biblioteca nunca cambia: guarda una copia editada para cambiarlo.
+library-attachment-changed-about = Tus cambios sin guardar siguen aquí. Guarda una copia para conservar ambas versiones.
 library-couldnt-save-annotation = No se pudo guardar la anotación: { $why }
 library-couldnt-read-annotations = No se pudo leer el archivo de anotaciones: { $why }
 library-item-gone = La carpeta de este elemento ya no está donde estaba: se renombró, se movió o se eliminó fuera de la app. Vuelve a abrirlo desde la biblioteca.

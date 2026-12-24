@@ -3301,6 +3301,7 @@ library-annotation-everyone = Alle
 library-annotation-from-pdf = Aus dem PDF
 library-annotation-unlocated = Nicht gefunden
 library-attachment-read-only = Ein Anhang der Bibliothek ändert sich nie: Speichere eine bearbeitete Kopie, um ihn zu ändern.
+library-attachment-changed-about = Die nicht gespeicherten Änderungen sind noch vorhanden. Eine Kopie speichern, um beide Versionen zu behalten.
 library-couldnt-save-annotation = Die Anmerkung konnte nicht gespeichert werden: { $why }
 library-couldnt-read-annotations = Die Anmerkungsdatei konnte nicht gelesen werden: { $why }
 library-item-gone = Der Ordner dieses Eintrags ist nicht mehr da: Er wurde außerhalb der App umbenannt, verschoben oder gelöscht. Öffne ihn erneut aus der Bibliothek.

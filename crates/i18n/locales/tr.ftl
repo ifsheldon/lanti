@@ -3266,6 +3266,7 @@ library-annotation-everyone = Herkes
 library-annotation-from-pdf = PDF’ten
 library-annotation-unlocated = Konumu Bulunamadı
 library-attachment-read-only = Kitaplık eki hiçbir zaman değişmez: değiştirmek için düzenlenmiş bir kopya kaydedin.
+library-attachment-changed-about = Kaydedilmemiş değişiklikleriniz hâlâ burada. İki sürümü de saklamak için bir kopyasını kaydedin.
 library-couldnt-save-annotation = Ek açıklama kaydedilemedi: { $why }
 library-couldnt-read-annotations = Ek açıklama dosyası okunamadı: { $why }
 library-item-gone = Bu öğenin klasörü yerinde değil: uygulamanın dışında yeniden adlandırıldı, taşındı ya da silindi. Kitaplıktan yeniden açın.

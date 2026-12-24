@@ -3480,6 +3480,7 @@ library-annotation-everyone = Все
 library-annotation-from-pdf = Из PDF
 library-annotation-unlocated = Не найдено
 library-attachment-read-only = Вложение библиотеки никогда не меняется: чтобы изменить его, сохраните отредактированную копию.
+library-attachment-changed-about = Ваши несохранённые изменения на месте. Сохраните копию, чтобы оставить обе версии.
 library-couldnt-save-annotation = Не удалось сохранить аннотацию: { $why }
 library-couldnt-read-annotations = Не удалось прочитать файл аннотаций: { $why }
 library-item-gone = Папки этой записи больше нет на месте: её переименовали, переместили или удалили вне приложения. Откройте её снова из библиотеки.

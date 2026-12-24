@@ -3076,6 +3076,7 @@ library-annotation-everyone = すべての人
 library-annotation-from-pdf = PDF内の注釈
 library-annotation-unlocated = 位置不明
 library-attachment-read-only = ライブラリの添付ファイルは変更されません。変更するには編集したコピーを保存してください。
+library-attachment-changed-about = 保存していない変更はそのまま残っています。コピーを保存すると両方のバージョンを残せます。
 library-couldnt-save-annotation = 注釈を保存できませんでした: { $why }
 library-couldnt-read-annotations = 注釈ファイルを読み込めませんでした: { $why }
 library-item-gone = この項目のフォルダが元の場所にありません。アプリの外で名前を変更、移動、または削除されました。ライブラリから開き直してください。

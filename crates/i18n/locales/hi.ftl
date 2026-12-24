@@ -3275,6 +3275,7 @@ library-annotation-everyone = सभी
 library-annotation-from-pdf = PDF से
 library-annotation-unlocated = स्थान नहीं मिला
 library-attachment-read-only = लाइब्रेरी का अटैचमेंट कभी नहीं बदलता: इसे बदलने के लिए संपादित प्रति सहेजें।
+library-attachment-changed-about = आपके बिना सहेजे बदलाव अभी भी यहाँ हैं। दोनों संस्करण रखने के लिए प्रति सहेजें।
 library-couldnt-save-annotation = एनोटेशन सहेजा नहीं जा सका: { $why }
 library-couldnt-read-annotations = एनोटेशन फ़ाइल पढ़ी नहीं जा सकी: { $why }
 library-item-gone = इस आइटम का फ़ोल्डर अपनी जगह पर नहीं है: इसे ऐप के बाहर नाम बदला, हटाया या मिटाया गया। इसे लाइब्रेरी से फिर खोलें।

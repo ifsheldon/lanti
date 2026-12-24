@@ -3067,6 +3067,7 @@ library-annotation-everyone = 모두
 library-annotation-from-pdf = PDF의 주석
 library-annotation-unlocated = 위치 미확인
 library-attachment-read-only = 라이브러리 첨부 파일은 바뀌지 않습니다. 바꾸려면 편집한 사본을 저장하세요.
+library-attachment-changed-about = 저장하지 않은 변경 사항은 그대로 있습니다. 두 버전을 모두 유지하려면 복사본을 저장하십시오.
 library-couldnt-save-annotation = 주석을 저장할 수 없습니다: { $why }
 library-couldnt-read-annotations = 주석 파일을 읽을 수 없습니다: { $why }
 library-item-gone = 이 항목의 폴더가 원래 위치에 없습니다. 앱 밖에서 이름이 바뀌었거나 옮겨졌거나 삭제되었습니다. 라이브러리에서 다시 여세요.

@@ -3065,6 +3065,7 @@ library-annotation-everyone = 所有人
 library-annotation-from-pdf = 來自 PDF
 library-annotation-unlocated = 未定位
 library-attachment-read-only = 文獻庫裡的附件永不改動：要修改，請另存一份編輯後的副本。
+library-attachment-changed-about = 你未儲存的變更仍在這裡。選擇「儲存副本」可同時保留兩個版本。
 library-couldnt-save-annotation = 無法儲存標注：{ $why }
 library-couldnt-read-annotations = 無法讀取標注檔案：{ $why }
 library-item-gone = 這個條目的資料夾已不在原處：它在應用程式之外被改名、移走或刪除了。請從文獻庫重新打開。

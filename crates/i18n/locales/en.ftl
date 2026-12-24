@@ -5143,6 +5143,8 @@ library-annotation-from-pdf = From the PDF
 library-annotation-unlocated = Unlocated
 # Reader: error when something would change a library attachment (its own annotations, or saving over it).
 library-attachment-read-only = A library attachment never changes: save an edited copy to change it.
+# The dialog when another app changed a library attachment with unsaved page edits (library-attachment-read-only): saving over it isn't offered
+library-attachment-changed-about = Your unsaved changes are still here. Save a copy to keep both versions.
 # Reader: error when an annotation couldn't be written to the item's annotation file.
 library-couldnt-save-annotation = Couldn’t save the annotation: { $why }
 # Reader: in the sidebar when the item's annotation file can't be read (nothing is written to it then).

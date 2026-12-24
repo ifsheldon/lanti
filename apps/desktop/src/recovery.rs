@@ -636,6 +636,8 @@ pub fn file_changed(s: &mut App, i: usize) {
 pub fn changed_dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let Some(id) = s.recovery.changed else { return };
     let Some(tab) = s.tabs.iter().find(|t| t.id == id) else { return };
+    // A library attachment is never written over (library/annotations): a copy, or not.
+    let over = crate::files::has_place(&tab.path);
     // Two rows, so four buttons fit in the longest languages: letting the edits go or not
     // deciding yet, then the ways to keep them, the default last (bottom right, where the
     // close prompt has its own; its key tip shows below the dialog, over none of its buttons).
@@ -658,12 +660,11 @@ pub fn changed_dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .padding(16.0)
         .gap(8.0)
         .child(rune::el().grow(1.0))
-        // A library attachment is never written over (library/annotations): a copy, or not.
-        .children(crate::files::has_place(&tab.path).then(|| Button::new(t::save_anyway()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| changed_answer(s, tx, Answer::Over)).build(k).key("changed-save-anyway")))
+        .children(over.then(|| Button::new(t::save_anyway()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| changed_answer(s, tx, Answer::Over)).build(k).key("changed-save-anyway")))
         .child(Button::new(t::save_copy()).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App, tx: &mut Tx| changed_answer(s, tx, Answer::Copy)).build(k).key("changed-save-copy").default_button().autofocus());
     let mut d = Dialog::new("file-changed", t::file_changed(&tab.title))
         .close_button(false)
-        .description(t::file_changed_about())
+        .description(if over { t::file_changed_about() } else { t::library_attachment_changed_about() })
         .width(500.0)
         .fit()
         .open(true)

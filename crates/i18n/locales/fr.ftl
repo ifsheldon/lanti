@@ -3398,6 +3398,7 @@ library-annotation-everyone = Tout le monde
 library-annotation-from-pdf = Du PDF
 library-annotation-unlocated = Non localisée
 library-attachment-read-only = Une pièce jointe de la bibliothèque ne change jamais : enregistrez une copie modifiée pour la changer.
+library-attachment-changed-about = Vos modifications non enregistrées sont toujours là. Enregistrez une copie pour conserver les deux versions.
 library-couldnt-save-annotation = Impossible d’enregistrer l’annotation : { $why }
 library-couldnt-read-annotations = Impossible de lire le fichier d’annotations : { $why }
 library-item-gone = Le dossier de cet élément n’est plus à sa place : il a été renommé, déplacé ou supprimé hors de l’app. Rouvrez-le depuis la bibliothèque.
