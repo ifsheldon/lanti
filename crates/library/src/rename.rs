@@ -9,6 +9,7 @@
 //! The links to the item follow it ([`crate::link::relink`]).
 //! A rename is the person choosing the key, so `metadata.toml`'s `provisional-key` goes with it.
 
+use crate::collection::folded;
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
 use crate::link::{self, Link};
 use crate::scan::Library;
@@ -46,6 +47,45 @@ fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
     (rest.starts_with('.') || version().is_some()).then(|| format!("{new}{rest}"))
 }
 
+/// What a name ends in on its way through [`rename_fresh`].
+pub(crate) const RENAMING: &str = ".renaming";
+
+/// Whether `path`'s folder lists that very name. Asked of the path itself, macOS and Windows say
+/// yes to the name in another case.
+fn listed(path: &Path) -> bool {
+    path.parent().and_then(|d| std::fs::read_dir(d).ok()).is_some_and(|rd| rd.flatten().any(|e| Some(e.file_name().as_os_str()) == path.file_name()))
+}
+
+/// Rename the file or folder `from` to `to`, never over something else (`key_exists`). A change
+/// of the name's case alone goes through a hidden name, as the two are one on macOS and Windows,
+/// and back again when the second step fails: `from` is there still after any error, or the error
+/// says where it is.
+pub(crate) fn rename_fresh(from: &Path, to: &Path) -> Result<()> {
+    let exists = |p: &Path| Error::new("key_exists", format!("{} exists", p.display())).at(p);
+    let name = |p: &Path| p.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
+    if from.parent() != to.parent() || folded(&name(from)) != folded(&name(to)) {
+        if std::fs::symlink_metadata(to).is_ok() {
+            return Err(exists(to));
+        }
+        return std::fs::rename(from, to).map_err(|e| Error::io(from, e));
+    }
+    if listed(to) {
+        return Err(exists(to));
+    }
+    let via = to.with_file_name(format!(".{}{RENAMING}", name(to)));
+    if std::fs::symlink_metadata(&via).is_ok() {
+        return Err(exists(&via));
+    }
+    std::fs::rename(from, &via).map_err(|e| Error::io(from, e))?;
+    std::fs::rename(&via, to).map_err(|e| {
+        let e = Error::io(to, e);
+        match std::fs::rename(&via, from) {
+            Ok(()) => e,
+            Err(back) => e.also(format!("and it couldn't be put back: it is at {} ({back})", via.display())),
+        }
+    })
+}
+
 /// Files to rename (old name, new name) and to rewrite (name, new text).
 pub(crate) type Rewrites = (Vec<(String, String)>, Vec<(String, String)>);
 
@@ -54,7 +94,6 @@ pub(crate) type Rewrites = (Vec<(String, String)>, Vec<(String, String)>);
 /// annotations' `file`, read now. A rename, and a copy or move that takes a suffix in another
 /// project (`transfer`), both work from it.
 pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
-    let case_only = key::same(old, new);
     // Read again: the files as they are now, not as the scan saw them.
     let fix_first = |e: Error| Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e };
     let (src, entry) = crate::item::read_bib(dir).map_err(fix_first)?;
@@ -66,8 +105,9 @@ pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
     names.sort();
     for n in &names {
         if let Some(r) = renamed(n, old, new) {
-            if !case_only && names.contains(&r) {
-                return Err(Error::new("key_exists", format!("{r} exists beside {n}")).at(dir.join(&r)));
+            // Without case: on macOS and Windows the one would replace the other.
+            if let Some(there) = names.iter().find(|m| *m != n && folded(m) == folded(&r)) {
+                return Err(Error::new("key_exists", format!("{there} exists beside {n}, which would be {r}")).at(dir.join(there)));
             }
             moves.push((n.clone(), r));
         }
@@ -90,7 +130,7 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     let item = lib.get(old).ok_or_else(|| Error::new("no_such_item", format!("no item {old} in the project")))?;
     // The key as the item spells it, whatever case it was asked for in: the files are named by it.
     let old = item.key.as_str();
-    if lib.duplicates().iter().any(|g| g.iter().any(|i| i.key == old)) {
+    if lib.items.iter().filter(|i| key::same(&i.key, old)).count() > 1 {
         return Err(Error::new("duplicate_key", format!("more than one folder holds the key {old}; `lib check` lists them")));
     }
     if !key::is_valid(new) {
@@ -108,7 +148,7 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     }
     let parent = item.dir.parent().unwrap_or(&item.dir).to_path_buf();
     let to = parent.join(new);
-    if !case_only && to.exists() {
+    if if case_only { listed(&to) } else { to.exists() } {
         return Err(Error::new("key_exists", format!("{} exists", to.display())).at(&to));
     }
     let (moves, mut writes) = rewrites(&item.dir, old, new)?;
@@ -152,8 +192,8 @@ fn undo(done: Vec<Done>) -> Vec<String> {
     for d in done.into_iter().rev() {
         match d {
             Done::Moved(a, b) => {
-                if let Err(e) = std::fs::rename(&b, &a) {
-                    failed.push(format!("{} couldn't be moved back to {} ({e})", b.display(), a.display()));
+                if let Err(e) = rename_fresh(&b, &a) {
+                    failed.push(format!("{} couldn't be moved back to {} ({})", b.display(), a.display(), e.message));
                 }
             }
             Done::Wrote(p, old) => {
@@ -178,28 +218,14 @@ impl RenamePlan {
     }
 
     fn apply_logged(&self, done: &mut Vec<Done>) -> Result<()> {
-        let mv = |a: &PathBuf, b: &PathBuf, done: &mut Vec<Done>| -> Result<()> {
-            std::fs::rename(a, b).map_err(|e| Error::io(a, e))?;
-            done.push(Done::Moved(a.clone(), b.clone()));
+        let mut step = |a: PathBuf, b: PathBuf| -> Result<()> {
+            rename_fresh(&a, &b)?;
+            done.push(Done::Moved(a, b));
             Ok(())
         };
-        // A change of case alone goes through another name: on macOS and Windows the two names
-        // are the same folder.
-        let step = |a: &PathBuf, b: &PathBuf, done: &mut Vec<Done>| -> Result<()> {
-            if key::same(&a.to_string_lossy(), &b.to_string_lossy()) {
-                let via = a.with_file_name(format!(".{}.renaming", b.file_name().map_or_default(|n| n.to_string_lossy().into_owned())));
-                mv(a, &via, done)?;
-                mv(&via, b, done)
-            } else {
-                if b.exists() {
-                    return Err(Error::new("key_exists", format!("{} exists", b.display())).at(b));
-                }
-                mv(a, b, done)
-            }
-        };
-        step(&self.from, &self.to, done)?;
+        step(self.from.clone(), self.to.clone())?;
         for (a, b) in &self.moves {
-            step(&self.to.join(a), &self.to.join(b), done)?;
+            step(self.to.join(a), self.to.join(b))?;
         }
         for (name, text) in &self.writes {
             let p = self.to.join(name);

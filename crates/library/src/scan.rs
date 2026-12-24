@@ -117,11 +117,6 @@ fn list_dir(dir: &Path) -> std::io::Result<Vec<Child>> {
     Ok(out)
 }
 
-/// Every item folder under the project's reference directories, without reading the items.
-pub fn find_items(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<ItemDir> {
-    find_all(project, problems).items
-}
-
 /// An item folder found: its reference directory, collection and path.
 type ItemDir = (String, Vec<String>, PathBuf);
 
@@ -319,6 +314,21 @@ impl Library {
     /// one spelled exactly as asked comes first.
     pub fn get(&self, key: &str) -> Option<&Item> {
         self.items.iter().find(|i| i.key == key).or_else(|| self.items.iter().find(|i| key::same(&i.key, key)))
+    }
+
+    /// Hidden folders and files that a move or a rename stopped half way left in the reference
+    /// directories (the program ended, the disk went): no scan shows them, and one may be all
+    /// there is of a paper or a collection.
+    pub fn left_half_way(&self) -> Vec<PathBuf> {
+        let mut dirs: Vec<PathBuf> = self.items.iter().filter(|i| !i.outside).map(|i| i.dir.clone()).collect();
+        for (_, refs) in self.project.refs_dirs() {
+            dirs.extend(self.collections.iter().map(|c| c.iter().fold(refs.clone(), |d, p| d.join(p))));
+            dirs.push(refs);
+        }
+        let half = |n: &str| n.starts_with('.') && n.ends_with(crate::rename::RENAMING) || n.starts_with(crate::transfer::MOVING) && n.ends_with(".tmp");
+        let mut found: Vec<PathBuf> = par_map(&dirs, |d| std::fs::read_dir(d).into_iter().flatten().flatten().filter(|e| half(&e.file_name().to_string_lossy())).map(|e| e.path()).collect::<Vec<_>>()).into_iter().flatten().collect();
+        found.sort();
+        found
     }
 
     /// The links to `item`, by folder.

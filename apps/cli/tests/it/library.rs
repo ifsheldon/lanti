@@ -323,6 +323,10 @@ fn check_reports_each_problem() {
     let deep = format!("{{\"version\": 1, \"annotations\": [{{\"x\": {}{}}}]}}\n", "[".repeat(100_000), "]".repeat(100_000));
     put(&p, "refs/deep2020", &[("ref.bib", &bib("deep2020", "")), ("annotation.jsonc", &deep)]);
 
+    // What a rename and a move cut off leave: hidden, and perhaps the only copy.
+    put(&p, "refs/.Coll.renaming/in2020", &[("ref.bib", &bib("in2020", ""))]);
+    put(&p, "more/coll/.moving-out2020-7-0.tmp", &[("ref.bib", &bib("out2020", ""))]);
+
     let o = lib_in(&p, &root, &["check", "--json"]);
     assert_eq!(o.status.code(), Some(1), "errors exit 1");
     let doc: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
@@ -330,6 +334,8 @@ fn check_reports_each_problem() {
     let got: Vec<(String, String, String)> = doc["problems"].as_array().unwrap().iter().map(|p| (p["code"].as_str().unwrap().into(), p["severity"].as_str().unwrap().into(), p["path"].as_str().unwrap().into())).collect();
     let want = [
         ("refs_missing", "warning", "gone"),
+        ("left_half_way", "error", "more/coll/.moving-out2020-7-0.tmp"),
+        ("left_half_way", "error", "refs/.Coll.renaming"),
         ("annotation_invalid", "error", "refs/ann2020/annotation.jsonc"),
         ("annotation_unknown_file", "error", "refs/ann2020/annotation.jsonc"),
         ("annotation_unlocated", "warning", "refs/ann2020/annotation.jsonc"),
@@ -346,7 +352,7 @@ fn check_reports_each_problem() {
     ];
     let want: Vec<(String, String, String)> = want.iter().map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())).collect();
     assert_eq!(got, want, "{doc:#}");
-    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(9), Some(5)));
+    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(11), Some(5)));
     // --no-hash leaves the bytes unread.
     let quick = lib_in(&p, &root, &["check", "--no-hash", "--json"]);
     let quick: serde_json::Value = serde_json::from_slice(&quick.stdout).unwrap();
@@ -436,6 +442,29 @@ fn rename_changes_everything_together() {
 /// A bug found: the other arXiv version kept beside the PDF (`<key>-v2.pdf`, spec 7.2) kept the
 /// old key when the item was renamed. It follows now, in `lock.toml` and the annotations too;
 /// another file that only starts with the key stays.
+#[test]
+fn rename_to_another_case_never_replaces_a_file() {
+    let (p, root) = project("rename-case");
+    put(&p, "refs/Smith", &[("ref.bib", &bib("Smith", "")), ("Smith.pdf", "MAIN"), ("notes.txt", "n")]);
+    let supplement = p.join("refs/Smith/smith.pdf");
+    // Where the file system tells the two apart, there are two files, and both stay.
+    if !supplement.exists() {
+        std::fs::write(&supplement, "SUPPLEMENT").unwrap();
+        let before = snapshot(&p);
+        assert_eq!(err_in(&p, &root, &["rename", "Smith", "smith"]).0, "key_exists");
+        assert_eq!(snapshot(&p), before);
+        std::fs::remove_file(&supplement).unwrap();
+        // Nor a loose folder of the new name.
+        put(&p, "refs/smith", &[]);
+        assert_eq!(err_in(&p, &root, &["rename", "Smith", "smith"]).0, "key_exists");
+        std::fs::remove_dir(p.join("refs/smith")).unwrap();
+    }
+    json_in(&p, &root, &["rename", "Smith", "smith"]);
+    assert_eq!(std::fs::read_to_string(p.join("refs/smith/smith.pdf")).unwrap(), "MAIN");
+    let names: Vec<String> = std::fs::read_dir(p.join("refs")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(names, ["smith"]);
+}
+
 #[test]
 fn rename_takes_another_version_along() {
     let (p, root) = project("rename-version");

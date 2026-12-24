@@ -3,7 +3,8 @@
 //!
 //! Errors (the project's files contradict each other or don't read):
 //! `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`,
-//! `annotation_invalid`, `annotation_unknown_file`.
+//! `annotation_invalid`, `annotation_unknown_file`; `left_half_way`: a hidden folder or file that a
+//! move or rename stopped half way left, which may be all there is of an item or a collection.
 //! Warnings (the state is legitimate but wants a look):
 //! - `file_missing`: `lock.toml` lists a file that isn't on disk. Attachments may be left out of
 //!   version control and fetched later by their URL and hash (spec 4.6), so a clone without its
@@ -166,6 +167,7 @@ pub fn check(lib: &Library, opts: CheckOptions) -> Vec<Problem> {
     let mut out: Vec<Problem> = par_map(&lib.items, |i| if i.outside { Vec::new() } else { check_item(i, opts) }).into_iter().flatten().collect();
     let rel = |p: &std::path::Path| p.trim_prefix(&lib.project.root).to_string_lossy().replace('\\', "/");
     out.extend(lib.links.iter().filter_map(|l| check_link(l, &lib.project)));
+    out.extend(lib.left_half_way().iter().map(|p| Problem { code: "left_half_way", severity: Severity::Error, key: None, path: rel(p), message: "a move or a rename stopped half way left this, hidden: look at what is in it and give it its name back".into() }));
     for p in &lib.problems {
         out.push(Problem { code: p.code, severity: if p.code == "unreadable" { Severity::Error } else { Severity::Warning }, key: None, path: rel(&p.path), message: p.message.clone() });
     }

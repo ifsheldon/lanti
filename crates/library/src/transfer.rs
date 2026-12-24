@@ -275,7 +275,7 @@ fn verify_tree(src: &Path, dst: &Path) -> Result<()> {
 fn rekey_in(dir: &Path, old: &str, new: &str) -> Result<()> {
     let (moves, writes) = rename::rewrites(dir, old, new)?;
     for (a, b) in moves {
-        std::fs::rename(dir.join(&a), dir.join(&b)).map_err(|e| Error::io(dir.join(&a), e))?;
+        rename::rename_fresh(&dir.join(&a), &dir.join(&b))?;
     }
     for (name, text) in writes {
         write_atomic(&dir.join(name), text.as_bytes())?;
@@ -310,6 +310,9 @@ fn copy_item(src: &Path, parent: &Path, old: &str, new: &str, moving: bool) -> R
     Ok((fin, skipped))
 }
 
+/// How the hidden name an item has on its way starts.
+pub(crate) const MOVING: &str = ".moving-";
+
 /// Move the item folder `src` (key `old`) to `parent/new`: a rename (under a hidden name in
 /// `parent` first, so a rename across file systems is found before anything changes), the files
 /// named after the key following (`RenamePlan`, which undoes itself if a step fails). Across file
@@ -321,7 +324,7 @@ fn move_item_as(src: &Path, parent: &Path, old: &str, new: &str) -> Result<PathB
     }
     let (moves, writes) = if key::same(old, new) { (Vec::new(), Vec::new()) } else { rename::rewrites(src, old, new)? };
     std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
-    let stage = temp_in(parent, &format!("moving-{new}"));
+    let stage = temp_in(parent, &format!("{}{new}", MOVING.trim_prefix('.')));
     match std::fs::rename(src, &stage) {
         Ok(()) => {
             let plan = RenamePlan { old: old.to_string(), new: new.to_string(), from: stage.clone(), to: fin.clone(), moves, writes, links: Vec::new() };

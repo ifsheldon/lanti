@@ -5,6 +5,7 @@
 
 use crate::link::{self, Link};
 use crate::project::Project;
+use crate::rename::rename_fresh;
 use crate::{Error, Result, key};
 use std::path::{Path, PathBuf};
 use unicode_normalization::UnicodeNormalization;
@@ -60,7 +61,7 @@ pub fn check_name(name: &str) -> std::result::Result<(), NameProblem> {
 }
 
 /// `name` as macOS and Windows compare it: without case, an accent one character or two.
-fn folded(name: &str) -> String {
+pub(crate) fn folded(name: &str) -> String {
     name.nfd().flat_map(char::to_lowercase).collect()
 }
 
@@ -179,19 +180,10 @@ pub fn rename(project: &Project, links: &[Link], parts: &[String], name: &str) -
     let mut done: Vec<(PathBuf, PathBuf)> = Vec::new();
     for from in found {
         let to = from.with_file_name(name);
-        // A change of case alone goes through another name: on macOS and Windows the two are one.
-        let r = if from.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == name.to_lowercase()) {
-            let via = from.with_file_name(format!(".{name}.renaming"));
-            std::fs::rename(&from, &via).and_then(|()| std::fs::rename(&via, &to))
-        } else {
-            std::fs::rename(&from, &to)
-        };
-        if let Err(e) = r {
-            // Put back the folders renamed before this one; the first error is what's reported.
-            for (a, b) in done.into_iter().rev() {
-                std::fs::rename(&b, &a).unwrap_or_default();
-            }
-            return Err(Error::io(&from, e));
+        if let Err(e) = rename_fresh(&from, &to) {
+            // The folders renamed before this one go back.
+            let left: Vec<String> = done.iter().rev().filter_map(|(a, b)| rename_fresh(b, a).err().map(|e| format!("{} couldn't be renamed back ({})", b.display(), e.message))).collect();
+            return Err(if left.is_empty() { e } else { e.also(left.join("; ")) });
         }
         done.push((from, to));
     }
