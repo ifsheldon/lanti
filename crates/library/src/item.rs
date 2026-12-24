@@ -393,7 +393,6 @@ fn is_pdf_name(name: &str) -> bool {
 }
 
 impl Item {
-
     /// Whether the item has this attachment (listed or on disk).
     pub fn has_attachment(&self, name: &str) -> bool {
         self.files.iter().any(|f| f == name) || self.lock.iter().any(|e| e.name == name && !e.is_asset())
@@ -407,11 +406,6 @@ impl Item {
     /// `metadata.toml` read now, for an edit (an empty one when there is none).
     pub fn read_metadata(&self) -> Result<Metadata> {
         read_metadata(&self.dir)
-    }
-
-    /// `lock.toml` read now, for an edit (an empty one when there is none).
-    pub(crate) fn read_lock(&self) -> Result<Lock> {
-        read_lock(&self.dir)
     }
 
     /// `ref.bib`'s text and entry, read now.
