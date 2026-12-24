@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, sync_channel};
+use std::sync::mpsc::sync_channel;
 
 /// How far an import is, for the caller to show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -360,11 +360,6 @@ fn folders(plan: &Plan, root: &Path) -> Result<usize> {
 /// An item's folder on its way: whole and hidden, or why it isn't.
 type Ready<'a> = std::result::Result<Made<'a>, (usize, Outcome)>;
 
-/// Wait for the next batch of at least `n` items, or for the last of them.
-fn next<'a>(rx: &Receiver<Ready<'a>>, n: usize) -> Vec<Ready<'a>> {
-    rx.iter().take(n).collect()
-}
-
 /// Make the plan's items, in the plan's order in the end.
 fn items(run: &Run, lib: &mut Library, stop: &AtomicBool, told: &dyn Fn(usize)) -> (Vec<Outcome>, Option<Error>) {
     let jobs = &run.plan.items;
@@ -397,8 +392,15 @@ fn items(run: &Run, lib: &mut Library, stop: &AtomicBool, told: &dyn Fn(usize)) 
         }
         drop(tx);
         let mut here = Here::new(lib);
+        let mut ready = 0;
         loop {
-            let batch = next(&rx, BATCH.max(here.lib.items.len() / BATCH_PART));
+            // The next batch, or the last of them. Each counts as it comes: a batch at a time, the
+            // count of a small library would stand at nothing until it is all in.
+            let n = BATCH.max(here.lib.items.len() / BATCH_PART);
+            let batch: Vec<Ready> = rx.iter().take(n).inspect(|_| {
+                ready += 1;
+                told(ready);
+            }).collect();
             if batch.is_empty() {
                 break;
             }
@@ -415,7 +417,6 @@ fn items(run: &Run, lib: &mut Library, stop: &AtomicBool, told: &dyn Fn(usize)) 
                 busy.store(true, Ordering::Relaxed);
                 error.get_or_insert(e);
             }
-            told(done.len());
         }
         // One whose name was taken before it was begun may be here by another import.
         for (at, out) in &mut done {
@@ -476,9 +477,9 @@ fn loose(run: &Run, report: &mut Report) {
     }
 }
 
-/// Carry out `plan` in the project `lib` was read from. `progress` is called as items are in;
-/// `stop` ends the import between two items, and what is in by then stays: importing again goes
-/// on from there.
+/// Carry out `plan` in the project `lib` was read from. `progress` is called as
+/// items are ready to go in; `stop` ends the import between two items, and what is in by then
+/// stays: importing again goes on from there.
 pub fn run(plan: &Plan, data: &Data, lib: &mut Library, by: Option<&str>, stop: &AtomicBool, progress: &(dyn Fn(Progress) + Sync)) -> Report {
     let mut report = Report { items: left(plan), ..Report::default() };
     let total = plan.items.len() + plan.more.len();
