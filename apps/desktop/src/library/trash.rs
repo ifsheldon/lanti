@@ -106,13 +106,12 @@ impl Counts {
     }
 }
 
-/// The collections out of view, for the service browsers save through, on its own threads
-/// (`connector`).
+/// The collections out of view, for the service browsers save through (`connector`) and for what
+/// is being added (`ingest`), on their own threads.
 static DELETED: Mutex<Option<HashSet<(PathBuf, String)>>> = Mutex::new(None);
 
 /// Whether the collection `path` of the project at `root` was deleted, or is under one that was,
 /// its folder perhaps still there.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn deleted(root: &Path, path: &str) -> bool {
     DELETED.lock().unwrap_or_else(PoisonError::into_inner).as_ref().is_some_and(|out| covers(out, root, path))
 }
@@ -196,13 +195,48 @@ impl Pending {
         self.batches.push(b);
     }
 
-    /// `b`, taken back, in view again.
-    fn show(&mut self, b: &Batch) {
-        for dir in out_of_view(&b.plan) {
-            self.hidden.remove(dir);
+    /// A Delete was taken back or answered: what is still out of view is the others'.
+    fn show(&mut self) {
+        self.hidden = self.plans().flat_map(out_of_view).cloned().collect();
+        let collections = self.batches.iter().map(|b| (&b.root, &b.collection)).chain(self.going.iter().map(|g| (&g.root, &g.collection)));
+        self.hidden_collections = collections.filter_map(|(root, c)| Some((root.clone(), c.clone()?))).collect();
+        self.changed();
+    }
+
+    fn plans(&self) -> impl Iterator<Item = &Plan> {
+        self.batches.iter().map(|b| &b.plan).chain(self.going.iter().map(|g| &g.plan))
+    }
+
+    /// Items' folders, or collections' whole, are elsewhere now (from, to): what waits goes from
+    /// there. Where they were stays out of view as well, for the rows read before.
+    pub(super) fn went(&mut self, moves: &[(PathBuf, PathBuf)]) {
+        let follow = |dir: &mut PathBuf| {
+            for (from, to) in moves {
+                if let Some(at) = super::fields::moved_to(dir, from, to) {
+                    *dir = at;
+                }
+            }
+        };
+        for plan in self.batches.iter_mut().map(|b| &mut b.plan).chain(self.going.iter_mut().map(|g| &mut g.plan)) {
+            for (dir, key) in plan.items.iter_mut().chain(&mut plan.staying) {
+                follow(dir);
+                *key = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
+            }
+            plan.outside.iter_mut().chain(&mut plan.folders).for_each(follow);
         }
-        if let Some(path) = &b.collection {
-            self.hidden_collections.remove(&(b.root.clone(), path.clone()));
+        let now: Vec<PathBuf> = self.plans().flat_map(out_of_view).cloned().collect();
+        self.hidden.extend(now);
+        self.changed();
+    }
+
+    /// The collection `from` of the project at `root` is `to` now: so are those in it.
+    pub(super) fn collection_went(&mut self, root: &Path, from: &str, to: &str) {
+        let theirs = self.batches.iter_mut().map(|b| (&b.root, &mut b.collection)).chain(self.going.iter_mut().map(|g| (&g.root, &mut g.collection)));
+        for (_, c) in theirs.filter(|(r, _)| *r == root) {
+            if let Some(now) = c.as_ref().and_then(|c| super::collections::moved_to(c, from, to)) {
+                self.hidden_collections.insert((root.to_path_buf(), now.clone()));
+                *c = Some(now);
+            }
         }
         self.changed();
     }
@@ -432,7 +466,7 @@ pub fn undo(s: &mut App, tx: &mut Tx) {
         let mut p = st.back.trash.borrow_mut();
         let Some(at) = p.batches.iter().rposition(|b| b.window == st.me) else { return };
         let b = p.batches.remove(at);
-        p.show(&b);
+        p.show();
         // The pill moves to the batch before, if any: it runs on from what it had left.
         if let Some(prev) = p.latest_mut(st.me) {
             prev.countdown.hover(false, tx);
@@ -477,12 +511,10 @@ pub(super) fn take_back(s: &mut App, dir: &Path) -> Was {
         if b.collection.is_none() && b.plan.items.len() > 1 {
             b.plan.items.retain(|(d, _)| d != dir);
             b.words = moved_words(&b.plan.items);
-            p.hidden.remove(dir);
-            p.changed();
         } else {
-            let b = p.batches.remove(at);
-            p.show(&b);
+            p.batches.remove(at);
         }
+        p.show();
     }
     st.back.redraw();
     st.hidden_changed();
@@ -575,13 +607,7 @@ impl Back {
     /// One batch's answer from the trash.
     fn trashed(&self, g: &Going, done: Vec<(PathBuf, String, Result<(), Error>)>) {
         let dirs: Vec<PathBuf> = done.iter().map(|(d, _, _)| d.clone()).collect();
-        {
-            let mut p = self.trash.borrow_mut();
-            for d in out_of_view(&g.plan) {
-                p.hidden.remove(d);
-            }
-            p.changed();
-        }
+        self.trash.borrow_mut().show();
         // What was kept of an item that went goes with it, in the project it was in.
         for (_, key, _) in done.iter().filter(|(_, _, r)| r.is_ok()) {
             remember::forget(self, &g.root, key);
@@ -605,11 +631,6 @@ impl Back {
     /// A collection's folders' answer: the sidebar shows it again (gone, or back when the trash
     /// refused it), read again where its project shows.
     fn collection_trashed(&self, g: &Going, path: &str, went: Vec<(PathBuf, Result<(), Error>)>) {
-        {
-            let mut p = self.trash.borrow_mut();
-            p.hidden_collections.remove(&(g.root.clone(), path.to_string()));
-            p.changed();
-        }
         let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {}", f.display(), super::why::why(&e)))).collect();
         if !refused.is_empty() {
             let why = refused.join("\n");

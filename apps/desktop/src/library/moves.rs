@@ -362,6 +362,8 @@ impl Back {
     fn keyed(&self, to: Id, k: &NewKey, r: Result<(RenamePlan, Vec<Unlinked>), Error>) {
         let done = r.map(|(p, bad)| {
             super::remember::renamed(self, &k.root, &k.old, &k.new);
+            self.trash.borrow_mut().went(&[(p.from.clone(), p.to.clone())]);
+            self.ingest.borrow_mut().went((&k.root, &What::Item(k.old.clone())), (&k.root, &What::Item(k.new.clone())));
             self.own([p.from.clone(), p.to.clone()]);
             self.tell_others(None, || News::Renamed(p.from.clone(), p.to.clone(), p.moves.clone()));
             self.reload(&k.root, &[p.from, p.to.clone()]);
@@ -379,7 +381,11 @@ impl Back {
                 // does beside it in the next seconds, a link made there, for ours too.
                 let at = |refs: &Path, parts: &[String]| parts.iter().fold(refs.to_path_buf(), |p, x| p.join(x));
                 let moves: Vec<(PathBuf, PathBuf)> = d.lib.project.refs_dirs().iter().map(|(_, refs)| (at(refs, old), at(refs, &n.parent).join(&n.name))).collect();
+                self.trash.borrow_mut().went(&moves);
                 self.tell_others(None, || News::Moved(moves.clone()));
+            }
+            if let Some(old) = &n.old {
+                self.collection_went(&n.root, old, &n.root, n.parent.iter().chain([&n.name]).cloned().collect());
             }
             self.unlinked(to, &bad);
         });
@@ -405,7 +411,17 @@ impl Back {
             return;
         }
         self.own(moves.iter().flat_map(|(from, to)| [from.clone(), to.clone()]));
+        self.trash.borrow_mut().went(&moves);
         self.tell_others(None, || News::Moved(moves.clone()));
+    }
+
+    /// The collection `from` of the project at `root` is `into` of the one at `there` now: Deletes
+    /// waiting in it and papers still coming in for it go on there.
+    fn collection_went(&self, root: &Path, from: &[String], there: &Path, into: Vec<String>) {
+        if root == there {
+            self.trash.borrow_mut().collection_went(root, &from.join("/"), &into.join("/"));
+        }
+        self.ingest.borrow_mut().went((root, &What::Collection(from.to_vec())), (there, &What::Collection(into)));
     }
 
     /// The name of a place items went: the collection's, or the project's for its top.
@@ -445,6 +461,24 @@ impl Back {
         }
         self.moved(went.iter().map(|r| (r.from.clone(), r.to.clone())).collect());
         self.own(copied.iter().map(|r| r.to.clone()));
+        for r in &went {
+            self.ingest.borrow_mut().went((&c.from, &What::Item(r.key.clone())), (&c.to, &What::Item(r.new_key.clone())));
+        }
+        for w in c.what.iter().filter(|_| c.mode == Mode::Move) {
+            // One that something stayed in is still there.
+            let of = |dirs: &[PathBuf], parts: &[String]| dirs.iter().find(|d| d.ends_with(parts.iter().collect::<PathBuf>())).cloned();
+            if let What::Collection(parts) = w
+                && let Some(name) = parts.last()
+                && let Some(was) = of(&report.removed, parts)
+                && of(&report.left, parts).is_none()
+            {
+                let into: Vec<String> = report.into.iter().chain([name]).cloned().collect();
+                if let Some(now) = of(&report.collections, &into).filter(|_| report.same_project) {
+                    self.trash.borrow_mut().went(&[(was, now)]);
+                }
+                self.collection_went(&c.from, parts, &c.to, into);
+            }
+        }
 
         let (here, there, place) = (self.name_of(&c.from), self.name_of(&c.to), self.place(&c.to, &c.collection));
         let mut words = Vec::new();

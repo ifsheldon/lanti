@@ -2,10 +2,11 @@
 //! own. It knows a window only by its number: `Back::pump_ingest` takes what came of it.
 
 use crate::library::jobs::{self, guarded};
-use crate::library::{network, platform, wake, why};
+use crate::library::{collections, network, platform, trash, wake, why};
 use crate::windows::Id;
 use reader_i18n::t;
 use lanti_library::{Project, scan};
+use lanti_library::transfer::What;
 use lanti_library::ingest::{self, AddError, AddOptions, Added, Ingest, Input, Request};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -24,6 +25,9 @@ pub struct Job {
     pub(super) root: PathBuf,
     /// The window it was added in.
     pub(super) window: Id,
+    /// What it goes into was renamed or moved after the worker took it, or tried it: failed there,
+    /// it is tried again ([`Queue::went`]).
+    pub(super) followed: bool,
 }
 
 /// A row "recognising…": an input waiting or under way.
@@ -93,9 +97,18 @@ pub struct Done {
     pub(super) moved: Option<String>,
 }
 
+impl Done {
+    /// What it was to go into isn't there.
+    pub(super) fn nowhere(&self) -> bool {
+        matches!(&self.result, Err(AddError::Failed(e)) if matches!(e.code, "no_such_item" | "no_such_collection"))
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Shared {
     pub(super) jobs: VecDeque<Job>,
+    /// Those the worker has taken.
+    going: Vec<Job>,
     /// The worker is running (it stops when the queue is empty).
     pub(super) running: bool,
     pub(super) results: Vec<Done>,
@@ -121,7 +134,7 @@ impl Queue {
     fn add_at(&mut self, at: usize, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions) {
         let labels: Vec<String> = reqs.iter().map(label).collect();
         let first = self.row(at, me, project, labels.clone());
-        let jobs = (first..).zip(reqs.into_iter().zip(labels)).map(|(id, (req, label))| Job { id, label, req, opts: opts.clone(), root: project.to_path_buf(), window: me }).collect();
+        let jobs = (first..).zip(reqs.into_iter().zip(labels)).map(|(id, (req, label))| Job { id, label, req, opts: opts.clone(), root: project.to_path_buf(), window: me, followed: false }).collect();
         self.push(jobs);
     }
 
@@ -173,6 +186,66 @@ impl Queue {
     /// `job` is the paper in `dir`, on its way to the trash: added once it's gone.
     pub(super) fn wait_for_trash(&mut self, dir: PathBuf, job: Job) {
         self.after_trash.push((dir, job));
+    }
+
+    /// The item or collection `from` (its project and which) is `to` now: what is still coming in
+    /// for it goes there.
+    pub(in crate::library) fn went(&mut self, from: (&Path, &What), to: (&Path, &What)) {
+        if from == to {
+            return;
+        }
+        let into = |collection: &mut String| {
+            let (What::Collection(old), What::Collection(new)) = (from.1, to.1) else { return false };
+            let now = collections::moved_to(collection, &old.join("/"), &new.join("/"));
+            now.map(|now| *collection = now).is_some()
+        };
+        let mut elsewhere: Vec<u64> = Vec::new();
+        for s in self.sorting.iter_mut().filter(|s| s.root == from.0) {
+            if into(&mut s.collection) {
+                s.root = to.0.to_path_buf();
+                elsewhere.extend(&s.rows);
+            }
+        }
+        let mut follow = |j: &mut Job, taken: bool| {
+            let its = match (&mut j.opts.to, from.1, to.1) {
+                _ if j.root != from.0 => false,
+                (Some(key), What::Item(old), What::Item(new)) if key == old => {
+                    key.clone_from(new);
+                    true
+                }
+                (None, ..) => into(&mut j.opts.collection),
+                _ => false,
+            };
+            if its {
+                j.root = to.0.to_path_buf();
+                j.followed |= taken;
+                elsewhere.push(j.id);
+            }
+        };
+        self.after_trash.iter_mut().for_each(|(_, j)| follow(j, false));
+        let mut sh = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        sh.jobs.iter_mut().for_each(|j| follow(j, false));
+        sh.going.iter_mut().for_each(|j| follow(j, true));
+        sh.results.iter_mut().for_each(|d| follow(&mut d.job, true));
+        drop(sh);
+        if from.0 != to.0 {
+            for r in self.rows.iter_mut().filter(|r| elsewhere.contains(&r.id)) {
+                Arc::make_mut(r).root = to.0.to_path_buf();
+                self.batches.entry(to.0.to_path_buf()).or_default().0 += 1;
+                if let Some(b) = self.batches.get_mut(from.0) {
+                    b.0 = b.0.saturating_sub(1);
+                }
+            }
+            self.rev += 1;
+            self.settle();
+        }
+        // One that failed for it is looked at again.
+        wake();
+    }
+
+    /// `job` once more, its row still there.
+    pub(super) fn retry(&self, job: Job) {
+        self.push(vec![Job { followed: false, ..job }]);
     }
 
     /// Hand `jobs` to the worker, starting it if it's stopped.
@@ -273,6 +346,7 @@ fn work(shared: Arc<Mutex<Shared>>) {
             let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let jobs = next(&mut sh.jobs);
             sh.running = !jobs.is_empty();
+            sh.going.clone_from(&jobs);
             jobs
         };
         if jobs.is_empty() {
@@ -293,7 +367,8 @@ fn next(jobs: &mut VecDeque<Job>) -> Vec<Job> {
 /// Add `jobs`, of one project, each told of as soon as it is done.
 fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<Open>, jobs: &[Job]) {
     let Some(first) = jobs.first() else { return };
-    open.take_if(|o| o.root != first.root);
+    // The item a PDF goes into may have another key by now.
+    open.take_if(|o| o.root != first.root || first.opts.to.is_some());
     let project = match open.take().map_or_else(|| Open::read(&first.root), Ok) {
         Ok(o) => open.insert(o),
         Err(e) => {
@@ -301,8 +376,16 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
             return;
         }
     };
+    let there = |j: &&Job| match gone(&project.lib.project, &j.opts.collection) {
+        Some(e) => {
+            finish(shared, j, Err(AddError::Failed(e)));
+            false
+        }
+        None => true,
+    };
+    let jobs: Vec<&Job> = jobs.iter().filter(there).collect();
     let reqs: Vec<(&Request, &AddOptions)> = jobs.iter().map(|j| (&j.req, &j.opts)).collect();
-    let mut left = jobs.iter();
+    let mut left = jobs.iter().copied();
     let r = guarded(|| {
         let mut ing = Ingest::with_index(&mut project.lib, std::mem::take(&mut project.index), network::services(net, Some(&first.req)));
         ing.add_all(&reqs, |r| {
@@ -316,12 +399,24 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
     // with the project read again.
     if let Err(e) = r {
         *open = None;
-        match left.as_slice() {
+        match left.collect::<Vec<_>>().as_slice() {
             [] => {}
             [one] => finish(shared, one, Err(AddError::Failed(e))),
-            rest => rest.iter().for_each(|j| add(shared, net, open, std::slice::from_ref(j))),
+            rest => rest.iter().for_each(|j| add(shared, net, open, std::slice::from_ref(*j))),
         }
     }
+}
+
+/// Why nothing can go into `collection` any more: it was there when it was asked for, and what is
+/// deleted isn't made again by a paper that comes late.
+fn gone(project: &Project, collection: &str) -> Option<lanti_library::Error> {
+    let on_disk = || project.refs_dirs().iter().any(|(_, refs)| refs.join(collection).is_dir());
+    let there = collection.is_empty() || (!trash::deleted(&project.root, collection) && on_disk());
+    (!there).then(|| no_collection(&project.root, collection))
+}
+
+pub(super) fn no_collection(root: &Path, collection: &str) -> lanti_library::Error {
+    lanti_library::Error::new("no_such_collection", format!("no collection {collection} in the project")).at(root.join(collection))
 }
 
 /// The worker has something for the windows: they are woken for the first of what waits, and take
@@ -329,8 +424,10 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
 fn finish(shared: &Mutex<Shared>, job: &Job, result: Result<Added, AddError>) {
     // Why a replaced PDF's annotations couldn't be found again in the new one.
     let moved = result.as_ref().ok().and_then(|a| a.relocated.as_ref()?.as_ref().err()).map(ToString::to_string);
-    let d = Done { job: job.clone(), result, moved };
     let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // As it is now: what it goes into may have been renamed since.
+    let job = sh.going.extract_if(.., |j| j.id == job.id).next().unwrap_or_else(|| job.clone());
+    let d = Done { job, result, moved };
     let first = sh.results.is_empty();
     sh.results.push(d);
     drop(sh);

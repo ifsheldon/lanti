@@ -1,7 +1,8 @@
 //! What the queue finished, into the tables and on its way to the window it was added in.
 
 use crate::library::back::{Back, News};
-use super::queue::{Done, Job};
+use super::queue::{Done, Job, no_collection};
+use lanti_library::ingest::AddError;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -31,7 +32,10 @@ impl Back {
             if let Some(due) = q.taken.and_then(|at| TAKEN_IN.checked_sub(at.elapsed())).filter(|d| !d.is_zero() && sh.results.len() < q.rows.len()) {
                 return Some(due);
             }
-            let results = std::mem::take(&mut sh.results);
+            // What isn't there may be on its way elsewhere: known once the moves have landed.
+            let moving = self.moves.borrow().busy();
+            let (wait, results): (Vec<Done>, Vec<Done>) = std::mem::take(&mut sh.results).into_iter().partition(|d| moving && d.nowhere());
+            sh.results = wait;
             drop(sh);
             q.taken = Some(rune::time::Instant::now());
             results
@@ -41,12 +45,21 @@ impl Back {
         let mut fresh: BTreeMap<PathBuf, Vec<(PathBuf, Option<lanti_library::Item>)>> = BTreeMap::new();
         let mut done: Vec<Done> = Vec::new();
         for mut d in results {
+            // Tried where its collection or item was, which is elsewhere now.
+            if d.job.followed && matches!(d.result, Err(AddError::Failed(_))) {
+                self.ingest.borrow().retry(d.job);
+                continue;
+            }
             if let Ok(a) = &mut d.result {
                 // The BibTeX as fetched, for the update check to come (spec 7.3, 8), in its project.
                 if let Some(bib) = &a.fetched {
                     crate::library::remember::fetched(self, &d.job.root, &a.key, bib);
                 }
                 fresh.entry(d.job.root.clone()).or_default().push((a.dir.clone(), a.item.take()));
+                // Its collection was deleted meanwhile, and takes it along to the trash.
+                if self.trash.borrow().hides_collection(&d.job.root, &d.job.opts.collection) {
+                    d.result = Err(AddError::Failed(no_collection(&d.job.root, &d.job.opts.collection)));
+                }
             }
             self.ingest.borrow_mut().finished(d.job.id);
             done.push(d);
