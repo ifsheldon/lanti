@@ -178,11 +178,7 @@ impl PageSpace {
     }
 
     fn bounds(&self, pts: &[f64], m: &[f64; 6]) -> [f64; 4] {
-        let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-        for p in pts.as_chunks::<2>().0 {
-            let (x, y) = apply(m, p[0], p[1]);
-            b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
-        }
-        b
+        let points = pts.as_chunks::<2>().0.iter().map(|p| apply(m, p[0], p[1]).into());
+        lanti_library::look::around(points).unwrap_or([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY])
     }
 }

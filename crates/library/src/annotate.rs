@@ -9,7 +9,7 @@
 
 use crate::annotation::{Annotation, AnnotationFile, Json};
 use crate::item::ANNOTATION_FILE;
-use crate::{Error, Result, color};
+use crate::{Error, Result, color, look};
 use std::path::Path;
 
 /// What an annotation made from a quote can be (spec 5.1): the marks on text, and a note, which
@@ -60,13 +60,7 @@ pub fn quads_json(quads: &[[f64; 8]]) -> Json {
 
 /// The box around quads, `[x0, y0, x1, y1]` (a note's `rect`).
 pub fn bounds(quads: &[[f64; 8]]) -> Option<[f64; 4]> {
-    let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-    for q in quads {
-        for p in q.chunks(2) {
-            b = [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])];
-        }
-    }
-    (b[0] <= b[2]).then_some(b)
+    look::around(quads.iter().flat_map(|q| q.as_chunks::<2>().0.iter().copied()))
 }
 
 pub fn rect_json(r: [f64; 4]) -> Json {
@@ -110,9 +104,7 @@ impl TextAnnotation {
         a.set("kind", Json::Str(self.kind.clone()));
         a.set("color", Json::Str(color_of(&self.color, &self.kind).unwrap_or_else(|_| self.color.clone())));
         set_place(&mut a, &self.quads);
-        a.set("quote", Json::Str(self.quote.clone()));
-        a.set("before", Json::Str(self.before.clone()));
-        a.set("after", Json::Str(self.after.clone()));
+        look::set_quote(&mut a, (self.quote.clone(), self.before.clone(), self.after.clone()));
         if let Some(c) = &self.comment {
             a.set("comment", Json::Str(c.clone()));
         }

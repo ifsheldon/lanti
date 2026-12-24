@@ -5,9 +5,9 @@
 use crate::note::plain;
 use crate::source::Annotation as Mark;
 use lanti_library::annotate::{self, num, quads_json, rect_json};
-use lanti_library::{Annotation, AnnotationFile, Json};
-use lanti_library_pdf::markup::text_under;
-use lanti_library_pdf::quote::{PageSpace, searchable};
+use lanti_library::{Annotation, AnnotationFile, Json, look};
+use lanti_library_pdf::markup::text_at;
+use lanti_library_pdf::quote::PageSpace;
 use reader_core::Document;
 use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
@@ -56,23 +56,19 @@ pub fn has_words(m: &Mark) -> bool {
 }
 
 /// The words of `doc` under user-space places on `page` (0-based), with those around them.
-fn words_at(doc: &Document, page: u64, places: &[&[f64]]) -> Option<(String, String, String)> {
+fn words_at(doc: &Document, page: u64, places: &[Vec<f64>]) -> Option<(String, String, String)> {
     let page = usize::try_from(page).ok().filter(|p| *p < doc.page_count())?;
-    let space = PageSpace::of(doc, page);
-    let on_page: Vec<[f64; 4]> = places.iter().map(|r| space.rect(r)).collect();
-    text_under(&*doc.text_page(page).ok()?, &on_page).filter(|(q, _, _)| searchable(q))
+    text_at(&*doc.text_page(page).ok()?, &PageSpace::of(doc, page), places)
 }
 
 /// Give a mark the words under it. `text`: what Zotero has for them, kept when it says something
 /// else and is of this mark alone (`whole`), for the person can correct a mark's text there (a
 /// scan's bad reading).
-fn quote(a: &mut Annotation, (quote, before, after): (String, String, String), text: &str, whole: bool) {
-    if whole && !text.is_empty() && letters(text) != letters(&quote) {
+fn quote(a: &mut Annotation, words: (String, String, String), text: &str, whole: bool) {
+    if whole && !text.is_empty() && letters(text) != letters(&words.0) {
         a.set("original_text", Json::Str(text.to_string()));
     }
-    a.set("quote", Json::Str(quote));
-    a.set("before", Json::Str(before));
-    a.set("after", Json::Str(after));
+    look::set_quote(a, words);
 }
 
 /// The marks on `name` that came in when it wasn't there, with Zotero's text alone or none, given
@@ -80,9 +76,9 @@ fn quote(a: &mut Annotation, (quote, before, after): (String, String, String), t
 pub fn anchor(file: &mut AnnotationFile, name: &str, doc: &Document) {
     let made: Vec<(Option<u64>, Option<Json>)> = file.annotations.iter().map(|a| (a.page(), a.get("created").cloned())).collect();
     for a in file.annotations.iter_mut().filter(|a| a.file() == Some(name) && a.get("before").is_none() && a.get("after").is_none()) {
-        let quads: Vec<Vec<f64>> = a.get("quads").and_then(Json::as_array).unwrap_or_default().iter().map(|q| q.as_array().map_or_default(|q| q.iter().filter_map(Json::as_f64).collect())).collect();
+        let quads = look::lists(a, "quads");
         let Some(page) = a.page().and_then(|p| p.checked_sub(1)).filter(|_| !quads.is_empty()) else { continue };
-        let Some(words) = words_at(doc, page, &quads.iter().map(Vec::as_slice).collect::<Vec<_>>()) else { continue };
+        let Some(words) = words_at(doc, page, &quads) else { continue };
         // One that goes on on the next page is two here, the text of both with the first.
         let goes_on = made.iter().any(|(p, at)| *p == Some(page + 2) && at.is_some() && at.as_ref() == a.get("created"));
         let text = a.get("quote").and_then(Json::as_str).unwrap_or_default().to_string();
@@ -125,7 +121,7 @@ impl Writer<'_> {
 
     /// The words under `rects` on `page` as the PDF has them, with those around them.
     fn words(&self, page: u64, rects: &[[f64; 4]]) -> Option<(String, String, String)> {
-        words_at(self.doc?, page, &rects.iter().map(<[f64; 4]>::as_slice).collect::<Vec<_>>())
+        words_at(self.doc?, page, &rects.iter().map(|r| r.to_vec()).collect::<Vec<_>>())
     }
 
     /// A mark on text: on its page, and the rest of it on the next when it goes on there.

@@ -2,9 +2,10 @@
 //! records of the annotation file (spec 5.2): exported as XFDF, or brought into an item, whose
 //! page then no longer shows them itself ([`hide_op`]).
 
-use crate::markup::{self, record, space_of, text_under};
+use crate::markup::{self, record, space_of, text_at};
+use crate::quote::PageSpace;
 use lanti_library::xfdf::{self, Style, close, iso_date, join_reply};
-use lanti_library::{Annotation, AnnotationFile, Json, annotate};
+use lanti_library::{Annotation, AnnotationFile, Json, annotate, look};
 use reader_core::Document;
 use reader_ops::edit::annots::{self, Markup, Shape};
 use reader_ops::edit::attachments::{AttachmentSpec, add_attachment, remove_attachment};
@@ -195,7 +196,7 @@ fn text_box(doc: &EditDoc, a: &Dict, rect: [f64; 4]) -> Markup {
     Markup {
         shape: Shape::FreeText {
             rect,
-            size: style.size.unwrap_or(12.0),
+            size: style.size.unwrap_or(look::TEXT_SIZE),
             align,
             border_color: (width > 0.0).then(|| style.edge.map_or(color, shade)),
             fill_color,
@@ -262,13 +263,8 @@ pub fn fill_quotes(doc: &Document, marks: &mut Vec<Annotation>) -> usize {
     for a in marks.iter_mut().filter(|a| a.get("quote").is_none() && a.get("quads").is_some()) {
         let Some(page) = a.page().and_then(|p| usize::try_from(p).ok()).and_then(|p| p.checked_sub(1)) else { continue };
         let Some(tp) = pages.entry(page).or_insert_with(|| doc.text_page(page).ok()) else { continue };
-        let space = crate::quote::PageSpace::of(doc, page);
-        let quads = a.get("quads").and_then(Json::as_array).unwrap_or_default();
-        let rects: Vec<[f64; 4]> = quads.iter().filter_map(Json::as_array).map(|q| space.rect(&q.iter().filter_map(Json::as_f64).collect::<Vec<_>>())).collect();
-        if let Some((q, b, af)) = text_under(tp, &rects).filter(|(q, _, _)| crate::quote::searchable(q)) {
-            a.set("quote", Json::Str(q));
-            a.set("before", Json::Str(b));
-            a.set("after", Json::Str(af));
+        if let Some(words) = text_at(tp, &PageSpace::of(doc, page), &look::lists(a, "quads")) {
+            look::set_quote(a, words);
         }
     }
     before - marks.len()

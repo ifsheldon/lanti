@@ -15,6 +15,7 @@
 
 use crate::annotate::{self, num};
 use crate::annotation::{Annotation, Json};
+use crate::look::{self, ENDS, TEXT_SIZE, WIDTH, has_line, lists, nums, on_text, usual_opacity};
 use crate::{Error, Result, color};
 use roxmltree::{Document, Node, ParsingOptions};
 use std::collections::BTreeMap;
@@ -30,12 +31,6 @@ const OURS: &str = "https://lanti.reify.ing/xfdf/1";
 const MOST_BYTES: usize = 64 << 20;
 const MOST_NODES: u32 = 2_000_000;
 
-/// How opaque a highlight is when its record doesn't say; the rest are opaque.
-const HIGHLIGHT_OPACITY: f64 = 0.4;
-/// A line's width and a text box's type size when a record doesn't say.
-const WIDTH: f64 = 2.0;
-const TEXT_SIZE: f64 = 12.0;
-
 /// The keys XFDF has a place for in every kind that has them: never in `record`.
 const CARRIED: [&str; 19] = ["id", "name", "file", "page", "kind", "color", "opacity", "width", "dash", "rect", "quads", "ink", "line", "points", "comment", "by", "created", "modified", "unlocated"];
 
@@ -50,22 +45,6 @@ fn element_of(kind: &str) -> Option<&str> {
 
 fn kind_of(element: &str) -> Option<&str> {
     if element == "text" { Some("note") } else { element_of(element).filter(|_| element != "note") }
-}
-
-fn has_line(kind: &str) -> bool {
-    matches!(kind, "ink" | "square" | "circle" | "line" | "polygon" | "polyline")
-}
-
-fn on_text(kind: &str) -> bool {
-    matches!(kind, "highlight" | "underline" | "squiggly" | "strikeout")
-}
-
-fn nums(v: &Json) -> Vec<f64> {
-    v.as_array().map_or_default(|a| a.iter().filter_map(Json::as_f64).collect())
-}
-
-fn lists(a: &Annotation, key: &str) -> Vec<Vec<f64>> {
-    a.get(key).and_then(Json::as_array).map_or_default(|l| l.iter().map(nums).collect())
 }
 
 fn word<'a>(a: &'a Annotation, key: &str) -> Option<&'a str> {
@@ -165,11 +144,7 @@ fn points(v: &[f64]) -> String {
 
 /// The box around points, `by` wider on each side.
 fn around(v: &[f64], by: f64) -> Option<[f64; 4]> {
-    let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-    for [x, y] in v.as_chunks::<2>().0 {
-        b = [b[0].min(*x), b[1].min(*y), b[2].max(*x), b[3].max(*y)];
-    }
-    (b[0] <= b[2]).then_some([b[0] - by, b[1] - by, b[2] + by, b[3] + by])
+    look::around(v.as_chunks::<2>().0.iter().copied()).map(|b| [b[0] - by, b[1] - by, b[2] + by, b[3] + by])
 }
 
 fn rgb(a: &Annotation, key: &str) -> Option<[u8; 3]> {
@@ -180,21 +155,6 @@ fn code(c: [u8; 3]) -> String {
     color::hex(c).to_ascii_uppercase()
 }
 
-/// The names of a line's ends, the file's and XFDF's.
-const ENDS: [(&str, &str); 8] = [
-    ("none", "None"),
-    ("open_arrow", "OpenArrow"),
-    ("closed_arrow", "ClosedArrow"),
-    ("square", "Square"),
-    ("circle", "Circle"),
-    ("diamond", "Diamond"),
-    ("butt", "Butt"),
-    ("slash", "Slash"),
-];
-
-/// How a text box's words are set, the file's names and XFDF's.
-const ALIGN: [(&str, &str); 3] = [("left", "left"), ("center", "centered"), ("right", "right")];
-
 #[expect(clippy::too_many_lines, reason = "one kind after another, each a few lines")]
 fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
     let kind = a.kind();
@@ -203,7 +163,7 @@ fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
     let mut attr = |k: &str, v: &str| write!(out, " {k}=\"{}\"", escaped(v)).unwrap_or_default();
     attr("page", &a.page()?.checked_sub(1)?.to_string());
     let width = of(a, "width").unwrap_or(WIDTH);
-    let rect = a.get("rect").map(nums).filter(|r| r.len() == 4);
+    let rect = look::rect(a);
     let line = a.get("line").map(nums).filter(|l| l.len() == 4);
     let corners = a.get("points").map(nums).filter(|p| p.len() >= 4);
     let strokes: Vec<Vec<f64>> = lists(a, "ink").into_iter().filter(|s| s.len() >= 2).collect();
@@ -238,10 +198,10 @@ fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
         }
     }
     attr("flags", if kind == "note" { "print,nozoom,norotate" } else { "print" });
-    if let Some(o) = of(a, "opacity").or_else(|| (kind == "highlight").then_some(HIGHLIGHT_OPACITY)) {
+    if let Some(o) = of(a, "opacity").or_else(|| Some(usual_opacity(kind)).filter(|o| *o < 1.0)) {
         attr("opacity", &number(o));
     }
-    let main = rgb(a, "color").unwrap_or_else(|| color::parse(if on_text(kind) || kind == "note" { "yellow" } else { "black" }, kind).unwrap_or_default());
+    let main = rgb(a, "color").unwrap_or_else(|| look::usual_color(kind));
     let fill = rgb(a, "fill");
     if kind == "freetext" {
         // A text box's `color` is what is behind its words.
@@ -249,8 +209,12 @@ fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
             attr("color", &code(f));
         }
         attr("width", if a.get("border").is_some() { "1" } else { "0" });
-        let align = word(a, "align").unwrap_or("left");
-        attr("justification", ALIGN.iter().find(|x| x.0 == align).map_or("left", |x| x.1));
+        let align = match word(a, "align") {
+            Some("center") => "centered",
+            Some("right") => "right",
+            _ => "left",
+        };
+        attr("justification", align);
         attr("intent", "FreeText");
     } else {
         attr("color", &code(main));
@@ -597,9 +561,8 @@ fn mark(n: Node<'_, '_>, kind: &str) -> Option<Annotation> {
             set("dash", json(&d));
         }
     }
-    let usual = if kind == "highlight" { HIGHLIGHT_OPACITY } else { 1.0 };
     let opacity = one("opacity").unwrap_or(1.0).clamp(0.0, 1.0);
-    if (opacity - usual).abs() > 0.004 {
+    if (opacity - usual_opacity(kind)).abs() > 0.004 {
         set("opacity", num(opacity));
     }
     if let Some(by) = attr("title") {

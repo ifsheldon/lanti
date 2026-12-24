@@ -10,6 +10,7 @@
 
 use crate::quote::{PageSpace, context, searchable};
 use lanti_library::annotate::{num, quads_json, rect_json};
+use lanti_library::look::{self, ENDS, TEXT_SIZE, WIDTH, has_line, lists, nums, usual_opacity};
 use lanti_library::{Annotation, Json, color};
 use reader_core::TextPage;
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
@@ -37,7 +38,7 @@ pub fn kind_of(shape: &Shape) -> &'static str {
 
 /// The marks on text, whose `quote` is the text under them.
 pub fn on_text(shape: &Shape) -> bool {
-    matches!(shape, Shape::Highlight(_) | Shape::Underline(_) | Shape::Squiggly(_) | Shape::StrikeOut(_))
+    look::on_text(kind_of(shape))
 }
 
 /// The keys a place is under: a record has one of them.
@@ -62,29 +63,16 @@ pub fn place_of(shape: &Shape, space: &PageSpace) -> (&'static str, Json) {
     }
 }
 
-fn nums(v: &Json) -> Vec<f64> {
-    v.as_array().map_or_default(|a| a.iter().filter_map(Json::as_f64).collect())
-}
-
 fn pairs(v: &[f64]) -> impl Iterator<Item = [f64; 2]> + '_ {
     v.as_chunks::<2>().0.iter().copied()
 }
 
-/// A line's endings as the file names them (`--start-end`'s names, which `LineEnding::parse`
-/// reads).
+/// A line's ending as the file names it (`--start-end`'s names, which `LineEnding::parse` reads).
 fn ending(e: LineEnding) -> &'static str {
-    match e {
-        LineEnding::None => "none",
-        LineEnding::OpenArrow => "open_arrow",
-        LineEnding::ClosedArrow => "closed_arrow",
-        LineEnding::Square => "square",
-        LineEnding::Circle => "circle",
-        LineEnding::Diamond => "diamond",
-        LineEnding::Butt => "butt",
-        LineEnding::Slash => "slash",
-    }
+    ENDS.iter().map(|n| n.0).find(|n| LineEnding::parse(n) == Some(e)).unwrap_or("none")
 }
 
+/// How a text box's words are set, in PDF's order (`/Q`).
 const ALIGN: [&str; 3] = ["left", "center", "right"];
 
 /// A text box's font by its name in the file; none when it isn't installed here (the box is drawn
@@ -108,12 +96,11 @@ pub fn hex(c: [f64; 3]) -> String {
 
 /// A record's shape in page space, when the editor draws its kind and it has a place.
 pub fn shape_of(a: &Annotation, space: &PageSpace) -> Option<Shape> {
-    let lists = |key: &str| -> Vec<Vec<f64>> { a.get(key).and_then(Json::as_array).map_or_default(|l| l.iter().map(nums).collect()) };
     let quads = || -> Option<Vec<[f64; 4]>> {
-        let v: Vec<[f64; 4]> = lists("quads").iter().filter(|q| q.len() >= 4 && q.len() % 2 == 0).map(|q| space.rect(q)).collect();
+        let v: Vec<[f64; 4]> = lists(a, "quads").iter().filter(|q| q.len() >= 4 && q.len() % 2 == 0).map(|q| space.rect(q)).collect();
         (!v.is_empty()).then_some(v)
     };
-    let rect = || a.get("rect").map(nums).filter(|r| r.len() == 4).map(|r| space.rect(&r));
+    let rect = || look::rect(a).map(|r| space.rect(&r));
     let at = |p: [f64; 2]| space.point_to_page(p[0], p[1]);
     let points = |key: &str, least: usize| -> Option<Vec<[f64; 2]>> { Some(pairs(&nums(a.get(key)?)).map(at).collect::<Vec<_>>()).filter(|p| p.len() >= least) };
     let word = |key: &str| a.get(key).and_then(Json::as_str);
@@ -127,11 +114,11 @@ pub fn shape_of(a: &Annotation, space: &PageSpace) -> Option<Shape> {
             Shape::Note([r[0], r[1]])
         }
         "ink" => {
-            let strokes: Vec<Vec<[f64; 2]>> = lists("ink").iter().filter(|s| s.len() >= 2).map(|s| pairs(s).map(at).collect()).collect();
+            let strokes: Vec<Vec<[f64; 2]>> = lists(a, "ink").iter().filter(|s| s.len() >= 2).map(|s| pairs(s).map(at).collect()).collect();
             if strokes.is_empty() {
                 return None;
             }
-            let pressed = lists("pressure");
+            let pressed = lists(a, "pressure");
             if pressed.len() == strokes.len() && strokes.iter().zip(&pressed).all(|(s, p)| s.len() == p.len()) {
                 Shape::PressureInk(strokes.iter().zip(&pressed).map(|(s, p)| s.iter().zip(p).map(|(q, w)| [q[0], q[1], w.clamp(0.0, 1.0)]).collect()).collect())
             } else {
@@ -165,33 +152,17 @@ pub fn shape_of(a: &Annotation, space: &PageSpace) -> Option<Shape> {
     })
 }
 
-/// The width of a line, and the size of a text box's type, in points, when the file doesn't say.
-pub const WIDTH: f64 = 2.0;
-const TEXT_SIZE: f64 = 12.0;
-
-/// How opaque a mark is when the file doesn't say: a highlight lets its text through, the rest
-/// don't.
-fn usual_opacity(shape: &Shape) -> f64 {
-    if matches!(shape, Shape::Highlight(_)) { 0.4 } else { 1.0 }
-}
-
-/// Whether a shape is drawn with a line whose width can be set.
-fn has_width(shape: &Shape) -> bool {
-    !on_text(shape) && !matches!(shape, Shape::Note(_) | Shape::FreeText { .. } | Shape::Caret(_))
-}
-
 /// A shape in the look a mark has when nothing else is said about it (the command line's, whose
 /// options then change it), in `color`.
 pub fn plain_mark(shape: Shape, color: [f64; 3]) -> Markup {
     let fill_color = if let Shape::FreeText { fill_color, .. } = &shape { *fill_color } else { None };
-    Markup { opacity: usual_opacity(&shape), width: WIDTH, fill_color, shape, color, ..Markup::default() }
+    Markup { opacity: usual_opacity(kind_of(&shape)), width: WIDTH, fill_color, shape, color, ..Markup::default() }
 }
 
 /// A named colour in the shade `kind` has (`--color` left out: yellow for a mark on text and a
 /// note, black for what is drawn).
 pub fn usual_color(kind: &str) -> [f64; 3] {
-    let name = if matches!(kind, "highlight" | "underline" | "squiggly" | "strikeout" | "note") { "yellow" } else { "black" };
-    color::parse(name, kind).unwrap_or_default().map(|v| f64::from(v) / 255.0)
+    look::usual_color(kind).map(|v| f64::from(v) / 255.0)
 }
 
 /// A record as the markup it is drawn as, with its comment and `by`.
@@ -212,10 +183,10 @@ pub fn markup_of(a: &Annotation, space: &PageSpace) -> Option<Markup> {
 fn look(m: &Markup) -> Vec<(&'static str, Option<Json>)> {
     let word = |w: &str| Json::Str(w.to_string());
     let list = |v: &mut dyn Iterator<Item = f64>| Json::Arr(v.map(num).collect());
-    let drawn = has_width(&m.shape);
+    let drawn = has_line(kind_of(&m.shape));
     let mut out = vec![
         ("color", Some(word(&hex(m.color)))),
-        ("opacity", ((m.opacity - usual_opacity(&m.shape)).abs() > 0.004).then(|| num(m.opacity))),
+        ("opacity", ((m.opacity - usual_opacity(kind_of(&m.shape))).abs() > 0.004).then(|| num(m.opacity))),
         ("width", drawn.then(|| num(m.width))),
         ("dash", (drawn && !m.dash.is_empty()).then(|| list(&mut m.dash.iter().copied()))),
         ("fill", m.fill_color.filter(|_| drawn || matches!(m.shape, Shape::FreeText { .. })).map(|c| word(&hex(c)))),
@@ -265,7 +236,7 @@ pub fn update(a: &mut Annotation, now: &Markup, space: &PageSpace) {
         return;
     }
     // A note keeps its rectangle's size (one the command line made spans its quote).
-    if let (Shape::Note(old), Shape::Note(new), Some(r)) = (&was.shape, &now.shape, a.get("rect").map(nums).filter(|r| r.len() == 4)) {
+    if let (Shape::Note(old), Shape::Note(new), Some(r)) = (&was.shape, &now.shape, look::rect(a)) {
         let r = space.rect(&r);
         let (dx, dy) = (new[0] - old[0], new[1] - old[1]);
         let q = space.quad([r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy]);
@@ -324,6 +295,13 @@ pub fn text_under(tp: &TextPage, rects: &[[f64; 4]]) -> Option<(String, String, 
     let (_, before, after) = context(tp, s..e);
     let quote = runs.iter().map(|r| context(tp, r.0..r.1).0).collect::<Vec<_>>().join(" ");
     (!quote.trim().is_empty()).then_some((quote, before, after))
+}
+
+/// The same under places in user space (`look::areas`) on the page `space` is of: what a mark that
+/// came without its text gets. `None` for text no search could find again.
+pub fn text_at(tp: &TextPage, space: &PageSpace, places: &[Vec<f64>]) -> Option<(String, String, String)> {
+    let on_page: Vec<[f64; 4]> = places.iter().map(|p| space.rect(p)).collect();
+    text_under(tp, &on_page).filter(|(q, _, _)| searchable(q))
 }
 
 /// Where each of the attachment's pages is in an edited document: the edited document's pages
@@ -429,10 +407,8 @@ pub fn record(file: &str, page: usize, m: &Markup, space: &PageSpace, quote: Opt
     }
     let (key, place) = place_of(&m.shape, space);
     a.set(key, place);
-    if let Some((q, b, af)) = quote.filter(|(q, _, _)| searchable(q)) {
-        a.set("quote", Json::Str(q));
-        a.set("before", Json::Str(b));
-        a.set("after", Json::Str(af));
+    if let Some(q) = quote.filter(|(q, _, _)| searchable(q)) {
+        look::set_quote(&mut a, q);
     }
     if let Some(c) = m.contents.as_ref().filter(|c| !c.trim().is_empty()) {
         a.set("comment", Json::Str(c.clone()));
