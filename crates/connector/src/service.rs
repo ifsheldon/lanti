@@ -8,7 +8,7 @@
 use crate::http::{Body, Head, Reply};
 use crate::received::{self, Chosen, Inbox};
 use crate::session::{Saved, Session, Sessions, Takes, lock};
-use crate::{API_VERSION, Event, Host, OURS, Place, What};
+use crate::{API_VERSION, Event, Host, Place, What};
 use lanti_library::ingest::dup::Index;
 use lanti_library::ingest::{Added, AddError, AddOptions, Incomplete, Ingest, Slot, web};
 use lanti_library::transfer::{self, Mode, Status};
@@ -108,7 +108,7 @@ impl Service {
                     "googleDocsAddAnnotationEnabled": false,
                     "googleDocsCitationExplorerEnabled": false,
                 },
-                "lanti": { "version": OURS, "api": API_VERSION, "ready": self.host.target().is_some(), "shows": self.host.shows() },
+                "lanti": { "api": API_VERSION, "ready": self.host.target().is_some(), "shows": self.host.shows() },
             }),
         )
     }
