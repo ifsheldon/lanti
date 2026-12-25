@@ -10,7 +10,7 @@
 # SAFARI_EXTENSION=<dir> puts the browser extension built there (extension/build.sh makes
 # target/extension/safari) into the app, in the shell Safari takes it from (apps/safari).
 # The CLI is in Contents/Helpers, where the app links ~/.local/bin to it
-# (apps/desktop/src/library/tools.rs), and is updated with the app. It's also a download of its own
+# (apps/desktop/src/library/settings/cli_and_skill.rs), and is updated with the app. It's also a download of its own
 # (scripts/package-cli.sh). Not Contents/MacOS: its name there would differ from the app's only in
 # case, which a Mac's disk usually ignores.
 set -eu
@@ -113,7 +113,7 @@ done
 # macOS asks once whether the app may find devices on the local network, saying why.
 LOCALIZATIONS=$(for f in "$ROOT"/crates/i18n/locales/*.ftl; do printf '<string>%s</string>' "$(basename "$f" .ftl)"; done)
 # What the system starts at login once the person switches it on in Settings
-# (apps/desktop/src/library/resident.rs, `ARG`): the app's program without a window. A launch agent, since
+# (apps/desktop/src/library/backend/resident.rs, `ARG`): the app's program without a window. A launch agent, since
 # a login item gets no arguments.
 mkdir -p "$APP/Contents/Library/LaunchAgents"
 cat > "$APP/Contents/Library/LaunchAgents/$ID.stay.plist" <<EOF

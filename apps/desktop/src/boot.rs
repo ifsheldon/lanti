@@ -180,7 +180,7 @@ pub fn start(session_on: bool) {
         None
     };
     // Reference files have tabs of their own (library/reffile).
-    let (reference, args): (Vec<PathBuf>, Vec<PathBuf>) = args.into_iter().partition(|a| crate::library::reffile::is(a));
+    let (reference, args): (Vec<PathBuf>, Vec<PathBuf>) = args.into_iter().partition(|a| crate::library::hooks::is_reference_file(a));
     // The one that showed gives way to a PDF opened now.
     let kept_reference = sess.as_ref().map(|s| (s.reference_files.clone(), s.reference_file.filter(|_| args.is_empty()))).unwrap_or_default();
     let window = sess.as_ref().and_then(|s| s.window).filter(crate::session::SavedWindow::valid);

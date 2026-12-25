@@ -92,15 +92,15 @@ const KNOWN: &[(&str, Kind)] = &[
     // `quit`, `ask` or `now`: when a downloaded update installs (src/updater).
     ("updates.install", Kind::Text),
     // The name annotations made here are signed with, and whether dropped PDFs go to the
-    // recogniser (on unless false): the welcome's (src/library/first_run.rs).
+    // recogniser (on unless false): the welcome's (src/library/first_run).
     ("annotation-name", Kind::Text),
     // The name standard stamps carry (src/edit/stamping.rs).
     ("stamp-name", Kind::Text),
     ("library.recognize-pdfs", Kind::Switch),
-    // What else the library may use the network for, on unless false (src/library/network.rs).
+    // What else the library may use the network for, on unless false (src/library/settings/network.rs).
     ("library.look-up", Kind::Switch),
     ("library.download-pdfs", Kind::Switch),
-    // `switch` or `stay`: after a drop on another project (src/library/first_run.rs).
+    // `switch` or `stay`: after a drop on another project (src/library/first_run).
     ("library.drop-other-project", Kind::Text),
     ("library.stay-in-background", Kind::Switch),
     // Whether a dialog says what a copy, or a link, is before one is made (library/links.rs).

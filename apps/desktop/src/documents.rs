@@ -16,7 +16,7 @@ use crate::app::App;
 use crate::edit::Editor;
 use crate::edit::reload::Reload;
 use crate::edit::text_edit::Manual;
-use crate::library::annotations::Drawn;
+use crate::library::hooks::Drawn;
 use crate::windows::Id as Window;
 use reader_core::Document;
 use std::cell::{Cell, RefCell};
@@ -115,7 +115,7 @@ impl Now {
             discarded: t.edit.discarded,
             damaged: t.damaged.clone(),
             scripts: t.js.present,
-            drawn: crate::library::annotations::drawn(s, i),
+            drawn: crate::library::hooks::tab_drawn(s, i),
             redact: t.edit.redact.clone(),
             manual: s.edit.te.manual.get(&t.id).cloned().unwrap_or_default(),
         })
@@ -454,7 +454,7 @@ fn take(s: &mut App, i: usize, now: Now) {
     let Now { path, title, base, shown, editor, revs, signed, untitled, discarded, damaged, scripts, drawn, redact, manual } = now;
     let mine = s.tabs[i].edit.editor.as_ref().map(|e| (e.base.id(), e.saved_mark())).or_else(|| s.tabs[i].doc.as_ref().map(|d| (d.id(), 0)));
     if s.tabs[i].path != path {
-        crate::library::annotations::renamed(s, i, &path);
+        crate::library::hooks::tab_renamed(s, i, &path);
     }
     s.tabs[i].title = title;
     let other = mine.is_none_or(|(id, _)| id != base.id());
@@ -484,7 +484,7 @@ fn take(s: &mut App, i: usize, now: Now) {
     if let Some(ed) = editor {
         let keys = tab.edit.editor.take().map_or_else(|| ed.first_keys(), Editor::into_keys);
         tab.edit.editor = Some(ed.with_keys(keys));
-        crate::library::annotations::take(s, i, drawn);
+        crate::library::hooks::tab_draws(s, i, drawn);
         crate::edit::draw(s, i, Some(shown));
         crate::edit::clamp_selection_of(s, i);
     } else {

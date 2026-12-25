@@ -12,7 +12,7 @@ use reader_i18n::t;
 use crate::app::App;
 use crate::edit::markup::{self, Tool};
 use crate::commands::{self, Command};
-use crate::library::edit_mode;
+use crate::library::hooks::edit_mode;
 use crate::plugins::{self, Hook};
 use rune::{Drag, El, Icon, Live, Phase, PointerPress, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Placement, ScrollBar};

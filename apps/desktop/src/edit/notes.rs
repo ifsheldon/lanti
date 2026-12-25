@@ -251,7 +251,7 @@ pub fn under(doc: &Document, page: usize, pt: [f64; 2], z: f32) -> Option<PageAn
 fn open_comment(s: &mut App, page: usize, index: usize) {
     select(s, page, index);
     // A library attachment's own note is read-only: its words show on hover and in the list.
-    if s.edit.mk.picked.is_some_and(|(_, r)| crate::library::annotations::read_only(s, s.active, r)) {
+    if s.edit.mk.picked.is_some_and(|(_, r)| crate::library::hooks::read_only(s, s.active, r)) {
         return;
     }
     markup::open_picked_bubble(s);
@@ -508,7 +508,7 @@ pub fn layer(s: &App, v: &crate::tab::View, doc: &Document, i: usize, k: &Kit, f
             .on_hover_change(hover);
         // A library attachment's own note is read-only: its words show on hover, and there is
         // nothing to open, move or delete (library/annotations).
-        let own = crate::library::annotations::own_at(s, i, m.annot.index);
+        let own = crate::library::hooks::own_at(s, i, m.annot.index);
         if !own {
             // Its own menu, not the page's: what's done to the note or the words it's on.
             mk = mk.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| {
@@ -599,7 +599,7 @@ pub fn shown(s: &App) -> bool {
 
 /// How many notes the document has, for the toolbar's button.
 pub fn count(s: &App) -> usize {
-    if let Some(n) = crate::library::annotation_list::count(s) {
+    if let Some(n) = crate::library::hooks::note_count(s) {
         return n;
     }
     all(s).len()
@@ -849,8 +849,8 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
     if !shown(s) {
         return None;
     }
-    if crate::library::annotations::active(s) {
-        return crate::library::annotation_list::sidebar(s, k);
+    if crate::library::hooks::on_attachment(s) {
+        return crate::library::hooks::notes_sidebar(s, k);
     }
     let c = &k.c;
     let notes = all(s);

@@ -231,8 +231,8 @@ pub fn refused(s: &mut App, png: &Arc<Vec<u8>>) {
 
 /// Paste is offered: a document shown as pages, not presented (an edit would end it).
 pub fn pastes(s: &App) -> bool {
-    // Not on a paper being read, whose PDF changes only with Edit on (library/edit_mode.rs).
-    s.tab().is_some_and(|t| t.doc.is_some() && !t.reading.shows()) && !crate::present::is_active(s) && !crate::library::edit_mode::reading(s)
+    // Not on a paper being read, whose PDF changes only with Edit on (library/annotations/edit_mode.rs).
+    s.tab().is_some_and(|t| t.doc.is_some() && !t.reading.shows()) && !crate::present::is_active(s) && !crate::library::hooks::edit_mode::reading(s)
 }
 
 /// A paste can put an image on the page in view: [`pastes`], with nothing modal over it.

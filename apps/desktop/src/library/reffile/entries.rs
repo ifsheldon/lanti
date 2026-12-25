@@ -1,8 +1,8 @@
 //! What is done to a file's entries: deleted, copied, added to the project, their keys renamed.
 
+use crate::library::{ingest, notice};
 use super::{Doc, ask, change, detail, doc, failed, find, shown_id};
 use crate::app::App;
-use crate::library::notice;
 use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
@@ -93,13 +93,13 @@ pub(super) fn add_to_library(s: &mut App, which: Option<Vec<usize>>) {
     let Some(d) = doc(s) else { return };
     let Some(f) = d.file() else { return };
     let reqs = f.requests(which.as_deref(), &d.name());
-    crate::library::ingest::add_from_file(s, reqs);
+    ingest::add_from_file(s, reqs);
 }
 
 /// An entry that is in the project: shown there.
 pub(super) fn show_there(s: &mut App, dir: &Path, tx: &mut Tx) {
     crate::library::show(s);
-    crate::library::ingest::reveal(s, dir, tx);
+    ingest::reveal(s, dir, tx);
 }
 
 /// Rename keys…: what each would be by the convention, to look through first.

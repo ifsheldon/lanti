@@ -110,7 +110,7 @@ pub struct TabEdit {
     /// rev never comes round to one an agent read before.
     revs: u64,
     /// A library attachment's annotations, kept in their own file (library/annotations).
-    pub library: Option<crate::library::annotations::Mode>,
+    pub library: Option<crate::library::hooks::TabAnnotations>,
 }
 
 impl TabEdit {
@@ -716,9 +716,9 @@ pub(crate) fn apply_ops(s: &mut App, i: usize, rev: u64, first_source: usize, af
 pub fn apply(s: &mut App, op: Op) -> Option<reader_ops::edit::OpResult> {
     // A new edit ends the generated outline's Undo note (`bookmarks::accept` sets it after).
     s.edit.ol.applied = None;
-    let op = match crate::library::annotations::intercept(s, s.active, op) {
-        crate::library::annotations::Routed::Done(r) => return r,
-        crate::library::annotations::Routed::Pass(op) => *op,
+    let op = match crate::library::hooks::applying(s, s.active, op) {
+        crate::library::hooks::Routed::Done(r) => return r,
+        crate::library::hooks::Routed::Pass(op) => *op,
     };
     let ed = editor(s)?;
     let before = ed.doc.history().len();
@@ -784,11 +784,11 @@ pub(crate) fn settle_clean(s: &mut App, i: usize) {
 
 /// Whether the document in view has a step of this view's to undo or redo.
 pub fn can_undo(s: &App) -> bool {
-    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.last_step() > 0) || crate::library::annotations::can_undo(s)
+    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.last_step() > 0) || crate::library::hooks::can_undo(s)
 }
 
 pub fn can_redo(s: &App) -> bool {
-    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.next_step().is_some()) || crate::library::annotations::can_redo(s)
+    s.tab().and_then(|t| t.edit.editor.as_ref()).is_some_and(|ed| ed.doc.next_step().is_some()) || crate::library::hooks::can_redo(s)
 }
 
 pub fn undo(s: &mut App) {
@@ -800,7 +800,7 @@ pub fn undo(s: &mut App) {
     }
     s.edit.ol.renaming = None;
     s.edit.ol.applied = None;
-    if crate::library::annotations::undo(s) {
+    if crate::library::hooks::undo(s) {
         return;
     }
     if !take_step(s, true) {
@@ -821,7 +821,7 @@ pub fn redo(s: &mut App) {
     }
     s.edit.ol.renaming = None;
     s.edit.ol.applied = None;
-    if crate::library::annotations::redo(s) {
+    if crate::library::hooks::redo(s) {
         return;
     }
     if !take_step(s, false) {
@@ -1293,7 +1293,7 @@ enum Unsaved {
 /// Whether an inline edit or a signature in progress must hold off an automatic restart.
 #[cfg(any(test, feature = "updates"))]
 pub(crate) fn has_uncommitted(s: &App) -> bool {
-    sign::dialog_open(s) || forms::has_uncommitted(s) || text_edit::has_uncommitted(s) || text_box::has_uncommitted(s) || markup::has_uncommitted(s) || crate::library::annotation_list::has_uncommitted(s)
+    sign::dialog_open(s) || forms::has_uncommitted(s) || text_edit::has_uncommitted(s) || text_box::has_uncommitted(s) || markup::has_uncommitted(s) || crate::library::hooks::has_uncommitted(s)
 }
 
 /// Whether tab `tab_id` holds uncommitted inline typing (form field, text edit, text box, or note).
@@ -1310,7 +1310,7 @@ pub(crate) fn has_uncommitted_in(s: &App, tab_id: u64) -> bool {
 /// overflowing paragraph, a form script refusal, or unrepresentable text-box characters).
 pub(crate) fn commit_typing(s: &mut App) -> bool {
     let ok = forms::commit(s) & text_edit::commit(s) & text_box::commit(s);
-    crate::library::annotation_list::commit_all(s);
+    crate::library::hooks::commit_typing(s);
     markup::close_note(s);
     notes::commit_edit(s);
     ok
@@ -1332,7 +1332,7 @@ pub fn save_over(s: &mut App, i: usize) -> bool {
 }
 
 fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
-    if i == s.active && !commit_typing(s) || to.is_some() && !crate::library::annotation_list::leave(s, i) {
+    if i == s.active && !commit_typing(s) || to.is_some() && !crate::library::hooks::tab_may_close(s, i) {
         return false;
     }
     crate::documents::adopt(s, i);
@@ -1435,7 +1435,7 @@ fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
         return true;
     }
     // A library attachment's edits saved as a copy: the tab goes on as the copy (library/annotations).
-    if redacted || crate::library::annotations::leaving(s, i, &path) {
+    if redacted || crate::library::hooks::tab_saved(s, i, &path) {
         // What redactions removed is gone once saved, as their confirmation says: the history
         // starts again, so undo can't bring the content back. (A compressed, encrypted or
         // repaired copy starts it again too, `reopen`.)
@@ -1586,7 +1586,7 @@ pub fn save_as_then(s: &mut App, tx: &mut Tx, then: fn(&mut App, &mut Tx)) {
         name
     };
     let options = FileDialogOptions { title: t::save_as_title().into(), file_name: name, directory, ..Default::default() }.filter("PDF", &["pdf"]);
-    crate::library::annotations::ask_save(s, s.active, tx, options, move |s: &mut App, target, tx| {
+    crate::library::hooks::asking_where(s, s.active, tx, options, move |s: &mut App, target, tx| {
         if let Some(i) = s.tabs.iter().position(|t| t.id == id)
             && save(s, i, Some(crate::files::path_of(&target)))
         {
@@ -1720,7 +1720,7 @@ fn defer_for_signing(s: &mut App, request: Closing) -> bool {
 
 /// Closing tab `i` with unsaved changes asks first. True if blocked or deferred.
 pub fn ask_before_closing(s: &mut App, i: usize) -> bool {
-    if i == s.active && !commit_typing(s) || !crate::library::annotation_list::leave(s, i) {
+    if i == s.active && !commit_typing(s) || !crate::library::hooks::tab_may_close(s, i) {
         return true;
     }
     let Some(tab) = s.tabs.get(i) else { return false };
@@ -1744,7 +1744,7 @@ pub fn on_close_request(s: &mut App, _tx: &mut Tx) -> rune::CloseResponse {
     if s.edit.closing.is_none() {
         s.edit.discarding.clear();
     }
-    if !commit_typing(s) || !crate::library::annotation_list::leave_all(s) || defer_for_signing(s, Closing::Window) {
+    if !commit_typing(s) || !crate::library::hooks::tabs_may_close(s) || defer_for_signing(s, Closing::Window) {
         return rune::CloseResponse::Defer;
     }
     match next_unsaved(s, Closing::Window) {
@@ -1753,9 +1753,7 @@ pub fn on_close_request(s: &mut App, _tx: &mut Tx) -> rune::CloseResponse {
             s.activate(i);
             rune::CloseResponse::Defer
         }
-        None if crate::library::holds(s, Closing::Window) => rune::CloseResponse::Defer,
-        // Without its last window the app quits.
-        None if s.shared.windows.count() < 2 && crate::library::ingest::holds_quit(s, Closing::Window) => rune::CloseResponse::Defer,
+        None if crate::library::hooks::holds_close(s, Closing::Window) => rune::CloseResponse::Defer,
         None => {
             finish_discards(s);
             rune::CloseResponse::Close
@@ -1772,7 +1770,7 @@ pub fn on_quit_request(s: &mut App, _tx: &mut Tx) -> rune::QuitResponse {
     if s.edit.closing.is_none() && !ready {
         s.edit.discarding.clear();
     }
-    if !commit_typing(s) || !crate::library::annotation_list::leave_all(s) {
+    if !commit_typing(s) || !crate::library::hooks::tabs_may_close(s) {
         call_off_quit(s);
         return asks_first(s);
     }
@@ -1785,7 +1783,7 @@ pub fn on_quit_request(s: &mut App, _tx: &mut Tx) -> rune::QuitResponse {
             s.activate(i);
             asks_first(s)
         }
-        None if crate::library::holds(s, Closing::Quit) || crate::library::ingest::holds_quit(s, Closing::Quit) => asks_first(s),
+        None if crate::library::hooks::holds_close(s, Closing::Quit) => asks_first(s),
         // What was let go of stays until the app does quit (`App::on_quit`): another window may
         // yet call it off.
         None => rune::QuitResponse::Quit,
@@ -1821,7 +1819,7 @@ pub fn settle(s: &mut App, save_first: Option<bool>, tx: &mut Tx) {
         let id = s.tabs[i].id;
         let queue = std::mem::take(&mut s.rail.closing);
         let options = FileDialogOptions { title: t::save_as_title().into(), file_name: Some(crate::files::pdf_file_name(&s.tabs[i].title)), ..Default::default() }.filter("PDF", &["pdf"]);
-        crate::library::annotations::ask_save(s, i, tx, options, move |s: &mut App, target, tx| {
+        crate::library::hooks::asking_where(s, i, tx, options, move |s: &mut App, target, tx| {
             if let Some(i) = s.tabs.iter().position(|t| t.id == id) {
                 s.rail.closing = queue;
                 if save(s, i, Some(crate::files::path_of(&target))) {
@@ -1877,8 +1875,7 @@ pub fn go_on(s: &mut App, closing: Closing, tx: &mut Tx) {
                 s.activate(next);
                 s.edit.closing = Some(Closing::Window);
             }
-            None if crate::library::holds(s, closing) => {}
-            None if s.shared.windows.count() < 2 && crate::library::ingest::holds_quit(s, closing) => {}
+            None if crate::library::hooks::holds_close(s, closing) => {}
             None => {
                 finish_discards(s);
                 tx.close_window();
@@ -1889,14 +1886,13 @@ pub fn go_on(s: &mut App, closing: Closing, tx: &mut Tx) {
                 s.activate(next);
                 s.edit.closing = Some(Closing::Quit);
             }
-            None if crate::library::holds(s, closing) => {}
+            None if crate::library::hooks::holds_close(s, closing) => {}
             // In the browser, Update now's reload is the quit (updater/web.rs).
             #[cfg(target_arch = "wasm32")]
             None if s.shared.restarting.get() => {
                 finish_discards(s);
                 crate::updater::view::reload(s);
             }
-            None if crate::library::ingest::holds_quit(s, closing) => {}
             // The other windows are asked too.
             None if s.shared.windows.count() > 1 => {
                 s.edit.quit_ready = Some(s.shared.quits.get());

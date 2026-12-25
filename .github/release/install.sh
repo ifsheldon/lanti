@@ -26,7 +26,7 @@
 # ~/.local/share, which the app's own updates renew (updater/launcher.rs); on musl (Alpine) or an
 # older glibc, the static @CLI@ without the app.
 # macOS (Apple silicon): @NAME@.app in Applications, and in READER_INSTALL a link to the @CLI@ it
-# carries, as the app itself makes it (apps/desktop/src/library/tools.rs).
+# carries, as the app itself makes it (apps/desktop/src/library/settings/cli_and_skill.rs).
 # Windows: install.ps1, from the same place.
 set -eu
 
@@ -150,7 +150,7 @@ ours() {
 }
 
 # stop_staying: Linux: the app no longer starts at login, and the process of it that stays in the
-# background goes, once its mark has (apps/desktop/src/library/resident.rs).
+# background goes, once its mark has (apps/desktop/src/library/backend/resident.rs).
 stop_staying() {
   autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$id.desktop"
   if [ -f "$autostart" ] && grep '^Exec=' "$autostart" | grep -Fq -e "$dir/$app" -e "$(cd "$dir" && pwd -P)/$app"; then

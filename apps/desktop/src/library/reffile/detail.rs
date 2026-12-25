@@ -3,8 +3,10 @@
 //! the file as it is in memory, Esc puts it back; Save writes the file. A blank value takes the
 //! field out.
 
-use super::super::field_editor::{self, AUTHORS, Field, Typed, all_authors, editor, in_place, value_cell, with_error, with_more};
-use super::super::{blank, detail_fields};
+use crate::library::details::shown_fields::{self, KEY};
+use crate::library::errors;
+use crate::library::field_editor::{self, AUTHORS, Field, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
+use crate::library::ingest::by_hand;
 use super::doc::Editing;
 use super::{Doc, TABLE, change, commit, doc, doc_mut, find};
 use crate::app::App;
@@ -16,8 +18,6 @@ use rune::{El, ScrollSpec, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 
-/// The citation key, among the fields.
-pub const KEY: &str = ".key";
 const KIND: &str = "file-kind";
 const ADD: &str = "file-add-field";
 /// Fields offered when an entry hasn't got them; any other is typed.
@@ -31,16 +31,7 @@ fn source(e: &Entry, field: &str) -> String {
 
 /// A field's name, as the library's details have it.
 pub fn field_label(name: &str) -> String {
-    if name == "title" { t::library_col_title().to_string() } else { detail_fields::name(name).into_owned() }
-}
-
-/// A value that reads from the left in Arabic too, as its parts would change places: a DOI, pages.
-pub fn code(field: &str, words: El) -> El {
-    let code = matches!(field, KEY | "doi" | "url" | "eprint" | "pages" | "number" | "volume" | "date" | "isbn" | "issn" | "crossref" | "xref" | "file");
-    match crate::i18n::direction() {
-        rune::Direction::Rtl if code => words.dir(rune::Direction::Ltr).align(rune::Align::End),
-        _ => words,
-    }
+    if name == "title" { t::library_col_title().to_string() } else { shown_fields::name(name).into_owned() }
 }
 
 fn field_key(field: &str) -> String {
@@ -97,7 +88,7 @@ fn fields(d: &Doc, at: usize, e: &Entry, k: &Kit) -> El {
 }
 
 fn kind(e: &Entry, k: &Kit) -> El {
-    let words = blank::name(&e.kind).into_owned();
+    let words = by_hand::name(&e.kind).into_owned();
     let now = e.kind.clone();
     let value = text(words.clone()).font(k.ty.ui).color(k.c.text_base).wrap();
     value_cell(KIND, t::library_col_item_type(), words, value, k.ty.ui, k)
@@ -105,7 +96,7 @@ fn kind(e: &Entry, k: &Kit) -> El {
             if !commit(s) {
                 return;
             }
-            crate::own_menu::open(s, t::library_col_item_type(), blank::kinds(Some(&now)).done(), At::Under(KIND.into()), |s, picked, _| {
+            crate::own_menu::open(s, t::library_col_item_type(), by_hand::kinds(Some(&now)).done(), At::Under(KIND.into()), |s, picked, _| {
                 let Some((id, at)) = doc(s).and_then(|d| Some((d.id, d.selected()?))) else { return };
                 if let Err(why) = change(s, id, |f| f.with_kind(at, picked)) {
                     super::failed(s, t::library_couldnt_save().to_string(), why);
@@ -194,7 +185,7 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
     let done = match () {
         // Typed text is taken without the blanks around it: those the file has aren't a change.
         () if typed == was.trim() => Ok(()),
-        () if field == KEY && !lanti_library::key::is_valid(&typed) => Err(super::super::why::not_a_key(&typed)),
+        () if field == KEY && !lanti_library::key::is_valid(&typed) => Err(errors::not_a_key(&typed)),
         () if field == KEY => change(s, id, |f| f.rekeyed(&[(at, typed)])),
         () if typed.is_empty() && has => change(s, id, |f| f.without_field(at, &field)),
         () if typed.is_empty() => Ok(()),

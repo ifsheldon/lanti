@@ -752,7 +752,7 @@ pub(super) fn hit_in(tab: &Tab, page: usize, pt: [f64; 2]) -> Option<reader_core
 fn pick(s: &mut App, page: usize, pt: [f64; 2]) -> Option<Ref> {
     let a = hit(s, page, pt)?;
     // A library attachment's own annotations are read-only: nothing to move or change.
-    annots::at(&super::editor(s)?.doc, page, a.index).filter(|r| !crate::library::annotations::read_only(s, s.active, *r))
+    annots::at(&super::editor(s)?.doc, page, a.index).filter(|r| !crate::library::hooks::read_only(s, s.active, *r))
 }
 
 /// A click on the pages that selected nothing (the viewer's): an annotation there is picked, so

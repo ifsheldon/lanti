@@ -7,11 +7,10 @@
 //! The open project's papers are at hand. The others are read from disk on a thread each time
 //! the shelf comes into view, and stand as they were last seen until that is done.
 
-use super::back::Back;
-use super::jobs;
-use super::remember::{self, Status};
-use super::strip::{self, Front};
-use super::{KEEP_SHOWN, detail, view};
+use super::backend::remember::{self, Status};
+use super::backend::{Backend, jobs};
+use super::tabs::{self, Front};
+use super::{KEEP_SHOWN, annotations, details, ingest, kit};
 use crate::app::App;
 use crate::background::Lane;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -85,7 +84,7 @@ impl Shared {
     }
 }
 
-impl Back {
+impl Backend {
     /// First pages that came in, and the other projects once they've been read.
     pub(super) fn pump_shelf(&self) {
         let mut changed = false;
@@ -258,15 +257,15 @@ fn cover(dir: Option<&Path>, on_disk: &mut HashMap<String, usize>, job: Job) -> 
 
 /// Whether the shelf is the tab showing.
 pub fn shown(s: &App) -> bool {
-    strip::front(s) == Some(Front::Shelf)
+    tabs::front(s) == Some(Front::Shelf)
 }
 
 pub fn show(s: &mut App) {
-    strip::go(s, Front::Shelf);
+    tabs::go(s, Front::Shelf);
     s.library.shelf.stale = true;
 }
 
-/// Once a frame (after `Back::pump`): the other projects asked for when the shelf comes into view,
+/// Once a frame (after `Backend::pump`): the other projects asked for when the shelf comes into view,
 /// and the rows again when what they show changed.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = false;
@@ -275,7 +274,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         look(s);
         s.library.shelf.stale = true;
     }
-    let rev = s.library.back.shelf.borrow().rev;
+    let rev = s.library.backend.shelf.borrow().rev;
     let st = &mut s.library.shelf;
     st.was = on;
     if std::mem::replace(&mut st.seen, rev) != rev {
@@ -304,12 +303,12 @@ fn open_root(s: &App) -> Option<&Path> {
 
 /// Reads every project no window has open again, on a thread.
 fn look(s: &mut App) {
-    let back = std::rc::Rc::clone(&s.library.back);
-    let mut st = back.shelf.borrow_mut();
+    let backend = std::rc::Rc::clone(&s.library.backend);
+    let mut st = backend.shelf.borrow_mut();
     if st.reading.is_some() {
         return;
     }
-    let roots: Vec<PathBuf> = s.library.projects.iter().filter(|p| back.data(&p.path).is_none()).map(|p| p.path.clone()).collect();
+    let roots: Vec<PathBuf> = s.library.projects.iter().filter(|p| backend.data(&p.path).is_none()).map(|p| p.path.clone()).collect();
     if roots.is_empty() {
         st.elsewhere.clear();
         return;
@@ -337,16 +336,16 @@ fn paper_of(item: &lanti_library::Item, r: &listing::Listing, hash: Option<Strin
 /// The rows again, from the open project's items and the others' as last read.
 fn refresh(s: &mut App) {
     s.library.shelf.stale = false;
-    let back = std::rc::Rc::clone(&s.library.back);
+    let backend = std::rc::Rc::clone(&s.library.backend);
     // A project some window has open, as it is now; the others as last read.
-    let open: HashMap<&Path, std::rc::Rc<super::Data>> = s.library.projects.iter().filter_map(|k| Some((k.path.as_path(), back.data(&k.path)?))).collect();
-    let mut sh = back.shelf.borrow_mut();
+    let open: HashMap<&Path, std::rc::Rc<super::Data>> = s.library.projects.iter().filter_map(|k| Some((k.path.as_path(), backend.data(&k.path)?))).collect();
+    let mut sh = backend.shelf.borrow_mut();
     let rows: Vec<Row> = {
         // When the store first saw each of the others decides what is unread there.
         for p in s.library.projects.iter().filter(|k| !open.contains_key(k.path.as_path())).filter_map(|k| sh.elsewhere.get(&k.path)) {
-            back.remember.borrow_mut().first_seen(&p.root, || lanti_library::reading::latest_added(p.papers.iter().map(|p| p.added.as_deref())));
+            backend.remember.borrow_mut().first_seen(&p.root, || lanti_library::reading::latest_added(p.papers.iter().map(|p| p.added.as_deref())));
         }
-        let (r, trash) = (back.remember.borrow(), back.trash.borrow());
+        let (r, trash) = (backend.remember.borrow(), backend.trash.borrow());
         let known: Vec<(PathBuf, String)> = s.library.projects.iter().map(|p| (p.path.clone(), super::project_name(p))).collect();
         let mut shelves: Vec<((PathBuf, String), Shelf)> = Vec::new();
         for (root, name) in known {
@@ -410,7 +409,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let w = (room - 2.0 * pad).min(CONTENT_W);
     let mut page = col().w(w).gap(32.0).py(pad);
     let st = &s.library.shelf;
-    let pdfs: Vec<El> = s.recent.iter().filter(|p| super::annotations::attachment_of(p).is_none() && !super::reffile::named(p)).enumerate().map(|(i, p)| pdf_card(s, i, p, tk, k)).collect();
+    let pdfs: Vec<El> = s.recent.iter().filter(|p| annotations::attachment_of(p).is_none() && !super::reffile::named(p)).enumerate().map(|(i, p)| pdf_card(s, i, p, tk, k)).collect();
     let any = !pdfs.is_empty();
     let tile = open_tile(s, tk, k);
     if any {
@@ -428,7 +427,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
         page = page.child(cards(vec![tile]).key("shelf-open-row"));
     }
     let scroll = col().key("shelf-scroll").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).scroll(rune::ScrollSpec::default()).child(col().w_full().items_center().child(page)).scroll_bar(k);
-    view::frame(col().w_full().h_full().child(toolbar(k)).child(scroll), k, false)
+    kit::frame(col().w_full().h_full().child(toolbar(k)).child(scroll), k, false)
 }
 
 /// What starts a PDF of its own.
@@ -528,7 +527,7 @@ fn meta(parts: &[&str]) -> String {
 
 /// Where the person is in a paper: the page (from 1) and, once its first page is drawn, how many.
 fn place(s: &App, p: &Paper) -> Option<(usize, Option<usize>)> {
-    let pages = s.library.back.shelf.borrow().covers.of(&p.path).map(|c| c.pages);
+    let pages = s.library.backend.shelf.borrow().covers.of(&p.path).map(|c| c.pages);
     let page = remember::store(s).page(p.hash.as_deref()?)? as usize + 1;
     Some((pages.map_or(page, |n| page.min(n.max(1))), pages))
 }
@@ -544,7 +543,7 @@ fn progress((page, pages): (usize, Option<usize>), w: f32, tk: &Tokens) -> El {
 /// hasn't been opened yet.
 fn paper_card(s: &App, root: &Path, c: &Card, tk: &Tokens, k: &Kit) -> El {
     let p = &c.paper;
-    let shared = s.library.back.shelf.borrow();
+    let shared = s.library.backend.shelf.borrow();
     let cover = shared.covers.of(&p.path);
     let small = k.ty.small.features(crate::chrome::TNUM);
     let at = place(s, p).filter(|_| c.reading);
@@ -646,11 +645,11 @@ fn menu(s: &mut App, root: &Path, p: &Paper, at: At) {
     let rows = Rows::new()
         .item(MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .item(MenuItem::new("show", t::library_shelf_show()).icon(&ic::ARCHIVE))
-        .item(MenuItem::new("reveal", detail::reveal_words()).icon(&ic::FOLDER))
+        .item(MenuItem::new("reveal", details::reveal_words()).icon(&ic::FOLDER))
         .group()
         // Off the shelf either way: read, or back among what waits.
-        .item(MenuItem::new("read", t::library_mark_read()).icon(&detail::READ))
-        .item_if(!unread, MenuItem::new("unread", t::library_mark_unread()).icon(&detail::UNREAD))
+        .item(MenuItem::new("read", t::library_mark_read()).icon(&details::READ))
+        .item_if(!unread, MenuItem::new("unread", t::library_mark_unread()).icon(&details::UNREAD))
         .done();
     let (root, p) = (root.to_path_buf(), p.clone());
     crate::own_menu::open(s, t::library_shelf_tab(), rows, at, move |s, picked, tx| match picked {
@@ -658,7 +657,7 @@ fn menu(s: &mut App, root: &Path, p: &Paper, at: At) {
         "show" => {
             super::show(s);
             if open_root(s) == Some(root.as_path()) {
-                super::ingest::reveal(s, &p.dir, tx);
+                ingest::reveal(s, &p.dir, tx);
             } else {
                 super::switch(s, root.clone());
                 // Picked once the project has been read (`ingest::reveal_waiting`).

@@ -282,7 +282,7 @@ impl Layer {
                     || crate::js::dialog_open(s)
                     || s.pending_gotor.is_some()
                     || crate::synctex::dialog_open(s)
-                    || s.library.asks.get()
+                    || crate::library::hooks::asks(s)
             }
             ShortcutList => crate::settings::on_shortcuts(s),
             Settings => s.settings.open,
@@ -379,10 +379,8 @@ impl Layer {
             // Full screen goes back, then the panel goes back on the page, then the clip stops
             // and its poster and focus come back; nothing of the media's open, Esc goes on.
             Media if crate::media::escape(s, tx) => {}
-            // The library's cut, dropped: its rows no longer dimmed (library/clip.rs).
-            Global if crate::library::clip::has_cut(s) => crate::library::clip::drop_cut(s, tx),
-            // The library's tips, skipped; a field's Esc is its own.
-            Global if !tx.text_focused() && crate::library::tour::escape(s) => {}
+            // The library's cut, dropped, or its tips, skipped.
+            Global if crate::library::hooks::escape(s, tx) => {}
             // With nothing else to close, Esc stops the agent at work (as ⌘. does).
             Global if crate::agents::working(s) => crate::agents::stop(s),
             // Several outline rows picked: back to the one highlighted, as file managers do.
@@ -907,7 +905,7 @@ fn composing(s: &App, tx: &Tx) -> bool {
         || s.edit.a11y.title.is_composing()
         || s.edit.a11y.lang.is_composing()
         || s.edit.a11y.figure_alts.values().any(|t| t.is_composing())
-        || crate::library::composing(s)
+        || crate::library::hooks::composing(s)
 }
 
 /// A tap of Alt alone opens (or closes) the ≡ menu on Windows and Linux, as F10 does (the menu
@@ -932,7 +930,7 @@ fn alt_key(s: &mut App, modifier: rune::Modifier, pressed: bool, mods: rune::Mod
             && s.alt_carry != AltCarry::Carried
             && s.held.is_none()
             && !s.settings.recording()
-            && !crate::library::row_drag::on(s)
+            && !crate::library::hooks::dragging_rows(s)
         {
             s.alt_carry = AltCarry::None;
             if crate::own_menu::open_under(s, "app-menu") {

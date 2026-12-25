@@ -1,23 +1,32 @@
 //! Once a frame: what the back end has for this window, taken in and said.
 
-use super::state::{KEEP_SHOWN, Load, Pick};
+use super::annotations::exchange;
+#[cfg(not(target_arch = "wasm32"))]
+use super::backend::connector;
 use super::*;
+use super::backend::{moved, remember, undo};
+use super::details::editing;
+use super::first_run::tour;
+use super::ingest::{folder, zotero};
+use super::settings::{cli_and_skill, default_files};
+use super::sidebar::{collections, projects};
+use super::state::{KEEP_SHOWN, Load, Pick};
 use crate::app::App;
 use rune::Tx;
 use std::path::PathBuf;
 
 /// A scan is under way (for `--settle`, which waits for the table to fill).
 pub fn loading(s: &App) -> bool {
-    s.library.current.as_ref().is_some_and(|root| s.library.back.scanning(root)) || s.library.back.moves.borrow().busy() || reffile::loading(s)
+    s.library.current.as_ref().is_some_and(|root| s.library.backend.scanning(root)) || s.library.backend.moves.borrow().busy() || reffile::loading(s)
 }
 
 /// Once a frame: what the back end finished, taken in and said here, and Undo's time.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     s.library.let_go();
-    if let Some(due) = s.library.back.pump() {
+    if let Some(due) = s.library.backend.pump() {
         tx.wake_after(due);
     }
-    let drawn = s.library.back.drawn();
+    let drawn = s.library.backend.drawn();
     let mut changed = std::mem::replace(&mut s.library.drawn, drawn) != drawn;
     s.library.take_projects();
     let landed = take_in(s);
@@ -28,7 +37,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         ingest::reveal_waiting(s, tx);
     }
     changed |= heard(s, tx);
-    fields::settle_edits(s);
+    editing::settle_edits(s);
     changed |= ingest::leave(s, tx);
     changed |= stale(s, tx);
     changed |= remember::poll(s, tx);
@@ -41,12 +50,12 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= folder::poll(s, tx);
     changed |= reffile::poll(s, tx);
     changed |= tour::poll(s);
-    changed |= tools::poll(s);
+    changed |= cli_and_skill::poll(s);
     changed |= default_files::news();
-    changed |= super::import::news();
+    changed |= zotero::news();
     changed |= notice::poll(s, tx);
     undo::poll(s, tx);
-    detail::poll(s);
+    details::poll(s);
     #[cfg(not(target_arch = "wasm32"))]
     {
         connector::follow(s);
@@ -58,16 +67,16 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
 /// Before what is typed is written on the way out: what is elsewhere since this window's last
 /// frame, as on its next, which may not come. And before its rows are others: what goes by those
 /// it has.
-pub(crate) fn catch_up(s: &mut App) {
-    for w in s.library.back.elsewhere(s.library.me) {
-        went::take(s, &w);
+pub fn catch_up(s: &mut App) {
+    for w in s.library.backend.elsewhere(s.library.me) {
+        moved::take(s, &w);
     }
 }
 
 /// What the back end has for this window, said or done.
 fn heard(s: &mut App, tx: &mut Tx) -> bool {
-    use back::News;
-    let news = s.library.back.news(s.library.me);
+    use backend::News;
+    let news = s.library.backend.news(s.library.me);
     if news.is_empty() {
         return false;
     }
@@ -78,9 +87,9 @@ fn heard(s: &mut App, tx: &mut Tx) -> bool {
             News::Added(d) => ingest::landed(s, *d, tx),
             News::Left(l) => ingest::left_out(s, *l),
             News::Again(job) => ingest::after_trash(s, *job),
-            News::Keyed(k, r) => fields::keyed(s, &k, r, tx),
+            News::Keyed(k, r) => editing::keyed(s, &k, r, tx),
             News::Named(n, r) => collections::named(s, &n, r, tx),
-            News::Went(w) => went::take(s, &w),
+            News::Moved(w) => moved::take(s, &w),
             News::Trashed(dirs) => {
                 s.library.edits.trashed(&dirs);
                 annotations::trashed(s, &dirs);
@@ -95,7 +104,7 @@ fn heard(s: &mut App, tx: &mut Tx) -> bool {
 /// table shows progress instead.
 fn stale(s: &mut App, tx: &mut Tx) -> bool {
     let st = &mut s.library;
-    let Some(at) = st.asked.filter(|_| matches!(st.load, Load::Loading(_))) else { return false };
+    let Some(at) = st.asked.filter(|_| matches!(st.load, Load::Loading)) else { return false };
     let since = at.elapsed();
     if since < KEEP_SHOWN {
         tx.wake_after(KEEP_SHOWN.saturating_sub(since));
@@ -117,8 +126,8 @@ fn stale(s: &mut App, tx: &mut Tx) -> bool {
 fn take_in(s: &mut App) -> bool {
     catch_up(s);
     let st = &mut s.library;
-    let Some((data, load, rev)) = st.current.as_ref().and_then(|root| st.back.shown(root)) else { return false };
-    let first = matches!(st.load, Load::Loading(_));
+    let Some((data, load, rev)) = st.current.as_ref().and_then(|root| st.backend.shown(root)) else { return false };
+    let first = matches!(st.load, Load::Loading);
     if rev == st.data_rev && !first {
         st.data = data;
         return false;
@@ -134,7 +143,7 @@ fn take_in(s: &mut App) -> bool {
             st.pick = Pick::All;
         }
         // A folder that moved shows only once all of the project is read again.
-        if !st.current.as_ref().is_some_and(|root| st.back.scanning(root)) {
+        if !st.current.as_ref().is_some_and(|root| st.backend.scanning(root)) {
             st.edits.caught_up();
             // One that is gone, from outside or in another window: up to what it was in, as a
             // Delete here goes.
@@ -153,6 +162,6 @@ fn take_in(s: &mut App) -> bool {
 pub fn reload_items(s: &mut App, dirs: &[PathBuf]) {
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     s.library.let_go();
-    s.library.back.reload(&root, dirs);
+    s.library.backend.reload(&root, dirs);
     take_in(s);
 }

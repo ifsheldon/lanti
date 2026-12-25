@@ -1,6 +1,11 @@
 //! What the commands, the menus and the details pane do with the items selected.
 
+use super::backend::{remember, trash, undo};
+use super::details::editing;
+#[cfg(target_arch = "wasm32")]
+use super::first_run::sample;
 use super::*;
+use super::ingest::{folder, zotero};
 use crate::app::App;
 use lanti_library::Item;
 use rune::Tx;
@@ -64,7 +69,7 @@ pub(super) fn usable(s: &App) -> bool {
 
 /// Something is being typed in it, but for the search.
 pub(super) fn typing(s: &App) -> bool {
-    fields::editing(s) || s.library.ingest.field.is_some() || s.library.collections.naming.is_some()
+    editing::editing(s) || s.library.ingest.field.is_some() || s.library.collections.naming.is_some()
 }
 
 pub fn has_selection(s: &App) -> bool {
@@ -157,7 +162,7 @@ pub fn export_bib(s: &mut App, tx: &mut Tx) {
 
 /// Import from Zotero…: a Zotero library copied into the project shown.
 pub fn import_zotero(s: &mut App, tx: &mut Tx) {
-    import::start(s, tx);
+    zotero::start(s, tx);
 }
 
 /// Import a folder of PDFs…: every PDF in it copied into the project shown.

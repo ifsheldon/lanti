@@ -3,10 +3,11 @@
 //! typed can't be had. What is typed is a [`Typed`], here as wherever words wait to be written
 //! (a comment, a collection's name, Add…'s field); what is done with it is the field's ([`Field`]).
 
+use super::details::shown_fields::KEY;
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
-use rune::{Color, El, Key, KeyEvent, TextEdit, TextStyle, Tx, col, icon, row, text};
+use rune::{Align, Color, Direction, El, Key, KeyEvent, TextEdit, TextStyle, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use rune_theme_opencode::icons as ic;
 use std::rc::Rc;
@@ -160,6 +161,15 @@ pub fn label(words: &str, k: &Kit) -> El {
 /// A field's label and its value side by side.
 pub fn pair(label: El, value: El) -> El {
     row().w_full().gap(12.0).items_start().child(label).child(col().grow(1.0).shrink().min_w(0.0).child(value))
+}
+
+/// A value that reads from the left in Arabic too, as its parts would change places: a DOI, pages.
+pub fn code(field: &str, words: El) -> El {
+    let code = matches!(field, KEY | "doi" | "url" | "eprint" | "pages" | "number" | "volume" | "date" | "isbn" | "issn" | "crossref" | "xref" | "file");
+    match crate::i18n::direction() {
+        Direction::Rtl if code => words.dir(Direction::Ltr).align(Align::End),
+        _ => words,
+    }
 }
 
 /// A value that edits in place: `value`, in `font`, which a screen reader hears as `spoken`. What

@@ -98,7 +98,7 @@ fn ready(s: &App, i: usize, tx: &Tx) -> Ready {
     let Some(ed) = tab.edit.editor.as_ref() else { return Ready::Never };
     let own_place = !tab.start && !tab.edit.untitled && crate::files::has_place(&tab.path) && writable(&tab.path);
     // A library attachment is never written over (library/annotations): Save asks for a copy.
-    if !own_place || crate::library::annotations::mode(s, i).is_some() || tab.edit.signed || tab.damaged.is_some() || ed.doc.history().iter().any(|o| matches!(o, Op::Redact { .. })) {
+    if !own_place || crate::library::hooks::attachment_in(s, i).is_some() || tab.edit.signed || tab.damaged.is_some() || ed.doc.history().iter().any(|o| matches!(o, Op::Redact { .. })) {
         return Ready::Never;
     }
     let e = &s.edit;

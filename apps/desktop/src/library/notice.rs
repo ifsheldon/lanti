@@ -4,7 +4,9 @@
 //! the place of the one before. What can be undone has pills
 //! of its own (`undo`), with their own time, so a notice showing never ends an Undo.
 
-use super::went::Went;
+use super::annotations::exchange;
+use super::backend::moved::Moved;
+use super::ingest;
 use crate::app::App;
 use crate::chrome::{self, Countdown};
 use reader_i18n::t;
@@ -18,13 +20,13 @@ pub const SHOWN: Duration = Duration::from_secs(6);
 
 pub enum Action {
     /// A duplicate's: add it anyway (the request again, forced).
-    AddAnyway(Box<super::ingest::Job>),
+    AddAnyway(Box<ingest::ToAdd>),
     /// Adds into another project: go to it (`ingest::show_in`).
-    Show(Box<super::ingest::ShowIn>),
+    Show(Box<ingest::ShowIn>),
     /// What is left to do is in Settings.
     Settings,
     /// The annotations these papers' PDFs came with, into the library (`exchange`).
-    BringIn(Vec<super::exchange::Paper>),
+    BringIn(Vec<exchange::Paper>),
 }
 
 pub struct Notice {
@@ -34,13 +36,13 @@ pub struct Notice {
 }
 
 impl Action {
-    pub(super) fn went(&mut self, w: &Went) {
+    pub(super) fn follow(&mut self, moved: &Moved) {
         match self {
             Action::AddAnyway(job) => {
-                job.went(w);
+                job.follow(moved);
             }
-            Action::Show(show) => show.went(w),
-            Action::BringIn(papers) => papers.iter_mut().for_each(|p| p.went(w)),
+            Action::Show(show) => show.follow(moved),
+            Action::BringIn(papers) => papers.iter_mut().for_each(|p| p.follow(moved)),
             Action::Settings => {}
         }
     }
@@ -48,9 +50,9 @@ impl Action {
 
 impl Notice {
     /// What its button is about is elsewhere now perhaps.
-    pub(super) fn went(&mut self, w: &Went) {
+    pub(super) fn follow(&mut self, moved: &Moved) {
         if let Some(a) = &mut self.action {
-            a.went(w);
+            a.follow(moved);
         }
     }
 
@@ -59,7 +61,7 @@ impl Notice {
         matches!(self.action, Some(Action::BringIn(_)))
     }
 
-    pub(super) fn papers(self) -> Vec<super::exchange::Paper> {
+    pub(super) fn papers(self) -> Vec<exchange::Paper> {
         if let Some(Action::BringIn(p)) = self.action { p } else { Vec::new() }
     }
 }
@@ -101,9 +103,9 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
 fn act(s: &mut App, tx: &mut Tx) {
     let Some(n) = s.library.notice.take() else { return };
     match n.action {
-        Some(Action::AddAnyway(job)) => super::ingest::again(s, *job, tx),
-        Some(Action::Show(show)) => super::ingest::show_in(s, *show),
-        Some(Action::BringIn(papers)) => super::exchange::bring_all(s, papers),
+        Some(Action::AddAnyway(job)) => ingest::again(s, *job, tx),
+        Some(Action::Show(show)) => ingest::show_in(s, *show),
+        Some(Action::BringIn(papers)) => exchange::bring_all(s, papers),
         Some(Action::Settings) => crate::settings::open(s, tx),
         None => {}
     }

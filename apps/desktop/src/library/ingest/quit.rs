@@ -1,7 +1,7 @@
 //! Quitting with inputs still waiting, items on their way to another place or to the trash, or a
 //! file being written: the question, and its answers.
 
-use crate::library::back::Back;
+use crate::library::backend::Backend;
 use crate::app::App;
 use crate::edit::Closing;
 use rune::Tx;
@@ -18,7 +18,7 @@ pub(in crate::library) struct Leaving {
     since: Instant,
     /// The question whether to wait shows.
     asked: bool,
-    /// `Back::refusals` then.
+    /// `Backend::refusals` then.
     refusals: u64,
 }
 
@@ -26,24 +26,24 @@ pub(in crate::library) struct Leaving {
 /// it waits, and this window asks whether to. It quits by itself once the last is done (`leave`).
 /// A Delete still within its Undo goes to the trash now.
 pub fn holds_quit(s: &mut App, how: Closing) -> bool {
-    let back = &s.library.back;
-    let hold = back.ingest.borrow().quit_now != Some(s.shared.quits.get()) && busy(s);
-    s.library.ingest.leaving = hold.then(|| Leaving { how, since: Instant::now(), asked: left(back) > 0, refusals: back.refusals() });
+    let backend = &s.library.backend;
+    let hold = backend.ingest.borrow().quit_now != Some(s.shared.quits.get()) && busy(s);
+    s.library.ingest.leaving = hold.then(|| Leaving { how, since: Instant::now(), asked: left(backend) > 0, refusals: backend.refusals() });
     if hold {
-        back.undo.borrow_mut().hurry(None);
+        backend.undo.borrow_mut().hurry(None);
         crate::library::wake();
     }
     hold
 }
 
 fn busy(s: &App) -> bool {
-    let back = &s.library.back;
-    left(back) > 0 || back.moves.borrow().busy() || back.deleting() || back.exporting.borrow().busy() || back.exchanging.borrow().busy() || back.adding.borrow().busy() || s.library.first.making.is_some()
+    let backend = &s.library.backend;
+    left(backend) > 0 || backend.moves.borrow().busy() || backend.deleting() || backend.exporting.borrow().busy() || backend.exchanging.borrow().busy() || backend.adding.borrow().busy() || s.library.first.making.is_some()
 }
 
 /// Items still coming in: papers being added, and an import's.
-pub(in crate::library) fn left(back: &Back) -> usize {
-    back.ingest.borrow().left() + back.left_to_import()
+pub(in crate::library) fn left(backend: &Backend) -> usize {
+    backend.ingest.borrow().left() + backend.left_to_import()
 }
 
 /// The question shows.
@@ -54,7 +54,7 @@ pub(in crate::library) fn asks(s: &App) -> bool {
 /// The question's answer: quit at once, without what's left.
 pub fn quit_now(s: &mut App, tx: &mut Tx) {
     let Some(l) = s.library.ingest.leaving.take() else { return };
-    s.library.back.ingest.borrow_mut().quit_now = Some(s.shared.quits.get());
+    s.library.backend.ingest.borrow_mut().quit_now = Some(s.shared.quits.get());
     crate::edit::go_on(s, l.how, tx);
 }
 
@@ -72,11 +72,11 @@ pub(in crate::library) fn leave(s: &mut App, tx: &mut Tx) -> bool {
         return false;
     }
     let busy = busy(s);
-    let back = &s.library.back;
+    let backend = &s.library.backend;
     let Some(l) = &mut s.library.ingest.leaving else { return false };
     if busy {
         // Those of another window since, too.
-        back.undo.borrow_mut().hurry(None);
+        backend.undo.borrow_mut().hurry(None);
         let rest = ASK_AFTER.saturating_sub(l.since.elapsed());
         if !l.asked && !rest.is_zero() {
             tx.wake_after(rest);
@@ -84,7 +84,7 @@ pub(in crate::library) fn leave(s: &mut App, tx: &mut Tx) -> bool {
         }
         return !std::mem::replace(&mut l.asked, true);
     }
-    if back.refusals() != l.refusals {
+    if backend.refusals() != l.refusals {
         stay(s);
         return true;
     }

@@ -2,7 +2,8 @@
 //! couldn't be read, the table and the details of the entry selected. It looks as the library
 //! does, without the sidebar: a file has no collections.
 
-use super::super::{columns, table, view as library};
+use crate::library::table::{self, Whose, columns};
+use crate::library::{drop_layer, kit, notice};
 use super::{COLUMNS, Doc, SEARCH, TABLE, detail, doc, doc_mut};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -11,7 +12,7 @@ use lanti_library::columns::Column;
 use lanti_library::export::Target;
 use reader_i18n::t;
 use rune::{El, Icon, ScrollSpec, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, Table};
+use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, TableState};
 use rune_theme_opencode::icons as ic;
 
 /// A page with its lines hanging, as a bibliography's.
@@ -24,32 +25,36 @@ pub static ICON: Icon = Icon {
 const MENU: &str = "file-menu";
 const CONVERT: &str = "file-convert";
 
+/// The tick on an entry that is in the project, before its title.
+const MARK: f32 = 14.0;
+const MARK_GAP: f32 = 6.0;
+
 /// The records that couldn't be read, before they scroll.
 const UNREAD_H: f32 = 96.0;
 
 pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let tk = tokens::tokens(dark);
     let room = width - 2.0 * crate::chrome::INSET;
-    let Some(d) = doc(s) else { return library::frame(el(), k, false) };
+    let Some(d) = doc(s) else { return kit::frame(el(), k, false) };
     let p = &s.library.panes;
-    let detail = p.detail_open && (width <= 0.0 || room - p.detail >= library::TABLE_MIN);
+    let detail = p.detail_open && (width <= 0.0 || room - p.detail >= kit::TABLE_MIN);
     let table_w = room - if detail { p.detail } else { 0.0 };
     let main = match (&d.content, &d.broken) {
-        (None, Some(why)) => library::empty(&t::library_file_couldnt_open(d.name()), why, None, k),
+        (None, Some(why)) => kit::empty(&t::library_file_couldnt_open(d.name()), why, None, k),
         (None, None) => col().key("file-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k)),
-        (Some(c), _) if c.now.rows.is_empty() => library::empty(t::library_file_empty(), t::library_file_empty_about(), None, k),
-        (Some(_), _) if d.visible.is_empty() => library::empty(t::library_no_match_title(), &t::library_no_match(d.search.text.trim()), None, k),
+        (Some(c), _) if c.now.rows.is_empty() => kit::empty(t::library_file_empty(), t::library_file_empty_about(), None, k),
+        (Some(_), _) if d.visible.is_empty() => kit::empty(t::library_no_match_title(), &t::library_no_match(d.search.text.trim()), None, k),
         (Some(_), _) => entries(s, d, k, dark, table_w),
     };
     let list = col().key("file-list").grow(1.0).h_full().min_w(0.0).children(unread(d, k)).children(becomes(d, k)).child(main);
     let mut middle = row().key("file-main").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).child(list);
     let entries = d.content.as_ref().is_some_and(|c| !c.now.rows.is_empty());
     if detail && entries {
-        middle = middle.child(detail::panel(s, d, k, dark).child(library::handle("file-detail-handle", true)));
+        middle = middle.child(detail::panel(s, d, k, dark).child(kit::handle("file-detail-handle", true)));
     }
-    let below: Vec<El> = super::super::notice::pill(s, k).into_iter().chain(library::failed_pill(s, k)).collect();
+    let below: Vec<El> = notice::pill(s, k).into_iter().chain(kit::failed_pill(s, k)).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
-    library::frame(col().key("file").w_full().grow(1.0).min_h(0.0).child(toolbar(s, d, k, detail)).child(middle).children(pills), k, false)
+    kit::frame(col().key("file").w_full().grow(1.0).min_h(0.0).child(toolbar(s, d, k, detail)).child(middle).children(pills), k, false)
 }
 
 fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
@@ -93,7 +98,7 @@ fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
             .key("file-add")
     });
     let (help, sign): (&str, &'static Icon) = if detail { (t::library_hide_details(), &ic::LAYOUT_RIGHT_FULL) } else { (t::library_show_details(), &ic::LAYOUT_RIGHT) };
-    let toggle = entries.map(|_| library::pane_toggle("file-details-toggle", sign, help, if detail { |s, _| library::set_pane(s, true, false) } else { |s, _| library::set_pane(s, true, true) }, k));
+    let toggle = entries.map(|_| kit::pane_toggle("file-details-toggle", sign, help, if detail { |s, _| kit::set_pane(s, true, false) } else { |s, _| kit::set_pane(s, true, true) }, k));
     row()
         .key("file-toolbar")
         .role("toolbar")
@@ -116,7 +121,7 @@ fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
 /// Where Add puts them: the project shown, and the collection picked there.
 fn place(s: &App) -> String {
     let project = super::super::shown_project(s).unwrap_or_default();
-    super::super::drop_layer::add_to(&project, &s.library.pick.parts().unwrap_or_default())
+    drop_layer::add_to(&project, &s.library.pick.parts().unwrap_or_default())
 }
 
 fn convert_menu(s: &mut App) {
@@ -163,7 +168,7 @@ fn unread(d: &Doc, k: &Kit) -> Option<El> {
     });
     let lines = col().key("file-unread-lines").w_full().max_h(UNREAD_H).scroll(ScrollSpec::default()).child(col().w_full().gap(2.0).children(lines)).scroll_bar(k);
     let words = col().gap(2.0).child(text(t::library_file_unread(bad.len() as u64)).font(k.ty.small_medium).color(c.text_base).wrap()).child(lines);
-    Some(library::strip("file-unread", icon(&ic::WARNING, 16.0).color(c.warning.icon), words, k).items_start())
+    Some(kit::strip("file-unread", icon(&ic::WARNING, 16.0).color(c.warning.icon), words, k).items_start())
 }
 
 /// A file of a format that isn't changed where it is, changed: where the changes go.
@@ -171,7 +176,7 @@ fn becomes(d: &Doc, k: &Kit) -> Option<El> {
     let c = &k.c;
     let was = &d.origin.as_ref()?.shown.file;
     let words = text(t::library_file_becomes(was.format.name)).font(k.ty.small).color(c.text_muted).wrap();
-    Some(library::strip("file-becomes", icon(&ic::INFO, 16.0).color(c.icon_muted), words, k))
+    Some(kit::strip("file-becomes", icon(&ic::INFO, 16.0).color(c.icon_muted), words, k))
 }
 
 /// Move the selection `by` rows from the search field.
@@ -189,19 +194,18 @@ fn entries(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
     // Its own table, by the tab's id: another file's row count and cells are never taken for it.
     let id = d.id;
     let of = move |s: &App| s.library.files.open.iter().position(|d| d.id == id);
-    let tb = Table::new(
-        move |s: &App| of(s).map_or(&s.library.table, |i| &s.library.files.open[i].table),
-        move |s: &mut App| match of(s) {
-            Some(i) => &mut s.library.files.open[i].table,
-            None => &mut s.library.table,
-        },
+    let tb = table::table(
+        Whose::File(id),
+        s,
+        table_w,
         move |s: &App| of(s).map_or(0, |i| s.library.files.open[i].visible.len()),
         move |s: &App, n| of(s).map(|i| &s.library.files.open[i]).and_then(|d| Some(d.row_id(*d.visible.get(n)?))).unwrap_or_else(|| format!("none-{n}")).into(),
+        k,
     )
     .key(TABLE)
     .name(d.name());
     let entry = move |s: &App, n: usize| of(s).and_then(|i| s.library.files.open[i].visible.get(n).copied());
-    let tb = table::dressed(tb, &d.table, table_w, k).cell(move |s: &App, n, col| {
+    let tb = tb.cell(move |s: &App, n, col| {
         let Some(d) = of(s).map(|i| &s.library.files.open[i]) else { return Cell::text("") };
         let (Some(at), Some(c)) = (entry(s, n), &d.content) else { return Cell::text("") };
         let (Some(r), Some(item)) = (c.now.rows.get(at), c.now.items.get(at)) else { return Cell::text("") };
@@ -210,10 +214,10 @@ fn entries(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
                 // Room for the mark only where some entry has it.
                 let marks = !d.here.is_empty();
                 let here = d.here(at).is_some();
-                let mark = marks.then(|| if here { icon(&ic::CHECK_SMALL, 14.0).color(muted).help(t::library_file_here()) } else { el().size(14.0, 14.0) });
+                let mark = marks.then(|| if here { icon(&ic::CHECK_SMALL, MARK).color(muted).help(t::library_file_here()) } else { el().size(MARK, MARK) });
                 let words = table::title(&r.title, &tkit);
                 let label = if here { t::library_label_with_state(&r.title, t::library_file_here()) } else { r.title.clone() };
-                Cell::el(row().gap(6.0).center_y().w_full().min_w(0.0).children(mark).child(words)).label(label)
+                Cell::el(row().gap(MARK_GAP).center_y().w_full().min_w(0.0).children(mark).child(words)).label(label)
             }
             Some(Column::CitationKey) => Cell::el(text(item.key.clone()).font(key_font).color(muted).truncate().help_when_truncated(item.key.clone()).min_w(0.0)).label(item.key.clone()),
             Some(c) => Cell::text(columns::said(r, item, c, None).into_owned()).color(muted),
@@ -225,13 +229,27 @@ fn entries(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
         let picked = of(s).map(|i| &s.library.files.open[i]).is_some_and(|d| d.table.is_selected(&d.row_id(at)));
         table::filled(e, picked, dark).on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| menu(s, at, p.into()))
     })
-    .on_sort(|s: &mut App, col, dir, tx| super::sort_by(s, col, dir, tx))
     .on_select(|s: &mut App, _id, _| {
         super::commit(s);
-    })
-    .on_column_resize_end(|s: &mut App, _, _| save_columns(s))
-    .on_header_secondary_press(|s: &mut App, col, p, _| columns_menu(s, col, p.into()));
+    });
     table::laid(tb, s, k)
+}
+
+/// How wide column `c` is with every entry the file `id` lists shown whole: scrolled out of view
+/// or not.
+pub fn widest(s: &App, id: u64, c: Column, k: &Kit) -> f32 {
+    let Some((d, held)) = s.library.files.open.iter().find(|d| d.id == id).and_then(|d| Some((d, d.content.as_ref()?))) else { return 0.0 };
+    let look = table::style(k);
+    let mark = if d.here.is_empty() { 0.0 } else { MARK + MARK_GAP };
+    let width = |at: usize| {
+        let (r, item) = (&held.now.rows[at], &held.now.items[at]);
+        match c {
+            Column::Title => mark + columns::measure(&r.title, table::title_font(k)),
+            Column::CitationKey => columns::measure(&item.key, look.mono),
+            c => columns::measure(&columns::said(r, item, c, None), look.font),
+        }
+    };
+    d.visible.iter().map(|&at| width(at)).fold(0.0, f32::max)
 }
 
 /// What a right-click on an entry offers, for all those selected.
@@ -284,41 +302,39 @@ const KEPT: &str = "reference-file-columns";
 struct Kept {
     shown: Vec<String>,
     widths: Vec<(String, f32)>,
+    order: Vec<String>,
+}
+
+/// The columns a file's table has at first: the key and the title before the others.
+pub fn usual_columns(table: &mut TableState) {
+    columns::show_only(table, &COLUMNS);
+    let first = [Column::CitationKey, Column::Title];
+    table.set_column_order(first.into_iter().chain(Column::ALL.into_iter().filter(|c| !first.contains(c))).map(|c| c.id().to_string()));
 }
 
 /// The columns as last left, in a new file's table.
-pub fn put_columns(table: &mut rune_kit::TableState) {
-    let kept: Option<Kept> = crate::config::state().get(KEPT);
-    let shown: Vec<Column> = kept.as_ref().map_or_else(|| COLUMNS.to_vec(), |c| c.shown.iter().filter_map(|id| Column::from_id(id)).collect());
+pub fn put_columns(table: &mut TableState) {
+    usual_columns(table);
+    let Some(kept) = crate::config::state().get::<Kept>(KEPT) else { return };
+    let shown: Vec<Column> = kept.shown.iter().filter_map(|id| Column::from_id(id)).collect();
     columns::show_only(table, &shown);
-    let first = [Column::CitationKey, Column::Title];
-    table.set_column_order(first.into_iter().chain(Column::ALL.into_iter().filter(|c| !first.contains(c))).map(|c| c.id().to_string()));
-    for (id, w) in kept.into_iter().flat_map(|c| c.widths).filter(|(id, w)| w.is_finite() && *w > 0.0 && Column::from_id(id).is_some()) {
+    if !kept.order.is_empty() {
+        table.set_column_order(kept.order);
+    }
+    for (id, w) in kept.widths.into_iter().filter(|(id, w)| w.is_finite() && *w > 0.0 && Column::from_id(id).is_some()) {
         table.set_column_width(id, w);
     }
 }
 
-fn save_columns(s: &App) {
-    let Some(d) = doc(s) else { return };
-    let shown = Column::ALL.into_iter().filter(|c| !d.table.is_column_hidden(c.id())).map(|c| c.id().to_string()).collect();
-    let widths = Column::ALL.into_iter().filter_map(|c| Some((c.id().to_string(), d.table.column_width(c.id())?))).collect();
-    if let Err(e) = crate::config::state().set(KEPT, &Kept { shown, widths }) {
+pub fn save_columns(table: &TableState) {
+    let shown = Column::ALL.into_iter().filter(|c| !table.is_column_hidden(c.id())).map(|c| c.id().to_string()).collect();
+    let widths = Column::ALL.into_iter().filter_map(|c| Some((c.id().to_string(), table.column_width(c.id())?))).collect();
+    if let Err(e) = crate::config::state().set(KEPT, &Kept { shown, widths, order: table.column_order().to_vec() }) {
         tracing::warn!("couldn't keep the reference files' columns: {e}");
     }
 }
 
 /// What a file's entries can have: nothing of the library's own (when added, read, annotated).
-fn offered(c: Column) -> bool {
+pub fn offers(c: Column) -> bool {
     !matches!(c, Column::Added | Column::Modified | Column::LastRead | Column::Attachment | Column::Annotations)
-}
-
-fn columns_menu(s: &mut App, column: &str, at: At) {
-    let Some(d) = doc(s) else { return };
-    let rows = columns::picker(Rows::new(), &d.table, offered);
-    let label = Column::from_id(column).map_or_default(columns::name);
-    crate::own_menu::open(s, label, rows.done(), at, |s, picked, _| {
-        let Some(d) = doc_mut(s) else { return };
-        columns::pick(&mut d.table, picked, &COLUMNS);
-        save_columns(s);
-    });
 }
