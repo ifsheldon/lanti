@@ -16,8 +16,8 @@
 # READER_RELEASE_URL   a URL (https://, http:// or file://) of a directory holding a release's
 #                      files and SHA256SUMS, instead of GitHub: a mirror or a local build
 #
-# Every download must match the release's SHA256SUMS. When this script carries a release key,
-# SHA256SUMS must carry its ed25519 signature, checked with OpenSSL 3 (SHA256SUMS.sig) or, where
+# Every download must match the release's SHA256SUMS, and SHA256SUMS must carry the ed25519 signature
+# of the release key this script holds, checked with OpenSSL 3 (SHA256SUMS.sig) or, where
 # there's none (stock macOS has LibreSSL, RHEL 8 OpenSSL 1.1), with ssh-keygen -Y verify from
 # OpenSSH 8.1 or later (SHA256SUMS.sshsig). With neither, nothing is installed unless
 # READER_ALLOW_UNVERIFIED=1 or --allow-unverified (sh -s -- --allow-unverified) says to go on
@@ -141,7 +141,7 @@ our_link() {
 
 # ours <file>: whether it is this app's CLI or, on Linux, the app itself, as this script puts them
 # there: a program, not a link to one, that holds the app's id. It isn't asked for its version: that
-# would run whatever has the name.
+# would run whatever has the name. The app's updater tells the same way (updater/linux.rs, `is_ours`).
 ours() {
   [ "$os" = linux ] && magic=7f454c46 || magic=cffaedfe
   [ -f "$1" ] && [ ! -L "$1" ] && [ "$(od -An -tx1 -N4 "$1" | tr -d ' \n')" = "$magic" ] &&
@@ -286,26 +286,24 @@ fetch SHA256SUMS || fail "no SHA256SUMS at $base"
 # The signature: OpenSSL 3, else ssh-keygen; a check that runs and fails always stops the install.
 verified=""
 unverified=""
-if [ -n "$signing_key" ]; then
-  if command -v openssl >/dev/null 2>&1 && openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
-    fetch SHA256SUMS.sig || fail "the release at $base is not signed (no SHA256SUMS.sig)"
-    printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$signing_key" > "$tmp/release.pub"
-    openssl pkeyutl -verify -pubin -inkey "$tmp/release.pub" -rawin -in "$tmp/SHA256SUMS" -sigfile "$tmp/SHA256SUMS.sig" >/dev/null 2>&1 ||
-      fail "SHA256SUMS does not carry the release key's signature; refusing to install"
-    verified="OpenSSL"
-  # OpenSSH before 8.1 has no -Y, and says so; any other failure is the signature's.
-  elif [ -n "$ssh_key" ] && command -v ssh-keygen >/dev/null 2>&1 && ! ssh-keygen -Y verify </dev/null 2>&1 | grep -qi -e 'illegal option' -e 'unknown option' -e 'unsupported operation'; then
-    fetch SHA256SUMS.sshsig || fail "the release at $base has no signature ssh-keygen reads (no SHA256SUMS.sshsig)"
-    printf 'release namespaces="%s" ssh-ed25519 %s\n' "$id" "$ssh_key" > "$tmp/signers"
-    ssh-keygen -Y verify -f "$tmp/signers" -I release -n "$id" -s "$tmp/SHA256SUMS.sshsig" < "$tmp/SHA256SUMS" >/dev/null 2>&1 ||
-      fail "SHA256SUMS does not carry the release key's signature; refusing to install"
-    verified="ssh-keygen"
-  else
-    unverified="$( (openssl version || echo "no openssl") 2>/dev/null | head -n 1), and no ssh-keygen with -Y verify"
-    [ -n "$allow_unverified" ] ||
-      fail "can't check the release's signature: that needs OpenSSL 3 or ssh-keygen from OpenSSH 8.1 or later, and this system has $unverified. Install one, or run again with READER_ALLOW_UNVERIFIED=1 (or sh -s -- --allow-unverified) to install on the checksums alone"
-    echo "$cli: warning: the release's signature was NOT verified ($unverified); the downloads are checked against SHA256SUMS only, as you asked." >&2
-  fi
+if command -v openssl >/dev/null 2>&1 && openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
+  fetch SHA256SUMS.sig || fail "the release at $base is not signed (no SHA256SUMS.sig)"
+  printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$signing_key" > "$tmp/release.pub"
+  openssl pkeyutl -verify -pubin -inkey "$tmp/release.pub" -rawin -in "$tmp/SHA256SUMS" -sigfile "$tmp/SHA256SUMS.sig" >/dev/null 2>&1 ||
+    fail "SHA256SUMS does not carry the release key's signature; refusing to install"
+  verified="OpenSSL"
+# OpenSSH before 8.1 has no -Y, and says so; any other failure is the signature's.
+elif command -v ssh-keygen >/dev/null 2>&1 && ! ssh-keygen -Y verify </dev/null 2>&1 | grep -qi -e 'illegal option' -e 'unknown option' -e 'unsupported operation'; then
+  fetch SHA256SUMS.sshsig || fail "the release at $base has no signature ssh-keygen reads (no SHA256SUMS.sshsig)"
+  printf 'release namespaces="%s" ssh-ed25519 %s\n' "$id" "$ssh_key" > "$tmp/signers"
+  ssh-keygen -Y verify -f "$tmp/signers" -I release -n "$id" -s "$tmp/SHA256SUMS.sshsig" < "$tmp/SHA256SUMS" >/dev/null 2>&1 ||
+    fail "SHA256SUMS does not carry the release key's signature; refusing to install"
+  verified="ssh-keygen"
+else
+  unverified="$( (openssl version || echo "no openssl") 2>/dev/null | head -n 1), and no ssh-keygen with -Y verify"
+  [ -n "$allow_unverified" ] ||
+    fail "can't check the release's signature: that needs OpenSSL 3 or ssh-keygen from OpenSSH 8.1 or later, and this system has $unverified. Install one, or run again with READER_ALLOW_UNVERIFIED=1 (or sh -s -- --allow-unverified) to install on the checksums alone"
+  echo "$cli: warning: the release's signature was NOT verified ($unverified); the downloads are checked against SHA256SUMS only, as you asked." >&2
 fi
 [ -z "$verified" ] || echo "Verified the release's signature ($verified)."
 
