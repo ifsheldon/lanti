@@ -144,12 +144,24 @@ pub(super) fn drop_doc(s: &mut App, id: u64) {
         }
     }
     follow(s);
+    recent(s, d);
+    s.mark_dirty();
+}
+
+/// The window closed while others go on: its files are closed with it.
+pub(in crate::library) fn window_closed(s: &mut App) {
+    for d in std::mem::take(&mut s.library.files.open).into_iter().rev() {
+        recent(s, d);
+    }
+}
+
+/// A file closed goes first among the recent ones, unless it couldn't be read.
+fn recent(s: &mut App, d: Doc) {
     if crate::recents::enabled() && d.broken.is_none() {
         s.recent.retain(|p| *p != d.path);
         s.recent.insert(0, d.path);
         s.recent.truncate(crate::app::RECENT);
     }
-    s.mark_dirty();
 }
 
 thread_local! {

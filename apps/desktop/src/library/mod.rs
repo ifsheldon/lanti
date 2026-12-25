@@ -226,11 +226,15 @@ pub fn on_quit(s: &mut App) {
     remember::store(s).flush();
 }
 
-/// The window closed: what is being typed in it written, the places of its library attachments kept.
+/// The window closed: what is being typed in it written, the places of its library attachments kept,
+/// its reference files among the recent ones when the app goes on.
 pub fn on_close(s: &mut App) {
     catch_up(s);
     fields::settle_all(s);
     remember::save_all(s);
+    if s.shared.windows.count() > 1 {
+        reffile::window_closed(s);
+    }
     annotations::window_closed(s.id);
 }
 
