@@ -230,7 +230,7 @@ const FIELD_MAP: &[(&str, Map)] = &[
     ("custom6", by(&[("legalStatus", &["patent"])])),
     ("pub-location", Map::ByType { default: Some("place"), exclude: &["conferencePaper"], types: &[] }),
     ("pub-dates", by_default("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
-    ("edition", by_default("edition", &[("session", &["bill", "hearing", "statute"]), ("version", &["computerProgram"])])),
+    ("edition", by_default("edition", &[("session", &["bill", "hearing", "statute"]), ("versionNumber", &["computerProgram"])])),
     ("issue", by_default("issue", &[("numberOfVolumes", &["bookSection"])])),
     (
         "misc1",

@@ -189,7 +189,7 @@ const FIELDS: &[(&str, Map)] = &[
     ("U6", by(&[("legalStatus", &["patent"])])),
     ("PP", Map::ByType { default: Some("place"), exclude: &["conferencePaper"], types: &[] }),
     ("FD", by_default("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
-    ("ED", by_default("edition", &[("session", &["bill", "hearing", "statute"]), ("version", &["computerProgram"])])),
+    ("ED", by_default("edition", &[("session", &["bill", "hearing", "statute"]), ("versionNumber", &["computerProgram"])])),
     ("LA", by_default("language", &[("programmingLanguage", &["computerProgram"])])),
     (
         "CL",
