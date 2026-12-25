@@ -150,6 +150,9 @@ pub(super) fn take(s: &mut App, w: &Went) {
     st.blank.went(w);
     st.ingest.went(st.current.as_deref(), w);
     st.exchange.went(w);
+    if let Some(i) = &mut st.folder {
+        i.went(w);
+    }
     // The papers of another project may be on the shelf.
     st.shelf.stale = true;
     if let Some(e) = &mut st.explaining {

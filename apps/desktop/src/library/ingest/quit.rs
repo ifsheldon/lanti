@@ -2,6 +2,7 @@
 //! file being written: the question, and its answers.
 
 use crate::library::back::Back;
+use crate::library::folder;
 use crate::app::App;
 use crate::edit::Closing;
 use rune::Tx;
@@ -38,7 +39,7 @@ pub fn holds_quit(s: &mut App, how: Closing) -> bool {
 
 fn busy(s: &App) -> bool {
     let back = &s.library.back;
-    left(back) > 0 || back.moves.borrow().busy() || back.trash.borrow().busy() || back.exporting.borrow().busy() || back.exchanging.borrow().busy()
+    left(back) > 0 || back.moves.borrow().busy() || back.trash.borrow().busy() || back.exporting.borrow().busy() || back.exchanging.borrow().busy() || folder::making(s)
 }
 
 /// Items still coming in: papers being added, and an import's.

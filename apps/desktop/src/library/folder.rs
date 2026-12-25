@@ -9,8 +9,9 @@
 //! as any that are dropped (`ingest`).
 
 use super::jobs::Job;
+use super::went::Went;
 use super::why::why;
-use super::{Failed, KEEP_SHOWN, ask, ingest, name_of, notice, projects, reffile};
+use super::{Failed, KEEP_SHOWN, ask, collections, ingest, name_of, notice, projects, reffile};
 use crate::app::App;
 use crate::chrome;
 use lanti_library::ingest::folder::{self, Found};
@@ -36,8 +37,8 @@ enum View {
     Found(Arc<Found>),
     /// Nothing to import: why, and whether the folder can be opened as a project.
     Not { words: String, project: bool },
-    /// The person said yes: its collections being made.
-    Making(Job<Made>),
+    /// The person said yes: its collections being made, under this one.
+    Making(Job<Made>, String),
 }
 
 /// The collections made, each with the PDFs that go into it, and the folders whose collection
@@ -45,6 +46,13 @@ enum View {
 struct Made {
     into: Vec<(String, Vec<PathBuf>)>,
     failed: Vec<(String, Error)>,
+}
+
+impl Import {
+    /// The collection it goes into is elsewhere now perhaps.
+    pub(super) fn went(&mut self, w: &Went) {
+        ingest::into(w, &mut self.root, &mut self.collection);
+    }
 }
 
 /// The command: a folder chosen, to go into the collection picked.
@@ -74,12 +82,21 @@ pub(super) fn only(paths: &[PathBuf]) -> Option<&Path> {
 
 /// Look through `dir` for what to add to `collection` of the project at `root`, then ask.
 pub(super) fn look(s: &mut App, dir: PathBuf, root: PathBuf, collection: String) {
+    // The one said yes to isn't dropped for another: its PDFs are the queue's in a moment.
+    if making(s) {
+        return;
+    }
     let (at, to) = (dir.clone(), root.clone());
     let job = Job::spawn("library-folder", move || {
         let p = Project::open(&to, crate::brand::PROJECT_FILE)?;
         folder::look(&at, &p, crate::brand::PROJECT_FILE)
     });
     s.library.folder = Some(Import { dir, root, collection, view: View::Looking { job, since: Instant::now(), slow: false } });
+}
+
+/// One is on its way to the queue: quitting waits for it.
+pub(super) fn making(s: &App) -> bool {
+    matches!(s.library.folder, Some(Import { view: View::Making(..), .. }))
 }
 
 fn close(s: &mut App) {
@@ -90,8 +107,8 @@ fn close(s: &mut App) {
 fn go(s: &mut App) {
     let Some(i) = &mut s.library.folder else { return };
     let View::Found(found) = &i.view else { return };
-    let (found, root, under) = (Arc::clone(found), i.root.clone(), super::collections::parts(&i.collection));
-    i.view = View::Making(Job::spawn("library-folder", move || {
+    let (found, root, under) = (Arc::clone(found), i.root.clone(), collections::parts(&i.collection));
+    let job = Job::spawn("library-folder", move || {
         let mut made = Made { into: Vec::new(), failed: Vec::new() };
         let p = match Project::open(&root, crate::brand::PROJECT_FILE) {
             Ok(p) => p,
@@ -107,7 +124,8 @@ fn go(s: &mut App) {
             }
         }
         made
-    }));
+    });
+    i.view = View::Making(job, i.collection.clone());
 }
 
 /// The folder is a project: used where it is.
@@ -140,12 +158,16 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             }
             *slow
         }
-        View::Making(job) => {
+        View::Making(job, under) => {
             let Some(made) = job.poll() else { return false };
-            let (dir, root) = (i.dir.clone(), i.root.clone());
+            let (dir, root, now, under) = (i.dir.clone(), i.root.clone(), i.collection.clone(), std::mem::take(under));
             s.library.folder = None;
             let failed = match made {
-                Ok(made) => {
+                Ok(mut made) => {
+                    // The collection they are in may have been renamed since.
+                    for (c, _) in &mut made.into {
+                        *c = collections::moved_to(c, &under, &now).unwrap_or_else(|| std::mem::take(c));
+                    }
                     ingest::add_folder(s, &root, made.into);
                     made.failed
                 }
@@ -169,7 +191,7 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let cancel = || ask::cancel("library-folder-cancel", close, k);
     match &i.view {
         // Under a moment, nothing shows (interaction.md: never a flash of a placeholder).
-        View::Looking { slow: false, .. } | View::Making(_) => {}
+        View::Looking { slow: false, .. } | View::Making(..) => {}
         View::Looking { .. } => {
             let words = text(t::library_folder_looking()).font(k.ty.ui).color(k.c.text_muted).wrap().shrink();
             let looking = row().role("status").w_full().px(16.0).gap(8.0).center_y().child(Spinner::new().size(14.0).color(chrome::progress(k, k.c.icon_muted)).build(k)).child(words);
@@ -186,7 +208,7 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let n = f.count();
             let mut lines = vec![t::library_folder_about(n as u64, s.library.back.name_of(&i.root))];
             if !i.collection.is_empty() {
-                lines.push(t::library_folder_into(super::links::shown(&super::collections::parts(&i.collection))));
+                lines.push(t::library_folder_into(super::links::shown(&collections::parts(&i.collection))));
             }
             if f.pdfs.iter().any(|(parts, _)| !parts.is_empty()) {
                 lines.push(t::library_folder_collections().to_string());

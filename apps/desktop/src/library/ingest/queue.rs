@@ -111,7 +111,7 @@ impl Job {
 }
 
 /// The collection of the project at `root` that something goes into, elsewhere now perhaps.
-pub(super) fn into(w: &Went, root: &mut PathBuf, collection: &mut String) -> bool {
+pub(in crate::library) fn into(w: &Went, root: &mut PathBuf, collection: &mut String) -> bool {
     let Some((there, What::Collection(now))) = w.what(root, &What::Collection(collections::parts(collection))) else { return false };
     (*root, *collection) = (there.to_path_buf(), now.join("/"));
     true
