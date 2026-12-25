@@ -39,10 +39,10 @@ rm -f "$cli" "$setup" "$portable" "$out/SHA256SUMS"
 
 rustup target add "$triple" >&2
 # The app carries DXC (src/portable.rs), which DX12 compiles its shaders with (FXC otherwise,
-# slower and wrong on some GPUs): the Windows SDK's, or READER_DXC's, signed by Microsoft. The CLI
-# draws nothing on the GPU.
-dxc=${READER_DXC:-"/c/Program Files (x86)/Windows Kits/10/Redist/D3D/$label/dxcompiler.dll"}
-[ -f "$dxc" ] || { echo "No dxcompiler.dll at $dxc (the Windows SDK's; READER_DXC names another)." >&2; exit 1; }
+# slower and wrong on some GPUs): the one fetch-dxc.sh gets, or READER_DXC's, signed by Microsoft.
+# The CLI draws nothing on the GPU.
+dxc=${READER_DXC:-$(scripts/fetch-dxc.sh "$label")}
+[ -f "$dxc" ] || { echo "No dxcompiler.dll at $dxc." >&2; exit 1; }
 signer=$(powershell.exe -NoProfile -Command "\$s = Get-AuthenticodeSignature '$(cygpath -w "$dxc")'; if (\$s.Status -eq 'Valid') { \$s.SignerCertificate.Subject }" | tr -d '\r')
 case "$signer" in
   *"O=Microsoft Corporation"*) ;;
