@@ -14,7 +14,7 @@ inside() { # a script in a session bus, home and runtime folder of its own
   cat "$r/out" 2>/dev/null || true
   cp "$r/session.log" work/session.log 2>/dev/null || true
   [ $c = 0 ] || { echo "$1 failed ($c): work/$1.err, work/session.log, work/pics"; grep -E '^(\w*Error|no GPU)' "work/$1.err" || true; }
-  rm -rf "$r"; return $c; }
+  rm -rf "$r" 2>/dev/null || { sleep 2; rm -rf "$r" || true; }; return $c; }   # a service of the desktop may still be writing as it ends
 stamp=$(date +%F-%H%M)
 case ${1:-} in
   apps) R=${2:-$REPO}; (cd "$R" && ~/.cargo/bin/cargo build --release -p lanti-desktop -p lanti-cli); mkdir -p apps/lanti; cp "$R"/target/release/{lanti,lanti-desktop} apps/lanti/
