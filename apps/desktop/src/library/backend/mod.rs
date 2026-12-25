@@ -12,9 +12,24 @@
 //! All of it is on the UI thread, one change after another, so nothing here can race. Borrows
 //! are kept inside a function each: none is held while another part is asked.
 
-use super::jobs::{Asked, Job};
-use super::moved::Moved;
-use super::{Failed, KnownProject, Load, clip, complete, errors, exchange, export, ingest, moves, notice, projects, remember, shelf, trace, trash, undo, watch, zotero};
+pub mod changes;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod connector;
+pub mod jobs;
+pub mod moved;
+pub mod moves;
+pub mod platform;
+pub mod remember;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod resident;
+pub mod trash;
+pub mod undo;
+pub mod watch;
+pub mod watched_files;
+
+use jobs::{Asked, Job};
+use moved::Moved;
+use super::{Failed, KnownProject, Load, clip, complete, errors, exchange, export, ingest, notice, projects, shelf, trace, zotero};
 use crate::windows::{Id, Windows};
 use lanti_library::index::{Index, ReadItem, read_items};
 use lanti_library::listing::Listing;

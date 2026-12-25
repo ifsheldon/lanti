@@ -353,7 +353,7 @@ fn signature(color: Color) -> El {
     const WIDE: f32 = 91.0;
     let art = ICON.get_or_init(|| {
         // From its path on: a comment is an element never closed to Rune's icons, and hides the rest.
-        let file = include_str!("../../assets/signature.svg");
+        let file = include_str!("../../../assets/signature.svg");
         let body = file.find("<path").zip(file.rfind("</svg>")).and_then(|(from, to)| file.get(from..to)).unwrap_or("");
         Icon { name: "signature", view: VIEW.0, body }
     });

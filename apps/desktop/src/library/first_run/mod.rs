@@ -8,6 +8,11 @@
 //! a drop on another project leaves the library and whether copies and links are explained before
 //! one is made (`links`), which only Settings has.
 
+#[cfg(target_arch = "wasm32")]
+pub mod sample;
+pub mod tour;
+pub mod welcome;
+
 use super::jobs::Job;
 use super::projects::{self, Refused};
 use crate::app::App;

@@ -17,10 +17,15 @@
 //! (`ask_save`), and the tab goes on as that copy (`leaving`). Every write the app makes goes
 //! through `files`, which refuses an attachment (`guard`).
 
-#[path = "follow.rs"]
+pub mod areas;
+pub mod edit_mode;
+pub mod exchange;
+pub mod list;
+#[cfg(feature = "ocr-native")]
+pub mod ocr;
+
 mod retarget;
 mod ops;
-#[path = "own.rs"]
 mod embedded;
 mod save_copy;
 mod watch;

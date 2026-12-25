@@ -20,6 +20,12 @@
 //! the project shows its rows, and each item as it comes in. What came of an input is said in the
 //! window that added it ([`Adds`]).
 
+pub mod by_hand;
+pub mod complete;
+pub mod folder;
+#[cfg_attr(target_arch = "wasm32", path = "../../off/library_zotero.rs")]
+pub mod zotero;
+
 mod input;
 mod outcome;
 mod pump;

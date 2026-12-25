@@ -232,9 +232,9 @@ fn tray(app: rune::AppHandle<()>) -> Option<Tray> {
     // The mark alone, 22 points at twice the size: macOS and Windows colour it
     // after their bar. Linux's bars don't: the app's own icon there.
     let icon = if cfg!(target_os = "linux") {
-        TrayIcon::from_png(include_bytes!("../../assets/icon/png/icon-48.png"))
+        TrayIcon::from_png(include_bytes!("../../../assets/icon/png/icon-48.png"))
     } else {
-        TrayIcon::from_png(include_bytes!("../../assets/icon/png/tray-44.png")).map(|i| i.template(true))
+        TrayIcon::from_png(include_bytes!("../../../assets/icon/png/tray-44.png")).map(|i| i.template(true))
     };
     let spec = icon.map(|icon| {
         TraySpec::new(crate::brand::BUNDLE_ID, display_name(), icon)

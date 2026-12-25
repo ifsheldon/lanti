@@ -71,88 +71,50 @@
 )]
 
 mod actions;
-mod annotation_list;
 mod annotations;
-mod areas;
 mod ask;
-#[path = "back.rs"]
 mod backend;
-#[path = "blank.rs"]
-mod by_hand;
 mod clip;
-mod collections;
-mod column_drag;
-mod columns;
-mod complete;
-#[cfg(not(target_arch = "wasm32"))]
-mod connector;
-#[cfg_attr(not(feature = "fs"), path = "../off/library_default_files.rs")]
-mod default_files;
-#[path = "detail.rs"]
 mod details;
-#[path = "detail_fields.rs"]
-mod shown_fields;
-mod edit_mode;
 mod drop_layer;
-mod exchange;
+mod errors;
 mod export;
 mod field_editor;
-#[path = "fields.rs"]
-mod editing;
 mod first_run;
-mod folder;
-#[path = "follow.rs"]
-mod changes;
 pub mod hooks;
-#[cfg_attr(target_arch = "wasm32", path = "../off/library_import.rs")]
-#[cfg_attr(not(target_arch = "wasm32"), path = "import.rs")]
-mod zotero;
 mod ingest;
-mod jobs;
 mod links;
-#[path = "menu.rs"]
-mod row_menu;
-mod moves;
-#[path = "narrow.rs"]
-mod rows;
-mod network;
 mod notice;
-#[cfg(feature = "ocr-native")]
-mod ocr;
-mod platform;
-mod prefs;
-mod projects;
 mod poll;
+mod prefs;
 mod reffile;
-mod remember;
-#[cfg(not(target_arch = "wasm32"))]
-mod resident;
-mod row_drag;
+mod settings;
 mod shelf;
-#[cfg(target_arch = "wasm32")]
-mod sample;
 mod sidebar;
 mod state;
-#[path = "strip.rs"]
-mod tabs;
 mod table;
+mod tabs;
 mod titles;
-#[path = "tools.rs"]
-mod cli_and_skill;
-mod tour;
-mod trash;
-mod undo;
-#[path = "unread.rs"]
-mod unreadable;
 mod view;
-mod watch;
-mod watched_files;
-mod welcome;
-#[path = "went.rs"]
-mod moved;
-#[path = "why.rs"]
-mod errors;
 
+use backend::{changes, jobs, moved, moves, platform, remember, trash, undo, watch, watched_files};
+#[cfg(not(target_arch = "wasm32"))]
+use backend::connector;
+#[cfg(not(target_arch = "wasm32"))]
+use backend::resident;
+use table::{column_drag, columns, row_drag, row_menu, rows, unreadable};
+use sidebar::{collections, projects};
+use details::{editing, shown_fields};
+use annotations::{areas, edit_mode, exchange, list as annotation_list};
+#[cfg(feature = "ocr-native")]
+use annotations::ocr;
+use ingest::{by_hand, complete, folder};
+use ingest::zotero;
+use first_run::{tour, welcome};
+#[cfg(target_arch = "wasm32")]
+use first_run::sample;
+use settings::{cli_and_skill, network};
+use settings::default_files;
 use actions::{can_add, copy_bibtex, copy_key, import_folder, import_zotero, main_attachment, open_item, open_selected, reveal, reveal_path, targets, toggle_read};
 use first_run::user_name;
 use hooks::ON_DISK;

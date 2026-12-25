@@ -1,7 +1,13 @@
 //! What the library's table and a reference file's have in common: how they look, and the search
 //! field over each, whose arrows move through its rows.
 
-use super::columns;
+pub mod column_drag;
+pub mod columns;
+pub mod row_drag;
+pub mod row_menu;
+pub mod rows;
+pub mod unreadable;
+
 use crate::app::App;
 use crate::tokens;
 use rune::{El, Key, KeyEvent, TextEdit, Tx, icon, row, text, text_input};

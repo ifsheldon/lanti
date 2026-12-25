@@ -5,6 +5,9 @@
 //! each can take the drop, and the other projects take the tags' place. The folds are drawn
 //! over, not changed: the tree is as it was when the drag ends.
 
+pub mod collections;
+pub mod projects;
+
 use super::{Pick, State};
 use crate::app::App;
 use reader_i18n::t;

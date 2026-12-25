@@ -3,10 +3,13 @@
 //! entry's fields edit in place: a click puts the field's text in an editor, Return or leaving it
 //! writes `ref.bib` at once (no Save), Esc puts it back. Tags are added and taken off here too.
 
-use super::shown_fields::{self, ABSTRACT, TYPE};
+pub mod editing;
+pub mod shown_fields;
+
+use shown_fields::{ABSTRACT, TYPE};
 use super::by_hand;
 use super::field_editor::{self, AUTHORS, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
-use super::editing::{self, Editor, What};
+use editing::{Editor, What};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
