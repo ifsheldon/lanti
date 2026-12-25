@@ -92,7 +92,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
         .group()
         .item_if(super::ON_DISK && all_links && out_of.is_none(), on_delete(MenuItem::new("unlink", t::library_remove_links()), true))
         .item_if(out_of.is_some(), on_delete(MenuItem::new("take-out", t::library_take_out(out_of.unwrap_or_default())), all_links))
-        .item_if(super::ON_DISK && ours, on_delete(MenuItem::new("trash", t::library_move_to_trash()).icon(&ic::TRASH).danger(), links == 0))
+        .item_if(super::ON_DISK && ours, on_delete(MenuItem::new("trash", super::trash::words::MOVE.text()).icon(&ic::TRASH).danger(), links == 0))
         .done();
     let id = id.to_string();
     crate::own_menu::open(s, t::library_tab(), rows, at, move |s, picked, tx| {

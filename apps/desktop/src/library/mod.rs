@@ -126,7 +126,7 @@ mod strip;
 pub mod titles;
 pub mod tools;
 pub mod tour;
-mod trash;
+pub(crate) mod trash;
 mod unread;
 pub mod view;
 mod watch;

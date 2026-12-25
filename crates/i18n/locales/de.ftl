@@ -3448,6 +3448,18 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } Einträge wurden in den Papierkorb gelegt.
 }
 library-couldnt-trash = { $key } konnte nicht in den Papierkorb gelegt werden
+library-move-to-recycle-bin = In den Papierkorb legen
+library-undo-recycle = In den Papierkorb legen widerrufen
+library-moved-to-recycle-bin = { $key } wurde in den Papierkorb gelegt.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] { $count } Eintrag wurde in den Papierkorb gelegt.
+   *[other] { $count } Einträge wurden in den Papierkorb gelegt.
+}
+library-couldnt-recycle = { $key } konnte nicht in den Papierkorb gelegt werden
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } und { $count } Eintrag darin wurden in den Papierkorb gelegt.
+   *[other] { $name } und { $count } Einträge darin wurden in den Papierkorb gelegt.
+}
 library-couldnt-watch = Die Ordner der Bibliothek können nicht überwacht werden: Änderungen außerhalb der App erscheinen, wenn du das Projekt erneut öffnest
 library-couldnt-relocate = Die Anmerkungen von { $key } konnten nicht ins neue PDF übernommen werden
 library-rename-key = Zitierschlüssel umbenennen

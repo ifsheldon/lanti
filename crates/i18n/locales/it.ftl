@@ -3499,6 +3499,18 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } elementi spostati nel cestino.
 }
 library-couldnt-trash = Impossibile spostare { $key } nel cestino
+library-move-to-recycle-bin = Sposta nel cestino
+library-undo-recycle = Annulla spostamento nel cestino
+library-moved-to-recycle-bin = { $key } spostato nel cestino.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] { $count } elemento spostato nel cestino.
+   *[other] { $count } elementi spostati nel cestino.
+}
+library-couldnt-recycle = Impossibile spostare { $key } nel cestino
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } e il { $count } elemento che contiene spostati nel cestino.
+   *[other] { $name } e i { $count } elementi che contiene spostati nel cestino.
+}
 library-couldnt-watch = Impossibile seguire le cartelle della libreria: le modifiche fatte fuori dall’app compariranno riaprendo il progetto
 library-couldnt-relocate = Impossibile collocare le annotazioni di { $key } sul nuovo PDF
 library-rename-key = Rinomina chiave di citazione

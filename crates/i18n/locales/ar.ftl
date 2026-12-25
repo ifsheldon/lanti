@@ -3795,6 +3795,24 @@ library-moved-many-to-trash = { $count ->
    *[other] نُقل { $count } عنصر إلى سلة المهملات.
 }
 library-couldnt-trash = تعذّر نقل { $key } إلى سلة المهملات
+library-move-to-recycle-bin = نقل إلى سلة المحذوفات
+library-undo-recycle = التراجع عن النقل إلى سلة المحذوفات
+library-moved-to-recycle-bin = نُقل { $key } إلى سلة المحذوفات.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] نُقل عنصر واحد إلى سلة المحذوفات.
+    [two] نُقل عنصران إلى سلة المحذوفات.
+    [few] نُقلت { $count } عناصر إلى سلة المحذوفات.
+    [many] نُقل { $count } عنصرًا إلى سلة المحذوفات.
+   *[other] نُقل { $count } عنصر إلى سلة المحذوفات.
+}
+library-couldnt-recycle = تعذّر نقل { $key } إلى سلة المحذوفات
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] نُقلت { $name } والعنصر الذي فيها إلى سلة المحذوفات.
+    [two] نُقلت { $name } والعنصران اللذان فيها إلى سلة المحذوفات.
+    [few] نُقلت { $name } و{ $count } عناصر فيها إلى سلة المحذوفات.
+    [many] نُقلت { $name } و{ $count } عنصرًا فيها إلى سلة المحذوفات.
+   *[other] نُقلت { $name } و{ $count } عنصر فيها إلى سلة المحذوفات.
+}
 library-couldnt-watch = تعذّرت مراقبة مجلدات المكتبة: تظهر التغييرات التي تُجرى خارج التطبيق عند فتح المشروع مرة أخرى
 library-couldnt-relocate = تعذّر وضع تعليقات { $key } على ملف PDF الجديد
 library-rename-key = تغيير مفتاح الاستشهاد

@@ -3416,6 +3416,15 @@ library-undo-delete = ट्रैश में डालना पूर्व�
 library-moved-to-trash = { $key } ट्रैश में डाला गया।
 library-moved-many-to-trash = { $count } आइटम ट्रैश में डाले गए।
 library-couldnt-trash = { $key } ट्रैश में नहीं डाला जा सका
+library-move-to-recycle-bin = रीसायकल बिन में डालें
+library-undo-recycle = रीसायकल बिन में डालना पूर्ववत करें
+library-moved-to-recycle-bin = { $key } रीसायकल बिन में डाला गया।
+library-moved-many-to-recycle-bin = { $count } आइटम रीसायकल बिन में डाले गए।
+library-couldnt-recycle = { $key } रीसायकल बिन में नहीं डाला जा सका
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } और उसमें का { $count } आइटम रीसायकल बिन में डाले गए।
+   *[other] { $name } और उसमें के { $count } आइटम रीसायकल बिन में डाले गए।
+}
 library-couldnt-watch = लाइब्रेरी के फ़ोल्डरों पर नज़र नहीं रखी जा सकी: ऐप के बाहर किए गए बदलाव प्रोजेक्ट फिर खोलने पर दिखेंगे
 library-couldnt-relocate = { $key } के एनोटेशन नई PDF पर नहीं रखे जा सके
 library-rename-key = उद्धरण कुंजी का नाम बदलें

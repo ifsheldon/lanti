@@ -3499,6 +3499,18 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } itens foram movidos para o Lixo.
 }
 library-couldnt-trash = Não foi possível mover { $key } para o Lixo
+library-move-to-recycle-bin = Mover para a Lixeira
+library-undo-recycle = Desfazer envio para a Lixeira
+library-moved-to-recycle-bin = { $key } foi movido para a Lixeira.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] { $count } item foi movido para a Lixeira.
+   *[other] { $count } itens foram movidos para a Lixeira.
+}
+library-couldnt-recycle = Não foi possível mover { $key } para a Lixeira
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } e o { $count } item dentro dela foram movidos para a Lixeira.
+   *[other] { $name } e os { $count } itens dentro dela foram movidos para a Lixeira.
+}
 library-couldnt-watch = Não foi possível acompanhar as pastas da biblioteca: mudanças feitas fora do app aparecem ao abrir o projeto de novo
 library-couldnt-relocate = Não foi possível colocar as anotações de { $key } no novo PDF
 library-rename-key = Renomear chave de citação

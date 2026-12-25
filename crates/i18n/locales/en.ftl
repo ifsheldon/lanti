@@ -5418,6 +5418,19 @@ library-moved-many-to-trash = { $count ->
 }
 # Library view: error when an item's folder can't be moved to the trash (it comes back in the list); why is under it.
 library-couldnt-trash = Couldn’t move { $key } to the Trash
+# On Windows: library-move-to-trash and those after it, with what Windows calls it in your language (the Recycle Bin).
+library-move-to-recycle-bin = Move to Recycle Bin
+library-undo-recycle = Undo move to Recycle Bin
+library-moved-to-recycle-bin = Moved { $key } to the Recycle Bin.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] Moved { $count } item to the Recycle Bin.
+   *[other] Moved { $count } items to the Recycle Bin.
+}
+library-couldnt-recycle = Couldn’t move { $key } to the Recycle Bin
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] Moved { $name } and the { $count } item in it to the Recycle Bin.
+   *[other] Moved { $name } and the { $count } items in it to the Recycle Bin.
+}
 # Library view: error pill when the project's folders can't be watched, so changes made outside the app (an agent, a sync) won't show until it is opened again.
 library-couldnt-watch = Couldn’t watch the library’s folders: changes made outside the app show when you open the project again
 # Library view: error pill when, after Replace PDF (another arXiv version), the item's annotations couldn't be placed on the new PDF; they keep their old places.

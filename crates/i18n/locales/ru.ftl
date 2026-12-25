@@ -3631,6 +3631,20 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } записей перемещено в корзину.
 }
 library-couldnt-trash = Не удалось переместить { $key } в корзину
+library-move-to-recycle-bin = Переместить в корзину
+library-undo-recycle = Отменить перемещение в корзину
+library-moved-to-recycle-bin = { $key } перемещено в корзину.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] { $count } запись перемещена в корзину.
+    [few] { $count } записи перемещены в корзину.
+   *[other] { $count } записей перемещено в корзину.
+}
+library-couldnt-recycle = Не удалось переместить { $key } в корзину
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } и { $count } запись в ней перемещены в корзину.
+    [few] { $name } и { $count } записи в ней перемещены в корзину.
+   *[other] { $name } и { $count } записей в ней перемещены в корзину.
+}
 library-couldnt-watch = Не удалось следить за папками библиотеки: изменения, сделанные вне приложения, появятся, когда вы снова откроете проект
 library-couldnt-relocate = Не удалось перенести аннотации { $key } на новый PDF
 library-rename-key = Переименовать ключ цитирования

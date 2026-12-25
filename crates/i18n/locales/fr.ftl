@@ -3545,6 +3545,18 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } éléments ont été placés dans la corbeille.
 }
 library-couldnt-trash = Impossible de placer { $key } dans la corbeille
+library-move-to-recycle-bin = Placer dans la corbeille
+library-undo-recycle = Annuler le placement dans la corbeille
+library-moved-to-recycle-bin = { $key } a été placé dans la corbeille.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] { $count } élément a été placé dans la corbeille.
+   *[other] { $count } éléments ont été placés dans la corbeille.
+}
+library-couldnt-recycle = Impossible de placer { $key } dans la corbeille
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } et l’élément qu’elle contient ont été placés dans la corbeille.
+   *[other] { $name } et les { $count } éléments qu’elle contient ont été placés dans la corbeille.
+}
 library-couldnt-watch = Impossible de surveiller les dossiers de la bibliothèque : les modifications faites hors de l’app apparaîtront en rouvrant le projet
 library-couldnt-relocate = Impossible de placer les annotations de { $key } sur le nouveau PDF
 library-rename-key = Renommer la clé de citation
