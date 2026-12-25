@@ -3,7 +3,7 @@
 //! does, without the sidebar: a file has no collections.
 
 use crate::library::table::{self, columns};
-use crate::library::{drop_layer, notice, view as library};
+use crate::library::{drop_layer, kit, notice};
 use super::{COLUMNS, Doc, SEARCH, TABLE, detail, doc, doc_mut};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -31,26 +31,26 @@ const UNREAD_H: f32 = 96.0;
 pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let tk = tokens::tokens(dark);
     let room = width - 2.0 * crate::chrome::INSET;
-    let Some(d) = doc(s) else { return library::frame(el(), k, false) };
+    let Some(d) = doc(s) else { return kit::frame(el(), k, false) };
     let p = &s.library.panes;
-    let detail = p.detail_open && (width <= 0.0 || room - p.detail >= library::TABLE_MIN);
+    let detail = p.detail_open && (width <= 0.0 || room - p.detail >= kit::TABLE_MIN);
     let table_w = room - if detail { p.detail } else { 0.0 };
     let main = match (&d.content, &d.broken) {
-        (None, Some(why)) => library::empty(&t::library_file_couldnt_open(d.name()), why, None, k),
+        (None, Some(why)) => kit::empty(&t::library_file_couldnt_open(d.name()), why, None, k),
         (None, None) => col().key("file-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k)),
-        (Some(c), _) if c.now.rows.is_empty() => library::empty(t::library_file_empty(), t::library_file_empty_about(), None, k),
-        (Some(_), _) if d.visible.is_empty() => library::empty(t::library_no_match_title(), &t::library_no_match(d.search.text.trim()), None, k),
+        (Some(c), _) if c.now.rows.is_empty() => kit::empty(t::library_file_empty(), t::library_file_empty_about(), None, k),
+        (Some(_), _) if d.visible.is_empty() => kit::empty(t::library_no_match_title(), &t::library_no_match(d.search.text.trim()), None, k),
         (Some(_), _) => entries(s, d, k, dark, table_w),
     };
     let list = col().key("file-list").grow(1.0).h_full().min_w(0.0).children(unread(d, k)).children(becomes(d, k)).child(main);
     let mut middle = row().key("file-main").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).child(list);
     let entries = d.content.as_ref().is_some_and(|c| !c.now.rows.is_empty());
     if detail && entries {
-        middle = middle.child(detail::panel(s, d, k, dark).child(library::handle("file-detail-handle", true)));
+        middle = middle.child(detail::panel(s, d, k, dark).child(kit::handle("file-detail-handle", true)));
     }
-    let below: Vec<El> = notice::pill(s, k).into_iter().chain(library::failed_pill(s, k)).collect();
+    let below: Vec<El> = notice::pill(s, k).into_iter().chain(kit::failed_pill(s, k)).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
-    library::frame(col().key("file").w_full().grow(1.0).min_h(0.0).child(toolbar(s, d, k, detail)).child(middle).children(pills), k, false)
+    kit::frame(col().key("file").w_full().grow(1.0).min_h(0.0).child(toolbar(s, d, k, detail)).child(middle).children(pills), k, false)
 }
 
 fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
@@ -94,7 +94,7 @@ fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
             .key("file-add")
     });
     let (help, sign): (&str, &'static Icon) = if detail { (t::library_hide_details(), &ic::LAYOUT_RIGHT_FULL) } else { (t::library_show_details(), &ic::LAYOUT_RIGHT) };
-    let toggle = entries.map(|_| library::pane_toggle("file-details-toggle", sign, help, if detail { |s, _| library::set_pane(s, true, false) } else { |s, _| library::set_pane(s, true, true) }, k));
+    let toggle = entries.map(|_| kit::pane_toggle("file-details-toggle", sign, help, if detail { |s, _| kit::set_pane(s, true, false) } else { |s, _| kit::set_pane(s, true, true) }, k));
     row()
         .key("file-toolbar")
         .role("toolbar")
@@ -164,7 +164,7 @@ fn unread(d: &Doc, k: &Kit) -> Option<El> {
     });
     let lines = col().key("file-unread-lines").w_full().max_h(UNREAD_H).scroll(ScrollSpec::default()).child(col().w_full().gap(2.0).children(lines)).scroll_bar(k);
     let words = col().gap(2.0).child(text(t::library_file_unread(bad.len() as u64)).font(k.ty.small_medium).color(c.text_base).wrap()).child(lines);
-    Some(library::strip("file-unread", icon(&ic::WARNING, 16.0).color(c.warning.icon), words, k).items_start())
+    Some(kit::strip("file-unread", icon(&ic::WARNING, 16.0).color(c.warning.icon), words, k).items_start())
 }
 
 /// A file of a format that isn't changed where it is, changed: where the changes go.
@@ -172,7 +172,7 @@ fn becomes(d: &Doc, k: &Kit) -> Option<El> {
     let c = &k.c;
     let was = &d.origin.as_ref()?.shown.file;
     let words = text(t::library_file_becomes(was.format.name)).font(k.ty.small).color(c.text_muted).wrap();
-    Some(library::strip("file-becomes", icon(&ic::INFO, 16.0).color(c.icon_muted), words, k))
+    Some(kit::strip("file-becomes", icon(&ic::INFO, 16.0).color(c.icon_muted), words, k))
 }
 
 /// Move the selection `by` rows from the search field.

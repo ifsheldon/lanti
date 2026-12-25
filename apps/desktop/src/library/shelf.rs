@@ -10,7 +10,7 @@
 use super::backend::remember::{self, Status};
 use super::backend::{Backend, jobs};
 use super::tabs::{self, Front};
-use super::{KEEP_SHOWN, annotations, details, ingest, view};
+use super::{KEEP_SHOWN, annotations, details, ingest, kit};
 use crate::app::App;
 use crate::background::Lane;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -427,7 +427,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
         page = page.child(cards(vec![tile]).key("shelf-open-row"));
     }
     let scroll = col().key("shelf-scroll").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).scroll(rune::ScrollSpec::default()).child(col().w_full().items_center().child(page)).scroll_bar(k);
-    view::frame(col().w_full().h_full().child(toolbar(k)).child(scroll), k, false)
+    kit::frame(col().w_full().h_full().child(toolbar(k)).child(scroll), k, false)
 }
 
 /// What starts a PDF of its own.

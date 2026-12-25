@@ -83,6 +83,7 @@ mod field_editor;
 mod first_run;
 pub mod hooks;
 mod ingest;
+mod kit;
 mod links;
 mod notice;
 mod poll;

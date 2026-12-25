@@ -6,7 +6,7 @@
 
 use crate::library::backend::moved;
 use crate::library::details::{self, editing};
-use crate::library::{ingest, view};
+use crate::library::{ingest, kit};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::{Item, kind};
@@ -95,7 +95,7 @@ pub fn begin(s: &mut App, free: bool, tx: &mut Tx) {
     if s.library.selected_item().is_none_or(|i| i.dir != dir) {
         return;
     }
-    view::show_details(s);
+    kit::show_details(s);
     details::start_edit(s, &dir, "title", tx);
 }
 

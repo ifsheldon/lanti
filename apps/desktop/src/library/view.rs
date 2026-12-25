@@ -13,32 +13,19 @@ use super::backend::{remember, undo};
 use super::first_run::{self, welcome};
 use super::ingest::{self, by_hand, folder, zotero};
 use super::table::{self, column_drag, columns, row_drag, row_menu, unreadable};
-use super::{Load, Pick, SEARCH, TABLE, ask, clip, details, drop_layer, field_editor, links, notice, prefs, shelf, sidebar};
+use super::{Load, Pick, SEARCH, TABLE, ask, clip, details, drop_layer, field_editor, kit, links, notice, shelf, sidebar};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
 use lanti_library::columns::Column;
 use lanti_library::listing::Attached;
-use rune::{Align, Drag, El, Phase, Tx, col, el, icon, row, text, text_input};
+use rune::{Align, El, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, SortDir, Table};
 use rune_theme_opencode::icons as ic;
 use std::borrow::Cow;
 
-/// The frame's corners, as the reader's (`chrome::FRAME_RADIUS`).
-const FRAME_RADIUS: f32 = 10.0;
 /// What comes before a title in its cell: the unread dot, the attachment's mark and their gaps.
 pub(super) const UNREAD_MARK_W: f32 = 6.0 + 4.0 + 14.0 + 8.0;
-/// An empty state's paragraph: at most 64 Latin or 36 CJK characters wide (visual.md 3), so
-/// about 13 pt × 36 for either.
-const PARAGRAPH_W: f32 = 440.0;
-/// A pane's edge the pointer takes to resize it.
-const HANDLE_W: f32 = 6.0;
-/// Dragged this far under its narrowest, a pane is put away.
-const COLLAPSE: f32 = 64.0;
-/// Below this the last of the columns shown at first would be cut off: title 200, authors 80 and
-/// venue 64 at their narrowest, year 64 and added 100, tags 48, and a few points over. With more
-/// columns the table scrolls sideways.
-pub(super) const TABLE_MIN: f32 = 560.0;
 
 /// The width a body `width` wide leaves the table beside the panes shown.
 fn table_width(s: &App, width: f32, side: bool, detail: bool) -> f32 {
@@ -53,17 +40,17 @@ pub fn panes_shown(s: &App, width: f32) -> (bool, bool) {
     let p = &s.library.panes;
     let room = |side: bool, detail: bool| table_width(s, width, side, detail);
     // Before the window's size is known (0), as set.
-    if width <= 0.0 || room(p.side_open, p.detail_open) >= TABLE_MIN {
+    if width <= 0.0 || room(p.side_open, p.detail_open) >= kit::TABLE_MIN {
         return (p.side_open, p.detail_open);
     }
     // An item being filled in by hand has nowhere else to be typed into: the table gives way.
     if p.detail_open && s.library.selected_item().is_some_and(|i| by_hand::unfinished(s, i)) {
         return (false, true);
     }
-    if p.side_open && room(true, false) >= TABLE_MIN {
+    if p.side_open && room(true, false) >= kit::TABLE_MIN {
         return (true, false);
     }
-    (false, p.detail_open && room(false, true) >= TABLE_MIN)
+    (false, p.detail_open && room(false, true) >= kit::TABLE_MIN)
 }
 
 pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
@@ -80,7 +67,7 @@ fn content(s: &App, k: &Kit, dark: bool, width: f32) -> El {
         return shelf::body(s, k, dark, width);
     }
     if let Some(at) = welcome::up(s) {
-        return frame(welcome::screen(s, at, k, dark), k, false);
+        return kit::frame(welcome::screen(s, at, k, dark), k, false);
     }
     let st = &s.library;
     let (side, detail) = panes_shown(s, width);
@@ -96,54 +83,16 @@ fn content(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     };
     // Without the sidebar the frame brings its own row and insets (`frame`).
     if !side {
-        return drop_layer::body(frame(inner, k, false).children(floating));
+        return drop_layer::body(kit::frame(inner, k, false).children(floating));
     }
-    let sidebar = drop_layer::sidebar(sidebar::sidebar(s, k).child(handle("library-side-handle", false)), s, k);
-    drop_layer::body(row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).instant_changes().child(sidebar).child(frame(inner, k, true)))
+    let sidebar = drop_layer::sidebar(sidebar::sidebar(s, k).child(kit::handle("library-side-handle", false)), s, k);
+    drop_layer::body(row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).instant_changes().child(sidebar).child(kit::frame(inner, k, true)))
 }
 
 /// Whether the library's sidebar shows in a body `width` wide: the vertical tab rail draws its
 /// quiet divider beside it, as beside a document's sidebar (`rail::body`).
 pub fn sidebar_shown(s: &App, width: f32) -> bool {
     super::shown(s) && panes_shown(s, width).0
-}
-
-/// A pane's resizing edge: the pointer drags it 1:1 (interaction.md), within visual.md 7's range,
-/// and past its narrowest puts the pane away. `detail`: the details pane's (its leading edge).
-pub(super) fn handle(key: &'static str, detail: bool) -> El {
-    let pin = if detail { el().pin(Some(0.0), Some(0.0), None, Some(0.0)) } else { el().pin(None, Some(0.0), Some(0.0), Some(0.0)) };
-    pin.key(key).w(HANDLE_W).cursor(rune::Cursor::ResizeEw).on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
-        let p = &mut s.library.panes;
-        let (now, (_, lo, hi)) = if detail { (p.detail, prefs::DETAIL) } else { (p.side, prefs::SIDE) };
-        if d.phase == Phase::Down {
-            d.data = now;
-            return;
-        }
-        // The details pane grows to the start, the sidebar to the end; mirrored right to left.
-        let rtl = crate::i18n::direction() == rune::Direction::Rtl;
-        let dx = if detail != rtl { -d.dx } else { d.dx };
-        let want = d.data + dx;
-        tx.instant();
-        if want < lo - COLLAPSE {
-            if detail { p.detail_open = false } else { p.side_open = false }
-        } else if detail {
-            p.detail = want.clamp(lo, hi);
-        } else {
-            p.side = want.clamp(lo, hi);
-        }
-        if d.phase == Phase::Up {
-            super::save_prefs(s);
-        }
-    })
-}
-
-/// The raised frame the reader's pages sit in (`chrome::frame`), holding the library's view.
-pub(super) fn frame(content: El, k: &Kit, sidebar: bool) -> El {
-    let c = &k.c;
-    let inside = col().key("frame-clip").w_full().grow(1.0).min_h(0.0).clip_rounded(FRAME_RADIUS).child(content);
-    let f = col().key("frame").grow(1.0).h_full().min_w(0.0).ml(if sidebar { 0.0 } else { crate::chrome::INSET }).mr(crate::chrome::INSET).radius(FRAME_RADIUS).fill(c.bg_deep).child(inside);
-    let f = k.elevate(f, &k.elevation.raised);
-    if sidebar { f } else { row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).child(f) }
 }
 
 /// The search bar, the table and the details pane (when it shows: `panes_shown`); the pills over
@@ -160,7 +109,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
             col().key("library-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k))
         }
         None => el().grow(1.0),
-        Some(d) if d.rows.is_empty() && !pending => unreadable::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k)),
+        Some(d) if d.rows.is_empty() && !pending => unreadable::screen(s, k).unwrap_or_else(|| kit::empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k)),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => items(s, k, dark, table_w),
     };
@@ -169,9 +118,9 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
     middle = middle.child(list.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| row_menu::open_blank(s, p.into())));
     // The details pane once there are items to pick.
     if detail && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
-        middle = middle.child(details::panel(s, k, dark).child(handle("library-detail-handle", true)));
+        middle = middle.child(details::panel(s, k, dark).child(kit::handle("library-detail-handle", true)));
     }
-    let below: Vec<El> = notice::pill(s, k).into_iter().chain(undo::pills(s, k)).chain(failed_pill(s, k)).collect();
+    let below: Vec<El> = notice::pill(s, k).into_iter().chain(undo::pills(s, k)).chain(kit::failed_pill(s, k)).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
     let area = col()
         .key("library")
@@ -189,32 +138,10 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
     drop_layer::zone(area, drop_layer::Zone::Table).child(toolbar(s, k, side, detail)).child(middle).children(add_popover(s, k)).children(pills).children(drop_layer::frame_layer(s, k, dark, left))
 }
 
-/// An action that failed, until it's closed.
-pub(super) fn failed_pill(s: &App, k: &Kit) -> Option<El> {
-    s.library.failed.as_ref().map(|f| {
-        let details = f.details.clone().map(|why| crate::chrome::Details {
-            why,
-            shown: f.shown,
-            toggle: |s: &mut App| {
-                if let Some(f) = &mut s.library.failed {
-                    f.shown = !f.shown;
-                }
-            },
-        });
-        let fix = ingest::can_retry(s).then(|| crate::chrome::fix("library-retry-add", t::library_try_again(), ingest::retry, k));
-        crate::chrome::error_pill(crate::chrome::Failed { key: "library-error", title: f.title.clone(), about: None, fix, details, close: |s: &mut App| s.library.failed = None }, k)
-    })
-}
-
 /// The rows "recognising…" the table shows: none while the project shown is the one before a
 /// switch, kept in view for a moment (`State::stale`), as they're the next one's.
 fn pending_rows(s: &App) -> &[std::sync::Arc<ingest::Row>] {
     if s.library.stale() { &[] } else { &s.library.ingest.rows }
-}
-
-/// An icon button in the bar: a pane's toggle.
-pub(super) fn pane_toggle(key: &'static str, icon: &'static rune::Icon, help: &str, f: fn(&mut App, &mut Tx), k: &Kit) -> El {
-    IconButton::new(icon).variant(IconButtonVariant::GhostMuted).help(help.to_string()).on_press(f).build(k).key(key)
 }
 
 /// The bar over the table, on the window's colour (visual.md 7.1): the sidebar's toggle, the
@@ -236,13 +163,13 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
         row().key("library-progress").gap(2.0).center_y().child(rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k)).child(text(t::library_adding(at as u64, of as u64)).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted).pl(4.0)).child(stop)
     });
     let ready = st.data.is_some();
-    let side = (!side_shown).then(|| pane_toggle("library-show-sidebar", &ic::LAYOUT_LEFT, t::library_show_sidebar(), |s, _| set_pane(s, false, true), k));
+    let side = (!side_shown).then(|| kit::pane_toggle("library-show-sidebar", &ic::LAYOUT_LEFT, t::library_show_sidebar(), |s, _| kit::set_pane(s, false, true), k));
     let detail = st.data.as_ref().is_some_and(|d| !d.rows.is_empty()).then(|| {
         let (help, icon): (&str, &'static rune::Icon) = if detail_shown { (t::library_hide_details(), &ic::LAYOUT_RIGHT_FULL) } else { (t::library_show_details(), &ic::LAYOUT_RIGHT) };
         // Shown while the window is too narrow for both panes: the sidebar makes way for it.
-        if detail_shown { pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, true, false), k) } else if st.panes.detail_open { pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, false, false), k) } else { pane_toggle("library-details-toggle", icon, help, |s, _| set_pane(s, true, true), k) }
+        if detail_shown { kit::pane_toggle("library-details-toggle", icon, help, |s, _| kit::set_pane(s, true, false), k) } else if st.panes.detail_open { kit::pane_toggle("library-details-toggle", icon, help, |s, _| kit::set_pane(s, false, false), k) } else { kit::pane_toggle("library-details-toggle", icon, help, |s, _| kit::set_pane(s, true, true), k) }
     });
-    let hide_side = (side_shown && ready).then(|| pane_toggle("library-hide-sidebar", &ic::LAYOUT_LEFT_FULL, t::library_hide_sidebar(), |s, _| set_pane(s, false, false), k));
+    let hide_side = (side_shown && ready).then(|| kit::pane_toggle("library-hide-sidebar", &ic::LAYOUT_LEFT_FULL, t::library_hide_sidebar(), |s, _| kit::set_pane(s, false, false), k));
     let add = (ready && super::ON_DISK).then(|| Button::new(t::library_add()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(ingest::open_field).build(k).key("library-add"));
     let new = (ready && super::ON_DISK).then(|| {
         IconButton::new(&by_hand::NEW)
@@ -303,21 +230,6 @@ fn recent_menu(s: &mut App) {
         remember::record_search(s);
         tx.focus(SEARCH, false);
     });
-}
-
-/// A pane shown or put away from the bar: the change lands at once (interaction.md: a change that
-/// resizes the content isn't animated).
-pub(super) fn set_pane(s: &mut App, detail: bool, open: bool) {
-    let p = &mut s.library.panes;
-    if detail { p.detail_open = open } else { p.side_open = open }
-    super::save_prefs(s);
-}
-
-/// The details pane shown, if it was put away.
-pub(super) fn show_details(s: &mut App) {
-    if !s.library.panes.detail_open {
-        set_pane(s, true, true);
-    }
 }
 
 /// Add…'s field: under the bar at its end, a raised card with a box for a DOI, an arXiv id, a
@@ -391,22 +303,6 @@ fn step(s: &mut App, by: isize, tx: &mut Tx) {
 /// The item a table row shows: the rows "recognising…" come first.
 fn item_at(s: &App, i: usize) -> Option<usize> {
     s.library.visible.get(i.checked_sub(pending_rows(s).len())?).copied()
-}
-
-/// A line over a table that says something of what it shows: a mark, and the words in the room
-/// that is left.
-pub(super) fn strip(key: &'static str, mark: El, words: El, k: &Kit) -> El {
-    row()
-        .key(key)
-        .role("status")
-        .w_full()
-        .gap(8.0)
-        .px(12.0)
-        .py(6.0)
-        .center_y()
-        .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_weak)
-        .child(mark)
-        .child(words.grow(1.0).shrink().min_w(0.0))
 }
 
 fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
@@ -588,23 +484,6 @@ pub(super) fn row_id(s: &App, i: usize) -> Cow<'_, str> {
     }
 }
 
-/// An empty view: what goes here, in a headline and a sentence, and the one action, if any.
-pub(super) fn empty(title: &str, words: &str, action: Option<El>, k: &Kit) -> El {
-    let c = &k.c;
-    col()
-        .key("library-empty")
-        .w_full()
-        .grow(1.0)
-        .center()
-        .gap(8.0)
-        .px(24.0)
-        .child(text(title.to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(c.text_strong).wrap().align(Align::Center).max_w(PARAGRAPH_W))
-        // The search as typed is in these words: a pasted run with no spaces (citation keys joined
-        // by commas) breaks anywhere, and a very long one stops at three lines with "…".
-        .child(text(words.to_string()).font(k.ty.ui).color(c.text_muted).wrap_anywhere().max_lines(3).align(Align::Center).max_w(PARAGRAPH_W))
-        .children(action.map(|a| a.mt(8.0)))
-}
-
 /// The empty library's ways in besides dropping and pasting (spec 10.1): a paper to try it with,
 /// Zotero's library, or another project.
 fn first_paper(k: &Kit) -> El {
@@ -629,15 +508,15 @@ fn no_match(s: &App, k: &Kit) -> El {
             })
             .build(k)
             .key("library-clear-ranges");
-        return empty(t::library_no_match_title(), t::library_no_match_filter(), Some(clear), k);
+        return kit::empty(t::library_no_match_title(), t::library_no_match_filter(), Some(clear), k);
     }
     if q.is_empty() {
         // Every item out of view under a pending Delete: the library looks empty, so it says
         // what an empty library says, not a collection's words.
         if st.pick == Pick::All {
-            return empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k);
+            return kit::empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k);
         }
-        return empty(t::library_nothing_here_title(), t::library_nothing_here(), None, k);
+        return kit::empty(t::library_nothing_here_title(), t::library_nothing_here(), None, k);
     }
     let clear = Button::new(t::clear_search())
         .variant(ButtonVariant::Ghost)
@@ -650,7 +529,7 @@ fn no_match(s: &App, k: &Kit) -> El {
         .key("library-clear-search");
     let in_pick = !matches!(st.pick, Pick::All);
     let words = if in_pick { t::library_no_match_here(q) } else { t::library_no_match(q) };
-    empty(t::library_no_match_title(), &words, Some(clear), k)
+    kit::empty(t::library_no_match_title(), &words, Some(clear), k)
 }
 
 /// The project that couldn't be opened: why, its path, and another to choose.
@@ -665,10 +544,10 @@ fn failed(path: &std::path::Path, why: &str, settings: bool, k: &Kit) -> El {
         .center()
         .gap(8.0)
         .px(24.0)
-        .child(text(t::library_couldnt_open_project().to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(c.text_strong).wrap().align(Align::Center).max_w(PARAGRAPH_W))
-        .child(text(why.to_string()).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(PARAGRAPH_W))
+        .child(text(t::library_couldnt_open_project().to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(c.text_strong).wrap().align(Align::Center).max_w(kit::PARAGRAPH_W))
+        .child(text(why.to_string()).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(kit::PARAGRAPH_W))
         // The path, unless the error already says it.
-        .children((!why.contains(&*path.to_string_lossy())).then(|| text(path.display().to_string()).font(k.ty.mono).color(c.text_muted).wrap_anywhere().align(Align::Center).max_w(PARAGRAPH_W).selectable(true)))
+        .children((!why.contains(&*path.to_string_lossy())).then(|| text(path.display().to_string()).font(k.ty.mono).color(c.text_muted).wrap_anywhere().align(Align::Center).max_w(kit::PARAGRAPH_W).selectable(true)))
         .child(row().gap(8.0).mt(8.0).child(choose).children(settings.then(|| crate::privacy::button(crate::privacy::Pane::Files, "library-system-settings", k))).child(first_run::retry(k)))
 }
 

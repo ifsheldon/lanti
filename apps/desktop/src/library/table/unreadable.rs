@@ -4,7 +4,7 @@
 //! there are none; either names the folders, says why, and offers Try again.
 
 use crate::library::ingest::{self, zotero};
-use crate::library::{errors, notice, view};
+use crate::library::{errors, kit, notice};
 use crate::app::App;
 use crate::privacy::{self, Pane};
 use lanti_library::scan::{Passed, ScanProblem};
@@ -48,7 +48,7 @@ pub fn strip(s: &App, k: &Kit) -> Option<El> {
     let c = &k.c;
     let words = col().gap(2.0).child(text(u.title).font(k.ty.small_medium).color(c.text_base).wrap_anywhere()).child(text(u.about).font(k.ty.small).color(c.text_muted).wrap());
     let settings = u.settings.then(|| privacy::button(Pane::Files, "library-unread-settings", k));
-    Some(view::strip("library-unread", icon(&ic::WARNING, 16.0).color(c.warning.icon), words, k).children(settings).child(retry(k)))
+    Some(kit::strip("library-unread", icon(&ic::WARNING, 16.0).color(c.warning.icon), words, k).children(settings).child(retry(k)))
 }
 
 /// In the table's place, where "No items yet" would be.

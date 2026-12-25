@@ -6,7 +6,7 @@
 use super::backend::moves::{self, Carry, Out, TakeOut, Todo};
 use super::backend::{moved, trash};
 use super::sidebar::collections;
-use super::{Pick, State, ask, errors, notice, view};
+use super::{Pick, State, ask, errors, kit, notice};
 use crate::app::App;
 use crate::own_menu::{Item as MenuItem, Row, Rows};
 use lanti_library::{Collection, Item};
@@ -169,7 +169,7 @@ pub(super) fn strip(s: &App, k: &Kit) -> Option<El> {
     let folders = links.iter().map(|l| l.rel_dir()).collect::<Vec<_>>().join("\n");
     // Every one of them, by its folder.
     let mark = icon(&ic::WARNING, 16.0).color(c.warning.icon).help(folders);
-    Some(view::strip("library-broken-links", mark, words, k).child(remove))
+    Some(kit::strip("library-broken-links", mark, words, k).child(remove))
 }
 
 fn remove_broken(s: &mut App) {

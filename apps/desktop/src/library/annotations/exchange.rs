@@ -8,7 +8,7 @@
 
 use crate::library::backend::jobs::Job;
 use crate::library::backend::moved::Moved;
-use crate::library::{Failed, annotations, ask, errors, notice, view};
+use crate::library::{Failed, annotations, ask, errors, kit, notice};
 use crate::app::App;
 use lanti_library::{annotate, fsio, xfdf};
 use lanti_library_pdf::exchange::{self, Differs, Source};
@@ -335,7 +335,7 @@ pub fn pills(s: &App, k: &Kit) -> Vec<El> {
     if !s.library.exchange.reading {
         return marks.into_iter().collect();
     }
-    marks.into_iter().chain(notice::pill(s, k)).chain(view::failed_pill(s, k)).collect()
+    marks.into_iter().chain(notice::pill(s, k)).chain(kit::failed_pill(s, k)).collect()
 }
 
 // ---- The dialogs ----
