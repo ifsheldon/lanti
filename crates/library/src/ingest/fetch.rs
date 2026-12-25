@@ -4,7 +4,8 @@
 //! only `https://` is followed, and nothing on this computer or its network.
 
 use super::Ingest;
-use super::staged::{hidden, home, into_place, put_listed};
+use super::staged::{home, into_place, put_listed};
+use crate::hidden::hidden;
 use super::version::pinned;
 use crate::lock::LockEntry;
 use crate::net::{Address, DownloadOptions};

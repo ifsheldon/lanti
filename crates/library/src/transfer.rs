@@ -39,7 +39,8 @@
 
 use crate::fsio::write_atomic;
 use crate::ingest::dup::{self, Rule};
-use crate::ingest::{Hidden, hidden, into_place, refuse_symlinks, temp_in};
+use crate::hidden::{Hidden, hidden, temp_in};
+use crate::ingest::{into_place, refuse_symlinks};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE, is_item};
 use crate::link::{self, Link, State, Unlinked};
 use crate::rename;

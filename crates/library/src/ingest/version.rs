@@ -2,9 +2,10 @@
 //! its arXiv paper.
 
 use super::land::PdfFile;
-use super::staged::{hidden, hidden_file, home, put_listed, reserve, without};
+use super::staged::{home, put_listed, reserve, without};
 use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, web};
 use crate::bibtex::Entry;
+use crate::hidden::{hidden, hidden_file};
 use crate::ids::{self, EntryIds};
 use crate::item::{self, Item, is_item};
 use crate::lock::LockEntry;

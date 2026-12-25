@@ -19,7 +19,7 @@ pub mod web;
 pub use complete::Completed;
 pub(crate) use request::comments_lost;
 pub use request::{Input, Request, as_is, blank, classify, entry_of, from_bib_text, from_text, is_blank, losses, named_in, not_references, unsure};
-pub use staged::{Hidden, Staged, copy_hashing, hidden, into_place, looks_like_pdf, refuse_symlinks};
+pub use staged::{Staged, copy_hashing, into_place, looks_like_pdf, refuse_symlinks};
 pub use version::{Relocated, Slot};
 
 use crate::bibtex::{self, Entry};
@@ -31,7 +31,6 @@ use crate::scan::Library;
 use crate::{Error, Result, collection};
 use dup::Rule;
 use land::{BATCH, NewItem, PdfFile, Ready};
-pub(crate) use staged::temp_in;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use version::{Source, ToDownload};

@@ -1,10 +1,11 @@
 //! What is ready going into the project: named, checked against what is there by now, written and
 //! put in place, all while the project is held ([`crate::guard::projects`]).
 
-use super::staged::{Hidden, Staged, copy_hashing, hidden_file};
+use super::staged::{Staged, copy_hashing};
 use super::version::Source;
 use super::{Action, AddError, AddOptions, Added, Incomplete, Ingest, PDF};
 use crate::bibtex::{Entry, Part};
+use crate::hidden::{Hidden, hidden_file};
 use crate::ids::{EntryIds, Identifier};
 use crate::item::{self, BIB_FILE, Item};
 use crate::lock::{Lock, LockEntry};

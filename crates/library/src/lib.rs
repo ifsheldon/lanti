@@ -28,6 +28,7 @@ pub mod edit;
 mod error;
 pub mod fsio;
 pub mod guard;
+pub mod hidden;
 pub mod ids;
 pub mod index;
 pub mod ingest;
