@@ -1424,7 +1424,7 @@ fn encrypt_dialog(s: &App, k: &Kit, d: Dialog) -> Dialog {
 
 const FIELDS: [(Msg, &str); 4] = [(msg::META_TITLE, "title"), (msg::META_AUTHOR, "author"), (msg::META_SUBJECT, "subject"), (msg::META_KEYWORDS, "keywords")];
 
-fn ellipsize_middle(text: &str, max_chars: usize) -> String {
+pub(crate) fn ellipsize_middle(text: &str, max_chars: usize) -> String {
     let count = text.chars().count();
     if count <= max_chars {
         return text.to_string();

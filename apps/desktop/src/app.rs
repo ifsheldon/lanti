@@ -397,6 +397,9 @@ pub struct App {
 
 /// How many recent files the empty window lists.
 pub const RECENT: usize = 5;
+/// The most characters of a window's title: a Wayland message holds 4096 bytes, and a longer one (a
+/// paper's whole abstract as its title) ended the app.
+pub const TITLE: usize = 200;
 
 pub fn process_ms() -> f64 {
     crate::launch::age_ms()
@@ -1003,6 +1006,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         Some(t) => format!("{} — {}", t.name(), crate::i18n::display_name()),
         None => crate::i18n::display_name().to_string(),
     };
+    let title = crate::edit::document::ellipsize_middle(&title, TITLE);
     if title != s.title {
         tx.set_title(title.clone());
         s.title = title;

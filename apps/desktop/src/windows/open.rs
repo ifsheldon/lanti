@@ -117,7 +117,7 @@ fn title(s: &App, tx: &mut Tx) {
     if names.get(&s.id) != Some(&name) {
         names.insert(s.id, name.clone());
     }
-    let title = if several { name } else { crate::i18n::display_name().to_string() };
+    let title = if several { crate::edit::document::ellipsize_middle(&name, crate::app::TITLE) } else { crate::i18n::display_name().to_string() };
     TITLES.with(|t| {
         t.with(s.id, |was| {
             if *was != title && (several || !was.is_empty()) {
