@@ -2108,6 +2108,7 @@ dependencies = [
  "pinyin",
  "regex",
  "roxmltree",
+ "rustix",
  "serde_json",
  "toml_edit",
  "unicode-normalization",

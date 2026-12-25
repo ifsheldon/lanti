@@ -119,7 +119,7 @@ impl super::Downloader for HttpDownloader {
             out.write_all(&buf[..k]).map_err(io)?;
             hash.update(&buf[..k]);
         }
-        out.sync_all().map_err(io)?;
+        crate::fsio::sync_file(&out).map_err(io)?;
         Ok(Downloaded { bytes: n, hash: format!("{}{}", crate::lock::HASH_PREFIX, hash.finalize().to_hex()), file_name })
     }
 }
