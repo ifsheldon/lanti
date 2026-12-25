@@ -132,7 +132,10 @@ pub fn hover(s: &mut App, p: PointerEvent, tx: &mut Tx) {
         }
         return;
     }
-    let over = (!markup && !p.pressing).then(|| tab.link_at(p.x, p.y).map(|l| l.target)).flatten();
+    let link = (!markup && !p.pressing).then(|| tab.link_at(p.x, p.y)).flatten();
+    let moved = crate::link_preview::over(s, link.as_ref(), &p, tx) || moved;
+    let Some(tab) = s.tab_mut() else { return };
+    let over = link.map(|l| l.target);
     if over == tab.view.nav.over_link {
         if !moved {
             tx.live_only();

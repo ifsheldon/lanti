@@ -1013,6 +1013,7 @@ fn pages(app: &App, k: &Kit, dark: bool, side: Option<usize>, shown: Option<(&Ta
             // A press in the other pane focuses it, and still acts there.
             let dismissed_chooser = d.phase == Phase::Down && side == Some(0) && crate::split::choosing(s);
             if d.phase == Phase::Down {
+                crate::link_preview::close(s);
                 crate::split::pressed(s, side);
             }
             if !dismissed_chooser && bar_drag(s, d, tx) {
@@ -1056,6 +1057,9 @@ fn pages(app: &App, k: &Kit, dark: bool, side: Option<usize>, shown: Option<(&Ta
         })
         .on_hover_change(move |s: &mut App, inside: bool, tx: &mut rune::Tx| {
             crate::split::route(s, side, |s| bar_region(s, 1, inside, tx));
+            if !inside && crate::link_preview::leave(s) {
+                tx.live_only = false;
+            }
         });
     let Some((tab, v)) = shown.filter(|(tab, _)| !tab.start) else {
         return body.child(crate::start::view(app, k, None));

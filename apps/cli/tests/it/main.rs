@@ -25,6 +25,7 @@ mod library_ingest;
 mod library_lookup;
 mod library_transfer;
 mod library_zotero;
+mod link_preview;
 mod media;
 mod policy;
 mod scan;

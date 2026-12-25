@@ -109,6 +109,10 @@ pub struct LinksArgs {
     /// Leave out the text under each link (saves extracting the page's text).
     #[arg(long)]
     pub no_text: bool,
+    /// With `--json`: what each link inside the document leads to, as the app shows it beside the
+    /// link: the whole reference, the figure with its caption, the equation, the section's start.
+    #[arg(long)]
+    pub preview: bool,
 }
 
 /// `reader.links/1`
@@ -117,7 +121,7 @@ pub struct LinksDoc {
     schema: String,
     file: String,
     count: usize,
-    links: Vec<Link>,
+    links: Vec<crate::cmd::link_preview::Previewed>,
 }
 
 pub fn links(a: &LinksArgs, g: &Global) -> Result<(), Fail> {
@@ -138,7 +142,8 @@ pub fn links(a: &LinksArgs, g: &Global) -> Result<(), Fail> {
             all.extend(v?);
         }
         if g.json {
-            return print_json(&LinksDoc { schema: schema("links"), file: input.name.clone(), count: all.len(), links: all });
+            let links = crate::cmd::link_preview::with(input, all, a.preview, g)?;
+            return print_json(&LinksDoc { schema: schema("links"), file: input.name.clone(), count: links.len(), links });
         }
         for l in &all {
             let target = match (&l.action.uri, &l.action.dest, &l.action.file) {

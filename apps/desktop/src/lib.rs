@@ -52,6 +52,7 @@ pub mod keymap;
 pub mod launch;
 pub mod layers;
 pub mod library;
+pub mod link_preview;
 pub use reader_view_core::{layout, releases};
 pub mod logs;
 // Media: the documents' videos and sounds, their controls, and each platform's player.
@@ -256,6 +257,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let root = files::drop_target(root).children(windows::drag::line(s, k));
     // Linux has no native pop-up menus: Rune hands them over and rune-kit draws them.
     let mut layer = Vec::new();
+    link_preview::layer(s, k, &mut layer);
     library::tour::layers(s, k, &mut layer);
     // Settings' screen, over the document below the titlebar and under every dialog.
     settings::screen(s, k, cx.layout_with("root", |r| (r[2], r[3])).unwrap_or_default(), &mut layer);
