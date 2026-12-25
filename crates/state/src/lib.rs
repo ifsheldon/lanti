@@ -326,14 +326,17 @@ impl Store {
     /// `page` in another program: kept unless there is a place for it already. One the store has
     /// nothing of gets [`read_elsewhere`]'s status too.
     pub fn read_to(&self, project: &Path, hash: &str, page: u32, added: Option<i64>) -> Result<()> {
-        let kept = self.attachment(hash)?;
-        if kept.is_none() {
-            self.set_status(hash, read_elsewhere(added, self.seen_at(project)?.unwrap_or(i64::MAX)))?;
-        }
-        if kept.is_none_or(|a| a.position.is_none()) {
-            self.set_position(hash, Position { page, offset: 0.0 })?;
-        }
-        Ok(())
+        // One step: the paper may be opened in another window or program meanwhile.
+        self.db.tx(|_| {
+            let kept = self.attachment(hash)?;
+            if kept.is_none() {
+                self.set_status(hash, read_elsewhere(added, self.seen_at(project)?.unwrap_or(i64::MAX)))?;
+            }
+            if kept.is_none_or(|a| a.position.is_none()) {
+                self.set_position(hash, Position { page, offset: 0.0 })?;
+            }
+            Ok(())
+        })
     }
 
     pub fn set_status(&self, hash: &str, s: ReadingStatus) -> Result<()> {
@@ -397,15 +400,16 @@ impl Store {
     }
 
     /// The item `old` of the project `from` was copied or moved (`moved`) into the project `to`, as
-    /// `new`: its fetched BibTeX goes with it, and a move leaves no row behind.
+    /// `new`: its row goes with it, times and all, and a move leaves none behind.
     pub fn carry_item(&self, from: &Path, old: &str, to: &Path, new: &str, moved: bool) -> Result<()> {
-        if let Some(bibtex) = self.item(from, old)?.and_then(|i| i.fetched) {
-            self.set_fetched(to, new, &bibtex)?;
-        }
-        if moved {
-            self.forget_item(from, old)?;
-        }
-        Ok(())
+        self.db.tx(|db| {
+            let sql = "INSERT OR REPLACE INTO item (project, key, fetched, fetched_at, checked_at) SELECT ?3, ?4, fetched, fetched_at, checked_at FROM item WHERE project = ?1 AND key = ?2";
+            db.exec(sql, vec![project_key(from).into(), old.into(), project_key(to).into(), new.into()])?;
+            if moved {
+                self.forget_item(from, old)?;
+            }
+            Ok(())
+        })
     }
 
     /// Drop the item's row (the item was deleted). Whether there was one.
