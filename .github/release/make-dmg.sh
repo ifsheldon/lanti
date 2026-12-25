@@ -40,7 +40,8 @@ retry_hdiutil create -quiet -ov -fs HFS+ -format UDRW -volname "$NAME" -srcfolde
 retry_hdiutil attach -quiet -nobrowse -noautoopen -mountpoint "$work/mnt" "$work/rw.dmg"
 SetFile -a C "$work/mnt"
 rm -rf "$work/mnt/.fseventsd"
-sync
+# Detaching writes the volume out. No `sync` first: it waits for every disk of the Mac, and a backup
+# to a network disk held it for minutes.
 retry_hdiutil detach -quiet "$work/mnt" || hdiutil detach -quiet -force "$work/mnt"
 rm -f "$dmg"
 retry_hdiutil convert -quiet -ov "$work/rw.dmg" -format UDZO -o "$dmg"
