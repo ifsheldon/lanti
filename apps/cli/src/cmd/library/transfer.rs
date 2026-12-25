@@ -6,10 +6,9 @@
 
 use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, global_project, rel, warn, warn_of_links};
 use super::ingest::ExistingDoc;
-use super::store::tell_once;
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
-use crate::Global;
-use crate::out::{Fail, err_line, line, print_json};
+use crate::out::{Fail, err_line, line, note, print_json, quiet};
+use crate::{Global, brand};
 use clap::Args;
 use lanti_library::link::{self, Taken};
 use lanti_library::transfer::{self, Mode, Options, Status, What};
@@ -196,6 +195,24 @@ fn explain(mode: Mode) {
         Mode::Link => tell_once("link", "a link shows the same item in another collection: change it in one place and it changes in all. `lib unlink` takes it out of a collection and keeps the item. For a separate copy, use `lib copy`."),
         Mode::Move => {}
     }
+}
+
+/// Say `words` on stderr the first time the command line does `what` on this computer: what a
+/// copy or a link is, for someone (or an agent) who has made none yet. Kept in a small file
+/// beside the state store; one that can't be written means it is said again. Not with `--quiet`,
+/// which isn't the first time then: nobody would have read it.
+fn tell_once(what: &str, words: &str) {
+    if quiet() {
+        return;
+    }
+    let Some(file) = lanti_state::default_path(brand::BUNDLE_ID).and_then(|p| Some(p.parent()?.join("cli-told"))) else { return };
+    let told = std::fs::read_to_string(&file).unwrap_or_default();
+    if told.lines().any(|l| l == what) {
+        return;
+    }
+    note(format!("note: {words} (said once)"));
+    let kept = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&file, format!("{told}{what}\n")));
+    kept.unwrap_or_default();
 }
 
 fn done_status(mode: Mode) -> TransferStatus {
