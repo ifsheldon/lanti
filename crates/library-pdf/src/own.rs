@@ -4,8 +4,9 @@
 
 use crate::markup::{self, Layer, record, space_of, text_at};
 use crate::quote::PageSpace;
-use lanti_library::xfdf::{self, Index, Style, close_in, iso_date, join_reply};
-use lanti_library::{Annotation, AnnotationFile, Json, annotate, look};
+use lanti_library::foreign::{self, Style, iso_date, join_reply};
+use lanti_library::merge::{self, Index, Merged, close_in};
+use lanti_library::{Annotation, AnnotationFile, Json, annotate, look, xfdf};
 use reader_core::Document;
 use reader_ops::edit::annots::{self, Markup, Shape};
 use reader_ops::edit::attachments::{AttachmentSpec, add_attachment, remove_attachment};
@@ -95,7 +96,7 @@ pub fn read(doc: &EditDoc, hidden: &[&str]) -> Own {
             let known = hidden.contains(&key.as_str());
             if known || number(doc, &a, b"F").is_some_and(|f| f.rem_euclid(4.0) >= 2.0) {
                 if !known {
-                    *out.skipped.entry(xfdf::UNSEEN.into()).or_default() += 1;
+                    *out.skipped.entry(foreign::UNSEEN.into()).or_default() += 1;
                 }
                 placed.insert(x.annot, None);
                 continue;
@@ -126,7 +127,7 @@ pub fn read(doc: &EditDoc, hidden: &[&str]) -> Own {
             }
             if let Some(n) = name {
                 let id = n.trim_prefix(markup::BOX);
-                if xfdf::is_own_id(id) {
+                if foreign::is_own_id(id) {
                     r.set("id", Json::Str(id.to_string()));
                 } else {
                     r.set("name", Json::Str(n));
@@ -401,7 +402,7 @@ fn looks_same(a: &Annotation, b: &Annotation) -> bool {
 /// What bringing marks into an item's annotation file did.
 #[derive(Debug)]
 pub struct Imported {
-    pub merged: xfdf::Merged,
+    pub merged: Merged,
     /// Marks on pages the attachment doesn't have.
     pub no_page: usize,
     /// As in [`Brought`], for who asked to be told.
@@ -421,7 +422,7 @@ pub fn import(item_dir: &Path, file: &str, (doc, edit): (&Document, &EditDoc), b
     let before = annotate::read(item_dir)?;
     let no_page = fill_quotes(doc, &mut marks);
     let hidden = keys_of(&read(edit, &before.hidden(file)), &marks);
-    let merged = xfdf::merge(item_dir, file, marks, &hidden, dry_run)?;
+    let merged = merge::merge(item_dir, file, marks, &hidden, dry_run)?;
     Ok(Imported { merged, no_page, pages_only, skipped, unread, hidden: hidden.len() })
 }
 

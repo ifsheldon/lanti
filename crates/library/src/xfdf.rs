@@ -15,12 +15,12 @@
 
 use crate::annotate::{self, num};
 use crate::annotation::{Annotation, Json};
+use crate::foreign::{STANDARD, Style, UNSEEN, is_own_id, iso_date, join_reply, pdf_date};
 use crate::look::{self, ENDS, TEXT_SIZE, WIDTH, has_line, lists, nums, on_text, usual_opacity};
 use crate::{Error, Result, color};
 use roxmltree::{Document, Node, ParsingOptions};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
-use std::path::Path;
 
 pub const NAMESPACE: &str = "http://ns.adobe.com/xfdf/";
 /// Ours, for the attributes `id` and `record`.
@@ -114,6 +114,11 @@ fn whole(a: &Annotation) -> Option<String> {
     let mut json = String::new();
     Json::Obj(rest).write(&mut json);
     element(a, Some(&json))
+}
+
+/// The record as it comes back from a file of ours: what XFDF can carry of it.
+pub(crate) fn there_and_back(a: &Annotation) -> Option<Annotation> {
+    read(&document(&whole(a)?, None)).ok()?.marks.pop()
 }
 
 fn escaped(s: &str) -> String {
@@ -281,59 +286,6 @@ fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
     Some(out)
 }
 
-/// The standard fonts as a text box's appearance names them, and as the record does.
-const STANDARD: [(&str, &str); 12] = [
-    ("Helv", "Helvetica"),
-    ("HeBo", "Helvetica-Bold"),
-    ("HeOb", "Helvetica-Oblique"),
-    ("HeBO", "Helvetica-BoldOblique"),
-    ("TiRo", "Times-Roman"),
-    ("TiBo", "Times-Bold"),
-    ("TiIt", "Times-Italic"),
-    ("TiBI", "Times-BoldItalic"),
-    ("Cour", "Courier"),
-    ("CoBo", "Courier-Bold"),
-    ("CoOb", "Courier-Oblique"),
-    ("CoBO", "Courier-BoldOblique"),
-];
-
-/// `2026-12-20T10:00:00Z` (or `+08:00`) as `D:20261220100000Z` (or `+08'00'`).
-fn pdf_date(s: &str) -> Option<String> {
-    let (date, rest) = s.split_once(['T', ' '])?;
-    let digits = |s: &str| s.chars().filter(char::is_ascii_digit).collect::<String>();
-    let (time, zone) = rest.split_at(rest.find(['Z', '+', '-']).unwrap_or(rest.len()));
-    let time = digits(time.split('.').next().unwrap_or_default());
-    let date = digits(date);
-    if date.len() != 8 || time.len() != 6 {
-        return None;
-    }
-    let zone = match zone.split_at_checked(1) {
-        Some((sign @ ("+" | "-"), z)) => {
-            let z = digits(z);
-            format!("{sign}{}'{}'", z.get(..2)?, z.get(2..4).unwrap_or("00"))
-        }
-        _ => "Z".to_string(),
-    };
-    Some(format!("D:{date}{time}{zone}"))
-}
-
-/// The other way; a date with no zone is taken as UTC, there being nothing to tell it by.
-pub fn iso_date(s: &str) -> Option<String> {
-    let s = s.trim().trim_prefix("D:");
-    let n = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
-    let (digits, zone) = s.split_at(n);
-    if n < 8 {
-        return None;
-    }
-    let part = |at: usize| digits.get(at..at + 2).unwrap_or("00");
-    let z: String = zone.chars().filter(char::is_ascii_digit).collect();
-    let zone = match zone.chars().next() {
-        Some(sign @ ('+' | '-')) if z.bytes().any(|b| b != b'0') => format!("{sign}{}:{}", z.get(..2)?, z.get(2..4).unwrap_or("00")),
-        _ => "Z".to_string(),
-    };
-    Some(format!("{}-{}-{}T{}:{}:{}{zone}", digits.get(..4)?, part(4), part(6), part(8), part(10), part(12)))
-}
-
 // ---- Reading ----
 
 /// The marks of an XFDF file, as records without a `file`.
@@ -344,13 +296,6 @@ pub struct Read {
     /// Elements that aren't marks this version keeps (a link, a stamp...), and how many of each;
     /// [`UNSEEN`], those another program was told not to show.
     pub skipped: BTreeMap<String, usize>,
-}
-
-pub const UNSEEN: &str = "hidden";
-
-/// Whether `name` is an id as `annotate::new_id` makes them, so ours.
-pub fn is_own_id(name: &str) -> bool {
-    (4..=8).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_digit() || b.is_ascii_lowercase()) && !name.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// A file's bytes, from outside and not to be trusted: at most [`MOST_BYTES`], no DTD (so no
@@ -460,16 +405,6 @@ fn read(text: &str) -> Result<Read> {
     Ok(out)
 }
 
-/// A reply's words at the end of what it answers, the record having one comment and no replies.
-pub fn join_reply(parent: &mut Annotation, by: Option<&str>, words: &str) {
-    let mut all = word(parent, "comment").map_or_default(|c| format!("{c}\n\n"));
-    if let Some(by) = by.filter(|b| !b.is_empty()) {
-        write!(all, "{by}: ").unwrap_or_default();
-    }
-    all.push_str(words);
-    parent.set("comment", Json::Str(all));
-}
-
 fn child<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
     n.children().find(|c| c.is_element() && c.tag_name().name() == name)
 }
@@ -576,7 +511,7 @@ fn mark(n: Node<'_, '_>, kind: &str) -> Option<Annotation> {
     }
     let mut main = shade("color");
     if kind == "freetext" {
-        let style = Style::of(n);
+        let style = style_of(n);
         if let Some(c) = main {
             set("fill", Json::Str(color::hex(c)));
         }
@@ -637,279 +572,19 @@ fn mark(n: Node<'_, '_>, kind: &str) -> Option<Annotation> {
     Some(a)
 }
 
-/// How a text box's words are set: its style, then its appearance, then its rich text's style,
-/// the first that says each thing.
-#[derive(Default)]
-pub struct Style {
-    pub color: Option<[u8; 3]>,
-    /// Its frame's colour.
-    pub edge: Option<[u8; 3]>,
-    pub size: Option<f64>,
-    /// None for Helvetica.
-    pub font: Option<String>,
-}
-
-impl Style {
-    fn of(n: Node<'_, '_>) -> Style {
-        let mut s = Style { color: n.attribute("TextColor").and_then(|c| color::parse(c, "")), size: n.attribute("FontSize").and_then(|v| v.parse().ok()), ..Style::default() };
-        if let Some(rich) = child(n, "contents-richtext") {
-            for css in rich.descendants().filter_map(|d| d.attribute("style")) {
-                s.css(css);
-            }
-        }
-        if let Some(css) = child(n, "defaultstyle") {
-            s.css(&text(css));
-        }
-        if let Some(da) = child(n, "defaultappearance") {
-            s.appearance(&text(da));
-        }
-        s.checked()
-    }
-
-    /// From the annotation's `/DS` and `/DA` in a PDF.
-    pub fn of_pdf(css: Option<&str>, da: Option<&str>) -> Style {
-        let mut s = Style::default();
-        if let Some(css) = css {
+/// An element's [`Style`].
+fn style_of(n: Node<'_, '_>) -> Style {
+    let mut s = Style { color: n.attribute("TextColor").and_then(|c| color::parse(c, "")), size: n.attribute("FontSize").and_then(|v| v.parse().ok()), ..Style::default() };
+    if let Some(rich) = child(n, "contents-richtext") {
+        for css in rich.descendants().filter_map(|d| d.attribute("style")) {
             s.css(css);
         }
-        if let Some(da) = da {
-            s.appearance(da);
-        }
-        s.checked()
     }
-
-    fn checked(mut self) -> Style {
-        self.size = self.size.filter(|v| v.is_finite() && *v > 0.0).map(|v| v.clamp(4.0, 144.0));
-        self
+    if let Some(css) = child(n, "defaultstyle") {
+        s.css(&text(css));
     }
-
-    fn css(&mut self, css: &str) {
-        let points = |v: &str| v.trim().strip_suffix("pt").and_then(|v| v.trim().parse::<f64>().ok());
-        for (k, v) in css.split(';').filter_map(|d| d.split_once(':')) {
-            let v = v.trim();
-            match k.trim().to_ascii_lowercase().as_str() {
-                "color" => self.color = self.color.or_else(|| color::parse(v, "")),
-                "font-size" => self.size = self.size.or_else(|| points(v)),
-                "font-family" => self.family(v),
-                // `12pt Helvetica`, `Helvetica 12pt`, and `'Times New Roman',serif 9pt`.
-                "font" => {
-                    let size = v.split_whitespace().find_map(points);
-                    self.size = self.size.or(size);
-                    let name: Vec<&str> = v.split_whitespace().filter(|w| points(w).is_none() && !matches!(*w, "bold" | "italic" | "normal")).collect();
-                    self.family(&name.join(" "));
-                }
-                _ => {}
-            }
-        }
+    if let Some(da) = child(n, "defaultappearance") {
+        s.appearance(&text(da));
     }
-
-    fn family(&mut self, name: &str) {
-        let name = name.split(',').next().unwrap_or_default().trim().trim_matches(['\'', '"']);
-        if self.font.is_none() && !name.is_empty() && name.len() < 100 {
-            self.font = record_font(name);
-        }
-    }
-
-    /// `1 0 0 RG 0 0 1 rg /Helv 12 Tf`.
-    fn appearance(&mut self, da: &str) {
-        let w: Vec<&str> = da.split_whitespace().collect();
-        let shade = |op: &str, n: usize| {
-            let at = w.iter().position(|x| *x == op)?;
-            let v: Vec<f64> = w.get(at.checked_sub(n)?..at)?.iter().filter_map(|x| x.parse::<f64>().ok()).filter(|v| (0.0..=1.0).contains(v)).collect();
-            (v.len() == n).then(|| [v[0], v[n / 2], v[n - 1]].map(byte))
-        };
-        self.color = self.color.or_else(|| shade("rg", 3)).or_else(|| shade("g", 1));
-        self.edge = self.edge.or_else(|| shade("RG", 3)).or_else(|| shade("G", 1));
-        if let Some(at) = w.iter().position(|x| *x == "Tf").filter(|at| *at >= 2) {
-            self.size = self.size.or_else(|| w[at - 1].parse().ok());
-            if self.font.is_none()
-                && let Some(f) = STANDARD.iter().find(|f| w[at - 2].trim_start_matches('/') == f.0)
-            {
-                self.font = record_font(f.1);
-            }
-        }
-    }
-}
-
-#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "0 to 1 checked by the caller")]
-fn byte(v: f64) -> u8 {
-    (v * 255.0).round() as u8
-}
-
-/// A font as the record names it: none for Helvetica, which a text box is in when nothing is said.
-fn record_font(name: &str) -> Option<String> {
-    match name {
-        "Helvetica" | "Helv" | "Arial" => None,
-        "Times" | "Times New Roman" | "TimesNewRoman" | "TiRo" => Some("Times-Roman".into()),
-        "Courier New" | "Cour" => Some("Courier".into()),
-        n => Some(n.to_string()),
-    }
-}
-
-// ---- Joining an item's ----
-
-/// What [`merge`] did.
-#[derive(Debug, Default)]
-pub struct Merged {
-    /// The records added, as the file has them.
-    pub added: Vec<Annotation>,
-    /// How many were there already, the same.
-    pub same: usize,
-    /// The ids of those there already that aren't the same: left as they are.
-    pub conflicts: Vec<String>,
-}
-
-/// Put `marks` (as [`read_bytes`] gives them, their quotes filled in) among the item's, on its
-/// attachment `file`, and keep `hidden` (`AnnotationFile::hide`), in one write; none with
-/// `dry_run`. A mark the file has already ([`Index`]) isn't added again, nor the one there changed.
-pub fn merge(item_dir: &Path, file: &str, marks: Vec<Annotation>, hidden: &[String], dry_run: bool) -> Result<Merged> {
-    annotate::with_file(item_dir, !dry_run, |f| {
-        let mut out = Merged::default();
-        let seed = annotate::id_seed();
-        let mut index = Index::default();
-        for (at, x) in f.annotations.iter().enumerate().filter(|(_, x)| x.file() == Some(file)) {
-            index.add(at, x);
-        }
-        let mut ids: HashSet<String> = f.annotations.iter().filter_map(|x| x.id().map(str::to_string)).collect();
-        for (n, mut a) in marks.into_iter().enumerate() {
-            a.set("file", Json::Str(file.to_string()));
-            if let Some(there) = index.find(&a).first().and_then(|at| f.annotations.get(*at)) {
-                if same(there, &a) {
-                    out.same += 1;
-                } else {
-                    out.conflicts.push(there.id().unwrap_or_default().to_string());
-                }
-                continue;
-            }
-            if let Some(id) = a.id().map(str::to_string)
-                && ids.contains(&id)
-            {
-                // The id is another attachment's mark's here: this one keeps it as its name.
-                if a.get("name").is_none() {
-                    a.set("name", Json::Str(id));
-                }
-                a.unset("id");
-            }
-            if a.id().is_none() {
-                a.set("id", Json::Str(annotate::free_id(seed.wrapping_add(n as u64), |id| ids.contains(id))));
-            }
-            ids.extend(a.id().map(str::to_string));
-            index.add(f.annotations.len(), &a);
-            f.insert(a.clone());
-            out.added.push(a);
-        }
-        f.hide(file, hidden);
-        Ok(out)
-    })
-}
-
-/// Finds, among marks, those that a mark from outside is: with its id or its name, or, for one with
-/// neither, of the same kind in the same place. Looking through them all for each took 1.6 s for
-/// 8,000 marks.
-#[derive(Default)]
-pub struct Index {
-    /// By id and by name.
-    named: HashMap<String, Vec<usize>>,
-    /// By kind and page.
-    placed: HashMap<(String, Option<u64>), Vec<Placed>>,
-}
-
-struct Placed {
-    at: usize,
-    place: Vec<f64>,
-}
-
-fn names(a: &Annotation) -> impl Iterator<Item = &str> {
-    [a.id(), word(a, "name")].into_iter().flatten()
-}
-
-/// Where a mark is, as numbers to compare: each array's, after how many it has.
-fn place_of(a: &Annotation) -> Vec<f64> {
-    fn flat(v: &Json, out: &mut Vec<f64>) {
-        match v {
-            #[expect(clippy::cast_precision_loss, reason = "a file has no 2^53 numbers")]
-            Json::Arr(a) => {
-                out.push(a.len() as f64);
-                a.iter().for_each(|v| flat(v, out));
-            }
-            v => out.push(v.as_f64().unwrap_or_default()),
-        }
-    }
-    let mut out = Vec::new();
-    if let Some(v) = ["quads", "rect", "ink", "line", "points"].iter().find_map(|k| a.get(k)) {
-        flat(v, &mut out);
-    }
-    out
-}
-
-impl Index {
-    pub fn of<'a>(marks: impl IntoIterator<Item = &'a Annotation>) -> Index {
-        let mut out = Index::default();
-        for (at, a) in marks.into_iter().enumerate() {
-            out.add(at, a);
-        }
-        out
-    }
-
-    /// The mark `a`, to be known as `at`: larger than any before it.
-    fn add(&mut self, at: usize, a: &Annotation) {
-        for n in names(a) {
-            self.named.entry(n.to_string()).or_default().push(at);
-        }
-        self.placed.entry((a.kind().to_string(), a.page())).or_default().push(Placed { at, place: place_of(a) });
-    }
-
-    /// Those that `a` is, in order.
-    pub fn find(&self, a: &Annotation) -> Vec<usize> {
-        let mut out: Vec<usize> = names(a).filter_map(|n| self.named.get(n)).flatten().copied().collect();
-        if names(a).next().is_none() {
-            let place = place_of(a);
-            let near = self.placed.get(&(a.kind().to_string(), a.page())).into_iter().flatten();
-            out.extend(near.filter(|p| p.place.len() == place.len() && p.place.iter().zip(&place).all(|(x, y)| (x - y).abs() < NEAR)).map(|p| p.at));
-        }
-        out.sort_unstable();
-        out.dedup();
-        out
-    }
-}
-
-/// How far being written by one program and another moves a number.
-const NEAR: f64 = 0.05;
-
-/// Whether two records are the same mark drawn the same with the same words, as far as XFDF has a
-/// place for it: when it was made or changed, and the text under it (which another program
-/// doesn't give), aren't compared.
-pub fn same(a: &Annotation, b: &Annotation) -> bool {
-    let plain = |a: &Annotation| -> Option<Vec<(String, Json)>> {
-        let mut m = read(&document(&whole(a)?, None)).ok()?.marks.pop()?;
-        m.fields.retain(|(k, _)| !matches!(k.as_str(), "id" | "name" | "created" | "modified" | "quote" | "before" | "after"));
-        m.fields.sort_by(|a, b| a.0.cmp(&b.0));
-        Some(m.fields)
-    };
-    let kind = a.kind();
-    let (Some(a), Some(b)) = (plain(a), plain(b)) else { return false };
-    a.len() == b.len() && a.iter().zip(&b).all(|(a, b)| a.0 == b.0 && close_in(kind, &a.0, &a.1, &b.1))
-}
-
-/// [`close`], of what two marks of `kind` have under `key`. A note is drawn as an icon at a corner of
-/// its rectangle, whatever the size (one made from a quote spans the text): the same corner is the
-/// same place.
-pub fn close_in(kind: &str, key: &str, a: &Json, b: &Json) -> bool {
-    if kind == "note" && key == "rect"
-        && let (&[ax, ay, ar, at], &[bx, by, br, bt]) = (&nums(a)[..], &nums(b)[..])
-    {
-        let near = |a: f64, b: f64| (a - b).abs() < NEAR;
-        return (near(ax, bx) || near(ar, br)) && (near(ay, by) || near(at, bt));
-    }
-    close(a, b)
-}
-
-/// Equal, numbers to within [`NEAR`].
-fn close(a: &Json, b: &Json) -> bool {
-    match (a, b) {
-        (Json::Arr(a), Json::Arr(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| close(a, b)),
-        (Json::Num(_), Json::Num(_)) => a.as_f64().zip(b.as_f64()).is_some_and(|(a, b)| (a - b).abs() < NEAR),
-        (Json::Str(x), Json::Str(y)) => x == y || color::parse(x, "").zip(color::parse(y, "")).is_some_and(|(x, y)| x.iter().zip(y).all(|(x, y)| x.abs_diff(y) <= 1)),
-        _ => a == b,
-    }
+    s.checked()
 }
