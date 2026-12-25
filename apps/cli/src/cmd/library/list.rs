@@ -29,16 +29,16 @@ pub struct ListArgs {
     /// Only items published in this time: 2017, 2017-06..2018-03, 2017-06-12.., ..2018 (compared as closely as the item's date is known).
     #[arg(long, value_name = "DATES")]
     pub date: Option<String>,
-    /// Only items added to the project in this time (UTC, written as --date).
+    /// Only items added to the project in this time (by this computer's time zone, written as --date).
     #[arg(long, value_name = "DATES")]
     pub added: Option<String>,
-    /// Only items whose ref.bib or metadata.toml last changed in this time (the files' own times, UTC).
+    /// Only items whose ref.bib or metadata.toml last changed in this time (the files' own times, by this computer's time zone).
     #[arg(long, value_name = "DATES")]
     pub modified: Option<String>,
     /// Only items whose `urldate` (when the web address was looked at) is in this time.
     #[arg(long, value_name = "DATES")]
     pub accessed: Option<String>,
-    /// Only items whose paper was last opened in the app in this time (UTC, by the app's state store; an error without one).
+    /// Only items whose paper was last opened in the app in this time (by this computer's time zone and the app's state store; an error without one).
     #[arg(long, value_name = "DATES")]
     pub last_read: Option<String>,
     /// Only items the app shows as unread (by the app's state store; an error without one).
