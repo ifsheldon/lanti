@@ -12,7 +12,7 @@ use crate::{API_VERSION, Event, Host, OURS, Place, What};
 use lanti_library::ingest::dup::Index;
 use lanti_library::ingest::{Added, AddError, AddOptions, Incomplete, Ingest, Slot, web};
 use lanti_library::transfer::{self, Mode, Status};
-use lanti_library::{Error, Item, Library, Project, edit, guard, ids, key, scan, time};
+use lanti_library::{Error, Item, Library, Project, collection, edit, guard, ids, key, scan, time};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
@@ -535,7 +535,14 @@ impl Service {
     }
 
     fn move_one(&self, i: &mut Saved, to: &Place) -> Result<(), Error> {
-        if self.host.dry_run() || (i.root == to.root && i.collection == to.collection) {
+        if i.root == to.root && i.collection == to.collection {
+            return Ok(());
+        }
+        // The item this would have made isn't there to move.
+        if self.host.dry_run() {
+            let dir = collection::target(&Project::open(&to.root, self.host.marker())?, &to.collection)?.dir.join(&i.key);
+            (i.root, i.collection) = (to.root.clone(), to.collection.clone());
+            self.tell(What::Moved, &i.root, &i.key, &dir, None);
             return Ok(());
         }
         let mut src = scan::scan(&Project::open(&i.root, self.host.marker())?);
@@ -560,7 +567,12 @@ impl Service {
     }
 
     fn tag_one(&self, i: &mut Saved, tags: &[String]) -> Result<(), Error> {
-        if self.host.dry_run() || i.tags == tags {
+        if i.tags == tags {
+            return Ok(());
+        }
+        if self.host.dry_run() {
+            i.tags = tags.to_vec();
+            self.tell(What::Tagged, &i.root, &i.key, &i.root, None);
             return Ok(());
         }
         let _held = guard::projects([i.root.as_path()])?;

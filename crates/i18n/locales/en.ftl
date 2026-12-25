@@ -5575,6 +5575,13 @@ library-annotations-not-added = { $count ->
     [one] { $count } couldn’t be added.
    *[other] { $count } couldn’t be added.
 }
+# Library view: after it: annotations on the pages of a PDF whose own copy of them (put there on export) has none of these.
+library-annotations-on-pages = { $count ->
+    [one] { $count } more is on the PDF’s pages, and wasn’t added.
+   *[other] { $count } more are on the PDF’s pages, and weren’t added.
+}
+# Library view: after it: the annotations were exported inside the PDF, but that copy is damaged; what its pages show was added instead.
+library-annotations-unread = The copy of the annotations that { $app } put in the PDF can’t be read, so the ones on its pages were used.
 # Library view: error title; why is under Details.
 library-couldnt-export-annotations = Couldn’t export the annotations
 # Library view: error title; why is under Details.

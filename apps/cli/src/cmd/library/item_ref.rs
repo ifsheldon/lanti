@@ -90,14 +90,14 @@ pub fn lookup(arg: &str) -> Result<ItemRef, Fail> {
         // the one the app opens from the row.
         None => match item.main_attachment() {
             Some(m) => m.to_string(),
-            None => return Err(Fail::new("attachment_missing", 2, format!("{key} has no PDF")).hint(format!("`{BIN} lib show {key}` lists its attachments, @{key}/FILE names one; `{BIN} lib fetch {key}` downloads what lock.toml lists"))),
+            None => return Err(Fail::of("attachment_missing", format!("{key} has no PDF")).hint(format!("`{BIN} lib show {key}` lists its attachments, @{key}/FILE names one; `{BIN} lib fetch {key}` downloads what lock.toml lists"))),
         },
     };
     if !item.files.contains(&name) {
         let listed = item.has_attachment(&name);
         let msg = if listed { format!("{key}'s attachment {name} isn't on disk") } else { format!("{key} has no attachment {name}") };
         let hint = if listed { format!("`{BIN} lib fetch {key}` downloads it") } else { format!("`{BIN} lib show {key}` lists its attachments; `{BIN} lib fetch {key}` downloads what lock.toml lists") };
-        return Err(Fail::new("attachment_missing", 2, msg).hint(hint));
+        return Err(Fail::of("attachment_missing", msg).hint(hint));
     }
     let path = item.dir.join(&name);
     Ok(ItemRef { project: Some(project), item, file: name, path })
@@ -146,13 +146,13 @@ pub fn guard_write(path: &str) -> Result<(), Fail> {
     } else if let Some((dir, name)) = attachment_of(Path::new(path)) {
         (dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), name)
     } else if item::is_own_file(Path::new(path), brand::PROJECT_FILE) {
-        return Err(Fail::new("library_file", 2, "the library keeps this file itself, and an output would replace what is in it or make another thing of its folder").file(path).hint("choose another file for the output"));
+        return Err(Fail::of("library_file", "the library keeps this file itself, and an output would replace what is in it or make another thing of its folder").file(path).hint("choose another file for the output"));
     } else {
         return Ok(());
     };
     // As the item is named on its own: `annotate add` given it beside other files refuses it.
     let at = if name == format!("{key}.pdf") { format!("@{key}") } else { format!("@{key}/{name}") };
-    Err(Fail::new("library_attachment", 2, format!("{key}'s attachment {name} is in the library, and a library attachment is never changed")).file(path).hint(format!(
+    Err(Fail::of("library_attachment", format!("{key}'s attachment {name} is in the library, and a library attachment is never changed")).file(path).hint(format!(
         "write the result to another file with -o (the item's assets/ folder keeps it with the item); annotations go in its annotation.jsonc when it is given on its own: `{BIN} annotate add {at} --page P --type highlight --box X,Y,W,H`, or `{BIN} annotate {at} --quote TEXT`"
     )))
 }

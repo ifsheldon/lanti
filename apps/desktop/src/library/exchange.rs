@@ -58,7 +58,7 @@ pub(super) enum From {
 
 pub(super) enum News {
     Exported { count: usize, left: usize, to: PathBuf },
-    Imported { paper: Paper, done: own::Imported, skipped: usize },
+    Imported { paper: Paper, done: own::Imported },
     Differ { paper: Paper, from: From, count: usize },
     /// A PDF just added has marks to bring in.
     Came(Paper),
@@ -216,33 +216,25 @@ pub fn all_xfdf(files: &[PathBuf]) -> bool {
 fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
     run(s, t::library_couldnt_import_annotations(), move || {
         let (doc, edit) = open(&paper.path())?;
-        let pdf = |doc: &Document, edit: &EditDoc, hidden: &[&str]| -> Result<_, String> {
-            let brought = own::bring(edit, &inspect(doc)?, hidden, which);
-            if let Ok(own::Brought { unread: Some(e), .. }) = &brought {
-                tracing::warn!("the XFDF in a PDF doesn't read: {e}");
-            }
-            Ok(brought)
-        };
         let brought = match &from {
             From::Itself => {
                 let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
-                pdf(&doc, &edit, &f.hidden(&paper.file))?
+                own::bring(&edit, &inspect(&doc)?, &f.hidden(&paper.file), which)
             }
             From::File(p) if lanti_library::ingest::looks_like_pdf(p) => {
                 let (doc, edit) = open(p)?;
-                pdf(&doc, &edit, &[])?
+                own::bring(&edit, &inspect(&doc)?, &[], which)
             }
             From::File(p) => {
                 let bytes = std::fs::read(p).map_err(|e| super::why::why_io(p, e))?;
-                let x = xfdf::read_bytes(&bytes).map_err(|e| super::why::why(&e))?;
-                Ok(own::Brought { marks: x.marks, source: Source::Embedded, pages_only: 0, skipped: x.skipped, unread: None })
+                Ok(xfdf::read_bytes(&bytes).map_err(|e| super::why::why(&e))?.into())
             }
         };
         Ok(Some(match brought {
             Err(Differs(count)) => News::Differ { paper, from, count },
             Ok(b) => {
-                let done = own::import(&paper.dir, &paper.file, (&doc, &edit), b.marks, false).map_err(|e| super::why::why(&e))?;
-                News::Imported { paper, done, skipped: b.skipped.values().sum() }
+                let done = own::import(&paper.dir, &paper.file, (&doc, &edit), b, false).map_err(|e| super::why::why(&e))?;
+                News::Imported { paper, done }
             }
         }))
     });
@@ -294,15 +286,23 @@ pub fn poll(s: &mut App) -> bool {
                 }
                 notice::show(s, words, None);
             }
-            News::Imported { paper, done, skipped } => {
+            News::Imported { paper, done } => {
                 annotations::written(s, &paper.dir);
                 let n = done.merged.added.len();
                 let mut words = vec![if n == 0 { t::library_no_new_annotations(&paper.key) } else { t::library_imported_annotations(n as u64, &paper.key) }];
                 if !done.merged.conflicts.is_empty() {
                     words.push(t::library_annotations_differ_kept(done.merged.conflicts.len() as u64));
                 }
-                if skipped + done.no_page > 0 {
-                    words.push(t::library_annotations_not_added((skipped + done.no_page) as u64));
+                let left = done.no_page + done.skipped.values().sum::<usize>();
+                if left > 0 {
+                    words.push(t::library_annotations_not_added(left as u64));
+                }
+                if done.pages_only > 0 {
+                    words.push(t::library_annotations_on_pages(done.pages_only as u64));
+                }
+                if let Some(e) = done.unread {
+                    tracing::warn!("the XFDF in a PDF doesn't read: {e}");
+                    words.push(t::library_annotations_unread(crate::i18n::display_name()));
                 }
                 notice::show(s, notice::sentences(&words), None);
             }

@@ -2,6 +2,7 @@
 //! Only looked through here; the PDFs are then added as any file is, copied, so the folder stays
 //! as it was. It is no project and doesn't become one: a project is opened where it is.
 
+use super::{AddOptions, Input, Request};
 use crate::project::Project;
 use crate::{Error, Result, collection};
 use std::path::{Path, PathBuf};
@@ -21,6 +22,16 @@ pub struct Found {
 impl Found {
     pub fn count(&self) -> usize {
         self.pdfs.iter().map(|(_, files)| files.len()).sum()
+    }
+
+    /// Its PDFs to be added as `opts` says, each to its folder's collection in the collection
+    /// `under` (empty: the top), which is made with the first paper in it, as any is.
+    pub fn requests(&self, under: &[String], opts: &AddOptions) -> Vec<(Request, AddOptions)> {
+        let of = |(parts, files): &(Vec<String>, Vec<PathBuf>)| {
+            let opts = AddOptions { collection: [under, parts].concat().join("/"), ..opts.clone() };
+            files.iter().map(|f| (Request { label: f.to_string_lossy().into_owned(), input: Input::Pdf(f.clone()), lost: Vec::new() }, opts.clone())).collect::<Vec<_>>()
+        };
+        self.pdfs.iter().flat_map(of).collect()
     }
 }
 

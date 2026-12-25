@@ -1,7 +1,7 @@
 //! An attachment's file: where it is on this disk, what it is called, and what kind it is.
 
 use crate::names;
-use crate::source::{Attachment, Held, Location};
+use crate::source::{BASE, Attachment, Held, Location};
 use std::path::{Path, PathBuf};
 
 /// Kinds of file that go into `assets/` whatever Zotero says they are: media, what goes with
@@ -36,7 +36,7 @@ pub(super) fn last_part(path: &str) -> &str {
 impl Attachment {
     /// Its file's name, of a path as Zotero has it.
     pub(super) fn file_name(&self) -> &str {
-        last_part(self.path.trim_prefix("storage:").trim_prefix("attachments:"))
+        last_part(self.path.trim_prefix("storage:").trim_prefix(BASE))
     }
 }
 
@@ -80,7 +80,7 @@ pub(super) fn find(a: &Attachment, at: &Location) -> Found {
     let called = if name.is_empty() { a.title.trim() } else { name };
     let gone = || Found::missing(name, format!("{called} isn't on this computer"));
     if a.held == Held::Linked {
-        let path = match a.path.strip_prefix("attachments:") {
+        let path = match a.path.strip_prefix(BASE) {
             Some(rel) => match &at.linked_base {
                 Some(b) => b.join(rel.replace('\\', "/")),
                 None => return Found::missing(name, format!("{rel} is a linked file, and Zotero has no folder set for those")),
