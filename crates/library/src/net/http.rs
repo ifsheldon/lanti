@@ -9,9 +9,10 @@ use std::net::IpAddr;
 use std::path::Path;
 use std::sync::LazyLock;
 use std::time::Duration;
+use reader_core::url::{SubmitUrlError, check_submit_url};
 use ureq::http::Uri;
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
-use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
+use ureq::unversioned::transport::{ConnectionDetails, Connector, DefaultConnector, NextTimeout};
 
 /// Connecting (DNS, TCP, TLS) takes at most this.
 const CONNECT: Duration = Duration::from_secs(15);
@@ -38,12 +39,11 @@ fn config() -> ureq::config::Config {
 
 /// The same, but nothing on this computer or its network is asked: for an address that other
 /// people wrote, and for where one on the open network leads.
-static OPEN: LazyLock<ureq::Agent> = LazyLock::new(|| ureq::Agent::with_parts(config(), DefaultConnector::default(), OpenResolver(DefaultResolver::default())));
+static OPEN: LazyLock<ureq::Agent> = LazyLock::new(|| ureq::Agent::with_parts(config(), Proxied.chain(DefaultConnector::default()), OpenResolver(DefaultResolver::default())));
 
 /// Leaves out the addresses of this computer and its network. `ureq` connects to the very ones
 /// returned, so a name that gives a public address when asked and a private one later gets
-/// nowhere either. Behind an HTTP proxy it is the proxy that looks names up, and nothing is
-/// asked here.
+/// nowhere either. The person's own proxy is asked for here too, and is on this computer as a rule.
 #[derive(Debug)]
 struct OpenResolver(DefaultResolver);
 
@@ -59,13 +59,37 @@ impl std::fmt::Display for Private {
 
 impl std::error::Error for Private {}
 
+fn private(uri: &Uri) -> ureq::Error {
+    ureq::Error::Other(Box::new(Private(uri.host().unwrap_or_default().to_string())))
+}
+
+/// Behind an HTTP proxy it is the proxy that looks names up, so what an address says of itself is
+/// all there is to go by: `127.0.0.1`, `localhost`, `nas.local`.
+#[derive(Debug)]
+struct Proxied;
+
+impl Connector for Proxied {
+    type Out = ();
+
+    fn connect(&self, details: &ConnectionDetails, _: Option<()>) -> Result<Option<()>, ureq::Error> {
+        let uri = details.uri;
+        let here = || matches!(check_submit_url(&format!("https://{}/", uri.host().unwrap_or_default())), Err(SubmitUrlError::PrivateAddress { .. }));
+        // Without addresses the proxy is left to find them.
+        if details.addrs.is_empty() && here() { Err(private(uri)) } else { Ok(None) }
+    }
+}
+
 impl Resolver for OpenResolver {
     fn resolve(&self, uri: &Uri, config: &ureq::config::Config, timeout: NextTimeout) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        let all = self.0.resolve(uri, config, timeout)?;
+        if config.proxy().is_some_and(|p| p.uri() == uri) {
+            return Ok(all);
+        }
         let mut open = self.empty();
-        for a in self.0.resolve(uri, config, timeout)?.iter().filter(|a| !is_private(a.ip())) {
+        for a in all.iter().filter(|a| !is_private(a.ip())) {
             open.push(*a);
         }
-        if open.is_empty() { Err(ureq::Error::Other(Box::new(Private(uri.host().unwrap_or_default().to_string())))) } else { Ok(open) }
+        if open.is_empty() { Err(private(uri)) } else { Ok(open) }
     }
 }
 
