@@ -1,15 +1,16 @@
 --- a/src/common/preferences/preferences.jsx
 +++ b/src/common/preferences/preferences.jsx
-@@ -48,8 +48,6 @@
+@@ -48,8 +48,7 @@
  		Zotero.Messaging.addMessageListener('confirm', props => Zotero.ModalPrompt.confirm(props));
  		await Zotero.i18n.init();
  		Zotero.i18n.translateFragment(document);
 -
 -		await Zotero.Prefs.loadNamespace(['interceptKnownFileTypes', 'allowedInterceptHosts']);
++		document.documentElement.lang = Zotero.getString('lanti_language');
  		
  		var panesDiv = document.getElementById("panes");
  		var id;
-@@ -156,47 +154,15 @@
+@@ -156,47 +155,15 @@
  				= Zotero.getString('preferences_debugOutput_linesLogged', count);
  			toggleDisabled(document.getElementById('advanced-button-view-output'), !count);
  			toggleDisabled(document.getElementById('advanced-button-clear-output'), !count);
@@ -58,7 +59,7 @@
  	},
  
  	/**
-@@ -223,34 +189,14 @@
+@@ -223,34 +190,14 @@
  			function() { Zotero.Debug.setStore(this.checked); };
  		document.getElementById("advanced-checkbox-enable-at-startup").onchange =
  			function() { Zotero.Prefs.set('debug.store', this.checked); };
@@ -99,7 +100,7 @@
  
  		var openTranslatorTesterButton = document.getElementById("advanced-button-open-translator-tester");
  		if (openTranslatorTesterButton) openTranslatorTesterButton.onclick = Zotero_Preferences.General.openTranslatorTester;
-@@ -260,7 +206,7 @@
+@@ -260,7 +207,7 @@
  		};
  		document.getElementById("advanced-button-config-editor").onclick = function() {
  			let msg = "Changing these advanced settings can be harmful to the stability, security, "
@@ -108,7 +109,7 @@
  				+ "proceed if you are sure of what you are doing.";
  			if (confirm(msg)) {
  				Zotero.Connector_Browser.openConfigEditor();
-@@ -274,9 +220,6 @@
+@@ -274,9 +221,6 @@
  		Zotero.Prefs.getAsync("debug.store").then(function(status) {
  			document.getElementById('advanced-checkbox-enable-at-startup').checked = !!status;
  		});
@@ -118,7 +119,7 @@
  	},
  		
  	/**
-@@ -298,76 +241,6 @@
+@@ -298,76 +242,6 @@
  		Zotero_Preferences.refreshData();
  		var textarea = document.getElementById("advanced-textarea-debug");
  		textarea.style.display = 'none';
@@ -195,7 +196,7 @@
  	}
  };
  
-@@ -377,7 +250,7 @@
+@@ -377,7 +251,7 @@
  	constructor(props) {
  		super(props);
  		this.state = {
@@ -204,7 +205,7 @@
  		};
  		
  		this.checkStatus = this.checkStatus.bind(this);
-@@ -391,19 +264,20 @@
+@@ -391,19 +265,20 @@
  		// The preferences pane explains missing localhost access in its combined permission
  		// prompt, so don't show another one here. The request itself still triggers Safari's
  		// native permission dialog where possible.
@@ -233,7 +234,7 @@
  			<p><input type="button" value={Zotero.getString('preferences_zoteroStatus_update')} onClick={this.checkStatus}/></p>
  		</div>)
  	}
-@@ -430,11 +304,7 @@
+@@ -430,11 +305,7 @@
  				<div className="group">
  					<div className="group-title">{Zotero.getString('preferences_proxySettings')}</div>
  					<div className="group-content">
@@ -246,7 +247,7 @@
  						<Zotero_Preferences.Components.ProxyPreferences onTransparentChange={this.handleTransparentChange}/>
  					</div>
  				</div>
-@@ -808,107 +678,6 @@
+@@ -808,107 +679,6 @@
  };
  
  
