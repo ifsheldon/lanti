@@ -8,10 +8,10 @@
 //! item of its own (the translator reads a whole file as one record, so the fields of several
 //! would be joined).
 
-use crate::item::{Attachment, Item, clean_author, clean_isbn, unescape_html};
+use crate::ids::{clean_isbn, clean_issn};
+use crate::item::{Attachment, Item, clean_author, unescape_html};
 use crate::pattern::re;
 use crate::text::trim_internal;
-use crate::utilities::clean_issn;
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 use regex::Regex;

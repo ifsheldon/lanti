@@ -6,7 +6,8 @@
 //! The open-access PDF the work names is kept as a link; nothing is fetched.
 
 use crate::csl::{json_text, one_or_many};
-use crate::item::{Attachment, Item, clean_author, clean_doi};
+use crate::ids::clean_doi;
+use crate::item::{Attachment, Item, clean_author};
 use crate::text::capitalize_title;
 use crate::{Format, Reader, Source};
 use serde_json::Value;

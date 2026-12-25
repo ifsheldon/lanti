@@ -10,7 +10,8 @@
 
 use crate::date::{run_together, str_to_date};
 use crate::fieldmap::{self, Map, by, by_default};
-use crate::item::{Attachment, Creator, Item, clean_doi, is_date_field, note_html, unescape_html};
+use crate::ids::clean_doi;
+use crate::item::{Attachment, Creator, Item, is_date_field, note_html, unescape_html};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar, Held, split_tags};
 use crate::text::{js_trim, percent_decode};

@@ -8,7 +8,8 @@
 
 use super::bibtex::{Entry, Field, Part, Value, balanced, is_key};
 use super::date::{MONTHS_SHORT, str_to_date};
-use super::item::{Item, clean_doi, primary_creator};
+use super::ids::clean_doi;
+use super::item::{Item, primary_creator};
 use regex::Regex;
 use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;

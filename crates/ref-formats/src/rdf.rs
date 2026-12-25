@@ -21,9 +21,9 @@
 //! it compares as lists to strings and so never matches), ours keeps the slip, so a file gives
 //! the item Zotero gives.
 
-use crate::item::{Attachment, Creator, Item, clean_author, clean_doi, clean_isbn, item_type};
+use crate::ids::{clean_doi, clean_isbn, clean_issn};
+use crate::item::{Attachment, Creator, Item, clean_author, item_type};
 use crate::rdf_xml::{self, Graph, Node, Object, RDF};
-use crate::utilities::clean_issn;
 use crate::{Format, Reader, Source, xml};
 
 const BIB: &str = "http://purl.org/net/biblio#";

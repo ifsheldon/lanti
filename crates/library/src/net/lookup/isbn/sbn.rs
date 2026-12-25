@@ -6,7 +6,8 @@
 //! version 3 or later.
 
 use super::super::{Lookup, encode_uri_component};
-use lanti_ref_formats::item::{Item, clean_isbn, decode_entities};
+use lanti_ref_formats::ids::clean_isbn;
+use lanti_ref_formats::item::{Item, decode_entities};
 use lanti_ref_formats::marc::{Record, SUBFIELD_DELIMITER};
 use regex::Regex;
 use serde_json::Value;

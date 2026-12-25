@@ -10,7 +10,8 @@
 
 use crate::bibtex::Entry;
 use crate::date::str_to_iso;
-use crate::item::{Attachment, Creator, Item, clean_doi, field_valid};
+use crate::ids::clean_doi;
+use crate::item::{Attachment, Creator, Item, field_valid};
 use crate::pattern::re;
 use crate::{export, latex, names};
 use regex::Regex;

@@ -6,11 +6,11 @@
 //! Sebastian Karcher, part of Zotero, licensed under the GNU Affero General Public License,
 //! version 3 or later. Most of a journal article's details are read out of its citation (`SO`).
 
-use crate::item::{Creator, Item, clean_author, clean_doi, clean_isbn};
+use crate::ids::{clean_doi, clean_isbn, clean_issn};
+use crate::item::{Creator, Item, clean_author};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar};
 use crate::text::{capitalize_title, expand_page_ranges, trim_internal};
-use crate::utilities::clean_issn;
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
