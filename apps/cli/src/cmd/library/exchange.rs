@@ -12,6 +12,7 @@ use crate::library_ref::{self, ItemRef};
 use crate::out::{BIN, Fail, emit, line, note, print_json};
 use crate::write::{WriteOpts, Written};
 use clap::{Args, ValueEnum};
+use lanti_library::ingest::looks_like_pdf;
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Json, annotate, fsio, xfdf};
 use lanti_library_pdf::own::{self, Source};
@@ -250,11 +251,8 @@ pub fn export(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
 
 // ---- annotate import ----
 
-/// Marks to import, what they were read from, and the kinds left out.
-type Marks = (Vec<lanti_library::Annotation>, &'static str, BTreeMap<String, usize>);
-
-/// The marks `a.file` brings.
-fn read_marks(a: &ImportArgs, to: &ItemRef, password: Option<&str>) -> Result<Marks, Fail> {
+/// The marks `a.file` brings, and what they were read from.
+fn read_marks(a: &ImportArgs, to: &ItemRef, password: Option<&str>) -> Result<(own::Brought, &'static str), Fail> {
     if let Some(r) = library_ref::item_ref(&a.file) {
         let r = r?;
         if r.path != to.path {
@@ -262,26 +260,27 @@ fn read_marks(a: &ImportArgs, to: &ItemRef, password: Option<&str>) -> Result<Ma
         }
         let hidden = annotate::read(&r.item.dir).map_err(fail)?;
         let b = bring(&*Input::open(&r.path.to_string_lossy(), password)?, password, &hidden.hidden(&r.file), a.which)?;
-        return Ok((b.marks, source_name(b.source), b.skipped));
+        let source = source_name(b.source);
+        return Ok((b, source));
     }
     crate::confine::read(&a.file)?;
-    let bytes = std::fs::read(&a.file).map_err(|e| Fail::io(e.to_string()).file(&a.file))?;
-    // The header may follow a few bytes of something else.
-    if bytes.get(..bytes.len().min(1024)).is_some_and(|b| b.windows(5).any(|w| w == b"%PDF-")) {
+    if looks_like_pdf(Path::new(&a.file)) {
         let b = bring(&*Input::open(&a.file, password)?, password, &[], a.which)?;
-        return Ok((b.marks, source_name(b.source), b.skipped));
+        let source = source_name(b.source);
+        return Ok((b, source));
     }
+    let bytes = std::fs::read(&a.file).map_err(|e| Fail::io(e.to_string()).file(&a.file))?;
     let x = xfdf::read_bytes(&bytes).map_err(|e| fail(e).file(&a.file))?;
-    Ok((x.marks, "xfdf", x.skipped))
+    Ok((x.into(), "xfdf"))
 }
 
 pub fn import(a: &ImportArgs, g: &Global) -> Result<(), Fail> {
     let password = a.password.get()?;
     let r = item_ref(&a.to)?;
-    let (marks, source, skipped) = read_marks(a, &r, password)?;
+    let (brought, source) = read_marks(a, &r, password)?;
     let input = Input::open(&r.path.to_string_lossy(), password)?;
     let edit = crate::cmd::edit::open(&input, password)?;
-    let done = own::import(&r.item.dir, &r.file, (input.doc()?, &edit), marks, a.dry_run).map_err(fail)?;
+    let done = own::import(&r.item.dir, &r.file, (input.doc()?, &edit), brought, a.dry_run).map_err(fail)?;
     let doc = LibAnnotateImportDoc {
         schema: schema("lib-annotate-import"),
         key: r.item.key.clone(),
@@ -293,7 +292,7 @@ pub fn import(a: &ImportArgs, g: &Global) -> Result<(), Fail> {
         same: done.merged.same,
         conflicts: done.merged.conflicts,
         no_page: done.no_page,
-        skipped,
+        skipped: done.skipped,
         hidden: done.hidden,
     };
     say_skipped(&doc.skipped);

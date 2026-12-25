@@ -308,7 +308,7 @@ pub enum Source {
     Pages,
 }
 
-/// The marks a PDF brings.
+/// The marks a PDF or an XFDF file brings, and what of it they leave out.
 #[derive(Debug)]
 pub struct Brought {
     pub marks: Vec<Annotation>,
@@ -320,6 +320,12 @@ pub struct Brought {
     pub skipped: BTreeMap<String, usize>,
     /// Why the XFDF in it doesn't read, when it doesn't: it is as if there were none.
     pub unread: Option<String>,
+}
+
+impl From<xfdf::Read> for Brought {
+    fn from(x: xfdf::Read) -> Brought {
+        Brought { marks: x.marks, source: Source::Embedded, pages_only: 0, skipped: x.skipped, unread: None }
+    }
 }
 
 /// It has both an XFDF and marks on its pages, and another program changed or deleted some of the
@@ -352,7 +358,7 @@ pub fn bring(doc: &EditDoc, pdf: &Inspector, hidden: &[&str], from: Option<Sourc
     match from {
         Some(Source::Pages) => Ok(pages(own, &x.marks)),
         None if differ > 0 => Err(Differs(differ)),
-        _ => Ok(Brought { marks: x.marks, source: Source::Embedded, pages_only: own.marks.len() - in_xfdf.len(), skipped: x.skipped, unread: None }),
+        _ => Ok(Brought { pages_only: own.marks.len() - in_xfdf.len(), ..Brought::from(x) }),
     }
 }
 
@@ -389,25 +395,30 @@ fn looks_same(a: &Annotation, b: &Annotation) -> bool {
 // ---- Into an item, and out of it ----
 
 /// What bringing marks into an item's annotation file did.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Imported {
     pub merged: xfdf::Merged,
     /// Marks on pages the attachment doesn't have.
     pub no_page: usize,
+    /// As in [`Brought`], for who asked to be told.
+    pub pages_only: usize,
+    pub skipped: BTreeMap<String, usize>,
+    pub unread: Option<String>,
     /// The attachment's own annotations that are no longer shown, being in the file now.
     pub hidden: usize,
 }
 
-/// Put `marks` in the annotation file of the item at `item_dir`, on its attachment `file`: `doc` and
+/// Put the marks `b` brings in the annotation file of the item at `item_dir`, on its attachment `file`: `doc` and
 /// `edit`, the attachment as it is on disk, give the text under those that came without it and the
 /// annotations of its own that are among them, which stop being shown. Nothing is written with
 /// `dry_run`.
-pub fn import(item_dir: &Path, file: &str, (doc, edit): (&Document, &EditDoc), mut marks: Vec<Annotation>, dry_run: bool) -> lanti_library::Result<Imported> {
+pub fn import(item_dir: &Path, file: &str, (doc, edit): (&Document, &EditDoc), b: Brought, dry_run: bool) -> lanti_library::Result<Imported> {
+    let Brought { mut marks, pages_only, skipped, unread, .. } = b;
     let before = annotate::read(item_dir)?;
     let no_page = fill_quotes(doc, &mut marks);
     let hidden = keys_of(&read(edit, &before.hidden(file)), &marks);
     let merged = xfdf::merge(item_dir, file, marks, &hidden, dry_run)?;
-    Ok(Imported { merged, no_page, hidden: hidden.len() })
+    Ok(Imported { merged, no_page, pages_only, skipped, unread, hidden: hidden.len() })
 }
 
 /// What [`draw_on`] put on the pages.
