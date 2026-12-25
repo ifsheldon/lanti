@@ -6,7 +6,7 @@
 //! General Public License, version 3 or later. The citation key it makes is kept only as a
 //! placeholder: ingest gives every item its own (spec 4.1).
 
-use super::bibtex::{Entry, Field, Part, Value, is_key};
+use super::bibtex::{Entry, Field, Part, Value, balanced, is_key};
 use super::item::{Item, MONTHS_SHORT, clean_doi, primary_creator, str_to_date};
 use regex::Regex;
 use std::sync::OnceLock;
@@ -30,7 +30,8 @@ const TYPES: &[(&str, &str)] = &[
     ("report", "techreport"),
 ];
 
-/// BibTeX field → Zotero field, written in this order first.
+/// BibTeX field → Zotero field, written in this order first; the reader (`bibtex_item`) goes by it
+/// too.
 pub const FIELDS: &[(&str, &str)] = &[
     ("address", "place"),
     ("chapter", "section"),
@@ -57,8 +58,8 @@ pub const NUMBERS: [&str; 4] = ["reportNumber", "issue", "seriesNumber", "patent
 /// Fields whose capitals are protected with braces.
 const CASE_PROTECTED: &[&str] = &["title", "type", "shorttitle", "booktitle", "series"];
 
-/// `Extra` lines that are identifiers BibTeX has fields for.
-const EXTRA_IDS: &[(&str, &str)] = &[("DOI", "doi"), ("LCCN", "lccn"), ("MR", "mrnumber"), ("Zbl", "zmnumber"), ("PMID", "pmid"), ("PMCID", "pmcid")];
+/// `Extra` lines that are identifiers BibTeX has fields for, both ways.
+pub(crate) const EXTRA_IDS: &[(&str, &str)] = &[("DOI", "doi"), ("LCCN", "lccn"), ("MR", "mrnumber"), ("Zbl", "zmnumber"), ("PMID", "pmid"), ("PMCID", "pmcid")];
 
 use crate::pattern::re;
 
@@ -187,20 +188,6 @@ fn field(e: &mut Entry, name: &str, value: &str, how: How) -> bool {
     true
 }
 
-/// Every `}` closes a `{` before it, and every `{` is closed: the value stays one BibTeX field.
-fn balanced(s: &str) -> bool {
-    let mut depth = 0usize;
-    for c in s.chars() {
-        match c {
-            '{' => depth += 1,
-            '}' if depth == 0 => return false,
-            '}' => depth -= 1,
-            _ => {}
-        }
-    }
-    depth == 0
-}
-
 /// Whether two values name the same record of `name`'s: a DOI with or without its address, in
 /// any case; any other as written.
 fn same_id(name: &str, a: &str, b: &str) -> bool {
@@ -233,8 +220,8 @@ fn cite_key(item: &Item) -> String {
     static BANNED: OnceLock<Regex> = OnceLock::new();
     let banned = re(&BANNED, r#"(?-u:\b)(a|an|the|some|from|on|in|to|of|do|with|der|die|das|ein|eine|einer|eines|einem|einen|un|une|la|le|l'|les|el|las|los|al|uno|una|unos|unas|de|des|del|d')(\s+|(?-u:\b))|(</?(i|b|sup|sub|sc|span style="small-caps"|span)>)"#);
     let a = item.creators.first().and_then(|c| c.last.clone()).filter(|l| !l.is_empty()).map_or_else(|| "noauthor".to_string(), |l| l.to_lowercase().replace(' ', "_").replace(',', ""));
-    let t = item.get("title").map_or_else(|| "notitle".to_string(), |t| banned.replace_all(&t.to_lowercase(), "").split_whitespace().next().unwrap_or_default().to_string());
-    let y = item.get("date").and_then(|d| str_to_date(d).year).filter(|y| y.starts_with(|c: char| c.is_ascii_digit())).unwrap_or_else(|| "nodate".into());
+    let t = item.legacy("title").map_or_else(|| "notitle".to_string(), |t| banned.replace_all(&t.to_lowercase(), "").split_whitespace().next().unwrap_or_default().to_string());
+    let y = item.legacy("date").and_then(|d| str_to_date(d).year).filter(|y| y.starts_with(|c: char| c.is_ascii_digit())).unwrap_or_else(|| "nodate".into());
     let key = format!("{a}_{t}_{y}").to_lowercase();
     let folded: String = key.nfd().filter(|c| !unicode_normalization::char::is_combining_mark(*c)).collect();
     folded.chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "!$&*+-./:;<>?[]^_`|".contains(*c)).collect()
@@ -317,7 +304,8 @@ pub fn bibtex(item: &Item) -> Entry {
             }
         }
     }
-    if let Some(d) = item.get("date") {
+    // A patent's is its `issueDate`, a case's its `dateDecided`.
+    if let Some(d) = item.legacy("date") {
         let date = str_to_date(d);
         match date.year {
             Some(y) => {

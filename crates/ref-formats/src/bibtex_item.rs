@@ -11,7 +11,7 @@
 use crate::bibtex::Entry;
 use crate::item::{Attachment, Creator, Item, clean_doi, field_valid, str_to_iso};
 use crate::pattern::re;
-use crate::{latex, names};
+use crate::{export, latex, names};
 use regex::Regex;
 use std::sync::OnceLock;
 
@@ -53,26 +53,10 @@ const TYPES: &[(&str, &str)] = &[
     ("mvproceedings", "book"),
 ];
 
-/// `fieldMap` and `inputFieldMap`: BibTeX field → Zotero field.
-const FIELDS: &[(&str, &str)] = &[
-    ("address", "place"),
-    ("chapter", "section"),
-    ("edition", "edition"),
-    ("type", "type"),
-    ("series", "series"),
-    ("title", "title"),
-    ("volume", "volume"),
+/// BibTeX field → Zotero field, beside those the export writes ([`export::FIELDS`]).
+const MORE_FIELDS: &[(&str, &str)] = &[
     ("volumes", "numberOfVolumes"),
-    ("copyright", "rights"),
-    ("isbn", "ISBN"),
-    ("issn", "ISSN"),
-    ("shorttitle", "shortTitle"),
-    ("doi", "DOI"),
-    ("abstract", "abstractNote"),
-    ("nationality", "country"),
-    ("language", "language"),
     ("langid", "language"),
-    ("assignee", "assignee"),
     ("booktitle", "publicationTitle"),
     ("school", "publisher"),
     ("publisher", "publisher"),
@@ -84,9 +68,6 @@ const FIELDS: &[(&str, &str)] = &[
     ("version", "versionNumber"),
     ("library", "callNumber"),
 ];
-
-/// `extraIdentifiers`: fields that become a line of `extra`.
-const EXTRA_IDS: &[(&str, &str)] = &[("lccn", "LCCN"), ("mrnumber", "MR"), ("zmnumber", "Zbl"), ("pmid", "PMID"), ("pmcid", "PMCID")];
 
 /// `eprintIds`: whose number an `eprint` is.
 const EPRINTS: &[(&str, &str)] = &[("arxiv", "arXiv"), ("jstor", "JSTOR"), ("pubmed", "PMID"), ("hdl", "HDL"), ("googlebooks", "GoogleBooksID")];
@@ -157,13 +138,18 @@ fn files(item: &mut Item, raw: &str) {
     }
 }
 
+/// The Zotero item type of the BibTeX or BibLaTeX entry type `kind` (lower case, as
+/// [`Entry::kind`] has it).
+pub fn bibtex_zotero_type(kind: &str) -> Option<&'static str> {
+    TYPES.iter().find(|(b, _)| *b == kind).map(|(_, z)| *z)
+}
 
 /// The entry as an item; the macros its file defines are written out already.
 pub fn from_entry(e: &Entry) -> Item {
     let field = |name: &str| e.get(name).map(|v| v.latex().into_owned());
     let text = |name: &str| field(name).map(|t| latex::clean(&t)).filter(|t| !t.is_empty());
     let arxiv = ["archiveprefix", "eprinttype"].iter().any(|f| text(f).is_some_and(|t| t.eq_ignore_ascii_case("arxiv")));
-    let ty = TYPES.iter().find(|(b, _)| *b == e.kind).map_or(if arxiv { "preprint" } else { "document" }, |(_, z)| z);
+    let ty = bibtex_zotero_type(&e.kind).unwrap_or(if arxiv { "preprint" } else { "document" });
     let mut item = Item::new(ty);
     match e.kind.as_str() {
         "mastersthesis" => item.set("type", Some("Master's Thesis")),
@@ -181,7 +167,10 @@ pub fn from_entry(e: &Entry) -> Item {
             continue;
         }
         item.source.push((f.name.clone(), value.clone()));
-        if let Some((_, z)) = FIELDS.iter().find(|(b, _)| *b == f.name) {
+        // An address is taken as it is.
+        if f.name != "url"
+            && let Some((_, z)) = export::FIELDS.iter().chain(MORE_FIELDS).find(|(b, _)| *b == f.name)
+        {
             if *z == "DOI" && !field_valid("DOI", ty) {
                 item.add_extra_named("DOI", &clean_doi(&raw).unwrap_or(value));
             } else if *z == "DOI" {
@@ -257,7 +246,7 @@ pub fn from_entry(e: &Entry) -> Item {
                 }
             }
             name => {
-                if let Some((_, label)) = EXTRA_IDS.iter().find(|(b, _)| *b == name) {
+                if let Some((label, _)) = export::EXTRA_IDS.iter().find(|(_, b)| *b == name) {
                     item.add_extra_named(label, &value);
                 }
             }

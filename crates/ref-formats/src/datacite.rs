@@ -7,7 +7,7 @@
 //! descriptions other than the abstract become a note in a file's items; the lookup leaves them
 //! out, as it keeps no notes.
 
-use crate::csl::json_text;
+use crate::csl::{claim, json_text, one_or_many};
 use crate::item::{Creator, Item, clean_author};
 use serde_json::Value;
 
@@ -268,11 +268,7 @@ fn records(text: &str) -> Option<Vec<Value>> {
             d => vec![attributes(d)],
         });
     }
-    match v {
-        Value::Array(a) => Some(a),
-        o @ Value::Object(_) => Some(vec![o]),
-        _ => None,
-    }
+    one_or_many(v)
 }
 
 /// `detectImport`, on every record: all of them DataCite's is a signature (above CSL JSON's
@@ -283,15 +279,7 @@ fn detect(src: &crate::Source) -> u8 {
     if !text.trim_start().starts_with(['[', '{']) || !(text.contains("datacite") || text.contains("DataCite") || text.contains("Datacite")) {
         return 0;
     }
-    let Some(all) = records(text) else { return 0 };
-    let n = all.iter().filter(|v| is_record(v)).count();
-    if n == 0 {
-        0
-    } else if n == all.len() {
-        98
-    } else {
-        60
-    }
+    records(text).map_or(0, |all| claim(&all, is_record, 98))
 }
 
 /// Every record of a DataCite JSON file; one that isn't DataCite's can't be read.

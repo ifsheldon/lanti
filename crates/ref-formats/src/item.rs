@@ -534,25 +534,7 @@ pub fn unescape_html(s: &str) -> String {
         };
     }
     text.push_str(rest);
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text.as_str();
-    while let Some((before, after)) = rest.split_once('&') {
-        out.push_str(before);
-        // Only as far as an entity goes: to the end of the text for each `&` is quadratic.
-        let end = after.bytes().take(11).position(|b| b == b';');
-        let decoded = end.and_then(|n| Some((entity(after.get(..n)?)?, after.get(n + 1..)?)));
-        match decoded {
-            Some((c, next)) => {
-                out.push(c);
-                rest = next;
-            }
-            None => {
-                out.push('&');
-                rest = after;
-            }
-        }
-    }
-    out.push_str(rest);
+    let out = decode_entities(&text);
     let mut collapsed = String::with_capacity(out.len());
     for c in out.chars() {
         if c == ' ' && collapsed.ends_with(' ') {
@@ -571,7 +553,37 @@ pub(crate) fn note_html(s: String) -> String {
     format!("<p>{}</p>", s.replace("\n\n", "</p><p>").replace('\n', "<br/>").replace('\t', "&nbsp;&nbsp;&nbsp;&nbsp;").replace("  ", "&nbsp;&nbsp;"))
 }
 
-/// An HTML entity's character: the common names and any number.
+/// HTML's character references as their characters: any number, and the names of [`entity`]. One it
+/// doesn't know stays as it is.
+pub fn decode_entities(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some((before, after)) = rest.split_once('&') {
+        out.push_str(before);
+        // Only as far as an entity goes: to the end of the text for each `&` is quadratic.
+        let end = after.bytes().take(11).position(|b| b == b';');
+        let decoded = end.and_then(|n| Some((entity(after.get(..n)?)?, after.get(n + 1..)?)));
+        match decoded {
+            Some((c, next)) => {
+                out.push(c);
+                rest = next;
+            }
+            None => {
+                out.push('&');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Latin-1's named characters, U+00A0 to U+00FF in order.
+const LATIN1: [&str; 96] = [
+    "nbsp", "iexcl", "cent", "pound", "curren", "yen", "brvbar", "sect", "uml", "copy", "ordf", "laquo", "not", "shy", "reg", "macr", "deg", "plusmn", "sup2", "sup3", "acute", "micro", "para", "middot", "cedil", "sup1", "ordm", "raquo", "frac14", "frac12", "frac34", "iquest", "Agrave", "Aacute", "Acirc", "Atilde", "Auml", "Aring", "AElig", "Ccedil", "Egrave", "Eacute", "Ecirc", "Euml", "Igrave", "Iacute", "Icirc", "Iuml", "ETH", "Ntilde", "Ograve", "Oacute", "Ocirc", "Otilde", "Ouml", "times", "Oslash", "Ugrave", "Uacute", "Ucirc", "Uuml", "Yacute", "THORN", "szlig", "agrave", "aacute", "acirc", "atilde", "auml", "aring", "aelig", "ccedil", "egrave", "eacute", "ecirc", "euml", "igrave", "iacute", "icirc", "iuml", "eth", "ntilde", "ograve", "oacute", "ocirc", "otilde", "ouml", "divide", "oslash", "ugrave", "uacute", "ucirc", "uuml", "yacute", "thorn", "yuml",
+];
+
+/// An HTML entity's character: any number, the common names and Latin-1's.
 fn entity(e: &str) -> Option<char> {
     if let Some(n) = e.strip_prefix('#') {
         let code = match n.strip_prefix(['x', 'X']) {
@@ -586,7 +598,6 @@ fn entity(e: &str) -> Option<char> {
         "gt" => '>',
         "quot" => '"',
         "apos" => '\'',
-        "nbsp" => '\u{a0}',
         "ndash" => '\u{2013}',
         "mdash" => '\u{2014}',
         "hellip" => '\u{2026}',
@@ -594,8 +605,11 @@ fn entity(e: &str) -> Option<char> {
         "rsquo" => '\u{2019}',
         "ldquo" => '\u{201c}',
         "rdquo" => '\u{201d}',
-        "copy" => '\u{a9}',
-        _ => return None,
+        "euro" => '\u{20ac}',
+        _ => {
+            let i = LATIN1.iter().position(|n| *n == e)?;
+            return char::from_u32(0xa0 + u32::try_from(i).ok()?);
+        }
     })
 }
 
@@ -1020,6 +1034,11 @@ pub fn percent_decode(s: &str) -> Option<String> {
 }
 
 // The schema's tables, looked up.
+
+/// Whether a field's value is a date, of any kind an item type has.
+pub fn is_date_field(name: &str) -> bool {
+    matches!(name, "date" | "accessDate" | "originalDate" | "filingDate" | "issueDate" | "priorityDate" | "dateEnacted" | "dateDecided")
+}
 
 pub fn item_type(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
     ITEM_TYPES.iter().find(|t| t.0 == name)

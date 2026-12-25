@@ -5,7 +5,7 @@
 //! Sebastian Karcher. Licensed under the GNU Affero General Public License, version 3 or later.
 //! The open-access PDF the work names is kept as a link; nothing is fetched.
 
-use crate::csl::json_text;
+use crate::csl::{json_text, one_or_many};
 use crate::item::{Attachment, Item, clean_author, clean_doi};
 use crate::utilities::capitalize_title;
 use crate::{Format, Reader, Source};
@@ -49,11 +49,7 @@ fn works(text: &str) -> Option<Vec<Value>> {
     {
         return Some(std::mem::take(a));
     }
-    match v {
-        Value::Array(a) => Some(a),
-        o @ Value::Object(_) => Some(vec![o]),
-        _ => None,
-    }
+    one_or_many(v)
 }
 
 /// `detectImport`: a work with an OpenAlex id, or a page whose first result has one (ours: an

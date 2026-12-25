@@ -123,6 +123,30 @@ pub fn read(text: &str, g: &Grammar) -> Vec<Vec<Field>> {
     records
 }
 
+/// MEDLINE's and Ovid's tag line, `^[A-Z0-9]+\s*-`: the tag, and what follows the first `-`.
+pub(crate) fn dashed(line: &str) -> Option<(&str, &str)> {
+    let end = line.find(|c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit()))?;
+    let (tag, rest) = line.split_at_checked(end).filter(|(tag, _)| !tag.is_empty())?;
+    Some((tag, rest.trim_start().strip_prefix('-')?))
+}
+
+/// Every record as an item, its type for `finish` to say: `process` for each field in turn, with
+/// what is held back for the end in `H`.
+pub(crate) fn items<H: Default>(text: &str, g: &Grammar, process: fn(&mut Item, &mut H, &Field), finish: fn(Item, H) -> Item) -> Vec<Result<Item, String>> {
+    read(text, g)
+        .into_iter()
+        .map(|record| {
+            let mut item = Item::new("");
+            item.source = source(&record);
+            let mut held = H::default();
+            for f in &record {
+                process(&mut item, &mut held, f);
+            }
+            Ok(finish(item, held))
+        })
+        .collect()
+}
+
 /// A record's fields as they are, for [`crate::audit`].
 pub fn source(record: &[Field]) -> Vec<(String, String)> {
     record.iter().map(|f| (f.tag.clone(), f.value.clone())).collect()

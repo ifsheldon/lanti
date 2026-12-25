@@ -5,6 +5,7 @@
 //!   only accent and letter escapes (`{\"u}`, `\ss`) become characters; everything else
 //!   (`\&`, math, case-protecting braces) stays as written, since LaTeX needs it.
 
+use crate::bibtex::collapse_ws;
 use unicode_normalization::UnicodeNormalization;
 
 fn accent_mark(name: &str) -> Option<char> {
@@ -143,14 +144,7 @@ pub fn clean(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
     clean_group(&c, &mut i, &mut out, false, 0);
-    let mut collapsed = String::with_capacity(out.len());
-    for w in out.split_whitespace() {
-        if !collapsed.is_empty() {
-            collapsed.push(' ');
-        }
-        collapsed.push_str(w);
-    }
-    nfc(collapsed)
+    nfc(collapse_ws(&out))
 }
 
 /// `s` in NFC: itself when it already is, as nearly all text is (the check is a table lookup a

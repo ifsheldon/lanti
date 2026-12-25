@@ -216,7 +216,7 @@ impl Record {
 
 /// `clean`: punctuation and spaces trimmed off both ends, runs of spaces made one, one pair of
 /// enclosing brackets or parentheses dropped.
-fn clean(v: &str) -> String {
+pub(crate) fn clean(v: &str) -> String {
     let junk = |c: char| c.is_whitespace() || matches!(c, '.' | ',' | '/' | ':' | ';');
     let v = v.trim_start_matches(junk).trim_end_matches(junk);
     let mut out = String::with_capacity(v.len());

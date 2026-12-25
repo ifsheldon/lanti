@@ -71,20 +71,31 @@ struct Said {
     /// Each value on its own, run together, the people with either name first. One that is there
     /// is looked up before each is searched: 50,000 keywords took 5.7 s.
     values: HashSet<String>,
+    /// Of a record with a great many values, every [`PIECE`] bytes in a row that one has: what
+    /// isn't in them needs no search. 20,000 lost fields among 60,000 kept took over 100 s.
+    pieces: Option<HashSet<[u8; PIECE]>>,
 }
+
+/// How long a value has to be to be looked for inside another.
+const PIECE: usize = 5;
+/// From how many values on [`Said::pieces`] is worth making.
+const MANY: usize = 1000;
 
 impl Said {
     fn of(item: &Item) -> Said {
         let names = item.creators.iter().map(|c| format!("{} {}", c.first.as_deref().unwrap_or_default(), c.last.as_deref().unwrap_or_default()));
         let last_first = item.creators.iter().map(|c| squashed(&c.name()));
         let all = item.fields().map(|(_, v)| v.to_string()).chain(names).chain(item.tags.iter().cloned()).chain(item.notes.iter().cloned()).chain(item.attachments.iter().flat_map(|a| [a.path.clone(), a.title.clone(), a.mime_type.clone().unwrap_or_default()]));
-        let mut said = Said { words: HashSet::new(), starts: HashSet::new(), values: last_first.collect() };
+        let mut said = Said { words: HashSet::new(), starts: HashSet::new(), values: last_first.collect(), pieces: None };
         for v in all {
             let w = words(&v);
             said.values.insert(w.concat());
             said.words.extend(w);
         }
         said.starts = said.words.iter().filter_map(|w| w.chars().next()).collect();
+        if said.values.len() > MANY {
+            said.pieces = Some(said.values.iter().flat_map(|v| v.as_bytes().array_windows().copied()).collect());
+        }
         said
     }
 
@@ -95,7 +106,7 @@ impl Said {
     fn has(&self, value: &str) -> bool {
         let w = words(value);
         let whole = w.concat();
-        if whole.is_empty() || self.values.contains(&whole) || (whole.len() >= 5 && self.values.iter().any(|v| v.contains(&whole))) {
+        if whole.is_empty() || self.values.contains(&whole) {
             return true;
         }
         let (mut all, mut missing) = (0, 0);
@@ -109,7 +120,13 @@ impl Said {
                 missing += x.chars().count();
             }
         }
-        missing * 3 < all
+        // Last: it goes through every value.
+        missing * 3 < all || (whole.len() >= PIECE && self.may_hold(&whole) && self.values.iter().any(|v| v.contains(&whole)))
+    }
+
+    /// False when no value can have `whole` in it.
+    fn may_hold(&self, whole: &str) -> bool {
+        self.pieces.as_ref().is_none_or(|p| whole.as_bytes().array_windows().all(|w| p.contains(w)))
     }
 }
 
@@ -143,6 +160,7 @@ fn is_guid(s: &str) -> bool {
 pub fn read(item: &Item) -> Vec<Loss> {
     let said = Said::of(item);
     let mut out: Vec<Loss> = Vec::new();
+    let mut lost = HashSet::new();
     for (name, value) in &item.source {
         let short = name.rsplit('/').next().unwrap_or(name);
         // What scheme a value is in, and what kind of value it is, go with it.
@@ -152,9 +170,8 @@ pub fn read(item: &Item) -> Vec<Loss> {
         if about || address || HOUSEKEEPING.contains(&short) || is_guid(value.trim()) || said.has(value) {
             continue;
         }
-        let loss = Loss::new(name, value.trim(), None);
-        if !out.contains(&loss) {
-            out.push(loss);
+        if lost.insert((name, value.trim())) {
+            out.push(Loss::new(name, value.trim(), None));
         }
     }
     out

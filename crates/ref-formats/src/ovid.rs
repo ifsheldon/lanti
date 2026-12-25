@@ -28,16 +28,6 @@ fn detect(src: &Source) -> u8 {
     if text.split('\n').map(str::trim_start).filter(|l| !l.is_empty()).take(5).any(ovid) { 95 } else { 0 }
 }
 
-/// A tag line, `^[A-Z0-9]+\s*-`: the tag, and what follows the first `-`.
-fn split(line: &str) -> Option<(&str, &str)> {
-    let end = line.find(|c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit()))?;
-    let (tag, rest) = line.split_at_checked(end)?;
-    if tag.is_empty() {
-        return None;
-    }
-    Some((tag, rest.trim_start().strip_prefix('-')?))
-}
-
 /// A continuation line is added after a space (its indent is already gone).
 fn join(f: &mut Field, line: &str, _: Context) {
     f.value.push(' ');
@@ -45,7 +35,7 @@ fn join(f: &mut Field, line: &str, _: Context) {
 }
 
 /// `VN` begins a record; blank lines are continuations (of nothing, once trimmed).
-const GRAMMAR: Grammar = Grammar { split, start: &["VN"], end: &[], blank_ends: false, trim_start: true, join, clean: tagged::unchanged };
+const GRAMMAR: Grammar = Grammar { split: tagged::dashed, start: &["VN"], end: &[], blank_ends: false, trim_start: true, join, clean: tagged::unchanged };
 
 /// `fieldMap`.
 const FIELDS: &[(&str, &str)] = &[
@@ -307,16 +297,5 @@ fn finish(mut item: Item, held: Held) -> Item {
 
 /// Every record, from one `VN` to the next; a journal article unless `PT` or `DT` says otherwise.
 pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    tagged::read(text, &GRAMMAR)
-        .into_iter()
-        .map(|record| {
-            let mut item = Item::new("");
-            item.source = tagged::source(&record);
-            let mut held = Held::default();
-            for f in &record {
-                process(&mut item, &mut held, f);
-            }
-            Ok(finish(item, held))
-        })
-        .collect()
+    tagged::items(text, &GRAMMAR, process, finish)
 }

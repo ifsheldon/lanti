@@ -24,15 +24,9 @@ fn detect(src: &Source) -> u8 {
     if found { 95 } else { 0 }
 }
 
-/// A tag line, `^[A-Z0-9]+\s*-`: the tag, and what follows the first `-`, trimmed.
+/// A tag line, its value trimmed.
 fn split(line: &str) -> Option<(&str, &str)> {
-    let end = line.find(|c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit()))?;
-    let (tag, rest) = line.split_at_checked(end)?;
-    if tag.is_empty() {
-        return None;
-    }
-    let value = rest.trim_start().strip_prefix('-')?;
-    Some((tag, value.trim()))
+    tagged::dashed(line).map(|(tag, value)| (tag, value.trim()))
 }
 
 /// A continuation line is added after a space, its indent dropped.
@@ -237,16 +231,5 @@ fn finish(mut item: Item, held: Held) -> Item {
 
 /// Every record; its type from `PT`, a journal article when none says.
 pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    tagged::read(text, &GRAMMAR)
-        .into_iter()
-        .map(|record| {
-            let mut item = Item::new("");
-            item.source = tagged::source(&record);
-            let mut held = Held::default();
-            for f in &record {
-                process(&mut item, &mut held, f);
-            }
-            Ok(finish(item, held))
-        })
-        .collect()
+    tagged::items(text, &GRAMMAR, process, finish)
 }

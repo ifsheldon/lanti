@@ -10,7 +10,7 @@
 //! its own.
 
 use crate::fieldmap::{self, Map, by, by_default};
-use crate::item::{Attachment, Creator, Item, clean_doi, field_valid, note_html, unescape_html};
+use crate::item::{Attachment, Creator, Item, clean_doi, field_valid, is_date_field, note_html, unescape_html};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar, Held, split_tags};
 use crate::utilities::format_date;
@@ -345,7 +345,7 @@ fn process(item: &mut Item, b: &mut Backups, f: &Field) {
         }
         _ if !field_valid(field, &item.item_type) => b.unknown.push(raw),
         _ => {
-            if matches!(field, "date" | "accessDate" | "filingDate" | "issueDate" | "dateEnacted" | "dateDecided") {
+            if is_date_field(field) {
                 value = rw_date(&value);
             }
             match item.get(field) {

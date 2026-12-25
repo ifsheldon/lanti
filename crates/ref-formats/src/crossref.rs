@@ -325,7 +325,7 @@ fn from_records(records: &[N]) -> Result<Item, String> {
 /// UTF-8 read as Latin-1 and served again as UTF-8 (`â\u{80}\u{93}` for an en dash, as in
 /// 10.1057/9780230391116.0016) shows as C1 control characters: such a field is decoded again,
 /// or, when that fails, stripped of control characters (`decodeURIComponent(escape(s))`).
-fn fix_mojibake(item: &mut Item) {
+pub fn fix_mojibake(item: &mut Item) {
     let bad: Vec<(String, String)> = item.fields().filter(|(_, v)| v.chars().any(|c| ('\u{7f}'..='\u{9f}').contains(&c))).map(|(k, v)| (k.to_string(), v.to_string())).collect();
     for (k, v) in bad {
         let fixed = redecode(&v).unwrap_or_else(|| v.chars().filter(|c| !matches!(c, '\u{0}'..='\u{1f}' | '\u{7f}'..='\u{9f}')).collect());
@@ -334,7 +334,7 @@ fn fix_mojibake(item: &mut Item) {
 }
 
 /// The string's characters as bytes (all below 256), read as UTF-8.
-pub fn redecode(s: &str) -> Option<String> {
+fn redecode(s: &str) -> Option<String> {
     let bytes: Option<Vec<u8>> = s.chars().map(|c| u8::try_from(u32::from(c)).ok()).collect();
     String::from_utf8(bytes?).ok()
 }

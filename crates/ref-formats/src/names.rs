@@ -46,6 +46,12 @@ impl Person {
         s
     }
 
+    /// How a list by family name has it: "van Beethoven, Ludwig", "Doe, Jr., Jane".
+    pub fn family_first(&self) -> String {
+        let family = if self.von.is_empty() { self.family.clone() } else { format!("{} {}", self.von, self.family) };
+        [family.as_str(), &self.suffix, &self.given].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")
+    }
+
     /// Everything search should match: the display name and "Family, Given".
     pub fn search_text(&self) -> String {
         format!("{} {}, {}", self.display(), self.family, self.given)

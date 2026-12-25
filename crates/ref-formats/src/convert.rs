@@ -130,7 +130,7 @@ pub fn xml_comments(text: &str, records: usize) -> Vec<Comment> {
         .filter(roxmltree::Node::is_comment)
         .filter_map(|n| {
             let text = n.text().map(str::trim).filter(|t| !t.is_empty())?;
-            Some(Comment { text: text.to_string(), entry: if known { ends.iter().filter(|e| **e <= n.range().start).count() } else { 0 } })
+            Some(Comment { text: text.to_string(), entry: if known { ends.partition_point(|e| *e <= n.range().start) } else { 0 } })
         })
         .collect()
 }

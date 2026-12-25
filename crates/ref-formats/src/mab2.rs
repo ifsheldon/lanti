@@ -9,8 +9,11 @@
 
 use crate::iso2709::{self, FIELD_END, RECORD_END, Record, SUBFIELD};
 use crate::item::{Creator, Item, clean_author};
-use crate::marc::{Pull, pull_isbn, pull_number};
+use crate::marc::{self, Pull, pull_isbn, pull_number};
+use crate::pattern::re;
 use crate::{Format, Reader, Source};
+use regex::Regex;
+use std::sync::OnceLock;
 
 pub const FORMAT: Format = Format { id: "mab2", name: "MAB2", extensions: &["mab2", "mab"], detect, reader: Reader::Bytes(read) };
 
@@ -44,26 +47,25 @@ fn detect(src: &Source) -> u8 {
 struct Fields<'a>(Record<'a>);
 
 impl Fields<'_> {
-    /// `getFieldSubfields`: each occurrence of the field as its subfields, in their order; a field
-    /// without subfields is one subfield coded `?`.
+    /// A field's subfields, in their order; one without any is one subfield coded `?`.
+    fn cut(&self, bytes: &[u8]) -> Vec<(String, String)> {
+        let value = String::from_utf8_lossy(bytes).into_owned();
+        if !value.contains(SUBFIELD) {
+            return vec![("?".to_string(), value)];
+        }
+        let n = self.0.code_len.saturating_sub(1);
+        value.split(SUBFIELD).filter(|p| !p.is_empty()).map(|p| (p.chars().take(n).collect(), p.chars().skip(n).collect())).collect()
+    }
+
+    /// `getFieldSubfields`: each occurrence of the field as its subfields.
     fn subfields(&self, tag: u32) -> Vec<Vec<(String, String)>> {
-        let of = |bytes: &[u8]| -> Vec<(String, String)> {
-            let value = String::from_utf8_lossy(bytes).into_owned();
-            if !value.contains(SUBFIELD) {
-                return vec![("?".to_string(), value)];
-            }
-            let n = self.0.code_len.saturating_sub(1);
-            value.split(SUBFIELD).filter(|p| !p.is_empty()).map(|p| (p.chars().take(n).collect(), p.chars().skip(n).collect())).collect()
-        };
-        self.0.fields.iter().filter(|(t, _)| *t == tag).map(|(_, b)| of(b)).collect()
+        self.0.fields.iter().filter(|(t, _)| *t == tag).map(|(_, b)| self.cut(b)).collect()
     }
 
     /// The record's fields as they are, for [`crate::audit`]; those under 10 are its own numbers
     /// and dates.
     fn source(&self) -> Vec<(String, String)> {
-        let mut tags: Vec<u32> = self.0.fields.iter().map(|d| d.0).filter(|t| *t >= 10).collect();
-        tags.dedup();
-        tags.into_iter().flat_map(|t| self.subfields(t).into_iter().flatten().map(move |(code, v)| (format!("{t:03}{code}"), v))).collect()
+        self.0.fields.iter().filter(|(t, _)| *t >= 10).flat_map(|(t, b)| self.cut(b).into_iter().map(move |(code, v)| (format!("{t:03}{code}"), v))).collect()
     }
 
     /// The value `_associateDBField` makes of each occurrence: the subfields `codes` names, in
@@ -84,29 +86,10 @@ impl Fields<'_> {
     }
 }
 
-/// `clean`: punctuation trimmed from both ends, the non-sorting marks `<<` `>>` dropped, runs
-/// of spaces made one, and one pair of brackets around the whole taken off.
+/// `clean`: MARC's, and the non-sorting marks `<<` `>>` dropped.
 fn clean(v: &str) -> String {
-    let junk = |c: char| c.is_whitespace() || matches!(c, '.' | ',' | '/' | ':' | ';');
-    let v = v.trim_start_matches(junk).trim_end_matches(junk);
-    let mut out = String::with_capacity(v.len());
-    let mut rest = v;
-    while let Some(c) = rest.chars().next() {
-        if (c == '<' && rest.starts_with("<<")) || (c == '>' && rest.starts_with(">>")) {
-            rest = rest.trim_start_matches(c);
-            continue;
-        }
-        if c == ' ' && out.ends_with(' ') {
-            rest = rest.get(1..).unwrap_or_default();
-            continue;
-        }
-        out.push(c);
-        rest = rest.get(c.len_utf8()..).unwrap_or_default();
-    }
-    match out.strip_circumfix('[', ']').or_else(|| out.strip_circumfix('(', ')')) {
-        Some(inner) => inner.to_string(),
-        None => out,
-    }
+    static MARKS: OnceLock<Regex> = OnceLock::new();
+    marc::clean(&re(&MARKS, "<<+|>>+").replace_all(v, ""))
 }
 
 /// `translate`.

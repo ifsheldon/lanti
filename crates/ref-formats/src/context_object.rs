@@ -208,13 +208,13 @@ fn parse(pairs: &[(String, String)]) -> Option<Item> {
     Some(item)
 }
 
-/// Every ContextObject of the file with a type, as an item.
+/// Every ContextObject of the file, as an item when it has a type.
 pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
     doc.root()
         .descendants()
         .filter(|n| is_ctx(n, "context-object"))
-        .filter_map(|o| parse(&pairs(o)))
-        .map(|mut item| {
+        .map(|o| {
+            let mut item = parse(&pairs(o)).ok_or("its kind of metadata isn't that of a work")?;
             if !item.has("publicationTitle")
                 && let Some(abbr) = item.get("journalAbbreviation").map(str::to_string)
             {

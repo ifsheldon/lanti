@@ -82,7 +82,8 @@ fn base64(s: &str) -> Option<Vec<u8>> {
 }
 
 /// `callImport`'s handler: an item with fewer than two fields is dropped, `zxx` (no linguistic
-/// content) isn't a language, and the object's files are added.
+/// content) isn't a language, and the object's files are added. Those dropped aren't records that
+/// can't be read: they are the headings of a scanned book's chapters, dozens in one file.
 fn finish(mut item: Item, files: &[Attachment]) -> Option<Item> {
     if item.fields().count() <= 1 {
         return None;

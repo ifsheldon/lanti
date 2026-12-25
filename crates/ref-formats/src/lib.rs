@@ -64,6 +64,7 @@ mod bibliontology;
 mod openalex;
 mod bookmarks;
 
+pub use bibtex_item::bibtex_zotero_type;
 pub use item::{Attachment, Creator, Item};
 use std::borrow::Cow;
 

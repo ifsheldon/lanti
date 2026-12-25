@@ -6,7 +6,7 @@
 //! Every function takes the text and what [`parse_loose`](crate::bibtex::parse_loose) read from
 //! it, and gives the new text.
 
-use crate::bibtex::{Keys, Loose, Part, Placed};
+use crate::bibtex::{Keys, Loose, Part, Placed, balanced};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
@@ -85,16 +85,11 @@ fn renaming(text: &str, file: &Loose, new: &HashMap<usize, &str>) -> Vec<((usize
 /// A value as it is written: in braces, or in the quotes the old one had, its lines ending as the
 /// text's do. `None` when its braces don't pair: it would end the entry early.
 fn written(value: &str, quoted: bool, end: &str) -> Option<String> {
-    let mut depth = 0usize;
-    for b in value.bytes() {
-        match b {
-            b'{' => depth += 1,
-            b'}' => depth = depth.checked_sub(1)?,
-            _ => {}
-        }
+    if !balanced(value) {
+        return None;
     }
     let value = value.replace("\r\n", "\n").replace('\r', "\n").replace('\n', end);
-    (depth == 0).then(|| if quoted && !value.contains('"') { format!("\"{value}\"") } else { format!("{{{value}}}") })
+    Some(if quoted && !value.contains('"') { format!("\"{value}\"") } else { format!("{{{value}}}") })
 }
 
 /// The line end the text uses.

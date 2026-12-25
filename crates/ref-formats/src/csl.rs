@@ -161,12 +161,7 @@ pub fn from_csl(c: &Value) -> Item {
 /// The first item of a CSL-JSON reply (an object or an array of them); one without a type is
 /// read as an article, as the translator does for agencies that leave it out.
 pub fn import(text: &str) -> Option<Item> {
-    let v: Value = serde_json::from_str(text).ok()?;
-    let mut first = match v {
-        Value::Array(mut a) => a.try_remove(0)?,
-        o @ Value::Object(_) => o,
-        _ => return None,
-    };
+    let mut first = items(text)?.try_remove(0)?;
     if let Some(obj) = first.as_object_mut()
         && obj.get("type").is_none_or(|t| t.is_null() || t.as_str() == Some(""))
     {
@@ -188,12 +183,27 @@ fn has_csl_type(v: &Value) -> bool {
     v.get("type").and_then(Value::as_str).is_some_and(|t| DETECT_TYPES.contains(&t) || CSL_TYPES.iter().any(|(c, _)| *c == t))
 }
 
-/// The items of a JSON text that is an array of objects or one object; `None` otherwise.
+/// The items of a JSON text; `None` when it isn't JSON of [`one_or_many`].
 fn items(text: &str) -> Option<Vec<Value>> {
-    match serde_json::from_str(text).ok()? {
+    one_or_many(serde_json::from_str(text).ok()?)
+}
+
+/// The records of a JSON file: an array's, or the one object; `None` for anything else.
+pub(crate) fn one_or_many(v: Value) -> Option<Vec<Value>> {
+    match v {
         Value::Array(a) => Some(a),
         o @ Value::Object(_) => Some(vec![o]),
         _ => None,
+    }
+}
+
+/// How sure a JSON format is of a file: `sure` when every record is one of its own, less when only
+/// some are (the others are then records that can't be read), 0 when none is.
+pub(crate) fn claim(all: &[Value], is: fn(&Value) -> bool, sure: u8) -> u8 {
+    match all.iter().filter(|v| is(v)).count() {
+        0 => 0,
+        n if n == all.len() => sure,
+        _ => 60,
     }
 }
 
@@ -206,15 +216,7 @@ fn detect(src: &crate::Source) -> u8 {
     if !text.trim_start().starts_with(['[', '{']) {
         return 0;
     }
-    let Some(all) = items(text) else { return 0 };
-    let typed = all.iter().filter(|v| has_csl_type(v)).count();
-    if typed == 0 {
-        0
-    } else if typed == all.len() {
-        95
-    } else {
-        60
-    }
+    items(text).map_or(0, |all| claim(&all, has_csl_type, 95))
 }
 
 /// Every item of a CSL JSON file (`doImport`: `itemFromCSLJSON` on each). An item that isn't an

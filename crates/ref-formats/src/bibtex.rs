@@ -667,7 +667,22 @@ fn next_block(s: &str, from: usize) -> usize {
     s.len()
 }
 
-fn collapse_ws(s: &str) -> String {
+/// Every `}` closes a `{` before it, and every `{` is closed: the value stays one field.
+pub(crate) fn balanced(s: &str) -> bool {
+    let mut depth = 0usize;
+    for b in s.bytes() {
+        match b {
+            b'{' => depth += 1,
+            b'}' if depth == 0 => return false,
+            b'}' => depth -= 1,
+            _ => {}
+        }
+    }
+    depth == 0
+}
+
+/// White space runs, line breaks too, as one space; the ends trimmed.
+pub fn collapse_ws(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for w in s.split_whitespace() {
         if !out.is_empty() {
