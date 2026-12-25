@@ -175,6 +175,12 @@ uninstall_cli() {
 }
 
 uninstall() {
+  # Linux: installed in another folder, by what the launcher entry opens. Without the entry and the
+  # receipt the programs there would stay, and never be updated again.
+  if [ "$os" = linux ] && [ ! -e "$dir/$app" ] && [ -f "$desktop" ] && grep -Fxq "$marker" "$desktop"; then
+    there="$(sed -n -e 's/^Exec="\([^"]*\)".*/\1/p' -e 's/^Exec=\([^" ]*\).*/\1/p' "$desktop" | head -n 1)"
+    ! ours "$there" || fail "$name is in $(dirname "$there"), not in $dir, and nothing is removed. Run this again with READER_INSTALL set to that folder"
+  fi
   if [ ! -e "$dir/$cli" ] && [ ! -L "$dir/$cli" ] && [ ! -e "$dir/$app" ] && [ ! -e "$bundle" ] && [ ! -e "$desktop" ]; then
     echo "$name isn't in $dir. If it was installed in another folder, name that in READER_INSTALL (on macOS, READER_APPLICATIONS)."
   fi
@@ -432,7 +438,7 @@ fi
 if [ -n "$cli_only" ]; then
   echo "To update it later, run $cli update"
 elif [ "$os" = linux ]; then
-  if [ -f "$dir/$app" ]; then
+  if [ -f "$tmp/unpacked/$app" ]; then
     echo "Installed the app to $dir/$app: open $name from your launcher, or run $app file.pdf"
   else
     echo "This is the static build for servers and containers, without the desktop app."

@@ -6,6 +6,7 @@
 @import "../colors.css";
 
 html { overflow: hidden; }
+html:lang(ar) { direction: rtl; }
 body { background: transparent; }
 
 .ModalPrompt-overlay {

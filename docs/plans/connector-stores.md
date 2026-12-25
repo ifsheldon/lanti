@@ -72,7 +72,8 @@ Lanti Connector is open source (AGPL-3.0) and is a modified version of the Zoter
 The extension needs the Lanti app running on the same computer.
 1. Install Lanti from https://lanti.reify.ing/download/ and open it. Create a library when it asks.
 2. Open https://arxiv.org/abs/1706.03762 and click the extension's button.
-3. Choose Save in the panel at the top right. The paper and its PDF appear in Lanti.
+3. In Chrome and Edge, the first click opens a small window that says what the extension reads. Choose Agree; the save goes on by itself.
+4. Choose Save in the panel at the top right. The paper and its PDF appear in Lanti.
 No account or password is needed. The extension talks to the app at http://127.0.0.1:20353.
 ```
 

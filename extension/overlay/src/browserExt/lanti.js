@@ -79,23 +79,34 @@ Zotero.Lanti = new function() {
 	 */
 	this.mayRead = async () => !Zotero.isChromium || Zotero.Prefs.get('lanti.agreed');
 
-	/** Yes, said in the question's window (consent/). */
-	this.agree = async () => Zotero.Prefs.set('lanti.agreed', true);
+	/** The pages that were open when the yes came, being looked at, by their tab */
+	const looks = new Map();
+
+	/** Yes, said in the question's window (consent/): the pages that are open haven't been looked at. */
+	this.agree = async function () {
+		await Zotero.Prefs.set('lanti.agreed', true);
+		for (const { id } of await browser.tabs.query({})) looks.set(id, look(id).catch(Zotero.logError));
+	};
+
+	/** In each of its frames, for the paper may be in one. */
+	const look = async (tabId) => {
+		const frames = await browser.webNavigation.getAllFrames({ tabId }) || [];
+		await Promise.all(frames.map(({ frameId }) => Zotero.Messaging.sendMessage('mayRead', null, { id: tabId }, frameId)));
+	};
 
 	let asking = false;
 
 	/**
 	 * Ask for that yes, when the button is pressed for the first time.
 	 *
-	 * @returns {Promise<Boolean>} whether to go on with what was pressed
+	 * @returns {Promise<Object>} the tab as it is by then, to go on with what was pressed in it; null
+	 *     to leave it
 	 */
 	this.askToRead = async function (tab) {
-		if (await this.mayRead()) return true;
-		if (asking) {
-			const there = (await browser.tabs.query({})).find(({ url }) => url?.startsWith(browser.runtime.getURL('consent/')));
-			if (there) await browser.windows.update(there.windowId, { focused: true });
-			return false;
-		}
+		if (await this.mayRead()) return tab;
+		const there = (await browser.tabs.query({})).find(({ url }) => url?.startsWith(browser.runtime.getURL('consent/')));
+		if (there) await browser.windows.update(there.windowId, { focused: true });
+		if (there || asking) return null;
 		asking = true;
 		Zotero.Connector_Browser.setKeepServiceWorkerAlive(true);
 		try {
@@ -103,18 +114,10 @@ Zotero.Lanti = new function() {
 			await new Promise((resolve, reject) => {
 				this.openWindow('consent/consent.html', {}, { width: 460, height: 420, onClose: resolve }, tab).catch(reject);
 			});
-			if (!await this.mayRead()) return false;
-			// The pages that are open already haven't been looked at
-			for (const { id } of await browser.tabs.query({})) {
-				Zotero.Messaging.sendMessage('mayRead', null, { id }).catch(() => {});
-			}
-			// What the button does on this one depends on what is found
-			for (let i = 0; i < 50; i++) {
-				const { translators, uninjectable } = Zotero.Connector_Browser.getTabInfo(tab.id);
-				if (translators || uninjectable) break;
-				await Zotero.Promise.delay(100);
-			}
-			return true;
+			if (!await this.mayRead()) return null;
+			// What the button does depends on what is found on the page
+			await Promise.race([looks.get(tab.id), Zotero.Promise.delay(5000)]);
+			return await browser.tabs.get(tab.id).catch(() => null);
 		}
 		finally {
 			asking = false;

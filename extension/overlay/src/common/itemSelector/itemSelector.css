@@ -5,6 +5,7 @@
 
 @import "../colors.css";
 
+html:lang(ar) { direction: rtl; }
 body {
 	display: flex;
 	flex-direction: column;

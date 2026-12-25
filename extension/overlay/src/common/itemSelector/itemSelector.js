@@ -20,6 +20,7 @@ async function load() {
 	Zotero.Messaging.init();
 	await Zotero.i18n.init();
 	Zotero.i18n.translateFragment(document);
+	document.documentElement.lang = Zotero.getString('lanti_language');
 	const $ = (id) => document.getElementById(id);
 
 	const given = await Zotero.Lanti.given(window.location.href);

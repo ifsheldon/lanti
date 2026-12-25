@@ -71,6 +71,7 @@ async function load() {
 	Zotero.savedPage = { ...page, fit, close };
 	await Zotero.i18n.init();
 	Zotero.i18n.translateFragment(document);
+	document.documentElement.lang = Zotero.getString('lanti_language');
 	Zotero.Connector_Types.init();
 
 	// With the page gone there is nothing left to save. Closing the window is saying no.

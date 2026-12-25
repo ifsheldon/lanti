@@ -58,7 +58,7 @@
 +		});
 +		// The person has just said that pages may be read: see Zotero.Lanti.askToRead
 +		Zotero.Messaging.addMessageListener("mayRead", () => {
-+			Zotero.PageSaving.onPageLoad(true);
++			return Zotero.PageSaving.onPageLoad(true);
 +		});
  		// add listener to rerun detection on page modifications
  		Zotero.Messaging.addMessageListener("pageModified", Zotero.Utilities.debounce(function() {
