@@ -306,7 +306,8 @@ pub fn text_at(tp: &TextPage, space: &PageSpace, places: &[Vec<f64>]) -> Option<
 
 /// Where each of the attachment's pages is in an edited document: the edited document's pages
 /// that are the attachment's page (none when it was deleted, several when duplicated), found by
-/// the page object, which deleting, inserting and moving pages leave as it is.
+/// the page object, which deleting, inserting and moving pages leave as it is. An attachment may
+/// list one object as several of its pages: they are told apart by their order.
 #[derive(Clone)]
 pub struct PageMap {
     /// For each page of the edited document, the attachment's page it is (0-based), if any.
@@ -318,9 +319,13 @@ impl PageMap {
         if doc.source_count() == 0 {
             return PageMap { original: Vec::new() };
         }
-        let own = doc.source(0).page_refs();
-        let index: std::collections::HashMap<Ref, usize> = own.iter().enumerate().map(|(i, r)| (*r, i)).collect();
-        PageMap { original: doc.pages().iter().map(|r| index.get(r).copied()).collect() }
+        // Last page first, so that the first is taken off the end; the last stays, for the copies.
+        let mut places: std::collections::HashMap<Ref, Vec<usize>> = std::collections::HashMap::new();
+        for (i, r) in doc.source(0).page_refs().iter().enumerate().rev() {
+            places.entry(*r).or_default().push(i);
+        }
+        let place = |r| places.get_mut(r).and_then(|p| if p.len() > 1 { p.pop() } else { p.first().copied() });
+        PageMap { original: doc.pages().iter().map(place).collect() }
     }
 
     /// The attachment's page shown as page `i` of the edited document.

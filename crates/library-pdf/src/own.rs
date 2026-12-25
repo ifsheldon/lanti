@@ -423,17 +423,28 @@ pub struct DrawnOn {
 /// annotation file on `file`, in place of those of the page's own they were made from; with
 /// `embed`, their XFDF attached too.
 pub fn draw_on(doc: &mut EditDoc, annotations: &AnnotationFile, file: &str, embed: bool) -> reader_core::Result<DrawnOn> {
-    let of_file: Vec<&Annotation> = annotations.annotations.iter().filter(|a| a.file() == Some(file)).collect();
-    let mut out = DrawnOn { unlocated: of_file.iter().filter(|a| a.unlocated()).count(), ..DrawnOn::default() };
     let mut marks = Vec::new();
     for (id, op) in markup::layer_ops(doc, &annotations.annotations, file, &annotations.hidden(file)) {
         // The first, with no id, takes the page's own off.
-        if id.is_empty() { drop(doc.apply(op)?) } else { marks.push(op) }
+        if id.is_empty() { drop(doc.apply(op)?) } else { marks.push((id, op)) }
     }
     // Together: `apply` copies everything changed so far before each, 2.5 s for 2,000 marks. A
     // batch is all or nothing, so with one that can't be drawn they go one by one, without it.
-    out.drawn = if doc.apply_batch(marks.clone()).is_ok() { marks.len() } else { marks.into_iter().filter_map(|op| doc.apply(op).ok()).count() };
-    out.skipped = of_file.len() - out.unlocated - out.drawn;
+    if doc.apply_batch(marks.iter().map(|(_, op)| op.clone()).collect()).is_err() {
+        marks.retain(|(_, op)| doc.apply(op.clone()).is_ok());
+    }
+    let drawn: HashSet<&str> = marks.iter().map(|(id, _)| id.as_str()).collect();
+    let mut out = DrawnOn::default();
+    for a in annotations.annotations.iter().filter(|a| a.file() == Some(file)) {
+        let n = if a.unlocated() {
+            &mut out.unlocated
+        } else if a.id().is_some_and(|id| drawn.contains(id)) {
+            &mut out.drawn
+        } else {
+            &mut out.skipped
+        };
+        *n += 1;
+    }
     // One from whoever sent the attachment would say what its pages no longer show.
     remove_attachment(doc, EMBEDDED)?;
     if embed {

@@ -596,6 +596,27 @@ fn annotations_go_out_as_xfdf_and_come_back() {
     std::fs::remove_file(&xfdf).unwrap();
 }
 
+/// A PDF may list one page object twice: a mark on either place is drawn and counted once.
+#[test]
+fn a_page_listed_twice_goes_out_with_its_marks() {
+    let (p, root, dir) = item("twice");
+    let path = dir.join("k.pdf");
+    let mut doc = Document::load(&path).unwrap();
+    let pages = doc.catalog().unwrap().get(b"Pages").unwrap().as_reference().unwrap();
+    let tree = doc.get_dictionary_mut(pages).unwrap();
+    let first = tree.get(b"Kids").unwrap().as_array().unwrap()[0].clone();
+    tree.get_mut(b"Kids").unwrap().as_array_mut().unwrap().insert(0, first);
+    tree.set("Count", 3);
+    doc.save(&path).unwrap();
+    let sent = p.parent().unwrap().join("annot-twice.pdf");
+    for page in ["2", "1"] {
+        json_in(&p, &root, &["annotate", "@k", "--quote", "brown fox", "-p", page]);
+        let v = json_in(&p, &root, &["lib", "export", "k", "--pdf", "-o", sent.to_str().unwrap()]);
+        assert_eq!((&v["annotations"], &v["skipped"]), (&Value::from(records(&dir).len()), &Value::from(0)), "{v}");
+        std::fs::remove_file(&sent).unwrap();
+    }
+}
+
 /// An XFDF file comes from outside: one that declares entities is refused whole (one can read
 /// another file of this computer's, or grow without end), as is one with thousands of attributes on
 /// an element (4 MB of them took the parser minutes), and another program's is read by what it
