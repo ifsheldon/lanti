@@ -261,15 +261,6 @@ pub fn create(project: &Project, parent: &Collection, name: &str) -> Result<Path
     Ok(new)
 }
 
-/// The collection `c`, made with those above it where they aren't there yet: its path, spelled as
-/// it is on disk.
-pub fn ensure(project: &Project, c: &Collection) -> Result<String> {
-    let _held = guard::projects([project.root.as_path()])?;
-    let t = target(project, c)?;
-    std::fs::create_dir_all(&t.dir).map_err(|e| Error::io(&t.dir, e))?;
-    Ok(t.collection.to_string())
-}
-
 /// There is no collection `c` (`no_such_collection`).
 pub fn missing(project: &Project, c: &Collection) -> Error {
     Error::new("no_such_collection", format!("no collection {c} in the project at {}", project.root.display()))
