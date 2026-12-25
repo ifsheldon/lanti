@@ -323,6 +323,9 @@ fn check_reports_each_problem() {
     let deep = format!("{{\"version\": 1, \"annotations\": [{{\"x\": {}{}}}]}}\n", "[".repeat(100_000), "]".repeat(100_000));
     put(&p, "refs/deep2020", &[("ref.bib", &bib("deep2020", "")), ("annotation.jsonc", &deep)]);
 
+    // An expression that compiles to megabytes: a file could list hundreds.
+    put(&p, "refs/heavy2020", &[("ref.bib", &bib("heavy2020", "")), ("metadata.toml", "track = ['\\w{60}']\n")]);
+
     // What a rename and a move cut off leave: hidden, and perhaps the only copy.
     put(&p, "refs/.Coll.renaming/in2020", &[("ref.bib", &bib("in2020", ""))]);
     put(&p, "more/coll/.moving-out2020-7-0.tmp", &[("ref.bib", &bib("out2020", ""))]);
@@ -346,13 +349,14 @@ fn check_reports_each_problem() {
         ("unparseable", "error", "refs/deep2020/annotation.jsonc"),
         ("duplicate_key", "error", "refs/dup2020"),
         ("hash_mismatch", "error", "refs/hash2020/hash2020.pdf"),
+        ("unparseable", "error", "refs/heavy2020/metadata.toml"),
         ("attachment_not_locked", "warning", "refs/loose2020/loose2020.pdf"),
         ("key_mismatch", "error", "refs/mismatch2020/ref.bib"),
         ("file_missing", "warning", "refs/missing2020/missing2020.pdf"),
     ];
     let want: Vec<(String, String, String)> = want.iter().map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())).collect();
     assert_eq!(got, want, "{doc:#}");
-    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(11), Some(5)));
+    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(12), Some(5)));
     // --no-hash leaves the bytes unread.
     let quick = lib_in(&p, &root, &["check", "--no-hash", "--json"]);
     let quick: serde_json::Value = serde_json::from_slice(&quick.stdout).unwrap();
