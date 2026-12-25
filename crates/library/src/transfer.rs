@@ -963,7 +963,7 @@ impl<'a> Run<'a> {
             let made = if *there || to.parent() == at.parent() || leads_to(at, to) { Ok(()) } else { link::create(at, to) };
             made.and_then(|()| if moving && *at != l.dir { link::remove(&l.dir) } else { Ok(()) }).err().map(|e| (l.dir.clone(), e))
         };
-        self.report.bad_links.extend(crate::parallel::par_map(&first, make).into_iter().flatten());
+        self.report.bad_links.extend(crate::parallel::at_once(&first, make).into_iter().flatten());
         self.report.bad_links.extend(again.iter().filter_map(make));
     }
 
