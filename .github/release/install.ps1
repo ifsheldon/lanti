@@ -160,7 +160,7 @@ try {
   }
 
   # The installer (or the CLI alone) for this machine, from SHA256SUMS. A version starts with a digit.
-  $prefix = if ($cliOnly) { "$cli-" } else { "$cli-setup-" }
+  $prefix = if ($cliOnly) { "$cli-cli-" } else { "$cli-setup-" }
   $line = Get-Content $sums | Where-Object { $_ -match "^([0-9a-f]{64})\s+\*?($([regex]::Escape($prefix))([0-9].*)-windows-$arch\.exe)$" } | Select-Object -First 1
   if (-not $line) { Fail "the release at $base has no $prefix*-windows-$arch.exe" }
   $null = $line -match "^([0-9a-f]{64})\s+\*?(\S+)$"

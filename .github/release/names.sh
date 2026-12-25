@@ -13,3 +13,5 @@ pkg_version() {
 NAME=$(brand NAME)
 ID=$(brand BUNDLE_ID)
 CLI=$(awk '/^\[\[bin\]\]/{b=1} b && /^name/{gsub(/"/,"",$3); print $3; exit}' "$ROOT/apps/cli/Cargo.toml")
+# What a release file that holds the CLI alone starts with (crates/release/src/cli.rs has the same).
+CLI_FILE=$CLI-cli

@@ -3,7 +3,7 @@
 # (ad hoc) with our Developer ID (hardened runtime, secure timestamp), notarizes it, and writes
 # into <out dir> the same files, signed (upstream's, for what ours holds):
 #
-#   <cli>-<version>-darwin-arm64.tar.gz    the CLI, the app's own signed copy (not stapled: a bare
+#   <cli>-cli-<version>-macos-arm64.tar.gz the CLI, the app's own signed copy (not stapled: a bare
 #                                          Mach-O file can't hold a ticket)
 #   <Name>-<version>-macos-arm64.zip       <Name>.app, notarized and stapled
 #   <Name>-<version>-macos-arm64.dmg       signed, notarized, stapled
@@ -52,7 +52,7 @@ notarize() {
 
 zip="$NAME-$v-macos-arm64.zip"
 dmg="$NAME-$v-macos-arm64.dmg"
-tarball="$CLI-$v-darwin-arm64.tar.gz"
+tarball="$CLI_FILE-$v-macos-arm64.tar.gz"
 for file in "$zip" "$tarball"; do [ -f "$build/$file" ] || die "The macOS build has no $file."; done
 
 # ---- What the build holds ---------------------------------------------------

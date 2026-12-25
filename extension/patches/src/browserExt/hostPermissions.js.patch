@@ -26,7 +26,15 @@
  	// Set when a request was blocked with localhost access still missing, meaning Safari is
  	// treating the access as denied and won't show its permission dialog
  	this.localhostRequestBlocked = false;
-@@ -209,7 +199,6 @@
+@@ -190,6 +180,7 @@
+ 			title: Zotero.getString(recommendationOnly
+ 				? "permissions_siteAccess_recommendation_title"
+ 				: "permissions_siteAccess_title"),
++			button1Text: Zotero.getString("general_ok"),
+ 			button2Text: "",
+ 			message,
+ 			checkbox: recommendationOnly,
+@@ -209,7 +200,6 @@
  		if (!Zotero.isSafari || this._permissionsPromptDisplayed) return;
  		this._permissionsPromptDisplayed = true;
  		let markLocalhostPromptShown = false;
@@ -34,7 +42,7 @@
  
  		try {
  			const hasLocalhostPermission = await hasPermission(LOCALHOST_DOMAIN);
-@@ -227,8 +216,6 @@
+@@ -227,8 +217,6 @@
  				nativePromptToFollow: showLocalhostPrompt
  			}, tab);
  
@@ -43,7 +51,7 @@
  			if (showLocalhostPrompt) {
  				// Trigger Safari's native localhost permission prompt after the explanation.
  				try {
-@@ -236,33 +223,14 @@
+@@ -236,33 +224,14 @@
  						active: true,
  						permissionPromptShown: true
  					}, tab);
@@ -78,7 +86,7 @@
  			this._permissionsPromptDisplayed = false;
  			Zotero.debug('Error checking host permissions: ' + e.message);
  		}
-@@ -287,8 +255,7 @@
+@@ -287,8 +256,7 @@
  				button1Text: Zotero.getString("permissions_siteAccess_openPreferences"),
  				button2Text: Zotero.getString("general_cancel"),
  				button3Text: Zotero.getString("general_continueAnyway"),

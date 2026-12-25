@@ -829,6 +829,7 @@ restart-to-update = Mulai ulang untuk memperbarui
 updates = Pembaruan
 updates-app-version = { $app } { $version }
 updates-about = Versi baru diunduh di latar belakang dan diinstal saat aplikasi dimulai ulang.
+updates-about-told = Pemberitahuan akan muncul saat ada versi baru, dan versi tersebut hanya diunduh jika dipilih.
 updates-web-about = Versi baru diunduh di latar belakang; Perbarui sekarang memuat ulang halaman dengan versi baru, dan menanyakan perubahan yang belum disimpan terlebih dahulu.
 updates-checking = Memeriksa pembaruan…
 updates-current = { $app } sudah dalam versi terbaru.

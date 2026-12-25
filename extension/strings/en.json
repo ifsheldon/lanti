@@ -91,5 +91,11 @@
 	"permissions_siteAccess_openPreferences": "Open the extension’s settings",
 	"permissions_siteAccess_message": "In the extension’s settings, set “Site access” to “On all sites”.",
 	"lanti_prefs_configTitle": "All settings",
-	"lanti_prefs_config": "Open the settings editor"
+	"lanti_prefs_config": "Open the settings editor",
+	"lanti_config_warning": "Changing these settings can stop the extension from working or make it less safe. Go on only if you’re sure of what you change.",
+	"lanti_config_name": "Setting",
+	"lanti_config_value": "Value",
+	"lanti_config_add": "Add a setting",
+	"lanti_config_reset": "Reset",
+	"lanti_config_askReset": "Put this setting back to its default value?"
 }

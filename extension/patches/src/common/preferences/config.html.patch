@@ -5,7 +5,17 @@
  	<meta charset="UTF-8">
  	<link rel="stylesheet" type="text/css" media="screen" href="config.css" />
 -	<title>Zotero Connector Preferences - Advanced</title>
-+	<title>Lanti Connector: advanced settings</title>
++	<title data-l10n-id="lanti_prefs_configTitle"></title>
  </head>
  <body>
  
+@@ -43,6 +43,8 @@
+ <script type="text/javascript" src="../translate/promise.js"></script>
+ <script type="text/javascript" src="../messages.js"></script>
+ <script type="text/javascript" src="../messaging_inject.js"></script>
++<script type="text/javascript" src="../i18n.js"></script>
++<script type="text/javascript" src="../i18n_common.js"></script>
+ <script type="text/javascript" src="config.js"></script>
+ </body>
+ </html>
+\ No newline at end of file

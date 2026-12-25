@@ -829,6 +829,7 @@ restart-to-update = 다시 시작하여 업데이트
 updates = 업데이트
 updates-app-version = { $app } { $version }
 updates-about = 새 버전은 백그라운드에서 다운로드되고 다시 시작할 때 설치됩니다.
+updates-about-told = 새 버전이 출시되면 알림이 표시되며, 직접 선택할 때만 다운로드됩니다.
 updates-web-about = 새 버전은 백그라운드에서 다운로드됩니다. 지금 업데이트를 누르면 페이지를 새 버전으로 다시 불러오며, 저장하지 않은 변경 사항이 있으면 먼저 물어봅니다.
 updates-checking = 업데이트 확인 중…
 updates-current = { $app }이(가) 최신 버전입니다.

@@ -2,7 +2,7 @@
 # Builds the Linux release for this machine's architecture (x64 or arm64) as the Release
 # workflow's build-linux jobs publish it, into dist/ or <out>:
 #   <cli>-<v>-linux-<arch>.tar.gz        <cli>, <lower>-desktop, its desktop entry and icon
-#   <cli>-<v>-linux-<arch>-musl.tar.gz   <cli> alone, static: Alpine, containers, older glibc
+#   <cli>-cli-<v>-linux-<arch>-musl.tar.gz <cli> alone, static: Alpine, containers, older glibc
 #   <cli>-<v>-linux-<arch>.deb, .rpm     /usr/bin/<cli> and <lower>-desktop, desktop entry, icon
 #   <cli>-<v>-linux-<arch>.AppImage      the app in one file
 #   SHA256SUMS                           their checksums
@@ -43,7 +43,7 @@ musl=$(uname -m)-unknown-linux-musl
 for command in docker rustup readelf objdump strings; do
   command -v "$command" >/dev/null 2>&1 || { echo "Linux release builds need $command." >&2; exit 1; }
 done
-rm -f "$out/$CLI-$v-linux-$label".* "$out/$CLI-$v-linux-$label-musl.tar.gz" "$out/SHA256SUMS"
+rm -f "$out/$CLI-$v-linux-$label".* "$out/$CLI_FILE-$v-linux-$label-musl.tar.gz" "$out/SHA256SUMS"
 
 # The pinned toolchain (rust-toolchain.toml) and its musl target, mounted into the builders.
 rustup target add "$musl" >&2

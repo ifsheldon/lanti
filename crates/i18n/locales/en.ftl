@@ -1604,6 +1604,8 @@ updates = Updates
 updates-app-version = { $app } { $version }
 # Settings row, before any check this launch.
 updates-about = New versions download in the background and install when you restart.
+# The same, where a new version isn’t downloaded by itself: this copy can’t replace itself, or automatic downloads are off.
+updates-about-told = When a new version is out, you’re told, and it downloads only when you choose to.
 # Settings ▸ Updates in the browser build before any check: a new version of the page downloads by itself, and Update now reloads into it.
 updates-web-about = New versions download in the background; Update now reloads the page into the new one, and asks about unsaved changes first.
 updates-checking = Checking for updates…

@@ -93,7 +93,7 @@ diff -qr "$check/dmg/$NAME.app" "$check/zip/$NAME.app"
 [ "$(head -c 8 "$check/snap.png" | xxd -p)" = 89504e470d0a1a0a ] || die "$NAME.app's snapshot is not a PNG."
 
 mkdir "$check/cli"
-tar -xzf "$dir/$CLI-$v-darwin-arm64.tar.gz" -C "$check/cli"
+tar -xzf "$dir/$CLI_FILE-$v-macos-arm64.tar.gz" -C "$check/cli"
 for file in "$CLI" $LICENCES; do
   [ -s "$check/cli/$file" ] || die "The CLI's tarball has no $file."
 done

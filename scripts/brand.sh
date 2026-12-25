@@ -6,7 +6,8 @@
 #            system localises (the desktop entry's Name[zh_*], the bundle's InfoPlist.strings)
 #   ID       BUNDLE_ID: macOS bundle identifier, Linux app id, desktop entry and icon names
 #   SCHEME   the app's own links' scheme (brand.rs)
-#   CLI      the CLI's [[bin]] name (apps/cli/Cargo.toml), also the release files' prefix
+#   CLI      the CLI's [[bin]] name (apps/cli/Cargo.toml), also the release files' prefix;
+#            CLI_FILE is the prefix of those that hold the CLI alone
 #   LOWER    NAME in lower case; APP, the desktop app's package and binary, is
 #            <lower>-desktop; the CLI's package is <lower>-cli (its command is CLI), the Windows
 #            setup's <lower>-setup

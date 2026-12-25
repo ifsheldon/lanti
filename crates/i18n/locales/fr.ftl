@@ -925,6 +925,7 @@ restart-to-update = Redémarrer pour mettre à jour
 updates = Mises à jour
 updates-app-version = { $app } { $version }
 updates-about = Les nouvelles versions se téléchargent en arrière-plan et s’installent au redémarrage.
+updates-about-told = Lorsqu’une nouvelle version est disponible, elle vous est signalée et ne se télécharge que si vous le choisissez.
 updates-web-about = Les nouvelles versions se téléchargent en arrière-plan ; Mettre à jour maintenant recharge la page avec la nouvelle version, après vous avoir demandé quoi faire des modifications non enregistrées.
 updates-checking = Recherche de mises à jour…
 updates-current = { $app } est à jour.

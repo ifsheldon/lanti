@@ -45,6 +45,7 @@ for (const build of builds) {
 				.replace(/(https?:\/\/)?(www\.)?zotero\.org/g, 'https://github.com/ifsheldon/lanti')
 				.replace(/Zotero[ -]?Connector/g, ours.lanti_extensionName).replace(/Zotero/g, ours.lanti_name) };
 		}
+		messages.appConnector = { message: ours.lanti_extensionName };
 		for (const [key, message] of Object.entries(ours)) messages[key] = { message };
 		for (const name of [folder, ALSO[locale]].filter(Boolean)) {
 			mkdirSync(join(build, '_locales', name), { recursive: true });

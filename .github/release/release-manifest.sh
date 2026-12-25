@@ -32,13 +32,13 @@ desktop=(
 # As the CLI names them (crates/release/src/cli.rs): the CLI alone, but in glibc Linux's tarball,
 # which holds the app too.
 cli=(
-  "macos-arm64=$CLI-$v-darwin-arm64.tar.gz"
+  "macos-arm64=$CLI_FILE-$v-macos-arm64.tar.gz"
   "linux-x64=$CLI-$v-linux-x64.tar.gz"
   "linux-arm64=$CLI-$v-linux-arm64.tar.gz"
-  "linux-x64-musl=$CLI-$v-linux-x64-musl.tar.gz"
-  "linux-arm64-musl=$CLI-$v-linux-arm64-musl.tar.gz"
-  "windows-x64=$CLI-$v-windows-x64.exe"
-  "windows-arm64=$CLI-$v-windows-arm64.exe"
+  "linux-x64-musl=$CLI_FILE-$v-linux-x64-musl.tar.gz"
+  "linux-arm64-musl=$CLI_FILE-$v-linux-arm64-musl.tar.gz"
+  "windows-x64=$CLI_FILE-$v-windows-x64.exe"
+  "windows-arm64=$CLI_FILE-$v-windows-arm64.exe"
 )
 for file in SHA256SUMS SHA256SUMS.sig; do
   [ -f "$dist/$file" ] || die "$dist has no $file: run write-checksums.sh and sign-checksums.sh first."
