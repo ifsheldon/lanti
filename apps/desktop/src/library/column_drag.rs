@@ -5,7 +5,7 @@
 //! of the authors' start looked as if nothing would happen. So the header's content here takes the
 //! press (a click sorts, as the table's own does) and the drag.
 
-use super::view::{CELL_PAD, HEADER_H};
+use super::table::{CELL_PAD, HEADER_H};
 use super::{State, columns};
 use crate::app::App;
 use lanti_library::columns::Column;

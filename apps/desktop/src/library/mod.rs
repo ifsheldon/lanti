@@ -124,6 +124,7 @@ pub mod sample;
 mod sidebar;
 mod state;
 mod strip;
+mod table;
 pub mod titles;
 pub mod tools;
 pub mod tour;
