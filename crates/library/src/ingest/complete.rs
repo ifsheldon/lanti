@@ -4,9 +4,9 @@
 //! is cleared. The citation key never changes here (spec 4.1: it may be cited already): the key
 //! the new data would give is reported, for the caller to offer as a rename.
 
-use super::{AddError, FirstLook, Ingest, dup, add_id_fields, fill_from_recognized, ids_of, merge_ids};
+use super::{AddError, FirstLook, Ingest, dup, fill_from_recognized};
 use crate::bibtex::Entry;
-use crate::ids::{self, Identifier};
+use crate::ids::{self, EntryIds, Identifier};
 use crate::item;
 use crate::net::{NetError, NetErrorKind, Recognized};
 use crate::{Error, key};
@@ -29,20 +29,6 @@ pub struct Completed {
     pub possible_duplicates: Vec<String>,
 }
 
-/// The identifiers an entry names, in the order ingest tries them (spec 7.1: arXiv, DOI, ISBN).
-fn identifiers_of(e: &Entry) -> Vec<Identifier> {
-    let ids = ids::of_entry(e);
-    let mut out = Vec::new();
-    if let Some((a, v)) = ids.arxiv {
-        out.push(Identifier::Arxiv(v.map_or_else(|| a.clone(), |v| format!("{a}v{v}"))));
-    }
-    if let Some(d) = ids.doi {
-        out.push(Identifier::Doi(d));
-    }
-    out.extend(ids.isbns.into_iter().map(Identifier::Isbn));
-    out
-}
-
 impl Ingest<'_> {
     /// Complete the item `key` (it must be marked incomplete). Errors: `no_such_item`,
     /// `not_incomplete`; `unrecognized` (still nothing to go on), `unreadable`, `no_text`; the
@@ -61,7 +47,7 @@ impl Ingest<'_> {
             None if dir.join(item::BIB_FILE).exists() => item::read_bib(&dir)?.1,
             None => Entry::new("misc", &key),
         };
-        let mut list = identifiers_of(&old);
+        let mut list = ids::of_entry(&old).identifiers();
         let mut recognized = None;
         if list.is_empty() {
             // Nothing kept to look up: the main attachment goes to the recogniser again, as when
@@ -100,9 +86,9 @@ impl Ingest<'_> {
         if let Some(r) = &recognized
             && resolved.is_none()
         {
-            add_id_fields(&mut entry, &r.identifiers());
+            ids::write_missing(&mut entry, &r.identifiers());
         }
-        let ids = merge_ids(dup::entry_ids(&entry), &ids_of(&list));
+        let ids = dup::entry_ids(&entry).or(EntryIds::of(&list));
         entry.key.clone_from(&key);
         // Looking it up took its time: from here on the project and the item are held, and are
         // what they are now.

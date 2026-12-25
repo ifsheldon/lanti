@@ -185,49 +185,6 @@ pub struct Ingest<'a> {
     there: HashSet<String>,
 }
 
-/// What identifiers given or recognised are compared by. An ISBN beside a DOI or an arXiv id is
-/// that of the volume the paper is in; alone, it names a book.
-fn ids_of(list: &[Identifier]) -> EntryIds {
-    let mut ids = EntryIds::default();
-    for id in list {
-        match id {
-            Identifier::Doi(d) => {
-                if ids.doi.is_none() {
-                    ids.doi = Some(ids::doi_key(d));
-                }
-            }
-            Identifier::Arxiv(a) => {
-                if ids.arxiv.is_none() {
-                    ids.arxiv = Some(ids::arxiv_key(a));
-                }
-            }
-            Identifier::Isbn(i) => ids.isbns.push(lanti_ref_formats::item::to_isbn13(i)),
-        }
-    }
-    if ids.doi.is_some() || ids.arxiv.is_some() {
-        ids.isbns.clear();
-    }
-    ids
-}
-
-/// Merge what is known about a paper's identifiers: `b` fills what `a` lacks.
-fn merge_ids(mut a: EntryIds, b: &EntryIds) -> EntryIds {
-    if a.doi.is_none() {
-        a.doi.clone_from(&b.doi);
-    }
-    match (&mut a.arxiv, &b.arxiv) {
-        (None, Some(x)) => a.arxiv = Some(x.clone()),
-        (Some((x, v)), Some((y, w))) if x == y && v.is_none() => *v = *w,
-        _ => {}
-    }
-    for i in &b.isbns {
-        if !a.isbns.contains(i) {
-            a.isbns.push(i.clone());
-        }
-    }
-    a
-}
-
 /// The first entry of a resolver's BibTeX.
 fn parse_resolved(bibtex: &str) -> std::result::Result<Entry, NetError> {
     let f = bibtex::parse_file(bibtex).map_err(|e| NetError::new(NetErrorKind::Rejected, format!("the resolver's BibTeX doesn't read: {e}")))?;
@@ -241,22 +198,6 @@ fn fill_from_recognized(e: &mut Entry, r: &Recognized) {
             && let Some(v) = v
         {
             e.set(field, crate::net::latex_text(v));
-        }
-    }
-}
-
-/// Write the identifiers into an entry that lacks them (an item left to be completed keeps
-/// what was found, so it can be completed later).
-fn add_id_fields(e: &mut Entry, list: &[Identifier]) {
-    for id in list {
-        match id {
-            Identifier::Doi(d) if e.get("doi").is_none() => e.set("doi", d.clone()),
-            Identifier::Arxiv(a) if e.get("eprint").is_none() => {
-                e.set("eprint", a.clone());
-                e.set("archiveprefix", "arXiv");
-            }
-            Identifier::Isbn(i) if e.get("isbn").is_none() => e.set("isbn", i.clone()),
-            _ => {}
         }
     }
 }
@@ -465,7 +406,7 @@ impl<'a> Ingest<'a> {
                 }
             },
         };
-        let known = ids_of(&list);
+        let known = EntryIds::of(&list);
         if let Some(dir) = self.version_target(&known, opts) {
             return self.add_version(&dir, Source::File(pdf), &known, opts).map(Ready::Done);
         }
@@ -484,7 +425,7 @@ impl<'a> Ingest<'a> {
                     if let Some(r) = &new.recognized {
                         new.entry = r.to_entry();
                     }
-                    add_id_fields(&mut new.entry, &list);
+                    ids::write_missing(&mut new.entry, &list);
                     if let Some(e) = last {
                         let what = list.iter().map(|i| format!("{} {}", i.kind(), i.value())).collect::<Vec<_>>().join(", ");
                         new.incomplete = Some(Incomplete { reason: offline_or(&e, "unresolved"), message: format!("{what} couldn't be resolved: {e}") });
@@ -494,7 +435,7 @@ impl<'a> Ingest<'a> {
         }
         // The entry's own identifiers, and those the file gave: checked again now they're known.
         let of_entry = dup::entry_ids(&new.entry);
-        new.ids = if stamped { merge_ids(known, &of_entry) } else { merge_ids(of_entry, &known) };
+        new.ids = if stamped { known.or(of_entry) } else { of_entry.or(known) };
         new.file_name = Some(file_name);
         self.with_file(new, pdf, stage, opts)
     }
@@ -517,7 +458,7 @@ impl<'a> Ingest<'a> {
     }
 
     fn ready_id(&mut self, id: &Identifier, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
-        let given = ids_of(std::slice::from_ref(id));
+        let given = EntryIds::of(std::slice::from_ref(id));
         if let Some(dir) = self.version_target(&given, opts) {
             let from = Source::Url(ToDownload { url: ids::arxiv_pdf_url(id.value()), from: Address::Ours });
             return self.add_version(&dir, from, &given, opts).map(Ready::Done);
@@ -533,12 +474,12 @@ impl<'a> Ingest<'a> {
             // Trying again wouldn't help, as it may when the network fails: the item is made, to be
             // completed once looking up is on.
             Err(e) if e.kind == NetErrorKind::SwitchedOff => {
-                add_id_fields(&mut new.entry, std::slice::from_ref(id));
+                ids::write_missing(&mut new.entry, std::slice::from_ref(id));
                 new.incomplete = Some(Incomplete { reason: e.kind.code(), message: e.message });
             }
             Err(e) => return Err(e.into()),
         }
-        new.ids = merge_ids(given, &dup::entry_ids(&new.entry));
+        new.ids = given.or(dup::entry_ids(&new.entry));
         self.duplicate_by_ids(&new.ids, opts)?;
         // Only arXiv's PDFs are known to be free to fetch; for a DOI the item has no attachment.
         if let Identifier::Arxiv(a) = id {

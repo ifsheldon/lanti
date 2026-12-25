@@ -192,8 +192,63 @@ pub struct EntryIds {
 }
 
 impl EntryIds {
+    /// Those of a paper, given or recognised. An ISBN beside a DOI or an arXiv id is that of the
+    /// volume the paper is in; alone, it names a book.
+    pub(crate) fn of(list: &[Identifier]) -> EntryIds {
+        let mut ids = EntryIds::default();
+        for id in list {
+            match id {
+                Identifier::Doi(d) => drop(ids.doi.get_or_insert_with(|| doi_key(d))),
+                Identifier::Arxiv(a) => drop(ids.arxiv.get_or_insert_with(|| arxiv_key(a))),
+                Identifier::Isbn(i) => ids.isbns.push(to_isbn13(i)),
+            }
+        }
+        if ids.doi.is_some() || ids.arxiv.is_some() {
+            ids.isbns.clear();
+        }
+        ids
+    }
+
     pub fn is_empty(&self) -> bool {
         self.doi.is_none() && self.arxiv.is_none() && self.isbns.is_empty()
+    }
+
+    /// With what these lack from `other`, the same paper's.
+    pub(crate) fn or(mut self, other: EntryIds) -> EntryIds {
+        self.doi = self.doi.or(other.doi);
+        match (&mut self.arxiv, other.arxiv) {
+            (None, theirs) => self.arxiv = theirs,
+            (Some((a, v @ None)), Some((b, w))) if *a == b => *v = w,
+            _ => {}
+        }
+        for i in other.isbns {
+            if !self.isbns.contains(&i) {
+                self.isbns.push(i);
+            }
+        }
+        self
+    }
+
+    /// In the order ingest tries them (spec 7.1: arXiv, DOI, ISBN).
+    pub(crate) fn identifiers(self) -> Vec<Identifier> {
+        let arxiv = self.arxiv.map(|(a, v)| Identifier::Arxiv(v.map_or_else(|| a.clone(), |v| format!("{a}v{v}"))));
+        arxiv.into_iter().chain(self.doi.map(Identifier::Doi)).chain(self.isbns.into_iter().map(Identifier::Isbn)).collect()
+    }
+}
+
+/// Write the identifiers into an entry that lacks them (an item left to be completed keeps
+/// what was found, so it can be completed later).
+pub(crate) fn write_missing(e: &mut Entry, list: &[Identifier]) {
+    for id in list {
+        match id {
+            Identifier::Doi(d) if e.get("doi").is_none() => e.set("doi", d.clone()),
+            Identifier::Arxiv(a) if e.get("eprint").is_none() => {
+                e.set("eprint", a.clone());
+                e.set("archiveprefix", "arXiv");
+            }
+            Identifier::Isbn(i) if e.get("isbn").is_none() => e.set("isbn", i.clone()),
+            _ => {}
+        }
     }
 }
 
