@@ -9,7 +9,6 @@
 //! "attention" in a heading.
 
 use crate::space::PageSpace;
-use reader_core::text::is_cjk;
 use reader_core::{CancelToken, Document, FindEvent, FindRequest, Query, SearchOptions, TextPage};
 use lanti_library::annotate::CONTEXT_CHARS;
 use lanti_library::look::Passage;
@@ -26,8 +25,10 @@ pub struct QuoteMatch {
     pub passage: Passage,
 }
 
+const EXACT: SearchOptions = SearchOptions { case_sensitive: true, whole_word: false, ignore_diacritics: false, regex: false };
+
 fn query(quote: &str) -> Result<Query, String> {
-    Query::new(quote, SearchOptions { case_sensitive: true, ..Default::default() }).map_err(|e| e.message)
+    Query::new(quote, EXACT).map_err(|e| e.message)
 }
 
 /// Whether `quote` has anything the search can look for. Text of invisible characters alone (a
@@ -39,7 +40,17 @@ pub fn searchable(quote: &str) -> bool {
 
 /// Every place `quote` matches, in page order: on `pages` (0-based) only, or the whole document.
 pub fn find(doc: &Document, quote: &str, pages: Option<Vec<usize>>) -> Result<Vec<QuoteMatch>, String> {
-    let mut req = FindRequest::new(query(quote)?);
+    run(doc, query(quote)?, pages)
+}
+
+/// Every place a quote stored from another version of the document may be: the lines break elsewhere
+/// there, so spaces and hyphens don't count. `None`: it has nothing the search can look for.
+pub fn find_again(doc: &Document, quote: &str) -> Result<Option<Vec<QuoteMatch>>, String> {
+    Query::across_layouts(quote, EXACT).ok().map(|q| run(doc, q, None)).transpose()
+}
+
+fn run(doc: &Document, query: Query, pages: Option<Vec<usize>>) -> Result<Vec<QuoteMatch>, String> {
+    let mut req = FindRequest::new(query);
     req.pages = pages;
     req.max_matches = usize::MAX;
     // A one-shot command: building the index in the background would only cost.
@@ -66,42 +77,13 @@ pub fn find(doc: &Document, quote: &str, pages: Option<Vec<usize>>) -> Result<Ve
     Ok(out)
 }
 
-/// The characters `range` of a page's text and those around them, line breaks as spaces, whether a
-/// command found the passage or a person selected it.
+/// The characters `range` of a page's text and those around them, whether a command found the passage
+/// or a person selected it. Written by the search itself, as it reads the page, so that relocation's
+/// search for a stored quote finds the passage it came from: written here by rules of its own, a word
+/// split by a hyphen was kept as `atten- tion`, and never found again.
 pub fn passage(tp: &TextPage, range: std::ops::Range<usize>) -> Passage {
     let (start, end) = (range.start, range.end.min(tp.chars.len()));
-    let text = |r| as_searched(&tp.text_range(r));
-    Passage { quote: text(start..end), before: text(start.saturating_sub(CONTEXT_CHARS)..start), after: text(end..(end + CONTEXT_CHARS).min(tp.chars.len())) }
-}
-
-/// Characters the document search passes over (`reader_core::search`'s `expand`): the soft
-/// hyphen, zero-width spaces and joiners, direction marks, the word joiner, the BOM.
-fn invisible(c: char) -> bool {
-    matches!(c, '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{2060}' | '\u{FEFF}')
-}
-
-/// Page text (lines joined by `\n`) as a mark stores it, written the way the document search
-/// reads the page, so that relocation's search for a stored quote finds the passage it came
-/// from: a line ending in a soft hyphen runs on into the next (`inter\u{AD}` / `national` is
-/// `international`; kept as `inter national` it was searched as two words and never found),
-/// two lines of CJK join without a space, any other line break is a space, and the invisible
-/// characters are left out (the search drops them; in the file they only make the quote read
-/// the same and compare different).
-fn as_searched(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut lines = s.split('\n').peekable();
-    while let Some(line) = lines.next() {
-        out.extend(line.chars().filter(|&c| !invisible(c)));
-        let Some(next) = lines.peek() else { break };
-        let soft = line.trim_end().ends_with('\u{00AD}');
-        if soft {
-            out.truncate(out.trim_end().len());
-        }
-        let first = next.chars().find(|c| !c.is_whitespace() && !invisible(*c));
-        let cjk = out.chars().next_back().is_some_and(is_cjk) && first.is_some_and(is_cjk);
-        if !soft && !cjk && !out.is_empty() {
-            out.push(' ');
-        }
-    }
-    out
+    let text = |r| tp.as_searched(r);
+    // Where a line starts, the space that joins it to the last is before the passage.
+    Passage { quote: text(start..end).trim_start().to_string(), before: text(start.saturating_sub(CONTEXT_CHARS)..start), after: text(end..(end + CONTEXT_CHARS).min(tp.chars.len())) }
 }

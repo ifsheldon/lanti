@@ -37,6 +37,30 @@ fn pdf(path: &Path, pages: &[&[&str]], highlight: bool) {
     doc.save(path).unwrap();
 }
 
+/// The same for text beyond Latin-1: a font that isn't embedded, whose codes are UTF-16.
+fn utf16_pdf(path: &Path, pages: &[&[&str]]) {
+    let hex = |s: &str| s.encode_utf16().map(|u| format!("{u:04X}")).collect::<String>();
+    let all: std::collections::BTreeSet<char> = pages.iter().flat_map(|p| p.iter()).flat_map(|l| l.chars()).collect();
+    let map: String = all.iter().map(|c| hex(&c.to_string())).map(|h| format!("<{h}> <{h}>\n")).collect();
+    let cmap = format!("/CMapName /U def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n{} beginbfchar\n{map}endbfchar\n", all.len());
+    let mut doc = Document::with_version("1.7");
+    let pages_id = doc.new_object_id();
+    let to_unicode = doc.add_object(Stream::new(dictionary! {}, cmap.into_bytes()));
+    let info = dictionary! { "Registry" => Object::string_literal("Adobe"), "Ordering" => Object::string_literal("Identity"), "Supplement" => 0 };
+    let cid = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => "Song", "CIDSystemInfo" => info, "DW" => 1000 });
+    let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "Song", "Encoding" => "Identity-H", "DescendantFonts" => vec![cid.into()], "ToUnicode" => to_unicode });
+    let mut kids = Vec::new();
+    for lines in pages {
+        let s: String = lines.iter().enumerate().map(|(i, l)| format!("BT /F1 12 Tf 72 {} Td <{}> Tj ET\n", 700 - 20 * i, hex(l))).collect();
+        let content = doc.add_object(Stream::new(dictionary! {}, s.into_bytes()));
+        kids.push(Object::Reference(doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages_id, "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()], "Contents" => content, "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } } })));
+    }
+    doc.objects.insert(pages_id, Object::Dictionary(dictionary! { "Type" => "Pages", "Count" => kids.len() as i64, "Kids" => kids }));
+    let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog);
+    doc.save(path).unwrap();
+}
+
 const PAGE1: &[&str] = &["Intro line here", "the quick brown fox jumps", "over the lazy dog today"];
 const PAGE2: &[&str] = &["A second page", "and another lazy dog sleeps"];
 
@@ -283,6 +307,47 @@ fn relocate_passes_over_a_quote_with_nothing_to_search_for() {
     let v = json_in(&p, &root, &["lib", "relocate", "k"]);
     let outcomes: Vec<&str> = v["results"].as_array().unwrap().iter().map(|r| r["outcome"].as_str().unwrap()).collect();
     assert_eq!(outcomes, ["kept"], "{v}");
+}
+
+/// Chinese whose line ends in a full-width mark: the search read a space after it, as its form of the
+/// mark is ASCII, so the words as written weren't found, and a mark across the lines was lost when its
+/// PDF was replaced.
+#[test]
+fn a_chinese_quote_over_a_line_that_ends_in_a_full_width_mark_is_found() {
+    let (p, root, dir) = item("chinese");
+    let lines: &[&str] = &["那天他说，", "其余的时候：", "大概也是；", "真的吗？", "是啊！", "（在那儿）", "读一读"];
+    let quote = lines.concat();
+    utf16_pdf(&dir.join("k.pdf"), &[lines]);
+    assert_eq!(json_in(&p, &root, &["search", "@k", "他说，其余的"])["hit_count"], 1);
+    let v = json_in(&p, &root, &["annotate", "@k", "--quote", &quote]);
+    assert_eq!(v["annotation"]["quote"], quote.as_str(), "{v}");
+    utf16_pdf(&dir.join("k.pdf"), &[&["新的一页"], lines]);
+    let v = json_in(&p, &root, &["lib", "relocate", "k"]);
+    assert_eq!((v["results"][0]["outcome"].as_str(), v["results"][0]["new_page"].as_u64()), (Some("moved"), Some(2)), "{v}");
+}
+
+/// What a line's end leaves open is found either way, and a mark over it moves with its words to a
+/// version whose lines break elsewhere: a word split by a hyphen was stored as `atten- tion`, and lost.
+#[test]
+fn a_quote_over_a_line_end_is_found_where_the_lines_break_elsewhere() {
+    let (p, root, dir) = item("reflow");
+    pdf(&dir.join("k.pdf"), &[&["We use self-", "attention in the atten-", "tion layer, and re-sign it."]], false);
+    let hits = |q: &str| json_in(&p, &root, &["search", "@k", q])["hit_count"].as_u64().unwrap();
+    assert_eq!(["self-attention in the attention layer", "selfattention", "re-sign", "resign"].map(hits), [1, 1, 1, 0]);
+    let v = json_in(&p, &root, &["annotate", "@k", "--quote", "the attention layer"]);
+    assert_eq!(v["annotation"]["quote"], "the attention layer", "{v}");
+    json_in(&p, &root, &["annotate", "@k", "--quote", "use self-attention"]);
+    pdf(&dir.join("k.pdf"), &[&["A new page"], &["We use self-attention", "in the attention lay-", "er, and re-sign it."]], false);
+    let v = json_in(&p, &root, &["lib", "relocate", "k"]);
+    assert!(v["results"].as_array().unwrap().iter().all(|r| r["outcome"] == "moved" && r["new_page"] == 2), "{v}");
+
+    // Korean, which breaks a line inside a word too.
+    let (p, root, dir) = item("reflow-korean");
+    utf16_pdf(&dir.join("k.pdf"), &[&["많은 프로젝트 덕분", "에 만들 수 있었습니다"]]);
+    json_in(&p, &root, &["annotate", "@k", "--quote", "프로젝트 덕분에 만들"]);
+    utf16_pdf(&dir.join("k.pdf"), &[&["새 쪽"], &["많은 프로젝", "트 덕분에 만들 수 있었습니다"]]);
+    let v = json_in(&p, &root, &["lib", "relocate", "k"]);
+    assert_eq!((v["results"][0]["outcome"].as_str(), v["results"][0]["new_page"].as_u64()), (Some("moved"), Some(2)), "{v}");
 }
 
 fn sha(path: &Path) -> Vec<u8> {

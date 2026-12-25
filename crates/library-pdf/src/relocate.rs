@@ -55,9 +55,12 @@ pub struct Relocation {
     pub changed: bool,
 }
 
+/// For comparing with another version's text, whose lines break elsewhere: without spaces and hyphens
+/// (`quote::find_again`).
 fn folded(s: &str) -> String {
     let (mut out, mut from) = (String::new(), Vec::new());
     fold_text(s, &mut out, &mut from);
+    out.retain(|c| !matches!(c, ' ' | '-'));
     out
 }
 
@@ -102,8 +105,7 @@ pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> 
         }
         let Some(q) = a.get("quote").and_then(Json::as_str).filter(|q| !q.trim().is_empty()).map(str::to_string) else { continue };
         if !cache.contains_key(&q) {
-            let found = if quote::searchable(&q) { Some(quote::find(doc, &q, None)?) } else { None };
-            cache.insert(q.clone(), found);
+            cache.insert(q.clone(), quote::find_again(doc, &q)?);
         }
         let Some(found) = &cache[&q] else { continue };
         let page = a.page().unwrap_or(0);

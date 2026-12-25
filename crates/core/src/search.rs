@@ -2,8 +2,8 @@
 //! hyphenation, with whole-word and regular-expression modes.
 //!
 //! Every page is searched as one normalised string (its *search text*): whitespace collapsed to
-//! single spaces, lines joined by a space (none between CJK characters, none after a hyphen that
-//! splits a word), each character expanded to its compatibility decomposition (NFKD: ligatures,
+//! single spaces, lines joined by a space (none after a hyphen that splits a word, nor where the
+//! writing has none: `breaks.rs`), each character expanded to its compatibility decomposition (NFKD: ligatures,
 //! full-width forms, precomposed accents become base letter plus mark; Hangul stays composed),
 //! curly quotes and dash variants folded to ASCII, then lower-cased. The same steps turn a query
 //! into a needle, so a match is a plain substring match. Case-sensitive search compares the
@@ -14,9 +14,10 @@
 //! through the text index (`text_index.rs`). Both use this module's normalisation and matching,
 //! so they find the same hits.
 
+use crate::breaks::{self, SPLIT};
 use crate::error::{Error, ErrorKind, Result};
 use crate::geom::Rect;
-use crate::text::{TextPage, is_cjk};
+use crate::text::TextPage;
 use memchr::memmem;
 use std::sync::Arc;
 use unicode_normalization::char::{decompose_compatible, is_combining_mark};
@@ -128,13 +129,15 @@ fn is_hyphen(c: char) -> bool {
 }
 
 /// Walk a page's search text: `emit(c, caret)` gets each character (expanded, not yet
-/// lower-cased) and the caret index of the page character it came from.
+/// lower-cased) and the caret index of the page character it came from; [`SPLIT`] where a hyphen was
+/// left out, for splitting a word over two lines or as a soft one.
 pub(crate) fn walk_page(tp: &TextPage, mut emit: impl FnMut(char, usize)) {
     let chars = &tp.chars;
     let mut any = false;
     // A space waiting to be emitted (collapsed whitespace, a line join) and its caret.
     let mut space: Option<usize> = None;
-    let mut last = ' ';
+    // The page's last two characters, a space before the last as one.
+    let (mut before_last, mut last) = (' ', ' ');
     let mut join = false;
     for (li, line) in tp.lines.iter().enumerate() {
         let r = line.chars.clone();
@@ -148,30 +151,41 @@ pub(crate) fn walk_page(tp: &TextPage, mut emit: impl FnMut(char, usize)) {
             end -= 1;
         }
         let mut hyphenated = line.hyphenated;
+        let mut left_out = None;
         if end > r.start && is_hyphen(chars[end - 1].c) {
             // OCR marks its lines; for the PDF's own text, a hyphen right after a letter with a
             // lower-case letter starting the next line splits a word. A soft hyphen always does.
             let next_first = tp.lines.get(li + 1).and_then(|n| chars[n.chars.clone()].iter().map(|c| c.c).find(|c| !c.is_whitespace()));
             let before = end - 1 > r.start && chars[end - 2].c.is_alphabetic();
             let soft = chars[end - 1].c == '\u{00AD}';
-            hyphenated |= soft || (before && next_first.is_some_and(|c| c.is_lowercase()));
+            // Portuguese has a word's own hyphen on both lines: "usá-" "-lo".
+            let twice = before && next_first.is_some_and(is_hyphen);
+            hyphenated |= soft || twice || (before && next_first.is_some_and(|c| c.is_lowercase()));
             if hyphenated {
                 end -= 1;
+                left_out = Some(end);
             }
         } else {
             hyphenated = false;
         }
         if any && !join {
-            // Lines join with a space, except between two CJK characters.
             let first = chars[r.clone()].iter().map(|c| c.c).find(|c| !c.is_whitespace());
-            if !(is_cjk(last) && first.is_some_and(is_cjk)) {
+            if first.is_none_or(|first| breaks::spaced(before_last, last, first)) {
                 space.get_or_insert(r.start);
             }
         }
         join = hyphenated;
+        let mut after_space = true;
         for (i, ch) in chars.iter().enumerate().take(end).skip(r.start) {
+            // Drawn within a line it's a hyphen: a font can have one glyph for both, and the PDF then
+            // says this one for either.
+            if ch.c == '\u{00AD}' && any {
+                emit(SPLIT, i);
+            }
+            let mut shown = false;
             expand(ch.c, |e| {
                 if e.is_whitespace() {
+                    after_space = true;
                     if any {
                         space.get_or_insert(i);
                     }
@@ -180,10 +194,17 @@ pub(crate) fn walk_page(tp: &TextPage, mut emit: impl FnMut(char, usize)) {
                         emit(' ', s);
                     }
                     emit(e, i);
-                    last = e;
+                    shown = true;
                     any = true;
                 }
             });
+            if shown {
+                before_last = if after_space { ' ' } else { last };
+                (last, after_space) = (ch.c, false);
+            }
+        }
+        if let Some(i) = left_out.filter(|_| any) {
+            emit(SPLIT, i);
         }
     }
 }
@@ -221,6 +242,11 @@ pub(crate) struct PageText {
     pub case: Box<[u8]>,
     /// The text has combining marks (diacritic-insensitive search needs a filtered view).
     pub marks: bool,
+    /// It has a space beside a character of a writing where that doesn't count (`breaks::unspaced`).
+    pub gaps: bool,
+    /// Byte offsets in `text` where a hyphen was left out: if it was the word's own, the word is
+    /// found with it too.
+    pub splits: Box<[u32]>,
 }
 
 fn put_varint(out: &mut Vec<u8>, mut v: u32) {
@@ -251,7 +277,19 @@ impl PageText {
         let mut case = Vec::new();
         let mut prev = 0u32;
         let mut marks = false;
+        let mut gaps = false;
+        let mut splits = Vec::new();
+        let mut before = (' ', ' ');
         walk_page(tp, |c, _| {
+            if c == SPLIT {
+                let at = text.len() as u32;
+                if splits.last() != Some(&at) {
+                    splits.push(at);
+                }
+                return;
+            }
+            gaps |= before.1 == ' ' && (breaks::unspaced(before.0) || breaks::unspaced(c));
+            before = (before.1, c);
             let f = fold(c);
             if f != c {
                 let at = text.len() as u32;
@@ -267,12 +305,12 @@ impl PageText {
             marks |= !f.is_ascii() && is_combining_mark(f);
             text.push(f);
         });
-        PageText { text: text.into_boxed_str(), case: case.into_boxed_slice(), marks }
+        PageText { text: text.into_boxed_str(), case: case.into_boxed_slice(), marks, gaps, splits: splits.into_boxed_slice() }
     }
 
     /// Heap bytes held.
     pub fn bytes(&self) -> usize {
-        self.text.len() + self.case.len()
+        self.text.len() + self.case.len() + size_of_val(&*self.splits)
     }
 
     /// The case exceptions as (byte offset, original character), sorted.
@@ -325,6 +363,12 @@ struct QueryInner {
     needle: String,
     original: String,
     kind: Kind,
+    /// Spaces and hyphens don't count ([`Query::across_layouts`]).
+    loose: bool,
+    /// It has a character beside which a space doesn't count.
+    unspaced: bool,
+    /// The needle without its hyphens and the spaces after them, for `scan_splits`: it has a hyphen.
+    unhyphenated: Option<memmem::Finder<'static>>,
 }
 
 /// A compiled query. Cheap to clone and share between threads.
@@ -341,6 +385,16 @@ impl Query {
     /// Compile `text`. Fails with `invalid_argument` for an empty query or a bad regular
     /// expression.
     pub fn new(text: &str, opts: SearchOptions) -> Result<Query> {
+        Query::compile(text, opts, false)
+    }
+
+    /// A query for a passage of another layout of the document, whose lines break elsewhere: spaces
+    /// and hyphens don't count, since at a line's end neither says whether the words have one.
+    pub fn across_layouts(text: &str, opts: SearchOptions) -> Result<Query> {
+        Query::compile(text, opts, true)
+    }
+
+    fn compile(text: &str, opts: SearchOptions, loose: bool) -> Result<Query> {
         let keep = |c: &char| !(opts.ignore_diacritics && is_combining_mark(*c));
         let (needle, original, kind) = if opts.regex {
             // Decompose the pattern's own characters the way the text is.
@@ -359,7 +413,12 @@ impl Query {
                 .map_err(|e| Error::new(ErrorKind::InvalidArgument, format!("invalid regular expression: {e}")))?;
             (String::new(), pat, Kind::Regex(re))
         } else {
-            let original: Vec<char> = query_chars(text).into_iter().filter(keep).collect();
+            let mut original: Vec<char> = query_chars(text).into_iter().filter(keep).collect();
+            if loose {
+                original.retain(|c| !matches!(c, ' ' | '-'));
+            } else if !opts.whole_word {
+                breaks::close_gaps(&mut original);
+            }
             let needle: String = original.iter().map(|c| fold(*c)).collect();
             let finder = memmem::Finder::new(needle.as_bytes()).into_owned();
             let len = needle.len();
@@ -369,7 +428,10 @@ impl Query {
         if (opts.regex && text.is_empty()) || (!opts.regex && needle.is_empty()) {
             return Err(Error::new(ErrorKind::InvalidArgument, "the query is empty"));
         }
-        Ok(Query(Arc::new(QueryInner { text: text.to_string(), opts, needle, original, kind })))
+        let bare = needle.replace("- ", "").replace('-', "");
+        let unhyphenated = (!loose && !bare.is_empty() && needle.contains('-')).then(|| memmem::Finder::new(bare.as_bytes()).into_owned());
+        let unspaced = !opts.whole_word && needle.chars().any(breaks::unspaced);
+        Ok(Query(Arc::new(QueryInner { text: text.to_string(), opts, needle, original, kind, loose, unspaced, unhyphenated })))
     }
 
     /// A query for a kind of text (email addresses, card numbers...), each match checked.
@@ -377,7 +439,7 @@ impl Query {
         // The patterns are constants, and compile.
         let re = regex::RegexBuilder::new(&p.regex()).case_insensitive(true).build().expect("a pattern's regular expression");
         let opts = SearchOptions::default();
-        Query(Arc::new(QueryInner { text: format!("pattern:{}", p.name()), opts, needle: String::new(), original: String::new(), kind: Kind::Pattern(p, re) }))
+        Query(Arc::new(QueryInner { text: format!("pattern:{}", p.name()), opts, needle: String::new(), original: String::new(), kind: Kind::Pattern(p, re), loose: false, unspaced: false, unhyphenated: None }))
     }
 
     pub fn text(&self) -> &str {
@@ -393,10 +455,15 @@ impl Query {
     /// search).
     pub fn narrows(&self, prev: &Query) -> bool {
         let (a, b) = (&self.0, &prev.0);
-        if a.opts != b.opts || a.opts.regex || !matches!((&a.kind, &b.kind), (Kind::Literal { .. }, Kind::Literal { .. })) {
+        if a.opts != b.opts || a.loose || b.loose || a.opts.regex || !matches!((&a.kind, &b.kind), (Kind::Literal { .. }, Kind::Literal { .. })) {
             return false;
         }
         let (new, old) = if a.opts.case_sensitive { (&a.original, &b.original) } else { (&a.needle, &b.needle) };
+        // A hyphen is looked for where one was left out too (`splits`), which hyphens alone aren't, and
+        // where the word before it is no whole word.
+        if new.contains('-') && (a.opts.whole_word || b.unhyphenated.is_none() && old.contains('-')) {
+            return false;
+        }
         if a.opts.whole_word {
             new.starts_with(old.as_str()) && new[old.len()..].chars().next().is_none_or(|c| !is_word(c))
         } else {
@@ -407,6 +474,83 @@ impl Query {
     /// Find matches in a page's search text: pushes up to `limit` of them to `out` and returns
     /// how many there are in all.
     pub(crate) fn find_in(&self, page: &PageText, scratch: &mut Scratch, out: &mut Vec<TextMatch>, limit: usize) -> usize {
+        let from = out.len();
+        let mut count = self.scan(page, scratch, out, limit);
+        if let Some(finder) = self.0.unhyphenated.as_ref().filter(|_| !page.splits.is_empty()) {
+            count += self.scan_splits(finder, page, scratch, out, limit);
+            out[from..].sort_unstable();
+            out.truncate(from + limit);
+        }
+        count
+    }
+
+    /// The matches with a hyphen where the page's text has one left out: "self-attention" where a line
+    /// ends in "self-" and the text has "selfattention". Looked for without any hyphens, then compared
+    /// with the text character by character.
+    fn scan_splits(&self, finder: &memmem::Finder, page: &PageText, scratch: &mut Scratch, out: &mut Vec<TextMatch>, limit: usize) -> usize {
+        let q = &*self.0;
+        let full: &str = &page.text;
+        let exc = if q.opts.case_sensitive { page.exceptions() } else { Vec::new() };
+        let gap = |b: usize| q.unspaced && page.gaps && (full[..b].chars().next_back().is_some_and(breaks::unspaced) || full[b + 1..].chars().next().is_some_and(breaks::unspaced));
+        // What the needle doesn't have: a mark that doesn't count, a space that doesn't.
+        let passed = |b: usize, c: char| (q.opts.ignore_diacritics && is_combining_mark(c)) || (c == ' ' && gap(b));
+        let left_out = |b: usize| page.splits.binary_search(&(b as u32)).is_ok();
+        // Where the needle ends, if it's at `b` and has a hyphen that was left out.
+        let end = |start: usize| -> Option<usize> {
+            let (mut b, mut over, mut last) = (start, false, None);
+            for n in q.original.chars() {
+                while let Some(c) = full[b..].chars().next().filter(|c| b > start && passed(b, *c)) {
+                    b += c.len_utf8();
+                }
+                let c = full[b..].chars().next();
+                if n == '-' && c != Some('-') && left_out(b) && last != Some(b) {
+                    (over, last) = (true, Some(b));
+                } else if n == ' ' && last == Some(b) {
+                    // "Vor- und", which the page has as "Vor-" "und".
+                } else {
+                    let c = c.filter(|c| if q.opts.case_sensitive { original_at(&exc, b as u32, *c) == n } else { *c == fold(n) })?;
+                    b += c.len_utf8();
+                }
+            }
+            while let Some(c) = full[b..].chars().next().filter(|c| is_combining_mark(*c)) {
+                if !q.opts.ignore_diacritics {
+                    return None;
+                }
+                b += c.len_utf8();
+            }
+            let word = |b: usize, c: Option<char>| c.is_some_and(is_word) && !left_out(b);
+            let inside = q.opts.whole_word && (word(start, full[..start].chars().next_back()) || word(b, full[b..].chars().next()));
+            (over && !inside).then_some(b)
+        };
+        let Scratch { view, map } = scratch;
+        view.clear();
+        map.clear();
+        let mut last = ' ';
+        for (b, c) in full.char_indices() {
+            let after_hyphen = std::mem::replace(&mut last, c) == '-';
+            if c == '-' || (c == ' ' && after_hyphen) || passed(b, c) {
+                continue;
+            }
+            map.extend(std::iter::repeat_n(b as u32, c.len_utf8()));
+            view.push(c);
+        }
+        let (mut pos, mut count) = (0, 0);
+        while let Some(i) = finder.find(&view.as_bytes()[pos..]) {
+            let s = pos + i;
+            let start = map[s] as usize;
+            pos = s + view[s..].chars().next().map_or(1, char::len_utf8);
+            if let Some(e) = end(start) {
+                if count < limit {
+                    out.push(TextMatch { start: start as u32, end: e as u32 });
+                }
+                count += 1;
+                pos = s + finder.needle().len();
+            }
+        }
+        count
+    }
+
+    fn scan(&self, page: &PageText, scratch: &mut Scratch, out: &mut Vec<TextMatch>, limit: usize) -> usize {
         let q = &*self.0;
         let opts = q.opts;
         let full: &str = &page.text;
@@ -420,11 +564,17 @@ impl Query {
         }
         let regex_view = matches!(q.kind, Kind::Regex(_)) && need_exc;
         let exc = if need_exc { page.exceptions() } else { Vec::new() };
-        let mapped = filter || regex_view;
+        let gaps = q.loose || (q.unspaced && page.gaps);
+        let mapped = filter || regex_view || gaps;
         if mapped {
             scratch.view.clear();
             scratch.map.clear();
+            let mut last = ' ';
             for (b, c) in full.char_indices() {
+                let before = std::mem::replace(&mut last, c);
+                if gaps && (c == ' ' && (q.loose || breaks::unspaced(before) || full[b + 1..].chars().next().is_some_and(breaks::unspaced)) || c == '-' && q.loose) {
+                    continue;
+                }
                 if filter && is_combining_mark(c) {
                     continue;
                 }
@@ -439,6 +589,16 @@ impl Query {
         let hay: &str = if mapped { &scratch.view } else { full };
         let map = &scratch.map;
         let back = |i: usize| -> u32 { if mapped { map[i] } else { i as u32 } };
+        // A match's end: after its last character and that one's marks, not after a space that was
+        // left out behind them.
+        let back_end = |e: usize| -> u32 {
+            if !gaps {
+                return back(e);
+            }
+            let b = map[e - 1] as usize;
+            let mut rest = full[b..].char_indices().skip(1).skip_while(|x| filter && is_combining_mark(x.1));
+            rest.next().map_or(full.len(), |x| b + x.0) as u32
+        };
         let hb = hay.as_bytes();
         // Boundary rules: whole words, and no match ending inside a letter's marks.
         let ok_bounds = |s: usize, e: usize| -> bool {
@@ -457,7 +617,7 @@ impl Query {
         let mut count = 0;
         let mut push = |s: usize, e: usize| {
             if count < limit {
-                out.push(TextMatch { start: back(s), end: back(e) });
+                out.push(TextMatch { start: back(s), end: back_end(e) });
             }
             count += 1;
         };
@@ -526,6 +686,9 @@ pub(crate) fn caret_ranges(tp: &TextPage, matches: &[TextMatch]) -> Vec<(usize, 
     let mut at: Vec<(u32, u32)> = Vec::with_capacity(tp.chars.len() + 8);
     let mut len = 0u32;
     walk_page(tp, |c, caret| {
+        if c == SPLIT {
+            return;
+        }
         at.push((len, caret as u32));
         len += fold(c).len_utf8() as u32;
     });
