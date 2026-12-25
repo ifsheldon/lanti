@@ -115,6 +115,8 @@ pub const FIELDS: &[(&str, &str)] = &[
     ("nationality", "country"),
     ("language", "language"),
     ("assignee", "assignee"),
+    // Not in the translator's export: a program or a dataset is another one in another version.
+    ("version", "versionNumber"),
 ];
 
 /// BibTeX field → Zotero field, read beside [`FIELDS`].
@@ -129,7 +131,6 @@ const MORE_FIELDS: &[(&str, &str)] = &[
     ("shortjournal", "journalAbbreviation"),
     ("eventtitle", "conferenceName"),
     ("pagetotal", "numPages"),
-    ("version", "versionNumber"),
     ("library", "callNumber"),
 ];
 

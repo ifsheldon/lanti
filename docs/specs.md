@@ -191,6 +191,7 @@ vaswani2017attention/
 - 整个项目的 `.bib` 是导出物，把各条目的 `ref.bib` 拼起来。
 - 写法只有一种，这样同样的内容总是写出同样的字节：
   - 用传统 BibTeX 的字段名（`year`、`journal`），不用 BibLaTeX 的（`date`、`journaltitle`）。
+  - 软件和数据集的版本写在 `version`。传统 BibTeX 没有这个字段，会不理它，BibLaTeX 有。
   - 中文和带重音的字母直接写 UTF-8，不写成 LaTeX 转义。
   - 摘要放在 `abstract` 字段里。
   - 出版方给的关键词留在 `keywords` 字段，和用户的标签分开。
