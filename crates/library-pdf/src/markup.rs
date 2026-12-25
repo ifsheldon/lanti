@@ -14,7 +14,7 @@ use lanti_library::look::{self, ENDS, Passage, TEXT_SIZE, WIDTH, has_line, lists
 use lanti_library::{Annotation, Json, color};
 use reader_core::TextPage;
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
-use reader_ops::edit::{EditDoc, FontSpec, Op, PageGeom, StandardFont};
+use reader_ops::edit::{EditDoc, FontSpec, Op, OpResult, PageGeom, StandardFont};
 use reader_ops::pdf::Ref;
 
 /// The file's `kind` for a shape (spec 5.1).
@@ -363,29 +363,55 @@ fn name_of(id: &str, shape: &Shape) -> String {
 
 pub(crate) const BOX: &str = "reader-";
 
-/// The markup operation each drawable record of `file` is drawn as on `doc`, with its id: on
-/// every page of the edited document that shows its page of the attachment, located, of a kind
-/// the editor draws. Before them, with no id, the one that takes `hidden` (the file's
-/// `AnnotationFile::hidden`) off the pages. The layer the app lays over a library attachment and
-/// `render @KEY` draws.
-pub fn layer_ops(doc: &EditDoc, list: &[Annotation], file: &str, hidden: &[&str]) -> Vec<(String, Op)> {
-    let map = PageMap::of(doc);
-    let mut spaces: std::collections::HashMap<usize, Option<PageSpace>> = std::collections::HashMap::new();
-    let mut out: Vec<(String, Op)> = crate::own::hide_op(doc, hidden).map(|op| (String::new(), op)).into_iter().collect();
-    for a in list.iter().filter(|a| a.file() == Some(file)) {
-        let (Some(id), Some(page)) = (a.id(), a.page()) else { continue };
-        if a.unlocated() || page == 0 {
-            continue;
+/// What shows an attachment's annotations on its pages: the layer the app lays over a library
+/// attachment and `render @KEY` draws.
+pub struct Layer {
+    /// Takes the file's `hidden` (`AnnotationFile::hidden`) off the pages. Goes first.
+    pub hide: Option<Op>,
+    pub marks: Vec<Drawing>,
+}
+
+/// One annotation as it is drawn on one page.
+pub struct Drawing {
+    pub id: String,
+    /// Of the edited document.
+    pub page: usize,
+    pub op: Op,
+}
+
+impl Layer {
+    /// Each record of `file` in `list` that is located and of a kind the editor draws, on every
+    /// page of `doc` that shows its page of the attachment.
+    pub fn of(doc: &EditDoc, list: &[Annotation], file: &str, hidden: &[&str]) -> Layer {
+        let map = PageMap::of(doc);
+        let mut spaces: std::collections::HashMap<usize, Option<PageSpace>> = std::collections::HashMap::new();
+        let mut marks = Vec::new();
+        for a in list.iter().filter(|a| a.file() == Some(file)) {
+            let (Some(id), Some(page)) = (a.id(), a.page()) else { continue };
+            if a.unlocated() || page == 0 {
+                continue;
+            }
+            // Page 0 was passed over above.
+            for at in map.shown(usize::try_from(page - 1).unwrap_or(usize::MAX)) {
+                let Some(space) = *spaces.entry(at).or_insert_with(|| space_of(doc, at)) else { continue };
+                let Some(markup) = markup_of(a, &space) else { continue };
+                let date = a.get("modified").or_else(|| a.get("created")).and_then(Json::as_str).unwrap_or("").to_string();
+                marks.push(Drawing { id: id.to_string(), page: at, op: add_op(at, markup, id, date) });
+            }
         }
-        // Page 0 was passed over above.
-        for at in map.shown(usize::try_from(page - 1).unwrap_or(usize::MAX)) {
-            let Some(space) = *spaces.entry(at).or_insert_with(|| space_of(doc, at)) else { continue };
-            let Some(markup) = markup_of(a, &space) else { continue };
-            let date = a.get("modified").or_else(|| a.get("created")).and_then(Json::as_str).unwrap_or("").to_string();
-            out.push((id.to_string(), add_op(at, markup, id, date)));
-        }
+        Layer { hide: crate::own::hide_op(doc, hidden), marks }
     }
-    out
+
+    /// Lay it over `doc` in place of the layer it has (`EditDoc::set_layer`): the id, the page and
+    /// the object of each mark that could be drawn.
+    pub fn lay(self, doc: &mut EditDoc) -> reader_core::Result<Vec<(String, usize, Ref)>> {
+        let Layer { hide, marks } = self;
+        let first = usize::from(hide.is_some());
+        let (at, ops): (Vec<_>, Vec<_>) = marks.into_iter().map(|m| ((m.id, m.page), m.op)).unzip();
+        let results = doc.set_layer(hide.into_iter().chain(ops).collect())?;
+        let drawn = results.into_iter().skip(first).zip(at);
+        Ok(drawn.filter_map(|(r, (id, page))| if let Ok(OpResult::Annot(r)) = r { Some((id, page, r)) } else { None }).collect())
+    }
 }
 
 /// The operation that draws record `id`.

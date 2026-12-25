@@ -2,7 +2,7 @@
 //! records of the annotation file (spec 5.2): exported as XFDF, or brought into an item, whose
 //! page then no longer shows them itself ([`hide_op`]).
 
-use crate::markup::{self, record, space_of, text_at};
+use crate::markup::{self, Layer, record, space_of, text_at};
 use crate::quote::PageSpace;
 use lanti_library::xfdf::{self, Index, Style, close, iso_date, join_reply};
 use lanti_library::{Annotation, AnnotationFile, Json, annotate, look};
@@ -438,17 +438,16 @@ pub struct DrawnOn {
 /// annotation file on `file`, in place of those of the page's own they were made from; with
 /// `embed`, their XFDF attached too.
 pub fn draw_on(doc: &mut EditDoc, annotations: &AnnotationFile, file: &str, embed: bool) -> reader_core::Result<DrawnOn> {
-    let mut marks = Vec::new();
-    for (id, op) in markup::layer_ops(doc, &annotations.annotations, file, &annotations.hidden(file)) {
-        // The first, with no id, takes the page's own off.
-        if id.is_empty() { drop(doc.apply(op)?) } else { marks.push((id, op)) }
+    let Layer { hide, mut marks } = Layer::of(doc, &annotations.annotations, file, &annotations.hidden(file));
+    if let Some(op) = hide {
+        doc.apply(op)?;
     }
     // Together: `apply` copies everything changed so far before each, 2.5 s for 2,000 marks. A
     // batch is all or nothing, so with one that can't be drawn they go one by one, without it.
-    if doc.apply_batch(marks.iter().map(|(_, op)| op.clone()).collect()).is_err() {
-        marks.retain(|(_, op)| doc.apply(op.clone()).is_ok());
+    if doc.apply_batch(marks.iter().map(|m| m.op.clone()).collect()).is_err() {
+        marks.retain(|m| doc.apply(m.op.clone()).is_ok());
     }
-    let drawn: HashSet<&str> = marks.iter().map(|(id, _)| id.as_str()).collect();
+    let drawn: HashSet<&str> = marks.iter().map(|m| m.id.as_str()).collect();
     let mut out = DrawnOn::default();
     for a in annotations.annotations.iter().filter(|a| a.file() == Some(file)) {
         let n = if a.unlocated() {

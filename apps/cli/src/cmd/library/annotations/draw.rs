@@ -6,7 +6,7 @@ use crate::input::Input;
 use crate::out::{BIN, Fail};
 use lanti_library::annotate;
 use lanti_library::item::ANNOTATION_FILE;
-use lanti_library_pdf::markup as records;
+use lanti_library_pdf::markup::Layer;
 use reader_core::Document;
 
 /// What `render` draws of a library attachment's annotation file.
@@ -34,7 +34,7 @@ pub(crate) fn unreadable_note(e: lanti_library::Error) -> String {
 }
 
 /// A library attachment's document with its annotation file's annotations drawn on it, as the
-/// app shows them (the same layer of markup operations, `lanti_library_pdf::markup::layer_ops`;
+/// app shows them (the same `lanti_library_pdf::markup::Layer`;
 /// unlocated ones left out), and how many each page got. `None` for any other input, and when
 /// the file has none to draw: the PDF renders as it is. A file that doesn't read is a note on
 /// stderr and `error`, and the PDF renders as it is.
@@ -56,16 +56,9 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
         return Ok(None);
     }
     let mut ed = crate::cmd::edit::open(input, password)?;
-    let ops = records::layer_ops(&ed, &found.annotations, &file, &hidden);
-    let pages: Vec<Option<usize>> = ops.iter().map(|(_, op)| if let reader_ops::edit::Op::AddMarkup { page, .. } = op { Some(*page) } else { None }).collect();
-    let results = ed.set_layer(ops.into_iter().map(|(_, op)| op).collect()).map_err(Fail::from)?;
     let mut per_page = vec![0; ed.page_count()];
-    for (r, p) in results.iter().zip(pages) {
-        if r.is_ok()
-            && let Some(n) = p.and_then(|p| per_page.get_mut(p))
-        {
-            *n += 1;
-        }
+    for (_, page, _) in Layer::of(&ed, &found.annotations, &file, &hidden).lay(&mut ed).map_err(Fail::from)? {
+        per_page[page] += 1;
     }
     let o = ed.overlay().map_err(Fail::from)?;
     let doc = input.doc()?.with_overlay(o).map_err(Fail::from)?;
