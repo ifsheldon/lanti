@@ -115,6 +115,21 @@ diff -ruN a/shader/backdrop_dyn.wgsl b/shader/backdrop_dyn.wgsl
      if failed != 0u {
          return;
      }
+diff -ruN a/shader/bbox_clear.wgsl b/shader/bbox_clear.wgsl
+--- a/shader/bbox_clear.wgsl
++++ b/shader/bbox_clear.wgsl
+@@ -18,7 +18,9 @@
+     if ix < config.n_path {
+         path_bboxes[ix].x0 = 0x7fffffff;
+         path_bboxes[ix].y0 = 0x7fffffff;
+-        path_bboxes[ix].x1 = -0x80000000;
+-        path_bboxes[ix].y1 = -0x80000000;
++        // Not -0x80000000: through HLSL, FXC made that 0x7fffffff, and every glyph's tiles ran to
++        // the page's bottom right corner.
++        path_bboxes[ix].x1 = -0x7fffffff - 1;
++        path_bboxes[ix].y1 = -0x7fffffff - 1;
+     }
+ }
 diff -ruN a/shader/binning.wgsl b/shader/binning.wgsl
 --- a/shader/binning.wgsl
 +++ b/shader/binning.wgsl
@@ -138,6 +153,18 @@ diff -ruN a/shader/binning.wgsl b/shader/binning.wgsl
                          idx += (count_packed >> (16u * (count_ix & 1u))) & 0xffffu;
                      }
                      let offset = config.bin_data_start + sh_chunk_offset[sh_bin_ix];
+diff -ruN a/shader/clip_leaf.wgsl b/shader/clip_leaf.wgsl
+--- a/shader/clip_leaf.wgsl
++++ b/shader/clip_leaf.wgsl
+@@ -71,7 +71,7 @@
+     if ix < config.n_clip {
+         return clip_inp[ix].path_ix;
+     } else {
+-        return -2147483648;
++        return -0x7fffffff - 1;
+         // literal too large?
+         // return 0x80000000;
+     }
 diff -ruN a/shader/clip_reduce.wgsl b/shader/clip_reduce.wgsl
 --- a/shader/clip_reduce.wgsl
 +++ b/shader/clip_reduce.wgsl

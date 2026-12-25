@@ -71,7 +71,7 @@ fn load_clip_path(ix: u32) -> i32 {
     if ix < config.n_clip {
         return clip_inp[ix].path_ix;
     } else {
-        return -2147483648;
+        return -0x7fffffff - 1;
         // literal too large?
         // return 0x80000000;
     }

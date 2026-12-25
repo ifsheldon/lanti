@@ -18,7 +18,9 @@ fn main(
     if ix < config.n_path {
         path_bboxes[ix].x0 = 0x7fffffff;
         path_bboxes[ix].y0 = 0x7fffffff;
-        path_bboxes[ix].x1 = -0x80000000;
-        path_bboxes[ix].y1 = -0x80000000;
+        // Not -0x80000000: through HLSL, FXC made that 0x7fffffff, and every glyph's tiles ran to
+        // the page's bottom right corner.
+        path_bboxes[ix].x1 = -0x7fffffff - 1;
+        path_bboxes[ix].y1 = -0x7fffffff - 1;
     }
 }
