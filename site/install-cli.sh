@@ -345,10 +345,20 @@ if [ "$os" = darwin ] && [ -z "$cli_only" ]; then
     fail "refusing to replace $bundle: it is another app"
   fi
   mkdir -p "$applications"
-  rm -rf "${applications:?}/.${name:?}.app.installing"
-  /usr/bin/ditto "$tmp/app/$name.app" "$applications/.$name.app.installing"
-  rm -rf "${applications:?}/${name:?}.app"
-  mv "$applications/.$name.app.installing" "$bundle"
+  new="$applications/.$name.app.installing"
+  old="$applications/.$name.app.old"
+  rm -rf "${new:?}"
+  /usr/bin/ditto "$tmp/app/$name.app" "$new"
+  # The app there is moved aside, and deleted once the new one is in its place.
+  if [ -e "$bundle" ]; then
+    rm -rf "${old:?}"
+    mv "$bundle" "$old"
+  fi
+  mv "$new" "$bundle" || {
+    [ ! -e "$old" ] || mv "$old" "$bundle"
+    fail "could not put $name.app in $applications"
+  }
+  rm -rf "${old:?}"
   echo "Installed $name $version in $applications: open it from there, or with 'open -a $name file.pdf'"
   if { [ -e "$dir/$cli" ] || [ -L "$dir/$cli" ]; } && ! our_link "$dir/$cli" && ! ours "$dir/$cli"; then
     echo "Left $dir/$cli alone: it isn't $name's. The command is $bundle/Contents/Helpers/$cli" >&2
