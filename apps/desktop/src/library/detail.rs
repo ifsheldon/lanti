@@ -23,7 +23,7 @@ pub const TAG_FIELD: &str = "library-tag-field";
 pub(super) const LABEL_W: f32 = 96.0;
 /// How many authors show before the rest is asked for: a paper of a large collaboration has
 /// thousands, and the fields below them were pages away.
-const AUTHORS: usize = 20;
+pub(super) const AUTHORS: usize = 20;
 
 /// The selected item's files under `assets/`, listed once per selection and per change to the
 /// items (the watcher's re-read of its folder bumps the revision), not on every build of the
@@ -136,11 +136,11 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             let own = at == detail_fields::VENUE && !matches!(field, "journal" | "journaltitle" | "booktitle");
             let label = detail_fields::name(if own { field } else { at });
             let value = editable(s, item, field, &label, value, font, tk.text, k);
-            let value = match more {
-                Some(n) => col().w_full().gap(4.0).child(value).child(row().child(all_authors(&item.dir, n, k))),
-                None => value,
-            };
-            grid = grid.child(pair(at, &label, value, k));
+            let more = more.map(|n| {
+                let dir = item.dir.clone();
+                all_authors(n, k).on_press(move |s: &mut App| s.library.all_authors = Some(dir.clone()))
+            });
+            grid = grid.child(pair(at, &label, with_more(value, more), k));
         }
         // The rest of the entry, edited in place too: data, so the names are BibTeX's own.
         for field in f.others(item, by_hand) {
@@ -214,11 +214,17 @@ fn pair(id: &str, label: &str, value: El, k: &Kit) -> El {
     row().w_full().gap(12.0).items_start().child(words).child(col().grow(1.0).shrink().min_w(0.0).child(value))
 }
 
-/// The rest of the `n` authors of the item in `dir`, on asking.
-fn all_authors(dir: &Path, n: usize, k: &Kit) -> El {
-    let dir = dir.to_path_buf();
-    let show = Button::new(t::library_all_authors(n as u64)).variant(ButtonVariant::Ghost).control_size(ControlSize::Small);
-    show.on_press(move |s: &mut App, _tx: &mut Tx| s.library.all_authors = Some(dir.clone())).build(k).key("library-all-authors")
+/// The button that shows the rest of `n` authors.
+pub(super) fn all_authors(n: usize, k: &Kit) -> El {
+    Button::new(t::library_all_authors(n as u64)).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).build(k).key("library-all-authors")
+}
+
+/// A value, and under it the button that shows the rest of it.
+pub(super) fn with_more(value: El, more: Option<El>) -> El {
+    match more {
+        Some(more) => col().w_full().gap(4.0).child(value).child(row().child(more)),
+        None => value,
+    }
 }
 
 fn section(id: &str, body: El, k: &Kit) -> El {

@@ -3,7 +3,7 @@
 //! the file as it is in memory, Esc puts it back; Save writes the file. A blank value takes the
 //! field out.
 
-use super::super::detail::{LABEL_W, value_cell, with_error};
+use super::super::detail::{AUTHORS, LABEL_W, all_authors, value_cell, with_error, with_more};
 use super::super::{FieldEdit, blank, detail_fields};
 use super::{Doc, TABLE, change, commit, doc, doc_mut, find};
 use crate::app::App;
@@ -55,7 +55,7 @@ pub fn panel(s: &App, d: &Doc, k: &Kit, dark: bool) -> El {
         let words = if many > 1 { t::library_items(many as u64) } else { t::library_select_item().to_string() };
         return pane.child(col().w_full().grow(1.0).center().px(24.0).child(text(words).font(k.ty.ui).color(c.text_faint).wrap().align(rune::Align::Center)));
     };
-    let body = col().key(format!("file-entry-{at}")).w_full().px(16.0).py(16.0).gap(16.0).children(here(d, at, k)).child(col().key("file-values").w_full().gap(4.0).child(fields(d, e, k)).children(pending(d, k))).child(add(d, k));
+    let body = col().key(format!("file-entry-{at}")).w_full().px(16.0).py(16.0).gap(16.0).children(here(d, at, k)).child(col().key("file-values").w_full().gap(4.0).child(fields(d, at, e, k)).children(pending(d, k))).child(add(d, k));
     pane.child(col().key("file-detail-scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(body).scroll_bar(k))
 }
 
@@ -74,10 +74,25 @@ fn pair(field: Option<&str>, label: String, value: El, k: &Kit) -> El {
     line.key(format!("file-row-{name}")).on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| field_menu(s, name.clone(), p.into()))
 }
 
-fn fields(d: &Doc, e: &Entry, k: &Kit) -> El {
+fn fields(d: &Doc, at: usize, e: &Entry, k: &Kit) -> El {
     let kind = pair(None, t::library_col_item_type().to_string(), kind(e, k), k);
     let key = pair(None, t::library_citation_key().to_string(), value(d, KEY, t::library_citation_key().to_string(), source(e, KEY), k), k);
-    let rest = e.fields.iter().map(|f| pair(Some(&f.name), field_label(&f.name), value(d, &f.name, field_label(&f.name), source(e, &f.name), k), k));
+    let rest = e.fields.iter().map(|f| {
+        let (label, mut shown, mut more) = (field_label(&f.name), source(e, &f.name), None);
+        if f.name == "author" && d.all_authors != Some(at) && d.field.as_ref().is_none_or(|f| f.field != "author") {
+            let names = lanti_library::names::split(&shown);
+            if names.len() > AUTHORS {
+                let n = names.len();
+                shown = names.into_iter().take(AUTHORS).collect::<Vec<_>>().join(" and ");
+                more = Some(all_authors(n, k).on_press(move |s: &mut App| {
+                    if let Some(d) = doc_mut(s) {
+                        d.all_authors = Some(at);
+                    }
+                }));
+            }
+        }
+        pair(Some(&f.name), label.clone(), with_more(value(d, &f.name, label, shown, k), more), k)
+    });
     col().key("file-fields").w_full().gap(4.0).child(key).child(kind).children(rest)
 }
 

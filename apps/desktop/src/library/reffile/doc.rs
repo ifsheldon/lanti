@@ -171,6 +171,8 @@ pub struct Doc {
     pub(super) field: Option<FieldEdit>,
     /// The name of a field being added.
     pub(super) adding: Option<FieldEdit>,
+    /// The entry whose authors all show, however many.
+    pub all_authors: Option<usize>,
     /// How many threads are converting it, or reading it again.
     pub(super) busy: usize,
     /// The closing that waits for them.
@@ -182,7 +184,7 @@ impl Doc {
     pub(super) fn new(id: u64, path: PathBuf) -> Doc {
         let mut table = TableState::new().key(TABLE).multi_select(true);
         view::put_columns(&mut table);
-        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), version: 0, look: false, saved: Some(0), here: Vec::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, busy: 0, waits: None, saving: None }
+        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), version: 0, look: false, saved: Some(0), here: Vec::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, all_authors: None, busy: 0, waits: None, saving: None }
     }
 
     /// The tab's id in the strip (a document's is a number alone).

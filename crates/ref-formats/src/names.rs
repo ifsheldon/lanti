@@ -85,6 +85,11 @@ fn split_depth0(s: &str, mut at: impl FnMut(&str, usize) -> Option<usize>) -> Ve
 
 /// The names of an `author` or `editor` value (LaTeX, as in the file). "and others" is dropped.
 pub fn parse(latex_text: &str) -> Vec<Person> {
+    split(latex_text).into_iter().map(person).collect()
+}
+
+/// The same names, each as it is written.
+pub fn split(latex_text: &str) -> Vec<&str> {
     // Where the white space looked at last ends: once for all of it, or 40 KB of blanks are looked
     // through from each of them.
     let mut looked = 0;
@@ -108,7 +113,7 @@ pub fn parse(latex_text: &str) -> Vec<Person> {
         }
     });
     // A name with no word in it (empty, or only ties: `~`) is no name.
-    names.iter().map(|n| n.trim()).filter(|n| !n.bytes().all(is_word_break) && !n.eq_ignore_ascii_case("others")).map(person).collect()
+    names.iter().map(|n| n.trim()).filter(|n| !n.bytes().all(is_word_break) && !n.eq_ignore_ascii_case("others")).collect()
 }
 
 /// What separates a name's words: white space and the tie.
