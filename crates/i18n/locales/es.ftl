@@ -3477,6 +3477,10 @@ library-moved-collection-to-recycle-bin = { $count ->
 }
 library-couldnt-watch = No se pueden vigilar las carpetas de la biblioteca: los cambios hechos fuera de la app aparecerán al volver a abrir el proyecto
 library-couldnt-relocate = No se pudieron colocar las anotaciones de { $key } en el PDF nuevo
+library-couldnt-find-annotations = { $count ->
+    [one] No se pudo encontrar { $count } anotación de { $key } en el PDF nuevo
+   *[other] No se pudieron encontrar { $count } anotaciones de { $key } en el PDF nuevo
+}
 library-rename-key = Renombrar clave de cita
 library-key-invalid = Una clave de cita usa letras, dígitos, _ - y ., y empieza por una letra o un dígito.
 library-key-too-long = Una clave de cita tiene como máximo { $max } caracteres.

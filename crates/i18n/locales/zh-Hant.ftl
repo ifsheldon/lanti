@@ -3220,6 +3220,7 @@ library-couldnt-recycle = 無法將 { $key } 移到資源回收筒
 library-moved-collection-to-recycle-bin = 已將 { $name } 及其中的 { $count } 個條目移到資源回收筒。
 library-couldnt-watch = 無法監視文獻庫的資料夾：在應用程式之外做的變更，要重新打開專案才會顯示
 library-couldnt-relocate = 無法把 { $key } 的標注放到新的 PDF 上
+library-couldnt-find-annotations = 在新的 PDF 上找不到 { $key } 的 { $count } 條標注
 library-rename-key = 重新命名引用鍵
 library-key-invalid = 引用鍵只能用字母、數字、_ - 和 .，並以字母或數字開頭。
 library-key-too-long = 引用鍵最多 { $max } 個字元。

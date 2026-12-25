@@ -3230,6 +3230,7 @@ library-couldnt-recycle = Tidak dapat memindahkan { $key } ke Keranjang Sampah
 library-moved-collection-to-recycle-bin = { $name } dan { $count } item di dalamnya dipindahkan ke Keranjang Sampah.
 library-couldnt-watch = Tidak dapat memantau folder pustaka: perubahan di luar aplikasi muncul saat proyek dibuka lagi
 library-couldnt-relocate = Tidak dapat menempatkan anotasi { $key } pada PDF baru
+library-couldnt-find-annotations = Tidak dapat menemukan { $count } anotasi { $key } pada PDF baru
 library-rename-key = Ganti nama kunci sitasi
 library-key-invalid = Kunci sitasi memakai huruf, angka, _ - dan ., serta diawali huruf atau angka.
 library-key-too-long = Kunci sitasi paling banyak { $max } karakter.

@@ -3423,6 +3423,7 @@ library-couldnt-recycle = { $key } Geri Dönüşüm Kutusuna taşınamadı
 library-moved-collection-to-recycle-bin = { $name } ve içindeki { $count } öğe Geri Dönüşüm Kutusuna taşındı.
 library-couldnt-watch = Kitaplığın klasörleri izlenemedi: uygulamanın dışında yapılan değişiklikler projeyi yeniden açınca görünür
 library-couldnt-relocate = { $key } öğesinin ek açıklamaları yeni PDF’ye yerleştirilemedi
+library-couldnt-find-annotations = { $key } öğesinin { $count } ek açıklaması yeni PDF’de bulunamadı
 library-rename-key = Atıf anahtarını yeniden adlandır
 library-key-invalid = Atıf anahtarı harf, rakam, _ - ve . içerir ve bir harf ya da rakamla başlar.
 library-key-too-long = Atıf anahtarı en çok { $max } karakter olabilir.

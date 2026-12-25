@@ -3435,6 +3435,10 @@ library-moved-collection-to-recycle-bin = { $count ->
 }
 library-couldnt-watch = लाइब्रेरी के फ़ोल्डरों पर नज़र नहीं रखी जा सकी: ऐप के बाहर किए गए बदलाव प्रोजेक्ट फिर खोलने पर दिखेंगे
 library-couldnt-relocate = { $key } के एनोटेशन नई PDF पर नहीं रखे जा सके
+library-couldnt-find-annotations = { $count ->
+    [one] { $key } का { $count } एनोटेशन नई PDF पर नहीं मिला
+   *[other] { $key } के { $count } एनोटेशन नई PDF पर नहीं मिले
+}
 library-rename-key = उद्धरण कुंजी का नाम बदलें
 library-key-invalid = उद्धरण कुंजी में अक्षर, अंक, _ - और . होते हैं, और यह अक्षर या अंक से शुरू होती है।
 library-key-too-long = उद्धरण कुंजी में अधिकतम { $max } वर्ण हो सकते हैं।

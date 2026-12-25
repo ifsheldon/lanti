@@ -253,7 +253,7 @@ pub fn retry(s: &mut App, _tx: &mut Tx) {
 
 /// What came of an input this window added (`News::Added`), said or asked here.
 pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
-    let Done { job, result, moved } = d;
+    let Done { job, result } = d;
     // The same paper as one deleted here, still within its Undo or on its way: it is wanted.
     let result = match result {
         Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if trash::take_back(s, &dir) == trash::Was::Going => {
@@ -268,10 +268,14 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
     // The current project may still be being read (switched to by a drop on it): what is to be
     // selected in it is once it's in.
     let ready = shown_root(s).is_some() && shown_root(s) == current;
-    // The annotations couldn't follow the replaced PDF: said, whichever project shows.
-    if let (Some(why), Ok(a)) = (&moved, &result) {
-        tracing::warn!("couldn't place {}'s annotations on the new PDF: {why}", a.key);
-        s.library.failed = Some(Failed { title: t::library_couldnt_relocate(&a.key), details: Some(why.clone()), shown: false });
+    // Annotations that couldn't follow a replaced PDF: said, whichever project shows.
+    match result.as_ref().ok().and_then(|a| Some((&a.key, a.relocated.as_ref()?))) {
+        Some((key, Err(e))) => {
+            tracing::warn!("couldn't place {key}'s annotations on the new PDF: {e}");
+            s.library.failed = Some(Failed { title: t::library_couldnt_relocate(key), details: Some(why::why(e)), shown: false });
+        }
+        Some((key, Ok(r))) if r.unlocated > 0 => s.library.failed = Some(Failed { title: t::library_couldnt_find_annotations(r.unlocated as u64, key), details: None, shown: false }),
+        _ => {}
     }
     if !is_here(s, &job.root) {
         let a = away(&mut s.library.ingest, &job.root);
