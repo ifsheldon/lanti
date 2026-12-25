@@ -546,7 +546,7 @@ pub(crate) mod words {
 
 /// Ctrl/Cmd+Z in the library: there's a Delete to take back.
 pub fn can_undo(s: &App) -> bool {
-    super::shown(s) && s.library.back.trash.borrow().latest(s.library.me).is_some()
+    s.library.back.trash.borrow().latest(s.library.me).is_some()
 }
 
 /// None of `plan` went, for `e`.

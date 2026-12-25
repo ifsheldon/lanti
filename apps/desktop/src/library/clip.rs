@@ -82,7 +82,7 @@ pub struct Clip {
 
 /// Cut and Copy can run: the library shows a project and nothing is being typed in.
 pub fn can_take(s: &App) -> bool {
-    super::can_add(s) && !s.settings.open && !super::fields::editing(s) && s.library.ingest.field.is_none() && s.library.collections.naming.is_none()
+    super::can_add(s) && !super::actions::typing(s)
 }
 
 pub fn cut(s: &mut App, tx: &mut Tx) {

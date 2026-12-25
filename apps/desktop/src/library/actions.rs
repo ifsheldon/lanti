@@ -54,20 +54,32 @@ pub fn open_selected(s: &mut App, tx: &mut Tx) {
     }
 }
 
-pub fn has_selection(s: &App) -> bool {
-    shown(s) && welcome::up(s).is_none() && s.library.selected().is_some() && s.library.explaining.is_none()
+/// The library can be acted on: its tab shows the current project's items, with nothing over them
+/// (the welcome, a question of its own, Settings). Every command on it asks this, so none acts on
+/// what can't be seen.
+pub(super) fn usable(s: &App) -> bool {
+    let st = &s.library;
+    shown(s) && st.data.is_some() && !st.stale() && st.explaining.is_none() && !s.settings.open
 }
 
-/// Move to Trash can run: the library shows with rows selected, or the keyboard on a sidebar
-/// collection, and nothing being edited.
+/// Something is being typed in it, but for the search.
+pub(super) fn typing(s: &App) -> bool {
+    fields::editing(s) || s.library.ingest.field.is_some() || s.library.collections.naming.is_some()
+}
+
+pub fn has_selection(s: &App) -> bool {
+    usable(s) && s.library.selected().is_some()
+}
+
+/// Move to Trash can run: rows are selected, or the keyboard is on a sidebar collection.
 pub fn can_delete(s: &App) -> bool {
     let st = &s.library;
-    ON_DISK && shown(s) && st.data.is_some() && !st.stale() && !s.settings.open && st.explaining.is_none() && !fields::editing(s) && st.ingest.field.is_none() && st.collections.naming.is_none() && (st.table.selected_len() > 0 || st.selected().is_some() || st.collections.focused.is_some())
+    ON_DISK && usable(s) && !typing(s) && (st.table.selected_len() > 0 || st.selected().is_some() || st.collections.focused.is_some())
 }
 
-/// Add to library…: the library shows a project.
+/// The project that shows can be added to.
 pub fn can_add(s: &App) -> bool {
-    ON_DISK && shown(s) && s.library.data.is_some() && !s.library.stale() && s.library.explaining.is_none()
+    ON_DISK && usable(s)
 }
 
 pub fn delete_selected(s: &mut App, tx: &mut Tx) {
@@ -83,7 +95,7 @@ pub fn undo_delete(s: &mut App, tx: &mut Tx) {
 }
 
 pub fn can_undo_delete(s: &App) -> bool {
-    trash::can_undo(s) || (shown(s) && notice::can_undo(s))
+    usable(s) && (trash::can_undo(s) || notice::can_undo(s))
 }
 
 pub fn add_command(s: &mut App, tx: &mut Tx) {

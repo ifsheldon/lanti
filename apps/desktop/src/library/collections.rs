@@ -87,7 +87,7 @@ pub(super) fn items_under<'a>(s: &'a App, path: &str) -> Vec<&'a lanti_library::
 
 /// New collection can run: the library shows a project, nothing else being typed.
 pub fn can_create(s: &App) -> bool {
-    super::can_add(s) && !s.settings.open && s.library.collections.naming.is_none()
+    super::can_add(s) && s.library.collections.naming.is_none()
 }
 
 /// File ▸ New collection: inside the collection whose row has the keyboard, else the one
