@@ -15,8 +15,8 @@
 #
 # A file of ours, or one of upstream's we wrote anew, is whole in overlay/; the smaller changes are
 # in patches/, and what is taken out in removed.txt. overlay/replaces.txt has the checksum of each of
-# upstream's files we replaced: when a newer pin changed one, the build stops and names it, and
-# somebody looks at what is new in it. A patch that no longer fits stops it too.
+# upstream's files we replaced: when a newer pin changed one, or a patch no longer fits, the build
+# stops and names them all, and somebody looks at what is new.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -39,52 +39,69 @@ done
 left_out=(--exclude=.git --exclude=/node_modules --exclude=/build --exclude=/dist --exclude=/test
 	--exclude=/src/zotero --exclude=/src/zotero-google-docs-integration --exclude=.DS_Store)
 
+# Everything of ours is laid over, whatever doesn't fit, and then what doesn't is named: `save` writes
+# back all that is in $source, so a source that stopped halfway would save as our changes removed.
 fresh_source() {
-	rm -rf "$source"
-	mkdir -p "$source"
-	rsync -a "${left_out[@]}" "$upstream/" "$source/"
+	local fresh="$out/source.new" hash path patch trouble=""
+	rm -rf "$fresh"
+	mkdir -p "$fresh"
+	rsync -a "${left_out[@]}" "$upstream/" "$fresh/"
 	while read -r hash path; do
-		[ "$(sum "$source/$path")" = "$hash" ] || fail "Upstream changed $path, which overlay/ replaces: look at the change, then run save"
+		[ -f "$fresh/$path" ] && [ "$(sum "$fresh/$path")" = "$hash" ] || trouble+="  $path, which overlay/ replaces, has changed"$'\n'
 	done < "$here/overlay/replaces.txt"
-	rsync -a --exclude=replaces.txt "$here/overlay/" "$source/"
+	rsync -a --exclude=replaces.txt "$here/overlay/" "$fresh/"
 	while read -r path; do
-		rm "$source/$path"
-		rmdir "$source/$(dirname "$path")" 2>/dev/null || true
+		rm -f "$fresh/$path"
+		rmdir "$fresh/$(dirname "$path")" 2>/dev/null || true
 	done < "$here/removed.txt"
-	(cd "$here/patches" && find . -name '*.patch' | sort) | while read -r patch; do
-		patch -s -d "$source" -p1 --no-backup-if-mismatch < "$here/patches/$patch" || fail "$patch doesn't fit any more"
-	done
+	while read -r patch; do
+		patch -s -f -d "$fresh" -p1 --no-backup-if-mismatch < "$here/patches/$patch" && continue
+		trouble+="  $patch doesn't fit any more"$'\n'
+		# Nothing to fit it to: patch leaves no .rej then
+		if [ ! -f "$fresh/${patch%.patch}" ]; then
+			mkdir -p "$fresh/$(dirname "$patch")"
+			cp "$here/patches/$patch" "$fresh/${patch%.patch}.rej"
+		fi
+	done < <(cd "$here/patches" && find . -name '*.patch' | sort)
+	rm -rf "$source"
+	mv "$fresh" "$source"
+	[ -z "$trouble" ] || fail "The pin has changed under our changes:
+${trouble}Look at what is new there and put it right in $source, then run save.
+What of a patch doesn't fit is beside its file, as .rej: delete it when it is in."
 }
 
 save() {
 	[ -d "$source" ] || fail "Nothing to save: build first"
-	# Before anything is removed: it may fail
-	local list="$out/list"
+	local rejects list="$out/list" new="$out/saved" what path kept
+	rejects="$(find "$source" -name '*.rej')"
+	[ -z "$rejects" ] || fail "Not in the source yet; delete each when it is:
+$rejects"
 	rsync -rcni --delete "${left_out[@]}" "$source/" "$upstream/" > "$list"
-	rm -rf "$here/overlay" "$here/patches"
-	mkdir -p "$here/overlay" "$here/patches"
-	: > "$here/removed.txt"
-	: > "$here/overlay/replaces.txt"
+	rm -rf "$new"
+	mkdir -p "$new/overlay" "$new/patches"
+	: > "$new/removed.txt"
+	: > "$new/overlay/replaces.txt"
 	while read -r what path; do
 		case "$what" in
-			\*deleting) [ "${path%/}" != "$path" ] || echo "$path" >> "$here/removed.txt" ;;
+			\*deleting) [ "${path%/}" != "$path" ] || echo "$path" >> "$new/removed.txt" ;;
 			\>f*)
 				if [ -f "$upstream/$path" ]; then
-					local kept
 					kept=$(diff "$upstream/$path" "$source/$path" | grep -c '^<' || true)
 					if [ $((kept * 2)) -lt "$(wc -l < "$upstream/$path")" ]; then
-						mkdir -p "$here/patches/$(dirname "$path")"
-						diff -u --label "a/$path" --label "b/$path" "$upstream/$path" "$source/$path" > "$here/patches/$path.patch" || true
+						mkdir -p "$new/patches/$(dirname "$path")"
+						diff -u --label "a/$path" --label "b/$path" "$upstream/$path" "$source/$path" > "$new/patches/$path.patch" || true
 						continue
 					fi
-					echo "$(sum "$upstream/$path") $path" >> "$here/overlay/replaces.txt"
+					echo "$(sum "$upstream/$path") $path" >> "$new/overlay/replaces.txt"
 				fi
-				mkdir -p "$here/overlay/$(dirname "$path")"
-				cp "$source/$path" "$here/overlay/$path" ;;
+				mkdir -p "$new/overlay/$(dirname "$path")"
+				cp "$source/$path" "$new/overlay/$path" ;;
 		esac
 	done < "$list"
-	sort -o "$here/removed.txt" "$here/removed.txt"
-	sort -k2 -o "$here/overlay/replaces.txt" "$here/overlay/replaces.txt"
+	sort -o "$new/removed.txt" "$new/removed.txt"
+	sort -k2 -o "$new/overlay/replaces.txt" "$new/overlay/replaces.txt"
+	rm -rf "$here/overlay" "$here/patches"
+	mv "$new/overlay" "$new/patches" "$new/removed.txt" "$here/"
 }
 
 build() {
