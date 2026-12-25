@@ -11,7 +11,9 @@
 
 pub use crate::iso2709::SUBFIELD as SUBFIELD_DELIMITER;
 use crate::iso2709::{self, FIELD_END, RECORD_END, SUBFIELD};
-use crate::item::{Creator, Item, clean_author, first_ws_to_space, trim_internal};
+use crate::item::{Creator, Item};
+use crate::names::clean_author;
+use crate::text::{first_ws_to_space, trim_internal};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::collections::BTreeMap;

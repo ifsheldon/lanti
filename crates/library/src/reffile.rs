@@ -13,8 +13,8 @@ use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
 use crate::{Error, Result, fsio, guard, key};
 use lanti_ref_formats::audit::{self, Loss};
-use lanti_ref_formats::convert::{self, Target};
-use lanti_ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, decode_as_is};
+use lanti_ref_formats::export::{self, Target};
+use lanti_ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, bibtex_item, decode_as_is, xml};
 use std::path::{Path, PathBuf};
 
 /// A record that can't be read: the others are shown all the same.
@@ -121,7 +121,7 @@ impl RefFile {
             }
             place.push(items.len());
         }
-        let mut comments = lanti_ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| convert::xml_comments(&t, place.len() - 1));
+        let mut comments = lanti_ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| xml::comments(&t, parsed.format, place.len() - 1));
         for c in &mut comments {
             c.entry = place.get(c.entry).copied().unwrap_or(items.len());
         }
@@ -135,9 +135,8 @@ impl RefFile {
 
     fn from_bib_text(text: String, coding: Coding) -> RefFile {
         let loose = bibtex::parse_loose(&text);
-        let format = lanti_ref_formats::FORMATS.iter().find(|f| f.id == Target::Bibtex.id()).unwrap_or(&lanti_ref_formats::FORMATS[0]);
         let entries = shown(&loose, text.contains('\r'));
-        RefFile { format, whole: bibtex::inherit(&entries), entries, unread: broken(&loose), body: Body::Bib { text, coding, loose } }
+        RefFile { format: &bibtex_item::FORMAT, whole: bibtex::inherit(&entries), entries, unread: broken(&loose), body: Body::Bib { text, coding, loose } }
     }
 
     /// The records with what they have from the entry their `crossref` names (its year, its
@@ -206,7 +205,7 @@ impl RefFile {
     /// Records as an item each.
     fn items(&self) -> Vec<Item> {
         match &self.body {
-            Body::Bib { .. } => self.whole().iter().map(lanti_ref_formats::from_bibtex).collect(),
+            Body::Bib { .. } => self.whole().iter().map(bibtex_item::read).collect(),
             Body::Items { items, .. } => items.clone(),
         }
     }
@@ -234,7 +233,7 @@ impl RefFile {
         let (mut items, mut keys, mut lost, mut places) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for (i, mut item) in self.items().into_iter().enumerate().filter(|(i, _)| chosen(*i)) {
             let mut losses = audit::read(&item);
-            losses.extend(convert::loses(&item, target));
+            losses.extend(export::loses(&item, target));
             // Only a `.bib` is held to what a folder can be called.
             let own = item.get("citationKey").map(str::to_string);
             let new = made.get(i).cloned().unwrap_or_default();
@@ -266,7 +265,7 @@ impl RefFile {
             });
             bib_text(entries, &comments)
         } else {
-            convert::write(&items, &comments, target)
+            export::write(&items, &comments, target)
         };
         Converted { text, keys, lost }
     }

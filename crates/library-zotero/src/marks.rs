@@ -8,7 +8,7 @@ use lanti_library::annotate::{self, num, quads_json, rect_json};
 use lanti_library::{Annotation, AnnotationFile, Json, look};
 use lanti_library_pdf::markup::text_at;
 use lanti_library_pdf::quote::PageSpace;
-use lanti_ref_formats::bibtex::collapse_ws;
+use lanti_ref_formats::text::collapse_ws;
 use reader_core::Document;
 use serde_json::Value;
 use std::collections::HashSet;

@@ -8,8 +8,9 @@
 //! UTF-8; older MAB2 files in the MAB character set are refused rather than guessed at).
 
 use crate::iso2709::{self, FIELD_END, RECORD_END, Record, SUBFIELD};
-use crate::item::{Creator, Item, clean_author};
+use crate::item::{Creator, Item};
 use crate::marc::{self, Pull, pull_isbn, pull_number};
+use crate::names::clean_author;
 use crate::pattern::re;
 use crate::{Format, Reader, Source};
 use regex::Regex;

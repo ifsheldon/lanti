@@ -8,16 +8,22 @@
 //! page; the translator spells the type `wepage`, which isn't one, so every field of such a
 //! record went into that note.
 
-use crate::bibtex;
+use crate::bibtex::{self, Comment};
+use crate::export::Writer;
 use crate::fieldmap::{self, Map, by, by_default};
-use crate::item::{Attachment, Item, clean_author, field_valid, trim_internal};
+use crate::item::{Attachment, Item};
+use crate::names::clean_author;
 use crate::pattern::re;
+use crate::schema::field_valid;
+use crate::text::trim_internal;
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "endnote-xml", name: "EndNote XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "endnote-xml", name: "EndNote XML", extensions: &["xml"], detect, reader: Reader::Xml { record: &["record"], read } };
+
+pub(crate) const WRITER: Writer = Writer { write: write_all, comments: true, key: true };
 
 /// `detectImport`: any XML with a `record` holding a `ref-type`. Ours looks for the `ref-type`
 /// tag in the first 64 KB instead of parsing the file; the root `xml` that EndNote writes with
@@ -230,7 +236,7 @@ const FIELD_MAP: &[(&str, Map)] = &[
     ("custom6", by(&[("legalStatus", &["patent"])])),
     ("pub-location", Map::ByType { default: Some("place"), exclude: &["conferencePaper"], types: &[] }),
     ("pub-dates", by_default("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
-    ("edition", by_default("edition", &[("session", &["bill", "hearing", "statute"]), ("version", &["computerProgram"])])),
+    ("edition", by_default("edition", &[("session", &["bill", "hearing", "statute"]), ("versionNumber", &["computerProgram"])])),
     ("issue", by_default("issue", &[("numberOfVolumes", &["bookSection"])])),
     (
         "misc1",
@@ -675,8 +681,8 @@ pub fn write(item: &Item) -> String {
     }));
     if let Some(d) = value("pub-dates") {
         let mut dates = String::new();
-        element(&mut dates, "year", &escaped(&crate::item::str_to_date(&d).year.unwrap_or_default()));
-        let d = crate::item::str_to_iso(&d).unwrap_or(d);
+        element(&mut dates, "year", &escaped(&crate::date::str_to_date(&d).year.unwrap_or_default()));
+        let d = crate::date::str_to_iso(&d).unwrap_or(d);
         element(&mut dates, "pub-dates", &format!("<date>{}</date>", escaped(&d)));
         element(&mut out, "dates", &dates);
     }
@@ -686,7 +692,7 @@ pub fn write(item: &Item) -> String {
     element(&mut out, "label", &escaped(item.get("citationKey").unwrap_or_default()));
     element(&mut out, "notes", &escaped(&item.extra_with_ids()));
     // EndNote has one field for them.
-    let notes: Vec<String> = item.notes.iter().map(|n| crate::item::unescape_html(n)).filter(|n| !n.is_empty()).collect();
+    let notes: Vec<String> = item.notes.iter().map(|n| crate::html::unescape_html(n)).filter(|n| !n.is_empty()).collect();
     element(&mut out, "research-notes", &escaped(&notes.join("\n\n")));
     for f in ["work-type", "remote-database-name", "language"] {
         element(&mut out, f, &value(f).map_or_default(|v| styled(&v)));
@@ -708,5 +714,32 @@ pub fn write(item: &Item) -> String {
         element(&mut out, f, &value(f).map_or_default(|v| styled(&v)));
     }
     out.push_str("</record>");
+    out
+}
+
+fn write_all(items: &[Item], comments: &[Comment]) -> String {
+    let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xml><records>\n");
+    let said = |out: &mut String, at: usize| {
+        for c in comments.iter().filter(|c| c.entry == at) {
+            out.push_str("<!-- ");
+            // `--` can't be in an XML comment: no reader takes the file.
+            let mut dash = false;
+            for c in c.text.chars().filter(|c| xml::allowed(*c)) {
+                if dash && c == '-' {
+                    out.push(' ');
+                }
+                dash = c == '-';
+                out.push(c);
+            }
+            out.push_str(" -->\n");
+        }
+    };
+    for (i, item) in items.iter().enumerate() {
+        said(&mut out, i);
+        out.push_str(&write(item));
+        out.push('\n');
+    }
+    said(&mut out, items.len());
+    out.push_str("</records></xml>\n");
     out
 }

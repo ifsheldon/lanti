@@ -7,7 +7,10 @@
 //! not exported. One change for files: each `doi_record` is an item of its own (the translator
 //! reads every record of a file into one item, each field the records' values joined by `, `).
 
-use crate::item::{Creator, Item, capitalize_name, field_valid, trim_internal};
+use crate::item::{Creator, Item};
+use crate::names::capitalize_name;
+use crate::schema::field_valid;
+use crate::text::trim_internal;
 use crate::xml::{self, N, select, xpath_text};
 use crate::{Format, Reader, Source};
 use regex::Regex;
@@ -81,7 +84,7 @@ fn title_text(n: N) -> String {
     trim_internal(&remove_unsupported_markup(&xml::inner_xml(n).replace('\n', "")))
 }
 
-pub const FORMAT: Format = Format { id: "crossref-unixref", name: "Crossref UNIXREF XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "crossref-unixref", name: "Crossref UNIXREF XML", extensions: &["xml"], detect, reader: Reader::Xml { record: &["doi_record"], read } };
 
 /// `detectImport`: `<crossref>` on one of the first lines with something on them (it gives up
 /// after the ninth). The root `doi_records` is the signature.
