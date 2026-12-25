@@ -86,10 +86,10 @@ impl Statuses {
     /// none: no state folder, no store yet (the app hasn't run here), or the store's own error
     /// (`locked`, `corrupt`, `newer_schema`). A missing store isn't made.
     pub fn read(roots: &[&Path]) -> Result<Statuses, Fail> {
-        let fail = |e: lanti_state::Error| Fail::new(e.code, crate::cmd::library::exit_for(e.code), format!("the app's state store can't be used ({}): {e}", e.code));
-        let path = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::new("io", 3, "no home folder to find the app's state store in"))?;
+        let fail = |e: lanti_state::Error| Fail::of(e.code, format!("the app's state store can't be used ({}): {e}", e.code));
+        let path = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::io("no home folder to find the app's state store in"))?;
         if !path.is_file() {
-            return Err(Fail::new("io", 3, format!("the app's state store isn't there ({}): reading status is kept there once the app has run", path.display())));
+            return Err(Fail::io(format!("the app's state store isn't there ({}): reading status is kept there once the app has run", path.display())));
         }
         let store = Store::open(&path).map_err(fail)?;
         let kept = store.attachments().map_err(fail)?.into_iter().map(|a| (a.hash.clone(), a)).collect();

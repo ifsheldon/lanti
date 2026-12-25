@@ -1,12 +1,11 @@
 //! `lib delete`: items and collections to the system's trash, where they can be taken back from
 //! (`lanti_library::delete` says the rules; the app's Delete is the same without its Undo).
 
-use super::common::{BadLinkDoc, bad_links, ended, rel, warn_of_links};
+use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, rel, warn_of_links};
 use super::transfer::classify;
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
-use crate::cmd::library_ingest::ErrorDoc;
-use crate::out::{Fail, err_line, line, print_json};
+use crate::out::{Fail, line, print_json};
 use clap::Args;
 use lanti_library::delete::{self, Deleted};
 use lanti_library::transfer::{self, What};
@@ -110,7 +109,7 @@ impl Report<'_> {
         match went {
             Ok(()) => self.add(key, dir, "deleted", None, None),
             Err(e) => {
-                let e = ErrorDoc::of(e, &mut self.first_exit);
+                let e = ErrorDoc::of(fail(e), &mut self.first_exit);
                 self.add(key, dir, "failed", None, Some(e));
             }
         }
@@ -137,7 +136,7 @@ fn print_doc(doc: &LibDeleteDoc) -> Result<(), Fail> {
     for r in &doc.results {
         let name = r.key.as_deref().unwrap_or("collection");
         match (&r.error, r.status.as_str()) {
-            (Some(e), _) => err_line(&format!("error[{}]: {name}  {}: {}", e.code, r.path, e.message)),
+            (Some(e), _) => e.say(&format!("{name}  {}", r.path)),
             (None, "kept") => {
                 let now = r.to.as_deref().map_or_default(|t| format!(" -> {t}"));
                 line(format!("{kept} {name}, in another collection too  {}{now}", r.path))?;

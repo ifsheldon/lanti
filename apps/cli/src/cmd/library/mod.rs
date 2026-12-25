@@ -90,7 +90,7 @@ pub mod transfer;
 use crate::Global;
 use crate::out::Fail;
 use clap::{Args, Subcommand};
-pub(crate) use common::{ProjectDoc, exit_for, fail, project, project_doc};
+pub(crate) use common::{ProjectDoc, fail, project, project_doc};
 use common::{read_all, read_to_add};
 use std::path::PathBuf;
 

@@ -81,10 +81,9 @@ pub enum StateCommand {
     Reset,
 }
 
-/// The store's errors as the CLI's (`library::exit_for`): 2 for the arguments, 3 for I/O and a
+/// The store's errors as the CLI's (`Fail::of`): 2 for the arguments, 3 for I/O and a
 /// store another process kept busy, 4 for a file that doesn't read or is a newer build's.
 pub(crate) fn fail(e: lanti_state::Error) -> Fail {
-    let exit = crate::cmd::library::exit_for(e.code);
     let hint = match e.code {
         "corrupt" => Some("`lib state reset` moves it aside and starts a new one with what still reads"),
         "locked" => Some("another process (the app, or another command) kept the store busy writing; try again"),
@@ -92,7 +91,7 @@ pub(crate) fn fail(e: lanti_state::Error) -> Fail {
         _ => None,
     };
     let file = e.path.as_ref().map(|p| p.to_string_lossy().into_owned());
-    let mut f = Fail::new(e.code, exit, e.message);
+    let mut f = Fail::of(e.code, e.message);
     if let Some(h) = hint {
         f = f.hint(h);
     }

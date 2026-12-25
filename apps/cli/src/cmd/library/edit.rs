@@ -49,7 +49,7 @@ fn copy_hint(r: &ItemRef) -> String {
 /// An option the annotation file has no place for, refused rather than dropped.
 fn no_place(r: &ItemRef, flags: &[(&str, bool)]) -> Result<(), Fail> {
     let given: Vec<&str> = flags.iter().filter(|(_, g)| *g).map(|(f, _)| *f).collect();
-    given.is_empty().ok_or_else(|| Fail::new("not_in_annotation_file", 2, format!("{} {} no place in {}'s annotation file (it keeps kind, look, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
+    given.is_empty().ok_or_else(|| Fail::of("not_in_annotation_file", format!("{} {} no place in {}'s annotation file (it keeps kind, look, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
 }
 
 /// A colour given for a mark of `kind`: a name (the app's shade of it for that kind) or `#rrggbb`.
@@ -168,9 +168,9 @@ fn record(r: &ItemRef, id: &str, page: usize) -> Result<Annotation, Fail> {
     let mut it = id.split_whitespace();
     let pdf_ref = it.next().is_some_and(|n| n.parse::<u32>().is_ok()) && it.next().is_none_or(|g| g.parse::<u16>().is_ok()) && it.next().is_none();
     if pdf_ref {
-        return Err(Fail::new("read_only", 2, format!("annotation {id} is the PDF's own, and a library attachment's own annotations are read-only")).hint(copy_hint(r)));
+        return Err(Fail::of("read_only", format!("annotation {id} is the PDF's own, and a library attachment's own annotations are read-only")).hint(copy_hint(r)));
     }
-    Err(Fail::new("no_such_annotation", 2, format!("no annotation {id} in {}", rel_file(r).display())).hint(format!("`{BIN} annotations @{}` lists them with their ids", r.item.key)))
+    Err(Fail::of("no_such_annotation", format!("no annotation {id} in {}", rel_file(r).display())).hint(format!("`{BIN} annotations @{}` lists them with their ids", r.item.key)))
 }
 
 /// A record as it is drawn, in its page's space, with the rectangle around it.
@@ -337,7 +337,7 @@ pub fn sign(files: &EditFiles) -> Option<Result<(), Fail>> {
         Ok(r) => r,
         Err(e) => return Some(Err(e)),
     };
-    Some(Err(Fail::new("library_attachment", 2, format!("{}'s attachment {} is in the library: a signature changes the page, and a library attachment is never changed", r.item.key, r.file)).hint(copy_hint(&r))))
+    Some(Err(Fail::of("library_attachment", format!("{}'s attachment {} is in the library: a signature changes the page, and a library attachment is never changed", r.item.key, r.file)).hint(copy_hint(&r))))
 }
 
 // ---- render ----

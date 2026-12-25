@@ -5,10 +5,10 @@
 //! command; the target is `--to-project DIR` or `--to-global`, else the source itself.
 
 use super::store::tell_once;
-use super::common::{BadLinkDoc, bad_links, ended, global_project, rel, warn_of_links};
+use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, global_project, rel, warn_of_links};
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
-use crate::cmd::library_ingest::{ErrorDoc, ExistingDoc};
+use crate::cmd::library_ingest::ExistingDoc;
 use crate::out::{Fail, err_line, line, note, print_json};
 use clap::Args;
 use lanti_library::link::{self, Taken};
@@ -257,13 +257,13 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
             Status::Done => done_status(if r.copied { Mode::Copy } else { mode }),
             Status::Unchanged => TransferStatus::Unchanged,
             Status::Duplicate { rule, key, dir } => {
-                first_exit.get_or_insert(1);
-                d.error = Some(ErrorDoc::new("duplicate", format!("the project at {} has it already: {key} ({})", to_p.root.display(), rule.describe()), None));
+                let f = Fail::of("duplicate", format!("the project at {} has it already: {key} ({})", to_p.root.display(), rule.describe()));
+                d.error = Some(ErrorDoc::of(f, &mut first_exit));
                 d.existing = Some(ExistingDoc::new(key.clone(), rel(&to_p.root, dir), Some(rule.code().into())));
                 TransferStatus::Duplicate
             }
             Status::Failed(e) => {
-                d.error = Some(ErrorDoc::of(e.clone(), &mut first_exit));
+                d.error = Some(ErrorDoc::of(fail(e.clone()), &mut first_exit));
                 TransferStatus::Failed
             }
         };
@@ -273,7 +273,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     for (from, to, status) in &report.named {
         let (status, error) = match status {
             Status::Done => (done_status(mode), None),
-            Status::Failed(e) => (TransferStatus::Failed, Some(ErrorDoc::of(e.clone(), &mut first_exit))),
+            Status::Failed(e) => (TransferStatus::Failed, Some(ErrorDoc::of(fail(e.clone()), &mut first_exit))),
             Status::Unchanged | Status::Duplicate { .. } => (TransferStatus::Unchanged, None),
         };
         named.push(TransferCollectionDoc { status, from: rel(&src_p.root, from), to: rel(&to_p.root, to), error });
@@ -335,7 +335,7 @@ fn print_doc(doc: &LibTransferDoc) -> Result<(), Fail> {
     };
     for c in &doc.named {
         match (&c.error, c.status) {
-            (Some(e), _) => err_line(&format!("error[{}]: collection  {}: {}", e.code, c.from, e.message)),
+            (Some(e), _) => e.say(&format!("collection  {}", c.from)),
             (None, TransferStatus::Unchanged) => line(format!("collection is there already  {}", c.to))?,
             _ => line(format!("{} collection  {} -> {}", verb(c.status), c.from, c.to))?,
         }
@@ -357,7 +357,7 @@ fn print_doc(doc: &LibTransferDoc) -> Result<(), Fail> {
             TransferStatus::Unchanged => line(format!("{} is there already  {}", r.key, r.to))?,
             TransferStatus::Duplicate | TransferStatus::Failed => {
                 if let Some(e) = &r.error {
-                    err_line(&format!("error[{}]: {}: {}", e.code, r.key, e.message));
+                    e.say(&r.key);
                 }
             }
         }
@@ -412,7 +412,7 @@ pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
         let (status, from, to, error) = match r {
             Ok((_, Taken::Link(dir))) => ("unlinked", Some(rel(&p.root, &dir)), None, None),
             Ok((_, Taken::ToLink { from, to, .. } | Taken::ToTop { from, to })) => ("moved", Some(rel(&p.root, &from)), Some(rel(&p.root, &to)), None),
-            Err(e) => ("failed", None, None, Some(ErrorDoc::of(e, &mut first_exit))),
+            Err(e) => ("failed", None, None, Some(ErrorDoc::of(fail(e), &mut first_exit))),
         };
         doc.results.push(UnlinkResultDoc { key, status: status.into(), from, to, error });
     }
@@ -422,7 +422,7 @@ pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
         let would = if a.dry_run { "would be " } else { "" };
         for r in &doc.results {
             match (&r.error, &r.from, &r.to) {
-                (Some(e), _, _) => err_line(&format!("error[{}]: {}: {}", e.code, r.key, e.message)),
+                (Some(e), _, _) => e.say(&r.key),
                 (None, Some(from), Some(to)) => line(format!("{} {would}moved out of {}  {from} -> {to}", r.key, doc.collection))?,
                 _ => line(format!("{} {would}taken out of {}", r.key, doc.collection))?,
             }

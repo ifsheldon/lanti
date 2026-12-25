@@ -372,7 +372,7 @@ fn new_file(output: Option<&str>, force: bool) -> Result<Option<&Path>, Fail> {
     crate::confine::write(o)?;
     let p = Path::new(o);
     if !force && p.exists() {
-        return Err(Fail::new("would_overwrite_input", 2, format!("{o} is there already")).hint("--force writes over it"));
+        return Err(Fail::of("would_overwrite_input", format!("{o} is there already")).hint("--force writes over it"));
     }
     Ok(Some(p))
 }
@@ -420,13 +420,13 @@ fn convert(a: &FileConvertArgs, g: &Global) -> Result<(), Fail> {
     if written {
         return Ok(());
     }
-    let f = Fail::new("would_lose", 1, "nothing was written: something would be lost (--strict)");
+    let f = Fail::of("would_lose", "nothing was written: something would be lost (--strict)");
     Err(if g.json { Fail { reported: true, ..f } } else { f })
 }
 
 /// The place of the entry with this key.
 fn place(f: &RefFile, key: &str) -> Result<usize, Fail> {
-    f.entries.iter().position(|e| e.key == key).ok_or_else(|| Fail::new("no_such_item", 2, format!("there's no entry {key}")).hint(format!("`{BIN} lib file show FILE` lists the keys")))
+    f.entries.iter().position(|e| e.key == key).ok_or_else(|| Fail::of("no_such_item", format!("there's no entry {key}")).hint(format!("`{BIN} lib file show FILE` lists the keys")))
 }
 
 /// A changed `.bib`, written where it goes: over itself (`file`, unless it isn't what was read any
@@ -509,7 +509,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
         let gone: Vec<usize> = a.delete.iter().map(|k| place(&f, k)).collect::<Result<_, _>>()?;
         let named: Vec<String> = f.left_dangling(&gone).into_iter().filter_map(|(i, field)| Some(format!("{}'s {field}", f.entries.get(i)?.key))).collect();
         if !named.is_empty() && !a.force {
-            return Err(Fail::new("invalid_argument", 2, format!("{} would name no entry", named.join(", "))).hint("--force deletes it all the same"));
+            return Err(Fail::of("invalid_argument", format!("{} would name no entry", named.join(", "))).hint("--force deletes it all the same"));
         }
         let new = f.without(&gone).map_err(fail)?;
         f = f.with_text(new);
@@ -566,7 +566,7 @@ pub fn only(f: &RefFile, wanted: &[String]) -> Result<Vec<usize>, Fail> {
         .map(|w| {
             let by_key = f.entries.iter().position(|e| key::same(&e.key, w));
             let by_number = || w.parse::<usize>().ok().and_then(|n| n.checked_sub(1)).filter(|n| *n < f.entries.len());
-            by_key.or_else(by_number).ok_or_else(|| Fail::new("no_such_item", 2, format!("the file has no record {w}")).hint(format!("`{BIN} lib file show FILE` lists them")))
+            by_key.or_else(by_number).ok_or_else(|| Fail::of("no_such_item", format!("the file has no record {w}")).hint(format!("`{BIN} lib file show FILE` lists them")))
         })
         .collect()
 }

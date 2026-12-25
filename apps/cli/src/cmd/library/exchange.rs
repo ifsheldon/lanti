@@ -161,7 +161,7 @@ pub struct LibExportDoc {
 fn bring(input: &Input, password: Option<&str>, hidden: &[&str], which: Option<FromArg>) -> Result<own::Brought, Fail> {
     let edit = crate::cmd::edit::open(input, password)?;
     let brought = own::bring(&edit, input.inspector()?, hidden, which.map(Source::from)).map_err(|own::Differs(n)| {
-        Fail::new("annotations_differ", 2, format!("{}: the XFDF in it and its pages differ in {n} annotations: another program changed or deleted them since it was exported", input.name))
+        Fail::of("annotations_differ", format!("{}: the XFDF in it and its pages differ in {n} annotations: another program changed or deleted them since it was exported", input.name))
             .hint("--from pages takes what the pages show now, --from embedded what was exported")
     })?;
     if let Some(e) = &brought.unread {

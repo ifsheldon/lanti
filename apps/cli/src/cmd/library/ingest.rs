@@ -3,7 +3,7 @@
 //! A command line never asks: what the app would ask about (the same arXiv paper in another
 //! version) is an error naming the choices, each an option.
 
-use crate::cmd::library::common::{ended, rel};
+use crate::cmd::library::common::{ErrorDoc, ended, rel};
 use crate::cmd::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
 use crate::Global;
 use super::schema;
@@ -77,31 +77,6 @@ pub struct FetchArgs {
     /// Report what would be downloaded, but download nothing.
     #[arg(long)]
     pub dry_run: bool,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct ErrorDoc {
-    pub(crate) code: String,
-    pub(crate) message: String,
-    /// The file or folder it is about.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    file: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    hint: Option<String>,
-}
-
-impl ErrorDoc {
-    pub fn new(code: impl Into<String>, message: impl Into<String>, hint: Option<String>) -> Self {
-        ErrorDoc { code: code.into(), message: message.into(), file: None, hint }
-    }
-
-    /// What went wrong with one of several things; the command ends with the first one's exit
-    /// status ([`ended`]).
-    pub(crate) fn of(e: Error, first_exit: &mut Option<u8>) -> Self {
-        let f = fail(e);
-        first_exit.get_or_insert(f.exit);
-        ErrorDoc { file: f.file, ..ErrorDoc::new(f.code, f.message, f.hint) }
-    }
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -326,28 +301,22 @@ pub(super) fn add_all(p: &Project, requests: Vec<Asked>, dry_run: bool, again: b
             }
             Err(AddError::Duplicate { rule, key, dir }) => {
                 let mut d = result_doc(&label, "duplicate");
-                if !again {
-                    first_exit.get_or_insert(1);
-                }
-                d.error = (!again).then(|| ErrorDoc::new("duplicate", format!("the project has it already: {key} ({})", rule.describe()), Some("--force adds it anyway".into())));
+                d.error = (!again).then(|| ErrorDoc::of(Fail::of("duplicate", format!("the project has it already: {key} ({})", rule.describe())).hint("--force adds it anyway"), &mut first_exit));
                 d.existing = Some(ExistingDoc { key, path: rel(&p.root, &dir), rule: Some(rule.code().into()), have: None, new: None });
                 d
             }
             Err(AddError::OtherVersion { key, dir, have, new }) => {
-                first_exit.get_or_insert(1);
                 let mut d = result_doc(&label, "other_version");
-                d.error = Some(ErrorDoc::new(
-                    "other_version",
-                    format!("the project has this arXiv paper as {key} in version {have}; this is version {new}"),
-                    // Given already: what was added brought no PDF, only its data.
-                    Some(if chosen { "there's no PDF here to put into the item; --force adds this as an item of its own" } else { "--new-version replace puts this PDF in place of the item's; --new-version attach adds it beside it" }.into()),
-                ));
+                // Given already: what was added brought no PDF, only its data.
+                let hint = if chosen { "there's no PDF here to put into the item; --force adds this as an item of its own" } else { "--new-version replace puts this PDF in place of the item's; --new-version attach adds it beside it" };
+                let f = Fail::of("other_version", format!("the project has this arXiv paper as {key} in version {have}; this is version {new}")).hint(hint);
+                d.error = Some(ErrorDoc::of(f, &mut first_exit));
                 d.existing = Some(ExistingDoc { key, path: rel(&p.root, &dir), rule: Some("arxiv".into()), have: Some(have), new: Some(new) });
                 d
             }
             Err(AddError::Failed(e)) => {
                 let mut d = result_doc(&label, "failed");
-                d.error = Some(ErrorDoc::of(e, &mut first_exit));
+                d.error = Some(ErrorDoc::of(fail(e), &mut first_exit));
                 d
             }
         };
@@ -405,10 +374,7 @@ fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
                     line(format!("already in: {}  {}  ({})", x.key, x.path, r.input))?;
                 }
                 if let Some(e) = &r.error {
-                    err_line(&format!("error[{}]: {}: {}", e.code, r.input, e.message));
-                    if let Some(h) = &e.hint {
-                        err_line(&format!("  hint: {h}"));
-                    }
+                    e.say(&r.input);
                 }
             }
         }
@@ -444,9 +410,9 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
     let done = match ing.complete(&a.key, a.dry_run) {
         Ok(d) => d,
         Err(AddError::Duplicate { rule, key, dir }) => {
-            return Err(Fail::new("duplicate", 1, format!("{} turns out to be {key}, which the project has already ({})", a.key, rule.describe())).file(&rel(&p.root, &dir)).hint(format!("keep one of them: move the other to the trash, or `{BIN} lib show {key}`")));
+            return Err(Fail::of("duplicate", format!("{} turns out to be {key}, which the project has already ({})", a.key, rule.describe())).file(&rel(&p.root, &dir)).hint(format!("keep one of them: move the other to the trash, or `{BIN} lib show {key}`")));
         }
-        Err(AddError::OtherVersion { key, .. }) => return Err(Fail::new("duplicate", 1, format!("{} turns out to be {key}, which the project has already", a.key))),
+        Err(AddError::OtherVersion { key, .. }) => return Err(Fail::of("duplicate", format!("{} turns out to be {key}, which the project has already", a.key))),
         Err(AddError::Failed(e)) => return Err(fail(e)),
     };
     if let Some(bib) = done.fetched.as_deref().filter(|_| !a.dry_run) {
@@ -529,7 +495,7 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     for i in &items {
         for e in i.errors.iter().filter(|e| e.file == LOCK_FILE) {
             let path = i.dir.join(LOCK_FILE);
-            let error = ErrorDoc::of(lanti_library::Error::new(if e.os_error.is_some() { "io" } else { "unparseable" }, e.message.clone()).at(&path), &mut first_exit);
+            let error = ErrorDoc::of(fail(Error::new(if e.os_error.is_some() { "io" } else { "unparseable" }, e.message.clone()).at(&path)), &mut first_exit);
             files.push(FetchFileDoc { key: i.key.clone(), name: LOCK_FILE.into(), path: rel(&p.root, &path), url: None, status: "failed".into(), bytes: None, hash_recorded: false, error: Some(error) });
         }
     }
@@ -548,7 +514,7 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             }
             Err(e) => {
                 d.status = "failed".into();
-                d.error = Some(ErrorDoc::of(e, &mut first_exit));
+                d.error = Some(ErrorDoc::of(fail(e), &mut first_exit));
             }
         }
         files.push(d);
@@ -565,7 +531,7 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 "would_fetch" => line(format!("would fetch {}  from {}", f.path, f.url.as_deref().unwrap_or("")))?,
                 _ => {
                     if let Some(e) = &f.error {
-                        err_line(&format!("error[{}]: {}: {}", e.code, f.path, e.message));
+                        e.say(&f.path);
                     }
                 }
             }
