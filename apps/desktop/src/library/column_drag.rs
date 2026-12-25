@@ -5,8 +5,8 @@
 //! of the authors' start looked as if nothing would happen. So the header's content here takes the
 //! press (a click sorts, as the table's own does) and the drag.
 
-use super::table::{CELL_PAD, HEADER_H};
-use super::{State, columns};
+use crate::library::table::{CELL_PAD, HEADER_H};
+use crate::library::{State, columns};
 use crate::app::App;
 use lanti_library::columns::Column;
 use rune::{Color, Direction, Drag, El, Phase, TextStyle, Tx, el, row, text};
@@ -63,7 +63,7 @@ fn dragged(s: &mut App, column: Column, d: &Drag, tx: &mut Tx) {
     }
     if d.phase == Phase::Up {
         if held.off.is_some() {
-            super::save_prefs(s);
+            crate::library::save_prefs(s);
         }
     } else {
         st.column_drag = Some(held);
@@ -111,7 +111,7 @@ pub fn header(s: &App, id: &str, k: &Kit, font: TextStyle, ink: (Color, Color), 
         .on_press(move |s: &mut App, tx: &mut Tx| {
             let dir = s.library.table.next_sort(column.id());
             s.library.table.set_sort(column.id(), dir);
-            super::sort_by(s, column.id(), dir, tx);
+            crate::library::sort_by(s, column.id(), dir, tx);
         })
         .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| dragged(s, column, d, tx));
     let cell = row().h(HEADER_H).min_w(0.0).shrink().center_y().child(title().key("title").help_when_truncated(columns::name(column)).a11y_hidden());

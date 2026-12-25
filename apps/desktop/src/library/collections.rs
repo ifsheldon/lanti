@@ -3,9 +3,9 @@
 //! have, or one beside it already, is refused there with why under it, and the field stays with
 //! what was typed (interaction.md: errors).
 
-use super::field_editor::Typed;
-use super::moves::{self, NewName, Todo};
-use super::{Pick, State};
+use crate::library::field_editor::Typed;
+use crate::library::moves::{self, NewName, Todo};
+use crate::library::{Pick, State};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::collection::{self, NameProblem};
@@ -59,30 +59,30 @@ fn problem_words(p: NameProblem) -> String {
 // A collection's path as the sidebar has it: `a/b`; empty: the top.
 
 /// The folders `path` goes through.
-pub(super) fn parts(path: &str) -> Collection {
+pub fn parts(path: &str) -> Collection {
     path.split('/').filter(|p| !p.is_empty()).map(str::to_string).collect()
 }
 
 /// The collection's own name.
-pub(super) fn name(path: &str) -> &str {
+pub fn name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
 /// The collection it is in; none: the top.
-pub(super) fn parent(path: &str) -> Option<&str> {
+pub fn parent(path: &str) -> Option<&str> {
     path.rsplit_once('/').map(|(up, _)| up)
 }
 
 /// The items under the collection `path` (it and below), by themselves or by a link.
-pub(super) fn items_under<'a>(s: &'a App, path: &str) -> Vec<&'a lanti_library::Item> {
+pub fn items_under<'a>(s: &'a App, path: &str) -> Vec<&'a lanti_library::Item> {
     let Some(d) = &s.library.data else { return Vec::new() };
     let parts = parts(path);
-    d.lib.items.iter().filter(|i| i.place_in(&parts).is_some() && !super::trash::hides(s, &i.dir)).collect()
+    d.lib.items.iter().filter(|i| i.place_in(&parts).is_some() && !crate::library::trash::hides(s, &i.dir)).collect()
 }
 
 /// New collection can run: the library shows a project, nothing else being typed.
 pub fn can_create(s: &App) -> bool {
-    super::can_add(s) && s.library.collections.naming.is_none()
+    crate::library::can_add(s) && s.library.collections.naming.is_none()
 }
 
 /// File ▸ New collection: inside the collection whose row has the keyboard, else the one
@@ -94,7 +94,7 @@ pub fn new_command(s: &mut App, tx: &mut Tx) {
 
 impl State {
     /// The collection `path` and those above it unfolded, so the rows right under it show.
-    pub(super) fn unfold(&mut self, path: Option<&str>) {
+    pub(in crate::library) fn unfold(&mut self, path: Option<&str>) {
         let Some(folded) = self.current.as_ref().and_then(|root| self.folded.get_mut(root)) else { return };
         for path in std::iter::successors(path, |path| parent(path)) {
             folded.remove(path);
@@ -160,7 +160,7 @@ pub fn commit(s: &mut App, _tx: &mut Tx) {
 
 /// The collection is there under its name, and picked if the keyboard is still in its field; or
 /// why not.
-pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx) {
+pub fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx) {
     // Esc closed the field meanwhile, or another project shows: what is done is done, but it isn't
     // gone to.
     let here = s.library.data.as_ref().is_some_and(|d| d.lib.project.root == n.root);
@@ -168,10 +168,10 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
     let old = n.old.as_ref().map(|old| if r.is_ok() { n.path() } else { old.clone() });
     let open = here && s.library.collections.naming.as_ref().is_some_and(|x| parts(&x.parent) == n.parent && x.old.as_deref().map(parts) == old);
     if let Err(e) = r {
-        let why = super::errors::why(&e);
+        let why = crate::library::errors::why(&e);
         match &mut s.library.collections.naming {
             Some(x) if open => x.typed.fail(why),
-            _ => s.library.failed = Some(super::Failed { title: why, details: None, shown: false }),
+            _ => s.library.failed = Some(crate::library::Failed { title: why, details: None, shown: false }),
         }
         return;
     }
@@ -185,7 +185,7 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
         // It may have waited for a long copy: whoever went on elsewhere meanwhile stays there.
         if tx.focused() == Some(FIELD) {
             st.pick = Pick::Collection(new_path.clone());
-            tx.focus_when_shown(super::sidebar::row_key(&new_path), false);
+            tx.focus_when_shown(crate::library::sidebar::row_key(&new_path), false);
         }
     }
     // The project is being read again, which shows it (an empty collection is no item's, so only a
@@ -204,45 +204,45 @@ pub fn menu(s: &mut App, path: &str, at: At) {
         .group()
         .item(MenuItem::new("cut", t::cut()))
         .item(MenuItem::new("copy", t::copy()).icon(&ic::COPY))
-        .item_if(super::clip::can_paste(s), MenuItem::new("paste", t::paste()))
-        .item_if(super::clip::can_paste_link_in(s, true), MenuItem::new("paste-link", t::library_paste_link()))
+        .item_if(crate::library::clip::can_paste(s), MenuItem::new("paste", t::paste()))
+        .item_if(crate::library::clip::can_paste_link_in(s, true), MenuItem::new("paste-link", t::library_paste_link()))
         .group()
-        .item(MenuItem::new("trash", super::trash::words::MOVE.text()).icon(&ic::TRASH).danger())
+        .item(MenuItem::new("trash", crate::library::trash::words::MOVE.text()).icon(&ic::TRASH).danger())
         .done();
     let path = path.to_string();
     crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {
         "new" => start_new(s, tx, path.clone()),
         "rename" => start_rename(s, tx, path.clone()),
-        "cut" => super::clip::take_collection(s, tx, Mode::Move, path.clone()),
-        "copy" => super::clip::take_collection(s, tx, Mode::Copy, path.clone()),
+        "cut" => crate::library::clip::take_collection(s, tx, Mode::Move, path.clone()),
+        "copy" => crate::library::clip::take_collection(s, tx, Mode::Copy, path.clone()),
         "paste" => {
-            super::pick(s, Pick::Collection(path.clone()), tx);
+            crate::library::pick(s, Pick::Collection(path.clone()), tx);
             tx.request_paste();
         }
         "paste-link" => {
-            super::pick(s, Pick::Collection(path.clone()), tx);
-            super::clip::paste_link_command(s, tx);
+            crate::library::pick(s, Pick::Collection(path.clone()), tx);
+            crate::library::clip::paste_link_command(s, tx);
         }
-        "trash" => super::trash::delete_collection(s, &path, tx),
+        "trash" => crate::library::trash::delete_collection(s, &path, tx),
         _ => {}
     });
 }
 
 /// The menu of All items and the Collections heading: New collection at the top level, Paste there.
 pub fn top_menu(s: &mut App, at: At) {
-    if !super::ON_DISK {
+    if !crate::library::ON_DISK {
         return;
     }
-    let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(super::clip::can_paste(s), MenuItem::new("paste", t::paste())).item_if(super::clip::can_paste_link_in(s, false), MenuItem::new("paste-link", t::library_paste_link())).done();
+    let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(crate::library::clip::can_paste(s), MenuItem::new("paste", t::paste())).item_if(crate::library::clip::can_paste_link_in(s, false), MenuItem::new("paste-link", t::library_paste_link())).done();
     crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {
         "new" => start_new(s, tx, String::new()),
         "paste" => {
-            super::pick(s, Pick::All, tx);
+            crate::library::pick(s, Pick::All, tx);
             tx.request_paste();
         }
         "paste-link" => {
-            super::pick(s, Pick::All, tx);
-            super::clip::paste_link_command(s, tx);
+            crate::library::pick(s, Pick::All, tx);
+            crate::library::clip::paste_link_command(s, tx);
         }
         _ => {}
     });

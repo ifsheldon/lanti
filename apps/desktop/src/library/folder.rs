@@ -8,10 +8,10 @@
 //! The folder is looked through on a thread; its PDFs then come in as any that are dropped
 //! (`ingest`), each collection made with the first paper in it.
 
-use super::jobs::Job;
-use super::moved::Moved;
-use super::errors::why;
-use super::{KEEP_SHOWN, ask, ingest, name_of, notice, projects, reffile};
+use crate::library::jobs::Job;
+use crate::library::moved::Moved;
+use crate::library::errors::why;
+use crate::library::{KEEP_SHOWN, ask, ingest, name_of, notice, projects, reffile};
 use crate::app::App;
 use crate::chrome;
 use lanti_library::ingest::folder::{self, Found};
@@ -40,17 +40,17 @@ enum View {
 
 impl Import {
     /// The collection it goes into is elsewhere now perhaps.
-    pub(super) fn follow(&mut self, moved: &Moved) {
+    pub fn follow(&mut self, moved: &Moved) {
         ingest::into(moved, &mut self.root, &mut self.collection);
     }
 }
 
 /// The command: a folder chosen, to go into the collection picked.
 pub fn choose(s: &mut App, tx: &mut Tx) {
-    if !super::can_add(s) {
+    if !crate::library::can_add(s) {
         return;
     }
-    super::show(s);
+    crate::library::show(s);
     let options = rune::FileDialogOptions { title: t::library_folder_picker().into(), ..Default::default() };
     crate::files::ask_folder(tx, options, |s, dir, _tx| {
         if let Some(root) = s.library.data.as_ref().filter(|_| !s.library.stale()).map(|d| d.lib.project.root.clone()) {
@@ -61,7 +61,7 @@ pub fn choose(s: &mut App, tx: &mut Tx) {
 }
 
 /// The one folder that was dropped, when that is all there is.
-pub(super) fn only(paths: &[PathBuf]) -> Option<&Path> {
+pub fn only(paths: &[PathBuf]) -> Option<&Path> {
     match paths {
         [one] if one.is_dir() => Some(one),
         _ => None,
@@ -69,7 +69,7 @@ pub(super) fn only(paths: &[PathBuf]) -> Option<&Path> {
 }
 
 /// Look through `dir` for what to add to `collection` of the project at `root`, then ask.
-pub(super) fn look(s: &mut App, dir: PathBuf, root: PathBuf, collection: Collection) {
+pub fn look(s: &mut App, dir: PathBuf, root: PathBuf, collection: Collection) {
     let (at, to) = (dir.clone(), root.clone());
     let job = Job::spawn("library-folder", move || {
         let p = Project::open(&to, crate::brand::PROJECT_FILE)?;
@@ -124,7 +124,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
 }
 
 /// The dialog: what the import would do, or why there is none.
-pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
+pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let Some(i) = s.library.folder.as_ref().filter(|_| !reffile::shown(s)) else { return };
     let dialog = || ask::dialog("library-folder", t::library_folder_title(name_of(&i.dir)), close);
     let foot = || ask::buttons().child(el().grow(1.0));
@@ -148,7 +148,7 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let n = f.count();
             let mut lines = vec![t::library_folder_about(n as u64, s.library.backend.name_of(&i.root))];
             if !i.collection.is_empty() {
-                lines.push(t::library_folder_into(super::links::shown(&i.collection)));
+                lines.push(t::library_folder_into(crate::library::links::shown(&i.collection)));
             }
             if f.pdfs.iter().any(|(parts, _)| !parts.is_empty()) {
                 lines.push(t::library_folder_collections().to_string());

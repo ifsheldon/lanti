@@ -4,7 +4,7 @@
 //! While it is being filled in (until the app quits) its details also show its type, to change,
 //! and the fields a work of its kind usually has.
 
-use super::ingest;
+use crate::library::ingest;
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::{Item, kind};
@@ -37,7 +37,7 @@ impl ByHand {
         self.fresh = Some(dir);
     }
 
-    pub(super) fn follow(&mut self, moved: &super::moved::Moved) {
+    pub fn follow(&mut self, moved: &crate::library::moved::Moved) {
         self.made.iter_mut().chain(&mut self.fresh).for_each(|dir| moved.follow(dir));
     }
 }
@@ -63,7 +63,7 @@ pub fn name(kind: &str) -> Cow<'_, str> {
     })
 }
 
-pub(super) fn kinds(now: Option<&str>) -> Rows {
+pub fn kinds(now: Option<&str>) -> Rows {
     kind::OFFERED.iter().fold(Rows::new(), |rows, k| {
         let item = MenuItem::new(*k, name(k));
         rows.item(match now {
@@ -80,7 +80,7 @@ pub fn menu(s: &mut App) {
 
 /// A new item of `kind` in the collection picked.
 pub fn add(s: &mut App, kind: &str) {
-    if super::can_add(s) {
+    if crate::library::can_add(s) {
         ingest::add_blank(s, kind);
     }
 }
@@ -93,8 +93,8 @@ pub fn begin(s: &mut App, free: bool, tx: &mut Tx) {
     if s.library.selected_item().is_none_or(|i| i.dir != dir) {
         return;
     }
-    super::view::show_details(s);
-    super::details::start_edit(s, &dir, "title", tx);
+    crate::library::view::show_details(s);
+    crate::library::details::start_edit(s, &dir, "title", tx);
 }
 
 /// The type's menu in the details pane, under the element with this key.
@@ -104,6 +104,6 @@ pub fn kind_menu(s: &mut App, under: &str) {
     let dir = item.dir.clone();
     crate::own_menu::open(s, t::library_col_item_type(), kinds(Some(&now)).done(), At::Under(under.into()), move |s, picked, _| {
         let done = lanti_library::edit::set_kind(&dir, picked);
-        super::editing::edited(s, &dir, done);
+        crate::library::editing::edited(s, &dir, done);
     });
 }

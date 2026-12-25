@@ -12,12 +12,12 @@
 //! every lull would be a read of the whole project. The watcher is held (`Backend::pump_watch`), and
 //! one rescan at the end puts it all in the table.
 
-use super::backend::Backend;
-use super::first_run::{shown_path, user_name};
-use super::jobs::{Job, guarded};
-use super::watch::Watch;
-use super::errors::why;
-use super::{KEEP_SHOWN, ask, remember, trash};
+use crate::library::backend::Backend;
+use crate::library::first_run::{shown_path, user_name};
+use crate::library::jobs::{Job, guarded};
+use crate::library::watch::Watch;
+use crate::library::errors::why;
+use crate::library::{KEEP_SHOWN, ask, remember, trash};
 use crate::app::App;
 use crate::chrome::{self, TNUM};
 use crate::tokens;
@@ -133,12 +133,12 @@ enum Tone {
 /// window, its dialog comes to this one.
 pub fn start(s: &mut App, _tx: &mut Tx) {
     let Some(root) = s.library.data.as_ref().filter(|_| !s.library.stale()).map(|d| d.lib.project.root.clone()) else { return };
-    super::show(s);
+    crate::library::show(s);
     open(s, root);
 }
 
 /// The welcome's: into the library it just made or shows over (`State::stale`).
-pub(super) fn from_welcome(s: &mut App) {
+pub fn from_welcome(s: &mut App) {
     if let Some(root) = s.library.global.clone() {
         open(s, root);
     }
@@ -164,13 +164,13 @@ static NEWS: News = News::new();
 
 /// Looks whether Zotero is here, for the welcome to offer the import. On a thread: Zotero's folder
 /// may be on a drive that is slow to answer.
-pub(super) fn find() {
+pub fn find() {
     let spawned = crate::background::spawn("library-zotero", || {
         // A panic is in the log, and leaves it as not here.
         if let Ok(found) = guarded(zotero::found) {
             HERE.store(!found.is_empty(), Ordering::Relaxed);
             NEWS.tell();
-            super::wake();
+            crate::library::wake();
         }
     });
     if let Err(e) = spawned {
@@ -178,11 +178,11 @@ pub(super) fn find() {
     }
 }
 
-pub(super) fn here() -> bool {
+pub fn here() -> bool {
     HERE.load(Ordering::Relaxed)
 }
 
-pub(super) fn news() -> bool {
+pub fn news() -> bool {
     NEWS.take()
 }
 
@@ -224,14 +224,14 @@ fn again(s: &mut App) {
 fn close(s: &mut App) {
     let was = s.library.backend.import.borrow_mut().take();
     if matches!(was, Some(Import { view: View::Done(d), .. }) if d.whole) {
-        super::welcome::imported(s);
+        crate::library::welcome::imported(s);
     }
 }
 
 /// Why Zotero's library can't be read, in the person's words.
 fn couldnt_read(e: &Error) -> String {
     match e.code {
-        "no_zotero" => t::library_zotero_not_here(e.path.as_deref().map_or_default(super::name_of)),
+        "no_zotero" => t::library_zotero_not_here(e.path.as_deref().map_or_default(crate::library::name_of)),
         "zotero_busy" => t::library_zotero_busy().to_string(),
         "unsupported_zotero" => t::library_zotero_old().to_string(),
         "unparseable" => t::library_zotero_damaged().to_string(),
@@ -265,7 +265,7 @@ fn go(s: &mut App, _tx: &mut Tx) {
             on.total.store(p.total, Ordering::Relaxed);
             // From several threads: one that is behind doesn't take the count back.
             on.done.fetch_max(p.done, Ordering::Relaxed);
-            super::wake();
+            crate::library::wake();
         }))
     });
     if let View::Found(mut found) = std::mem::replace(&mut i.view, View::Asked) {
@@ -283,7 +283,7 @@ fn stop(s: &mut App) {
 
 /// Quitting without waiting: stopped between two items, and where files were read to kept. Runs
 /// before the remembered state's last flush (`hooks::quitting`).
-pub(super) fn on_quit(backend: &Backend) {
+pub fn on_quit(backend: &Backend) {
     let Some(Import { root, view: View::Running(r), .. }) = backend.import.borrow_mut().take() else { return };
     r.far.stop.store(true, Ordering::Relaxed);
     match r.job.wait(QUIT_WAIT).map(Result::flatten) {
@@ -295,12 +295,12 @@ pub(super) fn on_quit(backend: &Backend) {
 
 impl Backend {
     /// Whether an import into the project at `root` is under way.
-    pub(super) fn importing(&self, root: &Path) -> bool {
+    pub(in crate::library) fn importing(&self, root: &Path) -> bool {
         self.import.borrow().as_ref().is_some_and(|i| i.root == root && matches!(i.view, View::Running(_)))
     }
 
     /// Items an import under way has still to make: at least one until it's over.
-    pub(super) fn left_to_import(&self) -> usize {
+    pub(in crate::library) fn left_to_import(&self) -> usize {
         match self.import.borrow().as_ref().map(|i| &i.view) {
             Some(View::Running(r)) => r.shown.1.saturating_sub(r.shown.0).max(1),
             _ => 0,
@@ -308,7 +308,7 @@ impl Backend {
     }
 
     /// Window `from` closed: an import under way is `to`'s to show, anything else goes with it.
-    pub(super) fn hand_over_import(&self, from: Id, to: Id) {
+    pub(in crate::library) fn hand_over_import(&self, from: Id, to: Id) {
         let mut b = self.import.borrow_mut();
         if let Some(i) = b.as_mut().filter(|i| i.window == from) {
             i.window = to;
@@ -320,7 +320,7 @@ impl Backend {
 
     /// Zotero's library read, the import's count, and its end. How long until looking is slow
     /// enough to say so.
-    pub(super) fn pump_import(&self) -> Option<Duration> {
+    pub(in crate::library) fn pump_import(&self) -> Option<Duration> {
         let mut b = self.import.borrow_mut();
         let i = b.as_mut()?;
         let mut due = None;
@@ -445,12 +445,12 @@ fn about(p: &Problem, same: usize) -> Option<(u8, String)> {
 }
 
 /// The empty library's way in, and the one for a project without its references folder yet.
-pub(super) fn button(k: &Kit) -> Option<El> {
+pub fn button(k: &Kit) -> Option<El> {
     Some(Button::new(t::library_import_zotero()).variant(ButtonVariant::Neutral).on_press(start).build(k).key("library-import-zotero"))
 }
 
 /// The dialog, in the window it is for.
-pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
+pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let b = s.library.backend.import.borrow();
     let Some(i) = b.as_ref().filter(|i| i.window == s.id) else { return };
     let slow = i.looking.as_ref().is_some_and(|l| l.slow);

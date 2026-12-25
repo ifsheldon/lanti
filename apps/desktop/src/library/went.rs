@@ -4,8 +4,8 @@
 //! paper's by then: the back end's own ([`Backend::moved`]), then each window's ([`take`]). What is
 //! added to the state and remembers one is added here too.
 
-use super::backend::{Backend, News};
-use super::{Pick, annotations, collections, reffile};
+use crate::library::backend::{Backend, News};
+use crate::library::{Pick, annotations, collections, reffile};
 use crate::app::App;
 use lanti_library::Collection;
 use lanti_library::transfer::What;
@@ -28,7 +28,7 @@ pub struct Moved {
 
 impl Moved {
     /// Seen from outside, in the project at `root`, whose reference directories are `refs`.
-    pub(super) fn outside(root: &Path, refs: &[(String, PathBuf)], e: Elsewhere) -> Moved {
+    pub fn outside(root: &Path, refs: &[(String, PathBuf)], e: Elsewhere) -> Moved {
         let mut w = Moved::default();
         for (from, to) in e.items {
             if from.key != to.key {
@@ -45,7 +45,7 @@ impl Moved {
     }
 
     /// Where the folder or file at `path` is now; none: where it was.
-    pub(super) fn path(&self, path: &Path) -> Option<PathBuf> {
+    pub fn path(&self, path: &Path) -> Option<PathBuf> {
         let named = |(from, to): &(PathBuf, PathBuf)| {
             let rest = path.strip_prefix(from).ok()?;
             self.files.iter().find(|(f, _)| rest.as_os_str() == f.as_str()).map(|(_, now)| to.join(now))
@@ -54,7 +54,7 @@ impl Moved {
     }
 
     /// What `what` of the project at `root` is now, and in which project; none: what it was.
-    pub(super) fn what(&self, root: &Path, what: &What) -> Option<(&Path, What)> {
+    pub fn what(&self, root: &Path, what: &What) -> Option<(&Path, What)> {
         self.names.iter().filter(|((at, _), _)| at == root).find_map(|((_, from), (there, to))| {
             let now = match (what, from, to) {
                 (What::Item(key), What::Item(from), to) if key == from => to.clone(),
@@ -66,14 +66,14 @@ impl Moved {
     }
 
     /// `path` goes where it is now.
-    pub(super) fn follow(&self, path: &mut PathBuf) {
+    pub fn follow(&self, path: &mut PathBuf) {
         if let Some(now) = self.path(path) {
             *path = now;
         }
     }
 
     /// The collection `c` of the project at `root`, by its name now while it is in that project.
-    pub(super) fn follow_collection(&self, root: &Path, c: &mut Collection) {
+    pub fn follow_collection(&self, root: &Path, c: &mut Collection) {
         if let Some((there, What::Collection(now))) = self.what(root, &What::Collection(c.clone()))
             && there == root
         {
@@ -82,7 +82,7 @@ impl Moved {
     }
 
     /// The same, as the sidebar has it (`a/b`).
-    pub(super) fn follow_name(&self, root: &Path, c: &mut String) {
+    pub fn follow_name(&self, root: &Path, c: &mut String) {
         let mut parts = collections::parts(c);
         self.follow_collection(root, &mut parts);
         *c = parts.to_string();
@@ -91,7 +91,7 @@ impl Moved {
     /// Items and collections of the project at `root`, and the collection they are taken `from`,
     /// by their names now. They are of one project: when all went to another, that is theirs; when
     /// only some did, those are not found any more, which is then said.
-    pub(super) fn follow_taken(&self, root: &mut PathBuf, what: &mut [What], from: &mut Option<Collection>) {
+    pub fn follow_taken(&self, root: &mut PathBuf, what: &mut [What], from: &mut Option<Collection>) {
         let now: Vec<(PathBuf, What)> = what.iter().map(|w| self.what(root, w).map_or_else(|| (root.clone(), w.clone()), |(there, w)| (there.to_path_buf(), w))).collect();
         if let Some(there) = now.first().map(|(there, _)| there.clone()).filter(|there| now.iter().all(|(r, _)| r == there)) {
             // Where they were is what that project calls it, if it went along.
@@ -110,7 +110,7 @@ impl Moved {
 
 impl Backend {
     /// All that remembers those of `moved` by their places goes on with them where they are now.
-    pub(super) fn moved(&self, moved: Moved) {
+    pub(in crate::library) fn moved(&self, moved: Moved) {
         if moved.folders.is_empty() && moved.names.is_empty() {
             return;
         }
@@ -122,7 +122,7 @@ impl Backend {
         self.moves.borrow_mut().follow(&moved);
         self.remember.borrow_mut().follow(&moved);
         #[cfg(feature = "ocr-native")]
-        super::ocr::follow_moved(&moved);
+        crate::library::ocr::follow_moved(&moved);
         // What a window hasn't heard yet is of before.
         self.each_news(|n| match n {
             News::Added(d) => d.follow(&moved),
@@ -139,7 +139,7 @@ impl Backend {
 }
 
 /// The same in this window: what shows them, what is typed in them, what it is to do with them.
-pub(super) fn take(s: &mut App, moved: &Moved) {
+pub fn take(s: &mut App, moved: &Moved) {
     let st = &mut s.library;
     st.edits.follow(moved);
     st.by_hand.follow(moved);

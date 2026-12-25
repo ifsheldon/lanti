@@ -4,7 +4,7 @@
 //! again; and written with what the app recognises. All of it on the recogniser's threads
 //! (`crate::ocr`) and one of its own: a paper with text never gets here.
 
-use super::moved::Moved;
+use crate::library::moved::Moved;
 use crate::app::App;
 use lanti_library_pdf::ocr::{self, Keep, PageOcr};
 use reader_core::{Document, OcrPage};
@@ -41,7 +41,7 @@ fn paper(doc: &Document) -> Option<Arc<Paper>> {
 
 /// The tab in view shows `doc`: remembered when it is an attachment.
 pub fn shows(s: &App, doc: &Document) {
-    let Some(m) = super::annotations::mode(s, s.active) else { return };
+    let Some(m) = crate::library::annotations::mode(s, s.active) else { return };
     if let Entry::Vacant(e) = PAPERS.lock().unwrap_or_else(PoisonError::into_inner).entry(doc.id())
         && let Some(keep) = Keep::of(&m.dir, &m.file, doc)
     {
@@ -50,7 +50,7 @@ pub fn shows(s: &App, doc: &Document) {
 }
 
 /// Items are elsewhere now perhaps: what is recognised of their attachments is kept there.
-pub(super) fn follow_moved(moved: &Moved) {
+pub fn follow_moved(moved: &Moved) {
     for p in PAPERS.lock().unwrap_or_else(PoisonError::into_inner).values() {
         let mut keep = p.keep.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(now) = moved.path(&keep.dir().join(keep.file()))

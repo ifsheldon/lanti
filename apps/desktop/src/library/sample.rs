@@ -1,8 +1,8 @@
-//! The library of the browser build: one paper, in memory, to look at (`super::ON_DISK`). The page
+//! The library of the browser build: one paper, in memory, to look at (`crate::library::ON_DISK`). The page
 //! brings its PDF (assets/web/try.js) under the name [`PDF`]; until it's in, and if it never comes,
 //! the paper shows as one whose attachment isn't here.
 
-use super::{Data, Load, State};
+use crate::library::{Data, Load, State};
 use lanti_library::{Entry, Item, Library, LockEntry, Project};
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -73,7 +73,7 @@ fn data(here: bool) -> Option<Data> {
 
 impl State {
     /// The paper shown, picked so that its details do too; `here`, once its PDF is in.
-    pub(super) fn show_sample(&mut self, here: bool) {
+    pub(in crate::library) fn show_sample(&mut self, here: bool) {
         self.data = data(here).map(std::rc::Rc::new);
         self.data_rev += 1;
         self.current = Some(PathBuf::from(ROOT));

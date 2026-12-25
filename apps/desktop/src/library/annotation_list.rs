@@ -6,8 +6,8 @@
 //! name made them. The same sidebar as the notes list (`edit::notes`), its look and its search
 //! field, with rows of the file's.
 
-use super::annotations::{self, Own};
-use super::field_editor::{self, Typed};
+use crate::library::annotations::{self, Own};
+use crate::library::field_editor::{self, Typed};
 use crate::app::App;
 use crate::edit::notes;
 use reader_i18n::t;
@@ -202,7 +202,7 @@ pub struct Typing {
 }
 
 impl Typing {
-    pub(super) fn composing(&self) -> bool {
+    pub fn composing(&self) -> bool {
         self.typed.edit.is_composing()
     }
 }
@@ -259,7 +259,7 @@ pub fn leave(s: &mut App, i: usize) -> bool {
 
 /// What is typed in every tab, written. What can't be stays in its field, which stays with its tab.
 pub fn commit_all(s: &mut App) {
-    super::catch_up(s);
+    crate::library::catch_up(s);
     for i in 0..s.tabs.len() {
         commit(s, i);
     }
@@ -279,7 +279,7 @@ pub fn has_uncommitted(s: &App) -> bool {
 /// Once a frame: a comment being typed whose field no longer shows (another tab, the library, the
 /// list put away) is written. One that couldn't be waits there for the tab to show again.
 pub fn poll(s: &mut App) -> bool {
-    let away = super::home(s) || !s.edit.nt.open;
+    let away = crate::library::home(s) || !s.edit.nt.open;
     let mut changed = false;
     for i in 0..s.tabs.len() {
         let typing = s.tabs[i].edit.library.as_ref().and_then(|m| m.typing.as_ref());
@@ -531,7 +531,7 @@ pub fn count(s: &App) -> Option<usize> {
 #[cfg(all(test, feature = "fs"))]
 #[expect(clippy::unwrap_used, clippy::let_underscore_must_use, reason = "a test stops where something fails, and may leave its folder")]
 mod tests {
-    use super::super::annotations::{drawn_as, mode};
+    use crate::library::annotations::{drawn_as, mode};
     use super::*;
     use crate::edit::apply;
     use lanti_library::AnnotationFile;

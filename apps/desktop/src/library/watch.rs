@@ -6,9 +6,9 @@
 //! anything bigger is one rescan, swapped in with the selection, the scroll and any field being
 //! edited kept.
 
-use super::changes::{self, Burst, Changes, Due};
-use super::jobs::Job;
-use super::{errors, platform};
+use crate::library::changes::{self, Burst, Changes, Due};
+use crate::library::jobs::Job;
+use crate::library::{errors, platform};
 use lanti_library::index::{Index, ReadItem, read_items};
 use rune::time::Instant;
 use std::path::PathBuf;
@@ -37,7 +37,7 @@ struct Reading {
 }
 
 /// What a look at the watcher comes to: `Backend::pump_watch` does it.
-pub(super) enum Act {
+pub enum Act {
     Nothing,
     /// Changes still coming in: look again after this.
     Wait(Duration),
@@ -56,12 +56,12 @@ impl Watch {
     }
 
     /// What changed so far is let go of: the whole project is about to be read again.
-    pub(super) fn forget(&mut self) {
+    pub fn forget(&mut self) {
         self.changes.forget();
     }
 
     /// Watch the project just read (its reference directories), replacing any watcher before.
-    pub(super) fn start(&mut self, d: &Index) {
+    pub fn start(&mut self, d: &Index) {
         let dirs = changes::dirs(d);
         if self.watcher.is_some() && self.dirs == dirs {
             return;
@@ -73,7 +73,7 @@ impl Watch {
         self.starting = Some(Job::spawn("library-watch", move || {
             let made = platform::watch(&dirs, move |paths| {
                 if gather.add(paths) {
-                    super::wake();
+                    crate::library::wake();
                 }
             });
             if let Err(e) = &made {
@@ -85,7 +85,7 @@ impl Watch {
 
     /// A watcher made, and changes that have been quiet long enough handled. `d` and `rev`: the
     /// project's items now; `scanning`: it is being read again.
-    pub(super) fn poll(&mut self, d: Option<&Index>, rev: u64, scanning: bool, trace: bool) -> Act {
+    pub fn poll(&mut self, d: Option<&Index>, rev: u64, scanning: bool, trace: bool) -> Act {
         if let Some(made) = self.starting.as_ref().and_then(Job::poll) {
             self.starting = None;
             match made.unwrap_or_else(|e| Err(errors::why(&e))) {
@@ -106,10 +106,10 @@ impl Watch {
             let Ok(items) = items else { return Act::Rescan };
             if rev == r.rev {
                 if trace {
-                    super::trace(format_args!("library: {} changes on disk, {} items read again in {:.2} ms on a thread, {:.1} ms after the first change", r.burst.changes, r.dirs.len(), r.began.elapsed().as_secs_f64() * 1000.0, r.burst.ms()));
+                    crate::library::trace(format_args!("library: {} changes on disk, {} items read again in {:.2} ms on a thread, {:.1} ms after the first change", r.burst.changes, r.dirs.len(), r.began.elapsed().as_secs_f64() * 1000.0, r.burst.ms()));
                 }
                 // What came in meanwhile, at the next look.
-                super::wake();
+                crate::library::wake();
                 return Act::Read(items);
             }
             self.changes.again(r.dirs, r.burst.first);
@@ -119,7 +119,7 @@ impl Watch {
             Due::Wait(d) => Act::Wait(d),
             Due::All(burst) => {
                 if trace {
-                    super::trace(format_args!("library: {} changes on disk, {:.1} ms after the first: rescanning", burst.changes, burst.ms()));
+                    crate::library::trace(format_args!("library: {} changes on disk, {:.1} ms after the first: rescanning", burst.changes, burst.ms()));
                 }
                 Act::Rescan
             }

@@ -7,7 +7,7 @@
 //! says so here whenever it's another ([`follow`]), and it's kept in the machine's state, for
 //! when no window is open.
 
-use super::{ingest, network, platform, projects, resident};
+use crate::library::{ingest, network, platform, projects, resident};
 use crate::app::App;
 use crate::i18n::display_name;
 use lanti_connector::{Event, Host, Place, What};
@@ -121,8 +121,8 @@ pub fn show(s: &mut App, tx: &mut Tx) -> bool {
     if seconds().saturating_sub(asked.at) > WAITS || !projects::read_registry().projects.iter().any(|p| p.path == asked.project) {
         return false;
     }
-    super::show(s);
-    super::switch(s, asked.project.clone());
+    crate::library::show(s);
+    crate::library::switch(s, asked.project.clone());
     ingest::show_item(s, &asked.project, &asked.item, tx);
     true
 }
@@ -171,7 +171,7 @@ fn set(status: Status) {
     }
     n.status = status;
     drop(n);
-    super::wake();
+    crate::library::wake();
 }
 
 /// The app, as the service sees it.
@@ -192,7 +192,7 @@ impl Host for Desk {
         // A project gone from the disk or from the list isn't where a paper should go.
         let there = |p: &Path| p.join(crate::brand::PROJECT_FILE).is_file();
         if let Some(t) = kept.filter(|t| there(&t.project) && known.projects.iter().any(|p| p.path == t.project)) {
-            let mut p = Place { root: t.project, collection: super::collections::parts(&t.collection) };
+            let mut p = Place { root: t.project, collection: crate::library::collections::parts(&t.collection) };
             // A collection gone since: the one it was in, as the sidebar goes up to.
             while self.deleted(&p) || !p.on_disk(self.marker()) {
                 let Some(up) = p.collection.parent() else { break };
@@ -204,7 +204,7 @@ impl Host for Desk {
     }
 
     fn deleted(&self, p: &Place) -> bool {
-        !p.collection.is_empty() && super::trash::deleted(&p.root, &p.collection.to_string())
+        !p.collection.is_empty() && crate::library::trash::deleted(&p.root, &p.collection.to_string())
     }
 
     fn projects(&self) -> Vec<PathBuf> {
@@ -239,7 +239,7 @@ impl Host for Desk {
             return false;
         }
         ASKED.store(true, Ordering::Release);
-        super::wake();
+        crate::library::wake();
         true
     }
 

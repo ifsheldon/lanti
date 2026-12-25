@@ -13,10 +13,10 @@ use rune_theme_opencode::icons as ic;
 
 /// The menu of the list where there's no row: what adds to it, and selecting all of it.
 pub fn open_blank(s: &mut App, at: At) {
-    if !super::can_add(s) {
+    if !crate::library::can_add(s) {
         return;
     }
-    let (paste, link) = (super::clip::can_paste(s), super::clip::can_paste_link(s));
+    let (paste, link) = (crate::library::clip::can_paste(s), crate::library::clip::can_paste_link(s));
     let any = !s.library.visible.is_empty();
     let rows = Rows::new()
         // Items cut or copied here, which the clipboard's own content isn't (`clip`).
@@ -28,13 +28,13 @@ pub fn open_blank(s: &mut App, at: At) {
         .item_if(any, MenuItem::new("all", t::select_all()))
         .done();
     crate::own_menu::open(s, t::library_tab(), rows, at, |s, picked, tx| match picked {
-        "paste" => super::clip::paste_command(s, tx),
-        "paste-link" => super::clip::paste_link_command(s, tx),
-        "import" => tx.read_clipboard(|s: &mut App, content, _tx| super::ingest::import(s, content)),
-        "add" => super::ingest::open_field(s, tx),
+        "paste" => crate::library::clip::paste_command(s, tx),
+        "paste-link" => crate::library::clip::paste_link_command(s, tx),
+        "import" => tx.read_clipboard(|s: &mut App, content, _tx| crate::library::ingest::import(s, content)),
+        "add" => crate::library::ingest::open_field(s, tx),
         "all" => {
             // As the keyboard does it: Rune's `TableState::select` leaves one row selected, the last.
-            tx.focus(super::TABLE, false);
+            tx.focus(crate::library::TABLE, false);
             tx.send_key(rune::KeyEvent { key: rune::Key::Command('a'), mods: rune::Mods { cmd: true, ..rune::Mods::default() } });
         }
         _ => {}
@@ -49,13 +49,13 @@ pub fn open(s: &mut App, id: &str, at: At) {
     if !st.table.is_selected(id) {
         st.table.reset_selection();
         st.table.select(id.to_string());
-        super::selected(s);
+        crate::library::selected(s);
     }
     let st = &s.library;
     let Some(item) = st.data.as_ref().map(|d| &d.lib.items[i]) else { return };
-    let targets = super::targets(s);
+    let targets = crate::library::targets(s);
     let many = targets.len() > 1;
-    let (add_to, out_of) = (super::links::add_to(s, &targets), super::links::can_take_out(s, &targets));
+    let (add_to, out_of) = (crate::library::links::add_to(s, &targets), crate::library::links::can_take_out(s, &targets));
     // What the Delete key does here, its shortcut on the row that says so: links go, by "Remove
     // from" or, where that isn't offered (a link below the collection picked, another project's
     // item among all of them), by "Remove these links"; items themselves go to the trash.
@@ -63,15 +63,15 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let links = targets.iter().filter(|i| i.is_linked_in(&picked)).count();
     let (all_links, ours) = (links == targets.len(), targets.iter().any(|i| !i.outside));
     let on_delete = |row: MenuItem, it: bool| if it { row.shortcut_of("library-delete") } else { row };
-    let has = super::main_attachment(item).is_some();
+    let has = crate::library::main_attachment(item).is_some();
     // Mark as read or unread, for attachments whose status the library can keep: with several,
     // unread unless every one is read.
-    let status = (many || has).then(|| super::remember::all_read(s, &targets)).flatten();
+    let status = (many || has).then(|| crate::library::remember::all_read(s, &targets)).flatten();
     let mut rows = Rows::new()
         .item_if(has && !many, MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .group()
-        .item_if(super::ON_DISK, MenuItem::new("cut", reader_i18n::t::cut()).shortcut_of("library-cut"))
-        .item_if(super::ON_DISK, MenuItem::new("copy", reader_i18n::t::copy()).shortcut_of("library-copy"));
+        .item_if(crate::library::ON_DISK, MenuItem::new("cut", reader_i18n::t::cut()).shortcut_of("library-cut"))
+        .item_if(crate::library::ON_DISK, MenuItem::new("copy", reader_i18n::t::copy()).shortcut_of("library-copy"));
     if let Some(add_to) = add_to {
         rows = rows.item(add_to);
     }
@@ -79,7 +79,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
         .group()
         .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
         .item(MenuItem::new("bib", t::library_copy_bibtex()))
-        .item_if(has && !many && super::ON_DISK, MenuItem::new("annotations", t::library_annotation_list()).submenu(
+        .item_if(has && !many && crate::library::ON_DISK, MenuItem::new("annotations", t::library_annotation_list()).submenu(
             Rows::new()
                 .item(MenuItem::new("marked", t::library_export_marked_menu()))
                 .item(MenuItem::new("xfdf", t::library_export_xfdf_menu()))
@@ -87,12 +87,12 @@ pub fn open(s: &mut App, id: &str, at: At) {
                 .item(MenuItem::new("import", t::library_import_annotations()))
                 .done(),
         ))
-        .item_if(!many && super::ON_DISK, MenuItem::new("reveal", super::details::reveal_words()).icon(&ic::FOLDER))
-        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &super::details::UNREAD } else { &super::details::READ }))
+        .item_if(!many && crate::library::ON_DISK, MenuItem::new("reveal", crate::library::details::reveal_words()).icon(&ic::FOLDER))
+        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &crate::library::details::UNREAD } else { &crate::library::details::READ }))
         .group()
-        .item_if(super::ON_DISK && all_links && out_of.is_none(), on_delete(MenuItem::new("unlink", t::library_remove_links()), true))
+        .item_if(crate::library::ON_DISK && all_links && out_of.is_none(), on_delete(MenuItem::new("unlink", t::library_remove_links()), true))
         .item_if(out_of.is_some(), on_delete(MenuItem::new("take-out", t::library_take_out(out_of.unwrap_or_default())), all_links))
-        .item_if(super::ON_DISK && ours, on_delete(MenuItem::new("trash", super::trash::words::MOVE.text()).icon(&ic::TRASH).danger(), links == 0))
+        .item_if(crate::library::ON_DISK && ours, on_delete(MenuItem::new("trash", crate::library::trash::words::MOVE.text()).icon(&ic::TRASH).danger(), links == 0))
         .done();
     let id = id.to_string();
     crate::own_menu::open(s, t::library_tab(), rows, at, move |s, picked, tx| {
@@ -105,27 +105,27 @@ pub fn open(s: &mut App, id: &str, at: At) {
             // out of the list while the menu was open.
             "open" => {
                 if let Some(i) = s.library.data.as_ref().and_then(|d| d.by_id.get(&id).copied()) {
-                    super::open_item(s, i, tx);
+                    crate::library::open_item(s, i, tx);
                 }
             }
-            "cut" => super::clip::cut_selection(s, tx),
-            "copy" => super::clip::copy_selection(s, tx),
-            "key" => super::copy_key(s, tx),
-            "bib" => super::copy_bibtex(s, tx),
-            "reveal" => super::reveal(s, tx),
-            "marked" => super::exchange::marked(s, tx),
-            "xfdf" => super::exchange::export(s, tx),
-            "import" => super::exchange::import(s, tx),
-            "status" => super::toggle_read(s, tx),
-            "take-out" => super::links::take_out(s),
+            "cut" => crate::library::clip::cut_selection(s, tx),
+            "copy" => crate::library::clip::copy_selection(s, tx),
+            "key" => crate::library::copy_key(s, tx),
+            "bib" => crate::library::copy_bibtex(s, tx),
+            "reveal" => crate::library::reveal(s, tx),
+            "marked" => crate::library::exchange::marked(s, tx),
+            "xfdf" => crate::library::exchange::export(s, tx),
+            "import" => crate::library::exchange::import(s, tx),
+            "status" => crate::library::toggle_read(s, tx),
+            "take-out" => crate::library::links::take_out(s),
             "unlink" => {
-                let items = super::trash::targets(s);
-                super::trash::delete(s, &items, true, tx);
+                let items = crate::library::trash::targets(s);
+                crate::library::trash::delete(s, &items, true, tx);
             }
-            "trash" => super::trash::trash_targets(s, tx),
+            "trash" => crate::library::trash::trash_targets(s, tx),
             _ => {
                 if let Some(path) = picked.strip_prefix("link:") {
-                    super::links::link_to(s, path);
+                    crate::library::links::link_to(s, path);
                 }
             }
         }

@@ -3,7 +3,7 @@
 //! they look deleted. A strip over the table when there are other papers, the table's place when
 //! there are none; either names the folders, says why, and offers Try again.
 
-use super::errors;
+use crate::library::errors;
 use crate::app::App;
 use crate::privacy::{self, Pane};
 use lanti_library::scan::{Passed, ScanProblem};
@@ -28,7 +28,7 @@ fn unread(s: &App) -> Option<Unread> {
     let hidden: Vec<&ScanProblem> = lib.problems.iter().filter(|p| p.hides_items() && !made(p)).collect();
     let first = hidden.first()?;
     let names: Vec<String> = hidden.iter().map(|p| p.path.strip_prefix(&lib.project.root).unwrap_or(&p.path).display().to_string()).collect();
-    let names = super::notice::some_of(&names);
+    let names = crate::library::notice::some_of(&names);
     if hidden.iter().all(|p| p.made_by_adding) {
         return Some(Unread { title: t::library_no_refs(names), about: t::library_no_refs_about(t::library_empty()), settings: false, fresh: true });
     }
@@ -47,7 +47,7 @@ pub fn strip(s: &App, k: &Kit) -> Option<El> {
     let c = &k.c;
     let words = col().gap(2.0).child(text(u.title).font(k.ty.small_medium).color(c.text_base).wrap_anywhere()).child(text(u.about).font(k.ty.small).color(c.text_muted).wrap());
     let settings = u.settings.then(|| privacy::button(Pane::Files, "library-unread-settings", k));
-    Some(super::view::strip("library-unread", icon(&ic::WARNING, 16.0).color(c.warning.icon), words, k).children(settings).child(retry(k)))
+    Some(crate::library::view::strip("library-unread", icon(&ic::WARNING, 16.0).color(c.warning.icon), words, k).children(settings).child(retry(k)))
 }
 
 /// In the table's place, where "No items yet" would be.
@@ -55,7 +55,7 @@ pub fn screen(s: &App, k: &Kit) -> Option<El> {
     const W: f32 = 460.0;
     let u = unread(s)?;
     let c = &k.c;
-    let add = u.fresh.then(|| Button::new(t::library_add()).variant(ButtonVariant::Neutral).on_press(super::ingest::open_field).build(k).key("library-unread-add"));
+    let add = u.fresh.then(|| Button::new(t::library_add()).variant(ButtonVariant::Neutral).on_press(crate::library::ingest::open_field).build(k).key("library-unread-add"));
     Some(
         col()
             .key("library-unread")
@@ -66,6 +66,6 @@ pub fn screen(s: &App, k: &Kit) -> Option<El> {
             .px(24.0)
             .child(text(u.title).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(c.text_strong).wrap_anywhere().align(Align::Center).max_w(W))
             .child(text(u.about).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(W))
-            .child(row().gap(8.0).mt(8.0).flex_wrap().justify_center().children(add).children(u.fresh.then(|| super::zotero::button(k)).flatten()).children(u.settings.then(|| privacy::button(Pane::Files, "library-unread-settings", k))).child(retry(k))),
+            .child(row().gap(8.0).mt(8.0).flex_wrap().justify_center().children(add).children(u.fresh.then(|| crate::library::zotero::button(k)).flatten()).children(u.settings.then(|| privacy::button(Pane::Files, "library-unread-settings", k))).child(retry(k))),
     )
 }

@@ -6,7 +6,7 @@
 //!
 //! The step is the app's, not a window's; the window used last shows it.
 
-use super::{annotations, notice, welcome};
+use crate::library::{annotations, notice, welcome};
 use crate::app::App;
 use reader_i18n::t;
 use rune::{Align, El, Side, Tx, col, el, row, text};
@@ -28,7 +28,7 @@ static SHOWING: AtomicU64 = AtomicU64::new(0);
 
 /// The papers of the project a window shows, as far as they were counted.
 #[derive(Default)]
-pub(super) struct Counted {
+pub struct Counted {
     showing: u64,
     project: Option<PathBuf>,
     /// `State::data_rev`.
@@ -41,13 +41,13 @@ pub(super) struct Counted {
 static DRAWN: AtomicBool = AtomicBool::new(false);
 
 /// As the app starts, where the last run left them.
-pub(super) fn resume(step: u8) {
+pub fn resume(step: u8) {
     if step <= CITE {
         STEP.store(step, Relaxed);
     }
 }
 
-pub(super) fn start(again: bool) {
+pub fn start(again: bool) {
     AGAIN.store(again, Relaxed);
     SHOWING.fetch_add(1, Relaxed);
     go(ADD);
@@ -55,7 +55,7 @@ pub(super) fn start(again: bool) {
 
 /// There is a library to show around in.
 pub fn can_show(s: &App) -> bool {
-    super::ON_DISK && s.library.global.is_some()
+    crate::library::ON_DISK && s.library.global.is_some()
 }
 
 /// The palette's: the tips alone.
@@ -63,7 +63,7 @@ pub fn again(s: &mut App, tx: &mut Tx) {
     if s.settings.open {
         crate::settings::leave(s, tx);
     }
-    super::show(s);
+    crate::library::show(s);
     start(true);
 }
 
@@ -71,12 +71,12 @@ fn go(step: u8) {
     STEP.store(step, Relaxed);
     welcome::keep(|st| st.tour = step);
     // The other windows show or drop it too.
-    super::wake();
+    crate::library::wake();
 }
 
 /// Items with a PDF to open.
 fn papers(s: &App) -> usize {
-    s.library.data.as_ref().map_or(0, |d| d.lib.items.iter().filter(|i| super::main_attachment(i).is_some()).count())
+    s.library.data.as_ref().map_or(0, |d| d.lib.items.iter().filter(|i| crate::library::main_attachment(i).is_some()).count())
 }
 
 /// Whether a paper was added to the project shown. Counted only when its items changed.
@@ -95,10 +95,10 @@ fn added(s: &mut App) -> bool {
 }
 
 /// Whether the step under way was done since.
-pub(super) fn poll(s: &mut App) -> bool {
+pub fn poll(s: &mut App) -> bool {
     let next = match STEP.load(Relaxed) {
         ADD if added(s) => OPEN,
-        OPEN if !super::home(s) && annotations::mode(s, s.active).is_some() => MARK,
+        OPEN if !crate::library::home(s) && annotations::mode(s, s.active).is_some() => MARK,
         _ => return false,
     };
     go(next);
@@ -106,14 +106,14 @@ pub(super) fn poll(s: &mut App) -> bool {
 }
 
 /// A mark was made on a paper.
-pub(super) fn marked() {
+pub fn marked() {
     if STEP.load(Relaxed) == MARK {
         go(CITE);
     }
 }
 
 /// BibTeX was copied: the confirmation's last words when it was the tips' last step.
-pub(super) fn copied() -> Option<&'static str> {
+pub fn copied() -> Option<&'static str> {
     (STEP.load(Relaxed) == CITE).then(|| {
         go(0);
         t::tour_done()
@@ -134,18 +134,18 @@ fn next(s: &mut App) {
 /// What the step points at now, and what it says there; none, when it isn't in the window.
 fn tip(s: &App) -> Option<(String, &'static str)> {
     let there = |key: &str| rune::memo::layout_size(key).is_some();
-    let library = super::shown(s);
+    let library = crate::library::shown(s);
     // The row picked (a paper just added is), else the first with a paper.
     let row = || {
         let d = s.library.data.as_ref()?;
-        let has = |i: &usize| d.lib.items.get(*i).is_some_and(|it| super::main_attachment(it).is_some());
+        let has = |i: &usize| d.lib.items.get(*i).is_some_and(|it| crate::library::main_attachment(it).is_some());
         let i = s.library.selected().filter(has).or_else(|| s.library.visible.iter().copied().find(|i| has(i)))?;
         d.ids.get(i).cloned()
     };
     Some(match STEP.load(Relaxed) {
         ADD if library && s.library.ingest.field.is_none() => ("library-add".to_string(), t::tour_add()),
         OPEN if library => (row()?, t::tour_open()),
-        MARK if annotations::mode(s, s.active).is_some() && !super::home(s) => ("tool-highlight".to_string(), t::tour_mark()),
+        MARK if annotations::mode(s, s.active).is_some() && !crate::library::home(s) => ("tool-highlight".to_string(), t::tour_mark()),
         CITE if !library => ("t-library".to_string(), t::tour_back()),
         CITE if there("library-copy-bib") => ("library-copy-bib".to_string(), t::tour_cite()),
         // The details put away, or no room for them.
@@ -179,7 +179,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let Some(((key, words), [w, h])) = found else { return };
     layer.push(el().key("tour-ring").size(w + 6.0, h + 6.0).radius(8.0).border(2.0, k.c.border_focus).a11y_hidden().anchored(key.clone(), Side::Bottom, Align::Center, -(h + 3.0)).anchored_flip(false).anchored_margin(0.0));
     let small = |words: &str, v: ButtonVariant, key: &str, f: fn(&mut App)| Button::new(words.to_string()).variant(v).control_size(ControlSize::Small).on_press(f).build(k).key(key.to_string());
-    let last = step == CITE && super::shown(s);
+    let last = step == CITE && crate::library::shown(s);
     let on = if last {
         Some(small(t::tour_ok(), ButtonVariant::Neutral, "tour-ok", next))
     } else {

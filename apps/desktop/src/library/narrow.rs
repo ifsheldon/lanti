@@ -1,6 +1,6 @@
 //! Which rows show, in what order, and which is picked.
 
-use super::{Pick, SEARCH, TABLE, columns, prefs, reffile, remember, shown, view};
+use crate::library::{Pick, SEARCH, TABLE, columns, prefs, reffile, remember, shown, view};
 use crate::app::App;
 use lanti_library::columns::Column;
 use rune::Tx;
@@ -43,7 +43,7 @@ pub fn search_changed(s: &mut App, tx: &mut Tx) {
 
 /// The search or a range of dates changed: the list starts at the top of what is found. With
 /// neither left it is at the item that is selected, which was found that way, if there is one.
-pub(super) fn narrowed(s: &mut App, tx: &mut Tx) {
+pub fn narrowed(s: &mut App, tx: &mut Tx) {
     s.library.went_on();
     s.library.refilter();
     let st = &s.library;

@@ -10,10 +10,10 @@
 //! PDF reader (`default_app`), the command line and the skill (`cli_and_skill`), staying in the background
 //! (`resident`).
 
-use super::first_run::{self, about, field, label};
+use crate::library::first_run::{self, about, field, label};
 #[cfg(not(target_arch = "wasm32"))]
-use super::resident;
-use super::{Load, tour, zotero};
+use crate::library::resident;
+use crate::library::{Load, tour, zotero};
 use crate::app::App;
 use crate::default_app;
 use crate::privacy::{self, Pane};
@@ -46,20 +46,20 @@ pub enum Screen {
 /// Kept as the person goes, so quitting midway loses nothing.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
-pub(super) struct Stored {
+pub struct Stored {
     screen: Option<Screen>,
     /// The folder typed or picked.
     folder: Option<String>,
     /// The library was made here, not found: its owner is new, and gets the tips.
     fresh: bool,
-    pub(super) tour: u8,
+    pub tour: u8,
 }
 
-pub(super) fn stored() -> Stored {
+pub fn stored() -> Stored {
     crate::config::state().get(KEY).unwrap_or_default()
 }
 
-pub(super) fn keep(f: impl FnOnce(&mut Stored)) {
+pub fn keep(f: impl FnOnce(&mut Stored)) {
     let mut st = stored();
     f(&mut st);
     if let Err(e) = crate::config::state().set(KEY, &st) {
@@ -68,9 +68,9 @@ pub(super) fn keep(f: impl FnOnce(&mut Stored)) {
 }
 
 /// As the library's state is made: the first window goes on from where the last run stopped.
-pub(super) fn start(f: &mut first_run::Form) {
+pub fn start(f: &mut first_run::Form) {
     static TAKEN: AtomicBool = AtomicBool::new(false);
-    if !super::ON_DISK || TAKEN.swap(true, Ordering::Relaxed) {
+    if !crate::library::ON_DISK || TAKEN.swap(true, Ordering::Relaxed) {
         return;
     }
     let st = stored();
@@ -84,7 +84,7 @@ pub(super) fn start(f: &mut first_run::Form) {
     }
     if f.at == Some(Screen::System) {
         default_app::refresh();
-        super::default_files::refresh();
+        crate::library::default_files::refresh();
     }
     tour::resume(st.tour);
 }
@@ -99,7 +99,7 @@ pub fn again(s: &mut App, tx: &mut Tx) {
     if s.settings.open {
         crate::settings::leave(s, tx);
     }
-    super::show(s);
+    crate::library::show(s);
     zotero::find();
     let folder = s.library.global.clone();
     let f = &mut s.library.first;
@@ -108,7 +108,7 @@ pub fn again(s: &mut App, tx: &mut Tx) {
     f.short = false;
     f.pdf = false;
     f.files = false;
-    f.tools = super::cli_and_skill::installed();
+    f.tools = crate::library::cli_and_skill::installed();
     #[cfg(not(target_arch = "wasm32"))]
     {
         f.stay = resident::enabled();
@@ -132,7 +132,7 @@ fn go(s: &mut App, to: Screen) {
     if matches!(to, Screen::Folder | Screen::System) {
         // Known by the time the last screen asks.
         default_app::refresh();
-        super::default_files::refresh();
+        crate::library::default_files::refresh();
     }
     if !f.again {
         keep(|st| st.screen = Some(to));
@@ -156,7 +156,7 @@ fn on(s: &mut App, tx: &mut Tx) {
             let f = &s.library.first;
             let (tools, pdf, files) = (f.tools, f.pdf, f.files);
             if tools {
-                super::cli_and_skill::install_all();
+                crate::library::cli_and_skill::install_all();
             }
             #[cfg(not(target_arch = "wasm32"))]
             if ASKS_TO_STAY && f.stay != resident::enabled() {
@@ -165,7 +165,7 @@ fn on(s: &mut App, tx: &mut Tx) {
             let pdf = pdf && default_app::can_ask();
             default_app::asked(s, pdf);
             if files {
-                super::default_files::asked(pdf);
+                crate::library::default_files::asked(pdf);
             }
             finish(s);
         }
@@ -180,7 +180,7 @@ fn folder(s: &mut App, tx: &mut Tx) {
 }
 
 /// The library is where the person wants it: the next screen, unless they left this one meanwhile.
-pub(super) fn placed(s: &mut App, tx: &mut Tx) {
+pub fn placed(s: &mut App, tx: &mut Tx) {
     if s.library.first.at != Some(Screen::Folder) {
         return;
     }
@@ -209,7 +209,7 @@ fn offers_zotero(s: &App) -> bool {
 
 /// Everything came over from Zotero, and its summary is read.
 #[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "nothing is imported in the browser"))]
-pub(super) fn imported(s: &mut App) {
+pub fn imported(s: &mut App) {
     if up(s) == Some(Screen::Zotero) {
         go(s, Screen::System);
     }
@@ -436,7 +436,7 @@ fn place(s: &App, k: &Kit, dark: bool) -> Vec<El> {
         (None, None) if f.counting.is_some() => place,
         (None, None) => place.child(about(&t::library_location_about(lanti_library::project::DEFAULT_REFS), k)),
     };
-    let switch = super::network::Use::Recognize.switch("first-run-recognize", k);
+    let switch = crate::library::network::Use::Recognize.switch("first-run-recognize", k);
     let recog = row().key("first-run-recognize-row").w_full().gap(12.0).items_start().child(switch).child(col().grow(1.0).shrink().min_w(0.0).gap(4.0).child(label(t::library_recognize(), k)).child(about(t::library_recognize_about(), k)));
     vec![
         col().w_full().gap(8.0).child(title(t::library_location().to_string(), dark)).child(text(t::library_welcome_about()).font(k.ty.ui).color(k.c.text_muted).wrap().w_full()),
@@ -463,13 +463,13 @@ fn system(s: &App, k: &Kit, dark: bool) -> Vec<El> {
         let more = if cfg!(windows) { t::welcome_pdf_about_windows() } else { t::welcome_pdf_about() };
         choice("welcome-pdf", f.pdf, t::welcome_pdf(app), more, |s| s.library.first.pdf = !s.library.first.pdf)
     });
-    let files = super::default_files::can_ask().then(|| {
+    let files = crate::library::default_files::can_ask().then(|| {
         let more = if cfg!(windows) { t::welcome_pdf_about_windows() } else { t::library_welcome_files_about() };
         choice("welcome-files", f.files, t::library_welcome_files(app), more, |s| s.library.first.files = !s.library.first.files)
     });
     // In the disk image still: the command would point into it.
-    let moved = super::cli_and_skill::must_move().then(|| about(&t::library_tools_command_move(app), k));
-    let tools = choice("welcome-tools", f.tools, super::cli_and_skill::first_run_words(), t::library_tools_start_about(), |s| s.library.first.tools = !s.library.first.tools);
+    let moved = crate::library::cli_and_skill::must_move().then(|| about(&t::library_tools_command_move(app), k));
+    let tools = choice("welcome-tools", f.tools, crate::library::cli_and_skill::first_run_words(), t::library_tools_start_about(), |s| s.library.first.tools = !s.library.first.tools);
     let stay = ASKS_TO_STAY.then(|| choice("welcome-stay", f.stay, t::library_stay().to_string(), &t::library_stay_about(app), |s| s.library.first.stay = !s.library.first.stay));
     vec![title(t::welcome_system().to_string(), dark)].into_iter().chain(pdf).chain(files).chain([col().w_full().gap(8.0).child(tools).children(moved.map(|m| m.pl(BOX)))]).chain(stay).collect()
 }

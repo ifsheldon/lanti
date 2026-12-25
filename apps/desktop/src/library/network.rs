@@ -4,7 +4,7 @@
 //! updates is beside them and kept by the updater. The CLI has none of this: a command typed is
 //! asked for.
 
-use super::platform;
+use crate::library::platform;
 use lanti_library::ids::Identifier;
 use lanti_library::ingest::{Request, Services};
 use lanti_library::net::{DownloadOptions, Downloaded, Downloader, Net, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolved, Resolver};

@@ -3,7 +3,7 @@
 //! the PDF itself wait behind the Edit button, which puts them in a row of their own under the
 //! toolbar. A PDF from anywhere else has the reader's toolbar as it is.
 
-use super::annotations;
+use crate::library::annotations;
 use crate::app::App;
 use crate::commands::{self, Command};
 use crate::edit::markup::{self, Tool};
@@ -68,7 +68,7 @@ fn set(s: &mut App, to: bool) {
 /// Once a frame: a tool that changes the PDF, taken up by its keys or from a menu, brings the
 /// row out, so it's plain which mode this is and how to leave it.
 pub fn poll(s: &mut App) {
-    if !super::home(s) && reading(s) && (s.edit.cr.on || ROW.iter().any(|id| markup::pressed(s, id)) || crate::edit::stamping::placing(s)) {
+    if !crate::library::home(s) && reading(s) && (s.edit.cr.on || ROW.iter().any(|id| markup::pressed(s, id)) || crate::edit::stamping::placing(s)) {
         set(s, true);
     }
 }
@@ -76,7 +76,7 @@ pub fn poll(s: &mut App) {
 /// The toolbar's own group: the person's tools, those that change the PDF in the row instead.
 pub fn group(s: &App, tools: Vec<&'static Command>) -> Vec<&'static Command> {
     // In the browser too, where every PDF is a paper someone is trying the app on.
-    if !annotations::active(s) && super::ON_DISK {
+    if !annotations::active(s) && crate::library::ON_DISK {
         return tools;
     }
     tools.into_iter().filter(|c| c.tool.is_none_or(|(id, _)| !edits(id))).collect()

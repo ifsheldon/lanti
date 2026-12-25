@@ -3,7 +3,7 @@
 //! (`watch`); these files may be in a huge folder, or on a network drive, and looking at one takes
 //! a few microseconds.
 
-use super::jobs::guarded;
+use crate::library::jobs::guarded;
 use crate::windows::{self, Post};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

@@ -26,9 +26,9 @@
 //!
 //! PDFs outside the library are left to the reader's own session, as upstream has it.
 
-use super::backend::{Backend, News};
+use crate::library::backend::{Backend, News};
 #[cfg(not(target_arch = "wasm32"))]
-use super::jobs::guarded;
+use crate::library::jobs::guarded;
 use crate::app::App;
 use crate::tab::{Fit, Restore, Tab};
 use lanti_library::{kept, reading};
@@ -137,7 +137,7 @@ pub struct Reading {
 }
 
 /// The store, to read from.
-pub(super) fn store(s: &App) -> std::cell::Ref<'_, Remember> {
+pub fn store(s: &App) -> std::cell::Ref<'_, Remember> {
     s.library.backend.remember.borrow()
 }
 
@@ -157,7 +157,7 @@ impl Remember {
     /// The reading status of the attachment with this hash, its item in the project at `root`
     /// and added at `added` (as `metadata.toml` has it): the store's when it has a row, else
     /// the rule's ([`reading::reading_status`]). `None` until both are known, and always without the store.
-    pub(super) fn status(&self, root: &Path, hash: &str, added: Option<&str>) -> Option<Status> {
+    pub fn status(&self, root: &Path, hash: &str, added: Option<&str>) -> Option<Status> {
         if !self.loaded {
             return None;
         }
@@ -168,7 +168,7 @@ impl Remember {
     }
 
     /// The hash of the item's main attachment: `lock.toml`'s, else the one worked out here.
-    pub(super) fn hash_of<'a>(&'a self, item: &'a lanti_library::Item) -> Option<&'a str> {
+    pub fn hash_of<'a>(&'a self, item: &'a lanti_library::Item) -> Option<&'a str> {
         item.main_hash().or_else(|| self.hashes.get(&item.dir.join(item.main_attachment()?)).map(String::as_str))
     }
 
@@ -178,18 +178,18 @@ impl Remember {
     }
 
     /// When the attachment with this hash was last opened (Unix seconds).
-    pub(super) fn opened_at(&self, hash: &str) -> Option<i64> {
+    pub fn opened_at(&self, hash: &str) -> Option<i64> {
         self.kept.get(hash)?.opened
     }
 
     /// The page (0-based) the attachment with this hash was left at.
-    pub(super) fn page(&self, hash: &str) -> Option<u32> {
+    pub fn page(&self, hash: &str) -> Option<u32> {
         self.kept.get(hash)?.place.map(|(page, _)| page)
     }
 
     /// When the store first saw the project at `root`, asking it the first time (with `latest`,
     /// the latest `added` in it as far as known).
-    pub(super) fn first_seen(&mut self, root: &Path, latest: impl FnOnce() -> i64) -> Option<i64> {
+    pub fn first_seen(&mut self, root: &Path, latest: impl FnOnce() -> i64) -> Option<i64> {
         if let Some(t) = self.first_seen.get(root) {
             return Some(*t);
         }
@@ -240,7 +240,7 @@ impl Keeper {
     fn reply(&self, r: Reply) {
         // Not sent: the window has closed its end (it is quitting).
         if self.tx.send(r).is_ok() {
-            super::wake();
+            crate::library::wake();
         }
     }
 
@@ -345,7 +345,7 @@ impl Remember {
             if std::thread::Builder::new().name("state-store".into()).spawn(move || {
                 // Its end lets go of `rtx`, which `pump_remember` sees once it's woken.
                 if guarded(|| worker(path, rx, rtx)).is_err() {
-                    super::wake();
+                    crate::library::wake();
                 }
             }).is_ok() {
                 self.tx = Some(tx);
@@ -361,7 +361,7 @@ impl Remember {
     }
 
     /// The app quitting: the store's thread is given a moment to write what it was sent.
-    pub(super) fn flush(&self) {
+    pub fn flush(&self) {
         if let Some(tx) = &self.tx {
             let (done, wait) = channel();
             if tx.send(Cmd::Flush(done)).is_ok() && wait.recv_timeout(QUIT_WAIT).is_err() {
@@ -373,7 +373,7 @@ impl Remember {
 
     /// Items are elsewhere: the hashes worked out here go with their files, or the next paper at
     /// one's path would have its status and place.
-    pub(super) fn follow(&mut self, moved: &super::moved::Moved) {
+    pub fn follow(&mut self, moved: &crate::library::moved::Moved) {
         self.hashes = std::mem::take(&mut self.hashes).into_iter().map(|(p, h)| (moved.path(&p).unwrap_or(p), h)).collect();
     }
 
@@ -403,7 +403,7 @@ fn hash_of(s: &App, path: &Path) -> Option<String> {
     if let Some(h) = store(s).hashes.get(path) {
         return Some(h.clone());
     }
-    let (dir, file) = super::annotations::attachment_of(path)?;
+    let (dir, file) = crate::library::annotations::attachment_of(path)?;
     let text = std::fs::read_to_string(dir.join(lanti_library::item::LOCK_FILE)).ok()?;
     lanti_library::Lock::parse(&text).ok()?.get(&file)?.hash
 }
@@ -434,7 +434,7 @@ pub fn all_read(s: &App, items: &[&lanti_library::Item]) -> Option<bool> {
 /// its item's project, as rows are keyed (the open project's root when it's in it), and the
 /// item's `added` (Unix seconds), read from its `metadata.toml` now.
 fn origin(s: &App, path: &Path) -> Option<(PathBuf, Option<i64>)> {
-    let (dir, _) = super::annotations::attachment_of(path)?;
+    let (dir, _) = crate::library::annotations::attachment_of(path)?;
     let added = std::fs::read_to_string(dir.join(lanti_library::item::METADATA_FILE))
         .ok()
         .and_then(|t| lanti_library::Metadata::parse(&t).ok())
@@ -454,7 +454,7 @@ fn origin(s: &App, path: &Path) -> Option<(PathBuf, Option<i64>)> {
 pub fn opening(s: &mut App) {
     let Some(t) = s.tabs.last() else { return };
     let (id, path) = (t.id, t.path.clone());
-    if super::annotations::attachment_of(&path).is_none() {
+    if crate::library::annotations::attachment_of(&path).is_none() {
         return;
     }
     store_mut(s).start(s.use_session());
@@ -591,7 +591,7 @@ pub fn arrived(s: &mut App, id: u64, open: Open) {
 }
 
 /// The window closing, or the app quitting: every tab's place.
-pub(super) fn save_all(s: &mut App) {
+pub fn save_all(s: &mut App) {
     let ids: Vec<u64> = s.library.reading.open.keys().copied().collect();
     for id in ids {
         save(s, id);
@@ -600,7 +600,7 @@ pub(super) fn save_all(s: &mut App) {
 
 impl Backend {
     /// The store's answers.
-    pub(super) fn pump_remember(&self) {
+    pub(in crate::library) fn pump_remember(&self) {
         let mut r = self.remember.borrow_mut();
         let mut replies: Vec<Reply> = Vec::new();
         while let Some(rx) = &r.rx {
@@ -779,7 +779,7 @@ pub fn set_status(s: &mut App, hash: &str, st: Status) {
 }
 
 /// What an operation on a project's items makes of what is kept of them.
-pub(super) fn keep(b: &Backend, kept: Vec<kept::Kept>) {
+pub fn keep(b: &Backend, kept: Vec<kept::Kept>) {
     if !kept.is_empty() {
         b.remember.borrow().send(Cmd::Keep(kept));
     }
@@ -789,7 +789,7 @@ pub(super) fn keep(b: &Backend, kept: Vec<kept::Kept>) {
 /// kept for those the store has no place for. One it has nothing of is no longer unread either:
 /// [`reading::read_elsewhere`]. (`Store::read_to`, for a copy the UI reads too.)
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn read_to(b: &Backend, root: &Path, report: &lanti_library_zotero::Report) {
+pub fn read_to(b: &Backend, root: &Path, report: &lanti_library_zotero::Report) {
     let mut r = b.remember.borrow_mut();
     // Before the store's own places are known, one could be taken for missing.
     if !r.loaded {

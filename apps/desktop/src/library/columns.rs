@@ -3,9 +3,9 @@
 //! the rest under More columns), fitting a column to every row, and the ranges the date columns
 //! are filtered by, in a strip over the table where each can be changed or cleared.
 
-use super::table::{CELL_PAD, title_font};
-use super::view::{UNREAD_MARK_W, tag_chips_width};
-use super::{Data, State, TABLE};
+use crate::library::table::{CELL_PAD, title_font};
+use crate::library::view::{UNREAD_MARK_W, tag_chips_width};
+use crate::library::{Data, State, TABLE};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::Item;
@@ -161,7 +161,7 @@ pub fn said<'a>(r: &'a Listing, item: &'a Item, c: Column, read: Option<i64>) ->
         Column::Venue => Cow::Borrowed(&r.venue),
         Column::Tags => Cow::Borrowed(&r.tags),
         Column::Added => Cow::Borrowed(&r.added),
-        Column::ItemType => item.bib.as_ref().map_or(Cow::Borrowed(""), |e| super::by_hand::name(&e.kind)),
+        Column::ItemType => item.bib.as_ref().map_or(Cow::Borrowed(""), |e| crate::library::by_hand::name(&e.kind)),
         c => Cow::Owned(c.text(item, read)),
     }
 }
@@ -184,7 +184,7 @@ fn fit(s: &mut App, columns: &[Column]) {
                 .visible
                 .iter()
                 .map(|&ix| match c {
-                    Column::Title => UNREAD_MARK_W + if super::links::where_it_is(st, &d.lib.items[ix]).is_some() { super::links::MARK_W } else { 0.0 } + measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
+                    Column::Title => UNREAD_MARK_W + if crate::library::links::where_it_is(st, &d.lib.items[ix]).is_some() { crate::library::links::MARK_W } else { 0.0 } + measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
                     Column::Tags => tag_chips_width(&d.lib.items[ix].tags),
                     Column::Attachment => 14.0,
                     c => measure(&cell_text(st, d, ix, c), font),
@@ -196,12 +196,12 @@ fn fit(s: &mut App, columns: &[Column]) {
         })
         .collect();
     if st.backend.trace {
-        super::trace(format_args!("library fitted {} columns to {} rows in {:.1} ms", widths.len(), st.visible.len(), t0.elapsed().as_secs_f64() * 1000.0));
+        crate::library::trace(format_args!("library fitted {} columns to {} rows in {:.1} ms", widths.len(), st.visible.len(), t0.elapsed().as_secs_f64() * 1000.0));
     }
     for (c, w) in widths {
         st.table.set_column_width(c.id(), w);
     }
-    super::save_prefs(s);
+    crate::library::save_prefs(s);
 }
 
 fn measure(s: &str, font: rune::TextStyle) -> f32 {
@@ -244,7 +244,7 @@ pub fn open_menu(s: &mut App, column: &str, at: At) {
                 table.reset_column_order();
             }
             pick(table, picked, &Column::DEFAULT);
-            super::save_prefs(s);
+            crate::library::save_prefs(s);
         }
     });
 }
@@ -293,7 +293,7 @@ pub struct Range {
 }
 
 impl Range {
-    pub(super) fn composing(&self) -> bool {
+    pub fn composing(&self) -> bool {
         self.from.is_composing() || self.to.is_composing()
     }
 
@@ -323,7 +323,7 @@ fn add_range(s: &mut App, c: Column, tx: &mut Tx) {
 /// Drop the range on `c`, or every one.
 pub fn clear_range(s: &mut App, c: Option<Column>, tx: &mut Tx) {
     s.library.ranges.retain(|r| c.is_some_and(|c| r.column != c));
-    super::narrowed(s, tx);
+    crate::library::narrowed(s, tx);
 }
 
 fn field_key(c: Column, to: bool) -> String {
@@ -376,7 +376,7 @@ fn field(r: &Range, to: bool, k: &Kit) -> El {
         .color(c.text_base)
         .caret(c.text_base, k.selection())
         .on_edit_opt(move |s: &mut App| s.library.ranges.iter_mut().find(|r| r.column == col).map(|r| if to { &mut r.to } else { &mut r.from }))
-        .on_input_change(|s: &mut App, tx: &mut Tx| super::narrowed(s, tx))
+        .on_input_change(|s: &mut App, tx: &mut Tx| crate::library::narrowed(s, tx))
         .on_input_key(|_s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
             let done = matches!(ev.key, rune::Key::Escape | rune::Key::Enter);
             if done {

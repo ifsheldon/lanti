@@ -6,12 +6,12 @@
 //! `Item`, the watcher reads the item again when the file changes), so the offer outlives a
 //! restart. What fails says why in the error pill.
 
-use super::backend::{Backend, News};
-use super::field_editor::Typed;
-use super::editing;
-use super::jobs::Job;
-use super::moved::Moved;
-use super::{Failed, network, platform};
+use crate::library::backend::{Backend, News};
+use crate::library::field_editor::Typed;
+use crate::library::editing;
+use crate::library::jobs::Job;
+use crate::library::moved::Moved;
+use crate::library::{Failed, network, platform};
 use crate::app::App;
 use crate::windows::Id;
 use reader_i18n::t;
@@ -49,7 +49,7 @@ impl Completing {
     }
 
     /// Items are elsewhere now perhaps.
-    pub(super) fn follow(&mut self, moved: &Moved) {
+    pub fn follow(&mut self, moved: &Moved) {
         let follow = |it: &mut Item| {
             let Some(dir) = moved.path(&it.dir) else { return false };
             if let Some((root, What::Item(key))) = moved.what(&it.root, &What::Item(it.key.clone())) {
@@ -67,7 +67,7 @@ impl Completing {
     }
 
     /// The items in `dirs` are in the trash: those waiting aren't looked up any more.
-    pub(super) fn trashed(&mut self, dirs: &[PathBuf]) {
+    pub fn trashed(&mut self, dirs: &[PathBuf]) {
         self.waiting.retain(|it| !dirs.contains(&it.dir));
     }
 
@@ -110,7 +110,7 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
 
 impl Backend {
     /// The answer: the item read again and its fetched BibTeX kept; or why not.
-    pub(super) fn pump_complete(&self) {
+    pub(in crate::library) fn pump_complete(&self) {
         let (Item { window, dir, key, root, .. }, r) = {
             let mut c = self.completing.borrow_mut();
             let Some(r) = c.running.as_ref().and_then(|(_, job)| job.poll()) else { return };
@@ -127,7 +127,7 @@ impl Backend {
         match r {
             Ok(done) => {
                 // Kept for its project, even if no window shows it any more.
-                super::remember::keep(self, done.kept);
+                crate::library::remember::keep(self, done.kept);
                 self.reload(&root, &[done.dir]);
             }
             Err(e) => {
@@ -135,7 +135,7 @@ impl Backend {
                 let off = matches!(&e, AddError::Failed(e) if e.code == NetErrorKind::SwitchedOff.code());
                 let why = match e {
                     AddError::Duplicate { key: other, .. } | AddError::OtherVersion { key: other, .. } => t::library_duplicate(&other),
-                    AddError::Failed(e) => super::errors::why(&e),
+                    AddError::Failed(e) => crate::library::errors::why(&e),
                 };
                 tracing::warn!("couldn't complete {}: {why}", dir.display());
                 let (title, details) = if off { (why, None) } else { (t::library_couldnt_complete(&key), Some(why)) };

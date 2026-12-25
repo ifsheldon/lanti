@@ -13,29 +13,29 @@ use std::time::Duration;
 pub struct Import;
 
 pub fn start(_s: &mut App, _tx: &mut Tx) {}
-pub(super) fn from_welcome(_s: &mut App) {}
-pub(super) fn find() {}
-pub(super) fn here() -> bool {
+pub fn from_welcome(_s: &mut App) {}
+pub fn find() {}
+pub fn here() -> bool {
     false
 }
-pub(super) fn news() -> bool {
+pub fn news() -> bool {
     false
 }
-pub(super) fn button(_k: &Kit) -> Option<El> {
+pub fn button(_k: &Kit) -> Option<El> {
     None
 }
-pub(super) fn layer(_s: &App, _k: &Kit, _layer: &mut Vec<El>) {}
-pub(super) fn on_quit(_backend: &Backend) {}
+pub fn layer(_s: &App, _k: &Kit, _layer: &mut Vec<El>) {}
+pub fn on_quit(_backend: &Backend) {}
 
 impl Backend {
-    pub(super) fn importing(&self, _root: &Path) -> bool {
+    pub(in crate::library) fn importing(&self, _root: &Path) -> bool {
         false
     }
-    pub(super) fn left_to_import(&self) -> usize {
+    pub(in crate::library) fn left_to_import(&self) -> usize {
         0
     }
-    pub(super) fn hand_over_import(&self, _from: Id, _to: Id) {}
-    pub(super) fn pump_import(&self) -> Option<Duration> {
+    pub(in crate::library) fn hand_over_import(&self, _from: Id, _to: Id) {}
+    pub(in crate::library) fn pump_import(&self) -> Option<Duration> {
         None
     }
 }

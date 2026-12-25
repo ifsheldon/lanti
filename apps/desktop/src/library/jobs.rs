@@ -1,6 +1,6 @@
 //! Work of the library's off the UI thread, and the one answer it comes to.
 
-use super::wake;
+use crate::library::wake;
 use crate::windows::{Id, Windows};
 use lanti_library::Error;
 use std::panic::{AssertUnwindSafe, catch_unwind};

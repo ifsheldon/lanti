@@ -24,12 +24,12 @@
 //! What is out of view is the back end's ([`Pending`], in `backend::Backend`), so an item deleted in one
 //! window is out of view in every one.
 
-use super::backend::{Backend, News};
-use super::jobs::Job;
-use super::moves::{self, TakeOut, Todo};
-use super::undo::{Done, Undos};
-use super::moved::Moved;
-use super::{Failed, notice, remember};
+use crate::library::backend::{Backend, News};
+use crate::library::jobs::Job;
+use crate::library::moves::{self, TakeOut, Todo};
+use crate::library::undo::{Done, Undos};
+use crate::library::moved::Moved;
+use crate::library::{Failed, notice, remember};
 use crate::app::App;
 use crate::windows::Id;
 use lanti_library::delete::{self, Deleted, Plan};
@@ -44,7 +44,7 @@ use rune::time::Instant;
 use std::time::Duration;
 
 /// One Delete.
-pub(super) struct Batch {
+pub struct Batch {
     /// The project its items are in.
     root: PathBuf,
     /// The collection deleted; none: items.
@@ -56,7 +56,7 @@ pub(super) struct Batch {
 
 impl Batch {
     /// Items' folders, or collections' whole, are elsewhere now: it takes them from there.
-    pub(super) fn follow(&mut self, moved: &Moved) {
+    pub fn follow(&mut self, moved: &Moved) {
         self.plan.follow(&moved.folders);
         if let Some(c) = &mut self.collection {
             moved.follow_name(&self.root, c);
@@ -113,7 +113,7 @@ static DELETED: Mutex<Option<HashSet<(PathBuf, String)>>> = Mutex::new(None);
 
 /// Whether the collection `path` of the project at `root` was deleted, or is under one that was,
 /// its folder perhaps still there.
-pub(super) fn deleted(root: &Path, path: &str) -> bool {
+pub fn deleted(root: &Path, path: &str) -> bool {
     DELETED.lock().unwrap_or_else(PoisonError::into_inner).as_ref().is_some_and(|out| covers(out, root, path))
 }
 
@@ -152,7 +152,7 @@ impl Pending {
 
     /// Whether `item`, itself in view, is in the collection `within` only by what is in one that
     /// is out of view: a link in it, or its own folder there when it's linked elsewhere.
-    pub(super) fn leaves(&self, root: &Path, item: &Item, within: &[String]) -> bool {
+    pub fn leaves(&self, root: &Path, item: &Item, within: &[String]) -> bool {
         if self.hidden_collections.is_empty() || item.links.is_empty() {
             return false;
         }
@@ -161,12 +161,12 @@ impl Pending {
         item.collections().filter(|c| c.starts_with(within)).all(hidden)
     }
 
-    pub(super) fn rev(&self) -> u64 {
+    pub fn rev(&self) -> u64 {
         self.rev
     }
 
     /// Window `from` closed: what the trash refuses is said in `to`.
-    pub(super) fn hand_over(&mut self, from: Id, to: Id) {
+    pub fn hand_over(&mut self, from: Id, to: Id) {
         for g in self.going.iter_mut().filter(|g| g.window == from) {
             g.window = to;
         }
@@ -193,7 +193,7 @@ impl Pending {
 
     /// Items and collections are elsewhere now, those `waiting` told already. Where they were
     /// stays out of view as well, for the rows read before.
-    pub(super) fn follow(&mut self, waiting: &Undos, moved: &Moved) {
+    pub fn follow(&mut self, waiting: &Undos, moved: &Moved) {
         for g in &mut self.going {
             g.batch.follow(moved);
         }
@@ -219,7 +219,7 @@ fn out_of_view(plan: &Plan) -> impl Iterator<Item = &PathBuf> {
 
 /// What `d`'s counts leave out, if the items (`data_rev`) or what's out of view changed since
 /// `was` was counted.
-pub(super) fn recount(p: &Pending, was: &mut Counts, d: &super::Data, data_rev: u64) {
+pub fn recount(p: &Pending, was: &mut Counts, d: &crate::library::Data, data_rev: u64) {
     if was.at == (data_rev, p.rev) {
         return;
     }
@@ -258,15 +258,15 @@ pub fn hides(s: &App, dir: &Path) -> bool {
     s.library.backend.trash.borrow().hides(dir)
 }
 
-/// The items Delete acts on: the selection's targets (`super::targets`), as folders and keys.
+/// The items Delete acts on: the selection's targets (`crate::library::targets`), as folders and keys.
 pub fn targets(s: &App) -> Vec<(PathBuf, String)> {
-    super::targets(s).into_iter().map(|it| (it.dir.clone(), it.key.clone())).filter(|(dir, _)| !hides(s, dir)).collect()
+    crate::library::targets(s).into_iter().map(|it| (it.dir.clone(), it.key.clone())).filter(|(dir, _)| !hides(s, dir)).collect()
 }
 
 /// The row menu's Move to Trash: the targets themselves, wherever they are, links or not; not
 /// another project's, which are never this one's to delete.
 pub fn trash_targets(s: &mut App, tx: &mut Tx) {
-    let theirs: HashSet<PathBuf> = super::targets(s).into_iter().filter(|i| i.outside).map(|i| i.dir.clone()).collect();
+    let theirs: HashSet<PathBuf> = crate::library::targets(s).into_iter().filter(|i| i.outside).map(|i| i.dir.clone()).collect();
     let items: Vec<_> = targets(s).into_iter().filter(|(dir, _)| !theirs.contains(dir)).collect();
     delete(s, &items, false, tx);
 }
@@ -284,12 +284,12 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
     let dirs: HashSet<PathBuf> = items.iter().map(|(d, _)| d.clone()).collect();
     let picked = s.library.pick.parts().unwrap_or_default();
     let (linked, items): (Vec<&Item>, Vec<&Item>) = d.lib.items.iter().filter(|i| dirs.contains(&i.dir)).partition(|i| by_place && i.is_linked_in(&picked));
-    let links = super::links::links_in(&s.library, &linked, &picked);
+    let links = crate::library::links::links_in(&s.library, &linked, &picked);
     // The other collections they are in, which they leave too.
     let mut others: Vec<&Collection> = items.iter().filter(|i| !i.links.is_empty()).flat_map(|i| i.collections()).filter(|c| !c.is_empty() && **c != picked).collect();
     others.sort_unstable();
     others.dedup();
-    let others: Vec<String> = others.into_iter().map(super::links::shown).collect();
+    let others: Vec<String> = others.into_iter().map(crate::library::links::shown).collect();
     let first = items.first().map_or_default(|i| i.key.clone());
     let going: Vec<PathBuf> = items.into_iter().map(|i| i.dir.clone()).collect();
     let plan = match (!going.is_empty()).then(|| delete::plan(&d.lib, &going, &[])).transpose() {
@@ -312,7 +312,7 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
 
 /// The items in `going` are about to leave the table: the cursor to the row after the last of
 /// them (or before the first), so the keys go on from there.
-pub(super) fn step_past(st: &mut super::State, going: &HashSet<PathBuf>) {
+pub fn step_past(st: &mut crate::library::State, going: &HashSet<PathBuf>) {
     let next = st.data.as_ref().and_then(|d| {
         let pos: Vec<usize> = st.visible.iter().enumerate().filter(|&(_, &i)| going.contains(&d.lib.items[i].dir)).map(|(p, _)| p).collect();
         let last = *pos.last()?;
@@ -333,8 +333,8 @@ pub(super) fn step_past(st: &mut super::State, going: &HashSet<PathBuf>) {
 pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
     let Some(d) = s.library.data.as_ref().filter(|_| !s.library.stale()) else { return };
     let root = d.lib.project.root.clone();
-    let name = super::collections::name(path);
-    let mut plan = match delete::plan(&d.lib, &[], &[super::collections::parts(path)]) {
+    let name = crate::library::collections::name(path);
+    let mut plan = match delete::plan(&d.lib, &[], &[crate::library::collections::parts(path)]) {
         Ok(plan) => plan,
         // Gone from the disk already.
         Err(e) if e.code == "no_such_collection" => return,
@@ -356,10 +356,10 @@ pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
 }
 
 fn refuse(s: &mut App, title: String, e: &Error) {
-    s.library.failed = Some(Failed { title, details: Some(super::errors::why(e)), shown: false });
+    s.library.failed = Some(Failed { title, details: Some(crate::library::errors::why(e)), shown: false });
 }
 
-impl super::State {
+impl crate::library::State {
     /// A Delete of this window's: out of view in every window, its pill here.
     fn put_out(&mut self, root: PathBuf, collection: Option<String>, plan: Plan, words: String, tx: &mut Tx) {
         let batch = Batch { root, collection, plan };
@@ -372,7 +372,7 @@ impl super::State {
 
     /// What is out of view changed, here or in another window: the rows and the counts again.
     /// True when it had.
-    pub(super) fn hidden_changed(&mut self) -> bool {
+    pub fn hidden_changed(&mut self) -> bool {
         let rev = self.backend.trash.borrow().rev();
         if std::mem::replace(&mut self.trash_seen, rev) == rev {
             return false;
@@ -380,10 +380,10 @@ impl super::State {
         // The sidebar's pick goes up to where a collection deleted was: its parent, else All items.
         if let Some(d) = &self.data {
             let p = self.backend.trash.borrow();
-            while let super::Pick::Collection(c) = &self.pick
+            while let crate::library::Pick::Collection(c) = &self.pick
                 && p.hides_collection(&d.lib.project.root, c)
             {
-                self.pick = super::collections::parent(c).map_or(super::Pick::All, |up| super::Pick::Collection(up.to_string()));
+                self.pick = crate::library::collections::parent(c).map_or(crate::library::Pick::All, |up| crate::library::Pick::Collection(up.to_string()));
             }
         }
         self.refilter();
@@ -406,7 +406,7 @@ pub fn delete_selected(s: &mut App, tx: &mut Tx) {
 }
 
 /// Undo: the rows of `b`, out of the list already, are back, the first of them selected.
-pub(super) fn undo(s: &mut App, b: &Batch) {
+pub fn undo(s: &mut App, b: &Batch) {
     let st = &mut s.library;
     st.backend.trash.borrow_mut().show(&st.backend.undo.borrow());
     st.backend.redraw();
@@ -425,7 +425,7 @@ pub(super) fn undo(s: &mut App, b: &Batch) {
 
 /// Where a paper that is being added again was.
 #[derive(PartialEq, Eq)]
-pub(super) enum Was {
+pub enum Was {
     /// In view, or within its Undo's time and in view again.
     Here,
     /// On its way to the trash: what's asked for has to wait for the answer.
@@ -434,7 +434,7 @@ pub(super) enum Was {
 
 /// The item in `dir` is wanted after all (the same paper is being added): its Delete, when it is
 /// still within its Undo's time, is taken back for it; a collection's, whole.
-pub(super) fn take_back(s: &mut App, dir: &Path) -> Was {
+pub fn take_back(s: &mut App, dir: &Path) -> Was {
     let st = &mut s.library;
     {
         let mut p = st.backend.trash.borrow_mut();
@@ -507,14 +507,14 @@ fn refused(plan: &Plan, e: &Error) -> Deleted {
 /// Undo can't be offered for a project no longer shown.
 pub fn flush(s: &App) {
     s.library.backend.undo.borrow_mut().hurry(Some(s.library.me));
-    super::wake();
+    crate::library::wake();
 }
 
 impl Backend {
     /// Batches whose time is up handed to the trash, and the trash's answers: the folders gone
     /// dropped from the table, any it refused back in view with an error pill. The answers are
     /// waited for, `wait` in all. How long until the next one's time.
-    pub(super) fn pump_trash(&self, wait: Duration) -> Option<Duration> {
+    pub(in crate::library) fn pump_trash(&self, wait: Duration) -> Option<Duration> {
         let now = Instant::now();
         // What is on its way to somewhere else gets there first: a Delete is done where it is.
         let moving = self.moves.borrow().busy();
@@ -561,7 +561,7 @@ impl Backend {
     /// Quitting without waiting any longer: every Delete goes to the trash now, and is waited for
     /// until `until`, so that what is kept of its items goes too. One that isn't done by then
     /// isn't done.
-    pub(super) fn quit_trash(&self, until: Instant) {
+    pub(in crate::library) fn quit_trash(&self, until: Instant) {
         self.undo.borrow_mut().hurry(None);
         self.pump_trash(Duration::ZERO);
         self.pump_trash(until.saturating_duration_since(Instant::now()));
@@ -573,7 +573,7 @@ impl Backend {
     }
 
     /// Deletes are waiting for their Undo's time, or on their way.
-    pub(super) fn deleting(&self) -> bool {
+    pub(in crate::library) fn deleting(&self) -> bool {
         self.undo.borrow().deletes().next().is_some() || !self.trash.borrow().going.is_empty()
     }
 
@@ -589,7 +589,7 @@ impl Backend {
             self.completing.borrow_mut().trashed(&gone);
             self.tell_others(None, || News::Trashed(gone.clone()));
         }
-        let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, super::errors::why(&e)))).collect();
+        let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, crate::library::errors::why(&e)))).collect();
         if let Some((key, _)) = refused.first() {
             let why = refused.iter().map(|(k, e)| format!("{k}: {e}")).collect::<Vec<_>>().join("\n");
             tracing::warn!("couldn't move to the trash: {why}");
@@ -603,14 +603,14 @@ impl Backend {
     /// A collection's folders' answer: the sidebar shows it again (gone, or back when the trash
     /// refused it), read again where its project shows.
     fn collection_trashed(&self, g: &Going, path: &str, went: Vec<(PathBuf, Result<(), Error>)>) {
-        let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {}", f.display(), super::errors::why(&e)))).collect();
+        let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {}", f.display(), crate::library::errors::why(&e)))).collect();
         if !refused.is_empty() {
             let why = refused.join("\n");
             tracing::warn!("couldn't move a collection to the trash: {why}");
-            let name = super::collections::name(path);
+            let name = crate::library::collections::name(path);
             self.tell(g.window, News::Failed(Failed { title: words::couldnt(name), details: Some(why), shown: false }));
         } else {
-            self.clip.borrow_mut().trashed(&g.batch.root, &[What::Collection(super::collections::parts(path))]);
+            self.clip.borrow_mut().trashed(&g.batch.root, &[What::Collection(crate::library::collections::parts(path))]);
         }
         self.rescan(&g.batch.root);
         self.redraw();

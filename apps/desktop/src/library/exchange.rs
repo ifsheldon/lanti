@@ -6,9 +6,9 @@
 //! read and written on a thread, and what came of it is said in the library's notice (or its error
 //! pill), over the paper too when it was asked for there.
 
-use super::jobs::Job;
-use super::moved::Moved;
-use super::{Failed, annotations, ask, errors, notice};
+use crate::library::jobs::Job;
+use crate::library::moved::Moved;
+use crate::library::{Failed, annotations, ask, errors, notice};
 use crate::app::App;
 use lanti_library::{annotate, fsio, xfdf};
 use lanti_library_pdf::exchange::{self, Differs, Source};
@@ -31,8 +31,8 @@ pub struct Paper {
 
 impl Paper {
     /// Its main PDF.
-    pub(super) fn of(item: &lanti_library::Item) -> Option<Paper> {
-        let path = super::main_attachment(item)?;
+    pub fn of(item: &lanti_library::Item) -> Option<Paper> {
+        let path = crate::library::main_attachment(item)?;
         Some(Paper { dir: item.dir.clone(), key: item.key.clone(), file: path.file_name()?.to_string_lossy().into_owned() })
     }
 
@@ -40,23 +40,23 @@ impl Paper {
         self.dir.join(&self.file)
     }
 
-    pub(super) fn follow(&mut self, moved: &Moved) {
+    pub fn follow(&mut self, moved: &Moved) {
         let Some(now) = moved.path(&self.path()) else { return };
         if let Some(dir) = now.parent() {
-            *self = Paper { dir: dir.to_path_buf(), key: super::name_of(dir), file: super::name_of(&now) };
+            *self = Paper { dir: dir.to_path_buf(), key: crate::library::name_of(dir), file: crate::library::name_of(&now) };
         }
     }
 }
 
 /// Where marks come from.
 #[derive(Clone)]
-pub(super) enum From {
+pub enum From {
     File(PathBuf),
     /// The paper's own PDF.
     Itself,
 }
 
-pub(super) enum News {
+pub enum News {
     Exported { count: usize, left: usize, to: PathBuf },
     Imported { paper: Paper, done: exchange::Imported },
     Differ { paper: Paper, from: From, count: usize },
@@ -66,7 +66,7 @@ pub(super) enum News {
 }
 
 /// What a thread did, if there's something to say of it; or why it couldn't.
-pub(super) type Done = Result<Option<News>, String>;
+pub type Done = Result<Option<News>, String>;
 
 #[derive(Default)]
 pub struct Exchange {
@@ -80,15 +80,15 @@ pub struct Exchange {
 
 impl Exchange {
     /// The papers its questions are about are elsewhere now perhaps.
-    pub(super) fn follow(&mut self, moved: &Moved) {
+    pub fn follow(&mut self, moved: &Moved) {
         self.marked.iter_mut().map(|(p, _)| p).chain(self.differ.iter_mut().map(|(p, ..)| p)).for_each(|p| p.follow(moved));
     }
 }
 
 /// The paper in view, or the one item selected in the library.
 fn paper(s: &App) -> Option<Paper> {
-    if super::shown(s) {
-        let [one] = super::targets(s)[..] else { return None };
+    if crate::library::shown(s) {
+        let [one] = crate::library::targets(s)[..] else { return None };
         return Paper::of(one);
     }
     let m = annotations::mode(s, s.active).filter(|m| !m.shown.gone)?;
@@ -96,17 +96,17 @@ fn paper(s: &App) -> Option<Paper> {
 }
 
 pub fn can(s: &App) -> bool {
-    super::ON_DISK && paper(s).is_some()
+    crate::library::ON_DISK && paper(s).is_some()
 }
 
 /// The paper in view has annotations of its own PDF's.
 pub fn can_bring_own(s: &App) -> bool {
-    can(s) && !super::shown(s) && annotations::has_own(s, s.active)
+    can(s) && !crate::library::shown(s) && annotations::has_own(s, s.active)
 }
 
 fn run(s: &mut App, title: &'static str, f: impl FnOnce() -> Done + Send + 'static) {
     s.library.backend.exchanging.borrow_mut().add(s.library.me, title, Job::spawn("library-exchange", f));
-    s.library.exchange.reading = !super::shown(s);
+    s.library.exchange.reading = !crate::library::shown(s);
 }
 
 // ---- Out ----
@@ -129,7 +129,7 @@ fn save_marked(s: &mut App, tx: &mut Tx) {
     save(t::library_export_marked_long(), format!("{}-annotated.pdf", paper.key), ("PDF", &["pdf"]), tx, move |s, to| {
         run(s, t::library_couldnt_export_annotations(), move || {
             annotations::guard(&to).map_err(|e| e.to_string())?;
-            let f = annotate::read(&paper.dir).map_err(|e| super::errors::why(&e))?;
+            let f = annotate::read(&paper.dir).map_err(|e| crate::library::errors::why(&e))?;
             let (_, mut edit) = open(&paper.path())?;
             let done = exchange::draw_on(&mut edit, &f, &paper.file, embed).map_err(|e| e.message)?;
             // Rewritten: an update after the paper would keep what was taken off its pages.
@@ -145,9 +145,9 @@ pub fn export(s: &mut App, tx: &mut Tx) {
     save(t::library_export_xfdf_long(), format!("{}.xfdf", paper.key), ("XFDF", &["xfdf"]), tx, move |s, to| {
         run(s, t::library_couldnt_export_annotations(), move || {
             annotations::guard(&to).map_err(|e| e.to_string())?;
-            let f = annotate::read(&paper.dir).map_err(|e| super::errors::why(&e))?;
+            let f = annotate::read(&paper.dir).map_err(|e| crate::library::errors::why(&e))?;
             let out = xfdf::write(&f.annotations, &paper.file);
-            fsio::save(&to, out.xml.as_bytes()).map_err(|e| super::errors::why(&e))?;
+            fsio::save(&to, out.xml.as_bytes()).map_err(|e| crate::library::errors::why(&e))?;
             Ok(Some(News::Exported { count: out.count, left: out.unlocated + out.skipped.values().sum::<usize>(), to }))
         });
     });
@@ -199,7 +199,7 @@ pub fn dropped(s: &mut App, files: &[PathBuf], item: usize) -> bool {
 
 /// Dropped on the paper being read.
 pub fn dropped_on_page(s: &mut App, files: &[PathBuf]) -> bool {
-    if super::shown(s) || !all_xfdf(files) {
+    if crate::library::shown(s) || !all_xfdf(files) {
         return false;
     }
     let Some(p) = paper(s) else { return false };
@@ -218,7 +218,7 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
         let (doc, edit) = open(&paper.path())?;
         let brought = match &from {
             From::Itself => {
-                let f = annotate::read(&paper.dir).map_err(|e| super::errors::why(&e))?;
+                let f = annotate::read(&paper.dir).map_err(|e| crate::library::errors::why(&e))?;
                 exchange::bring(&edit, &inspect(&doc)?, &f.hidden(&paper.file), which)
             }
             From::File(p) if lanti_library::ingest::looks_like_pdf(p).unwrap_or(false) => {
@@ -226,14 +226,14 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
                 exchange::bring(&edit, &inspect(&doc)?, &[], which)
             }
             From::File(p) => {
-                let bytes = std::fs::read(p).map_err(|e| super::errors::why_io(p, e))?;
-                Ok(xfdf::read_bytes(&bytes).map_err(|e| super::errors::why(&e))?.into())
+                let bytes = std::fs::read(p).map_err(|e| crate::library::errors::why_io(p, e))?;
+                Ok(xfdf::read_bytes(&bytes).map_err(|e| crate::library::errors::why(&e))?.into())
             }
         };
         Ok(Some(match brought {
             Err(Differs(count)) => News::Differ { paper, from, count },
             Ok(b) => {
-                let done = exchange::import(&paper.dir, &paper.file, (&doc, &edit), b, false).map_err(|e| super::errors::why(&e))?;
+                let done = exchange::import(&paper.dir, &paper.file, (&doc, &edit), b, false).map_err(|e| crate::library::errors::why(&e))?;
                 News::Imported { paper, done }
             }
         }))
@@ -264,7 +264,7 @@ fn came(paper: &Paper) -> Result<bool, String> {
 }
 
 /// The notice's button: those papers' annotations brought in.
-pub(super) fn bring_all(s: &mut App, papers: Vec<Paper>) {
+pub fn bring_all(s: &mut App, papers: Vec<Paper>) {
     for p in papers {
         bring(s, p, From::Itself, Some(Source::Embedded));
     }
@@ -284,7 +284,7 @@ pub fn poll(s: &mut App) -> bool {
     for n in news {
         match n {
             News::Exported { count, left, to } => {
-                let mut words = t::library_exported_annotations(count as u64, super::name_of(&to));
+                let mut words = t::library_exported_annotations(count as u64, crate::library::name_of(&to));
                 if left > 0 {
                     words = format!("{words} {}", t::library_annotations_not_exported(left as u64));
                 }
@@ -331,11 +331,11 @@ pub fn poll(s: &mut App) -> bool {
 
 /// Over the paper, when it was asked for there: what the library would say.
 pub fn pills(s: &App, k: &Kit) -> Vec<El> {
-    let marks = super::annotations::error_pill(s, k);
+    let marks = crate::library::annotations::error_pill(s, k);
     if !s.library.exchange.reading {
         return marks.into_iter().collect();
     }
-    marks.into_iter().chain(notice::pill(s, k)).chain(super::view::failed_pill(s, k)).collect()
+    marks.into_iter().chain(notice::pill(s, k)).chain(crate::library::view::failed_pill(s, k)).collect()
 }
 
 // ---- The dialogs ----
@@ -367,7 +367,7 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .build(k, layer);
     } else if let Some((_, from, count)) = s.library.exchange.differ.front() {
         let of = match from {
-            From::File(p) => Some(super::name_of(p)),
+            From::File(p) => Some(crate::library::name_of(p)),
             From::Itself => None,
         };
         let of = of.map(|n| text(n).font(k.ty.small).color(k.c.text_muted).truncate().w_full().px(16.0));

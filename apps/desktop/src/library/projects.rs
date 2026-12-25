@@ -1,22 +1,22 @@
 //! The projects the app knows (the registry, spec 2 and 8): reading it, switching between them,
 //! the switcher's menu, and choosing a folder to add as a project.
 
-use super::backend::Known;
-use super::jobs::Job;
-use super::errors::{why, why_at};
-use super::{Failed, Load, export, ingest, save_prefs, show, trash};
+use crate::library::backend::Known;
+use crate::library::jobs::Job;
+use crate::library::errors::{why, why_at};
+use crate::library::{Failed, Load, export, ingest, save_prefs, show, trash};
 use crate::app::App;
 use lanti_library::guard;
 use lanti_library::registry::{KnownProject, Registry};
 use rune::Tx;
 use std::path::{Path, PathBuf};
 
-pub(super) fn registry_path() -> Option<PathBuf> {
+pub fn registry_path() -> Option<PathBuf> {
     Registry::path(crate::brand::BUNDLE_ID)
 }
 
 /// The registry as it is on disk: the projects, global first.
-pub(super) fn read_registry() -> Known {
+pub fn read_registry() -> Known {
     let reg = registry_path().map(|p| Registry::load(&p));
     let (mut projects, global, unread) = match reg {
         Some(Ok(r)) => (r.projects(), r.global(), false),
@@ -65,15 +65,15 @@ pub fn project_menu(s: &mut App, _tx: &mut Tx) {
         }
         rows = rows.item(it);
     }
-    let rows = rows.group().item(MenuItem::new("add", reader_i18n::t::library_add_project()).icon(&rune_theme_opencode::icons::FOLDER_ADD_LEFT)).item_if(super::ON_DISK && st.data.is_some(), MenuItem::new("folder", reader_i18n::t::library_import_folder()).icon(&rune_theme_opencode::icons::FOLDER)).item_if(super::ON_DISK && st.data.is_some(), MenuItem::new("zotero", reader_i18n::t::library_import_zotero()).icon(&rune_theme_opencode::icons::ARROW_DOWN_TO_LINE)).item_if(st.data.is_some(), MenuItem::new("export", reader_i18n::t::library_export_bib())).done();
+    let rows = rows.group().item(MenuItem::new("add", reader_i18n::t::library_add_project()).icon(&rune_theme_opencode::icons::FOLDER_ADD_LEFT)).item_if(crate::library::ON_DISK && st.data.is_some(), MenuItem::new("folder", reader_i18n::t::library_import_folder()).icon(&rune_theme_opencode::icons::FOLDER)).item_if(crate::library::ON_DISK && st.data.is_some(), MenuItem::new("zotero", reader_i18n::t::library_import_zotero()).icon(&rune_theme_opencode::icons::ARROW_DOWN_TO_LINE)).item_if(st.data.is_some(), MenuItem::new("export", reader_i18n::t::library_export_bib())).done();
     let paths: Vec<PathBuf> = st.projects.iter().map(|p| p.path.clone()).collect();
     crate::own_menu::open(s, reader_i18n::t::library_switch_project(), rows, At::Under("library-projects".into()), move |s, picked, tx| {
         if picked == "add" {
             choose_folder(s, tx, false);
         } else if picked == "folder" {
-            super::import_folder(s, tx);
+            crate::library::import_folder(s, tx);
         } else if picked == "zotero" {
-            super::import_zotero(s, tx);
+            crate::library::import_zotero(s, tx);
         } else if picked == "export" {
             export::start(s, tx);
         } else if let Some(p) = picked.strip_prefix('p').and_then(|n| n.parse::<usize>().ok()).and_then(|i| paths.get(i)) {
@@ -84,7 +84,7 @@ pub fn project_menu(s: &mut App, _tx: &mut Tx) {
 
 /// How the switcher names a project: the registry's name, the marker's, else the folder's.
 pub fn project_name(p: &KnownProject) -> String {
-    p.name.clone().unwrap_or_else(|| super::name_of(&p.path))
+    p.name.clone().unwrap_or_else(|| crate::library::name_of(&p.path))
 }
 
 /// The project this window shows.
@@ -125,7 +125,7 @@ pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
 pub type Added = Result<PathBuf, String>;
 
 /// `dir` as a project, and the library shows it; why not when it can't be one.
-pub(super) fn add(s: &mut App, dir: &Path, global: bool) {
+pub fn add(s: &mut App, dir: &Path, global: bool) {
     let dir = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());
     let job = Job::spawn("library-project", move || match use_folder(&dir, global, false) {
         Ok(()) => Ok(dir),
@@ -134,7 +134,7 @@ pub(super) fn add(s: &mut App, dir: &Path, global: bool) {
     s.library.backend.adding.borrow_mut().add(s.library.me, reader_i18n::t::library_couldnt_add_project(), job);
 }
 
-pub(super) fn poll(s: &mut App) -> bool {
+pub fn poll(s: &mut App) -> bool {
     let backend = &s.library.backend;
     let Some((title, r)) = backend.adding.borrow_mut().poll(s.library.me, &backend.windows) else { return false };
     match r.unwrap_or_else(|e| Err(why(&e))) {
@@ -148,7 +148,7 @@ pub(super) fn poll(s: &mut App) -> bool {
 }
 
 /// The registry has the project at `dir` now: the library shows it.
-pub(super) fn added(s: &mut App, dir: PathBuf) {
+pub fn added(s: &mut App, dir: PathBuf) {
     s.library.backend.read_registry();
     s.library.take_projects();
     switch(s, dir);
@@ -164,7 +164,7 @@ pub struct Refused {
 impl Refused {
     /// `None` when `e` is something else, or about a file that isn't in `dir` (the registry's).
     pub fn new(e: &lanti_library::Error, dir: &Path) -> Option<Refused> {
-        if !e.is_denied() || super::errors::in_use(e) || !e.path.as_ref().is_some_and(|p| p.starts_with(dir)) {
+        if !e.is_denied() || crate::library::errors::in_use(e) || !e.path.as_ref().is_some_and(|p| p.starts_with(dir)) {
             return None;
         }
         let app = crate::i18n::display_name();
@@ -178,7 +178,7 @@ impl Refused {
 /// the global project when asked, or when it's the first. One that is there must open: a folder
 /// the system keeps the app out of is refused here, where another can be chosen. `anew`: a damaged
 /// registry, which the person was told of, is put aside for a new one; else it is refused.
-pub(super) fn use_folder(dir: &Path, global: bool, anew: bool) -> lanti_library::Result<()> {
+pub fn use_folder(dir: &Path, global: bool, anew: bool) -> lanti_library::Result<()> {
     let marker = crate::brand::PROJECT_FILE;
     // The registry first: one that can't be read leaves the folder as it was.
     let path = registry_path().ok_or_else(|| lanti_library::Error::new("io", "no config folder"))?;

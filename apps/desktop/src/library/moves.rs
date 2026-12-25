@@ -9,11 +9,11 @@
 //! The first time a copy or a link is made (and each time, until told not to) a dialog says what
 //! it is, before anything is done (`links::explain`).
 
-use super::backend::{Backend, News};
-use super::jobs::Job;
-use super::moved::Moved;
-use super::undo::Done;
-use super::{Failed, errors::why, links};
+use crate::library::backend::{Backend, News};
+use crate::library::jobs::Job;
+use crate::library::moved::Moved;
+use crate::library::undo::Done;
+use crate::library::{Failed, errors::why, links};
 use crate::app::App;
 use crate::windows::Id;
 use lanti_library::link::Unlinked;
@@ -102,7 +102,7 @@ pub struct NewName {
 
 impl NewName {
     /// The collection by its new name.
-    pub(super) fn path(&self) -> Collection {
+    pub fn path(&self) -> Collection {
         self.parent.iter().chain([&self.name]).cloned().collect()
     }
 }
@@ -132,7 +132,7 @@ pub struct Moves {
 
 impl Carry {
     /// What it carries, or where to, is elsewhere now perhaps.
-    pub(super) fn follow(&mut self, moved: &Moved) {
+    pub fn follow(&mut self, moved: &Moved) {
         moved.follow_taken(&mut self.from, &mut self.what, &mut self.out_of);
         if let Some((there, What::Collection(now))) = moved.what(&self.to, &What::Collection(self.collection.clone())) {
             (self.to, self.collection) = (there.to_path_buf(), now);
@@ -141,7 +141,7 @@ impl Carry {
 }
 
 impl PutBack {
-    pub(super) fn follow(&mut self, moved: &Moved) {
+    pub fn follow(&mut self, moved: &Moved) {
         for (item, taken) in &mut self.took {
             moved.follow(item);
             match taken {
@@ -176,7 +176,7 @@ impl Todo {
             Todo::TakeOut(TakeOut { what: Out::Links(links), .. }) => {
                 for (key, item, link) in links {
                     if let Some(now) = moved.path(item) {
-                        (*key, *item) = (super::name_of(&now), now);
+                        (*key, *item) = (crate::library::name_of(&now), now);
                     }
                     moved.follow(link);
                 }
@@ -188,7 +188,7 @@ impl Todo {
                     k.root = there.to_path_buf();
                 }
                 if let Some(now) = moved.path(&k.item) {
-                    (k.old, k.item) = (super::name_of(&now), now);
+                    (k.old, k.item) = (crate::library::name_of(&now), now);
                 }
             }
             Todo::Name(n) => {
@@ -259,12 +259,12 @@ impl Moves {
 
     /// Items and collections are elsewhere now: what waits for its turn is done there, and what
     /// is under way is known by what it is about.
-    pub(super) fn follow(&mut self, moved: &Moved) {
+    pub fn follow(&mut self, moved: &Moved) {
         self.going.iter_mut().map(|g| &mut g.todo).chain(self.waiting.iter_mut().map(|(_, t)| t)).for_each(|t| t.follow(moved));
     }
 
     /// Window `from` closed: what it asked for is said in `to`.
-    pub(super) fn hand_over(&mut self, from: Id, to: Id) {
+    pub fn hand_over(&mut self, from: Id, to: Id) {
         let theirs = self.going.iter_mut().map(|g| &mut g.window).chain(self.waiting.iter_mut().map(|(w, _)| w));
         for w in theirs.filter(|w| **w == from) {
             *w = to;
@@ -273,7 +273,7 @@ impl Moves {
 }
 
 /// Do `todo`, explained first when it copies or links and the person hasn't said not to.
-pub(super) fn run(s: &mut App, todo: Todo) {
+pub fn run(s: &mut App, todo: Todo) {
     if s.library.explaining.is_some() {
         return;
     }
@@ -284,7 +284,7 @@ pub(super) fn run(s: &mut App, todo: Todo) {
 }
 
 /// Do `todo` now, or once what is under way has landed.
-pub(super) fn start(s: &App, todo: Todo) {
+pub fn start(s: &App, todo: Todo) {
     s.library.backend.moves.borrow_mut().start(s.library.me, todo);
 }
 
@@ -384,14 +384,14 @@ fn whys(failed: &[(String, Error)]) -> String {
 
 impl Backend {
     /// One that landed: said in its window, the projects read again, the next one started.
-    pub(super) fn pump_moves(&self) {
+    pub(in crate::library) fn pump_moves(&self) {
         self.land(Duration::ZERO);
     }
 
     /// Quitting without waiting any longer: until `until` for the one under way and those after
     /// it. Ended between moving an item and putting its links right, it would leave them leading
     /// nowhere. What isn't done by then isn't done.
-    pub(super) fn quit_moves(&self, until: Instant) {
+    pub(in crate::library) fn quit_moves(&self, until: Instant) {
         while self.land(until.saturating_duration_since(Instant::now())) {}
         if std::mem::take(&mut *self.moves.borrow_mut()).busy() {
             tracing::warn!("quitting before the items on their way were moved");
@@ -448,7 +448,7 @@ impl Backend {
 
     fn keyed(&self, to: Id, k: &NewKey, r: Result<(RenamePlan, rename::Renamed), Error>) {
         let done = r.map(|(p, renamed)| {
-            super::remember::keep(self, renamed.kept);
+            crate::library::remember::keep(self, renamed.kept);
             self.own([p.from.clone(), p.to.clone()]);
             let name = |key: &String| (k.root.clone(), What::Item(key.clone()));
             self.moved(Moved { folders: vec![(p.from.clone(), p.to.clone())], files: p.moves, names: vec![(name(&k.old), name(&k.new))] });
@@ -479,7 +479,7 @@ impl Backend {
     }
 
     /// Links left leading nowhere after a move: which, and why.
-    pub(super) fn unlinked(&self, to: Id, bad: &[Unlinked]) {
+    pub(in crate::library) fn unlinked(&self, to: Id, bad: &[Unlinked]) {
         if !bad.is_empty() {
             self.fail(to, t::library_couldnt_relink(bad.len() as u64), links::unlinked_why(bad));
         }
@@ -487,13 +487,13 @@ impl Backend {
 
     /// Item folders that moved within their project (from, to): the app's own doing for the
     /// watcher, and what remembers them follows them.
-    pub(super) fn folders_moved(&self, folders: Vec<(PathBuf, PathBuf)>) {
+    pub(in crate::library) fn folders_moved(&self, folders: Vec<(PathBuf, PathBuf)>) {
         self.own(folders.iter().flat_map(|(from, to)| [from.clone(), to.clone()]));
         self.moved(Moved { folders, ..Moved::default() });
     }
 
     /// The name of a place items went: the collection's, or the project's for its top.
-    pub(super) fn place(&self, root: &Path, collection: &[String]) -> String {
+    pub(in crate::library) fn place(&self, root: &Path, collection: &[String]) -> String {
         collection.last().cloned().unwrap_or_else(|| self.name_of(root))
     }
 
@@ -517,7 +517,7 @@ impl Backend {
                 return self.fail(to, title, why(&e));
             }
         };
-        super::remember::keep(self, std::mem::take(&mut report.kept));
+        crate::library::remember::keep(self, std::mem::take(&mut report.kept));
         let done: Vec<&ItemResult> = report.items.iter().filter(|r| matches!(r.status, Status::Done)).collect();
         let (went, copied): (Vec<_>, Vec<_>) = report.landed(c.mode).partition(|(_, moved)| *moved);
         self.own(went.iter().flat_map(|(r, _)| [r.from.clone(), r.to.clone()]).chain(copied.iter().map(|(r, _)| r.to.clone())));
@@ -565,7 +565,7 @@ impl Backend {
             words.push(t::library_shared_alone(&here, &there));
         }
         if !words.is_empty() {
-            self.tell(to, News::Notice(super::notice::sentences(&words), None));
+            self.tell(to, News::Notice(crate::library::notice::sentences(&words), None));
         }
         self.unlinked(to, &report.bad_links);
         let files = report.bad_files.iter().map(|(f, e)| (f.file_name().unwrap_or_default().display().to_string(), e.clone()));

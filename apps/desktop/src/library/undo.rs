@@ -7,10 +7,10 @@
 //! window; the pill and its Undo are the window's it was done in. When a Delete's time is up it
 //! is carried out (`Backend::pump_trash`). A take-out was done at once: only its Undo goes.
 
-use super::moves::{self, PutBack, Todo};
-use super::trash::{self, Batch};
-use super::moved::Moved;
-use super::notice;
+use crate::library::moves::{self, PutBack, Todo};
+use crate::library::trash::{self, Batch};
+use crate::library::moved::Moved;
+use crate::library::notice;
 use crate::app::App;
 use crate::chrome::Countdown;
 use crate::windows::Id;
@@ -20,16 +20,16 @@ use rune::{El, Tx};
 use rune_kit::Kit;
 use std::time::Duration;
 
-pub(super) enum Done {
+pub enum Done {
     Delete(Box<Batch>),
     TakeOut(PutBack),
 }
 
-pub(super) struct Entry {
+pub struct Entry {
     id: u64,
     /// The window it was done in: its Undo is there.
-    pub(super) window: Id,
-    pub(super) done: Done,
+    pub window: Id,
+    pub done: Done,
     words: String,
     countdown: Countdown,
 }
@@ -48,7 +48,7 @@ pub struct Undos {
 }
 
 impl Undos {
-    pub(super) fn push(&mut self, window: Id, done: Done, words: String) {
+    pub fn push(&mut self, window: Id, done: Done, words: String) {
         self.count += 1;
         self.entries.push(Entry { id: self.count, window, done, words, countdown: Countdown::new(notice::SHOWN, Instant::now()) });
     }
@@ -68,29 +68,29 @@ impl Undos {
     }
 
     /// The Deletes waiting for their time.
-    pub(super) fn deletes(&self) -> impl Iterator<Item = &Batch> {
+    pub fn deletes(&self) -> impl Iterator<Item = &Batch> {
         self.entries.iter().filter_map(|e| if let Done::Delete(b) = &e.done { Some(b.as_ref()) } else { None })
     }
 
     /// `keep` of each Delete and its words: one it says no to is over.
-    pub(super) fn retain_deletes(&mut self, mut keep: impl FnMut(&mut Batch, &mut String) -> bool) {
+    pub fn retain_deletes(&mut self, mut keep: impl FnMut(&mut Batch, &mut String) -> bool) {
         self.entries.retain_mut(|e| if let Done::Delete(b) = &mut e.done { keep(b, &mut e.words) } else { true });
     }
 
     /// Those whose time is up, taken out of the list, but for Deletes that have to wait (`hold`).
-    pub(super) fn over(&mut self, hold: bool) -> Vec<Entry> {
+    pub fn over(&mut self, hold: bool) -> Vec<Entry> {
         let now = Instant::now();
         self.entries.extract_if(.., |e| !(hold && e.is_delete()) && e.countdown.until.is_some_and(|until| until <= now)).collect()
     }
 
     /// How long until the next one's time is up. One the pointer holds has none.
-    pub(super) fn next(&self) -> Option<Duration> {
+    pub fn next(&self) -> Option<Duration> {
         let now = Instant::now();
         self.entries.iter().filter_map(|e| e.countdown.until?.checked_duration_since(now)).filter(|d| !d.is_zero()).min()
     }
 
     /// The time is up for those of window `of`, or of every one.
-    pub(super) fn hurry(&mut self, of: Option<Id>) {
+    pub fn hurry(&mut self, of: Option<Id>) {
         let now = Instant::now();
         for e in self.entries.iter_mut().filter(|e| of.is_none_or(|w| w == e.window)) {
             e.countdown.until = Some(now);
@@ -98,7 +98,7 @@ impl Undos {
     }
 
     /// Window `from` closed: what was done there can be undone in `to`, a held one's time running on.
-    pub(super) fn hand_over(&mut self, from: Id, to: Id) {
+    pub fn hand_over(&mut self, from: Id, to: Id) {
         let now = Instant::now();
         for e in self.entries.iter_mut().filter(|e| e.window == from) {
             e.window = to;
@@ -106,7 +106,7 @@ impl Undos {
         }
     }
 
-    pub(super) fn follow(&mut self, moved: &Moved) {
+    pub fn follow(&mut self, moved: &Moved) {
         for e in &mut self.entries {
             match &mut e.done {
                 Done::Delete(b) => b.follow(moved),
@@ -117,12 +117,12 @@ impl Undos {
 }
 
 /// Ctrl/Cmd+Z in the library has something to take back.
-pub(super) fn can(s: &App) -> bool {
+pub fn can(s: &App) -> bool {
     s.library.backend.undo.borrow().of(s.library.me).next().is_some()
 }
 
 /// Ctrl/Cmd+Z in the library: what was done last.
-pub(super) fn latest(s: &mut App) {
+pub fn latest(s: &mut App) {
     let id = s.library.backend.undo.borrow().of(s.library.me).next_back().map(|e| e.id);
     if let Some(id) = id {
         take_back(s, id);
@@ -138,7 +138,7 @@ fn take_back(s: &mut App, id: u64) {
 }
 
 /// Once a frame: one the pointer held, whose pill shows another now, runs on.
-pub(super) fn poll(s: &App, tx: &mut Tx) {
+pub fn poll(s: &App, tx: &mut Tx) {
     let mut undos = s.library.backend.undo.borrow_mut();
     let shown: Vec<u64> = undos.shown(s.library.me).iter().map(|e| e.id).collect();
     for e in undos.entries.iter_mut().filter(|e| e.window == s.library.me && !shown.contains(&e.id)) {
@@ -147,7 +147,7 @@ pub(super) fn poll(s: &App, tx: &mut Tx) {
 }
 
 /// The pills: what was done, Undo, the time left.
-pub(super) fn pills(s: &App, k: &Kit) -> Vec<El> {
+pub fn pills(s: &App, k: &Kit) -> Vec<El> {
     let pill = |e: &Entry| {
         let id = e.id;
         let hover = move |s: &mut App, over: bool, tx: &mut Tx| {

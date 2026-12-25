@@ -9,7 +9,7 @@
 //! that doesn't move far is still a press, so selecting and double-clicking stay as they are.
 //! Files dragged in from outside are another kind of drag (`drop_layer`).
 
-use super::moves::{self, Carry, Todo};
+use crate::library::moves::{self, Carry, Todo};
 use crate::app::App;
 use lanti_library::{Collection, Item};
 use lanti_library::transfer::{Mode, What};
@@ -36,7 +36,7 @@ pub struct Target {
 }
 
 /// The key of the sidebar's All items.
-pub(super) const ALL: &str = "lib-all";
+pub const ALL: &str = "lib-all";
 
 struct Dragged {
     key: String,
@@ -93,8 +93,8 @@ pub fn alt(s: &mut App, down: bool) -> bool {
 
 /// The table's row `id` as what the pointer takes hold of: it and the rest of the selection, or
 /// it alone, selected first, when it isn't in it.
-pub(super) fn source(e: El, id: &str) -> El {
-    if !super::ON_DISK {
+pub fn source(e: El, id: &str) -> El {
+    if !crate::library::ON_DISK {
         return e;
     }
     let id = id.to_string();
@@ -111,7 +111,7 @@ fn dragged(s: &mut App, id: &str, d: &Drag, tx: &mut Tx) {
         return;
     }
     if s.library.row_drag.is_none() {
-        if d.phase == Phase::Down || d.dx.hypot(d.dy) <= SLOP || !super::can_add(s) {
+        if d.phase == Phase::Down || d.dx.hypot(d.dy) <= SLOP || !crate::library::can_add(s) {
             tx.live_only();
             return;
         }
@@ -127,7 +127,7 @@ fn dragged(s: &mut App, id: &str, d: &Drag, tx: &mut Tx) {
     }
     tx.drag_repeat_after(TICK);
     // The kit's own keys inside ours.
-    let list = format!("{}/sidebar/sidebar-scroll", super::sidebar::KEY);
+    let list = format!("{}/sidebar/sidebar-scroll", crate::library::sidebar::KEY);
     tx.read_layout(list.clone(), |s: &mut App, rect, tx| {
         if let Some(held) = &mut s.library.row_drag {
             held.list = rect;
@@ -147,7 +147,7 @@ fn dragged(s: &mut App, id: &str, d: &Drag, tx: &mut Tx) {
         }
     });
     // In the sidebar alone: the label and the window's frame are drawn over it.
-    tx.element_at_in(super::sidebar::KEY, x, y, |s: &mut App, under, tx| {
+    tx.element_at_in(crate::library::sidebar::KEY, x, y, |s: &mut App, under, tx| {
         let over = under.and_then(|p| p.data::<Target>().cloned());
         match &mut s.library.row_drag {
             Some(held) if held.over != over => held.over = over,
@@ -160,26 +160,26 @@ fn begin(s: &mut App, id: &str, alt: bool) {
     if !s.library.table.is_selected(id) {
         s.library.table.reset_selection();
         s.library.table.select(id.to_string());
-        super::selected(s);
+        crate::library::selected(s);
     }
     let out_of = s.library.pick.parts();
     let from = |i: &Item| {
         let shown = out_of.as_ref().filter(|o| i.is_linked_in(o)).and_then(|o| i.place_in(o));
         shown.unwrap_or(&i.collection).clone()
     };
-    let items = super::targets(s).into_iter().map(|i| Dragged { key: i.key.clone(), from: from(i), places: i.collections().map(Collection::clone).collect() }).collect();
+    let items = crate::library::targets(s).into_iter().map(|i| Dragged { key: i.key.clone(), from: from(i), places: i.collections().map(Collection::clone).collect() }).collect();
     s.library.row_drag = Some(RowDrag { items, out_of, over: None, at: [0.0; 2], list: None, alt });
     // Alt let go of after the drop isn't a tap of it, which would open the menu.
     s.alt_tap = None;
 }
 
 /// The sidebar's row of `target` as a place they can be dropped on.
-pub(super) fn target(e: El, target: Target) -> El {
+pub fn target(e: El, target: Target) -> El {
     e.data(target)
 }
 
 /// Whether the rows held would go into the sidebar row `key`: it shows picked.
-pub(super) fn is_over(s: &App, key: &str) -> bool {
+pub fn is_over(s: &App, key: &str) -> bool {
     s.library.row_drag.as_ref().and_then(|d| d.over.as_ref().filter(|o| o.key == key && d.can(d.mode(), &o.collection))).is_some()
 }
 
@@ -199,7 +199,7 @@ const BELOW: f32 = 12.0;
 
 /// By the pointer: how many are held, and over a collection that can take them, what letting go
 /// does.
-pub(super) fn label(s: &App, k: &Kit) -> Option<El> {
+pub fn label(s: &App, k: &Kit) -> Option<El> {
     let d = s.library.row_drag.as_ref()?;
     let c = &k.c;
     let mode = d.mode();
