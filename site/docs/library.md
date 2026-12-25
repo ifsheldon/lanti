@@ -37,13 +37,24 @@ You can find Chinese papers by pinyin. For 《深度学习综述》, all of thes
 
 Search covers the details of papers, not their text. To look through the text of many PDFs, use [`lanti grep`](/docs/cli/#pdf) on the command line.
 
+## Filters {#filters}
+
+Press the button beside the search field and choose what to filter by: tags, authors, venue, item type, reading status, whether there’s a PDF or annotations, language, publisher, or a range of dates. You can also right-click a column’s heading.
+
+- Tick as many values as you like. The number beside each says how many papers you’d see. Type to find a value in a long list.
+- Papers that lack something are under “(empty)”, so you can find those without authors or a venue.
+- For tags, choose whether a paper needs any of them or all of them.
+- For dates, type a year, a month or a day at either end, such as 2020 to 2023.
+
+What you filter by stays above the list. Press one to change it, or its × to clear it.
+
 ## Columns {#columns}
 
 Right-click a column’s heading to:
 
 - choose which columns show, with the less common ones under “More columns”
 - fit the width to what’s in it
-- narrow a date column to a range, such as 2020 to 2023
+- filter by what’s in it
 
 Click a heading to sort, and drag it to move the column.
 

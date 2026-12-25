@@ -320,13 +320,24 @@ Los artículos en chino se pueden encontrar por pinyin. Para 《深度学习综�
 
 La búsqueda abarca los datos de los artículos, no su texto. Para buscar en el texto de muchos PDF, usa [`lanti grep`](https://lanti.reify.ing/es/docs/cli/#pdf) en la línea de comandos.
 
+### Filtros
+
+Pulsa el botón que hay junto al campo de búsqueda y elige por qué filtrar: etiquetas, autores, publicación, tipo de elemento, estado de lectura, si hay PDF o anotaciones, idioma, editorial o un intervalo de fechas. También puedes hacer clic derecho en el encabezado de una columna.
+
+- Marca tantos valores como quieras. El número de al lado indica cuántos artículos verías. Si la lista es larga, escribe para encontrar un valor.
+- Los artículos a los que les falta algo están en «(vacío)»: así encuentras los que no tienen autores o publicación.
+- En las etiquetas, elige si basta con alguna o hacen falta todas.
+- En las fechas, escribe un año, un mes o un día en cada extremo, por ejemplo, de 2020 a 2023.
+
+Los filtros quedan a la vista encima de la lista. Pulsa uno para cambiarlo, o su × para borrarlo.
+
 ### Columnas
 
 Haz clic derecho en el encabezado de una columna para:
 
 - elegir qué columnas se muestran; las menos habituales están en «Más columnas»
 - ajustar el ancho a su contenido
-- limitar una columna de fechas a un intervalo, por ejemplo, de 2020 a 2023
+- filtrar por su contenido
 
 Haz clic en un encabezado para ordenar, y arrástralo para mover la columna.
 

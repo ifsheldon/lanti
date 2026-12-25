@@ -320,13 +320,24 @@ Etiketleri sağdaki ayrıntılarda ekleyip kaldırabilirsiniz. Yalnızca bir eti
 
 Arama, makalelerin künye bilgilerini kapsar, metinlerini kapsamaz. Çok sayıda PDF’nin metninde aramak için komut satırında [`lanti grep`](https://lanti.reify.ing/tr/docs/cli/#pdf) kullanın.
 
+### Filtreler
+
+Arama alanının yanındaki düğmeye basın ve neye göre filtreleneceğini seçin: etiketler, yazarlar, yayın yeri, öğe türü, okuma durumu, PDF’si ya da ek açıklaması olup olmadığı, dil, yayıncı veya bir tarih aralığı. Sütun başlığına sağ tıklamak da olur.
+
+- İstediğiniz kadar değer işaretleyin. Yanındaki sayı kaç makale göreceğinizi söyler. Liste uzunsa değeri bulmak için yazın.
+- Bir bilgisi eksik olan makaleler “(boş)” altındadır; yazarı veya yayın yeri olmayanları böyle bulursunuz.
+- Etiketlerde, herhangi birinin yetip yetmeyeceğini ya da hepsinin gerekip gerekmediğini seçin.
+- Tarihlerde iki uca yıl, ay veya gün yazın, örneğin 2020–2023. Bir ucu boş bırakabilirsiniz.
+
+Filtreler listenin üstünde görünür kalır. Değiştirmek için filtreye, temizlemek için yanındaki × işaretine tıklayın.
+
 ### Sütunlar
 
 Bir sütun başlığına sağ tıklayarak:
 
 - hangi sütunların görüneceğini seçebilir (daha az kullanılanlar “Diğer sütunlar” altındadır)
 - genişliği içeriğe göre ayarlayabilir
-- bir tarih sütununu 2020–2023 gibi bir aralıkla sınırlayabilirsiniz
+- içeriğine göre filtreleyebilirsiniz
 
 Sıralamak için başlığı tıklayın, sütunu taşımak için sürükleyin.
 

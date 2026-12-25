@@ -37,13 +37,24 @@ Gli articoli in cinese si trovano anche con il pinyin. Per 《深度学习综述
 
 La ricerca riguarda i dati degli articoli, non il loro testo. Per cercare nel testo di molti PDF, usa [`lanti grep`](/it/docs/cli/#pdf) dalla riga di comando.
 
+## Filtri {#filters}
+
+Premi il pulsante accanto al campo di ricerca e scegli per che cosa filtrare: tag, autori, rivista o convegno, tipo di elemento, stato di lettura, presenza di un PDF o di annotazioni, lingua, editore o un intervallo di date. Puoi anche fare clic destro sull’intestazione di una colonna.
+
+- Spunta tutti i valori che vuoi. Il numero accanto dice quanti articoli vedresti. Se l’elenco è lungo, scrivi per trovare un valore.
+- Gli articoli a cui manca qualcosa sono sotto “(vuoto)”: così trovi quelli senza autori o senza rivista.
+- Per i tag, scegli se ne basta uno o se servono tutti.
+- Per le date, scrivi un anno, un mese o un giorno a ciascun estremo, per esempio dal 2020 al 2023.
+
+I filtri restano visibili sopra l’elenco. Fai clic su uno per cambiarlo, o sulla sua × per rimuoverlo.
+
 ## Colonne {#columns}
 
 Fai clic destro sull’intestazione di una colonna per:
 
 - scegliere quali colonne mostrare; le meno comuni sono in “Altre colonne”
 - adattare la larghezza al contenuto
-- limitare una colonna di date a un intervallo, per esempio dal 2020 al 2023
+- filtrare per il suo contenuto
 
 Fai clic su un’intestazione per ordinare, trascinala per spostare la colonna.
 

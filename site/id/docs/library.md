@@ -37,13 +37,24 @@ Makalah berbahasa Tionghoa dapat dicari dengan pinyin. Untuk 《深度学习综�
 
 Pencarian ini mencakup detail makalah, bukan isi teksnya. Untuk mencari di dalam teks banyak PDF, gunakan [`lanti grep`](/id/docs/cli/#pdf) di baris perintah.
 
+## Filter {#filters}
+
+Klik tombol di samping kolom pencarian, lalu pilih dasar filternya: tag, penulis, jurnal atau konferensi, jenis item, status baca, ada tidaknya PDF atau anotasi, bahasa, penerbit, atau rentang tanggal. Anda juga bisa mengeklik kanan judul kolom.
+
+- Centang nilai sebanyak yang Anda mau. Angka di sampingnya menunjukkan berapa makalah yang akan terlihat. Jika daftarnya panjang, ketik untuk mencari nilainya.
+- Makalah yang datanya kurang ada di “(kosong)”, jadi Anda bisa menemukan yang tanpa penulis atau tanpa jurnal.
+- Untuk tag, pilih apakah cukup salah satu atau harus semuanya.
+- Untuk tanggal, ketik tahun, bulan, atau hari di salah satu atau kedua ujungnya, misalnya 2020 sampai 2023.
+
+Filter yang dipakai tetap terlihat di atas daftar. Klik salah satunya untuk mengubahnya, atau klik × untuk menghapusnya.
+
 ## Kolom {#columns}
 
 Klik kanan judul kolom untuk:
 
 - memilih kolom yang ditampilkan; yang jarang dipakai ada di “Kolom lainnya”
 - menyesuaikan lebar kolom dengan isinya
-- membatasi kolom tanggal pada rentang tertentu, misalnya 2020 sampai 2023
+- memfilter menurut isinya
 
 Klik judul kolom untuk mengurutkan, dan seret untuk memindahkan kolomnya.
 
