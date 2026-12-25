@@ -9,7 +9,7 @@ use crate::out::{BIN, Fail, emit, err_line, line, note, print_json};
 use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::listing::short_people;
 use lanti_library::reffile::{self, Lost, RefFile};
-use lanti_library::{Entry, Error, Person, fsio, guard, key};
+use lanti_library::{Entry, Error, Person, fsio, guard};
 use lanti_ref_formats::convert::Target;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -420,7 +420,7 @@ fn convert(a: &FileConvertArgs, g: &Global) -> Result<(), Fail> {
 
 /// The place of the entry with this key.
 fn place(f: &RefFile, key: &str) -> Result<usize, Fail> {
-    f.entries.iter().position(|e| e.key == key).ok_or_else(|| Fail::of("no_such_item", format!("there's no entry {key}")).hint(format!("`{BIN} lib file show FILE` lists the keys")))
+    f.find(key).ok_or_else(|| Fail::of("no_such_item", format!("the file has no record {key}")).hint(format!("`{BIN} lib file show FILE` lists them")))
 }
 
 /// A changed `.bib`, written where it goes: over itself (`file`, unless it isn't what was read any
@@ -553,14 +553,8 @@ fn duplicates(a: &FileDuplicatesArgs, g: &Global) -> Result<(), Fail> {
     Ok(())
 }
 
-/// The records of a reference file `lib add --only` names, by key or by number (from 1).
-pub fn only(f: &RefFile, wanted: &[String]) -> Result<Vec<usize>, Fail> {
-    wanted
-        .iter()
-        .map(|w| {
-            let by_key = f.entries.iter().position(|e| key::same(&e.key, w));
-            let by_number = || w.parse::<usize>().ok().and_then(|n| n.checked_sub(1)).filter(|n| *n < f.entries.len());
-            by_key.or_else(by_number).ok_or_else(|| Fail::of("no_such_item", format!("the file has no record {w}")).hint(format!("`{BIN} lib file show FILE` lists them")))
-        })
-        .collect()
+/// The record of a reference file `lib add --only` names, by key or by number (from 1).
+pub fn record(f: &RefFile, wanted: &str) -> Result<usize, Fail> {
+    let by_number = || wanted.parse::<usize>().ok()?.checked_sub(1).filter(|i| *i < f.entries.len());
+    f.find(wanted).or_else(by_number).map_or_else(|| place(f, wanted), Ok)
 }

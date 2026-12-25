@@ -13,7 +13,8 @@ use lanti_library::ingest::fetch;
 use lanti_library::ingest::{self, Action, AddError, AddOptions, Added, Ingest, NewVersion, Request, Services};
 use lanti_library::item::LOCK_FILE;
 use lanti_library::net::Net;
-use lanti_library::{Error, Library, Project};
+use lanti_library::reffile::RefFile;
+use lanti_library::{Error, Item, Library, Project};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::{BTreeSet, VecDeque};
@@ -226,9 +227,16 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 None => Some(ingest::named_in(&text)).filter(|found| !found.is_empty()).ok_or_else(|| ingest::not_references("stdin")),
             }
         } else if !a.only.is_empty() {
-            let f = lanti_library::reffile::RefFile::open(Path::new(w)).map_err(fail)?;
-            let which = super::file::only(&f, &a.only)?;
-            Ok(f.requests(Some(&which), w))
+            RefFile::open(Path::new(w)).map(|f| {
+                let mut which = Vec::with_capacity(a.only.len());
+                for o in &a.only {
+                    match super::file::record(&f, o) {
+                        Ok(i) => which.push(i),
+                        Err(e) => requests.push(Err((format!("{w}#{o}"), e))),
+                    }
+                }
+                f.requests(Some(&which), w)
+            })
         } else {
             match ingest::classify(w) {
                 Err(_) if a.as_is => Ok(vec![ingest::as_is(w)]),
@@ -238,14 +246,14 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         };
         match read {
             Ok(rs) => requests.extend(rs.into_iter().map(with)),
-            Err(e) => requests.push(Err((w.clone(), e))),
+            Err(e) => requests.push(Err((if w == "-" { "stdin".into() } else { w.clone() }, fail(e)))),
         }
     }
     ended(add_all(&p, requests, a.dry_run, false, g)?, "add_failed")
 }
 
 /// Something to add and how, or what was given and why nothing can be made of it.
-pub(super) type Asked = Result<(Request, AddOptions), (String, Error)>;
+pub(super) type Asked = Result<(Request, AddOptions), (String, Fail)>;
 
 /// Add `requests` to the project `p` and report what came of each: the exit status of the first
 /// that didn't go in, not counting what the project has already when it may have some (`again`).
@@ -270,7 +278,10 @@ pub(super) fn add_all(p: &Project, requests: Vec<Asked>, dry_run: bool, again: b
     let mut first_exit = None;
     for r in requests {
         let (label, lost, chosen, outcome) = match r {
-            Err((label, e)) => (label, Vec::new(), false, Err(AddError::Failed(e))),
+            Err((label, f)) => {
+                results.push(AddResultDoc { error: Some(ErrorDoc::of(f, &mut first_exit)), ..result_doc(&label, "failed") });
+                continue;
+            }
             Ok((req, opts)) => match outcomes.pop_front() {
                 Some(outcome) => (req.label, req.lost, opts.new_version.is_some(), outcome),
                 None => break,
@@ -446,11 +457,14 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
 
 #[derive(Serialize, JsonSchema)]
 pub struct FetchFileDoc {
+    /// The item's key, or what was given, when no item has it: then there is no `name` and `path`.
     key: String,
     /// Inside the item folder.
-    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
     /// Relative to the project root.
-    path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     url: Option<String>,
     /// `fetched`, `would_fetch` or `failed`.
@@ -464,6 +478,12 @@ pub struct FetchFileDoc {
     error: Option<ErrorDoc>,
 }
 
+impl FetchFileDoc {
+    fn new(key: &str, status: &str) -> Self {
+        FetchFileDoc { key: key.to_string(), name: None, path: None, url: None, status: status.into(), bytes: None, hash_recorded: false, error: None }
+    }
+}
+
 /// `lanti.lib-fetch/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibFetchDoc {
@@ -472,16 +492,27 @@ pub struct LibFetchDoc {
     dry_run: bool,
     fetched: usize,
     failed: usize,
-    /// Every file lock.toml lists that wasn't on disk, by key then name; before them each lock.toml
-    /// that doesn't read, as `failed`.
+    /// Every file lock.toml lists that wasn't on disk, by key then name; before them, as `failed`,
+    /// each key no item has and each lock.toml that doesn't read.
     files: Vec<FetchFileDoc>,
 }
 
 pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
+    let mut files = Vec::new();
+    let mut first_exit = None;
     // Named, each is read alone (a 5000-item project is listed, not read); else all the
     // project's own: another project's, here by a link, is fetched there or by its key.
-    let mut items = if a.keys.is_empty() { super::read_all(&p).items.into_iter().filter(|i| !i.outside).collect() } else { a.keys.iter().map(|k| super::item_ref::load(&p, k)).collect::<Result<Vec<_>, _>>()? };
+    let mut items: Vec<Item> = Vec::new();
+    if a.keys.is_empty() {
+        items.extend(super::read_all(&p).items.into_iter().filter(|i| !i.outside));
+    }
+    for k in &a.keys {
+        match super::item_ref::load(&p, k) {
+            Ok(i) => items.push(i),
+            Err(e) => files.push(FetchFileDoc { error: Some(ErrorDoc::of(e, &mut first_exit)), ..FetchFileDoc::new(k, "failed") }),
+        }
+    }
     items.sort_by(|a, b| a.key.cmp(&b.key));
     items.dedup_by(|a, b| a.dir == b.dir);
     let missing = fetch::missing(&items);
@@ -489,25 +520,23 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     // Read once a file has come, for its item may have moved meanwhile.
     let mut lib = Library::unread(p.clone());
     let mut ing = Ingest::new(&mut lib, services(&net));
-    let mut files = Vec::new();
-    let mut first_exit = None;
     // What one that doesn't read lists can't be told: not "nothing missing".
     for i in &items {
         for e in i.errors.iter().filter(|e| e.file == LOCK_FILE) {
             let path = i.dir.join(LOCK_FILE);
             let error = ErrorDoc::of(fail(Error::new(if e.os_error.is_some() { "io" } else { "unparseable" }, e.message.clone()).at(&path)), &mut first_exit);
-            files.push(FetchFileDoc { key: i.key.clone(), name: LOCK_FILE.into(), path: rel(&p.root, &path), url: None, status: "failed".into(), bytes: None, hash_recorded: false, error: Some(error) });
+            files.push(FetchFileDoc { name: Some(LOCK_FILE.into()), path: Some(rel(&p.root, &path)), error: Some(error), ..FetchFileDoc::new(&i.key, "failed") });
         }
     }
     for m in &missing {
-        let mut d = FetchFileDoc { key: m.item.key.clone(), name: m.entry.name.clone(), path: rel(&p.root, &m.path()), url: m.entry.url.clone(), status: "would_fetch".into(), bytes: None, hash_recorded: false, error: None };
+        let mut d = FetchFileDoc { name: Some(m.entry.name.clone()), path: Some(rel(&p.root, &m.path())), url: m.entry.url.clone(), ..FetchFileDoc::new(&m.item.key, "would_fetch") };
         if a.dry_run && m.entry.url.is_some() {
             files.push(d);
             continue;
         }
         match ing.fetch(m) {
             Ok(f) => {
-                d.path = rel(&p.root, &f.path);
+                d.path = Some(rel(&p.root, &f.path));
                 d.status = "fetched".into();
                 d.bytes = Some(f.bytes);
                 d.hash_recorded = f.hash_recorded;
@@ -526,12 +555,13 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         print_json(&doc)?;
     } else {
         for f in &doc.files {
+            let path = f.path.as_deref().unwrap_or_default();
             match f.status.as_str() {
-                "fetched" => line(format!("fetched {}  ({} bytes)", f.path, f.bytes.unwrap_or(0)))?,
-                "would_fetch" => line(format!("would fetch {}  from {}", f.path, f.url.as_deref().unwrap_or("")))?,
+                "fetched" => line(format!("fetched {path}  ({} bytes)", f.bytes.unwrap_or(0)))?,
+                "would_fetch" => line(format!("would fetch {path}  from {}", f.url.as_deref().unwrap_or("")))?,
                 _ => {
                     if let Some(e) = &f.error {
-                        e.say(&f.path);
+                        e.say(f.path.as_deref().unwrap_or(&f.key));
                     }
                 }
             }

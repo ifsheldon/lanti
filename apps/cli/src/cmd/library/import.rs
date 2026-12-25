@@ -183,7 +183,7 @@ fn folder(a: &FolderArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         let opts = AddOptions { collection: [under.as_slice(), &parts].concat().join("/"), tags: a.tags.clone(), dry_run: a.dry_run, ..AddOptions::default() };
         asked.extend(files.into_iter().map(|f| Ok((ingest::Request { label: f.to_string_lossy().into_owned(), input: ingest::Input::Pdf(f), lost: Vec::new() }, opts.clone()))));
     }
-    asked.extend(found.unread.into_iter().map(|e| Err((e.path.as_deref().unwrap_or(&a.dir).to_string_lossy().into_owned(), e))));
+    asked.extend(found.unread.into_iter().map(|e| Err((e.path.as_deref().unwrap_or(&a.dir).to_string_lossy().into_owned(), fail(e)))));
     if asked.is_empty() {
         return Err(Fail::of("not_found", format!("no PDFs in {}", a.dir.display())));
     }

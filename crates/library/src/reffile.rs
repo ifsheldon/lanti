@@ -160,6 +160,13 @@ impl RefFile {
         }
     }
 
+    /// The record with this key; without case when none has it just so, as a library's keys are
+    /// compared.
+    pub fn find(&self, k: &str) -> Option<usize> {
+        let at = |same: fn(&str, &str) -> bool| self.entries.iter().position(|e| same(&e.key, k));
+        at(|a, b| a == b).or_else(|| at(key::same))
+    }
+
     /// The line each record starts on, in a `.bib`.
     pub fn line(&self, record: usize) -> Option<usize> {
         match &self.body {

@@ -131,10 +131,10 @@ impl Statuses {
 
 /// Say `words` on stderr the first time the command line does `what` on this computer: what a
 /// copy or a link is, for someone (or an agent) who has made none yet. Kept in a small file
-/// beside the state store; one that can't be written means it is said again. Not for a dry run,
-/// nor with `--quiet`: neither is the first time, and nobody would have read it.
-pub fn tell_once(dry_run: bool, what: &str, words: &str) {
-    if dry_run || quiet() {
+/// beside the state store; one that can't be written means it is said again. Not with `--quiet`,
+/// which isn't the first time then: nobody would have read it.
+pub fn tell_once(what: &str, words: &str) {
+    if quiet() {
         return;
     }
     let Some(file) = lanti_state::default_path(brand::BUNDLE_ID).and_then(|p| Some(p.parent()?.join("cli-told"))) else { return };

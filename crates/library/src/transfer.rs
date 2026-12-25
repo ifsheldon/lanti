@@ -67,6 +67,36 @@ pub enum What {
     Collection(Vec<String>),
 }
 
+impl What {
+    /// What `arg` names in `lib`: with a `/` in it a collection; else the item of that key
+    /// (`@KEY` too), or the collection of that name at the top. One that is both is refused.
+    pub fn named(lib: &Library, arg: &str) -> Result<What> {
+        if arg.contains('/') {
+            let parts = lib.collection(arg)?;
+            if parts.is_empty() {
+                return Err(invalid(format!("`{arg}` is the whole project: name the collections and items in it")));
+            }
+            return match find_collection(lib, &parts) {
+                Err(e) if arg.starts_with('@') && e.code == "no_such_collection" => Err(invalid(format!("`{arg}` is a file of an item, and this takes items (KEY or @KEY) and collections"))),
+                found => found.map(|_| What::Collection(parts)),
+            };
+        }
+        let k = arg.trim_prefix('@');
+        // What can't be a collection's path isn't one.
+        let coll = lib.collection(arg).ok().filter(|c| lib.collections.contains(c));
+        match (lib.is_taken(k), coll) {
+            (true, Some(_)) => Err(invalid(format!("{arg} is both an item and a collection: `{arg}/` names the collection, `@{arg}` the item"))),
+            (true, None) => Ok(What::Item(k.to_string())),
+            (false, Some(c)) => Ok(What::Collection(c)),
+            (false, None) => Err(match find_item(lib, k) {
+                // A folder that can't be read: it may be in there.
+                Err(e) if e.code != "no_such_item" => e,
+                _ => Error::new("no_such_item", format!("no item or collection {arg} in the project at {}", lib.project.root.display())),
+            }),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Options {
     /// The collection at the target it all goes into (folders below a reference directory);
@@ -216,6 +246,15 @@ fn find_collection(lib: &Library, parts: &[String]) -> Result<Source> {
 /// folders hold it.
 pub fn find_item<'a>(lib: &'a Library, k: &str) -> Result<&'a Item> {
     scan::only(&lib.project, k, lib.items.iter().filter(|i| key::same(&i.key, k)).collect(), &lib.problems)
+}
+
+/// The item `k` names, which has to be in the collection `from` (or below it) when one is given.
+pub fn item_in<'a>(lib: &'a Library, k: &str, from: Option<&[String]>) -> Result<&'a Item> {
+    let item = find_item(lib, k)?;
+    match from.filter(|c| item.place_in(c).is_none()) {
+        Some(c) => Err(link::not_in(item, c)),
+        None => Ok(item),
+    }
 }
 
 /// Below a collection being copied or moved to `dst`: every folder that would be merged into
@@ -1152,13 +1191,7 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
     let inside = |parts: &[String]| what.iter().any(|w| matches!(w, What::Collection(p) if p.len() < parts.len() && parts.starts_with(p)));
     for w in what {
         match w {
-            What::Item(k) => {
-                let item = find_item(src, k)?;
-                if let Some(c) = opts.from.as_deref().filter(|c| item.place_in(c).is_none()) {
-                    return Err(link::not_in(item, c));
-                }
-                named.push(Named::Item(item));
-            }
+            What::Item(k) => named.push(Named::Item(item_in(src, k, opts.from.as_deref())?)),
             What::Collection(parts) if parts.is_empty() => return Err(invalid("the top of a project isn't a collection: name the items and collections in it".to_string())),
             What::Collection(parts) if inside(parts) => drop(find_collection(src, parts)?),
             What::Collection(parts) => {
