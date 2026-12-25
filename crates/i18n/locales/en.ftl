@@ -5455,6 +5455,12 @@ library-couldnt-relocate = Couldn’t place { $key }’s annotations on the new 
 library-rename-key = Rename citation key
 # Library view: error under the citation key's field when what was typed can't be a key.
 library-key-invalid = A citation key uses letters, digits, _ - and ., and starts with a letter or digit.
+# The same, when it is too long. $max is the most a key can have.
+library-key-too-long = A citation key has at most { $max } characters.
+# The same, when it ends with a full stop, which a folder’s name on Windows can’t.
+library-key-dot = A citation key can’t end with a dot.
+# The same, when it is a name Windows keeps for itself, such as con or aux. $key is what was typed.
+library-key-reserved = Windows reserves the name { $key }: no folder can have it there.
 # Library view: error under the citation key's field when another item has that key.
 library-key-taken = The library has an item { $key } already.
 # Library view: error under the citation key's field when the rename failed for another reason (a file couldn't be moved or written); nothing was changed.

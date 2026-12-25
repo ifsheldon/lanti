@@ -3,7 +3,7 @@
 //! that's gone) is the part a person meets and can do something about, so it is said in words
 //! here. The rest keeps the library's own message.
 
-use lanti_library::Error;
+use lanti_library::{Error, key};
 use reader_i18n::t;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -49,6 +49,20 @@ pub fn known(e: &Error) -> Option<String> {
         ErrorKind::NotFound => t::library_why_gone(of(path)),
         _ => return None,
     })
+}
+
+/// Why `typed` can't be a citation key (the library's `invalid_key`), for under the field: only what
+/// is wrong with this one.
+pub fn not_a_key(typed: &str) -> String {
+    if typed.len() > key::MAX_LEN {
+        t::library_key_too_long(key::MAX_LEN as u64)
+    } else if typed.ends_with('.') {
+        t::library_key_dot().to_string()
+    } else if key::is_reserved(typed) {
+        t::library_key_reserved(typed)
+    } else {
+        t::library_key_invalid().to_string()
+    }
 }
 
 /// Another program has the file open and doesn't share it, as many do on Windows: a sharing or a

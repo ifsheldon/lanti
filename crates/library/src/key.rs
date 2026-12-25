@@ -65,7 +65,7 @@ const SURNAME_READINGS: &[(&str, &str)] = &[
 ];
 
 /// The longest key (spec 4.1).
-const MAX_LEN: usize = 128;
+pub const MAX_LEN: usize = 128;
 
 /// A key people and BibTeX can both use as a folder name: ASCII letters, digits, `_`, `-` and
 /// `.`, starting with a letter or digit, not ending with `.` (Windows drops it), at most 128.

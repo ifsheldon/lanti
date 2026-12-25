@@ -311,7 +311,6 @@ fn change(s: &mut App, id: u64, make: impl FnOnce(&RefFile) -> lanti_library::Re
     d.change(make).map(|_| ()).map_err(|e| {
         tracing::debug!("a reference file wasn't changed: {e}");
         match e.code {
-            "invalid_key" => t::library_key_invalid().to_string(),
             "key_exists" => t::library_file_key_taken().to_string(),
             _ if e.message.contains("brace") => t::library_braces().to_string(),
             _ => super::why::why(&e),

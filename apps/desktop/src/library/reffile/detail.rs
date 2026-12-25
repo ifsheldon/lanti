@@ -212,6 +212,7 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
     let done = match () {
         // Typed text is taken without the blanks around it: those the file has aren't a change.
         () if typed == was.trim() => Ok(()),
+        () if field == KEY && !lanti_library::key::is_valid(&typed) => Err(super::super::why::not_a_key(&typed)),
         () if field == KEY => change(s, id, |f| f.rekeyed(&[(at, typed)])),
         () if typed.is_empty() && has => change(s, id, |f| f.without_field(at, &field)),
         () if typed.is_empty() => Ok(()),

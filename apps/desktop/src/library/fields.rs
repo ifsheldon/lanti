@@ -291,7 +291,7 @@ pub(super) fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut
         Err(e) => {
             tracing::warn!("couldn't rename {} to {}: {e}", k.old, k.new);
             let words = match e.code {
-                "invalid_key" => t::library_key_invalid().to_string(),
+                "invalid_key" => super::why::not_a_key(&k.new),
                 "key_exists" => t::library_key_taken(&k.new),
                 // The library's own words (English, a path) go to the log above, not under the field.
                 _ => super::why::known(&e).unwrap_or_else(|| t::library_couldnt_rename().to_string()),
