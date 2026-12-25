@@ -7,6 +7,7 @@ use std::fs::{File, Metadata, Permissions};
 use std::io::{ErrorKind, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 /// The file's text, `None` when it doesn't exist.
 pub fn read_opt(path: &Path) -> Result<Option<String>> {
@@ -180,7 +181,24 @@ fn target(path: &Path, any_link: bool) -> Result<(PathBuf, Option<Permissions>)>
 fn write(path: &Path, bytes: &[u8], any_link: bool) -> Result<()> {
     let (real, permissions) = target(path, any_link)?;
     let made = beside(&real, "tmp", permissions, bytes);
-    made.and_then(|tmp| std::fs::rename(&tmp, &real).map_err(|e| drop_beside(&tmp, Error::io(&real, e)))).map_err(|e| e.at(path))
+    made.and_then(|tmp| std::fs::rename(&tmp, &real).map_err(|e| drop_beside(&tmp, Error::io(&real, e)))).map_err(|e| e.at(path))?;
+    sweep(&real);
+    Ok(())
+}
+
+/// Take away what a program killed while it wrote `path` left beside it more than a day ago: nobody
+/// comes back for it, and one of a long annotation file is as long.
+fn sweep(path: &Path) {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else { return };
+    let ours = |n: &str| {
+        let id = n.strip_prefix('.').and_then(|n| n.strip_prefix(name)).and_then(|n| n.strip_prefix('.')).and_then(|n| n.strip_suffix(".tmp"));
+        id.and_then(|id| id.split_once('-')).is_some_and(|(pid, n)| pid.parse::<u32>().is_ok() && n.parse::<u64>().is_ok())
+    };
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if e.file_name().to_str().is_some_and(ours) && e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|a| a > Duration::from_hours(24))) {
+            std::fs::remove_file(e.path()).unwrap_or_default();
+        }
+    }
 }
 
 /// How many files are written at once. A write is a wait for the disk to say it has it, not work

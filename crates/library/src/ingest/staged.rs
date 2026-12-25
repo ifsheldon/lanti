@@ -167,8 +167,10 @@ pub fn into_place(from: &Path, to: &Path) -> Result<()> {
 /// (`lib check` says that the two don't match). For a caller that holds the item.
 pub(super) fn put_listed(from: &Path, to: &Path, dir: &Path, lock: &lock::Lock) -> Result<()> {
     let was = item::read_lock(dir)?;
+    let had = dir.join(LOCK_FILE).exists();
     item::write_lock(dir, lock)?;
-    into_place(from, to).map_err(|e| match item::write_lock(dir, &was) {
+    let back = || if had { item::write_lock(dir, &was) } else { std::fs::remove_file(dir.join(LOCK_FILE)).map_err(|e| Error::io(dir.join(LOCK_FILE), e)) };
+    into_place(from, to).map_err(|e| match back() {
         Ok(()) => e,
         Err(b) => e.also(format!("and {} lists the new file all the same ({})", LOCK_FILE, b.message)),
     })
