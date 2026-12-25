@@ -86,16 +86,13 @@ pub fn delete_selected(s: &mut App, tx: &mut Tx) {
     trash::delete_selected(s, tx);
 }
 
-/// Ctrl/Cmd+Z in the library: the latest Delete still within its Undo time put back.
-pub fn undo_delete(s: &mut App, tx: &mut Tx) {
-    // Taken out of a collection, its notice still there: that's what was done last.
-    if !notice::undo(s, tx) {
-        trash::undo(s, tx);
-    }
+/// Ctrl/Cmd+Z in the library: the latest Delete or take-out still within its Undo time.
+pub fn undo_latest(s: &mut App, _tx: &mut Tx) {
+    undo::latest(s);
 }
 
-pub fn can_undo_delete(s: &App) -> bool {
-    usable(s) && (trash::can_undo(s) || notice::can_undo(s))
+pub fn can_undo(s: &App) -> bool {
+    usable(s) && undo::can(s)
 }
 
 pub fn add_command(s: &mut App, tx: &mut Tx) {

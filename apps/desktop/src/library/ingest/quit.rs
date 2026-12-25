@@ -31,7 +31,7 @@ pub fn holds_quit(s: &mut App, how: Closing) -> bool {
     let hold = back.ingest.borrow().quit_now != Some(s.shared.quits.get()) && busy(s);
     s.library.ingest.leaving = hold.then(|| Leaving { how, since: Instant::now(), asked: left(back) > 0, refusals: back.refusals() });
     if hold {
-        back.trash.borrow_mut().hurry(None);
+        back.undo.borrow_mut().hurry(None);
         crate::library::wake();
     }
     hold
@@ -39,7 +39,7 @@ pub fn holds_quit(s: &mut App, how: Closing) -> bool {
 
 fn busy(s: &App) -> bool {
     let back = &s.library.back;
-    left(back) > 0 || back.moves.borrow().busy() || back.trash.borrow().busy() || back.exporting.borrow().busy() || back.exchanging.borrow().busy() || folder::making(s)
+    left(back) > 0 || back.moves.borrow().busy() || back.deleting() || back.exporting.borrow().busy() || back.exchanging.borrow().busy() || folder::making(s)
 }
 
 /// Items still coming in: papers being added, and an import's.
@@ -77,7 +77,7 @@ pub(in crate::library) fn leave(s: &mut App, tx: &mut Tx) -> bool {
     let Some(l) = &mut s.library.ingest.leaving else { return false };
     if busy {
         // Those of another window since, too.
-        back.trash.borrow_mut().hurry(None);
+        back.undo.borrow_mut().hurry(None);
         let rest = ASK_AFTER.saturating_sub(l.since.elapsed());
         if !l.asked && !rest.is_zero() {
             tx.wake_after(rest);

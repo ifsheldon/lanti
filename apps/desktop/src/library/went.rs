@@ -112,17 +112,8 @@ impl Back {
         if w.folders.is_empty() && w.names.is_empty() {
             return;
         }
-        {
-            let mut trash = self.trash.borrow_mut();
-            trash.went(&w.folders);
-            for ((root, from), (there, to)) in &w.names {
-                if let (What::Collection(from), What::Collection(to)) = (from, to)
-                    && root == there
-                {
-                    trash.collection_went(root, &from.join("/"), &to.join("/"));
-                }
-            }
-        }
+        self.undo.borrow_mut().went(&w);
+        self.trash.borrow_mut().went(&self.undo.borrow(), &w);
         self.ingest.borrow_mut().went(&w);
         self.clip.borrow_mut().went(&w);
         self.completing.borrow_mut().went(&w);
