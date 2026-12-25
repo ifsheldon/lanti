@@ -5,12 +5,12 @@
 //! Zotero that was killed leaves a journal beside it which only a writer may replay; in both
 //! cases a copy in a private temporary folder is read instead ([`open`]).
 
+use lanti_library::private_dir::PrivateDir;
 use lanti_library::{Error, Result};
 use lanti_ref_formats::item::is_date_field;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 use std::collections::{HashMap, HashSet};
-use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -122,7 +122,7 @@ fn sql(e: rusqlite::Error, path: &Path) -> Error {
 struct Db {
     conn: Connection,
     path: PathBuf,
-    _copy: DropGuard<PathBuf, fn(PathBuf)>,
+    _copy: PrivateDir,
 }
 
 fn connect(copy: &Path) -> rusqlite::Result<Connection> {
@@ -131,11 +131,6 @@ fn connect(copy: &Path) -> rusqlite::Result<Connection> {
     // A journal that can't be replayed shows at the first read.
     conn.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))?;
     Ok(conn)
-}
-
-fn remove_dir(p: PathBuf) {
-    // Our own copy in the system's temporary folder, which is emptied in time if this fails.
-    std::fs::remove_dir_all(p).unwrap_or_default();
 }
 
 /// The files a copy of the database is made of, with what tells a change: each one's time and size.
@@ -153,29 +148,20 @@ fn state(db: &Path) -> Vec<(PathBuf, Option<(SystemTime, u64)>)> {
 }
 
 /// `db` copied with its journals into a folder only this person can read.
-fn copy(db: &Path) -> Result<DropGuard<PathBuf, fn(PathBuf)>> {
-    use std::hash::{BuildHasher, Hasher};
-    // A name no one can guess: the system's folder is everyone's.
-    let n = std::hash::RandomState::new().build_hasher().finish();
-    let dir = std::env::temp_dir().join(format!("zotero-import-{}-{n:016x}", std::process::id()));
-    #[cfg_attr(not(unix), expect(unused_mut, reason = "only Unix sets the mode"))]
-    let mut b = std::fs::DirBuilder::new();
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
-    b.create(&dir).map_err(|e| Error::io(&dir, e))?;
-    let guard: DropGuard<PathBuf, fn(PathBuf)> = DropGuard::new(dir, remove_dir);
+fn copy(db: &Path) -> Result<PrivateDir> {
+    let to = PrivateDir::new("lanti-zotero-").map_err(|e| Error::io(std::env::temp_dir(), e))?;
     for (from, is) in state(db) {
         if is.is_some()
             && let Some(name) = from.file_name()
         {
-            match std::fs::copy(&from, guard.join(name)) {
+            match std::fs::copy(&from, to.path().join(name)) {
                 // Zotero deletes the journal as each write ends: `state` sees that it changed.
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
                 r => drop(r.map_err(|e| Error::io(&from, e))?),
             }
         }
     }
-    Ok(guard)
+    Ok(to)
 }
 
 /// Open a copy of a database Zotero may be using, never the database itself: Zotero locks it for
@@ -191,7 +177,7 @@ fn open(db: &Path) -> Result<Db> {
             std::thread::sleep(Duration::from_millis(300));
             continue;
         }
-        let path = dir.join(db.file_name().unwrap_or_default());
+        let path = dir.path().join(db.file_name().unwrap_or_default());
         match connect(&path) {
             Ok(conn) => return Ok(Db { conn, path: db.to_path_buf(), _copy: dir }),
             Err(e) => last = Some(sql(e, db)),
