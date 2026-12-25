@@ -224,8 +224,7 @@ impl Ingest<'_> {
     pub fn give(&mut self, key: &str, r: &Received, slot: Slot, opts: &AddOptions) -> std::result::Result<Added, AddError> {
         let pos = self.position(key)?;
         let from = Source::File(r.file(self)?);
-        let done = self.place(pos, slot, from, opts).map(Ready::Done);
-        self.land_one(done, opts)
+        self.place(pos, slot, from, opts)
     }
 }
 

@@ -222,6 +222,9 @@ impl Ingest<'_> {
         }
         drop(held);
         let item = &self.lib.items[pos];
+        // Another file may set the text elsewhere: the annotations follow it (spec 5). Reading the
+        // PDF takes its time, so nothing is held any more.
+        let relocated = (replaced && !opts.dry_run).then(|| if item.has_annotations { self.services.pdf.relocate(&dir) } else { Ok(Relocated::default()) });
         Ok(Added {
             item: None,
             entry: item.bib.clone().unwrap_or_else(|| Entry::new("misc", &key)),
@@ -235,7 +238,7 @@ impl Ingest<'_> {
             attachment: Some(attachment),
             download_failed: None,
             possible_duplicates: Vec::new(),
-            relocated: None,
+            relocated,
         })
     }
 }

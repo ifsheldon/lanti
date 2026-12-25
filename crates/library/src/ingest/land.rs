@@ -2,7 +2,7 @@
 //! put in place, all while the project is held ([`crate::guard::projects`]).
 
 use super::staged::{Hidden, Staged, copy_hashing, hidden_file};
-use super::version::{Relocated, Source};
+use super::version::Source;
 use super::{Action, AddError, AddOptions, Added, Incomplete, Ingest, PDF};
 use crate::bibtex::{Entry, Part};
 use crate::ids::{EntryIds, Identifier};
@@ -166,7 +166,6 @@ impl Ingest<'_> {
         let mut out: Vec<Option<Outcome>> = Vec::with_capacity(ready.len());
         let mut left: Vec<(usize, NewItem, &AddOptions)> = Vec::new();
         let mut versions = Vec::new();
-        let dry: Vec<bool> = ready.iter().map(|(_, o)| o.dry_run).collect();
         for (at, (r, opts)) in ready.into_iter().enumerate() {
             out.push(match r {
                 Ok(Ready::New(new)) => {
@@ -194,13 +193,6 @@ impl Ingest<'_> {
         // An item there already may be another project's, by a link: that one is to be held.
         for (Version { at, pdf, dir, ids, _stage }, opts) in versions {
             out[at] = Some(self.add_version(&dir, Source::File(pdf), &ids, opts));
-        }
-        // Another file may set the text elsewhere: the annotations follow it (spec 5), whoever
-        // replaced it. Reading the PDF takes its time, so the project isn't held any more.
-        let replaced = out.iter_mut().zip(dry).filter_map(|(r, dry)| r.as_mut()?.as_mut().ok().filter(|a| a.action == Action::Replaced && !dry));
-        for a in replaced {
-            let marked = self.lib.items.iter().any(|i| i.dir == a.dir && i.has_annotations);
-            a.relocated = Some(if marked { self.services.pdf.relocate(&a.dir) } else { Ok(Relocated::default()) });
         }
         out.into_iter().flatten().collect()
     }
