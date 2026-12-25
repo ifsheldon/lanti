@@ -1,6 +1,6 @@
 //! `lib rename`: an item's citation key.
 
-use super::common::{BadLinkDoc, bad_links, fail, warn_of_links, ended, path_str, project, read_all};
+use super::common::{BadLinkDoc, ProjectDoc, bad_links, ended, fail, project, project_doc, read_all, rel, warn_of_links};
 use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
@@ -32,9 +32,10 @@ pub struct MoveDoc {
 #[derive(Serialize, JsonSchema)]
 pub struct LibRenameDoc {
     schema: String,
+    project: ProjectDoc,
     old: String,
     new: String,
-    /// The folder before and after.
+    /// The folder before and after, relative to the project root.
     from: String,
     to: String,
     /// Files in the folder renamed.
@@ -59,10 +60,11 @@ pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result
     }
     let doc = LibRenameDoc {
         schema: schema("lib-rename"),
+        project: project_doc(&p),
         old: plan.old.clone(),
         new: plan.new.clone(),
-        from: path_str(&plan.from),
-        to: path_str(&plan.to),
+        from: rel(&p.root, &plan.from),
+        to: rel(&p.root, &plan.to),
         moves: plan.moves.iter().map(|(f, t)| MoveDoc { from: f.clone(), to: t.clone() }).collect(),
         writes: plan.writes.iter().map(|(f, _)| f.clone()).collect(),
         dry_run: a.dry_run,

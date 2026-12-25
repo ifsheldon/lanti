@@ -414,6 +414,7 @@ fn rename_changes_everything_together() {
 
     let r = json_in(&p, &root, &["rename", "vaswani2017attention", "vaswani2017"]);
     assert_eq!(r["schema"], "lanti.lib-rename/1");
+    assert_eq!((&r["from"], &r["to"]), (&"refs/coll/vaswani2017attention".into(), &"refs/coll/vaswani2017".into()));
     let n = p.join("refs/coll/vaswani2017");
     assert!(!d.exists() && n.is_dir());
     let now = snapshot(&n);
