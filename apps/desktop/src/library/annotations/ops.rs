@@ -1,6 +1,8 @@
 //! What is done to the annotations of a tab's attachment, on the page and in the list: written to
 //! the item's file, drawn, and undone.
 
+use crate::library::errors;
+use crate::library::first_run::tour;
 use super::{Known, Step, draw, drawn_as, mode, mode_mut, read, refused, reload};
 use crate::app::App;
 use lanti_library::look::Passage;
@@ -73,7 +75,7 @@ fn change<T>(s: &mut App, i: usize, write: impl FnOnce(&Path) -> lanti_library::
     let done = match write(&mode(s, i)?.dir) {
         Ok(d) => d,
         Err(e) => {
-            s.edit.error = Some(t::library_couldnt_save_annotation(super::super::errors::why(&e)));
+            s.edit.error = Some(t::library_couldnt_save_annotation(errors::why(&e)));
             return None;
         }
     };
@@ -150,7 +152,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     if s.trace {
         super::super::trace(format_args!("{:>7.1} ms library annotation {id} written in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0));
     }
-    super::super::tour::marked();
+    tour::marked();
     if redraw == Redraw::All {
         draw(s, i);
         return drawn_as(s, i, &id).map(|(_, r)| OpResult::Annot(r));
@@ -309,7 +311,7 @@ fn step(s: &mut App, back: bool) -> bool {
         }
         Err(e) => {
             if back { m.undo.push(st) } else { m.redo.push(st) }
-            s.edit.error = Some(t::library_couldnt_save_annotation(super::super::errors::why(&e)));
+            s.edit.error = Some(t::library_couldnt_save_annotation(errors::why(&e)));
         }
     }
     true

@@ -97,30 +97,12 @@ mod tabs;
 mod titles;
 mod view;
 
-use backend::{changes, jobs, moved, moves, platform, remember, trash, undo, watch, watched_files};
-#[cfg(not(target_arch = "wasm32"))]
-use backend::connector;
-#[cfg(not(target_arch = "wasm32"))]
-use backend::resident;
-use table::{column_drag, columns, row_drag, row_menu, rows, unreadable};
-use sidebar::{collections, projects};
-use details::{editing, shown_fields};
-use annotations::{areas, edit_mode, exchange, list as annotation_list};
-#[cfg(feature = "ocr-native")]
-use annotations::ocr;
-use ingest::{by_hand, complete, folder};
-use ingest::zotero;
-use first_run::{tour, welcome};
-#[cfg(target_arch = "wasm32")]
-use first_run::sample;
-use settings::{cli_and_skill, network};
-use settings::default_files;
 use actions::{can_add, copy_bibtex, copy_key, import_folder, import_zotero, main_attachment, open_item, open_selected, reveal, reveal_path, targets, toggle_read};
 use first_run::user_name;
 use hooks::ON_DISK;
-use rows::{narrowed, pick, save_prefs, search_changed, selected, sort_by};
+use table::rows::{narrowed, pick, save_prefs, search_changed, selected, sort_by};
 use poll::{catch_up, reload_items};
-use projects::{choose_folder, project_menu, project_name, switch};
+use sidebar::projects::{choose_folder, project_menu, project_name, switch};
 use state::{Failed, KEEP_SHOWN, Load, Pick, State};
 use tabs::{home, show, shown, shown_project};
 

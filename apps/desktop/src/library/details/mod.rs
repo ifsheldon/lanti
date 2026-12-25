@@ -7,8 +7,10 @@ pub mod editing;
 pub mod shown_fields;
 
 use shown_fields::{ABSTRACT, TYPE};
-use super::by_hand;
+use super::backend::{remember, trash};
 use super::field_editor::{self, AUTHORS, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
+use super::ingest::{by_hand, complete};
+use super::{errors, links};
 use editing::{Editor, What};
 use crate::app::App;
 use crate::tokens;
@@ -90,7 +92,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         // Look it up again (it may have been added offline): a running lookup keeps the button,
         // with a spinner (interaction.md: no greyed-out buttons).
         let running = s.library.backend.completing.borrow().running(&item.dir);
-        let mut again = Button::new(t::library_try_again()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::complete::start);
+        let mut again = Button::new(t::library_try_again()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(complete::start);
         if running {
             again = again.leading(rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k));
         }
@@ -98,15 +100,15 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
     }
     // Completed: the key the new data would give, offered (spec 4.1: never applied by itself)
     // until it's taken or dismissed.
-    if let Some(key) = super::complete::suggested(s) {
-        let rename = Button::new(t::library_rename_to(&key)).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::complete::rename).build(k).key("library-rename-suggested");
-        let keep = IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_keep_key()).on_press(super::complete::dismiss).build(k).key("library-keep-key");
+    if let Some(key) = complete::suggested(s) {
+        let rename = Button::new(t::library_rename_to(&key)).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(complete::rename).build(k).key("library-rename-suggested");
+        let keep = IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_keep_key()).on_press(complete::dismiss).build(k).key("library-keep-key");
         out = out.child(row().w_full().gap(4.0).center_y().child(rename).child(keep));
     }
     out = out.child(actions(s, item, k));
     // Files that don't read: what and why, so the item's state is never a mystery.
     for e in &item.errors {
-        out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, super::errors::why(&lanti_library::Error { os_error: e.os_error, ..lanti_library::Error::new("io", e.message.clone()).at(item.dir.join(&e.file)) })), k));
+        out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, errors::why(&lanti_library::Error { os_error: e.os_error, ..lanti_library::Error::new("io", e.message.clone()).at(item.dir.join(&e.file)) })), k));
     }
     if let Some(e) = entry {
         let f = &s.library.fields;
@@ -159,14 +161,14 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         }
         // The collections it is in, its own first, then those it is linked in.
         if f.shows(shown_fields::COLLECTIONS, item.collections().any(|c| !c.is_empty())) {
-            grid = grid.child(pair(shown_fields::COLLECTIONS, t::library_collections(), super::links::collections(s, item, k), k));
+            grid = grid.child(pair(shown_fields::COLLECTIONS, t::library_collections(), links::collections(s, item, k), k));
         }
         // What the app knows of the item, to read.
         for (at, column) in shown_fields::KNOWN {
             if at == TYPE && !by_hand && f.shows(at, false) {
                 grid = grid.child(pair(at, &shown_fields::name(at), kind_field(&e.kind, k, dark), k));
             } else if at != TYPE && f.shows(at, false) {
-                let value = column.text(item, super::remember::store(s).last_read(item));
+                let value = column.text(item, remember::store(s).last_read(item));
                 // Inset as an editable value is, border and all (`editable`), so its first line meets the label's.
                 let value = text(value).font(k.ty.ui.features(crate::chrome::TNUM)).color(tk.text).wrap_anywhere().w_full().selectable(true);
                 grid = grid.child(pair(at, &shown_fields::name(at), col().w_full().min_h(28.0).py(4.0).child(value), k));
@@ -235,11 +237,11 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
     let bib = small(Button::new(t::library_copy_bibtex())).on_press(super::copy_bibtex).build(k).key("library-copy-bib");
     let keys = small(Button::new(t::library_copy_keys())).on_press(super::copy_key).build(k).key("library-copy-keys");
     // Read once every one of them is; else marking reads them all.
-    let status = super::remember::all_read(s, items).map(|read| {
+    let status = remember::all_read(s, items).map(|read| {
         small(Button::new(if read { t::library_mark_unread() } else { t::library_mark_read() })).icon(if read { &UNREAD } else { &READ }).on_press(super::toggle_read).build(k).key("library-read")
     });
     // The items themselves, as the row menu's; another project's are never this one's to delete.
-    let trash = items.iter().any(|i| !i.outside).then(|| Button::new(super::trash::words::MOVE.text()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(super::trash::trash_targets).build(k).key("library-trash"));
+    let trash = items.iter().any(|i| !i.outside).then(|| Button::new(trash::words::MOVE.text()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(trash::trash_targets).build(k).key("library-trash"));
     col()
         .key("library-detail-many")
         .w_full()
@@ -279,11 +281,11 @@ pub(super) static READ: rune::Icon = rune::Icon { name: "library-read", view: 16
 /// or unread again: the tooltip says both. Only for an attachment the library can remember (one
 /// it knows the hash of).
 fn read_toggle(s: &App, item: &Item, k: &Kit) -> Option<El> {
-    use super::remember::Status;
-    if !super::remember::store(s).available() || item.attachments().iter().all(|a| !a.on_disk) {
+    use super::backend::remember::Status;
+    if !remember::store(s).available() || item.attachments().iter().all(|a| !a.on_disk) {
         return None;
     }
-    let (icon, colour, state, action) = match super::remember::item_status(s, item)? {
+    let (icon, colour, state, action) = match remember::item_status(s, item)? {
         Status::Unread => (&UNREAD, k.c.icon_muted, t::library_unread(), t::library_mark_read()),
         Status::Reading => (&READING, k.c.icon_muted, t::library_reading(), t::library_mark_read()),
         Status::Read => (&READ, k.c.success.fg, t::library_read(), t::library_mark_unread()),

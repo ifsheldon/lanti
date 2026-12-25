@@ -4,7 +4,7 @@
 //! again; and written with what the app recognises. All of it on the recogniser's threads
 //! (`crate::ocr`) and one of its own: a paper with text never gets here.
 
-use crate::library::moved::Moved;
+use crate::library::backend::moved::Moved;
 use crate::app::App;
 use lanti_library_pdf::ocr::{self, Keep, PageOcr};
 use reader_core::{Document, OcrPage};

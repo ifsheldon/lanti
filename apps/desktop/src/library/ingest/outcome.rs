@@ -1,11 +1,13 @@
 //! What came of each input: the item picked out, a notice, a question, or why it failed.
 
-use super::queue::{Done, ToAdd, into};
-use super::input::{add_files, ask, enqueue, enqueue_to, is_here, shown_root};
-use super::{Adds, Question};
+use crate::library::annotations::exchange;
+use crate::library::backend::moved::Moved;
+use crate::library::backend::trash;
 use crate::library::reffile::lost_name;
-use crate::library::moved::Moved;
-use crate::library::{Failed, Pick, actions, by_hand, errors, exchange, name_of, notice, selected, switch, trash};
+use crate::library::{Failed, Pick, actions, errors, name_of, notice, selected, switch};
+use super::input::{add_files, ask, enqueue, enqueue_to, is_here, shown_root};
+use super::queue::{Done, ToAdd, into};
+use super::{Adds, Question, by_hand};
 use crate::app::App;
 use reader_i18n::t;
 use lanti_library::Collection;

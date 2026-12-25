@@ -269,7 +269,7 @@ pub struct App {
     /// The toolbar's own list of tool ids (`tools.rs`; unset: the default), whether its tools drop
     /// their words, and whether its icons draw at the larger high-resolution size.
     pub tool_ids: Option<Vec<String>>,
-    /// A paper's editing row's own tools (`library::edit_mode`).
+    /// A paper's editing row's own tools (`library/annotations/edit_mode.rs`).
     pub edit_tool_ids: Option<Vec<String>>,
     pub hide_labels: bool,
     pub large_icons: bool,

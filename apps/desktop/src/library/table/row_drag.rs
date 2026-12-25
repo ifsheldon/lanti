@@ -9,7 +9,8 @@
 //! that doesn't move far is still a press, so selecting and double-clicking stay as they are.
 //! Files dragged in from outside are another kind of drag (`drop_layer`).
 
-use crate::library::moves::{self, Carry, Todo};
+use crate::library::backend::moves::{self, Carry, Todo};
+use crate::library::sidebar;
 use crate::app::App;
 use lanti_library::{Collection, Item};
 use lanti_library::transfer::{Mode, What};
@@ -127,7 +128,7 @@ fn dragged(s: &mut App, id: &str, d: &Drag, tx: &mut Tx) {
     }
     tx.drag_repeat_after(TICK);
     // The kit's own keys inside ours.
-    let list = format!("{}/sidebar/sidebar-scroll", crate::library::sidebar::KEY);
+    let list = format!("{}/sidebar/sidebar-scroll", sidebar::KEY);
     tx.read_layout(list.clone(), |s: &mut App, rect, tx| {
         if let Some(held) = &mut s.library.row_drag {
             held.list = rect;
@@ -147,7 +148,7 @@ fn dragged(s: &mut App, id: &str, d: &Drag, tx: &mut Tx) {
         }
     });
     // In the sidebar alone: the label and the window's frame are drawn over it.
-    tx.element_at_in(crate::library::sidebar::KEY, x, y, |s: &mut App, under, tx| {
+    tx.element_at_in(sidebar::KEY, x, y, |s: &mut App, under, tx| {
         let over = under.and_then(|p| p.data::<Target>().cloned());
         match &mut s.library.row_drag {
             Some(held) if held.over != over => held.over = over,

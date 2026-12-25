@@ -1,6 +1,11 @@
 //! What the commands, the menus and the details pane do with the items selected.
 
+use super::backend::{remember, trash, undo};
+use super::details::editing;
+#[cfg(target_arch = "wasm32")]
+use super::first_run::sample;
 use super::*;
+use super::ingest::{folder, zotero};
 use crate::app::App;
 use lanti_library::Item;
 use rune::Tx;

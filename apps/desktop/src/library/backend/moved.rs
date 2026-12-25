@@ -4,8 +4,9 @@
 //! paper's by then: the back end's own ([`Backend::moved`]), then each window's ([`take`]). What is
 //! added to the state and remembers one is added here too.
 
-use crate::library::backend::{Backend, News};
-use crate::library::{Pick, annotations, collections, reffile};
+use crate::library::sidebar::collections;
+use crate::library::{Pick, annotations, reffile};
+use super::{Backend, News};
 use crate::app::App;
 use lanti_library::Collection;
 use lanti_library::transfer::What;
@@ -122,7 +123,7 @@ impl Backend {
         self.moves.borrow_mut().follow(&moved);
         self.remember.borrow_mut().follow(&moved);
         #[cfg(feature = "ocr-native")]
-        crate::library::ocr::follow_moved(&moved);
+        annotations::ocr::follow_moved(&moved);
         // What a window hasn't heard yet is of before.
         self.each_news(|n| match n {
             News::Added(d) => d.follow(&moved),

@@ -5,8 +5,8 @@
 //! of the authors' start looked as if nothing would happen. So the header's content here takes the
 //! press (a click sorts, as the table's own does) and the drag.
 
-use crate::library::table::{CELL_PAD, HEADER_H};
-use crate::library::{State, columns};
+use crate::library::State;
+use super::{CELL_PAD, HEADER_H, columns};
 use crate::app::App;
 use lanti_library::columns::Column;
 use rune::{Color, Direction, Drag, El, Phase, TextStyle, Tx, el, row, text};

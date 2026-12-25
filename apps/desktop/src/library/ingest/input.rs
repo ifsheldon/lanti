@@ -1,9 +1,10 @@
 //! What a person drops, pastes or types, turned into what the queue adds.
 
+use crate::library::annotations::exchange;
+use crate::library::{Failed, ON_DISK, TABLE, can_add, clip, errors, first_run, notice, reffile, switch};
 use super::outcome::{Failure, Tally, away, say_failures};
 use super::queue::{Left, Queue};
-use super::{FIELD, Unsure, What};
-use crate::library::{Failed, ON_DISK, TABLE, can_add, clip, errors, exchange, first_run, folder, notice, reffile, switch};
+use super::{FIELD, Unsure, What, folder};
 use crate::app::App;
 use crate::windows::Id;
 use reader_i18n::t;

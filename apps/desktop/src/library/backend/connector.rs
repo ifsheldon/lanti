@@ -7,7 +7,10 @@
 //! says so here whenever it's another ([`follow`]), and it's kept in the machine's state, for
 //! when no window is open.
 
-use crate::library::{ingest, network, platform, projects, resident};
+use crate::library::ingest;
+use crate::library::settings::network;
+use crate::library::sidebar::{collections, projects};
+use super::{platform, resident, trash};
 use crate::app::App;
 use crate::i18n::display_name;
 use lanti_connector::{Event, Host, Place, What};
@@ -192,7 +195,7 @@ impl Host for Desk {
         // A project gone from the disk or from the list isn't where a paper should go.
         let there = |p: &Path| p.join(crate::brand::PROJECT_FILE).is_file();
         if let Some(t) = kept.filter(|t| there(&t.project) && known.projects.iter().any(|p| p.path == t.project)) {
-            let mut p = Place { root: t.project, collection: crate::library::collections::parts(&t.collection) };
+            let mut p = Place { root: t.project, collection: collections::parts(&t.collection) };
             // A collection gone since: the one it was in, as the sidebar goes up to.
             while self.deleted(&p) || !p.on_disk(self.marker()) {
                 let Some(up) = p.collection.parent() else { break };
@@ -204,7 +207,7 @@ impl Host for Desk {
     }
 
     fn deleted(&self, p: &Place) -> bool {
-        !p.collection.is_empty() && crate::library::trash::deleted(&p.root, &p.collection.to_string())
+        !p.collection.is_empty() && trash::deleted(&p.root, &p.collection.to_string())
     }
 
     fn projects(&self) -> Vec<PathBuf> {

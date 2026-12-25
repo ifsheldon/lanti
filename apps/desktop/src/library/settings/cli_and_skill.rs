@@ -9,8 +9,9 @@
 //! Everything here is off the main thread: what a terminal finds is asked of the person's shell,
 //! which reads its settings first (0.05 to 1 s).
 
-use crate::library::jobs::guarded;
+use crate::library::backend::jobs::guarded;
 use crate::library::notice::{self, Action};
+use crate::library::{errors, first_run};
 use crate::app::App;
 use lanti_library::skill;
 use reader_i18n::t;
@@ -96,7 +97,7 @@ fn work(job: Job) {
     }
     let spawned = crate::background::spawn("library-tools", || {
         while let Some(job) = next() {
-            let failed: Vec<(Tool, String)> = job.tools.iter().filter_map(|t| guarded(|| (job.run)(*t)).unwrap_or_else(|e| Err(crate::library::errors::why(&e))).err().map(|e| (*t, e))).collect();
+            let failed: Vec<(Tool, String)> = job.tools.iter().filter_map(|t| guarded(|| (job.run)(*t)).unwrap_or_else(|e| Err(errors::why(&e))).err().map(|e| (*t, e))).collect();
             for (tool, why) in &failed {
                 tracing::warn!("couldn't change the {tool:?}: {why}");
             }
@@ -146,8 +147,8 @@ fn install(tool: Tool) -> Result<(), String> {
     match tool {
         Tool::Command => system::link(),
         Tool::Skill => skill::install(&skill::folders(), false).map(drop).map_err(|e| match (e.code, &e.path) {
-            ("skill_exists", Some(p)) => t::library_tools_skill_theirs(crate::library::first_run::shown_path(p)),
-            _ => crate::library::errors::why_at(&e),
+            ("skill_exists", Some(p)) => t::library_tools_skill_theirs(first_run::shown_path(p)),
+            _ => errors::why_at(&e),
         }),
     }
 }
@@ -155,7 +156,7 @@ fn install(tool: Tool) -> Result<(), String> {
 fn remove(tool: Tool) -> Result<(), String> {
     match tool {
         Tool::Command => system::unlink(),
-        Tool::Skill => skill::remove(&skill::folders()).map(drop).map_err(|e| crate::library::errors::why_at(&e)),
+        Tool::Skill => skill::remove(&skill::folders()).map(drop).map_err(|e| errors::why_at(&e)),
     }
 }
 
@@ -273,7 +274,7 @@ pub fn settings(k: &Kit) -> El {
         rows.push(crate::settings::setting_with(k, "tools-command", &t::library_tools_command(command_name()), Some(about), Some(buttons)));
     }
     let installed = !found.skill.is_empty() && found.skill.iter().all(|c| c.state == skill::State::Current);
-    let dirs = skill::folders().iter().map(|p| crate::library::first_run::shown_path(p)).collect::<Vec<_>>();
+    let dirs = skill::folders().iter().map(|p| first_run::shown_path(p)).collect::<Vec<_>>();
     let mut about = col().w_full().gap(4.0).child(small(t::library_tools_skill_about(dirs.first().map_or("", |d| d), dirs.last().map_or("", |d| d)), k.c.text_muted));
     if let Some(why) = failed(Tool::Skill) {
         about = about.child(small(why, k.c.danger.fg));
@@ -284,7 +285,7 @@ pub fn settings(k: &Kit) -> El {
 }
 
 fn shown_dir() -> String {
-    system::bin_dir().map_or_default(|d| crate::library::first_run::shown_path(&d))
+    system::bin_dir().map_or_default(|d| first_run::shown_path(&d))
 }
 
 #[cfg(not(target_os = "macos"))]

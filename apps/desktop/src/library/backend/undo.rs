@@ -7,10 +7,10 @@
 //! window; the pill and its Undo are the window's it was done in. When a Delete's time is up it
 //! is carried out (`Backend::pump_trash`). A take-out was done at once: only its Undo goes.
 
-use crate::library::moves::{self, PutBack, Todo};
-use crate::library::trash::{self, Batch};
-use crate::library::moved::Moved;
 use crate::library::notice;
+use super::moved::Moved;
+use super::moves::{self, PutBack, Todo};
+use super::trash::{self, Batch};
 use crate::app::App;
 use crate::chrome::Countdown;
 use crate::windows::Id;

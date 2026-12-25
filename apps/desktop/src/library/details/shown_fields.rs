@@ -3,7 +3,8 @@
 //! goes by itself: the usual fields show, empty or not, any other of the entry's when it has a
 //! value, and what the app knows of the item (its type, when it was added…) not until picked.
 
-use crate::library::details::field_label;
+use crate::library::table::columns;
+use super::field_label;
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::columns::Column;
@@ -99,7 +100,7 @@ pub fn name(id: &str) -> Cow<'static, str> {
         FILES => t::library_files(),
         ANNOTATIONS => t::library_col_annotations(),
         _ => match KNOWN.iter().find(|(k, _)| *k == id) {
-            Some((_, c)) => crate::library::columns::name(*c),
+            Some((_, c)) => columns::name(*c),
             None => return Cow::Owned(field_label(id)),
         },
     };

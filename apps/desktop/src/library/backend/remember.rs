@@ -26,9 +26,10 @@
 //!
 //! PDFs outside the library are left to the reader's own session, as upstream has it.
 
-use crate::library::backend::{Backend, News};
+use crate::library::annotations;
+use super::{Backend, News, moved};
 #[cfg(not(target_arch = "wasm32"))]
-use crate::library::jobs::guarded;
+use super::jobs::guarded;
 use crate::app::App;
 use crate::tab::{Fit, Restore, Tab};
 use lanti_library::{kept, reading};
@@ -373,7 +374,7 @@ impl Remember {
 
     /// Items are elsewhere: the hashes worked out here go with their files, or the next paper at
     /// one's path would have its status and place.
-    pub fn follow(&mut self, moved: &crate::library::moved::Moved) {
+    pub fn follow(&mut self, moved: &moved::Moved) {
         self.hashes = std::mem::take(&mut self.hashes).into_iter().map(|(p, h)| (moved.path(&p).unwrap_or(p), h)).collect();
     }
 
@@ -403,7 +404,7 @@ fn hash_of(s: &App, path: &Path) -> Option<String> {
     if let Some(h) = store(s).hashes.get(path) {
         return Some(h.clone());
     }
-    let (dir, file) = crate::library::annotations::attachment_of(path)?;
+    let (dir, file) = annotations::attachment_of(path)?;
     let text = std::fs::read_to_string(dir.join(lanti_library::item::LOCK_FILE)).ok()?;
     lanti_library::Lock::parse(&text).ok()?.get(&file)?.hash
 }
@@ -434,7 +435,7 @@ pub fn all_read(s: &App, items: &[&lanti_library::Item]) -> Option<bool> {
 /// its item's project, as rows are keyed (the open project's root when it's in it), and the
 /// item's `added` (Unix seconds), read from its `metadata.toml` now.
 fn origin(s: &App, path: &Path) -> Option<(PathBuf, Option<i64>)> {
-    let (dir, _) = crate::library::annotations::attachment_of(path)?;
+    let (dir, _) = annotations::attachment_of(path)?;
     let added = std::fs::read_to_string(dir.join(lanti_library::item::METADATA_FILE))
         .ok()
         .and_then(|t| lanti_library::Metadata::parse(&t).ok())
@@ -454,7 +455,7 @@ fn origin(s: &App, path: &Path) -> Option<(PathBuf, Option<i64>)> {
 pub fn opening(s: &mut App) {
     let Some(t) = s.tabs.last() else { return };
     let (id, path) = (t.id, t.path.clone());
-    if crate::library::annotations::attachment_of(&path).is_none() {
+    if annotations::attachment_of(&path).is_none() {
         return;
     }
     store_mut(s).start(s.use_session());

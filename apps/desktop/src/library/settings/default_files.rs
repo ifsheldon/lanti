@@ -6,7 +6,8 @@
 //! Everything asked of the system is asked off the main thread, one thing at a time: `xdg-mime` is a
 //! script, and macOS asks the person, whose answer can take minutes.
 
-use crate::library::jobs::guarded;
+use crate::library::backend::jobs::guarded;
+use crate::library::errors;
 use crate::app::App;
 use crate::brand;
 use crate::windows::{News, wake};
@@ -121,7 +122,7 @@ fn change(kinds: Vec<&'static Kind>, on: bool) {
     spawn(move || {
         let note = kinds.into_iter().find_map(|k| {
             let done = guarded(|| kept().and_then(|kept| if on { kept.take(APP, k).map(|()| true) } else { kept.give_back(APP, k) }));
-            match done.unwrap_or_else(|e| Err(crate::library::errors::why(&e))) {
+            match done.unwrap_or_else(|e| Err(errors::why(&e))) {
                 Ok(true) => None,
                 // Windows: its settings are open, for the person to choose there.
                 Ok(false) => (!CHOOSES).then_some(Note::Orphan(k.ext)),

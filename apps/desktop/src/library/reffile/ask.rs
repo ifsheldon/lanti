@@ -3,9 +3,10 @@
 //! duplicates, side by side; and unsaved changes, when the tab, the window or the app closes or
 //! another app wrote the file.
 
-use super::super::ask;
-use super::super::shown_fields::KEY;
-use super::super::field_editor::code;
+use crate::library::details::shown_fields::KEY;
+use crate::library::field_editor::code;
+use crate::library::ingest::by_hand;
+use crate::library::{ask, errors};
 use super::detail::field_label;
 use super::{Doc, change, delete, failed, find, go_on, load, load_over, save, show, write_made};
 use crate::app::App;
@@ -440,7 +441,7 @@ fn rekey(r: &Rekey, k: &Kit, layer: &mut Vec<El>) {
         let Some(Ask::Rekey(id, r)) = &mut s.library.files.ask else { return };
         r.take();
         if let Some(wrong) = r.rows.iter().find(|r| r.on && !lanti_library::key::is_valid(&r.new)) {
-            r.error = Some(format!("{}: {}", wrong.old, crate::library::errors::not_a_key(&wrong.new)));
+            r.error = Some(format!("{}: {}", wrong.old, errors::not_a_key(&wrong.new)));
             return;
         }
         let id = *id;
@@ -494,7 +495,7 @@ fn twins(s: &App, id: u64, tw: &Twins, k: &Kit, layer: &mut Vec<El>) {
         row().gap(12.0).py(3.0).items_start().child(text(name).font(k.ty.small).color(c.text_muted).wrap_anywhere().w(NAME_W)).children(cells)
     };
     let keys = line(KEY, t::library_citation_key().to_string(), entries.iter().map(|(_, e)| e.key.clone()).collect(), k.ty.mono);
-    let kinds = line("", t::library_col_item_type().to_string(), entries.iter().map(|(_, e)| super::super::by_hand::name(&e.kind).into_owned()).collect(), k.ty.small);
+    let kinds = line("", t::library_col_item_type().to_string(), entries.iter().map(|(_, e)| by_hand::name(&e.kind).into_owned()).collect(), k.ty.small);
     let rest = names.into_iter().map(|n| line(n, field_label(n), entries.iter().map(|(_, e)| field_source(e, n)).collect(), k.ty.small));
     let keep = entries.iter().map(|&(i, _)| {
         let go = move |s: &mut App, _: &mut Tx| keep(s, i);

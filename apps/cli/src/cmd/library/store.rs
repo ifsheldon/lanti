@@ -1,5 +1,5 @@
 //! What the library's commands keep in the app-state store (spec 8), as the app does
-//! (`apps/desktop/src/library/remember.rs`): what an operation says is kept of its items
+//! (`apps/desktop/src/library/backend/remember`): what an operation says is kept of its items
 //! (`lanti_library::kept`), and where files were read to in Zotero.
 //!
 //! Best effort: the store holds only convenience (spec 8), so one that can't be had (another

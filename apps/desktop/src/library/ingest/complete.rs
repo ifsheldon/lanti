@@ -6,12 +6,13 @@
 //! `Item`, the watcher reads the item again when the file changes), so the offer outlives a
 //! restart. What fails says why in the error pill.
 
-use crate::library::backend::{Backend, News};
+use crate::library::backend::jobs::Job;
+use crate::library::backend::moved::Moved;
+use crate::library::backend::{Backend, News, platform, remember};
+use crate::library::details::editing;
 use crate::library::field_editor::Typed;
-use crate::library::editing;
-use crate::library::jobs::Job;
-use crate::library::moved::Moved;
-use crate::library::{Failed, network, platform};
+use crate::library::settings::network;
+use crate::library::{Failed, errors};
 use crate::app::App;
 use crate::windows::Id;
 use reader_i18n::t;
@@ -127,7 +128,7 @@ impl Backend {
         match r {
             Ok(done) => {
                 // Kept for its project, even if no window shows it any more.
-                crate::library::remember::keep(self, done.kept);
+                remember::keep(self, done.kept);
                 self.reload(&root, &[done.dir]);
             }
             Err(e) => {
@@ -135,7 +136,7 @@ impl Backend {
                 let off = matches!(&e, AddError::Failed(e) if e.code == NetErrorKind::SwitchedOff.code());
                 let why = match e {
                     AddError::Duplicate { key: other, .. } | AddError::OtherVersion { key: other, .. } => t::library_duplicate(&other),
-                    AddError::Failed(e) => crate::library::errors::why(&e),
+                    AddError::Failed(e) => errors::why(&e),
                 };
                 tracing::warn!("couldn't complete {}: {why}", dir.display());
                 let (title, details) = if off { (why, None) } else { (t::library_couldnt_complete(&key), Some(why)) };

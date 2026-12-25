@@ -1,12 +1,12 @@
 //! The files' tabs: opened, closed, moved, and kept for the next start.
 
+use crate::library::backend::jobs::guarded;
+use crate::library::errors;
+use crate::library::tabs::{self, Front};
 use super::doc::{Unreadable, read};
 use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, WATCHED, ask, doc, find, settled, shown_id, view};
 use crate::app::App;
 use crate::edit::Closing;
-use crate::library::jobs::guarded;
-use crate::library::tabs::{self, Front};
-use crate::library::errors;
 use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
@@ -44,7 +44,7 @@ pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: boo
             };
             let name = d.name();
             let item = TabItem::new(d.tab(), if vertical { String::new() } else { name.clone() }).icon(&view::ICON).status(status).allow_drop_onto(false).help(d.path.display().to_string());
-            if vertical { super::super::tabs::named(item, name, on == Some(d.id), k, compact) } else { item }
+            if vertical { tabs::named(item, name, on == Some(d.id), k, compact) } else { item }
         })
         .collect()
 }

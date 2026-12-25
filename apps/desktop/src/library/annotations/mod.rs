@@ -40,7 +40,9 @@ pub use save_copy::ask_copy;
 pub use save_copy::{ask_save, leaving};
 pub use watch::{Followed, window_closed};
 
-use super::jobs::Job;
+use super::backend::jobs::Job;
+use super::backend::remember;
+use super::errors;
 use crate::app::App;
 use reader_i18n::t;
 use lanti_library::item::ANNOTATION_FILE;
@@ -80,12 +82,12 @@ pub struct Mode {
     has_own: bool,
     any_own: Option<Job<bool>>,
     /// The list's comment being typed, and the name it's filtered by.
-    pub(in crate::library) typing: Option<super::annotation_list::Typing>,
+    pub(in crate::library) typing: Option<list::Typing>,
     pub(in crate::library) filter: Option<String>,
     /// The tools that change the PDF are out (`edit_mode`).
     pub(in crate::library) tools: bool,
     /// What its boxes are drawn around, for the list.
-    pub(in crate::library) areas: super::areas::Areas,
+    pub(in crate::library) areas: areas::Areas,
 }
 
 /// What a tab shows of its annotations, for another view of the document to show the same
@@ -200,7 +202,7 @@ pub fn opened(s: &mut App, id: u64) {
         typing: None,
         filter: None,
         tools: false,
-        areas: super::areas::Areas::default(),
+        areas: areas::Areas::default(),
     });
     reload(s, i, true);
     // What the project has now, should it move (`poll`).
@@ -225,7 +227,7 @@ pub fn reloaded(s: &mut App, i: usize) {
         step.at = 0;
     }
     let id = s.tabs[i].id;
-    super::remember::reloaded(s, id);
+    remember::reloaded(s, id);
     reload(s, i, true);
 }
 
@@ -310,7 +312,7 @@ fn read(s: &mut App, i: usize, own: Option<&str>) -> bool {
         Ok(t) => Some(t),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => {
-            let e = super::errors::why_io(&path, e);
+            let e = errors::why_io(&path, e);
             if m.shown.error.replace(e.clone()).is_none() {
                 s.edit.error = Some(t::library_couldnt_read_annotations(e));
             }
@@ -456,8 +458,8 @@ pub fn drawn_all(s: &App, i: usize) -> HashMap<Rc<str>, (usize, Ref)> {
 /// Once a frame: tabs that left library mode (saved as a copy) or lost their layer (the editor
 /// opened again) are put right, and files that changed are read again.
 pub fn poll(s: &mut App) -> bool {
-    super::edit_mode::poll(s);
-    let mut changed = super::annotation_list::poll(s);
+    edit_mode::poll(s);
+    let mut changed = list::poll(s);
     for i in 0..s.tabs.len() {
         let tab = &mut s.tabs[i];
         if tab.edit.library.as_ref().is_some_and(|m| m.path != tab.path) {

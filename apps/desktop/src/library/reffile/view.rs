@@ -2,7 +2,8 @@
 //! couldn't be read, the table and the details of the entry selected. It looks as the library
 //! does, without the sidebar: a file has no collections.
 
-use super::super::{columns, table, view as library};
+use crate::library::table::{self, columns};
+use crate::library::{drop_layer, notice, view as library};
 use super::{COLUMNS, Doc, SEARCH, TABLE, detail, doc, doc_mut};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -47,7 +48,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     if detail && entries {
         middle = middle.child(detail::panel(s, d, k, dark).child(library::handle("file-detail-handle", true)));
     }
-    let below: Vec<El> = super::super::notice::pill(s, k).into_iter().chain(library::failed_pill(s, k)).collect();
+    let below: Vec<El> = notice::pill(s, k).into_iter().chain(library::failed_pill(s, k)).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
     library::frame(col().key("file").w_full().grow(1.0).min_h(0.0).child(toolbar(s, d, k, detail)).child(middle).children(pills), k, false)
 }
@@ -116,7 +117,7 @@ fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
 /// Where Add puts them: the project shown, and the collection picked there.
 fn place(s: &App) -> String {
     let project = super::super::shown_project(s).unwrap_or_default();
-    super::super::drop_layer::add_to(&project, &s.library.pick.parts().unwrap_or_default())
+    drop_layer::add_to(&project, &s.library.pick.parts().unwrap_or_default())
 }
 
 fn convert_menu(s: &mut App) {

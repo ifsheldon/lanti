@@ -1,6 +1,8 @@
 //! Which rows show, in what order, and which is picked.
 
-use crate::library::{Pick, SEARCH, TABLE, columns, prefs, reffile, remember, shown, view};
+use crate::library::backend::remember;
+use crate::library::{Pick, SEARCH, TABLE, prefs, reffile, shown, view};
+use super::columns;
 use crate::app::App;
 use lanti_library::columns::Column;
 use rune::Tx;

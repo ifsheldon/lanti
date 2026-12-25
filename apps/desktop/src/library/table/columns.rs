@@ -3,9 +3,10 @@
 //! the rest under More columns), fitting a column to every row, and the ranges the date columns
 //! are filtered by, in a strip over the table where each can be changed or cleared.
 
-use crate::library::table::{CELL_PAD, title_font};
+use crate::library::ingest::by_hand;
 use crate::library::view::{UNREAD_MARK_W, tag_chips_width};
-use crate::library::{Data, State, TABLE};
+use crate::library::{Data, State, TABLE, links};
+use super::{CELL_PAD, title_font};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::Item;
@@ -161,7 +162,7 @@ pub fn said<'a>(r: &'a Listing, item: &'a Item, c: Column, read: Option<i64>) ->
         Column::Venue => Cow::Borrowed(&r.venue),
         Column::Tags => Cow::Borrowed(&r.tags),
         Column::Added => Cow::Borrowed(&r.added),
-        Column::ItemType => item.bib.as_ref().map_or(Cow::Borrowed(""), |e| crate::library::by_hand::name(&e.kind)),
+        Column::ItemType => item.bib.as_ref().map_or(Cow::Borrowed(""), |e| by_hand::name(&e.kind)),
         c => Cow::Owned(c.text(item, read)),
     }
 }
@@ -184,7 +185,7 @@ fn fit(s: &mut App, columns: &[Column]) {
                 .visible
                 .iter()
                 .map(|&ix| match c {
-                    Column::Title => UNREAD_MARK_W + if crate::library::links::where_it_is(st, &d.lib.items[ix]).is_some() { crate::library::links::MARK_W } else { 0.0 } + measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
+                    Column::Title => UNREAD_MARK_W + if links::where_it_is(st, &d.lib.items[ix]).is_some() { links::MARK_W } else { 0.0 } + measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
                     Column::Tags => tag_chips_width(&d.lib.items[ix].tags),
                     Column::Attachment => 14.0,
                     c => measure(&cell_text(st, d, ix, c), font),

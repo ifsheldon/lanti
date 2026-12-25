@@ -392,7 +392,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         // pending Alt tap.
         .on_modifiers(|s: &mut App, m: rune::Mods, tx: &mut Tx| {
             keymap::alt_mods(s, m, tx);
-            // Rows being dragged say what letting go does, by whether Alt is down (library/row_drag.rs).
+            // Rows being dragged say what letting go does, by whether Alt is down (library/table/row_drag.rs).
             let rows = library::hooks::alt_changed(s, m.alt);
             if !split::alt(s, m.alt) && !rows {
                 tx.live_only();
@@ -565,7 +565,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
         // Alt tap.
         .on_modifiers(|s: &mut App, m: rune::Mods, tx: &mut Tx| {
             keymap::alt_mods(s, m, tx);
-            // Rows being dragged say what letting go does, by whether Alt is down (library/row_drag.rs).
+            // Rows being dragged say what letting go does, by whether Alt is down (library/table/row_drag.rs).
             let rows = library::hooks::alt_changed(s, m.alt);
             if !split::alt(s, m.alt) && !rows {
                 tx.live_only();

@@ -8,7 +8,7 @@
 //! verified setup directly, with no PowerShell, no script interpreter and no job breakaway, passing
 //! `--silent --dir <root> --log <log> --wait-pid <pid> --notify-error --language <tag>`, plus
 //! `--relaunch` on Restart to update, or `--stay` after the last window closed when a process is to
-//! stay in the background (`library/resident.rs`). Setups without `SetupProtocol = "2"` (none of
+//! stay in the background (`library/backend/resident.rs`). Setups without `SetupProtocol = "2"` (none of
 //! ours) run on quit with `--silent` and their own close grace, and on Restart to update they open
 //! their native one-click setup window. Protocol-2 setups show why if setup fails.
 //! Administrators turn checks off with the `DisableUpdates` policy value.

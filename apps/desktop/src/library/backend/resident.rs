@@ -10,7 +10,7 @@
 //! macOS) and the process that stays holds it alone. That one leaves once [`MARK`] doesn't name it
 //! any more, which is how the app asks, on every system alike.
 
-use crate::library::connector;
+use super::{connector, platform};
 use crate::i18n::display_name;
 use reader_i18n::t;
 use rune::{LoginItemOptions, LoginItemStatus, Tray, TrayEvent, TrayIcon, TrayItem, TraySpec, login_item};
@@ -207,7 +207,7 @@ pub fn run() {
     let leaving = app.handle();
     let watched = mark.parent().map(Path::to_path_buf).into_iter().collect::<Vec<_>>();
     let named = move || std::fs::read_to_string(&mark).is_ok_and(|m| m == me);
-    let watcher = crate::library::platform::watch(&watched, move |_| {
+    let watcher = platform::watch(&watched, move |_| {
         if !named() {
             leaving.quit();
         }

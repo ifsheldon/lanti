@@ -8,10 +8,11 @@
 //! The folder is looked through on a thread; its PDFs then come in as any that are dropped
 //! (`ingest`), each collection made with the first paper in it.
 
-use crate::library::jobs::Job;
-use crate::library::moved::Moved;
+use crate::library::backend::jobs::Job;
+use crate::library::backend::moved::Moved;
 use crate::library::errors::why;
-use crate::library::{KEEP_SHOWN, ask, ingest, name_of, notice, projects, reffile};
+use crate::library::sidebar::projects;
+use crate::library::{KEEP_SHOWN, ask, ingest, links, name_of, notice, reffile};
 use crate::app::App;
 use crate::chrome;
 use lanti_library::ingest::folder::{self, Found};
@@ -148,7 +149,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let n = f.count();
             let mut lines = vec![t::library_folder_about(n as u64, s.library.backend.name_of(&i.root))];
             if !i.collection.is_empty() {
-                lines.push(t::library_folder_into(crate::library::links::shown(&i.collection)));
+                lines.push(t::library_folder_into(links::shown(&i.collection)));
             }
             if f.pdfs.iter().any(|(parts, _)| !parts.is_empty()) {
                 lines.push(t::library_folder_collections().to_string());

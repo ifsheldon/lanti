@@ -3,9 +3,10 @@
 //! the file as it is in memory, Esc puts it back; Save writes the file. A blank value takes the
 //! field out.
 
-use super::super::shown_fields::{self, KEY};
-use super::super::field_editor::{self, AUTHORS, Field, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
-use super::super::by_hand;
+use crate::library::details::shown_fields::{self, KEY};
+use crate::library::errors;
+use crate::library::field_editor::{self, AUTHORS, Field, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
+use crate::library::ingest::by_hand;
 use super::doc::Editing;
 use super::{Doc, TABLE, change, commit, doc, doc_mut, find};
 use crate::app::App;
@@ -184,7 +185,7 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
     let done = match () {
         // Typed text is taken without the blanks around it: those the file has aren't a change.
         () if typed == was.trim() => Ok(()),
-        () if field == KEY && !lanti_library::key::is_valid(&typed) => Err(super::super::errors::not_a_key(&typed)),
+        () if field == KEY && !lanti_library::key::is_valid(&typed) => Err(errors::not_a_key(&typed)),
         () if field == KEY => change(s, id, |f| f.rekeyed(&[(at, typed)])),
         () if typed.is_empty() && has => change(s, id, |f| f.without_field(at, &field)),
         () if typed.is_empty() => Ok(()),

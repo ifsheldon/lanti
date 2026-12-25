@@ -7,11 +7,10 @@
 //! The open project's papers are at hand. The others are read from disk on a thread each time
 //! the shelf comes into view, and stand as they were last seen until that is done.
 
-use super::backend::Backend;
-use super::jobs;
-use super::remember::{self, Status};
+use super::backend::remember::{self, Status};
+use super::backend::{Backend, jobs};
 use super::tabs::{self, Front};
-use super::{KEEP_SHOWN, details, view};
+use super::{KEEP_SHOWN, annotations, details, ingest, view};
 use crate::app::App;
 use crate::background::Lane;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -410,7 +409,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let w = (room - 2.0 * pad).min(CONTENT_W);
     let mut page = col().w(w).gap(32.0).py(pad);
     let st = &s.library.shelf;
-    let pdfs: Vec<El> = s.recent.iter().filter(|p| super::annotations::attachment_of(p).is_none() && !super::reffile::named(p)).enumerate().map(|(i, p)| pdf_card(s, i, p, tk, k)).collect();
+    let pdfs: Vec<El> = s.recent.iter().filter(|p| annotations::attachment_of(p).is_none() && !super::reffile::named(p)).enumerate().map(|(i, p)| pdf_card(s, i, p, tk, k)).collect();
     let any = !pdfs.is_empty();
     let tile = open_tile(s, tk, k);
     if any {
@@ -658,7 +657,7 @@ fn menu(s: &mut App, root: &Path, p: &Paper, at: At) {
         "show" => {
             super::show(s);
             if open_root(s) == Some(root.as_path()) {
-                super::ingest::reveal(s, &p.dir, tx);
+                ingest::reveal(s, &p.dir, tx);
             } else {
                 super::switch(s, root.clone());
                 // Picked once the project has been read (`ingest::reveal_waiting`).

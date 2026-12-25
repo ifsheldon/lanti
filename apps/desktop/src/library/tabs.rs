@@ -1,7 +1,8 @@
 //! The library's tab, the shelf's and the reference files' in the window's strip: before the
 //! documents' and never closed (but for the files').
 
-use super::{ON_DISK, TAB, projects, reffile, shelf};
+use super::sidebar::projects;
+use super::{ON_DISK, TAB, reffile, shelf};
 use crate::app::App;
 
 /// The library's tab: pinned first, an icon with its name in the tooltip, never closed. Pinned,

@@ -22,10 +22,12 @@
 //! another, as the clipboard is every window's. A cut pastes once; a copy can be pasted
 //! again (the second time the paper is in that project already, and says so).
 
-use super::jobs::Job;
-use super::moves::{self, Carry, Todo};
-use super::moved::Moved;
-use super::{Failed, notice};
+use super::backend::jobs::Job;
+use super::backend::moved::Moved;
+use super::backend::moves::{self, Carry, Todo};
+use super::first_run::tour;
+use super::sidebar::collections;
+use super::{Failed, actions, errors, notice};
 use crate::app::App;
 use crate::windows::Id;
 use lanti_library::{Collection, Item};
@@ -82,7 +84,7 @@ pub struct Clip {
 
 /// Cut and Copy can run: the library shows a project and nothing is being typed in.
 pub fn can_take(s: &App) -> bool {
-    super::can_add(s) && !super::actions::typing(s)
+    super::can_add(s) && !actions::typing(s)
 }
 
 pub fn cut(s: &mut App, tx: &mut Tx) {
@@ -118,10 +120,10 @@ fn take(s: &mut App, tx: &mut Tx, mode: Mode, coll: Option<String>) {
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let (what, from, items, words) = match coll {
         Some(path) => {
-            let items = super::collections::items_under(s, &path);
-            let name = super::collections::name(&path);
+            let items = collections::items_under(s, &path);
+            let name = collections::name(&path);
             let words = if mode == Mode::Move { t::library_cut_collection(name) } else { t::library_copied_collection(name) };
-            let parts = super::collections::parts(&path);
+            let parts = collections::parts(&path);
             (vec![What::Collection(parts.clone())], Some(parts), items, words)
         }
         None => {
@@ -179,7 +181,7 @@ fn read(s: &mut App, texts: Vec<Text>, then: Then, tx: &mut Tx) {
     let work = move || {
         let one = |(key, from): (String, Result<PathBuf, String>)| {
             let text = match from {
-                Ok(dir) => lanti_library::item::read_bib(&dir).map_err(|e| format!("{key}: {}", super::errors::why_at(&e)))?.0,
+                Ok(dir) => lanti_library::item::read_bib(&dir).map_err(|e| format!("{key}: {}", errors::why_at(&e)))?.0,
                 Err(text) => text,
             };
             Ok(text.trim_end().to_string())
@@ -205,7 +207,7 @@ pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
         c.reading.take().map(|x| (r, x.then))
     };
     if let Some((r, then)) = done {
-        landed(s, r.unwrap_or_else(|e| Err(super::errors::why(&e))), then, tx);
+        landed(s, r.unwrap_or_else(|e| Err(errors::why(&e))), then, tx);
     }
     true
 }
@@ -239,7 +241,7 @@ fn landed(s: &mut App, r: Read, then: Then, tx: &mut Tx) {
         Then::Bib => {
             s.library.copied = Some("bib");
             let words = t::library_copied_bibtex(n);
-            match super::tour::copied() {
+            match tour::copied() {
                 // No space after Chinese's and Japanese's full stop, which is as wide as one.
                 Some(last) => format!("{words}{}{last}", if words.ends_with('。') { "" } else { " " }),
                 None => words,

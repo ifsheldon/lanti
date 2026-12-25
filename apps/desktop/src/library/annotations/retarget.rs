@@ -1,9 +1,10 @@
 //! Tabs that follow their item when its folder moves: renamed or pasted elsewhere here, or renamed
 //! outside the app.
 
+use crate::library::backend::moved::Moved;
+use crate::library::backend::remember;
 use super::{attachment_of, draw, mode, mode_mut, reload, root_of};
 use crate::app::App;
-use crate::library::moved::Moved;
 use lanti_library::whereabouts;
 use reader_i18n::t;
 use std::path::PathBuf;
@@ -43,7 +44,7 @@ pub(super) fn retarget(s: &mut App, i: usize, path: PathBuf) {
     } else if was {
         tab.edit.library = None;
     }
-    super::super::remember::moved(s, id, &old, &path);
+    remember::moved(s, id, &old, &path);
     // What another app writes there now is what the tab follows.
     #[cfg(feature = "fs")]
     s.watcher.follow(&mut s.tabs[i], crate::files::watch::Stamp::read(&path));
@@ -64,7 +65,7 @@ pub(super) fn check_moved(s: &mut App) {
     let projects: Vec<_> = s.library.backend.projects().into_iter().filter_map(|(root, data)| Some((root.canonicalize().ok()?, data))).collect();
     for i in 0..s.tabs.len() {
         let Some(m) = mode(s, i) else { continue };
-        let hash = super::super::remember::tab_hash(s, s.tabs[i].id);
+        let hash = remember::tab_hash(s, s.tabs[i].id);
         let known = m.root.as_ref().and_then(|r| projects.iter().find(|(root, _)| root == r)).zip(hash);
         if m.path.exists() {
             let copies = known.map(|((_, data), hash)| whereabouts::copies(&data.lib, hash));

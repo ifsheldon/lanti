@@ -1,11 +1,12 @@
 //! One open file as its tab has it: what it holds, the changes made to undo, and what the table
 //! shows of it.
 
+use crate::library::backend::watched_files::{Stamp, stamp};
+use crate::library::errors;
+use crate::library::field_editor::Typed;
 use super::ask::Writing;
 use super::{TABLE, view};
 use crate::edit::Closing;
-use crate::library::field_editor::Typed;
-use crate::library::watched_files::{Stamp, stamp};
 use lanti_library::columns::Column;
 use lanti_library::listing::{self, Listing};
 use lanti_library::reffile::{Lost, RefFile};
@@ -106,9 +107,9 @@ pub(super) struct Unreadable {
 
 pub(super) fn read(path: &Path) -> Result<Content, Unreadable> {
     let stamp = stamp(path);
-    let disk = std::fs::read(path).map_err(|e| Unreadable { why: crate::library::errors::why_io(path, e), other: false })?;
+    let disk = std::fs::read(path).map_err(|e| Unreadable { why: errors::why_io(path, e), other: false })?;
     let ext = path.extension().map(|e| e.to_string_lossy());
-    let file = RefFile::read(&disk, ext.as_deref()).map_err(|e| Unreadable { why: crate::library::errors::why(&e), other: true })?;
+    let file = RefFile::read(&disk, ext.as_deref()).map_err(|e| Unreadable { why: errors::why(&e), other: true })?;
     Ok(Content { now: Shown::of(file), disk: disk.into(), stamp })
 }
 

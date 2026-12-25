@@ -1,6 +1,6 @@
 //! The annotation files and attachments that tabs show, watched.
 
-use crate::library::watched_files::WatchedFiles;
+use crate::library::backend::watched_files::WatchedFiles;
 use crate::windows;
 use lanti_library::item::ANNOTATION_FILE;
 use std::path::PathBuf;

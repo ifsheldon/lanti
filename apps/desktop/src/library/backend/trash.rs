@@ -24,12 +24,13 @@
 //! What is out of view is the back end's ([`Pending`], in `backend::Backend`), so an item deleted in one
 //! window is out of view in every one.
 
-use crate::library::backend::{Backend, News};
-use crate::library::jobs::Job;
-use crate::library::moves::{self, TakeOut, Todo};
-use crate::library::undo::{Done, Undos};
-use crate::library::moved::Moved;
-use crate::library::{Failed, notice, remember};
+use crate::library::sidebar::collections;
+use crate::library::{Failed, errors, links, notice};
+use super::jobs::Job;
+use super::moved::Moved;
+use super::moves::{self, TakeOut, Todo};
+use super::undo::{Done, Undos};
+use super::{Backend, News, remember};
 use crate::app::App;
 use crate::windows::Id;
 use lanti_library::delete::{self, Deleted, Plan};
@@ -284,12 +285,12 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
     let dirs: HashSet<PathBuf> = items.iter().map(|(d, _)| d.clone()).collect();
     let picked = s.library.pick.parts().unwrap_or_default();
     let (linked, items): (Vec<&Item>, Vec<&Item>) = d.lib.items.iter().filter(|i| dirs.contains(&i.dir)).partition(|i| by_place && i.is_linked_in(&picked));
-    let links = crate::library::links::links_in(&s.library, &linked, &picked);
+    let links = links::links_in(&s.library, &linked, &picked);
     // The other collections they are in, which they leave too.
     let mut others: Vec<&Collection> = items.iter().filter(|i| !i.links.is_empty()).flat_map(|i| i.collections()).filter(|c| !c.is_empty() && **c != picked).collect();
     others.sort_unstable();
     others.dedup();
-    let others: Vec<String> = others.into_iter().map(crate::library::links::shown).collect();
+    let others: Vec<String> = others.into_iter().map(links::shown).collect();
     let first = items.first().map_or_default(|i| i.key.clone());
     let going: Vec<PathBuf> = items.into_iter().map(|i| i.dir.clone()).collect();
     let plan = match (!going.is_empty()).then(|| delete::plan(&d.lib, &going, &[])).transpose() {
@@ -333,8 +334,8 @@ pub fn step_past(st: &mut crate::library::State, going: &HashSet<PathBuf>) {
 pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
     let Some(d) = s.library.data.as_ref().filter(|_| !s.library.stale()) else { return };
     let root = d.lib.project.root.clone();
-    let name = crate::library::collections::name(path);
-    let mut plan = match delete::plan(&d.lib, &[], &[crate::library::collections::parts(path)]) {
+    let name = collections::name(path);
+    let mut plan = match delete::plan(&d.lib, &[], &[collections::parts(path)]) {
         Ok(plan) => plan,
         // Gone from the disk already.
         Err(e) if e.code == "no_such_collection" => return,
@@ -356,7 +357,7 @@ pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
 }
 
 fn refuse(s: &mut App, title: String, e: &Error) {
-    s.library.failed = Some(Failed { title, details: Some(crate::library::errors::why(e)), shown: false });
+    s.library.failed = Some(Failed { title, details: Some(errors::why(e)), shown: false });
 }
 
 impl crate::library::State {
@@ -383,7 +384,7 @@ impl crate::library::State {
             while let crate::library::Pick::Collection(c) = &self.pick
                 && p.hides_collection(&d.lib.project.root, c)
             {
-                self.pick = crate::library::collections::parent(c).map_or(crate::library::Pick::All, |up| crate::library::Pick::Collection(up.to_string()));
+                self.pick = collections::parent(c).map_or(crate::library::Pick::All, |up| crate::library::Pick::Collection(up.to_string()));
             }
         }
         self.refilter();
@@ -589,7 +590,7 @@ impl Backend {
             self.completing.borrow_mut().trashed(&gone);
             self.tell_others(None, || News::Trashed(gone.clone()));
         }
-        let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, crate::library::errors::why(&e)))).collect();
+        let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, errors::why(&e)))).collect();
         if let Some((key, _)) = refused.first() {
             let why = refused.iter().map(|(k, e)| format!("{k}: {e}")).collect::<Vec<_>>().join("\n");
             tracing::warn!("couldn't move to the trash: {why}");
@@ -603,14 +604,14 @@ impl Backend {
     /// A collection's folders' answer: the sidebar shows it again (gone, or back when the trash
     /// refused it), read again where its project shows.
     fn collection_trashed(&self, g: &Going, path: &str, went: Vec<(PathBuf, Result<(), Error>)>) {
-        let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {}", f.display(), crate::library::errors::why(&e)))).collect();
+        let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {}", f.display(), errors::why(&e)))).collect();
         if !refused.is_empty() {
             let why = refused.join("\n");
             tracing::warn!("couldn't move a collection to the trash: {why}");
-            let name = crate::library::collections::name(path);
+            let name = collections::name(path);
             self.tell(g.window, News::Failed(Failed { title: words::couldnt(name), details: Some(why), shown: false }));
         } else {
-            self.clip.borrow_mut().trashed(&g.batch.root, &[What::Collection(crate::library::collections::parts(path))]);
+            self.clip.borrow_mut().trashed(&g.batch.root, &[What::Collection(collections::parts(path))]);
         }
         self.rescan(&g.batch.root);
         self.redraw();

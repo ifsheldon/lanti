@@ -27,8 +27,10 @@ pub use save::*;
 pub use tabs::*;
 pub use view::body;
 
+use super::backend::moved;
+use super::backend::watched_files::WatchedFiles;
+use super::errors;
 use super::tabs::Front;
-use super::watched_files::WatchedFiles;
 use crate::app::App;
 use crate::edit::Closing;
 use ask::Writing;
@@ -154,7 +156,7 @@ fn find(s: &mut App, id: u64) -> Option<&mut Doc> {
 
 /// An item's `ref.bib` open as a file is elsewhere now perhaps: where it was, there is no folder
 /// left to save it in.
-pub(super) fn follow_moved(s: &mut App, moved: &super::moved::Moved) {
+pub(super) fn follow_moved(s: &mut App, moved: &moved::Moved) {
     let mut any = false;
     for d in &mut s.library.files.open {
         if let Some(now) = moved.path(&d.path) {
@@ -321,7 +323,7 @@ fn change(s: &mut App, id: u64, make: impl FnOnce(&RefFile) -> lanti_library::Re
         match e.code {
             "key_exists" => t::library_file_key_taken().to_string(),
             _ if e.message.contains("brace") => t::library_braces().to_string(),
-            _ => super::errors::why(&e),
+            _ => errors::why(&e),
         }
     })
 }

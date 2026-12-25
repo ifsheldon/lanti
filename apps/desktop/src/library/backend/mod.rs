@@ -29,7 +29,10 @@ pub mod watched_files;
 
 use jobs::{Asked, Job};
 use moved::Moved;
-use super::{Failed, KnownProject, Load, clip, complete, errors, exchange, export, ingest, notice, projects, shelf, trace, zotero};
+use super::annotations::exchange;
+use super::ingest::{self, complete, zotero};
+use super::sidebar::projects;
+use super::{Failed, KnownProject, Load, clip, errors, export, notice, shelf, trace};
 use crate::windows::{Id, Windows};
 use lanti_library::index::{Index, ReadItem, read_items};
 use lanti_library::listing::Listing;

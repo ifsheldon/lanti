@@ -3,7 +3,7 @@
 //! typed can't be had. What is typed is a [`Typed`], here as wherever words wait to be written
 //! (a comment, a collection's name, Add…'s field); what is done with it is the field's ([`Field`]).
 
-use super::shown_fields::KEY;
+use super::details::shown_fields::KEY;
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;

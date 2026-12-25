@@ -1,5 +1,5 @@
 //! What the person has in a terminal, which an app started from the Dock doesn't: their shell's
-//! PATH. macOS, for the command line's install (`library/tools.rs`, which forbids unsafe code).
+//! PATH. macOS, for the command line's install (`library/settings/cli_and_skill.rs`, which forbids unsafe code).
 
 use std::io::Read;
 use std::os::unix::process::CommandExt;

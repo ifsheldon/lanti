@@ -6,10 +6,10 @@
 //! it is written then ([`settle_edits`]). What can't be written keeps its words, and why, for
 //! when the item shows again. A new key waits for Return: a rename moves the folder.
 
+use crate::library::backend::moved::Moved;
+use crate::library::backend::moves::{self, NewKey, Todo};
 use crate::library::field_editor::{Field, Typed};
-use crate::library::moves::{self, NewKey, Todo};
-use crate::library::moved::Moved;
-use crate::library::{Failed, TABLE, details, reload_items};
+use crate::library::{Failed, TABLE, details, errors, ingest, reload_items};
 use crate::app::App;
 use crate::edit::Closing;
 use lanti_library::tree::Moves;
@@ -151,7 +151,7 @@ pub fn holds(s: &mut App, how: Closing) -> bool {
             crate::library::switch(s, root.clone());
             s.library.reveal_after = Some((root, item));
         }
-        _ => drop(crate::library::ingest::pick_out(s, &item)),
+        _ => drop(ingest::pick_out(s, &item)),
     }
     if matches!(how, Closing::Quit) {
         crate::edit::call_off_quit(s);
@@ -202,7 +202,7 @@ pub fn write(s: &mut App, item: &Path, what: &What) -> bool {
     }
     let words = match e.code {
         "invalid_argument" => t::library_braces().to_string(),
-        _ => crate::library::errors::known(&e).unwrap_or_else(|| t::library_couldnt_save().to_string()),
+        _ => errors::known(&e).unwrap_or_else(|| t::library_couldnt_save().to_string()),
     };
     if let Some(f) = s.library.edits.get_mut(item, what) {
         f.fail(words);
@@ -305,10 +305,10 @@ pub fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut Tx) {
         Err(e) => {
             tracing::warn!("couldn't rename {} to {}: {e}", k.old, k.new);
             let words = match e.code {
-                "invalid_key" => crate::library::errors::not_a_key(&k.new),
+                "invalid_key" => errors::not_a_key(&k.new),
                 "key_exists" => t::library_key_taken(&k.new),
                 // The library's own words (English, a path) go to the log above, not under the field.
-                _ => crate::library::errors::known(&e).unwrap_or_else(|| t::library_couldnt_rename().to_string()),
+                _ => errors::known(&e).unwrap_or_else(|| t::library_couldnt_rename().to_string()),
             };
             match s.library.edits.get_mut(&k.item, &What::Key) {
                 Some(f) => f.fail(words),
@@ -338,6 +338,6 @@ pub fn remove_tag(s: &mut App, tag: &str) {
 pub fn edited(s: &mut App, dir: &Path, done: Result<(), Error>) {
     match done {
         Ok(()) => reload_items(s, &[dir.to_path_buf()]),
-        Err(e) => s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(crate::library::errors::why_at(&e)), shown: false }),
+        Err(e) => s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(errors::why_at(&e)), shown: false }),
     }
 }

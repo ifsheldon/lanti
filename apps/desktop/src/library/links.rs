@@ -3,8 +3,10 @@
 //! link and taking an item out of a collection, the links that lead nowhere, and the dialog that
 //! says what a copy and a link are before one is made. `moves` does what is asked.
 
-use super::moves::{self, Carry, Out, TakeOut, Todo};
-use super::{Pick, State, ask};
+use super::backend::moves::{self, Carry, Out, TakeOut, Todo};
+use super::backend::{moved, trash};
+use super::sidebar::collections;
+use super::{Pick, State, ask, errors, notice, view};
 use crate::app::App;
 use crate::own_menu::{Item as MenuItem, Row, Rows};
 use lanti_library::{Collection, Item};
@@ -26,7 +28,7 @@ pub(super) fn shown(collection: &Collection) -> String {
 
 /// The folders of links and why each couldn't be written, for an error pill's Details.
 pub(super) fn unlinked_why(bad: &[Unlinked]) -> String {
-    bad.iter().map(|(dir, e)| format!("{}: {}", dir.display(), super::errors::why(e))).collect::<Vec<_>>().join("\n")
+    bad.iter().map(|(dir, e)| format!("{}: {}", dir.display(), errors::why(e))).collect::<Vec<_>>().join("\n")
 }
 
 // ---- The mark ----
@@ -86,7 +88,7 @@ pub(super) fn collections(s: &App, item: &Item, k: &Kit) -> El {
 fn show_in(s: &mut App, path: &str, tx: &mut Tx) {
     let st = &mut s.library;
     st.panes.side_open = true;
-    st.unfold(super::collections::parent(path));
+    st.unfold(collections::parent(path));
     super::pick(s, Pick::Collection(path.to_string()), tx);
     if let Some(id) = s.library.selected_id().map(str::to_string) {
         s.library.table.reveal(id, tx);
@@ -102,7 +104,7 @@ pub(super) fn add_to(s: &App, items: &[&Item]) -> Option<MenuItem> {
     let trash = s.library.backend.trash.borrow();
     let mut rows = Rows::new();
     for n in &d.tree {
-        let parts = super::collections::parts(&n.path);
+        let parts = collections::parts(&n.path);
         if trash.hides_collection(&d.lib.project.root, &n.path) || items.iter().all(|i| i.collections().any(|c| *c == parts)) {
             continue;
         }
@@ -116,7 +118,7 @@ pub(super) fn add_to(s: &App, items: &[&Item]) -> Option<MenuItem> {
 pub(super) fn link_to(s: &mut App, path: &str) {
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let what = super::targets(s).into_iter().map(|i| What::Item(i.key.clone())).collect();
-    let collection = super::collections::parts(path);
+    let collection = collections::parts(path);
     moves::run(s, Todo::Carry(Carry { mode: Mode::Link, from: root.clone(), to: root, what, out_of: None, collection, paste: false }));
 }
 
@@ -136,7 +138,7 @@ pub(super) fn take_out(s: &mut App) {
     let root = d.lib.project.root.clone();
     let keys = items.iter().map(|i| i.key.clone()).collect();
     let dirs = items.iter().map(|i| i.dir.clone()).collect();
-    super::trash::step_past(&mut s.library, &dirs);
+    trash::step_past(&mut s.library, &dirs);
     moves::run(s, Todo::TakeOut(TakeOut { root, place, what: Out::Of(keys, parts) }));
 }
 
@@ -161,13 +163,13 @@ pub(super) fn strip(s: &App, k: &Kit) -> Option<El> {
     let c = &k.c;
     let words = col()
         .gap(2.0)
-        .child(text(t::library_broken_links(super::notice::some_of(&keys))).font(k.ty.small_medium).color(c.text_base).wrap_anywhere())
+        .child(text(t::library_broken_links(notice::some_of(&keys))).font(k.ty.small_medium).color(c.text_base).wrap_anywhere())
         .child(text(t::library_broken_links_about()).font(k.ty.small).color(c.text_muted).wrap());
     let remove = Button::new(t::library_remove_links()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _tx: &mut Tx| remove_broken(s)).build(k).key("library-remove-links");
     let folders = links.iter().map(|l| l.rel_dir()).collect::<Vec<_>>().join("\n");
     // Every one of them, by its folder.
     let mark = icon(&ic::WARNING, 16.0).color(c.warning.icon).help(folders);
-    Some(super::view::strip("library-broken-links", mark, words, k).child(remove))
+    Some(view::strip("library-broken-links", mark, words, k).child(remove))
 }
 
 fn remove_broken(s: &mut App) {
@@ -189,7 +191,7 @@ impl Explaining {
         Explaining { carry, never: false }
     }
 
-    pub(super) fn follow(&mut self, moved: &super::moved::Moved) {
+    pub(super) fn follow(&mut self, moved: &moved::Moved) {
         self.carry.follow(moved);
     }
 }

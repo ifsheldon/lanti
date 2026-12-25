@@ -1,6 +1,6 @@
 //! What the queue finished, into the tables and on its way to the window it was added in.
 
-use crate::library::backend::{Backend, News};
+use crate::library::backend::{Backend, News, remember};
 use super::queue::{Done, ToAdd, no_collection};
 use lanti_library::ingest::AddError;
 use std::collections::BTreeMap;
@@ -51,7 +51,7 @@ impl Backend {
                 continue;
             }
             if let Ok(a) = &mut d.result {
-                crate::library::remember::keep(self, std::mem::take(&mut a.kept));
+                remember::keep(self, std::mem::take(&mut a.kept));
                 fresh.entry(d.job.root.clone()).or_default().push((a.dir.clone(), a.item.take()));
                 // Its collection was deleted meanwhile, and takes it along to the trash.
                 if self.trash.borrow().hides_collection(&d.job.root, &d.job.opts.collection.to_string()) {

@@ -8,7 +8,8 @@
 pub mod collections;
 pub mod projects;
 
-use super::{Pick, State};
+use super::table::row_drag;
+use super::{Pick, State, drop_layer, ingest};
 use crate::app::App;
 use reader_i18n::t;
 use rune::{El, Tx, col, el, icon, row, text};
@@ -104,7 +105,7 @@ fn other_projects(st: &State, mut side: Sidebar, k: &Kit) -> Sidebar {
             r = r.detail(t::library_global_project().to_string());
         }
         let path = p.path.clone();
-        side = side.child(drop_target(r.build(k).key(key.clone()).focusable(false), key, move |s, files| super::ingest::drop_on_project(s, files, path.clone())));
+        side = side.child(drop_target(r.build(k).key(key.clone()).focusable(false), key, move |s, files| ingest::drop_on_project(s, files, path.clone())));
     }
     side
 }
@@ -126,27 +127,27 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
         // (counted once per change, `trash::Counts`).
         let hidden = &st.out;
         let trash = st.backend.trash.borrow();
-        let files = super::drop_layer::drag(s).is_some();
+        let files = drop_layer::drag(s).is_some();
         // Files or the table's rows: every collection shows, to be dropped on.
-        let dragging = files || super::row_drag::on(s);
+        let dragging = files || row_drag::on(s);
         // Files dropped on All items go to the project's top level.
         let all = SidebarRow::new(t::library_all_items())
             .icon(&ic::FILE_TREE)
             .detail(count(d.rows.len().saturating_sub(hidden.total)))
-            .selected(st.pick == Pick::All || st.drop_at.as_deref() == Some(super::row_drag::ALL) || super::row_drag::is_over(s, super::row_drag::ALL))
+            .selected(st.pick == Pick::All || st.drop_at.as_deref() == Some(row_drag::ALL) || row_drag::is_over(s, row_drag::ALL))
             .on_select(|s: &mut App, tx: &mut Tx| super::pick(s, Pick::All, tx))
             .build(k)
-            .key(super::row_drag::ALL)
-            .on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::collections::top_menu(s, p.into()));
-        let all = super::row_drag::target(all, super::row_drag::Target { collection: lanti_library::Collection::default(), key: super::row_drag::ALL.to_string() });
-        side = side.child(drop_target(all, super::row_drag::ALL.to_string(), |s, files| super::ingest::drop_files(s, files, Some(lanti_library::Collection::default()))));
+            .key(row_drag::ALL)
+            .on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| collections::top_menu(s, p.into()));
+        let all = row_drag::target(all, row_drag::Target { collection: lanti_library::Collection::default(), key: row_drag::ALL.to_string() });
+        side = side.child(drop_target(all, row_drag::ALL.to_string(), |s, files| ingest::drop_files(s, files, Some(lanti_library::Collection::default()))));
         let naming = st.collections.naming.as_ref();
         if !d.tree.is_empty() || naming.is_some() {
             let head = SidebarHeader::new(t::library_collections()).build(k).key("lib-coll-head");
-            side = side.child(el().h(8.0)).child(head.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::collections::top_menu(s, p.into())));
+            side = side.child(el().h(8.0)).child(head.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| collections::top_menu(s, p.into())));
             // A new collection at the top level: its field first.
             if naming.is_some_and(|n| n.old.is_none() && n.parent.is_empty())
-                && let Some(r) = super::collections::naming_row(st, 0, k)
+                && let Some(r) = collections::naming_row(st, 0, k)
             {
                 side = side.child(r);
             }
@@ -172,11 +173,11 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                 let key = row_key(&n.path);
                 let picked = matches!(&st.pick, Pick::Collection(c) if *c == n.path);
                 // Files dragged over a collection go into it: it shows picked while they're over.
-                let target = st.drop_at.as_deref() == Some(key.as_str()) || super::row_drag::is_over(s, &key);
-                let into = super::collections::parts(&n.path);
+                let target = st.drop_at.as_deref() == Some(key.as_str()) || row_drag::is_over(s, &key);
+                let into = collections::parts(&n.path);
                 // Being renamed: the field in its place.
                 if naming.is_some_and(|m| m.old.as_deref() == Some(n.path.as_str())) {
-                    if let Some(r) = super::collections::naming_row(st, n.depth, k) {
+                    if let Some(r) = collections::naming_row(st, n.depth, k) {
                         side = side.child(r);
                     }
                     continue;
@@ -189,12 +190,12 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     .on_select(move |s: &mut App, tx: &mut Tx| super::pick(s, Pick::Collection(path.clone()), tx))
                     .build(k)
                     .key(key.clone());
-                let r = super::collections::row_events(r, &n.path);
-                let r = super::row_drag::target(r, super::row_drag::Target { collection: into.clone(), key: key.clone() });
-                side = side.child(drop_target(r, key, move |s, files| super::ingest::drop_files(s, files, Some(into.clone()))));
+                let r = collections::row_events(r, &n.path);
+                let r = row_drag::target(r, row_drag::Target { collection: into.clone(), key: key.clone() });
+                side = side.child(drop_target(r, key, move |s, files| ingest::drop_files(s, files, Some(into.clone()))));
                 // A new collection inside this one: its field right under it.
                 if naming.is_some_and(|m| m.old.is_none() && m.parent == n.path)
-                    && let Some(r) = super::collections::naming_row(st, n.depth + 1, k)
+                    && let Some(r) = collections::naming_row(st, n.depth + 1, k)
                 {
                     side = side.child(r);
                 }

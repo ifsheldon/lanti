@@ -12,12 +12,12 @@
 //! every lull would be a read of the whole project. The watcher is held (`Backend::pump_watch`), and
 //! one rescan at the end puts it all in the table.
 
-use crate::library::backend::Backend;
-use crate::library::first_run::{shown_path, user_name};
-use crate::library::jobs::{Job, guarded};
-use crate::library::watch::Watch;
+use crate::library::backend::jobs::{Job, guarded};
+use crate::library::backend::watch::Watch;
+use crate::library::backend::{Backend, remember, trash};
 use crate::library::errors::why;
-use crate::library::{KEEP_SHOWN, ask, remember, trash};
+use crate::library::first_run::{shown_path, user_name, welcome};
+use crate::library::{KEEP_SHOWN, ask};
 use crate::app::App;
 use crate::chrome::{self, TNUM};
 use crate::tokens;
@@ -224,7 +224,7 @@ fn again(s: &mut App) {
 fn close(s: &mut App) {
     let was = s.library.backend.import.borrow_mut().take();
     if matches!(was, Some(Import { view: View::Done(d), .. }) if d.whole) {
-        crate::library::welcome::imported(s);
+        welcome::imported(s);
     }
 }
 

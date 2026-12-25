@@ -6,7 +6,8 @@
 //!
 //! The step is the app's, not a window's; the window used last shows it.
 
-use crate::library::{annotations, notice, welcome};
+use crate::library::{annotations, notice};
+use super::welcome;
 use crate::app::App;
 use reader_i18n::t;
 use rune::{Align, El, Side, Tx, col, el, row, text};

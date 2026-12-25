@@ -1,6 +1,6 @@
 //! Import from Zotero in the browser build: no disk to read Zotero's library from, or to import
 //! it to. The names the rest of the library uses, doing nothing; the real module is
-//! src/library/import.rs.
+//! src/library/ingest/zotero.rs.
 
 use crate::app::App;
 use crate::library::backend::Backend;

@@ -6,8 +6,9 @@
 //! name made them. The same sidebar as the notes list (`edit::notes`), its look and its search
 //! field, with rows of the file's.
 
-use crate::library::annotations::{self, Own};
+use crate::library::annotations;
 use crate::library::field_editor::{self, Typed};
+use super::Own;
 use crate::app::App;
 use crate::edit::notes;
 use reader_i18n::t;

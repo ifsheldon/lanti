@@ -6,9 +6,10 @@
 //! anything bigger is one rescan, swapped in with the selection, the scroll and any field being
 //! edited kept.
 
-use crate::library::changes::{self, Burst, Changes, Due};
-use crate::library::jobs::Job;
-use crate::library::{errors, platform};
+use crate::library::errors;
+use super::changes::{self, Burst, Changes, Due};
+use super::jobs::Job;
+use super::platform;
 use lanti_library::index::{Index, ReadItem, read_items};
 use rune::time::Instant;
 use std::path::PathBuf;

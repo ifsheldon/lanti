@@ -1,7 +1,14 @@
 //! What a window keeps of the library: which project, what narrows it, the rows that show, and
 //! what each part of the view has open.
 
-use super::{Data, TABLE, annotations, backend, by_hand, collections, column_drag, columns, details, drop_layer, editing, exchange, first_run, ingest, links, notice, prefs, reffile, remember, row_drag, shelf, shown_fields, tabs, tour, trace, trash};
+use super::annotations::{self, exchange};
+use super::backend::{self, remember, trash};
+use super::details::{self, editing, shown_fields};
+use super::first_run::{self, tour};
+use super::ingest::{self, by_hand, folder};
+use super::sidebar::collections;
+use super::table::{column_drag, columns, row_drag};
+use super::{Data, TABLE, drop_layer, links, notice, prefs, reffile, shelf, tabs, trace};
 use crate::windows;
 use lanti_library::{Collection, Item};
 use lanti_library::columns::Column;
@@ -113,7 +120,7 @@ pub struct State {
     /// Papers coming in: their rows "recognising…", what came of those added here.
     pub(super) ingest: ingest::Adds,
     /// A folder of PDFs being imported, until they are the queue's.
-    pub(super) folder: Option<super::folder::Import>,
+    pub(super) folder: Option<folder::Import>,
     /// Items made by hand, being filled in.
     pub(super) by_hand: by_hand::ByHand,
     /// The welcome's fields, and Settings' name field.

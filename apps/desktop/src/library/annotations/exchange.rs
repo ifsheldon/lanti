@@ -6,9 +6,9 @@
 //! read and written on a thread, and what came of it is said in the library's notice (or its error
 //! pill), over the paper too when it was asked for there.
 
-use crate::library::jobs::Job;
-use crate::library::moved::Moved;
-use crate::library::{Failed, annotations, ask, errors, notice};
+use crate::library::backend::jobs::Job;
+use crate::library::backend::moved::Moved;
+use crate::library::{Failed, annotations, ask, errors, notice, view};
 use crate::app::App;
 use lanti_library::{annotate, fsio, xfdf};
 use lanti_library_pdf::exchange::{self, Differs, Source};
@@ -129,7 +129,7 @@ fn save_marked(s: &mut App, tx: &mut Tx) {
     save(t::library_export_marked_long(), format!("{}-annotated.pdf", paper.key), ("PDF", &["pdf"]), tx, move |s, to| {
         run(s, t::library_couldnt_export_annotations(), move || {
             annotations::guard(&to).map_err(|e| e.to_string())?;
-            let f = annotate::read(&paper.dir).map_err(|e| crate::library::errors::why(&e))?;
+            let f = annotate::read(&paper.dir).map_err(|e| errors::why(&e))?;
             let (_, mut edit) = open(&paper.path())?;
             let done = exchange::draw_on(&mut edit, &f, &paper.file, embed).map_err(|e| e.message)?;
             // Rewritten: an update after the paper would keep what was taken off its pages.
@@ -145,9 +145,9 @@ pub fn export(s: &mut App, tx: &mut Tx) {
     save(t::library_export_xfdf_long(), format!("{}.xfdf", paper.key), ("XFDF", &["xfdf"]), tx, move |s, to| {
         run(s, t::library_couldnt_export_annotations(), move || {
             annotations::guard(&to).map_err(|e| e.to_string())?;
-            let f = annotate::read(&paper.dir).map_err(|e| crate::library::errors::why(&e))?;
+            let f = annotate::read(&paper.dir).map_err(|e| errors::why(&e))?;
             let out = xfdf::write(&f.annotations, &paper.file);
-            fsio::save(&to, out.xml.as_bytes()).map_err(|e| crate::library::errors::why(&e))?;
+            fsio::save(&to, out.xml.as_bytes()).map_err(|e| errors::why(&e))?;
             Ok(Some(News::Exported { count: out.count, left: out.unlocated + out.skipped.values().sum::<usize>(), to }))
         });
     });
@@ -218,7 +218,7 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
         let (doc, edit) = open(&paper.path())?;
         let brought = match &from {
             From::Itself => {
-                let f = annotate::read(&paper.dir).map_err(|e| crate::library::errors::why(&e))?;
+                let f = annotate::read(&paper.dir).map_err(|e| errors::why(&e))?;
                 exchange::bring(&edit, &inspect(&doc)?, &f.hidden(&paper.file), which)
             }
             From::File(p) if lanti_library::ingest::looks_like_pdf(p).unwrap_or(false) => {
@@ -226,14 +226,14 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
                 exchange::bring(&edit, &inspect(&doc)?, &[], which)
             }
             From::File(p) => {
-                let bytes = std::fs::read(p).map_err(|e| crate::library::errors::why_io(p, e))?;
-                Ok(xfdf::read_bytes(&bytes).map_err(|e| crate::library::errors::why(&e))?.into())
+                let bytes = std::fs::read(p).map_err(|e| errors::why_io(p, e))?;
+                Ok(xfdf::read_bytes(&bytes).map_err(|e| errors::why(&e))?.into())
             }
         };
         Ok(Some(match brought {
             Err(Differs(count)) => News::Differ { paper, from, count },
             Ok(b) => {
-                let done = exchange::import(&paper.dir, &paper.file, (&doc, &edit), b, false).map_err(|e| crate::library::errors::why(&e))?;
+                let done = exchange::import(&paper.dir, &paper.file, (&doc, &edit), b, false).map_err(|e| errors::why(&e))?;
                 News::Imported { paper, done }
             }
         }))
@@ -335,7 +335,7 @@ pub fn pills(s: &App, k: &Kit) -> Vec<El> {
     if !s.library.exchange.reading {
         return marks.into_iter().collect();
     }
-    marks.into_iter().chain(notice::pill(s, k)).chain(crate::library::view::failed_pill(s, k)).collect()
+    marks.into_iter().chain(notice::pill(s, k)).chain(view::failed_pill(s, k)).collect()
 }
 
 // ---- The dialogs ----

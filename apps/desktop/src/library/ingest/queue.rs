@@ -1,9 +1,11 @@
 //! What is added waits here, one queue for every window and project, and is done on a thread of its
 //! own. It knows a window only by its number: `Backend::pump_ingest` takes what came of it.
 
-use crate::library::jobs::{self, guarded};
-use crate::library::moved::Moved;
-use crate::library::{errors, name_of, network, platform, trash, wake};
+use crate::library::backend::jobs::{self, guarded};
+use crate::library::backend::moved::Moved;
+use crate::library::backend::{platform, trash};
+use crate::library::settings::network;
+use crate::library::{errors, name_of, wake};
 use crate::windows::Id;
 use reader_i18n::t;
 use lanti_library::{Collection, Project, scan};

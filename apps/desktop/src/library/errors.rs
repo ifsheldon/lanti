@@ -3,6 +3,7 @@
 //! that's gone) is the part a person meets and can do something about, so it is said in words
 //! here. The rest keeps the library's own message.
 
+use super::backend::jobs;
 use lanti_library::{Error, key};
 use reader_i18n::t;
 use std::io::ErrorKind;
@@ -18,7 +19,7 @@ pub fn why_at(e: &Error) -> String {
     known(e).unwrap_or_else(|| e.to_string())
 }
 
-/// An I/O error at `path`, as `why`.
+/// An I/O error at `path`, as [`why`].
 pub fn why_io(path: &Path, e: std::io::Error) -> String {
     why(&Error::io(path, e))
 }
@@ -27,7 +28,7 @@ pub fn why_io(path: &Path, e: std::io::Error) -> String {
 /// path) have no place, such as under a field.
 pub fn known(e: &Error) -> Option<String> {
     match e.code {
-        super::jobs::PANICKED => return Some(t::library_why_broke(crate::i18n::display_name())),
+        jobs::PANICKED => return Some(t::library_why_broke(crate::i18n::display_name())),
         "project_busy" => return Some(t::library_why_busy().to_string()),
         "read_only_file" => return e.path.as_deref().map(|p| t::library_why_read_only_file(name(p))),
         "no_such_item" | "no_such_collection" => return e.path.as_deref().map(|p| t::library_why_gone(name(p))),

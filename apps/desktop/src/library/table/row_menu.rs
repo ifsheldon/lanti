@@ -6,6 +6,9 @@
 //! among them, all but Open and Show in folder act on them all; those, which make sense for one,
 //! aren't offered.
 
+use crate::library::annotations::exchange;
+use crate::library::backend::{remember, trash};
+use crate::library::{clip, details, ingest, links};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use reader_i18n::t;
@@ -16,7 +19,7 @@ pub fn open_blank(s: &mut App, at: At) {
     if !crate::library::can_add(s) {
         return;
     }
-    let (paste, link) = (crate::library::clip::can_paste(s), crate::library::clip::can_paste_link(s));
+    let (paste, link) = (clip::can_paste(s), clip::can_paste_link(s));
     let any = !s.library.visible.is_empty();
     let rows = Rows::new()
         // Items cut or copied here, which the clipboard's own content isn't (`clip`).
@@ -28,10 +31,10 @@ pub fn open_blank(s: &mut App, at: At) {
         .item_if(any, MenuItem::new("all", t::select_all()))
         .done();
     crate::own_menu::open(s, t::library_tab(), rows, at, |s, picked, tx| match picked {
-        "paste" => crate::library::clip::paste_command(s, tx),
-        "paste-link" => crate::library::clip::paste_link_command(s, tx),
-        "import" => tx.read_clipboard(|s: &mut App, content, _tx| crate::library::ingest::import(s, content)),
-        "add" => crate::library::ingest::open_field(s, tx),
+        "paste" => clip::paste_command(s, tx),
+        "paste-link" => clip::paste_link_command(s, tx),
+        "import" => tx.read_clipboard(|s: &mut App, content, _tx| ingest::import(s, content)),
+        "add" => ingest::open_field(s, tx),
         "all" => {
             // As the keyboard does it: Rune's `TableState::select` leaves one row selected, the last.
             tx.focus(crate::library::TABLE, false);
@@ -55,7 +58,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let Some(item) = st.data.as_ref().map(|d| &d.lib.items[i]) else { return };
     let targets = crate::library::targets(s);
     let many = targets.len() > 1;
-    let (add_to, out_of) = (crate::library::links::add_to(s, &targets), crate::library::links::can_take_out(s, &targets));
+    let (add_to, out_of) = (links::add_to(s, &targets), links::can_take_out(s, &targets));
     // What the Delete key does here, its shortcut on the row that says so: links go, by "Remove
     // from" or, where that isn't offered (a link below the collection picked, another project's
     // item among all of them), by "Remove these links"; items themselves go to the trash.
@@ -66,7 +69,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let has = crate::library::main_attachment(item).is_some();
     // Mark as read or unread, for attachments whose status the library can keep: with several,
     // unread unless every one is read.
-    let status = (many || has).then(|| crate::library::remember::all_read(s, &targets)).flatten();
+    let status = (many || has).then(|| remember::all_read(s, &targets)).flatten();
     let mut rows = Rows::new()
         .item_if(has && !many, MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .group()
@@ -87,12 +90,12 @@ pub fn open(s: &mut App, id: &str, at: At) {
                 .item(MenuItem::new("import", t::library_import_annotations()))
                 .done(),
         ))
-        .item_if(!many && crate::library::ON_DISK, MenuItem::new("reveal", crate::library::details::reveal_words()).icon(&ic::FOLDER))
-        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &crate::library::details::UNREAD } else { &crate::library::details::READ }))
+        .item_if(!many && crate::library::ON_DISK, MenuItem::new("reveal", details::reveal_words()).icon(&ic::FOLDER))
+        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &details::UNREAD } else { &details::READ }))
         .group()
         .item_if(crate::library::ON_DISK && all_links && out_of.is_none(), on_delete(MenuItem::new("unlink", t::library_remove_links()), true))
         .item_if(out_of.is_some(), on_delete(MenuItem::new("take-out", t::library_take_out(out_of.unwrap_or_default())), all_links))
-        .item_if(crate::library::ON_DISK && ours, on_delete(MenuItem::new("trash", crate::library::trash::words::MOVE.text()).icon(&ic::TRASH).danger(), links == 0))
+        .item_if(crate::library::ON_DISK && ours, on_delete(MenuItem::new("trash", trash::words::MOVE.text()).icon(&ic::TRASH).danger(), links == 0))
         .done();
     let id = id.to_string();
     crate::own_menu::open(s, t::library_tab(), rows, at, move |s, picked, tx| {
@@ -108,24 +111,24 @@ pub fn open(s: &mut App, id: &str, at: At) {
                     crate::library::open_item(s, i, tx);
                 }
             }
-            "cut" => crate::library::clip::cut_selection(s, tx),
-            "copy" => crate::library::clip::copy_selection(s, tx),
+            "cut" => clip::cut_selection(s, tx),
+            "copy" => clip::copy_selection(s, tx),
             "key" => crate::library::copy_key(s, tx),
             "bib" => crate::library::copy_bibtex(s, tx),
             "reveal" => crate::library::reveal(s, tx),
-            "marked" => crate::library::exchange::marked(s, tx),
-            "xfdf" => crate::library::exchange::export(s, tx),
-            "import" => crate::library::exchange::import(s, tx),
+            "marked" => exchange::marked(s, tx),
+            "xfdf" => exchange::export(s, tx),
+            "import" => exchange::import(s, tx),
             "status" => crate::library::toggle_read(s, tx),
-            "take-out" => crate::library::links::take_out(s),
+            "take-out" => links::take_out(s),
             "unlink" => {
-                let items = crate::library::trash::targets(s);
-                crate::library::trash::delete(s, &items, true, tx);
+                let items = trash::targets(s);
+                trash::delete(s, &items, true, tx);
             }
-            "trash" => crate::library::trash::trash_targets(s, tx),
+            "trash" => trash::trash_targets(s, tx),
             _ => {
                 if let Some(path) = picked.strip_prefix("link:") {
-                    crate::library::links::link_to(s, path);
+                    links::link_to(s, path);
                 }
             }
         }

@@ -9,11 +9,12 @@
 //! The first time a copy or a link is made (and each time, until told not to) a dialog says what
 //! it is, before anything is done (`links::explain`).
 
-use crate::library::backend::{Backend, News};
-use crate::library::jobs::Job;
-use crate::library::moved::Moved;
-use crate::library::undo::Done;
-use crate::library::{Failed, errors::why, links};
+use crate::library::errors::why;
+use crate::library::{Failed, links, notice};
+use super::jobs::Job;
+use super::moved::Moved;
+use super::undo::Done;
+use super::{Backend, News, remember};
 use crate::app::App;
 use crate::windows::Id;
 use lanti_library::link::Unlinked;
@@ -448,7 +449,7 @@ impl Backend {
 
     fn keyed(&self, to: Id, k: &NewKey, r: Result<(RenamePlan, rename::Renamed), Error>) {
         let done = r.map(|(p, renamed)| {
-            crate::library::remember::keep(self, renamed.kept);
+            remember::keep(self, renamed.kept);
             self.own([p.from.clone(), p.to.clone()]);
             let name = |key: &String| (k.root.clone(), What::Item(key.clone()));
             self.moved(Moved { folders: vec![(p.from.clone(), p.to.clone())], files: p.moves, names: vec![(name(&k.old), name(&k.new))] });
@@ -517,7 +518,7 @@ impl Backend {
                 return self.fail(to, title, why(&e));
             }
         };
-        crate::library::remember::keep(self, std::mem::take(&mut report.kept));
+        remember::keep(self, std::mem::take(&mut report.kept));
         let done: Vec<&ItemResult> = report.items.iter().filter(|r| matches!(r.status, Status::Done)).collect();
         let (went, copied): (Vec<_>, Vec<_>) = report.landed(c.mode).partition(|(_, moved)| *moved);
         self.own(went.iter().flat_map(|(r, _)| [r.from.clone(), r.to.clone()]).chain(copied.iter().map(|(r, _)| r.to.clone())));
@@ -565,7 +566,7 @@ impl Backend {
             words.push(t::library_shared_alone(&here, &there));
         }
         if !words.is_empty() {
-            self.tell(to, News::Notice(crate::library::notice::sentences(&words), None));
+            self.tell(to, News::Notice(notice::sentences(&words), None));
         }
         self.unlinked(to, &report.bad_links);
         let files = report.bad_files.iter().map(|(f, e)| (f.file_name().unwrap_or_default().display().to_string(), e.clone()));

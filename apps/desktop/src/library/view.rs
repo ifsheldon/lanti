@@ -8,7 +8,12 @@
 //! on another project's row, into that project; on the details column, opened only. While they're
 //! dragged, a layer says which (`drop_layer`).
 
-use super::{Load, Pick, SEARCH, TABLE, ask, by_hand, column_drag, columns, drop_layer, field_editor, ingest, prefs, table};
+use super::annotations::exchange;
+use super::backend::{remember, undo};
+use super::first_run::{self, welcome};
+use super::ingest::{self, by_hand, folder, zotero};
+use super::table::{self, column_drag, columns, row_drag, row_menu, unreadable};
+use super::{Load, Pick, SEARCH, TABLE, ask, clip, details, drop_layer, field_editor, links, notice, prefs, shelf, sidebar};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -71,11 +76,11 @@ fn content(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     if super::reffile::shown(s) {
         return super::reffile::body(s, k, dark, width);
     }
-    if super::shelf::shown(s) {
-        return super::shelf::body(s, k, dark, width);
+    if shelf::shown(s) {
+        return shelf::body(s, k, dark, width);
     }
-    if let Some(at) = super::welcome::up(s) {
-        return frame(super::welcome::screen(s, at, k, dark), k, false);
+    if let Some(at) = welcome::up(s) {
+        return frame(welcome::screen(s, at, k, dark), k, false);
     }
     let st = &s.library;
     let (side, detail) = panes_shown(s, width);
@@ -85,7 +90,7 @@ fn content(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     let inner = match &st.load {
         // The welcome's, above.
         Load::NoProject => el(),
-        Load::Missing(path) => super::first_run::missing(path, k, dark),
+        Load::Missing(path) => first_run::missing(path, k, dark),
         Load::Failed { path, why, settings } => failed(path, why, *settings, k),
         Load::Loading | Load::Ready => table_area(s, k, dark, (side, detail), table_width(s, width, side, detail), left),
     };
@@ -93,7 +98,7 @@ fn content(s: &App, k: &Kit, dark: bool, width: f32) -> El {
     if !side {
         return drop_layer::body(frame(inner, k, false).children(floating));
     }
-    let sidebar = drop_layer::sidebar(super::sidebar::sidebar(s, k).child(handle("library-side-handle", false)), s, k);
+    let sidebar = drop_layer::sidebar(sidebar::sidebar(s, k).child(handle("library-side-handle", false)), s, k);
     drop_layer::body(row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).instant_changes().child(sidebar).child(frame(inner, k, true)))
 }
 
@@ -155,18 +160,18 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
             col().key("library-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k))
         }
         None => el().grow(1.0),
-        Some(d) if d.rows.is_empty() && !pending => super::unreadable::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k)),
+        Some(d) if d.rows.is_empty() && !pending => unreadable::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k)),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => items(s, k, dark, table_w),
     };
-    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(super::unreadable::strip(s, k)).children(super::links::strip(s, k)).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
+    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(unreadable::strip(s, k)).children(links::strip(s, k)).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
     // A right-click where there's no row or header: the list's own menu.
-    middle = middle.child(list.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::row_menu::open_blank(s, p.into())));
+    middle = middle.child(list.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| row_menu::open_blank(s, p.into())));
     // The details pane once there are items to pick.
     if detail && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
-        middle = middle.child(super::details::panel(s, k, dark).child(handle("library-detail-handle", true)));
+        middle = middle.child(details::panel(s, k, dark).child(handle("library-detail-handle", true)));
     }
-    let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(super::undo::pills(s, k)).chain(failed_pill(s, k)).collect();
+    let below: Vec<El> = notice::pill(s, k).into_iter().chain(undo::pills(s, k)).chain(failed_pill(s, k)).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
     let area = col()
         .key("library")
@@ -227,7 +232,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
     });
     // Adding several: how far, quietly, and Stop (what hasn't started is dropped).
     let progress = st.ingest.progress.map(|(at, of)| {
-        let stop = IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_stop_adding()).on_press(|s: &mut App| super::ingest::cancel(s)).build(k).key("library-stop-adding");
+        let stop = IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_stop_adding()).on_press(|s: &mut App| ingest::cancel(s)).build(k).key("library-stop-adding");
         row().key("library-progress").gap(2.0).center_y().child(rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k)).child(text(t::library_adding(at as u64, of as u64)).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted).pl(4.0)).child(stop)
     });
     let ready = st.data.is_some();
@@ -274,7 +279,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
 fn recent_button(s: &App, k: &Kit) -> Option<El> {
     let st = &s.library;
     let root = &st.data.as_ref()?.lib.project.root;
-    if !st.search.text.is_empty() || super::remember::store(s).searches(root).is_empty() {
+    if !st.search.text.is_empty() || remember::store(s).searches(root).is_empty() {
         return None;
     }
     let b = IconButton::new(&ic::CHEVRON_DOWN).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_recent_searches()).on_press(|s: &mut App, _tx: &mut Tx| recent_menu(s)).build(k).key("library-recent");
@@ -284,7 +289,7 @@ fn recent_button(s: &App, k: &Kit) -> Option<El> {
 fn recent_menu(s: &mut App) {
     use crate::own_menu::{At, Item as MenuItem, Rows};
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
-    let list: Vec<String> = super::remember::store(s).searches(&root).to_vec();
+    let list: Vec<String> = remember::store(s).searches(&root).to_vec();
     let mut rows = Rows::new();
     for (i, q) in list.iter().enumerate() {
         rows = rows.item(MenuItem::new(format!("q{i}"), q.clone()).icon(&ic::MAGNIFYING_GLASS));
@@ -295,7 +300,7 @@ fn recent_menu(s: &mut App) {
         edit.set_selection(q.len(), q.len());
         s.library.search = edit;
         super::search_changed(s, tx);
-        super::remember::record_search(s);
+        remember::record_search(s);
         tx.focus(SEARCH, false);
     });
 }
@@ -449,10 +454,10 @@ fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 // a quiet mark, no column). Reading and read show nothing here; the details pane
                 // says which.
                 let unread = r.attached == Attached::OnDisk
-                    && item_at(s, i).and_then(|ix| super::remember::item_status(s, &d.lib.items[ix])) == Some(super::remember::Status::Unread);
+                    && item_at(s, i).and_then(|ix| remember::item_status(s, &d.lib.items[ix])) == Some(remember::Status::Unread);
                 let dot = row().size(6.0, 14.0).center().child(if unread { el().size(6.0, 6.0).radius(3.0).fill(muted).help(t::library_unread()) } else { el().size(6.0, 6.0) });
                 // Only a link here: the mark, saying where the item itself is.
-                let elsewhere = item_at(s, i).and_then(|ix| super::links::where_it_is(&s.library, &d.lib.items[ix]));
+                let elsewhere = item_at(s, i).and_then(|ix| links::where_it_is(&s.library, &d.lib.items[ix]));
                 let mut label = if r.incomplete { t::library_label_with_state(&r.title, t::library_incomplete()) } else { r.title.clone() };
                 if unread {
                     label = t::library_label_with_state(&label, t::library_unread());
@@ -460,7 +465,7 @@ fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 if let Some(w) = &elsewhere {
                     label = t::library_label_with_state(&label, w);
                 }
-                let link = elsewhere.map(|w| super::links::mark(w, muted));
+                let link = elsewhere.map(|w| links::mark(w, muted));
                 Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(row().gap(4.0).center_y().child(dot).child(mark)).children(link).child(words).children(todo)).label(label)
             }
             "tags" => {
@@ -497,10 +502,10 @@ fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
         let picked = s.library.table.is_selected(&id);
         let e = if target { e.fill(sel).raise() } else { table::filled(e, picked, dark) };
         // Cut and waiting to be pasted: dimmed (`clip`).
-        let e = if super::clip::dims(s, &d.lib.items[ix]) { e.opacity(0.45) } else { e };
-        let e = super::row_drag::source(e, &id);
+        let e = if clip::dims(s, &d.lib.items[ix]) { e.opacity(0.45) } else { e };
+        let e = row_drag::source(e, &id);
         let (menu_id, named_id, drop_id) = (id.clone(), id.clone(), id);
-        e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::row_menu::open(s, &menu_id, p.into()))
+        e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| row_menu::open(s, &menu_id, p.into()))
             .on_drop_files(move |s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
                 s.drop_hover = false;
                 s.library.drop_at = None;
@@ -604,7 +609,7 @@ pub(super) fn empty(title: &str, words: &str, action: Option<El>, k: &Kit) -> El
 /// Zotero's library, or another project.
 fn first_paper(k: &Kit) -> El {
     let sample = Button::new(t::welcome_sample()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _: &mut Tx| ingest::add_sample(s)).build(k).key("library-sample");
-    row().gap(8.0).flex_wrap().justify_center().child(sample).children(super::zotero::button(k)).child(open_existing(k))
+    row().gap(8.0).flex_wrap().justify_center().child(sample).children(zotero::button(k)).child(open_existing(k))
 }
 
 fn open_existing(k: &Kit) -> El {
@@ -664,7 +669,7 @@ fn failed(path: &std::path::Path, why: &str, settings: bool, k: &Kit) -> El {
         .child(text(why.to_string()).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(PARAGRAPH_W))
         // The path, unless the error already says it.
         .children((!why.contains(&*path.to_string_lossy())).then(|| text(path.display().to_string()).font(k.ty.mono).color(c.text_muted).wrap_anywhere().align(Align::Center).max_w(PARAGRAPH_W).selectable(true)))
-        .child(row().gap(8.0).mt(8.0).child(choose).children(settings.then(|| crate::privacy::button(crate::privacy::Pane::Files, "library-system-settings", k))).child(super::first_run::retry(k)))
+        .child(row().gap(8.0).mt(8.0).child(choose).children(settings.then(|| crate::privacy::button(crate::privacy::Pane::Files, "library-system-settings", k))).child(first_run::retry(k)))
 }
 
 /// Whether to add what nothing recognised (spec 11.2): what it is and why it wasn't, what adding
@@ -714,7 +719,7 @@ fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
 
 /// Over the window: the rows being dragged, and what the library asks.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
-    layer.extend(super::row_drag::label(s, k));
+    layer.extend(row_drag::label(s, k));
     let below = layer.len();
     dialogs(s, k, layer);
     s.library.asks.set(layer.len() > below);
@@ -724,18 +729,18 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
 /// (interaction.md: errors), the question as its title, verbs on its buttons. The other
 /// version's (spec 7.2) first, then what wasn't recognised.
 fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
-    super::exchange::dialogs(s, k, layer);
+    exchange::dialogs(s, k, layer);
     if super::reffile::dialogs(s, k, layer) {
         return;
     }
     if ingest::asks(s) {
         return quitting(s, k, layer);
     }
-    if super::links::explain(s, k, layer) {
+    if links::explain(s, k, layer) {
         return;
     }
-    super::zotero::layer(s, k, layer);
-    super::folder::layer(s, k, layer);
+    zotero::layer(s, k, layer);
+    folder::layer(s, k, layer);
     let Some(q) = s.library.ingest.questions.front() else {
         if let Some(u) = s.library.ingest.unsure.front() {
             unsure(u, k, layer);

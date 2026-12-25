@@ -13,8 +13,9 @@ pub mod sample;
 pub mod tour;
 pub mod welcome;
 
-use super::jobs::Job;
-use super::projects::{self, Refused};
+use super::backend::jobs::Job;
+use super::sidebar::projects::{self, Refused};
+use super::{errors, links};
 use crate::app::App;
 use crate::tokens;
 use lanti_library::Error;
@@ -64,7 +65,7 @@ pub(super) fn set_name(name: &str) {
 
 pub struct Form {
     /// The welcome's screen, once it's past the first or asked for again (`welcome::up`).
-    pub at: Option<super::welcome::Screen>,
+    pub at: Option<welcome::Screen>,
     /// Asked for from the menu, over a library there is.
     pub again: bool,
     /// Skipped: only the folder is still asked.
@@ -109,7 +110,7 @@ impl Default for Form {
         let name = TextEdit::new(user_name().unwrap_or_default());
         let folder = TextEdit::new(default_folder().map_or_default(|p| shown_path(&p)));
         let mut f = Form { at: None, again: false, short: false, fresh: false, folder, papers: None, counting: None, making: None, name: name.clone(), pdf: false, files: false, tools: true, stay: false, error: None, settings_name: name };
-        super::welcome::start(&mut f);
+        welcome::start(&mut f);
         f
     }
 }
@@ -181,7 +182,7 @@ fn made(s: &mut App, dir: PathBuf, had: bool, r: Result<(), Error>, tx: &mut Tx)
     if let Err(e) = r {
         tracing::warn!("couldn't set up the library at {}: {e}", dir.display());
         s.library.backend.refuse();
-        let words = || if !had && cant_be_made(&e, &dir) { t::library_cant_make_folder().to_string() } else { t::library_couldnt_make(super::errors::why(&e)) };
+        let words = || if !had && cant_be_made(&e, &dir) { t::library_cant_make_folder().to_string() } else { t::library_couldnt_make(errors::why(&e)) };
         s.library.first.error = Some(Refused::new(&e, &dir).unwrap_or_else(|| Refused { words: words(), settings: false }));
         return;
     }
@@ -190,7 +191,7 @@ fn made(s: &mut App, dir: PathBuf, had: bool, r: Result<(), Error>, tx: &mut Tx)
     // What was typed since isn't where it is.
     s.library.first.folder = TextEdit::new(shown_path(&dir));
     projects::added(s, dir);
-    super::welcome::placed(s, tx);
+    welcome::placed(s, tx);
 }
 
 /// `dir`, or what is to be in it, couldn't be made for where it is or what it's called. Not found is
@@ -307,8 +308,8 @@ pub fn settings(s: &App, k: &Kit) -> El {
     let follow = drop_switches();
     let follow = Switch::new(follow).label(t::library_follow_drop()).hide_label().on_toggle(move |_: &mut App| set_drop_switches(!follow)).build(crate::chrome::switch_kit(k.dark)).key("library-follow-drop-switch");
     let explain = |mode: Mode, key: &'static str, label: &str| {
-        let on = super::links::explains(mode);
-        Switch::new(on).label(label.to_string()).hide_label().on_toggle(move |_: &mut App| super::links::set_explains(mode, !on)).build(crate::chrome::switch_kit(k.dark)).key(key)
+        let on = links::explains(mode);
+        Switch::new(on).label(label.to_string()).hide_label().on_toggle(move |_: &mut App| links::set_explains(mode, !on)).build(crate::chrome::switch_kit(k.dark)).key(key)
     };
     let rows = [
         crate::settings::setting(k, "annotation-name", t::library_your_name_short(), Some(t::library_your_name_about()), Some(name)),
@@ -317,6 +318,6 @@ pub fn settings(s: &App, k: &Kit) -> El {
         crate::settings::setting(k, "explain-links", t::library_explain_links(), Some(t::library_explain_links_about()), Some(explain(Mode::Link, "library-explain-links-switch", t::library_explain_links()))),
     ];
     #[cfg(not(target_arch = "wasm32"))]
-    let rows = rows.into_iter().chain(super::connector::settings(k));
+    let rows = rows.into_iter().chain(super::backend::connector::settings(k));
     crate::settings::section(k, "library", Some(t::library_tab()), rows.into_iter().collect())
 }
