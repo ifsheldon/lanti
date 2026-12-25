@@ -3491,6 +3491,8 @@ library-change = Изменить…
 library-location-about = Здесь будут созданы папка { $refs } и файл проекта.
 library-choose-a-folder = Выберите папку для библиотеки.
 library-couldnt-make = Не удалось использовать эту папку: { $why }
+library-list-unread = Не удалось прочитать список ваших проектов. Статьи остались в своих папках: выберите папку библиотеки снова, а затем добавьте остальные проекты.
+library-cant-make-folder = Эту папку нельзя создать. Проверьте её имя и доступен ли диск.
 library-refused = У { $app } нет разрешения на использование этой папки. Выберите другую или измените права доступа к ней.
 library-refused-privacy = У { $app } нет разрешения на использование этой папки. Выберите другую или разрешите доступ в Системных настройках.
 privacy-open-settings = Открыть Системные настройки
@@ -3570,6 +3572,7 @@ library-why-full = Диск заполнен.
 library-why-read-only = Диск доступен только для чтения.
 library-why-read-only-file = «{ $name }» доступен только для чтения.
 library-why-gone = «{ $name }» больше нет на месте.
+library-why-in-use = «{ $name }» открыт в другой программе. Закройте его там и повторите попытку.
 library-why-broke = Внутри { $app } произошла ошибка.
 library-why-busy = Другая программа сейчас изменяет этот проект. Повторите попытку чуть позже.
 library-unread-folders = Не удалось прочитать { $names }
@@ -3631,6 +3634,20 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } записей перемещено в корзину.
 }
 library-couldnt-trash = Не удалось переместить { $key } в корзину
+library-move-to-recycle-bin = Переместить в корзину
+library-undo-recycle = Отменить перемещение в корзину
+library-moved-to-recycle-bin = { $key } перемещено в корзину.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] { $count } запись перемещена в корзину.
+    [few] { $count } записи перемещены в корзину.
+   *[other] { $count } записей перемещено в корзину.
+}
+library-couldnt-recycle = Не удалось переместить { $key } в корзину
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } и { $count } запись в ней перемещены в корзину.
+    [few] { $name } и { $count } записи в ней перемещены в корзину.
+   *[other] { $name } и { $count } записей в ней перемещены в корзину.
+}
 library-couldnt-watch = Не удалось следить за папками библиотеки: изменения, сделанные вне приложения, появятся, когда вы снова откроете проект
 library-couldnt-relocate = Не удалось перенести аннотации { $key } на новый PDF
 library-rename-key = Переименовать ключ цитирования

@@ -3363,6 +3363,8 @@ library-change = Cambia…
 library-location-about = Qui vengono create una cartella { $refs } e un file di progetto.
 library-choose-a-folder = Scegli una cartella per la libreria.
 library-couldnt-make = Impossibile usare questa cartella: { $why }
+library-list-unread = Impossibile leggere l’elenco dei tuoi progetti. I tuoi articoli sono ancora nelle loro cartelle: scegli di nuovo la cartella della tua libreria, poi aggiungi gli altri progetti.
+library-cant-make-folder = Impossibile creare questa cartella. Controlla il nome e che il disco sia presente.
 library-refused = { $app } non ha il permesso di usare questa cartella. Scegline un’altra o cambiane i permessi.
 library-refused-privacy = { $app } non ha il permesso di usare questa cartella. Scegline un’altra o consenti l’accesso in Impostazioni di Sistema.
 privacy-open-settings = Apri Impostazioni di Sistema
@@ -3441,6 +3443,7 @@ library-why-full = Il disco è pieno.
 library-why-read-only = Il disco è di sola lettura.
 library-why-read-only-file = “{ $name }” è di sola lettura.
 library-why-gone = “{ $name }” non c’è più.
+library-why-in-use = “{ $name }” è aperto in un altro programma. Chiudilo lì e riprova.
 library-why-broke = Si è verificato un errore in { $app }.
 library-why-busy = Un altro programma sta modificando questo progetto. Riprova tra un momento.
 library-unread-folders = Impossibile leggere { $names }
@@ -3499,6 +3502,18 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } elementi spostati nel cestino.
 }
 library-couldnt-trash = Impossibile spostare { $key } nel cestino
+library-move-to-recycle-bin = Sposta nel cestino
+library-undo-recycle = Annulla spostamento nel cestino
+library-moved-to-recycle-bin = { $key } spostato nel cestino.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] { $count } elemento spostato nel cestino.
+   *[other] { $count } elementi spostati nel cestino.
+}
+library-couldnt-recycle = Impossibile spostare { $key } nel cestino
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } e il { $count } elemento che contiene spostati nel cestino.
+   *[other] { $name } e i { $count } elementi che contiene spostati nel cestino.
+}
 library-couldnt-watch = Impossibile seguire le cartelle della libreria: le modifiche fatte fuori dall’app compariranno riaprendo il progetto
 library-couldnt-relocate = Impossibile collocare le annotazioni di { $key } sul nuovo PDF
 library-rename-key = Rinomina chiave di citazione

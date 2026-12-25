@@ -5165,6 +5165,10 @@ library-location-about = A { $refs } folder and a project file are made here.
 library-choose-a-folder = Choose a folder for the library.
 # The welcome: error under the folder field when the library can't be made there, with why.
 library-couldnt-make = Couldn’t use this folder: { $why }
+# The welcome, over its screens: the app's list of projects (a file of its own) is there but can't be read, so the app starts as if it were new. The folders themselves are untouched.
+library-list-unread = Couldn’t read the list of your projects. Your papers are still in their folders: choose your library’s folder again, then add the other projects.
+# The welcome: error under the folder field when the folder typed isn't there and can't be made: a name that isn't allowed, a disk that isn't there.
+library-cant-make-folder = This folder can’t be made. Check its name, and that the disk it’s on is there.
 # The welcome, under the folder field, and the library view when a project can't be opened: the system doesn't let the app use the folder. $app is the app's name.
 library-refused = { $app } isn’t allowed to use this folder. Choose another one, or change its permissions.
 # The same on macOS, when its privacy protection refuses (a no to the system's question, or access taken away later). "System Settings" is the macOS app: use Apple's name for it in your language. The button below opens it.
@@ -5318,6 +5322,8 @@ library-why-read-only = The disk is read-only.
 library-why-read-only-file = “{ $name }” is read-only.
 # Library: why something failed: the file or folder $name isn't there any more.
 library-why-gone = “{ $name }” isn’t there any more.
+# Why something failed, on Windows: another program has the file $name open, and lets no one else use it. Sentences of their own.
+library-why-in-use = Another program has “{ $name }” open. Close it there, then try again.
 # Why something failed: a fault of the app's own. A sentence of its own.
 library-why-broke = Something went wrong inside { $app }.
 # Why something failed: another program or window is writing in the same project, for a long time. Sentences of their own.
@@ -5418,6 +5424,19 @@ library-moved-many-to-trash = { $count ->
 }
 # Library view: error when an item's folder can't be moved to the trash (it comes back in the list); why is under it.
 library-couldnt-trash = Couldn’t move { $key } to the Trash
+# On Windows: library-move-to-trash and those after it, with what Windows calls it in your language (the Recycle Bin).
+library-move-to-recycle-bin = Move to Recycle Bin
+library-undo-recycle = Undo move to Recycle Bin
+library-moved-to-recycle-bin = Moved { $key } to the Recycle Bin.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] Moved { $count } item to the Recycle Bin.
+   *[other] Moved { $count } items to the Recycle Bin.
+}
+library-couldnt-recycle = Couldn’t move { $key } to the Recycle Bin
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] Moved { $name } and the { $count } item in it to the Recycle Bin.
+   *[other] Moved { $name } and the { $count } items in it to the Recycle Bin.
+}
 # Library view: error pill when the project's folders can't be watched, so changes made outside the app (an agent, a sync) won't show until it is opened again.
 library-couldnt-watch = Couldn’t watch the library’s folders: changes made outside the app show when you open the project again
 # Library view: error pill when, after Replace PDF (another arXiv version), the item's annotations couldn't be placed on the new PDF; they keep their old places.

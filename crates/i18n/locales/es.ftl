@@ -3319,6 +3319,8 @@ library-change = Cambiar…
 library-location-about = Aquí se crean una carpeta { $refs } y un archivo de proyecto.
 library-choose-a-folder = Elige una carpeta para la biblioteca.
 library-couldnt-make = No se puede usar esta carpeta: { $why }
+library-list-unread = No se pudo leer la lista de tus proyectos. Tus artículos siguen en sus carpetas: elige de nuevo la carpeta de tu biblioteca y después añade los demás proyectos.
+library-cant-make-folder = No se puede crear esta carpeta. Revisa el nombre y que el disco esté disponible.
 library-refused = { $app } no tiene permiso para usar esta carpeta. Elige otra o cambia sus permisos.
 library-refused-privacy = { $app } no tiene permiso para usar esta carpeta. Elige otra o permite el acceso en Ajustes del Sistema.
 privacy-open-settings = Abrir Ajustes del Sistema
@@ -3397,6 +3399,7 @@ library-why-full = El disco está lleno.
 library-why-read-only = El disco es de solo lectura.
 library-why-read-only-file = «{ $name }» es de solo lectura.
 library-why-gone = «{ $name }» ya no está.
+library-why-in-use = Otro programa tiene abierto «{ $name }». Ciérralo allí y vuelve a intentarlo.
 library-why-broke = Se ha producido un error en { $app }.
 library-why-busy = Otro programa está modificando este proyecto. Vuelve a intentarlo en un momento.
 library-unread-folders = No se puede leer { $names }
@@ -3455,6 +3458,18 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } elementos se trasladaron a la papelera.
 }
 library-couldnt-trash = No se pudo trasladar { $key } a la papelera
+library-move-to-recycle-bin = Trasladar a la papelera de reciclaje
+library-undo-recycle = Deshacer traslado a la papelera de reciclaje
+library-moved-to-recycle-bin = { $key } se trasladó a la papelera de reciclaje.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] { $count } elemento se trasladó a la papelera de reciclaje.
+   *[other] { $count } elementos se trasladaron a la papelera de reciclaje.
+}
+library-couldnt-recycle = No se pudo trasladar { $key } a la papelera de reciclaje
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } y el { $count } elemento que contiene se trasladaron a la papelera de reciclaje.
+   *[other] { $name } y los { $count } elementos que contiene se trasladaron a la papelera de reciclaje.
+}
 library-couldnt-watch = No se pueden vigilar las carpetas de la biblioteca: los cambios hechos fuera de la app aparecerán al volver a abrir el proyecto
 library-couldnt-relocate = No se pudieron colocar las anotaciones de { $key } en el PDF nuevo
 library-rename-key = Renombrar clave de cita

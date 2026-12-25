@@ -3312,6 +3312,8 @@ library-change = Ändern …
 library-location-about = Hier werden ein Ordner { $refs } und eine Projektdatei angelegt.
 library-choose-a-folder = Wähle einen Ordner für die Bibliothek.
 library-couldnt-make = Dieser Ordner kann nicht verwendet werden: { $why }
+library-list-unread = Die Liste deiner Projekte konnte nicht gelesen werden. Deine Artikel sind noch in ihren Ordnern: Wähle den Ordner deiner Bibliothek noch einmal und füge dann die anderen Projekte hinzu.
+library-cant-make-folder = Dieser Ordner kann nicht erstellt werden. Prüfe seinen Namen und ob das Laufwerk vorhanden ist.
 library-refused = { $app } darf diesen Ordner nicht verwenden. Wähle einen anderen oder ändere seine Zugriffsrechte.
 library-refused-privacy = { $app } darf diesen Ordner nicht verwenden. Wähle einen anderen oder erlaube den Zugriff in den Systemeinstellungen.
 privacy-open-settings = Systemeinstellungen öffnen
@@ -3390,6 +3392,7 @@ library-why-full = Das Volume ist voll.
 library-why-read-only = Das Volume ist schreibgeschützt.
 library-why-read-only-file = „{ $name }“ ist schreibgeschützt.
 library-why-gone = „{ $name }“ ist nicht mehr vorhanden.
+library-why-in-use = „{ $name }“ ist in einem anderen Programm geöffnet. Schließe die Datei dort und versuche es noch einmal.
 library-why-broke = In { $app } ist ein Fehler aufgetreten.
 library-why-busy = Ein anderes Programm ändert dieses Projekt gerade. Versuche es gleich noch einmal.
 library-unread-folders = { $names } kann nicht gelesen werden
@@ -3448,6 +3451,18 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } Einträge wurden in den Papierkorb gelegt.
 }
 library-couldnt-trash = { $key } konnte nicht in den Papierkorb gelegt werden
+library-move-to-recycle-bin = In den Papierkorb legen
+library-undo-recycle = In den Papierkorb legen widerrufen
+library-moved-to-recycle-bin = { $key } wurde in den Papierkorb gelegt.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] { $count } Eintrag wurde in den Papierkorb gelegt.
+   *[other] { $count } Einträge wurden in den Papierkorb gelegt.
+}
+library-couldnt-recycle = { $key } konnte nicht in den Papierkorb gelegt werden
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } und { $count } Eintrag darin wurden in den Papierkorb gelegt.
+   *[other] { $name } und { $count } Einträge darin wurden in den Papierkorb gelegt.
+}
 library-couldnt-watch = Die Ordner der Bibliothek können nicht überwacht werden: Änderungen außerhalb der App erscheinen, wenn du das Projekt erneut öffnest
 library-couldnt-relocate = Die Anmerkungen von { $key } konnten nicht ins neue PDF übernommen werden
 library-rename-key = Zitierschlüssel umbenennen

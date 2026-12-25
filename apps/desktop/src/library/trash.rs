@@ -333,7 +333,7 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
     let going: Vec<PathBuf> = items.into_iter().map(|i| i.dir.clone()).collect();
     let plan = match (!going.is_empty()).then(|| delete::plan(&d.lib, &going, &[])).transpose() {
         Ok(plan) => plan,
-        Err(e) => return refuse(s, t::library_couldnt_trash(first), &e),
+        Err(e) => return refuse(s, words::couldnt(&first), &e),
     };
     let mut words = plan.as_ref().map_or_default(|p| moved_words(&p.items));
     if !others.is_empty() {
@@ -377,7 +377,7 @@ pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
         Ok(plan) => plan,
         // Gone from the disk already.
         Err(e) if e.code == "no_such_collection" => return,
-        Err(e) => return refuse(s, t::library_couldnt_trash(name), &e),
+        Err(e) => return refuse(s, words::couldnt(name), &e),
     };
     // Those deleted by themselves a moment ago have an Undo of their own.
     {
@@ -387,7 +387,7 @@ pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
         plan.outside.retain(|dir| !p.hides(dir));
     }
     // An empty one is said as an item is: by its name alone.
-    let mut words = if plan.items.is_empty() { t::library_moved_to_trash(name) } else { t::library_moved_collection_to_trash(plan.items.len() as u64, name) };
+    let mut words = if plan.items.is_empty() { words::moved(name) } else { words::moved_collection(plan.items.len() as u64, name) };
     if !plan.staying.is_empty() {
         words = format!("{words} {}", t::library_stay_elsewhere(plan.staying.len() as u64));
     }
@@ -514,8 +514,33 @@ pub(super) fn take_back(s: &mut App, dir: &Path) -> Was {
 /// What the pill says of `items` deleted.
 fn moved_words(items: &[(PathBuf, String)]) -> String {
     match items {
-        [(_, key)] => t::library_moved_to_trash(key),
-        _ => t::library_moved_many_to_trash(items.len() as u64),
+        [(_, key)] => words::moved(key),
+        _ => words::moved_many(items.len() as u64),
+    }
+}
+
+/// The trash by the system's name for it: Windows has a Recycle Bin. Whole messages, for languages
+/// decline it.
+pub(crate) mod words {
+    use reader_i18n::{Msg, msg, t};
+
+    pub const MOVE: Msg = if cfg!(windows) { msg::LIBRARY_MOVE_TO_RECYCLE_BIN } else { msg::LIBRARY_MOVE_TO_TRASH };
+    pub const UNDO: Msg = if cfg!(windows) { msg::LIBRARY_UNDO_RECYCLE } else { msg::LIBRARY_UNDO_DELETE };
+
+    pub(super) fn moved(key: &str) -> String {
+        if cfg!(windows) { t::library_moved_to_recycle_bin(key) } else { t::library_moved_to_trash(key) }
+    }
+
+    pub(super) fn moved_many(count: u64) -> String {
+        if cfg!(windows) { t::library_moved_many_to_recycle_bin(count) } else { t::library_moved_many_to_trash(count) }
+    }
+
+    pub(super) fn moved_collection(count: u64, name: &str) -> String {
+        if cfg!(windows) { t::library_moved_collection_to_recycle_bin(count, name) } else { t::library_moved_collection_to_trash(count, name) }
+    }
+
+    pub(super) fn couldnt(key: &str) -> String {
+        if cfg!(windows) { t::library_couldnt_recycle(key) } else { t::library_couldnt_trash(key) }
     }
 }
 
@@ -614,7 +639,7 @@ impl Back {
         if let Some((key, _)) = refused.first() {
             let why = refused.iter().map(|(k, e)| format!("{k}: {e}")).collect::<Vec<_>>().join("\n");
             tracing::warn!("couldn't move to the trash: {why}");
-            self.tell(g.window, News::Failed(Failed { title: t::library_couldnt_trash(key), details: Some(why), shown: false }));
+            self.tell(g.window, News::Failed(Failed { title: words::couldnt(key), details: Some(why), shown: false }));
         }
         self.reload(&g.root, &dirs);
         self.after_trash(&dirs);
@@ -629,7 +654,7 @@ impl Back {
             let why = refused.join("\n");
             tracing::warn!("couldn't move a collection to the trash: {why}");
             let name = super::collections::name(path);
-            self.tell(g.window, News::Failed(Failed { title: t::library_couldnt_trash(name), details: Some(why), shown: false }));
+            self.tell(g.window, News::Failed(Failed { title: words::couldnt(name), details: Some(why), shown: false }));
         } else {
             self.clip.borrow_mut().trashed(&g.root, &[What::Collection(super::collections::parts(path))]);
         }

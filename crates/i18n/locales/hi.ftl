@@ -3286,6 +3286,8 @@ library-change = बदलें…
 library-location-about = यहाँ एक { $refs } फ़ोल्डर और एक प्रोजेक्ट फ़ाइल बनाई जाती है।
 library-choose-a-folder = लाइब्रेरी के लिए फ़ोल्डर चुनें।
 library-couldnt-make = यह फ़ोल्डर इस्तेमाल नहीं हो सका: { $why }
+library-list-unread = आपके प्रोजेक्ट की सूची पढ़ी नहीं जा सकी। आपके पेपर अब भी अपने फ़ोल्डरों में हैं: अपनी लाइब्रेरी का फ़ोल्डर फिर से चुनें, फिर बाकी प्रोजेक्ट जोड़ें।
+library-cant-make-folder = यह फ़ोल्डर नहीं बनाया जा सकता। इसका नाम जाँचें, और यह भी कि इसकी डिस्क मौजूद है।
 library-refused = { $app } को यह फ़ोल्डर इस्तेमाल करने की अनुमति नहीं है। कोई दूसरा चुनें, या इसकी अनुमतियाँ बदलें।
 library-refused-privacy = { $app } को यह फ़ोल्डर इस्तेमाल करने की अनुमति नहीं है। कोई दूसरा चुनें, या सिस्टम सेटिंग में अनुमति दें।
 privacy-open-settings = सिस्टम सेटिंग खोलें
@@ -3364,6 +3366,7 @@ library-why-full = डिस्क भर गई है।
 library-why-read-only = डिस्क केवल पढ़ने के लिए है।
 library-why-read-only-file = “{ $name }” केवल पढ़ने के लिए है।
 library-why-gone = “{ $name }” अब मौजूद नहीं है।
+library-why-in-use = “{ $name }” किसी दूसरे प्रोग्राम में खुला है। उसे वहाँ बंद करें, फिर दोबारा कोशिश करें।
 library-why-broke = { $app } में कोई गड़बड़ी हुई।
 library-why-busy = कोई दूसरा प्रोग्राम इस प्रोजेक्ट को बदल रहा है। थोड़ी देर में फिर से कोशिश करें।
 library-unread-folders = { $names } पढ़ा नहीं जा सका
@@ -3416,6 +3419,15 @@ library-undo-delete = ट्रैश में डालना पूर्व�
 library-moved-to-trash = { $key } ट्रैश में डाला गया।
 library-moved-many-to-trash = { $count } आइटम ट्रैश में डाले गए।
 library-couldnt-trash = { $key } ट्रैश में नहीं डाला जा सका
+library-move-to-recycle-bin = रीसायकल बिन में डालें
+library-undo-recycle = रीसायकल बिन में डालना पूर्ववत करें
+library-moved-to-recycle-bin = { $key } रीसायकल बिन में डाला गया।
+library-moved-many-to-recycle-bin = { $count } आइटम रीसायकल बिन में डाले गए।
+library-couldnt-recycle = { $key } रीसायकल बिन में नहीं डाला जा सका
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } और उसमें का { $count } आइटम रीसायकल बिन में डाले गए।
+   *[other] { $name } और उसमें के { $count } आइटम रीसायकल बिन में डाले गए।
+}
 library-couldnt-watch = लाइब्रेरी के फ़ोल्डरों पर नज़र नहीं रखी जा सकी: ऐप के बाहर किए गए बदलाव प्रोजेक्ट फिर खोलने पर दिखेंगे
 library-couldnt-relocate = { $key } के एनोटेशन नई PDF पर नहीं रखे जा सके
 library-rename-key = उद्धरण कुंजी का नाम बदलें

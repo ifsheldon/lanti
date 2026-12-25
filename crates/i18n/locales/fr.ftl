@@ -3409,6 +3409,8 @@ library-change = Modifier…
 library-location-about = Un dossier { $refs } et un fichier de projet y sont créés.
 library-choose-a-folder = Choisissez un dossier pour la bibliothèque.
 library-couldnt-make = Impossible d’utiliser ce dossier : { $why }
+library-list-unread = Impossible de lire la liste de vos projets. Vos articles sont toujours dans leurs dossiers : choisissez à nouveau le dossier de votre bibliothèque, puis ajoutez les autres projets.
+library-cant-make-folder = Impossible de créer ce dossier. Vérifiez son nom et que le disque est bien là.
 library-refused = { $app } n’est pas autorisé à utiliser ce dossier. Choisissez-en un autre ou modifiez ses autorisations.
 library-refused-privacy = { $app } n’est pas autorisé à utiliser ce dossier. Choisissez-en un autre ou autorisez l’accès dans Réglages Système.
 privacy-open-settings = Ouvrir Réglages Système
@@ -3487,6 +3489,7 @@ library-why-full = Le disque est plein.
 library-why-read-only = Le disque est en lecture seule.
 library-why-read-only-file = « { $name } » est en lecture seule.
 library-why-gone = « { $name } » n’est plus là.
+library-why-in-use = « { $name } » est ouvert dans un autre programme. Fermez-le, puis réessayez.
 library-why-broke = Une erreur s’est produite dans { $app }.
 library-why-busy = Un autre programme modifie ce projet. Réessayez dans un instant.
 library-unread-folders = Impossible de lire { $names }
@@ -3545,6 +3548,18 @@ library-moved-many-to-trash = { $count ->
    *[other] { $count } éléments ont été placés dans la corbeille.
 }
 library-couldnt-trash = Impossible de placer { $key } dans la corbeille
+library-move-to-recycle-bin = Placer dans la corbeille
+library-undo-recycle = Annuler le placement dans la corbeille
+library-moved-to-recycle-bin = { $key } a été placé dans la corbeille.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] { $count } élément a été placé dans la corbeille.
+   *[other] { $count } éléments ont été placés dans la corbeille.
+}
+library-couldnt-recycle = Impossible de placer { $key } dans la corbeille
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] { $name } et l’élément qu’elle contient ont été placés dans la corbeille.
+   *[other] { $name } et les { $count } éléments qu’elle contient ont été placés dans la corbeille.
+}
 library-couldnt-watch = Impossible de surveiller les dossiers de la bibliothèque : les modifications faites hors de l’app apparaîtront en rouvrant le projet
 library-couldnt-relocate = Impossible de placer les annotations de { $key } sur le nouveau PDF
 library-rename-key = Renommer la clé de citation

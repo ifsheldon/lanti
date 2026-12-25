@@ -214,7 +214,7 @@ pub fn menu(s: &mut App, path: &str, at: At) {
         .item_if(super::clip::can_paste(s), MenuItem::new("paste", t::paste()))
         .item_if(super::clip::can_paste_link_in(s, true), MenuItem::new("paste-link", t::library_paste_link()))
         .group()
-        .item(MenuItem::new("trash", t::library_move_to_trash()).icon(&ic::TRASH).danger())
+        .item(MenuItem::new("trash", super::trash::words::MOVE.text()).icon(&ic::TRASH).danger())
         .done();
     let path = path.to_string();
     crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {

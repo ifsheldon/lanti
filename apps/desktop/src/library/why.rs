@@ -33,9 +33,12 @@ pub fn known(e: &Error) -> Option<String> {
         "no_such_item" | "no_such_collection" => return e.path.as_deref().map(|p| t::library_why_gone(name(p))),
         _ => {}
     }
-    let kind = std::io::Error::from_raw_os_error(e.os_error?).kind();
     let path = e.path.as_deref();
     let of = |p: Option<&Path>| p.map(name).unwrap_or_default();
+    if in_use(e) {
+        return Some(t::library_why_in_use(of(path)));
+    }
+    let kind = std::io::Error::from_raw_os_error(e.os_error?).kind();
     // What's refused is the folder, for something that was to be made in it.
     let refused = || of(path.map(|p| p.parent().filter(|_| p.symlink_metadata().is_err_and(|e| e.kind() == ErrorKind::NotFound)).unwrap_or(p)));
     Some(match kind {
@@ -46,6 +49,28 @@ pub fn known(e: &Error) -> Option<String> {
         ErrorKind::NotFound => t::library_why_gone(of(path)),
         _ => return None,
     })
+}
+
+/// Another program has the file open and doesn't share it, as many do on Windows: a sharing or a
+/// lock violation (32, 33). A new version put in the file's place is refused as if for want of
+/// permission instead, so the file is asked.
+pub(super) fn in_use(e: &Error) -> bool {
+    cfg!(windows) && (matches!(e.os_error, Some(32 | 33)) || (e.is_denied() && e.path.as_deref().is_some_and(held)))
+}
+
+/// Whether the file at `path` can't be replaced for another program's having it open: asked for
+/// the right to delete it, which changes nothing, the system says so.
+#[cfg(windows)]
+fn held(path: &Path) -> bool {
+    const DELETE: u32 = 0x0001_0000;
+    let mut o = std::fs::OpenOptions::new();
+    std::os::windows::fs::OpenOptionsExt::access_mode(&mut o, DELETE);
+    o.open(path).is_err_and(|e| e.raw_os_error() == Some(32))
+}
+
+#[cfg(not(windows))]
+fn held(_: &Path) -> bool {
+    false
 }
 
 /// The file's or folder's name; the folder's for a hidden temporary file in it, which the person

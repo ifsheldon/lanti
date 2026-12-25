@@ -235,7 +235,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
         small(Button::new(if read { t::library_mark_unread() } else { t::library_mark_read() })).icon(if read { &UNREAD } else { &READ }).on_press(super::toggle_read).build(k).key("library-read")
     });
     // The items themselves, as the row menu's; another project's are never this one's to delete.
-    let trash = items.iter().any(|i| !i.outside).then(|| Button::new(t::library_move_to_trash()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(super::trash::trash_targets).build(k).key("library-trash"));
+    let trash = items.iter().any(|i| !i.outside).then(|| Button::new(super::trash::words::MOVE.text()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(super::trash::trash_targets).build(k).key("library-trash"));
     col()
         .key("library-detail-many")
         .w_full()

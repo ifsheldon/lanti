@@ -294,8 +294,10 @@ pub fn screen(s: &App, at: Screen, k: &Kit, dark: bool) -> El {
         Screen::System => system(s, k, dark),
     };
     let head = (at != Screen::Hello).then(|| dots(s, at, k));
+    // On every screen until the folder is chosen, which starts a new list.
+    let unread = s.library.back.known().unread.then(|| crate::chrome::inline_error("welcome-list-unread", t::library_list_unread().to_string(), k));
     let foot = (at != Screen::Hello).then(|| about(if at == Screen::Zotero { t::welcome_zotero_later() } else { t::welcome_later() }, k));
-    let column = col().key(format!("welcome-{at:?}")).w_full().max_w(W).gap(24.0).children(head).children(body).children(foot).child(buttons(s, at, k));
+    let column = col().key(format!("welcome-{at:?}")).w_full().max_w(W).gap(24.0).children(head).children(unread).children(body).children(foot).child(buttons(s, at, k));
     // The language where someone who can't read these words finds it.
     let corner = (at == Screen::Hello).then(|| row().key("welcome-corner").w_full().px(16.0).pt(16.0).child(el().grow(1.0)).child(language(k)));
     let pad = if corner.is_some() { 8.0 } else { 48.0 };

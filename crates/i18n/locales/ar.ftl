@@ -3646,6 +3646,8 @@ library-change = تغيير…
 library-location-about = يُنشأ هنا مجلد { $refs } وملف مشروع.
 library-choose-a-folder = اختر مجلدًا للمكتبة.
 library-couldnt-make = تعذّر استخدام هذا المجلد: { $why }
+library-list-unread = تعذّرت قراءة قائمة مشاريعك. لا تزال أوراقك في مجلداتها: اختر مجلد مكتبتك من جديد، ثم أضف المشاريع الأخرى.
+library-cant-make-folder = لا يمكن إنشاء هذا المجلد. تحقق من اسمه ومن أن القرص الذي يقع عليه موجود.
 library-refused = لا يملك { $app } إذنًا لاستخدام هذا المجلد. اختر مجلدًا آخر أو غيّر أذوناته.
 library-refused-privacy = لا يملك { $app } إذنًا لاستخدام هذا المجلد. اختر مجلدًا آخر أو اسمح به في «إعدادات النظام».
 privacy-open-settings = فتح «إعدادات النظام»
@@ -3728,6 +3730,7 @@ library-why-full = القرص ممتلئ.
 library-why-read-only = القرص للقراءة فقط.
 library-why-read-only-file = «{ $name }» للقراءة فقط.
 library-why-gone = لم يعد «{ $name }» موجودًا.
+library-why-in-use = «{ $name }» مفتوح في برنامج آخر. أغلقه هناك ثم أعد المحاولة.
 library-why-broke = حدث خطأ داخل { $app }.
 library-why-busy = يغيّر برنامج آخر هذا المشروع الآن. أعد المحاولة بعد لحظات.
 library-unread-folders = تعذّرت قراءة { $names }
@@ -3795,6 +3798,24 @@ library-moved-many-to-trash = { $count ->
    *[other] نُقل { $count } عنصر إلى سلة المهملات.
 }
 library-couldnt-trash = تعذّر نقل { $key } إلى سلة المهملات
+library-move-to-recycle-bin = نقل إلى سلة المحذوفات
+library-undo-recycle = التراجع عن النقل إلى سلة المحذوفات
+library-moved-to-recycle-bin = نُقل { $key } إلى سلة المحذوفات.
+library-moved-many-to-recycle-bin = { $count ->
+    [one] نُقل عنصر واحد إلى سلة المحذوفات.
+    [two] نُقل عنصران إلى سلة المحذوفات.
+    [few] نُقلت { $count } عناصر إلى سلة المحذوفات.
+    [many] نُقل { $count } عنصرًا إلى سلة المحذوفات.
+   *[other] نُقل { $count } عنصر إلى سلة المحذوفات.
+}
+library-couldnt-recycle = تعذّر نقل { $key } إلى سلة المحذوفات
+library-moved-collection-to-recycle-bin = { $count ->
+    [one] نُقلت { $name } والعنصر الذي فيها إلى سلة المحذوفات.
+    [two] نُقلت { $name } والعنصران اللذان فيها إلى سلة المحذوفات.
+    [few] نُقلت { $name } و{ $count } عناصر فيها إلى سلة المحذوفات.
+    [many] نُقلت { $name } و{ $count } عنصرًا فيها إلى سلة المحذوفات.
+   *[other] نُقلت { $name } و{ $count } عنصر فيها إلى سلة المحذوفات.
+}
 library-couldnt-watch = تعذّرت مراقبة مجلدات المكتبة: تظهر التغييرات التي تُجرى خارج التطبيق عند فتح المشروع مرة أخرى
 library-couldnt-relocate = تعذّر وضع تعليقات { $key } على ملف PDF الجديد
 library-rename-key = تغيير مفتاح الاستشهاد
