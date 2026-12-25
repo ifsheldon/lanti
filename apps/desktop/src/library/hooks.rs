@@ -264,7 +264,7 @@ pub use super::settings::general as settings;
 /// The rows under the default app's in Settings.
 #[cfg(feature = "fs")]
 pub use super::settings::default_files::setting as default_files_setting;
-#[cfg(feature = "fs")]
+#[cfg(all(feature = "fs", not(windows)))]
 pub use super::settings::default_files::take_pdf;
 
 /// The toolbar's second row on an attachment, with the tools that change the PDF itself.
