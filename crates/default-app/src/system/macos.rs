@@ -10,9 +10,12 @@ use block2::RcBlock;
 use objc2_app_kit::NSWorkspace;
 use objc2_core_foundation::{CFArray, CFBundle, CFRetained, CFString, CFURL};
 use objc2_foundation::{NSError, NSString, NSURL};
+use std::hash::{BuildHasher, Hasher};
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::sync::mpsc::channel;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 /// How long the person has to answer macOS' question.
@@ -98,12 +101,17 @@ pub fn status(app: App, kind: &Kind) -> Status {
     path.as_deref().and_then(std::path::Path::file_stem).map_or(Status::Nothing, |n| Status::Other(n.to_string_lossy().into_owned()))
 }
 
-/// Asks macOS, which asks the person; waits for the answer ([`ANSWER`]).
+/// Asks macOS, which asks the person; waits for the answer ([`ANSWER`]). One question at a time: the
+/// welcome can ask for PDF and for reference files at once.
 pub fn set(kind: &Kind, _: &str, id: &str) -> Result<(), String> {
+    static ASKING: Mutex<()> = Mutex::new(());
     let app = places(id).next().ok_or("that app isn't installed")?;
-    // An empty file of the kind, for macOS to take the type from.
-    let folder = std::env::temp_dir().join(format!("default-app-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    let _turn = ASKING.lock().unwrap_or_else(PoisonError::into_inner);
+    // An empty file of the kind, for macOS to take the type from, in a new folder only this person
+    // can write, under a name no one can guess.
+    let n = std::hash::RandomState::new().build_hasher().finish();
+    let folder = std::env::temp_dir().join(format!("default-app-{n:016x}"));
+    std::fs::DirBuilder::new().mode(0o700).create(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let file = folder.join(format!("a.{}", kind.ext));
     let result = std::fs::write(&file, "").map_err(|e| format!("{}: {e}", file.display())).and_then(|()| ask(&app, &file));
     drop(std::fs::remove_dir_all(&folder));
