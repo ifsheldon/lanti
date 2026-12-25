@@ -5,7 +5,7 @@ use super::staged::{Staged, copy_hashing};
 use super::version::Source;
 use super::{Action, AddError, AddOptions, Added, Incomplete, Ingest, PDF};
 use crate::bibtex::{Entry, Part};
-use crate::hidden::{Hidden, hidden_file};
+use crate::hidden::{self, Hidden};
 use crate::ids::{EntryIds, Identifier};
 use crate::item::{self, BIB_FILE, Item};
 use crate::lock::{Lock, LockEntry};
@@ -73,7 +73,7 @@ impl PdfFile {
             At::Theirs(p) => p,
             At::Ours(p) => &**p,
         };
-        let to = hidden_file(dir);
+        let to = hidden::file(dir);
         // Ours may be moved; on another file system it is copied after all.
         if !(matches!(self.at, At::Ours(_)) && std::fs::rename(from, &*to).is_ok()) {
             let got = copy_hashing(from, &to).map_err(|e| Error::io(from, e))?;

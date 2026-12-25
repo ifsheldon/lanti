@@ -379,8 +379,7 @@ impl Library {
             dirs.extend(self.collections.iter().map(|c| c.iter().fold(refs.clone(), |d, p| d.join(p))));
             dirs.push(refs);
         }
-        let half = |n: &str| n.starts_with('.') && n.ends_with(crate::rename::RENAMING) || n.starts_with(crate::transfer::MOVING) && n.ends_with(".tmp");
-        let mut found: Vec<PathBuf> = par_map(&dirs, |d| std::fs::read_dir(d).into_iter().flatten().flatten().filter(|e| half(&e.file_name().to_string_lossy())).map(|e| e.path()).collect::<Vec<_>>()).into_iter().flatten().collect();
+        let mut found: Vec<PathBuf> = par_map(&dirs, |d| std::fs::read_dir(d).into_iter().flatten().flatten().filter(|e| crate::hidden::is_left_half_way(&e.file_name().to_string_lossy())).map(|e| e.path()).collect::<Vec<_>>()).into_iter().flatten().collect();
         found.sort();
         found
     }

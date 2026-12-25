@@ -1,7 +1,7 @@
 //! Files on their way into a project, and an item's folder built in the reference directory it goes
 //! to.
 
-use crate::hidden::{Hidden, hidden, hidden_file};
+use crate::hidden::{self, Hidden};
 use crate::item::{self, LOCK_FILE};
 use crate::lock;
 use crate::link::taken;
@@ -69,7 +69,7 @@ pub fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
     lock::hash_file(dst)
 }
 
-/// The file or folder `from`, in a [`hidden`] folder or one itself, to its place `to`, whose folder
+/// The file or folder `from`, in a [`hidden::folder`] folder or one itself, to its place `to`, whose folder
 /// is there: whole or not at all. On another file system than the reference directory (a collection
 /// can be a disk of its own) it is copied once more, beside its place, and `from` stays for its
 /// folder to take away. For a caller that holds the project, so nothing is renamed meanwhile.
@@ -80,7 +80,7 @@ pub fn into_place(from: &Path, to: &Path) -> Result<()> {
         r => return r.map_err(io),
     }
     let parent = to.parent().unwrap_or(to);
-    let near = hidden(parent, parent)?;
+    let near = hidden::folder(parent, parent)?;
     if from.is_dir() {
         crate::transfer::copy_checked(from, &near)?;
         return std::fs::rename(&*near, to).map_err(io);
@@ -107,7 +107,7 @@ pub(super) fn put_listed(from: &Path, to: &Path, dir: &Path, lock: &lock::Lock) 
 /// `f`, which leaves no use for the file `path`: that is gone after it, and back when `f` fails.
 /// When it can't be taken away, `f` isn't done.
 pub(super) fn without(path: &Path, f: impl FnOnce() -> Result<()>) -> Result<()> {
-    let aside = hidden_file(path.parent().unwrap_or(path));
+    let aside = hidden::file(path.parent().unwrap_or(path));
     match std::fs::rename(path, &*aside) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return f(),
         r => r.map_err(|e| Error::io(path, e))?,
@@ -123,9 +123,9 @@ pub(super) fn without(path: &Path, f: impl FnOnce() -> Result<()>) -> Result<()>
 pub struct Staged(Hidden);
 
 impl Staged {
-    /// For an item that goes into `collection`, below the reference directory `refs` ([`hidden`]).
+    /// For an item that goes into `collection`, below the reference directory `refs` ([`hidden::folder`]).
     pub fn within(refs: &Path, collection: &Path) -> Result<Staged> {
-        hidden(refs, collection).map(Staged)
+        hidden::folder(refs, collection).map(Staged)
     }
 
     /// Where the files go for now.

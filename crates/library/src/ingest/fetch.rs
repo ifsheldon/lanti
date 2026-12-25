@@ -5,8 +5,8 @@
 
 use super::Ingest;
 use super::staged::{home, into_place, put_listed};
-use crate::hidden::hidden;
 use super::version::pinned;
+use crate::hidden;
 use crate::lock::LockEntry;
 use crate::net::{Address, DownloadOptions};
 use crate::{Error, Item, Result, item};
@@ -60,7 +60,7 @@ impl Ingest<'_> {
         // The lock and the folders come from other people: `assets -> /elsewhere` would take the
         // folders made and the file out of the project.
         super::refuse_symlinks(&m.item.dir, name)?;
-        let wait = hidden(&home(&self.lib.project, &m.item.dir).refs, &m.item.dir)?;
+        let wait = hidden::folder(&home(&self.lib.project, &m.item.dir).refs, &m.item.dir)?;
         let tmp = wait.join("fetch");
         let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, from: Address::Listed }, &tmp).map_err(|e| Error::from(e).at(&target))?;
         let hash = got.hash;

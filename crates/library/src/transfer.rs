@@ -39,7 +39,7 @@
 
 use crate::fsio::write_atomic;
 use crate::ingest::dup::{self, Rule};
-use crate::hidden::{Hidden, hidden, temp_in};
+use crate::hidden::{self, Hidden};
 use crate::ingest::{into_place, refuse_symlinks};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE, is_item};
 use crate::link::{self, Link, State, Unlinked};
@@ -401,14 +401,11 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
         .inspect_err(|_| std::fs::remove_file(to).unwrap_or_default())
 }
 
-/// How the hidden name an item has on its way starts.
-pub(crate) const MOVING: &str = ".moving-";
-
 /// The original `src` removed, its copy being at `fin`: out of sight first, in one step, as half of
 /// it would still be an item, with the key of the whole one.
 fn remove_original(src: &Path, fin: &Path) -> Result<()> {
     let name = src.file_name().map_or_default(|n| n.to_string_lossy());
-    let hidden = temp_in(src.parent().unwrap_or(src), &format!("{}{name}", MOVING.trim_prefix('.')));
+    let hidden = hidden::moving(src.parent().unwrap_or(src), &name);
     std::fs::rename(src, &hidden).map_err(|e| Error::new("io", format!("copied to {}, but the original couldn't be removed ({e}); the item is in both places now", fin.display())).at(src))?;
     // The item has moved, whatever stays of this: `lib check` shows it.
     std::fs::remove_dir_all(&hidden).unwrap_or_default();
@@ -432,7 +429,7 @@ fn rename_to(src: &Path, fin: &Path, old: &str) -> Result<()> {
     let _item = guard::item(src)?;
     let (moves, writes) = if key::same(old, &new) { (Vec::new(), Vec::new()) } else { rename::rewrites(src, old, &new)? };
     std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
-    let stage = temp_in(parent, &format!("{}{new}", MOVING.trim_prefix('.')));
+    let stage = hidden::moving(parent, &new);
     std::fs::rename(src, &stage).map_err(|e| if e.kind() == ErrorKind::CrossesDevices { Error::new(OTHER_DISK, e.to_string()).at(src) } else { Error::io(src, e) })?;
     rename::rename_item(&stage, fin, &moves, &writes).map_err(|e| match std::fs::rename(&stage, src) {
         Ok(()) => e,
@@ -448,7 +445,7 @@ pub(crate) fn move_item(from: &Path, to: &Path) -> Result<()> {
         Err(e) if e.code == OTHER_DISK => {
             let _item = guard::item(from)?;
             let beside = to.parent().unwrap_or(to);
-            put_in_place(&copy_to_stage(from, hidden(beside, beside)?, true)?.0, to, from)?;
+            put_in_place(&copy_to_stage(from, hidden::folder(beside, beside)?, true)?.0, to, from)?;
             remove_original(from, to)
         }
         r => r,
@@ -846,7 +843,7 @@ impl<'a> Run<'a> {
             (self.held, self.stale) = (None, true);
             self.since.get_or_insert_with(Instant::now);
             let was = if moving { Some(stamps(&item.dir).map_err(|e| Error::io(&item.dir, e))?) } else { None };
-            Ok(match copy_to_stage(&item.dir, hidden(&self.waits, parent)?, moving) {
+            Ok(match copy_to_stage(&item.dir, hidden::folder(&self.waits, parent)?, moving) {
                 Ok((stage, skipped)) => (was, Some(stage), skipped),
                 Err(_) if was.is_some() && was != stamps(&item.dir).ok() => (was, None, Vec::new()),
                 Err(e) => return Err(e),
@@ -883,7 +880,7 @@ impl<'a> Run<'a> {
                 // Written to since it was copied (an annotation): copied again, now that no one can.
                 let stage = match stage.filter(|_| was.is_none() || was == stamps(&item.dir).ok()) {
                     Some(stage) => stage,
-                    None => copy_to_stage(&item.dir, hidden(&self.waits, &parent)?, true)?.0,
+                    None => copy_to_stage(&item.dir, hidden::folder(&self.waits, &parent)?, true)?.0,
                 };
                 if was.is_none() {
                     return put_in_place(&stage, &fin, &item.dir).map(|()| fin);

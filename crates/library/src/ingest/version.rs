@@ -5,7 +5,7 @@ use super::land::PdfFile;
 use super::staged::{home, put_listed, reserve, without};
 use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, web};
 use crate::bibtex::Entry;
-use crate::hidden::{hidden, hidden_file};
+use crate::hidden;
 use crate::ids::{self, EntryIds};
 use crate::item::{self, Item, is_item};
 use crate::lock::LockEntry;
@@ -141,7 +141,7 @@ impl Ingest<'_> {
     /// ([`web::public_url`]), and for an arXiv paper the version's own, so `lib fetch` later gets
     /// these bytes, not a newer version's.
     pub(super) fn download(&self, d: &ToDownload, dir: &Path) -> Result<Got> {
-        let to = hidden_file(dir);
+        let to = hidden::file(dir);
         reserve(&to).map_err(|e| Error::io(&*to, e))?;
         let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, from: d.from }, &to)?;
         if !looks_like_pdf(&to)? {
@@ -178,7 +178,7 @@ impl Ingest<'_> {
             self.same_file(p.hash.as_deref(), &item.dir, &name, opts)?;
         }
         // The PDF first, in a hidden folder.
-        let wait = if opts.dry_run { None } else { Some(hidden(&home(&self.lib.project, &item.dir).refs, &item.dir)?) };
+        let wait = if opts.dry_run { None } else { Some(hidden::folder(&home(&self.lib.project, &item.dir).refs, &item.dir)?) };
         let mut pdf = match (from, &wait) {
             (Source::File(p), None) => p,
             (Source::File(p), Some(w)) => p.copied_into(w)?,

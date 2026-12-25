@@ -17,7 +17,7 @@ use crate::link;
 use crate::project::Project;
 use crate::scan::{self, Library};
 use crate::transfer;
-use crate::{Error, Result, fsio, guard, key};
+use crate::{Error, Result, fsio, guard, hidden, key};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -50,9 +50,6 @@ fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
     (rest.starts_with('.') || version().is_some()).then(|| format!("{new}{rest}"))
 }
 
-/// What a name ends in on its way through [`rename_fresh`].
-pub(crate) const RENAMING: &str = ".renaming";
-
 /// Whether `path`'s folder lists that very name. Asked of the path itself, macOS and Windows say
 /// yes to the name in another case.
 pub(crate) fn listed(path: &Path) -> bool {
@@ -74,7 +71,7 @@ pub(crate) fn rename_fresh(from: &Path, to: &Path) -> Result<()> {
     if listed(to) {
         return Err(link::taken(to));
     }
-    let via = to.with_file_name(format!(".{}{RENAMING}", name(to)));
+    let via = hidden::renaming(to);
     if std::fs::symlink_metadata(&via).is_ok() {
         return Err(link::taken(&via));
     }
