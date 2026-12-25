@@ -7,9 +7,10 @@
 //! Public License, version 3 or later. Where the translator would throw (an abbreviated title
 //! with no `title` in it) the missing part reads as empty instead.
 
-use crate::item::{Attachment, Creator, Item, creator_valid_for, field_valid, item_type, primary_creator};
+use crate::item::{Attachment, Creator, Item};
 use crate::names::clean_author;
 use crate::pattern::re;
+use crate::schema::{creator_valid_for, field_valid, item_type, primary_creator};
 use crate::text::{capitalize_title, trim_internal};
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};

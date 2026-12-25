@@ -6,10 +6,11 @@
 //! General Public License, version 3 or later. The citation key it makes is kept only as a
 //! placeholder: ingest gives every item its own (spec 4.1).
 
-use super::bibtex::{Entry, Field, Part, Value, balanced, is_key};
-use super::date::{MONTHS_SHORT, str_to_date};
-use super::ids::clean_doi;
-use super::item::{Item, primary_creator};
+use crate::bibtex::{Entry, Field, Part, Value, balanced, is_key};
+use crate::date::{MONTHS_SHORT, str_to_date};
+use crate::ids::clean_doi;
+use crate::item::Item;
+use crate::schema::primary_creator;
 use regex::Regex;
 use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;

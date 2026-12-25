@@ -1,16 +1,14 @@
-//! A Zotero item as the translators build it, the clean-up Zotero's translate framework applies
-//! when one is completed, and the utilities the translators call (`ZU.cleanAuthor`,
-//! `ZU.capitalizeName`, `ZU.cleanISBN`, `Zotero.Date.strToDate`...).
+//! A Zotero item as the translators build it, and the clean-up Zotero's translate framework
+//! applies when one is completed.
 //!
 //! Derived from Zotero's translate framework (`translate.js`: `Sandbox.Base._itemDone`,
-//! `Sandbox.Web._itemDone`, `Sandbox.Search._itemDone`, `_cleanTitle`), its utilities
-//! (`utilities.js`, `date.js`, `utilities_item.js`: `itemToAPIJSON`, `itemToLegacyExportFormat`)
-//! and `cachedTypes.js`. Copyright © 2009 Center for History and New Media, George Mason
+//! `Sandbox.Web._itemDone`, `Sandbox.Search._itemDone`, `_cleanTitle`) and utilities
+//! (`utilities_item.js`: `itemToAPIJSON`, `itemToLegacyExportFormat`). Copyright © 2009 Center for History and New Media, George Mason
 //! University, Fairfax, Virginia, USA; Copyright © 2021 Corporation for Digital Scholarship.
 //! Licensed under the GNU Affero General Public License, version 3 or later.
 
 use crate::ids::isbn_list;
-use super::schema::ITEM_TYPES;
+use crate::schema::{creator_valid_for, field_or_base_valid, field_valid, is_creator_type, is_field, item_type, primary_creator, specific_for_base};
 use crate::text::js_trim;
 use regex::Regex;
 use std::sync::OnceLock;
@@ -313,61 +311,4 @@ fn short_title(title: &str) -> Option<String> {
         t.push_str(close);
     }
     Some(t)
-}
-
-// The schema's tables, looked up.
-
-/// Whether a field's value is a date, of any kind an item type has.
-pub fn is_date_field(name: &str) -> bool {
-    matches!(name, "date" | "accessDate" | "originalDate" | "filingDate" | "issueDate" | "priorityDate" | "dateEnacted" | "dateDecided")
-}
-
-pub fn item_type(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
-    ITEM_TYPES.iter().find(|t| t.0 == name)
-}
-
-fn type_fields(ty: &str) -> impl Iterator<Item = (&'static str, Option<&'static str>)> {
-    item_type(ty).into_iter().flat_map(|t| t.1.split(' ')).filter(|f| !f.is_empty()).map(|f| match f.split_once('>') {
-        Some((f, b)) => (f, Some(b)),
-        None => (f, None),
-    })
-}
-
-/// `Zotero.ItemFields.isValidForType`: the type has this field under this name.
-pub fn field_valid(field: &str, ty: &str) -> bool {
-    type_fields(ty).any(|(f, _)| f == field)
-}
-
-/// The type has this field, or one of its own that stands for it as a base field.
-pub(crate) fn field_or_base_valid(field: &str, ty: &str) -> bool {
-    field_valid(field, ty) || specific_for_base(ty, field).is_some()
-}
-
-/// `getFieldIDFromTypeAndBase`: the type's own field standing for base field `base`.
-fn specific_for_base(ty: &str, base: &str) -> Option<&'static str> {
-    type_fields(ty).find(|(_, b)| *b == Some(base)).map(|(f, _)| f)
-}
-
-/// The base field a type's own field stands for (`publisher` for a thesis's `university`), or the
-/// field itself when it stands for none.
-pub fn base_field<'a>(ty: &str, field: &'a str) -> &'a str {
-    type_fields(ty).find(|(f, _)| *f == field).and_then(|(_, b)| b).unwrap_or(field)
-}
-
-/// A field Zotero knows (any type's, or a base field).
-fn is_field(name: &str) -> bool {
-    ITEM_TYPES.iter().any(|t| t.1.split(' ').any(|f| f == name || f.split_once('>').is_some_and(|(a, b)| a == name || b == name)))
-}
-
-fn is_creator_type(name: &str) -> bool {
-    ITEM_TYPES.iter().any(|t| t.2.split(' ').any(|c| c == name))
-}
-
-/// The type's primary creator type (`author`, `programmer`...).
-pub fn primary_creator(ty: &str) -> &'static str {
-    item_type(ty).and_then(|t| t.2.split(' ').next()).unwrap_or("author")
-}
-
-pub fn creator_valid_for(kind: &str, ty: &str) -> bool {
-    item_type(ty).is_some_and(|t| t.2.split(' ').any(|c| c == kind))
 }

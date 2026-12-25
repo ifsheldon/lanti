@@ -8,7 +8,7 @@ use lanti_library::bibtex::Entry;
 use lanti_library::ids;
 use lanti_ref_formats::date::str_to_date;
 use lanti_ref_formats::export::{FIELDS, NUMBERS, escape};
-use lanti_ref_formats::item::{self as zotero, base_field};
+use lanti_ref_formats::schema::{base_field, primary_creator};
 
 /// Where Zotero's export writes a base field, beyond `export::FIELDS`: a name for each type of item.
 const ELSEWHERE: &[(&str, &str)] = &[("journal", "publicationTitle"), ("booktitle", "publicationTitle"), ("publisher", "publisher"), ("school", "publisher"), ("institution", "publisher"), ("pages", "pages"), ("pmid", "PMID"), ("pmcid", "PMCID")];
@@ -86,7 +86,7 @@ pub fn of(item: &Item, keywords: Vec<String>) -> (Entry, Option<String>) {
         };
         z.set(k, Some(v));
     }
-    z.creators = item.creators.iter().map(|c| zotero::Creator { first: (!c.single).then(|| c.first.clone()), last: Some(c.last.clone()), kind: c.kind.clone(), single: c.single }).collect();
+    z.creators = item.creators.iter().map(|c| lanti_ref_formats::Creator { first: (!c.single).then(|| c.first.clone()), last: Some(c.last.clone()), kind: c.kind.clone(), single: c.single }).collect();
     z.tags = keywords;
     let mut e = lanti_ref_formats::to_bibtex(&z);
     e.key = String::new();
@@ -151,7 +151,7 @@ fn complete(e: &mut Entry, item: &Item) {
     // Zotero's export puts every other role in one `collaborator` field: a director and a
     // producer can't be told apart there. Each role has a field here.
     e.remove("collaborator");
-    let main = zotero::primary_creator(&item.kind);
+    let main = primary_creator(&item.kind);
     let mut roles: Vec<(String, Vec<String>)> = Vec::new();
     for c in item.creators.iter().filter(|c| c.kind != main && !matches!(c.kind.as_str(), "editor" | "seriesEditor" | "translator") && !(c.first.trim().is_empty() && c.last.trim().is_empty())) {
         let role = c.kind.to_lowercase();

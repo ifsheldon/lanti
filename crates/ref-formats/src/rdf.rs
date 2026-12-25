@@ -22,9 +22,10 @@
 //! the item Zotero gives.
 
 use crate::ids::{clean_doi, clean_isbn, clean_issn};
-use crate::item::{Attachment, Creator, Item, item_type};
+use crate::item::{Attachment, Creator, Item};
 use crate::names::clean_author;
 use crate::rdf_xml::{self, Graph, Node, Object, RDF};
+use crate::schema::item_type;
 use crate::{Format, Reader, Source, xml};
 
 const BIB: &str = "http://purl.org/net/biblio#";
@@ -546,7 +547,7 @@ impl<'g> Rdf<'g> {
         item.set("volume", self.first_str(&[container, n, volume, periodical], &[(PRISM, "volume"), (PRISM2_0, "volume"), (PRISM2_1, "volume"), (EPRINTS, "volume"), (BIBO, "volume"), (DC, "source.Volume"), (DCTERMS, "citation.volume"), (SO, "volumeNumber")]));
         let issue = self.first_str(&[container, n], &[(PRISM, "number"), (PRISM2_0, "number"), (PRISM2_1, "number"), (EPRINTS, "number"), (BIBO, "issue"), (DC, "source.Issue"), (DCTERMS, "citation.issue"), (SO, "issueNumber")]);
         // Not a field of the type: the number (which stands for a patent's or report's own).
-        if crate::item::field_valid("issue", &ty) {
+        if crate::schema::field_valid("issue", &ty) {
             item.set("issue", issue);
         } else {
             item.set("number", issue);

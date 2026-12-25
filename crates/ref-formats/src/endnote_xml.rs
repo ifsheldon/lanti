@@ -10,9 +10,10 @@
 
 use crate::bibtex;
 use crate::fieldmap::{self, Map, by, by_default};
-use crate::item::{Attachment, Item, field_valid};
+use crate::item::{Attachment, Item};
 use crate::names::clean_author;
 use crate::pattern::re;
+use crate::schema::field_valid;
 use crate::text::trim_internal;
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};

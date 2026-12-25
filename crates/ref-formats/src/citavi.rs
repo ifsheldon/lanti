@@ -10,8 +10,9 @@
 //! translator would throw (a contribution whose book isn't in the file, a location whose
 //! Citavi 6 address isn't JSON) the record is read without that part.
 
-use crate::item::{Attachment, Creator, Item, field_valid};
+use crate::item::{Attachment, Creator, Item};
 use crate::pattern::re;
+use crate::schema::field_valid;
 use crate::xml::{self, N, xpath_text};
 use crate::{Format, Reader, Source};
 use regex::Regex;

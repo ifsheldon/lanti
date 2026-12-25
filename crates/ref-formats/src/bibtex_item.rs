@@ -11,8 +11,9 @@
 use crate::bibtex::Entry;
 use crate::date::str_to_iso;
 use crate::ids::clean_doi;
-use crate::item::{Attachment, Creator, Item, field_valid};
+use crate::item::{Attachment, Creator, Item};
 use crate::pattern::re;
+use crate::schema::field_valid;
 use crate::{export, latex, names};
 use regex::Regex;
 use std::sync::OnceLock;
@@ -202,7 +203,7 @@ pub fn from_entry(e: &Entry) -> Item {
                 item.set("publicationTitle", Some(value));
             }
             kind @ ("author" | "editor" | "translator") => {
-                let kind = if kind == "author" { crate::item::primary_creator(ty) } else { kind };
+                let kind = if kind == "author" { crate::schema::primary_creator(ty) } else { kind };
                 creators(&mut item, &raw, kind);
             }
             "collaborator" => creators(&mut item, &raw, "contributor"),

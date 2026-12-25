@@ -10,7 +10,8 @@
 
 use crate::date::{MONTHS, MONTHS_SHORT, run_together, str_to_date};
 use crate::html::unescape_html;
-use crate::item::{Creator, Item, base_field};
+use crate::item::{Creator, Item};
+use crate::schema::base_field;
 use std::collections::{HashMap, HashSet};
 
 /// Something a conversion doesn't keep.
@@ -235,7 +236,7 @@ pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
         let same: Vec<&Creator> = known(c).iter().filter_map(|k| people.get(k)).flatten().copied().collect();
         if same.is_empty() {
             out.push(Loss::new("creator", &format!("{name} ({})", c.kind), None));
-        } else if !same.iter().any(|a| a.kind == c.kind) && !(before.item_type != after.item_type && c.kind == crate::item::primary_creator(&before.item_type) && same.iter().any(|a| a.kind == crate::item::primary_creator(&after.item_type))) {
+        } else if !same.iter().any(|a| a.kind == c.kind) && !(before.item_type != after.item_type && c.kind == crate::schema::primary_creator(&before.item_type) && same.iter().any(|a| a.kind == crate::schema::primary_creator(&after.item_type))) {
             out.push(Loss::new("creator", &format!("{name} ({})", c.kind), same.first().map(|a| format!("{name} ({})", a.kind)).as_deref()));
         }
     }

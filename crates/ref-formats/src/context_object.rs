@@ -10,8 +10,9 @@
 //! that back; here the pairs go across directly, with the one change the round trip makes to a
 //! value kept (a `+` reads as a space).
 
-use crate::item::{Creator, Item, item_type};
+use crate::item::{Creator, Item};
 use crate::names::clean_author;
+use crate::schema::item_type;
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 
