@@ -136,13 +136,16 @@ EOF
 # gets whichever type the apps installed declared for it, so a claim on one type would miss it. The
 # types are for a Mac where no app has declared any, by the names others use where there is one:
 # imported, so another app's own declaration goes first.
+# A viewer of them, though it edits .bib: as an editor it had .ris and .ciw from Zotero after its first
+# run, for all that the rank says (macOS 27.3). .nbib and .enw, which no other app there claimed, come
+# to it either way; only a claim that also leaves it out of Open With stops that.
 REFERENCE_CLAIMS=""
 REFERENCE_TYPES=""
 while IFS='|' read -r ext uti mime what; do
   REFERENCE_CLAIMS="$REFERENCE_CLAIMS
     <dict>
       <key>CFBundleTypeName</key><string>$what</string>
-      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
       <key>LSHandlerRank</key><string>Alternate</string>
       <key>CFBundleTypeExtensions</key><array><string>$ext</string></array>
     </dict>"
