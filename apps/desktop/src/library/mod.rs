@@ -101,7 +101,7 @@ mod view;
 use actions::{can_add, copy_bibtex, copy_key, import_folder, import_zotero, main_attachment, open_item, open_selected, reveal, reveal_path, targets, toggle_read};
 use first_run::user_name;
 use hooks::ON_DISK;
-use table::rows::{narrowed, pick, save_prefs, search_changed, selected, sort_by};
+use table::rows::{narrowed, pick, save_prefs, search_changed, selected};
 use poll::{catch_up, reload_items};
 use sidebar::projects::{choose_folder, project_menu, project_name, switch};
 use state::{Failed, KEEP_SHOWN, Load, Pick, State};

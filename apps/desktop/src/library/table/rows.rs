@@ -23,7 +23,7 @@ fn to_top(s: &App, tx: &mut Tx) {
 /// The table's sort changed (a header click).
 pub fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
     let Some(c) = Column::from_id(column) else { return };
-    let dir = columns::sort_dir(&mut s.library, c, dir);
+    let dir = columns::sort_dir(&mut s.library.table, Some(s.library.sort.0), c, dir);
     s.library.sort = (c, dir == SortDir::Descending);
     s.library.resort();
     to_top(s, tx);

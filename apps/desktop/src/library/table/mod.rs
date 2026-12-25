@@ -9,11 +9,14 @@ pub mod row_menu;
 pub mod rows;
 pub mod unreadable;
 
+use super::reffile;
 use crate::app::App;
 use crate::tokens;
+use lanti_library::columns::Column;
 use rune::{El, Key, KeyEvent, TextEdit, Tx, icon, row, text, text_input};
-use rune_kit::{Kit, Table, TableState, TableStyle};
+use rune_kit::{Kit, SortDir, Table, TableState, TableStyle};
 use rune_theme_opencode::icons as ic;
+use std::borrow::Cow;
 use std::rc::Rc;
 
 const ROW_H: f32 = 32.0;
@@ -21,6 +24,64 @@ const ROW_H: f32 = 32.0;
 pub const HEADER_H: f32 = 28.0;
 /// The cells' inset either side.
 pub const CELL_PAD: f32 = 8.0;
+
+/// Whose table it is: the library's, or that of the reference file whose tab has this id.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Whose {
+    Library,
+    File(u64),
+}
+
+impl Whose {
+    /// A file's that has closed is the library's, for the frame that still asks.
+    pub fn table(self, s: &App) -> &TableState {
+        let st = &s.library;
+        match self {
+            Whose::Library => &st.table,
+            Whose::File(id) => st.files.table(id).unwrap_or(&st.table),
+        }
+    }
+
+    pub fn table_mut(self, s: &mut App) -> &mut TableState {
+        let st = &mut s.library;
+        match self {
+            Whose::Library => &mut st.table,
+            Whose::File(id) => st.files.table_mut(id).unwrap_or(&mut st.table),
+        }
+    }
+
+    /// Whether column `c` has anything to say of its rows.
+    fn offers(self, c: Column) -> bool {
+        self == Whose::Library || reffile::offers(c)
+    }
+
+    /// The columns it has at first, in their order.
+    fn reset(self, s: &mut App) {
+        match self {
+            Whose::Library => {
+                s.library.table.reset_column_order();
+                columns::show_only(&mut s.library.table, &Column::DEFAULT);
+            }
+            Whose::File(_) => reffile::usual_columns(self.table_mut(s)),
+        }
+    }
+
+    /// The columns as they are now are what the next start has.
+    fn keep(self, s: &App) {
+        match self {
+            Whose::Library => rows::save_prefs(s),
+            Whose::File(_) => reffile::save_columns(self.table(s)),
+        }
+    }
+
+    /// A click on a header.
+    fn sort_by(self, s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
+        match self {
+            Whose::Library => rows::sort_by(s, column, dir, tx),
+            Whose::File(_) => reffile::sort_by(s, column, dir, tx),
+        }
+    }
+}
 
 // ---- The rows ----
 
@@ -42,10 +103,21 @@ pub fn style(k: &Kit) -> TableStyle {
     }
 }
 
-/// `tb` as every table here is, with the columns `state` has, `w` wide.
-pub fn dressed(tb: Table<App>, state: &TableState, w: f32, k: &Kit) -> Table<App> {
-    let tb = tb.style(style(k)).scroll_bar(true).cursor_outline(false).scroll_wide(true).virtual_columns(true);
-    columns::defs(state, w).into_iter().fold(tb, Table::column)
+/// `whose` table, `w` wide, of `count` rows each known by its `id`, as every table here is: its
+/// columns are sorted, dragged, fitted and picked from its headers.
+pub fn table(whose: Whose, s: &App, w: f32, count: impl Fn(&App) -> usize + 'static, id: impl for<'a> Fn(&'a App, usize) -> Cow<'a, str> + 'static, k: &Kit) -> Table<App> {
+    let tb = Table::new(move |s: &App| whose.table(s), move |s: &mut App| whose.table_mut(s), count, id)
+        .style(style(k))
+        .scroll_bar(true)
+        .cursor_outline(false)
+        .scroll_wide(true)
+        .virtual_columns(true)
+        .header_cell(move |s: &App, id, k| column_drag::header(s, whose, id, k))
+        .on_sort(move |s: &mut App, column, dir, tx| whose.sort_by(s, column, dir, tx))
+        .on_column_resize_end(move |s: &mut App, _, _| whose.keep(s))
+        .on_column_fit(move |s: &mut App, column, _| columns::fit_one(s, whose, column))
+        .on_header_secondary_press(move |s: &mut App, column, p, _| columns::open_menu(s, whose, column, p.into()));
+    columns::defs(whose.table(s), w).into_iter().fold(tb, Table::column)
 }
 
 /// `tb` built, in the room its pane leaves it.

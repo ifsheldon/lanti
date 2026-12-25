@@ -25,11 +25,12 @@ pub use doc::Doc;
 pub use entries::*;
 pub use save::*;
 pub use tabs::*;
-pub use view::body;
+pub use view::{body, offers, save_columns, usual_columns, widest};
 
 use super::backend::moved;
 use super::backend::watched_files::WatchedFiles;
 use super::errors;
+use super::table::columns;
 use super::tabs::Front;
 use crate::app::App;
 use crate::edit::Closing;
@@ -41,7 +42,7 @@ use lanti_library::ingest::dup;
 use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
-use rune_kit::SortDir;
+use rune_kit::{SortDir, TableState};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -83,6 +84,17 @@ pub struct State {
     /// The shown project's items by what makes two the same paper, and which project's as of when.
     index: Option<(PathBuf, u64, dup::Index)>,
     lane: Lane,
+}
+
+impl State {
+    /// The table of the file `id`, while it is open.
+    pub fn table(&self, id: u64) -> Option<&TableState> {
+        self.open.iter().find(|d| d.id == id).map(|d| &d.table)
+    }
+
+    pub fn table_mut(&mut self, id: u64) -> Option<&mut TableState> {
+        self.open.iter_mut().find(|d| d.id == id).map(|d| &mut d.table)
+    }
 }
 
 impl State {
@@ -373,14 +385,16 @@ fn search_changed(s: &mut App, tx: &mut Tx) {
     to_top(s, tx);
 }
 
-/// A header pressed: up, down, then the file's own order again.
-fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
+/// A header pressed: one way, the other, then the file's own order again.
+pub(super) fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
     let Some(c) = Column::from_id(column) else { return };
     let Some(d) = doc_mut(s) else { return };
-    if d.sort == Some((c, true)) {
+    // The other way is up for a column of dates, which starts with the latest.
+    if d.sort == Some((c, !c.is_date())) {
         d.sort = None;
         d.table.clear_sort();
     } else {
+        let dir = columns::sort_dir(&mut d.table, d.sort.map(|(c, _)| c), c, dir);
         d.sort = Some((c, dir == SortDir::Descending));
     }
     d.refilter();

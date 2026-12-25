@@ -1,19 +1,19 @@
 //! The library's table: a row for each item, the ones "recognising…" first.
 
-use super::{column_drag, columns, row_drag, row_menu, rows};
+use super::{Whose, columns, row_drag, row_menu, rows};
 use crate::app::App;
 use crate::library::backend::remember;
-use crate::library::{TABLE, clip, drop_layer, ingest, links, table};
+use crate::library::{State, TABLE, clip, drop_layer, ingest, links, table};
 use crate::tokens;
 use lanti_library::columns::Column;
 use lanti_library::listing::Attached;
 use reader_i18n::t;
 use rune::{El, Tx, el, icon, row, text};
-use rune_kit::{Cell, Kit, SortDir, Table};
+use rune_kit::{Cell, Kit};
 use rune_theme_opencode::icons as ic;
 
 /// What comes before a title in its cell: the unread dot, the attachment's mark and their gaps.
-pub const UNREAD_MARK_W: f32 = 6.0 + 4.0 + 14.0 + 8.0;
+const UNREAD_MARK_W: f32 = 6.0 + 4.0 + 14.0 + 8.0;
 /// A tag's chip: its text, the padding either side together, and the gap between two.
 const CHIP_FONT: rune::TextStyle = rune::TextStyle::new(12.0, 400.0).lh(16.0);
 const CHIP_PAD: f32 = 12.0;
@@ -22,8 +22,6 @@ const CHIP_GAP: f32 = 4.0;
 /// The table, `table_w` wide.
 pub fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     let tk = tokens::tokens(dark);
-    let style = table::style(k);
-    let hover = tk.hover();
     let sel = tokens::selected(dark);
     let faint = tk.text_faint;
     let muted = tk.text_muted;
@@ -32,9 +30,8 @@ pub fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     let chip_ink = tk.text;
     let spin_ink = k.c.icon_muted;
     let skit = k.clone();
-    let (head_font, head_ink, head_fill) = (style.header_font, (style.text, style.header_text), (tk.bg_surface, hover));
-    let tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| rows::pending(s).len() + s.library.visible.len(), |s: &App, i| rows::row_id(s, i)).key(TABLE).name(t::library_tab());
-    let tb = table::dressed(tb, &s.library.table, table_w, k).header_cell(move |s: &App, id, k| column_drag::header(s, id, k, head_font, head_ink, head_fill)).cell(move |s: &App, i, col| {
+    let tb = table::table(Whose::Library, s, table_w, |s: &App| rows::pending(s).len() + s.library.visible.len(), |s: &App, i| rows::row_id(s, i), k).key(TABLE).name(t::library_tab());
+    let tb = tb.cell(move |s: &App, i, col| {
         let Some(d) = &s.library.data else { return Cell::text("") };
         let Some(r) = rows::item_at(s, i).map(|r| &d.rows[r]) else {
             // A row "recognising…": what came in, and that it's being worked on.
@@ -139,17 +136,26 @@ pub fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 }
             })
     })
-    .on_sort(|s: &mut App, col, dir: SortDir, tx| crate::library::sort_by(s, col, dir, tx))
     .on_select(|s: &mut App, _id, _| crate::library::selected(s))
     .on_open(|s: &mut App, id, tx| {
         if let Some(&i) = s.library.data.as_ref().and_then(|d| d.by_id.get(id)) {
             crate::library::open_item(s, i, tx);
         }
-    })
-    .on_column_resize_end(|s: &mut App, _, _| crate::library::save_prefs(s))
-    .on_column_fit(|s: &mut App, col, _| columns::fit_one(s, col))
-    .on_header_secondary_press(|s: &mut App, col, p, _| columns::open_menu(s, col, p.into()));
+    });
     table::laid(tb, s, k)
+}
+
+/// How wide column `c` is with every item it lists shown whole: scrolled out of view or not.
+pub fn widest(st: &State, c: Column, k: &Kit) -> f32 {
+    let Some(d) = &st.data else { return 0.0 };
+    let font = if c == Column::Title { table::title_font(k) } else { table::style(k).font };
+    let width = |ix: usize| match c {
+        Column::Title => UNREAD_MARK_W + if links::where_it_is(st, &d.lib.items[ix]).is_some() { links::MARK_W } else { 0.0 } + columns::measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
+        Column::Tags => tag_chips_width(&d.lib.items[ix].tags),
+        Column::Attachment => 14.0,
+        c => columns::measure(&columns::cell_text(st, d, ix, c), font),
+    };
+    st.visible.iter().map(|&ix| width(ix)).fold(0.0, f32::max)
 }
 
 fn chip_text_width(t: &str) -> f32 {
@@ -157,7 +163,7 @@ fn chip_text_width(t: &str) -> f32 {
 }
 
 /// How wide a cell showing every one of `tags` is.
-pub fn tag_chips_width(tags: &[String]) -> f32 {
+fn tag_chips_width(tags: &[String]) -> f32 {
     tags.iter().map(|t| chip_text_width(t) + CHIP_PAD + CHIP_GAP).sum::<f32>() - if tags.is_empty() { 0.0 } else { CHIP_GAP }
 }
 

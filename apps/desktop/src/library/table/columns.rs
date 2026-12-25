@@ -4,9 +4,8 @@
 //! are filtered by, in a strip over the table where each can be changed or cleared.
 
 use crate::library::ingest::by_hand;
-use super::items::{UNREAD_MARK_W, tag_chips_width};
-use crate::library::{Data, State, TABLE, links};
-use super::{CELL_PAD, title_font};
+use crate::library::{Data, State, TABLE, reffile};
+use super::{CELL_PAD, Whose, items};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::Item;
@@ -171,114 +170,101 @@ pub fn said<'a>(r: &'a Listing, item: &'a Item, c: Column, read: Option<i64>) ->
 
 /// Make each of `columns` as wide as its widest row in the whole list, scrolled out of view or
 /// not, and its header. Rune's own fit measures only the rows on screen in a list this long.
-fn fit(s: &mut App, columns: &[Column]) {
-    let st = &mut s.library;
-    let Some(d) = &st.data else { return };
+fn fit(s: &mut App, whose: Whose, columns: &[Column]) {
     let t0 = rune::time::now();
     let k = crate::chrome::kit(false);
-    let ui = k.ty.ui.features(crate::chrome::TNUM);
     let widths: Vec<(Column, f32)> = columns
         .iter()
         .map(|&c| {
-            let font = if c == Column::Title { title_font(k) } else { ui };
-            let widest = st
-                .visible
-                .iter()
-                .map(|&ix| match c {
-                    Column::Title => UNREAD_MARK_W + if links::where_it_is(st, &d.lib.items[ix]).is_some() { links::MARK_W } else { 0.0 } + measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
-                    Column::Tags => tag_chips_width(&d.lib.items[ix].tags),
-                    Column::Attachment => 14.0,
-                    c => measure(&cell_text(st, d, ix, c), font),
-                })
-                .fold(0.0, f32::max);
+            let widest = match whose {
+                Whose::Library => items::widest(&s.library, c, k),
+                Whose::File(id) => reffile::widest(s, id, c, k),
+            };
             // The header with room for its sort arrow, so sorting by it later doesn't cut it.
             let header = measure(name(c), k.ty.small_medium) + 16.0;
             (c, (widest.max(header) + 2.0 * CELL_PAD).ceil())
         })
         .collect();
-    if st.backend.trace {
-        crate::library::trace(format_args!("library fitted {} columns to {} rows in {:.1} ms", widths.len(), st.visible.len(), t0.elapsed().as_secs_f64() * 1000.0));
+    if s.library.backend.trace {
+        crate::library::trace(format_args!("library fitted {} columns in {:.1} ms", widths.len(), t0.elapsed().as_secs_f64() * 1000.0));
     }
+    let table = whose.table_mut(s);
     for (c, w) in widths {
-        st.table.set_column_width(c.id(), w);
+        table.set_column_width(c.id(), w);
     }
-    crate::library::save_prefs(s);
+    whose.keep(s);
 }
 
-fn measure(s: &str, font: rune::TextStyle) -> f32 {
+pub fn measure(s: &str, font: rune::TextStyle) -> f32 {
     if s.is_empty() { 0.0 } else { rune::text::measure(s, &[], font, None).0 }
 }
 
 /// A double-click on a header's divider: the column before it fitted.
-pub fn fit_one(s: &mut App, column: &str) {
+pub fn fit_one(s: &mut App, whose: Whose, column: &str) {
     if let Some(c) = Column::from_id(column) {
-        fit(s, &[c]);
+        fit(s, whose, &[c]);
     }
 }
 
 // ---- A header's menu ----
 
 /// A right-click on a header: fit it (or all), filter it when it holds dates, then the picker.
-pub fn open_menu(s: &mut App, column: &str, at: At) {
+pub fn open_menu(s: &mut App, whose: Whose, column: &str, at: At) {
     let Some(c) = Column::from_id(column) else { return };
-    let st = &s.library;
-    let filtered = st.ranges.iter().any(|r| r.column == c);
+    // A file's rows aren't filtered by dates.
+    let filters = whose == Whose::Library;
+    let filtered = filters && s.library.ranges.iter().any(|r| r.column == c);
     let rows = Rows::new()
         .item(MenuItem::new("fit", t::library_fit_column()))
         .item(MenuItem::new("fit-all", t::library_fit_columns()))
         .group()
-        .item_if(c.is_date(), MenuItem::new("filter", t::library_filter_range()))
+        .item_if(filters && c.is_date(), MenuItem::new("filter", t::library_filter_range()))
         .item_if(filtered, MenuItem::new("unfilter", t::library_clear_filter()))
         .group();
-    let rows = picker(rows, &st.table, |_| true);
+    let rows = picker(rows, whose.table(s), whose);
     crate::own_menu::open(s, name(c), rows.done(), at, move |s, picked, tx| match picked {
-        "fit" => fit(s, &[c]),
+        "fit" => fit(s, whose, &[c]),
         "fit-all" => {
-            let shown: Vec<Column> = Column::ALL.into_iter().filter(|c| !s.library.table.is_column_hidden(c.id())).collect();
-            fit(s, &shown);
+            let table = whose.table(s);
+            let shown: Vec<Column> = Column::ALL.into_iter().filter(|c| !table.is_column_hidden(c.id())).collect();
+            fit(s, whose, &shown);
         }
         "filter" => add_range(s, c, tx),
         "unfilter" => clear_range(s, Some(c), tx),
-        picked => {
-            let table = &mut s.library.table;
-            if picked == RESET {
-                table.reset_column_order();
+        RESET => {
+            whose.reset(s);
+            for c in Column::ALL {
+                whose.table_mut(s).reset_column_width(c.id());
             }
-            pick(table, picked, &Column::DEFAULT);
-            crate::library::save_prefs(s);
+            whose.keep(s);
+        }
+        picked => {
+            if let Some(c) = picked.strip_prefix("col-").and_then(Column::from_id) {
+                let table = whose.table_mut(s);
+                table.set_column_hidden(c.id(), !table.is_column_hidden(c.id()));
+                whose.keep(s);
+            }
         }
     });
 }
 
 const RESET: &str = "reset";
 
-/// The columns to show, of those `offered`, under what is in the menu already. The title always
+/// The columns to show, of those `whose` rows have, under what is in the menu already. The title always
 /// shows, so it isn't one of them (as in Zotero).
-pub fn picker(rows: Rows, table: &TableState, offered: fn(Column) -> bool) -> Rows {
+fn picker(rows: Rows, table: &TableState, whose: Whose) -> Rows {
     let add = |rows: Rows, more: bool| {
-        let these = Column::ALL.into_iter().filter(|c| c.is_more() == more && *c != Column::Title && offered(*c));
+        let these = Column::ALL.into_iter().filter(|c| c.is_more() == more && *c != Column::Title && whose.offers(*c));
         these.fold(rows, |rows, c| rows.item(MenuItem::new(format!("col-{}", c.id()), name(c)).checked(!table.is_column_hidden(c.id()))))
     };
     add(rows, false).item(MenuItem::new("more", t::library_more_columns()).submenu(add(Rows::new(), true).done())).group().item(MenuItem::new(RESET, t::library_reset_columns()))
 }
 
-/// What was picked there: a column shown or hidden, or the `usual` ones again, as wide as at first.
-pub fn pick(table: &mut TableState, picked: &str, usual: &[Column]) {
-    if picked == RESET {
-        show_only(table, usual);
-        for c in Column::ALL {
-            table.reset_column_width(c.id());
-        }
-    } else if let Some(c) = picked.strip_prefix("col-").and_then(Column::from_id) {
-        table.set_column_hidden(c.id(), !table.is_column_hidden(c.id()));
-    }
-}
-
 /// Which way a header click sorts: a date column the latest first when it wasn't the one sorted
-/// by, as Zotero does (the kit starts every column ascending).
-pub fn sort_dir(st: &mut State, c: Column, dir: SortDir) -> SortDir {
-    if c.is_date() && st.sort.0 != c && dir == SortDir::Ascending {
-        st.table.set_sort(c.id(), SortDir::Descending);
+/// by (`was`), as Zotero does (the kit starts every column ascending).
+pub fn sort_dir(table: &mut TableState, was: Option<Column>, c: Column, dir: SortDir) -> SortDir {
+    if c.is_date() && was != Some(c) && dir == SortDir::Ascending {
+        table.set_sort(c.id(), SortDir::Descending);
         return SortDir::Descending;
     }
     dir
