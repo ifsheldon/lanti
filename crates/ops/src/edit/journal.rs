@@ -713,7 +713,7 @@ pub fn base_file(dir: &Path, path: &Path) -> PathBuf {
 
 /// The journal folder, made if it isn't there, this user's only (a journal holds what was typed
 /// into the document).
-fn ensure_dir(dir: &Path) -> std::io::Result<()> {
+pub fn ensure_dir(dir: &Path) -> std::io::Result<()> {
     let mut b = std::fs::DirBuilder::new();
     b.recursive(true);
     #[cfg(unix)]

@@ -164,7 +164,7 @@ pub fn next(s: &mut App, tx: &mut Tx) -> bool {
 }
 
 /// Whether closing waits for a question about an unsaved file: the first of them, shown with it.
-/// Those let go of in this closing aren't asked about again (`let_go`).
+/// Those let go of in this closing aren't asked about again (`may_go`).
 pub fn holds(s: &mut App, how: Closing) -> bool {
     // A question is open: it is answered first, or what it is about would go without a word.
     if let Some(a) = &s.library.files.ask {
@@ -188,7 +188,7 @@ pub fn holds(s: &mut App, how: Closing) -> bool {
     if s.library.files.open.iter_mut().any(|d| d.wait(how)) {
         return true;
     }
-    let next = s.library.files.open.iter().find(|d| d.dirty() && !super::let_go(s, d.id)).map(|d| d.id);
+    let next = s.library.files.open.iter().find(|d| d.dirty() && !super::may_go(s, d.id)).map(|d| d.id);
     if let Some(id) = next {
         show(s, id);
         crate::settings::close(s);

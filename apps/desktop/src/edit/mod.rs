@@ -1697,6 +1697,8 @@ pub(crate) fn finish_discards(s: &mut App) {
     for id in std::mem::take(&mut s.edit.discarding) {
         if let Some(i) = s.tabs.iter().position(|t| t.id == id) {
             let_go(s, i);
+        } else {
+            crate::library::hooks::tab_let_go(s, id);
         }
     }
 }

@@ -5,6 +5,7 @@ use crate::library::backend::watched_files::{Stamp, stamp};
 use crate::library::errors;
 use crate::library::field_editor::Typed;
 use super::ask::Writing;
+use super::recovery::Kept;
 use super::{TABLE, view};
 use crate::edit::Closing;
 use lanti_library::columns::Column;
@@ -108,6 +109,11 @@ pub(super) struct Unreadable {
 pub(super) fn read(path: &Path) -> Result<Content, Unreadable> {
     let stamp = stamp(path);
     let disk = std::fs::read(path).map_err(|e| Unreadable { why: errors::why_io(path, e), other: false })?;
+    of_bytes(path, disk, stamp)
+}
+
+/// The file at `path`, whose bytes are `disk`.
+pub(super) fn of_bytes(path: &Path, disk: Vec<u8>, stamp: Stamp) -> Result<Content, Unreadable> {
     let ext = path.extension().map(|e| e.to_string_lossy());
     let file = RefFile::read(&disk, ext.as_deref()).map_err(|e| Unreadable { why: errors::why(&e), other: true })?;
     Ok(Content { now: Shown::of(file), disk: disk.into(), stamp })
@@ -229,13 +235,15 @@ pub struct Doc {
     /// The closing that waits for them.
     pub(super) waits: Option<Closing>,
     pub(super) saving: Option<Saving>,
+    /// What is kept of its changes against a crash.
+    pub(super) kept: Kept,
 }
 
 impl Doc {
     pub(super) fn new(id: u64, path: PathBuf) -> Doc {
         let mut table = TableState::new().key(TABLE).multi_select(true);
         view::put_columns(&mut table);
-        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), version: 0, look: false, saved: Some(0), here: HashMap::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, all_authors: None, busy: 0, waits: None, saving: None }
+        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), version: 0, look: false, saved: Some(0), here: HashMap::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, all_authors: None, busy: 0, waits: None, saving: None, kept: Kept::default() }
     }
 
     /// The tab's id in the strip (a document's is a number alone).
@@ -367,6 +375,14 @@ impl Doc {
         self.table.reset_selection();
         if let Some(i) = was.and_then(|k| self.content.as_ref()?.now.items.iter().position(|i| i.key == k)) {
             self.table.select(self.row_id(i));
+        }
+    }
+
+    /// Read, and shown with an entry selected.
+    pub(super) fn show(&mut self, content: Content) {
+        self.take(content);
+        if let Some(&first) = self.visible.first().filter(|_| self.table.cursor().is_none()) {
+            self.table.select(self.row_id(first));
         }
     }
 
