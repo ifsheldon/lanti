@@ -461,6 +461,9 @@ pub fn dispatch(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
 /// and standalone modifier keys (`App::modifier_keys`) for lone-Alt menu activation.
 pub fn after(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if let Key::Modifier { modifier, pressed } = ev.key {
+        if pressed && crate::link_preview::close(s) {
+            tx.request_poll();
+        }
         return alt_key(s, modifier, pressed, ev.mods, tx);
     }
     run(s, ev, tx, Phase::After)
@@ -475,8 +478,11 @@ fn run(s: &mut App, ev: &KeyEvent, tx: &mut Tx, phase: Phase) -> bool {
         s.space = None;
     }
     // A key puts a link's preview away; Esc, only that.
-    if phase == Phase::First && crate::link_preview::close(s) && ev.key == Key::Escape && plain(ev) {
-        return true;
+    if phase == Phase::First && crate::link_preview::close(s) {
+        tx.request_poll();
+        if ev.key == Key::Escape && plain(ev) {
+            return true;
+        }
     }
     let stack = stack(s, tx);
     if phase == Phase::First && stack.first() == Some(&Layer::Recording) {

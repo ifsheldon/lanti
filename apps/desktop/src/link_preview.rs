@@ -42,6 +42,8 @@ pub struct State {
     over: Option<Over>,
     /// When the last card went.
     left: Option<Instant>,
+    /// A card was put away since the last look (`poll`): the view changed.
+    put_away: bool,
     /// The document's places, read once: handed from worker to worker, and dropped with its tab.
     known: Option<(u64, Arc<Previews>)>,
     news: Option<(Sender<Done>, Receiver<Done>)>,
@@ -150,12 +152,15 @@ pub fn close(s: &mut App) -> bool {
     let Some(o) = &mut s.link_preview.over else { return false };
     o.closed = true;
     o.cancel.cancel();
-    std::mem::take(&mut o.shown)
+    let shown = std::mem::take(&mut o.shown);
+    s.link_preview.put_away |= shown;
+    shown
 }
 
 /// What the workers sent, and the time for the next step. True when the view changed.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    let mut changed = false;
+    // A key that does nothing else draws nothing by itself.
+    let mut changed = std::mem::take(&mut s.link_preview.put_away);
     if let Some(o) = &s.link_preview.over
         && (!still(s, o) || crate::keymap::document_blocked(s, tx))
     {
