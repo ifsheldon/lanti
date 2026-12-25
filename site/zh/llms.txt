@@ -35,3 +35,4 @@
 - [隐私和联网](https://lanti.reify.ing/zh/docs/privacy.md): 什么时候联网，发出去什么，怎么关
 - [性能测试](https://lanti.reify.ing/zh/docs/speed.md): 和 Zotero 11.0 比较的结果，以及怎么测的
 - [常见问题](https://lanti.reify.ing/zh/docs/faq.md): 认不出、找不到文件时怎么办，以及兰亭不做什么
+- [致谢开源项目](https://lanti.reify.ing/zh/docs/open-source.md): 兰亭用到了哪些开源项目，以及我们的感谢

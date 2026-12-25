@@ -35,3 +35,4 @@
 - [隱私和網路](https://lanti.reify.ing/zh-hant/docs/privacy.md): 蘭亭什麼時候連上網路，傳送什麼，怎麼關閉
 - [效能測試](https://lanti.reify.ing/zh-hant/docs/speed.md): 和 Zotero 11.0 比較的結果，以及怎麼測的
 - [常見問題](https://lanti.reify.ing/zh-hant/docs/faq.md): 論文認不出來、檔案不見了怎麼辦，以及蘭亭不做什麼
+- [致謝開源專案](https://lanti.reify.ing/zh-hant/docs/open-source.md): 蘭亭用到了哪些開源專案，以及我們的感謝

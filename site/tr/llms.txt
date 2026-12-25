@@ -35,3 +35,4 @@ Tüm belgeler tek dosyada: [llms-full.txt](https://lanti.reify.ing/tr/llms-full.
 - [Gizlilik ve ağ](https://lanti.reify.ing/tr/docs/privacy.md): Lanti’nin ne zaman internete bağlandığı, ne gönderdiği ve bunun nasıl kapatılacağı
 - [Hız karşılaştırması](https://lanti.reify.ing/tr/docs/speed.md): Zotero 11.0 ile karşılaştırma ve nasıl ölçüldüğü
 - [Sık sorulan sorular](https://lanti.reify.ing/tr/docs/faq.md): tanınmayan makaleler, eksik dosyalar ve Lanti’nin yapmadıkları
+- [Açık kaynakla yapıldı](https://lanti.reify.ing/tr/docs/open-source.md): Lanti’yi oluşturan projeler ve onlara teşekkürümüz

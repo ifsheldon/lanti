@@ -35,3 +35,4 @@ Lanti에는 자체 AI가 없고 계정도 필요 없습니다. 중국어 이름�
 - [개인정보와 네트워크](https://lanti.reify.ing/ko/docs/privacy.md): Lanti가 언제 인터넷에 접속하고 무엇을 보내는지, 어떻게 끄는지
 - [성능 비교](https://lanti.reify.ing/ko/docs/speed.md): Zotero 11.0과 비교한 결과와 측정 방법
 - [자주 묻는 질문](https://lanti.reify.ing/ko/docs/faq.md): 인식되지 않은 논문, 없는 파일, Lanti가 하지 않는 일
+- [오픈소스에 감사드립니다](https://lanti.reify.ing/ko/docs/open-source.md): Lanti를 이루는 프로젝트와 감사의 말

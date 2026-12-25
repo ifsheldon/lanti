@@ -35,3 +35,4 @@
 - [الخصوصية والشبكة](https://lanti.reify.ing/ar/docs/privacy.md): متى يتصل Lanti بالإنترنت، وماذا يرسل، وكيف توقف ذلك
 - [اختبارات الأداء](https://lanti.reify.ing/ar/docs/speed.md): المقارنة مع Zotero 11.0 وكيف أُجري القياس
 - [أسئلة شائعة](https://lanti.reify.ing/ar/docs/faq.md): الأوراق التي لم يُتعرّف عليها، والملفات المفقودة، وما لا يفعله Lanti
+- [مبني على المصادر المفتوحة](https://lanti.reify.ing/ar/docs/open-source.md): المشاريع التي يتكوّن منها Lanti، وشكرنا لها

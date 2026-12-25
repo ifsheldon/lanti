@@ -35,3 +35,4 @@ Lanti में अपना कोई AI नहीं है और इसक�
 - [गोपनीयता और नेटवर्क](https://lanti.reify.ing/hi/docs/privacy.md): Lanti कब ऑनलाइन जाता है, क्या भेजता है, और इसे कैसे बंद करें
 - [बेंचमार्क](https://lanti.reify.ing/hi/docs/speed.md): Zotero 11.0 से तुलना और मापने का तरीका
 - [सवाल-जवाब](https://lanti.reify.ing/hi/docs/faq.md): जो पेपर पहचाने न जाएँ, जो फ़ाइलें न मिलें, और Lanti क्या नहीं करता
+- [ओपन सोर्स पर बना](https://lanti.reify.ing/hi/docs/open-source.md): जिन प्रोजेक्टों से Lanti बना है, और उन्हें हमारा धन्यवाद

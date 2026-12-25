@@ -127,10 +127,21 @@ lanti lib bib -o references.bib
 
 ## 基于 Darkline
 
-兰亭建立在 [Darkline](https://github.com/anomalyco/darkline) 之上。Darkline 是用 Rust 写的原生 PDF 阅读器，兰亭的阅读器大部分是它的代码。界面用 [Rune](https://github.com/anomalyco/rune) 绘制。查书目信息和读取文献格式的代码移植自 [Zotero](https://www.zotero.org) 的 translator。
+兰亭建立在 [Darkline](https://github.com/anomalyco/darkline) 之上。Darkline 是用 Rust 写的原生 PDF 阅读器，兰亭的阅读器大部分是它的代码。
 
 官网在 [`site`](site)，都是普通文件，不用构建；`scripts/try.sh` 生成其中的在线试用页。设计文档在 [`docs`](docs)，大多是中文，改代码要守的规则在 [`AGENTS.md`](AGENTS.md)。报告问题或提交修改，见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
-## 许可证
+## 许可证和致谢
 
 整个项目按 [GNU Affero 通用公共许可证第 3 版](LICENSE)或之后的版本（AGPL-3.0-or-later）发布。来自上游的代码仍可从上游按 [MIT](LICENSE-MIT) 或 [Apache 2.0](LICENSE-APACHE) 取得，两份许可证文本都保留在这里。[NOTICE](NOTICE) 写明了哪部分属于哪种。
+
+兰亭能做出来，离不开许多开源项目。它们的作者把成果公开出来，谁都可以用，也可以在上面继续做。感谢所有这些作者，尤其是：
+
+- [Darkline](https://github.com/anomalyco/darkline)：兰亭就建立在这个 PDF 阅读器之上。
+- [Zotero](https://www.zotero.org) 和它的 [translator](https://github.com/zotero/translators) 的众多作者：查询书目信息、读写文献格式的代码移植自 Zotero，浏览器扩展由 [Zotero Connector](https://github.com/zotero/zotero-connectors) 修改而来。兰亭不是 Zotero 项目的产品，也未经其认可。
+- [Rune](https://github.com/anomalyco/rune)：在每个系统上绘制整个界面。
+- [Hayro](https://github.com/LaurenzV/hayro) 和 [Vello](https://github.com/linebender/vello)：前者读取 PDF，后者把页面画出来。
+- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 和 [RTen](https://github.com/robertknight/rten)：识别扫描件里的文字。
+- [Rust](https://github.com/rust-lang/rust)，以及兰亭用到的其他几百个库的作者。
+
+[致谢开源项目](https://lanti.reify.ing/zh/docs/open-source/)这一页更详细地写了它们各自在兰亭里做什么。应用的“关于兰亭”里，“致谢”列出了每一个库；每个安装包里都带着它们的许可证全文。如果兰亭对你有用，也请考虑回馈这些项目。

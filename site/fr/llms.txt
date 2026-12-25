@@ -35,3 +35,4 @@ Toute la documentation en un seul fichier : [llms-full.txt](https://lanti.reify
 - [Confidentialité et réseau](https://lanti.reify.ing/fr/docs/privacy.md): quand Lanti se connecte à Internet, ce qu’il envoie et comment le désactiver
 - [Performances](https://lanti.reify.ing/fr/docs/speed.md): la comparaison avec Zotero 11.0 et la façon dont elle a été mesurée
 - [Questions fréquentes](https://lanti.reify.ing/fr/docs/faq.md): les articles non reconnus, les fichiers manquants et ce que Lanti ne fait pas
+- [Construit sur l’open source](https://lanti.reify.ing/fr/docs/open-source.md): les projets dont Lanti est fait, et nos remerciements

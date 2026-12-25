@@ -127,10 +127,21 @@ There is no account and no telemetry.
 
 ## Built on Darkline
 
-Lanti is built on top of [Darkline](https://github.com/anomalyco/darkline), a native PDF reader written in Rust; most of the reader is its work. The interface is drawn by [Rune](https://github.com/anomalyco/rune). Bibliographic lookup and the reference formats are ported from [Zotero](https://www.zotero.org)'s translators.
+Lanti is built on top of [Darkline](https://github.com/anomalyco/darkline), a native PDF reader written in Rust; most of the reader is its work.
 
 The website is in [`site`](site), as plain files that need no build; `scripts/try.sh` makes its page to try Lanti in a browser. The design documents are in [`docs`](docs), mostly in Chinese, and [`AGENTS.md`](AGENTS.md) has the rules for working on the code. To report a problem or send a change, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-## License
+## License and thanks
 
 This project as a whole is distributed under the [GNU Affero General Public License, version 3](LICENSE) or any later version (AGPL-3.0-or-later). The code that comes from upstream remains available under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE) from upstream, with both texts kept here; [NOTICE](NOTICE) says which parts are which.
+
+Lanti is made possible by many open source projects, whose authors share their work for anyone to use and build on. We are grateful to all of them, and above all to:
+
+- [Darkline](https://github.com/anomalyco/darkline), the PDF reader Lanti is built on.
+- [Zotero](https://www.zotero.org) and the many authors of its [translators](https://github.com/zotero/translators). Bibliographic lookup and the reference formats are ported from Zotero's code, and the browser extension is a modified [Zotero Connector](https://github.com/zotero/zotero-connectors). Lanti isn't made or endorsed by the Zotero project.
+- [Rune](https://github.com/anomalyco/rune), which draws the whole interface on every system.
+- [Hayro](https://github.com/LaurenzV/hayro), which reads PDFs, and [Vello](https://github.com/linebender/vello), which draws their pages.
+- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) and [RTen](https://github.com/robertknight/rten), which recognise text in scans.
+- [Rust](https://github.com/rust-lang/rust) and the authors of the hundreds of other libraries Lanti uses.
+
+[Built on open source](https://lanti.reify.ing/docs/open-source/) says more about what each does here. The app lists every library under "Acknowledgements" in "About Lanti", and every package carries their licences in full. If Lanti is useful to you, please consider giving something back to these projects too.

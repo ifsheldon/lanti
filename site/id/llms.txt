@@ -35,3 +35,4 @@ Seluruh dokumentasi dalam satu file: [llms-full.txt](https://lanti.reify.ing/id/
 - [Privasi dan jaringan](https://lanti.reify.ing/id/docs/privacy.md): kapan Lanti terhubung ke internet, apa yang dikirim, dan cara menonaktifkannya
 - [Uji kinerja](https://lanti.reify.ing/id/docs/speed.md): perbandingan dengan Zotero 11.0 dan cara mengukurnya
 - [Pertanyaan umum](https://lanti.reify.ing/id/docs/faq.md): makalah yang tidak dikenali, file yang hilang, dan hal-hal yang tidak dilakukan Lanti
+- [Dibangun di atas open source](https://lanti.reify.ing/id/docs/open-source.md): proyek-proyek yang membentuk Lanti, dan terima kasih kami

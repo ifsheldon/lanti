@@ -35,3 +35,4 @@
 - [Конфиденциальность и сеть](https://lanti.reify.ing/ru/docs/privacy.md): когда Lanti выходит в интернет, что отправляет и как это отключить
 - [Тесты производительности](https://lanti.reify.ing/ru/docs/speed.md): сравнение с Zotero 11.0 и как проводились измерения
 - [Вопросы и ответы](https://lanti.reify.ing/ru/docs/faq.md): нераспознанные статьи, недостающие файлы и чего Lanti не делает
+- [Создано на открытом коде](https://lanti.reify.ing/ru/docs/open-source.md): проекты, из которых состоит Lanti, и наша благодарность им
