@@ -178,14 +178,22 @@ section.part { padding: 140px 0; }
 .agent { display: grid; grid-template-columns: 5fr 8fr; gap: 64px; align-items: center; }
 .agent h2 { font-size: clamp(34px, 3.9vw, 52px); }
 .agent .line { margin-top: 20px; }
-.chat { margin-top: 48px; display: grid; gap: 14px; font-size: 17px; line-height: 1.55; list-style: none; padding: 0; }
+.chat { margin-top: 48px; scroll-margin: 24px; display: grid; gap: 14px; font-size: 17px; line-height: 1.55; list-style: none; padding: 0; }
 .chat li { max-width: 88%; }
 .chat .you { justify-self: end; background: var(--bubble); color: var(--bubble-text); padding: 10px 16px; border-radius: 16px; border-end-end-radius: 4px; }
 .chat .it { color: var(--strong); padding: 4px 0 10px; }
 .stack { position: relative; }
 .stack picture + picture img { position: absolute; inset: 0; height: 100%; }
-.marked img { transition: opacity .5s ease-out; }
-.wait .marked img { opacity: 0; }
+/* One message after another; the last comes with the highlight it speaks of. */
+.agent:is(.wait, .play) .chat li { will-change: opacity, transform; } /* Kept after it: drawn anew when the animation ends, the text would flicker. */
+.agent.wait :is(.chat li, .marked img) { opacity: 0; transition: opacity .5s ease-out; }
+.agent.play { --last: 2.55s; }
+.agent.play .chat li { animation: said .375s ease-out both; }
+.agent.play .chat li:nth-child(2) { animation-delay: .75s; }
+.agent.play .chat li:nth-child(3) { animation-delay: 1.65s; }
+.agent.play .chat li:nth-child(4) { animation-delay: var(--last); }
+.agent.play .marked img { animation: appear .375s var(--last) ease-out both; }
+@keyframes said { from { opacity: 0; transform: translateY(8px); } }
 
 /* Plays the picture again: under its lower right corner, so it covers nothing (home.js shows it). */
 .replays { position: relative; }
