@@ -10,6 +10,7 @@ use crate::library_state::Remember;
 use crate::out::{BIN, Fail, line, note, print_json};
 use clap::{Args, Subcommand};
 use lanti_library::ingest::{self, AddOptions};
+use lanti_library::transfer;
 use lanti_library_zotero as zotero;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -169,6 +170,7 @@ pub struct LibImportDoc {
 
 fn folder(a: &FolderArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
+    let under = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(fail)?;
     let found = ingest::folder::look(&a.dir, &p, crate::brand::PROJECT_FILE).map_err(|e| {
         let is_project = e.code == "is_project";
         let f = fail(e);
@@ -177,12 +179,8 @@ fn folder(a: &FolderArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     for dir in &found.projects {
         warn(format!("{} is a project of its own: passed over", dir.display()));
     }
-    let under: Vec<String> = a.collection.iter().flat_map(|c| c.split('/')).filter(|c| !c.is_empty()).map(str::to_string).collect();
-    let mut asked: Vec<super::ingest::Asked> = Vec::new();
-    for (parts, files) in found.pdfs {
-        let opts = AddOptions { collection: [under.as_slice(), &parts].concat().join("/"), tags: a.tags.clone(), dry_run: a.dry_run, ..AddOptions::default() };
-        asked.extend(files.into_iter().map(|f| Ok((ingest::Request { label: f.to_string_lossy().into_owned(), input: ingest::Input::Pdf(f), lost: Vec::new() }, opts.clone()))));
-    }
+    let opts = AddOptions { tags: a.tags.clone(), dry_run: a.dry_run, ..AddOptions::default() };
+    let mut asked: Vec<super::ingest::Asked> = found.requests(&under, &opts).into_iter().map(Ok).collect();
     asked.extend(found.unread.into_iter().map(|e| Err((e.path.as_deref().unwrap_or(&a.dir).to_string_lossy().into_owned(), fail(e)))));
     if asked.is_empty() {
         return Err(Fail::of("not_found", format!("no PDFs in {}", a.dir.display())));

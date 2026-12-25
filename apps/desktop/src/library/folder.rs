@@ -5,25 +5,24 @@
 //! Not Add a project…, which uses a folder where it is: the question before says what is copied
 //! and where to, and a folder that is a project is offered to be opened instead.
 //!
-//! Looking through the folder and making the collections run on a thread; the PDFs then come in
-//! as any that are dropped (`ingest`).
+//! The folder is looked through on a thread; its PDFs then come in as any that are dropped
+//! (`ingest`), each collection made with the first paper in it.
 
 use super::jobs::Job;
 use super::went::Went;
 use super::why::why;
-use super::{Failed, KEEP_SHOWN, ask, collections, ingest, name_of, notice, projects, reffile};
+use super::{KEEP_SHOWN, ask, collections, ingest, name_of, notice, projects, reffile};
 use crate::app::App;
 use crate::chrome;
 use lanti_library::ingest::folder::{self, Found};
-use lanti_library::{Error, Project, collection};
+use lanti_library::{Error, Project};
 use reader_i18n::t;
 use rune::time::Instant;
 use rune::{El, Tx, col, el, row, text};
 use rune_kit::{Kit, Spinner};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
-/// A folder being imported, until its PDFs are the queue's.
+/// A folder to be imported, until the person has said yes and its PDFs are the queue's.
 pub struct Import {
     dir: PathBuf,
     /// The project it goes into, and the collection there; empty for the top.
@@ -34,18 +33,9 @@ pub struct Import {
 
 enum View {
     Looking { job: Job<Result<Found, Error>>, since: Instant, slow: bool },
-    Found(Arc<Found>),
+    Found(Found),
     /// Nothing to import: why, and whether the folder can be opened as a project.
     Not { words: String, project: bool },
-    /// The person said yes: its collections being made, under this one.
-    Making(Job<Made>, String),
-}
-
-/// The collections made, each with the PDFs that go into it, and the folders whose collection
-/// couldn't be.
-struct Made {
-    into: Vec<(String, Vec<PathBuf>)>,
-    failed: Vec<(String, Error)>,
 }
 
 impl Import {
@@ -80,10 +70,6 @@ pub(super) fn only(paths: &[PathBuf]) -> Option<&Path> {
 
 /// Look through `dir` for what to add to `collection` of the project at `root`, then ask.
 pub(super) fn look(s: &mut App, dir: PathBuf, root: PathBuf, collection: String) {
-    // The one said yes to isn't dropped for another: its PDFs are the queue's in a moment.
-    if making(s) {
-        return;
-    }
     let (at, to) = (dir.clone(), root.clone());
     let job = Job::spawn("library-folder", move || {
         let p = Project::open(&to, crate::brand::PROJECT_FILE)?;
@@ -92,38 +78,15 @@ pub(super) fn look(s: &mut App, dir: PathBuf, root: PathBuf, collection: String)
     s.library.folder = Some(Import { dir, root, collection, view: View::Looking { job, since: Instant::now(), slow: false } });
 }
 
-/// One is on its way to the queue: quitting waits for it.
-pub(super) fn making(s: &App) -> bool {
-    matches!(s.library.folder, Some(Import { view: View::Making(..), .. }))
-}
-
 fn close(s: &mut App) {
     s.library.folder = None;
 }
 
-/// Import: its collections made, on a thread, for another program may be writing to the project.
+/// Import: its PDFs are queued.
 fn go(s: &mut App) {
-    let Some(i) = &mut s.library.folder else { return };
-    let View::Found(found) = &i.view else { return };
-    let (found, root, under) = (Arc::clone(found), i.root.clone(), collections::parts(&i.collection));
-    let job = Job::spawn("library-folder", move || {
-        let mut made = Made { into: Vec::new(), failed: Vec::new() };
-        let p = match Project::open(&root, crate::brand::PROJECT_FILE) {
-            Ok(p) => p,
-            Err(e) => {
-                made.failed.push((name_of(&root), e));
-                return made;
-            }
-        };
-        for (parts, files) in &found.pdfs {
-            match collection::ensure(&p, &[under.as_slice(), parts].concat()) {
-                Ok(c) => made.into.push((c, files.clone())),
-                Err(e) => made.failed.push((parts.last().map_or_else(|| name_of(&root), Clone::clone), e)),
-            }
-        }
-        made
-    });
-    i.view = View::Making(job, i.collection.clone());
+    if let Some(Import { root, collection, view: View::Found(found), .. }) = s.library.folder.take() {
+        ingest::add_folder(s, &root, &collection, &found);
+    }
 }
 
 /// The folder is a project: used where it is.
@@ -139,7 +102,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             if let Some(found) = job.poll().map(Result::flatten) {
                 i.view = match found {
                     Ok(f) if f.pdfs.is_empty() && f.unread.is_empty() => View::Not { words: t::library_folder_none(name_of(&i.dir)), project: false },
-                    Ok(f) => View::Found(Arc::new(f)),
+                    Ok(f) => View::Found(f),
                     Err(e) if e.code == "is_project" => View::Not { words: t::library_folder_is_project(name_of(&i.dir)), project: true },
                     Err(e) if e.code == "invalid_argument" => View::Not { words: t::library_folder_own(name_of(&i.dir)), project: false },
                     Err(e) => View::Not { words: why(&e), project: false },
@@ -156,27 +119,6 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             }
             *slow
         }
-        View::Making(job, under) => {
-            let Some(made) = job.poll() else { return false };
-            let (dir, root, now, under) = (i.dir.clone(), i.root.clone(), i.collection.clone(), std::mem::take(under));
-            s.library.folder = None;
-            let failed = match made {
-                Ok(mut made) => {
-                    // The collection they are in may have been renamed since.
-                    for (c, _) in &mut made.into {
-                        *c = collections::moved_to(c, &under, &now).unwrap_or_else(|| std::mem::take(c));
-                    }
-                    ingest::add_folder(s, &root, made.into);
-                    made.failed
-                }
-                Err(e) => vec![(name_of(&dir), e)],
-            };
-            if !failed.is_empty() {
-                let details = failed.iter().map(|(name, e)| format!("{name}: {}", why(e))).collect::<Vec<_>>().join("\n");
-                s.library.failed = Some(Failed { title: t::library_couldnt_add(name_of(&dir)), details: Some(details), shown: false });
-            }
-            true
-        }
         View::Found(_) | View::Not { .. } => false,
     }
 }
@@ -189,7 +131,7 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let cancel = || ask::cancel("library-folder-cancel", close, k);
     match &i.view {
         // Under a moment, nothing shows (interaction.md: never a flash of a placeholder).
-        View::Looking { slow: false, .. } | View::Making(..) => {}
+        View::Looking { slow: false, .. } => {}
         View::Looking { .. } => {
             let words = text(t::library_folder_looking()).font(k.ty.ui).color(k.c.text_muted).wrap().shrink();
             let looking = row().role("status").w_full().px(16.0).gap(8.0).center_y().child(Spinner::new().size(14.0).color(chrome::progress(k, k.c.icon_muted)).build(k)).child(words);
