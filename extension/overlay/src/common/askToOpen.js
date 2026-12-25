@@ -22,11 +22,15 @@ let asking = false;
  *     promise of the button that was pressed: 1, or anything else for no
  * @param {Function} dismiss - takes the question away; its promise then resolves
  * @param {Function} open - brings the app up
+ * @param {Function} [front] - goes to the question that is up already
  * @returns {Promise<Boolean|null>} whether to go on; null when an earlier press of the button is
  *     still being asked about, and goes on by itself
  */
 Zotero.askToOpen = async function (how) {
-	if (asking) return null;
+	if (asking) {
+		how.front?.();
+		return null;
+	}
 	asking = true;
 	try {
 		return await untilOpen(how);

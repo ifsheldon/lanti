@@ -8,7 +8,24 @@
  	frameSrc = Zotero.getExtensionURL('modalPrompt/modalPrompt.html');
  
  	function isExtensionPage() {
-@@ -89,7 +90,7 @@
+@@ -72,12 +73,14 @@
+ 			iframe.style.display = "block"
+ 		});
+ 		Zotero.Messaging.addMessageListener('modalPrompt.close', function () {
+-			previousFocus && previousFocus.ownerDocument.defaultView.focus() && previousFocus.focus();
++			previousFocus?.ownerDocument.defaultView.focus();
++			previousFocus?.focus({ preventScroll: true });
+ 		});
+ 
+ 		zoteroFrame = new Zotero.Frame({
+ 			id: frameID,
+-			src: frameSrc
++			src: frameSrc,
++			title: Zotero.getString('general_saveTo', ZOTERO_CONFIG.CLIENT_NAME)
+ 		}, {
+ 			position: 'fixed',
+ 			top: '0px',
+@@ -89,7 +92,7 @@
  			display: "none",
  			zIndex: 2147483647,
  			// Keep the frame transparent on pages with a dark color scheme
@@ -17,13 +34,16 @@
  		});
  		iframe = zoteroFrame.frame;
  		setTimeout(() => deferred.reject(new Error('Timed out while injecting modal prompt')), 800);
-@@ -130,9 +131,19 @@
+@@ -129,10 +132,26 @@
+ 				await init();
  			}
  			iframe.style.display = 'block';
- 			previousFocus = getActiveElement();
+-			previousFocus = getActiveElement();
 -			let result = await sendModalPromptMessage('modalPrompt.show', props);
 -			iframe.style.display = 'none';
 -			return result
++			// The next question comes while the last one still has the focus
++			if (document.activeElement != zoteroFrame.parentDiv) previousFocus = getActiveElement();
 +			const question = ++asked;
 +			try {
 +				return await sendModalPromptMessage('modalPrompt.show', props);
@@ -32,6 +52,11 @@
 +				// Chrome can stop the background, which passes the answer on, under a question left open
 +				if (question == asked) iframe.style.display = 'none';
 +			}
++		},
++
++		/** Go to the prompt that is up. */
++		front: async function () {
++			if (initialized) await sendModalPromptMessage('modalPrompt.front', null);
 +		},
 +
 +		/** Close the prompt that is up: its confirm() resolves with `button` 0. */

@@ -20,13 +20,17 @@
  			deferred.resolve({
  				button: event ? parseInt(event.target.name || 0) : 0,
  				checkboxChecked: state.checkboxChecked,
-@@ -42,13 +46,18 @@
+@@ -42,13 +46,24 @@
  		}
  		ReactDOM.render(prompt, div);
  		document.body.appendChild(div);
 +		close = onClose;
  		return await deferred.promise;
  	});
++	Zotero.Messaging.addMessageListener('modalPrompt.front', () => {
++		window.focus();
++		document.querySelector('.ModalPrompt-button[name="1"]')?.focus();
++	});
 +	// What was asked has been answered some other way
 +	Zotero.Messaging.addMessageListener('modalPrompt.hide', () => close?.({}));
  
@@ -37,5 +41,7 @@
  	await Zotero.Messaging.init();
 +	await Zotero.i18n.init();
 +	document.documentElement.lang = Zotero.getString('lanti_language');
++	// Without one, Firefox tells a screen reader the frame's long address
++	document.title = Zotero.getString('general_saveTo', ZOTERO_CONFIG.CLIENT_NAME);
  	Zotero.Messaging.sendMessage('modalPrompt.init', null);
  };
