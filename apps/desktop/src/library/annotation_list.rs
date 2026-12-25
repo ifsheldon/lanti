@@ -230,7 +230,7 @@ fn commit(s: &mut App, i: usize) -> bool {
         return true;
     }
     // Said over the page, as every failure of an annotation's is.
-    t.typed.error = Some(s.edit.error.clone().unwrap_or_default());
+    t.typed.fail(s.edit.error.clone().unwrap_or_default());
     if let Some(m) = s.tabs.get_mut(i).and_then(|t| t.edit.library.as_mut()) {
         if m.shown.error.is_some() || m.shown.list.iter().any(|a| a.id() == Some(t.id.as_str())) {
             m.typing = Some(t);
@@ -283,7 +283,7 @@ pub fn poll(s: &mut App) -> bool {
     let mut changed = false;
     for i in 0..s.tabs.len() {
         let typing = s.tabs[i].edit.library.as_ref().and_then(|m| m.typing.as_ref());
-        if (away || i != s.active) && typing.is_some_and(|t| t.typed.error.is_none()) {
+        if (away || i != s.active) && typing.is_some_and(|t| t.typed.error().is_none()) {
             commit(s, i);
             changed = true;
         }

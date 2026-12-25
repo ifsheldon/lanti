@@ -365,7 +365,7 @@ fn add_popover(s: &App, k: &Kit) -> Option<El> {
         .py(6.0)
         .radius(k.radius.md)
         .fill(c.bg_base)
-        .border(1.0, if typed.error.is_some() { c.danger.fg } else { c.border_base })
+        .border(1.0, if typed.error().is_some() { c.danger.fg } else { c.border_base })
         .child(viewport.scroll_bar(k));
     let field = field_editor::with_error(field, "library-add-error", typed, k).gap(8.0);
     let card = col().key("library-add-card").role("dialog").label(t::library_add()).w(380.0).padding(12.0).gap(8.0).radius(8.0).fill(c.bg_base).child(field).child(row().w_full().gap(8.0).child(el().grow(1.0)).child(cancel).child(add));

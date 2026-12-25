@@ -151,7 +151,7 @@ pub fn commit(s: &mut App, _tx: &mut Tx) {
     let root = project.root.clone();
     if let Err(p) = checked {
         if let Some(n) = &mut s.library.collections.naming {
-            n.typed.error = Some(problem_words(p));
+            n.typed.fail(problem_words(p));
         }
         return;
     }
@@ -170,7 +170,7 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
     if let Err(e) = r {
         let why = super::why::why(&e);
         match &mut s.library.collections.naming {
-            Some(x) if open => x.typed.error = Some(why),
+            Some(x) if open => x.typed.fail(why),
             _ => s.library.failed = Some(super::Failed { title: why, details: None, shown: false }),
         }
         return;
@@ -258,8 +258,8 @@ pub fn naming_row(st: &State, depth: usize, k: &rune_kit::Kit) -> Option<rune::E
         .build(k)
         .key("lib-naming");
     let mut c = rune::col().w_full().child(r);
-    if let Some(e) = &n.typed.error {
-        c = c.child(crate::chrome::inline_error("lib-naming-error", e.clone(), k).pl(8.0 + 16.0 * f32::from(u8::try_from(depth).unwrap_or(u8::MAX))).pr(8.0).py(4.0));
+    if let Some(e) = n.typed.error() {
+        c = c.child(crate::chrome::inline_error("lib-naming-error", e.to_string(), k).pl(8.0 + 16.0 * f32::from(u8::try_from(depth).unwrap_or(u8::MAX))).pr(8.0).py(4.0));
     }
     Some(c)
 }

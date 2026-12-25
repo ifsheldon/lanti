@@ -121,7 +121,7 @@ pub(super) fn settle_edits(s: &mut App) {
     }
     let shown = in_view(s).map(|i| s.library.edits.now(&i.dir));
     // One that failed isn't tried again on every frame, only as it is left once more.
-    let out: Vec<(PathBuf, What)> = s.library.edits.open.iter().filter(|e| e.typed.error.is_none() && Some(&e.item) != shown.as_ref()).map(|e| (e.item.clone(), e.what.clone())).collect();
+    let out: Vec<(PathBuf, What)> = s.library.edits.open.iter().filter(|e| e.typed.error().is_none() && Some(&e.item) != shown.as_ref()).map(|e| (e.item.clone(), e.what.clone())).collect();
     for (item, what) in out {
         left(s, &item, &what);
     }
@@ -209,7 +209,7 @@ pub(super) fn write(s: &mut App, item: &Path, what: &What) -> bool {
         _ => super::why::known(&e).unwrap_or_else(|| t::library_couldnt_save().to_string()),
     };
     if let Some(f) = s.library.edits.get_mut(item, what) {
-        f.error = Some(words);
+        f.fail(words);
     }
     false
 }
@@ -315,7 +315,7 @@ pub(super) fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut
                 _ => super::why::known(&e).unwrap_or_else(|| t::library_couldnt_rename().to_string()),
             };
             match s.library.edits.get_mut(&k.item, &What::Key) {
-                Some(f) => f.error = Some(words),
+                Some(f) => f.fail(words),
                 // Esc closed it meanwhile.
                 None => s.library.failed = Some(Failed { title: words, details: None, shown: false }),
             }

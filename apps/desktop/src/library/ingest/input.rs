@@ -289,7 +289,7 @@ pub fn submit_field(s: &mut App, tx: &mut Tx) {
             enqueue_picked(s, reqs);
             tx.focus(TABLE, false);
         }
-        Err(why) => f.error = Some(why.to_string()),
+        Err(why) => f.fail(why.to_string()),
     }
 }
 

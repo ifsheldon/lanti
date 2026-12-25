@@ -24,8 +24,8 @@ pub struct Typed {
     /// The text it opened with: left as it was, nothing is written, or a change made on disk
     /// since would be undone.
     was: String,
-    /// Why the last try to write it failed, until it is typed in again.
-    pub error: Option<String>,
+    /// The words the last try to write failed on, and why.
+    failed: Option<(String, String)>,
     /// The words a closing already waited for.
     held: Option<String>,
 }
@@ -51,6 +51,16 @@ impl Typed {
         self.words() != self.was.trim()
     }
 
+    /// These words can't be written.
+    pub fn fail(&mut self, why: String) {
+        self.failed = Some((self.edit.text.clone(), why));
+    }
+
+    /// Why what is typed can't be written, once tried: nothing any more when it was changed since.
+    pub fn error(&self) -> Option<&str> {
+        self.failed.as_ref().filter(|(words, _)| *words == self.edit.text).map(|(_, why)| why.as_str())
+    }
+
     /// Whether closing may let go of words that can't be written: the first time it waits, for the
     /// person to see why; asked again with the same words, it goes.
     pub fn may_go(&mut self) -> bool {
@@ -64,13 +74,7 @@ pub fn typing<F>(input: El, of: F) -> El
 where
     F: for<'a> Fn(&'a mut App) -> Option<&'a mut Typed> + 'static,
 {
-    let of = Rc::new(of);
-    let edit = Rc::clone(&of);
-    input.on_edit_opt(rune::edit_access_opt(move |s: &mut App| edit(s).map(|t| &mut t.edit))).on_input_change(move |s: &mut App, _tx: &mut Tx| {
-        if let Some(t) = of(s) {
-            t.error = None;
-        }
-    })
+    input.on_edit_opt(rune::edit_access_opt(move |s: &mut App| of(s).map(|t| &mut t.edit)))
 }
 
 /// A field open in a pane: where its words are, and what each way out of it does with them.
@@ -110,7 +114,7 @@ pub fn editor<F: Field>(input: El, typed: &Typed, field: F, k: &Kit) -> El {
         .py(3.0)
         .radius(k.radius.md)
         .fill(c.bg_base)
-        .border(1.0, if typed.error.is_some() { c.danger.fg } else { c.border_focus })
+        .border(1.0, if typed.error().is_some() { c.danger.fg } else { c.border_focus })
         .color(c.text_base)
         .caret(c.text_base, k.selection())
         .on_submit(move |s: &mut App, tx: &mut Tx| submit.submit(s, tx))
@@ -132,7 +136,7 @@ pub fn editor<F: Field>(input: El, typed: &Typed, field: F, k: &Kit) -> El {
 
 /// An editor, and under it why what was typed can't be had.
 pub fn with_error(input: El, key: &str, typed: &Typed, k: &Kit) -> El {
-    col().w_full().gap(4.0).child(input).children(typed.error.as_ref().map(|e| crate::chrome::inline_error(key, e.clone(), k)))
+    col().w_full().gap(4.0).child(input).children(typed.error().map(|e| crate::chrome::inline_error(key, e.to_string(), k)))
 }
 
 /// The same in a value's place, its words where the value's were.

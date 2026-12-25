@@ -208,7 +208,7 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
         }
         Err(why) => {
             if let Some(f) = &mut d.field {
-                f.typed.error = Some(why);
+                f.typed.fail(why);
             }
             false
         }
@@ -260,7 +260,7 @@ impl Field for Naming {
         if name.starts_with(|c: char| c.is_ascii_alphabetic()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) {
             start(s, &name, tx);
         } else {
-            f.error = Some(t::library_file_field_name_wrong().to_string());
+            f.fail(t::library_file_field_name_wrong().to_string());
         }
     }
 
