@@ -14,6 +14,7 @@ pub mod preview;
 pub mod quote;
 pub mod recognize;
 pub mod relocate;
+pub mod space;
 pub mod stamp;
 
 use lanti_library::ingest::{FirstLook, PdfReader, Relocated};

@@ -5,7 +5,7 @@
 
 use crate::background::Lane;
 use lanti_library::{Annotation, Json};
-use lanti_library_pdf::quote::PageSpace;
+use lanti_library_pdf::space::PageSpace;
 use reader_core::{CancelToken, Document, PixelRect, RenderRequest};
 use rune::Pixels;
 use std::collections::HashMap;

@@ -27,7 +27,7 @@ use reader_core::Document;
 use lanti_library::annotate;
 use lanti_library::{Annotation, Json, time};
 use lanti_library_pdf::markup as records;
-use lanti_library_pdf::quote::PageSpace;
+use lanti_library_pdf::space::PageSpace;
 use reader_ops::edit::annots::{self, Markup, Shape};
 
 /// The item attachment an editing command names, when it writes to its annotation file: no `-o`

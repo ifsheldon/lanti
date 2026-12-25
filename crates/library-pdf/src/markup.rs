@@ -8,13 +8,14 @@
 //! number it has in the attachment, and a document whose pages were deleted, inserted,
 //! duplicated or moved shows it on wherever that page is now ([`PageMap`]).
 
-use crate::quote::{PageSpace, passage, searchable};
+use crate::quote::{passage, searchable};
+use crate::space::PageSpace;
 use lanti_library::annotate::{num, quads_json, rect_json};
 use lanti_library::look::{self, ENDS, Passage, TEXT_SIZE, WIDTH, has_line, lists, nums, usual_opacity};
 use lanti_library::{Annotation, Json, color};
 use reader_core::TextPage;
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
-use reader_ops::edit::{EditDoc, FontSpec, Op, OpResult, PageGeom, StandardFont};
+use reader_ops::edit::{EditDoc, FontSpec, Op, OpResult, StandardFont};
 use reader_ops::pdf::Ref;
 
 /// The file's `kind` for a shape (spec 5.1).
@@ -348,13 +349,6 @@ impl PageMap {
     }
 }
 
-/// Page `i` of the edited document as it is now (its crop and rotation included), for turning
-/// a record's user-space place into the page space the editor draws in and back.
-pub fn space_of(doc: &EditDoc, i: usize) -> Option<PageSpace> {
-    let geom = PageGeom::of(doc, doc.page(i).ok()?);
-    Some(PageSpace::from_to_page(geom.to_page().as_coeffs()))
-}
-
 /// The name (`/NM`) record `id` has where it is drawn. The editor takes a text box for one of its
 /// own, to be typed in again, only by a name that starts so.
 fn name_of(id: &str, shape: &Shape) -> String {
@@ -393,7 +387,7 @@ impl Layer {
             }
             // Page 0 was passed over above.
             for at in map.shown(usize::try_from(page - 1).unwrap_or(usize::MAX)) {
-                let Some(space) = *spaces.entry(at).or_insert_with(|| space_of(doc, at)) else { continue };
+                let Some(space) = *spaces.entry(at).or_insert_with(|| PageSpace::edited(doc, at)) else { continue };
                 let Some(markup) = markup_of(a, &space) else { continue };
                 let date = a.get("modified").or_else(|| a.get("created")).and_then(Json::as_str).unwrap_or("").to_string();
                 marks.push(Drawing { id: id.to_string(), page: at, op: add_op(at, markup, id, date) });

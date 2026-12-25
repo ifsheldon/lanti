@@ -2,8 +2,8 @@
 //! records of the annotation file (spec 5.2): exported as XFDF, or brought into an item, whose
 //! page then no longer shows them itself ([`hide_op`]).
 
-use crate::markup::{self, Layer, record, space_of, text_at};
-use crate::quote::PageSpace;
+use crate::markup::{self, Layer, record, text_at};
+use crate::space::PageSpace;
 use lanti_library::foreign::{self, Style, iso_date, join_reply};
 use lanti_library::merge::{self, Index, Merged, close_in};
 use lanti_library::{Annotation, AnnotationFile, Json, annotate, look, xfdf};
@@ -73,7 +73,7 @@ pub fn read(doc: &EditDoc, hidden: &[&str]) -> Own {
     let mut out = Own::default();
     let mut keys = Keys(HashSet::new());
     for page in 0..doc.pages().len() {
-        let (Ok(list), Some(space)) = (annots::list(doc, page), space_of(doc, page)) else { continue };
+        let (Ok(list), Some(space)) = (annots::list(doc, page), PageSpace::edited(doc, page)) else { continue };
         // Where each annotation of this page went, for the replies to it: `None`, left out.
         let mut placed: HashMap<Ref, Option<usize>> = HashMap::new();
         let mut replies: Vec<(Ref, Dict, Ref)> = Vec::new();

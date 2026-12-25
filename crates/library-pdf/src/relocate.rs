@@ -6,7 +6,8 @@
 
 use crate::markup::text_at;
 use crate::ocr;
-use crate::quote::{self, PageSpace, QuoteMatch};
+use crate::quote::{self, QuoteMatch};
+use crate::space::PageSpace;
 use reader_core::Document;
 use reader_core::search::fold_text;
 use lanti_library::annotate::{self, bounds, set_place};
