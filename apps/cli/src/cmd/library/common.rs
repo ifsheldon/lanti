@@ -38,6 +38,7 @@ pub(crate) fn fail(e: lanti_library::Error) -> Fail {
         // Of the project's own files: `lib check` doesn't read one that was given.
         "unparseable" if e.path.as_deref().is_some_and(|p| is_own_file(p, brand::PROJECT_FILE)) => Some(format!("`{BIN} lib check` lists the problems")),
         "encrypted" => Some("give its password with --password-file PATH or --password-stdin".to_string()),
+        "changed" => Some("run it again".to_string()),
         "network" | "unavailable" => Some("the network or the service failed: try again later".to_string()),
         _ => None,
     };

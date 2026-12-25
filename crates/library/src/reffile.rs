@@ -11,7 +11,7 @@
 use crate::bibtex::{self, Comment, Entry, Loose, Part};
 use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
-use crate::{Error, Result, key};
+use crate::{Error, Result, fsio, guard, key};
 use lanti_ref_formats::audit::{self, Loss};
 use lanti_ref_formats::convert::{self, Target};
 use lanti_ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, decode_as_is};
@@ -408,6 +408,21 @@ impl RefFile {
             Body::Items { .. } => None,
         }
     }
+}
+
+/// Write a changed `.bib` where it is, with its lock ([`guard::bib`]) `_held`. `was` is what it had
+/// when it was read: an editor or a sync service asks for no lock, and what one wrote there since
+/// isn't written over (`changed`), unless `was` is `None`. A file that is gone is no one's change:
+/// it is written again.
+pub fn write_over(_held: &guard::Guard, path: &Path, was: Option<&[u8]>, bytes: &[u8]) -> Result<()> {
+    if let Some(was) = was {
+        match std::fs::read(path) {
+            Ok(now) if now != was => return Err(Error::new("changed", "another program changed the file meanwhile: nothing was written").at(path)),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(Error::io(path, e)),
+            Ok(_) | Err(_) => {}
+        }
+    }
+    fsio::save(path, bytes)
 }
 
 /// A key for each entry: `own` of it when free, else one made of its data, without case unlike

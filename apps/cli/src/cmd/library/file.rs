@@ -284,18 +284,18 @@ fn open(path: &Path) -> Result<RefFile, Fail> {
     RefFile::open(path).map_err(fail)
 }
 
-/// A `.bib` that is being changed.
-struct Changing {
-    file: RefFile,
+/// The file of a `.bib` that is being changed.
+struct Source<'a> {
+    path: &'a Path,
     /// What was read.
     disk: Vec<u8>,
     /// Held until it is written, when it is changed where it is: 12 of these at once on one file
     /// left one's change in it.
-    _held: Option<guard::Guard>,
+    held: Option<guard::Guard>,
 }
 
 /// The `.bib` at `path`, to be changed: where it is, or into another file.
-fn open_bib(path: &Path, in_place: bool) -> Result<Changing, Fail> {
+fn open_bib(path: &Path, in_place: bool) -> Result<(RefFile, Source<'_>), Fail> {
     let read = || std::fs::read(path).map_err(|e| fail(Error::io(path, e)));
     let mut disk = read()?;
     let held = if in_place {
@@ -309,7 +309,7 @@ fn open_bib(path: &Path, in_place: bool) -> Result<Changing, Fail> {
     if !file.is_bib() {
         return Err(fail(Error::new("invalid_argument", format!("it is {}, and only .bib files are changed where they are", file.format.name)).at(path)).hint(format!("`{BIN} lib file convert` makes a .bib of it")));
     }
-    Ok(Changing { file, disk, _held: held })
+    Ok((file, Source { path, disk, held }))
 }
 
 fn unread(f: &RefFile) -> Vec<UnreadDoc> {
@@ -424,16 +424,16 @@ fn place(f: &RefFile, key: &str) -> Result<usize, Fail> {
     f.find(key).ok_or_else(|| Fail::of("no_such_item", format!("the file has no record {key}")).hint(format!("`{BIN} lib file show FILE` lists them")))
 }
 
-/// A changed `.bib`, written where it goes: over itself (`file`, unless it isn't what was read any
-/// more), to a new file or on stdout. The new file and the text, for the report.
-fn put((file, read): (&Path, &[u8]), f: &mut RefFile, new: String, output: Option<&str>, force: bool, dry_run: bool) -> Result<(Option<String>, Option<String>), Fail> {
+/// A changed `.bib`, written where it goes: over itself, to a new file or on stdout. The file
+/// written and the text, for the report.
+fn put(source: &Source, f: &mut RefFile, new: String, output: Option<&str>, force: bool, dry_run: bool) -> Result<(Option<String>, Option<String>), Fail> {
     let to = match output {
         None => {
             // An item's `ref.bib` too: one field changed is still the item's file. A `.bib` that is
             // an item's attachment isn't changed, as none is.
-            let may = if attachment_of(file).is_some() { crate::confine::write } else { crate::confine::within };
-            may(&file.to_string_lossy())?;
-            Some(file)
+            let may = if attachment_of(source.path).is_some() { crate::confine::write } else { crate::confine::within };
+            may(&source.path.to_string_lossy())?;
+            Some(source.path)
         }
         o => new_file(o, force)?,
     };
@@ -447,17 +447,17 @@ fn put((file, read): (&Path, &[u8]), f: &mut RefFile, new: String, output: Optio
     if !(same && output.is_none())
         && let Some(b) = f.bytes()
     {
-        // An editor or a sync service asks for no lock.
-        if output.is_none() && std::fs::read(file).ok().as_deref() != Some(read) {
-            return Err(fail(Error::new("changed", "another program changed the file meanwhile: nothing was written").at(file)).hint("run it again"));
+        match &source.held {
+            Some(held) => reffile::write_over(held, p, Some(&source.disk), &b),
+            None => fsio::save(p, &b),
         }
-        fsio::save(p, &b).map_err(fail)?;
+        .map_err(fail)?;
     }
     Ok((Some(shown(p)), None))
 }
 
 fn rekey(a: &FileRekeyArgs, g: &Global) -> Result<(), Fail> {
-    let Changing { file: mut f, disk, _held } = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
+    let (mut f, source) = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
     let changes: Vec<(usize, String)> = if a.keys.is_empty() {
         f.conventional_keys().into_iter().enumerate().filter(|(i, k)| f.entries.get(*i).is_some_and(|e| e.key != *k)).collect()
     } else {
@@ -466,7 +466,7 @@ fn rekey(a: &FileRekeyArgs, g: &Global) -> Result<(), Fail> {
     let keys: Vec<RekeyDoc> = changes.iter().filter_map(|(i, new)| Some(RekeyDoc { old: f.entries.get(*i)?.key.clone(), new: new.clone() })).filter(|k| k.old != k.new).collect();
     let new = f.rekeyed(&changes).map_err(fail)?;
     note_unread(&a.file, &f, "left as it is");
-    let (output, text) = put((&a.file, &disk), &mut f, new, a.output.as_deref(), a.force, a.dry_run)?;
+    let (output, text) = put(&source, &mut f, new, a.output.as_deref(), a.force, a.dry_run)?;
     if g.json {
         return print_json(&LibFileRekeyDoc { schema: schema("lib-file-rekey"), file: shown(&a.file), dry_run: a.dry_run, keys, unread: unread(&f), output, text });
     }
@@ -488,7 +488,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
     if a.set.is_empty() && a.unset.is_empty() && a.delete.is_empty() {
         return Err(Fail::usage("say what to change: --set FIELD=VALUE, --unset FIELD or --delete KEY"));
     }
-    let Changing { file: mut f, disk, _held } = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
+    let (mut f, source) = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
     let before = f.text().unwrap_or_default().to_string();
     let coding = f.bytes().unwrap_or_default();
     if let Some(k) = &a.key {
@@ -514,7 +514,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
     let after = f.text().unwrap_or_default().to_string();
     let changed = f.bytes().is_some_and(|b| b != coding);
     f = f.with_text(before);
-    let (output, text) = put((&a.file, &disk), &mut f, after, a.output.as_deref(), a.force, a.dry_run)?;
+    let (output, text) = put(&source, &mut f, after, a.output.as_deref(), a.force, a.dry_run)?;
     if g.json {
         return print_json(&LibFileEditDoc { schema: schema("lib-file-edit"), file: shown(&a.file), dry_run: a.dry_run, changed, output, text });
     }
