@@ -78,6 +78,6 @@ fn rename(a: &CollectionRenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), 
         line(format!("{} {} -> {}", if a.dry_run { "would rename" } else { "renamed" }, doc.from, doc.to))?;
     }
     let mut exit = None;
-    warn_of_links(&doc.bad_links, &mut exit);
+    warn_of_links(&doc.bad_links, a.dry_run, &mut exit);
     ended(exit, "bad_links")
 }

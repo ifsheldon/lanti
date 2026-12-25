@@ -314,7 +314,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     if !doc.now_outside.is_empty() {
         note(format!("warning: links here lead into {} now: {}", to_p.root.display(), doc.now_outside.join(", ")));
     }
-    warn_of_links(&doc.bad_links, &mut first_exit);
+    warn_of_links(&doc.bad_links, a.dry_run, &mut first_exit);
     let code = match mode {
         Mode::Copy => "copy_failed",
         Mode::Move => "move_failed",
@@ -428,6 +428,6 @@ pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
             }
         }
     }
-    warn_of_links(&doc.bad_links, &mut first_exit);
+    warn_of_links(&doc.bad_links, a.dry_run, &mut first_exit);
     ended(first_exit, "unlink_failed")
 }
