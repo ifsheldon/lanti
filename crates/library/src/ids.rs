@@ -52,7 +52,7 @@ impl Identifier {
     }
 }
 
-use crate::pattern::re;
+use lanti_ref_formats::pattern::re;
 
 fn doi_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();

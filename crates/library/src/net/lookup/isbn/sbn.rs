@@ -97,7 +97,7 @@ fn subfield(content: &str, code: char) -> Option<&str> {
 }
 
 fn re(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
-    crate::pattern::re(cell, pat)
+    lanti_ref_formats::pattern::re(cell, pat)
 }
 
 /// `translateRecord`: the lines as a MARC record, translated, then SBN's own corrections.

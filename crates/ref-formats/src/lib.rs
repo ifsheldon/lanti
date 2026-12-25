@@ -35,7 +35,8 @@ mod mab2;
 mod medline;
 pub mod names;
 mod ovid;
-mod pattern;
+#[doc(hidden)]
+pub mod pattern;
 mod refer;
 mod refworks;
 mod ris;

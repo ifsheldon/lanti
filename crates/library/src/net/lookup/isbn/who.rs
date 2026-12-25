@@ -25,7 +25,7 @@ pub(super) fn search(l: &mut Lookup, isbn: &str) -> Option<Item> {
     let url = format!("https://apps.who.int/iris/discover/export?format=refman&list=discover&rpp=10&etal=0&query={isbn}&group_by=none&page=1&filtertype_0=identifier&filter_relational_operator_0=equals&filter_0={isbn}");
     let body = l.get_any_status(&url, "application/x-research-info-systems")?;
     static SE: OnceLock<Regex> = OnceLock::new();
-    let ris = crate::pattern::re(&SE, r"(?m)^SE(\s*-\s*[0-9]+).*$").replace(&body, "SP$1");
+    let ris = lanti_ref_formats::pattern::re(&SE, r"(?m)^SE(\s*-\s*[0-9]+).*$").replace(&body, "SP$1");
     let parsed = read(ris.as_bytes(), Some("ris")).ok().filter(|p| p.format.id == "ris")?;
     let Records::Items(items) = parsed.records else { return None };
     let mut item = items.into_iter().find_map(Result::ok)?;
