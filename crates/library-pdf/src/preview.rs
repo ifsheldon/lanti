@@ -14,6 +14,7 @@ use reader_core::{CancelToken, Document, Rect, TextPage};
 use reader_export::{Block, Flow, Pass, flow};
 use reader_ops::inspect::{Dest, Inspector};
 use regex::Regex;
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError};
 
@@ -104,6 +105,9 @@ const LONGEST: usize = 60;
 /// A page of more lines isn't one to read (a map's labels, a file made to be slow): what is worked
 /// out here compares lines with each other. The densest pages of ten papers and manuals have under two hundred.
 const MOST_LINES: usize = 3000;
+/// More places on one page than this aren't a list's entries, but a file made to be slow: each one's
+/// preview is worked out against the others. A page of references has under two hundred.
+pub const MOST_PLACES: usize = 500;
 /// The lines shown of running text, its heading's included.
 const TEXT_LINES: usize = 9;
 /// A place's first line starts within this many points below the point the destination gives.
@@ -205,12 +209,17 @@ impl Previews {
                 self.unnamed
                     .get_or_init(|| {
                         let links = (0..self.insp.page_count()).filter_map(|p| self.insp.links(p).ok()).flatten();
-                        links.filter_map(|l| l.action.dest.filter(|d| d.name.is_none())).filter_map(|d| Some((d.page?.checked_sub(1)?, d.x, d.y?))).collect()
+                        let mut all: Vec<Start> = links.filter_map(|l| l.action.dest.filter(|d| d.name.is_none())).filter_map(|d| Some((d.page?.checked_sub(1)?, d.x, d.y?))).collect();
+                        all.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.total_cmp(&b.2)).then(a.1.partial_cmp(&b.1).unwrap_or(Ordering::Equal)));
+                        all
                     })
                     .as_slice(),
             ),
         };
-        all.unwrap_or_default().iter().filter(|s| s.0 == page || s.0 == page + 1).copied().collect()
+        let mut starts: Vec<Start> = all.unwrap_or_default().iter().filter(|s| s.0 == page || s.0 == page + 1).copied().collect();
+        // Many links lead to one place.
+        starts.dedup();
+        if starts.len() > 2 * MOST_PLACES { Vec::new() } else { starts }
     }
 
     fn read(&self, page: usize, cancel: &CancelToken) -> Option<Arc<Read>> {
