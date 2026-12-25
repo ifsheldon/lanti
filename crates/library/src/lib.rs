@@ -40,6 +40,7 @@ pub mod listing;
 pub mod lock;
 pub mod look;
 pub mod metadata;
+mod moving;
 pub mod net;
 pub mod parallel;
 pub mod private_dir;

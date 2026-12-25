@@ -356,7 +356,7 @@ fn take_one(lib: &Library, item: &Item, mine: &[&Link], parts: &[String], dry_ru
     };
     check_free(&to, next.map(|l| l.dir.as_path()))?;
     if !dry_run {
-        in_place_of(next.map(|l| l.dir.as_path()), || crate::transfer::move_item(&from, &to))?;
+        in_place_of(next.map(|l| l.dir.as_path()), || crate::moving::move_item(&from, &to))?;
     }
     Ok(match next {
         Some(l) => Taken::ToLink { from, to, collection: l.collection.clone() },
@@ -414,7 +414,7 @@ pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack>
                 out.failed.push(Error::new("no_such_item", format!("{key} was moved, renamed or removed meanwhile")).at(item));
             }
             Taken::Link(dir) => out.failed.extend(create(dir, item).err()),
-            Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => match crate::transfer::move_item(to, from) {
+            Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => match crate::moving::move_item(to, from) {
                 Ok(()) => {
                     out.moved.push((to.clone(), from.clone()));
                     if matches!(t, Taken::ToLink { .. }) {
@@ -453,7 +453,7 @@ pub(crate) fn elsewhere<'a>(items: impl Iterator<Item = &'a Path>, links: &'a [L
 pub(crate) fn rescue<'a>(items: impl Iterator<Item = &'a Path>, links: &'a [Link], folders: &[PathBuf]) -> Rescued {
     let mut r = Rescued::default();
     for (dir, l, to) in elsewhere(items, links, folders) {
-        if let Err(e) = in_place_of(Some(&l.dir), || crate::transfer::move_item(dir, &to)) {
+        if let Err(e) = in_place_of(Some(&l.dir), || crate::moving::move_item(dir, &to)) {
             r.stopped = Some(e);
             break;
         }
