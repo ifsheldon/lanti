@@ -115,7 +115,7 @@ pub fn write(target: &Target, bytes: &[u8]) -> std::result::Result<(), String> {
     crate::library::annotations::guard(target).map_err(|e| e.to_string())?;
     let (temp, mut f) = reader_ops::pdf::durable::create_beside(target, "export").map_err(|e| e.to_string())?;
     std::io::Write::write_all(&mut f, bytes)
-        .and_then(|_| f.sync_all())
+        .and_then(|_| reader_ops::pdf::durable::sync_file(&f))
         .and_then(|_| {
             drop(f);
             reader_ops::pdf::durable::replace(&temp, target)
@@ -152,7 +152,7 @@ pub fn put(from: &Path, target: &Target) -> std::io::Result<PathBuf> {
     crate::library::annotations::guard(target)?;
     reader_ops::pdf::durable::replace(from, target).or_else(|_| {
         let (near, mut f) = reader_ops::pdf::durable::create_beside(target, "copy")?;
-        let r = std::fs::File::open(from).and_then(|mut from| std::io::copy(&mut from, &mut f)).and_then(|_| f.sync_all()).and_then(|_| {
+        let r = std::fs::File::open(from).and_then(|mut from| std::io::copy(&mut from, &mut f)).and_then(|_| reader_ops::pdf::durable::sync_file(&f)).and_then(|_| {
             drop(f);
             reader_ops::pdf::durable::replace(&near, target)
         });

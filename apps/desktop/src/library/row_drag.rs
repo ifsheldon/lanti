@@ -56,9 +56,16 @@ pub struct RowDrag {
     at: [f32; 2],
     /// The sidebar's list as it shows in the window; none while the sidebar is away.
     list: Option<[f32; 4]>,
+    /// Alt is down (`alt`).
+    alt: bool,
 }
 
 impl RowDrag {
+    /// What a drop does now: Alt held, a link.
+    fn mode(&self) -> Mode {
+        if self.alt { Mode::Link } else { Mode::Move }
+    }
+
     /// Whether dropping on the collection does something: at least one isn't there yet.
     fn can(&self, mode: Mode, collection: &[String]) -> bool {
         match mode {
@@ -68,14 +75,20 @@ impl RowDrag {
     }
 }
 
-/// Rows are being dragged: Alt is theirs then, not the menu bar's (`keymap::alt_tap`).
+/// Rows are being dragged: Alt is theirs then, not the menu bar's (`keymap::alt_key`).
 pub fn on(s: &App) -> bool {
     s.library.row_drag.is_some()
 }
 
-/// What a drop does now: Alt held, a link.
-fn mode(s: &App) -> Mode {
-    if s.last_mods.alt { Mode::Link } else { Mode::Move }
+/// Alt went down or up; true while rows are being dragged, whose label says what a drop does.
+pub fn alt(s: &mut App, down: bool) -> bool {
+    match &mut s.library.row_drag {
+        Some(held) => {
+            held.alt = down;
+            true
+        }
+        None => false,
+    }
 }
 
 /// The table's row `id` as what the pointer takes hold of: it and the rest of the selection, or
@@ -102,7 +115,7 @@ fn dragged(s: &mut App, id: &str, d: &Drag, tx: &mut Tx) {
             tx.live_only();
             return;
         }
-        begin(s, id);
+        begin(s, id, tx.mods().alt);
     }
     let Some(held) = &mut s.library.row_drag else { return };
     let [x, y] = d.window_point();
@@ -143,7 +156,7 @@ fn dragged(s: &mut App, id: &str, d: &Drag, tx: &mut Tx) {
     });
 }
 
-fn begin(s: &mut App, id: &str) {
+fn begin(s: &mut App, id: &str, alt: bool) {
     if !s.library.table.is_selected(id) {
         s.library.table.reset_selection();
         s.library.table.select(id.to_string());
@@ -155,9 +168,9 @@ fn begin(s: &mut App, id: &str) {
         shown.unwrap_or(&i.collection).to_vec()
     };
     let items = super::targets(s).into_iter().map(|i| Dragged { key: i.key.clone(), from: from(i), places: i.collections().map(<[String]>::to_vec).collect() }).collect();
-    s.library.row_drag = Some(RowDrag { items, out_of, over: None, at: [0.0; 2], list: None });
+    s.library.row_drag = Some(RowDrag { items, out_of, over: None, at: [0.0; 2], list: None, alt });
     // Alt let go of after the drop isn't a tap of it, which would open the menu.
-    s.alt_tap = false;
+    s.alt_tap = None;
 }
 
 /// The sidebar's row of `target` as a place they can be dropped on.
@@ -167,11 +180,11 @@ pub(super) fn target(e: El, target: Target) -> El {
 
 /// Whether the rows held would go into the sidebar row `key`: it shows picked.
 pub(super) fn is_over(s: &App, key: &str) -> bool {
-    s.library.row_drag.as_ref().and_then(|d| d.over.as_ref().filter(|o| o.key == key && d.can(mode(s), &o.collection))).is_some()
+    s.library.row_drag.as_ref().and_then(|d| d.over.as_ref().filter(|o| o.key == key && d.can(d.mode(), &o.collection))).is_some()
 }
 
 fn drop_on(s: &mut App, d: RowDrag) {
-    let mode = mode(s);
+    let mode = d.mode();
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let Some(to) = d.over.as_ref().map(|o| o.collection.clone()).filter(|to| d.can(mode, to)) else { return };
     let what = d.items.into_iter().map(|i| What::Item(i.key)).collect();
@@ -189,7 +202,7 @@ const BELOW: f32 = 12.0;
 pub(super) fn label(s: &App, k: &Kit) -> Option<El> {
     let d = s.library.row_drag.as_ref()?;
     let c = &k.c;
-    let mode = mode(s);
+    let mode = d.mode();
     let words = d.over.as_ref().filter(|o| d.can(mode, &o.collection)).map(|o| {
         let place = o.collection.last().map_or_else(|| t::library_all_items(), String::as_str);
         if mode == Mode::Link { t::library_drop_link(place) } else { t::library_drop_move(place) }
