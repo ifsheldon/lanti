@@ -210,11 +210,7 @@ fn look(s: &App, from: Option<PathBuf>) {
 /// Another folder than the one found.
 fn choose(_s: &mut App, tx: &mut Tx) {
     let options = rune::FileDialogOptions { title: t::library_zotero_folder_title().into(), ..Default::default() };
-    tx.open_folder(options, |s: &mut App, result, _tx| {
-        if let Ok(Some(dir)) = result {
-            look(s, Some(dir));
-        }
-    });
+    crate::files::ask_folder(tx, options, |s, dir, _tx| look(s, Some(dir)));
 }
 
 fn again(s: &mut App) {

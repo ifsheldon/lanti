@@ -1,6 +1,7 @@
 //! Files on disk, by their paths (the `fs` feature).
 
 use crate::app::App;
+use reader_i18n::t;
 use reader_core::{Document, Result};
 use reader_ops::Bytes;
 use reader_ops::edit::compress::{Failed, Level, Reduced, Targeted};
@@ -235,6 +236,13 @@ fn recents(mut options: FileDialogOptions) -> FileDialogOptions {
     options
 }
 
+/// The system showed no dialog: said in one, for the button pressed did nothing else. A Linux
+/// desktop without the portal that draws them is the usual cause.
+fn unshown(s: &mut App, e: &impl std::fmt::Display) {
+    tracing::warn!("the system's file dialog didn't open: {e}");
+    s.recovery.result = Some((t::file_dialog_failed().into(), t::file_dialog_failed_about().into()));
+}
+
 /// The system's Save dialog; `then` when a place was chosen.
 pub fn ask_save(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut App, Target, &mut Tx) + 'static) {
     ask_save_or(tx, options, then, |_| {});
@@ -244,16 +252,20 @@ pub fn ask_save(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut 
 pub fn ask_save_or(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut App, Target, &mut Tx) + 'static, cancelled: impl FnOnce(&mut App) + 'static) {
     tx.save_file(recents(options), move |s: &mut App, result, tx| match result {
         Ok(Some(path)) => then(s, path, tx),
-        _ => cancelled(s),
+        Ok(None) => cancelled(s),
+        Err(e) => {
+            unshown(s, &e);
+            cancelled(s);
+        }
     });
 }
 
 /// The system's folder picker; `then` when a folder was chosen.
 pub fn ask_folder(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut App, PathBuf, &mut Tx) + 'static) {
-    tx.open_folder(recents(options), move |s: &mut App, result, tx| {
-        if let Ok(Some(path)) = result {
-            then(s, path, tx);
-        }
+    tx.open_folder(recents(options), move |s: &mut App, result, tx| match result {
+        Ok(Some(path)) => then(s, path, tx),
+        Ok(None) => {}
+        Err(e) => unshown(s, &e),
     });
 }
 
@@ -265,7 +277,13 @@ pub fn is_pdf_file(path: &Path) -> bool {
 
 /// The system's Open dialog; `then` with the files chosen (none when it was cancelled).
 pub fn ask_open(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut App, Vec<PathBuf>, &mut Tx) + 'static) {
-    tx.open_files(recents(super::native_open_options(options)), move |s: &mut App, result, tx| then(s, result.ok().flatten().unwrap_or_default(), tx));
+    tx.open_files(recents(super::native_open_options(options)), move |s: &mut App, result, tx| {
+        let files = result.unwrap_or_else(|e| {
+            unshown(s, &e);
+            None
+        });
+        then(s, files.unwrap_or_default(), tx);
+    });
 }
 
 /// Files dropped on the window come by path (`on_drop_files`, in main.rs).

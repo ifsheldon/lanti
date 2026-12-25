@@ -95,11 +95,7 @@ pub fn switch_project(s: &mut App, tx: &mut Tx) {
 /// (`lib init`'s plan). The first project, or `global`, becomes the global one.
 pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
     let options = rune::FileDialogOptions { title: reader_i18n::t::library_choose_folder_title().into(), ..Default::default() };
-    tx.open_folder(options, move |s: &mut App, result, _tx| {
-        if let Ok(Some(dir)) = result {
-            add(s, &dir, global);
-        }
-    });
+    crate::files::ask_folder(tx, options, move |s, dir, _tx| add(s, &dir, global));
 }
 
 /// `dir` as a project, and the library shows it; why not when it can't be one.

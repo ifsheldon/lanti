@@ -68,20 +68,20 @@ fn ask_in_assets(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOption
             }
         }
     };
-    tx.save_file(o, move |s: &mut App, result, tx| {
-        match result {
-            // A copy going into the folder keeps it: the save may be put off (text still being
-            // recognised) and write after this returns.
-            Ok(Some(path)) if path.starts_with(&dir) => then(s, path, tx),
-            Ok(Some(path)) => {
-                then(s, path, tx);
-                tidy();
-            }
-            _ => {
-                tidy();
-                cancelled(s);
-            }
+    let off = tidy.clone();
+    let chosen = move |s: &mut App, to: crate::files::Target, tx: &mut rune::Tx| {
+        let path = crate::files::path_of(&to);
+        // A copy going into the folder keeps it: the save may be put off (text still being
+        // recognised) and write after this returns.
+        let inside = path.starts_with(&dir);
+        then(s, path, tx);
+        if !inside {
+            tidy();
         }
+    };
+    crate::files::ask_save_or(tx, o, chosen, move |s| {
+        off();
+        cancelled(s);
     });
 }
 

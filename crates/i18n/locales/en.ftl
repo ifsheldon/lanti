@@ -192,6 +192,10 @@ open-damaged = The file is damaged and can’t be repaired.
 # A PDF cut short before any of its pages (only the start of a download, say).
 open-truncated = The file is cut short: none of its pages are in the part that’s there.
 open-unreadable = The file couldn’t be read.
+# A dialog’s title: the system’s own dialog to choose a file, folder or place to save didn’t open when asked for.
+file-dialog-failed = Couldn’t open the file dialog
+# Under it. xdg-desktop-portal is a program’s name: leave it as it is.
+file-dialog-failed-about = The system didn’t show it. On Linux, check that xdg-desktop-portal is installed and running.
 # Under what failed (a document that can’t open, an error pill): shows the engine’s words.
 open-details = Details
 open-hide-details = Hide details

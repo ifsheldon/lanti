@@ -531,8 +531,8 @@ pub fn save_as_pdf(s: &mut App, tx: &mut Tx) {
     let stem = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| t::print_document().into());
     let options = FileDialogOptions { title: t::print_save_title().into(), file_name: Some(t::print_file_name(stem)), directory: path.parent().map(Path::to_path_buf), ..Default::default() }.filter("PDF", &["pdf"]);
     let ev = events(s);
-    tx.save_file(options, move |s: &mut App, result, _tx| {
-        let Ok(Some(out)) = result else { return };
+    crate::files::ask_save(tx, options, move |s, out, _tx| {
+        let out = crate::files::path_of(&out);
         if same_file(&out, &path) {
             fail(s, Failure::new(t::print_cant_save(&title), "", &path).about(t::print_same_file()));
             return;

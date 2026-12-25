@@ -11,6 +11,7 @@
 use super::jobs::Job;
 use super::{Failed, notice};
 use crate::app::App;
+use crate::files;
 use reader_i18n::t;
 use lanti_library::scan::{Exported, LeftOut};
 use lanti_library::{Project, fsio, scan};
@@ -26,10 +27,7 @@ pub fn start(s: &mut App, tx: &mut Tx) {
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.is_empty()).unwrap_or_else(|| "references".into());
     let options = rune::FileDialogOptions { title: t::library_export_bib().trim_end_matches('…').trim_end().to_string(), directory: Some(root.clone()), file_name: Some(format!("{name}.bib")), ..Default::default() }.filter("BibTeX", &["bib"]);
-    tx.save_file(options, move |s: &mut App, result, _tx| {
-        let Ok(Some(target)) = result else { return };
-        write(s, root, target);
-    });
+    files::ask_save(tx, options, move |s, target, _tx| write(s, root, files::path_of(&target)));
 }
 
 fn write(s: &mut App, root: PathBuf, target: PathBuf) {

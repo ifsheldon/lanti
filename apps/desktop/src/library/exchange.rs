@@ -121,11 +121,7 @@ pub fn marked(s: &mut App, _tx: &mut Tx) {
 /// Where a file goes unless another place is picked: the item's name, the last folder used.
 fn save(title: &str, name: String, kind: (&str, &'static [&'static str]), tx: &mut Tx, then: impl FnOnce(&mut App, PathBuf) + 'static) {
     let options = rune::FileDialogOptions { title: title.to_string(), file_name: Some(name), ..Default::default() }.filter(kind.0, kind.1);
-    tx.save_file(options, move |s: &mut App, result, _tx| {
-        if let Ok(Some(to)) = result {
-            then(s, to);
-        }
-    });
+    crate::files::ask_save(tx, options, move |s, to, _tx| then(s, crate::files::path_of(&to)));
 }
 
 fn save_marked(s: &mut App, tx: &mut Tx) {
@@ -174,8 +170,8 @@ fn inspect(doc: &Document) -> Result<Inspector, String> {
 pub fn import(s: &mut App, tx: &mut Tx) {
     let Some(paper) = paper(s) else { return };
     let options = rune::FileDialogOptions { title: t::library_import_annotations().trim_end_matches('…').trim_end().to_string(), ..Default::default() }.filter("XFDF, PDF", &["xfdf", "pdf"]);
-    tx.open_files(options, move |s: &mut App, result, _tx| {
-        for f in result.ok().flatten().unwrap_or_default() {
+    crate::files::ask_open(tx, options, move |s, files, _tx| {
+        for f in files {
             bring(s, paper.clone(), From::File(f), None);
         }
     });

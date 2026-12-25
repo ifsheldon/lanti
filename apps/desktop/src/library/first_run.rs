@@ -174,15 +174,13 @@ fn cant_be_made(e: &lanti_library::Error, dir: &Path) -> bool {
 
 pub(super) fn change(_s: &mut App, tx: &mut Tx) {
     let options = rune::FileDialogOptions { title: t::library_choose_folder_title().into(), ..Default::default() };
-    tx.open_folder(options, |s: &mut App, result, _tx| {
-        if let Ok(Some(dir)) = result {
-            s.library.first.folder = TextEdit::new(shown_path(&dir));
-            s.library.first.error = None;
-            // Only a folder picked is looked into: macOS asks about reading one that was typed, and
-            // that question waits for Continue.
-            s.library.first.papers = None;
-            s.library.first.counting = is_project(&dir).then(|| Job::spawn("library-count", move || lanti_library::Project::open(&dir, crate::brand::PROJECT_FILE).map_or(0, |p| lanti_library::scan::count(&p))));
-        }
+    crate::files::ask_folder(tx, options, |s, dir, _tx| {
+        s.library.first.folder = TextEdit::new(shown_path(&dir));
+        s.library.first.error = None;
+        // Only a folder picked is looked into: macOS asks about reading one that was typed, and
+        // that question waits for Continue.
+        s.library.first.papers = None;
+        s.library.first.counting = is_project(&dir).then(|| Job::spawn("library-count", move || lanti_library::Project::open(&dir, crate::brand::PROJECT_FILE).map_or(0, |p| lanti_library::scan::count(&p))));
     });
 }
 

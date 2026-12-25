@@ -164,15 +164,16 @@ pub(super) fn ask_where(s: &mut App, id: u64, target: Option<Target>, closing: O
     for f in std::iter::once(first).chain(Target::ALL.into_iter().filter(|f| target.is_none() && *f != first)) {
         options = options.filter(f.name(), extensions(f));
     }
-    tx.save_file(options, move |s: &mut App, result, tx| {
-        let Ok(Some(to)) = result else { return crate::edit::call_off(s, closing) };
+    let chosen = move |s: &mut App, to: crate::files::Target, tx: &mut Tx| {
+        let to = crate::files::path_of(&to);
         if in_another_tab(s, id, &to) {
             failed(s, t::library_file_couldnt_save(name_of(&to)), t::library_file_open_elsewhere().to_string());
             return crate::edit::call_off(s, closing);
         }
         let ext = to.extension().map(|e| e.to_string_lossy().into_owned());
         then(s, target.or_else(|| Target::from_extension(ext.as_deref()?)).unwrap_or(first), to, tx);
-    });
+    };
+    crate::files::ask_save_or(tx, options, chosen, move |s| crate::edit::call_off(s, closing));
 }
 
 /// Whether the file at `to` is open, here or in another window, in a tab other than `id`: two

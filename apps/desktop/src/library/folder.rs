@@ -62,10 +62,8 @@ pub fn choose(s: &mut App, tx: &mut Tx) {
     }
     super::show(s);
     let options = rune::FileDialogOptions { title: t::library_folder_picker().into(), ..Default::default() };
-    tx.open_folder(options, |s: &mut App, result, _tx| {
-        if let Ok(Some(dir)) = result
-            && let Some(root) = s.library.data.as_ref().filter(|_| !s.library.stale()).map(|d| d.lib.project.root.clone())
-        {
+    crate::files::ask_folder(tx, options, |s, dir, _tx| {
+        if let Some(root) = s.library.data.as_ref().filter(|_| !s.library.stale()).map(|d| d.lib.project.root.clone()) {
             let into = s.library.pick.collection().unwrap_or_default().to_string();
             look(s, dir, root, into);
         }
