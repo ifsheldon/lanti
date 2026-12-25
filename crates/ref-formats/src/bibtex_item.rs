@@ -78,6 +78,8 @@ const READ_TYPES: &[(&str, &str)] = &[
 ];
 
 /// The entry type an item type is written as: `zotero2bibtexTypeMap`. The others are a `misc`.
+/// The last three have types of their own in BibLaTeX, and the translator makes them a `misc` too:
+/// they come back as what they were, and a BibTeX style prints a type it doesn't know as a `misc`.
 const WRITE_TYPES: &[(&str, &str)] = &[
     ("book", "book"),
     ("bookSection", "incollection"),
@@ -91,9 +93,11 @@ const WRITE_TYPES: &[(&str, &str)] = &[
     ("interview", "misc"),
     ("film", "misc"),
     ("artwork", "misc"),
-    ("webpage", "misc"),
     ("conferencePaper", "inproceedings"),
     ("report", "techreport"),
+    ("webpage", "online"),
+    ("computerProgram", "software"),
+    ("dataset", "dataset"),
 ];
 
 /// BibTeX field → Zotero field, both ways; written in this order first.

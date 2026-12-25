@@ -214,7 +214,7 @@ fn what_is_written_reads_back() {
         let as_other = format!("v.{to}");
         assert!(run(&d, &["convert", "v.bib", "-o", &as_other, "--strict"]).status.success(), "{to}");
         let (v, _) = json(&d, &["convert", &as_other, "--to", "bibtex"]);
-        assert!(v["text"].as_str().is_some_and(|t| t.contains("version = {2.4.1}")), "{to}: {v}");
+        assert!(v["text"].as_str().is_some_and(|t| t.contains("@software{") && t.contains("version = {2.4.1}")), "{to}: {v}");
     }
     // Nor is the 19 of `[19--?]` a year.
     std::fs::write(d.join("d.xml"), r#"<collection xmlns="http://www.loc.gov/MARC21/slim"><record><leader>01142cam a2200301 a 4500</leader><datafield tag="245" ind1="1" ind2="0"><subfield code="a">T</subfield></datafield><datafield tag="260" ind1=" " ind2=" "><subfield code="c">[19--?]</subfield></datafield></record></collection>"#).unwrap();

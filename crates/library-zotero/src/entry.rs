@@ -96,7 +96,7 @@ pub fn of(item: &Item, keywords: Vec<String>) -> (Entry, Option<String>) {
 
 /// Add what Zotero's export left out of `e`.
 fn complete(e: &mut Entry, item: &Item) {
-    if e.kind == "misc" && !matches!(item.kind.as_str(), "document" | "webpage") {
+    if e.kind == "misc" && item.kind != "document" {
         // BibTeX's `misc` says nothing; BibLaTeX has a field for what it is.
         e.set("entrysubtype", item.kind.to_lowercase());
     }

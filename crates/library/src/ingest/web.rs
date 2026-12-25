@@ -104,7 +104,7 @@ pub fn entry(record: &Value, today: &str) -> Result<Record> {
     e.key = String::new();
     // An online source is cited with the day it was looked at. A paper isn't: the same paper
     // gives the same `ref.bib`, as one looked up by its identifier does (spec 7).
-    if e.kind.eq_ignore_ascii_case("misc") && e.get("url").is_some() && ids::of_entry(&e).is_empty() {
+    if matches!(e.kind.as_str(), "misc" | "online" | "software" | "dataset") && e.get("url").is_some() && ids::of_entry(&e).is_empty() {
         e.set("urldate", today);
     }
     clean(&mut e);

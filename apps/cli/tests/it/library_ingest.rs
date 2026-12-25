@@ -968,7 +968,7 @@ fn add_rdf_json_and_bookmark_files() {
     let datacite = r#"[{"doi":"10.5281/zenodo.1","url":"https://zenodo.org/record/1","types":{"resourceTypeGeneral":"Dataset","citeproc":"dataset"},"creators":[{"nameType":"Personal","name":"Ng, Ada","givenName":"Ada","familyName":"Ng"}],"titles":[{"title":"Rainfall counts"}],"publisher":"Zenodo","publicationYear":2021,"dates":[{"date":"2021-03-04","dateType":"Issued"}],"descriptions":[{"description":"Daily counts.","descriptionType":"Abstract"},{"description":"Version 2","descriptionType":"Other"}],"schemaVersion":"http://datacite.org/schema/kernel-4"}]"#;
     let (v, code) = add_file(&e, "datacite.json", datacite.as_bytes(), &[]);
     assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
-    assert_eq!(e.read("refs/ng2021rainfall/ref.bib"), "@misc{ng2021rainfall,\n  author = {Ng, Ada},\n  title = {Rainfall counts},\n  year = {2021},\n  month = mar,\n  publisher = {Zenodo},\n  doi = {10.5281/zenodo.1},\n  url = {https://zenodo.org/record/1},\n  abstract = {Daily counts.},\n  annote = {Other Version 2},\n}\n");
+    assert_eq!(e.read("refs/ng2021rainfall/ref.bib"), "@dataset{ng2021rainfall,\n  author = {Ng, Ada},\n  title = {Rainfall counts},\n  year = {2021},\n  month = mar,\n  publisher = {Zenodo},\n  doi = {10.5281/zenodo.1},\n  url = {https://zenodo.org/record/1},\n  abstract = {Daily counts.},\n  annote = {Other Version 2},\n}\n");
     // OpenAlex JSON (a work has a CSL-looking type, and is still OpenAlex's): an all-capitals
     // title in title case, the journal from the source.
     let openalex = r#"{"id":"https://openalex.org/W1","doi":"https://doi.org/10.1000/oa.1","title":"THE STUDY OF WORKS","publication_date":"2020-02-01","ids":{"openalex":"https://openalex.org/W1"},"type":"article","primary_location":{"source":{"display_name":"Open Journal","issn":["1234-5679"],"type":"journal"}},"biblio":{"volume":"3","issue":"1","first_page":"10","last_page":"20"},"authorships":[{"author":{"display_name":"Lee Smith"}}],"keywords":[{"display_name":"bibliometrics"}]}"#;
@@ -979,7 +979,7 @@ fn add_rdf_json_and_bookmark_files() {
     let bookmarks = "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p>\n<DT><A HREF=\"place:sort=8\">Most Visited</A>\n<DT><A HREF=\"https://example.org/notes\" ADD_DATE=\"1700000000\" TAGS=\"reading\">Field notes &amp; more</A>\n<DD>Notes from the field.\n</DL>\n";
     let (v, code) = add_file(&e, "bookmarks.html", bookmarks.as_bytes(), &[]);
     assert_eq!((statuses(&v), code), (vec!["added"], 0), "{v}");
-    assert_eq!(e.read("refs/fieldnotes/ref.bib"), "@misc{fieldnotes,\n  title = {Field notes \\& more},\n  url = {https://example.org/notes},\n  keywords = {reading},\n  abstract = {Notes from the field.},\n}\n");
+    assert_eq!(e.read("refs/fieldnotes/ref.bib"), "@online{fieldnotes,\n  title = {Field notes \\& more},\n  url = {https://example.org/notes},\n  keywords = {reading},\n  abstract = {Notes from the field.},\n}\n");
 }
 
 /// A security finding: a title nested about 100,000 elements deep overflowed the stack and

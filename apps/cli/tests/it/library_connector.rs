@@ -273,7 +273,7 @@ fn a_pdf_on_its_own_and_a_plain_page() {
     let (status, v) = e.post("saveSnapshot", &json!({ "sessionID": "s3", "url": "https://me:pw@example.org/blog/post?id=3#top", "referrer": "", "title": "A post" }));
     assert_eq!(status, 201, "{v}");
     let bib = e.read(&format!("refs/{}/ref.bib", v["items"][0]["key"].as_str().unwrap()));
-    assert!(bib.starts_with("@misc{") && bib.contains("url = {https://example.org/blog/post?id=3}") && bib.contains("urldate = {20"), "{bib}");
+    assert!(bib.starts_with("@online{") && bib.contains("url = {https://example.org/blog/post?id=3}") && bib.contains("urldate = {20"), "{bib}");
     assert_eq!(e.post("saveSingleFile", &json!({ "sessionID": "s3" })).0, 501);
     e.checks();
 }

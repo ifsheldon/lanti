@@ -9,7 +9,7 @@ pub const OFFERED: [&str; 9] = ["article", "inproceedings", "book", "incollectio
 pub fn venue(kind: &str) -> &'static str {
     match kind {
         "inproceedings" | "conference" | "incollection" | "inbook" => "booktitle",
-        "book" | "proceedings" | "manual" | "booklet" => "publisher",
+        "book" | "proceedings" | "manual" | "booklet" | "software" | "dataset" => "publisher",
         "phdthesis" | "mastersthesis" | "thesis" => "school",
         "techreport" | "report" => "institution",
         "misc" | "online" | "unpublished" => "howpublished",
@@ -26,6 +26,7 @@ pub fn fields(kind: &str) -> &'static [&'static str] {
         "incollection" | "inbook" => &["editor", "publisher", "pages"],
         "book" => &["edition", "isbn"],
         "techreport" => &["number"],
+        "software" | "dataset" => &["version"],
         "unpublished" | "misc" => &["note"],
         _ => &[],
     }
