@@ -8,9 +8,9 @@
 //! article's own (the translator searches the whole file, joining every article's), and an
 //! author with no first name gets none (the translator's gives "null").
 
-use crate::item::{Attachment, Creator, Item, clean_author, str_to_iso, trim_internal};
+use crate::item::{Attachment, Creator, Item, clean_author, str_to_iso};
 use crate::pattern::re;
-use crate::utilities::capitalize_title;
+use crate::text::{capitalize_title, trim_internal};
 use crate::xml::{self, N, select, xpath_text};
 use crate::{Format, Reader, Source};
 use regex::Regex;

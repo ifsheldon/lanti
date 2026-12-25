@@ -10,6 +10,7 @@
 //! Licensed under the GNU Affero General Public License, version 3 or later.
 
 use super::schema::ITEM_TYPES;
+use crate::text::{first_ws_to_space, is_ascii_word, is_dash, js_trim, percent_decode, trim_internal};
 use regex::Regex;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -267,11 +268,6 @@ impl Item {
     }
 }
 
-/// JavaScript's `String.prototype.trim`: Unicode white space and line terminators, and U+FEFF.
-pub fn js_trim(s: &str) -> &str {
-    s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
-}
-
 /// `Zotero.Translate._cleanTitle`.
 fn clean_title(title: &str, item_type: &str) -> String {
     if item_type == "book" || item_type == "bookSection" {
@@ -318,14 +314,6 @@ fn short_title(title: &str) -> Option<String> {
         t.push_str(close);
     }
     Some(t)
-}
-
-pub(crate) fn is_dash(c: char) -> bool {
-    matches!(c, '-' | '\u{AD}' | '\u{2010}'..='\u{2015}' | '\u{2043}' | '\u{2212}')
-}
-
-pub(crate) fn is_ascii_word(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_'
 }
 
 /// The ISBNs in a string, each valid one as ISBN-13, without repeats: the clean-up in
@@ -613,18 +601,6 @@ fn entity(e: &str) -> Option<char> {
     })
 }
 
-/// `ZU.trimInternal`: white space runs as one space, the ends trimmed.
-pub fn trim_internal(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for w in s.split(|c: char| c.is_whitespace() || c == '\u{feff}').filter(|w| !w.is_empty()) {
-        if !out.is_empty() {
-            out.push(' ');
-        }
-        out.push_str(w);
-    }
-    out
-}
-
 /// `ZU.capitalizeName`: a part of a name written all in capitals or all in lowercase gets a
 /// capital at its start and after any non-letter (`O'NEAL` → `O'Neal`, `van` → `Van`); mixed
 /// case is left alone.
@@ -712,15 +688,6 @@ pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
         first = Some(out.replace(" -", "-").trim().to_string());
     }
     Creator { first, last: Some(last), kind: kind.into(), single: false }
-}
-
-/// Only the first run of white space made one space (`replace(/[\s\u00A0]+/, ' ')`; U+00A0 is
-/// white space to `char::is_whitespace` too).
-pub fn first_ws_to_space(s: &str) -> String {
-    match s.split_once(char::is_whitespace) {
-        Some((head, rest)) => format!("{head} {}", rest.trim_start()),
-        None => s.to_string(),
-    }
 }
 
 /// `author.replace(/\.([^ ])/, ". $1")`: the first period followed by something else than a space.
@@ -1011,26 +978,6 @@ pub fn clean_doi(s: &str) -> Option<String> {
         start = i + 1;
     }
     None
-}
-
-/// `%XX` escapes decoded, as JavaScript's `decodeURIComponent`; `None` when they aren't valid UTF-8
-/// or are malformed.
-pub fn percent_decode(s: &str) -> Option<String> {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' {
-            // Digits only: `from_str_radix` alone would take a sign (`%+1`).
-            let hex = s.get(i + 1..i + 3).filter(|h| h.bytes().all(|b| b.is_ascii_hexdigit()))?;
-            out.push(u8::from_str_radix(hex, 16).ok()?);
-            i += 3;
-        } else {
-            out.push(b[i]);
-            i += 1;
-        }
-    }
-    String::from_utf8(out).ok()
 }
 
 // The schema's tables, looked up.

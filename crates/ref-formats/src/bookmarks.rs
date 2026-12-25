@@ -9,8 +9,9 @@
 //! have: each is written as its two quoted forms. The folders (Zotero's collections) are left
 //! out: an item has nowhere to say it is in one.
 
-use crate::item::{Item, civil, trim_internal, unescape_html};
+use crate::item::{Item, civil, unescape_html};
 use crate::pattern::re;
+use crate::text::trim_internal;
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;

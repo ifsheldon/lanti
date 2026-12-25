@@ -21,6 +21,7 @@
 
 use crate::latex;
 use crate::names::{self, Person};
+use crate::text::collapse_ws;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
@@ -690,18 +691,6 @@ pub(crate) fn balanced(s: &str) -> bool {
         }
     }
     depth == 0
-}
-
-/// White space runs, line breaks too, as one space; the ends trimmed.
-pub fn collapse_ws(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for w in s.split_whitespace() {
-        if !out.is_empty() {
-            out.push(' ');
-        }
-        out.push_str(w);
-    }
-    out
 }
 
 /// How the canonical text orders two fields.

@@ -41,6 +41,7 @@ mod refworks;
 mod ris;
 pub mod schema;
 pub mod tagged;
+pub mod text;
 mod utilities;
 mod wos;
 pub mod marc;

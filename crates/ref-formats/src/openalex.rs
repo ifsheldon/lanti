@@ -7,7 +7,7 @@
 
 use crate::csl::{json_text, one_or_many};
 use crate::item::{Attachment, Item, clean_author, clean_doi};
-use crate::utilities::capitalize_title;
+use crate::text::capitalize_title;
 use crate::{Format, Reader, Source};
 use serde_json::Value;
 

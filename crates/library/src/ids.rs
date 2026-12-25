@@ -3,7 +3,8 @@
 //! spellings of one paper compare equal (spec 7.2).
 
 use crate::bibtex::Entry;
-use lanti_ref_formats::item::{clean_doi, clean_isbn, percent_decode, to_isbn13};
+use lanti_ref_formats::item::{clean_doi, clean_isbn, to_isbn13};
+use lanti_ref_formats::text::percent_decode;
 use regex::Regex;
 use std::sync::OnceLock;
 

@@ -9,9 +9,10 @@
 //! key as `ID`, `extra` as `M2`, an editor of a type RIS gives none as `ED`.
 
 use crate::fieldmap::{self, Map, by, by_default};
-use crate::item::{Attachment, Creator, Item, clean_doi, is_date_field, js_trim, note_html, percent_decode, run_together, str_to_date, unescape_html};
+use crate::item::{Attachment, Creator, Item, clean_doi, is_date_field, note_html, run_together, str_to_date, unescape_html};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar, Held, split_tags};
+use crate::text::{js_trim, percent_decode};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::borrow::Cow;
@@ -930,7 +931,7 @@ fn tag_line(out: &mut String, tag: &str, value: &str) {
 
 /// A text on one line.
 fn one_line(s: &str) -> String {
-    crate::item::trim_internal(s)
+    crate::text::trim_internal(s)
 }
 
 /// `doExport` for one item ([`Item::to_write`]).

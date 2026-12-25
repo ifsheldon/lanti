@@ -13,7 +13,7 @@ use lanti_library::ingest::Staged;
 use lanti_library::ingest::dup::{Index, Rule};
 use lanti_library::item::{self, ASSETS_DIR, BIB_FILE};
 use lanti_library::{AnnotationFile, Error, Item, Library, Lock, Metadata, Result, clone, guard};
-use lanti_ref_formats::bibtex::collapse_ws;
+use lanti_ref_formats::text::collapse_ws;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

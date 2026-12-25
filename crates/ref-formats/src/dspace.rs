@@ -7,7 +7,8 @@
 //! Public License, version 3 or later. One change: a file with several `dim` records (an
 //! OAI-PMH list) gives an item for each; the translator reads a whole file as one record.
 
-use crate::item::{Attachment, Item, clean_author, trim_internal};
+use crate::item::{Attachment, Item, clean_author};
+use crate::text::trim_internal;
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 

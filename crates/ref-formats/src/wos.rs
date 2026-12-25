@@ -7,9 +7,9 @@
 //! licensed under the GNU Affero General Public License, version 3 or later. Titles are left in
 //! the capitals they come in, as in Zotero (its `capitalizeTitles` preference is off by default).
 
-use crate::item::{Item, clean_author, clean_doi, trim_internal};
+use crate::item::{Item, clean_author, clean_doi};
 use crate::pattern::re;
-use crate::utilities::capitalize_title;
+use crate::text::{capitalize_title, trim_internal};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
