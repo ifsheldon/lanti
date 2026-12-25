@@ -5,11 +5,11 @@
 //! added to the state and remembers one is added here too.
 
 use super::back::{Back, News};
-use super::fields::moved_to;
 use super::{Pick, annotations, collections, reffile};
 use crate::app::App;
 use lanti_library::Collection;
 use lanti_library::transfer::What;
+use lanti_library::tree::Moves;
 use lanti_library::whereabouts::Elsewhere;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -46,10 +46,11 @@ impl Went {
 
     /// Where the folder or file at `path` is now; none: where it was.
     pub(super) fn path(&self, path: &Path) -> Option<PathBuf> {
-        self.folders.iter().find_map(|(from, to)| {
-            let name = path.strip_prefix(from).ok().and_then(|rest| self.files.iter().find(|(f, _)| rest.as_os_str() == f.as_str()));
-            name.map_or_else(|| moved_to(path, from, to), |(_, now)| Some(to.join(now)))
-        })
+        let named = |(from, to): &(PathBuf, PathBuf)| {
+            let rest = path.strip_prefix(from).ok()?;
+            self.files.iter().find(|(f, _)| rest.as_os_str() == f.as_str()).map(|(_, now)| to.join(now))
+        };
+        self.folders.iter().find_map(named).or_else(|| Moves::of(&self.folders).follow(path))
     }
 
     /// What `what` of the project at `root` is now, and in which project; none: what it was.

@@ -12,6 +12,7 @@ use super::went::Went;
 use super::{Failed, TABLE, detail, reload_items};
 use crate::app::App;
 use crate::edit::Closing;
+use lanti_library::tree::Moves;
 use lanti_library::{Error, Item, edit};
 use reader_i18n::t;
 use rune::Tx;
@@ -77,12 +78,14 @@ impl Edits {
     /// Items are elsewhere now perhaps: what is being typed in them goes on there.
     pub(super) fn went(&mut self, w: &Went) {
         self.open.iter_mut().map(|e| &mut e.item).chain(self.ahead.iter_mut().map(|(_, to)| to)).for_each(|dir| w.follow(dir));
-        self.ahead.extend(w.folders.iter().cloned());
+        // Before those there: of two moves from one folder the last here counts, and the list
+        // still shows what was in it at the first.
+        self.ahead.splice(0..0, w.folders.iter().cloned());
     }
 
     /// Where the item a row has in `dir` is.
     pub(super) fn now(&self, dir: &Path) -> PathBuf {
-        self.ahead.iter().find_map(|(from, to)| moved_to(dir, from, to)).unwrap_or_else(|| dir.to_path_buf())
+        Moves::of(&self.ahead).follow(dir).unwrap_or_else(|| dir.to_path_buf())
     }
 
     /// The rows are as the disk is.
@@ -94,13 +97,6 @@ impl Edits {
     pub fn trashed(&mut self, dirs: &[PathBuf]) {
         self.open.retain(|e| !dirs.contains(&e.item));
     }
-}
-
-/// Where `item` is once the folder `from`, its own or one above it, is `to`; none: where it was.
-pub(super) fn moved_to(item: &Path, from: &Path, to: &Path) -> Option<PathBuf> {
-    let rest = item.strip_prefix(from).ok()?;
-    // Joined with nothing, a path gains a slash at its end.
-    Some(if rest.as_os_str().is_empty() { to.to_path_buf() } else { to.join(rest) })
 }
 
 /// The item whose details show: none when another tab does, nor with several selected.
