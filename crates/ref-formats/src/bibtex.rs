@@ -36,8 +36,9 @@ pub const VENUES: [&str; 7] = ["journal", "journaltitle", "booktitle", "howpubli
 /// Fields whose text is an identifier or a path, never LaTeX.
 const VERBATIM: &[&str] = &["url", "doi", "file", "eprint"];
 
-/// How long macros put together may get, in bytes: 30 `@string`s each twice the last would be a
-/// gigabyte, and 400 KB of `title = s # s # …` took 2 GB.
+/// How much text macros may put into a value, in bytes: 30 `@string`s each twice the last would be
+/// a gigabyte, 400 KB of `title = s # s # …` took 2 GB, and one macro of 1 MB that 3,000 entries
+/// name 3 GB.
 const LONGEST: usize = 4096;
 
 /// How many fields an entry may have; the fullest have some fifty. Each is compared with all before
@@ -89,8 +90,8 @@ impl Value {
         latex::clean(&self.latex())
     }
 
-    /// Write the macros `strings` defines in place of their names. Where several are put together
-    /// they are together no longer than [`LONGEST`], or the value stays as it is.
+    /// Write the macros `strings` defines in place of their names, unless together they are longer
+    /// than [`LONGEST`]: then the value stays as it is.
     fn expand(&mut self, strings: &Strings) {
         let (mut found, mut len) = (Vec::new(), 0);
         for (i, p) in self.parts.iter().enumerate() {
@@ -99,7 +100,7 @@ impl Value {
             {
                 let text = v.latex();
                 len += text.len();
-                if len > LONGEST && self.parts.len() > 1 {
+                if len > LONGEST {
                     return;
                 }
                 found.push((i, text.into_owned()));

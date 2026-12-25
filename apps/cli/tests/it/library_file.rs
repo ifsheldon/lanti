@@ -147,6 +147,10 @@ fn macros_and_accents_read() {
     assert!(ris.contains("  - Proceedings of Y\r\n") && ris.contains("AU  - Novak, Štefan\r\n"), "{v}");
     let o = Command::new(crate::common::bin()).args(["lib", "add"]).arg(d.join("a.bib")).current_dir(&p).env("RUNE_DIRS_ROOT", &root).env("LANTI_NET_FAKE", &d).output().unwrap();
     assert!(o.status.success() && read(&p, "refs/k1/ref.bib").contains("booktitle = {Proceedings of Y}"));
+    // One of 1 MB in 3,000 entries was 3 GB: a very long one stays a name.
+    std::fs::write(d.join("long.bib"), format!("@string{{s = {{{}}}}}\n@misc{{a, title = s}}\n", "x".repeat(5000))).unwrap();
+    let (v, _) = json(&d, &["convert", "long.bib", "--to", "ris"]);
+    assert!(v["text"].as_str().is_some_and(|t| t.contains("TI  - s\r\n")), "{v}");
 }
 
 /// The bytes that change are those of the field: a CRLF file stays one, and the file its links'.
