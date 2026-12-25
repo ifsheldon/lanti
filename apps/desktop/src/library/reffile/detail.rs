@@ -3,8 +3,9 @@
 //! the file as it is in memory, Esc puts it back; Save writes the file. A blank value takes the
 //! field out.
 
-use super::super::field_editor::{self, AUTHORS, Field, Typed, all_authors, editor, in_place, value_cell, with_error, with_more};
-use super::super::{blank, detail_fields};
+use super::super::detail_fields::{self, KEY};
+use super::super::field_editor::{self, AUTHORS, Field, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
+use super::super::blank;
 use super::doc::Editing;
 use super::{Doc, TABLE, change, commit, doc, doc_mut, find};
 use crate::app::App;
@@ -16,8 +17,6 @@ use rune::{El, ScrollSpec, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 
-/// The citation key, among the fields.
-pub const KEY: &str = ".key";
 const KIND: &str = "file-kind";
 const ADD: &str = "file-add-field";
 /// Fields offered when an entry hasn't got them; any other is typed.
@@ -32,15 +31,6 @@ fn source(e: &Entry, field: &str) -> String {
 /// A field's name, as the library's details have it.
 pub fn field_label(name: &str) -> String {
     if name == "title" { t::library_col_title().to_string() } else { detail_fields::name(name).into_owned() }
-}
-
-/// A value that reads from the left in Arabic too, as its parts would change places: a DOI, pages.
-pub fn code(field: &str, words: El) -> El {
-    let code = matches!(field, KEY | "doi" | "url" | "eprint" | "pages" | "number" | "volume" | "date" | "isbn" | "issn" | "crossref" | "xref" | "file");
-    match crate::i18n::direction() {
-        rune::Direction::Rtl if code => words.dir(rune::Direction::Ltr).align(rune::Align::End),
-        _ => words,
-    }
 }
 
 fn field_key(field: &str) -> String {

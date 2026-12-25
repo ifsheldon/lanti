@@ -5,7 +5,7 @@
 
 use super::detail_fields::{self, ABSTRACT, TYPE};
 use super::blank;
-use super::field_editor::{self, AUTHORS, Typed, all_authors, editor, in_place, value_cell, with_error, with_more};
+use super::field_editor::{self, AUTHORS, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
 use super::fields::{self, Editor, What};
 use crate::app::App;
 use crate::tokens;
@@ -307,12 +307,12 @@ fn key_field(s: &App, item: &Item, copy: El, k: &Kit, dark: bool) -> El {
         let input = text_input(&f.edit, k.ty.mono).key(KEY_FIELD).single_line().label(t::library_rename_key());
         return in_place(editor(input, f, Editor { item: item.dir.clone(), what: What::Key }, k), "library-key-error", f, k);
     }
+    let words = code(detail_fields::KEY, text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate());
     // Another project's is renamed there: here only links to it would follow.
     if !super::ON_DISK || item.outside {
-        return row().w_full().min_h(28.0).gap(4.0).center_y().child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0)).child(copy);
+        return row().w_full().min_h(28.0).gap(4.0).center_y().child(words.grow(1.0).shrink().min_w(0.0)).child(copy);
     }
     let dir = item.dir.clone();
-    let words = text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate();
     let key = value_cell("library-v-key", t::library_rename_key(), item.key.clone(), words, k.ty.mono, k)
         .shrink()
         .min_w(0.0)
@@ -348,7 +348,7 @@ fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font:
     // An empty field is blank space, not a dash: the outline and pencil on hover and focus say
     // it can be filled (`value_cell`), and a screen reader hears "Empty".
     // Between words where there are any; a DOI, a URL or one endless word has none.
-    let value = text(shown.clone()).font(font).color(ink).wrap_anywhere();
+    let value = code(field, text(shown.clone()).font(font).color(ink).wrap_anywhere());
     if !super::ON_DISK {
         return row().w_full().min_h(28.0).py(4.0).items_start().child(value.grow(1.0).shrink().min_w(0.0).selectable(true));
     }

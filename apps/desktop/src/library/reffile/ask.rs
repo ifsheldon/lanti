@@ -4,7 +4,9 @@
 //! another app wrote the file.
 
 use super::super::ask;
-use super::detail::{KEY, code, field_label};
+use super::super::detail_fields::KEY;
+use super::super::field_editor::code;
+use super::detail::field_label;
 use super::{Doc, change, delete, failed, find, go_on, load, load_over, save, show, write_made};
 use crate::app::App;
 use crate::edit::Closing;
