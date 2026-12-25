@@ -13,7 +13,7 @@ use crate::text::trim_internal;
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 
-pub const FORMAT: Format = Format { id: "dspace-dim", name: "DSpace Intermediate Metadata", extensions: &["xml"], detect, reader: Reader::Xml { record: &[], read } };
+pub const FORMAT: Format = Format { id: "dspace-dim", name: "DSpace Intermediate Metadata", extensions: &["xml"], detect, reader: Reader::Xml { record: &["dim"], read } };
 
 const DIM: &str = "http://www.dspace.org/xmlns/dspace/dim";
 const METS: &str = "http://www.loc.gov/METS/";
