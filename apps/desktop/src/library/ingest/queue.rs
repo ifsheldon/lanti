@@ -96,11 +96,10 @@ pub struct Queue {
     pub(super) shared: Arc<Mutex<Shared>>,
 }
 
-/// A job finished: what came of it, and why its annotations couldn't follow a replaced PDF.
+/// A job finished: what came of it.
 pub struct Done {
     pub(super) job: Job,
     pub(super) result: Result<Added, AddError>,
-    pub(super) moved: Option<String>,
 }
 
 impl Job {
@@ -305,7 +304,7 @@ impl Queue {
         if let Err(e) = crate::background::spawn("library-ingest", move || work(shared)) {
             let mut sh = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             sh.running = false;
-            let failed: Vec<Done> = sh.jobs.drain(..).map(|job| Done { job, result: Err(AddError::Failed(lanti_library::Error::new("io", e.to_string()))), moved: None }).collect();
+            let failed: Vec<Done> = sh.jobs.drain(..).map(|job| Done { job, result: Err(AddError::Failed(lanti_library::Error::new("io", e.to_string()))) }).collect();
             sh.results.extend(failed);
         }
     }
@@ -467,12 +466,10 @@ pub(super) fn no_collection(root: &Path, collection: &Collection) -> lanti_libra
 /// The worker has something for the windows: they are woken for the first of what waits, and take
 /// the rest with it (`Back::pump_ingest`).
 fn finish(shared: &Mutex<Shared>, job: &Job, result: Result<Added, AddError>) {
-    // Why a replaced PDF's annotations couldn't be found again in the new one.
-    let moved = result.as_ref().ok().and_then(|a| a.relocated.as_ref()?.as_ref().err()).map(ToString::to_string);
     let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     // As it is now: what it goes into may have been renamed since.
     let job = sh.going.extract_if(.., |j| j.id == job.id).next().unwrap_or_else(|| job.clone());
-    let d = Done { job, result, moved };
+    let d = Done { job, result };
     // Its collection is there now, and so are those it is in.
     if d.job.unmade > 0 && d.result.is_ok() {
         let made = &d.job.opts.collection;

@@ -10,7 +10,7 @@ use reader_i18n::t;
 use lanti_library::Collection;
 use lanti_library::ingest::folder::Found;
 use lanti_library::ingest::{self, AddOptions, Input, Request};
-use rune::{TextEdit, Tx};
+use rune::Tx;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -179,9 +179,10 @@ pub(in crate::library) fn beside(s: &App, item: &lanti_library::Item) -> Collect
     item.place_in(&picked).unwrap_or(&item.collection).clone()
 }
 
-/// A PDF dropped on an item: its attachment when it has none (spec 7.1); otherwise, and for
-/// anything else, as if dropped beside it, in its collection.
-pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
+/// A PDF dropped on the item whose row is `id`: its attachment when it has none (spec 7.1);
+/// otherwise, and for anything else, as if dropped beside it, in its collection.
+pub fn drop_on_item(s: &mut App, files: &[PathBuf], id: &str) {
+    let Some(&index) = s.library.data.as_ref().and_then(|d| d.by_id.get(id)) else { return drop_files(s, files, None) };
     if exchange::dropped(s, files, index) {
         return;
     }
@@ -282,24 +283,18 @@ pub fn import(s: &mut App, content: &rune::ClipboardContent) {
 
 /// Add…'s field: Return adds what's in it (the field closes), or says under it why it can't.
 pub fn submit_field(s: &mut App, tx: &mut Tx) {
-    let Some((edit, _)) = &s.library.ingest.field else { return };
-    match requests_in(&edit.text) {
+    let Some(f) = &mut s.library.ingest.field else { return };
+    match requests_in(&f.edit.text) {
         Ok(reqs) => {
             s.library.ingest.field = None;
             enqueue_picked(s, reqs);
             tx.focus(TABLE, false);
         }
-        Err(why) => {
-            if let Some((_, err)) = &mut s.library.ingest.field {
-                *err = Some(why.to_string());
-            }
-        }
+        Err(why) => f.fail(why.to_string()),
     }
 }
 
 pub fn open_field(s: &mut App, tx: &mut Tx) {
-    if s.library.ingest.field.is_none() {
-        s.library.ingest.field = Some((TextEdit::new(""), None));
-    }
+    s.library.ingest.field.get_or_insert_default();
     tx.focus_when_shown(FIELD, false);
 }

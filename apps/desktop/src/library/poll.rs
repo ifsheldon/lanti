@@ -34,7 +34,8 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= remember::poll(s, tx);
     changed |= shelf::poll(s, tx);
     changed |= clip::poll(s, tx);
-    changed |= first_run::poll(s);
+    changed |= projects::poll(s);
+    changed |= first_run::poll(s, tx);
     changed |= export::poll(s);
     changed |= exchange::poll(s);
     changed |= folder::poll(s, tx);
@@ -44,6 +45,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= default_files::news();
     changed |= super::import::news();
     changed |= notice::poll(s, tx);
+    undo::poll(s, tx);
     detail::poll(s);
     #[cfg(not(target_arch = "wasm32"))]
     {

@@ -9,9 +9,10 @@
 //! one is made (`links`), which only Settings has.
 
 use super::jobs::Job;
-use super::projects::Refused;
+use super::projects::{self, Refused};
 use crate::app::App;
 use crate::tokens;
+use lanti_library::Error;
 use lanti_library::transfer::Mode;
 use reader_i18n::t;
 use rune::{Align, El, TextEdit, Tx, col, row, text, text_input};
@@ -71,6 +72,8 @@ pub struct Form {
     pub papers: Option<usize>,
     /// They are being counted: a big folder on a slow disk takes its time.
     pub counting: Option<Job<usize>>,
+    /// The library being made there.
+    pub making: Option<Making>,
     pub name: TextEdit,
     /// Make this the app that opens PDFs. Off: the default app is the person's own business, not
     /// something a Return changes on its way.
@@ -88,11 +91,19 @@ pub struct Form {
     pub settings_name: TextEdit,
 }
 
+/// The folder at `dir` on its way to being the library.
+pub struct Making {
+    dir: PathBuf,
+    /// It was a project already.
+    had: bool,
+    job: Job<Result<(), Error>>,
+}
+
 impl Default for Form {
     fn default() -> Form {
         let name = TextEdit::new(user_name().unwrap_or_default());
         let folder = TextEdit::new(default_folder().map_or_default(|p| shown_path(&p)));
-        let mut f = Form { at: None, again: false, short: false, fresh: false, folder, papers: None, counting: None, name: name.clone(), pdf: false, files: false, tools: true, stay: false, error: None, settings_name: name };
+        let mut f = Form { at: None, again: false, short: false, fresh: false, folder, papers: None, counting: None, making: None, name: name.clone(), pdf: false, files: false, tools: true, stay: false, error: None, settings_name: name };
         super::welcome::start(&mut f);
         f
     }
@@ -138,9 +149,13 @@ pub(super) fn existing(s: &App) -> bool {
     typed_folder(s).is_some_and(|p| is_project(&p))
 }
 
-/// The folder's project made or taken, and made the global one, the library behind the welcome.
-/// A folder that can't be used says why under it: false.
+/// The folder's project made or taken, and made the global one, the library behind the welcome: true
+/// when it is that already, else the welcome goes on once it's done (`made`). A folder that can't
+/// be used says why under it.
 pub(super) fn complete(s: &mut App) -> bool {
+    if s.library.first.making.is_some() {
+        return false;
+    }
     let Some(dir) = typed_folder(s) else {
         s.library.first.error = Some(Refused { words: t::library_choose_a_folder().to_string(), settings: false });
         return false;
@@ -150,24 +165,33 @@ pub(super) fn complete(s: &mut App) -> bool {
     if had && s.library.global.as_ref() == Some(&dir) {
         return true;
     }
-    if let Err(e) = super::use_folder(&dir, true, s.library.back.known().unread) {
+    let (to, anew) = (dir.clone(), s.library.back.known().unread);
+    let job = Job::spawn("library-project", move || projects::use_folder(&to, true, anew));
+    s.library.first.making = Some(Making { dir, had, job });
+    false
+}
+
+/// The library is there, or it couldn't be made.
+fn made(s: &mut App, dir: PathBuf, had: bool, r: Result<(), Error>, tx: &mut Tx) {
+    if let Err(e) = r {
         tracing::warn!("couldn't set up the library at {}: {e}", dir.display());
+        s.library.back.refuse();
         let words = || if !had && cant_be_made(&e, &dir) { t::library_cant_make_folder().to_string() } else { t::library_couldnt_make(super::why::why(&e)) };
         s.library.first.error = Some(Refused::new(&e, &dir).unwrap_or_else(|| Refused { words: words(), settings: false }));
-        return false;
+        return;
     }
     s.library.first.fresh = !had;
     s.library.first.error = None;
-    s.library.back.read_registry();
-    s.library.take_projects();
-    super::switch(s, dir);
-    true
+    // What was typed since isn't where it is.
+    s.library.first.folder = TextEdit::new(shown_path(&dir));
+    projects::added(s, dir);
+    super::welcome::placed(s, tx);
 }
 
 /// `dir`, or what is to be in it, couldn't be made for where it is or what it's called. Not found is
 /// said of it too: Windows says that of a name with characters no name may have, and of a drive
 /// that isn't there.
-fn cant_be_made(e: &lanti_library::Error, dir: &Path) -> bool {
+fn cant_be_made(e: &Error, dir: &Path) -> bool {
     let kind = e.os_error.map(|n| std::io::Error::from_raw_os_error(n).kind());
     matches!(kind, Some(ErrorKind::NotFound | ErrorKind::InvalidFilename | ErrorKind::NotADirectory)) && e.path.as_ref().is_some_and(|p| p.starts_with(dir))
 }
@@ -184,12 +208,18 @@ pub(super) fn change(_s: &mut App, tx: &mut Tx) {
     });
 }
 
-/// The folder's papers counted.
-pub(super) fn poll(s: &mut App) -> bool {
+/// The folder's papers counted, or the library made there.
+pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let f = &mut s.library.first;
-    let Some(n) = f.counting.as_ref().and_then(Job::poll) else { return false };
-    f.counting = None;
-    f.papers = Some(n.unwrap_or(0));
+    let counted = f.counting.as_ref().and_then(Job::poll);
+    if let Some(n) = &counted {
+        f.counting = None;
+        f.papers = Some(n.as_ref().copied().unwrap_or(0));
+    }
+    let Some(r) = f.making.as_ref().and_then(|m| m.job.poll()) else { return counted.is_some() };
+    if let Some(m) = f.making.take() {
+        made(s, m.dir, m.had, r.flatten(), tx);
+    }
     true
 }
 

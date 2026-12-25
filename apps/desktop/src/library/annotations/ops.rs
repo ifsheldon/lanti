@@ -184,6 +184,14 @@ fn id_of(s: &App, i: usize, r: Ref) -> Option<Rc<str>> {
     mode(s, i)?.shown.refs.iter().find(|(x, _, _)| *x == r).map(|(_, id, _)| Rc::clone(id))
 }
 
+/// Words that couldn't be written and have no field to stay in, under the error that says why.
+pub(in crate::library) fn give_back(s: &mut App, words: &str) {
+    if let Some(e) = &mut s.edit.error {
+        e.push('\n');
+        e.push_str(words);
+    }
+}
+
 fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: String) -> Option<OpResult> {
     if refused(s, i) {
         return None;
@@ -204,9 +212,8 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     let Some(redraw) = change(s, i, write, |_| Step::of(&id, Some(before.clone()), Some(after.clone()))) else {
         // A note's bubble is closed by now: the words typed in it are given back with why. (A text
         // box stays open.)
-        if let (Some(e), Some(words)) = (&mut s.edit.error, markup.contents.filter(|_| before.get("comment") != after.get("comment") && !matches!(markup.shape, Shape::FreeText { .. }))) {
-            e.push('\n');
-            e.push_str(&words);
+        if let Some(words) = markup.contents.filter(|_| before.get("comment") != after.get("comment") && !matches!(markup.shape, Shape::FreeText { .. })) {
+            give_back(s, &words);
         }
         return None;
     };

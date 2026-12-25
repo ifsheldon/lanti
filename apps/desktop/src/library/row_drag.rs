@@ -111,7 +111,7 @@ fn dragged(s: &mut App, id: &str, d: &Drag, tx: &mut Tx) {
         return;
     }
     if s.library.row_drag.is_none() {
-        if d.phase == Phase::Down || d.dx.hypot(d.dy) <= SLOP || !super::can_add(s) || s.settings.open {
+        if d.phase == Phase::Down || d.dx.hypot(d.dy) <= SLOP || !super::can_add(s) {
             tx.live_only();
             return;
         }

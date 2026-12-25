@@ -57,9 +57,11 @@ fn disclosure(path: &str, open: bool, has_children: bool, k: &Kit) -> El {
         .focusable(false)
         .child(icon(if open { &ic::CHEVRON_DOWN } else { &ic::CHEVRON_RIGHT }, 16.0).color(k.c.icon_muted).mirror_in_rtl())
         .on_press(move |s: &mut App, _tx: &mut Tx| {
-            let f = &mut s.library.folded;
-            if !f.remove(&path) {
-                f.insert(path.clone());
+            if let Some(root) = s.library.current.clone() {
+                let f = s.library.folded.entry(root).or_default();
+                if !f.remove(&path) {
+                    f.insert(path.clone());
+                }
             }
         })
 }
@@ -147,6 +149,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
             }
             // Rows under a folded collection stay out.
             let mut hide_below: Option<usize> = None;
+            let folded = st.folded.get(&d.lib.project.root);
             for n in &d.tree {
                 // Deleted, its Undo still possible: out of view with what's under it.
                 if trash.hides_collection(&d.lib.project.root, &n.path) {
@@ -158,7 +161,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     }
                     hide_below = None;
                 }
-                let open = dragging || !st.folded.contains(&n.path);
+                let open = dragging || folded.is_none_or(|f| !f.contains(&n.path));
                 if !open {
                     hide_below = Some(n.depth);
                 }

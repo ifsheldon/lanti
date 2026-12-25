@@ -3471,6 +3471,10 @@ library-moved-collection-to-recycle-bin = { $count ->
 }
 library-couldnt-watch = Die Ordner der Bibliothek können nicht überwacht werden: Änderungen außerhalb der App erscheinen, wenn du das Projekt erneut öffnest
 library-couldnt-relocate = Die Anmerkungen von { $key } konnten nicht ins neue PDF übernommen werden
+library-couldnt-find-annotations = { $count ->
+    [one] { $count } Anmerkung von { $key } wurde im neuen PDF nicht gefunden
+   *[other] { $count } Anmerkungen von { $key } wurden im neuen PDF nicht gefunden
+}
 library-rename-key = Zitierschlüssel umbenennen
 library-key-invalid = Ein Zitierschlüssel besteht aus Buchstaben, Ziffern, _ - und . und beginnt mit einem Buchstaben oder einer Ziffer.
 library-key-too-long = Ein Zitierschlüssel hat höchstens { $max } Zeichen.

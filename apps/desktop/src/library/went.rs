@@ -5,11 +5,11 @@
 //! added to the state and remembers one is added here too.
 
 use super::back::{Back, News};
-use super::fields::moved_to;
 use super::{Pick, annotations, collections, reffile};
 use crate::app::App;
 use lanti_library::Collection;
 use lanti_library::transfer::What;
+use lanti_library::tree::Moves;
 use lanti_library::whereabouts::Elsewhere;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -46,10 +46,11 @@ impl Went {
 
     /// Where the folder or file at `path` is now; none: where it was.
     pub(super) fn path(&self, path: &Path) -> Option<PathBuf> {
-        self.folders.iter().find_map(|(from, to)| {
-            let name = path.strip_prefix(from).ok().and_then(|rest| self.files.iter().find(|(f, _)| rest.as_os_str() == f.as_str()));
-            name.map_or_else(|| moved_to(path, from, to), |(_, now)| Some(to.join(now)))
-        })
+        let named = |(from, to): &(PathBuf, PathBuf)| {
+            let rest = path.strip_prefix(from).ok()?;
+            self.files.iter().find(|(f, _)| rest.as_os_str() == f.as_str()).map(|(_, now)| to.join(now))
+        };
+        self.folders.iter().find_map(named).or_else(|| Moves::of(&self.folders).follow(path))
     }
 
     /// What `what` of the project at `root` is now, and in which project; none: what it was.
@@ -113,17 +114,8 @@ impl Back {
         if w.folders.is_empty() && w.names.is_empty() {
             return;
         }
-        {
-            let mut trash = self.trash.borrow_mut();
-            trash.went(&w.folders);
-            for ((root, from), (there, to)) in &w.names {
-                if let (What::Collection(from), What::Collection(to)) = (from, to)
-                    && root == there
-                {
-                    trash.collection_went(root, &from.to_string(), &to.to_string());
-                }
-            }
-        }
+        self.undo.borrow_mut().went(&w);
+        self.trash.borrow_mut().went(&self.undo.borrow(), &w);
         self.ingest.borrow_mut().went(&w);
         self.clip.borrow_mut().went(&w);
         self.completing.borrow_mut().went(&w);
@@ -170,13 +162,15 @@ pub(super) fn take(s: &mut App, w: &Went) {
     if let Some((_, dir)) = &mut st.reveal_after {
         w.follow(dir);
     }
+    for (root, folded) in &mut st.folded {
+        *folded = std::mem::take(folded).into_iter().map(|mut f| (w.follow_name(root, &mut f), f).1).collect();
+    }
     if let Some(root) = st.current.clone() {
         // The rows are filtered again when the project is read: until then they are the ones that
         // were in it under its old name.
         if let Pick::Collection(c) = &mut st.pick {
             w.follow_name(&root, c);
         }
-        st.folded = std::mem::take(&mut st.folded).into_iter().map(|mut f| (w.follow_name(&root, &mut f), f).1).collect();
         let c = &mut st.collections;
         for name in c.focused.iter_mut().chain(c.naming.iter_mut().flat_map(|n| n.old.iter_mut().chain([&mut n.parent]))) {
             w.follow_name(&root, name);

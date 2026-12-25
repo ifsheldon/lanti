@@ -5,7 +5,7 @@ use super::input::{add_files, ask, enqueue, enqueue_to, is_here, shown_root};
 use super::{Adds, Question};
 use crate::library::reffile::lost_name;
 use crate::library::went::Went;
-use crate::library::{Failed, Pick, fields, name_of, notice, blank, exchange, selected, switch, trash, why};
+use crate::library::{Failed, Pick, actions, name_of, notice, blank, exchange, selected, switch, trash, why};
 use crate::app::App;
 use reader_i18n::t;
 use lanti_library::Collection;
@@ -41,6 +41,8 @@ impl Failure {
 pub struct Away {
     pub(super) root: PathBuf,
     pub(super) added: Vec<PathBuf>,
+    /// The items PDFs were added as: whether those came with annotations is asked about there too.
+    pdfs: Vec<PathBuf>,
     pub(super) tally: Tally,
     /// Another arXiv version of an item there: asked when the person goes to that project.
     pub(super) versions: Vec<(String, Job)>,
@@ -122,7 +124,7 @@ impl Failure {
 
 impl ShowIn {
     pub(in crate::library) fn went(&mut self, w: &Went) {
-        self.reveal.iter_mut().for_each(|dir| w.follow(dir));
+        self.reveal.iter_mut().chain(&mut self.pdfs).for_each(|dir| w.follow(dir));
         for job in &mut self.again {
             job.went(w);
         }
@@ -149,7 +151,7 @@ impl Adds {
             into(w, &mut u.root, &mut u.collection);
         }
         for a in &mut self.away {
-            a.added.iter_mut().for_each(|dir| w.follow(dir));
+            a.added.iter_mut().chain(&mut a.pdfs).for_each(|dir| w.follow(dir));
             a.tally.went(&a.root, w);
             a.versions.iter_mut().for_each(|(key, job)| named(job, key));
             a.failed.iter_mut().for_each(|f| f.went(&a.root, w));
@@ -199,11 +201,12 @@ pub fn arrived(s: &mut App) {
     let st = &mut s.library;
     let Some(root) = st.current.clone().filter(|root| st.back.ingest.borrow().has(root, st.me)) else { return };
     let Some(a) = st.ingest.away.iter_mut().find(|a| a.root == root) else { return };
-    let (added, failed, tally) = (std::mem::take(&mut a.added), std::mem::take(&mut a.failed), std::mem::take(&mut a.tally));
+    let (added, failed, tally, pdfs) = (std::mem::take(&mut a.added), std::mem::take(&mut a.failed), std::mem::take(&mut a.tally), std::mem::take(&mut a.pdfs));
     st.ingest.added = added;
     st.ingest.tally = tally;
     st.ingest.failures = failed;
     say_failures(s);
+    exchange::added(s, pdfs);
 }
 
 /// Add anyway (a duplicate's notice): the same input again, forced, in the project it was for.
@@ -254,7 +257,7 @@ pub fn retry(s: &mut App, _tx: &mut Tx) {
 
 /// What came of an input this window added (`News::Added`), said or asked here.
 pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
-    let Done { job, result, moved } = d;
+    let Done { job, result } = d;
     // The same paper as one deleted here, still within its Undo or on its way: it is wanted.
     let result = match result {
         Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if trash::take_back(s, &dir) == trash::Was::Going => {
@@ -269,16 +272,22 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
     // The current project may still be being read (switched to by a drop on it): what is to be
     // selected in it is once it's in.
     let ready = shown_root(s).is_some() && shown_root(s) == current;
-    // The annotations couldn't follow the replaced PDF: said, whichever project shows.
-    if let (Some(why), Ok(a)) = (&moved, &result) {
-        tracing::warn!("couldn't place {}'s annotations on the new PDF: {why}", a.key);
-        s.library.failed = Some(Failed { title: t::library_couldnt_relocate(&a.key), details: Some(why.clone()), shown: false });
+    // Annotations that couldn't follow a replaced PDF: said, whichever project shows.
+    match result.as_ref().ok().and_then(|a| Some((&a.key, a.relocated.as_ref()?))) {
+        Some((key, Err(e))) => {
+            tracing::warn!("couldn't place {key}'s annotations on the new PDF: {e}");
+            s.library.failed = Some(Failed { title: t::library_couldnt_relocate(key), details: Some(why::why(e)), shown: false });
+        }
+        Some((key, Ok(r))) if r.unlocated > 0 => s.library.failed = Some(Failed { title: t::library_couldnt_find_annotations(r.unlocated as u64, key), details: None, shown: false }),
+        _ => {}
     }
+    let pdf = matches!(job.req.input, Input::Pdf(_));
     if !is_here(s, &job.root) {
         let a = away(&mut s.library.ingest, &job.root);
         match result {
             Ok(added) => {
                 a.tally.added(&job, &added);
+                a.pdfs.extend(pdf.then(|| added.dir.clone()));
                 a.added.push(added.dir);
             }
             Err(AddError::Duplicate { key, dir, .. }) => a.tally.there.push((key, dir)),
@@ -294,8 +303,8 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
         Ok(a) => {
             s.library.ingest.added.push(a.dir.clone());
             s.library.ingest.tally.added(&job, &a);
-            if matches!(job.req.input, Input::Pdf(_)) {
-                exchange::added(s, &a.dir);
+            if pdf {
+                exchange::added(s, vec![a.dir.clone()]);
             }
             if ingest::is_blank(&job.req) {
                 s.library.blank.added(a.dir.clone());
@@ -377,9 +386,7 @@ pub(in crate::library) fn settle(s: &mut App, tx: &mut Tx) {
 /// not from whoever has picked or looked for something else since they asked for it, nor from a
 /// field being typed in.
 fn free(s: &App, tx: &Tx) -> bool {
-    let st = &s.library;
-    let typing = fields::editing(s) || st.ingest.field.is_some() || st.collections.naming.is_some();
-    !st.ingest.went_on && !(typing && tx.text_focused())
+    !s.library.ingest.went_on && !(actions::typing(s) && tx.text_focused())
 }
 
 /// Select the item in `dir` that an add came to, when that is still where the person is.
@@ -429,16 +436,17 @@ fn report_away(s: &mut App, root: &Path) -> bool {
         [one] => Some(one.clone()),
         _ => a.tally.there.first().map(|(_, dir)| dir.clone()),
     };
-    let show = ShowIn { root: a.root, reveal, again: a.versions.into_iter().map(|(_, j)| j).collect() };
+    let show = ShowIn { root: a.root, reveal, pdfs: a.pdfs, again: a.versions.into_iter().map(|(_, j)| j).collect() };
     notice::show(s, notice::sentences(&words), Some(notice::Action::Show(Box::new(show))));
     true
 }
 
-/// A notice's Show: the project some adds went into, what to select there, and the adds that
-/// found another version of an item there, to be asked about there.
+/// A notice's Show: the project some adds went into, what to select there, and what is to be asked
+/// about there: the PDFs added, and the adds that found another version of an item.
 pub struct ShowIn {
     root: PathBuf,
     reveal: Option<PathBuf>,
+    pdfs: Vec<PathBuf>,
     again: Vec<Job>,
 }
 
@@ -449,6 +457,7 @@ pub fn show_in(s: &mut App, show: ShowIn) {
     if let Some(dir) = show.reveal {
         s.library.reveal_after = Some((show.root.clone(), dir));
     }
+    exchange::added(s, show.pdfs);
     for job in show.again {
         enqueue_to(s, show.root.clone(), vec![job.req], job.opts);
     }

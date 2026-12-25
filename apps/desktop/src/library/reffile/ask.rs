@@ -170,10 +170,11 @@ pub fn holds(s: &mut App, how: Closing) -> bool {
         }
         return true;
     }
-    // What was being typed in one of them can't be written: it shows, with why under it.
+    // What was being typed in one of them can't be written: it shows once, with why under it
+    // (`settled`).
     let ids: Vec<u64> = s.library.files.open.iter().map(|d| d.id).collect();
     for id in ids {
-        if !super::commit_in(s, id) {
+        if !super::settled(s, id) {
             show(s, id);
             crate::settings::close(s);
             crate::edit::call_off(s, Some(how));
@@ -384,14 +385,13 @@ fn rekey(r: &Rekey, k: &Kit, layer: &mut Vec<El>) {
                     .border(1.0, c.border_focus)
                     .color(c.text_base)
                     .caret(c.text_base, k.selection())
-                    .on_edit(|s: &mut App| match &mut s.library.files.ask {
-                        Some(Ask::Rekey(_, r)) => &mut r.edit,
-                        _ => &mut s.library.search,
-                    })
-                    .on_submit(|s: &mut App, _: &mut Tx| {
+                    .on_edit_opt(rune::edit_access_opt(|s: &mut App| renames(s).map(|r| &mut r.edit)))
+                    .on_submit(|s: &mut App, tx: &mut Tx| {
                         if let Some(r) = renames(s) {
                             r.take();
                         }
+                        // Not to the first box, which the next Return would untick.
+                        tx.focus(GO, false);
                     })
                     .on_focus_change(move |s: &mut App, on: bool, _: &mut Tx| {
                         if let Some(r) = renames(s).filter(|r| !on && r.at == Some(i)) {
@@ -437,6 +437,10 @@ fn rekey(r: &Rekey, k: &Kit, layer: &mut Vec<El>) {
     let go = |s: &mut App, _: &mut Tx| {
         let Some(Ask::Rekey(id, r)) = &mut s.library.files.ask else { return };
         r.take();
+        if let Some(wrong) = r.rows.iter().find(|r| r.on && !lanti_library::key::is_valid(&r.new)) {
+            r.error = Some(format!("{}: {}", wrong.old, crate::library::why::not_a_key(&wrong.new)));
+            return;
+        }
         let id = *id;
         let keys: Vec<(usize, String)> = r.rows.iter().filter(|r| r.on).map(|r| (r.entry, r.new.clone())).collect();
         match change(s, id, |f| f.rekeyed(&keys)) {

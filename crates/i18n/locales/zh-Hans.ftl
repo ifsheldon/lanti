@@ -3205,6 +3205,7 @@ library-couldnt-recycle = 无法将 { $key } 移到回收站
 library-moved-collection-to-recycle-bin = 已将 { $name } 及其中的 { $count } 个条目移到回收站。
 library-couldnt-watch = 无法监视文献库的文件夹：在应用之外做的改动，要重新打开项目才会显示
 library-couldnt-relocate = 无法把 { $key } 的标注放到新的 PDF 上
+library-couldnt-find-annotations = 在新的 PDF 上找不到 { $key } 的 { $count } 条标注
 library-rename-key = 重命名引用键
 library-key-invalid = 引用键只能用字母、数字、_ - 和 .，并以字母或数字开头。
 library-key-too-long = 引用键最多 { $max } 个字符。

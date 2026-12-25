@@ -14,7 +14,7 @@
 
 use super::jobs::{Asked, Job};
 use super::went::Went;
-use super::{Failed, KnownProject, Load, clip, complete, exchange, export, import, ingest, moves, notice, projects, remember, shelf, trace, trash, watch, why};
+use super::{Failed, KnownProject, Load, clip, complete, exchange, export, import, ingest, moves, notice, projects, remember, shelf, trace, trash, undo, watch, why};
 use crate::windows::{Id, Windows};
 use lanti_library::index::{Index, ReadItem, read_items};
 use lanti_library::listing::Listing;
@@ -103,12 +103,16 @@ pub struct Back {
     pub remember: RefCell<remember::Remember>,
     pub ingest: RefCell<ingest::Queue>,
     pub trash: RefCell<trash::Pending>,
+    /// What can be undone, for a moment.
+    pub(super) undo: RefCell<undo::Undos>,
     pub completing: RefCell<complete::Completing>,
     /// What Copy or Cut took.
     pub clip: RefCell<clip::Clip>,
     /// Items being moved, copied or linked.
     pub moves: RefCell<moves::Moves>,
     pub shelf: RefCell<shelf::Shared>,
+    /// Folders being made projects, or taken as the ones they are.
+    pub(super) adding: RefCell<Asked<projects::Added>>,
     /// Projects' `.bib` files being written.
     pub(super) exporting: RefCell<Asked<export::Outcome>>,
     /// Annotations being written to files, or brought in.
@@ -135,10 +139,12 @@ impl Back {
             remember: RefCell::default(),
             ingest: RefCell::default(),
             trash: RefCell::default(),
+            undo: RefCell::default(),
             completing: RefCell::default(),
             clip: RefCell::default(),
             moves: RefCell::default(),
             shelf: RefCell::default(),
+            adding: RefCell::default(),
             exporting: RefCell::default(),
             exchanging: RefCell::default(),
             import: RefCell::default(),
@@ -220,6 +226,7 @@ impl Back {
         let Some(to) = self.windows.last_used() else { return };
         self.ingest.borrow_mut().hand_over(id, to);
         self.trash.borrow_mut().hand_over(id, to);
+        self.undo.borrow_mut().hand_over(id, to);
         self.moves.borrow_mut().hand_over(id, to);
         self.hand_over_import(id, to);
         self.shelf.borrow_mut().closed(id);

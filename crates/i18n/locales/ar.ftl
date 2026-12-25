@@ -3824,6 +3824,12 @@ library-moved-collection-to-recycle-bin = { $count ->
 }
 library-couldnt-watch = تعذّرت مراقبة مجلدات المكتبة: تظهر التغييرات التي تُجرى خارج التطبيق عند فتح المشروع مرة أخرى
 library-couldnt-relocate = تعذّر وضع تعليقات { $key } على ملف PDF الجديد
+library-couldnt-find-annotations = { $count ->
+    [one] تعذّر العثور على تعليق واحد من تعليقات { $key } في ملف PDF الجديد
+    [two] تعذّر العثور على تعليقين من تعليقات { $key } في ملف PDF الجديد
+    [few] تعذّر العثور على { $count } من تعليقات { $key } في ملف PDF الجديد
+   *[other] تعذّر العثور على { $count } من تعليقات { $key } في ملف PDF الجديد
+}
 library-rename-key = تغيير مفتاح الاستشهاد
 library-key-invalid = يتكوّن مفتاح الاستشهاد من حروف لاتينية وأرقام والرموز _ و- و.، ويبدأ بحرف أو رقم.
 library-key-too-long = لا يزيد مفتاح الاستشهاد على { $max } محرفًا.

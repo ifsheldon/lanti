@@ -1,8 +1,8 @@
 //! The library's neutral hint pill (interaction.md: a confirmation is a neutral hint pill that leaves
 //! with its countdown line; hover pauses it): what was copied or exported, a paper that was there
 //! already with Add anyway, one that may be the same as another. One at a time: a new one takes
-//! the place of the one before. Delete's Undo is the trash's own pill (`trash::pill`), with its
-//! own time, so a notice showing never ends a pending Undo.
+//! the place of the one before. What can be undone has pills
+//! of its own (`undo`), with their own time, so a notice showing never ends an Undo.
 
 use super::went::Went;
 use crate::app::App;
@@ -25,8 +25,6 @@ pub enum Action {
     Settings,
     /// The annotations these papers' PDFs came with, into the library (`exchange`).
     BringIn(Vec<super::exchange::Paper>),
-    /// Items taken out of a collection: put them back (Undo).
-    PutBack(Box<super::moves::PutBack>),
 }
 
 pub struct Notice {
@@ -43,7 +41,6 @@ impl Action {
             }
             Action::Show(show) => show.went(w),
             Action::BringIn(papers) => papers.iter_mut().for_each(|p| p.went(w)),
-            Action::PutBack(p) => p.went(w),
             Action::Settings => {}
         }
     }
@@ -108,22 +105,8 @@ fn act(s: &mut App, tx: &mut Tx) {
         Some(Action::Show(show)) => super::ingest::show_in(s, *show),
         Some(Action::BringIn(papers)) => super::exchange::bring_all(s, papers),
         Some(Action::Settings) => crate::settings::open(s, tx),
-        Some(Action::PutBack(p)) => super::moves::run(s, super::moves::Todo::PutBack(*p)),
         None => {}
     }
-}
-
-/// Ctrl/Cmd+Z in the library, as the pill's Undo: true when there was one.
-pub(super) fn undo(s: &mut App, tx: &mut Tx) -> bool {
-    let has = can_undo(s);
-    if has {
-        act(s, tx);
-    }
-    has
-}
-
-pub(super) fn can_undo(s: &App) -> bool {
-    matches!(s.library.notice, Some(Notice { action: Some(Action::PutBack(_)), .. }))
 }
 
 pub fn pill(s: &App, k: &Kit) -> Option<El> {
@@ -133,26 +116,22 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
         Action::Show(_) => reader_i18n::t::library_show_project(),
         Action::BringIn(_) => reader_i18n::t::library_bring_in(),
         Action::Settings => reader_i18n::t::settings(),
-        Action::PutBack(_) => reader_i18n::t::undo(),
     });
     let hover = |s: &mut App, over: bool, tx: &mut Tx| {
         if let Some(n) = &mut s.library.notice {
             n.countdown.hover(over, tx);
         }
     };
-    Some(hint("library-notice", &n.words, label.map(|l| (l, act as Press)), &n.countdown, hover, k))
+    Some(hint("library-notice", &n.words, label.map(|l| (l, act)), &n.countdown, hover, k))
 }
-
-/// A pill button's action.
-pub(super) type Press = fn(&mut App, &mut Tx);
 
 /// A hint pill: its words, a ghost button when it has one, the time left along its foot; the
 /// pointer on it holds the time (`hover`).
-pub(super) fn hint(key: &'static str, words: &str, button: Option<(&str, Press)>, countdown: &Countdown, hover: fn(&mut App, bool, &mut Tx), k: &Kit) -> El {
+pub(super) fn hint(key: &'static str, words: &str, button: Option<(&str, impl Fn(&mut App, &mut Tx) + 'static)>, countdown: &Countdown, hover: impl Fn(&mut App, bool, &mut Tx) + 'static, k: &Kit) -> El {
     let c = &k.c;
     // The countdown line spans the pill: its words, the button's, and the paddings between.
     let words_w = rune::text::measure(words, &[], k.ty.small_medium, None).0.ceil().min(520.0);
-    let button_w = button.map_or(0.0, |(l, _)| rune::text::measure(l, &[], k.ty.small_medium, None).0.ceil() + 16.0 + 6.0);
+    let button_w = button.as_ref().map_or(0.0, |(l, _)| rune::text::measure(l, &[], k.ty.small_medium, None).0.ceil() + 16.0 + 6.0);
     let w = 12.0 + words_w + button_w + if button.is_some() { 4.0 } else { 12.0 };
     let has = button.is_some();
     let button = button.map(|(l, f)| Button::new(l).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).on_press(f).build(k).key(format!("{key}-act")));

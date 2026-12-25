@@ -94,7 +94,7 @@ pub fn named(s: &mut App, id: &str) -> bool {
 /// one before a switch, no Settings over it), judged as it's drawn, so a drag that came in while
 /// the project was still being read shows the layer once it's in.
 pub fn drag(s: &App) -> Option<&Drag> {
-    s.library.drag.as_ref().filter(|_| super::can_add(s) && !s.settings.open)
+    s.library.drag.as_ref().filter(|_| super::can_add(s))
 }
 
 /// The library's body: the layer comes with a drag into it and goes, at once, when the drag

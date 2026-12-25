@@ -12,7 +12,7 @@
 use super::back::{Back, News};
 use super::jobs::Job;
 use super::went::Went;
-use super::notice::Action;
+use super::undo::Done;
 use super::{Failed, links, why::why};
 use crate::app::App;
 use crate::windows::Id;
@@ -414,7 +414,7 @@ impl Back {
                 self.unlinked(g.window, &unlinked);
                 if !took.is_empty() {
                     let words = t::library_taken_out(took.len() as u64, &out.place);
-                    self.tell(g.window, News::Notice(words, Some(Action::PutBack(Box::new(PutBack { root: out.root.clone(), took })))));
+                    self.undo.borrow_mut().push(g.window, Done::TakeOut(PutBack { root: out.root.clone(), took }), words);
                 }
                 if !failed.is_empty() {
                     self.fail(g.window, t::library_couldnt_take_out(failed.len() as u64, &out.place), whys(&failed));

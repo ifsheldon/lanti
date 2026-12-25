@@ -2,6 +2,8 @@
 //! the switcher's menu, and choosing a folder to add as a project.
 
 use super::back::Known;
+use super::jobs::Job;
+use super::why::{why, why_at};
 use super::{Failed, Load, export, ingest, save_prefs, show, trash};
 use crate::app::App;
 use lanti_library::guard;
@@ -98,15 +100,37 @@ pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
     crate::files::ask_folder(tx, options, move |s, dir, _tx| add(s, &dir, global));
 }
 
+/// A folder that is a project now, or why it can't be one.
+pub type Added = Result<PathBuf, String>;
+
 /// `dir` as a project, and the library shows it; why not when it can't be one.
 pub(super) fn add(s: &mut App, dir: &Path, global: bool) {
-    if let Err(e) = use_folder(dir, global, false) {
-        s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(Refused::new(&e, dir).map_or_else(|| super::why::why_at(&e), |r| r.words)), shown: false });
-        return;
+    let dir = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let job = Job::spawn("library-project", move || match use_folder(&dir, global, false) {
+        Ok(()) => Ok(dir),
+        Err(e) => Err(Refused::new(&e, &dir).map_or_else(|| why_at(&e), |r| r.words)),
+    });
+    s.library.back.adding.borrow_mut().add(s.library.me, reader_i18n::t::library_couldnt_add_project(), job);
+}
+
+pub(super) fn poll(s: &mut App) -> bool {
+    let back = &s.library.back;
+    let Some((title, r)) = back.adding.borrow_mut().poll(s.library.me, &back.windows) else { return false };
+    match r.unwrap_or_else(|e| Err(why(&e))) {
+        Ok(dir) => added(s, dir),
+        Err(why) => {
+            back.refuse();
+            s.library.failed = Some(Failed { title: title.to_string(), details: Some(why), shown: false });
+        }
     }
+    true
+}
+
+/// The registry has the project at `dir` now: the library shows it.
+pub(super) fn added(s: &mut App, dir: PathBuf) {
     s.library.back.read_registry();
     s.library.take_projects();
-    switch(s, std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf()));
+    switch(s, dir);
 }
 
 /// The system doesn't let the app at a project's folder, in words that say what to do about it.
@@ -133,7 +157,7 @@ impl Refused {
 /// the global project when asked, or when it's the first. One that is there must open: a folder
 /// the system keeps the app out of is refused here, where another can be chosen. `anew`: a damaged
 /// registry, which the person was told of, is put aside for a new one; else it is refused.
-pub(crate) fn use_folder(dir: &Path, global: bool, anew: bool) -> lanti_library::Result<()> {
+pub(super) fn use_folder(dir: &Path, global: bool, anew: bool) -> lanti_library::Result<()> {
     let marker = crate::brand::PROJECT_FILE;
     // The registry first: one that can't be read leaves the folder as it was.
     let path = registry_path().ok_or_else(|| lanti_library::Error::new("io", "no config folder"))?;

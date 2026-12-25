@@ -68,7 +68,7 @@ fn set(s: &mut App, to: bool) {
 /// Once a frame: a tool that changes the PDF, taken up by its keys or from a menu, brings the
 /// row out, so it's plain which mode this is and how to leave it.
 pub fn poll(s: &mut App) {
-    if !s.library.shown && reading(s) && (s.edit.cr.on || ROW.iter().any(|id| markup::pressed(s, id)) || crate::edit::stamping::placing(s)) {
+    if !super::home(s) && reading(s) && (s.edit.cr.on || ROW.iter().any(|id| markup::pressed(s, id)) || crate::edit::stamping::placing(s)) {
         set(s, true);
     }
 }

@@ -5453,6 +5453,11 @@ library-moved-collection-to-recycle-bin = { $count ->
 library-couldnt-watch = Couldn’t watch the library’s folders: changes made outside the app show when you open the project again
 # Library view: error pill when, after Replace PDF (another arXiv version), the item's annotations couldn't be placed on the new PDF; they keep their old places.
 library-couldnt-relocate = Couldn’t place { $key }’s annotations on the new PDF
+# Library view: error pill after Replace PDF, when some of the item's annotations weren't found on the new PDF; they are listed as unlocated, at their old places.
+library-couldnt-find-annotations = { $count ->
+    [one] Couldn’t find { $count } of { $key }’s annotations on the new PDF
+   *[other] Couldn’t find { $count } of { $key }’s annotations on the new PDF
+}
 # Library view: tooltip and name of the citation key in the details pane, which a click renames.
 library-rename-key = Rename citation key
 # Library view: error under the citation key's field when what was typed can't be a key.

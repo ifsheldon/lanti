@@ -2,14 +2,17 @@
 //! shows of it.
 
 use super::ask::Writing;
-use super::{FieldEdit, TABLE, view};
+use super::{TABLE, view};
 use crate::edit::Closing;
+use crate::library::field_editor::Typed;
+use crate::library::watched_files::{Stamp, stamp};
 use lanti_library::columns::Column;
 use lanti_library::listing::{self, Listing};
 use lanti_library::reffile::{Lost, RefFile};
 use lanti_library::{Entry, Item, search};
 use rune::TextEdit;
 use rune_kit::TableState;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -18,11 +21,17 @@ pub(super) struct Shown {
     pub(super) file: Arc<RefFile>,
     pub(super) items: Vec<Item>,
     pub(super) rows: Vec<Listing>,
+    /// What each entry is known by while the file is open, for its place changes with those
+    /// before it and its key can be changed.
+    ids: Vec<u64>,
+    /// How many there have been.
+    count: u64,
 }
 
 impl Shown {
     pub(super) fn of(file: RefFile) -> Shown {
-        let mut shown = Shown { file: Arc::new(file), items: Vec::new(), rows: Vec::new() };
+        let mut shown = Shown { file: Arc::new(file), items: Vec::new(), rows: Vec::new(), ids: Vec::new(), count: 0 };
+        shown.follow(0, 0);
         shown.list(0, 0);
         shown
     }
@@ -31,12 +40,39 @@ impl Shown {
     /// 120 ms an undo took in a file of 20,000, 45 were for listing them all again.
     pub(super) fn put(&mut self, file: RefFile) {
         self.file = Arc::new(file);
-        let same = |(i, e): &(&Item, &Entry)| i.bib.as_ref().is_some_and(|b| b.kind == e.kind && b.key == e.key && b.fields == e.fields);
         let now = self.file.whole();
         let head = self.items.iter().zip(now).take_while(same).count();
         let rest = self.items.len().min(now.len()) - head;
         let tail = self.items.iter().rev().zip(now.iter().rev()).take(rest).take_while(same).count();
+        self.follow(head, tail);
         self.list(head, tail);
+    }
+
+    /// Which entry is which after a change, but for the first `head` and the last `tail`, before
+    /// they are listed: one that was changed keeps its id, one there wasn't gets its own.
+    fn follow(&mut self, head: usize, tail: usize) {
+        let now = &self.file.whole()[head..self.file.whole().len() - tail];
+        let range = head..self.items.len() - tail;
+        let was = &self.items[range.clone()];
+        let named = |i: usize, j: usize| was.get(i).zip(now.get(j)).is_some_and(|(i, e)| i.key == e.key);
+        let is = |i: usize, j: usize| was.get(i).zip(now.get(j)).is_some_and(|p| same(&p));
+        let mut i = 0;
+        let ids: Vec<u64> = (0..now.len())
+            .map(|j| {
+                let left = now.len() - j;
+                // Changed where it is: its key is there, and it isn't that of the one beside it.
+                while was.len() - i > left && !is(i, j) && !(named(i, j) && !is(i + 1, j)) {
+                    i += 1;
+                }
+                if was.len() - i < left && !is(i, j) && !(named(i, j) && !is(i, j + 1)) {
+                    self.count += 1;
+                    return self.count;
+                }
+                i += 1;
+                self.ids[head + i - 1]
+            })
+            .collect();
+        self.ids.splice(range, ids);
     }
 
     /// List the entries again, but for the first `head` and the last `tail`.
@@ -48,11 +84,17 @@ impl Shown {
     }
 }
 
+fn same((i, e): &(&Item, &Entry)) -> bool {
+    i.bib.as_ref().is_some_and(|b| b.kind == e.kind && b.key == e.key && b.fields == e.fields)
+}
+
 /// A file as it is now.
 pub(super) struct Content {
     pub(super) now: Shown,
     /// The file's bytes as last read or written: another app's change is seen by them.
     pub(super) disk: Arc<[u8]>,
+    /// What the file was before it was read: the watcher's first look needs no reading again.
+    pub(super) stamp: Stamp,
 }
 
 /// Why a file doesn't show.
@@ -63,10 +105,11 @@ pub(super) struct Unreadable {
 }
 
 pub(super) fn read(path: &Path) -> Result<Content, Unreadable> {
+    let stamp = stamp(path);
     let disk = std::fs::read(path).map_err(|e| Unreadable { why: crate::library::why::why_io(path, e), other: false })?;
     let ext = path.extension().map(|e| e.to_string_lossy());
     let file = RefFile::read(&disk, ext.as_deref()).map_err(|e| Unreadable { why: crate::library::why::why(&e), other: true })?;
-    Ok(Content { now: Shown::of(file), disk: disk.into() })
+    Ok(Content { now: Shown::of(file), disk: disk.into(), stamp })
 }
 
 /// A file of a format that isn't changed where it is has two forms: as it was opened, and the
@@ -134,6 +177,14 @@ impl Step {
     }
 }
 
+/// A field of an entry being edited in place.
+pub(super) struct Editing {
+    /// The entry's row id.
+    pub(super) item: String,
+    pub(super) field: String,
+    pub(super) typed: Typed,
+}
+
 /// An open reference file.
 pub struct Doc {
     pub(super) id: u64,
@@ -157,8 +208,8 @@ pub struct Doc {
     pub(super) look: bool,
     /// How many changes the file on disk has; `None`: it is at none of these states.
     pub(super) saved: Option<usize>,
-    /// The entries that are in the project shown, by their items' folders.
-    pub(super) here: Vec<Option<PathBuf>>,
+    /// The entries that are in the project shown, by their ids, and their items' folders.
+    pub(super) here: HashMap<u64, PathBuf>,
     /// `here` is to be worked out again.
     pub(super) stale: bool,
     pub(super) search: TextEdit,
@@ -167,12 +218,11 @@ pub struct Doc {
     pub(super) sort: Option<(Column, bool)>,
     /// Entries in the order shown.
     pub(super) visible: Vec<usize>,
-    /// A field being edited in place (`item`: the entry's row).
-    pub(super) field: Option<FieldEdit>,
+    pub(super) field: Option<Editing>,
     /// The name of a field being added.
-    pub(super) adding: Option<FieldEdit>,
-    /// The entry whose authors all show, however many.
-    pub all_authors: Option<usize>,
+    pub(super) adding: Option<Typed>,
+    /// The entry whose authors all show, however many, by its id.
+    pub(super) all_authors: Option<u64>,
     /// How many threads are converting it, or reading it again.
     pub(super) busy: usize,
     /// The closing that waits for them.
@@ -184,7 +234,7 @@ impl Doc {
     pub(super) fn new(id: u64, path: PathBuf) -> Doc {
         let mut table = TableState::new().key(TABLE).multi_select(true);
         view::put_columns(&mut table);
-        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), version: 0, look: false, saved: Some(0), here: Vec::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, all_authors: None, busy: 0, waits: None, saving: None }
+        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), version: 0, look: false, saved: Some(0), here: HashMap::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, all_authors: None, busy: 0, waits: None, saving: None }
     }
 
     /// The tab's id in the strip (a document's is a number alone).
@@ -204,22 +254,35 @@ impl Doc {
         self.content.as_ref().map(|c| &c.now.file)
     }
 
-    pub(super) fn row(id: &str) -> Option<usize> {
-        id.strip_prefix('e')?.parse().ok()
+    /// The id of the entry at `at`.
+    pub(super) fn id_at(&self, at: usize) -> Option<u64> {
+        self.content.as_ref()?.now.ids.get(at).copied()
     }
 
-    pub(super) fn row_id(entry: usize) -> String {
-        format!("e{entry}")
+    /// The table's row id of the entry at `at`.
+    pub(super) fn row_id(&self, at: usize) -> String {
+        self.id_at(at).map_or_default(|id| format!("e{id}"))
+    }
+
+    /// Where the entry of the table's row `row` is in the file.
+    pub(super) fn at(&self, row: &str) -> Option<usize> {
+        let id: u64 = row.strip_prefix('e')?.parse().ok()?;
+        self.content.as_ref()?.now.ids.iter().position(|i| *i == id)
+    }
+
+    /// The folder of the item that the entry at `at` is in the project shown.
+    pub(super) fn here(&self, at: usize) -> Option<&PathBuf> {
+        self.here.get(&self.id_at(at)?)
     }
 
     /// The entries an action is for: those selected that show, in the table's order, else the
     /// one the cursor is on.
     pub(super) fn targets(&self) -> Vec<usize> {
-        let picked: Vec<usize> = self.visible.iter().copied().filter(|&i| self.table.is_selected(&Doc::row_id(i))).collect();
+        let picked: Vec<usize> = self.visible.iter().copied().filter(|&i| self.table.is_selected(&self.row_id(i))).collect();
         if !picked.is_empty() {
             return picked;
         }
-        self.table.cursor().and_then(Doc::row).filter(|i| self.visible.contains(i)).into_iter().collect()
+        self.table.cursor().and_then(|row| self.at(row)).filter(|i| self.visible.contains(i)).into_iter().collect()
     }
 
     /// The entry the details are of.
@@ -296,12 +359,13 @@ impl Doc {
         self.broken = None;
         (self.origin, self.ahead) = (None, None);
         (self.undo, self.redo, self.saved) = (Vec::new(), Vec::new(), Some(0));
-        (self.field, self.adding) = (None, None);
+        (self.field, self.adding, self.all_authors) = (None, None, None);
+        self.here.clear();
         self.stale = true;
         self.refilter();
         self.table.reset_selection();
         if let Some(i) = was.and_then(|k| self.content.as_ref()?.now.items.iter().position(|i| i.key == k)) {
-            self.table.select(Doc::row_id(i));
+            self.table.select(self.row_id(i));
         }
     }
 
@@ -316,9 +380,11 @@ impl Doc {
         self.file().cloned()
     }
 
-    /// `form` shows, and the one that did is what is left.
+    /// `form` shows, and the one that did is what is left. They have the same entries.
     fn turn(&mut self, mut form: Form) -> Option<Form> {
-        std::mem::swap(&mut form.shown, &mut self.content.as_mut()?.now);
+        let now = &mut self.content.as_mut()?.now;
+        (form.shown.ids, form.shown.count) = (now.ids.clone(), now.count);
+        std::mem::swap(&mut form.shown, now);
         self.version += 1;
         self.stale = true;
         self.refilter();
@@ -357,7 +423,6 @@ impl Doc {
     }
 
     pub(super) fn step(&mut self, back: bool) {
-        (self.field, self.adding) = (None, None);
         let from = if back { &mut self.undo } else { &mut self.redo };
         let Some(step) = from.pop() else { return };
         if let Some(file) = self.bib() {

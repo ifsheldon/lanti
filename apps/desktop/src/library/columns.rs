@@ -3,11 +3,14 @@
 //! the rest under More columns), fitting a column to every row, and the ranges the date columns
 //! are filtered by, in a strip over the table where each can be changed or cleared.
 
-use super::view::{CELL_PAD, UNREAD_MARK_W, tag_chips_width};
+use super::table::{CELL_PAD, title_font};
+use super::view::{UNREAD_MARK_W, tag_chips_width};
 use super::{Data, State, TABLE};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
+use lanti_library::Item;
 use lanti_library::columns::{Column, Date, DateRange};
+use lanti_library::listing::Listing;
 use reader_i18n::t;
 use rune::{Align, El, TextEdit, Tx, el, row, text, text_input};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit, SortDir, TableColumn, TableState};
@@ -144,7 +147,13 @@ pub fn show_only(table: &mut TableState, shown: &[Column]) {
 
 /// What the row of item `ix` says in column `c`.
 pub fn cell_text<'a>(st: &State, d: &'a Data, ix: usize, c: Column) -> Cow<'a, str> {
-    let r = &d.rows[ix];
+    let item = &d.lib.items[ix];
+    let read = if c == Column::LastRead { st.back.remember.borrow().last_read(item) } else { None };
+    said(&d.rows[ix], item, c, read)
+}
+
+/// The same of any item, `r` its row and `read` when it was last read.
+pub fn said<'a>(r: &'a Listing, item: &'a Item, c: Column, read: Option<i64>) -> Cow<'a, str> {
     match c {
         Column::Title => Cow::Borrowed(&r.title),
         Column::Authors => Cow::Borrowed(&r.authors),
@@ -152,12 +161,8 @@ pub fn cell_text<'a>(st: &State, d: &'a Data, ix: usize, c: Column) -> Cow<'a, s
         Column::Venue => Cow::Borrowed(&r.venue),
         Column::Tags => Cow::Borrowed(&r.tags),
         Column::Added => Cow::Borrowed(&r.added),
-        Column::ItemType => d.lib.items[ix].bib.as_ref().map_or(Cow::Borrowed(""), |e| super::blank::name(&e.kind)),
-        c => {
-            let item = &d.lib.items[ix];
-            let read = if c == Column::LastRead { st.back.remember.borrow().last_read(item) } else { None };
-            Cow::Owned(c.text(item, read))
-        }
+        Column::ItemType => item.bib.as_ref().map_or(Cow::Borrowed(""), |e| super::blank::name(&e.kind)),
+        c => Cow::Owned(c.text(item, read)),
     }
 }
 
@@ -174,7 +179,7 @@ fn fit(s: &mut App, columns: &[Column]) {
     let widths: Vec<(Column, f32)> = columns
         .iter()
         .map(|&c| {
-            let font = if c == Column::Title { super::view::title_font(k) } else { ui };
+            let font = if c == Column::Title { title_font(k) } else { ui };
             let widest = st
                 .visible
                 .iter()
@@ -216,26 +221,16 @@ pub fn fit_one(s: &mut App, column: &str) {
 pub fn open_menu(s: &mut App, column: &str, at: At) {
     let Some(c) = Column::from_id(column) else { return };
     let st = &s.library;
-    let shown = |c: Column| !st.table.is_column_hidden(c.id());
-    let pick = |c: Column| MenuItem::new(format!("col-{}", c.id()), name(c)).checked(shown(c));
     let filtered = st.ranges.iter().any(|r| r.column == c);
-    let mut rows = Rows::new()
+    let rows = Rows::new()
         .item(MenuItem::new("fit", t::library_fit_column()))
         .item(MenuItem::new("fit-all", t::library_fit_columns()))
         .group()
         .item_if(c.is_date(), MenuItem::new("filter", t::library_filter_range()))
         .item_if(filtered, MenuItem::new("unfilter", t::library_clear_filter()))
         .group();
-    // The title always shows, so it isn't in the picker (as in Zotero).
-    for c in Column::ALL.into_iter().filter(|c| !c.is_more() && *c != Column::Title) {
-        rows = rows.item(pick(c));
-    }
-    let mut more = Rows::new();
-    for c in Column::ALL.into_iter().filter(|c| c.is_more()) {
-        more = more.item(pick(c));
-    }
-    let rows = rows.item(MenuItem::new("more", t::library_more_columns()).submenu(more.done())).group().item(MenuItem::new("reset", t::library_reset_columns())).done();
-    crate::own_menu::open(s, name(c), rows, at, move |s, picked, tx| match picked {
+    let rows = picker(rows, &st.table, |_| true);
+    crate::own_menu::open(s, name(c), rows.done(), at, move |s, picked, tx| match picked {
         "fit" => fit(s, &[c]),
         "fit-all" => {
             let shown: Vec<Column> = Column::ALL.into_iter().filter(|c| !s.library.table.is_column_hidden(c.id())).collect();
@@ -243,24 +238,39 @@ pub fn open_menu(s: &mut App, column: &str, at: At) {
         }
         "filter" => add_range(s, c, tx),
         "unfilter" => clear_range(s, Some(c), tx),
-        "reset" => {
+        picked => {
             let table = &mut s.library.table;
-            show_only(table, &Column::DEFAULT);
-            table.reset_column_order();
-            for c in Column::ALL {
-                table.reset_column_width(c.id());
+            if picked == RESET {
+                table.reset_column_order();
             }
+            pick(table, picked, &Column::DEFAULT);
             super::save_prefs(s);
         }
-        id => {
-            if let Some(c) = id.strip_prefix("col-").and_then(Column::from_id) {
-                let table = &mut s.library.table;
-                let hide = !table.is_column_hidden(c.id());
-                table.set_column_hidden(c.id(), hide);
-                super::save_prefs(s);
-            }
-        }
     });
+}
+
+const RESET: &str = "reset";
+
+/// The columns to show, of those `offered`, under what is in the menu already. The title always
+/// shows, so it isn't one of them (as in Zotero).
+pub fn picker(rows: Rows, table: &TableState, offered: fn(Column) -> bool) -> Rows {
+    let add = |rows: Rows, more: bool| {
+        let these = Column::ALL.into_iter().filter(|c| c.is_more() == more && *c != Column::Title && offered(*c));
+        these.fold(rows, |rows, c| rows.item(MenuItem::new(format!("col-{}", c.id()), name(c)).checked(!table.is_column_hidden(c.id()))))
+    };
+    add(rows, false).item(MenuItem::new("more", t::library_more_columns()).submenu(add(Rows::new(), true).done())).group().item(MenuItem::new(RESET, t::library_reset_columns()))
+}
+
+/// What was picked there: a column shown or hidden, or the `usual` ones again, as wide as at first.
+pub fn pick(table: &mut TableState, picked: &str, usual: &[Column]) {
+    if picked == RESET {
+        show_only(table, usual);
+        for c in Column::ALL {
+            table.reset_column_width(c.id());
+        }
+    } else if let Some(c) = picked.strip_prefix("col-").and_then(Column::from_id) {
+        table.set_column_hidden(c.id(), !table.is_column_hidden(c.id()));
+    }
 }
 
 /// Which way a header click sorts: a date column the latest first when it wasn't the one sorted

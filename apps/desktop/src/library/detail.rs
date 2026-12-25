@@ -5,12 +5,13 @@
 
 use super::detail_fields::{self, ABSTRACT, TYPE};
 use super::blank;
-use super::fields::{self, Editing, What};
+use super::field_editor::{self, AUTHORS, Typed, all_authors, editor, in_place, value_cell, with_error, with_more};
+use super::fields::{self, Editor, What};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
 use lanti_library::Item;
-use rune::{El, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
+use rune::{El, ScrollSpec, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 use std::borrow::Cow;
@@ -19,12 +20,6 @@ use std::path::{Path, PathBuf};
 /// The citation key's editor.
 pub const KEY_FIELD: &str = "library-key-field";
 pub const TAG_FIELD: &str = "library-tag-field";
-/// The labels' column: wide enough for the longest label in most languages, which wrap past it.
-pub(super) const LABEL_W: f32 = 96.0;
-/// How many authors show before the rest is asked for: a paper of a large collaboration has
-/// thousands, and the fields below them were pages away.
-pub(super) const AUTHORS: usize = 20;
-
 /// The selected item's files under `assets/`, listed once per selection and per change to the
 /// items (the watcher's re-read of its folder bumps the revision), not on every build of the
 /// pane: listing the folder was 78 µs a build for one file, on every keystroke in a field here.
@@ -204,27 +199,10 @@ pub(super) fn field_label(name: &str) -> String {
     c.next().map_or_default(|f| f.to_uppercase().chain(c).collect())
 }
 
-/// A field's label and its value side by side (visual.md 7.1: labels muted, values in the text
-/// ink). A right-click on the label can hide the field, `id`, or pick others.
+/// A field's label and its value. A right-click on the label can hide the field, `id`, or pick
+/// others.
 fn pair(id: &str, label: &str, value: El, k: &Kit) -> El {
-    let c = &k.c;
-    // A field's own name is one word however long (`Numberofvolumes`): it breaks where it has to,
-    // and never runs into the value.
-    let words = field_menu(text(label.to_string()).font(k.ty.ui).color(c.text_muted).wrap_anywhere().w(LABEL_W).py(4.0), id);
-    row().w_full().gap(12.0).items_start().child(words).child(col().grow(1.0).shrink().min_w(0.0).child(value))
-}
-
-/// The button that shows the rest of `n` authors.
-pub(super) fn all_authors(n: usize, k: &Kit) -> El {
-    Button::new(t::library_all_authors(n as u64)).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).build(k).key("library-all-authors")
-}
-
-/// A value, and under it the button that shows the rest of it.
-pub(super) fn with_more(value: El, more: Option<El>) -> El {
-    match more {
-        Some(more) => col().w_full().gap(4.0).child(value).child(row().child(more)),
-        None => value,
-    }
+    field_editor::pair(field_menu(field_editor::label(label, k), id), value)
 }
 
 fn section(id: &str, body: El, k: &Kit) -> El {
@@ -326,32 +304,22 @@ pub(super) fn reveal_words() -> &'static str {
 fn key_field(s: &App, item: &Item, copy: El, k: &Kit, dark: bool) -> El {
     let tk = tokens::tokens(dark);
     if let Some(f) = s.library.edits.get(&item.dir, &What::Key) {
-        let submit = item.dir.clone();
-        let input = editor(text_input(&f.edit, k.ty.mono), f, k)
-            .key(KEY_FIELD)
-            .single_line()
-            .label(t::library_rename_key())
-            .w_full()
-            .py(3.0)
-            .radius(k.radius.md)
-            .on_submit(move |s: &mut App, tx: &mut Tx| fields::commit_key(s, &submit, tx));
-        return with_error(input, "library-key-error", f.error.as_ref(), k).ml(-6.0);
+        let input = text_input(&f.edit, k.ty.mono).key(KEY_FIELD).single_line().label(t::library_rename_key());
+        return in_place(editor(input, f, Editor { item: item.dir.clone(), what: What::Key }, k), "library-key-error", f, k);
     }
     // Another project's is renamed there: here only links to it would follow.
     if !super::ON_DISK || item.outside {
         return row().w_full().min_h(28.0).gap(4.0).center_y().child(text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0)).child(copy);
     }
     let dir = item.dir.clone();
-    let words = text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate().grow(1.0).shrink().min_w(0.0);
+    let words = text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate();
     let key = value_cell("library-v-key", t::library_rename_key(), item.key.clone(), words, k.ty.mono, k)
         .shrink()
         .min_w(0.0)
         .help(t::library_rename_key())
         .on_press(move |s: &mut App, tx: &mut Tx| {
             let Some(key) = item_in(s, &dir).map(|i| i.key.clone()) else { return };
-            let mut edit = TextEdit::new(&key);
-            edit.set_selection(0, key.len());
-            s.library.edits.open(Editing::new(&dir, What::Key, edit, key));
+            s.library.edits.open(&dir, What::Key, Typed::selected(key));
             tx.focus_when_shown(KEY_FIELD, false);
         });
     row().w_full().gap(4.0).center_y().child(key).child(copy)
@@ -362,49 +330,6 @@ fn item_in<'a>(s: &'a App, dir: &Path) -> Option<&'a Item> {
     Some(&d.lib.items[d.at(dir)?])
 }
 
-/// What the editors of the pane have in common: how they look, that Esc puts back what was there,
-/// and that leaving one writes it (`fields::left`).
-fn editor(input: El, e: &Editing, k: &Kit) -> El {
-    let c = &k.c;
-    type Of = std::rc::Rc<(PathBuf, What)>;
-    let of: Of = std::rc::Rc::new((e.item.clone(), e.what.clone()));
-    let (typed, changed, key, focus) = (Of::clone(&of), Of::clone(&of), Of::clone(&of), of);
-    input
-        .wrap_anywhere()
-        // A paper's longest abstract is some thousands; a file pasted by mistake stops the window.
-        .max_len(100_000)
-        .px(6.0)
-        .fill(c.bg_base)
-        .border(1.0, if e.error.is_some() { c.danger.fg } else { c.border_focus })
-        .color(c.text_base)
-        .caret(c.text_base, k.selection())
-        .on_edit_opt(rune::edit_access_opt(move |s: &mut App| s.library.edits.get_mut(&typed.0, &typed.1).map(|e| &mut e.edit)))
-        .on_input_change(move |s: &mut App, _tx: &mut Tx| {
-            if let Some(e) = s.library.edits.get_mut(&changed.0, &changed.1) {
-                e.error = None;
-            }
-        })
-        .on_input_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
-            let (item, what) = &*key;
-            match (&ev.key, what) {
-                (rune::Key::Escape, _) => {
-                    s.library.edits.close(item, what);
-                    tx.focus(super::TABLE, false);
-                    true
-                }
-                (rune::Key::Tab, What::Field(f)) if !ev.mods.cmd && !ev.mods.alt && !ev.mods.ctrl => next_field(s, item, f, ev.mods.shift, tx),
-                _ => false,
-            }
-        })
-        .on_focus_change(move |s: &mut App, on: bool, _tx: &mut Tx| {
-            // A tag typed and not entered waits in its box while its item shows.
-            let waits = focus.1 == What::Tag && s.library.edits.get(&focus.0, &focus.1).is_some_and(|e| !e.edit.text.trim().is_empty());
-            if !on && !waits {
-                fields::left(s, &focus.0, &focus.1);
-            }
-        })
-}
-
 /// A field's value, which a click turns into its editor: the field's BibTeX text (accents as
 /// characters), Return or leaving it writes it, Esc goes back. A write that fails keeps the
 /// editor open with what was typed and says why under it (interaction.md: errors).
@@ -413,80 +338,28 @@ fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font:
     let c = &k.c;
     let what = What::Field(field.to_string());
     if let Some(f) = s.library.edits.get(&item.dir, &what) {
-        let submit = item.dir.clone();
         // Long fields wrap as they read (Return still writes them); short ones are one line.
-        let input = editor(text_input(&f.edit, font), f, k).key(field_key(field));
+        let input = text_input(&f.edit, font).key(field_key(field)).label(label.to_string());
         let input = if matches!(field, "title" | "author" | "editor" | "journal" | "booktitle" | "keywords" | "note") { input } else { input.single_line() };
         // Without a title the item goes by its key, which the empty field still says.
         let input = if field == "title" { input.placeholder(shown, c.text_faint) } else { input };
-        let input = input
-            .label(label.to_string())
-            .w_full()
-            .py(3.0)
-            .radius(k.radius.md)
-            .on_submit(move |s: &mut App, tx: &mut Tx| fields::submit_field(s, &submit, &what, tx));
-        return with_error(input, &format!("library-field-error-{field}"), f.error.as_ref(), k).ml(-6.0);
+        return in_place(editor(input, f, Editor { item: item.dir.clone(), what }, k), &format!("library-field-error-{field}"), f, k);
     }
     // An empty field is blank space, not a dash: the outline and pencil on hover and focus say
     // it can be filled (`value_cell`), and a screen reader hears "Empty".
-    let spoken = if shown.is_empty() { t::library_field_empty().to_string() } else { shown.clone() };
-    let value = match () {
-        _ if shown.is_empty() => el().grow(1.0),
-        // Between words where there are any; a DOI, a URL or one endless word has none.
-        _ => text(shown).font(font).color(ink).wrap_anywhere().grow(1.0).shrink().min_w(0.0),
-    };
+    // Between words where there are any; a DOI, a URL or one endless word has none.
+    let value = text(shown.clone()).font(font).color(ink).wrap_anywhere();
     if !super::ON_DISK {
-        return row().w_full().min_h(28.0).py(4.0).items_start().child(value.selectable(true));
+        return row().w_full().min_h(28.0).py(4.0).items_start().child(value.grow(1.0).shrink().min_w(0.0).selectable(true));
     }
     let (dir, name) = (item.dir.clone(), field.to_string());
-    value_cell(format!("library-v-{field}"), label, spoken, value, font, k).on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &dir, &name, tx))
-}
-
-/// A value that edits in place: `value`, in `font`, which a screen reader hears as `spoken`. What
-/// says so is the same on every editable field, empty or not: under the pointer, a hairline outline
-/// in a field's own outline colour (`border-strong`), so the cell reads as the field it turns into;
-/// under keyboard focus, the kit's focus ring in its place, as every control here has. Either way a
-/// pencil shows at the cell's right end. No hover fill with the outline: the two together read as a
-/// greyed-out field. The pencil's room is kept at rest too, so a long DOI or title never reflows
-/// when it shows (an overlay would cover the value's last characters instead). All of it lands at
-/// once (interaction.md: hover).
-pub(super) fn value_cell(key: impl Into<String>, label: &str, spoken: String, value: El, font: rune::TextStyle, k: &Kit) -> El {
-    let tk = tokens::tokens(k.dark);
-    let lh = if font.line_height > 0.0 { font.line_height } else { font.size * 1.25 };
-    // On the first line, centred on it, however many lines the value wraps to.
-    let pencil = icon(&ic::PENCIL_LINE, 14.0).color(tk.text_faint).mt((lh - 14.0) / 2.0).group_opacity(0.0, 1.0);
-    row()
-        .key(key.into())
-        .role("button")
-        .label(label.to_string())
-        .description(spoken)
-        .focusable(true)
-        .w_full()
-        .min_h(28.0)
-        .px(6.0)
-        .ml(-6.0)
-        .py(4.0)
-        .radius(k.radius.md)
-        .items_start()
-        .gap(4.0)
-        .border(1.0, rune::Color::TRANSPARENT)
-        .hover_border(tk.border_strong)
-        .hover_group()
-        .child(value)
-        .child(pencil)
-}
-
-/// An editor, and under it why what was typed can't be had.
-pub(super) fn with_error(input: El, key: &str, error: Option<&String>, k: &Kit) -> El {
-    col().w_full().gap(4.0).child(input).children(error.map(|e| crate::chrome::inline_error(key, e.clone(), k)))
+    value_cell(format!("library-v-{field}"), label, shown, value, font, k).on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &dir, &name, tx))
 }
 
 pub(super) fn start_edit(s: &mut App, item: &Path, field: &str, tx: &mut Tx) {
     let Some(e) = item_in(s, item).and_then(|i| i.bib.as_ref()) else { return };
     let source = lanti_library::edit::field_source(e, field);
-    let mut edit = TextEdit::new(&source);
-    edit.set_selection(0, source.len());
-    s.library.edits.open(Editing::new(item, What::Field(field.to_string()), edit, source));
+    s.library.edits.open(item, What::Field(field.to_string()), Typed::selected(source));
     tx.focus_when_shown(field_key(field), false);
 }
 
@@ -495,27 +368,14 @@ fn field_key(field: &str) -> String {
     format!("library-field-{field}")
 }
 
-/// Tab in a field: written, and the one after it (`back`: before it) opened in its place, so
-/// that an item is filled in without the pointer. False at either end, where Tab goes on to
-/// whatever control is next.
-fn next_field(s: &mut App, item: &Path, now: &str, back: bool, tx: &mut Tx) -> bool {
-    let next = {
-        let Some(item) = item_in(s, item) else { return false };
-        let Some(e) = item.bib.as_ref() else { return false };
-        let f = &s.library.fields;
-        let mut all = vec!["title"];
-        all.extend(usual(e).into_iter().filter(|(at, _)| f.shows(at, true)).map(|(_, field)| field));
-        all.extend(f.others(item, blank::by_hand(s, item)));
-        let Some(at) = all.iter().position(|n| *n == now) else { return false };
-        let to = if back { at.checked_sub(1) } else { Some(at + 1) };
-        to.and_then(|i| all.get(i)).map(ToString::to_string)
-    };
-    let Some(next) = next else { return false };
-    // A write that fails keeps the field, with why under it.
-    if fields::write(s, item, &What::Field(now.to_string())) {
-        start_edit(s, item, &next, tx);
-    }
-    true
+/// The field after `now` of the item in `item`, or before it (`back`), as they stand in the pane.
+pub(super) fn beside(s: &App, item: &Path, now: &str, back: bool) -> Option<String> {
+    let item = item_in(s, item)?;
+    let f = &s.library.fields;
+    let mut all = vec!["title"];
+    all.extend(usual(item.bib.as_ref()?).into_iter().filter(|(at, _)| f.shows(at, true)).map(|(_, field)| field));
+    all.extend(f.others(item, blank::by_hand(s, item)));
+    field_editor::beside(&all, now, back).map(str::to_string)
 }
 
 /// The kind of work, which a press changes from a menu.
@@ -526,7 +386,7 @@ fn kind_field(kind: &str, k: &Kit, dark: bool) -> El {
     if !super::ON_DISK {
         return row().w_full().min_h(28.0).py(4.0).child(text(words).font(k.ty.ui).color(tk.text).wrap());
     }
-    let value = text(words.clone()).font(k.ty.ui).color(tk.text).wrap().grow(1.0).shrink().min_w(0.0);
+    let value = text(words.clone()).font(k.ty.ui).color(tk.text).wrap();
     value_cell(KIND, t::library_col_item_type(), words, value, k.ty.ui, k).on_press(|s: &mut App| blank::kind_menu(s, KIND))
 }
 
@@ -557,17 +417,10 @@ fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
     let dir = item.dir.clone();
     match s.library.edits.get(&item.dir, &What::Tag) {
         Some(e) => {
-            let input = editor(text_input(&e.edit, chip_font), e, k)
-                .key(TAG_FIELD)
-                .single_line()
-                .label(t::library_add_tag())
-                .placeholder(t::library_add_tag().to_string(), c.text_faint)
-                .w(120.0)
-                .h(24.0)
-                .py(4.0)
-                .radius(4.0)
-                .on_submit(move |s: &mut App, tx: &mut Tx| fields::commit_tag(s, &dir, tx));
-            with_error(wrap.child(input), "library-tag-error", e.error.as_ref(), k)
+            let input = text_input(&e.edit, chip_font).key(TAG_FIELD).single_line().label(t::library_add_tag()).placeholder(t::library_add_tag().to_string(), c.text_faint);
+            // As tall as the chips beside it.
+            let input = editor(input, e, Editor { item: dir, what: What::Tag }, k).w(120.0).h(24.0).py(4.0).radius(4.0);
+            with_error(wrap.child(input), "library-tag-error", e, k)
         }
         None => {
             let add = row()
@@ -584,7 +437,7 @@ fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
                 .child(icon(&ic::PLUS_SMALL, 12.0).color(c.icon_muted))
                 .child(text(t::library_add_tag().to_string()).font(chip_font).color(tk.text_muted))
                 .on_press(move |s: &mut App, tx: &mut Tx| {
-                    s.library.edits.open(Editing::new(&dir, What::Tag, TextEdit::new(""), String::new()));
+                    s.library.edits.open(&dir, What::Tag, Typed::default());
                     tx.focus_when_shown(TAG_FIELD, false);
                 });
             wrap.child(add)

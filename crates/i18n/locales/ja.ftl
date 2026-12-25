@@ -3232,6 +3232,7 @@ library-couldnt-recycle = { $key } をごみ箱に入れられませんでした
 library-moved-collection-to-recycle-bin = { $name } とその中の { $count } 件をごみ箱に入れました。
 library-couldnt-watch = ライブラリのフォルダを監視できません。アプリの外での変更は、プロジェクトを開き直すと表示されます
 library-couldnt-relocate = { $key } の注釈を新しい PDF に配置できませんでした
+library-couldnt-find-annotations = { $key } の注釈 { $count } 件が新しい PDF で見つかりませんでした
 library-rename-key = 引用キーの名前を変更
 library-key-invalid = 引用キーには英字、数字、_ - . が使え、先頭は英字か数字です。
 library-key-too-long = 引用キーは { $max } 文字までです。

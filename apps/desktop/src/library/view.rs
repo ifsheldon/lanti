@@ -8,24 +8,19 @@
 //! on another project's row, into that project; on the details column, opened only. While they're
 //! dragged, a layer says which (`drop_layer`).
 
-use super::{Load, Pick, SEARCH, TABLE, ask, blank, column_drag, columns, drop_layer, ingest, prefs};
+use super::{Load, Pick, SEARCH, TABLE, ask, blank, column_drag, columns, drop_layer, field_editor, ingest, prefs, table};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
 use lanti_library::columns::Column;
 use lanti_library::listing::Attached;
 use rune::{Align, Drag, El, Phase, Tx, col, el, icon, row, text, text_input};
-use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, SortDir, Table, TableStyle};
+use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, SortDir, Table};
 use rune_theme_opencode::icons as ic;
 use std::borrow::Cow;
 
 /// The frame's corners, as the reader's (`chrome::FRAME_RADIUS`).
 const FRAME_RADIUS: f32 = 10.0;
-pub(super) const ROW_H: f32 = 32.0;
-/// The table's header row.
-pub(super) const HEADER_H: f32 = 28.0;
-/// The cells' inset either side.
-pub(super) const CELL_PAD: f32 = 8.0;
 /// What comes before a title in its cell: the unread dot, the attachment's mark and their gaps.
 pub(super) const UNREAD_MARK_W: f32 = 6.0 + 4.0 + 14.0 + 8.0;
 /// An empty state's paragraph: at most 64 Latin or 36 CJK characters wide (visual.md 3), so
@@ -162,7 +157,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
         None => el().grow(1.0),
         Some(d) if d.rows.is_empty() && !pending => super::unread::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k)),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
-        Some(_) => table(s, k, dark, table_w),
+        Some(_) => items(s, k, dark, table_w),
     };
     let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(super::unread::strip(s, k)).children(super::links::strip(s, k)).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
     // A right-click where there's no row or header: the list's own menu.
@@ -171,7 +166,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
     if detail && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
         middle = middle.child(super::detail::panel(s, k, dark).child(handle("library-detail-handle", true)));
     }
-    let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(super::trash::pill(s, k)).chain(failed_pill(s, k)).collect();
+    let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(super::undo::pills(s, k)).chain(failed_pill(s, k)).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
     let area = col()
         .key("library")
@@ -217,76 +212,15 @@ pub(super) fn pane_toggle(key: &'static str, icon: &'static rune::Icon, help: &s
     IconButton::new(icon).variant(IconButtonVariant::GhostMuted).help(help.to_string()).on_press(f).build(k).key(key)
 }
 
-/// A bar's search field, its look: what it does is the caller's.
-pub(super) fn search_field(edit: &rune::TextEdit, key: &'static str, words: &str, k: &Kit) -> El {
-    let c = &k.c;
-    text_input(edit, k.ty.ui)
-        .key(key)
-        .single_line()
-        // What a person would look for; a book pasted here held the window for seconds.
-        .max_len(1000)
-        .label(words)
-        .placeholder(words.to_string(), c.text_faint)
-        .grow(1.0)
-        .shrink()
-        .min_w(64.0)
-        .h(20.0)
-        .color(c.text_base)
-        .caret(c.text_base, k.selection())
-}
-
-/// The box around it, with the glass.
-pub(super) fn search_box(key: &'static str, field: El, k: &Kit) -> El {
-    let c = &k.c;
-    row()
-        .key(key)
-        .w(320.0)
-        .shrink()
-        .min_w(120.0)
-        .h(28.0)
-        .px(8.0)
-        .gap(6.0)
-        .center_y()
-        .radius(k.radius.md)
-        .fill(c.bg_base)
-        .border(1.0, c.border_base)
-        .child(icon(&ic::MAGNIFYING_GLASS, 14.0).color(c.icon_muted))
-        .child(field)
-}
-
 /// The bar over the table, on the window's colour (visual.md 7.1): the sidebar's toggle, the
 /// search field, how far adding is, the number of items shown, Add…, the details pane's toggle.
 fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
     let c = &k.c;
     let st = &s.library;
-    let field = search_field(&st.search, SEARCH, t::library_search(), k)
-        .on_edit(|s: &mut App| &mut s.library.search)
-        .on_input_change(|s: &mut App, tx: &mut Tx| super::search_changed(s, tx))
-        // The arrows move through the rows from the field, Return opens, Esc clears: the search
-        // and the table are one place for the keys.
-        .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
-            if ev.mods.cmd || ev.mods.alt || ev.mods.ctrl {
-                return false;
-            }
-            match ev.key {
-                rune::Key::Up | rune::Key::Down => {
-                    step(s, if ev.key == rune::Key::Down { 1 } else { -1 }, tx);
-                    true
-                }
-                rune::Key::Escape if !s.library.search.text.is_empty() => {
-                    // Emptied in place: a new `TextEdit` is another model to the runtime, which
-                    // drops the field's focus, and the next Down went nowhere.
-                    let e = &mut s.library.search;
-                    e.set_selection(0, e.text.len());
-                    e.insert("");
-                    super::search_changed(s, tx);
-                    true
-                }
-                _ => false,
-            }
-        })
+    let field = table::search(&st.search, SEARCH, t::library_search(), |s: &mut App| Some(&mut s.library.search), super::search_changed, step, k)
+        // Return opens.
         .on_submit(super::open_selected);
-    let search = search_box("library-search-box", field, k).children(recent_button(s, k));
+    let search = table::search_box("library-search-box", field, k).children(recent_button(s, k));
     let shown = st.data.as_ref().map(|d| {
         let n = d.rows.len().saturating_sub(st.out.total);
         if st.visible.len() == n { t::library_items(n as u64) } else { t::library_items_of(st.visible.len() as u64, n as u64) }
@@ -384,9 +318,9 @@ pub(super) fn show_details(s: &mut App) {
 /// Add…'s field: under the bar at its end, a raised card with a box for a DOI, an arXiv id, a
 /// URL or BibTeX (several lines), Add and Cancel; why what was typed can't be added under it.
 fn add_popover(s: &App, k: &Kit) -> Option<El> {
-    let (edit, err) = s.library.ingest.field.as_ref()?;
+    let typed = s.library.ingest.field.as_ref()?;
     let c = &k.c;
-    let input = text_input(edit, k.ty.ui)
+    let input = field_editor::typing(text_input(&typed.edit, k.ty.ui), |s| s.library.ingest.field.as_mut())
         .key(ingest::FIELD)
         .label(t::library_add())
         .placeholder(t::library_add_placeholder().to_string(), c.text_faint)
@@ -397,15 +331,6 @@ fn add_popover(s: &App, k: &Kit) -> Option<El> {
         .wrap_anywhere()
         .color(c.text_base)
         .caret(c.text_base, k.selection())
-        .on_edit(|s: &mut App| match &mut s.library.ingest.field {
-            Some((e, _)) => e,
-            None => &mut s.library.search,
-        })
-        .on_input_change(|s: &mut App, _tx: &mut Tx| {
-            if let Some((_, err)) = &mut s.library.ingest.field {
-                *err = None;
-            }
-        })
         // Return adds (Shift+Return starts a line, for BibTeX typed by hand); Esc closes.
         .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| match ev.key {
             rune::Key::Escape => {
@@ -440,34 +365,21 @@ fn add_popover(s: &App, k: &Kit) -> Option<El> {
         .py(6.0)
         .radius(k.radius.md)
         .fill(c.bg_base)
-        .border(1.0, if err.is_some() { c.danger.fg } else { c.border_base })
+        .border(1.0, if typed.error().is_some() { c.danger.fg } else { c.border_base })
         .child(viewport.scroll_bar(k));
-    let mut card = col().key("library-add-card").role("dialog").label(t::library_add()).w(380.0).padding(12.0).gap(8.0).radius(8.0).fill(c.bg_base).child(field);
-    if let Some(e) = err {
-        card = card.child(crate::chrome::inline_error("library-add-error", e.clone(), k));
-    }
-    card = card.child(row().w_full().gap(8.0).child(el().grow(1.0)).child(cancel).child(add));
+    let field = field_editor::with_error(field, "library-add-error", typed, k).gap(8.0);
+    let card = col().key("library-add-card").role("dialog").label(t::library_add()).w(380.0).padding(12.0).gap(8.0).radius(8.0).fill(c.bg_base).child(field).child(row().w_full().gap(8.0).child(el().grow(1.0)).child(cancel).child(add));
     let card = k.elevate(card, &k.elevation.floating);
     Some(row().key("library-add-pop").pin(None, Some(crate::chrome::TOOLBAR_H + 4.0), Some(8.0), None).child(card))
 }
 
-/// Move the selection `by` rows from the search field, as the table's own arrows do.
+/// Move the selection `by` rows from the search field.
 fn step(s: &mut App, by: isize, tx: &mut Tx) {
     let st = &mut s.library;
     let Some(d) = &st.data else { return };
-    if st.visible.is_empty() {
-        return;
-    }
     let at = st.table.cursor().and_then(|id| d.by_id.get(id)).and_then(|i| st.visible.iter().position(|v| v == i));
-    let next = match at {
-        None if by > 0 => 0,
-        None => st.visible.len() - 1,
-        Some(p) => p.saturating_add_signed(by).min(st.visible.len().saturating_sub(1)),
-    };
-    let id = d.ids[st.visible[next]].clone();
-    st.table.reset_selection();
-    st.table.select(id.clone());
-    st.table.reveal(id, tx);
+    let Some(next) = table::beside(at, by, st.visible.len()) else { return };
+    table::go_to(&mut st.table, d.ids[st.visible[next]].clone(), tx);
     super::selected(s);
 }
 
@@ -492,49 +404,21 @@ pub(super) fn strip(key: &'static str, mark: El, words: El, k: &Kit) -> El {
         .child(words.grow(1.0).shrink().min_w(0.0))
 }
 
-/// How the library's tables look, and the kit that draws them: the header and the rows sit on the
-/// table's own colour, the surface (the kit fills them with its base).
-pub(super) fn table_look(k: &Kit) -> (TableStyle, Kit) {
-    let tk = tokens::tokens(k.dark);
-    let style = TableStyle {
-        row_height: ROW_H,
-        header_height: HEADER_H,
-        cell_pad: CELL_PAD,
-        font: k.ty.ui.features(crate::chrome::TNUM),
-        mono: k.ty.mono.features(crate::chrome::TNUM),
-        header_font: k.ty.small_medium,
-        text: tk.text,
-        muted: tk.text_muted,
-        header_text: tk.text_muted,
-        rule: tk.border_weak,
-        selected: tokens::selected(k.dark),
-        stripe: rune::Color::TRANSPARENT,
-    };
-    let mut kit = k.clone();
-    kit.c.bg_base = tk.bg_surface;
-    (style, kit)
-}
-
-fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
+fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     let tk = tokens::tokens(dark);
-    let (style, tkit) = table_look(k);
+    let style = table::style(k);
     let hover = tk.hover();
     let sel = tokens::selected(dark);
     let faint = tk.text_faint;
     let muted = tk.text_muted;
-    let strong = tk.text_strong;
-    let title_font = title_font(k);
     let chip_font = CHIP_FONT;
     let chip_fill = tk.hover();
     let chip_ink = tk.text;
     let spin_ink = k.c.icon_muted;
     let skit = k.clone();
     let (head_font, head_ink, head_fill) = (style.header_font, (style.text, style.header_text), (tk.bg_surface, hover));
-    let mut tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| pending_rows(s).len() + s.library.visible.len(), |s: &App, i| row_id(s, i)).key(TABLE).name(t::library_tab()).style(style).scroll_bar(true).cursor_outline(false).scroll_wide(true).virtual_columns(true);
-    for col in columns::defs(&s.library.table, table_w) {
-        tb = tb.column(col);
-    }
-    tb.header_cell(move |s: &App, id, k| column_drag::header(s, id, k, head_font, head_ink, head_fill)).cell(move |s: &App, i, col| {
+    let tb = Table::new(|s: &App| &s.library.table, |s: &mut App| &mut s.library.table, |s: &App| pending_rows(s).len() + s.library.visible.len(), |s: &App, i| row_id(s, i)).key(TABLE).name(t::library_tab());
+    let tb = table::dressed(tb, &s.library.table, table_w, k).header_cell(move |s: &App, id, k| column_drag::header(s, id, k, head_font, head_ink, head_fill)).cell(move |s: &App, i, col| {
         let Some(d) = &s.library.data else { return Cell::text("") };
         let Some(r) = item_at(s, i).map(|r| &d.rows[r]) else {
             // A row "recognising…": what came in, and that it's being worked on.
@@ -543,7 +427,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 return Cell::text("");
             }
             let spin = rune_kit::Spinner::new().size(14.0).color(spin_ink).build(&skit);
-            let words = text(p.label.clone()).font(title_font).color(muted).truncate().shrink().min_w(0.0);
+            let words = text(p.label.clone()).font(table::title_font(&skit)).color(muted).truncate().shrink().min_w(0.0);
             let doing = text(t::library_recognising().to_string()).font(k_small(&skit)).color(faint);
             return Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(spin).child(words).child(doing)).label(t::library_label_with_state(&p.label, t::library_recognising()));
         };
@@ -556,7 +440,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                     Attached::Missing => icon(&ic::FILE_DOCUMENT, 14.0).color(faint).opacity(0.6).a11y_hidden(),
                     Attached::None => el().size(14.0, 14.0),
                 };
-                let words = text(r.title.clone()).font(title_font).color(strong).truncate().help_when_truncated(r.title.clone()).shrink().min_w(0.0);
+                let words = table::title(&r.title, &skit);
                 // Left by ingest to be completed: a faint pencil after the title, named in its
                 // tooltip and to assistive technology.
                 let todo = r.incomplete.then(|| icon(&ic::PENCIL_LINE, 12.0).color(faint).help(t::library_incomplete()));
@@ -582,7 +466,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
             "tags" => {
                 let Some(ix) = item_at(s, i) else { return Cell::text("") };
                 let tags = &d.lib.items[ix].tags;
-                let room = columns::tags_width(&s.library.table, table_w) - 2.0 * CELL_PAD;
+                let room = columns::tags_width(&s.library.table, table_w) - 2.0 * table::CELL_PAD;
                 let chip = |t: &str| row().h(20.0).px(6.0).center().radius(4.0).fill(chip_fill).min_w(0.0).shrink().child(text(t.to_string()).font(chip_font).color(chip_ink).truncate().min_w(0.0));
                 let (shown, more) = tag_chips(tags, room);
                 let rest = (more > 0).then(|| text(t::library_more_tags(more as u64)).font(chip_font.features(crate::chrome::TNUM)).color(muted));
@@ -611,7 +495,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
         // shows picked, raised over the drag's veil (`drop_layer`).
         let target = s.library.drop_at.as_deref() == Some(id.as_str()) && (drop_layer::attaches(s, &d.lib.items[ix]) || drop_layer::annotates(s, &d.lib.items[ix]));
         let picked = s.library.table.is_selected(&id);
-        let e = if target { e.fill(sel).raise() } else if picked { e.fill(sel) } else { e.hover(hover) };
+        let e = if target { e.fill(sel).raise() } else { table::filled(e, picked, dark) };
         // Cut and waiting to be pasted: dimmed (`clip`).
         let e = if super::clip::dims(s, &d.lib.items[ix]) { e.opacity(0.45) } else { e };
         let e = super::row_drag::source(e, &id);
@@ -621,7 +505,7 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 s.drop_hover = false;
                 s.library.drop_at = None;
                 if drop_layer::named(s, &named_id) {
-                    ingest::drop_on_item(s, files, ix);
+                    ingest::drop_on_item(s, files, &named_id);
                 } else {
                     ingest::drop_files(s, files, None);
                 }
@@ -648,17 +532,8 @@ fn table(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     })
     .on_column_resize_end(|s: &mut App, _, _| super::save_prefs(s))
     .on_column_fit(|s: &mut App, col, _| columns::fit_one(s, col))
-    .on_header_secondary_press(|s: &mut App, col, p, _| columns::open_menu(s, col, p.into()))
-    .build(s, &tkit)
-    // Keeps the table's own key (its scrolling into view is by it).
-    .w_full()
-    .grow(1.0)
-    .min_h(0.0)
-}
-
-/// The table's title: the text it's measured in to fit its column, too.
-pub(super) fn title_font(k: &Kit) -> rune::TextStyle {
-    rune::TextStyle { weight: 600.0, ..k.ty.ui }
+    .on_header_secondary_press(|s: &mut App, col, p, _| columns::open_menu(s, col, p.into()));
+    table::laid(tb, s, k)
 }
 
 /// A tag's chip: its text, the padding either side together, and the gap between two.

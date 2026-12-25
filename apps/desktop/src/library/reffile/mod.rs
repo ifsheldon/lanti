@@ -18,7 +18,6 @@ mod entries;
 mod save;
 mod tabs;
 mod view;
-mod watch;
 
 pub(super) use ask::lost_name;
 pub use ask::{dialogs, holds};
@@ -28,11 +27,12 @@ pub use save::*;
 pub use tabs::*;
 pub use view::body;
 
-use super::FieldEdit;
+use super::strip::{self, Front};
+use super::watched_files::WatchedFiles;
 use crate::app::App;
 use crate::edit::Closing;
 use ask::Writing;
-use detail::commit_in;
+use detail::settled;
 use doc::{Content, Form, Unreadable};
 use lanti_library::columns::Column;
 use lanti_library::ingest::dup;
@@ -43,6 +43,7 @@ use rune_kit::SortDir;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::Duration;
 
 /// The extensions that are only ever reference files.
 pub const EXTENSIONS: [&str; 5] = ["bib", "ris", "nbib", "enw", "ciw"];
@@ -63,11 +64,12 @@ const FIRST: u64 = 1 << 40;
 const TABLE: &str = "file-table";
 const SEARCH: &str = "file-search";
 
+/// The open files, for another editor's save, a `git checkout`, an agent's `lib file rekey`.
+static WATCHED: WatchedFiles = WatchedFiles::new("watch-reference-files", Duration::from_secs(1), true);
+
 #[derive(Default)]
 pub struct State {
     open: Vec<Doc>,
-    /// The one showing, when it isn't the library or the shelf.
-    pub on: Option<u64>,
     /// How many there have been, for their ids ([`FIRST`]).
     opened: u64,
     /// The question over the window, and those that came up while it was.
@@ -79,14 +81,12 @@ pub struct State {
     /// The shown project's items by what makes two the same paper, and which project's as of when.
     index: Option<(PathBuf, u64, dup::Index)>,
     lane: Lane,
-    watch: watch::Watch,
 }
 
 impl State {
     pub(super) fn composing(&self) -> bool {
-        let field = |f: &Option<super::FieldEdit>| f.as_ref().is_some_and(|f| f.edit.is_composing());
         matches!(&self.ask, Some(ask::Ask::Rekey(_, r)) if r.composing())
-            || self.open.iter().any(|d| d.search.is_composing() || field(&d.field) || field(&d.adding))
+            || self.open.iter().any(|d| d.search.is_composing() || d.field.iter().map(|f| &f.typed).chain(&d.adding).any(|t| t.edit.is_composing()))
     }
 }
 
@@ -122,8 +122,10 @@ enum News {
 }
 
 fn shown_id(s: &App) -> Option<u64> {
-    let st = &s.library.files;
-    st.on.filter(|_| super::home(s) && !s.library.shelf.on)
+    match strip::front(s)? {
+        Front::File(id) => Some(id),
+        _ => None,
+    }
 }
 
 /// The files' tabs, by the reader's own reckoning of a closing: "Don't save" was said to it.
@@ -191,8 +193,13 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         }
     }
     changed |= ask::next(s, tx);
-    for id in s.library.files.watch.changed() {
-        if let Some(d) = find(s, id) {
+    for (path, now) in WATCHED.changed() {
+        // One that is gone may be on its way back, as some programs write a file: what was read
+        // stays till then.
+        if let Some(d) = s.library.files.open.iter_mut().find(|d| d.path == path)
+            && now.is_some()
+            && d.content.as_ref().is_none_or(|c| c.stamp != now)
+        {
             d.look = true;
         }
     }
@@ -216,8 +223,8 @@ fn landed(s: &mut App, id: u64, of: u64, read: Result<Box<Content>, Unreadable>)
         Ok(_) if d.dirty() => ask::later(s, ask::Ask::Changed(id, None)),
         Ok(c) => {
             d.take(*c);
-            if let Some(first) = d.visible.first().filter(|_| d.table.cursor().is_none()) {
-                d.table.select(Doc::row_id(*first));
+            if let Some(&first) = d.visible.first().filter(|_| d.table.cursor().is_none()) {
+                d.table.select(d.row_id(first));
             }
             prepare(s, id);
         }
@@ -289,7 +296,8 @@ fn mark(s: &mut App) -> bool {
     let Some((_, _, ix)) = &files.index else { return false };
     let Some(d) = files.open.iter_mut().find(|d| d.id == id && d.stale) else { return false };
     let Some(c) = &d.content else { return false };
-    d.here = c.now.file.already_in(ix).into_iter().map(|at| at.and_then(|i| data.lib.items.get(i)).map(|i| i.dir.clone())).collect();
+    let there = c.now.file.already_in(ix).into_iter().enumerate();
+    d.here = there.filter_map(|(at, item)| Some((d.id_at(at)?, data.lib.items.get(item?)?.dir.clone()))).collect();
     d.stale = false;
     true
 }
@@ -327,14 +335,19 @@ pub fn can_redo(s: &App) -> bool {
 }
 
 pub fn undo(s: &mut App, _tx: &mut Tx) {
-    if let Some(d) = doc_mut(s) {
-        d.step(true);
-    }
+    step(s, true);
 }
 
 pub fn redo(s: &mut App, _tx: &mut Tx) {
-    if let Some(d) = doc_mut(s) {
-        d.step(false);
+    step(s, false);
+}
+
+/// What is being typed is a change like the others: written first, or nothing is taken back.
+fn step(s: &mut App, back: bool) {
+    if commit(s)
+        && let Some(d) = doc_mut(s)
+    {
+        d.step(back);
     }
 }
 
@@ -346,8 +359,8 @@ pub fn focus_search(_s: &mut App, tx: &mut Tx) {
 }
 
 fn to_top(s: &App, tx: &mut Tx) {
-    if let Some(&i) = doc(s).and_then(|d| d.visible.first()) {
-        tx.scroll_into_view_in(TABLE, Doc::row_id(i));
+    if let Some(first) = doc(s).and_then(|d| Some(d.row_id(*d.visible.first()?))) {
+        tx.scroll_into_view_in(TABLE, first);
     }
 }
 

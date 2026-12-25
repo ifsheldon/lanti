@@ -10,7 +10,7 @@ use std::path::Path;
 
 /// The field or key being edited in the file showing is written, or the tab stays: false when it
 /// can't be.
-pub(super) fn commit(s: &mut App) -> bool {
+pub(in crate::library) fn commit(s: &mut App) -> bool {
     shown_id(s).is_none_or(|id| detail::commit_in(s, id))
 }
 
@@ -52,7 +52,7 @@ pub(super) fn delete(s: &mut App, id: u64, gone: &[usize]) {
     let Some(d) = find(s, id) else { return };
     d.table.reset_selection();
     if let Some(&i) = d.visible.get(at.min(d.visible.len().saturating_sub(1))) {
-        d.table.select(Doc::row_id(i));
+        d.table.select(d.row_id(i));
     }
 }
 

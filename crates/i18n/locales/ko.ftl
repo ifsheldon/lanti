@@ -3223,6 +3223,7 @@ library-couldnt-recycle = { $key }을(를) 휴지통으로 이동할 수 없음
 library-moved-collection-to-recycle-bin = { $name }과(와) 그 안의 항목 { $count }개를 휴지통으로 이동했습니다.
 library-couldnt-watch = 라이브러리 폴더를 감시할 수 없습니다. 앱 밖에서 바꾼 내용은 프로젝트를 다시 열면 보입니다
 library-couldnt-relocate = { $key }의 주석을 새 PDF에 놓을 수 없습니다
+library-couldnt-find-annotations = 새 PDF에서 { $key }의 주석 { $count }개를 찾을 수 없습니다
 library-rename-key = 인용 키 이름 변경
 library-key-invalid = 인용 키는 영문자, 숫자, _ - .를 쓰며 영문자나 숫자로 시작합니다.
 library-key-too-long = 인용 키는 최대 { $max }자입니다.

@@ -2,7 +2,7 @@
 //! couldn't be read, the table and the details of the entry selected. It looks as the library
 //! does, without the sidebar: a file has no collections.
 
-use super::super::{columns, view as library};
+use super::super::{columns, table, view as library};
 use super::{COLUMNS, Doc, SEARCH, TABLE, detail, doc, doc_mut};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -39,7 +39,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
         (None, None) => col().key("file-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k)),
         (Some(c), _) if c.now.rows.is_empty() => library::empty(t::library_file_empty(), t::library_file_empty_about(), None, k),
         (Some(_), _) if d.visible.is_empty() => library::empty(t::library_no_match_title(), &t::library_no_match(d.search.text.trim()), None, k),
-        (Some(_), _) => table(s, d, k, dark, table_w),
+        (Some(_), _) => entries(s, d, k, dark, table_w),
     };
     let list = col().key("file-list").grow(1.0).h_full().min_w(0.0).children(unread(d, k)).children(becomes(d, k)).child(main);
     let mut middle = row().key("file-main").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).child(list);
@@ -54,36 +54,8 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
 
 fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
     let c = &k.c;
-    let field = library::search_field(&d.search, SEARCH, t::library_file_search(), k)
-        .on_edit(|s: &mut App| {
-            // Its field goes with its tab: the library's stands in for the frame between.
-            match super::shown_id(s).and_then(|id| s.library.files.open.iter().position(|d| d.id == id)) {
-                Some(i) => &mut s.library.files.open[i].search,
-                None => &mut s.library.search,
-            }
-        })
-        .on_input_change(|s: &mut App, tx: &mut Tx| super::search_changed(s, tx))
-        .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
-            if ev.mods.cmd || ev.mods.alt || ev.mods.ctrl {
-                return false;
-            }
-            match ev.key {
-                rune::Key::Up | rune::Key::Down => {
-                    step(s, if ev.key == rune::Key::Down { 1 } else { -1 }, tx);
-                    true
-                }
-                rune::Key::Escape => {
-                    let Some(d) = doc_mut(s).filter(|d| !d.search.text.is_empty()) else { return false };
-                    // Emptied in place, as the library's is (`library::view`).
-                    d.search.set_selection(0, d.search.text.len());
-                    d.search.insert("");
-                    super::search_changed(s, tx);
-                    true
-                }
-                _ => false,
-            }
-        });
-    let search = library::search_box("file-search-box", field, k);
+    let field = table::search(&d.search, SEARCH, t::library_file_search(), |s: &mut App| Some(&mut doc_mut(s)?.search), super::search_changed, step, k);
+    let search = table::search_box("file-search-box", field, k);
     let entries = d.content.as_ref().map(|c| c.now.rows.len()).filter(|n| *n > 0);
     let count = entries.map(|n| if d.visible.len() == n { t::library_items(n as u64) } else { t::library_items_of(d.visible.len() as u64, n as u64) });
     let busy = (d.busy > 0).then(|| rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k));
@@ -202,91 +174,64 @@ fn becomes(d: &Doc, k: &Kit) -> Option<El> {
     Some(library::strip("file-becomes", icon(&ic::INFO, 16.0).color(c.icon_muted), words, k))
 }
 
-/// The arrows from the search field: the row before or after.
+/// Move the selection `by` rows from the search field.
 fn step(s: &mut App, by: isize, tx: &mut Tx) {
     let Some(d) = doc_mut(s) else { return };
-    let Some(last) = d.visible.len().checked_sub(1) else { return };
-    let at = d.table.cursor().and_then(Doc::row).and_then(|i| d.visible.iter().position(|v| *v == i));
-    let next = match at {
-        None if by > 0 => 0,
-        None => last,
-        Some(p) => p.saturating_add_signed(by).min(last),
-    };
-    let id = Doc::row_id(d.visible[next]);
-    d.table.reset_selection();
-    d.table.select(id.clone());
-    d.table.reveal(id, tx);
+    let at = d.table.cursor().and_then(|row| d.at(row)).and_then(|i| d.visible.iter().position(|v| *v == i));
+    let Some(next) = table::beside(at, by, d.visible.len()) else { return };
+    let id = d.row_id(d.visible[next]);
+    table::go_to(&mut d.table, id, tx);
 }
 
-fn table(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
-    let tk = tokens::tokens(dark);
-    let (style, tkit) = library::table_look(k);
-    let (hover, sel) = (tk.hover(), tokens::selected(dark));
-    let (muted, strong) = (tk.text_muted, tk.text_strong);
-    let (title_font, key_font) = (library::title_font(k), style.mono);
+fn entries(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
+    let muted = tokens::tokens(dark).text_muted;
+    let (key_font, tkit) = (table::style(k).mono, k.clone());
     // Its own table, by the tab's id: another file's row count and cells are never taken for it.
     let id = d.id;
     let of = move |s: &App| s.library.files.open.iter().position(|d| d.id == id);
-    let mut tb = Table::new(
+    let tb = Table::new(
         move |s: &App| of(s).map_or(&s.library.table, |i| &s.library.files.open[i].table),
         move |s: &mut App| match of(s) {
             Some(i) => &mut s.library.files.open[i].table,
             None => &mut s.library.table,
         },
         move |s: &App| of(s).map_or(0, |i| s.library.files.open[i].visible.len()),
-        move |s: &App, n| of(s).and_then(|i| s.library.files.open[i].visible.get(n).copied()).map_or_else(|| format!("none-{n}"), Doc::row_id).into(),
+        move |s: &App, n| of(s).map(|i| &s.library.files.open[i]).and_then(|d| Some(d.row_id(*d.visible.get(n)?))).unwrap_or_else(|| format!("none-{n}")).into(),
     )
     .key(TABLE)
-    .name(d.name())
-    .style(style)
-    .scroll_bar(true)
-    .cursor_outline(false)
-    .scroll_wide(true)
-    .virtual_columns(true);
-    for c in columns::defs(&d.table, table_w) {
-        tb = tb.column(c);
-    }
+    .name(d.name());
     let entry = move |s: &App, n: usize| of(s).and_then(|i| s.library.files.open[i].visible.get(n).copied());
-    tb.cell(move |s: &App, n, col| {
+    let tb = table::dressed(tb, &d.table, table_w, k).cell(move |s: &App, n, col| {
         let Some(d) = of(s).map(|i| &s.library.files.open[i]) else { return Cell::text("") };
         let (Some(at), Some(c)) = (entry(s, n), &d.content) else { return Cell::text("") };
         let (Some(r), Some(item)) = (c.now.rows.get(at), c.now.items.get(at)) else { return Cell::text("") };
         match Column::from_id(col) {
             Some(Column::Title) => {
                 // Room for the mark only where some entry has it.
-                let marks = d.here.iter().any(Option::is_some);
-                let here = d.here.get(at).is_some_and(Option::is_some);
+                let marks = !d.here.is_empty();
+                let here = d.here(at).is_some();
                 let mark = marks.then(|| if here { icon(&ic::CHECK_SMALL, 14.0).color(muted).help(t::library_file_here()) } else { el().size(14.0, 14.0) });
-                let words = text(r.title.clone()).font(title_font).color(strong).truncate().help_when_truncated(r.title.clone()).shrink().min_w(0.0);
+                let words = table::title(&r.title, &tkit);
                 let label = if here { t::library_label_with_state(&r.title, t::library_file_here()) } else { r.title.clone() };
                 Cell::el(row().gap(6.0).center_y().w_full().min_w(0.0).children(mark).child(words)).label(label)
             }
             Some(Column::CitationKey) => Cell::el(text(item.key.clone()).font(key_font).color(muted).truncate().help_when_truncated(item.key.clone()).min_w(0.0)).label(item.key.clone()),
-            Some(Column::Authors) => Cell::text(r.authors.clone()).color(muted),
-            Some(Column::Year) => Cell::text(r.year.clone()).color(muted),
-            Some(Column::Venue) => Cell::text(r.venue.clone()).color(muted),
-            Some(Column::Tags) => Cell::text(r.tags.clone()).color(muted),
-            Some(Column::ItemType) => Cell::text(item.bib.as_ref().map_or_default(|e| super::super::blank::name(&e.kind).into_owned())).color(muted),
-            Some(c) => Cell::text(c.text(item, None)).color(muted),
+            Some(c) => Cell::text(columns::said(r, item, c, None).into_owned()).color(muted),
             None => Cell::text(""),
         }
     })
     .row(move |s: &App, n, e| {
         let Some(at) = entry(s, n) else { return e };
-        let picked = of(s).is_some_and(|i| s.library.files.open[i].table.is_selected(&Doc::row_id(at)));
-        let e = if picked { e.fill(sel) } else { e.hover(hover) };
-        e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| menu(s, at, p.into()))
+        let picked = of(s).map(|i| &s.library.files.open[i]).is_some_and(|d| d.table.is_selected(&d.row_id(at)));
+        table::filled(e, picked, dark).on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| menu(s, at, p.into()))
     })
     .on_sort(|s: &mut App, col, dir, tx| super::sort_by(s, col, dir, tx))
     .on_select(|s: &mut App, _id, _| {
         super::commit(s);
     })
     .on_column_resize_end(|s: &mut App, _, _| save_columns(s))
-    .on_header_secondary_press(|s: &mut App, col, p, _| columns_menu(s, col, p.into()))
-    .build(s, &tkit)
-    .w_full()
-    .grow(1.0)
-    .min_h(0.0)
+    .on_header_secondary_press(|s: &mut App, col, p, _| columns_menu(s, col, p.into()));
+    table::laid(tb, s, k)
 }
 
 /// What a right-click on an entry offers, for all those selected.
@@ -295,12 +240,12 @@ fn menu(s: &mut App, at: usize, where_: At) {
         return;
     }
     let Some(d) = doc_mut(s) else { return };
-    if !d.table.is_selected(&Doc::row_id(at)) {
+    if !d.table.is_selected(&d.row_id(at)) {
         d.table.reset_selection();
-        d.table.select(Doc::row_id(at));
+        d.table.select(d.row_id(at));
     }
     let many = d.targets().len() > 1;
-    let here = d.here.get(at).cloned().flatten().filter(|_| !many);
+    let here = d.here(at).cloned().filter(|_| !many);
     let add = super::can_add(s);
     let rows = Rows::new()
         .item(MenuItem::new("keys", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
@@ -364,27 +309,16 @@ fn save_columns(s: &App) {
 
 /// What a file's entries can have: nothing of the library's own (when added, read, annotated).
 fn offered(c: Column) -> bool {
-    !matches!(c, Column::Title | Column::Added | Column::Modified | Column::LastRead | Column::Attachment | Column::Annotations)
+    !matches!(c, Column::Added | Column::Modified | Column::LastRead | Column::Attachment | Column::Annotations)
 }
 
 fn columns_menu(s: &mut App, column: &str, at: At) {
     let Some(d) = doc(s) else { return };
-    let pick = |c: Column| MenuItem::new(c.id(), columns::name(c)).checked(!d.table.is_column_hidden(c.id()));
-    let rows = Column::ALL.into_iter().filter(|c| offered(*c) && !c.is_more()).fold(Rows::new(), |r, c| r.item(pick(c)));
-    let more = Column::ALL.into_iter().filter(|c| offered(*c) && c.is_more()).fold(Rows::new(), |r, c| r.item(pick(c)));
-    let rows = rows.item(MenuItem::new("more", t::library_more_columns()).submenu(more.done())).group().item(MenuItem::new("reset", t::library_reset_columns())).done();
+    let rows = columns::picker(Rows::new(), &d.table, offered);
     let label = Column::from_id(column).map_or_default(columns::name);
-    crate::own_menu::open(s, label, rows, at, |s, picked, _| {
+    crate::own_menu::open(s, label, rows.done(), at, |s, picked, _| {
         let Some(d) = doc_mut(s) else { return };
-        if picked == "reset" {
-            columns::show_only(&mut d.table, &COLUMNS);
-            for c in Column::ALL {
-                d.table.reset_column_width(c.id());
-            }
-        } else if let Some(c) = Column::from_id(picked) {
-            let hide = !d.table.is_column_hidden(c.id());
-            d.table.set_column_hidden(c.id(), hide);
-        }
+        columns::pick(&mut d.table, picked, &COLUMNS);
         save_columns(s);
     });
 }

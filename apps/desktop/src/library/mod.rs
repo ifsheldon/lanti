@@ -92,6 +92,7 @@ pub mod edit_mode;
 mod drop_layer;
 pub mod exchange;
 mod export;
+mod field_editor;
 mod fields;
 pub mod first_run;
 mod folder;
@@ -123,23 +124,25 @@ pub mod sample;
 mod sidebar;
 mod state;
 mod strip;
+mod table;
 pub mod titles;
 pub mod tools;
 pub mod tour;
 pub(crate) mod trash;
+mod undo;
 mod unread;
 pub mod view;
 mod watch;
+mod watched_files;
 pub mod welcome;
 mod went;
 mod why;
 
-pub use actions::{add_command, can_add, can_delete, can_undo_delete, copy_bibtex, copy_key, delete_selected, export_bib, has_selection, import_folder, import_zotero, main_attachment, open_item, open_selected, paste, reveal, targets, toggle_read, undo_delete};
+pub use actions::{add_command, can_add, can_delete, can_undo, copy_bibtex, copy_key, delete_selected, export_bib, has_selection, import_folder, import_zotero, main_attachment, open_item, open_selected, paste, reveal, targets, toggle_read, undo_latest};
 pub use first_run::user_name;
 pub use narrow::{came_forward, focus_search, pick, save_prefs, search_changed, searchable, selected, sort_by};
 pub use poll::{loading, poll, reload_items};
 pub(crate) use poll::catch_up;
-pub(crate) use projects::use_folder;
 pub use projects::{choose_folder, project_menu, project_name, switch, switch_project};
 pub use state::{Failed, Load, Pick, State};
 pub use strip::{before_documents, home, leave, move_tab, select_tab, show, shown, shown_project, step_tab, tab_items, tab_name, tab_shown};
@@ -152,7 +155,6 @@ use crate::app::App;
 use crate::windows::wake;
 use lanti_library::index::Index as Data;
 use lanti_library::registry::KnownProject;
-use rune::TextEdit;
 use std::path::Path;
 
 /// The library tab's id in the tab strip (a document's is its number).
@@ -174,15 +176,6 @@ fn name_of(path: &Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
-/// A field of a reference file's entry being edited in place (`reffile`), and why the last write
-/// failed. An item's are [`fields::Editing`].
-pub struct FieldEdit {
-    pub item: String,
-    pub field: String,
-    pub edit: TextEdit,
-    pub error: Option<String>,
-}
-
 /// One of the library's fields holds words an input method hasn't finished: Alt is the input
 /// method's then, not the menu's (`keymap::composing`).
 pub fn composing(s: &App) -> bool {
@@ -190,8 +183,8 @@ pub fn composing(s: &App) -> bool {
     l.search.is_composing()
         || l.edits.composing()
         || l.ranges.iter().any(columns::Range::composing)
-        || l.collections.naming.as_ref().is_some_and(|n| n.edit.is_composing())
-        || l.ingest.field.as_ref().is_some_and(|(e, _)| e.is_composing())
+        || l.collections.naming.as_ref().is_some_and(|n| n.typed.edit.is_composing())
+        || l.ingest.field.as_ref().is_some_and(|f| f.edit.is_composing())
         || [&l.first.folder, &l.first.name, &l.first.settings_name].iter().any(|e| e.is_composing())
         || l.files.composing()
         || s.tab().and_then(|t| t.edit.library.as_ref()?.typing.as_ref()).is_some_and(annotation_list::Typing::composing)
@@ -214,6 +207,7 @@ pub fn holds(s: &mut App, how: crate::edit::Closing) -> bool {
 pub fn on_quit(s: &mut App) {
     catch_up(s);
     fields::settle_all(s);
+    remember::save_all(s);
     // What is still under way: the quit waited for it (`ingest::holds_quit`), but for one told
     // not to. The first window's to do; the others find nothing left. The trash before the rest:
     // what it forgets goes out with the remembered state's last flush.
@@ -221,14 +215,18 @@ pub fn on_quit(s: &mut App) {
     s.library.back.quit_moves(until);
     s.library.back.quit_trash(until);
     import::on_quit(&s.library.back);
-    remember::quit(s);
+    remember::store(s).flush();
 }
 
-/// The window closed: what is being typed in it written, the places of its library attachments kept.
+/// The window closed: what is being typed in it written, the places of its library attachments kept,
+/// its reference files among the recent ones when the app goes on.
 pub fn on_close(s: &mut App) {
     catch_up(s);
     fields::settle_all(s);
-    remember::quit(s);
+    remember::save_all(s);
+    if s.shared.windows.count() > 1 {
+        reffile::window_closed(s);
+    }
     annotations::window_closed(s.id);
 }
 

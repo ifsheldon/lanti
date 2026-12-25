@@ -3,6 +3,7 @@
 //! have, or one beside it already, is refused there with why under it, and the field stays with
 //! what was typed (interaction.md: errors).
 
+use super::field_editor::Typed;
 use super::moves::{self, NewName, Todo};
 use super::{Pick, State};
 use crate::app::App;
@@ -23,8 +24,7 @@ pub struct Naming {
     pub parent: String,
     /// The collection being renamed; none for a new one.
     pub old: Option<String>,
-    pub edit: TextEdit,
-    pub error: Option<String>,
+    pub typed: Typed,
 }
 
 #[derive(Default)]
@@ -39,7 +39,7 @@ pub struct Collections {
 fn edit_of(s: &mut App) -> &mut TextEdit {
     let c = &mut s.library.collections;
     match &mut c.naming {
-        Some(n) => &mut n.edit,
+        Some(n) => &mut n.typed.edit,
         None => &mut c.scratch,
     }
 }
@@ -73,11 +73,6 @@ pub(super) fn parent(path: &str) -> Option<&str> {
     path.rsplit_once('/').map(|(up, _)| up)
 }
 
-/// Where the collection `path` is once `from`, itself or one above it, is `to`.
-pub(super) fn moved_to(path: &str, from: &str, to: &str) -> Option<String> {
-    path.strip_prefix(from).filter(|r| r.is_empty() || r.starts_with('/')).map(|r| format!("{to}{r}"))
-}
-
 /// The items under the collection `path` (it and below), by themselves or by a link.
 pub(super) fn items_under<'a>(s: &'a App, path: &str) -> Vec<&'a lanti_library::Item> {
     let Some(d) = &s.library.data else { return Vec::new() };
@@ -87,7 +82,7 @@ pub(super) fn items_under<'a>(s: &'a App, path: &str) -> Vec<&'a lanti_library::
 
 /// New collection can run: the library shows a project, nothing else being typed.
 pub fn can_create(s: &App) -> bool {
-    super::can_add(s) && !s.settings.open && s.library.collections.naming.is_none()
+    super::can_add(s) && s.library.collections.naming.is_none()
 }
 
 /// File ▸ New collection: inside the collection whose row has the keyboard, else the one
@@ -98,10 +93,11 @@ pub fn new_command(s: &mut App, tx: &mut Tx) {
 }
 
 impl State {
-    /// The collections above `path` unfolded, so its row shows.
-    pub(super) fn unfold_to(&mut self, path: &str) {
-        for up in std::iter::successors(parent(path), |up| parent(up)) {
-            self.folded.remove(up);
+    /// The collection `path` and those above it unfolded, so the rows right under it show.
+    pub(super) fn unfold(&mut self, path: Option<&str>) {
+        let Some(folded) = self.current.as_ref().and_then(|root| self.folded.get_mut(root)) else { return };
+        for path in std::iter::successors(path, |path| parent(path)) {
+            folded.remove(path);
         }
     }
 }
@@ -113,9 +109,8 @@ fn start_new(s: &mut App, tx: &mut Tx, parent: String) {
     let st = &mut s.library;
     st.panes.side_open = true;
     // Its parent unfolds, so the field shows where the collection will be.
-    st.folded.remove(&parent);
-    st.unfold_to(&parent);
-    st.collections.naming = Some(Naming { parent, old: None, edit: TextEdit::new(""), error: None });
+    st.unfold(Some(&parent));
+    st.collections.naming = Some(Naming { parent, old: None, typed: Typed::default() });
     tx.focus_when_shown(FIELD, false);
 }
 
@@ -123,11 +118,9 @@ fn start_rename(s: &mut App, tx: &mut Tx, path: String) {
     if !can_create(s) {
         return;
     }
-    let name = name(&path);
-    let mut edit = TextEdit::new(name);
-    edit.set_selection(0, name.len());
+    let typed = Typed::selected(name(&path).to_string());
     let parent = parent(&path).unwrap_or_default().to_string();
-    s.library.collections.naming = Some(Naming { parent, old: Some(path), edit, error: None });
+    s.library.collections.naming = Some(Naming { parent, old: Some(path), typed });
     tx.focus_when_shown(FIELD, false);
 }
 
@@ -141,7 +134,7 @@ pub fn commit(s: &mut App, _tx: &mut Tx) {
     let Some(n) = &s.library.collections.naming else { return };
     let Some(d) = &s.library.data else { return };
     let project = &d.lib.project;
-    let (name, parent) = (n.edit.text.trim().to_string(), parts(&n.parent));
+    let (name, parent) = (n.typed.words().to_string(), parts(&n.parent));
     let old = n.old.as_deref().map(parts);
     // Unchanged: nothing to do.
     if old.as_ref().and_then(|o| o.last()) == Some(&name) {
@@ -158,7 +151,7 @@ pub fn commit(s: &mut App, _tx: &mut Tx) {
     let root = project.root.clone();
     if let Err(p) = checked {
         if let Some(n) = &mut s.library.collections.naming {
-            n.error = Some(problem_words(p));
+            n.typed.fail(problem_words(p));
         }
         return;
     }
@@ -177,7 +170,7 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
     if let Err(e) = r {
         let why = super::why::why(&e);
         match &mut s.library.collections.naming {
-            Some(x) if open => x.error = Some(why),
+            Some(x) if open => x.typed.fail(why),
             _ => s.library.failed = Some(super::Failed { title: why, details: None, shown: false }),
         }
         return;
@@ -261,12 +254,12 @@ pub fn naming_row(st: &State, depth: usize, k: &rune_kit::Kit) -> Option<rune::E
     let r = rune_kit::shell::SidebarRow::new(if n.old.is_some() { t::library_rename_collection() } else { t::library_new_collection() })
         .icon(&ic::FOLDER)
         .depth(u8::try_from(depth).unwrap_or(u8::MAX))
-        .renaming(&n.edit, edit_of, commit, cancel)
+        .renaming(&n.typed.edit, edit_of, commit, cancel)
         .build(k)
         .key("lib-naming");
     let mut c = rune::col().w_full().child(r);
-    if let Some(e) = &n.error {
-        c = c.child(crate::chrome::inline_error("lib-naming-error", e.clone(), k).pl(8.0 + 16.0 * f32::from(u8::try_from(depth).unwrap_or(u8::MAX))).pr(8.0).py(4.0));
+    if let Some(e) = n.typed.error() {
+        c = c.child(crate::chrome::inline_error("lib-naming-error", e.to_string(), k).pl(8.0 + 16.0 * f32::from(u8::try_from(depth).unwrap_or(u8::MAX))).pr(8.0).py(4.0));
     }
     Some(c)
 }

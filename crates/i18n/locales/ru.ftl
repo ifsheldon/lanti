@@ -3656,6 +3656,11 @@ library-moved-collection-to-recycle-bin = { $count ->
 }
 library-couldnt-watch = Не удалось следить за папками библиотеки: изменения, сделанные вне приложения, появятся, когда вы снова откроете проект
 library-couldnt-relocate = Не удалось перенести аннотации { $key } на новый PDF
+library-couldnt-find-annotations = { $count ->
+    [one] Не удалось найти { $count } аннотацию { $key } на новом PDF
+    [few] Не удалось найти { $count } аннотации { $key } на новом PDF
+   *[other] Не удалось найти { $count } аннотаций { $key } на новом PDF
+}
 library-rename-key = Переименовать ключ цитирования
 library-key-invalid = Ключ цитирования состоит из латинских букв, цифр, _ - и . и начинается с буквы или цифры.
 library-key-too-long = В ключе цитирования не больше { $max } символов.

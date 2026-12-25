@@ -1,10 +1,11 @@
 //! The files' tabs: opened, closed, moved, and kept for the next start.
 
 use super::doc::{Unreadable, read};
-use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, commit, commit_in, doc, find, shown_id, view};
+use super::{AT_ONCE, WATCHED, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, doc, find, settled, shown_id, view};
 use crate::app::App;
 use crate::edit::Closing;
 use crate::library::jobs::guarded;
+use crate::library::strip::{self, Front};
 use crate::library::why;
 use lanti_library::reffile::RefFile;
 use reader_i18n::t;
@@ -58,18 +59,10 @@ pub fn select_tab(s: &mut App, id: &str) -> bool {
 
 pub(super) fn show(s: &mut App, id: u64) {
     if shown_id(s) != Some(id) {
-        commit(s);
         // A menu open is about the file that showed: a file opened from outside comes under it.
         crate::own_menu::close(s);
-        crate::library::show(s);
-        s.library.files.on = Some(id);
+        strip::go(s, Front::File(id));
     }
-}
-
-/// Another tab shows: what was being typed is written, as on leaving a field.
-pub fn put_away(s: &mut App) {
-    commit(s);
-    s.library.files.on = None;
 }
 
 /// The tab `at` places after the library's and the shelf's.
@@ -79,9 +72,8 @@ pub fn show_at(s: &mut App, at: usize) {
     }
 }
 
-/// Which place the one showing has.
-pub fn shown_at(s: &App) -> Option<usize> {
-    let id = shown_id(s)?;
+/// Which place the tab `id` has among them.
+pub(in crate::library) fn place(s: &App, id: u64) -> Option<usize> {
     s.library.files.open.iter().position(|d| d.id == id)
 }
 
@@ -109,12 +101,12 @@ pub fn close_shown(s: &mut App) -> bool {
 }
 
 /// Tab `id` closed by the person, once what is asked now is answered. What is typed in it that
-/// can't be written keeps it open, and shows with why under it.
+/// can't be written keeps it open once, and shows with why under it (`settled`).
 fn leave(s: &mut App, id: u64) {
     if s.library.files.ask.is_some() {
         return;
     }
-    if commit_in(s, id) {
+    if settled(s, id) {
         close(s, id);
     } else {
         show(s, id);
@@ -143,20 +135,34 @@ pub(super) fn drop_doc(s: &mut App, id: u64) {
     ask::gone(s, id);
     let st = &mut s.library.files;
     if was {
-        st.on = None;
-        if let Some(next) = st.open.get(at).or_else(|| at.checked_sub(1).and_then(|i| st.open.get(i))).map(|d| d.id) {
-            st.on = Some(next);
-        } else if !s.tabs.is_empty() {
-            crate::library::leave(s);
+        match st.open.get(at).or_else(|| at.checked_sub(1).and_then(|i| st.open.get(i))).map(|d| d.id) {
+            Some(next) => strip::go(s, Front::File(next)),
+            None if s.tabs.is_empty() => strip::go(s, Front::Library),
+            None => {
+                strip::leave(s);
+            }
         }
     }
     follow(s);
+    recent(s, d);
+    s.mark_dirty();
+}
+
+/// The window closed while others go on: its files are closed with it.
+pub(in crate::library) fn window_closed(s: &mut App) {
+    for d in std::mem::take(&mut s.library.files.open).into_iter().rev() {
+        recent(s, d);
+    }
+    follow(s);
+}
+
+/// A file closed goes first among the recent ones, unless it couldn't be read.
+fn recent(s: &mut App, d: Doc) {
     if crate::recents::enabled() && d.broken.is_none() {
         s.recent.retain(|p| *p != d.path);
         s.recent.insert(0, d.path);
         s.recent.truncate(crate::app::RECENT);
     }
-    s.mark_dirty();
 }
 
 thread_local! {
@@ -168,7 +174,7 @@ thread_local! {
 pub(super) fn follow(s: &mut App) {
     let me = s.id;
     let st = &mut s.library.files;
-    st.watch.follow(st.open.iter().map(|d| (d.id, d.path.clone())).collect());
+    WATCHED.show(me, st.open.iter().map(|d| d.path.clone()).collect());
     OPEN.with_borrow_mut(|all| {
         all.retain(|(w, _)| *w != me);
         all.extend(st.open.iter().map(|d| (me, d.path.clone())));

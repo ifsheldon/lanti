@@ -3,15 +3,16 @@
 //! the file as it is in memory, Esc puts it back; Save writes the file. A blank value takes the
 //! field out.
 
-use super::super::detail::{AUTHORS, LABEL_W, all_authors, value_cell, with_error, with_more};
-use super::super::{FieldEdit, blank, detail_fields};
+use super::super::field_editor::{self, AUTHORS, Field, Typed, all_authors, editor, in_place, value_cell, with_error, with_more};
+use super::super::{blank, detail_fields};
+use super::doc::Editing;
 use super::{Doc, TABLE, change, commit, doc, doc_mut, find};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use crate::tokens;
 use lanti_library::Entry;
 use reader_i18n::t;
-use rune::{El, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
+use rune::{El, ScrollSpec, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 
@@ -61,15 +62,14 @@ pub fn panel(s: &App, d: &Doc, k: &Kit, dark: bool) -> El {
 
 /// It is in the project shown: a way to it.
 fn here(d: &Doc, at: usize, k: &Kit) -> Option<El> {
-    let dir = d.here.get(at)?.clone()?;
+    let dir = d.here(at)?.clone();
     let c = &k.c;
     let show = Button::new(t::library_file_show_there()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).on_press(move |s: &mut App, tx: &mut Tx| super::show_there(s, &dir, tx)).build(k).key("file-show-there");
     Some(row().key("file-here").w_full().gap(6.0).center_y().child(icon(&ic::CHECK_SMALL, 14.0).color(c.icon_muted)).child(text(t::library_file_here().to_string()).font(k.ty.small).color(c.text_muted).wrap().grow(1.0).shrink().min_w(0.0)).child(show))
 }
 
 fn pair(field: Option<&str>, label: String, value: El, k: &Kit) -> El {
-    let words = text(label).font(k.ty.ui).color(k.c.text_muted).wrap_anywhere().w(LABEL_W).py(4.0);
-    let line = row().w_full().gap(12.0).items_start().child(words).child(col().grow(1.0).shrink().min_w(0.0).child(value));
+    let line = field_editor::pair(field_editor::label(&label, k), value);
     let Some(name) = field.map(str::to_string) else { return line };
     line.key(format!("file-row-{name}")).on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| field_menu(s, name.clone(), p.into()))
 }
@@ -79,14 +79,14 @@ fn fields(d: &Doc, at: usize, e: &Entry, k: &Kit) -> El {
     let key = pair(None, t::library_citation_key().to_string(), value(d, KEY, t::library_citation_key().to_string(), source(e, KEY), k), k);
     let rest = e.fields.iter().map(|f| {
         let (label, mut shown, mut more) = (field_label(&f.name), source(e, &f.name), None);
-        if f.name == "author" && d.all_authors != Some(at) && d.field.as_ref().is_none_or(|f| f.field != "author") {
+        if f.name == "author" && d.all_authors != d.id_at(at) && d.field.as_ref().is_none_or(|f| f.field != "author") {
             let names = lanti_library::names::split(&shown);
             if names.len() > AUTHORS {
                 let n = names.len();
                 shown = names.into_iter().take(AUTHORS).collect::<Vec<_>>().join(" and ");
                 more = Some(all_authors(n, k).on_press(move |s: &mut App| {
                     if let Some(d) = doc_mut(s) {
-                        d.all_authors = Some(at);
+                        d.all_authors = d.id_at(at);
                     }
                 }));
             }
@@ -99,7 +99,7 @@ fn fields(d: &Doc, at: usize, e: &Entry, k: &Kit) -> El {
 fn kind(e: &Entry, k: &Kit) -> El {
     let words = blank::name(&e.kind).into_owned();
     let now = e.kind.clone();
-    let value = text(words.clone()).font(k.ty.ui).color(k.c.text_base).wrap().grow(1.0).shrink().min_w(0.0);
+    let value = text(words.clone()).font(k.ty.ui).color(k.c.text_base).wrap();
     value_cell(KIND, t::library_col_item_type(), words, value, k.ty.ui, k)
         .on_press(move |s: &mut App| {
             if !commit(s) {
@@ -118,54 +118,53 @@ fn kind(e: &Entry, k: &Kit) -> El {
 fn value(d: &Doc, field: &str, label: String, shown: String, k: &Kit) -> El {
     let c = &k.c;
     let font = if matches!(field, KEY | "doi" | "url") { k.ty.mono } else { k.ty.ui };
-    if let Some(f) = d.field.as_ref().filter(|f| f.field == field && Doc::row(&f.item) == d.selected()) {
-        let input = text_input(&f.edit, font).key(field_key(field));
+    if let Some(f) = d.field.as_ref().filter(|f| f.field == field && d.at(&f.item) == d.selected()) {
+        let input = text_input(&f.typed.edit, font).key(field_key(field)).label(label);
         let input = if field == KEY { input.single_line() } else { input };
-        let input = editor(input.label(label), f.error.is_some(), k)
-            .on_edit(|s: &mut App| editing(s, |d| d.field.as_mut()))
-            .on_submit(|s: &mut App, tx: &mut Tx| {
-                if commit(s) {
-                    tx.focus(TABLE, false);
-                }
-            })
-            .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| match ev.key {
-                rune::Key::Tab if !ev.mods.cmd && !ev.mods.alt && !ev.mods.ctrl => next(s, ev.mods.shift, tx),
-                rune::Key::Escape => {
-                    if let Some(d) = doc_mut(s) {
-                        d.field = None;
-                    }
-                    tx.focus(TABLE, false);
-                    true
-                }
-                _ => false,
-            });
-        let own = field.to_string();
-        let input = input.on_focus_change(move |s: &mut App, on: bool, _tx: &mut Tx| {
-            // Tab may have opened the next one already.
-            if !on && doc(s).and_then(|d| d.field.as_ref()).is_some_and(|f| f.field == own) {
-                commit(s);
-            }
-        });
-        return with_error(input, "file-field-error", f.error.as_ref(), k).ml(-6.0);
+        return in_place(editor(input, &f.typed, Editor(field.to_string()), k), "file-field-error", &f.typed, k);
     }
-    let spoken = if shown.is_empty() { t::library_field_empty().to_string() } else { shown.clone() };
-    let words = code(field, text(shown).font(font).color(c.text_base).wrap_anywhere()).grow(1.0).shrink().min_w(0.0);
+    let words = code(field, text(shown.clone()).font(font).color(c.text_base).wrap_anywhere());
     let name = field.to_string();
-    value_cell(format!("file-v-{field}"), &label, spoken, words, font, k).on_press(move |s: &mut App, tx: &mut Tx| start(s, &name, tx))
+    value_cell(format!("file-v-{field}"), &label, shown, words, font, k).on_press(move |s: &mut App, tx: &mut Tx| start(s, &name, tx))
 }
 
-fn editor(input: El, wrong: bool, k: &Kit) -> El {
-    let c = &k.c;
-    input.wrap_anywhere().w_full().px(6.0).py(3.0).radius(k.radius.md).fill(c.bg_base).border(1.0, if wrong { c.danger.fg } else { c.border_focus }).color(c.text_base).caret(c.text_base, k.selection())
-}
+/// The editor of this field of the entry selected.
+struct Editor(String);
 
-/// The editor's text; the library's search field stands in for the frame after it has gone.
-fn editing(s: &mut App, which: fn(&mut Doc) -> Option<&mut FieldEdit>) -> &mut TextEdit {
-    let at = super::shown_id(s).and_then(|id| s.library.files.open.iter().position(|d| d.id == id));
-    let library = &mut s.library;
-    match at.and_then(|i| library.files.open.get_mut(i)).and_then(which) {
-        Some(f) => &mut f.edit,
-        None => &mut library.search,
+impl Field for Editor {
+    const TABLE: &'static str = TABLE;
+
+    fn typed<'a>(&self, s: &'a mut App) -> Option<&'a mut Typed> {
+        doc_mut(s)?.field.as_mut().filter(|f| f.field == self.0).map(|f| &mut f.typed)
+    }
+
+    fn submit(&self, s: &mut App, tx: &mut Tx) {
+        if commit(s) {
+            tx.focus(TABLE, false);
+        }
+    }
+
+    fn close(&self, s: &mut App) {
+        if let Some(d) = doc_mut(s) {
+            d.field = None;
+        }
+    }
+
+    fn left(&self, s: &mut App) {
+        // Tab may have opened the next one already.
+        if self.typed(s).is_some() {
+            commit(s);
+        }
+    }
+
+    fn next(&self, s: &mut App, back: bool, tx: &mut Tx) -> bool {
+        let Some(e) = doc(s).and_then(|d| d.file()?.entries.get(d.selected()?)) else { return false };
+        let all: Vec<&str> = std::iter::once(KEY).chain(e.fields.iter().map(|f| f.name.as_str())).collect();
+        let Some(next) = field_editor::beside(&all, &self.0, back).map(str::to_string) else { return false };
+        if commit(s) {
+            start(s, &next, tx);
+        }
+        true
     }
 }
 
@@ -175,26 +174,9 @@ fn start(s: &mut App, field: &str, tx: &mut Tx) {
     }
     let Some(d) = doc_mut(s) else { return };
     let Some((at, e)) = d.selected().and_then(|i| Some((i, d.file()?.entries.get(i)?))) else { return };
-    let words = source(e, field);
-    let mut edit = TextEdit::new(&words);
-    edit.set_selection(0, words.len());
-    d.field = Some(FieldEdit { item: Doc::row_id(at), field: field.to_string(), edit, error: None });
+    let typed = Typed::selected(source(e, field));
+    d.field = Some(Editing { item: d.row_id(at), field: field.to_string(), typed });
     tx.focus_when_shown(field_key(field), false);
-}
-
-/// Tab: the field written, and the one after it (`back`: before) opened. False at either end.
-fn next(s: &mut App, back: bool, tx: &mut Tx) -> bool {
-    let Some(d) = doc(s) else { return false };
-    let Some(now) = d.field.as_ref().map(|f| f.field.as_str()) else { return false };
-    let Some(e) = d.selected().and_then(|i| d.file()?.entries.get(i)) else { return false };
-    let all: Vec<&str> = std::iter::once(KEY).chain(e.fields.iter().map(|f| f.name.as_str())).collect();
-    let Some(at) = all.iter().position(|n| *n == now) else { return false };
-    let to = if back { at.checked_sub(1) } else { Some(at + 1) };
-    let Some(to) = to.and_then(|i| all.get(i)).map(ToString::to_string) else { return false };
-    if commit(s) {
-        start(s, &to, tx);
-    }
-    true
 }
 
 /// What is being typed in tab `id` goes into the entry. False, with why under it, when it can't.
@@ -202,8 +184,8 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
     let Some(d) = find(s, id) else { return true };
     d.adding = None;
     let Some(f) = &d.field else { return true };
-    let (field, typed) = (f.field.clone(), f.edit.text.trim().to_string());
-    let Some((at, e)) = Doc::row(&f.item).and_then(|i| Some((i, d.file()?.entries.get(i)?))) else {
+    let (field, typed) = (f.field.clone(), f.typed.words().to_string());
+    let Some((at, e)) = d.at(&f.item).and_then(|i| Some((i, d.file()?.entries.get(i)?))) else {
         d.field = None;
         return true;
     };
@@ -226,11 +208,17 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
         }
         Err(why) => {
             if let Some(f) = &mut d.field {
-                f.error = Some(why);
+                f.typed.fail(why);
             }
             false
         }
     }
+}
+
+/// Whether tab `id` can close as far as what is being typed in it goes: it is written, or it can't
+/// be and closing has waited for these words already.
+pub fn settled(s: &mut App, id: u64) -> bool {
+    commit_in(s, id) || find(s, id).and_then(|d| d.field.as_mut()).is_none_or(|f| f.typed.may_go())
 }
 
 fn field_menu(s: &mut App, field: String, at: At) {
@@ -252,27 +240,38 @@ fn add(d: &Doc, k: &Kit) -> El {
         let button = Button::new(t::library_file_add_field()).variant(ButtonVariant::GhostMuted).control_size(ControlSize::Small).icon(&ic::PLUS_SMALL).on_press(|s: &mut App, _: &mut Tx| add_menu(s)).build(k).key(ADD);
         return row().w_full().child(button).child(el().grow(1.0));
     };
-    let input = editor(text_input(&f.edit, k.ty.ui).key(field_key(".new")).single_line().label(t::library_file_field_name()).placeholder(t::library_file_field_name().to_string(), k.c.text_faint), f.error.is_some(), k)
-        .on_edit(|s: &mut App| editing(s, |d| d.adding.as_mut()))
-        .on_submit(|s: &mut App, tx: &mut Tx| {
-            let Some(name) = doc(s).and_then(|d| d.adding.as_ref()).map(|f| f.edit.text.trim().to_ascii_lowercase()) else { return };
-            if name.starts_with(|c: char| c.is_ascii_alphabetic()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) {
-                start(s, &name, tx);
-            } else if let Some(f) = doc_mut(s).and_then(|d| d.adding.as_mut()) {
-                f.error = Some(t::library_file_field_name_wrong().to_string());
-            }
-        })
-        .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
-            if ev.key != rune::Key::Escape {
-                return false;
-            }
-            if let Some(d) = doc_mut(s) {
-                d.adding = None;
-            }
-            tx.focus(TABLE, false);
-            true
-        });
-    with_error(input, "file-field-error", f.error.as_ref(), k)
+    let input = text_input(&f.edit, k.ty.ui).key(field_key(".new")).single_line().label(t::library_file_field_name()).placeholder(t::library_file_field_name().to_string(), k.c.text_faint);
+    with_error(editor(input, f, Naming, k), "file-field-error", f, k)
+}
+
+/// The editor of the name of a field being added.
+struct Naming;
+
+impl Field for Naming {
+    const TABLE: &'static str = TABLE;
+
+    fn typed<'a>(&self, s: &'a mut App) -> Option<&'a mut Typed> {
+        doc_mut(s)?.adding.as_mut()
+    }
+
+    fn submit(&self, s: &mut App, tx: &mut Tx) {
+        let Some(f) = self.typed(s) else { return };
+        let name = f.words().to_ascii_lowercase();
+        if name.starts_with(|c: char| c.is_ascii_alphabetic()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) {
+            start(s, &name, tx);
+        } else {
+            f.fail(t::library_file_field_name_wrong().to_string());
+        }
+    }
+
+    fn close(&self, s: &mut App) {
+        if let Some(d) = doc_mut(s) {
+            d.adding = None;
+        }
+    }
+
+    /// It waits for its name, or for what is done next to the file.
+    fn left(&self, _: &mut App) {}
 }
 
 /// The field just named, before it has a value: it is in the file once something is typed.
@@ -295,7 +294,7 @@ fn add_menu(s: &mut App) {
             return start(s, picked, tx);
         }
         if let Some(d) = doc_mut(s) {
-            d.adding = Some(FieldEdit { item: String::new(), field: String::new(), edit: TextEdit::new(""), error: None });
+            d.adding = Some(Typed::default());
             tx.focus_when_shown(field_key(".new"), false);
         }
     });

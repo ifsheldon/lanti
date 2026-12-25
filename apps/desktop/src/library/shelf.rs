@@ -10,6 +10,7 @@
 use super::back::Back;
 use super::jobs;
 use super::remember::{self, Status};
+use super::strip::{self, Front};
 use super::{KEEP_SHOWN, detail, view};
 use crate::app::App;
 use crate::background::Lane;
@@ -50,8 +51,6 @@ const COVER: [f32; 2] = [CARD[0] - 2.0 * PAD, 155.0];
 
 #[derive(Default)]
 pub struct State {
-    /// The shelf is the tab showing, of the two that aren't documents.
-    pub on: bool,
     /// What it shows changed since `rows` was made.
     pub stale: bool,
     /// It was showing the last time `poll` looked.
@@ -259,12 +258,11 @@ fn cover(dir: Option<&Path>, on_disk: &mut HashMap<String, usize>, job: Job) -> 
 
 /// Whether the shelf is the tab showing.
 pub fn shown(s: &App) -> bool {
-    super::home(s) && s.library.shelf.on
+    strip::front(s) == Some(Front::Shelf)
 }
 
 pub fn show(s: &mut App) {
-    super::show(s);
-    s.library.shelf.on = true;
+    strip::go(s, Front::Shelf);
     s.library.shelf.stale = true;
 }
 

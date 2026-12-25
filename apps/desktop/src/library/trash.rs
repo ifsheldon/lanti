@@ -5,12 +5,10 @@
 //! folder the trash refuses comes back, and an error pill says why. Nothing is ever lost by
 //! quitting early: a folder not yet trashed is still there.
 //!
-//! Each Delete is a batch of its own, with its own time: a second Delete doesn't cut the first's
-//! Undo short, and neither does another notice (copied, exported) taking the hint pill's place.
-//! The pill shows the latest batch still waiting; Undo there or Ctrl/Cmd+Z in the library puts
-//! the latest back, then the one before. Every batch remembers its project, so what it forgets
-//! once trashed is forgotten there even if the person has switched since, and every batch's
-//! answer from the trash is read.
+//! Each Delete is a batch of its own, which waits in the list of what can be undone (`undo`), with
+//! its own time and its pill. Every batch remembers its project, so what it forgets once trashed
+//! is forgotten there even if the person has switched since, and every batch's answer from the
+//! trash is read.
 //!
 //! A collection goes the same way (the sidebar's Delete): its folder, in every reference
 //! directory that has one, out of view with the items under it, then to the trash whole, so the
@@ -18,21 +16,22 @@
 //! it is moved there just before the folder goes.
 //!
 //! An item that is only a link where it is deleted keeps its folder: the link goes, at once, its
-//! Undo in the notice (`moves::TakeOut`). One that does go to the trash takes its links with it.
+//! own Undo beside it (`moves::TakeOut`). One that does go to the trash takes its links with it.
 //!
 //! What a Delete takes and how it is done is `lanti_library::delete`'s: a plan is made at the
-//! press, and carried out when the time is up. Here are the time, what is out of view, the words.
+//! press, and carried out when the time is up. Here are what is out of view, and the words.
 //!
-//! What waits is the back end's ([`Pending`], in `back::Back`), so an item deleted in one window
-//! is out of view in every one; the pill and its Undo are the window's that deleted it.
+//! What is out of view is the back end's ([`Pending`], in `back::Back`), so an item deleted in one
+//! window is out of view in every one.
 
 use super::back::{Back, News};
 use super::jobs::Job;
 use super::moves::{self, TakeOut, Todo};
+use super::undo::{Done, Undos};
+use super::went::Went;
 use super::{Failed, notice, remember};
 use crate::app::App;
 use crate::windows::Id;
-use crate::chrome::Countdown;
 use lanti_library::delete::{self, Deleted, Plan};
 use lanti_library::transfer::What;
 use lanti_library::{Collection, Error, Item, listing};
@@ -44,10 +43,8 @@ use std::sync::{Mutex, PoisonError};
 use rune::time::Instant;
 use std::time::Duration;
 
-/// One Delete still within its Undo time.
-struct Batch {
-    /// The window it was deleted in: its Undo is there.
-    window: Id,
+/// One Delete.
+pub(super) struct Batch {
     /// The project its items are in.
     root: PathBuf,
     /// The collection deleted; none: items.
@@ -55,23 +52,27 @@ struct Batch {
     /// What goes: its items, and the other projects' that leave with a collection, are out of
     /// view until then.
     plan: Plan,
-    words: String,
-    countdown: Countdown,
+}
+
+impl Batch {
+    /// Items' folders, or collections' whole, are elsewhere now: it takes them from there.
+    pub(super) fn went(&mut self, w: &Went) {
+        self.plan.follow(&w.folders);
+        if let Some(c) = &mut self.collection {
+            w.follow_name(&self.root, c);
+        }
+    }
 }
 
 /// One batch handed to the trash on a thread, until it says how it went.
 struct Going {
     window: Id,
-    root: PathBuf,
-    collection: Option<String>,
-    plan: Plan,
+    batch: Batch,
     job: Job<Result<Deleted, Error>>,
 }
 
 #[derive(Default)]
 pub struct Pending {
-    /// Deletes waiting for their Undo's time, the latest last.
-    batches: Vec<Batch>,
     going: Vec<Going>,
     /// Every folder out of view, waiting or on its way: the table's filter asks per row.
     hidden: HashSet<PathBuf>,
@@ -164,90 +165,50 @@ impl Pending {
         self.rev
     }
 
-    /// The latest Delete of window `me` still within its Undo time.
-    fn latest(&self, me: Id) -> Option<&Batch> {
-        self.batches.iter().rev().find(|b| b.window == me)
-    }
-
-    fn latest_mut(&mut self, me: Id) -> Option<&mut Batch> {
-        self.batches.iter_mut().rev().find(|b| b.window == me)
-    }
-
-    /// Window `from` closed: its Deletes can be undone in `to`, a held one's time running on.
+    /// Window `from` closed: what the trash refuses is said in `to`.
     pub(super) fn hand_over(&mut self, from: Id, to: Id) {
-        let now = Instant::now();
-        for b in self.batches.iter_mut().filter(|b| b.window == from) {
-            b.window = to;
-            b.countdown.until.get_or_insert(now + notice::SHOWN);
-        }
         for g in self.going.iter_mut().filter(|g| g.window == from) {
             g.window = to;
         }
     }
 
     /// Out of view from here on, until Undo or the trash's answer.
-    fn hide(&mut self, b: Batch) {
+    fn hide(&mut self, b: &Batch) {
         self.hidden.extend(out_of_view(&b.plan).cloned());
         if let Some(path) = &b.collection {
             self.hidden_collections.insert((b.root.clone(), path.clone()));
         }
         self.changed();
-        self.batches.push(b);
     }
 
-    /// A Delete was taken back or answered: what is still out of view is the others'.
-    fn show(&mut self) {
-        self.hidden = self.plans().flat_map(out_of_view).cloned().collect();
-        let collections = self.batches.iter().map(|b| (&b.root, &b.collection)).chain(self.going.iter().map(|g| (&g.root, &g.collection)));
-        self.hidden_collections = collections.filter_map(|(root, c)| Some((root.clone(), c.clone()?))).collect();
+    /// A Delete was taken back or answered: what is still out of view is the others', those
+    /// `waiting` and those on their way.
+    fn show(&mut self, waiting: &Undos) {
+        let batches = || waiting.deletes().chain(self.going.iter().map(|g| &g.batch));
+        let hidden = batches().flat_map(|b| out_of_view(&b.plan)).cloned().collect();
+        let collections = batches().filter_map(|b| Some((b.root.clone(), b.collection.clone()?))).collect();
+        (self.hidden, self.hidden_collections) = (hidden, collections);
         self.changed();
     }
 
-    fn plans(&self) -> impl Iterator<Item = &Plan> {
-        self.batches.iter().map(|b| &b.plan).chain(self.going.iter().map(|g| &g.plan))
-    }
-
-    /// Items' folders, or collections' whole, are elsewhere now (from, to): what waits goes from
-    /// there. Where they were stays out of view as well, for the rows read before.
-    pub(super) fn went(&mut self, moves: &[(PathBuf, PathBuf)]) {
-        for plan in self.batches.iter_mut().map(|b| &mut b.plan).chain(self.going.iter_mut().map(|g| &mut g.plan)) {
-            plan.follow(moves);
+    /// Items and collections are elsewhere now, those `waiting` told already. Where they were
+    /// stays out of view as well, for the rows read before.
+    pub(super) fn went(&mut self, waiting: &Undos, w: &Went) {
+        for g in &mut self.going {
+            g.batch.went(w);
         }
-        let now: Vec<PathBuf> = self.plans().flat_map(out_of_view).cloned().collect();
-        self.hidden.extend(now);
+        let (hidden, collections) = (std::mem::take(&mut self.hidden), std::mem::take(&mut self.hidden_collections));
+        self.show(waiting);
+        self.hidden.extend(hidden);
+        self.hidden_collections.extend(collections);
         self.changed();
-    }
-
-    /// The collection `from` of the project at `root` is `to` now: so are those in it.
-    pub(super) fn collection_went(&mut self, root: &Path, from: &str, to: &str) {
-        let theirs = self.batches.iter_mut().map(|b| (&b.root, &mut b.collection)).chain(self.going.iter_mut().map(|g| (&g.root, &mut g.collection)));
-        for (_, c) in theirs.filter(|(r, _)| *r == root) {
-            if let Some(now) = c.as_ref().and_then(|c| super::collections::moved_to(c, from, to)) {
-                self.hidden_collections.insert((root.to_path_buf(), now.clone()));
-                *c = Some(now);
-            }
-        }
-        self.changed();
-    }
-
-    /// Deletes waiting for their Undo's time, or on their way.
-    pub(super) fn busy(&self) -> bool {
-        !self.batches.is_empty() || !self.going.is_empty()
-    }
-
-    /// The time is up for the Deletes of window `of`, or of every one.
-    pub(super) fn hurry(&mut self, of: Option<Id>) {
-        let now = Instant::now();
-        for b in self.batches.iter_mut().filter(|b| of.is_none_or(|w| w == b.window)) {
-            b.countdown.until = Some(now);
-        }
     }
 
     /// Hand `b` to the trash, on a thread.
-    fn send(&mut self, b: Batch) {
-        let plan = b.plan.clone();
+    fn send(&mut self, window: Id, batch: Batch) {
+        let plan = batch.plan.clone();
         let job = Job::spawn("library-trash", move || plan.apply(&lanti_trash::Trash));
-        self.going.push(Going { window: b.window, root: b.root, collection: b.collection, plan: b.plan, job });
+        self.going.push(Going { window, batch, job });
     }
 }
 
@@ -401,14 +362,9 @@ fn refuse(s: &mut App, title: String, e: &Error) {
 impl super::State {
     /// A Delete of this window's: out of view in every window, its pill here.
     fn put_out(&mut self, root: PathBuf, collection: Option<String>, plan: Plan, words: String, tx: &mut Tx) {
-        {
-            let mut p = self.back.trash.borrow_mut();
-            // The pill moves to this batch: one the pointer was holding runs on.
-            if let Some(b) = p.latest_mut(self.me) {
-                b.countdown.hover(false, tx);
-            }
-            p.hide(Batch { window: self.me, root, collection, plan, words, countdown: Countdown::new(notice::SHOWN, Instant::now()) });
-        }
+        let batch = Batch { root, collection, plan };
+        self.back.trash.borrow_mut().hide(&batch);
+        self.back.undo.borrow_mut().push(self.me, Done::Delete(Box::new(batch)), words);
         self.back.redraw();
         self.hidden_changed();
         tx.wake_after(notice::SHOWN);
@@ -449,21 +405,10 @@ pub fn delete_selected(s: &mut App, tx: &mut Tx) {
     delete(s, &items, true, tx);
 }
 
-/// Undo (the pill's button, Ctrl/Cmd+Z in the library): the latest Delete's rows back, the first of
-/// them selected.
-pub fn undo(s: &mut App, tx: &mut Tx) {
+/// Undo: the rows of `b`, out of the list already, are back, the first of them selected.
+pub(super) fn undo(s: &mut App, b: &Batch) {
     let st = &mut s.library;
-    let b = {
-        let mut p = st.back.trash.borrow_mut();
-        let Some(at) = p.batches.iter().rposition(|b| b.window == st.me) else { return };
-        let b = p.batches.remove(at);
-        p.show();
-        // The pill moves to the batch before, if any: it runs on from what it had left.
-        if let Some(prev) = p.latest_mut(st.me) {
-            prev.countdown.hover(false, tx);
-        }
-        b
-    };
+    st.back.trash.borrow_mut().show(&st.back.undo.borrow());
     st.back.redraw();
     st.hidden_changed();
     let Some(d) = &st.data else { return };
@@ -496,15 +441,24 @@ pub(super) fn take_back(s: &mut App, dir: &Path) -> Was {
         if !p.hides(dir) {
             return Was::Here;
         }
-        let Some(at) = p.batches.iter().position(|b| out_of_view(&b.plan).any(|d| d == dir)) else { return Was::Going };
-        let b = &mut p.batches[at];
-        if b.collection.is_none() && b.plan.items.len() > 1 {
-            b.plan.keep(dir);
-            b.words = moved_words(&b.plan.items);
-        } else {
-            p.batches.remove(at);
+        let mut undos = st.back.undo.borrow_mut();
+        let mut found = false;
+        undos.retain_deletes(|b, words| {
+            if !out_of_view(&b.plan).any(|d| d == dir) {
+                return true;
+            }
+            found = true;
+            let others = b.collection.is_none() && b.plan.items.len() > 1;
+            if others {
+                b.plan.keep(dir);
+                *words = moved_words(&b.plan.items);
+            }
+            others
+        });
+        if !found {
+            return Was::Going;
         }
-        p.show();
+        p.show(&undos);
     }
     st.back.redraw();
     st.hidden_changed();
@@ -544,11 +498,6 @@ pub(crate) mod words {
     }
 }
 
-/// Ctrl/Cmd+Z in the library: there's a Delete to take back.
-pub fn can_undo(s: &App) -> bool {
-    super::shown(s) && s.library.back.trash.borrow().latest(s.library.me).is_some()
-}
-
 /// None of `plan` went, for `e`.
 fn refused(plan: &Plan, e: &Error) -> Deleted {
     Deleted { items: plan.items.iter().map(|(dir, key)| (dir.clone(), key.clone(), Err(e.clone()))).collect(), folders: plan.folders.iter().map(|f| (f.clone(), Err(e.clone()))).collect(), ..Deleted::default() }
@@ -557,7 +506,7 @@ fn refused(plan: &Plan, e: &Error) -> Deleted {
 /// Every Delete of this window's still waiting goes to the trash now (it goes to another project):
 /// Undo can't be offered for a project no longer shown.
 pub fn flush(s: &App) {
-    s.library.back.trash.borrow_mut().hurry(Some(s.library.me));
+    s.library.back.undo.borrow_mut().hurry(Some(s.library.me));
     super::wake();
 }
 
@@ -569,29 +518,30 @@ impl Back {
         let now = Instant::now();
         // What is on its way to somewhere else gets there first: a Delete is done where it is.
         let moving = self.moves.borrow().busy();
-        let (due, left, answers) = {
+        let over = self.undo.borrow_mut().over(moving);
+        let left = self.undo.borrow().next();
+        let answers = {
             let mut p = self.trash.borrow_mut();
-            let due: Vec<Batch> = p.batches.extract_if(.., |b| !moving && b.countdown.until.is_some_and(|until| until <= now)).collect();
-            // A batch without a time is held under the pointer.
-            let left = p.batches.iter().filter_map(|b| b.countdown.until).filter_map(|until| until.checked_duration_since(now)).filter(|d| !d.is_zero()).min();
             let mut answers: Vec<(Going, Deleted)> = Vec::new();
             for g in std::mem::take(&mut p.going) {
                 match g.job.wait((now + wait).saturating_duration_since(Instant::now())) {
                     Some(went) => {
                         // None of it: each is back in the table, said why.
-                        let went = went.flatten().unwrap_or_else(|e| refused(&g.plan, &e));
+                        let went = went.flatten().unwrap_or_else(|e| refused(&g.batch.plan, &e));
                         answers.push((g, went));
                     }
                     None => p.going.push(g),
                 }
             }
-            (due, left, answers)
+            answers
         };
-        if !due.is_empty() {
-            for b in due {
-                // Their folders going is the app's own doing: read again in place, not a rescan.
-                self.own(b.plan.items.iter().map(|(dir, _)| dir).chain(&b.plan.folders).cloned());
-                self.trash.borrow_mut().send(b);
+        if !over.is_empty() {
+            for e in over {
+                if let Done::Delete(b) = e.done {
+                    // Their folders going is the app's own doing: read again in place, not a rescan.
+                    self.own(b.plan.items.iter().map(|(dir, _)| dir).chain(&b.plan.folders).cloned());
+                    self.trash.borrow_mut().send(e.window, *b);
+                }
             }
             self.redraw();
         }
@@ -600,7 +550,7 @@ impl Back {
             self.moved(went.rescued);
             remember::keep(self, went.kept);
             self.trashed(&g, went.items);
-            if let Some(c) = &g.collection {
+            if let Some(c) = &g.batch.collection {
                 self.collection_trashed(&g, c, went.folders);
             }
             self.unlinked(g.window, &went.unlinked);
@@ -612,20 +562,27 @@ impl Back {
     /// until `until`, so that what is kept of its items goes too. One that isn't done by then
     /// isn't done.
     pub(super) fn quit_trash(&self, until: Instant) {
-        self.trash.borrow_mut().hurry(None);
+        self.undo.borrow_mut().hurry(None);
         self.pump_trash(Duration::ZERO);
         self.pump_trash(until.saturating_duration_since(Instant::now()));
-        if std::mem::take(&mut *self.trash.borrow_mut()).busy() {
+        if self.deleting() {
             tracing::warn!("quitting before what was deleted was in the trash");
         }
+        self.undo.take();
+        self.trash.take();
+    }
+
+    /// Deletes are waiting for their Undo's time, or on their way.
+    pub(super) fn deleting(&self) -> bool {
+        self.undo.borrow().deletes().next().is_some() || !self.trash.borrow().going.is_empty()
     }
 
     /// One batch's answer from the trash.
     fn trashed(&self, g: &Going, done: Vec<(PathBuf, String, Result<(), Error>)>) {
         let dirs: Vec<PathBuf> = done.iter().map(|(d, _, _)| d.clone()).collect();
-        self.trash.borrow_mut().show();
+        self.trash.borrow_mut().show(&self.undo.borrow());
         let named: Vec<What> = done.iter().filter(|(_, _, r)| r.is_ok()).map(|(_, key, _)| What::Item(key.clone())).collect();
-        self.clip.borrow_mut().trashed(&g.root, &named);
+        self.clip.borrow_mut().trashed(&g.batch.root, &named);
         // The tabs showing an item that went close with it; one still within its Undo stays open.
         let gone: Vec<PathBuf> = done.iter().filter(|(_, _, r)| r.is_ok()).map(|(d, _, _)| d.clone()).collect();
         if !gone.is_empty() {
@@ -638,7 +595,7 @@ impl Back {
             tracing::warn!("couldn't move to the trash: {why}");
             self.tell(g.window, News::Failed(Failed { title: words::couldnt(key), details: Some(why), shown: false }));
         }
-        self.reload(&g.root, &dirs);
+        self.reload(&g.batch.root, &dirs);
         self.after_trash(&dirs);
         self.redraw();
     }
@@ -653,21 +610,9 @@ impl Back {
             let name = super::collections::name(path);
             self.tell(g.window, News::Failed(Failed { title: words::couldnt(name), details: Some(why), shown: false }));
         } else {
-            self.clip.borrow_mut().trashed(&g.root, &[What::Collection(super::collections::parts(path))]);
+            self.clip.borrow_mut().trashed(&g.batch.root, &[What::Collection(super::collections::parts(path))]);
         }
-        self.rescan(&g.root);
+        self.rescan(&g.batch.root);
         self.redraw();
     }
-}
-
-/// The pill for the latest Delete still waiting: what went, Undo, its time left.
-pub fn pill(s: &App, k: &rune_kit::Kit) -> Option<rune::El> {
-    let p = s.library.back.trash.borrow();
-    let b = p.latest(s.library.me)?;
-    let hover = |s: &mut App, over: bool, tx: &mut Tx| {
-        if let Some(b) = s.library.back.trash.borrow_mut().latest_mut(s.library.me) {
-            b.countdown.hover(over, tx);
-        }
-    };
-    Some(notice::hint("library-undo", &b.words, Some((t::undo(), undo as notice::Press)), &b.countdown, hover, k))
 }

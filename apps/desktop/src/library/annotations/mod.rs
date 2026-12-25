@@ -25,6 +25,7 @@ mod watch;
 
 pub use follow::trashed;
 pub(super) use follow::went;
+pub(super) use ops::give_back;
 pub use ops::{Routed, can_redo, can_undo, intercept, redo, remove, set_comment, undo};
 pub use own::{has_own, own, own_at, read_only};
 #[cfg(feature = "fs")]
@@ -464,13 +465,13 @@ pub fn poll(s: &mut App) -> bool {
             changed = true;
         }
     }
-    if !s.library.shown {
+    if !super::home(s) {
         if mode(s, s.active).is_some_and(|m| m.any_own.is_none()) {
             own::look_for_own(s, s.active);
         }
         own::take_any(s, s.active);
     }
-    if s.edit.nt.open && !s.library.shown {
+    if s.edit.nt.open && !super::home(s) {
         if mode(s, s.active).is_some_and(|m| m.reading_own.is_none()) {
             own::read_own(s, s.active);
         }
@@ -482,14 +483,14 @@ pub fn poll(s: &mut App) -> bool {
         watch::shows(s.id, &now);
         s.library.tabs.attachments = now;
     }
-    let news = watch::CHANGED.take();
+    let news = watch::FILES.changed();
     let rev = Some(s.library.back.revision());
     if !news.is_empty() || s.library.tabs.rev != rev {
         follow::check_moved(s);
         s.library.tabs.rev = rev;
     }
-    for dir in news {
-        changed |= written(s, &dir);
+    for dir in news.iter().filter_map(|(file, _)| file.parent()) {
+        changed |= written(s, dir);
     }
     if changed {
         s.mark_dirty();
