@@ -5883,8 +5883,36 @@ library-fit-column = Fit column to contents
 library-fit-columns = Fit all columns
 # Library view: a date column header's menu: shows only items from one date to another.
 library-filter-range = Filter by range…
+# Library view: a column header's menu: opens the list of the column's values (tags, authors, venues) to pick from. A date column has library-filter-range instead.
+library-filter-column = Filter by this column…
 # Library view: takes such a filter away (a menu item, a small button's tooltip, a button where nothing matches).
 library-clear-filter = Clear filter
+# Library view: tooltip of the button beside the search field, and the name of its menu, which lists what the items can be filtered by.
+library-filter = Filter
+# Library view: takes every filter away: at the end of the strip that shows them, and where nothing matches.
+library-clear-filters = Clear all filters
+# Library view: a thing to filter by: whether a paper is unread, being read or read.
+library-reading-status = Reading status
+# Library view: in the list of tags to filter by: the items that have none.
+library-no-tags = No tags
+# Library view: in the list of authors, venues, languages or publishers to filter by: the items without one.
+library-no-value = (empty)
+# Library view: in the list of what to filter by: items with a PDF.
+library-has-pdf = Has a PDF
+# Library view: the same: items without one.
+library-no-pdf = No PDF
+# Library view: the same: items that have a PDF whose file isn't on this computer.
+library-pdf-missing = PDF not on this computer
+# Library view: the same: items with annotations.
+library-has-annotations = Has annotations
+# Library view: the same: items without any.
+library-no-annotations = No annotations
+# Library view: one of two choices over the list of tags to filter by: an item with any of the tags picked shows. Short: half of a 264 pt control.
+library-any-tag = Any tag
+# Library view: the other choice: only an item with all of the tags picked shows. Also names the filter in the strip then.
+library-all-tags = All tags
+# Library view: in the strip over the table, after the first two values a filter has picked: how many more there are.
+library-filter-more = and { $count } more
 # Library view: a column header's menu: opens the list of the less usual columns to show.
 library-more-columns = More columns
 # Library view: a column header's menu: puts the columns, their order and widths back as they first were.
@@ -5895,8 +5923,8 @@ library-range-from = From
 library-range-to = To
 # Library view: tooltip of both fields: how a date can be written.
 library-range-help = A year, a month or a day: 2026, 2026-12 or 2026-12-21
-# Library view: under “No matches” while a range filters the list.
-library-no-match-filter = No items here are in this range.
+# Library view: under “No matches” while filters narrow the list.
+library-no-match-filter = No items here match the filters.
 # Library view: the menu of the list's empty area: adds what the clipboard holds (files, references, an identifier, a web address).
 library-import-clipboard = Import from clipboard
 # Library view: title of the question asked when what was pasted or dropped isn't recognised as a paper or a reference. Its buttons are Cancel and Add anyway.

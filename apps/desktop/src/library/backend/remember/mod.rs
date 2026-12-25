@@ -161,6 +161,11 @@ impl Remember {
         item.main_hash().or_else(|| self.hashes.get(&item.dir.join(item.main_attachment()?)).map(String::as_str))
     }
 
+    /// The status of an item in the project at `root` ([`item_status`]).
+    pub fn item_status(&self, root: &Path, item: &lanti_library::Item) -> Option<Status> {
+        self.status(root, self.hash_of(item)?, item.added.as_deref())
+    }
+
     /// When the item's paper was last opened (Unix seconds): the Last read column.
     pub fn last_read(&self, item: &lanti_library::Item) -> Option<i64> {
         self.opened_at(self.hash_of(item)?)
@@ -282,9 +287,7 @@ pub fn item_hash(s: &App, item: &lanti_library::Item) -> Option<String> {
 /// the open project. `None` while it isn't known (the store's rows, or when it first saw the
 /// project, not in yet), when the attachment has no hash yet, and without the store.
 pub fn item_status(s: &App, item: &lanti_library::Item) -> Option<Status> {
-    let root = &s.library.data.as_ref()?.lib.project.root;
-    let r = store(s);
-    r.status(root, r.hash_of(item)?, item.added.as_deref())
+    store(s).item_status(&s.library.data.as_ref()?.lib.project.root, item)
 }
 
 /// Whether every one of `items` is read, of those whose status is known (`item_status`); `None`

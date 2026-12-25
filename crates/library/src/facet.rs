@@ -275,6 +275,9 @@ fn texts(facet: Facet, items: &[Item], rows: &[Listing], picked: &[Value], count
 /// Whether what is typed over the list (`words`: [`crate::search::query_words`]) finds the value
 /// it shows as `name`, as the search finds an item: any case, no accents, Chinese by pinyin.
 pub fn finds(facet: Facet, name: &str, words: &[String]) -> bool {
+    if words.is_empty() {
+        return true;
+    }
     // A person's surname has a reading of its own (曾 is zeng).
     if facet == Facet::Authors && name.contains(is_han) {
         return names::parse(name).iter().any(|p| Hay::of_person(p).matches(words));

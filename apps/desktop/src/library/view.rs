@@ -12,8 +12,8 @@ use super::annotations::exchange;
 use super::backend::{remember, undo};
 use super::first_run::{self, welcome};
 use super::ingest::{self, by_hand, folder, zotero};
-use super::table::{self, filters, items, row_drag, row_menu, rows, unreadable};
-use super::{Load, Pick, SEARCH, TABLE, details, drop_layer, kit, links, notice, shelf, sidebar};
+use super::table::{self, filters, items, picking, row_drag, row_menu, rows, unreadable};
+use super::{Load, Pick, SEARCH, details, drop_layer, kit, links, notice, shelf, sidebar};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -133,7 +133,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
 }
 
 /// The bar over the table, on the window's colour (visual.md 7.1): the sidebar's toggle, the
-/// search field, how far adding is, the number of items shown, Add…, the details pane's toggle.
+/// search field and the Filter button, how far adding is, the number of items shown, Add…, the details pane's toggle.
 fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
     let c = &k.c;
     let st = &s.library;
@@ -157,6 +157,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
         // Shown while the window is too narrow for both panes: the sidebar makes way for it.
         if detail_shown { kit::pane_toggle("library-details-toggle", icon, help, |s, _| kit::set_pane(s, true, false), k) } else if st.panes.detail_open { kit::pane_toggle("library-details-toggle", icon, help, |s, _| kit::set_pane(s, false, false), k) } else { kit::pane_toggle("library-details-toggle", icon, help, |s, _| kit::set_pane(s, true, true), k) }
     });
+    let filter = st.data.as_ref().is_some_and(|d| !d.rows.is_empty()).then(|| filters::button(s, k));
     let hide_side = (side_shown && ready).then(|| kit::pane_toggle("library-hide-sidebar", &ic::LAYOUT_LEFT_FULL, t::library_hide_sidebar(), |s, _| kit::set_pane(s, false, false), k));
     let add = (ready && super::ON_DISK).then(|| Button::new(t::library_add()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(ingest::open_field).build(k).key("library-add"));
     let new = (ready && super::ON_DISK).then(|| {
@@ -181,6 +182,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
         .children(hide_side)
         .children(side)
         .child(search)
+        .children(filter)
         .child(el().grow(1.0))
         .children(progress)
         .children(shown.map(|w| text(w).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted).pr(4.0)))
@@ -231,20 +233,14 @@ fn open_existing(k: &Kit) -> El {
     Button::new(t::library_open_existing()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| super::choose_folder(s, tx, false)).build(k).key("library-open-existing")
 }
 
-/// Nothing matches the search, or the collection has nothing yet.
+/// Nothing matches the filters or the search, or the collection has nothing yet.
 fn no_match(s: &App, k: &Kit) -> El {
     let st = &s.library;
     let q = st.search.text.trim();
-    if st.ranges.iter().any(|r| r.filter().is_some()) && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
-        let clear = Button::new(t::library_clear_filter())
-            .variant(ButtonVariant::Ghost)
-            .on_press(|s: &mut App, tx: &mut Tx| {
-                filters::clear_range(s, None, tx);
-                tx.focus(TABLE, false);
-            })
-            .build(k)
-            .key("library-clear-ranges");
-        return kit::empty(t::library_no_match_title(), t::library_no_match_filter(), Some(clear), k);
+    let filtered = st.filters.on() && st.data.as_ref().is_some_and(|d| !d.rows.is_empty());
+    let unfilter = filtered.then(|| filters::clear_all(s, "library-no-match-clear", ControlSize::Regular, k));
+    if q.is_empty() && filtered {
+        return kit::empty(t::library_no_match_title(), t::library_no_match_filter(), unfilter, k);
     }
     if q.is_empty() {
         // Every item out of view under a pending Delete: the library looks empty, so it says
@@ -263,8 +259,10 @@ fn no_match(s: &App, k: &Kit) -> El {
         })
         .build(k)
         .key("library-clear-search");
-    let in_pick = !matches!(st.pick, Pick::All);
-    let words = if in_pick { t::library_no_match_here(q) } else { t::library_no_match(q) };
+    let within = filtered || !matches!(st.pick, Pick::All);
+    let words = if within { t::library_no_match_here(q) } else { t::library_no_match(q) };
+    // Either may be what leaves nothing.
+    let clear = row().gap(8.0).child(clear).children(unfilter);
     kit::empty(t::library_no_match_title(), &words, Some(clear), k)
 }
 
@@ -291,6 +289,7 @@ fn failed(path: &std::path::Path, why: &str, settings: bool, k: &Kit) -> El {
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     layer.extend(row_drag::label(s, k));
     let below = layer.len();
+    picking::layer(s, k, layer);
     dialogs(s, k, layer);
     s.library.asks.set(layer.len() > below);
 }

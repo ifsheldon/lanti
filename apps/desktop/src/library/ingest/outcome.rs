@@ -4,6 +4,7 @@ use crate::library::annotations::exchange;
 use crate::library::backend::moved::Moved;
 use crate::library::backend::trash;
 use crate::library::reffile::lost_name;
+use crate::library::table::filters;
 use crate::library::{Failed, Pick, actions, errors, name_of, notice, selected, switch};
 use super::input::{add_files, ask, enqueue, enqueue_to, is_here, shown_root};
 use super::queue::{Done, ToAdd, into};
@@ -510,7 +511,7 @@ pub(in crate::library) fn pick_out(s: &mut App, dir: &Path) -> Option<String> {
     if !st.visible.contains(&i) {
         st.pick = Pick::All;
         st.search = TextEdit::new("");
-        st.ranges.clear();
+        st.filters = filters::Filters::default();
         st.refilter();
     }
     st.table.reset_selection();

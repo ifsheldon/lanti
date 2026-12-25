@@ -4,7 +4,8 @@
 
 use crate::library::ingest::by_hand;
 use crate::library::{Data, State, reffile};
-use super::{CELL_PAD, Whose, filters, items};
+use super::filters::{self, By};
+use super::{CELL_PAD, Whose, items};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::Item;
@@ -206,17 +207,17 @@ pub fn fit_one(s: &mut App, whose: Whose, column: &str) {
 
 // ---- A header's menu ----
 
-/// A right-click on a header: fit it (or all), filter it when it holds dates, then the picker.
+/// A right-click on a header: fit it (or all), filter by it, then the picker.
 pub fn open_menu(s: &mut App, whose: Whose, column: &str, at: At) {
     let Some(c) = Column::from_id(column) else { return };
-    // A file's rows aren't filtered by dates.
-    let filters = whose == Whose::Library;
-    let filtered = filters && s.library.ranges.iter().any(|r| r.column == c);
+    // A file's rows are only searched.
+    let by = By::column(c).filter(|_| whose == Whose::Library);
+    let filtered = by.is_some_and(|by| s.library.filters.has(by));
     let rows = Rows::new()
         .item(MenuItem::new("fit", t::library_fit_column()))
         .item(MenuItem::new("fit-all", t::library_fit_columns()))
         .group()
-        .item_if(filters && c.is_date(), MenuItem::new("filter", t::library_filter_range()))
+        .item_if(by.is_some(), MenuItem::new("filter", if c.is_date() { t::library_filter_range() } else { t::library_filter_column() }))
         .item_if(filtered, MenuItem::new("unfilter", t::library_clear_filter()))
         .group();
     let rows = picker(rows, whose.table(s), whose);
@@ -227,8 +228,12 @@ pub fn open_menu(s: &mut App, whose: Whose, column: &str, at: At) {
             let shown: Vec<Column> = Column::ALL.into_iter().filter(|c| !table.is_column_hidden(c.id())).collect();
             fit(s, whose, &shown);
         }
-        "filter" => filters::add_range(s, c, tx),
-        "unfilter" => filters::clear_range(s, Some(c), tx),
+        "filter" => {
+            if let Some(by) = by {
+                filters::start(s, by, tx);
+            }
+        }
+        "unfilter" => filters::clear(s, by, tx),
         RESET => {
             whose.reset(s);
             for c in Column::ALL {

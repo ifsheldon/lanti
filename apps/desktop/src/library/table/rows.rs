@@ -44,14 +44,13 @@ pub fn search_changed(s: &mut App, tx: &mut Tx) {
     remember::search_changed(s);
 }
 
-/// The search or a range of dates changed: the list starts at the top of what is found. With
+/// The search or a filter changed: the list starts at the top of what is found. With
 /// neither left it is at the item that is selected, which was found that way, if there is one.
 pub fn narrowed(s: &mut App, tx: &mut Tx) {
     s.library.went_on();
     s.library.refilter();
     let st = &s.library;
-    let all = st.search.text.trim().is_empty() && st.ranges.iter().all(|r| r.filter().is_none());
-    match st.data.as_ref().zip(st.selected()).filter(|_| all) {
+    match st.data.as_ref().zip(st.selected()).filter(|_| !st.is_narrowed()) {
         Some((d, i)) => tx.scroll_into_view_in(TABLE, d.ids[i].clone()),
         None => to_top(s, tx),
     }
