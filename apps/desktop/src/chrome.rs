@@ -1968,7 +1968,9 @@ impl Failure {
 pub fn failed(tab: &crate::tab::Tab, error: &str, k: &Kit) -> El {
     let c = &k.c;
     let id = tab.id;
-    let why = tab.failure.unwrap_or(Failure::Unreadable).words();
+    let failure = tab.failure.unwrap_or(Failure::Unreadable);
+    // A `.json` that holds no references comes here too.
+    let why = if failure == Failure::NotPdf && crate::library::ON_DISK { t::library_unsure_file(&tab.title) } else { failure.words().to_string() };
     let details = Button::new(if tab.details { t::open_hide_details() } else { t::open_details() })
         .variant(ButtonVariant::GhostMuted)
         .expanded(tab.details)

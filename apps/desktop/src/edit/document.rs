@@ -249,6 +249,10 @@ pub fn keep_encrypted(doc: &EditDoc, _path: &Path, o: &mut SaveOptions) -> reade
     Ok(())
 }
 
+/// The most characters a password can have: far more than a PDF's 127 bytes, and not a pasted
+/// paper, over which the window stood still for seconds.
+const PASSWORD_MAX: usize = 1000;
+
 pub fn needs_password(error: &str) -> bool {
     error.contains("password-protected")
 }
@@ -392,6 +396,9 @@ fn reset_encrypt(s: &mut App, restrict_mode: bool) {
     st.pw2 = TextEdit::new("");
     st.owner_pw = TextEdit::new("");
     st.owner_pw2 = TextEdit::new("");
+    for pw in [&mut st.pw, &mut st.pw2, &mut st.owner_pw, &mut st.owner_pw2] {
+        pw.set_max_len(Some(PASSWORD_MAX));
+    }
     st.error = None;
     set_enc_defaults(st, restrict_mode);
 }
@@ -2662,6 +2669,7 @@ fn try_password(s: &mut App) {
 /// without clicking the field first; after a wrong password, with what was typed selected, to
 /// type again over it. With no prompt up, what was typed goes.
 pub fn focus_password(s: &mut App, tx: &mut Tx) {
+    s.edit.dc.ask.set_max_len(Some(PASSWORD_MAX));
     let select = |s: &mut App, tx: &mut Tx| {
         let n = s.edit.dc.ask.text.len();
         s.edit.dc.ask.set_selection(0, n);

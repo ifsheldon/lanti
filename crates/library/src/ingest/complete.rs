@@ -55,7 +55,12 @@ impl Ingest<'_> {
         if !item.incomplete {
             return Err(Error::new("not_incomplete", format!("{key} isn't marked to be completed")).at(&dir).into());
         }
-        let old = item.bib.clone().unwrap_or_else(|| Entry::new("misc", &key));
+        // One that doesn't read is not one that names no identifier: that is what to say.
+        let old = match item.bib.clone() {
+            Some(bib) => bib,
+            None if dir.join(item::BIB_FILE).exists() => item::read_bib(&dir)?.1,
+            None => Entry::new("misc", &key),
+        };
         let mut list = identifiers_of(&old);
         let mut recognized = None;
         if list.is_empty() {

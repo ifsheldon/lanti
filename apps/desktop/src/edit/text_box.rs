@@ -28,6 +28,16 @@ use std::rc::Rc;
 const EDGE: f64 = 8.0;
 /// Space between a box's edge and its text (`annots::TEXT_PAD`), in points.
 const PAD: f64 = 2.0;
+/// The most characters typed on a page: a page full of the smallest print has as many, and each is
+/// drawn anew at every key.
+pub(super) const MOST: usize = 50_000;
+
+/// `px`, a side of the picture typed text is drawn as, in whole pixels: no more than every graphics
+/// card takes as one texture (a larger one isn't shown at all; near a `u16`'s end the renderer
+/// panics). What is cut off is past the window's edge.
+pub(super) fn side(px: f32) -> u16 {
+    px.ceil().clamp(1.0, 8192.0) as u16
+}
 
 /// The box being typed in.
 pub struct Open {
@@ -167,7 +177,7 @@ pub fn shown(s: &App, text: &str, rect: [f64; 4], size: f64, fit: bool, font: Op
     let bottom = if fit { p.height.max(rect[3] - rect[1]) } else { p.height };
     let (right, bottom) = ((rect[0] + p.width.max(rect[2] - rect[0])) as f32, (rect[1] + bottom) as f32);
     let origin = [snap(rect[0] as f32 * z - 2.0), snap(rect[1] as f32 * z - 2.0)];
-    let (w, h) = (((right * z + 2.0 - origin[0]) * ds).ceil().max(1.0) as u16, ((bottom * z + 2.0 - origin[1]) * ds).ceil().max(1.0) as u16);
+    let (w, h) = (side((right * z + 2.0 - origin[0]) * ds), side((bottom * z + 2.0 - origin[1]) * ds));
     let to_px = kurbo::Affine::scale(ds as f64) * kurbo::Affine::translate((-origin[0] as f64, -origin[1] as f64)) * kurbo::Affine::scale(z as f64);
     let glyphs: Vec<kurbo::BezPath> = p.glyphs.iter().map(|g| to_px * g.clone()).collect();
     let c = color.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
@@ -739,6 +749,7 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, e: El) -> El {
         .color(clear)
         .caret(clear, clear)
         .text_geometry(geometry)
+        .max_len(MOST)
         .on_edit(|s: &mut App| &mut s.edit.tb.text)
         .on_input_key(|s: &mut App, ev: &rune::KeyEvent, _tx: &mut Tx| up_down(s, ev))
         .on_submit(|s: &mut App, _tx: &mut Tx| s.edit.tb.text.insert("\n"))

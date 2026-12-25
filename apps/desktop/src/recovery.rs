@@ -641,6 +641,7 @@ pub fn changed_dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let Some(tab) = s.tabs.iter().find(|t| t.id == id) else { return };
     // A library attachment is never written over (library/annotations): a copy, or not.
     let over = crate::files::has_place(&tab.path);
+    let gone = s.recovery.gone;
     // Two rows, so four buttons fit in the longest languages: letting the edits go or not
     // deciding yet, then the ways to keep them, the default last (bottom right, where the
     // close prompt has its own; its key tip shows below the dialog, over none of its buttons).
@@ -649,13 +650,14 @@ pub fn changed_dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .px(16.0)
         .pt(16.0)
         .gap(8.0)
-        .child(
+        // Gone: there is nothing on the disk to go back to.
+        .children((!gone).then(|| {
             Button::new(t::discard_changes())
                 .variant(ButtonVariant::Danger)
                 .on_press(|s: &mut App, tx: &mut Tx| changed_answer(s, tx, Answer::Discard))
                 .build(k)
-                .key("changed-discard"),
-        )
+                .key("changed-discard")
+        }))
         .child(rune::el().grow(1.0))
         .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, _: &mut Tx| changed_cancel(s)).build(k).key("changed-cancel"));
     let keep = row()
@@ -665,7 +667,6 @@ pub fn changed_dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .child(rune::el().grow(1.0))
         .children(over.then(|| Button::new(t::save_anyway()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| changed_answer(s, tx, Answer::Over)).build(k).key("changed-save-anyway")))
         .child(Button::new(t::save_copy()).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App, tx: &mut Tx| changed_answer(s, tx, Answer::Copy)).build(k).key("changed-save-copy").default_button().autofocus());
-    let gone = s.recovery.gone;
     let mut d = Dialog::new("file-changed", if gone { t::file_gone(&tab.title) } else { t::file_changed(&tab.title) })
         .close_button(false)
         .description(if gone { t::file_gone_about() } else if over { t::file_changed_about() } else { t::library_attachment_changed_about() })

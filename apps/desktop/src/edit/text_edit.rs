@@ -222,7 +222,7 @@ fn paint(o: &Open, p: Preview, z: f32, ds: f32, theme: reader_core::PageTheme) -
     let r = [now[0].min(was[0]), now[1].min(was[1]), now[2].max(was[2]).max(end + 1.0), now[3].max(was[3])];
     let snap = |v: f32| (v * ds).floor() / ds;
     let origin = [snap(r[0] as f32 * z - 3.0), snap(r[1] as f32 * z - 2.0)];
-    let (w, h) = (((r[2] as f32 * z + 3.0 - origin[0]) * ds).ceil() as u16, ((r[3] as f32 * z + 2.0 - origin[1]) * ds).ceil() as u16);
+    let (w, h) = (super::text_box::side((r[2] as f32 * z + 3.0 - origin[0]) * ds), super::text_box::side((r[3] as f32 * z + 2.0 - origin[1]) * ds));
     let to_px = kurbo::Affine::scale(ds as f64) * kurbo::Affine::translate((-origin[0] as f64, -origin[1] as f64)) * kurbo::Affine::scale(z as f64);
     let rgba = |c: [f32; 3]| {
         let c = c.map(|v| (v * 255.0).round() as u8);
@@ -948,6 +948,7 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
     let input = text_input(&s.edit.te.text, style)
         .key("text-edit")
         .label(t::stamp_text())
+        .max_len(super::text_box::MOST)
         .absolute(bx0, by0)
         .w(bw)
         .h(bh)
