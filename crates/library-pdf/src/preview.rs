@@ -82,6 +82,8 @@ struct Read {
     flow: Flow,
     /// Their lines in reading order, running heads and page numbers left out.
     lines: Vec<Line>,
+    /// The flow's blocks that are running text.
+    prose: Vec<bool>,
     texts: Vec<Arc<TextPage>>,
 }
 
@@ -99,6 +101,9 @@ const KEEP: usize = 12;
 const ENTRY_LINES: usize = 24;
 /// No caption, footnote or algorithm is longer.
 const LONGEST: usize = 60;
+/// A page of more lines isn't one to read (a map's labels, a file made to be slow): what is worked
+/// out here compares lines with each other. The densest pages of ten papers and manuals have under two hundred.
+const MOST_LINES: usize = 3000;
 /// The lines shown of running text, its heading's included.
 const TEXT_LINES: usize = 9;
 /// A place's first line starts within this many points below the point the destination gives.
@@ -225,7 +230,7 @@ impl Previews {
         }
         .as_ref()?;
         // Lines are followed down the page: on one whose text lies on its side, nothing here holds.
-        let texts: Vec<Arc<TextPage>> = (page..(page + 2).min(self.doc.page_count())).map_while(|p| self.doc.text_page(p).ok().filter(|t| upright(t))).collect();
+        let texts: Vec<Arc<TextPage>> = (page..(page + 2).min(self.doc.page_count())).map_while(|p| self.doc.text_page(p).ok().filter(|t| t.lines.len() <= MOST_LINES && upright(t))).collect();
         if texts.is_empty() {
             return None;
         }
@@ -245,7 +250,8 @@ impl Previews {
                 }
             }
         }
-        let read = Arc::new(Read { flow, lines, texts });
+        let prose = flow.blocks.iter().map(|b| prose(&b.block)).collect();
+        let read = Arc::new(Read { flow, lines, prose, texts });
         let mut kept = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
         if kept.len() >= KEEP {
             kept.remove(0);
@@ -282,6 +288,20 @@ fn upright(t: &TextPage) -> bool {
     let set = t.chars.iter().filter(|c| !c.synthetic && !c.c.is_whitespace());
     let (on, all) = set.fold((0_usize, 0_usize), |(on, all), c| (on + usize::from(c.quad.direction().x > 0.9), all + 1));
     on * 2 > all
+}
+
+/// A paragraph of some length, a heading or a list: running text, not a drawing's label or a
+/// formula.
+fn prose(block: &Block) -> bool {
+    match block {
+        Block::Para(t) => {
+            let t = reader_export::plain(t);
+            let words = t.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).nth(2).is_some()).nth(7).is_some();
+            (words || t.chars().filter(|c| reader_core::text::is_cjk(*c)).nth(15).is_some()) && !LABEL.is_match(&t)
+        }
+        Block::Heading { .. } | Block::Title(_) | Block::List { .. } => true,
+        _ => false,
+    }
 }
 
 /// How much of the narrower one's width the two share.
@@ -587,18 +607,9 @@ impl Read {
         Some(Preview { kind: Kind::Figure, areas: vec![Area { page, rect: self.on_page(page, all) }], text: label.text.clone() })
     }
 
-    /// A line of a paragraph of some length: running text, not a drawing's label or a formula.
+    /// Whether a line is running text.
     fn prose(&self, l: &Line) -> bool {
-        let Some(b) = self.flow.blocks.get(l.block) else { return false };
-        match &b.block {
-            Block::Para(t) => {
-                let t = reader_export::plain(t);
-                let words = t.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).nth(2).is_some()).nth(7).is_some();
-                (words || t.chars().filter(|c| reader_core::text::is_cjk(*c)).nth(15).is_some()) && !LABEL.is_match(&t)
-            }
-            Block::Heading { .. } | Block::Title(_) | Block::List { .. } => true,
-            _ => false,
-        }
+        self.prose.get(l.block).copied().unwrap_or_default()
     }
 
     /// The captions of `page` that have a label ("Figure 2").
@@ -675,7 +686,8 @@ impl Read {
         let on = |l: &SetLine| l.rect.x0 > column.x0 && l.rect.x1 < column.x1;
         // Running text starts at the column's edge: a fraction read into its paragraph doesn't.
         let prose = |l: &SetLine| (mid(&l.rect) - at).abs() > 3.0 && l.rect.x0 < left + 24.0 && self.lines.iter().any(|o| o.page == page && o.chars.start <= l.chars.start && o.chars.end >= l.chars.end && self.prose(o));
-        let text = |l: &SetLine| lines.iter().any(|o| (mid(&o.rect) - mid(&l.rect)).abs() < 3.0 && on(o) && prose(o));
+        let rows: Vec<f32> = lines.iter().filter(|l| on(l) && prose(l)).map(|l| mid(&l.rect)).collect();
+        let text = |l: &SetLine| rows.iter().any(|y| (y - mid(&l.rect)).abs() < 3.0);
         let over = lines.iter().filter(|l| on(l) && text(l) && mid(&l.rect) < at).map(|l| l.rect.y1).fold(at - 160.0, f32::max);
         let under = lines.iter().filter(|l| on(l) && text(l) && mid(&l.rect) > at).map(|l| l.rect.y0).fold(at + 160.0, f32::min);
         // What is on its row or against that, up to those.
