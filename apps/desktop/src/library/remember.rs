@@ -367,6 +367,17 @@ impl Remember {
         }
     }
 
+    /// The app quitting: the store's thread is given a moment to write what it was sent.
+    pub(super) fn flush(&self) {
+        if let Some(tx) = &self.tx {
+            let (done, wait) = channel();
+            if tx.send(Cmd::Flush(done)).is_ok() && wait.recv_timeout(QUIT_WAIT).is_err() {
+                // The window is going: there is no one left to tell but the log.
+                tracing::warn!("quitting before the app's state store had written everything: the last reading places may not be kept");
+            }
+        }
+    }
+
     /// Items are elsewhere: the hashes worked out here go with their files, or the next paper at
     /// one's path would have its status and place.
     pub(super) fn went(&mut self, w: &super::went::Went) {
@@ -586,20 +597,11 @@ pub fn arrived(s: &mut App, id: u64, open: Open) {
     s.library.reading.open.insert(id, open);
 }
 
-/// The window closing, or the app quitting: every tab's place, and the store's thread given a
-/// moment to write it.
-pub fn quit(s: &mut App) {
+/// The window closing, or the app quitting: every tab's place.
+pub(super) fn save_all(s: &mut App) {
     let ids: Vec<u64> = s.library.reading.open.keys().copied().collect();
     for id in ids {
         save(s, id);
-    }
-    let r = store(s);
-    if let Some(tx) = &r.tx {
-        let (done, wait) = channel();
-        if tx.send(Cmd::Flush(done)).is_ok() && wait.recv_timeout(QUIT_WAIT).is_err() {
-            // The window is going: there is no one left to tell but the log.
-            tracing::warn!("quitting before the app's state store had written everything: the last reading places may not be kept");
-        }
     }
 }
 

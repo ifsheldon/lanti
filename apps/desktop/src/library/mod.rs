@@ -215,6 +215,7 @@ pub fn holds(s: &mut App, how: crate::edit::Closing) -> bool {
 pub fn on_quit(s: &mut App) {
     catch_up(s);
     fields::settle_all(s);
+    remember::save_all(s);
     // What is still under way: the quit waited for it (`ingest::holds_quit`), but for one told
     // not to. The first window's to do; the others find nothing left. The trash before the rest:
     // what it forgets goes out with the remembered state's last flush.
@@ -222,14 +223,14 @@ pub fn on_quit(s: &mut App) {
     s.library.back.quit_moves(until);
     s.library.back.quit_trash(until);
     import::on_quit(&s.library.back);
-    remember::quit(s);
+    remember::store(s).flush();
 }
 
 /// The window closed: what is being typed in it written, the places of its library attachments kept.
 pub fn on_close(s: &mut App) {
     catch_up(s);
     fields::settle_all(s);
-    remember::quit(s);
+    remember::save_all(s);
     annotations::window_closed(s.id);
 }
 
