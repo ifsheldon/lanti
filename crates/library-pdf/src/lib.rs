@@ -37,6 +37,6 @@ impl PdfReader for PdfEngine {
     }
 
     fn relocate(&self, dir: &Path) -> lanti_library::Result<Relocated> {
-        relocate::relocate_item(dir, false, |p| relocate::open_attachment(p, None)).map(relocate::ItemRelocation::counts)
+        relocate::relocate_item(dir, None, false).map(relocate::ItemRelocation::counts)
     }
 }

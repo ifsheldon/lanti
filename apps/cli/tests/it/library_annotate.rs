@@ -514,6 +514,9 @@ fn an_items_ocr_file_gives_its_scanned_pages_their_words() {
     let o = run_in(&p, &root, &["text", "@k", "--pages", "2"]);
     assert!(String::from_utf8_lossy(&o.stdout).contains("scanned words"), "{o:?}");
     assert_eq!(json_in(&p, &root, &["search", "@k", "scanned"])["hit_count"], 1);
+    // A mark on them is found again by them.
+    json_in(&p, &root, &["annotate", "@k", "--quote", "scanned words"]);
+    assert_eq!(json_in(&p, &root, &["lib", "relocate", "k"])["results"][0]["outcome"], "kept");
 }
 
 /// `annotations` with several items lists each one's annotation file; an annotation file that

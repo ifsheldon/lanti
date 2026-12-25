@@ -216,7 +216,7 @@ fn entry_type(s: &str) -> Result<String, String> {
 
 /// What ingest works through, for the commands that add.
 pub(super) fn services(net: &Net) -> Services<'_> {
-    Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &crate::cmd::library_annotate::Reader }
+    Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &lanti_library_pdf::PdfEngine }
 }
 
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
