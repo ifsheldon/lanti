@@ -583,7 +583,7 @@ impl Places {
                 return None;
             }
         }
-        if !is_real_dir(dir) || !dir.join(BIB_FILE).is_file() {
+        if !is_real_dir(dir) || !dir.join(BIB_FILE).is_file() || in_another_case(dir, parts.len()) {
             return None;
         }
         Some(Item::load(dir, refs, between.iter().map(|p| p.to_string_lossy().into_owned()).collect()))
@@ -613,6 +613,17 @@ impl Places {
 /// A folder, not a link to one: a scan doesn't follow links (one back up would loop).
 fn is_real_dir(p: &Path) -> bool {
     std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir())
+}
+
+/// Whether one of the last `n` names of `dir`, which is there, is spelled in another case on the disk.
+/// macOS and Windows find a folder by either, so one renamed to another case is there under its old
+/// name still: the table had the item twice.
+fn in_another_case(dir: &Path, n: usize) -> bool {
+    if cfg!(not(any(windows, target_vendor = "apple"))) {
+        return false;
+    }
+    let Ok(real) = std::fs::canonicalize(dir) else { return false };
+    real.components().rev().zip(dir.components().rev()).take(n).any(|(a, b)| a != b && a.as_os_str().eq_ignore_ascii_case(b.as_os_str()))
 }
 
 /// The item folders `dirs` of `project` read again, on several threads, each as a scan would
