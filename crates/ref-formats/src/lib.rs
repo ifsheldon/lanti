@@ -123,7 +123,7 @@ pub struct Format {
 ///
 /// A new format is one file (`mod` it above) with a `pub const FORMAT: Format`, and one line here.
 pub const FORMATS: &[Format] = &[
-    BIBTEX,
+    bibtex_item::FORMAT,
     ris::FORMAT,
     refer::FORMAT,
     csl::FORMAT,
@@ -149,27 +149,6 @@ pub const FORMATS: &[Format] = &[
     openalex::FORMAT,
     bookmarks::FORMAT,
 ];
-
-/// BibTeX, for detection: its own parser reads it ([`bibtex`]).
-const BIBTEX: Format = Format { id: "bibtex", name: "BibTeX", extensions: &["bib", "bibtex"], detect: detect_bibtex, reader: Reader::Bibtex };
-
-/// An `@type{` or `@type(` at the start of `line`.
-fn opens_entry(line: &str) -> bool {
-    let Some(rest) = line.strip_prefix('@') else { return false };
-    let name = rest.trim_start().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or_default();
-    !name.is_empty() && rest.trim_start().get(name.len()..).is_some_and(|r| r.trim_start().starts_with(['{', '(']))
-}
-
-fn detect_bibtex(src: &Source) -> u8 {
-    let Some(text) = src.text else { return 0 };
-    // The first line with something on it that isn't a `%` comment; else an entry within the
-    // first 200 lines (text before entries is a comment to BibTeX).
-    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('%'));
-    if lines.next().is_some_and(opens_entry) {
-        return 95;
-    }
-    if text.lines().take(200).any(|l| opens_entry(l.trim())) { 60 } else { 0 }
-}
 
 /// A file's text: a UTF-8 byte-order mark dropped, UTF-16 with a byte-order mark decoded, and
 /// `\r\n` and lone `\r` line ends made `\n` (Zotero reads lines split on all three). `None`

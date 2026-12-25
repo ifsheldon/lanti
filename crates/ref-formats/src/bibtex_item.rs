@@ -14,17 +14,30 @@
 //! files and full journal names. The citation key it makes is kept only as a placeholder: ingest
 //! gives every item its own (spec 4.1).
 
-use crate::bibtex::{Entry, Field, Part, Value, balanced, is_key};
+use crate::bibtex::{Entry, Field, Part, Value, balanced, is_key, opens_entry};
 use crate::date::{MONTHS_SHORT, str_to_date, str_to_iso};
 use crate::html::unescape_html;
 use crate::ids::clean_doi;
 use crate::item::{Attachment, Creator, Item};
 use crate::pattern::re;
 use crate::schema::{field_valid, primary_creator};
-use crate::{latex, names};
+use crate::{Format, Reader, Source, latex, names};
 use regex::Regex;
 use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;
+
+pub const FORMAT: Format = Format { id: "bibtex", name: "BibTeX", extensions: &["bib", "bibtex"], detect, reader: Reader::Bibtex };
+
+fn detect(src: &Source) -> u8 {
+    let Some(text) = src.text else { return 0 };
+    // The first line with something on it that isn't a `%` comment; else an entry within the
+    // first 200 lines (text before entries is a comment to BibTeX).
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('%'));
+    if lines.next().is_some_and(opens_entry) {
+        return 95;
+    }
+    if text.lines().take(200).any(|l| opens_entry(l.trim())) { 60 } else { 0 }
+}
 
 /// The item type an entry type is read as: `bibtex2zoteroTypeMap`, and BibLaTeX's own names.
 const READ_TYPES: &[(&str, &str)] = &[

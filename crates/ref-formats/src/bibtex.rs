@@ -664,6 +664,13 @@ pub fn parse_loose(src: &str) -> Loose {
     parser(src, true).loose()
 }
 
+/// An `@type{` or `@type(` at the start of `line`.
+pub(crate) fn opens_entry(line: &str) -> bool {
+    let Some(rest) = line.strip_prefix('@') else { return false };
+    let name = rest.trim_start().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or_default();
+    !name.is_empty() && rest.trim_start().get(name.len()..).is_some_and(|r| r.trim_start().starts_with(['{', '(']))
+}
+
 /// Where the next line that opens a block (`@name{`) starts, from `from` on; the end of the text
 /// when none does.
 fn next_block(s: &str, from: usize) -> usize {
@@ -672,7 +679,7 @@ fn next_block(s: &str, from: usize) -> usize {
         at += n + 1;
         let line = s.get(at..).unwrap_or_default();
         let line = line.split(['\n', '\r']).next().unwrap_or_default();
-        if crate::opens_entry(line.trim_start()) {
+        if opens_entry(line.trim_start()) {
             return at + (line.len() - line.trim_start().len());
         }
     }
