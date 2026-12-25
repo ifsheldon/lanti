@@ -10,7 +10,8 @@
 //! out: an item has nowhere to say it is in one.
 
 use crate::date::civil;
-use crate::item::{Item, unescape_html};
+use crate::html::unescape_html;
+use crate::item::Item;
 use crate::pattern::re;
 use crate::text::trim_internal;
 use crate::{Format, Reader, Source};

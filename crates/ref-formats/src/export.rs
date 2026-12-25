@@ -345,7 +345,7 @@ pub fn bibtex(item: &Item) -> Entry {
     // BibTeX entry can't hold a field twice (`ref.bib` refuses it), so they are one field, a
     // blank line between notes. The lookups never make notes: their entries are unchanged.
     if !item.notes.is_empty() {
-        let notes: Vec<String> = item.notes.iter().map(|n| super::item::unescape_html(n)).filter(|n| !n.is_empty()).collect();
+        let notes: Vec<String> = item.notes.iter().map(|n| super::html::unescape_html(n)).filter(|n| !n.is_empty()).collect();
         field(&mut out, "annote", &notes.join("\n\n"), How::Text);
     }
     if let Some(p) = item.legacy("pages") {

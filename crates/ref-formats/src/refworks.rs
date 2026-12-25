@@ -11,8 +11,9 @@
 
 use crate::date::format_date;
 use crate::fieldmap::{self, Map, by, by_default};
+use crate::html::{note_html, unescape_html};
 use crate::ids::clean_doi;
-use crate::item::{Attachment, Creator, Item, field_valid, is_date_field, note_html, unescape_html};
+use crate::item::{Attachment, Creator, Item, field_valid, is_date_field};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar, Held, split_tags};
 use crate::{Format, Reader, Source};

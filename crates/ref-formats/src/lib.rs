@@ -29,6 +29,7 @@ mod bibtex_item;
 pub mod convert;
 pub mod csl;
 pub mod export;
+pub mod html;
 pub mod item;
 pub mod latex;
 mod mab2;

@@ -9,7 +9,8 @@
 //! - Writing: what was written is read back by this crate's own reader, and compared.
 
 use crate::date::{MONTHS, MONTHS_SHORT, run_together, str_to_date};
-use crate::item::{Creator, Item, base_field, unescape_html};
+use crate::html::unescape_html;
+use crate::item::{Creator, Item, base_field};
 use std::collections::{HashMap, HashSet};
 
 /// Something a conversion doesn't keep.

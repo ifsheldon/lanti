@@ -8,7 +8,7 @@
 //! A note may also be someone else's: whatever is in it, reading takes time in line with its
 //! length, so nothing here looks through the rest of the note more than once in vain.
 
-use lanti_ref_formats::item::decode_entities;
+use lanti_ref_formats::html::decode_entities;
 use lanti_ref_formats::text::percent_decode;
 
 /// Deeper than any note a person writes; past it a tag is passed over and its contents stay, so

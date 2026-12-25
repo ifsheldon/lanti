@@ -10,8 +10,9 @@
 
 use crate::date::{run_together, str_to_date};
 use crate::fieldmap::{self, Map, by, by_default};
+use crate::html::{note_html, unescape_html};
 use crate::ids::clean_doi;
-use crate::item::{Attachment, Creator, Item, is_date_field, note_html, unescape_html};
+use crate::item::{Attachment, Creator, Item, is_date_field};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar, Held, split_tags};
 use crate::text::{js_trim, percent_decode};
@@ -1001,7 +1002,7 @@ pub fn write(item: &Item) -> String {
     }
     for n in &item.notes {
         // Text, which every program shows; Zotero writes its HTML.
-        tag_line(&mut out, "N1", &crate::item::unescape_html(n));
+        tag_line(&mut out, "N1", &crate::html::unescape_html(n));
     }
     for t in &item.tags {
         tag_line(&mut out, "KW", &one_line(t));

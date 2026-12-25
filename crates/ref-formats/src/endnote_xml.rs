@@ -687,7 +687,7 @@ pub fn write(item: &Item) -> String {
     element(&mut out, "label", &escaped(item.get("citationKey").unwrap_or_default()));
     element(&mut out, "notes", &escaped(&item.extra_with_ids()));
     // EndNote has one field for them.
-    let notes: Vec<String> = item.notes.iter().map(|n| crate::item::unescape_html(n)).filter(|n| !n.is_empty()).collect();
+    let notes: Vec<String> = item.notes.iter().map(|n| crate::html::unescape_html(n)).filter(|n| !n.is_empty()).collect();
     element(&mut out, "research-notes", &escaped(&notes.join("\n\n")));
     for f in ["work-type", "remote-database-name", "language"] {
         element(&mut out, f, &value(f).map_or_default(|v| styled(&v)));
