@@ -63,7 +63,7 @@ fn today() -> String {
 
 /// The Zotero type an entry is shown as in the popup (its icon).
 fn icon(kind: &str) -> &'static str {
-    lanti_library::bibtex_zotero_type(kind).unwrap_or("preprint")
+    lanti_library::bibtex_item::zotero_type(kind).unwrap_or("preprint")
 }
 
 impl Service {

@@ -9,7 +9,9 @@
 //! every `%R` as the item's type, which drops it for most types, and a DOI is what finds the
 //! paper again and tells a duplicate.
 
-use crate::item::{Creator, Item, clean_author, clean_doi};
+use crate::ids::clean_doi;
+use crate::item::{Creator, Item};
+use crate::names::clean_author;
 use crate::tagged::{self, Field, Grammar};
 use crate::{Format, Reader, Source};
 

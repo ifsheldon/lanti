@@ -20,7 +20,8 @@ mod sbn;
 mod who;
 
 use super::Lookup;
-use lanti_ref_formats::item::{Item, clean_isbn, to_isbn13};
+use lanti_ref_formats::ids::{clean_isbn, to_isbn13};
+use lanti_ref_formats::item::Item;
 use lanti_ref_formats::marc;
 use lanti_ref_formats::marcxml;
 use regex::Regex;

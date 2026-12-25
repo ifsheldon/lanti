@@ -12,7 +12,7 @@ use lanti_library::fsio::write_atomic;
 use lanti_library::ingest::copy_hashing;
 use lanti_library::item::ASSETS_DIR;
 use lanti_library::{AnnotationFile, Error, LockEntry, Result};
-use lanti_ref_formats::bibtex::collapse_ws;
+use lanti_ref_formats::text::collapse_ws;
 use reader_core::Document;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

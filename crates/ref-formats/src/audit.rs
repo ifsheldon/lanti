@@ -8,7 +8,10 @@
 //!   words the item hasn't got was lost.
 //! - Writing: what was written is read back by this crate's own reader, and compared.
 
-use crate::item::{Creator, Item, MONTHS, MONTHS_SHORT, base_field, run_together, str_to_date, unescape_html};
+use crate::date::{MONTHS, MONTHS_SHORT, run_together, str_to_date};
+use crate::html::unescape_html;
+use crate::item::{Creator, Item};
+use crate::schema::base_field;
 use std::collections::{HashMap, HashSet};
 
 /// Something a conversion doesn't keep.
@@ -177,16 +180,16 @@ pub fn read(item: &Item) -> Vec<Loss> {
     out
 }
 
-/// What `after`, read back from what was written for `before`, hasn't got. `named` says the
-/// record's key was written where the reader doesn't look for one (RIS's `ID`).
-pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
+/// What `after`, read back from what was written for `before`, hasn't got. `key` says the
+/// record's key was written where the reader looks for one: not RIS's `ID`.
+pub fn written(before: &Item, after: &Item, key: bool) -> Vec<Loss> {
     let said = Said::of(after);
     let mut out = Vec::new();
     if before.item_type != after.item_type {
         out.push(Loss::new("type", &before.item_type, Some(&after.item_type)));
     }
     for (field, value) in before.fields() {
-        if field == "citationKey" && named {
+        if field == "citationKey" && !key {
             continue;
         }
         let base = base_field(&before.item_type, field);
@@ -233,7 +236,7 @@ pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
         let same: Vec<&Creator> = known(c).iter().filter_map(|k| people.get(k)).flatten().copied().collect();
         if same.is_empty() {
             out.push(Loss::new("creator", &format!("{name} ({})", c.kind), None));
-        } else if !same.iter().any(|a| a.kind == c.kind) && !(before.item_type != after.item_type && c.kind == crate::item::primary_creator(&before.item_type) && same.iter().any(|a| a.kind == crate::item::primary_creator(&after.item_type))) {
+        } else if !same.iter().any(|a| a.kind == c.kind) && !(before.item_type != after.item_type && c.kind == crate::schema::primary_creator(&before.item_type) && same.iter().any(|a| a.kind == crate::schema::primary_creator(&after.item_type))) {
             out.push(Loss::new("creator", &format!("{name} ({})", c.kind), same.first().map(|a| format!("{name} ({})", a.kind)).as_deref()));
         }
     }

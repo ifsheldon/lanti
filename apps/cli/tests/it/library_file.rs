@@ -105,6 +105,15 @@ fn an_entry_without_a_key_is_told() {
     assert_eq!((v["unread"][0]["line"].as_u64(), v["unread"].as_array().map(Vec::len)), (Some(1), Some(1)), "{v}");
 }
 
+/// 200,000 fields in one entry, 2 MB, took over half a minute to read: more than any has are told.
+#[test]
+fn an_entry_with_thousands_of_fields_is_told() {
+    let many: String = (0..2_000).map(|i| format!(", f{i} = 1")).collect();
+    let (d, ..) = folder("many-fields", &[("a.bib", &format!("@misc{{a{many}}}\n@book{{b, title = {{B}}}}\n"))]);
+    let (v, _) = json(&d, &["show", "a.bib"]);
+    assert_eq!((v["unread"].as_array().map(Vec::len), v["unread"][0]["line"].as_u64()), (Some(1), Some(1)), "{v}");
+}
+
 /// A record that says its DOI in two places is one entry.
 #[test]
 fn an_identifier_given_twice_converts() {
@@ -138,6 +147,10 @@ fn macros_and_accents_read() {
     assert!(ris.contains("  - Proceedings of Y\r\n") && ris.contains("AU  - Novak, Štefan\r\n"), "{v}");
     let o = Command::new(crate::common::bin()).args(["lib", "add"]).arg(d.join("a.bib")).current_dir(&p).env("RUNE_DIRS_ROOT", &root).env("LANTI_NET_FAKE", &d).output().unwrap();
     assert!(o.status.success() && read(&p, "refs/k1/ref.bib").contains("booktitle = {Proceedings of Y}"));
+    // One of 1 MB in 3,000 entries was 3 GB: a very long one stays a name.
+    std::fs::write(d.join("long.bib"), format!("@string{{s = {{{}}}}}\n@misc{{a, title = s}}\n", "x".repeat(5000))).unwrap();
+    let (v, _) = json(&d, &["convert", "long.bib", "--to", "ris"]);
+    assert!(v["text"].as_str().is_some_and(|t| t.contains("TI  - s\r\n")), "{v}");
 }
 
 /// The bytes that change are those of the field: a CRLF file stays one, and the file its links'.
@@ -184,6 +197,11 @@ fn what_is_written_reads_back() {
     std::fs::write(d.join("e.bib"), "@online{e, title = {E}, url = {https://a.b}, urldate = {2020-01-02}}\n").unwrap();
     let (v, _) = json(&d, &["convert", "e.bib", "--to", "ris", "--strict"]);
     assert!(v["text"].as_str().is_some_and(|t| t.contains("Y2  - 2020/01/02/") && !t.contains("VL  - ")), "{v}");
+    // A program's version is its version in all three that have a place for it.
+    std::fs::write(d.join("v.bib"), "@software{v, title = {V}, version = {2.4.1}}\n").unwrap();
+    for to in ["ris", "json", "xml"] {
+        assert!(run(&d, &["convert", "v.bib", "-o", &format!("v.{to}"), "--strict"]).status.success(), "{to}");
+    }
     // Nor is the 19 of `[19--?]` a year.
     std::fs::write(d.join("d.xml"), r#"<collection xmlns="http://www.loc.gov/MARC21/slim"><record><leader>01142cam a2200301 a 4500</leader><datafield tag="245" ind1="1" ind2="0"><subfield code="a">T</subfield></datafield><datafield tag="260" ind1=" " ind2=" "><subfield code="c">[19--?]</subfield></datafield></record></collection>"#).unwrap();
     let (v, code) = json(&d, &["convert", "d.xml", "--strict"]);

@@ -6,12 +6,14 @@
 //! The open-access PDF the work names is kept as a link; nothing is fetched.
 
 use crate::csl::{json_text, one_or_many};
-use crate::item::{Attachment, Item, clean_author, clean_doi};
-use crate::utilities::capitalize_title;
+use crate::ids::clean_doi;
+use crate::item::{Attachment, Item};
+use crate::names::clean_author;
+use crate::text::capitalize_title;
 use crate::{Format, Reader, Source};
 use serde_json::Value;
 
-pub const FORMAT: Format = Format { id: "openalex-json", name: "OpenAlex JSON", extensions: &["json"], detect, reader: Reader::Text(read) };
+pub const FORMAT: Format = Format { id: "openalex-json", name: "OpenAlex JSON", extensions: &["json"], detect, reader: Reader::Json(read) };
 
 /// OpenAlex's work types → item types; any other is a document.
 const TYPES: &[(&str, &str)] = &[
@@ -41,34 +43,21 @@ fn is_work(v: &Value) -> bool {
     v.get("ids").and_then(|i| i.get("openalex")).is_some_and(|o| !o.is_null() && o != &Value::Bool(false) && o.as_str() != Some(""))
 }
 
-/// The works of a JSON text: one, a page's `results`, or an array (ours).
-fn works(text: &str) -> Option<Vec<Value>> {
-    let mut v: Value = serde_json::from_str(text).ok()?;
-    if !is_work(&v)
-        && let Some(Value::Array(a)) = v.get_mut("results")
-    {
-        return Some(std::mem::take(a));
-    }
-    one_or_many(v)
+/// The works of a JSON file: one, a page's `results`, or an array (ours).
+fn works(v: &Value) -> &[Value] {
+    v.get("results").and_then(Value::as_array).filter(|_| !is_work(v)).map_or_else(|| one_or_many(v), Vec::as_slice)
 }
 
 /// `detectImport`: a work with an OpenAlex id, or a page whose first result has one (ours: an
 /// array whose first work has one). A work also has a `type` CSL JSON knows (`article`, `book`),
 /// so the claim is above CSL JSON's.
 fn detect(src: &Source) -> u8 {
-    let Some(text) = src.text else { return 0 };
-    if !text.trim_start().starts_with(['[', '{']) || !text.contains("openalex") {
-        return 0;
-    }
-    match works(text) {
-        Some(w) if w.first().is_some_and(is_work) => 99,
-        _ => 0,
-    }
+    if src.json().and_then(|v| works(v).first()).is_some_and(is_work) { 99 } else { 0 }
 }
 
 /// Every work of an OpenAlex file (`doImport`); one without an OpenAlex id can't be read.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    works(text).unwrap_or_default().iter().map(|w| if w.is_object() { Ok(work(w)) } else { Err("it isn't an OpenAlex work".to_string()) }).collect()
+fn read(v: &Value) -> Vec<Result<Item, String>> {
+    works(v).iter().map(|w| if w.is_object() { Ok(work(w)) } else { Err("it isn't an OpenAlex work".to_string()) }).collect()
 }
 
 fn s(v: Option<&Value>) -> Option<String> {

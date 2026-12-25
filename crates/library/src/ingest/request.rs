@@ -6,7 +6,7 @@ use crate::bibtex::{self, Comment, Entry};
 use crate::ids::{self, Identifier};
 use crate::{Error, Result};
 use lanti_ref_formats::audit::{self, Loss};
-use lanti_ref_formats::convert::{self, Target};
+use lanti_ref_formats::export::{self, Target};
 use lanti_ref_formats::{ReadError, Records};
 use std::path::{Path, PathBuf};
 
@@ -184,7 +184,7 @@ pub fn entry_of(item: &lanti_ref_formats::Item) -> Entry {
 /// What of a record its entry hasn't got ([`Request::lost`]).
 pub fn losses(item: &lanti_ref_formats::Item) -> Vec<Loss> {
     let mut lost = audit::read(item);
-    lost.extend(convert::loses(item, Target::Bibtex));
+    lost.extend(export::loses(item, Target::Bibtex));
     lost
 }
 

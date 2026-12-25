@@ -1,4 +1,5 @@
-//! Reference files read into Zotero-shaped items, and items written as BibTeX.
+//! Reference files read into Zotero-shaped items, and items written as BibTeX, RIS, CSL JSON and
+//! EndNote XML ([`export`]).
 //!
 //! The formats are the ones Zotero imports ([`FORMATS`] lists them): BibTeX, RIS, the tagged
 //! exports of EndNote, PubMed, RefWorks, Web of Science and OVID, CSL JSON, the XML ones (EndNote,
@@ -23,59 +24,75 @@
 //! ```
 
 pub mod audit;
+mod bibliontology;
 pub mod bibtex;
 pub mod bibtex_edit;
-mod bibtex_item;
-pub mod convert;
+pub mod bibtex_item;
+mod bookmarks;
+mod citavi;
+mod context_object;
+pub mod crossref;
 pub mod csl;
+pub mod datacite;
+pub mod date;
+mod dspace;
+mod endnote_xml;
 pub mod export;
+mod fieldmap;
+pub mod html;
+pub mod ids;
+mod iso2709;
 pub mod item;
 pub mod latex;
 mod mab2;
+pub mod marc;
+pub mod marcxml;
 mod medline;
+mod mets;
+mod mods;
 pub mod names;
+mod openalex;
 mod ovid;
 #[doc(hidden)]
 pub mod pattern;
+mod primo;
+mod pubmed;
+mod rdf;
+mod rdf_xml;
 mod refer;
 mod refworks;
 mod ris;
 pub mod schema;
-pub mod tagged;
-mod utilities;
+mod tagged;
+pub mod text;
 mod wos;
-pub mod marc;
-pub mod marcxml;
-pub mod crossref;
 pub mod xml;
-mod endnote_xml;
-mod fieldmap;
-mod iso2709;
-mod pubmed;
-mod mods;
-mod mets;
-mod citavi;
-mod primo;
-mod dspace;
-mod context_object;
-pub mod datacite;
-mod rdf;
-mod rdf_xml;
-mod bibliontology;
-mod openalex;
-mod bookmarks;
 
-pub use bibtex_item::bibtex_zotero_type;
 pub use item::{Attachment, Creator, Item};
+use serde_json::Value;
 use std::borrow::Cow;
+use std::cell::OnceCell;
 
 /// What a format's detector and reader are given: the file's bytes, its text when it is text
 /// (see [`decode`]), and the extension it came with, lowercase and without the dot.
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub struct Source<'a> {
     pub bytes: &'a [u8],
     pub text: Option<&'a str>,
     pub extension: Option<&'a str>,
+    json: OnceCell<Option<Value>>,
+}
+
+impl<'a> Source<'a> {
+    pub fn new(bytes: &'a [u8], text: Option<&'a str>, extension: Option<&'a str>) -> Self {
+        Source { bytes, text, extension, json: OnceCell::new() }
+    }
+
+    /// The text as JSON, when it is an array or an object: parsed once for all who ask, the
+    /// detectors of the JSON formats and then a reader.
+    pub fn json(&self) -> Option<&Value> {
+        self.json.get_or_init(|| self.text.filter(|t| t.trim_start().starts_with(['[', '{'])).and_then(|t| serde_json::from_str(t).ok())).as_ref()
+    }
 }
 
 /// How a format's records are read.
@@ -85,12 +102,30 @@ pub enum Reader {
     /// that record can't be read (its place in the list says which it is).
     Text(fn(&str) -> Vec<Result<Item, String>>),
     /// From the text as an XML document ([`xml::parse_file`]); one that doesn't parse is one error.
-    Xml(fn(&roxmltree::Document) -> Vec<Result<Item, String>>),
+    /// `record` names the elements that are a record each, for what stands between them
+    /// ([`xml::comments`]).
+    Xml { record: &'static [&'static str], read: fn(&roxmltree::Document) -> Vec<Result<Item, String>> },
+    /// From the text as JSON ([`Source::json`]).
+    Json(fn(&Value) -> Vec<Result<Item, String>>),
     /// From the bytes, for a binary format.
     Bytes(fn(&[u8]) -> Vec<Result<Item, String>>),
     /// BibTeX: the text is given back ([`Records::Bibtex`]) for [`bibtex::parse_file`], which
     /// keeps every field as written instead of going through an item.
     Bibtex,
+}
+
+impl Reader {
+    /// The records of `src`; `None` when it isn't text and has to be, and for BibTeX, whose are
+    /// entries.
+    fn items(self, src: &Source) -> Option<Vec<Result<Item, String>>> {
+        Some(match self {
+            Reader::Text(read) => read(src.text?),
+            Reader::Xml { read, .. } => xml::parse_file(src.text?).map_or_else(|e| vec![Err(e)], |doc| read(&doc)),
+            Reader::Json(read) => read(src.json()?),
+            Reader::Bytes(read) => read(src.bytes),
+            Reader::Bibtex => return None,
+        })
+    }
 }
 
 /// One format this crate reads.
@@ -100,7 +135,8 @@ pub struct Format {
     pub id: &'static str,
     /// Its name as people know it, for messages: "RIS", "CSL JSON".
     pub name: &'static str,
-    /// Extensions its files usually have (lowercase, no dot): a tie-break, never a claim.
+    /// Extensions its files usually have (lowercase, no dot): a tie-break, never a claim. One that
+    /// is written gets the first.
     pub extensions: &'static [&'static str],
     /// How sure the content is this format: 0 is "not this format", 1 to 100 a claim (see
     /// [`FORMATS`] for the scale). It must be cheap: it reads only as far as it needs.
@@ -122,8 +158,9 @@ pub struct Format {
 /// - 1 to 49: a weak hint, for formats that can't say more.
 ///
 /// A new format is one file (`mod` it above) with a `pub const FORMAT: Format`, and one line here.
+/// One that can be written too has a `WRITER` beside it, and is an [`export::Target`].
 pub const FORMATS: &[Format] = &[
-    BIBTEX,
+    bibtex_item::FORMAT,
     ris::FORMAT,
     refer::FORMAT,
     csl::FORMAT,
@@ -149,27 +186,6 @@ pub const FORMATS: &[Format] = &[
     openalex::FORMAT,
     bookmarks::FORMAT,
 ];
-
-/// BibTeX, for detection: its own parser reads it ([`bibtex`]).
-const BIBTEX: Format = Format { id: "bibtex", name: "BibTeX", extensions: &["bib", "bibtex"], detect: detect_bibtex, reader: Reader::Bibtex };
-
-/// An `@type{` or `@type(` at the start of `line`.
-fn opens_entry(line: &str) -> bool {
-    let Some(rest) = line.strip_prefix('@') else { return false };
-    let name = rest.trim_start().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or_default();
-    !name.is_empty() && rest.trim_start().get(name.len()..).is_some_and(|r| r.trim_start().starts_with(['{', '(']))
-}
-
-fn detect_bibtex(src: &Source) -> u8 {
-    let Some(text) = src.text else { return 0 };
-    // The first line with something on it that isn't a `%` comment; else an entry within the
-    // first 200 lines (text before entries is a comment to BibTeX).
-    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('%'));
-    if lines.next().is_some_and(opens_entry) {
-        return 95;
-    }
-    if text.lines().take(200).any(|l| opens_entry(l.trim())) { 60 } else { 0 }
-}
 
 /// A file's text: a UTF-8 byte-order mark dropped, UTF-16 with a byte-order mark decoded, and
 /// `\r\n` and lone `\r` line ends made `\n` (Zotero reads lines split on all three). `None`
@@ -240,7 +256,7 @@ pub fn detect_source(src: &Source) -> Option<&'static Format> {
 pub fn detect(bytes: &[u8], extension: Option<&str>) -> Option<&'static Format> {
     let ext = extension.map(normal_extension);
     let text = decode(bytes);
-    detect_source(&Source { bytes, text: text.as_deref(), extension: ext.as_deref() })
+    detect_source(&Source::new(bytes, text.as_deref(), ext.as_deref()))
 }
 
 fn normal_extension(e: &str) -> String {
@@ -293,24 +309,22 @@ impl std::error::Error for ReadError {}
 pub fn read(bytes: &[u8], extension: Option<&str>) -> Result<Parsed, ReadError> {
     let ext = extension.map(normal_extension);
     let text = decode(bytes);
-    let src = Source { bytes, text: text.as_deref(), extension: ext.as_deref() };
+    let src = Source::new(bytes, text.as_deref(), ext.as_deref());
     let expected = || ext.as_deref().map_or_default(|e| FORMATS.iter().filter(|f| f.extensions.contains(&e)).map(|f| f.name).collect());
     let Some(format) = detect_source(&src) else {
         if text.is_none() {
             let lossy = String::from_utf8_lossy(bytes);
-            let guess = detect_source(&Source { bytes, text: Some(&lossy), extension: ext.as_deref() });
+            let guess = detect_source(&Source::new(bytes, Some(&lossy), ext.as_deref()));
             return Err(ReadError::NotUtf8 { looks_like: guess.map(|f| f.name), expected: expected() });
         }
         return Err(ReadError::NotRecognised { expected: expected() });
     };
-    let records = match (format.reader, text) {
-        (Reader::Bytes(read), _) => Records::Items(checked(read(bytes))),
-        (Reader::Text(read), Some(t)) => Records::Items(checked(read(&t))),
-        (Reader::Xml(read), Some(t)) => Records::Items(checked(xml::parse_file(&t).map_or_else(|e| vec![Err(e)], |doc| read(&doc)))),
-        (Reader::Bibtex, Some(t)) => Records::Bibtex(t.into_owned()),
-        // A text format's detector claimed bytes that aren't text: it can't, by its own rule.
-        (_, None) => return Err(ReadError::NotUtf8 { looks_like: Some(format.name), expected: expected() }),
+    let records = match format.reader {
+        Reader::Bibtex => text.map(|t| Records::Bibtex(t.into_owned())),
+        reader => reader.items(&src).map(|r| Records::Items(checked(r))),
     };
+    // A text format's detector claimed bytes that aren't text: it can't, by its own rule.
+    let records = records.ok_or_else(|| ReadError::NotUtf8 { looks_like: Some(format.name), expected: expected() })?;
     Ok(Parsed { format, records })
 }
 
@@ -320,12 +334,6 @@ fn checked(records: Vec<Result<Item, String>>) -> Vec<Result<Item, String>> {
     records.into_iter().map(|r| r.and_then(|i| if i.fields().next().is_none() && i.creators.is_empty() { Err("the record has nothing in it but its type".to_string()) } else { Ok(i) })).collect()
 }
 
-/// A BibTeX entry as an item; the macros its file defines are written out first
-/// ([`bibtex::Entry::expand`]).
-pub fn from_bibtex(entry: &bibtex::Entry) -> Item {
-    bibtex_item::from_entry(entry)
-}
-
 /// The item as one BibTeX entry, the way Zotero's BibTeX export writes it after an import:
 /// the import's clean-up first (trimmed fields, the title cleaned), then only the fields its
 /// type has, then the export (notes as one `annote` field; links to files left out). The key is
@@ -333,5 +341,5 @@ pub fn from_bibtex(entry: &bibtex::Entry) -> Item {
 pub fn to_bibtex(item: &Item) -> bibtex::Entry {
     let mut item = item.clone();
     item.base_done();
-    export::bibtex(&item.to_saved())
+    bibtex_item::write(&item.to_saved())
 }

@@ -528,7 +528,7 @@ fn alone(data: &Data) -> Vec<(usize, Item)> {
 }
 
 fn title_of(item: &Item) -> String {
-    item.fields.iter().find(|(k, _)| k == "title").or_else(|| item.fields.iter().find(|(k, _)| lanti_ref_formats::item::base_field(&item.kind, k) == "title")).map_or_default(|(_, v)| plain(v))
+    item.fields.iter().find(|(k, _)| k == "title").or_else(|| item.fields.iter().find(|(k, _)| lanti_ref_formats::schema::base_field(&item.kind, k) == "title")).map_or_default(|(_, v)| plain(v))
 }
 
 /// The reference directory everything goes into, and the collection in it.

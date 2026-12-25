@@ -7,7 +7,7 @@
 
 use lanti_library::private_dir::PrivateDir;
 use lanti_library::{Error, Result};
-use lanti_ref_formats::item::is_date_field;
+use lanti_ref_formats::schema::is_date_field;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 use std::collections::{HashMap, HashSet};

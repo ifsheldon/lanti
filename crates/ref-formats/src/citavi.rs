@@ -10,15 +10,16 @@
 //! translator would throw (a contribution whose book isn't in the file, a location whose
 //! Citavi 6 address isn't JSON) the record is read without that part.
 
-use crate::item::{Attachment, Creator, Item, field_valid};
+use crate::item::{Attachment, Creator, Item};
 use crate::pattern::re;
+use crate::schema::field_valid;
 use crate::xml::{self, N, xpath_text};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "citavi-xml", name: "Citavi XML", extensions: &["xml", "ctv5", "ctv6"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "citavi-xml", name: "Citavi XML", extensions: &["xml", "ctv5", "ctv6"], detect, reader: Reader::Xml { record: &["Reference"], read } };
 
 /// `detectImport`: `<CitaviExchangeData` in the first 1,000 characters; the root of that name
 /// is the signature.
