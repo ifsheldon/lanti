@@ -17,7 +17,7 @@
 
 use crate::cmd::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, dash_of, font_spec, parse_xy, shape_of};
 use crate::cmd::edit::EditFiles;
-use crate::cmd::library::fail;
+use super::common::{fail, warn};
 use crate::cmd::library_annotate::{LibAnnotateDoc, rel_file};
 use crate::Global;
 use crate::input::Input;
@@ -380,7 +380,7 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
         Ok(f) => f,
         Err(e) => {
             let msg = unreadable_note(e);
-            crate::out::err_line(&msg);
+            warn(&msg);
             return Ok(Some(Drawn { doc: None, per_page: Vec::new(), error: Some(msg) }));
         }
     };

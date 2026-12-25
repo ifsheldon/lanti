@@ -1,8 +1,8 @@
 //! `lib list`, `lib shelf` and `lib search`: the items of a project, or of every one.
 
-use super::common::{ItemSummary, ProjectDoc, fail, item_line, path_str, project, project_doc, read_all, registry, summary};
+use super::common::{ItemSummary, ProjectDoc, fail, item_line, path_str, project, project_doc, read_all, registry, summary, warn};
 use super::{ProjectArgs, schema};
-use crate::out::{Fail, emit, err_line, print_json};
+use crate::out::{Fail, emit, print_json};
 use crate::{Global, brand};
 use clap::Args;
 use lanti_library::columns::{Column, DateRange};
@@ -145,7 +145,7 @@ pub struct ShelfItem {
 
 /// A registered project; one that can't be read is said, and the others go on.
 fn open_known(kp: &KnownProject) -> lanti_library::Result<Project> {
-    Project::open(&kp.path, brand::PROJECT_FILE).inspect_err(|e| err_line(&format!("{}: {}", kp.path.display(), e.message)))
+    Project::open(&kp.path, brand::PROJECT_FILE).inspect_err(|e| warn(format!("{}: {}", kp.path.display(), e.message)))
 }
 
 /// The app's reading shelf, by the library's own rule (`lanti_library::shelf`).

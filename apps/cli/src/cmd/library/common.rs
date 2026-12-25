@@ -15,6 +15,12 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
+/// Something that wasn't done, or was left out, by a command that went on all the same: said with
+/// `--quiet` too, which drops notes only.
+pub(super) fn warn(s: impl AsRef<str>) {
+    err_line(&format!("warning: {}", s.as_ref()));
+}
+
 impl Fail {
     /// The failure `code`, with the exit status the table that `commands` documents gives it
     /// (`meta.rs`).
@@ -237,14 +243,14 @@ pub(super) fn bad_links(root: &Path, bad: &[Unlinked]) -> Vec<BadLinkDoc> {
 /// else hears of them, and doesn't take it for not done (3) and do it again.
 pub(super) fn warn_of_links(bad: &[BadLinkDoc], dry_run: bool, first_exit: &mut Option<u8>) {
     for b in bad {
-        err_line(&format!("warning: the link {} {}: {}", b.path, if dry_run { "wouldn't be right" } else { "isn't right" }, b.message));
+        warn(format!("the link {} {}: {}", b.path, if dry_run { "wouldn't be right" } else { "isn't right" }, b.message));
     }
     if !bad.is_empty() && first_exit.is_none() {
         let links = if bad.len() == 1 { "1 link".to_string() } else { format!("{} links", bad.len()) };
-        err_line(&if dry_run {
-            format!("warning: the rest would be done, but {links} couldn't be put right (exit status 1)")
+        warn(if dry_run {
+            format!("the rest would be done, but {links} couldn't be put right (exit status 1)")
         } else {
-            format!("warning: the rest is done, but {links} couldn't be put right (exit status 1); `{BIN} lib check` lists the links that lead nowhere")
+            format!("the rest is done, but {links} couldn't be put right (exit status 1); `{BIN} lib check` lists the links that lead nowhere")
         });
         *first_exit = Some(exit_of("bad_links"));
     }
@@ -269,7 +275,7 @@ pub(super) fn read_all(p: &Project) -> Library {
 pub(super) fn read_to_add(p: &Project) -> Library {
     let lib = scan::scan(p);
     for x in lib.problems.iter().filter(|x| x.hides_items() && !x.made_by_adding) {
-        err_line(&format!("{}: {}; items in it aren't listed", x.path.display(), x.message));
+        warn(format!("{}: {}; items in it aren't listed", x.path.display(), x.message));
     }
     lib
 }

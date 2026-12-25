@@ -2,6 +2,7 @@
 //! another format, its citation keys made by the convention, its entries changed. None of them
 //! needs a project, and none puts anything in one (`lib add` does).
 
+use super::common::warn;
 use super::{fail, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, emit, err_line, line, note, print_json};
@@ -318,7 +319,7 @@ fn unread(f: &RefFile) -> Vec<UnreadDoc> {
 fn note_unread(file: &Path, f: &RefFile, left: &str) {
     for u in &f.unread {
         let at = u.line.map(|l| format!(":{l}")).or_else(|| u.record.map(|r| format!("#{r}"))).unwrap_or_default();
-        err_line(&format!("{}{at}: can't be read, {left}: {}", file.display(), u.message));
+        warn(format!("{}{at}: can't be read, {left}: {}", file.display(), u.message));
     }
 }
 
@@ -376,13 +377,13 @@ fn note_lost(lost: &[Lost], keys: &[String], total: usize) {
         return;
     }
     let kinds = reffile::by_kind(lost).into_iter().map(|(f, n)| if f == "comment" { format!("{n} comments") } else { format!("{f} of {n}") }).collect::<Vec<_>>().join(", ");
-    note(format!("not kept, of {total} records: {kinds}"));
+    warn(format!("not kept, of {total} records: {kinds}"));
     for l in lost {
         let who = l.record.and_then(|r| keys.get(r)).map_or("the end", String::as_str);
         let value: String = l.loss.value.split_whitespace().collect::<Vec<_>>().join(" ");
         let short = value.get(..value.floor_char_boundary(100)).unwrap_or(&value);
         let more = if short.len() < value.len() { "…" } else { "" };
-        note(format!("  {who}: {}: {short}{more}{}", l.loss.field, l.loss.became.as_ref().map_or_default(|b| format!(" -> {b}"))));
+        err_line(&format!("  {who}: {}: {short}{more}{}", l.loss.field, l.loss.became.as_ref().map_or_default(|b| format!(" -> {b}"))));
     }
 }
 

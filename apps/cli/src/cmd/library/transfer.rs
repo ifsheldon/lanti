@@ -5,11 +5,11 @@
 //! command; the target is `--to-project DIR` or `--to-global`, else the source itself.
 
 use super::store::tell_once;
-use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, global_project, rel, warn_of_links};
+use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, global_project, rel, warn, warn_of_links};
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
 use crate::cmd::library_ingest::ExistingDoc;
-use crate::out::{Fail, err_line, line, note, print_json};
+use crate::out::{Fail, err_line, line, print_json};
 use clap::Args;
 use lanti_library::link::{self, Taken};
 use lanti_library::transfer::{self, Mode, Options, Status, What};
@@ -309,10 +309,10 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
         print_doc(&doc)?;
     }
     if doc.results.iter().any(|r| r.outside && r.status == TransferStatus::Linked) {
-        note(format!("warning: the project at {} links into another one now: shared on its own, it won't have those items", to_p.root.display()));
+        warn(format!("the project at {} links into another one now: shared on its own, it won't have those items", to_p.root.display()));
     }
     if !doc.now_outside.is_empty() {
-        note(format!("warning: links here lead into {} now: {}", to_p.root.display(), doc.now_outside.join(", ")));
+        warn(format!("links here lead into {} now: {}", to_p.root.display(), doc.now_outside.join(", ")));
     }
     warn_of_links(&doc.bad_links, a.dry_run, &mut first_exit);
     let code = match mode {
@@ -366,7 +366,7 @@ fn print_doc(doc: &LibTransferDoc) -> Result<(), Fail> {
         err_line(&format!("error: the file {} didn't go along: {}", f.path, f.message));
     }
     for c in &doc.left {
-        note(format!("{c} stays: something in it wasn't moved"));
+        warn(format!("{c} stays: something in it wasn't moved"));
     }
     Ok(())
 }

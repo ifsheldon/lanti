@@ -3,7 +3,7 @@
 //! `lib import folder`: a folder of PDFs, its folders as collections (`ingest::folder`), added as
 //! `lib add` does.
 
-use super::common::{ErrorDoc, ended, rel};
+use super::common::{ErrorDoc, ended, rel, warn};
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
 use crate::library_state::Remember;
@@ -175,7 +175,7 @@ fn folder(a: &FolderArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         if is_project { f.hint(format!("it is used where it is: `{BIN} lib list --project DIR`; its PDFs can be given to `{BIN} lib add`")) } else { f }
     })?;
     for dir in &found.projects {
-        note(format!("{} is a project of its own: passed over", dir.display()));
+        warn(format!("{} is a project of its own: passed over", dir.display()));
     }
     let under: Vec<String> = a.collection.iter().flat_map(|c| c.split('/')).filter(|c| !c.is_empty()).map(str::to_string).collect();
     let mut asked: Vec<super::ingest::Asked> = Vec::new();
@@ -213,7 +213,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let plan = zotero::plan(&data, &place, &p, &lib, &options).map_err(fail)?;
     if place.linked_base.is_none() && data.attachments.iter().any(|f| f.held == zotero::source::Held::Linked && f.path.starts_with("attachments:")) {
         // Said before the work: it is a long one to do twice.
-        note("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, now or when importing again");
+        warn("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, now or when importing again");
     }
     let report = if a.dry_run { dry(&plan) } else { carry_out(&plan, &data, &mut lib, a.by.as_deref()) };
     let doc = document(&p, &place, &data, &plan, &report, a.dry_run);
@@ -342,7 +342,7 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
 fn print_doc(doc: &LibImportDoc) -> Result<(), Fail> {
     for r in &doc.results {
         for x in &r.problems {
-            note(format!("{}: {}", r.key, x.message));
+            warn(format!("{}: {}", r.key, x.message));
         }
         if let Some(e) = &r.error {
             let name = if r.title.is_empty() { &r.zotero } else { &r.title };
@@ -351,7 +351,7 @@ fn print_doc(doc: &LibImportDoc) -> Result<(), Fail> {
         }
     }
     for x in &doc.note_problems {
-        note(&x.message);
+        warn(&x.message);
     }
     for n in &doc.failed_notes {
         n.error.say(&format!("the note {}", n.title));
@@ -371,7 +371,7 @@ fn print_doc(doc: &LibImportDoc) -> Result<(), Fail> {
         line(format!("not brought in: the group library {} ({} items); --library names it", l.name, l.items))?;
     }
     if doc.stopped {
-        note("stopped before the end: run it again to go on");
+        warn("stopped before the end: run it again to go on");
     }
     Ok(())
 }

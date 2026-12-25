@@ -11,6 +11,7 @@
 //! doesn't replace a file the app may have open. A dry run writes nothing, here as in the project.
 
 use crate::brand;
+use super::common::warn;
 use crate::out::{Fail, note, quiet};
 use lanti_library::Item;
 use lanti_state::{ReadingStatus, Store};
@@ -29,7 +30,7 @@ impl Remember {
         self.store
             .get_or_init(|| {
                 let r = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no home folder to find the app's state folder in")).and_then(|p| Store::open(&p));
-                r.inspect_err(|e| note(format!("warning: the app's state store can't be used ({}): {e}; the project's files are written all the same", e.code))).ok()
+                r.inspect_err(|e| warn(format!("the app's state store can't be used ({}): {e}; the project's files are written all the same", e.code))).ok()
             })
             .as_ref()
     }
@@ -38,7 +39,7 @@ impl Remember {
         if let Some(s) = self.store()
             && let Err(e) = f(s)
         {
-            note(format!("warning: couldn't keep {what} in the app's state store ({}): {e}", e.code));
+            warn(format!("couldn't keep {what} in the app's state store ({}): {e}", e.code));
         }
     }
 

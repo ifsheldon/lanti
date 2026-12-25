@@ -3,11 +3,11 @@
 //! A command line never asks: what the app would ask about (the same arXiv paper in another
 //! version) is an error naming the choices, each an option.
 
-use crate::cmd::library::common::{ErrorDoc, ended, rel};
+use crate::cmd::library::common::{ErrorDoc, ended, rel, warn};
 use crate::cmd::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
 use crate::Global;
 use super::schema;
-use crate::out::{BIN, Fail, err_line, line, print_json};
+use crate::out::{BIN, Fail, line, print_json};
 use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch;
 use lanti_library::ingest::{self, Action, AddError, AddOptions, Added, Ingest, NewVersion, Request, Services};
@@ -363,7 +363,7 @@ fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
                     line(format!("  not kept: {}", r.lost.iter().map(|l| l.field.as_str()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>().join(", ")))?;
                 }
                 if let Some(m) = &r.relocate_failed {
-                    err_line(&format!("  its annotations couldn't be found again: {m} (`{BIN} lib relocate {}` tries again)", r.key.as_deref().unwrap_or("")));
+                    warn(format!("the annotations of {0} couldn't be found again: {m} (`{BIN} lib relocate {0}` tries again)", r.key.as_deref().unwrap_or("")));
                 }
                 if !r.possible_duplicates.is_empty() {
                     line(format!("  possibly the same paper as {} (same title, first author and year)", r.possible_duplicates.join(", ")))?;

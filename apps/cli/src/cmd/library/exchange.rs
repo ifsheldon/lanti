@@ -3,6 +3,7 @@
 //! PDF with its annotations drawn on it. `lanti-library` reads and writes XFDF,
 //! `lanti-library-pdf`'s `own` does the rest; this wires them to arguments and output.
 
+use super::common::warn;
 use super::{fail, schema};
 use crate::Global;
 use crate::cmd::library_annotate::{annotation_value, item_ref, rel_file};
@@ -165,13 +166,13 @@ fn bring(input: &Input, password: Option<&str>, hidden: &[&str], which: Option<F
             .hint("--from pages takes what the pages show now, --from embedded what was exported")
     })?;
     if let Some(e) = &brought.unread {
-        note(format!("the XFDF in {} doesn't read, so its pages' annotations are taken: {e}", input.name));
+        warn(format!("the XFDF in {} doesn't read, so its pages' annotations are taken: {e}", input.name));
     }
     if brought.source == Source::Pages && matches!(which, Some(FromArg::Embedded)) {
         return Err(Fail::usage(format!("{} has no XFDF in it: leave out --from embedded", input.name)));
     }
     if brought.pages_only > 0 {
-        note(format!("{} annotations on the pages of {} aren't in the XFDF in it, and aren't taken: --from pages takes them too", brought.pages_only, input.name));
+        warn(format!("{} annotations on the pages of {} aren't in the XFDF in it, and aren't taken: --from pages takes them too", brought.pages_only, input.name));
     }
     Ok(brought)
 }
@@ -186,7 +187,7 @@ fn source_name(s: Source) -> &'static str {
 fn say_skipped(skipped: &BTreeMap<String, usize>) {
     if !skipped.is_empty() {
         let list = skipped.iter().map(|(k, n)| format!("{n} {k}")).collect::<Vec<_>>().join(", ");
-        note(format!("left out, being of kinds that aren't kept: {list}"));
+        warn(format!("left out, being of kinds that aren't kept: {list}"));
     }
 }
 
@@ -200,7 +201,7 @@ pub fn export(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
         let written = xfdf::write(&f.annotations, &r.file);
         let left = own::read(&crate::cmd::edit::open(&*Input::open(&r.path.to_string_lossy(), password)?, password)?, &f.hidden(&r.file)).marks.len();
         if left > 0 {
-            note(format!("{left} annotations the PDF itself has aren't in it: `{BIN} annotate import {0} --to {0}` brings them into {ANNOTATION_FILE}", a.from));
+            warn(format!("{left} annotations the PDF itself has aren't in it: `{BIN} annotate import {0} --to {0}` brings them into {ANNOTATION_FILE}", a.from));
         }
         (Some(r.item.key.clone()), r.file, "library", written, BTreeMap::new())
     } else {
@@ -222,7 +223,7 @@ pub fn export(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
         fsio::save(Path::new(o), written.xml.as_bytes()).map_err(fail)?;
     }
     if written.unlocated > 0 {
-        note(format!("{} annotations left out: they weren't found again in the PDF as it is now", written.unlocated));
+        warn(format!("{} annotations left out: they weren't found again in the PDF as it is now", written.unlocated));
     }
     say_skipped(&skipped);
     if g.json {
@@ -297,7 +298,7 @@ pub fn import(a: &ImportArgs, g: &Global) -> Result<(), Fail> {
     };
     say_skipped(&doc.skipped);
     if doc.no_page > 0 {
-        note(format!("{} annotations left out: they are on pages {} doesn't have", doc.no_page, doc.file));
+        warn(format!("{} annotations left out: they are on pages {} doesn't have", doc.no_page, doc.file));
     }
     if g.json {
         return print_json(&doc);
@@ -330,10 +331,10 @@ pub fn lib_export(a: &LibExportArgs, g: &Global) -> Result<(), Fail> {
     let pages = edit.page_count();
     let written = crate::cmd::edit::save_doc(&edit, &a.output, false, &w, SaveOptions::default(), pages)?;
     if drawn.unlocated > 0 {
-        note(format!("{} annotations left out: they weren't found again in the PDF as it is now", drawn.unlocated));
+        warn(format!("{} annotations left out: they weren't found again in the PDF as it is now", drawn.unlocated));
     }
     if drawn.skipped > 0 {
-        note(format!("{} annotations left out: of kinds that aren't drawn", drawn.skipped));
+        warn(format!("{} annotations left out: of kinds that aren't drawn", drawn.skipped));
     }
     let doc = LibExportDoc {
         schema: schema("lib-export"),

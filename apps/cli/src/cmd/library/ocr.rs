@@ -3,9 +3,9 @@
 //! (`text`, `search`, `words`, `export`...) takes its words for the pages it has, joined to each
 //! page's own text where the page has none (`Document::set_ocr`).
 
-use crate::cmd::library::fail;
+use super::common::{fail, warn};
 use crate::library_ref;
-use crate::out::{Fail, note};
+use crate::out::Fail;
 use lanti_library::Error;
 use lanti_library_pdf::ocr::{self, PageOcr};
 use reader_core::Document;
@@ -30,7 +30,7 @@ impl Keep {
     pub fn of(name: &str, doc: &Document) -> Option<Keep> {
         let (dir, file) = attachment(name)?;
         if doc.is_encrypted() {
-            note(format!("{name} is encrypted: what is recognised isn't kept beside it"));
+            warn(format!("{name} is encrypted: what is recognised isn't kept beside it"));
             return None;
         }
         let was = now(&dir, &file);
@@ -60,8 +60,8 @@ fn now(dir: &Path, file: &str) -> Option<(u64, SystemTime)> {
 pub fn apply(doc: &Document, name: &str) {
     let Some((dir, file)) = attachment(name) else { return };
     match ocr::apply(doc, &dir, &file) {
-        Ok(done) if done.unread > 0 => crate::out::err_line(&format!("warning: {}: {} of its lines can't be read and weren't used; recognise their pages again, then take those lines out", ocr::beside(&dir, &file).display(), done.unread)),
+        Ok(done) if done.unread > 0 => warn(format!("{}: {} of its lines can't be read and weren't used; recognise their pages again, then take those lines out", ocr::beside(&dir, &file).display(), done.unread)),
         Ok(_) => {}
-        Err(e) => crate::out::err_line(&format!("warning: {name}: its OCR text wasn't used: {}", e.message)),
+        Err(e) => warn(format!("{name}: its OCR text wasn't used: {}", e.message)),
     }
 }

@@ -1,9 +1,9 @@
 //! `lib bib`: the whole project's BibTeX.
 
-use super::common::{ProjectDoc, fail, project, project_doc, read_all};
+use super::common::{ProjectDoc, fail, project, project_doc, read_all, warn};
 use super::{ProjectArgs, schema};
 use crate::Global;
-use crate::out::{Fail, emit, err_line, note, print_json};
+use crate::out::{Fail, emit, note, print_json};
 use clap::Args;
 use lanti_library::fsio;
 use lanti_library::scan::{Exported, LeftOut};
@@ -38,7 +38,7 @@ pub(super) fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail>
     let lib = read_all(&p);
     let Exported { text, entries, left } = lib.export_bib().map_err(fail)?;
     for (key, why) in &left {
-        err_line(&match why {
+        warn(match why {
             LeftOut::Unread(why) => format!("left out {key}: {why}"),
             LeftOut::Elsewhere => format!("left out {key}: it is linked from another project, and isn't there"),
         });
