@@ -64,6 +64,23 @@ fn copy_to_another_project_brings_every_file_and_leaves_the_source() {
 }
 
 #[test]
+fn a_dry_copy_says_what_the_copy_does() {
+    let (a, root) = project("copy-dry");
+    paper(&a, "refs", "good2020", "10.1234/good");
+    paper(&a, "refs", "bad2020", "10.1234/bad");
+    std::fs::write(a.join("refs/bad2020/lock.toml"), "[[file]\n").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("notes.md", a.join("refs/good2020/assets/link.md")).unwrap();
+    let run = |args: &[&str]| {
+        let o = lib(&a, &root, &[&["copy", "bad2020", "good2020", "--collection", "c"], args].concat());
+        serde_json::from_slice::<serde_json::Value>(&o.stdout).unwrap()["results"].clone()
+    };
+    let planned = run(&["--dry-run"]);
+    assert_eq!(planned[0]["error"]["code"], "unparseable", "{planned}");
+    assert_eq!(run(&[]), planned);
+}
+
+#[test]
 fn the_same_paper_already_there_is_refused() {
     let (a, root) = project("dup-a");
     let (b, _) = project("dup-b");

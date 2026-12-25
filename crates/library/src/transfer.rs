@@ -245,31 +245,59 @@ pub(crate) fn entries_of(dir: &Path) -> Result<Vec<std::fs::DirEntry>> {
     std::fs::read_dir(dir).and_then(Iterator::collect).map_err(|e| Error::io(dir, e))
 }
 
-/// Copy the folder `src` into the new folder `dst` (made already), file by file
-/// ([`crate::clone::copy_file`]). A link or anything that isn't a file or folder isn't copied: its
-/// path relative to the item goes in `skipped`; when `moving` it is an error instead (the
-/// original would be removed without it).
-fn copy_tree(src: &Path, dst: &Path, rel: &str, moving: bool, skipped: &mut Vec<String>) -> Result<()> {
-    let mut entries = entries_of(src)?;
-    entries.sort_by_key(std::fs::DirEntry::file_name);
-    for e in entries {
-        let name = e.file_name();
-        let here = if rel.is_empty() { name.to_string_lossy().into_owned() } else { format!("{rel}/{}", name.to_string_lossy()) };
-        let (from, to) = (e.path(), dst.join(&name));
-        let t = e.file_type().map_err(|err| Error::io(&from, err))?;
-        if t.is_dir() {
-            #[expect(clippy::create_dir, reason = "inside a folder this copy made: nothing else can be there")]
-            std::fs::create_dir(&to).map_err(|err| Error::io(&to, err))?;
-            copy_tree(&from, &to, &here, moving, skipped)?;
-        } else if regular(t) {
-            crate::clone::copy_file(&from, &to).map_err(|err| Error::io(&from, err))?;
-        } else if moving {
-            return Err(invalid(format!("{} is a symlink or a special file: it can't go to another disk without following it, so nothing was moved", from.display())).at(&from));
-        } else {
-            skipped.push(here);
+/// What a copy of an item folder is made of: paths relative to it, a folder before what is in it.
+#[derive(Default)]
+struct Survey {
+    folders: Vec<PathBuf>,
+    files: Vec<PathBuf>,
+    /// Links and what else isn't a file or a folder: never copied.
+    skipped: Vec<String>,
+}
+
+/// The folder `src` looked through for a copy, each file opened to see that it can be read.
+fn survey(src: &Path) -> Result<Survey> {
+    fn look(src: &Path, rel: &Path, out: &mut Survey) -> Result<()> {
+        let mut entries = entries_of(&src.join(rel))?;
+        entries.sort_by_key(std::fs::DirEntry::file_name);
+        for e in entries {
+            let (from, rel) = (e.path(), rel.join(e.file_name()));
+            let t = e.file_type().map_err(|err| Error::io(&from, err))?;
+            if t.is_dir() {
+                out.folders.push(rel.clone());
+                look(src, &rel, out)?;
+            } else if regular(t) {
+                std::fs::File::open(&from).map_err(|err| Error::io(&from, err))?;
+                out.files.push(rel);
+            } else {
+                out.skipped.push(crate::project::rel(src, &from));
+            }
         }
+        Ok(())
     }
-    Ok(())
+    let mut out = Survey::default();
+    look(src, Path::new(""), &mut out)?;
+    Ok(out)
+}
+
+/// Copy the folder `src` into the new folder `dst` (made already), file by file
+/// ([`crate::clone::copy_file`]). What isn't copied is given back ([`Survey::skipped`]); when
+/// `moving` it is an error instead, as the original would be removed without it.
+fn copy_tree(src: &Path, dst: &Path, moving: bool) -> Result<Vec<String>> {
+    let s = survey(src)?;
+    if let Some(odd) = s.skipped.first().filter(|_| moving) {
+        let odd = src.join(odd);
+        return Err(invalid(format!("{} is a symlink or a special file: it can't go to another disk without following it, so nothing was moved", odd.display())).at(&odd));
+    }
+    for f in &s.folders {
+        let to = dst.join(f);
+        #[expect(clippy::create_dir, reason = "inside a folder this copy made: nothing else can be there")]
+        std::fs::create_dir(&to).map_err(|e| Error::io(&to, e))?;
+    }
+    for f in &s.files {
+        let from = src.join(f);
+        crate::clone::copy_file(&from, &dst.join(f)).map_err(|e| Error::io(&from, e))?;
+    }
+    Ok(s.skipped)
 }
 
 /// Before an original is removed: every file under `src` has a copy under `dst` with the same
@@ -306,22 +334,21 @@ fn rekey_in(dir: &Path, old: &str, new: &str) -> Result<()> {
 /// The folder `src` copied into the new folder `dst`, checked byte for byte: what is there of `src`
 /// goes next.
 pub(crate) fn copy_checked(src: &Path, dst: &Path) -> Result<()> {
-    copy_tree(src, dst, "", true, &mut Vec::new())?;
+    copy_tree(src, dst, true)?;
     verify_tree(src, dst)
 }
 
 /// The item folder `src` copied into the hidden folder `stage`, and the links not copied. With
 /// `moving`, checked (the original is removed next).
 fn copy_to_stage(src: &Path, stage: Hidden, moving: bool) -> Result<(Hidden, Vec<String>)> {
-    let mut skipped = Vec::new();
     if moving {
         copy_checked(src, &stage)?;
-    } else {
-        copy_tree(src, &stage, "", false, &mut skipped)?;
-        for name in [BIB_FILE, METADATA_FILE, LOCK_FILE, ANNOTATION_FILE] {
-            let file = stage.join(name);
-            make_writable(&file).map_err(|e| Error::io(&file, e))?;
-        }
+        return Ok((stage, Vec::new()));
+    }
+    let skipped = copy_tree(src, &stage, false)?;
+    for name in [BIB_FILE, METADATA_FILE, LOCK_FILE, ANNOTATION_FILE] {
+        let file = stage.join(name);
+        make_writable(&file).map_err(|e| Error::io(&file, e))?;
     }
     Ok((stage, skipped))
 }
@@ -346,12 +373,15 @@ fn make_writable(file: &Path) -> std::io::Result<()> {
     std::fs::set_permissions(file, p)
 }
 
-/// The copy in `stage` to its place `fin`, its key changed from `old` on the way. Whole or not at
-/// all: the folder appears with every file in it.
-fn put_in_place(stage: &Hidden, fin: &Path, old: &str) -> Result<()> {
-    let new = fin.file_name().map_or_default(|n| n.to_string_lossy());
-    if !key::same(old, &new) {
-        rekey_in(stage, old, &new)?;
+/// The copy of the item folder `src` in `stage` to its place `fin`, its key changed on the way
+/// when it is called otherwise there. Whole or not at all: the folder appears with every file in it.
+fn put_in_place(stage: &Hidden, fin: &Path, src: &Path) -> Result<()> {
+    let key = |dir: &Path| dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
+    let (old, new) = (key(src), key(fin));
+    if !key::same(&old, &new) {
+        // A file that doesn't read is to be put right in the original: the copy goes.
+        let there = |p: PathBuf| p.strip_prefix(&**stage).map(|rest| src.join(rest)).unwrap_or(p);
+        rekey_in(stage, &old, &new).map_err(|e| Error { path: e.path.clone().map(there), ..e })?;
     }
     if fin.exists() {
         return Err(link::taken(fin));
@@ -440,7 +470,7 @@ pub(crate) fn move_item(from: &Path, to: &Path) -> Result<()> {
         Err(e) if e.code == OTHER_DISK => {
             let _item = guard::item(from)?;
             let beside = to.parent().unwrap_or(to);
-            put_in_place(&copy_to_stage(from, hidden(beside, beside)?, true)?.0, to, &k)?;
+            put_in_place(&copy_to_stage(from, hidden(beside, beside)?, true)?.0, to, from)?;
             remove_original(from, to)
         }
         r => r,
@@ -718,8 +748,18 @@ impl<'a> Run<'a> {
             self.copy(item, parent, refs, coll, line, mode == Mode::Move);
             return;
         }
+        if self.dry && mode == Mode::Copy {
+            match survey(&item.dir) {
+                Ok(s) => self.report.items[line].skipped = s.skipped,
+                Err(e) => {
+                    self.report.items[line].status = Status::Failed(e);
+                    return;
+                }
+            }
+        }
         let fin = match self.place(item, parent, line, mode) {
-            Ok((fin, there)) if !self.dry => match link::in_place_of(there.as_deref(), || rename_to(&item.dir, &fin, &item.key)) {
+            Ok((fin, _)) if self.dry => self.can_have_key(item, line).map(|()| fin),
+            Ok((fin, there)) => match link::in_place_of(there.as_deref(), || rename_to(&item.dir, &fin, &item.key)) {
                 Err(e) if e.code == OTHER_DISK => {
                     self.apart = true;
                     self.copy(item, parent, refs, coll, line, true);
@@ -727,9 +767,19 @@ impl<'a> Run<'a> {
                 }
                 r => r.map(|()| fin),
             },
-            r => r.map(|(fin, _)| fin),
+            Err(e) => Err(e),
         };
         self.done(item, fin, refs, coll, line, mode);
+    }
+
+    /// For a dry run: whether the files of `item` can be changed for the key its `line` gives it. Not
+    /// asked when one of them is a link that isn't copied: the copy goes without it.
+    fn can_have_key(&self, item: &Item, line: usize) -> Result<()> {
+        let r = &self.report.items[line];
+        if key::same(&item.key, &r.new_key) || r.skipped.iter().any(|f| crate::item::is_item_file(f)) {
+            return Ok(());
+        }
+        rename::rewrites(&item.dir, &item.key, &r.new_key).map(drop)
     }
 
     /// Whether another project it goes to has the paper of `item`: said in its `line`.
@@ -770,9 +820,6 @@ impl<'a> Run<'a> {
             }
         }
         let fin = parent.join(&new);
-        if self.dry {
-            self.planned.insert(fin.clone());
-        }
         let r = &mut self.report.items[line];
         (r.new_key, r.possible_duplicates) = (new, possible);
         r.to.clone_from(&fin);
@@ -788,6 +835,9 @@ impl<'a> Run<'a> {
                 return;
             }
         };
+        if self.dry {
+            self.planned.insert(fin.clone());
+        }
         let new = &self.report.items[line].new_key;
         self.keys.insert(new.to_ascii_lowercase());
         self.landed.insert(item.dir.clone(), fin.clone());
@@ -858,9 +908,9 @@ impl<'a> Run<'a> {
                     None => copy_to_stage(&item.dir, hidden(&self.waits, &parent)?, true)?.0,
                 };
                 if was.is_none() {
-                    return put_in_place(&stage, &fin, &item.key).map(|()| fin);
+                    return put_in_place(&stage, &fin, &item.dir).map(|()| fin);
                 }
-                link::in_place_of(there.as_deref(), || put_in_place(&stage, &fin, &item.key))?;
+                link::in_place_of(there.as_deref(), || put_in_place(&stage, &fin, &item.dir))?;
                 remove_original(&item.dir, &fin).map(|()| fin)
             });
             self.done(item, fin, &refs, &coll, line, mode);
