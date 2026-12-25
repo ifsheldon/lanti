@@ -564,21 +564,22 @@ fn annotations_go_out_as_xfdf_and_come_back() {
     json_in(&p, &root, &["annotate", "@k", "--quote", "brown fox jumps over", "--comment", "<a> & \"b\"\n第二行", "--by", "Me"]);
     json_in(&p, &root, &["annotate", "add", "@k", "-p", "1", "--type", "square", "--box", "72,200,120,60", "--color", "#ff00aa", "--width", "3", "--dash", "4,2"]);
     json_in(&p, &root, &["annotate", "add", "@k", "-p", "2", "--type", "freetext", "--box", "72,400,200,40", "--text", "box", "--font", "Times-Roman", "--border-color", "#cccccc"]);
+    json_in(&p, &root, &["annotate", "@k", "--quote", "dog today", "--kind", "note", "--comment", "why"]);
     let file = dir.join("annotation.jsonc");
     // A key this version doesn't know goes along too.
     let text = std::fs::read_to_string(&file).unwrap().replace("\"kind\": \"square\"", "\"kind\": \"square\", \"later\": [1, {\"a\": null}]");
     std::fs::write(&file, &text).unwrap();
     json_in(&p, &root, &["annotations", "@k"]);
 
-    assert_eq!(json_in(&p, &root, &["annotate", "export", "@k", "-o", &xfdf])["exported"], 3);
-    assert_eq!(json_in(&p, &root, &["lib", "export", "k", "--pdf", "--embed-xfdf", "-o", &sent])["annotations"], 3);
+    assert_eq!(json_in(&p, &root, &["annotate", "export", "@k", "-o", &xfdf])["exported"], 4);
+    assert_eq!(json_in(&p, &root, &["lib", "export", "k", "--pdf", "--embed-xfdf", "-o", &sent])["annotations"], 4);
     let again = json_in(&p, &root, &["annotate", "import", &xfdf, "--to", "@k"]);
-    assert_eq!((again["added"].as_array().unwrap().len(), &again["same"]), (0, &Value::from(3)));
+    assert_eq!((again["added"].as_array().unwrap().len(), &again["same"]), (0, &Value::from(4)));
     let records_of = |dir: &Path| records(dir).into_iter().map(|mut r| r.as_object_mut().map(|r| { r.remove("file"); r.clone() }).unwrap()).collect::<Vec<_>>();
     let was = records_of(&dir);
     for from in [&xfdf, &sent] {
         std::fs::remove_file(&file).unwrap();
-        assert_eq!(json_in(&p, &root, &["annotate", "import", from, "--to", "@k"])["added"].as_array().unwrap().len(), 3);
+        assert_eq!(json_in(&p, &root, &["annotate", "import", from, "--to", "@k"])["added"].as_array().unwrap().len(), 4);
         assert_eq!(records_of(&dir), was, "{from}");
     }
 
@@ -587,14 +588,14 @@ fn annotations_go_out_as_xfdf_and_come_back() {
     std::fs::rename(&sent, other.join("m.pdf")).unwrap();
     let bytes = std::fs::read(other.join("m.pdf")).unwrap();
     let v = json_in(&p, &root, &["annotate", "import", "@m", "--to", "@m"]);
-    assert_eq!((&v["source"], &v["hidden"]), (&Value::from("embedded"), &Value::from(3)));
+    assert_eq!((&v["source"], &v["hidden"]), (&Value::from("embedded"), &Value::from(4)));
     assert_eq!(records_of(&other), was);
     let id = was[0]["id"].as_str().unwrap();
     json_in(&p, &root, &["annotate", "delete", "@m", "--id", id]);
     let listed = json_in(&p, &root, &["annotations", "@m"]);
     let sources: Vec<&str> = listed["annotations"].as_array().unwrap().iter().map(|a| a["source"].as_str().unwrap()).collect();
     // The last is the first PDF's own, never the library's.
-    assert_eq!((sources.iter().filter(|s| **s == "library").count(), sources.iter().filter(|s| **s == "pdf").count()), (2, 1));
+    assert_eq!((sources.iter().filter(|s| **s == "library").count(), sources.iter().filter(|s| **s == "pdf").count()), (3, 1));
     assert_eq!(std::fs::read(other.join("m.pdf")).unwrap(), bytes);
     // Asked again: the XFDF in it has nothing new, and the page's own comes too.
     let v = json_in(&p, &root, &["annotate", "import", "@m", "--to", "@m"]);

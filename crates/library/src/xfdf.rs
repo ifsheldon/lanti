@@ -886,12 +886,26 @@ pub fn same(a: &Annotation, b: &Annotation) -> bool {
         m.fields.sort_by(|a, b| a.0.cmp(&b.0));
         Some(m.fields)
     };
+    let kind = a.kind();
     let (Some(a), Some(b)) = (plain(a), plain(b)) else { return false };
-    a.len() == b.len() && a.iter().zip(&b).all(|(a, b)| a.0 == b.0 && close(&a.1, &b.1))
+    a.len() == b.len() && a.iter().zip(&b).all(|(a, b)| a.0 == b.0 && close_in(kind, &a.0, &a.1, &b.1))
+}
+
+/// [`close`], of what two marks of `kind` have under `key`. A note is drawn as an icon at a corner of
+/// its rectangle, whatever the size (one made from a quote spans the text): the same corner is the
+/// same place.
+pub fn close_in(kind: &str, key: &str, a: &Json, b: &Json) -> bool {
+    if kind == "note" && key == "rect"
+        && let (&[ax, ay, ar, at], &[bx, by, br, bt]) = (&nums(a)[..], &nums(b)[..])
+    {
+        let near = |a: f64, b: f64| (a - b).abs() < NEAR;
+        return (near(ax, bx) || near(ar, br)) && (near(ay, by) || near(at, bt));
+    }
+    close(a, b)
 }
 
 /// Equal, numbers to within [`NEAR`].
-pub fn close(a: &Json, b: &Json) -> bool {
+fn close(a: &Json, b: &Json) -> bool {
     match (a, b) {
         (Json::Arr(a), Json::Arr(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| close(a, b)),
         (Json::Num(_), Json::Num(_)) => a.as_f64().zip(b.as_f64()).is_some_and(|(a, b)| (a - b).abs() < NEAR),

@@ -4,7 +4,7 @@
 
 use crate::markup::{self, Layer, record, space_of, text_at};
 use crate::quote::PageSpace;
-use lanti_library::xfdf::{self, Index, Style, close, iso_date, join_reply};
+use lanti_library::xfdf::{self, Index, Style, close_in, iso_date, join_reply};
 use lanti_library::{Annotation, AnnotationFile, Json, annotate, look};
 use reader_core::Document;
 use reader_ops::edit::annots::{self, Markup, Shape};
@@ -390,7 +390,7 @@ fn looks_same(a: &Annotation, b: &Annotation) -> bool {
         && a.page() == b.page()
         && ["rect", "quads", "ink", "line", "points", "color", "fill", "width", "comment"].iter().all(|k| match (a.get(k), b.get(k)) {
             (Some(Json::Str(x)), Some(Json::Str(y))) if *k == "comment" => x.trim() == y.trim(),
-            (Some(x), Some(y)) => close(x, y),
+            (Some(x), Some(y)) => close_in(a.kind(), k, x, y),
             (None, None) => true,
             _ => false,
         })
