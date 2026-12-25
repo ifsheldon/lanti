@@ -22,6 +22,7 @@
 
 pub mod by_hand;
 pub mod complete;
+pub mod dialogs;
 pub mod folder;
 #[cfg_attr(target_arch = "wasm32", path = "../../off/library_zotero.rs")]
 pub mod zotero;
