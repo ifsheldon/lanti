@@ -80,6 +80,14 @@ pub struct State {
     watch: watch::Watch,
 }
 
+impl State {
+    pub(super) fn composing(&self) -> bool {
+        let field = |f: &Option<super::FieldEdit>| f.as_ref().is_some_and(|f| f.edit.is_composing());
+        matches!(&self.ask, Some(ask::Ask::Rekey(r)) if r.composing())
+            || self.open.iter().any(|d| d.search.is_composing() || field(&d.field) || field(&d.adding))
+    }
+}
+
 /// What the threads that read and convert send back.
 struct Lane {
     tx: Sender<News>,

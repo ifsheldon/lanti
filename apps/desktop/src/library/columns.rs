@@ -283,6 +283,10 @@ pub struct Range {
 }
 
 impl Range {
+    pub(super) fn composing(&self) -> bool {
+        self.from.is_composing() || self.to.is_composing()
+    }
+
     /// What it filters by, `None` while neither end says a date yet.
     pub fn filter(&self) -> Option<(Column, DateRange)> {
         let r = DateRange { from: Date::parse(&self.from.text), to: Date::parse(&self.to.text) };

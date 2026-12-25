@@ -68,6 +68,10 @@ pub struct Rekey {
 }
 
 impl Rekey {
+    pub(super) fn composing(&self) -> bool {
+        self.edit.is_composing()
+    }
+
     pub fn new(rows: Vec<Rename>) -> Rekey {
         Rekey { rows, at: None, edit: TextEdit::new(""), error: None }
     }

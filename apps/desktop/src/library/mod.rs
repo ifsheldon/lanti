@@ -179,6 +179,20 @@ pub struct FieldEdit {
     pub error: Option<String>,
 }
 
+/// One of the library's fields holds words an input method hasn't finished: Alt is the input
+/// method's then, not the menu's (`keymap::composing`).
+pub fn composing(s: &App) -> bool {
+    let l = &s.library;
+    l.search.is_composing()
+        || l.edits.composing()
+        || l.ranges.iter().any(columns::Range::composing)
+        || l.collections.naming.as_ref().is_some_and(|n| n.edit.is_composing())
+        || l.ingest.field.as_ref().is_some_and(|(e, _)| e.is_composing())
+        || [&l.first.folder, &l.first.name, &l.first.settings_name].iter().any(|e| e.is_composing())
+        || l.files.composing()
+        || s.tab().and_then(|t| t.edit.library.as_ref()?.typing.as_ref()).is_some_and(annotation_list::Typing::composing)
+}
+
 /// Settings ▸ General: the Library section, the command line and the agents' skill, and what may
 /// use the network.
 pub fn settings(s: &App, k: &rune_kit::Kit) -> rune::El {

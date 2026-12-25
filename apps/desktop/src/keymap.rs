@@ -896,6 +896,7 @@ fn composing(s: &App, tx: &Tx) -> bool {
         || s.edit.a11y.title.is_composing()
         || s.edit.a11y.lang.is_composing()
         || s.edit.a11y.figure_alts.values().any(|t| t.is_composing())
+        || crate::library::composing(s)
 }
 
 /// A tap of Alt alone opens (or closes) the ≡ menu on Windows and Linux, as F10 does (the menu
