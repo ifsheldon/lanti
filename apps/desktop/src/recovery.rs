@@ -106,6 +106,8 @@ pub struct Recovery {
     pub failed: Option<(u64, String)>,
     /// The tab whose save met a file another app changed since: asked about (changed_dialog).
     pub changed: Option<u64>,
+    /// That file was moved or deleted instead.
+    gone: bool,
     /// What a restore couldn't do (a title and why), asked about in a dialog: the sidebar,
     /// where edit errors go, may be closed.
     pub result: Option<(String, String)>,
@@ -624,6 +626,7 @@ pub fn save_failed(s: &mut App, i: usize, why: &str) {
 pub fn file_changed(s: &mut App, i: usize) {
     if let Some(tab) = s.tabs.get(i) {
         s.recovery.changed = Some(tab.id);
+        s.recovery.gone = !tab.path.exists();
         s.recovery.failed = None;
         s.edit.error = None;
     }
@@ -662,9 +665,10 @@ pub fn changed_dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .child(rune::el().grow(1.0))
         .children(over.then(|| Button::new(t::save_anyway()).variant(ButtonVariant::Ghost).on_press(|s: &mut App, tx: &mut Tx| changed_answer(s, tx, Answer::Over)).build(k).key("changed-save-anyway")))
         .child(Button::new(t::save_copy()).variant(ButtonVariant::Submit).shortcut("↩").on_press(|s: &mut App, tx: &mut Tx| changed_answer(s, tx, Answer::Copy)).build(k).key("changed-save-copy").default_button().autofocus());
-    let mut d = Dialog::new("file-changed", t::file_changed(&tab.title))
+    let gone = s.recovery.gone;
+    let mut d = Dialog::new("file-changed", if gone { t::file_gone(&tab.title) } else { t::file_changed(&tab.title) })
         .close_button(false)
-        .description(if over { t::file_changed_about() } else { t::library_attachment_changed_about() })
+        .description(if gone { t::file_gone_about() } else if over { t::file_changed_about() } else { t::library_attachment_changed_about() })
         .width(500.0)
         .fit()
         .open(true)
