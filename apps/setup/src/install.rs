@@ -267,6 +267,7 @@ pub fn install(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
         }
         log(&format!("checked the running copies in {} ms", t.elapsed().as_millis()));
     }
+    let update = crate::register::listed();
     let fail = |e: String| Failure::Install(e);
     let parent = root.parent().ok_or_else(|| fail("the install folder has no parent folder".into()))?;
     std::fs::create_dir_all(parent).map_err(|e| fail(format!("{}: {e}", parent.display())))?;
@@ -316,7 +317,13 @@ pub fn install(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
     let copied = started.elapsed();
     step(Step::Finishing);
     let flushed = flush(root);
-    crate::register::register(root).map_err(fail)?;
+    if let Err(e) = crate::register::register(root) {
+        // An update is in all the same, on the entries it had: the app starts again.
+        if !update {
+            return Err(fail(e));
+        }
+        log(&format!("the registrations stay as they were: {e}"));
+    }
     first_start(root);
     log(&format!("installed in {} ms ({} ms to put the files in place, {flushed} programs written to disk)", started.elapsed().as_millis(), copied.as_millis()));
     Ok(())

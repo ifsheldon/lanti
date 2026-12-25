@@ -229,6 +229,11 @@ pub fn register(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether an install has its Apps & features entry.
+pub fn listed() -> bool {
+    CURRENT_USER.open(uninstall_key()).is_ok()
+}
+
 /// Not there any more is as good as removed.
 fn gone(r: windows::core::Result<()>) -> Result<(), String> {
     r.or_else(|e| if e.code().0 as u32 == 0x8007_0002 { Ok(()) } else { Err(e.message()) })
