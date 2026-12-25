@@ -13,7 +13,7 @@ use crate::brand;
 use crate::windows::{News, wake};
 #[cfg(not(windows))]
 use lanti_default_app::PDF;
-use lanti_default_app::{App as Target, CHOOSES, Kept, Kind, REFERENCES, Status};
+use lanti_default_app::{Answer, App as Target, CHOOSES, Kept, Kind, REFERENCES, Status};
 use reader_i18n::t;
 use rune::{El, col, row, text};
 use rune_kit::{Checkbox, Kit};
@@ -102,10 +102,11 @@ fn kept() -> Result<Kept, String> {
     lanti_state::app_state_dir(brand::BUNDLE_ID).map(Kept::new).ok_or_else(|| "no home folder".to_string())
 }
 
-/// What PDF's row sets with, where the system lets an app: the app that had them is kept.
+/// What PDF's row sets with, where the system lets an app: the app that had them is kept. A no to
+/// macOS' question is nothing to report: the row goes on saying which app has them.
 #[cfg(not(windows))]
 pub fn take_pdf() -> Result<(), String> {
-    kept()?.take(APP, &PDF)
+    kept()?.take(APP, &PDF).map(|_| ())
 }
 
 /// Each of `kinds` opened with this app, or given back; stops at the first that isn't done, so a no
@@ -120,18 +121,20 @@ fn change(kinds: Vec<&'static Kind>, on: bool) {
         sh.note = None;
     }
     spawn(move || {
-        let note = kinds.into_iter().find_map(|k| {
-            let done = guarded(|| kept().and_then(|kept| if on { kept.take(APP, k).map(|()| true) } else { kept.give_back(APP, k) }));
+        let mut note = None;
+        for k in kinds {
+            let done = guarded(|| kept().and_then(|kept| if on { kept.take(APP, k) } else { kept.give_back(APP, k) }));
             match done.unwrap_or_else(|e| Err(errors::why(&e))) {
-                Ok(true) => None,
-                // Windows: its settings are open, for the person to choose there.
-                Ok(false) => (!CHOOSES).then_some(Note::Orphan(k.ext)),
+                Ok(Answer::Done) => continue,
+                Ok(Answer::Declined | Answer::Choosing) => {}
+                Ok(Answer::Orphan) => note = Some(Note::Orphan(k.ext)),
                 Err(why) => {
                     tracing::warn!("couldn't change the app for .{} files: {why}", k.ext);
-                    Some(Note::Failed { ext: k.ext, why })
+                    note = Some(Note::Failed { ext: k.ext, why });
                 }
             }
-        });
+            break;
+        }
         let found = look();
         let mut sh = shared();
         sh.found = found;

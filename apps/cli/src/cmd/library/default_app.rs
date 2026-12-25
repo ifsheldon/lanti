@@ -5,7 +5,7 @@ use super::schema;
 use crate::out::{Fail, line, note, print_json};
 use crate::{Global, brand};
 use clap::Args;
-use lanti_default_app::{App, CHOOSES, Kept, Kind, Status};
+use lanti_default_app::{Answer, App, CHOOSES, Kept, Kind, Status};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -81,6 +81,13 @@ pub fn run(a: &DefaultAppArgs, g: &Global) -> Result<(), Fail> {
     Ok(())
 }
 
+/// A no is an answer, not a failure: what opens each kind is listed after it, as it is. The kinds after
+/// this one aren't asked about.
+fn said_no(k: &Kind) -> Result<(), Fail> {
+    note(format!(".{}: you said no, so nothing more is changed", k.ext));
+    Ok(())
+}
+
 fn change(a: &DefaultAppArgs, app: App) -> Result<(), Fail> {
     if CHOOSES {
         note("Windows lets only you choose: its Default apps is open on this app");
@@ -92,10 +99,16 @@ fn change(a: &DefaultAppArgs, app: App) -> Result<(), Fail> {
     let state = lanti_state::app_state_dir(brand::BUNDLE_ID).ok_or_else(|| Fail::io("no home folder to find the app's state folder in"))?;
     let kept = Kept::new(state);
     for k in &a.set {
-        kept.take(app, k).map_err(|e| Fail::unsupported(format!(".{}: {e}", k.ext)))?;
+        if kept.take(app, k).map_err(|e| Fail::unsupported(format!(".{}: {e}", k.ext)))? == Answer::Declined {
+            return said_no(k);
+        }
     }
     for k in &a.unset {
-        if !kept.give_back(app, k).map_err(|e| Fail::unsupported(format!(".{}: {e}", k.ext)))? {
+        let answer = kept.give_back(app, k).map_err(|e| Fail::unsupported(format!(".{}: {e}", k.ext)))?;
+        if answer == Answer::Declined {
+            return said_no(k);
+        }
+        if answer == Answer::Orphan {
             return Err(Fail::unsupported(format!(".{}: no app is known to have had these files before", k.ext)).hint("choose another app for them in the system: Get Info on such a file on macOS, the file's properties on Linux"));
         }
     }

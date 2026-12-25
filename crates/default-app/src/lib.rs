@@ -69,6 +69,20 @@ pub enum Status {
     Nothing,
 }
 
+/// What came of asking for a kind of file, or of giving it back. An error is something that went
+/// wrong, which none of these is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    Done,
+    /// The person said no to macOS' question: the files stay with the app that has them.
+    Declined,
+    /// The system's settings are open, for the person to choose there ([`CHOOSES`]).
+    Choosing,
+    /// Not given back: no app is known to have had them, or it is gone. Another has to be chosen in
+    /// the system's settings.
+    Orphan,
+}
+
 /// Whether only the person can choose, in the system's settings, which [`choose`] opens.
 pub const CHOOSES: bool = cfg!(windows);
 
@@ -118,13 +132,13 @@ impl Kept {
 #[cfg(windows)]
 impl Kept {
     /// The system's settings open: the person chooses there.
-    pub fn take(&self, app: App, _: &Kind) -> Result<(), String> {
-        choose(app)
+    pub fn take(&self, app: App, _: &Kind) -> Result<Answer, String> {
+        choose(app).map(|()| Answer::Choosing)
     }
 
-    /// The same, so never `true`.
-    pub fn give_back(&self, app: App, _: &Kind) -> Result<bool, String> {
-        choose(app).map(|()| false)
+    /// The same.
+    pub fn give_back(&self, app: App, kind: &Kind) -> Result<Answer, String> {
+        self.take(app, kind)
     }
 }
 
@@ -153,9 +167,9 @@ impl Kept {
 
     /// This app opens files of `kind` from now on. The ones that did are kept first; when that
     /// can't be written down nothing changes, for there would be no way back.
-    pub fn take(&self, app: App, kind: &Kind) -> Result<(), String> {
+    pub fn take(&self, app: App, kind: &Kind) -> Result<Answer, String> {
         if status(app, kind) == Status::Ours {
-            return Ok(());
+            return Ok(Answer::Done);
         }
         let had: Vec<Option<String>> = system::types(kind).iter().map(|of| system::handler(kind, of)).collect();
         self.change(|all| {
@@ -168,10 +182,10 @@ impl Kept {
                 }
             }
         })?;
-        let set = system::types(kind).iter().try_for_each(|of| system::set(kind, of, app.id));
+        let set = set_each(system::types(kind).iter().map(|of| (*of, app.id)), kind);
         // Some versions answer that it is done and go on as before.
-        let set = set.and_then(|()| if status(app, kind) == Status::Ours { Ok(()) } else { Err("the system kept the app it had".into()) });
-        if set.is_err() {
+        let set = set.and_then(|a| if a == Answer::Done && status(app, kind) != Status::Ours { Err("the system kept the app it had".into()) } else { Ok(a) });
+        if set != Ok(Answer::Done) {
             // What wasn't taken isn't to be given back; the reason above is what matters.
             let not_taken: Vec<&str> = system::types(kind).iter().copied().filter(|of| !has(app, kind, of)).collect();
             drop(self.change(|all| all.retain(|of, _| !not_taken.contains(&of.as_str()))));
@@ -179,23 +193,35 @@ impl Kept {
         set
     }
 
-    /// The apps that had files of `kind` before open them again. `false`: none is known, or they
-    /// are gone, and another has to be chosen in the system's settings.
-    pub fn give_back(&self, app: App, kind: &Kind) -> Result<bool, String> {
+    /// The apps that had files of `kind` before open them again.
+    pub fn give_back(&self, app: App, kind: &Kind) -> Result<Answer, String> {
         // Asked of each type: one may have been given back already, and the other not.
         let has = |of: &&str| has(app, kind, of);
         let types = system::types(kind);
         if !types.iter().any(has) {
-            return Ok(true);
+            return Ok(Answer::Done);
         }
         let all = self.read()?;
         let before = |of: &&str| all.get(*of).filter(|b| system::exists(b));
         // A type nothing is known of goes with the other: nothing takes an app away from one.
-        let Some(any) = types.iter().find_map(before) else { return Ok(false) };
-        for of in types.iter().filter(|of| has(of)) {
-            system::set(kind, of, before(of).unwrap_or(any))?;
+        let Some(any) = types.iter().find_map(before) else { return Ok(Answer::Orphan) };
+        let set = set_each(types.iter().filter(|of| has(of)).map(|of| (*of, before(of).unwrap_or(any).as_str())), kind)?;
+        if set != Answer::Done {
+            return Ok(set);
         }
         self.change(|all| all.retain(|of, _| !types.contains(&of.as_str())))?;
-        Ok(!types.iter().any(has))
+        Ok(if types.iter().any(has) { Answer::Orphan } else { Answer::Done })
     }
+}
+
+/// Each type of `kind` opened with the app beside it, up to the first that isn't.
+#[cfg(not(windows))]
+fn set_each<'a>(each: impl Iterator<Item = (&'a str, &'a str)>, kind: &Kind) -> Result<Answer, String> {
+    for (of, id) in each {
+        let answer = system::set(kind, of, id)?;
+        if answer != Answer::Done {
+            return Ok(answer);
+        }
+    }
+    Ok(Answer::Done)
 }

@@ -1,6 +1,6 @@
 //! The desktop's: `xdg-mime`, which each desktop keeps its own way.
 
-use super::{App, Kind, Status};
+use super::{Answer, App, Kind, Status};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
@@ -49,10 +49,10 @@ pub fn status(app: App, kind: &Kind) -> Status {
     }
 }
 
-pub fn set(_: &Kind, mime: &str, id: &str) -> Result<(), String> {
+pub fn set(_: &Kind, mime: &str, id: &str) -> Result<Answer, String> {
     let out = Command::new("xdg-mime").args(["default", &own(id), mime]).stdin(Stdio::null()).output().map_err(|e| format!("xdg-mime: {e}"))?;
     if out.status.success() {
-        return Ok(());
+        return Ok(Answer::Done);
     }
     let why = String::from_utf8_lossy(&out.stderr).trim().to_owned();
     Err(if why.is_empty() { format!("xdg-mime {}", out.status) } else { why })

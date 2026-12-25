@@ -5,7 +5,7 @@
 //! person before it changes anything, and the old call says it is done while the question is still
 //! up (seen on macOS 27).
 
-use super::{App, Kind, Status};
+use super::{Answer, App, Kind, Status};
 use block2::RcBlock;
 use objc2_app_kit::NSWorkspace;
 use objc2_core_foundation::{CFArray, CFBundle, CFRetained, CFString, CFURL};
@@ -103,7 +103,7 @@ pub fn status(app: App, kind: &Kind) -> Status {
 
 /// Asks macOS, which asks the person; waits for the answer ([`ANSWER`]). One question at a time: the
 /// welcome can ask for PDF and for reference files at once.
-pub fn set(kind: &Kind, _: &str, id: &str) -> Result<(), String> {
+pub fn set(kind: &Kind, _: &str, id: &str) -> Result<Answer, String> {
     static ASKING: Mutex<()> = Mutex::new(());
     let app = places(id).next().ok_or("that app isn't installed")?;
     let _turn = ASKING.lock().unwrap_or_else(PoisonError::into_inner);
@@ -118,22 +118,29 @@ pub fn set(kind: &Kind, _: &str, id: &str) -> Result<(), String> {
     result
 }
 
-fn ask(app: &Path, file: &Path) -> Result<(), String> {
+/// Whether the person said no: `userCanceledErr`, inside the "couldn't be opened" that macOS answers
+/// with whatever went wrong.
+fn declined(e: &NSError) -> bool {
+    e.domain().to_string() == "NSOSStatusErrorDomain" && e.code() == -128 || e.underlyingErrors().iter().any(|e| declined(&e))
+}
+
+fn ask(app: &Path, file: &Path) -> Result<Answer, String> {
     let url = |p: &Path| NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy()));
     let (tx, rx) = channel();
     let answered = RcBlock::new(move |e: *mut NSError| {
         // SAFETY: the error of the answer, alive through the call, or null when there is none.
         #[expect(unsafe_code, reason = "a block's argument is a bare pointer")]
-        let why = unsafe { e.as_ref() }.map(|e| e.localizedDescription().to_string());
+        let e = unsafe { e.as_ref() };
+        let answer = match e {
+            None => Ok(Answer::Done),
+            Some(e) if declined(e) => Ok(Answer::Declined),
+            Some(e) => Err(e.localizedDescription().to_string()),
+        };
         // Nobody waits any more after `ANSWER`.
-        drop(tx.send(why));
+        drop(tx.send(answer));
     });
     NSWorkspace::sharedWorkspace().setDefaultApplicationAtURL_toOpenContentTypeOfFileAtURL_completionHandler(&url(app), &url(file), Some(&answered));
-    match rx.recv_timeout(ANSWER) {
-        Ok(None) => Ok(()),
-        Ok(Some(why)) => Err(why),
-        Err(_) => Err("macOS asks before it changes this, and got no answer".into()),
-    }
+    rx.recv_timeout(ANSWER).unwrap_or_else(|_| Err("macOS asks before it changes this, and got no answer".into()))
 }
 
 pub fn choose(_app: App) -> Result<(), String> {
