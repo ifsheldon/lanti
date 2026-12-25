@@ -60,8 +60,8 @@ pub(super) enum News {
     Exported { count: usize, left: usize, to: PathBuf },
     Imported { paper: Paper, done: own::Imported },
     Differ { paper: Paper, from: From, count: usize },
-    /// A PDF just added has marks to bring in.
-    Came(Paper),
+    /// PDFs just added that have marks to bring in.
+    Came(Vec<Paper>),
     Failed { title: &'static str, why: String },
 }
 
@@ -240,23 +240,27 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
     });
 }
 
-/// An item was added in `dir`: whether its PDF is one exported with its annotations in it, to be
-/// asked about.
-pub fn added(s: &mut App, dir: &Path) {
-    let dir = dir.to_path_buf();
+/// PDFs were added as the items in `dirs`: which of them were exported with their annotations
+/// inside, to be asked about. Looked for here and not while they were added: it takes a look at
+/// every page, which `lib add` would wait for and has nothing to say of.
+pub fn added(s: &mut App, dirs: Vec<PathBuf>) {
+    if dirs.is_empty() {
+        return;
+    }
     let reading = s.library.exchange.reading;
     run(s, t::library_couldnt_import_annotations(), move || {
-        let item = lanti_library::Item::load(&dir, "", Vec::new());
-        // Not said when it doesn't open: adding it said so, and nothing was asked of this.
-        if let Some(p) = Paper::of(&item)
-            && let Ok((doc, _)) = open(&p.path())
-            && own::embedded(&inspect(&doc)?).is_some_and(|x| x.is_ok_and(|x| !x.marks.is_empty()))
-        {
-            return Ok(Some(News::Came(p)));
-        }
-        Ok(None)
+        let papers = dirs.iter().filter_map(|dir| Paper::of(&lanti_library::Item::load(dir, "", Vec::new())));
+        // Not said when one doesn't open: adding it said so, and nothing was asked of this.
+        let came: Vec<Paper> = papers.filter(|p| came(p).unwrap_or_default()).collect();
+        Ok((!came.is_empty()).then_some(News::Came(came)))
     });
     s.library.exchange.reading = reading;
+}
+
+/// Whether this paper's PDF has annotations of ours to bring in.
+fn came(paper: &Paper) -> Result<bool, String> {
+    let doc = Document::open(paper.path()).map_err(|e| e.message)?;
+    Ok(own::embedded(&inspect(&doc)?).is_some_and(|x| x.is_ok_and(|x| !x.marks.is_empty())))
 }
 
 /// The notice's button: those papers' annotations brought in.
@@ -307,13 +311,13 @@ pub fn poll(s: &mut App) -> bool {
                 notice::show(s, notice::sentences(&words), None);
             }
             News::Differ { paper, from, count } => s.library.exchange.differ.push_back((paper, from, count)),
-            News::Came(paper) => {
+            News::Came(came) => {
                 // Several added at once: one notice for them all.
                 let mut papers = match s.library.notice.take_if(|n| n.brings()) {
                     Some(n) => n.papers(),
                     None => Vec::new(),
                 };
-                papers.push(paper);
+                papers.extend(came);
                 notice::show(s, t::library_came_with_annotations(papers.len() as u64), Some(notice::Action::BringIn(papers)));
             }
             News::Failed { title, why } => {
