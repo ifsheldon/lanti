@@ -1,7 +1,7 @@
 //! The files' tabs: opened, closed, moved, and kept for the next start.
 
 use super::doc::{Unreadable, read};
-use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, commit_in, doc, find, shown_id, view};
+use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, doc, find, settled, shown_id, view};
 use crate::app::App;
 use crate::edit::Closing;
 use crate::library::jobs::guarded;
@@ -101,12 +101,12 @@ pub fn close_shown(s: &mut App) -> bool {
 }
 
 /// Tab `id` closed by the person, once what is asked now is answered. What is typed in it that
-/// can't be written keeps it open, and shows with why under it.
+/// can't be written keeps it open once, and shows with why under it (`settled`).
 fn leave(s: &mut App, id: u64) {
     if s.library.files.ask.is_some() {
         return;
     }
-    if commit_in(s, id) {
+    if settled(s, id) {
         close(s, id);
     } else {
         show(s, id);

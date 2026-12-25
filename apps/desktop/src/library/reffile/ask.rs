@@ -170,10 +170,11 @@ pub fn holds(s: &mut App, how: Closing) -> bool {
         }
         return true;
     }
-    // What was being typed in one of them can't be written: it shows, with why under it.
+    // What was being typed in one of them can't be written: it shows once, with why under it
+    // (`settled`).
     let ids: Vec<u64> = s.library.files.open.iter().map(|d| d.id).collect();
     for id in ids {
-        if !super::commit_in(s, id) {
+        if !super::settled(s, id) {
             show(s, id);
             crate::settings::close(s);
             crate::edit::call_off(s, Some(how));

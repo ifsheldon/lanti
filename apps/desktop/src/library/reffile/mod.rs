@@ -32,7 +32,7 @@ use super::strip::{self, Front};
 use crate::app::App;
 use crate::edit::Closing;
 use ask::Writing;
-use detail::commit_in;
+use detail::settled;
 use doc::{Content, Form, Unreadable};
 use lanti_library::columns::Column;
 use lanti_library::ingest::dup;

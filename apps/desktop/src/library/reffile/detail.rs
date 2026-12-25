@@ -215,6 +215,12 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
     }
 }
 
+/// Whether tab `id` can close as far as what is being typed in it goes: it is written, or it can't
+/// be and closing has waited for these words already.
+pub fn settled(s: &mut App, id: u64) -> bool {
+    commit_in(s, id) || find(s, id).and_then(|d| d.field.as_mut()).is_none_or(|f| f.typed.may_go())
+}
+
 fn field_menu(s: &mut App, field: String, at: At) {
     if !commit(s) {
         return;
