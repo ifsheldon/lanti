@@ -55,6 +55,10 @@ pub enum Part {
     Macro(String),
 }
 
+/// A file's `@string` definitions, those made of others written out, by their names in lowercase:
+/// a macro's case says nothing. The first of two of one name counts.
+pub type Strings = HashMap<String, Value>;
+
 /// A field's value: its parts, joined by `#` in the source.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Value {
@@ -87,11 +91,11 @@ impl Value {
 
     /// Write the macros `strings` defines in place of their names. Where several are put together
     /// they are together no longer than [`LONGEST`], or the value stays as it is.
-    fn expand(&mut self, strings: &[(String, Value)]) {
+    fn expand(&mut self, strings: &Strings) {
         let (mut found, mut len) = (Vec::new(), 0);
         for (i, p) in self.parts.iter().enumerate() {
             if let Part::Macro(m) = p
-                && let Some((_, v)) = strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m))
+                && let Some(v) = strings.get(&m.to_ascii_lowercase())
             {
                 let text = v.latex();
                 len += text.len();
@@ -189,8 +193,7 @@ pub fn inherit(entries: &[Entry]) -> Option<Vec<Entry>> {
 #[derive(Clone, Debug, Default)]
 pub struct BibFile {
     pub entries: Vec<Entry>,
-    /// `@string` definitions, those made of others written out.
-    pub strings: Vec<(String, Value)>,
+    pub strings: Strings,
     pub preambles: usize,
     /// Text outside any entry (BibTeX reads it as a comment).
     pub outside_text: bool,
@@ -254,7 +257,7 @@ pub struct Comment {
 pub struct Loose {
     pub entries: Vec<Placed>,
     pub broken: Vec<Broken>,
-    pub strings: Vec<(String, Value)>,
+    pub strings: Strings,
     pub preambles: usize,
     pub comments: Vec<Comment>,
 }
@@ -485,7 +488,7 @@ impl<'a> Parser<'a> {
 
     /// The rest of the block `head` opened: an entry, or `None` for a comment, a preamble or a
     /// string (kept in `strings`).
-    fn block(&mut self, (kind, close): (String, u8), strings: &mut Vec<(String, Value)>, preambles: &mut usize) -> Result<Option<Entry>, Stop> {
+    fn block(&mut self, (kind, close): (String, u8), strings: &mut Strings, preambles: &mut usize) -> Result<Option<Entry>, Stop> {
         match kind.as_str() {
             "comment" => {
                 if close == b'}' {
@@ -507,7 +510,7 @@ impl<'a> Parser<'a> {
             }
             "string" => {
                 self.ws();
-                let name = self.name().to_string();
+                let name = self.name().to_ascii_lowercase();
                 if name.is_empty() {
                     return self.err("expected a name in @string");
                 }
@@ -524,7 +527,7 @@ impl<'a> Parser<'a> {
                     self.i += 1;
                 }
                 self.expect(close, "the end of @string")?;
-                strings.push((name, v));
+                strings.entry(name).or_insert(v);
             }
             _ => return self.entry(kind, close).map(Some),
         }
@@ -751,7 +754,7 @@ impl Entry {
     }
 
     /// Write the macros the file defines into the fields that use them.
-    pub fn expand(&mut self, strings: &[(String, Value)]) {
+    pub fn expand(&mut self, strings: &Strings) {
         for f in &mut self.fields {
             f.value.expand(strings);
         }
