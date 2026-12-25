@@ -61,7 +61,7 @@ pub fn panel(s: &App, d: &Doc, k: &Kit, dark: bool) -> El {
 
 /// It is in the project shown: a way to it.
 fn here(d: &Doc, at: usize, k: &Kit) -> Option<El> {
-    let dir = d.here.get(at)?.clone()?;
+    let dir = d.here(at)?.clone();
     let c = &k.c;
     let show = Button::new(t::library_file_show_there()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).on_press(move |s: &mut App, tx: &mut Tx| super::show_there(s, &dir, tx)).build(k).key("file-show-there");
     Some(row().key("file-here").w_full().gap(6.0).center_y().child(icon(&ic::CHECK_SMALL, 14.0).color(c.icon_muted)).child(text(t::library_file_here().to_string()).font(k.ty.small).color(c.text_muted).wrap().grow(1.0).shrink().min_w(0.0)).child(show))
@@ -79,14 +79,14 @@ fn fields(d: &Doc, at: usize, e: &Entry, k: &Kit) -> El {
     let key = pair(None, t::library_citation_key().to_string(), value(d, KEY, t::library_citation_key().to_string(), source(e, KEY), k), k);
     let rest = e.fields.iter().map(|f| {
         let (label, mut shown, mut more) = (field_label(&f.name), source(e, &f.name), None);
-        if f.name == "author" && d.all_authors != Some(at) && d.field.as_ref().is_none_or(|f| f.field != "author") {
+        if f.name == "author" && d.all_authors != d.id_at(at) && d.field.as_ref().is_none_or(|f| f.field != "author") {
             let names = lanti_library::names::split(&shown);
             if names.len() > AUTHORS {
                 let n = names.len();
                 shown = names.into_iter().take(AUTHORS).collect::<Vec<_>>().join(" and ");
                 more = Some(all_authors(n, k).on_press(move |s: &mut App| {
                     if let Some(d) = doc_mut(s) {
-                        d.all_authors = Some(at);
+                        d.all_authors = d.id_at(at);
                     }
                 }));
             }
@@ -118,7 +118,7 @@ fn kind(e: &Entry, k: &Kit) -> El {
 fn value(d: &Doc, field: &str, label: String, shown: String, k: &Kit) -> El {
     let c = &k.c;
     let font = if matches!(field, KEY | "doi" | "url") { k.ty.mono } else { k.ty.ui };
-    if let Some(f) = d.field.as_ref().filter(|f| f.field == field && Doc::row(&f.item) == d.selected()) {
+    if let Some(f) = d.field.as_ref().filter(|f| f.field == field && d.at(&f.item) == d.selected()) {
         let input = text_input(&f.edit, font).key(field_key(field));
         let input = if field == KEY { input.single_line() } else { input };
         let input = editor(input.label(label), f.error.is_some(), k)
@@ -178,7 +178,7 @@ fn start(s: &mut App, field: &str, tx: &mut Tx) {
     let words = source(e, field);
     let mut edit = TextEdit::new(&words);
     edit.set_selection(0, words.len());
-    d.field = Some(FieldEdit { item: Doc::row_id(at), field: field.to_string(), edit, error: None });
+    d.field = Some(FieldEdit { item: d.row_id(at), field: field.to_string(), edit, error: None });
     tx.focus_when_shown(field_key(field), false);
 }
 
@@ -203,7 +203,7 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
     d.adding = None;
     let Some(f) = &d.field else { return true };
     let (field, typed) = (f.field.clone(), f.edit.text.trim().to_string());
-    let Some((at, e)) = Doc::row(&f.item).and_then(|i| Some((i, d.file()?.entries.get(i)?))) else {
+    let Some((at, e)) = d.at(&f.item).and_then(|i| Some((i, d.file()?.entries.get(i)?))) else {
         d.field = None;
         return true;
     };

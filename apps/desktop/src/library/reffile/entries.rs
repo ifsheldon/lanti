@@ -52,7 +52,7 @@ pub(super) fn delete(s: &mut App, id: u64, gone: &[usize]) {
     let Some(d) = find(s, id) else { return };
     d.table.reset_selection();
     if let Some(&i) = d.visible.get(at.min(d.visible.len().saturating_sub(1))) {
-        d.table.select(Doc::row_id(i));
+        d.table.select(d.row_id(i));
     }
 }
 

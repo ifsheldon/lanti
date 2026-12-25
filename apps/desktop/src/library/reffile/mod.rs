@@ -217,8 +217,8 @@ fn landed(s: &mut App, id: u64, of: u64, read: Result<Box<Content>, Unreadable>)
         Ok(_) if d.dirty() => ask::later(s, ask::Ask::Changed(id, None)),
         Ok(c) => {
             d.take(*c);
-            if let Some(first) = d.visible.first().filter(|_| d.table.cursor().is_none()) {
-                d.table.select(Doc::row_id(*first));
+            if let Some(&first) = d.visible.first().filter(|_| d.table.cursor().is_none()) {
+                d.table.select(d.row_id(first));
             }
             prepare(s, id);
         }
@@ -290,7 +290,8 @@ fn mark(s: &mut App) -> bool {
     let Some((_, _, ix)) = &files.index else { return false };
     let Some(d) = files.open.iter_mut().find(|d| d.id == id && d.stale) else { return false };
     let Some(c) = &d.content else { return false };
-    d.here = c.now.file.already_in(ix).into_iter().map(|at| at.and_then(|i| data.lib.items.get(i)).map(|i| i.dir.clone())).collect();
+    let there = c.now.file.already_in(ix).into_iter().enumerate();
+    d.here = there.filter_map(|(at, item)| Some((d.id_at(at)?, data.lib.items.get(item?)?.dir.clone()))).collect();
     d.stale = false;
     true
 }
@@ -328,14 +329,19 @@ pub fn can_redo(s: &App) -> bool {
 }
 
 pub fn undo(s: &mut App, _tx: &mut Tx) {
-    if let Some(d) = doc_mut(s) {
-        d.step(true);
-    }
+    step(s, true);
 }
 
 pub fn redo(s: &mut App, _tx: &mut Tx) {
-    if let Some(d) = doc_mut(s) {
-        d.step(false);
+    step(s, false);
+}
+
+/// What is being typed is a change like the others: written first, or nothing is taken back.
+fn step(s: &mut App, back: bool) {
+    if commit(s)
+        && let Some(d) = doc_mut(s)
+    {
+        d.step(back);
     }
 }
 
@@ -347,8 +353,8 @@ pub fn focus_search(_s: &mut App, tx: &mut Tx) {
 }
 
 fn to_top(s: &App, tx: &mut Tx) {
-    if let Some(&i) = doc(s).and_then(|d| d.visible.first()) {
-        tx.scroll_into_view_in(TABLE, Doc::row_id(i));
+    if let Some(first) = doc(s).and_then(|d| Some(d.row_id(*d.visible.first()?))) {
+        tx.scroll_into_view_in(TABLE, first);
     }
 }
 

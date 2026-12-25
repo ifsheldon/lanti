@@ -206,13 +206,13 @@ fn becomes(d: &Doc, k: &Kit) -> Option<El> {
 fn step(s: &mut App, by: isize, tx: &mut Tx) {
     let Some(d) = doc_mut(s) else { return };
     let Some(last) = d.visible.len().checked_sub(1) else { return };
-    let at = d.table.cursor().and_then(Doc::row).and_then(|i| d.visible.iter().position(|v| *v == i));
+    let at = d.table.cursor().and_then(|row| d.at(row)).and_then(|i| d.visible.iter().position(|v| *v == i));
     let next = match at {
         None if by > 0 => 0,
         None => last,
         Some(p) => p.saturating_add_signed(by).min(last),
     };
-    let id = Doc::row_id(d.visible[next]);
+    let id = d.row_id(d.visible[next]);
     d.table.reset_selection();
     d.table.select(id.clone());
     d.table.reveal(id, tx);
@@ -234,7 +234,7 @@ fn table(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
             None => &mut s.library.table,
         },
         move |s: &App| of(s).map_or(0, |i| s.library.files.open[i].visible.len()),
-        move |s: &App, n| of(s).and_then(|i| s.library.files.open[i].visible.get(n).copied()).map_or_else(|| format!("none-{n}"), Doc::row_id).into(),
+        move |s: &App, n| of(s).map(|i| &s.library.files.open[i]).and_then(|d| Some(d.row_id(*d.visible.get(n)?))).unwrap_or_else(|| format!("none-{n}")).into(),
     )
     .key(TABLE)
     .name(d.name())
@@ -254,8 +254,8 @@ fn table(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
         match Column::from_id(col) {
             Some(Column::Title) => {
                 // Room for the mark only where some entry has it.
-                let marks = d.here.iter().any(Option::is_some);
-                let here = d.here.get(at).is_some_and(Option::is_some);
+                let marks = !d.here.is_empty();
+                let here = d.here(at).is_some();
                 let mark = marks.then(|| if here { icon(&ic::CHECK_SMALL, 14.0).color(muted).help(t::library_file_here()) } else { el().size(14.0, 14.0) });
                 let words = text(r.title.clone()).font(title_font).color(strong).truncate().help_when_truncated(r.title.clone()).shrink().min_w(0.0);
                 let label = if here { t::library_label_with_state(&r.title, t::library_file_here()) } else { r.title.clone() };
@@ -273,7 +273,7 @@ fn table(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
     })
     .row(move |s: &App, n, e| {
         let Some(at) = entry(s, n) else { return e };
-        let picked = of(s).is_some_and(|i| s.library.files.open[i].table.is_selected(&Doc::row_id(at)));
+        let picked = of(s).map(|i| &s.library.files.open[i]).is_some_and(|d| d.table.is_selected(&d.row_id(at)));
         let e = if picked { e.fill(sel) } else { e.hover(hover) };
         e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| menu(s, at, p.into()))
     })
@@ -295,12 +295,12 @@ fn menu(s: &mut App, at: usize, where_: At) {
         return;
     }
     let Some(d) = doc_mut(s) else { return };
-    if !d.table.is_selected(&Doc::row_id(at)) {
+    if !d.table.is_selected(&d.row_id(at)) {
         d.table.reset_selection();
-        d.table.select(Doc::row_id(at));
+        d.table.select(d.row_id(at));
     }
     let many = d.targets().len() > 1;
-    let here = d.here.get(at).cloned().flatten().filter(|_| !many);
+    let here = d.here(at).cloned().filter(|_| !many);
     let add = super::can_add(s);
     let rows = Rows::new()
         .item(MenuItem::new("keys", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
