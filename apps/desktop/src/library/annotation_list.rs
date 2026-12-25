@@ -358,30 +358,40 @@ fn row_el(s: &App, r: &Row, drawn: &HashMap<Rc<str>, (usize, Ref)>, k: &Kit) -> 
     if let Some(typing) = typing {
         let (tab, id) = (s.tabs[s.active].id, typing.id.clone());
         e = e.child(
-            text_input(&typing.text, k.ty.ui)
-                .key("note-row-text")
-                .autofocus()
-                .placeholder(t::markup_note().to_string(), c.text_faint)
+            col()
                 .w_full()
-                .min_h(48.0)
-                .max_lines(12)
                 .px(6.0)
                 .py(4.0)
                 .radius(k.radius.sm)
                 .fill(c.bg_base)
                 .border(1.0, c.border_focus)
-                .color(c.text_base)
-                .caret(c.text_base, k.selection())
-                .on_edit(field_text)
-                .on_focus_change(move |s: &mut App, on: bool, _tx: &mut Tx| {
-                    // Heard late (its tab gone behind, another comment opened), it is about this one still.
-                    if !on
-                        && let Some(i) = s.tabs.iter().position(|t| t.id == tab)
-                        && annotations::mode(s, i).and_then(|m| m.typing.as_ref()).is_some_and(|t| t.id == id)
-                    {
-                        commit(s, i);
-                    }
-                }),
+                // A long note scrolls in its box.
+                .child(rune::auto_grow(
+                    text_input(&typing.text, k.ty.ui)
+                        .key("note-row-text")
+                        .autofocus()
+                        .placeholder(t::markup_note().to_string(), c.text_faint)
+                        .w_full()
+                        .min_h(40.0)
+                        .color(c.text_base)
+                        .caret(c.text_base, k.selection())
+                        .on_edit(field_text)
+                        .return_inserts_newline(true)
+                        .on_submit(|s: &mut App, _tx: &mut Tx| {
+                            commit(s, s.active);
+                        })
+                        .on_focus_change(move |s: &mut App, on: bool, _tx: &mut Tx| {
+                            // Heard late (its tab gone behind, another comment opened), it is about this one still.
+                            if !on
+                                && let Some(i) = s.tabs.iter().position(|t| t.id == tab)
+                                && annotations::mode(s, i).and_then(|m| m.typing.as_ref()).is_some_and(|t| t.id == id)
+                            {
+                                commit(s, i);
+                            }
+                        }),
+                    2,
+                    12,
+                )),
         );
         return e.fill(c.pressed);
     }

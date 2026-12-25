@@ -20,7 +20,7 @@ use reader_ops::edit::{FontSpec, Op, OpResult};
 use reader_ops::pdf::Ref;
 use rune::shape::Shape as Drawn;
 use rune::{Color, Cursor, Drag, El, Icon, LineCap, Phase, TextEdit, Tx, canvas, el, row, text, text_input};
-use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Placement, Popover};
+use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Placement, Popover, ScrollBar};
 use rune_theme_opencode::icons as ic;
 
 /// What the pointer is over with nothing armed: an annotation a drag moves, a picked text box's
@@ -1695,25 +1695,31 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         let field = text_input(&mk.note, k.ty.ui)
             .key("note-text")
             .placeholder(t::markup_note().to_string(), k.c.text_faint)
+            .w_full()
+            .min_h(58.0)
+            .color(k.c.text_base)
+            .caret(k.c.text_base, k.selection())
+            .on_edit(|s: &mut App| &mut s.edit.mk.note)
+            // Return starts a line; with Ctrl or ⌘ it is Done.
+            .return_inserts_newline(true)
+            .on_submit(|s: &mut App, _tx: &mut Tx| close_note(s))
+            // Esc closes it as Done does (its text kept; a text box left empty goes): the popover's
+            // own, through `on_close` (`keymap.rs`'s Popup layer).
+            ;
+        // A long note scrolls in its box: it grew past the window, and Done with it.
+        let field = rune::col()
             // The bubble's width while there is room for it, and the bubble's own when Rune
             // narrows it to fit the window (in its row, below): it kept this width then, and
             // stood out past the bubble's edge.
             .w(NOTE_W)
             .shrink()
             .min_w(0.0)
-            .min_h(72.0)
-            .max_lines(12)
             .px(8.0)
             .py(6.0)
             .radius(k.radius.md)
             .fill(k.c.bg_base)
             .border(1.0, k.c.border_base)
-            .color(k.c.text_base)
-            .caret(k.c.text_base, k.selection())
-            .on_edit(|s: &mut App| &mut s.edit.mk.note)
-            // Esc closes it as Done does (its text kept; a text box left empty goes): the popover's
-            // own, through `on_close` (`keymap.rs`'s Popup layer).
-            ;
+            .child(rune::auto_grow(field, 3, 12));
         // A note's or a highlight's: who wrote it and when, the colour it was given, its replies
         // (other apps'), and its colours. A text box's bubble is its words alone.
         let picked = picked_annot(s);
@@ -1726,6 +1732,8 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         let replies = note.iter().flat_map(|n| n.replies.iter()).map(|r| {
             rune::col().w_full().pt(8.0).gap(2.0).child(text(super::notes::byline(r)).font(k.ty.small).color(c.text_faint).wrap()).child(text(r.contents.clone().unwrap_or_default()).font(k.ty.ui).color(c.text_base).wrap())
         });
+        // Many or long ones scroll, so the buttons under them stay in the window.
+        let replies = note.as_ref().is_some_and(|n| !n.replies.is_empty()).then(|| rune::col().key("note-replies").w_full().max_h(240.0).scroll(rune::ScrollSpec::default()).child(rune::col().w_full().children(replies)).scroll_bar(k));
         let current = current_color(s);
         let swatches = (!texty_box).then(|| {
             row().key("note-colours").w_full().pt(8.0).gaps(4.0, 4.0).flex_wrap().focus_group().children((0..crate::mark_color::count()).map(|i| {

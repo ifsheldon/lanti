@@ -750,26 +750,34 @@ fn row_el(s: &App, n: &Note, selected: bool, k: &Kit) -> El {
     }
     r = if editing {
         r.child(
-            text_input(&s.edit.nt.text, k.ty.ui)
-                .key("note-row-text")
-                .autofocus()
-                .placeholder(t::markup_note().to_string(), c.text_faint)
+            col()
                 .w_full()
-                .min_h(48.0)
-                .max_lines(12)
                 .px(6.0)
                 .py(4.0)
                 .radius(k.radius.sm)
                 .fill(c.bg_base)
                 .border(1.0, c.border_focus)
-                .color(c.text_base)
-                .caret(c.text_base, k.selection())
-                .on_edit(|s: &mut App| &mut s.edit.nt.text)
-                .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
-                    if !on {
-                        commit_edit(s);
-                    }
-                }),
+                // A long note scrolls in its box.
+                .child(rune::auto_grow(
+                    text_input(&s.edit.nt.text, k.ty.ui)
+                        .key("note-row-text")
+                        .autofocus()
+                        .placeholder(t::markup_note().to_string(), c.text_faint)
+                        .w_full()
+                        .min_h(40.0)
+                        .color(c.text_base)
+                        .caret(c.text_base, k.selection())
+                        .on_edit(|s: &mut App| &mut s.edit.nt.text)
+                        .return_inserts_newline(true)
+                        .on_submit(|s: &mut App, _tx: &mut Tx| commit_edit(s))
+                        .on_focus_change(|s: &mut App, on: bool, _tx: &mut Tx| {
+                            if !on {
+                                commit_edit(s);
+                            }
+                        }),
+                    2,
+                    12,
+                )),
         )
     } else if words.is_empty() {
         r
