@@ -230,7 +230,8 @@ pub struct OutlineEntry {
 pub(crate) const FLAGS: [&str; 10] = ["invisible", "hidden", "print", "no_zoom", "no_rotate", "no_view", "read_only", "locked", "toggle_no_view", "locked_contents"];
 
 impl Inspector {
-    pub(crate) fn named_dests(&self) -> &HashMap<Vec<u8>, Dest> {
+    /// Every named destination, by its name as the file writes it.
+    pub fn named_dests(&self) -> &HashMap<Vec<u8>, Dest> {
         self.dests.get_or_init(|| {
             let mut out = HashMap::new();
             let Some(cat) = self.catalog() else { return out };

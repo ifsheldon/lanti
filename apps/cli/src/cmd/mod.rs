@@ -14,6 +14,7 @@ pub use library::{annotate as library_annotate, edit as library_edit, ingest as 
 pub mod media;
 pub mod models;
 pub mod inspect;
+pub mod link_preview;
 pub mod ocr;
 pub mod outline;
 pub mod p1;
