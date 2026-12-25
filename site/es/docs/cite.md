@@ -1,0 +1,71 @@
+# Citar
+
+Cada artículo tiene una clave de cita, como `vaswani2017attention`. Con ella te refieres al artículo mientras escribes, y BibTeX se encarga de la bibliografía.
+
+## Copiar {#copy}
+
+Selecciona un artículo y haz clic en «Copiar clave de cita» o en «Copiar BibTeX» en sus detalles. Las dos opciones están también en el menú del clic derecho. Si seleccionas varios artículos, los obtienes todos, con las claves separadas por comas, listas para `\cite{}`.
+
+## Exportar todo el proyecto {#export}
+
+«Archivo › Exportar BibTeX…» escribe el proyecto entero en un solo archivo `.bib`. Siempre incluye todos los artículos, estés en la colección que estés.
+
+La línea de comandos hace lo mismo, así que puedes ponerlo en el script que compila tu artículo:
+
+```sh
+lanti lib bib -o references.bib
+```
+
+## En tu texto {#write}
+
+**LaTeX**
+
+```tex
+El Transformer se basa únicamente en la atención~\cite{vaswani2017attention}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+```
+
+**Typst**
+
+```typ
+El Transformer se basa únicamente en la atención @vaswani2017attention.
+
+#bibliography("references.bib")
+```
+
+**Markdown (Pandoc, Quarto)**
+
+```md
+El Transformer se basa únicamente en la atención [@vaswani2017attention].
+```
+
+El aspecto de las citas lo deciden estas herramientas. Lanti no tiene complementos para Word, LibreOffice ni Google Docs, y no da formato a la bibliografía.
+
+## Saltar entre TeX y el PDF {#synctex}
+
+Si escribes en LaTeX, Lanti puede mostrar el artículo que estás escribiendo e ir a la par de tu editor. Compílalo con `-synctex=1`; `latexmk -synctex=1` también sirve.
+
+- **Del PDF al código fuente:** mantén pulsadas ⇧⌘ (Ctrl+Shift) y haz clic, o haz clic derecho y elige «Ir al código fuente TeX». Antes, elige tu editor en «Ajustes › Lector»: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX u otro programa.
+- **Del código fuente al PDF:** haz que tu editor ejecute este comando, con sus propias variables para el archivo y la línea:
+
+```sh
+lanti synctex forward --open --source main.tex --line 42 main.pdf
+```
+
+## Claves de cita {#keys}
+
+La clave se crea al añadir un artículo: el apellido del primer autor, el año y la primera palabra significativa del título. Con los nombres y títulos en chino se usa pinyin. Si la clave ya existe, se añade `a` o `b`.
+
+A partir de ahí nunca cambia sola, porque quizá ya la has usado en tu texto.
+
+Para cambiarla, haz clic en la clave de cita en los detalles, escribe otra y pulsa Intro. La carpeta, el nombre del PDF y la clave del BibTeX cambian a la vez. Tu manuscrito tienes que actualizarlo tú.
+
+Una clave puede tener letras, dígitos, `_`, `-` y `.`, y empieza por una letra o un dígito.
+
+## Cambiar los datos {#edit}
+
+Edítalos en los detalles, o abre `ref.bib` en la carpeta del elemento con cualquier editor. Lanti no sustituye tus cambios por lo que encuentra en internet.
+
+Pon entre llaves las palabras del título que deban conservar las mayúsculas, como en `{BERT}`. Así lo hace BibTeX.

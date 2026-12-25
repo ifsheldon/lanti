@@ -68,11 +68,9 @@ with tempfile.TemporaryDirectory(dir=target, prefix="deploy-") as tmp:
             sys.exit(f"Missing or empty deployment file: {name}")
         return path
 
-    for lang in ("", "zh/"):
-        for page in ("", "docs/", "download/"):
-            require(lang + page + "index.html")
-    for lang in ("", "zh/"):
-        for name in ("llms.txt", "llms-full.txt"):
+    # English at the root, and a folder for each other language (scripts/site-docs.py).
+    for lang in ("", *(f"{f.parent.name}/" for f in sorted(site.glob("*/llms.txt")))):
+        for name in ("index.html", "docs/index.html", "download/index.html", "llms.txt", "llms-full.txt"):
             require(lang + name)
     for name in ("vercel.json", "install-cli.sh", "install-cli.ps1", "pics/share-en.png", "pics/share-zh.png", "try/try.js", "try/boot.js", "try/app.js", "try/app.data"):
         require(name)

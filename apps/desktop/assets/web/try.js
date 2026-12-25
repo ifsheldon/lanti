@@ -15,40 +15,24 @@
   const PAPER = "https://arxiv.org/pdf/1706.03762";
   const TITLE = "Attention Is All You Need";
 
-  const zh = /^zh\b/i.test(navigator.languages?.[0] ?? navigator.language ?? "");
   const touch = matchMedia("(pointer: coarse)").matches;
-  const words = zh
-    ? {
-        opening: "正在打开…",
-        try: "双击论文，打开读读看。完整的兰亭还能帮你收集和引用论文。",
-        read: "完整的兰亭还能帮你收集和引用论文。",
-        coming: "论文还在下载，好了就打开。",
-        failed: touch ? "论文没取到。打开一篇你自己的 PDF 试试。" : "论文没取到。拖一篇你自己的 PDF 进来试试。",
-        get: "免费下载",
-        href: "/zh/download/",
-        close: "关闭",
-        no: "这个浏览器打不开兰亭",
-        why: "在线试用需要 WebGPU，当前浏览器不支持。请换一个浏览器。",
-        back: "返回首页",
-        way: "返回首页",
-        home: "/zh/",
-      }
-    : {
-        opening: "Opening…",
-        try: "Double-click the paper to read it. The full app also collects and cites your papers.",
-        read: "The full app also collects and cites your papers.",
-        coming: "The paper is still downloading. It opens when it’s here.",
-        failed: touch ? "The paper didn’t arrive. Open a PDF of your own." : "The paper didn’t arrive. Drop in a PDF of your own.",
-        get: "Download for free",
-        href: "/download/",
-        close: "Close",
-        no: "Lanti can’t run in this browser",
-        why: "Trying it online needs WebGPU, which this browser doesn’t support. Please use another browser.",
-        back: "Back to home",
-        way: "Home",
-        home: "/",
-      };
-  document.documentElement.lang = zh ? "zh" : "en";
+  // Every language's words, put here by scripts/try.sh (scripts/site/try.json), with the folder of the
+  // site that is in it. The app follows the browser's languages too (boot.js).
+  const WORDS = {};
+  const written = (tag) => {
+    const { language, script } = new Intl.Locale(tag).maximize();
+    return language === "zh" ? language + script : language;
+  };
+  const asked = (navigator.languages ?? [navigator.language]).flatMap((tag) => {
+    try {
+      return [written(tag)];
+    } catch {
+      return [];
+    }
+  });
+  const lang = asked.map((w) => Object.keys(WORDS).find((tag) => written(tag) === w)).find(Boolean) ?? "en";
+  const words = WORDS[lang];
+  document.documentElement.lang = lang;
 
   let files = [];
   let wake = null;
@@ -136,19 +120,20 @@
   function say() {
     const line = document.querySelector("#try p");
     if (!line) return;
-    line.textContent = missing ? words.failed : wanted ? words.coming : opened ? words.read : words.try;
+    line.textContent = missing ? (touch ? words.failed_touch : words.failed) : wanted ? words.coming : opened ? words.read : words.try;
     line.parentElement.classList.toggle("missing", missing);
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("opening").textContent = words.opening;
+    if (lang === "ar") for (const id of ["home", "try", "no"]) document.getElementById(id).dir = "rtl";
     const home = document.getElementById("home");
     home.href = words.home;
     home.querySelector("span").textContent = words.way;
     const card = document.getElementById("try");
     const get = card.querySelector("a");
     get.textContent = words.get;
-    get.href = words.href;
+    get.href = `${words.home}download/`;
     const close = card.querySelector("button");
     close.setAttribute("aria-label", words.close);
     close.addEventListener("click", () => card.remove());

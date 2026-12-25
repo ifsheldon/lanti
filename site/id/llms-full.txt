@@ -1,0 +1,1027 @@
+# Lanti
+
+> Lanti adalah pengelola referensi dan pembaca PDF yang gratis dan bersumber terbuka untuk macOS, Windows, dan Linux. Setiap makalah adalah subfolder di dalam folder milik Anda sendiri dan terdiri atas file biasa: PDF, BibTeX, tag, dan anotasi. Simpan di Git atau di penyimpanan cloud apa pun. Lanti dilengkapi perintah `lanti`, yang dipakai agen AI seperti Codex dan Claude untuk mencari makalah, membacanya, dan menyorot bagian teks.
+
+Lanti sendiri tidak berisi AI dan tidak memerlukan akun. Dalam bahasa Tionghoa namanya 兰亭. Perintahnya adalah `lanti`.
+
+## Mulai menggunakan Lanti
+
+Lanti membantu Anda mengumpulkan, membaca, dan mengutip makalah. Di halaman ini Anda akan menginstal Lanti, menambahkan makalah pertama, menyorot satu kalimat, lalu mengutip makalah itu di tulisan Anda sendiri.
+
+### Instal
+
+Unduh Lanti dari [halaman unduhan](https://lanti.reify.ing/id/download/).
+
+- **macOS:** buka file `.dmg`, lalu seret Lanti ke folder Aplikasi. Anda memerlukan Mac dengan Apple silicon dan macOS 13 atau yang lebih baru.
+- **Windows:** jalankan penginstalnya. Penginstal ini belum ditandatangani, jadi Windows menampilkan peringatan: klik “Info selengkapnya”, lalu “Tetap jalankan”.
+- **Linux:** jalankan perintah di bawah ini, atau unduh paketnya dan instal dengan `sudo apt install ./FILE.deb` atau `sudo dnf install ./FILE.rpm`. Anda memerlukan Ubuntu 22.04, Debian 12, Fedora 35, atau yang lebih baru.
+
+```sh
+curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh
+```
+
+Di macOS, di Windows, dan jika diinstal dengan perintah ini, Lanti memperbarui dirinya sendiri. Jika Anda memakai paket Linux, Lanti memberi tahu saat ada versi baru dan Anda mengunduhnya sendiri.
+
+Ingin melihat-lihat dulu? [Coba di browser](https://lanti.reify.ing/try/), tanpa menginstal apa pun. Versi percobaan ini berisi satu makalah, Anda tidak dapat menambahkan makalah sendiri, dan browser Anda harus mendukung WebGPU.
+
+### Baris perintah saja
+
+Aplikasi Lanti sudah dilengkapi perintah `lanti`. Jika Anda tidak memerlukan aplikasinya, misalnya di server, Anda dapat menginstal perintahnya saja.
+
+Di macOS dan Linux, jalankan ini di terminal:
+
+```sh
+curl -fsSL https://lanti.reify.ing/install-cli.sh | sh
+```
+
+Di Windows, jalankan ini di PowerShell:
+
+```powershell
+irm https://lanti.reify.ing/install-cli.ps1 | iex
+```
+
+Hak administrator tidak diperlukan. Untuk Mac, diperlukan Apple silicon; untuk Linux, distribusi apa pun bisa. Untuk memperbaruinya nanti, jalankan `lanti update`.
+
+Di macOS dan Linux, perintah ini disimpan di `~/.local/bin`. Jika terminal tidak menemukan `lanti`, tambahkan folder itu ke `PATH`.
+
+### Membangun sendiri dari kode sumber
+
+Instal Rust dengan [rustup](https://rustup.rs), dan di Linux instal juga `libxkbcommon-dev`. Lalu jalankan:
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+cargo build --release
+target/release/lanti-desktop
+```
+
+Baris terakhir membuka aplikasinya. Perintahnya adalah `lanti` di folder yang sama.
+
+### Saat pertama kali dibuka
+
+Lanti menanyakan beberapa hal. Anda dapat terus menekan Return sampai selesai dan mengubah semuanya nanti di Pengaturan:
+
+1. **Nama panggilan Anda.** Nama ini ditulis pada anotasi yang Anda tambahkan, untuk membedakannya dari anotasi agen AI. Boleh dikosongkan.
+2. **Tampilan.** Bahasa, terang atau gelap, dan warna.
+3. **Lokasi pustaka.** Folder `Lanti` di Dokumen, kecuali Anda memilih folder lain. Jika folder yang Anda pilih sudah berisi pustaka, Lanti memakai pustaka itu. Lanti juga menanyakan apakah PDF perlu dikenali secara otomatis; untuk itu, [halaman-halaman pertamanya dikirim ke layanan Zotero](https://lanti.reify.ing/id/docs/privacy/).
+4. **Pustaka Zotero Anda**, jika ada di komputer ini: [salin ke Lanti](https://lanti.reify.ing/id/docs/zotero/) sekarang, atau lewati dan lakukan nanti dari menu File.
+5. **Hubungan dengan komputer Anda.** Apakah PDF serta file `.bib` dan `.ris` dibuka dengan Lanti, apakah perintah `lanti` dan petunjuk untuk agen AI diinstal, dan, di macOS, apakah Lanti tetap berjalan di latar belakang.
+
+### Tambahkan makalah pertama
+
+Pilih salah satu cara:
+
+- Seret PDF ke jendela Lanti.
+- Salin DOI, ID arXiv, atau alamat web makalah, lalu tempelkan di pustaka.
+- Klik “Tambah…” di bilah alat, lalu ketikkan.
+
+Judul, penulis, tahun, dan detail lainnya dicarikan untuk Anda. Makalah yang ditambahkan dari arXiv disertai PDF-nya.
+
+Belum punya makalah? Di pustaka yang masih kosong ada pilihan “Coba dengan makalah contoh”.
+
+### Baca dan sorot
+
+Klik dua kali sebuah makalah untuk membukanya. Pilih satu kalimat, lalu klik “Sorot” di bilah alat. Sorotan langsung tersimpan, dan PDF-nya sendiri tidak berubah.
+
+Saat dibuka lagi, makalah itu kembali ke tempat terakhir Anda membaca. Makalah yang sedang Anda baca ada di [rak baca](https://lanti.reify.ing/id/docs/read/#shelf).
+
+### Kutip
+
+Kembali ke pustaka, pilih makalahnya, klik “Salin BibTeX” atau “Salin kunci sitasi” di bagian detail di kanan, lalu tempelkan di tulisan Anda. Untuk mengambil seluruh proyek sekaligus, pilih “File › Ekspor BibTeX…”. Selengkapnya ada di [Mengutip](https://lanti.reify.ing/id/docs/cite/).
+
+### Langkah berikutnya
+
+- Sebelumnya memakai Zotero: [Pindah dari Zotero](https://lanti.reify.ing/id/docs/zotero/)
+- Menyimpan makalah dengan satu klik: [Menyimpan dari browser](https://lanti.reify.ing/id/docs/browser/)
+- Meminta bantuan Codex atau Claude: [Bekerja dengan agen AI](https://lanti.reify.ing/id/docs/agents/)
+- Memakai beberapa komputer: [Sinkronisasi dan cadangan](https://lanti.reify.ing/id/docs/sync/)
+
+## Pindah dari Zotero
+
+Lanti dapat menyalin seluruh pustaka Zotero Anda: item, koleksi, tag, catatan, file, dan anotasi di PDF. Tidak ada yang berubah di Zotero, dan Anda tetap dapat memakai keduanya.
+
+### Impor
+
+1. Saat pertama kali dibuka, Lanti menawarkan impor ini jika Anda punya Zotero. Setelah itu, pilih “Impor dari Zotero…” di menu File, atau klik pilihan itu di pustaka yang masih kosong.
+2. Lanti mencari sendiri pustaka Zotero Anda. Jika tidak ditemukan, pilih folder yang berisi `zotero.sqlite`.
+3. Pilih yang akan diimpor. Selain Pustaka Saya, Anda dapat memilih pustaka grup; masing-masing masuk ke koleksi dengan namanya sendiri.
+4. Klik “Impor”.
+
+Zotero boleh tetap terbuka. Pustaka dari Zotero 5 dan yang lebih baru dapat diimpor. Jika Anda berhenti di tengah jalan, impor lagi dan Lanti mengambil sisanya.
+
+Impor juga bisa dilakukan dari baris perintah. Lakukan simulasi dulu untuk melihat apa saja yang akan dibawa:
+
+```sh
+lanti lib import zotero --dry-run
+lanti lib import zotero
+```
+
+### Apa menjadi apa
+
+| Di Zotero | Di Lanti |
+|---|---|
+| Koleksi | Koleksi, yang berupa folder. Koleksi kosong juga ikut |
+| Item di beberapa koleksi | Masuk ke salah satunya, dengan [tautan](https://lanti.reify.ing/id/docs/library/#links) di setiap koleksi lainnya |
+| Item | BibTeX di `ref.bib` |
+| Kunci sitasi | Kunci dari Zotero atau Better BibTeX dipertahankan jika memungkinkan. Sisanya dibuat baru dan dicantumkan di hasil impor |
+| Tag yang Anda tambahkan | Tag |
+| Tag otomatis | Bidang `keywords` di BibTeX |
+| PDF makalah | `KEY.pdf` |
+| PDF lain, EPUB, dokumen | Lampiran item |
+| Video, rekaman, gambar, tangkapan halaman web | Folder `assets/` milik item |
+| File tertaut | Disalin ke dalam pustaka |
+| Catatan | File Markdown di `assets/` |
+| Sorotan, garis bawah, catatan, gambar, dan area di PDF | Anotasi Lanti, dengan letak dan warna yang sama |
+| Halaman terakhir yang Anda baca | Anda melanjutkan dari sana |
+
+### Yang tidak ikut
+
+- Item di tempat sampah Zotero, dan feed.
+- File yang tidak ditemukan. Itemnya tetap diimpor, dan hasil impor menyebutkan apa yang kurang. Anda dapat [menambahkannya nanti](#again).
+- Makalah yang sudah ada di pustaka Anda, berdasarkan DOI atau ID arXiv, dan untuk buku berdasarkan ISBN. Di baris perintah, `--force` tetap mengimpornya.
+
+### Jika Anda menambahkan makalah lagi di Zotero
+
+Impor lagi. Yang sudah pernah diimpor tetap seperti keadaannya di Lanti. Perubahan yang Anda buat di Zotero pada item yang sudah diimpor tidak ikut terbawa. Item yang Anda hapus di Lanti akan muncul lagi jika masih ada di Zotero, jadi hapus juga di sana.
+
+File yang sebelumnya tidak ditemukan akan ditambahkan jika sekarang sudah ada. Anotasi dan catatannya sudah ada di Lanti. Jika hasil impor menyebutkan ada file yang hilang, kembalikan file itu di Zotero, lalu impor lagi.
+
+## Menambahkan makalah
+
+Seret, tempel, atau klik sekali di browser. Lanti mencarikan detailnya untuk Anda.
+
+### Seret PDF
+
+Seret satu atau beberapa PDF ke atas jendela. Sebelum Anda melepasnya, Lanti menunjukkan ke mana PDF itu akan masuk:
+
+- Di atas daftar makalah: ke koleksi yang sedang dibuka.
+- Di atas koleksi di sebelah kiri: ke koleksi itu.
+- Di atas proyek lain di sebelah kiri: ke proyek itu.
+- Di atas item yang belum punya PDF: menjadi lampirannya.
+- Di atas “Buka saja” di sebelah kanan: hanya dibuka, tidak ditambahkan ke pustaka.
+
+Lanti menyalin PDF-nya dan membiarkan file asli di tempatnya.
+
+Setelah itu, Lanti mencari tahu makalah apa ini dan mencarikan detailnya. PDF dari arXiv memuat nomornya di halaman pertama, jadi nomor itu langsung dipakai. Untuk PDF lainnya, isi 5 halaman pertamanya dikirim ke layanan pengenalan Zotero. Anda dapat [menonaktifkannya](https://lanti.reify.ing/id/docs/privacy/). Jika Anda menyeret banyak PDF sekaligus, semuanya diproses satu per satu. Jika Anda keluar sebelum selesai, Lanti bertanya dulu, dan dapat keluar sendiri setelah semuanya selesai.
+
+### Tambahkan satu folder penuh
+
+Pilih “File › Impor folder berisi PDF…”, atau seret foldernya ke atas jendela. Lanti memberi tahu dulu berapa PDF yang ditemukan. Setelah Anda menyetujui, Lanti menyalin semuanya ke proyek saat ini, dan folder di dalamnya menjadi koleksi.
+
+Folder aslinya tetap seperti semula dan tidak menjadi proyek. Untuk memakai folder langsung di tempatnya, [tambahkan sebagai proyek](https://lanti.reify.ing/id/docs/library/#projects). Jika nanti Anda mengimpor folder yang sama lagi, hanya yang baru yang ditambahkan.
+
+### Tempelkan nomor atau alamat
+
+Tempelkan di pustaka, atau klik “Tambah…” lalu ketikkan. Lanti memahami:
+
+- DOI, misalnya `10.1109/CVPR.2016.90`
+- ID arXiv, misalnya `1706.03762`, atau versi tertentu: `1706.03762v7`
+- ISBN
+- Alamat web DOI dan makalah arXiv
+- Alamat web PDF
+
+Dengan ID arXiv, PDF-nya ikut diunduh. Dengan DOI, hanya detailnya yang didapat: seret sendiri PDF-nya ke item tersebut.
+
+### Impor file referensi
+
+Seret file yang diekspor dari perangkat lunak lain atau dari basis data, atau tempelkan isinya. Lanti melihat isinya, jadi ekstensi file yang salah tidak menjadi masalah.
+
+- **Format umum:** BibTeX, RIS, CSL JSON, EndNote, PubMed (nbib), RefWorks, Web of Science
+- **Katalog perpustakaan:** MARC, MARCXML, MAB2, MODS, METS
+- **Lainnya:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON dari DataCite dan OpenAlex, penanda yang diekspor dari browser
+
+Kunci sitasi di BibTeX dipertahankan jika memungkinkan. File harus memakai UTF-8. Saat menambahkan dari file referensi, Lanti tidak terhubung ke internet dan tidak mengunduh PDF. Jika file berisi bidang yang tidak punya tempat di pustaka, Lanti menyebutkan bidang mana saja yang tidak disimpan.
+
+### Buka tanpa menambahkan
+
+File `.bib`, RIS, atau sejenisnya juga dapat dibuka begitu saja tanpa ditambahkan ke pustaka: letakkan di “Buka saja” di sebelah kanan, atau gunakan “File › Buka…”. Setelah itu Anda dapat:
+
+- Mengubah bidang dan kunci sitasi, lalu menyimpan dengan ⌘S (Ctrl+S). Di file `.bib`, hanya bagian yang Anda ubah yang ditulis ulang, jadi komentar dan tata letaknya tetap. Format lain disimpan sebagai file `.bib` baru.
+- Mengonversinya ke BibTeX, RIS, CSL JSON, atau EndNote XML. Jika ada yang tidak dapat dimuat, Anda melihat daftarnya sebelum file disimpan.
+- Mencari duplikat, dan memberi entri kunci sitasi dengan satu aturan yang sama.
+- Menambahkan sebagian atau semua entri ke pustaka.
+
+Agar file ini terbuka dengan klik dua kali, centang jenis yang Anda inginkan di “Pengaturan › Umum”. Aplikasi yang Anda bangun sendiri tidak punya pilihan ini.
+
+### Mulai dari item kosong
+
+Pilih jenisnya di “File › Item baru”, misalnya artikel jurnal, buku, atau disertasi, lalu isi detailnya di sebelah kanan. Tekan Tab untuk pindah ke bidang berikutnya. Begitu ada judul atau penulis, Lanti menawarkan kunci sitasi yang sesuai.
+
+### Item yang perlu dilengkapi
+
+Jika PDF tidak dikenali, atau Anda sedang offline saat menambahkannya, PDF itu tetap ditambahkan dan ditandai “Perlu dilengkapi”. Pilih itemnya, lalu:
+
+- klik “Coba lagi” untuk mencari detailnya sekali lagi, atau
+- isi sendiri detailnya.
+
+DOI, ID arXiv, dan ISBN memerlukan jaringan. Jika Anda sedang offline, tidak ada yang ditambahkan, dan Anda dapat mengeklik “Coba lagi” nanti.
+
+Setelah itu, kunci sitasi tidak berubah sendiri. Lanti menanyakan apakah Anda ingin memakai kunci yang baru.
+
+### Makalah yang sudah Anda punya
+
+- **Makalah yang sama.** Jika file, DOI, atau ID arXiv-nya sama, atau untuk buku ISBN-nya sama, makalah tidak ditambahkan lagi dan Anda dibawa ke yang sudah ada. Jika memang ingin punya dua, klik “Tetap tambahkan”.
+- **Mungkin makalah yang sama.** Jika judul, penulis pertama, dan tahunnya sama, makalah tetap ditambahkan, dan Lanti memberi tahu makalah mana yang mirip.
+- **Versi lain dari makalah arXiv.** Lanti menanyakan apakah PDF-nya diganti atau keduanya disimpan. Jika diganti, anotasi Anda pindah mengikuti letak teksnya yang baru. Anotasi yang teksnya tidak ditemukan ditandai “Tidak ditemukan letaknya”.
+
+## Menyimpan dari browser
+
+Buka halaman makalah di Safari, Chrome, atau Firefox, klik ekstensinya, lalu pastikan tempat menyimpannya. Makalah langsung masuk ke pustaka, dan PDF-nya menyusul.
+
+### Instal ekstensi
+
+**Safari:** ekstensinya sudah termasuk dalam Lanti untuk macOS. Buka Lanti sekali, lalu centang ekstensinya di pengaturan Safari, di bagian Ekstensi. Anda memerlukan Safari 18.4 atau yang lebih baru.
+
+**Chrome dan Firefox:** ekstensinya belum tersedia di toko ekstensi. Untuk sementara, bangun dari [kode sumbernya](https://github.com/ifsheldon/lanti/tree/lanti/extension). Anda memerlukan Node.js, `jq`, `rsync`, dan `rsvg-convert`:
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
+extension/build.sh
+```
+
+Hasilnya ada di `target/extension/chrome` dan `target/extension/firefox`.
+
+- **Chrome:** buka `chrome://extensions`, aktifkan Mode developer, klik “Load unpacked”, lalu pilih folder `chrome`.
+- **Firefox:** buka `about:debugging`, pilih “Firefox ini”, klik “Muat Pengaya Sementara…”, lalu pilih `manifest.json` di folder `firefox`. Setiap kali Firefox dimulai ulang, ekstensi ini perlu dimuat lagi.
+
+### Simpan makalah
+
+1. Di halaman makalah, klik tombol ekstensi.
+2. Periksa makalah dan koleksi tujuannya. Jika mau, pilih koleksi lain atau tambahkan tag.
+3. Klik “Simpan”, atau tekan Return.
+
+Tidak ada yang ditulis sebelum Anda menyimpan. Tekan Esc untuk membatalkan.
+
+Di Chrome dan Edge, saat pertama kali Anda mengeklik tombolnya, ekstensi meminta izin untuk membaca halaman yang Anda kunjungi. Sebelum Anda setuju, tidak ada yang dibaca.
+
+Makalah masuk ke proyek dan koleksi yang terakhir Anda pakai di Lanti. Jika Lanti tidak terbuka, ekstensi menanyakan apakah Lanti perlu dibuka.
+
+Jika PDF dibuka langsung di Firefox, semua ini ditanyakan di jendela kecil terpisah.
+
+### Simpan beberapa sekaligus
+
+Di halaman hasil pencarian atau daftar isi jurnal, tombol ekstensi menampilkan daftar makalah di halaman itu. Centang yang Anda inginkan. Makalah yang sudah ada di pustaka diberi tanda.
+
+### Makalah yang sudah Anda punya
+
+Ekstensi memberi tahu Anda dan memberi pilihan: tambahkan atau ganti PDF-nya, ambil versi yang lebih baru, simpan keduanya, simpan salinan lain, atau biarkan semuanya apa adanya.
+
+### Halaman web biasa
+
+Jika di halaman itu tidak ada makalah yang dapat dibaca ekstensi, pilih “Simpan sebagai halaman web” untuk menyimpan judul, alamat, dan tanggalnya. Lanti tidak menyimpan tangkapan halaman web.
+
+### Simpan tanpa membuka jendela
+
+Aktifkan “Tetap di latar belakang” di “Pengaturan › Umum”. Setelah itu, Anda tetap dapat menyimpan dari browser meskipun jendela Lanti sudah ditutup. Lanti mulai saat Anda masuk ke komputer, dengan ikon di bilah menu atau baki sistem; dari ikon itu Anda dapat keluar dari Lanti.
+
+### Berdampingan dengan ekstensi Zotero
+
+Ekstensi Lanti dibuat berdasarkan ekstensi Zotero dan mengenali situs yang sama. Keduanya memakai port yang berbeda, jadi Anda dapat menginstal kedua-duanya.
+
+## Menata pustaka
+
+Pustaka terdiri atas tiga bagian: koleksi dan tag di kiri, daftar makalah di tengah, dan detail makalah yang dipilih di kanan.
+
+### Koleksi
+
+Koleksi adalah folder, dan dapat berisi koleksi lain.
+
+- **Membuat koleksi:** klik kanan di bagian kiri, lalu pilih “Koleksi baru”.
+- **Memasukkan makalah:** seret makalah dari daftar ke koleksinya, atau potong lalu tempel.
+- **Mengeluarkan makalah:** klik kanan makalahnya, lalu pilih “Keluarkan dari ‘…’”. Makalah tetap ada di pustaka, hanya tidak lagi di koleksi ini.
+
+Nama koleksi tidak boleh berisi `/ \ : * ? " < > |`, supaya foldernya dapat dipakai di semua sistem.
+
+### Satu makalah di beberapa koleksi
+
+Gunakan tautan. Klik kanan makalahnya, pilih “Tambahkan tautan ke”, lalu pilih koleksi. Atau tahan Alt (Option di Mac) saat Anda melepas makalah di atas koleksi.
+
+Tautan adalah makalah yang sama. Dari koleksi mana pun Anda membukanya, sorotan dan perubahan Anda ada di semuanya.
+
+**Lain halnya dengan salinan.** Salinan adalah item lain dengan kunci sitasinya sendiri, dan sejak itu keduanya berjalan sendiri-sendiri.
+
+Menekan Delete pada tautan di dalam koleksi hanya menghapus tautannya. Makalahnya tetap ada.
+
+### Tag
+
+Tambahkan dan hapus tag di bagian detail di kanan. Klik tag di bagian kiri untuk menampilkan hanya makalah yang memilikinya.
+
+### Pencarian
+
+Tekan ⌘F (Ctrl+F di Windows dan Linux), lalu ketik: daftar menyempit selagi Anda mengetik. Pencarian mencakup judul, penulis, editor, tahun, nama jurnal atau konferensi, penerbit, tag, dan kunci sitasi. Jika Anda mengetik beberapa kata, semuanya harus cocok. Huruf besar-kecil dan tanda aksen tidak berpengaruh.
+
+Makalah berbahasa Tionghoa dapat dicari dengan pinyin. Untuk 《深度学习综述》, semua ini bisa:
+
+- suku kata lengkap: `shendu xuexi`, `shenduxuexi`
+- huruf awal: `sdxx`
+
+Pencarian ini mencakup detail makalah, bukan isi teksnya. Untuk mencari di dalam teks banyak PDF, gunakan [`lanti grep`](https://lanti.reify.ing/id/docs/cli/#pdf) di baris perintah.
+
+### Kolom
+
+Klik kanan judul kolom untuk:
+
+- memilih kolom yang ditampilkan; yang jarang dipakai ada di “Kolom lainnya”
+- menyesuaikan lebar kolom dengan isinya
+- membatasi kolom tanggal pada rentang tertentu, misalnya 2020 sampai 2023
+
+Klik judul kolom untuk mengurutkan, dan seret untuk memindahkan kolomnya.
+
+### Detail
+
+Klik bidang mana pun untuk mengubahnya. Perubahan tersimpan begitu Anda selesai. Klik kanan nama bidang untuk memilih mana yang ditampilkan.
+
+Jika beberapa makalah dipilih (Shift-klik, atau ⌘/Ctrl-klik), Anda dapat menyalin BibTeX atau kunci sitasinya sekaligus, atau menandai semuanya sudah dibaca.
+
+### Beberapa proyek
+
+Proyek adalah folder dengan makalah dan koleksinya sendiri. Anda bisa menyimpan bacaan umum di satu proyek, dan bahan untuk sebuah artikel di folder artikel itu sendiri.
+
+- **Menambahkan proyek:** pilih “Tambahkan proyek…” di menu proyek di kiri atas, lalu pilih folder mana pun. Jika folder itu sudah merupakan proyek, Lanti langsung memakainya. Jika belum, folder `refs` dan file proyek dibuat di dalamnya, dan file Anda yang lain tidak disentuh. PDF yang sudah ada di folder itu tidak otomatis ditambahkan: [impor PDF-nya](https://lanti.reify.ing/id/docs/add/#folder).
+- **Berganti proyek:** di menu yang sama.
+- **Memindahkan atau menyalin makalah:** potong atau salin, beralih ke proyek lain, lalu tempel. Detail, PDF, dan anotasinya ikut. Makalah yang sudah ada di proyek tujuan tidak ditambahkan lagi.
+
+Tautan juga dapat mengarah ke makalah di proyek lain. Jika Anda kemudian membagikan proyek ini saja, makalah itu tidak ada di dalamnya, dan Lanti mengingatkan Anda.
+
+### Hapus
+
+Tekan Delete dan makalah hilang dari daftar. Anda punya waktu 6 detik untuk mengurungkannya. Setelah itu, seluruh foldernya dipindahkan ke Tempat Sampah (Recycle Bin di Windows), dan dari sana masih dapat dikembalikan. Jika Anda keluar atau berganti proyek, folder itu langsung dipindahkan.
+
+Menghapus koleksi juga menghapus makalah di dalamnya, kecuali yang juga ditautkan di koleksi lain.
+
+## Membaca dan memberi anotasi
+
+Klik dua kali sebuah makalah untuk membukanya. Yang Anda tambahkan langsung tersimpan, dan PDF-nya sendiri tidak pernah berubah.
+
+### Rak baca
+
+Rak baca adalah tab kedua. Isinya makalah yang sedang Anda baca beserta halaman terakhirnya, diikuti makalah baru yang belum dibuka. Setiap proyek punya satu baris. Klik sebuah makalah untuk kembali ke tempat terakhir Anda membaca.
+
+Makalah dianggap sedang dibaca begitu Anda membukanya. Jika sudah selesai, klik kanan makalahnya dan pilih “Tandai sudah dibaca”, dan makalah itu keluar dari rak.
+
+### Memberi anotasi
+
+Pilih teks, lalu klik “Sorot” di bilah alat. Atau pilih alatnya dulu, baru tandai teksnya.
+
+- **Pada teks:** sorot, garis bawah, garis bawah bergelombang, coret
+- **Pada halaman:** catatan, gambar, persegi panjang, elips, garis, panah, kotak teks
+
+Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya. Di “Warna lain…” Anda dapat meracik warna sendiri. Tekan ⌘Z (Ctrl+Z) untuk mengurungkan.
+
+“Tampilan › Catatan” membuka daftar semua anotasi per halaman di sebelah kanan, termasuk yang ditambahkan agen AI. Jika anotasinya berasal dari lebih dari satu nama, Anda dapat menampilkan satu nama saja.
+
+Anotasi disimpan di samping makalahnya, di `annotation.jsonc`. Formatnya dijelaskan di [Folder proyek](https://lanti.reify.ing/id/docs/files/#annotations).
+
+### Anotasi yang sudah ada di PDF
+
+Anotasi orang lain di dalam PDF tampil seperti biasa, tetapi tidak dapat diubah. Untuk mengolahnya, tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu jalankan “Salin anotasi milik PDF ke pustaka”.
+
+### Bertukar anotasi dengan perangkat lunak PDF lain
+
+- **Untuk orang lain:** “File › Ekspor › PDF dengan anotasi…” membuat PDF baru dengan anotasi Anda tergambar di halamannya. Semua pembaca PDF dapat menampilkannya.
+- **Untuk perangkat lunak lain:** “File › Ekspor › Anotasi (XFDF)…”. XFDF adalah format standar untuk anotasi, dan banyak program PDF dapat mengimpornya.
+- **Memasukkan anotasi:** “File › Impor anotasi…”, lalu pilih file XFDF atau PDF. Anda juga dapat meletakkan file `.xfdf` di atas makalah.
+
+Anotasi yang sudah ada dilewati dan tidak pernah menjadi ganda, dan perubahan Anda sendiri dipertahankan.
+
+### Melihat rujukan tanpa meninggalkan halaman
+
+Arahkan penunjuk ke sebuah sitasi, atau ke tautan menuju gambar, tabel, persamaan, atau bagian lain, dan Lanti langsung menampilkannya di situ. Untuk sitasi, yang tampil adalah entrinya di daftar pustaka makalah. Klik tautannya untuk pergi ke sana.
+
+Ini berfungsi di PDF yang memiliki tautan semacam itu. Jika makalahnya tidak punya, tidak ada yang ditampilkan.
+
+### Split view dan jendela
+
+- Seret sebuah tab ke sisi kiri atau kanan halaman untuk melihat dua makalah berdampingan.
+- Untuk melihat satu makalah di kedua sisi, tekan ⌥⌘N (Alt+Shift+N), lalu pilih “Dokumen ini”. Klik kanan sitasi atau tautan ke gambar, lalu pilih “Buka dalam split view” untuk melihatnya di sisi lain.
+- Seret tab ke luar jendela untuk membukanya di jendela sendiri. Makalah yang terbuka di dua jendela menampilkan anotasi yang sama di keduanya. Anda juga dapat mengeklik kanan tabnya dan memilih “Pindahkan ke jendela baru”.
+- Tab dapat diletakkan di atas, bawah, kiri, atau kanan, dan bilah alat di atas atau di bawah halaman. Klik kanan bagian kosong salah satunya untuk memilih.
+- Jika banyak tab terbuka, tekan ⇧⌘A (Ctrl+Shift+O) untuk mencarinya.
+
+### Warna halaman
+
+“Tampilan” di bilah alat mengubah warna kertas dan teks: asli, gelap, hitam, salju, sepia, atau warna Anda sendiri. Ini hanya untuk membaca. Filenya tetap seperti semula, dan pencetakan serta ekspor memakai warna asli.
+
+“Tampilan › Mode baca” menyusun ulang teks dalam satu kolom, cocok untuk jendela yang sempit.
+
+### Makalah hasil pindaian
+
+Saat Anda membuka hasil pindaian, Lanti mengenali teksnya secara otomatis, sehingga Anda dapat memilih, mencari, dan menyorotnya. Semua ini berlangsung di komputer Anda. Di Windows dan Linux, model berukuran 31 MB diunduh saat pertama kali digunakan.
+
+Untuk makalah di pustaka, teksnya disimpan di folder makalah itu, jadi tidak perlu dikenali lagi, baik di komputer ini maupun di komputer lain yang disinkronkan.
+
+### Mengedit PDF
+
+Lanti juga merupakan editor PDF lengkap: ubah teks, tambahkan gambar, tanda tangani, isi formulir, sensor bagian tertentu, pangkas, serta tambah dan hapus halaman.
+
+- **Makalah di pustaka:** klik “Edit” di bilah alat. Perubahan Anda disimpan sebagai salinan, di folder `assets/` milik makalah itu kecuali Anda memilih tempat lain. PDF aslinya tidak berubah.
+- **PDF lain:** edit dan simpan langsung.
+
+## Mengutip
+
+Setiap makalah punya kunci sitasi, misalnya `vaswani2017attention`. Dengan kunci itu Anda merujuk ke makalahnya saat menulis, dan BibTeX yang mengurus daftar pustakanya.
+
+### Salin
+
+Pilih sebuah makalah, lalu klik “Salin kunci sitasi” atau “Salin BibTeX” di bagian detail. Keduanya juga ada di menu klik kanan. Jika beberapa makalah dipilih, semuanya disalin; kuncinya dipisahkan dengan koma, siap dipakai di `\cite{}`.
+
+### Ekspor seluruh proyek
+
+“File › Ekspor BibTeX…” menulis seluruh proyek ke satu file `.bib`. Isinya selalu semua makalah, koleksi mana pun yang sedang Anda lihat.
+
+Baris perintah dapat melakukan hal yang sama, jadi Anda dapat memasukkannya ke skrip yang membangun artikel Anda:
+
+```sh
+lanti lib bib -o references.bib
+```
+
+### Di tulisan Anda
+
+**LaTeX**
+
+```tex
+The Transformer relies on attention alone~\cite{vaswani2017attention}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+```
+
+**Typst**
+
+```typ
+The Transformer relies on attention alone @vaswani2017attention.
+
+#bibliography("references.bib")
+```
+
+**Markdown (Pandoc, Quarto)**
+
+```md
+The Transformer relies on attention alone [@vaswani2017attention].
+```
+
+Tampilan sitasi ditentukan oleh alat-alat ini. Lanti tidak punya plugin untuk Word, LibreOffice, atau Google Docs, dan tidak memformat daftar pustaka sendiri.
+
+### Melompat antara TeX dan PDF
+
+Jika Anda menulis dengan LaTeX, Lanti dapat menampilkan artikel yang sedang Anda tulis dan menyelaraskannya dengan editor Anda. Bangun artikelnya dengan `-synctex=1`; `latexmk -synctex=1` juga bisa.
+
+- **Dari PDF ke sumbernya:** tahan ⇧⌘ (Ctrl+Shift) lalu klik, atau klik kanan dan pilih “Lompat ke sumber TeX”. Pilih dulu editor Anda di “Pengaturan › Pembaca”: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX, atau program lain.
+- **Dari sumber ke PDF:** atur editor Anda agar menjalankan perintah ini, dengan variabel editor itu sendiri untuk nama file dan nomor baris:
+
+```sh
+lanti synctex forward --open --source main.tex --line 42 main.pdf
+```
+
+### Kunci sitasi
+
+Kunci dibuat saat Anda menambahkan makalah: nama belakang penulis pertama, tahun, dan kata bermakna pertama dari judulnya. Nama dan judul berbahasa Tionghoa memakai pinyin. Jika kunci itu sudah dipakai, `a` atau `b` ditambahkan.
+
+Setelah itu, kunci tidak pernah berubah sendiri, karena mungkin sudah Anda pakai di tulisan.
+
+Untuk mengubahnya, klik kunci sitasi di bagian detail, ketik kunci baru, lalu tekan Return. Folder, nama PDF, dan kunci di BibTeX berubah bersamaan. Naskah Anda perlu Anda perbarui sendiri.
+
+Kunci boleh berisi huruf, angka, `_`, `-`, dan `.`, serta harus diawali huruf atau angka.
+
+### Mengubah detail
+
+Edit di bagian detail, atau buka `ref.bib` di folder item dengan editor apa pun. Lanti tidak menimpa perubahan Anda dengan data yang ditemukannya di internet.
+
+Kata dalam judul yang huruf besarnya harus dipertahankan perlu diapit kurung kurawal, seperti `{BERT}`. Begitulah aturan di BibTeX.
+
+## Folder proyek
+
+Proyek adalah folder biasa, dan file di dalamnya adalah pustaka itu sendiri. Tidak ada basis data yang tersembunyi di tempat lain. Edit dengan editor, olah dengan skrip, atau biarkan agen AI mengubahnya, dan Lanti langsung menampilkan hasilnya.
+
+### Susunannya
+
+```
+my-research/
+  lanti.toml                      penanda proyek, berisi pengaturannya
+  refs/                           semua makalah ada di sini
+    transformers/                 sebuah koleksi
+      vaswani2017attention/       sebuah makalah, dinamai dengan kunci sitasinya
+        vaswani2017attention.pdf
+        ref.bib                   detailnya
+        metadata.toml             tag dan waktu ditambahkan
+        lock.toml                 asal PDF dan checksum-nya
+        annotation.jsonc          anotasi
+        assets/                   catatan, salindia, video
+    course/week1/                 koleksi lain
+      vaswani2017attention/
+        link.toml                 tautan ke makalah di atas
+```
+
+Naskah dan kode Anda juga boleh disimpan di folder proyek. Lanti hanya mengurus `refs/`.
+
+### Setiap file
+
+| File | Isinya | Boleh saya edit? |
+|---|---|---|
+| `KEY.pdf` | Makalahnya | Sebaiknya jangan: letak anotasi jadi tidak tepat lagi |
+| `ref.bib` | Satu entri BibTeX | Ya |
+| `metadata.toml` | Tag dan waktu ditambahkan | Ya |
+| `annotation.jsonc` | Anotasi | Ya |
+| `KEY.pdf.ocr.json` | Teks yang dikenali dari hasil pindaian | Ditulis oleh Lanti |
+| `assets/` | Hal lain tentang makalah ini | Ya, isi sesuka Anda |
+| `lock.toml` | Alamat unduhan dan checksum setiap PDF | Ditulis oleh Lanti |
+| `link.toml` | Mengarah ke item di koleksi lain | Ditulis oleh Lanti |
+
+Setelah mengedit, periksa apakah semuanya masih dapat dibaca:
+
+```sh
+lanti lib check
+```
+
+Ubah kunci sitasi di aplikasi atau dengan `lanti lib rename`, bukan dengan mengganti nama foldernya: kunci itu tertulis di beberapa file.
+
+### Detail
+
+```bibtex
+@misc{vaswani2017attention,
+  author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
+  title = {Attention {Is} {All} {You} {Need}},
+  year = {2017},
+  doi = {10.48550/arXiv.1706.03762},
+}
+```
+
+Satu file berisi satu entri, dan kuncinya sama dengan nama foldernya. Tulis huruf beraksen dan aksara Tionghoa apa adanya.
+
+### Tag
+
+```toml
+tags = ["nlp", "baca saksama"]
+track = ["notes.md"]
+added = 2026-12-22T13:32:53Z
+```
+
+`track` boleh tidak ada. File di `assets/` yang dicantumkan di situ juga mendapat checksum di `lock.toml`.
+
+### Anotasi
+
+Setiap anotasi ditulis di barisnya sendiri, jadi Git menunjukkan mana yang ditambahkan atau diubah.
+
+```json
+{
+  "version": 1,
+  "annotations": [
+    {"id": "2tpc", "file": "vaswani2017attention.pdf", "page": 2, "kind": "highlight", "color": "#ffb702", "quads": [[209.84, 481.27, 363.91, 481.27, 209.84, 492.23, 363.91, 492.23]], "quote": "the Transformer, a model architecture", "comment": "gagasan utama", "by": "Claude", "created": "2026-12-22T13:32:54Z"}
+  ]
+}
+```
+
+- `quote` adalah teks yang ditandai, `comment` komentarnya, dan `by` siapa yang menambahkannya.
+- Letak, seperti `quads`, memakai koordinat PDF itu sendiri. Untuk menambahkan anotasi, [`lanti annotate`](https://lanti.reify.ing/id/docs/agents/#annotate) lebih mudah karena letaknya dihitungkan untuk Anda.
+- Anda dapat menulis komentar dengan `//`. Komentar yang berada di barisnya sendiri dipertahankan.
+
+Untuk melihat format lengkap salah satu file ini, jalankan misalnya:
+
+```sh
+lanti schema annotation.jsonc
+```
+
+### Yang tidak ada di proyek
+
+Halaman terakhir yang Anda baca, apa yang sudah Anda baca, tata letak jendela dan daftar, serta pengaturan Anda hanya disimpan di komputer ini, di luar proyek. Jika semua itu hilang, makalah dan anotasi Anda tetap ada.
+
+| Sistem | Pengaturan | Lainnya | Log |
+|---|---|---|---|
+| macOS | `~/Library/Application Support/reifying.lanti` | folder yang sama | `~/Library/Logs/reifying.lanti` |
+| Windows | `%APPDATA%\reifying.lanti` | `%LOCALAPPDATA%\reifying.lanti` | `Logs` di folder sebelumnya |
+| Linux | `~/.config/reifying.lanti` | `~/.local/state/reifying.lanti` | `logs` di folder sebelumnya |
+
+Untuk menampilkan lokasinya di komputer Anda, jalankan:
+
+```sh
+lanti paths
+```
+
+- **Pengaturan** ada di `settings.toml`. Semuanya tercantum di situ dengan nilai bawaan dan penjelasannya, termasuk beberapa yang tidak ada di jendela Pengaturan. Edit filenya, dan perubahannya terlihat saat Anda kembali ke jendela Lanti.
+- **Log** menyimpan 3 hari terakhir. Anda dapat mengubahnya di “Pengaturan › Pemecahan masalah”.
+
+## Sinkronisasi dan cadangan
+
+Pustaka Anda adalah sebuah folder, jadi sinkronkan dengan cara yang sama seperti file Anda yang lain. Lanti tidak punya sinkronisasi sendiri, dan tidak memakai akun.
+
+### Dengan penyimpanan cloud
+
+Letakkan folder proyek di iCloud Drive, OneDrive, Dropbox, atau layanan lain. Di komputer Anda yang lain, tunggu sampai semua filenya ada, lalu pilih “Tambahkan proyek…” di menu proyek dan pilih foldernya.
+
+Jika Anda menganotasi makalah yang sama di dua komputer pada waktu yang sama, sebagian besar penyimpanan cloud menyimpan dua versi filenya. Tunggu sampai sinkronisasi selesai sebelum berpindah komputer.
+
+### Dengan Git
+
+Selain PDF dan file yang Anda tambahkan sendiri, semua yang ditulis Lanti berupa teks. Karena setiap anotasi dan setiap bidang BibTeX punya barisnya sendiri, Anda langsung melihat apa yang berubah, dan penggabungan jarang menimbulkan konflik.
+
+Pada umumnya, PDF makalah tidak seharusnya ada di repositori publik. Minta Git mengabaikannya saat Anda membuat proyek:
+
+```sh
+lanti lib init --gitignore
+```
+
+Jika proyeknya sudah ada, tambahkan baris ini ke `.gitignore`:
+
+```
+/refs/**/*.pdf
+```
+
+Siapa pun yang mendapat repositorinya kemudian dapat menjalankan perintah di bawah ini. PDF yang berasal dari web diunduh lagi dari alamat yang sama dan diperiksa apakah filenya memang sama:
+
+```sh
+lanti lib fetch
+```
+
+PDF yang Anda seret sendiri tidak punya alamat, jadi kirimkan dengan cara lain.
+
+### Berbagi dengan orang lain
+
+Bagikan foldernya atau repositori Git-nya. Setiap anotasi mencantumkan siapa yang menambahkannya, dengan nama di “Pengaturan › Umum”. Lanti tidak punya fitur kerja sama lainnya.
+
+### Yang tidak ikut
+
+Halaman terakhir yang Anda baca dan apa yang sudah Anda baca diingat terpisah di setiap komputer.
+
+### Cadangan
+
+Cukup cadangkan folder proyeknya. Lanti masih baru, jadi pastikan Anda punya cadangan.
+
+## Bekerja dengan agen AI
+
+Lanti dilengkapi perintah `lanti`, yang dipakai agen AI seperti Codex dan Claude Code untuk mencari makalah, membacanya, dan menyorot bagian teks. Yang mereka tambahkan langsung muncul di makalah yang sedang Anda buka, lengkap dengan nama mereka.
+
+Lanti sendiri tidak berisi AI dan tidak pernah mengirim makalah Anda ke model apa pun. Apakah agen AI mengirim yang dibacanya ke penyedianya, itu bergantung pada agen yang Anda pakai.
+
+### Penyiapan
+
+Di “Pengaturan › Umum”, bagian “Baris perintah dan agen AI” menginstal dua hal:
+
+- **Perintah `lanti`.** Di macOS, Anda menginstal dan menghapusnya di sini. Di Linux dan Windows, perintah ini diinstal bersama aplikasinya.
+- **Skill untuk agen AI.** Petunjuk yang memberi tahu agen AI cara memakai Lanti. Disimpan di `~/.claude/skills` (Claude Code) dan `~/.agents/skills` (Codex dan lainnya), dan diperbarui bersama aplikasi.
+
+Lanti juga menanyakan keduanya saat pertama kali dibuka. Untuk menginstal skill dari baris perintah:
+
+```sh
+lanti skill install
+```
+
+Jika agen AI Anda tidak mendukung skill, minta agen itu menjalankan `lanti --help`.
+
+### Coba
+
+Buka agen AI Anda di folder proyek, lalu minta dengan kata-kata biasa:
+
+- “Tambahkan 1706.03762 dari arXiv ke koleksi transformers.”
+- “Makalah apa saja tentang reinforcement learning sejak 2020 yang saya punya?”
+- “Baca @vaswani2017attention, sorot bagian yang membahas biaya pelatihan, dan tambahkan komentar.”
+- “Periksa setiap sitasi di draf.tex. Apakah makalahnya memang menyatakan itu?”
+- “Kelompokkan makalah yang belum saya baca ke dalam koleksi menurut topik.”
+
+### Menyorot kalimat
+
+```sh
+lanti annotate @vaswani2017attention --page 2 \
+  --quote "the Transformer, a model architecture" \
+  --comment "gagasan utama" --by Claude
+```
+
+- Setelah `@` tulis kunci sitasinya.
+- `--quote` adalah teks dari makalah. Lanti mencari letaknya. Jika teks itu tidak ada, atau muncul lebih dari sekali, Anda mendapat pesan kesalahan dan tidak ada yang ditulis.
+- `--page` boleh tidak diisi. Tanpa itu, seluruh makalah dicari.
+- `--by` adalah nama agen AI, supaya Anda dapat membedakan anotasinya dari anotasi Anda.
+- `--kind` juga dapat diisi `underline`, `squiggly`, `strikeout`, atau `note` (yang memerlukan `--comment`), dan `--color` mengubah warnanya.
+
+Menampilkan semua anotasi di sebuah makalah:
+
+```sh
+lanti annotations @vaswani2017attention
+```
+
+### Membaca dan menulis file
+
+Tidak ada perintah untuk mengubah tag atau detail, atau untuk menulis catatan. Agen AI langsung mengedit file di [folder proyek](https://lanti.reify.ing/id/docs/files/), lalu menjalankan `lanti lib check` untuk memastikan semuanya beres.
+
+### Yang tidak dapat dirusak agen AI
+
+- Perintah `lanti` tidak pernah mengubah PDF makalah. Hasil edit masuk ke salinan, dan keluaran perintah tidak dapat menggantikan file yang disimpan Lanti bersama makalah.
+- Perintah yang mengubah pustaka menerima `--dry-run`, yang hanya memberi tahu apa yang akan terjadi.
+- Jika proyeknya ada di Git, Anda dapat melihat semua yang diubah agen AI, dan mengembalikannya.
+
+## Baris perintah
+
+Hampir semua yang dapat dilakukan aplikasi dengan pustaka Anda juga dapat dilakukan perintah `lanti` tanpa membuka jendela. Untuk menginstalnya, lihat [Bekerja dengan agen AI](https://lanti.reify.ing/id/docs/agents/#setup), atau [Mulai menggunakan Lanti](https://lanti.reify.ing/id/docs/#cli-only) untuk perintahnya saja tanpa aplikasi.
+
+Setiap perintah punya penjelasannya sendiri, misalnya `lanti lib add --help`. `lanti --help` menampilkan daftar semuanya.
+
+### Membuat proyek
+
+```sh
+cd my-research
+lanti lib init --gitignore
+```
+
+Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, sekarang memakai proyek ini, mirip dengan Git. Dari tempat lain, sebutkan proyeknya dengan `--project FOLDER`. `--global` berarti pustaka utama Anda.
+
+### Pustaka
+
+| Perintah | Fungsinya |
+|---|---|
+| `lanti lib add SUMBER…` | Menambahkan makalah: PDF, DOI, ID arXiv, ISBN, alamat web, file referensi |
+| `lanti lib list` | Menampilkan daftar makalah, bisa disaring menurut koleksi, tag, penulis, tahun, atau tanggal |
+| `lanti lib search KATA…` | Mencari judul, penulis, tahun, jurnal atau konferensi, tag, dan kunci sitasi |
+| `lanti lib show KEY` | Semua informasi tentang satu makalah |
+| `lanti lib shelf` | Rak baca: yang sedang Anda baca dan yang baru |
+| `lanti lib bib` | BibTeX seluruh proyek |
+| `lanti lib fetch` | Mengunduh PDF yang tidak ada di komputer ini, dan memeriksanya |
+| `lanti lib complete KEY` | Mencari sekali lagi detail item yang perlu dilengkapi |
+| `lanti lib rename LAMA BARU` | Mengubah kunci sitasi |
+| `lanti lib move KEY… --collection KOLEKSI` | Memindahkan ke koleksi atau proyek lain |
+| `lanti lib copy KEY… --collection KOLEKSI` | Membuat salinan terpisah |
+| `lanti lib link KEY… --collection KOLEKSI` | Menambahkan tautan di koleksi lain |
+| `lanti lib unlink KEY… --collection KOLEKSI` | Mengeluarkan dari koleksi tanpa menghapus |
+| `lanti lib delete KEY…` | Memindahkan makalah atau koleksi ke tempat sampah |
+| `lanti lib collection rename KOLEKSI NAMA` | Mengganti nama koleksi; tautan ke dalamnya ikut menyesuaikan |
+| `lanti lib relocate KEY` | Mencari lagi letak anotasi setelah PDF berubah |
+| `lanti lib export KEY --pdf -o FILE` | Mengekspor PDF beserta anotasinya |
+| `lanti lib import zotero` | Mengimpor dari Zotero |
+| `lanti lib import folder FOLDER` | Menyalin semua PDF di sebuah folder, dengan folder di dalamnya sebagai koleksi |
+| `lanti lib connector` | Menerima makalah dari ekstensi browser tanpa aplikasi |
+| `lanti lib check` | Memeriksa apakah ada masalah di proyek |
+
+Pada `lib search`, tulis beberapa kata tanpa tanda kutip: `lanti lib search attention vaswani`.
+
+Kunci sitasi dapat ditulis `KEY` atau `@KEY`.
+
+Beberapa contoh:
+
+```sh
+lanti lib add arXiv:1706.03762v7 --collection transformers --tag nlp
+lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
+lanti lib list --collection transformers --year 2017- --unread
+lanti lib bib -o references.bib
+```
+
+### File referensi
+
+File `.bib`, RIS, atau file referensi lain yang berdiri sendiri, tanpa proyek.
+
+| Perintah | Fungsinya |
+|---|---|
+| `lanti lib file show FILE` | Menampilkan isinya |
+| `lanti lib file convert FILE -o HASIL.ris` | Menulisnya sebagai BibTeX, RIS, CSL JSON, atau EndNote XML, dan menyebutkan apa yang hilang |
+| `lanti lib file rekey FILE.bib` | Memberi entrinya kunci sitasi seperti kunci Lanti; `--dry-run` hanya menampilkan daftarnya |
+| `lanti lib file edit FILE.bib KEY --set year=2017` | Mengubah satu bidang, tanpa mengubah bagian lain di file |
+| `lanti lib file duplicates FILE` | Makalah yang muncul lebih dari sekali di dalamnya |
+| `lanti default-app` | Aplikasi yang membuka PDF dan file referensi; `--set bib,ris` menjadikannya Lanti |
+
+### Isi makalah
+
+Di perintah mana pun yang menerima PDF, `@KEY` berarti makalah di pustaka Anda. Lokasi file juga bisa dipakai.
+
+| Perintah | Fungsinya |
+|---|---|
+| `lanti text @KEY --pages 3-5` | Mengambil teksnya |
+| `lanti search @KEY "kata"` | Mencari di satu makalah |
+| `lanti grep "kata" "refs/**/*.pdf"` | Mencari di teks banyak PDF |
+| `lanti outline @KEY` | Daftar isinya |
+| `lanti render @KEY --pages 1 -o page.png` | Mengubah halaman menjadi gambar |
+| `lanti annotate @KEY --quote "teks"` | [Menyorot kalimat](https://lanti.reify.ing/id/docs/agents/#annotate) |
+| `lanti annotations @KEY` | Menampilkan daftar anotasi |
+| `lanti annotate export @KEY -o FILE.xfdf` | Mengekspor anotasi |
+| `lanti annotate import FILE --to @KEY` | Mengimpor anotasi |
+| `lanti ocr @KEY` | Mengenali teks di hasil pindaian. Di Windows dan Linux, buka dulu satu hasil pindaian di aplikasi agar modelnya terunduh |
+
+Masih ada puluhan perintah lain untuk PDF pada umumnya: menggabungkan, memisahkan, memutar, mengompresi, mengenkripsi, menandatangani, mengisi formulir, membandingkan dua versi, dan sebagainya. Lihat `lanti --help`. Perintah-perintah itu tidak pernah mengubah PDF di pustaka Anda, dan tidak menimpa file yang disimpan Lanti bersamanya: gunakan `-o` untuk menulis ke file lain.
+
+### Pengaturan dan log
+
+`lanti paths` menampilkan lokasi file pengaturan, log, dan daftar proyek Anda, serta proyek tempat folder saat ini berada. Tambahkan sebuah nama untuk menampilkan satu lokasi saja, misalnya untuk skrip:
+
+```sh
+cat "$(lanti paths settings)"
+tail "$(lanti paths app-log)"
+```
+
+### Pembaruan
+
+Perintah yang disertakan dalam aplikasi diperbarui bersama aplikasinya. Jika Anda menginstal perintahnya saja, `lanti update` menggantinya dengan rilis terbaru, dan `lanti update --check` hanya memberi tahu apakah ada versi baru.
+
+### Dalam skrip
+
+- `--json` menghasilkan JSON. Kesalahan, termasuk opsi yang salah, juga keluar sebagai JSON di standard error, dengan sebuah kode dan sering kali petunjuk.
+- Perintah yang mengubah pustaka menerima `--dry-run`, yang memberi tahu apa yang akan terjadi tanpa mengubah apa pun.
+- `lanti schema lib-list` menjelaskan keluaran `lanti lib list`, begitu pula untuk perintah lain, dan `lanti commands --json` menampilkan daftar semua perintah dan opsi, serta semua kode kesalahan.
+- `lanti batch` membaca banyak tugas dari standard input dan menjalankannya bersamaan.
+- Perintah tidak pernah berhenti untuk bertanya.
+
+| Kode keluar | Artinya |
+|---|---|
+| 0 | Berhasil |
+| 1 | Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, `grep` tidak menemukan apa pun, `lib check` menemukan kesalahan, konversi dengan `--strict` akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki |
+| 2 | Opsi salah, atau proyek, item, atau koleksi itu tidak ada |
+| 3 | File tidak dapat dibaca atau ditulis, atau program lain terus mengubah proyek |
+| 4 | File rusak atau isinya tidak dapat dipahami |
+| 5 | Diperlukan kata sandi |
+| 6 | Kegagalan lain |
+| 7 | Masalah pada pemindai |
+| 8 | Jaringan atau layanan online gagal |
+
+## Pintasan papan ketik
+
+Ini pintasan yang paling sering dipakai. Semuanya ada di “Pengaturan › Pintasan papan ketik”, dan di sana Anda juga dapat mengubahnya.
+
+Tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu ketik nama perintah untuk menemukan apa pun.
+
+### Pustaka
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Cari | ⌘F | Ctrl+F | Ctrl+F |
+| Tambahkan yang Anda salin: nomor, alamat, atau referensi | ⌘V | Ctrl+V | Ctrl+V |
+| Potong, salin makalah yang dipilih | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
+| Pilih semua | ⌘A | Ctrl+A | Ctrl+A |
+| Pindahkan ke Tempat Sampah | ⌫ | Delete | Delete |
+| Urungkan penghapusan, dalam 6 detik | ⌘Z | Ctrl+Z | Ctrl+Z |
+
+### Membaca
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Cari | ⌘F | Ctrl+F | Ctrl+F |
+| Hasil berikutnya, sebelumnya | ⌘G, ⇧⌘G | F3, Shift+F3 | Ctrl+G, Ctrl+Shift+G |
+| Pergi ke halaman | ⌥⌘G | Ctrl+Shift+N | Ctrl+L |
+| Kembali, setelah mengikuti tautan | ⌘[ | Alt+← | Alt+← |
+| Perbesar, perkecil | ⌘+, ⌘- | Ctrl++, Ctrl+- | Ctrl++, Ctrl+- |
+| Sesuaikan lebar | ⌘0 | Ctrl+2 | Ctrl+0 |
+| Mode baca | ⌥⌘R | Ctrl+H | Ctrl+H |
+| Tampilkan atau sembunyikan bilah samping | ⌥⌘1 | F4 | F9 |
+
+### Memberi anotasi
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Sorot | ⌃⌘H | Ctrl+Shift+H | Ctrl+Shift+H |
+| Garis bawah | ⌃⌘U | Ctrl+Shift+U | Ctrl+Shift+L |
+| Catatan | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
+| Gambar | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
+| Kotak teks | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Daftar anotasi | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Urungkan | ⌘Z | Ctrl+Z | Ctrl+Z |
+| Ulangi | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
+
+### Jendela dan tab
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Buka PDF | ⌘O | Ctrl+O | Ctrl+O |
+| Tab baru | ⌘T | Ctrl+T | Ctrl+T |
+| Jendela baru | ⌘N | Ctrl+N | Ctrl+N |
+| Tutup tab | ⌘W | Ctrl+W | Ctrl+W |
+| Tab berikutnya | ⌃Tab | Ctrl+Tab | Ctrl+Tab |
+| Dokumen 1 sampai 8 | ⌘1 sampai ⌘8 | Alt+1 sampai Alt+8 | Ctrl+1 sampai Ctrl+8 |
+| Cari tab | ⇧⌘A | Ctrl+Shift+O | Ctrl+Shift+O |
+| Split view | ⌥⌘N | Alt+Shift+N | Alt+Shift+N |
+| Pengaturan | ⌘, | Ctrl+, | Ctrl+, |
+
+## Privasi dan jaringan
+
+Makalah, anotasi, dan catatan Anda tetap di komputer Anda sendiri. Tidak ada akun, dan Lanti tidak mengumpulkan data penggunaan.
+
+### Kapan Lanti terhubung ke internet
+
+| Kapan | Apa yang dikirim | Ke mana |
+|---|---|---|
+| Anda menambahkan PDF yang tidak dapat dikenali Lanti sendiri: diseret, dari alamatnya, atau disimpan dari browser | Nama filenya, informasi yang tertanam di dalamnya, serta teks dan tata letak 5 halaman pertamanya | Layanan pengenalan Zotero |
+| Anda menambahkan makalah dengan DOI, ID arXiv, atau ISBN, atau sebuah PDF berhasil dikenali | Nomor itu | doi.org, arXiv, atau katalog perpustakaan |
+| Anda menambahkan makalah dari arXiv atau dari sebuah alamat | Permintaan untuk mengambil PDF-nya | Situs yang menyimpannya |
+| Sekali sehari, untuk memeriksa versi baru | Versi yang Anda pakai | GitHub |
+| Pertama kali Anda mengenali teks di hasil pindaian (Windows dan Linux) | Permintaan untuk mengambil model pengenalan, tanpa apa pun dari file Anda | Server Darkline |
+
+PDF dari arXiv memuat nomornya di halaman pertama. Nomor itu sudah cukup, jadi isinya sama sekali tidak dikirim. Pengenalan teks di hasil pindaian sepenuhnya berlangsung di komputer Anda.
+
+### Menonaktifkannya
+
+Ada empat sakelar di “Pengaturan › Umum”, di bagian “Jaringan”:
+
+- **Kenali PDF yang diseret secara otomatis.** Ini juga berlaku untuk PDF dari sebuah alamat atau dari browser. Jika nonaktif, makalah yang tidak dapat dikenali di komputer Anda ditandai “Perlu dilengkapi” untuk Anda isi sendiri.
+- **Cari data bibliografi.** Jika nonaktif, makalah yang ditambahkan dengan nomornya hanya berisi nomor itu.
+- **Unduh PDF makalah.** Jika nonaktif, Anda menyeret PDF-nya sendiri. Jika Anda menempelkan alamat PDF, PDF itu tetap diunduh.
+- **Periksa pembaruan secara otomatis.** Jika nonaktif, pembaruan hanya diperiksa saat Anda memilih “Periksa pembaruan”.
+
+Versi baru diunduh secara otomatis dan diinstal saat Anda keluar. Agar ditanya dulu, nonaktifkan “Unduh pembaruan secara otomatis” di bagian “Pembaruan”.
+
+Versi yang Anda bangun sendiri tidak memeriksa pembaruan dan tidak punya sakelar yang terakhir.
+
+### Baris perintah
+
+Sakelar ini tidak berlaku untuk perintah `lanti` yang dijalankan oleh Anda atau agen AI. Yang terhubung ke internet terutama `lib add`, `lib complete`, `lib fetch`, dan `update`.
+
+### Ekstensi browser
+
+Ekstensi tidak mengirim apa pun kepada kami. Tidak ada akun, statistik, atau iklan, dan tidak ada yang disimpan ke server Zotero. Di Chrome dan Edge, ekstensi meminta izin sebelum membaca apa pun.
+
+- **Di halaman yang Anda buka**, ekstensi memeriksa di dalam browser apakah ada makalah yang dapat disimpan, supaya tombolnya dapat menunjukkannya. Hasilnya tetap di browser.
+- **Saat Anda mengeklik tombolnya**, ekstensi membaca halaman itu: detail makalah, alamat dan judul halaman, serta PDF-nya. Semua itu diserahkan ke Lanti di komputer yang sama, dan tidak ke pihak lain.
+- **Untuk mencari data makalah**, ekstensi mengunjungi situs itu sendiri, doi.org, arXiv, atau katalog perpustakaan.
+- **Cookie** hanya dipakai untuk membaca detail makalah dan mengambil PDF-nya dari situs tempat Anda masuk, seperti yang dilakukan browser. Cookie tidak disimpan atau diserahkan ke Lanti.
+- **Jika Anda membaca lewat proksi perpustakaan**, ekstensi mengingat alamat proksi dan situs yang Anda buka melaluinya. Data ini tetap di browser; Anda dapat mengubah atau menonaktifkannya di pengaturan ekstensi.
+
+Kami tidak menjual data ini, tidak meneruskannya, dan tidak memakainya untuk apa pun selain menyimpan makalah yang Anda pilih. Penggunaan data oleh ekstensi mengikuti Kebijakan Data Pengguna Chrome Web Store, termasuk persyaratan Penggunaan Terbatas.
+
+Hanya program di komputer Anda yang dapat menjangkau port yang didengarkan Lanti. Halaman web tidak dapat memakainya.
+
+### Agen AI
+
+Lanti tidak memanggil model AI apa pun. Jika Anda meminta agen AI membaca makalah, apakah isinya dikirim ke penyedia agen itu bergantung pada agennya.
+
+### Situs web ini
+
+Situs ini tidak memakai analitik dan tidak memuat font atau skrip dari tempat lain. Versi percobaan online mengunduh makalah contoh dari arXiv.
+
+## Uji kinerja
+
+Lanti terbuka 7 kali lebih cepat daripada Zotero, mencari lebih dari dua kali lebih cepat, dan hanya memakai seperempat memori Zotero saat sepuluh makalah terbuka.
+
+### Hasil
+
+| | Lanti | Zotero 11.0 |
+|---|---:|---:|
+| Waktu buka, 500 referensi | 115 ms | 841 ms |
+| Waktu buka, 5000 referensi | 175 ms | 1058 ms |
+| Pencarian, 500 referensi | 33 ms | 79 ms |
+| Pencarian, 5000 referensi | 39 ms | 126 ms |
+| Memori, pustaka saja, 500 referensi | 161 MB | 379 MB |
+| Memori, pustaka saja, 5000 referensi | 178 MB | 426 MB |
+| Memori, dengan sepuluh PDF terbuka | 367 MB | 1566 MB |
+| Dari jumlah itu, driver grafis | 72 MB | 101 MB |
+
+Diukur pada 24 Desember 2026. Setiap angka adalah median: dari sepuluh kali percobaan untuk waktu buka dan pencarian, dan dari lima kali untuk memori.
+
+### Cara kami mengukurnya
+
+Versi pengembangan Lanti dan Zotero 11.0 dijalankan di komputer Linux yang sama dengan kartu grafis NVIDIA, dalam jendela 1920×1080, dengan referensi dan PDF yang sama, dan keduanya menggambar dengan kartu grafis.
+
+- **Waktu buka:** dari membuka aplikasi sampai referensi pertama muncul di layar.
+- **Pencarian:** pencariannya saja, sampai hasilnya muncul di layar. Zotero menunggu dulu setengah detik setelah Anda berhenti mengetik. Kami menekan Return, yang membuatnya langsung mencari, jadi waktu tunggu itu tidak dihitung.
+- **Memori:** semua yang dipakai aplikasi, tidak termasuk memori di kartu grafis. Bagian driver grafis adalah file milik driver itu sendiri, yang dimuat setiap aplikasi yang menggambar dengan kartu grafis.
+
+### Yang perlu diingat
+
+- Kedua aplikasi sudah pernah dibuka sebelumnya. Pembukaan pertama setelah komputer dinyalakan lebih lama, dan itu tidak kami ukur.
+- Ini hasil dari satu komputer. Kami belum mengukur di macOS atau Windows.
+- Angka di komputer Anda akan berbeda, tergantung komputer dan pustaka Anda.
+
+Skrip dan metode lengkapnya terbuka untuk umum, [di docs/perf dalam kode sumber](https://github.com/ifsheldon/lanti/tree/lanti/docs/perf) (dalam bahasa Tionghoa).
+
+## Pertanyaan umum
+
+### Apakah ada penginstalnya?
+
+Ya, untuk macOS, Windows, dan Linux, di [halaman unduhan](https://lanti.reify.ing/id/download/). Cara menginstalnya ada di [Mulai menggunakan Lanti](https://lanti.reify.ing/id/docs/#install).
+
+### Apakah berbayar?
+
+Tidak. Lanti bersumber terbuka dengan lisensi AGPL-3.0, dan semua fiturnya gratis.
+
+### Ada makalah yang tidak dikenali. Lalu bagaimana?
+
+Makalah itu ditandai “Perlu dilengkapi”. Cara tercepat: cari DOI atau ID arXiv makalahnya dan tempelkan, seret PDF-nya ke item yang baru, lalu hapus item yang tidak dikenali. Anda juga dapat mengisi sendiri detailnya.
+
+### Apa arti “Tidak ditemukan letaknya” pada anotasi?
+
+Setelah PDF diganti, Lanti mencari lagi teks yang ditandai. Jika teks itu sudah tidak ada, atau muncul lebih dari sekali, Lanti tidak menebak dan menandai anotasinya “Tidak ditemukan letaknya”. Anotasi itu tidak lagi digambar di halaman, tetapi tetap ada di daftar anotasi.
+
+### Mengapa tertulis bahwa lampirannya tidak ada di komputer ini?
+
+Detail dan anotasinya terbawa, tetapi PDF-nya tidak, biasanya karena PDF tidak dimasukkan ke Git. PDF yang berasal dari web dapat diambil lagi dengan `lanti lib fetch`. PDF yang Anda seret sendiri perlu disalin dari komputer yang lain.
+
+### Bolehkah saya memindahkan atau mengganti nama di pengelola file?
+
+Folder makalah boleh dipindahkan ke koleksi lain, tetapi tautan ke makalah itu akan rusak. Jangan mengubah kunci sitasi dengan mengganti nama foldernya. Cara paling aman adalah melakukan keduanya di aplikasi, atau dengan `lanti lib move` dan `lanti lib rename`.
+
+### Bisakah saya mencari di dalam teks makalah?
+
+Kotak pencarian di pustaka hanya mencakup detailnya. Saat sebuah makalah terbuka, Anda dapat mencari di dalamnya. Untuk mencari di banyak makalah, jalankan `lanti grep "kata" "refs/**/*.pdf"` di folder proyek.
+
+### Bisakah saya mengutip di Word?
+
+Tidak ada plugin untuk Word, LibreOffice, atau Google Docs. Anda dapat mengekspor BibTeX untuk alat yang dapat membacanya. [Mengutip](https://lanti.reify.ing/id/docs/cite/#write) menunjukkan caranya di LaTeX, Typst, dan Markdown.
+
+### Apakah ada aplikasi untuk ponsel?
+
+Tidak. Karena pustaka adalah folder biasa, Anda dapat membuka PDF di penyimpanan cloud dengan aplikasi lain di ponsel. Anotasi Anda tidak terlihat di sana, kecuali Anda [mengekspor PDF beserta anotasinya](https://lanti.reify.ing/id/docs/read/#exchange).
+
+### Bisakah dipakai berdampingan dengan Zotero?
+
+Ya. Mengimpor dari Zotero tidak mengubah apa pun di dalamnya, dan kedua aplikasi beserta ekstensi browsernya tidak saling mengganggu. Namun, keduanya tidak saling menyinkronkan.
+
+### Bagaimana jika saya ingin berhenti memakai Lanti?
+
+Tidak ada yang perlu dipindahkan keluar: makalah dan detailnya sudah berupa PDF dan BibTeX di folder Anda sendiri. Untuk pengelola referensi lain, ekspor satu file `.bib`.
+
+### Di mana saya melaporkan masalah?
+
+[Di GitHub](https://github.com/ifsheldon/lanti/issues). Log sering menunjukkan apa yang salah: “Pengaturan › Pemecahan masalah” menyebutkan letak filenya. Periksa dulu isinya sebelum Anda membagikannya, karena bisa memuat nama file. Log menyimpan 3 hari terakhir, dan itu dapat Anda ubah di sana.

@@ -1,0 +1,37 @@
+# Lanti
+
+> Lanti는 macOS, Windows, Linux에서 쓰는 무료 오픈 소스 참고문헌 관리 프로그램이자 PDF 리더입니다. 논문마다 내 폴더 안에 하위 폴더가 하나씩 있고, 그 안에는 PDF, BibTeX, 태그, 주석이 일반 파일로 들어 있습니다. Git이나 원하는 클라우드 드라이브에 둘 수 있습니다. 함께 제공되는 `lanti` 명령으로 Codex, Claude 같은 에이전트가 논문을 찾고, 읽고, 구절에 하이라이트를 표시합니다.
+
+Lanti에는 자체 AI가 없고 계정도 필요 없습니다. 중국어 이름은 兰亭입니다. 명령 이름은 `lanti`입니다.
+
+전체 문서를 한 파일로 보기: [llms-full.txt](https://lanti.reify.ing/ko/llms-full.txt). 영어: [llms.txt](https://lanti.reify.ing/llms.txt).
+
+## 시작
+
+- [시작하기](https://lanti.reify.ing/ko/docs/start.md): Lanti를 설치하고, 첫 논문을 추가하고, 문장에 하이라이트를 표시하고, 인용하기
+- [Zotero에서 옮겨 오기](https://lanti.reify.ing/ko/docs/zotero.md): 항목, 컬렉션, 태그, 메모, 파일, 주석을 가져오는 방법과 각각이 무엇으로 바뀌는지
+
+## Lanti 사용하기
+
+- [논문 추가하기](https://lanti.reify.ing/ko/docs/add.md): PDF, DOI, arXiv ID, ISBN, 참고문헌 파일로 추가하는 방법과 인식되지 않거나 중복된 논문의 처리
+- [브라우저에서 저장하기](https://lanti.reify.ing/ko/docs/browser.md): 보고 있는 논문을 라이브러리에 넣어 주는 Safari, Chrome, Firefox 확장 프로그램
+- [라이브러리 정리하기](https://lanti.reify.ing/ko/docs/library.md): 컬렉션, 태그, 검색, 열, 여러 프로젝트, 그리고 링크와 사본의 차이
+- [읽기와 주석](https://lanti.reify.ing/ko/docs/read.md): 읽기 책장, 하이라이트와 메모, 분할 보기와 창, 페이지 색상, 다른 PDF 소프트웨어와 주석 주고받기
+- [인용하기](https://lanti.reify.ing/ko/docs/cite.md): 인용 키, BibTeX, 그리고 LaTeX, Typst, Markdown에서 인용하기
+
+## 파일과 동기화
+
+- [프로젝트 폴더](https://lanti.reify.ing/ko/docs/files.md): 각 파일의 용도와 형식, 직접 편집해도 되는 파일
+- [동기화와 백업](https://lanti.reify.ing/ko/docs/sync.md): Git이나 클라우드 드라이브로 한 라이브러리를 여러 컴퓨터에서 사용하기
+
+## 에이전트와 명령줄
+
+- [에이전트와 함께 쓰기](https://lanti.reify.ing/ko/docs/agents.md): Codex, Claude Code 같은 에이전트에게 논문 찾기, 추가, 주석 달기 맡기기
+- [명령줄](https://lanti.reify.ing/ko/docs/cli.md): 주요 `lanti` 명령, JSON 출력, 종료 코드
+
+## 참고 자료
+
+- [키보드 단축키](https://lanti.reify.ing/ko/docs/keys.md): macOS, Windows, Linux에서 자주 쓰는 단축키
+- [개인정보와 네트워크](https://lanti.reify.ing/ko/docs/privacy.md): Lanti가 언제 인터넷에 접속하고 무엇을 보내는지, 어떻게 끄는지
+- [성능 비교](https://lanti.reify.ing/ko/docs/speed.md): Zotero 11.0과 비교한 결과와 측정 방법
+- [자주 묻는 질문](https://lanti.reify.ing/ko/docs/faq.md): 인식되지 않은 논문, 없는 파일, Lanti가 하지 않는 일

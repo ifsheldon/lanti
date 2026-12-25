@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
-"""The site's documentation, made from its Markdown, and the scripts that install the command alone.
+"""The site's pages, made in every language, and the scripts that install the command alone.
 
   scripts/site-docs.py            write the pages, llms-full.txt and install-cli.sh and .ps1
-  scripts/site-docs.py --check    write nothing; fail if any of them isn't what the Markdown says
+  scripts/site-docs.py --check    write nothing; fail if any of them isn't what it is made from
 
-Each language has an llms.txt, written by hand: its groups and links are the table of contents, and
-what it says of a page is that page's description. The pages it names are docs/*.md beside it, served
-as they are too. From these come docs/<page>/index.html (start.md is docs/index.html) and
-llms-full.txt, which are committed, so the site is still plain files. A page's header and foot are the
-download page's. Every link inside the site has to lead somewhere, and every page has to say what is
-shown where its link is shared: its own address, and a picture that is there.
+What is written by hand:
+
+- scripts/site/home.html and download.html: the home and download pages, for every language. head,
+  nav and foot are the parts of every page, docs.html what is around the documentation.
+- scripts/site/<language>.json: the words of those pages, as HTML. English has every one; the others
+  the same ones.
+- llms.txt of each language: its groups and links are the documentation's table of contents, and what
+  it says of a page is that page's description.
+- docs/*.md beside it: the documentation, served as it is too.
+
+From these come index.html, download/index.html, docs/<page>/index.html (start.md is docs/index.html)
+and llms-full.txt, which are committed, so the site is still plain files. The version on the download
+page is the desktop app's. Every language has the same pages, sections, commands and links as English.
+Every link inside the site has to lead somewhere, and every page has to say what is shown where its
+link is shared: its own address, and a picture that is there.
 
 The Markdown is a small part of it: headings (`## Title {#id}`), paragraphs of one line, one level of
 lists, tables, fenced code, pictures on their own line, bold, code and links.
@@ -18,18 +27,38 @@ install-cli.sh and install-cli.ps1 are the release's own install scripts, set to
 (.github/release/render-install.sh). They are written here because the site serves them.
 """
 import html
+import json
 import os
 import pathlib
 import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / "site"
-WORDS = {
-    "": {"lang": "en", "contents": "Contents", "here": "On this page", "previous": "Previous", "next": "Next", "source": "View as Markdown"},
-    "zh/": {"lang": "zh-Hans", "contents": "目录", "here": "本页内容", "previous": "上一页", "next": "下一页", "source": "查看 Markdown"},
-}
+PARTS = SITE.parent / "scripts/site"
+BRAND = (SITE.parent / "apps/desktop/src/brand.rs").read_text(encoding="utf-8")
+BASE = re.search(r'const WEBSITE: &str = "([^"]+)"', BRAND)[1]
+# Every language the app has, by the names it gives them: the tag, its name, the locale that sites
+# showing a link know it by, and its folder.
+LANGUAGES = [
+    ("en", "English", "en_US", ""),
+    ("ar", "العربية", "ar_AR", "ar/"),
+    ("de", "Deutsch", "de_DE", "de/"),
+    ("es", "Español", "es_ES", "es/"),
+    ("fr", "Français", "fr_FR", "fr/"),
+    ("hi", "हिन्दी", "hi_IN", "hi/"),
+    ("id", "Bahasa Indonesia", "id_ID", "id/"),
+    ("it", "Italiano", "it_IT", "it/"),
+    ("ja", "日本語", "ja_JP", "ja/"),
+    ("ko", "한국어", "ko_KR", "ko/"),
+    ("pt-BR", "Português (Brasil)", "pt_BR", "pt-br/"),
+    ("ru", "Русский", "ru_RU", "ru/"),
+    ("tr", "Türkçe", "tr_TR", "tr/"),
+    ("zh-Hans", "简体中文", "zh_CN", "zh/"),
+    ("zh-Hant", "繁體中文", "zh_TW", "zh-hant/"),
+]
 problems = []
 
 
@@ -38,19 +67,17 @@ def read(path):
 
 
 def contents(root):
-    """llms.txt: the site's address, the product's name, and [(group, [(page, title, about)])]."""
+    """llms.txt: [(group, [(page, title, about)])]."""
     text = read(root + "llms.txt")
     groups = []
-    base = None
     for line in text.splitlines():
         if line.startswith("## "):
             groups.append((line[3:], []))
-        elif m := re.fullmatch(r"- \[(.+?)\]\((https://[^/]+)/" + root + r"docs/([a-z-]+)\.md\): (.+)", line):
-            base = m[2]
-            groups[-1][1].append((m[3], m[1], m[4]))
+        elif m := re.fullmatch(r"- \[(.+?)\]\(" + BASE + "/" + root + r"docs/([a-z-]+)\.md\)[:：] ?(.+)", line):
+            groups[-1][1].append((m[2], m[1], m[3]))
         elif line.startswith("- "):
             sys.exit(f"{root}llms.txt: can't read {line!r}")
-    return base, re.match(r"# (.+)", text)[1], groups
+    return groups
 
 
 def url(root, page):
@@ -139,38 +166,76 @@ def body(name, text):
     return title, sections, "\n".join(out)
 
 
-def frame(root, base, name, title, about, page, other):
-    """The download page around another main part: its head, header and foot."""
-    whole = read(root + "download/index.html")
-
-    def swap(pattern, to, text):
-        text, n = re.subn(pattern, lambda _: to, text, flags=re.S)
-        if n != 1:
-            sys.exit(f"{root}download/index.html: {pattern!r} found {n} times, not once")
-        return text
-
-    mine, theirs = url(root, page), url(other, page)
-    # A sentence of its own here, where llms.txt has it after the title.
-    about = about.replace("`", "")
-    about = html.escape(about if about.startswith(name.lower()) else about[0].upper() + about[1:])
-    whole = swap(r"<title>.*?</title>", f"<title>{html.escape(title)} · {name}</title>", whole)
-    whole = swap(r'(?<=<meta name="description" content=")[^"]*', about, whole)
-    whole = swap(r'(?<=<meta property="og:title" content=")[^"]*', html.escape(title), whole)
-    whole = swap(r'(?<=<meta property="og:description" content=")[^"]*', about, whole)
-    whole = swap(r'(?<=<meta property="og:url" content=")[^"]*', base + mine, whole)
-    whole = swap(r'<link rel="alternate" hreflang="([^"]+)" href="[^"]*">',
-                 f'<link rel="alternate" hreflang="{WORDS[other]["lang"]}" href="{theirs}">\n'
-                 f'<link rel="alternate" type="text/markdown" href="/{root}docs/{page}.md">', whole)
-    whole = swap(r'<a href="[^"]*" lang="([^"]+)">', f'<a href="{theirs}" lang="{WORDS[other]["lang"]}">', whole)
-    before, rest = whole.split("<main", 1)
-    return before, rest.split("</main>", 1)[1], mine
+def fill(part, words):
+    """A part of a page with its words in place: `{{>nav}}` is another part, `{{word}}` a word as it
+    is, `{{word|attr}}` one in an attribute."""
+    text = (PARTS / f"{part}.html").read_text(encoding="utf-8")
+    text = re.sub(r"\{\{>([a-z]+)\}\}", lambda m: fill(m[1], words), text)
+    # Words may be written with an entity, for a space that never breaks.
+    attr = lambda t: html.escape(html.unescape(t))
+    return re.sub(r"\{\{([a-z_0-9]+)(\|attr)?\}\}", lambda m: attr(words[m[1]]) if m[2] else words[m[1]], text)
 
 
-def build(root, other):
-    words = WORDS[root]
-    base, name, groups = contents(root)
+def frame(tag, words, path, title, about, more=""):
+    """What the parts around a page say: `path` is its address under its language's folder."""
+    _, _, locale, root = next(l for l in LANGUAGES if l[0] == tag)
+    other = lambda to: f"/{to}{path}"
+    alternates = [f'<link rel="alternate" hreflang="{t}" href="{BASE}{other(r)}">' for t, _, _, r in LANGUAGES]
+    alternates.append(f'<link rel="alternate" hreflang="x-default" href="{BASE}/{path}">')
+    here = lambda t: ' aria-current="true"' if t == tag else ""
+    return words | {
+        "tag": tag,
+        "dir": ' dir="rtl"' if tag == "ar" else "",
+        "locale": locale,
+        "root": f"/{root}",
+        "base": BASE,
+        "address": other(root),
+        "page_title": title,
+        "share_title": title.removesuffix(f" · {words['name']}"),
+        "page_about": html.escape(html.unescape(about)),
+        "alternates": "\n".join(alternates) + more,
+        "language_links": "\n".join(f'<li><a href="{other(r)}" lang="{t}" hreflang="{t}"{here(t)}>{n}</a></li>' for t, n, _, r in LANGUAGES),
+        # The app's name is drawn in Chinese and in Latin letters, and its pictures are in those two.
+        "logo": (PARTS / ("logo-zh.svg" if tag == "zh-Hans" else "logo-latin.svg")).read_text(encoding="utf-8").strip(),
+        "pics": "zh" if tag == "zh-Hans" else "en",
+        "share_picture": "share-zh.png" if tag == "zh-Hans" else "share-en.png",
+    }
+
+
+def words_of(tag, root):
+    read_words = lambda t: json.loads((PARTS / f"{t}.json").read_text(encoding="utf-8"))
+    words, english = read_words(tag), read_words("en")
+    if words.keys() != english.keys():
+        sys.exit(f"scripts/site/{tag}.json and en.json don't have the same words: {sorted(words.keys() ^ english.keys())}")
+    app = tomllib.loads((SITE.parent / "apps/desktop/Cargo.toml").read_text(encoding="utf-8"))
+    puts = {"version": app["package"]["version"], "start": f"{BASE}/{root}docs/start.md"}
+    return {k: re.sub(r"\{(version|start)\}", lambda m: puts[m[1]], w) for k, w in words.items()} | {"version": puts["version"]}
+
+
+def outline(root, page):
+    """What a page has in every language: its sections, how many blocks of code, table rows and
+    pictures, and where its links lead."""
+    text = read(f"{root}docs/{page}.md")
+    prose = re.sub(r"^```.*?^```$", "", text, flags=re.S | re.M)
+    links = sorted(l.replace(f"/{root}", "/", 1) if root else l for l in re.findall(r"(?<!!)\[[^\]]+\]\(([^)\s]+)\)", prose))
+    return {
+        "sections": re.findall(r"^## .+ \{#([a-z0-9-]+)\}$", prose, re.M),
+        "blocks of code": len(re.findall(r"^```\w", text, re.M)),
+        "table rows": len(re.findall(r"^\|", prose, re.M)),
+        "pictures": len(re.findall(r"^!\[", prose, re.M)),
+        "links": links,
+    }
+
+
+def build(tag, root):
+    words = words_of(tag, root)
+    name = words["name"]
+    made = {
+        f"{root}index.html": fill("home", frame(tag, words, "", words["title"], words["about"])),
+        f"{root}download/index.html": fill("download", frame(tag, words, "download/", words["download_title"], words["download_about"])),
+    }
+    groups = contents(root)
     pages = [p for _, ps in groups for p in ps]
-    made = {}
     known = {}
     full = [read(root + "llms.txt").split("\n## ")[0].rstrip()]
     # The line that points here is no use in here.
@@ -179,12 +244,19 @@ def build(root, other):
     written = {p.stem for p in (SITE / root / "docs").glob("*.md")}
     if written != {p for p, _, _ in pages}:
         problems.append(f"{root}llms.txt and {root}docs/*.md don't name the same pages: {written ^ {p for p, _, _ in pages}}")
+    if [p for p, _, _ in pages] != [p for _, ps in contents("") for p, _, _ in ps]:
+        problems.append(f"{root}llms.txt and llms.txt don't name the same pages in the same order")
     for n, (page, listed, about) in enumerate(pages):
         text = read(f"{root}docs/{page}.md")
         title, sections, main = body(f"{root}docs/{page}.md", text)
         if title != listed:
             problems.append(f"{root}docs/{page}.md is called {title!r}, and {listed!r} in llms.txt")
-        before, after, mine = frame(root, base, name, title, about, page, other)
+        if root and (SITE / "docs" / f"{page}.md").is_file():
+            mine, english = outline(root, page), outline("", page)
+            for what in mine:
+                if mine[what] != english[what]:
+                    problems.append(f"{root}docs/{page}.md: its {what} aren't the English page's: {mine[what]} and {english[what]}")
+        mine = url(root, page)
         known[mine] = {i for i, _ in sections}
 
         toc = []
@@ -193,16 +265,20 @@ def build(root, other):
             toc.append(f"<p>{group}</p>\n<ul>\n{links}\n</ul>")
         here = "\n".join(f'<li><a href="#{i}">{inline(t)}</a></li>' for i, t in sections)
         step = lambda at, cls: f'<a class="{cls}" href="{url(root, pages[at][0])}"><small>{words[cls]}</small>{pages[at][1]}</a>' if 0 <= at < len(pages) else ""
-        made[mine.strip("/") + "/index.html"] = (
-            f'{before}<main class="wrap docs">\n'
+        main = (
             # Beside the text on a wide screen; folded above it, behind a button, on a narrow one.
             f'<div class="toc"><input type="checkbox" id="toc"><label for="toc">{words["contents"]}</label>\n<nav aria-label="{words["contents"]}">\n' + "\n".join(toc) + "\n</nav></div>\n"
             f"<article>\n{main}\n"
             f'<div class="steps">{step(n - 1, "previous")}{step(n + 1, "next")}</div>\n</article>\n'
             f'<aside><nav aria-label="{words["here"]}"><p>{words["here"]}</p>\n<ul>\n{here}\n</ul>\n'
-            f'<a class="source" href="/{root}docs/{page}.md">{words["source"]}</a></nav></aside>\n'
-            f"</main>{after}"
+            f'<a class="source" href="/{root}docs/{page}.md">{words["source"]}</a></nav></aside>'
         )
+        # A sentence of its own here, where llms.txt has it after the title.
+        about = about.replace("`", "")
+        about = about if about.startswith(name.lower()) else about[0].upper() + about[1:]
+        markdown = f'\n<link rel="alternate" type="text/markdown" href="/{root}docs/{page}.md">'
+        around = frame(tag, words, url("", page)[1:], f"{html.escape(title)} · {name}", about, markdown)
+        made[mine.strip("/") + "/index.html"] = fill("docs", around | {"main": main})
         # One document out of many: each page's headings one level down, links with the address.
         fence, part = False, []
         for line in text.rstrip().splitlines():
@@ -211,22 +287,22 @@ def build(root, other):
                 line = "#" + re.sub(r" \{#[a-z0-9-]+\}$", "", line)
             if not fence and line.startswith("!["):
                 continue
-            part.append(line if fence else re.sub(r"\]\(/", f"]({base}/", line))
+            part.append(line if fence else re.sub(r"\]\(/", f"]({BASE}/", line))
         full.append(re.sub(r"\n{3,}", "\n\n", "\n".join(part)))
     made[root + "llms-full.txt"] = "\n\n".join(full) + "\n"
     return made, known
 
 
-def check_links(made, known, base):
+def check_links(made, known):
     """Links within the site, in every page: to a page that is there, and a section it has."""
     texts = {**{str(p.relative_to(SITE)): p.read_text(encoding="utf-8") for p in SITE.rglob("*.html")}, **made}
     for path, text in texts.items():
         if not path.endswith(".html"):
             continue
         shared = dict(re.findall(r'<meta property="og:([a-z:]+)" content="([^"]*)">', text))
-        if shared.get("url") != f"{base}/{path.removesuffix('index.html')}":
+        if shared.get("url") != f"{BASE}/{path.removesuffix('index.html')}":
             problems.append(f"{path}: og:url isn't its address")
-        if not (SITE / shared.get("image", "none").removeprefix(base + "/")).is_file():
+        if not (SITE / shared.get("image", "none").removeprefix(BASE + "/")).is_file():
             problems.append(f"{path}: og:image isn't there")
         for link in re.findall(r'<a [^>]*?href="([/#][^"]*)"', text):
             page, _, at = link.partition("#")
@@ -242,8 +318,7 @@ def check_links(made, known, base):
 
 def install_scripts():
     render = SITE.parent / ".github/release/render-install.sh"
-    brand = (SITE.parent / "apps/desktop/src/brand.rs").read_text(encoding="utf-8")
-    repo = re.search(r'const SOURCE: &str = "https://github\.com/([^"]+)"', brand)[1]
+    repo = re.search(r'const SOURCE: &str = "https://github\.com/([^"]+)"', BRAND)[1]
     made = {}
     with tempfile.TemporaryDirectory() as tmp:
         for name in ("install-cli.sh", "install-cli.ps1"):
@@ -258,15 +333,20 @@ def main():
     if sys.argv[1:] and not check:
         sys.exit(__doc__)
     made, known = {}, {}
-    for root, other in (("", "zh/"), ("zh/", "")):
-        m, k = build(root, other)
+    for tag, _, _, root in LANGUAGES:
+        if root and not (SITE / root / "llms.txt").is_file():
+            problems.append(f"{root}: not written yet")
+            continue
+        m, k = build(tag, root)
         made |= m
         known |= k
-    check_links(made, known, contents("")[0])
-    # A page that is no longer in the contents.
-    for old in [*SITE.glob("docs/**/index.html"), *SITE.glob("zh/docs/**/index.html")]:
+    if missing := [p for p in problems if p.endswith("not written yet")]:
+        sys.exit("\n".join(missing))
+    check_links(made, known)
+    # A page that is no longer in the contents, or a language that isn't there any more.
+    for old in SITE.rglob("index.html"):
         if str(old.relative_to(SITE)) not in made:
-            problems.append(f"{old.relative_to(SITE)} has no Markdown: delete it")
+            problems.append(f"{old.relative_to(SITE)} isn't made from anything: delete it")
     made |= install_scripts()
     for path, text in made.items():
         file = SITE / path
@@ -281,4 +361,5 @@ def main():
     print(f"{len(made)} files " + ("are right" if check else "written"))
 
 
-main()
+if __name__ == "__main__":
+    main()

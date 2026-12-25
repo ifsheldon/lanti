@@ -1,0 +1,70 @@
+# Kitaplığı düzenleme
+
+Kitaplık üç bölümden oluşur: solda koleksiyonlar ve etiketler, ortada makale listesi, sağda seçili makalenin ayrıntıları.
+
+## Koleksiyonlar {#collections}
+
+Koleksiyonlar birer klasördür ve iç içe olabilir.
+
+- **Oluşturmak için:** Sol tarafta sağ tıklayıp “Yeni koleksiyon”u seçin.
+- **Makale koymak için:** Makaleleri listeden koleksiyonun üzerine sürükleyin ya da kesip yapıştırın.
+- **Makale çıkarmak için:** Makaleye sağ tıklayıp “‘…’ koleksiyonundan çıkar”ı seçin. Makale kitaplıkta kalır, yalnızca bu koleksiyondan çıkar.
+
+Klasör her sistemde çalışsın diye adlarda `/ \ : * ? " < > |` karakterleri kullanılamaz.
+
+## Bir makale birkaç koleksiyonda {#links}
+
+Bunun için bağlantı kullanın. Makaleye sağ tıklayın, “Şuraya bağlantı ekle” altında bir koleksiyon seçin. Ya da makaleyi koleksiyonun üzerine bırakırken Alt tuşunu (Mac’te Option) basılı tutun.
+
+Bağlantı aynı makaledir. Hangi koleksiyondan açarsanız açın, vurgularınız ve değişiklikleriniz hepsinde görünür.
+
+**Kopya ise farklıdır.** Kendi atıf anahtarı olan ayrı bir öğedir ve kopyalandığı andan itibaren ikisi birbirinden bağımsızdır.
+
+Koleksiyondaki bir bağlantının üzerinde Delete tuşuna basarsanız yalnızca bağlantı kaldırılır. Makale kalır.
+
+## Etiketler {#tags}
+
+Etiketleri sağdaki ayrıntılarda ekleyip kaldırabilirsiniz. Yalnızca bir etiketi taşıyan makaleleri görmek için solda o etiketi tıklayın.
+
+## Arama {#search}
+
+⌘F’ye (Windows ve Linux’ta Ctrl+F) basıp yazın: liste siz yazdıkça daralır. Başlıklarda, yazarlarda, editörlerde, yıllarda, yayın yerlerinde, yayıncılarda, etiketlerde ve atıf anahtarlarında aranır. Birden çok sözcük yazarsanız hepsinin eşleşmesi gerekir. Büyük-küçük harf ve aksan farkı önemsizdir.
+
+Çince makaleleri pinyin ile bulabilirsiniz. 《深度学习综述》 için şunların hepsi işe yarar:
+
+- tam heceler: `shendu xuexi`, `shenduxuexi`
+- baş harfler: `sdxx`
+
+Arama, makalelerin künye bilgilerini kapsar, metinlerini kapsamaz. Çok sayıda PDF’nin metninde aramak için komut satırında [`lanti grep`](/tr/docs/cli/#pdf) kullanın.
+
+## Sütunlar {#columns}
+
+Bir sütun başlığına sağ tıklayarak:
+
+- hangi sütunların görüneceğini seçebilir (daha az kullanılanlar “Diğer sütunlar” altındadır)
+- genişliği içeriğe göre ayarlayabilir
+- bir tarih sütununu 2020–2023 gibi bir aralıkla sınırlayabilirsiniz
+
+Sıralamak için başlığı tıklayın, sütunu taşımak için sürükleyin.
+
+## Ayrıntılar {#details}
+
+Değiştirmek istediğiniz alanı tıklayın. İşiniz biter bitmez kaydedilir. Hangi alanların görüneceğini seçmek için bir alanın adına sağ tıklayın.
+
+Birkaç makale seçiliyken (Shift ile veya ⌘/Ctrl ile tıklayarak) BibTeX’lerini veya atıf anahtarlarını birlikte kopyalayabilir ya da makaleleri okundu olarak işaretleyebilirsiniz.
+
+## Birden çok proje {#projects}
+
+Proje, kendi makaleleri ve koleksiyonları olan bir klasördür. Örneğin genel okumalarınızı bir projede, bir makale yazarken kullandıklarınızı da o makalenin kendi klasöründe tutabilirsiniz.
+
+- **Eklemek için:** Sol üstteki proje menüsünde “Proje ekle…” komutunu, ardından istediğiniz klasörü seçin. Klasör zaten bir projeyse Lanti onu kullanır. Değilse içinde bir `refs` klasörü ile bir proje dosyası oluşturur, diğer dosyalarınıza dokunmaz. Klasörde zaten duran PDF’ler bununla eklenmez: onları [içe aktarın](/tr/docs/add/#folder).
+- **Geçiş yapmak için:** Aynı menüyü kullanın.
+- **Makale taşımak veya kopyalamak için:** Kesin veya kopyalayın, diğer projeye geçip yapıştırın. Künye bilgileri, PDF’leri ve ek açıklamaları da birlikte gider. Diğer projede zaten olan bir makale yeniden eklenmez.
+
+Bağlantı başka bir projedeki makaleye de gidebilir. Bu projeyi sonradan tek başına paylaşırsanız o makale içinde olmaz; Lanti bunu size hatırlatır.
+
+## Silme {#delete}
+
+Delete tuşuna bastığınızda makale listeden kalkar. Geri almak için 6 saniyeniz vardır. Ardından makalenin bütün klasörü Çöp Sepeti’ne (Windows’ta Geri Dönüşüm Kutusu’na) gider, oradan hâlâ geri getirebilirsiniz. Uygulamadan çıkar veya proje değiştirirseniz hemen gider.
+
+Bir koleksiyonu silmek içindeki makaleleri de siler; başka bir koleksiyonda bağlantısı olanlar bunun dışındadır.

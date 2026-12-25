@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Командная строка · Lanti</title>
+<meta name="description" content="Основные команды lanti, вывод в JSON и коды завершения">
+<link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/cli/">
+<link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/cli/">
+<link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/cli/">
+<link rel="alternate" hreflang="es" href="https://lanti.reify.ing/es/docs/cli/">
+<link rel="alternate" hreflang="fr" href="https://lanti.reify.ing/fr/docs/cli/">
+<link rel="alternate" hreflang="hi" href="https://lanti.reify.ing/hi/docs/cli/">
+<link rel="alternate" hreflang="id" href="https://lanti.reify.ing/id/docs/cli/">
+<link rel="alternate" hreflang="it" href="https://lanti.reify.ing/it/docs/cli/">
+<link rel="alternate" hreflang="ja" href="https://lanti.reify.ing/ja/docs/cli/">
+<link rel="alternate" hreflang="ko" href="https://lanti.reify.ing/ko/docs/cli/">
+<link rel="alternate" hreflang="pt-BR" href="https://lanti.reify.ing/pt-br/docs/cli/">
+<link rel="alternate" hreflang="ru" href="https://lanti.reify.ing/ru/docs/cli/">
+<link rel="alternate" hreflang="tr" href="https://lanti.reify.ing/tr/docs/cli/">
+<link rel="alternate" hreflang="zh-Hans" href="https://lanti.reify.ing/zh/docs/cli/">
+<link rel="alternate" hreflang="zh-Hant" href="https://lanti.reify.ing/zh-hant/docs/cli/">
+<link rel="alternate" hreflang="x-default" href="https://lanti.reify.ing/docs/cli/">
+<link rel="alternate" type="text/markdown" href="/ru/docs/cli.md">
+<link rel="describedby" href="/ru/llms.txt" type="text/plain">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lanti">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:title" content="Командная строка">
+<meta property="og:description" content="Основные команды lanti, вывод в JSON и коды завершения">
+<meta property="og:url" content="https://lanti.reify.ing/ru/docs/cli/">
+<meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Заголовок «Порядок в статьях, дружба с ИИ-агентами, молниеносная скорость», рядом библиотека Lanti и статья с выделенным предложением">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<script src="/languages.js" defer></script>
+<script src="/copy.js" defer data-copy="Копировать" data-copied="Скопировано" data-failed="Не удалось скопировать"></script>
+</head>
+<body>
+<header><nav class="wrap">
+<a class="name" href="/ru/"><svg class="mark" viewBox="192 265 640 476" aria-hidden="true"><path d="M497.2 317.7C507.4 407.1 504.5 497 497.1 586.3C447.7 503 363.7 460.4 266.9 473.1A15.7 15.7 0 0 0 264.6 504.4C378.7 541 443.2 620.6 468 737.4C391.1 696.8 302.2 692.3 218.3 709.6C203.3 713.4 192 704 192 685.2L192 304.5C192 293.2 199.5 285.7 210.8 282.9C301.2 259.3 416 262.7 497.2 317.7ZM526.9 317.6C536.1 371.5 542.4 426.2 546.1 480.7C598.4 407.9 676.4 368 765.5 373.1A16.1 16.1 0 0 1 769.9 405.1C626 459.6 565.4 595.9 550 740.7C628 697 719.5 691.8 805.7 709.6C820.7 713.4 832 704 832 685.2L832 304.5C832 293.2 824.5 285.7 813.2 282.9C722.6 259.3 608.6 262.5 526.9 317.6Z"/></svg><svg viewBox="19 -656 2168 670" stroke-width="14" role="img" aria-label="Lanti"><path d="M29 3Q26 0 26 -13Q26 -29 29 -29Q38 -29 52 -32Q66 -35 80 -40Q93 -45 95 -51Q102 -70 102 -140V-509Q102 -566 94 -592Q92 -598 80 -603Q67 -607 53 -611Q39 -614 31 -614Q27 -614 27 -629Q27 -645 29 -646L84 -644Q108 -643 127 -641Q146 -640 159 -641L284 -646Q287 -638 287 -631Q287 -614 283 -614Q277 -614 263 -610Q248 -606 235 -602Q222 -597 220 -592Q216 -576 214 -555Q212 -534 212 -506V-139Q212 -92 221 -61Q225 -48 287 -48H323Q400 -48 439 -68Q455 -76 475 -103Q494 -129 505 -162Q507 -168 519 -168Q540 -168 546 -162L515 -75Q509 -60 502 -36Q495 -12 493 3Q454 3 332 0Q271 -2 228 -2Q185 -2 159 -1ZM708 7Q659 7 628 -20Q598 -47 598 -94Q598 -126 619 -152Q640 -179 678 -197Q691 -204 703 -208Q714 -213 724 -217Q758 -228 781 -234Q804 -241 813 -244Q822 -249 822 -260V-313Q822 -348 807 -367Q791 -387 765 -387Q735 -387 719 -369Q702 -351 702 -317Q702 -298 688 -289Q673 -279 654 -279Q618 -279 604 -303Q604 -326 621 -349Q639 -372 667 -391Q696 -409 731 -420Q767 -432 802 -432Q862 -432 893 -400Q923 -368 923 -291V-99Q923 -59 955 -59Q970 -59 988 -71Q994 -70 994 -61Q994 -42 988 -31Q974 -20 949 -7Q925 6 902 6Q880 6 858 -11Q837 -27 830 -47Q822 -40 818 -37Q814 -34 806 -27Q785 -14 761 -3Q736 7 708 7ZM758 -57Q784 -57 803 -70Q822 -84 822 -102V-201L760 -180Q737 -170 720 -156Q702 -143 702 -117Q702 -86 718 -71Q733 -57 758 -57ZM1043 4Q1039 0 1039 -15Q1039 -29 1043 -29Q1051 -29 1065 -33Q1079 -36 1091 -42Q1104 -47 1104 -51Q1111 -78 1111 -122V-281Q1111 -325 1096 -344Q1087 -354 1074 -358Q1061 -361 1051 -363Q1041 -364 1041 -367Q1041 -395 1046 -396Q1068 -398 1112 -406Q1155 -414 1193 -424Q1195 -425 1203 -426Q1210 -428 1211 -428Q1215 -428 1218 -421Q1221 -414 1221 -410Q1219 -396 1218 -388Q1217 -379 1217 -375Q1217 -370 1219 -370Q1220 -370 1223 -373Q1246 -396 1283 -414Q1319 -432 1357 -432Q1483 -432 1483 -231V-139Q1483 -77 1490 -51Q1492 -47 1504 -42Q1517 -36 1531 -33Q1545 -29 1551 -29Q1554 -29 1554 -15Q1555 -1 1553 4Q1549 3 1526 1Q1503 0 1476 -1Q1449 -3 1434 -3Q1418 -3 1393 -1Q1368 0 1346 1Q1324 3 1318 4Q1314 0 1314 -15Q1314 -29 1318 -29Q1326 -29 1339 -33Q1352 -36 1363 -42Q1374 -47 1375 -51Q1379 -65 1381 -83Q1383 -101 1383 -122V-215Q1383 -296 1361 -328Q1339 -360 1291 -360Q1260 -360 1236 -343Q1213 -326 1213 -307V-139Q1213 -77 1220 -51Q1222 -47 1233 -42Q1245 -36 1259 -33Q1272 -29 1277 -29Q1281 -29 1282 -15Q1282 -1 1280 4Q1275 3 1252 1Q1229 0 1204 -1Q1179 -3 1163 -3Q1147 -3 1121 -1Q1095 0 1072 1Q1049 3 1043 4ZM1787 7Q1736 7 1701 -26Q1665 -59 1665 -127V-363H1605Q1599 -363 1599 -389Q1599 -396 1600 -397Q1619 -406 1638 -419Q1656 -433 1675 -449Q1703 -478 1721 -499Q1738 -520 1738 -520Q1743 -520 1748 -519Q1753 -519 1757 -518Q1766 -515 1766 -512V-416H1837Q1859 -416 1872 -416Q1884 -415 1885 -415Q1893 -415 1893 -406Q1893 -382 1883 -363H1766V-128Q1766 -89 1782 -68Q1799 -48 1828 -48Q1849 -48 1866 -56Q1884 -64 1886 -64Q1890 -65 1895 -56Q1899 -46 1898 -43Q1895 -34 1876 -22Q1858 -11 1834 -2Q1811 7 1787 7ZM1950 3Q1946 -1 1946 -16Q1946 -29 1950 -29Q1958 -29 1971 -33Q1983 -37 1995 -43Q2006 -49 2007 -53Q2011 -69 2013 -88Q2015 -106 2015 -125V-282Q2015 -328 1999 -345Q1990 -355 1977 -359Q1964 -363 1954 -364Q1943 -365 1943 -367Q1943 -396 1948 -396Q1979 -400 2017 -408Q2055 -415 2085 -422L2116 -430Q2123 -430 2123 -410Q2123 -397 2120 -374Q2116 -350 2116 -326V-141Q2116 -79 2123 -53Q2125 -49 2136 -43Q2146 -37 2159 -33Q2172 -29 2177 -29Q2180 -29 2180 -16Q2181 -2 2179 3Q2148 1 2117 -1Q2086 -3 2065 -3Q2035 -3 2003 -1Q1972 1 1950 3ZM2058 -531Q2033 -531 2016 -549Q1998 -566 1998 -591Q1998 -615 2016 -632Q2033 -649 2058 -649Q2082 -649 2099 -632Q2116 -615 2116 -591Q2116 -566 2099 -549Q2082 -531 2058 -531Z"/></svg></a>
+<a href="/try/">Демо</a>
+<a href="/ru/docs/">Справка</a>
+<a href="/ru/download/">Скачать</a>
+<a class="gh" href="https://github.com/ifsheldon/lanti">GitHub</a>
+<button class="languages" type="button" popovertarget="languages" aria-label="Язык" title="Язык"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5s1.3-6.1 3.9-8.5Z"/></svg></button>
+<ul id="languages" popover>
+<li><a href="/docs/cli/" lang="en" hreflang="en">English</a></li>
+<li><a href="/ar/docs/cli/" lang="ar" hreflang="ar">العربية</a></li>
+<li><a href="/de/docs/cli/" lang="de" hreflang="de">Deutsch</a></li>
+<li><a href="/es/docs/cli/" lang="es" hreflang="es">Español</a></li>
+<li><a href="/fr/docs/cli/" lang="fr" hreflang="fr">Français</a></li>
+<li><a href="/hi/docs/cli/" lang="hi" hreflang="hi">हिन्दी</a></li>
+<li><a href="/id/docs/cli/" lang="id" hreflang="id">Bahasa Indonesia</a></li>
+<li><a href="/it/docs/cli/" lang="it" hreflang="it">Italiano</a></li>
+<li><a href="/ja/docs/cli/" lang="ja" hreflang="ja">日本語</a></li>
+<li><a href="/ko/docs/cli/" lang="ko" hreflang="ko">한국어</a></li>
+<li><a href="/pt-br/docs/cli/" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a></li>
+<li><a href="/ru/docs/cli/" lang="ru" hreflang="ru" aria-current="true">Русский</a></li>
+<li><a href="/tr/docs/cli/" lang="tr" hreflang="tr">Türkçe</a></li>
+<li><a href="/zh/docs/cli/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></li>
+<li><a href="/zh-hant/docs/cli/" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></li>
+</ul>
+<button class="theme" type="button" hidden data-light="Включить светлую тему" data-dark="Включить тёмную тему"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button>
+</nav>
+</header>
+<main class="wrap docs">
+<div class="toc"><input type="checkbox" id="toc"><label for="toc">Содержание</label>
+<nav aria-label="Содержание">
+<p>Первые шаги</p>
+<ul>
+<li><a href="/ru/docs/">Начало работы</a></li>
+<li><a href="/ru/docs/zotero/">Переход с Zotero</a></li>
+</ul>
+<p>Работа в Lanti</p>
+<ul>
+<li><a href="/ru/docs/add/">Добавление статей</a></li>
+<li><a href="/ru/docs/browser/">Сохранение из браузера</a></li>
+<li><a href="/ru/docs/library/">Организация библиотеки</a></li>
+<li><a href="/ru/docs/read/">Чтение и аннотации</a></li>
+<li><a href="/ru/docs/cite/">Цитирование</a></li>
+</ul>
+<p>Файлы и синхронизация</p>
+<ul>
+<li><a href="/ru/docs/files/">Папка проекта</a></li>
+<li><a href="/ru/docs/sync/">Синхронизация и резервные копии</a></li>
+</ul>
+<p>ИИ-агенты и командная строка</p>
+<ul>
+<li><a href="/ru/docs/agents/">Работа с ИИ-агентами</a></li>
+<li><a href="/ru/docs/cli/" aria-current="page">Командная строка</a></li>
+</ul>
+<p>Справочные сведения</p>
+<ul>
+<li><a href="/ru/docs/keys/">Сочетания клавиш</a></li>
+<li><a href="/ru/docs/privacy/">Конфиденциальность и сеть</a></li>
+<li><a href="/ru/docs/speed/">Тесты производительности</a></li>
+<li><a href="/ru/docs/faq/">Вопросы и ответы</a></li>
+</ul>
+</nav></div>
+<article>
+<h1>Командная строка</h1>
+<p class="line">Почти всё, что приложение делает с библиотекой, команда <code>lanti</code> умеет делать без окна. Как её установить, сказано на странице <a href="/ru/docs/agents/#setup">Работа с ИИ-агентами</a>, а как установить её без приложения — на странице <a href="/ru/docs/#cli-only">Начало работы</a>.</p>
+<p>Каждая команда сама о себе рассказывает, например <code>lanti lib add --help</code>. Полный список выводит <code>lanti --help</code>.</p>
+<h2 id="init"><a href="#init">Создать проект</a></h2>
+<pre class="run"><code>cd my-research
+lanti lib init --gitignore</code></pre>
+<p>Команды, которые вы выполняете в этой папке или в любой вложенной, теперь работают с этим проектом, почти как в Git. Из другого места укажите проект параметром <code>--project ПАПКА</code>. <code>--global</code> означает вашу основную библиотеку.</p>
+<h2 id="library"><a href="#library">Ваша библиотека</a></h2>
+<div class="table"><table>
+<thead><tr><th>Команда</th><th>Что делает</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib add ЧТО…</code></td><td>Добавляет статьи: PDF, DOI, идентификаторы arXiv, ISBN, адреса, библиографические файлы</td></tr>
+<tr><td><code>lanti lib list</code></td><td>Выводит список статей, при желании по коллекции, метке, автору, году или дате</td></tr>
+<tr><td><code>lanti lib search СЛОВА…</code></td><td>Ищет по названиям, авторам, годам, источникам (журналам, сборникам), меткам и ключам цитирования</td></tr>
+<tr><td><code>lanti lib show KEY</code></td><td>Показывает всё об одной статье</td></tr>
+<tr><td><code>lanti lib shelf</code></td><td>Показывает полку для чтения: что вы читаете и что нового</td></tr>
+<tr><td><code>lanti lib bib</code></td><td>Выводит BibTeX всего проекта</td></tr>
+<tr><td><code>lanti lib fetch</code></td><td>Загружает PDF, которых нет на этом компьютере, и проверяет их</td></tr>
+<tr><td><code>lanti lib complete KEY</code></td><td>Ещё раз ищет сведения для записи, которую нужно дополнить</td></tr>
+<tr><td><code>lanti lib rename СТАРЫЙ НОВЫЙ</code></td><td>Меняет ключ цитирования</td></tr>
+<tr><td><code>lanti lib move KEY… --collection ПУТЬ</code></td><td>Перемещает в другую коллекцию или проект</td></tr>
+<tr><td><code>lanti lib copy KEY… --collection ПУТЬ</code></td><td>Создаёт отдельную копию</td></tr>
+<tr><td><code>lanti lib link KEY… --collection ПУТЬ</code></td><td>Добавляет ссылку в другую коллекцию</td></tr>
+<tr><td><code>lanti lib unlink KEY… --collection ПУТЬ</code></td><td>Убирает из коллекции, не удаляя</td></tr>
+<tr><td><code>lanti lib delete KEY…</code></td><td>Перемещает статьи или коллекции в корзину</td></tr>
+<tr><td><code>lanti lib collection rename ПУТЬ ИМЯ</code></td><td>Переименовывает коллекцию, ссылки в неё остаются верными</td></tr>
+<tr><td><code>lanti lib relocate KEY</code></td><td>Заново находит места аннотаций, если PDF изменился</td></tr>
+<tr><td><code>lanti lib export KEY --pdf -o ФАЙЛ</code></td><td>Экспортирует PDF вместе с аннотациями</td></tr>
+<tr><td><code>lanti lib import zotero</code></td><td>Импортирует из Zotero</td></tr>
+<tr><td><code>lanti lib import folder ПАПКА</code></td><td>Копирует все PDF из папки, вложенные папки становятся коллекциями</td></tr>
+<tr><td><code>lanti lib connector</code></td><td>Принимает статьи от расширения для браузера без приложения</td></tr>
+<tr><td><code>lanti lib check</code></td><td>Проверяет, нет ли в проекте ошибок</td></tr>
+</tbody></table></div>
+<p>В <code>lib search</code> пишите несколько слов без кавычек: <code>lanti lib search attention vaswani</code>.</p>
+<p>Ключ цитирования можно записывать как <code>KEY</code> или <code>@KEY</code>.</p>
+<p>Несколько примеров:</p>
+<pre class="run"><code>lanti lib add arXiv:1706.03762v7 --collection transformers --tag nlp
+lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
+lanti lib list --collection transformers --year 2017- --unread
+lanti lib bib -o references.bib</code></pre>
+<h2 id="ref-files"><a href="#ref-files">Библиографические файлы</a></h2>
+<p>Отдельный файл <code>.bib</code>, RIS или другой библиографический файл, без проекта.</p>
+<div class="table"><table>
+<thead><tr><th>Команда</th><th>Что делает</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib file show ФАЙЛ</code></td><td>Показывает, что в нём</td></tr>
+<tr><td><code>lanti lib file convert ФАЙЛ -o OUT.ris</code></td><td>Записывает его в формате BibTeX, RIS, CSL JSON или EndNote XML и сообщает, что теряется</td></tr>
+<tr><td><code>lanti lib file rekey ФАЙЛ.bib</code></td><td>Даёт записям ключи цитирования, как в Lanti; с <code>--dry-run</code> только показывает их</td></tr>
+<tr><td><code>lanti lib file edit ФАЙЛ.bib KEY --set year=2017</code></td><td>Меняет одно поле и больше ничего в файле</td></tr>
+<tr><td><code>lanti lib file duplicates ФАЙЛ</code></td><td>Находит статьи, которые встречаются в нём несколько раз</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Показывает, какое приложение открывает PDF и библиографические файлы; <code>--set bib,ris</code> назначает Lanti</td></tr>
+</tbody></table></div>
+<h2 id="pdf"><a href="#pdf">Внутри статьи</a></h2>
+<p>Везде, где команда принимает PDF, <code>@KEY</code> означает статью из вашей библиотеки. Путь к файлу тоже подойдёт.</p>
+<div class="table"><table>
+<thead><tr><th>Команда</th><th>Что делает</th></tr></thead>
+<tbody>
+<tr><td><code>lanti text @KEY --pages 3-5</code></td><td>Извлекает текст</td></tr>
+<tr><td><code>lanti search @KEY "слова"</code></td><td>Ищет в одной статье</td></tr>
+<tr><td><code>lanti grep "слова" "refs/**/*.pdf"</code></td><td>Ищет в тексте многих PDF</td></tr>
+<tr><td><code>lanti outline @KEY</code></td><td>Выводит оглавление</td></tr>
+<tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Превращает страницу в изображение</td></tr>
+<tr><td><code>lanti annotate @KEY --quote "текст"</code></td><td><a href="/ru/docs/agents/#annotate">Выделяет предложение</a></td></tr>
+<tr><td><code>lanti annotations @KEY</code></td><td>Выводит список аннотаций</td></tr>
+<tr><td><code>lanti annotate export @KEY -o ФАЙЛ.xfdf</code></td><td>Экспортирует аннотации</td></tr>
+<tr><td><code>lanti annotate import ФАЙЛ --to @KEY</code></td><td>Импортирует аннотации</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>Распознаёт текст в скане. На Windows и Linux сначала один раз откройте любой скан в приложении, чтобы загрузились модели</td></tr>
+</tbody></table></div>
+<p>Есть и десятки других команд для любых PDF: объединить, разделить, повернуть, сжать, зашифровать, подписать, заполнить форму, сравнить две версии и так далее. Их список выводит <code>lanti --help</code>. Они никогда не меняют PDF в вашей библиотеке и не перезаписывают файлы, которые Lanti хранит вместе с ним: с параметром <code>-o</code> результат записывается в другой файл.</p>
+<h2 id="paths"><a href="#paths">Настройки и журналы</a></h2>
+<p><code>lanti paths</code> показывает, где лежат файл настроек, журналы и список ваших проектов и к какому проекту относится текущая папка. Добавьте название, чтобы вывести только один путь, например для скрипта:</p>
+<pre class="run"><code>cat "$(lanti paths settings)"
+tail "$(lanti paths app-log)"</code></pre>
+<h2 id="update"><a href="#update">Обновление</a></h2>
+<p>Команда, установленная вместе с приложением, обновляется вместе с ним. Если вы установили только команду, <code>lanti update</code> заменит её последней версией, а <code>lanti update --check</code> лишь скажет, есть ли новая.</p>
+<h2 id="scripts"><a href="#scripts">В скриптах</a></h2>
+<ul>
+<li><code>--json</code> выводит JSON. Тогда и ошибки, включая неверные параметры, приходят в JSON в стандартный поток ошибок, с кодом и часто с подсказкой.</li>
+<li>Команды, которые меняют библиотеку, принимают <code>--dry-run</code>: с ним они сообщают, что произошло бы, и ничего не меняют.</li>
+<li><code>lanti schema lib-list</code> описывает вывод команды <code>lanti lib list</code>, и так же для остальных, а <code>lanti commands --json</code> перечисляет все команды, параметры и коды ошибок.</li>
+<li><code>lanti batch</code> читает из стандартного ввода много заданий и выполняет их одновременно.</li>
+<li>Команды никогда не останавливаются, чтобы задать вопрос.</li>
+</ul>
+<div class="table"><table>
+<thead><tr><th>Код завершения</th><th>Значение</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Всё получилось</td></tr>
+<tr><td>1</td><td>Команда выполнена, но ответ отрицательный: статья уже есть или её не удалось определить, <code>grep</code> ничего не нашёл, <code>lib check</code> нашёл ошибки, при преобразовании с <code>--strict</code> потерялись бы сведения, либо переименование, перемещение или удаление выполнено, но ссылку на запись не удалось исправить</td></tr>
+<tr><td>2</td><td>Неверные параметры или нет такого проекта, записи или коллекции</td></tr>
+<tr><td>3</td><td>Не удалось прочитать или записать файл, или другая программа всё время изменяла проект</td></tr>
+<tr><td>4</td><td>Файл повреждён или не имеет смысла</td></tr>
+<tr><td>5</td><td>Нужен пароль</td></tr>
+<tr><td>6</td><td>Другая ошибка</td></tr>
+<tr><td>7</td><td>Проблема со сканером</td></tr>
+<tr><td>8</td><td>Сбой сети или онлайн-службы</td></tr>
+</tbody></table></div>
+<div class="steps"><a class="previous" href="/ru/docs/agents/"><small>Предыдущая</small>Работа с ИИ-агентами</a><a class="next" href="/ru/docs/keys/"><small>Следующая</small>Сочетания клавиш</a></div>
+</article>
+<aside><nav aria-label="На этой странице"><p>На этой странице</p>
+<ul>
+<li><a href="#init">Создать проект</a></li>
+<li><a href="#library">Ваша библиотека</a></li>
+<li><a href="#ref-files">Библиографические файлы</a></li>
+<li><a href="#pdf">Внутри статьи</a></li>
+<li><a href="#paths">Настройки и журналы</a></li>
+<li><a href="#update">Обновление</a></li>
+<li><a href="#scripts">В скриптах</a></li>
+</ul>
+<a class="source" href="/ru/docs/cli.md">Открыть в Markdown</a></nav></aside>
+</main>
+<footer class="foot">
+<nav class="wrap" aria-label="Ещё">
+<a href="/ru/docs/agents/">Работа с ИИ-агентами</a>
+<a href="/ru/docs/speed/">Тесты производительности</a>
+<a href="/ru/docs/sync/">Синхронизация и резервные копии</a>
+<a href="/ru/docs/privacy/">Конфиденциальность</a>
+<a href="/ru/docs/zotero/">Переход с Zotero</a>
+<a href="/ru/download/">Скачать</a>
+<a href="https://github.com/ifsheldon/lanti">GitHub</a>
+<a href="/ru/llms.txt">llms.txt</a>
+<a href="/ru/llms-full.txt">llms-full.txt</a>
+</nav>
+<div class="signature" aria-hidden="true"></div>
+<p class="wrap"><span class="p">©2026 Reifying.</span> <span class="p">Открытый исходный код под лицензией <a href="https://github.com/ifsheldon/lanti/blob/lanti/LICENSE">AGPL-3.0</a>.</span> <span class="p">Программа просмотра основана на <a href="https://anoma.ly/darkline/">Darkline</a>.</span></p>
+</footer>
+</body>
+</html>

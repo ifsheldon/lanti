@@ -57,7 +57,7 @@ With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy thei
 
 A project is a folder with its own papers and collections. You might keep your general reading in one, and what you use for an article in that article’s own folder.
 
-- **Add one:** choose “Add a project…” in the project menu at the top left, then any folder. If it’s a project already, Lanti uses it. If not, a `refs` folder and a project file are made in it, and your other files are left alone.
+- **Add one:** choose “Add a project…” in the project menu at the top left, then any folder. If it’s a project already, Lanti uses it. If not, a `refs` folder and a project file are made in it, and your other files are left alone. PDFs already in the folder aren’t added by this: [import them](/docs/add/#folder).
 - **Switch:** in the same menu.
 - **Move or copy papers:** cut or copy them, switch to the other project and paste. Their details, PDFs and annotations go along. A paper the other project has already isn’t added again.
 

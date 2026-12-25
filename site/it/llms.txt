@@ -1,0 +1,37 @@
+# Lanti
+
+> Lanti è un gestore di riferimenti e lettore di PDF gratuito e open source per macOS, Windows e Linux. Ogni articolo è una sottocartella in una cartella tua, fatta di file normali: il PDF, il BibTeX, i tag e le annotazioni. Puoi tenerla in Git o in qualsiasi servizio cloud. Include il comando `lanti`, con cui agenti IA come Codex e Claude trovano gli articoli, li leggono ed evidenziano passaggi.
+
+Lanti non ha un’IA propria e non richiede un account. In cinese si chiama 兰亭. Il comando è `lanti`.
+
+Tutta la documentazione in un solo file: [llms-full.txt](https://lanti.reify.ing/it/llms-full.txt). In inglese: [llms.txt](https://lanti.reify.ing/llms.txt).
+
+## Per iniziare
+
+- [Primi passi](https://lanti.reify.ing/it/docs/start.md): installare Lanti, aggiungere il primo articolo, evidenziare una frase e citarlo
+- [Passare da Zotero a Lanti](https://lanti.reify.ing/it/docs/zotero.md): portare con sé elementi, raccolte, tag, note, file e annotazioni, e che cosa diventa ciascuno
+
+## Usare Lanti
+
+- [Aggiungere articoli](https://lanti.reify.ing/it/docs/add.md): da PDF, DOI, ID arXiv, ISBN e file di riferimenti, e che cosa succede con gli articoli non riconosciuti e i duplicati
+- [Salvare dal browser](https://lanti.reify.ing/it/docs/browser.md): l’estensione per Safari, Chrome e Firefox che mette nella libreria l’articolo che stai guardando
+- [Organizzare la libreria](https://lanti.reify.ing/it/docs/library.md): raccolte, tag, ricerca, colonne, più progetti, e la differenza tra un collegamento e una copia
+- [Leggere e annotare](https://lanti.reify.ing/it/docs/read.md): lo scaffale di lettura, evidenziazioni e note, Split view e finestre, colori delle pagine, scambio di annotazioni con altri programmi per PDF
+- [Citare](https://lanti.reify.ing/it/docs/cite.md): chiavi di citazione, BibTeX, e come citare in LaTeX, Typst e Markdown
+
+## File e sincronizzazione
+
+- [La cartella del progetto](https://lanti.reify.ing/it/docs/files.md): che cos’è ogni file, il suo formato e quali puoi modificare
+- [Sincronizzazione e backup](https://lanti.reify.ing/it/docs/sync.md): usare una sola libreria su più computer con Git o un servizio cloud
+
+## Agenti e riga di comando
+
+- [Lavorare con gli agenti IA](https://lanti.reify.ing/it/docs/agents.md): far trovare, aggiungere e annotare articoli ad agenti come Codex e Claude Code
+- [Riga di comando](https://lanti.reify.ing/it/docs/cli.md): i principali comandi `lanti`, l’output JSON e i codici di uscita
+
+## Riferimento
+
+- [Scorciatoie da tastiera](https://lanti.reify.ing/it/docs/keys.md): le più comuni su macOS, Windows e Linux
+- [Privacy e rete](https://lanti.reify.ing/it/docs/privacy.md): quando Lanti va online, che cosa invia e come disattivarlo
+- [Confronto delle prestazioni](https://lanti.reify.ing/it/docs/speed.md): il confronto con Zotero 11.0 e come è stato misurato
+- [Domande frequenti](https://lanti.reify.ing/it/docs/faq.md): articoli non riconosciuti, file mancanti e ciò che Lanti non fa

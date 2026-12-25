@@ -1,0 +1,1027 @@
+# Lanti
+
+> Lanti; macOS, Windows ve Linux için ücretsiz, açık kaynak bir kaynakça yöneticisi ve PDF okuyucusudur. Her makale, size ait bir klasörün içinde bir alt klasördür ve sıradan dosyalardan oluşur: PDF, BibTeX, etiketler ve ek açıklamalar. Bu klasörü Git’te veya istediğiniz bulut sürücüsünde tutabilirsiniz. Lanti’yle birlikte `lanti` komutu gelir; Codex ve Claude gibi yapay zekâ aracıları bu komutla makale bulur, okur ve önemli yerleri vurgular.
+
+Lanti’nin içinde yapay zekâ yoktur ve hesap açmanız gerekmez. Çince adı 兰亭. Komutun adı `lanti`.
+
+## Başlarken
+
+Lanti, makale toplamanıza, okumanıza ve atıf yapmanıza yardımcı olur. Bu sayfada Lanti’yi yükleyecek, ilk makalenizi ekleyecek, bir cümleyi vurgulayacak ve kendi yazınızda makaleye atıf yapacaksınız.
+
+### Yükleme
+
+Lanti’yi [indirme sayfasından](https://lanti.reify.ing/tr/download/) alın.
+
+- **macOS:** `.dmg` dosyasını açıp Lanti’yi Uygulamalar klasörüne sürükleyin. Apple Silicon yongalı bir Mac ve macOS 13 veya sonrası gerekir.
+- **Windows:** Yükleyiciyi çalıştırın. Henüz imzalı olmadığı için Windows bir uyarı gösterir: önce “Ek bilgi”yi, ardından “Yine de çalıştır”ı tıklayın.
+- **Linux:** Aşağıdaki komutu çalıştırın ya da bir paket indirip `sudo apt install ./FILE.deb` veya `sudo dnf install ./FILE.rpm` ile yükleyin. Ubuntu 22.04, Debian 12, Fedora 35 veya sonrası gerekir.
+
+```sh
+curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh
+```
+
+macOS’ta, Windows’ta ve bu komutla yüklediğinizde Lanti kendini günceller. Linux paketi kullanıyorsanız yeni sürüm çıktığında haber verir, indirmek size kalır.
+
+Önce bir göz atmak isterseniz hiçbir şey yüklemeden [tarayıcınızda deneyin](https://lanti.reify.ing/try/). Deneme sürümünde tek bir makale vardır, kendi makalenizi ekleyemezsiniz ve tarayıcınızın WebGPU’yu desteklemesi gerekir.
+
+### Yalnızca komut satırı
+
+`lanti` komutu uygulamayla birlikte gelir. Uygulamaya gerek duymadığınız bir yerde, örneğin bir sunucuda, komutu tek başına yükleyebilirsiniz.
+
+macOS ve Linux’ta terminalde şunu çalıştırın:
+
+```sh
+curl -fsSL https://lanti.reify.ing/install-cli.sh | sh
+```
+
+Windows’ta PowerShell’de şunu çalıştırın:
+
+```powershell
+irm https://lanti.reify.ing/install-cli.ps1 | iex
+```
+
+Yönetici olmanız gerekmez. Mac’in Apple Silicon yongalı olması gerekir; Linux’ta her dağıtım olur. Sonradan güncellemek için `lanti update` komutunu çalıştırın.
+
+Komut, macOS ve Linux’ta `~/.local/bin` klasörüne yüklenir. Terminaliniz `lanti` komutunu bulamıyorsa bu klasörü `PATH` değişkeninize ekleyin.
+
+### Kendiniz derleyin
+
+[rustup](https://rustup.rs) ile Rust’ı, Linux’ta ayrıca `libxkbcommon-dev` paketini yükleyin. Sonra şunları çalıştırın:
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+cargo build --release
+target/release/lanti-desktop
+```
+
+Son satır uygulamayı açar. Komut, aynı klasördeki `lanti` dosyasıdır.
+
+### İlk açılış
+
+Lanti birkaç şey sorar. Hepsini Return tuşuyla geçebilir, sonra Ayarlar’dan istediğinizi değiştirebilirsiniz:
+
+1. **Size nasıl hitap edileceği.** Adınız, eklediğiniz ek açıklamalara yazılır; böylece bir yapay zekâ aracısının eklediklerinden ayırt edilirler. Boş bırakabilirsiniz.
+2. **Görünüm.** Dil, açık veya koyu görünüm ve bir renk.
+3. **Kitaplığınızın yeri.** Başka bir yer seçmezseniz Belgeler’deki `Lanti` klasörü. Seçtiğiniz klasörde zaten bir kitaplık varsa Lanti onu kullanır. Burada PDF’lerin otomatik tanınıp tanınmayacağı da sorulur; bu özellik [PDF’lerin ilk sayfalarını Zotero’nun hizmetine gönderir](https://lanti.reify.ing/tr/docs/privacy/).
+4. **Zotero kitaplığınız**, bu bilgisayarda varsa: Hemen [Lanti’ye kopyalayabilir](https://lanti.reify.ing/tr/docs/zotero/) ya da bu adımı atlayıp sonra Dosya menüsünden yapabilirsiniz.
+5. **Bilgisayarınızla bağlantısı.** PDF’lerin, `.bib` ve `.ris` dosyalarının Lanti ile açılıp açılmayacağı, `lanti` komutunun ve yapay zekâ aracılarına yönelik yönergelerin yüklenip yüklenmeyeceği ve macOS’ta Lanti’nin arka planda kalıp kalmayacağı.
+
+### İlk makalenizi ekleyin
+
+Şunlardan herhangi biri olur:
+
+- Bir PDF’yi pencereye sürükleyin.
+- Bir DOI’yi, arXiv kimliğini veya makalenin adresini kopyalayıp kitaplığa yapıştırın.
+- Araç çubuğunda “Ekle…” düğmesini tıklayıp kendiniz yazın.
+
+Başlık, yazarlar, yıl ve diğer bilgiler sizin için bulunur. arXiv’den eklenen makale PDF’siyle birlikte gelir.
+
+Elinizin altında makale yok mu? Boş bir kitaplıkta “Örnek bir makaleyle dene” seçeneği çıkar.
+
+### Okuyun ve vurgulayın
+
+Bir makaleyi açmak için çift tıklayın. Bir cümle seçip araç çubuğunda “Vurgula”yı tıklayın. Vurgu hemen kaydedilir, PDF’nin kendisi değişmez.
+
+Makaleyi yeniden açtığınızda kaldığınız yerden devam edersiniz. Okumakta olduğunuz makaleler [okuma rafında](https://lanti.reify.ing/tr/docs/read/#shelf) durur.
+
+### Atıf yapın
+
+Kitaplığa dönüp makaleyi seçin, sağdaki ayrıntılarda “BibTeX’i kopyala”yı veya “Atıf anahtarını kopyala”yı tıklayın ve yazdığınız yere yapıştırın. Projenin tamamını bir kerede almak için “Dosya › BibTeX’i dışa aktar…” komutunu seçin. Daha fazlası [Atıf yapma](https://lanti.reify.ing/tr/docs/cite/) sayfasında.
+
+### Sırada ne var?
+
+- Zotero’dan geliyorsanız: [Zotero’dan geçiş](https://lanti.reify.ing/tr/docs/zotero/)
+- Makaleleri tek tıklamayla kaydetmek için: [Tarayıcıdan kaydetme](https://lanti.reify.ing/tr/docs/browser/)
+- Codex veya Claude’dan yardım almak için: [Yapay zekâ aracılarıyla çalışma](https://lanti.reify.ing/tr/docs/agents/)
+- Birden çok bilgisayar kullanıyorsanız: [Eşitleme ve yedekleme](https://lanti.reify.ing/tr/docs/sync/)
+
+## Zotero’dan geçiş
+
+Lanti, Zotero kitaplığınızın tamamını kopyalayabilir: öğeler, koleksiyonlar, etiketler, notlar, dosyalar ve PDF’lerinizdeki ek açıklamalar. Zotero’da hiçbir şey değişmez, ikisini birlikte kullanmayı sürdürebilirsiniz.
+
+### İçe aktarma
+
+1. Bilgisayarınızda Zotero varsa Lanti ilk açılışta içe aktarmayı önerir. Sonradan yapmak için Dosya menüsünde “Zotero’dan içe aktar…” komutunu seçin ya da boş bir kitaplıkta aynı düğmeyi tıklayın.
+2. Lanti, Zotero kitaplığınızı kendisi bulur. Bulamazsa içinde `zotero.sqlite` olan klasörü seçin.
+3. Nelerin içe aktarılacağını seçin. Kitaplığım’ın yanında grup kitaplıklarını da alabilirsiniz; her biri kendi adını taşıyan bir koleksiyona girer.
+4. “İçe aktar”ı tıklayın.
+
+Zotero açık kalabilir. Zotero 5 ve sonrasının kitaplıkları desteklenir. Yarıda durdurursanız yeniden içe aktarın, Lanti kalanları getirir.
+
+Bu işlem komut satırından da yapılabilir. Nelerin geleceğini görmek için önce deneme amaçlı çalıştırın:
+
+```sh
+lanti lib import zotero --dry-run
+lanti lib import zotero
+```
+
+### Ne neye dönüşür
+
+| Zotero’da | Lanti’de |
+|---|---|
+| Koleksiyonlar | Koleksiyonlar, yani klasörler. Boş olanlar da gelir |
+| Birkaç koleksiyonda olan öğe | Birine girer, diğerlerinin her birine bir [bağlantı](https://lanti.reify.ing/tr/docs/library/#links) konur |
+| Öğeler | `ref.bib` içinde BibTeX |
+| Atıf anahtarları | Zotero’daki veya Better BibTeX’teki anahtarlar mümkün olduğunca korunur. Diğerleri yeniden oluşturulur ve sonuçta listelenir |
+| Eklediğiniz etiketler | Etiketler |
+| Otomatik etiketler | BibTeX’teki `keywords` alanı |
+| Makalenin PDF’si | `KEY.pdf` |
+| Diğer PDF, EPUB ve belgeler | Öğenin ekleri |
+| Videolar, ses kayıtları, resimler, web sayfası görüntüleri | Öğenin `assets/` klasörü |
+| Bağlantılı dosyalar | İçeri kopyalanır |
+| Notlar | `assets/` içinde Markdown dosyaları |
+| PDF’lerdeki vurgular, altı çizililer, notlar, çizimler ve alanlar | Lanti’nin ek açıklamaları, aynı yerde ve aynı renkte |
+| Kaldığınız sayfa | Oradan devam edersiniz |
+
+### Gelmeyenler
+
+- Zotero’nun çöp kutusundaki öğeler ve RSS akışları.
+- Bulunamayan dosyalar. Öğe yine gelir, eksik dosya sonuçta belirtilir. [Sonradan ekleyebilirsiniz](#again).
+- Kitaplığınızda zaten olan makaleler; bunlar DOI’ye veya arXiv kimliğine, kitaplar ISBN’ye göre saptanır. Komut satırında `--force` bunları da getirir.
+
+### Zotero’ya yeni makaleler eklediğinizde
+
+Yeniden içe aktarın. Daha önce gelenler Lanti’de bıraktığınız gibi kalır. İçe aktarılmış öğelerde sonradan Zotero’da yaptığınız değişiklikler gelmez. Lanti’de sildiğiniz bir öğe hâlâ Zotero’daysa geri gelir; bu yüzden onu orada da silin.
+
+Geçen sefer bulunamayan dosyalar artık yerindeyse eklenir. Ek açıklamaları ve notları zaten Lanti’dedir. Sonuçta eksik bir dosya görürseniz onu Zotero’da yerine koyup yeniden içe aktarın.
+
+## Makale ekleme
+
+Sürükleyin, yapıştırın ya da tarayıcınızda bir kez tıklayın. Künye bilgilerini Lanti sizin için bulur.
+
+### PDF sürükleyin
+
+Bir veya daha çok PDF’yi pencerenin üzerine sürükleyin. Bırakmadan önce nereye ekleneceklerini görürsünüz:
+
+- Makale listesinin üzerinde: açık olan koleksiyona.
+- Soldaki bir koleksiyonun üzerinde: o koleksiyona.
+- Soldaki başka bir projenin üzerinde: o projeye.
+- PDF’si olmayan bir öğenin üzerinde: o öğeye ek olarak.
+- Sağdaki “Yalnızca aç”ın üzerinde: yalnızca açılır, kitaplığa eklenmez.
+
+Lanti PDF’yi kopyalar, özgün dosyanız olduğu yerde kalır.
+
+Ardından bunun hangi makale olduğunu saptar ve künye bilgilerini bulur. arXiv PDF’lerinin ilk sayfasında arXiv numarası basılıdır, doğrudan o kullanılır. Diğerleri için ilk 5 sayfanın içeriği Zotero’nun tanıma hizmetine gönderilir. Bunu [kapatabilirsiniz](https://lanti.reify.ing/tr/docs/privacy/). Bir kerede çok sayıda PDF bırakırsanız sırayla işlenirler. İş bitmeden çıkmak isterseniz Lanti önce sorar; isterseniz hepsi bitince kendiliğinden kapanır.
+
+### Bir klasörü topluca ekleyin
+
+“Dosya › PDF klasörünü içe aktar…” komutunu seçin ya da klasörü pencerenin üzerine sürükleyin. Lanti önce kaç PDF bulduğunu söyler. Onayladığınızda PDF’leri geçerli projeye kopyalar, içerideki klasörler de koleksiyon olur.
+
+Klasörün kendisi olduğu gibi kalır, projeye dönüşmez. Bir klasörü bulunduğu yerde kullanmak için onu [proje olarak ekleyin](https://lanti.reify.ing/tr/docs/library/#projects). Aynı klasörü sonra yeniden içe aktarırsanız yalnızca yeni olanlar eklenir.
+
+### Kimlik veya adres yapıştırın
+
+Kitaplığa yapıştırın ya da “Ekle…” düğmesini tıklayıp yazın. Lanti şunları anlar:
+
+- DOI’ler, örneğin `10.1109/CVPR.2016.90`
+- arXiv kimlikleri, örneğin `1706.03762`, ya da belirli bir sürüm: `1706.03762v7`
+- ISBN’ler
+- DOI ve arXiv makalelerinin adresleri
+- Bir PDF’nin adresi
+
+arXiv kimliğiyle PDF de gelir. DOI ile yalnızca künye bilgileri gelir: PDF’yi öğenin üzerine kendiniz sürükleyin.
+
+### Kaynakça dosyalarını içe aktarın
+
+Başka bir yazılımdan veya veri tabanından dışa aktarılmış bir dosyayı sürükleyin ya da içeriğini yapıştırın. Lanti dosyanın içine bakar, bu yüzden uzantısının yanlış olması sorun değildir.
+
+- **Yaygın biçimler:** BibTeX, RIS, CSL JSON, EndNote, PubMed (nbib), RefWorks, Web of Science
+- **Kütüphane katalogları:** MARC, MARCXML, MAB2, MODS, METS
+- **Diğerleri:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, DataCite ve OpenAlex’in JSON’u, tarayıcıdan dışa aktarılan yer imleri
+
+BibTeX’teki atıf anahtarları mümkün olduğunca korunur. Dosyalar UTF-8 olmalıdır. Kaynakça dosyasından eklerken internete bağlanılmaz ve PDF indirilmez. Dosyada kitaplıkta karşılığı olmayan alanlar varsa Lanti dışarıda bıraktıklarını tek tek söyler.
+
+### Eklemeden açın
+
+`.bib`, RIS veya benzeri bir dosyayı kitaplığa eklemeden tek başına da açabilirsiniz: sağdaki “Yalnızca aç”ın üzerine bırakın ya da “Dosya › Aç…” komutunu kullanın. Sonra şunları yapabilirsiniz:
+
+- Alanları ve atıf anahtarlarını değiştirip ⌘S (Ctrl+S) ile kaydedin. `.bib` dosyasında yalnızca değiştirdiğiniz yerler yeniden yazılır, yorumlar ve düzen korunur. Diğer biçimler yeni bir `.bib` olarak kaydedilir.
+- Dosyayı BibTeX, RIS, CSL JSON veya EndNote XML biçimine dönüştürün. Yeni biçime sığmayan bir şey varsa kaydetmeden önce listesini görürsünüz.
+- Yinelenenleri bulun ve kayıtlara tek bir kurala uyan atıf anahtarları verin.
+- Kayıtların bir kısmını veya tamamını kitaplığınıza ekleyin.
+
+Bu dosyaları çift tıklayarak açmak için “Ayarlar › Genel” bölümünde istediğiniz türleri işaretleyin. Kendi derlediğiniz uygulamada bu seçenek yoktur.
+
+### Boş bir öğeyle başlayın
+
+“Dosya › Yeni öğe” altında dergi makalesi, kitap veya doktora tezi gibi bir tür seçip bilgileri sağda doldurun. Tab tuşu sonraki alana geçirir. Başlık veya yazar yazıldığında Lanti uygun bir atıf anahtarı önerir.
+
+### Tamamlanacak öğeler
+
+Bir PDF tanınamazsa ya da eklediğiniz sırada çevrimdışıysanız PDF yine eklenir ve “Tamamlanacak” olarak işaretlenir. Öğeyi seçin, sonra:
+
+- yeniden aramak için “Yeniden dene”yi tıklayın veya
+- bilgileri kendiniz doldurun.
+
+DOI, arXiv kimliği ve ISBN için internet gerekir. Çevrimdışıysanız hiçbir şey eklenmez, daha sonra “Yeniden dene”yi tıklayabilirsiniz.
+
+Atıf anahtarı sonradan kendiliğinden değişmez. Lanti yenisini isteyip istemediğinizi sorar.
+
+### Zaten sizde olan makaleler
+
+- **Aynı makale.** Dosyası, DOI’si veya arXiv kimliği, kitaplarda da ISBN’si aynıysa yeniden eklenmez, sizdekine götürülürsünüz. İki tane olmasını gerçekten istiyorsanız “Yine de ekle”yi tıklayın.
+- **Belki aynı makale.** Başlığı, ilk yazarı ve yılı aynıysa eklenir, Lanti hangisine benzediğini söyler.
+- **Bir arXiv makalesinin başka sürümü.** Lanti PDF’nin değiştirilmesini mi yoksa ikisinin de tutulmasını mı istediğinizi sorar. Değiştirirseniz ek açıklamalarınız, metinlerinin yeni yerine taşınır. Metni bulunamayanlar “Konumu Bulunamadı” olarak işaretlenir.
+
+## Tarayıcıdan kaydetme
+
+Safari, Chrome veya Firefox’ta bir makalenin sayfasını açın, uzantıyı tıklayın ve nereye kaydedileceğini onaylayın. Makale kitaplığınıza girer, PDF’si de arkasından gelir.
+
+### Uzantıyı yükleme
+
+**Safari:** Uzantı, macOS için Lanti’yle birlikte gelir. Lanti’yi bir kez açın, sonra Safari’nin ayarlarında, Genişletmeler bölümünde uzantıyı işaretleyin. Safari 18.4 veya sonrası gerekir.
+
+**Chrome ve Firefox:** Uzantı henüz mağazalarda yok. Şimdilik [kaynak kodundan](https://github.com/ifsheldon/lanti/tree/lanti/extension) kendiniz derleyin. Node.js, `jq`, `rsync` ve `rsvg-convert` gerekir:
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
+extension/build.sh
+```
+
+Sonuç, `target/extension/chrome` ve `target/extension/firefox` klasörlerindedir.
+
+- **Chrome:** `chrome://extensions` adresini açın, Geliştirici modunu etkinleştirin, “Paketlenmemiş öğe yükle”yi tıklayıp `chrome` klasörünü seçin.
+- **Firefox:** `about:debugging` adresini açın, “Bu Firefox”u seçin, “Geçici eklenti yükle”yi tıklayıp `firefox` klasöründeki `manifest.json` dosyasını seçin. Firefox’u yeniden başlattığınızda uzantıyı yeniden yüklemeniz gerekir.
+
+### Makale kaydetme
+
+1. Makalenin sayfasında uzantının düğmesini tıklayın.
+2. Makaleyi ve gireceği koleksiyonu denetleyin. İsterseniz başka bir koleksiyon seçin veya etiket ekleyin.
+3. “Kaydet”i tıklayın ya da Return tuşuna basın.
+
+Siz kaydedene kadar hiçbir şey yazılmaz. Esc iptal eder.
+
+Chrome ve Edge’de düğmeyi ilk tıkladığınızda, uzantının ziyaret ettiğiniz sayfaları okuyup okuyamayacağı sorulur. Siz kabul edene kadar hiçbir şey okumaz.
+
+Makale, Lanti’de en son kullandığınız projeye ve koleksiyona girer. Lanti açık değilse uzantı, açılıp açılmayacağını sorar.
+
+Firefox’ta bir PDF tek başına açıksa bütün bunlar ayrı, küçük bir pencerede sorulur.
+
+### Birkaç makaleyi birden kaydetme
+
+Arama sonuçları veya bir derginin içindekiler sayfasında düğme, sayfadaki makaleleri listeler. İstediklerinizi işaretleyin. Zaten kitaplığınızda olanlar belirtilir.
+
+### Zaten sizde olan makaleler
+
+Uzantı bunu söyler ve seçimi size bırakır: PDF’yi ekleyebilir veya değiştirebilir, yeni sürümü alabilir, ikisini de tutabilir, başka bir kopya kaydedebilir ya da her şeyi olduğu gibi bırakabilirsiniz.
+
+### Sıradan web sayfaları
+
+Sayfada uzantının okuyabildiği bir makale yoksa “Web sayfası olarak kaydet”i seçerek başlığını, adresini ve tarihi saklayabilirsiniz. Lanti web sayfalarının görüntüsünü kaydetmez.
+
+### Pencereyi açmadan kaydetme
+
+“Ayarlar › Genel” bölümünde “Arka planda kal”ı açın. Böylece Lanti’nin penceresini kapattıktan sonra da tarayıcıdan kaydedebilirsiniz. Lanti oturum açtığınızda başlar; menü çubuğunda veya sistem tepsisinde bir simgesi olur, oradan çıkabilirsiniz.
+
+### Zotero’nun uzantısıyla birlikte
+
+Lanti’nin uzantısı Zotero’nunkini temel alır ve aynı siteleri tanır. İkisi farklı bağlantı noktaları kullanır, bu yüzden ikisi birden yüklü olabilir.
+
+## Kitaplığı düzenleme
+
+Kitaplık üç bölümden oluşur: solda koleksiyonlar ve etiketler, ortada makale listesi, sağda seçili makalenin ayrıntıları.
+
+### Koleksiyonlar
+
+Koleksiyonlar birer klasördür ve iç içe olabilir.
+
+- **Oluşturmak için:** Sol tarafta sağ tıklayıp “Yeni koleksiyon”u seçin.
+- **Makale koymak için:** Makaleleri listeden koleksiyonun üzerine sürükleyin ya da kesip yapıştırın.
+- **Makale çıkarmak için:** Makaleye sağ tıklayıp “‘…’ koleksiyonundan çıkar”ı seçin. Makale kitaplıkta kalır, yalnızca bu koleksiyondan çıkar.
+
+Klasör her sistemde çalışsın diye adlarda `/ \ : * ? " < > |` karakterleri kullanılamaz.
+
+### Bir makale birkaç koleksiyonda
+
+Bunun için bağlantı kullanın. Makaleye sağ tıklayın, “Şuraya bağlantı ekle” altında bir koleksiyon seçin. Ya da makaleyi koleksiyonun üzerine bırakırken Alt tuşunu (Mac’te Option) basılı tutun.
+
+Bağlantı aynı makaledir. Hangi koleksiyondan açarsanız açın, vurgularınız ve değişiklikleriniz hepsinde görünür.
+
+**Kopya ise farklıdır.** Kendi atıf anahtarı olan ayrı bir öğedir ve kopyalandığı andan itibaren ikisi birbirinden bağımsızdır.
+
+Koleksiyondaki bir bağlantının üzerinde Delete tuşuna basarsanız yalnızca bağlantı kaldırılır. Makale kalır.
+
+### Etiketler
+
+Etiketleri sağdaki ayrıntılarda ekleyip kaldırabilirsiniz. Yalnızca bir etiketi taşıyan makaleleri görmek için solda o etiketi tıklayın.
+
+### Arama
+
+⌘F’ye (Windows ve Linux’ta Ctrl+F) basıp yazın: liste siz yazdıkça daralır. Başlıklarda, yazarlarda, editörlerde, yıllarda, yayın yerlerinde, yayıncılarda, etiketlerde ve atıf anahtarlarında aranır. Birden çok sözcük yazarsanız hepsinin eşleşmesi gerekir. Büyük-küçük harf ve aksan farkı önemsizdir.
+
+Çince makaleleri pinyin ile bulabilirsiniz. 《深度学习综述》 için şunların hepsi işe yarar:
+
+- tam heceler: `shendu xuexi`, `shenduxuexi`
+- baş harfler: `sdxx`
+
+Arama, makalelerin künye bilgilerini kapsar, metinlerini kapsamaz. Çok sayıda PDF’nin metninde aramak için komut satırında [`lanti grep`](https://lanti.reify.ing/tr/docs/cli/#pdf) kullanın.
+
+### Sütunlar
+
+Bir sütun başlığına sağ tıklayarak:
+
+- hangi sütunların görüneceğini seçebilir (daha az kullanılanlar “Diğer sütunlar” altındadır)
+- genişliği içeriğe göre ayarlayabilir
+- bir tarih sütununu 2020–2023 gibi bir aralıkla sınırlayabilirsiniz
+
+Sıralamak için başlığı tıklayın, sütunu taşımak için sürükleyin.
+
+### Ayrıntılar
+
+Değiştirmek istediğiniz alanı tıklayın. İşiniz biter bitmez kaydedilir. Hangi alanların görüneceğini seçmek için bir alanın adına sağ tıklayın.
+
+Birkaç makale seçiliyken (Shift ile veya ⌘/Ctrl ile tıklayarak) BibTeX’lerini veya atıf anahtarlarını birlikte kopyalayabilir ya da makaleleri okundu olarak işaretleyebilirsiniz.
+
+### Birden çok proje
+
+Proje, kendi makaleleri ve koleksiyonları olan bir klasördür. Örneğin genel okumalarınızı bir projede, bir makale yazarken kullandıklarınızı da o makalenin kendi klasöründe tutabilirsiniz.
+
+- **Eklemek için:** Sol üstteki proje menüsünde “Proje ekle…” komutunu, ardından istediğiniz klasörü seçin. Klasör zaten bir projeyse Lanti onu kullanır. Değilse içinde bir `refs` klasörü ile bir proje dosyası oluşturur, diğer dosyalarınıza dokunmaz. Klasörde zaten duran PDF’ler bununla eklenmez: onları [içe aktarın](https://lanti.reify.ing/tr/docs/add/#folder).
+- **Geçiş yapmak için:** Aynı menüyü kullanın.
+- **Makale taşımak veya kopyalamak için:** Kesin veya kopyalayın, diğer projeye geçip yapıştırın. Künye bilgileri, PDF’leri ve ek açıklamaları da birlikte gider. Diğer projede zaten olan bir makale yeniden eklenmez.
+
+Bağlantı başka bir projedeki makaleye de gidebilir. Bu projeyi sonradan tek başına paylaşırsanız o makale içinde olmaz; Lanti bunu size hatırlatır.
+
+### Silme
+
+Delete tuşuna bastığınızda makale listeden kalkar. Geri almak için 6 saniyeniz vardır. Ardından makalenin bütün klasörü Çöp Sepeti’ne (Windows’ta Geri Dönüşüm Kutusu’na) gider, oradan hâlâ geri getirebilirsiniz. Uygulamadan çıkar veya proje değiştirirseniz hemen gider.
+
+Bir koleksiyonu silmek içindeki makaleleri de siler; başka bir koleksiyonda bağlantısı olanlar bunun dışındadır.
+
+## Okuma ve ek açıklamalar
+
+Bir makaleyi açmak için çift tıklayın. Eklediğiniz her şey hemen kaydedilir, PDF’nin kendisi hiç değişmez.
+
+### Okuma rafı
+
+Raf, ikinci sekmedir. Önce okumakta olduğunuz makaleler kaldığınız sayfayla, ardından henüz açmadığınız yeniler durur. Her projenin bir satırı vardır. Kaldığınız yere dönmek için makaleyi tıklayın.
+
+Bir makale, açtığınız anda okunuyor sayılır. Bitirdiğinizde makaleye sağ tıklayıp “Okundu olarak işaretle”yi seçin, raftan kalkar.
+
+### Ek açıklama yapma
+
+Metin seçip araç çubuğunda “Vurgula”yı tıklayın. Ya da önce aracı seçin, sonra metni işaretleyin.
+
+- **Metin üzerinde:** vurgu, altı çizili, dalgalı altı çizili, üstü çizili
+- **Sayfa üzerinde:** not, çizim, dikdörtgen, elips, çizgi, ok, metin kutusu
+
+Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayın. “Başka renk…” ile kendi renginizi oluşturabilirsiniz. ⌘Z (Ctrl+Z) geri alır.
+
+“Görüntü › Notlar”, sağda bütün ek açıklamaları sayfa sırasıyla listeler; yapay zekâ aracılarının ekledikleri de buradadır. Birden çok kişinin adı varsa yalnızca birininkileri gösterebilirsiniz.
+
+Ek açıklamalar makalenin yanındaki `annotation.jsonc` dosyasında tutulur. Biçimi [Proje klasörü](https://lanti.reify.ing/tr/docs/files/#annotations) sayfasında anlatılır.
+
+### PDF’de zaten bulunan ek açıklamalar
+
+Başkalarının PDF’de işaretledikleri her zamanki gibi görünür ama değiştirilemez. Üzerlerinde çalışmak için ⇧⌘P (Ctrl+Shift+P) ile “Tüm Komutlar”ı açıp “PDF’nin kendi ek açıklamalarını kitaplığa kopyala” komutunu çalıştırın.
+
+### Diğer PDF yazılımlarıyla ek açıklama alışverişi
+
+- **İnsanlar için:** “Dosya › Dışa Aktar › Ek açıklamalı PDF…”, ek açıklamalarınız sayfalara çizilmiş yeni bir PDF oluşturur. Her okuyucu bunları gösterir.
+- **Başka yazılımlar için:** “Dosya › Dışa Aktar › Ek açıklamalar (XFDF)…”. XFDF, ek açıklamalar için standart bir biçimdir ve birçok PDF programı onu içe aktarabilir.
+- **İçeri almak için:** “Dosya › Ek açıklamaları içe aktar…” komutunu, ardından bir XFDF dosyası veya PDF seçin. Bir `.xfdf` dosyasını makalenin üzerine de bırakabilirsiniz.
+
+Zaten sizde olan ek açıklamalar atlanır, hiçbiri iki kez eklenmez ve kendi değişiklikleriniz korunur.
+
+### Sayfadan ayrılmadan kaynağa bakma
+
+İşaretçiyi bir atfın ya da bir şekle, tabloya, denkleme veya bölüme giden bağlantının üzerinde bekletin, Lanti onu hemen orada gösterir. Atıflarda kaynakçadaki kayıt görünür. Oraya gitmek için bağlantıyı tıklayın.
+
+Bu, böyle bağlantıları olan PDF’lerde çalışır. Makalede bağlantı yoksa hiçbir şey görünmez.
+
+### Bölünmüş görünüm ve pencereler
+
+- İki makaleyi yan yana görmek için bir sekmeyi sayfanın soluna veya sağına sürükleyin.
+- Aynı makaleyi iki tarafta görmek için ⌥⌘N’ye (Shift+Alt+N) basıp “Bu Belge”yi seçin. Bir atfı veya şekil bağlantısını diğer tarafta görmek için ona sağ tıklayıp “Bölünmüş Görünümde Aç”ı seçin.
+- Bir sekmeyi kendi penceresine almak için pencerenin dışına sürükleyin. İki pencerede açık olan makale ikisinde de aynı ek açıklamaları gösterir. Sekmeye sağ tıklayıp “Yeni pencereye taşı”yı da seçebilirsiniz.
+- Sekmeler üstte, altta, solda veya sağda; araç çubuğu sayfanın üstünde veya altında olabilir. Seçmek için ikisinden birinin boş bir yerine sağ tıklayın.
+- Çok sekme açıksa aramak için ⇧⌘A’ya (Ctrl+Shift+O) basın.
+
+### Sayfa renkleri
+
+Araç çubuğundaki “Görüntü”, kâğıdın ve metnin renklerini değiştirir: özgün, koyu, siyah, kar, sepya veya kendi renkleriniz. Bu yalnızca okumak içindir. Dosya olduğu gibi kalır; yazdırırken ve dışa aktarırken özgün renkler kullanılır.
+
+“Görüntü › Okuma Modu” metni tek sütun hâlinde yeniden dizer, dar pencerelerde işe yarar.
+
+### Taranmış makaleler
+
+Taranmış bir belge açtığınızda Lanti metnini kendiliğinden tanır; böylece metni seçebilir, metinde arayabilir ve vurgu yapabilirsiniz. İşlem tamamen bilgisayarınızda gerçekleşir. Windows ve Linux’ta ilk seferde 31 MB’lık bir model indirilir.
+
+Makale kitaplığınızdaysa tanınan metin makalenin klasöründe saklanır; ne bu bilgisayarda ne de eşitlediğiniz başka bir bilgisayarda yeniden tanınması gerekir.
+
+### PDF düzenleme
+
+Lanti aynı zamanda eksiksiz bir PDF düzenleyicisidir: metni değiştirin, resim ekleyin, imzalayın, form doldurun, karartın, kırpın, sayfa ekleyip kaldırın.
+
+- **Kitaplığınızdaki makaleler:** Araç çubuğunda “Düzenle”yi tıklayın. Değişiklikleriniz ayrı bir kopyaya kaydedilir; başka bir yer seçmezseniz kopya makalenin `assets/` klasörüne girer. Özgün PDF değişmez.
+- **Diğer PDF’ler:** Doğrudan düzenleyip kaydedin.
+
+## Atıf yapma
+
+Her makalenin `vaswani2017attention` gibi bir atıf anahtarı vardır. Yazarken makaleyi bu anahtarla gösterirsiniz, kaynakçayı BibTeX halleder.
+
+### Kopyalama
+
+Bir makale seçip ayrıntılarında “Atıf anahtarını kopyala”yı veya “BibTeX’i kopyala”yı tıklayın. İkisi de sağ tıklama menüsünde bulunur. Birkaç makale seçiliyse hepsini alırsınız; anahtarlar virgülle ayrılır, `\cite{}` içine hazırdır.
+
+### Projenin tamamını dışa aktarma
+
+“Dosya › BibTeX’i dışa aktar…” bütün projeyi tek bir `.bib` dosyasına yazar. Hangi koleksiyona bakıyor olursanız olun, dosyada her zaman bütün makaleler bulunur.
+
+Komut satırı da aynısını yapar; komutu, yazınızı derleyen betiğe koyabilirsiniz:
+
+```sh
+lanti lib bib -o references.bib
+```
+
+### Yazınızda
+
+**LaTeX**
+
+```tex
+The Transformer relies on attention alone~\cite{vaswani2017attention}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+```
+
+**Typst**
+
+```typ
+The Transformer relies on attention alone @vaswani2017attention.
+
+#bibliography("references.bib")
+```
+
+**Markdown (Pandoc, Quarto)**
+
+```md
+The Transformer relies on attention alone [@vaswani2017attention].
+```
+
+Atıfların nasıl görüneceğini bu araçlar belirler. Lanti’nin Word, LibreOffice veya Google Dokümanlar için eklentisi yoktur ve kaynakçayı kendisi biçimlendirmez.
+
+### TeX ile PDF arasında geçiş
+
+LaTeX kullanıyorsanız Lanti, yazmakta olduğunuz metnin PDF’sini gösterip düzenleyicinizle eşgüdümlü tutabilir. Metni `-synctex=1` ile derleyin; `latexmk -synctex=1` de olur.
+
+- **PDF’den kaynağa:** ⇧⌘ (Ctrl+Shift) tuşlarını basılı tutup tıklayın ya da sağ tıklayıp “TeX kaynağına atla”yı seçin. Önce “Ayarlar › Okuyucu” bölümünde düzenleyicinizi seçin: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX veya başka bir program.
+- **Kaynaktan PDF’ye:** Düzenleyicinizin şu komutu çalıştırmasını sağlayın; dosya ve satır yerine düzenleyicinin kendi değişkenlerini yazın:
+
+```sh
+lanti synctex forward --open --source main.tex --line 42 main.pdf
+```
+
+### Atıf anahtarları
+
+Anahtar, makaleyi eklediğinizde oluşturulur: ilk yazarın soyadı, yıl ve başlığın anlam taşıyan ilk sözcüğü. Çince adlar ve başlıklar pinyin ile yazılır. Anahtar kullanılıyorsa sonuna `a` veya `b` eklenir.
+
+Bundan sonra kendiliğinden hiç değişmez, çünkü onu yazınızda kullanmış olabilirsiniz.
+
+Değiştirmek için ayrıntılarda atıf anahtarını tıklayın, yenisini yazıp Return tuşuna basın. Klasörün adı, PDF’nin adı ve BibTeX’teki anahtar birlikte değişir. Kendi metninizi siz güncelleyin.
+
+Anahtarda harf, rakam, `_`, `-` ve `.` bulunabilir; anahtar harf veya rakamla başlar.
+
+### Künye bilgilerini değiştirme
+
+Bilgileri ayrıntılar bölümünde düzenleyin ya da öğenin klasöründeki `ref.bib` dosyasını istediğiniz düzenleyiciyle açın. Lanti, internette bulduklarını değişikliklerinizin üzerine yazmaz.
+
+Başlıkta büyük harfleri korunması gereken sözcükleri `{BERT}` örneğindeki gibi süslü ayraç içine alın. BibTeX’in kuralı budur.
+
+## Proje klasörü
+
+Proje sıradan bir klasördür ve içindeki dosyalar kitaplığın ta kendisidir. Başka bir yerde saklı bir veri tabanı yoktur. Dosyaları bir düzenleyicide değiştirin, betiklerle işleyin veya bir yapay zekâ aracısına değiştirtin; Lanti sonucu hemen gösterir.
+
+### Nasıl görünür
+
+```
+my-research/
+  lanti.toml                      projeyi belirtir, ayarlarını tutar
+  refs/                           makaleler burada
+    transformers/                 bir koleksiyon
+      vaswani2017attention/       bir makale, adı atıf anahtarı
+        vaswani2017attention.pdf
+        ref.bib                   künye bilgileri
+        metadata.toml             etiketler ve eklenme zamanı
+        lock.toml                 PDF’nin kaynağı ve sağlama toplamı
+        annotation.jsonc          ek açıklamalar
+        assets/                   notlar, slaytlar, videolar
+    course/week1/                 başka bir koleksiyon
+      vaswani2017attention/
+        link.toml                 yukarıdaki makaleye bağlantı
+```
+
+Kendi metniniz ve kodunuz da proje klasöründe durabilir. Lanti yalnızca `refs/` klasörüyle ilgilenir.
+
+### Dosyalar tek tek
+
+| Dosya | İçinde ne var | Düzenleyebilir miyim? |
+|---|---|---|
+| `KEY.pdf` | Makale | Düzenlemeseniz iyi olur: ek açıklamaların yeri kayar |
+| `ref.bib` | Tek bir BibTeX kaydı | Evet |
+| `metadata.toml` | Etiketler ve eklenme zamanı | Evet |
+| `annotation.jsonc` | Ek açıklamalar | Evet |
+| `KEY.pdf.ocr.json` | Taranmış belgede tanınan metin | Lanti yazar |
+| `assets/` | Makaleyle ilgili diğer her şey | Evet, istediğinizi koyun |
+| `lock.toml` | Her PDF’nin indirme adresi ve sağlama toplamı | Lanti yazar |
+| `link.toml` | Başka bir koleksiyondaki öğeyi gösterir | Lanti yazar |
+
+Düzenledikten sonra her şeyin hâlâ okunabildiğini denetleyin:
+
+```sh
+lanti lib check
+```
+
+Atıf anahtarını klasörün adını değiştirerek değil, uygulamada veya `lanti lib rename` ile değiştirin: anahtar birkaç dosyanın içinde de yazılıdır.
+
+### Künye bilgileri
+
+```bibtex
+@misc{vaswani2017attention,
+  author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
+  title = {Attention {Is} {All} {You} {Need}},
+  year = {2017},
+  doi = {10.48550/arXiv.1706.03762},
+}
+```
+
+Her dosyada tek bir kayıt vardır ve anahtarı klasörün adıdır. Türkçe karakterleri, aksanlı harfleri ve Çince karakterleri olduğu gibi yazın.
+
+### Etiketler
+
+```toml
+tags = ["nlp", "dikkatle oku"]
+track = ["notes.md"]
+added = 2026-12-22T13:32:53Z
+```
+
+`track` isteğe bağlıdır. `assets/` içindeki dosyalardan burada listelenenlerin sağlama toplamı da `lock.toml` dosyasına yazılır.
+
+### Ek açıklamalar
+
+Her ek açıklama kendi satırındadır; böylece Git hangisinin eklendiğini veya değiştiğini gösterir.
+
+```json
+{
+  "version": 1,
+  "annotations": [
+    {"id": "2tpc", "file": "vaswani2017attention.pdf", "page": 2, "kind": "highlight", "color": "#ffb702", "quads": [[209.84, 481.27, 363.91, 481.27, 209.84, 492.23, 363.91, 492.23]], "quote": "the Transformer, a model architecture", "comment": "ana fikir", "by": "Claude", "created": "2026-12-22T13:32:54Z"}
+  ]
+}
+```
+
+- `quote` işaretlenen metin, `comment` üzerine yazılan yorum, `by` ise ekleyenin adıdır.
+- `quads` gibi konumlar PDF’nin kendi koordinatlarıyla yazılır. Ek açıklama eklemek için [`lanti annotate`](https://lanti.reify.ing/tr/docs/agents/#annotate) daha kolaydır, çünkü konumu sizin yerinize hesaplar.
+- `//` ile yorum yazabilirsiniz. Kendi satırında duran yorumlar korunur.
+
+Bu dosyalardan birinin biçimini eksiksiz görmek için örneğin şunu çalıştırın:
+
+```sh
+lanti schema annotation.jsonc
+```
+
+### Projede olmayanlar
+
+Kaldığınız sayfa, okuduklarınız, pencerelerin ve listelerin düzeni ve ayarlarınız yalnızca bu bilgisayarda, projenin dışında tutulur. Bunlar kaybolsa bile makaleleriniz ve ek açıklamalarınız yerinde durur.
+
+| Sistem | Ayarlar | Diğerleri | Günlük |
+|---|---|---|---|
+| macOS | `~/Library/Application Support/reifying.lanti` | aynı klasör | `~/Library/Logs/reifying.lanti` |
+| Windows | `%APPDATA%\reifying.lanti` | `%LOCALAPPDATA%\reifying.lanti` | bir önceki klasörde `Logs` |
+| Linux | `~/.config/reifying.lanti` | `~/.local/state/reifying.lanti` | bir önceki klasörde `logs` |
+
+Kendi bilgisayarınızda nerede olduklarını görmek için şunu çalıştırın:
+
+```sh
+lanti paths
+```
+
+- **Ayarlar** `settings.toml` dosyasındadır. Bütün ayarlar, varsayılan değerleri ve birer açıklamayla burada listelenir; Ayarlar penceresinde bulunmayan birkaçı da vardır. Dosyayı düzenleyin, Lanti’nin penceresine döndüğünüzde değişiklik görünür.
+- **Günlük** son 3 günü tutar. Bunu “Ayarlar › Sorun Giderme” bölümünde değiştirebilirsiniz.
+
+## Eşitleme ve yedekleme
+
+Kitaplığınız bir klasördür; diğer dosyalarınızı nasıl eşitliyorsanız onu da öyle eşitleyin. Lanti’nin kendi eşitleme hizmeti ve hesabı yoktur.
+
+### Bulut sürücüsüyle
+
+Proje klasörünü iCloud Drive, OneDrive, Dropbox veya başka bir bulut sürücüsüne koyun. Diğer bilgisayarınızda dosyaların inmesini bekleyin, sonra proje menüsünde “Proje ekle…” komutunu seçip klasörü gösterin.
+
+Aynı makaleye iki bilgisayarda aynı anda ek açıklama eklerseniz çoğu bulut sürücüsü dosyanın iki sürümünü saklar. Bilgisayar değiştirmeden önce eşitlemenin bitmesini bekleyin.
+
+### Git ile
+
+PDF’ler ve sizin eklediğiniz dosyalar dışında Lanti’nin yazdığı her şey metindir. Her ek açıklama ve her BibTeX alanı ayrı bir satırda olduğundan neyin değiştiğini bir bakışta görürsünüz, birleştirmelerde de nadiren çakışma çıkar.
+
+Makale PDF’lerinin herkese açık bir depoda yeri genellikle yoktur. Proje oluştururken Git’in onları yok saymasını sağlayın:
+
+```sh
+lanti lib init --gitignore
+```
+
+Projeniz zaten varsa `.gitignore` dosyasına şu satırı ekleyin:
+
+```
+/refs/**/*.pdf
+```
+
+Depoyu alan kişi aşağıdaki komutu çalıştırabilir. İnternetten gelen PDF’ler aynı adresten yeniden indirilir ve aynı dosya oldukları denetlenir:
+
+```sh
+lanti lib fetch
+```
+
+Kendiniz sürüklediğiniz PDF’lerin adresi yoktur, onları başka bir yolla gönderin.
+
+### Başkalarıyla paylaşma
+
+Klasörü veya Git deposunu paylaşın. Her ek açıklamada ekleyenin adı yazar; bu ad “Ayarlar › Genel” bölümündeki addır. Lanti’de birlikte çalışmaya yönelik başka bir özellik yoktur.
+
+### Taşınmayanlar
+
+Kaldığınız sayfa ve okuduklarınız her bilgisayarda ayrı ayrı hatırlanır.
+
+### Yedekleme
+
+Proje klasörünün yedeğini almanız yeterlidir. Lanti henüz genç bir yazılım, bu yüzden mutlaka bir yedeğiniz olsun.
+
+## Yapay zekâ aracılarıyla çalışma
+
+Lanti’yle birlikte `lanti` komutu gelir. Codex ve Claude Code gibi yapay zekâ aracıları bu komutla makale bulur, okur ve önemli yerleri vurgular. Ekledikleri, açık olan makalenizde hemen ve kendi adlarıyla görünür.
+
+Lanti’nin içinde yapay zekâ yoktur ve makalelerinizi hiçbir zaman bir modele göndermez. Bir aracının okuduklarını sağlayıcısına gönderip göndermediği, kullandığınız aracıya bağlıdır.
+
+### Kurulum
+
+“Ayarlar › Genel” bölümündeki “Komut satırı ve yapay zekâ aracıları” iki şey yükler:
+
+- **`lanti` komutu.** macOS’ta buradan yükler ve kaldırırsınız. Linux ve Windows’ta uygulamayla birlikte yüklenir.
+- **Yapay zekâ aracıları için skill.** Aracıya Lanti’yi nasıl kullanacağını anlatan yönergeler. `~/.claude/skills` (Claude Code) ve `~/.agents/skills` (Codex ve diğerleri) klasörlerine konur, uygulamayla birlikte güncellenir.
+
+Lanti bunları ilk açılışta da sorar. Skill’i komut satırından yüklemek için:
+
+```sh
+lanti skill install
+```
+
+Yapay zekâ aracınız skill desteklemiyorsa ona `lanti --help` komutunu çalıştırmasını söyleyin.
+
+### Deneyin
+
+Yapay zekâ aracınızı proje klasöründe açın ve isteğinizi gündelik dille yazın:
+
+- “arXiv’deki 1706.03762’yi transformers koleksiyonuna ekle.”
+- “2020’den bu yana pekiştirmeli öğrenme üzerine hangi makalelerim var?”
+- “@vaswani2017attention makalesini oku, eğitim maliyetinden söz ettiği yeri vurgula ve bir yorum ekle.”
+- “draft.tex içindeki her atfı denetle. Makale gerçekten bunu mu söylüyor?”
+- “Okumadığım makaleleri konularına göre koleksiyonlara ayır.”
+
+### Bir cümleyi vurgulama
+
+```sh
+lanti annotate @vaswani2017attention --page 2 \
+  --quote "the Transformer, a model architecture" \
+  --comment "ana fikir" --by Claude
+```
+
+- `@` işaretinden sonra atıf anahtarı gelir.
+- `--quote`, makaleden alınan metindir. Yerini Lanti bulur. Metin yoksa ya da birden çok yerde geçiyorsa hata alırsınız ve hiçbir şey yazılmaz.
+- `--page` isteğe bağlıdır. Yazmazsanız makalenin tamamında aranır.
+- `--by`, aracının adıdır; böylece onun ek açıklamalarını kendinizinkilerden ayırt edersiniz.
+- `--kind` için `underline`, `squiggly`, `strikeout` veya `note` (bu, `--comment` ister) de yazılabilir; `--color` rengi değiştirir.
+
+Bir makaledeki bütün ek açıklamaları listelemek için:
+
+```sh
+lanti annotations @vaswani2017attention
+```
+
+### Dosyaları okuma ve yazma
+
+Etiketleri veya künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar [proje klasöründeki](https://lanti.reify.ing/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.
+
+### Aracıların bozamayacağı şeyler
+
+- `lanti` komutları bir makalenin PDF’sini hiçbir zaman değiştirmez. Düzenlemeler bir kopyaya yazılır ve hiçbir çıktı, Lanti’nin makaleyle birlikte tuttuğu dosyaların yerini alamaz.
+- Kitaplığınızı değiştiren komutlar `--dry-run` seçeneğini kabul eder; bu seçenek yalnızca ne olacağını söyler.
+- Projeniz Git’teyse aracının değiştirdiği her şeyi görebilir ve geri dönebilirsiniz.
+
+## Komut satırı
+
+Uygulamanın kitaplığınızla yaptığı hemen her şeyi `lanti` komutu pencere açmadan yapabilir. Yüklemek için [Yapay zekâ aracılarıyla çalışma](https://lanti.reify.ing/tr/docs/agents/#setup) sayfasına, komutu uygulama olmadan yüklemek için [Başlarken](https://lanti.reify.ing/tr/docs/#cli-only) sayfasına bakın.
+
+Her komut kendini açıklar, örneğin `lanti lib add --help`. `lanti --help` hepsini listeler.
+
+### Proje oluşturma
+
+```sh
+cd my-research
+lanti lib init --gitignore
+```
+
+Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız komutlar, Git’teki gibi, bu projeyi kullanır. Başka bir yerdeyken projeyi `--project KLASÖR` ile belirtin. `--global` ana kitaplığınız demektir.
+
+### Kitaplığınız
+
+| Komut | Ne yapar |
+|---|---|
+| `lanti lib add KAYNAK…` | Makale ekler: PDF’ler, DOI’ler, arXiv kimlikleri, ISBN’ler, adresler, kaynakça dosyaları |
+| `lanti lib list` | Makaleleri listeler; isterseniz koleksiyona, etikete, yazara, yıla veya tarihe göre |
+| `lanti lib search SÖZCÜKLER…` | Başlıklarda, yazarlarda, yıllarda, yayın yerlerinde, etiketlerde ve atıf anahtarlarında arar |
+| `lanti lib show KEY` | Bir makaleyle ilgili her şeyi gösterir |
+| `lanti lib shelf` | Okuma rafı: okuduklarınız ve yeniler |
+| `lanti lib bib` | Projenin tamamının BibTeX’i |
+| `lanti lib fetch` | Bu bilgisayarda olmayan PDF’leri indirir ve denetler |
+| `lanti lib complete KEY` | Tamamlanacak bir öğenin bilgilerini yeniden arar |
+| `lanti lib rename ESKİ YENİ` | Atıf anahtarını değiştirir |
+| `lanti lib move KEY… --collection YOL` | Başka bir koleksiyona veya projeye taşır |
+| `lanti lib copy KEY… --collection YOL` | Ayrı bir kopya oluşturur |
+| `lanti lib link KEY… --collection YOL` | Başka bir koleksiyona bağlantı ekler |
+| `lanti lib unlink KEY… --collection YOL` | Silmeden koleksiyondan çıkarır |
+| `lanti lib delete KEY…` | Makaleleri veya koleksiyonları çöp sepetine taşır |
+| `lanti lib collection rename YOL AD` | Koleksiyonu yeniden adlandırır; içindekilere giden bağlantılar da güncellenir |
+| `lanti lib relocate KEY` | PDF değiştikten sonra ek açıklamaların yerini yeniden bulur |
+| `lanti lib export KEY --pdf -o DOSYA` | PDF’yi ek açıklamalarıyla dışa aktarır |
+| `lanti lib import zotero` | Zotero’dan içe aktarır |
+| `lanti lib import folder KLASÖR` | Bir klasördeki bütün PDF’leri kopyalar, alt klasörlerini koleksiyon yapar |
+| `lanti lib connector` | Tarayıcı uzantısından gelen makaleleri uygulama olmadan alır |
+| `lanti lib check` | Projede sorun olup olmadığını denetler |
+
+`lib search` ile birden çok sözcüğü tırnaksız yazın: `lanti lib search attention vaswani`.
+
+Atıf anahtarı `KEY` veya `@KEY` biçiminde yazılabilir.
+
+Birkaç örnek:
+
+```sh
+lanti lib add arXiv:1706.03762v7 --collection transformers --tag nlp
+lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
+lanti lib list --collection transformers --year 2017- --unread
+lanti lib bib -o references.bib
+```
+
+### Kaynakça dosyaları
+
+Tek başına, projesiz bir `.bib`, RIS veya başka bir kaynakça dosyası için.
+
+| Komut | Ne yapar |
+|---|---|
+| `lanti lib file show DOSYA` | İçinde ne olduğunu gösterir |
+| `lanti lib file convert DOSYA -o ÇIKTI.ris` | BibTeX, RIS, CSL JSON veya EndNote XML olarak yazar ve nelerin kaybolduğunu söyler |
+| `lanti lib file rekey DOSYA.bib` | Kayıtlara Lanti’ninkiler gibi atıf anahtarları verir; `--dry-run` yalnızca listeler |
+| `lanti lib file edit DOSYA.bib KEY --set year=2017` | Bir alanı değiştirir, dosyada başka hiçbir şeye dokunmaz |
+| `lanti lib file duplicates DOSYA` | Dosyada birden çok kez bulunan makaleler |
+| `lanti default-app` | PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; `--set bib,ris` Lanti’yi seçer |
+
+### Bir makalenin içinde
+
+PDF isteyen her komutta `@KEY`, kitaplığınızdaki bir makaleyi gösterir. Dosya yolu da yazabilirsiniz.
+
+| Komut | Ne yapar |
+|---|---|
+| `lanti text @KEY --pages 3-5` | Metni alır |
+| `lanti search @KEY "sözcükler"` | Tek bir makalede arar |
+| `lanti grep "sözcükler" "refs/**/*.pdf"` | Çok sayıda PDF’nin metninde arar |
+| `lanti outline @KEY` | İçindekiler |
+| `lanti render @KEY --pages 1 -o page.png` | Bir sayfayı resme dönüştürür |
+| `lanti annotate @KEY --quote "metin"` | [Bir cümleyi vurgular](https://lanti.reify.ing/tr/docs/agents/#annotate) |
+| `lanti annotations @KEY` | Ek açıklamaları listeler |
+| `lanti annotate export @KEY -o DOSYA.xfdf` | Ek açıklamaları dışa aktarır |
+| `lanti annotate import DOSYA --to @KEY` | Ek açıklamaları içe aktarır |
+| `lanti ocr @KEY` | Taranmış belgedeki metni tanır. Windows ve Linux’ta modellerin inmesi için önce uygulamada bir kez taranmış belge açın |
+
+Genel olarak PDF’ler için onlarca komut daha vardır: birleştirme, bölme, döndürme, sıkıştırma, şifreleme, imzalama, form doldurma, iki sürümü karşılaştırma ve benzerleri. `lanti --help` çıktısına bakın. Bu komutlar kitaplığınızdaki bir PDF’yi hiçbir zaman değiştirmez, Lanti’nin onunla birlikte tuttuğu dosyaların üzerine de yazmaz: başka bir dosyaya yazmak için `-o` kullanın.
+
+### Ayarlar ve günlükler
+
+`lanti paths`; ayar dosyasının, günlüklerin ve proje listenizin nerede olduğunu ve geçerli klasörün hangi projede bulunduğunu yazar. Bir betikte kullanmak üzere tek bir yol yazdırmak için adını ekleyin:
+
+```sh
+cat "$(lanti paths settings)"
+tail "$(lanti paths app-log)"
+```
+
+### Güncelleme
+
+Uygulamayla gelen komut, uygulamayla birlikte güncellenir. Komutu tek başına yüklediyseniz `lanti update` onu en yeni sürümle değiştirir, `lanti update --check` ise yalnızca yeni sürüm olup olmadığını söyler.
+
+### Betiklerde
+
+- `--json` çıktıyı JSON olarak verir. Bu durumda yanlış seçenekler dahil bütün hatalar da standart hata akışına, bir kod ve çoğu zaman bir ipucuyla JSON olarak yazılır.
+- Kitaplığınızı değiştiren komutlar `--dry-run` seçeneğini kabul eder; ne olacağını söyler, hiçbir şeyi değiştirmez.
+- `lanti schema lib-list`, `lanti lib list` çıktısını açıklar, diğerleri için de aynı yol izlenir; `lanti commands --json` bütün komutları, seçenekleri ve hata kodlarını listeler.
+- `lanti batch` standart girdiden çok sayıda görev okur ve bunları aynı anda çalıştırır.
+- Komutlar hiçbir zaman durup soru sormaz.
+
+| Çıkış kodu | Anlamı |
+|---|---|
+| 0 | Başarılı |
+| 1 | Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, `grep` hiçbir şey bulamadı, `lib check` hata buldu, `--strict` ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi |
+| 2 | Yanlış seçenekler ya da böyle bir proje, öğe veya koleksiyon yok |
+| 3 | Bir dosya okunamadı veya yazılamadı ya da başka bir program projeyi sürekli değiştirdi |
+| 4 | Bir dosya bozuk veya anlamsız |
+| 5 | Parola gerekiyor |
+| 6 | Başka bir hata |
+| 7 | Belge tarayıcısında sorun |
+| 8 | Ağda veya çevrimiçi bir hizmette hata oluştu |
+
+## Klavye kısayolları
+
+Burada sık kullanılanlar var. Hepsi “Ayarlar › Klavye Kısayolları” bölümündedir, orada değiştirebilirsiniz de.
+
+Aradığınız her şeyi bulmak için ⇧⌘P (Ctrl+Shift+P) ile “Tüm Komutlar”ı açıp adını yazın.
+
+### Kitaplık
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Ara | ⌘F | Ctrl+F | Ctrl+F |
+| Kopyaladığınızı ekle: kimlik, adres veya kaynak | ⌘V | Ctrl+V | Ctrl+V |
+| Seçili makaleleri kes, kopyala | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
+| Tümünü seç | ⌘A | Ctrl+A | Ctrl+A |
+| Çöp Sepetine taşı | ⌫ | Delete | Delete |
+| Silmeyi geri al, 6 saniye içinde | ⌘Z | Ctrl+Z | Ctrl+Z |
+
+### Okuma
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Bul | ⌘F | Ctrl+F | Ctrl+F |
+| Sonraki, önceki eşleşme | ⌘G, ⇧⌘G | F3, Shift+F3 | Ctrl+G, Ctrl+Shift+G |
+| Sayfaya git | ⌥⌘G | Ctrl+Shift+N | Ctrl+L |
+| Bir bağlantıyı izledikten sonra geri dön | ⌘[ | Alt+← | Alt+← |
+| Yakınlaştır, uzaklaştır | ⌘+, ⌘- | Ctrl++, Ctrl+- | Ctrl++, Ctrl+- |
+| Genişliğe sığdır | ⌘0 | Ctrl+2 | Ctrl+0 |
+| Okuma modu | ⌥⌘R | Ctrl+H | Ctrl+H |
+| Kenar çubuğunu göster veya gizle | ⌥⌘1 | F4 | F9 |
+
+### Ek açıklama yapma
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Vurgula | ⌃⌘H | Ctrl+Shift+H | Ctrl+Shift+H |
+| Altını çiz | ⌃⌘U | Ctrl+Shift+U | Ctrl+Shift+L |
+| Not | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
+| Çiz | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
+| Metin kutusu | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Ek açıklama listesi | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Geri al | ⌘Z | Ctrl+Z | Ctrl+Z |
+| Yinele | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
+
+### Pencereler ve sekmeler
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| PDF aç | ⌘O | Ctrl+O | Ctrl+O |
+| Yeni sekme | ⌘T | Ctrl+T | Ctrl+T |
+| Yeni pencere | ⌘N | Ctrl+N | Ctrl+N |
+| Sekmeyi kapat | ⌘W | Ctrl+W | Ctrl+W |
+| Sonraki sekme | ⌃Tab | Ctrl+Tab | Ctrl+Tab |
+| 1.–8. belgeler | ⌘1–⌘8 | Alt+1–Alt+8 | Ctrl+1–Ctrl+8 |
+| Sekme ara | ⇧⌘A | Ctrl+Shift+O | Ctrl+Shift+O |
+| Bölünmüş görünüm | ⌥⌘N | Alt+Shift+N | Alt+Shift+N |
+| Ayarlar | ⌘, | Ctrl+, | Ctrl+, |
+
+## Gizlilik ve ağ
+
+Makaleleriniz, ek açıklamalarınız ve notlarınız kendi bilgisayarınızda kalır. Hesap yoktur ve Lanti kullanım verisi toplamaz.
+
+### Lanti ne zaman internete bağlanır
+
+| Ne zaman | Ne gönderilir | Nereye |
+|---|---|---|
+| Lanti’nin kendi başına tanıyamadığı bir PDF eklediğinizde: sürükleyerek, adresinden veya tarayıcıdan kaydederek | Dosya adı, içine gömülü bilgiler ve ilk 5 sayfasının metni ile sayfa düzeni | Zotero’nun tanıma hizmeti |
+| DOI, arXiv kimliği veya ISBN ile makale eklediğinizde ya da bir PDF tanındığında | O kimlik | doi.org, arXiv veya kütüphane katalogları |
+| arXiv’den veya bir adresten makale eklediğinizde | PDF için bir istek | PDF’nin bulunduğu site |
+| Günde bir kez, yeni sürüm var mı diye bakmak için | Sizdeki sürüm | GitHub |
+| Taranmış bir belgede ilk kez metin tanıdığınızda (Windows ve Linux) | Tanıma modeli için bir istek; dosyanızdan hiçbir şey gönderilmez | Darkline’ın sunucusu |
+
+arXiv PDF’lerinin ilk sayfasında arXiv numarası basılıdır. Bu numara yeter, içeriklerinden hiçbir şey gönderilmez. Taranmış belgelerdeki metin tamamen sizin bilgisayarınızda tanınır.
+
+### Kapatma
+
+“Ayarlar › Genel” bölümünde, “Ağ” altında dört anahtar vardır:
+
+- **Bırakılan PDF’leri otomatik tanı.** Bir adresten veya tarayıcıdan gelen PDF’ler için de geçerlidir. Kapalıyken, bilgisayarınızda tanınamayan makaleler “Tamamlanacak” olarak işaretlenir, bilgileri siz doldurursunuz.
+- **Künye bilgilerini ara.** Kapalıyken, kimliğiyle eklenen bir makalede yalnızca o kimlik bulunur.
+- **Makalelerin PDF’lerini indir.** Kapalıyken PDF’leri kendiniz sürüklersiniz. Bir PDF’nin adresini yapıştırırsanız yine de indirilir.
+- **Güncellemeleri otomatik denetle.** Kapalıyken yalnızca “Güncellemeleri Denetle”yi seçtiğinizde denetlenir.
+
+Yeni sürüm kendiliğinden indirilir ve uygulamadan çıktığınızda yüklenir. Önce size sorulmasını isterseniz “Güncellemeler” altında “Güncellemeleri otomatik olarak indir”i kapatın.
+
+Kendi derlediğiniz sürüm güncelleme aramaz ve bu anahtarların sonuncusu onda yoktur.
+
+### Komut satırı
+
+Bu anahtarlar, sizin veya bir yapay zekâ aracısının çalıştırdığı `lanti` komutları için geçerli değildir. İnternete bağlananlar başlıca `lib add`, `lib complete`, `lib fetch` ve `update` komutlarıdır.
+
+### Tarayıcı uzantısı
+
+Uzantı bize hiçbir şey göndermez. Hesabı, istatistikleri ve reklamı yoktur; Zotero’nun sunucularına da hiçbir şey kaydetmez. Chrome ve Edge’de, herhangi bir şey okumadan önce sorar.
+
+- **Açtığınız sayfalarda**, kaydedilecek bir makale olup olmadığına tarayıcının içinde bakar ve sonucu düğmesinde gösterir. Buldukları tarayıcıda kalır.
+- **Düğmesini tıkladığınızda** o sayfayı okur: makalenin bilgilerini, sayfanın adresini ve başlığını, PDF’yi. Bunları aynı bilgisayardaki Lanti’ye verir, başka kimseye vermez.
+- **Bir makalenin bilgilerini bulmak için** sitenin kendisine, doi.org’a, arXiv’e veya kütüphane kataloglarına bağlanır.
+- **Çerezler** yalnızca, oturum açtığınız sitede makalenin bilgilerini okumak ve PDF’sini almak için, tarayıcının yapacağı gibi kullanılır. Saklanmaz ve Lanti’ye verilmez.
+- **Kütüphanenizin vekil sunucusu üzerinden okuyorsanız** vekil sunucunun adresini ve onun üzerinden açtığınız siteleri hatırlar. Bunlar tarayıcıda kalır; uzantının ayarlarından değiştirebilir veya kapatabilirsiniz.
+
+Bu verileri satmayız, başkasına aktarmayız ve seçtiğiniz makaleleri kaydetmek dışında hiçbir şey için kullanmayız. Uzantının veri kullanımı, Sınırlı Kullanım şartları da dahil olmak üzere Chrome Web Mağazası Kullanıcı Verileri Politikası’na uyar.
+
+Lanti’nin dinlediği bağlantı noktasına yalnızca bilgisayarınızdaki programlar ulaşabilir. Web sayfaları onu kullanamaz.
+
+### Yapay zekâ aracıları
+
+Lanti hiçbir yapay zekâ modeline başvurmaz. Bir aracıya makale okutursanız içeriğin aracının sağlayıcısına gidip gitmediği o aracıya bağlıdır.
+
+### Bu web sitesi
+
+Bu sitede ziyaretçi analizi yoktur; başka yerlerden yazı tipi veya betik yüklenmez. Çevrimiçi deneme sürümü arXiv’den örnek bir makale indirir.
+
+## Hız karşılaştırması
+
+Lanti, Zotero’dan 7 kat hızlı açılır, 2 kattan da hızlı arar ve on makale açıkken Zotero’nun dörtte biri kadar bellek kullanır.
+
+### Sonuçlar
+
+| | Lanti | Zotero 11.0 |
+|---|---:|---:|
+| Açılış, 500 kaynak | 115 ms | 841 ms |
+| Açılış, 5000 kaynak | 175 ms | 1058 ms |
+| Arama, 500 kaynak | 33 ms | 79 ms |
+| Arama, 5000 kaynak | 39 ms | 126 ms |
+| Bellek, yalnızca kitaplık, 500 kaynak | 161 MB | 379 MB |
+| Bellek, yalnızca kitaplık, 5000 kaynak | 178 MB | 426 MB |
+| Bellek, on PDF açıkken | 367 MB | 1566 MB |
+| Bunun grafik sürücüsüne düşen kısmı | 72 MB | 101 MB |
+
+24 Aralık 2026’da ölçüldü. Her sayı bir ortancadır: açılış ve aramada on, bellekte beş ölçümün ortancası.
+
+### Nasıl ölçtük
+
+Lanti’nin geliştirme sürümü ile Zotero 11.0; NVIDIA ekran kartı olan aynı Linux bilgisayarda, 1920×1080 pencerelerde, aynı kaynaklar ve PDF’lerle çalıştı. İkisi de çizim için ekran kartını kullandı.
+
+- **Açılış:** Uygulamanın açılmasından ilk kaynağın ekranda görünmesine kadar.
+- **Arama:** Aramanın kendisi, sonuçların ekranda görünmesine kadar. Zotero, siz yazmayı bıraktıktan sonra önce yarım saniye bekler. Biz Return tuşuna bastık; bu, Zotero’nun hemen aramasını sağlar, dolayısıyla o bekleme sayılmadı.
+- **Bellek:** Uygulamanın kullandığı her şey; ekran kartındaki bellek dahil değildir. Grafik sürücüsünün payı, sürücünün kendi dosyalarıdır; ekran kartıyla çizim yapan her uygulama bunları yükler.
+
+### Aklınızda bulunsun
+
+- İki uygulama da daha önce açılmıştı. Bilgisayar açıldıktan sonraki ilk açılış daha uzun sürer, onu ölçmedik.
+- Bunlar tek bir bilgisayarın sonuçları. macOS’ta ve Windows’ta ölçüm yapmadık.
+- Sizin sayılarınız bilgisayarınıza ve kitaplığınıza göre değişir.
+
+Betikler ve yöntemin tamamı herkese açıktır: [kaynak kodunda docs/perf](https://github.com/ifsheldon/lanti/tree/lanti/docs/perf) (Çince).
+
+## Sık sorulan sorular
+
+### Yükleyicisi var mı?
+
+Evet; macOS, Windows ve Linux için [indirme sayfasında](https://lanti.reify.ing/tr/download/). Nasıl yükleneceği [Başlarken](https://lanti.reify.ing/tr/docs/#install) sayfasında anlatılıyor.
+
+### Ücretli mi?
+
+Hayır. Lanti, AGPL-3.0 lisanslı açık kaynak bir yazılımdır ve bütün özellikleri ücretsizdir.
+
+### Bir makale tanınmadı. Ne yapmalıyım?
+
+Makale “Tamamlanacak” olarak işaretlenir. En hızlı yol, makalenin DOI’sini veya arXiv kimliğini bulup yapıştırmak, PDF’yi yeni öğenin üzerine sürüklemek ve tanınmayanı silmektir. Bilgileri kendiniz de doldurabilirsiniz.
+
+### Ek açıklamadaki “Konumu Bulunamadı” ne demek?
+
+Bir PDF değiştirildiğinde Lanti işaretlenmiş metni yeniden arar. Metin artık yoksa ya da birden çok yerde geçiyorsa tahmin yürütmez, ek açıklamayı “Konumu Bulunamadı” olarak işaretler. Artık sayfada çizilmez ama ek açıklama listesinde durur.
+
+### Neden ekin bu bilgisayarda olmadığını söylüyor?
+
+Künye bilgileri ve ek açıklamalar gelmiş, PDF gelmemiştir; çoğunlukla PDF’ler Git’te tutulmadığı için. İnternetten gelenleri `lanti lib fetch` geri getirir. Kendiniz sürüklediklerinizi diğer bilgisayardan kopyalayın.
+
+### Dosya yöneticisinde taşıma veya yeniden adlandırma yapabilir miyim?
+
+Bir makalenin klasörünü başka bir koleksiyona taşıyabilirsiniz ama ona giden bağlantılar bozulur. Atıf anahtarını klasörün adını değiştirerek değiştirmeyin. En güvenli yol, ikisini de uygulamada ya da `lanti lib move` ve `lanti lib rename` ile yapmaktır.
+
+### Makalelerimin metninde arayabilir miyim?
+
+Kitaplığın arama kutusu yalnızca künye bilgilerini kapsar. Bir makale açıkken onun içinde arayabilirsiniz. Çok sayıda makalede aramak için proje klasöründe `lanti grep "sözcükler" "refs/**/*.pdf"` komutunu çalıştırın.
+
+### Word’de atıf yapabilir miyim?
+
+Word, LibreOffice veya Google Dokümanlar için eklenti yoktur. BibTeX okuyan araçlar için BibTeX dışa aktarabilirsiniz. LaTeX, Typst ve Markdown’da nasıl yapıldığı [Atıf yapma](https://lanti.reify.ing/tr/docs/cite/#write) sayfasında.
+
+### Telefon uygulaması var mı?
+
+Hayır. Kitaplık sıradan bir klasör olduğundan, bulut sürücünüzdeki PDF’leri telefonunuzda başka bir uygulamayla açabilirsiniz. [Ek açıklamalı bir PDF dışa aktarmadıkça](https://lanti.reify.ing/tr/docs/read/#exchange) ek açıklamalarınız orada görünmez.
+
+### Zotero’yla birlikte kullanabilir miyim?
+
+Evet. Zotero’dan içe aktarmak Zotero’da hiçbir şeyi değiştirmez; iki uygulama ve tarayıcı uzantıları birbirine engel olmaz. Ancak kendi aralarında eşitlenmezler.
+
+### Ayrılmak istersem ne olur?
+
+Çıkarmanız gereken bir şey yok: makaleleriniz ve künye bilgileri zaten kendi klasörünüzde, PDF ve BibTeX olarak duruyor. Başka bir kaynakça yöneticisi için tek bir `.bib` dışa aktarın.
+
+### Sorunları nereye bildirebilirim?
+
+[GitHub’da](https://github.com/ifsheldon/lanti/issues). Neyin ters gittiği çoğu zaman günlükte görünür: dosyanın yeri “Ayarlar › Sorun Giderme” bölümünde yazar. Paylaşmadan önce dosyaya göz atın, içinde dosya adları bulunabilir. Günlük son 3 günü tutar, bunu orada değiştirebilirsiniz.

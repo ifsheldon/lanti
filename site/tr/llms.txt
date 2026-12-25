@@ -1,0 +1,37 @@
+# Lanti
+
+> Lanti; macOS, Windows ve Linux için ücretsiz, açık kaynak bir kaynakça yöneticisi ve PDF okuyucusudur. Her makale, size ait bir klasörün içinde bir alt klasördür ve sıradan dosyalardan oluşur: PDF, BibTeX, etiketler ve ek açıklamalar. Bu klasörü Git’te veya istediğiniz bulut sürücüsünde tutabilirsiniz. Lanti’yle birlikte `lanti` komutu gelir; Codex ve Claude gibi yapay zekâ aracıları bu komutla makale bulur, okur ve önemli yerleri vurgular.
+
+Lanti’nin içinde yapay zekâ yoktur ve hesap açmanız gerekmez. Çince adı 兰亭. Komutun adı `lanti`.
+
+Tüm belgeler tek dosyada: [llms-full.txt](https://lanti.reify.ing/tr/llms-full.txt). İngilizcesi: [llms.txt](https://lanti.reify.ing/llms.txt).
+
+## Başlangıç
+
+- [Başlarken](https://lanti.reify.ing/tr/docs/start.md): Lanti’yi yükleme, ilk makaleyi ekleme, bir cümleyi vurgulama ve makaleye atıf yapma
+- [Zotero’dan geçiş](https://lanti.reify.ing/tr/docs/zotero.md): öğeleri, koleksiyonları, etiketleri, notları, dosyaları ve ek açıklamaları taşıma; her birinin neye dönüştüğü
+
+## Lanti’yi kullanma
+
+- [Makale ekleme](https://lanti.reify.ing/tr/docs/add.md): PDF, DOI, arXiv kimliği, ISBN ve kaynakça dosyalarından ekleme; tanınmayan ve yinelenen makalelerde ne olduğu
+- [Tarayıcıdan kaydetme](https://lanti.reify.ing/tr/docs/browser.md): baktığınız makaleyi kitaplığınıza ekleyen Safari, Chrome ve Firefox uzantısı
+- [Kitaplığı düzenleme](https://lanti.reify.ing/tr/docs/library.md): koleksiyonlar, etiketler, arama, sütunlar, birden çok proje ve bağlantı ile kopyanın farkı
+- [Okuma ve ek açıklamalar](https://lanti.reify.ing/tr/docs/read.md): okuma rafı, vurgular ve notlar, bölünmüş görünüm ve pencereler, sayfa renkleri, diğer PDF yazılımlarıyla ek açıklama alışverişi
+- [Atıf yapma](https://lanti.reify.ing/tr/docs/cite.md): atıf anahtarları, BibTeX ve LaTeX, Typst ile Markdown’da atıf
+
+## Dosyalar ve eşitleme
+
+- [Proje klasörü](https://lanti.reify.ing/tr/docs/files.md): her dosyanın ne olduğu, biçimi ve hangilerini düzenleyebileceğiniz
+- [Eşitleme ve yedekleme](https://lanti.reify.ing/tr/docs/sync.md): aynı kitaplığı Git veya bulut sürücüsüyle birkaç bilgisayarda kullanma
+
+## Yapay zekâ aracıları ve komut satırı
+
+- [Yapay zekâ aracılarıyla çalışma](https://lanti.reify.ing/tr/docs/agents.md): Codex ve Claude Code gibi aracılara makale buldurma, ekletme ve makaleler üzerinde ek açıklama yaptırma
+- [Komut satırı](https://lanti.reify.ing/tr/docs/cli.md): başlıca `lanti` komutları, JSON çıktısı ve çıkış kodları
+
+## Başvuru
+
+- [Klavye kısayolları](https://lanti.reify.ing/tr/docs/keys.md): macOS, Windows ve Linux’ta sık kullanılanlar
+- [Gizlilik ve ağ](https://lanti.reify.ing/tr/docs/privacy.md): Lanti’nin ne zaman internete bağlandığı, ne gönderdiği ve bunun nasıl kapatılacağı
+- [Hız karşılaştırması](https://lanti.reify.ing/tr/docs/speed.md): Zotero 11.0 ile karşılaştırma ve nasıl ölçüldüğü
+- [Sık sorulan sorular](https://lanti.reify.ing/tr/docs/faq.md): tanınmayan makaleler, eksik dosyalar ve Lanti’nin yapmadıkları

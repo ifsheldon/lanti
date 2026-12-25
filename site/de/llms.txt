@@ -1,0 +1,37 @@
+# Lanti
+
+> Lanti ist eine kostenlose Literaturverwaltung mit PDF-Reader für macOS, Windows und Linux, Open Source. Jeder Artikel ist ein Unterordner in deinem eigenen Ordner und besteht aus normalen Dateien: PDF, BibTeX, Schlagwörter und Anmerkungen. Der Ordner kann in Git oder in jedem Cloudspeicher liegen. Dazu gehört der Befehl `lanti`, mit dem Agenten wie Codex und Claude Artikel finden, lesen und Textstellen hervorheben.
+
+Lanti hat keine eigene KI und braucht kein Konto. Auf Chinesisch heißt es 兰亭. Der Befehl ist `lanti`.
+
+Die ganze Dokumentation in einer Datei: [llms-full.txt](https://lanti.reify.ing/de/llms-full.txt). Auf Englisch: [llms.txt](https://lanti.reify.ing/llms.txt).
+
+## Einstieg
+
+- [Erste Schritte](https://lanti.reify.ing/de/docs/start.md): Lanti installieren, den ersten Artikel hinzufügen, einen Satz hervorheben und den Artikel zitieren
+- [Umstieg von Zotero](https://lanti.reify.ing/de/docs/zotero.md): Einträge, Sammlungen, Schlagwörter, Notizen, Dateien und Anmerkungen übernehmen, und was jeweils daraus wird
+
+## Lanti verwenden
+
+- [Artikel hinzufügen](https://lanti.reify.ing/de/docs/add.md): aus PDFs, DOIs, arXiv-IDs, ISBNs und Literaturdateien, und was bei nicht erkannten und doppelten Artikeln geschieht
+- [Aus dem Browser speichern](https://lanti.reify.ing/de/docs/browser.md): die Erweiterung für Safari, Chrome und Firefox, die den Artikel vor dir in deine Bibliothek legt
+- [Bibliothek ordnen](https://lanti.reify.ing/de/docs/library.md): Sammlungen, Schlagwörter, Suche, Spalten, mehrere Projekte, und was eine Verknüpfung von einer Kopie unterscheidet
+- [Lesen und anmerken](https://lanti.reify.ing/de/docs/read.md): Leseregal, Hervorhebungen und Notizen, Split View und Fenster, Seitenfarben, Austausch von Anmerkungen mit anderen PDF-Programmen
+- [Zitieren](https://lanti.reify.ing/de/docs/cite.md): Zitierschlüssel, BibTeX und Zitieren in LaTeX, Typst und Markdown
+
+## Dateien und Synchronisierung
+
+- [Der Projektordner](https://lanti.reify.ing/de/docs/files.md): was jede Datei ist, wie sie aufgebaut ist und welche du bearbeiten kannst
+- [Synchronisieren und sichern](https://lanti.reify.ing/de/docs/sync.md): eine Bibliothek auf mehreren Computern verwenden, mit Git oder einem Cloudspeicher
+
+## Agenten und Befehlszeile
+
+- [Arbeiten mit Agenten](https://lanti.reify.ing/de/docs/agents.md): Agenten wie Codex und Claude Code Artikel finden, hinzufügen und mit Anmerkungen versehen lassen
+- [Befehlszeile](https://lanti.reify.ing/de/docs/cli.md): die wichtigsten `lanti`-Befehle, JSON-Ausgabe und Exit-Codes
+
+## Zum Nachschlagen
+
+- [Tastaturkurzbefehle](https://lanti.reify.ing/de/docs/keys.md): die gebräuchlichsten unter macOS, Windows und Linux
+- [Datenschutz und Netzwerk](https://lanti.reify.ing/de/docs/privacy.md): wann Lanti ins Internet geht, was es sendet und wie du das abschaltest
+- [Leistungsvergleich](https://lanti.reify.ing/de/docs/speed.md): der Vergleich mit Zotero 11.0 und wie gemessen wurde
+- [Fragen und Antworten](https://lanti.reify.ing/de/docs/faq.md): nicht erkannte Artikel, fehlende Dateien und was Lanti nicht kann

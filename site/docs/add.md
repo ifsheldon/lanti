@@ -18,6 +18,12 @@ Lanti copies the PDF and leaves your original where it is.
 
 It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can [turn that off](/docs/privacy/). If you drop many PDFs at once, they’re done one after another. If you quit before they’re done, Lanti asks first, and can quit by itself once they are.
 
+## Add a whole folder {#folder}
+
+Choose “File › Import a folder of PDFs…”, or drag the folder over the window. Lanti first tells you how many PDFs it found. When you confirm, it copies them into the current project, and the folders inside become collections.
+
+The folder itself stays as it is and doesn’t become a project. To use a folder where it is, [add it as a project](/docs/library/#projects). Import the same folder again later, and only what’s new is added.
+
 ## Paste an identifier or address {#identifiers}
 
 Paste it in the library, or click “Add…” and type it in. Lanti understands:
@@ -38,7 +44,7 @@ Drag in a file exported from other software or a database, or paste its contents
 - **Library catalogues:** MARC, MARCXML, MAB2, MODS, METS
 - **Others:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON from DataCite and OpenAlex, bookmarks exported from a browser
 
-Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8. Adding from a reference file doesn’t go online or download PDFs.
+Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8. Adding from a reference file doesn’t go online or download PDFs. If a file has fields the library has no place for, Lanti names those it left out.
 
 ## Open without adding {#open-file}
 

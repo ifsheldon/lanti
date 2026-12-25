@@ -5,7 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>开始使用 · 兰亭</title>
 <meta name="description" content="安装兰亭，加进第一篇论文，标出一句话，在写作时引用它">
-<link rel="alternate" hreflang="en" href="/docs/">
+<link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/">
+<link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/">
+<link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/">
+<link rel="alternate" hreflang="es" href="https://lanti.reify.ing/es/docs/">
+<link rel="alternate" hreflang="fr" href="https://lanti.reify.ing/fr/docs/">
+<link rel="alternate" hreflang="hi" href="https://lanti.reify.ing/hi/docs/">
+<link rel="alternate" hreflang="id" href="https://lanti.reify.ing/id/docs/">
+<link rel="alternate" hreflang="it" href="https://lanti.reify.ing/it/docs/">
+<link rel="alternate" hreflang="ja" href="https://lanti.reify.ing/ja/docs/">
+<link rel="alternate" hreflang="ko" href="https://lanti.reify.ing/ko/docs/">
+<link rel="alternate" hreflang="pt-BR" href="https://lanti.reify.ing/pt-br/docs/">
+<link rel="alternate" hreflang="ru" href="https://lanti.reify.ing/ru/docs/">
+<link rel="alternate" hreflang="tr" href="https://lanti.reify.ing/tr/docs/">
+<link rel="alternate" hreflang="zh-Hans" href="https://lanti.reify.ing/zh/docs/">
+<link rel="alternate" hreflang="zh-Hant" href="https://lanti.reify.ing/zh-hant/docs/">
+<link rel="alternate" hreflang="x-default" href="https://lanti.reify.ing/docs/">
 <link rel="alternate" type="text/markdown" href="/zh/docs/start.md">
 <link rel="describedby" href="/zh/llms.txt" type="text/plain">
 <meta property="og:type" content="website">
@@ -24,7 +39,8 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
-<script src="/copy.js" defer></script>
+<script src="/languages.js" defer></script>
+<script src="/copy.js" defer data-copy="复制" data-copied="已复制" data-failed="没能复制"></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -33,9 +49,27 @@
 <a href="/zh/docs/">文档</a>
 <a href="/zh/download/">下载</a>
 <a class="gh" href="https://github.com/ifsheldon/lanti">GitHub</a>
-<a href="/docs/" lang="en">English</a>
+<button class="languages" type="button" popovertarget="languages" aria-label="语言" title="语言"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5s1.3-6.1 3.9-8.5Z"/></svg></button>
+<ul id="languages" popover>
+<li><a href="/docs/" lang="en" hreflang="en">English</a></li>
+<li><a href="/ar/docs/" lang="ar" hreflang="ar">العربية</a></li>
+<li><a href="/de/docs/" lang="de" hreflang="de">Deutsch</a></li>
+<li><a href="/es/docs/" lang="es" hreflang="es">Español</a></li>
+<li><a href="/fr/docs/" lang="fr" hreflang="fr">Français</a></li>
+<li><a href="/hi/docs/" lang="hi" hreflang="hi">हिन्दी</a></li>
+<li><a href="/id/docs/" lang="id" hreflang="id">Bahasa Indonesia</a></li>
+<li><a href="/it/docs/" lang="it" hreflang="it">Italiano</a></li>
+<li><a href="/ja/docs/" lang="ja" hreflang="ja">日本語</a></li>
+<li><a href="/ko/docs/" lang="ko" hreflang="ko">한국어</a></li>
+<li><a href="/pt-br/docs/" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a></li>
+<li><a href="/ru/docs/" lang="ru" hreflang="ru">Русский</a></li>
+<li><a href="/tr/docs/" lang="tr" hreflang="tr">Türkçe</a></li>
+<li><a href="/zh/docs/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">简体中文</a></li>
+<li><a href="/zh-hant/docs/" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></li>
+</ul>
 <button class="theme" type="button" hidden data-light="切换到浅色" data-dark="切换到深色"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button>
-</nav></header>
+</nav>
+</header>
 <main class="wrap docs">
 <div class="toc"><input type="checkbox" id="toc"><label for="toc">目录</label>
 <nav aria-label="目录">

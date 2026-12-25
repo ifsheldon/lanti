@@ -1,0 +1,37 @@
+# 蘭亭
+
+> 蘭亭是一個免費、開源的文獻管理和 PDF 閱讀工具，有 macOS、Windows 和 Linux 版。每篇論文是你自己資料夾裡的一個子資料夾，裡面都是一般檔案：PDF、BibTeX、標籤和標注，可以放進 Git 或任何雲端硬碟。它附有 `lanti` 指令，Codex、Claude 這類 AI agent 可以用它找論文、讀論文、標重點。
+
+蘭亭本身不含 AI，也不用註冊帳號。它的英文名是 Lanti，指令是 `lanti`。
+
+所有說明文件合成一份：[llms-full.txt](https://lanti.reify.ing/zh-hant/llms-full.txt)。英文版：[llms.txt](https://lanti.reify.ing/llms.txt)。
+
+## 入門
+
+- [開始使用](https://lanti.reify.ing/zh-hant/docs/start.md): 安裝蘭亭，加入第一篇論文，標出一句話，在寫作時引用它
+- [從 Zotero 搬過來](https://lanti.reify.ing/zh-hant/docs/zotero.md): 匯入 Zotero 的條目、集合、標籤、筆記、檔案和標注，以及每樣東西會變成什麼
+
+## 日常使用
+
+- [加入論文](https://lanti.reify.ing/zh-hant/docs/add.md): 用 PDF、DOI、arXiv 編號、ISBN 或文獻檔案加入論文，以及認不出來、重複時怎麼辦
+- [從瀏覽器儲存](https://lanti.reify.ing/zh-hant/docs/browser.md): 用 Safari、Chrome 或 Firefox 的擴充功能，把正在看的論文存進文獻庫
+- [整理文獻庫](https://lanti.reify.ing/zh-hant/docs/library.md): 集合、標籤、搜尋、列表的欄位、多個專案，以及連結和拷貝的差別
+- [閱讀和標注](https://lanti.reify.ing/zh-hant/docs/read.md): 閱讀架、螢光標示和註記、分割顯示和多視窗、頁面顏色、和其他 PDF 軟體交換標注
+- [引用](https://lanti.reify.ing/zh-hant/docs/cite.md): 引用鍵、BibTeX，以及在 LaTeX、Typst 和 Markdown 裡引用
+
+## 檔案和同步
+
+- [專案資料夾](https://lanti.reify.ing/zh-hant/docs/files.md): 每個檔案是什麼、什麼格式，哪些可以直接改
+- [同步和備份](https://lanti.reify.ing/zh-hant/docs/sync.md): 用 Git 或雲端硬碟，在幾台電腦上使用同一個文獻庫
+
+## AI agent 和命令列
+
+- [和 AI agent 一起用](https://lanti.reify.ing/zh-hant/docs/agents.md): 讓 Codex、Claude Code 這類 AI agent 尋找、加入和標注論文
+- [命令列](https://lanti.reify.ing/zh-hant/docs/cli.md): `lanti` 的主要指令、JSON 輸出和結束代碼
+
+## 參考
+
+- [鍵盤快速鍵](https://lanti.reify.ing/zh-hant/docs/keys.md): macOS、Windows 和 Linux 上的常用快速鍵
+- [隱私和網路](https://lanti.reify.ing/zh-hant/docs/privacy.md): 蘭亭什麼時候連上網路，傳送什麼，怎麼關閉
+- [效能測試](https://lanti.reify.ing/zh-hant/docs/speed.md): 和 Zotero 11.0 比較的結果，以及怎麼測的
+- [常見問題](https://lanti.reify.ing/zh-hant/docs/faq.md): 論文認不出來、檔案不見了怎麼辦，以及蘭亭不做什麼

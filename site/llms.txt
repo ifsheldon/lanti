@@ -4,7 +4,7 @@
 
 Lanti has no AI of its own and needs no account. In Chinese it is called 兰亭. The command is `lanti`.
 
-All the documentation in one file: [llms-full.txt](https://lanti.reify.ing/llms-full.txt). In Chinese: [llms.txt](https://lanti.reify.ing/zh/llms.txt).
+All the documentation in one file: [llms-full.txt](https://lanti.reify.ing/llms-full.txt). In Chinese: [llms.txt](https://lanti.reify.ing/zh/llms.txt). Other languages have the same files in a folder each: `ar`, `de`, `es`, `fr`, `hi`, `id`, `it`, `ja`, `ko`, `pt-br`, `ru`, `tr`, `zh-hant`.
 
 ## Getting started
 

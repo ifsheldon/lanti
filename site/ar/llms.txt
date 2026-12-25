@@ -1,0 +1,37 @@
+# Lanti
+
+> ‏Lanti برنامج مجاني ومفتوح المصدر لإدارة المراجع وقراءة ملفات PDF على macOS وWindows وLinux. لكل ورقة بحثية مجلد فرعي داخل مجلد خاص بك، وكل ما فيه ملفات عادية: ملف PDF وBibTeX والوسوم والتعليقات التوضيحية. يمكنك وضعه في Git أو في أي خدمة تخزين سحابي. ويأتي معه الأمر `lanti` الذي يستخدمه وكلاء الذكاء الاصطناعي مثل Codex وClaude للعثور على الأوراق وقراءتها وتظليل مقاطع منها.
+
+ليس في Lanti ذكاء اصطناعي خاص به، ولا يحتاج إلى حساب. اسمه بالصينية 兰亭. والأمر هو `lanti`.
+
+التوثيق كله في ملف واحد: [llms-full.txt](https://lanti.reify.ing/ar/llms-full.txt). بالإنجليزية: [llms.txt](https://lanti.reify.ing/llms.txt).
+
+## البداية
+
+- [البدء مع Lanti](https://lanti.reify.ing/ar/docs/start.md): ثبّت Lanti وأضف ورقتك الأولى وظلّل جملة واستشهد بها
+- [الانتقال من Zotero](https://lanti.reify.ing/ar/docs/zotero.md): انقل العناصر والمجموعات والوسوم والملاحظات والملفات والتعليقات التوضيحية، واعرف ما يصير إليه كل منها
+
+## استخدام Lanti
+
+- [إضافة الأوراق](https://lanti.reify.ing/ar/docs/add.md): من ملفات PDF ومعرّفات DOI وarXiv وأرقام ISBN وملفات المراجع، وما يحدث للأوراق المكررة والتي لم يُتعرّف عليها
+- [الحفظ من المتصفح](https://lanti.reify.ing/ar/docs/browser.md): إضافة لمتصفحات Safari وChrome وFirefox تضع الورقة التي تتصفحها في مكتبتك
+- [تنظيم المكتبة](https://lanti.reify.ing/ar/docs/library.md): المجموعات والوسوم والبحث والأعمدة وتعدد المشاريع، والفرق بين الرابط والنسخة
+- [القراءة والتعليق](https://lanti.reify.ing/ar/docs/read.md): رف القراءة، والتظليل والملاحظات، والعرض المقسَّم والنوافذ، وألوان الصفحات، وتبادل التعليقات التوضيحية مع برامج PDF الأخرى
+- [الاستشهاد](https://lanti.reify.ing/ar/docs/cite.md): مفاتيح الاستشهاد وBibTeX، والاستشهاد في LaTeX وTypst وMarkdown
+
+## الملفات والمزامنة
+
+- [مجلد المشروع](https://lanti.reify.ing/ar/docs/files.md): ما هو كل ملف وما صيغته، وأي الملفات يمكنك تحريرها
+- [المزامنة والنسخ الاحتياطي](https://lanti.reify.ing/ar/docs/sync.md): استخدم مكتبة واحدة على عدة أجهزة عبر Git أو خدمة تخزين سحابي
+
+## الوكلاء وسطر الأوامر
+
+- [العمل مع الوكلاء](https://lanti.reify.ing/ar/docs/agents.md): دع وكلاء مثل Codex وClaude Code يعثرون على الأوراق ويضيفونها ويعلّقون عليها
+- [سطر الأوامر](https://lanti.reify.ing/ar/docs/cli.md): أوامر `lanti` الرئيسية، والإخراج بصيغة JSON، ورموز الخروج
+
+## مرجع
+
+- [اختصارات لوحة المفاتيح](https://lanti.reify.ing/ar/docs/keys.md): الاختصارات الشائعة على macOS وWindows وLinux
+- [الخصوصية والشبكة](https://lanti.reify.ing/ar/docs/privacy.md): متى يتصل Lanti بالإنترنت، وماذا يرسل، وكيف توقف ذلك
+- [اختبارات الأداء](https://lanti.reify.ing/ar/docs/speed.md): المقارنة مع Zotero 11.0 وكيف أُجري القياس
+- [أسئلة شائعة](https://lanti.reify.ing/ar/docs/faq.md): الأوراق التي لم يُتعرّف عليها، والملفات المفقودة، وما لا يفعله Lanti

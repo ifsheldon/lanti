@@ -194,7 +194,7 @@ fn links(k: &Kit) -> El {
     let credits = |s: &mut App, _: &mut Tx| show_credits(s);
     let website = (!brand::WEBSITE.is_empty()).then(|| {
         link(k, "website", t::about_website(), true, |_, tx| {
-            let _ = tx.open_url(brand::WEBSITE);
+            let _ = tx.open_url(&crate::i18n::website());
         })
     });
     let source = (!brand::SOURCE.is_empty()).then(|| {

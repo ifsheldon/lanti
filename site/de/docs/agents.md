@@ -1,0 +1,60 @@
+# Arbeiten mit Agenten
+
+Lanti bringt den Befehl `lanti` mit, über den Agenten wie Codex und Claude Code Artikel finden, lesen und Textstellen hervorheben. Was sie hinzufügen, erscheint sofort im geöffneten Artikel, mit ihrem Namen daran.
+
+Lanti hat keine eigene KI und sendet deine Artikel nie an ein Modell. Ob ein Agent das, was er liest, an seinen Anbieter sendet, hängt vom Agenten ab, den du verwendest.
+
+## Einrichten {#setup}
+
+Unter „Einstellungen › Allgemein“ installierst du bei „Befehlszeile und KI-Agenten“ zwei Dinge:
+
+- **Den Befehl `lanti`.** Unter macOS installierst und entfernst du ihn hier. Unter Linux und Windows wird er mit der App installiert.
+- **Den Skill für Agenten.** Eine Anleitung, die einem Agenten sagt, wie er Lanti verwendet. Sie liegt in `~/.claude/skills` (Claude Code) und `~/.agents/skills` (Codex und andere) und wird mit der App aktualisiert.
+
+Lanti fragt auch beim ersten Öffnen danach. So installierst du den Skill über die Befehlszeile:
+
+```sh
+lanti skill install
+```
+
+Unterstützt dein Agent keine Skills, lass ihn `lanti --help` ausführen.
+
+## Ausprobieren {#try}
+
+Öffne deinen Agenten im Projektordner und sag ihm in normalen Worten, was du möchtest:
+
+- „Füge 1706.03762 von arXiv zur Sammlung transformers hinzu.“
+- „Welche Artikel über Reinforcement Learning seit 2020 habe ich?“
+- „Lies @vaswani2017attention, heb die Stelle zu den Trainingskosten hervor und schreib einen Kommentar dazu.“
+- „Prüfe jedes Zitat in draft.tex. Steht das wirklich so im Artikel?“
+- „Sortiere die Artikel, die ich noch nicht gelesen habe, nach Themen in Sammlungen.“
+
+## Einen Satz hervorheben {#annotate}
+
+```sh
+lanti annotate @vaswani2017attention --page 2 \
+  --quote "the Transformer, a model architecture" \
+  --comment "Kernaussage" --by Claude
+```
+
+- Nach `@` kommt der Zitierschlüssel.
+- `--quote` ist Text aus dem Artikel. Lanti findet selbst, wo er steht. Kommt er nicht oder mehr als einmal vor, gibt es eine Fehlermeldung, und nichts wird geschrieben.
+- `--page` ist optional. Ohne diese Angabe wird der ganze Artikel durchsucht.
+- `--by` ist der Name des Agenten, damit du seine Anmerkungen von deinen unterscheiden kannst.
+- `--kind` kann auch `underline`, `squiggly`, `strikeout` oder `note` sein (`note` braucht `--comment`), und `--color` ändert die Farbe.
+
+So listest du alle Anmerkungen zu einem Artikel auf:
+
+```sh
+lanti annotations @vaswani2017attention
+```
+
+## Dateien lesen und schreiben {#files}
+
+Um Schlagwörter oder Angaben zu ändern oder Notizen zu schreiben, gibt es keine Befehle. Agenten bearbeiten die Dateien im [Projektordner](/de/docs/files/) direkt und führen dann `lanti lib check` aus, um sicherzugehen, dass alles stimmt.
+
+## Was Agenten nicht kaputt machen können {#safety}
+
+- `lanti`-Befehle ändern nie das PDF eines Artikels. Änderungen kommen in eine Kopie, und eine Ausgabe kann die Dateien nicht ersetzen, die Lanti zu einem Artikel ablegt.
+- Befehle, die deine Bibliothek ändern, kennen `--dry-run`: Damit sagen sie nur, was geschehen würde.
+- Liegt das Projekt in Git, siehst du alles, was ein Agent geändert hat, und kannst es zurücknehmen.

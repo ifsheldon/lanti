@@ -1,0 +1,71 @@
+# Citare
+
+Ogni articolo ha una chiave di citazione, come `vaswani2017attention`. Mentre scrivi, la usi per rimandare all’articolo, e alla bibliografia pensa BibTeX.
+
+## Copiare {#copy}
+
+Seleziona un articolo e fai clic su “Copia chiave di citazione” o “Copia BibTeX” nei dettagli. Trovi entrambi anche nel menu del clic destro. Se selezioni più articoli li ottieni tutti, con le chiavi separate da virgole, pronte per `\cite{}`.
+
+## Esportare tutto il progetto {#export}
+
+“File › Esporta BibTeX…” scrive tutto il progetto in un unico file `.bib`. Contiene sempre tutti gli articoli, qualunque raccolta tu stia guardando.
+
+Dalla riga di comando si ottiene lo stesso risultato, quindi puoi metterlo nello script che compila il tuo articolo:
+
+```sh
+lanti lib bib -o references.bib
+```
+
+## Nel tuo testo {#write}
+
+**LaTeX**
+
+```tex
+Il Transformer si basa solo sull’attenzione~\cite{vaswani2017attention}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+```
+
+**Typst**
+
+```typ
+Il Transformer si basa solo sull’attenzione @vaswani2017attention.
+
+#bibliography("references.bib")
+```
+
+**Markdown (Pandoc, Quarto)**
+
+```md
+Il Transformer si basa solo sull’attenzione [@vaswani2017attention].
+```
+
+L’aspetto delle citazioni lo decidono questi strumenti. Lanti non ha plugin per Word, LibreOffice o Google Docs e non formatta le bibliografie.
+
+## Passare dal TeX al PDF e viceversa {#synctex}
+
+Se scrivi in LaTeX, Lanti può mostrare l’articolo a cui stai lavorando e seguire il tuo editor. Compila con `-synctex=1`; va bene anche `latexmk -synctex=1`.
+
+- **Dal PDF al sorgente:** tieni premuto ⇧⌘ (Ctrl+Shift) e fai clic, oppure fai clic destro e scegli “Vai al sorgente TeX”. Prima scegli l’editor in “Impostazioni › Lettore”: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX o un altro programma.
+- **Dal sorgente al PDF:** fai eseguire all’editor questo comando, con le sue variabili al posto del file e della riga:
+
+```sh
+lanti synctex forward --open --source main.tex --line 42 main.pdf
+```
+
+## Chiavi di citazione {#keys}
+
+La chiave viene creata quando aggiungi un articolo: cognome del primo autore, anno e prima parola significativa del titolo. Per nomi e titoli cinesi si usa il pinyin. Se la chiave è già presa, viene aggiunta una `a`, una `b` e così via.
+
+Da quel momento non cambia mai da sola, perché potresti averla usata in quello che scrivi.
+
+Per cambiarla, fai clic sulla chiave di citazione nei dettagli, scrivi quella nuova e premi Invio. La cartella, il nome del PDF e la chiave nel BibTeX cambiano insieme. Il tuo manoscritto lo aggiorni tu.
+
+Una chiave può contenere lettere, cifre, `_`, `-` e `.`, e inizia con una lettera o una cifra.
+
+## Modificare i dati {#edit}
+
+Modificali nei dettagli, oppure apri `ref.bib` nella cartella dell’elemento con un editor qualsiasi. Lanti non sovrascrive le tue modifiche con quello che trova online.
+
+Nei titoli, metti tra parentesi graffe le parole che devono mantenere le maiuscole, come in `{BERT}`. È la regola di BibTeX.

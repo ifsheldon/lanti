@@ -1,8 +1,7 @@
 // The button on a command that copies it. Without this script, or where the page may not write to the
 // clipboard, there is no button and the text is selected by hand.
 if (navigator.clipboard) {
-  const zh = document.documentElement.lang.startsWith("zh");
-  const COPY = zh ? "复制" : "Copy", COPIED = zh ? "已复制" : "Copied", FAILED = zh ? "没能复制" : "Couldn’t copy";
+  const { copy: COPY, copied: COPIED, failed: FAILED } = document.currentScript.dataset;
   const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const sheets = icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>');
   const tick = icon('<path d="m5 12.5 4.5 4.5L19 7.5"/>');

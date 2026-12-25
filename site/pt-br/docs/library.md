@@ -1,0 +1,70 @@
+# Organizar a biblioteca
+
+A biblioteca tem três partes: coleções e etiquetas à esquerda, a lista de artigos no meio e os detalhes do artigo selecionado à direita.
+
+## Coleções {#collections}
+
+As coleções são pastas e podem ficar umas dentro das outras.
+
+- **Criar uma:** clique com o botão direito no lado esquerdo e escolha “Nova coleção”.
+- **Colocar artigos nela:** arraste-os da lista para a coleção, ou recorte e cole.
+- **Tirar artigos:** clique com o botão direito em um artigo e escolha “Remover de ‘…’”. Ele continua na biblioteca, só não nessa coleção.
+
+O nome não pode ter `/ \ : * ? " < > |`, para que a pasta funcione em qualquer sistema.
+
+## Um artigo em várias coleções {#links}
+
+Use um link. Clique com o botão direito no artigo, escolha “Adicionar link a” e depois uma coleção. Ou segure Alt (Option no Mac) ao soltar o artigo em uma coleção.
+
+Um link é o mesmo artigo. Seja qual for a coleção em que você o abra, seus realces e alterações aparecem em todas.
+
+**Uma cópia é diferente.** É outro item, com chave de citação própria, e a partir daí cada um segue seu caminho.
+
+Apertar Delete em um link dentro de uma coleção remove só o link. O artigo fica.
+
+## Etiquetas {#tags}
+
+Adicione e remova etiquetas nos detalhes, à direita. Clique em uma etiqueta à esquerda para ver só os artigos que a têm.
+
+## Busca {#search}
+
+Aperte ⌘F (Ctrl+F no Windows e no Linux) e digite: a lista vai diminuindo enquanto você escreve. A busca olha títulos, autores, organizadores, anos, periódicos e eventos, editoras, etiquetas e chaves de citação. Se você digitar várias palavras, todas precisam aparecer. Maiúsculas e acentos não fazem diferença.
+
+Você pode encontrar artigos em chinês pelo pinyin. Para 《深度学习综述》, todas estas formas funcionam:
+
+- sílabas inteiras: `shendu xuexi`, `shenduxuexi`
+- iniciais: `sdxx`
+
+A busca olha os dados dos artigos, não o texto deles. Para procurar no texto de muitos PDFs, use [`lanti grep`](/pt-br/docs/cli/#pdf) na linha de comando.
+
+## Colunas {#columns}
+
+Clique com o botão direito no título de uma coluna para:
+
+- escolher quais colunas aparecem; as menos comuns ficam em “Mais colunas”
+- ajustar a largura ao conteúdo
+- limitar uma coluna de data a um período, como de 2020 a 2023
+
+Clique em um título para ordenar e arraste-o para mudar a coluna de lugar.
+
+## Detalhes {#details}
+
+Clique em qualquer campo para alterá-lo. A alteração é salva assim que você termina. Clique com o botão direito no nome de um campo para escolher quais aparecem.
+
+Com vários artigos selecionados (Shift e clique, ou ⌘/Ctrl e clique), você pode copiar o BibTeX ou as chaves de citação de todos juntos, ou marcá-los como lidos.
+
+## Vários projetos {#projects}
+
+Um projeto é uma pasta com seus próprios artigos e coleções. Você pode deixar as leituras gerais em um deles e, na pasta de um artigo que está escrevendo, o que usa nele.
+
+- **Adicionar um:** escolha “Adicionar um projeto…” no menu de projetos, no canto superior esquerdo, e depois qualquer pasta. Se ela já for um projeto, o Lanti a usa. Se não, ele cria nela uma pasta `refs` e um arquivo de projeto, e não mexe nos seus outros arquivos. Os PDFs que já estão na pasta não são adicionados assim: [importe-os](/pt-br/docs/add/#folder).
+- **Trocar de projeto:** no mesmo menu.
+- **Mover ou copiar artigos:** recorte ou copie, passe para o outro projeto e cole. Os dados, os PDFs e as anotações vão junto. Um artigo que o outro projeto já tem não é adicionado de novo.
+
+Um link também pode levar a um artigo de outro projeto. Se depois você compartilhar só este projeto, aquele artigo não vai junto, e o Lanti avisa.
+
+## Apagar {#delete}
+
+Aperte Delete e o artigo sai da lista. Você tem 6 segundos para desfazer. Depois disso, a pasta inteira dele vai para o Lixo (a Lixeira, no Windows), de onde ainda dá para recuperá-la. Se você sair do app ou trocar de projeto, ela vai para lá na hora.
+
+Apagar uma coleção apaga também os artigos dela, menos os que têm link em outra coleção.

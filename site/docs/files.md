@@ -31,7 +31,7 @@ Your manuscript and code can be in the project folder too. Lanti only looks afte
 | `ref.bib` | One BibTeX entry | Yes |
 | `metadata.toml` | Tags and when it was added | Yes |
 | `annotation.jsonc` | Annotations | Yes |
-| `KEY.pdf.ocr.json` | Text recognised in a scan by `lanti ocr` | Written by Lanti |
+| `KEY.pdf.ocr.json` | Text recognised in a scan | Written by Lanti |
 | `assets/` | Anything else about the paper | Yes, put in what you like |
 | `lock.toml` | Each PDF’s download address and checksum | Written by Lanti |
 | `link.toml` | Points to an item in another collection | Written by Lanti |

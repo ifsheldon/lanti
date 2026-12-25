@@ -2,6 +2,10 @@
    paper and ink, with a sky blue band at the top and the end from the accent's family. */
 @font-face { font-family: Inter; src: url(/fonts/Inter-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: Inter; src: url(/fonts/Inter-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+/* The letters the files above leave out, for the other languages in Latin letters and for Russian:
+   fetched only by a page that has some. */
+@font-face { font-family: Inter; src: url(/fonts/Inter-more-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0100-0148, U+014A-017F, U+0218-021B, U+0400-045F, U+0490-0491, U+201A, U+201E, U+2032-2033, U+2039-203A, U+20AC, U+2116, U+2212, U+2264-2265; }
+@font-face { font-family: Inter; src: url(/fonts/Inter-more-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; unicode-range: U+0100-0148, U+014A-017F, U+0218-021B, U+0400-045F, U+0490-0491, U+201A, U+201E, U+2032-2033, U+2039-203A, U+20AC, U+2116, U+2212, U+2264-2265; }
 
 /* The same files without the marks Chinese shares with English (dash, quotes, ellipsis): in Chinese
    text those come from the Chinese font. Except the ellipsis, which has to sit at mid height and
@@ -27,7 +31,14 @@
   --shadow: 0 0 0 1px light-dark(rgb(33 28 23 / .08), #363431), 0 18px 48px -12px light-dark(rgb(33 28 23 / .22), rgb(0 0 0 / .6));
   --wrap: min(1200px, 100vw - 2 * var(--gutter)); --gutter: 40px;
 }
-:root:lang(zh) { --latin: "Inter zh"; }
+:root:lang(zh), :root:lang(ja), :root:lang(ko) { --latin: "Inter zh"; }
+/* The system's font for the letters Inter doesn't have. */
+:root { --script: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC"; }
+:root:lang(zh-Hant) { --script: "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC"; }
+:root:lang(ja) { --script: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP"; }
+:root:lang(ko) { --script: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR"; }
+:root:lang(ar) { --script: "SF Arabic", "Segoe UI", "Noto Sans Arabic"; }
+:root:lang(hi) { --script: "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari"; }
 /* The visitor's own pick (theme.js), over the system's. */
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -37,7 +48,7 @@
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body {
   background: var(--paper); color: var(--text);
-  font: 400 18px/1.6 var(--latin), "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+  font: 400 18px/1.6 var(--latin), var(--script), sans-serif;
   -webkit-font-smoothing: antialiased; overflow-x: clip;
 }
 img { display: block; max-width: 100%; height: auto; }
@@ -51,7 +62,17 @@ a { color: var(--accent-text); text-underline-offset: .2em; text-decoration-thic
 .s { display: block; }
 
 h1, h2 { color: var(--strong); font-weight: 600; letter-spacing: -.025em; text-wrap: balance; }
-:lang(zh) h1, :lang(zh) h2 { letter-spacing: -.01em; }
+:is(:lang(zh), :lang(ja), :lang(ko)) :is(h1, h2) { letter-spacing: -.01em; }
+/* Letters that join each other, or stand under one line, come apart when they are moved closer. */
+:is(:lang(ar), :lang(hi)) :is(h1, h2) { letter-spacing: 0; line-height: 1.35; }
+/* Korean breaks lines between words, as it is written with spaces; German where a word may part. */
+:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
+:lang(de) body { hyphens: auto; }
+/* A word longer than a phone is wide. */
+h1, h2 { overflow-wrap: break-word; }
+:lang(ru) :is(h1, h2) { hyphens: auto; hyphenate-limit-chars: 14 5 5; }
+/* What is typed or read by a program goes from left to right in every language. */
+[dir="rtl"] :is(code, pre, .run) { direction: ltr; unicode-bidi: isolate; text-align: left; }
 h2 { font-size: clamp(34px, 4.6vw, 60px); line-height: 1.16; }
 .line { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.6; color: var(--muted); text-wrap: pretty; }
 
@@ -63,19 +84,29 @@ nav { display: flex; align-items: center; gap: 32px; height: 76px; font-size: 16
 nav a { color: inherit; text-decoration: none; white-space: nowrap; }
 nav a:hover { text-decoration: underline; }
 /* The name is drawn, not set: two characters of a licensed typeface, whose file isn't ours to hand
-   out (Chinese), and Crimson Text SemiBold (English). */
-nav .name { margin-right: auto; display: flex; align-items: center; gap: 12px; }
+   out (Chinese), and Crimson Text SemiBold (the other languages). */
+nav .name { margin-inline-end: auto; display: flex; align-items: center; gap: 12px; }
 nav .name svg { display: block; height: 40px; width: auto; fill: currentColor; stroke: currentColor; stroke-linejoin: round; }
-nav .name:lang(en) svg { height: 32px; }
+nav .name:not(:lang(zh-Hans)) svg { height: 32px; }
 /* The mark (docs/design/visual.md, 9), one colour with the name: its own shape for small sizes. */
-nav .name .mark, nav .name:lang(en) .mark { height: 30px; stroke: none; }
+nav .name .mark, nav .name:not(:lang(zh-Hans)) .mark { height: 30px; stroke: none; }
 /* The app's icon, as it is on the computer. */
 .icon img { filter: drop-shadow(0 14px 28px light-dark(rgb(27 42 92 / .22), rgb(0 0 0 / .4))); }
 .band nav a:not(.name) { color: var(--band-muted); }
 .theme { display: grid; place-items: center; width: 36px; height: 36px; margin: 0 -8px 0 -12px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
 .theme[hidden] { display: none; }
-.band .theme { color: var(--band-muted); }
-.theme:hover { background: rgb(127 127 127 / .18); }
+.languages { display: grid; place-items: center; width: 36px; height: 36px; margin: 0 -8px 0 -12px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.languages svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+/* The list opens under the header, at the end of the row. The header is at the top of the page and
+   goes with it, and so does the list. */
+#languages { position: absolute; inset: 68px max(var(--gutter), (100vw - var(--wrap)) / 2) auto auto; margin: 0; padding: 8px; border: 0; border-radius: 12px; background: var(--raised); color: var(--text); box-shadow: var(--shadow); list-style: none; columns: 2; column-gap: 4px; font-size: 15px; line-height: 1.5; }
+[dir="rtl"] #languages { inset: 68px auto auto max(var(--gutter), (100vw - var(--wrap)) / 2); }
+#languages li { break-inside: avoid; }
+#languages a { display: block; padding: 7px 14px; border-radius: 8px; color: inherit; text-align: start; }
+#languages a:hover { background: rgb(127 127 127 / .14); text-decoration: none; }
+#languages a[aria-current] { color: var(--accent-text); font-weight: 600; }
+.band .theme, .band .languages { color: var(--band-muted); }
+.theme:hover, .languages:hover { background: rgb(127 127 127 / .18); }
 .theme svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .theme .sun, .theme.to-light .moon { display: none; }
 .theme.to-light .sun { display: block; }
@@ -95,7 +126,7 @@ nav .name .mark, nav .name:lang(en) .mark { height: 30px; stroke: none; }
 .hero { background: linear-gradient(var(--band) 0 calc(100% - 260px), var(--paper) calc(100% - 260px)); }
 .hero-text { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: end; padding: 72px 0 64px; }
 h1 { font-size: clamp(38px, 6.6vw, 88px); line-height: 1.16; }
-:lang(en) h1 { font-size: clamp(34px, 5vw, 68px); line-height: 1.1; }
+h1:not(:lang(zh)) { font-size: clamp(34px, 5vw, 68px); line-height: 1.1; }
 h1 span { display: block; }
 .hero-side { max-width: 250px; display: grid; gap: 24px; justify-items: start; padding-bottom: 12px; }
 
@@ -114,7 +145,7 @@ section.part { padding: 140px 0; }
 .speed .how { display: inline-block; margin-top: 20px; font-size: 16px; }
 .chart { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
 .chart dt { margin-top: 20px; font-size: 20px; font-weight: 600; color: var(--strong); text-align: center; }
-.chart dt small { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: .3em; }
+.chart dt small { font-size: 15px; font-weight: 400; color: var(--muted); margin-inline-start: .3em; }
 .chart dl { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: 380px; align-items: end; }
 .col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; font-size: 15px; color: var(--muted); }
@@ -149,7 +180,7 @@ section.part { padding: 140px 0; }
 .agent .line { margin-top: 20px; }
 .chat { margin-top: 48px; display: grid; gap: 14px; font-size: 17px; line-height: 1.55; list-style: none; padding: 0; }
 .chat li { max-width: 88%; }
-.chat .you { justify-self: end; background: var(--bubble); color: var(--bubble-text); padding: 10px 16px; border-radius: 16px 16px 4px 16px; }
+.chat .you { justify-self: end; background: var(--bubble); color: var(--bubble-text); padding: 10px 16px; border-radius: 16px; border-end-end-radius: 4px; }
 .chat .it { color: var(--strong); padding: 4px 0 10px; }
 .stack { position: relative; }
 .stack picture + picture img { position: absolute; inset: 0; height: 100%; }
@@ -158,7 +189,7 @@ section.part { padding: 140px 0; }
 
 /* Plays the picture again: under its lower right corner, so it covers nothing (home.js shows it). */
 .replays { position: relative; }
-.again { position: absolute; right: 0; top: calc(100% + 12px); display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
+.again { position: absolute; inset-inline-end: 0; top: calc(100% + 12px); display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
 .again[hidden] { display: none; }
 .again:hover { background: var(--surface); color: var(--strong); }
 .again svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -228,7 +259,7 @@ section.part { padding: 140px 0; }
 .page p + p { margin-top: 14px; }
 .page .line + p { margin-top: 32px; }
 .page > * + p, .page > * + pre { margin-top: 16px; }
-.page .button { margin: 6px 20px 0 0; }
+.page .button { margin: 6px 0 0; margin-inline-end: 20px; }
 .page .other { display: inline-block; margin-top: 12px; white-space: nowrap; }
 /* Broken inside a word only when it is longer than the line: an address stays whole where it can. */
 .page pre code { white-space: pre-wrap; word-break: break-word; }
@@ -248,9 +279,9 @@ section.part { padding: 140px 0; }
 .docs nav ul { list-style: none; padding: 0; margin: 0 0 24px; }
 .docs nav li a { display: block; padding: 5px 0; color: var(--muted); }
 .docs nav li a:hover { color: var(--strong); text-decoration: none; }
-.docs .toc li a { margin-left: -12px; padding-inline: 12px; border-radius: 8px; }
+.docs .toc li a { margin-inline-start: -12px; padding-inline: 12px; border-radius: 8px; }
 .docs .toc a[aria-current] { background: light-dark(rgb(58 95 208 / .1), rgb(123 154 240 / .16)); color: var(--accent-text); font-weight: 600; }
-.docs .toc { padding-left: 12px; margin-left: -12px; }
+.docs .toc { padding-inline-start: 12px; margin-inline-start: -12px; }
 .docs .toc input { position: absolute; opacity: 0; pointer-events: none; }
 .docs .toc input, .docs .toc label { display: none; }
 .docs aside .source { color: var(--muted); font-size: 14px; }
@@ -262,7 +293,7 @@ section.part { padding: 140px 0; }
 .docs h2 a:hover::after { content: " #"; color: var(--muted); font-weight: 400; }
 .docs article > * + p, .docs article > * + ul, .docs article > * + ol, .docs article > * + pre { margin-top: 16px; }
 .docs article > h2 + * { margin-top: 0; }
-.docs article ul, .docs article ol { padding-left: 1.4em; }
+.docs article ul, .docs article ol { padding-inline-start: 1.4em; }
 .docs article li + li { margin-top: 8px; }
 .docs article li::marker { color: var(--muted); }
 .docs article b { color: var(--strong); font-weight: 600; }
@@ -278,16 +309,16 @@ section.part { padding: 140px 0; }
 :is(.docs, .page) pre code { font-size: 14.5px; line-height: 1.7; overflow-wrap: normal; }
 :is(.docs, .page) .table { margin: 20px 0; overflow-x: auto; }
 :is(.docs, .page) table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.55; }
-.docs th { text-align: left; color: var(--strong); font-weight: 600; white-space: nowrap; }
-:is(.docs, .page) :is(th, td) { padding: 10px 20px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-.docs :is(th, td):last-child { padding-right: 0; }
-.docs .n { text-align: right; font-variant-numeric: tabular-nums; }
+.docs th { text-align: start; color: var(--strong); font-weight: 600; white-space: nowrap; }
+:is(.docs, .page) :is(th, td) { padding-block: 10px; padding-inline-end: 20px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.docs :is(th, td):last-child { padding-inline-end: 0; }
+.docs .n { text-align: end; font-variant-numeric: tabular-nums; }
 .docs .shot { display: block; margin: 28px 0; }
 .docs .steps { display: flex; justify-content: space-between; gap: 24px; margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--line); }
 .docs .steps a { text-decoration: none; font-weight: 600; }
 .docs .steps a:hover { text-decoration: underline; }
 .docs .steps small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
-.docs .steps .next { margin-left: auto; text-align: right; }
+.docs .steps .next { margin-inline-start: auto; text-align: end; }
 
 @media (max-width: 1160px) {
   .docs { grid-template-columns: 190px minmax(0, 720px); justify-content: start; column-gap: 56px; }
@@ -316,9 +347,11 @@ section.part { padding: 140px 0; }
   .end .icon { order: -1; }
   .end .icon img { width: 112px; }
 }
+/* The row has no room for it; the list has it. */
+@media (max-width: 860px) { header nav { gap: 22px; } nav .yours { display: none; } }
 @media (max-width: 760px) {
   header nav { gap: 16px; height: 64px; font-size: 15px; }
-  .theme { margin-left: -8px; }
+  .theme, .languages { margin-inline-start: -8px; }
   .hero-text { padding: 44px 0 44px; }
   .hero { background: linear-gradient(var(--band) 0 calc(100% - 180px), var(--paper) calc(100% - 180px)); }
   /* A whole window is too small to read here: show the part that matters, larger. */
@@ -329,7 +362,8 @@ section.part { padding: 140px 0; }
   .agent .stack { aspect-ratio: 1 / 1.05; }
   .agent .stack picture img { position: absolute; max-width: none; width: 142%; height: auto; inset: auto auto 0 -20%; }
   .chart { gap: 18px; }
-  .chart .key { gap: 6px; margin-inline: -16px; font-size: 13px; }
+  .chart .key { display: block; margin-inline: -9px; font-size: 13px; white-space: normal; text-align: center; }
+  .chart .key::before { display: inline-block; margin-inline-end: 6px; vertical-align: -2px; }
   .cols { height: 300px; gap: 4px; }
   .col div { height: calc((300px - 64px) * var(--share)); }
   .col { font-size: 13px; }
@@ -348,10 +382,10 @@ section.part { padding: 140px 0; }
   .foot { padding: 48px 0 56px; }
 }
 /* GitHub is in the footer too, and the row has room for the rest. */
-@media (max-width: 560px) { header nav { gap: 16px; font-size: 15px; } nav .name { gap: 8px; } nav .name svg { height: 32px; } nav .name:lang(en) svg { height: 25px; } nav .name .mark, nav .name:lang(en) .mark { height: 24px; } nav .gh { display: none; } }
+@media (max-width: 600px) { header nav { gap: 16px; font-size: 15px; } nav .name { gap: 8px; } nav .name svg { height: 32px; } nav .name:not(:lang(zh-Hans)) svg { height: 25px; } nav .name .mark, nav .name:not(:lang(zh-Hans)) .mark { height: 24px; } nav .gh { display: none; } }
 /* Download is on the home page's first screen and in the footer. */
 @media (max-width: 430px) { header nav a[href$="/download/"] { display: none; } }
-@media (max-width: 380px) { header nav { gap: 11px; font-size: 14px; } nav .name:lang(en) svg { height: 22px; } h1 { font-size: 34px; } }
+@media (max-width: 380px) { header nav { gap: 11px; font-size: 14px; } :is(:lang(es), :lang(ru), :lang(ar)) header nav { gap: 6px; font-size: 13px; } :is(.docs, .page) .button { white-space: normal; } nav .name:not(:lang(zh-Hans)) svg { height: 22px; } h1 { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }

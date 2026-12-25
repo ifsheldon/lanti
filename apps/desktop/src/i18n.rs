@@ -138,6 +138,16 @@ pub fn display_name() -> &'static str {
     }
 }
 
+/// The website in the interface's language: English is at its root, each other language in a folder
+/// named by its tag, Simplified Chinese's `zh` (`scripts/site-docs.py`).
+pub fn website() -> String {
+    match reader_i18n::Language::current().tag() {
+        "en" => crate::brand::WEBSITE.to_string(),
+        "zh-Hans" => format!("{}/zh/", crate::brand::WEBSITE),
+        tag => format!("{}/{}/", crate::brand::WEBSITE, tag.to_lowercase()),
+    }
+}
+
 /// The way the interface's language reads: the window lays out in it (the pages keep theirs).
 pub fn direction() -> Direction {
     if Language::current().rtl() { Direction::Rtl } else { Direction::Ltr }

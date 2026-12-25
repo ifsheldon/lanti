@@ -37,10 +37,16 @@ What others marked in a PDF shows as usual but can’t be changed. To work on it
 
 Annotations you have already are passed by, never doubled, and your own changes are kept.
 
+## Look at a reference without leaving the page {#preview}
+
+Rest the pointer on a citation, or on a link to a figure, table, equation or section, and Lanti shows it right there. A citation shows its entry in the list of references. Click the link to go to it.
+
+This works in PDFs that have such links. If a paper has none, nothing shows.
+
 ## Split view and windows {#windows}
 
 - Drag a tab to the left or right side of the page to see two papers side by side.
-- To see one paper on both sides, press ⌥⌘N (Shift+Alt+N) and choose “This document”. Right-click a citation or a link to a figure and choose “Open in split view” to see it on the other side.
+- To see one paper on both sides, press ⌥⌘N (Alt+Shift+N) and choose “This document”. Right-click a citation or a link to a figure and choose “Open in split view” to see it on the other side.
 - Drag a tab out of the window to give it a window of its own. A paper open in two windows shows the same annotations in both. You can also right-click the tab and choose “Move to new window”.
 - Tabs can be at the top, bottom, left or right, and the toolbar above or below the page. Right-click an empty part of either to choose.
 - With many tabs open, press ⇧⌘A (Ctrl+Shift+O) to search them.
@@ -54,6 +60,8 @@ Annotations you have already are passed by, never doubled, and your own changes 
 ## Scanned papers {#ocr}
 
 When you open a scan, Lanti recognises its text by itself, so that you can select, search and highlight it. This happens entirely on your computer. On Windows and Linux, a 31 MB model is downloaded the first time.
+
+For a paper in your library, the text is kept in the paper’s folder, so it isn’t recognised again, on this computer or on another you sync with.
 
 ## Edit PDFs {#edit}
 

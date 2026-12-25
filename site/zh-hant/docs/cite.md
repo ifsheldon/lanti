@@ -1,0 +1,71 @@
+# 引用
+
+每篇論文都有一個引用鍵，例如 `vaswani2017attention`。寫作時用它來指這篇論文，參考文獻就交給 BibTeX 處理。
+
+## 拷貝 {#copy}
+
+選取論文，在詳細資訊裡按「拷貝引用鍵」或「拷貝 BibTeX」，右鍵選單裡也有這兩項。選取多篇論文時會一起拷貝，引用鍵之間以逗號分隔，可以直接貼進 `\cite{}`。
+
+## 匯出整個專案 {#export}
+
+「檔案 › 匯出 BibTeX…」會把整個專案寫成一個 `.bib` 檔案。不管你正在看哪個集合，裡面都會有全部的論文。
+
+命令列也做得到，所以可以寫進編譯文章的腳本裡：
+
+```sh
+lanti lib bib -o references.bib
+```
+
+## 在文章裡使用 {#write}
+
+**LaTeX**
+
+```tex
+Transformer 只使用注意力機制~\cite{vaswani2017attention}。
+
+\bibliographystyle{plain}
+\bibliography{references}
+```
+
+**Typst**
+
+```typ
+Transformer 只使用注意力機制 @vaswani2017attention。
+
+#bibliography("references.bib")
+```
+
+**Markdown（Pandoc、Quarto）**
+
+```md
+Transformer 只使用注意力機制 [@vaswani2017attention]。
+```
+
+引用的樣式由這些工具決定。蘭亭沒有 Word、LibreOffice 或 Google 文件的外掛，也不會自己排版參考文獻。
+
+## 在 TeX 和 PDF 之間跳轉 {#synctex}
+
+如果你用 LaTeX 寫作，可以用蘭亭看正在寫的文章，並和編輯器互相對應。編譯時要加上 `-synctex=1`，用 `latexmk -synctex=1` 也可以。
+
+- **從 PDF 到原始碼：** 按住 ⇧⌘（Ctrl+Shift）再按一下，或者按右鍵選「跳轉到 TeX 原始碼」。要先在「設定 › 閱讀器」裡選好編輯器：VS Code、Cursor、Zed、Sublime Text、Emacs、VimTeX 或其他程式。
+- **從原始碼到 PDF：** 讓編輯器執行這行指令，檔案和行號換成編輯器自己的寫法：
+
+```sh
+lanti synctex forward --open --source main.tex --line 42 main.pdf
+```
+
+## 引用鍵 {#keys}
+
+加入論文時會自動產生引用鍵：第一作者的姓、年份，再加上標題裡第一個有意義的詞。中文的姓名和標題用漢語拼音。如果這個鍵已經有別的論文在用，後面會加上 `a` 或 `b`。
+
+之後它不會自己改變，因為你可能已經寫進文章裡了。
+
+要更改的話，在詳細資訊裡按一下引用鍵，輸入新的，再按 Return。資料夾、PDF 的檔名和 BibTeX 裡的鍵會一起改。你自己的文章要自己更新。
+
+引用鍵可以用字母、數字、`_`、`-` 和 `.`，並以字母或數字開頭。
+
+## 修改書目資訊 {#edit}
+
+直接在詳細資訊裡修改，或者用任何編輯器打開條目資料夾裡的 `ref.bib`。蘭亭不會用網路上查到的資訊覆蓋你的修改。
+
+標題裡必須保持大寫的詞，用大括號括起來，例如 `{BERT}`。這是 BibTeX 的寫法。

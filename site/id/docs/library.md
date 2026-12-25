@@ -1,0 +1,70 @@
+# Menata pustaka
+
+Pustaka terdiri atas tiga bagian: koleksi dan tag di kiri, daftar makalah di tengah, dan detail makalah yang dipilih di kanan.
+
+## Koleksi {#collections}
+
+Koleksi adalah folder, dan dapat berisi koleksi lain.
+
+- **Membuat koleksi:** klik kanan di bagian kiri, lalu pilih “Koleksi baru”.
+- **Memasukkan makalah:** seret makalah dari daftar ke koleksinya, atau potong lalu tempel.
+- **Mengeluarkan makalah:** klik kanan makalahnya, lalu pilih “Keluarkan dari ‘…’”. Makalah tetap ada di pustaka, hanya tidak lagi di koleksi ini.
+
+Nama koleksi tidak boleh berisi `/ \ : * ? " < > |`, supaya foldernya dapat dipakai di semua sistem.
+
+## Satu makalah di beberapa koleksi {#links}
+
+Gunakan tautan. Klik kanan makalahnya, pilih “Tambahkan tautan ke”, lalu pilih koleksi. Atau tahan Alt (Option di Mac) saat Anda melepas makalah di atas koleksi.
+
+Tautan adalah makalah yang sama. Dari koleksi mana pun Anda membukanya, sorotan dan perubahan Anda ada di semuanya.
+
+**Lain halnya dengan salinan.** Salinan adalah item lain dengan kunci sitasinya sendiri, dan sejak itu keduanya berjalan sendiri-sendiri.
+
+Menekan Delete pada tautan di dalam koleksi hanya menghapus tautannya. Makalahnya tetap ada.
+
+## Tag {#tags}
+
+Tambahkan dan hapus tag di bagian detail di kanan. Klik tag di bagian kiri untuk menampilkan hanya makalah yang memilikinya.
+
+## Pencarian {#search}
+
+Tekan ⌘F (Ctrl+F di Windows dan Linux), lalu ketik: daftar menyempit selagi Anda mengetik. Pencarian mencakup judul, penulis, editor, tahun, nama jurnal atau konferensi, penerbit, tag, dan kunci sitasi. Jika Anda mengetik beberapa kata, semuanya harus cocok. Huruf besar-kecil dan tanda aksen tidak berpengaruh.
+
+Makalah berbahasa Tionghoa dapat dicari dengan pinyin. Untuk 《深度学习综述》, semua ini bisa:
+
+- suku kata lengkap: `shendu xuexi`, `shenduxuexi`
+- huruf awal: `sdxx`
+
+Pencarian ini mencakup detail makalah, bukan isi teksnya. Untuk mencari di dalam teks banyak PDF, gunakan [`lanti grep`](/id/docs/cli/#pdf) di baris perintah.
+
+## Kolom {#columns}
+
+Klik kanan judul kolom untuk:
+
+- memilih kolom yang ditampilkan; yang jarang dipakai ada di “Kolom lainnya”
+- menyesuaikan lebar kolom dengan isinya
+- membatasi kolom tanggal pada rentang tertentu, misalnya 2020 sampai 2023
+
+Klik judul kolom untuk mengurutkan, dan seret untuk memindahkan kolomnya.
+
+## Detail {#details}
+
+Klik bidang mana pun untuk mengubahnya. Perubahan tersimpan begitu Anda selesai. Klik kanan nama bidang untuk memilih mana yang ditampilkan.
+
+Jika beberapa makalah dipilih (Shift-klik, atau ⌘/Ctrl-klik), Anda dapat menyalin BibTeX atau kunci sitasinya sekaligus, atau menandai semuanya sudah dibaca.
+
+## Beberapa proyek {#projects}
+
+Proyek adalah folder dengan makalah dan koleksinya sendiri. Anda bisa menyimpan bacaan umum di satu proyek, dan bahan untuk sebuah artikel di folder artikel itu sendiri.
+
+- **Menambahkan proyek:** pilih “Tambahkan proyek…” di menu proyek di kiri atas, lalu pilih folder mana pun. Jika folder itu sudah merupakan proyek, Lanti langsung memakainya. Jika belum, folder `refs` dan file proyek dibuat di dalamnya, dan file Anda yang lain tidak disentuh. PDF yang sudah ada di folder itu tidak otomatis ditambahkan: [impor PDF-nya](/id/docs/add/#folder).
+- **Berganti proyek:** di menu yang sama.
+- **Memindahkan atau menyalin makalah:** potong atau salin, beralih ke proyek lain, lalu tempel. Detail, PDF, dan anotasinya ikut. Makalah yang sudah ada di proyek tujuan tidak ditambahkan lagi.
+
+Tautan juga dapat mengarah ke makalah di proyek lain. Jika Anda kemudian membagikan proyek ini saja, makalah itu tidak ada di dalamnya, dan Lanti mengingatkan Anda.
+
+## Hapus {#delete}
+
+Tekan Delete dan makalah hilang dari daftar. Anda punya waktu 6 detik untuk mengurungkannya. Setelah itu, seluruh foldernya dipindahkan ke Tempat Sampah (Recycle Bin di Windows), dan dari sana masih dapat dikembalikan. Jika Anda keluar atau berganti proyek, folder itu langsung dipindahkan.
+
+Menghapus koleksi juga menghapus makalah di dalamnya, kecuali yang juga ditautkan di koleksi lain.

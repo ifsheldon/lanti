@@ -1,0 +1,37 @@
+# Lanti
+
+> Lantiは、macOS、Windows、Linuxで使える、無料でオープンソースの文献管理ソフト兼PDFリーダーです。論文は1本ごとに、自分のフォルダの中のサブフォルダになります。中身はPDF、BibTeX、タグ、注釈といった普通のファイルなので、Gitにも好きなクラウドストレージにも置けます。付属の`lanti`コマンドを使えば、CodexやClaudeなどのAIエージェントが論文を探し、読み、大事な箇所をハイライトできます。
+
+Lanti自体にAI機能はなく、アカウントも必要ありません。中国語での名前は「兰亭」です。コマンドは`lanti`です。
+
+すべてのドキュメントを1つにまとめたファイル：[llms-full.txt](https://lanti.reify.ing/ja/llms-full.txt)。英語版：[llms.txt](https://lanti.reify.ing/llms.txt)。
+
+## 導入
+
+- [はじめに](https://lanti.reify.ing/ja/docs/start.md): Lantiをインストールし、最初の論文を追加して、文をハイライトし、引用するまで
+- [Zoteroからの移行](https://lanti.reify.ing/ja/docs/zotero.md): 項目、コレクション、タグ、メモ、ファイル、注釈の読み込みと、それぞれがLantiで何になるか
+
+## 基本の使い方
+
+- [論文を追加する](https://lanti.reify.ing/ja/docs/add.md): PDF、DOI、arXiv ID、ISBN、文献ファイルからの追加と、認識できない論文や重複の扱い
+- [ブラウザから保存する](https://lanti.reify.ing/ja/docs/browser.md): 見ている論文をライブラリに入れる、Safari、Chrome、Firefox用の拡張機能
+- [ライブラリを整理する](https://lanti.reify.ing/ja/docs/library.md): コレクション、タグ、検索、列、複数のプロジェクト、リンクとコピーの違い
+- [論文を読む、注釈を付ける](https://lanti.reify.ing/ja/docs/read.md): リーディングリスト、ハイライトとノート、分割表示とウインドウ、ページの色、ほかのPDFソフトとの注釈のやり取り
+- [引用する](https://lanti.reify.ing/ja/docs/cite.md): 引用キー、BibTeX、LaTeX・Typst・Markdownでの引用
+
+## ファイルと同期
+
+- [プロジェクトフォルダ](https://lanti.reify.ing/ja/docs/files.md): それぞれのファイルの役割と形式、自分で編集できるファイル
+- [同期とバックアップ](https://lanti.reify.ing/ja/docs/sync.md): Gitやクラウドストレージを使い、1つのライブラリを複数のコンピュータで使う
+
+## エージェントとコマンドライン
+
+- [AIエージェントと使う](https://lanti.reify.ing/ja/docs/agents.md): CodexやClaude Codeなどのエージェントに、論文の検索、追加、注釈を任せる
+- [コマンドライン](https://lanti.reify.ing/ja/docs/cli.md): `lanti`の主なコマンド、JSON出力、終了コード
+
+## リファレンス
+
+- [キーボードショートカット](https://lanti.reify.ing/ja/docs/keys.md): macOS、Windows、Linuxでよく使うもの
+- [プライバシーと通信](https://lanti.reify.ing/ja/docs/privacy.md): Lantiが通信するとき、送信する内容、オフにする方法
+- [ベンチマーク](https://lanti.reify.ing/ja/docs/speed.md): Zotero 11.0との比較と測定方法
+- [よくある質問](https://lanti.reify.ing/ja/docs/faq.md): 認識できない論文、見つからないファイル、Lantiにできないこと

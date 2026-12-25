@@ -1,0 +1,71 @@
+# Okuma ve ek açıklamalar
+
+Bir makaleyi açmak için çift tıklayın. Eklediğiniz her şey hemen kaydedilir, PDF’nin kendisi hiç değişmez.
+
+## Okuma rafı {#shelf}
+
+Raf, ikinci sekmedir. Önce okumakta olduğunuz makaleler kaldığınız sayfayla, ardından henüz açmadığınız yeniler durur. Her projenin bir satırı vardır. Kaldığınız yere dönmek için makaleyi tıklayın.
+
+![Okuma rafı: her proje için bir satır, her makalede kalınan sayfa](/pics/en-shelf-light.webp)
+
+Bir makale, açtığınız anda okunuyor sayılır. Bitirdiğinizde makaleye sağ tıklayıp “Okundu olarak işaretle”yi seçin, raftan kalkar.
+
+## Ek açıklama yapma {#annotate}
+
+Metin seçip araç çubuğunda “Vurgula”yı tıklayın. Ya da önce aracı seçin, sonra metni işaretleyin.
+
+- **Metin üzerinde:** vurgu, altı çizili, dalgalı altı çizili, üstü çizili
+- **Sayfa üzerinde:** not, çizim, dikdörtgen, elips, çizgi, ok, metin kutusu
+
+Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayın. “Başka renk…” ile kendi renginizi oluşturabilirsiniz. ⌘Z (Ctrl+Z) geri alır.
+
+![Okumak için açılmış, birkaç vurgusu olan bir makale](/pics/en-read1-light.webp)
+
+“Görüntü › Notlar”, sağda bütün ek açıklamaları sayfa sırasıyla listeler; yapay zekâ aracılarının ekledikleri de buradadır. Birden çok kişinin adı varsa yalnızca birininkileri gösterebilirsiniz.
+
+Ek açıklamalar makalenin yanındaki `annotation.jsonc` dosyasında tutulur. Biçimi [Proje klasörü](/tr/docs/files/#annotations) sayfasında anlatılır.
+
+## PDF’de zaten bulunan ek açıklamalar {#own}
+
+Başkalarının PDF’de işaretledikleri her zamanki gibi görünür ama değiştirilemez. Üzerlerinde çalışmak için ⇧⌘P (Ctrl+Shift+P) ile “Tüm Komutlar”ı açıp “PDF’nin kendi ek açıklamalarını kitaplığa kopyala” komutunu çalıştırın.
+
+## Diğer PDF yazılımlarıyla ek açıklama alışverişi {#exchange}
+
+- **İnsanlar için:** “Dosya › Dışa Aktar › Ek açıklamalı PDF…”, ek açıklamalarınız sayfalara çizilmiş yeni bir PDF oluşturur. Her okuyucu bunları gösterir.
+- **Başka yazılımlar için:** “Dosya › Dışa Aktar › Ek açıklamalar (XFDF)…”. XFDF, ek açıklamalar için standart bir biçimdir ve birçok PDF programı onu içe aktarabilir.
+- **İçeri almak için:** “Dosya › Ek açıklamaları içe aktar…” komutunu, ardından bir XFDF dosyası veya PDF seçin. Bir `.xfdf` dosyasını makalenin üzerine de bırakabilirsiniz.
+
+Zaten sizde olan ek açıklamalar atlanır, hiçbiri iki kez eklenmez ve kendi değişiklikleriniz korunur.
+
+## Sayfadan ayrılmadan kaynağa bakma {#preview}
+
+İşaretçiyi bir atfın ya da bir şekle, tabloya, denkleme veya bölüme giden bağlantının üzerinde bekletin, Lanti onu hemen orada gösterir. Atıflarda kaynakçadaki kayıt görünür. Oraya gitmek için bağlantıyı tıklayın.
+
+Bu, böyle bağlantıları olan PDF’lerde çalışır. Makalede bağlantı yoksa hiçbir şey görünmez.
+
+## Bölünmüş görünüm ve pencereler {#windows}
+
+- İki makaleyi yan yana görmek için bir sekmeyi sayfanın soluna veya sağına sürükleyin.
+- Aynı makaleyi iki tarafta görmek için ⌥⌘N’ye (Shift+Alt+N) basıp “Bu Belge”yi seçin. Bir atfı veya şekil bağlantısını diğer tarafta görmek için ona sağ tıklayıp “Bölünmüş Görünümde Aç”ı seçin.
+- Bir sekmeyi kendi penceresine almak için pencerenin dışına sürükleyin. İki pencerede açık olan makale ikisinde de aynı ek açıklamaları gösterir. Sekmeye sağ tıklayıp “Yeni pencereye taşı”yı da seçebilirsiniz.
+- Sekmeler üstte, altta, solda veya sağda; araç çubuğu sayfanın üstünde veya altında olabilir. Seçmek için ikisinden birinin boş bir yerine sağ tıklayın.
+- Çok sekme açıksa aramak için ⇧⌘A’ya (Ctrl+Shift+O) basın.
+
+## Sayfa renkleri {#colours}
+
+Araç çubuğundaki “Görüntü”, kâğıdın ve metnin renklerini değiştirir: özgün, koyu, siyah, kar, sepya veya kendi renkleriniz. Bu yalnızca okumak içindir. Dosya olduğu gibi kalır; yazdırırken ve dışa aktarırken özgün renkler kullanılır.
+
+“Görüntü › Okuma Modu” metni tek sütun hâlinde yeniden dizer, dar pencerelerde işe yarar.
+
+## Taranmış makaleler {#ocr}
+
+Taranmış bir belge açtığınızda Lanti metnini kendiliğinden tanır; böylece metni seçebilir, metinde arayabilir ve vurgu yapabilirsiniz. İşlem tamamen bilgisayarınızda gerçekleşir. Windows ve Linux’ta ilk seferde 31 MB’lık bir model indirilir.
+
+Makale kitaplığınızdaysa tanınan metin makalenin klasöründe saklanır; ne bu bilgisayarda ne de eşitlediğiniz başka bir bilgisayarda yeniden tanınması gerekir.
+
+## PDF düzenleme {#edit}
+
+Lanti aynı zamanda eksiksiz bir PDF düzenleyicisidir: metni değiştirin, resim ekleyin, imzalayın, form doldurun, karartın, kırpın, sayfa ekleyip kaldırın.
+
+- **Kitaplığınızdaki makaleler:** Araç çubuğunda “Düzenle”yi tıklayın. Değişiklikleriniz ayrı bir kopyaya kaydedilir; başka bir yer seçmezseniz kopya makalenin `assets/` klasörüne girer. Özgün PDF değişmez.
+- **Diğer PDF’ler:** Doğrudan düzenleyip kaydedin.

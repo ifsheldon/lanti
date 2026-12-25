@@ -31,7 +31,7 @@ my-research/
 | `ref.bib` | 一个 BibTeX 条目 | 可以 |
 | `metadata.toml` | 标签和加入时间 | 可以 |
 | `annotation.jsonc` | 标注 | 可以 |
-| `引用键.pdf.ocr.json` | `lanti ocr` 从扫描件里认出的文字 | 由兰亭写 |
+| `引用键.pdf.ocr.json` | 从扫描件里认出的文字 | 由兰亭写 |
 | `assets/` | 任何相关的文件 | 可以，随便放 |
 | `lock.toml` | 每个 PDF 的下载地址和校验值 | 由兰亭写 |
 | `link.toml` | 指向另一个集合里的条目 | 由兰亭写 |

@@ -1,0 +1,70 @@
+# Organiser votre bibliothèque
+
+La bibliothèque a trois parties : les collections et les étiquettes à gauche, la liste des articles au milieu, et les détails de l’article sélectionné à droite.
+
+## Collections {#collections}
+
+Les collections sont des dossiers, et peuvent en contenir d’autres.
+
+- **En créer une :** faites un clic droit à gauche et choisissez « Nouvelle collection ».
+- **Y mettre des articles :** glissez-les de la liste sur la collection, ou coupez-les et collez-les.
+- **En retirer des articles :** faites un clic droit sur un article et choisissez « Retirer de “…” ». Il reste dans la bibliothèque, mais plus dans cette collection.
+
+Un nom ne peut pas contenir `/ \ : * ? " < > |`, pour que le dossier fonctionne sur tous les systèmes.
+
+## Un article dans plusieurs collections {#links}
+
+Utilisez un lien. Faites un clic droit sur l’article, choisissez « Ajouter un lien dans », puis une collection. Ou maintenez Alt (Option sur Mac) en déposant l’article sur une collection.
+
+Un lien, c’est le même article. Quelle que soit la collection où vous l’ouvrez, vos surlignages et vos modifications se retrouvent dans toutes.
+
+**Une copie, c’est autre chose.** C’est un élément distinct, avec sa propre clé de citation, et les deux évoluent ensuite chacun de leur côté.
+
+Supprimer un lien dans une collection avec la touche Suppr (Delete) ne retire que le lien. L’article reste.
+
+## Étiquettes {#tags}
+
+Ajoutez et retirez des étiquettes dans les détails à droite. Cliquez sur une étiquette à gauche pour ne voir que les articles qui la portent.
+
+## Recherche {#search}
+
+Appuyez sur ⌘F (Ctrl+F sous Windows et Linux) et tapez : la liste se réduit au fur et à mesure. La recherche porte sur les titres, les auteurs, les éditeurs scientifiques, les années, les revues et colloques, les maisons d’édition, les étiquettes et les clés de citation. Si vous tapez plusieurs mots, tous doivent correspondre. Les majuscules et les accents ne comptent pas.
+
+Vous pouvez trouver les articles en chinois par leur pinyin. Pour 《深度学习综述》, tout ceci fonctionne :
+
+- syllabes entières : `shendu xuexi`, `shenduxuexi`
+- initiales : `sdxx`
+
+La recherche porte sur les informations des articles, pas sur leur texte. Pour chercher dans le texte de nombreux PDF, utilisez [`lanti grep`](/fr/docs/cli/#pdf) en ligne de commande.
+
+## Colonnes {#columns}
+
+Faites un clic droit sur l’en-tête d’une colonne pour :
+
+- choisir les colonnes affichées ; les moins courantes sont sous « Plus de colonnes »
+- ajuster la largeur au contenu
+- limiter une colonne de dates à une période, par exemple de 2020 à 2023
+
+Cliquez sur un en-tête pour trier, et glissez-le pour déplacer la colonne.
+
+## Détails {#details}
+
+Cliquez sur un champ pour le modifier. Il est enregistré dès que vous avez fini. Faites un clic droit sur le nom d’un champ pour choisir ceux qui s’affichent.
+
+Quand plusieurs articles sont sélectionnés (clic avec Shift, ou avec ⌘/Ctrl), vous pouvez copier d’un coup leur BibTeX ou leurs clés de citation, ou les marquer comme lus.
+
+## Plusieurs projets {#projects}
+
+Un projet est un dossier avec ses propres articles et collections. Vous pouvez par exemple garder vos lectures générales dans l’un, et ce qui sert à un article dans le dossier de cet article.
+
+- **En ajouter un :** choisissez « Ajouter un projet… » dans le menu des projets en haut à gauche, puis n’importe quel dossier. Si c’est déjà un projet, Lanti l’utilise. Sinon, un dossier `refs` et un fichier de projet y sont créés, et vos autres fichiers ne sont pas touchés. Les PDF déjà présents dans le dossier ne sont pas ajoutés pour autant : [importez-les](/fr/docs/add/#folder).
+- **Changer de projet :** dans le même menu.
+- **Déplacer ou copier des articles :** coupez-les ou copiez-les, passez à l’autre projet et collez. Leurs informations, leurs PDF et leurs annotations suivent. Un article que l’autre projet contient déjà n’est pas ajouté une seconde fois.
+
+Un lien peut aussi mener à un article d’un autre projet. Si vous partagez ensuite ce projet seul, cet article n’en fait pas partie, et Lanti vous le rappelle.
+
+## Supprimer {#delete}
+
+Appuyez sur Suppr (Delete) et l’article quitte la liste. Vous avez 6 secondes pour annuler. Ensuite, tout son dossier va dans la corbeille du système, où vous pouvez encore le récupérer. Si vous quittez ou changez de projet, il y va aussitôt.
+
+Supprimer une collection supprime aussi les articles qu’elle contient, sauf ceux qui ont aussi un lien dans une autre collection.

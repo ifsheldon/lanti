@@ -164,6 +164,12 @@ Lanti copies the PDF and leaves your original where it is.
 
 It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can [turn that off](https://lanti.reify.ing/docs/privacy/). If you drop many PDFs at once, they’re done one after another. If you quit before they’re done, Lanti asks first, and can quit by itself once they are.
 
+### Add a whole folder
+
+Choose “File › Import a folder of PDFs…”, or drag the folder over the window. Lanti first tells you how many PDFs it found. When you confirm, it copies them into the current project, and the folders inside become collections.
+
+The folder itself stays as it is and doesn’t become a project. To use a folder where it is, [add it as a project](https://lanti.reify.ing/docs/library/#projects). Import the same folder again later, and only what’s new is added.
+
 ### Paste an identifier or address
 
 Paste it in the library, or click “Add…” and type it in. Lanti understands:
@@ -184,7 +190,7 @@ Drag in a file exported from other software or a database, or paste its contents
 - **Library catalogues:** MARC, MARCXML, MAB2, MODS, METS
 - **Others:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON from DataCite and OpenAlex, bookmarks exported from a browser
 
-Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8. Adding from a reference file doesn’t go online or download PDFs.
+Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8. Adding from a reference file doesn’t go online or download PDFs. If a file has fields the library has no place for, Lanti names those it left out.
 
 ### Open without adding
 
@@ -248,6 +254,8 @@ The result is in `target/extension/chrome` and `target/extension/firefox`.
 3. Click “Save”, or press Return.
 
 Nothing is written until you save. Esc cancels.
+
+In Chrome and Edge, the first time you click the button it asks whether the extension may read the pages you visit. Until you agree, it reads nothing.
 
 The paper goes to the project and collection you last used in Lanti. If Lanti isn’t open, the extension asks whether to open it.
 
@@ -332,7 +340,7 @@ With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy thei
 
 A project is a folder with its own papers and collections. You might keep your general reading in one, and what you use for an article in that article’s own folder.
 
-- **Add one:** choose “Add a project…” in the project menu at the top left, then any folder. If it’s a project already, Lanti uses it. If not, a `refs` folder and a project file are made in it, and your other files are left alone.
+- **Add one:** choose “Add a project…” in the project menu at the top left, then any folder. If it’s a project already, Lanti uses it. If not, a `refs` folder and a project file are made in it, and your other files are left alone. PDFs already in the folder aren’t added by this: [import them](https://lanti.reify.ing/docs/add/#folder).
 - **Switch:** in the same menu.
 - **Move or copy papers:** cut or copy them, switch to the other project and paste. Their details, PDFs and annotations go along. A paper the other project has already isn’t added again.
 
@@ -379,10 +387,16 @@ What others marked in a PDF shows as usual but can’t be changed. To work on it
 
 Annotations you have already are passed by, never doubled, and your own changes are kept.
 
+### Look at a reference without leaving the page
+
+Rest the pointer on a citation, or on a link to a figure, table, equation or section, and Lanti shows it right there. A citation shows its entry in the list of references. Click the link to go to it.
+
+This works in PDFs that have such links. If a paper has none, nothing shows.
+
 ### Split view and windows
 
 - Drag a tab to the left or right side of the page to see two papers side by side.
-- To see one paper on both sides, press ⌥⌘N (Shift+Alt+N) and choose “This document”. Right-click a citation or a link to a figure and choose “Open in split view” to see it on the other side.
+- To see one paper on both sides, press ⌥⌘N (Alt+Shift+N) and choose “This document”. Right-click a citation or a link to a figure and choose “Open in split view” to see it on the other side.
 - Drag a tab out of the window to give it a window of its own. A paper open in two windows shows the same annotations in both. You can also right-click the tab and choose “Move to new window”.
 - Tabs can be at the top, bottom, left or right, and the toolbar above or below the page. Right-click an empty part of either to choose.
 - With many tabs open, press ⇧⌘A (Ctrl+Shift+O) to search them.
@@ -396,6 +410,8 @@ Annotations you have already are passed by, never doubled, and your own changes 
 ### Scanned papers
 
 When you open a scan, Lanti recognises its text by itself, so that you can select, search and highlight it. This happens entirely on your computer. On Windows and Linux, a 31 MB model is downloaded the first time.
+
+For a paper in your library, the text is kept in the paper’s folder, so it isn’t recognised again, on this computer or on another you sync with.
 
 ### Edit PDFs
 
@@ -509,7 +525,7 @@ Your manuscript and code can be in the project folder too. Lanti only looks afte
 | `ref.bib` | One BibTeX entry | Yes |
 | `metadata.toml` | Tags and when it was added | Yes |
 | `annotation.jsonc` | Annotations | Yes |
-| `KEY.pdf.ocr.json` | Text recognised in a scan by `lanti ocr` | Written by Lanti |
+| `KEY.pdf.ocr.json` | Text recognised in a scan | Written by Lanti |
 | `assets/` | Anything else about the paper | Yes, put in what you like |
 | `lock.toml` | Each PDF’s download address and checksum | Written by Lanti |
 | `link.toml` | Points to an item in another collection | Written by Lanti |
@@ -731,6 +747,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 | `lanti lib relocate KEY` | Find annotations again after the PDF changed |
 | `lanti lib export KEY --pdf -o FILE` | Export the PDF with its annotations |
 | `lanti lib import zotero` | Import from Zotero |
+| `lanti lib import folder DIR` | Copy in every PDF of a folder, its folders as collections |
 | `lanti lib connector` | Receive papers from the browser extension without the app |
 | `lanti lib check` | Check the project for problems |
 
@@ -803,7 +820,7 @@ The command that came with the app is updated with the app. If you installed the
 | Exit code | Meaning |
 |---|---|
 | 0 | It worked |
-| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` found nothing, `lib check` found errors, or a conversion with `--strict` would lose details |
+| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` found nothing, `lib check` found errors, a conversion with `--strict` would lose details, or a rename, move or delete is done but a link to it couldn’t be put right |
 | 2 | Wrong options, or no such project, item or collection |
 | 3 | A file couldn’t be read or written, or another program kept changing the project |
 | 4 | A file is damaged or makes no sense |
@@ -896,7 +913,7 @@ There are four switches under “Settings › General”, in “Network”:
 
 A new version is downloaded by itself and installed when you quit. To be asked first, turn off “Download updates automatically” under “Updates”.
 
-A version you built yourself doesn’t look for updates and doesn’t have the last one.
+A version you built yourself doesn’t look for updates, and doesn’t have the switch for it.
 
 ### The command line
 
@@ -904,12 +921,12 @@ These switches don’t apply to `lanti` commands that you or an agent run. The o
 
 ### The browser extension
 
-The extension sends nothing to us. It has no account, no statistics and no ads, and it saves nothing to Zotero’s servers.
+The extension sends nothing to us. It has no account, no statistics and no ads, and it saves nothing to Zotero’s servers. In Chrome and Edge, it asks before it reads anything.
 
 - **On the pages you open**, it checks inside the browser whether there is a paper to save, so that its button can say so. What it finds stays in the browser.
 - **When you click its button**, it reads that page: the paper’s details, the page’s address and title, and the PDF. It hands them to Lanti on the same computer, and to nobody else.
-- **To look up a paper**, it visits the site itself, doi.org, arXiv or library catalogues.
-- **Cookies** are used only to fetch the PDF from the site you are signed in to, as the browser would. They are not stored or handed to Lanti.
+- **To look up a paper**, it visits the paper’s own site, doi.org, arXiv or library catalogues.
+- **Cookies** are used only to read the paper’s details and fetch its PDF from the site you are signed in to, as the browser would. They are not stored or handed to Lanti.
 - **If you read through your library’s proxy**, it remembers the proxy’s address and the sites you open through it. This stays in the browser; you can change it or turn it off in the extension’s preferences.
 
 We don’t sell this data, pass it on, or use it for anything but saving the papers you choose. The extension’s use of data follows the Chrome Web Store User Data Policy, including the Limited Use requirements.

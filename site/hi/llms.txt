@@ -1,0 +1,37 @@
+# Lanti
+
+> Lanti macOS, Windows और Linux के लिए एक मुफ़्त, ओपन सोर्स संदर्भ प्रबंधक और PDF रीडर है। हर पेपर आपके अपने फ़ोल्डर का एक सब-फ़ोल्डर होता है, जिसमें साधारण फ़ाइलें होती हैं: PDF, BibTeX, टैग और एनोटेशन। इसे Git में या किसी भी क्लाउड ड्राइव पर रखें। इसके साथ `lanti` कमांड आता है, जिससे Codex और Claude जैसे एजेंट पेपर ढूंढते हैं, उन्हें पढ़ते हैं और अंश हाइलाइट करते हैं।
+
+Lanti में अपना कोई AI नहीं है और इसके लिए किसी अकाउंट की ज़रूरत नहीं। चीनी में इसका नाम 兰亭 है। कमांड का नाम `lanti` है।
+
+पूरी गाइड एक ही फ़ाइल में: [llms-full.txt](https://lanti.reify.ing/hi/llms-full.txt)। अंग्रेज़ी में: [llms.txt](https://lanti.reify.ing/llms.txt)।
+
+## शुरुआत
+
+- [शुरू करें](https://lanti.reify.ing/hi/docs/start.md): Lanti इंस्टॉल करें, पहला पेपर जोड़ें, एक वाक्य हाइलाइट करें और पेपर को उद्धृत करें
+- [Zotero से Lanti में आना](https://lanti.reify.ing/hi/docs/zotero.md): आइटम, संग्रह, टैग, नोट, फ़ाइलें और एनोटेशन साथ लाएँ, और जानें कि कौन-सी चीज़ क्या बनती है
+
+## Lanti का इस्तेमाल
+
+- [पेपर जोड़ना](https://lanti.reify.ing/hi/docs/add.md): PDF, DOI, arXiv ID, ISBN और संदर्भ फ़ाइलों से, और जो पेपर पहचाने न जाएँ या पहले से हों उनका क्या होता है
+- [ब्राउज़र से सहेजना](https://lanti.reify.ing/hi/docs/browser.md): Safari, Chrome और Firefox का एक्सटेंशन, जो सामने खुले पेपर को आपकी लाइब्रेरी में डाल देता है
+- [लाइब्रेरी व्यवस्थित करना](https://lanti.reify.ing/hi/docs/library.md): संग्रह, टैग, खोज, कॉलम, कई प्रोजेक्ट, और लिंक और कॉपी में फ़र्क
+- [पढ़ना और एनोटेशन जोड़ना](https://lanti.reify.ing/hi/docs/read.md): पठन शेल्फ़, हाइलाइट और नोट, स्प्लिट दृश्य और विंडो, पेज के रंग, दूसरे PDF सॉफ़्टवेयर के साथ एनोटेशन का लेन-देन
+- [उद्धृत करना](https://lanti.reify.ing/hi/docs/cite.md): उद्धरण कुंजियाँ, BibTeX, और LaTeX, Typst और Markdown में उद्धृत करना
+
+## फ़ाइलें और सिंक
+
+- [प्रोजेक्ट फ़ोल्डर](https://lanti.reify.ing/hi/docs/files.md): हर फ़ाइल क्या है, उसका फ़ॉर्मैट क्या है, और किन फ़ाइलों को आप बदल सकते हैं
+- [सिंक और बैकअप](https://lanti.reify.ing/hi/docs/sync.md): Git या क्लाउड ड्राइव से एक ही लाइब्रेरी कई कंप्यूटरों पर इस्तेमाल करें
+
+## एजेंट और कमांड लाइन
+
+- [एजेंट के साथ काम करना](https://lanti.reify.ing/hi/docs/agents.md): Codex और Claude Code जैसे एजेंट से पेपर ढूंढवाएँ, जुड़वाएँ और एनोटेशन लगवाएँ
+- [कमांड लाइन](https://lanti.reify.ing/hi/docs/cli.md): मुख्य `lanti` कमांड, JSON आउटपुट और एग्ज़िट कोड
+
+## संदर्भ के लिए
+
+- [कीबोर्ड शॉर्टकट](https://lanti.reify.ing/hi/docs/keys.md): macOS, Windows और Linux के आम शॉर्टकट
+- [गोपनीयता और नेटवर्क](https://lanti.reify.ing/hi/docs/privacy.md): Lanti कब ऑनलाइन जाता है, क्या भेजता है, और इसे कैसे बंद करें
+- [बेंचमार्क](https://lanti.reify.ing/hi/docs/speed.md): Zotero 11.0 से तुलना और मापने का तरीका
+- [सवाल-जवाब](https://lanti.reify.ing/hi/docs/faq.md): जो पेपर पहचाने न जाएँ, जो फ़ाइलें न मिलें, और Lanti क्या नहीं करता

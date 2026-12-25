@@ -28,7 +28,7 @@ if [[ -z $from ]]; then
   bash scripts/web.sh --opt --out "$from"
 fi
 python3 - "$from" "$out" <<'PY'
-import pathlib, re, shutil, sys
+import html, json, pathlib, re, shutil, sys
 src, out = map(pathlib.Path, sys.argv[1:])
 web = pathlib.Path("apps/desktop/assets/web")
 if out.exists() and not (out / "try.js").exists():
@@ -37,7 +37,16 @@ if out.exists():
     shutil.rmtree(out)
 shutil.copytree(src, out, ignore=shutil.ignore_patterns(
     "ocr", ".*", "*.d.ts", "*.br", "notice.js", "pwa.js", "sw.js", "drive.js", "manifest.webmanifest", "icon-*.png", "apple-touch-icon.png", "favicon.svg"))
-shutil.copy(web / "try.js", out)
+# The page's words, those the site's own pages have among them (scripts/site-docs.py).
+site = pathlib.Path("scripts/site")
+folder = lambda tag: {"en": "/", "zh-Hans": "/zh/"}.get(tag, f"/{tag.lower()}/")
+words = json.loads((site / "try.json").read_text(encoding="utf-8"))
+for tag, w in words.items():
+    w |= {"get": html.unescape(json.loads((site / f"{tag}.json").read_text(encoding="utf-8"))["get"]), "home": folder(tag)}
+script = (web / "try.js").read_text(encoding="utf-8")
+if script.count("const WORDS = {};") != 1:
+    sys.exit("try.js: the place for its words isn't there")
+(out / "try.js").write_text(script.replace("const WORDS = {};", f"const WORDS = {json.dumps(words, ensure_ascii=False)};"), encoding="utf-8")
 page = (out / "index.html").read_text(encoding="utf-8")
 def swap(pattern, to, n=1):
     """Every change must find its place: a merge that moves one stops the build here."""
@@ -60,7 +69,7 @@ page = re.sub(starts, "", page)
 swap(r'(?=</html>)', f'<template id="app-start">\n{app}</template>\n')
 # The mark and the name as the site draws them, in place of the icon.
 name = lambda f: re.search(r'<a class="name"[^>]*>(<svg.*?</svg>)</a>', pathlib.Path(f).read_text(encoding="utf-8")).group(1)
-swap(r'<img src="data:[^>]*>', f'<div id="name"><span lang="zh">{name("site/zh/index.html")}</span><span lang="en">{name("site/index.html")}</span></div>')
+swap(r'<img src="data:[^>]*>', f'<div id="name"><span lang="zh-Hans">{name("site/zh/index.html")}</span><span lang="en">{name("site/index.html")}</span></div>')
 swap(r'(?<=<div id="note" aria-hidden="true">Loading</div>\n)', '      <div id="opening"></div>\n')
 (out / "index.html").write_text(page, encoding="utf-8")
 print(f"{out}: {sum(f.stat().st_size for f in out.rglob('*') if f.is_file()):,} bytes")

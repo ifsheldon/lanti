@@ -29,6 +29,8 @@ The result is in `target/extension/chrome` and `target/extension/firefox`.
 
 Nothing is written until you save. Esc cancels.
 
+In Chrome and Edge, the first time you click the button it asks whether the extension may read the pages you visit. Until you agree, it reads nothing.
+
 The paper goes to the project and collection you last used in Lanti. If Lanti isn’t open, the extension asks whether to open it.
 
 When a PDF is open by itself in Firefox, all this is asked in a small separate window.

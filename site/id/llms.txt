@@ -1,0 +1,37 @@
+# Lanti
+
+> Lanti adalah pengelola referensi dan pembaca PDF yang gratis dan bersumber terbuka untuk macOS, Windows, dan Linux. Setiap makalah adalah subfolder di dalam folder milik Anda sendiri dan terdiri atas file biasa: PDF, BibTeX, tag, dan anotasi. Simpan di Git atau di penyimpanan cloud apa pun. Lanti dilengkapi perintah `lanti`, yang dipakai agen AI seperti Codex dan Claude untuk mencari makalah, membacanya, dan menyorot bagian teks.
+
+Lanti sendiri tidak berisi AI dan tidak memerlukan akun. Dalam bahasa Tionghoa namanya 兰亭. Perintahnya adalah `lanti`.
+
+Seluruh dokumentasi dalam satu file: [llms-full.txt](https://lanti.reify.ing/id/llms-full.txt). Dalam bahasa Inggris: [llms.txt](https://lanti.reify.ing/llms.txt).
+
+## Memulai
+
+- [Mulai menggunakan Lanti](https://lanti.reify.ing/id/docs/start.md): instal Lanti, tambahkan makalah pertama, sorot satu kalimat, lalu kutip makalahnya
+- [Pindah dari Zotero](https://lanti.reify.ing/id/docs/zotero.md): bawa item, koleksi, tag, catatan, file, dan anotasi, serta menjadi apa masing-masing di Lanti
+
+## Menggunakan Lanti
+
+- [Menambahkan makalah](https://lanti.reify.ing/id/docs/add.md): dari PDF, DOI, ID arXiv, ISBN, dan file referensi, serta apa yang terjadi pada makalah yang tidak dikenali dan duplikat
+- [Menyimpan dari browser](https://lanti.reify.ing/id/docs/browser.md): ekstensi Safari, Chrome, dan Firefox yang memasukkan makalah yang sedang Anda lihat ke pustaka
+- [Menata pustaka](https://lanti.reify.ing/id/docs/library.md): koleksi, tag, pencarian, kolom, beberapa proyek, dan beda tautan dengan salinan
+- [Membaca dan memberi anotasi](https://lanti.reify.ing/id/docs/read.md): rak baca, sorotan dan catatan, split view dan jendela, warna halaman, bertukar anotasi dengan perangkat lunak PDF lain
+- [Mengutip](https://lanti.reify.ing/id/docs/cite.md): kunci sitasi, BibTeX, dan cara mengutip di LaTeX, Typst, dan Markdown
+
+## File dan sinkronisasi
+
+- [Folder proyek](https://lanti.reify.ing/id/docs/files.md): fungsi tiap file, formatnya, dan mana yang boleh diedit
+- [Sinkronisasi dan cadangan](https://lanti.reify.ing/id/docs/sync.md): pakai satu pustaka di beberapa komputer dengan Git atau penyimpanan cloud
+
+## Agen AI dan baris perintah
+
+- [Bekerja dengan agen AI](https://lanti.reify.ing/id/docs/agents.md): biarkan agen AI seperti Codex dan Claude Code mencari, menambahkan, dan menganotasi makalah
+- [Baris perintah](https://lanti.reify.ing/id/docs/cli.md): perintah-perintah utama `lanti`, keluaran JSON, dan kode keluar
+
+## Rujukan
+
+- [Pintasan papan ketik](https://lanti.reify.ing/id/docs/keys.md): yang paling sering dipakai di macOS, Windows, dan Linux
+- [Privasi dan jaringan](https://lanti.reify.ing/id/docs/privacy.md): kapan Lanti terhubung ke internet, apa yang dikirim, dan cara menonaktifkannya
+- [Uji kinerja](https://lanti.reify.ing/id/docs/speed.md): perbandingan dengan Zotero 11.0 dan cara mengukurnya
+- [Pertanyaan umum](https://lanti.reify.ing/id/docs/faq.md): makalah yang tidak dikenali, file yang hilang, dan hal-hal yang tidak dilakukan Lanti

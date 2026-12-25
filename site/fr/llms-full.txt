@@ -1,0 +1,1027 @@
+# Lanti
+
+> Lanti est un gestionnaire de références et un lecteur PDF gratuit et open source pour macOS, Windows et Linux. Chaque article est un sous-dossier d’un dossier à vous, composé de fichiers ordinaires : le PDF, le BibTeX, les étiquettes et les annotations. Vous pouvez le mettre dans Git ou sur n’importe quel espace de stockage en ligne. Lanti est fourni avec une commande `lanti`, que des agents comme Codex et Claude utilisent pour trouver des articles, les lire et surligner des passages.
+
+Lanti ne contient aucune IA et ne demande pas de compte. En chinois, il s’appelle 兰亭. La commande est `lanti`.
+
+## Premiers pas
+
+Lanti vous aide à rassembler, lire et citer des articles. Cette page vous guide pour l’installer, ajouter un premier article, surligner une phrase et citer l’article dans votre propre texte.
+
+### Installer
+
+Lanti se trouve sur la [page de téléchargement](https://lanti.reify.ing/fr/download/).
+
+- **macOS :** ouvrez le `.dmg` et glissez Lanti dans Applications. Il faut un Mac à puce Apple et macOS 13 ou version ultérieure.
+- **Windows :** lancez le programme d’installation. Il n’est pas encore signé et Windows affiche un avertissement : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
+- **Linux :** exécutez la commande ci-dessous, ou téléchargez un paquet et installez-le avec `sudo apt install ./FILE.deb` ou `sudo dnf install ./FILE.rpm`. Il faut Ubuntu 22.04, Debian 12, Fedora 35 ou une version ultérieure.
+
+```sh
+curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh
+```
+
+Sous macOS, sous Windows et avec cette commande, Lanti se met à jour tout seul. Avec un paquet Linux, il vous signale les nouvelles versions et c’est à vous de les télécharger.
+
+Pour vous faire une idée, [essayez-le dans votre navigateur](https://lanti.reify.ing/try/), sans rien installer. Cette version d’essai contient un seul article, vous ne pouvez pas y ajouter les vôtres, et le navigateur doit prendre en charge WebGPU.
+
+### La ligne de commande seule
+
+L’app est fournie avec la commande `lanti`. Là où vous n’avez pas besoin de l’app, sur un serveur par exemple, vous pouvez installer la commande seule.
+
+Sous macOS et Linux, exécutez ceci dans un terminal :
+
+```sh
+curl -fsSL https://lanti.reify.ing/install-cli.sh | sh
+```
+
+Sous Windows, exécutez ceci dans PowerShell :
+
+```powershell
+irm https://lanti.reify.ing/install-cli.ps1 | iex
+```
+
+Pas besoin d’être administrateur. Sur Mac, il faut une puce Apple ; sous Linux, toutes les distributions conviennent. Pour la mettre à jour plus tard, exécutez `lanti update`.
+
+Sous macOS et Linux, la commande va dans `~/.local/bin`. Si votre terminal ne trouve pas `lanti`, ajoutez ce dossier à votre `PATH`.
+
+### Compiler Lanti vous-même
+
+Installez Rust avec [rustup](https://rustup.rs) et, sous Linux, `libxkbcommon-dev`. Exécutez ensuite :
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+cargo build --release
+target/release/lanti-desktop
+```
+
+La dernière ligne ouvre l’app. La commande `lanti` est dans le même dossier.
+
+### La première ouverture
+
+Lanti vous pose quelques questions. Vous pouvez appuyer sur Entrée jusqu’au bout et tout modifier plus tard dans les réglages :
+
+1. **Comment vous appeler.** Votre nom est inscrit sur les annotations que vous ajoutez, pour les distinguer de celles d’un agent. Vous pouvez laisser ce champ vide.
+2. **L’apparence.** La langue, le mode clair ou sombre, et une couleur.
+3. **L’emplacement de votre bibliothèque.** Un dossier `Lanti` dans Documents, sauf si vous en choisissez un autre. Si le dossier choisi contient déjà une bibliothèque, Lanti utilise celle-là. Il demande aussi s’il faut reconnaître automatiquement les PDF, ce qui [envoie leurs premières pages au service de Zotero](https://lanti.reify.ing/fr/docs/privacy/).
+4. **Votre bibliothèque Zotero**, s’il y en a une sur cet ordinateur : [copiez-la dans Lanti](https://lanti.reify.ing/fr/docs/zotero/) tout de suite, ou passez cette étape et faites-le plus tard depuis le menu Fichier.
+5. **L’intégration à votre ordinateur.** Ouvrir ou non les PDF et les fichiers `.bib` et `.ris` avec Lanti, installer la commande `lanti` et les instructions pour les agents et, sous macOS, rester en arrière-plan.
+
+### Ajouter votre premier article
+
+Au choix :
+
+- Glissez un PDF dans la fenêtre.
+- Copiez un DOI, un identifiant arXiv ou l’adresse d’un article, et collez-le dans la bibliothèque.
+- Cliquez sur « Ajouter… » dans la barre d’outils et saisissez-le.
+
+Lanti cherche pour vous le titre, les auteurs, l’année et le reste. Un article ajouté depuis arXiv arrive avec son PDF.
+
+Pas d’article sous la main ? Une bibliothèque vide vous propose « Essayer avec un article d’exemple ».
+
+### Lire et surligner
+
+Double-cliquez sur un article pour l’ouvrir. Sélectionnez une phrase et cliquez sur « Surligner » dans la barre d’outils. C’est enregistré aussitôt, et le PDF lui-même ne change pas.
+
+Quand vous rouvrez l’article, vous le retrouvez là où vous l’aviez laissé. Les articles en cours de lecture sont sur l’[étagère de lecture](https://lanti.reify.ing/fr/docs/read/#shelf).
+
+### Citer
+
+De retour dans la bibliothèque, sélectionnez l’article et cliquez sur « Copier le BibTeX » ou « Copier la clé de citation » dans les détails à droite, puis collez là où vous écrivez. Pour obtenir tout le projet d’un coup, choisissez « Fichier › Exporter le BibTeX… ». La page [Citer](https://lanti.reify.ing/fr/docs/cite/) en dit plus.
+
+### Et ensuite
+
+- Vous venez de Zotero : [Passer de Zotero à Lanti](https://lanti.reify.ing/fr/docs/zotero/)
+- Enregistrer des articles en un clic : [Enregistrer depuis le navigateur](https://lanti.reify.ing/fr/docs/browser/)
+- Vous faire aider par Codex ou Claude : [Travailler avec des agents](https://lanti.reify.ing/fr/docs/agents/)
+- Utiliser plusieurs ordinateurs : [Synchronisation et sauvegarde](https://lanti.reify.ing/fr/docs/sync/)
+
+## Passer de Zotero à Lanti
+
+Lanti peut copier toute votre bibliothèque Zotero : éléments, collections, étiquettes, notes, fichiers et annotations de vos PDF. Rien ne change dans Zotero, et vous pouvez continuer à utiliser les deux.
+
+### Importer
+
+1. À la première ouverture, Lanti vous le propose si vous avez Zotero. Plus tard, choisissez « Importer depuis Zotero… » dans le menu Fichier, ou cliquez dessus dans une bibliothèque vide.
+2. Lanti trouve votre bibliothèque Zotero tout seul. Sinon, choisissez le dossier qui contient `zotero.sqlite`.
+3. Choisissez ce qu’il faut importer. En plus de « Ma bibliothèque », vous pouvez prendre des bibliothèques de groupe : chacune va dans une collection à son nom.
+4. Cliquez sur « Importer ».
+
+Zotero peut rester ouvert. Les bibliothèques de Zotero 5 et des versions suivantes conviennent. Si vous arrêtez en cours de route, relancez l’importation et Lanti récupère le reste.
+
+La ligne de commande le permet aussi. Faites d’abord un essai à blanc pour voir ce qui serait importé :
+
+```sh
+lanti lib import zotero --dry-run
+lanti lib import zotero
+```
+
+### Ce que devient chaque chose
+
+| Dans Zotero | Dans Lanti |
+|---|---|
+| Collections | Des collections, c’est-à-dire des dossiers. Les collections vides sont importées aussi |
+| Un élément présent dans plusieurs collections | Il va dans l’une d’elles, et chacune des autres reçoit un [lien](https://lanti.reify.ing/fr/docs/library/#links) |
+| Éléments | Du BibTeX dans `ref.bib` |
+| Clés de citation | Les clés de Zotero ou de Better BibTeX sont gardées quand c’est possible. Les autres sont recréées, et le résultat en donne la liste |
+| Marqueurs que vous avez ajoutés | Étiquettes |
+| Marqueurs automatiques | Le champ `keywords` dans le BibTeX |
+| Le PDF de l’article | `KEY.pdf` |
+| Autres PDF, EPUB, documents | Les pièces jointes de l’élément |
+| Vidéos, enregistrements, images, captures de pages web | Le dossier `assets/` de l’élément |
+| Fichiers liés | Copiés dans la bibliothèque |
+| Notes | Des fichiers Markdown dans `assets/` |
+| Surlignages, soulignements, notes, dessins et zones sur les PDF | Des annotations de Lanti, au même endroit et de la même couleur |
+| La page où vous en étiez | Vous reprenez à cette page |
+
+### Ce qui n’est pas importé
+
+- Les éléments de la corbeille de Zotero, et les flux.
+- Les fichiers introuvables. L’élément est tout de même importé, et le résultat indique ce qui manque. Vous pourrez [les ajouter plus tard](#again).
+- Les articles déjà dans votre bibliothèque, d’après leur DOI ou leur identifiant arXiv, et l’ISBN pour les livres. En ligne de commande, `--force` les importe quand même.
+
+### Si vous ajoutez d’autres articles dans Zotero
+
+Importez à nouveau. Ce qui a déjà été importé reste tel que vous l’avez dans Lanti. Les modifications faites dans Zotero sur des éléments déjà importés ne sont pas reprises. Un élément supprimé dans Lanti revient s’il est encore dans Zotero : supprimez-le là aussi.
+
+Les fichiers introuvables la fois précédente sont ajoutés s’ils sont là maintenant. Leurs annotations et leurs notes sont déjà dans Lanti. Si le résultat signale un fichier manquant, remettez-le dans Zotero et importez à nouveau.
+
+## Ajouter des articles
+
+Glissez-les, collez-les ou cliquez une fois dans votre navigateur. Lanti cherche les informations pour vous.
+
+### Glisser des PDF
+
+Glissez un ou plusieurs PDF au-dessus de la fenêtre. Avant que vous ne relâchiez, elle montre où ils vont arriver :
+
+- Sur la liste des articles : dans la collection en cours.
+- Sur une collection à gauche : dans cette collection.
+- Sur un autre projet à gauche : dans ce projet.
+- Sur un élément sans PDF : en pièce jointe de cet élément.
+- Sur « Ouvrir seulement » à droite : ils s’ouvrent, sans être ajoutés à la bibliothèque.
+
+Lanti copie le PDF et laisse l’original où il est.
+
+Il identifie ensuite l’article et cherche ses informations. Les PDF d’arXiv portent leur numéro sur la première page : c’est lui qui est utilisé directement. Les autres passent par le service de reconnaissance de Zotero, qui reçoit le contenu des 5 premières pages. Vous pouvez [désactiver cela](https://lanti.reify.ing/fr/docs/privacy/). Si vous déposez beaucoup de PDF à la fois, ils sont traités l’un après l’autre. Si vous quittez avant la fin, Lanti vous demande d’abord confirmation, et peut quitter tout seul une fois le travail terminé.
+
+### Ajouter un dossier entier
+
+Choisissez « Fichier › Importer un dossier de PDF… », ou glissez le dossier sur la fenêtre. Lanti vous dit d’abord combien de PDF il a trouvés. Quand vous confirmez, il les copie dans le projet en cours, et les dossiers qu’il contient deviennent des collections.
+
+Le dossier d’origine reste tel quel et ne devient pas un projet. Pour utiliser un dossier là où il est, [ajoutez-le comme projet](https://lanti.reify.ing/fr/docs/library/#projects). Si vous importez à nouveau le même dossier plus tard, seules les nouveautés sont ajoutées.
+
+### Coller un identifiant ou une adresse
+
+Collez-le dans la bibliothèque, ou cliquez sur « Ajouter… » et saisissez-le. Lanti comprend :
+
+- les DOI, comme `10.1109/CVPR.2016.90`
+- les identifiants arXiv, comme `1706.03762`, ou une version précise : `1706.03762v7`
+- les ISBN
+- les adresses de DOI et d’articles arXiv
+- l’adresse d’un PDF
+
+Un identifiant arXiv apporte aussi le PDF. Un DOI n’apporte que les informations : glissez vous-même le PDF sur l’élément.
+
+### Importer des fichiers de références
+
+Glissez un fichier exporté depuis un autre logiciel ou une base de données, ou collez son contenu. Lanti regarde ce qu’il y a dedans : une mauvaise extension de fichier n’a pas d’importance.
+
+- **Formats courants :** BibTeX, RIS, CSL JSON, EndNote, PubMed (nbib), RefWorks, Web of Science
+- **Catalogues de bibliothèques :** MARC, MARCXML, MAB2, MODS, METS
+- **Autres :** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON de DataCite et d’OpenAlex, favoris exportés d’un navigateur
+
+Les clés de citation du BibTeX sont gardées quand c’est possible. Les fichiers doivent être en UTF-8. L’ajout depuis un fichier de références n’utilise pas Internet et ne télécharge pas de PDF. Si un fichier contient des champs que la bibliothèque ne peut pas accueillir, Lanti indique ceux qu’il a laissés de côté.
+
+### Ouvrir sans ajouter
+
+Un fichier `.bib`, RIS ou similaire peut aussi s’ouvrir seul, sans être ajouté à la bibliothèque : déposez-le sur « Ouvrir seulement » à droite, ou passez par « Fichier › Ouvrir… ». Vous pouvez alors :
+
+- Modifier des champs et des clés de citation, et enregistrer avec ⌘S (Ctrl+S). Dans un `.bib`, seul ce que vous avez modifié est réécrit : les commentaires et la mise en page restent. Les autres formats sont enregistrés dans un nouveau `.bib`.
+- Le convertir en BibTeX, RIS, CSL JSON ou EndNote XML. Si quelque chose n’y trouve pas sa place, vous en voyez la liste avant l’enregistrement.
+- Trouver les doublons, et donner aux entrées des clés de citation qui suivent toutes la même règle.
+- Ajouter à votre bibliothèque une partie des entrées, ou toutes.
+
+Pour ouvrir ces fichiers d’un double-clic, cochez les types voulus dans « Réglages › Général ». Une app que vous avez compilée vous-même n’a pas ce réglage.
+
+### Partir d’un élément vide
+
+Choisissez un type sous « Fichier › Nouvel élément », comme article de revue, livre ou thèse de doctorat, et remplissez les informations à droite. La touche Tab passe au champ suivant. Dès qu’il y a un titre ou un auteur, Lanti propose une vraie clé de citation.
+
+### Éléments à compléter
+
+Si un PDF n’est pas reconnu, ou si vous êtes hors ligne au moment de l’ajouter, il est ajouté quand même, avec la mention « À compléter ». Sélectionnez-le, puis :
+
+- cliquez sur « Réessayer » pour relancer la recherche, ou
+- remplissez les informations vous-même.
+
+Un DOI, un identifiant arXiv ou un ISBN demande une connexion. Hors ligne, rien n’est ajouté, et vous pouvez cliquer sur « Réessayer » plus tard.
+
+Ensuite, la clé de citation ne change pas toute seule. Lanti vous demande si vous voulez la nouvelle.
+
+### Articles que vous avez déjà
+
+- **Le même article.** Même fichier, même DOI ou même identifiant arXiv, ou même ISBN pour un livre : il n’est pas ajouté une seconde fois et Lanti vous montre celui que vous avez. Si vous en voulez vraiment deux, cliquez sur « Ajouter quand même ».
+- **Peut-être le même article.** Même titre, même premier auteur et même année : il est ajouté, et Lanti vous dit à quel autre il ressemble.
+- **Une autre version d’un article arXiv.** Lanti vous demande s’il faut remplacer le PDF ou garder les deux. Si vous le remplacez, vos annotations suivent leur texte à son nouvel emplacement. Celles dont le texte est introuvable portent la mention « Non localisée ».
+
+## Enregistrer depuis le navigateur
+
+Ouvrez la page d’un article dans Safari, Chrome ou Firefox, cliquez sur l’extension et confirmez où il doit aller. L’article est dans votre bibliothèque, et son PDF suit.
+
+### Installer l’extension
+
+**Safari :** elle est fournie avec Lanti pour macOS. Ouvrez Lanti une fois, puis cochez-la dans les réglages de Safari, sous Extensions. Il faut Safari 18.4 ou version ultérieure.
+
+**Chrome et Firefox :** l’extension n’est pas encore dans leurs boutiques. Pour l’instant, compilez-la à partir du [code source](https://github.com/ifsheldon/lanti/tree/lanti/extension). Il vous faut Node.js, `jq`, `rsync` et `rsvg-convert` :
+
+```sh
+git clone https://github.com/ifsheldon/lanti.git
+cd lanti
+git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
+extension/build.sh
+```
+
+Le résultat se trouve dans `target/extension/chrome` et `target/extension/firefox`.
+
+- **Chrome :** ouvrez `chrome://extensions`, activez le mode développeur, cliquez sur « Charger l’extension non empaquetée » et choisissez le dossier `chrome`.
+- **Firefox :** ouvrez `about:debugging`, choisissez « Ce Firefox », cliquez sur « Charger un module complémentaire temporaire » et choisissez `manifest.json` dans le dossier `firefox`. Il faudra la charger à nouveau après chaque redémarrage de Firefox.
+
+### Enregistrer un article
+
+1. Sur la page de l’article, cliquez sur le bouton de l’extension.
+2. Vérifiez l’article et la collection où il va. Vous pouvez choisir une autre collection ou ajouter des étiquettes.
+3. Cliquez sur « Enregistrer », ou appuyez sur Entrée.
+
+Rien n’est écrit tant que vous n’avez pas enregistré. Échap annule.
+
+Dans Chrome et Edge, la première fois que vous cliquez sur le bouton, l’extension demande si elle peut lire les pages que vous visitez. Tant que vous n’avez pas accepté, elle ne lit rien.
+
+L’article va dans le projet et la collection utilisés en dernier dans Lanti. Si Lanti n’est pas ouvert, l’extension demande s’il faut l’ouvrir.
+
+Quand un PDF est ouvert seul dans Firefox, tout cela se passe dans une petite fenêtre à part.
+
+### En enregistrer plusieurs à la fois
+
+Sur une page de résultats de recherche ou le sommaire d’une revue, le bouton liste les articles présents. Cochez ceux que vous voulez. Ceux qui sont déjà dans votre bibliothèque sont signalés.
+
+### Articles que vous avez déjà
+
+L’extension vous prévient et vous laisse choisir : ajouter ou remplacer le PDF, prendre la version plus récente, garder les deux, enregistrer une autre copie, ou tout laisser tel quel.
+
+### Pages web ordinaires
+
+Si une page ne contient aucun article que l’extension sache lire, choisissez « Enregistrer comme page web » pour garder son titre, son adresse et la date. Lanti n’enregistre pas de capture des pages web.
+
+### Enregistrer sans ouvrir la fenêtre
+
+Activez « Rester en arrière-plan » dans « Réglages › Général ». Vous pourrez alors enregistrer depuis le navigateur même après avoir fermé la fenêtre de Lanti. Il démarre à l’ouverture de votre session, avec une icône dans la barre des menus ou la zone de notification, d’où vous pouvez le quitter.
+
+### À côté de l’extension de Zotero
+
+L’extension de Lanti est construite sur celle de Zotero et connaît les mêmes sites. Les deux utilisent des ports différents : vous pouvez les installer ensemble.
+
+## Organiser votre bibliothèque
+
+La bibliothèque a trois parties : les collections et les étiquettes à gauche, la liste des articles au milieu, et les détails de l’article sélectionné à droite.
+
+### Collections
+
+Les collections sont des dossiers, et peuvent en contenir d’autres.
+
+- **En créer une :** faites un clic droit à gauche et choisissez « Nouvelle collection ».
+- **Y mettre des articles :** glissez-les de la liste sur la collection, ou coupez-les et collez-les.
+- **En retirer des articles :** faites un clic droit sur un article et choisissez « Retirer de “…” ». Il reste dans la bibliothèque, mais plus dans cette collection.
+
+Un nom ne peut pas contenir `/ \ : * ? " < > |`, pour que le dossier fonctionne sur tous les systèmes.
+
+### Un article dans plusieurs collections
+
+Utilisez un lien. Faites un clic droit sur l’article, choisissez « Ajouter un lien dans », puis une collection. Ou maintenez Alt (Option sur Mac) en déposant l’article sur une collection.
+
+Un lien, c’est le même article. Quelle que soit la collection où vous l’ouvrez, vos surlignages et vos modifications se retrouvent dans toutes.
+
+**Une copie, c’est autre chose.** C’est un élément distinct, avec sa propre clé de citation, et les deux évoluent ensuite chacun de leur côté.
+
+Supprimer un lien dans une collection avec la touche Suppr (Delete) ne retire que le lien. L’article reste.
+
+### Étiquettes
+
+Ajoutez et retirez des étiquettes dans les détails à droite. Cliquez sur une étiquette à gauche pour ne voir que les articles qui la portent.
+
+### Recherche
+
+Appuyez sur ⌘F (Ctrl+F sous Windows et Linux) et tapez : la liste se réduit au fur et à mesure. La recherche porte sur les titres, les auteurs, les éditeurs scientifiques, les années, les revues et colloques, les maisons d’édition, les étiquettes et les clés de citation. Si vous tapez plusieurs mots, tous doivent correspondre. Les majuscules et les accents ne comptent pas.
+
+Vous pouvez trouver les articles en chinois par leur pinyin. Pour 《深度学习综述》, tout ceci fonctionne :
+
+- syllabes entières : `shendu xuexi`, `shenduxuexi`
+- initiales : `sdxx`
+
+La recherche porte sur les informations des articles, pas sur leur texte. Pour chercher dans le texte de nombreux PDF, utilisez [`lanti grep`](https://lanti.reify.ing/fr/docs/cli/#pdf) en ligne de commande.
+
+### Colonnes
+
+Faites un clic droit sur l’en-tête d’une colonne pour :
+
+- choisir les colonnes affichées ; les moins courantes sont sous « Plus de colonnes »
+- ajuster la largeur au contenu
+- limiter une colonne de dates à une période, par exemple de 2020 à 2023
+
+Cliquez sur un en-tête pour trier, et glissez-le pour déplacer la colonne.
+
+### Détails
+
+Cliquez sur un champ pour le modifier. Il est enregistré dès que vous avez fini. Faites un clic droit sur le nom d’un champ pour choisir ceux qui s’affichent.
+
+Quand plusieurs articles sont sélectionnés (clic avec Shift, ou avec ⌘/Ctrl), vous pouvez copier d’un coup leur BibTeX ou leurs clés de citation, ou les marquer comme lus.
+
+### Plusieurs projets
+
+Un projet est un dossier avec ses propres articles et collections. Vous pouvez par exemple garder vos lectures générales dans l’un, et ce qui sert à un article dans le dossier de cet article.
+
+- **En ajouter un :** choisissez « Ajouter un projet… » dans le menu des projets en haut à gauche, puis n’importe quel dossier. Si c’est déjà un projet, Lanti l’utilise. Sinon, un dossier `refs` et un fichier de projet y sont créés, et vos autres fichiers ne sont pas touchés. Les PDF déjà présents dans le dossier ne sont pas ajoutés pour autant : [importez-les](https://lanti.reify.ing/fr/docs/add/#folder).
+- **Changer de projet :** dans le même menu.
+- **Déplacer ou copier des articles :** coupez-les ou copiez-les, passez à l’autre projet et collez. Leurs informations, leurs PDF et leurs annotations suivent. Un article que l’autre projet contient déjà n’est pas ajouté une seconde fois.
+
+Un lien peut aussi mener à un article d’un autre projet. Si vous partagez ensuite ce projet seul, cet article n’en fait pas partie, et Lanti vous le rappelle.
+
+### Supprimer
+
+Appuyez sur Suppr (Delete) et l’article quitte la liste. Vous avez 6 secondes pour annuler. Ensuite, tout son dossier va dans la corbeille du système, où vous pouvez encore le récupérer. Si vous quittez ou changez de projet, il y va aussitôt.
+
+Supprimer une collection supprime aussi les articles qu’elle contient, sauf ceux qui ont aussi un lien dans une autre collection.
+
+## Lire et annoter
+
+Double-cliquez sur un article pour l’ouvrir. Ce que vous ajoutez est enregistré aussitôt, et le PDF lui-même ne change jamais.
+
+### L’étagère de lecture
+
+L’étagère est le deuxième onglet. Elle réunit les articles en cours de lecture, avec la page où vous en êtes, puis les nouveaux que vous n’avez pas encore ouverts. Chaque projet a sa rangée. Cliquez sur un article pour reprendre là où vous en étiez.
+
+Un article est considéré comme en cours dès que vous l’ouvrez. Quand vous l’avez fini, faites un clic droit dessus et choisissez « Marquer comme lu » : il quitte l’étagère.
+
+### Annoter
+
+Sélectionnez du texte et cliquez sur « Surligner » dans la barre d’outils. Ou choisissez d’abord l’outil, puis marquez le texte.
+
+- **Sur le texte :** surligner, souligner, souligner en ondulé, barrer
+- **Sur la page :** note, dessin, rectangle, ellipse, ligne, flèche, zone de texte
+
+Cliquez sur une annotation pour changer sa couleur, écrire un commentaire ou la supprimer. « Autre couleur… » vous permet de composer la vôtre. ⌘Z (Ctrl+Z) annule.
+
+« Présentation › Notes » ouvre à droite la liste de toutes les annotations, page par page, y compris celles que des agents ont ajoutées. Si elles portent plusieurs noms, vous pouvez n’en afficher qu’un.
+
+Les annotations sont enregistrées à côté de l’article, dans `annotation.jsonc`. Le format est décrit dans [Le dossier du projet](https://lanti.reify.ing/fr/docs/files/#annotations).
+
+### Annotations déjà présentes dans un PDF
+
+Ce que d’autres ont marqué dans un PDF s’affiche normalement, mais ne peut pas être modifié. Pour travailler dessus, appuyez sur ⇧⌘P (Ctrl+Shift+P) pour ouvrir « Toutes les commandes » et lancez « Copier les annotations du PDF dans la bibliothèque ».
+
+### Échanger des annotations avec d’autres logiciels PDF
+
+- **Pour d’autres personnes :** « Fichier › Exporter › PDF avec annotations… » crée un nouveau PDF avec vos annotations dessinées sur les pages. N’importe quel lecteur les affiche.
+- **Pour un autre logiciel :** « Fichier › Exporter › Annotations (XFDF)… ». XFDF est un format standard pour les annotations, que beaucoup de logiciels PDF savent importer.
+- **Pour en importer :** « Fichier › Importer des annotations… », puis un fichier XFDF ou un PDF. Vous pouvez aussi déposer un fichier `.xfdf` sur un article.
+
+Les annotations que vous avez déjà sont ignorées, jamais ajoutées en double, et vos propres modifications sont conservées.
+
+### Voir une référence sans quitter la page
+
+Laissez le pointeur sur une citation, ou sur un lien vers une figure, un tableau, une équation ou une section, et Lanti l’affiche sur place. Pour une citation, c’est l’entrée correspondante de la bibliographie. Cliquez sur le lien pour y aller.
+
+Cela fonctionne avec les PDF qui contiennent de tels liens. Si un article n’en a pas, rien ne s’affiche.
+
+### Vue partagée et fenêtres
+
+- Glissez un onglet vers le côté gauche ou droit de la page pour voir deux articles côte à côte.
+- Pour voir le même article des deux côtés, appuyez sur ⌥⌘N (Alt+Shift+N) et choisissez « Ce document ». Faites un clic droit sur une citation ou un lien vers une figure et choisissez « Ouvrir en vue partagée » pour l’afficher de l’autre côté.
+- Glissez un onglet hors de la fenêtre pour lui donner la sienne. Un article ouvert dans deux fenêtres montre les mêmes annotations dans les deux. Vous pouvez aussi faire un clic droit sur l’onglet et choisir « Déplacer dans une nouvelle fenêtre ».
+- Les onglets peuvent être en haut, en bas, à gauche ou à droite, et la barre d’outils au-dessus ou au-dessous de la page. Faites un clic droit sur une partie vide de l’un ou de l’autre pour choisir.
+- Si vous avez beaucoup d’onglets ouverts, appuyez sur ⇧⌘A (Ctrl+Shift+O) pour en chercher un.
+
+### Couleur des pages
+
+« Présentation » dans la barre d’outils change les couleurs du papier et du texte : original, sombre, noir, neige, sépia, ou les vôtres. C’est seulement pour la lecture. Le fichier reste tel quel, et l’impression et l’exportation utilisent les couleurs d’origine.
+
+« Présentation › Mode lecture » recompose le texte sur une seule colonne, ce qui est pratique dans une fenêtre étroite.
+
+### Articles numérisés
+
+Quand vous ouvrez un document numérisé, Lanti reconnaît son texte tout seul, pour que vous puissiez le sélectionner, y chercher et le surligner. Tout se passe sur votre ordinateur. Sous Windows et Linux, un modèle de 31 Mo est téléchargé la première fois.
+
+Pour un article de votre bibliothèque, le texte est gardé dans le dossier de l’article : il n’est pas reconnu une seconde fois, ni sur cet ordinateur ni sur un autre avec lequel vous synchronisez.
+
+### Modifier des PDF
+
+Lanti est aussi un éditeur PDF complet : modifier du texte, ajouter des images, signer, remplir des formulaires, masquer des passages, recadrer, ajouter et retirer des pages.
+
+- **Articles de votre bibliothèque :** cliquez sur « Modifier » dans la barre d’outils. Vos modifications sont enregistrées dans une copie, placée dans le dossier `assets/` de l’article sauf si vous choisissez un autre endroit. Le PDF d’origine ne change pas.
+- **Autres PDF :** modifiez-les et enregistrez-les directement.
+
+## Citer
+
+Chaque article a une clé de citation, comme `vaswani2017attention`. C’est elle qui désigne l’article pendant que vous écrivez, et BibTeX s’occupe de la bibliographie.
+
+### Copier
+
+Sélectionnez un article et cliquez sur « Copier la clé de citation » ou « Copier le BibTeX » dans ses détails. Les deux sont aussi dans le menu du clic droit. Si plusieurs articles sont sélectionnés, vous les obtenez tous, avec les clés séparées par des virgules, prêtes pour `\cite{}`.
+
+### Exporter tout le projet
+
+« Fichier › Exporter le BibTeX… » écrit tout le projet dans un seul fichier `.bib`. Il contient toujours tous les articles, quelle que soit la collection affichée.
+
+La ligne de commande fait la même chose, et vous pouvez donc l’ajouter au script qui compile votre article :
+
+```sh
+lanti lib bib -o references.bib
+```
+
+### Dans votre texte
+
+**LaTeX**
+
+```tex
+Le Transformer repose uniquement sur l’attention~\cite{vaswani2017attention}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+```
+
+**Typst**
+
+```typ
+Le Transformer repose uniquement sur l’attention @vaswani2017attention.
+
+#bibliography("references.bib")
+```
+
+**Markdown (Pandoc, Quarto)**
+
+```md
+Le Transformer repose uniquement sur l’attention [@vaswani2017attention].
+```
+
+Ce sont ces outils qui décident de l’aspect des citations. Lanti n’a pas de module pour Word, LibreOffice ou Google Docs, et ne met pas lui-même les bibliographies en forme.
+
+### Passer du TeX au PDF et inversement
+
+Si vous écrivez en LaTeX, Lanti peut afficher l’article que vous rédigez et rester synchronisé avec votre éditeur. Compilez-le avec `-synctex=1` ; `latexmk -synctex=1` convient aussi.
+
+- **Du PDF à la source :** maintenez ⇧⌘ (Ctrl+Shift) et cliquez, ou faites un clic droit et choisissez « Aller à la source TeX ». Choisissez d’abord votre éditeur dans « Réglages › Lecteur » : VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX ou un autre programme.
+- **De la source au PDF :** faites exécuter cette commande par votre éditeur, avec ses propres variables pour le fichier et la ligne :
+
+```sh
+lanti synctex forward --open --source main.tex --line 42 main.pdf
+```
+
+### Clés de citation
+
+Une clé est créée quand vous ajoutez un article : le nom du premier auteur, l’année et le premier mot significatif du titre. Les noms et les titres chinois sont transcrits en pinyin. Si la clé est déjà prise, `a` ou `b` est ajouté.
+
+Ensuite, elle ne change jamais toute seule, car vous l’avez peut-être déjà utilisée dans votre texte.
+
+Pour la modifier, cliquez sur la clé de citation dans les détails, saisissez la nouvelle et appuyez sur Entrée. Le dossier, le nom du PDF et la clé dans le BibTeX changent ensemble. Dans votre manuscrit, c’est à vous de la mettre à jour.
+
+Une clé peut contenir des lettres, des chiffres, `_`, `-` et `.`, et commence par une lettre ou un chiffre.
+
+### Modifier les informations
+
+Modifiez-les dans les détails, ou ouvrez `ref.bib` dans le dossier de l’élément avec n’importe quel éditeur. Lanti ne remplace pas vos modifications par ce qu’il trouve en ligne.
+
+Dans un titre, mettez entre accolades les mots qui doivent garder leurs majuscules, comme `{BERT}`. C’est la règle de BibTeX.
+
+## Le dossier du projet
+
+Un projet est un dossier ordinaire, et ses fichiers sont la bibliothèque elle-même. Il n’y a pas de base de données cachée ailleurs. Modifiez-les dans un éditeur, traitez-les avec des scripts ou laissez un agent les changer : Lanti affiche le résultat aussitôt.
+
+### À quoi il ressemble
+
+```
+my-research/
+  lanti.toml                      marque le projet, contient ses réglages
+  refs/                           les articles sont ici
+    transformers/                 une collection
+      vaswani2017attention/       un article, nommé d’après sa clé de citation
+        vaswani2017attention.pdf
+        ref.bib                   ses informations
+        metadata.toml             étiquettes et date d’ajout
+        lock.toml                 provenance du PDF et somme de contrôle
+        annotation.jsonc          annotations
+        assets/                   notes, diapositives, vidéos
+    course/week1/                 une autre collection
+      vaswani2017attention/
+        link.toml                 un lien vers l’article ci-dessus
+```
+
+Votre manuscrit et votre code peuvent aussi être dans le dossier du projet. Lanti ne s’occupe que de `refs/`.
+
+### Chaque fichier
+
+| Fichier | Contenu | Puis-je le modifier ? |
+|---|---|---|
+| `KEY.pdf` | L’article | Mieux vaut éviter : les annotations ne seraient plus au bon endroit |
+| `ref.bib` | Une entrée BibTeX | Oui |
+| `metadata.toml` | Étiquettes et date d’ajout | Oui |
+| `annotation.jsonc` | Annotations | Oui |
+| `KEY.pdf.ocr.json` | Texte reconnu dans un document numérisé | Écrit par Lanti |
+| `assets/` | Tout ce qui se rapporte à l’article | Oui, mettez-y ce que vous voulez |
+| `lock.toml` | L’adresse de téléchargement et la somme de contrôle de chaque PDF | Écrit par Lanti |
+| `link.toml` | Renvoie à un élément d’une autre collection | Écrit par Lanti |
+
+Après une modification, vérifiez que tout reste lisible :
+
+```sh
+lanti lib check
+```
+
+Changez une clé de citation dans l’app ou avec `lanti lib rename`, pas en renommant le dossier : la clé est écrite dans plusieurs des fichiers.
+
+### Informations
+
+```bibtex
+@misc{vaswani2017attention,
+  author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
+  title = {Attention {Is} {All} {You} {Need}},
+  year = {2017},
+  doi = {10.48550/arXiv.1706.03762},
+}
+```
+
+Il y a une entrée par fichier, et sa clé est le nom du dossier. Écrivez les lettres accentuées et les caractères chinois tels quels.
+
+### Étiquettes
+
+```toml
+tags = ["nlp", "à lire de près"]
+track = ["notes.md"]
+added = 2026-12-22T13:32:53Z
+```
+
+`track` est facultatif. Les fichiers de `assets/` qui y sont listés ont aussi une somme de contrôle dans `lock.toml`.
+
+### Annotations
+
+Chaque annotation est sur sa propre ligne : Git montre ainsi laquelle a été ajoutée ou modifiée.
+
+```json
+{
+  "version": 1,
+  "annotations": [
+    {"id": "2tpc", "file": "vaswani2017attention.pdf", "page": 2, "kind": "highlight", "color": "#ffb702", "quads": [[209.84, 481.27, 363.91, 481.27, 209.84, 492.23, 363.91, 492.23]], "quote": "the Transformer, a model architecture", "comment": "idée centrale", "by": "Claude", "created": "2026-12-22T13:32:54Z"}
+  ]
+}
+```
+
+- `quote` est le texte marqué, `comment` le commentaire qui l’accompagne, et `by` l’auteur de l’annotation.
+- Les positions, comme `quads`, sont dans les coordonnées du PDF. Pour ajouter une annotation, [`lanti annotate`](https://lanti.reify.ing/fr/docs/agents/#annotate) est plus simple, car la commande calcule la position pour vous.
+- Vous pouvez écrire des commentaires avec `//`. Ceux qui sont seuls sur leur ligne sont conservés.
+
+Pour voir le format complet de l’un de ces fichiers, exécutez par exemple :
+
+```sh
+lanti schema annotation.jsonc
+```
+
+### Ce qui n’est pas dans le projet
+
+La page où vous en êtes, ce que vous avez lu, la disposition des fenêtres et des listes, et vos réglages sont gardés uniquement sur cet ordinateur, en dehors du projet. S’ils sont perdus, vos articles et vos annotations sont toujours là.
+
+| Système | Réglages | Le reste | Journal |
+|---|---|---|---|
+| macOS | `~/Library/Application Support/reifying.lanti` | le même dossier | `~/Library/Logs/reifying.lanti` |
+| Windows | `%APPDATA%\reifying.lanti` | `%LOCALAPPDATA%\reifying.lanti` | `Logs` dans le dossier précédent |
+| Linux | `~/.config/reifying.lanti` | `~/.local/state/reifying.lanti` | `logs` dans le dossier précédent |
+
+Pour afficher leur emplacement sur votre ordinateur, exécutez :
+
+```sh
+lanti paths
+```
+
+- **Les réglages** sont dans `settings.toml`. Ce fichier les contient tous, avec leur valeur par défaut et un commentaire, y compris quelques-uns qui n’apparaissent pas dans la fenêtre des réglages. Modifiez-le, et le changement est visible quand vous revenez à la fenêtre de Lanti.
+- **Le journal** garde les 3 derniers jours. Vous pouvez changer cela dans « Réglages › Dépannage ».
+
+## Synchronisation et sauvegarde
+
+Votre bibliothèque est un dossier : synchronisez-la comme vos autres fichiers. Lanti n’a pas de synchronisation à lui, ni de compte.
+
+### Avec un espace de stockage en ligne
+
+Placez le dossier du projet dans iCloud Drive, OneDrive, Dropbox ou un autre service. Sur votre autre ordinateur, attendez que les fichiers soient arrivés, puis choisissez « Ajouter un projet… » dans le menu des projets et sélectionnez le dossier.
+
+Si vous annotez le même article sur deux ordinateurs en même temps, la plupart de ces services gardent deux versions du fichier. Laissez la synchronisation se terminer avant de changer d’ordinateur.
+
+### Avec Git
+
+À part les PDF et les fichiers que vous ajoutez vous-même, tout ce que Lanti écrit est du texte. Avec une ligne par annotation et par champ BibTeX, vous voyez d’un coup d’œil ce qui a changé, et les fusions donnent rarement des conflits.
+
+Les PDF des articles n’ont en général pas leur place dans un dépôt public. Faites-les ignorer par Git quand vous créez un projet :
+
+```sh
+lanti lib init --gitignore
+```
+
+Si vous avez déjà un projet, ajoutez cette ligne à `.gitignore` :
+
+```
+/refs/**/*.pdf
+```
+
+La personne qui récupère le dépôt peut alors exécuter la commande ci-dessous. Les PDF venus du web sont téléchargés à nouveau depuis la même adresse, et Lanti vérifie que ce sont bien les mêmes fichiers :
+
+```sh
+lanti lib fetch
+```
+
+Les PDF que vous avez glissés vous-même n’ont pas d’adresse : transmettez-les par un autre moyen.
+
+### Partager avec d’autres
+
+Partagez le dossier ou le dépôt Git. Chaque annotation indique qui l’a ajoutée, avec le nom inscrit dans « Réglages › Général ». Lanti n’a pas d’autre fonction pour travailler à plusieurs.
+
+### Ce qui ne suit pas
+
+La page où vous en êtes et ce que vous avez lu sont mémorisés séparément sur chaque ordinateur.
+
+### Sauvegarde
+
+Une sauvegarde du dossier du projet suffit. Lanti est encore jeune : pensez vraiment à en garder une.
+
+## Travailler avec des agents
+
+Lanti est fourni avec une commande `lanti`, que des agents IA comme Codex et Claude Code utilisent pour trouver des articles, les lire et surligner des passages. Ce qu’ils ajoutent apparaît aussitôt sur l’article que vous avez ouvert, avec leur nom.
+
+Lanti ne contient aucune IA et n’envoie jamais vos articles à un modèle. C’est l’agent que vous utilisez qui détermine si ce qu’il lit est envoyé à son fournisseur.
+
+### Mise en place
+
+Dans « Réglages › Général », la section « Ligne de commande et agents IA » installe deux choses :
+
+- **La commande `lanti`.** Sous macOS, c’est ici que vous l’installez et la retirez. Sous Linux et Windows, elle est installée avec l’app.
+- **Le skill pour les agents.** Des instructions qui expliquent à un agent comment utiliser Lanti. Elles vont dans `~/.claude/skills` (Claude Code) et `~/.agents/skills` (Codex et d’autres), et sont mises à jour avec l’app.
+
+Lanti vous les propose aussi à la première ouverture. Pour installer le skill en ligne de commande :
+
+```sh
+lanti skill install
+```
+
+Si votre agent ne prend pas en charge les skills, demandez-lui d’exécuter `lanti --help`.
+
+### Essayer
+
+Ouvrez votre agent dans le dossier du projet et demandez avec vos propres mots :
+
+- « Ajoute 1706.03762 depuis arXiv à la collection transformers. »
+- « Quels articles sur l’apprentissage par renforcement est-ce que j’ai depuis 2020 ? »
+- « Lis @vaswani2017attention, surligne le passage sur le coût de l’entraînement et ajoute un commentaire. »
+- « Vérifie chaque citation de brouillon.tex. L’article dit-il vraiment cela ? »
+- « Classe par sujet, dans des collections, les articles que je n’ai pas lus. »
+
+### Surligner une phrase
+
+```sh
+lanti annotate @vaswani2017attention --page 2 \
+  --quote "the Transformer, a model architecture" \
+  --comment "idée centrale" --by Claude
+```
+
+- Après `@` vient la clé de citation.
+- `--quote` est un texte de l’article. Lanti trouve où il se situe. S’il n’y est pas, ou s’il y est plusieurs fois, vous obtenez une erreur et rien n’est écrit.
+- `--page` est facultatif. Sans lui, la recherche porte sur tout l’article.
+- `--by` est le nom de l’agent, pour que vous puissiez distinguer ses annotations des vôtres.
+- `--kind` peut aussi valoir `underline`, `squiggly`, `strikeout` ou `note` (qui demande `--comment`), et `--color` change la couleur.
+
+Pour lister toutes les annotations d’un article :
+
+```sh
+lanti annotations @vaswani2017attention
+```
+
+### Lire et écrire les fichiers
+
+Il n’y a pas de commande pour modifier les étiquettes ou les informations, ni pour écrire des notes. Les agents modifient directement les fichiers du [dossier du projet](https://lanti.reify.ing/fr/docs/files/), puis exécutent `lanti lib check` pour s’assurer que tout va bien.
+
+### Ce que les agents ne peuvent pas abîmer
+
+- Les commandes `lanti` ne modifient jamais le PDF d’un article. Les modifications vont dans une copie, et un fichier de sortie ne peut pas remplacer ceux que Lanti garde avec un article.
+- Les commandes qui modifient votre bibliothèque acceptent `--dry-run`, qui dit seulement ce qui se passerait.
+- Si le projet est dans Git, vous voyez tout ce qu’un agent a changé, et vous pouvez revenir en arrière.
+
+## Ligne de commande
+
+Presque tout ce que l’app fait avec votre bibliothèque, la commande `lanti` peut le faire sans ouvrir de fenêtre. Pour l’installer, voyez [Travailler avec des agents](https://lanti.reify.ing/fr/docs/agents/#setup), ou [Premiers pas](https://lanti.reify.ing/fr/docs/#cli-only) pour la commande sans l’app.
+
+Chaque commande a sa propre aide, par exemple `lanti lib add --help`. `lanti --help` les liste toutes.
+
+### Créer un projet
+
+```sh
+cd my-research
+lanti lib init --gitignore
+```
+
+Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous, utilisent maintenant ce projet, un peu comme avec Git. Depuis un autre endroit, indiquez-le avec `--project DOSSIER`. `--global` désigne votre bibliothèque principale.
+
+### Votre bibliothèque
+
+| Commande | Ce qu’elle fait |
+|---|---|
+| `lanti lib add QUOI…` | Ajouter des articles : PDF, DOI, identifiants arXiv, ISBN, adresses, fichiers de références |
+| `lanti lib list` | Lister les articles, au besoin par collection, étiquette, auteur, année ou date |
+| `lanti lib search MOTS…` | Chercher dans les titres, auteurs, années, revues et colloques, étiquettes et clés de citation |
+| `lanti lib show KEY` | Tout sur un article |
+| `lanti lib shelf` | L’étagère de lecture : vos lectures en cours et les nouveautés |
+| `lanti lib bib` | Le BibTeX de tout le projet |
+| `lanti lib fetch` | Télécharger les PDF absents de cet ordinateur, et les vérifier |
+| `lanti lib complete KEY` | Relancer la recherche pour un élément à compléter |
+| `lanti lib rename ANCIENNE NOUVELLE` | Changer une clé de citation |
+| `lanti lib move KEY… --collection CHEMIN` | Déplacer vers une autre collection ou un autre projet |
+| `lanti lib copy KEY… --collection CHEMIN` | Faire une copie distincte |
+| `lanti lib link KEY… --collection CHEMIN` | Ajouter un lien dans une autre collection |
+| `lanti lib unlink KEY… --collection CHEMIN` | Retirer d’une collection sans supprimer |
+| `lanti lib delete KEY…` | Placer des articles ou des collections dans la corbeille |
+| `lanti lib collection rename CHEMIN NOM` | Renommer une collection ; les liens vers son contenu suivent |
+| `lanti lib relocate KEY` | Retrouver la place des annotations après un changement de PDF |
+| `lanti lib export KEY --pdf -o FICHIER` | Exporter le PDF avec ses annotations |
+| `lanti lib import zotero` | Importer depuis Zotero |
+| `lanti lib import folder DOSSIER` | Copier tous les PDF d’un dossier, ses sous-dossiers devenant des collections |
+| `lanti lib connector` | Recevoir les articles de l’extension du navigateur sans l’app |
+| `lanti lib check` | Chercher d’éventuels problèmes dans le projet |
+
+Avec `lib search`, donnez plusieurs mots sans guillemets : `lanti lib search attention vaswani`.
+
+Une clé de citation peut s’écrire `KEY` ou `@KEY`.
+
+Quelques exemples :
+
+```sh
+lanti lib add arXiv:1706.03762v7 --collection transformers --tag nlp
+lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib
+lanti lib list --collection transformers --year 2017- --unread
+lanti lib bib -o references.bib
+```
+
+### Fichiers de références
+
+Un fichier `.bib`, RIS ou un autre fichier de références seul, sans projet.
+
+| Commande | Ce qu’elle fait |
+|---|---|
+| `lanti lib file show FICHIER` | Voir ce qu’il contient |
+| `lanti lib file convert FICHIER -o SORTIE.ris` | L’écrire en BibTeX, RIS, CSL JSON ou EndNote XML, et dire ce qui est perdu |
+| `lanti lib file rekey FICHIER.bib` | Donner à ses entrées des clés de citation comme celles de Lanti ; `--dry-run` les liste seulement |
+| `lanti lib file edit FICHIER.bib KEY --set year=2017` | Modifier un champ, et rien d’autre dans le fichier |
+| `lanti lib file duplicates FICHIER` | Trouver les articles qui y figurent plusieurs fois |
+| `lanti default-app` | Voir quelle app ouvre les PDF et les fichiers de références ; `--set bib,ris` choisit Lanti |
+
+### Dans un article
+
+Partout où une commande attend un PDF, `@KEY` désigne un article de votre bibliothèque. Le chemin d’un fichier convient aussi.
+
+| Commande | Ce qu’elle fait |
+|---|---|
+| `lanti text @KEY --pages 3-5` | Extraire le texte |
+| `lanti search @KEY "mots"` | Chercher dans un article |
+| `lanti grep "mots" "refs/**/*.pdf"` | Chercher dans le texte de nombreux PDF |
+| `lanti outline @KEY` | Afficher la table des matières |
+| `lanti render @KEY --pages 1 -o page.png` | Transformer une page en image |
+| `lanti annotate @KEY --quote "texte"` | [Surligner une phrase](https://lanti.reify.ing/fr/docs/agents/#annotate) |
+| `lanti annotations @KEY` | Lister les annotations |
+| `lanti annotate export @KEY -o FICHIER.xfdf` | Exporter les annotations |
+| `lanti annotate import FICHIER --to @KEY` | Importer des annotations |
+| `lanti ocr @KEY` | Reconnaître le texte d’un document numérisé. Sous Windows et Linux, ouvrez d’abord un document numérisé dans l’app, une seule fois, pour télécharger les modèles |
+
+Il y en a des dizaines d’autres pour les PDF en général : fusionner, diviser, faire pivoter, compresser, chiffrer, signer, remplir des formulaires, comparer deux versions, etc. Voyez `lanti --help`. Elles ne modifient jamais un PDF de votre bibliothèque, et n’écrasent pas non plus les fichiers que Lanti garde avec lui : utilisez `-o` pour écrire un autre fichier.
+
+### Réglages et journaux
+
+`lanti paths` affiche où se trouvent le fichier de réglages, les journaux et la liste de vos projets, et à quel projet appartient le dossier en cours. Ajoutez un nom pour n’afficher qu’un chemin, dans un script :
+
+```sh
+cat "$(lanti paths settings)"
+tail "$(lanti paths app-log)"
+```
+
+### Mise à jour
+
+La commande fournie avec l’app est mise à jour avec elle. Si vous avez installé la commande seule, `lanti update` la remplace par la dernière version, et `lanti update --check` dit seulement s’il y en a une.
+
+### Dans des scripts
+
+- `--json` donne du JSON. Les erreurs, y compris les options incorrectes, arrivent alors en JSON sur la sortie d’erreur standard, avec un code et souvent une piste.
+- Les commandes qui modifient votre bibliothèque acceptent `--dry-run`, qui dit ce qui se passerait et ne change rien.
+- `lanti schema lib-list` décrit la sortie de `lanti lib list`, et ainsi de suite pour les autres ; `lanti commands --json` liste toutes les commandes et options, et tous les codes d’erreur.
+- `lanti batch` lit de nombreuses tâches sur l’entrée standard et les exécute en même temps.
+- Les commandes ne s’arrêtent jamais pour poser une question.
+
+| Code de sortie | Signification |
+|---|---|
+| 0 | Tout a fonctionné |
+| 1 | La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, `grep` n’a rien trouvé, `lib check` a trouvé des erreurs, une conversion avec `--strict` perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé |
+| 2 | Options incorrectes, ou projet, élément ou collection inexistants |
+| 3 | Un fichier n’a pas pu être lu ou écrit, ou un autre programme modifiait sans cesse le projet |
+| 4 | Un fichier est endommagé ou incompréhensible |
+| 5 | Un mot de passe est nécessaire |
+| 6 | Un autre échec |
+| 7 | Un problème de scanner |
+| 8 | Le réseau ou un service en ligne a échoué |
+
+## Raccourcis clavier
+
+Voici les plus courants. Ils sont tous dans « Réglages › Raccourcis clavier », où vous pouvez aussi les modifier.
+
+Appuyez sur ⇧⌘P (Ctrl+Shift+P) pour ouvrir « Toutes les commandes » et tapez un nom pour trouver n’importe quoi.
+
+### Bibliothèque
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Rechercher | ⌘F | Ctrl+F | Ctrl+F |
+| Ajouter ce que vous avez copié : un identifiant, une adresse ou une référence | ⌘V | Ctrl+V | Ctrl+V |
+| Couper, copier les articles sélectionnés | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
+| Tout sélectionner | ⌘A | Ctrl+A | Ctrl+A |
+| Placer dans la corbeille | ⌫ | Delete | Delete |
+| Annuler une suppression, dans les 6 secondes | ⌘Z | Ctrl+Z | Ctrl+Z |
+
+### Lecture
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Rechercher | ⌘F | Ctrl+F | Ctrl+F |
+| Résultat suivant, précédent | ⌘G, ⇧⌘G | F3, Shift+F3 | Ctrl+G, Ctrl+Shift+G |
+| Aller à la page | ⌥⌘G | Ctrl+Shift+N | Ctrl+L |
+| Revenir, après avoir suivi un lien | ⌘[ | Alt+← | Alt+← |
+| Zoom avant, arrière | ⌘+, ⌘- | Ctrl++, Ctrl+- | Ctrl++, Ctrl+- |
+| Ajuster à la largeur | ⌘0 | Ctrl+2 | Ctrl+0 |
+| Mode lecture | ⌥⌘R | Ctrl+H | Ctrl+H |
+| Afficher ou masquer la barre latérale | ⌥⌘1 | F4 | F9 |
+
+### Annotation
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Surligner | ⌃⌘H | Ctrl+Shift+H | Ctrl+Shift+H |
+| Souligner | ⌃⌘U | Ctrl+Shift+U | Ctrl+Shift+L |
+| Note | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
+| Dessiner | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
+| Zone de texte | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Liste des annotations | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Annuler | ⌘Z | Ctrl+Z | Ctrl+Z |
+| Rétablir | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
+
+### Fenêtres et onglets
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Ouvrir un PDF | ⌘O | Ctrl+O | Ctrl+O |
+| Nouvel onglet | ⌘T | Ctrl+T | Ctrl+T |
+| Nouvelle fenêtre | ⌘N | Ctrl+N | Ctrl+N |
+| Fermer l’onglet | ⌘W | Ctrl+W | Ctrl+W |
+| Onglet suivant | ⌃Tab | Ctrl+Tab | Ctrl+Tab |
+| Documents 1 à 8 | ⌘1 à ⌘8 | Alt+1 à Alt+8 | Ctrl+1 à Ctrl+8 |
+| Rechercher des onglets | ⇧⌘A | Ctrl+Shift+O | Ctrl+Shift+O |
+| Vue partagée | ⌥⌘N | Alt+Shift+N | Alt+Shift+N |
+| Réglages | ⌘, | Ctrl+, | Ctrl+, |
+
+## Confidentialité et réseau
+
+Vos articles, vos annotations et vos notes restent sur votre ordinateur. Il n’y a pas de compte, et Lanti ne collecte aucune donnée d’utilisation.
+
+### Quand Lanti se connecte à Internet
+
+| Quand | Ce qui est envoyé | À qui |
+|---|---|---|
+| Vous ajoutez un PDF que Lanti ne peut pas identifier seul : glissé, depuis son adresse, ou enregistré dans le navigateur | Son nom de fichier, ses informations intégrées, et le texte et la mise en page de ses 5 premières pages | Le service de reconnaissance de Zotero |
+| Vous ajoutez un article par DOI, identifiant arXiv ou ISBN, ou un PDF a été identifié | Cet identifiant | doi.org, arXiv ou des catalogues de bibliothèques |
+| Vous ajoutez un article depuis arXiv ou depuis une adresse | Une demande pour obtenir le PDF | Le site qui l’héberge |
+| Une fois par jour, pour chercher une nouvelle version | La version que vous avez | GitHub |
+| Vous reconnaissez pour la première fois le texte d’un document numérisé (Windows et Linux) | Une demande pour obtenir le modèle de reconnaissance, rien de votre fichier | Le serveur de Darkline |
+
+Les PDF d’arXiv portent leur numéro sur la première page. Ce numéro suffit, et rien de leur contenu n’est envoyé. La reconnaissance du texte des documents numérisés se fait entièrement sur votre ordinateur.
+
+### Désactiver l’accès au réseau
+
+Il y a quatre options dans « Réglages › Général », sous « Réseau » :
+
+- **Reconnaître automatiquement les PDF déposés.** Cela vaut aussi pour les PDF venus d’une adresse ou du navigateur. Si l’option est désactivée, les articles impossibles à identifier sur votre ordinateur portent la mention « À compléter », et c’est à vous de saisir leurs informations.
+- **Rechercher les données bibliographiques.** Si l’option est désactivée, un article ajouté par son identifiant n’a que cet identifiant.
+- **Télécharger les PDF des articles.** Si l’option est désactivée, vous glissez les PDF vous-même. Si vous collez l’adresse d’un PDF, il est tout de même téléchargé.
+- **Rechercher automatiquement les mises à jour.** Si l’option est désactivée, la recherche n’a lieu que lorsque vous choisissez « Rechercher les mises à jour ».
+
+Une nouvelle version se télécharge toute seule et s’installe quand vous quittez. Pour que Lanti vous demande d’abord, désactivez « Télécharger automatiquement les mises à jour » sous « Mises à jour ».
+
+Une version que vous avez compilée vous-même ne recherche pas les mises à jour et ne propose pas la dernière des quatre options.
+
+### La ligne de commande
+
+Ces options ne s’appliquent pas aux commandes `lanti` que vous ou un agent exécutez. Celles qui se connectent à Internet sont surtout `lib add`, `lib complete`, `lib fetch` et `update`.
+
+### L’extension du navigateur
+
+L’extension ne nous envoie rien. Elle n’a ni compte, ni statistiques, ni publicité, et n’enregistre rien sur les serveurs de Zotero. Dans Chrome et Edge, elle demande votre accord avant de lire quoi que ce soit.
+
+- **Sur les pages que vous ouvrez**, elle vérifie dans le navigateur s’il y a un article à enregistrer, pour que son bouton puisse l’indiquer. Ce qu’elle trouve reste dans le navigateur.
+- **Quand vous cliquez sur son bouton**, elle lit cette page : les informations de l’article, l’adresse et le titre de la page, et le PDF. Elle les transmet à Lanti sur le même ordinateur, et à personne d’autre.
+- **Pour chercher un article**, elle consulte le site lui-même, doi.org, arXiv ou des catalogues de bibliothèques.
+- **Les cookies** servent uniquement à lire les informations de l’article et à récupérer son PDF sur le site où vous êtes connecté, comme le ferait le navigateur. Ils ne sont ni conservés ni transmis à Lanti.
+- **Si vous lisez par le proxy de votre établissement**, elle retient l’adresse du proxy et les sites que vous ouvrez par son intermédiaire. Cela reste dans le navigateur ; vous pouvez le modifier ou le désactiver dans les réglages de l’extension.
+
+Nous ne vendons pas ces données, ne les transmettons à personne et ne les utilisons que pour enregistrer les articles que vous choisissez. L’utilisation des données par l’extension respecte le règlement du Chrome Web Store relatif aux données utilisateur, y compris ses exigences d’utilisation limitée.
+
+Seuls les programmes de votre ordinateur peuvent atteindre le port sur lequel Lanti écoute. Les pages web ne peuvent pas l’utiliser.
+
+### Agents
+
+Lanti ne fait appel à aucun modèle d’IA. Si vous faites lire un article à un agent, c’est cet agent qui détermine si le contenu est envoyé à son fournisseur.
+
+### Ce site web
+
+Il n’a pas de mesure d’audience et ne charge ni polices ni scripts venus d’ailleurs. La version d’essai en ligne télécharge un article d’exemple depuis arXiv.
+
+## Performances
+
+Lanti démarre 7 fois plus vite que Zotero, cherche plus de deux fois plus vite et, avec dix articles ouverts, utilise quatre fois moins de mémoire.
+
+### Résultats
+
+| | Lanti | Zotero 11.0 |
+|---|---:|---:|
+| Démarrage, 500 références | 115 ms | 841 ms |
+| Démarrage, 5000 références | 175 ms | 1058 ms |
+| Recherche, 500 références | 33 ms | 79 ms |
+| Recherche, 5000 références | 39 ms | 126 ms |
+| Mémoire, bibliothèque seule, 500 références | 161 Mo | 379 Mo |
+| Mémoire, bibliothèque seule, 5000 références | 178 Mo | 426 Mo |
+| Mémoire, avec dix PDF ouverts | 367 Mo | 1566 Mo |
+| Dont le pilote graphique | 72 Mo | 101 Mo |
+
+Mesures du 24 décembre 2026. Chaque nombre est une médiane : de dix essais pour le démarrage et la recherche, de cinq pour la mémoire.
+
+### Comment nous avons mesuré
+
+Une version de développement de Lanti et Zotero 11.0 ont tourné sur le même ordinateur Linux équipé d’une carte graphique NVIDIA, dans des fenêtres de 1920×1080, avec les mêmes références et les mêmes PDF, les deux utilisant la carte graphique pour l’affichage.
+
+- **Démarrage :** de l’ouverture de l’app à la première référence à l’écran.
+- **Recherche :** la recherche elle-même, jusqu’aux résultats à l’écran. Zotero attend d’abord une demi-seconde après la dernière frappe. Nous avons appuyé sur Entrée, ce qui lance la recherche aussitôt : cette attente n’est donc pas comptée.
+- **Mémoire :** tout ce que l’app utilise, sans compter la mémoire de la carte graphique. La part du pilote graphique correspond aux fichiers du pilote lui-même, que charge toute app dont l’affichage passe par la carte.
+
+### À garder en tête
+
+- Les deux apps avaient déjà été ouvertes. Le premier démarrage après l’allumage de l’ordinateur est plus long, et nous ne l’avons pas mesuré.
+- Il s’agit d’un seul ordinateur. Nous n’avons pas fait de mesures sous macOS ni Windows.
+- Vos chiffres varieront selon votre ordinateur et votre bibliothèque.
+
+Les scripts et la méthode complète sont publics, [dans docs/perf du code source](https://github.com/ifsheldon/lanti/tree/lanti/docs/perf) (en chinois).
+
+## Questions fréquentes
+
+### Y a-t-il un programme d’installation ?
+
+Oui, pour macOS, Windows et Linux, sur la [page de téléchargement](https://lanti.reify.ing/fr/download/). [Premiers pas](https://lanti.reify.ing/fr/docs/#install) explique comment l’installer.
+
+### Est-ce payant ?
+
+Non. Lanti est open source sous licence AGPL-3.0, et toutes ses fonctions sont gratuites.
+
+### Un article n’a pas été reconnu. Que faire ?
+
+Il porte la mention « À compléter ». Le plus rapide est de trouver le DOI ou l’identifiant arXiv de l’article et de le coller, de glisser le PDF sur le nouvel élément, puis de supprimer celui qui n’a pas été reconnu. Vous pouvez aussi remplir les informations vous-même.
+
+### Que veut dire « Non localisée » sur une annotation ?
+
+Quand un PDF est remplacé, Lanti cherche à nouveau le texte marqué. Si ce texte a disparu, ou s’il apparaît plusieurs fois, il ne devine pas et donne à l’annotation la mention « Non localisée ». Elle n’est plus dessinée sur la page, mais elle est toujours dans la liste des annotations.
+
+### Pourquoi Lanti dit-il que la pièce jointe n’est pas sur cet ordinateur ?
+
+Les informations et les annotations sont arrivées, mais pas le PDF, en général parce que les PDF ne sont pas dans Git. Ceux qui viennent du web reviennent avec `lanti lib fetch`. Ceux que vous avez glissés vous-même sont à copier depuis l’autre ordinateur.
+
+### Puis-je déplacer ou renommer des choses dans le gestionnaire de fichiers ?
+
+Vous pouvez déplacer le dossier d’un article dans une autre collection, mais les liens vers cet article seront rompus. Ne changez pas une clé de citation en renommant le dossier. Le plus sûr est de faire les deux dans l’app, ou avec `lanti lib move` et `lanti lib rename`.
+
+### Puis-je chercher dans le texte de mes articles ?
+
+Le champ de recherche de la bibliothèque ne porte que sur leurs informations. Dans un article ouvert, vous pouvez chercher dans le texte. Pour chercher dans de nombreux articles, exécutez `lanti grep "mots" "refs/**/*.pdf"` dans le dossier du projet.
+
+### Puis-je citer dans Word ?
+
+Il n’y a pas de module pour Word, LibreOffice ou Google Docs. Vous pouvez exporter du BibTeX pour les outils qui le lisent. La page [Citer](https://lanti.reify.ing/fr/docs/cite/#write) montre comment faire dans LaTeX, Typst et Markdown.
+
+### Y a-t-il une app pour téléphone ?
+
+Non. Comme la bibliothèque est un dossier ordinaire, vous pouvez ouvrir les PDF de votre espace de stockage en ligne avec une autre app sur votre téléphone. Vous n’y verrez pas vos annotations, sauf si vous [exportez un PDF qui les contient](https://lanti.reify.ing/fr/docs/read/#exchange).
+
+### Puis-je l’utiliser en même temps que Zotero ?
+
+Oui. L’importation depuis Zotero n’y change rien, et les deux apps et leurs extensions de navigateur ne se gênent pas. En revanche, elles ne se synchronisent pas entre elles.
+
+### Et si je veux partir ?
+
+Il n’y a rien à récupérer : vos articles et leurs informations sont déjà des PDF et du BibTeX dans un dossier à vous. Pour un autre gestionnaire de références, exportez un seul `.bib`.
+
+### Où signaler un problème ?
+
+[Sur GitHub](https://github.com/ifsheldon/lanti/issues). Le journal montre souvent ce qui n’a pas marché : « Réglages › Dépannage » indique où se trouve le fichier. Relisez-le avant de le partager, car il peut contenir des noms de fichiers. Il garde les 3 derniers jours, une durée que vous pouvez changer au même endroit.

@@ -35,6 +35,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 | `lanti lib relocate KEY` | Find annotations again after the PDF changed |
 | `lanti lib export KEY --pdf -o FILE` | Export the PDF with its annotations |
 | `lanti lib import zotero` | Import from Zotero |
+| `lanti lib import folder DIR` | Copy in every PDF of a folder, its folders as collections |
 | `lanti lib connector` | Receive papers from the browser extension without the app |
 | `lanti lib check` | Check the project for problems |
 
@@ -107,7 +108,7 @@ The command that came with the app is updated with the app. If you installed the
 | Exit code | Meaning |
 |---|---|
 | 0 | It worked |
-| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` found nothing, `lib check` found errors, or a conversion with `--strict` would lose details |
+| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` found nothing, `lib check` found errors, a conversion with `--strict` would lose details, or a rename, move or delete is done but a link to it couldn’t be put right |
 | 2 | Wrong options, or no such project, item or collection |
 | 3 | A file couldn’t be read or written, or another program kept changing the project |
 | 4 | A file is damaged or makes no sense |

@@ -35,6 +35,7 @@ lanti lib init --gitignore
 | `lanti lib relocate 键` | 换了 PDF 以后，重新找标注的位置 |
 | `lanti lib export 键 --pdf -o 文件` | 导出带标注的 PDF |
 | `lanti lib import zotero` | 从 Zotero 导入 |
+| `lanti lib import folder 文件夹` | 把一个文件夹里的 PDF 都复制进来，里面的文件夹变成集合 |
 | `lanti lib connector` | 不打开应用，接收浏览器扩展存来的论文 |
 | `lanti lib check` | 检查项目有没有问题 |
 
@@ -107,7 +108,7 @@ tail "$(lanti paths app-log)"
 | 退出码 | 意思 |
 |---|---|
 | 0 | 成功 |
-| 1 | 跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、`grep` 没找到、`lib check` 查出错误，或者加了 `--strict` 的转换会丢内容 |
+| 1 | 跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、`grep` 没找到、`lib check` 查出错误，加了 `--strict` 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对 |
 | 2 | 参数不对，或者找不到项目、条目或集合 |
 | 3 | 读写文件失败，或者一直有别的程序在改这个项目 |
 | 4 | 文件读不懂或损坏 |
