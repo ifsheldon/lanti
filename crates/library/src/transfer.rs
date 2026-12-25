@@ -40,7 +40,7 @@
 use crate::fsio::{is_safe_relative, write_atomic};
 use crate::ingest::dup::{self, Rule};
 use crate::ingest::{Hidden, hidden, into_place, refuse_symlinks, temp_in};
-use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
+use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE, is_item};
 use crate::link::{self, Link, State, Unlinked};
 use crate::rename;
 use crate::scan::{self, Library};
@@ -184,11 +184,6 @@ pub fn parse_collection(path: &str) -> Result<Vec<String>> {
 #[expect(clippy::filetype_is_file, reason = "regular files only is the point: a link or a pipe is never copied")]
 fn regular(t: std::fs::FileType) -> bool {
     t.is_file()
-}
-
-/// Whether the folder `dir` is an item now (holds `ref.bib`).
-pub(crate) fn is_item(dir: &Path) -> bool {
-    dir.join(BIB_FILE).is_file()
 }
 
 /// The collection `parts` in `lib`'s project: its folder in every reference directory that has

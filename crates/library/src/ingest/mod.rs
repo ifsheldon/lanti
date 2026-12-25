@@ -328,7 +328,7 @@ impl<'a> Ingest<'a> {
         match self.look_up(req, opts) {
             // Of an item that has moved or gone since the library was read. (A dry run's own
             // aren't on disk.)
-            Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if !opts.dry_run && !crate::transfer::is_item(&dir) => {
+            Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if !opts.dry_run && !crate::item::is_item(&dir) => {
                 self.catch_up();
                 self.look_up(req, opts)
             }

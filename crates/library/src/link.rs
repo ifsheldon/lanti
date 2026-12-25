@@ -19,7 +19,7 @@
 //! Every move and rename made here keeps the links right ([`relink`]). One made by hand breaks
 //! them, which is said ([`State::Broken`]) and not repaired.
 
-use crate::item::BIB_FILE;
+use crate::item::is_item;
 use crate::project::Project;
 use crate::scan::Library;
 use crate::{Error, Item, Result, fsio, guard};
@@ -58,12 +58,12 @@ pub struct Link {
 
 /// Whether the folder `dir` is a link. One that holds `ref.bib` too is an item.
 pub fn is_link(dir: &Path) -> bool {
-    dir.join(LINK_FILE).is_file() && !dir.join(BIB_FILE).is_file()
+    dir.join(LINK_FILE).is_file() && !is_item(dir)
 }
 
 /// Whether `dir` is an item or a link: a folder nothing is put in as if it were a collection.
 pub(crate) fn is_leaf(dir: &Path) -> bool {
-    dir.join(BIB_FILE).is_file() || dir.join(LINK_FILE).is_file()
+    is_item(dir) || dir.join(LINK_FILE).is_file()
 }
 
 /// `path` with its `.` and `..` worked out by name alone, no link followed: how a link's path is
@@ -413,7 +413,7 @@ pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack>
     let mut again = Vec::new();
     for (item, t) in took {
         match t {
-            Taken::Link(_) if !crate::transfer::is_item(item) => {
+            Taken::Link(_) if !is_item(item) => {
                 let key = item.file_name().unwrap_or_default().display();
                 out.failed.push(Error::new("no_such_item", format!("{key} was moved, renamed or removed meanwhile")).at(item));
             }

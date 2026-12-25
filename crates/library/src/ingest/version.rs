@@ -6,11 +6,10 @@ use super::staged::{hidden, hidden_file, home, put_listed, reserve, without};
 use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, web};
 use crate::bibtex::Entry;
 use crate::ids::{self, EntryIds};
-use crate::item::{self, Item};
+use crate::item::{self, Item, is_item};
 use crate::lock::LockEntry;
 use crate::net::{Address, DownloadOptions};
 use crate::scan::Library;
-use crate::transfer::is_item;
 use crate::{Error, Result, guard, key};
 use std::path::{Path, PathBuf};
 

@@ -52,7 +52,7 @@ pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
     }
     let dir = real.parent()?;
     let name = real.file_name()?.to_string_lossy().into_owned();
-    if name.starts_with('.') || is_item_file(&name) || !dir.join(BIB_FILE).is_file() {
+    if name.starts_with('.') || is_item_file(&name) || !is_item(dir) {
         return None;
     }
     in_library(path, dir, marker).then(|| (dir.to_path_buf(), name))
@@ -74,10 +74,15 @@ pub fn is_own_file(path: &Path, marker: &str) -> bool {
         return dir.join(marker).is_file();
     }
     let link = name == crate::link::LINK_FILE;
-    if if link { crate::link::is_leaf(dir) } else { is_item_file(&name) && dir.join(BIB_FILE).is_file() } {
+    if if link { crate::link::is_leaf(dir) } else { is_item_file(&name) && is_item(dir) } {
         return in_library(path, dir, marker);
     }
     (link || name == BIB_FILE) && spellings(path, dir).iter().any(|d| project_above(d, marker).is_some_and(|p| Places::new(&p).changed(d, |_| false) == Changed::Collection))
+}
+
+/// Whether the folder `dir` is an item now (holds `ref.bib`).
+pub fn is_item(dir: &Path) -> bool {
+    dir.join(BIB_FILE).is_file()
 }
 
 /// The folder `dir`, which `path` leads into, by its real path and as given.

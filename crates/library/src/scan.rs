@@ -9,7 +9,7 @@
 //! Hidden folders (`.git`) are skipped, and symbolic links to folders aren't followed (a link
 //! back up would loop).
 
-use crate::item::{BIB_FILE, Item};
+use crate::item::{BIB_FILE, Item, is_item};
 use crate::key;
 use crate::link::{self, LINK_FILE, Link, State};
 use crate::project::Project;
@@ -120,7 +120,7 @@ fn list_dir(dir: &Path, known: &HashSet<&Path>) -> std::io::Result<Vec<Child>> {
             continue;
         }
         let path = e.path();
-        if known.contains(path.as_path()) || path.join(BIB_FILE).is_file() {
+        if known.contains(path.as_path()) || is_item(&path) {
             out.push(Child::Item(path));
         } else if path.join(LINK_FILE).is_file() {
             out.push(Child::Link(path));
@@ -214,7 +214,7 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>, known: &HashSet<
 fn read_links(project: &Project, found: &[ItemDir], here: impl Fn(&Path) -> bool + Sync) -> Vec<Link> {
     par_map(found, |(refs, coll, dir)| {
         let mut l = Link::load(dir.clone(), refs.clone(), coll.clone());
-        let item = |t: &Path| is_real_dir(t) && t.join(BIB_FILE).is_file();
+        let item = |t: &Path| is_real_dir(t) && is_item(t);
         if l.target.as_deref().is_some_and(|t| !here(t) && !item(t))
             && let Some(t) = l.real_target().filter(|t| here(t) || item(t))
         {
@@ -583,7 +583,7 @@ impl Places {
                 return None;
             }
         }
-        if !is_real_dir(dir) || !dir.join(BIB_FILE).is_file() || in_another_case(dir, parts.len()) {
+        if !is_real_dir(dir) || !is_item(dir) || in_another_case(dir, parts.len()) {
             return None;
         }
         Some(Item::load(dir, refs, between.iter().map(|p| p.to_string_lossy().into_owned()).collect()))
@@ -598,7 +598,7 @@ impl Places {
         let mut at = root.to_path_buf();
         for p in &parts {
             at.push(p);
-            if was_item(&at) || at.join(BIB_FILE).is_file() {
+            if was_item(&at) || is_item(&at) {
                 return Changed::Item(at);
             }
             // A link made or changed: which items are in which collections did.
