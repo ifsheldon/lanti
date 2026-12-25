@@ -1,6 +1,6 @@
 --- a/src/common/connector.js
 +++ b/src/common/connector.js
-@@ -26,7 +26,7 @@
+@@ -26,13 +26,11 @@
  // TODO: refactor this class
  Zotero.Connector = new function() {
  	const CONNECTOR_API_VERSION = 3;
@@ -9,15 +9,39 @@
  	
  	this.isOnline = (Zotero.isSafari || Zotero.isFirefox) ? false : null;
  	this.clientVersion = '';
-@@ -77,7 +77,6 @@
+-	this.prefs = {
+-		reportActiveURL: true
+-	};
++	this.prefs = {};
+ 	
+ 	/**
+ 	 * Checks if Zotero is online
+@@ -77,16 +75,8 @@
  	
  	this.onStateChange = function(version) {
  		Zotero.Connector_Browser?.onStateChange(version);
 -		Zotero.UpdaterFix?.onStateChange(version);
  	}
  
- 	this.reportActiveURL = function(url) {
-@@ -113,29 +112,10 @@
+-	this.reportActiveURL = function(url) {
+-		if (!this.isOnline || !this.prefs.reportActiveURL) return;
+-		
+-		let payload = { activeURL: url };
+-		this.ping(payload);
+-	}
+-	
+ 	// For use in injected pages
+ 	this.getPref = function(pref) {
+ 		return Zotero.Connector.prefs[pref];
+@@ -100,7 +90,6 @@
+ 		// Populate preference container and legacy top-level fields
+ 		const PREF_KEYS = [
+ 			'downloadAssociatedFiles',
+-			'reportActiveURL',
+ 			'automaticSnapshots',
+ 			'googleDocsAddAnnotationEnabled',
+ 			'googleDocsCitationExplorerEnabled',
+@@ -113,29 +102,10 @@
  		}
  	}
  	
@@ -47,14 +71,13 @@
  		}
  		return response || {};
  	}
-@@ -269,59 +249,8 @@
- 				Zotero.logError(e);
+@@ -270,58 +240,7 @@
  			}
  			throw e;
--		}
+ 		}
 -		finally {
 -			this._handleIntegrationTabClosed(method, tab);
- 		}
+-		}
 -	},
 -	
 -	/**
@@ -108,7 +131,7 @@
  }
  
  Zotero.Connector.CommunicationError = function (message, status=0, value='') {
-@@ -353,30 +282,4 @@
+@@ -353,30 +272,4 @@
  	this.count = function() {
  		return Zotero.Debug.count();
  	}

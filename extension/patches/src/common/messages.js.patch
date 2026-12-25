@@ -8,7 +8,7 @@
  		get: {
  			background: {
  				preSend: async function(translators) {
-@@ -142,24 +141,6 @@
+@@ -142,28 +141,9 @@
  			background: {minArgs: 1}
  		},
  		callMethod: true,
@@ -33,7 +33,11 @@
  		getClientVersion: {
  			background: {minArgs: 1}
  		},
-@@ -205,10 +186,8 @@
+-		reportActiveURL: false,
+ 		getPref: true
+ 	},
+ 	HostPermissions: {
+@@ -205,10 +185,8 @@
  		onZoteroButtonElementClick: true,
  		onHistoryStateUpdated: false,
  		injectScripts: true,
@@ -44,7 +48,7 @@
  		openTab: false,
  		openConfigEditor: false,
  		openPreferences: false,
-@@ -222,32 +201,16 @@
+@@ -222,31 +200,15 @@
  	ItemSaver: {
  		saveAttachmentToZotero: true,
  		saveStandaloneAttachmentToZotero: true,
@@ -73,7 +77,7 @@
 -				}
 -			}
 -		}
- 	},
++	},
 +	// What the app is doing, and bringing it up: see lanti.js.
 +	Lanti: {
 +		status: true,
@@ -82,11 +86,10 @@
 +		given: true,
 +		front: true,
 +		open: true
-+	},
+ 	},
  	Errors: {
  		log: false,
- 		getErrors: true,
-@@ -280,41 +243,11 @@
+@@ -280,41 +242,11 @@
  		},
  		receiveChunk: true
  	},
@@ -128,7 +131,7 @@
  		clear: false
  	},
  	Proxies: {
-@@ -326,12 +259,6 @@
+@@ -326,12 +258,6 @@
  	},
  	WebRequestIntercept: {
  		replaceUserAgent: true,

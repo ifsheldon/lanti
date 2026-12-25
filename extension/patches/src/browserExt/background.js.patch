@@ -346,3 +346,19 @@
  	});
  
  	async function getCurrentTab() {
+@@ -1386,7 +1320,6 @@
+ 		_updateInfoForTab(details.tabId, details.url);
+ 		if (!tab) tab = await browser.tabs.get(details.tabId);
+ 		Zotero.Connector_Browser._updateExtensionUI(tab);
+-		Zotero.Connector.reportActiveURL(tab.url);
+ 		
+ 		if (historyChange) {
+ 			Zotero.Messaging.sendMessage('historyChanged');
+@@ -1415,7 +1348,6 @@
+ 		if (url.indexOf(browser.runtime.getURL("itemSelector/itemSelector.html")) === 0) return;
+ 		Zotero.debug("Connector_Browser: onActivated for " + url);
+ 		Zotero.Connector_Browser.onTabActivated(tab);
+-		Zotero.Connector.reportActiveURL(url);
+ 	})));
+ 	
+ 	browser.webNavigation.onCommitted.addListener(waitForInit(logListenerErrors(onNavigation)));
