@@ -5,6 +5,7 @@
 
 @import "../colors.css";
 
+html:lang(ar) { direction: rtl; }
 body {
 	display: grid;
 	grid-template-columns: 180px minmax(0, 680px);
@@ -38,7 +39,7 @@ body {
 .proxy-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; }
 
 label { display: inline-flex; align-items: center; margin-inline-end: 12px; }
-input { margin: 0 4px 0 0; }
+input { margin: 0; margin-inline-end: 4px; }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 
 input[type=button], input[type=text], select, textarea {
@@ -54,5 +55,7 @@ input[type=button][disabled] { opacity: .5; }
 input[type=text] { min-height: 26px; padding: 2px 8px; }
 label > input[type=text] { margin-inline-start: 6px; }
 select[multiple] { overflow: auto; padding: 4px; }
+/* Addresses and logs */
+input[type=text], textarea { direction: ltr; }
 textarea { padding: 8px; color: var(--text); font: 12px/1.5 var(--mono); }
 a { color: var(--accent-text); }

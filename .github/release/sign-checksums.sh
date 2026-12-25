@@ -5,18 +5,13 @@
 # signing.pub, as Hex's installer checks its Linux signatures
 # (Hex's sign-linux.sh). One signature covers every file, since SHA256SUMS names them all. The
 # signature is checked against signing.pub first, so a mismatched key fails the run before
-# anything publishes. Without a key and signing.pub the release is unsigned; with only one of
-# them it fails, since install.sh would then refuse the release or not check it.
+# anything publishes. Without either it fails.
 . "$(dirname "$0")/lib.sh"
 
 dist=$(posix "$1")
 public="$(cd "$(dirname "$0")" && pwd)/signing.pub"
-if [ -z "${RELEASE_SIGNING_KEY:-}" ] && [ ! -f "$public" ]; then
-  echo "SHA256SUMS is not signed: there is no RELEASE_SIGNING_KEY and no .github/release/signing.pub." >> "${GITHUB_STEP_SUMMARY:-/dev/stderr}"
-  exit 0
-fi
-[ -n "${RELEASE_SIGNING_KEY:-}" ] || die "signing.pub is committed, so install.sh requires SHA256SUMS.sig; add RELEASE_SIGNING_KEY to the release environment."
-[ -f "$public" ] || die "RELEASE_SIGNING_KEY is set but .github/release/signing.pub is missing; commit its public key."
+[ -n "${RELEASE_SIGNING_KEY:-}" ] || die "There is no RELEASE_SIGNING_KEY to sign SHA256SUMS with, and install.sh requires the signature; add it to the release environment."
+[ -f "$public" ] || die "There is no .github/release/signing.pub; commit RELEASE_SIGNING_KEY's public key."
 temporary=$(mktemp -d)
 trap 'rm -rf "$temporary"' EXIT
 (umask 077 && printf '%s\n' "$RELEASE_SIGNING_KEY" > "$temporary/key.pem")

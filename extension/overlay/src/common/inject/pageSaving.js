@@ -391,28 +391,32 @@ let PageSaving = {
 		}
 	},
 
-	async _saveAsWebpage(details, { title } = {}) {
+	/**
+	 * Saves the one item a page is, once the person has said where.
+	 *
+	 * @param {Object} item
+	 * @param {Object} more - what else the popup shows of it meanwhile
+	 * @param {Function} send - gives it to the app: called with the person's answer and the ItemSaver
+	 */
+	async _saveOne(details, item, more, send) {
 		const sessionID = details.id;
-		const { url, referrer } = thePage();
-		// The app calls the item by its address
-		let item = { id: url, itemType: 'webpage', title: title || url };
 		details.items = [item];
 
 		if (!details.answer) this._ask(details);
 		Zotero.Messaging.sendMessage("progressWindow.itemProgress", {
 			sessionID,
 			id: item.id,
-			iconSrc: Zotero.ItemTypes.getImageSrc('webpage'),
-			title: item.title
+			iconSrc: Zotero.ItemTypes.getImageSrc(item.itemType),
+			title: item.title,
+			...more
 		});
 
-		let itemSaver = details.itemSaver = new Zotero.ItemSaver({ sessionID, baseURI: url });
+		let itemSaver = details.itemSaver = new Zotero.ItemSaver({ sessionID, baseURI: thePage().url });
 		itemSaver._items = [item];
 		const answer = await this._answered(details);
 		if (!answer) return null;
 		try {
-			await itemSaver.take(Zotero.Connector.callMethod({ method: "saveSnapshot", timeout: 180e3 },
-				{ sessionID, url, referrer, title: item.title, ...answer }));
+			await send(answer, itemSaver);
 			this._showItem(details, item);
 			tellPopup(details, 'done', true);
 		} catch (e) {
@@ -421,11 +425,19 @@ let PageSaving = {
 		}
 	},
 
+	async _saveAsWebpage(details, { title } = {}) {
+		const { url, referrer } = thePage();
+		// The app calls the item by its address
+		const item = { id: url, itemType: 'webpage', title: title || url };
+		return this._saveOne(details, item, {}, (answer, itemSaver) => itemSaver.take(
+			Zotero.Connector.callMethod({ method: "saveSnapshot", timeout: 180e3 },
+				{ sessionID: details.id, url, referrer, title: item.title, ...answer })));
+	},
+
 	/**
 	 * A PDF on its own, which the app finds the paper of.
 	 */
 	async _savePDF(details, { title } = {}) {
-		const sessionID = details.id;
 		const { url, contentType, referrer, tabID } = thePage();
 		// document.title is empty on Safari
 		if (!title) {
@@ -433,45 +445,25 @@ let PageSaving = {
 			// As it is where a % in it stands for itself
 			try { title = decodeURIComponent(title); } catch (e) {}
 		}
-		let item = { id: 'pdf', itemType: 'attachment-pdf', title };
-		details.items = [item];
-
-		if (!details.answer) this._ask(details);
-		Zotero.Messaging.sendMessage("progressWindow.itemProgress", {
-			sessionID,
-			id: item.id,
-			iconSrc: Zotero.ItemTypes.getImageSrc('attachment-pdf'),
-			title,
-			progress: 0,
-			itemType: Zotero.getString('itemType_pdf')
-		});
-
-		let attachment = {
-			id: item.id,
-			url,
-			mimeType: contentType,
-			title,
-			linkMode: "imported_url",
-			referrer,
-			tabID
-		};
-		let itemSaver = details.itemSaver = new Zotero.ItemSaver({ sessionID, baseURI: attachment.url });
-		itemSaver._items = [item];
-		const answer = await this._answered(details);
-		if (!answer) return null;
-		Object.assign(attachment, answer);
-		try {
+		const item = { id: 'pdf', itemType: 'attachment-pdf', title };
+		const more = { progress: 0, itemType: Zotero.getString('itemType_pdf') };
+		return this._saveOne(details, item, more, async (answer, itemSaver) => {
+			const attachment = {
+				id: item.id,
+				url,
+				mimeType: contentType,
+				title,
+				linkMode: "imported_url",
+				referrer,
+				tabID,
+				...answer
+			};
 			await Zotero.ItemSaver.fetchAttachmentSafari(attachment);
-			await itemSaver.take(Zotero.ItemSaver.saveStandaloneAttachmentToZotero(attachment, sessionID));
+			await itemSaver.take(Zotero.ItemSaver.saveStandaloneAttachmentToZotero(attachment, details.id));
 			// The app has the file and keeps it until it is told what to do with it
 			item.itemType = item.report.itemType;
 			item.hasFile = true;
-			this._showItem(details, item);
-			tellPopup(details, 'done', true);
-		} catch (e) {
-			this._saveFailed(details, e);
-			throw e;
-		}
+		});
 	},
 
 	/**

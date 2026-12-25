@@ -35,10 +35,7 @@ done
 bash "$here/sign-rpm.sh" "$dist"
 bash "$here/render-install.sh" "$dist/install.sh"
 bash "$here/render-install.sh" "$dist/install.ps1"
-sums=$(mktemp)
-(cd "$dist" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r file; do sha256 "$file"; done) > "$sums"
-chmod 644 "$sums"
-mv "$sums" "$dist/SHA256SUMS"
+bash "$here/write-checksums.sh" "$dist" > /dev/null
 bash "$here/sign-checksums.sh" "$dist"
 bash "$here/release-manifest.sh" "$dist"
 (cd "$dist" && ls -l && cat SHA256SUMS) | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"

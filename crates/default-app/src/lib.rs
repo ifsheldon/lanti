@@ -6,8 +6,8 @@
 //! had it when told to: that app is written down first ([`Kept`]). Windows lets only the person
 //! choose, in its settings ([`CHOOSES`]).
 //!
-//! The app's own row for PDF is upstream's (`apps/desktop/src/default_app.rs`), left as it is; what
-//! it does is here again for the command line, which has no UI to ask it through.
+//! The app's own row for PDF is upstream's (`apps/desktop/src/default_app.rs`): it asks the system
+//! itself, and sets through here.
 
 #[cfg_attr(target_os = "macos", path = "system/macos.rs")]
 #[cfg_attr(windows, path = "system/windows.rs")]
@@ -102,6 +102,12 @@ fn ours(app: App, handler: &str) -> bool {
     handler.strip_suffix(".desktop").unwrap_or(handler).eq_ignore_ascii_case(app.id)
 }
 
+/// Whether this app has `of`, one of the kind's types.
+#[cfg(not(windows))]
+fn has(app: App, kind: &Kind, of: &str) -> bool {
+    system::handler(kind, of).is_some_and(|h| ours(app, &h))
+}
+
 impl Kept {
     /// In `folder`, where the app keeps what changes by itself.
     pub fn new(folder: PathBuf) -> Kept {
@@ -167,7 +173,7 @@ impl Kept {
         let set = set.and_then(|()| if status(app, kind) == Status::Ours { Ok(()) } else { Err("the system kept the app it had".into()) });
         if set.is_err() {
             // What wasn't taken isn't to be given back; the reason above is what matters.
-            let not_taken: Vec<&str> = system::types(kind).iter().copied().filter(|of| !system::handler(kind, of).is_some_and(|h| ours(app, &h))).collect();
+            let not_taken: Vec<&str> = system::types(kind).iter().copied().filter(|of| !has(app, kind, of)).collect();
             drop(self.change(|all| all.retain(|of, _| !not_taken.contains(&of.as_str()))));
         }
         set
@@ -176,17 +182,20 @@ impl Kept {
     /// The apps that had files of `kind` before open them again. `false`: none is known, or they
     /// are gone, and another has to be chosen in the system's settings.
     pub fn give_back(&self, app: App, kind: &Kind) -> Result<bool, String> {
-        if status(app, kind) != Status::Ours {
+        // Asked of each type: one may have been given back already, and the other not.
+        let has = |of: &&str| has(app, kind, of);
+        let types = system::types(kind);
+        if !types.iter().any(has) {
             return Ok(true);
         }
         let all = self.read()?;
-        let before: Vec<Option<&String>> = system::types(kind).iter().map(|of| all.get(*of).filter(|b| system::exists(b))).collect();
+        let before = |of: &&str| all.get(*of).filter(|b| system::exists(b));
         // A type nothing is known of goes with the other: nothing takes an app away from one.
-        let Some(any) = before.iter().flatten().next() else { return Ok(false) };
-        for (of, before) in system::types(kind).iter().zip(&before) {
-            system::set(kind, of, before.unwrap_or(any))?;
+        let Some(any) = types.iter().find_map(before) else { return Ok(false) };
+        for of in types.iter().filter(|of| has(of)) {
+            system::set(kind, of, before(of).unwrap_or(any))?;
         }
-        self.change(|all| all.retain(|of, _| !system::types(kind).contains(&of.as_str())))?;
-        Ok(status(app, kind) != Status::Ours)
+        self.change(|all| all.retain(|of, _| !types.contains(&of.as_str())))?;
+        Ok(!types.iter().any(has))
     }
 }

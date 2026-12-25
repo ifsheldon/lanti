@@ -11,8 +11,8 @@
 # READER_VERSION, READER_RELEASE_URL and READER_ALLOW_UNVERIFIED as install.sh takes them
 # (environment variables, since `irm | iex` passes no arguments).
 #
-# Every download must match the release's SHA256SUMS. When this script carries a release key,
-# SHA256SUMS must carry its ed25519 signature (SHA256SUMS.sshsig), checked with ssh-keygen -Y
+# Every download must match the release's SHA256SUMS, and SHA256SUMS must carry the ed25519 signature
+# (SHA256SUMS.sshsig) of the release key this script holds, checked with ssh-keygen -Y
 # verify from OpenSSH 8.1 or later, which Windows 10 1809 and later and Windows 11 include. Without
 # it nothing is installed unless READER_ALLOW_UNVERIFIED=1 or -AllowUnverified says to go on with
 # the checksums alone.
@@ -54,7 +54,8 @@ function Installed([string]$exe) {
   $version
 }
 
-# The user's PATH with $cliDir added or removed, its %VARIABLES% kept as they are written.
+# The user's PATH with $cliDir added or removed, its %VARIABLES% kept as they are written; the
+# setup's `edit_path` does the same (apps/setup/src/register.rs).
 function Edit-UserPath([bool]$add) {
   $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
   try {
@@ -132,32 +133,30 @@ try {
   try { $sums = Get-ReleaseFile 'SHA256SUMS' } catch { Fail "no SHA256SUMS at $base" }
 
   $unverified = $null
-  if ($sshKey) {
-    $keygen = (Get-Command ssh-keygen.exe -ErrorAction SilentlyContinue).Source
-    if (-not $keygen -and (Test-Path "$env:SystemRoot\System32\OpenSSH\ssh-keygen.exe")) { $keygen = "$env:SystemRoot\System32\OpenSSH\ssh-keygen.exe" }
-    # OpenSSH before 8.1 has no -Y, and says so; any other failure is the signature's. What it says goes
-    # through a file: over SSH, Windows' ssh-keygen never ends when its output is a pipe.
-    $hasY = $false
-    if ($keygen) {
-      $said = Join-Path $tmp 'ssh-keygen.txt'
-      & cmd.exe /d /c "`"$keygen`" -Y verify <NUL >`"$said`" 2>&1"
-      $hasY = -not ((Get-Content $said) -match 'illegal option|unknown option|unsupported operation')
+  $keygen = (Get-Command ssh-keygen.exe -ErrorAction SilentlyContinue).Source
+  if (-not $keygen -and (Test-Path "$env:SystemRoot\System32\OpenSSH\ssh-keygen.exe")) { $keygen = "$env:SystemRoot\System32\OpenSSH\ssh-keygen.exe" }
+  # OpenSSH before 8.1 has no -Y, and says so; any other failure is the signature's. What it says goes
+  # through a file: over SSH, Windows' ssh-keygen never ends when its output is a pipe.
+  $hasY = $false
+  if ($keygen) {
+    $said = Join-Path $tmp 'ssh-keygen.txt'
+    & cmd.exe /d /c "`"$keygen`" -Y verify <NUL >`"$said`" 2>&1"
+    $hasY = -not ((Get-Content $said) -match 'illegal option|unknown option|unsupported operation')
+  }
+  if ($hasY) {
+    try { $sig = Get-ReleaseFile 'SHA256SUMS.sshsig' } catch { Fail "the release at $base has no signature ssh-keygen reads (no SHA256SUMS.sshsig)" }
+    $signers = Join-Path $tmp 'signers'
+    [IO.File]::WriteAllText($signers, "release namespaces=`"$id`" ssh-ed25519 $sshKey`n", [Text.Encoding]::ASCII)
+    # The checksums go in byte for byte: cmd's redirection, not PowerShell's pipe, which re-encodes.
+    & cmd.exe /d /c "`"$keygen`" -Y verify -f `"$signers`" -I release -n $id -s `"$sig`" < `"$sums`" >NUL 2>&1"
+    if ($LASTEXITCODE -ne 0) { Fail "SHA256SUMS does not carry the release key's signature; refusing to install" }
+    Write-Host "Verified the release's signature (ssh-keygen)."
+  } else {
+    $unverified = if ($keygen) { "this ssh-keygen has no -Y verify (OpenSSH before 8.1)" } else { 'no ssh-keygen (Settings > Apps > Optional features > OpenSSH Client)' }
+    if (-not ($AllowUnverified -or (Flag 'READER_ALLOW_UNVERIFIED'))) {
+      Fail "can't check the release's signature: that needs ssh-keygen from OpenSSH 8.1 or later, and this system has $unverified. Install it, or run again with READER_ALLOW_UNVERIFIED=1 (or -AllowUnverified) to install on the checksums alone"
     }
-    if ($hasY) {
-      try { $sig = Get-ReleaseFile 'SHA256SUMS.sshsig' } catch { Fail "the release at $base has no signature ssh-keygen reads (no SHA256SUMS.sshsig)" }
-      $signers = Join-Path $tmp 'signers'
-      [IO.File]::WriteAllText($signers, "release namespaces=`"$id`" ssh-ed25519 $sshKey`n", [Text.Encoding]::ASCII)
-      # The checksums go in byte for byte: cmd's redirection, not PowerShell's pipe, which re-encodes.
-      & cmd.exe /d /c "`"$keygen`" -Y verify -f `"$signers`" -I release -n $id -s `"$sig`" < `"$sums`" >NUL 2>&1"
-      if ($LASTEXITCODE -ne 0) { Fail "SHA256SUMS does not carry the release key's signature; refusing to install" }
-      Write-Host "Verified the release's signature (ssh-keygen)."
-    } else {
-      $unverified = if ($keygen) { "this ssh-keygen has no -Y verify (OpenSSH before 8.1)" } else { 'no ssh-keygen (Settings > Apps > Optional features > OpenSSH Client)' }
-      if (-not ($AllowUnverified -or (Flag 'READER_ALLOW_UNVERIFIED'))) {
-        Fail "can't check the release's signature: that needs ssh-keygen from OpenSSH 8.1 or later, and this system has $unverified. Install it, or run again with READER_ALLOW_UNVERIFIED=1 (or -AllowUnverified) to install on the checksums alone"
-      }
-      Write-Warning "the release's signature was NOT verified ($unverified); the downloads are checked against SHA256SUMS only, as you asked."
-    }
+    Write-Warning "the release's signature was NOT verified ($unverified); the downloads are checked against SHA256SUMS only, as you asked."
   }
 
   # The installer (or the CLI alone) for this machine, from SHA256SUMS. A version starts with a digit.

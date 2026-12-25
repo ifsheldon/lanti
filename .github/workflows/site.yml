@@ -11,6 +11,9 @@ on:
       - scripts/web.sh
       - scripts/try.sh
       - scripts/deploy-site.sh
+      - scripts/site/**
+      - scripts/brand.sh
+      - .github/release/names.sh
       - .github/workflows/site.yml
   release:
     types: [published]
@@ -47,7 +50,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/web
-          key: web-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml', 'crates/**', 'apps/desktop/**', 'vendor/**', 'scripts/web.sh', 'scripts/brand.sh', 'scripts/install-binaryen.sh') }}
+          key: web-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml', 'crates/**', 'apps/desktop/**', 'vendor/**', 'scripts/web.sh', 'scripts/brand.sh', '.github/release/names.sh', 'scripts/install-binaryen.sh') }}
       - name: The browser build
         if: steps.web.outputs.cache-hit != 'true'
         run: |

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Make a macOS .app from the release build, signed ad hoc (or with READER_CODESIGN_IDENTITY). The
+# Make a macOS .app from the release build, signed ad hoc. The
 # name and bundle id come from apps/desktop/src/brand.rs, the one place they are spelled.
 #   scripts/bundle-macos.sh               target/<profile>/<Name>.app, for this Mac
 #   scripts/bundle-macos.sh --release     target/aarch64-apple-darwin/<profile>/<Name>.app, for Apple
@@ -113,7 +113,7 @@ done
 # macOS asks once whether the app may find devices on the local network, saying why.
 LOCALIZATIONS=$(for f in "$ROOT"/crates/i18n/locales/*.ftl; do printf '<string>%s</string>' "$(basename "$f" .ftl)"; done)
 # What the system starts at login once the person switches it on in Settings
-# (apps/desktop/src/library/resident.rs): the app's program without a window. A launch agent, since
+# (apps/desktop/src/library/resident.rs, `ARG`): the app's program without a window. A launch agent, since
 # a login item gets no arguments.
 mkdir -p "$APP/Contents/Library/LaunchAgents"
 cat > "$APP/Contents/Library/LaunchAgents/$ID.stay.plist" <<EOF
@@ -246,20 +246,11 @@ if [ -n "${SAFARI_EXTENSION:-}" ]; then
 EOF
 fi
 # Ad hoc, as Deadbolt's and Hex's build jobs sign: the Release workflow's sign-macos job signs
-# with the Developer ID when it has one (.github/release/sign-macos.sh).
-IDENTITY=${READER_CODESIGN_IDENTITY:--}
-if [ "$IDENTITY" = none ]; then
-  echo "$APP"
-  exit 0
-fi
-if [ "$IDENTITY" = - ]; then
+# with the Developer ID (.github/release/sign-macos.sh).
+if [ "${READER_CODESIGN_IDENTITY:-}" != none ]; then
   codesign --force --sign - --identifier "$ID.cli" "$APP/Contents/Helpers/$CLI" >&2
   [ -z "$APPEX" ] || codesign --force --sign - --entitlements apps/safari/entitlements.plist "$APPEX" >&2
   codesign --force --sign - "$APP" >&2
-else
-  codesign --force --timestamp --options runtime --entitlements .github/release/macos-entitlements.plist --sign "$IDENTITY" --identifier "$ID.cli" "$APP/Contents/Helpers/$CLI" >&2
-  [ -z "$APPEX" ] || codesign --force --timestamp --options runtime --sign "$IDENTITY" --entitlements apps/safari/entitlements.plist "$APPEX" >&2
-  codesign --force --timestamp --options runtime --entitlements .github/release/macos-entitlements.plist --sign "$IDENTITY" "$APP" >&2
+  codesign --verify --deep --strict "$APP" >&2
 fi
-codesign --verify --deep --strict "$APP" >&2
 echo "$APP"

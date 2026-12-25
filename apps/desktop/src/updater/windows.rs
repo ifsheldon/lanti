@@ -65,7 +65,7 @@ impl Staged {
     }
 }
 
-/// The install folder the setup's Apps & features entry names (in `HKCU`: this user's install),
+/// The install folder the setup's Apps & features entry (`apps/setup/src/register.rs`) names (in `HKCU`: this user's install),
 /// when this executable runs from it and isn't the portable app.
 fn install_root() -> Option<PathBuf> {
     if crate::portable::on() {

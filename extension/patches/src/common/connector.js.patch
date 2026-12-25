@@ -1,10 +1,11 @@
 --- a/src/common/connector.js
 +++ b/src/common/connector.js
-@@ -26,13 +26,11 @@
+@@ -26,13 +26,12 @@
  // TODO: refactor this class
  Zotero.Connector = new function() {
  	const CONNECTOR_API_VERSION = 3;
 -	const PASSIVE_METHODS = new Set(['ping', 'getTranslatorCode', 'getTranslators', 'getClientHostnames']);
++	this.API_VERSION = CONNECTOR_API_VERSION;
 +	const PASSIVE_METHODS = new Set(['ping']);
  	
  	this.isOnline = (Zotero.isSafari || Zotero.isFirefox) ? false : null;
@@ -16,7 +17,7 @@
  	
  	/**
  	 * Checks if Zotero is online
-@@ -77,16 +75,8 @@
+@@ -77,16 +76,8 @@
  	
  	this.onStateChange = function(version) {
  		Zotero.Connector_Browser?.onStateChange(version);
@@ -33,7 +34,7 @@
  	// For use in injected pages
  	this.getPref = function(pref) {
  		return Zotero.Connector.prefs[pref];
-@@ -100,7 +90,6 @@
+@@ -100,7 +91,6 @@
  		// Populate preference container and legacy top-level fields
  		const PREF_KEYS = [
  			'downloadAssociatedFiles',
@@ -41,7 +42,7 @@
  			'automaticSnapshots',
  			'googleDocsAddAnnotationEnabled',
  			'googleDocsCitationExplorerEnabled',
-@@ -113,29 +102,10 @@
+@@ -113,29 +103,10 @@
  		}
  	}
  	
@@ -71,7 +72,7 @@
  		}
  		return response || {};
  	}
-@@ -270,58 +240,7 @@
+@@ -270,58 +241,7 @@
  			}
  			throw e;
  		}
@@ -131,7 +132,7 @@
  }
  
  Zotero.Connector.CommunicationError = function (message, status=0, value='') {
-@@ -353,30 +272,4 @@
+@@ -353,30 +273,4 @@
  	this.count = function() {
  		return Zotero.Debug.count();
  	}

@@ -267,6 +267,7 @@ pub fn install(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
         }
         log(&format!("checked the running copies in {} ms", t.elapsed().as_millis()));
     }
+    let update = crate::register::listed();
     let fail = |e: String| Failure::Install(e);
     let parent = root.parent().ok_or_else(|| fail("the install folder has no parent folder".into()))?;
     std::fs::create_dir_all(parent).map_err(|e| fail(format!("{}: {e}", parent.display())))?;
@@ -316,14 +317,21 @@ pub fn install(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
     let copied = started.elapsed();
     step(Step::Finishing);
     let flushed = flush(root);
-    crate::register::register(root).map_err(fail)?;
+    if let Err(e) = crate::register::register(root) {
+        // An update is in all the same, on the entries it had: the app starts again.
+        if !update {
+            return Err(fail(e));
+        }
+        log(&format!("the registrations stay as they were: {e}"));
+    }
     first_start(root);
     log(&format!("installed in {} ms ({} ms to put the files in place, {flushed} programs written to disk)", started.elapsed().as_millis(), copied.as_millis()));
     Ok(())
 }
 
-/// Removes the install at `root`: its registrations, then its files. Settings stay. When this is
-/// the install's own `uninstall.exe` it stays until it exits; `remove_later` takes it and the folder.
+/// Removes the install at `root`: its registrations, its files, then its Apps & features entry.
+/// Settings stay. When this is the install's own `uninstall.exe` it stays until it exits;
+/// `remove_later` takes it and the folder.
 pub fn uninstall(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
     let roots = [root.to_path_buf()];
     if !crate::running::under(&roots).is_empty() {
@@ -342,6 +350,9 @@ pub fn uninstall(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
         match remove_all_but(root, me.as_deref()) {
             Ok(()) => {
                 log(&format!("removed {}", root.display()));
+                if let Err(e) = crate::register::unlist() {
+                    log(&e);
+                }
                 return Ok(());
             }
             Err(e) => last = Some(e),

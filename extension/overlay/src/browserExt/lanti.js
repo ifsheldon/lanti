@@ -15,8 +15,10 @@
 Zotero.Lanti = new function() {
 	/**
 	 * @returns {Promise<{state: String, shows: Boolean}>} state is `ready`; `offline` when nothing
-	 *     answers; `other` when another program does (Zotero, set to this port); `empty` when the
-	 *     app has no project to save to. `shows`: it can show an item in a window.
+	 *     answers; `blocked` when the browser doesn't let this extension reach the app; `other` when
+	 *     another program answers (Zotero, set to this port); `old` when the app is too new for this
+	 *     extension; `empty` when the app has no project to save to. `shows`: it can show an item in
+	 *     a window.
 	 */
 	this.status = async function () {
 		let answer;
@@ -24,11 +26,21 @@ Zotero.Lanti = new function() {
 			answer = await Zotero.Connector.ping({}, { timeout: 3000 });
 		}
 		catch (e) {
-			return { state: 'offline', shows: false };
+			// An app that no longer speaks this extension's protocol refuses even this
+			if (e.status == 412) return { state: 'old', shows: false };
+			const allowed = await Zotero.HostPermissions.hasPermission('127.0.0.1');
+			return { state: allowed ? 'offline' : 'blocked', shows: false };
 		}
 		if (!answer.lanti) return { state: 'other', shows: false };
+		if (answer.lanti.api > Zotero.Connector.API_VERSION) return { state: 'old', shows: false };
 		return { state: answer.lanti.ready ? 'ready' : 'empty', shows: !!answer.lanti.shows };
 	};
+
+	/**
+	 * For `blocked`: a request that needs it makes Safari ask whether to allow it. Other browsers
+	 * don't ask.
+	 */
+	this.askForAccess = () => Zotero.Connector.checkIsOnline({ active: true, permissionPromptShown: true });
 
 	/** The address of a window of ours for `tab` */
 	const address = (path, tab) => `${browser.runtime.getURL(path)}?${tab.id}`;

@@ -24,6 +24,8 @@ use windows_registry::CURRENT_USER;
 
 use crate::install::{ID, MAKER, NAME, SCHEME, VERSION, WEBSITE, app_exe};
 
+/// The app looks for its entry here to know its folder (`updater/windows.rs`), and install.ps1 to
+/// uninstall.
 const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 const START_MENU_REL: &str = r"Microsoft\Windows\Start Menu\Programs";
 
@@ -229,7 +231,18 @@ pub fn register(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Everything `register` made, as far as it can; what it couldn't, as lines for the log.
+/// Whether an install has its Apps & features entry.
+pub fn listed() -> bool {
+    CURRENT_USER.open(uninstall_key()).is_ok()
+}
+
+/// Not there any more is as good as removed.
+fn gone(r: windows::core::Result<()>) -> Result<(), String> {
+    r.or_else(|e| if e.code().0 as u32 == 0x8007_0002 { Ok(()) } else { Err(e.message()) })
+}
+
+/// Everything `register` made but the Apps & features entry (`unlist`), as far as it can; what it
+/// couldn't, as lines for the log.
 pub fn unregister(root: &Path) -> Vec<String> {
     let mut errors = Vec::new();
     let mut note = |what: &str, r: Result<(), String>| {
@@ -237,11 +250,9 @@ pub fn unregister(root: &Path) -> Vec<String> {
             errors.push(format!("{what}: {e}"));
         }
     };
-    let gone = |r: windows::core::Result<()>| r.or_else(|e| if e.code().0 as u32 == 0x8007_0002 { Ok(()) } else { Err(e.message()) });
     for e in remove_shortcuts_in(&start_menu_dirs(false)) {
         note("Start menu", Err(e));
     }
-    note("Apps & features", gone(CURRENT_USER.remove_tree(uninstall_key())));
     note("PATH", remove_from_path(&root.join("bin")).map_err(|e| e.message()));
     note("PDF files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", progid()))));
     note("Reference files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", references()))));
@@ -260,8 +271,15 @@ pub fn unregister(root: &Path) -> Vec<String> {
     errors
 }
 
+/// The Apps & features entry, once the files are gone: while some are left, uninstalling can be
+/// tried again from there.
+pub fn unlist() -> Result<(), String> {
+    gone(CURRENT_USER.remove_tree(uninstall_key())).map_err(|e| format!("Apps & features: {e}"))
+}
+
 /// The user's PATH (`HKCU\Environment`), with `dir` added or removed; every open program learns
-/// of it, so a new terminal finds the CLI without signing out.
+/// of it, so a new terminal finds the CLI without signing out. install.ps1 does the same for the CLI
+/// alone (`Edit-UserPath`).
 fn add_to_path(dir: &Path) -> windows::core::Result<()> {
     edit_path(dir, true)
 }

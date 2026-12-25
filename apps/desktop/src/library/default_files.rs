@@ -1,7 +1,7 @@
 //! The files that hold references (`.bib`, `.ris` and the like) opened with this app: Settings ▸
 //! General's row, each kind its own box, and the welcome's one box for the two people have. The
 //! work is `lanti_default_app`'s, which `default-app` uses too; PDF's own row is upstream's
-//! (`crate::default_app`).
+//! (`crate::default_app`), and only sets through here.
 //!
 //! Everything asked of the system is asked off the main thread, one thing at a time: `xdg-mime` is a
 //! script, and macOS asks the person, whose answer can take minutes.
@@ -10,6 +10,8 @@ use super::jobs::guarded;
 use crate::app::App;
 use crate::brand;
 use crate::windows::{News, wake};
+#[cfg(not(windows))]
+use lanti_default_app::PDF;
 use lanti_default_app::{App as Target, CHOOSES, Kept, Kind, REFERENCES, Status};
 use reader_i18n::t;
 use rune::{El, col, row, text};
@@ -97,6 +99,12 @@ pub fn focused(settings_open: bool) {
 
 fn kept() -> Result<Kept, String> {
     lanti_state::app_state_dir(brand::BUNDLE_ID).map(Kept::new).ok_or_else(|| "no home folder".to_string())
+}
+
+/// What PDF's row sets with, where the system lets an app: the app that had them is kept.
+#[cfg(not(windows))]
+pub fn take_pdf() -> Result<(), String> {
+    kept()?.take(APP, &PDF)
 }
 
 /// Each of `kinds` opened with this app, or given back; stops at the first that isn't done, so a no
