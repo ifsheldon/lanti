@@ -231,7 +231,7 @@ impl Ingest<'_> {
                     if let Some(i) = &item {
                         self.lib.items[n.pos] = i.clone();
                         self.reindex(n.pos);
-                        self.there.insert(opts.collection.clone());
+                        self.there.insert(opts.collection.folded());
                     }
                     Ok(n.added(item))
                 }

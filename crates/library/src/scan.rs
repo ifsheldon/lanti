@@ -419,9 +419,8 @@ impl Library {
         if self.collections.contains(&given) {
             return Ok(given);
         }
-        let folded = |c: &Collection| c.iter().map(|p| crate::tree::folded(p)).collect::<Vec<_>>();
-        let want = folded(&given);
-        Ok(self.collections.iter().find(|c| c.len() == want.len() && folded(c) == want).cloned().unwrap_or(given))
+        let want = given.folded();
+        Ok(self.collections.iter().find(|c| c.folded() == want).cloned().unwrap_or(given))
     }
 
     /// Whether a key is taken anywhere in the project, without case ([`key::same`]).

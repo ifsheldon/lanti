@@ -179,9 +179,9 @@ pub struct Ingest<'a> {
     pub services: Services<'a>,
     /// The duplicate checks' index of `lib`, kept up to date with it.
     index: dup::Index,
-    /// The collections things went to, as they were named, that are there or were: one renamed or
+    /// The collections things went to that are there or were ([`Collection::folded`]): one renamed or
     /// deleted while a paper is looked up isn't made again.
-    there: HashSet<Collection>,
+    there: HashSet<String>,
 }
 
 /// The first entry of a resolver's BibTeX.
@@ -310,8 +310,8 @@ impl<'a> Ingest<'a> {
             return Ok(t);
         }
         if t.dir.is_dir() {
-            self.there.insert(c.clone());
-        } else if self.there.contains(c) {
+            self.there.insert(c.folded());
+        } else if self.there.contains(&c.folded()) {
             return Err(Error::new("no_such_collection", format!("the collection {c} was renamed or removed meanwhile")).at(&t.dir));
         }
         Ok(t)

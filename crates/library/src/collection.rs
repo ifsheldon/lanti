@@ -148,6 +148,11 @@ impl Collection {
         self.split_last().map(|(_, above)| above.iter().cloned().collect())
     }
 
+    /// The same for every way to write it that macOS and Windows take for one folder ([`folded`]).
+    pub(crate) fn folded(&self) -> String {
+        folded(&self.to_string())
+    }
+
     /// Where it is once `from`, itself or one it is in, is `to`.
     pub fn moved(&self, from: &Collection, to: &Collection) -> Option<Collection> {
         Some(to.iter().chain(self.strip_prefix(from.0.as_slice())?).cloned().collect())
