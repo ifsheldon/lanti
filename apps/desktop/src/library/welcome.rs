@@ -323,7 +323,7 @@ fn hello(s: &App, k: &Kit, dark: bool) -> Vec<El> {
         _ => "Lanting",
     };
     let story = col().w_full().gap(8.0).child(line(&t::welcome_story(place), tk.text)).child(line(t::welcome_wish(), tk.text)).child(signature(tk.text_muted).mt(6.0));
-    let name = field(&s.library.first.name, "welcome-name", t::welcome_name(), false, k).w_full().on_edit(|s: &mut App| &mut s.library.first.name).on_submit(on);
+    let name = field(&s.library.first.name, "welcome-name", t::welcome_name(), false, k).w_full().max_len(first_run::NAME_MAX).on_edit(|s: &mut App| &mut s.library.first.name).on_submit(on);
     vec![
         crate::about::mark(96.0),
         col().w_full().gap(12.0).child(title(t::welcome_hello(crate::i18n::display_name()), dark)).child(story),

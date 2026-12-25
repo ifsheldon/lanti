@@ -170,8 +170,13 @@ fn lib(s: &mut App) -> Option<&mut Library> {
 /// The name standard stamps carry, in the settings file; the library's own is a copy of it.
 const NAME: &str = "stamp-name";
 
+/// A name, not a text pasted there by mistake: every stamp carries it.
+fn cut(name: &str) -> String {
+    name.trim().chars().take(100).collect()
+}
+
 fn own_name() -> String {
-    crate::config::string(NAME).unwrap_or_default().trim().to_string()
+    cut(&crate::config::string(NAME).unwrap_or_default())
 }
 
 /// The settings file changed: its name on the stamps, and in Settings' field.
@@ -1044,7 +1049,7 @@ pub fn settings_opened(s: &mut App) {
 }
 
 fn set_name(s: &mut App) {
-    let n = s.edit.sp.name.text.trim().to_string();
+    let n = cut(&s.edit.sp.name.text);
     crate::config::set(NAME, Some(n.as_str()));
     if let Some(Err(e)) = lib(s).map(|l| l.set_name(&n)) {
         s.edit.sp.file_note = Some(t::stamps_cant_file(e));

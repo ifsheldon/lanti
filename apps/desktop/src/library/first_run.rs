@@ -25,6 +25,10 @@ pub const NAME_KEY: &str = "annotation-name";
 /// `stay` on the open one (`ingest::drop_on_project`). Not part of the welcome.
 pub const DROP_KEY: &str = "library.drop-other-project";
 
+/// The most characters of the name: every annotation carries it, so a text pasted there by mistake
+/// would be in the file as many times.
+pub(super) const NAME_MAX: usize = 100;
+
 /// Settings' name field.
 const SETTINGS_NAME: &str = "settings-annotation-name";
 /// The column's width: the paragraphs' measure (visual.md 4: 64 Latin or 36 CJK characters).
@@ -33,7 +37,7 @@ const W: f32 = 460.0;
 /// The name annotations made in the app are signed with (Settings, or the welcome), if
 /// the person gave one.
 pub fn user_name() -> Option<String> {
-    crate::config::string(NAME_KEY).map(|n| n.trim().to_string()).filter(|n| !n.is_empty())
+    crate::config::string(NAME_KEY).map(|n| n.trim().chars().take(NAME_MAX).collect::<String>()).filter(|n| !n.is_empty())
 }
 
 /// Whether dropping files on another project goes to it (anything but `stay`, so a value this
@@ -188,6 +192,7 @@ pub(super) fn field(edit: &TextEdit, key: &str, label: &str, wrong: bool, k: &Ki
     text_input(edit, k.ty.ui)
         .key(key)
         .single_line()
+        .max_len(4096)
         .label(label.to_string())
         .h(28.0)
         .px(8.0)
@@ -245,6 +250,7 @@ pub fn missing(path: &Path, k: &Kit, dark: bool) -> El {
 pub fn settings(s: &App, k: &Kit) -> El {
     let name = field(&s.library.first.settings_name, SETTINGS_NAME, t::library_your_name_short(), false, k)
         .w(220.0)
+        .max_len(NAME_MAX)
         .on_edit(|s: &mut App| &mut s.library.first.settings_name)
         .on_submit(|s: &mut App, tx: &mut Tx| {
             set_name(&s.library.first.settings_name.text);

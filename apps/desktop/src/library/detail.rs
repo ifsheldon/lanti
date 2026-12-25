@@ -348,6 +348,8 @@ fn editor(input: El, e: &Editing, k: &Kit) -> El {
     let (typed, changed, key, focus) = (Of::clone(&of), Of::clone(&of), Of::clone(&of), of);
     input
         .wrap_anywhere()
+        // A paper's longest abstract is some thousands; a file pasted by mistake stops the window.
+        .max_len(100_000)
         .px(6.0)
         .fill(c.bg_base)
         .border(1.0, if e.error.is_some() { c.danger.fg } else { c.border_focus })
