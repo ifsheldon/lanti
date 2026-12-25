@@ -1,12 +1,16 @@
 //! The reference library's work that needs the PDF engine (`reader-core`), kept out of
-//! `lanti-library` so the library stays light: what the recogniser is sent from a PDF
-//! ([`recognize`]), where a quoted passage sits for an annotation ([`quote`]), and finding
-//! annotations again after their attachment changed ([`relocate`]), an annotation record as
-//! the editor's markup operation and back ([`markup`]), a PDF's own annotations as records ([`own`]), what a
-//! link inside a PDF leads to, for its preview ([`preview`]), which version of an arXiv paper a file is
-//! ([`stamp`]), and what was recognised on an attachment's scanned pages ([`ocr`]). The CLI and the app use
-//! it alike.
+//! `lanti-library` so the library stays light. For adding papers: what the recogniser is sent from
+//! a PDF ([`recognize`]), which version of an arXiv paper it is ([`stamp`]) and what was recognised
+//! on its scanned pages ([`ocr`]). For annotations: where a quoted passage sits ([`quote`]), a
+//! page's two spaces ([`space`]), a record as the editor draws it and back ([`markup`]), a PDF's own
+//! as records ([`own`]), bringing marks in and sending them out ([`exchange`]), and finding them again
+//! after their attachment changed ([`relocate`]). The CLI and the app use it alike.
+//!
+//! [`preview`], what a link inside a PDF leads to, knows nothing of the library and works on any
+//! PDF. It is here because it is ours: the reader's crates are upstream's, and another crate for one
+//! module would have the same two users.
 
+pub mod exchange;
 pub mod markup;
 pub mod ocr;
 pub mod own;

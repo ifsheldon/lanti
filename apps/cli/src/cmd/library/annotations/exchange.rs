@@ -13,7 +13,8 @@ use clap::{Args, ValueEnum};
 use lanti_library::ingest::looks_like_pdf;
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Json, annotate, fsio, xfdf};
-use lanti_library_pdf::own::{self, Source};
+use lanti_library_pdf::exchange::{self, Differs, Source};
+use lanti_library_pdf::own;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -122,9 +123,9 @@ pub struct LibAnnotateImportDoc {
 }
 
 /// The marks a PDF brings, or why the person has to choose.
-fn bring(input: &Input, password: Option<&str>, hidden: &[&str], which: Option<FromArg>) -> Result<own::Brought, Fail> {
+fn bring(input: &Input, password: Option<&str>, hidden: &[&str], which: Option<FromArg>) -> Result<exchange::Brought, Fail> {
     let edit = crate::cmd::edit::open(input, password)?;
-    let brought = own::bring(&edit, input.inspector()?, hidden, which.map(Source::from)).map_err(|own::Differs(n)| {
+    let brought = exchange::bring(&edit, input.inspector()?, hidden, which.map(Source::from)).map_err(|Differs(n)| {
         Fail::of("annotations_differ", format!("{}: the XFDF in it and its pages differ in {n} annotations: another program changed or deleted them since it was exported", input.name))
             .hint("--from pages takes what the pages show now, --from embedded what was exported")
     })?;
@@ -214,7 +215,7 @@ pub fn export(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
 // ---- annotate import ----
 
 /// The marks `a.file` brings, and what they were read from.
-fn read_marks(a: &ImportArgs, to: &ItemRef, password: Option<&str>) -> Result<(own::Brought, &'static str), Fail> {
+fn read_marks(a: &ImportArgs, to: &ItemRef, password: Option<&str>) -> Result<(exchange::Brought, &'static str), Fail> {
     if let Some(r) = item_ref::item_ref(&a.file) {
         let r = r?;
         if r.path != to.path {
@@ -242,7 +243,7 @@ pub fn import(a: &ImportArgs, g: &Global) -> Result<(), Fail> {
     let (brought, source) = read_marks(a, &r, password)?;
     let input = Input::open(&r.path.to_string_lossy(), password)?;
     let edit = crate::cmd::edit::open(&input, password)?;
-    let done = own::import(&r.item.dir, &r.file, (input.doc()?, &edit), brought, a.dry_run).map_err(fail)?;
+    let done = exchange::import(&r.item.dir, &r.file, (input.doc()?, &edit), brought, a.dry_run).map_err(fail)?;
     let doc = LibAnnotateImportDoc {
         schema: schema("lib-annotate-import"),
         key: r.item.key.clone(),
