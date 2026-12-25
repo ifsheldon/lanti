@@ -333,7 +333,7 @@ body.in-window { margin: 0; }
 
 /* For non expandable root nodes, we don't have .tree-indent elements, so we declare
    the margin on the start of the node */
-.tree-node[data-expandable="false"][aria-level="0"] { padding-left: 22px; }
+.tree-node[data-expandable="false"][aria-level="1"] { padding-inline-start: 22px; }
 
 .tree .tree-node:not(.focused):hover { background-color: var(--hover); }
 .tree .tree-node.focused { background-color: var(--selected); color: var(--text-strong); }

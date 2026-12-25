@@ -1,0 +1,20 @@
+--- a/src/common/ui/tree/tree.js
++++ b/src/common/ui/tree/tree.js
+@@ -51,6 +51,7 @@
+     };
+     return createElement('span', {
+         className: classNames.join(" "),
++        "aria-hidden": true,
+         dangerouslySetInnerHTML: svg
+     });
+   }
+@@ -114,7 +115,8 @@
+         className: "tree-node" + (focused ? " focused" : ""),
+         onClick: this.props.onClick,
+         role: "treeitem",
+-        "aria-level": depth,
++        "aria-level": depth + 1,
++        "aria-selected": focused,
+         "aria-expanded": ariaExpanded,
+         "data-expandable": this.props.isExpandable
+       },

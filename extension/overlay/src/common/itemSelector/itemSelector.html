@@ -12,10 +12,10 @@
 	</head>
 	<body>
 		<header>
-			<h1 data-l10n-id="lanti_select_title"></h1>
+			<h1 id="title" data-l10n-id="lanti_select_title"></h1>
 			<input type="text" id="filter" data-l10n-id="lanti_select_filter" autocomplete="off">
 		</header>
-		<div id="list" role="group"></div>
+		<div id="list" role="group" aria-labelledby="title"></div>
 		<div id="where">
 			<label for="place" data-l10n-id="lanti_saveTo"></label>
 			<select id="place"></select>

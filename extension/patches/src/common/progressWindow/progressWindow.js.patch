@@ -1,6 +1,6 @@
 --- a/src/common/progressWindow/progressWindow.js
 +++ b/src/common/progressWindow/progressWindow.js
-@@ -25,8 +25,10 @@
+@@ -25,8 +25,12 @@
  
  window.onload = async function () {
  	var div = document.getElementById('progress-window');
@@ -8,6 +8,8 @@
  	Zotero.Messaging.init();
  	await Zotero.i18n.init();
 +	document.documentElement.lang = Zotero.getString('lanti_language');
++	// Without one, Firefox tells a screen reader the frame's long address
++	document.title = Zotero.getString('general_saveTo', ZOTERO_CONFIG.CLIENT_NAME);
  	ReactDOM.render(
  		React.createElement(Zotero.UI.ProgressWindow),
  		div
