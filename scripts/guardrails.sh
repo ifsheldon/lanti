@@ -40,9 +40,9 @@ else
   names="$name|$hans|$hant"
   # Compared as bytes: in a UTF-8 locale glibc's -i takes the Turkish dotless i for an i, and
   # "bağlantı" (link) for the name.
-  hits=$(LC_ALL=C git grep -n -i -E "\"[^\"]*($names|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
-  hits+=$(LC_ALL=C git grep -n -i -E "$names|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
-  hits+=$(LC_ALL=C git grep -n -i -E "$names|$id_re" -- scripts ':!scripts/site')
+  hits=$(LC_ALL=C git grep --untracked -n -i -E "\"[^\"]*($names|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
+  hits+=$(LC_ALL=C git grep --untracked -n -i -E "$names|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
+  hits+=$(LC_ALL=C git grep --untracked -n -i -E "$names|$id_re" -- scripts ':!scripts/site')
   [ -z "$hits" ] || fail "the name or bundle id outside brand.rs" "$hits"
 fi
 
