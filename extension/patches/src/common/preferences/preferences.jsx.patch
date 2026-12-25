@@ -100,16 +100,19 @@
  
  		var openTranslatorTesterButton = document.getElementById("advanced-button-open-translator-tester");
  		if (openTranslatorTesterButton) openTranslatorTesterButton.onclick = Zotero_Preferences.General.openTranslatorTester;
-@@ -260,7 +207,7 @@
+@@ -259,10 +206,7 @@
+ 			Zotero.Connector_Browser.openTab(Zotero.getExtensionURL(`test/test.html`));
  		};
  		document.getElementById("advanced-button-config-editor").onclick = function() {
- 			let msg = "Changing these advanced settings can be harmful to the stability, security, "
+-			let msg = "Changing these advanced settings can be harmful to the stability, security, "
 -				+ "and performance of the browser and the Zotero Connector. You should only "
-+				+ "and performance of the browser and the Connector. You should only "
- 				+ "proceed if you are sure of what you are doing.";
- 			if (confirm(msg)) {
+-				+ "proceed if you are sure of what you are doing.";
+-			if (confirm(msg)) {
++			if (confirm(Zotero.getString('lanti_config_warning'))) {
  				Zotero.Connector_Browser.openConfigEditor();
-@@ -274,9 +221,6 @@
+ 			}
+ 		};
+@@ -274,9 +218,6 @@
  		Zotero.Prefs.getAsync("debug.store").then(function(status) {
  			document.getElementById('advanced-checkbox-enable-at-startup').checked = !!status;
  		});
@@ -119,7 +122,7 @@
  	},
  		
  	/**
-@@ -298,76 +242,6 @@
+@@ -298,76 +239,6 @@
  		Zotero_Preferences.refreshData();
  		var textarea = document.getElementById("advanced-textarea-debug");
  		textarea.style.display = 'none';
@@ -196,7 +199,7 @@
  	}
  };
  
-@@ -377,7 +251,7 @@
+@@ -377,7 +248,7 @@
  	constructor(props) {
  		super(props);
  		this.state = {
@@ -205,7 +208,7 @@
  		};
  		
  		this.checkStatus = this.checkStatus.bind(this);
-@@ -391,19 +265,20 @@
+@@ -391,19 +262,20 @@
  		// The preferences pane explains missing localhost access in its combined permission
  		// prompt, so don't show another one here. The request itself still triggers Safari's
  		// native permission dialog where possible.
@@ -234,7 +237,7 @@
  			<p><input type="button" value={Zotero.getString('preferences_zoteroStatus_update')} onClick={this.checkStatus}/></p>
  		</div>)
  	}
-@@ -430,11 +305,7 @@
+@@ -430,11 +302,7 @@
  				<div className="group">
  					<div className="group-title">{Zotero.getString('preferences_proxySettings')}</div>
  					<div className="group-content">
@@ -247,7 +250,7 @@
  						<Zotero_Preferences.Components.ProxyPreferences onTransparentChange={this.handleTransparentChange}/>
  					</div>
  				</div>
-@@ -808,107 +679,6 @@
+@@ -808,107 +676,6 @@
  };
  
  

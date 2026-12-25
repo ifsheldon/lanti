@@ -1,0 +1,61 @@
+--- a/src/common/preferences/config.jsx
++++ b/src/common/preferences/config.jsx
+@@ -26,6 +26,9 @@
+ var Zotero_Preferences_Config = {
+ 	init: async function() {
+ 		Zotero.Messaging.init();
++		await Zotero.i18n.init();
++		Zotero.i18n.translateFragment(document);
++		document.documentElement.lang = Zotero.getString('lanti_language');
+ 		let prefs = await Zotero.Prefs.getAll();
+ 		this.defaultPrefs = await Zotero.Prefs.getDefault();
+ 		this.table = <Zotero_Preferences_Config.Table prefs={prefs}/>;
+@@ -50,9 +53,9 @@
+ 	}
+ 	
+ 	addPref() {
+-		let name = prompt('Enter the preference name');
++		let name = prompt(Zotero.getString('lanti_config_name'));
+ 		if (name === null) return;
+-		let value = prompt('Enter the preference value');
++		let value = prompt(Zotero.getString('lanti_config_value'));
+ 		if (value === null) return;
+ 		try {
+ 			var parsedValue = JSON.parse(value);
+@@ -64,7 +67,7 @@
+ 	}
+ 	
+ 	resetPref(name) {
+-		if (confirm('Do you want to reset this preference to its default value?')) {
++		if (confirm(Zotero.getString('lanti_config_askReset'))) {
+ 			Zotero.Prefs.clear(name);
+ 			Zotero.Prefs.getAsync(name).then(() => this.forceUpdate()).catch(function(e) {
+ 				this.setState(state => ({prefs: state.prefs.filter(p => p != name)}));
+@@ -85,14 +88,14 @@
+ 		return (
+ 			<div>
+ 				<div style={{display: "flex"}}>
+-					<input className="form-control" type="search" placeholder="Filter" onChange={this.filter}/>
+-					<a style={{alignSelf: 'center'}} href="javascript:void(0);" onClick={this.addPref}>Add Preference</a>
++					<input className="form-control" type="search" placeholder={Zotero.getString('lanti_select_filter')} onChange={this.filter}/>
++					<a style={{alignSelf: 'center'}} href="javascript:void(0);" onClick={this.addPref}>{Zotero.getString('lanti_config_add')}</a>
+ 				</div>
+ 				<table className="table table-hover">
+ 					<thead>
+ 						<tr>
+-							<th width="25%">Preference</th>
+-							<th>Value</th>
++							<th width="25%">{Zotero.getString('lanti_config_name')}</th>
++							<th>{Zotero.getString('lanti_config_value')}</th>
+ 							<th width="110px"></th>
+ 						</tr>
+ 					</thead>
+@@ -160,7 +163,7 @@
+ 			<tr onDoubleClick={this.edit} data-name={this.props.name} className="config-row">
+ 				<td>{this.props.name}</td>
+ 				<td className={isNotDefault ? 'is-not-default' : ''}>{this.state.value}</td>
+-				<td><a href="javascript:void(0);" onClick={this.props.reset}>Reset</a></td>
++				<td><a href="javascript:void(0);" onClick={this.props.reset}>{Zotero.getString('lanti_config_reset')}</a></td>
+ 			</tr>
+ 		)
+ 	}
