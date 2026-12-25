@@ -7,7 +7,9 @@
 //! Copyright © 2021 Corporation for Digital Scholarship. Licensed under the GNU Affero General
 //! Public License, version 3 or later.
 
+use crate::bibtex::Comment;
 use crate::date::{MONTHS, str_to_date};
+use crate::export::Writer;
 use crate::html::unescape_html;
 use crate::item::{Creator, Item};
 use crate::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES, creator_valid_for, field_or_base_valid, item_type, primary_creator};
@@ -185,6 +187,8 @@ const DETECT_TYPES: &[&str] = &[
 /// CSL JSON files: an array of items or one item.
 pub const FORMAT: crate::Format = crate::Format { id: "csl-json", name: "CSL JSON", extensions: &["json"], detect, reader: crate::Reader::Json(read) };
 
+pub(crate) const WRITER: Writer = Writer { write: write_all, comments: false, key: true };
+
 fn has_csl_type(v: &Value) -> bool {
     v.get("type").and_then(Value::as_str).is_some_and(|t| DETECT_TYPES.contains(&t) || CSL_TYPES.iter().any(|(c, _)| *c == t))
 }
@@ -218,7 +222,7 @@ fn detect(src: &crate::Source) -> u8 {
 
 /// Every item of a CSL JSON file (`doImport`: `itemFromCSLJSON` on each). An item that isn't an
 /// object with a CSL type is a record that can't be read; the translator would refuse the file.
-pub(crate) fn read(v: &Value) -> Vec<Result<Item, String>> {
+fn read(v: &Value) -> Vec<Result<Item, String>> {
     one_or_many(v).iter().map(|v| if has_csl_type(v) { Ok(from_file(v)) } else { Err("it isn't an object with a CSL type".to_string()) }).collect()
 }
 
@@ -237,7 +241,7 @@ fn write_date(s: &str) -> Value {
 /// `itemToCSLJSON` for one item ([`Item::to_write`]), its citation key both `id` and
 /// `citation-key`. Unlike Zotero's, every ISBN is kept and the keywords are written; notes, which
 /// CSL has no place of their own for, follow `extra` in `note`.
-pub fn write(item: &Item) -> Value {
+fn write(item: &Item) -> Value {
     let ty = item.item_type.as_str();
     let mut out = serde_json::Map::new();
     out.insert("id".into(), item.get("citationKey").unwrap_or_default().into());
@@ -270,4 +274,11 @@ pub fn write(item: &Item) -> Value {
         out.insert("note".into(), notes.join("\n\n").into());
     }
     Value::Object(out)
+}
+
+fn write_all(items: &[Item], _: &[Comment]) -> String {
+    let all: Vec<Value> = items.iter().map(write).collect();
+    let mut out = serde_json::to_string_pretty(&all).unwrap_or_default();
+    out.push('\n');
+    out
 }

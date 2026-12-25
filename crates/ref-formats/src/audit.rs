@@ -180,16 +180,16 @@ pub fn read(item: &Item) -> Vec<Loss> {
     out
 }
 
-/// What `after`, read back from what was written for `before`, hasn't got. `named` says the
-/// record's key was written where the reader doesn't look for one (RIS's `ID`).
-pub fn written(before: &Item, after: &Item, named: bool) -> Vec<Loss> {
+/// What `after`, read back from what was written for `before`, hasn't got. `key` says the
+/// record's key was written where the reader looks for one: not RIS's `ID`.
+pub fn written(before: &Item, after: &Item, key: bool) -> Vec<Loss> {
     let said = Said::of(after);
     let mut out = Vec::new();
     if before.item_type != after.item_type {
         out.push(Loss::new("type", &before.item_type, Some(&after.item_type)));
     }
     for (field, value) in before.fields() {
-        if field == "citationKey" && named {
+        if field == "citationKey" && !key {
             continue;
         }
         let base = base_field(&before.item_type, field);

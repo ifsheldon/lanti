@@ -133,7 +133,8 @@ pub struct Format {
     pub id: &'static str,
     /// Its name as people know it, for messages: "RIS", "CSL JSON".
     pub name: &'static str,
-    /// Extensions its files usually have (lowercase, no dot): a tie-break, never a claim.
+    /// Extensions its files usually have (lowercase, no dot): a tie-break, never a claim. One that
+    /// is written gets the first.
     pub extensions: &'static [&'static str],
     /// How sure the content is this format: 0 is "not this format", 1 to 100 a claim (see
     /// [`FORMATS`] for the scale). It must be cheap: it reads only as far as it needs.
@@ -155,6 +156,7 @@ pub struct Format {
 /// - 1 to 49: a weak hint, for formats that can't say more.
 ///
 /// A new format is one file (`mod` it above) with a `pub const FORMAT: Format`, and one line here.
+/// One that can be written too has a `WRITER` beside it, and is an [`export::Target`].
 pub const FORMATS: &[Format] = &[
     bibtex_item::FORMAT,
     ris::FORMAT,

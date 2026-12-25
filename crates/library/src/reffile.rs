@@ -135,9 +135,8 @@ impl RefFile {
 
     fn from_bib_text(text: String, coding: Coding) -> RefFile {
         let loose = bibtex::parse_loose(&text);
-        let format = lanti_ref_formats::FORMATS.iter().find(|f| f.id == Target::Bibtex.id()).unwrap_or(&lanti_ref_formats::FORMATS[0]);
         let entries = shown(&loose, text.contains('\r'));
-        RefFile { format, whole: bibtex::inherit(&entries), entries, unread: broken(&loose), body: Body::Bib { text, coding, loose } }
+        RefFile { format: &bibtex_item::FORMAT, whole: bibtex::inherit(&entries), entries, unread: broken(&loose), body: Body::Bib { text, coding, loose } }
     }
 
     /// The records with what they have from the entry their `crossref` names (its year, its

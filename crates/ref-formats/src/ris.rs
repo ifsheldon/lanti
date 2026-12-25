@@ -9,6 +9,7 @@
 //! key as `ID`, `extra` as `M2`, an editor of a type RIS gives none as `ED`.
 
 use crate::date::{run_together, str_to_date};
+use crate::export::Writer;
 use crate::fieldmap::{self, Map, by, by_default};
 use crate::html::{note_html, unescape_html};
 use crate::ids::clean_doi;
@@ -23,6 +24,9 @@ use std::borrow::Cow;
 use std::sync::OnceLock;
 
 pub const FORMAT: Format = Format { id: "ris", name: "RIS", extensions: &["ris", "txt"], detect, reader: Reader::Text(read) };
+
+/// The key goes into `ID`, which the translator doesn't read.
+pub(crate) const WRITER: Writer = Writer { write: |items, _| items.iter().map(write).collect(), comments: false, key: false };
 
 /// `detectImport`: one of the first five lines with something on them starts `TY  - `.
 fn detect(src: &Source) -> u8 {

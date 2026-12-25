@@ -7,7 +7,7 @@
 use crate::audit::{self, Loss};
 use crate::bibtex::Comment;
 use crate::item::Item;
-use crate::{bibtex_item, csl, endnote_xml, ris, xml};
+use crate::{Format, Source, bibtex_item, csl, endnote_xml, ris};
 
 /// A format that can be written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,32 +18,45 @@ pub enum Target {
     EndnoteXml,
 }
 
+/// How a format is written: the `WRITER` beside its `FORMAT`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Writer {
+    /// The items, each as [`Item::to_write`] makes it, as a file; the comments are written where it
+    /// can hold them.
+    pub write: fn(&[Item], &[Comment]) -> String,
+    /// Whether its files can hold comments.
+    pub comments: bool,
+    /// Whether a record's key is written where the reader looks for one.
+    pub key: bool,
+}
+
 impl Target {
     pub const ALL: [Target; 4] = [Target::Bibtex, Target::Ris, Target::CslJson, Target::EndnoteXml];
 
+    /// BibTeX has no writer of files: it is written entry by entry ([`crate::to_bibtex`]), the
+    /// keys the library's to make (spec 4.1).
+    fn format(self) -> (&'static Format, Option<&'static Writer>) {
+        match self {
+            Target::Bibtex => (&bibtex_item::FORMAT, None),
+            Target::Ris => (&ris::FORMAT, Some(&ris::WRITER)),
+            Target::CslJson => (&csl::FORMAT, Some(&csl::WRITER)),
+            Target::EndnoteXml => (&endnote_xml::FORMAT, Some(&endnote_xml::WRITER)),
+        }
+    }
+
     /// The id of the format in [`crate::FORMATS`].
     pub fn id(self) -> &'static str {
-        match self {
-            Target::Bibtex => "bibtex",
-            Target::Ris => "ris",
-            Target::CslJson => "csl-json",
-            Target::EndnoteXml => "endnote-xml",
-        }
+        self.format().0.id
     }
 
     /// Its name as people know it.
     pub fn name(self) -> &'static str {
-        crate::FORMATS.iter().find(|f| f.id == self.id()).map_or_else(|| self.id(), |f| f.name)
+        self.format().0.name
     }
 
     /// What its files are called: `bib`.
     pub fn extension(self) -> &'static str {
-        match self {
-            Target::Bibtex => "bib",
-            Target::Ris => "ris",
-            Target::CslJson => "json",
-            Target::EndnoteXml => "xml",
-        }
+        self.format().0.extensions.first().copied().unwrap_or_default()
     }
 
     pub fn from_extension(ext: &str) -> Option<Target> {
@@ -52,63 +65,31 @@ impl Target {
 
     /// Whether its files can hold comments.
     pub fn has_comments(self) -> bool {
-        matches!(self, Target::Bibtex | Target::EndnoteXml)
+        self.format().1.is_none_or(|w| w.comments)
     }
 }
 
 /// What writing this item as `target` would lose: it is written, read back and compared.
 pub fn loses(item: &Item, target: Target) -> Vec<Loss> {
+    let (format, writer) = target.format();
     let before = item.to_write();
-    let first = |read: Vec<Result<Item, String>>| read.into_iter().next().and_then(Result::ok);
-    let after = match target {
-        Target::Bibtex => Some(bibtex_item::read(&crate::to_bibtex(item))),
-        Target::Ris => first(ris::read(&ris::write(&before).replace("\r\n", "\n"))),
-        Target::CslJson => first(csl::read(&csl::write(&before))),
-        Target::EndnoteXml => xml::parse_file(&format!("<xml><records>{}</records></xml>", endnote_xml::write(&before))).ok().and_then(|doc| first(endnote_xml::read(&doc))),
+    let after = match writer {
+        None => Some(bibtex_item::read(&crate::to_bibtex(item))),
+        Some(w) => {
+            let text = (w.write)(std::slice::from_ref(&before), &[]).replace("\r\n", "\n");
+            format.reader.items(&Source::new(text.as_bytes(), Some(&text), None)).and_then(|read| read.into_iter().next()?.ok())
+        }
     };
     let mut after = after.unwrap_or_default();
     after.base_done();
-    // BibTeX's key is the caller's to make (spec 4.1).
-    audit::written(&before, &after.to_write(), matches!(target, Target::Ris | Target::Bibtex))
+    audit::written(&before, &after.to_write(), writer.is_some_and(|w| w.key))
 }
 
-/// The items as a file of `target`'s. For BibTeX use [`crate::to_bibtex`], entry by entry: the keys
-/// are the library's to make. `comments` are written where they can be.
+/// The items as a file of `target`'s, the comments where it can hold them. For
+/// BibTeX the entries alone, their keys the items' own.
 pub fn write(items: &[Item], comments: &[Comment], target: Target) -> String {
-    match target {
-        Target::Bibtex => items.iter().map(|i| crate::to_bibtex(i).to_canonical()).collect::<Vec<_>>().join("\n"),
-        Target::Ris => items.iter().map(|i| ris::write(&i.to_write())).collect(),
-        Target::CslJson => {
-            let all: Vec<_> = items.iter().map(|i| csl::write(&i.to_write())).collect();
-            let mut out = serde_json::to_string_pretty(&all).unwrap_or_default();
-            out.push('\n');
-            out
-        }
-        Target::EndnoteXml => {
-            let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xml><records>\n");
-            let said = |out: &mut String, at: usize| {
-                for c in comments.iter().filter(|c| c.entry == at) {
-                    out.push_str("<!-- ");
-                    // `--` can't be in an XML comment: no reader takes the file.
-                    let mut dash = false;
-                    for c in c.text.chars().filter(|c| xml::allowed(*c)) {
-                        if dash && c == '-' {
-                            out.push(' ');
-                        }
-                        dash = c == '-';
-                        out.push(c);
-                    }
-                    out.push_str(" -->\n");
-                }
-            };
-            for (i, item) in items.iter().enumerate() {
-                said(&mut out, i);
-                out.push_str(&endnote_xml::write(&item.to_write()));
-                out.push('\n');
-            }
-            said(&mut out, items.len());
-            out.push_str("</records></xml>\n");
-            out
-        }
+    match target.format().1 {
+        None => items.iter().map(|i| crate::to_bibtex(i).to_canonical()).collect::<Vec<_>>().join("\n"),
+        Some(w) => (w.write)(&items.iter().map(Item::to_write).collect::<Vec<_>>(), comments),
     }
 }

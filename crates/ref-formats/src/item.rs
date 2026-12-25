@@ -50,7 +50,7 @@ pub struct Attachment {
 }
 
 /// A bibliographic record the way Zotero holds one: an item type from Zotero's schema
-/// (`journalArticle`, `book`; [`crate::schema::ITEM_TYPES`]), fields by Zotero's names
+/// (`journalArticle`, `book`; [`crate::schema::ItemType`]), fields by Zotero's names
 /// (`title`, `publicationTitle`, `DOI`), creators with their roles, tags (the publisher's
 /// keywords), notes, and links to files. Every reader in this crate produces one;
 /// [`crate::to_bibtex`] writes one as BibTeX.
