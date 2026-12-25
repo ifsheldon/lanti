@@ -3026,6 +3026,7 @@ library-select-item = 选择一个条目以查看详细信息。
 library-doi = DOI
 library-url = 网址
 library-field-empty = 未填写
+library-all-authors = 显示全部 { $count } 位作者
 library-citation-key = 引用键
 library-copy-key = 拷贝引用键
 library-copy-bibtex = 拷贝 BibTeX

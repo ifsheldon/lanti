@@ -3326,6 +3326,7 @@ library-select-item = Seleziona un elemento per vederne i dettagli.
 library-doi = DOI
 library-url = URL
 library-field-empty = Vuoto
+library-all-authors = Mostra tutti i { $count } autori
 library-citation-key = Chiave di citazione
 library-copy-key = Copia chiave di citazione
 library-copy-bibtex = Copia BibTeX

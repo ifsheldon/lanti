@@ -152,6 +152,9 @@ pub(super) fn take(s: &mut App, w: &Went) {
     st.blank.went(w);
     st.ingest.went(st.current.as_deref(), w);
     st.exchange.went(w);
+    if let Some(dir) = &mut st.all_authors {
+        w.follow(dir);
+    }
     if let Some(i) = &mut st.folder {
         i.went(w);
     }

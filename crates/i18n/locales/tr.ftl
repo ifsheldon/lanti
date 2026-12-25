@@ -3243,6 +3243,7 @@ library-select-item = Ayrıntılarını görmek için bir öğe seçin.
 library-doi = DOI
 library-url = URL
 library-field-empty = Boş
+library-all-authors = { $count } yazarın tümünü göster
 library-citation-key = Atıf anahtarı
 library-copy-key = Atıf anahtarını kopyala
 library-copy-bibtex = BibTeX’i kopyala

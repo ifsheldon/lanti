@@ -3044,6 +3044,7 @@ library-select-item = 항목을 선택하면 세부 정보가 표시됩니다.
 library-doi = DOI
 library-url = URL
 library-field-empty = 비어 있음
+library-all-authors = 저자 { $count }명 모두 보기
 library-citation-key = 인용 키
 library-copy-key = 인용 키 복사
 library-copy-bibtex = BibTeX 복사

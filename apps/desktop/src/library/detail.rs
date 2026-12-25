@@ -21,6 +21,9 @@ pub const KEY_FIELD: &str = "library-key-field";
 pub const TAG_FIELD: &str = "library-tag-field";
 /// The labels' column: wide enough for the longest label in most languages, which wrap past it.
 pub(super) const LABEL_W: f32 = 96.0;
+/// How many authors show before the rest is asked for: a paper of a large collaboration has
+/// thousands, and the fields below them were pages away.
+const AUTHORS: usize = 20;
 
 /// The selected item's files under `assets/`, listed once per selection and per change to the
 /// items (the watcher's re-read of its folder bumps the revision), not on every build of the
@@ -116,11 +119,13 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             grid = grid.child(pair(TYPE, &detail_fields::name(TYPE), kind_field(&e.kind, k, dark), k));
         }
         for (at, field) in usual(e).into_iter().filter(|(at, _)| f.shows(at, true)) {
+            let mut more = None;
             let value = match at {
                 "author" => {
-                    let a = e.authors();
-                    let a = if a.is_empty() { e.editors() } else { a };
-                    a.iter().map(lanti_library::Person::display).collect::<Vec<_>>().join("; ")
+                    let a = e.people();
+                    let all = a.len() <= AUTHORS || s.library.all_authors.as_ref() == Some(&item.dir) || s.library.edits.get(&item.dir, &What::Field(field.to_string())).is_some();
+                    more = (!all).then_some(a.len());
+                    a.iter().take(if all { a.len() } else { AUTHORS }).map(lanti_library::Person::display).collect::<Vec<_>>().join("; ")
                 }
                 "year" => e.year().unwrap_or_default(),
                 detail_fields::VENUE => e.venue().unwrap_or_default(),
@@ -130,7 +135,12 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             // A book's publisher or a thesis's school stands there too, by its own name.
             let own = at == detail_fields::VENUE && !matches!(field, "journal" | "journaltitle" | "booktitle");
             let label = detail_fields::name(if own { field } else { at });
-            grid = grid.child(pair(at, &label, editable(s, item, field, &label, value, font, tk.text, k), k));
+            let value = editable(s, item, field, &label, value, font, tk.text, k);
+            let value = match more {
+                Some(n) => col().w_full().gap(4.0).child(value).child(row().child(all_authors(&item.dir, n, k))),
+                None => value,
+            };
+            grid = grid.child(pair(at, &label, value, k));
         }
         // The rest of the entry, edited in place too: data, so the names are BibTeX's own.
         for field in f.others(item, by_hand) {
@@ -202,6 +212,13 @@ fn pair(id: &str, label: &str, value: El, k: &Kit) -> El {
     // and never runs into the value.
     let words = field_menu(text(label.to_string()).font(k.ty.ui).color(c.text_muted).wrap_anywhere().w(LABEL_W).py(4.0), id);
     row().w_full().gap(12.0).items_start().child(words).child(col().grow(1.0).shrink().min_w(0.0).child(value))
+}
+
+/// The rest of the `n` authors of the item in `dir`, on asking.
+fn all_authors(dir: &Path, n: usize, k: &Kit) -> El {
+    let dir = dir.to_path_buf();
+    let show = Button::new(t::library_all_authors(n as u64)).variant(ButtonVariant::Ghost).control_size(ControlSize::Small);
+    show.on_press(move |s: &mut App, _tx: &mut Tx| s.library.all_authors = Some(dir.clone())).build(k).key("library-all-authors")
 }
 
 fn section(id: &str, body: El, k: &Kit) -> El {

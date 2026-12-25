@@ -3052,6 +3052,7 @@ library-select-item = Pilih item untuk melihat detailnya.
 library-doi = DOI
 library-url = URL
 library-field-empty = Kosong
+library-all-authors = Tampilkan semua { $count } penulis
 library-citation-key = Kunci sitasi
 library-copy-key = Salin kunci sitasi
 library-copy-bibtex = Salin BibTeX

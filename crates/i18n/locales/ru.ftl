@@ -3453,6 +3453,7 @@ library-select-item = Выберите запись, чтобы увидеть �
 library-doi = DOI
 library-url = URL
 library-field-empty = Пусто
+library-all-authors = Показать всех авторов: { $count }
 library-citation-key = Ключ цитирования
 library-copy-key = Скопировать ключ цитирования
 library-copy-bibtex = Скопировать BibTeX

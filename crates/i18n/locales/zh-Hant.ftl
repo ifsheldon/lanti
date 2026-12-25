@@ -3042,6 +3042,7 @@ library-select-item = 選擇一個條目以檢視詳細資訊。
 library-doi = DOI
 library-url = 網址
 library-field-empty = 未填寫
+library-all-authors = 顯示全部 { $count } 位作者
 library-citation-key = 引用鍵
 library-copy-key = 拷貝引用鍵
 library-copy-bibtex = 拷貝 BibTeX

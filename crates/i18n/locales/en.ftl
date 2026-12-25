@@ -5094,6 +5094,8 @@ library-doi = DOI
 library-url = URL
 # Library view: what a screen reader says for a details field that has no value (DOI, URL and the like), shown as blank space.
 library-field-empty = Empty
+# Library view: in the details, under the first authors of an item with very many: a button that shows them all. $count is how many there are, always more than 20.
+library-all-authors = Show all { $count } authors
 # Library view: details field: the key a LaTeX document cites the item by.
 library-citation-key = Citation key
 # Library view: button beside it, and command: copies the citation key.

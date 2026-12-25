@@ -3249,6 +3249,7 @@ library-select-item = विवरण देखने के लिए कोई
 library-doi = DOI
 library-url = URL
 library-field-empty = खाली
+library-all-authors = सभी { $count } लेखक दिखाएँ
 library-citation-key = उद्धरण कुंजी
 library-copy-key = उद्धरण कुंजी कॉपी करें
 library-copy-bibtex = BibTeX कॉपी करें
