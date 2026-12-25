@@ -18,57 +18,22 @@ mod schema;
 pub use schema::VERSION as SCHEMA_VERSION;
 
 pub use lanti_library::dirs::app_state_dir;
+
+/// The store's own codes, beside `io` and `invalid_argument`: `corrupt` (not a database, or not this
+/// store's, or a page that doesn't read: move it aside and start again); `locked` (another process
+/// kept it busy writing for longer than a statement waits, about two seconds); `newer_schema` (a
+/// newer build wrote it: leave it alone); `no_such_task`; `engine` (any other failure inside the
+/// database engine).
+pub use lanti_library::{Error, Result};
+
 pub use lanti_library::reading::{RECENT_SEARCHES, ReadingStatus, reading_status};
 
 use engine::{Db, Val};
+use lanti_library::kept::{Kept, Of};
 use lanti_library::reading::read_elsewhere;
 use lanti_library::time::now;
-use std::fmt;
 use std::fs::File;
 use std::path::{Path, PathBuf};
-
-/// A failed store operation: a stable plain-word `code`, a message for people, and the file.
-#[derive(Debug, Clone)]
-pub struct Error {
-    /// `io`; `corrupt` (not a database, or not this store's, or a page that doesn't read: move it
-    /// aside and start again); `locked` (another process kept it busy writing for longer than a
-    /// statement waits, about two seconds); `newer_schema` (a newer build wrote it: leave it
-    /// alone); `invalid_argument`; `no_such_task`; `engine` (any other failure inside the
-    /// database engine).
-    pub code: &'static str,
-    pub message: String,
-    pub path: Option<PathBuf>,
-}
-
-pub type Result<T> = std::result::Result<T, Error>;
-
-impl Error {
-    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Self { code, message: message.into(), path: None }
-    }
-
-    pub fn at(mut self, path: impl AsRef<Path>) -> Self {
-        if self.path.is_none() {
-            self.path = Some(path.as_ref().to_path_buf());
-        }
-        self
-    }
-
-    fn io(path: &Path, e: std::io::Error) -> Self {
-        Self::new("io", e.to_string()).at(path)
-    }
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.path {
-            Some(p) => write!(f, "{}: {}", p.display(), self.message),
-            None => f.write_str(&self.message),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
 
 /// The hash must be the library's form (`blake3:` and 64 lowercase hex digits): one attachment,
 /// one row, however its hash was spelled.
@@ -326,14 +291,17 @@ impl Store {
     /// `page` in another program: kept unless there is a place for it already. One the store has
     /// nothing of gets [`read_elsewhere`]'s status too.
     pub fn read_to(&self, project: &Path, hash: &str, page: u32, added: Option<i64>) -> Result<()> {
-        let kept = self.attachment(hash)?;
-        if kept.is_none() {
-            self.set_status(hash, read_elsewhere(added, self.seen_at(project)?.unwrap_or(i64::MAX)))?;
-        }
-        if kept.is_none_or(|a| a.position.is_none()) {
-            self.set_position(hash, Position { page, offset: 0.0 })?;
-        }
-        Ok(())
+        // One step: the paper may be opened in another window or program meanwhile.
+        self.db.tx(|_| {
+            let kept = self.attachment(hash)?;
+            if kept.is_none() {
+                self.set_status(hash, read_elsewhere(added, self.seen_at(project)?.unwrap_or(i64::MAX)))?;
+            }
+            if kept.is_none_or(|a| a.position.is_none()) {
+                self.set_position(hash, Position { page, offset: 0.0 })?;
+            }
+            Ok(())
+        })
     }
 
     pub fn set_status(&self, hash: &str, s: ReadingStatus) -> Result<()> {
@@ -389,23 +357,21 @@ impl Store {
         Ok(())
     }
 
-    /// The item's key changed from `old` to `new` (after `lib rename`): its row moves. A row
-    /// already under `new` (left by an item that no longer exists) is replaced. Whether a row moved.
-    pub fn rename_item(&self, project: &Path, old: &str, new: &str) -> Result<bool> {
-        let sql = "UPDATE OR REPLACE item SET key = ?3 WHERE project = ?1 AND key = ?2";
-        Ok(self.db.exec(sql, vec![project_key(project).into(), old.into(), new.into()])? > 0)
-    }
-
-    /// The item `old` of the project `from` was copied or moved (`moved`) into the project `to`, as
-    /// `new`: its fetched BibTeX goes with it, and a move leaves no row behind.
-    pub fn carry_item(&self, from: &Path, old: &str, to: &Path, new: &str, moved: bool) -> Result<()> {
-        if let Some(bibtex) = self.item(from, old)?.and_then(|i| i.fetched) {
-            self.set_fetched(to, new, &bibtex)?;
-        }
-        if moved {
-            self.forget_item(from, old)?;
-        }
-        Ok(())
+    /// What an operation on a project's items makes of their rows, all or none. One that comes to
+    /// where a row is already (left by an item that no longer exists) replaces it.
+    pub fn keep(&self, kept: &[Kept]) -> Result<()> {
+        let from_to = |from: &Of, to: &Of| vec![project_key(&from.project).into(), from.key.as_str().into(), project_key(&to.project).into(), to.key.as_str().into()];
+        self.db.tx(|db| {
+            kept.iter().try_for_each(|k| match k {
+                Kept::Fetched(of, bibtex) => self.set_fetched(&of.project, &of.key, bibtex),
+                Kept::Moved { from, to } => db.exec("UPDATE OR REPLACE item SET project = ?3, key = ?4 WHERE project = ?1 AND key = ?2", from_to(from, to)).map(drop),
+                Kept::Copied { from, to } => {
+                    let sql = "INSERT OR REPLACE INTO item (project, key, fetched, fetched_at, checked_at) SELECT ?3, ?4, fetched, fetched_at, checked_at FROM item WHERE project = ?1 AND key = ?2";
+                    db.exec(sql, from_to(from, to)).map(drop)
+                }
+                Kept::Gone(of) => self.forget_item(&of.project, &of.key).map(drop),
+            })
+        })
     }
 
     /// Drop the item's row (the item was deleted). Whether there was one.

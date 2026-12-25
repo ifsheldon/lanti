@@ -9,14 +9,15 @@
 //! Hidden folders (`.git`) are skipped, and symbolic links to folders aren't followed (a link
 //! back up would loop).
 
-use crate::item::{BIB_FILE, Item};
+use crate::Collection;
+use crate::item::{BIB_FILE, Item, is_item};
 use crate::key;
 use crate::link::{self, LINK_FILE, Link, State};
+use crate::parallel::par_map;
 use crate::project::Project;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Clone, Debug)]
 pub struct Library {
@@ -27,20 +28,40 @@ pub struct Library {
     pub problems: Vec<ScanProblem>,
     /// Every collection folder, empty ones too, as the parts between its reference directory
     /// and it, by path: a collection tree shows those with no items yet.
-    pub collections: Vec<Vec<String>>,
+    pub collections: Vec<Collection>,
     /// Every link, by folder, those that lead nowhere too.
     pub links: Vec<Link>,
 }
 
+/// Why the scan passed a folder over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Passed {
+    /// A reference directory that isn't there.
+    RefsMissing,
+    /// A reference directory inside another.
+    RefsNested,
+    /// The system doesn't let it be read.
+    Unreadable,
+}
+
+impl Passed {
+    pub fn code(self) -> &'static str {
+        match self {
+            Passed::RefsMissing => "refs_missing",
+            Passed::RefsNested => "refs_nested",
+            Passed::Unreadable => "unreadable",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScanProblem {
-    /// `refs_missing`, `refs_nested` or `unreadable`.
-    pub code: &'static str,
+    pub why: Passed,
     pub path: PathBuf,
     pub message: String,
     /// The system's own number for it, when the system said no.
     pub os_error: Option<i32>,
-    /// `refs_missing` where adding a paper makes the folder: the first reference directory, with
+    /// A missing one where adding a paper makes the folder: the first reference directory, with
     /// nothing at its path. A clone of a project with no items yet is like this (git keeps no
     /// empty folder). A link whose target is away (a drive not connected) isn't.
     pub made_by_adding: bool,
@@ -51,55 +72,13 @@ impl ScanProblem {
     /// so, or it looks as if they were gone. (One reference directory inside another hides
     /// nothing.)
     pub fn hides_items(&self) -> bool {
-        self.code != "refs_nested"
+        self.why != Passed::RefsNested
     }
 
     /// For what can't be told without the items it hides.
     fn error(&self) -> crate::Error {
         crate::Error { os_error: self.os_error, ..crate::Error::new("io", self.message.clone()).at(&self.path) }
     }
-}
-
-/// `f` over `items` on up to `threads` threads, results in order.
-pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get).min(16).min(items.len().div_ceil(32));
-    // Small batches: cheap to hand out, and the last thread isn't left with a long tail.
-    spread(items, threads, 16, f)
-}
-
-/// `f` over `items` on `threads` threads, each taking `batch` of them at a time; results in order.
-pub(crate) fn spread<T: Sync, R: Send>(items: &[T], threads: usize, batch: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    if threads <= 1 {
-        return items.iter().map(f).collect();
-    }
-    let next = AtomicUsize::new(0);
-    let mut out: Vec<Option<R>> = Vec::from_fn(items.len(), |_| None);
-    let chunks: Vec<Vec<(usize, R)>> = std::thread::scope(|s| {
-        let handles: Vec<_> = (0..threads)
-            .map(|_| {
-                s.spawn(|| {
-                    let mut got = Vec::new();
-                    loop {
-                        let start = next.fetch_add(batch, Ordering::Relaxed);
-                        if start >= items.len() {
-                            break;
-                        }
-                        for (i, it) in items.iter().enumerate().skip(start).take(batch) {
-                            got.push((i, f(it)));
-                        }
-                    }
-                    got
-                })
-            })
-            .collect();
-        // A worker's panic goes on here: its results missing, the list would be out of step.
-        handles.into_iter().map(|h| h.join().unwrap_or_else(|p| std::panic::resume_unwind(p))).collect()
-    });
-    for (i, r) in chunks.into_iter().flatten() {
-        out[i] = Some(r);
-    }
-    // Every index was handed to a worker, and every worker finished: none is left `None`.
-    out.into_iter().flatten().collect()
 }
 
 enum Child {
@@ -120,7 +99,7 @@ fn list_dir(dir: &Path, known: &HashSet<&Path>) -> std::io::Result<Vec<Child>> {
             continue;
         }
         let path = e.path();
-        if known.contains(path.as_path()) || path.join(BIB_FILE).is_file() {
+        if known.contains(path.as_path()) || is_item(&path) {
             out.push(Child::Item(path));
         } else if path.join(LINK_FILE).is_file() {
             out.push(Child::Link(path));
@@ -132,13 +111,13 @@ fn list_dir(dir: &Path, known: &HashSet<&Path>) -> std::io::Result<Vec<Child>> {
 }
 
 /// An item folder found: its reference directory, collection and path.
-type ItemDir = (String, Vec<String>, PathBuf);
+type ItemDir = (String, Collection, PathBuf);
 
 /// The reference directories a scan walks, as the project names them and where they are. One
 /// inside another (`refs/sub` beside `refs`, or a second name for one through a link) adds
 /// nothing: its items are found from the outer one, and walking it too would list them twice
-/// (and call every key a duplicate); it is left out with a `refs_nested` problem. One that
-/// isn't there is left out with `refs_missing`, one the system keeps us out of with `unreadable`.
+/// (and call every key a duplicate); it is left out with a problem that says so, as is one
+/// that isn't there and one the system keeps us out of.
 fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(String, PathBuf)> {
     let dirs = project.refs_dirs();
     let real: Vec<PathBuf> = dirs.iter().map(|(_, p)| p.canonicalize().unwrap_or_else(|_| p.clone())).collect();
@@ -146,7 +125,7 @@ fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(Strin
     for ((n, (name, path)), mine) in dirs.into_iter().enumerate().zip(&real) {
         let outer = real.iter().enumerate().find(|&(o, r)| o != n && mine.starts_with(r) && (mine != r || o < n)).map(|(o, _)| o);
         if let Some(within) = outer.and_then(|o| project.config.refs.get(o)) {
-            problems.push(ScanProblem { code: "refs_nested", message: format!("the reference directory {name} is inside {within}, which lists its items already; take it out of the project file"), path, os_error: None, made_by_adding: false });
+            problems.push(ScanProblem { why: Passed::RefsNested, message: format!("the reference directory {name} is inside {within}, which lists its items already; take it out of the project file"), path, os_error: None, made_by_adding: false });
             continue;
         }
         let there = std::fs::metadata(&path);
@@ -154,10 +133,10 @@ fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(Strin
         match there {
             Ok(m) if m.is_dir() => out.push((name, path)),
             // There, but the system doesn't let us look: not the same as gone.
-            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => problems.push(ScanProblem { code: "unreadable", message: e.to_string(), path, os_error, made_by_adding: false }),
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => problems.push(ScanProblem { why: Passed::Unreadable, message: e.to_string(), path, os_error, made_by_adding: false }),
             _ => {
                 let made_by_adding = n == 0 && std::fs::symlink_metadata(&path).is_err();
-                problems.push(ScanProblem { code: "refs_missing", message: format!("the reference directory {name} isn't there"), path, os_error, made_by_adding });
+                problems.push(ScanProblem { why: Passed::RefsMissing, message: format!("the reference directory {name} isn't there"), path, os_error, made_by_adding });
             }
         }
     }
@@ -169,7 +148,7 @@ struct Found {
     items: Vec<ItemDir>,
     links: Vec<ItemDir>,
     /// `Library::collections`.
-    collections: Vec<Vec<String>>,
+    collections: Vec<Collection>,
 }
 
 fn find_all(project: &Project, problems: &mut Vec<ScanProblem>, known: &HashSet<&Path>) -> Found {
@@ -177,7 +156,7 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>, known: &HashSet<
     let mut links = Vec::new();
     let mut collections = Vec::new();
     // One level of folders at a time, each level's folders listed in parallel.
-    let mut level: Vec<(String, Vec<String>, PathBuf)> = walked_refs(project, problems).into_iter().map(|(name, path)| (name, Vec::new(), path)).collect();
+    let mut level: Vec<ItemDir> = walked_refs(project, problems).into_iter().map(|(name, path)| (name, Collection::default(), path)).collect();
     while !level.is_empty() {
         let listed = par_map(&level, |(_, _, dir)| list_dir(dir, known));
         let mut next = Vec::new();
@@ -189,15 +168,14 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>, known: &HashSet<
                             Child::Item(p) => found.push((refs.clone(), coll.clone(), p)),
                             Child::Link(p) => links.push((refs.clone(), coll.clone(), p)),
                             Child::Collection(p, name) => {
-                                let mut c2 = coll.clone();
-                                c2.push(name);
+                                let c2 = coll.child(name);
                                 collections.push(c2.clone());
                                 next.push((refs.clone(), c2, p));
                             }
                         }
                     }
                 }
-                Err(e) => problems.push(ScanProblem { code: "unreadable", message: e.to_string(), path: dir, os_error: e.raw_os_error(), made_by_adding: false }),
+                Err(e) => problems.push(ScanProblem { why: Passed::Unreadable, message: e.to_string(), path: dir, os_error: e.raw_os_error(), made_by_adding: false }),
             }
         }
         level = next;
@@ -214,7 +192,7 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>, known: &HashSet<
 fn read_links(project: &Project, found: &[ItemDir], here: impl Fn(&Path) -> bool + Sync) -> Vec<Link> {
     par_map(found, |(refs, coll, dir)| {
         let mut l = Link::load(dir.clone(), refs.clone(), coll.clone());
-        let item = |t: &Path| is_real_dir(t) && t.join(BIB_FILE).is_file();
+        let item = |t: &Path| is_real_dir(t) && is_item(t);
         if l.target.as_deref().is_some_and(|t| !here(t) && !item(t))
             && let Some(t) = l.real_target().filter(|t| here(t) || item(t))
         {
@@ -421,8 +399,7 @@ impl Library {
             dirs.extend(self.collections.iter().map(|c| c.iter().fold(refs.clone(), |d, p| d.join(p))));
             dirs.push(refs);
         }
-        let half = |n: &str| n.starts_with('.') && n.ends_with(crate::rename::RENAMING) || n.starts_with(crate::transfer::MOVING) && n.ends_with(".tmp");
-        let mut found: Vec<PathBuf> = par_map(&dirs, |d| std::fs::read_dir(d).into_iter().flatten().flatten().filter(|e| half(&e.file_name().to_string_lossy())).map(|e| e.path()).collect::<Vec<_>>()).into_iter().flatten().collect();
+        let mut found: Vec<PathBuf> = par_map(&dirs, |d| std::fs::read_dir(d).into_iter().flatten().flatten().filter(|e| crate::hidden::is_left_half_way(&e.file_name().to_string_lossy())).map(|e| e.path()).collect::<Vec<_>>()).into_iter().flatten().collect();
         found.sort();
         found
     }
@@ -447,18 +424,23 @@ impl Library {
         keys
     }
 
+    /// The item `k` names (case ignored): one, else `no_such_item`, or `duplicate_key` when two
+    /// folders hold it.
+    pub fn find(&self, k: &str) -> crate::Result<&Item> {
+        only(&self.project, k, self.items.iter().filter(|i| key::same(&i.key, k)).collect(), &self.problems)
+    }
+
     /// The collection the person names by `path` (`a/b`), spelled as its folders are: a name in
     /// another case, or with its accents written another way, is that collection, as it is for what
     /// is put into one ([`crate::collection::target`]). As given when there is none. Everything
     /// that works on a collection there already takes it from here.
-    pub fn collection(&self, path: &str) -> crate::Result<Vec<String>> {
-        let given = crate::transfer::parse_collection(path)?;
+    pub fn collection(&self, path: &str) -> crate::Result<Collection> {
+        let given = Collection::parse(path)?;
         if self.collections.contains(&given) {
             return Ok(given);
         }
-        let folded = |c: &[String]| c.iter().map(|p| crate::collection::folded(p)).collect::<Vec<_>>();
-        let want = folded(&given);
-        Ok(self.collections.iter().find(|c| c.len() == want.len() && folded(c) == want).cloned().unwrap_or(given))
+        let want = given.folded();
+        Ok(self.collections.iter().find(|c| c.folded() == want).cloned().unwrap_or(given))
     }
 
     /// Whether a key is taken anywhere in the project, without case ([`key::same`]).
@@ -525,7 +507,7 @@ pub struct Places {
 
 /// The reference directories `problems` says aren't there.
 fn missing(problems: &[ScanProblem]) -> impl Iterator<Item = &PathBuf> {
-    problems.iter().filter(|p| p.code == "refs_missing").map(|p| &p.path)
+    problems.iter().filter(|p| p.why == Passed::RefsMissing).map(|p| &p.path)
 }
 
 /// What a change at a path is, by the scan's rules ([`Places::changed`]).
@@ -583,7 +565,7 @@ impl Places {
                 return None;
             }
         }
-        if !is_real_dir(dir) || !dir.join(BIB_FILE).is_file() || in_another_case(dir, parts.len()) {
+        if !is_real_dir(dir) || !is_item(dir) || in_another_case(dir, parts.len()) {
             return None;
         }
         Some(Item::load(dir, refs, between.iter().map(|p| p.to_string_lossy().into_owned()).collect()))
@@ -598,7 +580,7 @@ impl Places {
         let mut at = root.to_path_buf();
         for p in &parts {
             at.push(p);
-            if was_item(&at) || at.join(BIB_FILE).is_file() {
+            if was_item(&at) || is_item(&at) {
                 return Changed::Item(at);
             }
             // A link made or changed: which items are in which collections did.

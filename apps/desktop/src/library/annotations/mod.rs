@@ -38,8 +38,8 @@ use crate::app::App;
 use reader_i18n::t;
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Annotation, AnnotationFile};
-use lanti_library_pdf::markup::{self as records, PageMap};
-use reader_ops::edit::{EditDoc, Op, OpResult};
+use lanti_library_pdf::markup::{Layer, PageMap};
+use reader_ops::edit::EditDoc;
 use reader_ops::pdf::Ref;
 use rune::El;
 use rune_kit::Kit;
@@ -349,7 +349,7 @@ fn read(s: &mut App, i: usize, own: Option<&str>) -> bool {
 
 /// What tab `i` shows of its annotations, drawn again from `list`: the layer replaced, the
 /// picked annotation kept if it's still there. Each is drawn on the page its page of the
-/// attachment is now (`records::layer_ops`), so deleting, inserting or moving pages in the tab
+/// attachment is now (`Layer`), so deleting, inserting or moving pages in the tab
 /// moves the annotations with them.
 fn draw(s: &mut App, i: usize) {
     // Another view drew them already, and they come with its edits (`take`).
@@ -366,22 +366,16 @@ fn draw(s: &mut App, i: usize) {
     }
     let (file, list, hidden) = (m.file.clone(), Rc::clone(&m.shown.list), Rc::clone(&m.shown.hidden));
     let Some(ed) = crate::edit::editor_at(s, i) else { return };
-    let ops = records::layer_ops(&ed.doc, &list, &file, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
-    let pages: Vec<usize> = ops.iter().map(|(_, op)| if let Op::AddMarkup { page, .. } = op { *page } else { 0 }).collect();
-    let (ids, ops): (Vec<String>, Vec<Op>) = ops.into_iter().unzip();
-    let n = ops.len();
-    let results = match ed.doc.set_layer(ops) {
+    let layer = Layer::of(&ed.doc, &list, &file, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
+    let drawn = match layer.lay(&mut ed.doc) {
         Ok(r) => r,
         Err(e) => {
             s.edit.error = Some(t::library_couldnt_save_annotation(e));
             return;
         }
     };
-    let map = (ed.doc.revision(), PageMap::of(&ed.doc));
-    let refs: Rc<[Known]> = results.into_iter().zip(ids).zip(pages).filter_map(|((r, id), page)| match r {
-        Ok(OpResult::Annot(r)) => Some((r, id.into(), page)),
-        _ => None,
-    }).collect();
+    let (map, n) = ((ed.doc.revision(), PageMap::of(&ed.doc)), ed.doc.layer().len());
+    let refs: Rc<[Known]> = drawn.into_iter().map(|(id, page, r)| (r, id.into(), page)).collect();
     let Some(m) = mode_mut(s, i) else { return };
     let old = std::mem::replace(&mut m.shown.refs, refs);
     (m.shown.layer, m.shown.pages) = (n > 0, Some(map));

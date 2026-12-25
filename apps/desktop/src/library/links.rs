@@ -7,7 +7,7 @@ use super::moves::{self, Carry, Out, TakeOut, Todo};
 use super::{Pick, State, ask};
 use crate::app::App;
 use crate::own_menu::{Item as MenuItem, Row, Rows};
-use lanti_library::Item;
+use lanti_library::{Collection, Item};
 use lanti_library::link::{Link, Unlinked};
 use lanti_library::transfer::{Mode, What};
 use reader_i18n::t;
@@ -20,7 +20,7 @@ const EXPLAIN_COPIES: &str = "library.explain-copies";
 const EXPLAIN_LINKS: &str = "library.explain-links";
 
 /// A collection as it is shown: `courses › deep-learning`.
-pub(super) fn shown(collection: &[String]) -> String {
+pub(super) fn shown(collection: &Collection) -> String {
     collection.join(" › ")
 }
 
@@ -103,7 +103,7 @@ pub(super) fn add_to(s: &App, items: &[&Item]) -> Option<MenuItem> {
     let mut rows = Rows::new();
     for n in &d.tree {
         let parts = super::collections::parts(&n.path);
-        if trash.hides_collection(&d.lib.project.root, &n.path) || items.iter().all(|i| i.collections().any(|c| c == parts)) {
+        if trash.hides_collection(&d.lib.project.root, &n.path) || items.iter().all(|i| i.collections().any(|c| *c == parts)) {
             continue;
         }
         rows = rows.item(MenuItem::new(format!("link:{}", n.path), shown(&parts)));
@@ -124,7 +124,7 @@ pub(super) fn link_to(s: &mut App, path: &str) {
 /// taken out of.
 pub(super) fn can_take_out(s: &App, items: &[&Item]) -> Option<String> {
     let parts = s.library.pick.parts()?;
-    (super::ON_DISK && !items.is_empty() && items.iter().all(|i| i.collections().any(|c| c == parts))).then(|| parts.last().cloned())?
+    (super::ON_DISK && !items.is_empty() && items.iter().all(|i| i.collections().any(|c| *c == parts))).then(|| parts.last().cloned())?
 }
 
 /// The selected items taken out of the collection picked: a link there goes, an item itself

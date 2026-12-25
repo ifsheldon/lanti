@@ -11,7 +11,7 @@
 
 use super::moves::{self, Carry, Todo};
 use crate::app::App;
-use lanti_library::Item;
+use lanti_library::{Collection, Item};
 use lanti_library::transfer::{Mode, What};
 use reader_i18n::t;
 use rune::{Direction, Drag, DragAutoScroll, El, Phase, Tx, el, icon, row, text};
@@ -30,7 +30,7 @@ const TICK: Duration = Duration::from_millis(16);
 #[derive(Clone, PartialEq, Eq)]
 pub struct Target {
     /// The collection; empty: All items, the top.
-    pub collection: Vec<String>,
+    pub collection: Collection,
     /// The sidebar row's key: it shows picked while they're over it (`State::drop_at`).
     pub key: String,
 }
@@ -42,15 +42,15 @@ struct Dragged {
     key: String,
     /// The place in the project it moves from: the link's, when it is only a link where it was
     /// dragged from.
-    from: Vec<String>,
+    from: Collection,
     /// Every collection it is in.
-    places: Vec<Vec<String>>,
+    places: Vec<Collection>,
 }
 
 pub struct RowDrag {
     items: Vec<Dragged>,
     /// The collection picked when they were taken.
-    out_of: Option<Vec<String>>,
+    out_of: Option<Collection>,
     over: Option<Target>,
     /// The pointer, in the window.
     at: [f32; 2],
@@ -67,10 +67,10 @@ impl RowDrag {
     }
 
     /// Whether dropping on the collection does something: at least one isn't there yet.
-    fn can(&self, mode: Mode, collection: &[String]) -> bool {
+    fn can(&self, mode: Mode, collection: &Collection) -> bool {
         match mode {
             Mode::Link => !collection.is_empty() && self.items.iter().any(|i| !i.places.iter().any(|p| p == collection)),
-            _ => self.items.iter().any(|i| i.from != collection),
+            _ => self.items.iter().any(|i| i.from != *collection),
         }
     }
 }
@@ -164,10 +164,10 @@ fn begin(s: &mut App, id: &str, alt: bool) {
     }
     let out_of = s.library.pick.parts();
     let from = |i: &Item| {
-        let shown = out_of.as_deref().filter(|o| i.is_linked_in(o)).and_then(|o| i.place_in(o));
-        shown.unwrap_or(&i.collection).to_vec()
+        let shown = out_of.as_ref().filter(|o| i.is_linked_in(o)).and_then(|o| i.place_in(o));
+        shown.unwrap_or(&i.collection).clone()
     };
-    let items = super::targets(s).into_iter().map(|i| Dragged { key: i.key.clone(), from: from(i), places: i.collections().map(<[String]>::to_vec).collect() }).collect();
+    let items = super::targets(s).into_iter().map(|i| Dragged { key: i.key.clone(), from: from(i), places: i.collections().map(Collection::clone).collect() }).collect();
     s.library.row_drag = Some(RowDrag { items, out_of, over: None, at: [0.0; 2], list: None, alt });
     // Alt let go of after the drop isn't a tap of it, which would open the menu.
     s.alt_tap = None;

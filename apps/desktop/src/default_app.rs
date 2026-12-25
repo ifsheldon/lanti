@@ -378,7 +378,6 @@ mod system {
     #[link(name = "CoreServices", kind = "framework")]
     unsafe extern "C" {
         fn LSCopyDefaultRoleHandlerForContentType(content_type: &CFString, role: u32) -> Option<NonNull<CFString>>;
-        fn LSSetDefaultRoleHandlerForContentType(content_type: &CFString, role: u32, handler: &CFString) -> i32;
     }
 
     pub const CHOOSES: bool = false;
@@ -401,12 +400,7 @@ mod system {
         if handler.is_some_and(|h| h.to_string().eq_ignore_ascii_case(BUNDLE_ID)) { Status::Default } else { Status::Other }
     }
 
-    #[allow(unsafe_code)]
-    pub fn set() -> Result<(), String> {
-        // SAFETY: two CFStrings that live through the call.
-        let err = unsafe { LSSetDefaultRoleHandlerForContentType(&pdf(), ROLES_ALL, &CFString::from_str(BUNDLE_ID)) };
-        if err == 0 { Ok(()) } else { Err(format!("Launch Services refused ({err})")) }
-    }
+    pub use crate::library::default_files::take_pdf as set;
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -439,12 +433,5 @@ mod system {
         }
     }
 
-    pub fn set() -> Result<(), String> {
-        let out = Command::new("xdg-mime").args(["default", &entry(), "application/pdf"]).stdin(Stdio::null()).output().map_err(|e| format!("xdg-mime: {e}"))?;
-        if out.status.success() {
-            return Ok(());
-        }
-        let why = String::from_utf8_lossy(&out.stderr).trim().to_owned();
-        Err(if why.is_empty() { format!("xdg-mime {}", out.status) } else { why })
-    }
+    pub use crate::library::default_files::take_pdf as set;
 }

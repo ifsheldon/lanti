@@ -326,7 +326,7 @@ fn read_project(root: PathBuf) -> Option<Project> {
     let project = lanti_library::Project::open(&root, crate::brand::PROJECT_FILE).inspect_err(|e| tracing::debug!("no shelf row for {}: {e}", root.display())).ok()?;
     let items = lanti_library::scan::scan(&project).items;
     let on_disk: Vec<&lanti_library::Item> = lanti_library::shelf::on_disk(&items).map(|(_, it)| it).collect();
-    let papers = lanti_library::scan::par_map(&on_disk, |it| paper_of(it, &listing::listing(it), it.main_hash().map(str::to_string))).into_iter().flatten().collect();
+    let papers = lanti_library::parallel::par_map(&on_disk, |it| paper_of(it, &listing::listing(it), it.main_hash().map(str::to_string))).into_iter().flatten().collect();
     Some(Project { root, papers })
 }
 

@@ -9,7 +9,7 @@
 #   SHA256SUMS                       their checksums
 # Apple silicon only.
 # The app carries the browser extension for Safari: SAFARI_EXTENSION, or what extension/build.sh made
-# here. The app and CLI are signed ad hoc, or with READER_CODESIGN_IDENTITY; the Release workflow
+# here. The app and CLI are signed ad hoc; the Release workflow
 # signs them for good afterwards (.github/release/sign-macos.sh). READER_VERSION makes it a
 # release build and stamps that version first where it isn't the checkout's
 # (scripts/set-crate-version.sh; CI does, and never commits it).
@@ -41,12 +41,10 @@ export SAFARI_EXTENSION
 app=$(scripts/bundle-macos.sh --release)
 
 # The bundle's own copy of the CLI, already signed.
-IDENTITY=${READER_CODESIGN_IDENTITY:--}
 scripts/package-cli.sh "$v" darwin-arm64 "$app/Contents/Helpers" "$out" > /dev/null
 
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
 bash .github/release/make-dmg.sh "$app" "$dmg"
-[ "$IDENTITY" = - ] || codesign --force --timestamp --sign "$IDENTITY" "$dmg"
 
 sha256_sums "$out"
 ls -l "$out" >&2

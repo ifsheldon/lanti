@@ -19,19 +19,19 @@ pub mod web;
 pub use complete::Completed;
 pub(crate) use request::comments_lost;
 pub use request::{Input, Request, as_is, blank, classify, entry_of, from_bib_text, from_text, is_blank, losses, named_in, not_references, unsure};
-pub use staged::{Hidden, Staged, copy_hashing, hidden, into_place, looks_like_pdf, refuse_symlinks};
+pub use staged::{Staged, copy_hashing, looks_like_pdf};
 pub use version::{Relocated, Slot};
 
 use crate::bibtex::{self, Entry};
 use crate::ids::{self, EntryIds, Identifier};
 use crate::item::Item;
+use crate::kept::Kept;
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, Downloader, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolver};
 use crate::scan::Library;
-use crate::{Error, Result, collection};
+use crate::{Collection, Error, Result, collection};
 use dup::Rule;
 use land::{BATCH, NewItem, PdfFile, Ready};
-pub(crate) use staged::temp_in;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use version::{Source, ToDownload};
@@ -83,7 +83,7 @@ pub enum NewVersion {
 #[derive(Clone, Debug, Default)]
 pub struct AddOptions {
     /// Collection folders under the reference directory (`transformers/vision`); empty: the top.
-    pub collection: String,
+    pub collection: Collection,
     pub tags: Vec<String>,
     /// Add even when it is a duplicate.
     pub force: bool,
@@ -128,8 +128,8 @@ pub struct Added {
     /// The entry as `ref.bib` has it.
     pub entry: Entry,
     /// The resolver's BibTeX as it came, before its key and form were changed: what a later
-    /// update check compares against (the app keeps it in its state; nothing in the project).
-    pub fetched: Option<String>,
+    /// update check compares against.
+    pub kept: Vec<Kept>,
     /// The identifier the entry was resolved from.
     pub resolved: Option<Identifier>,
     pub recognized: Option<Recognized>,
@@ -163,8 +163,10 @@ impl From<Error> for AddError {
     }
 }
 
-fn net_failed(e: NetError) -> AddError {
-    AddError::Failed(Error::new(e.kind.code(), e.message))
+impl From<NetError> for AddError {
+    fn from(e: NetError) -> Self {
+        AddError::Failed(e.into())
+    }
 }
 
 /// Adds inputs to one project; each sees the items the ones before it added, and what other programs
@@ -178,52 +180,9 @@ pub struct Ingest<'a> {
     pub services: Services<'a>,
     /// The duplicate checks' index of `lib`, kept up to date with it.
     index: dup::Index,
-    /// The collections things went to, as they were named, that are there or were: one renamed or
+    /// The collections things went to that are there or were ([`Collection::folded`]): one renamed or
     /// deleted while a paper is looked up isn't made again.
     there: HashSet<String>,
-}
-
-/// What identifiers given or recognised are compared by. An ISBN beside a DOI or an arXiv id is
-/// that of the volume the paper is in; alone, it names a book.
-fn ids_of(list: &[Identifier]) -> EntryIds {
-    let mut ids = EntryIds::default();
-    for id in list {
-        match id {
-            Identifier::Doi(d) => {
-                if ids.doi.is_none() {
-                    ids.doi = Some(ids::doi_key(d));
-                }
-            }
-            Identifier::Arxiv(a) => {
-                if ids.arxiv.is_none() {
-                    ids.arxiv = Some(ids::arxiv_key(a));
-                }
-            }
-            Identifier::Isbn(i) => ids.isbns.push(lanti_ref_formats::ids::to_isbn13(i)),
-        }
-    }
-    if ids.doi.is_some() || ids.arxiv.is_some() {
-        ids.isbns.clear();
-    }
-    ids
-}
-
-/// Merge what is known about a paper's identifiers: `b` fills what `a` lacks.
-fn merge_ids(mut a: EntryIds, b: &EntryIds) -> EntryIds {
-    if a.doi.is_none() {
-        a.doi.clone_from(&b.doi);
-    }
-    match (&mut a.arxiv, &b.arxiv) {
-        (None, Some(x)) => a.arxiv = Some(x.clone()),
-        (Some((x, v)), Some((y, w))) if x == y && v.is_none() => *v = *w,
-        _ => {}
-    }
-    for i in &b.isbns {
-        if !a.isbns.contains(i) {
-            a.isbns.push(i.clone());
-        }
-    }
-    a
 }
 
 /// The first entry of a resolver's BibTeX.
@@ -239,22 +198,6 @@ fn fill_from_recognized(e: &mut Entry, r: &Recognized) {
             && let Some(v) = v
         {
             e.set(field, crate::net::latex_text(v));
-        }
-    }
-}
-
-/// Write the identifiers into an entry that lacks them (an item left to be completed keeps
-/// what was found, so it can be completed later).
-fn add_id_fields(e: &mut Entry, list: &[Identifier]) {
-    for id in list {
-        match id {
-            Identifier::Doi(d) if e.get("doi").is_none() => e.set("doi", d.clone()),
-            Identifier::Arxiv(a) if e.get("eprint").is_none() => {
-                e.set("eprint", a.clone());
-                e.set("archiveprefix", "arXiv");
-            }
-            Identifier::Isbn(i) if e.get("isbn").is_none() => e.set("isbn", i.clone()),
-            _ => {}
         }
     }
 }
@@ -326,7 +269,7 @@ impl<'a> Ingest<'a> {
         match self.look_up(req, opts) {
             // Of an item that has moved or gone since the library was read. (A dry run's own
             // aren't on disk.)
-            Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if !opts.dry_run && !crate::transfer::is_item(&dir) => {
+            Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if !opts.dry_run && !crate::item::is_item(&dir) => {
                 self.catch_up();
                 self.look_up(req, opts)
             }
@@ -362,15 +305,15 @@ impl<'a> Ingest<'a> {
 
     /// Where new items go: the collection ([`collection::target`]), perhaps still to be made.
     /// `no_such_collection` when it was there and isn't any more.
-    fn target(&mut self, collection: &str) -> Result<collection::Target> {
-        let t = collection::target(&self.lib.project, &crate::transfer::parse_collection(collection)?)?;
-        if t.parts.is_empty() {
+    fn target(&mut self, c: &Collection) -> Result<collection::Place> {
+        let t = collection::target(&self.lib.project, c)?;
+        if t.collection.is_empty() {
             return Ok(t);
         }
         if t.dir.is_dir() {
-            self.there.insert(collection.to_string());
-        } else if self.there.contains(collection) {
-            return Err(Error::new("no_such_collection", format!("the collection {collection} was renamed or removed meanwhile")).at(&t.dir));
+            self.there.insert(c.folded());
+        } else if self.there.contains(&c.folded()) {
+            return Err(Error::new("no_such_collection", format!("the collection {c} was renamed or removed meanwhile")).at(&t.dir));
         }
         Ok(t)
     }
@@ -463,7 +406,7 @@ impl<'a> Ingest<'a> {
                 }
             },
         };
-        let known = ids_of(&list);
+        let known = EntryIds::of(&list);
         if let Some(dir) = self.version_target(&known, opts) {
             return self.add_version(&dir, Source::File(pdf), &known, opts).map(Ready::Done);
         }
@@ -482,7 +425,7 @@ impl<'a> Ingest<'a> {
                     if let Some(r) = &new.recognized {
                         new.entry = r.to_entry();
                     }
-                    add_id_fields(&mut new.entry, &list);
+                    ids::write_missing(&mut new.entry, &list);
                     if let Some(e) = last {
                         let what = list.iter().map(|i| format!("{} {}", i.kind(), i.value())).collect::<Vec<_>>().join(", ");
                         new.incomplete = Some(Incomplete { reason: offline_or(&e, "unresolved"), message: format!("{what} couldn't be resolved: {e}") });
@@ -492,7 +435,7 @@ impl<'a> Ingest<'a> {
         }
         // The entry's own identifiers, and those the file gave: checked again now they're known.
         let of_entry = dup::entry_ids(&new.entry);
-        new.ids = if stamped { merge_ids(known, &of_entry) } else { merge_ids(of_entry, &known) };
+        new.ids = if stamped { known.or(of_entry) } else { of_entry.or(known) };
         new.file_name = Some(file_name);
         self.with_file(new, pdf, stage, opts)
     }
@@ -515,7 +458,7 @@ impl<'a> Ingest<'a> {
     }
 
     fn ready_id(&mut self, id: &Identifier, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
-        let given = ids_of(std::slice::from_ref(id));
+        let given = EntryIds::of(std::slice::from_ref(id));
         if let Some(dir) = self.version_target(&given, opts) {
             let from = Source::Url(ToDownload { url: ids::arxiv_pdf_url(id.value()), from: Address::Ours });
             return self.add_version(&dir, from, &given, opts).map(Ready::Done);
@@ -524,19 +467,19 @@ impl<'a> Ingest<'a> {
         let mut new = NewItem::of(Entry::new("misc", "new"));
         match self.services.resolver.resolve(id) {
             Ok(res) => {
-                new.entry = parse_resolved(&res.bibtex).map_err(net_failed)?;
+                new.entry = parse_resolved(&res.bibtex)?;
                 new.fetched = Some(res.bibtex);
                 new.resolved = Some(id.clone());
             }
             // Trying again wouldn't help, as it may when the network fails: the item is made, to be
             // completed once looking up is on.
             Err(e) if e.kind == NetErrorKind::SwitchedOff => {
-                add_id_fields(&mut new.entry, std::slice::from_ref(id));
+                ids::write_missing(&mut new.entry, std::slice::from_ref(id));
                 new.incomplete = Some(Incomplete { reason: e.kind.code(), message: e.message });
             }
-            Err(e) => return Err(net_failed(e)),
+            Err(e) => return Err(e.into()),
         }
-        new.ids = merge_ids(given, &dup::entry_ids(&new.entry));
+        new.ids = given.or(dup::entry_ids(&new.entry));
         self.duplicate_by_ids(&new.ids, opts)?;
         // Only arXiv's PDFs are known to be free to fetch; for a DOI the item has no attachment.
         if let Identifier::Arxiv(a) = id {
@@ -604,7 +547,7 @@ fn pdf_hash(path: &Path) -> Result<String> {
     if !path.is_file() {
         return Err(Error::new("invalid_argument", format!("{} isn't a file", path.display())).at(path));
     }
-    if !looks_like_pdf(path) {
+    if !looks_like_pdf(path)? {
         return Err(Error::new("not_a_pdf", format!("{} isn't a PDF", path.display())).at(path));
     }
     lock::hash_file(path).map_err(|e| Error::io(path, e))

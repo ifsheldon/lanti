@@ -54,9 +54,9 @@ pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result
     let mut plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
     let mut bad = Vec::new();
     if !a.dry_run {
-        bad = bad_links(&p.root, &plan.apply().map_err(fail)?);
-        // What the app's state store keeps of the item follows its key (spec 8).
-        super::store::Remember::default().renamed(&p.root, &plan.old, &plan.new);
+        let done = plan.apply().map_err(fail)?;
+        super::store::Remember::default().keep(&done.kept);
+        bad = bad_links(&p.root, &done.unlinked);
     }
     let doc = LibRenameDoc {
         schema: schema("lib-rename"),

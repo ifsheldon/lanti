@@ -7,11 +7,16 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-/// The project marker's name, read from brand.rs (the product's name is spelled only there).
-fn marker() -> String {
+/// A name of brand.rs, the one place where the product's names are spelled.
+fn brand(constant: &str) -> String {
     let brand = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../desktop/src/brand.rs")).unwrap();
-    let line = brand.lines().find(|l| l.starts_with("pub const PROJECT_FILE")).expect("PROJECT_FILE in brand.rs");
+    let line = brand.lines().find(|l| l.starts_with(&format!("pub const {constant}:"))).unwrap_or_else(|| panic!("no {constant} in brand.rs"));
     line.split('"').nth(1).unwrap().to_string()
+}
+
+/// The project marker's name.
+fn marker() -> String {
+    brand("PROJECT_FILE")
 }
 
 /// `HELLO_HASH` is the BLAKE3 of the five bytes `hello`.
@@ -323,6 +328,12 @@ fn check_reports_each_problem() {
     let deep = format!("{{\"version\": 1, \"annotations\": [{{\"x\": {}{}}}]}}\n", "[".repeat(100_000), "]".repeat(100_000));
     put(&p, "refs/deep2020", &[("ref.bib", &bib("deep2020", "")), ("annotation.jsonc", &deep)]);
 
+    // Keys, each compared with all before it: with 100,000 every list took half a minute.
+    let wide: String = (0..2_000).map(|n| format!(", \"k{n}\": 1")).collect();
+    put(&p, "refs/wide2020", &[("ref.bib", &bib("wide2020", "")), ("annotation.jsonc", &format!("{{\"version\": 1, \"annotations\": []{wide}}}\n"))]);
+    // An expression that compiles to megabytes: a file could list hundreds.
+    put(&p, "refs/heavy2020", &[("ref.bib", &bib("heavy2020", "")), ("metadata.toml", "track = ['\\w{60}']\n")]);
+
     // What a rename and a move cut off leave: hidden, and perhaps the only copy.
     put(&p, "refs/.Coll.renaming/in2020", &[("ref.bib", &bib("in2020", ""))]);
     put(&p, "more/coll/.moving-out2020-7-0.tmp", &[("ref.bib", &bib("out2020", ""))]);
@@ -346,13 +357,15 @@ fn check_reports_each_problem() {
         ("unparseable", "error", "refs/deep2020/annotation.jsonc"),
         ("duplicate_key", "error", "refs/dup2020"),
         ("hash_mismatch", "error", "refs/hash2020/hash2020.pdf"),
+        ("unparseable", "error", "refs/heavy2020/metadata.toml"),
         ("attachment_not_locked", "warning", "refs/loose2020/loose2020.pdf"),
         ("key_mismatch", "error", "refs/mismatch2020/ref.bib"),
         ("file_missing", "warning", "refs/missing2020/missing2020.pdf"),
+        ("unparseable", "error", "refs/wide2020/annotation.jsonc"),
     ];
     let want: Vec<(String, String, String)> = want.iter().map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())).collect();
     assert_eq!(got, want, "{doc:#}");
-    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(11), Some(5)));
+    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(13), Some(5)));
     // --no-hash leaves the bytes unread.
     let quick = lib_in(&p, &root, &["check", "--no-hash", "--json"]);
     let quick: serde_json::Value = serde_json::from_slice(&quick.stdout).unwrap();
@@ -683,4 +696,36 @@ fn links_out_of_an_item_do_no_harm() {
     assert!(!lib_in(&p, &root, &["diag", "roundtrip", d.to_str().unwrap(), "--write"]).status.success());
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "[tool]\nx = 1\n");
     assert!(d.join("lock.toml").is_symlink());
+}
+
+/// Linux has two types for `.bib`, each with an app of its own. When the second can't be given back,
+/// asking again goes on with it.
+#[cfg(target_os = "linux")]
+#[test]
+fn default_app_gives_back_every_type_of_a_kind() {
+    let d = tmp("default-app");
+    // An `xdg-mime` that keeps each type's app in a file. Written by a shell: a program this process
+    // had open for writing could still be busy when it is run.
+    let made = r#"mkdir -p bin text application data/applications
+cat > bin/xdg-mime <<'END'
+#!/bin/sh
+if [ "$1" = query ]; then cat "$3"; else [ "$3" != "$BROKEN" ] && echo "$2" > "$3"; fi
+END
+chmod +x bin/xdg-mime
+touch "data/applications/$ID.desktop" data/applications/one.desktop data/applications/two.desktop
+echo one.desktop > text/x-bibtex; echo two.desktop > application/x-bibtex"#;
+    assert!(Command::new("sh").args(["-c", made]).current_dir(&d).env("ID", brand("BUNDLE_ID")).status().unwrap().success());
+    let run = |how: &str, broken: &str| {
+        let path = format!("{}:/usr/bin:/bin", d.join("bin").display());
+        let o = Command::new(bin()).args(["default-app", how, "bib"]).current_dir(&d).env("PATH", path).env("XDG_DATA_HOME", d.join("data")).env("RUNE_DIRS_ROOT", d.join("root")).env("BROKEN", broken).output().unwrap();
+        o.status.success()
+    };
+    let has = || ["text", "application"].map(|t| std::fs::read_to_string(d.join(t).join("x-bibtex")).unwrap().trim().to_string());
+    assert!(run("--set", ""));
+    let ours = format!("{}.desktop", brand("BUNDLE_ID"));
+    assert_eq!(has(), [ours.clone(), ours.clone()]);
+    assert!(!run("--unset", "application/x-bibtex"));
+    assert_eq!(has(), ["one.desktop", &ours]);
+    assert!(run("--unset", ""));
+    assert_eq!(has(), ["one.desktop", "two.desktop"]);
 }

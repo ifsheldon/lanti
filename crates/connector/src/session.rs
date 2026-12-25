@@ -4,7 +4,8 @@
 //! how requests are tied together, not who sent them.
 
 use crate::Place;
-use lanti_library::ingest::web;
+use lanti_library::ingest::{Incomplete, web};
+use lanti_library::{Collection, Error};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::mem::DropGuard;
@@ -35,6 +36,17 @@ pub enum Takes {
     Nothing,
 }
 
+/// What became of an item.
+pub enum Status {
+    /// This session made it (a second copy included).
+    Created(Option<Incomplete>),
+    /// The project had it already.
+    Duplicate,
+    /// The project had this arXiv paper already, in the version `have`.
+    OtherVersion { have: u32, new: u32 },
+    Failed(Error),
+}
+
 /// One item of a session.
 pub struct Saved {
     /// The extension's id for it.
@@ -44,23 +56,19 @@ pub struct Saved {
     pub record: Option<web::Record>,
     /// The PDF on its own, kept while the person is asked.
     pub file: Option<(Held, web::Received)>,
-    /// `created`, `duplicate`, `other_version` or `failed`.
-    pub status: &'static str,
+    pub status: Status,
     pub root: PathBuf,
-    pub collection: Vec<String>,
+    pub collection: Collection,
     pub key: String,
     /// The item's `added`: with the key, that it is still the one meant.
     pub added: Option<String>,
     pub has_pdf: bool,
-    /// The versions there and here, for `other_version`.
-    pub versions: Option<(u32, u32)>,
     pub takes: Takes,
     /// A second copy was asked for: the same PDF may be in the project twice.
     pub twice: bool,
     /// Tags this session gives what it makes.
     pub tags: Vec<String>,
     pub possible: Vec<String>,
-    pub error: Option<(String, String)>,
     /// Attachments sent for it, by the extension's id: the content's hash and the answer.
     pub sent: HashMap<String, (String, Value)>,
     /// Its Zotero type, for the popup's icon.
@@ -68,19 +76,25 @@ pub struct Saved {
 }
 
 impl Saved {
-    /// This session made it (a second copy included).
     pub fn made(&self) -> bool {
-        self.status == "created"
+        matches!(self.status, Status::Created(_))
     }
 
     pub fn to_json(&self) -> Value {
-        let mut v = json!({ "id": self.id, "status": self.status, "title": self.title, "key": self.key, "hasPDF": self.has_pdf, "itemType": self.kind });
-        if let Some((have, new)) = self.versions {
+        // The word, and why it failed or is incomplete.
+        let (status, why) = match &self.status {
+            Status::Created(why) => ("created", why.as_ref().map(|i| (i.reason, &i.message))),
+            Status::Duplicate => ("duplicate", None),
+            Status::OtherVersion { .. } => ("other_version", None),
+            Status::Failed(e) => ("failed", Some((e.code, &e.message))),
+        };
+        let mut v = json!({ "id": self.id, "status": status, "title": self.title, "key": self.key, "hasPDF": self.has_pdf, "itemType": self.kind });
+        if let Status::OtherVersion { have, new } = self.status {
             v["versions"] = json!({ "have": have, "new": new });
         }
         if self.takes == Takes::Undecided {
             let mut c = vec!["replace", "new", "cancel"];
-            if self.versions.is_some() {
+            if matches!(self.status, Status::OtherVersion { .. }) {
                 c.insert(1, "version");
             }
             v["choices"] = json!(c);
@@ -88,7 +102,7 @@ impl Saved {
         if !self.possible.is_empty() {
             v["possibleDuplicates"] = json!(self.possible);
         }
-        if let Some((code, message)) = &self.error {
+        if let Some((code, message)) = why {
             v["error"] = json!({ "code": code, "message": message });
         }
         v
@@ -170,8 +184,13 @@ impl Sessions {
         Some(found)
     }
 
-    /// Nothing came of it: the same id may try again.
-    pub fn forget(&self, id: &str) {
-        lock(&self.all).remove(id);
+    /// Nothing came of `session`, which is `id`'s: the same id may try again. One that the same
+    /// request, sent again, waits for stays, for what that comes to.
+    pub fn forget(&self, id: &str, session: Arc<Mutex<Session>>) {
+        let mut all = lock(&self.all);
+        drop(session);
+        if all.get(id).is_some_and(|slot| Arc::strong_count(&slot.session) == 1) {
+            all.remove(id);
+        }
     }
 }

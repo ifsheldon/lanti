@@ -14,6 +14,7 @@ use crate::brand::BUNDLE_ID;
 
 /// `install.sh` ends the entry it writes with this line.
 const MARKER: &str = "X-Reader-Installer=install.sh";
+/// As `scripts/brand.sh` (`LICENCES`) and install.sh (`texts`) have them.
 const TEXTS: [&str; 5] = ["LICENSE", "LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "THIRD-PARTY-NOTICES.txt"];
 
 /// Renews them all from `unpacked`, for the programs in `root`; `data` is the person's data folder

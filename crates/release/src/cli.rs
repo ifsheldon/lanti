@@ -337,9 +337,11 @@ pub fn installed(path: &Path) -> Result<Installed, String> {
     Ok(Installed { path: real, identity })
 }
 
+/// Whether this user, and nobody else, may put another program in `file`'s place in `folder`, both
+/// at their real paths; else why not. The app's updater asks it of the app too.
 #[cfg(unix)]
 #[allow(unsafe_code)]
-fn replaceable(file: &Path, folder: &Path) -> Result<(), String> {
+pub fn replaceable(file: &Path, folder: &Path) -> Result<(), String> {
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::MetadataExt;
     // SAFETY: geteuid and getegid have no preconditions.

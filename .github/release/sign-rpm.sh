@@ -4,19 +4,15 @@
 # signature inside the package, not at SHA256SUMS, and `rpm -i` refuses a package without one. Each
 # is then checked as rpm checks it, against rpm-signing.asc alone, the public key people import, so
 # a key that isn't its pair fails the run before anything publishes. That key goes into <dist> too.
-# Without either the packages stay unsigned; with only one of them it fails.
+# Without either it fails.
 #
 # Needs rpmsign and rpmkeys (Debian's and Ubuntu's package rpm) and gpg.
 . "$(dirname "$0")/lib.sh"
 
 dist=$(posix "$1")
 public="$(cd "$(dirname "$0")" && pwd)/rpm-signing.asc"
-if [ -z "${RPM_SIGNING_KEY:-}" ] && [ ! -f "$public" ]; then
-  echo "The .rpm files are not signed: there is no RPM_SIGNING_KEY and no .github/release/rpm-signing.asc." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-  exit 0
-fi
-[ -n "${RPM_SIGNING_KEY:-}" ] || die "rpm-signing.asc is committed, so the .rpm files must be signed; add RPM_SIGNING_KEY to the release environment."
-[ -f "$public" ] || die "RPM_SIGNING_KEY is set but .github/release/rpm-signing.asc is missing; commit its public key."
+[ -n "${RPM_SIGNING_KEY:-}" ] || die "There is no RPM_SIGNING_KEY to sign the .rpm files with; add it to the release environment."
+[ -f "$public" ] || die "There is no .github/release/rpm-signing.asc; commit RPM_SIGNING_KEY's public key."
 
 temporary=$(mktemp -d)
 export GNUPGHOME="$temporary/gnupg"

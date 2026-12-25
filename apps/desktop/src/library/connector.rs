@@ -11,6 +11,7 @@ use super::{ingest, network, platform, projects, resident};
 use crate::app::App;
 use crate::i18n::display_name;
 use lanti_connector::{Event, Host, Place, What};
+use lanti_library::{Collection, Kept};
 use lanti_library::ingest::Services;
 use lanti_library::net::Net;
 use lanti_state::Store;
@@ -178,17 +179,6 @@ struct Desk {
     net: Net,
 }
 
-impl Desk {
-    /// Opened for each thing kept, and not the window's own connection: there may be no window,
-    /// and one held open would go on with a damaged store after the window's thread replaced it.
-    fn keep(&self, f: impl FnOnce(&Store) -> lanti_state::Result<()>) {
-        let path = lanti_state::default_path(crate::brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no state folder"));
-        if let Err(e) = path.and_then(|p| Store::open(&p)).and_then(|s| f(&s)) {
-            tracing::warn!("couldn't keep what was fetched for a paper from the browser: {e}");
-        }
-    }
-}
-
 impl Host for Desk {
     fn marker(&self) -> &str {
         crate::brand::PROJECT_FILE
@@ -202,20 +192,19 @@ impl Host for Desk {
         // A project gone from the disk or from the list isn't where a paper should go.
         let there = |p: &Path| p.join(crate::brand::PROJECT_FILE).is_file();
         if let Some(t) = kept.filter(|t| there(&t.project) && known.projects.iter().any(|p| p.path == t.project)) {
-            let mut p = Place { root: t.project, collection: t.collection.split('/').filter(|c| !c.is_empty()).map(str::to_string).collect() };
+            let mut p = Place { root: t.project, collection: super::collections::parts(&t.collection) };
             // A collection gone since: the one it was in, as the sidebar goes up to.
             while self.deleted(&p) || !p.on_disk(self.marker()) {
-                if p.collection.pop().is_none() {
-                    break;
-                }
+                let Some(up) = p.collection.parent() else { break };
+                p.collection = up;
             }
             return Some(p);
         }
-        known.global.or_else(|| known.projects.into_iter().next().map(|p| p.path)).filter(|p| there(p)).map(|root| Place { root, collection: Vec::new() })
+        known.global.or_else(|| known.projects.into_iter().next().map(|p| p.path)).filter(|p| there(p)).map(|root| Place { root, collection: Collection::default() })
     }
 
     fn deleted(&self, p: &Place) -> bool {
-        !p.collection.is_empty() && super::trash::deleted(&p.root, &p.collection.join("/"))
+        !p.collection.is_empty() && super::trash::deleted(&p.root, &p.collection.to_string())
     }
 
     fn projects(&self) -> Vec<PathBuf> {
@@ -226,12 +215,17 @@ impl Host for Desk {
         network::services(&self.net, None)
     }
 
-    fn fetched(&self, root: &Path, key: &str, bibtex: &str) {
-        self.keep(|s| s.set_fetched(root, key, bibtex));
-    }
-
-    fn carried(&self, from: &Path, old: &str, to: &Path, new: &str) {
-        self.keep(|s| s.carry_item(from, old, to, new, true));
+    /// The store opened for each thing kept, and not the window's own connection: there may be no
+    /// window, and one held open would go on with a damaged store after the window's thread
+    /// replaced it.
+    fn keep(&self, kept: &[Kept]) {
+        if kept.is_empty() {
+            return;
+        }
+        let path = lanti_state::default_path(crate::brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no state folder"));
+        if let Err(e) = path.and_then(|p| Store::open(&p)).and_then(|s| s.keep(kept)) {
+            tracing::warn!("couldn't keep what was fetched for a paper from the browser: {e}");
+        }
     }
 
     fn shows(&self) -> bool {

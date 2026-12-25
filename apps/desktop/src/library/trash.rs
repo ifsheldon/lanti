@@ -34,7 +34,7 @@ use crate::app::App;
 use crate::windows::Id;
 use lanti_library::delete::{self, Deleted, Plan};
 use lanti_library::transfer::What;
-use lanti_library::{Error, Item, listing};
+use lanti_library::{Collection, Error, Item, listing};
 use reader_i18n::t;
 use rune::Tx;
 use std::collections::{HashMap, HashSet};
@@ -157,7 +157,7 @@ impl Pending {
             return false;
         }
         let out: Vec<Vec<&str>> = self.collections_out(root).map(|c| c.split('/').collect()).collect();
-        let hidden = |c: &[String]| out.iter().any(|o| c.len() >= o.len() && c.iter().zip(o).all(|(a, b)| a == b));
+        let hidden = |c: &Collection| out.iter().any(|o| c.len() >= o.len() && c.iter().zip(o).all(|(a, b)| a == b));
         item.collections().filter(|c| c.starts_with(within)).all(hidden)
     }
 
@@ -286,7 +286,7 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
     let (linked, items): (Vec<&Item>, Vec<&Item>) = d.lib.items.iter().filter(|i| dirs.contains(&i.dir)).partition(|i| by_place && i.is_linked_in(&picked));
     let links = super::links::links_in(&s.library, &linked, &picked);
     // The other collections they are in, which they leave too.
-    let mut others: Vec<&[String]> = items.iter().filter(|i| !i.links.is_empty()).flat_map(|i| i.collections()).filter(|c| !c.is_empty() && *c != picked).collect();
+    let mut others: Vec<&Collection> = items.iter().filter(|i| !i.links.is_empty()).flat_map(|i| i.collections()).filter(|c| !c.is_empty() && **c != picked).collect();
     others.sort_unstable();
     others.dedup();
     let others: Vec<String> = others.into_iter().map(super::links::shown).collect();
@@ -548,6 +548,7 @@ impl Back {
         for (g, went) in answers {
             // Before the folders are looked at again: the tabs on what moved go on there.
             self.moved(went.rescued);
+            remember::keep(self, went.kept);
             self.trashed(&g, went.items);
             if let Some(c) = &g.batch.collection {
                 self.collection_trashed(&g, c, went.folders);
@@ -580,10 +581,6 @@ impl Back {
     fn trashed(&self, g: &Going, done: Vec<(PathBuf, String, Result<(), Error>)>) {
         let dirs: Vec<PathBuf> = done.iter().map(|(d, _, _)| d.clone()).collect();
         self.trash.borrow_mut().show(&self.undo.borrow());
-        // What was kept of an item that went goes with it, in the project it was in.
-        for (_, key, _) in done.iter().filter(|(_, _, r)| r.is_ok()) {
-            remember::forget(self, &g.batch.root, key);
-        }
         let named: Vec<What> = done.iter().filter(|(_, _, r)| r.is_ok()).map(|(_, key, _)| What::Item(key.clone())).collect();
         self.clip.borrow_mut().trashed(&g.batch.root, &named);
         // The tabs showing an item that went close with it; one still within its Undo stays open.

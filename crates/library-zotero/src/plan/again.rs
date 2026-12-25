@@ -7,7 +7,7 @@ use super::{FileJob, Found, Left, LeftOut, One, Plan, Planner, Problem, find, is
 use crate::names::{self, Taken};
 use crate::source::Attachment;
 use lanti_library::fsio::is_safe_relative;
-use lanti_library::ingest::refuse_symlinks;
+use lanti_library::tree::refuse_symlinks;
 use lanti_library::item::ASSETS_DIR;
 use lanti_library::{Item, Library};
 use std::collections::{BTreeMap, HashMap};

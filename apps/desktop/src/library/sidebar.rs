@@ -135,8 +135,8 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
             .build(k)
             .key(super::row_drag::ALL)
             .on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::collections::top_menu(s, p.into()));
-        let all = super::row_drag::target(all, super::row_drag::Target { collection: Vec::new(), key: super::row_drag::ALL.to_string() });
-        side = side.child(drop_target(all, super::row_drag::ALL.to_string(), |s, files| super::ingest::drop_files(s, files, Some(String::new()))));
+        let all = super::row_drag::target(all, super::row_drag::Target { collection: lanti_library::Collection::default(), key: super::row_drag::ALL.to_string() });
+        side = side.child(drop_target(all, super::row_drag::ALL.to_string(), |s, files| super::ingest::drop_files(s, files, Some(lanti_library::Collection::default()))));
         let naming = st.collections.naming.as_ref();
         if !d.tree.is_empty() || naming.is_some() {
             let head = SidebarHeader::new(t::library_collections()).build(k).key("lib-coll-head");
@@ -170,7 +170,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                 let picked = matches!(&st.pick, Pick::Collection(c) if *c == n.path);
                 // Files dragged over a collection go into it: it shows picked while they're over.
                 let target = st.drop_at.as_deref() == Some(key.as_str()) || super::row_drag::is_over(s, &key);
-                let into = n.path.clone();
+                let into = super::collections::parts(&n.path);
                 // Being renamed: the field in its place.
                 if naming.is_some_and(|m| m.old.as_deref() == Some(n.path.as_str())) {
                     if let Some(r) = super::collections::naming_row(st, n.depth, k) {
@@ -187,7 +187,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                     .build(k)
                     .key(key.clone());
                 let r = super::collections::row_events(r, &n.path);
-                let r = super::row_drag::target(r, super::row_drag::Target { collection: super::collections::parts(&n.path), key: key.clone() });
+                let r = super::row_drag::target(r, super::row_drag::Target { collection: into.clone(), key: key.clone() });
                 side = side.child(drop_target(r, key, move |s, files| super::ingest::drop_files(s, files, Some(into.clone()))));
                 // A new collection inside this one: its field right under it.
                 if naming.is_some_and(|m| m.old.is_none() && m.parent == n.path)

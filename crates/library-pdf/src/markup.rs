@@ -8,13 +8,14 @@
 //! number it has in the attachment, and a document whose pages were deleted, inserted,
 //! duplicated or moved shows it on wherever that page is now ([`PageMap`]).
 
-use crate::quote::{PageSpace, context, searchable};
+use crate::quote::{passage, searchable};
+use crate::space::PageSpace;
 use lanti_library::annotate::{num, quads_json, rect_json};
-use lanti_library::look::{self, ENDS, TEXT_SIZE, WIDTH, has_line, lists, nums, usual_opacity};
+use lanti_library::look::{self, ENDS, Passage, TEXT_SIZE, WIDTH, has_line, lists, nums, usual_opacity};
 use lanti_library::{Annotation, Json, color};
 use reader_core::TextPage;
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
-use reader_ops::edit::{EditDoc, FontSpec, Op, PageGeom, StandardFont};
+use reader_ops::edit::{EditDoc, FontSpec, Op, OpResult, StandardFont};
 use reader_ops::pdf::Ref;
 
 /// The file's `kind` for a shape (spec 5.1).
@@ -269,7 +270,7 @@ fn near(a: &(&str, Json), b: &(&str, Json)) -> bool {
 /// `before` and `after` when it was placed by its geometry rather than found from a quote.
 /// Characters count when their box's centre is inside a rectangle (half a point of slack);
 /// `None` when none is.
-pub fn text_under(tp: &TextPage, rects: &[[f64; 4]]) -> Option<(String, String, String)> {
+pub fn text_under(tp: &TextPage, rects: &[[f64; 4]]) -> Option<Passage> {
     let inside = |x: f64, y: f64| rects.iter().any(|r| x >= r[0].min(r[2]) - 0.5 && x <= r[0].max(r[2]) + 0.5 && y >= r[1].min(r[3]) - 0.5 && y <= r[1].max(r[3]) + 0.5);
     // Runs of characters under the rectangles; characters between two runs that aren't under
     // any (the rest of a line the rectangles skip) split them, and the quote joins them by a
@@ -292,21 +293,21 @@ pub fn text_under(tp: &TextPage, rects: &[[f64; 4]]) -> Option<(String, String, 
         }
     }
     let (s, e) = (runs.first()?.0, runs.last()?.1);
-    let (_, before, after) = context(tp, s..e);
-    let quote = runs.iter().map(|r| context(tp, r.0..r.1).0).collect::<Vec<_>>().join(" ");
-    (!quote.trim().is_empty()).then_some((quote, before, after))
+    let quote = runs.iter().map(|r| passage(tp, r.0..r.1).quote).collect::<Vec<_>>().join(" ");
+    (!quote.trim().is_empty()).then(|| Passage { quote, ..passage(tp, s..e) })
 }
 
 /// The same under places in user space (`look::areas`) on the page `space` is of: what a mark that
 /// came without its text gets. `None` for text no search could find again.
-pub fn text_at(tp: &TextPage, space: &PageSpace, places: &[Vec<f64>]) -> Option<(String, String, String)> {
+pub fn text_at(tp: &TextPage, space: &PageSpace, places: &[Vec<f64>]) -> Option<Passage> {
     let on_page: Vec<[f64; 4]> = places.iter().map(|p| space.rect(p)).collect();
-    text_under(tp, &on_page).filter(|(q, _, _)| searchable(q))
+    text_under(tp, &on_page).filter(|p| searchable(&p.quote))
 }
 
 /// Where each of the attachment's pages is in an edited document: the edited document's pages
 /// that are the attachment's page (none when it was deleted, several when duplicated), found by
-/// the page object, which deleting, inserting and moving pages leave as it is.
+/// the page object, which deleting, inserting and moving pages leave as it is. An attachment may
+/// list one object as several of its pages: they are told apart by their order.
 #[derive(Clone)]
 pub struct PageMap {
     /// For each page of the edited document, the attachment's page it is (0-based), if any.
@@ -318,9 +319,13 @@ impl PageMap {
         if doc.source_count() == 0 {
             return PageMap { original: Vec::new() };
         }
-        let own = doc.source(0).page_refs();
-        let index: std::collections::HashMap<Ref, usize> = own.iter().enumerate().map(|(i, r)| (*r, i)).collect();
-        PageMap { original: doc.pages().iter().map(|r| index.get(r).copied()).collect() }
+        // Last page first, so that the first is taken off the end; the last stays, for the copies.
+        let mut places: std::collections::HashMap<Ref, Vec<usize>> = std::collections::HashMap::new();
+        for (i, r) in doc.source(0).page_refs().iter().enumerate().rev() {
+            places.entry(*r).or_default().push(i);
+        }
+        let place = |r| places.get_mut(r).and_then(|p| if p.len() > 1 { p.pop() } else { p.first().copied() });
+        PageMap { original: doc.pages().iter().map(place).collect() }
     }
 
     /// The attachment's page shown as page `i` of the edited document.
@@ -344,13 +349,6 @@ impl PageMap {
     }
 }
 
-/// Page `i` of the edited document as it is now (its crop and rotation included), for turning
-/// a record's user-space place into the page space the editor draws in and back.
-pub fn space_of(doc: &EditDoc, i: usize) -> Option<PageSpace> {
-    let geom = PageGeom::of(doc, doc.page(i).ok()?);
-    Some(PageSpace::from_to_page(geom.to_page().as_coeffs()))
-}
-
 /// The name (`/NM`) record `id` has where it is drawn. The editor takes a text box for one of its
 /// own, to be typed in again, only by a name that starts so.
 fn name_of(id: &str, shape: &Shape) -> String {
@@ -359,29 +357,55 @@ fn name_of(id: &str, shape: &Shape) -> String {
 
 pub(crate) const BOX: &str = "reader-";
 
-/// The markup operation each drawable record of `file` is drawn as on `doc`, with its id: on
-/// every page of the edited document that shows its page of the attachment, located, of a kind
-/// the editor draws. Before them, with no id, the one that takes `hidden` (the file's
-/// `AnnotationFile::hidden`) off the pages. The layer the app lays over a library attachment and
-/// `render @KEY` draws.
-pub fn layer_ops(doc: &EditDoc, list: &[Annotation], file: &str, hidden: &[&str]) -> Vec<(String, Op)> {
-    let map = PageMap::of(doc);
-    let mut spaces: std::collections::HashMap<usize, Option<PageSpace>> = std::collections::HashMap::new();
-    let mut out: Vec<(String, Op)> = crate::own::hide_op(doc, hidden).map(|op| (String::new(), op)).into_iter().collect();
-    for a in list.iter().filter(|a| a.file() == Some(file)) {
-        let (Some(id), Some(page)) = (a.id(), a.page()) else { continue };
-        if a.unlocated() || page == 0 {
-            continue;
+/// What shows an attachment's annotations on its pages: the layer the app lays over a library
+/// attachment and `render @KEY` draws.
+pub struct Layer {
+    /// Takes the file's `hidden` (`AnnotationFile::hidden`) off the pages. Goes first.
+    pub hide: Option<Op>,
+    pub marks: Vec<Drawing>,
+}
+
+/// One annotation as it is drawn on one page.
+pub struct Drawing {
+    pub id: String,
+    /// Of the edited document.
+    pub page: usize,
+    pub op: Op,
+}
+
+impl Layer {
+    /// Each record of `file` in `list` that is located and of a kind the editor draws, on every
+    /// page of `doc` that shows its page of the attachment.
+    pub fn of(doc: &EditDoc, list: &[Annotation], file: &str, hidden: &[&str]) -> Layer {
+        let map = PageMap::of(doc);
+        let mut spaces: std::collections::HashMap<usize, Option<PageSpace>> = std::collections::HashMap::new();
+        let mut marks = Vec::new();
+        for a in list.iter().filter(|a| a.file() == Some(file)) {
+            let (Some(id), Some(page)) = (a.id(), a.page()) else { continue };
+            if a.unlocated() || page == 0 {
+                continue;
+            }
+            // Page 0 was passed over above.
+            for at in map.shown(usize::try_from(page - 1).unwrap_or(usize::MAX)) {
+                let Some(space) = *spaces.entry(at).or_insert_with(|| PageSpace::edited(doc, at)) else { continue };
+                let Some(markup) = markup_of(a, &space) else { continue };
+                let date = a.get("modified").or_else(|| a.get("created")).and_then(Json::as_str).unwrap_or("").to_string();
+                marks.push(Drawing { id: id.to_string(), page: at, op: add_op(at, markup, id, date) });
+            }
         }
-        // Page 0 was passed over above.
-        for at in map.shown(usize::try_from(page - 1).unwrap_or(usize::MAX)) {
-            let Some(space) = *spaces.entry(at).or_insert_with(|| space_of(doc, at)) else { continue };
-            let Some(markup) = markup_of(a, &space) else { continue };
-            let date = a.get("modified").or_else(|| a.get("created")).and_then(Json::as_str).unwrap_or("").to_string();
-            out.push((id.to_string(), add_op(at, markup, id, date)));
-        }
+        Layer { hide: crate::own::hide_op(doc, hidden), marks }
     }
-    out
+
+    /// Lay it over `doc` in place of the layer it has (`EditDoc::set_layer`): the id, the page and
+    /// the object of each mark that could be drawn.
+    pub fn lay(self, doc: &mut EditDoc) -> reader_core::Result<Vec<(String, usize, Ref)>> {
+        let Layer { hide, marks } = self;
+        let first = usize::from(hide.is_some());
+        let (at, ops): (Vec<_>, Vec<_>) = marks.into_iter().map(|m| ((m.id, m.page), m.op)).unzip();
+        let results = doc.set_layer(hide.into_iter().chain(ops).collect())?;
+        let drawn = results.into_iter().skip(first).zip(at);
+        Ok(drawn.filter_map(|(r, (id, page))| if let Ok(OpResult::Annot(r)) = r { Some((id, page, r)) } else { None }).collect())
+    }
 }
 
 /// The operation that draws record `id`.
@@ -390,12 +414,12 @@ pub fn add_op(page: usize, markup: Markup, id: &str, date: String) -> Op {
 }
 
 /// A new record for a mark on page `page` of the attachment (1-based in the file): its look, its
-/// words and who made it from the markup, its place from `space`; `quote` is the text under a mark
+/// words and who made it from the markup, its place from `space`; `passage` is the text under a mark
 /// on text, when there is any. `id` and `created` are the caller's (the file gives the id when it
 /// is added). A quote the search has nothing to look for in (a box over a line-end soft hyphen
 /// alone) isn't stored, nor its context: the record is a mark by its place only, which relocation
 /// passes over, as it does ink. The app's marks and `annotate add` both come through here.
-pub fn record(file: &str, page: usize, m: &Markup, space: &PageSpace, quote: Option<(String, String, String)>, created: &str) -> Annotation {
+pub fn record(file: &str, page: usize, m: &Markup, space: &PageSpace, passage: Option<Passage>, created: &str) -> Annotation {
     let mut a = Annotation::default();
     a.set("file", Json::Str(file.to_string()));
     a.set("page", Json::num(page as u64 + 1));
@@ -407,8 +431,8 @@ pub fn record(file: &str, page: usize, m: &Markup, space: &PageSpace, quote: Opt
     }
     let (key, place) = place_of(&m.shape, space);
     a.set(key, place);
-    if let Some(q) = quote.filter(|(q, _, _)| searchable(q)) {
-        look::set_quote(&mut a, q);
+    if let Some(p) = passage.filter(|p| searchable(&p.quote)) {
+        look::set_quote(&mut a, p);
     }
     if let Some(c) = m.contents.as_ref().filter(|c| !c.trim().is_empty()) {
         a.set("comment", Json::Str(c.clone()));

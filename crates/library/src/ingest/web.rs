@@ -104,7 +104,7 @@ pub fn entry(record: &Value, today: &str) -> Result<Record> {
     e.key = String::new();
     // An online source is cited with the day it was looked at. A paper isn't: the same paper
     // gives the same `ref.bib`, as one looked up by its identifier does (spec 7).
-    if e.kind.eq_ignore_ascii_case("misc") && e.get("url").is_some() && ids::of_entry(&e).is_empty() {
+    if matches!(e.kind.as_str(), "misc" | "online" | "software" | "dataset") && e.get("url").is_some() && ids::of_entry(&e).is_empty() {
         e.set("urldate", today);
     }
     clean(&mut e);
@@ -186,7 +186,7 @@ pub fn file_name(url: &str) -> String {
 
 impl Received {
     fn file(&self, ing: &Ingest<'_>) -> Result<PdfFile> {
-        if !looks_like_pdf(&self.path) {
+        if !looks_like_pdf(&self.path)? {
             return Err(Error::new("not_a_pdf", format!("{} isn't a PDF: the site answered with something else (a page to sign in?)", self.file_name)));
         }
         let url = self.url.clone().map(|u| pinned(ing.services.pdf, u, &self.path, None));
@@ -227,8 +227,7 @@ impl Ingest<'_> {
     pub fn give(&mut self, key: &str, r: &Received, slot: Slot, opts: &AddOptions) -> std::result::Result<Added, AddError> {
         let pos = self.position(key)?;
         let from = Source::File(r.file(self)?);
-        let done = self.place(pos, slot, from, opts).map(Ready::Done);
-        self.land_one(done, opts)
+        self.place(pos, slot, from, opts)
     }
 }
 

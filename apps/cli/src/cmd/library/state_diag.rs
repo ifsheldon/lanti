@@ -11,6 +11,7 @@ use crate::cmd::library::ProjectArgs;
 use crate::out::{Fail, line, print_json};
 use clap::{Args, Subcommand};
 use lanti_state::{AttachmentState, Fit, ItemState, Position, ReadingStatus, Store, Task, Zoom};
+use lanti_library::kept::{Kept, Of};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
@@ -216,7 +217,9 @@ pub fn run(a: &StateArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             out(g, "item", json!({"item": i.as_ref().map(item_json)}))
         }
         StateCommand::Rename { old, new } => {
-            let moved = s.rename_item(&project(at)?, old, new).map_err(fail)?;
+            let p = project(at)?;
+            let moved = s.item(&p, old).map_err(fail)?.is_some();
+            s.keep(&[Kept::Moved { from: Of::new(&p, old), to: Of::new(&p, new) }]).map_err(fail)?;
             out(g, "rename", json!({"moved": moved}))
         }
         StateCommand::Forget { key } => {

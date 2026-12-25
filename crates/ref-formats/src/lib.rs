@@ -53,7 +53,8 @@ mod mods;
 pub mod names;
 mod openalex;
 mod ovid;
-mod pattern;
+#[doc(hidden)]
+pub mod pattern;
 mod primo;
 mod pubmed;
 mod rdf;

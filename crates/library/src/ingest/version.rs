@@ -2,15 +2,15 @@
 //! its arXiv paper.
 
 use super::land::PdfFile;
-use super::staged::{hidden, hidden_file, home, put_listed, reserve};
+use super::staged::{home, put_listed, reserve, without};
 use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, web};
 use crate::bibtex::Entry;
+use crate::hidden;
 use crate::ids::{self, EntryIds};
-use crate::item::{self, Item};
+use crate::item::{self, Item, is_item};
 use crate::lock::LockEntry;
 use crate::net::{Address, DownloadOptions};
 use crate::scan::Library;
-use crate::transfer::is_item;
 use crate::{Error, Result, guard, key};
 use std::path::{Path, PathBuf};
 
@@ -141,10 +141,10 @@ impl Ingest<'_> {
     /// ([`web::public_url`]), and for an arXiv paper the version's own, so `lib fetch` later gets
     /// these bytes, not a newer version's.
     pub(super) fn download(&self, d: &ToDownload, dir: &Path) -> Result<Got> {
-        let to = hidden_file(dir);
+        let to = hidden::file(dir);
         reserve(&to).map_err(|e| Error::io(&*to, e))?;
-        let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, from: d.from }, &to).map_err(|e| Error::new(e.kind.code(), e.message))?;
-        if !looks_like_pdf(&to) {
+        let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, from: d.from }, &to)?;
+        if !looks_like_pdf(&to)? {
             return Err(Error::new("not_a_pdf", format!("{} didn't give a PDF", d.url)));
         }
         let url = web::public_url(&d.url).map(|u| pinned(self.services.pdf, u, &to, got.file_name.as_deref()));
@@ -178,7 +178,7 @@ impl Ingest<'_> {
             self.same_file(p.hash.as_deref(), &item.dir, &name, opts)?;
         }
         // The PDF first, in a hidden folder.
-        let wait = if opts.dry_run { None } else { Some(hidden(&home(&self.lib.project, &item.dir).refs, &item.dir)?) };
+        let wait = if opts.dry_run { None } else { Some(hidden::folder(&home(&self.lib.project, &item.dir).refs, &item.dir)?) };
         let mut pdf = match (from, &wait) {
             (Source::File(p), None) => p,
             (Source::File(p), Some(w)) => p.copied_into(w)?,
@@ -211,35 +211,34 @@ impl Ingest<'_> {
         let attachment = LockEntry { name, hash: pdf.hash.clone(), url: pdf.url.clone() };
         if let Some(from) = pdf.path().filter(|_| !opts.dry_run) {
             lock.upsert(&attachment);
+            let put = || put_listed(from, &target, &dir, &lock);
             if replaced {
                 // What was recognised on the pages of the one before: other words may be there now.
-                // First, so that a file that can't be taken away leaves everything as it was.
-                let ocr = dir.join(format!("{}{}", attachment.name, item::OCR_SUFFIX));
-                if let Err(e) = std::fs::remove_file(&ocr)
-                    && e.kind() != std::io::ErrorKind::NotFound
-                {
-                    return Err(Error::io(ocr, e).into());
-                }
+                without(&dir.join(format!("{}{}", attachment.name, item::OCR_SUFFIX)), put)?;
+            } else {
+                put()?;
             }
-            put_listed(from, &target, &dir, &lock)?;
             self.read_again(pos);
         }
         drop(held);
         let item = &self.lib.items[pos];
+        // Another file may set the text elsewhere: the annotations follow it (spec 5). Reading the
+        // PDF takes its time, so nothing is held any more.
+        let relocated = (replaced && !opts.dry_run).then(|| if item.has_annotations { self.services.pdf.relocate(&dir) } else { Ok(Relocated::default()) });
         Ok(Added {
             item: None,
             entry: item.bib.clone().unwrap_or_else(|| Entry::new("misc", &key)),
             key,
             dir,
             action: if replaced { Action::Replaced } else { Action::Attached },
-            fetched: None,
+            kept: Vec::new(),
             resolved: None,
             recognized: None,
             incomplete: None,
             attachment: Some(attachment),
             download_failed: None,
             possible_duplicates: Vec::new(),
-            relocated: None,
+            relocated,
         })
     }
 }

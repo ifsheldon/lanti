@@ -137,3 +137,11 @@
  						<!--BEGIN DEBUG-->
  						<input type="button" id="advanced-button-open-test-runner" value="Open Integration Test Runner"/>
  						<!--END DEBUG-->
+@@ -161,6 +107,7 @@
+ 		<script type="text/javascript" src="../inject/modalPrompt_inject.js"></script>
+ 		<script type="text/javascript" src="../i18n.js"></script>
+ 		<script type="text/javascript" src="../i18n_common.js"></script>
++		<script type="text/javascript" src="../askToOpen.js"></script>
+ 		<script type="text/javascript" src="preferences.js"></script>
+ 		<!--BEGIN DEBUG-->
+ 		<script type="text/javascript" src="../lib/sinon.js"></script>

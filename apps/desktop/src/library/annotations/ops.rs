@@ -3,9 +3,11 @@
 
 use super::{Known, Step, draw, drawn_as, mode, mode_mut, read, refused, reload};
 use crate::app::App;
+use lanti_library::look::Passage;
 use lanti_library::{Json, annotate};
-use lanti_library_pdf::markup::{self as records, PageMap, space_of};
-use lanti_library_pdf::quote::context;
+use lanti_library_pdf::markup::{self as records, PageMap};
+use lanti_library_pdf::quote::passage;
+use lanti_library_pdf::space::PageSpace;
 use reader_i18n::t;
 use reader_ops::edit::annots::{Markup, Shape};
 use reader_ops::edit::{EditDoc, Op, OpResult};
@@ -132,7 +134,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     let file = mode(s, i)?.file.clone();
     let ed = crate::edit::editor_at(s, i)?;
     let map = PageMap::of(&ed.doc);
-    let (original, space) = (map.original(page)?, space_of(&ed.doc, page)?);
+    let (original, space) = (map.original(page)?, PageSpace::edited(&ed.doc, page)?);
     // A mark on text records the text (spec 5): the selection's, which it was made from.
     let quote = if records::on_text(&markup.shape) { selected_text(s, i, page) } else { None };
     // Spec 5.1: the name in Settings, if the person gave one; none, no `by`.
@@ -162,7 +164,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
 }
 
 /// The selected text on `page` of tab `i`, with its context: what a mark made from it quotes.
-fn selected_text(s: &App, i: usize, page: usize) -> Option<(String, String, String)> {
+fn selected_text(s: &App, i: usize, page: usize) -> Option<Passage> {
     let tab = s.tabs.get(i)?;
     let sel = tab.view.selection?;
     let tp = tab.doc.as_ref()?.text_page(page).ok()?;
@@ -175,7 +177,7 @@ fn selected_text(s: &App, i: usize, page: usize) -> Option<(String, String, Stri
     while range.end > range.start && blank(range.end - 1) {
         range.end -= 1;
     }
-    Some(context(&tp, range))
+    Some(passage(&tp, range))
 }
 
 fn id_of(s: &App, i: usize, r: Ref) -> Option<Rc<str>> {
@@ -199,7 +201,7 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     // Another view may have changed something since: it can be another object now, on another page.
     crate::documents::adopt(s, i);
     let (page, annot) = drawn_as(s, i, &id).unwrap_or((page, annot));
-    let space = space_of(&crate::edit::editor_at(s, i)?.doc, page)?;
+    let space = PageSpace::edited(&crate::edit::editor_at(s, i)?.doc, page)?;
     let mut after = before.clone();
     records::update(&mut after, &markup, &space);
     if after == before {

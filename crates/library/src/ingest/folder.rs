@@ -4,7 +4,7 @@
 
 use super::{AddOptions, Input, Request};
 use crate::project::Project;
-use crate::{Error, Result, collection};
+use crate::{Collection, Error, Result, collection};
 use std::path::{Path, PathBuf};
 
 /// What a folder has to add.
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 pub struct Found {
     /// The PDFs, those of one folder together, and the collection each folder is: its name and
     /// those above it below the folder looked through, as collections may be called.
-    pub pdfs: Vec<(Vec<String>, Vec<PathBuf>)>,
+    pub pdfs: Vec<(Collection, Vec<PathBuf>)>,
     /// Folders that couldn't be read, and why.
     pub unread: Vec<Error>,
     /// Folders in it that are projects: passed over.
@@ -26,9 +26,9 @@ impl Found {
 
     /// Its PDFs to be added as `opts` says, each to its folder's collection in the collection
     /// `under` (empty: the top), which is made with the first paper in it, as any is.
-    pub fn requests(&self, under: &[String], opts: &AddOptions) -> Vec<(Request, AddOptions)> {
-        let of = |(parts, files): &(Vec<String>, Vec<PathBuf>)| {
-            let opts = AddOptions { collection: [under, parts].concat().join("/"), ..opts.clone() };
+    pub fn requests(&self, under: &Collection, opts: &AddOptions) -> Vec<(Request, AddOptions)> {
+        let of = |(below, files): &(Collection, Vec<PathBuf>)| {
+            let opts = AddOptions { collection: under.iter().chain(&**below).cloned().collect(), ..opts.clone() };
             files.iter().map(|f| (Request { label: f.to_string_lossy().into_owned(), input: Input::Pdf(f.clone()), lost: Vec::new() }, opts.clone())).collect::<Vec<_>>()
         };
         self.pdfs.iter().flat_map(of).collect()
@@ -52,11 +52,11 @@ pub fn look(dir: &Path, project: &Project, marker: &str) -> Result<Found> {
         return Err(Error::new("invalid_argument", format!("{} is in this project's library already", dir.display())).at(dir));
     }
     let mut found = Found::default();
-    let mut todo = vec![(real, Vec::new())];
-    while let Some((dir, parts)) = todo.pop() {
+    let mut todo = vec![(real, Collection::default())];
+    while let Some((dir, here)) = todo.pop() {
         let entries = match std::fs::read_dir(&dir).and_then(Iterator::collect::<std::io::Result<Vec<_>>>) {
             Ok(entries) => entries,
-            Err(e) if parts.is_empty() => return Err(Error::io(&dir, e)),
+            Err(e) if here.is_empty() => return Err(Error::io(&dir, e)),
             Err(e) => {
                 found.unread.push(Error::io(&dir, e));
                 continue;
@@ -73,7 +73,7 @@ pub fn look(dir: &Path, project: &Project, marker: &str) -> Result<Found> {
                 if path.join(marker).is_file() {
                     found.projects.push(path);
                 } else if !own.contains(&path) {
-                    folders.push((path, [parts.as_slice(), &[collection::folder(&name)]].concat()));
+                    folders.push((path, here.child(collection::folder(&name))));
                 }
             } else if path.extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf")) && path.is_file() {
                 files.push(path);
@@ -82,7 +82,7 @@ pub fn look(dir: &Path, project: &Project, marker: &str) -> Result<Found> {
         files.sort();
         folders.sort();
         if !files.is_empty() {
-            found.pdfs.push((parts, files));
+            found.pdfs.push((here, files));
         }
         todo.extend(folders.into_iter().rev());
     }

@@ -6,7 +6,8 @@ use super::fill::Run;
 use super::{Outcome, Status};
 use crate::marks;
 use crate::plan::MoreJob;
-use lanti_library::ingest::{hidden, into_place, refuse_symlinks};
+use lanti_library::hidden;
+use lanti_library::tree::{into_place, refuse_symlinks};
 use lanti_library::item::{self, ASSETS_DIR};
 use lanti_library::{Error, Result, annotate, guard, lock};
 use reader_core::Document;
@@ -35,7 +36,7 @@ fn move_in(from: &Path, to: &Path, rel: &str, out: &mut Outcome) -> Result<bool>
 
 pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()> {
     let dir = &job.dir;
-    let stage = hidden(&run.waits(dir), dir)?;
+    let stage = hidden::folder(&run.waits(dir), dir)?;
     let mut came = run.files(&stage, &job.files, out)?;
     // Counted as they go in: one can be there already.
     (out.files, out.bytes) = (0, 0);

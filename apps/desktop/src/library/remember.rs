@@ -31,7 +31,7 @@ use super::back::{Back, News};
 use super::jobs::guarded;
 use crate::app::App;
 use crate::tab::{Fit, Restore, Tab};
-use lanti_library::reading;
+use lanti_library::{kept, reading};
 pub use lanti_library::reading::ReadingStatus as Status;
 use rune::Tx;
 use std::collections::{HashMap, HashSet};
@@ -79,11 +79,7 @@ enum Cmd {
     Zoom(String, Fit, f32),
     Status(String, Status),
     Opened(String),
-    Fetched(PathBuf, String, String),
-    Renamed(PathBuf, String, String),
-    Forget(PathBuf, String),
-    /// An item copied or moved into another project: (from, old key, to, new key, moved).
-    Carried(PathBuf, String, PathBuf, String, bool),
+    Keep(Vec<kept::Kept>),
     Search(PathBuf, String),
     Searches(PathBuf),
     /// When the store first saw this project; if it never had, now, or the latest `added` in it
@@ -315,10 +311,7 @@ fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
             Cmd::Zoom(h, f, factor) => k.with("a zoom", |s| s.set_zoom(&h, Zoom { fit: fit(f), factor })),
             Cmd::Status(h, st) => k.with("a reading status", |s| s.set_status(&h, st)),
             Cmd::Opened(h) => k.with("when an attachment was opened", |s| s.mark_opened(&h)),
-            Cmd::Fetched(p, key, bib) => k.with("the fetched BibTeX", |s| s.set_fetched(&p, &key, &bib)),
-            Cmd::Renamed(p, old, new) => k.with("a renamed key", |s| s.rename_item(&p, &old, &new).map(drop)),
-            Cmd::Forget(p, key) => k.with("a deleted item", |s| s.forget_item(&p, &key).map(drop)),
-            Cmd::Carried(from, old, to, new, moved) => k.with("a copied item's fetched BibTeX", |s| s.carry_item(&from, &old, &to, &new, moved)),
+            Cmd::Keep(kept) => k.with("an item's fetched BibTeX", |s| s.keep(&kept)),
             Cmd::Search(p, q) => k.with("a search", |s| s.record_search(&p, &q)),
             Cmd::Searches(p) => k.with("the recent searches", |s| s.recent_searches(&p)).map(|list| k.reply(Reply::Searches(p, list))),
             Cmd::Project(p, latest) => k.with("when a project was first seen", |s| s.first_seen(&p, latest)).map(|t| k.reply(Reply::FirstSeen(p, t))),
@@ -785,19 +778,11 @@ pub fn set_status(s: &mut App, hash: &str, st: Status) {
     s.library.back.redraw();
 }
 
-/// Ingest fetched an item's BibTeX: kept, for the update check to come (spec 7.3).
-pub(super) fn fetched(b: &Back, project: &Path, key: &str, bibtex: &str) {
-    b.remember.borrow().send(Cmd::Fetched(project.to_path_buf(), key.to_string(), bibtex.to_string()));
-}
-
-pub(super) fn renamed(b: &Back, project: &Path, old: &str, new: &str) {
-    b.remember.borrow().send(Cmd::Renamed(project.to_path_buf(), old.to_string(), new.to_string()));
-}
-
-/// An item was copied or moved into another project (paste): its fetched BibTeX goes with it,
-/// under its key there; a move leaves no row behind.
-pub(super) fn carried(b: &Back, from: &Path, old: &str, to: &Path, new: &str, moved: bool) {
-    b.remember.borrow().send(Cmd::Carried(from.to_path_buf(), old.to_string(), to.to_path_buf(), new.to_string(), moved));
+/// What an operation on a project's items makes of what is kept of them.
+pub(super) fn keep(b: &Back, kept: Vec<kept::Kept>) {
+    if !kept.is_empty() {
+        b.remember.borrow().send(Cmd::Keep(kept));
+    }
 }
 
 /// Where an import's files were last read to in Zotero, their items now in the project at `root`:
@@ -823,11 +808,6 @@ pub(super) fn read_to(b: &Back, root: &Path, report: &lanti_library_zotero::Repo
         }
     }
     r.rev += 1;
-}
-
-/// An item went to the trash: what was kept of it goes too.
-pub(super) fn forget(b: &Back, project: &Path, key: &str) {
-    b.remember.borrow().send(Cmd::Forget(project.to_path_buf(), key.to_string()));
 }
 
 /// The attachment in tab `id` is at `to` now (its item's key renamed, or its folder moved): kept

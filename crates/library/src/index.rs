@@ -41,7 +41,7 @@ pub fn read_items(project: &Project, dirs: &[PathBuf]) -> Vec<ReadItem> {
 
 impl Index {
     pub fn new(lib: Library) -> Index {
-        let rows: Vec<Listing> = crate::scan::par_map(&lib.items, listing::listing);
+        let rows: Vec<Listing> = crate::parallel::par_map(&lib.items, listing::listing);
         let ids: Vec<String> = lib.items.iter().map(Item::rel_dir).collect();
         let by_id = ids.iter().enumerate().map(|(i, id)| (id.clone(), i)).collect();
         let tree = listing::collection_tree(&lib.items, &lib.collections);
@@ -53,7 +53,7 @@ impl Index {
     /// project's (read by a link, its folder outside this one), or an item with links went or
     /// moved, and they with it.
     pub fn needs_scan(&self, dirs: &[PathBuf]) -> bool {
-        self.lib.items.iter().filter(|i| i.outside || !i.links.is_empty()).any(|i| dirs.contains(&i.dir) && (i.outside || !i.dir.join(crate::item::BIB_FILE).is_file()))
+        self.lib.items.iter().filter(|i| i.outside || !i.links.is_empty()).any(|i| dirs.contains(&i.dir) && (i.outside || !crate::item::is_item(&i.dir)))
     }
 
     /// Items read again: changed in place, gone, or new (at the end).

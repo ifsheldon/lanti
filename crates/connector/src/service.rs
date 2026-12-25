@@ -7,12 +7,12 @@
 
 use crate::http::{Body, Head, Reply};
 use crate::received::{self, Chosen, Inbox};
-use crate::session::{Saved, Session, Sessions, Takes, lock};
+use crate::session::{Saved, Session, Sessions, Status, Takes, lock};
 use crate::{API_VERSION, Event, Host, OURS, Place, What};
 use lanti_library::ingest::dup::Index;
-use lanti_library::ingest::{Added, AddError, AddOptions, Incomplete, Ingest, Slot, web};
-use lanti_library::transfer::{self, Mode, Status};
-use lanti_library::{Error, Item, Library, Project, collection, edit, guard, ids, key, scan, time};
+use lanti_library::ingest::{Added, AddError, AddOptions, Ingest, Slot, web};
+use lanti_library::transfer::{self, Mode};
+use lanti_library::{Collection, Error, Item, Library, Project, collection, edit, guard, ids, key, scan, time};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
@@ -117,47 +117,41 @@ impl Service {
         self.host.event(&Event { what, root: root.to_path_buf(), key: key.to_string(), dir: dir.to_path_buf(), message });
     }
 
-    fn options(&self, collection: &[String], tags: &[String], force: bool) -> AddOptions {
-        AddOptions { collection: collection.join("/"), tags: tags.to_vec(), force, dry_run: self.host.dry_run(), ..AddOptions::default() }
+    fn options(&self, collection: &Collection, tags: &[String], force: bool) -> AddOptions {
+        AddOptions { collection: collection.clone(), tags: tags.to_vec(), force, dry_run: self.host.dry_run(), ..AddOptions::default() }
     }
 
     /// `saved` as adding it went, and those who run this told.
     fn went(&self, saved: &mut Saved, lib: &Library, r: Result<Added, AddError>) {
         match r {
             Ok(a) => {
-                if let Some(bib) = a.fetched.as_deref().filter(|_| !self.host.dry_run()) {
-                    self.host.fetched(&saved.root, &a.key, bib);
-                }
+                self.host.keep(&a.kept);
                 if let Some(t) = a.entry.title() {
                     saved.title = t;
                 }
-                saved.status = "created";
+                saved.status = Status::Created(a.incomplete);
                 saved.kind = icon(&a.entry.kind);
                 saved.key.clone_from(&a.key);
                 saved.added = a.item.as_ref().and_then(|i| i.added.clone());
                 saved.has_pdf = a.attachment.is_some();
                 saved.takes = if saved.file.is_some() { Takes::Nothing } else { Takes::New };
                 saved.possible = a.possible_duplicates;
-                saved.versions = None;
-                saved.error = a.incomplete.map(|Incomplete { reason, message }| (reason.to_string(), message));
                 self.tell(What::Added, &saved.root, &a.key, &a.dir, None);
             }
-            Err(AddError::Duplicate { key, dir, .. }) => self.there(saved, lib, &key, &dir, None),
-            Err(AddError::OtherVersion { key, dir, have, new }) => self.there(saved, lib, &key, &dir, Some((have, new))),
+            Err(AddError::Duplicate { key, dir, .. }) => self.there(saved, lib, &key, &dir, Status::Duplicate),
+            Err(AddError::OtherVersion { key, dir, have, new }) => self.there(saved, lib, &key, &dir, Status::OtherVersion { have, new }),
             Err(AddError::Failed(e)) => {
-                saved.status = "failed";
                 saved.takes = Takes::Nothing;
                 self.tell(What::Failed, &saved.root, "", &saved.root, Some(format!("{}: {}", saved.title, e.message)));
-                saved.error = Some((e.code.to_string(), e.message));
+                saved.status = Status::Failed(e);
             }
         }
     }
 
     /// The project has it already: nothing is done until the person says what.
-    fn there(&self, saved: &mut Saved, lib: &Library, key: &str, dir: &Path, versions: Option<(u32, u32)>) {
-        saved.status = if versions.is_some() { "other_version" } else { "duplicate" };
+    fn there(&self, saved: &mut Saved, lib: &Library, key: &str, dir: &Path, status: Status) {
+        saved.status = status;
         saved.takes = Takes::Undecided;
-        saved.versions = versions;
         saved.key = key.to_string();
         if let Some(i) = lib.get(key) {
             saved.added.clone_from(&i.added);
@@ -194,7 +188,7 @@ impl Service {
         let kept = s.items.iter().any(|i| i.record.is_some());
         drop(s);
         if !kept && !matches!(&r, Ok(r) if r.status < 300) {
-            self.sessions.forget(id);
+            self.sessions.forget(id, session);
         }
         r
     }
@@ -237,8 +231,10 @@ impl Service {
             s.items.push(saved);
         }
         let v = self.report(s);
-        if let Some(e) = s.items.iter().all(|i| i.status == "failed").then(|| s.items.first().and_then(|i| i.error.clone())).flatten() {
-            return Err(Reply::json(500, &json!({ "error": e.0, "message": e.1, "items": v["items"] })));
+        if s.items.iter().all(|i| matches!(i.status, Status::Failed(_)))
+            && let Some(Saved { status: Status::Failed(e), .. }) = s.items.first()
+        {
+            return Err(Reply::json(500, &json!({ "error": e.code, "message": e.message, "items": v["items"] })));
         }
         self.used(p);
         s.answer = Some((201, v.clone()));
@@ -316,13 +312,16 @@ impl Service {
         let project = self.open(&i.root)?;
         let mut lib = scan::scan(&project);
         let dir = meant(&lib, i).map(|x| x.dir.clone()).map_err(|e| of_error(&e))?;
-        let r = Ingest::new(&mut lib, self.host.services()).give(&i.key, got, slot, &self.options(&[], &[], i.twice));
+        let r = Ingest::new(&mut lib, self.host.services()).give(&i.key, got, slot, &self.options(&Collection::default(), &[], i.twice));
         let a = r.map_err(|e| {
-            let r = match e {
-                AddError::Duplicate { key, .. } | AddError::OtherVersion { key, .. } => Reply::json(409, &json!({ "error": "duplicate", "message": format!("the library has this PDF already, in {key}"), "key": key })),
-                AddError::Failed(e) => of_error(&e),
+            let (r, why) = match e {
+                AddError::Duplicate { key, .. } | AddError::OtherVersion { key, .. } => {
+                    let why = format!("the library has this PDF already, in {key}");
+                    (Reply::json(409, &json!({ "error": "duplicate", "message": why, "key": key })), why)
+                }
+                AddError::Failed(e) => (of_error(&e), e.message),
             };
-            self.tell(What::Failed, &i.root, &i.key, &dir, serde_json::from_slice::<Value>(&r.body).ok().and_then(|v| v["message"].as_str().map(str::to_string)));
+            self.tell(What::Failed, &i.root, &i.key, &dir, Some(why));
             r
         })?;
         let replaced = a.action == lanti_library::ingest::Action::Replaced;
@@ -357,12 +356,12 @@ impl Service {
             } else {
                 saved.file = None;
             }
-            let failed = saved.error.clone().filter(|_| saved.status == "failed");
+            let failed = if let Status::Failed(e) = &saved.status { Some(Reply::error(if matches!(e.code, "not_a_pdf" | "no_such_collection") { 400 } else { 500 }, e.code, &e.message)) } else { None };
             s.items.push(saved);
-            let mut v = self.report(s);
-            if let Some((code, message)) = failed {
-                return Err(Reply::json(if matches!(code.as_str(), "not_a_pdf" | "no_such_collection") { 400 } else { 500 }, &json!({ "error": code, "message": message })));
+            if let Some(r) = failed {
+                return Err(r);
             }
+            let mut v = self.report(s);
             self.used(p);
             v["canRecognize"] = json!(true);
             s.answer = Some((201, v.clone()));
@@ -393,13 +392,13 @@ impl Service {
         if i.takes != Takes::Undecided {
             return Err(Reply::error(409, "conflict", "that is decided already"));
         }
-        match (choice, i.versions) {
+        match (choice, &i.status) {
             ("cancel", _) => {
                 i.takes = Takes::Nothing;
                 i.file = None;
             }
             ("replace", _) => self.decided(i, Takes::Replace)?,
-            ("version", Some((_, new))) => self.decided(i, Takes::Version(new))?,
+            ("version", &Status::OtherVersion { new, .. }) => self.decided(i, Takes::Version(new))?,
             ("new", _) => {
                 let place = s.place.clone().ok_or_else(|| bad("this save has no place"))?;
                 let i = item_of(&mut s, item)?;
@@ -418,7 +417,7 @@ impl Service {
         let item = text(v, "itemID")?;
         let mut s = lock(&session);
         let i = item_of(&mut s, item)?;
-        let Some(record) = i.record.clone().filter(|_| i.status == "failed") else {
+        let Some(record) = i.record.clone().filter(|_| matches!(i.status, Status::Failed(_))) else {
             return Err(Reply::error(409, "conflict", "there is nothing to try again"));
         };
         self.still(&Place { root: i.root.clone(), collection: i.collection.clone() })?;
@@ -426,7 +425,6 @@ impl Service {
         let mut lib = scan::scan(&project);
         let mut added = Ingest::new(&mut lib, self.host.services()).add_records(&[record], &self.options(&i.collection, &i.tags, false));
         let Some(r) = added.pop() else { return Err(bad("there is nothing to try again")) };
-        i.error = None;
         self.went(i, &lib, r);
         let v = self.report(&s);
         drop(s);
@@ -550,14 +548,12 @@ impl Service {
         let mut dst = if to.root == i.root { None } else { Some(scan::scan(&Project::open(&to.root, self.host.marker())?)) };
         let opts = transfer::Options { collection: to.collection.clone(), from: None, dry_run: false };
         let report = transfer::transfer(&mut src, dst.as_mut(), &[transfer::What::Item(i.key.clone())], Mode::Move, &opts)?;
+        self.host.keep(&report.kept);
         let Some(r) = report.items.into_iter().next() else { return Err(Error::new("no_such_item", format!("no item {}", i.key))) };
         match r.status {
-            Status::Done | Status::Unchanged => {}
-            Status::Duplicate { key, .. } => return Err(Error::new("duplicate", format!("that project has it already, as {key}: it stays where it is"))),
-            Status::Failed(e) => return Err(e),
-        }
-        if !report.same_project {
-            self.host.carried(&i.root, &i.key, &to.root, &r.new_key);
+            transfer::Status::Done | transfer::Status::Unchanged => {}
+            transfer::Status::Duplicate { key, .. } => return Err(Error::new("duplicate", format!("that project has it already, as {key}: it stays where it is"))),
+            transfer::Status::Failed(e) => return Err(e),
         }
         i.root.clone_from(&to.root);
         i.collection.clone_from(&to.collection);
@@ -602,18 +598,16 @@ fn new_saved(id: &str, title: &str, p: &Place, tags: &[String]) -> Saved {
         title: title.to_string(),
         record: None,
         file: None,
-        status: "failed",
+        status: Status::Created(None),
         root: p.root.clone(),
         collection: p.collection.clone(),
         key: String::new(),
         added: None,
         has_pdf: false,
-        versions: None,
         takes: Takes::Nothing,
         twice: false,
         tags: tags.to_vec(),
         possible: Vec::new(),
-        error: None,
         sent: HashMap::new(),
         kind: "preprint",
     }

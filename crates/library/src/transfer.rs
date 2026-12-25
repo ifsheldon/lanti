@@ -37,17 +37,20 @@
 //! a target that is an item or a link, a collection into itself); after that each item has its
 //! own outcome, and one failing doesn't stop the rest (spec 7.2: each input's result reported).
 
-use crate::fsio::{is_safe_relative, write_atomic};
+use crate::collection::{self, Place};
+use crate::hidden::{self, Hidden};
 use crate::ingest::dup::{self, Rule};
-use crate::ingest::{Hidden, hidden, into_place, refuse_symlinks, temp_in};
-use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
+use crate::item::{BIB_FILE, Item, is_item};
+use crate::kept::{Kept, Of};
 use crate::link::{self, Link, State, Unlinked};
+use crate::moving::{copy_to_stage, put_in_place, remove_original, rename_to};
 use crate::rename;
 use crate::scan::{self, Library};
-use crate::{Error, Result, collection, guard, key, lock};
+use crate::takeout;
+use crate::tree::{Renamed, entries_of, move_file, refuse_symlinks, regular, stamps, survey, taken};
+use crate::{Collection, Error, Result, guard, key};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -64,7 +67,7 @@ pub enum What {
     /// An item, by key (case ignored, spec 4.1).
     Item(String),
     /// A collection, as the folders below a reference directory (`transformers/vision`).
-    Collection(Vec<String>),
+    Collection(Collection),
 }
 
 impl What {
@@ -88,7 +91,7 @@ impl What {
             (true, Some(_)) => Err(invalid(format!("{arg} is both an item and a collection: `{arg}/` names the collection, `@{arg}` the item"))),
             (true, None) => Ok(What::Item(k.to_string())),
             (false, Some(c)) => Ok(What::Collection(c)),
-            (false, None) => Err(match find_item(lib, k) {
+            (false, None) => Err(match lib.find(k) {
                 // A folder that can't be read: it may be in there.
                 Err(e) if e.code != "no_such_item" => e,
                 _ => Error::new("no_such_item", format!("no item or collection {arg} in the project at {}", lib.project.root.display())),
@@ -101,10 +104,10 @@ impl What {
 pub struct Options {
     /// The collection at the target it all goes into (folders below a reference directory);
     /// empty: the top.
-    pub collection: Vec<String>,
+    pub collection: Collection,
     /// For a move of items: the collection they are taken from, as shown (it and those below).
     /// An item that is there by a link has the link moved, not itself. `None`: the item itself.
-    pub from: Option<Vec<String>>,
+    pub from: Option<Collection>,
     /// Check and report everything, but change nothing.
     pub dry_run: bool,
 }
@@ -147,7 +150,7 @@ pub struct Report {
     /// Source and target are one project.
     pub same_project: bool,
     /// The collection it all went into, spelled as its folders are ([`collection::target`]).
-    pub into: Vec<String>,
+    pub into: Collection,
     pub items: Vec<ItemResult>,
     /// The collections named: each folder, where it went and how that was (never a duplicate). One
     /// something stayed in is in `left` alone.
@@ -164,6 +167,7 @@ pub struct Report {
     pub bad_links: Vec<Unlinked>,
     /// Files of the collections themselves (beside the items) that couldn't be copied or moved.
     pub bad_files: Vec<(PathBuf, Error)>,
+    pub kept: Vec<Kept>,
 }
 
 impl Report {
@@ -178,18 +182,12 @@ impl Report {
         let themselves = self.items.iter().filter(move |r| mode != Mode::Link && !r.link && matches!(r.status, Status::Done));
         themselves.map(move |r| (r, mode == Mode::Move && !r.copied))
     }
-
-    /// Those of [`Report::landed`] that what the state store keeps of an item is to follow: its
-    /// key or its project is another now.
-    pub fn carried(&self, mode: Mode) -> impl Iterator<Item = (&ItemResult, bool)> {
-        self.landed(mode).filter(|(_, moved)| !(*moved && self.same_project))
-    }
 }
 
 /// A collection named on the command line or picked in the sidebar: its folder in each reference
 /// directory that has it.
 struct Source {
-    parts: Vec<String>,
+    parts: Collection,
     roots: Vec<PathBuf>,
 }
 
@@ -197,34 +195,10 @@ fn invalid(msg: String) -> Error {
     Error::new("invalid_argument", msg)
 }
 
-/// Collection folders as given (`a/b`) checked: relative, no `..`, nothing hidden.
-pub fn parse_collection(path: &str) -> Result<Vec<String>> {
-    let p = path.trim_matches('/');
-    if p.is_empty() {
-        return Ok(Vec::new());
-    }
-    if !is_safe_relative(p) || p.split('/').any(|x| x.starts_with('.')) {
-        return Err(invalid(format!("{path:?} isn't a collection path (folders under the reference directory, `/`-separated)")));
-    }
-    Ok(p.split('/').map(str::to_string).collect())
-}
-
-/// A regular file: not a link, and not a pipe or device, which a copy would read forever or
-/// not at all.
-#[expect(clippy::filetype_is_file, reason = "regular files only is the point: a link or a pipe is never copied")]
-fn regular(t: std::fs::FileType) -> bool {
-    t.is_file()
-}
-
-/// Whether the folder `dir` is an item now (holds `ref.bib`).
-pub(crate) fn is_item(dir: &Path) -> bool {
-    dir.join(BIB_FILE).is_file()
-}
-
 /// The collection `parts` in `lib`'s project: its folder in every reference directory that has
 /// it. A folder reached through a link, or one that is an item, is refused.
-fn find_collection(lib: &Library, parts: &[String]) -> Result<Source> {
-    let rel = parts.join("/");
+fn find_collection(lib: &Library, parts: &Collection) -> Result<Source> {
+    let rel = parts.to_string();
     let mut roots = Vec::new();
     for (_, refs) in lib.project.refs_dirs() {
         let Some(dir) = collection::at(&refs, parts) else { continue };
@@ -239,20 +213,14 @@ fn find_collection(lib: &Library, parts: &[String]) -> Result<Source> {
     if roots.is_empty() {
         return Err(collection::missing(&lib.project, parts));
     }
-    Ok(Source { parts: parts.to_vec(), roots })
-}
-
-/// The item `k` names (case ignored): one, else `no_such_item`, or `duplicate_key` when two
-/// folders hold it.
-pub fn find_item<'a>(lib: &'a Library, k: &str) -> Result<&'a Item> {
-    scan::only(&lib.project, k, lib.items.iter().filter(|i| key::same(&i.key, k)).collect(), &lib.problems)
+    Ok(Source { parts: parts.clone(), roots })
 }
 
 /// The item `k` names, which has to be in the collection `from` (or below it) when one is given.
-pub fn item_in<'a>(lib: &'a Library, k: &str, from: Option<&[String]>) -> Result<&'a Item> {
-    let item = find_item(lib, k)?;
+pub fn item_in<'a>(lib: &'a Library, k: &str, from: Option<&Collection>) -> Result<&'a Item> {
+    let item = lib.find(k)?;
     match from.filter(|c| item.place_in(c).is_none()) {
-        Some(c) => Err(link::not_in(item, c)),
+        Some(c) => Err(takeout::not_in(item, c)),
         None => Ok(item),
     }
 }
@@ -278,214 +246,6 @@ fn spelled(dir: &Path, name: &OsStr) -> OsString {
     name.to_str().and_then(|n| collection::spelled(dir, n)).map_or_else(|| name.to_os_string(), OsString::from)
 }
 
-/// What is in the folder `dir`, all of it or an error: what a list cut short leaves out would be
-/// neither copied nor missed.
-pub(crate) fn entries_of(dir: &Path) -> Result<Vec<std::fs::DirEntry>> {
-    std::fs::read_dir(dir).and_then(Iterator::collect).map_err(|e| Error::io(dir, e))
-}
-
-/// Copy the folder `src` into the new folder `dst` (made already), file by file
-/// ([`crate::clone::copy_file`]). A link or anything that isn't a file or folder isn't copied: its
-/// path relative to the item goes in `skipped`; when `moving` it is an error instead (the
-/// original would be removed without it).
-fn copy_tree(src: &Path, dst: &Path, rel: &str, moving: bool, skipped: &mut Vec<String>) -> Result<()> {
-    let mut entries = entries_of(src)?;
-    entries.sort_by_key(std::fs::DirEntry::file_name);
-    for e in entries {
-        let name = e.file_name();
-        let here = if rel.is_empty() { name.to_string_lossy().into_owned() } else { format!("{rel}/{}", name.to_string_lossy()) };
-        let (from, to) = (e.path(), dst.join(&name));
-        let t = e.file_type().map_err(|err| Error::io(&from, err))?;
-        if t.is_dir() {
-            #[expect(clippy::create_dir, reason = "inside a folder this copy made: nothing else can be there")]
-            std::fs::create_dir(&to).map_err(|err| Error::io(&to, err))?;
-            copy_tree(&from, &to, &here, moving, skipped)?;
-        } else if regular(t) {
-            crate::clone::copy_file(&from, &to).map_err(|err| Error::io(&from, err))?;
-        } else if moving {
-            return Err(invalid(format!("{} is a symlink or a special file: it can't go to another disk without following it, so nothing was moved", from.display())).at(&from));
-        } else {
-            skipped.push(here);
-        }
-    }
-    Ok(())
-}
-
-/// Before an original is removed: every file under `src` has a copy under `dst` with the same
-/// bytes, synced to disk.
-fn verify_tree(src: &Path, dst: &Path) -> Result<()> {
-    for e in entries_of(src)? {
-        let (from, to) = (e.path(), dst.join(e.file_name()));
-        if e.file_type().is_ok_and(|t| t.is_dir()) {
-            verify_tree(&from, &to)?;
-            continue;
-        }
-        crate::fsio::sync(&to).map_err(|err| Error::io(&to, err))?;
-        let (a, b) = (lock::hash_file(&from).map_err(|err| Error::io(&from, err))?, lock::hash_file(&to).map_err(|err| Error::io(&to, err))?);
-        if a != b {
-            return Err(Error::new("io", format!("the copy of {} doesn't have its bytes ({b}, not {a}); the original stays", from.display())).at(&to));
-        }
-    }
-    Ok(())
-}
-
-/// The files of an item folder renamed and rewritten in place for its new key (in a folder
-/// being built: a failure throws the folder away).
-fn rekey_in(dir: &Path, old: &str, new: &str) -> Result<()> {
-    let (moves, writes) = rename::rewrites(dir, old, new)?;
-    for (a, b) in moves {
-        rename::rename_fresh(&dir.join(&a), &dir.join(&b))?;
-    }
-    for (name, text) in writes {
-        write_atomic(&dir.join(name), text.as_bytes())?;
-    }
-    Ok(())
-}
-
-/// The folder `src` copied into the new folder `dst`, checked byte for byte: what is there of `src`
-/// goes next.
-pub(crate) fn copy_checked(src: &Path, dst: &Path) -> Result<()> {
-    copy_tree(src, dst, "", true, &mut Vec::new())?;
-    verify_tree(src, dst)
-}
-
-/// The item folder `src` copied into the hidden folder `stage`, and the links not copied. With
-/// `moving`, checked (the original is removed next).
-fn copy_to_stage(src: &Path, stage: Hidden, moving: bool) -> Result<(Hidden, Vec<String>)> {
-    let mut skipped = Vec::new();
-    if moving {
-        copy_checked(src, &stage)?;
-    } else {
-        copy_tree(src, &stage, "", false, &mut skipped)?;
-        for name in [BIB_FILE, METADATA_FILE, LOCK_FILE, ANNOTATION_FILE] {
-            let file = stage.join(name);
-            make_writable(&file).map_err(|e| Error::io(&file, e))?;
-        }
-    }
-    Ok((stage, skipped))
-}
-
-/// `file`, when it is there, made one its owner may write. A file's copy is as read-only as it is,
-/// but an item copied out of a project one can only read is the person's own: its key, tags and
-/// annotations are theirs to change. (Folders are made anew, so they are writable already.)
-fn make_writable(file: &Path) -> std::io::Result<()> {
-    let mut p = match std::fs::metadata(file) {
-        Ok(m) if m.permissions().readonly() => m.permissions(),
-        Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
-        _ => return Ok(()),
-    };
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        p.set_mode(p.mode() | 0o200);
-    }
-    #[cfg(not(unix))]
-    #[expect(clippy::permissions_set_readonly_false, reason = "the attribute, on Windows: it opens the file to nobody else")]
-    p.set_readonly(false);
-    std::fs::set_permissions(file, p)
-}
-
-/// The copy in `stage` to its place `fin`, its key changed from `old` on the way. Whole or not at
-/// all: the folder appears with every file in it.
-fn put_in_place(stage: &Hidden, fin: &Path, old: &str) -> Result<()> {
-    let new = fin.file_name().map_or_default(|n| n.to_string_lossy());
-    if !key::same(old, &new) {
-        rekey_in(stage, old, &new)?;
-    }
-    if fin.exists() {
-        return Err(link::taken(fin));
-    }
-    into_place(stage, fin)
-}
-
-/// Every file and folder in the tree `dir`, with its size and time: whether a copy of it is still
-/// a copy of what is there.
-fn stamps(dir: &Path) -> std::io::Result<Vec<(PathBuf, u64, Option<SystemTime>)>> {
-    let mut out = Vec::new();
-    let mut todo = vec![dir.to_path_buf()];
-    while let Some(d) = todo.pop() {
-        for e in std::fs::read_dir(d)? {
-            let e = e?;
-            let m = e.metadata()?;
-            if m.is_dir() {
-                todo.push(e.path());
-            }
-            out.push((e.path(), m.len(), m.modified().ok()));
-        }
-    }
-    out.sort();
-    Ok(out)
-}
-
-/// A loose file of a collection moved to `to`, where nothing is: to another file system as an item
-/// goes there, copied and checked before the original is removed. After an error it is where it was.
-fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
-    match std::fs::rename(from, to) {
-        Err(e) if e.kind() == ErrorKind::CrossesDevices => {}
-        r => return r,
-    }
-    // Leaves nothing when it fails; what is at `to` after it is ours to take away.
-    crate::clone::copy_file(from, to)?;
-    crate::fsio::sync(to)
-        .and_then(|()| (lock::hash_file(from)? == lock::hash_file(to)?).ok_or_else(|| std::io::Error::other("its copy on the other disk doesn't have its bytes")))
-        .and_then(|()| std::fs::remove_file(from))
-        .inspect_err(|_| std::fs::remove_file(to).unwrap_or_default())
-}
-
-/// How the hidden name an item has on its way starts.
-pub(crate) const MOVING: &str = ".moving-";
-
-/// The original `src` removed, its copy being at `fin`: out of sight first, in one step, as half of
-/// it would still be an item, with the key of the whole one.
-fn remove_original(src: &Path, fin: &Path) -> Result<()> {
-    let name = src.file_name().map_or_default(|n| n.to_string_lossy());
-    let hidden = temp_in(src.parent().unwrap_or(src), &format!("{}{name}", MOVING.trim_prefix('.')));
-    std::fs::rename(src, &hidden).map_err(|e| Error::new("io", format!("copied to {}, but the original couldn't be removed ({e}); the item is in both places now", fin.display())).at(src))?;
-    // The item has moved, whatever stays of this: `lib check` shows it.
-    std::fs::remove_dir_all(&hidden).unwrap_or_default();
-    Ok(())
-}
-
-/// The code of [`rename_to`]'s error when `src` and `fin` are on different file systems.
-const OTHER_DISK: &str = "other_disk";
-
-/// Move the item folder `src` (key `old`) to `fin` by renaming it (under a hidden name in the
-/// target folder first, so a rename across file systems is found before anything changes, and
-/// said by [`OTHER_DISK`]), the files named after the key following. It is back where it was
-/// after an error. For a caller that holds the project.
-fn rename_to(src: &Path, fin: &Path, old: &str) -> Result<()> {
-    let new = fin.file_name().map_or_default(|n| n.to_string_lossy());
-    let parent = fin.parent().unwrap_or(fin);
-    if fin.exists() {
-        return Err(link::taken(fin));
-    }
-    // An annotation or a field being written is waited for, and the next one finds it moved.
-    let _item = guard::item(src)?;
-    let (moves, writes) = if key::same(old, &new) { (Vec::new(), Vec::new()) } else { rename::rewrites(src, old, &new)? };
-    std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
-    let stage = temp_in(parent, &format!("{}{new}", MOVING.trim_prefix('.')));
-    std::fs::rename(src, &stage).map_err(|e| if e.kind() == ErrorKind::CrossesDevices { Error::new(OTHER_DISK, e.to_string()).at(src) } else { Error::io(src, e) })?;
-    rename::rename_item(&stage, fin, &moves, &writes).map_err(|e| match std::fs::rename(&stage, src) {
-        Ok(()) => e,
-        Err(back) => e.also(format!("and it couldn't be put back: it is at {} ({back})", stage.display())),
-    })
-}
-
-/// Move the item folder `from` to `to`, keeping its key: a rename, or across file systems a
-/// checked copy, then the original removed. For a caller that holds the project.
-pub(crate) fn move_item(from: &Path, to: &Path) -> Result<()> {
-    let k = to.file_name().map_or_default(|n| n.to_string_lossy());
-    match rename_to(from, to, &k) {
-        Err(e) if e.code == OTHER_DISK => {
-            let _item = guard::item(from)?;
-            let beside = to.parent().unwrap_or(to);
-            put_in_place(&copy_to_stage(from, hidden(beside, beside)?, true)?.0, to, &k)?;
-            remove_original(from, to)
-        }
-        r => r,
-    }
-}
-
 /// How long files are copied before those copied are put in place: often enough that others
 /// don't wait for long, seldom enough that looking at what they did meanwhile (some 10 ms in a
 /// project of 5,000 items) is a small part of it.
@@ -494,10 +254,8 @@ const BATCH: Duration = Duration::from_millis(250);
 /// An item copied under a hidden name, its key and place still to be decided.
 struct Copied<'a> {
     item: &'a Item,
-    /// The target's folder, reference directory and collection.
-    parent: PathBuf,
-    refs: String,
-    coll: Vec<String>,
+    /// Where it goes.
+    to: Place,
     /// `None` when the original was written to while it was being copied, for a move: it is
     /// copied again once no one can.
     stage: Option<Hidden>,
@@ -526,12 +284,12 @@ struct Run<'a> {
     mode: Mode,
     dry: bool,
     /// [`Options::from`].
-    out_of: Option<Vec<String>>,
+    out_of: Option<Collection>,
     /// Item and link folders handled already (an item named and also in a collection named).
     seen: HashSet<PathBuf>,
-    /// Links in the collections copied or moved, and the folder and collection each goes into:
-    /// made last, once it is known where their items are.
-    links: Vec<(&'a Link, PathBuf, String, Vec<String>)>,
+    /// Links in the collections copied or moved, and where each goes: made last, once it is known
+    /// where their items are.
+    links: Vec<(&'a Link, Place)>,
     /// Where the items handled are now (for one the target had already, that one).
     landed: HashMap<PathBuf, PathBuf>,
     /// Source collection folders, to be removed once empty; those inside one before it.
@@ -575,7 +333,7 @@ fn leads_to(dir: &Path, item: &Path) -> bool {
     if !link::is_link(dir) {
         return false;
     }
-    let l = Link::load(dir.to_path_buf(), String::new(), Vec::new());
+    let l = Link::load(dir.to_path_buf(), String::new(), Collection::default());
     l.target.as_deref().is_some_and(|t| link::same_dir(t, item)) || l.real_target().is_some_and(|t| link::same_dir(&t, item))
 }
 
@@ -638,7 +396,7 @@ impl<'a> Run<'a> {
     /// list.
     fn enter(&mut self, dst: &Path) -> Result<()> {
         // One copied but not in place yet comes first, as it was named first.
-        if self.copied.iter().any(|c| c.parent.join(&c.item.key) == dst) {
+        if self.copied.iter().any(|c| c.to.dir.join(&c.item.key) == dst) {
             self.put_copied();
         }
         collection::enterable(dst)?;
@@ -705,9 +463,8 @@ impl<'a> Run<'a> {
         dst.items.get(pos).filter(|have| self.mode == Mode::Copy || !link::same_dir(&have.dir, &item.dir)).map(|have| (rule, have))
     }
 
-    /// One item into the folder `parent` (the collection `coll` of the reference directory
-    /// `refs` at the target).
-    fn item(&mut self, item: &'a Item, parent: &Path, refs: &str, coll: &[String]) {
+    /// One item into the place `to` at the target.
+    fn item(&mut self, item: &'a Item, to: &Place) {
         if self.mode == Mode::Move {
             // What shows where it is taken from is a link: that is what moves, and the item itself
             // still may, with a collection.
@@ -720,7 +477,7 @@ impl<'a> Run<'a> {
                     return;
                 }
                 self.seen.extend(here.first().map(|l| l.dir.clone()));
-                self.link(item, parent, here.first().copied());
+                self.link(item, &to.dir, here.first().copied());
                 return;
             }
         }
@@ -728,16 +485,16 @@ impl<'a> Run<'a> {
             return;
         }
         if self.mode == Mode::Link {
-            self.link(item, parent, None);
+            self.link(item, &to.dir, None);
             return;
         }
-        self.whole(item, parent, refs, coll, self.mode);
+        self.whole(item, to, self.mode);
     }
 
     /// The item itself, copied or moved.
-    fn whole(&mut self, item: &'a Item, parent: &Path, refs: &str, coll: &[String], mode: Mode) {
-        let r = ItemResult { copied: mode != self.mode, ..result(item, parent.join(&item.key)) };
-        if mode == Mode::Move && item.dir.parent() == Some(parent) {
+    fn whole(&mut self, item: &'a Item, to: &Place, mode: Mode) {
+        let r = ItemResult { copied: mode != self.mode, ..result(item, to.dir.join(&item.key)) };
+        if mode == Mode::Move && item.dir.parent() == Some(&to.dir) {
             self.landed.insert(item.dir.clone(), item.dir.clone());
             self.report.items.push(ItemResult { status: Status::Unchanged, ..r });
             return;
@@ -754,21 +511,41 @@ impl<'a> Run<'a> {
             return;
         }
         if !self.dry && (mode == Mode::Copy || self.apart) {
-            self.copy(item, parent, refs, coll, line, mode == Mode::Move);
+            self.copy(item, to, line, mode == Mode::Move);
             return;
         }
-        let fin = match self.place(item, parent, line, mode) {
-            Ok((fin, there)) if !self.dry => match link::in_place_of(there.as_deref(), || rename_to(&item.dir, &fin, &item.key)) {
-                Err(e) if e.code == OTHER_DISK => {
-                    self.apart = true;
-                    self.copy(item, parent, refs, coll, line, true);
+        if self.dry && mode == Mode::Copy {
+            match survey(&item.dir) {
+                Ok(s) => self.report.items[line].skipped = s.skipped,
+                Err(e) => {
+                    self.report.items[line].status = Status::Failed(e);
                     return;
                 }
-                r => r.map(|()| fin),
+            }
+        }
+        let fin = match self.place(item, &to.dir, line, mode) {
+            Ok((fin, _)) if self.dry => self.can_have_key(item, line).map(|()| fin),
+            Ok((fin, there)) => match rename_to(&item.dir, &fin, &item.key, there.as_deref()) {
+                Ok(Renamed::OtherDisk) => {
+                    self.apart = true;
+                    self.copy(item, to, line, true);
+                    return;
+                }
+                r => r.map(|_| fin),
             },
-            r => r.map(|(fin, _)| fin),
+            Err(e) => Err(e),
         };
-        self.done(item, fin, refs, coll, line, mode);
+        self.done(item, fin, to, line, mode);
+    }
+
+    /// For a dry run: whether the files of `item` can be changed for the key its `line` gives it. Not
+    /// asked when one of them is a link that isn't copied: the copy goes without it.
+    fn can_have_key(&self, item: &Item, line: usize) -> Result<()> {
+        let r = &self.report.items[line];
+        if key::same(&item.key, &r.new_key) || r.skipped.iter().any(|f| crate::item::is_item_file(f)) {
+            return Ok(());
+        }
+        rename::rewrites(&item.dir, &item.key, &r.new_key).map(drop)
     }
 
     /// Whether another project it goes to has the paper of `item`: said in its `line`.
@@ -792,7 +569,7 @@ impl<'a> Run<'a> {
         match &self.dst {
             None if mode == Mode::Move => {
                 if link.is_none() && there(&item.key) {
-                    return Err(link::taken(&at));
+                    return Err(taken(&at));
                 }
             }
             // A copy in the same project: its key is the original's, so it always gets a suffix;
@@ -809,17 +586,14 @@ impl<'a> Run<'a> {
             }
         }
         let fin = parent.join(&new);
-        if self.dry {
-            self.planned.insert(fin.clone());
-        }
         let r = &mut self.report.items[line];
         (r.new_key, r.possible_duplicates) = (new, possible);
         r.to.clone_from(&fin);
         Ok((fin, link))
     }
 
-    /// `item` is at `fin`, or why it isn't.
-    fn done(&mut self, item: &Item, fin: Result<PathBuf>, refs: &str, coll: &[String], line: usize, mode: Mode) {
+    /// `item` is at `fin`, in the place `to`; or why it isn't.
+    fn done(&mut self, item: &Item, fin: Result<PathBuf>, to: &Place, line: usize, mode: Mode) {
         let fin = match fin {
             Ok(fin) => fin,
             Err(e) => {
@@ -827,6 +601,9 @@ impl<'a> Run<'a> {
                 return;
             }
         };
+        if self.dry {
+            self.planned.insert(fin.clone());
+        }
         let new = &self.report.items[line].new_key;
         self.keys.insert(new.to_ascii_lowercase());
         self.landed.insert(item.dir.clone(), fin.clone());
@@ -836,10 +613,10 @@ impl<'a> Run<'a> {
         if let Some(dst) = &mut self.dst {
             let landed = if self.dry {
                 let mut it = item.clone();
-                (it.key, it.dir, it.refs, it.collection) = (new.clone(), fin, refs.to_string(), coll.to_vec());
+                (it.key, it.dir, it.refs, it.collection) = (new.clone(), fin, to.refs.clone(), to.collection.clone());
                 it
             } else {
-                Item::load(&fin, refs, coll.to_vec())
+                Item::load(&fin, &to.refs, to.collection.clone())
             };
             dst.items.push(landed);
             let pos = dst.items.len() - 1;
@@ -851,13 +628,13 @@ impl<'a> Run<'a> {
 
     /// `item` copied under a hidden name, the projects let go meanwhile; put in place with those
     /// copied before it once that has taken a while ([`BATCH`]).
-    fn copy(&mut self, item: &'a Item, parent: &Path, refs: &str, coll: &[String], line: usize, moving: bool) {
+    fn copy(&mut self, item: &'a Item, to: &Place, line: usize, moving: bool) {
         let mut copy = || {
-            self.room(parent)?;
+            self.room(&to.dir)?;
             (self.held, self.stale) = (None, true);
             self.since.get_or_insert_with(Instant::now);
             let was = if moving { Some(stamps(&item.dir).map_err(|e| Error::io(&item.dir, e))?) } else { None };
-            Ok(match copy_to_stage(&item.dir, hidden(&self.waits, parent)?, moving) {
+            Ok(match copy_to_stage(&item.dir, hidden::folder(&self.waits, &to.dir)?, moving) {
                 Ok((stage, skipped)) => (was, Some(stage), skipped),
                 Err(_) if was.is_some() && was != stamps(&item.dir).ok() => (was, None, Vec::new()),
                 Err(e) => return Err(e),
@@ -866,7 +643,7 @@ impl<'a> Run<'a> {
         match copy() {
             Ok((was, stage, skipped)) => {
                 self.report.items[line].skipped = skipped;
-                self.copied.push(Copied { item, parent: parent.to_path_buf(), refs: refs.to_string(), coll: coll.to_vec(), stage, was, line });
+                self.copied.push(Copied { item, to: to.clone(), stage, was, line });
             }
             Err(e) => self.report.items[line].status = Status::Failed(e),
         }
@@ -880,7 +657,7 @@ impl<'a> Run<'a> {
     fn put_copied(&mut self) {
         self.since = None;
         let held = if self.copied.is_empty() { Ok(()) } else { self.fresh() };
-        for Copied { item, parent, refs, coll, stage, was, line } in std::mem::take(&mut self.copied) {
+        for Copied { item, to, stage, was, line } in std::mem::take(&mut self.copied) {
             if let Err(e) = &held {
                 self.report.items[line].status = Status::Failed(e.clone());
                 continue;
@@ -889,20 +666,20 @@ impl<'a> Run<'a> {
                 continue;
             }
             let mode = if was.is_some() { Mode::Move } else { Mode::Copy };
-            let fin = self.room(&parent).and_then(|()| self.place(item, &parent, line, mode)).and_then(|(fin, there)| {
+            let fin = self.room(&to.dir).and_then(|()| self.place(item, &to.dir, line, mode)).and_then(|(fin, there)| {
                 let _item = was.is_some().then(|| guard::item(&item.dir)).transpose()?;
                 // Written to since it was copied (an annotation): copied again, now that no one can.
                 let stage = match stage.filter(|_| was.is_none() || was == stamps(&item.dir).ok()) {
                     Some(stage) => stage,
-                    None => copy_to_stage(&item.dir, hidden(&self.waits, &parent)?, true)?.0,
+                    None => copy_to_stage(&item.dir, hidden::folder(&self.waits, &to.dir)?, true)?.0,
                 };
                 if was.is_none() {
-                    return put_in_place(&stage, &fin, &item.key).map(|()| fin);
+                    return put_in_place(&stage, &fin, &item.dir).map(|()| fin);
                 }
-                link::in_place_of(there.as_deref(), || put_in_place(&stage, &fin, &item.key))?;
+                link::in_place_of(there.as_deref(), || put_in_place(&stage, &fin, &item.dir))?;
                 remove_original(&item.dir, &fin).map(|()| fin)
             });
-            self.done(item, fin, &refs, &coll, line, mode);
+            self.done(item, fin, &to, line, mode);
         }
     }
 
@@ -913,20 +690,20 @@ impl<'a> Run<'a> {
         // The other project gets the papers too: a copy of each, unless one landed there already.
         if self.dst.is_some() {
             let mut asked = HashSet::new();
-            for (l, parent, refs, coll) in &links {
+            for (l, to) in &links {
                 if let Some(t) = l.target.as_deref().filter(|t| l.state != State::Broken && !self.landed.contains_key(*t))
                     && let Some(&item) = self.items.get(t)
                     && asked.insert(t)
                 {
-                    self.whole(item, parent, refs, coll, Mode::Copy);
+                    self.whole(item, to, Mode::Copy);
                 }
             }
             self.put_copied();
         }
         let held = if links.is_empty() { Ok(()) } else { self.fresh() };
         let mut to_make = Vec::new();
-        for (l, parent, _, _) in links {
-            match held.clone().and_then(|()| self.link_there(l, &parent)) {
+        for (l, to) in links {
+            match held.clone().and_then(|()| self.link_there(l, &to.dir)) {
                 Ok(m) => to_make.push(m),
                 Err(e) => self.report.bad_links.push((l.dir.clone(), e)),
             }
@@ -939,7 +716,7 @@ impl<'a> Run<'a> {
                     continue;
                 }
                 if self.is_at(&at) || made.contains_key(&at) {
-                    self.report.bad_links.push((l.dir.clone(), link::taken(&at)));
+                    self.report.bad_links.push((l.dir.clone(), taken(&at)));
                 } else {
                     made.insert(at, to);
                 }
@@ -957,7 +734,7 @@ impl<'a> Run<'a> {
             let made = if *there || to.parent() == at.parent() || leads_to(at, to) { Ok(()) } else { link::create(at, to) };
             made.and_then(|()| if moving && *at != l.dir { link::remove(&l.dir) } else { Ok(()) }).err().map(|e| (l.dir.clone(), e))
         };
-        self.report.bad_links.extend(scan::par_map(&first, make).into_iter().flatten());
+        self.report.bad_links.extend(crate::parallel::at_once(&first, make).into_iter().flatten());
         self.report.bad_links.extend(again.iter().filter_map(make));
     }
 
@@ -1008,17 +785,17 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    /// The collection folder `src` into the folder `dst` (the collection `coll` at the target),
-    /// merged into what's there: its items, the collections below it, and its loose files (each
-    /// only where its name is free). After a move, `src` goes once nothing is left in it. An error
-    /// when none of it was, which each item in it then has too.
-    fn collection(&mut self, src: &Path, dst: &Path, refs: &str, coll: &[String]) -> Result<()> {
-        let there = self.enter(dst).and_then(|()| self.make_dir(dst)).and_then(|()| entries_of(src));
+    /// The collection folder `src` into the place `dst` at the target, merged into what's there: its
+    /// items, the collections below it, and its loose files (each only where its name is free).
+    /// After a move, `src` goes once nothing is left in it. An error when none of it was, which each
+    /// item in it then has too.
+    fn collection(&mut self, src: &Path, dst: &Place) -> Result<()> {
+        let there = self.enter(&dst.dir).and_then(|()| self.make_dir(&dst.dir)).and_then(|()| entries_of(src));
         let mut entries = there.inspect_err(|e| self.fail_all_under(src, e))?;
         entries.sort_by_key(std::fs::DirEntry::file_name);
         for e in entries {
             let name = e.file_name();
-            let (from, to) = (e.path(), dst.join(&name));
+            let (from, to) = (e.path(), dst.dir.join(&name));
             let Ok(t) = e.file_type() else { continue };
             // Hidden folders (`.git`) and links stay: a scan doesn't go into them either.
             if t.is_dir() && !name.as_encoded_bytes().starts_with(b".") {
@@ -1026,20 +803,18 @@ impl<'a> Run<'a> {
                     if let Some(&item) = self.items.get(from.as_path())
                         && self.seen.insert(item.dir.clone())
                     {
-                        self.whole(item, dst, refs, coll, self.mode);
+                        self.whole(item, dst, self.mode);
                     }
                 } else if link::is_link(&from) {
                     if let Some(&l) = self.links_at.get(from.as_path())
                         && self.seen.insert(from)
                     {
-                        self.links.push((l, dst.to_path_buf(), refs.to_string(), coll.to_vec()));
+                        self.links.push((l, dst.clone()));
                     }
                 } else {
-                    let name = spelled(dst, &name);
-                    let mut c = coll.to_vec();
-                    c.push(name.to_string_lossy().into_owned());
+                    let below = dst.child(&spelled(&dst.dir, &name));
                     let said = self.report.items.len() + self.report.bad_links.len();
-                    if let Err(e) = self.collection(&from, &dst.join(name), refs, &c)
+                    if let Err(e) = self.collection(&from, &below)
                         && said == self.report.items.len() + self.report.bad_links.len()
                     {
                         // With no item or link in it to say it.
@@ -1053,7 +828,7 @@ impl<'a> Run<'a> {
                 }
                 if self.mode != Mode::Move {
                     // A move says that its folder is left; a copy of the folder would look whole.
-                    let e = if regular(t) { link::taken(&to) } else { invalid(format!("{} is a link or a hidden folder: it isn't copied", from.display())).at(&from) };
+                    let e = if regular(t) { taken(&to) } else { invalid(format!("{} is a link or a hidden folder: it isn't copied", from.display())).at(&from) };
                     self.report.bad_files.push((from.clone(), e));
                 }
                 self.stay.push(from);
@@ -1063,7 +838,7 @@ impl<'a> Run<'a> {
                 // A loose file (a README beside the items): the collection's own, so it goes too.
                 // One whose name is taken at the target stays, and so does its folder.
                 // The items before it may have taken a while, the projects let go.
-                let ready = self.room(dst).and_then(|()| if self.mode == Mode::Move { self.hold() } else { Ok(()) });
+                let ready = self.room(&dst.dir).and_then(|()| if self.mode == Mode::Move { self.hold() } else { Ok(()) });
                 let went = ready.and_then(|()| {
                     let went = match self.mode {
                         Mode::Copy | Mode::Link => crate::clone::copy_file(&from, &to).map(drop),
@@ -1126,7 +901,22 @@ impl<'a> Run<'a> {
         }
         let left = &self.report.left;
         self.report.named.retain(|(from, ..)| !left.contains(from));
+        if !self.dry {
+            self.report.kept = self.kept();
+        }
         self.report
+    }
+
+    /// For what is kept of the items: one moved within its project has its project and key still.
+    fn kept(&self) -> Vec<Kept> {
+        let to = self.dst.as_deref().unwrap_or(self.src);
+        let landed = self.report.landed(self.mode).filter(|(_, moved)| !moved || self.dst.is_some());
+        landed
+            .map(|(r, moved)| {
+                let (from, to) = (Of::new(&self.src.project.root, &r.key), Of::new(&to.project.root, &r.new_key));
+                if moved { Kept::Moved { from, to } } else { Kept::Copied { from, to } }
+            })
+            .collect()
     }
 
     /// The items and links under `dir` all failed with `e` (the collection's folder couldn't be made or read).
@@ -1176,8 +966,6 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
     let src: &Library = src;
     let target = dst.as_deref().unwrap_or(src);
     let to = collection::target(&target.project, &opts.collection)?;
-    let waits = to.root().to_path_buf();
-    let collection::Target { dir: tdir, refs, parts: into } = to;
     if let Some(c) = opts.from.as_ref().filter(|c| !c.is_empty() && !src.collections.contains(c)) {
         return Err(collection::missing(&src.project, c));
     }
@@ -1188,22 +976,22 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
     }
     let mut named = Vec::new();
     // A collection inside another that is named goes with that one.
-    let inside = |parts: &[String]| what.iter().any(|w| matches!(w, What::Collection(p) if p.len() < parts.len() && parts.starts_with(p)));
+    let inside = |parts: &Collection| what.iter().any(|w| matches!(w, What::Collection(p) if p.len() < parts.len() && parts.starts_with(p)));
     for w in what {
         match w {
-            What::Item(k) => named.push(Named::Item(item_in(src, k, opts.from.as_deref())?)),
+            What::Item(k) => named.push(Named::Item(item_in(src, k, opts.from.as_ref())?)),
             What::Collection(parts) if parts.is_empty() => return Err(invalid("the top of a project isn't a collection: name the items and collections in it".to_string())),
             What::Collection(parts) if inside(parts) => drop(find_collection(src, parts)?),
             What::Collection(parts) => {
                 let s = find_collection(src, parts)?;
                 let name = parts.last().cloned().unwrap_or_default();
                 for root in &s.roots {
-                    if same && (tdir.starts_with(root) || link::same_dir(&tdir, root)) {
-                        return Err(Error::new("into_itself", format!("the collection {} can't go into itself or a collection inside it", parts.join("/"))));
+                    if same && (to.dir.starts_with(root) || link::same_dir(&to.dir, root)) {
+                        return Err(Error::new("into_itself", format!("the collection {parts} can't go into itself or a collection inside it")));
                     }
                     // A copy beside the original goes under a name of its own: nothing to merge.
-                    if !(mode == Mode::Copy && root.parent() == Some(tdir.as_path())) {
-                        check_merge(root, &tdir.join(spelled(&tdir, name.as_ref())))?;
+                    if !(mode == Mode::Copy && root.parent() == Some(to.dir.as_path())) {
+                        check_merge(root, &to.dir.join(spelled(&to.dir, name.as_ref())))?;
                     }
                 }
                 named.push(Named::Collection(s));
@@ -1237,28 +1025,23 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
         copied: Vec::new(),
         since: None,
         apart: false,
-        waits,
+        waits: to.root().to_path_buf(),
         there: HashSet::new(),
-        report: Report { same_project: same, into: into.clone(), ..Report::default() },
+        report: Report { same_project: same, into: to.collection.clone(), ..Report::default() },
     };
     for n in named {
         match n {
-            Named::Item(item) => run.item(item, &tdir, &refs, &into),
+            Named::Item(item) => run.item(item, &to),
             Named::Collection(s) => {
-                let mut name = s.parts.last().cloned().unwrap_or_default();
-                if same && mode == Mode::Copy && s.roots.iter().any(|r| r.parent() == Some(tdir.as_path())) {
-                    name = free_name(&s.roots, &name);
-                } else {
-                    name = spelled(&tdir, name.as_ref()).to_string_lossy().into_owned();
-                }
-                let mut coll = into.clone();
-                coll.push(name.clone());
-                let to = tdir.join(&name);
+                let name = s.parts.last().cloned().unwrap_or_default();
+                let beside = same && mode == Mode::Copy && s.roots.iter().any(|r| r.parent() == Some(&to.dir));
+                let into = to.child(&if beside { free_name(&s.roots, &name).into() } else { spelled(&to.dir, name.as_ref()) });
+                let at = &into.dir;
                 for root in &s.roots {
-                    if same && mode == Mode::Move && root.parent() == Some(tdir.as_path()) {
+                    if same && mode == Mode::Move && root.parent() == Some(to.dir.as_path()) {
                         // Already there: every item in it stays as it is.
                         for i in src.items.iter().filter(|i| i.dir.starts_with(root)) {
-                            run.item(i, i.dir.parent().unwrap_or(root), &refs, &i.collection);
+                            run.item(i, &Place { dir: i.dir.parent().unwrap_or(root).to_path_buf(), refs: to.refs.clone(), collection: i.collection.clone() });
                         }
                         run.report.named.push((root.clone(), root.clone(), Status::Unchanged));
                         continue;
@@ -1267,25 +1050,25 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
                     // run has it there once the first of its folders was looked at.)
                     // An item in it that was named before it and couldn't go stays, so then neither.
                     let within = || src.items.iter().filter(|i| i.dir.starts_with(root));
-                    let whole = same && mode == Mode::Move && !run.is_at(&to) && !within().any(|i| run.seen.contains(&i.dir) && !run.landed.contains_key(&i.dir));
-                    if whole && (opts.dry_run || run.fresh().is_ok() && std::fs::create_dir_all(&tdir).is_ok() && std::fs::rename(root, &to).is_ok()) {
+                    let whole = same && mode == Mode::Move && !run.is_at(at) && !within().any(|i| run.seen.contains(&i.dir) && !run.landed.contains_key(&i.dir));
+                    if whole && (opts.dry_run || run.fresh().is_ok() && std::fs::create_dir_all(&to.dir).is_ok() && std::fs::rename(root, at).is_ok()) {
                         for i in within() {
                             if !run.seen.insert(i.dir.clone()) {
                                 continue;
                             }
-                            let at = to.join(i.dir.trim_prefix(root));
-                            run.landed.insert(i.dir.clone(), at.clone());
-                            run.report.items.push(result(i, at));
+                            let now = at.join(i.dir.trim_prefix(root));
+                            run.landed.insert(i.dir.clone(), now.clone());
+                            run.report.items.push(result(i, now));
                         }
-                        run.moved.push((root.clone(), to.clone()));
-                        run.renamed.push((root.clone(), to.clone()));
-                        run.report.collections.push(to.clone());
+                        run.moved.push((root.clone(), at.clone()));
+                        run.renamed.push((root.clone(), at.clone()));
+                        run.report.collections.push(at.clone());
                         run.report.removed.push(root.clone());
-                        run.report.named.push((root.clone(), to.clone(), Status::Done));
+                        run.report.named.push((root.clone(), at.clone(), Status::Done));
                         continue;
                     }
-                    let went = run.collection(root, &to, &refs, &coll);
-                    run.report.named.push((root.clone(), to.clone(), went.map_or_else(Status::Failed, |()| Status::Done)));
+                    let went = run.collection(root, &into);
+                    run.report.named.push((root.clone(), at.clone(), went.map_or_else(Status::Failed, |()| Status::Done)));
                 }
             }
         }

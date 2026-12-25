@@ -3,14 +3,13 @@
 //! `lib import folder`: a folder of PDFs, its folders as collections (`ingest::folder`), added as
 //! `lib add` does.
 
-use super::common::{ErrorDoc, ended, rel, warn};
+use super::common::{ErrorDoc, ended, given_collection, rel, warn};
 use super::store::Remember;
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, line, note, print_json};
 use clap::{Args, Subcommand};
 use lanti_library::ingest::{self, AddOptions};
-use lanti_library::transfer;
 use lanti_library_zotero as zotero;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -170,7 +169,7 @@ pub struct LibImportDoc {
 
 fn folder(a: &FolderArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let under = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(fail)?;
+    let under = given_collection(a.collection.as_deref())?;
     let found = ingest::folder::look(&a.dir, &p, crate::brand::PROJECT_FILE).map_err(|e| {
         let is_project = e.code == "is_project";
         let f = fail(e);
@@ -194,6 +193,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         ImportFrom::Folder(a) => return folder(a, at, g),
     };
     let p = project(at)?;
+    let collection = given_collection(a.collection.as_deref())?;
     let mut place = match &a.from {
         Some(d) => zotero::source::at(d).map_err(fail)?,
         None => zotero::found().into_iter().next().ok_or_else(|| Fail::of("no_zotero", "no Zotero library found on this computer").hint("`--from DIR` names Zotero's data folder: the one with zotero.sqlite in it"))?,
@@ -207,7 +207,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         if damaged { f.hint("this file is damaged or isn't Zotero's: a Zotero that opens it offers to repair it") } else { f }
     })?;
     let mut lib = super::read_to_add(&p);
-    let options = zotero::Options { libraries: (!a.libraries.is_empty()).then(|| a.libraries.clone()), collection: a.collection.clone().unwrap_or_default(), force: a.force };
+    let options = zotero::Options { libraries: (!a.libraries.is_empty()).then(|| a.libraries.clone()), collection, force: a.force };
     let plan = zotero::plan(&data, &place, &p, &lib, &options).map_err(fail)?;
     if data.lacks_linked_base(&place) {
         // Said before the work: it is a long one to do twice.

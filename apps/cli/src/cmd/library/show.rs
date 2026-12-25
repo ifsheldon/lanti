@@ -122,7 +122,7 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
         key: i.key.clone(),
         path: i.rel_dir(),
         refs: i.refs.clone(),
-        collection: i.collection_path(),
+        collection: i.collection.to_string(),
         linked_in: linked_in(i),
         outside: outside(i),
         kind: e.map(|e| e.kind.clone()),

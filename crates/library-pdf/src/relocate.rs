@@ -5,7 +5,9 @@
 //! words can appear more than once).
 
 use crate::markup::text_at;
-use crate::quote::{self, PageSpace, QuoteMatch};
+use crate::ocr;
+use crate::quote::{self, QuoteMatch};
+use crate::space::PageSpace;
 use reader_core::Document;
 use reader_core::search::fold_text;
 use lanti_library::annotate::{self, bounds, set_place};
@@ -83,7 +85,7 @@ fn on_its_quote(doc: &Document, a: &Annotation, quote: &str) -> bool {
         let page = usize::try_from(a.page()?.checked_sub(1)?).ok().filter(|p| *p < doc.page_count())?;
         text_at(&*doc.text_page(page).ok()?, &PageSpace::of(doc, page), &look::areas(a))
     };
-    under().is_some_and(|(text, _, _)| folded(&text) == folded(quote))
+    under().is_some_and(|p| folded(&p.quote) == folded(quote))
 }
 
 /// Check and re-anchor every annotation in `file` on `attachment` (its file name in the item)
@@ -108,7 +110,7 @@ pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> 
         let id = a.id().unwrap_or("").to_string();
         let was_unlocated = a.unlocated();
         let (before, after) = (folded(a.get("before").and_then(Json::as_str).unwrap_or("")), folded(a.get("after").and_then(Json::as_str).unwrap_or("")));
-        let in_context: Vec<&QuoteMatch> = found.iter().filter(|m| folded(&m.before).ends_with(&before) && folded(&m.after).starts_with(&after)).collect();
+        let in_context: Vec<&QuoteMatch> = found.iter().filter(|m| folded(&m.passage.before).ends_with(&before) && folded(&m.passage.after).starts_with(&after)).collect();
         let mut r = Relocation { id, outcome: Outcome::Kept, page, new_page: page, matches: found.len(), context_matches: in_context.len(), changed: false };
         if found.iter().any(|m| same_place(a, m)) || on_its_quote(doc, a, &q) {
             r.outcome = if was_unlocated { Outcome::Found } else { Outcome::Kept };
@@ -122,7 +124,7 @@ pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> 
                 Some(m) => {
                     a.set("page", Json::num(m.page + 1));
                     set_place(a, &m.quads);
-                    look::set_quote(a, (m.text.clone(), m.before.clone(), m.after.clone()));
+                    look::set_quote(a, m.passage.clone());
                     r.outcome = Outcome::Moved;
                     r.new_page = m.page as u64 + 1;
                     r.changed = true;
@@ -165,22 +167,25 @@ impl ItemRelocation {
     }
 }
 
-/// Open an attachment for [`relocate_item`]: the engine's errors as the library's (`io`,
+/// The attachment `name` of the item at `dir`, with the words its OCR file has for its scanned
+/// pages: a mark on one is found by them. The engine's errors as the library's (`io`,
 /// `invalid_pdf`, `truncated`, `encrypted`), at the file.
-pub fn open_attachment(path: &Path, password: Option<&str>) -> Result<Document, Error> {
-    Document::open_with_password(path, password).map_err(|e| Error::new(e.code(), e.message).at(path))
+fn open(dir: &Path, name: &str, password: Option<&str>) -> Result<Document, Error> {
+    let path = dir.join(name);
+    let doc = Document::open_with_password(&path, password).map_err(|e| Error::new(e.code(), e.message).at(path))?;
+    ocr::apply(&doc, dir, name)?;
+    Ok(doc)
 }
 
 /// Find the annotations on text of the item at `dir` again in every attachment they point at, as
 /// it is on disk now, and write the annotation file when something changed (unless `dry_run`):
 /// what `lib relocate`, `lib add --new-version replace` and the app run after an attachment
-/// changed. `open` opens an attachment ([`open_attachment`], or the caller's own, which may join
-/// an OCR file's words to scanned pages so annotations on them are found too). The file is read
-/// and written under the item's annotation lock (`annotate::locked`), so an annotation another
-/// process adds meanwhile is neither lost nor overwritten. An annotation file that doesn't read is
-/// the library's error, and nothing is written.
-pub fn relocate_item(dir: &Path, dry_run: bool, mut open: impl FnMut(&Path) -> Result<Document, Error>) -> Result<ItemRelocation, Error> {
-    let mut run = |file: &mut AnnotationFile| -> Result<ItemRelocation, Error> {
+/// changed; `password` opens those that need one. The file is read and written under the item's
+/// annotation lock (`annotate::locked`), so an annotation another process adds meanwhile is
+/// neither lost nor overwritten. An annotation file that doesn't read is the library's error, and
+/// nothing is written.
+pub fn relocate_item(dir: &Path, password: Option<&str>, dry_run: bool) -> Result<ItemRelocation, Error> {
+    let run = |file: &mut AnnotationFile| -> Result<ItemRelocation, Error> {
         let mut names: Vec<String> = file.annotations.iter().filter_map(|a| a.file().map(str::to_string)).collect();
         names.sort();
         names.dedup();
@@ -191,7 +196,7 @@ pub fn relocate_item(dir: &Path, dry_run: bool, mut open: impl FnMut(&Path) -> R
                 out.missing.push(name);
                 continue;
             }
-            let doc = open(&path)?;
+            let doc = open(dir, &name, password)?;
             let rs = relocate(&doc, file, &name).map_err(|e| Error::new("invalid_pdf", e).at(&path))?;
             out.results.extend(rs.into_iter().map(|r| (name.clone(), r)));
         }

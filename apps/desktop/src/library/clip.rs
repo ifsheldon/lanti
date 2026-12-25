@@ -28,7 +28,7 @@ use super::went::Went;
 use super::{Failed, notice};
 use crate::app::App;
 use crate::windows::Id;
-use lanti_library::Item;
+use lanti_library::{Collection, Item};
 use lanti_library::transfer::{Mode, What};
 use reader_i18n::t;
 use rune::Tx;
@@ -43,7 +43,7 @@ pub struct Held {
     what: Vec<What>,
     /// The collection it was taken from, as the sidebar had it: what is there by a link has the
     /// link cut, not the item.
-    from: Option<Vec<String>>,
+    from: Option<Collection>,
     /// The items' folders: dimmed while cut.
     dirs: HashSet<PathBuf>,
     /// The text put on the system clipboard: a paste of exactly this is ours. None while it is

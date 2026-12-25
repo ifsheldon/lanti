@@ -54,10 +54,8 @@ impl Staged {
     }
 }
 
-/// The folder the installer's receipt names, when this executable runs from it, this user owns
-/// it and no one else can write it: not the world, and its group only when that's this user's
-/// own (the private group Debian and Ubuntu give each user, whose umask 002 leaves folders
-/// group-writable).
+/// The folder the installer's receipt names, when this executable runs from it and this user may
+/// replace it there (`cli::replaceable`).
 fn install_root() -> Option<PathBuf> {
     #[derive(serde::Deserialize)]
     struct Receipt {
@@ -68,23 +66,20 @@ fn install_root() -> Option<PathBuf> {
         root: PathBuf,
     }
     #[allow(unsafe_code)]
-    // SAFETY: geteuid and getegid have no preconditions.
-    let (user, group) = unsafe { (libc::geteuid(), libc::getegid()) };
-    if user == 0 {
+    // SAFETY: geteuid has no preconditions.
+    if unsafe { libc::geteuid() } == 0 {
         return None;
     }
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
     let data = crate::app::app_dirs()?.data().to_path_buf();
     let receipt: Receipt = serde_json::from_slice(&fs::read(data.join("install.json")).ok()?).ok()?;
     let root = receipt.root.canonicalize().ok()?;
-    let owned = |p: &Path| fs::metadata(p).is_ok_and(|m| m.uid() == user && m.mode() & 0o002 == 0 && (m.mode() & 0o020 == 0 || m.gid() == group));
     (receipt.app == super::app()
         && receipt.artifact == super::ARTIFACT
         && receipt.method == "direct"
         && super::CHANNELS.contains(&receipt.channel.as_str())
         && exe.parent() == Some(root.as_path())
-        && owned(&root)
-        && owned(&exe))
+        && cli::replaceable(&exe, &root).is_ok())
     .then_some(root)
 }
 
@@ -98,6 +93,12 @@ pub fn updates_disabled_by_policy() -> bool {
 
 pub fn finish_on_launch() {}
 
+/// Whether `file` is this app's CLI, by what is in it, as install.sh's `ours` tells: a program that
+/// holds the app's id. Before it's asked for its version, which runs whatever has the name.
+fn is_ours(file: &Path) -> bool {
+    let id = crate::brand::BUNDLE_ID.as_bytes();
+    fs::read(file).is_ok_and(|b| b.starts_with(b"\x7fELF") && b.windows(id.len()).any(|w| w == id))
+}
 
 /// Unpacks the tarball beside it, to install at a quit or Restart to update.
 pub fn stage(archive: &Path, version: &str) -> Result<Staged, String> {
@@ -114,7 +115,7 @@ pub fn stage(archive: &Path, version: &str) -> Result<Staged, String> {
     let installed = root.join(super::app());
     let current = cli::Identity::of(&installed);
     let ours = match &current {
-        Some(_) => cli::version_of(&installed, &super::app()).is_some_and(|v| !cli::older(version, &v)),
+        Some(_) => is_ours(&installed) && cli::version_of(&installed, &super::app()).is_some_and(|v| !cli::older(version, &v)),
         None => installed.symlink_metadata().is_err(),
     };
     let cli = ours.then_some(current);

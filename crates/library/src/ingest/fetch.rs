@@ -4,11 +4,12 @@
 //! only `https://` is followed, and nothing on this computer or its network.
 
 use super::Ingest;
-use super::staged::{hidden, home, into_place, put_listed};
+use super::staged::{home, put_listed};
 use super::version::pinned;
+use crate::hidden;
 use crate::lock::LockEntry;
 use crate::net::{Address, DownloadOptions};
-use crate::{Error, Item, Result, item};
+use crate::{Error, Item, Result, item, tree};
 use std::path::PathBuf;
 
 /// The largest tracked asset fetched (a talk's video); an attachment, a PDF, is capped at
@@ -58,10 +59,10 @@ impl Ingest<'_> {
         }
         // The lock and the folders come from other people: `assets -> /elsewhere` would take the
         // folders made and the file out of the project.
-        super::refuse_symlinks(&m.item.dir, name)?;
-        let wait = hidden(&home(&self.lib.project, &m.item.dir).refs, &m.item.dir)?;
+        tree::refuse_symlinks(&m.item.dir, name)?;
+        let wait = hidden::folder(&home(&self.lib.project, &m.item.dir).refs, &m.item.dir)?;
         let tmp = wait.join("fetch");
-        let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, from: Address::Listed }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
+        let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, from: Address::Listed }, &tmp).map_err(|e| Error::from(e).at(&target))?;
         let hash = got.hash;
         // As the item is now, and where: the download took its time.
         let (pos, _held) = self.hold(m.item)?;
@@ -76,7 +77,7 @@ impl Ingest<'_> {
             Some(_) => {}
             // The first fetch of a file ingest couldn't download: from now on these bytes are it.
             // A page to sign in at, taken for the paper, would have the paper refused for ever.
-            None if item::is_pdf_name(name) && !super::looks_like_pdf(&tmp) => {
+            None if item::is_pdf_name(name) && !super::looks_like_pdf(&tmp)? => {
                 return Err(Error::new("not_a_pdf", format!("{url} didn't give a PDF")).at(&target));
             }
             None => {
@@ -91,11 +92,11 @@ impl Ingest<'_> {
         }
         let parent = target.parent().unwrap_or(&dir);
         std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
-        super::refuse_symlinks(&dir, name)?;
+        tree::refuse_symlinks(&dir, name)?;
         if !matches!((parent.canonicalize(), dir.canonicalize()), (Ok(p), Ok(d)) if p.starts_with(&d)) {
             return Err(Error::new("invalid_argument", format!("{name} isn't inside its item's folder (a symlink?)")).at(&target));
         }
-        if hash_recorded { put_listed(&tmp, &target, &dir, &l) } else { into_place(&tmp, &target) }?;
+        if hash_recorded { put_listed(&tmp, &target, &dir, &l) } else { tree::into_place(&tmp, &target) }?;
         self.read_again(pos);
         Ok(Fetched { path: target, bytes: got.bytes, hash, hash_recorded })
     }

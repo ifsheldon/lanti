@@ -99,7 +99,7 @@ fn of(s: &App, path: &Path, by: By, read: bool) -> Option<Option<String>> {
     }
     let key = dir.file_name()?.to_string_lossy().into_owned();
     // The whole item is read only for an attachment not named after it.
-    if file.strip_suffix(".pdf") != Some(&key) && Item::load(&dir, "", Vec::new()).main_attachment() != Some(&file) {
+    if file.strip_suffix(".pdf") != Some(&key) && Item::load(&dir, "", lanti_library::Collection::default()).main_attachment() != Some(&file) {
         return Some(None);
     }
     Some(Some(match by {

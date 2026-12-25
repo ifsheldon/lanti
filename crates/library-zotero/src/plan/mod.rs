@@ -17,7 +17,7 @@ use lanti_library::bibtex::Entry;
 use lanti_library::ids::EntryIds;
 use lanti_library::ingest::dup::{self, Index, Rule};
 use lanti_library::item::{ASSETS_DIR, is_item_file};
-use lanti_library::{Error, Project, Result, collection, key, transfer};
+use lanti_library::{Collection, Error, Project, Result, collection, key};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -30,7 +30,7 @@ pub struct Options {
     /// name is the person's own.
     pub libraries: Option<Vec<String>>,
     /// Collection folders everything goes under; empty: the reference directory's top.
-    pub collection: String,
+    pub collection: Collection,
     /// Bring in the papers the project has already, too.
     pub force: bool,
 }
@@ -530,9 +530,9 @@ fn title_of(item: &Item) -> String {
 }
 
 /// The reference directory everything goes into, and the collection in it.
-fn place(project: &Project, collection: &str) -> Result<(PathBuf, Vec<String>)> {
-    let to = collection::target(project, &transfer::parse_collection(collection)?)?;
-    Ok((project.root.join(to.refs), to.parts))
+fn place(project: &Project, collection: &Collection) -> Result<(PathBuf, Collection)> {
+    let to = collection::target(project, collection)?;
+    Ok((project.root.join(to.refs), to.collection))
 }
 
 /// The annotations on each attachment, by its place in [`Data::attachments`].

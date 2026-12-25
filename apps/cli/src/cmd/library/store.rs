@@ -1,7 +1,6 @@
 //! What the library's commands keep in the app-state store (spec 8), as the app does
-//! (`apps/desktop/src/library/remember.rs`): the BibTeX a lookup fetched, kept at `lib add` and
-//! `lib complete`; an item's row moved to its new key at `lib rename`. Rows are keyed by the
-//! project's root, as the app keys them (the store spells it canonically).
+//! (`apps/desktop/src/library/remember.rs`): what an operation says is kept of its items
+//! (`lanti_library::kept`), and where files were read to in Zotero.
 //!
 //! Best effort: the store holds only convenience (spec 8), so one that can't be had (another
 //! process kept it busy past the wait, a newer build's, a file that doesn't read, no state
@@ -13,7 +12,7 @@
 use super::common::warn;
 use crate::brand;
 use crate::out::Fail;
-use lanti_library::Item;
+use lanti_library::{Item, Kept};
 use lanti_state::{ReadingStatus, Store};
 use std::cell::OnceCell;
 use std::collections::HashMap;
@@ -35,7 +34,7 @@ impl Remember {
             .as_ref()
     }
 
-    fn keep(&self, what: &str, f: impl FnOnce(&Store) -> lanti_state::Result<()>) {
+    fn with(&self, what: &str, f: impl FnOnce(&Store) -> lanti_state::Result<()>) {
         if let Some(s) = self.store()
             && let Err(e) = f(s)
         {
@@ -43,30 +42,16 @@ impl Remember {
         }
     }
 
-    /// A lookup fetched the item's BibTeX: kept, for the update check to come (spec 7.3).
-    pub fn fetched(&self, project: &Path, key: &str, bibtex: &str) {
-        self.keep("the fetched BibTeX", |s| s.set_fetched(project, key, bibtex));
-    }
-
-    /// An item was copied or moved into another project (`lib copy`, `lib move`): its fetched
-    /// BibTeX goes with it, under its key there; a move leaves no row behind.
-    pub fn carried(&self, from: &Path, old: &str, to: &Path, new: &str, moved: bool) {
-        self.keep("a copied item's fetched BibTeX", |s| s.carry_item(from, old, to, new, moved));
+    /// What an operation on a project's items makes of what is kept of them.
+    pub fn keep(&self, kept: &[Kept]) {
+        if !kept.is_empty() {
+            self.with("an item's fetched BibTeX", |s| s.keep(kept));
+        }
     }
 
     /// Where files were last read at in Zotero, their items now in `project` (`Store::read_to`).
     pub fn read_to(&self, project: &Path, pages: &[&lanti_library_zotero::ReadAt]) {
-        self.keep("where files were read to", |s| pages.iter().try_for_each(|r| s.read_to(project, &r.hash, r.page, r.added)));
-    }
-
-    /// The item was deleted: nothing of it is kept.
-    pub fn forget(&self, project: &Path, key: &str) {
-        self.keep("a deleted item", |s| s.forget_item(project, key).map(drop));
-    }
-
-    /// The item's key changed: its row follows.
-    pub fn renamed(&self, project: &Path, old: &str, new: &str) {
-        self.keep("a renamed key", |s| s.rename_item(project, old, new).map(drop));
+        self.with("where files were read to", |s| pages.iter().try_for_each(|r| s.read_to(project, &r.hash, r.page, r.added)));
     }
 }
 

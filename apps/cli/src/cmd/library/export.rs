@@ -9,7 +9,7 @@ use crate::out::{Fail, line, print_json};
 use crate::write::{WriteOpts, Written};
 use clap::Args;
 use lanti_library::annotate;
-use lanti_library_pdf::own;
+use lanti_library_pdf::exchange;
 use reader_ops::edit::SaveOptions;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -56,7 +56,7 @@ pub fn run(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
     let f = annotate::read(&r.item.dir).map_err(fail)?;
     let input = Input::open(&r.path.to_string_lossy(), password)?;
     let mut edit = crate::cmd::edit::open(&input, password)?;
-    let drawn = own::draw_on(&mut edit, &f, &r.file, a.embed_xfdf).map_err(Fail::from)?;
+    let drawn = exchange::draw_on(&mut edit, &f, &r.file, a.embed_xfdf).map_err(Fail::from)?;
     crate::confine::write(&a.output)?;
     let w = WriteOpts { output: Some(a.output.clone()), in_place: false, dry_run: false, rewrite: true, incremental: false };
     let pages = edit.page_count();

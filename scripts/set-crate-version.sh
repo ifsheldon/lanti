@@ -10,9 +10,8 @@ set -eu
 [ $# -eq 2 ] || { echo "Usage: $0 <source root> <version>" >&2; exit 1; }
 root=$1
 version=$2
-pkg_version() {
-  awk '/^\[package\]/ { p = 1; next } /^\[/ { p = 0 } p && /^version = "/ { gsub(/^version = "|"$/, ""); print; exit }' "$1"
-}
+ROOT=$root
+. "$root/.github/release/names.sh"
 pkg_name() {
   awk '/^\[package\]/ { p = 1; next } /^\[/ { p = 0 } p && /^name = "/ { gsub(/^name = "|"$/, ""); print; exit }' "$1"
 }

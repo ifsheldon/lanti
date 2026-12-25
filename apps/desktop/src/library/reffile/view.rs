@@ -116,7 +116,7 @@ fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
 /// Where Add puts them: the project shown, and the collection picked there.
 fn place(s: &App) -> String {
     let project = super::super::shown_project(s).unwrap_or_default();
-    super::super::drop_layer::add_to(&project, s.library.pick.collection().unwrap_or_default())
+    super::super::drop_layer::add_to(&project, &s.library.pick.parts().unwrap_or_default())
 }
 
 fn convert_menu(s: &mut App) {
