@@ -6,8 +6,8 @@
 //! had it when told to: that app is written down first ([`Kept`]). Windows lets only the person
 //! choose, in its settings ([`CHOOSES`]).
 //!
-//! The app's own row for PDF is upstream's (`apps/desktop/src/default_app.rs`), left as it is; what
-//! it does is here again for the command line, which has no UI to ask it through.
+//! The app's own row for PDF is upstream's (`apps/desktop/src/default_app.rs`): it asks the system
+//! itself, and sets through here.
 
 #[cfg_attr(target_os = "macos", path = "system/macos.rs")]
 #[cfg_attr(windows, path = "system/windows.rs")]
