@@ -429,7 +429,9 @@ let PageSaving = {
 		const { url, contentType, referrer, tabID } = thePage();
 		// document.title is empty on Safari
 		if (!title) {
-			title = decodeURIComponent(new URL(url).pathname.split('/').pop());
+			title = new URL(url).pathname.split('/').pop();
+			// As it is where a % in it stands for itself
+			try { title = decodeURIComponent(title); } catch (e) {}
 		}
 		let item = { id: 'pdf', itemType: 'attachment-pdf', title };
 		details.items = [item];
