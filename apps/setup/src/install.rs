@@ -283,11 +283,8 @@ pub fn install(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
             step(Step::Copying(percent as f32 / 100.0));
         }
     });
-    // Said of the install folder, not the hidden one beside it, and without Windows' error number.
-    let plain = |e: String| {
-        let e = e.replace(&staging.display().to_string(), &root.display().to_string());
-        fail(e.split(" (os error").next().unwrap_or(&e).to_string())
-    };
+    // Said of the install folder, not the hidden one beside it.
+    let plain = |e: String| fail(without_number(&e.replace(&staging.display().to_string(), &root.display().to_string())));
     let unpacked = unpacked.map_err(plain).and_then(|()| {
         let pids = crate::running::under(&roots);
         if !pids.is_empty() {
@@ -359,7 +356,12 @@ pub fn uninstall(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
         }
         std::thread::sleep(Duration::from_millis(250));
     }
-    Err(Failure::Remove(format!("{}: {}", root.display(), last.map(|e| e.to_string()).unwrap_or_default())))
+    Err(Failure::Remove(format!("{}: {}", root.display(), last.map(|e| without_number(&e.to_string())).unwrap_or_default())))
+}
+
+/// What Windows says went wrong, without its error number.
+fn without_number(e: &str) -> String {
+    e.split(" (os error").next().unwrap_or(e).to_string()
 }
 
 /// Everything in `dir` but `keep` (the running uninstaller), and `dir` itself when it's empty.
