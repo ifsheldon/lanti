@@ -108,7 +108,7 @@ pub struct LibShowDoc {
 
 pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let i = &crate::library_ref::load(&p, &a.key)?;
+    let i = &super::item_ref::load(&p, &a.key)?;
     let e = i.bib.as_ref();
     let exists = |name: &str| {
         let path = i.dir.join(name);

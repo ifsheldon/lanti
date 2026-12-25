@@ -6,13 +6,13 @@
 
 use super::went::Went;
 use crate::app::App;
-use lanti_library_pdf::ocr::{self, PageOcr};
+use lanti_library_pdf::ocr::{self, Keep, PageOcr};
 use reader_core::{Document, OcrPage};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::collections::btree_map::Entry;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 /// Pages are written once none has come for this long: the file is written whole each time, and a
 /// scan being read gives a page a second.
@@ -20,23 +20,15 @@ const QUIET: Duration = Duration::from_secs(3);
 
 /// The attachment a document is.
 struct Paper {
-    /// Its item's folder, and its name there: those change with the item's key or collection.
-    at: Mutex<(PathBuf, String)>,
-    /// The file's size and time when it was opened: another in its place has other words.
-    was: Option<(u64, SystemTime)>,
+    keep: Mutex<Keep>,
     /// Its OCR file has been read.
     read: Mutex<bool>,
 }
 
 impl Paper {
-    fn at(&self) -> (PathBuf, String) {
-        self.at.lock().unwrap_or_else(PoisonError::into_inner).clone()
-    }
-
-    fn now(&self) -> Option<(u64, SystemTime)> {
-        let (dir, file) = self.at();
-        let m = std::fs::metadata(dir.join(file)).ok()?;
-        Some((m.len(), m.modified().ok()?))
+    /// As it is now, and not held: the window doesn't wait for what is read or written.
+    fn keep(&self) -> Keep {
+        self.keep.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
 
@@ -50,25 +42,21 @@ fn paper(doc: &Document) -> Option<Arc<Paper>> {
 /// The tab in view shows `doc`: remembered when it is an attachment.
 pub fn shows(s: &App, doc: &Document) {
     let Some(m) = super::annotations::mode(s, s.active) else { return };
-    // An encrypted one's text would be there for whoever hasn't got its password.
-    if doc.is_encrypted() {
-        return;
+    if let Entry::Vacant(e) = PAPERS.lock().unwrap_or_else(PoisonError::into_inner).entry(doc.id())
+        && let Some(keep) = Keep::of(&m.dir, &m.file, doc)
+    {
+        e.insert(Arc::new(Paper { keep: Mutex::new(keep), read: Mutex::new(false) }));
     }
-    PAPERS.lock().unwrap_or_else(PoisonError::into_inner).entry(doc.id()).or_insert_with(|| {
-        let mut p = Paper { at: Mutex::new((m.dir.clone(), m.file.clone())), was: None, read: Mutex::new(false) };
-        p.was = p.now();
-        Arc::new(p)
-    });
 }
 
 /// Items are elsewhere now perhaps: what is recognised of their attachments is kept there.
 pub(super) fn went(w: &Went) {
     for p in PAPERS.lock().unwrap_or_else(PoisonError::into_inner).values() {
-        let mut at = p.at.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(now) = w.path(&at.0.join(&at.1))
+        let mut keep = p.keep.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(now) = w.path(&keep.dir().join(keep.file()))
             && let (Some(dir), Some(file)) = (now.parent(), now.file_name())
         {
-            *at = (dir.to_path_buf(), file.to_string_lossy().into_owned());
+            keep.moved(dir, &file.to_string_lossy());
         }
     }
 }
@@ -85,11 +73,11 @@ pub fn known(doc: &Document, page: usize, mut each: impl FnMut(usize, usize)) ->
     let mut read = p.read.lock().unwrap_or_else(PoisonError::into_inner);
     if !*read {
         *read = true;
-        let (dir, file) = p.at();
-        match ocr::apply(doc, &dir, &file) {
+        let keep = p.keep();
+        match ocr::apply(doc, keep.dir(), keep.file()) {
             Ok(done) => {
                 if done.unread > 0 {
-                    tracing::warn!("{}: {} lines can't be read", ocr::beside(&dir, &file).display(), done.unread);
+                    tracing::warn!("{}: {} lines can't be read", ocr::beside(keep.dir(), keep.file()).display(), done.unread);
                 }
                 done.pages.into_iter().for_each(|(page, words)| each(page, words));
             }
@@ -111,7 +99,7 @@ pub fn keep(doc: &Document, page: usize, o: &OcrPage) {
         std::thread::Builder::new().name("ocr-beside".into()).spawn(move || write(&rx)).ok().map(|_| tx)
     });
     let Some(p) = paper(doc).filter(|_| !o.regions.is_empty()) else { return };
-    if let (Some(tx), Ok(record)) = (&*KEEPER, PageOcr::of(doc, page, o, &p.at().1)) {
+    if let (Some(tx), Ok(record)) = (&*KEEPER, PageOcr::of(doc, page, o, p.keep().file())) {
         _ = tx.send((p, record));
     }
 }
@@ -126,11 +114,10 @@ fn write(rx: &Receiver<Page>) {
                 None => waiting.push((p, vec![r])),
             },
             Err(RecvTimeoutError::Timeout) => {
-                for (p, records) in waiting.drain(..).filter(|(p, _)| p.was.is_some() && p.now() == p.was) {
+                for (p, records) in waiting.drain(..) {
                     // Another program at the item, a folder that can't be written to: the cache has it.
-                    let (dir, file) = p.at();
-                    if let Err(e) = ocr::save(&dir, &file, records) {
-                        tracing::warn!("couldn't keep recognised text beside {}: {e}", dir.join(&file).display());
+                    if let Err(e) = p.keep().save(records) {
+                        tracing::warn!("couldn't keep recognised text beside its attachment: {e}");
                     }
                 }
             }

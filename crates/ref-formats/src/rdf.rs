@@ -21,9 +21,11 @@
 //! it compares as lists to strings and so never matches), ours keeps the slip, so a file gives
 //! the item Zotero gives.
 
-use crate::item::{Attachment, Creator, Item, clean_author, clean_doi, clean_isbn, item_type};
+use crate::ids::{clean_doi, clean_isbn, clean_issn};
+use crate::item::{Attachment, Creator, Item};
+use crate::names::clean_author;
 use crate::rdf_xml::{self, Graph, Node, Object, RDF};
-use crate::utilities::clean_issn;
+use crate::schema::item_type;
 use crate::{Format, Reader, Source, xml};
 
 const BIB: &str = "http://purl.org/net/biblio#";
@@ -125,7 +127,7 @@ fn type_exists(t: &str) -> bool {
 /// English names (Zotero sorts by the localised name; "Series Editor" after "Editor").
 pub(crate) fn creators_for_type(ty: &str) -> Vec<&'static str> {
     let Some(t) = item_type(ty) else { return Vec::new() };
-    let mut kinds: Vec<&'static str> = t.2.split(' ').filter(|k| !k.is_empty()).collect();
+    let mut kinds: Vec<&'static str> = t.creators.split(' ').filter(|k| !k.is_empty()).collect();
     if kinds.len() > 1 {
         let label = |k: &str| -> String {
             match k {
@@ -545,7 +547,7 @@ impl<'g> Rdf<'g> {
         item.set("volume", self.first_str(&[container, n, volume, periodical], &[(PRISM, "volume"), (PRISM2_0, "volume"), (PRISM2_1, "volume"), (EPRINTS, "volume"), (BIBO, "volume"), (DC, "source.Volume"), (DCTERMS, "citation.volume"), (SO, "volumeNumber")]));
         let issue = self.first_str(&[container, n], &[(PRISM, "number"), (PRISM2_0, "number"), (PRISM2_1, "number"), (EPRINTS, "number"), (BIBO, "issue"), (DC, "source.Issue"), (DCTERMS, "citation.issue"), (SO, "issueNumber")]);
         // Not a field of the type: the number (which stands for a patent's or report's own).
-        if crate::item::field_valid("issue", &ty) {
+        if crate::schema::field_valid("issue", &ty) {
             item.set("issue", issue);
         } else {
             item.set("number", issue);

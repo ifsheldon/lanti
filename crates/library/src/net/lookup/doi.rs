@@ -11,7 +11,8 @@
 //! read (Crossref's abstracts, licences, ISBN lists and the posted-content type; DataCite's
 //! subjects, which become keywords).
 
-use lanti_ref_formats::item::{Item, clean_doi};
+use lanti_ref_formats::ids::clean_doi;
+use lanti_ref_formats::item::Item;
 use super::{Lookup, encode_uri_component};
 
 /// What Zotero asks doi.org for, in its order of preference.

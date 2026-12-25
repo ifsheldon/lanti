@@ -16,7 +16,6 @@ mod cmd;
 mod confine;
 mod input;
 mod logs;
-use cmd::library::{file_schema as library_schema, item_ref as library_ref, store as library_state};
 mod mcp;
 mod meta;
 mod out;
@@ -244,7 +243,7 @@ pub enum Command {
 
 /// Run one parsed command.
 pub fn dispatch(c: &Command, g: &Global) -> Result<(), Fail> {
-    library_ref::set_project(&g.project);
+    cmd::library::item_ref::set_project(&g.project);
     match c {
         Command::Info(a) => cmd::info::run(a, g),
         Command::Outline(a) => cmd::inspect::outline(a, g),

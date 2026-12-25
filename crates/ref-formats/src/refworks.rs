@@ -9,11 +9,14 @@
 //! corresponding Zotero field"), and a second value for a field already set is kept in a note of
 //! its own.
 
+use crate::date::format_date;
 use crate::fieldmap::{self, Map, by, by_default};
-use crate::item::{Attachment, Creator, Item, clean_doi, field_valid, is_date_field, note_html, unescape_html};
+use crate::html::{note_html, unescape_html};
+use crate::ids::clean_doi;
+use crate::item::{Attachment, Creator, Item};
 use crate::pattern::re;
+use crate::schema::{field_valid, is_date_field};
 use crate::tagged::{self, Context, Field, Grammar, Held, split_tags};
-use crate::utilities::format_date;
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
@@ -189,7 +192,7 @@ const FIELDS: &[(&str, Map)] = &[
     ("U6", by(&[("legalStatus", &["patent"])])),
     ("PP", Map::ByType { default: Some("place"), exclude: &["conferencePaper"], types: &[] }),
     ("FD", by_default("date", &[("dateEnacted", &["statute"]), ("dateDecided", &["case"]), ("issueDate", &["patent"])])),
-    ("ED", by_default("edition", &[("session", &["bill", "hearing", "statute"]), ("version", &["computerProgram"])])),
+    ("ED", by_default("edition", &[("session", &["bill", "hearing", "statute"]), ("versionNumber", &["computerProgram"])])),
     ("LA", by_default("language", &[("programmingLanguage", &["computerProgram"])])),
     (
         "CL",

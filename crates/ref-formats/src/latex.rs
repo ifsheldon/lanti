@@ -5,7 +5,7 @@
 //!   only accent and letter escapes (`{\"u}`, `\ss`) become characters; everything else
 //!   (`\&`, math, case-protecting braces) stays as written, since LaTeX needs it.
 
-use crate::bibtex::collapse_ws;
+use crate::text::collapse_ws;
 use unicode_normalization::UnicodeNormalization;
 
 fn accent_mark(name: &str) -> Option<char> {

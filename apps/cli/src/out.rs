@@ -69,6 +69,13 @@ pub fn quiet() -> bool {
     QUIET.with(|c| c.get())
 }
 
+/// `message` with the name of what it is about before it, unless it says that name itself.
+pub fn about(name: &str, message: &str) -> String {
+    let more = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '.');
+    let said = message.match_indices(name).any(|(i, _)| !message[..i].ends_with(more) && !message[i + name.len()..].starts_with(more));
+    if said { message.to_string() } else { format!("{name}: {message}") }
+}
+
 /// Write to stdout (or this thread's capture).
 pub fn emit(bytes: &[u8]) -> Result<(), Fail> {
     let limit = LIMIT.with(|l| l.get());
@@ -218,8 +225,8 @@ impl Fail {
             if json {
                 err_line(&self.json().to_string());
             } else {
-                let file = self.file.as_deref().map(|f| format!("{f}: ")).unwrap_or_default();
-                err_line(&format!("error[{}]: {file}{}", self.code, self.message));
+                let message = self.file.as_deref().map_or_else(|| self.message.clone(), |f| about(f, &self.message));
+                err_line(&format!("error[{}]: {message}", self.code));
                 if let Some(h) = &self.hint {
                     err_line(&format!("  hint: {h}"));
                 }

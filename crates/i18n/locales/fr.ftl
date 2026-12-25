@@ -3648,6 +3648,11 @@ library-annotations-not-added = { $count ->
     [one] { $count } n’a pas pu être ajoutée.
    *[other] { $count } n’ont pas pu être ajoutées.
 }
+library-annotations-on-pages = { $count ->
+    [one] { $count } autre se trouve sur les pages du PDF et n’a pas été ajoutée.
+   *[other] { $count } autres se trouvent sur les pages du PDF et n’ont pas été ajoutées.
+}
+library-annotations-unread = La copie des annotations que { $app } a placée dans le PDF est illisible ; celles de ses pages ont donc été utilisées.
 library-couldnt-export-annotations = Impossible d’exporter les annotations
 library-couldnt-import-annotations = Impossible d’importer les annotations
 library-came-with-annotations = { $count ->

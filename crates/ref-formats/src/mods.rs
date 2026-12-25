@@ -7,24 +7,26 @@
 //! Public License, version 3 or later. Where the translator would throw (an abbreviated title
 //! with no `title` in it) the missing part reads as empty instead.
 
-use crate::item::{Attachment, Creator, Item, clean_author, creator_valid_for, field_valid, item_type, primary_creator, trim_internal};
+use crate::item::{Attachment, Creator, Item};
+use crate::names::clean_author;
 use crate::pattern::re;
-use crate::utilities::capitalize_title;
-use crate::xml::{self, N};
+use crate::schema::{creator_valid_for, field_valid, item_type, primary_creator};
+use crate::text::{capitalize_title, trim_internal};
+use crate::xml::{self, N, Ns};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "mods", name: "MODS", extensions: &["xml", "mods"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "mods", name: "MODS", extensions: &["xml", "mods"], detect, reader: Reader::Xml { record: &["mods"], read } };
 
 /// MODS's namespace: the translator's paths match only elements in it.
-pub(crate) const NS: &str = "http://www.loc.gov/mods/v3";
+const M: Ns = Ns("http://www.loc.gov/mods/v3");
 
 /// `detectImport`: the root element is `mods` or `modsCollection` in MODS's namespace.
 fn detect(src: &Source) -> u8 {
     let Some(text) = src.text else { return 0 };
     match xml::root(text) {
-        Some(r) if r.namespace == Some(NS) && matches!(r.name, "mods" | "modsCollection") => 100,
+        Some(r) if r.namespace == Some(M.0) && matches!(r.name, "mods" | "modsCollection") => 100,
         _ => 0,
     }
 }
@@ -136,29 +138,11 @@ fn type_by_pattern(s: &str) -> Option<&'static str> {
     [(&BLOG, r"(?i)(?-u:\b)blog", "blogPost"), (&JOURNAL, r"(?i)journal\s*article", "journalArticle"), (&MAGAZINE, r"(?i)magazine\s*article", "magazineArticle"), (&NEWSPAPER, r"(?i)newspaper\*article", "newspaperArticle")].into_iter().find(|(cell, pat, _)| re(cell, pat).is_match(s)).map(|(_, _, t)| t)
 }
 
-fn is_m(n: &N, name: &str) -> bool {
-    n.is_element() && n.tag_name().namespace() == Some(NS) && n.tag_name().name() == name
-}
-
-/// `m:name` children of `n`.
-fn kids<'a, 'i>(n: N<'a, 'i>, name: &'a str) -> impl Iterator<Item = N<'a, 'i>> + 'a {
-    n.children().filter(move |c| is_m(c, name))
-}
-
-fn kid<'a, 'i>(n: N<'a, 'i>, name: &str) -> Option<N<'a, 'i>> {
-    n.children().find(|c| is_m(c, name))
-}
-
-/// `.//m:name`: the descendants of `n` so named.
-fn below<'a, 'i>(n: N<'a, 'i>, name: &'a str) -> impl Iterator<Item = N<'a, 'i>> + 'a {
-    n.descendants().skip(1).filter(move |c| is_m(c, name))
-}
-
 /// The nodes a child path selects from each of `from`, in order (`ZU.xpath(nodes, 'm:a/m:b')`).
 fn path<'a, 'i>(from: &[N<'a, 'i>], p: &str) -> Vec<N<'a, 'i>> {
     let mut cur = from.to_vec();
     for step in p.split('/') {
-        cur = cur.iter().flat_map(|n| n.children().filter(|c| is_m(c, step)).collect::<Vec<_>>()).collect();
+        cur = cur.iter().flat_map(|n| M.children(*n, step).collect::<Vec<_>>()).collect();
     }
     cur
 }
@@ -180,7 +164,7 @@ fn text_is(n: &N, value: &str) -> bool {
 
 /// `processTitleInfo`.
 fn title_info(t: N) -> String {
-    let first = |name: &str| kid(t, name).map(xml::text);
+    let first = |name: &str| M.children(t, name).next().map(xml::text);
     let mut title = first("title").unwrap_or_default().trim().to_string();
     if let Some(sub) = some(first("subTitle")) {
         title = format!("{}: {}", title.trim_suffix(':'), sub.trim());
@@ -200,18 +184,18 @@ fn title_info(t: N) -> String {
 
 /// `processTitle`.
 fn title(ctx: N) -> Option<String> {
-    let untyped = || kids(ctx, "titleInfo").filter(|t| t.attribute("type").is_none());
-    if let Some(t) = untyped().find(|t| kid(*t, "title").is_some()) {
+    let untyped = || M.children(ctx, "titleInfo").filter(|t| t.attribute("type").is_none());
+    if let Some(t) = untyped().find(|t| M.children(*t, "title").next().is_some()) {
         return Some(title_info(t));
     }
     if let Some(t) = some(untyped().next().map(xml::text)) {
         return Some(t);
     }
-    kids(ctx, "titleInfo").next().map(xml::text)
+    M.children(ctx, "titleInfo").next().map(xml::text)
 }
 
 fn genres<'a, 'i>(ctx: N<'a, 'i>, authority: Option<&'a [&'a str]>) -> impl Iterator<Item = String> + 'a {
-    kids(ctx, "genre").filter(move |g| authority.is_none_or(|a| g.attribute("authority").is_some_and(|v| a.contains(&v)))).map(xml::text)
+    M.children(ctx, "genre").filter(move |g| authority.is_none_or(|a| g.attribute("authority").is_some_and(|v| a.contains(&v)))).map(xml::text)
 }
 
 fn no_space(s: &str) -> String {
@@ -220,7 +204,7 @@ fn no_space(s: &str) -> String {
 
 /// `processGenre`.
 fn genre(ctx: N) -> Option<&'static str> {
-    if let Some(t) = genres(ctx, Some(&["local"])).find_map(|g| item_type(&g).map(|t| t.0)) {
+    if let Some(t) = genres(ctx, Some(&["local"])).find_map(|g| item_type(&g).map(|t| t.name)) {
         return Some(t);
     }
     if let Some(t) = genres(ctx, Some(&["marcgt", "marc"])).find_map(|g| lookup(MARC_GENRES, &g)) {
@@ -229,7 +213,7 @@ fn genre(ctx: N) -> Option<&'static str> {
     if let Some(t) = genres(ctx, Some(&["dct"])).find_map(|g| lookup(DCT_GENRES, &no_space(&g))) {
         return Some(t);
     }
-    genres(ctx, None).find_map(|g| item_type(&g).map(|t| t.0).or_else(|| lookup(MARC_GENRES, &g)).or_else(|| lookup(DCT_GENRES, &no_space(&g))).or_else(|| type_by_pattern(&g)))
+    genres(ctx, None).find_map(|g| item_type(&g).map(|t| t.name).or_else(|| lookup(MARC_GENRES, &g)).or_else(|| lookup(DCT_GENRES, &no_space(&g))).or_else(|| type_by_pattern(&g)))
 }
 
 fn marc_authority(n: &N) -> bool {
@@ -242,14 +226,14 @@ fn item_type_of(ctx: N, scope: N) -> &'static str {
     if let Some(t) = genre(ctx) {
         return t;
     }
-    for t in kids(ctx, "typeOfResource") {
+    for t in M.children(ctx, "typeOfResource") {
         let s = xml::text(t);
         let s = s.trim();
         if let Some(ty) = lookup(TYPES_OF_RESOURCE, s).or_else(|| type_by_pattern(s)) {
             return ty;
         }
     }
-    let hosts: Vec<N> = kids(ctx, "relatedItem").filter(|h| h.attribute("type") == Some("host")).collect();
+    let hosts: Vec<N> = M.children(ctx, "relatedItem").filter(|h| h.attribute("type") == Some("host")).collect();
     if let Some(t) = hosts.iter().find_map(|h| genre(*h)) {
         return t;
     }
@@ -260,10 +244,10 @@ fn item_type_of(ctx: N, scope: N) -> &'static str {
     if path(&[ctx], "name/role/roleTerm").iter().any(|r| r.attribute("type") == Some("code") && marc_authority(r) && text_is(r, "rcp")) {
         return "letter";
     }
-    if below(scope, "billNumber").next().is_some() || is_m(&scope, "billNumber") {
+    if M.descendants(scope, "billNumber").next().is_some() || M.is(scope, "billNumber") {
         return "bill";
     }
-    if below(scope, "congCommittee").next().is_some() || is_m(&scope, "congCommittee") {
+    if M.descendants(scope, "congCommittee").next().is_some() || M.is(scope, "congCommittee") {
         return "hearing";
     }
     if !hosts.is_empty() {
@@ -275,13 +259,13 @@ fn item_type_of(ctx: N, scope: N) -> &'static str {
 /// `processCreator`: `None` for a name with nothing in it, or whose only roles are publisher
 /// and distributor (they aren't creators; the publisher comes in from `originInfo`).
 fn creator(name: N, ty: &str, default: &str) -> Option<Creator> {
-    let parts = |t: &'static str| kids(name, "namePart").filter(move |p| p.attribute("type") == Some(t));
+    let parts = |t: &'static str| M.children(name, "namePart").filter(move |p| p.attribute("type") == Some(t));
     let first = some(joined(parts("given"), " "));
     let mut last = some(joined(parts("family"), " "));
     let mut c = Creator::person(first, None, "");
     if last.is_none() {
         let personal = name.attribute("type") == Some("personal");
-        let backup = some(joined(kids(name, "namePart").filter(|p| !matches!(p.attribute("type"), Some("date" | "termsOfAddress"))), if personal { " " } else { ": " }))?;
+        let backup = some(joined(M.children(name, "namePart").filter(|p| !matches!(p.attribute("type"), Some("date" | "termsOfAddress"))), if personal { " " } else { ": " }))?;
         if personal {
             static DATES: OnceLock<Regex> = OnceLock::new();
             let cleaned = re(&DATES, r"[\[(][^A-Za-z]*[\])]").replace_all(&backup, "");
@@ -329,7 +313,7 @@ fn creator(name: N, ty: &str, default: &str) -> Option<Creator> {
 
 /// `processCreators`.
 fn creators(ctx: N, item: &mut Item, default: &str) {
-    for name in kids(ctx, "name") {
+    for name in M.children(ctx, "name") {
         if let Some(c) = creator(name, &item.item_type, default) {
             item.creators.push(c);
         }
@@ -442,7 +426,7 @@ fn extent(e: &str, item: &mut Item) {
 /// `processIdentifiers`: ISBNs and ISSNs from anywhere below `ctx`; the DOI from its own
 /// `identifier`, replacing (or clearing) one set before, as in the translator.
 fn identifiers(ctx: N, item: &mut Item) {
-    let typed = |t: &'static str| below(ctx, "identifier").filter(move |i| i.attribute("type") == Some(t));
+    let typed = |t: &'static str| M.descendants(ctx, "identifier").filter(move |i| i.attribute("type") == Some(t));
     static ISBN: OnceLock<Regex> = OnceLock::new();
     static DASH: OnceLock<Regex> = OnceLock::new();
     static ISSN: OnceLock<Regex> = OnceLock::new();
@@ -454,7 +438,7 @@ fn identifiers(ctx: N, item: &mut Item) {
     if !issns.is_empty() {
         item.set("ISSN", Some(issns.join(", ")));
     }
-    item.set("DOI", joined(kids(ctx, "identifier").filter(|i| i.attribute("type") == Some("doi")), ", "));
+    item.set("DOI", joined(M.children(ctx, "identifier").filter(|i| i.attribute("type") == Some("doi")), ", "));
 }
 
 /// Which elements a path's predicate keeps.
@@ -462,12 +446,12 @@ type Rule<'r> = dyn Fn(&N) -> bool + 'r;
 
 /// `getFirstResult`: the text of the first node the first selecting rule finds in `nodes`.
 fn first_result(nodes: &[N], rules: &[&Rule], name: &str) -> Option<String> {
-    rules.iter().find_map(|rule| nodes.iter().flat_map(|n| kids(*n, name)).find(|c| rule(c)).map(xml::text))
+    rules.iter().find_map(|rule| nodes.iter().flat_map(|n| M.children(*n, name)).find(|c| rule(c)).map(xml::text))
 }
 
 /// `getFirstResult` with rules on elements of different names: `(name, rule)` pairs in order.
 fn first_of(nodes: &[N], rules: &[(&str, &Rule)]) -> Option<String> {
-    rules.iter().find_map(|(name, rule)| nodes.iter().flat_map(|n| kids(*n, name)).find(|c| rule(c)).map(xml::text))
+    rules.iter().find_map(|(name, rule)| nodes.iter().flat_map(|n| M.children(*n, name)).find(|c| rule(c)).map(xml::text))
 }
 
 fn not_end(n: &N) -> bool {
@@ -479,7 +463,7 @@ pub(crate) fn item(mods: N, scope: N) -> Item {
     let mut item = Item::new("document");
     item.source = xml::leaves(mods);
     item.set("title", title(mods));
-    if let Some(abbr) = kids(mods, "titleInfo").find(|t| t.attribute("type") == Some("abbreviated")) {
+    if let Some(abbr) = M.children(mods, "titleInfo").find(|t| t.attribute("type") == Some("abbreviated")) {
         item.set("shortTitle", Some(title_info(abbr)));
     }
     item.item_type = item_type_of(mods, scope).to_string();
@@ -488,21 +472,21 @@ pub(crate) fn item(mods: N, scope: N) -> Item {
     creators(mods, &mut item, default);
     item.set("source", joined(path(&[mods], "recordInfo/recordContentSource"), ", "));
     item.set("accessionNumber", joined(path(&[mods], "recordInfo/recordIdentifier"), ", "));
-    item.set("rights", joined(kids(mods, "accessCondition"), ", "));
+    item.set("rights", joined(M.children(mods, "accessCondition"), ", "));
 
     // US government extensions (govinfo).
     if ty == "hearing" || ty == "bill" {
-        let ext = || kids(mods, "extension");
-        let committee = ext().flat_map(|e| kids(e, "congCommittee")).flat_map(|c| kids(c, "name")).filter(|n| n.attribute("type") == Some("authority-standard"));
+        let ext = || M.children(mods, "extension");
+        let committee = ext().flat_map(|e| M.children(e, "congCommittee")).flat_map(|c| M.children(c, "name")).filter(|n| n.attribute("type") == Some("authority-standard"));
         item.set("committee", joined(committee, ", "));
         // `m:extension/m:chamber|m:extension/m:originChamber`, in document order.
-        let either = |a: &'static str, b: &'static str| joined(ext().flat_map(|e| e.children().filter(|c| is_m(c, a) || is_m(c, b)).collect::<Vec<_>>()), ", ");
-        let first_of = |a: &'static str, b: &'static str| joined(ext().flat_map(|e| e.children().filter(|c| is_m(c, a)).chain(kids(e, b).take(1)).collect::<Vec<_>>()), ", ");
+        let either = |a: &'static str, b: &'static str| joined(ext().flat_map(|e| e.children().filter(|c| M.is(*c, a) || M.is(*c, b)).collect::<Vec<_>>()), ", ");
+        let first_of = |a: &'static str, b: &'static str| joined(ext().flat_map(|e| M.children(e, a).chain(M.children(e, b).take(1)).collect::<Vec<_>>()), ", ");
         if let Some(chamber) = some(either("chamber", "originChamber")) {
             item.set("legislativeBody", Some(capitalize_title(&chamber, true)));
         }
-        item.set("session", joined(ext().flat_map(|e| kids(e, "congress")), ", "));
-        item.set("documentNumber", joined(ext().flat_map(|e| kids(e, "number")), ", "));
+        item.set("session", joined(ext().flat_map(|e| M.children(e, "congress")), ", "));
+        item.set("documentNumber", joined(ext().flat_map(|e| M.children(e, "number")), ", "));
         if ty == "bill" {
             item.creators.clear();
             item.set("shortTitle", first_of("chamber", "shortTitle"));
@@ -517,7 +501,7 @@ pub(crate) fn item(mods: N, scope: N) -> Item {
                 Some(t) => format!("{t} {bill_number}"),
                 None => bill_number,
             }));
-            if let Some(usc) = ext().find_map(|e| kid(e, "USCode")) {
+            if let Some(usc) = ext().find_map(|e| M.children(e, "USCode").next()) {
                 item.set("code", Some("U.S.C."));
                 item.set("codeVolume", usc.attribute("title"));
                 let sections: Vec<&str> = xml::descendants(usc, "section").map(|s| s.attribute("number").unwrap_or("null")).collect();
@@ -529,25 +513,25 @@ pub(crate) fn item(mods: N, scope: N) -> Item {
 
     let mut parts: Vec<N> = Vec::new();
     let mut origin: Vec<N> = Vec::new();
-    for host in kids(mods, "relatedItem").filter(|h| h.attribute("type") == Some("host")) {
+    for host in M.children(mods, "relatedItem").filter(|h| h.attribute("type") == Some("host")) {
         if !item.has("publicationTitle") {
             item.set("publicationTitle", title(host));
         }
         if !item.has("journalAbbreviation")
-            && let Some(abbr) = kids(host, "titleInfo").find(|t| t.attribute("type") == Some("abbreviated"))
+            && let Some(abbr) = M.children(host, "titleInfo").find(|t| t.attribute("type") == Some("abbreviated"))
         {
             item.set("journalAbbreviation", Some(title_info(abbr)));
         }
         creators(host, &mut item, "contributor");
         identifiers(host, &mut item);
-        parts.extend(kids(host, "part"));
-        origin.extend(kids(host, "originInfo"));
+        parts.extend(M.children(host, "part"));
+        origin.extend(M.children(host, "originInfo"));
     }
     if !item.has("publicationTitle") {
         let abbr = item.get("journalAbbreviation").map(str::to_string);
         item.set("publicationTitle", abbr);
     }
-    for series in below(mods, "relatedItem").filter(|s| s.attribute("type") == Some("series")) {
+    for series in M.descendants(mods, "relatedItem").filter(|s| s.attribute("type") == Some("series")) {
         let name = joined(path(&[series], "titleInfo/title"), ", ");
         if field_valid("series", &ty) {
             item.set("series", name);
@@ -558,27 +542,27 @@ pub(crate) fn item(mods: N, scope: N) -> Item {
             item.set("seriesText", joined(path(&[series], "titleInfo/subTitle"), ", "));
         }
         if !item.has("seriesNumber") {
-            let number = path(&[series], "part/detail").into_iter().filter(|d| d.attribute("type") == Some("volume")).flat_map(|d| kids(d, "number")).next().or_else(|| path(&[series], "titleInfo/partNumber").into_iter().next());
+            let number = path(&[series], "part/detail").into_iter().filter(|d| d.attribute("type") == Some("volume")).flat_map(|d| M.children(d, "number")).next().or_else(|| path(&[series], "titleInfo/partNumber").into_iter().next());
             item.set("seriesNumber", number.map(xml::text));
         }
         creators(series, &mut item, "seriesEditor");
     }
-    parts.extend(kids(mods, "part"));
-    origin.extend(kids(mods, "originInfo"));
+    parts.extend(M.children(mods, "part"));
+    origin.extend(M.children(mods, "originInfo"));
 
     if !parts.is_empty() {
         for detail in ["volume", "issue", "section"] {
-            let details: Vec<N> = parts.iter().flat_map(|p| kids(*p, "detail")).filter(|d| d.attribute("type") == Some(detail)).collect();
-            let value = details.iter().flat_map(|d| kids(*d, "number")).next().or_else(|| details.first().copied());
+            let details: Vec<N> = parts.iter().flat_map(|p| M.children(*p, "detail")).filter(|d| d.attribute("type") == Some(detail)).collect();
+            let value = details.iter().flat_map(|d| M.children(*d, "number")).next().or_else(|| details.first().copied());
             item.set(detail, value.map(xml::text));
         }
-        for e in parts.iter().flat_map(|p| kids(*p, "extent")) {
+        for e in parts.iter().flat_map(|p| M.children(*p, "extent")) {
             if matches!(e.attribute("unit"), Some("pages" | "page")) {
                 if item.has("pages") {
                     continue;
                 }
-                let start = some(kid(e, "start").map(xml::text));
-                let end = some(kid(e, "end").map(xml::text));
+                let start = some(M.children(e, "start").next().map(xml::text));
+                let end = some(M.children(e, "end").next().map(xml::text));
                 let pages = match (start, end) {
                     (Some(s), Some(e)) if s == e => Some(s),
                     (Some(s), Some(e)) => Some(format!("{s}-{e}")),
@@ -600,13 +584,13 @@ pub(crate) fn item(mods: N, scope: N) -> Item {
     identifiers(mods, &mut item);
 
     if !origin.is_empty() {
-        if let Some(e) = origin.iter().flat_map(|o| kids(*o, "edition")).next() {
+        if let Some(e) = origin.iter().flat_map(|o| M.children(*o, "edition")).next() {
             item.set("edition", Some(xml::text(e)));
         }
         if let Some(p) = path(&origin, "place/placeTerm").into_iter().find(|p| p.attribute("type") == Some("text")) {
             item.set("place", Some(xml::text(p)));
         }
-        if let Some(p) = origin.iter().flat_map(|o| kids(*o, "publisher")).next() {
+        if let Some(p) = origin.iter().flat_map(|o| M.children(*o, "publisher")).next() {
             item.set("publisher", Some(xml::text(p)));
             if ty == "webpage" && !item.has("publicationTitle") {
                 item.set("publicationTitle", Some(xml::text(p)));
@@ -624,8 +608,8 @@ pub(crate) fn item(mods: N, scope: N) -> Item {
         item.set("lastModified", first_result(&origin, &[&encoded, &|_| true], "dateModified"));
         item.set("accessDate", first_result(&origin, &[&encoded, &|d| !encoded(d)], "dateCaptured"));
     }
-    item.set("callNumber", joined(kids(mods, "classification"), ", "));
-    item.set("archiveLocation", joined(below(mods, "location").flat_map(|l| kids(l, "physicalLocation")), "; "));
+    item.set("callNumber", joined(M.children(mods, "classification"), ", "));
+    item.set("archiveLocation", joined(M.descendants(mods, "location").flat_map(|l| M.children(l, "physicalLocation")), "; "));
 
     for url in path(&[mods], "location/url") {
         let access = url.attribute("access");
@@ -654,13 +638,13 @@ pub(crate) fn item(mods: N, scope: N) -> Item {
             item.set("accessDate", url.attribute("dateLastAccessed"));
         }
     }
-    item.set("abstractNote", joined(kids(mods, "abstract"), "\n\n"));
+    item.set("abstractNote", joined(M.children(mods, "abstract"), "\n\n"));
 
-    for note in kids(mods, "note") {
+    for note in M.children(mods, "note") {
         let prefix = note.attribute("type").map(|t| format!("{t}: ")).unwrap_or_default();
         item.notes.push(format!("{prefix}{}", xml::text(note)));
     }
-    for toc in kids(mods, "tableOfContents") {
+    for toc in M.children(mods, "tableOfContents") {
         item.notes.push(format!("Table of Contents: {}", xml::text(toc)));
     }
     item.tags.extend(path(&[mods], "subject/topic").into_iter().map(|t| trim_internal(&xml::text(t))));
@@ -674,8 +658,8 @@ pub(crate) fn item(mods: N, scope: N) -> Item {
     }
     let mut names = Vec::new();
     let mut codes = Vec::new();
-    for lang in kids(mods, "language") {
-        let terms: Vec<N> = kids(lang, "languageTerm").collect();
+    for lang in M.children(mods, "language") {
+        let terms: Vec<N> = M.children(lang, "languageTerm").collect();
         let mut nodes = lang.children();
         if terms.is_empty()
             && let (Some(only), None) = (nodes.next(), nodes.next())
@@ -699,10 +683,10 @@ pub(crate) fn item(mods: N, scope: N) -> Item {
 
 /// The `mods` records of a document: the root, or the children of a `modsCollection` root.
 pub(crate) fn records<'a, 'i>(root: N<'a, 'i>) -> Vec<N<'a, 'i>> {
-    if is_m(&root, "mods") {
+    if M.is(root, "mods") {
         vec![root]
-    } else if is_m(&root, "modsCollection") {
-        kids(root, "mods").collect()
+    } else if M.is(root, "modsCollection") {
+        M.children(root, "mods").collect()
     } else {
         Vec::new()
     }

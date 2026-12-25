@@ -254,7 +254,7 @@ fn go(s: &mut App, _tx: &mut Tx) {
     // As far as known until it's worked out which are here already.
     let total = picked().map(|l| found.data.items_in(l.id)).sum();
     let by = user_name();
-    let options = Options { libraries: Some(libraries), by: by.clone(), ..Options::default() };
+    let options = Options { libraries: Some(libraries), ..Options::default() };
     let far = Arc::new(Far { done: AtomicUsize::new(0), total: AtomicUsize::new(total), stop: AtomicBool::new(false) });
     let (root, at, data, on) = (i.root.clone(), found.at.clone(), Arc::clone(&found.data), Arc::clone(&far));
     let job = Job::spawn("library-import", move || {

@@ -3,14 +3,14 @@
 //! `lib import folder`: a folder of PDFs, its folders as collections (`ingest::folder`), added as
 //! `lib add` does.
 
-use super::common::{ended, rel};
-use super::{ProjectArgs, ProjectDoc, exit_for, fail, project, project_doc, schema};
+use super::common::{ErrorDoc, ended, rel, warn};
+use super::store::Remember;
+use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
-use crate::cmd::library_ingest::ErrorDoc;
-use crate::library_state::Remember;
-use crate::out::{BIN, Fail, err_line, line, note, print_json};
+use crate::out::{BIN, Fail, line, note, print_json};
 use clap::{Args, Subcommand};
 use lanti_library::ingest::{self, AddOptions};
+use lanti_library::transfer;
 use lanti_library_zotero as zotero;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -170,23 +170,20 @@ pub struct LibImportDoc {
 
 fn folder(a: &FolderArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
+    let under = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(fail)?;
     let found = ingest::folder::look(&a.dir, &p, crate::brand::PROJECT_FILE).map_err(|e| {
         let is_project = e.code == "is_project";
         let f = fail(e);
         if is_project { f.hint(format!("it is used where it is: `{BIN} lib list --project DIR`; its PDFs can be given to `{BIN} lib add`")) } else { f }
     })?;
     for dir in &found.projects {
-        note(format!("{} is a project of its own: passed over", dir.display()));
+        warn(format!("{} is a project of its own: passed over", dir.display()));
     }
-    let under: Vec<String> = a.collection.iter().flat_map(|c| c.split('/')).filter(|c| !c.is_empty()).map(str::to_string).collect();
-    let mut asked: Vec<super::ingest::Asked> = Vec::new();
-    for (parts, files) in found.pdfs {
-        let opts = AddOptions { collection: [under.as_slice(), &parts].concat().join("/"), tags: a.tags.clone(), dry_run: a.dry_run, ..AddOptions::default() };
-        asked.extend(files.into_iter().map(|f| Ok((ingest::Request { label: f.to_string_lossy().into_owned(), input: ingest::Input::Pdf(f), lost: Vec::new() }, opts.clone()))));
-    }
-    asked.extend(found.unread.into_iter().map(|e| Err((e.path.as_deref().unwrap_or(&a.dir).to_string_lossy().into_owned(), e))));
+    let opts = AddOptions { tags: a.tags.clone(), dry_run: a.dry_run, ..AddOptions::default() };
+    let mut asked: Vec<super::ingest::Asked> = found.requests(&under, &opts).into_iter().map(Ok).collect();
+    asked.extend(found.unread.into_iter().map(|e| Err((e.path.as_deref().unwrap_or(&a.dir).to_string_lossy().into_owned(), fail(e)))));
     if asked.is_empty() {
-        return Err(Fail::new("not_found", 1, format!("no PDFs in {}", a.dir.display())));
+        return Err(Fail::of("not_found", format!("no PDFs in {}", a.dir.display())));
     }
     ended(super::ingest::add_all(&p, asked, a.dry_run, true, g)?, "add_failed")
 }
@@ -199,7 +196,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let mut place = match &a.from {
         Some(d) => zotero::source::at(d).map_err(fail)?,
-        None => zotero::found().into_iter().next().ok_or_else(|| Fail::new("no_zotero", exit_for("no_zotero"), "no Zotero library found on this computer").hint("`--from DIR` names Zotero's data folder: the one with zotero.sqlite in it"))?,
+        None => zotero::found().into_iter().next().ok_or_else(|| Fail::of("no_zotero", "no Zotero library found on this computer").hint("`--from DIR` names Zotero's data folder: the one with zotero.sqlite in it"))?,
     };
     if let Some(d) = &a.linked_files {
         place.linked_base = Some(std::path::absolute(d).map_err(|e| Fail::io(e.to_string()))?);
@@ -207,18 +204,18 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let data = zotero::read(&place).map_err(|e| {
         let damaged = e.code == "unparseable";
         let f = fail(e);
-        // The usual hint is for this project's own files.
         if damaged { f.hint("this file is damaged or isn't Zotero's: a Zotero that opens it offers to repair it") } else { f }
     })?;
     let mut lib = super::read_to_add(&p);
-    let options = zotero::Options { libraries: (!a.libraries.is_empty()).then(|| a.libraries.clone()), collection: a.collection.clone().unwrap_or_default(), force: a.force, by: a.by.clone() };
+    let options = zotero::Options { libraries: (!a.libraries.is_empty()).then(|| a.libraries.clone()), collection: a.collection.clone().unwrap_or_default(), force: a.force };
     let plan = zotero::plan(&data, &place, &p, &lib, &options).map_err(fail)?;
-    if place.linked_base.is_none() && data.attachments.iter().any(|f| f.held == zotero::source::Held::Linked && f.path.starts_with("attachments:")) {
+    if data.lacks_linked_base(&place) {
         // Said before the work: it is a long one to do twice.
-        note("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, now or when importing again");
+        warn("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, now or when importing again");
     }
-    let report = if a.dry_run { dry(&plan) } else { carry_out(&plan, &data, &mut lib, a.by.as_deref()) };
-    let doc = document(&p, &place, &data, &plan, &report, a.dry_run);
+    let report = if a.dry_run { zotero::dry_run(&plan) } else { carry_out(&plan, &data, &mut lib, a.by.as_deref()) };
+    let mut first_exit = None;
+    let doc = document(&p, &place, &data, &plan, &report, a.dry_run, &mut first_exit);
     if g.json {
         print_json(&doc)?;
     } else {
@@ -227,10 +224,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     if let Some(e) = report.error {
         return Err(Fail { reported: g.json, ..fail(e) });
     }
-    if doc.failed > 0 || !doc.failed_notes.is_empty() {
-        return ended(Some(3), "import_failed");
-    }
-    Ok(())
+    ended(first_exit, "import_failed")
 }
 
 /// The import itself, with a count on a terminal, and where each file was last read at kept in the
@@ -258,27 +252,12 @@ fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 
-/// What the plan would make, as a report.
-fn dry(plan: &zotero::Plan) -> zotero::Report {
-    let mut items = zotero::import::left(plan);
-    items.extend(plan.items.iter().map(|j| zotero::import::planned(j, plan)));
-    items.extend(plan.more.iter().map(zotero::import::planned_more));
-    zotero::Report {
-        items,
-        notes: plan.notes.iter().map(|n| n.parent.join(&n.note.name)).collect(),
-        note_problems: plan.notes.iter().flat_map(|n| n.note.problems().into_iter().map(|p| (n.title.clone(), p))).collect(),
-        pictures: plan.pictures.iter().filter(|p| p.from.is_some()).count(),
-        collections: plan.folders.iter().filter(|f| !f.is_dir()).count(),
-        ..zotero::Report::default()
-    }
-}
-
-fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero::Data, plan: &zotero::Plan, report: &zotero::Report, dry_run: bool) -> LibImportDoc {
+fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero::Data, plan: &zotero::Plan, report: &zotero::Report, dry_run: bool, first_exit: &mut Option<u8>) -> LibImportDoc {
     let libraries = data
         .libraries
         .iter()
         .map(|l| ImportLibraryDoc {
-            name: l.group.as_ref().map_or_else(|| "My Library".to_string(), |(_, n)| n.clone()),
+            name: l.name().to_string(),
             group: l.group.is_some(),
             items: data.items_in(l.id),
             trashed: data.trashed.get(&l.id).copied().unwrap_or_default(),
@@ -297,8 +276,8 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
             zotero::Status::Imported => ("imported", None),
             zotero::Status::Completed => ("completed", None),
             zotero::Status::Already => ("already", None),
-            zotero::Status::Duplicate(rule) => ("duplicate", Some(ErrorDoc::new("duplicate", format!("the project has it: {} ({})", i.key, rule.describe()), None))),
-            zotero::Status::Failed(e) => ("failed", Some(ErrorDoc::of(e.clone(), &mut None))),
+            zotero::Status::Duplicate(rule) => ("duplicate", Some(ErrorDoc::of(Fail::of("duplicate", format!("the project has it: {} ({})", i.key, rule.describe())), &mut None))),
+            zotero::Status::Failed(e) => ("failed", Some(ErrorDoc::of(fail(e.clone()), first_exit))),
         };
         results.push(ImportResultDoc {
             zotero: i.link.clone(),
@@ -333,10 +312,10 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
         notes: report.items.iter().map(|i| i.notes).sum(),
         loose_notes: report.notes.iter().map(|n| rel(&p.root, n)).collect(),
         note_problems: report.note_problems.iter().map(|(_, x)| problem(x)).collect(),
-        failed_notes: report.failed_notes.iter().map(|(title, e)| ImportFailedNoteDoc { title: title.clone(), error: ErrorDoc::of(e.clone(), &mut None) }).collect(),
+        failed_notes: report.failed_notes.iter().map(|(title, e)| ImportFailedNoteDoc { title: title.clone(), error: ErrorDoc::of(fail(e.clone()), first_exit) }).collect(),
         problems,
         stopped: report.stopped,
-        error: report.error.clone().map(|e| ErrorDoc::of(e, &mut None)),
+        error: report.error.clone().map(|e| ErrorDoc::of(fail(e), &mut None)),
         results,
     }
 }
@@ -344,19 +323,19 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
 fn print_doc(doc: &LibImportDoc) -> Result<(), Fail> {
     for r in &doc.results {
         for x in &r.problems {
-            note(format!("{}: {}", r.key, x.message));
+            warn(format!("{}: {}", r.key, x.message));
         }
         if let Some(e) = &r.error {
             let name = if r.title.is_empty() { &r.zotero } else { &r.title };
             // One the project has already is nothing gone wrong.
-            if r.status == "failed" { err_line(&format!("error[{}]: {name}: {}", e.code, e.message)) } else { note(format!("{name}: {}", e.message)) }
+            if r.status == "failed" { e.say(name) } else { note(format!("{name}: {}", e.message)) }
         }
     }
     for x in &doc.note_problems {
-        note(&x.message);
+        warn(&x.message);
     }
     for n in &doc.failed_notes {
-        err_line(&format!("error[{}]: the note {}: {}", n.error.code, n.title, n.error.message));
+        n.error.say(&format!("the note {}", n.title));
     }
     let verb = if doc.dry_run { "would import" } else { "imported" };
     line(format!("{verb} {} items, {} files, {} annotations, {} notes from {}", doc.imported, doc.files, doc.annotations, doc.notes + doc.loose_notes.len(), doc.from))?;
@@ -373,7 +352,7 @@ fn print_doc(doc: &LibImportDoc) -> Result<(), Fail> {
         line(format!("not brought in: the group library {} ({} items); --library names it", l.name, l.items))?;
     }
     if doc.stopped {
-        note("stopped before the end: run it again to go on");
+        warn("stopped before the end: run it again to go on");
     }
     Ok(())
 }

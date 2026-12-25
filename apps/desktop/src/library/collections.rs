@@ -73,11 +73,6 @@ pub(super) fn parent(path: &str) -> Option<&str> {
     path.rsplit_once('/').map(|(up, _)| up)
 }
 
-/// Where the collection `path` is once `from`, itself or one above it, is `to`.
-pub(super) fn moved_to(path: &str, from: &str, to: &str) -> Option<String> {
-    path.strip_prefix(from).filter(|r| r.is_empty() || r.starts_with('/')).map(|r| format!("{to}{r}"))
-}
-
 /// The items under the collection `path` (it and below), by themselves or by a link.
 pub(super) fn items_under<'a>(s: &'a App, path: &str) -> Vec<&'a lanti_library::Item> {
     let Some(d) = &s.library.data else { return Vec::new() };

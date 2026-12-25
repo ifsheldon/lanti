@@ -31,6 +31,9 @@ pub struct Job {
     pub(super) followed: bool,
     /// One of a folder's: what comes of them all is said together, once they're in.
     pub(super) whole: bool,
+    /// How many of its collection's folders, the last ones, are made with the first paper in them:
+    /// the others were there when it was asked for.
+    pub(super) unmade: usize,
 }
 
 /// A row "recognising…": an input waiting or under way.
@@ -162,20 +165,30 @@ impl Queue {
 
     /// Queue `reqs` for `project`.
     pub(super) fn add(&mut self, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions) {
-        self.add_at(self.rows.len(), me, project, reqs, opts, false);
-    }
-
-    /// Queue `reqs`, some of a folder's PDFs, for `project`.
-    pub(super) fn add_whole(&mut self, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions) {
-        self.add_at(self.rows.len(), me, project, reqs, opts, true);
+        self.add_at(self.rows.len(), me, project, reqs, opts);
     }
 
     /// Queue `reqs`, their rows from the one at `at` on.
-    fn add_at(&mut self, at: usize, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions, whole: bool) {
-        let labels: Vec<String> = reqs.iter().map(label).collect();
-        let first = self.row(at, me, project, labels.clone());
-        let jobs = (first..).zip(reqs.into_iter().zip(labels)).map(|(id, (req, label))| Job { id, label, req, opts: opts.clone(), root: project.to_path_buf(), window: me, followed: false, whole }).collect();
+    fn add_at(&mut self, at: usize, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions) {
+        let jobs = self.jobs(at, me, project, reqs.into_iter().map(|r| (r, opts.clone())).collect());
         self.push(jobs);
+    }
+
+    /// Queue `reqs`, a folder's PDFs, for `project`: the collection it goes into is `under` folders
+    /// down, and those below are the folder's own.
+    pub(super) fn add_whole(&mut self, me: Id, project: &Path, reqs: Vec<(Request, AddOptions)>, under: usize) {
+        let mut jobs = self.jobs(self.rows.len(), me, project, reqs);
+        for j in &mut jobs {
+            (j.whole, j.unmade) = (true, collections::parts(&j.opts.collection).len() - under);
+        }
+        self.push(jobs);
+    }
+
+    /// Jobs for `reqs`, their rows from the one at `at` on.
+    fn jobs(&mut self, at: usize, me: Id, project: &Path, reqs: Vec<(Request, AddOptions)>) -> Vec<Job> {
+        let labels: Vec<String> = reqs.iter().map(|(r, _)| label(r)).collect();
+        let first = self.row(at, me, project, labels.clone());
+        (first..).zip(reqs.into_iter().zip(labels)).map(|(id, ((req, opts), label))| Job { id, label, req, opts, root: project.to_path_buf(), window: me, followed: false, whole: false, unmade: 0 }).collect()
     }
 
     /// Rows for `labels` from the one at `at` on, numbered from the number given.
@@ -206,7 +219,7 @@ impl Queue {
             let r = r.unwrap_or_else(|e| Sorted { reqs: Vec::new(), unsure: Vec::new(), unread: s.files.into_iter().map(|f| (f, why::why(&e))).collect() });
             let at = self.rows.iter().position(|r| s.rows.contains(&r.id)).unwrap_or(self.rows.len());
             self.drop_rows(&s.root, &s.rows);
-            self.add_at(at, s.window, &s.root, r.reqs, &AddOptions { collection: s.collection.clone(), ..AddOptions::default() }, false);
+            self.add_at(at, s.window, &s.root, r.reqs, &AddOptions { collection: s.collection.clone(), ..AddOptions::default() });
             self.settle();
             out.push((s.window, Left { root: s.root, collection: s.collection, unsure: r.unsure, unread: r.unread }));
         }
@@ -405,7 +418,7 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
             return;
         }
     };
-    let there = |j: &&Job| match gone(&project.lib.project, &j.opts.collection) {
+    let there = |j: &&Job| match gone(&project.lib.project, j) {
         Some(e) => {
             finish(shared, j, Err(AddError::Failed(e)));
             false
@@ -436,10 +449,13 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
     }
 }
 
-/// Why nothing can go into `collection` any more: it was there when it was asked for, and what is
+/// Why `job` can't go into its collection any more: it was there when it was asked for, and what is
 /// deleted isn't made again by a paper that comes late.
-fn gone(project: &Project, collection: &str) -> Option<lanti_library::Error> {
-    let on_disk = || project.refs_dirs().iter().any(|(_, refs)| refs.join(collection).is_dir());
+fn gone(project: &Project, job: &Job) -> Option<lanti_library::Error> {
+    let collection = job.opts.collection.as_str();
+    let parts = collections::parts(collection);
+    let was = parts[..parts.len().saturating_sub(job.unmade)].join("/");
+    let on_disk = || project.refs_dirs().iter().any(|(_, refs)| refs.join(&was).is_dir());
     let there = collection.is_empty() || (!trash::deleted(&project.root, collection) && on_disk());
     (!there).then(|| no_collection(&project.root, collection))
 }
@@ -455,6 +471,15 @@ fn finish(shared: &Mutex<Shared>, job: &Job, result: Result<Added, AddError>) {
     // As it is now: what it goes into may have been renamed since.
     let job = sh.going.extract_if(.., |j| j.id == job.id).next().unwrap_or_else(|| job.clone());
     let d = Done { job, result };
+    // Its collection is there now, and so are those it is in.
+    if d.job.unmade > 0 && d.result.is_ok() {
+        let made = collections::parts(&d.job.opts.collection);
+        for j in sh.jobs.iter_mut().filter(|j| j.unmade > 0 && j.root == d.job.root) {
+            let parts = collections::parts(&j.opts.collection);
+            let same = parts.iter().zip(&made).take_while(|(a, b)| a == b).count();
+            j.unmade = j.unmade.min(parts.len() - same);
+        }
+    }
     let first = sh.results.is_empty();
     sh.results.push(d);
     drop(sh);

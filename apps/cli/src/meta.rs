@@ -149,7 +149,7 @@ macro_rules! schema_for {
 pub fn schema_of(name: &str) -> Option<Schema> {
     // The library's file formats first, by file name too (`annotation.jsonc`): the project file's
     // starts as our schemas' names do.
-    if let Some(s) = crate::library_schema::schema(name) {
+    if let Some(s) = crate::cmd::library::file_schema::schema(name) {
         return Some(s);
     }
     let short = name.strip_prefix("reader.").or_else(|| name.strip_prefix(cmd::library::SCHEMA_PREFIX)).unwrap_or(name);
@@ -218,9 +218,9 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-check" => schema_for!(cmd::library::check::LibCheckDoc),
         "lib-bib" => schema_for!(cmd::library::bib::LibBibDoc),
         "lib-rename" => schema_for!(cmd::library::rename::LibRenameDoc),
-        "lib-add" => schema_for!(cmd::library_ingest::LibAddDoc),
-        "lib-fetch" => schema_for!(cmd::library_ingest::LibFetchDoc),
-        "lib-complete" => schema_for!(cmd::library_ingest::LibCompleteDoc),
+        "lib-add" => schema_for!(cmd::library::ingest::LibAddDoc),
+        "lib-fetch" => schema_for!(cmd::library::ingest::LibFetchDoc),
+        "lib-complete" => schema_for!(cmd::library::ingest::LibCompleteDoc),
         "lib-copy" | "lib-move" | "lib-link" => schema_for!(cmd::library::transfer::LibTransferDoc),
         "lib-delete" => schema_for!(cmd::library::delete::LibDeleteDoc),
         "lib-unlink" => schema_for!(cmd::library::transfer::LibUnlinkDoc),
@@ -232,17 +232,17 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-file-rekey" => schema_for!(cmd::library::file::LibFileRekeyDoc),
         "lib-file-edit" => schema_for!(cmd::library::file::LibFileEditDoc),
         "lib-file-duplicates" => schema_for!(cmd::library::file::LibFileDuplicatesDoc),
-        "lib-annotate" => schema_for!(cmd::library_annotate::LibAnnotateDoc),
-        "lib-annotate-export" => schema_for!(cmd::library::exchange::LibAnnotateExportDoc),
-        "lib-annotate-import" => schema_for!(cmd::library::exchange::LibAnnotateImportDoc),
-        "lib-export" => schema_for!(cmd::library::exchange::LibExportDoc),
-        "lib-annotations" => schema_for!(cmd::library_annotate::LibAnnotationsDoc),
+        "lib-annotate" => schema_for!(cmd::library::annotations::LibAnnotateDoc),
+        "lib-annotate-export" => schema_for!(cmd::library::annotations::exchange::LibAnnotateExportDoc),
+        "lib-annotate-import" => schema_for!(cmd::library::annotations::exchange::LibAnnotateImportDoc),
+        "lib-export" => schema_for!(cmd::library::export::LibExportDoc),
+        "lib-annotations" => schema_for!(cmd::library::annotations::list::LibAnnotationsDoc),
         "lib-skill" => schema_for!(cmd::library::skill::LibSkillDoc),
         "lib-default-app" => schema_for!(cmd::library::default_app::DefaultAppDoc),
         "lib-paths" => schema_for!(cmd::library::paths::LibPathsDoc),
-        "lib-relocate" => schema_for!(cmd::library_annotate::LibRelocateDoc),
+        "lib-relocate" => schema_for!(cmd::library::annotations::relocate::LibRelocateDoc),
         // By its full name (`lanti.lib-file-ref/1`).
-        _ => return crate::library_schema::schema(short),
+        _ => return crate::cmd::library::file_schema::schema(short),
     })
 }
 

@@ -8,7 +8,7 @@ use lanti_library::annotate::{self, num, quads_json, rect_json};
 use lanti_library::{Annotation, AnnotationFile, Json, look};
 use lanti_library_pdf::markup::text_at;
 use lanti_library_pdf::quote::PageSpace;
-use lanti_ref_formats::bibtex::collapse_ws;
+use lanti_ref_formats::text::collapse_ws;
 use reader_core::Document;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -91,7 +91,9 @@ pub fn anchor(file: &mut AnnotationFile, name: &str, doc: &Document) {
 /// Writes the marks on one PDF into the item's annotation file.
 pub struct Writer<'a> {
     pub file: &'a str,
-    /// The PDF, when it is there and opens.
+    /// How many pages the PDF has, when it is there and opens.
+    pub pages: Option<usize>,
+    /// The PDF, for the words under the marks; a dry run goes without them.
     pub doc: Option<&'a Document>,
     /// Who made those that don't say.
     pub by: Option<&'a str>,
@@ -101,7 +103,7 @@ impl Writer<'_> {
     /// `m`, on `page` (0-based), as a record without its place; none when the PDF has no such page.
     fn base(&self, m: &Mark, page: u64, kind: &str) -> Option<Annotation> {
         let number = page.checked_add(1)?;
-        if self.doc.is_some_and(|d| page >= d.page_count() as u64) {
+        if self.pages.is_some_and(|n| page >= n as u64) {
             return None;
         }
         // As Zotero has it; one it doesn't say, or nobody can read, is the kind's yellow.

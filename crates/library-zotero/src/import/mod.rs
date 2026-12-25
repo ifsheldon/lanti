@@ -5,15 +5,18 @@
 mod complete;
 mod fill;
 
+use crate::marks::Writer;
 use crate::plan::{FileJob, ItemJob, Left, LoosePicture, MoreJob, Plan, Problem};
 use crate::source::Data;
-use fill::{Came, Run};
+use fill::{Came, Run, records, with_words};
 use lanti_library::fsio::{self, at_once, write_atomic};
 use lanti_library::ingest::Staged;
 use lanti_library::ingest::dup::{Index, Rule};
 use lanti_library::item::{self, ASSETS_DIR, BIB_FILE};
+use lanti_library::scan::par_map;
 use lanti_library::{AnnotationFile, Error, Item, Library, Lock, Metadata, Result, clone, guard};
-use lanti_ref_formats::bibtex::collapse_ws;
+use lanti_ref_formats::text::collapse_ws;
+use reader_core::Document;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -307,8 +310,8 @@ fn outcome(link: &str, title: &str, status: Status, key: &str) -> Outcome {
     Outcome { link: link.to_string(), title: title.to_string(), status, key: key.to_string(), dir: None, old_key: None, files: 0, bytes: 0, notes: 0, annotations: 0, links: 0, problems: Vec::new(), pages: Vec::new() }
 }
 
-/// What is left out, as a report has it: all a dry run needs beside the plan.
-pub fn left(plan: &Plan) -> Vec<Outcome> {
+/// What is left out, as a report has it.
+fn left(plan: &Plan) -> Vec<Outcome> {
     let of = |l: &Left| match l {
         Left::Already { key } => (Status::Already, key.clone()),
         Left::Duplicate { rule, key } => (Status::Duplicate(*rule), key.clone()),
@@ -329,25 +332,29 @@ fn weight(files: &[FileJob]) -> (usize, u64) {
     all.fold((0, 0), |(n, bytes), from| (n + 1, bytes + std::fs::metadata(from).map_or(0, |m| m.len())))
 }
 
-/// What a planned item would be, for a dry run.
-pub fn planned(job: &ItemJob, plan: &Plan) -> Outcome {
+/// What a planned item would be.
+fn planned(job: &ItemJob, plan: &Plan) -> Outcome {
     let (files, bytes) = weight(&job.files);
-    let marked = job.files.iter().filter(|f| f.marks).map(|f| f.attachment).chain(job.texts.iter().map(|t| t.attachment));
-    Outcome {
+    let mut out = Outcome {
         dir: Some(job.parent.join(&job.key)),
         old_key: job.old_key.clone(),
         problems: job.problems.clone(),
         files,
         bytes,
         notes: job.notes.len(),
-        annotations: marked.map(|i| plan.marks.get(&i).map_or(0, Vec::len)).sum(),
+        annotations: job.texts.iter().map(|t| with_words(plan, t).len()).sum(),
         links: job.also.len(),
         ..outcome(&job.link, &job.title, Status::Imported, &job.key)
+    };
+    for f in job.files.iter().filter(|f| f.marks) {
+        let pages = f.from.as_deref().and_then(|p| Document::open(p).ok()).map(|d| d.page_count());
+        records(plan, f, &Writer { file: &f.name, pages, doc: None, by: None }, &mut out);
     }
+    out
 }
 
-/// What an earlier import's item would get, for a dry run.
-pub fn planned_more(job: &MoreJob) -> Outcome {
+/// What an earlier import's item would get.
+fn planned_more(job: &MoreJob) -> Outcome {
     let (files, bytes) = weight(&job.files);
     Outcome {
         dir: Some(job.dir.clone()),
@@ -355,6 +362,21 @@ pub fn planned_more(job: &MoreJob) -> Outcome {
         files,
         bytes,
         ..outcome(&job.link, &job.title, if files > 0 { Status::Completed } else { Status::Already }, &job.key)
+    }
+}
+
+/// The report `run` would give of `plan`, with nothing written.
+pub fn dry_run(plan: &Plan) -> Report {
+    let mut items = left(plan);
+    items.extend(par_map(&plan.items, |j| planned(j, plan)));
+    items.extend(plan.more.iter().map(planned_more));
+    Report {
+        items,
+        notes: plan.notes.iter().map(|n| n.parent.join(&n.note.name)).collect(),
+        note_problems: plan.notes.iter().flat_map(|n| n.note.problems().into_iter().map(|p| (n.title.clone(), p))).collect(),
+        pictures: plan.pictures.iter().filter(|p| p.from.is_some()).count(),
+        collections: plan.folders.iter().filter(|f| !f.is_dir()).count(),
+        ..Report::default()
     }
 }
 

@@ -10,7 +10,7 @@ use crate::entry;
 use crate::marks::has_words;
 use crate::names::{self, Taken};
 use crate::note::plain;
-use crate::source::{Annotation, Attachment, Data, Held, Item, Library, Location, Note, Object, uri_path};
+use crate::source::{Annotation, Attachment, Data, Held, Item, Library, Location, MINE, Note, Object, uri_path};
 use find::{ASSET_EXT, Found, PLAIN_TITLES, find, is_html, is_pdf, last_part, web};
 use folders::Folders;
 use lanti_library::bibtex::Entry;
@@ -26,15 +26,13 @@ pub use loose::{LooseNote, LoosePicture, ending};
 
 #[derive(Clone, Debug, Default)]
 pub struct Options {
-    /// The libraries to bring in: `None` is the person's own, else those of these group names
-    /// (`My Library`, or an empty name, for the person's own).
+    /// The libraries to bring in, by [`Library::name`] or a group's number: `None` or an empty
+    /// name is the person's own.
     pub libraries: Option<Vec<String>>,
     /// Collection folders everything goes under; empty: the reference directory's top.
     pub collection: String,
     /// Bring in the papers the project has already, too.
     pub force: bool,
-    /// Who made the annotations that don't say (`by`); `None` leaves them without a name.
-    pub by: Option<String>,
 }
 
 /// Something that couldn't come in as it was, and the item came in without it.
@@ -215,10 +213,10 @@ fn pick(data: &Data, wanted: Option<&[String]>) -> Result<Vec<Library>> {
     let Some(names) = wanted else { return Ok(data.libraries.iter().filter(|l| l.group.is_none()).cloned().collect()) };
     let mut out: Vec<Library> = Vec::new();
     for n in names {
-        let own = n.trim().is_empty() || n.eq_ignore_ascii_case("my library");
+        let own = n.trim().is_empty() || n.eq_ignore_ascii_case(MINE);
         let found: Vec<&Library> = data.libraries.iter().filter(|l| l.group.as_ref().map_or(own, |(id, g)| g.eq_ignore_ascii_case(n) || id.to_string() == *n)).collect();
         if found.is_empty() {
-            let there: Vec<&str> = data.libraries.iter().map(|l| l.group.as_ref().map_or("My Library", |(_, g)| g.as_str())).collect();
+            let there: Vec<&str> = data.libraries.iter().map(Library::name).collect();
             return Err(Error::new("no_such_library", format!("Zotero has no library {n:?}: it has {}", there.join(", "))));
         }
         for l in found {
@@ -528,7 +526,7 @@ fn alone(data: &Data) -> Vec<(usize, Item)> {
 }
 
 fn title_of(item: &Item) -> String {
-    item.fields.iter().find(|(k, _)| k == "title").or_else(|| item.fields.iter().find(|(k, _)| lanti_ref_formats::item::base_field(&item.kind, k) == "title")).map_or_default(|(_, v)| plain(v))
+    item.fields.iter().find(|(k, _)| k == "title").or_else(|| item.fields.iter().find(|(k, _)| lanti_ref_formats::schema::base_field(&item.kind, k) == "title")).map_or_default(|(_, v)| plain(v))
 }
 
 /// The reference directory everything goes into, and the collection in it.

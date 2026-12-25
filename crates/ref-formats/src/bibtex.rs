@@ -21,6 +21,7 @@
 
 use crate::latex;
 use crate::names::{self, Person};
+use crate::text::collapse_ws;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
@@ -36,9 +37,14 @@ pub const VENUES: [&str; 7] = ["journal", "journaltitle", "booktitle", "howpubli
 /// Fields whose text is an identifier or a path, never LaTeX.
 const VERBATIM: &[&str] = &["url", "doi", "file", "eprint"];
 
-/// How long macros put together may get, in bytes: 30 `@string`s each twice the last would be a
-/// gigabyte, and 400 KB of `title = s # s # …` took 2 GB.
+/// How much text macros may put into a value, in bytes: 30 `@string`s each twice the last would be
+/// a gigabyte, 400 KB of `title = s # s # …` took 2 GB, and one macro of 1 MB that 3,000 entries
+/// name 3 GB.
 const LONGEST: usize = 4096;
+
+/// How many fields an entry may have; the fullest have some fifty. Each is compared with all before
+/// it: 200,000 of them, a file of 2 MB, took 35 s.
+const MOST_FIELDS: usize = 1000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Part {
@@ -50,6 +56,10 @@ pub enum Part {
     /// A macro name (`jan`), as written.
     Macro(String),
 }
+
+/// A file's `@string` definitions, those made of others written out, by their names in lowercase:
+/// a macro's case says nothing. The first of two of one name counts.
+pub type Strings = HashMap<String, Value>;
 
 /// A field's value: its parts, joined by `#` in the source.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,17 +91,17 @@ impl Value {
         latex::clean(&self.latex())
     }
 
-    /// Write the macros `strings` defines in place of their names. Where several are put together
-    /// they are together no longer than [`LONGEST`], or the value stays as it is.
-    fn expand(&mut self, strings: &[(String, Value)]) {
+    /// Write the macros `strings` defines in place of their names, unless together they are longer
+    /// than [`LONGEST`]: then the value stays as it is.
+    fn expand(&mut self, strings: &Strings) {
         let (mut found, mut len) = (Vec::new(), 0);
         for (i, p) in self.parts.iter().enumerate() {
             if let Part::Macro(m) = p
-                && let Some((_, v)) = strings.iter().find(|(n, _)| n.eq_ignore_ascii_case(m))
+                && let Some(v) = strings.get(&m.to_ascii_lowercase())
             {
                 let text = v.latex();
                 len += text.len();
-                if len > LONGEST && self.parts.len() > 1 {
+                if len > LONGEST {
                     return;
                 }
                 found.push((i, text.into_owned()));
@@ -185,8 +195,7 @@ pub fn inherit(entries: &[Entry]) -> Option<Vec<Entry>> {
 #[derive(Clone, Debug, Default)]
 pub struct BibFile {
     pub entries: Vec<Entry>,
-    /// `@string` definitions, those made of others written out.
-    pub strings: Vec<(String, Value)>,
+    pub strings: Strings,
     pub preambles: usize,
     /// Text outside any entry (BibTeX reads it as a comment).
     pub outside_text: bool,
@@ -250,7 +259,7 @@ pub struct Comment {
 pub struct Loose {
     pub entries: Vec<Placed>,
     pub broken: Vec<Broken>,
-    pub strings: Vec<(String, Value)>,
+    pub strings: Strings,
     pub preambles: usize,
     pub comments: Vec<Comment>,
 }
@@ -481,7 +490,7 @@ impl<'a> Parser<'a> {
 
     /// The rest of the block `head` opened: an entry, or `None` for a comment, a preamble or a
     /// string (kept in `strings`).
-    fn block(&mut self, (kind, close): (String, u8), strings: &mut Vec<(String, Value)>, preambles: &mut usize) -> Result<Option<Entry>, Stop> {
+    fn block(&mut self, (kind, close): (String, u8), strings: &mut Strings, preambles: &mut usize) -> Result<Option<Entry>, Stop> {
         match kind.as_str() {
             "comment" => {
                 if close == b'}' {
@@ -503,7 +512,7 @@ impl<'a> Parser<'a> {
             }
             "string" => {
                 self.ws();
-                let name = self.name().to_string();
+                let name = self.name().to_ascii_lowercase();
                 if name.is_empty() {
                     return self.err("expected a name in @string");
                 }
@@ -520,7 +529,7 @@ impl<'a> Parser<'a> {
                     self.i += 1;
                 }
                 self.expect(close, "the end of @string")?;
-                strings.push((name, v));
+                strings.entry(name).or_insert(v);
             }
             _ => return self.entry(kind, close).map(Some),
         }
@@ -615,6 +624,9 @@ impl<'a> Parser<'a> {
             if self.peek() == Some(close) {
                 continue;
             }
+            if fields.len() == MOST_FIELDS {
+                return self.err(format!("entry {key} has more than {MOST_FIELDS} fields"));
+            }
             let from = self.i;
             let name = self.name().to_ascii_lowercase();
             if name.is_empty() {
@@ -652,6 +664,13 @@ pub fn parse_loose(src: &str) -> Loose {
     parser(src, true).loose()
 }
 
+/// An `@type{` or `@type(` at the start of `line`.
+pub(crate) fn opens_entry(line: &str) -> bool {
+    let Some(rest) = line.strip_prefix('@') else { return false };
+    let name = rest.trim_start().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or_default();
+    !name.is_empty() && rest.trim_start().get(name.len()..).is_some_and(|r| r.trim_start().starts_with(['{', '(']))
+}
+
 /// Where the next line that opens a block (`@name{`) starts, from `from` on; the end of the text
 /// when none does.
 fn next_block(s: &str, from: usize) -> usize {
@@ -660,7 +679,7 @@ fn next_block(s: &str, from: usize) -> usize {
         at += n + 1;
         let line = s.get(at..).unwrap_or_default();
         let line = line.split(['\n', '\r']).next().unwrap_or_default();
-        if crate::opens_entry(line.trim_start()) {
+        if opens_entry(line.trim_start()) {
             return at + (line.len() - line.trim_start().len());
         }
     }
@@ -679,18 +698,6 @@ pub(crate) fn balanced(s: &str) -> bool {
         }
     }
     depth == 0
-}
-
-/// White space runs, line breaks too, as one space; the ends trimmed.
-pub fn collapse_ws(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for w in s.split_whitespace() {
-        if !out.is_empty() {
-            out.push(' ');
-        }
-        out.push_str(w);
-    }
-    out
 }
 
 /// How the canonical text orders two fields.
@@ -744,7 +751,7 @@ impl Entry {
     }
 
     /// Write the macros the file defines into the fields that use them.
-    pub fn expand(&mut self, strings: &[(String, Value)]) {
+    pub fn expand(&mut self, strings: &Strings) {
         for f in &mut self.fields {
             f.value.expand(strings);
         }

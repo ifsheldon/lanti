@@ -59,7 +59,7 @@
     clippy::allow_attributes_without_reason
 )]
 
-pub mod annotate;
+pub mod annotations;
 pub mod bib;
 pub mod check;
 pub mod collection;
@@ -68,8 +68,7 @@ pub mod connector;
 pub mod default_app;
 pub mod delete;
 mod diag;
-pub mod edit;
-pub mod exchange;
+pub mod export;
 pub mod file;
 pub mod file_schema;
 pub mod import;
@@ -90,7 +89,7 @@ pub mod transfer;
 use crate::Global;
 use crate::out::Fail;
 use clap::{Args, Subcommand};
-pub(crate) use common::{ProjectDoc, exit_for, fail, project, project_doc};
+pub(crate) use common::{ProjectDoc, fail, project, project_doc};
 use common::{read_all, read_to_add};
 use std::path::PathBuf;
 
@@ -146,15 +145,15 @@ pub enum LibCommand {
     /// Rename an item's citation key: its folder, the files named after it, the BibTeX key, lock.toml and the annotations' file names, together.
     Rename(rename::RenameArgs),
     /// Add papers: PDFs (recognised and resolved online), DOIs, arXiv ids, ISBNs, URLs of PDFs, BibTeX. A paper the project has already is reported, not added again.
-    Add(crate::cmd::library_ingest::AddArgs),
+    Add(ingest::AddArgs),
     /// Download the files lock.toml lists that aren't on disk, and check their hashes.
-    Fetch(crate::cmd::library_ingest::FetchArgs),
+    Fetch(ingest::FetchArgs),
     /// Complete an item added while offline or not recognised: look it up again (recognising its PDF when its ref.bib names no identifier) and fill its ref.bib. Its citation key stays; the key the new data would give is reported.
-    Complete(crate::cmd::library_ingest::CompleteArgs),
+    Complete(ingest::CompleteArgs),
     /// Find an item's annotations again after its attachment changed: each that left its quote moves to where its quote and context match once, else is marked unlocated.
-    Relocate(crate::cmd::library_annotate::RelocateArgs),
+    Relocate(annotations::relocate::RelocateArgs),
     /// An item's PDF with its annotations drawn on it, as a new file to send (--pdf); --embed-xfdf puts the annotations in it as data too.
-    Export(exchange::LibExportArgs),
+    Export(export::ExportArgs),
     /// Copy items and collections, whole: bibliography, attachments, annotations, assets, OCR. The copy is its own item from then on. In this project it gets a new key (a suffix); in another, a paper it has already is refused, and the key changes only if it is taken. To have one item in two collections, `link` it.
     Copy(transfer::TransferArgs),
     /// Move items and collections into another collection of this project, or into another project (with copy's rules). The key stays unless it is taken in the other project. Links to what moves follow it.
@@ -176,7 +175,7 @@ pub enum LibCommand {
     /// Diagnostics for tests: the key an entry would get; reading and writing an item's files back.
     #[command(hide = true)]
     Diag(diag::DiagArgs),
-    #[command(hide = true, about = "Diagnostics for tests: the app-state store (reading positions, fetched BibTeX, tasks, searches).")] State(crate::cmd::state_diag::StateArgs),
+    #[command(hide = true, about = "Diagnostics for tests: the app-state store (reading positions, fetched BibTeX, tasks, searches).")] State(state_diag::StateArgs),
 }
 
 pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
@@ -190,11 +189,11 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Check(x) => check::check_cmd(x, at, g),
         LibCommand::Bib(x) => bib::bib(x, at, g),
         LibCommand::Rename(x) => rename::rename_cmd(x, at, g),
-        LibCommand::Add(x) => crate::cmd::library_ingest::add(x, at, g),
-        LibCommand::Fetch(x) => crate::cmd::library_ingest::fetch(x, at, g),
-        LibCommand::Complete(x) => crate::cmd::library_ingest::complete(x, at, g),
-        LibCommand::Relocate(x) => crate::cmd::library_annotate::relocate_cmd(x, g),
-        LibCommand::Export(x) => exchange::lib_export(x, g),
+        LibCommand::Add(x) => ingest::add(x, at, g),
+        LibCommand::Fetch(x) => ingest::fetch(x, at, g),
+        LibCommand::Complete(x) => ingest::complete(x, at, g),
+        LibCommand::Relocate(x) => annotations::relocate::run(x, g),
+        LibCommand::Export(x) => export::run(x, g),
         LibCommand::Copy(x) => transfer::copy(x, at, g),
         LibCommand::Move(x) => transfer::mv(x, at, g),
         LibCommand::Connector(x) => connector::run(x, at, g),
@@ -205,6 +204,6 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Import(x) => import::run(x, at, g),
         LibCommand::File(x) => file::run(x, g),
         LibCommand::Diag(x) => diag::diag(x, at, g),
-        LibCommand::State(x) => crate::cmd::state_diag::run(x, at, g),
+        LibCommand::State(x) => state_diag::run(x, at, g),
     }
 }

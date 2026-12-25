@@ -3,9 +3,11 @@
 
 use super::ProjectArgs;
 use crate::brand;
-use crate::out::{BIN, Fail, err_line, note};
+use crate::meta::exit_of;
+use crate::out::{BIN, Fail, about, err_line, note};
 use lanti_library::columns::{Column, Date};
 pub(super) use lanti_library::project::rel;
+use lanti_library::item::is_own_file;
 use lanti_library::link::Unlinked;
 use lanti_library::listing::short_people;
 use lanti_library::{Entry, Item, Library, Person, Project, Registry, scan};
@@ -13,28 +15,34 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-/// The exit status of an error code of the library's commands (the reference library's, the state
-/// store's and the CLI's own about items), from the table `commands` documents (`meta.rs`): 1 for
-/// answers (it is there already; no source knows it; the bytes aren't the ones recorded), 2 for
-/// what the arguments got wrong, 3 for I/O and a store kept busy, 4 for files that don't read, 5
-/// for a password, 8 when the network or an online service failed (try again later), 6 for the
-/// rest.
-pub(crate) fn exit_for(code: &str) -> u8 {
-    crate::meta::exit_of(code)
+/// Something that wasn't done, or was left out, by a command that went on all the same: said with
+/// `--quiet` too, which drops notes only.
+pub(super) fn warn(s: impl AsRef<str>) {
+    err_line(&format!("warning: {}", s.as_ref()));
 }
 
-/// The library's errors as the CLI's, with [`exit_for`]'s status and a hint where one helps.
+impl Fail {
+    /// The failure `code`, with the exit status the table that `commands` documents gives it
+    /// (`meta.rs`).
+    pub(crate) fn of(code: &'static str, message: impl Into<String>) -> Self {
+        Self::new(code, exit_of(code), message)
+    }
+}
+
+/// The library's errors as the CLI's, with a hint where one helps.
 pub(crate) fn fail(e: lanti_library::Error) -> Fail {
-    let exit = exit_for(e.code);
     let hint = match e.code {
         "not_a_project" => Some(format!("`{BIN} lib init` makes one here; --project DIR or --global picks another")),
         "no_such_item" => Some(format!("`{BIN} lib list` lists the keys")),
-        "duplicate_key" | "unparseable" => Some(format!("`{BIN} lib check` lists the problems")),
+        "duplicate_key" => Some(format!("`{BIN} lib check` lists the problems")),
+        // Of the project's own files: `lib check` doesn't read one that was given.
+        "unparseable" if e.path.as_deref().is_some_and(|p| is_own_file(p, brand::PROJECT_FILE)) => Some(format!("`{BIN} lib check` lists the problems")),
         "encrypted" => Some("give its password with --password-file PATH or --password-stdin".to_string()),
+        "changed" => Some("run it again".to_string()),
         "network" | "unavailable" => Some("the network or the service failed: try again later".to_string()),
         _ => None,
     };
-    let mut f = Fail::new(e.code, exit, e.message);
+    let mut f = Fail::of(e.code, e.message);
     if let Some(p) = &e.path {
         f = f.file(&p.to_string_lossy());
     }
@@ -42,6 +50,34 @@ pub(crate) fn fail(e: lanti_library::Error) -> Fail {
         f = f.hint(h);
     }
     f
+}
+
+/// What went wrong with one of several things, in its own result.
+#[derive(Serialize, JsonSchema)]
+pub struct ErrorDoc {
+    pub(super) code: String,
+    pub(super) message: String,
+    /// The file or folder it is about.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hint: Option<String>,
+}
+
+impl ErrorDoc {
+    /// `f` in a result; the command ends with the first one's exit status ([`ended`]).
+    pub(super) fn of(f: Fail, first_exit: &mut Option<u8>) -> Self {
+        first_exit.get_or_insert(f.exit);
+        ErrorDoc { code: f.code.into(), message: f.message, file: f.file, hint: f.hint }
+    }
+
+    /// The error on stderr, said of `name`.
+    pub(super) fn say(&self, name: &str) {
+        err_line(&format!("error[{}]: {}", self.code, about(name, &self.message)));
+        if let Some(h) = &self.hint {
+            err_line(&format!("  hint: {h}"));
+        }
+    }
 }
 
 /// The end of a command that has reported each thing that failed: the exit status is what is left
@@ -71,7 +107,7 @@ pub(crate) fn project(at: &ProjectArgs) -> Result<Project, Fail> {
 }
 
 pub(super) fn global_project() -> Result<Project, Fail> {
-    let g = registry()?.global().ok_or_else(|| Fail::new("no_global_project", 2, "no global project is set").hint(format!("`{BIN} lib init DIR --set-global` makes one")))?;
+    let g = registry()?.global().ok_or_else(|| Fail::of("no_global_project", "no global project is set").hint(format!("`{BIN} lib init DIR --set-global` makes one")))?;
     Project::open(&g, brand::PROJECT_FILE).map_err(fail)
 }
 
@@ -151,7 +187,7 @@ pub struct ItemSummary {
     pub(super) status: Option<&'static str>,
     /// Attachments on disk.
     pub(super) attachments: usize,
-    pub(super) annotations: usize,
+    pub(super) annotation_count: usize,
     /// The item's files that don't read (`lib check` says why).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) unreadable: Vec<String>,
@@ -187,7 +223,7 @@ pub(super) fn summary(i: &Item) -> ItemSummary {
         incomplete: i.incomplete,
         status: None,
         attachments: i.attachments().iter().filter(|a| a.on_disk).count(),
-        annotations: i.annotation_count,
+        annotation_count: i.annotation_count,
         unreadable: i.errors.iter().map(|e| e.file.clone()).collect(),
     }
 }
@@ -208,16 +244,16 @@ pub(super) fn bad_links(root: &Path, bad: &[Unlinked]) -> Vec<BadLinkDoc> {
 /// else hears of them, and doesn't take it for not done (3) and do it again.
 pub(super) fn warn_of_links(bad: &[BadLinkDoc], dry_run: bool, first_exit: &mut Option<u8>) {
     for b in bad {
-        err_line(&format!("warning: the link {} {}: {}", b.path, if dry_run { "wouldn't be right" } else { "isn't right" }, b.message));
+        warn(format!("the link {} {}: {}", b.path, if dry_run { "wouldn't be right" } else { "isn't right" }, b.message));
     }
     if !bad.is_empty() && first_exit.is_none() {
         let links = if bad.len() == 1 { "1 link".to_string() } else { format!("{} links", bad.len()) };
-        err_line(&if dry_run {
-            format!("warning: the rest would be done, but {links} couldn't be put right (exit status 1)")
+        warn(if dry_run {
+            format!("the rest would be done, but {links} couldn't be put right (exit status 1)")
         } else {
-            format!("warning: the rest is done, but {links} couldn't be put right (exit status 1); `{BIN} lib check` lists the links that lead nowhere")
+            format!("the rest is done, but {links} couldn't be put right (exit status 1); `{BIN} lib check` lists the links that lead nowhere")
         });
-        *first_exit = Some(exit_for("bad_links"));
+        *first_exit = Some(exit_of("bad_links"));
     }
 }
 
@@ -240,7 +276,7 @@ pub(super) fn read_all(p: &Project) -> Library {
 pub(super) fn read_to_add(p: &Project) -> Library {
     let lib = scan::scan(p);
     for x in lib.problems.iter().filter(|x| x.hides_items() && !x.made_by_adding) {
-        err_line(&format!("{}: {}; items in it aren't listed", x.path.display(), x.message));
+        warn(format!("{}: {}; items in it aren't listed", x.path.display(), x.message));
     }
     lib
 }

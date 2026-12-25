@@ -8,7 +8,8 @@
 //! out, as it keeps no notes.
 
 use crate::csl::{claim, json_text, one_or_many};
-use crate::item::{Creator, Item, clean_author};
+use crate::item::{Creator, Item};
+use crate::names::clean_author;
 use serde_json::Value;
 
 /// The citeproc type DataCite gives → the item type (pre-kernel-4 records carry one).
@@ -236,7 +237,7 @@ pub fn record(data: &Value) -> Item {
     item
 }
 
-pub const FORMAT: crate::Format = crate::Format { id: "datacite-json", name: "DataCite JSON", extensions: &["json"], detect, reader: crate::Reader::Text(read) };
+pub const FORMAT: crate::Format = crate::Format { id: "datacite-json", name: "DataCite JSON", extensions: &["json"], detect, reader: crate::Reader::Json(read) };
 
 /// `detectImport`'s test on one record: a DataCite schema version, or an agency named DataCite.
 fn is_record(v: &Value) -> bool {
@@ -248,41 +249,23 @@ fn is_record(v: &Value) -> bool {
     schema || agency
 }
 
-/// The records of a JSON text: one, an array, or the REST API's `data` (one or an array, each
-/// record its `attributes`). `None` when it isn't JSON of one of those shapes.
-fn records(text: &str) -> Option<Vec<Value>> {
-    let mut v: Value = serde_json::from_str(text).ok()?;
-    let attributes = |mut x: Value| {
-        if !is_record(&x)
-            && let Some(a @ Value::Object(_)) = x.get_mut("attributes")
-        {
-            return a.take();
-        }
-        x
-    };
-    if v.get("schemaVersion").is_none()
-        && let Some(data @ (Value::Object(_) | Value::Array(_))) = v.get_mut("data")
-    {
-        return Some(match data.take() {
-            Value::Array(a) => a.into_iter().map(attributes).collect(),
-            d => vec![attributes(d)],
-        });
+/// The records of a JSON file: one, an array, or the REST API's `data` (one or an array, each
+/// record its `attributes`).
+fn records(v: &Value) -> Vec<&Value> {
+    match v.get("data").filter(|d| (d.is_object() || d.is_array()) && v.get("schemaVersion").is_none()) {
+        Some(data) => one_or_many(data).iter().map(|x| x.get("attributes").filter(|a| a.is_object() && !is_record(x)).unwrap_or(x)).collect(),
+        None => one_or_many(v).iter().collect(),
     }
-    one_or_many(v)
 }
 
 /// `detectImport`, on every record: all of them DataCite's is a signature (above CSL JSON's
 /// claim, since a DataCite record can carry a CSL-looking `type`); some of them, a weaker claim
 /// whose other records then can't be read.
 fn detect(src: &crate::Source) -> u8 {
-    let Some(text) = src.text else { return 0 };
-    if !text.trim_start().starts_with(['[', '{']) || !(text.contains("datacite") || text.contains("DataCite") || text.contains("Datacite")) {
-        return 0;
-    }
-    records(text).map_or(0, |all| claim(&all, is_record, 98))
+    src.json().map_or(0, |v| claim(records(v), is_record, 98))
 }
 
 /// Every record of a DataCite JSON file; one that isn't DataCite's can't be read.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    records(text).unwrap_or_default().iter().map(|v| if is_record(v) { Ok(record(v)) } else { Err("it isn't a DataCite record".to_string()) }).collect()
+fn read(v: &Value) -> Vec<Result<Item, String>> {
+    records(v).into_iter().map(|v| if is_record(v) { Ok(record(v)) } else { Err("it isn't a DataCite record".to_string()) }).collect()
 }

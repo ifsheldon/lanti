@@ -2,14 +2,16 @@
 //! another format, its citation keys made by the convention, its entries changed. None of them
 //! needs a project, and none puts anything in one (`lib add` does).
 
+use super::common::warn;
+use super::item_ref::attachment_of;
 use super::{fail, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, emit, err_line, line, note, print_json};
 use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::listing::short_people;
 use lanti_library::reffile::{self, Lost, RefFile};
-use lanti_library::{Entry, Error, Person, fsio, guard, key};
-use lanti_ref_formats::convert::Target;
+use lanti_library::{Entry, Error, Person, fsio, guard};
+use lanti_ref_formats::export::Target;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -277,31 +279,24 @@ pub fn run(a: &FileArgs, g: &Global) -> Result<(), Fail> {
     }
 }
 
-/// `lib check`, the hint for a file that doesn't read, is about a project's own.
-fn unhinted(e: Error) -> Fail {
-    let mut f = fail(e);
-    f.hint = None;
-    f
-}
-
 /// The file, read.
 fn open(path: &Path) -> Result<RefFile, Fail> {
-    RefFile::open(path).map_err(unhinted)
+    RefFile::open(path).map_err(fail)
 }
 
-/// A `.bib` that is being changed.
-struct Changing {
-    file: RefFile,
+/// The file of a `.bib` that is being changed.
+struct Source<'a> {
+    path: &'a Path,
     /// What was read.
     disk: Vec<u8>,
     /// Held until it is written, when it is changed where it is: 12 of these at once on one file
     /// left one's change in it.
-    _held: Option<guard::Guard>,
+    held: Option<guard::Guard>,
 }
 
 /// The `.bib` at `path`, to be changed: where it is, or into another file.
-fn open_bib(path: &Path, in_place: bool) -> Result<Changing, Fail> {
-    let read = || std::fs::read(path).map_err(|e| unhinted(Error::io(path, e)));
+fn open_bib(path: &Path, in_place: bool) -> Result<(RefFile, Source<'_>), Fail> {
+    let read = || std::fs::read(path).map_err(|e| fail(Error::io(path, e)));
     let mut disk = read()?;
     let held = if in_place {
         let held = guard::bib(path).map_err(fail)?;
@@ -310,11 +305,11 @@ fn open_bib(path: &Path, in_place: bool) -> Result<Changing, Fail> {
     } else {
         None
     };
-    let file = RefFile::read(&disk, path.extension().map(|e| e.to_string_lossy()).as_deref()).map_err(|e| unhinted(e.at(path)))?;
+    let file = RefFile::read(&disk, path.extension().map(|e| e.to_string_lossy()).as_deref()).map_err(|e| fail(e.at(path)))?;
     if !file.is_bib() {
         return Err(fail(Error::new("invalid_argument", format!("it is {}, and only .bib files are changed where they are", file.format.name)).at(path)).hint(format!("`{BIN} lib file convert` makes a .bib of it")));
     }
-    Ok(Changing { file, disk, _held: held })
+    Ok((file, Source { path, disk, held }))
 }
 
 fn unread(f: &RefFile) -> Vec<UnreadDoc> {
@@ -325,7 +320,7 @@ fn unread(f: &RefFile) -> Vec<UnreadDoc> {
 fn note_unread(file: &Path, f: &RefFile, left: &str) {
     for u in &f.unread {
         let at = u.line.map(|l| format!(":{l}")).or_else(|| u.record.map(|r| format!("#{r}"))).unwrap_or_default();
-        err_line(&format!("{}{at}: can't be read, {left}: {}", file.display(), u.message));
+        warn(format!("{}{at}: can't be read, {left}: {}", file.display(), u.message));
     }
 }
 
@@ -372,7 +367,7 @@ fn new_file(output: Option<&str>, force: bool) -> Result<Option<&Path>, Fail> {
     crate::confine::write(o)?;
     let p = Path::new(o);
     if !force && p.exists() {
-        return Err(Fail::new("would_overwrite_input", 2, format!("{o} is there already")).hint("--force writes over it"));
+        return Err(Fail::of("would_overwrite_input", format!("{o} is there already")).hint("--force writes over it"));
     }
     Ok(Some(p))
 }
@@ -383,13 +378,13 @@ fn note_lost(lost: &[Lost], keys: &[String], total: usize) {
         return;
     }
     let kinds = reffile::by_kind(lost).into_iter().map(|(f, n)| if f == "comment" { format!("{n} comments") } else { format!("{f} of {n}") }).collect::<Vec<_>>().join(", ");
-    note(format!("not kept, of {total} records: {kinds}"));
+    warn(format!("not kept, of {total} records: {kinds}"));
     for l in lost {
         let who = l.record.and_then(|r| keys.get(r)).map_or("the end", String::as_str);
         let value: String = l.loss.value.split_whitespace().collect::<Vec<_>>().join(" ");
         let short = value.get(..value.floor_char_boundary(100)).unwrap_or(&value);
         let more = if short.len() < value.len() { "…" } else { "" };
-        note(format!("  {who}: {}: {short}{more}{}", l.loss.field, l.loss.became.as_ref().map_or_default(|b| format!(" -> {b}"))));
+        err_line(&format!("  {who}: {}: {short}{more}{}", l.loss.field, l.loss.became.as_ref().map_or_default(|b| format!(" -> {b}"))));
     }
 }
 
@@ -420,23 +415,25 @@ fn convert(a: &FileConvertArgs, g: &Global) -> Result<(), Fail> {
     if written {
         return Ok(());
     }
-    let f = Fail::new("would_lose", 1, "nothing was written: something would be lost (--strict)");
+    let f = Fail::of("would_lose", "nothing was written: something would be lost (--strict)");
     Err(if g.json { Fail { reported: true, ..f } } else { f })
 }
 
 /// The place of the entry with this key.
 fn place(f: &RefFile, key: &str) -> Result<usize, Fail> {
-    f.entries.iter().position(|e| e.key == key).ok_or_else(|| Fail::new("no_such_item", 2, format!("there's no entry {key}")).hint(format!("`{BIN} lib file show FILE` lists the keys")))
+    f.find(key).ok_or_else(|| Fail::of("no_such_item", format!("the file has no record {key}")).hint(format!("`{BIN} lib file show FILE` lists them")))
 }
 
-/// A changed `.bib`, written where it goes: over itself (`file`, unless it isn't what was read any
-/// more), to a new file or on stdout. The new file and the text, for the report.
-fn put((file, read): (&Path, &[u8]), f: &mut RefFile, new: String, output: Option<&str>, force: bool, dry_run: bool) -> Result<(Option<String>, Option<String>), Fail> {
+/// A changed `.bib`, written where it goes: over itself, to a new file or on stdout. The file
+/// written and the text, for the report.
+fn put(source: &Source, f: &mut RefFile, new: String, output: Option<&str>, force: bool, dry_run: bool) -> Result<(Option<String>, Option<String>), Fail> {
     let to = match output {
         None => {
-            // An item's `ref.bib` too: one field changed is still the item's file.
-            crate::confine::within(&file.to_string_lossy())?;
-            Some(file)
+            // An item's `ref.bib` too: one field changed is still the item's file. A `.bib` that is
+            // an item's attachment isn't changed, as none is.
+            let may = if attachment_of(source.path).is_some() { crate::confine::write } else { crate::confine::within };
+            may(&source.path.to_string_lossy())?;
+            Some(source.path)
         }
         o => new_file(o, force)?,
     };
@@ -450,17 +447,17 @@ fn put((file, read): (&Path, &[u8]), f: &mut RefFile, new: String, output: Optio
     if !(same && output.is_none())
         && let Some(b) = f.bytes()
     {
-        // An editor or a sync service asks for no lock.
-        if output.is_none() && std::fs::read(file).ok().as_deref() != Some(read) {
-            return Err(fail(Error::new("changed", "another program changed the file meanwhile: nothing was written").at(file)).hint("run it again"));
+        match &source.held {
+            Some(held) => reffile::write_over(held, p, Some(&source.disk), &b),
+            None => fsio::save(p, &b),
         }
-        fsio::save(p, &b).map_err(fail)?;
+        .map_err(fail)?;
     }
     Ok((Some(shown(p)), None))
 }
 
 fn rekey(a: &FileRekeyArgs, g: &Global) -> Result<(), Fail> {
-    let Changing { file: mut f, disk, _held } = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
+    let (mut f, source) = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
     let changes: Vec<(usize, String)> = if a.keys.is_empty() {
         f.conventional_keys().into_iter().enumerate().filter(|(i, k)| f.entries.get(*i).is_some_and(|e| e.key != *k)).collect()
     } else {
@@ -469,7 +466,7 @@ fn rekey(a: &FileRekeyArgs, g: &Global) -> Result<(), Fail> {
     let keys: Vec<RekeyDoc> = changes.iter().filter_map(|(i, new)| Some(RekeyDoc { old: f.entries.get(*i)?.key.clone(), new: new.clone() })).filter(|k| k.old != k.new).collect();
     let new = f.rekeyed(&changes).map_err(fail)?;
     note_unread(&a.file, &f, "left as it is");
-    let (output, text) = put((&a.file, &disk), &mut f, new, a.output.as_deref(), a.force, a.dry_run)?;
+    let (output, text) = put(&source, &mut f, new, a.output.as_deref(), a.force, a.dry_run)?;
     if g.json {
         return print_json(&LibFileRekeyDoc { schema: schema("lib-file-rekey"), file: shown(&a.file), dry_run: a.dry_run, keys, unread: unread(&f), output, text });
     }
@@ -491,7 +488,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
     if a.set.is_empty() && a.unset.is_empty() && a.delete.is_empty() {
         return Err(Fail::usage("say what to change: --set FIELD=VALUE, --unset FIELD or --delete KEY"));
     }
-    let Changing { file: mut f, disk, _held } = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
+    let (mut f, source) = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
     let before = f.text().unwrap_or_default().to_string();
     let coding = f.bytes().unwrap_or_default();
     if let Some(k) = &a.key {
@@ -509,7 +506,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
         let gone: Vec<usize> = a.delete.iter().map(|k| place(&f, k)).collect::<Result<_, _>>()?;
         let named: Vec<String> = f.left_dangling(&gone).into_iter().filter_map(|(i, field)| Some(format!("{}'s {field}", f.entries.get(i)?.key))).collect();
         if !named.is_empty() && !a.force {
-            return Err(Fail::new("invalid_argument", 2, format!("{} would name no entry", named.join(", "))).hint("--force deletes it all the same"));
+            return Err(Fail::of("invalid_argument", format!("{} would name no entry", named.join(", "))).hint("--force deletes it all the same"));
         }
         let new = f.without(&gone).map_err(fail)?;
         f = f.with_text(new);
@@ -517,7 +514,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
     let after = f.text().unwrap_or_default().to_string();
     let changed = f.bytes().is_some_and(|b| b != coding);
     f = f.with_text(before);
-    let (output, text) = put((&a.file, &disk), &mut f, after, a.output.as_deref(), a.force, a.dry_run)?;
+    let (output, text) = put(&source, &mut f, after, a.output.as_deref(), a.force, a.dry_run)?;
     if g.json {
         return print_json(&LibFileEditDoc { schema: schema("lib-file-edit"), file: shown(&a.file), dry_run: a.dry_run, changed, output, text });
     }
@@ -559,14 +556,8 @@ fn duplicates(a: &FileDuplicatesArgs, g: &Global) -> Result<(), Fail> {
     Ok(())
 }
 
-/// The records of a reference file `lib add --only` names, by key or by number (from 1).
-pub fn only(f: &RefFile, wanted: &[String]) -> Result<Vec<usize>, Fail> {
-    wanted
-        .iter()
-        .map(|w| {
-            let by_key = f.entries.iter().position(|e| key::same(&e.key, w));
-            let by_number = || w.parse::<usize>().ok().and_then(|n| n.checked_sub(1)).filter(|n| *n < f.entries.len());
-            by_key.or_else(by_number).ok_or_else(|| Fail::new("no_such_item", 2, format!("the file has no record {w}")).hint(format!("`{BIN} lib file show FILE` lists them")))
-        })
-        .collect()
+/// The record of a reference file `lib add --only` names, by key or by number (from 1).
+pub fn record(f: &RefFile, wanted: &str) -> Result<usize, Fail> {
+    let by_number = || wanted.parse::<usize>().ok()?.checked_sub(1).filter(|i| *i < f.entries.len());
+    f.find(wanted).or_else(by_number).map_or_else(|| place(f, wanted), Ok)
 }
