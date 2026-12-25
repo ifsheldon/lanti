@@ -122,7 +122,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
         // Items Delete took out of view, still on disk until their Undo's time is up: not counted
         // (counted once per change, `trash::Counts`).
         let hidden = &st.out;
-        let trash = st.back.trash.borrow();
+        let trash = st.backend.trash.borrow();
         let files = super::drop_layer::drag(s).is_some();
         // Files or the table's rows: every collection shows, to be dropped on.
         let dragging = files || super::row_drag::on(s);

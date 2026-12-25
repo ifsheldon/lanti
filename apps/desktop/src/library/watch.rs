@@ -1,14 +1,14 @@
 //! Staying in step with the disk (spec 12): the reference directories of a project a window shows are
 //! watched, and what changes there (an agent's `lib add`, a hand edit of `ref.bib`, a `git
-//! checkout`) shows in the table without a reload by hand. What a change comes to is `follow`'s;
+//! checkout`) shows in the table without a reload by hand. What a change comes to is `changes`'s;
 //! here are the watcher and the threads: a few items are read again on one (each is five small
 //! files; 300 of them took about 50 ms, a stall when it was the UI thread's) and changed in place,
 //! anything bigger is one rescan, swapped in with the selection, the scroll and any field being
 //! edited kept.
 
-use super::follow::{self, Burst, Due, Follow};
+use super::changes::{self, Burst, Changes, Due};
 use super::jobs::Job;
-use super::{platform, why};
+use super::{errors, platform};
 use lanti_library::index::{Index, ReadItem, read_items};
 use rune::time::Instant;
 use std::path::PathBuf;
@@ -17,10 +17,10 @@ use std::time::Duration;
 #[derive(Default)]
 pub struct Watch {
     watcher: Option<platform::Watcher>,
-    follow: Follow,
+    changes: Changes,
     /// A watcher being made on a thread (registering thousands of folders takes a while).
     starting: Option<Job<Result<platform::Watcher, String>>>,
-    /// The folders watched (`follow::dirs`), for the project being shown.
+    /// The folders watched (`changes::dirs`), for the project being shown.
     dirs: Vec<(PathBuf, bool)>,
     /// Items being read again on a thread.
     reading: Option<Reading>,
@@ -36,7 +36,7 @@ struct Reading {
     began: Instant,
 }
 
-/// What a look at the watcher comes to: `Back::pump_watch` does it.
+/// What a look at the watcher comes to: `Backend::pump_watch` does it.
 pub(super) enum Act {
     Nothing,
     /// Changes still coming in: look again after this.
@@ -50,26 +50,26 @@ pub(super) enum Act {
 }
 
 impl Watch {
-    /// Item folders the app is about to rename or send to the trash (`Follow::own`).
+    /// Item folders the app is about to rename or send to the trash (`Changes::own`).
     pub fn own(&mut self, dirs: impl IntoIterator<Item = PathBuf>) {
-        self.follow.own(dirs);
+        self.changes.own(dirs);
     }
 
     /// What changed so far is let go of: the whole project is about to be read again.
     pub(super) fn forget(&mut self) {
-        self.follow.forget();
+        self.changes.forget();
     }
 
     /// Watch the project just read (its reference directories), replacing any watcher before.
     pub(super) fn start(&mut self, d: &Index) {
-        let dirs = follow::dirs(d);
+        let dirs = changes::dirs(d);
         if self.watcher.is_some() && self.dirs == dirs {
             return;
         }
         (self.watcher, self.reading) = (None, None);
         self.dirs.clone_from(&dirs);
         let dirs: Vec<PathBuf> = dirs.into_iter().map(|(p, _)| p).collect();
-        let gather = self.follow.begin();
+        let gather = self.changes.begin();
         self.starting = Some(Job::spawn("library-watch", move || {
             let made = platform::watch(&dirs, move |paths| {
                 if gather.add(paths) {
@@ -88,10 +88,10 @@ impl Watch {
     pub(super) fn poll(&mut self, d: Option<&Index>, rev: u64, scanning: bool, trace: bool) -> Act {
         if let Some(made) = self.starting.as_ref().and_then(Job::poll) {
             self.starting = None;
-            match made.unwrap_or_else(|e| Err(why::why(&e))) {
+            match made.unwrap_or_else(|e| Err(errors::why(&e))) {
                 Ok(m) => {
                     self.watcher = Some(m);
-                    self.follow.begun();
+                    self.changes.begun();
                 }
                 // The table no longer follows the disk: said (interaction.md: an error never only
                 // in the log), with what to do. A page has no disk to follow.
@@ -112,9 +112,9 @@ impl Watch {
                 super::wake();
                 return Act::Read(items);
             }
-            self.follow.again(r.dirs, r.burst.first);
+            self.changes.again(r.dirs, r.burst.first);
         }
-        match self.follow.look(d, scanning || self.reading.is_some()) {
+        match self.changes.look(d, scanning || self.reading.is_some()) {
             Due::Nothing => Act::Nothing,
             Due::Wait(d) => Act::Wait(d),
             Due::All(burst) => {

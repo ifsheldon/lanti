@@ -73,7 +73,7 @@ fn change<T>(s: &mut App, i: usize, write: impl FnOnce(&Path) -> lanti_library::
     let done = match write(&mode(s, i)?.dir) {
         Ok(d) => d,
         Err(e) => {
-            s.edit.error = Some(t::library_couldnt_save_annotation(super::super::why::why(&e)));
+            s.edit.error = Some(t::library_couldnt_save_annotation(super::super::errors::why(&e)));
             return None;
         }
     };
@@ -309,7 +309,7 @@ fn step(s: &mut App, back: bool) -> bool {
         }
         Err(e) => {
             if back { m.undo.push(st) } else { m.redo.push(st) }
-            s.edit.error = Some(t::library_couldnt_save_annotation(super::super::why::why(&e)));
+            s.edit.error = Some(t::library_couldnt_save_annotation(super::super::errors::why(&e)));
         }
     }
     true

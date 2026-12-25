@@ -27,7 +27,7 @@ pub use save::*;
 pub use tabs::*;
 pub use view::body;
 
-use super::strip::{self, Front};
+use super::tabs::Front;
 use super::watched_files::WatchedFiles;
 use crate::app::App;
 use crate::edit::Closing;
@@ -122,7 +122,7 @@ enum News {
 }
 
 fn shown_id(s: &App) -> Option<u64> {
-    match strip::front(s)? {
+    match super::tabs::front(s)? {
         Front::File(id) => Some(id),
         _ => None,
     }
@@ -154,10 +154,10 @@ fn find(s: &mut App, id: u64) -> Option<&mut Doc> {
 
 /// An item's `ref.bib` open as a file is elsewhere now perhaps: where it was, there is no folder
 /// left to save it in.
-pub(super) fn went(s: &mut App, w: &super::went::Went) {
+pub(super) fn follow_moved(s: &mut App, moved: &super::moved::Moved) {
     let mut any = false;
     for d in &mut s.library.files.open {
-        if let Some(now) = w.path(&d.path) {
+        if let Some(now) = moved.path(&d.path) {
             d.path = now;
             any = true;
         }
@@ -283,7 +283,7 @@ fn mark(s: &mut App) -> bool {
     let st = &mut s.library;
     let Some(data) = st.data.as_ref().filter(|_| !matches!(st.load, super::Load::Loading)) else { return false };
     let root = &data.lib.project.root;
-    if st.back.ingest.borrow().has(root, st.me) {
+    if st.backend.ingest.borrow().has(root, st.me) {
         return false;
     }
     let files = &mut st.files;
@@ -321,7 +321,7 @@ fn change(s: &mut App, id: u64, make: impl FnOnce(&RefFile) -> lanti_library::Re
         match e.code {
             "key_exists" => t::library_file_key_taken().to_string(),
             _ if e.message.contains("brace") => t::library_braces().to_string(),
-            _ => super::why::why(&e),
+            _ => super::errors::why(&e),
         }
     })
 }

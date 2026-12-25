@@ -17,17 +17,19 @@
 //! (`ask_save`), and the tab goes on as that copy (`leaving`). Every write the app makes goes
 //! through `files`, which refuses an attachment (`guard`).
 
-mod follow;
+#[path = "follow.rs"]
+mod retarget;
 mod ops;
-mod own;
+#[path = "own.rs"]
+mod embedded;
 mod save_copy;
 mod watch;
 
-pub use follow::trashed;
-pub(super) use follow::went;
+pub use retarget::trashed;
+pub(super) use retarget::follow_moved;
 pub(super) use ops::give_back;
 pub use ops::{Routed, can_redo, can_undo, intercept, redo, remove, set_comment, undo};
-pub use own::{has_own, own, own_at, read_only};
+pub use embedded::{has_own, own, own_at, read_only};
 #[cfg(feature = "fs")]
 pub use save_copy::ask_copy;
 pub use save_copy::{ask_save, leaving};
@@ -267,7 +269,7 @@ pub fn take(s: &mut App, i: usize, drawn: Option<Drawn>) {
 /// Tab `i`'s document is at `path` now: its item moved, or it was saved as a copy.
 pub fn renamed(s: &mut App, i: usize, path: &Path) {
     if mode(s, i).is_some() && attachment_of(path).is_some() {
-        follow::retarget(s, i, path.to_path_buf());
+        retarget::retarget(s, i, path.to_path_buf());
     } else {
         s.tabs[i].path = path.to_path_buf();
         s.tabs[i].edit.library = None;
@@ -303,7 +305,7 @@ fn read(s: &mut App, i: usize, own: Option<&str>) -> bool {
         Ok(t) => Some(t),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => {
-            let e = super::why::why_io(&path, e);
+            let e = super::errors::why_io(&path, e);
             if m.shown.error.replace(e.clone()).is_none() {
                 s.edit.error = Some(t::library_couldnt_read_annotations(e));
             }
@@ -467,15 +469,15 @@ pub fn poll(s: &mut App) -> bool {
     }
     if !super::home(s) {
         if mode(s, s.active).is_some_and(|m| m.any_own.is_none()) {
-            own::look_for_own(s, s.active);
+            embedded::look_for_own(s, s.active);
         }
-        own::take_any(s, s.active);
+        embedded::take_any(s, s.active);
     }
     if s.edit.nt.open && !super::home(s) {
         if mode(s, s.active).is_some_and(|m| m.reading_own.is_none()) {
-            own::read_own(s, s.active);
+            embedded::read_own(s, s.active);
         }
-        changed |= own::take_own(s, s.active) | follow_areas(s);
+        changed |= embedded::take_own(s, s.active) | follow_areas(s);
     }
     let shown = || s.tabs.iter().filter_map(|t| t.edit.library.as_ref()).map(|m| &m.path);
     if !shown().map(|p| p.as_os_str()).eq(s.library.tabs.attachments.iter().map(|p| p.as_os_str())) {
@@ -484,9 +486,9 @@ pub fn poll(s: &mut App) -> bool {
         s.library.tabs.attachments = now;
     }
     let news = watch::FILES.changed();
-    let rev = Some(s.library.back.revision());
+    let rev = Some(s.library.backend.revision());
     if !news.is_empty() || s.library.tabs.rev != rev {
-        follow::check_moved(s);
+        retarget::check_moved(s);
         s.library.tabs.rev = rev;
     }
     for dir in news.iter().filter_map(|(file, _)| file.parent()) {

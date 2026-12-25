@@ -141,7 +141,7 @@ pub fn commit(s: &mut App, _tx: &mut Tx) {
         s.library.collections.naming = None;
         return;
     }
-    if s.library.back.moves.borrow().naming() {
+    if s.library.backend.moves.borrow().naming() {
         return;
     }
     let checked = match &old {
@@ -164,11 +164,11 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
     // Esc closed the field meanwhile, or another project shows: what is done is done, but it isn't
     // gone to.
     let here = s.library.data.as_ref().is_some_and(|d| d.lib.project.root == n.root);
-    // The one renamed has its new name in the field too by now (`went`).
+    // The one renamed has its new name in the field too by now (`moved`).
     let old = n.old.as_ref().map(|old| if r.is_ok() { n.path() } else { old.clone() });
     let open = here && s.library.collections.naming.as_ref().is_some_and(|x| parts(&x.parent) == n.parent && x.old.as_deref().map(parts) == old);
     if let Err(e) = r {
-        let why = super::why::why(&e);
+        let why = super::errors::why(&e);
         match &mut s.library.collections.naming {
             Some(x) if open => x.typed.fail(why),
             _ => s.library.failed = Some(super::Failed { title: why, details: None, shown: false }),

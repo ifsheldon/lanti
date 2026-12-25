@@ -8,8 +8,8 @@
 
 use super::field_editor::{Field, Typed};
 use super::moves::{self, NewKey, Todo};
-use super::went::Went;
-use super::{Failed, TABLE, detail, reload_items};
+use super::moved::Moved;
+use super::{Failed, TABLE, details, reload_items};
 use crate::app::App;
 use crate::edit::Closing;
 use lanti_library::tree::Moves;
@@ -76,11 +76,11 @@ impl Edits {
     }
 
     /// Items are elsewhere now perhaps: what is being typed in them goes on there.
-    pub(super) fn went(&mut self, w: &Went) {
-        self.open.iter_mut().map(|e| &mut e.item).chain(self.ahead.iter_mut().map(|(_, to)| to)).for_each(|dir| w.follow(dir));
+    pub(super) fn follow(&mut self, moved: &Moved) {
+        self.open.iter_mut().map(|e| &mut e.item).chain(self.ahead.iter_mut().map(|(_, to)| to)).for_each(|dir| moved.follow(dir));
         // Before those there: of two moves from one folder the last here counts, and the list
         // still shows what was in it at the first.
-        self.ahead.splice(0..0, w.folders.iter().cloned());
+        self.ahead.splice(0..0, moved.folders.iter().cloned());
     }
 
     /// Where the item a row has in `dir` is.
@@ -202,7 +202,7 @@ pub(super) fn write(s: &mut App, item: &Path, what: &What) -> bool {
     }
     let words = match e.code {
         "invalid_argument" => t::library_braces().to_string(),
-        _ => super::why::known(&e).unwrap_or_else(|| t::library_couldnt_save().to_string()),
+        _ => super::errors::known(&e).unwrap_or_else(|| t::library_couldnt_save().to_string()),
     };
     if let Some(f) = s.library.edits.get_mut(item, what) {
         f.fail(words);
@@ -248,10 +248,10 @@ impl Field for Editor {
 
     fn next(&self, s: &mut App, back: bool, tx: &mut Tx) -> bool {
         let What::Field(now) = &self.what else { return false };
-        let Some(next) = detail::beside(s, &self.item, now, back) else { return false };
+        let Some(next) = details::beside(s, &self.item, now, back) else { return false };
         // A write that fails keeps the field, with why under it.
         if write(s, &self.item, &self.what) {
-            detail::start_edit(s, &self.item, &next, tx);
+            details::start_edit(s, &self.item, &next, tx);
         }
         true
     }
@@ -269,13 +269,13 @@ pub(super) fn commit_key(s: &mut App, item: &Path, tx: &mut Tx) {
     let new = f.words().to_string();
     let Some(d) = &s.library.data else { return };
     let Some(old) = d.at(item).map(|i| d.lib.items[i].key.clone()) else { return };
-    if s.library.back.moves.borrow().renaming(item) {
+    if s.library.backend.moves.borrow().renaming(item) {
         return;
     }
     // Its row may be the one it had before its collection was renamed.
     let item = &s.library.edits.now(item);
     let to = item.with_file_name(&new);
-    s.library.back.own([item.clone(), to]);
+    s.library.backend.own([item.clone(), to]);
     let root = d.lib.project.root.clone();
     moves::start(s, Todo::Key(NewKey { root, item: item.clone(), old, new }));
 }
@@ -291,7 +291,7 @@ pub(super) fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut
             s.library.edits.close(&to, &What::Key);
             // It may have waited for a long copy: whoever is at another paper or field by now, or
             // typing, is left alone.
-            if !super::shown(s) || tx.focused() != Some(detail::KEY_FIELD) || s.library.cursor_at().as_ref() != Some(&to) {
+            if !super::shown(s) || tx.focused() != Some(details::KEY_FIELD) || s.library.cursor_at().as_ref() != Some(&to) {
                 return;
             }
             if let Some(row) = s.library.row_at(&to).filter(|_| s.library.selected_item().is_some_and(|i| i.dir == to)) {
@@ -305,10 +305,10 @@ pub(super) fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut
         Err(e) => {
             tracing::warn!("couldn't rename {} to {}: {e}", k.old, k.new);
             let words = match e.code {
-                "invalid_key" => super::why::not_a_key(&k.new),
+                "invalid_key" => super::errors::not_a_key(&k.new),
                 "key_exists" => t::library_key_taken(&k.new),
                 // The library's own words (English, a path) go to the log above, not under the field.
-                _ => super::why::known(&e).unwrap_or_else(|| t::library_couldnt_rename().to_string()),
+                _ => super::errors::known(&e).unwrap_or_else(|| t::library_couldnt_rename().to_string()),
             };
             match s.library.edits.get_mut(&k.item, &What::Key) {
                 Some(f) => f.fail(words),
@@ -324,7 +324,7 @@ pub(super) fn commit_tag(s: &mut App, item: &Path, tx: &mut Tx) {
     let another = s.library.edits.get(item, &What::Tag).is_some_and(Typed::changed);
     if write(s, item, &What::Tag) && another {
         s.library.edits.open(item, What::Tag, Typed::default());
-        tx.focus_when_shown(detail::TAG_FIELD, false);
+        tx.focus_when_shown(details::TAG_FIELD, false);
     }
 }
 
@@ -338,6 +338,6 @@ pub fn remove_tag(s: &mut App, tag: &str) {
 pub(super) fn edited(s: &mut App, dir: &Path, done: Result<(), Error>) {
     match done {
         Ok(()) => reload_items(s, &[dir.to_path_buf()]),
-        Err(e) => s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(super::why::why_at(&e)), shown: false }),
+        Err(e) => s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(super::errors::why_at(&e)), shown: false }),
     }
 }

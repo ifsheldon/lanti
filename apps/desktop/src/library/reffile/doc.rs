@@ -106,9 +106,9 @@ pub(super) struct Unreadable {
 
 pub(super) fn read(path: &Path) -> Result<Content, Unreadable> {
     let stamp = stamp(path);
-    let disk = std::fs::read(path).map_err(|e| Unreadable { why: crate::library::why::why_io(path, e), other: false })?;
+    let disk = std::fs::read(path).map_err(|e| Unreadable { why: crate::library::errors::why_io(path, e), other: false })?;
     let ext = path.extension().map(|e| e.to_string_lossy());
-    let file = RefFile::read(&disk, ext.as_deref()).map_err(|e| Unreadable { why: crate::library::why::why(&e), other: true })?;
+    let file = RefFile::read(&disk, ext.as_deref()).map_err(|e| Unreadable { why: crate::library::errors::why(&e), other: true })?;
     Ok(Content { now: Shown::of(file), disk: disk.into(), stamp })
 }
 

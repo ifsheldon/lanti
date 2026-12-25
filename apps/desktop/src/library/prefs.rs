@@ -3,7 +3,7 @@
 //! project last shown. In the machine's state file (`state.json`, beside the session), under one key:
 //! it's this machine's view of the library, not a setting to carry to another.
 
-use super::detail_fields::Fields;
+use super::shown_fields::Fields;
 use lanti_library::columns::Column;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;

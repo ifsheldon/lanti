@@ -21,14 +21,14 @@
 //! What a Delete takes and how it is done is `lanti_library::delete`'s: a plan is made at the
 //! press, and carried out when the time is up. Here are what is out of view, and the words.
 //!
-//! What is out of view is the back end's ([`Pending`], in `back::Back`), so an item deleted in one
+//! What is out of view is the back end's ([`Pending`], in `backend::Backend`), so an item deleted in one
 //! window is out of view in every one.
 
-use super::back::{Back, News};
+use super::backend::{Backend, News};
 use super::jobs::Job;
 use super::moves::{self, TakeOut, Todo};
 use super::undo::{Done, Undos};
-use super::went::Went;
+use super::moved::Moved;
 use super::{Failed, notice, remember};
 use crate::app::App;
 use crate::windows::Id;
@@ -56,10 +56,10 @@ pub(super) struct Batch {
 
 impl Batch {
     /// Items' folders, or collections' whole, are elsewhere now: it takes them from there.
-    pub(super) fn went(&mut self, w: &Went) {
-        self.plan.follow(&w.folders);
+    pub(super) fn follow(&mut self, moved: &Moved) {
+        self.plan.follow(&moved.folders);
         if let Some(c) = &mut self.collection {
-            w.follow_name(&self.root, c);
+            moved.follow_name(&self.root, c);
         }
     }
 }
@@ -193,9 +193,9 @@ impl Pending {
 
     /// Items and collections are elsewhere now, those `waiting` told already. Where they were
     /// stays out of view as well, for the rows read before.
-    pub(super) fn went(&mut self, waiting: &Undos, w: &Went) {
+    pub(super) fn follow(&mut self, waiting: &Undos, moved: &Moved) {
         for g in &mut self.going {
-            g.batch.went(w);
+            g.batch.follow(moved);
         }
         let (hidden, collections) = (std::mem::take(&mut self.hidden), std::mem::take(&mut self.hidden_collections));
         self.show(waiting);
@@ -255,7 +255,7 @@ pub(super) fn recount(p: &Pending, was: &mut Counts, d: &super::Data, data_rev: 
 
 /// Whether the item in `dir` is out of view.
 pub fn hides(s: &App, dir: &Path) -> bool {
-    s.library.back.trash.borrow().hides(dir)
+    s.library.backend.trash.borrow().hides(dir)
 }
 
 /// The items Delete acts on: the selection's targets (`super::targets`), as folders and keys.
@@ -305,7 +305,7 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
         s.library.put_out(root.clone(), None, plan, words, tx);
     }
     if !links.is_empty() {
-        let place = s.library.back.place(&root, &picked);
+        let place = s.library.backend.place(&root, &picked);
         moves::run(s, Todo::TakeOut(TakeOut { root, place, what: moves::Out::Links(links) }));
     }
 }
@@ -342,7 +342,7 @@ pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
     };
     // Those deleted by themselves a moment ago have an Undo of their own.
     {
-        let p = s.library.back.trash.borrow();
+        let p = s.library.backend.trash.borrow();
         plan.items.retain(|(dir, _)| !p.hides(dir));
         plan.staying.retain(|(dir, _)| !p.hides(dir));
         plan.outside.retain(|dir| !p.hides(dir));
@@ -356,16 +356,16 @@ pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
 }
 
 fn refuse(s: &mut App, title: String, e: &Error) {
-    s.library.failed = Some(Failed { title, details: Some(super::why::why(e)), shown: false });
+    s.library.failed = Some(Failed { title, details: Some(super::errors::why(e)), shown: false });
 }
 
 impl super::State {
     /// A Delete of this window's: out of view in every window, its pill here.
     fn put_out(&mut self, root: PathBuf, collection: Option<String>, plan: Plan, words: String, tx: &mut Tx) {
         let batch = Batch { root, collection, plan };
-        self.back.trash.borrow_mut().hide(&batch);
-        self.back.undo.borrow_mut().push(self.me, Done::Delete(Box::new(batch)), words);
-        self.back.redraw();
+        self.backend.trash.borrow_mut().hide(&batch);
+        self.backend.undo.borrow_mut().push(self.me, Done::Delete(Box::new(batch)), words);
+        self.backend.redraw();
         self.hidden_changed();
         tx.wake_after(notice::SHOWN);
     }
@@ -373,13 +373,13 @@ impl super::State {
     /// What is out of view changed, here or in another window: the rows and the counts again.
     /// True when it had.
     pub(super) fn hidden_changed(&mut self) -> bool {
-        let rev = self.back.trash.borrow().rev();
+        let rev = self.backend.trash.borrow().rev();
         if std::mem::replace(&mut self.trash_seen, rev) == rev {
             return false;
         }
         // The sidebar's pick goes up to where a collection deleted was: its parent, else All items.
         if let Some(d) = &self.data {
-            let p = self.back.trash.borrow();
+            let p = self.backend.trash.borrow();
             while let super::Pick::Collection(c) = &self.pick
                 && p.hides_collection(&d.lib.project.root, c)
             {
@@ -408,8 +408,8 @@ pub fn delete_selected(s: &mut App, tx: &mut Tx) {
 /// Undo: the rows of `b`, out of the list already, are back, the first of them selected.
 pub(super) fn undo(s: &mut App, b: &Batch) {
     let st = &mut s.library;
-    st.back.trash.borrow_mut().show(&st.back.undo.borrow());
-    st.back.redraw();
+    st.backend.trash.borrow_mut().show(&st.backend.undo.borrow());
+    st.backend.redraw();
     st.hidden_changed();
     let Some(d) = &st.data else { return };
     if d.lib.project.root != b.root {
@@ -437,11 +437,11 @@ pub(super) enum Was {
 pub(super) fn take_back(s: &mut App, dir: &Path) -> Was {
     let st = &mut s.library;
     {
-        let mut p = st.back.trash.borrow_mut();
+        let mut p = st.backend.trash.borrow_mut();
         if !p.hides(dir) {
             return Was::Here;
         }
-        let mut undos = st.back.undo.borrow_mut();
+        let mut undos = st.backend.undo.borrow_mut();
         let mut found = false;
         undos.retain_deletes(|b, words| {
             if !out_of_view(&b.plan).any(|d| d == dir) {
@@ -460,7 +460,7 @@ pub(super) fn take_back(s: &mut App, dir: &Path) -> Was {
         }
         p.show(&undos);
     }
-    st.back.redraw();
+    st.backend.redraw();
     st.hidden_changed();
     Was::Here
 }
@@ -506,11 +506,11 @@ fn refused(plan: &Plan, e: &Error) -> Deleted {
 /// Every Delete of this window's still waiting goes to the trash now (it goes to another project):
 /// Undo can't be offered for a project no longer shown.
 pub fn flush(s: &App) {
-    s.library.back.undo.borrow_mut().hurry(Some(s.library.me));
+    s.library.backend.undo.borrow_mut().hurry(Some(s.library.me));
     super::wake();
 }
 
-impl Back {
+impl Backend {
     /// Batches whose time is up handed to the trash, and the trash's answers: the folders gone
     /// dropped from the table, any it refused back in view with an error pill. The answers are
     /// waited for, `wait` in all. How long until the next one's time.
@@ -547,7 +547,7 @@ impl Back {
         }
         for (g, went) in answers {
             // Before the folders are looked at again: the tabs on what moved go on there.
-            self.moved(went.rescued);
+            self.folders_moved(went.rescued);
             remember::keep(self, went.kept);
             self.trashed(&g, went.items);
             if let Some(c) = &g.batch.collection {
@@ -589,7 +589,7 @@ impl Back {
             self.completing.borrow_mut().trashed(&gone);
             self.tell_others(None, || News::Trashed(gone.clone()));
         }
-        let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, super::why::why(&e)))).collect();
+        let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, super::errors::why(&e)))).collect();
         if let Some((key, _)) = refused.first() {
             let why = refused.iter().map(|(k, e)| format!("{k}: {e}")).collect::<Vec<_>>().join("\n");
             tracing::warn!("couldn't move to the trash: {why}");
@@ -603,7 +603,7 @@ impl Back {
     /// A collection's folders' answer: the sidebar shows it again (gone, or back when the trash
     /// refused it), read again where its project shows.
     fn collection_trashed(&self, g: &Going, path: &str, went: Vec<(PathBuf, Result<(), Error>)>) {
-        let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {}", f.display(), super::why::why(&e)))).collect();
+        let refused: Vec<String> = went.into_iter().filter_map(|(f, r)| r.err().map(|e| format!("{}: {}", f.display(), super::errors::why(&e)))).collect();
         if !refused.is_empty() {
             let why = refused.join("\n");
             tracing::warn!("couldn't move a collection to the trash: {why}");

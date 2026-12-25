@@ -4,7 +4,7 @@
 //! the place of the one before. What can be undone has pills
 //! of its own (`undo`), with their own time, so a notice showing never ends an Undo.
 
-use super::went::Went;
+use super::moved::Moved;
 use crate::app::App;
 use crate::chrome::{self, Countdown};
 use reader_i18n::t;
@@ -18,7 +18,7 @@ pub const SHOWN: Duration = Duration::from_secs(6);
 
 pub enum Action {
     /// A duplicate's: add it anyway (the request again, forced).
-    AddAnyway(Box<super::ingest::Job>),
+    AddAnyway(Box<super::ingest::ToAdd>),
     /// Adds into another project: go to it (`ingest::show_in`).
     Show(Box<super::ingest::ShowIn>),
     /// What is left to do is in Settings.
@@ -34,13 +34,13 @@ pub struct Notice {
 }
 
 impl Action {
-    pub(super) fn went(&mut self, w: &Went) {
+    pub(super) fn follow(&mut self, moved: &Moved) {
         match self {
             Action::AddAnyway(job) => {
-                job.went(w);
+                job.follow(moved);
             }
-            Action::Show(show) => show.went(w),
-            Action::BringIn(papers) => papers.iter_mut().for_each(|p| p.went(w)),
+            Action::Show(show) => show.follow(moved),
+            Action::BringIn(papers) => papers.iter_mut().for_each(|p| p.follow(moved)),
             Action::Settings => {}
         }
     }
@@ -48,9 +48,9 @@ impl Action {
 
 impl Notice {
     /// What its button is about is elsewhere now perhaps.
-    pub(super) fn went(&mut self, w: &Went) {
+    pub(super) fn follow(&mut self, moved: &Moved) {
         if let Some(a) = &mut self.action {
-            a.went(w);
+            a.follow(moved);
         }
     }
 

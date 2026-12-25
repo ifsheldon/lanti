@@ -148,7 +148,7 @@ pub fn show_only(table: &mut TableState, shown: &[Column]) {
 /// What the row of item `ix` says in column `c`.
 pub fn cell_text<'a>(st: &State, d: &'a Data, ix: usize, c: Column) -> Cow<'a, str> {
     let item = &d.lib.items[ix];
-    let read = if c == Column::LastRead { st.back.remember.borrow().last_read(item) } else { None };
+    let read = if c == Column::LastRead { st.backend.remember.borrow().last_read(item) } else { None };
     said(&d.rows[ix], item, c, read)
 }
 
@@ -161,7 +161,7 @@ pub fn said<'a>(r: &'a Listing, item: &'a Item, c: Column, read: Option<i64>) ->
         Column::Venue => Cow::Borrowed(&r.venue),
         Column::Tags => Cow::Borrowed(&r.tags),
         Column::Added => Cow::Borrowed(&r.added),
-        Column::ItemType => item.bib.as_ref().map_or(Cow::Borrowed(""), |e| super::blank::name(&e.kind)),
+        Column::ItemType => item.bib.as_ref().map_or(Cow::Borrowed(""), |e| super::by_hand::name(&e.kind)),
         c => Cow::Owned(c.text(item, read)),
     }
 }
@@ -195,7 +195,7 @@ fn fit(s: &mut App, columns: &[Column]) {
             (c, (widest.max(header) + 2.0 * CELL_PAD).ceil())
         })
         .collect();
-    if st.back.trace {
+    if st.backend.trace {
         super::trace(format_args!("library fitted {} columns to {} rows in {:.1} ms", widths.len(), st.visible.len(), t0.elapsed().as_secs_f64() * 1000.0));
     }
     for (c, w) in widths {

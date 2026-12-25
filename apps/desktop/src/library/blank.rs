@@ -26,25 +26,25 @@ pub static NEW: Icon = Icon {
 /// The items made by hand since the app started, and the one just made, whose title is to be
 /// typed.
 #[derive(Default)]
-pub struct Blank {
+pub struct ByHand {
     made: Vec<PathBuf>,
     fresh: Option<PathBuf>,
 }
 
-impl Blank {
+impl ByHand {
     pub fn added(&mut self, dir: PathBuf) {
         self.made.push(dir.clone());
         self.fresh = Some(dir);
     }
 
-    pub(super) fn went(&mut self, w: &super::went::Went) {
-        self.made.iter_mut().chain(&mut self.fresh).for_each(|dir| w.follow(dir));
+    pub(super) fn follow(&mut self, moved: &super::moved::Moved) {
+        self.made.iter_mut().chain(&mut self.fresh).for_each(|dir| moved.follow(dir));
     }
 }
 
 /// Whether `item` was made by hand and is still being filled in.
-pub fn by_hand(s: &App, item: &Item) -> bool {
-    s.library.blank.made.contains(&item.dir)
+pub fn unfinished(s: &App, item: &Item) -> bool {
+    s.library.by_hand.made.contains(&item.dir)
 }
 
 /// A kind of work in words; BibTeX's own name for one that isn't offered.
@@ -88,13 +88,13 @@ pub fn add(s: &mut App, kind: &str) {
 /// The item just made is in: selected, its details shown and its title ready to type. Not when
 /// the person is no longer where they made it (`free`): it is just there.
 pub fn begin(s: &mut App, free: bool, tx: &mut Tx) {
-    let Some(dir) = s.library.blank.fresh.take().filter(|_| free) else { return };
+    let Some(dir) = s.library.by_hand.fresh.take().filter(|_| free) else { return };
     ingest::reveal(s, &dir, tx);
     if s.library.selected_item().is_none_or(|i| i.dir != dir) {
         return;
     }
     super::view::show_details(s);
-    super::detail::start_edit(s, &dir, "title", tx);
+    super::details::start_edit(s, &dir, "title", tx);
 }
 
 /// The type's menu in the details pane, under the element with this key.
@@ -104,6 +104,6 @@ pub fn kind_menu(s: &mut App, under: &str) {
     let dir = item.dir.clone();
     crate::own_menu::open(s, t::library_col_item_type(), kinds(Some(&now)).done(), At::Under(under.into()), move |s, picked, _| {
         let done = lanti_library::edit::set_kind(&dir, picked);
-        super::fields::edited(s, &dir, done);
+        super::editing::edited(s, &dir, done);
     });
 }

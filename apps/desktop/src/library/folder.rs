@@ -9,8 +9,8 @@
 //! (`ingest`), each collection made with the first paper in it.
 
 use super::jobs::Job;
-use super::went::Went;
-use super::why::why;
+use super::moved::Moved;
+use super::errors::why;
 use super::{KEEP_SHOWN, ask, ingest, name_of, notice, projects, reffile};
 use crate::app::App;
 use crate::chrome;
@@ -40,8 +40,8 @@ enum View {
 
 impl Import {
     /// The collection it goes into is elsewhere now perhaps.
-    pub(super) fn went(&mut self, w: &Went) {
-        ingest::into(w, &mut self.root, &mut self.collection);
+    pub(super) fn follow(&mut self, moved: &Moved) {
+        ingest::into(moved, &mut self.root, &mut self.collection);
     }
 }
 
@@ -146,7 +146,7 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
         }
         View::Found(f) => {
             let n = f.count();
-            let mut lines = vec![t::library_folder_about(n as u64, s.library.back.name_of(&i.root))];
+            let mut lines = vec![t::library_folder_about(n as u64, s.library.backend.name_of(&i.root))];
             if !i.collection.is_empty() {
                 lines.push(t::library_folder_into(super::links::shown(&i.collection)));
             }

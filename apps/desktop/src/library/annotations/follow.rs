@@ -3,19 +3,19 @@
 
 use super::{attachment_of, draw, mode, mode_mut, reload, root_of};
 use crate::app::App;
-use crate::library::went::Went;
+use crate::library::moved::Moved;
 use lanti_library::whereabouts;
 use reader_i18n::t;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-/// Items are elsewhere now (`went`), in another project too, where [`check_moved`] doesn't look:
+/// Items are elsewhere now (`moved`), in another project too, where [`check_moved`] doesn't look:
 /// every tab showing one of their files goes on there, with its view, its undo and its place as
 /// they were. Only where the file is: one renamed along with its item from outside is known by
 /// its content.
-pub(in crate::library) fn went(s: &mut App, w: &Went) {
+pub(in crate::library) fn follow_moved(s: &mut App, moved: &Moved) {
     for i in 0..s.tabs.len() {
-        if let Some(to) = w.path(&s.tabs[i].path).filter(|to| to.exists()) {
+        if let Some(to) = moved.path(&s.tabs[i].path).filter(|to| to.exists()) {
             retarget(s, i, to);
         }
     }
@@ -61,7 +61,7 @@ pub(super) fn retarget(s: &mut App, i: usize, path: PathBuf) {
 /// files change.
 pub(super) fn check_moved(s: &mut App) {
     // `Mode::root` is the real path; an open project's root may be spelled otherwise.
-    let projects: Vec<_> = s.library.back.projects().into_iter().filter_map(|(root, data)| Some((root.canonicalize().ok()?, data))).collect();
+    let projects: Vec<_> = s.library.backend.projects().into_iter().filter_map(|(root, data)| Some((root.canonicalize().ok()?, data))).collect();
     for i in 0..s.tabs.len() {
         let Some(m) = mode(s, i) else { continue };
         let hash = super::super::remember::tab_hash(s, s.tabs[i].id);

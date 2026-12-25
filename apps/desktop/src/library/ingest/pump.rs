@@ -1,7 +1,7 @@
 //! What the queue finished, into the tables and on its way to the window it was added in.
 
-use crate::library::back::{Back, News};
-use super::queue::{Done, Job, no_collection};
+use crate::library::backend::{Backend, News};
+use super::queue::{Done, ToAdd, no_collection};
 use lanti_library::ingest::AddError;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,7 +11,7 @@ use std::time::Duration;
 /// sorted and filtered again, which for every paper of a long file was all the app did.
 const TAKEN_IN: Duration = Duration::from_millis(100);
 
-impl Back {
+impl Backend {
     /// What the worker finished: rows replaced by items, and what came of each on its way to the
     /// window that added it. How long until the next are taken in, when some wait.
     pub(in crate::library) fn pump_ingest(&self) -> Option<Duration> {
@@ -74,7 +74,7 @@ impl Back {
     /// The items in `dirs` have gone to the trash, or couldn't: what was added again meanwhile is
     /// now.
     pub(in crate::library) fn after_trash(&self, dirs: &[PathBuf]) {
-        let jobs: Vec<Job> = self.ingest.borrow_mut().after_trash.extract_if(.., |(dir, _)| dirs.contains(dir)).map(|(_, j)| j).collect();
+        let jobs: Vec<ToAdd> = self.ingest.borrow_mut().after_trash.extract_if(.., |(dir, _)| dirs.contains(dir)).map(|(_, j)| j).collect();
         for j in jobs {
             self.tell(j.window, News::Again(Box::new(j)));
         }

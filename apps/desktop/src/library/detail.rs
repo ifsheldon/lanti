@@ -3,10 +3,10 @@
 //! entry's fields edit in place: a click puts the field's text in an editor, Return or leaving it
 //! writes `ref.bib` at once (no Save), Esc puts it back. Tags are added and taken off here too.
 
-use super::detail_fields::{self, ABSTRACT, TYPE};
-use super::blank;
+use super::shown_fields::{self, ABSTRACT, TYPE};
+use super::by_hand;
 use super::field_editor::{self, AUTHORS, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
-use super::fields::{self, Editor, What};
+use super::editing::{self, Editor, What};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -86,7 +86,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         out = out.child(row().gap(6.0).items_start().child(icon(&ic::PENCIL_LINE, 14.0).color(tk.text_muted).mt(3.0)).child(text(t::library_incomplete_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().shrink().min_w(0.0)));
         // Look it up again (it may have been added offline): a running lookup keeps the button,
         // with a spinner (interaction.md: no greyed-out buttons).
-        let running = s.library.back.completing.borrow().running(&item.dir);
+        let running = s.library.backend.completing.borrow().running(&item.dir);
         let mut again = Button::new(t::library_try_again()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::complete::start);
         if running {
             again = again.leading(rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k));
@@ -103,15 +103,15 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
     out = out.child(actions(s, item, k));
     // Files that don't read: what and why, so the item's state is never a mystery.
     for e in &item.errors {
-        out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, super::why::why(&lanti_library::Error { os_error: e.os_error, ..lanti_library::Error::new("io", e.message.clone()).at(item.dir.join(&e.file)) })), k));
+        out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, super::errors::why(&lanti_library::Error { os_error: e.os_error, ..lanti_library::Error::new("io", e.message.clone()).at(item.dir.join(&e.file)) })), k));
     }
     if let Some(e) = entry {
         let f = &s.library.fields;
-        let by_hand = blank::by_hand(s, item);
+        let by_hand = by_hand::unfinished(s, item);
         let mut grid = col().key("library-fields").w_full().gap(4.0);
         // An item being filled in says first what it is, which decides the fields below.
         if by_hand && f.shows(TYPE, true) {
-            grid = grid.child(pair(TYPE, &detail_fields::name(TYPE), kind_field(&e.kind, k, dark), k));
+            grid = grid.child(pair(TYPE, &shown_fields::name(TYPE), kind_field(&e.kind, k, dark), k));
         }
         for (at, field) in usual(e).into_iter().filter(|(at, _)| f.shows(at, true)) {
             let mut more = None;
@@ -123,13 +123,13 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
                     a.iter().take(if all { a.len() } else { AUTHORS }).map(lanti_library::Person::display).collect::<Vec<_>>().join("; ")
                 }
                 "year" => e.year().unwrap_or_default(),
-                detail_fields::VENUE => e.venue().unwrap_or_default(),
+                shown_fields::VENUE => e.venue().unwrap_or_default(),
                 _ => e.clean(field).unwrap_or_default(),
             };
             let font = if matches!(at, "doi" | "url") { k.ty.mono } else { k.ty.ui };
             // A book's publisher or a thesis's school stands there too, by its own name.
-            let own = at == detail_fields::VENUE && !matches!(field, "journal" | "journaltitle" | "booktitle");
-            let label = detail_fields::name(if own { field } else { at });
+            let own = at == shown_fields::VENUE && !matches!(field, "journal" | "journaltitle" | "booktitle");
+            let label = shown_fields::name(if own { field } else { at });
             let value = editable(s, item, field, &label, value, font, tk.text, k);
             let more = more.map(|n| {
                 let dir = item.dir.clone();
@@ -139,11 +139,11 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         }
         // The rest of the entry, edited in place too: data, so the names are BibTeX's own.
         for field in f.others(item, by_hand) {
-            let label = detail_fields::name(field);
+            let label = shown_fields::name(field);
             grid = grid.child(pair(field, &label, editable(s, item, field, &label, e.clean(field).unwrap_or_default(), k.ty.ui, tk.text, k), k));
         }
         // The citation key: monospace, with its copy button.
-        if f.shows(detail_fields::KEY, true) {
+        if f.shows(shown_fields::KEY, true) {
             let copied = s.library.copied == Some("key");
             let copy = IconButton::new(if copied { &ic::CHECK } else { &ic::COPY })
                 .variant(IconButtonVariant::GhostMuted)
@@ -152,21 +152,21 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
                 .on_press(super::copy_key)
                 .build(k)
                 .key("library-copy-key");
-            grid = grid.child(pair(detail_fields::KEY, t::library_citation_key(), key_field(s, item, copy, k, dark), k));
+            grid = grid.child(pair(shown_fields::KEY, t::library_citation_key(), key_field(s, item, copy, k, dark), k));
         }
         // The collections it is in, its own first, then those it is linked in.
-        if f.shows(detail_fields::COLLECTIONS, item.collections().any(|c| !c.is_empty())) {
-            grid = grid.child(pair(detail_fields::COLLECTIONS, t::library_collections(), super::links::collections(s, item, k), k));
+        if f.shows(shown_fields::COLLECTIONS, item.collections().any(|c| !c.is_empty())) {
+            grid = grid.child(pair(shown_fields::COLLECTIONS, t::library_collections(), super::links::collections(s, item, k), k));
         }
         // What the app knows of the item, to read.
-        for (at, column) in detail_fields::KNOWN {
+        for (at, column) in shown_fields::KNOWN {
             if at == TYPE && !by_hand && f.shows(at, false) {
-                grid = grid.child(pair(at, &detail_fields::name(at), kind_field(&e.kind, k, dark), k));
+                grid = grid.child(pair(at, &shown_fields::name(at), kind_field(&e.kind, k, dark), k));
             } else if at != TYPE && f.shows(at, false) {
                 let value = column.text(item, super::remember::store(s).last_read(item));
                 // Inset as an editable value is, border and all (`editable`), so its first line meets the label's.
                 let value = text(value).font(k.ty.ui.features(crate::chrome::TNUM)).color(tk.text).wrap_anywhere().w_full().selectable(true);
-                grid = grid.child(pair(at, &detail_fields::name(at), col().w_full().min_h(28.0).py(4.0).child(value), k));
+                grid = grid.child(pair(at, &shown_fields::name(at), col().w_full().min_h(28.0).py(4.0).child(value), k));
             }
         }
         out = out.child(grid);
@@ -177,13 +177,13 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         }
     }
     let f = &s.library.fields;
-    if f.shows(detail_fields::TAGS, true) {
-        out = out.child(section(detail_fields::TAGS, tags(s, item, k, dark), k));
+    if f.shows(shown_fields::TAGS, true) {
+        out = out.child(section(shown_fields::TAGS, tags(s, item, k, dark), k));
     }
-    if f.shows(detail_fields::FILES, true) {
-        out = out.child(section(detail_fields::FILES, files(s, item, k, dark), k));
+    if f.shows(shown_fields::FILES, true) {
+        out = out.child(section(shown_fields::FILES, files(s, item, k, dark), k));
     }
-    if item.annotation_count > 0 && f.shows(detail_fields::ANNOTATIONS, true) {
+    if item.annotation_count > 0 && f.shows(shown_fields::ANNOTATIONS, true) {
         out = out.child(text(t::library_annotations(item.annotation_count as u64)).font(k.ty.ui).color(c.text_muted));
     }
     out
@@ -207,20 +207,20 @@ fn pair(id: &str, label: &str, value: El, k: &Kit) -> El {
 
 fn section(id: &str, body: El, k: &Kit) -> El {
     let c = &k.c;
-    let title = text(detail_fields::name(id).into_owned()).font(k.ty.small_medium).color(c.text_muted).role("heading");
+    let title = text(shown_fields::name(id).into_owned()).font(k.ty.small_medium).color(c.text_muted).role("heading");
     col().w_full().gap(8.0).child(field_menu(title, id)).child(body)
 }
 
 /// `label` with the menu of the pane's fields on a right-click.
 fn field_menu(label: El, id: &str) -> El {
     let id = id.to_string();
-    label.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| detail_fields::menu(s, Some(&id), p.into()))
+    label.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| shown_fields::menu(s, Some(&id), p.into()))
 }
 
 /// The fields every item has here, in order: each by its name in the choice of fields, and the
 /// entry's field it is.
 fn usual(e: &lanti_library::Entry) -> [(&'static str, &'static str); 5] {
-    [("author", "author"), ("year", "year"), (detail_fields::VENUE, lanti_library::edit::venue_field(e)), ("doi", "doi"), ("url", "url")]
+    [("author", "author"), ("year", "year"), (shown_fields::VENUE, lanti_library::edit::venue_field(e)), ("doi", "doi"), ("url", "url")]
 }
 
 /// Several items selected: their count, then Copy BibTeX, Copy citation keys, the reading
@@ -260,7 +260,7 @@ fn actions(s: &App, item: &Item, k: &Kit) -> El {
         .control_size(ControlSize::Small)
         .help(t::library_choose_fields())
         .expanded(crate::own_menu::open_under(s, "library-choose-fields"))
-        .on_press(|s: &mut App| detail_fields::menu(s, None, crate::own_menu::At::Under("library-choose-fields".into())))
+        .on_press(|s: &mut App| shown_fields::menu(s, None, crate::own_menu::At::Under("library-choose-fields".into())))
         .build(k)
         .key("library-choose-fields");
     row().w_full().gap(8.0).center_y().children(open).child(bib).child(el().grow(1.0)).child(row().gap(4.0).children(status).children(super::ON_DISK.then_some(reveal)).child(choose))
@@ -307,7 +307,7 @@ fn key_field(s: &App, item: &Item, copy: El, k: &Kit, dark: bool) -> El {
         let input = text_input(&f.edit, k.ty.mono).key(KEY_FIELD).single_line().label(t::library_rename_key());
         return in_place(editor(input, f, Editor { item: item.dir.clone(), what: What::Key }, k), "library-key-error", f, k);
     }
-    let words = code(detail_fields::KEY, text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate());
+    let words = code(shown_fields::KEY, text(item.key.clone()).font(k.ty.mono).color(tk.text).truncate());
     // Another project's is renamed there: here only links to it would follow.
     if !super::ON_DISK || item.outside {
         return row().w_full().min_h(28.0).gap(4.0).center_y().child(words.grow(1.0).shrink().min_w(0.0)).child(copy);
@@ -374,7 +374,7 @@ pub(super) fn beside(s: &App, item: &Path, now: &str, back: bool) -> Option<Stri
     let f = &s.library.fields;
     let mut all = vec!["title"];
     all.extend(usual(item.bib.as_ref()?).into_iter().filter(|(at, _)| f.shows(at, true)).map(|(_, field)| field));
-    all.extend(f.others(item, blank::by_hand(s, item)));
+    all.extend(f.others(item, by_hand::unfinished(s, item)));
     field_editor::beside(&all, now, back).map(str::to_string)
 }
 
@@ -382,12 +382,12 @@ pub(super) fn beside(s: &App, item: &Path, now: &str, back: bool) -> Option<Stri
 fn kind_field(kind: &str, k: &Kit, dark: bool) -> El {
     const KIND: &str = "library-v-type";
     let tk = tokens::tokens(dark);
-    let words = blank::name(kind).into_owned();
+    let words = by_hand::name(kind).into_owned();
     if !super::ON_DISK {
         return row().w_full().min_h(28.0).py(4.0).child(text(words).font(k.ty.ui).color(tk.text).wrap());
     }
     let value = text(words.clone()).font(k.ty.ui).color(tk.text).wrap();
-    value_cell(KIND, t::library_col_item_type(), words, value, k.ty.ui, k).on_press(|s: &mut App| blank::kind_menu(s, KIND))
+    value_cell(KIND, t::library_col_item_type(), words, value, k.ty.ui, k).on_press(|s: &mut App| by_hand::kind_menu(s, KIND))
 }
 
 /// The tags as chips, each with its ×, and Add tag.
@@ -408,7 +408,7 @@ fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             .focusable(true)
             .hover(tk.pressed())
             .child(icon(&ic::XMARK_SMALL, 12.0).color(c.icon_muted))
-            .on_press(move |s: &mut App, _tx: &mut Tx| fields::remove_tag(s, &tg)));
+            .on_press(move |s: &mut App, _tx: &mut Tx| editing::remove_tag(s, &tg)));
         wrap = wrap.child(row().key(format!("tag-{tag}")).h(24.0).pl(8.0).pr(if remove.is_some() { 4.0 } else { 8.0 }).gap(2.0).center_y().radius(4.0).fill(tk.hover()).child(text(tag.clone()).font(chip_font).color(tk.text)).children(remove));
     }
     if !super::ON_DISK {

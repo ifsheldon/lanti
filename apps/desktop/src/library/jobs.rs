@@ -7,7 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-/// `Error::code` of work that panicked (`why` has its words).
+/// `Error::code` of work that panicked (`errors` has its words).
 pub const PANICKED: &str = "panicked";
 
 /// One piece of work on a thread of its own. It always answers: `Err` when no thread could be

@@ -7,13 +7,13 @@
 //!
 //! What the screens set is Settings' own: the language (`i18n`), light or dark (`appearance`), the
 //! theme colour (`theme_color`), the folder and the recognition switch (`first_run`), the default
-//! PDF reader (`default_app`), the command line and the skill (`tools`), staying in the background
+//! PDF reader (`default_app`), the command line and the skill (`cli_and_skill`), staying in the background
 //! (`resident`).
 
 use super::first_run::{self, about, field, label};
 #[cfg(not(target_arch = "wasm32"))]
 use super::resident;
-use super::{Load, import, tour};
+use super::{Load, tour, zotero};
 use crate::app::App;
 use crate::default_app;
 use crate::privacy::{self, Pane};
@@ -77,7 +77,7 @@ pub(super) fn start(f: &mut first_run::Form) {
     f.at = st.screen;
     f.fresh = st.fresh;
     if f.at.is_some() {
-        import::find();
+        zotero::find();
     }
     if let Some(folder) = st.folder {
         f.folder = TextEdit::new(folder);
@@ -100,7 +100,7 @@ pub fn again(s: &mut App, tx: &mut Tx) {
         crate::settings::leave(s, tx);
     }
     super::show(s);
-    import::find();
+    zotero::find();
     let folder = s.library.global.clone();
     let f = &mut s.library.first;
     f.again = !matches!(s.library.load, Load::NoProject);
@@ -108,7 +108,7 @@ pub fn again(s: &mut App, tx: &mut Tx) {
     f.short = false;
     f.pdf = false;
     f.files = false;
-    f.tools = super::tools::installed();
+    f.tools = super::cli_and_skill::installed();
     #[cfg(not(target_arch = "wasm32"))]
     {
         f.stay = resident::enabled();
@@ -146,17 +146,17 @@ fn on(s: &mut App, tx: &mut Tx) {
             first_run::set_name(&s.library.first.name.text);
             s.library.first.settings_name = TextEdit::new(first_run::user_name().unwrap_or_default());
             tx.blur();
-            import::find();
+            zotero::find();
             go(s, Screen::Look);
         }
         Some(Screen::Look) => go(s, Screen::Folder),
         Some(Screen::Folder) => folder(s, tx),
-        Some(Screen::Zotero) => import::from_welcome(s),
+        Some(Screen::Zotero) => zotero::from_welcome(s),
         Some(Screen::System) => {
             let f = &s.library.first;
             let (tools, pdf, files) = (f.tools, f.pdf, f.files);
             if tools {
-                super::tools::install_all();
+                super::cli_and_skill::install_all();
             }
             #[cfg(not(target_arch = "wasm32"))]
             if ASKS_TO_STAY && f.stay != resident::enabled() {
@@ -204,7 +204,7 @@ pub(super) fn placed(s: &mut App, tx: &mut Tx) {
 /// here is new. One that was there already has had its import, or didn't want one.
 fn offers_zotero(s: &App) -> bool {
     let f = &s.library.first;
-    import::here() && (f.again || f.fresh || !first_run::existing(s))
+    zotero::here() && (f.again || f.fresh || !first_run::existing(s))
 }
 
 /// Everything came over from Zotero, and its summary is read.
@@ -306,7 +306,7 @@ pub fn screen(s: &App, at: Screen, k: &Kit, dark: bool) -> El {
     };
     let head = (at != Screen::Hello).then(|| dots(s, at, k));
     // On every screen until the folder is chosen, which starts a new list.
-    let unread = s.library.back.known().unread.then(|| crate::chrome::inline_error("welcome-list-unread", t::library_list_unread().to_string(), k));
+    let unread = s.library.backend.known().unread.then(|| crate::chrome::inline_error("welcome-list-unread", t::library_list_unread().to_string(), k));
     let foot = (at != Screen::Hello).then(|| about(if at == Screen::Zotero { t::welcome_zotero_later() } else { t::welcome_later() }, k));
     let column = col().key(format!("welcome-{at:?}")).w_full().max_w(W).gap(24.0).children(head).children(unread).children(body).children(foot).child(buttons(s, at, k));
     // The language where someone who can't read these words finds it.
@@ -447,7 +447,7 @@ fn place(s: &App, k: &Kit, dark: bool) -> Vec<El> {
 
 /// The import itself is the menu's own dialog, over this.
 fn zotero(s: &App, k: &Kit, dark: bool) -> Vec<El> {
-    let into = s.library.global.as_ref().map_or_else(|| crate::brand::NAME.to_string(), |root| s.library.back.name_of(root));
+    let into = s.library.global.as_ref().map_or_else(|| crate::brand::NAME.to_string(), |root| s.library.backend.name_of(root));
     let line = |words: String| text(words).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
     vec![col().w_full().gap(8.0).child(title(t::library_zotero_title().to_string(), dark)).child(line(t::welcome_zotero_here().to_string())).child(line(t::library_zotero_about(into)))]
 }
@@ -468,8 +468,8 @@ fn system(s: &App, k: &Kit, dark: bool) -> Vec<El> {
         choice("welcome-files", f.files, t::library_welcome_files(app), more, |s| s.library.first.files = !s.library.first.files)
     });
     // In the disk image still: the command would point into it.
-    let moved = super::tools::must_move().then(|| about(&t::library_tools_command_move(app), k));
-    let tools = choice("welcome-tools", f.tools, super::tools::first_run_words(), t::library_tools_start_about(), |s| s.library.first.tools = !s.library.first.tools);
+    let moved = super::cli_and_skill::must_move().then(|| about(&t::library_tools_command_move(app), k));
+    let tools = choice("welcome-tools", f.tools, super::cli_and_skill::first_run_words(), t::library_tools_start_about(), |s| s.library.first.tools = !s.library.first.tools);
     let stay = ASKS_TO_STAY.then(|| choice("welcome-stay", f.stay, t::library_stay().to_string(), &t::library_stay_about(app), |s| s.library.first.stay = !s.library.first.stay));
     vec![title(t::welcome_system().to_string(), dark)].into_iter().chain(pdf).chain(files).chain([col().w_full().gap(8.0).child(tools).children(moved.map(|m| m.pl(BOX)))]).chain(stay).collect()
 }

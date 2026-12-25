@@ -3,9 +3,9 @@
 //! the file as it is in memory, Esc puts it back; Save writes the file. A blank value takes the
 //! field out.
 
-use super::super::detail_fields::{self, KEY};
+use super::super::shown_fields::{self, KEY};
 use super::super::field_editor::{self, AUTHORS, Field, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
-use super::super::blank;
+use super::super::by_hand;
 use super::doc::Editing;
 use super::{Doc, TABLE, change, commit, doc, doc_mut, find};
 use crate::app::App;
@@ -30,7 +30,7 @@ fn source(e: &Entry, field: &str) -> String {
 
 /// A field's name, as the library's details have it.
 pub fn field_label(name: &str) -> String {
-    if name == "title" { t::library_col_title().to_string() } else { detail_fields::name(name).into_owned() }
+    if name == "title" { t::library_col_title().to_string() } else { shown_fields::name(name).into_owned() }
 }
 
 fn field_key(field: &str) -> String {
@@ -87,7 +87,7 @@ fn fields(d: &Doc, at: usize, e: &Entry, k: &Kit) -> El {
 }
 
 fn kind(e: &Entry, k: &Kit) -> El {
-    let words = blank::name(&e.kind).into_owned();
+    let words = by_hand::name(&e.kind).into_owned();
     let now = e.kind.clone();
     let value = text(words.clone()).font(k.ty.ui).color(k.c.text_base).wrap();
     value_cell(KIND, t::library_col_item_type(), words, value, k.ty.ui, k)
@@ -95,7 +95,7 @@ fn kind(e: &Entry, k: &Kit) -> El {
             if !commit(s) {
                 return;
             }
-            crate::own_menu::open(s, t::library_col_item_type(), blank::kinds(Some(&now)).done(), At::Under(KIND.into()), |s, picked, _| {
+            crate::own_menu::open(s, t::library_col_item_type(), by_hand::kinds(Some(&now)).done(), At::Under(KIND.into()), |s, picked, _| {
                 let Some((id, at)) = doc(s).and_then(|d| Some((d.id, d.selected()?))) else { return };
                 if let Err(why) = change(s, id, |f| f.with_kind(at, picked)) {
                     super::failed(s, t::library_couldnt_save().to_string(), why);
@@ -184,7 +184,7 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
     let done = match () {
         // Typed text is taken without the blanks around it: those the file has aren't a change.
         () if typed == was.trim() => Ok(()),
-        () if field == KEY && !lanti_library::key::is_valid(&typed) => Err(super::super::why::not_a_key(&typed)),
+        () if field == KEY && !lanti_library::key::is_valid(&typed) => Err(super::super::errors::not_a_key(&typed)),
         () if field == KEY => change(s, id, |f| f.rekeyed(&[(at, typed)])),
         () if typed.is_empty() && has => change(s, id, |f| f.without_field(at, &field)),
         () if typed.is_empty() => Ok(()),

@@ -1,7 +1,7 @@
 //! What changes where items are, one at a time on a thread (each waits for whoever else writes the
 //! project; `lanti_library::transfer`, `link`, `rename` and `collection` do the work): a paste (`clip`), rows dragged onto a collection (`row_drag`), a link
 //! added, items taken out of a collection and put back (`links`), broken links removed, a citation
-//! key or a collection renamed (`fields`, `collections`: what is typed stays until it's done). One
+//! key or a collection renamed (`editing`, `collections`: what is typed stays until it's done). One
 //! asked for while another runs waits for it. What came of it is said in the window that asked,
 //! tabs follow the items that moved, and the projects are read again: links tie an item to
 //! folders all over the project, which no single folder read again shows.
@@ -9,11 +9,11 @@
 //! The first time a copy or a link is made (and each time, until told not to) a dialog says what
 //! it is, before anything is done (`links::explain`).
 
-use super::back::{Back, News};
+use super::backend::{Backend, News};
 use super::jobs::Job;
-use super::went::Went;
+use super::moved::Moved;
 use super::undo::Done;
-use super::{Failed, links, why::why};
+use super::{Failed, errors::why, links};
 use crate::app::App;
 use crate::windows::Id;
 use lanti_library::link::Unlinked;
@@ -132,25 +132,25 @@ pub struct Moves {
 
 impl Carry {
     /// What it carries, or where to, is elsewhere now perhaps.
-    pub(super) fn went(&mut self, w: &Went) {
-        w.follow_taken(&mut self.from, &mut self.what, &mut self.out_of);
-        if let Some((there, What::Collection(now))) = w.what(&self.to, &What::Collection(self.collection.clone())) {
+    pub(super) fn follow(&mut self, moved: &Moved) {
+        moved.follow_taken(&mut self.from, &mut self.what, &mut self.out_of);
+        if let Some((there, What::Collection(now))) = moved.what(&self.to, &What::Collection(self.collection.clone())) {
             (self.to, self.collection) = (there.to_path_buf(), now);
         }
     }
 }
 
 impl PutBack {
-    pub(super) fn went(&mut self, w: &Went) {
+    pub(super) fn follow(&mut self, moved: &Moved) {
         for (item, taken) in &mut self.took {
-            w.follow(item);
+            moved.follow(item);
             match taken {
-                Taken::Link(dir) => w.follow(dir),
+                Taken::Link(dir) => moved.follow(dir),
                 Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => {
-                    w.follow(to);
+                    moved.follow(to);
                     // Back into its collection, wherever that is, under the key it has.
                     if let (Some(above), Some(name)) = (from.parent(), to.file_name()) {
-                        *from = w.path(above).unwrap_or_else(|| above.to_path_buf()).join(name);
+                        *from = moved.path(above).unwrap_or_else(|| above.to_path_buf()).join(name);
                     }
                 }
             }
@@ -160,41 +160,41 @@ impl PutBack {
 
 impl Todo {
     /// What it is about is elsewhere now perhaps: it is done there.
-    fn went(&mut self, w: &Went) {
+    fn follow(&mut self, moved: &Moved) {
         match self {
-            Todo::Carry(c) => c.went(w),
+            Todo::Carry(c) => c.follow(moved),
             Todo::TakeOut(TakeOut { root, what: Out::Of(keys, collection), .. }) => {
                 for key in keys {
-                    if let Some((there, What::Item(now))) = w.what(root, &What::Item(key.clone()))
+                    if let Some((there, What::Item(now))) = moved.what(root, &What::Item(key.clone()))
                         && there == *root
                     {
                         *key = now;
                     }
                 }
-                w.follow_collection(root, collection);
+                moved.follow_collection(root, collection);
             }
             Todo::TakeOut(TakeOut { what: Out::Links(links), .. }) => {
                 for (key, item, link) in links {
-                    if let Some(now) = w.path(item) {
+                    if let Some(now) = moved.path(item) {
                         (*key, *item) = (super::name_of(&now), now);
                     }
-                    w.follow(link);
+                    moved.follow(link);
                 }
             }
-            Todo::PutBack(p) => p.went(w),
-            Todo::Clear(_, links) => links.iter_mut().for_each(|l| w.follow(l)),
+            Todo::PutBack(p) => p.follow(moved),
+            Todo::Clear(_, links) => links.iter_mut().for_each(|l| moved.follow(l)),
             Todo::Key(k) => {
-                if let Some((there, _)) = w.what(&k.root, &What::Item(k.old.clone())) {
+                if let Some((there, _)) = moved.what(&k.root, &What::Item(k.old.clone())) {
                     k.root = there.to_path_buf();
                 }
-                if let Some(now) = w.path(&k.item) {
+                if let Some(now) = moved.path(&k.item) {
                     (k.old, k.item) = (super::name_of(&now), now);
                 }
             }
             Todo::Name(n) => {
-                w.follow_collection(&n.root, &mut n.parent);
+                moved.follow_collection(&n.root, &mut n.parent);
                 if let Some(old) = &mut n.old {
-                    w.follow_collection(&n.root, old);
+                    moved.follow_collection(&n.root, old);
                 }
             }
         }
@@ -213,7 +213,7 @@ impl Todo {
             Todo::PutBack(p) => vec![&p.root],
             Todo::Clear(root, _) => vec![root],
             Todo::Name(n) => vec![&n.root],
-            // The item alone is read again (`Back::keyed`).
+            // The item alone is read again (`Backend::keyed`).
             Todo::Key(_) => Vec::new(),
         }
     }
@@ -259,8 +259,8 @@ impl Moves {
 
     /// Items and collections are elsewhere now: what waits for its turn is done there, and what
     /// is under way is known by what it is about.
-    pub(super) fn went(&mut self, w: &Went) {
-        self.going.iter_mut().map(|g| &mut g.todo).chain(self.waiting.iter_mut().map(|(_, t)| t)).for_each(|t| t.went(w));
+    pub(super) fn follow(&mut self, moved: &Moved) {
+        self.going.iter_mut().map(|g| &mut g.todo).chain(self.waiting.iter_mut().map(|(_, t)| t)).for_each(|t| t.follow(moved));
     }
 
     /// Window `from` closed: what it asked for is said in `to`.
@@ -285,7 +285,7 @@ pub(super) fn run(s: &mut App, todo: Todo) {
 
 /// Do `todo` now, or once what is under way has landed.
 pub(super) fn start(s: &App, todo: Todo) {
-    s.library.back.moves.borrow_mut().start(s.library.me, todo);
+    s.library.backend.moves.borrow_mut().start(s.library.me, todo);
 }
 
 fn read(root: &Path) -> Result<Library, Error> {
@@ -382,7 +382,7 @@ fn whys(failed: &[(String, Error)]) -> String {
     failed.iter().map(|(k, e)| format!("{k}: {}", why(e))).collect::<Vec<_>>().join("\n")
 }
 
-impl Back {
+impl Backend {
     /// One that landed: said in its window, the projects read again, the next one started.
     pub(super) fn pump_moves(&self) {
         self.land(Duration::ZERO);
@@ -410,7 +410,7 @@ impl Back {
         match (&g.todo, outcome) {
             (Todo::Carry(c), Outcome::Carried(r)) => self.carried(g.window, c, r),
             (Todo::TakeOut(out), Outcome::Took { took, unlinked, failed }) => {
-                self.moved(took.iter().filter_map(|(_, t)| moved_by(t)).collect());
+                self.folders_moved(took.iter().filter_map(|(_, t)| moved_by(t)).collect());
                 self.unlinked(g.window, &unlinked);
                 if !took.is_empty() {
                     let words = t::library_taken_out(took.len() as u64, &out.place);
@@ -421,7 +421,7 @@ impl Back {
                 }
             }
             (Todo::PutBack(_), Outcome::PutBack { moved, unlinked, failed }) => {
-                self.moved(moved);
+                self.folders_moved(moved);
                 self.unlinked(g.window, &unlinked);
                 if !failed.is_empty() {
                     self.fail(g.window, t::library_couldnt_put_back().to_string(), failed.iter().map(why).collect::<Vec<_>>().join("\n"));
@@ -451,7 +451,7 @@ impl Back {
             super::remember::keep(self, renamed.kept);
             self.own([p.from.clone(), p.to.clone()]);
             let name = |key: &String| (k.root.clone(), What::Item(key.clone()));
-            self.went(Went { folders: vec![(p.from.clone(), p.to.clone())], files: p.moves, names: vec![(name(&k.old), name(&k.new))] });
+            self.moved(Moved { folders: vec![(p.from.clone(), p.to.clone())], files: p.moves, names: vec![(name(&k.old), name(&k.new))] });
             self.reload(&k.root, &[p.from, p.to.clone()]);
             // Links to it follow; those that couldn't are said.
             self.unlinked(to, &renamed.unlinked);
@@ -466,7 +466,7 @@ impl Back {
                 // The watcher isn't told its folder is ours: it would take what the command line
                 // does beside it in the next seconds, a link made there, for ours too.
                 let name = |c: Collection| (n.root.clone(), What::Collection(c));
-                self.went(Went { folders: done.folders, names: vec![(name(old.clone()), name(n.path()))], ..Went::default() });
+                self.moved(Moved { folders: done.folders, names: vec![(name(old.clone()), name(n.path()))], ..Moved::default() });
             }
             self.unlinked(to, &done.unlinked);
         });
@@ -487,9 +487,9 @@ impl Back {
 
     /// Item folders that moved within their project (from, to): the app's own doing for the
     /// watcher, and what remembers them follows them.
-    pub(super) fn moved(&self, folders: Vec<(PathBuf, PathBuf)>) {
+    pub(super) fn folders_moved(&self, folders: Vec<(PathBuf, PathBuf)>) {
         self.own(folders.iter().flat_map(|(from, to)| [from.clone(), to.clone()]));
-        self.went(Went { folders, ..Went::default() });
+        self.moved(Moved { folders, ..Moved::default() });
     }
 
     /// The name of a place items went: the collection's, or the project's for its top.
@@ -522,7 +522,7 @@ impl Back {
         let (went, copied): (Vec<_>, Vec<_>) = report.landed(c.mode).partition(|(_, moved)| *moved);
         self.own(went.iter().flat_map(|(r, _)| [r.from.clone(), r.to.clone()]).chain(copied.iter().map(|(r, _)| r.to.clone())));
         let name = |root: &Path, key: &String| (root.to_path_buf(), What::Item(key.clone()));
-        let mut w = Went { folders: went.iter().map(|(r, _)| (r.from.clone(), r.to.clone())).collect(), ..Went::default() };
+        let mut w = Moved { folders: went.iter().map(|(r, _)| (r.from.clone(), r.to.clone())).collect(), ..Moved::default() };
         if c.from != c.to {
             w.names = went.iter().map(|(r, _)| (name(&c.from, &r.key), name(&c.to, &r.new_key))).collect();
         }
@@ -537,7 +537,7 @@ impl Back {
                 w.folders.extend(folders);
             }
         }
-        self.went(w);
+        self.moved(w);
 
         let (here, there, place) = (self.name_of(&c.from), self.name_of(&c.to), self.place(&c.to, &c.collection));
         let mut words = Vec::new();

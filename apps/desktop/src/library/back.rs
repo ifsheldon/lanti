@@ -4,7 +4,7 @@
 //! project, the selection, the search) and an `Rc` of the project's items as they are now.
 //!
 //! It knows no `App`, no selection and no dialog. A window asks (`look`, `rescan`, an add, a
-//! Delete); [`Back::pump`], which any window runs once a frame, takes in what the threads
+//! Delete); [`Backend::pump`], which any window runs once a frame, takes in what the threads
 //! finished; and what a window has to say or do about it waits in that window's [`News`]. A
 //! project's items carry a revision, so a window that finds another one than it shows takes the
 //! new ones (`library::take_in`): every window is in step by its next frame.
@@ -13,8 +13,8 @@
 //! are kept inside a function each: none is held while another part is asked.
 
 use super::jobs::{Asked, Job};
-use super::went::Went;
-use super::{Failed, KnownProject, Load, clip, complete, exchange, export, import, ingest, moves, notice, projects, remember, shelf, trace, trash, undo, watch, why};
+use super::moved::Moved;
+use super::{Failed, KnownProject, Load, clip, complete, errors, exchange, export, ingest, moves, notice, projects, remember, shelf, trace, trash, undo, watch, zotero};
 use crate::windows::{Id, Windows};
 use lanti_library::index::{Index, ReadItem, read_items};
 use lanti_library::listing::Listing;
@@ -35,13 +35,13 @@ pub enum News {
     /// Files this window was given that aren't being added.
     Left(Box<ingest::Left>),
     /// An input this window added, the same as a paper that was on its way to the trash: again.
-    Again(Box<ingest::Job>),
+    Again(Box<ingest::ToAdd>),
     /// The key this window gave an item is its own now, at this folder; or why not.
     Keyed(moves::NewKey, Result<PathBuf, Error>),
     /// The collection this window named is there; or why not.
     Named(moves::NewName, Result<(), Error>),
     /// Items and collections are elsewhere now.
-    Went(Rc<Went>),
+    Moved(Rc<Moved>),
     /// Item folders gone to the trash.
     Trashed(Vec<PathBuf>),
 }
@@ -85,7 +85,7 @@ enum Unread {
     Failed { why: String, settings: bool },
 }
 
-pub struct Back {
+pub struct Backend {
     pub(super) windows: Rc<Windows>,
     /// Load and keystroke timings for `READER_TRACE`.
     pub(super) trace: bool,
@@ -118,14 +118,14 @@ pub struct Back {
     /// Annotations being written to files, or brought in.
     pub(super) exchanging: RefCell<Asked<exchange::Done>>,
     /// The import from Zotero, or its dialog.
-    pub(super) import: RefCell<Option<import::Import>>,
+    pub(super) import: RefCell<Option<zotero::Import>>,
 }
 
-impl Back {
-    pub fn new(windows: Rc<Windows>) -> Back {
+impl Backend {
+    pub fn new(windows: Rc<Windows>) -> Backend {
         // This is the thread that draws.
         lanti_library::guard::hurry();
-        let b = Back {
+        let b = Backend {
             windows,
             trace: std::env::var_os(crate::brand::env_var("TRACE")).is_some(),
             known: RefCell::default(),
@@ -195,11 +195,11 @@ impl Back {
     }
 
     /// Of the news for window `me`, that of what is elsewhere now.
-    pub(super) fn elsewhere(&self, me: Id) -> Vec<Rc<Went>> {
+    pub(super) fn elsewhere(&self, me: Id) -> Vec<Rc<Moved>> {
         let mut news = self.news.borrow_mut();
         let mut out = Vec::new();
         if let Some(all) = news.get_mut(&me) {
-            all.retain(|n| if let News::Went(w) = n { out.push(Rc::clone(w)); false } else { true });
+            all.retain(|n| if let News::Moved(w) = n { out.push(Rc::clone(w)); false } else { true });
         }
         out
     }
@@ -417,7 +417,7 @@ impl Back {
             let mut open = self.open.borrow_mut();
             let done = |(root, o): (&PathBuf, &mut Open)| {
                 // Not read at all: said as the project not opening, never a table that waits.
-                let l = o.scan.as_ref()?.job.poll()?.unwrap_or_else(|e| Loaded { result: Err(Unread::Failed { why: why::why(&e), settings: false }), ms: 0.0 });
+                let l = o.scan.as_ref()?.job.poll()?.unwrap_or_else(|e| Loaded { result: Err(Unread::Failed { why: errors::why(&e), settings: false }), ms: 0.0 });
                 Some((root.clone(), l, o.scan.take()?.touched))
             };
             open.iter_mut().filter_map(done).collect()
@@ -436,7 +436,7 @@ impl Back {
                         }
                         o.watch.start(&d);
                         // What was renamed or moved since it was read before.
-                        went = o.data.as_ref().map(|was| Went::outside(&root, &d.lib.project.refs_dirs(), Elsewhere::between(was, &d)));
+                        went = o.data.as_ref().map(|was| Moved::outside(&root, &d.lib.project.refs_dirs(), Elsewhere::between(was, &d)));
                         o.data = Some(Rc::new(d));
                         o.load = Load::Ready;
                     }
@@ -451,7 +451,7 @@ impl Back {
                 }
             }
             if let Some(w) = went {
-                self.went(w);
+                self.moved(w);
             }
             self.reload(&root, &touched);
             self.redraw();
@@ -479,7 +479,7 @@ impl Back {
                 watch::Act::Read(items) => {
                     // Renamed or moved from outside the app (`lib rename`, a file manager).
                     if let Some(d) = self.data(&root) {
-                        self.went(Went::outside(&root, &d.lib.project.refs_dirs(), Elsewhere::read(&d, &items)));
+                        self.moved(Moved::outside(&root, &d.lib.project.refs_dirs(), Elsewhere::read(&d, &items)));
                     }
                     self.apply(&root, items);
                 }
@@ -509,7 +509,7 @@ fn read_project(path: &Path) -> Result<Index, Unread> {
     }
     let project = Project::open(path, crate::brand::PROJECT_FILE).map_err(|e| match projects::Refused::new(&e, path) {
         Some(r) => Unread::Failed { why: r.words, settings: r.settings },
-        None => Unread::Failed { why: why::why(&e), settings: false },
+        None => Unread::Failed { why: errors::why(&e), settings: false },
     })?;
     Ok(Index::new(lanti_library::scan::scan(&project)))
 }

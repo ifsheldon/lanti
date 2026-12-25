@@ -3,7 +3,7 @@
 //! goes by itself: the usual fields show, empty or not, any other of the entry's when it has a
 //! value, and what the app knows of the item (its type, when it was added…) not until picked.
 
-use super::detail::field_label;
+use super::details::field_label;
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::columns::Column;

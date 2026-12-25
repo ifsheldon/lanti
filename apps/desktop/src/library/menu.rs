@@ -87,8 +87,8 @@ pub fn open(s: &mut App, id: &str, at: At) {
                 .item(MenuItem::new("import", t::library_import_annotations()))
                 .done(),
         ))
-        .item_if(!many && super::ON_DISK, MenuItem::new("reveal", super::detail::reveal_words()).icon(&ic::FOLDER))
-        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &super::detail::UNREAD } else { &super::detail::READ }))
+        .item_if(!many && super::ON_DISK, MenuItem::new("reveal", super::details::reveal_words()).icon(&ic::FOLDER))
+        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &super::details::UNREAD } else { &super::details::READ }))
         .group()
         .item_if(super::ON_DISK && all_links && out_of.is_none(), on_delete(MenuItem::new("unlink", t::library_remove_links()), true))
         .item_if(out_of.is_some(), on_delete(MenuItem::new("take-out", t::library_take_out(out_of.unwrap_or_default())), all_links))

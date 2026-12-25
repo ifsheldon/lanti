@@ -8,7 +8,7 @@
 //! write and never waits for it. What the UI reads (a table row's status, an opening tab's place)
 //! comes from a copy of every attachment's row taken when it opened, kept up to date as the UI
 //! writes (what a CLI command writes meanwhile shows at the next start). There is one of it for all
-//! the windows ([`Remember`], in `back::Back`); what each window keeps is which of its tabs are
+//! the windows ([`Remember`], in `backend::Backend`); what each window keeps is which of its tabs are
 //! attachments and where they were last saved ([`Reading`]). A store
 //! kept busy by another process past the wait (`locked`) or written by a newer build
 //! (`newer_schema`) leaves the app without it: everything works, nothing is remembered, and the
@@ -26,7 +26,7 @@
 //!
 //! PDFs outside the library are left to the reader's own session, as upstream has it.
 
-use super::back::{Back, News};
+use super::backend::{Backend, News};
 #[cfg(not(target_arch = "wasm32"))]
 use super::jobs::guarded;
 use crate::app::App;
@@ -138,11 +138,11 @@ pub struct Reading {
 
 /// The store, to read from.
 pub(super) fn store(s: &App) -> std::cell::Ref<'_, Remember> {
-    s.library.back.remember.borrow()
+    s.library.backend.remember.borrow()
 }
 
 fn store_mut(s: &App) -> std::cell::RefMut<'_, Remember> {
-    s.library.back.remember.borrow_mut()
+    s.library.backend.remember.borrow_mut()
 }
 
 impl Remember {
@@ -373,8 +373,8 @@ impl Remember {
 
     /// Items are elsewhere: the hashes worked out here go with their files, or the next paper at
     /// one's path would have its status and place.
-    pub(super) fn went(&mut self, w: &super::went::Went) {
-        self.hashes = std::mem::take(&mut self.hashes).into_iter().map(|(p, h)| (w.path(&p).unwrap_or(p), h)).collect();
+    pub(super) fn follow(&mut self, moved: &super::moved::Moved) {
+        self.hashes = std::mem::take(&mut self.hashes).into_iter().map(|(p, h)| (moved.path(&p).unwrap_or(p), h)).collect();
     }
 
     /// The attachment known by `hash` is being opened: read now, and reading if it was unread.
@@ -497,7 +497,7 @@ fn opened(s: &mut App, id: u64, hash: &str) {
         });
     }
     let k = store_mut(s).opened(hash, fresh);
-    s.library.back.redraw();
+    s.library.backend.redraw();
     let Some(o) = s.library.reading.open.get_mut(&id) else { return };
     o.seen = true;
     if !std::mem::replace(&mut o.restore, false) {
@@ -598,7 +598,7 @@ pub(super) fn save_all(s: &mut App) {
     }
 }
 
-impl Back {
+impl Backend {
     /// The store's answers.
     pub(super) fn pump_remember(&self) {
         let mut r = self.remember.borrow_mut();
@@ -669,7 +669,7 @@ impl Back {
     }
 }
 
-/// Once a frame (after `Back::pump`): what the store said taken in; tabs' places saved, at most
+/// Once a frame (after `Backend::pump`): what the store said taken in; tabs' places saved, at most
 /// once a second each; a search left still recorded.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     store_mut(s).start(s.use_session());
@@ -775,11 +775,11 @@ pub fn set_status(s: &mut App, hash: &str, st: Status) {
         r.rev += 1;
         r.send(Cmd::Status(hash.to_string(), st));
     }
-    s.library.back.redraw();
+    s.library.backend.redraw();
 }
 
 /// What an operation on a project's items makes of what is kept of them.
-pub(super) fn keep(b: &Back, kept: Vec<kept::Kept>) {
+pub(super) fn keep(b: &Backend, kept: Vec<kept::Kept>) {
     if !kept.is_empty() {
         b.remember.borrow().send(Cmd::Keep(kept));
     }
@@ -789,7 +789,7 @@ pub(super) fn keep(b: &Back, kept: Vec<kept::Kept>) {
 /// kept for those the store has no place for. One it has nothing of is no longer unread either:
 /// [`reading::read_elsewhere`]. (`Store::read_to`, for a copy the UI reads too.)
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn read_to(b: &Back, root: &Path, report: &lanti_library_zotero::Report) {
+pub(super) fn read_to(b: &Backend, root: &Path, report: &lanti_library_zotero::Report) {
     let mut r = b.remember.borrow_mut();
     // Before the store's own places are known, one could be taken for missing.
     if !r.loaded {
@@ -817,7 +817,7 @@ pub fn moved(s: &mut App, id: u64, from: &Path, to: &Path) {
     o.path = to.to_path_buf();
     let hash = o.hash.clone();
     let mut r = store_mut(s);
-    // Its own: another paper may be at `from` by now ([`Remember::went`]).
+    // Its own: another paper may be at `from` by now ([`Remember::follow`]).
     if hash.is_some() && r.hashes.get(from) == hash.as_ref()
         && let Some(h) = r.hashes.remove(from)
     {

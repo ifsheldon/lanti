@@ -1,9 +1,9 @@
 //! What is added waits here, one queue for every window and project, and is done on a thread of its
-//! own. It knows a window only by its number: `Back::pump_ingest` takes what came of it.
+//! own. It knows a window only by its number: `Backend::pump_ingest` takes what came of it.
 
 use crate::library::jobs::{self, guarded};
-use crate::library::went::Went;
-use crate::library::{name_of, network, platform, trash, wake, why};
+use crate::library::moved::Moved;
+use crate::library::{errors, name_of, network, platform, trash, wake};
 use crate::windows::Id;
 use reader_i18n::t;
 use lanti_library::{Collection, Project, scan};
@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 
 /// One input to add, and how.
 #[derive(Clone)]
-pub struct Job {
+pub struct ToAdd {
     pub(super) id: u64,
     /// What its row says: a file's name, an identifier, a URL, an entry's title.
     pub label: String,
@@ -27,7 +27,7 @@ pub struct Job {
     /// The window it was added in.
     pub(super) window: Id,
     /// What it goes into was renamed or moved after the worker took it, or tried it: failed there,
-    /// it is tried again ([`Queue::went`]).
+    /// it is tried again ([`Queue::follow`]).
     pub(super) followed: bool,
     /// One of a folder's: what comes of them all is said together, once they're in.
     pub(super) whole: bool,
@@ -90,7 +90,7 @@ pub struct Queue {
     /// In the order they were dropped.
     sorting: VecDeque<Sorting>,
     /// Inputs that are a paper on its way to the trash, by its folder: added once it's gone.
-    pub(super) after_trash: Vec<(PathBuf, Job)>,
+    pub(super) after_trash: Vec<(PathBuf, ToAdd)>,
     /// When results were last taken in.
     pub(super) taken: Option<rune::time::Instant>,
     pub(super) shared: Arc<Mutex<Shared>>,
@@ -98,39 +98,39 @@ pub struct Queue {
 
 /// A job finished: what came of it.
 pub struct Done {
-    pub(super) job: Job,
+    pub(super) job: ToAdd,
     pub(super) result: Result<Added, AddError>,
 }
 
-impl Job {
+impl ToAdd {
     /// What it goes into, an item or a collection, is elsewhere now perhaps: true when it is.
-    pub(in crate::library) fn went(&mut self, w: &Went) -> bool {
-        let Some(key) = &mut self.opts.to else { return into(w, &mut self.root, &mut self.opts.collection) };
-        let Some((root, What::Item(now))) = w.what(&self.root, &What::Item(key.clone())) else { return false };
+    pub(in crate::library) fn follow(&mut self, moved: &Moved) -> bool {
+        let Some(key) = &mut self.opts.to else { return into(moved, &mut self.root, &mut self.opts.collection) };
+        let Some((root, What::Item(now))) = moved.what(&self.root, &What::Item(key.clone())) else { return false };
         (self.root, *key) = (root.to_path_buf(), now);
         true
     }
 }
 
 /// The collection of the project at `root` that something goes into, elsewhere now perhaps.
-pub(in crate::library) fn into(w: &Went, root: &mut PathBuf, collection: &mut Collection) -> bool {
-    let Some((there, What::Collection(now))) = w.what(root, &What::Collection(collection.clone())) else { return false };
+pub(in crate::library) fn into(moved: &Moved, root: &mut PathBuf, collection: &mut Collection) -> bool {
+    let Some((there, What::Collection(now))) = moved.what(root, &What::Collection(collection.clone())) else { return false };
     (*root, *collection) = (there.to_path_buf(), now);
     true
 }
 
 impl Left {
-    pub(in crate::library) fn went(&mut self, w: &Went) {
-        into(w, &mut self.root, &mut self.collection);
+    pub(in crate::library) fn follow(&mut self, moved: &Moved) {
+        into(moved, &mut self.root, &mut self.collection);
     }
 }
 
 impl Done {
     /// Its item, or the one it is the same as, is elsewhere now perhaps, or what it went into is.
-    pub(in crate::library) fn went(&mut self, w: &Went) {
-        self.job.went(w);
+    pub(in crate::library) fn follow(&mut self, moved: &Moved) {
+        self.job.follow(moved);
         if let Ok(Added { key, dir, .. }) | Err(AddError::Duplicate { key, dir, .. } | AddError::OtherVersion { key, dir, .. }) = &mut self.result
-            && let Some(now) = w.path(dir)
+            && let Some(now) = moved.path(dir)
         {
             (*key, *dir) = (name_of(&now), now);
         }
@@ -144,9 +144,9 @@ impl Done {
 
 #[derive(Default)]
 pub(super) struct Shared {
-    pub(super) jobs: VecDeque<Job>,
+    pub(super) jobs: VecDeque<ToAdd>,
     /// Those the worker has taken.
-    going: Vec<Job>,
+    going: Vec<ToAdd>,
     /// The worker is running (it stops when the queue is empty).
     pub(super) running: bool,
     pub(super) results: Vec<Done>,
@@ -185,10 +185,10 @@ impl Queue {
     }
 
     /// Jobs for `reqs`, their rows from the one at `at` on.
-    fn jobs(&mut self, at: usize, me: Id, project: &Path, reqs: Vec<(Request, AddOptions)>) -> Vec<Job> {
+    fn jobs(&mut self, at: usize, me: Id, project: &Path, reqs: Vec<(Request, AddOptions)>) -> Vec<ToAdd> {
         let labels: Vec<String> = reqs.iter().map(|(r, _)| label(r)).collect();
         let first = self.row(at, me, project, labels.clone());
-        (first..).zip(reqs.into_iter().zip(labels)).map(|(id, ((req, opts), label))| Job { id, label, req, opts, root: project.to_path_buf(), window: me, followed: false, whole: false, unmade: 0 }).collect()
+        (first..).zip(reqs.into_iter().zip(labels)).map(|(id, ((req, opts), label))| ToAdd { id, label, req, opts, root: project.to_path_buf(), window: me, followed: false, whole: false, unmade: 0 }).collect()
     }
 
     /// Rows for `labels` from the one at `at` on, numbered from the number given.
@@ -216,7 +216,7 @@ impl Queue {
         while let Some(r) = self.sorting.front().and_then(|s| s.job.poll())
             && let Some(s) = self.sorting.pop_front()
         {
-            let r = r.unwrap_or_else(|e| Sorted { reqs: Vec::new(), unsure: Vec::new(), unread: s.files.into_iter().map(|f| (f, why::why(&e))).collect() });
+            let r = r.unwrap_or_else(|e| Sorted { reqs: Vec::new(), unsure: Vec::new(), unread: s.files.into_iter().map(|f| (f, errors::why(&e))).collect() });
             let at = self.rows.iter().position(|r| s.rows.contains(&r.id)).unwrap_or(self.rows.len());
             self.drop_rows(&s.root, &s.rows);
             self.add_at(at, s.window, &s.root, r.reqs, &AddOptions { collection: s.collection.clone(), ..AddOptions::default() });
@@ -237,26 +237,26 @@ impl Queue {
     }
 
     /// `job` is the paper in `dir`, on its way to the trash: added once it's gone.
-    pub(super) fn wait_for_trash(&mut self, dir: PathBuf, job: Job) {
+    pub(super) fn wait_for_trash(&mut self, dir: PathBuf, job: ToAdd) {
         self.after_trash.push((dir, job));
     }
 
     /// Items and collections are elsewhere now: what is still coming in for one goes there.
-    pub(in crate::library) fn went(&mut self, w: &Went) {
-        if w.names.is_empty() {
+    pub(in crate::library) fn follow(&mut self, moved: &Moved) {
+        if moved.names.is_empty() {
             return;
         }
         // The rows that are another project's now, and whose.
         let mut elsewhere: Vec<(u64, PathBuf)> = Vec::new();
         for s in &mut self.sorting {
             let was = s.root.clone();
-            if into(w, &mut s.root, &mut s.collection) && s.root != was {
+            if into(moved, &mut s.root, &mut s.collection) && s.root != was {
                 elsewhere.extend(s.rows.iter().map(|id| (*id, s.root.clone())));
             }
         }
-        let mut follow = |j: &mut Job, taken: bool| {
+        let mut follow = |j: &mut ToAdd, taken: bool| {
             let was = j.root.clone();
-            if j.went(w) {
+            if j.follow(moved) {
                 j.followed |= taken;
                 if j.root != was {
                     elsewhere.push((j.id, j.root.clone()));
@@ -286,12 +286,12 @@ impl Queue {
     }
 
     /// `job` once more, its row still there.
-    pub(super) fn retry(&self, job: Job) {
-        self.push(vec![Job { followed: false, ..job }]);
+    pub(super) fn retry(&self, job: ToAdd) {
+        self.push(vec![ToAdd { followed: false, ..job }]);
     }
 
     /// Hand `jobs` to the worker, starting it if it's stopped.
-    fn push(&self, jobs: Vec<Job>) {
+    fn push(&self, jobs: Vec<ToAdd>) {
         let mut sh = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         sh.jobs.extend(jobs);
         if sh.running {
@@ -330,7 +330,7 @@ impl Queue {
     pub(super) fn cancel(&mut self, root: &Path) {
         let mut dropped: Vec<u64> = {
             let mut sh = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            let (gone, kept): (VecDeque<Job>, VecDeque<Job>) = std::mem::take(&mut sh.jobs).into_iter().partition(|j| j.root == root);
+            let (gone, kept): (VecDeque<ToAdd>, VecDeque<ToAdd>) = std::mem::take(&mut sh.jobs).into_iter().partition(|j| j.root == root);
             sh.jobs = kept;
             drop(sh);
             gone.into_iter().map(|j| j.id).collect()
@@ -399,15 +399,15 @@ fn work(shared: Arc<Mutex<Shared>>) {
 }
 
 /// The next input, or the next few when they are a reference file's records.
-fn next(jobs: &mut VecDeque<Job>) -> Vec<Job> {
-    let record = |j: &Job| j.opts.to.is_none() && matches!(j.req.input, Input::Bib(_) | Input::Unreadable(_));
+fn next(jobs: &mut VecDeque<ToAdd>) -> Vec<ToAdd> {
+    let record = |j: &ToAdd| j.opts.to.is_none() && matches!(j.req.input, Input::Bib(_) | Input::Unreadable(_));
     let first = jobs.front();
     let n = first.filter(|j| record(j)).map_or(1, |f| jobs.iter().take(TOGETHER).take_while(|j| record(j) && j.root == f.root).count());
     jobs.drain(..n.min(jobs.len())).collect()
 }
 
 /// Add `jobs`, of one project, each told of as soon as it is done.
-fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<Open>, jobs: &[Job]) {
+fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<Open>, jobs: &[ToAdd]) {
     let Some(first) = jobs.first() else { return };
     // The item a PDF goes into may have another key by now.
     open.take_if(|o| o.root != first.root || first.opts.to.is_some());
@@ -418,14 +418,14 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
             return;
         }
     };
-    let there = |j: &&Job| match gone(&project.lib.project, j) {
+    let there = |j: &&ToAdd| match gone(&project.lib.project, j) {
         Some(e) => {
             finish(shared, j, Err(AddError::Failed(e)));
             false
         }
         None => true,
     };
-    let jobs: Vec<&Job> = jobs.iter().filter(there).collect();
+    let jobs: Vec<&ToAdd> = jobs.iter().filter(there).collect();
     let reqs: Vec<(&Request, &AddOptions)> = jobs.iter().map(|j| (&j.req, &j.opts)).collect();
     let mut left = jobs.iter().copied();
     let r = guarded(|| {
@@ -451,7 +451,7 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
 
 /// Why `job` can't go into its collection any more: it was there when it was asked for, and what is
 /// deleted isn't made again by a paper that comes late.
-fn gone(project: &Project, job: &Job) -> Option<lanti_library::Error> {
+fn gone(project: &Project, job: &ToAdd) -> Option<lanti_library::Error> {
     let collection = &job.opts.collection;
     let was = collection[..collection.len().saturating_sub(job.unmade)].join("/");
     let on_disk = || project.refs_dirs().iter().any(|(_, refs)| refs.join(&was).is_dir());
@@ -464,8 +464,8 @@ pub(super) fn no_collection(root: &Path, collection: &Collection) -> lanti_libra
 }
 
 /// The worker has something for the windows: they are woken for the first of what waits, and take
-/// the rest with it (`Back::pump_ingest`).
-fn finish(shared: &Mutex<Shared>, job: &Job, result: Result<Added, AddError>) {
+/// the rest with it (`Backend::pump_ingest`).
+fn finish(shared: &Mutex<Shared>, job: &ToAdd, result: Result<Added, AddError>) {
     let mut sh = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     // As it is now: what it goes into may have been renamed since.
     let job = sh.going.extract_if(.., |j| j.id == job.id).next().unwrap_or_else(|| job.clone());
@@ -499,7 +499,7 @@ fn sort(files: Vec<PathBuf>) -> Sorted {
                 tracing::debug!("{}: {}", f.display(), e.message);
                 out.unsure.push(f);
             }
-            Err(e) => out.unread.push((f, why::why(&e))),
+            Err(e) => out.unread.push((f, errors::why(&e))),
         }
     }
     out

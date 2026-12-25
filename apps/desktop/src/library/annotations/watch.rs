@@ -16,7 +16,7 @@ pub(super) static FILES: WatchedFiles = WatchedFiles::new("annotation-watch", EV
 pub struct Followed {
     /// The attachments they show.
     pub(super) attachments: Vec<PathBuf>,
-    /// The revision of the open projects' items (`Back::revision`) at the last `check_moved`.
+    /// The revision of the open projects' items (`Backend::revision`) at the last `check_moved`.
     pub(super) rev: Option<u64>,
 }
 

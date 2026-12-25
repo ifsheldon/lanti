@@ -63,7 +63,7 @@ impl crate::tab::Tab {
 /// Every tab's name follows its file, the setting and the library. True when one changed.
 pub fn follow(s: &mut App) -> bool {
     let by = By::configured();
-    let rev = s.library.back.revision();
+    let rev = s.library.backend.revision();
     let mut changed = false;
     for i in 0..s.tabs.len() {
         let t = &s.tabs[i];
@@ -91,7 +91,7 @@ fn of(s: &App, path: &Path, by: By, read: bool) -> Option<Option<String>> {
         return Some(None);
     }
     let Some((dir, file)) = attachment_of(path) else { return Some(None) };
-    if let Some(known) = s.library.back.paper(&dir, |item, row| (item.main_attachment() == Some(&file)).then(|| if by == By::Key { item.key.clone() } else { row.title.clone() })) {
+    if let Some(known) = s.library.backend.paper(&dir, |item, row| (item.main_attachment() == Some(&file)).then(|| if by == By::Key { item.key.clone() } else { row.title.clone() })) {
         return Some(known);
     }
     if !read {

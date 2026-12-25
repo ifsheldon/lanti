@@ -3,7 +3,7 @@
 //! from `lanti-library`; this module only keeps what the view needs between frames (which
 //! project, the filter, the search, the table's state) and turns presses into the crate's calls.
 //!
-//! What is read, watched and queued is the back end's (`back::Back`), one for every window; a
+//! What is read, watched and queued is the back end's (`backend::Backend`), one for every window; a
 //! window's [`State`] is what it shows of it. The scan runs on a thread of its own and hands back
 //! the library with each item's row already worked out (`lanti_library::index`), so the window shows at once and the table fills in
 //! when the scan lands. Rows are sorted once per sort; a keystroke in the search field only
@@ -75,8 +75,10 @@ mod annotation_list;
 mod annotations;
 mod areas;
 mod ask;
-mod back;
-mod blank;
+#[path = "back.rs"]
+mod backend;
+#[path = "blank.rs"]
+mod by_hand;
 mod clip;
 mod collections;
 mod column_drag;
@@ -86,26 +88,33 @@ mod complete;
 mod connector;
 #[cfg_attr(not(feature = "fs"), path = "../off/library_default_files.rs")]
 mod default_files;
-mod detail;
-mod detail_fields;
+#[path = "detail.rs"]
+mod details;
+#[path = "detail_fields.rs"]
+mod shown_fields;
 mod edit_mode;
 mod drop_layer;
 mod exchange;
 mod export;
 mod field_editor;
-mod fields;
+#[path = "fields.rs"]
+mod editing;
 mod first_run;
 mod folder;
-mod follow;
+#[path = "follow.rs"]
+mod changes;
 pub mod hooks;
 #[cfg_attr(target_arch = "wasm32", path = "../off/library_import.rs")]
-mod import;
+#[cfg_attr(not(target_arch = "wasm32"), path = "import.rs")]
+mod zotero;
 mod ingest;
 mod jobs;
 mod links;
-mod menu;
+#[path = "menu.rs"]
+mod row_menu;
 mod moves;
-mod narrow;
+#[path = "narrow.rs"]
+mod rows;
 mod network;
 mod notice;
 #[cfg(feature = "ocr-native")]
@@ -124,29 +133,34 @@ mod shelf;
 mod sample;
 mod sidebar;
 mod state;
-mod strip;
+#[path = "strip.rs"]
+mod tabs;
 mod table;
 mod titles;
-mod tools;
+#[path = "tools.rs"]
+mod cli_and_skill;
 mod tour;
 mod trash;
 mod undo;
-mod unread;
+#[path = "unread.rs"]
+mod unreadable;
 mod view;
 mod watch;
 mod watched_files;
 mod welcome;
-mod went;
-mod why;
+#[path = "went.rs"]
+mod moved;
+#[path = "why.rs"]
+mod errors;
 
 use actions::{can_add, copy_bibtex, copy_key, import_folder, import_zotero, main_attachment, open_item, open_selected, reveal, reveal_path, targets, toggle_read};
 use first_run::user_name;
 use hooks::ON_DISK;
-use narrow::{narrowed, pick, save_prefs, search_changed, selected, sort_by};
+use rows::{narrowed, pick, save_prefs, search_changed, selected, sort_by};
 use poll::{catch_up, reload_items};
 use projects::{choose_folder, project_menu, project_name, switch};
 use state::{Failed, KEEP_SHOWN, Load, Pick, State};
-use strip::{home, show, shown, shown_project};
+use tabs::{home, show, shown, shown_project};
 
 use crate::windows::wake;
 use lanti_library::index::Index as Data;

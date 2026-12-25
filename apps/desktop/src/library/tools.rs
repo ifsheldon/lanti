@@ -96,7 +96,7 @@ fn work(job: Job) {
     }
     let spawned = crate::background::spawn("library-tools", || {
         while let Some(job) = next() {
-            let failed: Vec<(Tool, String)> = job.tools.iter().filter_map(|t| guarded(|| (job.run)(*t)).unwrap_or_else(|e| Err(super::why::why(&e))).err().map(|e| (*t, e))).collect();
+            let failed: Vec<(Tool, String)> = job.tools.iter().filter_map(|t| guarded(|| (job.run)(*t)).unwrap_or_else(|e| Err(super::errors::why(&e))).err().map(|e| (*t, e))).collect();
             for (tool, why) in &failed {
                 tracing::warn!("couldn't change the {tool:?}: {why}");
             }
@@ -147,7 +147,7 @@ fn install(tool: Tool) -> Result<(), String> {
         Tool::Command => system::link(),
         Tool::Skill => skill::install(&skill::folders(), false).map(drop).map_err(|e| match (e.code, &e.path) {
             ("skill_exists", Some(p)) => t::library_tools_skill_theirs(super::first_run::shown_path(p)),
-            _ => super::why::why_at(&e),
+            _ => super::errors::why_at(&e),
         }),
     }
 }
@@ -155,7 +155,7 @@ fn install(tool: Tool) -> Result<(), String> {
 fn remove(tool: Tool) -> Result<(), String> {
     match tool {
         Tool::Command => system::unlink(),
-        Tool::Skill => skill::remove(&skill::folders()).map(drop).map_err(|e| super::why::why_at(&e)),
+        Tool::Skill => skill::remove(&skill::folders()).map(drop).map_err(|e| super::errors::why_at(&e)),
     }
 }
 
@@ -370,7 +370,7 @@ mod system {
         if std::fs::symlink_metadata(&link).is_ok() && !std::fs::read_link(&link).is_ok_and(|t| ours(&t)) {
             return Err(t::library_tools_command_taken(super::super::first_run::shown_path(&link)));
         }
-        let why = |e| super::super::why::why_io(&link, e);
+        let why = |e| super::super::errors::why_io(&link, e);
         if let Some(dir) = link.parent() {
             std::fs::create_dir_all(dir).map_err(why)?;
         }
@@ -381,7 +381,7 @@ mod system {
 
     pub fn unlink() -> Result<(), String> {
         let Some(link) = link_path().filter(|l| std::fs::read_link(l).is_ok_and(|t| ours(&t))) else { return Ok(()) };
-        std::fs::remove_file(&link).map_err(|e| super::super::why::why_io(&link, e))
+        std::fs::remove_file(&link).map_err(|e| super::super::errors::why_io(&link, e))
     }
 
     /// The app was moved since the command was linked: the link follows it.

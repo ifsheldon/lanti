@@ -55,7 +55,7 @@ pub(super) fn narrowed(s: &mut App, tx: &mut Tx) {
 }
 
 /// The cursor moved to another item: the copied mark goes. (What was being typed in the one
-/// before is written as it goes out of view, `fields::settle_edits`.)
+/// before is written as it goes out of view, `editing::settle_edits`.)
 pub fn selected(s: &mut App) {
     let st = &mut s.library;
     st.copied = None;

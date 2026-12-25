@@ -4,7 +4,7 @@
 //! again; and written with what the app recognises. All of it on the recogniser's threads
 //! (`crate::ocr`) and one of its own: a paper with text never gets here.
 
-use super::went::Went;
+use super::moved::Moved;
 use crate::app::App;
 use lanti_library_pdf::ocr::{self, Keep, PageOcr};
 use reader_core::{Document, OcrPage};
@@ -50,10 +50,10 @@ pub fn shows(s: &App, doc: &Document) {
 }
 
 /// Items are elsewhere now perhaps: what is recognised of their attachments is kept there.
-pub(super) fn went(w: &Went) {
+pub(super) fn follow_moved(moved: &Moved) {
     for p in PAPERS.lock().unwrap_or_else(PoisonError::into_inner).values() {
         let mut keep = p.keep.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(now) = w.path(&keep.dir().join(keep.file()))
+        if let Some(now) = moved.path(&keep.dir().join(keep.file()))
             && let (Some(dir), Some(file)) = (now.parent(), now.file_name())
         {
             keep.moved(dir, &file.to_string_lossy());

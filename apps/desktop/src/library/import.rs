@@ -5,18 +5,18 @@
 //! come in whole.
 //!
 //! Reading Zotero's database and the import each run on a thread. There is one import for all the
-//! windows, kept in `back::Back` and shown in the window that asked for it: that window may close
+//! windows, kept in `backend::Backend` and shown in the window that asked for it: that window may close
 //! while another goes on, and quitting waits for it as for papers being added (`ingest::holds_quit`).
 //!
 //! While it runs the project isn't read again: its folders change hundreds of times a second and
-//! every lull would be a read of the whole project. The watcher is held (`Back::pump_watch`), and
+//! every lull would be a read of the whole project. The watcher is held (`Backend::pump_watch`), and
 //! one rescan at the end puts it all in the table.
 
-use super::back::Back;
+use super::backend::Backend;
 use super::first_run::{shown_path, user_name};
 use super::jobs::{Job, guarded};
 use super::watch::Watch;
-use super::why::why;
+use super::errors::why;
 use super::{KEEP_SHOWN, ask, remember, trash};
 use crate::app::App;
 use crate::chrome::{self, TNUM};
@@ -145,17 +145,17 @@ pub(super) fn from_welcome(s: &mut App) {
 }
 
 fn open(s: &mut App, root: PathBuf) {
-    let back = &s.library.back;
-    if back.left_to_import() == 0 {
+    let backend = &s.library.backend;
+    if backend.left_to_import() == 0 {
         // Items on their way to the trash go now: still in their folders, they'd be taken for
         // papers the library has.
         trash::flush(s);
-        *back.import.borrow_mut() = Some(Import { window: s.id, root, view: View::Asked, looking: None });
+        *backend.import.borrow_mut() = Some(Import { window: s.id, root, view: View::Asked, looking: None });
         look(s, None);
-    } else if let Some(i) = back.import.borrow_mut().as_mut() {
+    } else if let Some(i) = backend.import.borrow_mut().as_mut() {
         i.window = s.id;
     }
-    s.library.back.redraw();
+    s.library.backend.redraw();
 }
 
 /// Whether Zotero has a library on this computer, as far as [`find`] knows.
@@ -202,7 +202,7 @@ fn look(s: &App, from: Option<PathBuf>) {
             },
         }
     });
-    if let Some(i) = s.library.back.import.borrow_mut().as_mut() {
+    if let Some(i) = s.library.backend.import.borrow_mut().as_mut() {
         i.looking = Some(Looking { job, since: Instant::now(), slow: false });
     }
 }
@@ -214,7 +214,7 @@ fn choose(_s: &mut App, tx: &mut Tx) {
 }
 
 fn again(s: &mut App) {
-    let at = match s.library.back.import.borrow().as_ref().map(|i| &i.view) {
+    let at = match s.library.backend.import.borrow().as_ref().map(|i| &i.view) {
         Some(View::Nothing { again: Some(at), .. }) => at.clone(),
         _ => return,
     };
@@ -222,7 +222,7 @@ fn again(s: &mut App) {
 }
 
 fn close(s: &mut App) {
-    let was = s.library.back.import.borrow_mut().take();
+    let was = s.library.backend.import.borrow_mut().take();
     if matches!(was, Some(Import { view: View::Done(d), .. }) if d.whole) {
         super::welcome::imported(s);
     }
@@ -241,7 +241,7 @@ fn couldnt_read(e: &Error) -> String {
 
 /// Import: the libraries picked, on a thread.
 fn go(s: &mut App, _tx: &mut Tx) {
-    let mut b = s.library.back.import.borrow_mut();
+    let mut b = s.library.backend.import.borrow_mut();
     let Some(i) = b.as_mut().filter(|i| i.looking.is_none()) else { return };
     let View::Found(found) = &mut i.view else { return };
     let picked = || found.data.libraries.iter().zip(&found.picked).filter(|(_, on)| **on).map(|(l, _)| l);
@@ -276,24 +276,24 @@ fn go(s: &mut App, _tx: &mut Tx) {
 
 /// Stop: the items under way are finished, what is in stays.
 fn stop(s: &mut App) {
-    if let Some(Import { view: View::Running(r), .. }) = s.library.back.import.borrow().as_ref() {
+    if let Some(Import { view: View::Running(r), .. }) = s.library.backend.import.borrow().as_ref() {
         r.far.stop.store(true, Ordering::Relaxed);
     }
 }
 
 /// Quitting without waiting: stopped between two items, and where files were read to kept. Runs
 /// before the remembered state's last flush (`hooks::quitting`).
-pub(super) fn on_quit(back: &Back) {
-    let Some(Import { root, view: View::Running(r), .. }) = back.import.borrow_mut().take() else { return };
+pub(super) fn on_quit(backend: &Backend) {
+    let Some(Import { root, view: View::Running(r), .. }) = backend.import.borrow_mut().take() else { return };
     r.far.stop.store(true, Ordering::Relaxed);
     match r.job.wait(QUIT_WAIT).map(Result::flatten) {
-        Some(Ok(report)) => remember::read_to(back, &root, &report),
+        Some(Ok(report)) => remember::read_to(backend, &root, &report),
         Some(Err(e)) => tracing::warn!("couldn't import from Zotero: {e}"),
         None => tracing::warn!("quitting before the import from Zotero had stopped"),
     }
 }
 
-impl Back {
+impl Backend {
     /// Whether an import into the project at `root` is under way.
     pub(super) fn importing(&self, root: &Path) -> bool {
         self.import.borrow().as_ref().is_some_and(|i| i.root == root && matches!(i.view, View::Running(_)))
@@ -451,7 +451,7 @@ pub(super) fn button(k: &Kit) -> Option<El> {
 
 /// The dialog, in the window it is for.
 pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
-    let b = s.library.back.import.borrow();
+    let b = s.library.backend.import.borrow();
     let Some(i) = b.as_ref().filter(|i| i.window == s.id) else { return };
     let slow = i.looking.as_ref().is_some_and(|l| l.slow);
     let dialog = |title: &str| ask::dialog("library-zotero", title, close);
@@ -483,7 +483,7 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let places = text(t::library_zotero_places()).font(k.ty.small).color(k.c.text_muted).wrap().w_full();
             let buttons = foot().child(cancel()).child(ask::submit("library-zotero-go", t::library_zotero_go(), go, k));
             dialog(t::library_zotero_title())
-                .description(t::library_zotero_about(s.library.back.name_of(&i.root)))
+                .description(t::library_zotero_about(s.library.backend.name_of(&i.root)))
                 .child(body().child(place).child(libraries(f, k)).child(places).children(f.error.clone().map(|e| chrome::inline_error("library-zotero-error", e, k).w_full())))
                 .child(buttons)
                 .build(k, layer);
@@ -498,7 +498,7 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let bar = Progress::new(Some(part)).value_text(far).height(4.0).color(k.c.bg_accent).track_color(k.c.text_strong.alpha(0.08)).build(k).label(t::library_zotero_importing());
             let stop = chrome::busy_button(t::library_zotero_stop(), stopping, ButtonVariant::Neutral, k).on_press(stop).build(k).key("library-zotero-stop");
             // It stays until it's over: Stop is what ends it.
-            dialog(t::library_zotero_title()).close_disabled(true).description(t::library_zotero_about(s.library.back.name_of(&i.root))).child(body().child(head).child(bar)).child(foot().child(stop)).build(k, layer);
+            dialog(t::library_zotero_title()).close_disabled(true).description(t::library_zotero_about(s.library.backend.name_of(&i.root))).child(body().child(head).child(bar)).child(foot().child(stop)).build(k, layer);
         }
         View::Done(d) => {
             // Beside a line with a mark, those without start where its words do.
@@ -523,7 +523,7 @@ fn libraries(f: &Found, k: &Kit) -> El {
         let items = t::library_items(f.data.items_in(l.id) as u64);
         let (shown, muted, count) = (name.clone(), k.c.text_muted, items.clone());
         let toggle = move |s: &mut App| {
-            if let Some(Import { view: View::Found(f), .. }) = s.library.back.import.borrow_mut().as_mut()
+            if let Some(Import { view: View::Found(f), .. }) = s.library.backend.import.borrow_mut().as_mut()
                 && let Some(on) = f.picked.get_mut(at)
             {
                 on.toggle();
@@ -556,7 +556,7 @@ fn list(n: usize, k: &Kit) -> El {
     let dark = k.dark;
     let rows = col().w_full().growth(GrowthSpec::default()).virtual_rows(n, ROW_H, |_: &App, at| at.to_string().into(), move |s: &App, at| {
         let (k, tk) = (chrome::kit(dark), tokens::tokens(dark));
-        let b = s.library.back.import.borrow();
+        let b = s.library.backend.import.borrow();
         let Some(Import { view: View::Done(d), .. }) = b.as_ref() else { return el() };
         let Some((title, about)) = d.rows.get(at) else { return el() };
         col()

@@ -1,9 +1,9 @@
 //! The projects the app knows (the registry, spec 2 and 8): reading it, switching between them,
 //! the switcher's menu, and choosing a folder to add as a project.
 
-use super::back::Known;
+use super::backend::Known;
 use super::jobs::Job;
-use super::why::{why, why_at};
+use super::errors::{why, why_at};
 use super::{Failed, Load, export, ingest, save_prefs, show, trash};
 use crate::app::App;
 use lanti_library::guard;
@@ -131,16 +131,16 @@ pub(super) fn add(s: &mut App, dir: &Path, global: bool) {
         Ok(()) => Ok(dir),
         Err(e) => Err(Refused::new(&e, &dir).map_or_else(|| why_at(&e), |r| r.words)),
     });
-    s.library.back.adding.borrow_mut().add(s.library.me, reader_i18n::t::library_couldnt_add_project(), job);
+    s.library.backend.adding.borrow_mut().add(s.library.me, reader_i18n::t::library_couldnt_add_project(), job);
 }
 
 pub(super) fn poll(s: &mut App) -> bool {
-    let back = &s.library.back;
-    let Some((title, r)) = back.adding.borrow_mut().poll(s.library.me, &back.windows) else { return false };
+    let backend = &s.library.backend;
+    let Some((title, r)) = backend.adding.borrow_mut().poll(s.library.me, &backend.windows) else { return false };
     match r.unwrap_or_else(|e| Err(why(&e))) {
         Ok(dir) => added(s, dir),
         Err(why) => {
-            back.refuse();
+            backend.refuse();
             s.library.failed = Some(Failed { title: title.to_string(), details: Some(why), shown: false });
         }
     }
@@ -149,7 +149,7 @@ pub(super) fn poll(s: &mut App) -> bool {
 
 /// The registry has the project at `dir` now: the library shows it.
 pub(super) fn added(s: &mut App, dir: PathBuf) {
-    s.library.back.read_registry();
+    s.library.backend.read_registry();
     s.library.take_projects();
     switch(s, dir);
 }
@@ -164,7 +164,7 @@ pub struct Refused {
 impl Refused {
     /// `None` when `e` is something else, or about a file that isn't in `dir` (the registry's).
     pub fn new(e: &lanti_library::Error, dir: &Path) -> Option<Refused> {
-        if !e.is_denied() || super::why::in_use(e) || !e.path.as_ref().is_some_and(|p| p.starts_with(dir)) {
+        if !e.is_denied() || super::errors::in_use(e) || !e.path.as_ref().is_some_and(|p| p.starts_with(dir)) {
             return None;
         }
         let app = crate::i18n::display_name();

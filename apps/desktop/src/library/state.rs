@@ -1,7 +1,7 @@
 //! What a window keeps of the library: which project, what narrows it, the rows that show, and
 //! what each part of the view has open.
 
-use super::{Data, TABLE, annotations, back, blank, collections, column_drag, columns, detail, detail_fields, drop_layer, exchange, fields, first_run, ingest, links, notice, prefs, reffile, remember, row_drag, shelf, strip, tour, trace, trash};
+use super::{Data, TABLE, annotations, backend, by_hand, collections, column_drag, columns, details, drop_layer, editing, exchange, first_run, ingest, links, notice, prefs, reffile, remember, row_drag, shelf, shown_fields, tabs, tour, trace, trash};
 use crate::windows;
 use lanti_library::{Collection, Item};
 use lanti_library::columns::Column;
@@ -61,18 +61,18 @@ pub struct Failed {
 
 pub struct State {
     /// What every window's library shares.
-    pub(super) back: Rc<back::Back>,
+    pub(super) backend: Rc<backend::Backend>,
     /// This window.
     pub(super) me: windows::Id,
     /// Which of our tabs shows.
-    pub(super) strip: strip::Strip,
-    /// The projects the registry knows, the global one first (`Back::known`, at `known_rev`).
+    pub(super) strip: tabs::Strip,
+    /// The projects the registry knows, the global one first (`Backend::known`, at `known_rev`).
     pub(super) projects: Vec<KnownProject>,
     pub(super) global: Option<PathBuf>,
     pub(super) known_rev: u64,
     pub(super) current: Option<PathBuf>,
     pub(super) load: Load,
-    /// The project's items as they are now (`Back::shown`, at `data_rev`), kept while the next
+    /// The project's items as they are now (`Backend::shown`, at `data_rev`), kept while the next
     /// project is read (`stale`).
     pub(super) data: Option<Rc<Data>>,
     /// Its items in the sort's order.
@@ -95,17 +95,17 @@ pub struct State {
     pub(super) counted: tour::Counted,
     pub(super) files: reffile::State,
     /// Which fields the details pane shows.
-    pub(super) fields: detail_fields::Fields,
+    pub(super) fields: shown_fields::Fields,
     /// The ranges the date columns are filtered by, in the strip over the table.
     pub(super) ranges: Vec<columns::Range>,
     /// Collections folded in the sidebar, by path, of each project (its root).
     pub(super) folded: BTreeMap<PathBuf, HashSet<String>>,
     /// What is being typed in the details pane.
-    pub(super) edits: fields::Edits,
+    pub(super) edits: editing::Edits,
     pub(super) failed: Option<Failed>,
     /// The citation key or BibTeX just copied: its button shows a check until the selection moves.
     pub(super) copied: Option<&'static str>,
-    /// The item (its folder) whose authors all show in the details, however many (`detail::AUTHORS`).
+    /// The item (its folder) whose authors all show in the details, however many (`details::AUTHORS`).
     pub(super) all_authors: Option<PathBuf>,
     /// A question of the library's is open, as the last view had it (`view::layers`): the keys are
     /// its own (`keymap::Layer::Dialog`).
@@ -115,7 +115,7 @@ pub struct State {
     /// A folder of PDFs being imported, until they are the queue's.
     pub(super) folder: Option<super::folder::Import>,
     /// Items made by hand, being filled in.
-    pub(super) blank: blank::Blank,
+    pub(super) by_hand: by_hand::ByHand,
     /// The welcome's fields, and Settings' name field.
     pub(super) first: first_run::Form,
     /// How many items a Delete keeps out of view, and the deletes' revision they and the rows
@@ -154,10 +154,10 @@ pub struct State {
     /// The revision of the items shown: another whenever they change (a scan lands, items read
     /// again), for what's worked out from them once per change.
     pub(super) data_rev: u64,
-    /// `Back::drawn` as last drawn.
+    /// `Backend::drawn` as last drawn.
     pub(super) drawn: u64,
     /// The selected item's assets, as the details pane lists them.
-    pub(super) assets: detail::Assets,
+    pub(super) assets: details::Assets,
 }
 
 /// How long the project shown before stays in view while the next one is read.
@@ -165,8 +165,8 @@ pub(super) const KEEP_SHOWN: std::time::Duration = std::time::Duration::from_mil
 
 impl State {
     /// The library as window `me` opens, its project's scan started. It shows while no document
-    /// is open (`strip::front`), so a launch with files to open goes straight to them.
-    pub fn new(back: Rc<back::Back>, me: windows::Id) -> State {
+    /// is open (`tabs::front`), so a launch with files to open goes straight to them.
+    pub fn new(backend: Rc<backend::Backend>, me: windows::Id) -> State {
         let p = prefs::load();
         let mut table = TableState::new().key(TABLE).multi_select(true);
         for (id, w) in &p.widths {
@@ -177,9 +177,9 @@ impl State {
         let sort = (p.sort, p.descending);
         table.set_sort(sort.0.id(), if sort.1 { SortDir::Descending } else { SortDir::Ascending });
         let mut s = State {
-            back,
+            backend,
             me,
-            strip: strip::Strip::default(),
+            strip: tabs::Strip::default(),
             projects: Vec::new(),
             global: None,
             known_rev: 0,
@@ -201,7 +201,7 @@ impl State {
             files: reffile::State::default(),
             ranges: Vec::new(),
             folded: BTreeMap::new(),
-            edits: fields::Edits::default(),
+            edits: editing::Edits::default(),
             failed: None,
             copied: None,
             all_authors: None,
@@ -212,7 +212,7 @@ impl State {
             out: trash::Counts::default(),
             trash_seen: 0,
             notice: None,
-            blank: blank::Blank::default(),
+            by_hand: by_hand::ByHand::default(),
             panes: p.panes,
             reading: remember::Reading::default(),
             exchange: exchange::Exchange::default(),
@@ -226,7 +226,7 @@ impl State {
             asked: None,
             data_rev: 0,
             drawn: 0,
-            assets: detail::Assets::default(),
+            assets: details::Assets::default(),
         };
         #[cfg(target_arch = "wasm32")]
         s.show_sample(false);
@@ -247,23 +247,23 @@ impl State {
         self.pick = Pick::All;
         self.ranges.clear();
         self.table.reset_selection();
-        self.back.look(self.me, &path);
+        self.backend.look(self.me, &path);
     }
 
     /// Read the shown project again on a thread: the table stays as it is until it's in.
     pub(super) fn rescan(&self) {
         if let Some(root) = &self.current {
-            self.back.rescan(root);
+            self.backend.rescan(root);
         }
     }
 
     /// The projects as the registry has them now, when they changed.
     pub(super) fn take_projects(&mut self) -> bool {
-        let rev = self.back.known_rev();
+        let rev = self.backend.known_rev();
         if std::mem::replace(&mut self.known_rev, rev) == rev {
             return false;
         }
-        let known = self.back.known();
+        let known = self.backend.known();
         (self.projects, self.global) = (known.projects, known.global);
         self.shelf.stale = true;
         true
@@ -299,7 +299,7 @@ impl State {
     /// Lets go of the items shown, so that a change to them is made in place when no other
     /// window shows them (a copy of 5,000 is a few ms); [`take_in`] takes them again.
     pub(super) fn let_go(&mut self) {
-        if self.current.as_ref().is_some_and(|root| self.back.rev_of(root) == Some(self.data_rev)) {
+        if self.current.as_ref().is_some_and(|root| self.backend.rev_of(root) == Some(self.data_rev)) {
             self.data = None;
         }
     }
@@ -349,7 +349,7 @@ impl State {
             Pick::Collection(c) => filter.collection = Some(collections::parts(c)),
             Pick::Tag(t) => filter.tags.push(t.clone()),
         }
-        let (r, trash) = (self.back.remember.borrow(), self.back.trash.borrow());
+        let (r, trash) = (self.backend.remember.borrow(), self.backend.trash.borrow());
         let last_read = |it: &Item| r.last_read(it);
         // Items Delete moved out of view stay out until their Undo's time is up: a set lookup per
         // row, none when nothing is (a linear search per row was 548 ms after Delete on 5,000).
@@ -366,14 +366,14 @@ impl State {
             self.shown_at[i] = u32::try_from(at).unwrap_or(u32::MAX);
         }
         trash::recount(&trash, &mut self.out, &d, self.data_rev);
-        if self.back.trace {
+        if self.backend.trace {
             trace(format_args!("library filtered {} of {} in {:.2} ms", self.visible.len(), d.rows.len(), t0.elapsed().as_secs_f64() * 1000.0));
         }
     }
 
     pub(super) fn resort(&mut self) {
         if let Some(d) = &self.data {
-            let r = self.back.remember.borrow();
+            let r = self.backend.remember.borrow();
             self.sorted = listing::sorted(&d.lib.items, &d.rows, self.sort.0, self.sort.1, |it| r.last_read(it));
         }
         self.refilter();

@@ -16,7 +16,7 @@
 //! same paper as another (a notice naming it, once the rest is in); without some of its fields,
 //! which the library has no place for (a notice too); failed (an error pill with Try again).
 //!
-//! The queue and its worker are the back end's ([`Queue`], in `back::Back`): every window showing
+//! The queue and its worker are the back end's ([`Queue`], in `backend::Backend`): every window showing
 //! the project shows its rows, and each item as it comes in. What came of an input is said in the
 //! window that added it ([`Adds`]).
 
@@ -34,7 +34,7 @@ pub use outcome::{ShowIn, again, answer, arrived, can_retry, retry, reveal_waiti
 pub(super) use outcome::show_item;
 pub(super) use outcome::{after_trash, landed, pick_out, reveal, settle};
 pub(super) use queue::into;
-pub use queue::{Done, Job, Left, Queue, Row};
+pub use queue::{Done, ToAdd, Left, Queue, Row};
 pub use quit::{holds_quit, quit_now, stay};
 pub(super) use quit::{asks, leave, left};
 
@@ -51,7 +51,7 @@ pub const FIELD: &str = "library-add-field";
 
 /// The same arXiv paper in another version: replace the item's PDF, keep both, or neither.
 pub struct Question {
-    job: Job,
+    job: ToAdd,
     pub key: String,
     pub have: u32,
     pub new: u32,
@@ -107,7 +107,7 @@ pub struct Adds {
 impl State {
     /// The shown project's rows "recognising…" and how far they are, when they changed.
     pub(super) fn take_rows(&mut self) -> bool {
-        let q = self.back.ingest.borrow();
+        let q = self.backend.ingest.borrow();
         let at = self.current.clone().map(|root| (root, q.rev));
         if self.ingest.at == at {
             return false;
@@ -125,8 +125,8 @@ impl State {
 pub fn cancel(s: &mut App) {
     let st = &mut s.library;
     if let Some(root) = &st.current {
-        st.back.ingest.borrow_mut().cancel(root);
+        st.backend.ingest.borrow_mut().cancel(root);
     }
-    st.back.redraw();
+    st.backend.redraw();
     st.take_rows();
 }

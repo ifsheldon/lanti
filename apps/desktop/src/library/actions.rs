@@ -64,7 +64,7 @@ pub(super) fn usable(s: &App) -> bool {
 
 /// Something is being typed in it, but for the search.
 pub(super) fn typing(s: &App) -> bool {
-    fields::editing(s) || s.library.ingest.field.is_some() || s.library.collections.naming.is_some()
+    editing::editing(s) || s.library.ingest.field.is_some() || s.library.collections.naming.is_some()
 }
 
 pub fn has_selection(s: &App) -> bool {
@@ -157,7 +157,7 @@ pub fn export_bib(s: &mut App, tx: &mut Tx) {
 
 /// Import from Zotero…: a Zotero library copied into the project shown.
 pub fn import_zotero(s: &mut App, tx: &mut Tx) {
-    import::start(s, tx);
+    zotero::start(s, tx);
 }
 
 /// Import a folder of PDFs…: every PDF in it copied into the project shown.

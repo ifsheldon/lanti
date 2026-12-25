@@ -1,10 +1,10 @@
 //! Items and collections that are elsewhere now: renamed, moved or taken to another project, in
 //! this window, in another, or from outside the app. Whatever remembers one by its folder, its key
 //! or its name is told here, all in one go, so none is left acting on a place that is another
-//! paper's by then: the back end's own ([`Back::went`]), then each window's ([`take`]). What is
+//! paper's by then: the back end's own ([`Backend::moved`]), then each window's ([`take`]). What is
 //! added to the state and remembers one is added here too.
 
-use super::back::{Back, News};
+use super::backend::{Backend, News};
 use super::{Pick, annotations, collections, reffile};
 use crate::app::App;
 use lanti_library::Collection;
@@ -16,7 +16,7 @@ use std::rc::Rc;
 
 /// What is elsewhere, and where.
 #[derive(Default)]
-pub struct Went {
+pub struct Moved {
     /// Items' folders, then collections' whole (from, to).
     pub folders: Vec<(PathBuf, PathBuf)>,
     /// Of the one item whose key it is about: its files that were named by it (from, to).
@@ -26,10 +26,10 @@ pub struct Went {
     pub names: Vec<((PathBuf, What), (PathBuf, What))>,
 }
 
-impl Went {
+impl Moved {
     /// Seen from outside, in the project at `root`, whose reference directories are `refs`.
-    pub(super) fn outside(root: &Path, refs: &[(String, PathBuf)], e: Elsewhere) -> Went {
-        let mut w = Went::default();
+    pub(super) fn outside(root: &Path, refs: &[(String, PathBuf)], e: Elsewhere) -> Moved {
+        let mut w = Moved::default();
         for (from, to) in e.items {
             if from.key != to.key {
                 w.names.push(((root.to_path_buf(), What::Item(from.key)), (root.to_path_buf(), What::Item(to.key))));
@@ -108,74 +108,74 @@ impl Went {
     }
 }
 
-impl Back {
-    /// All that remembers those of `w` by their places goes on with them where they are now.
-    pub(super) fn went(&self, w: Went) {
-        if w.folders.is_empty() && w.names.is_empty() {
+impl Backend {
+    /// All that remembers those of `moved` by their places goes on with them where they are now.
+    pub(super) fn moved(&self, moved: Moved) {
+        if moved.folders.is_empty() && moved.names.is_empty() {
             return;
         }
-        self.undo.borrow_mut().went(&w);
-        self.trash.borrow_mut().went(&self.undo.borrow(), &w);
-        self.ingest.borrow_mut().went(&w);
-        self.clip.borrow_mut().went(&w);
-        self.completing.borrow_mut().went(&w);
-        self.moves.borrow_mut().went(&w);
-        self.remember.borrow_mut().went(&w);
+        self.undo.borrow_mut().follow(&moved);
+        self.trash.borrow_mut().follow(&self.undo.borrow(), &moved);
+        self.ingest.borrow_mut().follow(&moved);
+        self.clip.borrow_mut().follow(&moved);
+        self.completing.borrow_mut().follow(&moved);
+        self.moves.borrow_mut().follow(&moved);
+        self.remember.borrow_mut().follow(&moved);
         #[cfg(feature = "ocr-native")]
-        super::ocr::went(&w);
+        super::ocr::follow_moved(&moved);
         // What a window hasn't heard yet is of before.
         self.each_news(|n| match n {
-            News::Added(d) => d.went(&w),
-            News::Left(l) => l.went(&w),
+            News::Added(d) => d.follow(&moved),
+            News::Left(l) => l.follow(&moved),
             News::Again(job) => {
-                job.went(&w);
+                job.follow(&moved);
             }
-            News::Notice(_, Some(action)) => action.went(&w),
-            News::Failed(_) | News::Notice(_, None) | News::Keyed(..) | News::Named(..) | News::Went(_) | News::Trashed(_) => {}
+            News::Notice(_, Some(action)) => action.follow(&moved),
+            News::Failed(_) | News::Notice(_, None) | News::Keyed(..) | News::Named(..) | News::Moved(_) | News::Trashed(_) => {}
         });
-        let w = Rc::new(w);
-        self.tell_others(None, || News::Went(Rc::clone(&w)));
+        let moved = Rc::new(moved);
+        self.tell_others(None, || News::Moved(Rc::clone(&moved)));
     }
 }
 
 /// The same in this window: what shows them, what is typed in them, what it is to do with them.
-pub(super) fn take(s: &mut App, w: &Went) {
+pub(super) fn take(s: &mut App, moved: &Moved) {
     let st = &mut s.library;
-    st.edits.went(w);
-    st.blank.went(w);
-    st.ingest.went(st.current.as_deref(), w);
-    st.exchange.went(w);
+    st.edits.follow(moved);
+    st.by_hand.follow(moved);
+    st.ingest.follow(st.current.as_deref(), moved);
+    st.exchange.follow(moved);
     if let Some(dir) = &mut st.all_authors {
-        w.follow(dir);
+        moved.follow(dir);
     }
     if let Some(i) = &mut st.folder {
-        i.went(w);
+        i.follow(moved);
     }
     // The papers of another project may be on the shelf.
     st.shelf.stale = true;
     if let Some(e) = &mut st.explaining {
-        e.went(w);
+        e.follow(moved);
     }
     if let Some(n) = &mut st.notice {
-        n.went(w);
+        n.follow(moved);
     }
     if let Some((_, dir)) = &mut st.reveal_after {
-        w.follow(dir);
+        moved.follow(dir);
     }
     for (root, folded) in &mut st.folded {
-        *folded = std::mem::take(folded).into_iter().map(|mut f| (w.follow_name(root, &mut f), f).1).collect();
+        *folded = std::mem::take(folded).into_iter().map(|mut f| (moved.follow_name(root, &mut f), f).1).collect();
     }
     if let Some(root) = st.current.clone() {
         // The rows are filtered again when the project is read: until then they are the ones that
         // were in it under its old name.
         if let Pick::Collection(c) = &mut st.pick {
-            w.follow_name(&root, c);
+            moved.follow_name(&root, c);
         }
         let c = &mut st.collections;
         for name in c.focused.iter_mut().chain(c.naming.iter_mut().flat_map(|n| n.old.iter_mut().chain([&mut n.parent]))) {
-            w.follow_name(&root, name);
+            moved.follow_name(&root, name);
         }
     }
-    reffile::went(s, w);
-    annotations::went(s, w);
+    reffile::follow_moved(s, moved);
+    annotations::follow_moved(s, moved);
 }

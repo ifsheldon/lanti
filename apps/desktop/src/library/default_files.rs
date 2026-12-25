@@ -121,7 +121,7 @@ fn change(kinds: Vec<&'static Kind>, on: bool) {
     spawn(move || {
         let note = kinds.into_iter().find_map(|k| {
             let done = guarded(|| kept().and_then(|kept| if on { kept.take(APP, k).map(|()| true) } else { kept.give_back(APP, k) }));
-            match done.unwrap_or_else(|e| Err(super::why::why(&e))) {
+            match done.unwrap_or_else(|e| Err(super::errors::why(&e))) {
                 Ok(true) => None,
                 // Windows: its settings are open, for the person to choose there.
                 Ok(false) => (!CHOOSES).then_some(Note::Orphan(k.ext)),

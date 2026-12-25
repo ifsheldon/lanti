@@ -1,5 +1,5 @@
 //! What a change on disk means for the project that is read: nothing, a few items to read again,
-//! or the whole of it. Paths come in from a watcher's thread ([`Gather`]); [`Follow::look`] says
+//! or the whole of it. Paths come in from a watcher's thread ([`Gather`]); [`Changes::look`] says
 //! what they come to once there is something to do. It knows no window and starts no thread.
 //!
 //! Changes are handled once they have been quiet for [`QUIET`]: a burst is one pass, not one per
@@ -7,7 +7,7 @@
 //!
 //! The app's own writes come back too. They aren't filtered: reading an item again gives the same
 //! row, so nothing on screen moves. A folder the app itself renamed or sent to the trash
-//! ([`Follow::own`]) is read again as the item it was, instead of being taken for a collection
+//! ([`Changes::own`]) is read again as the item it was, instead of being taken for a collection
 //! removed: that was a rescan of the whole project (about 50 ms on a thread for 5,000 items)
 //! after every key rename and Delete.
 
@@ -31,14 +31,14 @@ const IN_PLACE: usize = 300;
 const OWN: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
-pub struct Follow {
-    changes: Arc<Mutex<Changes>>,
+pub struct Changes {
+    changes: Arc<Mutex<Gathered>>,
     /// Item folders the app itself just renamed or trashed, and when.
     own: Vec<(PathBuf, Instant)>,
 }
 
 #[derive(Default)]
-struct Changes {
+struct Gathered {
     /// Each path once: a file written over and over is one change.
     paths: BTreeSet<PathBuf>,
     /// Something may have been missed: read everything again.
@@ -50,7 +50,7 @@ struct Changes {
     generation: u64,
 }
 
-impl Changes {
+impl Gathered {
     fn came(&mut self) {
         let now = Instant::now();
         self.last = Some(now);
@@ -83,7 +83,7 @@ impl Burst {
 
 /// Where a watcher's thread puts what it sees.
 pub struct Gather {
-    changes: Arc<Mutex<Changes>>,
+    changes: Arc<Mutex<Gathered>>,
     generation: u64,
 }
 
@@ -103,11 +103,11 @@ impl Gather {
     }
 }
 
-fn lock(c: &Mutex<Changes>) -> MutexGuard<'_, Changes> {
+fn lock(c: &Mutex<Gathered>) -> MutexGuard<'_, Gathered> {
     c.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-impl Follow {
+impl Changes {
     /// A new watcher is being made: what an older one still says is dropped.
     pub fn begin(&mut self) -> Gather {
         self.own.clear();
@@ -134,7 +134,7 @@ impl Follow {
     fn clear(&self, bump: u64) -> u64 {
         let mut c = lock(&self.changes);
         let generation = c.generation + bump;
-        *c = Changes { generation, ..Changes::default() };
+        *c = Gathered { generation, ..Gathered::default() };
         generation
     }
 

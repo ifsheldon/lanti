@@ -6,11 +6,11 @@
 //! `Item`, the watcher reads the item again when the file changes), so the offer outlives a
 //! restart. What fails says why in the error pill.
 
-use super::back::{Back, News};
+use super::backend::{Backend, News};
 use super::field_editor::Typed;
-use super::fields;
+use super::editing;
 use super::jobs::Job;
-use super::went::Went;
+use super::moved::Moved;
 use super::{Failed, network, platform};
 use crate::app::App;
 use crate::windows::Id;
@@ -49,10 +49,10 @@ impl Completing {
     }
 
     /// Items are elsewhere now perhaps.
-    pub(super) fn went(&mut self, w: &Went) {
+    pub(super) fn follow(&mut self, moved: &Moved) {
         let follow = |it: &mut Item| {
-            let Some(dir) = w.path(&it.dir) else { return false };
-            if let Some((root, What::Item(key))) = w.what(&it.root, &What::Item(it.key.clone())) {
+            let Some(dir) = moved.path(&it.dir) else { return false };
+            if let Some((root, What::Item(key))) = moved.what(&it.root, &What::Item(it.key.clone())) {
                 (it.root, it.key) = (root.to_path_buf(), key);
             }
             it.dir = dir;
@@ -95,20 +95,20 @@ impl Completing {
 /// Try again on the selected item: now, or after those before it.
 pub fn start(s: &mut App, _tx: &mut Tx) {
     let Some(item) = s.library.selected_item() else { return };
-    if !item.incomplete || s.library.back.completing.borrow().running(&item.dir) {
+    if !item.incomplete || s.library.backend.completing.borrow().running(&item.dir) {
         return;
     }
     let (dir, key) = (item.dir.clone(), item.key.clone());
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
-    let mut c = s.library.back.completing.borrow_mut();
+    let mut c = s.library.backend.completing.borrow_mut();
     c.waiting.push_back(Item { window: s.library.me, dir, key, root, followed: false });
     c.next();
     drop(c);
     s.library.failed = None;
-    s.library.back.redraw();
+    s.library.backend.redraw();
 }
 
-impl Back {
+impl Backend {
     /// The answer: the item read again and its fetched BibTeX kept; or why not.
     pub(super) fn pump_complete(&self) {
         let (Item { window, dir, key, root, .. }, r) = {
@@ -135,7 +135,7 @@ impl Back {
                 let off = matches!(&e, AddError::Failed(e) if e.code == NetErrorKind::SwitchedOff.code());
                 let why = match e {
                     AddError::Duplicate { key: other, .. } | AddError::OtherVersion { key: other, .. } => t::library_duplicate(&other),
-                    AddError::Failed(e) => super::why::why(&e),
+                    AddError::Failed(e) => super::errors::why(&e),
                 };
                 tracing::warn!("couldn't complete {}: {why}", dir.display());
                 let (title, details) = if off { (why, None) } else { (t::library_couldnt_complete(&key), Some(why)) };
@@ -159,13 +159,13 @@ pub fn rename(s: &mut App, tx: &mut Tx) {
     let mut key = Typed::new(old);
     key.edit = rune::TextEdit::new(&new);
     key.edit.set_selection(new.len(), new.len());
-    s.library.edits.open(&dir, fields::What::Key, key);
-    fields::commit_key(s, &dir, tx);
+    s.library.edits.open(&dir, editing::What::Key, key);
+    editing::commit_key(s, &dir, tx);
 }
 
 /// Keep the key: the offer goes, for good (the marker comes off `metadata.toml`).
 pub fn dismiss(s: &mut App, _tx: &mut Tx) {
     let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
     let done = lanti_library::edit::set_provisional_key(&dir, false);
-    fields::edited(s, &dir, done);
+    editing::edited(s, &dir, done);
 }

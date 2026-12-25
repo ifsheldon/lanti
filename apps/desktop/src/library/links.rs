@@ -26,7 +26,7 @@ pub(super) fn shown(collection: &Collection) -> String {
 
 /// The folders of links and why each couldn't be written, for an error pill's Details.
 pub(super) fn unlinked_why(bad: &[Unlinked]) -> String {
-    bad.iter().map(|(dir, e)| format!("{}: {}", dir.display(), super::why::why(e))).collect::<Vec<_>>().join("\n")
+    bad.iter().map(|(dir, e)| format!("{}: {}", dir.display(), super::errors::why(e))).collect::<Vec<_>>().join("\n")
 }
 
 // ---- The mark ----
@@ -58,7 +58,7 @@ pub(super) fn mark(about: String, ink: rune::Color) -> El {
 /// project's, the folder it is in under them.
 pub(super) fn collections(s: &App, item: &Item, k: &Kit) -> El {
     let st = &s.library;
-    let trash = st.back.trash.borrow();
+    let trash = st.backend.trash.borrow();
     let gone = |c: &[String]| st.data.as_ref().is_some_and(|d| trash.hides_collection(&d.lib.project.root, &c.join("/")));
     let mut out = col().key("library-in").w_full().items_start();
     for c in item.collections().filter(|c| !c.is_empty() && !gone(c)) {
@@ -99,7 +99,7 @@ fn show_in(s: &mut App, path: &str, tx: &mut Tx) {
 /// in already. None when there's no other.
 pub(super) fn add_to(s: &App, items: &[&Item]) -> Option<MenuItem> {
     let d = s.library.data.as_ref()?;
-    let trash = s.library.back.trash.borrow();
+    let trash = s.library.backend.trash.borrow();
     let mut rows = Rows::new();
     for n in &d.tree {
         let parts = super::collections::parts(&n.path);
@@ -189,8 +189,8 @@ impl Explaining {
         Explaining { carry, never: false }
     }
 
-    pub(super) fn went(&mut self, w: &super::went::Went) {
-        self.carry.went(w);
+    pub(super) fn follow(&mut self, moved: &super::moved::Moved) {
+        self.carry.follow(moved);
     }
 }
 
@@ -226,11 +226,11 @@ fn answer(s: &mut App, go: bool) {
 /// Before a copy or a link is made: what it is, as the one who asked for it will find it.
 pub(super) fn explain(s: &App, k: &Kit, layer: &mut Vec<El>) -> bool {
     let Some(e) = &s.library.explaining else { return false };
-    let back = &s.library.back;
+    let backend = &s.library.backend;
     let c = &e.carry;
     let link = c.mode == Mode::Link;
     let (title, about, go) = if link { (t::library_link_title(), t::library_link_about(), t::library_add_link()) } else { (t::library_copy_title(), t::library_copy_about(), t::copy()) };
-    let outside = (link && c.from != c.to).then(|| text(t::library_link_about_outside(back.name_of(&c.from), back.name_of(&c.to))).font(k.ty.ui).color(k.c.text_base).wrap().w_full());
+    let outside = (link && c.from != c.to).then(|| text(t::library_link_about_outside(backend.name_of(&c.from), backend.name_of(&c.to))).font(k.ty.ui).color(k.c.text_base).wrap().w_full());
     let never = Checkbox::new(e.never)
         .label(t::library_dont_show_again())
         .on_toggle(|s: &mut App| {

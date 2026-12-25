@@ -24,7 +24,7 @@ pub const BUILT: bool = !cfg!(target_arch = "wasm32");
 /// What every window shares.
 pub struct Shared {
     pub windows: Rc<Windows>,
-    pub library: Rc<crate::library::hooks::Back>,
+    pub library: Rc<crate::library::hooks::Backend>,
     pub docs: Rc<crate::documents::Documents>,
     pub together: crate::together::Together,
     /// The launch's own things are done: they come up in the first window alone.
@@ -44,7 +44,7 @@ impl Shared {
     /// For the app's first window.
     pub fn new() -> Rc<Shared> {
         let windows = Rc::new(Windows::default());
-        Rc::new(Shared { library: Rc::new(crate::library::hooks::Back::new(Rc::clone(&windows))), docs: Rc::default(), windows, together: Default::default(), launched: Cell::new(false), restarting: Cell::new(false), quits: Cell::new(0), idle: RefCell::default(), recovery: Default::default(), exchange: Default::default() })
+        Rc::new(Shared { library: Rc::new(crate::library::hooks::Backend::new(Rc::clone(&windows))), docs: Rc::default(), windows, together: Default::default(), launched: Cell::new(false), restarting: Cell::new(false), quits: Cell::new(0), idle: RefCell::default(), recovery: Default::default(), exchange: Default::default() })
     }
 }
 

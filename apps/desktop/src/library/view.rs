@@ -8,7 +8,7 @@
 //! on another project's row, into that project; on the details column, opened only. While they're
 //! dragged, a layer says which (`drop_layer`).
 
-use super::{Load, Pick, SEARCH, TABLE, ask, blank, column_drag, columns, drop_layer, field_editor, ingest, prefs, table};
+use super::{Load, Pick, SEARCH, TABLE, ask, by_hand, column_drag, columns, drop_layer, field_editor, ingest, prefs, table};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -52,7 +52,7 @@ pub fn panes_shown(s: &App, width: f32) -> (bool, bool) {
         return (p.side_open, p.detail_open);
     }
     // An item being filled in by hand has nowhere else to be typed into: the table gives way.
-    if p.detail_open && s.library.selected_item().is_some_and(|i| blank::by_hand(s, i)) {
+    if p.detail_open && s.library.selected_item().is_some_and(|i| by_hand::unfinished(s, i)) {
         return (false, true);
     }
     if p.side_open && room(true, false) >= TABLE_MIN {
@@ -155,16 +155,16 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
             col().key("library-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k))
         }
         None => el().grow(1.0),
-        Some(d) if d.rows.is_empty() && !pending => super::unread::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k)),
+        Some(d) if d.rows.is_empty() && !pending => super::unreadable::screen(s, k).unwrap_or_else(|| empty(t::library_empty_title(), t::library_empty(), Some(first_paper(k)), k)),
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => items(s, k, dark, table_w),
     };
-    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(super::unread::strip(s, k)).children(super::links::strip(s, k)).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
+    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(super::unreadable::strip(s, k)).children(super::links::strip(s, k)).children(st.data.as_ref().and_then(|_| columns::strip(s, k))).child(main);
     // A right-click where there's no row or header: the list's own menu.
-    middle = middle.child(list.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open_blank(s, p.into())));
+    middle = middle.child(list.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::row_menu::open_blank(s, p.into())));
     // The details pane once there are items to pick.
     if detail && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
-        middle = middle.child(super::detail::panel(s, k, dark).child(handle("library-detail-handle", true)));
+        middle = middle.child(super::details::panel(s, k, dark).child(handle("library-detail-handle", true)));
     }
     let below: Vec<El> = super::notice::pill(s, k).into_iter().chain(super::undo::pills(s, k)).chain(failed_pill(s, k)).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
@@ -240,14 +240,14 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
     let hide_side = (side_shown && ready).then(|| pane_toggle("library-hide-sidebar", &ic::LAYOUT_LEFT_FULL, t::library_hide_sidebar(), |s, _| set_pane(s, false, false), k));
     let add = (ready && super::ON_DISK).then(|| Button::new(t::library_add()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(ingest::open_field).build(k).key("library-add"));
     let new = (ready && super::ON_DISK).then(|| {
-        IconButton::new(&blank::NEW)
+        IconButton::new(&by_hand::NEW)
             .variant(IconButtonVariant::GhostMuted)
             .control_size(ControlSize::Small)
             .help(t::library_new_item())
-            .expanded(crate::own_menu::open_under(s, blank::BUTTON))
-            .on_press(|s: &mut App| blank::menu(s))
+            .expanded(crate::own_menu::open_under(s, by_hand::BUTTON))
+            .on_press(|s: &mut App| by_hand::menu(s))
             .build(k)
-            .key(blank::BUTTON)
+            .key(by_hand::BUTTON)
     });
     row()
         .key("library-toolbar")
@@ -500,7 +500,7 @@ fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
         let e = if super::clip::dims(s, &d.lib.items[ix]) { e.opacity(0.45) } else { e };
         let e = super::row_drag::source(e, &id);
         let (menu_id, named_id, drop_id) = (id.clone(), id.clone(), id);
-        e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::menu::open(s, &menu_id, p.into()))
+        e.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| super::row_menu::open(s, &menu_id, p.into()))
             .on_drop_files(move |s: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
                 s.drop_hover = false;
                 s.library.drop_at = None;
@@ -604,7 +604,7 @@ pub(super) fn empty(title: &str, words: &str, action: Option<El>, k: &Kit) -> El
 /// Zotero's library, or another project.
 fn first_paper(k: &Kit) -> El {
     let sample = Button::new(t::welcome_sample()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _: &mut Tx| ingest::add_sample(s)).build(k).key("library-sample");
-    row().gap(8.0).flex_wrap().justify_center().child(sample).children(super::import::button(k)).child(open_existing(k))
+    row().gap(8.0).flex_wrap().justify_center().child(sample).children(super::zotero::button(k)).child(open_existing(k))
 }
 
 fn open_existing(k: &Kit) -> El {
@@ -705,7 +705,7 @@ fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .child(el().grow(1.0))
         .child(Button::new(t::library_quit_now()).variant(ButtonVariant::Neutral).on_press(ingest::quit_now).build(k).key("library-quit-now"));
     let app = crate::i18n::display_name();
-    let (title, about) = match ingest::left(&s.library.back) {
+    let (title, about) = match ingest::left(&s.library.backend) {
         0 => (t::library_quit_changing_title().to_string(), t::library_quit_changing_about(app)),
         n => (t::library_quit_adding_title(n as u64), t::library_quit_adding_about(app)),
     };
@@ -734,7 +734,7 @@ fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if super::links::explain(s, k, layer) {
         return;
     }
-    super::import::layer(s, k, layer);
+    super::zotero::layer(s, k, layer);
     super::folder::layer(s, k, layer);
     let Some(q) = s.library.ingest.questions.front() else {
         if let Some(u) = s.library.ingest.unsure.front() {

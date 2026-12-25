@@ -1,12 +1,12 @@
 //! The files' tabs: opened, closed, moved, and kept for the next start.
 
 use super::doc::{Unreadable, read};
-use super::{AT_ONCE, WATCHED, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, doc, find, settled, shown_id, view};
+use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, WATCHED, ask, doc, find, settled, shown_id, view};
 use crate::app::App;
 use crate::edit::Closing;
 use crate::library::jobs::guarded;
-use crate::library::strip::{self, Front};
-use crate::library::why;
+use crate::library::tabs::{self, Front};
+use crate::library::errors;
 use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
@@ -44,7 +44,7 @@ pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: boo
             };
             let name = d.name();
             let item = TabItem::new(d.tab(), if vertical { String::new() } else { name.clone() }).icon(&view::ICON).status(status).allow_drop_onto(false).help(d.path.display().to_string());
-            if vertical { super::super::strip::named(item, name, on == Some(d.id), k, compact) } else { item }
+            if vertical { super::super::tabs::named(item, name, on == Some(d.id), k, compact) } else { item }
         })
         .collect()
 }
@@ -61,7 +61,7 @@ pub(super) fn show(s: &mut App, id: u64) {
     if shown_id(s) != Some(id) {
         // A menu open is about the file that showed: a file opened from outside comes under it.
         crate::own_menu::close(s);
-        strip::go(s, Front::File(id));
+        tabs::go(s, Front::File(id));
     }
 }
 
@@ -136,10 +136,10 @@ pub(super) fn drop_doc(s: &mut App, id: u64) {
     let st = &mut s.library.files;
     if was {
         match st.open.get(at).or_else(|| at.checked_sub(1).and_then(|i| st.open.get(i))).map(|d| d.id) {
-            Some(next) => strip::go(s, Front::File(next)),
-            None if s.tabs.is_empty() => strip::go(s, Front::Library),
+            Some(next) => tabs::go(s, Front::File(next)),
+            None if s.tabs.is_empty() => tabs::go(s, Front::Library),
             None => {
-                strip::leave(s);
+                tabs::leave(s);
             }
         }
     }
@@ -283,7 +283,7 @@ pub(super) fn run(tx: Sender<News>, work: impl FnOnce() -> News + Send + 'static
         }
     };
     let (here, none) = (tell.clone(), failed.clone());
-    let spawned = crate::background::spawn("reference-file", move || tell(guarded(work).map_or_else(|e| failed(why::why(&e)), Some)));
+    let spawned = crate::background::spawn("reference-file", move || tell(guarded(work).map_or_else(|e| failed(errors::why(&e)), Some)));
     if let Err(e) = spawned {
         tracing::warn!("couldn't start a thread for a reference file: {e}");
         here(none(e.to_string()));

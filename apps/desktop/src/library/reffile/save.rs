@@ -5,7 +5,7 @@ use super::doc::{Content, Saving, read};
 use super::{Doc, News, ask, close, commit, doc, drop_doc, failed, find, follow, prepare, run, shown_id, window_with};
 use crate::app::App;
 use crate::edit::Closing;
-use crate::library::why::why;
+use crate::library::errors::why;
 use crate::library::{name_of, notice};
 use lanti_library::export::Target;
 use lanti_library::guard;

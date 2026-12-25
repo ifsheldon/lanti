@@ -1,11 +1,11 @@
 //! What came of each input: the item picked out, a notice, a question, or why it failed.
 
-use super::queue::{Done, Job, into};
+use super::queue::{Done, ToAdd, into};
 use super::input::{add_files, ask, enqueue, enqueue_to, is_here, shown_root};
 use super::{Adds, Question};
 use crate::library::reffile::lost_name;
-use crate::library::went::Went;
-use crate::library::{Failed, Pick, actions, name_of, notice, blank, exchange, selected, switch, trash, why};
+use crate::library::moved::Moved;
+use crate::library::{Failed, Pick, actions, by_hand, errors, exchange, name_of, notice, selected, switch, trash};
 use crate::app::App;
 use reader_i18n::t;
 use lanti_library::Collection;
@@ -24,7 +24,7 @@ pub(super) struct Failure {
 }
 
 pub(super) enum Tried {
-    Job(Box<Job>),
+    ToAdd(Box<ToAdd>),
     /// A dropped file that couldn't be read, and the collection it was dropped on.
     File(PathBuf, Collection),
 }
@@ -45,7 +45,7 @@ pub struct Away {
     pdfs: Vec<PathBuf>,
     pub(super) tally: Tally,
     /// Another arXiv version of an item there: asked when the person goes to that project.
-    pub(super) versions: Vec<(String, Job)>,
+    pub(super) versions: Vec<(String, ToAdd)>,
     pub(super) failed: Vec<Failure>,
 }
 
@@ -63,7 +63,7 @@ pub struct Tally {
 }
 
 impl Tally {
-    fn added(&mut self, job: &Job, added: &Added) {
+    fn added(&mut self, job: &ToAdd, added: &Added) {
         self.maybe.extend(added.possible_duplicates.first().map(|other| (added.key.clone(), other.clone())));
         self.lost.extend(job.req.lost.iter().map(|loss| Lost { record: usize::try_from(job.id).ok(), loss: loss.clone() }));
         self.whole |= job.whole;
@@ -77,14 +77,14 @@ impl Tally {
     }
 
     /// `root`: the project it is about.
-    fn went(&mut self, root: &Path, w: &Went) {
+    fn follow(&mut self, root: &Path, moved: &Moved) {
         for key in self.maybe.iter_mut().flat_map(|(key, other)| [key, other]) {
-            if let Some((_, What::Item(now))) = w.what(root, &What::Item(key.clone())) {
+            if let Some((_, What::Item(now))) = moved.what(root, &What::Item(key.clone())) {
                 *key = now;
             }
         }
         for (key, dir) in &mut self.there {
-            if let Some(now) = w.path(dir) {
+            if let Some(now) = moved.path(dir) {
                 (*key, *dir) = (name_of(&now), now);
             }
         }
@@ -112,21 +112,21 @@ impl Tally {
 
 impl Failure {
     /// What it was to go into, in the project at `root`, is elsewhere now perhaps.
-    fn went(&mut self, root: &Path, w: &Went) {
+    fn follow(&mut self, root: &Path, moved: &Moved) {
         match &mut self.tried {
-            Tried::Job(job) => {
-                job.went(w);
+            Tried::ToAdd(job) => {
+                job.follow(moved);
             }
-            Tried::File(_, collection) => w.follow_collection(root, collection),
+            Tried::File(_, collection) => moved.follow_collection(root, collection),
         }
     }
 }
 
 impl ShowIn {
-    pub(in crate::library) fn went(&mut self, w: &Went) {
-        self.reveal.iter_mut().chain(&mut self.pdfs).for_each(|dir| w.follow(dir));
+    pub(in crate::library) fn follow(&mut self, moved: &Moved) {
+        self.reveal.iter_mut().chain(&mut self.pdfs).for_each(|dir| moved.follow(dir));
         for job in &mut self.again {
-            job.went(w);
+            job.follow(moved);
         }
     }
 }
@@ -134,27 +134,27 @@ impl ShowIn {
 impl Adds {
     /// What was added, or couldn't be, is elsewhere now perhaps, or what it was to go into is.
     /// `root`: the project shown.
-    pub(in crate::library) fn went(&mut self, root: Option<&Path>, w: &Went) {
-        self.added.iter_mut().for_each(|dir| w.follow(dir));
+    pub(in crate::library) fn follow(&mut self, root: Option<&Path>, moved: &Moved) {
+        self.added.iter_mut().for_each(|dir| moved.follow(dir));
         if let Some(root) = root {
-            self.tally.went(root, w);
-            self.failures.iter_mut().for_each(|f| f.went(root, w));
+            self.tally.follow(root, moved);
+            self.failures.iter_mut().for_each(|f| f.follow(root, moved));
         }
-        let named = |job: &mut Job, key: &mut String| {
-            if let Some((_, What::Item(now))) = w.what(&job.root, &What::Item(key.clone())) {
+        let named = |job: &mut ToAdd, key: &mut String| {
+            if let Some((_, What::Item(now))) = moved.what(&job.root, &What::Item(key.clone())) {
                 *key = now;
             }
-            job.went(w);
+            job.follow(moved);
         };
         self.questions.iter_mut().for_each(|q| named(&mut q.job, &mut q.key));
         for u in &mut self.unsure {
-            into(w, &mut u.root, &mut u.collection);
+            into(moved, &mut u.root, &mut u.collection);
         }
         for a in &mut self.away {
-            a.added.iter_mut().chain(&mut a.pdfs).for_each(|dir| w.follow(dir));
-            a.tally.went(&a.root, w);
+            a.added.iter_mut().chain(&mut a.pdfs).for_each(|dir| moved.follow(dir));
+            a.tally.follow(&a.root, moved);
             a.versions.iter_mut().for_each(|(key, job)| named(job, key));
-            a.failed.iter_mut().for_each(|f| f.went(&a.root, w));
+            a.failed.iter_mut().for_each(|f| f.follow(&a.root, moved));
         }
     }
 }
@@ -186,7 +186,7 @@ pub fn switched(s: &mut App) {
     if !failed.is_empty() {
         st.failed = None;
     }
-    if let Some(root) = st.current.as_ref().filter(|root| st.back.ingest.borrow().has(root, st.me)) {
+    if let Some(root) = st.current.as_ref().filter(|root| st.backend.ingest.borrow().has(root, st.me)) {
         let away = away(&mut st.ingest, root);
         away.added.extend(added);
         away.tally.take_in(tally);
@@ -199,7 +199,7 @@ pub fn switched(s: &mut App) {
 /// project's again. What it asks or says of the rest is said once the last one is in.
 pub fn arrived(s: &mut App) {
     let st = &mut s.library;
-    let Some(root) = st.current.clone().filter(|root| st.back.ingest.borrow().has(root, st.me)) else { return };
+    let Some(root) = st.current.clone().filter(|root| st.backend.ingest.borrow().has(root, st.me)) else { return };
     let Some(a) = st.ingest.away.iter_mut().find(|a| a.root == root) else { return };
     let (added, failed, tally, pdfs) = (std::mem::take(&mut a.added), std::mem::take(&mut a.failed), std::mem::take(&mut a.tally), std::mem::take(&mut a.pdfs));
     st.ingest.added = added;
@@ -210,7 +210,7 @@ pub fn arrived(s: &mut App) {
 }
 
 /// Add anyway (a duplicate's notice): the same input again, forced, in the project it was for.
-pub fn again(s: &mut App, mut job: Job, _tx: &mut Tx) {
+pub fn again(s: &mut App, mut job: ToAdd, _tx: &mut Tx) {
     if shown_root(s).as_ref() != Some(&job.root) {
         return;
     }
@@ -220,7 +220,7 @@ pub fn again(s: &mut App, mut job: Job, _tx: &mut Tx) {
 }
 
 /// The same input again, now that the paper it was is gone (`News::Again`).
-pub(in crate::library) fn after_trash(s: &mut App, job: Job) {
+pub(in crate::library) fn after_trash(s: &mut App, job: ToAdd) {
     enqueue_to(s, job.root, vec![job.req], job.opts);
 }
 
@@ -245,8 +245,8 @@ pub fn retry(s: &mut App, _tx: &mut Tx) {
     let mut files: BTreeMap<Collection, Vec<PathBuf>> = BTreeMap::new();
     for f in failed {
         match f.tried {
-            Tried::Job(job) if job.root == root => enqueue(s, vec![job.req], job.opts),
-            Tried::Job(_) => {}
+            Tried::ToAdd(job) if job.root == root => enqueue(s, vec![job.req], job.opts),
+            Tried::ToAdd(_) => {}
             Tried::File(path, collection) => files.entry(collection).or_default().push(path),
         }
     }
@@ -261,7 +261,7 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
     // The same paper as one deleted here, still within its Undo or on its way: it is wanted.
     let result = match result {
         Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if trash::take_back(s, &dir) == trash::Was::Going => {
-            s.library.back.ingest.borrow_mut().wait_for_trash(dir, job);
+            s.library.backend.ingest.borrow_mut().wait_for_trash(dir, job);
             return;
         }
         // Gone since the worker saw it there: the trash was that much faster.
@@ -276,7 +276,7 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
     match result.as_ref().ok().and_then(|a| Some((&a.key, a.relocated.as_ref()?))) {
         Some((key, Err(e))) => {
             tracing::warn!("couldn't place {key}'s annotations on the new PDF: {e}");
-            s.library.failed = Some(Failed { title: t::library_couldnt_relocate(key), details: Some(why::why(e)), shown: false });
+            s.library.failed = Some(Failed { title: t::library_couldnt_relocate(key), details: Some(errors::why(e)), shown: false });
         }
         Some((key, Ok(r))) if r.unlocated > 0 => s.library.failed = Some(Failed { title: t::library_couldnt_find_annotations(r.unlocated as u64, key), details: None, shown: false }),
         _ => {}
@@ -294,7 +294,7 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
             Err(AddError::OtherVersion { key, .. }) => a.versions.push((key, job)),
             Err(AddError::Failed(e)) => {
                 tracing::warn!("couldn't add {} to {}: {e}", job.label, job.root.display());
-                a.failed.push(Failure { label: job.label.clone(), why: why::why(&e), tried: Tried::Job(Box::new(job)) });
+                a.failed.push(Failure { label: job.label.clone(), why: errors::why(&e), tried: Tried::ToAdd(Box::new(job)) });
             }
         }
         return;
@@ -307,7 +307,7 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
                 exchange::added(s, vec![a.dir.clone()]);
             }
             if ingest::is_blank(&job.req) {
-                s.library.blank.added(a.dir.clone());
+                s.library.by_hand.added(a.dir.clone());
             }
         }
         Err(AddError::Duplicate { key, dir, .. }) if job.whole => {
@@ -330,7 +330,7 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
         }
         Err(AddError::Failed(e)) => {
             tracing::warn!("couldn't add {}: {e}", job.label);
-            s.library.ingest.failures.push(Failure { label: job.label.clone(), why: why::why(&e), tried: Tried::Job(Box::new(job)) });
+            s.library.ingest.failures.push(Failure { label: job.label.clone(), why: errors::why(&e), tried: Tried::ToAdd(Box::new(job)) });
             say_failures(s);
         }
     }
@@ -349,7 +349,7 @@ pub(in crate::library) fn settle(s: &mut App, tx: &mut Tx) {
     let me = s.library.me;
     let current = s.library.current.clone();
     let over: Vec<PathBuf> = {
-        let q = s.library.back.ingest.borrow();
+        let q = s.library.backend.ingest.borrow();
         s.library.ingest.away.iter().filter(|a| !q.has(&a.root, me)).map(|a| a.root.clone()).collect()
     };
     // What was just said of another batch is added to, not replaced.
@@ -358,14 +358,14 @@ pub(in crate::library) fn settle(s: &mut App, tx: &mut Tx) {
         said |= report_away(s, &root);
     }
     let Some(root) = current else { return };
-    if s.library.back.ingest.borrow().has(&root, me) {
+    if s.library.backend.ingest.borrow().has(&root, me) {
         return;
     }
     // Taken, not looked at: this runs after every news there is, and a batch is over once. Left
     // there, whatever landed later (a Delete, a paste) selected its one item again.
     let added = std::mem::take(&mut s.library.ingest.added);
     let tally = std::mem::take(&mut s.library.ingest.tally);
-    let name = s.library.back.name_of(&root);
+    let name = s.library.backend.name_of(&root);
     let mut words = tally.words(&name);
     if tally.whole && !added.is_empty() {
         words.insert(0, t::library_added_to(added.len() as u64, &name));
@@ -379,7 +379,7 @@ pub(in crate::library) fn settle(s: &mut App, tx: &mut Tx) {
         reveal_added(s, &root, one, ready, tx);
     }
     let free = free(s, tx);
-    blank::begin(s, free, tx);
+    by_hand::begin(s, free, tx);
 }
 
 /// Whether what came of an add may take the selection, and with it the search and the keyboard:
@@ -418,7 +418,7 @@ fn report_away(s: &mut App, root: &Path) -> bool {
     let q = &mut s.library.ingest;
     let Some(at) = q.away.iter().position(|a| a.root == root) else { return false };
     let a = q.away.remove(at);
-    let name = s.library.back.name_of(root);
+    let name = s.library.backend.name_of(root);
     if let Some(f) = couldnt_add(&a.failed, Some(&name)) {
         s.library.failed = Some(f);
     }
@@ -447,7 +447,7 @@ pub struct ShowIn {
     root: PathBuf,
     reveal: Option<PathBuf>,
     pdfs: Vec<PathBuf>,
-    again: Vec<Job>,
+    again: Vec<ToAdd>,
 }
 
 /// Show (a notice about adds into another project): to it, the item selected once it's read, and

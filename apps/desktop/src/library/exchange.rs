@@ -7,8 +7,8 @@
 //! pill), over the paper too when it was asked for there.
 
 use super::jobs::Job;
-use super::went::Went;
-use super::{Failed, annotations, ask, notice, why};
+use super::moved::Moved;
+use super::{Failed, annotations, ask, errors, notice};
 use crate::app::App;
 use lanti_library::{annotate, fsio, xfdf};
 use lanti_library_pdf::exchange::{self, Differs, Source};
@@ -40,8 +40,8 @@ impl Paper {
         self.dir.join(&self.file)
     }
 
-    pub(super) fn went(&mut self, w: &Went) {
-        let Some(now) = w.path(&self.path()) else { return };
+    pub(super) fn follow(&mut self, moved: &Moved) {
+        let Some(now) = moved.path(&self.path()) else { return };
         if let Some(dir) = now.parent() {
             *self = Paper { dir: dir.to_path_buf(), key: super::name_of(dir), file: super::name_of(&now) };
         }
@@ -80,8 +80,8 @@ pub struct Exchange {
 
 impl Exchange {
     /// The papers its questions are about are elsewhere now perhaps.
-    pub(super) fn went(&mut self, w: &Went) {
-        self.marked.iter_mut().map(|(p, _)| p).chain(self.differ.iter_mut().map(|(p, ..)| p)).for_each(|p| p.went(w));
+    pub(super) fn follow(&mut self, moved: &Moved) {
+        self.marked.iter_mut().map(|(p, _)| p).chain(self.differ.iter_mut().map(|(p, ..)| p)).for_each(|p| p.follow(moved));
     }
 }
 
@@ -105,7 +105,7 @@ pub fn can_bring_own(s: &App) -> bool {
 }
 
 fn run(s: &mut App, title: &'static str, f: impl FnOnce() -> Done + Send + 'static) {
-    s.library.back.exchanging.borrow_mut().add(s.library.me, title, Job::spawn("library-exchange", f));
+    s.library.backend.exchanging.borrow_mut().add(s.library.me, title, Job::spawn("library-exchange", f));
     s.library.exchange.reading = !super::shown(s);
 }
 
@@ -129,7 +129,7 @@ fn save_marked(s: &mut App, tx: &mut Tx) {
     save(t::library_export_marked_long(), format!("{}-annotated.pdf", paper.key), ("PDF", &["pdf"]), tx, move |s, to| {
         run(s, t::library_couldnt_export_annotations(), move || {
             annotations::guard(&to).map_err(|e| e.to_string())?;
-            let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
+            let f = annotate::read(&paper.dir).map_err(|e| super::errors::why(&e))?;
             let (_, mut edit) = open(&paper.path())?;
             let done = exchange::draw_on(&mut edit, &f, &paper.file, embed).map_err(|e| e.message)?;
             // Rewritten: an update after the paper would keep what was taken off its pages.
@@ -145,9 +145,9 @@ pub fn export(s: &mut App, tx: &mut Tx) {
     save(t::library_export_xfdf_long(), format!("{}.xfdf", paper.key), ("XFDF", &["xfdf"]), tx, move |s, to| {
         run(s, t::library_couldnt_export_annotations(), move || {
             annotations::guard(&to).map_err(|e| e.to_string())?;
-            let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
+            let f = annotate::read(&paper.dir).map_err(|e| super::errors::why(&e))?;
             let out = xfdf::write(&f.annotations, &paper.file);
-            fsio::save(&to, out.xml.as_bytes()).map_err(|e| super::why::why(&e))?;
+            fsio::save(&to, out.xml.as_bytes()).map_err(|e| super::errors::why(&e))?;
             Ok(Some(News::Exported { count: out.count, left: out.unlocated + out.skipped.values().sum::<usize>(), to }))
         });
     });
@@ -218,7 +218,7 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
         let (doc, edit) = open(&paper.path())?;
         let brought = match &from {
             From::Itself => {
-                let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
+                let f = annotate::read(&paper.dir).map_err(|e| super::errors::why(&e))?;
                 exchange::bring(&edit, &inspect(&doc)?, &f.hidden(&paper.file), which)
             }
             From::File(p) if lanti_library::ingest::looks_like_pdf(p).unwrap_or(false) => {
@@ -226,14 +226,14 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
                 exchange::bring(&edit, &inspect(&doc)?, &[], which)
             }
             From::File(p) => {
-                let bytes = std::fs::read(p).map_err(|e| super::why::why_io(p, e))?;
-                Ok(xfdf::read_bytes(&bytes).map_err(|e| super::why::why(&e))?.into())
+                let bytes = std::fs::read(p).map_err(|e| super::errors::why_io(p, e))?;
+                Ok(xfdf::read_bytes(&bytes).map_err(|e| super::errors::why(&e))?.into())
             }
         };
         Ok(Some(match brought {
             Err(Differs(count)) => News::Differ { paper, from, count },
             Ok(b) => {
-                let done = exchange::import(&paper.dir, &paper.file, (&doc, &edit), b, false).map_err(|e| super::why::why(&e))?;
+                let done = exchange::import(&paper.dir, &paper.file, (&doc, &edit), b, false).map_err(|e| super::errors::why(&e))?;
                 News::Imported { paper, done }
             }
         }))
@@ -274,10 +274,10 @@ pub(super) fn bring_all(s: &mut App, papers: Vec<Paper>) {
 pub fn poll(s: &mut App) -> bool {
     let mut news = Vec::new();
     {
-        let back = &s.library.back;
-        let mut jobs = back.exchanging.borrow_mut();
-        while let Some((title, done)) = jobs.poll(s.library.me, &back.windows) {
-            news.extend(done.unwrap_or_else(|e| Err(why::why(&e))).unwrap_or_else(|why| Some(News::Failed { title, why })));
+        let backend = &s.library.backend;
+        let mut jobs = backend.exchanging.borrow_mut();
+        while let Some((title, done)) = jobs.poll(s.library.me, &backend.windows) {
+            news.extend(done.unwrap_or_else(|e| Err(errors::why(&e))).unwrap_or_else(|why| Some(News::Failed { title, why })));
         }
     }
     let any = !news.is_empty();
@@ -321,7 +321,7 @@ pub fn poll(s: &mut App) -> bool {
                 notice::show(s, t::library_came_with_annotations(papers.len() as u64), Some(notice::Action::BringIn(papers)));
             }
             News::Failed { title, why } => {
-                s.library.back.refuse();
+                s.library.backend.refuse();
                 s.library.failed = Some(Failed { title: title.to_string(), details: Some(why), shown: false });
             }
         }

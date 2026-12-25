@@ -3,13 +3,13 @@
 //! what was done last. Each has its own time, which nothing after it cuts short, and its pill
 //! says what was done, with Undo and the time left; the latest of each kind shows.
 //!
-//! The list is the back end's ([`Undos`], in `back::Back`), for a Delete is out of view in every
+//! The list is the back end's ([`Undos`], in `backend::Backend`), for a Delete is out of view in every
 //! window; the pill and its Undo are the window's it was done in. When a Delete's time is up it
-//! is carried out (`Back::pump_trash`). A take-out was done at once: only its Undo goes.
+//! is carried out (`Backend::pump_trash`). A take-out was done at once: only its Undo goes.
 
 use super::moves::{self, PutBack, Todo};
 use super::trash::{self, Batch};
-use super::went::Went;
+use super::moved::Moved;
 use super::notice;
 use crate::app::App;
 use crate::chrome::Countdown;
@@ -106,11 +106,11 @@ impl Undos {
         }
     }
 
-    pub(super) fn went(&mut self, w: &Went) {
+    pub(super) fn follow(&mut self, moved: &Moved) {
         for e in &mut self.entries {
             match &mut e.done {
-                Done::Delete(b) => b.went(w),
-                Done::TakeOut(p) => p.went(w),
+                Done::Delete(b) => b.follow(moved),
+                Done::TakeOut(p) => p.follow(moved),
             }
         }
     }
@@ -118,19 +118,19 @@ impl Undos {
 
 /// Ctrl/Cmd+Z in the library has something to take back.
 pub(super) fn can(s: &App) -> bool {
-    s.library.back.undo.borrow().of(s.library.me).next().is_some()
+    s.library.backend.undo.borrow().of(s.library.me).next().is_some()
 }
 
 /// Ctrl/Cmd+Z in the library: what was done last.
 pub(super) fn latest(s: &mut App) {
-    let id = s.library.back.undo.borrow().of(s.library.me).next_back().map(|e| e.id);
+    let id = s.library.backend.undo.borrow().of(s.library.me).next_back().map(|e| e.id);
     if let Some(id) = id {
         take_back(s, id);
     }
 }
 
 fn take_back(s: &mut App, id: u64) {
-    let Some(e) = s.library.back.undo.borrow_mut().remove(id) else { return };
+    let Some(e) = s.library.backend.undo.borrow_mut().remove(id) else { return };
     match e.done {
         Done::Delete(b) => trash::undo(s, &b),
         Done::TakeOut(p) => moves::run(s, Todo::PutBack(p)),
@@ -139,7 +139,7 @@ fn take_back(s: &mut App, id: u64) {
 
 /// Once a frame: one the pointer held, whose pill shows another now, runs on.
 pub(super) fn poll(s: &App, tx: &mut Tx) {
-    let mut undos = s.library.back.undo.borrow_mut();
+    let mut undos = s.library.backend.undo.borrow_mut();
     let shown: Vec<u64> = undos.shown(s.library.me).iter().map(|e| e.id).collect();
     for e in undos.entries.iter_mut().filter(|e| e.window == s.library.me && !shown.contains(&e.id)) {
         e.countdown.hover(false, tx);
@@ -151,12 +151,12 @@ pub(super) fn pills(s: &App, k: &Kit) -> Vec<El> {
     let pill = |e: &Entry| {
         let id = e.id;
         let hover = move |s: &mut App, over: bool, tx: &mut Tx| {
-            if let Some(e) = s.library.back.undo.borrow_mut().entries.iter_mut().find(|e| e.id == id) {
+            if let Some(e) = s.library.backend.undo.borrow_mut().entries.iter_mut().find(|e| e.id == id) {
                 e.countdown.hover(over, tx);
             }
         };
         let key = if e.is_delete() { "library-undo" } else { "library-put-back" };
         notice::hint(key, &e.words, Some((t::undo(), move |s: &mut App, _: &mut Tx| take_back(s, id))), &e.countdown, hover, k)
     };
-    s.library.back.undo.borrow().shown(s.library.me).into_iter().map(pill).collect()
+    s.library.backend.undo.borrow().shown(s.library.me).into_iter().map(pill).collect()
 }

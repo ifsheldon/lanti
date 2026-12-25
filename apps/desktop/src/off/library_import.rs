@@ -3,7 +3,7 @@
 //! src/library/import.rs.
 
 use crate::app::App;
-use crate::library::back::Back;
+use crate::library::backend::Backend;
 use crate::windows::Id;
 use rune::{El, Tx};
 use rune_kit::Kit;
@@ -25,9 +25,9 @@ pub(super) fn button(_k: &Kit) -> Option<El> {
     None
 }
 pub(super) fn layer(_s: &App, _k: &Kit, _layer: &mut Vec<El>) {}
-pub(super) fn on_quit(_back: &Back) {}
+pub(super) fn on_quit(_backend: &Backend) {}
 
-impl Back {
+impl Backend {
     pub(super) fn importing(&self, _root: &Path) -> bool {
         false
     }

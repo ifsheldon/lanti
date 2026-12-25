@@ -80,7 +80,7 @@ pub struct Form {
     pub pdf: bool,
     /// Open reference files with it too (`default_files`). Off, for the same reason.
     pub files: bool,
-    /// Install the command line and the agents' skill (`tools`).
+    /// Install the command line and the agents' skill (`cli_and_skill`).
     pub tools: bool,
     /// Go on in the background for the browser's sake (`resident`). Off: it starts with the system.
     pub stay: bool,
@@ -165,7 +165,7 @@ pub(super) fn complete(s: &mut App) -> bool {
     if had && s.library.global.as_ref() == Some(&dir) {
         return true;
     }
-    let (to, anew) = (dir.clone(), s.library.back.known().unread);
+    let (to, anew) = (dir.clone(), s.library.backend.known().unread);
     let job = Job::spawn("library-project", move || projects::use_folder(&to, true, anew));
     s.library.first.making = Some(Making { dir, had, job });
     false
@@ -175,8 +175,8 @@ pub(super) fn complete(s: &mut App) -> bool {
 fn made(s: &mut App, dir: PathBuf, had: bool, r: Result<(), Error>, tx: &mut Tx) {
     if let Err(e) = r {
         tracing::warn!("couldn't set up the library at {}: {e}", dir.display());
-        s.library.back.refuse();
-        let words = || if !had && cant_be_made(&e, &dir) { t::library_cant_make_folder().to_string() } else { t::library_couldnt_make(super::why::why(&e)) };
+        s.library.backend.refuse();
+        let words = || if !had && cant_be_made(&e, &dir) { t::library_cant_make_folder().to_string() } else { t::library_couldnt_make(super::errors::why(&e)) };
         s.library.first.error = Some(Refused::new(&e, &dir).unwrap_or_else(|| Refused { words: words(), settings: false }));
         return;
     }

@@ -12,7 +12,7 @@
 //! of settings (`config/every`), the page's own menu of default apps (`default_app`) and the
 //! updater (what stays in the background starts again after it).
 
-use super::{annotation_list, annotations, clip, columns, default_files, fields, first_run, import, ingest, network, poll, reffile, remember, titles, tools, tour};
+use super::{annotation_list, annotations, cli_and_skill, clip, columns, default_files, editing, first_run, ingest, network, poll, reffile, remember, titles, tour, zotero};
 #[cfg(not(target_arch = "wasm32"))]
 use super::resident;
 use crate::app::App;
@@ -31,7 +31,7 @@ pub const ON_DISK: bool = !cfg!(target_arch = "wasm32");
 /// A window's library.
 pub use super::state::State;
 /// What every window's library shares.
-pub use super::back::Back;
+pub use super::backend::Backend;
 /// An attachment's annotations, in its tab's edit state.
 pub use super::annotations::Mode as TabAnnotations;
 /// What another view of the document has to show of them.
@@ -48,7 +48,7 @@ pub use super::remember::Open as TabPlace;
 #[cfg(not(target_arch = "wasm32"))]
 pub use super::resident::{ARG as STAY, run as stay};
 /// The app is up: an earlier version's command and skill are brought up to this one.
-pub use super::tools::start as started;
+pub use super::cli_and_skill::start as started;
 /// A window's documents are open again: the session's reference files too, and the one that showed.
 pub use super::reffile::restore as restoring;
 /// They are all there: each tab gets its name before the first frame.
@@ -64,7 +64,7 @@ pub use super::poll::loading as busy;
 
 /// The person came to this window from another of the app's: the next launch starts with its
 /// project.
-pub use super::narrow::came_forward as window_switched;
+pub use super::rows::came_forward as window_switched;
 
 /// The person came back to the app: what they may have changed in the system since is looked at
 /// again.
@@ -80,7 +80,7 @@ pub fn app_focused(settings_open: bool) {
 pub fn holds_close(s: &mut App, how: Closing) -> bool {
     // Without its last window the app quits.
     let quits = how == Closing::Quit || s.shared.windows.count() < 2;
-    fields::holds(s, how) || reffile::holds(s, how) || quits && ingest::holds_quit(s, how)
+    editing::holds(s, how) || reffile::holds(s, how) || quits && ingest::holds_quit(s, how)
 }
 
 /// The window is closing: what is being typed in it is written, the places of its attachments are
@@ -97,7 +97,7 @@ pub fn window_closing(s: &mut App) {
 
 /// It is closed: what waited for it goes on in the window last used.
 pub fn window_closed(s: &App) {
-    s.library.back.window_closed(s.id);
+    s.library.backend.window_closed(s.id);
 }
 
 /// The app is quitting, asked of every window: what is being typed is written, the places of its
@@ -108,15 +108,15 @@ pub fn quitting(s: &mut App) {
     // The first window's to do; the others find nothing left. The trash before the rest: what it
     // forgets goes out with the remembered state's last flush.
     let until = rune::time::Instant::now() + std::time::Duration::from_secs(2);
-    s.library.back.quit_moves(until);
-    s.library.back.quit_trash(until);
-    import::on_quit(&s.library.back);
+    s.library.backend.quit_moves(until);
+    s.library.backend.quit_trash(until);
+    zotero::on_quit(&s.library.backend);
     remember::store(s).flush();
 }
 
 fn keep_what_is_open(s: &mut App) {
     poll::catch_up(s);
-    fields::settle_all(s);
+    editing::settle_all(s);
     remember::save_all(s);
 }
 
@@ -132,7 +132,7 @@ pub use super::resident::{left_to_updater as stays_after_update, takes_over as s
 /// A file is to open: true when it is a reference file, which has a tab of ours.
 pub use super::reffile::open as opening;
 /// A document's tab is to show: ours that shows gives way.
-pub use super::strip::leave as tab_switched;
+pub use super::tabs::leave as tab_switched;
 /// A document's tab is made, not yet read: an attachment opens where it was left.
 pub use super::remember::opening as tab_opening;
 /// Its document is read: an attachment's annotations are drawn before its first frame.
@@ -239,7 +239,7 @@ pub use super::ocr::{forget as recognition_forgotten, keep as page_recognized, k
 // ---- What the window draws ----
 
 /// Our tabs in the strip, before the documents'.
-pub use super::strip::{before_documents, home, move_tab, select_tab, step_tab, tab_items, tab_name, tab_shown, window_title};
+pub use super::tabs::{before_documents, home, move_tab, select_tab, step_tab, tab_items, tab_name, tab_shown, window_title};
 /// Those of them that close, the reference files'.
 pub use super::reffile::{close_tab, count as reference_tabs};
 /// The body while one of them shows, and the reading shelf, which a new tab is.
@@ -255,7 +255,7 @@ pub use super::annotation_list::{count as note_count, sidebar as notes_sidebar};
 /// Settings ▸ General: the Library section, the command line and the agents' skill, and what may
 /// use the network.
 pub fn settings(s: &App, k: &Kit) -> El {
-    col().w_full().gap(24.0).child(first_run::settings(s, k)).child(tools::settings(k)).child(network::settings(k))
+    col().w_full().gap(24.0).child(first_run::settings(s, k)).child(cli_and_skill::settings(k)).child(network::settings(k))
 }
 
 /// The rows under the default app's in Settings.
@@ -273,15 +273,15 @@ pub mod edit_mode {
 pub mod commands {
     pub use crate::library::actions::{add_command as add, can_add, can_delete, can_undo, copy_bibtex, copy_key, delete_selected as delete, export_bib, has_selection, import_folder, import_zotero, undo_latest as undo};
     pub use crate::library::annotations::active as can_edit_pdf;
-    pub use crate::library::blank::{add as new_item, name as item_kind};
+    pub use crate::library::by_hand::{add as new_item, name as item_kind};
     pub use crate::library::clip::{can_paste, can_paste_link, can_take, copy, cut, paste_command as paste, paste_link_command as paste_link};
     pub use crate::library::collections::{can_create as can_add_collection, new_command as new_collection};
     pub use crate::library::edit_mode::toggle as edit_pdf;
     pub use crate::library::exchange::{bring_own as bring_own_annotations, can as can_exchange, can_bring_own, export as export_xfdf, import as import_annotations, marked as export_marked};
-    pub use crate::library::narrow::{focus_search as search, searchable as can_search};
+    pub use crate::library::rows::{focus_search as search, searchable as can_search};
     pub use crate::library::projects::{can_switch as can_switch_project, switch_project};
     pub use crate::library::shelf::{show as show_shelf, shown as shelf_shown};
-    pub use crate::library::strip::{show, shown};
+    pub use crate::library::tabs::{show, shown};
     pub use crate::library::tour::{again as tips, can_show as can_show_tips};
     pub use crate::library::trash::words::{MOVE, UNDO};
     pub use crate::library::welcome::again as welcome;
