@@ -223,6 +223,8 @@ pub(super) fn search_field(edit: &rune::TextEdit, key: &'static str, words: &str
     text_input(edit, k.ty.ui)
         .key(key)
         .single_line()
+        // What a person would look for; a book pasted here held the window for seconds.
+        .max_len(1000)
         .label(words)
         .placeholder(words.to_string(), c.text_faint)
         .grow(1.0)
