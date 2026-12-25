@@ -194,7 +194,7 @@ impl Service {
         let kept = s.items.iter().any(|i| i.record.is_some());
         drop(s);
         if !kept && !matches!(&r, Ok(r) if r.status < 300) {
-            self.sessions.forget(id);
+            self.sessions.forget(id, session);
         }
         r
     }

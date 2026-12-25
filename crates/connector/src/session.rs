@@ -170,8 +170,13 @@ impl Sessions {
         Some(found)
     }
 
-    /// Nothing came of it: the same id may try again.
-    pub fn forget(&self, id: &str) {
-        lock(&self.all).remove(id);
+    /// Nothing came of `session`, which is `id`'s: the same id may try again. One that the same
+    /// request, sent again, waits for stays, for what that comes to.
+    pub fn forget(&self, id: &str, session: Arc<Mutex<Session>>) {
+        let mut all = lock(&self.all);
+        drop(session);
+        if all.get(id).is_some_and(|slot| Arc::strong_count(&slot.session) == 1) {
+            all.remove(id);
+        }
     }
 }
