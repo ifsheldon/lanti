@@ -135,7 +135,7 @@
  			'data-single-file-hidden-frame': ''
  		}, {
  			position: 'fixed',
-@@ -256,14 +267,17 @@
+@@ -256,14 +267,19 @@
  			border: "none",
  			padding: "none",
  			margin: "initial",
@@ -149,13 +149,15 @@
  			maxHeight: '90vh' 
  		});
  		var iframe = zoteroFrame.frame;
++		// The browser's toolbar is on the other side
++		if (Zotero.getString('lanti_language') == 'ar') Object.assign(iframe.style, { left: '8px', right: 'unset' });
 +		if (Zotero.savedPage) {
 +			Object.assign(iframe.style, { position: 'static', width: '100%', maxWidth: 'none', maxHeight: 'none' });
 +		}
  	
  		// Keep track of clicks on the window so that when the iframe document is blurred we can
  		// distinguish between a click on the document and switching to another window
-@@ -292,71 +306,22 @@
+@@ -292,71 +308,22 @@
  		
  		// Adjust iframe height when inner document is resized
  		addMessageListener('progressWindowIframe.resized', function(data) {
@@ -239,7 +241,7 @@
  		
  		// Keep track of when the mouse is over the popup, for various purposes
  		addMessageListener('progressWindowIframe.mouseenter', handleMouseEnter);
-@@ -367,11 +332,14 @@
+@@ -367,11 +334,14 @@
  		
  		addMessageListener('progressWindowIframe.blurred', async function() {
  			blurred = true;
@@ -254,7 +256,7 @@
  				hideFrame();
  			}
  		});
-@@ -387,9 +355,10 @@
+@@ -387,9 +357,10 @@
  
  	/**
  	 * Shows the frame (initializing it if necessary)
@@ -266,7 +268,7 @@
  		let iframe
  		if (!frameInitialized) {
  			frameInitialized = true;
-@@ -399,24 +368,11 @@
+@@ -399,24 +370,11 @@
  		}
  		// If the frame has been hidden since we started to open it, don't make it visible
  		if (!frameIsHidden) {
@@ -293,7 +295,7 @@
  		return iframe;
  	}
  	
-@@ -428,7 +384,8 @@
+@@ -428,7 +386,8 @@
  		// (e.g., when displaying the Select Items window) we can skip displaying it
  		frameIsHidden = false;
  		
@@ -303,7 +305,7 @@
  		if (typeof filesEditable != "undefined") {
  			isFilesEditable = filesEditable;
  		}
-@@ -442,17 +399,25 @@
+@@ -442,17 +401,25 @@
  				// but is enabled when a save finishes, so we have to redisable it for a new session.)
  				closeOnLeave = false;
  				lastSuccessfulTarget = null;
@@ -331,7 +333,7 @@
  		}
  		
  		return true;
-@@ -490,8 +455,10 @@
+@@ -490,8 +457,10 @@
  		showFrame();
  	});
  	
@@ -343,7 +345,7 @@
  		if (!isTabFocused) {
  			// Don't queue hiding the progress bar if the save finished when the tab was not focused,
  			// so that when the user switches to it they can review the save.
-@@ -499,28 +466,31 @@
+@@ -499,28 +468,31 @@
  			// iframe mouseLeave event is automatically fired, and either way we don't want the progress window
  			// to be displayed forever.
  			closeOnLeave = 8000;

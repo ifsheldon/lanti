@@ -477,7 +477,7 @@
 +	renderPlace() {
 +		if (this.choosing()) return this.renderHeadlineSelect();
 +		if (!this.state.target || this.nothingNew() || this.failure()) return "";
-+		return <span className="ProgressWindow-place">{this.state.target.name}</span>;
++		return <span className="ProgressWindow-place" dir="auto">{this.state.target.name}</span>;
 +	}
 +
  	renderHeadlineSelect() {
@@ -596,9 +596,12 @@
  			</div>
  		);
  	}
-@@ -957,15 +1105,14 @@
+@@ -955,17 +1103,16 @@
+ 			},
+ 			item.parentItem && {
  				marginTop: "4px",
- 				marginLeft: "12px"
+-				marginLeft: "12px"
++				marginInlineStart: "12px"
  			},
 -			item.failed && {
 -				opacity: "1",
@@ -633,7 +636,7 @@
  				<div className="ProgressWindow-itemIcon" style={iconStyle}></div>
  				<div className="ProgressWindow-itemText">
 -					{item.title}
-+					<div className="ProgressWindow-itemTitle">
++					<div className="ProgressWindow-itemTitle" dir="auto">
 +						{item.failed ? Zotero.getString('lanti_pdfFailed') : item.title}
 +					</div>
 +					{this.renderReport(item)}
@@ -699,7 +702,7 @@
 +				{possibleDuplicates?.length ? note(Zotero.getString('lanti_maybeDuplicate', possibleDuplicates.join(', '))) : ""}
 +				{key
 +					? <div className="ProgressWindow-keyRow">
-+						<button className="ProgressWindow-key" title={Zotero.getString('lanti_copyKey')}
++						<button className="ProgressWindow-key" dir="auto" title={Zotero.getString('lanti_copyKey')}
 +								aria-label={`${Zotero.getString('lanti_copyKey')}: ${key}`}
 +								onClick={() => this.copyKey(item)}>{key}</button>
 +						<span className="ProgressWindow-copied" role="status">
@@ -820,6 +823,22 @@
  		};
  		return <div className="ProgressWindow-targetIcon" style={style} />;
  	}
+@@ -1255,13 +1455,13 @@
+ 					}
+ 					
+ 					return (
+-						<div className={className} style={{marginLeft: depth * 5 + "px"}}>
++						<div className={className} style={{marginInlineStart: depth * 5 + "px"}}>
+ 							{/* Add toggle on arrow click, since we disabled it in tree.js for
+ 							    clicking on the row itself. If the tree is updated to have less
+ 							    annoying behavior, this can be reverted. */}
+ 							<span onClick={() => this.props.onRowToggle(item.id)}>{arrow}</span>
+ 							<TargetIcon type={getTargetType(item.id)} />
+-							<span className="tree-item-label">{item.name}</span>
++							<span className="tree-item-label" dir="auto">{item.name}</span>
+ 						</div>
+ 					);
+ 				},
 @@ -1293,7 +1493,6 @@
  		this.selectedTagActiveIndex = 0;
  		this.isClickingTag = false;
@@ -872,7 +891,7 @@
  		let hasActiveDescendant = willShowAutocomplete && this.state.currentTagIndex >= 0;
  		
  		return (
-@@ -1474,13 +1673,17 @@
+@@ -1474,16 +1673,20 @@
  				<div
  					className="ProgressWindow-tagsRow"
  					tabIndex={this.props.selectedTags.size ? 0 : -1}
@@ -891,7 +910,11 @@
 +							aria-selected={this.selectedTagActiveIndex === index}
  							aria-label={tag}
  							aria-description={Zotero.getString('progressWindow_removeTag')}>
- 							<span className="ProgressWindow-tagLabel" aria-hidden="true"> {tag} </span>
+-							<span className="ProgressWindow-tagLabel" aria-hidden="true"> {tag} </span>
++							<span className="ProgressWindow-tagLabel" dir="auto" aria-hidden="true"> {tag} </span>
+ 							<span
+ 								className="ProgressWindow-removeTag"
+ 								onClick={() => this.removeTag(tag)}>
 @@ -1503,17 +1706,18 @@
  						aria-autocomplete="list"
  						value={this.state.tagsInput}
