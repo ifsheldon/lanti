@@ -76,7 +76,7 @@ impl Ingest<'_> {
             Some(_) => {}
             // The first fetch of a file ingest couldn't download: from now on these bytes are it.
             // A page to sign in at, taken for the paper, would have the paper refused for ever.
-            None if item::is_pdf_name(name) && !super::looks_like_pdf(&tmp) => {
+            None if item::is_pdf_name(name) && !super::looks_like_pdf(&tmp)? => {
                 return Err(Error::new("not_a_pdf", format!("{url} didn't give a PDF")).at(&target));
             }
             None => {

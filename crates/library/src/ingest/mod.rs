@@ -606,7 +606,7 @@ fn pdf_hash(path: &Path) -> Result<String> {
     if !path.is_file() {
         return Err(Error::new("invalid_argument", format!("{} isn't a file", path.display())).at(path));
     }
-    if !looks_like_pdf(path) {
+    if !looks_like_pdf(path)? {
         return Err(Error::new("not_a_pdf", format!("{} isn't a PDF", path.display())).at(path));
     }
     lock::hash_file(path).map_err(|e| Error::io(path, e))

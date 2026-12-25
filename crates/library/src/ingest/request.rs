@@ -66,7 +66,7 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
         }
         let pdf = || Ok(vec![Request { label: arg.to_string(), input: Input::Pdf(path.to_path_buf()), lost: Vec::new() }]);
         let size = std::fs::metadata(path).map_err(|e| Error::io(path, e))?.len();
-        if ext.as_deref() == Some("pdf") || size > MAX_REFERENCE_BYTES || looks_like_pdf(path) {
+        if ext.as_deref() == Some("pdf") || size > MAX_REFERENCE_BYTES || looks_like_pdf(path)? {
             return pdf();
         }
         let bytes = std::fs::read(path).map_err(|e| Error::io(path, e))?;
@@ -113,7 +113,7 @@ pub fn is_blank(r: &Request) -> bool {
 /// Whether [`classify`] took a file for a PDF only because nothing says what it is: adding it
 /// would fail.
 pub fn unsure(r: &Request) -> bool {
-    matches!(&r.input, Input::Pdf(p) if !looks_like_pdf(p))
+    matches!(&r.input, Input::Pdf(p) if looks_like_pdf(p).is_ok_and(|is| !is))
 }
 
 /// Text that is a reference file's (pasted, or on stdin): every record, `label` naming the

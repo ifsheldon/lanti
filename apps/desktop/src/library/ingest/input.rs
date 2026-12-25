@@ -191,7 +191,7 @@ pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
     let (key, collection, bare) = (item.key.clone(), beside(s, item), item.wants_pdf());
     if let [one] = files
         && bare
-        && lanti_library::ingest::looks_like_pdf(one)
+        && lanti_library::ingest::looks_like_pdf(one).unwrap_or(false)
     {
         let req = Request { label: one.to_string_lossy().into_owned(), input: Input::Pdf(one.clone()), lost: Vec::new() };
         enqueue(s, vec![req], AddOptions { to: Some(key), ..AddOptions::default() });

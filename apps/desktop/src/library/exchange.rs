@@ -228,7 +228,7 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
                 let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
                 pdf(&doc, &edit, &f.hidden(&paper.file))?
             }
-            From::File(p) if lanti_library::ingest::looks_like_pdf(p) => {
+            From::File(p) if lanti_library::ingest::looks_like_pdf(p).unwrap_or(false) => {
                 let (doc, edit) = open(p)?;
                 pdf(&doc, &edit, &[])?
             }

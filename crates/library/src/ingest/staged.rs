@@ -98,11 +98,13 @@ fn remove_path(p: PathBuf) {
     removed.unwrap_or_default();
 }
 
-/// A PDF's header in its first kilobyte (where readers accept it).
-pub fn looks_like_pdf(path: &Path) -> bool {
+/// A PDF's header in its first kilobyte (where readers accept it). An error when it can't be read:
+/// what the system says of it, not that it is no PDF, is then what to tell.
+pub fn looks_like_pdf(path: &Path) -> Result<bool> {
     let mut head = Vec::with_capacity(1024);
     // `read_to_end` reads on after a short read and an interrupted one.
-    std::fs::File::open(path).and_then(|f| f.take(1024).read_to_end(&mut head)).is_ok() && head.windows(5).any(|w| w == b"%PDF-")
+    std::fs::File::open(path).and_then(|f| f.take(1024).read_to_end(&mut head)).map_err(|e| Error::io(path, e))?;
+    Ok(head.windows(5).any(|w| w == b"%PDF-"))
 }
 
 /// Copy `src` to a new file `dst` (a clone where the file system makes one: `crate::clone`) and
