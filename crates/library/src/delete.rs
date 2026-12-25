@@ -153,7 +153,8 @@ impl Plan {
         // As it is now: an item linked elsewhere since the plan was made stays, there.
         let now = scan::folders(&self.project);
         let put = |dir: &Path| {
-            // One being written is waited for, and goes with what was written.
+            // An item being written is waited for, and goes with what was written. Not one in a
+            // collection that goes whole: what is written to it then goes along or fails.
             let _item = guard::item(dir)?;
             trash.put(dir)
         };

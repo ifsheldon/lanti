@@ -4,8 +4,7 @@
 //! are the truth; this crate reads them, checks them and changes them atomically, keeping what
 //! it doesn't understand.
 //!
-//! The product's name never appears here: the caller passes the marker file's name
-//! (`brand::PROJECT_FILE`) and the registry's path.
+//! The caller passes the marker file's name (`brand::PROJECT_FILE`) and the registry's path.
 //!
 //! What the app needs next is public: [`Item::load`] reloads one item when its files change,
 //! [`item::write_bib`] and its siblings write one item's files, [`edit`] makes the details
