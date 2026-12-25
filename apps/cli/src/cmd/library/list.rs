@@ -6,11 +6,15 @@ use crate::out::{Fail, emit, print_json};
 use crate::{Global, brand};
 use clap::Args;
 use lanti_library::columns::{Column, DateRange};
+use lanti_library::facet::{Facet, Picked, Value};
+use lanti_library::listing::{Attached, listing};
+use lanti_library::reading::ReadingStatus;
 use lanti_library::registry::KnownProject;
 use lanti_library::search::Filter;
 use lanti_library::{Item, Library, Project, search};
 use schemars::JsonSchema;
 use serde::Serialize;
+use std::cell::OnceCell;
 
 #[derive(Args, Debug)]
 pub struct ListArgs {
@@ -20,9 +24,36 @@ pub struct ListArgs {
     /// Only items with this tag (repeat: all of them).
     #[arg(long = "tag", value_name = "TAG")]
     pub tags: Vec<String>,
-    /// Only items with an author or editor whose name contains this (case and accents ignored).
+    /// Only items with this tag, case ignored (repeat: any of them).
+    #[arg(long, value_name = "TAG")]
+    pub any_tag: Vec<String>,
+    /// Only items with an author or editor whose name contains this (case and accents ignored, Chinese by pinyin too; repeat: any of them).
     #[arg(long, value_name = "TEXT")]
-    pub author: Option<String>,
+    pub author: Vec<String>,
+    /// Only items whose venue (journal, proceedings...) contains this (compared as --author; repeat: any of them).
+    #[arg(long, value_name = "TEXT")]
+    pub venue: Vec<String>,
+    /// Only items whose publisher (or school, or institution) contains this (compared as --author; repeat: any of them).
+    #[arg(long, value_name = "TEXT")]
+    pub publisher: Vec<String>,
+    /// Only items of this BibTeX type (`article`), case ignored (repeat: any of them).
+    #[arg(long = "type", value_name = "TYPE")]
+    pub kind: Vec<String>,
+    /// Only items in this language, as ref.bib writes it, case ignored (repeat: any of them).
+    #[arg(long, value_name = "LANGUAGE")]
+    pub language: Vec<String>,
+    /// Only items with a PDF, without one, or whose PDF is listed in lock.toml but isn't there (repeat: any of them).
+    #[arg(long, value_name = "WHICH", value_parser = ["yes", "no", "missing"])]
+    pub pdf: Vec<String>,
+    /// Only items with annotations, or without.
+    #[arg(long, value_name = "WHICH", value_parser = ["yes", "no"])]
+    pub annotations: Vec<String>,
+    /// Only items the app shows with this reading status (repeat: any of them; by the app's state store, an error without one).
+    #[arg(long, value_name = "STATUS", value_parser = ReadingStatus::ALL.map(ReadingStatus::as_str))]
+    pub status: Vec<String>,
+    /// Only items without this: `author` (nor editor), `venue`, `tags`, or any BibTeX field (`doi`; repeat: any of them).
+    #[arg(long, value_name = "FIELD", value_parser = field)]
+    pub without: Vec<String>,
     /// Only items from this year or range: 2017, 2015-2018, 2015-, -2018.
     #[arg(long, value_name = "YEARS", allow_hyphen_values = true)]
     pub year: Option<String>,
@@ -41,7 +72,7 @@ pub struct ListArgs {
     /// Only items whose paper was last opened in the app in this time (by this computer's time zone and the app's state store; an error without one).
     #[arg(long, value_name = "DATES")]
     pub last_read: Option<String>,
-    /// Only items the app shows as unread (by the app's state store; an error without one).
+    /// The same as --status unread.
     #[arg(long)]
     pub unread: bool,
 }
@@ -61,6 +92,37 @@ pub struct SearchArgs {
     /// Search every project in the registry, not just this one.
     #[arg(long)]
     pub all_projects: bool,
+}
+
+/// `--without`'s value.
+fn field(s: &str) -> Result<String, String> {
+    match s {
+        // As --tag has it: no entry has a field of this name.
+        "tag" => Ok("tags".into()),
+        s if lanti_library::kind::is_field_name(s) => Ok(s.to_ascii_lowercase()),
+        _ => Err("give `author`, `venue`, `tags` or the name of a BibTeX field".into()),
+    }
+}
+
+impl ListArgs {
+    /// The values asked for whole.
+    fn picked(&self) -> Vec<Picked> {
+        let texts = |facet, given: &[String]| Picked::any(facet, given.iter().cloned().map(Value::Text).collect());
+        let pdf = self.pdf.iter().map(|w| match w.as_str() {
+            "yes" => Attached::OnDisk,
+            "no" => Attached::None,
+            _ => Attached::Missing,
+        });
+        let unread = self.unread.then_some(ReadingStatus::Unread);
+        vec![
+            texts(Facet::Tags, &self.any_tag),
+            texts(Facet::ItemType, &self.kind),
+            texts(Facet::Language, &self.language),
+            Picked::any(Facet::Pdf, pdf.map(Value::Pdf).collect()),
+            Picked::any(Facet::Annotations, self.annotations.iter().map(|w| Value::Annotated(w == "yes")).collect()),
+            Picked::any(Facet::Status, self.status.iter().filter_map(|s| ReadingStatus::parse(s)).chain(unread).map(Value::Status).collect()),
+        ]
+    }
 }
 
 /// `lanti.lib-list/1`
@@ -89,19 +151,25 @@ pub(super) fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     if let Some(parts) = collection.as_ref().filter(|c| !c.is_empty() && !lib.collections.contains(c)) {
         return Err(fail(lanti_library::collection::missing(&p, parts)));
     }
-    let filter = Filter { collection, tags: a.tags.clone(), author: a.author.clone(), dates };
-    // The reading status, when the app's state store is there: wanted by --unread, else only
+    let words = |given: &[String]| given.iter().map(|t| search::query_words(t)).collect();
+    let filter = Filter { collection, tags: a.tags.clone(), author: words(&a.author), venue: words(&a.venue), publisher: words(&a.publisher), without: a.without.clone(), dates, picked: a.picked() };
+    // The reading status, when the app's state store is there: wanted by --status, else only
     // reported (without it the items list all the same).
     let statuses = match super::store::Statuses::read(&[&p.root]) {
         Ok(s) => Some(s),
-        Err(e) if a.unread || a.last_read.is_some() => return Err(e.hint("--unread and --last-read need what the app keeps of reading; without them the items list without it")),
+        Err(e) if a.unread || !a.status.is_empty() || a.last_read.is_some() => return Err(e.hint("--status, --unread and --last-read need what the app keeps of reading; without them the items list without it")),
         Err(_) => None,
     };
     let status = |i: &Item| statuses.as_ref().and_then(|s| s.of(i));
     let last_read = |i: &Item| statuses.as_ref().and_then(|s| s.last_read(i));
-    let items: Vec<&Item> = lib.items.iter().filter(|i| filter.matches(i, last_read) && (!a.unread || status(i) == Some(lanti_state::ReadingStatus::Unread))).collect();
+    // A row is several µs, so only for the items a condition needs one of.
+    let kept = |i: &Item| {
+        let row = OnceCell::new();
+        filter.matches(i, || row.get_or_init(|| listing(i)), last_read, status)
+    };
+    let items: Vec<&Item> = lib.items.iter().filter(|i| kept(i)).collect();
     if g.json {
-        let summaries = items.iter().map(|i| ItemSummary { status: status(i).map(lanti_state::ReadingStatus::as_str), last_read: last_read(i).map(lanti_library::time::format_utc), ..summary(i) }).collect();
+        let summaries = items.iter().map(|i| ItemSummary { status: status(i).map(ReadingStatus::as_str), last_read: last_read(i).map(lanti_library::time::format_utc), ..summary(i) }).collect();
         return print_json(&LibListDoc { schema: schema("lib-list"), project: project_doc(&p), count: items.len(), items: summaries });
     }
     let width = items.iter().map(|i| i.key.len()).max().unwrap_or(0);
@@ -151,7 +219,6 @@ fn open_known(kp: &KnownProject) -> lanti_library::Result<Project> {
 /// The app's reading shelf, by the library's own rule (`lanti_library::shelf`).
 pub(super) fn shelf(a: &ShelfArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     use lanti_library::shelf::Paper;
-    use lanti_state::ReadingStatus;
     let projects = if a.all_projects {
         // One that can't be read has no row, as in the app.
         registry()?.projects().iter().filter_map(|kp| open_known(kp).ok()).collect()

@@ -358,7 +358,7 @@ impl State {
         // one picked any more, when that collection was all that put it there.
         let within = self.pick.parts().unwrap_or_default();
         let root = &d.lib.project.root;
-        self.visible = self.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], last_read) && lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir)) && !trash.leaves(root, &d.lib.items[i], &within)).collect();
+        self.visible = self.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], || &d.rows[i], last_read, |_| None) && lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir)) && !trash.leaves(root, &d.lib.items[i], &within)).collect();
         self.shown_at.clear();
         self.shown_at.resize(d.rows.len(), u32::MAX);
         for (at, &i) in self.visible.iter().enumerate() {
