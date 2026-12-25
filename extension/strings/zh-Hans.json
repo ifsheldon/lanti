@@ -139,7 +139,7 @@
 	"permissions_siteAccess_message_domain_safari": "<p>请打开 Safari 的设置，在上方选<b>网站</b>，在边栏选<b>$1</b>，把 $2 设为<b>允许</b>。</p>",
 	"permissions_siteAccess_message_domains_allHosts_safari": "<p>请打开 Safari 的设置，在上方选<b>网站</b>，在边栏选<b>$1</b>，把 $2 设为<b>允许</b>，再把<b>其他网站</b>也设为<b>允许</b>。</p>",
 	"permissions_siteAccess_message_nativePrompt_safari": "<p>Safari 接下来可能会问是否允许访问。请选<b>始终允许</b>。</p>",
-	"permissions_siteAccess_message_allHosts_nativePrompt_safari": "<p>要让兰亭连接器的功能完整（按每个网页更新保存按钮、保存更可靠、经过代理跳转），请在同一个对话框里勾选<b>对其他网站也记住</b>，允许它在所有网站上运行。</p>",
+	"permissions_siteAccess_message_allHosts_nativePrompt_safari": "<p>要让兰亭连接器的功能完整（按每个网页更新保存按钮、保存更可靠、经过代理跳转），请在同一个对话框里勾选<b>针对其他网站记住</b>，允许它在所有网站上运行。</p>",
 	"extensionIsDisabled": "兰亭连接器在这个页面上不可用",
 	"extensionIsDisabled_fileURL": "兰亭连接器在本机文件的页面上不可用",
 	"extensionIsDisabled_extensionPage": "兰亭连接器在扩展的页面上不可用",

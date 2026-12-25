@@ -140,7 +140,7 @@
 	"permissions_siteAccess_message_domain_safari": "<p>請打開 Safari 的設定，在上方選<b>網站</b>，在側邊欄選<b>$1</b>，把 $2 設為<b>允許</b>。</p>",
 	"permissions_siteAccess_message_domains_allHosts_safari": "<p>請打開 Safari 的設定，在上方選<b>網站</b>，在側邊欄選<b>$1</b>，把 $2 設為<b>允許</b>，再把<b>其他網站</b>也設為<b>允許</b>。</p>",
 	"permissions_siteAccess_message_nativePrompt_safari": "<p>Safari 接下來可能會問是否允許存取。請選<b>永遠允許</b>。</p>",
-	"permissions_siteAccess_message_allHosts_nativePrompt_safari": "<p>要讓蘭亭連接器的功能完整（依每個網頁更新儲存按鈕、儲存更可靠、經過代理伺服器轉址），請在同一個對話框裡勾選<b>對其他網站也記住</b>，允許它在所有網站上執行。</p>",
+	"permissions_siteAccess_message_allHosts_nativePrompt_safari": "<p>要讓蘭亭連接器的功能完整（依每個網頁更新儲存按鈕、儲存更可靠、經過代理伺服器轉址），請在同一個對話框裡勾選<b>記住其他網站的選擇</b>，允許它在所有網站上執行。</p>",
 	"extensionIsDisabled": "蘭亭連接器在這個頁面上無法使用",
 	"extensionIsDisabled_fileURL": "蘭亭連接器在本機檔案的頁面上無法使用",
 	"extensionIsDisabled_extensionPage": "蘭亭連接器在擴充功能的頁面上無法使用",

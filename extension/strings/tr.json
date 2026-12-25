@@ -141,7 +141,7 @@
 	"permissions_siteAccess_message_domain_safari": "<p>Safari ayarlarını açın, üstte <b>Web Siteleri</b>, kenar çubuğunda <b>$1</b> öğesini seçin ve $2 için <b>İzin Ver</b>’i seçin.</p>",
 	"permissions_siteAccess_message_domains_allHosts_safari": "<p>Safari ayarlarını açın, üstte <b>Web Siteleri</b>, kenar çubuğunda <b>$1</b> öğesini seçin ve $2 ile <b>Diğer web siteleri</b> için <b>İzin Ver</b>’i seçin.</p>",
 	"permissions_siteAccess_message_nativePrompt_safari": "<p>Safari şimdi bu erişime izin verilip verilmeyeceğini sorabilir. <b>Her Zaman İzin Ver</b>’i seçin.</p>",
-	"permissions_siteAccess_message_allHosts_nativePrompt_safari": "<p>Lanti Bağlayıcısı her sayfaya uygun kaydetme düğmesi, daha güvenilir kaydetme ve vekil sunucudan geçirme dahil tüm özellikleriyle çalışsın diye tüm web sitelerinde çalışmasına izin verin: aynı pencerede <b>Diğer web siteleri için hatırla</b>’yı işaretleyin.</p>",
+	"permissions_siteAccess_message_allHosts_nativePrompt_safari": "<p>Lanti Bağlayıcısı her sayfaya uygun kaydetme düğmesi, daha güvenilir kaydetme ve vekil sunucudan geçirme dahil tüm özellikleriyle çalışsın diye tüm web sitelerinde çalışmasına izin verin: aynı pencerede <b>Diğer web siteleri için anımsa</b>’yı işaretleyin.</p>",
 	"lanti_config_warning": "Bu ayarları değiştirmek uzantının çalışmamasına veya daha az güvenli olmasına yol açabilir. Yalnızca neyi değiştirdiğinizden eminseniz devam edin.",
 	"lanti_config_name": "Ayar",
 	"lanti_config_value": "Değer",

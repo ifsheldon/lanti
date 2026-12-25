@@ -139,7 +139,7 @@
 	"permissions_siteAccess_message_domain_safari": "<p>Ouvrez les réglages de Safari, choisissez <b>Sites web</b> en haut et <b>$1</b> dans la barre latérale, puis réglez $2 sur <b>Autoriser</b>.</p>",
 	"permissions_siteAccess_message_domains_allHosts_safari": "<p>Ouvrez les réglages de Safari, choisissez <b>Sites web</b> en haut et <b>$1</b> dans la barre latérale, puis réglez $2 et <b>Autres sites web</b> sur <b>Autoriser</b>.</p>",
 	"permissions_siteAccess_message_nativePrompt_safari": "<p>Safari va peut-être demander s’il faut autoriser cet accès. Choisissez <b>Toujours autoriser</b>.</p>",
-	"permissions_siteAccess_message_allHosts_nativePrompt_safari": "<p>Pour que Lanti Connector fonctionne entièrement, avec un bouton d’enregistrement adapté à chaque page, un enregistrement plus fiable et le passage par les proxys, autorisez-le sur tous les sites web : cochez <b>Retenir pour les autres sites web</b> dans la même fenêtre.</p>",
+	"permissions_siteAccess_message_allHosts_nativePrompt_safari": "<p>Pour que Lanti Connector fonctionne entièrement, avec un bouton d’enregistrement adapté à chaque page, un enregistrement plus fiable et le passage par les proxys, autorisez-le sur tous les sites web : cochez <b>Mémoriser pour les autres sites web</b> dans la même fenêtre.</p>",
 	"extensionIsDisabled": "Lanti Connector n’est pas disponible sur cette page",
 	"extensionIsDisabled_fileURL": "Lanti Connector n’est pas disponible pour les URL de fichiers",
 	"extensionIsDisabled_extensionPage": "Lanti Connector n’est pas disponible sur les pages d’extensions",

@@ -139,7 +139,7 @@
 	"permissions_siteAccess_message_domain_safari": "<p>Abra os ajustes do Safari, escolha <b>Sites</b> no alto e <b>$1</b> na barra lateral, e mude $2 para <b>Permitir</b>.</p>",
 	"permissions_siteAccess_message_domains_allHosts_safari": "<p>Abra os ajustes do Safari, escolha <b>Sites</b> no alto e <b>$1</b> na barra lateral, e mude $2 e <b>Outros sites</b> para <b>Permitir</b>.</p>",
 	"permissions_siteAccess_message_nativePrompt_safari": "<p>O Safari pode perguntar agora se você permite esse acesso. Escolha <b>Permitir Sempre</b>.</p>",
-	"permissions_siteAccess_message_allHosts_nativePrompt_safari": "<p>Para que o Lanti Connector funcione por completo, com o botão de salvar adaptado a cada página, um salvamento mais confiável e a passagem por proxies, permita que ele funcione em todos os sites: marque <b>Lembrar para outros sites</b> na mesma janela.</p>",
+	"permissions_siteAccess_message_allHosts_nativePrompt_safari": "<p>Para que o Lanti Connector funcione por completo, com o botão de salvar adaptado a cada página, um salvamento mais confiável e a passagem por proxies, permita que ele funcione em todos os sites: marque <b>Memorizar para outros sites</b> na mesma janela.</p>",
 	"extensionIsDisabled": "O Lanti Connector não está disponível nesta página",
 	"extensionIsDisabled_fileURL": "O Lanti Connector não está disponível em URLs de arquivos",
 	"extensionIsDisabled_extensionPage": "O Lanti Connector não está disponível em páginas de extensões",
