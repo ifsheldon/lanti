@@ -24,7 +24,8 @@ ui=$(cargo tree -q --no-dedupe -p reader-core -p "$LOWER-library" -p "$LOWER-ref
 
 # 2. The product's name (NAME_ZH_* too) and bundle id are spelled in apps/desktop/src/brand.rs only (and the CLI's
 # name in its Cargo.toml): no string literal in Rust, no message in a
-# locale, and nothing (comments too) in the scripts, which read scripts/brand.sh.
+# locale, and nothing (comments too) in the scripts, which read scripts/brand.sh. scripts/site is left
+# out: the website's words and page templates, which say the name as the pages in site/ do.
 # The library is ours, not upstream's: its crates, its schema names and its environment variable
 # carry the name, so its code and its tests are left out of the Rust check.
 ours=(':!crates/library' ':!crates/ref-formats' ':!crates/library-pdf' ':!crates/library-zotero' ':!crates/state' ':!crates/connector' ':!apps/desktop/src/library' ':!apps/cli/src/cmd/library' ':!apps/cli/tests/it/library*.rs' ':!apps/cli/tests/it/state.rs')
@@ -41,7 +42,7 @@ else
   # "bağlantı" (link) for the name.
   hits=$(LC_ALL=C git grep -n -i -E "\"[^\"]*($names|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
   hits+=$(LC_ALL=C git grep -n -i -E "$names|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
-  hits+=$(LC_ALL=C git grep -n -i -E "$names|$id_re" -- scripts)
+  hits+=$(LC_ALL=C git grep -n -i -E "$names|$id_re" -- scripts ':!scripts/site')
   [ -z "$hits" ] || fail "the name or bundle id outside brand.rs" "$hits"
 fi
 
