@@ -165,7 +165,7 @@ pub(super) fn ask_where(s: &mut App, id: u64, target: Option<Target>, closing: O
     let to = files::beside(&d.path, first);
     let mut options = rune::FileDialogOptions { title: t::save_as_title().into(), directory: to.parent().map(Path::to_path_buf), file_name: to.file_name().map(|n| n.to_string_lossy().into_owned()), ..Default::default() };
     for f in std::iter::once(first).chain(Target::ALL.into_iter().filter(|f| target.is_none() && *f != first)) {
-        options = options.filter(f.name(), extensions(f));
+        options = options.filter(f.name(), &[f.extension()]);
     }
     let chosen = move |s: &mut App, to: crate::files::Target, tx: &mut Tx| {
         let to = crate::files::path_of(&to);
@@ -184,15 +184,6 @@ pub(super) fn ask_where(s: &mut App, id: u64, target: Option<Target>, closing: O
 fn in_another_tab(s: &mut App, id: u64, to: &Path) -> bool {
     let Ok(to) = std::fs::canonicalize(to) else { return false };
     window_with(s, &to).is_some() && find(s, id).is_none_or(|d| d.path != to)
-}
-
-pub(super) fn extensions(f: Target) -> &'static [&'static str] {
-    match f {
-        Target::Bibtex => &["bib"],
-        Target::Ris => &["ris"],
-        Target::CslJson => &["json"],
-        Target::EndnoteXml => &["xml"],
-    }
 }
 
 pub(super) fn save_as(s: &mut App, id: u64, closing: Option<Closing>, tx: &mut Tx) {
