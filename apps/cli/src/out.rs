@@ -88,23 +88,26 @@ pub fn emit(bytes: &[u8]) -> Result<(), Fail> {
         None => {}
     }
     let mut out = std::io::stdout().lock();
-    out.write_all(bytes).and_then(|_| out.flush()).map_err(Fail::write)
+    let text = std::str::from_utf8(bytes).map(|s| shown(s, &out));
+    out.write_all(text.as_ref().map_or(bytes, |s| s.as_bytes())).and_then(|_| out.flush()).map_err(Fail::write)
 }
 
 /// A line of human output.
 pub fn line(s: impl AsRef<str>) -> Result<(), Fail> {
-    let s = &*shown(s.as_ref());
+    let s = s.as_ref();
     let mut b = Vec::with_capacity(s.len() + 1);
     b.extend_from_slice(s.as_bytes());
     b.push(b'\n');
     emit(&b)
 }
 
-/// `s` without what a terminal obeys (Esc and the other controls): a title or a file name is
-/// someone else's text, and could clear the screen or write over what is above it. JSON escapes them.
-fn shown(s: &str) -> std::borrow::Cow<'_, str> {
-    let obeyed = |c: char| c.is_control() && !matches!(c, '\n' | '\t');
-    if s.contains(obeyed) { s.replace(obeyed, "\u{fffd}").into() } else { s.into() }
+/// `s` as it is written `to`: on a terminal, without what the terminal obeys (Esc and the other
+/// controls, and what turns the letters after it round): a title or a file name is someone
+/// else's text, and could clear the screen or write over what is above it. A file or a pipe gets
+/// every byte.
+fn shown<'a>(s: &'a str, to: &impl std::io::IsTerminal) -> std::borrow::Cow<'a, str> {
+    let obeyed = |c: char| c.is_control() && !matches!(c, '\n' | '\t' | '\x0c') || matches!(c, '\u{202d}' | '\u{202e}');
+    if s.contains(obeyed) && to.is_terminal() { s.replace(obeyed, "\u{fffd}").into() } else { s.into() }
 }
 
 /// A note for people on stderr (dropped with `--quiet`).
@@ -127,7 +130,7 @@ pub fn err_line(s: &str) {
         }
     });
     if !captured {
-        eprintln!("{}", shown(s));
+        eprintln!("{}", shown(s, &std::io::stderr()));
     }
 }
 
