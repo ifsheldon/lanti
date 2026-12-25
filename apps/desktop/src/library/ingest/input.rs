@@ -3,10 +3,11 @@
 use super::outcome::{Failure, Tally, away, say_failures};
 use super::queue::{Left, Queue};
 use super::{FIELD, Unsure, What};
-use crate::library::{Failed, ON_DISK, TABLE, can_add, clip, exchange, first_run, folder, notice, reffile, switch, why};
+use crate::library::{Failed, ON_DISK, TABLE, can_add, clip, collections, exchange, first_run, folder, notice, reffile, switch, why};
 use crate::app::App;
 use crate::windows::Id;
 use reader_i18n::t;
+use lanti_library::ingest::folder::Found;
 use lanti_library::ingest::{self, AddOptions, Input, Request};
 use rune::{TextEdit, Tx};
 use std::path::{Path, PathBuf};
@@ -95,14 +96,11 @@ pub(super) fn add_files(s: &mut App, files: &[PathBuf], root: PathBuf, collectio
     queue(s, &root, |q, me| q.sort(me, &root, files.to_vec(), collection));
 }
 
-/// The PDFs of a folder for the project at `root`, each with the collection it goes into.
-pub(in crate::library) fn add_folder(s: &mut App, root: &Path, files: Vec<(String, Vec<PathBuf>)>) {
-    queue(s, root, |q, me| {
-        for (collection, files) in files {
-            let reqs = files.into_iter().map(|f| Request { label: f.to_string_lossy().into_owned(), input: Input::Pdf(f), lost: Vec::new() }).collect();
-            q.add_whole(me, root, reqs, &AddOptions { collection, ..AddOptions::default() });
-        }
-    });
+/// The PDFs of a folder into `collection` of the project at `root`, the folders in it as
+/// collections there.
+pub(in crate::library) fn add_folder(s: &mut App, root: &Path, collection: &str, found: &Found) {
+    let under = collections::parts(collection);
+    queue(s, root, |q, me| q.add_whole(me, root, found.requests(&under, &AddOptions::default()), under.len()));
 }
 
 /// Annotations are some paper's: dropped beside one, there is nothing to add them to.

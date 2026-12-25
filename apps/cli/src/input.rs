@@ -61,8 +61,8 @@ impl Input {
         if name == "-" && crate::secret::stdin_is_password() {
             return Err(Fail::usage("standard input carried the password, so the PDF can't come from it too: give the PDF as a file, or the password with --password-file"));
         }
-        // `@KEY` is a library item's attachment (`library_ref`).
-        let name = &crate::library_ref::resolve(name)?;
+        // `@KEY` is a library item's attachment (`library::item_ref`).
+        let name = &crate::cmd::library::item_ref::resolve(name)?;
         crate::confine::read(name)?;
         Self::open_unconfined(name, password)
     }
@@ -107,8 +107,8 @@ impl Input {
                 }
                 let pw = self.password.as_deref().map(String::as_str);
                 let doc = if self.name == "-" { Document::from_bytes(self.bytes.as_ref().as_ref().to_vec(), pw) } else { Document::open_file(open_regular(&self.name)?, &self.name, pw) }.map_err(|e| Fail::from(e).file(&self.name))?;
-                // A library attachment's OCR file, beside it (`library_ocr`).
-                crate::cmd::library_ocr::apply(&doc, &self.name);
+                // A library attachment's OCR file, beside it (`library::ocr`).
+                crate::cmd::library::ocr::apply(&doc, &self.name);
                 Ok(doc)
             })
             .as_ref()
@@ -125,12 +125,12 @@ impl Input {
         }
         if let Some(pdf) = base.engine_pdf() {
             let fresh = Document::from_engine(pdf).map_err(|e| Fail::from(e).file(&self.name))?;
-            crate::cmd::library_ocr::apply(&fresh, &self.name);
+            crate::cmd::library::ocr::apply(&fresh, &self.name);
             return Ok(DocRef::Owned(fresh));
         }
         let pw = self.password.as_deref().map(String::as_str);
         let fresh = if self.name == "-" { Document::from_bytes(self.bytes.as_ref().as_ref().to_vec(), pw) } else { Document::open_file(open_regular(&self.name)?, &self.name, pw) }.map_err(|e| Fail::from(e).file(&self.name))?;
-        crate::cmd::library_ocr::apply(&fresh, &self.name);
+        crate::cmd::library::ocr::apply(&fresh, &self.name);
         Ok(DocRef::Owned(fresh))
     }
 
@@ -214,8 +214,8 @@ pub fn expand(patterns: &[String]) -> Result<Vec<String>, Fail> {
             out.push(p.clone());
             continue;
         }
-        if crate::library_ref::parse(p).is_some() {
-            out.push(crate::library_ref::resolve(p)?);
+        if crate::cmd::library::item_ref::parse(p).is_some() {
+            out.push(crate::cmd::library::item_ref::resolve(p)?);
             continue;
         }
         let path = std::path::Path::new(p);

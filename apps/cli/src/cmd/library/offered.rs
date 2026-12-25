@@ -107,7 +107,7 @@ impl TypedValueParser for OneFile {
 
     fn parse_ref(&self, cmd: &Command, arg: Option<&Arg>, value: &OsStr) -> Result<String, clap::Error> {
         let v = StringValueParser::new().parse_ref(cmd, arg, value)?;
-        if v == "-" || crate::library_ref::parse(&v).is_some() {
+        if v == "-" || super::item_ref::parse(&v).is_some() {
             return Ok(v);
         }
         match crate::input::expand(std::slice::from_ref(&v)) {

@@ -1,8 +1,8 @@
 //! `lib init`: a new project.
 
-use super::common::{fail, path_str, registry_path};
+use super::common::{fail, path_str, registry_path, warn};
 use super::{ProjectArgs, schema};
-use crate::out::{Fail, line, note, print_json};
+use crate::out::{Fail, line, print_json};
 use crate::{Global, brand};
 use clap::Args;
 use lanti_library::Registry;
@@ -71,7 +71,7 @@ pub(super) fn init(a: &InitArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     let reg = registry_path();
     match &reg {
         Some(p) => drop(Registry::load(p).map_err(fail)?),
-        None => note("the app's config folder is unknown (HOME isn't set): the project isn't added to the known projects"),
+        None => warn("the app's config folder is unknown (HOME isn't set): the project isn't added to the known projects"),
     }
     if a.set_global && reg.is_none() {
         return Err(Fail::io("can't set the global project: the app's config folder is unknown (HOME isn't set)"));

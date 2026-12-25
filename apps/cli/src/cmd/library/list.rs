@@ -1,8 +1,8 @@
 //! `lib list`, `lib shelf` and `lib search`: the items of a project, or of every one.
 
-use super::common::{ItemSummary, ProjectDoc, fail, item_line, path_str, project, project_doc, read_all, registry, summary};
+use super::common::{ItemSummary, ProjectDoc, fail, item_line, path_str, project, project_doc, read_all, registry, summary, warn};
 use super::{ProjectArgs, schema};
-use crate::out::{Fail, emit, err_line, print_json};
+use crate::out::{Fail, emit, print_json};
 use crate::{Global, brand};
 use clap::Args;
 use lanti_library::columns::{Column, DateRange};
@@ -92,7 +92,7 @@ pub(super) fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     let filter = Filter { collection: collection.map(|c| c.join("/")), tags: a.tags.clone(), author: a.author.clone(), dates };
     // The reading status, when the app's state store is there: wanted by --unread, else only
     // reported (without it the items list all the same).
-    let statuses = match crate::library_state::Statuses::read(&[&p.root]) {
+    let statuses = match super::store::Statuses::read(&[&p.root]) {
         Ok(s) => Some(s),
         Err(e) if a.unread || a.last_read.is_some() => return Err(e.hint("--unread and --last-read need what the app keeps of reading; without them the items list without it")),
         Err(_) => None,
@@ -145,7 +145,7 @@ pub struct ShelfItem {
 
 /// A registered project; one that can't be read is said, and the others go on.
 fn open_known(kp: &KnownProject) -> lanti_library::Result<Project> {
-    Project::open(&kp.path, brand::PROJECT_FILE).inspect_err(|e| err_line(&format!("{}: {}", kp.path.display(), e.message)))
+    Project::open(&kp.path, brand::PROJECT_FILE).inspect_err(|e| warn(format!("{}: {}", kp.path.display(), e.message)))
 }
 
 /// The app's reading shelf, by the library's own rule (`lanti_library::shelf`).
@@ -158,7 +158,7 @@ pub(super) fn shelf(a: &ShelfArgs, at: &ProjectArgs, g: &Global) -> Result<(), F
     } else {
         vec![project(at)?]
     };
-    let mut kept = crate::library_state::Statuses::read(&projects.iter().map(|p| p.root.as_path()).collect::<Vec<_>>())?;
+    let mut kept = super::store::Statuses::read(&projects.iter().map(|p| p.root.as_path()).collect::<Vec<_>>())?;
     let mut shelves = Vec::new();
     for p in &projects {
         let lib = read_all(p);

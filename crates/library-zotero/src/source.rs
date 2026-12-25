@@ -15,6 +15,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 const DB: &str = "zotero.sqlite";
+/// What the path of a file in the linked files' folder begins with.
+pub const BASE: &str = "attachments:";
 /// Better BibTeX's citation keys, from before Zotero had a field for them (Zotero 7 and older).
 const BBT_DB: &str = "better-bibtex.sqlite";
 
@@ -239,15 +241,22 @@ impl Db {
     }
 }
 
+/// What Zotero calls the person's own library.
+pub const MINE: &str = "My Library";
+
 /// A person's library or a group's.
 #[derive(Clone, Debug)]
 pub struct Library {
     pub id: i64,
-    /// `None`: the person's own ("My Library").
+    /// `None`: the person's own ([`MINE`]).
     pub group: Option<(i64, String)>,
 }
 
 impl Library {
+    pub fn name(&self) -> &str {
+        self.group.as_ref().map_or(MINE, |(_, name)| name)
+    }
+
     /// The path of its items in Zotero's own links.
     pub fn path(&self) -> String {
         self.group.as_ref().map_or_else(|| "library".to_string(), |(id, _)| format!("groups/{id}"))
@@ -378,6 +387,11 @@ impl Data {
     /// are in none.
     pub fn items_in(&self, id: i64) -> usize {
         self.items.iter().filter(|i| i.object.library == id).count() + self.attachments.iter().filter(|a| a.object.library == id && a.parent.is_none() && a.held != Held::Embedded).count()
+    }
+
+    /// Whether files are linked from a folder of the person's that `at` doesn't name.
+    pub fn lacks_linked_base(&self, at: &Location) -> bool {
+        at.linked_base.is_none() && self.attachments.iter().any(|a| a.held == Held::Linked && a.path.starts_with(BASE))
     }
 }
 

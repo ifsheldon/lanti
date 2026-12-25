@@ -1,6 +1,6 @@
 //! `lib diag` (hidden): the key rule and the files' write paths, driven by tests.
 
-use super::common::{exit_for, fail, project, read_all};
+use super::common::{fail, project, read_all};
 use super::{ProjectArgs, schema};
 use crate::out::{Fail, line, print_json};
 use crate::{Global, brand};
@@ -45,7 +45,7 @@ pub(super) fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
                 Some(f) => std::fs::read_to_string(f).map_err(|e| Fail::io(e.to_string()).file(&f.to_string_lossy()))?,
                 None => std::io::read_to_string(std::io::stdin()).map_err(|e| Fail::io(e.to_string()))?,
             };
-            let parsed = lanti_library::bibtex::parse_file(&src).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
+            let parsed = lanti_library::bibtex::parse_file(&src).map_err(|e| Fail::of("unparseable", e.to_string()))?;
             let entry = parsed.entries.first();
             // Collisions against the project when there is one (a key is unique project-wide).
             let lib = if at.project.is_some() || at.global_project { Some(read_all(&project(at)?)) } else { std::env::current_dir().ok().and_then(|d| Project::find(&d, brand::PROJECT_FILE).ok()).map(|p| read_all(&p)) };
@@ -66,8 +66,8 @@ pub(super) fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
             };
             let parsed = parsed.ok_or_else(|| Fail::usage(format!("not a {kind}: {id}")))?;
             let net = lanti_library::net::Net::from_env();
-            let r = net.resolver.resolve(&parsed).map_err(|e| Fail::new(e.kind.code(), exit_for(e.kind.code()), e.message))?;
-            let mut e = Entry::parse_one(&r.bibtex).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
+            let r = net.resolver.resolve(&parsed).map_err(|e| Fail::of(e.kind.code(), e.message))?;
+            let mut e = Entry::parse_one(&r.bibtex).map_err(|e| Fail::of("unparseable", e.to_string()))?;
             e.key = "key".into();
             let canonical = e.to_canonical();
             if g.json {
@@ -87,7 +87,7 @@ pub(super) fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
             let mut results = Vec::new();
             let read = |name: &str| fsio::read_opt(&dir.join(name)).map_err(fail);
             if let Some(s) = read(BIB_FILE)? {
-                let e = Entry::parse_one(&s).map_err(|e| Fail::new("unparseable", 4, e.to_string()))?;
+                let e = Entry::parse_one(&s).map_err(|e| Fail::of("unparseable", e.to_string()))?;
                 let out = e.to_canonical();
                 if *write {
                     item::write_bib(dir, &e).map_err(fail)?;
@@ -95,7 +95,7 @@ pub(super) fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
                 results.push((BIB_FILE, out == s));
             }
             if let Some(s) = read(METADATA_FILE)? {
-                let mut m = lanti_library::Metadata::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
+                let mut m = lanti_library::Metadata::parse(&s).map_err(|e| Fail::of("unparseable", e))?;
                 if m.has("tags") {
                     m.set_tags(&m.tags());
                 }
@@ -108,7 +108,7 @@ pub(super) fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
                 results.push((METADATA_FILE, m.to_string() == s));
             }
             if let Some(s) = read(LOCK_FILE)? {
-                let mut l = lanti_library::Lock::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
+                let mut l = lanti_library::Lock::parse(&s).map_err(|e| Fail::of("unparseable", e))?;
                 for e in l.entries() {
                     l.upsert(&e);
                 }
@@ -118,7 +118,7 @@ pub(super) fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
                 results.push((LOCK_FILE, l.to_string() == s));
             }
             if let Some(s) = read(ANNOTATION_FILE)? {
-                let af = lanti_library::AnnotationFile::parse(&s).map_err(|e| Fail::new("unparseable", 4, e))?;
+                let af = lanti_library::AnnotationFile::parse(&s).map_err(|e| Fail::of("unparseable", e))?;
                 if *write {
                     item::write_annotations(dir, &af).map_err(fail)?;
                 }

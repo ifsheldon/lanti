@@ -54,6 +54,7 @@ Annotations go in the item's `annotation.jsonc` and the original PDF stays as it
 # When a command fails
 
 With `--json`, an error is a JSON document on stderr with a `code`, a `message` and often a `hint`. Follow the hint.
+A command given several keys does the others when one fails: that one's `error` is in its own result, on stdout.
 
 - `not_a_project`: go to the project's folder or pass `--project DIR`.
 - `no_such_item`: list the keys with `lanti lib list`.

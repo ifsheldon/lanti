@@ -81,9 +81,11 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 
 /// Write a file of the person's own (one they named, the project list), as [`write_atomic`] does
 /// but through a link to whatever file it leads to, and into a file with other names (hard links)
-/// itself: one renamed over this name would leave them the old text.
+/// itself: one renamed over this name would leave them the old text. What isn't a file
+/// (`/dev/null`, a pipe) is written to: there is nothing to put in its place.
 pub fn save(path: &Path, bytes: &[u8]) -> Result<()> {
     match std::fs::metadata(path) {
+        Ok(m) if !m.is_file() && !m.is_dir() => std::fs::write(path, bytes).map_err(|e| Error::io(path, e)),
         Ok(m) if has_other_names(&m) => write_in_place(&target(path, true)?.0, bytes),
         _ => write(path, bytes, true),
     }

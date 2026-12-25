@@ -60,15 +60,18 @@ pub struct Deleted {
     pub unlinked: Vec<Unlinked>,
 }
 
+/// Only the project's own items are deleted from it.
+pub fn check_own(i: &Item) -> Result<()> {
+    (!i.outside).ok_or_else(|| Error::new("outside_project", format!("{} is another project's, here by a link: delete it in its own", i.key)).at(&i.dir))
+}
+
 /// To delete the items in the folders `dirs` (a key may be two folders' by mistake) and the
 /// `collections` with all in them, as one: what is in two of them goes. `no_such_item` when a
 /// folder isn't an item of the project, `outside_project` for another's, `no_such_collection`.
 pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Vec<String>]) -> Result<Plan> {
     let wanted: HashSet<&Path> = dirs.iter().map(PathBuf::as_path).collect();
     let found: Vec<&Item> = lib.items.iter().filter(|i| wanted.contains(i.dir.as_path())).collect();
-    if let Some(i) = found.iter().find(|i| i.outside) {
-        return Err(Error::new("outside_project", format!("{} is another project's, here by a link: delete it in its own", i.key)).at(&i.dir));
-    }
+    found.iter().try_for_each(|i| check_own(i))?;
     if found.len() < wanted.len() {
         let not = dirs.iter().find(|d| !found.iter().any(|i| i.dir == **d));
         return Err(Error::new("no_such_item", format!("no item is in {}", not.map_or_default(|d| d.display().to_string()))));

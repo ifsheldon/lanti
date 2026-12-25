@@ -596,6 +596,9 @@ fn annotations_go_out_as_xfdf_and_come_back() {
     // The last is the first PDF's own, never the library's.
     assert_eq!((sources.iter().filter(|s| **s == "library").count(), sources.iter().filter(|s| **s == "pdf").count()), (2, 1));
     assert_eq!(std::fs::read(other.join("m.pdf")).unwrap(), bytes);
+    // Asked again: the XFDF in it has nothing new, and the page's own comes too.
+    let v = json_in(&p, &root, &["annotate", "import", "@m", "--to", "@m"]);
+    assert_eq!((&v["source"], v["added"].as_array().unwrap().len()), (&Value::from("pages"), 1));
     std::fs::remove_file(&xfdf).unwrap();
 }
 

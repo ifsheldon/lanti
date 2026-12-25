@@ -67,7 +67,7 @@ pub fn readable(path: &Path) -> bool {
 /// and all; the rest may not climb out with `..`.
 pub fn write(path: &str) -> Result<(), Fail> {
     // Every writer passes here, so the one rule on the library's files is kept here too.
-    crate::library_ref::guard_write(path)?;
+    crate::cmd::library::item_ref::guard_write(path)?;
     within(path)
 }
 

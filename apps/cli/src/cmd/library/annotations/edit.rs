@@ -15,17 +15,16 @@
 //! the file's; any other that reads as an object number is one of the PDF's own annotations,
 //! which are read-only on an item.
 
+use super::{LibAnnotateDoc, rel_file};
 use crate::cmd::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, dash_of, font_spec, parse_xy, shape_of};
 use crate::cmd::edit::EditFiles;
-use crate::cmd::library::fail;
-use crate::cmd::library_annotate::{LibAnnotateDoc, rel_file};
+use crate::cmd::library::common::fail;
+use crate::cmd::library::item_ref::{self, ItemRef};
 use crate::Global;
 use crate::input::Input;
-use crate::library_ref::{self, ItemRef};
 use crate::out::{BIN, Fail, line, print_json};
 use reader_core::Document;
 use lanti_library::annotate;
-use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Annotation, Json, time};
 use lanti_library_pdf::markup as records;
 use lanti_library_pdf::quote::PageSpace;
@@ -39,7 +38,7 @@ fn on_item(e: &EditFiles) -> Option<Result<ItemRef, Fail>> {
     if e.write.output.is_some() {
         return None;
     }
-    library_ref::item_ref(f)
+    item_ref::item_ref(f)
 }
 
 fn copy_hint(r: &ItemRef) -> String {
@@ -49,7 +48,7 @@ fn copy_hint(r: &ItemRef) -> String {
 /// An option the annotation file has no place for, refused rather than dropped.
 fn no_place(r: &ItemRef, flags: &[(&str, bool)]) -> Result<(), Fail> {
     let given: Vec<&str> = flags.iter().filter(|(_, g)| *g).map(|(f, _)| *f).collect();
-    given.is_empty().ok_or_else(|| Fail::new("not_in_annotation_file", 2, format!("{} {} no place in {}'s annotation file (it keeps kind, look, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
+    given.is_empty().ok_or_else(|| Fail::of("not_in_annotation_file", format!("{} {} no place in {}'s annotation file (it keeps kind, look, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
 }
 
 /// A colour given for a mark of `kind`: a name (the app's shade of it for that kind) or `#rrggbb`.
@@ -168,9 +167,9 @@ fn record(r: &ItemRef, id: &str, page: usize) -> Result<Annotation, Fail> {
     let mut it = id.split_whitespace();
     let pdf_ref = it.next().is_some_and(|n| n.parse::<u32>().is_ok()) && it.next().is_none_or(|g| g.parse::<u16>().is_ok()) && it.next().is_none();
     if pdf_ref {
-        return Err(Fail::new("read_only", 2, format!("annotation {id} is the PDF's own, and a library attachment's own annotations are read-only")).hint(copy_hint(r)));
+        return Err(Fail::of("read_only", format!("annotation {id} is the PDF's own, and a library attachment's own annotations are read-only")).hint(copy_hint(r)));
     }
-    Err(Fail::new("no_such_annotation", 2, format!("no annotation {id} in {}", rel_file(r).display())).hint(format!("`{BIN} annotations @{}` lists them with their ids", r.item.key)))
+    Err(Fail::of("no_such_annotation", format!("no annotation {id} in {}", rel_file(r).display())).hint(format!("`{BIN} annotations @{}` lists them with their ids", r.item.key)))
 }
 
 /// A record as it is drawn, in its page's space, with the rectangle around it.
@@ -337,70 +336,5 @@ pub fn sign(files: &EditFiles) -> Option<Result<(), Fail>> {
         Ok(r) => r,
         Err(e) => return Some(Err(e)),
     };
-    Some(Err(Fail::new("library_attachment", 2, format!("{}'s attachment {} is in the library: a signature changes the page, and a library attachment is never changed", r.item.key, r.file)).hint(copy_hint(&r))))
-}
-
-// ---- render ----
-
-/// What `render` draws of a library attachment's annotation file.
-pub struct Drawn {
-    /// The document with them drawn; `None` when the file doesn't read (the PDF renders as it is).
-    pub doc: Option<Document>,
-    /// How many were drawn on each page.
-    per_page: Vec<usize>,
-    /// Why none were: the file doesn't read, or is a newer version's (spec 6: said, nothing drawn).
-    pub error: Option<String>,
-}
-
-impl Drawn {
-    /// How many were drawn on page `p` (0-based).
-    pub fn on(&self, p: usize) -> usize {
-        self.per_page.get(p).copied().unwrap_or(0)
-    }
-}
-
-/// Why an item's annotation file can't be used, as a note: what reads it says so and draws or
-/// lists nothing from it, and never writes it (spec 6).
-pub(crate) fn unreadable_note(e: lanti_library::Error) -> String {
-    let file = e.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| ANNOTATION_FILE.to_string());
-    format!("{file} can't be used, so its annotations are left out: {} (`{BIN} lib check` lists the problems)", e.message)
-}
-
-/// A library attachment's document with its annotation file's annotations drawn on it, as the
-/// app shows them (the same layer of markup operations, `lanti_library_pdf::markup::layer_ops`;
-/// unlocated ones left out), and how many each page got. `None` for any other input, and when
-/// the file has none to draw: the PDF renders as it is. A file that doesn't read is a note on
-/// stderr and `error`, and the PDF renders as it is.
-pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fail> {
-    if input.name == "-" {
-        return Ok(None);
-    }
-    let Some((dir, file)) = library_ref::attachment_of(std::path::Path::new(&input.name)) else { return Ok(None) };
-    let found = match annotate::read(&dir) {
-        Ok(f) => f,
-        Err(e) => {
-            let msg = unreadable_note(e);
-            crate::out::err_line(&msg);
-            return Ok(Some(Drawn { doc: None, per_page: Vec::new(), error: Some(msg) }));
-        }
-    };
-    let hidden = found.hidden(&file);
-    if hidden.is_empty() && !found.annotations.iter().any(|a| a.file() == Some(file.as_str())) {
-        return Ok(None);
-    }
-    let mut ed = crate::cmd::edit::open(input, password)?;
-    let ops = records::layer_ops(&ed, &found.annotations, &file, &hidden);
-    let pages: Vec<Option<usize>> = ops.iter().map(|(_, op)| if let reader_ops::edit::Op::AddMarkup { page, .. } = op { Some(*page) } else { None }).collect();
-    let results = ed.set_layer(ops.into_iter().map(|(_, op)| op).collect()).map_err(Fail::from)?;
-    let mut per_page = vec![0; ed.page_count()];
-    for (r, p) in results.iter().zip(pages) {
-        if r.is_ok()
-            && let Some(n) = p.and_then(|p| per_page.get_mut(p))
-        {
-            *n += 1;
-        }
-    }
-    let o = ed.overlay().map_err(Fail::from)?;
-    let doc = input.doc()?.with_overlay(o).map_err(Fail::from)?;
-    Ok(Some(Drawn { doc: Some(doc), per_page, error: None }))
+    Some(Err(Fail::of("library_attachment", format!("{}'s attachment {} is in the library: a signature changes the page, and a library attachment is never changed", r.item.key, r.file)).hint(copy_hint(&r))))
 }

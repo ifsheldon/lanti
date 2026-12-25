@@ -10,8 +10,9 @@
 //! it, as it does the app's). A corrupt store is left for the app to move aside: a command line
 //! doesn't replace a file the app may have open. A dry run writes nothing, here as in the project.
 
+use super::common::warn;
 use crate::brand;
-use crate::out::{Fail, note, quiet};
+use crate::out::Fail;
 use lanti_library::Item;
 use lanti_state::{ReadingStatus, Store};
 use std::cell::OnceCell;
@@ -29,7 +30,7 @@ impl Remember {
         self.store
             .get_or_init(|| {
                 let r = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no home folder to find the app's state folder in")).and_then(|p| Store::open(&p));
-                r.inspect_err(|e| note(format!("warning: the app's state store can't be used ({}): {e}; the project's files are written all the same", e.code))).ok()
+                r.inspect_err(|e| warn(format!("the app's state store can't be used ({}): {e}; the project's files are written all the same", e.code))).ok()
             })
             .as_ref()
     }
@@ -38,7 +39,7 @@ impl Remember {
         if let Some(s) = self.store()
             && let Err(e) = f(s)
         {
-            note(format!("warning: couldn't keep {what} in the app's state store ({}): {e}", e.code));
+            warn(format!("couldn't keep {what} in the app's state store ({}): {e}", e.code));
         }
     }
 
@@ -86,10 +87,10 @@ impl Statuses {
     /// none: no state folder, no store yet (the app hasn't run here), or the store's own error
     /// (`locked`, `corrupt`, `newer_schema`). A missing store isn't made.
     pub fn read(roots: &[&Path]) -> Result<Statuses, Fail> {
-        let fail = |e: lanti_state::Error| Fail::new(e.code, crate::cmd::library::exit_for(e.code), format!("the app's state store can't be used ({}): {e}", e.code));
-        let path = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::new("io", 3, "no home folder to find the app's state store in"))?;
+        let fail = |e: lanti_state::Error| Fail::of(e.code, format!("the app's state store can't be used ({}): {e}", e.code));
+        let path = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::io("no home folder to find the app's state store in"))?;
         if !path.is_file() {
-            return Err(Fail::new("io", 3, format!("the app's state store isn't there ({}): reading status is kept there once the app has run", path.display())));
+            return Err(Fail::io(format!("the app's state store isn't there ({}): reading status is kept there once the app has run", path.display())));
         }
         let store = Store::open(&path).map_err(fail)?;
         let kept = store.attachments().map_err(fail)?.into_iter().map(|a| (a.hash.clone(), a)).collect();
@@ -126,22 +127,4 @@ impl Statuses {
     pub fn page(&self, item: &Item) -> Option<u32> {
         self.kept.get(item.main_hash()?)?.position.map(|p| p.page + 1)
     }
-}
-
-/// Say `words` on stderr the first time the command line does `what` on this computer: what a
-/// copy or a link is, for someone (or an agent) who has made none yet. Kept in a small file
-/// beside the state store; one that can't be written means it is said again. Not for a dry run,
-/// nor with `--quiet`: neither is the first time, and nobody would have read it.
-pub fn tell_once(dry_run: bool, what: &str, words: &str) {
-    if dry_run || quiet() {
-        return;
-    }
-    let Some(file) = lanti_state::default_path(brand::BUNDLE_ID).and_then(|p| Some(p.parent()?.join("cli-told"))) else { return };
-    let told = std::fs::read_to_string(&file).unwrap_or_default();
-    if told.lines().any(|l| l == what) {
-        return;
-    }
-    note(format!("note: {words} (said once)"));
-    let kept = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&file, format!("{told}{what}\n")));
-    kept.unwrap_or_default();
 }

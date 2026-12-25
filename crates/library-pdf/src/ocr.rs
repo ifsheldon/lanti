@@ -13,6 +13,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 struct Word {
@@ -151,6 +152,52 @@ pub fn save(dir: &Path, name: &str, records: Vec<PageOcr>) -> Result<()> {
     }
     let out: String = pages.into_values().chain(unread).flat_map(|l| [l, "\n".into()]).collect();
     fsio::write_atomic(&path, out.as_bytes())
+}
+
+/// The attachment a document being recognised is, as it was when it was opened. Recognising a scan
+/// takes minutes: another file in its place meanwhile has other words, and its item can be moved.
+#[derive(Clone)]
+pub struct Keep {
+    /// Its item's folder, and its name there.
+    dir: PathBuf,
+    file: String,
+    was: Option<(u64, SystemTime)>,
+}
+
+impl Keep {
+    /// The attachment `file` of the item in `dir`, which `doc` is, when what is recognised may be
+    /// kept beside it: an encrypted one's text would be there for whoever hasn't got its password.
+    pub fn of(dir: &Path, file: &str, doc: &Document) -> Option<Keep> {
+        let was = (!doc.is_encrypted()).then(|| size_and_time(&dir.join(file)))?;
+        Some(Keep { dir: dir.to_path_buf(), file: file.to_string(), was })
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    pub fn file(&self) -> &str {
+        &self.file
+    }
+
+    /// It is the attachment `file` of the item in `dir` now: that item's key or collection changed.
+    pub fn moved(&mut self, dir: &Path, file: &str) {
+        (self.dir, self.file) = (dir.to_path_buf(), file.to_string());
+    }
+
+    /// Keep `records` beside it ([`save`]), unless it was replaced or moved meanwhile (`changed`).
+    pub fn save(&self, records: Vec<PageOcr>) -> Result<()> {
+        let at = self.dir.join(&self.file);
+        if self.was.is_none() || size_and_time(&at) != self.was {
+            return Err(Error::new("changed", "it was replaced or moved meanwhile: what was recognised isn't kept beside it").at(at));
+        }
+        save(&self.dir, &self.file, records)
+    }
+}
+
+fn size_and_time(path: &Path) -> Option<(u64, SystemTime)> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.len(), m.modified().ok()?))
 }
 
 /// What [`apply`] took from an OCR file, and what it couldn't.
