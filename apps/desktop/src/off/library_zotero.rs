@@ -29,7 +29,7 @@ pub fn on_quit(_backend: &Backend) {}
 
 impl Backend {
     pub(in crate::library) fn importing(&self, _root: &Path) -> bool {
-        false
+        self.import.borrow().is_some()
     }
     pub(in crate::library) fn left_to_import(&self) -> usize {
         0
