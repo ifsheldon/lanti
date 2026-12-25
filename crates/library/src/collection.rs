@@ -8,6 +8,7 @@ use crate::link;
 use crate::project::Project;
 use crate::tree::{folded, listed, rename_fresh};
 use crate::{Error, Result, guard, key, scan};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use unicode_normalization::UnicodeNormalization;
 
@@ -194,6 +195,11 @@ impl Place {
     /// The reference directory's folder.
     pub(crate) fn root(&self) -> &Path {
         self.dir.ancestors().nth(self.collection.len()).unwrap_or(&self.dir)
+    }
+
+    /// The collection called `name` in it.
+    pub(crate) fn child(&self, name: &OsStr) -> Place {
+        Place { dir: self.dir.join(name), refs: self.refs.clone(), collection: self.collection.child(name.to_string_lossy()) }
     }
 }
 
