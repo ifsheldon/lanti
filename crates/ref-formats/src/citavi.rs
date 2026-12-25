@@ -19,7 +19,7 @@ use regex::Regex;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "citavi-xml", name: "Citavi XML", extensions: &["xml", "ctv5", "ctv6"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "citavi-xml", name: "Citavi XML", extensions: &["xml", "ctv5", "ctv6"], detect, reader: Reader::Xml { record: &["Reference"], read } };
 
 /// `detectImport`: `<CitaviExchangeData` in the first 1,000 characters; the root of that name
 /// is the signature.

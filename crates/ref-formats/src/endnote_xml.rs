@@ -20,7 +20,7 @@ use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "endnote-xml", name: "EndNote XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "endnote-xml", name: "EndNote XML", extensions: &["xml"], detect, reader: Reader::Xml { record: &["record"], read } };
 
 /// `detectImport`: any XML with a `record` holding a `ref-type`. Ours looks for the `ref-type`
 /// tag in the first 64 KB instead of parsing the file; the root `xml` that EndNote writes with

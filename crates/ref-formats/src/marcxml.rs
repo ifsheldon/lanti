@@ -12,7 +12,7 @@ use crate::xml::{self, children};
 use crate::{Format, Reader, Source};
 use roxmltree::Node;
 
-pub const FORMAT: Format = Format { id: "marcxml", name: "MARCXML", extensions: &["xml", "marcxml"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "marcxml", name: "MARCXML", extensions: &["xml", "marcxml"], detect, reader: Reader::Xml { record: &["record"], read } };
 
 /// `detectImport`: one of the first seven lines with something on them declares MARCXML's
 /// namespace (`xmlns` or `xmlns:marc`). Ours also takes the declaration in single quotes, as

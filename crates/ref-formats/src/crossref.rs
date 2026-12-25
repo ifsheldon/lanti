@@ -84,7 +84,7 @@ fn title_text(n: N) -> String {
     trim_internal(&remove_unsupported_markup(&xml::inner_xml(n).replace('\n', "")))
 }
 
-pub const FORMAT: Format = Format { id: "crossref-unixref", name: "Crossref UNIXREF XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "crossref-unixref", name: "Crossref UNIXREF XML", extensions: &["xml"], detect, reader: Reader::Xml { record: &["doi_record"], read } };
 
 /// `detectImport`: `<crossref>` on one of the first lines with something on them (it gives up
 /// after the ninth). The root `doi_records` is the signature.

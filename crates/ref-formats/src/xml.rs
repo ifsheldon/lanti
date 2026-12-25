@@ -4,6 +4,8 @@
 //! are matched by their local part, as the translators' unprefixed paths and selectors match
 //! in the documents these services send.
 
+use crate::bibtex::Comment;
+use crate::{Format, Reader};
 use roxmltree::Node;
 
 pub type N<'a, 'i> = Node<'a, 'i>;
@@ -296,4 +298,26 @@ pub fn leaves(n: N) -> Vec<(String, String)> {
         out.push((e.parent_element().filter(|_| e != n).map_or_else(|| name.to_string(), |p| format!("{}/{name}", p.tag_name().name())), value));
     }
     out
+}
+
+/// A file's comments, each with the record it stands before or in ([`Reader::Xml`]'s `record`);
+/// before the first when the elements aren't as many as its `records`.
+pub fn comments(text: &str, format: &Format, records: usize) -> Vec<Comment> {
+    let Ok(doc) = parse_file(text) else { return Vec::new() };
+    let names = if let Reader::Xml { record, .. } = format.reader { record } else { &[] };
+    let mut ends: Vec<usize> = Vec::new();
+    for n in doc.root().descendants().filter(|n| n.is_element() && names.contains(&n.tag_name().name())) {
+        if ends.last().is_none_or(|e| n.range().start >= *e) {
+            ends.push(n.range().end);
+        }
+    }
+    let known = ends.len() == records;
+    doc.root()
+        .descendants()
+        .filter(Node::is_comment)
+        .filter_map(|n| {
+            let text = n.text().map(str::trim).filter(|t| !t.is_empty())?;
+            Some(Comment { text: text.to_string(), entry: if known { ends.partition_point(|e| *e <= n.range().start) } else { 0 } })
+        })
+        .collect()
 }

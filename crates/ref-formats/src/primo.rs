@@ -20,7 +20,7 @@ use regex::Regex;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "primo-pnx", name: "Primo Normalized XML", extensions: &["xml", "pnx"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "primo-pnx", name: "Primo Normalized XML", extensions: &["xml", "pnx"], detect, reader: Reader::Xml { record: &["record"], read } };
 
 const NS: &str = "http://www.exlibrisgroup.com/xsd/primo/primo_nm_bib";
 

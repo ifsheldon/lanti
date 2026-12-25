@@ -112,25 +112,3 @@ pub fn write(items: &[Item], comments: &[Comment], target: Target) -> String {
         }
     }
 }
-
-/// An XML file's comments, each with the record it stands before or in; those of a format whose
-/// records aren't one element each stand before the first.
-pub fn xml_comments(text: &str, records: usize) -> Vec<Comment> {
-    let Ok(doc) = xml::parse_file(text) else { return Vec::new() };
-    const RECORDS: &[&str] = &["record", "PubmedArticle", "PubmedBookArticle", "mods", "doi_record", "Reference"];
-    let mut ends: Vec<usize> = Vec::new();
-    for n in doc.root().descendants().filter(|n| n.is_element() && RECORDS.contains(&n.tag_name().name())) {
-        if ends.last().is_none_or(|e| n.range().start >= *e) {
-            ends.push(n.range().end);
-        }
-    }
-    let known = ends.len() == records;
-    doc.root()
-        .descendants()
-        .filter(roxmltree::Node::is_comment)
-        .filter_map(|n| {
-            let text = n.text().map(str::trim).filter(|t| !t.is_empty())?;
-            Some(Comment { text: text.to_string(), entry: if known { ends.partition_point(|e| *e <= n.range().start) } else { 0 } })
-        })
-        .collect()
-}

@@ -16,7 +16,7 @@ use crate::schema::item_type;
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 
-pub const FORMAT: Format = Format { id: "context-object", name: "OpenURL ContextObject XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "context-object", name: "OpenURL ContextObject XML", extensions: &["xml"], detect, reader: Reader::Xml { record: &[], read } };
 
 const CTX: &str = "info:ofi/fmt:xml:xsd:ctx";
 

@@ -18,7 +18,7 @@ use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "pubmed-xml", name: "PubMed XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "pubmed-xml", name: "PubMed XML", extensions: &["xml"], detect, reader: Reader::Xml { record: &["PubmedArticle", "PubmedBookArticle"], read } };
 
 /// `detectImport`: `<PubmedArticleSet>` in the first 1,000 characters. The root of that name
 /// is the signature.

@@ -14,7 +14,7 @@ use crate::ingest::{self, Input, Request};
 use crate::{Error, Result, key};
 use lanti_ref_formats::audit::{self, Loss};
 use lanti_ref_formats::export::{self, Target};
-use lanti_ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, bibtex_item, decode_as_is};
+use lanti_ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, bibtex_item, decode_as_is, xml};
 use std::path::{Path, PathBuf};
 
 /// A record that can't be read: the others are shown all the same.
@@ -121,7 +121,7 @@ impl RefFile {
             }
             place.push(items.len());
         }
-        let mut comments = lanti_ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| export::xml_comments(&t, place.len() - 1));
+        let mut comments = lanti_ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| xml::comments(&t, parsed.format, place.len() - 1));
         for c in &mut comments {
             c.entry = place.get(c.entry).copied().unwrap_or(items.len());
         }

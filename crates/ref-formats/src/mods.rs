@@ -17,7 +17,7 @@ use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "mods", name: "MODS", extensions: &["xml", "mods"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "mods", name: "MODS", extensions: &["xml", "mods"], detect, reader: Reader::Xml { record: &["mods"], read } };
 
 /// MODS's namespace: the translator's paths match only elements in it.
 pub(crate) const NS: &str = "http://www.loc.gov/mods/v3";

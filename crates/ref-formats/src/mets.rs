@@ -13,7 +13,7 @@ use crate::item::{Attachment, Item};
 use crate::xml::{self, N};
 use crate::{Format, Reader, Source};
 
-pub const FORMAT: Format = Format { id: "mets", name: "METS", extensions: &["xml", "mets"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "mets", name: "METS", extensions: &["xml", "mets"], detect, reader: Reader::Xml { record: &["mods", "record"], read } };
 
 const NS: &str = "http://www.loc.gov/METS/";
 
