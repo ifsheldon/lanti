@@ -40,6 +40,8 @@ use lanti_library::{Annotation, AnnotationFile};
 use lanti_library_pdf::markup::{self as records, PageMap};
 use reader_ops::edit::{EditDoc, Op, OpResult};
 use reader_ops::pdf::Ref;
+use rune::El;
+use rune_kit::Kit;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -232,6 +234,14 @@ pub(super) fn written(s: &mut App, dir: &Path) -> bool {
     any
 }
 
+/// Why the last mark on a library paper wasn't kept, or its file can't be read, over the page: the
+/// list, which says the latter too, is closed most of the time.
+pub fn error_pill(s: &App, k: &Kit) -> Option<El> {
+    mode(s, s.active)?;
+    let title = s.edit.error.clone()?;
+    Some(crate::chrome::error_pill(crate::chrome::Failed { key: "annotation-error", title, about: None, fix: None, details: None, close: |s: &mut App| s.edit.error = None }, k))
+}
+
 /// Writes to tab `i`'s annotation file are refused while it can't be read or its item is gone
 /// (spec 6): said in the reader's error, true when refused.
 fn refused(s: &mut App, i: usize) -> bool {
@@ -270,7 +280,14 @@ fn reload(s: &mut App, i: usize, force: bool) {
         return;
     }
     if read(s, i, None) || force {
+        // The pages' words are the same ones: what the person has selected, to mark or copy, stays.
+        let was = (s.tabs[i].view.selection, s.tabs[i].second.as_ref().and_then(|v| v.selection));
         draw(s, i);
+        let tab = &mut s.tabs[i];
+        tab.view.selection = was.0;
+        if let Some(v) = &mut tab.second {
+            v.selection = was.1;
+        }
     }
 }
 
@@ -285,7 +302,10 @@ fn read(s: &mut App, i: usize, own: Option<&str>) -> bool {
         Ok(t) => Some(t),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => {
-            m.shown.error = Some(super::why::why_io(&path, e));
+            let e = super::why::why_io(&path, e);
+            if m.shown.error.replace(e.clone()).is_none() {
+                s.edit.error = Some(t::library_couldnt_read_annotations(e));
+            }
             return false;
         }
     };
@@ -294,7 +314,8 @@ fn read(s: &mut App, i: usize, own: Option<&str>) -> bool {
     }
     let parsed = text.as_deref().map_or_else(|| Ok(AnnotationFile::new()), AnnotationFile::parse);
     m.shown.text = text.map(Rc::from);
-    let was = m.shown.error.take().is_some();
+    let said = m.shown.error.take();
+    let was = said.is_some();
     let mut rehidden = false;
     let list = match parsed {
         Ok(f) => {
@@ -314,7 +335,15 @@ fn read(s: &mut App, i: usize, own: Option<&str>) -> bool {
     };
     let old = std::mem::replace(&mut m.shown.list, list);
     let others = |a: &&Annotation| own.is_none() || a.id() != own;
-    was || rehidden || m.shown.error.is_some() || !old.iter().filter(others).eq(m.shown.list.iter().filter(others))
+    let changed = was || rehidden || m.shown.error.is_some() || !old.iter().filter(others).eq(m.shown.list.iter().filter(others));
+    let now = m.shown.error.clone();
+    match (said.map(t::library_couldnt_read_annotations), now.map(t::library_couldnt_read_annotations)) {
+        (None, Some(e)) => s.edit.error = Some(e),
+        // It reads again, or can't for another reason.
+        (Some(before), now) if s.edit.error.as_ref() == Some(&before) => s.edit.error = now,
+        _ => {}
+    }
+    changed
 }
 
 /// What tab `i` shows of its annotations, drawn again from `list`: the layer replaced, the

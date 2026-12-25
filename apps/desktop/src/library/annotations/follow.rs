@@ -90,6 +90,7 @@ pub(super) fn check_moved(s: &mut App) {
         m.shown.error = Some(t::library_item_gone().to_string());
         m.shown.list = Rc::default();
         m.shown.text = None;
+        s.edit.error = Some(t::library_item_gone().to_string());
         draw(s, i);
         s.mark_dirty();
     }

@@ -331,10 +331,11 @@ pub fn poll(s: &mut App) -> bool {
 
 /// Over the paper, when it was asked for there: what the library would say.
 pub fn pills(s: &App, k: &Kit) -> Vec<El> {
+    let marks = super::annotations::error_pill(s, k);
     if !s.library.exchange.reading {
-        return Vec::new();
+        return marks.into_iter().collect();
     }
-    notice::pill(s, k).into_iter().chain(super::view::failed_pill(s, k)).collect()
+    marks.into_iter().chain(notice::pill(s, k)).chain(super::view::failed_pill(s, k)).collect()
 }
 
 // ---- The dialogs ----

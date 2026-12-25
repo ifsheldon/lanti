@@ -1233,7 +1233,8 @@ pub fn inline_error(key: &str, words: String, k: &Kit) -> El {
 /// The last edit that failed atop a sidebar panel (Pages, Outline): the error's words and sign
 /// and Close; it stays until the next edit works or it's closed.
 pub fn panel_error(s: &App, k: &Kit) -> Option<El> {
-    let e = s.edit.error.clone()?;
+    // A library paper's shows over the page.
+    let e = s.edit.error.clone().filter(|_| crate::library::annotations::mode(s, s.active).is_none())?;
     Some(
         row()
             .key("edit-error")
