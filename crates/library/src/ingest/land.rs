@@ -141,17 +141,11 @@ struct Version {
     _stage: Option<Staged>,
 }
 
-/// Text without the control characters a page or a file may carry: a terminal would obey them,
-/// and no reference has a use for one. Tabs and line ends stay.
-fn without_controls(s: &mut String) {
-    s.retain(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'));
-}
-
-/// [`without_controls`] over an entry's fields.
+/// [`crate::edit::without_controls`] over an entry's fields.
 pub(super) fn clean(e: &mut Entry) {
     for p in e.fields.iter_mut().flat_map(|f| f.value.parts.iter_mut()) {
         match p {
-            Part::Braced(t) | Part::Quoted(t) | Part::Number(t) | Part::Macro(t) => without_controls(t),
+            Part::Braced(t) | Part::Quoted(t) | Part::Number(t) | Part::Macro(t) => crate::edit::without_controls(t),
         }
     }
 }

@@ -99,9 +99,19 @@ pub fn field_source(e: &Entry, field: &str) -> String {
     e.get(field).map_or_default(|v| latex::unescape(&v.latex()))
 }
 
+/// Text without what a page, a file or a paste may carry unseen: control characters (tabs and line
+/// ends stay), which a terminal would obey, the byte-order mark, which hides at the start of a word
+/// from every search, and the overrides that write what follows backwards. No reference has a use
+/// for one; right-to-left titles need none of them.
+pub(crate) fn without_controls(s: &mut String) {
+    s.retain(|c| !(c.is_control() && !matches!(c, '\n' | '\r' | '\t') || matches!(c, '\u{feff}' | '\u{202d}' | '\u{202e}')));
+}
+
 /// Set `field` of the item in `dir` to `text` (its LaTeX, as `field_source` gives it), or take
 /// it out when `text` is blank. The entry is written in the canonical form.
 pub fn set_field(dir: &Path, field: &str, text: &str) -> Result<()> {
+    let mut text = text.to_string();
+    without_controls(&mut text);
     let field = field.to_ascii_lowercase();
     if !kind::is_field_name(&field) {
         return Err(Error::new("invalid_argument", format!("{field:?} isn't a BibTeX field name")));

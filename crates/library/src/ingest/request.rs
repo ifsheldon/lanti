@@ -61,7 +61,7 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
     if path.is_file() {
         let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
         if ext.as_deref() == Some("bib") {
-            let text = crate::fsio::read_opt(path)?.unwrap_or_default();
+            let text = crate::fsio::read_foreign(path)?.unwrap_or_default();
             return from_bib_text(&text, arg).map_err(|e| e.at(path));
         }
         let pdf = || Ok(vec![Request { label: arg.to_string(), input: Input::Pdf(path.to_path_buf()), lost: Vec::new() }]);
@@ -75,7 +75,7 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
             // Nothing says it was meant as a reference file: a PDF, as before (adding it then
             // says it isn't one).
             Err(ReadError::NotRecognised { expected } | ReadError::NotUtf8 { looks_like: None, expected }) if expected.is_empty() => pdf(),
-            Err(e) => Err(Error::new("unparseable", format!("{arg}: {e}")).at(path)),
+            Err(e) => Err(Error::new("unparseable", e.to_string()).at(path)),
         };
     }
     if let Some(id) = Identifier::parse(arg) {
@@ -120,7 +120,8 @@ pub fn unsure(r: &Request) -> bool {
 /// source in reports. `None` when it is no format `lanti_ref_formats` reads.
 pub fn from_text(text: &str, label: &str) -> Option<Result<Vec<Request>>> {
     let parsed = lanti_ref_formats::read(text.as_bytes(), None).ok()?;
-    Some(requests_of(parsed, label))
+    // No path to say where it is.
+    Some(requests_of(parsed, label).map_err(|e| Error::new(e.code, format!("{label}: {}", e.message))))
 }
 
 /// What free text names (pasted, or on stdin): each word that's a DOI, an arXiv id or a URL. A
@@ -144,7 +145,7 @@ fn requests_of(parsed: lanti_ref_formats::Parsed, label: &str) -> Result<Vec<Req
     };
     let name = parsed.format.name;
     if records.is_empty() {
-        return Err(Error::new("unparseable", format!("{label}: no {name} record")));
+        return Err(Error::new("unparseable", format!("no {name} record")));
     }
     let mut out = Vec::with_capacity(records.len());
     for (n, r) in records.into_iter().enumerate() {
@@ -196,9 +197,9 @@ pub(crate) fn comments_lost(comments: &[Comment], n: usize, of: usize) -> Vec<Lo
 /// Every entry of a `.bib` text (`@string` macros written into the fields that use them; a
 /// `ref.bib` can't hold them). `label` names the source in reports.
 pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
-    let f = bibtex::parse_file(text).map_err(|e| Error::new("unparseable", format!("{label}: {e}")))?;
+    let f = bibtex::parse_file(text).map_err(|e| Error::new("unparseable", e.to_string()))?;
     if f.entries.is_empty() {
-        return Err(Error::new("unparseable", format!("{label}: no BibTeX entry")));
+        return Err(Error::new("unparseable", "no BibTeX entry"));
     }
     let mut out = Vec::new();
     // `ref.bib` holds the entry alone.

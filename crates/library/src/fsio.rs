@@ -14,6 +14,13 @@ pub fn read_opt(path: &Path) -> Result<Option<String>> {
     Ok(read_with_time(path)?.map(|(text, _)| text))
 }
 
+/// A reference file's text, `None` when it doesn't exist: from outside the project, so in any
+/// coding `lanti_ref_formats::decode` knows.
+pub(crate) fn read_foreign(path: &Path) -> Result<Option<String>> {
+    let Some((b, _)) = read_bytes(path)? else { return Ok(None) };
+    lanti_ref_formats::decode(&b).map(|t| Some(t.into_owned())).ok_or_else(|| Error::new("unparseable", "it isn't UTF-8 text: save it as UTF-8 and add it again").at(path))
+}
+
 /// The most a text file is read of: far more than any reference file or annotation file comes to,
 /// and what a machine still holds.
 const MAX_TEXT: u64 = 256 << 20;
@@ -35,10 +42,15 @@ pub(crate) fn open(path: &Path) -> std::io::Result<(File, Metadata)> {
     Ok((f, meta))
 }
 
-/// The file's text and when it last changed (Unix seconds), `None` when it doesn't exist. The
-/// time is the open file's, from the one `fstat` `std::fs::read` makes for the size anyway: a
-/// scan gets it for nothing.
+/// The file's text and when it last changed (Unix seconds), `None` when it doesn't exist.
 pub(crate) fn read_with_time(path: &Path) -> Result<Option<(String, Option<i64>)>> {
+    let Some((b, at)) = read_bytes(path)? else { return Ok(None) };
+    String::from_utf8(b).map(|s| Some((s, at))).map_err(|e| Error::new("unparseable", format!("not UTF-8 text (from byte {})", e.utf8_error().valid_up_to())).at(path))
+}
+
+/// The file's bytes and when it last changed. The time is the open file's, from the one `fstat`
+/// `std::fs::read` makes for the size anyway: a scan gets it for nothing.
+fn read_bytes(path: &Path) -> Result<Option<(Vec<u8>, Option<i64>)>> {
     let read = || -> std::io::Result<(Vec<u8>, Option<i64>)> {
         let (f, meta) = open(path)?;
         let at = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).and_then(|d| i64::try_from(d.as_secs()).ok());
@@ -50,7 +62,7 @@ pub(crate) fn read_with_time(path: &Path) -> Result<Option<(String, Option<i64>)
         Ok((b, at))
     };
     match read() {
-        Ok((b, at)) => String::from_utf8(b).map(|s| Some((s, at))).map_err(|e| Error::new("unparseable", format!("not UTF-8 text (from byte {})", e.utf8_error().valid_up_to())).at(path)),
+        Ok(read) => Ok(Some(read)),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
         Err(e) if matches!(e.kind(), ErrorKind::InvalidInput | ErrorKind::FileTooLarge) => Err(Error::new("unparseable", e.to_string()).at(path)),
         Err(e) => Err(Error::io(path, e)),
