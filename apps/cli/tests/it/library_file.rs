@@ -105,6 +105,15 @@ fn an_entry_without_a_key_is_told() {
     assert_eq!((v["unread"][0]["line"].as_u64(), v["unread"].as_array().map(Vec::len)), (Some(1), Some(1)), "{v}");
 }
 
+/// 200,000 fields in one entry, 2 MB, took over half a minute to read: more than any has are told.
+#[test]
+fn an_entry_with_thousands_of_fields_is_told() {
+    let many: String = (0..2_000).map(|i| format!(", f{i} = 1")).collect();
+    let (d, ..) = folder("many-fields", &[("a.bib", &format!("@misc{{a{many}}}\n@book{{b, title = {{B}}}}\n"))]);
+    let (v, _) = json(&d, &["show", "a.bib"]);
+    assert_eq!((v["unread"].as_array().map(Vec::len), v["unread"][0]["line"].as_u64()), (Some(1), Some(1)), "{v}");
+}
+
 /// A record that says its DOI in two places is one entry.
 #[test]
 fn an_identifier_given_twice_converts() {

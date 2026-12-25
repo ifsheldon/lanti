@@ -40,6 +40,10 @@ const VERBATIM: &[&str] = &["url", "doi", "file", "eprint"];
 /// gigabyte, and 400 KB of `title = s # s # …` took 2 GB.
 const LONGEST: usize = 4096;
 
+/// How many fields an entry may have; the fullest have some fifty. Each is compared with all before
+/// it: 200,000 of them, a file of 2 MB, took 35 s.
+const MOST_FIELDS: usize = 1000;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Part {
     /// `{...}`, its content without the outer braces.
@@ -614,6 +618,9 @@ impl<'a> Parser<'a> {
             self.gap();
             if self.peek() == Some(close) {
                 continue;
+            }
+            if fields.len() == MOST_FIELDS {
+                return self.err(format!("entry {key} has more than {MOST_FIELDS} fields"));
             }
             let from = self.i;
             let name = self.name().to_ascii_lowercase();
