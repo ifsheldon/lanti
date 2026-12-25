@@ -105,6 +105,8 @@ pub struct State {
     pub failed: Option<Failed>,
     /// The citation key or BibTeX just copied: its button shows a check until the selection moves.
     pub copied: Option<&'static str>,
+    /// The item (its folder) whose authors all show in the details, however many (`detail::AUTHORS`).
+    pub all_authors: Option<PathBuf>,
     /// A question of the library's is open, as the last view had it (`view::layers`): the keys are
     /// its own (`keymap::Layer::Dialog`).
     pub asks: std::cell::Cell<bool>,
@@ -202,6 +204,7 @@ impl State {
             edits: fields::Edits::default(),
             failed: None,
             copied: None,
+            all_authors: None,
             asks: std::cell::Cell::default(),
             ingest: ingest::Adds::default(),
             folder: None,

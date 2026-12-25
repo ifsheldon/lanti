@@ -730,6 +730,10 @@ dont-save = Don’t save
 file-changed = Another app changed “{ $name }”
 # All apps, under that title; “save a copy” and “save anyway” are its buttons.
 file-changed-about = Your unsaved changes are still here. Save a copy to keep both versions, or save anyway to replace the other app’s version with yours.
+# All apps, that dialog's title when the document's file was moved or deleted instead; $name is its file name.
+file-gone = “{ $name }” isn’t there any more
+# All apps, under that title; “save a copy” is its button.
+file-gone-about = Your unsaved changes are still here. Save a copy to keep them.
 # All apps, a button that saves the document with its changes to a new file, chosen in the system's picker; the file stays as it is (that dialog, the moved-file notice, a failed save).
 save-copy = Save a copy…
 # All apps, the changed file's dialog's button: writes the version with the unsaved changes over the changed file.
@@ -5090,6 +5094,8 @@ library-doi = DOI
 library-url = URL
 # Library view: what a screen reader says for a details field that has no value (DOI, URL and the like), shown as blank space.
 library-field-empty = Empty
+# Library view: in the details, under the first authors of an item with very many: a button that shows them all. $count is how many there are, always more than 20.
+library-all-authors = Show all { $count } authors
 # Library view: details field: the key a LaTeX document cites the item by.
 library-citation-key = Citation key
 # Library view: button beside it, and command: copies the citation key.
