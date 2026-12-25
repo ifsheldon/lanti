@@ -15,17 +15,16 @@
 use super::annotations::{self, list};
 use super::backend::remember;
 use super::details::editing;
-use super::first_run::{self, tour};
+use super::first_run::tour;
 use super::ingest::{self, zotero};
-use super::settings::{cli_and_skill, default_files, network};
+use super::settings::default_files;
 use super::table::columns;
 use super::{clip, poll, reffile, titles};
 #[cfg(not(target_arch = "wasm32"))]
 use super::backend::resident;
 use crate::app::App;
 use crate::edit::Closing;
-use rune::{El, Tx, col};
-use rune_kit::Kit;
+use rune::Tx;
 
 /// Whether the library is a project's folder on disk. A page in the browser has no folder to keep
 /// one in: there it is one paper in memory (`sample`), to look at, for the page on the site where
@@ -259,11 +258,8 @@ pub use super::view::layers as dialogs;
 pub use super::annotations::exchange::pills;
 /// The notes sidebar on an attachment, and the toolbar's count.
 pub use super::annotations::list::{count as note_count, sidebar as notes_sidebar};
-/// Settings ▸ General: the Library section, the command line and the agents' skill, and what may
-/// use the network.
-pub fn settings(s: &App, k: &Kit) -> El {
-    col().w_full().gap(24.0).child(first_run::settings(s, k)).child(cli_and_skill::settings(k)).child(network::settings(k))
-}
+/// Settings ▸ General: our sections.
+pub use super::settings::general as settings;
 
 /// The rows under the default app's in Settings.
 #[cfg(feature = "fs")]
