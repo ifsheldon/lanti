@@ -51,12 +51,12 @@ use std::sync::Arc;
 /// A tab showing a library attachment.
 pub struct Mode {
     /// The attachment, as the tab opened it: the tab is in library mode while its path is this.
-    pub path: PathBuf,
+    pub(in crate::library) path: PathBuf,
     /// The item's folder, its key and the attachment's name in it.
-    pub dir: PathBuf,
-    pub key: String,
-    pub file: String,
-    pub shown: Drawn,
+    pub(in crate::library) dir: PathBuf,
+    pub(in crate::library) key: String,
+    pub(in crate::library) file: String,
+    pub(in crate::library) shown: Drawn,
     /// The root of the project it is in, and the paths from there of the files with its bytes
     /// while it was in place, once that project was read: how it is found again (`check_moved`).
     root: Option<PathBuf>,
@@ -73,12 +73,12 @@ pub struct Mode {
     has_own: bool,
     any_own: Option<Job<bool>>,
     /// The list's comment being typed, and the name it's filtered by.
-    pub typing: Option<super::annotation_list::Typing>,
-    pub filter: Option<String>,
+    pub(in crate::library) typing: Option<super::annotation_list::Typing>,
+    pub(in crate::library) filter: Option<String>,
     /// The tools that change the PDF are out (`edit_mode`).
-    pub tools: bool,
+    pub(in crate::library) tools: bool,
     /// What its boxes are drawn around, for the list.
-    pub areas: super::areas::Areas,
+    pub(in crate::library) areas: super::areas::Areas,
 }
 
 /// What a tab shows of its annotations, for another view of the document to show the same
@@ -88,17 +88,17 @@ pub struct Mode {
 pub struct Drawn {
     /// This attachment's annotations as the file has them now (the file's order: by page, then
     /// top to bottom), and the file's text they were read from.
-    pub list: Rc<[Annotation]>,
+    pub(in crate::library) list: Rc<[Annotation]>,
     text: Option<Rc<str>>,
     /// The PDF's own annotations that aren't shown, by the names the file has for them: they were
     /// brought into it (`AnnotationFile::hidden`).
     hidden: Rc<[String]>,
     /// Why the file can't be read (it doesn't parse, or is a newer version), or that the item's
     /// folder is gone: nothing is written to it then, and the list says so.
-    pub error: Option<String>,
+    pub(in crate::library) error: Option<String>,
     /// The attachment isn't where the tab opened it (its folder renamed, moved or deleted from
     /// outside): looked for again, by its content hash, each time the library reads items.
-    pub gone: bool,
+    pub(in crate::library) gone: bool,
     /// The layer's annotations.
     refs: Rc<[Known]>,
     /// Where the attachment's pages are in the edited document when the layer was last drawn,

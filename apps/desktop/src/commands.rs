@@ -131,7 +131,7 @@ fn item(menu: &'static str, title: Msg, keys: Keys, action: fn(&mut App, &mut Tx
 /// The nth kind an item is made as by hand: BibTeX's name and ours.
 fn new_item_kind(n: u8) -> (&'static str, &'static str) {
     let kind = lanti_library::kind::OFFERED.get(usize::from(n)).copied().unwrap_or("misc");
-    match crate::library::blank::name(kind) {
+    match crate::library::hooks::commands::item_kind(kind) {
         std::borrow::Cow::Borrowed(words) => (kind, words),
         std::borrow::Cow::Owned(_) => (kind, kind),
     }
@@ -139,7 +139,7 @@ fn new_item_kind(n: u8) -> (&'static str, &'static str) {
 
 /// File ▸ New item's nth.
 fn new_item(n: u8, action: fn(&mut App, &mut Tx)) -> Command {
-    dynamic("File", Title::NewItem(n), action).sub_only(msg::LIBRARY_NEW_ITEM).when(crate::library::can_add)
+    dynamic("File", Title::NewItem(n), action).sub_only(msg::LIBRARY_NEW_ITEM).when(crate::library::hooks::commands::can_add)
 }
 
 const _: () = assert!(crate::page_color::COMMANDS == 17, "a `page_colour::<n>()` in the table for each");
@@ -609,7 +609,7 @@ pub fn tool(id: &str) -> Option<&'static Command> {
 
 pub fn open_dialog(tx: &mut Tx) {
     let options = FileDialogOptions { title: t::open_dialog_title().into(), ..Default::default() }.filter("PDF", &["pdf"]);
-    let options = crate::library::reffile::openable(options);
+    let options = crate::library::hooks::openable(options);
     crate::files::ask_open(tx, options, |s: &mut App, paths, _tx| {
         for p in paths {
             s.open_path(p);
@@ -661,7 +661,7 @@ fn goto_typed(s: &mut App) {
 
 fn step_tab(s: &mut App, forward: bool) {
     // One document split against itself: its other pane first.
-    if crate::split::step(s, forward) || crate::library::step_tab(s, forward) {
+    if crate::split::step(s, forward) || crate::library::hooks::step_tab(s, forward) {
         return;
     }
     let n = s.tabs.len();
@@ -673,7 +673,7 @@ fn step_tab(s: &mut App, forward: bool) {
 
 /// Another tab, or another pane of a split, to go to.
 fn more_than_one(s: &App) -> bool {
-    !s.tabs.is_empty() || crate::split::shown(s) || crate::library::reffile::count(s) > 0
+    !s.tabs.is_empty() || crate::split::shown(s) || crate::library::hooks::reference_tabs(s) > 0
 }
 
 /// Tab `i` by its place, `usize::MAX` for the last.
@@ -751,26 +751,26 @@ fn table() -> Vec<Command> {
         // The files closed last, a submenu the menus fill (`menu.rs`); from the palette or a key,
         // the ≡ menu opens on it.
         plain("File", msg::OPEN_RECENT, crate::chrome::open_recent).when(|s| !s.recent.is_empty()),
-        plain("File", msg::LIBRARY_SWITCH_PROJECT, crate::library::switch_project).when(|s| !s.library.projects.is_empty()),
-        plain("File", msg::LIBRARY_ADD_COMMAND, crate::library::add_command).id_("library-add").when(crate::library::can_add),
-        new_item(0, |s, _| crate::library::blank::add(s, new_item_kind(0).0)),
-        new_item(1, |s, _| crate::library::blank::add(s, new_item_kind(1).0)),
-        new_item(2, |s, _| crate::library::blank::add(s, new_item_kind(2).0)),
-        new_item(3, |s, _| crate::library::blank::add(s, new_item_kind(3).0)),
-        new_item(4, |s, _| crate::library::blank::add(s, new_item_kind(4).0)),
-        new_item(5, |s, _| crate::library::blank::add(s, new_item_kind(5).0)),
-        new_item(6, |s, _| crate::library::blank::add(s, new_item_kind(6).0)),
-        new_item(7, |s, _| crate::library::blank::add(s, new_item_kind(7).0)),
-        new_item(8, |s, _| crate::library::blank::add(s, new_item_kind(8).0)),
-        plain("File", msg::LIBRARY_NEW_COLLECTION, crate::library::collections::new_command).id_("library-new-collection").when(crate::library::collections::can_create),
-        plain("File", msg::LIBRARY_IMPORT_FOLDER, crate::library::import_folder).id_("library-import-folder").when(|s| crate::library::ON_DISK && crate::library::can_add(s)),
-        plain("File", msg::LIBRARY_IMPORT_ZOTERO, crate::library::import_zotero).id_("library-import-zotero").when(crate::library::can_add),
-        plain("File", msg::LIBRARY_EXPORT_BIB, crate::library::export_bib).id_("library-export-bib").when(crate::library::can_add),
+        plain("File", msg::LIBRARY_SWITCH_PROJECT, crate::library::hooks::commands::switch_project).when(crate::library::hooks::commands::can_switch_project),
+        plain("File", msg::LIBRARY_ADD_COMMAND, crate::library::hooks::commands::add).id_("library-add").when(crate::library::hooks::commands::can_add),
+        new_item(0, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(0).0)),
+        new_item(1, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(1).0)),
+        new_item(2, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(2).0)),
+        new_item(3, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(3).0)),
+        new_item(4, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(4).0)),
+        new_item(5, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(5).0)),
+        new_item(6, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(6).0)),
+        new_item(7, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(7).0)),
+        new_item(8, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(8).0)),
+        plain("File", msg::LIBRARY_NEW_COLLECTION, crate::library::hooks::commands::new_collection).id_("library-new-collection").when(crate::library::hooks::commands::can_add_collection),
+        plain("File", msg::LIBRARY_IMPORT_FOLDER, crate::library::hooks::commands::import_folder).id_("library-import-folder").when(|s| crate::library::hooks::ON_DISK && crate::library::hooks::commands::can_add(s)),
+        plain("File", msg::LIBRARY_IMPORT_ZOTERO, crate::library::hooks::commands::import_zotero).id_("library-import-zotero").when(crate::library::hooks::commands::can_add),
+        plain("File", msg::LIBRARY_EXPORT_BIB, crate::library::hooks::commands::export_bib).id_("library-export-bib").when(crate::library::hooks::commands::can_add),
         plain("File", msg::SCAN_NEW, crate::scan::new_document).needs(Needs::Scanner),
         plain("File", msg::MERGE_PDFS, crate::edit::split_merge::open_merge).id_("merge-pdfs"),
         plain("File", msg::CREATE_PDF_FROM_IMAGES, crate::edit::split_merge::create_from_images).id_("create-pdf-from-images"),
         item("File", msg::CLOSE_TAB, same("mod+w"), |s, _| {
-            if crate::library::reffile::close_shown(s) {
+            if crate::library::hooks::reference_file::close_shown(s) {
                 return;
             }
             // Split: the focused pane (only its view, for one document split against itself).
@@ -780,11 +780,11 @@ fn table() -> Vec<Command> {
             let i = s.active;
             s.close_tab(i);
         })
-        .when(|s| !s.tabs.is_empty() && !crate::library::home(s) || crate::library::reffile::shown(s)),
+        .when(|s| !s.tabs.is_empty() && !crate::library::hooks::home(s) || crate::library::hooks::reference_file::shown(s)),
         separator("File"),
         // A reference file's, while its tab shows (library/reffile).
-        item("File", msg::LIBRARY_FILE_SAVE, same("mod+s"), crate::library::reffile::save_command).id_("file-save").when(crate::library::reffile::can_save),
-        item("File", msg::LIBRARY_FILE_SAVE_AS, save_as_keys(false), crate::library::reffile::save_as_command).id_("file-save-as").when(crate::library::reffile::can_save),
+        item("File", msg::LIBRARY_FILE_SAVE, same("mod+s"), crate::library::hooks::reference_file::save).id_("file-save").when(crate::library::hooks::reference_file::can_save),
+        item("File", msg::LIBRARY_FILE_SAVE_AS, save_as_keys(false), crate::library::hooks::reference_file::save_as).id_("file-save-as").when(crate::library::hooks::reference_file::can_save),
         item("File", msg::SAVE, same("mod+s"), crate::edit::save_command).doc(),
         // The browser's Google Drive: a new file in Drive, from a Drive file's tab (where Save is
         // Save (Drive) and Save as a download, `drive_title`; a file the person can only view has
@@ -816,17 +816,17 @@ fn table() -> Vec<Command> {
         plain("File", msg::EXPORT_EXCEL, |s, _| crate::export::open(s, crate::export::Kind::Excel)).sub_(msg::EXPORT, msg::EXPORT_AS_EXCEL).when(has_document).doc(),
         plain("File", msg::EXPORT_PAGE_IMAGES, |s, _| crate::image_export::open_pages(s)).sub_(msg::EXPORT, msg::EXPORT_AS_IMAGES).id_("export-images").tool("export-images", &ic::PHOTO).when(has_document).doc(),
         plain("File", msg::EXPORT_EMBEDDED_IMAGES, |s, _| crate::image_export::open_embedded(s)).sub_(msg::EXPORT, msg::EXPORT_AS_EMBEDDED_IMAGES).id_("export-embedded-images").when(has_document).doc(),
-        plain("File", msg::LIBRARY_EXPORT_MARKED, crate::library::exchange::marked).sub_(msg::EXPORT, msg::LIBRARY_EXPORT_MARKED_LONG).id_("library-export-marked").when(crate::library::exchange::can),
-        plain("File", msg::LIBRARY_EXPORT_XFDF, crate::library::exchange::export).sub_(msg::EXPORT, msg::LIBRARY_EXPORT_XFDF_LONG).id_("library-export-xfdf").when(crate::library::exchange::can),
-        plain("File", msg::LIBRARY_IMPORT_ANNOTATIONS, crate::library::exchange::import).id_("library-import-annotations").when(crate::library::exchange::can),
-        plain("File", msg::LIBRARY_OWN_ANNOTATIONS, crate::library::exchange::bring_own).id_("library-own-annotations").when(crate::library::exchange::can_bring_own),
+        plain("File", msg::LIBRARY_EXPORT_MARKED, crate::library::hooks::commands::export_marked).sub_(msg::EXPORT, msg::LIBRARY_EXPORT_MARKED_LONG).id_("library-export-marked").when(crate::library::hooks::commands::can_exchange),
+        plain("File", msg::LIBRARY_EXPORT_XFDF, crate::library::hooks::commands::export_xfdf).sub_(msg::EXPORT, msg::LIBRARY_EXPORT_XFDF_LONG).id_("library-export-xfdf").when(crate::library::hooks::commands::can_exchange),
+        plain("File", msg::LIBRARY_IMPORT_ANNOTATIONS, crate::library::hooks::commands::import_annotations).id_("library-import-annotations").when(crate::library::hooks::commands::can_exchange),
+        plain("File", msg::LIBRARY_OWN_ANNOTATIONS, crate::library::hooks::commands::bring_own_annotations).id_("library-own-annotations").when(crate::library::hooks::commands::can_bring_own),
         item("File", msg::PRINT, same("mod+p"), crate::print::open).tool("print", &crate::tools::PRINTER).needs(Needs::Printing),
         separator("File").popup_only_(),
         // Titled "About <the app>" (`about::title`); its words here give it the id `about`.
         plain("File", msg::ABOUT_BACK, crate::about::open).about_(),
         plain("File", msg::WHATS_NEW, crate::whats_new::open).app_menu_().id_("whats-new"),
-        plain("File", msg::WELCOME_COMMAND, crate::library::welcome::again).app_menu_().id_("welcome").when(|_| crate::library::ON_DISK),
-        plain("", msg::TOUR_COMMAND, crate::library::tour::again).listed().id_("tips").when(|s| crate::library::ON_DISK && s.library.global.is_some()),
+        plain("File", msg::WELCOME_COMMAND, crate::library::hooks::commands::welcome).app_menu_().id_("welcome").when(|_| crate::library::hooks::ON_DISK),
+        plain("", msg::TOUR_COMMAND, crate::library::hooks::commands::tips).listed().id_("tips").when(crate::library::hooks::commands::can_show_tips),
         plain("File", msg::CHECK_FOR_UPDATES, crate::updater::view::menu_action).app_menu_().needs(Needs::Updates),
         item("File", msg::SETTINGS_MENU, same("mod+comma"), crate::settings::open).app_menu_().always_(),
         // Settings ▸ Keyboard shortcuts. Off macOS Ctrl+?, as GNOME's apps; none on macOS, where ⇧⌘?
@@ -836,9 +836,9 @@ fn table() -> Vec<Command> {
         // macOS: the app menu's own ⌘Q; Windows: Alt+F4, the window's.
         item("File", if cfg!(target_os = "windows") { msg::EXIT } else { msg::QUIT }, per("", "", "ctrl+q"), |_, tx| tx.request_quit()).popup_only_().always_().system_(per("cmd+q", "alt+f4", "")).needs(Needs::Quit),
         // The library's: its Delete taken back while its Undo lasts (before the reader's, which has no document then).
-        item("Edit", crate::library::trash::words::UNDO, same("mod+z"), crate::library::undo_latest).id_("undo-move-to-trash").after_standard().when(crate::library::can_undo),
-        item("Edit", msg::UNDO, same("mod+z"), crate::library::reffile::undo).id_("file-undo").popup_only_().when(crate::library::reffile::can_undo),
-        item("Edit", msg::REDO, per("mod+shift+z", "ctrl+y, ctrl+shift+z", "ctrl+y, ctrl+shift+z"), crate::library::reffile::redo).id_("file-redo").popup_only_().when(crate::library::reffile::can_redo),
+        item("Edit", crate::library::hooks::commands::UNDO, same("mod+z"), crate::library::hooks::commands::undo).id_("undo-move-to-trash").after_standard().when(crate::library::hooks::commands::can_undo),
+        item("Edit", msg::UNDO, same("mod+z"), crate::library::hooks::reference_file::undo).id_("file-undo").popup_only_().when(crate::library::hooks::reference_file::can_undo),
+        item("Edit", msg::REDO, per("mod+shift+z", "ctrl+y, ctrl+shift+z", "ctrl+y, ctrl+shift+z"), crate::library::hooks::reference_file::redo).id_("file-redo").popup_only_().when(crate::library::hooks::reference_file::can_redo),
         item("Edit", msg::UNDO, same("mod+z"), |s, _| crate::edit::undo(s)).popup_only_().when(crate::edit::can_undo),
         // Off macOS both redo chords word-processors give it work (Ctrl+Y as Word's and
         // Notepad's, Ctrl+Shift+Z as most editors'); macOS keeps ⇧⌘Z alone.
@@ -846,12 +846,12 @@ fn table() -> Vec<Command> {
         separator("Edit").popup_only_(),
         // The library's, on its items or the sidebar's collection (library/clip.rs); macOS's Edit
         // menu has AppKit's own.
-        item("Edit", msg::CUT, same("mod+x"), crate::library::clip::cut).popup_only_().id_("library-cut").when(crate::library::clip::can_take),
-        item("Edit", msg::COPY, same("mod+c"), crate::library::reffile::copy_bibtex).popup_only_().id_("file-copy").when(crate::library::reffile::can_copy),
-        item("Edit", msg::COPY, same("mod+c"), crate::library::clip::copy).popup_only_().id_("library-copy").when(crate::library::clip::can_take),
-        item("Edit", msg::PASTE, same("mod+v"), crate::library::clip::paste_command).popup_only_().id_("library-paste").when(crate::library::clip::can_paste),
+        item("Edit", msg::CUT, same("mod+x"), crate::library::hooks::commands::cut).popup_only_().id_("library-cut").when(crate::library::hooks::commands::can_take),
+        item("Edit", msg::COPY, same("mod+c"), crate::library::hooks::reference_file::copy).popup_only_().id_("file-copy").when(crate::library::hooks::reference_file::can_copy),
+        item("Edit", msg::COPY, same("mod+c"), crate::library::hooks::commands::copy).popup_only_().id_("library-copy").when(crate::library::hooks::commands::can_take),
+        item("Edit", msg::PASTE, same("mod+v"), crate::library::hooks::commands::paste).popup_only_().id_("library-paste").when(crate::library::hooks::commands::can_paste),
         // Nothing of the system's: in macOS's Edit menu too, while it can run.
-        plain("Edit", msg::LIBRARY_PASTE_LINK, crate::library::clip::paste_link_command).after_standard().id_("library-paste-link").when(crate::library::clip::can_paste_link),
+        plain("Edit", msg::LIBRARY_PASTE_LINK, crate::library::hooks::commands::paste_link).after_standard().id_("library-paste-link").when(crate::library::hooks::commands::can_paste_link),
         item("Edit", msg::COPY, same("mod+c"), |s, _| s.copy()).popup_only_().when(copies_pages),
         // A text box copied here (edit/text_box.rs), else an image on the page in view
         // (edit/picture.rs). ⌘V reads the clipboard on purpose, so an image kept here pastes even
@@ -904,7 +904,7 @@ fn table() -> Vec<Command> {
         #[cfg(not(feature = "fs"))]
         plain("Edit", msg::CERT_COMMAND, |s, _| crate::signatures::sign(s)).after_standard().doc(),
         item("Edit", msg::STAMPS, per("ctrl+cmd+j", "ctrl+shift+j", "ctrl+shift+j"), |s, _| crate::edit::stamping::start(s)).after_standard().tool("stamps", &crate::edit::stamping::ICON),
-        plain("Edit", msg::LIBRARY_EDIT_PDF, |s, _| crate::library::edit_mode::toggle(s)).after_standard().when(crate::library::annotations::active).doc(),
+        plain("Edit", msg::LIBRARY_EDIT_PDF, |s, _| crate::library::hooks::commands::edit_pdf(s)).after_standard().when(crate::library::hooks::commands::can_edit_pdf).doc(),
         plain("Edit", msg::STAMP, |s, tx| crate::edit::document::pick(s, "stamp", tx)).after_standard().tool("stamp", &crate::tools::STAMP),
         plain("Edit", msg::REMOVE_WATERMARKS, crate::edit::watermarks::open).after_standard().id_("remove-watermarks").keywords_(msg::KW_WATERMARKS).when(has_document).doc(),
         plain("Edit", msg::HEADER_FOOTER, |s, tx| crate::edit::document::pick(s, "header-footer", tx)).after_standard().tool("header-footer", &crate::tools::HEADER_FOOTER).keywords_(msg::KW_HEADER_FOOTER).when(has_document).doc(),
@@ -930,14 +930,14 @@ fn table() -> Vec<Command> {
         separator("Edit").after_standard(),
         item("Edit", msg::FIND_MENU, same("mod+f"), open_search).after_standard().doc(),
         // The library's: its search field takes the find key while the library shows.
-        item("Edit", msg::LIBRARY_SEARCH, same("mod+f"), crate::library::focus_search).after_standard().when(crate::library::searchable),
-        plain("Edit", msg::LIBRARY_COPY_KEY, crate::library::copy_key).after_standard().when(crate::library::has_selection),
-        plain("Edit", msg::LIBRARY_COPY_BIBTEX, crate::library::copy_bibtex).after_standard().when(crate::library::has_selection),
+        item("Edit", msg::LIBRARY_SEARCH, same("mod+f"), crate::library::hooks::commands::search).after_standard().when(crate::library::hooks::commands::can_search),
+        plain("Edit", msg::LIBRARY_COPY_KEY, crate::library::hooks::commands::copy_key).after_standard().when(crate::library::hooks::commands::has_selection),
+        plain("Edit", msg::LIBRARY_COPY_BIBTEX, crate::library::hooks::commands::copy_bibtex).after_standard().when(crate::library::hooks::commands::has_selection),
         // Delete and Backspace, with the table (not a field) taking the keys.
-        item("Edit", crate::library::trash::words::MOVE, same("backspace, delete"), crate::library::delete_selected).id_("library-delete").after_standard().when(crate::library::can_delete),
-        item("Edit", msg::LIBRARY_FILE_DELETE, same("backspace, delete"), crate::library::reffile::delete_command).id_("file-delete").after_standard().when(crate::library::reffile::can_delete),
-        plain("Edit", msg::LIBRARY_FILE_REKEY, crate::library::reffile::rekey_command).id_("file-rekey").after_standard().when(crate::library::reffile::has_entries),
-        plain("Edit", msg::LIBRARY_FILE_DUPLICATES, crate::library::reffile::duplicates_command).id_("file-duplicates").after_standard().when(crate::library::reffile::has_entries),
+        item("Edit", crate::library::hooks::commands::MOVE, same("backspace, delete"), crate::library::hooks::commands::delete).id_("library-delete").after_standard().when(crate::library::hooks::commands::can_delete),
+        item("Edit", msg::LIBRARY_FILE_DELETE, same("backspace, delete"), crate::library::hooks::reference_file::delete).id_("file-delete").after_standard().when(crate::library::hooks::reference_file::can_delete),
+        plain("Edit", msg::LIBRARY_FILE_REKEY, crate::library::hooks::reference_file::rename_keys).id_("file-rekey").after_standard().when(crate::library::hooks::reference_file::has_entries),
+        plain("Edit", msg::LIBRARY_FILE_DUPLICATES, crate::library::hooks::reference_file::duplicates).id_("file-duplicates").after_standard().when(crate::library::hooks::reference_file::has_entries),
         // Off macOS Ctrl+H is Reading mode's (below); Ctrl+Shift+F, free, instead.
         item("Edit", msg::REPLACE_MENU, per("cmd+alt+f", "ctrl+shift+f", "ctrl+shift+f"), crate::edit::replace::toggle).after_standard().doc(),
         item("Edit", msg::FIND_NEXT, per("mod+g", "f3", "ctrl+g"), |s, _| s.next_hit(true)).after_standard().doc(),
@@ -1091,8 +1091,8 @@ fn table() -> Vec<Command> {
         separator("Bookmarks"),
         item("Bookmarks", msg::DELETE_BOOKMARK, same("backspace, delete"), |s, _| bookmarks::delete(s)).when(bookmarks::has_bookmark).layer_(Outline),
         separator("Window"),
-        plain("Window", msg::LIBRARY_GO_TO, |s, _| crate::library::show(s)).when(|s| crate::library::ON_DISK && !crate::library::shown(s)),
-        plain("Window", msg::LIBRARY_GO_TO_SHELF, |s, _| crate::library::shelf::show(s)).when(|s| crate::library::ON_DISK && !crate::library::shelf::shown(s)),
+        plain("Window", msg::LIBRARY_GO_TO, |s, _| crate::library::hooks::commands::show(s)).when(|s| crate::library::hooks::ON_DISK && !crate::library::hooks::commands::shown(s)),
+        plain("Window", msg::LIBRARY_GO_TO_SHELF, |s, _| crate::library::hooks::commands::show_shelf(s)).when(|s| crate::library::hooks::ON_DISK && !crate::library::hooks::commands::shelf_shown(s)),
         item("Window", msg::SHOW_NEXT_TAB, same("ctrl+tab"), |s, _| step_tab(s, true)).when(more_than_one),
         item("Window", msg::SHOW_PREVIOUS_TAB, same("ctrl+shift+tab"), |s, _| step_tab(s, false)).when(more_than_one),
         plain("Window", msg::MOBILE_MOVE_TO_NEW_WINDOW, |s, _| {

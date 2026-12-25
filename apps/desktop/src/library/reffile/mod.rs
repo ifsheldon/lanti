@@ -281,7 +281,7 @@ fn prepare(s: &mut App, id: u64) {
 fn mark(s: &mut App) -> bool {
     let Some(id) = shown_id(s) else { return false };
     let st = &mut s.library;
-    let Some(data) = st.data.as_ref().filter(|_| !matches!(st.load, super::Load::Loading(_))) else { return false };
+    let Some(data) = st.data.as_ref().filter(|_| !matches!(st.load, super::Load::Loading)) else { return false };
     let root = &data.lib.project.root;
     if st.back.ingest.borrow().has(root, st.me) {
         return false;

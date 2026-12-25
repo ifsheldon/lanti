@@ -44,8 +44,9 @@ pub fn wait() -> bool {
     coming
 }
 
-/// Whether the paper was opened while its PDF was on the way: asked once, as it comes in.
-pub fn wanted() -> bool {
+/// Its PDF is in: the paper has it. True when it was opened meanwhile, and is to open now.
+pub fn came(s: &mut App) -> bool {
+    s.library.show_sample(true);
     WANTED.take()
 }
 
@@ -72,7 +73,7 @@ fn data(here: bool) -> Option<Data> {
 
 impl State {
     /// The paper shown, picked so that its details do too; `here`, once its PDF is in.
-    pub fn show_sample(&mut self, here: bool) {
+    pub(super) fn show_sample(&mut self, here: bool) {
         self.data = data(here).map(std::rc::Rc::new);
         self.data_rev += 1;
         self.current = Some(PathBuf::from(ROOT));

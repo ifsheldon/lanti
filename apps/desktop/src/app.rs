@@ -205,7 +205,7 @@ pub struct App {
     pub observed_text_scale: std::cell::Cell<f32>,
     pub waker: Option<Waker>,
     /// The library tab (`library`): the first tab, over the documents' while it shows.
-    pub library: crate::library::State,
+    pub library: crate::library::hooks::State,
     /// What every window shares, and which one this is.
     pub shared: Rc<crate::windows::Shared>,
     pub id: crate::windows::Id,
@@ -484,7 +484,7 @@ pub fn init_with(headless: bool) -> App {
     crate::launch::mark("app.state");
     crate::tools::load(&mut app);
     restore(&mut app, boot);
-    crate::library::titles::follow(&mut app);
+    crate::library::hooks::restored(&mut app);
     app
 }
 
@@ -527,7 +527,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         text_scale: 1.0,
         observed_text_scale: std::cell::Cell::new(1.0),
         waker: None,
-        library: crate::library::State::new(Rc::clone(&shared.library), id),
+        library: crate::library::hooks::State::new(Rc::clone(&shared.library), id),
         shared,
         id,
         #[cfg(feature = "fs")]
@@ -683,7 +683,7 @@ fn restore(app: &mut App, boot: Option<&'static crate::boot::Boot>) {
                 crate::split::restore(app, sp, [a, b]);
             }
         }
-        crate::library::reffile::restore(app, &b.kept_reference.0, b.kept_reference.1);
+        crate::library::hooks::restoring(app, &b.kept_reference.0, b.kept_reference.1);
         for p in &b.reference {
             app.open_path(p.clone());
         }
@@ -761,7 +761,7 @@ pub fn restore_session(app: &mut App, sess: &Session) {
             app.deferred.push((id, path));
         }
     }
-    crate::library::reffile::restore(app, &sess.reference_files, sess.reference_file);
+    crate::library::hooks::restoring(app, &sess.reference_files, sess.reference_file);
 }
 
 /// The focused view settling: pages moving to a new layout go to rest a frame after the view
@@ -832,7 +832,7 @@ pub fn setup(s: &mut App, waker: Waker) {
     crate::updater::set_waker(waker.clone());
     crate::media::setup(&mut s.media, waker.clone());
     crate::windows::set_waker(s.id, waker.clone());
-    crate::library::tools::start();
+    crate::library::hooks::started();
     crate::store::start();
     if !s.headless {
         crate::synctex::start();
@@ -918,9 +918,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         changed = true;
     }
     changed |= crate::edit::poll(s, tx);
-    changed |= crate::library::poll(s, tx);
-    changed |= crate::library::annotations::poll(s);
-    changed |= crate::library::titles::follow(s);
+    changed |= crate::library::hooks::frame(s, tx);
     changed |= crate::signatures::poll(s, tx);
     changed |= crate::export::poll(s);
     changed |= crate::image_export::poll(s);
@@ -1144,16 +1142,16 @@ impl App {
             && !self.ocr.busy()
             && self.gpu.as_ref().is_none_or(|g| g.idle())
             && self.tabs.iter().all(|t| t.scene3d.is_idle())
-            && !crate::library::loading(self)
+            && !crate::library::hooks::busy(self)
             && !self.landed.load(Ordering::Acquire)
     }
 
     /// The document tab showing: none while the library does.
     pub fn tab(&self) -> Option<&Tab> {
-        if crate::library::home(self) { None } else { self.tabs.get(self.active) }
+        if crate::library::hooks::home(self) { None } else { self.tabs.get(self.active) }
     }
     pub fn tab_mut(&mut self) -> Option<&mut Tab> {
-        if crate::library::home(self) { None } else { self.tabs.get_mut(self.active) }
+        if crate::library::hooks::home(self) { None } else { self.tabs.get_mut(self.active) }
     }
 
     pub fn dark_pages(&self) -> bool {
@@ -1215,8 +1213,8 @@ impl App {
         crate::settings::close(self);
         // The reading shelf is the start screen (library/shelf.rs): a tab of its own only for a
         // group, and where there is no shelf.
-        if group.is_none() && crate::library::ON_DISK {
-            return crate::library::shelf::show(self);
+        if group.is_none() && crate::library::hooks::ON_DISK {
+            return crate::library::hooks::show_shelf(self);
         }
         let id = match self.tabs.iter().find(|t| t.start) {
             Some(t) => t.id,
@@ -1243,10 +1241,10 @@ impl App {
     /// files, Open…, a drop) the file takes that tab, in its place and group; one already open
     /// comes forward and the Start tab goes.
     pub fn open_path(&mut self, path: PathBuf) {
-        if crate::library::reffile::open(self, &path) {
+        if crate::library::hooks::opening(self, &path) {
             return;
         }
-        crate::library::leave(self);
+        crate::library::hooks::tab_switched(self);
         let path = std::fs::canonicalize(&path).unwrap_or(path);
         let start = self.tab().filter(|t| t.start && !crate::split::choosing(self)).map(|t| t.id);
         if let Some(i) = self.tabs.iter().position(|t| !t.start && t.path == path) {
@@ -1275,7 +1273,7 @@ impl App {
             (t.view.fit, t.view.restore) = (v.fit(), Some(v.restore()));
         }
         // A library attachment: where it was left, as the library remembers it.
-        crate::library::opening(self);
+        crate::library::hooks::tab_opening(self);
         // Opened from the split's chooser: into its pane.
         if start.is_none() && !crate::split::into_chooser(self, i) {
             self.prev_tab = self.tab().map(|t| t.id);
@@ -1446,7 +1444,7 @@ impl App {
                 }
             }
         }
-        crate::library::annotations::opened(self, id);
+        crate::library::hooks::tab_opened(self, id);
         crate::edit::sync_panel(self);
         crate::synctex::on_doc_opened(self, id);
         if self.tab().is_some_and(|t| t.id == id) && crate::launch::page_shown() {
@@ -1584,7 +1582,7 @@ impl App {
     }
 
     pub fn activate(&mut self, i: usize) {
-        crate::library::leave(self);
+        crate::library::hooks::tab_switched(self);
         if i < self.tabs.len() && i != self.active {
             crate::edit::notes::commit_edit(self);
             // One of the split's tabs: the split, with its pane focused.
@@ -1652,7 +1650,7 @@ impl App {
         // In the split: it ends, and the tab of the other pane stays active.
         let in_split = self.split.is_some();
         let keep = crate::split::closing(self, self.tabs[i].id);
-        crate::library::closing(self, i);
+        crate::library::hooks::tab_closing(self, i);
         let mut tab = self.tabs.remove(i);
         if !moving {
             crate::documents::closed(self, tab.id, tab.edit.open);

@@ -56,8 +56,13 @@ pub fn tab_name(s: &App) -> String {
     }
 }
 
+/// What the window is called while one of them shows: a reference file's name, else the project's.
+pub fn window_title(s: &App) -> String {
+    reffile::tab_name(s).or_else(|| shown_project(s)).unwrap_or_else(|| tab_name(s))
+}
+
 /// The name of the project it shows.
-pub fn shown_project(s: &App) -> Option<String> {
+pub(super) fn shown_project(s: &App) -> Option<String> {
     let root = s.library.current.as_ref()?;
     s.library.projects.iter().find(|p| &p.path == root).map(projects::project_name)
 }

@@ -58,7 +58,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
 /// Before what is typed is written on the way out: what is elsewhere since this window's last
 /// frame, as on its next, which may not come. And before its rows are others: what goes by those
 /// it has.
-pub(crate) fn catch_up(s: &mut App) {
+pub fn catch_up(s: &mut App) {
     for w in s.library.back.elsewhere(s.library.me) {
         went::take(s, &w);
     }
@@ -95,7 +95,7 @@ fn heard(s: &mut App, tx: &mut Tx) -> bool {
 /// table shows progress instead.
 fn stale(s: &mut App, tx: &mut Tx) -> bool {
     let st = &mut s.library;
-    let Some(at) = st.asked.filter(|_| matches!(st.load, Load::Loading(_))) else { return false };
+    let Some(at) = st.asked.filter(|_| matches!(st.load, Load::Loading)) else { return false };
     let since = at.elapsed();
     if since < KEEP_SHOWN {
         tx.wake_after(KEEP_SHOWN.saturating_sub(since));
@@ -118,7 +118,7 @@ fn take_in(s: &mut App) -> bool {
     catch_up(s);
     let st = &mut s.library;
     let Some((data, load, rev)) = st.current.as_ref().and_then(|root| st.back.shown(root)) else { return false };
-    let first = matches!(st.load, Load::Loading(_));
+    let first = matches!(st.load, Load::Loading);
     if rev == st.data_rev && !first {
         st.data = data;
         return false;

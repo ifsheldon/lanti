@@ -297,7 +297,7 @@ pub fn body(s: &App, k: &Kit, window: (f32, f32), strip_w: Option<f32>, y: f32, 
     // the resize edge hovered or dragged shows a 2 pt accent handle in its place.
     if layout.pinned && (s.rail.edge || s.rail.resizing) {
         rail = rail.child(edge(2.0, LINE_INSET).key("tab-rail-handle").radius(1.0).fill(k.c.bg_accent));
-    } else if !layout.end && (chrome::sidebar_open(s) || crate::library::view::sidebar_shown(s, window.0 - reserved)) && !peeking {
+    } else if !layout.end && (chrome::sidebar_open(s) || crate::library::hooks::sidebar_shown(s, window.0 - reserved)) && !peeking {
         rail = rail.child(edge(1.0, LINE_INSET).key("tab-rail-line").radius(0.5).fill(k.c.border_muted));
     }
     if layout.pinned {
@@ -351,8 +351,8 @@ pub fn headers(s: &App, k: &Kit, vertical: bool, compact: bool) -> Vec<shell::Ta
         let Some(g) = s.tab_groups.iter().find(|g| g.id == id) else { continue };
         let active = s.tab().is_some() && (start..i).contains(&s.active);
         let (header, length) = header(s, k, g, i-start, active, vertical, compact);
-        // Ranges in the strip's tabs, after the library's (`library::tab_items`).
-        headers.push(shell::TabGroup::new(id.to_string(), start + crate::library::before_documents(s)..i + crate::library::before_documents(s), header, length)
+        // Ranges in the strip's tabs, after the library's (`library::hooks`).
+        headers.push(shell::TabGroup::new(id.to_string(), start + crate::library::hooks::before_documents(s)..i + crate::library::hooks::before_documents(s), header, length)
             .collapsed(g.collapsed).color(groups::color(g.color, k.dark))
             .decorate(move |e| target(e, Target::Group(id)).role("button").focusable(true)
                 .on_secondary_press(move |s: &mut App, p: PointerPress, _: &mut Tx| groups::menu(s, id, p))));

@@ -187,11 +187,6 @@ fn fit(s: &App, k: &Kit, tools: &[&'static Command]) -> (bool, bool) {
     (labels, used(labels) + note <= room)
 }
 
-/// Whether the row's tools show their words (their ▾ menus draw against the button).
-pub fn labels(s: &App, k: &Kit, id: &str) -> Option<bool> {
-    (edits(id) && shown(s)).then(|| fit(s, k, &tools_of(s)).0)
-}
-
 pub fn row_el(s: &App, k: &Kit) -> Option<El> {
     if !shown(s) {
         return None;

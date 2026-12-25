@@ -475,7 +475,7 @@ fn moved_words(items: &[(PathBuf, String)]) -> String {
 
 /// The trash by the system's name for it: Windows has a Recycle Bin. Whole messages, for languages
 /// decline it.
-pub(crate) mod words {
+pub mod words {
     use reader_i18n::{Msg, msg, t};
 
     pub const MOVE: Msg = if cfg!(windows) { msg::LIBRARY_MOVE_TO_RECYCLE_BIN } else { msg::LIBRARY_MOVE_TO_TRASH };

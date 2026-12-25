@@ -59,7 +59,7 @@ fn offered(status: &Status) -> Option<&str> {
 
 /// Nothing unsaved in any window. Each says so of itself as it comes by.
 fn none_unsaved(s: &App) -> bool {
-    let unsaved = s.tabs.iter().any(|t| t.edit.dirty()) || crate::edit::has_uncommitted(s) || !crate::library::reffile::none_unsaved(s);
+    let unsaved = s.tabs.iter().any(|t| t.edit.dirty()) || crate::edit::has_uncommitted(s) || !crate::library::hooks::none_unsaved(s);
     let mut idle = s.shared.idle.borrow_mut();
     idle.retain(|w| *w != s.id);
     if !unsaved {

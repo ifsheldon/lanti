@@ -180,7 +180,7 @@ impl Reload {
         if !query.trim().is_empty() {
             s.start_search_in(i, query);
         }
-        crate::library::annotations::reloaded(s, i);
+        crate::library::hooks::tab_reloaded(s, i);
         if i == s.active {
             super::sync_panel(s);
         }

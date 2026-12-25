@@ -87,7 +87,7 @@ fn content(s: &App, k: &Kit, dark: bool, width: f32) -> El {
         Load::NoProject => el(),
         Load::Missing(path) => super::first_run::missing(path, k, dark),
         Load::Failed { path, why, settings } => failed(path, why, *settings, k),
-        Load::Loading(_) | Load::Ready => table_area(s, k, dark, (side, detail), table_width(s, width, side, detail), left),
+        Load::Loading | Load::Ready => table_area(s, k, dark, (side, detail), table_width(s, width, side, detail), left),
     };
     // Without the sidebar the frame brings its own row and insets (`frame`).
     if !side {
@@ -151,7 +151,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
     let pending = !pending_rows(s).is_empty();
     let main = match &st.data {
         // Progress once the project shown before has gone (`super::KEEP_SHOWN`), not at once.
-        None if st.asked.is_some_and(|a| a.elapsed() >= super::KEEP_SHOWN) && matches!(st.load, Load::Loading(_)) => {
+        None if st.asked.is_some_and(|a| a.elapsed() >= super::KEEP_SHOWN) && matches!(st.load, Load::Loading) => {
             col().key("library-loading").w_full().grow(1.0).center().child(rune_kit::Spinner::new().size(16.0).color(k.c.icon_muted).build(k))
         }
         None => el().grow(1.0),

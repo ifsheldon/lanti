@@ -53,6 +53,11 @@ pub(super) fn start(again: bool) {
     go(ADD);
 }
 
+/// There is a library to show around in.
+pub fn can_show(s: &App) -> bool {
+    super::ON_DISK && s.library.global.is_some()
+}
+
 /// The palette's: the tips alone.
 pub fn again(s: &mut App, tx: &mut Tx) {
     if s.settings.open {

@@ -24,7 +24,7 @@ pub const BUILT: bool = !cfg!(target_arch = "wasm32");
 /// What every window shares.
 pub struct Shared {
     pub windows: Rc<Windows>,
-    pub library: Rc<crate::library::back::Back>,
+    pub library: Rc<crate::library::hooks::Back>,
     pub docs: Rc<crate::documents::Documents>,
     pub together: crate::together::Together,
     /// The launch's own things are done: they come up in the first window alone.
@@ -44,7 +44,7 @@ impl Shared {
     /// For the app's first window.
     pub fn new() -> Rc<Shared> {
         let windows = Rc::new(Windows::default());
-        Rc::new(Shared { library: Rc::new(crate::library::back::Back::new(Rc::clone(&windows))), docs: Rc::default(), windows, together: Default::default(), launched: Cell::new(false), restarting: Cell::new(false), quits: Cell::new(0), idle: RefCell::default(), recovery: Default::default(), exchange: Default::default() })
+        Rc::new(Shared { library: Rc::new(crate::library::hooks::Back::new(Rc::clone(&windows))), docs: Rc::default(), windows, together: Default::default(), launched: Cell::new(false), restarting: Cell::new(false), quits: Cell::new(0), idle: RefCell::default(), recovery: Default::default(), exchange: Default::default() })
     }
 }
 
@@ -96,9 +96,7 @@ impl Windows {
 /// The window closed (the app goes on while another is open): what is its own is kept, and what
 /// waited for it goes on in the window last used.
 pub fn closed(s: &mut App, _: &mut rune::Tx) {
-    crate::library::on_close(s);
-    #[cfg(not(target_arch = "wasm32"))]
-    crate::library::resident::window_closed(s.shared.windows.count() < 2);
+    crate::library::hooks::window_closing(s);
     // The app goes on: its tabs are closed (they're among the recent files then), and it's no
     // longer in the session.
     if s.shared.windows.count() > 1 {
@@ -114,7 +112,7 @@ pub fn closed(s: &mut App, _: &mut rune::Tx) {
         crate::edit::image_pages::forget(&s.tabs[i].path);
     }
     s.shared.windows.closed(s.id);
-    s.shared.library.window_closed(s.id);
+    crate::library::hooks::window_closed(s);
     s.shared.docs.window_closed(s.id);
     crate::viewer::window_closed(s.id);
     drop_waker(s.id);
@@ -129,7 +127,7 @@ pub fn focused(s: &App) {
     let before = s.shared.windows.last_used().filter(|w| *w != s.id);
     s.shared.windows.used(s.id);
     if before.is_some() {
-        crate::library::came_forward(s);
+        crate::library::hooks::window_switched(s);
     }
     if let Some(h) = before.and_then(handle) {
         h.update(|s: &mut App, _: &mut rune::Tx| {

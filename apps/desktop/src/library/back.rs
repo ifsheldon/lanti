@@ -100,17 +100,17 @@ pub struct Back {
     rev: Cell<u64>,
     /// Bumped whenever something a window draws is another: it draws again.
     drawn: Cell<u64>,
-    pub remember: RefCell<remember::Remember>,
-    pub ingest: RefCell<ingest::Queue>,
-    pub trash: RefCell<trash::Pending>,
+    pub(super) remember: RefCell<remember::Remember>,
+    pub(super) ingest: RefCell<ingest::Queue>,
+    pub(super) trash: RefCell<trash::Pending>,
     /// What can be undone, for a moment.
     pub(super) undo: RefCell<undo::Undos>,
-    pub completing: RefCell<complete::Completing>,
+    pub(super) completing: RefCell<complete::Completing>,
     /// What Copy or Cut took.
-    pub clip: RefCell<clip::Clip>,
+    pub(super) clip: RefCell<clip::Clip>,
     /// Items being moved, copied or linked.
-    pub moves: RefCell<moves::Moves>,
-    pub shelf: RefCell<shelf::Shared>,
+    pub(super) moves: RefCell<moves::Moves>,
+    pub(super) shelf: RefCell<shelf::Shared>,
     /// Folders being made projects, or taken as the ones they are.
     pub(super) adding: RefCell<Asked<projects::Added>>,
     /// Projects' `.bib` files being written.
@@ -118,7 +118,7 @@ pub struct Back {
     /// Annotations being written to files, or brought in.
     pub(super) exchanging: RefCell<Asked<exchange::Done>>,
     /// The import from Zotero, or its dialog.
-    pub import: RefCell<Option<import::Import>>,
+    pub(super) import: RefCell<Option<import::Import>>,
 }
 
 impl Back {
@@ -220,7 +220,7 @@ impl Back {
 
     /// Window `id` closed (after `Windows::closed`): what it was waiting for goes on for the one
     /// last used, and the project only it showed is let go of.
-    pub fn window_closed(&self, id: Id) {
+    pub(super) fn window_closed(&self, id: Id) {
         self.viewing.borrow_mut().remove(&id);
         self.drop_unseen();
         let Some(to) = self.windows.last_used() else { return };
@@ -303,9 +303,9 @@ impl Back {
         });
         {
             let mut open = self.open.borrow_mut();
-            let o = open.entry(root.to_path_buf()).or_insert_with(|| Open { load: Load::Loading(root.to_path_buf()), data: None, rev: 0, scan: None, watch: watch::Watch::default() });
+            let o = open.entry(root.to_path_buf()).or_insert_with(|| Open { load: Load::Loading, data: None, rev: 0, scan: None, watch: watch::Watch::default() });
             if !matches!(o.load, Load::Ready) {
-                o.load = Load::Loading(root.to_path_buf());
+                o.load = Load::Loading;
             }
             // One under way before it has no one listening any more.
             o.scan = Some(Scan { job, touched: Vec::new() });
@@ -316,7 +316,7 @@ impl Back {
     /// being read.
     pub(super) fn shown(&self, root: &Path) -> Option<(Option<Rc<Index>>, Load, u64)> {
         let open = self.open.borrow();
-        let o = open.get(root).filter(|o| !matches!(o.load, Load::Loading(_)))?;
+        let o = open.get(root).filter(|o| !matches!(o.load, Load::Loading))?;
         Some((o.data.clone(), o.load.clone(), o.rev))
     }
 

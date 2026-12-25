@@ -306,7 +306,7 @@ pub fn exit(s: &mut App, tx: &mut Tx) {
     let resume_reading = sess.saved_reading;
     if let Some(i) = s.tabs.iter().position(|t| t.id == sess.tab_id) {
         // The library, or a reference file of its, may have come up under it.
-        crate::library::leave(s);
+        crate::library::hooks::tab_switched(s);
         s.active = i;
         s.tabs[i].apply_page_theme(crate::tab::default_page_theme());
         s.go_to_page(page, None);

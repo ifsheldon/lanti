@@ -5,7 +5,7 @@
 use super::KNOWN;
 use crate::commands;
 use crate::keymap;
-use crate::library::edit_mode;
+use crate::library::hooks::edit_mode;
 use crate::tools;
 use rune::KeyPlatform;
 use toml_edit::{DocumentMut, Item, Table, Value};

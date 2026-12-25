@@ -282,7 +282,7 @@ fn stop(s: &mut App) {
 }
 
 /// Quitting without waiting: stopped between two items, and where files were read to kept. Runs
-/// before the remembered state's last flush (`super::on_quit`).
+/// before the remembered state's last flush (`hooks::quitting`).
 pub(super) fn on_quit(back: &Back) {
     let Some(Import { root, view: View::Running(r), .. }) = back.import.borrow_mut().take() else { return };
     r.far.stop.store(true, Ordering::Relaxed);

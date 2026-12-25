@@ -87,6 +87,27 @@ pub fn project_name(p: &KnownProject) -> String {
     p.name.clone().unwrap_or_else(|| super::name_of(&p.path))
 }
 
+/// The project this window shows.
+pub fn shown(s: &App) -> Option<PathBuf> {
+    s.library.current.clone()
+}
+
+/// Whether the registry still has the project at `root`.
+pub fn knows(s: &App, root: &Path) -> bool {
+    s.library.projects.iter().any(|p| p.path == root)
+}
+
+/// A window being made starts with the project at `root`, not the one it would.
+pub fn open(s: &mut App, root: PathBuf) {
+    if s.library.current.as_ref() != Some(&root) {
+        s.library.open(root);
+    }
+}
+
+pub fn can_switch(s: &App) -> bool {
+    !s.library.projects.is_empty()
+}
+
 /// The switcher's command: its menu, under the switcher.
 pub fn switch_project(s: &mut App, tx: &mut Tx) {
     show(s);

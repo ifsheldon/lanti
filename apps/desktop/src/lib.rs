@@ -210,7 +210,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             .on_drop_files(|s: &mut App, files: &[std::path::PathBuf], tx: &mut Tx| {
                 s.drop_hover = false;
                 // Annotations for the paper in view.
-                if library::exchange::dropped_on_page(s, files) {
+                if library::hooks::dropped_on_page(s, files) {
                     return;
                 }
                 // A file dropped on a split's chooser with ⌥ (Alt) held is compared (it's old).
@@ -226,7 +226,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                 if !images.is_empty() && (s.tabs.is_empty() || s.start_active()) {
                     edit::image_pages::new_document(s, &images);
                 }
-                let pdfs: Vec<std::path::PathBuf> = other.iter().filter(|f| files::is_pdf_file(f) || library::reffile::named(f)).cloned().collect();
+                let pdfs: Vec<std::path::PathBuf> = other.iter().filter(|f| files::is_pdf_file(f) || library::hooks::named_as_references(f)).cloned().collect();
                 if !pdfs.is_empty() {
                     for f in pdfs {
                         s.open_path(f);
@@ -253,12 +253,12 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         .child(chrome::tab_bar(s, k, insets, strip_w))
         // Changing tab orientation replaces the body's parent. An exiting copy would
         // paint its old paper over the live page while the GPU slot has already moved.
-        .child(rail::body(s, k, cx.window_size(), strip_w, cx.layout_with("body", |r| r[1]).unwrap_or(chrome::titlebar_h(text_scale)), if library::home(s) { rune::el() } else { viewer::viewer(s, k, dark) }).transition(rune::Transition::none()));
+        .child(rail::body(s, k, cx.window_size(), strip_w, cx.layout_with("body", |r| r[1]).unwrap_or(chrome::titlebar_h(text_scale)), if library::hooks::home(s) { rune::el() } else { viewer::viewer(s, k, dark) }).transition(rune::Transition::none()));
     let root = files::drop_target(root).children(windows::drag::line(s, k));
     // Linux has no native pop-up menus: Rune hands them over and rune-kit draws them.
     let mut layer = Vec::new();
     link_preview::layer(s, k, &mut layer);
-    library::tour::layers(s, k, &mut layer);
+    library::hooks::tips(s, k, &mut layer);
     // Settings' screen, over the document below the titlebar and under every dialog.
     settings::screen(s, k, cx.layout_with("root", |r| (r[2], r[3])).unwrap_or_default(), &mut layer);
     // Under every dialog: the offer to be the PDF reader (default_app.rs).
@@ -299,7 +299,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     synctex::dialog(s, k, &mut layer);
     about::dialog(s, k, &mut layer);
     whats_new::dialog(s, k, &mut layer);
-    library::view::layers(s, k, &mut layer);
+    library::hooks::dialogs(s, k, &mut layer);
     // Connect OpenCode, as it goes (agents/connect.rs).
     agents::connect::dialog(s, k, cx.is_reduced_motion(), &mut layer);
     recovery::dialog(s, k, &mut layer);
@@ -337,7 +337,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     // (edit/text_box.rs).
     rune_kit::root(root, layer)
         .dir(i18n::direction())
-        .on_paste_content(library::paste)
+        .on_paste_content(library::hooks::pasted)
         .on_window_focus(|s: &mut App, focused: bool, tx: &mut Tx| {
             keymap::alt_focus(s, focused, tx);
             if focused {
@@ -393,7 +393,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         .on_modifiers(|s: &mut App, m: rune::Mods, tx: &mut Tx| {
             keymap::alt_mods(s, m, tx);
             // Rows being dragged say what letting go does, by whether Alt is down (library/row_drag.rs).
-            let rows = library::row_drag::alt(s, m.alt);
+            let rows = library::hooks::alt_changed(s, m.alt);
             if !split::alt(s, m.alt) && !rows {
                 tx.live_only();
             }
@@ -408,7 +408,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
             edit::finish_discards(s);
             s.plugins.entries.clear();
             s.save_session(true);
-            library::on_quit(s);
+            library::hooks::quitting(s);
             recovery::flush(s);
             if windows::last_to_quit(s) {
                 updater::on_quit(s.shared.restarting.get());
@@ -443,8 +443,8 @@ pub fn run() {
     }
     // The process that takes papers from the browser while the app isn't open.
     #[cfg(not(target_arch = "wasm32"))]
-    if std::env::args_os().nth(1).is_some_and(|a| a == library::resident::ARG) {
-        return library::resident::run();
+    if std::env::args_os().nth(1).is_some_and(|a| a == library::hooks::STAY) {
+        return library::hooks::stay();
     }
     #[cfg(any(windows, target_os = "linux"))]
     rune::url_schemes([brand::SCHEME]);
@@ -566,7 +566,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
         .on_modifiers(|s: &mut App, m: rune::Mods, tx: &mut Tx| {
             keymap::alt_mods(s, m, tx);
             // Rows being dragged say what letting go does, by whether Alt is down (library/row_drag.rs).
-            let rows = library::row_drag::alt(s, m.alt);
+            let rows = library::hooks::alt_changed(s, m.alt);
             if !split::alt(s, m.alt) && !rows {
                 tx.live_only();
             }
@@ -611,7 +611,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
             edit::finish_discards(s);
             s.plugins.entries.clear();
             s.save_session(true);
-            library::on_quit(s);
+            library::hooks::quitting(s);
             recovery::flush(s);
             for t in s.tabs.iter().filter(|t| t.edit.untitled) {
                 edit::image_pages::forget(&t.path);
@@ -623,7 +623,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
                 // The process may end inside Rune's quit (macOS): no GPU build may outlive it.
                 gpu::settle();
                 #[cfg(not(target_arch = "wasm32"))]
-                library::resident::on_quit(s.shared.restarting.get());
+                library::hooks::quit(s.shared.restarting.get());
                 reader_log::flush();
             }
         })
@@ -634,9 +634,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
                 // The settings file again, if it was edited while the window was away.
                 app::reload_config(s);
                 default_app::focused(s);
-                #[cfg(not(target_arch = "wasm32"))]
-                library::resident::focused(s.settings.open);
-                library::default_files::focused(s.settings.open);
+                library::hooks::app_focused(s.settings.open);
             }
         })
         .on_rest(rest::on_rest)

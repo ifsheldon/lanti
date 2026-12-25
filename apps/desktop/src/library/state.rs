@@ -43,7 +43,7 @@ impl Pick {
 pub enum Load {
     /// The registry has no project yet: the place for the welcome (`view::no_project`).
     NoProject,
-    Loading(PathBuf),
+    Loading,
     /// The project couldn't be opened: its path and why, and whether System Settings can help
     /// (`projects::Refused`).
     Failed { path: PathBuf, why: String, settings: bool },
@@ -61,87 +61,87 @@ pub struct Failed {
 
 pub struct State {
     /// What every window's library shares.
-    pub back: Rc<back::Back>,
+    pub(super) back: Rc<back::Back>,
     /// This window.
-    pub me: windows::Id,
+    pub(super) me: windows::Id,
     /// Which of our tabs shows.
     pub(super) strip: strip::Strip,
     /// The projects the registry knows, the global one first (`Back::known`, at `known_rev`).
-    pub projects: Vec<KnownProject>,
-    pub global: Option<PathBuf>,
+    pub(super) projects: Vec<KnownProject>,
+    pub(super) global: Option<PathBuf>,
     pub(super) known_rev: u64,
-    pub current: Option<PathBuf>,
-    pub load: Load,
+    pub(super) current: Option<PathBuf>,
+    pub(super) load: Load,
     /// The project's items as they are now (`Back::shown`, at `data_rev`), kept while the next
     /// project is read (`stale`).
-    pub data: Option<Rc<Data>>,
+    pub(super) data: Option<Rc<Data>>,
     /// Its items in the sort's order.
     pub(super) sorted: Vec<usize>,
-    pub pick: Pick,
-    pub search: TextEdit,
-    pub table: TableState,
+    pub(super) pick: Pick,
+    pub(super) search: TextEdit,
+    pub(super) table: TableState,
     /// A header of the table being dragged to another place.
     pub(super) column_drag: Option<column_drag::ColumnDrag>,
     /// Indices into `data.rows`, in the order shown.
-    pub visible: Vec<usize>,
+    pub(super) visible: Vec<usize>,
     /// Each row's place in `visible` (`u32::MAX`: not shown), by index into `data.rows`: what's
     /// selected and shown found without a pass over every shown row ([`targets`]).
     pub(super) shown_at: Vec<u32>,
-    pub sort: (Column, bool),
+    pub(super) sort: (Column, bool),
     /// The reading shelf, the tab beside this one.
-    pub shelf: shelf::State,
+    pub(super) shelf: shelf::State,
     /// What the tabs showing the library's PDFs were last looked at for.
     pub(super) tabs: annotations::Followed,
     pub(super) counted: tour::Counted,
-    pub files: reffile::State,
+    pub(super) files: reffile::State,
     /// Which fields the details pane shows.
-    pub fields: detail_fields::Fields,
+    pub(super) fields: detail_fields::Fields,
     /// The ranges the date columns are filtered by, in the strip over the table.
-    pub ranges: Vec<columns::Range>,
+    pub(super) ranges: Vec<columns::Range>,
     /// Collections folded in the sidebar, by path, of each project (its root).
-    pub folded: BTreeMap<PathBuf, HashSet<String>>,
+    pub(super) folded: BTreeMap<PathBuf, HashSet<String>>,
     /// What is being typed in the details pane.
-    pub edits: fields::Edits,
-    pub failed: Option<Failed>,
+    pub(super) edits: fields::Edits,
+    pub(super) failed: Option<Failed>,
     /// The citation key or BibTeX just copied: its button shows a check until the selection moves.
-    pub copied: Option<&'static str>,
+    pub(super) copied: Option<&'static str>,
     /// The item (its folder) whose authors all show in the details, however many (`detail::AUTHORS`).
-    pub all_authors: Option<PathBuf>,
+    pub(super) all_authors: Option<PathBuf>,
     /// A question of the library's is open, as the last view had it (`view::layers`): the keys are
     /// its own (`keymap::Layer::Dialog`).
-    pub asks: std::cell::Cell<bool>,
+    pub(super) asks: std::cell::Cell<bool>,
     /// Papers coming in: their rows "recognising…", what came of those added here.
-    pub ingest: ingest::Adds,
+    pub(super) ingest: ingest::Adds,
     /// A folder of PDFs being imported, until they are the queue's.
-    pub folder: Option<super::folder::Import>,
+    pub(super) folder: Option<super::folder::Import>,
     /// Items made by hand, being filled in.
-    pub blank: blank::Blank,
+    pub(super) blank: blank::Blank,
     /// The welcome's fields, and Settings' name field.
-    pub first: first_run::Form,
+    pub(super) first: first_run::Form,
     /// How many items a Delete keeps out of view, and the deletes' revision they and the rows
     /// were worked out at.
-    pub out: trash::Counts,
+    pub(super) out: trash::Counts,
     pub(super) trash_seen: u64,
     /// The neutral hint pill: what was copied or exported, a duplicate (Add anyway).
     pub(super) notice: Option<notice::Notice>,
     /// The sidebar's and the details pane's widths, and whether each shows.
-    pub panes: prefs::Panes,
+    pub(super) panes: prefs::Panes,
     /// This window's tabs on attachments, whose places are remembered, and its search.
-    pub reading: remember::Reading,
+    pub(super) reading: remember::Reading,
     /// Annotations going out to other programs or coming in.
-    pub exchange: exchange::Exchange,
+    pub(super) exchange: exchange::Exchange,
     /// Where files being dragged over the library would go: a collection's row or an item's.
-    pub drop_at: Option<String>,
+    pub(super) drop_at: Option<String>,
     /// The item row the layer last named during this drag (`drop_at` as it was), kept through
     /// the hover's end: a drop clears the hover before it lands (`drop_layer::named`).
-    pub drop_named: Option<String>,
+    pub(super) drop_named: Option<String>,
     /// Files being dragged over the library, and which of its columns the pointer is over: the
     /// layer that says where they'd go (`drop_layer`). `None` with no drag, which costs nothing.
-    pub drag: Option<drop_layer::Drag>,
+    pub(super) drag: Option<drop_layer::Drag>,
     /// A collection's name being typed, and the sidebar collection that has the keyboard.
-    pub collections: collections::Collections,
+    pub(super) collections: collections::Collections,
     /// Rows of the table being dragged, and what they are over (`row_drag`).
-    pub row_drag: Option<row_drag::RowDrag>,
+    pub(super) row_drag: Option<row_drag::RowDrag>,
     /// A copy or a link waiting for the dialog that says what it is (`links::explain`).
     pub(super) explaining: Option<links::Explaining>,
     /// An item to select once its project has been read: one a drop added while the project
@@ -150,7 +150,7 @@ pub struct State {
     /// When the project being read was asked for: the project shown before stays in view until
     /// it lands or [`KEEP_SHOWN`] passes, then progress shows (interaction.md: keep the current view
     /// up to 150 ms while the next gets ready, never a flash of placeholders).
-    pub(crate) asked: Option<rune::time::Instant>,
+    pub(super) asked: Option<rune::time::Instant>,
     /// The revision of the items shown: another whenever they change (a scan lands, items read
     /// again), for what's worked out from them once per change.
     pub(super) data_rev: u64,
@@ -161,7 +161,7 @@ pub struct State {
 }
 
 /// How long the project shown before stays in view while the next one is read.
-pub(crate) const KEEP_SHOWN: std::time::Duration = std::time::Duration::from_millis(150);
+pub(super) const KEEP_SHOWN: std::time::Duration = std::time::Duration::from_millis(150);
 
 impl State {
     /// The library as window `me` opens, its project's scan started. It shows while no document
@@ -240,9 +240,9 @@ impl State {
 
     /// The project at `path` becomes the one shown. The one before stays in view (nothing acts
     /// on it) until the new one is in or [`KEEP_SHOWN`] passes (`stale`).
-    pub fn open(&mut self, path: PathBuf) {
+    pub(super) fn open(&mut self, path: PathBuf) {
         self.current = Some(path.clone());
-        self.load = Load::Loading(path.clone());
+        self.load = Load::Loading;
         self.asked = Some(rune::time::Instant::now());
         self.pick = Pick::All;
         self.ranges.clear();
@@ -251,7 +251,7 @@ impl State {
     }
 
     /// Read the shown project again on a thread: the table stays as it is until it's in.
-    pub fn rescan(&self) {
+    pub(super) fn rescan(&self) {
         if let Some(root) = &self.current {
             self.back.rescan(root);
         }
@@ -306,15 +306,15 @@ impl State {
 
     /// The project shown is the one being read's predecessor, kept in view for a moment: nothing
     /// is added to it or deleted from it. Nor while the welcome is over it.
-    pub fn stale(&self) -> bool {
-        (matches!(self.load, Load::Loading(_)) || self.first.at.is_some()) && self.data.is_some()
+    pub(super) fn stale(&self) -> bool {
+        (matches!(self.load, Load::Loading) || self.first.at.is_some()) && self.data.is_some()
     }
 
     /// The item the details pane shows and its one-item actions act on, its index in
     /// `data.rows`: the cursor's row while it shows, else the one selected row that shows. A row
     /// the search or the sidebar hides is never it (spec 10, as `targets`): the pane shows its
     /// empty state, and the selection stays for when the row shows again.
-    pub fn selected(&self) -> Option<usize> {
+    pub(super) fn selected(&self) -> Option<usize> {
         let d = self.data.as_ref()?;
         let shown = |i: &usize| self.shown_at.get(*i).is_some_and(|&at| at != u32::MAX);
         if let Some(i) = self.table.cursor().and_then(|id| d.by_id.get(id).copied()).filter(shown) {
@@ -326,11 +326,11 @@ impl State {
     }
 
     /// The table's row id of [`Self::selected`].
-    pub fn selected_id(&self) -> Option<&str> {
+    pub(super) fn selected_id(&self) -> Option<&str> {
         Some(self.data.as_ref()?.ids[self.selected()?].as_str())
     }
 
-    pub fn selected_item(&self) -> Option<&Item> {
+    pub(super) fn selected_item(&self) -> Option<&Item> {
         Some(&self.data.as_ref()?.lib.items[self.selected()?])
     }
 
