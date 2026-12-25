@@ -505,7 +505,7 @@ fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 s.drop_hover = false;
                 s.library.drop_at = None;
                 if drop_layer::named(s, &named_id) {
-                    ingest::drop_on_item(s, files, ix);
+                    ingest::drop_on_item(s, files, &named_id);
                 } else {
                     ingest::drop_files(s, files, None);
                 }

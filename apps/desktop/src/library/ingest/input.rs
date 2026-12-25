@@ -179,9 +179,10 @@ pub(in crate::library) fn beside(s: &App, item: &lanti_library::Item) -> String 
     item.place_in(&picked).unwrap_or(&item.collection).join("/")
 }
 
-/// A PDF dropped on an item: its attachment when it has none (spec 7.1); otherwise, and for
-/// anything else, as if dropped beside it, in its collection.
-pub fn drop_on_item(s: &mut App, files: &[PathBuf], index: usize) {
+/// A PDF dropped on the item whose row is `id`: its attachment when it has none (spec 7.1);
+/// otherwise, and for anything else, as if dropped beside it, in its collection.
+pub fn drop_on_item(s: &mut App, files: &[PathBuf], id: &str) {
+    let Some(&index) = s.library.data.as_ref().and_then(|d| d.by_id.get(id)) else { return drop_files(s, files, None) };
     if exchange::dropped(s, files, index) {
         return;
     }
