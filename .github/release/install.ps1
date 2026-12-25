@@ -38,6 +38,22 @@ function Flag([string]$var) { (Get-Item "env:$var" -ErrorAction SilentlyContinue
 
 $cliDir = if ($env:READER_INSTALL) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:READER_INSTALL).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA "Programs\$name CLI" }
 
+# Whether <file> is this app's CLI, as install.sh asks: a program, not a link to one, that holds the
+# app's id. It isn't asked for its version: that would run whatever has the name.
+function Ours([string]$file) {
+  if ((Get-Item -Force -LiteralPath $file).Attributes -band ([IO.FileAttributes]::Directory -bor [IO.FileAttributes]::ReparsePoint)) { return $false }
+  # One character a byte, whatever it is.
+  $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($file))
+  $text.StartsWith('MZ', [StringComparison]::Ordinal) -and $text.Contains($id)
+}
+
+# What the program just installed says it is; it must run.
+function Installed([string]$exe) {
+  $version = try { & $exe --version } catch { $null }
+  if (-not $version -or $LASTEXITCODE -ne 0) { Fail "$exe is installed, but doesn't run on this computer" }
+  $version
+}
+
 # The user's PATH with $cliDir added or removed, its %VARIABLES% kept as they are written.
 function Edit-UserPath([bool]$add) {
   $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
@@ -56,6 +72,7 @@ function Edit-UserPath([bool]$add) {
 
 if ($Uninstall -and $cliOnly) {
   if (-not (Test-Path -LiteralPath "$cliDir\$cli.exe")) { Write-Host "$cliDir\$cli.exe isn't there."; return }
+  if (-not (Ours "$cliDir\$cli.exe")) { Write-Warning "Left $cliDir\$cli.exe alone: it isn't $name's."; return }
   try { Remove-Item -Force -LiteralPath "$cliDir\$cli.exe" } catch { Fail "can't remove $cliDir\$cli.exe; if it is running, stop it and try again" }
   # A folder with anything else in it is the person's, and so is its place on the PATH.
   if (-not (Get-ChildItem -Force -LiteralPath $cliDir)) {
@@ -80,6 +97,9 @@ if ($cliOnly) {
   if ($app -and (Test-Path -LiteralPath "$($app.InstallLocation.TrimEnd('\'))\bin\$cli.exe")) {
     Write-Host "$cli is there already: $name, the app, brought it and updates it."
     return
+  }
+  if ((Test-Path -LiteralPath "$cliDir\$cli.exe") -and -not (Ours "$cliDir\$cli.exe")) {
+    Fail "$cliDir\$cli.exe isn't $name's, and nothing is installed. Move it away, or set READER_INSTALL to another folder"
   }
 }
 
@@ -175,7 +195,7 @@ if ($cliOnly) {
   Edit-UserPath $true
   # This window's own PATH, so that the command runs here too.
   if (($env:Path -split ';') -notcontains $cliDir) { $env:Path = "$env:Path;$cliDir" }
-  Write-Host "Installed $(& "$cliDir\$cli.exe" --version) to $cliDir"
+  Write-Host "Installed $(Installed "$cliDir\$cli.exe") to $cliDir"
   if ($unverified) { Write-Host "Signature NOT verified ($unverified)." }
   Write-Host "Run $cli here or in a new terminal. To update it later, run $cli update"
   return
@@ -183,6 +203,6 @@ if ($cliOnly) {
 
 $entry = Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue
 $dir = if ($entry) { $entry.InstallLocation.TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA "Programs\$name" }
-Write-Host "Installed $(& "$dir\bin\$cli.exe" --version) to $dir"
+Write-Host "Installed $(Installed "$dir\bin\$cli.exe") to $dir"
 if ($unverified) { Write-Host "Signature NOT verified ($unverified)." }
 Write-Host "Open $name from the Start menu; $cli is on your PATH in new terminals."
