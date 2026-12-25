@@ -183,6 +183,9 @@ impl Todo {
             Todo::PutBack(p) => p.went(w),
             Todo::Clear(_, links) => links.iter_mut().for_each(|l| w.follow(l)),
             Todo::Key(k) => {
+                if let Some((there, _)) = w.what(&k.root, &What::Item(k.old.clone())) {
+                    k.root = there.to_path_buf();
+                }
                 if let Some(now) = w.path(&k.item) {
                     (k.old, k.item) = (super::name_of(&now), now);
                 }

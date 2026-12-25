@@ -73,7 +73,13 @@ impl Tally {
         self.whole |= other.whole;
     }
 
-    fn went(&mut self, w: &Went) {
+    /// `root`: the project it is about.
+    fn went(&mut self, root: &Path, w: &Went) {
+        for key in self.maybe.iter_mut().flat_map(|(key, other)| [key, other]) {
+            if let Some((_, What::Item(now))) = w.what(root, &What::Item(key.clone())) {
+                *key = now;
+            }
+        }
         for (key, dir) in &mut self.there {
             if let Some(now) = w.path(dir) {
                 (*key, *dir) = (name_of(&now), now);
@@ -127,8 +133,8 @@ impl Adds {
     /// `root`: the project shown.
     pub(in crate::library) fn went(&mut self, root: Option<&Path>, w: &Went) {
         self.added.iter_mut().for_each(|dir| w.follow(dir));
-        self.tally.went(w);
         if let Some(root) = root {
+            self.tally.went(root, w);
             self.failures.iter_mut().for_each(|f| f.went(root, w));
         }
         let named = |job: &mut Job, key: &mut String| {
@@ -143,7 +149,7 @@ impl Adds {
         }
         for a in &mut self.away {
             a.added.iter_mut().for_each(|dir| w.follow(dir));
-            a.tally.went(w);
+            a.tally.went(&a.root, w);
             a.versions.iter_mut().for_each(|(key, job)| named(job, key));
             a.failed.iter_mut().for_each(|f| f.went(&a.root, w));
         }
