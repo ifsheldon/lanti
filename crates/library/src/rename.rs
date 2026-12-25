@@ -142,6 +142,9 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     if !key::is_valid(new) {
         return Err(Error::new("invalid_key", format!("{new:?} isn't a valid citation key (ASCII letters, digits, _ - and ., starting with a letter or digit)")));
     }
+    if key::is_reserved(new) {
+        return Err(Error::new("invalid_key", format!("{new} is a name Windows reserves: no folder can have it there")));
+    }
     if new == old {
         return Err(Error::new("invalid_argument", format!("the item is called {old} already")));
     }
