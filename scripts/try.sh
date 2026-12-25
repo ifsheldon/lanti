@@ -41,6 +41,11 @@ shutil.copytree(src, out, ignore=shutil.ignore_patterns(
 site = pathlib.Path("scripts/site")
 folder = lambda tag: {"en": "/", "zh-Hans": "/zh/"}.get(tag, f"/{tag.lower()}/")
 words = json.loads((site / "try.json").read_text(encoding="utf-8"))
+# One language there is one here, in the app and on the site: each opens the other in its own.
+app = {"en", *json.loads(re.search(r"^const LOCALES = (\[.*?\]);", (web / "boot.js").read_text(encoding="utf-8"), re.M).group(1))}
+pages = set(re.findall(r'<a href="[^"]*" lang="([^"]+)" hreflang=', pathlib.Path("site/index.html").read_text(encoding="utf-8")))
+if not words.keys() == app == pages:
+    sys.exit(f"the languages differ: try.json {sorted(words)}, the app {sorted(app)}, the site {sorted(pages)}")
 for tag, w in words.items():
     w |= {"get": html.unescape(json.loads((site / f"{tag}.json").read_text(encoding="utf-8"))["get"]), "home": folder(tag)}
 script = (web / "try.js").read_text(encoding="utf-8")

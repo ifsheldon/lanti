@@ -843,6 +843,10 @@ pub fn setup(s: &mut App, waker: Waker) {
 pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     crate::windows::polls(s.id);
     let mut changed = false;
+    #[cfg(target_arch = "wasm32")]
+    {
+        changed |= crate::i18n::arrived();
+    }
     if std::mem::take(&mut s.reveal_tab)
         && let Some(t) = s.tabs.get(s.active)
     {

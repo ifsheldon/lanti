@@ -290,6 +290,8 @@ def build(tag, root):
             part.append(line if fence else re.sub(r"\]\(/", f"]({BASE}/", line))
         full.append(re.sub(r"\n{3,}", "\n\n", "\n".join(part)))
     made[root + "llms-full.txt"] = "\n\n".join(full) + "\n"
+    # The trial opens in the language of the page that leads to it (apps/desktop/assets/web/try.js).
+    made = {p: x.replace('href="/try/"', f'href="/try/?lang={tag}"') if p.endswith(".html") else x for p, x in made.items()}
     return made, known
 
 

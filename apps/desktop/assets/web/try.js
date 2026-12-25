@@ -17,21 +17,42 @@
 
   const touch = matchMedia("(pointer: coarse)").matches;
   // Every language's words, put here by scripts/try.sh (scripts/site/try.json), with the folder of the
-  // site that is in it. The app follows the browser's languages too (boot.js).
+  // site that is in it.
   const WORDS = {};
   const written = (tag) => {
     const { language, script } = new Intl.Locale(tag).maximize();
     return language === "zh" ? language + script : language;
   };
-  const asked = (navigator.languages ?? [navigator.language]).flatMap((tag) => {
-    try {
-      return [written(tag)];
-    } catch {
-      return [];
+  const ours = (tags) => {
+    for (const tag of tags) {
+      try {
+        const found = Object.keys(WORDS).find((t) => written(t) === written(tag));
+        if (found) return found;
+      } catch {}
     }
-  });
-  const lang = asked.map((w) => Object.keys(WORDS).find((tag) => written(tag) === w)).find(Boolean) ?? "en";
-  const words = WORDS[lang];
+  };
+  // The app's own setting, where it keeps it (src/store/web.rs), read by boot.js too.
+  const KEY = `reader-app:${new URL("./", document.baseURI).pathname}:settings:v1`;
+  const LINE = /^language\s*=\s*"([^"]*)".*$/m;
+  const kept = () => {
+    try {
+      return localStorage.getItem(KEY) ?? "";
+    } catch {
+      return "";
+    }
+  };
+  // The site's pages lead here with their own language (scripts/site-docs.py), and the app is set to
+  // it. Come upon some other way: the language chosen in the app before, else the browser's.
+  const from = ours([new URLSearchParams(location.search).get("lang") ?? ""]);
+  if (from) {
+    const line = `language = "${from}"`;
+    const text = kept();
+    try {
+      localStorage.setItem(KEY, LINE.test(text) ? text.replace(LINE, line) : `${line}\n${text || "version = 1\n"}`);
+    } catch {}
+  }
+  let lang = from ?? ours([LINE.exec(kept())?.[1] ?? "", ...(navigator.languages ?? [navigator.language])]) ?? "en";
+  let words = WORDS[lang];
   document.documentElement.lang = lang;
 
   let files = [];
@@ -56,6 +77,20 @@
     paperOpened() {
       opened = true;
       say();
+    },
+    /** The app's language, as it starts and when another is chosen in its settings: the page's too, and
+     *  the one it has when it's loaded again. */
+    language(tag) {
+      if (!WORDS[tag] || tag === lang) return;
+      lang = tag;
+      words = WORDS[tag];
+      document.documentElement.lang = tag;
+      const here = new URL(location.href);
+      if (here.searchParams.has("lang")) {
+        here.searchParams.set("lang", tag);
+        history.replaceState(history.state, "", here);
+      }
+      dress();
     },
     state: () => ({ phase: "idle", version: "", next: null, error: null }),
   };
@@ -96,13 +131,7 @@
     document.getElementById("boot")?.remove();
     document.getElementById("try")?.remove();
     document.getElementById("home").remove();
-    const layer = document.getElementById("no");
-    layer.querySelector("h1").textContent = words.no;
-    layer.querySelector("p").textContent = words.why;
-    const back = layer.querySelector("a");
-    back.textContent = words.back;
-    back.href = words.home;
-    layer.hidden = false;
+    document.getElementById("no").hidden = false;
   }
 
   const drawing = draws();
@@ -124,20 +153,28 @@
     line.parentElement.classList.toggle("missing", missing);
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("opening").textContent = words.opening;
-    if (lang === "ar") for (const id of ["home", "try", "no"]) document.getElementById(id).dir = "rtl";
-    const home = document.getElementById("home");
-    home.href = words.home;
-    home.querySelector("span").textContent = words.way;
-    const card = document.getElementById("try");
-    const get = card.querySelector("a");
-    get.textContent = words.get;
-    get.href = `${words.home}download/`;
-    const close = card.querySelector("button");
-    close.setAttribute("aria-label", words.close);
-    close.addEventListener("click", () => card.remove());
+  /** The page's words and links, in its language, in what is still there of it. */
+  function dress() {
+    const put = (at, text, href) => {
+      const el = document.querySelector(at);
+      if (el) el.textContent = text;
+      if (el && href) el.href = href;
+    };
+    for (const id of ["home", "try", "no"]) document.getElementById(id)?.setAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+    put("#opening", words.opening);
+    document.getElementById("home")?.setAttribute("href", words.home);
+    put("#home span", words.way);
+    put("#try a", words.get, `${words.home}download/`);
+    document.querySelector("#try button")?.setAttribute("aria-label", words.close);
+    put("#no h1", words.no);
+    put("#no p", words.why);
+    put("#no a", words.back, words.home);
     say();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    dress();
+    document.querySelector("#try button").addEventListener("click", () => document.getElementById("try").remove());
     drawing.then((yes) => {
       if (yes) document.head.append(document.getElementById("app-start").content.cloneNode(true));
       else unsupported();

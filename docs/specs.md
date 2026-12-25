@@ -1781,6 +1781,10 @@ Linux（glibc）下应用和命令行启动时把 malloc 的 mmap 阈值固定�
   - 只有软件模拟的 WebGPU 也算没有。
   - 浏览器只在 HTTPS 和本机地址上提供 WebGPU，所以官网必须用 HTTPS。
 - 试用页一直有“返回首页”的按钮：桌面上在右上角，手机上在标题栏下面。请人下载的卡片可以关掉，这个按钮关不掉。
+- 试用和官网用同一种语言，两个方向都是。
+  - 从官网进试用，用那一页的语言：链接是 `/try/?lang=<语言>`，试用版的语言设置也改成它。没带语言打开 `/try/` 时，用上次在试用里选的，没选过就跟随浏览器。
+  - 在试用的设置里换语言，页面上的字、“返回首页”和“下载”的链接、地址里的 `lang` 立刻跟着换，刷新后不变。
+  - 两边的语言必须一样多。`scripts/try.sh` 比对应用、试用页和官网的语言，不一致就停下。
 - 试用的论文每次从 arXiv 取，不放在官网上：它的许可只允许 arXiv 分发。访客连的是 arXiv 的 CDN（Fastly），不经过谷歌。取不到时文献库照样打开，请访客拖一篇自己的 PDF。
 - 首页不加载试用的程序，点进去才下载。`scripts/try.sh` 生成这一页，和 `site/` 一起部署，`.wasm` 和 `app.data` 要开压缩。
 - 在 GitHub 的 [Actions → Site](https://github.com/ifsheldon/lanti/actions/workflows/site.yml) 点 “Run workflow”，选 `lanti` 分支并确认。工作流构建试用页、检查文件，再把这次选定的提交里的官网和试用页一起发布到 `https://lanti.reify.ing/`。

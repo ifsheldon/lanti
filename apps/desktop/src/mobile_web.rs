@@ -255,7 +255,7 @@ fn view(b: &Browser, cx: &mut Cx<Browser>) -> El {
 }
 fn poll(b: &mut Browser, now: f64, tx: &mut Tx) -> bool {
     let s = &mut b.reader;
-    let mut changed = false;
+    let mut changed = crate::i18n::arrived();
     if let Ok(values) = <[f32; 4]>::try_from(insets(s.any_dirty()))
         && s.insets != values
     {

@@ -78,6 +78,7 @@ fn fetch_locale(l: Language) {
                     if resolve(chosen()) == l {
                         apply(l);
                         crate::menu::refresh();
+                        ARRIVED.store(true, Ordering::Relaxed);
                     }
                     crate::boot::wake();
                 }
@@ -88,6 +89,17 @@ fn fetch_locale(l: Language) {
     });
 }
 
+/// The browser: words that came after a frame was drawn without them.
+#[cfg(target_arch = "wasm32")]
+static ARRIVED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether words came since the last call: the view is to be made again (`app::poll`). Without it a
+/// language chosen in Settings stayed English until the next click.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn arrived() -> bool {
+    ARRIVED.swap(false, Ordering::Relaxed)
+}
+
 /// The browser: the interface's language's blob landed after the first frame (`web_assets`).
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn reapply_loaded() {
@@ -95,6 +107,7 @@ pub(crate) fn reapply_loaded() {
     if l != Language::ENGLISH && l.is_loaded() {
         apply(l);
         crate::menu::refresh();
+        ARRIVED.store(true, Ordering::Relaxed);
     }
 }
 
@@ -120,6 +133,9 @@ fn apply(l: Language) {
     l.set();
     rune::labels::set_locale(l.tag());
     rune::labels::set_direction(direction());
+    // The page the app is tried on speaks its language (assets/web/try.js).
+    #[cfg(target_arch = "wasm32")]
+    crate::pwa::call("language", &[l.tag().into()]);
 }
 
 /// A range of numbers, "1–15", kept left to right in every language (an isolate): in a

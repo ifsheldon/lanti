@@ -42,12 +42,15 @@
   font: 600 13px/20px ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
 }
 #home svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+/* Right to left, the free end is the left one, and back is to the right. */
+#home[dir=rtl] { right: auto; left: 10px; padding: 0 10px 0 12px }
+#home[dir=rtl] svg { transform: scaleX(-1) }
 @media (hover: hover) { #home:hover { border-color: var(--accent); color: var(--accent) } }
 #home:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 /* A touch screen has the reader's buttons at the top and its tools at the bottom: both go in one
    row under the title, the card without its words unless the paper is missing. */
 @media (pointer: coarse) {
-  #home { top: calc(66px + env(safe-area-inset-top)); left: 12px; right: auto; height: 44px; border-radius: 12px; font-size: 14px; box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .3) }
+  #home, #home[dir=rtl] { top: calc(66px + env(safe-area-inset-top)); left: 12px; right: auto; height: 44px; border-radius: 12px; font-size: 14px; box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .3) }
   #try { top: calc(66px + env(safe-area-inset-top)); left: auto; right: 12px; bottom: auto; height: 44px; gap: 2px; padding: 0 4px 0 5px }
   #try p { display: none }
   #try.missing { top: calc(118px + env(safe-area-inset-top)); left: 12px; height: auto; gap: 12px; padding: 10px 4px 10px 16px }
