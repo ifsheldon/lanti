@@ -66,6 +66,7 @@ pub use lanti_ref_formats::{bibtex, bibtex_item, export, latex, names};
 
 pub use annotation::{Annotation, AnnotationFile, Json};
 pub use bibtex::Entry;
+pub use collection::Collection;
 pub use error::{Error, Result};
 pub use item::Item;
 pub use link::Link;

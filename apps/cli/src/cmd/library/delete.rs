@@ -8,7 +8,7 @@ use crate::out::{Fail, line, print_json};
 use clap::Args;
 use lanti_library::delete::{self, Deleted};
 use lanti_library::transfer::What;
-use lanti_library::{Error, Project};
+use lanti_library::{Collection, Error, Project};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -103,7 +103,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 struct Report<'a> {
     p: &'a Project,
     /// Those named.
-    collections: Vec<Vec<String>>,
+    collections: Vec<Collection>,
     results: Vec<DeleteResultDoc>,
     first_exit: Option<u8>,
 }
@@ -113,7 +113,7 @@ impl Report<'_> {
         let root = &self.p.root;
         let refs = self.p.refs_dirs();
         // The outermost, whose folder takes the others along.
-        let collection = self.collections.iter().filter(|c| refs.iter().any(|(_, r)| dir.starts_with(r.join(c.join("/"))))).min_by_key(|c| c.len()).map(|c| c.join("/"));
+        let collection = self.collections.iter().filter(|c| refs.iter().any(|(_, r)| dir.starts_with(r.join(c.join("/"))))).min_by_key(|c| c.len()).map(Collection::to_string);
         self.results.push(DeleteResultDoc { key, path: Some(rel(root, dir)), collection, status: status.into(), to: to.map(|t| rel(root, t)), error });
     }
 

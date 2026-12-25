@@ -15,7 +15,7 @@ use crate::link::{self, Unlinked};
 use crate::project::Project;
 use crate::scan::{self, Library};
 use crate::tree::Moves;
-use crate::{Error, Item, Result, collection, guard};
+use crate::{Collection, Error, Item, Result, collection, guard};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -69,7 +69,7 @@ pub fn check_own(i: &Item) -> Result<()> {
 /// To delete the items in the folders `dirs` (a key may be two folders' by mistake) and the
 /// `collections` with all in them, as one: what is in two of them goes. `no_such_item` when a
 /// folder isn't an item of the project, `outside_project` for another's, `no_such_collection`.
-pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Vec<String>]) -> Result<Plan> {
+pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Collection]) -> Result<Plan> {
     let wanted: HashSet<&Path> = dirs.iter().map(PathBuf::as_path).collect();
     let found: Vec<&Item> = lib.items.iter().filter(|i| wanted.contains(i.dir.as_path())).collect();
     found.iter().try_for_each(|i| check_own(i))?;
@@ -89,7 +89,7 @@ pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Vec<String>]) -> Res
     folders.sort();
     folders.dedup_by(|f, before| f.starts_with(before));
     let named = |i: &Item| (i.dir.clone(), i.key.clone());
-    let goes = |c: &[String]| collections.iter().any(|o| c.starts_with(o));
+    let goes = |c: &Collection| collections.iter().any(|o| c.starts_with(o));
     let mut plan = Plan { project: lib.project.clone(), named: found.into_iter().map(named).collect(), items: Vec::new(), staying: Vec::new(), moving: Vec::new(), stopped: None, outside: Vec::new(), folders };
     for i in &lib.items {
         let all = i.collections().all(goes);

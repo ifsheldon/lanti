@@ -4,6 +4,7 @@
 //! how requests are tied together, not who sent them.
 
 use crate::Place;
+use lanti_library::Collection;
 use lanti_library::ingest::web;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -47,7 +48,7 @@ pub struct Saved {
     /// `created`, `duplicate`, `other_version` or `failed`.
     pub status: &'static str,
     pub root: PathBuf,
-    pub collection: Vec<String>,
+    pub collection: Collection,
     pub key: String,
     /// The item's `added`: with the key, that it is still the one meant.
     pub added: Option<String>,

@@ -7,7 +7,7 @@ use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
 use crate::project::Project;
 use crate::scan::{Changed, Places};
-use crate::{Error, Result};
+use crate::{Collection, Error, Result};
 use std::path::{Path, PathBuf};
 
 pub const BIB_FILE: &str = "ref.bib";
@@ -134,10 +134,10 @@ pub struct Item {
     /// The reference directory it is in, as the project names it (`refs`).
     pub refs: String,
     /// The collection folders between the reference directory and the item.
-    pub collection: Vec<String>,
+    pub collection: Collection,
     /// The other collections it is in, by its links there ([`crate::link`]), sorted. Known to a
     /// scan, which has read the links; an item loaded alone has none.
-    pub links: Vec<Vec<String>>,
+    pub links: Vec<Collection>,
     /// The item is another project's, here by a link: `refs` and `collection` are the first
     /// link's, `dir` is the item's own folder, there.
     pub outside: bool,
@@ -185,13 +185,13 @@ pub struct Attachment {
 
 impl Item {
     /// The item of the folder `dir`, with nothing known of it yet but where it is.
-    fn at(dir: PathBuf, refs: &str, collection: Vec<String>) -> Item {
+    fn at(dir: PathBuf, refs: &str, collection: Collection) -> Item {
         Item { key: dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), dir, refs: refs.to_string(), collection, ..Item::default() }
     }
 
     /// Read one item's folder. Never fails: what doesn't read is in `errors`, so a scan shows
     /// every item and `check` says what is wrong.
-    pub fn load(dir: &Path, refs: &str, collection: Vec<String>) -> Item {
+    pub fn load(dir: &Path, refs: &str, collection: Collection) -> Item {
         let mut item = Item::at(dir.to_path_buf(), refs, collection);
         let mut err = |file: &str, message: String| item.errors.push(FileError::new(file, message));
         let mut refused: Vec<FileError> = Vec::new();
@@ -286,7 +286,7 @@ impl Item {
     /// of its `ref.bib` (parsed as [`Item::load`] parses it, so the entry is the file's), its
     /// metadata and lock as written, and the attachments put in the folder. What `load` would
     /// give for a new folder holding only those (no assets, no annotations).
-    pub fn written(dir: PathBuf, refs: &str, collection: Vec<String>, bib_text: &str, meta: &Metadata, lock: Option<&Lock>, mut files: Vec<String>) -> Item {
+    pub fn written(dir: PathBuf, refs: &str, collection: Collection, bib_text: &str, meta: &Metadata, lock: Option<&Lock>, mut files: Vec<String>) -> Item {
         files.sort();
         let mut errors = Vec::new();
         let bib = Entry::parse_one(bib_text).inspect_err(|e| errors.push(FileError::new(BIB_FILE, e.to_string()))).ok();
@@ -309,7 +309,7 @@ impl Item {
 
     /// An item that isn't on disk (yet): what a dry run of ingest would make, so the inputs after
     /// it in one call see it.
-    pub fn in_memory(dir: PathBuf, refs: &str, collection: Vec<String>, bib: Entry, lock: Vec<LockEntry>, tags: Vec<String>) -> Item {
+    pub fn in_memory(dir: PathBuf, refs: &str, collection: Collection, bib: Entry, lock: Vec<LockEntry>, tags: Vec<String>) -> Item {
         Item {
             bib: Some(bib),
             tags,
@@ -322,24 +322,19 @@ impl Item {
     }
 
     /// Every collection it is in: its own, then its links'.
-    pub fn collections(&self) -> impl Iterator<Item = &[String]> {
-        std::iter::once(self.collection.as_slice()).chain(self.links.iter().map(Vec::as_slice))
+    pub fn collections(&self) -> impl Iterator<Item = &Collection> {
+        std::iter::once(&self.collection).chain(&self.links)
     }
 
     /// Where it is in the collection `within` or one below it: its own place before a link's.
     /// `None` when it isn't in it.
-    pub fn place_in(&self, within: &[String]) -> Option<&[String]> {
+    pub fn place_in(&self, within: &Collection) -> Option<&Collection> {
         self.collections().find(|c| c.starts_with(within))
     }
 
     /// Whether what shows in the collection `within` is a link, the item itself being elsewhere.
-    pub fn is_linked_in(&self, within: &[String]) -> bool {
+    pub fn is_linked_in(&self, within: &Collection) -> bool {
         self.place_in(within).is_some() && (self.outside || !self.collection.starts_with(within))
-    }
-
-    /// The collection as a path: `transformers/vision`, empty at the top.
-    pub fn collection_path(&self) -> String {
-        self.collection.join("/")
     }
 
     /// The folder relative to the project root, `/`-separated.

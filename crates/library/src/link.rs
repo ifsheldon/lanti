@@ -23,7 +23,7 @@ use crate::item::is_item;
 use crate::project::Project;
 use crate::scan::Library;
 use crate::tree::{Moves, taken};
-use crate::{Error, Item, Result, fsio, guard};
+use crate::{Collection, Error, Item, Result, fsio, guard};
 use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use toml_edit::{DocumentMut, value};
@@ -46,7 +46,7 @@ pub struct Link {
     /// The link's own folder, the reference directory it is in and its collection.
     pub dir: PathBuf,
     pub refs: String,
-    pub collection: Vec<String>,
+    pub collection: Collection,
     /// The key the file gives (the folder's name when the file doesn't read).
     pub item: String,
     /// The path as the file gives it, and the folder it leads to; `None` when it can't be one.
@@ -139,7 +139,7 @@ fn relative(dir: &Path, to: &Path) -> Result<String> {
 impl Link {
     /// The link in the folder `dir`, read now, `state` still to be worked out
     /// ([`Library`]'s scan does): `Broken` until then.
-    pub(crate) fn load(dir: PathBuf, refs: String, collection: Vec<String>) -> Link {
+    pub(crate) fn load(dir: PathBuf, refs: String, collection: Collection) -> Link {
         let name = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
         let read = fsio::read_opt(&dir.join(LINK_FILE)).map_err(|e| e.message).and_then(|t| {
             let doc: DocumentMut = t.unwrap_or_default().parse().map_err(|e: toml_edit::TomlError| e.message().to_string())?;
@@ -268,7 +268,7 @@ pub enum Taken {
     /// It was there by a link: the link is gone (its folder), the item is as it was.
     Link(PathBuf),
     /// The item itself was there: it moved to where one of its links was.
-    ToLink { from: PathBuf, to: PathBuf, collection: Vec<String> },
+    ToLink { from: PathBuf, to: PathBuf, collection: Collection },
     /// The item itself was there and in no other collection: it moved to the project's top.
     ToTop { from: PathBuf, to: PathBuf },
 }
@@ -283,11 +283,11 @@ pub struct TookOut {
     pub unlinked: Vec<Unlinked>,
 }
 
-/// Take the items `keys` out of the collection `parts` (exactly that one), without deleting any:
+/// Take the items `keys` out of the collection `c` (exactly that one), without deleting any:
 /// an item's link there is removed; the item itself moves to the place of its first link, or to
 /// the top when it has none. One named twice is taken out once. `lib` is brought up to date first.
-pub fn take_out(lib: &mut Library, keys: &[String], parts: &[String], dry_run: bool) -> Result<TookOut> {
-    if parts.is_empty() {
+pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, dry_run: bool) -> Result<TookOut> {
+    if c.is_empty() {
         return Err(Error::new("invalid_argument", "every item is in the project: name a collection to take it out of"));
     }
     let _held = if dry_run { None } else { Some(guard::projects([lib.project.root.as_path()])?) };
@@ -308,7 +308,7 @@ pub fn take_out(lib: &mut Library, keys: &[String], parts: &[String], dry_run: b
             }
         };
         let mine = links.get(item.dir.as_path()).map_or(&[][..], Vec::as_slice);
-        let r = take_one(lib, item, mine, parts, dry_run);
+        let r = take_one(lib, item, mine, c, dry_run);
         if let Ok(Taken::ToLink { from, to, .. } | Taken::ToTop { from, to }) = &r {
             moved.push((from.clone(), to.clone()));
             // The link whose place it took.
@@ -322,15 +322,15 @@ pub fn take_out(lib: &mut Library, keys: &[String], parts: &[String], dry_run: b
     Ok(out)
 }
 
-pub(crate) fn not_in(item: &Item, parts: &[String]) -> Error {
-    Error::new("not_in_collection", format!("{} isn't in the collection {}", item.key, parts.join("/")))
+pub(crate) fn not_in(item: &Item, c: &Collection) -> Error {
+    Error::new("not_in_collection", format!("{} isn't in the collection {c}", item.key))
 }
 
-/// `item` out of the collection `parts`; `mine` are its links.
-fn take_one(lib: &Library, item: &Item, mine: &[&Link], parts: &[String], dry_run: bool) -> Result<Taken> {
-    let not_there = || not_in(item, parts);
-    if item.outside || item.collection != parts {
-        let l = mine.iter().find(|l| l.collection == parts).ok_or_else(not_there)?;
+/// `item` out of the collection `c`; `mine` are its links.
+fn take_one(lib: &Library, item: &Item, mine: &[&Link], c: &Collection, dry_run: bool) -> Result<Taken> {
+    let not_there = || not_in(item, c);
+    if item.outside || item.collection != *c {
+        let l = mine.iter().find(|l| l.collection == *c).ok_or_else(not_there)?;
         if !dry_run {
             remove(&l.dir)?;
         }

@@ -4,7 +4,7 @@
 //! The source is the project `--project`/`--global`/the current folder picks, as for every
 //! command; the target is `--to-project DIR` or `--to-global`, else the source itself.
 
-use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, global_project, rel, warn, warn_of_links};
+use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, given_collection, global_project, rel, warn, warn_of_links};
 use super::ingest::ExistingDoc;
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::out::{Fail, err_line, line, note, print_json, quiet};
@@ -12,7 +12,7 @@ use crate::{Global, brand};
 use clap::Args;
 use lanti_library::link::{self, Taken};
 use lanti_library::transfer::{self, Mode, Options, Status, What};
-use lanti_library::{Project, collection};
+use lanti_library::Project;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -239,13 +239,13 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     for w in &a.what {
         // One that names nothing is its own failure, the rest go ahead.
         let named = if mode == Mode::Link { Ok(What::Item(w.clone())) } else { What::named(&src, w) };
-        let found = named.and_then(|n| if let What::Item(k) = &n { transfer::item_in(&src, k, from.as_deref()).map(|_| n) } else { Ok(n) });
+        let found = named.and_then(|n| if let What::Item(k) = &n { transfer::item_in(&src, k, from.as_ref()).map(|_| n) } else { Ok(n) });
         match found {
             Ok(n) => what.push(n),
             Err(e) => results.push(TransferResultDoc { error: Some(ErrorDoc::of(fail(e), &mut first_exit)), ..TransferResultDoc::new(w, TransferStatus::Failed) }),
         }
     }
-    let collection = collection::parse(a.collection.as_deref().unwrap_or_default()).map_err(fail)?;
+    let collection = given_collection(a.collection.as_deref())?;
     let mut dst = dst_p.as_ref().map(super::read_to_add);
     let report = transfer::transfer(&mut src, dst.as_mut(), &what, mode, &Options { collection, from, dry_run: a.dry_run }).map_err(fail)?;
     let to_p = if report.same_project { &src_p } else { dst_p.as_ref().unwrap_or(&src_p) };
@@ -300,7 +300,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
         }),
         from: project_doc(&src_p),
         to: project_doc(to_p),
-        collection: report.into.join("/"),
+        collection: report.into.to_string(),
         dry_run: a.dry_run,
         done,
         failed: results.iter().filter(|r| matches!(r.status, TransferStatus::Duplicate | TransferStatus::Failed)).count(),
@@ -422,7 +422,7 @@ pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
     let mut lib = super::read_all(&p);
     let parts = lib.collection(&a.collection).map_err(fail)?;
     let out = link::take_out(&mut lib, &a.keys, &parts, a.dry_run).map_err(fail)?;
-    let mut doc = LibUnlinkDoc { schema: schema("lib-unlink"), project: project_doc(&p), collection: parts.join("/"), dry_run: a.dry_run, results: Vec::new(), bad_links: bad_links(&p.root, &out.unlinked) };
+    let mut doc = LibUnlinkDoc { schema: schema("lib-unlink"), project: project_doc(&p), collection: parts.to_string(), dry_run: a.dry_run, results: Vec::new(), bad_links: bad_links(&p.root, &out.unlinked) };
     let mut first_exit = None;
     for (key, r) in out.results {
         let (status, from, to, error) = match r {

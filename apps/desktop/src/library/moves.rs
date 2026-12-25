@@ -20,7 +20,7 @@ use lanti_library::link::{self, Taken, Unlinked};
 use lanti_library::rename::{self, RenamePlan};
 use lanti_library::scan::Library;
 use lanti_library::transfer::{self, ItemResult, Mode, Options, Report, Status, What};
-use lanti_library::{Error, Project, collection, delete};
+use lanti_library::{Collection, Error, Project, collection, delete};
 use reader_i18n::t;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -37,9 +37,9 @@ pub struct Carry {
     pub what: Vec<What>,
     /// The collection they are taken from, as the sidebar had it: what is there by a link has
     /// the link moved (`transfer::Options::from`).
-    pub out_of: Option<Vec<String>>,
+    pub out_of: Option<Collection>,
     /// Where they go; empty: the top.
-    pub collection: Vec<String>,
+    pub collection: Collection,
     /// It is a paste: what fails says so.
     pub paste: bool,
 }
@@ -56,7 +56,7 @@ pub struct TakeOut {
 #[derive(Clone)]
 pub enum Out {
     /// Each item out of exactly this collection, the item itself moving when it is there.
-    Of(Vec<String>, Vec<String>),
+    Of(Vec<String>, Collection),
     /// These links gone: the item's key and folder, and the link's.
     Links(Vec<(String, PathBuf, PathBuf)>),
 }
@@ -93,15 +93,15 @@ pub struct NewKey {
 #[derive(Clone)]
 pub struct NewName {
     pub root: PathBuf,
-    pub parent: Vec<String>,
+    pub parent: Collection,
     /// The one renamed; none: a new one.
-    pub old: Option<Vec<String>>,
+    pub old: Option<Collection>,
     pub name: String,
 }
 
 impl NewName {
     /// The collection by its new name.
-    pub(super) fn path(&self) -> Vec<String> {
+    pub(super) fn path(&self) -> Collection {
         self.parent.iter().chain([&self.name]).cloned().collect()
     }
 }
@@ -464,7 +464,7 @@ impl Back {
             if let Some(old) = &n.old {
                 // The watcher isn't told its folder is ours: it would take what the command line
                 // does beside it in the next seconds, a link made there, for ours too.
-                let name = |c: Vec<String>| (n.root.clone(), What::Collection(c));
+                let name = |c: Collection| (n.root.clone(), What::Collection(c));
                 self.went(Went { folders: done.folders, names: vec![(name(old.clone()), name(n.path()))], ..Went::default() });
             }
             self.unlinked(to, &done.unlinked);

@@ -8,6 +8,7 @@ use crate::library::went::Went;
 use crate::library::{Failed, Pick, fields, name_of, notice, blank, exchange, selected, switch, trash, why};
 use crate::app::App;
 use reader_i18n::t;
+use lanti_library::Collection;
 use lanti_library::ingest::{self, AddError, Added, Input, NewVersion};
 use lanti_library::reffile::{Lost, by_kind};
 use lanti_library::transfer::What;
@@ -25,11 +26,11 @@ pub(super) struct Failure {
 pub(super) enum Tried {
     Job(Box<Job>),
     /// A dropped file that couldn't be read, and the collection it was dropped on.
-    File(PathBuf, String),
+    File(PathBuf, Collection),
 }
 
 impl Failure {
-    pub(super) fn file(path: PathBuf, why: String, collection: String) -> Failure {
+    pub(super) fn file(path: PathBuf, why: String, collection: Collection) -> Failure {
         Failure { label: name_of(&path), why, tried: Tried::File(path, collection) }
     }
 }
@@ -114,7 +115,7 @@ impl Failure {
             Tried::Job(job) => {
                 job.went(w);
             }
-            Tried::File(_, collection) => w.follow_name(root, collection),
+            Tried::File(_, collection) => w.follow_collection(root, collection),
         }
     }
 }
@@ -238,7 +239,7 @@ pub fn retry(s: &mut App, _tx: &mut Tx) {
     let failed = std::mem::take(&mut s.library.ingest.failures);
     s.library.failed = None;
     let Some(root) = shown_root(s) else { return };
-    let mut files: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+    let mut files: BTreeMap<Collection, Vec<PathBuf>> = BTreeMap::new();
     for f in failed {
         match f.tried {
             Tried::Job(job) if job.root == root => enqueue(s, vec![job.req], job.opts),

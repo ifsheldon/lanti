@@ -120,33 +120,75 @@ pub(crate) fn spelled(dir: &Path, name: &str) -> Option<String> {
     }
 }
 
-/// Collection folders as given (`a/b`) checked: relative, no `..`, nothing hidden.
-pub fn parse(path: &str) -> Result<Vec<String>> {
-    let p = path.trim_matches('/');
-    if p.is_empty() {
-        return Ok(Vec::new());
+/// A collection, by the folders from the reference directory down to it; none: the top. It is the
+/// list of their names: one that `starts_with` another is that one or is in it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Collection(Vec<String>);
+
+impl Collection {
+    /// As a person gives it (`a/b`), checked: relative, no `..`, nothing hidden.
+    pub fn parse(path: &str) -> Result<Collection> {
+        let p = path.trim_matches('/');
+        if p.is_empty() {
+            return Ok(Collection::default());
+        }
+        if !is_safe_relative(p) || p.split('/').any(|x| x.starts_with('.')) {
+            return Err(Error::new("invalid_argument", format!("{path:?} isn't a collection path (folders under the reference directory, `/`-separated)")));
+        }
+        Ok(p.split('/').map(str::to_string).collect())
     }
-    if !is_safe_relative(p) || p.split('/').any(|x| x.starts_with('.')) {
-        return Err(Error::new("invalid_argument", format!("{path:?} isn't a collection path (folders under the reference directory, `/`-separated)")));
+
+    /// The one called `name` in it.
+    pub fn child(&self, name: impl Into<String>) -> Collection {
+        self.iter().cloned().chain([name.into()]).collect()
     }
-    Ok(p.split('/').map(str::to_string).collect())
+
+    /// The one it is in; none: it is the top.
+    pub fn parent(&self) -> Option<Collection> {
+        self.split_last().map(|(_, above)| above.iter().cloned().collect())
+    }
+
+    /// Where it is once `from`, itself or one it is in, is `to`.
+    pub fn moved(&self, from: &Collection, to: &Collection) -> Option<Collection> {
+        Some(to.iter().chain(self.strip_prefix(from.0.as_slice())?).cloned().collect())
+    }
+}
+
+impl std::ops::Deref for Collection {
+    type Target = [String];
+
+    fn deref(&self) -> &[String] {
+        &self.0
+    }
+}
+
+impl FromIterator<String> for Collection {
+    fn from_iter<I: IntoIterator<Item = String>>(names: I) -> Collection {
+        Collection(names.into_iter().collect())
+    }
+}
+
+impl std::fmt::Display for Collection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.join("/"))
+    }
 }
 
 /// Where a collection is, or would be made ([`target`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Target {
+pub struct Place {
     /// Its folder, perhaps not there yet.
     pub dir: PathBuf,
     /// The reference directory it is in, as the project file names it.
     pub refs: String,
-    /// The folders between the two, spelled as they are on disk.
-    pub parts: Vec<String>,
+    /// The collection, spelled as its folders are on disk.
+    pub collection: Collection,
 }
 
-impl Target {
+impl Place {
     /// The reference directory's folder.
     pub(crate) fn root(&self) -> &Path {
-        self.dir.ancestors().nth(self.parts.len()).unwrap_or(&self.dir)
+        self.dir.ancestors().nth(self.collection.len()).unwrap_or(&self.dir)
     }
 }
 
@@ -168,35 +210,35 @@ pub(crate) fn enterable(dir: &Path) -> Result<bool> {
     }
 }
 
-/// Where what goes into the collection `parts` (empty: the top) is put, whoever puts it there:
+/// Where what goes into the collection `c` (empty: the top) is put, whoever puts it there:
 /// in the first reference directory that has the collection, else in the first one. A name that
 /// is there in another case, or with its accents written another way, is that collection: the
 /// two would be one folder on macOS and Windows. One not there yet must be a name every system
 /// takes ([`check_name`]). Refused (`invalid_argument`) through a symbolic link, an item, a link
 /// to one or a file. Nothing is made.
-pub fn target(project: &Project, parts: &[String]) -> Result<Target> {
+pub fn target(project: &Project, c: &Collection) -> Result<Place> {
     // Each reference directory, with as many of the folders as it has, spelled as they are.
     let has = |root: &Path| {
         let mut dir = root.to_path_buf();
-        parts.iter().map_while(|p| spelled(&dir, p).filter(|_| !p.starts_with('.')).inspect(|n| dir.push(n))).collect::<Vec<String>>()
+        c.iter().map_while(|p| spelled(&dir, p).filter(|_| !p.starts_with('.')).inspect(|n| dir.push(n))).collect::<Vec<String>>()
     };
     let found: Vec<((String, PathBuf), Vec<String>)> = project.refs_dirs().into_iter().map(|d| (has(&d.1), d)).map(|(h, d)| (d, h)).collect();
-    let whole = found.iter().position(|(_, h)| h == parts).or_else(|| found.iter().position(|(_, h)| h.len() == parts.len()));
+    let whole = found.iter().position(|(_, h)| **h == **c).or_else(|| found.iter().position(|(_, h)| h.len() == c.len()));
     let ((refs, mut dir), mut has) = found.into_iter().nth(whole.unwrap_or(0)).ok_or_else(|| Error::new("invalid_project", "the project has no reference directory"))?;
     for name in &has {
         dir.push(name);
         enterable(&dir)?;
     }
-    for name in parts.iter().skip(has.len()) {
+    for name in c.iter().skip(has.len()) {
         check_name(name).map_err(|p| p.error(name))?;
         dir.push(name);
     }
-    has.extend(parts.iter().skip(has.len()).cloned());
-    Ok(Target { dir, refs, parts: has })
+    has.extend(c.iter().skip(has.len()).cloned());
+    Ok(Place { dir, refs, collection: has.into_iter().collect() })
 }
 
 /// Check `name` for a new collection in the collection `parent` (empty: the top): its problem.
-pub fn check_new(project: &Project, parent: &[String], name: &str) -> std::result::Result<(), NameProblem> {
+pub fn check_new(project: &Project, parent: &Collection, name: &str) -> std::result::Result<(), NameProblem> {
     check_name(name)?;
     match target(project, parent) {
         Ok(t) if spelled(&t.dir, name).is_some() => Err(NameProblem::Taken),
@@ -205,7 +247,7 @@ pub fn check_new(project: &Project, parent: &[String], name: &str) -> std::resul
 }
 
 /// Make the collection `name` in the collection `parent`: its folder.
-pub fn create(project: &Project, parent: &[String], name: &str) -> Result<PathBuf> {
+pub fn create(project: &Project, parent: &Collection, name: &str) -> Result<PathBuf> {
     check_name(name).map_err(|p| p.error(name))?;
     let _held = guard::projects([project.root.as_path()])?;
     let dir = target(project, parent)?.dir;
@@ -219,30 +261,30 @@ pub fn create(project: &Project, parent: &[String], name: &str) -> Result<PathBu
     Ok(new)
 }
 
-/// The collection `parts`, made with those above it where they aren't there yet: its path, spelled as
+/// The collection `c`, made with those above it where they aren't there yet: its path, spelled as
 /// it is on disk.
-pub fn ensure(project: &Project, parts: &[String]) -> Result<String> {
+pub fn ensure(project: &Project, c: &Collection) -> Result<String> {
     let _held = guard::projects([project.root.as_path()])?;
-    let t = target(project, parts)?;
+    let t = target(project, c)?;
     std::fs::create_dir_all(&t.dir).map_err(|e| Error::io(&t.dir, e))?;
-    Ok(t.parts.join("/"))
+    Ok(t.collection.to_string())
 }
 
-/// There is no collection `parts` (`no_such_collection`).
-pub fn missing(project: &Project, parts: &[String]) -> Error {
-    Error::new("no_such_collection", format!("no collection {} in the project at {}", parts.join("/"), project.root.display()))
+/// There is no collection `c` (`no_such_collection`).
+pub fn missing(project: &Project, c: &Collection) -> Error {
+    Error::new("no_such_collection", format!("no collection {c} in the project at {}", project.root.display()))
 }
 
-/// What is at `parts` below the reference directory `refs`, spelled just so. macOS and Windows
+/// What is at `c` below the reference directory `refs`, spelled just so. macOS and Windows
 /// find a folder under another case too, and a path that isn't the one a scan gives has nothing in
 /// it: the items there would be taken for no one's.
-pub(crate) fn at(refs: &Path, parts: &[String]) -> Option<PathBuf> {
-    parts.iter().try_fold(refs.to_path_buf(), |dir, p| Some(dir.join(p)).filter(|d| listed(d)))
+pub(crate) fn at(refs: &Path, c: &Collection) -> Option<PathBuf> {
+    c.iter().try_fold(refs.to_path_buf(), |dir, p| Some(dir.join(p)).filter(|d| listed(d)))
 }
 
-/// The folders of the collection `parts`, one per reference directory that has it.
-pub(crate) fn folders(project: &Project, parts: &[String]) -> Vec<PathBuf> {
-    project.refs_dirs().into_iter().filter_map(|(_, r)| at(&r, parts)).filter(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()) && !link::is_leaf(d)).collect()
+/// The folders of the collection `c`, one per reference directory that has it.
+pub(crate) fn folders(project: &Project, c: &Collection) -> Vec<PathBuf> {
+    project.refs_dirs().into_iter().filter_map(|(_, r)| at(&r, c)).filter(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()) && !link::is_leaf(d)).collect()
 }
 
 /// Whether something other than the folder `dir` itself is beside it under `name`.
@@ -252,21 +294,21 @@ fn taken_beside(dir: &Path, name: &str) -> bool {
     beside.filter(|n| Some(n.as_os_str()) != dir.file_name()).any(|n| folded(&n.to_string_lossy()) == want)
 }
 
-/// Check `name` as the new name of the collection `parts`: its problem. The same name in
+/// Check `name` as the new name of the collection `c`: its problem. The same name in
 /// another case is a rename (macOS and Windows show the change), unless another folder has it.
-pub fn check_rename(project: &Project, parts: &[String], name: &str) -> std::result::Result<(), NameProblem> {
+pub fn check_rename(project: &Project, c: &Collection, name: &str) -> std::result::Result<(), NameProblem> {
     check_name(name)?;
-    if folders(project, parts).iter().any(|d| taken_beside(d, name)) { Err(NameProblem::Taken) } else { Ok(()) }
+    if folders(project, c).iter().any(|d| taken_beside(d, name)) { Err(NameProblem::Taken) } else { Ok(()) }
 }
 
-/// The folders of the collection `parts`, which can be renamed to `name`; or why it can't. All that
+/// The folders of the collection `c`, which can be renamed to `name`; or why it can't. All that
 /// [`rename`] looks at first, for a dry run too.
-pub fn renamable(project: &Project, parts: &[String], name: &str) -> Result<Vec<PathBuf>> {
-    if parts.last().is_some_and(|p| p == name) {
+pub fn renamable(project: &Project, c: &Collection, name: &str) -> Result<Vec<PathBuf>> {
+    if c.last().is_some_and(|p| p == name) {
         return Err(Error::new("invalid_argument", format!("the collection is called {name} already")));
     }
-    check_rename(project, parts, name).map_err(|p| p.error(name))?;
-    Some(folders(project, parts)).filter(|f| !f.is_empty()).ok_or_else(|| missing(project, parts))
+    check_rename(project, c, name).map_err(|p| p.error(name))?;
+    Some(folders(project, c)).filter(|f| !f.is_empty()).ok_or_else(|| missing(project, c))
 }
 
 /// What [`rename`] did.
@@ -278,14 +320,14 @@ pub struct Renamed {
     pub unlinked: Vec<link::Unlinked>,
 }
 
-/// Rename the collection `parts` to `name` (its folder in every reference directory that has
+/// Rename the collection `c` to `name` (its folder in every reference directory that has
 /// it). Items keep their keys; their folders move with it, and the project's links into it and
 /// out of it are made right.
-pub fn rename(project: &Project, parts: &[String], name: &str) -> Result<Renamed> {
+pub fn rename(project: &Project, c: &Collection, name: &str) -> Result<Renamed> {
     let _held = guard::projects([project.root.as_path()])?;
     // As they are now, not as the caller last read the project.
     let links = scan::folders(project).links;
-    let found = renamable(project, parts, name)?;
+    let found = renamable(project, c, name)?;
     let mut done: Vec<(PathBuf, PathBuf)> = Vec::new();
     for from in found {
         let to = from.with_file_name(name);

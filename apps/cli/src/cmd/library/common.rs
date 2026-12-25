@@ -10,7 +10,7 @@ pub(super) use lanti_library::project::rel;
 use lanti_library::item::is_own_file;
 use lanti_library::link::Unlinked;
 use lanti_library::listing::short_people;
-use lanti_library::{Entry, Item, Library, Person, Project, Registry, scan};
+use lanti_library::{Collection, Entry, Item, Library, Person, Project, Registry, scan};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -111,6 +111,11 @@ pub(super) fn global_project() -> Result<Project, Fail> {
     Project::open(&g, brand::PROJECT_FILE).map_err(fail)
 }
 
+/// `--collection` where something is put: none is the top.
+pub(super) fn given_collection(path: Option<&str>) -> Result<Collection, Fail> {
+    Collection::parse(path.unwrap_or_default()).map_err(fail)
+}
+
 pub(super) fn path_str(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
@@ -194,7 +199,7 @@ pub struct ItemSummary {
 }
 
 pub(super) fn linked_in(i: &Item) -> Vec<String> {
-    i.links.iter().map(|c| c.join("/")).collect()
+    i.links.iter().map(Collection::to_string).collect()
 }
 
 pub(super) fn outside(i: &Item) -> Option<String> {
@@ -207,7 +212,7 @@ pub(super) fn summary(i: &Item) -> ItemSummary {
         key: i.key.clone(),
         path: i.rel_dir(),
         refs: i.refs.clone(),
-        collection: i.collection_path(),
+        collection: i.collection.to_string(),
         linked_in: linked_in(i),
         outside: outside(i),
         kind: e.map(|e| e.kind.clone()),

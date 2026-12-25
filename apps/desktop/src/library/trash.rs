@@ -35,7 +35,7 @@ use crate::windows::Id;
 use crate::chrome::Countdown;
 use lanti_library::delete::{self, Deleted, Plan};
 use lanti_library::transfer::What;
-use lanti_library::{Error, Item, listing};
+use lanti_library::{Collection, Error, Item, listing};
 use reader_i18n::t;
 use rune::Tx;
 use std::collections::{HashMap, HashSet};
@@ -156,7 +156,7 @@ impl Pending {
             return false;
         }
         let out: Vec<Vec<&str>> = self.collections_out(root).map(|c| c.split('/').collect()).collect();
-        let hidden = |c: &[String]| out.iter().any(|o| c.len() >= o.len() && c.iter().zip(o).all(|(a, b)| a == b));
+        let hidden = |c: &Collection| out.iter().any(|o| c.len() >= o.len() && c.iter().zip(o).all(|(a, b)| a == b));
         item.collections().filter(|c| c.starts_with(within)).all(hidden)
     }
 
@@ -325,7 +325,7 @@ pub fn delete(s: &mut App, items: &[(PathBuf, String)], by_place: bool, tx: &mut
     let (linked, items): (Vec<&Item>, Vec<&Item>) = d.lib.items.iter().filter(|i| dirs.contains(&i.dir)).partition(|i| by_place && i.is_linked_in(&picked));
     let links = super::links::links_in(&s.library, &linked, &picked);
     // The other collections they are in, which they leave too.
-    let mut others: Vec<&[String]> = items.iter().filter(|i| !i.links.is_empty()).flat_map(|i| i.collections()).filter(|c| !c.is_empty() && *c != picked).collect();
+    let mut others: Vec<&Collection> = items.iter().filter(|i| !i.links.is_empty()).flat_map(|i| i.collections()).filter(|c| !c.is_empty() && **c != picked).collect();
     others.sort_unstable();
     others.dedup();
     let others: Vec<String> = others.into_iter().map(super::links::shown).collect();

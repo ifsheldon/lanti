@@ -262,15 +262,15 @@ fn table_words(s: &App) -> String {
     if drag(s).is_some_and(|d| d.xfdf) {
         return t::library_drop_annotations_where().to_string();
     }
-    add_to(&project, st.pick.collection().unwrap_or_default())
+    add_to(&project, &st.pick.parts().unwrap_or_default())
 }
 
 /// "Add to <project>", or "… › <collection> › <sub-collection>".
-pub(super) fn add_to(project: &str, collection: &str) -> String {
+pub(super) fn add_to(project: &str, collection: &lanti_library::Collection) -> String {
     if collection.is_empty() {
         return t::library_drop_add(project);
     }
-    t::library_drop_add_in(project, super::links::shown(&super::collections::parts(collection)))
+    t::library_drop_add_in(project, super::links::shown(collection))
 }
 
 /// Whether a drop on `item`'s row makes the file its attachment: one PDF, on an item that has

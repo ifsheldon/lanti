@@ -4,7 +4,7 @@
 //! version) is an error naming the choices, each an option.
 
 use super::schema;
-use crate::cmd::library::common::{ErrorDoc, ended, rel, warn};
+use crate::cmd::library::common::{ErrorDoc, ended, given_collection, rel, warn};
 use crate::cmd::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
 use crate::Global;
 use crate::out::{BIN, Fail, line, print_json};
@@ -198,7 +198,7 @@ pub(super) fn services(net: &Net) -> Services<'_> {
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let opts = AddOptions {
-        collection: a.collection.clone().unwrap_or_default(),
+        collection: given_collection(a.collection.as_deref())?,
         tags: a.tags.clone(),
         force: a.force,
         new_version: a.new_version.map(|v| match v {

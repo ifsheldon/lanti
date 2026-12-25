@@ -28,7 +28,7 @@ use crate::item::Item;
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, Downloader, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolver};
 use crate::scan::Library;
-use crate::{Error, Result, collection};
+use crate::{Collection, Error, Result, collection};
 use dup::Rule;
 use land::{BATCH, NewItem, PdfFile, Ready};
 use std::collections::HashSet;
@@ -82,7 +82,7 @@ pub enum NewVersion {
 #[derive(Clone, Debug, Default)]
 pub struct AddOptions {
     /// Collection folders under the reference directory (`transformers/vision`); empty: the top.
-    pub collection: String,
+    pub collection: Collection,
     pub tags: Vec<String>,
     /// Add even when it is a duplicate.
     pub force: bool,
@@ -181,7 +181,7 @@ pub struct Ingest<'a> {
     index: dup::Index,
     /// The collections things went to, as they were named, that are there or were: one renamed or
     /// deleted while a paper is looked up isn't made again.
-    there: HashSet<String>,
+    there: HashSet<Collection>,
 }
 
 /// The first entry of a resolver's BibTeX.
@@ -304,15 +304,15 @@ impl<'a> Ingest<'a> {
 
     /// Where new items go: the collection ([`collection::target`]), perhaps still to be made.
     /// `no_such_collection` when it was there and isn't any more.
-    fn target(&mut self, collection: &str) -> Result<collection::Target> {
-        let t = collection::target(&self.lib.project, &collection::parse(collection)?)?;
-        if t.parts.is_empty() {
+    fn target(&mut self, c: &Collection) -> Result<collection::Place> {
+        let t = collection::target(&self.lib.project, c)?;
+        if t.collection.is_empty() {
             return Ok(t);
         }
         if t.dir.is_dir() {
-            self.there.insert(collection.to_string());
-        } else if self.there.contains(collection) {
-            return Err(Error::new("no_such_collection", format!("the collection {collection} was renamed or removed meanwhile")).at(&t.dir));
+            self.there.insert(c.clone());
+        } else if self.there.contains(c) {
+            return Err(Error::new("no_such_collection", format!("the collection {c} was renamed or removed meanwhile")).at(&t.dir));
         }
         Ok(t)
     }

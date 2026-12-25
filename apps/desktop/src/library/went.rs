@@ -8,6 +8,7 @@ use super::back::{Back, News};
 use super::fields::moved_to;
 use super::{Pick, annotations, collections, reffile};
 use crate::app::App;
+use lanti_library::Collection;
 use lanti_library::transfer::What;
 use lanti_library::whereabouts::Elsewhere;
 use std::path::{Path, PathBuf};
@@ -56,7 +57,7 @@ impl Went {
         self.names.iter().filter(|((at, _), _)| at == root).find_map(|((_, from), (there, to))| {
             let now = match (what, from, to) {
                 (What::Item(key), What::Item(from), to) if key == from => to.clone(),
-                (What::Collection(c), What::Collection(from), What::Collection(to)) => What::Collection(to.iter().chain(c.strip_prefix(from.as_slice())?).cloned().collect()),
+                (What::Collection(c), What::Collection(from), What::Collection(to)) => What::Collection(c.moved(from, to)?),
                 _ => return None,
             };
             Some((there.as_path(), now))
@@ -71,7 +72,7 @@ impl Went {
     }
 
     /// The collection `c` of the project at `root`, by its name now while it is in that project.
-    pub(super) fn follow_collection(&self, root: &Path, c: &mut Vec<String>) {
+    pub(super) fn follow_collection(&self, root: &Path, c: &mut Collection) {
         if let Some((there, What::Collection(now))) = self.what(root, &What::Collection(c.clone()))
             && there == root
         {
@@ -83,13 +84,13 @@ impl Went {
     pub(super) fn follow_name(&self, root: &Path, c: &mut String) {
         let mut parts = collections::parts(c);
         self.follow_collection(root, &mut parts);
-        *c = parts.join("/");
+        *c = parts.to_string();
     }
 
     /// Items and collections of the project at `root`, and the collection they are taken `from`,
     /// by their names now. They are of one project: when all went to another, that is theirs; when
     /// only some did, those are not found any more, which is then said.
-    pub(super) fn follow_taken(&self, root: &mut PathBuf, what: &mut [What], from: &mut Option<Vec<String>>) {
+    pub(super) fn follow_taken(&self, root: &mut PathBuf, what: &mut [What], from: &mut Option<Collection>) {
         let now: Vec<(PathBuf, What)> = what.iter().map(|w| self.what(root, w).map_or_else(|| (root.clone(), w.clone()), |(there, w)| (there.to_path_buf(), w))).collect();
         if let Some(there) = now.first().map(|(there, _)| there.clone()).filter(|there| now.iter().all(|(r, _)| r == there)) {
             // Where they were is what that project calls it, if it went along.
@@ -119,7 +120,7 @@ impl Back {
                 if let (What::Collection(from), What::Collection(to)) = (from, to)
                     && root == there
                 {
-                    trash.collection_went(root, &from.join("/"), &to.join("/"));
+                    trash.collection_went(root, &from.to_string(), &to.to_string());
                 }
             }
         }

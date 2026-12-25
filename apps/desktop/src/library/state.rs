@@ -3,7 +3,7 @@
 
 use super::{Data, TABLE, annotations, back, blank, collections, column_drag, columns, detail, detail_fields, drop_layer, exchange, fields, first_run, ingest, links, notice, prefs, reffile, remember, row_drag, shelf, tour, trace, trash};
 use crate::windows;
-use lanti_library::Item;
+use lanti_library::{Collection, Item};
 use lanti_library::columns::Column;
 use lanti_library::listing;
 use lanti_library::registry::KnownProject;
@@ -25,7 +25,7 @@ pub enum Pick {
 
 impl Pick {
     /// The collection picked, as its folders' names.
-    pub fn parts(&self) -> Option<Vec<String>> {
+    pub fn parts(&self) -> Option<Collection> {
         self.collection().map(collections::parts)
     }
 
@@ -346,7 +346,7 @@ impl State {
         let mut filter = Filter { dates: self.ranges.iter().filter_map(columns::Range::filter).collect(), ..Filter::default() };
         match &self.pick {
             Pick::All => {}
-            Pick::Collection(c) => filter.collection = Some(c.clone()),
+            Pick::Collection(c) => filter.collection = Some(collections::parts(c)),
             Pick::Tag(t) => filter.tags.push(t.clone()),
         }
         let (r, trash) = (self.back.remember.borrow(), self.back.trash.borrow());

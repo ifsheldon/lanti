@@ -45,7 +45,7 @@ use crate::moving::{copy_to_stage, put_in_place, remove_original, rename_to};
 use crate::rename;
 use crate::scan::{self, Library};
 use crate::tree::{Renamed, entries_of, move_file, refuse_symlinks, regular, stamps, survey, taken};
-use crate::{Error, Result, collection, guard, key};
+use crate::{Collection, Error, Result, collection, guard, key};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -64,7 +64,7 @@ pub enum What {
     /// An item, by key (case ignored, spec 4.1).
     Item(String),
     /// A collection, as the folders below a reference directory (`transformers/vision`).
-    Collection(Vec<String>),
+    Collection(Collection),
 }
 
 impl What {
@@ -101,10 +101,10 @@ impl What {
 pub struct Options {
     /// The collection at the target it all goes into (folders below a reference directory);
     /// empty: the top.
-    pub collection: Vec<String>,
+    pub collection: Collection,
     /// For a move of items: the collection they are taken from, as shown (it and those below).
     /// An item that is there by a link has the link moved, not itself. `None`: the item itself.
-    pub from: Option<Vec<String>>,
+    pub from: Option<Collection>,
     /// Check and report everything, but change nothing.
     pub dry_run: bool,
 }
@@ -147,7 +147,7 @@ pub struct Report {
     /// Source and target are one project.
     pub same_project: bool,
     /// The collection it all went into, spelled as its folders are ([`collection::target`]).
-    pub into: Vec<String>,
+    pub into: Collection,
     pub items: Vec<ItemResult>,
     /// The collections named: each folder, where it went and how that was (never a duplicate). One
     /// something stayed in is in `left` alone.
@@ -189,7 +189,7 @@ impl Report {
 /// A collection named on the command line or picked in the sidebar: its folder in each reference
 /// directory that has it.
 struct Source {
-    parts: Vec<String>,
+    parts: Collection,
     roots: Vec<PathBuf>,
 }
 
@@ -199,8 +199,8 @@ fn invalid(msg: String) -> Error {
 
 /// The collection `parts` in `lib`'s project: its folder in every reference directory that has
 /// it. A folder reached through a link, or one that is an item, is refused.
-fn find_collection(lib: &Library, parts: &[String]) -> Result<Source> {
-    let rel = parts.join("/");
+fn find_collection(lib: &Library, parts: &Collection) -> Result<Source> {
+    let rel = parts.to_string();
     let mut roots = Vec::new();
     for (_, refs) in lib.project.refs_dirs() {
         let Some(dir) = collection::at(&refs, parts) else { continue };
@@ -215,11 +215,11 @@ fn find_collection(lib: &Library, parts: &[String]) -> Result<Source> {
     if roots.is_empty() {
         return Err(collection::missing(&lib.project, parts));
     }
-    Ok(Source { parts: parts.to_vec(), roots })
+    Ok(Source { parts: parts.clone(), roots })
 }
 
 /// The item `k` names, which has to be in the collection `from` (or below it) when one is given.
-pub fn item_in<'a>(lib: &'a Library, k: &str, from: Option<&[String]>) -> Result<&'a Item> {
+pub fn item_in<'a>(lib: &'a Library, k: &str, from: Option<&Collection>) -> Result<&'a Item> {
     let item = lib.find(k)?;
     match from.filter(|c| item.place_in(c).is_none()) {
         Some(c) => Err(link::not_in(item, c)),
@@ -259,7 +259,7 @@ struct Copied<'a> {
     /// The target's folder, reference directory and collection.
     parent: PathBuf,
     refs: String,
-    coll: Vec<String>,
+    coll: Collection,
     /// `None` when the original was written to while it was being copied, for a move: it is
     /// copied again once no one can.
     stage: Option<Hidden>,
@@ -288,12 +288,12 @@ struct Run<'a> {
     mode: Mode,
     dry: bool,
     /// [`Options::from`].
-    out_of: Option<Vec<String>>,
+    out_of: Option<Collection>,
     /// Item and link folders handled already (an item named and also in a collection named).
     seen: HashSet<PathBuf>,
     /// Links in the collections copied or moved, and the folder and collection each goes into:
     /// made last, once it is known where their items are.
-    links: Vec<(&'a Link, PathBuf, String, Vec<String>)>,
+    links: Vec<(&'a Link, PathBuf, String, Collection)>,
     /// Where the items handled are now (for one the target had already, that one).
     landed: HashMap<PathBuf, PathBuf>,
     /// Source collection folders, to be removed once empty; those inside one before it.
@@ -337,7 +337,7 @@ fn leads_to(dir: &Path, item: &Path) -> bool {
     if !link::is_link(dir) {
         return false;
     }
-    let l = Link::load(dir.to_path_buf(), String::new(), Vec::new());
+    let l = Link::load(dir.to_path_buf(), String::new(), Collection::default());
     l.target.as_deref().is_some_and(|t| link::same_dir(t, item)) || l.real_target().is_some_and(|t| link::same_dir(&t, item))
 }
 
@@ -469,7 +469,7 @@ impl<'a> Run<'a> {
 
     /// One item into the folder `parent` (the collection `coll` of the reference directory
     /// `refs` at the target).
-    fn item(&mut self, item: &'a Item, parent: &Path, refs: &str, coll: &[String]) {
+    fn item(&mut self, item: &'a Item, parent: &Path, refs: &str, coll: &Collection) {
         if self.mode == Mode::Move {
             // What shows where it is taken from is a link: that is what moves, and the item itself
             // still may, with a collection.
@@ -497,7 +497,7 @@ impl<'a> Run<'a> {
     }
 
     /// The item itself, copied or moved.
-    fn whole(&mut self, item: &'a Item, parent: &Path, refs: &str, coll: &[String], mode: Mode) {
+    fn whole(&mut self, item: &'a Item, parent: &Path, refs: &str, coll: &Collection, mode: Mode) {
         let r = ItemResult { copied: mode != self.mode, ..result(item, parent.join(&item.key)) };
         if mode == Mode::Move && item.dir.parent() == Some(parent) {
             self.landed.insert(item.dir.clone(), item.dir.clone());
@@ -598,7 +598,7 @@ impl<'a> Run<'a> {
     }
 
     /// `item` is at `fin`, or why it isn't.
-    fn done(&mut self, item: &Item, fin: Result<PathBuf>, refs: &str, coll: &[String], line: usize, mode: Mode) {
+    fn done(&mut self, item: &Item, fin: Result<PathBuf>, refs: &str, coll: &Collection, line: usize, mode: Mode) {
         let fin = match fin {
             Ok(fin) => fin,
             Err(e) => {
@@ -618,10 +618,10 @@ impl<'a> Run<'a> {
         if let Some(dst) = &mut self.dst {
             let landed = if self.dry {
                 let mut it = item.clone();
-                (it.key, it.dir, it.refs, it.collection) = (new.clone(), fin, refs.to_string(), coll.to_vec());
+                (it.key, it.dir, it.refs, it.collection) = (new.clone(), fin, refs.to_string(), coll.clone());
                 it
             } else {
-                Item::load(&fin, refs, coll.to_vec())
+                Item::load(&fin, refs, coll.clone())
             };
             dst.items.push(landed);
             let pos = dst.items.len() - 1;
@@ -633,7 +633,7 @@ impl<'a> Run<'a> {
 
     /// `item` copied under a hidden name, the projects let go meanwhile; put in place with those
     /// copied before it once that has taken a while ([`BATCH`]).
-    fn copy(&mut self, item: &'a Item, parent: &Path, refs: &str, coll: &[String], line: usize, moving: bool) {
+    fn copy(&mut self, item: &'a Item, parent: &Path, refs: &str, coll: &Collection, line: usize, moving: bool) {
         let mut copy = || {
             self.room(parent)?;
             (self.held, self.stale) = (None, true);
@@ -648,7 +648,7 @@ impl<'a> Run<'a> {
         match copy() {
             Ok((was, stage, skipped)) => {
                 self.report.items[line].skipped = skipped;
-                self.copied.push(Copied { item, parent: parent.to_path_buf(), refs: refs.to_string(), coll: coll.to_vec(), stage, was, line });
+                self.copied.push(Copied { item, parent: parent.to_path_buf(), refs: refs.to_string(), coll: coll.clone(), stage, was, line });
             }
             Err(e) => self.report.items[line].status = Status::Failed(e),
         }
@@ -794,7 +794,7 @@ impl<'a> Run<'a> {
     /// merged into what's there: its items, the collections below it, and its loose files (each
     /// only where its name is free). After a move, `src` goes once nothing is left in it. An error
     /// when none of it was, which each item in it then has too.
-    fn collection(&mut self, src: &Path, dst: &Path, refs: &str, coll: &[String]) -> Result<()> {
+    fn collection(&mut self, src: &Path, dst: &Path, refs: &str, coll: &Collection) -> Result<()> {
         let there = self.enter(dst).and_then(|()| self.make_dir(dst)).and_then(|()| entries_of(src));
         let mut entries = there.inspect_err(|e| self.fail_all_under(src, e))?;
         entries.sort_by_key(std::fs::DirEntry::file_name);
@@ -814,12 +814,11 @@ impl<'a> Run<'a> {
                     if let Some(&l) = self.links_at.get(from.as_path())
                         && self.seen.insert(from)
                     {
-                        self.links.push((l, dst.to_path_buf(), refs.to_string(), coll.to_vec()));
+                        self.links.push((l, dst.to_path_buf(), refs.to_string(), coll.clone()));
                     }
                 } else {
                     let name = spelled(dst, &name);
-                    let mut c = coll.to_vec();
-                    c.push(name.to_string_lossy().into_owned());
+                    let c = coll.child(name.to_string_lossy());
                     let said = self.report.items.len() + self.report.bad_links.len();
                     if let Err(e) = self.collection(&from, &dst.join(name), refs, &c)
                         && said == self.report.items.len() + self.report.bad_links.len()
@@ -959,7 +958,7 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
     let target = dst.as_deref().unwrap_or(src);
     let to = collection::target(&target.project, &opts.collection)?;
     let waits = to.root().to_path_buf();
-    let collection::Target { dir: tdir, refs, parts: into } = to;
+    let collection::Place { dir: tdir, refs, collection: into } = to;
     if let Some(c) = opts.from.as_ref().filter(|c| !c.is_empty() && !src.collections.contains(c)) {
         return Err(collection::missing(&src.project, c));
     }
@@ -970,10 +969,10 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
     }
     let mut named = Vec::new();
     // A collection inside another that is named goes with that one.
-    let inside = |parts: &[String]| what.iter().any(|w| matches!(w, What::Collection(p) if p.len() < parts.len() && parts.starts_with(p)));
+    let inside = |parts: &Collection| what.iter().any(|w| matches!(w, What::Collection(p) if p.len() < parts.len() && parts.starts_with(p)));
     for w in what {
         match w {
-            What::Item(k) => named.push(Named::Item(item_in(src, k, opts.from.as_deref())?)),
+            What::Item(k) => named.push(Named::Item(item_in(src, k, opts.from.as_ref())?)),
             What::Collection(parts) if parts.is_empty() => return Err(invalid("the top of a project isn't a collection: name the items and collections in it".to_string())),
             What::Collection(parts) if inside(parts) => drop(find_collection(src, parts)?),
             What::Collection(parts) => {
@@ -981,7 +980,7 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
                 let name = parts.last().cloned().unwrap_or_default();
                 for root in &s.roots {
                     if same && (tdir.starts_with(root) || link::same_dir(&tdir, root)) {
-                        return Err(Error::new("into_itself", format!("the collection {} can't go into itself or a collection inside it", parts.join("/"))));
+                        return Err(Error::new("into_itself", format!("the collection {parts} can't go into itself or a collection inside it")));
                     }
                     // A copy beside the original goes under a name of its own: nothing to merge.
                     if !(mode == Mode::Copy && root.parent() == Some(tdir.as_path())) {
@@ -1033,8 +1032,7 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
                 } else {
                     name = spelled(&tdir, name.as_ref()).to_string_lossy().into_owned();
                 }
-                let mut coll = into.clone();
-                coll.push(name.clone());
+                let coll = into.child(&*name);
                 let to = tdir.join(&name);
                 for root in &s.roots {
                     if same && mode == Mode::Move && root.parent() == Some(tdir.as_path()) {

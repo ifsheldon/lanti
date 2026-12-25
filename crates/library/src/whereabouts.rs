@@ -4,7 +4,7 @@
 //! a project read again are elsewhere now ([`Elsewhere`]), for whoever remembers them by place.
 
 use crate::index::{Index, ReadItem};
-use crate::{Item, Library};
+use crate::{Collection, Item, Library};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -29,7 +29,7 @@ pub fn went(lib: &Library, hash: &str, before: &[PathBuf]) -> Option<PathBuf> {
 pub struct Seen {
     pub dir: PathBuf,
     pub key: String,
-    collection: Vec<String>,
+    collection: Collection,
     /// Its attachments'.
     hashes: Vec<String>,
     /// Its entry, but for the key.
@@ -59,7 +59,7 @@ impl Seen {
 pub struct Elsewhere {
     pub items: Vec<(Seen, Seen)>,
     /// The deepest first: one renamed inside one renamed is under its own new name.
-    pub collections: Vec<(Vec<String>, Vec<String>)>,
+    pub collections: Vec<(Collection, Collection)>,
 }
 
 impl Elsewhere {
@@ -123,13 +123,13 @@ fn by_mark(all: &[Option<Seen>], marks: fn(&Seen) -> Vec<&str>) -> HashMap<&str,
 
 /// The collections there were that aren't any more, and are one that wasn't there now: as the
 /// items that went from one to the other say, all of them alike.
-fn collections(before: &[Vec<String>], after: &[Vec<String>], items: &[(Seen, Seen)]) -> Vec<(Vec<String>, Vec<String>)> {
-    let [was, now] = [before, after].map(|all| all.iter().map(Vec::as_slice).collect::<HashSet<&[String]>>());
+fn collections(before: &[Collection], after: &[Collection], items: &[(Seen, Seen)]) -> Vec<(Collection, Collection)> {
+    let [was, now] = [before, after].map(|all| all.iter().map(|c| &**c).collect::<HashSet<&[String]>>());
     let gone = |c: &[String]| was.contains(c) && !now.contains(c);
     let new = |c: &[String]| now.contains(c) && !was.contains(c);
     let mut to: BTreeMap<&[String], Option<&[String]>> = BTreeMap::new();
     for (a, b) in items {
-        let (mut f, mut t) = (a.collection.as_slice(), b.collection.as_slice());
+        let (mut f, mut t) = (&*a.collection, &*b.collection);
         // One above it was renamed, and it only went along.
         while let (Some((x, above)), Some((y, there))) = (f.split_last(), t.split_last())
             && x == y
@@ -142,7 +142,7 @@ fn collections(before: &[Vec<String>], after: &[Vec<String>], items: &[(Seen, Se
             to.entry(f).and_modify(|at| *at = at.filter(|a| *a == t)).or_insert(Some(t));
         }
     }
-    let mut out: Vec<(Vec<String>, Vec<String>)> = to.into_iter().filter_map(|(f, t)| Some((f.to_vec(), t?.to_vec()))).collect();
+    let mut out: Vec<(Collection, Collection)> = to.into_iter().filter_map(|(f, t)| Some((f.iter().cloned().collect(), t?.iter().cloned().collect()))).collect();
     out.sort_by_key(|(f, _)| std::cmp::Reverse(f.len()));
     out
 }

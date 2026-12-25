@@ -5,6 +5,7 @@
 //! would not fit in a frame. The columns shown only when picked aren't kept here
 //! ([`Column::text`]).
 
+use crate::Collection;
 use crate::bibtex::{Entry, VENUES};
 use crate::columns::Date;
 pub use crate::columns::Column;
@@ -246,7 +247,7 @@ fn sort_key(parts: &[String]) -> Vec<String> {
 
 /// The collection tree, depth first, siblings by name (without case): every collection folder
 /// the scan found (`Library::collections`, empty ones too) and every item's.
-pub(crate) fn collection_tree(items: &[Item], folders: &[Vec<String>]) -> Vec<CollectionNode> {
+pub(crate) fn collection_tree(items: &[Item], folders: &[Collection]) -> Vec<CollectionNode> {
     // Path parts to (count); a BTreeMap over the parts walks the tree depth first.
     let mut by: BTreeMap<Vec<String>, usize> = BTreeMap::new();
     for f in folders {

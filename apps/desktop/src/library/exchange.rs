@@ -246,7 +246,7 @@ pub fn added(s: &mut App, dir: &Path) {
     let dir = dir.to_path_buf();
     let reading = s.library.exchange.reading;
     run(s, t::library_couldnt_import_annotations(), move || {
-        let item = lanti_library::Item::load(&dir, "", Vec::new());
+        let item = lanti_library::Item::load(&dir, "", lanti_library::Collection::default());
         // Not said when it doesn't open: adding it said so, and nothing was asked of this.
         if let Some(p) = Paper::of(&item)
             && let Ok((doc, _)) = open(&p.path())

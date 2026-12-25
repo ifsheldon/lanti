@@ -40,6 +40,7 @@ pub(super) use quit::{asks, leave, left};
 
 use super::State;
 use crate::app::App;
+use lanti_library::Collection;
 use rune::TextEdit;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -68,7 +69,7 @@ pub enum What {
 /// Something unrecognised, and where it would go.
 pub struct Unsure {
     pub what: What,
-    collection: String,
+    collection: Collection,
     root: PathBuf,
 }
 

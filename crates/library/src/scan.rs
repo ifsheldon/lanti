@@ -9,6 +9,7 @@
 //! Hidden folders (`.git`) are skipped, and symbolic links to folders aren't followed (a link
 //! back up would loop).
 
+use crate::Collection;
 use crate::item::{BIB_FILE, Item, is_item};
 use crate::key;
 use crate::link::{self, LINK_FILE, Link, State};
@@ -27,7 +28,7 @@ pub struct Library {
     pub problems: Vec<ScanProblem>,
     /// Every collection folder, empty ones too, as the parts between its reference directory
     /// and it, by path: a collection tree shows those with no items yet.
-    pub collections: Vec<Vec<String>>,
+    pub collections: Vec<Collection>,
     /// Every link, by folder, those that lead nowhere too.
     pub links: Vec<Link>,
 }
@@ -90,7 +91,7 @@ fn list_dir(dir: &Path, known: &HashSet<&Path>) -> std::io::Result<Vec<Child>> {
 }
 
 /// An item folder found: its reference directory, collection and path.
-type ItemDir = (String, Vec<String>, PathBuf);
+type ItemDir = (String, Collection, PathBuf);
 
 /// The reference directories a scan walks, as the project names them and where they are. One
 /// inside another (`refs/sub` beside `refs`, or a second name for one through a link) adds
@@ -127,7 +128,7 @@ struct Found {
     items: Vec<ItemDir>,
     links: Vec<ItemDir>,
     /// `Library::collections`.
-    collections: Vec<Vec<String>>,
+    collections: Vec<Collection>,
 }
 
 fn find_all(project: &Project, problems: &mut Vec<ScanProblem>, known: &HashSet<&Path>) -> Found {
@@ -135,7 +136,7 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>, known: &HashSet<
     let mut links = Vec::new();
     let mut collections = Vec::new();
     // One level of folders at a time, each level's folders listed in parallel.
-    let mut level: Vec<(String, Vec<String>, PathBuf)> = walked_refs(project, problems).into_iter().map(|(name, path)| (name, Vec::new(), path)).collect();
+    let mut level: Vec<ItemDir> = walked_refs(project, problems).into_iter().map(|(name, path)| (name, Collection::default(), path)).collect();
     while !level.is_empty() {
         let listed = par_map(&level, |(_, _, dir)| list_dir(dir, known));
         let mut next = Vec::new();
@@ -147,8 +148,7 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>, known: &HashSet<
                             Child::Item(p) => found.push((refs.clone(), coll.clone(), p)),
                             Child::Link(p) => links.push((refs.clone(), coll.clone(), p)),
                             Child::Collection(p, name) => {
-                                let mut c2 = coll.clone();
-                                c2.push(name);
+                                let c2 = coll.child(name);
                                 collections.push(c2.clone());
                                 next.push((refs.clone(), c2, p));
                             }
@@ -414,12 +414,12 @@ impl Library {
     /// another case, or with its accents written another way, is that collection, as it is for what
     /// is put into one ([`crate::collection::target`]). As given when there is none. Everything
     /// that works on a collection there already takes it from here.
-    pub fn collection(&self, path: &str) -> crate::Result<Vec<String>> {
-        let given = crate::collection::parse(path)?;
+    pub fn collection(&self, path: &str) -> crate::Result<Collection> {
+        let given = Collection::parse(path)?;
         if self.collections.contains(&given) {
             return Ok(given);
         }
-        let folded = |c: &[String]| c.iter().map(|p| crate::tree::folded(p)).collect::<Vec<_>>();
+        let folded = |c: &Collection| c.iter().map(|p| crate::tree::folded(p)).collect::<Vec<_>>();
         let want = folded(&given);
         Ok(self.collections.iter().find(|c| c.len() == want.len() && folded(c) == want).cloned().unwrap_or(given))
     }

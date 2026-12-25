@@ -126,7 +126,7 @@ struct Named {
     /// Its place in the library, held for it.
     pos: usize,
     /// The collection it goes to.
-    to: collection::Target,
+    to: collection::Place,
     meta: Metadata,
     possible: Vec<String>,
 }
@@ -288,7 +288,7 @@ impl Ingest<'_> {
             meta.set_provisional_key(true);
         }
         let n = Named { new, key, dir, pos, to, meta, possible };
-        self.lib.items.push(Item::in_memory(n.dir.clone(), &n.to.refs, n.to.parts.clone(), n.new.entry.clone(), n.attachment().into_iter().collect(), n.meta.tags()));
+        self.lib.items.push(Item::in_memory(n.dir.clone(), &n.to.refs, n.to.collection.clone(), n.new.entry.clone(), n.attachment().into_iter().collect(), n.meta.tags()));
         self.reindex(pos);
         Ok(n)
     }
@@ -318,7 +318,7 @@ fn write(n: &Named) -> Result<(Option<Staged>, Item)> {
     }
     // Made from what was just written, not read back from the folder (`Item::load` there
     // was 13-73 us an add, and the app read the folder a second time for its row).
-    let item = Item::written(n.dir.clone(), &n.to.refs, n.to.parts.clone(), &bib, &n.meta, lock.as_ref(), files);
+    let item = Item::written(n.dir.clone(), &n.to.refs, n.to.collection.clone(), &bib, &n.meta, lock.as_ref(), files);
     Ok((made, item))
 }
 

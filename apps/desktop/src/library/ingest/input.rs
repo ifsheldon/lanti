@@ -3,10 +3,11 @@
 use super::outcome::{Failure, Tally, away, say_failures};
 use super::queue::{Left, Queue};
 use super::{FIELD, Unsure, What};
-use crate::library::{Failed, ON_DISK, TABLE, can_add, clip, collections, exchange, first_run, folder, notice, reffile, switch, why};
+use crate::library::{Failed, ON_DISK, TABLE, can_add, clip, exchange, first_run, folder, notice, reffile, switch, why};
 use crate::app::App;
 use crate::windows::Id;
 use reader_i18n::t;
+use lanti_library::Collection;
 use lanti_library::ingest::folder::Found;
 use lanti_library::ingest::{self, AddOptions, Input, Request};
 use rune::{TextEdit, Tx};
@@ -48,8 +49,8 @@ pub(super) fn queue(s: &mut App, project: &Path, add: impl FnOnce(&mut Queue, Id
 }
 
 /// Where dropped PDFs go when not dropped on a collection: the one picked, else the top.
-fn picked_collection(s: &App) -> String {
-    s.library.pick.collection().unwrap_or_default().to_string()
+fn picked_collection(s: &App) -> Collection {
+    s.library.pick.parts().unwrap_or_default()
 }
 
 /// Queue `reqs` for the shown project, into the collection picked.
@@ -77,7 +78,7 @@ pub(in crate::library) fn add_sample(s: &mut App) {
 }
 
 /// Files dropped on the library, into `collection` (none: the one picked).
-pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<String>) {
+pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<Collection>) {
     if only_annotations(s, files) {
         return;
     }
@@ -92,15 +93,14 @@ pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<String>) {
 /// Files dropped or pasted, into `collection` of the project at `root`: PDFs and reference files
 /// are added, files of another kind asked about ([`Unsure`]), once a thread has seen which they
 /// are.
-pub(super) fn add_files(s: &mut App, files: &[PathBuf], root: PathBuf, collection: String) {
+pub(super) fn add_files(s: &mut App, files: &[PathBuf], root: PathBuf, collection: Collection) {
     queue(s, &root, |q, me| q.sort(me, &root, files.to_vec(), collection));
 }
 
-/// The PDFs of a folder into `collection` of the project at `root`, the folders in it as
+/// The PDFs of a folder into the collection `under` of the project at `root`, the folders in it as
 /// collections there.
-pub(in crate::library) fn add_folder(s: &mut App, root: &Path, collection: &str, found: &Found) {
-    let under = collections::parts(collection);
-    queue(s, root, |q, me| q.add_whole(me, root, found.requests(&under, &AddOptions::default()), under.len()));
+pub(in crate::library) fn add_folder(s: &mut App, root: &Path, under: &Collection, found: &Found) {
+    queue(s, root, |q, me| q.add_whole(me, root, found.requests(under, &AddOptions::default()), under.len()));
 }
 
 /// Annotations are some paper's: dropped beside one, there is nothing to add them to.
@@ -136,7 +136,7 @@ pub(super) fn is_here(s: &App, root: &Path) -> bool {
 }
 
 /// Ask whether to add `what` all the same.
-pub(super) fn ask(s: &mut App, what: What, root: PathBuf, collection: String) {
+pub(super) fn ask(s: &mut App, what: What, root: PathBuf, collection: Collection) {
     s.library.ingest.unsure.push_back(Unsure { what, collection, root });
 }
 
@@ -174,9 +174,9 @@ fn picture_file(png: &[u8]) -> std::io::Result<PathBuf> {
 
 /// The collection a file dropped on `item`'s row goes into, beside it: where it shows, which is a
 /// link's collection when only a link to it is in the one picked.
-pub(in crate::library) fn beside(s: &App, item: &lanti_library::Item) -> String {
+pub(in crate::library) fn beside(s: &App, item: &lanti_library::Item) -> Collection {
     let picked = s.library.pick.parts().unwrap_or_default();
-    item.place_in(&picked).unwrap_or(&item.collection).join("/")
+    item.place_in(&picked).unwrap_or(&item.collection).clone()
 }
 
 /// A PDF dropped on an item: its attachment when it has none (spec 7.1); otherwise, and for
@@ -213,9 +213,9 @@ pub fn drop_on_project(s: &mut App, files: &[PathBuf], project: PathBuf) {
         switch(s, project.clone());
     }
     if let Some(dir) = folder::only(files) {
-        return folder::look(s, dir.to_path_buf(), project, String::new());
+        return folder::look(s, dir.to_path_buf(), project, Collection::default());
     }
-    add_files(s, files, project, String::new());
+    add_files(s, files, project, Collection::default());
 }
 
 /// Whether a drag carries something the library takes: a PDF or a `.bib` (by name; a PDF without

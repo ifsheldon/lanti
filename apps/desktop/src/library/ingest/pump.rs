@@ -57,7 +57,7 @@ impl Back {
                 }
                 fresh.entry(d.job.root.clone()).or_default().push((a.dir.clone(), a.item.take()));
                 // Its collection was deleted meanwhile, and takes it along to the trash.
-                if self.trash.borrow().hides_collection(&d.job.root, &d.job.opts.collection) {
+                if self.trash.borrow().hides_collection(&d.job.root, &d.job.opts.collection.to_string()) {
                     d.result = Err(AddError::Failed(no_collection(&d.job.root, &d.job.opts.collection)));
                 }
             }

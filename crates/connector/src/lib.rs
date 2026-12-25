@@ -18,7 +18,7 @@ mod received;
 mod service;
 mod session;
 
-use lanti_library::Project;
+use lanti_library::{Collection, Project};
 use lanti_library::ingest::Services;
 use service::Service;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -49,7 +49,7 @@ const MAX_CONNECTIONS: usize = 64;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
     pub root: PathBuf,
-    pub collection: Vec<String>,
+    pub collection: Collection,
 }
 
 impl Place {

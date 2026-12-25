@@ -12,7 +12,7 @@ use crate::{API_VERSION, Event, Host, OURS, Place, What};
 use lanti_library::ingest::dup::Index;
 use lanti_library::ingest::{Added, AddError, AddOptions, Incomplete, Ingest, Slot, web};
 use lanti_library::transfer::{self, Mode, Status};
-use lanti_library::{Error, Item, Library, Project, collection, edit, guard, ids, key, scan, time};
+use lanti_library::{Collection, Error, Item, Library, Project, collection, edit, guard, ids, key, scan, time};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
@@ -117,8 +117,8 @@ impl Service {
         self.host.event(&Event { what, root: root.to_path_buf(), key: key.to_string(), dir: dir.to_path_buf(), message });
     }
 
-    fn options(&self, collection: &[String], tags: &[String], force: bool) -> AddOptions {
-        AddOptions { collection: collection.join("/"), tags: tags.to_vec(), force, dry_run: self.host.dry_run(), ..AddOptions::default() }
+    fn options(&self, collection: &Collection, tags: &[String], force: bool) -> AddOptions {
+        AddOptions { collection: collection.clone(), tags: tags.to_vec(), force, dry_run: self.host.dry_run(), ..AddOptions::default() }
     }
 
     /// `saved` as adding it went, and those who run this told.
@@ -316,7 +316,7 @@ impl Service {
         let project = self.open(&i.root)?;
         let mut lib = scan::scan(&project);
         let dir = meant(&lib, i).map(|x| x.dir.clone()).map_err(|e| of_error(&e))?;
-        let r = Ingest::new(&mut lib, self.host.services()).give(&i.key, got, slot, &self.options(&[], &[], i.twice));
+        let r = Ingest::new(&mut lib, self.host.services()).give(&i.key, got, slot, &self.options(&Collection::default(), &[], i.twice));
         let a = r.map_err(|e| {
             let r = match e {
                 AddError::Duplicate { key, .. } | AddError::OtherVersion { key, .. } => Reply::json(409, &json!({ "error": "duplicate", "message": format!("the library has this PDF already, in {key}"), "key": key })),

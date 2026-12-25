@@ -11,11 +11,11 @@
 use super::jobs::Job;
 use super::went::Went;
 use super::why::why;
-use super::{KEEP_SHOWN, ask, collections, ingest, name_of, notice, projects, reffile};
+use super::{KEEP_SHOWN, ask, ingest, name_of, notice, projects, reffile};
 use crate::app::App;
 use crate::chrome;
 use lanti_library::ingest::folder::{self, Found};
-use lanti_library::{Error, Project};
+use lanti_library::{Collection, Error, Project};
 use reader_i18n::t;
 use rune::time::Instant;
 use rune::{El, Tx, col, el, row, text};
@@ -27,7 +27,7 @@ pub struct Import {
     dir: PathBuf,
     /// The project it goes into, and the collection there; empty for the top.
     root: PathBuf,
-    collection: String,
+    collection: Collection,
     view: View,
 }
 
@@ -54,7 +54,7 @@ pub fn choose(s: &mut App, tx: &mut Tx) {
     let options = rune::FileDialogOptions { title: t::library_folder_picker().into(), ..Default::default() };
     crate::files::ask_folder(tx, options, |s, dir, _tx| {
         if let Some(root) = s.library.data.as_ref().filter(|_| !s.library.stale()).map(|d| d.lib.project.root.clone()) {
-            let into = s.library.pick.collection().unwrap_or_default().to_string();
+            let into = s.library.pick.parts().unwrap_or_default();
             look(s, dir, root, into);
         }
     });
@@ -69,7 +69,7 @@ pub(super) fn only(paths: &[PathBuf]) -> Option<&Path> {
 }
 
 /// Look through `dir` for what to add to `collection` of the project at `root`, then ask.
-pub(super) fn look(s: &mut App, dir: PathBuf, root: PathBuf, collection: String) {
+pub(super) fn look(s: &mut App, dir: PathBuf, root: PathBuf, collection: Collection) {
     let (at, to) = (dir.clone(), root.clone());
     let job = Job::spawn("library-folder", move || {
         let p = Project::open(&to, crate::brand::PROJECT_FILE)?;
@@ -148,7 +148,7 @@ pub(super) fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let n = f.count();
             let mut lines = vec![t::library_folder_about(n as u64, s.library.back.name_of(&i.root))];
             if !i.collection.is_empty() {
-                lines.push(t::library_folder_into(super::links::shown(&collections::parts(&i.collection))));
+                lines.push(t::library_folder_into(super::links::shown(&i.collection)));
             }
             if f.pdfs.iter().any(|(parts, _)| !parts.is_empty()) {
                 lines.push(t::library_folder_collections().to_string());
