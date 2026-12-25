@@ -22,7 +22,7 @@
 use crate::item::is_item;
 use crate::project::Project;
 use crate::scan::Library;
-use crate::tree::taken;
+use crate::tree::{Moves, taken};
 use crate::{Error, Item, Result, fsio, guard};
 use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
@@ -224,18 +224,6 @@ pub(crate) fn by_item(links: &[Link]) -> HashMap<&Path, Vec<&Link>> {
     by
 }
 
-/// Folders that moved: from where to where.
-type Moved<'a> = HashMap<&'a Path, &'a Path>;
-
-/// Where `path` is now that the folders `moved` did: the innermost of them it is in says.
-fn moved_to(path: &Path, moved: &Moved<'_>) -> PathBuf {
-    match path.ancestors().find_map(|a| Some((moved.get(a)?, path.strip_prefix(a).ok()?))) {
-        Some((to, rest)) if rest.is_empty() => to.to_path_buf(),
-        Some((to, rest)) => to.join(rest),
-        None => path.to_path_buf(),
-    }
-}
-
 /// A link that couldn't be made right after a move: its folder, and why.
 pub type Unlinked = (PathBuf, Error);
 
@@ -247,14 +235,15 @@ pub fn relink<'a>(links: impl IntoIterator<Item = &'a Link>, moved: &[(PathBuf, 
         return Vec::new();
     }
     let links: Vec<&Link> = links.into_iter().collect();
-    let moved: Moved<'_> = moved.iter().map(|(from, to)| (from.as_path(), to.as_path())).collect();
+    let moved = Moves::of(moved);
     // Several at a time: each is one small file synced, 4 s for 1000 links one after another.
     crate::parallel::at_once(&links, |l| relink_one(l, &moved).err()).into_iter().flatten().collect()
 }
 
-fn relink_one(l: &Link, moved: &Moved<'_>) -> std::result::Result<(), Unlinked> {
+fn relink_one(l: &Link, moved: &Moves<'_>) -> std::result::Result<(), Unlinked> {
     let Some(target) = &l.target else { return Ok(()) };
-    let (mut dir, to) = (moved_to(&l.dir, moved), moved_to(target, moved));
+    let now = |p: &Path| moved.follow(p).unwrap_or_else(|| p.to_path_buf());
+    let (mut dir, to) = (now(&l.dir), now(target));
     if (dir == l.dir && to == *target) || !dir.join(LINK_FILE).is_file() {
         return Ok(());
     }

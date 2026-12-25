@@ -14,6 +14,7 @@
 use crate::link::{self, Unlinked};
 use crate::project::Project;
 use crate::scan::{self, Library};
+use crate::tree::Moves;
 use crate::{Error, Item, Result, collection, guard};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -117,12 +118,10 @@ impl Plan {
 
     /// Items' folders, or collections' whole, are elsewhere now (from, to): what goes goes from there.
     pub fn follow(&mut self, moves: &[(PathBuf, PathBuf)]) {
+        let moves = Moves::of(moves);
         let follow = |dir: &mut PathBuf| {
-            for (from, to) in moves {
-                if let Ok(rest) = dir.strip_prefix(from) {
-                    // Joined with nothing, a path gains a slash at its end.
-                    *dir = if rest.as_os_str().is_empty() { to.clone() } else { to.join(rest) };
-                }
+            if let Some(now) = moves.follow(dir) {
+                *dir = now;
             }
         };
         for (dir, key) in self.named.iter_mut().chain(&mut self.items).chain(&mut self.staying) {

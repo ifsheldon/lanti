@@ -3,6 +3,7 @@
 
 use crate::hidden;
 use crate::{Error, Result, lock};
+use std::collections::HashMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -66,6 +67,22 @@ pub(crate) fn rename_or(from: &Path, to: &Path) -> std::io::Result<Renamed> {
     match std::fs::rename(from, to) {
         Err(e) if e.kind() == ErrorKind::CrossesDevices => Ok(Renamed::OtherDisk),
         r => r.map(|()| Renamed::Done),
+    }
+}
+
+/// Folders that one operation moved, from where to where.
+pub struct Moves<'a>(HashMap<&'a Path, &'a Path>);
+
+impl<'a> Moves<'a> {
+    pub fn of(moved: &'a [(PathBuf, PathBuf)]) -> Moves<'a> {
+        Moves(moved.iter().map(|(from, to)| (from.as_path(), to.as_path())).collect())
+    }
+
+    /// Where `path` is now, as the innermost of them that it is or is in says; none: where it was.
+    pub fn follow(&self, path: &Path) -> Option<PathBuf> {
+        let (to, rest) = path.ancestors().find_map(|a| Some((self.0.get(a)?, path.strip_prefix(a).ok()?)))?;
+        // Joined with nothing, a path gains a slash at its end.
+        Some(if rest.as_os_str().is_empty() { to.to_path_buf() } else { to.join(rest) })
     }
 }
 
