@@ -16,6 +16,7 @@ use lanti_library::transfer::Mode;
 use reader_i18n::t;
 use rune::{Align, El, TextEdit, Tx, col, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, Kit, Switch};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// The settings file's keys (spec 10.1: "two entries in the settings file"). The name is what
@@ -151,7 +152,8 @@ pub(super) fn complete(s: &mut App) -> bool {
     }
     if let Err(e) = super::use_folder(&dir, true) {
         tracing::warn!("couldn't set up the library at {}: {e}", dir.display());
-        s.library.first.error = Some(Refused::new(&e, &dir).unwrap_or_else(|| Refused { words: t::library_couldnt_make(super::why::why(&e)), settings: false }));
+        let words = || if !had && cant_be_made(&e, &dir) { t::library_cant_make_folder().to_string() } else { t::library_couldnt_make(super::why::why(&e)) };
+        s.library.first.error = Some(Refused::new(&e, &dir).unwrap_or_else(|| Refused { words: words(), settings: false }));
         return false;
     }
     s.library.first.fresh = !had;
@@ -160,6 +162,14 @@ pub(super) fn complete(s: &mut App) -> bool {
     s.library.take_projects();
     super::switch(s, dir);
     true
+}
+
+/// `dir`, or what is to be in it, couldn't be made for where it is or what it's called. Not found is
+/// said of it too: Windows says that of a name with characters no name may have, and of a drive
+/// that isn't there.
+fn cant_be_made(e: &lanti_library::Error, dir: &Path) -> bool {
+    let kind = e.os_error.map(|n| std::io::Error::from_raw_os_error(n).kind());
+    matches!(kind, Some(ErrorKind::NotFound | ErrorKind::InvalidFilename | ErrorKind::NotADirectory)) && e.path.as_ref().is_some_and(|p| p.starts_with(dir))
 }
 
 pub(super) fn change(_s: &mut App, tx: &mut Tx) {

@@ -3086,6 +3086,7 @@ library-change = Ubah…
 library-location-about = Folder { $refs } dan file proyek dibuat di sini.
 library-choose-a-folder = Pilih folder untuk pustaka.
 library-couldnt-make = Tidak dapat memakai folder ini: { $why }
+library-cant-make-folder = Folder ini tidak dapat dibuat. Periksa namanya, dan pastikan disknya ada.
 library-refused = { $app } tidak diizinkan memakai folder ini. Pilih folder lain, atau ubah izinnya.
 library-refused-privacy = { $app } tidak diizinkan memakai folder ini. Pilih folder lain, atau izinkan di Pengaturan Sistem.
 privacy-open-settings = Buka Pengaturan Sistem

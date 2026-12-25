@@ -3087,6 +3087,7 @@ library-change = 変更…
 library-location-about = ここに { $refs } フォルダとプロジェクトファイルが作成されます。
 library-choose-a-folder = ライブラリのフォルダを選択してください。
 library-couldnt-make = このフォルダは使用できません：{ $why }
+library-cant-make-folder = このフォルダは作成できません。名前と、保存先のディスクがあるかどうかを確認してください。
 library-refused = { $app } にはこのフォルダを使用する権限がありません。別のフォルダを選択するか、アクセス権を変更してください。
 library-refused-privacy = { $app } にはこのフォルダを使用する権限がありません。別のフォルダを選択するか、「システム設定」で許可してください。
 privacy-open-settings = システム設定を開く

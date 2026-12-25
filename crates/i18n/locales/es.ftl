@@ -3319,6 +3319,7 @@ library-change = Cambiar…
 library-location-about = Aquí se crean una carpeta { $refs } y un archivo de proyecto.
 library-choose-a-folder = Elige una carpeta para la biblioteca.
 library-couldnt-make = No se puede usar esta carpeta: { $why }
+library-cant-make-folder = No se puede crear esta carpeta. Revisa el nombre y que el disco esté disponible.
 library-refused = { $app } no tiene permiso para usar esta carpeta. Elige otra o cambia sus permisos.
 library-refused-privacy = { $app } no tiene permiso para usar esta carpeta. Elige otra o permite el acceso en Ajustes del Sistema.
 privacy-open-settings = Abrir Ajustes del Sistema

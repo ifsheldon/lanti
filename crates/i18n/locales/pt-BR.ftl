@@ -3363,6 +3363,7 @@ library-change = Alterar…
 library-location-about = Aqui são criados uma pasta { $refs } e um arquivo de projeto.
 library-choose-a-folder = Escolha uma pasta para a biblioteca.
 library-couldnt-make = Não foi possível usar esta pasta: { $why }
+library-cant-make-folder = Não é possível criar esta pasta. Verifique o nome e se o disco está disponível.
 library-refused = O { $app } não tem permissão para usar esta pasta. Escolha outra ou altere as permissões dela.
 library-refused-privacy = O { $app } não tem permissão para usar esta pasta. Escolha outra ou permita o acesso em Ajustes do Sistema.
 privacy-open-settings = Abrir Ajustes do Sistema

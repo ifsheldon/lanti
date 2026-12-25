@@ -3078,6 +3078,7 @@ library-change = 변경…
 library-location-about = 여기에 { $refs } 폴더와 프로젝트 파일이 만들어집니다.
 library-choose-a-folder = 라이브러리 폴더를 선택하세요.
 library-couldnt-make = 이 폴더를 사용할 수 없습니다: { $why }
+library-cant-make-folder = 이 폴더를 만들 수 없습니다. 폴더 이름과 디스크가 연결되어 있는지 확인하세요.
 library-refused = { $app }에 이 폴더를 사용할 권한이 없습니다. 다른 폴더를 선택하거나 폴더의 권한을 변경하세요.
 library-refused-privacy = { $app }에 이 폴더를 사용할 권한이 없습니다. 다른 폴더를 선택하거나 시스템 설정에서 허용하세요.
 privacy-open-settings = 시스템 설정 열기

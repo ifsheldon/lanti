@@ -3277,6 +3277,7 @@ library-change = Değiştir…
 library-location-about = Buraya bir { $refs } klasörü ve bir proje dosyası oluşturulur.
 library-choose-a-folder = Kitaplık için bir klasör seçin.
 library-couldnt-make = Bu klasör kullanılamadı: { $why }
+library-cant-make-folder = Bu klasör oluşturulamıyor. Adını ve bulunduğu diskin yerinde olup olmadığını denetleyin.
 library-refused = { $app } uygulamasının bu klasörü kullanma izni yok. Başka bir klasör seçin veya izinlerini değiştirin.
 library-refused-privacy = { $app } uygulamasının bu klasörü kullanma izni yok. Başka bir klasör seçin veya Sistem Ayarları’nda izin verin.
 privacy-open-settings = Sistem Ayarları’nı aç
