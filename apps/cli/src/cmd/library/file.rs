@@ -9,7 +9,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::listing::short_people;
 use lanti_library::reffile::{self, Lost, RefFile};
 use lanti_library::{Entry, Error, Person, fsio, guard, key};
-use lanti_ref_formats::convert::Target;
+use lanti_ref_formats::export::Target;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;

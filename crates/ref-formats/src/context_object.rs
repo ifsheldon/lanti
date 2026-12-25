@@ -10,22 +10,24 @@
 //! that back; here the pairs go across directly, with the one change the round trip makes to a
 //! value kept (a `+` reads as a space).
 
-use crate::item::{Creator, Item, clean_author, item_type};
-use crate::xml::{self, N};
+use crate::item::{Creator, Item};
+use crate::names::clean_author;
+use crate::schema::item_type;
+use crate::xml::{self, N, Ns};
 use crate::{Format, Reader, Source};
 
-pub const FORMAT: Format = Format { id: "context-object", name: "OpenURL ContextObject XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "context-object", name: "OpenURL ContextObject XML", extensions: &["xml"], detect, reader: Reader::Xml { record: &["context-object"], read } };
 
-const CTX: &str = "info:ofi/fmt:xml:xsd:ctx";
+const CTX: Ns = Ns("info:ofi/fmt:xml:xsd:ctx");
 
 /// `detectImport`: ContextObject's namespace on one of the first 100 lines; the root
 /// `context-objects` or `context-object` in it is the signature.
 fn detect(src: &Source) -> u8 {
     let Some(text) = src.text else { return 0 };
-    if xml::root(text).is_some_and(|r| r.namespace == Some(CTX) && matches!(r.name, "context-objects" | "context-object")) {
+    if xml::root(text).is_some_and(|r| r.namespace == Some(CTX.0) && matches!(r.name, "context-objects" | "context-object")) {
         return 95;
     }
-    if text.split('\n').take(100).any(|l| l.contains(CTX)) { 80 } else { 0 }
+    if text.split('\n').take(100).any(|l| l.contains(CTX.0)) { 80 } else { 0 }
 }
 
 /// `mapXMLtoKEV`: XML metadata formats to the key/value ones.
@@ -38,18 +40,14 @@ const FORMATS: &[(&str, &str)] = &[
     ("info:ofi/fmt:xml:xsd:sch_svc", "info:ofi/fmt:kev:mtx:sch_svc"),
 ];
 
-fn is_ctx(n: &N, name: &str) -> bool {
-    n.is_element() && n.tag_name().namespace() == Some(CTX) && n.tag_name().name() == name
-}
-
 /// `contextObjectXMLToCOinS` for one object: its key/value pairs, the metadata's elements by
 /// their qualified names with the colon a dot (`rft:atitle` → `rft.atitle`).
 fn pairs(object: N) -> Vec<(String, String)> {
     let mut out = vec![("ctx_ver".to_string(), object.attribute("version").unwrap_or("undefined").to_string())];
-    let format = object.descendants().filter(|n| is_ctx(n, "format")).map(xml::text).collect::<Vec<_>>().join(", ");
+    let format = object.descendants().filter(|n| CTX.is(*n, "format")).map(xml::text).collect::<Vec<_>>().join(", ");
     let format = FORMATS.iter().find(|(x, _)| *x == format).map_or("info:ofi/fmt:kev:mtx:journal", |(_, k)| k);
     out.push(("rft_val_fmt".into(), format.into()));
-    for metadata in object.descendants().filter(|n| is_ctx(n, "metadata")) {
+    for metadata in object.descendants().filter(|n| CTX.is(*n, "metadata")) {
         for field in xml::elements(metadata).flat_map(xml::elements) {
             out.push((xml::qualified_name(field).replacen(':', ".", 1), xml::text(field)));
         }
@@ -186,7 +184,7 @@ fn parse(pairs: &[(String, String)]) -> Option<Item> {
             "rft.subject" => item.tags.push(value),
             "rft.type" => {
                 if let Some(t) = item_type(&value) {
-                    item.item_type = t.0.to_string();
+                    item.item_type = t.name.to_string();
                 }
             }
             "rft.source" => item.set("publicationTitle", Some(value)),
@@ -212,7 +210,7 @@ fn parse(pairs: &[(String, String)]) -> Option<Item> {
 pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
     doc.root()
         .descendants()
-        .filter(|n| is_ctx(n, "context-object"))
+        .filter(|n| CTX.is(*n, "context-object"))
         .map(|o| {
             let mut item = parse(&pairs(o)).ok_or("its kind of metadata isn't that of a work")?;
             if !item.has("publicationTitle")

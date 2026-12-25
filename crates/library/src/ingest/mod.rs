@@ -199,7 +199,7 @@ fn ids_of(list: &[Identifier]) -> EntryIds {
                     ids.arxiv = Some(ids::arxiv_key(a));
                 }
             }
-            Identifier::Isbn(i) => ids.isbns.push(lanti_ref_formats::item::to_isbn13(i)),
+            Identifier::Isbn(i) => ids.isbns.push(lanti_ref_formats::ids::to_isbn13(i)),
         }
     }
     if ids.doi.is_some() || ids.arxiv.is_some() {

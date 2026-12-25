@@ -7,8 +7,12 @@
 //! Copyright © 2021 Corporation for Digital Scholarship. Licensed under the GNU Affero General
 //! Public License, version 3 or later.
 
-use super::item::{Creator, Item, MONTHS, creator_valid_for, field_or_base_valid, item_type, primary_creator, str_to_date, unescape_html};
-use super::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES};
+use crate::bibtex::Comment;
+use crate::date::{MONTHS, str_to_date};
+use crate::export::Writer;
+use crate::html::unescape_html;
+use crate::item::{Creator, Item};
+use crate::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES, creator_valid_for, field_or_base_valid, item_type, primary_creator};
 use serde_json::Value;
 use std::fmt::Write as _;
 
@@ -39,7 +43,7 @@ fn zotero_type(c: &Value) -> &'static str {
         "book" if has("version") => "computerProgram",
         "song" if has("number") => "podcast",
         "motion_picture" if ["collection-title", "volume", "number-of-volumes", "ISBN"].iter().any(|k| has(k)) => "videoRecording",
-        _ => CSL_TYPES.iter().find(|(k, _)| *k == t).and_then(|(_, v)| v.split(' ').next()).and_then(|ty| item_type(ty).map(|x| x.0)).unwrap_or("document"),
+        _ => CSL_TYPES.iter().find(|(k, _)| *k == t).and_then(|(_, v)| v.split(' ').next()).and_then(|ty| item_type(ty).map(|x| x.name)).unwrap_or("document"),
     }
 }
 
@@ -88,7 +92,7 @@ fn date(d: &Value) -> Option<String> {
 }
 
 /// One CSL item of a file: [`from_csl`], and what a lookup's answer hasn't: when its address was
-/// looked at, and its keywords (which Zotero doesn't read; [`write`] writes them).
+/// looked at, and its keywords (which Zotero doesn't read; [`write()`] writes them).
 fn from_file(c: &Value) -> Item {
     let mut item = from_csl(c);
     // Pandoc's files, and Zotero's without Better BibTeX, have the key as `id`; Zotero's own ids
@@ -161,7 +165,11 @@ pub fn from_csl(c: &Value) -> Item {
 /// The first item of a CSL-JSON reply (an object or an array of them); one without a type is
 /// read as an article, as the translator does for agencies that leave it out.
 pub fn import(text: &str) -> Option<Item> {
-    let mut first = items(text)?.try_remove(0)?;
+    let mut first = match serde_json::from_str(text).ok()? {
+        Value::Array(a) => a.into_iter().next()?,
+        one @ Value::Object(_) => one,
+        _ => return None,
+    };
     if let Some(obj) = first.as_object_mut()
         && obj.get("type").is_none_or(|t| t.is_null() || t.as_str() == Some(""))
     {
@@ -177,32 +185,30 @@ const DETECT_TYPES: &[&str] = &[
 ];
 
 /// CSL JSON files: an array of items or one item.
-pub const FORMAT: crate::Format = crate::Format { id: "csl-json", name: "CSL JSON", extensions: &["json"], detect, reader: crate::Reader::Text(read) };
+pub const FORMAT: crate::Format = crate::Format { id: "csl-json", name: "CSL JSON", extensions: &["json"], detect, reader: crate::Reader::Json(read) };
+
+pub(crate) const WRITER: Writer = Writer { write: write_all, comments: false, key: true };
 
 fn has_csl_type(v: &Value) -> bool {
     v.get("type").and_then(Value::as_str).is_some_and(|t| DETECT_TYPES.contains(&t) || CSL_TYPES.iter().any(|(c, _)| *c == t))
 }
 
-/// The items of a JSON text; `None` when it isn't JSON of [`one_or_many`].
-fn items(text: &str) -> Option<Vec<Value>> {
-    one_or_many(serde_json::from_str(text).ok()?)
-}
-
-/// The records of a JSON file: an array's, or the one object; `None` for anything else.
-pub(crate) fn one_or_many(v: Value) -> Option<Vec<Value>> {
-    match v {
-        Value::Array(a) => Some(a),
-        o @ Value::Object(_) => Some(vec![o]),
-        _ => None,
-    }
+/// The records of a JSON file: an array's, or the one object.
+pub(crate) fn one_or_many(v: &Value) -> &[Value] {
+    v.as_array().map_or_else(|| std::slice::from_ref(v), Vec::as_slice)
 }
 
 /// How sure a JSON format is of a file: `sure` when every record is one of its own, less when only
 /// some are (the others are then records that can't be read), 0 when none is.
-pub(crate) fn claim(all: &[Value], is: fn(&Value) -> bool, sure: u8) -> u8 {
-    match all.iter().filter(|v| is(v)).count() {
+pub(crate) fn claim<'a>(all: impl IntoIterator<Item = &'a Value>, is: fn(&Value) -> bool, sure: u8) -> u8 {
+    let (mut own, mut count) = (0, 0);
+    for v in all {
+        own += usize::from(is(v));
+        count += 1;
+    }
+    match own {
         0 => 0,
-        n if n == all.len() => sure,
+        n if n == count => sure,
         _ => 60,
     }
 }
@@ -211,22 +217,13 @@ pub(crate) fn claim(all: &[Value], is: fn(&Value) -> bool, sure: u8) -> u8 {
 /// surely, JSON where only some are: those others are then records that can't be read, instead
 /// of the whole file being refused.
 fn detect(src: &crate::Source) -> u8 {
-    let Some(text) = src.text else { return 0 };
-    // Not JSON's start: not worth parsing.
-    if !text.trim_start().starts_with(['[', '{']) {
-        return 0;
-    }
-    items(text).map_or(0, |all| claim(&all, has_csl_type, 95))
+    src.json().map_or(0, |v| claim(one_or_many(v), has_csl_type, 95))
 }
 
 /// Every item of a CSL JSON file (`doImport`: `itemFromCSLJSON` on each). An item that isn't an
 /// object with a CSL type is a record that can't be read; the translator would refuse the file.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    items(text)
-        .unwrap_or_default()
-        .iter()
-        .map(|v| if has_csl_type(v) { Ok(from_file(v)) } else { Err("it isn't an object with a CSL type".to_string()) })
-        .collect()
+fn read(v: &Value) -> Vec<Result<Item, String>> {
+    one_or_many(v).iter().map(|v| if has_csl_type(v) { Ok(from_file(v)) } else { Err("it isn't an object with a CSL type".to_string()) }).collect()
 }
 
 /// A date as CSL has it: its parts, or its text when it has no year.
@@ -244,7 +241,7 @@ fn write_date(s: &str) -> Value {
 /// `itemToCSLJSON` for one item ([`Item::to_write`]), its citation key both `id` and
 /// `citation-key`. Unlike Zotero's, every ISBN is kept and the keywords are written; notes, which
 /// CSL has no place of their own for, follow `extra` in `note`.
-pub fn write(item: &Item) -> Value {
+fn write(item: &Item) -> Value {
     let ty = item.item_type.as_str();
     let mut out = serde_json::Map::new();
     out.insert("id".into(), item.get("citationKey").unwrap_or_default().into());
@@ -277,4 +274,11 @@ pub fn write(item: &Item) -> Value {
         out.insert("note".into(), notes.join("\n\n").into());
     }
     Value::Object(out)
+}
+
+fn write_all(items: &[Item], _: &[Comment]) -> String {
+    let all: Vec<Value> = items.iter().map(write).collect();
+    let mut out = serde_json::to_string_pretty(&all).unwrap_or_default();
+    out.push('\n');
+    out
 }

@@ -8,16 +8,25 @@
 //! is ignored (`RIS.import.keepID`). Written a little fuller than the translator does: the citation
 //! key as `ID`, `extra` as `M2`, an editor of a type RIS gives none as `ED`.
 
+use crate::date::{run_together, str_to_date};
+use crate::export::Writer;
 use crate::fieldmap::{self, Map, by, by_default};
-use crate::item::{Attachment, Creator, Item, clean_doi, is_date_field, js_trim, note_html, percent_decode, run_together, str_to_date, unescape_html};
+use crate::html::{note_html, unescape_html};
+use crate::ids::clean_doi;
+use crate::item::{Attachment, Creator, Item};
 use crate::pattern::re;
+use crate::schema::is_date_field;
 use crate::tagged::{self, Context, Field, Grammar, Held, split_tags};
+use crate::text::{js_trim, percent_decode};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
 pub const FORMAT: Format = Format { id: "ris", name: "RIS", extensions: &["ris", "txt"], detect, reader: Reader::Text(read) };
+
+/// The key goes into `ID`, which the translator doesn't read.
+pub(crate) const WRITER: Writer = Writer { write: |items, _| items.iter().map(write).collect(), comments: false, key: false };
 
 /// `detectImport`: one of the first five lines with something on them starts `TY  - `.
 fn detect(src: &Source) -> u8 {
@@ -930,7 +939,7 @@ fn tag_line(out: &mut String, tag: &str, value: &str) {
 
 /// A text on one line.
 fn one_line(s: &str) -> String {
-    crate::item::trim_internal(s)
+    crate::text::trim_internal(s)
 }
 
 /// `doExport` for one item ([`Item::to_write`]).
@@ -998,7 +1007,7 @@ pub fn write(item: &Item) -> String {
     }
     for n in &item.notes {
         // Text, which every program shows; Zotero writes its HTML.
-        tag_line(&mut out, "N1", &crate::item::unescape_html(n));
+        tag_line(&mut out, "N1", &crate::html::unescape_html(n));
     }
     for t in &item.tags {
         tag_line(&mut out, "KW", &one_line(t));

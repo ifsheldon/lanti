@@ -59,7 +59,7 @@ pub mod xfdf;
 
 // The reference formats' crate: BibTeX's parser and writer, its LaTeX and its names, as this
 // crate's own modules have always been reached.
-pub use lanti_ref_formats::{bibtex, bibtex_zotero_type, convert, latex, names};
+pub use lanti_ref_formats::{bibtex, bibtex_item, export, latex, names};
 
 pub use annotation::{Annotation, AnnotationFile, Json};
 pub use bibtex::Entry;

@@ -8,15 +8,17 @@
 //! article's own (the translator searches the whole file, joining every article's), and an
 //! author with no first name gets none (the translator's gives "null").
 
-use crate::item::{Attachment, Creator, Item, clean_author, str_to_iso, trim_internal};
+use crate::date::str_to_iso;
+use crate::item::{Attachment, Creator, Item};
+use crate::names::clean_author;
 use crate::pattern::re;
-use crate::utilities::capitalize_title;
+use crate::text::{capitalize_title, trim_internal};
 use crate::xml::{self, N, select, xpath_text};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::sync::OnceLock;
 
-pub const FORMAT: Format = Format { id: "pubmed-xml", name: "PubMed XML", extensions: &["xml"], detect, reader: Reader::Xml(read) };
+pub const FORMAT: Format = Format { id: "pubmed-xml", name: "PubMed XML", extensions: &["xml"], detect, reader: Reader::Xml { record: &["PubmedArticle", "PubmedBookArticle"], read } };
 
 /// `detectImport`: `<PubmedArticleSet>` in the first 1,000 characters. The root of that name
 /// is the signature.
