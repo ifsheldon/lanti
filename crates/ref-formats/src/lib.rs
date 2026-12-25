@@ -1,4 +1,5 @@
-//! Reference files read into Zotero-shaped items, and items written as BibTeX.
+//! Reference files read into Zotero-shaped items, and items written as BibTeX, RIS, CSL JSON and
+//! EndNote XML ([`export`]).
 //!
 //! The formats are the ones Zotero imports ([`FORMATS`] lists them): BibTeX, RIS, the tagged
 //! exports of EndNote, PubMed, RefWorks, Web of Science and OVID, CSL JSON, the XML ones (EndNote,
@@ -23,48 +24,48 @@
 //! ```
 
 pub mod audit;
+mod bibliontology;
 pub mod bibtex;
 pub mod bibtex_edit;
 pub mod bibtex_item;
+mod bookmarks;
+mod citavi;
+mod context_object;
+pub mod crossref;
 pub mod csl;
+pub mod datacite;
+pub mod date;
+mod dspace;
+mod endnote_xml;
 pub mod export;
+mod fieldmap;
 pub mod html;
+pub mod ids;
+mod iso2709;
 pub mod item;
 pub mod latex;
 mod mab2;
+pub mod marc;
+pub mod marcxml;
 mod medline;
+mod mets;
+mod mods;
 pub mod names;
+mod openalex;
 mod ovid;
 mod pattern;
+mod primo;
+mod pubmed;
+mod rdf;
+mod rdf_xml;
 mod refer;
 mod refworks;
 mod ris;
 pub mod schema;
-pub mod tagged;
+mod tagged;
 pub mod text;
 mod wos;
-pub mod marc;
-pub mod marcxml;
-pub mod crossref;
 pub mod xml;
-mod endnote_xml;
-mod fieldmap;
-pub mod ids;
-mod iso2709;
-mod pubmed;
-mod mods;
-mod mets;
-mod citavi;
-mod primo;
-mod dspace;
-mod context_object;
-pub mod datacite;
-pub mod date;
-mod rdf;
-mod rdf_xml;
-mod bibliontology;
-mod openalex;
-mod bookmarks;
 
 pub use item::{Attachment, Creator, Item};
 use serde_json::Value;

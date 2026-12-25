@@ -10,7 +10,7 @@
 //! a preprint; and BibLaTeX's `date`, `eventdate`, `eprint` and the like are read here instead of
 //! by its sister translator.
 //!
-//! [`write`] is its export half, as it writes with UTF-8 output, notes (one `annote` field), no
+//! [`write()`] is its export half, as it writes with UTF-8 output, notes (one `annote` field), no
 //! files and full journal names. The citation key it makes is kept only as a placeholder: ingest
 //! gives every item its own (spec 4.1).
 

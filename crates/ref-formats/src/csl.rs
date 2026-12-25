@@ -92,7 +92,7 @@ fn date(d: &Value) -> Option<String> {
 }
 
 /// One CSL item of a file: [`from_csl`], and what a lookup's answer hasn't: when its address was
-/// looked at, and its keywords (which Zotero doesn't read; [`write`] writes them).
+/// looked at, and its keywords (which Zotero doesn't read; [`write()`] writes them).
 fn from_file(c: &Value) -> Item {
     let mut item = from_csl(c);
     // Pandoc's files, and Zotero's without Better BibTeX, have the key as `id`; Zotero's own ids
