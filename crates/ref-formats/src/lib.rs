@@ -59,6 +59,7 @@ mod primo;
 mod dspace;
 mod context_object;
 pub mod datacite;
+pub mod date;
 mod rdf;
 mod rdf_xml;
 mod bibliontology;

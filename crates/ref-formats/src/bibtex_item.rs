@@ -9,7 +9,8 @@
 //! are read here instead of by its sister translator.
 
 use crate::bibtex::Entry;
-use crate::item::{Attachment, Creator, Item, clean_doi, field_valid, str_to_iso};
+use crate::date::str_to_iso;
+use crate::item::{Attachment, Creator, Item, clean_doi, field_valid};
 use crate::pattern::re;
 use crate::{export, latex, names};
 use regex::Regex;

@@ -8,7 +8,8 @@
 //!   words the item hasn't got was lost.
 //! - Writing: what was written is read back by this crate's own reader, and compared.
 
-use crate::item::{Creator, Item, MONTHS, MONTHS_SHORT, base_field, run_together, str_to_date, unescape_html};
+use crate::date::{MONTHS, MONTHS_SHORT, run_together, str_to_date};
+use crate::item::{Creator, Item, base_field, unescape_html};
 use std::collections::{HashMap, HashSet};
 
 /// Something a conversion doesn't keep.

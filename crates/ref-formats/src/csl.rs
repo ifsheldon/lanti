@@ -7,7 +7,8 @@
 //! Copyright © 2021 Corporation for Digital Scholarship. Licensed under the GNU Affero General
 //! Public License, version 3 or later.
 
-use super::item::{Creator, Item, MONTHS, creator_valid_for, field_or_base_valid, item_type, primary_creator, str_to_date, unescape_html};
+use super::date::{MONTHS, str_to_date};
+use super::item::{Creator, Item, creator_valid_for, field_or_base_valid, item_type, primary_creator, unescape_html};
 use super::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES};
 use serde_json::Value;
 use std::fmt::Write as _;

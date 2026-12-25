@@ -676,8 +676,8 @@ pub fn write(item: &Item) -> String {
     }));
     if let Some(d) = value("pub-dates") {
         let mut dates = String::new();
-        element(&mut dates, "year", &escaped(&crate::item::str_to_date(&d).year.unwrap_or_default()));
-        let d = crate::item::str_to_iso(&d).unwrap_or(d);
+        element(&mut dates, "year", &escaped(&crate::date::str_to_date(&d).year.unwrap_or_default()));
+        let d = crate::date::str_to_iso(&d).unwrap_or(d);
         element(&mut dates, "pub-dates", &format!("<date>{}</date>", escaped(&d)));
         element(&mut out, "dates", &dates);
     }

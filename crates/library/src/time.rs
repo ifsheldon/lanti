@@ -1,6 +1,6 @@
 //! UTC timestamps as RFC 3339 text (`2026-12-20T10:00:00Z`), and the day one is on this computer.
 
-use lanti_ref_formats::item::civil;
+use lanti_ref_formats::date::civil;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Now, in seconds since 1970.

@@ -5,7 +5,6 @@
 //! History and New Media, George Mason University, Fairfax, Virginia, USA. Licensed under the GNU
 //! Affero General Public License, version 3 or later.
 
-use crate::item::MONTHS;
 use crate::text::{is_ascii_word, is_dash};
 
 /// `ZU.cleanISSN`: the first ISSN in the string (dashes ignored, spaces allowed between the
@@ -45,29 +44,4 @@ pub fn clean_issn(s: &str) -> Option<String> {
         }
     }
     None
-}
-
-/// `Zotero.Date.formatDate` (long form, en-US): `part Month day, year`, each part only when it
-/// is there.
-pub fn format_date(year: Option<&str>, month: Option<usize>, day: Option<&str>, part: Option<&str>) -> String {
-    let mut out = String::new();
-    if let Some(p) = part.filter(|p| !p.is_empty()) {
-        out.push_str(p);
-        out.push(' ');
-    }
-    if let Some(m) = month.and_then(|m| MONTHS.get(m)) {
-        out.push_str(m);
-        match day.filter(|d| !d.is_empty()) {
-            Some(d) => {
-                out.push(' ');
-                out.push_str(d);
-                out.push_str(", ");
-            }
-            None => out.push(' '),
-        }
-    }
-    if let Some(y) = year.filter(|y| !y.is_empty()) {
-        out.push_str(y);
-    }
-    out
 }

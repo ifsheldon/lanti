@@ -8,8 +8,9 @@
 //! is ignored (`RIS.import.keepID`). Written a little fuller than the translator does: the citation
 //! key as `ID`, `extra` as `M2`, an editor of a type RIS gives none as `ED`.
 
+use crate::date::{run_together, str_to_date};
 use crate::fieldmap::{self, Map, by, by_default};
-use crate::item::{Attachment, Creator, Item, clean_doi, is_date_field, note_html, run_together, str_to_date, unescape_html};
+use crate::item::{Attachment, Creator, Item, clean_doi, is_date_field, note_html, unescape_html};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar, Held, split_tags};
 use crate::text::{js_trim, percent_decode};
