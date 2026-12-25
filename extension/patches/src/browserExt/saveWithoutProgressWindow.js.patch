@@ -10,7 +10,15 @@
  Zotero.WebRequestIntercept.addListener('headersReceived', function(details) {
  	// Proxy login is a POST method that gets redirected to the final destination via a 302
  	if (details.method != "GET" && details.statusCode < 300 && details.statusCode >= 400) return;
-@@ -101,62 +100,9 @@
+@@ -62,6 +61,7 @@
+ 	
+ 	// Somehow browser.webNavigation.onCommitted runs later than headersReceived
+ 	setTimeout(async function() {
++		if (!await Zotero.Lanti.mayRead()) return;
+ 		var tab = await browser.tabs.get(details.tabId);
+ 		let tabInfo = Zotero.Connector_Browser.getTabInfo(tab.id);
+ 		tabInfo.uninjectable = true;
+@@ -101,62 +101,9 @@
  		({ url } = await browser.webNavigation.getFrame({ tabId: tab.id, frameId }));
  	}
  	

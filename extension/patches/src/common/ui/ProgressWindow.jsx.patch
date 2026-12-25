@@ -76,7 +76,7 @@
  		Zotero.Connector.getPref('canUserAddNote').then(res => {
  			this.canUserAddNote = res;
  		});
-@@ -150,15 +166,19 @@
+@@ -150,14 +166,18 @@
  	
  	
  	componentDidUpdate() {
@@ -94,16 +94,15 @@
 +			this.held = held;
 +			this.sendMessage('hold', held);
 +			if (held) this.staysOpen();
- 		}
++		}
 +
 +		// Return saves
 +		if (this.focusSave) {
 +			this.focusSave = false;
 +			this.saveNode.current?.focus();
-+		}
+ 		}
  		// Focus the focused tree
  		else if (this.focusTreeOnUpdate) {
- 			this.focusTreeOnUpdate = false;
 @@ -192,10 +212,11 @@
  	changeHeadline(text, target, targets, tags) {
  		// Target selector mode
@@ -118,7 +117,7 @@
  			
  			// Auto-expand libraries
  			targets.forEach((t) => {
-@@ -223,14 +244,21 @@
+@@ -223,9 +244,9 @@
  		if (!targets) {
  			state.targetSelectorShown = false;
  		}
@@ -126,23 +125,24 @@
 +		let targetName = target?.name || "";
  		// Alert that the item is being saved or has already been saved
 -		let alert = this.done ? Zotero.getString("progressWindow_alreadySaved") : `${text} ${targetName}`;
-+		let doing = this.state.phase == 'ask' ? Zotero.getString('lanti_saveTo') : text;
-+		let alert = this.done ? Zotero.getString("progressWindow_alreadySaved") : `${doing} ${targetName}`;
++		let alert = this.nothingNew() || this.failure() ? this.headline() : `${this.headline()} ${targetName}`;
  		document.getElementById("messageAlert").textContent = alert; 
  		this.existingTags = tags;
  		this.setState(state, () => {
- 			this.setFilter();
+@@ -233,6 +254,12 @@
  		});
-+	}
-+	
+ 	}
+ 	
 +	setPhase(phase) {
 +		// Another save: what was said of the last one is over
 +		this.staysOpen();
 +		this.setState({ phase, errors: [] });
- 	}
- 	
++	}
++	
  	makeReadOnly(target) {
-@@ -280,9 +308,20 @@
+ 		this.setState({
+ 			targetSelectorShown: false,
+@@ -280,9 +307,20 @@
  			else if (typeof progress == 'number') {
  				p.percentage = progress;
  			}
@@ -163,7 +163,48 @@
  			return newState;
  		});
  		// Do not being announcing alerts until all top level items are loaded
-@@ -376,16 +415,6 @@
+@@ -320,13 +358,21 @@
+ 		else {
+ 			alertQueue = [{ text: Zotero.getString("progressWindow_savingItem", shortenTitle(toplevelItems[0].title)), id: 'saving_items_count' }];
+ 		}
++		// What it is there for already, or why it failed, as it shows
++		for (let { id, title, report } of toplevelItems) {
++			let said = this.said(report);
++			if (!said) continue;
++			// Nothing is being saved
++			if (!savingMultipleItems) alertQueue = [];
++			alertQueue.push({ text: `${shortenTitle(title)}: ${said}`, id });
++		}
+ 		let parentItemIndex = 0;
+ 		// Generate messages about attachments and notes
+-		for (let { parentItem, percentage, id, itemType } of items) {
++		for (let { parentItem, percentage, failed, id, itemType } of items) {
+ 			let message;
+ 			if (parentItem) {
+ 				// Attachments being downloaded
+-				if (percentage === false) {
++				if (failed) {
+ 					message = Zotero.getString(`progressWindow_downloadFailed${savingMultipleItems ? "Plural" : ""}`, [itemType, parentItemIndex]);
+ 				}
+ 				else if (percentage === 100) {
+@@ -365,6 +411,16 @@
+ 		}, (noTimeout || this.done) ? 0 : 1000);
+ 	}
+ 
++	/** Why an item wasn't saved: there already, or it failed. */
++	said(report) {
++		const { status, versions, error } = report || {};
++		if (status == 'failed') return Zotero.getString('lanti_failed', error?.message || '');
++		if (status == 'other_version' && versions) {
++			return Zotero.getString('lanti_otherVersion', [`v${versions.have}`, `v${versions.new}`]);
++		}
++		return status == 'duplicate' ? Zotero.getString('lanti_there') : "";
++	}
++
+ 	//
+ 	// Messaging
+ 	//
+@@ -376,27 +432,93 @@
  		return Zotero.Messaging.addMessageListener(name, handler);
  	}
  	
@@ -180,19 +221,25 @@
  	//
  	// Handlers
  	//
-@@ -394,10 +423,81 @@
+-	handleShown() {
++	/** @param {Boolean} pressed - the person asked for it, and it didn't come up by itself */
++	handleShown(pressed) {
+ 		// If previously hidden and now reopened with the target selector shown, focus the tree
  		if (this.state.targetSelectorShown) {
  			this.focusTreeOnUpdate = true;
  		}
 +		// The place can be known before the frame is seen, and what isn't seen takes no focus
 +		window.requestAnimationFrame(() => {
-+			if (document.activeElement == document.body) this.saveNode.current?.focus();
++			if (document.activeElement != document.body) return;
++			// Without a question, the panel itself: Escape closes it
++			if (pressed) (this.saveNode.current || this.rootNode).focus();
++			else this.saveNode.current?.focus();
 +		});
  	}
  	
  	handleHidden() {
 +		this.setState({ keyboard: false, copied: null });
- 	}
++	}
 +
 +	/** Whether it stays open until the person is done with it. */
 +	waits() {
@@ -210,7 +257,8 @@
 +			let p = itemProgress.get(item?.id);
 +			if (p && action != 'show') p.busy = true;
 +			return { itemProgress, errors: [] };
-+		});
++			// The button that was pressed goes away
++		}, () => action != 'show' && this.rootNode.focus());
 +		this.sendMessage('act', { id: item?.id, action, choice });
 +	}
 +
@@ -258,24 +306,26 @@
 +		}
 +		this.setState({ copied: item.id });
 +		setTimeout(() => this.setState((s) => s.copied == item.id ? { copied: null } : null), 1500);
-+	}
- 	
- 	handleMouseEnter() {
- 		this.sendMessage('mouseenter');
-@@ -415,6 +515,12 @@
- 		this.done = true;
  	}
  	
+ 	handleMouseEnter() {
+@@ -412,7 +534,14 @@
+ 	}
+ 
+ 	handleHiding() {
+-		this.done = true;
++		// It may have begun to wait since the page's script looked
++		this.done = !this.waits();
++	}
++	
 +	/** It isn't about to close after all: a screen reader that goes through the log isn't told so */
 +	staysOpen() {
 +		this.done = false;
 +		document.querySelector('#messageLog [data-id="allDone"]')?.remove();
-+	}
-+	
+ 	}
+ 	
  	handleVisibilityChange() {
- 		// When the tab becomes visible, check whether the mouse is over the frame and trigger a
- 		// mouseenter/mouseleave accordingly. We don't trigger a mouseleave when the tab becomes
-@@ -446,11 +552,6 @@
+@@ -446,11 +575,6 @@
  	}
  	
  	handleHeadlineSelectFocus() {
@@ -287,7 +337,7 @@
  		this.handleUserInteraction();
  	}
  	
-@@ -487,30 +588,9 @@
+@@ -487,30 +611,9 @@
  	
  	onTargetChange(id) {
  		var target = this.state.targets.find(row => row.id == id);
@@ -321,7 +371,7 @@
  		this.handleUserInteraction();
  	}
  	
-@@ -565,6 +645,7 @@
+@@ -565,6 +668,7 @@
  		}
  	}
  	handleKeyDown(event) {
@@ -329,7 +379,7 @@
  		if (event.target.classList.contains("ProgressWindow-filterInput")) {
  			// Escape from a non-empty collections filter just clears it 
  			if (event.key == 'Escape' && event.target.value.length > 0) {
-@@ -604,7 +685,19 @@
+@@ -604,7 +708,19 @@
  		if (event.altKey || event.ctrlKey || event.metaKey) return;
  		
  		if (event.key == 'Enter') {
@@ -350,7 +400,7 @@
  		}
  		// Consider keyboard navigation of the drop-down equivalent to clicking in the popup
  		else {
-@@ -621,7 +714,6 @@
+@@ -621,7 +737,6 @@
  	onTagsKeyPress(event) {
  		// Commit tags and close popup on Enter
  		if (event.which == 13) {
@@ -358,7 +408,7 @@
  			this.handleDone();
  		}
  	}
-@@ -632,7 +724,6 @@
+@@ -632,7 +747,6 @@
  	
  	onTagsBlur() {
  		this.sendMessage('enableCloseTimer');
@@ -366,7 +416,7 @@
  	}
  	
  	onNoteChange(event) {
-@@ -649,7 +740,6 @@
+@@ -649,7 +763,6 @@
  
  	onNoteBlur() {
  		this.sendMessage('enableCloseTimer');
@@ -374,7 +424,7 @@
  	}
  
  	onNoteKeyPress(event) {
-@@ -661,6 +751,7 @@
+@@ -661,6 +774,7 @@
  
  	handleDone() {
  		//this.headlineSelectNode.current.focus();
@@ -382,7 +432,7 @@
  		this.sendMessage('close');
  	}
  	
-@@ -670,16 +761,46 @@
+@@ -670,16 +784,46 @@
  	renderHeadline() {
  		return (
  			<div className="ProgressWindow-headline">
@@ -427,13 +477,13 @@
 +	renderPlace() {
 +		if (this.choosing()) return this.renderHeadlineSelect();
 +		if (!this.state.target || this.nothingNew() || this.failure()) return "";
-+		return <span className="ProgressWindow-place">{this.state.target.name}</span>;
++		return <span className="ProgressWindow-place" dir="auto">{this.state.target.name}</span>;
 +	}
 +
  	renderHeadlineSelect() {
  		var rowTargets = [
  			this.state.target,
-@@ -700,7 +821,7 @@
+@@ -700,7 +844,7 @@
  						onFocus={this.handleHeadlineSelectFocus}
  						onChange={this.onHeadlineSelectChange}
  						value={this.state.target.id}
@@ -442,7 +492,7 @@
  					{rowTargets.map((row) => {
  						var props = {
  							key: row.id,
-@@ -722,17 +843,6 @@
+@@ -722,17 +866,6 @@
  	
  	
  	/**
@@ -460,7 +510,7 @@
  	 * Clear the value of the collections filter and display all rows
  	 */
  	clearFilter() {
-@@ -821,10 +931,7 @@
+@@ -821,10 +954,7 @@
  	}
  
  	updateSelectedTags(tags, callback) {
@@ -472,7 +522,7 @@
  	}
  
  	// Set extra height required for tags autocomplete to fit in the iframe
-@@ -833,7 +940,7 @@
+@@ -833,17 +963,19 @@
  	}
  
  	renderTargetSelector() {
@@ -481,7 +531,21 @@
  		const filterElement = (
  			<div className="ProgressWindow-filterWrapper">
  				<input
-@@ -874,20 +981,20 @@
+ 					className="ProgressWindow-filterInput"
+ 					onInput={this.setFilter}
+-					placeholder={this.text.filterPlaceholder}>
++					placeholder={this.text.filterPlaceholder}
++					aria-label={this.text.filterPlaceholder}>
+ 				</input>
+ 				<button className="ProgressWindow-cross hidden"
+ 						onClick={this.clearFilter}
+-						tabindex={-1}/>
++						aria-hidden="true"
++						tabIndex={-1}/>
+ 			</div>
+ 		)
+ 		const targetSelectorElement = (
+@@ -874,20 +1006,20 @@
  		}
  		const tagsInputElement = (
  			<TagsInput
@@ -506,9 +570,12 @@
  				{noteEditorElement}
  				{tagsInputElement}
  			</div>
-@@ -939,6 +1046,21 @@
+@@ -937,8 +1069,24 @@
+ 		this.handleAlerts(items);
+ 		
  		return (
- 			<div className="ProgressWindow-progressBox">
+-			<div className="ProgressWindow-progressBox">
++			<div id="items" className="ProgressWindow-progressBox">
  				{items.map(item => this.renderItem(item))}
 +				{this.state.phase == 'ask' && !items.length && !this.failure()
 +					? <div className="ProgressWindow-note">{Zotero.getString('lanti_reading')}</div>
@@ -524,13 +591,17 @@
 +			<div className="ProgressWindow-buttons" onMouseDown={(e) => e.preventDefault()}>
 +				<button className="ProgressWindow-button" onClick={this.handleDone}>{Zotero.getString('general_cancel')}</button>
 +				<button ref={this.saveNode} className="ProgressWindow-button is-main" disabled={!this.asks()}
++						aria-describedby="items"
 +						onClick={() => this.save()}>{Zotero.getString('lanti_select_save')}</button>
  			</div>
  		);
  	}
-@@ -957,15 +1079,14 @@
+@@ -955,17 +1103,16 @@
+ 			},
+ 			item.parentItem && {
  				marginTop: "4px",
- 				marginLeft: "12px"
+-				marginLeft: "12px"
++				marginInlineStart: "12px"
  			},
 -			item.failed && {
 -				opacity: "1",
@@ -547,7 +618,7 @@
  				backgroundImage: `url('${Zotero.UI.style.imageBase}toolbar/cross.png')`,
  				backgroundPosition: ""
  			},
-@@ -976,7 +1097,7 @@
+@@ -976,7 +1123,7 @@
  				backgroundSize: "auto"
  			},
  			// Show item type icon on completion
@@ -556,7 +627,7 @@
  				backgroundImage: `url('${item.iconSrc}')`,
  				backgroundPosition: "",
  				backgroundSize: "contain"
-@@ -984,12 +1105,87 @@
+@@ -984,14 +1131,87 @@
  		);
  		
  		return (
@@ -565,14 +636,14 @@
  				<div className="ProgressWindow-itemIcon" style={iconStyle}></div>
  				<div className="ProgressWindow-itemText">
 -					{item.title}
-+					<div className="ProgressWindow-itemTitle">
++					<div className="ProgressWindow-itemTitle" dir="auto">
 +						{item.failed ? Zotero.getString('lanti_pdfFailed') : item.title}
 +					</div>
 +					{this.renderReport(item)}
  				</div>
  			</div>
-+		);
-+	}
+ 		);
+ 	}
 +
 +	/**
 +	 * What became of an item, and what can be done about it
@@ -603,7 +674,7 @@
 +		}
 +		if (!report) return "";
 +		if (report.status == 'failed') {
-+			return row(note(Zotero.getString('lanti_failed', report.error?.message || ''), " is-failed"),
++			return row(note(this.said(report), " is-failed"),
 +				item.id == 'pdf' ? [] : [action('general_tryAgain', [], () => this.act(item, 'retry'))]);
 +		}
 +
@@ -627,13 +698,11 @@
 +		}
 +		return row(
 +			<React.Fragment>
-+				{report.status == 'other_version' && versions
-+					? note(Zotero.getString('lanti_otherVersion', [`v${versions.have}`, `v${versions.new}`]))
-+					: report.status == 'duplicate' ? note(Zotero.getString('lanti_there')) : ""}
++				{this.said(report) ? note(this.said(report)) : ""}
 +				{possibleDuplicates?.length ? note(Zotero.getString('lanti_maybeDuplicate', possibleDuplicates.join(', '))) : ""}
 +				{key
 +					? <div className="ProgressWindow-keyRow">
-+						<button className="ProgressWindow-key" title={Zotero.getString('lanti_copyKey')}
++						<button className="ProgressWindow-key" dir="auto" title={Zotero.getString('lanti_copyKey')}
 +								aria-label={`${Zotero.getString('lanti_copyKey')}: ${key}`}
 +								onClick={() => this.copyKey(item)}>{key}</button>
 +						<span className="ProgressWindow-copied" role="status">
@@ -643,10 +712,12 @@
 +					: ""}
 +			</React.Fragment>,
 +			actions
- 		);
- 	}
++		);
++	}
  	
-@@ -1008,13 +1204,15 @@
+ 	renderErrors() {
+ 		return (
+@@ -1008,13 +1228,15 @@
  		var contents = "";
  		
  		if (err === "translationError") {
@@ -669,7 +740,7 @@
  		}
  		else if (err === "fallback") {
  			let t1 = `<b>${args[0]}</b>`
-@@ -1024,44 +1222,20 @@
+@@ -1024,44 +1246,20 @@
  			};
  			contents = <span dangerouslySetInnerHTML={html}/>;
  		}
@@ -725,7 +796,7 @@
  				{contents}
  			</div>
  		);
-@@ -1070,7 +1244,8 @@
+@@ -1070,7 +1268,8 @@
  	render() {
  		return (
  			<div ref={(el) => {this.rootNode = el}}
@@ -735,7 +806,7 @@
  					onMouseEnter={this.handleMouseEnter}
  					onMouseLeave={this.handleMouseLeave}
  					onClick={this.handleUserInteraction}
-@@ -1080,6 +1255,7 @@
+@@ -1080,6 +1279,7 @@
  				{this.renderTargetSelector()}
  				{this.renderProgress()}
  				{this.renderErrors()}
@@ -743,7 +814,7 @@
  			</div>
  		);
  	}
-@@ -1093,7 +1269,7 @@
+@@ -1093,7 +1293,7 @@
  			: "collection.svg";
  		var style = {
  			maskImage: `url('${Zotero.UI.style.imageBase}${image}')`,
@@ -752,7 +823,23 @@
  		};
  		return <div className="ProgressWindow-targetIcon" style={style} />;
  	}
-@@ -1293,7 +1469,6 @@
+@@ -1255,13 +1455,13 @@
+ 					}
+ 					
+ 					return (
+-						<div className={className} style={{marginLeft: depth * 5 + "px"}}>
++						<div className={className} style={{marginInlineStart: depth * 5 + "px"}}>
+ 							{/* Add toggle on arrow click, since we disabled it in tree.js for
+ 							    clicking on the row itself. If the tree is updated to have less
+ 							    annoying behavior, this can be reverted. */}
+ 							<span onClick={() => this.props.onRowToggle(item.id)}>{arrow}</span>
+ 							<TargetIcon type={getTargetType(item.id)} />
+-							<span className="tree-item-label">{item.name}</span>
++							<span className="tree-item-label" dir="auto">{item.name}</span>
+ 						</div>
+ 					);
+ 				},
+@@ -1293,7 +1493,6 @@
  		this.selectedTagActiveIndex = 0;
  		this.isClickingTag = false;
  		this.text = {
@@ -760,7 +847,7 @@
  			tagsPlaceholder: Zotero.getString('progressWindow_tagPlaceholder')
  		};
  	}
-@@ -1344,7 +1519,8 @@
+@@ -1344,7 +1543,8 @@
  		}
  		this.setState({ tagsInput: "", currentTagIndex: -1 });
  		this.props.updateSelectedTags(selectedTags, () => {
@@ -770,7 +857,7 @@
  		});
  	}
  
-@@ -1394,7 +1570,7 @@
+@@ -1394,7 +1594,7 @@
  				this.addTag(newTag);
  			}
  			else {
@@ -779,7 +866,7 @@
  			}
  			event.preventDefault();
  			event.stopPropagation();
-@@ -1434,7 +1610,7 @@
+@@ -1434,7 +1634,7 @@
  					document.querySelector(".ProgressWindow-noteEditor").focus();
  				}
  				else {
@@ -788,7 +875,7 @@
  				}		
  			}
  			else {
-@@ -1459,7 +1635,6 @@
+@@ -1459,14 +1659,13 @@
  			this.addTag(this.state.tagsInput);
  		}
  		this.props.sendMessage('tagsblur');
@@ -796,7 +883,45 @@
  		this.setState({ showTagsAutocomplete: false });
  	}
  
-@@ -1508,7 +1683,6 @@
+ 	render() {
+ 		// Cap tags suggestions count at 100 to not create too many nodes
+ 		let tags = this.getAvailableTags().slice(0,100);
+-		let willShowAutocomplete = this.state.showTagsAutocomplete && tags.length;
++		let willShowAutocomplete = !!this.state.showTagsAutocomplete && tags.length > 0;
+ 		let hasActiveDescendant = willShowAutocomplete && this.state.currentTagIndex >= 0;
+ 		
+ 		return (
+@@ -1474,16 +1673,20 @@
+ 				<div
+ 					className="ProgressWindow-tagsRow"
+ 					tabIndex={this.props.selectedTags.size ? 0 : -1}
+-					role="group"
+-					aria-activedescendant={`tag_${this.selectedTagActiveIndex}`}
++					role={this.props.selectedTags.size ? "listbox" : null}
++					aria-label={this.props.selectedTags.size ? Zotero.getString('progressWindow_tagPlaceholder') : null}
++					aria-orientation="horizontal"
++					aria-activedescendant={this.props.selectedTags.size ? `tag_${this.selectedTagActiveIndex}` : null}
+ 					onKeyDown={this.onSelectedTagsKeyDown}>
+ 					{ Array.from(this.props.selectedTags).map((tag, index) => (
+ 						<div key={tag}
+ 							id={`tag_${index}`}
+ 							className={`ProgressWindow-selectedTag ${this.selectedTagActiveIndex === index ? 'active' : ''}`}
++							role="option"
++							aria-selected={this.selectedTagActiveIndex === index}
+ 							aria-label={tag}
+ 							aria-description={Zotero.getString('progressWindow_removeTag')}>
+-							<span className="ProgressWindow-tagLabel" aria-hidden="true"> {tag} </span>
++							<span className="ProgressWindow-tagLabel" dir="auto" aria-hidden="true"> {tag} </span>
+ 							<span
+ 								className="ProgressWindow-removeTag"
+ 								onClick={() => this.removeTag(tag)}>
+@@ -1503,17 +1706,18 @@
+ 						aria-autocomplete="list"
+ 						value={this.state.tagsInput}
+ 						placeholder={this.state.tagsInput ? "" : this.text.tagsPlaceholder}
++						aria-label={this.text.tagsPlaceholder}
+ 						onChange={this.onTagsInputChange}
+ 						onKeyDown={this.onTagsInputKeyDown}
  						onFocus={this.onTagsInputFocus}
  						onBlur={this.onTagsInputBlur}
  					/>
@@ -804,3 +929,17 @@
  					{willShowAutocomplete ? (
  						<div 
  							id="tags-autocomplete"
+ 							className="ProgressWindow-autocomplete" 
+ 							role="listbox"
++							aria-label={this.text.tagsPlaceholder}
+ 							ref={this.autocompletePopupRef}>
+ 							{tags.map((tag, index) => (
+ 								<div
+@@ -1522,6 +1726,7 @@
+ 									ref={el => this.autocompleteRefs[index] = el}
+ 									className={`ProgressWindow-autocompleteOption ${this.state.currentTagIndex == index ? 'active' : ''}`}
+ 									role="option"
++									aria-selected={this.state.currentTagIndex == index}
+ 									onMouseDown={() => this.onTagAutocompleteMouseDown(index)}
+ 									onMouseUp={() => this.onTagAutocompleteMouseUp(index)}>
+ 									{tag}

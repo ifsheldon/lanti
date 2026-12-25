@@ -1,6 +1,6 @@
 --- a/src/common/inject/progressWindow_inject.js
 +++ b/src/common/inject/progressWindow_inject.js
-@@ -51,19 +51,21 @@
+@@ -51,19 +51,23 @@
  	window.Zotero.progressWindowReady = frameReadyDeferred.promise;
  	
  	var currentSessionID;
@@ -18,6 +18,8 @@
 +	// Something in the popup waits for the person, or they are in the middle of using it
 +	var held = false;
  	var blurred = false;
++	// What had the focus in the page before the popup took it
++	var focusedBefore;
  	var frameSrc;
  	var frameIsHidden = false;
  	frameSrc = Zotero.getExtensionURL('progressWindow/progressWindow.html');
@@ -26,7 +28,7 @@
  	var scrollX;
  	var scrollY;
  	var zoteroFrame;
-@@ -84,6 +86,12 @@
+@@ -84,6 +88,12 @@
  		});
  	}
  	
@@ -39,7 +41,7 @@
  	function changeHeadline() {
  		isReadOnly = arguments.length <= 2;
  		addEvent("changeHeadline", Array.from(arguments));
-@@ -97,29 +105,29 @@
+@@ -97,29 +107,29 @@
  	/**
  	 * Get selected collection and collections list from client and update popup
  	 */
@@ -81,7 +83,7 @@
  			}
  			return;
  		}
-@@ -140,7 +148,8 @@
+@@ -140,7 +150,8 @@
  		if (!prefix) {
  			prefix = Zotero.getString('progressWindow_savingTo');
  		}
@@ -91,7 +93,7 @@
  			id,
  			name: response.name,
  			filesEditable: response.filesEditable
-@@ -178,6 +187,8 @@
+@@ -178,18 +189,18 @@
  	}
  	
  	function hideFrame() {
@@ -100,8 +102,11 @@
  		insideIframe = false;
  		
  		var frame = zoteroFrame?.frame;
-@@ -185,11 +196,6 @@
+ 		if (frame) {
++			// The frame is in a shadow of its own
++			const hadFocus = document.activeElement == zoteroFrame.parentDiv;
  			frame.style.display = 'none';
++			if (hadFocus) focusedBefore?.focus({ preventScroll: true });
  			addEvent("hidden");
  		}
 -		
@@ -112,7 +117,7 @@
  	}
  	
  	function resetFrame() {
-@@ -225,7 +231,7 @@
+@@ -225,7 +236,7 @@
  	function startCloseTimer(delay) {
  		// Don't start the timer if the mouse is over the popup or the tags box has focus
  		if (insideIframe) return;
@@ -121,7 +126,7 @@
  		
  		if (!delay) delay = 5000;
  		stopCloseTimer();
-@@ -243,7 +249,7 @@
+@@ -243,7 +254,7 @@
  		zoteroFrame = new Zotero.Frame({
  			id: frameID,
  			src: frameSrc,
@@ -130,7 +135,7 @@
  			'data-single-file-hidden-frame': ''
  		}, {
  			position: 'fixed',
-@@ -256,14 +262,17 @@
+@@ -256,14 +267,19 @@
  			border: "none",
  			padding: "none",
  			margin: "initial",
@@ -144,13 +149,15 @@
  			maxHeight: '90vh' 
  		});
  		var iframe = zoteroFrame.frame;
++		// The browser's toolbar is on the other side
++		if (Zotero.getString('lanti_language') == 'ar') Object.assign(iframe.style, { left: '8px', right: 'unset' });
 +		if (Zotero.savedPage) {
 +			Object.assign(iframe.style, { position: 'static', width: '100%', maxWidth: 'none', maxHeight: 'none' });
 +		}
  	
  		// Keep track of clicks on the window so that when the iframe document is blurred we can
  		// distinguish between a click on the document and switching to another window
-@@ -292,72 +301,23 @@
+@@ -292,71 +308,22 @@
  		
  		// Adjust iframe height when inner document is resized
  		addMessageListener('progressWindowIframe.resized', function(data) {
@@ -221,21 +228,20 @@
 -				handleUpdated(data)
 -			}
 +			return tellPage(action, data);
- 		});
++		});
 +
 +		addMessageListener('progressWindowIframe.hold', function (value) {
 +			held = value;
 +			if (held) stopCloseTimer();
 +			else if (closeOnLeave) startCloseTimer(closeOnLeave);
-+		});
- 		
+ 		});
+-		
 -		// Sent by the progress window when changes are made in the target selector
 -		addMessageListener('progressWindowIframe.updated', handleUpdated);
--		
+ 		
  		// Keep track of when the mouse is over the popup, for various purposes
  		addMessageListener('progressWindowIframe.mouseenter', handleMouseEnter);
- 		addMessageListener('progressWindowIframe.mouseleave', handleMouseLeave);
-@@ -367,11 +327,14 @@
+@@ -367,11 +334,14 @@
  		
  		addMessageListener('progressWindowIframe.blurred', async function() {
  			blurred = true;
@@ -250,7 +256,25 @@
  				hideFrame();
  			}
  		});
-@@ -403,20 +366,6 @@
+@@ -387,9 +357,10 @@
+ 
+ 	/**
+ 	 * Shows the frame (initializing it if necessary)
++	 * @param {Boolean} pressed - the person asked for it: it takes the focus
+ 	 * @returns {Promise<iframe>}
+ 	 */
+-	async function showFrame() {
++	async function showFrame(pressed = false) {
+ 		let iframe
+ 		if (!frameInitialized) {
+ 			frameInitialized = true;
+@@ -399,24 +370,11 @@
+ 		}
+ 		// If the frame has been hidden since we started to open it, don't make it visible
+ 		if (!frameIsHidden) {
+-			addEvent('shown');
++			if (document.activeElement != zoteroFrame.parentDiv) focusedBefore = document.activeElement;
++			addEvent('shown', pressed);
  			iframe.style.display = 'block';
  		}
  		
@@ -271,7 +295,7 @@
  		return iframe;
  	}
  	
-@@ -428,7 +377,8 @@
+@@ -428,7 +386,8 @@
  		// (e.g., when displaying the Select Items window) we can skip displaying it
  		frameIsHidden = false;
  		
@@ -281,7 +305,7 @@
  		if (typeof filesEditable != "undefined") {
  			isFilesEditable = filesEditable;
  		}
-@@ -442,17 +392,25 @@
+@@ -442,17 +401,25 @@
  				// but is enabled when a save finishes, so we have to redisable it for a new session.)
  				closeOnLeave = false;
  				lastSuccessfulTarget = null;
@@ -294,7 +318,8 @@
 +			addEvent('setPhase', [phase]);
 +		}
  		
- 		await showFrame();
+-		await showFrame();
++		await showFrame(true);
 +		if (sessionID != currentSessionID) return true;
 +		// What the person has chosen in it stays
 +		if (phase == 'reading' || !phase && asking) return true;
@@ -308,7 +333,7 @@
  		}
  		
  		return true;
-@@ -490,8 +448,10 @@
+@@ -490,8 +457,10 @@
  		showFrame();
  	});
  	
@@ -320,7 +345,7 @@
  		if (!isTabFocused) {
  			// Don't queue hiding the progress bar if the save finished when the tab was not focused,
  			// so that when the user switches to it they can review the save.
-@@ -499,28 +459,31 @@
+@@ -499,28 +468,31 @@
  			// iframe mouseLeave event is automatically fired, and either way we don't want the progress window
  			// to be displayed forever.
  			closeOnLeave = 8000;

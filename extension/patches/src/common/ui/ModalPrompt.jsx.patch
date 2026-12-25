@@ -1,6 +1,30 @@
 --- a/src/common/ui/ModalPrompt.jsx
 +++ b/src/common/ui/ModalPrompt.jsx
-@@ -141,7 +141,7 @@
+@@ -76,6 +76,16 @@
+ 		}
+ 	}
+ 	
++	/** It covers the page, so Tab stays in it */
++	keepTab(event) {
++		if (event.key != 'Tab') return;
++		const all = [...document.querySelectorAll('a[href], input:not(:disabled)')];
++		const [first, last] = event.shiftKey ? [all.at(-1), all[0]] : [all[0], all.at(-1)];
++		if (document.activeElement != last) return;
++		event.preventDefault();
++		first.focus();
++	}
++	
+ 	onCheckboxChange() {
+ 		this.setState({checkboxChecked: !this.state.checkboxChecked, 
+ 			checkboxBlocked: this.props.checkboxBlock && this.state.checkboxChecked});
+@@ -136,12 +146,12 @@
+ 			message = <span dangerouslySetInnerHTML={{__html: message}}/>
+ 		}
+ 		let platform = Zotero.isMac ? "mac" : Zotero.isWin ? "win" : "unix";
+-		return (<div className="ModalPrompt-overlay" onClick={onClickOutside}>
+-			<div className={`ModalPrompt ModalPrompt--${platform}`} role="dialog"
++		return (<div className="ModalPrompt-overlay" onClick={onClickOutside} onKeyDown={this.keepTab}>
++			<div className={`ModalPrompt ModalPrompt--${platform}`} role="dialog" aria-modal="true"
  					aria-labelledby="zotero-modal-prompt-title"
  					aria-describedby="zotero-modal-prompt-message">
  				<div className="ModalPrompt-content">
@@ -9,7 +33,7 @@
  					<div>
  						<h2 id="zotero-modal-prompt-title" className="ModalPrompt-title">
  							{this.props.title}
-@@ -165,7 +165,7 @@
+@@ -165,7 +175,7 @@
  };
  
  Zotero.UI.ModalPrompt.defaultProps = {
