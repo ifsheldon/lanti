@@ -93,29 +93,23 @@ pub fn run(a: &OcrArgs, g: &Global) -> Result<(), Fail> {
         // A library attachment's result is kept beside it (`library_ocr`), the PDF never changed.
         let keep = if a.dry_run { None } else { crate::cmd::library_ocr::Keep::of(&input.name, &doc) };
         let results = prepare(&doc, &pages, mode, &a.opts)?;
-        let mut kept = Vec::new();
+        // Kept before it is printed: `| head` ends the command as it prints. What went wrong is said
+        // after, for the words are there all the same.
+        let saved = keep.map(|keep| {
+            let records = pages.iter().zip(&results).map(|(&p, o)| PageOcr::of(&doc, p, o.as_ref().expect("auto or force"), &input.name));
+            keep.save(records.collect::<Result<_, _>>()?)
+        });
         for (i, (&p, o)) in pages.iter().zip(results).enumerate() {
             let o = o.expect("auto or force");
-            if g.json || keep.is_some() {
-                let record = PageOcr::of(&doc, p, &o, &input.name)?;
-                if g.json {
-                    print_json(&record)?;
-                }
-                if keep.is_some() {
-                    kept.push(record);
-                }
-                if g.json {
-                    continue;
-                }
+            if g.json {
+                print_json(&PageOcr::of(&doc, p, &o, &input.name)?)?;
+                continue;
             }
             let mut s = if i > 0 { "\x0c".to_string() } else { String::new() };
             s.push_str(&plain(&o));
             s.push('\n');
             emit(s.as_bytes())?;
         }
-        if let Some(keep) = keep {
-            keep.save(kept)?;
-        }
-        Ok(())
+        saved.unwrap_or(Ok(()))
     })
 }
